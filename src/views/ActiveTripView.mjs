@@ -13818,18 +13818,7 @@ function atHydrateHeaderFromDraft(canvas) {
   }
   const titleEl = canvas.querySelector('[data-bind="at-trip-title"]');
   if (titleEl && draft) {
-    // Hero title (user request: the trip name must live at at-trip-title):
-    // prefer the user's trip name FIRST — independent of whether the
-    // draft carries an origin — then fall back to the friendly
-    // origin → destination (atFormatLocation shortens/resolves raw pasted
-    // coordinates so they never leak into the title). Any non-empty name
-    // (typed or auto-generated, including the designer's 'Outing' /
-    // 'My Adventure' seeds) wins over the location fallback — the
-    // Dashboard hero shows the same name, so both surfaces agree. The
-    // improved designer autofill bakes the destination into the name
-    // ("Scenic Hike to Summit Ridge"), so the "→ destination" suffix is
-    // appended only when the name does NOT already name the destination
-    // — never "... to Summit Ridge → Summit Ridge".
+    // Hero title: base name/route (trip name preferred, then origin→destination).
     var tripName = String(draft.tripName || '').trim();
     var toLoc = (draft.destinationName || draft.destination || '');
     if (toLoc) toLoc = atFormatLocation(toLoc, toLoc);
@@ -13846,7 +13835,37 @@ function atHydrateHeaderFromDraft(canvas) {
     } else {
       heroTitle = _atT('at.hero.titleFallback', 'Trip Active');
     }
-    titleEl.textContent = heroTitle || _atT('at.hero.titleFallback', 'Trip Active');
+
+    // Match dashboard hero for upcoming trips: DAY · NAME (countdown until start).
+    // Countdown shows hours when >= 1h, minutes when < 1h.
+    var _displayTitle = heroTitle || _atT('at.hero.titleFallback', 'Trip Active');
+    try {
+      var _startMs = draft && draft.startDate ? Date.parse(draft.startDate) : NaN;
+      var _tripState = (typeof atDeriveTripState === 'function') ? atDeriveTripState() : '';
+      if (!isNaN(_startMs) && _startMs > Date.now() && _tripState !== 'active' && _tripState !== 'complete') {
+        var _now = new Date();
+        var _startDate = new Date(_startMs);
+        var _today = new Date(_now); _today.setHours(0, 0, 0, 0);
+        var _startDay0 = new Date(_startDate); _startDay0.setHours(0, 0, 0, 0);
+        var _dayDiff = Math.round((_startDay0.getTime() - _today.getTime()) / 86400000);
+        var _dayLabel = 'TODAY';
+        if (_dayDiff === 1) _dayLabel = 'TOMORROW';
+        else if (_dayDiff > 1) {
+          try {
+            _dayLabel = _startDate.toLocaleDateString(undefined, { weekday: 'short' }).toUpperCase();
+          } catch (_) { _dayLabel = 'UPCOMING'; }
+        } else if (_dayDiff < 0) {
+          _dayLabel = 'TODAY';
+        }
+        var _secsLeft = Math.max(0, Math.floor((_startMs - Date.now()) / 1000));
+        var _countLabel = '';
+        if (_secsLeft >= 3600) _countLabel = Math.round(_secsLeft / 3600) + 'h';
+        else _countLabel = Math.max(1, Math.ceil(_secsLeft / 60)) + 'm';
+        _displayTitle = _dayLabel + ' · ' + String(heroTitle || '').toUpperCase() + ' (' + _countLabel + ')';
+      }
+    } catch (_) { /* keep base title */ }
+
+    titleEl.textContent = _displayTitle || _atT('at.hero.titleFallback', 'Trip Active');
     // One-line description: shown beneath the title when draft.desc or
     // draft.description is set. Clamped to 2 lines via CSS.
     var descEl = canvas.querySelector('#at-hero-desc');
@@ -13959,19 +13978,11 @@ function atHydrateHeaderFromDraft(canvas) {
       atStartTime.textContent = atStartParts.time;
       atStartBadge.hidden = false;
       if (atStartCount) {
-        var _countText = '';
-        try {
-          var _startMs = draft && draft.startDate ? Date.parse(draft.startDate) : NaN;
-          var _tripState = (typeof atDeriveTripState === 'function') ? atDeriveTripState() : '';
-          if (!isNaN(_startMs) && _startMs > Date.now() && _tripState !== 'active' && _tripState !== 'complete') {
-            var _secs = Math.max(0, Math.floor((_startMs - Date.now()) / 1000));
-            var _rel = (typeof atFormatHeroCountdown === 'function') ? atFormatHeroCountdown(_secs) : '';
-            var _prefix = _atT('at.hero.timer.startsIn', 'Starts in');
-            if (_rel) _countText = _prefix + ' ' + _rel;
-          }
-        } catch (_) {}
-        atStartCount.textContent = _countText;
-        atStartCount.hidden = !_countText;
+        // Countdown is surfaced in the hero title for upcoming trips to match
+        // the dashboard hero; keep the badge compact (day/time) without a
+        // duplicate "Starts in ..." label.
+        atStartCount.textContent = '';
+        atStartCount.hidden = true;
       }
     } else {
       atStartBadge.hidden = true;
