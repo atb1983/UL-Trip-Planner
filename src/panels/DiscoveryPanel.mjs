@@ -554,6 +554,30 @@
     return places;
   }
 
+  /** Does this scan's provenance say the result is a DEGRADED answer?
+   *  Overpass answers with `source:'overpass'`, the opaque provider with
+   *  `'opentripmap'`; the Wikipedia geosearch fallback tags every item
+   *  `'wikipedia'` because that is all it can answer with (articles in a 10 km
+   *  disc, no POIs). A scan is degraded when EVERY item says so — a mixed list
+   *  still contains real POIs. Returns true when the caller should prefer the
+   *  warning over its own success copy. */
+  function _isDegradedScan(landmarks) {
+    if (!Array.isArray(landmarks) || !landmarks.length) return false;
+    for (var i = 0; i < landmarks.length; i++) {
+      if (!landmarks[i] || landmarks[i].source !== 'wikipedia') return false;
+    }
+    return true;
+  }
+
+  function _warnDegradedScan(landmarks) {
+    if (!_isDegradedScan(landmarks)) return false;
+    if (typeof globalShowToast === 'function') {
+      globalShowToast('⚠️ ' + _discT('panel.discovery.degradedScan',
+        'Limited scan — the map provider is unavailable, so these are Wikipedia landmarks, not full place results.'), 'warning');
+    }
+    return true;
+  }
+
   /** Canonical landmark→feed merge. Adds only NEW spots: landmarks whose
    *  approx lat/lon (~110 m cell) already exist in the feed are IGNORED —
    *  never overridden and never removed — so prior discoveries (and their
@@ -610,7 +634,10 @@
         name: lm.name, lat: lm.lat, lon: lm.lon, category: cat,
         desc: descTxt, description: descTxt,
         region: '', notes: '', saved: false, rating: null,
-        wikipedia: lm.wiki || '', image: imgSrc
+        wikipedia: lm.wiki || '', image: imgSrc,
+        // Kept so the stored feed remembers which scan produced a spot: a
+        // Wikipedia-only list is a degraded answer, not a neighbourhood.
+        source: lm.source || ''
       });
       added++;
     }
@@ -1981,7 +2008,11 @@
           // spots, exactly like the manual scan path.
           var mergedResult = _mergeLandmarks(landmarks);
           _savePlaces(mergedResult.places);
-          if (typeof globalShowToast === 'function') globalShowToast('🔄 ' + mergedResult.added + ' spot' + (mergedResult.added !== 1 ? 's' : '') + ' refreshed near ' + (home.name || 'home'), 'success');
+          // A degraded scan gets the honest warning INSTEAD of the success
+          // count — otherwise the good news lands last and hides the caveat.
+          if (!_warnDegradedScan(landmarks) && typeof globalShowToast === 'function') {
+            globalShowToast('🔄 ' + mergedResult.added + ' spot' + (mergedResult.added !== 1 ? 's' : '') + ' refreshed near ' + (home.name || 'home'), 'success');
+          }
           if (slotEl && slotEl.isConnected) mount(slotEl, props);
         })
         .catch(function () {
@@ -2482,7 +2513,7 @@
               var mergedResult = _mergeLandmarks(landmarks);
               _savePlaces(mergedResult.places);
               var added = mergedResult.added;
-              if (typeof globalShowToast === 'function') {
+              if (!_warnDegradedScan(landmarks) && typeof globalShowToast === 'function') {
                 if (added === 0) {
                   globalShowToast('ℹ️ No new spots — every nearby result was already in your feed.', 'info');
                 } else {
@@ -2898,7 +2929,7 @@
           : _dtf('panel.discovery.bgScanNoNew', 'No new spots found near {name}.', { name: name });
         _showBgScanProgress(doneText);
         _hideBgScanProgress(2600);
-        if (typeof globalShowToast === 'function') {
+        if (!_warnDegradedScan(landmarks) && typeof globalShowToast === 'function') {
           globalShowToast(added > 0 ? ('📍 ' + doneText) : ('ℹ️ ' + doneText), added > 0 ? 'success' : 'info');
         }
         return { started: true, added: added, total: landmarks.length };

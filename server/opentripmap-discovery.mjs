@@ -209,6 +209,9 @@ function mapFeatureToItem(feature, categoryFilter) {
     category: assigned,
     details: detailsFromKinds(props.kinds),
     wiki: (typeof props.wikipedia === 'string' && props.wikipedia.indexOf('http') === 0) ? props.wikipedia : '',
+    // Provenance for the client: real POIs from a keyed provider, not a
+    // degraded Wikipedia fallback.
+    source: 'opentripmap',
     xid: typeof props.xid === 'string' ? props.xid : ''
   };
 }

@@ -168,6 +168,23 @@ test('a wide scan returns the CLOSEST 100 landmarks, not an arbitrary 100', asyn
   }
 });
 
+test('the 100 slots are spread across distance bands, not just the nearest', async () => {
+  const mod = await loadMod();
+  const ranked = [];
+  for (let i = 0; i < 60; i++) {
+    ranked.push({ item: { name: 'Near ' + i, lat: BASE_LAT, lon: BASE_LON }, d: 1 });
+  }
+  for (let i = 0; i < 60; i++) {
+    ranked.push({ item: { name: 'Far ' + i, lat: BASE_LAT, lon: BASE_LON }, d: 45 });
+  }
+  const out = mod._spreadByBand(ranked, 100);
+  assert.equal(out.length, 100, 'the cap is still a full page');
+  assert.ok(out.some(function (e) { return e.d > 40; }),
+    'a farther band is represented — a dense centre cannot crowd out the ring the user widened to');
+  assert.ok(out.some(function (e) { return e.d < 10; }),
+    'and the nearest band is still there');
+});
+
 test('one failing tile does not sink the whole wide scan', async () => {
   const mod = await loadMod();
   mod._resetCacheForTesting();
