@@ -120,9 +120,9 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
     const state = tdGetState();
     if (!tdAllRequiredComplete(state) || _tdCreateBusy) return; // disabled guard
     // Offline-safety: when offline support is enabled and trip data isn't fully
-    // cached yet, cache forecast/map best-effort before creating so the trip is
-    // usable offline. (User request: "Cache & Create Trip" / auto-cache before
-    // create for safety, with progress.)
+    // cached yet, start caching in the background and create the trip now.
+    // Progress is reported via the shared bottom-right pill (Discovery/GearCloset
+    // background progress component), so the deploy CTA stays "CREATE TRIP".
     try {
       var w = (typeof window !== 'undefined') ? window : null;
       var offlineOn = w && typeof w.isOfflineSupportAllowed === 'function' && w.isOfflineSupportAllowed();
@@ -131,56 +131,70 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
         var fcNeeded = (sum.forecast && sum.forecast !== 'off' && sum.forecast !== 'saved');
         var mapNeeded = (sum.map && sum.map !== 'off' && sum.map !== 'ready' && sum.map !== 'empty');
         if ((fcNeeded || mapNeeded) && !tdEditModeActive) {
-          _tdCreateBusy = true;
-          var stickyBtnEl = canvasEl.querySelector('#td-btn-deploy-sticky');
-          var createBtnEl = canvasEl.querySelector('#td-btn-create');
-          var prevSticky = stickyBtnEl ? String(stickyBtnEl.textContent || '') : '';
-          var prevCreate = createBtnEl ? String(createBtnEl.textContent || '') : '';
-          var setCacheLabel = function (label) {
-            if (stickyBtnEl) { stickyBtnEl.textContent = label; }
-            if (createBtnEl) { createBtnEl.textContent = label; }
-          };
-          var cachingLabel = (typeof tdResolveBadgeText === 'function')
+          var cacheStartLabel = (typeof tdResolveBadgeText === 'function')
             ? tdResolveBadgeText('designer.offline.cachingBeforeCreate', 'Caching for offline…')
             : 'Caching for offline…';
-          if (stickyBtnEl) { stickyBtnEl.disabled = true; stickyBtnEl.setAttribute('aria-busy','true'); }
-          if (createBtnEl) { createBtnEl.disabled = true; }
-          setCacheLabel(cachingLabel);
           try {
-            await window.tdCacheEverything(canvasEl, {
+            if (window.DiscoveryPanel && typeof window.DiscoveryPanel.showBackgroundProgress === 'function') {
+              window.DiscoveryPanel.showBackgroundProgress(cacheStartLabel);
+            }
+          } catch (_) { /* progress pill optional */ }
+          try {
+            var cacheP = window.tdCacheEverything(canvasEl, {
               manageButton: false,
               silentToast: true,
               onProgress: function (info) {
                 try {
-                  if (!info) return;
+                  if (!info || !window.DiscoveryPanel || typeof window.DiscoveryPanel.showBackgroundProgress !== 'function') return;
                   if (info.phase === 'map') {
-                    setCacheLabel((typeof tdResolveBadgeText === 'function')
+                    var mapLabel = (typeof tdResolveBadgeText === 'function')
                       ? tdResolveBadgeText('designer.offline.cacheMapProgress', 'Caching map…')
-                      : 'Caching map…');
+                      : 'Caching map…';
+                    window.DiscoveryPanel.showBackgroundProgress(mapLabel, { percent: 100 });
                     return;
                   }
                   if (info.phase === 'forecast' && typeof info.total === 'number' && info.total > 0) {
                     var tpl = (typeof tdResolveBadgeText === 'function')
                       ? tdResolveBadgeText('designer.offline.cacheProgress', 'Caching {done}/{total}…')
                       : 'Caching {done}/{total}…';
-                    setCacheLabel(String(tpl).replace('{done}', String(info.done || 0)).replace('{total}', String(info.total)));
+                    var label = String(tpl).replace('{done}', String(info.done || 0)).replace('{total}', String(info.total));
+                    var pct = Math.round(((info.done || 0) / info.total) * 100);
+                    window.DiscoveryPanel.showBackgroundProgress(label, { percent: pct });
                   }
-                } catch (_) { /* progress label is best-effort */ }
+                } catch (_) { /* progress is best-effort */ }
               }
             });
-          } catch (_) { /* best-effort: creation proceeds even if cache fails */ }
-          if (stickyBtnEl) { stickyBtnEl.disabled = false; stickyBtnEl.setAttribute('aria-busy','false'); }
-          if (createBtnEl) { createBtnEl.disabled = false; }
-          // Let inspector recompute the correct label from current cache state.
-          try { if (typeof tdRefreshCompletion === 'function') tdRefreshCompletion(canvasEl); } catch (_) {
-            if (stickyBtnEl) stickyBtnEl.textContent = prevSticky || stickyBtnEl.textContent;
-            if (createBtnEl) createBtnEl.textContent = prevCreate || createBtnEl.textContent;
-          }
-          _tdCreateBusy = false;
-          // Re-read state after caching; readiness/guards remain authoritative.
+            if (cacheP && typeof cacheP.then === 'function') {
+              cacheP.then(function (ok) {
+                try {
+                  if (window.DiscoveryPanel && typeof window.DiscoveryPanel.hideBackgroundProgress === 'function') {
+                    window.DiscoveryPanel.hideBackgroundProgress(1600);
+                  }
+                } catch (_) {}
+                try {
+                  if (typeof window.globalShowToast === 'function') {
+                    var doneMsg = (Number(ok) > 0)
+                      ? ((typeof tdResolveBadgeText === 'function')
+                        ? tdResolveBadgeText('designer.offline.cacheAllDone', 'Saved {n} location(s) for offline use').replace('{n}', String(ok))
+                        : ('Saved ' + String(ok) + ' location(s) for offline use'))
+                      : ((typeof tdResolveBadgeText === 'function')
+                        ? tdResolveBadgeText('designer.offline.cacheBgFailed', 'Offline caching did not finish. You can try caching again.')
+                        : 'Offline caching did not finish. You can try caching again.');
+                    window.globalShowToast(doneMsg, Number(ok) > 0 ? 'success' : 'warning');
+                  }
+                } catch (_) {}
+              }).catch(function () {
+                try {
+                  if (window.DiscoveryPanel && typeof window.DiscoveryPanel.hideBackgroundProgress === 'function') {
+                    window.DiscoveryPanel.hideBackgroundProgress(1600);
+                  }
+                } catch (_) {}
+              });
+            }
+          } catch (_) { /* best-effort: creation proceeds even if cache start fails */ }
         }
       }
-    } catch (_) { _tdCreateBusy = false; }
+    } catch (_) { /* best-effort */ }
     // Past-start guard (user request): a trip can never be created OR
     // updated with a start date/time before now. The quick-segment chips
     // already clamp to now+5min (tdStartISOForSegment) and the range

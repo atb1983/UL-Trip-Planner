@@ -376,16 +376,15 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
       if (allDone) stickyBtn.removeAttribute('aria-describedby');
       else stickyBtn.setAttribute('aria-describedby', 'td-sticky-hint');
 
-      // Label: when offline plugin is on and trip data isn't fully cached yet,
-      // make the pre-create cache step explicit ("Cache & Create trip"). During
-      // an active cache/create operation the handler owns the label/progress.
+      // Label: always "CREATE TRIP" for the deploy CTA. If offline data still
+      // needs caching, the create flow starts caching in the background and
+      // reports progress via the shared bottom-right progress pill instead of
+      // changing/blocking this button.
       try {
         var busy = stickyBtn.getAttribute('aria-busy') === 'true';
         if (!busy && !tdEditModeActive) {
-          var needsCache = (typeof tdCreateNeedsCaching === 'function')
-            ? tdCreateNeedsCaching(state, canvasEl) : false;
-          var labelKey = needsCache ? 'designer.action.cacheAndCreate' : 'designer.action.createAndPrep';
-          var labelFallback = needsCache ? 'Cache & Create trip' : 'Create trip';
+          var labelKey = 'designer.action.create';
+          var labelFallback = 'CREATE TRIP';
           stickyBtn.textContent = tdResolveBadgeText(labelKey, labelFallback);
           stickyBtn.setAttribute('data-i18n', labelKey);
         }
