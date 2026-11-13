@@ -8004,7 +8004,7 @@ function _packOpenHtml() {
       // report on, this strip has one thing to press and the words now match it.
       var noSeamConfirm = _hasTrip()
         ? '<button type="button" class="hnp-gf-confirm" data-hnp-gear-confirm aria-pressed="false" title="'
-            + _esc(_t('panel.hydrationNutrition.footConfirm', 'Confirm')) + '"><span aria-hidden="true">\u2705</span> '
+            + _esc(_t('panel.hydrationNutrition.footConfirm', 'Confirm')) + '">'
             + _esc(_t('panel.hydrationNutrition.footConfirm', 'Confirm')) + '</button>'
         : '';
       // The same ONE row the packed footer draws: the controls sit to the right
@@ -8320,7 +8320,7 @@ function _packOpenHtml() {
             + '<span class="hnp-gf-badge" aria-hidden="true">' + bulk.backN + '</span></button>'
           : '')
         + '<button type="button" class="hnp-gf-confirm' + (tabConfirmed ? ' is-done' : '') + '" data-hnp-gear-confirm aria-pressed="'
-          + (tabConfirmed ? 'true' : 'false') + '" title="' + _esc(confirmTitle) + '"><span aria-hidden="true">\u2705</span> ' + _esc(confirmTxt) + '</button>'
+          + (tabConfirmed ? 'true' : 'false') + '" title="' + _esc(confirmTitle) + '">' + _esc(confirmTxt) + '</button>'
         + '</div>'
       + '</div>'
       + '</footer>';

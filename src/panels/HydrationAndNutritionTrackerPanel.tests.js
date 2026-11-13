@@ -7230,7 +7230,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // …and it says ONE word (user request: "do not say in this case Confirm these
     // meals, just say Confirm"). With no pack to report on, the strip has a
     // single action and the label names the action, not its subject.
-    t.assert(/data-hnp-gear-confirm[^]*?\u2705<\/span> Confirm<\/button>/.test(noPack.html),
+    t.assert(/data-hnp-gear-confirm[^>]*>Confirm<\/button>/.test(noPack.html),
       'and the close-out reads just "Confirm" on a trip with no pack bridge (got '
         + (noPack.html.match(/data-hnp-gear-confirm[^]*?<\/button>/) || ['none'])[0].slice(0, 200) + ')');
     t.assert(noPack.html.indexOf('Confirm these meals') === -1,
