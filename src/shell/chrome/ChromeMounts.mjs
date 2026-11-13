@@ -1771,6 +1771,10 @@ function globalMountTopbar(container) {
         </span>
       </div>
       <div class="topbar-right">
+        <button type="button" class="topbar-notif-badge" id="topbar-notifications" title="${_topbarT('shell.topbar.notifications', 'Notifications')}" aria-label="${_topbarT('shell.topbar.notifications', 'Notifications')}" style="display:none">
+          <span class="topbar-notif-bell" aria-hidden="true"><svg class="topbar-notif-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"></path><path d="M10.3 21a2 2 0 0 0 3.4 0"></path></svg></span>
+          <span class="topbar-notif-counter notif-counter-hidden" id="topbar-notif-counter" aria-hidden="true">0</span>
+        </button>
          <button type="button" class="topbar-weather-pill" id="topbar-weather" title="${_topbarT('shell.topbar.viewWeather', 'View weather details')}" aria-label="${_topbarT('shell.topbar.weatherNow', 'Current weather')}" hidden>
            <span class="tw-temp-ico" aria-hidden="true">${TOPBAR_WEATHER_EMOJI_DEFAULT}</span>
            <span id="tw-temp">—°</span>
@@ -1803,10 +1807,6 @@ function globalMountTopbar(container) {
           <span class="topbar-user-avatar" aria-hidden="true"><span class="topbar-user-avatar-initial">?</span></span>
           <span class="topbar-user-name">User</span>
         </span>
-        <button type="button" class="topbar-notif-badge" id="topbar-notifications" title="${_topbarT('shell.topbar.notifications', 'Notifications')}" aria-label="${_topbarT('shell.topbar.notifications', 'Notifications')}" style="display:none">
-          <span class="topbar-notif-bell" aria-hidden="true"><svg class="topbar-notif-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"></path><path d="M10.3 21a2 2 0 0 0 3.4 0"></path></svg></span>
-          <span class="topbar-notif-counter notif-counter-hidden" id="topbar-notif-counter" aria-hidden="true">0</span>
-        </button>
       </div>
     </div>
   `;
