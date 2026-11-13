@@ -503,7 +503,12 @@ function _sfwTripKm(rec, fallback) {
       '.sf-card::before { content:"";position:absolute;top:0;left:14px;right:14px;height:2px;border-radius:0 0 4px 4px;background:linear-gradient(90deg, var(--sf-acc, #06b6d4) 0%, transparent 100%);opacity:0.8; }' +
       '.sf-head { display:flex;align-items:center;justify-content:space-between;margin-bottom:12px; }' +
       '.sf-head-l { display:flex;align-items:center;gap:8px; }' +
-      '.sf-head-icon { font-size:16px; }' +
+      '.sf-head-icon { font-size:16px; display:inline-flex; align-items:center; justify-content:center; line-height:1; }' +
+      '.sf-head-icon svg,.sf-row .k svg,.sf-tip-i svg,.sf-mbr-i svg,.sf-hero-chip svg,.sf-hero-dest svg,.sf-hero-banner-dest svg,.sf-gear-cat-ico svg,.sf-gear-cat-meta svg{width:1em;height:1em;display:inline-block;vertical-align:-0.125em;flex-shrink:0;}' +
+      '.sf-head-icon svg{width:16px;height:16px;}' +
+      '.sf-row .k{display:inline-flex;align-items:center;gap:6px;}' +
+      '.sf-tip-i{display:inline-flex;align-items:center;justify-content:center;}' +
+      '.sf-mbr-i{display:inline-flex;align-items:center;justify-content:center;}' +
       '.sf-head-title { font-family:var(--font-display, "Sora", sans-serif);font-weight:800;font-size:10.5px;letter-spacing:0.8px;text-transform:uppercase;color:var(--text-secondary,#94a3b8); }' +
       '.sf-badge { font-size:9px;font-weight:800;padding:2px 8px;border-radius:99px;letter-spacing:0.4px; }' +
       '.sf-badge-green { background:rgba(16,185,129,0.14);color:var(--success,#10b981);border:1px solid rgba(16,185,129,0.3); }' +
@@ -681,8 +686,9 @@ function _sfwTripKm(rec, fallback) {
   function _buildScoreRingHtml(sc, opts) {
     var subs = _scoreVerdict(sc);
     if (!subs) {
+      var _sfIcons = (typeof window !== 'undefined' && window.UL_ICONS) ? window.UL_ICONS : {};
       return '<div class="sf-card">' +
-        '<div class="sf-head"><div class="sf-head-l"><span class="sf-head-icon">🎯</span><span class="sf-head-title">' + _t('widget.tripStats.scoreTitle', 'Trip Score') + '</span></div></div>' +
+        '<div class="sf-head"><div class="sf-head-l"><span class="sf-head-icon" aria-hidden="true">' + (_sfIcons.svgTarget || '🎯') + '</span><span class="sf-head-title">' + _t('widget.tripStats.scoreTitle', 'Trip Score') + '</span></div></div>' +
         '<div style="font-size:11px;color:var(--text-tertiary,#64748b);padding:6px 0;">' + _t('widget.tripStats.scoreEmpty', 'Load trip data to see your score.') + '</div>' +
         '</div>';
     }
@@ -711,10 +717,11 @@ function _sfwTripKm(rec, fallback) {
         '</div>';
     }
 
+    var _sfIcons = (typeof window !== 'undefined' && window.UL_ICONS) ? window.UL_ICONS : {};
     return '<div class="sf-card" style="--sf-acc:' + (subs.color || 'var(--accent,#06b6d4)') + ';">' +
         '<div class="sf-head">' +
           '<div class="sf-head-l">' +
-            '<span class="sf-head-icon">🎯</span>' +
+            '<span class="sf-head-icon" aria-hidden="true">' + (_sfIcons.svgTarget || '🎯') + '</span>' +
             '<span class="sf-head-title">' + _t('widget.tripStats.scoreTitle', 'Trip Score') + '</span>' +
             '<span class="sf-badge sf-badge-green">' + sc + '/100</span>' +
           '</div>' +
@@ -857,19 +864,20 @@ function _sfwTripKm(rec, fallback) {
 
     // Build rows only for available data
     var rows = [];
-    if (typeof ascent === 'number') rows.push('<div class="sf-row"><span class="k">⛰️ ' + _t('widget.tripStats.totalAscent', 'Total ascent') + '</span><span class="v">' + _esc(ascStr) + '</span></div>');
-    if (descent !== '--') rows.push('<div class="sf-row"><span class="k">⬇️ ' + _t('widget.tripStats.totalDescent', 'Total descent') + '</span><span class="v">' + _esc(descent) + '</span></div>');
+    var _sfArrowDown = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14"></path><path d="M19 12l-7 7-7-7"></path></svg>';
+    if (typeof ascent === 'number') rows.push('<div class="sf-row"><span class="k">' + _sfIcon(_sfIcons.svgMountain, '⛰️') + ' ' + _t('widget.tripStats.totalAscent', 'Total ascent') + '</span><span class="v">' + _esc(ascStr) + '</span></div>');
+    if (descent !== '--') rows.push('<div class="sf-row"><span class="k">' + _sfIcon(_sfArrowDown, '⬇️') + ' ' + _t('widget.tripStats.totalDescent', 'Total descent') + '</span><span class="v">' + _esc(descent) + '</span></div>');
     // "Planned duration", because the timeline's Elapsed row is the ACTUAL
     // one — the same word for both made the pair read as a contradiction.
     if (typeof duration === 'number') rows.push('<div class="sf-row"><span class="k">' + _sfIcon(_sfIcons.svgClock, '⏱') + ' ' + _t('widget.tripStats.plannedDuration', 'Planned duration') + '</span><span class="v">' + _esc(durStr) + '</span></div>');
-    if (nights !== null && nights > 0) rows.push('<div class="sf-row"><span class="k">🏕️ ' + _t('widget.tripStats.camps', 'Camps') + '</span><span class="v">' + _esc(camps) + '</span></div>');
-    if (pace !== '--') rows.push('<div class="sf-row"><span class="k">🔥 ' + _t('widget.tripStats.avgPace', 'Avg pace') + '</span><span class="v">' + _esc(pace) + '</span></div>');
-    if (water !== '--') rows.push('<div class="sf-row"><span class="k">💧 ' + _t('widget.tripStats.waterConsumed', 'Water consumed') + '</span><span class="v">' + _esc(water) + '</span></div>');
+    if (nights !== null && nights > 0) rows.push('<div class="sf-row"><span class="k">' + _sfIcon(_sfIcons.svgCamp, '🏕️') + ' ' + _t('widget.tripStats.camps', 'Camps') + '</span><span class="v">' + _esc(camps) + '</span></div>');
+    if (pace !== '--') rows.push('<div class="sf-row"><span class="k">' + _sfIcon(_sfIcons.svgFlame, '🔥') + ' ' + _t('widget.tripStats.avgPace', 'Avg pace') + '</span><span class="v">' + _esc(pace) + '</span></div>');
+    if (water !== '--') rows.push('<div class="sf-row"><span class="k">' + _sfIcon(_sfIcons.svgCloudRain, '💧') + ' ' + _t('widget.tripStats.waterConsumed', 'Water consumed') + '</span><span class="v">' + _esc(water) + '</span></div>');
 
     return '<div class="sf-card" style="--sf-acc:var(--accent,#06b6d4);">' +
         '<div class="sf-head">' +
           '<div class="sf-head-l">' +
-            '<span class="sf-head-icon">📈</span>' +
+            '<span class="sf-head-icon" aria-hidden="true">' + _sfIcon(_sfIcons.svgChart, '📈') + '</span>' +
             '<span class="sf-head-title">' + _t('widget.tripStats.title', 'Trip Stats') + '</span>' +
           '</div>' +
           '<span class="sf-badge sf-badge-green">' +
@@ -955,8 +963,10 @@ function _sfwTripKm(rec, fallback) {
     var sub = stated
       ? '<span class="sf-mbr-sub">' + _esc(stated) + ' ' + chip + '</span>'
       : (chip ? '<span class="sf-mbr-sub">' + chip + '</span>' : '');
+    var _sfIcons = (typeof window !== 'undefined' && window.UL_ICONS) ? window.UL_ICONS : {};
+    var _mbrIcon = m.icon || ((m.type === 'pet') ? '🐾' : (_sfIcons.svgUser || '🧍'));
     return '<div class="sf-mbr" role="listitem">'
-      + '<span class="sf-mbr-i" aria-hidden="true">' + _esc(m.icon || (m.type === 'pet' ? '🐾' : '🧍')) + '</span>'
+      + '<span class="sf-mbr-i" aria-hidden="true">' + (typeof _mbrIcon === 'string' && _mbrIcon.indexOf('<svg') === 0 ? _mbrIcon : _esc(_mbrIcon)) + '</span>'
       + '<span class="sf-mbr-main">'
       + '<span class="sf-mbr-name">' + _esc(m.name || '') + '</span>'
       + sub
@@ -971,13 +981,14 @@ function _sfwTripKm(rec, fallback) {
     var people = Array.isArray(plan.people) ? plan.people : [];
     var pets = Array.isArray(plan.pets) ? plan.pets : [];
     var members = people.concat(pets);
+    var _sfIcons = (typeof window !== 'undefined' && window.UL_ICONS) ? window.UL_ICONS : {};
 
     var rows = [];
-    rows.push('<div class="sf-row"><span class="k">💧 ' + _t('widget.tripStats.waterToCarry', 'Water to carry') + '</span><span class="v">' + plan.totalWater.toFixed(1) + ' L</span></div>');
-    rows.push('<div class="sf-row"><span class="k">🍲 ' + _t('widget.tripStats.foodToCarry', 'Food to carry') + '</span><span class="v">' + plan.foodKg.toFixed(2) + ' kg</span></div>');
-    rows.push('<div class="sf-row"><span class="k">🔥 ' + _t('widget.tripStats.energyNeeded', 'Energy needed') + '</span><span class="v">' + Math.round(plan.totalCalories || 0).toLocaleString() + ' kcal</span></div>');
+    rows.push('<div class="sf-row"><span class="k">' + (_sfIcons.svgCloudRain || '💧') + ' ' + _t('widget.tripStats.waterToCarry', 'Water to carry') + '</span><span class="v">' + plan.totalWater.toFixed(1) + ' L</span></div>');
+    rows.push('<div class="sf-row"><span class="k">' + (_sfIcons.svgMeal || '🍲') + ' ' + _t('widget.tripStats.foodToCarry', 'Food to carry') + '</span><span class="v">' + plan.foodKg.toFixed(2) + ' kg</span></div>');
+    rows.push('<div class="sf-row"><span class="k">' + (_sfIcons.svgFlame || '🔥') + ' ' + _t('widget.tripStats.energyNeeded', 'Energy needed') + '</span><span class="v">' + Math.round(plan.totalCalories || 0).toLocaleString() + ' kcal</span></div>');
     if (plan.electrolytes > 0) {
-      rows.push('<div class="sf-row"><span class="k">⚡ ' + _t('widget.tripStats.electrolyteTabs', 'Electrolyte tabs') + '</span><span class="v">' + plan.electrolytes + '</span></div>');
+      rows.push('<div class="sf-row"><span class="k">' + (_sfIcons.svgSparkle || '⚡') + ' ' + _t('widget.tripStats.electrolyteTabs', 'Electrolyte tabs') + '</span><span class="v">' + plan.electrolytes + '</span></div>');
     }
 
     // The day model, only when the trip is actually a multi-day one: a single
@@ -996,7 +1007,7 @@ function _sfwTripKm(rec, fallback) {
 
     return '<div class="sf-card" style="--sf-acc:var(--accent-blue,#3b82f6);">'
       + '<div class="sf-head"><div class="sf-head-l">'
-      + '<span class="sf-head-icon">💧</span>'
+      + '<span class="sf-head-icon" aria-hidden="true">' + (_sfIcons.svgCloudRain || '💧') + '</span>'
       + '<span class="sf-head-title">' + _t('widget.tripStats.consumablesTitle', 'Water & Food') + '</span>'
       + '</div><span class="sf-badge sf-badge-blue">' + _esc(badge) + '</span></div>'
       + daysNote
@@ -1046,9 +1057,10 @@ function _sfwTripKm(rec, fallback) {
 
   function _buildGearHtml(gearList, opts) {
     var fromRecord = !!(opts && opts.fromRecord);
+    var _sfIcons = (typeof window !== 'undefined' && window.UL_ICONS) ? window.UL_ICONS : {};
     if (!gearList || !gearList.length) {
       return '<div class="sf-card">' +
-        '<div class="sf-head"><div class="sf-head-l"><span class="sf-head-icon">⚙️</span><span class="sf-head-title">' + _t('widget.tripStats.gearTitle', 'Gear Performance') + '</span><span class="sf-badge">' + _t('widget.tripStats.itemsCount', '{n} items').replace('{n}', '0') + '</span></div></div>' +
+        '<div class="sf-head"><div class="sf-head-l"><span class="sf-head-icon" aria-hidden="true">' + (_sfIcons.svgSettings || '⚙️') + '</span><span class="sf-head-title">' + _t('widget.tripStats.gearTitle', 'Gear Performance') + '</span><span class="sf-badge">' + _t('widget.tripStats.itemsCount', '{n} items').replace('{n}', '0') + '</span></div></div>' +
         '<div style="font-size:11px;color:var(--text-tertiary,#64748b);padding:6px 0;">' + _t('widget.tripStats.gearEmpty', 'No gear items loaded.') + '</div>' +
         '</div>';
     }
@@ -1153,7 +1165,7 @@ function _sfwTripKm(rec, fallback) {
         '<span class="sf-gear-cat-name">' + _esc(catKey) + '</span>' +
         '<span class="sf-gear-cat-meta">' + catItems.length +
           ' · ' + _esc(_sfWtLabel(catW[catKey] + (catWorn[catKey] || 0))) +
-          (catDead[catKey] > 0 ? ' · ⚖️ ' + _esc(_sfWtLabel(catDead[catKey])) : '') +
+          (catDead[catKey] > 0 ? ' · ' + ((_sfIcons && _sfIcons.svgScale) || '⚖️') + ' ' + _esc(_sfWtLabel(catDead[catKey])) : '') +
         '</span></summary>';
       for (var ii = 0; ii < catItems.length; ii++) {
         var item = catItems[ii];
@@ -1187,14 +1199,14 @@ function _sfwTripKm(rec, fallback) {
       var tipItems = _esc(unusedItems.slice(0, 2).join(' ' + _t('widget.tripStats.and', 'and') + ' '));
       tipHtml = '<div class="sf-tip" style="flex-direction:column; gap:8px;">' +
         '<div style="display:flex; gap:8px; align-items:flex-start;">' +
-          '<span class="sf-tip-i">💡</span>' +
+          '<span class="sf-tip-i" aria-hidden="true">' + (_sfIcons.svgSparkle || '💡') + '</span>' +
           '<span class="sf-tip-t">' + tipItems +
           (unusedItems.length > 2 ? ' (' + _t('widget.tripStats.and', 'and') + ' ' + (unusedItems.length - 2) + ' ' + _t('widget.tripStats.more', 'more') + ')' : '') +
           ' ' + _t('widget.tripStats.unusedTip', 'were not used — consider leaving them behind for similar conditions next trip.') + '</span>' +
         '</div>' +
         '<div style="display:flex; justify-content:flex-end; border-top:1px solid rgba(255,255,255,0.08); padding-top:6px;">' +
           '<button type="button" class="sf-ic sf-ic-corr" id="sf-tag-unused-closet" style="display:inline-flex; align-items:center; gap:5px; font-size:9.5px; padding:4px 10px; cursor:pointer;">' +
-            '🏷️ ' + _t('widget.tripStats.updateCloset', 'Update Gear Closet (Tag Low Utilization)') +
+            '<span aria-hidden="true">' + (_sfIcons.svgTag || '🏷️') + '</span> ' + _t('widget.tripStats.updateCloset', 'Update Gear Closet (Tag Low Utilization)') +
           '</button>' +
         '</div>' +
         '</div>';
@@ -1207,7 +1219,7 @@ function _sfwTripKm(rec, fallback) {
     return '<div class="sf-card" data-sf-gear-card="1" style="--sf-acc:#818cf8;">' +
         '<div class="sf-head">' +
           '<div class="sf-head-l">' +
-            '<span class="sf-head-icon">⚙️</span>' +
+            '<span class="sf-head-icon" aria-hidden="true">' + (_sfIcons.svgSettings || '⚙️') + '</span>' +
             '<span class="sf-head-title">' + _t('widget.tripStats.gearTitle', 'Gear Performance') + '</span>' +
             '<span class="sf-badge">' + _t('widget.tripStats.itemsCount', '{n} items').replace('{n}', gearList.length) + '</span>' +
           '</div>' +
@@ -1215,12 +1227,12 @@ function _sfwTripKm(rec, fallback) {
         // Carried / worn / total. "Total pack weight" used to print the CARRIED
         // figure while the rows summed carried + worn, so the label and the
         // rows disagreed (user report: 2.3 kg headline over ~3.5 kg of rows).
-        '<div class="sf-row"><span class="k">🎒 ' + _t('widget.tripStats.carriedWeight', 'Carried') + '</span><span class="v">' + wtStr + '</span></div>' +
+        '<div class="sf-row"><span class="k">' + (_sfIcons.svgBox || '🎒') + ' ' + _t('widget.tripStats.carriedWeight', 'Carried') + '</span><span class="v">' + wtStr + '</span></div>' +
         (wornWt > 0
-          ? '<div class="sf-row"><span class="k">👕 ' + _t('widget.tripStats.wornOnBody', 'Worn on body') + '</span><span class="v">' + _esc(_sfWtLabel(wornWt)) + '</span></div>'
+          ? '<div class="sf-row"><span class="k">' + (_sfIcons.svgShirt || '👕') + ' ' + _t('widget.tripStats.wornOnBody', 'Worn on body') + '</span><span class="v">' + _esc(_sfWtLabel(wornWt)) + '</span></div>'
           : '') +
-        '<div class="sf-row"><span class="k">⚖️ ' + _t('widget.tripStats.totalPackWeight', 'Total pack weight') + '</span><span class="v">' + _esc(_sfWtLabel(totalWt + wornWt)) + '</span></div>' +
-        '<div class="sf-row"><span class="k">⚖️ ' + _t('widget.tripStats.deadWeight', 'Dead weight') + '</span><span class="v">' + (deadWt > 0 ? (deadWt >= 1000 ? (deadWt / 1000).toFixed(2) + ' kg' : deadWt + ' g') : _t('widget.tripStats.none', 'None')) + '</span></div>' +
+        '<div class="sf-row"><span class="k">' + (_sfIcons.svgScale || '⚖️') + ' ' + _t('widget.tripStats.totalPackWeight', 'Total pack weight') + '</span><span class="v">' + _esc(_sfWtLabel(totalWt + wornWt)) + '</span></div>' +
+        '<div class="sf-row"><span class="k">' + (_sfIcons.svgScale || '⚖️') + ' ' + _t('widget.tripStats.deadWeight', 'Dead weight') + '</span><span class="v">' + (deadWt > 0 ? (deadWt >= 1000 ? (deadWt / 1000).toFixed(2) + ' kg' : deadWt + ' g') : _t('widget.tripStats.none', 'None')) + '</span></div>' +
         gearRows +
         '<div class="sf-note">' +
           (fromRecord
@@ -1237,6 +1249,27 @@ function _sfwTripKm(rec, fallback) {
     'tools': '🔧', 'navigation': '🧭', 'companion': '🐕', 'dog': '🐕',
     'food': '🥣', 'water': '💧'
   };
+
+  function _sfItemIconSvg(catKey) {
+    var icons = (typeof window !== 'undefined' && window.UL_ICONS) ? window.UL_ICONS : {};
+    var map = {
+      'shelter': icons.svgCamp || '',
+      'sleep': icons.svgMoon || '',
+      'pack': icons.svgBox || '',
+      'clothing': icons.svgShirt || '',
+      'cook': icons.svgMeal || '',
+      'hydration': icons.svgCloudRain || '',
+      'essentials': icons.svgAlert || '',
+      'electronics': icons.svgSparkle || '',
+      'tools': icons.svgSettings || '',
+      'navigation': icons.svgCompass || '',
+      'companion': icons.svgUser || '',
+      'dog': icons.svgUser || '',
+      'food': icons.svgMeal || '',
+      'water': icons.svgCloudRain || ''
+    };
+    return map[catKey] || '';
+  }
 
   /** The CHECKLIST's category order, from GearTaxonomy (the one owner of the
    *  vocabulary) through its documented bridge — with a literal fallback for a
@@ -1285,9 +1318,10 @@ function _sfwTripKm(rec, fallback) {
   function _getItemIcon(cat) {
     var lower = (cat || '').toLowerCase();
     for (var key in ITEM_ICONS) {
-      if (lower.indexOf(key) >= 0) return ITEM_ICONS[key];
+      if (lower.indexOf(key) >= 0) return _sfItemIconSvg(key) || ITEM_ICONS[key];
     }
-    return '📦';
+    var icons = (typeof window !== 'undefined' && window.UL_ICONS) ? window.UL_ICONS : {};
+    return icons.svgBox || '📦';
   }
 
   // Only http(s) URLs may render as an <img> src (AGENTS §3.6 output
@@ -1307,6 +1341,8 @@ function _sfwTripKm(rec, fallback) {
   // escaped; absent data renders nothing (no fabricated placeholders).
   function _buildHeaderHtml(draft) {
     if (!draft) return '';
+    var _sfIcons = (typeof window !== 'undefined' && window.UL_ICONS) ? window.UL_ICONS : {};
+    var _sfIco = function (svg, fallback) { return (svg || fallback || ''); };
     // `tripName` is the draft's canonical name field (the designer writes it,
     // the Active Trip hero reads it); title/name are the archived-record
     // aliases. A rename in the journal must win over a stale alias.
@@ -1347,12 +1383,12 @@ function _sfwTripKm(rec, fallback) {
         '<img src="' + _esc(photoUrl) + '" alt="' + (overlayText ? '' : _esc(name || _t('widget.tripStats.yourTrip', 'Your trip'))) + '" />' +
         '<div class="sf-hero-banner-text">' +
           (name ? '<div class="sf-hero-banner-name">' + _esc(name) + '</div>' : '') +
-          (dest ? '<div class="sf-hero-banner-dest">📍 ' + _esc(dest) + '</div>' : '') +
+          (dest ? '<div class="sf-hero-banner-dest">' + _sfIco(_sfIcons.svgPin, '📍') + ' ' + _esc(dest) + '</div>' : '') +
         '</div>' +
       '</div>';
     } else {
       nameHtml = name ? '<div class="sf-hero-name">' + _esc(name) + '</div>' : '';
-      destHtml = dest ? '<div class="sf-hero-dest">📍 ' + _esc(dest) + '</div>' : '';
+      destHtml = dest ? '<div class="sf-hero-dest">' + _sfIco(_sfIcons.svgPin, '📍') + ' ' + _esc(dest) + '</div>' : '';
     }
     var descHtml = desc ? '<div class="sf-hero-desc">' + _esc(desc) + '</div>' : '';
 
@@ -1412,7 +1448,7 @@ function _sfwTripKm(rec, fallback) {
     }
     var p = draft.pitch && typeof draft.pitch === 'object' ? draft.pitch : null;
     if (p && (p.score != null || p.depart || p.camp)) {
-      var pBits = [_sfIco(_sfIcons.svgTent || _sfIcons.svgMountain, '⛺')];
+      var pBits = [_sfIco(_sfIcons.svgCamp || _sfIcons.svgMountain, '⛺')];
       if (p.score != null) pBits.push(_t('widget.summary.pitch', 'Pitch') + ' <b>' + _esc(String(p.score)) + '/100</b>');
       if (p.depart) pBits.push(_t('widget.summary.bestDepart', 'Depart') + ' ' + _esc(String(p.depart)));
       if (p.camp) pBits.push(_t('widget.summary.bestCamp', 'Camp') + ' ' + _esc(String(p.camp)));
@@ -1606,7 +1642,7 @@ function _sfwTripKm(rec, fallback) {
         tagBtn.disabled = true;
         if (typeof window.globalShowToast === 'function') {
           window.globalShowToast(
-            '🏷️ ' + _t('widget.tripStats.closetUpdated', 'Gear Closet Updated'),
+            _t('widget.tripStats.closetUpdated', 'Gear Closet Updated'),
             closetTagToastBody(_t, function (key, fallback, vars) {
               // The modal's `tFormat` shape, over this card's own bridge.
               var value = _t(key, fallback);
