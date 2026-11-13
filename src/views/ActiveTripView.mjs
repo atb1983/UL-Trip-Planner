@@ -1733,7 +1733,7 @@ var AT_HERO_TEMPLATE = `
       <button type="button" class="at-wrap-card status-hnp" id="at-wrap-card-hnp" data-at-wrap-action="hnp" data-i18n-aria-label="at.wrap.hnp.aria" aria-label="Review Hydration and Nutrition">
         <div class="at-wrap-card-top">
           <div class="at-wrap-card-title-group">
-            <span class="at-wrap-card-icon" aria-hidden="true">💧</span>
+            <span class="at-wrap-card-icon" aria-hidden="true">' + ((window.UL_ICONS || {}).svgCloudRain || '💧') + '</span>
             <div class="at-wrap-card-titles">
               <span class="at-wrap-card-name" data-i18n="wrapHub.hnp.name">Hydration &amp; Nutrition</span>
               <span class="at-wrap-card-sub" data-i18n="wrapHub.hnp.sub">Consumption review</span>
@@ -1755,7 +1755,7 @@ var AT_HERO_TEMPLATE = `
       <button type="button" class="at-wrap-card status-attention" id="at-wrap-card-gear" data-at-wrap-action="gear" data-i18n-aria-label="at.wrap.gear.aria" aria-label="Audit Gear and Dead Weight">
         <div class="at-wrap-card-top">
           <div class="at-wrap-card-title-group">
-            <span class="at-wrap-card-icon" aria-hidden="true">🎒</span>
+            <span class="at-wrap-card-icon" aria-hidden="true">' + ((window.UL_ICONS || {}).svgBox || '🎒') + '</span>
               <div class="at-wrap-card-titles">
                 <span class="at-wrap-card-name" data-i18n="wrapHub.gear.name">Gear &amp; Audit</span>
                 <span class="at-wrap-card-sub" data-i18n="wrapHub.gear.sub">Dead weight review</span>
@@ -1777,7 +1777,7 @@ var AT_HERO_TEMPLATE = `
       <button type="button" class="at-wrap-card status-journal" id="at-wrap-card-journal" data-at-wrap-action="journal" data-i18n-aria-label="at.wrap.journal.aria" aria-label="Audit Trail Journal">
         <div class="at-wrap-card-top">
           <div class="at-wrap-card-title-group">
-            <span class="at-wrap-card-icon" aria-hidden="true">📓</span>
+            <span class="at-wrap-card-icon" aria-hidden="true">' + ((window.UL_ICONS || {}).svgBook || '📓') + '</span>
             <div class="at-wrap-card-titles">
               <span class="at-wrap-card-name" data-i18n="wrapHub.journal.name">Trail Journal</span>
               <span class="at-wrap-card-sub" data-i18n="wrapHub.journal.sub">Notes &amp; Memories</span>
@@ -1803,7 +1803,7 @@ var AT_HERO_TEMPLATE = `
       <button type="button" class="at-wrap-card status-care" id="at-wrap-card-care" data-at-wrap-action="care" data-i18n-aria-label="at.wrap.care.aria" aria-label="Open the gear care plan">
         <div class="at-wrap-card-top">
           <div class="at-wrap-card-title-group">
-            <span class="at-wrap-card-icon" aria-hidden="true">\uD83E\uDDFC</span>
+            <span class="at-wrap-card-icon" aria-hidden="true">' + ((window.UL_ICONS || {}).svgSparkle || '\uD83E\uDDFC') + '</span>
             <div class="at-wrap-card-titles">
               <span class="at-wrap-card-name" data-i18n="wrapHub.care.name">Gear care</span>
               <span class="at-wrap-card-sub" data-i18n="wrapHub.care.sub">Wash, dry &amp; maintain</span>
@@ -1825,7 +1825,7 @@ var AT_HERO_TEMPLATE = `
       <button type="button" class="at-wrap-card status-milestones" id="at-wrap-card-badges" data-at-wrap-action="badges" data-i18n-aria-label="at.wrap.badges.aria" aria-label="View Milestones and Badges">
         <div class="at-wrap-card-top">
           <div class="at-wrap-card-title-group">
-            <span class="at-wrap-card-icon" aria-hidden="true">🎖️</span>
+            <span class="at-wrap-card-icon" aria-hidden="true">' + ((window.UL_ICONS || {}).svgTrophy || '🎖️') + '</span>
             <div class="at-wrap-card-titles">
               <span class="at-wrap-card-name" data-i18n="wrapHub.badges.name">Milestones</span>
               <span class="at-wrap-card-sub" data-i18n="wrapHub.badges.sub">Badges &amp; Records</span>
@@ -1851,7 +1851,7 @@ var AT_HERO_TEMPLATE = `
       <button type="button" class="at-wrap-card status-export" id="at-wrap-card-export" data-at-wrap-action="export" data-i18n-aria-label="at.wrap.export.aria" aria-label="Share and Export Trip" aria-haspopup="dialog">
         <div class="at-wrap-card-top">
           <div class="at-wrap-card-title-group">
-            <span class="at-wrap-card-icon" aria-hidden="true">📤</span>
+            <span class="at-wrap-card-icon" aria-hidden="true">' + ((window.UL_ICONS || {}).svgExport || '📤') + '</span>
             <div class="at-wrap-card-titles">
               <span class="at-wrap-card-name" data-i18n="wrapHub.export.name">Share &amp; Export</span>
               <span class="at-wrap-card-sub" data-i18n="wrapHub.export.sub">PDF, GPX &amp; Card</span>
