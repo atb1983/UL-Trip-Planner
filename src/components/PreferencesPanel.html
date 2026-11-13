@@ -3165,11 +3165,11 @@
       return '<section class="pref-detail-config-card" aria-labelledby="' + cfgId + '-title">'
         + '<div class="pref-detail-config-heading">'
         + '<span class="pref-detail-config-icon" aria-hidden="true">' + meta.icon + '</span>'
-        + '<div><h3 id="' + cfgId + '-title">' + t(meta.titleKey, meta.title) + '</h3>'
+        + '<div class="pref-detail-config-copy"><h3 id="' + cfgId + '-title">' + t(meta.titleKey, meta.title) + '</h3>'
         + '<p>' + t(meta.descKey, meta.desc) + '</p></div>'
         + '</div>'
         + '<button type="button" class="pref-detail-config-cta" data-pref-config="' + cfgPanel + '">'
-        + '<span aria-hidden="true">⚙️</span> ' + t(meta.ctaKey, meta.cta)
+        + '<span class="pref-detail-config-cta-ico" aria-hidden="true">' + _prefIcon('wrench', '⚙️') + '</span> ' + t(meta.ctaKey, meta.cta)
         + '</button>'
         + '</section>';
     }
@@ -3191,12 +3191,12 @@
       // Every surface chip is read-only: the legend explains the status
       // badges and where the extension appears (widget/button/panel).
       + '<p class="pref-surface-legend">' + translate('preferences.surface.legend', 'Status badges show where this extension appears and whether each surface is currently visible.') + '</p>'
-      + _surfRow('📊', _surfaceHeading('widget'), s.widget, 'widget')
-      + _surfRow('📌', _surfaceHeading('sidebar'), _sidebarModeItems(s.sidebar), 'sidebar')
-      + _surfRow('🔔', _surfaceHeading('badge'), s.badge, 'badge')
-      + _surfRow('📍', _surfaceHeading('active'), s.active, 'active')
-      + _surfRow('🔍', _surfaceHeading('inspector'), s.inspector, 'inspector')
-      + _surfRow('✏️', _surfaceHeading('designer'), s.designer, 'designer');
+      + _surfRow(_prefIcon('grid', '📊'), _surfaceHeading('widget'), s.widget, 'widget')
+      + _surfRow(_prefIcon('pin', '📌'), _surfaceHeading('sidebar'), _sidebarModeItems(s.sidebar), 'sidebar')
+      + _surfRow(_prefIcon('bell', '🔔'), _surfaceHeading('badge'), s.badge, 'badge')
+      + _surfRow(_prefIcon('pin', '📍'), _surfaceHeading('active'), s.active, 'active')
+      + _surfRow(_prefIcon('inspect', '🔍'), _surfaceHeading('inspector'), s.inspector, 'inspector')
+      + _surfRow(_prefIcon('edit', '✏️'), _surfaceHeading('designer'), s.designer, 'designer');
 
     // Check if any surface rows actually rendered; show fallback if none.
     var hasSurfaces = bodyHtml.indexOf('wg-detail') === -1 && bodyHtml.replace(/<[^>]*>/g, '').trim().length > 60;
@@ -3208,9 +3208,9 @@
       + '<div class="wg-detail-header">'
       + '<div class="wg-detail-header-row">'
       + '<div class="pref-detail-icon" aria-hidden="true">' + ico + '</div>'
-      + '<div>'
+      + '<div class="pref-detail-heading-copy">'
       + '<div class="wg-detail-title">' + safeTitle + '</div>'
-      + '<div class="wg-detail-meta">🧩 Extension details</div>'
+      + '<div class="wg-detail-meta"><span class="wg-detail-meta-ico" aria-hidden="true">' + _prefIcon('puzzle', '🧩') + '</span> <span>' + translate('preferences.plugins.extensionDetails', 'Extension details') + '</span></div>'
       + '</div>'
       + '</div>'
       + '</div>'
@@ -7400,7 +7400,12 @@
           width: 22px;
           font-size: 15px;
           text-align: center;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          color: var(--text-secondary, #94a3b8);
         }
+        .pref-surface-type-icon svg { width: 1em; height: 1em; display: block; }
         .pref-surface-title {
           margin: 0;
           color: var(--text-primary, #f8fafc);
@@ -7543,8 +7548,12 @@
           flex: 0 0 30px;
           border-radius: 8px;
           background: rgba(167,139,250,0.16);
+          color: var(--accent-light, #a78bfa);
           font-size: 16px;
         }
+        .pref-detail-config-icon svg, .pref-detail-config-cta-ico svg, .pref-detail-icon svg, .wg-detail-meta-ico svg { width: 1em; height: 1em; display: block; }
+        .pref-detail-config-cta-ico, .wg-detail-meta-ico { display: inline-flex; align-items: center; }
+        .wg-detail-meta { display: inline-flex; align-items: center; gap: 6px; }
         .pref-detail-config-heading h3 { margin: 0; color: var(--text-primary, #f8fafc); font-size: 12px; }
         .pref-detail-config-heading p { margin: 3px 0 0; color: var(--text-secondary, #cbd5e1); font-size: 10.5px; line-height: 1.45; }
         .pref-detail-config-cta {
@@ -7592,6 +7601,7 @@
           border-radius: var(--radius-sm, 8px);
           background: rgba(255,255,255,0.06);
           font-size: 22px;
+          color: var(--text-primary, #f8fafc);
         }
         .pref-dev-btn {
           min-height: 44px;
