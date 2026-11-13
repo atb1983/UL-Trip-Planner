@@ -1260,7 +1260,6 @@ function _startersHtml(m, opts) {
   var blockTotal = _t(totalKey, START_TOTAL_FB[totalKey],
     { n: all.n, wt: _fmtWt(all.knownG), u: all.unweighed });
 
-  var st = _starterTotals(sel.items);
   // ONE STATEMENT PER FACT. The selected chip already names the category, its
   // item count and its weight, so a caption above the rows repeated it verbatim
   // and the footer repeated it a third time (user report: "Essentials 1 item ·
@@ -1269,9 +1268,6 @@ function _startersHtml(m, opts) {
   // unweighed items the chip's known-weight figure cannot.
   var showTotal = groups.length > 1 || all.unweighed > 0;
   var selIdx = groups.indexOf(sel);
-  var addThese = _t(st.n === 1 ? 'widget.gearPack.advice.addTheseOne'
-    : 'widget.gearPack.advice.addThese',
-  st.n === 1 ? 'Add this {n} item' : 'Add these {n} items', { n: st.n });
 
   return '<div class="gpa-block gpa-starters">'
     + '<div class="gpa-headline">' + _esc(_t('widget.gearPack.advice.startTitle', 'Start with a category')) + '</div>'
@@ -1286,12 +1282,6 @@ function _startersHtml(m, opts) {
       'Categories this trip asks for')) + '">' + chips + '</div>'
     + '<div class="gpa-items-wrap" aria-live="polite">'
     + _starterItemsHtml(sel, selIdx)
-    + '<div class="gpa-acts"><button type="button" class="'
-    + (opts.primary === false ? 'gpa-btn gpa-btn--ghost' : 'gpa-btn gpa-btn--primary')
-    + '" data-gpa-starter-add="' + selIdx + '"'
-    + ' title="' + _esc(_t('widget.gearPack.advice.addCategory', 'Add {n} {cat} for this trip',
-      { n: st.n, cat: sel.label })) + '">'
-    + _esc(addThese) + '</button></div>'
     + '</div>'
     + (showTotal ? '<p class="gpa-note gpa-note--total">' + _esc(blockTotal) + '</p>' : '')
     + '</div>';
@@ -2320,23 +2310,7 @@ function _gpaWireControls(rootEl, model, selfRepaint, repaint, ctx) {
       });
     }(starterChips[si]));
   }
-  // The one starter writer. It is bound only for the category actually on
-  // screen, so there is never a control in the DOM that writes a list the user
-  // cannot see.
-  var starterAdd = rootEl.querySelector ? rootEl.querySelector('[data-gpa-starter-add]') : null;
-  if (starterAdd && starterAdd.addEventListener) {
-    starterAdd.addEventListener('click', function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      var idx = parseInt(starterAdd.getAttribute('data-gpa-starter-add') || '', 10);
-      var group = (idx >= 0 && model.starters[idx]) ? model.starters[idx] : null;
-      if (!group) return;
-      applyGearPackAdviceStarters(group);
-      // The category is spent: its rows are in the checklist now, so leaving the
-      // selection on it would show a list the user has already taken.
-      _starterSelKey = null;
-      repaint();
-    });
-  }
+  // Per-row starter adds (`data-gpa-starter-item`) are the writes for this list.
   // …and ONE ROW at a time. Bound for every row the paint drew, so there is
   // never a control here that writes a row the user cannot see.
   var starterItems = rootEl.querySelectorAll ? rootEl.querySelectorAll('[data-gpa-starter-item]') : [];

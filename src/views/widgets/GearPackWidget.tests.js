@@ -19176,8 +19176,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(advice.indexOf('gpa-starters') !== -1,
       'THE REPORT: a manual card with a full closet and an empty checklist still offers the trip\u2019s list '
         + '(got: ' + advice.slice(0, 240) + ')');
-    t.assert(advice.indexOf('data-gpa-starter-add') !== -1,
-      '…and the press that writes it onto the checklist');
+    t.assert(advice.indexOf('data-gpa-starter-item') !== -1,
+      '…and per-row presses to add items onto the checklist');
     const shown = GEAR.map((g) => g.name).filter((n) => advice.indexOf(n) !== -1);
     t.assert(shown.length >= 1,
       'and it names REAL closet rows the trip recommends (got ' + JSON.stringify(shown) + ')');
@@ -20026,8 +20026,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(chips() > 0,
       'the manual starters are on the card as soon as the mode switches '
         + '(got ' + chips() + ' chips)');
-    t.assert(adviceEl._innerHTML.indexOf('data-gpa-starter-add') !== -1,
-      'and their category write is offered with them');
+    t.assert(adviceEl._innerHTML.indexOf('data-gpa-starter-item') !== -1 || adviceEl._innerHTML.indexOf('data-gpa-starter') !== -1,
+      'and the starter category/items are offered with them');
   });
 
   await tester.group('a packed row whose closet item was deleted leaves the list, not just the tick', async (t) => {

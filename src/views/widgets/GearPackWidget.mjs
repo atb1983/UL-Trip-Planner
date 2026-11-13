@@ -9336,8 +9336,8 @@ function _gpRunPackAll(names, opts) {
       // button is the write. Measured reason — five `flex-wrap` preview columns
       // rendered at 138/109/160/126px across three ragged rows in a 360px side
       // column, with a different left border on each (`.freebuff/gp-starters-measure.cjs`).
-      '.gpa-chips { display:flex; flex-wrap:wrap; gap:6px; } ' +
-      '.gpa-chip { margin:0; width:auto; min-height:44px; display:inline-flex; align-items:center; gap:6px; padding:8px 12px; border-radius:9px; border:1px solid rgba(6,182,212,0.42); background:rgba(6,182,212,0.10); color:#7dd3fc; font:inherit; font-size:11px; font-weight:700; cursor:pointer; } ' +
+      '.gpa-chips { display:flex; flex-wrap:wrap; gap:4px; } ' +
+      '.gpa-chip { margin:0; width:auto; min-height:32px; display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:8px; border:1px solid rgba(6,182,212,0.42); background:rgba(6,182,212,0.10); color:#7dd3fc; font:inherit; font-size:10.5px; font-weight:700; cursor:pointer; } ' +
       '.gpa-chip:hover { background:rgba(6,182,212,0.20); color:#e0f2fe; } ' +
       '.gpa-chip:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
       // The SELECTED chip is filled, not merely tinted: with the list below it,
