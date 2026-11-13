@@ -1443,12 +1443,13 @@ function packSceneHtml(m, state) {
   var minimalLabel = minimal
     ? _t('widget.gearPack.loadmap.minimalOff', 'Exit minimal')
     : _t('widget.gearPack.loadmap.minimalOn', 'Minimal');
-  out += '<div class="glmpack-hud glmpack-hud-top"><div class="glmpack-seg" role="group" aria-label="' +
+  var viewSeg = minimal ? '' : ('<div class="glmpack-seg" role="group" aria-label="' +
     _esc(_t('widget.gearPack.loadmap.viewAngle', 'View angle')) + '">' +
     '<button type="button" data-view="front" aria-pressed="' + (view === 'front') + '">' + _esc(_t('widget.gearPack.loadmap.vFront', 'Front')) + '</button>' +
     '<button type="button" data-view="angled" aria-pressed="' + (view === 'angled') + '">' + _esc(_t('widget.gearPack.loadmap.vAngled', 'Angled')) + '</button>' +
     '<button type="button" data-view="side" aria-pressed="' + (view === 'side') + '">' + _esc(_t('widget.gearPack.loadmap.vSide', 'Side')) + '</button>' +
-    '</div>' +
+    '</div>');
+  out += '<div class="glmpack-hud glmpack-hud-top">' + viewSeg +
     /* THE WEIGHT HEAT CUE (audit follow-up: "a weight heatmap toggle on the
        bands"). A toggle, not a mode: it answers "where is the mass" without
        changing the packing, so it must be reachable at any angle and easy to
@@ -1473,15 +1474,19 @@ function packSceneHtml(m, state) {
       '<span aria-hidden="true">\u25A3</span> ' + _esc(minimalLabel) +
     '</button></div>';
   out += '<div class="glmpack-hud glmpack-hud-bottom">';
-  out += '<div class="glmpack-readout" role="status" aria-live="polite" data-readout>' +
-    _esc(_t('widget.gearPack.loadmap.readoutIdle', 'Drag the pack to turn it. Nearest you is against your back. Pick an item to see where it goes.')) + '</div>';
+  if (!minimal) {
+    out += '<div class="glmpack-readout" role="status" aria-live="polite" data-readout>' +
+      _esc(_t('widget.gearPack.loadmap.readoutIdle', 'Drag the pack to turn it. Nearest you is against your back. Pick an item to see where it goes.')) + '</div>';
+  }
   out += '<div class="glmpack-zoomrow">';
   out += '<div class="glmpack-seg glmpack-zoom" role="group" aria-label="' + _esc(_t('widget.gearPack.loadmap.zoom', 'Zoom')) + '">' +
     '<button type="button" data-zoom="-1" aria-label="' + _esc(_t('widget.gearPack.loadmap.zoomOut', 'Zoom out')) + '">\u2212</button>' +
     '<span data-zoom-level aria-hidden="true">100%</span>' +
     '<button type="button" data-zoom="1" aria-label="' + _esc(_t('widget.gearPack.loadmap.zoomIn', 'Zoom in')) + '">+</button></div>';
-  out += '<button type="button" class="glmpack-reset" data-orbit-reset>' +
-    _esc(_t('widget.gearPack.loadmap.resetView', 'Reset view')) + '</button>';
+  if (!minimal) {
+    out += '<button type="button" class="glmpack-reset" data-orbit-reset>' +
+      _esc(_t('widget.gearPack.loadmap.resetView', 'Reset view')) + '</button>';
+  }
   out += '</div></div>';
   out += '</div>';
 
