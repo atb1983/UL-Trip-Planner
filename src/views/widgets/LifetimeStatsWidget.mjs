@@ -175,10 +175,19 @@
     if (typeof el.setAttribute === 'function') el.setAttribute('aria-label', label);
   }
 
+
+  function _lsSvg(name) {
+    var paths = {
+      chart: '<path d="M4 19V5"></path><path d="M4 19h16"></path><rect x="7" y="11" width="3" height="6" rx="1"></rect><rect x="12" y="8" width="3" height="9" rx="1"></rect><rect x="17" y="6" width="3" height="11" rx="1"></rect>'
+    };
+    var p = paths[name] || paths.chart;
+    return '<svg class="ul-ico-svg ls-ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + p + '</svg>';
+  }
+
   var TEMPLATE = (function () {
     // No level chip in the header: the ring already names the level, and a
     // second copy in the chrome was the duplication (user request).
-    var h = window.BaseWidget.header('📊', 'Lifetime Telemetry', '',
+    var h = window.BaseWidget.header(_lsSvg('chart'), 'Lifetime Telemetry', '',
       { titleId: 'lifetime-stats-widget-title', i18nKey: 'widget.title.lifetimeTelemetry' });
     return '<style>' + LIFETIME_CSS + '</style>' + window.BaseWidget.container(
       h +
