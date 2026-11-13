@@ -125,8 +125,8 @@ assert.match(panelSrc, /type: 'satellite'[\s\S]+?visibleTonight:/,
   'Starlink passes join the tonight list');
 assert.match(panelSrc, /class="cel-deepsky-tile cel-item-clickable" data-cat="/,
   'tonight tiles carry the canonical data-cat the filter chips key off');
-assert.match(panelSrc, /function _applyCelFilter\(cat\)[\s\S]+?\.cel-deepsky-tile\[data-cat\]/,
-  'filter chips apply to tonight tiles as well as event rows');
+assert.match(panelSrc, /function _applyCelFilters\(\)[\s\S]+?\.cel-deepsky-tile\[data-cat\]/,
+  'filter chips apply to tonight tiles as well as event rows (multi-select)');
 assert.match(panelSrc, /class="cel-deepsky-empty" hidden/,
   'an empty-grid note explains a filter that matches no tonight target');
 assert.match(cssSrc, /\.cel-deepsky-empty \{/,
