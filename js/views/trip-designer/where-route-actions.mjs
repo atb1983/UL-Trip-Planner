@@ -127,6 +127,11 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
   // The strip holds the Calculate action; Save/Download live in the applied
   // route detail when a route is shown.
   if (box) box.hidden = !decision.canCalculate;
+  // Route calculation/apply state can change whether the connector distance
+  // is "estimated (straight line)".
+  if (typeof globalThis.tdRefreshRouteDistance === 'function' && st) {
+    try { globalThis.tdRefreshRouteDistance(canvasEl, st); } catch (_) { /* best-effort */ }
+  }
 };
 
 // Two-way exclusion for the WHERE section's two ways of describing a trip.

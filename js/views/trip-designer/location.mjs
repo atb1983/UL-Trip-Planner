@@ -716,6 +716,35 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
   // turning the connector into a wall of numbers.
   var legsText = legs.length > 1 ? legs.map(_tdDistFmt).join(' + ') + ' km' : '';
   if (legsEl) legsEl.textContent = legsText;
+  // Straight-line estimate indicator: shown unless a correctly calculated route
+  // exists and the routing plugin/capability is enabled.
+  var estEl = canvasEl.querySelector('#td-route-dist-est');
+  if (estEl) {
+    var showEstimated = true;
+    try {
+      var route = canvasEl._tdRoute || null;
+      var calc = false;
+      var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+      if (route && RU && typeof RU.routeStatsSource === 'function') {
+        calc = RU.routeStatsSource(route) === 'calculated';
+      } else if (route && RU && typeof RU.hasRouteLineGeometry === 'function') {
+        calc = !!RU.hasRouteLineGeometry(route);
+      } else if (route) {
+        var rf = route.route_features || route.routeFeatures || null;
+        var coords = rf && (rf.geometry || rf.coords || rf.coordinates || (rf.line && rf.line.coordinates));
+        calc = (Array.isArray(coords) && coords.length >= 2) || (typeof route.gpx === 'string' && route.gpx.length > 0);
+      }
+      var routingReady = false;
+      var rtr = (typeof window !== 'undefined' && window.MapRouter) || null;
+      if (rtr && typeof rtr.hasKey === 'function') routingReady = !!rtr.hasKey();
+      else {
+        var stApi = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
+        routingReady = !!(stApi.openrouteservice && stApi.openrouteservice.configured);
+      }
+      if (calc && routingReady) showEstimated = false;
+    } catch (_) { /* keep estimated visible on uncertainty */ }
+    estEl.hidden = !showEstimated;
+  }
   var hint = tdResolveBadgeText('designer.where.distHint',
     'Straight-line distance between your selected points');
   strip.title = hint;
