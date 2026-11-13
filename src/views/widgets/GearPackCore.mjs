@@ -229,6 +229,11 @@
   // cache). The checklist is the source of PACKED truth; the universe it is
   // counted against is `_gearUniverse` below (see gearPackChecklistProgress).
   function _planGearItems() {
+    // No Hydration & Nutrition → no plan, so the plan's rows are not the
+    // trip's items either. A switched-off plugin may not leave its Water Carry
+    // / Food Rations rows in the denominator while the list draws 18 rows and
+    // the badge says "of 20" (user report 2026-11-13).
+    if (!_isCookHydrationPluginEnabled()) return [];
     try {
       if (typeof window !== 'undefined' && window.lastApiResult &&
           Array.isArray(window.lastApiResult.totalList)) {
@@ -279,9 +284,17 @@
     var closet = opts.closetItems || _getOwnedClosetItems();
     var out = [];
     var seen = {};
+    // The published subject and the published extras are drawn rows, so a
+    // plan-own row reaches this list even when the band that draws it is
+    // hidden. With the plugin off those rows are NOT part of the pack: the
+    // universe has to agree with the rows on screen, which is the whole reason
+    // it exists (user report 2026-11-13: "we say 0 of 20 but there are only 18
+    // elements in the gear checklist").
+    var planRowsAllowed = _isCookHydrationPluginEnabled();
     var push = function (name, source) {
       var key = _normGearName(name);
       if (!key || seen[key]) return;
+      if (!planRowsAllowed && gearPackIsPlanRow(key)) return;
       seen[key] = true;
       out.push({ key: key, name: name, source: source });
     };
@@ -1724,8 +1737,16 @@ function _ghostRow(name, entry) {
     return _tripShapeFacts(draft).overnight;
   }
 
+  // The plugin's REAL id (fixtures/plugin-surfaces.json5). Asking for the two
+  // legacy dashboard cards it replaced — 'nutrition' and 'hydration' — matched
+  // no catalogue entry, and `globalIsPluginEnabled` answers FALSE for an id it
+  // does not know: every caller of this gate read "off" on every boot, even
+  // with the plugin switched on. That is how a switched-off plugin's rows kept
+  // reaching the pack count, and why the guard work below had never fired
+  // (user report 2026-11-13: "we are still counting those hydration and
+  // nutrition rows even if that plugin is disabled").
   function _isCookHydrationPluginEnabled() {
-    return _isPluginEnabled('nutrition') && _isPluginEnabled('hydration');
+    return _isPluginEnabled('hydrationNutrition');
   }
 
   function _isCategoryAllowed(cat, draft) {
@@ -1743,6 +1764,12 @@ function _ghostRow(name, entry) {
       if (!_isPluginEnabled('adventureTeam')) return false;
       if (!_hasCompanionPet(draft)) return false;
     }
+    // Cook & Hydration IS the Hydration & Nutrition plugin's category — its
+    // water, filter, bottle, stove and food rows are the plan's own gear, so
+    // with the plugin switched off the category goes with it (user request
+    // 2026-11-13: "make the hydration and nutrition plugin's related elements
+    // completely hidden from the active trip if that plugin is disabled").
+    if (cat === 'Cook & Hydration' && !_isCookHydrationPluginEnabled()) return false;
     // TRIP-SHAPE gating, read from the ENGINE's own verdict rather than a
     // hand-written list here. `GearKit.categoryInShape` is the single answer
     // to "does this category belong to this trip at all" — the same verdict
@@ -4794,7 +4821,11 @@ function _scanTripTemps(dayArr, draft) {
 
   function _layer(item) {
     if (!item) return LAYERS.accessory;
-    var rawName = String(item.name || item.item || '').toLowerCase();
+    // `_name` too: the pack's OWN rows (the mandatory/gap-fill scan) carry
+    // `_name`, and a name rule that only read `name`/`item` never saw them —
+    // which is why the waterproof cover and the liner classified as generic
+    // accessories on the rows the pack itself builds.
+    var rawName = String(item.name || item.item || item._name || '').toLowerCase();
     // Fuel classification precedes the legacy `Stove` subcategory so an old
     // persisted `Stove / Winter Gas Mix` row becomes a separate fuel role
     // without a closet migration or a second cooker recommendation.
@@ -6432,6 +6463,10 @@ function _scanTripTemps(dayArr, draft) {
     // this entry the catalog row fell to the `acc` fallback and wore the
     // generic Accessory caption beside the shell it backs up.
     liner: LAYERS.liner,
+    // The cover is the OUTSIDE half of the same waterproofing answer. Without
+    // this entry its plan row fell to the `acc` fallback, so the pack called a
+    // row the engine plans as `cover` an Accessory and the parity sweep failed.
+    cover: LAYERS.cover,
     dog: LAYERS.dog, 'dog-sleep': LAYERS['dog-sleep'],
     // 'carry' maps the SUGGEST 'Backpack' entry (which the catalog files under
     // Essentials) to the pack's carry layer so the optimizer row + pack

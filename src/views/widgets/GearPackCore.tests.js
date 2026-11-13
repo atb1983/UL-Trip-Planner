@@ -145,6 +145,48 @@ function buildCore(opts) {
 async function runTests() {
   const tester = new SimpleTester();
 
+  // A switched-OFF Hydration & Nutrition plugin owns nothing in the pack: its
+  // Cook & Hydration category, its plan rows and their count all leave with it
+  // (user request 2026-11-13: the pack still said "0 of 20" over 18 rows and
+  // still listed the plugin's water gear). The gate is the plugin's REAL id —
+  // asking for the two legacy cards it replaced answered "off" on every boot.
+  await tester.group('Hydration & Nutrition off: its category, rows and count leave the pack', (t) => {
+    const off = buildCore({ storage: { 'plugin_hydrationNutrition': 'false' } });
+    t.assert(off.api._isCategoryAllowed('Cook & Hydration', {}) === false,
+      'the Cook & Hydration category is hidden while the plugin is off');
+    t.assert(off.api._isCategoryAllowed('Clothing', {}) === true,
+      'and the other categories still render');
+
+    const on = buildCore({ storage: {} });
+    t.assert(on.api._isCategoryAllowed('Cook & Hydration', {}) === true,
+      'the category comes back with the plugin on — the gate reads the plugin, not a constant');
+
+    // A plan row survives in storage (the ghost map and the plan's authorship
+    // list) after the plugin is switched off. It must not be counted: the list
+    // no longer draws it, so the denominator may not include it.
+    const planStorage = {
+      'plugin_hydrationNutrition': 'false',
+      'td_gear_plan_rows': JSON.stringify(['watercarry28l']),
+      'td_gear_packed_missing': JSON.stringify({
+        'Water Carry 2.8L': { cat: 'Cook & Hydration', wt: 2800 },
+      }),
+    };
+    const offPack = buildCore({ storage: planStorage });
+    t.assert(offPack.api.gearPackChecklistProgress().total === 0,
+      'a leftover plan row is not in the total while the plugin is off (got '
+        + offPack.api.gearPackChecklistProgress().total + ')');
+
+    const onPack = buildCore({ storage: {
+      'td_gear_plan_rows': JSON.stringify(['watercarry28l']),
+      'td_gear_packed_missing': JSON.stringify({
+        'Water Carry 2.8L': { cat: 'Cook & Hydration', wt: 2800 },
+      }),
+    } });
+    t.assert(onPack.api.gearPackChecklistProgress().total === 1,
+      'and it IS counted with the plugin on (got '
+        + onPack.api.gearPackChecklistProgress().total + ')');
+  });
+
   // ── The item's NOTE, written from the Dead Weight audit ──────────────────
   // User request: "adding notes to a non used element (it should update the
   // item's note)". One reader and one writer, both on the closet's own store:
@@ -2337,7 +2379,7 @@ async function runTests() {
     const liners = gk.strategyPlan('recommended', {
       tempLow: 8, tempHigh: 14, activity: 'hiking', shape: 'overnight',
       weather: { rainPercent: 10, precipMm: 12 },
-    }).categories.Essentials.suggestions.filter((s) => s.layer === 'liner');
+    }).categories.Backpack.suggestions.filter((s) => s.layer === 'liner');
     t.assert(liners.length === 1,
       'heavy rain adds the pack-liner role to the plan (got ' + liners.length + ')');
   });
@@ -3786,8 +3828,8 @@ async function runTests() {
 
     t.assert(a.api._catOfItem({ name: 'Osprey 40L', category: 'Essentials', subcategory: 'Pack' }) === 'Backpack',
       "_catOfItem routes the pack to its OWN category, not Essentials");
-    t.assert(a.api._catOfItem({ name: 'Pack Liner', category: 'Essentials', subcategory: 'Essentials>Pack Liner' }) === 'Essentials',
-      'and a pack liner still belongs to Essentials');
+    t.assert(a.api._catOfItem({ name: 'Pack Liner', category: 'Essentials', subcategory: 'Essentials>Pack Liner' }) === 'Backpack',
+      'and a pack liner follows its pack into Backpack (Pack / Pack Liner / Waterproof Cover are the pack subs now)');
 
     const order = a.api._catOrder();
     t.assert(order['Backpack'] === -1,
