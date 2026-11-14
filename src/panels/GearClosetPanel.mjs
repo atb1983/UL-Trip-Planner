@@ -2545,8 +2545,28 @@
       + '</div>';
 
     if (totalItems > 0) {
-      // Condensed digest: keep essentials only (counts/weight summary) and avoid
-      // the full analytics breakdown (donut, bars, heaviest list) which feels busy.
+      // Condensed digest: essentials plus a few high-value insights (without the
+      // full analytics breakdown: donut, bars, full heaviest list).
+      var missingWeightCount = 0;
+      var heaviestItem = null;
+      for (var csi = 0; csi < items.length; csi++) {
+        var csIt = items[csi] || {};
+        var csW = (typeof csIt.weight === 'number' && isFinite(csIt.weight) && csIt.weight > 0) ? csIt.weight : 0;
+        if (csW <= 0) missingWeightCount++;
+        if (!heaviestItem || csW > heaviestItem._w) {
+          heaviestItem = { name: (csIt.name || '').toString(), _w: csW, cat: _catLabel((csIt.category || 'Other').toString().trim()) };
+        }
+      }
+      var topCat = catByWeight.length ? catByWeight[0] : (catList.length ? catList[0] : '');
+      var topCatCount = topCat ? (categories[topCat] || 0) : 0;
+      var topCatWeight = topCat ? (categoryWeight[topCat] || 0) : 0;
+
+      var splitParts = [];
+      if (packWeight > 0) splitParts.push(_t('panel.gearCloset.carry', 'Carry') + ' ' + _fmtWeight(packWeight));
+      if (wornWeight > 0) splitParts.push(_t('panel.gearCloset.worn', 'Worn') + ' ' + _fmtWeight(wornWeight));
+      if (consumableWeight > 0) splitParts.push(_t('panel.gearCloset.consumable', 'consumable') + ' ' + _fmtWeight(consumableWeight));
+      if (!splitParts.length) splitParts.push(_t('panel.gearCloset.carry', 'Carry') + ' ' + _fmtWeight(packWeight));
+
       html += '<div class="gc-cond-summary">'
         + '<div class="gc-cond-summary-row">'
         + '<span class="gc-cond-summary-k"><span class="gc-cond-summary-ico" aria-hidden="true">▥</span>' + _t('panel.gearCloset.categories', 'Categories') + '</span>'
@@ -2556,7 +2576,30 @@
         + '<span class="gc-cond-summary-k"><span class="gc-cond-summary-ico" aria-hidden="true">⚖</span>' + _t('panel.gearCloset.avgItem', 'Avg item') + '</span>'
         + '<span class="gc-cond-summary-v">' + _fmtWeight(avgItemWeight) + '</span>'
         + '</div>'
+        + '<div class="gc-cond-summary-row">'
+        + '<span class="gc-cond-summary-k"><span class="gc-cond-summary-ico" aria-hidden="true">◔</span>' + _t('panel.gearCloset.weightSplit', 'Weight split') + '</span>'
+        + '<span class="gc-cond-summary-v">' + _esc(splitParts.join(' · ')) + '</span>'
         + '</div>';
+      if (topCat) {
+        var topCatMeta = _fmtWeight(topCatWeight) + ' · ' + topCatCount + ' ' + (topCatCount === 1 ? _t('panel.gearCloset.itemSingular', 'item') : _t('panel.gearCloset.items', 'items'));
+        html += '<div class="gc-cond-summary-row">'
+          + '<span class="gc-cond-summary-k"><span class="gc-cond-summary-ico" aria-hidden="true">🏷</span>' + _t('panel.gearCloset.topCategory', 'Top category') + '</span>'
+          + '<span class="gc-cond-summary-v">' + _esc(topCat) + ' <span style="opacity:.75;font-weight:500;">(' + _esc(topCatMeta) + ')</span></span>'
+          + '</div>';
+      }
+      if (heaviestItem && heaviestItem._w > 0) {
+        html += '<div class="gc-cond-summary-row">'
+          + '<span class="gc-cond-summary-k"><span class="gc-cond-summary-ico" aria-hidden="true">▲</span>' + _t('panel.gearCloset.heaviestItem', 'Heaviest item') + '</span>'
+          + '<span class="gc-cond-summary-v">' + _esc(heaviestItem.name || _t('panel.gearCloset.itemSingular', 'Item')) + ' <span style="opacity:.75;font-weight:500;">(' + _esc(_fmtWeight(heaviestItem._w)) + ')</span></span>'
+          + '</div>';
+      }
+      if (missingWeightCount > 0) {
+        html += '<div class="gc-cond-summary-row">'
+          + '<span class="gc-cond-summary-k"><span class="gc-cond-summary-ico" aria-hidden="true">○</span>' + _t('panel.gearCloset.missingWeight', 'Missing weight') + '</span>'
+          + '<span class="gc-cond-summary-v">' + missingWeightCount + ' ' + (missingWeightCount === 1 ? _t('panel.gearCloset.itemSingular', 'item') : _t('panel.gearCloset.items', 'items')) + '</span>'
+          + '</div>';
+      }
+      html += '</div>';
 
     } else {
       // Condensed empty state — read-only digest: no add/import actions here.
