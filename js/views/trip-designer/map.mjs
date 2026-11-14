@@ -769,13 +769,15 @@ function _tdRunAreaDownload(canvasEl, btn) {
       try { window.globalShowToast(tdResolveBadgeText(key, fallback), level || 'error'); } catch (_) {}
     }
   };
-  arm('caching');
-  tdCacheTripArea(canvasEl, {
-    // Two phases (see warmTilesForBbox): tile fetching, then the slower cache
-    // verification — surfaced separately so the label never looks frozen on the
-    // last warm count.
-    onProgress: function (done, total, phase) { arm(phase, done, total); },
-  }).then(function (result) {
+
+  var proceed = function () {
+    arm('caching');
+    tdCacheTripArea(canvasEl, {
+      // Two phases (see warmTilesForBbox): tile fetching, then the slower cache
+      // verification — surfaced separately so the label never looks frozen on the
+      // last warm count.
+      onProgress: function (done, total, phase) { arm(phase, done, total); },
+    }).then(function (result) {
     // Fail closed, like the shared controller: a device with no tile store and a
     // warm that stored nothing must NOT be announced as "cached". (This used to
     // fall through to the success toast whenever no worker was controlling the
@@ -814,11 +816,43 @@ function _tdRunAreaDownload(canvasEl, btn) {
     // (see tdRefreshOfflineReadiness).
     if (typeof tdRefreshOfflineReadiness === 'function') tdRefreshOfflineReadiness(canvasEl);
     else if (typeof tdRefreshCacheReadiness === 'function') tdRefreshCacheReadiness(canvasEl);
-  }).catch(function () {
-    disarm(true);
-    toast('designer.where.cacheFailed', 'Could not cache the map — check your connection');
-    tdRefreshCacheReadiness(canvasEl);
-  });
+    }).catch(function () {
+      disarm(true);
+      toast('designer.where.cacheFailed', 'Could not cache the map — check your connection');
+      tdRefreshCacheReadiness(canvasEl);
+    });
+  };
+
+  // Metered/cellular guard: warn before large map downloads.
+  try {
+    var bbox = (typeof tdTripCacheBbox === 'function') ? tdTripCacheBbox(canvasEl) : null;
+    var est = bbox && typeof tdCacheEstimate === 'function' ? tdCacheEstimate(bbox) : null;
+    var bytes = est ? ((typeof est.bytes === 'number') ? est.bytes : ((est.kb || 0) * 1024)) : 0;
+    var cellular = !!(typeof window !== 'undefined' && window.NetworkMonitor && typeof window.NetworkMonitor.isCellular === 'function' && window.NetworkMonitor.isCellular());
+    var large = bytes >= 5 * 1024 * 1024; // warn on cellular for meaningful downloads
+    if (cellular && large) {
+      var sizeLabel = (typeof formatBytes === 'function') ? formatBytes(bytes) : (est && est.kb ? (est.kb + ' KB') : '');
+      var title = tdResolveBadgeText('designer.offline.meteredTitle', 'Use mobile data for map download?');
+      var body = (tdResolveBadgeText('designer.offline.meteredBody', 'Downloading this map area may use about {size} on a cellular/metered connection. Continue?') || '').replace('{size}', sizeLabel || 'a large amount of data');
+      var confirmLabel = tdResolveBadgeText('designer.offline.meteredConfirm', 'Download anyway');
+      var cancelLabel = tdResolveBadgeText('designer.offline.meteredCancel', 'Not now');
+      if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+        window.globalShowConfirmDialogV2({
+          title: title,
+          message: body,
+          confirmLabel: confirmLabel,
+          cancelLabel: cancelLabel,
+          onConfirm: function () { proceed(); }
+        });
+        return;
+      }
+      if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialog === 'function') {
+        window.globalShowConfirmDialog(title, body, confirmLabel, cancelLabel, function () { proceed(); });
+        return;
+      }
+    }
+  } catch (_) { /* fall through */ }
+  proceed();
 }
 
 // Human-readable storage estimate (offline-map §12.5). Formatting is the

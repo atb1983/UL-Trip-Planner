@@ -173,27 +173,101 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
               }
             });
             if (cacheP && typeof cacheP.then === 'function') {
-              cacheP.then(function (ok) {
+              cacheP.then(function (result) {
+                var ok = (result && typeof result === 'object' && 'stored' in result) ? Number(result.stored) : Number(result);
+                var failed = (result && typeof result === 'object' && result.failed) ? Number(result.failed) : 0;
+                var mapStarted = !!(result && typeof result === 'object' && result.mapStarted);
+                var mapDeferredMetered = !!(result && typeof result === 'object' && result.mapDeferredMetered);
+                var success = (ok > 0 || mapStarted) && failed === 0;
+                var partial = ((ok > 0 || mapStarted) && failed > 0) || mapDeferredMetered;
                 try {
-                  if (window.DiscoveryPanel && typeof window.DiscoveryPanel.hideBackgroundProgress === 'function') {
+                  if (window.DiscoveryPanel && typeof window.DiscoveryPanel.showBackgroundProgress === 'function') {
+                    if (success || partial || ok > 0 || mapStarted || mapDeferredMetered) {
+                      var doneTitle = mapDeferredMetered && !mapStarted && ok === 0
+                        ? ((typeof tdResolveBadgeText === 'function') ? tdResolveBadgeText('designer.offline.cacheBgNeedsWifiTitle', 'Map download needs Wi-Fi') : 'Map download needs Wi-Fi')
+                        : ((typeof tdResolveBadgeText === 'function') ? tdResolveBadgeText('designer.offline.cacheBgDoneTitle', 'Offline data ready') : 'Offline data ready');
+                      var doneSub = '';
+                      if (mapDeferredMetered) {
+                        doneSub = (typeof tdResolveBadgeText === 'function')
+                          ? tdResolveBadgeText('designer.offline.meteredDeferred', 'Map download skipped on cellular data — download it from the Offline & freshness card when on Wi-Fi.')
+                          : 'Map download skipped on cellular data — download it from the Offline & freshness card when on Wi-Fi.';
+                        if (ok > 0) {
+                          var savedMsg = (typeof tdResolveBadgeText === 'function')
+                            ? tdResolveBadgeText('designer.offline.cacheAllDone', 'Saved {n} location(s) for offline use').replace('{n}', String(ok))
+                            : ('Saved ' + String(ok) + ' location(s) for offline use');
+                          doneSub = savedMsg + ' ' + doneSub;
+                        }
+                      } else if (failed > 0) {
+                        doneSub = (typeof tdResolveBadgeText === 'function')
+                          ? tdResolveBadgeText('designer.offline.cacheBgPartial', 'Some items could not be cached. You can retry from the Offline & freshness card.')
+                          : 'Some items could not be cached. You can retry from the Offline & freshness card.';
+                      } else if (mapStarted) {
+                        doneSub = (typeof tdResolveBadgeText === 'function')
+                          ? tdResolveBadgeText('designer.offline.cacheBgMapContinuing', 'Forecasts saved. Map download may continue in the background.')
+                          : 'Forecasts saved. Map download may continue in the background.';
+                      } else if (ok > 0) {
+                        doneSub = (typeof tdResolveBadgeText === 'function')
+                          ? tdResolveBadgeText('designer.offline.cacheAllDone', 'Saved {n} location(s) for offline use').replace('{n}', String(ok))
+                          : ('Saved ' + String(ok) + ' location(s) for offline use');
+                      } else {
+                        doneSub = (typeof tdResolveBadgeText === 'function')
+                          ? tdResolveBadgeText('designer.offline.cacheBgFailed', 'Offline caching did not finish. You can try caching again from the Offline & freshness card.')
+                          : 'Offline caching did not finish. You can try caching again from the Offline & freshness card.';
+                      }
+                      var state = (failed === 0 && !mapDeferredMetered && (ok > 0 || mapStarted)) ? 'success' : ((ok > 0 || mapStarted || mapDeferredMetered) ? 'success' : 'error');
+                      if (mapDeferredMetered && !mapStarted) state = 'error';
+                      window.DiscoveryPanel.showBackgroundProgress(doneTitle, { state: state, sub: doneSub });
+                      window.DiscoveryPanel.hideBackgroundProgress(mapDeferredMetered ? 7000 : 5000);
+                    } else {
+                      var failTitle = (typeof tdResolveBadgeText === 'function')
+                        ? tdResolveBadgeText('designer.offline.cacheBgFailedTitle', 'Offline caching incomplete')
+                        : 'Offline caching incomplete';
+                      var failSub = (typeof tdResolveBadgeText === 'function')
+                        ? tdResolveBadgeText('designer.offline.cacheBgFailed', 'Offline caching did not finish. You can try caching again from the Offline & freshness card.')
+                        : 'Offline caching did not finish. You can try caching again from the Offline & freshness card.';
+                      window.DiscoveryPanel.showBackgroundProgress(failTitle, { state: 'error', sub: failSub });
+                      window.DiscoveryPanel.hideBackgroundProgress(7000);
+                    }
+                  } else if (window.DiscoveryPanel && typeof window.DiscoveryPanel.hideBackgroundProgress === 'function') {
                     window.DiscoveryPanel.hideBackgroundProgress(1600);
                   }
                 } catch (_) {}
                 try {
                   if (typeof window.globalShowToast === 'function') {
-                    var doneMsg = (Number(ok) > 0)
-                      ? ((typeof tdResolveBadgeText === 'function')
-                        ? tdResolveBadgeText('designer.offline.cacheAllDone', 'Saved {n} location(s) for offline use').replace('{n}', String(ok))
-                        : ('Saved ' + String(ok) + ' location(s) for offline use'))
-                      : ((typeof tdResolveBadgeText === 'function')
-                        ? tdResolveBadgeText('designer.offline.cacheBgFailed', 'Offline caching did not finish. You can try caching again.')
-                        : 'Offline caching did not finish. You can try caching again.');
-                    window.globalShowToast(doneMsg, Number(ok) > 0 ? 'success' : 'warning');
+                    if (mapDeferredMetered) {
+                      var deferredMsg = (typeof tdResolveBadgeText === 'function')
+                        ? tdResolveBadgeText('designer.offline.meteredDeferred', 'Map download skipped on cellular data — download it from the Offline & freshness card when on Wi-Fi.')
+                        : 'Map download skipped on cellular data — download it from the Offline & freshness card when on Wi-Fi.';
+                      if (ok > 0) deferredMsg = ((typeof tdResolveBadgeText === 'function') ? tdResolveBadgeText('designer.offline.cacheAllDone', 'Saved {n} location(s) for offline use').replace('{n}', String(ok)) : ('Saved ' + String(ok) + ' location(s) for offline use')) + ' ' + deferredMsg;
+                      window.globalShowToast(deferredMsg, 'info');
+                    } else {
+                      var doneMsg = (ok > 0 || mapStarted)
+                        ? ((ok > 0)
+                          ? ((typeof tdResolveBadgeText === 'function')
+                            ? tdResolveBadgeText('designer.offline.cacheAllDone', 'Saved {n} location(s) for offline use').replace('{n}', String(ok))
+                            : ('Saved ' + String(ok) + ' location(s) for offline use'))
+                          : ((typeof tdResolveBadgeText === 'function')
+                            ? tdResolveBadgeText('designer.offline.cacheMapStarted', 'Map caching started in the background.')
+                            : 'Map caching started in the background.'))
+                        : ((typeof tdResolveBadgeText === 'function')
+                          ? tdResolveBadgeText('designer.offline.cacheBgFailed', 'Offline caching did not finish. You can try caching again from the Offline & freshness card.')
+                          : 'Offline caching did not finish. You can try caching again from the Offline & freshness card.');
+                      window.globalShowToast(doneMsg, (ok > 0 || mapStarted) ? (failed > 0 ? 'warning' : 'success') : 'warning');
+                    }
                   }
                 } catch (_) {}
               }).catch(function () {
                 try {
-                  if (window.DiscoveryPanel && typeof window.DiscoveryPanel.hideBackgroundProgress === 'function') {
+                  if (window.DiscoveryPanel && typeof window.DiscoveryPanel.showBackgroundProgress === 'function') {
+                    var errTitle = (typeof tdResolveBadgeText === 'function')
+                      ? tdResolveBadgeText('designer.offline.cacheBgFailedTitle', 'Offline caching incomplete')
+                      : 'Offline caching incomplete';
+                    var errSub = (typeof tdResolveBadgeText === 'function')
+                      ? tdResolveBadgeText('designer.offline.cacheBgFailed', 'Offline caching did not finish. You can try caching again from the Offline & freshness card.')
+                      : 'Offline caching did not finish. You can try caching again from the Offline & freshness card.';
+                    window.DiscoveryPanel.showBackgroundProgress(errTitle, { state: 'error', sub: errSub });
+                    window.DiscoveryPanel.hideBackgroundProgress(7000);
+                  } else if (window.DiscoveryPanel && typeof window.DiscoveryPanel.hideBackgroundProgress === 'function') {
                     window.DiscoveryPanel.hideBackgroundProgress(1600);
                   }
                 } catch (_) {}
