@@ -12672,6 +12672,52 @@ function atHydrateBreakChip(canvas, draft) {
   if (afford && typeof chip.setAttribute === 'function') chip.setAttribute('aria-label', afford);
 }
 
+// One-shot departure/start alert (user request): when a planned pre-deploy
+// trip's start time is reached, play a subtle sound once (only if sound
+// effects are on) and show a toast. If the notifications plugin and the
+// Departure reminder preference (notif_departure) are enabled, also create
+// the departure notification via NotificationCenter (gated there). Guarded
+// per trip+start so it never repeats on ticks/reloads.
+function atMaybeFireDepartureStartAlert(canvas, draft, startMs) {
+  if (!canvas || !draft || typeof startMs !== 'number' || !isFinite(startMs)) return;
+  if (startMs > Date.now()) return;
+  if (atDeriveTripState() !== 'pre-deploy') return;
+  var tripId = String(draft.id || draft.tripId || draft.planId || '').trim();
+  var startSig = String(startMs);
+  var guardKey = 'td_at_departure_alerted:' + (tripId || 'trip') + ':' + startSig;
+  try {
+    if (window.localStorage && window.localStorage.getItem(guardKey)) return;
+  } catch (_) { /* best-effort read */ }
+  try {
+    if (window.localStorage) window.localStorage.setItem(guardKey, String(Date.now()));
+  } catch (_) { /* quota/private mode — proceed once best-effort */ }
+
+  var NC = (typeof window !== 'undefined') ? window.NotificationCenter : null;
+  if (NC && typeof NC.soundEnabled === 'function' && typeof NC.playSound === 'function') {
+    try { if (NC.soundEnabled()) NC.playSound('chime'); } catch (_) {}
+  }
+
+  var tripName = String(draft.tripName || draft.name || draft.activity || draft.routeLabel || '').trim();
+  var msg = tripName
+    ? _atT('at.departure.startDueNamed', 'Start time reached for {name}.', { name: tripName })
+    : _atT('at.departure.startDue', 'Trip start time reached.');
+  try {
+    if (typeof window.globalShowToast === 'function') window.globalShowToast(msg, 'info');
+  } catch (_) {}
+
+  if (NC && typeof NC.departure === 'function') {
+    try {
+      var depTrip = {
+        id: tripId || ('start_' + startSig),
+        name: tripName,
+        location: String(draft.destination || draft.destinationName || draft.origin || draft.originName || '').trim(),
+        startDate: draft.startDate || new Date(startMs).toISOString()
+      };
+      NC.departure(depTrip);
+    } catch (_) {}
+  }
+}
+
 // Hydrate the hero timer + state badge.
 function atHydrateHeroTimer(canvas) {
   if (!canvas) return;
@@ -12743,6 +12789,9 @@ function atHydrateHeroTimer(canvas) {
           // this function) and a wait past 24h reads as days instead of 104:58:15.
           timerText = atFormatHeroTimer(diff);
           subText = _atT('at.hero.timer.startsIn', 'Starts in');
+        }
+        if (startMs <= Date.now()) {
+          try { atMaybeFireDepartureStartAlert(canvas, draft, startMs); } catch (_) {}
         }
       }
     } catch (_) {}
