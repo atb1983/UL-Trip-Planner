@@ -789,7 +789,8 @@
             ? home.lat.toFixed(2) + ', ' + home.lon.toFixed(2) : ''))
         : S.t('panel.sky.setHome', 'Set home →')) + '</b>'
       + '</div>'
-      + '</div>'
+      + '</div>' // close .sky-hero-tools
+      + '</div>' // close .sky-hero — the summary and views are siblings, not flex items
       + _buildCardsSummary(sky);
 
     // ── View containers ──
