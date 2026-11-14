@@ -272,11 +272,40 @@ function _forecastTargetsSummary(state) {
   var targets = _collectForecastTargets(state) || [];
   var out = { total: targets.length, saved: 0, outdated: 0, none: 0, state: 'none', tipParams: null };
   if (!targets.length) { out.state = 'none'; return out; }
+  // A cached forecast within the same reuse radius (<=50 km, _sameCell) covers
+  // nearby trip places — reuse it so two locations 5 km apart don't report a
+  // missing forecast when one is already cached.
+  var reads = [];
+  for (var ri = 0; ri < targets.length; ri++) reads.push(_readTripForecast(targets[ri]));
+  function _coveredByNearby(i) {
+    var t = targets[i];
+    if (!t) return null;
+    for (var j = 0; j < targets.length; j++) {
+      if (j === i) continue;
+      var rj = reads[j];
+      if (!rj || rj.state === 'none') continue;
+      try { if (_sameCell(t, targets[j])) return rj; } catch (_) {}
+    }
+    // Also accept the currently resolved/selected forecast payload if it covers
+    // this target (same weather cell) — e.g. Conditions card already has live data.
+    try {
+      var resolved = (typeof tdResolveForecastLocation === 'function') ? tdResolveForecastLocation(state) : null;
+      if (resolved && _sameCell(t, resolved)) {
+        var rr = _readTripForecast(resolved);
+        if (rr && rr.state !== 'none') return rr;
+      }
+    } catch (_) {}
+    return null;
+  }
   var anyOutdated = false;
   var anyMissing = false;
   for (var i = 0; i < targets.length; i++) {
-    var r = _readTripForecast(targets[i]);
+    var r = reads[i];
     var st = r && r.state ? r.state : 'none';
+    if (st === 'none') {
+      var alt = _coveredByNearby(i);
+      if (alt) { r = alt; st = r.state || 'saved'; }
+    }
     if (st === 'saved') out.saved++;
     else if (st === 'outdated') { out.outdated++; out.saved++; anyOutdated = true; }
     else { out.none++; anyMissing = true; }

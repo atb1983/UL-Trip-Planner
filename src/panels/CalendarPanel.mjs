@@ -101,6 +101,7 @@
    *  view steps and a month is not a whole number of weeks. Always a Monday. */
   var _cursorDay = null;
   var _status = ['all'];      // ['all'] or subset of ['past','current','future'] (multi-select)
+  var _sourceFilter = 'all';  // 'all' | 'garmin' | 'trips'
   var _search = '';           // live search text
   /** Search scope: 'all' = every matching trip, 'thisMonth' = only trips whose
    *  start falls inside the cursor month, 'undated' = only trips without a
@@ -165,6 +166,7 @@
           // the user was reading rather than snapping back to today.
           week: _view === 'week' ? _dayKey(_weekStartMs(_cursorDay)) : '',
           status: _status,
+          source: _sourceFilter,
           scope: _searchScope,
         });
       }
@@ -192,6 +194,7 @@
     var s = _readState();
     if (s.view === 'agenda' || s.view === 'month' || s.view === 'week') _view = s.view;
     _status = _normalizeStatus(s.status);
+    _sourceFilter = (s.source === 'garmin' || s.source === 'trips') ? s.source : 'all';
     _searchScope = 'all';
     var m = /^(\d{4})-(\d{2})$/.exec(String(s.month || ''));
     if (m) _cursor = { y: Number(m[1]), m: Number(m[2]) - 1 };
@@ -1274,6 +1277,8 @@
         if (_statusHas('future') && st === 'future') ok = true;
         if (!ok) continue;
       }
+      if (_sourceFilter === 'garmin' && !ev.garmin) continue;
+      if (_sourceFilter === 'trips' && ev.garmin) continue;
       // Date-scope chips removed; show all dates.
       if (!_searchHit(ev)) continue;
       out.push(ev);
@@ -1325,7 +1330,7 @@
   }
   function _counts() {
     var today = _todayMs();
-    var c = { all: 0, past: 0, current: 0, today: 0, future: 0, undated: 0, thisMonth: 0 };
+    var c = { all: 0, past: 0, current: 0, today: 0, future: 0, undated: 0, thisMonth: 0, garmin: 0 };
     var seenSeries = {};
     function seriesId(ev) {
       return (ev && ev.planned && ev.recurrence && ev.recurrence.freq && (ev.seriesId || ev.baseId))
@@ -1360,6 +1365,7 @@
         ev = best;
       }
       c.all++;
+      if (ev && ev.garmin) c.garmin++;
       var st = _classify(ev, today);
       if (st === 'missed' || st === 'completed' || st === 'cancelled') c.past++;
       else if (st === 'past' || st === 'current' || st === 'today' || st === 'future' || st === 'undated') c[st]++;
@@ -1521,6 +1527,9 @@
       // value belongs to, and the (formerly duplicated) "All" was ambiguous.
       + '<div class="cp-chip-group" role="group" aria-label="' + _escAttr(_t('panel.calendar.filterStatus', 'Filter by trip status')) + '">'
       + _statusChip('all', c.all) + _statusChip('past', c.past) + _statusChip('current', c.current + c.today) + _statusChip('future', c.future)
+      + '</div>'
+      + '<div class="cp-chip-group" role="group" aria-label="Filter by source">'
+      + '<button type="button" class="cp-chip cp-chip--garmin' + (_sourceFilter === 'garmin' ? ' is-on' : '') + '" data-cp-source="garmin" title="Show Garmin Connect activities">' + _esc(_t('panel.calendar.garmin', 'Garmin')) + '<span class="cp-chip-n">' + (c.garmin || 0) + '</span></button>'
       + '</div>'
       + '</div>'
       + '<div class="cp-hero-tools">'
@@ -3310,6 +3319,7 @@
     _closePopovers();
     if (status === 'all') {
       _status = ['all'];
+      _sourceFilter = 'all';
       _searchScope = 'all';
     } else if (status === 'past' || status === 'current' || status === 'future') {
       // Multi-select: toggle the chosen status bucket. "All" is cleared when any
@@ -3320,6 +3330,12 @@
       _status = next.length ? next : ['all'];
       if (_searchScope === 'undated') _searchScope = 'all';
     }
+    _writeState();
+    _paint(slot);
+  }
+  function _setSourceFilter(slot, source) {
+    _closePopovers();
+    _sourceFilter = (_sourceFilter === source) ? 'all' : source;
     _writeState();
     _paint(slot);
   }
@@ -3666,6 +3682,7 @@
     if (hit('[data-cp-prev]')) { _goMonth(slot, -1, '[data-cp-prev]'); return; }
     if ((el = hit('[data-cp-next]'))) { _goMonth(slot, 1, '[data-cp-next]'); return; }
     if ((el = hit('[data-cp-status]'))) { _setStatus(slot, el.getAttribute('data-cp-status')); return; }
+    if ((el = hit('[data-cp-source]'))) { _setSourceFilter(slot, el.getAttribute('data-cp-source')); return; }
     if ((el = hit('[data-cp-day-pick]'))) {
       // Quick-add: tapping an EMPTY day cell (no visible trips that day) opens
       // the future-trip form pre-filled with the tapped date. A cell that holds
