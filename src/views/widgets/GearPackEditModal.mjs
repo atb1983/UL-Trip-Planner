@@ -1452,7 +1452,10 @@ function discoverVisiblePackNames(footEl, norm, resolveName) {
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
       if (!row || !row.getAttribute) continue;
-      var raw = row.getAttribute('data-gp-item') || row.getAttribute('data-gp-missing') || '';
+      // Read the row's stated CHECKLIST KEY first: a recommendation row that
+      // matched an owned item states that item's name there, and the footer
+      // must count the name its checkbox would pack.
+      var raw = row.getAttribute('data-gp-key') || row.getAttribute('data-gp-item') || row.getAttribute('data-gp-missing') || '';
       // A "not in closet" row with a closet match packs the OWNED name, so the
       // footer must count the same name the checkbox would pack — otherwise the
       // count and the pack disagree. `resolveName` is the caller's single rule
