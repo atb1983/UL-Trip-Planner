@@ -598,8 +598,8 @@ const replanCanvas = { tagName: 'DIV' };
   };
   S.openTripDetail({ name: 'Label Check', startDate: '2026-08-23' });
   delete win.globalRightInspector;
-  assert.ok(/Start similar trip/.test(labels.html),
-    'the trip-detail primary action is labelled "Start similar trip" for a past event');
+  assert.ok(/START SIMILAR TRIP/.test(labels.html),
+    'the trip-detail primary action is labelled "START SIMILAR TRIP" for a past event');
   assert.ok(/Add to Google Calendar/.test(labels.html),
     'the calendar action names Google, which is where the export actually goes');
   assert.ok(!/>\s*Replan Trip\s*</.test(labels.html),
@@ -626,7 +626,7 @@ const replanCanvas = { tagName: 'DIV' };
   };
   S.openTripDetail({ name: 'Future Label Check', startDate: futureIso });
   delete win.globalRightInspector;
-  assert.ok(/Start trip/.test(futureLabels.html) && !/Start similar trip/.test(futureLabels.html),
+  assert.ok(/Start trip/.test(futureLabels.html) && !/START SIMILAR TRIP/.test(futureLabels.html),
     'the trip-detail primary action is labelled "Start trip" for a future/current non-past event');
 }
 

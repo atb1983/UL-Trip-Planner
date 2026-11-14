@@ -2448,7 +2448,7 @@ function _tripDetailNum(trip, keys) {
     var startLabel = isCurrent
       ? '<span aria-hidden="true" class="trip-detail-btn-ico">' + _tdSvg('svgPlay') + '</span><span>' + _esc(t('panel.history.resumeTrip', 'Resume trip')) + '</span>'
       : (isPast
-        ? '<span aria-hidden="true" class="trip-detail-btn-ico">' + _tdSvg('svgRocket') + '</span><span>' + _esc(t('panel.tripDetail.startSimilarTrip', 'Start similar trip')) + '</span>'
+        ? '<span>' + _esc(t('panel.tripDetail.startSimilarTrip', 'START SIMILAR TRIP')) + '</span>'
         : '<span aria-hidden="true" class="trip-detail-btn-ico">' + _tdSvg('svgRocket') + '</span><span>' + _esc(t('panel.history.replan', 'Start trip')) + '</span>');
     var moreLabel = t('panel.tripDetail.moreActions', 'More actions');
     // A trip currently in progress should be resumed, not edited from this detail view.
