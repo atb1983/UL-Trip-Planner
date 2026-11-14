@@ -111,7 +111,7 @@ test('rows are numbered by the FULL closet, so a hidden row cannot shift them', 
     'the render keeps the full list beside the paintable one');
   assert.match(PANEL, /html \+= _gcCardHtml\(item, allItems\.indexOf\(item\)\)/,
     'grid cards carry the full-list index');
-  assert.match(PANEL, /html \+= _gcTableRowHtml\(item, allItems\.indexOf\(item\)\)/,
+  assert.match(PANEL, /html \+= _gcTableRowHtml\(item, allItems\.indexOf\(item\), grp\.label,/,
     'table rows carry the full-list index');
   assert.match(PANEL, /html \+= _visCardHtml\(item, allItems\.indexOf\(item\)\)/,
     'visual cards carry the full-list index');
