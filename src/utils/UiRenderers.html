@@ -266,7 +266,15 @@ function globalSyncDeploymentUI(r) {
     if (!summaryTimestamp && r.timestamp) {
         const d = new Date(r.timestamp);
         const dateStr = d.toLocaleDateString('en-GB');
-        const timeStr = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+        let timeStr = '';
+        try {
+          const tf = (typeof window !== 'undefined' && window.TimeFormat) ? window.TimeFormat : null;
+          timeStr = (tf && typeof tf.formatClock === 'function')
+            ? (tf.formatClock(d.getTime()) || '')
+            : d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+        } catch (_) {
+          timeStr = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+        }
         summaryTimestamp = `${dateStr} ${timeStr}`;
     }
 

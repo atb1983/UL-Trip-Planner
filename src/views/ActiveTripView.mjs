@@ -15963,13 +15963,19 @@ function atHeroStartParts(value) {
       }
     }
     let time = '';
-    try { time = d.toLocaleTimeString(loc, { hour: 'numeric', minute: '2-digit' }); }
-    catch (_) {
-      const h = d.getHours();
-      const ampm = h >= 12 ? 'PM' : 'AM';
-      const h12 = h % 12 || 12;
-      const mins = String(d.getMinutes()).padStart(2, '0');
-      time = h12 + ':' + mins + ' ' + ampm;
+    try {
+      const tf = (typeof window !== 'undefined' && window.TimeFormat) ? window.TimeFormat : null;
+      if (tf && typeof tf.formatClock === 'function') time = tf.formatClock(d.getTime()) || '';
+      else time = d.toLocaleTimeString(loc, { hour: 'numeric', minute: '2-digit' });
+    } catch (_) {
+      try { time = d.toLocaleTimeString(loc, { hour: 'numeric', minute: '2-digit' }); }
+      catch (_) {
+        const h = d.getHours();
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        const h12 = h % 12 || 12;
+        const mins = String(d.getMinutes()).padStart(2, '0');
+        time = h12 + ':' + mins + ' ' + ampm;
+      }
     }
     return { day: day, time: time };
   } catch (_) { return null; }

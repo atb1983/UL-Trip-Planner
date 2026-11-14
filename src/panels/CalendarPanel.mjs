@@ -366,6 +366,8 @@
       var d = new Date(ms);
       // All-day/date-only events start at midnight; avoid showing a meaningless 00:00.
       if (d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0) return '';
+      var tf = (typeof window !== 'undefined' && window.TimeFormat) ? window.TimeFormat : null;
+      if (tf && typeof tf.formatClock === 'function') return tf.formatClock(ms) || '';
       return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     } catch (_) { return ''; }
   }

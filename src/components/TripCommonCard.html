@@ -229,7 +229,16 @@ function _renderCardMeta(r, isMock, isLocked = false, isFinished = false) {
   } else if (r.timestamp) {
     const icon = (startIdx === 0) ? "📡" : "📝";
     const d = new Date(r.timestamp);
-    const ts = d.toLocaleDateString('en-GB') + ' ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    let tStr = '';
+    try {
+      const tf = (typeof window !== 'undefined' && window.TimeFormat) ? window.TimeFormat : null;
+      tStr = (tf && typeof tf.formatClock === 'function')
+        ? (tf.formatClock(d.getTime()) || '')
+        : d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    } catch (_) {
+      tStr = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    }
+    const ts = d.toLocaleDateString('en-GB') + ' ' + tStr;
     statusParts.push({ text: `${icon} Forecast Sync: ${ts}`, tip: 'Last telemetry sync.' });
   }
 

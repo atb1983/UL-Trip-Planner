@@ -129,14 +129,21 @@ export function scheduleCampForWaypoint(schedule, opts) {
 export function formatScheduleTime(value) {
   var s = _str(value);
   if (!s) return '';
+  var tf = (typeof globalThis !== 'undefined' && globalThis.TimeFormat) ? globalThis.TimeFormat
+    : ((typeof window !== 'undefined' && window.TimeFormat) ? window.TimeFormat : null);
   // ISO/local datetime -> show local time (and date only if caller wants separately)
   var d = new Date(s);
   if (!isNaN(d.getTime())) {
     try {
+      if (tf && typeof tf.formatClock === 'function') return tf.formatClock(d.getTime()) || '';
       return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     } catch (_) { /* fall through */ }
   }
-  // Accept plain HH:MM
+  // Accept plain HH:MM (or H:MM AM/PM) and render in preferred format
+  if (tf && typeof tf.formatAny === 'function') {
+    var any = tf.formatAny(s);
+    if (any) return any;
+  }
   var m = /^(\d{1,2}):(\d{2})/.exec(s);
   if (m) return (m[1].length === 1 ? '0' : '') + m[1] + ':' + m[2];
   return '';

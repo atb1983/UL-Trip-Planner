@@ -323,6 +323,8 @@
 
   function breakClock(ms) {
     try {
+      var tf = (typeof window !== 'undefined' && window.TimeFormat) ? window.TimeFormat : null;
+      if (tf && typeof tf.formatClock === 'function') return tf.formatClock(Number(ms)) || '';
       return new Date(Number(ms)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     } catch (_) { return ''; }
   }

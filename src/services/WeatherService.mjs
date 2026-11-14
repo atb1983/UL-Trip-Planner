@@ -97,10 +97,14 @@ function _weatherCacheTtl() {
 }
 
 // Format a Date or timestamp for weather display. Routes through the
-// footer clock's TimeFormat preference so the whole app follows the
-// user's 12h/24h toggle; falls back to explicit 24h (en-GB) when the
-// bridge is unavailable (e.g. SSR or early boot).
+// app's TimeFormat preference so the whole UI follows the user's 12h/24h
+// toggle; falls back to explicit 24h (en-GB) when unavailable (e.g. SSR/early boot).
 function _wxTime(ms) {
+  try {
+    if (typeof window !== 'undefined' && window.TimeFormat && typeof window.TimeFormat.formatClock === 'function') {
+      return window.TimeFormat.formatClock(ms);
+    }
+  } catch (_) { /* fallback */ }
   try {
     if (typeof window !== 'undefined' && window.TripTimeAdvisor &&
         typeof window.TripTimeAdvisor.TimeFormat === 'object' &&
