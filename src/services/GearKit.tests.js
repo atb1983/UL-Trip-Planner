@@ -460,6 +460,9 @@ function run() {
     '...and the UL pad — a pair, not one lighter row');
   assert.equal(k.pickLayerItem(ulPair.filter((s) => s.layer === 'bag'), 'ultralight').name,
     'UL Sleeping Bag', 'and the mode actually picks the UL bag');
+  assert.ok(k.suggestFor('Clothing', 'range12_15', 'hiking', 'recommended', 'day')
+    .every((s) => !s.tags || !/sample/i.test(String(s.tags))),
+    'catalog rows carry no starter-sample tag — the pick rule would not age badly');
   assert.equal(k.pickLayerItem(ulPair.filter((s) => s.layer === 'pad'), 'ultralight').name,
     'UL Sleeping Pad', '...and the UL pad');
   assert.ok(k.suggestFor('Sleep', 'lt0', 'any', 'ultralight', 'overnight')
@@ -510,6 +513,35 @@ function run() {
     { name: 'Bivy', wt: '420 g' },
   ], 'ultralight').name, 'Bivy',
     'a `kg` weight is read as kilograms — the local parser this replaced read "1.2 kg" as 12 g');
+  // Starter gear (`tags: ['sample']`) is the fallback, not the answer. The
+  // seeded daypack is lighter than most real packs, so before this the
+  // optimizer's cells and the pack's strategy weights both answered a day trip
+  // with the placeholder the user never chose.
+  assert.equal(k.pickLayerItem([
+    { name: 'Daypack 20–25 L', wt: '450 g', tags: ['sample'] },
+    { name: 'Osprey Kestrel 28', wt: '1100 g' },
+  ], 'recommended').name, 'Osprey Kestrel 28',
+    'a real item outranks a lighter starter sample in Recommended');
+  assert.equal(k.pickLayerItem([
+    { name: 'Daypack 20–25 L', wt: '450 g', tags: ['sample'] },
+    { name: 'Osprey Kestrel 28', wt: '1100 g' },
+  ], 'ultralight').name, 'Osprey Kestrel 28',
+    '…and in Ultralight: a sample is not a lighter version of the gear they own');
+  assert.equal(k.pickLayerItem([
+    { name: 'Daypack 20–25 L', wt: '450 g', tags: 'starter,sample' },
+    { name: 'Osprey Kestrel 28', wt: '1100 g' },
+  ], 'recommended').name, 'Osprey Kestrel 28',
+    'the comma-string tag form is read the same way');
+  assert.equal(k.pickLayerItem([
+    { name: 'Daypack 20–25 L', wt: '450 g', tags: ['sample'] },
+  ], 'recommended').name, 'Daypack 20–25 L',
+    'a sample-only closet still answers with the sample');
+  // The sample filter must not disturb specificity among REAL gear.
+  assert.equal(k.pickLayerItem([
+    { name: 'Any-any real shell', wt: '200 g', temp: ['any'], act: ['any'] },
+    { name: 'Band real shell', wt: '450 g', temp: ['range12_15'], act: ['hiking'] },
+  ], 'recommended').name, 'Band real shell',
+    'real gear still ranks by specificity first');
   assert.equal(k.strategyPlan('ultralight', {}).mode, 'ultralight', 'mode passes through (ultralight)');
   assert.equal(p1.bandKey, 'range2_5', 'bandKey resolved');
   assert.equal(p1.actKey, 'hiking', 'activity normalized');

@@ -2925,6 +2925,23 @@ function shelterSystemForBand(tempKey, mode) {
 // any-activity entry is weaker than one rated for this activity (1 point).
 // Lower is better, and equal rank falls back to the lighter item — so the pick
 // is always the most specific of the lightest.
+// Starter gear seeded by onboarding carries `tags: ['sample']`.
+// It answers a role like any other row — a user who has only the starter
+// closet can still pack it — but it is NOT the user's gear, so when the closet
+// also holds a real item for the same role the real item is the honest pick.
+// Every surface that chooses "which item wins this layer" asks the same rule
+// (`pickLayerItem`), so the answer cannot differ between the optimizer matrix
+// and the pack's strategy weights.
+function isSampleItem(item) {
+  if (!item) return false;
+  var tags = item.tags;
+  var list = Array.isArray(tags) ? tags : (typeof tags === 'string' ? tags.split(',') : []);
+  for (var i = 0; i < list.length; i++) {
+    if (String(list[i] == null ? '' : list[i]).trim().toLowerCase() === 'sample') return true;
+  }
+  return false;
+}
+
 function layerRankScore(item) {
   var temps = Array.isArray(item.temp) ? item.temp : splitMulti(item.bestForTemp).map(normTempKey);
   var acts = Array.isArray(item.act) ? item.act : splitMulti(item.bestForActivity).map(normActivityId);
@@ -2934,6 +2951,13 @@ function layerRankScore(item) {
 function pickLayerItem(items, mode, opts) {
   var list = Array.isArray(items) ? items : [];
   if (!list.length) return null;
+  // A starter sample is the fallback, never the answer over the user's own
+  // gear — in EITHER mode: Ultralight ranks on weight, but a 450 g seeded
+  // daypack is not a lighter version of the 1.1 kg pack they actually own, so
+  // "lightest" there would only ever advise the placeholder. Real gear is
+  // filtered first; a sample-only closet keeps its samples unchanged.
+  var real = list.filter(function (item) { return !isSampleItem(item); });
+  if (real.length) list = real;
   var m = String(mode == null ? '' : mode).toLowerCase().trim();
   // Ultralight ranks on WEIGHT ALONE — no band, no activity preference — which
   // is the whole promise of the mode. Coverage is still decided before this
@@ -3717,6 +3741,7 @@ var GearKit = {
   // optimizer's cells and the pack's strategy weights. Exporting it is what
   // makes "one source of truth" true for SELECTION and not only for the plan.
   pickLayerItem: pickLayerItem,
+  isSampleItem: isSampleItem,
   layerRankScore: layerRankScore,
   // ONE pick rule for a layer — `selectStrategyItems`, the optimizer's matrix
   // cells and the pack's strategy weights all ask this (see `pickLayerItem`).
