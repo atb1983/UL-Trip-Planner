@@ -6621,7 +6621,7 @@ function _packOpenHtml() {
      return '<button type="button" class="hnp-pack-open" data-hnp-open-pack="1"'
       + ' title="' + _esc(_t('panel.hydrationNutrition.packOpenAria', 'Open your gear checklist')) + '"'
       + ' aria-label="' + _esc(_t('panel.hydrationNutrition.packOpenAria', 'Open your gear checklist')) + '">'
-      + '<span aria-hidden="true">🎒</span> '
+      + _hnpUiIcon('backpack', '🎒') + ' '
       + '<span class="hnp-pack-open-lbl">' + _esc(_t('panel.hydrationNutrition.packOpen', 'See My Gear Pack')) + '</span></button>';
   }
 
