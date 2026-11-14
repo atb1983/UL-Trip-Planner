@@ -100,3 +100,23 @@ test('fold still works on the block as one sibling', () => {
   assert.match(CSS, /\.gc-collapsed-child \{ display: none !important; \}/,
     'a folded block is hidden by the shared fold class');
 });
+
+// ── data-idx points into the FULL closet, not the paint list ────────────
+// A name whose delete is still owed is hidden from the render, while every
+// handler resolves data-idx against `_readItems()`. Numbering rows from the
+// filtered list shifted every row after a tombstoned one — edit/delete then
+// acted on the wrong item, but only for closets with a pending delete.
+test('rows are numbered by the FULL closet, so a hidden row cannot shift them', () => {
+  assert.match(PANEL, /var allItems = _readItems\(\);\s*\n\s*var items = _applyDeleteTombstones\(allItems\);/,
+    'the render keeps the full list beside the paintable one');
+  assert.match(PANEL, /html \+= _gcCardHtml\(item, allItems\.indexOf\(item\)\)/,
+    'grid cards carry the full-list index');
+  assert.match(PANEL, /html \+= _gcTableRowHtml\(item, allItems\.indexOf\(item\)\)/,
+    'table rows carry the full-list index');
+  assert.match(PANEL, /html \+= _visCardHtml\(item, allItems\.indexOf\(item\)\)/,
+    'visual cards carry the full-list index');
+  assert.match(PANEL, /_visCardHtml\(grp\.items\[cvj\], allItems\.indexOf\(grp\.items\[cvj\]\)\)/,
+    'carousel cards carry the full-list index');
+  assert.doesNotMatch(PANEL, /_gc(?:Card|TableRow)Html\(item, items\.indexOf\(item\)\)/,
+    'no builder falls back to the filtered list');
+});
