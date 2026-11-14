@@ -1727,8 +1727,8 @@ tester.group('\u201cOn this trip\u201d shows coverage as a bar, not arithmetic',
   // The two bars have to say WHAT they measure (user request), and the word is
   // its own leading cell so it justifies LEFT against the strip's edge (user
   // request: "the meal lable and the water lable should be justify left").
-  t.assert(/class="hnp-coverage-tag">Meals</.test(html),
-    'the calorie bar is labelled Meals');
+  t.assert(/class="hnp-coverage-tag">[\s\S]*?Meals<\/span>/.test(html) && html.indexOf('<svg') !== -1,
+    'the calorie bar is labelled Meals with a prefix icon');
   t.assert(html.indexOf('hnp-coverage-tag') < html.indexOf('hnp-coverage-block'),
     'and the label is the row LEADER, before the bar it names (got '
       + (html.match(/hnp-coverage-tag[^>]*>[^<]*/) || ['none'])[0] + ')');
@@ -4620,7 +4620,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'a water progress bar renders with the plan');
     t.assert(manualHtml.indexOf('of 2.8 L planned') !== -1,
       'and it states the planned litres it is measured against');
-    t.assert(/class="hnp-coverage-tag hnp-coverage-tag--water">Water</.test(manualHtml),
+    t.assert(/class="hnp-coverage-tag hnp-coverage-tag--water">[\s\S]*?Water<\/span>/.test(manualHtml),
       'and the water bar LEADS with Water, so the second metric names hydration (got '
         + manualHtml + ')');
     t.assert(/\.hnp-coverage-water[^{]*\{[^}]*38bdf8/.test(css),

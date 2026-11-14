@@ -942,7 +942,7 @@
 /* What the bar MEASURES, stated before its number: two unlabelled bars read as
    one ambiguous metric (user request). Uppercase and tertiary so the figure
    stays the loudest thing on the line. */
-.hnp-coverage-tag{display:inline-flex;align-items:center;flex:none;font-size:9px;font-weight:850;letter-spacing:.05em;text-transform:uppercase;color:var(--text-tertiary,#64748b);white-space:nowrap}
+.hnp-coverage-tag{display:inline-flex;align-items:center;gap:4px;flex:none;font-size:9px;font-weight:850;letter-spacing:.05em;text-transform:uppercase;color:var(--text-tertiary,#64748b);white-space:nowrap}
 /* An eat-as-is meal's walkthrough is neither cooked nor soaked: it keeps the
    quiet base frame so no tint claims a technique the meal never uses. */
 .hnp-cook.is-nocook{border-color:rgba(255,255,255,.08)}
