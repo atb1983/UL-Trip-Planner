@@ -621,7 +621,8 @@
               temp: typeof wData.current.temp === 'number' ? Math.round(wData.current.temp) : 15,
               moonIllum: null
             };
-            if (atIsPluginEnabled('celestial') && typeof window.atComputeLunarPhase === 'function') {
+            if (typeof window !== 'undefined' && typeof window.atIsPluginEnabled === 'function'
+              && window.atIsPluginEnabled('celestial') && typeof window.atComputeLunarPhase === 'function') {
               try { var moon = window.atComputeLunarPhase(draft); if (moon) pitchInput.moonIllum = moon.illumination; } catch (_) {}
             }
             pitchScore = window._computePitchScore(pitchInput);

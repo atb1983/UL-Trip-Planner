@@ -2683,7 +2683,7 @@ function _pushSkyOpportunities(locale, draft, wData, sugs) {
     try {
       var engine = (typeof window !== 'undefined' && window.TripOpportunityEngine)
         ? window.TripOpportunityEngine
-        : (typeof TripOpportunityEngine !== 'undefined' ? TripOpportunityEngine : null);
+        : null;
       if (engine && typeof engine.evaluateOpportunities === 'function') {
         var opps = engine.evaluateOpportunities(draft, wData) || [];
         var bal = null;
@@ -3978,7 +3978,7 @@ function mountTripDialerWidget(slotEl, props) {
       try {
         var _engine = (typeof window !== 'undefined' && window.TripOpportunityEngine)
           ? window.TripOpportunityEngine
-          : (typeof TripOpportunityEngine !== 'undefined' ? TripOpportunityEngine : null);
+          : null;
         if (_engine && typeof _engine.evaluateOpportunities === 'function') {
           // Balanced Light gets its OWN card below (it is a lighting
           // opportunity, not the generic tactical pick), so keep it out of
