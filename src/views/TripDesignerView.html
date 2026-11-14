@@ -8199,23 +8199,51 @@
       color: var(--td-success, #10b981);
     }
 
-    /* Next-step micro-caption beneath the CTA (handoff UX doc Task 1) —
-       a quiet forward-looking strip so CREATE TRIP's prep workflow is
-       announced before the mode switch, without competing with the
-       field-count hint below. */
+    /* Next-step micro-caption beneath the CTA when ready: compact, readable
+       lines with stroke icons (replaces a dense single sentence). */
     .td-sticky-next {
-      min-height: 14px;
-      margin-top: 4px;
+      margin-top: 6px;
       font-family: 'Inter', system-ui, sans-serif;
-      font-size: 10px;
-      font-weight: 600;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--td-text-secondary, #94a3b8);
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      line-height: 1.35;
+    }
+    .td-sticky-next[hidden] { display: none !important; }
+    .td-sticky-next-line {
+      display: inline-flex;
+      align-items: flex-start;
+      gap: 6px;
+    }
+    .td-sticky-next-ico {
+      width: 14px;
+      height: 14px;
+      flex: 0 0 14px;
+      margin-top: 1px;
+      opacity: 0.9;
+    }
+    .td-sticky-next-line--cache {
+      font-size: 10.5px;
       color: var(--td-text-tertiary, #64748b);
-      text-align: center;
-      opacity: 0.85;
     }
     .td-sticky-deploy.ready .td-sticky-next {
-      color: var(--td-success, #10b981);
+      color: var(--td-text-secondary, #94a3b8);
       opacity: 1;
+    }
+
+    .td-intensity-ico {
+      width: 0.95em;
+      height: 0.95em;
+      vertical-align: -0.12em;
+      margin-right: 3px;
+    }
+    .td-peek-intensity,
+    .td-sum-intensity {
+      vertical-align: baseline;
     }
 
     /* Ready-state glow — the bar signals "tappable" when all required
@@ -10732,7 +10760,7 @@
     // Active Trip → Trip Designer edit flow: the deploy CTA swaps to an
     // update action when editing an existing deployed trip.
     'designer.action.updateAndContinue': { en: 'Update and continue', es: 'Actualizar y continuar' },
-    'designer.action.nextStepsHint': { en: 'Next step: brief the weather and confirm the forecast', es: 'Siguiente paso: revisar el tiempo y confirmar el pronóstico' },
+    'designer.action.nextStepsHint': { en: 'Next: check weather & forecast', es: 'Siguiente: revisa clima y pronóstico' },
     // Pre-flight breadcrumbs above the Trip Summary card (Task 1): a
     // compact Plan → Brief → Depart indicator. aria-hidden on the
     // numbers/arrows; the strip itself is a labelled landmark.

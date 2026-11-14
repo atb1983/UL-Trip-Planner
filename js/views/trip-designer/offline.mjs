@@ -1473,26 +1473,26 @@ globalThis.tdGetPendingOfflineCacheHint = function tdGetPendingOfflineCacheHint(
     if (fcNeeded && mapNeeded) {
       if (mapSize) {
         return _t('designer.offline.cacheHintBothSize',
-          'Will cache forecast and map ({size}) for offline use after you tap CREATE TRIP.',
+          'Forecast & map ({size}) will cache offline after Create trip.',
           { size: mapSize });
       }
       return _t('designer.offline.cacheHintBoth',
-        'Will cache forecast and map for offline use after you tap CREATE TRIP.');
+        'Forecast & map will cache offline after Create trip.');
     }
     if (mapNeeded) {
       if (mapSize) {
         return _t('designer.offline.cacheHintMapSize',
-          'Will cache map ({size}) for offline use after you tap CREATE TRIP.',
+          'Map ({size}) will cache offline after Create trip.',
           { size: mapSize });
       }
       return _t('designer.offline.cacheHintMap',
-        'Will cache map for offline use after you tap CREATE TRIP.');
+        'Map will cache offline after Create trip.');
     }
     if (fcNeeded) {
       return _t('designer.offline.cacheHintForecast',
-        'Will cache forecast for offline use after you tap CREATE TRIP.');
+        'Forecast will cache offline after Create trip.');
     }
     return _t('designer.offline.cacheHintStale',
-      'Trip changed since last cache. Caching will refresh offline forecasts and map after you tap CREATE TRIP.');
+      'Trip changed — offline forecast & map will refresh after Create trip.');
   } catch (_) { return ''; }
 };

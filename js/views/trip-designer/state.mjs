@@ -1477,7 +1477,7 @@ globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesig
              no "& START PREP" trailer (the next-step caption below already
              names what follows the click). */
           '<button type="button" class="td-deploy-btn" id="td-btn-deploy-sticky" data-i18n="designer.action.createAndPrep">Create trip</button>' +
-          '<div class="td-sticky-next" id="td-sticky-next" data-i18n="designer.action.nextStepsHint">Next step: brief the weather and confirm the forecast</div>' +
+          '<div class="td-sticky-next" id="td-sticky-next" data-i18n="designer.action.nextStepsHint">Next: check weather &amp; forecast</div>' +
           '<div class="td-sticky-hint" id="td-sticky-hint" aria-live="polite"></div>' +
         '</div>' +
       '</div>' +

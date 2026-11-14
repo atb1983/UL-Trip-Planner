@@ -48,8 +48,25 @@ globalThis.tdCrewPeekLabel = function tdCrewPeekLabel(state) {
 
 globalThis.tdIntensityLabel = function tdIntensityLabel(intensity) {
   if (!intensity) return '';
+  var fallback = { low: 'Low', mod: 'Medium', high: 'High', veryHigh: 'Very High' };
   return tdI18nText('designer.what.intensity.' + intensity,
-    intensity.charAt(0).toUpperCase() + intensity.slice(1));
+    fallback[intensity] || (intensity.charAt(0).toUpperCase() + intensity.slice(1)));
+};
+
+globalThis.tdIntensityIconSvg = function tdIntensityIconSvg(intensity) {
+  // Stroke SVG (pulse/gauge-like) indicating intensity level.
+  var lvl = intensity || 'mod';
+  var bars = lvl === 'veryHigh' ? 4 : (lvl === 'high' ? 3 : (lvl === 'mod' ? 2 : 1));
+  var paths = '';
+  var xs = [5, 9, 13, 17];
+  var hs = [6, 9, 12, 15];
+  for (var i = 0; i < 4; i++) {
+    var y = 19 - hs[i];
+    var active = i < bars;
+    paths += '<rect x="' + xs[i] + '" y="' + y + '" width="2.5" height="' + hs[i] + '" rx="1"' +
+      (active ? '' : ' opacity="0.28"') + '></rect>';
+  }
+  return '<svg class="td-intensity-ico ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + paths + '</svg>';
 };
 
 globalThis.tdReadCrewMembers = function tdReadCrewMembers() {

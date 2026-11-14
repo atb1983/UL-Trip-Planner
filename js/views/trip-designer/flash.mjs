@@ -215,15 +215,23 @@ globalThis.tdRefreshSectionPeeks = function tdRefreshSectionPeeks(canvasEl, stat
   setText('[data-peek="where"]', whereParts.join(' '));
 
   // What — activity + intensity (custom uses the typed name).
-  var whatText = '';
-  if (state.activity) {
-    var actLabel = state.activity === 'custom'
-      ? ((state.customActivityName || '').trim() || 'Custom')
-      : tdActivityChipLabel(state.activity);
-    var intLabel = tdIntensityFor(state);
-    whatText = actLabel + (intLabel ? ' · ' + intLabel.charAt(0).toUpperCase() + intLabel.slice(1) : '');
+  var whatEl = canvasEl.querySelector('[data-peek="what"]');
+  if (whatEl) {
+    if (state.activity) {
+      var actLabel = state.activity === 'custom'
+        ? ((state.customActivityName || '').trim() || 'Custom')
+        : tdActivityChipLabel(state.activity);
+      var intKey = tdIntensityFor(state);
+      var intLabel = (typeof tdIntensityLabel === 'function') ? tdIntensityLabel(intKey) : (intKey || '');
+      var intIcon = (typeof tdIntensityIconSvg === 'function') ? tdIntensityIconSvg(intKey) : '';
+      var esc = (typeof tdEsc === 'function') ? tdEsc : function (s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      };
+      whatEl.innerHTML = esc(actLabel) + (intLabel ? ' <span class="td-peek-sep" aria-hidden="true">·</span> ' + intIcon + '<span class="td-peek-intensity">' + esc(intLabel) + '</span>' : '');
+    } else {
+      whatEl.textContent = notSet;
+    }
   }
-  setText('[data-peek="what"]', whatText);
 
   // Who — crew names.
   setText('[data-peek="who"]', tdCrewPeekLabel(state));

@@ -986,7 +986,7 @@ function minimalI18nDict() {
     'designer.action.create':    { en: 'CREATE TRIP', es: 'CREAR VIAJE' },
     'designer.action.createAndPrep': { en: 'Create trip', es: 'Crear viaje' },
     'designer.action.updateAndContinue': { en: 'Update and continue', es: 'Actualizar y continuar' },
-    'designer.action.nextStepsHint': { en: 'Next step: brief the weather and confirm the forecast', es: 'Siguiente paso: revisar el tiempo y confirmar el pronóstico' },
+    'designer.action.nextStepsHint': { en: 'Next: check weather & forecast', es: 'Siguiente: revisa clima y pronóstico' },
     'designer.when.pastStart': { en: '⏰ Pick a start date and time in the future — a trip can\'t start in the past.', es: '⏰ Elige una fecha y hora de inicio futuras — un viaje no puede empezar en el pasado.' },
     'designer.steps.plan':   { en: 'Plan',   es: 'Plan' },
     'designer.steps.prep':   { en: 'Brief', es: 'Informe' },
@@ -1489,7 +1489,7 @@ async function runTests() {
   await tester.group('handoff UX: CTA + next-step caption + pre-flight breadcrumbs', (t) => {
     t.assert(/designer\.action\.createAndPrep\': \{ en: 'Create trip', es: 'Crear viaje' \}/.test(htmlSrc),
       'createAndPrep i18n key has EN + ES entries');
-    t.assert(/designer\.action\.nextStepsHint\': \{ en: 'Next step: brief the weather and confirm the forecast', es: 'Siguiente paso: revisar el tiempo y confirmar el pronóstico' \}/.test(htmlSrc),
+    t.assert(/designer\.action\.nextStepsHint\': \{ en: 'Next: check weather & forecast', es: 'Siguiente: revisa clima y pronóstico' \}/.test(htmlSrc),
       'nextStepsHint i18n key has EN + ES entries');
     // FOUR stages, one vocabulary shared with the Active Trip's roadmap. The
     // band said "Depart" for what the roadmap called "On Trail"; `depart` is
