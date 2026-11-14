@@ -266,6 +266,10 @@
       // here is cheap, but over-strict validation (rejecting `=`) would
       // silently lock out valid pasted keys.
       validation: { minLength: 16, pattern: /^[A-Za-z0-9_\-=]+$/, formatLabel: '16+ alphanumeric characters, dash, underscore, or = (free tier: 2,000 requests/day)' }
+    },
+    {
+      keyName: 'garmin', icon: _prefIcon('activity', '⌚'), displayName: 'Garmin Connect', signUpUrl: 'https://connect.garmin.com/modern/settings/accountInformation', usedBy: 'Calendar (read-only activity sync)', category: 'Integrations',
+      validation: { minLength: 16, pattern: /^[A-Za-z0-9_\-\.=:+/]+$/, formatLabel: 'Personal API key from Garmin Connect (used server-side to sync activities; read-only pull, no publishing)' }
     }
   ];
 

@@ -27,7 +27,8 @@ const DEV_ENV_NAMES = {
   openweather: 'OPENWEATHER_KEY',
   nasa: 'NASA_API_KEY',
   unsplash: 'UNSPLASH_KEY',
-  opentripmap: 'OPENTRIPMAP_KEY'
+  opentripmap: 'OPENTRIPMAP_KEY',
+  garmin: 'GARMIN_PERSONAL_KEY'
 };
 
 // Mirrors server.js's previous inline `unquoteEnv()` used in the GET
@@ -46,7 +47,7 @@ function normalizeEnv(raw) {
 
 /**
  * Read all server .env keys, normalize them, and return the canonical
- * `{ openrouteservice, openweather, nasa, unsplash, opentripmap }` shape. Callers
+ * `{ openrouteservice, openweather, nasa, unsplash, opentripmap, garmin }` shape. Callers
  * MUST gate on `user.isDeveloper === true` before persisting this on the
  * response — the security gate lives at the call site (or in
  * buildEffectiveApiKeys when the gate is folded in). Empty strings are
@@ -60,7 +61,8 @@ function getDevEnvKeys() {
     openweather:      normalizeEnv(process.env.OPENWEATHER_KEY),
     nasa:             normalizeEnv(process.env.NASA_API_KEY),
     unsplash:         normalizeEnv(process.env.UNSPLASH_KEY),
-    opentripmap:      normalizeEnv(process.env.OPENTRIPMAP_KEY)
+    opentripmap:      normalizeEnv(process.env.OPENTRIPMAP_KEY),
+    garmin:           normalizeEnv(process.env.GARMIN_PERSONAL_KEY)
   };
 }
 

@@ -3269,6 +3269,7 @@
     if ((el = hit('[data-cp-menu]'))) { _menuOpen = !_menuOpen; if (_menuOpen) _pickerOpen = false; _paint(slot); return; }
     if (hit('[data-cp-toggle]')) { _toggleView(slot); return; }
     if (hit('[data-cp-today]')) { _goToday(slot, '[data-cp-today]'); return; }
+    if (hit('[data-cp-sync-garmin]')) { _menuOpen = false; _syncGarmin(slot); return; }
     if (hit('[data-cp-export]')) { _menuOpen = false; _exportUpcoming(); _paint(slot); return; }
     if (hit('[data-cp-print]')) { _menuOpen = false; _paint(slot); _openPrintPopup(); return; }
     if (hit('[data-cp-prev]')) { _goMonth(slot, -1, '[data-cp-prev]'); return; }

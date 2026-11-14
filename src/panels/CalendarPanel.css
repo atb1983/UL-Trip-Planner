@@ -462,6 +462,11 @@
   border-color: rgba(148, 163, 184, 0.22);
   color: var(--text-secondary, #cbd5e1);
 }
+.cp-agenda-badge.cp-badge--garmin {
+  background: rgba(17, 169, 237, 0.12);
+  border-color: rgba(17, 169, 237, 0.28);
+  color: #67d0ff;
+}
 .cp-agenda-badge.cp-badge--planned {
   background: rgba(6, 182, 212, 0.08);
   border-color: rgba(6, 182, 212, 0.35);
