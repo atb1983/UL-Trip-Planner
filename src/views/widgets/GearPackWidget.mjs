@@ -7795,7 +7795,13 @@ function _gpRunPackAll(names, opts) {
         // Missing/recommendation rows use data-gp-missing instead of data-gp-item
         if (!itemEl) itemEl = (cb || recCb).closest('[data-gp-missing]');
         if (!itemEl) return;
-        var itemName = itemEl.getAttribute('data-gp-item') || itemEl.getAttribute('data-gp-missing');
+        // `data-gp-key` is the row's stated CHECKLIST KEY — the matched owned
+        // item's name on a recommendation row. `data-gp-item` / `data-gp-missing`
+        // stay the row IDENTITY the lookup below needs; packing by identity
+        // instead of by key wrote the recommendation's name while the row
+        // displayed the owned item's.
+        var rowRawName = itemEl.getAttribute('data-gp-item') || itemEl.getAttribute('data-gp-missing');
+        var itemName = itemEl.getAttribute('data-gp-key') || rowRawName;
         if (!itemName) return;
         // A recommendation row with a CLOSET MATCH (the user owns a suitable
         // item) must pack the REAL owned item's name, not the recommendation
@@ -7813,10 +7819,10 @@ function _gpRunPackAll(names, opts) {
         var matchIsCloset = false;
         if (!cb && itemEl.getAttribute('data-gp-missing')) {
           for (var _rci = 0; _rci < _currentMissing.length; _rci++) {
-            if (_currentMissing[_rci] && _currentMissing[_rci]._name === itemName) {
+            if (_currentMissing[_rci] && _currentMissing[_rci]._name === rowRawName) {
               matchItem = _currentMissing[_rci];
               matchIsCloset = !!(matchItem._closetMatch);
-              if (matchIsCloset) itemName = _resolvePackNameForRow(_currentMissing, itemName);
+              if (matchIsCloset) itemName = _resolvePackNameForRow(_currentMissing, rowRawName);
               break;
             }
           }

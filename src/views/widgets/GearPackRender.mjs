@@ -1828,8 +1828,15 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // that the pill was about to call something else. The tooltip now states
         // the ROLE the pill shows, from the same one answer.
         var mWt = match ? Number(match.weight || 0) : _typicalWeight(m);
+        // The row's CHECKLIST KEY: the matched owned item's name when there is
+        // one, the recommendation's own name otherwise. The row STATES it
+        // (`data-gp-key`) and already displays it as its name, so the key the
+        // checkbox writes is the key the user reads — packing a "you already
+        // own this" row no longer packs an invisible recommendation name.
+        var mPackKey = match ? (match.name || match.item || m._name) : m._name;
         var _wo = _getWeightOverrides();
-        if (_wo && _wo[m._name] != null) mWt = Number(_wo[m._name]) || 0;
+        var _mWoKey = _checklistKeyFor(_wo, mPackKey);
+        if (_wo && _mWoKey && _wo[_mWoKey] != null) mWt = Number(_wo[_mWoKey]) || 0;
         // Worn-pill identity: for a closet MATCH the pill reflects the real
         // closet item's worn state (user-cycle + weightType); for an unowned
         // recommendation it reflects the layer heuristic UNLESS the user
@@ -1931,7 +1938,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // NOT-IN-CLOSET, so it was the layer the user reported as "never worn"
         // — its own pill said Worn while the row said nothing at all.
         // `mIsWorn` is no longer dead: it is the class, the one answer.
-        var mRowHtml = '<div class="gp-item' + (match ? ' gp-item-rec' : ' gp-item-missing') + (mIsWorn ? ' is-worn' : '') + '" data-gp-missing="' + _esc(m._name) + '" data-gp-missing-cat="' + _esc(_catOfItem(match || m)) + '" title="' + _esc(mTitle) + '" style="--gp-layer-color:' + m._layer.color + '">' +
+        var mRowHtml = '<div class="gp-item' + (match ? ' gp-item-rec' : ' gp-item-missing') + (mIsWorn ? ' is-worn' : '') + '" data-gp-missing="' + _esc(m._name) + '" data-gp-key="' + _esc(mPackKey) + '" data-gp-missing-cat="' + _esc(_catOfItem(match || m)) + '" title="' + _esc(mTitle) + '" style="--gp-layer-color:' + m._layer.color + '">' +
           // The layer colour travels as a CUSTOM PROPERTY, not as a per-layer
           // CSS class. It used to be both: the strip carried an inline
           // `background` AND a `gp-ls-<cls>` class, and thirteen hand-written
@@ -1965,7 +1972,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
             '<span class="gp-sub">' + _esc(mSubTxt) + '</span>' +
           '</div>' +
           '<span class="gp-worn-toggle' + mPill.cls + '" data-gp-worn="' + _esc(wornRowKey) + '"' + (!match ? ' data-gp-worn-simple="1"' : '') + ' title="' + _esc(mPill.tip) + '">' + mPill.label + '</span>' +
-           '<span class="gp-weight" data-gp-wt-name="' + _esc(m._name) + '" data-gp-wt="' + (Number(mWt || 0)) + '">' + (mWt ? (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) : '--') + '</span>' +
+           '<span class="gp-weight" data-gp-wt-name="' + _esc(mPackKey) + '" data-gp-wt="' + (Number(mWt || 0)) + '">' + (mWt ? (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) : '--') + '</span>' +
           '<div class="gp-detail-pop detail-hover gid-pop" hidden>' +
             _detailPopover({
               name: match ? (match.name || match.item) : m._name,
