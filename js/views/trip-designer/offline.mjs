@@ -195,6 +195,24 @@ function _tripLocations(state) {
  * shared by the target collector and the cache-all run, so the card and the
  * fetch can never disagree about how many entries a trip needs.
  */
+function _haversineKm(aLat, aLon, bLat, bLon) {
+  try {
+    if (typeof window !== 'undefined' && window.RouteUiHelpers && typeof window.RouteUiHelpers.haversineKm === 'function') {
+      return window.RouteUiHelpers.haversineKm(aLat, aLon, bLat, bLon);
+    }
+  } catch (_) {}
+  if (typeof tdTripEnvelopeHaversineKm === 'function') {
+    try { return tdTripEnvelopeHaversineKm(aLat, aLon, bLat, bLon); } catch (_) {}
+  }
+  var toRad = function (d) { return d * Math.PI / 180; };
+  var R = 6371;
+  var dLat = toRad(bLat - aLat);
+  var dLon = toRad(bLon - aLon);
+  var s1 = Math.sin(dLat / 2), s2 = Math.sin(dLon / 2);
+  var aa = s1 * s1 + Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * s2 * s2;
+  return R * 2 * Math.atan2(Math.sqrt(aa), Math.sqrt(1 - aa));
+}
+
 function _sameCell(a, b) {
   if (!a || !b) return false;
   var al = (typeof a.lat === 'number') ? a.lat : NaN;
@@ -203,9 +221,7 @@ function _sameCell(a, b) {
   var bo = (typeof b.lon === 'number') ? b.lon : NaN;
   if (!isFinite(al) || !isFinite(ao) || !isFinite(bl) || !isFinite(bo)) return false;
   if (al.toFixed(3) === bl.toFixed(3) && ao.toFixed(3) === bo.toFixed(3)) return true;
-  if (typeof tdTripEnvelopeHaversineKm === 'function') {
-    try { return tdTripEnvelopeHaversineKm(al, ao, bl, bo) <= 50; } catch (_) {}
-  }
+  try { return _haversineKm(al, ao, bl, bo) <= 50; } catch (_) {}
   return false;
 }
 
