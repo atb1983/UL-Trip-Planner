@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-11-13T21:04:03.331Z
+  Generated: 2026-11-14T05:29:18.512Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -4895,6 +4895,57 @@ button, input, select, textarea, label, form { margin: 0; }
    that widget's own preview markup. `min-height` is repeated because it WINS
    over `height` — that is exactly how one card stayed 175px while every
    neighbour was 84. */
+/* ── Mount scaffold (loading / first paint) ─────────────────────
+   The registry draws this into an EMPTY [data-widget] slot before the
+   widget's mount, and retires it on the widget's first real paint. Without
+   it the slot measures its own empty content: the card collapses to a
+   sliver, the grid reflows around it, and it snaps back when the widget
+   renders. The reserved box is the card's own proportions, not a spinner. */
+[data-widget][data-widget-loading] {
+    min-height: var(--widget-loading-min-h, 200px);
+}
+[data-widget][data-widget-loading][data-widget-state="mini"] {
+    min-height: 84px;
+}
+.widget-scaffold {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px 18px;
+    box-sizing: border-box;
+}
+.widget-scaffold-bar {
+    display: block;
+    height: 12px;
+    width: 100%;
+    border-radius: 8px;
+    background: linear-gradient(90deg,
+        rgba(255,255,255,0.04) 25%,
+        rgba(255,255,255,0.09) 37%,
+        rgba(255,255,255,0.04) 63%);
+    background-size: 200% 100%;
+    animation: shimmer 1.8s ease-in-out infinite;
+}
+.widget-scaffold-bar.is-title {
+    width: 38%;
+    height: 16px;
+}
+.widget-scaffold-bar.is-short {
+    width: 62%;
+}
+/* One-shot fade when the widget's own content replaces the scaffold. */
+[data-widget].widget-ready > .widget {
+    animation: widget-ready-fade 320ms ease-out both;
+}
+@keyframes widget-ready-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .widget-scaffold-bar { animation: none; opacity: 0.4; }
+    [data-widget].widget-ready > .widget { animation: none; }
+}
+
 .widget[data-widget-state="mini"] {
     padding: 12px 14px;
     height: 84px;
