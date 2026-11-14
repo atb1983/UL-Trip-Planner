@@ -38,6 +38,12 @@ function request(port, options, body) {
   app.use(express.json());
   let authenticated = true;
   const calls = [];
+  // Garmin Personal API: the key is exchanged for a short-lived JWT (plain
+  // text, not JSON) and the activity list is then read with that token. The
+  // key is mutable so the same server can exercise the missing-key and
+  // rejected-key paths without a second router.
+  const GARMIN_TOKEN = 'garmin-access-token-abc';
+  let garminKey = 'user-garmin-personal-key-1234';
   const router = createProvidersRouter({
     ensureAuthenticated: (req, res, next) => {
       if (!authenticated) return res.status(401).json({ error: 'Authentication required.' });
@@ -54,6 +60,7 @@ function request(port, options, body) {
       decryptApiKeys: () => ({
         openrouteservice: 'user-secret-route-key',
         openweather: 'user-owm-key',
+        garmin: garminKey,
       }),
     },
     apiKeyEncryptionKey: 'test-key',
@@ -61,9 +68,28 @@ function request(port, options, body) {
     buildEffectiveApiKeys: (userKeys, devKeys) => ({
       openrouteservice: devKeys.openrouteservice || userKeys.openrouteservice,
       openweather: (devKeys && devKeys.openweather) || userKeys.openweather || '',
+      garmin: (devKeys && devKeys.garmin) || userKeys.garmin || '',
     }),
     externalFetch: async (url, options) => {
       calls.push({ url, options });
+      if (url.includes('personalapitoken-service')) {
+        if (garminKey.startsWith('BAD_')) {
+          throw Object.assign(new Error('upstream rejected key'), { code: 'HTTP_ERROR', status: 401 });
+        }
+        // The real endpoint answers with the bare JWT as text/plain, so a
+        // JSON-only reader would lose every token.
+        return { status: 200, text: () => GARMIN_TOKEN, json: () => { throw new SyntaxError('not json'); } };
+      }
+      if (url.includes('activitylist-service')) {
+        return { status: 200, json: () => ([{
+          activityId: 991,
+          activityName: 'Morning Run',
+          activityType: { typeKey: 'running' },
+          startTimeLocal: '2026-11-01T07:12:00.0',
+          distance: 5200,
+          duration: 1900,
+        }]) };
+      }
       // Simulate provider auth failures for a specific bad key so the
       // generic 200 fixture stays valid for the success assertions.
       if (url.includes('BAD_KEY')) {
@@ -160,6 +186,48 @@ function request(port, options, body) {
     assert.equal(garminVerify.body.valid, true);
     assert.ok(!JSON.stringify(garminVerify.body).includes(longGarminKey),
       'Garmin verify never echoes the key');
+
+    // Garmin activity sync: the key is exchanged for a JWT inside the adapter
+    // and the activities come back without either credential.
+    const garminCallsBefore = calls.length;
+    const garminSync = await request(port, { method: 'GET', path: '/api/providers/garmin/activities?limit=50' }, {});
+    assert.equal(garminSync.status, 200, 'Garmin activity sync succeeds');
+    assert.ok(Array.isArray(garminSync.body.activities), 'the response carries an activities array');
+    assert.equal(garminSync.body.activities.length, 1, 'every returned activity is forwarded');
+    assert.equal(garminSync.body.activities[0].activityName, 'Morning Run');
+    const garminCalls = calls.slice(garminCallsBefore);
+    const tokenCall = garminCalls.find((c) => c.url.includes('personalapitoken-service'));
+    const listCall = garminCalls.find((c) => c.url.includes('activitylist-service'));
+    assert.ok(tokenCall, 'the Personal API key is exchanged for a token');
+    assert.equal(tokenCall.options.method, 'POST');
+    assert.equal(tokenCall.options.headers.Authorization, 'ApiKey ' + garminKey);
+    assert.ok(listCall, 'the activity list is fetched with the token');
+    assert.equal(listCall.options.headers.Authorization, 'Bearer ' + GARMIN_TOKEN);
+    assert.ok(!JSON.stringify(garminSync.body).includes(garminKey), 'the key never reaches the browser');
+    assert.ok(!JSON.stringify(garminSync.body).includes(GARMIN_TOKEN), 'the token never reaches the browser');
+
+    // Query bounds are enforced before any upstream call.
+    const garminBeforeBadQuery = calls.length;
+    const garminBadLimit = await request(port, { method: 'GET', path: '/api/providers/garmin/activities?limit=101' }, {});
+    assert.equal(garminBadLimit.status, 400);
+    const garminBadDate = await request(port, { method: 'GET', path: '/api/providers/garmin/activities?startDate=11%2F01%2F2026' }, {});
+    assert.equal(garminBadDate.status, 400);
+    assert.equal(calls.length, garminBeforeBadQuery, 'invalid Garmin queries never reach the provider');
+
+    // No key → fail closed before the provider is called.
+    garminKey = '';
+    const garminNoKeyBefore = calls.length;
+    const garminNoKey = await request(port, { method: 'GET', path: '/api/providers/garmin/activities' }, {});
+    assert.equal(garminNoKey.status, 409);
+    assert.equal(garminNoKey.body.code, 'PROVIDER_KEY_MISSING');
+    assert.equal(calls.length, garminNoKeyBefore, 'a missing key never reaches Garmin');
+
+    // A rejected/expired key is a stable auth code, not a generic 500.
+    garminKey = 'BAD_GARMIN_PERSONAL_KEY';
+    const garminExpired = await request(port, { method: 'GET', path: '/api/providers/garmin/activities' }, {});
+    assert.equal(garminExpired.status, 502);
+    assert.equal(garminExpired.body.code, 'PROVIDER_AUTH_FAILED');
+    garminKey = 'user-garmin-personal-key-1234';
 
     // Invalid key → PROVIDER_AUTH_FAILED, still HTTP 200 with valid:false
     // (same contract as the ORS verify flow).
@@ -284,6 +352,9 @@ function request(port, options, body) {
       coordinates: [[8.68, 49.41], [8.69, 49.42]],
     });
     assert.equal(unauthorizedElev.status, 401, 'elevation requires authentication');
+
+    const unauthorizedGarmin = await request(port, { method: 'GET', path: '/api/providers/garmin/activities' }, {});
+    assert.equal(unauthorizedGarmin.status, 401, 'Garmin activity sync requires authentication');
 
     // The weather-map tile proxy is gone (widget removed): the path must no
     // longer be served at all, authenticated or not.
