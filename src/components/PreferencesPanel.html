@@ -2951,7 +2951,9 @@
     }
     try {
       const result = await window.API.apiRequest('/providers/' + encodeURIComponent(keyName) + '/verify', 'POST', { key: val });
-      if (result && result.valid) return { ok: true, msg: '✓ Active & Valid key!' };
+      if (result && result.valid) {
+        return { ok: true, msg: result.mode === 'format' ? '✓ Key format looks valid' : '✓ Active & Valid key!' };
+      }
       if (result && result.code === 'PROVIDER_AUTH_FAILED') {
         return { ok: false, msg: result.error ? ('❌ ' + result.error) : '❌ Invalid, expired, or revoked API key' };
       }

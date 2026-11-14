@@ -412,6 +412,11 @@ export function createProvidersRouter({
     return '';
   }
 
+  function _isValidGarminKeyFormat(value) {
+    const key = String(value == null ? '' : value).trim();
+    return key.length >= 16 && /^[A-Za-z0-9_\-\.=:+/]+$/.test(key);
+  }
+
   router.post('/garmin/verify', ensureAuthenticated, rateLimit, async (req, res) => {
     const parsed = verifySchema.safeParse(req.body || {});
     if (!parsed.success) {
@@ -420,45 +425,13 @@ export function createProvidersRouter({
         code: 'PROVIDER_VALIDATION_ERROR',
       });
     }
-    try {
-      const token = await _garminExchangeToken(parsed.data.key);
-      if (!token) {
-        // Token exchange did not yield a bearer token; fall back to a lightweight
-        // activity probe in case the key works for direct access in this environment.
-        try {
-          const probe = await externalFetch(
-            'https://personal.connectapi.garmin.com/activitylist-service/activities/search/activities?start=0&limit=1',
-            {
-              method: 'GET',
-              headers: { Authorization: 'ApiKey ' + parsed.data.key, Accept: 'application/json' },
-              timeoutMs: 15000,
-              maxBytes: 512 * 1024,
-              retries: 0,
-            }
-          );
-          return res.json({ valid: !!probe });
-        } catch (probeError) {
-          if (probeError && probeError.code === 'HTTP_ERROR' && [400, 401, 403].includes(probeError.status)) {
-            return res.status(200).json({ valid: false, code: 'PROVIDER_AUTH_FAILED' });
-          }
-          throw probeError;
-        }
-      }
-      return res.json({ valid: !!token });
-    } catch (error) {
-      if (error && error.code === 'HTTP_ERROR' && [400, 401, 403].includes(error.status)) {
-        return res.status(200).json({ valid: false, code: 'PROVIDER_AUTH_FAILED' });
-      }
-      const mapped = providerError(error);
-      console.error('[PROVIDER] Garmin verification failed:', error && error.code ? error.code : 'unknown');
-      if (error && (error.code === 'TIMEOUT' || error.code === 'NETWORK_ERROR' || error.code === 'RESPONSE_TOO_LARGE' || error.code === 'INVALID_JSON' || (error.code === 'HTTP_ERROR' && error.status >= 500))) {
-        return res.status(200).json({ valid: false, code: 'PROVIDER_UPSTREAM_UNAVAILABLE', error: 'Could not reach Garmin to verify this key right now. Try again later.' });
-      }
-      if (error && error.code === 'HTTP_ERROR' && error.status === 429) {
-        return res.status(200).json({ valid: false, code: 'PROVIDER_RATE_LIMITED', error: 'Garmin rate-limited the verification request. Try again later.' });
-      }
-      return res.status(mapped.status).json(mapped.body);
+    // Local format validation only (no Garmin API call). Actual key acceptance
+    // and expiration are determined when syncing activities.
+    const valid = _isValidGarminKeyFormat(parsed.data.key);
+    if (!valid) {
+      return res.status(200).json({ valid: false, code: 'PROVIDER_AUTH_FAILED', error: 'Garmin key format is invalid.' });
     }
+    return res.status(200).json({ valid: true, mode: 'format' });
   });
 
   router.get('/garmin/activities', ensureAuthenticated, rateLimit, async (req, res) => {
