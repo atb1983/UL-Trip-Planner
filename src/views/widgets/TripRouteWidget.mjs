@@ -476,12 +476,29 @@
       };
     }
     if (state.currentId == null || state.currentIndex < 0) return null;
-    var cur = (data.waypoints || [])[state.currentIndex] || {};
+    var wps = data.waypoints || [];
+    var cur = wps[state.currentIndex] || {};
     var name = _wpLabel(cur) || ('#' + (state.currentIndex + 1));
     var elev = _fmtElev(cur.elev != null ? cur.elev : cur.z);
     var km = _alongKm(stats, state.currentIndex);
-    var meta = (elev !== '--' ? '⛰️ ' + elev + (km != null ? ' · ' : '') : '')
-      + (km != null ? _fmtDist(km) + ' ' + _t('widget.tripRoute.alongRoute', 'along route') : '');
+    // If a previous waypoint is checked in, the current unchecked waypoint is
+    // the NEXT target (in transit toward it), not the user's current location.
+    var inTransitToCurrent = false;
+    if (state.currentIndex > 0 && state.passed) {
+      var prev = wps[state.currentIndex - 1];
+      var prevId = _wpId((typeof window !== 'undefined') ? window.WaypointCheckins : null, prev, state.currentIndex - 1);
+      inTransitToCurrent = !!(state.passed[prevId] || state.passed['wp-' + (state.currentIndex - 1)]);
+    }
+    var prevKm = (inTransitToCurrent && state.currentIndex > 0) ? _alongKm(stats, state.currentIndex - 1) : null;
+    var legKm = (km != null && prevKm != null) ? Math.max(0, km - prevKm) : (km != null ? km : null);
+    var meta;
+    if (inTransitToCurrent) {
+      meta = (elev !== '--' ? '⛰️ ' + elev + (legKm != null ? ' · ' : '') : '')
+        + (legKm != null ? _fmtDist(legKm) + ' ' + _t('widget.tripRoute.toGo', 'to go') : '');
+    } else {
+      meta = (elev !== '--' ? '⛰️ ' + elev + (km != null ? ' · ' : '') : '')
+        + (km != null ? _fmtDist(km) + ' ' + _t('widget.tripRoute.alongRoute', 'along route') : '');
+    }
     var pace = _paceInfo(data, stats);
     var isLast = (state.currentIndex === state.total - 1);
     var isDerivedReturn = !!(data && data._derivedReturnTrip && isLast);
@@ -490,7 +507,7 @@
     var btnAria = _t('widget.tripRoute.checkInAria', 'Check in at {name}').replace('{name}', name);
     if (isDerivedReturn) {
       // Derived return for simple out-and-back: first check-in is start, second is return.
-      var startId = _wpId((typeof window !== 'undefined') ? window.WaypointCheckins : null, (data.waypoints || [])[0], 0);
+      var startId = _wpId((typeof window !== 'undefined') ? window.WaypointCheckins : null, wps[0], 0);
       var departed = !!(state.passed && state.passed[startId]);
       btnText = departed ? _t('widget.activeTrip.route.checkInReturn', 'Check In Return') : _t('widget.activeTrip.route.checkInStart', 'Check In at Start');
       btnAria = btnText + ': ' + name;
@@ -498,11 +515,14 @@
       btnText = _t('widget.activeTrip.route.checkInDestination', 'Check In Destination');
       btnAria = btnText + ': ' + name;
     }
+    var hereLbl = inTransitToCurrent
+      ? _t('widget.tripRoute.headingTo', 'Heading to')
+      : _t('widget.tripRoute.here', 'You are here');
     return {
       cls: 'tr-here',
-      aria: _t('widget.tripRoute.currentAria', 'Current waypoint'),
+      aria: inTransitToCurrent ? _t('widget.tripRoute.nextAria', 'Next waypoint') : _t('widget.tripRoute.currentAria', 'Current waypoint'),
       inner: '<div class="tr-here-info">'
-        + '<span class="tr-here-lbl">📍 ' + _esc(_t('widget.tripRoute.here', 'You are here')) + '</span>'
+        + '<span class="tr-here-lbl">📍 ' + _esc(hereLbl) + '</span>'
         + '<span class="tr-here-name">' + _esc(name) + '</span>'
         + (meta ? '<span class="tr-here-meta">' + _esc(meta) + '</span>' : '')
         + (pace ? '<span class="tr-here-pace' + (pace.ok ? '' : ' tr-here-pace--neutral') + '">⏱️ ' + _esc(pace.text) + '</span>' : '')
@@ -974,7 +994,15 @@
       extra += '<br><span class="tr-rs-badge-note">⬡ ' + _esc(_t('widget.tripRoute.resupplyStopAria', 'resupply stop')) + '</span>';
     }
     if (state && state.currentId != null && state.currentId === id) {
-      extra += '<br><span style="font-size:10px;opacity:0.85">📍 ' + _esc(_t('widget.tripRoute.here', 'You are here')) + '</span>';
+      // If previous waypoint is checked, this is the next target (in transit),
+      // not the user's current position.
+      var _inTransitPopup = false;
+      if (i > 0 && state.passed) {
+        _inTransitPopup = !!(state.passed['wp-' + (i - 1)]);
+      }
+      extra += '<br><span style="font-size:10px;opacity:0.85">📍 ' + _esc(_inTransitPopup
+        ? _t('widget.tripRoute.headingTo', 'Heading to')
+        : _t('widget.tripRoute.here', 'You are here')) + '</span>';
     } else if (state && state.passed[id]) {
       var at = (state.times && state.times[id]) ? ' · ' + state.times[id] : '';
       extra += '<br><span style="font-size:10px;opacity:0.85">✓ ' + _esc(_t('widget.tripRoute.checkedIn', 'Checked in') + at) + '</span>';

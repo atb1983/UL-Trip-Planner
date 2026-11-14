@@ -3637,49 +3637,112 @@ function mountActiveTripFull(slotEl, props) {
     }
   }
   if (_currentWpIdx === -1 && _totalWps > 0) _currentWpIdx = _totalWps - 1;
-  // Leg distance (cumulative from route dist or haversine)
+  // Leg distance (cumulative km from route start). Prefer real haversine
+  // segments when waypoint coords exist so per-stop distances stay consistent
+  // across surfaces; fall back to proportional split over routeDist/waypoint
+  // count when coords are unavailable.
   var _legDistances = [];
-  if (routeDist != null && _totalWps > 1) {
-    // Distribute total distance proportionally by haversine segments
-    var _segDists = [0];
-    var _totalHav = 0;
+  var _segDists = [0];
+  var _totalHav = 0;
+  if (_totalWps > 0) {
     for (var _si = 1; _si < _totalWps; _si++) {
       var _sa = routeWps[_si - 1], _sb = routeWps[_si];
       var _sd = 0;
       if (_sa && _sb && _sa.lat != null && _sa.lon != null && _sb.lat != null && _sb.lon != null) {
         var _dLat = (_sb.lat - _sa.lat) * Math.PI / 180;
         var _dLon = (_sb.lon - _sa.lon) * Math.PI / 180;
-        var _a = Math.sin(_dLat / 2) * Math.sin(_dLat / 2) + Math.cos(_sa.lat * Math.PI / 180) * Math.cos(_sb.lat * Math.PI / 180) * Math.sin(_dLon / 2) * Math.sin(_dLon / 2);
+        var _a = Math.sin(_dLat / 2) * Math.sin(_dLat / 2)
+          + Math.cos(_sa.lat * Math.PI / 180) * Math.cos(_sb.lat * Math.PI / 180)
+          * Math.sin(_dLon / 2) * Math.sin(_dLon / 2);
         _sd = 6371 * 2 * Math.atan2(Math.sqrt(_a), Math.sqrt(1 - _a));
       }
       _segDists.push(_sd);
       _totalHav += _sd;
     }
+  }
+  if (routeDist == null && _totalHav > 0) routeDist = _totalHav;
+  if (_totalWps > 1) {
     var _cum = 0;
     for (var _di = 0; _di < _totalWps; _di++) {
       if (_di > 0) _cum += _segDists[_di];
-      // No coordinates: the route's legs are equal, and there are
-      // `_totalWps - 1` of them — so waypoint k sits at k/(n-1) of the route.
-      // (Dividing by `_totalWps` left the DESTINATION at 2/3 of the route on
-      // a 3-waypoint trip and every per-leg label short by the same ratio.)
-      _legDistances.push(_totalHav > 0 ? (_cum / _totalHav) * routeDist : (_di > 0 ? routeDist / (_totalWps - 1) * _di : 0));
+      if (_totalHav > 0 && routeDist != null) {
+        // Scale haversine proportions to authoritative route distance when
+        // provided; equals haversine totals when routeDist came from coords.
+        _legDistances.push((_cum / _totalHav) * routeDist);
+      } else if (_totalHav > 0) {
+        _legDistances.push(_cum);
+      } else if (routeDist != null) {
+        _legDistances.push(_di > 0 ? routeDist / (_totalWps - 1) * _di : 0);
+      } else {
+        _legDistances.push(null);
+      }
     }
   } else {
-    for (var _ei = 0; _ei < _totalWps; _ei++) _legDistances.push(null);
+    for (var _ei = 0; _ei < _totalWps; _ei++) _legDistances.push(_ei === 0 ? 0 : null);
   }
-  // Distance covered so far — the ONE distance figure this panel prints, and
-  // it is progress, not a route summary (user request: the Briefing Route Map
-  // card owns the route's geometry and its total). `_legDistances[k]` is the
-  // cumulative distance to waypoint k, so the distance covered is the figure
-  // for the last waypoint the user checked in at — which is the route total
-  // once every waypoint is done. Nothing is shown before the first check-in
-  // ("0.0 km done" is noise). The previous line printed the route's TOTAL and
-  // offered `routeDist - _legDistances[_currentWpIdx]` as "done", which is the
-  // distance still AHEAD to the waypoint being walked to.
-  var _tripDoneKm = (routeDist != null && _checkedCount > 0 && _legDistances.length >= _checkedCount
-      && _legDistances[_checkedCount - 1] != null)
-    ? _legDistances[_checkedCount - 1]
-    : null;
+  // Distance covered so far (progress, not route summary). When in transit
+  // between a checked waypoint and the next target, estimate progress from
+  // elapsed time so "km done" and the bar reflect movement instead of staying
+  // pinned at the last checked stop.
+  var _tripDoneKm = null;
+  var _progressKmEst = null;
+  var _progressIsEstimate = false;
+  var _lastCheckedIdx = -1;
+  if (_checkedCount > 0 && _totalWps > 0) {
+    // Last checked waypoint in route order (sequential progress assumption).
+    _lastCheckedIdx = Math.min(_checkedCount - 1, _totalWps - 1);
+    if (_legDistances[_lastCheckedIdx] != null) _tripDoneKm = _legDistances[_lastCheckedIdx];
+  }
+  _progressKmEst = _tripDoneKm;
+  // In-transit estimate for active trips: last checked -> next unchecked.
+  if (state === 'active' && _lastCheckedIdx >= 0 && _lastCheckedIdx < _totalWps - 1 && routeDist != null) {
+    var _nextIdxEst = _lastCheckedIdx + 1;
+    var _anchorKm = _legDistances[_lastCheckedIdx];
+    var _targetKm = _legDistances[_nextIdxEst];
+    if (_anchorKm == null && _lastCheckedIdx === 0) _anchorKm = 0;
+    if (_anchorKm != null && _targetKm != null && _targetKm > _anchorKm) {
+      var _anchorMs = 0;
+      try {
+        var _WCp = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+        var _lastWpId = (_WCp && typeof _WCp.waypointId === 'function') ? _WCp.waypointId(routeWps[_lastCheckedIdx], _lastCheckedIdx) : ('wp-' + _lastCheckedIdx);
+        for (var _ciTs = _wpCheckins.length - 1; _ciTs >= 0; _ciTs--) {
+          var _recTs = _wpCheckins[_ciTs];
+          if (!_recTs) continue;
+          if (String(_recTs.wpId) === String(_lastWpId) || String(_recTs.wpId) === 'wp-' + _lastCheckedIdx) {
+            _anchorMs = Number(_recTs.timestamp) || 0;
+            break;
+          }
+        }
+      } catch (_) { _anchorMs = 0; }
+      // Fall back to deploy/start time only for the first leg (departed from
+      // start) — mid-route estimates need a real departure timestamp from the
+      // last checked waypoint to avoid guessing.
+      if (!_anchorMs && _lastCheckedIdx === 0) {
+        try { _anchorMs = Number(window.localStorage && window.localStorage.getItem('mission_deployed_at')) || 0; } catch (_) { _anchorMs = 0; }
+        if (!_anchorMs && draft && draft.startDate) {
+          try { var _sd = new Date(draft.startDate); if (!isNaN(_sd.getTime())) _anchorMs = _sd.getTime(); } catch (_) {}
+        }
+      }
+      var _legDurSec = 0;
+      try {
+        var _routeDurSecEst = (route && typeof route.duration === 'number' && isFinite(route.duration) && route.duration > 0) ? route.duration : 0;
+        if (!_routeDurSecEst && routeDist > 0) _routeDurSecEst = (routeDist / 4.5) * 3600;
+        if (_routeDurSecEst > 0) {
+          var _legFrac = (_targetKm - _anchorKm) / routeDist;
+          _legDurSec = Math.max(60, _routeDurSecEst * _legFrac);
+        }
+      } catch (_) { _legDurSec = 0; }
+      if (!_legDurSec && draft && draft.durationDays && routeDist > 0) {
+        try { _legDurSec = Math.max(60, (Number(draft.durationDays) * 24 * 3600) * ((_targetKm - _anchorKm) / routeDist)); } catch (_) { _legDurSec = 0; }
+      }
+      if (_anchorMs && _legDurSec > 0) {
+        var _fracTime = Math.max(0, Math.min(0.99, (Date.now() - _anchorMs) / (_legDurSec * 1000)));
+        _progressKmEst = _anchorKm + (_targetKm - _anchorKm) * _fracTime;
+        _progressIsEstimate = true;
+      }
+    }
+  }
+  if (_progressKmEst == null && _tripDoneKm != null) _progressKmEst = _tripDoneKm;
 
   // ── Trip-status summary (user request) ─────────────────────────────
   // Pre-deploy: countdown to startDate + itinerary meta chips. Active:
@@ -4569,6 +4632,9 @@ function mountActiveTripFull(slotEl, props) {
               var _rtDonePhases = _isRound ? (_rtDeparted ? 1 : 0) : _checkedCount;
               var _rtTotalPhases = _isRound ? 2 : _totalWps;
               var _rtPct = _rtTotalPhases > 0 ? Math.round((_rtDonePhases / _rtTotalPhases) * 100) : _progressPct;
+              if (!_isRound && routeDist != null && routeDist > 0 && _progressKmEst != null) {
+                _rtPct = Math.max(0, Math.min(100, Math.round((_progressKmEst / routeDist) * 100)));
+              }
               var _rtCountLabel = _isRound
                 ? (_rtDeparted
                   ? _t('widget.activeTrip.route.departedReturnPending', 'Departed · return pending')
@@ -4589,9 +4655,14 @@ function mountActiveTripFull(slotEl, props) {
               var _nextCard = '';
               if (_currentWpIdx >= 0 && _currentWpIdx < _totalWps) {
                 var _nwp = routeWps[_currentWpIdx];
-                var _nwpDist = _legDistances[_currentWpIdx] != null && _legDistances[_currentWpIdx - 1] != null
+                var _nwpLegKm = _legDistances[_currentWpIdx] != null && _legDistances[_currentWpIdx - 1] != null
                   ? _legDistances[_currentWpIdx] - _legDistances[_currentWpIdx - 1]
-                  : null;
+                  : (_legDistances[_currentWpIdx] != null ? _legDistances[_currentWpIdx] : null);
+                var _nwpRemainKm = _nwpLegKm;
+                if (_progressKmEst != null && _legDistances[_currentWpIdx] != null) {
+                  _nwpRemainKm = Math.max(0, _legDistances[_currentWpIdx] - _progressKmEst);
+                }
+                var _nwpDist = _nwpRemainKm;
                 var _prevElev = _currentWpIdx > 0 && routeWps[_currentWpIdx - 1] && routeWps[_currentWpIdx - 1].elev != null ? routeWps[_currentWpIdx - 1].elev : null;
                 var _nwpElevDiff = (_nwp.elev != null && _prevElev != null) ? Math.round(_nwp.elev - _prevElev) : null;
                 var _isLast = _currentWpIdx === _totalWps - 1;
@@ -4670,7 +4741,7 @@ function mountActiveTripFull(slotEl, props) {
                 '<div style="height:6px; background:rgba(255,255,255,0.08); border-radius:99px; overflow:hidden;">' +
                   '<div style="height:100%; width:' + _rtPct + '%; background:linear-gradient(90deg,#06b6d4,#10b981); border-radius:99px; transition:width 0.3s ease;"></div>' +
                 '</div>' +
-                (_tripDoneKm != null ? '<div style="font-size:9.5px; color:#94a3b8; margin-top:6px;">' + _fmtKm(_tripDoneKm) + ' done</div>' : '') +
+                ((_progressKmEst != null && _progressKmEst > 0) ? '<div style="font-size:9.5px; color:#94a3b8; margin-top:6px;">' + (_progressIsEstimate ? '~ ' : '') + _fmtKm(_progressKmEst) + ' done</div>' : '') +
                 _planRows +
               '</div>' + _nextCard;
             })() +
@@ -4871,9 +4942,12 @@ function mountActiveTripFull(slotEl, props) {
                     var _dotColor = _isDone ? '#10b981' : (_isCurrent ? '#06b6d4' : 'rgba(255,255,255,0.15)');
                     var _lineColor = _isDone ? '#10b981' : 'rgba(255,255,255,0.08)';
                     var _ico = _isFirst ? '🚩' : (_isLastT ? '🏁' : '📍');
-                    var _dist = _legDistances[_ti] != null && _legDistances[_ti - 1] != null
-                      ? _fmtKm(_legDistances[_ti] - _legDistances[_ti - 1])
-                      : (_legDistances[_ti] != null && _ti === 0 ? _fmtKm(0) : '');
+                    var _dist = '';
+                    if (_legDistances[_ti] != null) {
+                      if (_ti === 0) _dist = _fmtKm(0);
+                      else if (_legDistances[_ti - 1] != null) _dist = _fmtKm(Math.max(0, _legDistances[_ti] - _legDistances[_ti - 1]));
+                      else _dist = _fmtKm(_legDistances[_ti]);
+                    }
                     var _metaParts = [];
                     if (_dist) _metaParts.push(_dist);
                     if (_tw.elev != null) _metaParts.push(Math.round(_tw.elev) + ' m');
