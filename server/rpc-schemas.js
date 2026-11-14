@@ -61,9 +61,21 @@ const crewMemberName = z.string().trim().min(1).max(160);
 // 900 cm / 40 000 year-old member. Declared on the object (which stays
 // `.passthrough()` for the legacy crew fields the editor also writes) so the
 // values are validated rather than stored as sent.
+// Empty strings / legacy stringified numbers are coerced so queued replay of
+// older client payloads can succeed without relaxing the numeric bounds.
+const crewOptionalBoundedNumber = (min, max) => z.preprocess((value) => {
+  if (value === '' || value == null) return undefined;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return undefined;
+    const n = Number(trimmed);
+    return Number.isFinite(n) ? n : value;
+  }
+  return value;
+}, z.number().min(min).max(max).optional());
 const crewMemberStature = {
-  height: z.number().min(50).max(250).optional(),
-  age: z.number().min(1).max(120).optional(),
+  height: crewOptionalBoundedNumber(50, 250),
+  age: crewOptionalBoundedNumber(1, 120),
   sex: z.enum(['male', 'female']).optional(),
   lifeStage: z.enum(['puppy', 'adult', 'senior']).optional(),
 };
@@ -209,6 +221,10 @@ const getTripDraft = z.tuple([z.string().optional()]);
 const plannedTripId = z.string().trim().min(1).max(120);
 const plannedTripStartDate = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/);
 const plannedTripEndDate = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/);
+const plannedTripColor = z.preprocess((value) => {
+  if (value === '' || value == null) return undefined;
+  return value;
+}, z.enum(['accent', 'success', 'warning', 'critical', 'indigo', 'purple']).optional());
 const plannedTrip = z.strictObject({
   id: plannedTripId,
   name: z.string().trim().min(1).max(200),
@@ -228,7 +244,8 @@ const plannedTrip = z.strictObject({
   description: z.string().max(2000).optional(),
   notes: z.string().max(2000).optional(),
   // A fixed palette key, not a free colour — colour is never the only meaning.
-  color: z.enum(['accent', 'success', 'warning', 'critical', 'indigo', 'purple']).optional(),
+  // Empty/absent values are tolerated for queued legacy payload replay.
+  color: plannedTripColor,
   // Reminder lead time — stored and surfaced; delivery is the shell's business.
   remind: z.enum(['dayBefore', 'morningOf']).optional(),
   // Explicit status — overrides date classification. History sources never carry
