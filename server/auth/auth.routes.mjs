@@ -294,11 +294,11 @@ export function createAuthRouter({
 
   router.post('/api-keys', requireAuth, rateLimits.apiKeys, validateBody(apiKeysSchema), async (req, res) => {
     try {
-      const { openweather, nasa, unsplash, openrouteservice, opentripmap } = req.body;
+      const { openweather, nasa, unsplash, openrouteservice, opentripmap, garmin } = req.body;
       const user = await User.findById(req.user.id).select('+apiKeys');
       if (!user) return res.status(404).json({ error: 'User not found' });
       const existingKeys = apiKeyCrypto.decryptApiKeys(user.apiKeys || {}, apiKeyEncryptionKey);
-      const submittedKeys = { openweather, nasa, unsplash, openrouteservice, opentripmap };
+      const submittedKeys = { openweather, nasa, unsplash, openrouteservice, opentripmap, garmin };
       const mergedKeys = { ...existingKeys };
       for (const keyName of Object.keys(submittedKeys)) {
         if (Object.prototype.hasOwnProperty.call(req.body, keyName)) {
