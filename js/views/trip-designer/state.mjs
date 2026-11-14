@@ -11,23 +11,11 @@ globalThis.TD_HERO_CHIPS_MARKUP = (typeof window !== 'undefined' && window.TripS
       '<span class="trip-chip" data-chip="crew" hidden><span class="trip-chip-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgUser || '👤') + '</span><span class="trip-chip-txt"></span></span>' +
       '<span class="trip-chip" data-chip="start" hidden><span class="trip-chip-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgCalendar || '📅') + '</span><span class="trip-chip-txt"></span></span>' +
       '<span class="trip-chip" data-chip="duration" hidden><span class="trip-chip-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgClock || '⏱') + '</span><span class="trip-chip-txt"></span></span>';
-globalThis.TD_HERO_RING_MARKUP = (typeof window !== 'undefined' && window.HeroRing && window.HeroRing.html)
-    ? window.HeroRing.html({
-        idPrefix: 'td-hero-ring', value: 0, total: 5,
-        // A bare "0/5" ring did not say what it counted (user report): the
-        // visible READY label names the measure, and the number stays the
-        // score. The aria label already spells the full meaning out.
-        label: '<span data-i18n="designer.hero.ringLabel">Ready</span>',
-        ariaLabel: 'Completion progress'
-      })
-    : '<div class="hr-ring" id="td-hero-ring" role="img" aria-label="Completion progress" data-i18n-aria-label="designer.hero.aria" data-hr-ring="1">' +
-        '<svg viewBox="0 0 100 100" class="hr-svg" aria-hidden="true">' +
-          '<circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="7" />' +
-          '<circle cx="50" cy="50" r="40" fill="none" stroke="var(--hr-color, var(--accent, #06b6d4))" stroke-width="7" stroke-linecap="round" stroke-dasharray="251.32741228718345" stroke-dashoffset="251.32741228718345" class="hr-fill" id="td-hero-ring-fill" transform="rotate(-90 50 50)" />' +
-        '</svg>' +
-        '<div class="hr-num" id="td-hero-ring-num">0<span class="hr-total">/5</span></div>' +
-        '<div class="hr-label" data-i18n="designer.hero.ringLabel">Ready</div>' +
-      '</div>';
+globalThis.TD_HERO_RING_MARKUP =
+    '<div class="hr-ring td-ready-indicator" id="td-hero-ring" role="img" aria-label="Trip readiness: 0 of 5 required fields complete" title="0 of 5 required fields complete" data-hr-ring="1">' +
+      '<span class="hr-label td-ready-label" data-i18n="designer.hero.ringLabel">Ready</span>' +
+      '<span class="hr-num td-ready-num" id="td-hero-ring-num">0<span class="hr-total td-ready-total">/5</span></span>' +
+    '</div>';
 globalThis.HEADER_TEMPLATE = `
 <section class="designer-card" aria-labelledby="td-title">
   <!-- Row 1 of the START BAND: the trip's identity (name, preview, chips,

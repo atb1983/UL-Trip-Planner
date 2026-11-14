@@ -150,15 +150,15 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
   // before i18n so their own data-i18n hooks are localized in the same pass.
   let localized = tdApplyI18n(tdResolvePrepSteps(tdResolveCanvasMapCard(TRIPDESIGNER_TEMPLATE)), locale);
   // Plugin-truthful first paint: the static templates hardcode the
-  // 5-field baseline (hero ring + summary counter). Swap in the live
+  // 5-field baseline (readiness badge + summary counter). Swap in the live
   // active-required total so a mount with Adventure Team / Activities off
   // never renders a wrong "/5" (tdRefreshCompletion re-syncs thereafter).
   var reqTotal = tdGetActiveRequiredFields().length;
   if (reqTotal !== 5) {
     localized = localized
-      .replace(/title="0 of \d+ required fields complete"/g, '')
-      // Hero ring initial paint (canonical HeroRing uses .hr-total; the
-      // legacy fallback markup kept .td-hero-ring-total — cover both).
+      .replace(/aria-label="Trip readiness: 0 of \d+ required fields complete"/g, 'aria-label="Trip readiness: 0 of ' + reqTotal + ' required fields complete"')
+      .replace(/title="0 of \d+ required fields complete"/g, 'title="0 of ' + reqTotal + ' required fields complete"')
+      .replace('>0<span class="hr-total td-ready-total">/5</span>', '>0<span class="hr-total td-ready-total">/' + reqTotal + '</span>')
       .replace('>0<span class="hr-total">/5</span>', '>0<span class="hr-total">/' + reqTotal + '</span>')
       .replace('>0<span class="td-hero-ring-total">/5</span>', '>0<span class="td-hero-ring-total">/' + reqTotal + '</span>')
       .replace('0/5 required', '0/' + reqTotal + ' required');
