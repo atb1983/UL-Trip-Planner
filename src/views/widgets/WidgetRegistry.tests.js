@@ -92,6 +92,14 @@ function buildMockContainer(id) {
     _children: _children,
     _attrs: _attrs,
     style: {},
+    classList: (function () {
+      var classes = [];
+      return {
+        add: function (c) { if (classes.indexOf(c) < 0) classes.push(c); },
+        remove: function (c) { var i = classes.indexOf(c); if (i >= 0) classes.splice(i, 1); },
+        contains: function (c) { return classes.indexOf(c) >= 0; },
+      };
+    })(),
     get innerHTML() { return _innerHTML; },
     set innerHTML(v) { _innerHTML = v; this._children = []; },
     appendChild: function (node) { this._children.push(node); return node; },
@@ -244,6 +252,8 @@ async function runTests() {
       'an unpainted slot is marked loading (the reserved box is CSS\'s job)');
     t.assert(String(slot.innerHTML).indexOf('widget-scaffold') !== -1,
       'and the scaffold markup is drawn into it');
+    t.assert(slot.classList.contains('widget-ready'),
+      'the one-shot fade class is set before the first paint, so content cannot flash visible first');
 
     // First real paint retires the scaffold and asks for the fade.
     slot.innerHTML = '<div class="widget"><span class="w-h">Ready</span></div>';
@@ -280,6 +290,8 @@ async function runTests() {
     t.assert(slot3.getAttribute('data-widget-loading') === null
       && String(slot3.innerHTML).indexOf('Live content') !== -1,
       'a refresh over live content never replaces it with a skeleton');
+    t.assert(!slot3.classList.contains('widget-ready'),
+      'and a refresh does not restart the ready fade — the cause of the flicker');
     wr3._clearMountScaffold(slot3);
   });
 
