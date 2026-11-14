@@ -204,16 +204,36 @@ function _readTripForecast(params) {
   return (Number(days.ts) || 0) >= (Number(current.ts) || 0) ? days : current;
 }
 
-/** Count how many of the trip's locations have a cached forecast on this device. */
-function _countCachedForecasts(state) {
-  var locations = _tripLocations(state);
-  var count = 0;
-  for (var j = 0; j < locations.length; j++) {
-    try {
-      if (_readTripForecast(locations[j]).state !== 'none') count++;
-    } catch (_) { /* skip unreadable entries */ }
+/** Aggregate forecast readiness across all whole-trip forecast targets. */
+function _forecastTargetsSummary(state) {
+  var targets = _collectForecastTargets(state) || [];
+  var out = { total: targets.length, saved: 0, outdated: 0, none: 0, state: 'none', tipParams: null };
+  if (!targets.length) { out.state = 'none'; return out; }
+  var anyOutdated = false;
+  var anyMissing = false;
+  for (var i = 0; i < targets.length; i++) {
+    var r = _readTripForecast(targets[i]);
+    var st = r && r.state ? r.state : 'none';
+    if (st === 'saved') out.saved++;
+    else if (st === 'outdated') { out.outdated++; out.saved++; anyOutdated = true; }
+    else { out.none++; anyMissing = true; }
   }
-  return count;
+  if (anyMissing) out.state = 'none';
+  else if (anyOutdated) out.state = 'outdated';
+  else out.state = 'saved';
+  // Tooltip: prefer selected/resolved location, else first target.
+  try {
+    var tip = (typeof tdResolveForecastLocation === 'function') ? tdResolveForecastLocation(state) : null;
+    if (!_payloadHasCoords(tip) && targets.length) tip = targets[0];
+    out.tipParams = tip || targets[0] || null;
+  } catch (_) { out.tipParams = targets[0] || null; }
+  return out;
+}
+
+/** Count how many of the trip's whole-trip forecast targets are cached on this device. */
+function _countCachedForecasts(state) {
+  var sum = _forecastTargetsSummary(state);
+  return sum.saved || 0;
 }
 
 /**
@@ -389,20 +409,37 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
   var mapOn = (typeof tdIsPluginEnabled === 'function') ? !!tdIsPluginEnabled('map') : true;
 
   // ── Forecast row ────────────────────────────────────────────────────
-  // Params come from the SAME resolver the fetch uses, so the store key this
-  // reads is the key the fetch wrote (AppCache keys on the params object).
-  var params = (typeof tdResolveForecastLocation === 'function' && state)
-    ? tdResolveForecastLocation(state) : null;
-  var fc = _readTripForecast(params);
+  // Measure ALL whole-trip forecast targets (named points + envelope clusters),
+  // so readiness matches what cache-all stores and what the trip envelope uses.
+  var fcSum = _forecastTargetsSummary(state);
+  var fc = { state: fcSum.state, ageMs: 0, ts: null };
   var fcChip, fcSub;
-  if (fc.state === 'none') {
+  if (fcSum.total === 0) {
+    fc = { state: 'none', ageMs: 0, ts: null };
     fcChip = { state: 'none', label: _t('designer.offline.state.none', 'Needs signal') };
     fcSub = _t('designer.offline.forecast.none', 'Not saved yet — needs a connection');
+  } else if (fcSum.state === 'none') {
+    fcChip = { state: 'none', label: _t('designer.offline.state.none', 'Needs signal') };
+    fcSub = (fcSum.saved > 0)
+      ? _t('designer.offline.forecast.partialCount', '{saved}/{total} forecasts cached — cache everything for full offline coverage', { saved: fcSum.saved, total: fcSum.total })
+      : _t('designer.offline.forecast.none', 'Not saved yet — needs a connection');
   } else {
+    // Use newest age among saved targets for display.
+    var newestAge = null;
+    try {
+      var targetsForAge = _collectForecastTargets(state) || [];
+      for (var tai = 0; tai < targetsForAge.length; tai++) {
+        var tr = _readTripForecast(targetsForAge[tai]);
+        if (tr && tr.state !== 'none' && typeof tr.ageMs === 'number') {
+          newestAge = (newestAge === null) ? tr.ageMs : Math.min(newestAge, tr.ageMs);
+        }
+      }
+    } catch (_) {}
+    fc.ageMs = newestAge == null ? 0 : newestAge;
     var when = _ageLabel(fc.ageMs);
-    var outdated = fc.state === 'outdated';
+    var outdated = fcSum.state === 'outdated';
     fcChip = {
-      state: fc.state,
+      state: fcSum.state,
       label: outdated
         ? _t('designer.offline.state.outdated', 'Outdated')
         : _t('designer.offline.state.saved', 'Saved')
@@ -412,16 +449,13 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
       : (_recentlyFetched()
           ? _t('designer.offline.forecast.live', 'Live')
           : _t('designer.offline.forecast.saved', 'On this device'));
-    var cachedCount = _countCachedForecasts(state);
-    fcSub = cachedCount > 1
-      ? _t('designer.offline.forecast.count', '{n} forecasts cached', { n: cachedCount }) + ' · ' + lead + ' · ' + when
+    fcSub = fcSum.total > 1
+      ? _t('designer.offline.forecast.countTotal', '{saved}/{total} forecasts cached', { saved: fcSum.saved, total: fcSum.total }) + ' · ' + lead + ' · ' + when
       : lead + ' · ' + when;
   }
   _setState(card.querySelector('[data-bind="td-off-forecast-state"]'), fcChip.state, fcChip.label);
   _setSub(card, 'td-off-forecast-sub', fcSub);
-  // The tooltip answers "which weather is this?" — the place the forecast was
-  // stored for, named the same way the fetch resolved it.
-  _setRowTip(card, 'forecast', _forecastSubTitle(state, params));
+  _setRowTip(card, 'forecast', _forecastSubTitle(state, fcSum.tipParams));
 
   // ── Map row ─────────────────────────────────────────────────────────
   // A reading already taken for THIS area is reused, so a re-render (a state
@@ -496,6 +530,16 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
       if (!job || (job.status !== 'running' && job.status !== 'error')) {
         _setJobStatus(canvasEl, 'warning', _t('designer.offline.cacheStaleShort', 'Trip changed since last cache — cache again for offline use.'));
       }
+    } else {
+      // Clear stale-only job status once inputs are back in sync / no longer stale.
+      var job2 = canvasEl._tdOfflineCacheJob;
+      if (job2 && job2.status === 'warning' && typeof job2.message === 'string' && job2.message.indexOf('cache') !== -1) {
+        // Keep explicit success/error from real operations? staleShort is our warning; clear if it matches.
+        try {
+          var staleMsg = _t('designer.offline.cacheStaleShort', 'Trip changed since last cache — cache again for offline use.');
+          if (job2.message === staleMsg) _setJobStatus(canvasEl, 'idle', '');
+        } catch (_) {}
+      }
     }
   } catch (_) {}
 
@@ -544,10 +588,13 @@ globalThis.tdCreateNeedsCaching = function tdCreateNeedsCaching(state, canvasEl)
     if (typeof window === 'undefined') return false;
     if (typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed()) return false;
     if (typeof globalThis.tdOfflineCacheSummary !== 'function') return false;
-    var sum = globalThis.tdOfflineCacheSummary(state || (typeof tdGetState === 'function' ? tdGetState() : null), canvasEl) || {};
+    var st = state || (typeof tdGetState === 'function' ? tdGetState() : null);
+    var sum = globalThis.tdOfflineCacheSummary(st, canvasEl) || {};
     var fcNeeded = !!(sum.forecast && sum.forecast !== 'off' && sum.forecast !== 'saved');
     var mapNeeded = !!(sum.map && sum.map !== 'off' && sum.map !== 'ready' && sum.map !== 'empty');
-    return fcNeeded || mapNeeded;
+    var stale = false;
+    try { stale = !!(canvasEl && _offlineCacheStale(canvasEl, st)); } catch (_) {}
+    return fcNeeded || mapNeeded || stale;
   } catch (_) { return false; }
 };
 
@@ -576,12 +623,14 @@ globalThis.tdOfflineCacheSummary = function tdOfflineCacheSummary(state, canvasE
   out.support = true;
   if (!state) state = _canvasTripState(canvasEl);
   var fcOn = (typeof tdIsPluginEnabled === 'function') ? !!tdIsPluginEnabled('weather') : true;
-  if (fcOn && state && typeof tdResolveForecastLocation === 'function') {
-    var params = null;
-    try { params = tdResolveForecastLocation(state); } catch (_) { params = null; }
-    // No coordinates → nothing can have been stored for this location, which is
-    // the same 'none' the card reports (never a fabricated 'saved').
-    out.forecast = _payloadHasCoords(params) ? (_readTripForecast(params).state || 'none') : 'none';
+  if (fcOn && state) {
+    // Whole-trip forecast readiness (all targets cached for this trip).
+    try {
+      var fcs = _forecastTargetsSummary(state);
+      out.forecast = (fcs && fcs.total > 0) ? (fcs.state || 'none') : 'none';
+    } catch (_) {
+      out.forecast = 'none';
+    }
   }
   var mapOn = (typeof tdIsPluginEnabled === 'function') ? !!tdIsPluginEnabled('map') : true;
   if (!mapOn) return out;
@@ -1187,6 +1236,10 @@ globalThis.tdWireOfflineReadiness = function tdWireOfflineReadiness(canvasEl) {
       if (typeof tdRefreshCacheReadiness === 'function') {
         try { tdCacheReadinessReset(); } catch (_) { /* latch is best-effort */ }
       }
+      try {
+        var job = canvasEl._tdOfflineCacheJob;
+        if (job && job.status !== 'running') _setJobStatus(canvasEl, 'idle', '');
+      } catch (_) {}
       tdRefreshOfflineReadiness(canvasEl);
     });
   }
@@ -1222,7 +1275,9 @@ globalThis.tdGetPendingOfflineCacheHint = function tdGetPendingOfflineCacheHint(
     var sum = (typeof tdOfflineCacheSummary === 'function') ? (tdOfflineCacheSummary(state, canvasEl) || {}) : {};
     var fcNeeded = !!(sum.forecast && sum.forecast !== 'off' && sum.forecast !== 'saved');
     var mapNeeded = !!(sum.map && sum.map !== 'off' && sum.map !== 'ready' && sum.map !== 'empty');
-    if (!fcNeeded && !mapNeeded) return '';
+    var stale = false;
+    try { stale = !!(canvasEl && _offlineCacheStale(canvasEl, state)); } catch (_) {}
+    if (!fcNeeded && !mapNeeded && !stale) return '';
 
     var mapSize = '';
     if (mapNeeded) {
@@ -1258,7 +1313,11 @@ globalThis.tdGetPendingOfflineCacheHint = function tdGetPendingOfflineCacheHint(
       return _t('designer.offline.cacheHintMap',
         'Will cache map for offline use after you tap CREATE TRIP.');
     }
-    return _t('designer.offline.cacheHintForecast',
-      'Will cache forecast for offline use after you tap CREATE TRIP.');
+    if (fcNeeded) {
+      return _t('designer.offline.cacheHintForecast',
+        'Will cache forecast for offline use after you tap CREATE TRIP.');
+    }
+    return _t('designer.offline.cacheHintStale',
+      'Trip changed since last cache. Caching will refresh offline forecasts and map after you tap CREATE TRIP.');
   } catch (_) { return ''; }
 };

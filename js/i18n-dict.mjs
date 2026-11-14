@@ -7619,6 +7619,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.offline.cacheHintMapSize': 'Will cache map ({size}) for offline use after you tap CREATE TRIP.',
     'designer.offline.cacheHintMap': 'Will cache map for offline use after you tap CREATE TRIP.',
     'designer.offline.cacheHintForecast': 'Will cache forecast for offline use after you tap CREATE TRIP.',
+    'designer.offline.cacheHintStale': 'Trip changed since last cache. Caching will refresh offline forecasts and map after you tap CREATE TRIP.',
     // Offline save (offline-app proposal §3.2) — trip saved on-device only
     'designer.save.offline': 'Saved on this device — will upload when you reconnect',
     'designer.save.quota': 'Saved on this device only — not enough storage to queue the upload. Free up space and save again to sync.',
@@ -17508,6 +17509,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.offline.cacheHintBoth': 'Se guardarán el pronóstico y el mapa para usar sin conexión después de pulsar CREAR VIAJE.',
     'designer.offline.cacheHintMapSize': 'Se guardará el mapa ({size}) para usar sin conexión después de pulsar CREAR VIAJE.',
     'designer.offline.cacheHintMap': 'Se guardará el mapa para usar sin conexión después de pulsar CREAR VIAJE.',
+    'designer.offline.cacheHintStale': 'El viaje cambió desde la última caché. Al guardar se actualizarán los pronósticos y el mapa sin conexión después de pulsar CREAR VIAJE.',
     'designer.offline.cacheHintForecast': 'Se guardará el pronóstico para usar sin conexión después de pulsar CREAR VIAJE.',
     // Offline save (offline-app proposal §3.2) — trip saved on-device only
     'designer.save.offline': 'Guardado en este dispositivo: se subirá cuando te reconectes',
