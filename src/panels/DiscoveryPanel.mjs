@@ -2894,8 +2894,13 @@
     el.setAttribute('role', 'status');
     el.setAttribute('aria-live', 'polite');
     el.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9999;min-width:220px;max-width:min(320px,calc(100vw - 24px));padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.92);border:1px solid rgba(148,163,184,0.18);box-shadow:0 10px 30px rgba(0,0,0,0.35);backdrop-filter:blur(8px);color:#e2e8f0;font:600 12px/1.35 Inter,system-ui,sans-serif;display:none;pointer-events:none;';
-    el.innerHTML = '<div class="disc-bg-scan-text" style="margin-bottom:2px;"></div>' +
-      '<div class="disc-bg-scan-sub" style="margin-bottom:8px;font-weight:500;opacity:.72;"></div>' +
+    el.innerHTML = '<div class="disc-bg-scan-head" style="display:flex;align-items:flex-start;gap:8px;">' +
+        '<div class="disc-bg-scan-icon" aria-hidden="true" style="line-height:1.1;margin-top:1px;"></div>' +
+        '<div style="flex:1;min-width:0;">' +
+          '<div class="disc-bg-scan-text" style="margin-bottom:2px;"></div>' +
+          '<div class="disc-bg-scan-sub" style="margin-bottom:8px;font-weight:500;opacity:.72;"></div>' +
+        '</div>' +
+      '</div>' +
       '<div class="disc-bg-scan-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" style="height:4px;border-radius:999px;background:rgba(148,163,184,0.18);overflow:hidden;">' +
         '<div class="disc-bg-scan-bar-fill" style="height:100%;width:38%;border-radius:999px;background:linear-gradient(90deg,#06b6d4,#3b82f6);animation:discBgScanPulse 1.2s ease-in-out infinite;"></div>' +
       '</div>' +
@@ -2903,7 +2908,12 @@
     if (!document.getElementById('disc-bg-scan-progress-style')) {
       var style = document.createElement('style');
       style.id = 'disc-bg-scan-progress-style';
-      style.textContent = '@keyframes discBgScanPulse{0%{transform:translateX(-120%)}100%{transform:translateX(320%)}}@media (prefers-reduced-motion:reduce){#disc-bg-scan-progress .disc-bg-scan-bar-fill{animation:none !important;width:45% !important;transform:none !important}}';
+      style.textContent = '@keyframes discBgScanPulse{0%{transform:translateX(-120%)}100%{transform:translateX(320%)}}' +
+        '#disc-bg-scan-progress[data-bg-state="success"]{border-color:rgba(16,185,129,0.35);}' +
+        '#disc-bg-scan-progress[data-bg-state="error"]{border-color:rgba(239,68,68,0.35);}' +
+        '#disc-bg-scan-progress[data-bg-state="success"] .disc-bg-scan-bar-fill{background:linear-gradient(90deg,#10b981,#34d399) !important;animation:none !important;}' +
+        '#disc-bg-scan-progress[data-bg-state="error"] .disc-bg-scan-bar-fill{background:linear-gradient(90deg,#ef4444,#f87171) !important;animation:none !important;}' +
+        '@media (prefers-reduced-motion:reduce){#disc-bg-scan-progress .disc-bg-scan-bar-fill{animation:none !important;transform:none !important}}';
       document.head.appendChild(style);
     }
     document.body.appendChild(el);
@@ -2911,28 +2921,39 @@
   }
 
   /**
-   * Show / update the background progress pill.
+   * Show / update the shared background progress pill.
    *
-   * ONE component for every long job, not just discovery's scan: the gear
-   * import reports through it too (`window.DiscoveryPanel.showBackgroundProgress`,
-   * called by GearClosetPanel's job runner). `opts.percent` switches the bar
-   * from the shipped pulse to an honest determinate fill — a job that knows how
-   * far along it is must not show a bar creeping toward a number it never
-   * reports.
+   * ONE component for every long job: discovery scan, gear import, and trip
+   * offline caching all report through it. The pill lives on document.body so it
+   * survives panel/view/mode switches while work continues.
+   *
+   * opts.percent: determinate 0-100 when known (stops pulse). Omit for indeterminate.
+   * opts.sub: secondary line.
+   * opts.state: 'loading' (default), 'success', or 'error' to show outcome.
    */
   function _showBgScanProgress(text, opts) {
     var el = _ensureBgScanProgressEl();
     if (!el) return;
     var o = opts || {};
+    if (el._discBgHideTimer) { try { clearTimeout(el._discBgHideTimer); } catch (_) {} el._discBgHideTimer = null; }
+    var state = (o.state === 'success' || o.state === 'error') ? o.state : 'loading';
+    el.setAttribute('data-bg-state', state);
+    var iconEl = el.querySelector('.disc-bg-scan-icon');
+    if (iconEl) iconEl.textContent = state === 'success' ? '✓' : (state === 'error' ? '⚠' : '');
     var textEl = el.querySelector('.disc-bg-scan-text');
     if (textEl) textEl.textContent = text || '';
     var subEl = el.querySelector('.disc-bg-scan-sub');
-    if (subEl) subEl.textContent = o.sub || '';
+    if (subEl) {
+      subEl.textContent = o.sub || '';
+      subEl.style.display = o.sub ? '' : 'none';
+      subEl.style.marginBottom = o.sub ? '8px' : '0';
+    }
     var bar = el.querySelector('.disc-bg-scan-bar');
     var fill = el.querySelector('.disc-bg-scan-bar-fill');
     var meta = el.querySelector('.disc-bg-scan-meta');
     var determinate = typeof o.percent === 'number' && isFinite(o.percent);
     var pct = determinate ? Math.max(0, Math.min(100, Math.round(o.percent))) : null;
+    if (state !== 'loading') { pct = 100; determinate = true; }
     if (bar) {
       if (determinate) bar.setAttribute('aria-valuenow', String(pct));
       else bar.removeAttribute('aria-valuenow');
@@ -2946,16 +2967,18 @@
         fill.style.width = '38%';
       }
     }
-    if (meta) meta.textContent = (pct != null) ? (pct + '%') : '';
+    if (meta) meta.textContent = (pct != null && state === 'loading') ? (pct + '%') : '';
+    if (state === 'success') el.setAttribute('aria-live', 'polite');
     el.style.display = 'block';
   }
 
   function _hideBgScanProgress(delayMs) {
     var el = typeof document !== 'undefined' ? document.getElementById('disc-bg-scan-progress') : null;
     if (!el) return;
-    var hide = function () { if (el) el.style.display = 'none'; };
+    var hide = function () { if (el) { el.style.display = 'none'; el._discBgHideTimer = null; } };
+    if (el._discBgHideTimer) { try { clearTimeout(el._discBgHideTimer); } catch (_) {} el._discBgHideTimer = null; }
     if (delayMs && delayMs > 0) {
-      setTimeout(hide, delayMs);
+      el._discBgHideTimer = setTimeout(hide, delayMs);
     } else {
       hide();
     }

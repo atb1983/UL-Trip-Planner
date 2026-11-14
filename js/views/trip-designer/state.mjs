@@ -1188,6 +1188,7 @@ globalThis.OFFLINE_READINESS_TEMPLATE = `
          user can leave the house without decoding three rows. aria-live so a
          re-check announces the change. -->
     <p class="td-off-lead" id="td-off-lead" data-bind="td-off-lead" role="status" aria-live="polite"></p>
+    <div class="td-off-job" id="td-off-job" data-bind="td-off-job" role="status" aria-live="polite" hidden></div>
     <ul class="td-off-rows" id="td-off-rows">
       <li class="td-off-row" data-off-row="forecast">
         <span class="td-off-ico" aria-hidden="true">📡</span>
