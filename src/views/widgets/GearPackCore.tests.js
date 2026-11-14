@@ -2769,6 +2769,49 @@ async function runTests() {
       'ghost map entry removed immediately once the item is in the closet');
   });
 
+  await tester.group('closet matching prefers real gear over seeded samples (array order cannot decide)', (t) => {
+    // A seeded starter row and the user's real item can share a NAME. Both
+    // orders are exercised, because "last wins" / "first wins" made the
+    // closet's array order the tiebreak and let a sample shadow the real item
+    // in every weight, drift and ghost lookup.
+    const sample = { name: 'Tent', category: 'Shelter', weight: 200, tags: ['sample'] };
+    const real = { name: 'Tent', category: 'Shelter', weight: 1200 };
+    // The closet read JSON-parses storage, so compare the resolved ITEM by its
+    // own weight/tag, not by object identity.
+    for (const order of [[sample, real], [real, sample]]) {
+      const { api: win } = buildCore({ storage: { 'td_gear_closet': JSON.stringify(order) } });
+      const got = win._closetByName()['Tent'];
+      t.assert(got && got.weight === 1200 && !(got.tags && got.tags.length),
+        'a duplicate name resolves to the real item, whichever entry comes first');
+    }
+    const sampleOnlyGot = buildCore({ storage: { 'td_gear_closet': JSON.stringify([sample]) } }).api._closetByName()['Tent'];
+    t.assert(sampleOnlyGot && sampleOnlyGot.weight === 200,
+      'a sample-only closet keeps its sample (the documented fallback)');
+
+    // The lighter-alternative scan (drift fit, lighter swaps, starter rows)
+    // ranks real gear FIRST, then weight — a 120 g sample is not a lighter
+    // version of the 450 g jacket the user owns.
+    const owned = [
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+      { name: 'Sample Puffy', category: 'Clothing', weight: 120, tags: ['sample'] },
+    ];
+    const { api: win2 } = buildCore({ storage: { 'td_gear_closet': JSON.stringify(owned) } });
+    const alt = win2._bestAltForLayer(owned, 'insulation', {});
+    t.assert(alt && alt.name === 'Puffy Jacket' && alt.wt === 450,
+      'the lighter alternative is the real item, not the lighter sample (got ' + (alt && alt.name) + ')');
+    const sampleOnly = [owned[1]];
+    const alt2 = win2._bestAltForLayer(sampleOnly, 'insulation', {});
+    t.assert(alt2 && alt2.name === 'Sample Puffy',
+      'a sample-only closet still answers with its sample');
+
+    // The picker's LIGHTEST badge and ✨ auto-pick read one helper; it must
+    // apply the same rule or a sample shadows the real item there too.
+    const widgetSrc = fs.readFileSync(path.join(__dirname, 'GearPackWidget.mjs'), 'utf8');
+    t.assert(widgetSrc.indexOf('var pool = real.length ? real : list;') !== -1
+      && widgetSrc.indexOf('function _gpIsSample(') !== -1,
+      'the swap picker filters seeded samples before ranking (same rule as pickLayerItem)');
+  });
+
   await tester.group('_triggerStrip: weather + trip triggers drive the banner pills (not a raw forecast)', (t) => {
     // Warm + windy + rainy → UV / Windy / Rainy; no Cold/Hot.
     const a = buildCore();

@@ -1173,10 +1173,29 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     return _parseGrams(v);
   }
 
+  function _gpIsSample(item) {
+    try {
+      var kit = _gk();
+      if (kit && typeof kit.isSampleItem === 'function') return kit.isSampleItem(item);
+    } catch (_) {}
+    return false;
+  }
+
   function _gpLightest(list) {
     if (!list || !list.length) return null;
-    var li = list[0];
-    for (var i = 1; i < list.length; i++) if (_gpGrams(list[i].weight) < _gpGrams(li.weight)) li = list[i];
+    // A seeded starter row is a fallback, never the answer over the user's own
+    // gear — the same rule `GearKit.pickLayerItem` applies before ranking. The
+    // LIGHTEST badge and the ✨ auto-pick both read this, and the closet can
+    // hold a sample lighter than the real item, so weight alone let a
+    // placeholder win. Real candidates first; a sample-only list keeps its
+    // samples.
+    var real = [];
+    for (var r = 0; r < list.length; r++) {
+      if (!_gpIsSample(list[r])) real.push(list[r]);
+    }
+    var pool = real.length ? real : list;
+    var li = pool[0];
+    for (var i = 1; i < pool.length; i++) if (_gpGrams(pool[i].weight) < _gpGrams(li.weight)) li = pool[i];
     return li;
   }
 
