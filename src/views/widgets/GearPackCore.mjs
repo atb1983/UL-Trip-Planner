@@ -2507,7 +2507,14 @@ function _ghostRow(name, entry) {
     for (var i = 0; i < owned.length; i++) {
       var o = owned[i];
       var on = (o && (o.name || o.item)) || '';
-      if (on) byName[on] = o;
+      if (!on) continue;
+      // Duplicate names collide: a seeded starter row and the user's real item
+      // can both be called "Tent". LAST-WINS made the closet's ARRAY ORDER the
+      // tiebreak, so a sample could shadow the real gear in every weight,
+      // drift and ghost lookup. Real gear wins; a sample only fills a name
+      // nothing real owns (same rule as `GearKit.pickLayerItem`).
+      if (byName[on] && !_isSampleClosetItem(byName[on]) && _isSampleClosetItem(o)) continue;
+      byName[on] = o;
     }
     return byName;
   }
@@ -2534,7 +2541,11 @@ function _ghostRow(name, entry) {
     for (var i = 0; i < owned.length; i++) {
       var o = owned[i];
       var k = _normGearName((o && (o.name || o.item)) || '');
-      if (k && !byKey[k]) byKey[k] = o;
+      if (!k) continue;
+      // First spelling wins, EXCEPT that a real item replaces a sample already
+      // holding the key: otherwise two spellings of one name resolve by array
+      // order, and a seeded starter row can shadow the gear the user owns.
+      if (!byKey[k] || (_isSampleClosetItem(byKey[k]) && !_isSampleClosetItem(o))) byKey[k] = o;
     }
     return byKey;
   }
@@ -2565,7 +2576,17 @@ function _ghostRow(name, entry) {
       if (!_satisfiesLayer(o, layerCls)) continue;
       var w = Number(o.weight || 0);
       if (w <= 0) continue;
-      if (!best || w < best.wt) best = { name: on, wt: w };
+      // Real gear beats a seeded starter row WHATEVER it weighs: a 300 g sample
+      // daypack is not a lighter version of the 1.1 kg pack the user owns, so
+      // sample weight may only rank within the sample set. Without this the
+      // "lighter alternative" scan, the drift fit check and the advice card's
+      // starter row could all name a sample over the user's own gear (the same
+      // shadowing the recommendation match ranking already fixes).
+      var sample = _isSampleClosetItem(o);
+      var bestSample = best ? !!best.sample : false;
+      if (!best || (bestSample && !sample) || (sample === bestSample && w < best.wt)) {
+        best = { name: on, wt: w, sample: sample };
+      }
     }
     return best;
   }
