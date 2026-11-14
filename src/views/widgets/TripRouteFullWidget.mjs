@@ -727,9 +727,14 @@
         var pid = _wpId(WC, wps[i], i);
         var doneMark = !!(now && now.passed[pid]);
         var isCurrent = !!(now && now.currentId != null && now.currentId === pid);
+        var inTransitToCurrent = false;
+        if (isCurrent && i > 0) {
+          var prevPid = _wpId(WC, wps[i - 1], i - 1);
+          inTransitToCurrent = !!(now && now.passed && (now.passed[prevPid] || now.passed['wp-' + (i - 1)]));
+        }
         var cls = 'trf-wp' + (isCurrent ? ' trf-wp--current' : '') + (doneMark && !isCurrent ? ' trf-wp--done' : '');
         var stateTxt = isCurrent
-          ? _t('widget.tripRoute.here', 'You are here')
+          ? (inTransitToCurrent ? _t('widget.tripRoute.headingTo', 'Heading to') : _t('widget.tripRoute.here', 'You are here'))
           : (doneMark ? '✓ ' + _t('widget.tripRoute.checkedIn', 'Checked in') : '');
         var metaParts = [];
         if (typeof legs[i] === 'number') metaParts.push((Math.round(legs[i] * 10) / 10) + ' km');
