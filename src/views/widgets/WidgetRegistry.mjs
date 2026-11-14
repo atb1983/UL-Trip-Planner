@@ -572,7 +572,14 @@
         || (typeof slot.innerHTML === 'string' && slot.innerHTML.replace(/\s+/g, '') !== '');
       if (hasContent) return false;
       slot.setAttribute('data-widget-loading', '');
+      slot._tdScaffoldPending = true;
       if (typeof slot.innerHTML !== 'undefined') slot.innerHTML = _WIDGET_SCAFFOLD_HTML;
+      // The ready class goes on BEFORE the mount. A synchronous widget inserts
+      // `.widget` in this same turn, and adding the class afterwards would paint
+      // one visible frame and then fade from zero — the flash this avoids.
+      if (slot.classList && typeof slot.classList.add === 'function') {
+        slot.classList.add('widget-ready');
+      }
       // A widget may paint later than its mount returns (an async fetch path).
       // Watch the slot for the first child that is not the scaffold; the
       // timeout is the fallback for a widget that never paints at all.
@@ -587,18 +594,29 @@
         slot._tdScaffoldTimer = setTimeout(function () { self._endMountScaffold(slot, true); }, 6000);
       }
       return true;
-    } catch (_) { return false; }
+    } catch (_) {
+      if (slot) {
+        slot._tdScaffoldPending = false;
+        if (slot.classList && typeof slot.classList.remove === 'function') {
+          slot.classList.remove('widget-ready');
+        }
+      }
+      return false;
+    }
   };
 
   /**
    * Retire the scaffold once the widget has painted. When the slot still holds
    * only the scaffold, it stays (that IS the loading state) unless `force`.
+   * A refresh over live content is left completely alone: it never had a
+   * scaffold, so it must not restart the ready fade.
    * @param {HTMLElement} slot
    * @param {boolean} [force] — drop the scaffold even if nothing painted yet
    */
   WidgetRegistry.prototype._endMountScaffold = function (slot, force) {
     if (!slot) return;
     try {
+      var pending = slot._tdScaffoldPending === true;
       var scaffold = (typeof slot.querySelector === 'function') ? slot.querySelector('.widget-scaffold') : null;
       var html = (typeof slot.innerHTML === 'string') ? slot.innerHTML : '';
       var childCount = slot.children ? slot.children.length : 0;
@@ -608,23 +626,34 @@
       var onlyScaffold = (scaffold && childCount === 1)
         || (html.indexOf('widget-scaffold') !== -1 && childCount === 0 && !scaffold);
       if (onlyScaffold && !force) return;
-      this._clearMountScaffold(slot);
+      if (!pending && !scaffold) return;
+      slot._tdScaffoldPending = false;
+      this._clearMountScaffold(slot, true);
       if (scaffold && scaffold.parentNode && typeof scaffold.parentNode.removeChild === 'function') {
         scaffold.parentNode.removeChild(scaffold);
       }
-      if (slot.classList && typeof slot.classList.add === 'function') {
+      // Hold the class for the one-shot animation, then drop it. Leaving it on
+      // the slot made every later re-render of `.widget` start the fade again,
+      // which is the flicker this replaces.
+      if (slot._tdScaffoldReadyTimer && typeof clearTimeout === 'function') {
+        clearTimeout(slot._tdScaffoldReadyTimer);
+      }
+      slot._tdScaffoldReadyTimer = null;
+      if (typeof setTimeout === 'function') {
+        slot._tdScaffoldReadyTimer = setTimeout(function () {
+          slot._tdScaffoldReadyTimer = null;
+          if (slot.classList && typeof slot.classList.remove === 'function') {
+            slot.classList.remove('widget-ready');
+          }
+        }, 360);
+      } else if (slot.classList && typeof slot.classList.remove === 'function') {
         slot.classList.remove('widget-ready');
-        if (typeof requestAnimationFrame === 'function') {
-          requestAnimationFrame(function () { if (slot.classList) slot.classList.add('widget-ready'); });
-        } else {
-          slot.classList.add('widget-ready');
-        }
       }
     } catch (_) { /* a partial DOM must not break a mount */ }
   };
 
   /** Detach a slot's scaffold watcher (painted, unmounted or torn down). */
-  WidgetRegistry.prototype._clearMountScaffold = function (slot) {
+  WidgetRegistry.prototype._clearMountScaffold = function (slot, keepReady) {
     if (!slot) return;
     try {
       if (slot._tdScaffoldObserver) {
@@ -634,6 +663,16 @@
       if (slot._tdScaffoldTimer) {
         clearTimeout(slot._tdScaffoldTimer);
         slot._tdScaffoldTimer = null;
+      }
+      slot._tdScaffoldPending = false;
+      if (!keepReady) {
+        if (slot._tdScaffoldReadyTimer) {
+          clearTimeout(slot._tdScaffoldReadyTimer);
+          slot._tdScaffoldReadyTimer = null;
+        }
+        if (slot.classList && typeof slot.classList.remove === 'function') {
+          slot.classList.remove('widget-ready');
+        }
       }
       if (typeof slot.removeAttribute === 'function') slot.removeAttribute('data-widget-loading');
     } catch (_) {}
