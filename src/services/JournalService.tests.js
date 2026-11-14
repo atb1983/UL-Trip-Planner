@@ -904,3 +904,34 @@ test('JournalService — audit 2026-09 regressions (J1/J2/J3/J13)', async functi
   }
 });
 
+
+test('JournalService share card: a canonical null score stays unscored', async function (t) {
+  var svc = await import('./JournalService.mjs');
+  var draft = { origin: 'Test City', intensity: 'mod', durationDays: 1 };
+  var prevWindow = globalThis.window;
+  try {
+    // No canonical loaded (a pre-boot share): the legacy intensity heuristic is
+    // the documented stand-in.
+    globalThis.window = {};
+    var legacy = svc.generateSocialShareHtml(draft, null);
+    assert.match(legacy, /\d+\/100/, 'the no-canonical fallback still scores');
+
+    // Canonical answered, but with no forecast. That is FINAL: the share card
+    // must not turn a calm payload into a number.
+    globalThis.window = {
+      atComputeTripScore: function () { return { score: null, hasLiveWeather: false }; }
+    };
+    var unscored = svc.generateSocialShareHtml(draft, { current: { wind: 5, rain: 0, temp: 15 } });
+    assert.ok(!/\d+\/100/.test(unscored), 'a canonical null renders no score badge');
+
+    // Canonical answered with a number: the card uses THAT number and does not
+    // re-derive a second, weather-only score from the payload.
+    globalThis.window = {
+      atComputeTripScore: function () { return { score: 77, hasLiveWeather: true }; }
+    };
+    var scored = svc.generateSocialShareHtml(draft, { current: { wind: 90, rain: 100, temp: 40 } });
+    assert.match(scored, /77\/100/, 'the canonical number wins over the weather heuristic');
+  } finally {
+    if (prevWindow === undefined) delete globalThis.window; else globalThis.window = prevWindow;
+  }
+});
