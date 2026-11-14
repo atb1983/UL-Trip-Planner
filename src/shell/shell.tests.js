@@ -1501,7 +1501,7 @@ async function runTests() {
   // ─── Footer network status dot + popover (ChromeMounts.mjs) — the dot is a
   // real button (popover trigger) that reads the live ConnectionMonitor
   // snapshot; labels resolve through globalT with the shell.network.* keys. ──
-  await tester.group('footer network status dot: button + popover + live ConnectionMonitor wiring', (t) => {
+  await tester.group('footer network status dot: button + popover + live ConnectionMonitor wiring', async (t) => {
     const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
     const footerCssSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Footer.html'), 'utf8');
     // Dot is an interactive button (was a read-only span with display:none).
@@ -1545,16 +1545,28 @@ async function runTests() {
       'the failed-sync row counts the mutation queue\'s abandoned items too');
     t.assert(/data-net-failed-label/.test(chromeSrc) && /failedLabelEl\.hidden/.test(chromeSrc),
       'the failed-sync row un-hides its label: it shipped hidden and nothing ever showed it');
+    t.assert(/data-net-failed-open/.test(chromeSrc) && /data-net-failed-text/.test(chromeSrc)
+      && /footer-net-failed-btn/.test(chromeSrc),
+      'the failed-sync value is a real button with its own live text, not a dead dd');
+    t.assert(/failedTextEl\.textContent = failedText/.test(chromeSrc)
+      && /failedBtn\.setAttribute\('aria-label'/.test(chromeSrc),
+      'the live painter updates the button text and its accessible action name');
+    t.assert(/_openNetworkConfig\('sync'\)/.test(chromeSrc)
+      && /mountPanel\('network-config', focus/.test(chromeSrc),
+      'tapping the failed row opens the Network panel with a sync focus intent');
     t.assert(/data-net-save/.test(chromeSrc) === false && /data-net-app-save/.test(chromeSrc) === false,
       'popover no longer shows the redundant browser/app data-saver rows');
     t.assert(/data-net-mode/.test(chromeSrc) && /NetworkMonitor\.setMode/.test(chromeSrc),
       'popover has a WiFi-only / WiFi+Data quick toggle wired to NetworkMonitor');
-    t.assert(/data-net-config/.test(chromeSrc) && /mountPanel\('network-config'\)/.test(chromeSrc),
+    t.assert(/data-net-config/.test(chromeSrc) && /mountPanel\('network-config', focus/.test(chromeSrc),
       'popover exposes a configuration action that opens the existing Network config panel');
-    t.assert(/_closeNetPopover\(\)[\s\S]*?mountPanel\('network-config'\)/.test(chromeSrc),
+    t.assert(/_closeNetPopover\(\)[\s\S]*?_openNetworkConfig\(''\)/.test(chromeSrc),
       'configuration action closes the popover before opening settings');
     t.assert(/footer-net-config/.test(footerCssSrc) && /min-height:\s*44px/.test(footerCssSrc),
       'configuration action has the canonical 44px touch target');
+    t.assert(/\.footer-net-failed-btn\s*\{[\s\S]*?min-height:\s*44px/.test(footerCssSrc)
+      && /\.footer-net-failed-btn:focus-visible/.test(footerCssSrc),
+      'the failed-sync button has a 44px target and a visible focus ring');
     t.assert(/<span data-i18n="shell\.network\.configure">/.test(chromeSrc)
       && /data-i18n-aria-label="shell\.network\.configure"/.test(chromeSrc),
       'configuration action exposes live i18n hooks for its label and accessible name');
@@ -1667,8 +1679,78 @@ async function runTests() {
       'the popover opens BELOW the brand trigger (above would be off-screen)');
     // i18n keys for the popover labels exist in the shared dict.
     const i18nSrc = fs.readFileSync(path.join(SHELL_DIR, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
-    for (const key of ['shell.network.aria', 'shell.network.title', 'shell.network.speed', 'shell.network.db', 'shell.network.mode', 'shell.network.modeAll', 'shell.network.modeWifi', 'shell.network.configure', 'shell.network.lastError']) {
+    for (const key of ['shell.network.aria', 'shell.network.title', 'shell.network.speed', 'shell.network.db', 'shell.network.mode', 'shell.network.modeAll', 'shell.network.modeWifi', 'shell.network.configure', 'shell.network.lastError', 'shell.network.failedSyncText', 'shell.network.openSyncActivity', 'shell.network.syncActivity', 'shell.network.syncSummary', 'shell.network.syncEmpty']) {
       t.assert(i18nSrc.includes("'" + key + "'"), 'i18n dict defines ' + key);
+    }
+
+    // The destination is not a dead-end: the Network panel carries the live
+    // queue log that the row promises, and the two queue readers are the same
+    // ones the popover counts.
+    const netPanelSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', 'NetworkConfigPanel.mjs'), 'utf8');
+    const netPanelCssSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'panels', 'NetworkConfigPanel.css'), 'utf8');
+    t.assert(/data-net-sync-activity/.test(netPanelSrc)
+      && /data-net-sync-heading[^>]*tabindex="-1"/.test(netPanelSrc)
+      && /data-net-sync-summary/.test(netPanelSrc) && /data-net-sync-list/.test(netPanelSrc),
+      'Network config renders the sync activity section with a focusable heading');
+    t.assert(/_networkConfigPaintSync\s*\(/.test(netPanelSrc)
+      && /OfflineQueueService/.test(netPanelSrc) && /getFailed/.test(netPanelSrc)
+      && /OfflineOutbox\.pending/.test(netPanelSrc),
+      'the log reads both the mutation queue and the trip outbox');
+    t.assert(/_netCfgEsc\(/.test(netPanelSrc) && /_netCfgSyncError/.test(netPanelSrc),
+      'recorded errors are escaped before entering the log markup');
+    t.assert(/\.net-cfg-sync-row/.test(netPanelCssSrc) && /\.net-cfg-sync-error/.test(netPanelCssSrc),
+      'the sync activity rows have a dedicated readable log style');
+
+    // Behavioral pin: paint the log from both queue sources, prove the
+    // summary/records/error escaping, and prove the sync focus intent lands
+    // on the heading after the async read resolves.
+    {
+      const sbPanel = buildSandbox();
+      vm.runInContext(
+        stripEsm(netPanelSrc) + '\n;globalThis._networkConfigPaintSync = _networkConfigPaintSync;\n',
+        sbPanel
+      );
+      let focused = false;
+      let scrolled = false;
+      const summary = { textContent: '' };
+      const list = { innerHTML: '' };
+      const heading = {
+        focus() { focused = true; },
+        scrollIntoView() { scrolled = true; },
+      };
+      const scope = {
+        querySelector(selector) {
+          if (selector === '[data-net-sync-summary]') return summary;
+          if (selector === '[data-net-sync-list]') return list;
+          if (selector === '[data-net-sync-heading]') return heading;
+          return null;
+        },
+      };
+      sbPanel.window.OfflineQueueService = {
+        getFailed() {
+          return [{ type: 'gear_item_delete', attempts: 3, lastError: '<b>offline</b>', failedAt: 2000 }];
+        },
+        getPendingCount() { return 2; },
+      };
+      sbPanel.window.OfflineOutbox = {
+        pending() {
+          return Promise.resolve([
+            { kind: 'trip.save', attempts: 1, error: 'timeout', createdAt: 1000 },
+          ]);
+        },
+      };
+      await sbPanel._networkConfigPaintSync(scope, 'sync');
+      t.assert(summary.textContent === '2 failed · 3 queued',
+        'the log summarizes failed records and queued work from both sources (got ' + summary.textContent + ')');
+      t.assert(list.innerHTML.indexOf('gear_item_delete') !== -1
+        && list.innerHTML.indexOf('trip.save') !== -1
+        && list.innerHTML.indexOf('timeout') !== -1,
+        'the log names the failed mutation and outbox records with their errors');
+      t.assert(list.innerHTML.indexOf('&lt;b&gt;offline&lt;/b&gt;') !== -1
+        && list.innerHTML.indexOf('<b>offline</b>') === -1,
+        'recorded errors are escaped, never interpreted as markup');
+      t.assert(focused && scrolled,
+        'the deep-linked sync section receives focus and is scrolled into view');
     }
   });
 

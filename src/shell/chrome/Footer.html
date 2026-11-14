@@ -708,6 +708,46 @@
     color: var(--accent, #06b6d4) !important;
   }
 
+  /* Failed syncs are the one diagnostic row that opens the full activity log. */
+  .footer-net-pop-grid dd[data-net-failed-sync] {
+    padding: 0 !important;
+  }
+
+  .footer-net-failed-btn {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 6px !important;
+    width: 100% !important;
+    min-height: 44px !important;
+    margin: 0 !important;
+    padding: 2px 4px !important;
+    border: 1px solid transparent !important;
+    border-radius: 6px !important;
+    background: transparent !important;
+    color: var(--palette-critical, #ef4444) !important;
+    font: inherit !important;
+    font-weight: 700 !important;
+    text-align: right !important;
+    cursor: pointer !important;
+  }
+
+  .footer-net-failed-btn:hover {
+    background: color-mix(in srgb, var(--palette-critical, #ef4444) 10%, transparent) !important;
+    border-color: color-mix(in srgb, var(--palette-critical, #ef4444) 25%, transparent) !important;
+  }
+
+  .footer-net-failed-btn:focus-visible {
+    outline: 2px solid var(--accent, #2ecc71) !important;
+    outline-offset: 2px !important;
+  }
+
+  .footer-net-failed-chevron {
+    font-size: 15px !important;
+    line-height: 1 !important;
+    opacity: 0.75 !important;
+  }
+
   .footer-net-pop-grid dd.net-error {
     color: var(--palette-critical, #ef4444) !important;
   }
