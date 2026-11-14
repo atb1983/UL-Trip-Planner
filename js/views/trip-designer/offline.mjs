@@ -629,6 +629,10 @@ function _renderJobStatus(canvasEl) {
   } catch (_) {}
 }
 
+globalThis.tdSetOfflineCacheJobStatus = function tdSetOfflineCacheJobStatus(canvasEl, status, message) {
+  _setJobStatus(canvasEl, status, message);
+};
+
 globalThis.tdCacheEverything = function tdCacheEverything(canvasEl, opts) {
   opts = opts || {};
   if (!canvasEl || typeof canvasEl.querySelector !== 'function' || typeof window === 'undefined') {
@@ -637,7 +641,49 @@ globalThis.tdCacheEverything = function tdCacheEverything(canvasEl, opts) {
   var card = canvasEl.querySelector('#td-canvas-offline');
   var btn = (opts.manageButton === false || !card) ? null : card.querySelector('#td-off-cache-all');
   var state = _canvasTripState(canvasEl);
-  var locations = _tripLocations(state);
+
+  function _sameCell(a, b) {
+    if (!a || !b) return false;
+    var al = (typeof a.lat === 'number') ? a.lat : NaN;
+    var ao = (typeof a.lon === 'number') ? a.lon : NaN;
+    var bl = (typeof b.lat === 'number') ? b.lat : NaN;
+    var bo = (typeof b.lon === 'number') ? b.lon : NaN;
+    if (!isFinite(al) || !isFinite(ao) || !isFinite(bl) || !isFinite(bo)) return false;
+    if (al.toFixed(3) === bl.toFixed(3) && ao.toFixed(3) === bo.toFixed(3)) return true;
+    if (typeof tdTripEnvelopeHaversineKm === 'function') {
+      try { return tdTripEnvelopeHaversineKm(al, ao, bl, bo) <= 50; } catch (_) {}
+    }
+    return false;
+  }
+
+  function _collectForecastTargets(st) {
+    var out = [];
+    var seen = [];
+    function add(p) {
+      if (!p || !_payloadHasCoords(p)) return;
+      for (var i = 0; i < seen.length; i++) { if (_sameCell(seen[i], p)) return; }
+      seen.push(p);
+      out.push(p);
+    }
+    var base = _tripLocations(st) || [];
+    for (var i = 0; i < base.length; i++) add(base[i]);
+    try {
+      if (typeof tdTripEnvelopeSamples === 'function' && typeof tdTripEnvelopeClusters === 'function') {
+        var samples = tdTripEnvelopeSamples(st) || [];
+        var clusters = samples.length ? (tdTripEnvelopeClusters(samples) || []) : [];
+        for (var c = 0; c < clusters.length; c++) {
+          var cl = clusters[c];
+          if (cl && typeof cl.lat === 'number' && typeof cl.lon === 'number') add({ lat: cl.lat, lon: cl.lon });
+        }
+      }
+    } catch (_) {}
+    try {
+      if (typeof tdResolveForecastLocation === 'function') add(tdResolveForecastLocation(st));
+    } catch (_) {}
+    return out;
+  }
+
+  var locations = _collectForecastTargets(state);
   var idleLabel = btn ? String(btn.textContent || '') : '';
   function setBusy(on, label) {
     if (!btn) return;
@@ -647,47 +693,56 @@ globalThis.tdCacheEverything = function tdCacheEverything(canvasEl, opts) {
       ? (label || _t('designer.offline.cacheAllBusy', 'Caching…'))
       : (idleLabel || _t('designer.offline.cacheAll', 'Cache everything'));
   }
-  var totalForecasts = locations.length;
-  setBusy(true, totalForecasts > 0
+  var forceRefresh = !!opts.forceRefresh;
+  var targets = [];
+  for (var ti = 0; ti < locations.length; ti++) {
+    var lp = locations[ti];
+    var needs = true;
+    try {
+      var rr = _readTripForecast(lp);
+      needs = forceRefresh ? true : !(rr && rr.state === 'saved');
+    } catch (_) { needs = true; }
+    if (needs) targets.push(lp);
+  }
+  var totalForecasts = targets.length;
+  var startMsg = totalForecasts > 0
     ? _t('designer.offline.cacheProgress', 'Caching {done}/{total}…', { done: 0, total: totalForecasts })
-    : null);
+    : _t('designer.offline.cacheAllBusy', 'Caching…');
+  if (totalForecasts > 0 || opts.showProgressWhenNothing) setBusy(true, startMsg);
+  if (totalForecasts > 0) _setJobStatus(canvasEl, 'running', startMsg);
   if (typeof opts.onProgress === 'function') {
     try { opts.onProgress({ phase: 'forecast', done: 0, total: totalForecasts }); } catch (_) {}
   }
 
-  // Fetch forecasts sequentially so progress is real and rate-limit friendly.
   var fcFailed = 0;
   var chain = Promise.resolve();
   if (typeof window.cachedRpc === 'function') {
-    for (var i = 0; i < locations.length; i++) {
+    for (var i = 0; i < targets.length; i++) {
       (function (idx, loc) {
         chain = chain.then(function () {
-          return window.cachedRpc(FORECAST_DAYS_METHOD, loc, 'auto', false, { forceRefresh: true })
+          return window.cachedRpc(FORECAST_DAYS_METHOD, loc, 'auto', false, { forceRefresh: forceRefresh })
             .then(function () { return true; }, function () { fcFailed++; return false; });
         }).then(function () {
           var done = idx + 1;
           var progLabel = _t('designer.offline.cacheProgress', 'Caching {done}/{total}…', { done: done, total: totalForecasts });
           setBusy(true, progLabel);
+          _setJobStatus(canvasEl, 'running', progLabel);
           if (typeof opts.onProgress === 'function') {
             try { opts.onProgress({ phase: 'forecast', done: done, total: totalForecasts }); } catch (_) {}
           }
         });
-      })(i, locations[i]);
+      })(i, targets[i]);
     }
   }
 
   var mapBtn = card ? card.querySelector('#td-cache-readiness-action') : null;
   var mapBtnHidden = !!(mapBtn && mapBtn.hidden);
   return chain.then(function () {
-    // Count what the DEVICE now holds, not what resolved: a successful RPC the
-    // card cannot read back is not an offline copy.
     var ok = 0;
     for (var j = 0; j < locations.length; j++) {
-      try { if (_readTripForecast(locations[j]).state !== 'none') ok++; } catch (_) { /* unreadable */ }
+      try { if (_readTripForecast(locations[j]).state !== 'none') ok++; } catch (_) {}
     }
-    var mapWillDownload = !!(totalForecasts >= 0 && mapBtn && !mapBtn.hidden);
-    // If there are no forecast locations, allow map-only caching when map needs download.
-    if (!mapWillDownload && totalForecasts === 0 && mapBtn && !mapBtn.hidden) mapWillDownload = true;
+    var mapWillDownload = !!(mapBtn && !mapBtn.hidden);
     var mapDeferredMetered = false;
     if (mapWillDownload) {
       try {
@@ -703,35 +758,63 @@ globalThis.tdCacheEverything = function tdCacheEverything(canvasEl, opts) {
     }
     var mapStarted = false;
     if (mapWillDownload && !mapDeferredMetered) {
-      // Trigger the map tile download (owned by the cache-readiness notice).
-      // Progress continues inside that flow; we report phase 'map' to the caller.
-      try { mapBtn.click(); mapStarted = true; } catch (_) { /* the forecast is still stored */ }
-    } else if (mapDeferredMetered && !opts.silentToast) {
-      try {
-        if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast(_t('designer.offline.meteredDeferred', 'Map download skipped on cellular data — download it from the Offline & freshness card when on Wi-Fi.'), 'info');
-        }
-      } catch (_) {}
+      _setJobStatus(canvasEl, 'running', _t('designer.offline.cacheMapProgress', 'Caching map…'));
+      try { mapBtn.click(); mapStarted = true; } catch (_) {}
+    } else if (mapDeferredMetered) {
+      _setJobStatus(canvasEl, 'warning', _t('designer.offline.meteredDeferred', 'Map download skipped on cellular data — download it from the Offline & freshness card when on Wi-Fi.'));
+      if (!opts.silentToast) {
+        try {
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast(_t('designer.offline.meteredDeferred', 'Map download skipped on cellular data — download it from the Offline & freshness card when on Wi-Fi.'), 'info');
+          }
+        } catch (_) {}
+      }
     }
-    return { stored: ok, failed: fcFailed, mapStarted: mapStarted, mapDeferredMetered: mapDeferredMetered, total: totalForecasts, mapWasAvailable: !mapBtnHidden };
+    return { stored: ok, failed: fcFailed, mapStarted: mapStarted, mapDeferredMetered: mapDeferredMetered, total: totalForecasts, totalLocations: locations.length, mapWasAvailable: !mapBtnHidden };
   }).then(function (result) {
     if (opts.manageButton !== false) setBusy(false);
-    try { tdRenderOfflineReadiness(canvasEl, state); } catch (_) { /* next render settles it */ }
-    try { tdRefreshCacheReadiness(canvasEl); } catch (_) { /* map seam optional */ }
+    try { tdRenderOfflineReadiness(canvasEl, state); } catch (_) {}
+    try { tdRefreshCacheReadiness(canvasEl); } catch (_) {}
+    try {
+      var ok = result.stored || 0;
+      if (result.mapDeferredMetered) {
+        _setJobStatus(canvasEl, 'warning', _t('designer.offline.meteredDeferred', 'Map download skipped on cellular data — download it from the Offline & freshness card when on Wi-Fi.'));
+      } else if (ok > 0 || result.mapStarted) {
+        var doneMsg = result.failed
+          ? _t('designer.offline.cacheBgPartial', 'Some items could not be cached. You can retry from the Offline & freshness card.')
+          : (result.mapStarted
+            ? _t('designer.offline.cacheBgMapContinuing', 'Forecasts saved. Map download may continue in the background.')
+            : _t('designer.offline.cacheAllDone', 'Saved {n} location(s) for offline use', { n: ok }));
+        _setJobStatus(canvasEl, result.failed ? 'warning' : 'success', doneMsg);
+      } else {
+        _setJobStatus(canvasEl, 'error', _t('designer.offline.cacheBgFailed', 'Offline caching did not finish. You can try caching again from the Offline & freshness card.'));
+      }
+    } catch (_) {}
+    try { _renderJobStatus(canvasEl); } catch (_) {}
+    try {
+      if (typeof tdEnvFetchTripEnvelope === 'function') {
+        tdEnvFetchTripEnvelope(state || _canvasTripState(canvasEl));
+      }
+    } catch (_) {}
     try {
       if (!opts.silentToast && typeof window.globalShowToast === 'function') {
-        var ok = result.stored || 0;
-        var msg = (ok > 0 || result.mapStarted)
-          ? _t('designer.offline.cacheAllDone', 'Saved {n} location(s) for offline use', { n: ok })
+        var ok2 = result.stored || 0;
+        var msg = (ok2 > 0 || result.mapStarted)
+          ? _t('designer.offline.cacheAllDone', 'Saved {n} location(s) for offline use', { n: ok2 })
           : _t('designer.offline.cacheBgFailed', 'Offline caching did not finish. You can try caching again.');
-        window.globalShowToast(msg, (ok > 0 || result.mapStarted) ? (result.failed ? 'warning' : 'success') : 'warning');
+        window.globalShowToast(msg, (ok2 > 0 || result.mapStarted) ? (result.failed ? 'warning' : 'success') : 'warning');
       }
-    } catch (_) { /* toast is optional */ }
-    // Backward compat: numeric-like behavior not required, but keep .stored as primary.
+    } catch (_) {}
     result.valueOf = function () { return result.stored || 0; };
     return result;
+  }).catch(function (err) {
+    if (opts.manageButton !== false) setBusy(false);
+    try { _setJobStatus(canvasEl, 'error', _t('designer.offline.cacheBgFailed', 'Offline caching did not finish. You can try caching again from the Offline & freshness card.')); } catch (_) {}
+    try { _renderJobStatus(canvasEl); } catch (_) {}
+    throw err;
   });
 };
+
 
 globalThis.tdProbeOfflineMapArea = function tdProbeOfflineMapArea(canvasEl) {
   var bbox = (typeof tdTripCacheBbox === 'function') ? tdTripCacheBbox(canvasEl) : null;
