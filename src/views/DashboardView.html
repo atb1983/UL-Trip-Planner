@@ -653,6 +653,13 @@
     padding: 8px 18px 16px 14px;
   }
 
+  /* A widget slot must be allowed to shrink below its content's min-content
+     width, or a horizontal deck (Skyline's hourly cards) widens its grid
+     track / the whole widget instead of scrolling inside the card. */
+  .dashboard-widget-grid > [data-widget] {
+    min-width: 0;
+  }
+
   /* Equal-height rows — stretch each widget card to fill its grid row so a
      row never pairs a very tall card with a very short one (cards align at
      top AND bottom). Collapsed (mini) widgets keep their compact height. */

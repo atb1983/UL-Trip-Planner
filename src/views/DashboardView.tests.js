@@ -80,6 +80,7 @@ const htmlSrc = fs.readFileSync(path.join(DASHBOARD_DIR, 'DashboardView.html'), 
 const mjsSrc = fs.readFileSync(path.join(DASHBOARD_DIR, 'DashboardView.mjs'), 'utf8');
 const registrySrc = fs.readFileSync(path.join(WIDGETS_DIR, 'WidgetRegistry.mjs'), 'utf8')
   .replace(/^export\s+/gm, ''); // strip "export " kw
+const skylineWidgetSrc = fs.readFileSync(path.join(WIDGETS_DIR, 'SkylineWidget.mjs'), 'utf8');
 
 // ─── Mock DOM canvas + button container ──────────────────────────────────────
 
@@ -1672,6 +1673,19 @@ async function runTests() {
       'coarse-pointer controls expand to the 44px touch target');
     t.assert(/@media\s*\(max-width:\s*767px\)[\s\S]*overflow-x:\s*auto/.test(htmlSrc),
       'narrow layouts scroll the filter row instead of wrapping controls');
+  });
+
+  await tester.group('widget grid: horizontal decks scroll inside the card instead of widening it', (t) => {
+    t.assert(/\.dashboard-widget-grid > \[data-widget\]\s*\{[^}]*min-width:\s*0/.test(htmlSrc),
+      'dashboard widget slots can shrink below their content min-content width');
+    t.assert(/\.sky-wcards\{[^}]*min-width:0[^}]*\}/.test(skylineWidgetSrc)
+      && /\.sky-wcards\{[^}]*max-width:100%[^}]*\}/.test(skylineWidgetSrc)
+      && /\.sky-wcards\{[^}]*overflow-x:auto[^}]*\}/.test(skylineWidgetSrc),
+      'Skyline card deck is width-bound and horizontally scrollable');
+    t.assert(/\.sky-wcards\{[^}]*flex-wrap:nowrap/.test(skylineWidgetSrc),
+      'the card deck never wraps to a second row');
+    t.assert(/\.sky-wcard\{[^}]*flex:0 0 84px/.test(skylineWidgetSrc),
+      'cards keep their fixed width inside the scroller');
   });
 
   await tester.group('inspector pane renders 4 cards (Lifetime, Achievements, Tips, Sponsor)', async (t) => {
