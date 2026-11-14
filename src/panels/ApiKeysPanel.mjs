@@ -351,9 +351,14 @@ function _apiKeysMount(slotEl, props) {
       var result = await bridge.test(keyName, value);
       if (feedback) {
         feedback.textContent = result.msg;
-        feedback.className = 'api-cfg-feedback ' + (result.ok ? 'ok' : 'error');
+        var warn = !result.ok && /^⚠️/.test(String(result.msg || ''));
+        feedback.className = 'api-cfg-feedback ' + (result.ok ? 'ok' : (warn ? 'warn' : 'error'));
       }
-      _apiKeysSetVerifyState(slotEl, keyName, !!(result && result.ok));
+      // Keep saved/configured keys in the "Verified" (disabled) state for temporary
+      // upstream verification issues; only clear on explicit invalid/failure.
+      var configured = !!((window.__apiKeyStatus || {})[keyName] && (window.__apiKeyStatus || {})[keyName].configured);
+      var temporary = !!(result && !result.ok && /^⚠️/.test(String(result.msg || '')));
+      _apiKeysSetVerifyState(slotEl, keyName, !!(result && result.ok) || (configured && temporary));
     });
   });
 }

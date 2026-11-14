@@ -451,6 +451,12 @@ export function createProvidersRouter({
       }
       const mapped = providerError(error);
       console.error('[PROVIDER] Garmin verification failed:', error && error.code ? error.code : 'unknown');
+      if (error && (error.code === 'TIMEOUT' || error.code === 'NETWORK_ERROR' || error.code === 'RESPONSE_TOO_LARGE' || error.code === 'INVALID_JSON' || (error.code === 'HTTP_ERROR' && error.status >= 500))) {
+        return res.status(200).json({ valid: false, code: 'PROVIDER_UPSTREAM_UNAVAILABLE', error: 'Could not reach Garmin to verify this key right now. Try again later.' });
+      }
+      if (error && error.code === 'HTTP_ERROR' && error.status === 429) {
+        return res.status(200).json({ valid: false, code: 'PROVIDER_RATE_LIMITED', error: 'Garmin rate-limited the verification request. Try again later.' });
+      }
       return res.status(mapped.status).json(mapped.body);
     }
   });
