@@ -3367,3 +3367,9 @@
 @media (prefers-reduced-motion: reduce) {
   .gc-import-wait .gc-btn-ico { animation: none; }
 }
+
+/* Analytics toggle glyph: a stroke chart mark in the label, matching the
+   other gear icons (the emoji carried its own colour and could not inherit). */
+.gc-analytics-toggle-title { display: inline-flex; align-items: center; gap: 8px; }
+.gc-analytics-toggle-ico { display: inline-flex; align-items: center; }
+.gc-analytics-toggle-ico svg { width: 1em; height: 1em; }
