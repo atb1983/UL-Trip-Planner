@@ -1991,7 +1991,6 @@ var AT_HERO_TEMPLATE = `
         <span class="predep-checks-chev" aria-hidden="true">▾</span>
       </button>
       <button type="button" class="btn-step-action amber deploy-btn pre-deploy" id="at-deploy-btn" aria-label="Continue trip setup" data-i18n-aria-label="at.cta.continueSetup">
-        <span class="deploy-icon" aria-hidden="true">${(window.UL_ICONS || {}).svgPlay || '▶'}</span>
         <span class="deploy-label" data-i18n="at.cta.startTrip">START TRIP (DEPART ON TRAIL)</span>
       </button>
       <!-- User request: the CONFIRM WEATHER BRIEFING CTA matches the hero
@@ -9982,7 +9981,7 @@ function atHydrateDeployBtn(canvas) {
   } else if (state === 'pre-deploy') {
     btn.classList.add('pre-deploy', 'ready', 'emerald');
     if (label) label.textContent = _atT('at.cta.startTrip', 'START TRIP (DEPART ON TRAIL)');
-    if (icon) icon.innerHTML = (window.UL_ICONS || {}).svgRocket || '\uD83D\uDE80';
+    if (icon) icon.textContent = '';
     btn.setAttribute('aria-label', _atT('at.cta.startTripAria', 'Start the trip'));
     btn.setAttribute('title', _atT('at.cta.startTripAria', 'Start the trip'));
   } else {
