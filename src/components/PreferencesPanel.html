@@ -2952,10 +2952,25 @@
     try {
       const result = await window.API.apiRequest('/providers/' + encodeURIComponent(keyName) + '/verify', 'POST', { key: val });
       if (result && result.valid) return { ok: true, msg: '✓ Active & Valid key!' };
-      if (result && result.code === 'PROVIDER_AUTH_FAILED') return { ok: false, msg: '❌ Invalid API key (unauthorized)' };
+      if (result && result.code === 'PROVIDER_AUTH_FAILED') {
+        return { ok: false, msg: result.error ? ('❌ ' + result.error) : '❌ Invalid, expired, or revoked API key' };
+      }
+      if (result && (result.code === 'PROVIDER_UPSTREAM_UNAVAILABLE' || result.code === 'PROVIDER_RATE_LIMITED')) {
+        return { ok: false, msg: result.error ? ('⚠️ ' + result.error) : '⚠️ Could not verify the key right now. Try again later.' };
+      }
+      if (result && result.error) return { ok: false, msg: '❌ ' + result.error };
       return { ok: false, msg: '❌ Could not verify API key' };
     } catch (err) {
-      return { ok: false, msg: '❌ Network error checking key' };
+      var code = err && err.code;
+      var msg = err && err.message;
+      if (code === 'PROVIDER_AUTH_FAILED') return { ok: false, msg: msg ? ('❌ ' + msg) : '❌ Invalid, expired, or revoked API key' };
+      if (code === 'PROVIDER_UPSTREAM_UNAVAILABLE' || code === 'PROVIDER_RATE_LIMITED' || code === 'TIMEOUT' || code === 'NETWORK_ERROR') {
+        return { ok: false, msg: '⚠️ Could not reach the provider to verify this key right now. Try again later.' };
+      }
+      if (msg && /temporarily unavailable|upstream|timeout|network/i.test(msg)) {
+        return { ok: false, msg: '⚠️ Could not reach the provider to verify this key right now. Try again later.' };
+      }
+      return { ok: false, msg: '❌ Could not verify API key' };
     }
   }
 
