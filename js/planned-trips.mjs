@@ -241,13 +241,20 @@ function normalize(raw) {
     id: cleanText(raw.id, 120) || genId(),
     name: name,
     type: cleanType(raw.type),
-    activity: cleanText(raw.activity, 60),
     startDate: startDate,
-    color: cleanColor(raw.color),
-    remind: cleanRemind(raw.remind),
-    status: cleanStatus(raw.status),
-    recurrence: cleanRecurrence(raw.recurrence),
   };
+  const activity = cleanText(raw.activity, 60);
+  const color = cleanColor(raw.color);
+  const remind = cleanRemind(raw.remind);
+  const status = cleanStatus(raw.status);
+  const recurrence = cleanRecurrence(raw.recurrence);
+  if (activity) record.activity = activity;
+  if (color) record.color = color;
+  if (remind) record.remind = remind;
+  // Server schema currently accepts planned/inProgress/completed/cancelled.
+  if (status && status !== 'missed') record.status = status;
+  if (recurrence) record.recurrence = recurrence;
+
   const linkedLogId = cleanText(raw.linkedLogId, 120);
   const sourceLogId = cleanText(raw.sourceLogId, 120);
   const startedAt = cleanText(raw.startedAt, 40);
