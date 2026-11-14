@@ -796,13 +796,6 @@
     // ── View containers ──
     // Full width view
     html += '<div id="sky-view-full"' + (showView !== 'full' ? ' style="display:none;"' : '') + '>'
-      + '<div class="sky-stat-row pp-mb12" >'
-      + '<span><div class="sky-stat"><div class="l"><span class="sky-stat-l-ico" aria-hidden="true">' + _skyUiSvg('sun','☀️') + '</span> ' + _esc(S.t('panel.sky.daylight', 'Daylight')) + '</div><div class="v">' + _esc(sky.daylightHrs) + '</div></div></span>'
-      + '<span><div class="sky-stat"><div class="l"><span class="sky-stat-l-ico" aria-hidden="true">' + _skyUiSvg('sunrise','🌅') + '</span> ' + _esc(S.t('panel.sky.sunrise', 'Sunrise')) + '</div><div class="v v--sunrise">' + _esc(sky.sunrise) + '</div></div></span>'
-      + '<span><div class="sky-stat"><div class="l"><span class="sky-stat-l-ico" aria-hidden="true">' + _skyUiSvg('sunset','🌇') + '</span> ' + _esc(S.t('panel.sky.sunset', 'Sunset')) + '</div><div class="v v--sunset">' + _esc(sky.sunset) + '</div></div></span>'
-      + '<span><div class="sky-stat"><div class="l"><span class="sky-stat-l-ico" aria-hidden="true">' + _skyUiSvg('moon','🌙') + '</span> ' + _esc(S.t('panel.sky.moonrise', 'Moonrise')) + '</div><div class="v v--moon">' + _esc(sky.moonrise) + '</div></div></span>'
-      + '<span><div class="sky-stat"><div class="l"><span class="sky-stat-l-ico" aria-hidden="true">' + _skyUiSvg('moon','🌙') + '</span> ' + _esc(S.t('panel.sky.moonPhase', 'Moon')) + '</div><div class="v v--moon-phase">' + _esc(sky.moonPhase) + '</div></div></span>'
-      + '</div>'
       // Interactive elevation chart
       + '<section class="sky-elevation-wrap' + (_getElevationCollapsed() ? ' collapsed' : '') + '" id="sky-elevation-wrap" aria-label="' + S.t('panel.sky.elevationChart', 'Sun and moon elevation chart') + '">'
       + '<div class="sky-elevation-header">'
