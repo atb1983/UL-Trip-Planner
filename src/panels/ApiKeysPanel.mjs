@@ -244,14 +244,46 @@ function _apiKeysUpdateCardStatus(slotEl, keyName) {
   _apiKeysSetVerifyState(slotEl, keyName, configured);
 }
 
+function _apiKeysRunVerify(slotEl, bridge, keyName, value, opts) {
+  opts = opts || {};
+  var feedback = slotEl.querySelector('[data-api-config-feedback="' + keyName + '"]');
+  if (!opts.silent && feedback) {
+    feedback.innerHTML = _apiKeysSvg('spinner','⏳') + ' Testing…';
+    feedback.className = 'api-cfg-feedback warn';
+  }
+  return Promise.resolve(bridge.test(keyName, value)).then(function (result) {
+    if (feedback) {
+      feedback.textContent = result.msg;
+      var warn = !result.ok && /^⚠️/.test(String(result.msg || ''));
+      feedback.className = 'api-cfg-feedback ' + (result.ok ? 'ok' : (warn ? 'warn' : 'error'));
+    }
+    var configured = !!((window.__apiKeyStatus || {})[keyName] && (window.__apiKeyStatus || {})[keyName].configured);
+    var temporary = !!(result && !result.ok && /^⚠️/.test(String(result.msg || '')));
+    _apiKeysSetVerifyState(slotEl, keyName, !!(result && result.ok) || (configured && temporary));
+    return result;
+  }).catch(function () {
+    return null;
+  });
+}
+
 function _apiKeysPersistAndRefresh(slotEl, bridge, keyName, value) {
   return Promise.resolve(bridge.persist(slotEl, keyName, value)).then(function () {
     _apiKeysUpdateCardStatus(slotEl, keyName);
     _apiKeysRefreshOverview();
     _apiKeysUpdateSummary(slotEl);
+    var info = bridge && typeof bridge.getInfo === 'function'
+      ? bridge.getInfo().find(function (item) { return item.keyName === keyName; })
+      : null;
+    var trimmed = String(value == null ? '' : value).trim();
+    var validFormat = !!(trimmed && info && typeof bridge.validationMessage === 'function' && bridge.validationMessage(info, trimmed).tone === 'ok');
+    if (validFormat) {
+      return _apiKeysRunVerify(slotEl, bridge, keyName, trimmed, { silent: false });
+    }
+    return null;
   }).catch(function () {
     // Persist errors are surfaced by the bridge/toast; keep UI consistent.
     _apiKeysUpdateCardStatus(slotEl, keyName);
+    return null;
   });
 }
 
@@ -342,23 +374,8 @@ function _apiKeysMount(slotEl, props) {
     button.addEventListener('click', async function () {
       if (button.disabled) return;
       var keyName = button.getAttribute('data-api-config-verify');
-      var feedback = slotEl.querySelector('[data-api-config-feedback="' + keyName + '"]');
       var value = _apiKeysGetValue(slotEl.querySelector('[data-api-config-input="' + keyName + '"]'));
-      if (feedback) {
-        feedback.innerHTML = _apiKeysSvg('spinner','⏳') + ' Testing…';
-        feedback.className = 'api-cfg-feedback warn';
-      }
-      var result = await bridge.test(keyName, value);
-      if (feedback) {
-        feedback.textContent = result.msg;
-        var warn = !result.ok && /^⚠️/.test(String(result.msg || ''));
-        feedback.className = 'api-cfg-feedback ' + (result.ok ? 'ok' : (warn ? 'warn' : 'error'));
-      }
-      // Keep saved/configured keys in the "Verified" (disabled) state for temporary
-      // upstream verification issues; only clear on explicit invalid/failure.
-      var configured = !!((window.__apiKeyStatus || {})[keyName] && (window.__apiKeyStatus || {})[keyName].configured);
-      var temporary = !!(result && !result.ok && /^⚠️/.test(String(result.msg || '')));
-      _apiKeysSetVerifyState(slotEl, keyName, !!(result && result.ok) || (configured && temporary));
+      await _apiKeysRunVerify(slotEl, bridge, keyName, value, { silent: false });
     });
   });
 }
