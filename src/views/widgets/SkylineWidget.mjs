@@ -428,11 +428,6 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
   }
   function _buildWidgetBar(sky, view) {
     return '<div class="sky-widget-bar">'
-      + '<div class="sky-widget-nav">'
-      + '<button type="button" class="sky-widget-navbtn" data-sky-day="-1" aria-label="Previous day">‹</button>'
-      + '<span class="sky-widget-day">' + _esc(_widgetDayLabel(_wDay)) + '</span>'
-      + '<button type="button" class="sky-widget-navbtn" data-sky-day="1" aria-label="Next day">›</button>'
-      + '</div>'
       + '<div class="sky-widget-toggle" role="group" aria-label="Skyline view">'
       + '<button type="button" class="sky-widget-viewbtn' + (view === 'curve' ? ' active' : '') + '" data-sky-wview="curve" aria-pressed="' + (view === 'curve') + '">Curve</button>'
       + '<button type="button" class="sky-widget-viewbtn' + (view === 'cards' ? ' active' : '') + '" data-sky-wview="cards" aria-pressed="' + (view === 'cards') + '">Cards</button>'
