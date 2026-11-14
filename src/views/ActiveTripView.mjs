@@ -6574,7 +6574,7 @@ function atHasRealGearPack() {
 
 // Gear-pack caution copy — the SAME reads the gear widgets use (checklist
 // packed count + dialed total), so the hero footer hint, the amber CTA
-// title and the start-dialog gear row can never disagree with the gear
+// title and the start-dialog caution copy can never disagree with the gear
 // panels. Returns null when no gear caution is owed.
 function atGearPackCautionText() {
   try {
@@ -9852,6 +9852,18 @@ function atFooterMealPlanPillShown(state, cs) {
   } catch (_) { return false; }
 }
 
+// Is the pack's CONFIRM gesture still owed? This is the gear row's own
+// question, before the footer adds its state/hazard exclusions — so the hazards
+// review can name the pack as the NEXT check while that same review is still
+// what keeps the footer row off screen.
+function atGearReviewPending(cs) {
+  try {
+    if (!atIsPluginEnabled('gearManager')) return false;
+    cs = cs || tdTripConfirmState || atLoadConfirmState();
+    return !(cs && cs.packedComplete);
+  } catch (_) { return false; }
+}
+
 // ONE predicate for "the footer Review gear pack pill is on screen".
 //
 // It used to be re-derived independently by each consumer — `atHydrateDeployBtn`
@@ -9872,13 +9884,14 @@ function atFooterMealPlanPillShown(state, cs) {
 // a hint reading "Serious hazards require review before you can continue" are
 // already telling the user what to do. An amber "Review gear pack" pill beside
 // them is a second, competing instruction in the same row, and the pack is not
-// what is blocking. Nothing is lost by dropping it — the hazard review dialog
-// lists the unconfirmed pack as its first row, the CTA's title says "gear pack
-// also pending", and the hero Gear tool chip comes BACK for it (this predicate
-// is what that chip reads, so the two can never disagree).
+// what is blocking. Nothing is lost by dropping it — the hazard review's accept
+// action names the unconfirmed pack as the NEXT check, the CTA's title says
+// "gear pack also pending", and the hero Gear tool chip comes BACK for it (this
+// predicate is what that chip reads, so the two can never disagree).
 function atFooterGearPillShown(state, cs) {
   try {
     if ((state || atDeriveTripState()) !== 'pre-deploy') return false;
+    if (!atGearReviewPending(cs)) return false;
     /* THE ROW DOES NOT NEED A PACK TO EXIST YET (user report: "I don't see the
        gear review not confirmed warning, why? can you add it?"). It used to ask
        `atGearPackCautionText()`, which first asks `atGearPackPending()` →
@@ -9899,9 +9912,7 @@ function atFooterGearPillShown(state, cs) {
        confirmed. The pack CAUTION (`atGearPackPending`) keeps its old, narrower
        question — it feeds the hint and the milestone, where "no gear context,
        stay quiet" is still the right answer. */
-    if (!atIsPluginEnabled('gearManager')) return false;
     cs = cs || tdTripConfirmState || atLoadConfirmState();
-    if (cs && cs.packedComplete) return false;
     // The hazard review owns the row; the red CTA is the one instruction and
     // the pack is not what blocks. The hero Gear chip returns for the pack in
     // that state (it reads this same predicate).
@@ -10001,8 +10012,8 @@ function atHydrateDeployBtn(canvas) {
     // optional, so it never appears on this CTA any more (the amber footer
     // pill carries the pack nudge and its progress).
     if (redPending) {
-      // Severe hazards always keep the review action on top — the pending
-      // pack shows up as the amber gear row inside the review dialog.
+      // Severe hazards always keep the review action on top — the review's
+      // accept action names the pending pack as the next check.
       if (wxLabel) wxLabel.textContent = _atT('at.cta.reviewHazards', 'REVIEW HAZARDS & CONTINUE');
       // No glyph: the red tint, the label and the accessible name already say
       // what the press does, and a colour emoji beside an all-caps action
@@ -16928,9 +16939,37 @@ function atReviewHazards() {
   //      exists, so the reader meets the conditions first.
   //   2. Meal/gear "not confirmed" housekeeping rows are intentionally not
   //      shown in this dialog.
-  var _mealGearRows = [];
-  var _hasMealRow = false;
-  var _hasGearRow = false;
+  //
+  // The optional reviews still owed AFTER this card. The pre-departure rows run
+  // conditions → meals & water → gear; this card IS the conditions review, so
+  // the accept action names the next row in that order. These read the pending
+  // predicates, not the footer rows: those rows stand down while a serious
+  // hazard is unacknowledged — exactly the state this card resolves — so asking
+  // them would always answer "nothing left". (The old `_hasMealRow` /
+  // `_hasGearRow` flags were set from a housekeeping-row list that was later
+  // removed, leaving them permanently false: the label stayed generic and the
+  // deploy asked about the pack a second time.)
+  var _canStartNow = String(cs.tripState || 'pre-deploy') === 'pre-deploy';
+  var _mealPending = false;
+  var _gearPending = false;
+  var _nextReview = null;
+  try {
+    _mealPending = atMealPlanPending(cs);
+    _gearPending = atGearReviewPending(cs);
+    if (_canStartNow && _mealPending) {
+      _nextReview = {
+        panel: 'hydration-and-nutrition',
+        i18nKey: 'at.score.dialog.confirmMeals',
+        fallback: 'Acknowledge & Review Meals & Water'
+      };
+    } else if (_canStartNow && _gearPending) {
+      _nextReview = {
+        panel: 'gear-checklist',
+        i18nKey: 'at.score.dialog.confirmGear',
+        fallback: 'Acknowledge & Review Gear'
+      };
+    }
+  } catch (_) { /* best-effort — the generic accept still works */ }
   // Each hazard rides as { title, sub, severity, time } — NOT a pre-merged
   // "title · sub" name with the sub appended a SECOND time (user report: the
   // dialog repeated the sub line and never highlighted the title). The
@@ -16993,33 +17032,27 @@ function atReviewHazards() {
       items = _grouped;
     }
   } catch (_) { /* grouping is best-effort — flat list stays valid */ }
-  // …and the housekeeping rows LAST. This is the whole point of collecting
-  // them: appended any earlier, the multi-day grouping above would rebuild
-  // `items` from the hazard rows and silently drop both.
-  if (_mealGearRows.length) items = items.concat(_mealGearRows);
   // Worst tier present in the FINAL list. Computed last so it describes what
   // the dialog actually renders: the advisory loop above is the only thing
-  // that can mark a row 'high'; the gear row (`atGearPackCautionText`) and
-  // the day headers it inserts carry no severity field and so never count.
+  // that can mark a row 'high'; the day headers it inserts carry no severity
+  // field and so never count.
   // An empty list keeps the red default via the fallback rows above, which
   // are built at 'high'.
   var _hasHigh = false;
   for (var _ti = 0; _ti < items.length; _ti++) {
     if (items[_ti] && items[_ti].severity === 'high') { _hasHigh = true; break; }
   }
-  // The accept action's label — the review surface the row list points at.
-  var _acceptLabel = _hasMealRow
-    ? _atT('at.score.dialog.confirmMeals', 'Acknowledge & Review Meals')
-    : (_hasGearRow
-      ? _atT('at.score.dialog.confirmGear', 'Acknowledge & Review Gear')
-      : _atT('at.score.dialog.confirm', 'Acknowledge & Continue'));
+  // The accept action's label — the next pre-departure check still owed.
+  var _acceptLabel = _nextReview
+    ? _atT(_nextReview.i18nKey, _nextReview.fallback)
+    : _atT('at.score.dialog.confirm', 'Acknowledge & Continue');
   // …and its destination: MEALS FIRST, then the pack — the label's own promise.
   // Only ONE panel is opened (two in a row would be a tour, not a review): the
   // meal planner is the surface the label names, and the pack keeps its footer
-  // pill / hero chip for the next press.
+  // pill for the next press.
   function _openReviewPanel() {
-    if (!_hasMealRow && !_hasGearRow) return;
-    var _nextPanel = _hasMealRow ? 'hydration-and-nutrition' : 'gear-checklist';
+    if (!_nextReview) return;
+    var _nextPanel = _nextReview.panel;
     try {
       if (typeof window.globalShowPanel === 'function') {
         window.globalShowPanel(_nextPanel);
@@ -17028,8 +17061,8 @@ function atReviewHazards() {
       }
     } catch (_) { /* best-effort — the acknowledgement already landed */ }
   }
-  // Starting is only an ACTION while the trip is pre-deploy.
-  var _canStartNow = String(cs.tripState || 'pre-deploy') === 'pre-deploy';
+  // Starting is only an ACTION while the trip is pre-deploy (`_canStartNow`,
+  // read above so the next-review label and the action row share one answer).
   // ── Which action LEADS ────────────────────────────────────────────────
   // Both paths acknowledge on the way out (finishReview — the same write), so
   // the only question is which one is the primary: right-most, in the success
@@ -17053,18 +17086,18 @@ function atReviewHazards() {
     _openReviewPanel();
   }
   // Acknowledge, then run the ONE start transition, so every other gate still
-  // applies (trip already active → nothing happens; pack still unconfirmed →
-  // the soft gear caution still asks).
+  // applies (trip already active → nothing happens). Starting from THIS card is
+  // the reader's decision to depart, so the deploy's optional gear caution must
+  // not ask the same pack question a second time (user request: "if start trip
+  // anyway we should start the trip … we don't need to show it as the user is
+  // starting"). `gearAcknowledged` performs the same acknowledgement write the
+  // caution's own "Start anyway" performs, whether or not the pack happened to
+  // be the next review named by the accept label.
   function _acknowledgeAndStart() {
     finishReview();
     try {
       if (typeof window.globalDeployMission === 'function') {
-        // `gearAcknowledged` when THIS card already listed the unconfirmed pack:
-        // the reader pressed a button on a card that named it, so the deploy's
-        // own soft gear caution must not ask the same question a second time
-        // (user request: "if start anyway do not show the second dialog … we
-        // already shown that the gearpack is not confirmed inside the dialog").
-        window.globalDeployMission({ gearAcknowledged: _hasGearRow === true });
+        window.globalDeployMission({ gearAcknowledged: _gearPending === true });
       }
     } catch (_) { /* best-effort — the acknowledgement already landed */ }
   }
@@ -17072,9 +17105,9 @@ function atReviewHazards() {
   var shown = atShowConfirmDialog({
     // Tone follows the WORST hazard actually listed, not a hard-coded
     // 'danger' (user request: a dialog whose every row was an amber MED chip
-    // still rendered the red card and called its rows "serious"). The gear row
-    // and the day headers carry NO severity, so they can never escalate the
-    // tone on their own — only a real `high` advisory can. Scanned AFTER the
+    // still rendered the red card and called its rows "serious"). The day
+    // headers carry NO severity, so they can never escalate the tone on their
+    // own — only a real `high` advisory can. Scanned AFTER the
     // fallback + day-grouping blocks so it sees the list the dialog will show.
     title: _hasHigh
       ? _atT('at.score.dialog.title', 'Review serious hazards')
@@ -17086,11 +17119,10 @@ function atReviewHazards() {
     // action row (user request): the row is the CHOICE, and "leave" is chrome.
     closeOnly: true,
     // The leading action: the accept, green and right-most (see above). Its
-    // label names the NEXT step — with the gear row in the list it reads
-    // "Acknowledge & Review Gear", so it must acknowledge AND take the user to
-    // the gear checklist (the route the footer Review gear pill and the hero
-    // Gear chip use); without it the generic "Acknowledge & Continue" keeps the
-    // plain acknowledge.
+    // label names the NEXT pre-departure check — meals & water first, then the
+    // gear pack — so it must acknowledge AND take the user to that panel; with
+    // neither owed the generic "Acknowledge & Continue" keeps the plain
+    // acknowledge.
     confirmLabel: _acceptLabel,
     confirmTone: 'positive',
     extraLabel: _startOffered ? _startLabel : null,
@@ -17344,8 +17376,8 @@ function globalConfirmMeals() {
 // Production start transition. It never auto-confirms Gear or Forecast:
 // Gear is a tool, while Forecast and serious hazards are explicit gates.
 // The one gear exception (user request 2026-09): when a real pack exists
-// and is still UNCONFIRMED, starting asks ONCE through the shared review
-// dialog (which carries the gear row) — soft caution, never a hard gate.
+// and is still UNCONFIRMED, starting asks ONCE through the shared confirmation
+// dialog — soft caution, never a hard gate.
 // ── Sound + celebration for the trip's two big moments ────────────────
 // ONE seam for both, so the choke points cannot invent their own sound names
 // or forget that the confetti is a decorative burst. The sound vocabulary and
@@ -17374,9 +17406,9 @@ function atCelebrateTrip() {
 
 function globalDeployMission(opts) {
   if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
-  // Optional handshake from a caller whose own card already stated the pack
-  // state (`{ gearAcknowledged: true }` — the hazards review, whose gear row
-  // names the unconfirmed pack). Every other caller keeps the soft caution.
+  // Optional handshake from a caller whose own card already answered the pack
+  // question (`{ gearAcknowledged: true }` — the hazards review's Start trip
+  // anyway). Every other caller keeps the soft caution.
   var _gearAcknowledged = !!(opts && opts.gearAcknowledged === true);
   if (tdTripConfirmState.tripState !== 'pre-deploy') return;
   if (atHazardsNeedAcknowledgement(tdTripConfirmState)) { atReviewHazards(); return; }
@@ -17420,8 +17452,8 @@ function globalDeployMission(opts) {
     }
   };
   // Gear-pack soft caution (user request): with the pack still unconfirmed
-  // the start confirms once — the dialog's gear row makes the un-packed
-  // state explicit, and accepting marks the pack confirmed + starts
+  // the start confirms once — the dialog's copy makes the un-packed state
+  // explicit, and accepting marks the pack confirmed + starts
   // (confirm-or-ignore in one step). Declined → nothing changes.
   var _gearCaution = atGearPackCautionText();
   // One decision, one prompt: when the caller's card already listed the

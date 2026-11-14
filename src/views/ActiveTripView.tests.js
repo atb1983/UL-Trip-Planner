@@ -7064,8 +7064,8 @@ tester.group('Group 24-D — incomplete-step deploy tap shows confirm modal and 
   // The dialog's PRIMARY action is the accept, green and right-most; the start
   // rides beside it as the neutral extra (user request: swap the two —
   // "Start trip anyway" takes the neutral style, the review the green one).
-  tester.assertEq(modalOpts.confirmLabel, 'Acknowledge & Continue',
-    'primary action is the acknowledge & continue');
+  tester.assertEq(modalOpts.confirmLabel, 'Acknowledge & Review Gear',
+    'primary action names the next owed pre-departure check (the pack)');
   tester.assertEq(modalOpts.confirmTone, 'positive',
     'painted in the success ramp, i.e. green');
   tester.assertEq(modalOpts.extraLabel, 'Start trip anyway',
@@ -8850,8 +8850,8 @@ tester.group('Group 24-D9c — RED hazards open the warnings dialog even before 
   tester.assert(dialogOpts.length === 1, 'CTA tap shows exactly one dialog');
   tester.assert(dialogOpts[0] && /hazards/i.test(dialogOpts[0].title),
     'dialog title names the serious hazards (got "' + (dialogOpts[0] && dialogOpts[0].title) + '")');
-  tester.assert(dialogOpts[0].confirmLabel === 'Acknowledge & Continue',
-    'dialog accept button reads Acknowledge & Continue (generic — no forecast wording)');
+  tester.assert(dialogOpts[0].confirmLabel === 'Acknowledge & Review Gear',
+    'dialog accept names the next owed check (the pack) rather than a bare continue');
   tester.assert(dialogOpts[0].extraLabel === 'Start trip anyway',
     'dialog extra button offers Start trip anyway (the trip is pre-deploy)');
   tester.assert(dialogOpts[0].confirmTone === 'positive',
@@ -16661,7 +16661,7 @@ tester.group('Group 40b5 — review dialog is amber + drops "serious" when every
 
   // (b) Gear/hydration "not confirmed" housekeeping rows are not shown in
   // the hazards review dialog. An unconfirmed pack beside MED-only hazards
-  // must still read amber and use the plain acknowledge action.
+  // must still read amber, and the accept names the pack as the next check.
   const mildGear = openDialog(makeDefaultSandboxWindow(), [day(10)], { unpackedGear: true });
   const gearRow = (mildGear && mildGear.items || []).filter(function (it) {
     return /Gear pack not confirmed/.test(String((it && (it.title || it.name)) || ''));
@@ -16670,8 +16670,8 @@ tester.group('Group 40b5 — review dialog is amber + drops "serious" when every
     'the unconfirmed-pack row is not shown in the hazards dialog');
   tester.assert(!!mildGear && mildGear.type === 'warning',
     'an unconfirmed pack beside MED-only hazards still reads amber (got "' + (mildGear && mildGear.type) + '")');
-  tester.assertEq(mildGear && mildGear.confirmLabel, 'Acknowledge & Continue',
-    'dialog uses the plain acknowledge action without gear/meal confirm rows');
+  tester.assertEq(mildGear && mildGear.confirmLabel, 'Acknowledge & Review Gear',
+    'the accept names the next owed check without listing it as a row');
 
   // (c) A HIGH row in the list flips BOTH the tone and the wording back —
   // the derivation is one rule, not a special case for "no high seen".
@@ -20180,17 +20180,68 @@ tester.group('Group 43-B — gear-pack soft caution: review dialog omits gear/me
   tester.assert(!gearRow && !mealRow, 'review dialog does not include gear/hydration confirm rows');
   tester.assert(revItems.length >= 1 && (revItems[0].severity === 'high' || revItems[0].severity === 'med'),
     'a weather warning still leads the list');
-  tester.assertEq(rev.dialogs[0].confirmLabel, 'Acknowledge & Continue',
-    'review action is plain acknowledge/continue without gear/meal review rows');
+  tester.assertEq(rev.dialogs[0].confirmLabel, 'Acknowledge & Review Gear',
+    'the accept names the next owed pre-departure check (the unconfirmed pack, with no meal store here)');
 
   const gearPanelsShown = [];
   rev.win.globalShowPanel = function (panel) { gearPanelsShown.push(panel); };
   rev.dialogs[0].onConfirm();
-  tester.assert(gearPanelsShown.indexOf('gear-checklist') === -1 && gearPanelsShown.indexOf('hydration-and-nutrition') === -1,
-    'acknowledging does not open gear/meals panels when those rows are not shown');
+  tester.assertEq(gearPanelsShown, ['gear-checklist'],
+    'acknowledging opens the panel the label named');
   const revSaved = JSON.parse(rev.ls.getItem('td_active_trip_confirm_state'));
   tester.assert(revSaved && revSaved.hazardsAcknowledged === true && revSaved.weatherConfirmed === true,
     'the accept still acknowledges the hazards + confirms the forecast');
+
+  // With no optional review left, the accept keeps the generic wording and
+  // does not open anything.
+  const revNone = makeSandboxWithGear('high', { weatherConfirmed: false, packedComplete: true, tripState: 'pre-deploy' });
+  try { revNone.win.atReviewHazards(); } catch (_) { /* score/advice seams are best-effort */ }
+  tester.assertEq(revNone.dialogs[0].confirmLabel, 'Acknowledge & Continue',
+    'nothing owed → the generic acknowledge/continue label stays');
+  const noPanels = [];
+  revNone.win.globalShowPanel = function (panel) { noPanels.push(panel); };
+  revNone.dialogs[0].onConfirm();
+  tester.assertEq(noPanels, [], 'and there is no review panel to open');
+
+  // The reported case: hazards + an unconfirmed meal plan + an unconfirmed pack.
+  // The pre-departure order is conditions → meals & water → gear, so the accept
+  // names Meals & Water and opens the planner.
+  const revMeals = makeSandboxWithGear('high');
+  revMeals.win.localStorage.setItem('plugin_hydrationNutrition', 'true');
+  revMeals.win.MealLibrary = {
+    surfaceTripKey: function () { return 'trip-meals'; },
+    getSelection: function () { return { oats: 2 }; },
+  };
+  try { revMeals.win.atReviewHazards(); } catch (_) { /* score/advice seams are best-effort */ }
+  tester.assertEq(revMeals.dialogs[0].confirmLabel, 'Acknowledge & Review Meals & Water',
+    'the accept names the next pre-departure check, Meals & Water, before the pack');
+  const mealPanels = [];
+  revMeals.win.globalShowPanel = function (panel) { mealPanels.push(panel); };
+  revMeals.dialogs[0].onConfirm();
+  tester.assertEq(mealPanels, ['hydration-and-nutrition'],
+    'acknowledging opens the meal planner the label named');
+
+  // "Start trip anyway" is the departure decision: it starts the trip without
+  // asking the optional pack question a second time (user report: the gear
+  // confirmation appeared AFTER the user had already chosen to start).
+  const revStart = makeSandboxWithGear('high');
+  revStart.win.localStorage.setItem('plugin_hydrationNutrition', 'true');
+  revStart.win.MealLibrary = {
+    surfaceTripKey: function () { return 'trip-meals'; },
+    getSelection: function () { return { oats: 2 }; },
+  };
+  try { revStart.win.atReviewHazards(); } catch (_) { /* score/advice seams are best-effort */ }
+  tester.assertEq(revStart.dialogs.length, 1, 'the hazards review is the only prompt so far');
+  tester.assertEq(revStart.dialogs[0].extraLabel, 'Start trip anyway',
+    'the review offers Start trip anyway beside the constructive action');
+  revStart.dialogs[0].onExtra();
+  tester.assertEq(revStart.dialogs.length, 1,
+    'starting from the review raises no second gear dialog');
+  const revStarted = JSON.parse(revStart.ls.getItem('td_active_trip_confirm_state'));
+  tester.assert(revStarted && revStarted.tripState === 'active',
+    'Start trip anyway actually starts the trip');
+  tester.assert(revStarted && revStarted.packedComplete === true,
+    'and records the same pack acknowledgement the gear caution would');
 
   // globalDeployMission with a pending pack asks once (soft caution), without
   // listing a "Gear pack not confirmed" item row.
@@ -21505,7 +21556,8 @@ tester.group('the footer nudges hydration & nutrition between the weather and ge
   tester.assert(entered === 'hydration-and-nutrition', 'Enter opens the same panel');
 });
 
-// Hazards dialog no longer includes hydration/gear "not confirmed" housekeeping items.
+// Hazards dialog still omits hydration/gear "not confirmed" housekeeping
+// items; the accept names the next owed check instead.
 tester.group('the hazards dialog omits hydration & nutrition and gear pack confirm items', function () {
   const sandbox = runOrchestratorInSandbox(makeDefaultSandboxWindow());
   const w = sandbox.window;
@@ -21547,14 +21599,14 @@ tester.group('the hazards dialog omits hydration & nutrition and gear pack confi
     && titles1.indexOf('Hydration & nutrition not confirmed') === -1
     && titles1.indexOf('Gear pack not confirmed') === -1,
     'review dialog does not include hydration/gear confirm items (got ' + JSON.stringify(titles1) + ')');
-  tester.assertEq(d1.confirmLabel, 'Acknowledge & Continue',
-    'review label is plain acknowledge/continue (got "' + d1.confirmLabel + '")');
+  tester.assertEq(d1.confirmLabel, 'Acknowledge & Review Meals & Water',
+    'the accept names the next owed check, meals & water (got "' + d1.confirmLabel + '")');
 
   let opened = null;
   w.globalShowPanel = function (id) { opened = id; return true; };
   d1.onConfirm();
-  tester.assert(opened !== 'hydration-and-nutrition' && opened !== 'gear-checklist',
-    'acknowledge does not open meals/gear panels when those items are removed (got ' + opened + ')');
+  tester.assertEq(opened, 'hydration-and-nutrition',
+    'acknowledging opens the panel the label named');
 
   const d2 = open({ picks: { u_oats: 2 } });
   const titles2 = (d2.items || []).map(function (it) { return String(it && (it.title || it.name || '')); });
@@ -21562,24 +21614,25 @@ tester.group('the hazards dialog omits hydration & nutrition and gear pack confi
     && titles2.indexOf('Hydration & nutrition not confirmed') === -1
     && titles2.indexOf('Gear pack not confirmed') === -1,
     'picked-but-unconfirmed meals do not add confirm items (got ' + JSON.stringify(titles2) + ')');
-  tester.assertEq(d2.confirmLabel, 'Acknowledge & Continue',
-    'label remains acknowledge/continue with picked meals (got "' + d2.confirmLabel + '")');
+  tester.assertEq(d2.confirmLabel, 'Acknowledge & Review Meals & Water',
+    'picked-but-unconfirmed meals still name the meal review (got "' + d2.confirmLabel + '")');
 
   const d3 = open({ pluginOff: true });
   const titles3 = (d3.items || []).map(function (it) { return String(it && (it.title || it.name || '')); });
   tester.assert(titles3.indexOf('Hydration & nutrition not planned') === -1
     && titles3.indexOf('Gear pack not confirmed') === -1,
     'plugin-off case also omits hydration/gear confirm items (got ' + JSON.stringify(titles3) + ')');
-  tester.assertEq(d3.confirmLabel, 'Acknowledge & Continue',
-    'label is acknowledge/continue without hydration/gear rows (got "' + d3.confirmLabel + '")');
+  tester.assertEq(d3.confirmLabel, 'Acknowledge & Review Gear',
+    'with meals off, the accept names the unconfirmed pack instead (got "' + d3.confirmLabel + '")');
 });
 
 // The review dialog is a GATE, not a trap (user request): a user who has read
 // the hazards and decided to go gets a second button that acknowledges on the
 // way out and starts the trip, instead of being walked into the meal planner
 // first. It must run the ONE start transition (`globalDeployMission`) so it
-// inherits every other gate — a started trip does nothing, an unconfirmed
-// pack still asks — and it must be absent once there is nothing to start.
+// inherits every other gate — a started trip does nothing, and the departure
+// decision answers the optional pack question — and it must be absent once
+// there is nothing to start.
 //
 // The accept action always LEADS in the success ramp and the start rides beside
 // it in neutral (user request: swap the two — "Start trip anyway" in the
@@ -21599,7 +21652,9 @@ tester.group('the hazards dialog offers "Start trip anyway" beside the review', 
     try { w.atClearActiveTripState(); } catch (_) {}
     w.localStorage.setItem('td_gear_closet', JSON.stringify([{ name: 'Pack' }, { name: 'Tent' }]));
     w.localStorage.removeItem('td_gear_checklist');
-    w.localStorage.removeItem('plugin_hydrationNutrition');
+    // Explicitly off: a removed key means "plugin on", which would make the
+    // pending meal plan the next check and mask the pack in this group.
+    w.localStorage.setItem('plugin_hydrationNutrition', 'false');
     w.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
       origin: 'Sierra', activity: serious ? 'run' : 'walk',
       startDate: '2026-08-14T06:00', intensity: serious ? 'high' : 'low',
@@ -21621,11 +21676,11 @@ tester.group('the hazards dialog offers "Start trip anyway" beside the review', 
 
   // 1. CAUTION-ONLY (MED) list, pre-deploy → the ACCEPT action leads in green
   //    and the start is the neutral extra beside it. The dialog closes from its ✕.
-  //    Meal/gear "not confirmed" rows are no longer shown, so the accept action
-  //    is the plain acknowledge/continue action.
+  //    Meal/gear "not confirmed" rows are no longer shown; the accept still
+  //    names the next owed check (the pack).
   const d1 = open({ packedComplete: false });
-  tester.assertEq(d1.confirmLabel, 'Acknowledge & Continue',
-    'a caution-only review leads with its accept action (got "' + d1.confirmLabel + '")');
+  tester.assertEq(d1.confirmLabel, 'Acknowledge & Review Gear',
+    'a caution-only review leads with the next owed check (got "' + d1.confirmLabel + '")');
   tester.assertEq(d1.confirmTone, 'positive',
     'and that accept action is painted in the success ramp, i.e. green');
   tester.assertEq(d1.extraLabel, 'Start trip anyway',
@@ -21640,8 +21695,8 @@ tester.group('the hazards dialog offers "Start trip anyway" beside the review', 
   const dHigh = open({ packedComplete: false }, true);
   tester.assert(dHigh && dHigh.type === 'danger',
     'the serious fixture really is the red dialog (got ' + JSON.stringify(dHigh && dHigh.type) + ')');
-  tester.assertEq(dHigh.confirmLabel, 'Acknowledge & Continue',
-    'a serious hazard still leads with the acknowledge action (got "' + dHigh.confirmLabel + '")');
+  tester.assertEq(dHigh.confirmLabel, 'Acknowledge & Review Gear',
+    'a serious hazard still leads with the next owed check (got "' + dHigh.confirmLabel + '")');
   tester.assertEq(dHigh.confirmTone, 'positive', 'in the success ramp, i.e. green');
   tester.assertEq(dHigh.extraLabel, 'Start trip anyway',
     'and the start steps aside as the neutral extra (got "' + dHigh.extraLabel + '")');
@@ -21703,7 +21758,7 @@ tester.group('the hazards dialog offers "Start trip anyway" beside the review', 
   tester.assert(startBody.indexOf('window.globalDeployMission(') !== -1,
     'the start-anyway press calls globalDeployMission — the single start transition');
   tester.assert(/window\.globalDeployMission\(\{\s*gearAcknowledged:/.test(startBody),
-    '…telling it the card already listed the unconfirmed pack (so it must not ask again)');
+    '…telling it the departure already answers the optional pack question');
   tester.assert(startBody.indexOf("tripState = 'active'") === -1,
     '…and never flips tripState itself (one owner for the transition)');
   tester.assert(atvSrc.split("tdTripConfirmState.tripState = 'active'").length === 2,
