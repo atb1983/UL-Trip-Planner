@@ -474,18 +474,24 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
     }
     return html + '</div>';
   }
-  function _buildWidgetSummary(sky) {
+  function _buildWidgetSummary(sky, view) {
     var cloud = (typeof sky.cloudCoverPct === 'number') ? Math.round(sky.cloudCoverPct) + '%' : null;
-    return '<div class="sky-wsummary">'
-      + '<span>' + _wIco('Sun') + ' Daylight <b>' + _esc(sky.daylightHrs) + '</b></span>'
-      + '<span class="sky-wsep">·</span>'
-      + '<span>' + _wIco('Golden') + ' Golden <b>' + _esc(sky.goldenHour) + '</b></span>'
-      + '<span class="sky-wsep">·</span>'
-      + '<span>' + _wIco('Moon') + ' Moonrise <b>' + _esc(sky.moonrise) + '</b></span>'
-      + (cloud ? '<span class="sky-wsep">·</span><span>☁ Cloud <b>' + cloud + '</b></span>' : '')
-      + '<span class="sky-wsep">·</span>'
-      + '<span>✦ Stars <b>' + _starLabel(sky) + '</b></span>'
-      + '</div>';
+    var isCards = (view === 'cards');
+    // Daylight chip is shown in both views; avoid repeating it here.
+    // In curve view moonrise is shown in .sky-moon-info, so omit it from summary.
+    var parts = [];
+    parts.push('<span>' + _wIco('Golden') + ' Golden <b>' + _esc(sky.goldenHour) + '</b></span>');
+    if (isCards) {
+      parts.push('<span>' + _wIco('Moon') + ' Moonrise <b>' + _esc(sky.moonrise) + '</b></span>');
+    }
+    if (cloud) parts.push('<span>☁ Cloud <b>' + cloud + '</b></span>');
+    parts.push('<span>✦ Stars <b>' + _starLabel(sky) + '</b></span>');
+    var html = '<div class="sky-wsummary">';
+    for (var i = 0; i < parts.length; i++) {
+      if (i > 0) html += '<span class="sky-wsep">·</span>';
+      html += parts[i];
+    }
+    return html + '</div>';
   }
 
   function mountSkylineWidget(slotEl, props) {
@@ -501,7 +507,7 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
     var isCards = (view === 'cards');
     var h = window.BaseWidget.header(((window.UL_ICONS&&window.UL_ICONS.svgSunrise)||'<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v3"></path><path d="M5.6 6.6l2.1 2.1"></path><path d="M3 13h3"></path><path d="M18 13h3"></path><path d="M16.3 8.7l2.1-2.1"></path><path d="M3 18h18"></path><path d="M7 13a5 5 0 0 1 10 0"></path></svg>'), 'Skyline & Sun Curve', null, {
       i18nKey: 'widget.title.skyline',
-      metaHtml: isCards ? '' : '<span class="sky-daylight-chip"><span aria-hidden="true">' + ((window.UL_ICONS&&window.UL_ICONS.svgSun)||'<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>') + '</span> ' + _esc(sky.daylightHrs) + '</span>'
+      metaHtml: '<span class="sky-daylight-chip"><span aria-hidden="true">' + ((window.UL_ICONS&&window.UL_ICONS.svgSun)||'<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>') + '</span> ' + _esc(sky.daylightHrs) + '</span>'
     });
     var miniPreview = '<div class="widget-mini-preview sky-mini">' +
       '<span class="sky-mini-ico" aria-hidden="true">' + ((window.UL_ICONS&&window.UL_ICONS.svgSunrise)||"<svg class=\"ul-ico-svg\" viewBox=\"0 0 24 24\" width=\"1em\" height=\"1em\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 3v3\"></path><path d=\"M5.6 6.6l2.1 2.1\"></path><path d=\"M3 13h3\"></path><path d=\"M18 13h3\"></path><path d=\"M16.3 8.7l2.1-2.1\"></path><path d=\"M3 18h18\"></path><path d=\"M7 13a5 5 0 0 1 10 0\"></path></svg>") + '</span>' +
@@ -528,7 +534,7 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
           '<span class="sky-moon-illum">' + _esc(String(sky.moonIllum)) + '% illuminated</span>' +
           '<span class="sky-moon-times"><span aria-hidden="true" style="display:inline-flex;align-items:center;vertical-align:-0.1em"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="0.9em" height="0.9em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path></svg></span> <b>' + _esc(sky.moonrise) + '</b> · <span aria-hidden="true" style="display:inline-flex;align-items:center;vertical-align:-0.1em"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="0.9em" height="0.9em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"></path><path d="m19 12-7 7-7-7"></path></svg></span> <b>' + _esc(sky.moonset) + '</b></span>' +
         '</div>') +
-      _buildWidgetSummary(sky);
+      _buildWidgetSummary(sky, view);
 
     var viewClass = isCards ? ' sky-view-cards' : ' sky-view-curve';
     var html = window.BaseWidget.container(body, 'dw-card widget-skyline' + viewClass, { id: 'dw-skyline-card', style: 'cursor:pointer;' });
