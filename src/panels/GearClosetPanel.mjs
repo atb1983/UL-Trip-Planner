@@ -2303,7 +2303,16 @@
     // not be drawn at all (see `_paintableItems`). Every total, chip, group
     // count and the empty state below is derived from this list, so they all
     // agree with the rows that are actually shown.
-    var items = _paintableItems();
+    // TWO lists, ONE index space. `items` is what may be PAINTED (a delete
+    // still owed for a name hides that row), while every click handler
+    // resolves `data-idx` against `_readItems()`. Numbering the rows from the
+    // filtered list therefore shifted every row AFTER a tombstoned one, so
+    // editing or deleting a card acted on the wrong gear (and did so only for
+    // closets that had a pending delete — the reason it read as random). The
+    // DOM index is the index in the full list; `items` stays the source for
+    // counts, chips and groups.
+    var allItems = _readItems();
+    var items = _applyDeleteTombstones(allItems);
     var totalItems = items.length;
 
     // Activity vocabulary, derived from CONTENT (computed once here so both
@@ -2721,7 +2730,7 @@
         },
         function (grp, item) {
           if (!_gridBlockOpen) { html += '<div class="gc-group-cards">'; _gridBlockOpen = true; }
-          html += _gcCardHtml(item, items.indexOf(item));
+          html += _gcCardHtml(item, allItems.indexOf(item));
         });
       if (_gridBlockOpen) html += '</div>';
       html += _gcNoResultsHtml('gc-grid-empty');
@@ -2760,7 +2769,7 @@
             + _groupAddHtml(grp, _groupAddOpts(grp, depth))
             + _groupToggleHtml(path) + '</span></td></tr>';
         },
-        function (grp, item) { html += _gcTableRowHtml(item, items.indexOf(item)); });
+        function (grp, item) { html += _gcTableRowHtml(item, allItems.indexOf(item)); });
       html += '</tbody></table>' + _gcNoResultsHtml('gc-table-empty') + '</div>';
 
       // Card view (formerly Visual view; photo-first browse — default view).
@@ -2775,7 +2784,7 @@
       var _visGroups = _computeGroups(items, _groupBy, groupFilter);
       _walkGroups(_visGroups, 1,
         function (grp, depth, path) { html += _groupHdrHtml(grp, depth, path); },
-        function (grp, item) { html += _visCardHtml(item, items.indexOf(item)); });
+        function (grp, item) { html += _visCardHtml(item, allItems.indexOf(item)); });
       html += _gcNoResultsHtml('gc-visual-empty')
         + '</div></div>'
         + '<div id="gc-visual-carousel-sect" hidden>';
@@ -2798,7 +2807,7 @@
           }
           var cvHtml = '';
           for (var cvj = 0; cvj < grp.items.length; cvj++) {
-            cvHtml += _visCardHtml(grp.items[cvj], items.indexOf(grp.items[cvj]));
+            cvHtml += _visCardHtml(grp.items[cvj], allItems.indexOf(grp.items[cvj]));
           }
           var idx = cv++;
           // The tint travels to the SECTION too, not just the label: the
