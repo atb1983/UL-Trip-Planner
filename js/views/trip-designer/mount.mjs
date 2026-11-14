@@ -568,7 +568,7 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     // Restore in-progress (uncreated) selections unless an explicit
     // restore/edit/prefill flow already owns the mount. Persisted until Reset.
     var _scratchRestored = false;
-    if (!resumeWork && !routePending && !propsStartFrom && !(props && props.skipAutoRestore) && state) {
+    if (!resumeWork && !routePending && state) {
       try {
         var _hasCreatedTrip = (typeof window !== 'undefined' && typeof window.tdReadCreatedDraft === 'function')
           ? !!window.tdReadCreatedDraft() : false;
