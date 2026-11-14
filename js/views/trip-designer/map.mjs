@@ -280,11 +280,13 @@ globalThis.tdTripCacheBbox = function tdTripCacheBbox(canvasEl) {
           pts.push({ lat: origin.lat, lon: origin.lon });
         }
       }
-      // Nothing but an origin: expand by the trip distance (route-length
-      // proxy) so the cached area covers the walking radius.
-      if (pts.length === 1 && state.distance) {
-        var km = Number(state.distance) || 0;
-        var deg = Math.max(0.02, (km / 2) * 0.009); // ~1km per 0.009° lat
+      // A single point (e.g. origin/start only) still needs a real offline
+      // map area. Expand by trip distance when known; otherwise use a modest
+      // default radius so the start area can be cached/viewed offline.
+      if (pts.length === 1) {
+        var km = Number(state && state.distance) || 0;
+        var radiusKm = km > 0 ? (km / 2) : 1.5;
+        var deg = Math.max(0.02, radiusKm * 0.009); // ~1km per 0.009° lat
         var o = pts[0];
         pts = [
           { lat: o.lat - deg, lon: o.lon - deg },
