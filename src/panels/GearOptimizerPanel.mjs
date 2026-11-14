@@ -545,6 +545,12 @@
   // in, which is the same degradation every other taxonomy read here allows.
   var GTX = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
   var GTX_PACK = (GTX && GTX.BACKPACK) || { key: 'Backpack', label: 'Backpack', icon: '🎒', color: '#2dd4bf' };
+  // The matrix builds one column per taxonomy SUB. The pack's descriptor owns
+  // Pack / Pack Liner / Waterproof Cover / Other; 'Other' is a filing bucket,
+  // not a role, so it has no column (there is no LAYER_COLS entry for it).
+  var GTX_PACK_SUBS = (GTX_PACK && Array.isArray(GTX_PACK.subs))
+    ? GTX_PACK.subs.filter(function (sub) { return sub !== 'Other'; })
+    : ['Pack', 'Pack Liner', 'Waterproof Cover'];
   // Canonical chrome marks, resolved through the taxonomy's shared stroke map.
   // The category literals below stay as the early-boot fallback, exactly like
   // the emoji-suffixed storage ids they come from.
@@ -564,7 +570,7 @@
     ORDER: [GTX_PACK.key, 'Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'],
     CATEGORIES: {
       'Backpack': { label: GTX_PACK.label, icon: GTX_PACK.icon, color: GTX_PACK.color,
-        subs: ['Pack'] },
+        subs: GTX_PACK_SUBS },
       'Clothing': { label: 'Clothing', icon: '🧥', color: '#38bdf8',
         subs: ['Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes'] },
       'Companion': { label: 'Companion', icon: '🐕', color: '#52d399',
@@ -600,8 +606,8 @@
     // The pack's waterproofing columns (user request: the Backpack category
     // owns Pack / Pack Liner / Waterproof Cover). Their keys are the engine's
     // own roles, so `layerFor(item, 'Backpack')` and this column agree.
-    'Pack Liner':       { key: 'liner', ico: '🧳', label: 'Liner' },
-    'Waterproof Cover': { key: 'cover', ico: '🌧️', label: 'Cover' },
+    'Pack Liner':       { key: 'liner', ico: '🧳', label: 'Pack Liner' },
+    'Waterproof Cover': { key: 'cover', ico: '🌧️', label: 'Waterproof Cover' },
     'Active Layer':     { key: 'active', ico: '👕', label: 'Active' },
     // The Clothing static role's DISPLAY label comes from the engine
     // (GearKit.layerLabel → 'Static'), so the matrix header and the Gear
