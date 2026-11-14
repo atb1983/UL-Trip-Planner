@@ -6893,7 +6893,11 @@
     html += _renderSimulatorDrawer();
 
     html += '<div class="gop-act-row">' +
-      '<div class="gc-chips gc-chips--activity" id="gop-act-chips"' + (kit ? ' hidden' : '') + '>' + actsChips + '</div>' +
+      // The activity row is NOT matrix-only. Kit categories can carry activity-
+      // rated rows too (Backpack's running belt), and switching tabs must not
+      // make the filter disappear. A kit category with no engine activity axis
+      // still renders the row, honestly, with All Activities alone.
+      '<div class="gc-chips gc-chips--activity" id="gop-act-chips">' + actsChips + '</div>' +
       '<div class="gop-search-wrap">' +
         // The 🔍 lives in the dictionary value (the inline duplicate rendered
         // "🔍 🔍 Search gear…" — user report).

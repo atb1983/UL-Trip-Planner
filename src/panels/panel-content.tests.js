@@ -17008,6 +17008,19 @@ async function runTests() {
         'Essentials: the engine profile is why — no pinned rows and nothing measured');
     }
 
+    // Kit categories keep the activity row too. Backpack and Shelter can have
+    // activity-rated rows; Essentials/Other have no engine axis and show the
+    // honest All Activities chip alone rather than hiding the control.
+    for (const cat of ['Backpack', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other']) {
+      const win = loadPanel('GearOptimizerPanel.mjs', base({ localStorage: ls(cat) }));
+      const slot = mount(win);
+      const chips = slot.querySelector('#gop-act-chips');
+      t.assert(chips !== null && !chips.hasAttribute('hidden'),
+        cat + ': activity chips row visible');
+      t.assert(chips !== null && chips.querySelector('[data-gop-act="all"]') !== null,
+        cat + ': All Activities chip is present');
+    }
+
     // Clothing still shows the full activity axis (control).
     {
       const win = loadPanel('GearOptimizerPanel.mjs', base());
