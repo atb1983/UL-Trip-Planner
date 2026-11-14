@@ -659,6 +659,39 @@ async function runTests() {
         + slot3._textByFingerprint['data-bind="ov-scorecard-num"'] + ')');
   });
 
+  // The canonical scorer is authoritative about "no forecast": an explicit
+  // `score: null` means the trip is UNSCORED, and the legacy fallback — which a
+  // calm mock payload turns into 100 / "Well dialed" / "No deductions" — must
+  // not run over it. That fallback exists for bundles WITHOUT the canonical
+  // (user report: 100 on this card while every other surface said the trip had
+  // no forecast).
+  await tester.group('a canonical "no forecast" is final — the fallback never invents a score', (t) => {
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod"}' },
+      atComputeTripScore: function () {
+        return { score: null, hasLiveWeather: false, deductions: [], noWindowForecast: false };
+      },
+      __tdWeatherService: {
+        getWeatherData: function () {
+          return { current: { temp: 15, wind: 5, rain: 0, feel: 15, uvi: 1 } };
+        }
+      },
+      pluginKeyAvailability: { computeStatus: function () { return { available: true }; } }
+    });
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreWidget(slot, { draft: { origin: 'Test City', startDate: '2026-08-23T10:00' } });
+    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '--',
+      'a canonical null score stays unscored — no fallback number (got '
+        + slot._textByFingerprint['data-bind="ov-scorecard-num"'] + ')');
+    t.assert((slot._textByFingerprint['data-bind="ov-scorecard-advice"'] || '').indexOf('Well dialed') === -1,
+      'and the card never says "Well dialed" for a trip with no forecast (got '
+        + slot._textByFingerprint['data-bind="ov-scorecard-advice"'] + ')');
+    t.assert(slot._textByFingerprint['data-bind="ov-score-ded-total"'] === '--',
+      'no deduction total is invented either');
+  });
+
   await tester.group('trip-window badge: shows the start→end range, hidden without a start date', (t) => {
     // User request: the widget carries the trip range as a badge — same
     // range the score covers (start → start + duration).

@@ -1291,7 +1291,15 @@ globalThis.tdEnvRenderLocationSelector = function tdEnvRenderLocationSelector(ca
           chip.appendChild(missDot);
         }
         chip.addEventListener('click', function () {
-          var st = tdGetState();
+          // Paint the state THIS card was built from, not the global one. The
+          // same card is mounted by the Briefing as well as the designer, and
+          // `tdGetState()` there returns an empty trip — which repainted the
+          // bar as "Waiting for a start date" the moment a chip was tapped
+          // (user report: tapping Destination lost the chips and the
+          // forecast). A designer host keeps the same answer either way; the
+          // global read stays only as the fallback.
+          var st = state || ((typeof tdGetState === 'function') ? tdGetState() : null);
+          if (!st) return;
           st.envForecastLoc = opt.key;
           // The tap IS the request (user report: "when switching between
           // forecast locations, there is a brief moment where it says 'Hit
