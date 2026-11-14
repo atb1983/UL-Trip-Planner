@@ -212,10 +212,22 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
   // noon → sets at sunset (amber). Moon follows its own arc (purple,
   // dashed). Day band (cyan tint) spans sunrise→sunset; night bands
   // shade the rest. Live dots mark each body's current position.
-  function _buildChart(sky) {
-    var W = 100, H = 36;
-    var horizonY = 32;
-    var sunAmp = 24, moonAmp = 19;
+  function _buildChart(sky, opts) {
+    opts = opts || {};
+    var W = (typeof opts.width === 'number' && opts.width > 0) ? opts.width : 100;
+    var H = (typeof opts.height === 'number' && opts.height > 0) ? opts.height : 36;
+    var horizonY = (typeof opts.horizonY === 'number') ? opts.horizonY : Math.round(H * 0.8889);
+    var sunAmp = (typeof opts.sunAmp === 'number') ? opts.sunAmp : Math.round(H * 0.6667);
+    var moonAmp = (typeof opts.moonAmp === 'number') ? opts.moonAmp : Math.round(H * 0.5278);
+    var step = (typeof opts.step === 'number' && opts.step > 0) ? opts.step : 20;
+    var uid = opts.uid ? String(opts.uid) : '';
+    var sunGradId = 'skySunArea' + uid;
+    var moonGradId = 'skyMoonArea' + uid;
+    var chartId = opts.chartId || 'sky-chart';
+    var sunDotId = opts.sunDotId || (chartId === 'sky-chart' ? 'sky-sun-dot' : chartId + '-sun-dot');
+    var moonDotId = opts.moonDotId || (chartId === 'sky-chart' ? 'sky-moon-dot' : chartId + '-moon-dot');
+    var cursorId = opts.cursorId || (chartId === 'sky-chart' ? 'sky-cursor' : chartId + '-cursor');
+    var tooltipId = opts.tooltipId || (chartId === 'sky-chart' ? 'sky-tooltip' : chartId + '-tooltip');
 
     var sunriseM = _parseFmtTime(sky.sunrise);
     var sunsetM = _parseFmtTime(sky.sunset);
@@ -247,10 +259,10 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
       return horizonY - f * moonAmp;
     }
 
-    // Curve paths sampled every 20 minutes
+    // Curve paths sampled every step minutes
     var sunPts = '', moonPts = '', sunArea = '', moonArea = '';
     var firstSunX = null, lastSunX = null, firstMoonX = null, lastMoonX = null;
-    for (var t = 0; t <= 1440; t += 20) {
+    for (var t = 0; t <= 1440; t += step) {
       var sx = x(t), sy = ySun(t);
       if (sy != null) {
         sunPts += (sunPts ? ' L ' : 'M ') + sx.toFixed(2) + ',' + sy.toFixed(2);
@@ -314,18 +326,18 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
     var svg =
       '<svg class="sky-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Sun and moon elevation chart">' +
       '<defs>' +
-        '<linearGradient id="skySunArea" x1="0" y1="0" x2="0" y2="1">' +
+        '<linearGradient id="' + sunGradId + '" x1="0" y1="0" x2="0" y2="1">' +
           '<stop offset="0%" stop-color="#fbbf24" stop-opacity="0.28"/>' +
           '<stop offset="100%" stop-color="#fbbf24" stop-opacity="0.02"/>' +
         '</linearGradient>' +
-        '<linearGradient id="skyMoonArea" x1="0" y1="0" x2="0" y2="1">' +
+        '<linearGradient id="' + moonGradId + '" x1="0" y1="0" x2="0" y2="1">' +
           '<stop offset="0%" stop-color="#a78bfa" stop-opacity="0.22"/>' +
           '<stop offset="100%" stop-color="#a78bfa" stop-opacity="0.02"/>' +
         '</linearGradient>' +
       '</defs>' +
       bands +
-      (sunArea ? '<path class="sky-sun-area" d="' + sunArea + '"/>' : '') +
-      (moonArea ? '<path class="sky-moon-area" d="' + moonArea + '"/>' : '') +
+      (sunArea ? '<path class="sky-sun-area" d="' + sunArea + '" fill="url(#' + sunGradId + ')"/>' : '') +
+      (moonArea ? '<path class="sky-moon-area" d="' + moonArea + '" fill="url(#' + moonGradId + ')"/>' : '') +
       (moonPts ? '<path class="sky-moon-curve" d="' + moonPts + '"/>' : '') +
       (sunPts ? '<path class="sky-sun-curve" d="' + sunPts + '"/>' : '') +
       '<line class="sky-horizon" x1="0" y1="' + horizonY.toFixed(1) + '" x2="' + W + '" y2="' + horizonY.toFixed(1) + '"/>' +
@@ -333,17 +345,18 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
 
     return {
       html: '<style>' + SKY_CSS + '</style>' +
-        '<div class="sky-chart" id="sky-chart">' +
+        '<div class="sky-chart" id="' + chartId + '">' +
           svg +
-          '<div class="sky-sun-dot" id="sky-sun-dot" style="left:' + (sunDot.left / W * 100).toFixed(2) + '%;top:' + (sunDot.top / H * 100).toFixed(2) + '%;" aria-hidden="true"></div>' +
-          '<div class="sky-moon-dot" id="sky-moon-dot" style="left:' + (moonDot.left / W * 100).toFixed(2) + '%;top:' + (moonDot.top / H * 100).toFixed(2) + '%;" aria-hidden="true"></div>' +
-          '<div class="sky-cursor" id="sky-cursor" aria-hidden="true"></div>' +
-          '<div class="sky-tooltip" id="sky-tooltip" aria-hidden="true"></div>' +
+          '<div class="sky-sun-dot" id="' + sunDotId + '" style="left:' + (sunDot.left / W * 100).toFixed(2) + '%;top:' + (sunDot.top / H * 100).toFixed(2) + '%;" aria-hidden="true"></div>' +
+          '<div class="sky-moon-dot" id="' + moonDotId + '" style="left:' + (moonDot.left / W * 100).toFixed(2) + '%;top:' + (moonDot.top / H * 100).toFixed(2) + '%;" aria-hidden="true"></div>' +
+          '<div class="sky-cursor" id="' + cursorId + '" aria-hidden="true"></div>' +
+          '<div class="sky-tooltip" id="' + tooltipId + '" aria-hidden="true"></div>' +
         '</div>',
       sunriseM: sunriseM, sunsetM: sunsetM, noonM: noonM,
       moonriseM: moonriseM, moonsetM: moonsetM,
       sunDot: sunDot, moonDot: moonDot,
-      ySun: ySun, yMoon: yMoon
+      ySun: ySun, yMoon: yMoon,
+      W: W, H: H
     };
   }
 
@@ -560,6 +573,8 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
   var _skyChartModalEl = null;
   var _skyChartModalTrigger = null;
   var _skyChartModalKeyHandler = null;
+  var _skyChartModalDay = 0;
+  var _skyChartModalListeners = [];
 
   function _closeSkyChartModal() {
     if (!_skyChartModalEl) return false;
@@ -567,6 +582,15 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
       if (_skyChartModalKeyHandler && typeof document !== 'undefined') document.removeEventListener('keydown', _skyChartModalKeyHandler);
     } catch (_) {}
     _skyChartModalKeyHandler = null;
+    try {
+      if (_skyChartModalListeners && _skyChartModalListeners.length) {
+        for (var i = 0; i < _skyChartModalListeners.length; i++) {
+          var e = _skyChartModalListeners[i];
+          if (e && e.el && e.el.removeEventListener) e.el.removeEventListener(e.type, e.fn);
+        }
+      }
+    } catch (_) {}
+    _skyChartModalListeners = [];
     try { if (_skyChartModalEl.parentNode) _skyChartModalEl.parentNode.removeChild(_skyChartModalEl); } catch (_) {}
     _skyChartModalEl = null;
     var trig = _skyChartModalTrigger;
@@ -575,22 +599,103 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
     return true;
   }
 
-  function _openSkyChartModal(chartHtml, triggerEl) {
+  function _buildSkyChartLegend() {
+    return '<div class="sky-legend sky-chart-modal-legend">'
+      + '<span><span class="sky-legend-line" style="background:var(--warning, #f59e0b)"></span> ' + _W_SUN + ' Sun</span>'
+      + '<span><span class="sky-legend-line" style="background:var(--accent-purple, #a78bfa)"></span> ' + _W_MOON + ' Moon</span>'
+      + '<span><span class="sky-legend-swatch" style="background:var(--sky-night, #1e293b)"></span> Night</span>'
+      + '<span><span class="sky-legend-swatch" style="background:var(--warning, #f59e0b)"></span> Golden</span>'
+      + '<span><span class="sky-legend-swatch" style="background:var(--sky-day, #38bdf8)"></span> Daylight</span>'
+      + '</div>';
+  }
+
+  function _renderSkyChartModalContent() {
+    if (!_skyChartModalEl) return;
+    var body = _skyChartModalEl.querySelector('[data-sky-chart-body]');
+    if (!body) return;
+    // remove previous listeners
+    try {
+      for (var li = 0; li < _skyChartModalListeners.length; li++) {
+        var le = _skyChartModalListeners[li];
+        if (le && le.el && le.el.removeEventListener) le.el.removeEventListener(le.type, le.fn);
+      }
+    } catch (_) {}
+    _skyChartModalListeners = [];
+
+    var sky = _skyForOffset(_skyChartModalDay || 0);
+    var chart = _buildChart(sky, { width: 600, height: 180, step: 10, uid: '-modal', chartId: 'sky-chart-modal' });
+    var nav = _buildSkyDetailDayNav(_skyChartModalDay || 0);
+    // adapt nav button IDs to avoid conflicts with detail modal (if both open unlikely, but safe)
+    nav = nav.replace('id="sky-nav-prev"', 'id="sky-chart-nav-prev"').replace('id="sky-nav-next"', 'id="sky-chart-nav-next"');
+    body.innerHTML = ''
+      + '<div class="sky-chart-modal-top">' + nav + '</div>'
+      + chart.html
+      + _buildSkyChartLegend();
+
+    var chartEl = body.querySelector('#sky-chart-modal');
+    var cursorEl = body.querySelector('#sky-chart-modal-cursor');
+    var tooltipEl = body.querySelector('#sky-chart-modal-tooltip');
+    var sunDotEl = body.querySelector('#sky-chart-modal-sun-dot');
+    var moonDotEl = body.querySelector('#sky-chart-modal-moon-dot');
+    if (chartEl && cursorEl && tooltipEl && chart && chart.ySun) {
+      chartEl.style.cursor = 'crosshair';
+      var move = function (e) {
+        var rect = chartEl.getBoundingClientRect();
+        var x = e.clientX - rect.left;
+        var pct = Math.max(0, Math.min(1, rect.width ? (x / rect.width) : 0));
+        cursorEl.style.left = (pct * 100).toFixed(2) + '%';
+        cursorEl.style.opacity = '1';
+        var mins = Math.round(pct * 1440);
+        var hh = Math.floor(mins / 60) % 24;
+        var mm = mins % 60;
+        var ampm = hh >= 12 ? 'PM' : 'AM';
+        hh = hh % 12 || 12;
+        var timeStr = hh + ':' + (mm < 10 ? '0' : '') + mm + ' ' + ampm;
+        var sunElev = chart.ySun(mins);
+        var moonElev = chart.yMoon(mins);
+        var sunPct = sunElev != null ? Math.round((1 - sunElev / 36) * 100) : null;
+        var moonPct = moonElev != null ? Math.round((1 - moonElev / 36) * 100) : null;
+        var parts = [timeStr];
+        if (sunPct != null) parts.push(_W_SUN + ' ' + sunPct + '%');
+        if (moonPct != null) parts.push(_W_MOON + ' ' + moonPct + '%');
+        tooltipEl.innerHTML = parts.join('  ');
+        tooltipEl.style.left = (pct * 100).toFixed(2) + '%';
+        tooltipEl.style.opacity = '1';
+        if (sunDotEl) sunDotEl.style.transform = 'scale(1.4)';
+        if (moonDotEl) moonDotEl.style.transform = 'scale(1.3)';
+      };
+      var leave = function () {
+        cursorEl.style.opacity = '0';
+        tooltipEl.style.opacity = '0';
+        if (sunDotEl) sunDotEl.style.transform = '';
+        if (moonDotEl) moonDotEl.style.transform = '';
+      };
+      chartEl.addEventListener('mousemove', move);
+      chartEl.addEventListener('mouseleave', leave);
+      chartEl.addEventListener('mouseenter', function () { cursorEl.style.opacity = '1'; });
+      _skyChartModalListeners.push({ el: chartEl, type: 'mousemove', fn: move });
+      _skyChartModalListeners.push({ el: chartEl, type: 'mouseleave', fn: leave });
+      _skyChartModalListeners.push({ el: chartEl, type: 'mouseenter', fn: function () { cursorEl.style.opacity = '1'; } });
+    } else if (chartEl) {
+      chartEl.style.cursor = 'default';
+    }
+
+    var prevBtn = body.querySelector('#sky-chart-nav-prev');
+    var nextBtn = body.querySelector('#sky-chart-nav-next');
+    if (prevBtn) prevBtn.addEventListener('click', function (e) { if (e) e.stopPropagation(); _skyChartModalDay = (_skyChartModalDay || 0) - 1; _renderSkyChartModalContent(); });
+    if (nextBtn) nextBtn.addEventListener('click', function (e) { if (e) e.stopPropagation(); _skyChartModalDay = (_skyChartModalDay || 0) + 1; _renderSkyChartModalContent(); });
+  }
+
+  function _openSkyChartModal(dayOffset, triggerEl) {
     if (typeof document === 'undefined' || !document.body) return false;
     _closeSkyChartModal();
+    _skyChartModalDay = (typeof dayOffset === 'number' && isFinite(dayOffset)) ? Math.round(dayOffset) : (_wDay || 0);
     _skyChartModalTrigger = triggerEl || (document.activeElement || null);
     var ov = document.createElement('div');
     ov.className = 'td-sky-chart-modal';
     ov.setAttribute('role', 'dialog');
     ov.setAttribute('aria-modal', 'true');
     ov.setAttribute('aria-label', 'Skyline chart');
-    // Avoid duplicate IDs with the in-widget chart.
-    var safeHtml = String(chartHtml || '')
-      .replace(/id="sky-chart"/g, 'id="sky-chart-modal"')
-      .replace(/id="sky-cursor"/g, 'id="sky-cursor-modal"')
-      .replace(/id="sky-tooltip"/g, 'id="sky-tooltip-modal"')
-      .replace(/id="sky-sun-dot"/g, 'id="sky-sun-dot-modal"')
-      .replace(/id="sky-moon-dot"/g, 'id="sky-moon-dot-modal"');
     ov.innerHTML = ''
       + '<div class="td-sky-chart-modal-backdrop" data-sky-chart-close></div>'
       + '<div class="td-sky-chart-modal-panel">'
@@ -598,17 +703,23 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
       + '    <div class="td-sky-chart-modal-title">Skyline & Sun Curve</div>'
       + '    <button type="button" class="td-sky-chart-modal-close" data-sky-chart-close aria-label="Close">✕</button>'
       + '  </div>'
-      + '  <div class="td-sky-chart-modal-body">' + safeHtml + '</div>'
+      + '  <div class="td-sky-chart-modal-body" data-sky-chart-body></div>'
       + '</div>'
       + '<style>'
       + '.td-sky-chart-modal{position:fixed;inset:0;z-index:100050;display:flex;align-items:center;justify-content:center;padding:16px;}'
       + '.td-sky-chart-modal-backdrop{position:absolute;inset:0;background:rgba(2,6,23,.62);backdrop-filter:blur(2px);}'
-      + '.td-sky-chart-modal-panel{position:relative;z-index:1;width:min(900px,96vw);max-height:92vh;display:flex;flex-direction:column;background:rgba(15,23,42,.98);border:1px solid rgba(255,255,255,.12);border-radius:14px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.45);}'
+      + '.td-sky-chart-modal-panel{position:relative;z-index:1;width:min(980px,96vw);max-height:92vh;display:flex;flex-direction:column;background:rgba(15,23,42,.98);border:1px solid rgba(255,255,255,.12);border-radius:14px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.45);}'
       + '.td-sky-chart-modal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.08);}'
       + '.td-sky-chart-modal-title{font:700 13px/1.2 Inter,sans-serif;color:var(--text-primary,#f8fafc);}'
       + '.td-sky-chart-modal-close{width:30px;height:30px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:var(--text-secondary,#94a3b8);cursor:pointer;}'
       + '.td-sky-chart-modal-body{overflow:auto;padding:12px;}'
-      + '.td-sky-chart-modal-body .sky-chart{height:220px;margin:0;}'
+      + '.sky-chart-modal-top{margin-bottom:8px;}'
+      + '.td-sky-chart-modal-body .sky-chart{height:260px;margin:0;}'
+      + '.td-sky-chart-modal-body .sky-legend{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:center;margin-top:10px;font-size:11px;color:var(--text-secondary,#94a3b8);}'
+      + '.td-sky-chart-modal-body .sky-legend span{display:inline-flex;align-items:center;gap:6px;}'
+      + '.td-sky-chart-modal-body .sky-legend-line{display:inline-block;width:18px;height:3px;border-radius:2px;}'
+      + '.td-sky-chart-modal-body .sky-legend-swatch{display:inline-block;width:12px;height:12px;border-radius:3px;}'
+      + '.td-sky-chart-modal-body .sky-ui-svg{width:14px;height:14px;}'
       + '</style>';
     document.body.appendChild(ov);
     _skyChartModalEl = ov;
@@ -620,6 +731,7 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
     for (var i = 0; i < closers.length; i++) {
       closers[i].addEventListener('click', function (e) { if (e) e.stopPropagation(); _closeSkyChartModal(); });
     }
+    _renderSkyChartModalContent();
     var closeBtn = ov.querySelector('.td-sky-chart-modal-close');
     if (closeBtn && typeof closeBtn.focus === 'function') { try { closeBtn.focus(); } catch (_) {} }
     return true;
@@ -942,7 +1054,7 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
       chartEl.style.cursor = 'pointer';
       chartEl.addEventListener('click', function (ev) {
         if (ev && ev.stopPropagation) ev.stopPropagation();
-        _openSkyChartModal(chart.html, chartEl);
+        _openSkyChartModal(_wDay || 0, chartEl);
       });
     }
     if (chartEl && cursorEl && tooltipEl && chart.ySun) {
