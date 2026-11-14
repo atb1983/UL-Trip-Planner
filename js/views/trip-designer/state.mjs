@@ -1376,22 +1376,28 @@ globalThis.ROUTE_PICKER_CANVAS_TEMPLATE = `
 <aside class="td-picker-panel td-route-picker-panel td-route-picker-card" id="td-route-picker" role="dialog" aria-label="Saved routes" data-i18n-aria-label="designer.route.savedRoutesAria" hidden>
   <header class="td-picker-head">
     <span class="td-picker-title"><span aria-hidden="true">${(window.UL_ICONS || {}).svgRoute || ''}</span> <span data-i18n="designer.routePicker.title">Saved routes</span></span>
-    <button type="button" class="td-route-picker-back" id="td-route-picker-back" aria-label="Close saved routes" data-i18n-aria-label="designer.routePicker.backAria">✕</button>
+    <button type="button" class="td-route-picker-back" id="td-route-picker-back" aria-label="Close saved routes" data-i18n-aria-label="designer.routePicker.backAria"><span aria-hidden="true">${(window.UL_ICONS || {}).svgX || (window.UL_ICONS || {}).svgClose || '✕'}</span></button>
   </header>
   <div class="td-picker-body td-route-picker-body">
     <div class="td-route-search-wrap">
-      <span class="td-route-search-ico" aria-hidden="true">🔍</span>
+      <span class="td-route-search-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgSearch || '🔍'}</span>
       <input type="text" class="td-route-search" id="td-route-search" placeholder="Search routes…" data-i18n-placeholder="designer.routePicker.searchPh" autocomplete="off" />
     </div>
     <div class="td-route-list" id="td-route-list" role="listbox" aria-label="Saved routes" data-i18n-aria-label="designer.route.savedRoutesAria"></div>
     <div class="td-route-picker-empty" id="td-route-picker-empty" hidden>
-      <span class="td-route-empty-ico" aria-hidden="true">📭</span>
+      <span class="td-route-empty-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgInbox || (window.UL_ICONS || {}).svgRoute || '📭'}</span>
       <span class="td-route-empty-title" data-i18n="designer.routePicker.emptyTitle">No saved routes yet</span>
       <span class="td-route-empty-desc" data-i18n="designer.routePicker.emptyDesc">Draw a route on the map and it will show up here.</span>
     </div>
     <div class="td-route-picker-footer">
-      <button type="button" class="td-route-create" id="td-route-create" data-i18n="designer.routePicker.create">➕ Create a new route</button>
-      <button type="button" class="td-route-use" id="td-route-use" disabled data-i18n="designer.routePicker.use">Use this route in this trip</button>
+      <button type="button" class="td-route-create" id="td-route-create">
+        <span class="td-route-btn-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgPlus || '+'}</span>
+        <span data-i18n="designer.routePicker.create">Create a new route</span>
+      </button>
+      <button type="button" class="td-route-use" id="td-route-use" disabled>
+        <span class="td-route-btn-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCheck || ''}</span>
+        <span data-i18n="designer.routePicker.use">Use this route in this trip</span>
+      </button>
     </div>
   </div>
 </aside>
