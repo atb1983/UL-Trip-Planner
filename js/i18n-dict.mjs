@@ -8250,6 +8250,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.route.stopsMany': '{n} stops',
     'designer.route.calcLabel': 'Calculated',
     'designer.route.calcTitle': 'Route calculated',
+    // Applied-route row markers: the distance caveat for a route with no
+    // routed line, and the library state after Save to Routes.
+    'designer.route.estimatedTitle': 'No routed line — distance is a straight-line estimate',
+    'designer.route.savedLabel': 'Saved',
+    'designer.route.savedTitle': 'Saved to Routes',
     'designer.route.waypointsOne': '{n} waypoint',
     'designer.route.waypointsMany': '{n} waypoints',
     'designer.routePicker.create': 'Create a new route',
@@ -18082,6 +18087,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.route.stopsMany': '{n} paradas',
     'designer.route.calcLabel': 'Calculada',
     'designer.route.calcTitle': 'Ruta calculada',
+    'designer.route.estimatedTitle': 'Sin ruta calculada: la distancia es una estimación en línea recta',
+    'designer.route.savedLabel': 'Guardada',
+    'designer.route.savedTitle': 'Guardada en Rutas',
     'designer.route.waypointsOne': '{n} punto de ruta',
     'designer.route.waypointsMany': '{n} puntos de ruta',
     'designer.routePicker.create': 'Crear una nueva ruta',
