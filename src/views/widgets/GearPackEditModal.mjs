@@ -308,7 +308,7 @@ function injectGearPackEditModalStyles(doc) {
     // Confirm owns the right edge. The 44px control floor stays on every
     // button; what shrinks is the padding and the space BETWEEN bands.
     '.gp-em-side .gw-progress-card{display:none;} .gp-em-foot .gw-progress-card{margin-top:0;flex:1;min-width:0;display:grid;grid-template-columns:minmax(140px,1fr) auto auto minmax(160px,220px);align-items:center;gap:10px;padding:6px 10px;} ' +
-    '.gp-em-foot .gw-pp-col{min-width:0;display:flex;flex-direction:column;gap:4px;} .gp-em-foot .gw-pp-track{height:5px;} .gp-em-foot .gw-pp-status{font-size:11px;} .gp-em-foot .gw-confirm-wrap{margin-top:0;padding-top:0;border-top:none;flex:0 0 auto;min-width:0;max-width:100%;} .gp-em-foot .gw-confirm-subtext{display:none;} .gp-em-foot .gw-confirm-btn{min-height:44px;white-space:normal;padding:8px 14px;max-width:100%;} .gp-em-foot .gw-pack-btn{min-height:44px;} ' +
+    '.gp-em-foot .gw-pp-col{min-width:0;display:flex;flex-direction:column;gap:4px;} .gp-em-foot .gw-pp-track{height:5px;} .gp-em-foot .gw-pp-status{font-size:11px;} .gp-em-foot .gw-confirm-wrap{margin-top:0;padding-top:0;border-top:none;flex:0 0 auto;min-width:0;max-width:100%;} .gp-em-foot .gw-confirm-subtext{display:none;} .gp-em-foot .gw-confirm-btn{min-height:44px;white-space:normal;padding:8px 14px;max-width:100%;} .gp-em-foot .gw-confirm-lbl{white-space:nowrap;overflow-wrap:normal;word-break:normal;} .gp-em-foot .gw-pack-btn{min-height:44px;} ' +
     /* THE ACTIONS ROW IS ONE ROW, and always was meant to be: `.gw-pp-actions` had
        NO base rule at all, so its four buttons were inline-blocks that wrapped the
        moment their labels stopped fitting — which is why the footer changed shape
@@ -322,8 +322,8 @@ function injectGearPackEditModalStyles(doc) {
        node becomes an anonymous flex item and `text-overflow` never applies to it,
        so without this span the guard below is silently inert and the row overflows
        the modal instead of truncating. */
-    '.gp-em-foot .gw-pack-text{display:inline-flex;align-items:center;justify-content:center;min-width:0;line-height:1.1;} ' +
-    '.gp-em-foot .gw-pack-lbl{min-width:0;max-width:100%;text-align:center;line-height:1.15;overflow-wrap:break-word;} ' +/* The label WRAPS rather than ellipsises. Keep content to max 2 lines total by letting the count badge flow inline with the label text. */  +
+    '.gp-em-foot .gw-pack-text{display:inline-flex;align-items:center;justify-content:center;min-width:0;max-width:100%;line-height:1.1;} ' +
+    '.gp-em-foot .gw-pack-lbl{min-width:0;max-width:100%;text-align:center;line-height:1.15;white-space:nowrap;} ' +/* Stay on 1 line when space is available; responsive rules handle tighter widths. */  +
     '.gp-em-foot .gw-pack-lbl .gw-pp-badge{display:inline-flex;vertical-align:middle;margin-left:4px;} ' +
     /* Tabular figures plus a width floor: the badge is a COUNT, and letting it
        change the button width as the number changes makes the whole row twitch
