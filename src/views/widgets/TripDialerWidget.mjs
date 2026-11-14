@@ -258,8 +258,7 @@ var TP_CSS = ''
   // dashboard stat cells whose height is load-bearing for the 4-cell floor the
   // user asked for ("a min of 4 cells" in a 2x2 grid); the whole cell is the
   // hit area, and the strip is pointer-first on a desktop shell.
-  // 3-Pip Waypoint Stepper
-  + '.tp-pip-stepper{display:flex;align-items:center;justify-content:space-between;position:relative;padding:2px 6px}'
+  // Waypoint progress bar (replaces stepper) — matches Active Trip .atf-status-bar
   // Resupply is its OWN row under the live-metrics strip (user request 2026-11:
   // "it takes too much height and duplicated icons"). As a cell inside that
   // strip it stretched every sibling to its two-line height, and it carried an
@@ -271,23 +270,11 @@ var TP_CSS = ''
   + '.tp-resupply-cell-title{text-transform:uppercase;letter-spacing:.5px;font-size:8.5px;font-weight:800;color:#fde68a}'
   + '.tp-resupply-leg{font-size:9px;color:#fde68a;line-height:1.3;white-space:normal}'
   + '.tp-resupply-leg::before{content:"●";color:#fbbf24;margin-right:4px}'
-  + '.tp-pip-line{position:absolute;top:50%;left:12px;right:12px;height:2px;background:rgba(255,255,255,0.1);z-index:1;transform:translateY(-50%)}'
-  + '.tp-pip-line-fill{height:100%;background:linear-gradient(90deg,var(--success,#10b981),var(--accent,#06b6d4));width:50%;transition:width 0.4s}'
-  // Neutralize the legacy unscoped _forms.css `button { width:100%; padding:20px; margin-top:10px }` /
-  // `button { margin-top:25px }` leaks (AGENTS §5.2). The stepper's pips are
-  // <button>s too, so without width:auto/margin:0 each one was stretched to the
-  // full row and pushed 25px down, dropping the dots below the connecting
-  // line (user report: the Return pip sat "pushed downwards").
-  + '.tp-pip{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;background:transparent;border:none;padding:0;font-family:inherit;width:auto;margin:0;box-sizing:border-box}'
-  + '.tp-pip:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:6px}'
-  + '.tp-pip-dot{width:13px;height:13px;border-radius:99px;background:#111a2e;border:2px solid var(--border-medium,rgba(255,255,255,0.2));display:flex;align-items:center;justify-content:center;font-size:7.5px;font-weight:800;color:transparent;transition:all 0.2s}'
-  + '.tp-pip.done .tp-pip-dot{background:var(--success,#10b981);border-color:var(--text-success,#34d399);color:#000}'
-  + '.tp-pip.current .tp-pip-dot{background:var(--accent,#06b6d4);border-color:#fff;box-shadow:0 0 8px var(--accent,#06b6d4)}'
-  + '.tp-pip.tp-pip--resupply .tp-pip-dot{box-shadow:0 0 0 2px rgba(251,191,36,0.5)}'
-  + '.tp-pip-resupply{display:inline-block;margin-left:3px;padding:0 2px;border-radius:999px;background:rgba(251,191,36,0.22);color:#fbbf24;font-size:8px;line-height:1}'
-  + '.tp-pip-txt{font-size:9.5px;font-weight:700;color:var(--text-muted,#64748b);max-width:88px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-  + '.tp-pip.done .tp-pip-txt{color:var(--text-secondary,#94a3b8)}'
-  + '.tp-pip.current .tp-pip-txt{color:#fff;font-weight:800}'
+  + '.tp-waypoint-progress{display:flex;flex-direction:column;gap:4px}'
+  + '.tp-waypoint-progress .atf-status-bar{width:100%;height:6px;border-radius:99px;background:rgba(255,255,255,0.10);overflow:hidden}'
+  + '.tp-waypoint-progress .atf-status-bar-fill{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#06b6d4,#22d3ee);transition:width 0.3s ease}'
+  + '.tp-waypoint-progress .atf-status-bar-lbl{font-size:9.5px;font-weight:700;color:var(--text-muted,#94a3b8);font-family:var(--font-sans,"Inter",sans-serif)}'
+  + '@media (prefers-reduced-motion:reduce){.tp-waypoint-progress .atf-status-bar-fill{transition:none}}'
   // Telemetry Metrics Strip
   + '.tp-metrics{display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(255,255,255,0.02);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));border-radius:var(--radius-sm,8px);padding:4px 8px}'
   + '.tp-metric-item{font-size:10.5px;color:var(--text-secondary,#cbd5e1);display:flex;align-items:center;gap:4px;min-width:0}'
@@ -477,13 +464,7 @@ var TP_CSS = ''
   // Legacy / Test Compatibility selectors
   + '.tp-attention{border-color:rgba(245,158,11,0.36);background:rgba(245,158,11,0.07)}'
   // ── V2 Active Elevation Gradient Stepper (trip_dialer_v2_mockup §13) ──
-  // The active-phase waypoint stepper sits on a terrain-contour track: an
-  // aria-hidden SVG silhouette (climb → crest → descend, deterministic from
-  // the stop count — never real altitudes) behind the live stop markers.
-  + '.tp-elevation-track{position:relative;height:54px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);background:rgba(0,0,0,0.3);overflow:hidden;display:flex;align-items:center;padding:0 10px;box-sizing:border-box}'
-  + '.tp-contour-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}'
-  + '.tp-elevation-track .tp-pip-stepper{position:relative;z-index:2;width:100%}'
-  + '.tp-elevation-track .tp-pip-line{left:14px;right:14px}'
+  // Legacy elevation contour track removed with waypoint stepper replacement.
   + '.tp-live-metrics{margin-top:6px}'
   // ── Hazard shimmer (trip_dialer_v2_mockup §13): warn-severity cards and
   // their primary action carry a soft pulsing amber glow so hazards surface
@@ -5235,25 +5216,28 @@ function mountTripDialerWidget(slotEl, props) {
       }
       if (pip.state === 'done') _doneCount++;
       if (pip.state === 'current') _currentIdx = p;
-      var dotIco = pip.state === 'done' ? '✓' : pip.state === 'current' ? '●' : (pip.camp ? '🏕️' : '○');
-      var resupplyMark = '';
-      if (pip.wpIdx != null && pip.wpIdx >= 0 && resupplyWpBadges && resupplyWpBadges.indexOf(pip.wpIdx) !== -1) {
-        resupplyMark = '<span class="tp-pip-resupply" aria-hidden="true" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.resupplyPipAria', 'resupply stop for leg {n}').replace('{n}', String(pip.wpIdx + 1))) + '">⬡</span>';
-      }
-      if (pip.destIdx != null && pip.destIdx >= 0 && resupplyWpBadges && resupplyWpBadges.indexOf(pip.destIdx) !== -1 && !resupplyMark) {
-        resupplyMark = '<span class="tp-pip-resupply" aria-hidden="true" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.resupplyPipAria', 'resupply stop for leg {n}').replace('{n}', String(pip.destIdx + 1))) + '">⬡</span>';
-      }
-      pipHtml += '<button type="button" class="tp-pip ' + pip.state + (resupplyMark ? ' tp-pip--resupply' : '') + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.waypointAria', 'Waypoint {n}: {label}').replace('{n}', String(p + 1)).replace('{label}', pip.label) + (resupplyMark ? ' · ' + _esc(_t(locale, 'dashboard.widget.tripDialer.resupplyPipAria', 'resupply stop for leg {n}').replace('{n}', String((pip.wpIdx != null && pip.wpIdx >= 0) ? pip.wpIdx + 1 : pip.destIdx + 1))) : '')) + '"' + (pip.state === 'current' ? ' aria-current="step"' : '') + '>'
-        + '<span class="tp-pip-dot">' + dotIco + '</span>'
-        + '<span class="tp-pip-txt">' + _esc(pip.label) + '</span>'
-        + resupplyMark + '</button>';
     }
-    // Fill to the pip being walked TO (user request 2026-11: the stepper read as
+    // Fill to the waypoint being walked TO (user request 2026-11: progress read as
     // dead at 0% for the whole first leg). Nothing current → fall back to the
     // logged fraction, which is what a finished chain shows.
     var _fillPct = _currentIdx > 0
       ? Math.round((_currentIdx / Math.max(1, pips.length - 1)) * 100)
-      : Math.round((_doneCount / pips.length) * 100);
+      : Math.round((_doneCount / Math.max(1, pips.length)) * 100);
+    _fillPct = Math.max(0, Math.min(100, _fillPct));
+    var _progressLabel = '';
+    if (_currentIdx >= 0 && pips[_currentIdx]) {
+      _progressLabel = _t(locale, 'dashboard.widget.tripDialer.waypointProgressTo', 'Heading to {label} · {pct}%').replace('{label}', pips[_currentIdx].label).replace('{pct}', String(_fillPct));
+    } else if (_doneCount >= pips.length && pips.length > 0) {
+      _progressLabel = _t(locale, 'dashboard.widget.tripDialer.waypointProgressDone', 'Route complete · {pct}%').replace('{pct}', String(_fillPct));
+    } else {
+      _progressLabel = _t(locale, 'dashboard.widget.tripDialer.waypointProgress', 'Waypoint progress · {pct}%').replace('{pct}', String(_fillPct));
+    }
+    var trackHtml = '<div class="tp-waypoint-progress">'
+      + '<div class="atf-status-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + _fillPct + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.waypointProgressAria', 'Waypoint progress')) + '">'
+      + '<span class="atf-status-bar-fill" style="width:' + _fillPct + '%;"></span>'
+      + '</div>'
+      + '<span class="atf-status-bar-lbl">' + _esc(_progressLabel) + '</span>'
+      + '</div>';
     // Live on-trail metrics — real data when available, '—' otherwise (never
     // a fabricated pace/sun/water reading).
     var sunState = readSunState(wData, locale);
@@ -5276,19 +5260,6 @@ function mountTripDialerWidget(slotEl, props) {
       return '<div class="tp-resupply-leg">' + _esc(_t(locale, 'dashboard.widget.tripDialer.resupplyLegLabel', 'Leg {n}: {w}L water · {f}kg food').replace('{n}', String(leg.leg)).replace('{w}', w).replace('{f}', f)) + '</div>';
     }).join('') : '';
     var elapsedTxt = fmtClock(readElapsedSecs()) || '—';
-    var stepperInner = '<div class="tp-pip-stepper"><div class="tp-pip-line"><div class="tp-pip-line-fill" style="width:' + _fillPct + '%;"></div></div>'
-      + pipHtml + '</div>';
-    // Terrain-contour silhouette only when REAL elevation data exists (user
-    // request): the contour is decorative and would otherwise imply a climb
-    // profile the trip does not have. No elevation → bare stepper.
-    var trackHtml = hasElevationData(draft)
-      ? '<div class="tp-elevation-track">'
-        + '<svg class="tp-contour-svg" viewBox="0 0 400 46" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
-        + '<path d="' + _elevationContourPath(pips.length) + '" fill="rgba(6,182,212,0.12)" stroke="rgba(6,182,212,0.4)" stroke-width="1.5" />'
-        + '</svg>'
-        + stepperInner
-        + '</div>'
-      : stepperInner;
     // ── The running break IS a control ────────────────────
     // (audit 2026-11: dismissing the check-in card took the only End-break
     // press with it, leaving a dial that said ON BREAK and offered no way out.)
