@@ -468,7 +468,7 @@ export function createProvidersRouter({
       if (resolved.error) return res.status(resolved.error.status).json(resolved.error.body);
       const token = await _garminExchangeToken(resolved.key);
       if (!token) {
-        return res.status(502).json({ error: 'Garmin did not return an access token.', code: 'PROVIDER_AUTH_FAILED' });
+        return res.status(502).json({ error: 'Garmin did not return an access token. The key may be expired or invalid.', code: 'PROVIDER_AUTH_FAILED' });
       }
       const params = new URLSearchParams();
       params.set('start', String(parsed.data.start));
@@ -488,7 +488,7 @@ export function createProvidersRouter({
       return res.json({ activities });
     } catch (error) {
       if (error && error.code === 'HTTP_ERROR' && [401, 403].includes(error.status)) {
-        return res.status(502).json({ error: 'The Garmin provider rejected the configured key.', code: 'PROVIDER_AUTH_FAILED' });
+        return res.status(502).json({ error: 'The Garmin key is expired, revoked, or invalid.', code: 'PROVIDER_AUTH_FAILED' });
       }
       const mapped = providerError(error);
       console.error('[PROVIDER] Garmin activities request failed:', error && error.code ? error.code : 'unknown');
