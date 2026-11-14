@@ -788,7 +788,11 @@ function _tdRunAreaDownload(canvasEl, btn) {
       disarm(true);
       try { if (typeof window !== 'undefined' && typeof window.tdSetOfflineCacheJobStatus === 'function') window.tdSetOfflineCacheJobStatus(canvasEl, 'error', tdResolveBadgeText(key, fallback)); } catch (_) {}
       toast(key, fallback);
-      tdRefreshCacheReadiness(canvasEl);
+      if (typeof tdRenderOfflineReadiness === 'function') {
+        try { tdRenderOfflineReadiness(canvasEl, (canvasEl && canvasEl.__tdTripState) || null); } catch (_) {}
+      } else {
+        tdRefreshCacheReadiness(canvasEl);
+      }
     }
     // Deadline hit — the warm always settles now, so report it and offer Retry
     // rather than leaving the button on "Caching…" forever.
@@ -820,12 +824,28 @@ function _tdRunAreaDownload(canvasEl, btn) {
     // reuse it, because the AREA is unchanged even though its coverage is not
     // (see tdRefreshOfflineReadiness).
     if (typeof tdRefreshOfflineReadiness === 'function') tdRefreshOfflineReadiness(canvasEl);
+    else if (typeof tdRenderOfflineReadiness === 'function') tdRenderOfflineReadiness(canvasEl);
     else if (typeof tdRefreshCacheReadiness === 'function') tdRefreshCacheReadiness(canvasEl);
-    }).catch(function () {
+    }).catch(function (err) {
       disarm(true);
-      try { if (typeof window !== 'undefined' && typeof window.tdSetOfflineCacheJobStatus === 'function') window.tdSetOfflineCacheJobStatus(canvasEl, 'error', tdResolveBadgeText('designer.where.cacheFailed', 'Could not cache the map — check your connection')); } catch (_) {}
-      toast('designer.where.cacheFailed', 'Could not cache the map — check your connection');
-      tdRefreshCacheReadiness(canvasEl);
+      var msg = (err && err.message) ? String(err.message) : '';
+      var key = 'designer.where.cacheFailed';
+      var fallback = 'Could not cache the map — try again';
+      if (/Offline maps unavailable/i.test(msg)) { key = 'designer.where.cacheUnavailable'; fallback = 'Offline maps are not available on this device'; }
+      else if (/Nothing to cache yet/i.test(msg)) { key = 'designer.offline.map.none'; fallback = 'Add a location to size the area'; }
+      else if (/Area too large/i.test(msg)) { key = 'designer.where.cacheTooLarge'; fallback = 'Area too large — zoom in or reduce distance'; }
+      else if (/Offline support disabled/i.test(msg)) { key = 'designer.where.cacheUnavailable'; fallback = 'Offline maps are not available on this device'; }
+      else if (typeof navigator !== 'undefined' && navigator && navigator.onLine === false) {
+        key = 'designer.where.cacheFailedOffline';
+        fallback = 'Could not cache the map — check your connection';
+      }
+      try { if (typeof window !== 'undefined' && typeof window.tdSetOfflineCacheJobStatus === 'function') window.tdSetOfflineCacheJobStatus(canvasEl, 'error', tdResolveBadgeText(key, fallback)); } catch (_) {}
+      toast(key, fallback);
+      if (typeof tdRenderOfflineReadiness === 'function') {
+        try { tdRenderOfflineReadiness(canvasEl, (canvasEl && canvasEl.__tdTripState) || null); } catch (_) {}
+      } else {
+        tdRefreshCacheReadiness(canvasEl);
+      }
     });
   };
 
