@@ -472,7 +472,7 @@ function _rowHtml(kind, row, act) {
     return '<li class="gpa-row gpa-row--swap gpa-row--tagged">'
       + '<span class="gpa-tag gpa-tag--swap">'
       + _esc(_t('widget.gearPack.advice.deltaSwapTag', 'Swap')) + '</span>'
-      + '<span class="gpa-swap-lines">'
+      + '<span class="gpa-swap-lines"' + (it.to ? ' data-gpa-open-swap-from="' + _esc(it.to) + '" role="button" tabindex="0" title="' + _esc(_t('widget.gearPack.advice.openSwapPicker', 'Open swap picker')) + '" aria-label="' + _esc(_t('widget.gearPack.advice.openSwapPickerAria', 'Open swap picker for {from}', { from: it.to })) + '"' : '') + '>'
       + (it.to
         ? '<span class="gpa-swap-line gpa-swap-old"><span class="gpa-name">' + _esc(it.to) + '</span>'
           + (fromWt > 0 ? '<span class="gpa-wt gpa-wt--before">' + _esc(_fmtWt(fromWt)) + '</span>' : '')
@@ -803,7 +803,7 @@ function _swapsHtml(m) {
     // the pair is no longer two numbers crammed across a shared cell — and the
     // saving plus the press sit in their own columns to the right of both.
     rows += '<li class="gpa-row gpa-row--swap">'
-      + '<span class="gpa-swap-lines">'
+      + '<span class="gpa-swap-lines" data-gpa-open-swap="' + i + '" role="button" tabindex="0" title="' + _esc(_t('widget.gearPack.advice.openSwapPicker', 'Open swap picker')) + '" aria-label="' + _esc(_t('widget.gearPack.advice.openSwapPickerAria', 'Open swap picker for {from}', { from: s.name })) + '">'
       + '<span class="gpa-swap-line gpa-swap-old">'
       + '<span class="gpa-name">' + _esc(s.name) + '</span>'
       + (Number(s.wt) > 0 ? '<span class="gpa-wt gpa-wt--before">' + _esc(_fmtWt(s.wt)) + '</span>' : '')
@@ -2217,6 +2217,58 @@ function _gpaWireControls(rootEl, model, selfRepaint, repaint, ctx) {
         repaint();
       });
     }(swapBtns[swi]));
+  }
+  // Tapping the swap suggestion (the before/after lines) opens the swap picker
+  // for the item being replaced, so the user can choose an alternative. This is
+  // distinct from the explicit swap/apply button, which applies the suggested
+  // replacement directly.
+  function _openSwapSuggestion(swap, ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    if (!swap || !swap.name) return;
+    if (typeof ctx.onOpenSwap === 'function') {
+      ctx.onOpenSwap(swap);
+      return;
+    }
+    // No picker available: fall back to applying the suggested swap.
+    applyGearPackAdviceSwap(swap);
+    repaint();
+  }
+  var swapOpenEls = rootEl.querySelectorAll ? rootEl.querySelectorAll('[data-gpa-open-swap]') : [];
+  for (var soi = 0; soi < swapOpenEls.length; soi++) {
+    (function (el) {
+      var fire = function (ev) {
+        var idx = parseInt(el.getAttribute('data-gpa-open-swap') || '', 10);
+        var live = _liveSwaps(model);
+        var swap = (idx >= 0 && live[idx]) ? live[idx] : null;
+        _openSwapSuggestion(swap, ev);
+      };
+      el.addEventListener('click', fire);
+      el.addEventListener('keydown', function (ev) {
+        if (!ev) return;
+        if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
+          ev.preventDefault();
+          fire(ev);
+        }
+      });
+    }(swapOpenEls[soi]));
+  }
+  var swapFromEls = rootEl.querySelectorAll ? rootEl.querySelectorAll('[data-gpa-open-swap-from]') : [];
+  for (var sfi = 0; sfi < swapFromEls.length; sfi++) {
+    (function (el) {
+      var fire = function (ev) {
+        var fromName = String(el.getAttribute('data-gpa-open-swap-from') || '');
+        if (!fromName) return;
+        _openSwapSuggestion({ name: fromName }, ev);
+      };
+      el.addEventListener('click', fire);
+      el.addEventListener('keydown', function (ev) {
+        if (!ev) return;
+        if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
+          ev.preventDefault();
+          fire(ev);
+        }
+      });
+    }(swapFromEls[sfi]));
   }
   // ONE ADD at a time, for a trade the block will not write as a list. Resolved
   // against the SAME rows the markup printed (`_deltaRows` over this checklist),

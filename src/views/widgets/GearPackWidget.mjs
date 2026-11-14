@@ -1309,7 +1309,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
           '<span class="nm">' + (it.brand ? '<span class="brand">' + _esc(it.brand) + '</span>' : '') + '<span class="name">' + _esc(it.name) + ' ' + micros + '</span></span></div></td>' +
         '<td class="gp-cell-cat">' + _esc(it.category || '') + (it.subcategory ? ' \u00B7 ' + _esc(it.subcategory) : '') + '</td>' +
         '<td class="gp-cell-temp"><span class="gp-temp" style="background:' + tInfo.bg + ';border:1px solid ' + tInfo.bd + ';color:' + tInfo.tx + ';">' + tInfo.icon + ' ' + tInfo.label + '</span>' + warnPill + '</td>' +
-        '<td class="gp-cell-wt">' + (it === lightest ? '<span class="feather" aria-hidden="true">"<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 4c-5 0-9 3-11 8l-2 5 5-2c5-2 8-6 8-11z"></path><path d="M7 17 4 20"></path><path d="M10 14h4"></path></svg>"</span>' : '') + _fmtWt(_gpGrams(it.weight)) + '</td>' +
+        '<td class="gp-cell-wt">' + (it === lightest ? '<span class="feather" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 4c-5 0-9 3-11 8l-2 5 5-2c5-2 8-6 8-11z"></path><path d="M7 17 4 20"></path><path d="M10 14h4"></path></svg></span>' : '') + _fmtWt(_gpGrams(it.weight)) + '</td>' +
         '<td class="gp-cell-delta ' + dCls + '"><span class="d-arrow">' + dArrow + '</span> ' + (d < 0 ? '\u2212' : '+') + _gpDeltaLabel(d) + '</td>' +
       '</tr>';
     }
@@ -3134,7 +3134,36 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
             // advice's plan-to-plan delta must read the same one: a self-fetched
             // forecast can name storm rows the list does not carry.
             weather: (typeof _getWeather === 'function' ? _getWeather() : null),
-            draft: (typeof _readDraft === 'function' ? _readDraft() : null)
+            draft: (typeof _readDraft === 'function' ? _readDraft() : null),
+            // Open the pack's swap picker for the item the suggestion wants to
+            // replace. The advice card renders inside the edit modal, but the
+            // swap drawer belongs to the gear pack widget card/slot; resolve it
+            // and the swap context from the pack's own seams.
+            onOpenSwap: function (swap) {
+              try {
+                var fromName = swap && swap.name ? String(swap.name) : '';
+                if (!fromName) return;
+                var slotEl = null;
+                try {
+                  slotEl = document.querySelector('#slot-gearpack-at, #slot-gearpack, [data-slot-id="gearPack"]');
+                } catch (_) { slotEl = null; }
+                if (!slotEl) return;
+                var packRows = (typeof _gpPackRows === 'function') ? _gpPackRows() : ((typeof _getGearItems === 'function') ? _getGearItems() : []);
+                var item = null;
+                if (typeof _findFilteredItem === 'function') item = _findFilteredItem(fromName, packRows);
+                if (!item) {
+                  // Fall back to closet items so a suggested swap can still open
+                  // the picker even if the row isn't currently materialized.
+                  var closet = (typeof _getAllClosetItems === 'function') ? (_getAllClosetItems() || []) : [];
+                  if (typeof _findFilteredItem === 'function') item = _findFilteredItem(fromName, closet);
+                }
+                if (!item) item = { name: fromName, _name: fromName, category: '', subcategory: '', weight: 0 };
+                var draftSwap = (typeof _readDraft === 'function') ? _readDraft() : null;
+                var wxCtxSwap = (typeof _getWeather === 'function') ? _getWeather(draftSwap) : null;
+                var filteredSwap = (typeof _getAllClosetItems === 'function') ? (_getAllClosetItems() || []) : [];
+                _openSwapDrawer(slotEl, item, filteredSwap, wxCtxSwap);
+              } catch (_) {}
+            }
           });
         } catch (_) { aEl.innerHTML = ''; }
       } else if (aEl.innerHTML || aEl._gpaBody) {
@@ -9278,6 +9307,9 @@ function _gpRunPackAll(names, opts) {
       // selector makes the column layout win on specificity, not on order.
       '.gpa-row.gpa-row--swap { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; column-gap:8px; padding:6px 0; } ' +
       '.gpa-row--swap .gpa-swap-lines { min-width:0; display:flex; flex-direction:column; gap:2px; } ' +
+      '.gpa-row--swap .gpa-swap-lines[data-gpa-open-swap], .gpa-row--swap .gpa-swap-lines[data-gpa-open-swap-from] { cursor:pointer; border-radius:8px; padding:2px 4px; margin:-2px -4px; } ' +
+      '.gpa-row--swap .gpa-swap-lines[data-gpa-open-swap]:hover, .gpa-row--swap .gpa-swap-lines[data-gpa-open-swap-from]:hover { background:rgba(255,255,255,0.04); } ' +
+      '.gpa-row--swap .gpa-swap-lines[data-gpa-open-swap]:focus-visible, .gpa-row--swap .gpa-swap-lines[data-gpa-open-swap-from]:focus-visible { outline:2px solid var(--accent, #06b6d4); outline-offset:1px; } ' +
       '.gpa-row--swap .gpa-swap-line { display:flex; align-items:baseline; gap:8px; min-width:0; font-size:11px; line-height:1.35; } ' +
       // A line's weight never wraps: a number broken after its unit reads as a
       // different value (user report: "-195 g shows in 2 lines whereas 230 g is

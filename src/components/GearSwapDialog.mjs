@@ -52,16 +52,16 @@
     // adopts this shell cannot open with a filter the picker did not apply.
     var chipsRow = o.chips !== false
       ? '<div class="gp-chips">' +
-          '<button type="button" class="gp-chip" data-gp-chip-sub=""><span class="gp-ui-ico" aria-hidden="true">"<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg>"</span> Same Subcategory</button>' +
-          '<button type="button" class="gp-chip on" data-gp-chip-cat=""><span class="gp-ui-ico" aria-hidden="true">"<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path><path d="M12 8v10"></path></svg>"</span> Same Category</button>' +
-          '<button type="button" class="gp-chip" data-gp-chip-packed=""><span class="gp-ui-ico" aria-hidden="true">"<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg>"</span> Show Already-Packed</button>' +
+          '<button type="button" class="gp-chip" data-gp-chip-sub=""><span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg></span> Same Subcategory</button>' +
+          '<button type="button" class="gp-chip on" data-gp-chip-cat=""><span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path><path d="M12 8v10"></path></svg></span> Same Category</button>' +
+          '<button type="button" class="gp-chip" data-gp-chip-packed=""><span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg></span> Show Already-Packed</button>' +
         '</div>'
       : '';
     return '<div class="gp-swap-overlay" hidden>' +
       '<div class="gp-swap-drawer gp-picker" role="dialog" aria-modal="true" aria-label="Swap item alternative">' +
         '<div class="gp-head">' +
           '<div class="gp-head-left">' +
-            '<span class="gp-head-ico" aria-hidden="true">"<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 7h11l-3-3"></path><path d="M18 17H7l3 3"></path></svg>"</span>' +
+            '<span class="gp-head-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 7h11l-3-3"></path><path d="M18 17H7l3 3"></path></svg></span>' +
             '<div>' +
               '<div class="gp-title">Swap Gear Item</div>' +
               '<div class="gp-title-sub">' +
@@ -70,7 +70,7 @@
               '</div>' +
             '</div>' +
           '</div>' +
-          '<button type="button" class="gp-close" data-gp-swap-close="" aria-label="Close">"<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg>"</button>' +
+          '<button type="button" class="gp-close" data-gp-swap-close="" aria-label="Close"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg></button>' +
         '</div>' +
         '<div class="gp-body">' +
           '<div class="gp-compare">' +
@@ -94,9 +94,9 @@
           '</div>' +
           '<div class="gp-search">' +
             '<div class="gp-search-wrap">' +
-              '<span class="gp-search-ico" aria-hidden="true">"<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>"</span>' +
+              '<span class="gp-search-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></span>' +
               '<input type="text" class="gp-search-input" data-gp-search="" placeholder="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearSwap.searchPlaceholder', 'Search gear closet by name, brand, or tag\u2026')) || 'Search gear closet by name, brand, or tag\u2026') + '" autocomplete="off" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearSwap.searchAria', 'Search your gear closet')) || 'Search your gear closet') + '" />' +
-              '<button type="button" class="gp-clear" data-gp-clear="" hidden><span aria-hidden="true">"<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg>"</span> Clear</button>' +
+              '<button type="button" class="gp-clear" data-gp-clear="" hidden><span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg></span> Clear</button>' +
             '</div>' +
             // NO "Auto-Pick Lightest" press (user request: "remove this button
             // and apply it automatically"). The lightest visible candidate is
@@ -117,14 +117,14 @@
             '</table>' +
             '<div class="gp-empty" data-gp-empty="" hidden>' +
               '<div class="gp-empty-msg">No matches found in your closet.</div>' +
-              '<button type="button" class="gp-btn gp-empty-add" data-gp-add-item=""><span aria-hidden="true">"<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>"</span> Add new gear item</button>' +
+              '<button type="button" class="gp-btn gp-empty-add" data-gp-add-item=""><span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg></span> Add new gear item</button>' +
             '</div>' +
           '</div>' +
           '<div class="gp-foot">' +
-            '<div class="gp-foot-hint"><span aria-hidden="true">"<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 4c-5 0-9 3-11 8l-2 5 5-2c5-2 8-6 8-11z"></path><path d="M7 17 4 20"></path><path d="M10 14h4"></path></svg>"</span> = lightest option \u00B7 \u25BC = lighter \u00B7 \u25B2 = heavier than current</div>' +
+            '<div class="gp-foot-hint"><span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 4c-5 0-9 3-11 8l-2 5 5-2c5-2 8-6 8-11z"></path><path d="M7 17 4 20"></path><path d="M10 14h4"></path></svg></span> = lightest option \u00B7 \u25BC = lighter \u00B7 \u25B2 = heavier than current</div>' +
             '<div>' +
               '<button type="button" class="gp-btn cancel" data-gp-cancel="">' + ((typeof window !== 'undefined' && window.globalT && window.globalT('common.cancel', 'Cancel')) || 'Cancel') + '</button>' +
-              '<button type="button" class="gp-btn primary" data-gp-apply="" disabled><span aria-hidden="true">"<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"></path></svg>"</span> Replace Item</button>' +
+              '<button type="button" class="gp-btn primary" data-gp-apply="" disabled><span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"></path></svg></span> Replace Item</button>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -179,7 +179,7 @@
       '.gp-swap-overlay .gp-chip.on { background:rgba(6,182,212,0.14); border-color:#06b6d4; color:#22d3ee; box-shadow:0 0 12px rgba(6,182,212,0.25); } ' +
       '.gp-swap-overlay .gp-list { max-height:260px; overflow-y:auto; overflow-x:auto; border:1px solid rgba(255,255,255,0.08); border-radius:14px; background:rgba(8,12,20,0.55); } ' +
       '.gp-swap-overlay .gp-table { width:100%; border-collapse:collapse; } ' +
-      '.gp-swap-overlay .gp-table thead th { position:sticky; top:0; z-index:2; background:#111827; text-align:left; font-size:9px; font-weight:850; letter-spacing:0.8px; text-transform:uppercase; color:var(--text-tertiary,#64748b); padding:10px 14px; border-bottom:1px solid rgba(255,255,255,0.08); } ' +
+      '.gp-swap-overlay .gp-table thead th { position:sticky; top:0; z-index:2; background:#111827; text-align:left; font-size:9px; font-weight:850; letter-spacing:0.8px; text-transform:uppercase; color:var(--text-tertiary,#64748b); padding:7px 14px; border-bottom:1px solid rgba(255,255,255,0.08); } ' +
       '.gp-swap-overlay .gp-table thead th .gp-sort { background:none; border:none; color:inherit; font:inherit; letter-spacing:inherit; cursor:pointer; padding:0; text-transform:inherit; font-weight:inherit; } ' +
       '.gp-swap-overlay .gp-table thead th .gp-sort:hover { color:var(--text-secondary,#94a3b8); } ' +
       '.gp-swap-overlay .gp-sort-ind { opacity:0.55; font-size:8.5px; } ' +
@@ -187,13 +187,13 @@
       '.gp-swap-overlay .gp-row:hover { background:rgba(6,182,212,0.08); } ' +
       '.gp-swap-overlay .gp-row.picked { background:rgba(16,185,129,0.12); box-shadow:inset 3px 0 0 var(--success,#10b981); } ' +
       '.gp-swap-overlay .gp-row.dim { opacity:0.45; } ' +
-      '.gp-swap-overlay .gp-row td { padding:9px 14px; border-bottom:1px solid rgba(255,255,255,0.045); vertical-align:middle; white-space:nowrap; } ' +
+      '.gp-swap-overlay .gp-row td { padding:5px 14px; border-bottom:1px solid rgba(255,255,255,0.045); vertical-align:middle; white-space:nowrap; } ' +
       '.gp-swap-overlay .gp-row:last-child td { border-bottom:none; } ' +
-      '.gp-swap-overlay .gp-cell-item { display:flex; align-items:center; gap:12px; min-width:0; } ' +
-      '.gp-swap-overlay .gp-cell-item .thumb { width:34px; height:34px; flex-shrink:0; border-radius:9px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:center; font-size:16px; } ' +
+      '.gp-swap-overlay .gp-cell-item { display:flex; align-items:center; gap:10px; min-width:0; } ' +
+      '.gp-swap-overlay .gp-cell-item .thumb { width:28px; height:28px; flex-shrink:0; border-radius:8px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:center; font-size:14px; } ' +
       '.gp-swap-overlay .gp-cell-item .nm { min-width:0; } ' +
       '.gp-swap-overlay .gp-cell-item .brand { font-size:9px; color:var(--text-tertiary,#64748b); font-weight:600; text-transform:uppercase; letter-spacing:0.4px; display:block; } ' +
-      '.gp-swap-overlay .gp-cell-item .name { font-size:12.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; gap:6px; color:var(--text-primary,#f8fafc); } ' +
+      '.gp-swap-overlay .gp-cell-item .name { font-size:12px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; gap:6px; color:var(--text-primary,#f8fafc); } ' +
       '.gp-swap-overlay .gp-micro { font-size:8px; font-weight:850; letter-spacing:0.4px; padding:2px 7px; border-radius:5px; flex-shrink:0; } ' +
       '.gp-swap-overlay .gp-micro.packed { background:rgba(6,182,212,0.14); color:#06b6d4; border:1px solid rgba(6,182,212,0.3); } ' +
       '.gp-swap-overlay .gp-micro.best { background:rgba(16,185,129,0.16); color:#34d399; border:1px solid rgba(16,185,129,0.5); } ' +
