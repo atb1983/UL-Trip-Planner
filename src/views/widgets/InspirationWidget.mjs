@@ -41,7 +41,7 @@
      + '.insp-title{grid-column:1;margin:0}'
      + '.insp-sub{grid-column:1;margin:0}'
      + '.insp-chips{grid-column:1;margin-top:4px;margin-bottom:2px}'
-     // CTA row — right-aligned (user request): the ✏️ Start trip button
+     // CTA row — right-aligned (user request): the Start trip button
     // sits flush right under the chips instead of hugging the left edge.
     // `width:100%` is load-bearing: `.insp-widget .insp-content` (global
     // stylesheet) is a column flex box whose cross-axis alignment comes from
@@ -773,7 +773,7 @@
     // Single-column layout: title/desc, chips, and CTA stack vertically.
     // The CTA row is a wrapper (.insp-cta-row) for consistent spacing.
     var planCta = _t('dashboard.widget.inspiration.planCta', 'Plan This Trip');
-    var createCta = _t('dashboard.widget.inspiration.createCta', '✏️ Start trip');
+    var createCta = _t('dashboard.widget.inspiration.createCta', 'Start trip');
     var ctaAria = _t('dashboard.widget.inspiration.ctaAria', 'View trip inspiration details');
     hero.innerHTML =
       '<div class="insp-content">' +

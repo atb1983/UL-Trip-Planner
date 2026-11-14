@@ -568,8 +568,6 @@ var HERO_TEMPLATE = `
                 data-i18n-aria-label="dashboard.hero.action.planAria"
                 aria-label="Plan new trip — opens Trip Designer">
           <span class="dashboard-cta-hint" id="dashboard-cta-hint" aria-hidden="true"><span data-i18n="dashboard.hero.ctaHint.startHere">Start here</span></span>
-          <span class="plan-cta-ico" aria-hidden="true">${(window.UL_ICONS && window.UL_ICONS.svgRocket) || '🚀'}</span>
-          <span class="plan-warn-ico" aria-hidden="true" hidden>${(window.UL_ICONS && window.UL_ICONS.svgAlert) || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 2.5 20h19L12 3z"></path><path d="M12 9v5"></path><path d="M12 17h.01"></path></svg>'}</span>
           <span data-i18n="dashboard.hero.action.plan" id="dw-plan-cta-label"></span>
         </button>
       </div>
@@ -3283,10 +3281,8 @@ function globalMountDashboardView(canvasEl, props) {
     return fallback;
   }
   const resumeCta = heroRoot.querySelector('#dashboard-btn-resume-trip');
-  const planWarnIco = (planCta && typeof planCta.querySelector === 'function') ? planCta.querySelector('.plan-warn-ico') : null;
   function _setWarn(on) {
     if (planCta) planCta.classList.toggle('warn', !!on);
-    if (planWarnIco) planWarnIco.hidden = !on;
   }
 
   // ── "START here" attention glow (plan state, no active trip) ────────
