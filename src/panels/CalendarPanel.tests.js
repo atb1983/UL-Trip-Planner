@@ -1930,6 +1930,127 @@ async function runStartedPlanDedupeTests(t) {
     'a link to an id-less history record is matched by the row id it actually has (got ' + noIdRows.length + ')');
 }
 
+// ── Garmin Connect activity sync ──────────────────────────────────────────────
+
+/**
+ * The read-only Garmin sync: a cached activity is a calendar event, a manual
+ * sync asks the server adapter (never Garmin directly — the key is server-owned),
+ * and a failed sync keeps the last good cache instead of blanking the calendar.
+ * Those are the three facts a user acts on; the mapping is driven through the
+ * real module so an agenda row, not a helper, is the assertion target.
+ */
+async function runGarminSyncTests(t) {
+  const TODAY = new Date('2026-11-12');
+  const baseState = { 'calendar.state': { view: 'agenda', month: '2026-11', status: 'all' } };
+  const activity = {
+    activityId: 42,
+    activityName: 'Coastal Run',
+    activityType: { typeKey: 'running' },
+    startTimeLocal: '2026-11-10T07:00:00.0',
+    distance: 5200,
+    duration: 1800,
+  };
+  const rowFor = (html) => (html.match(/<li class="cp-agenda-row[\s\S]*?<\/li>/g) || [])
+    .find((row) => row.indexOf('Coastal Run') !== -1) || '';
+
+  // (1) A cached activity is rendered, and it is not dressed up as a trip.
+  const cached = buildSandbox({
+    storage: Object.assign({}, baseState, {
+      td_calendar_garmin: JSON.stringify({ syncedAt: Date.now(), activities: [activity] }),
+    }),
+    overrides: { fixedToday: TODAY },
+  });
+  // Keep the mount from starting a background sync: this group tests the cache
+  // read, and the auto-sync path has its own assertions below.
+  cached.win.__apiKeyStatus = { garmin: { configured: false } };
+  const cachedSlot = buildSlot();
+  cached.win.CalendarPanel.mount(cachedSlot);
+  const cachedRow = rowFor(cachedSlot.querySelector('[data-cp-body]')._html);
+  t.assert(cachedRow !== '', 'a cached Garmin activity paints an agenda row');
+  t.assert(cachedRow.indexOf('cp-badge--garmin') !== -1,
+    'the row is badged as Garmin');
+  t.assert(cachedRow.indexOf('cp-badge--logged') === -1,
+    'a Garmin activity is not claimed as a logged trip');
+
+  // (2) Manual sync: ONE request to the server adapter, cache written, reader
+  // and the next paint both see the activity.
+  const store = Object.assign({}, baseState);
+  const fetched = [];
+  const toasts = [];
+  const syncSb = buildSandbox({
+    storage: store,
+    showToast: (msg) => toasts.push(msg),
+    overrides: { fixedToday: TODAY },
+  });
+  syncSb.sandbox.fetch = (url, opts) => {
+    fetched.push({ url, opts });
+    return Promise.resolve({
+      ok: true, status: 200,
+      json: () => Promise.resolve({ activities: [activity] }),
+    });
+  };
+  syncSb.win.__apiKeyStatus = { garmin: { configured: true } };
+  const res = await syncSb.win.globalSyncGarminActivities({ auto: false });
+  t.assert(res && res.ok === true && res.count === 1, 'the sync reports one activity');
+  t.assert(fetched.length === 1 && fetched[0].url === '/api/providers/garmin/activities?limit=50',
+    'the sync asks the server adapter for the latest activities (got '
+      + (fetched[0] && fetched[0].url) + ')');
+  t.assert(fetched[0] && fetched[0].opts && fetched[0].opts.credentials === 'same-origin',
+    'the request rides the session, never a browser-held provider key');
+  const written = JSON.parse(store['td_calendar_garmin'] || '{}');
+  t.assert(Array.isArray(written.activities) && written.activities.length === 1,
+    'the synced activity is cached for the calendar surfaces');
+  t.assert(syncSb.win.globalGetGarminSyncState().count === 1,
+    'the sync-state reader sees the cached activity');
+  t.assert(syncSb.win.CalendarPanel.readEvents().some((ev) => ev.garmin && ev.name === 'Coastal Run'),
+    'the calendar reader hands the synced activity to the grid and the widgets');
+  t.assert(toasts.some((m) => /Synced 1 Garmin activities/.test(m)),
+    'the sync confirms how many activities it kept');
+  const syncSlot = buildSlot();
+  syncSb.win.CalendarPanel.mount(syncSlot);
+  t.assert(rowFor(syncSlot.querySelector('[data-cp-body]')._html).indexOf('cp-badge--garmin') !== -1,
+    'the next paint shows the synced activity with its Garmin badge');
+
+  // (3) An expired/revoked key reports the stable code and keeps the cache.
+  const failStore = Object.assign({}, baseState, {
+    td_calendar_garmin: JSON.stringify({ syncedAt: 1, activities: [activity] }),
+  });
+  const failToasts = [];
+  const failSb = buildSandbox({
+    storage: failStore,
+    showToast: (m) => failToasts.push(m),
+    overrides: { fixedToday: TODAY },
+  });
+  failSb.sandbox.fetch = () => Promise.resolve({
+    ok: false, status: 502,
+    json: () => Promise.resolve({ code: 'PROVIDER_AUTH_FAILED' }),
+  });
+  const failed = await failSb.win.globalSyncGarminActivities({ auto: false });
+  t.assert(failed && failed.ok === false && failed.code === 'PROVIDER_AUTH_FAILED',
+    'an expired key reports PROVIDER_AUTH_FAILED');
+  t.assert(failToasts.some((m) => /expired|revoked|invalid/i.test(m)),
+    'the toast names the expired key instead of a generic failure');
+  t.assert(JSON.parse(failStore['td_calendar_garmin']).syncedAt === 1,
+    'a failed sync never overwrites the last good cache');
+
+  // (4) No configured key points at Preferences rather than at the network.
+  const noKeyToasts = [];
+  const noKeySb = buildSandbox({
+    storage: Object.assign({}, baseState),
+    showToast: (m) => noKeyToasts.push(m),
+    overrides: { fixedToday: TODAY },
+  });
+  noKeySb.sandbox.fetch = () => Promise.resolve({
+    ok: false, status: 409,
+    json: () => Promise.resolve({ code: 'PROVIDER_KEY_MISSING' }),
+  });
+  const noKey = await noKeySb.win.globalSyncGarminActivities({ auto: false });
+  t.assert(noKey && noKey.code === 'PROVIDER_KEY_MISSING',
+    'a missing key reports PROVIDER_KEY_MISSING');
+  t.assert(noKeyToasts.some((m) => /Garmin Personal API key/i.test(m)),
+    'the toast points at Preferences → API Keys');
+}
+
 // ── entry point ──────────────────────────────────────────────────────────────
 
 async function run() {
@@ -1951,6 +2072,7 @@ async function run() {
   await tester.group('CalendarPanel.mjs: one started trip is one agenda row', runStartedPlanDedupeTests);
   await tester.group('CalendarPanel.mjs: the running trip is resumable from its agenda row', runActiveTripRowTests);
   await tester.group('CalendarPanel.mjs: no-ESM window-attached contract', runNoEsmTests);
+  await tester.group('CalendarPanel.mjs: Garmin activities sync into the calendar', runGarminSyncTests);
   await tester.group('CalendarPanel.css: the hero inset has one owner', runHeroInsetTests);
   await tester.group('CalendarPanel: the nav is three targets and a 44px thumb', runNavTests);
   // The heading states the CONTRACT, not the retired track: a two-control row
