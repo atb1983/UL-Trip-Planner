@@ -773,7 +773,12 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
 globalThis.tdSyncRouteShapeUi = function tdSyncRouteShapeUi(canvasEl, state) {
   if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
   var st = state || (typeof tdGetState === 'function' ? tdGetState() : null);
-  var round = !!(st && st.roundTrip);
+  var hasDest = !!(st && (st.destination || typeof st.destinationLat === 'number'));
+  // Round trip requires at least one destination/turnaround point.
+  if (st && !hasDest && st.roundTrip) st.roundTrip = false;
+  var round = !!(st && st.roundTrip && hasDest);
+  var shape = canvasEl.querySelector('#td-route-shape');
+  if (shape) shape.hidden = !hasDest;
   var one = canvasEl.querySelector('#td-route-shape-oneway');
   var rt = canvasEl.querySelector('#td-route-shape-roundtrip');
   if (one) {
@@ -788,13 +793,15 @@ globalThis.tdSyncRouteShapeUi = function tdSyncRouteShapeUi(canvasEl, state) {
   if (hint) hint.hidden = !round;
   var destText = canvasEl.querySelector('#td-pill-dest-text');
   if (destText && st) {
-    var hasDest = !!(st.destination || typeof st.destinationLat === 'number');
     if (!hasDest) {
       destText.textContent = tdResolveBadgeText(
-        round ? 'designer.where.dest.emptyRoundTrip' : 'designer.where.dest.empty',
-        round ? 'Add turnaround point' : 'Add end point'
+        'designer.where.dest.empty',
+        'Add end point'
       );
-      destText.setAttribute('data-i18n', round ? 'designer.where.dest.emptyRoundTrip' : 'designer.where.dest.empty');
+      destText.setAttribute('data-i18n', 'designer.where.dest.empty');
+    } else if (round) {
+      // Keep filled label as-is; only empty placeholder differs when round.
+      // (Filled destination text shows the actual place name.)
     }
   }
   var destPill = canvasEl.querySelector('#td-pill-dest');
@@ -928,6 +935,51 @@ globalThis.tdWireLocationPills = function tdWireLocationPills(canvasEl) {
         if (typeof tdOpenLocationPicker === 'function') tdOpenLocationPicker(canvasEl, 'destination');
       }
     });
+  }
+
+  // Trip shape (one-way / round-trip): shown only when a destination exists.
+  var _applyRouteShape = function _applyRouteShape(isRound) {
+    var st = tdGetState();
+    if (!st) return;
+    var hasDest = !!(st.destination || typeof st.destinationLat === 'number');
+    if (!hasDest) {
+      st.roundTrip = false;
+    } else {
+      st.roundTrip = !!isRound;
+    }
+    if (typeof tdInvalidateInlineRoute === 'function') {
+      try { tdInvalidateInlineRoute(canvasEl); } catch (_) {}
+    }
+    if (typeof tdSyncRouteShapeUi === 'function') {
+      try { tdSyncRouteShapeUi(canvasEl, st); } catch (_) {}
+    }
+    if (typeof tdRefreshRouteDistance === 'function') {
+      try { tdRefreshRouteDistance(canvasEl, st); } catch (_) {}
+    }
+    if (typeof tdRefreshRouteActions === 'function') {
+      try { tdRefreshRouteActions(canvasEl, st); } catch (_) {}
+    }
+    if (typeof tdRefreshCompletion === 'function') {
+      try { tdRefreshCompletion(canvasEl, st); } catch (_) {}
+    }
+    if (typeof tdScheduleInspectorRefresh === 'function') {
+      try { tdScheduleInspectorRefresh(canvasEl); } catch (_) {}
+    }
+    // Update section peek (Where) to reflect round-trip indicator.
+    if (typeof tdRefreshSectionPeeks === 'function') {
+      try { tdRefreshSectionPeeks(canvasEl, st); } catch (_) {}
+    }
+    if (typeof tdSaveDraft === 'function') {
+      try { tdSaveDraft(st, 'roundTrip', st.roundTrip); } catch (_) {}
+    }
+  };
+  var shapeOne = canvasEl.querySelector('#td-route-shape-oneway');
+  var shapeRt = canvasEl.querySelector('#td-route-shape-roundtrip');
+  if (shapeOne) {
+    shapeOne.addEventListener('click', function () { _applyRouteShape(false); });
+  }
+  if (shapeRt) {
+    shapeRt.addEventListener('click', function () { _applyRouteShape(true); });
   }
 
   // Render initial state from any pre-populated values.
