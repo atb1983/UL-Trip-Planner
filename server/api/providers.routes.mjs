@@ -362,33 +362,54 @@ export function createProvidersRouter({
   }
 
   async function _garminExchangeToken(personalKey) {
-    const upstream = await externalFetch(
-      'https://personal.connectapi.garmin.com/personalapitoken-service/personal-api/personal-api-key/token',
+    const attempts = [
       {
-        method: 'POST',
+        url: 'https://personal.connectapi.garmin.com/personalapitoken-service/personal-api/personal-api-key/token',
         headers: { Authorization: 'ApiKey ' + personalKey },
-        timeoutMs: 15000,
-        maxBytes: 512 * 1024,
-        retries: 0,
-      }
-    );
-    let token = '';
-    try {
-      const data = upstream.json();
-      if (typeof data === 'string') token = data.trim();
-      else if (data && typeof data === 'object') {
-        token = String(data.access_token || data.accessToken || data.token || data.bearerToken || data.personalApiToken || '').trim();
-      }
-    } catch (_) {
-      token = '';
-    }
-    if (!token) {
+      },
+      {
+        url: 'https://apis.garmin.com/personalapitoken-service/personal-api/personal-api-key/token',
+        headers: { Authorization: 'ApiKey ' + personalKey },
+      },
+    ];
+    let lastError = null;
+    for (const attempt of attempts) {
       try {
-        const txt = String(upstream.text() || '').trim();
-        if (txt && txt.length < 4096) token = txt.replace(/^"|"$/g, '').trim();
-      } catch (_) {}
+        const upstream = await externalFetch(attempt.url, {
+          method: 'POST',
+          headers: attempt.headers,
+          timeoutMs: 15000,
+          maxBytes: 512 * 1024,
+          retries: 0,
+        });
+        let token = '';
+        try {
+          const data = upstream.json();
+          if (typeof data === 'string') token = data.trim();
+          else if (data && typeof data === 'object') {
+            token = String(
+              data.access_token || data.accessToken || data.token || data.bearerToken || data.personalApiToken || data.oauth_token || ''
+            ).trim();
+          }
+        } catch (_) {
+          token = '';
+        }
+        if (!token) {
+          try {
+            const txt = String(upstream.text() || '').trim();
+            if (txt && txt.length < 4096) token = txt.replace(/^"|"$/g, '').trim();
+          } catch (_) {}
+        }
+        if (token) return token;
+      } catch (error) {
+        lastError = error;
+        if (!(error && error.code === 'HTTP_ERROR' && [404, 405].includes(error.status))) {
+          throw error;
+        }
+      }
     }
-    return token;
+    if (lastError) throw lastError;
+    return '';
   }
 
   router.post('/garmin/verify', ensureAuthenticated, rateLimit, async (req, res) => {
@@ -401,6 +422,28 @@ export function createProvidersRouter({
     }
     try {
       const token = await _garminExchangeToken(parsed.data.key);
+      if (!token) {
+        // Token exchange did not yield a bearer token; fall back to a lightweight
+        // activity probe in case the key works for direct access in this environment.
+        try {
+          const probe = await externalFetch(
+            'https://personal.connectapi.garmin.com/activitylist-service/activities/search/activities?start=0&limit=1',
+            {
+              method: 'GET',
+              headers: { Authorization: 'ApiKey ' + parsed.data.key, Accept: 'application/json' },
+              timeoutMs: 15000,
+              maxBytes: 512 * 1024,
+              retries: 0,
+            }
+          );
+          return res.json({ valid: !!probe });
+        } catch (probeError) {
+          if (probeError && probeError.code === 'HTTP_ERROR' && [400, 401, 403].includes(probeError.status)) {
+            return res.status(200).json({ valid: false, code: 'PROVIDER_AUTH_FAILED' });
+          }
+          throw probeError;
+        }
+      }
       return res.json({ valid: !!token });
     } catch (error) {
       if (error && error.code === 'HTTP_ERROR' && [400, 401, 403].includes(error.status)) {
