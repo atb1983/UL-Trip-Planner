@@ -187,6 +187,69 @@ function _tripLocations(state) {
 }
 
 /**
+ * Do two payloads describe the SAME stored forecast?
+ *
+ * Same ~½ km cell (3 decimals) is the same device copy; a farther pair also
+ * counts as one when the trip envelope's own haversine says they are within
+ * 50 km, because the envelope clusters weather at that distance. One rule,
+ * shared by the target collector and the cache-all run, so the card and the
+ * fetch can never disagree about how many entries a trip needs.
+ */
+function _sameCell(a, b) {
+  if (!a || !b) return false;
+  var al = (typeof a.lat === 'number') ? a.lat : NaN;
+  var ao = (typeof a.lon === 'number') ? a.lon : NaN;
+  var bl = (typeof b.lat === 'number') ? b.lat : NaN;
+  var bo = (typeof b.lon === 'number') ? b.lon : NaN;
+  if (!isFinite(al) || !isFinite(ao) || !isFinite(bl) || !isFinite(bo)) return false;
+  if (al.toFixed(3) === bl.toFixed(3) && ao.toFixed(3) === bo.toFixed(3)) return true;
+  if (typeof tdTripEnvelopeHaversineKm === 'function') {
+    try { return tdTripEnvelopeHaversineKm(al, ao, bl, bo) <= 50; } catch (_) {}
+  }
+  return false;
+}
+
+/**
+ * Every place the trip needs a forecast for: named points first, then the
+ * route envelope's clusters, then the resolved forecast location — deduped by
+ * `_sameCell`. The forecast row, the summary other surfaces read, and the
+ * one-press cache all resolve their targets HERE, so "2/3 cached" and "cache
+ * everything" can never describe different sets.
+ *
+ * MODULE scope on purpose. This used to live inside `tdCacheEverything` while
+ * the forecast summary and the card's render called it from here: every render
+ * threw ReferenceError, the mount/refresh callers swallow that, and the card
+ * stayed on its "—" placeholder with `data-level="unknown"` (user report:
+ * "the offline feature is not working").
+ */
+function _collectForecastTargets(st) {
+  var out = [];
+  var seen = [];
+  function add(p) {
+    if (!p || !_payloadHasCoords(p)) return;
+    for (var i = 0; i < seen.length; i++) { if (_sameCell(seen[i], p)) return; }
+    seen.push(p);
+    out.push(p);
+  }
+  var base = _tripLocations(st) || [];
+  for (var i = 0; i < base.length; i++) add(base[i]);
+  try {
+    if (typeof tdTripEnvelopeSamples === 'function' && typeof tdTripEnvelopeClusters === 'function') {
+      var samples = tdTripEnvelopeSamples(st) || [];
+      var clusters = samples.length ? (tdTripEnvelopeClusters(samples) || []) : [];
+      for (var c = 0; c < clusters.length; c++) {
+        var cl = clusters[c];
+        if (cl && typeof cl.lat === 'number' && typeof cl.lon === 'number') add({ lat: cl.lat, lon: cl.lon });
+      }
+    }
+  } catch (_) {}
+  try {
+    if (typeof tdResolveForecastLocation === 'function') add(tdResolveForecastLocation(st));
+  } catch (_) {}
+  return out;
+}
+
+/**
  * The device copy of a place's forecast, whichever method wrote it.
  *
  * The designer fetches `getWeatherForecast` (the one call carrying both
@@ -703,6 +766,91 @@ function _renderJobStatus(canvasEl) {
   } catch (_) {}
 }
 
+/* ── Last-cache signature (per draft) ───────────────────────────────
+   "Trip changed since last cache" has to survive a reload, so a successful
+   cache run records a signature of the inputs it covered. LOCAL-ONLY derived
+   state (no user content): one JSON map of draftKey → signature under ONE key.
+   The draft key comes from tdDraftKey() — the designer's single key seam — so
+   two trips never invalidate each other.
+
+   A MISSING entry means "no cache run recorded yet", never "stale": a trip
+   that was never cached must not be accused of being out of date; its forecast
+   row already says "Not saved yet". */
+var OFFLINE_CACHE_SIG_KEY = 'td_offline_cache_sig';
+
+/** Which draft this canvas belongs to (the trip-scoped bucket for signatures). */
+function _offlineDraftBucket(canvasEl) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.tdDraftKey === 'function') {
+      var k = window.tdDraftKey();
+      if (k) return String(k);
+    }
+  } catch (_) { /* fall through to the canvas/default bucket */ }
+  try {
+    if (canvasEl && canvasEl.__tdDraftKey) return String(canvasEl.__tdDraftKey);
+  } catch (_) { /* fall through */ }
+  return 'td_shell_designer_draft';
+}
+
+function _readOfflineSigMap() {
+  try {
+    if (typeof localStorage === 'undefined' || !localStorage) return {};
+    var raw = localStorage.getItem(OFFLINE_CACHE_SIG_KEY);
+    var parsed = raw ? JSON.parse(raw) : null;
+    return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+  } catch (_) { return {}; }
+}
+
+/**
+ * What a cache run covers, as a stable string: every forecast target cell in
+ * trip order, the applied route id, the trip window, and the map area. Order is
+ * part of the signature on purpose — reordering a multi-stop trip needs a fresh
+ * cache even when the set of places is unchanged.
+ *
+ * Answers '' when there is no trip to describe, so an empty canvas can neither
+ * be recorded as cached nor reported stale.
+ */
+function _offlineCacheSignature(st, canvasEl) {
+  if (!st || typeof st !== 'object') return '';
+  var parts = [];
+  var targets = _collectForecastTargets(st) || [];
+  for (var i = 0; i < targets.length; i++) {
+    parts.push(Number(targets[i].lat).toFixed(3) + ',' + Number(targets[i].lon).toFixed(3));
+  }
+  if (st.routeId !== null && st.routeId !== undefined && st.routeId !== '') {
+    parts.push('r:' + String(st.routeId));
+  }
+  parts.push('d:' + String(st.startDate || ''));
+  parts.push('n:' + String(typeof st.durationDays === 'number' ? st.durationDays : ''));
+  try {
+    var bbox = (typeof tdTripCacheBbox === 'function') ? tdTripCacheBbox(canvasEl) : null;
+    if (bbox) parts.push('b:' + _bboxKey(bbox));
+  } catch (_) { /* the area is one input among several */ }
+  return parts.join('|');
+}
+
+/** True when this trip's cached inputs no longer match its current ones. */
+function _offlineCacheStale(canvasEl, st) {
+  var sig = _offlineCacheSignature(st || _canvasTripState(canvasEl), canvasEl);
+  if (!sig) return false;
+  var map = _readOfflineSigMap();
+  var stored = map[_offlineDraftBucket(canvasEl)];
+  return !!stored && stored !== sig;
+}
+
+/** Record the current inputs as cached (called by every successful cache run). */
+function _markOfflineCacheCurrent(canvasEl, st) {
+  var sig = _offlineCacheSignature(st || _canvasTripState(canvasEl), canvasEl);
+  if (!sig) return;
+  var map = _readOfflineSigMap();
+  map[_offlineDraftBucket(canvasEl)] = sig;
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage) {
+      localStorage.setItem(OFFLINE_CACHE_SIG_KEY, JSON.stringify(map));
+    }
+  } catch (_) { /* storage unavailable — staleness is simply not remembered */ }
+}
+
 globalThis.tdOfflineCacheSignature = function tdOfflineCacheSignature(st, canvasEl) {
   return _offlineCacheSignature(st || _canvasTripState(canvasEl), canvasEl);
 };
@@ -723,47 +871,6 @@ globalThis.tdCacheEverything = function tdCacheEverything(canvasEl, opts) {
   var card = canvasEl.querySelector('#td-canvas-offline');
   var btn = (opts.manageButton === false || !card) ? null : card.querySelector('#td-off-cache-all');
   var state = _canvasTripState(canvasEl);
-
-  function _sameCell(a, b) {
-    if (!a || !b) return false;
-    var al = (typeof a.lat === 'number') ? a.lat : NaN;
-    var ao = (typeof a.lon === 'number') ? a.lon : NaN;
-    var bl = (typeof b.lat === 'number') ? b.lat : NaN;
-    var bo = (typeof b.lon === 'number') ? b.lon : NaN;
-    if (!isFinite(al) || !isFinite(ao) || !isFinite(bl) || !isFinite(bo)) return false;
-    if (al.toFixed(3) === bl.toFixed(3) && ao.toFixed(3) === bo.toFixed(3)) return true;
-    if (typeof tdTripEnvelopeHaversineKm === 'function') {
-      try { return tdTripEnvelopeHaversineKm(al, ao, bl, bo) <= 50; } catch (_) {}
-    }
-    return false;
-  }
-
-  function _collectForecastTargets(st) {
-    var out = [];
-    var seen = [];
-    function add(p) {
-      if (!p || !_payloadHasCoords(p)) return;
-      for (var i = 0; i < seen.length; i++) { if (_sameCell(seen[i], p)) return; }
-      seen.push(p);
-      out.push(p);
-    }
-    var base = _tripLocations(st) || [];
-    for (var i = 0; i < base.length; i++) add(base[i]);
-    try {
-      if (typeof tdTripEnvelopeSamples === 'function' && typeof tdTripEnvelopeClusters === 'function') {
-        var samples = tdTripEnvelopeSamples(st) || [];
-        var clusters = samples.length ? (tdTripEnvelopeClusters(samples) || []) : [];
-        for (var c = 0; c < clusters.length; c++) {
-          var cl = clusters[c];
-          if (cl && typeof cl.lat === 'number' && typeof cl.lon === 'number') add({ lat: cl.lat, lon: cl.lon });
-        }
-      }
-    } catch (_) {}
-    try {
-      if (typeof tdResolveForecastLocation === 'function') add(tdResolveForecastLocation(st));
-    } catch (_) {}
-    return out;
-  }
 
   var locations = _collectForecastTargets(state);
   var idleLabel = btn ? String(btn.textContent || '') : '';
@@ -855,6 +962,12 @@ globalThis.tdCacheEverything = function tdCacheEverything(canvasEl, opts) {
     return { stored: ok, failed: fcFailed, mapStarted: mapStarted, mapDeferredMetered: mapDeferredMetered, total: totalForecasts, totalLocations: locations.length, mapWasAvailable: !mapBtnHidden };
   }).then(function (result) {
     if (opts.manageButton !== false) setBusy(false);
+    // A run that stored something makes the trip's cached inputs CURRENT, so
+    // the card stops asking to re-cache until the route/window/area changes
+    // again. A run that stored nothing must not claim the old cache is current.
+    if ((result.stored || 0) > 0 || result.mapStarted) {
+      try { _markOfflineCacheCurrent(canvasEl, state); } catch (_) {}
+    }
     try { tdRenderOfflineReadiness(canvasEl, state); } catch (_) {}
     try { tdRefreshCacheReadiness(canvasEl); } catch (_) {}
     try {

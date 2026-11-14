@@ -1,0 +1,105 @@
+'use strict';
+
+/**
+ * The Offline & freshness card's P0 contract: it paints, and its "trip changed
+ * since last cache" marker survives a trip edit.
+ *
+ * Why this file exists: `_collectForecastTargets` was left inside
+ * `tdCacheEverything` while the forecast summary and the card's render called it
+ * at module scope. Every render threw `ReferenceError`, both call sites
+ * (`tdRefreshCacheReadiness` in map.mjs, the mount in mount.mjs) swallow that,
+ * and the card sat on its "—" / `data-level="unknown"` placeholder with no
+ * error on screen (user report: "the offline feature is not working"). The
+ * owning suite (src/views/TripDesignerView.tests.js) crashes in an unrelated
+ * group before reaching its offline behaviour checks, so the render path is
+ * pinned here against the module's own seams.
+ *
+ * The stub DOM only answers `querySelector`; every measurement seam the card
+ * reads (store entry, tile coverage) is treated as absent/empty, which is a
+ * legal state for it — the point under test is that it still PAINTS.
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+function stubEl() {
+  return {
+    _kids: {},
+    attrs: {},
+    textContent: '',
+    hidden: false,
+    className: '',
+    classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } },
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
+    removeAttribute(k) { delete this.attrs[k]; },
+    addEventListener() {},
+    querySelectorAll() { return []; },
+    closest() { return null; },
+    querySelector(sel) { return (this._kids[sel] || (this._kids[sel] = stubEl())); }
+  };
+}
+
+/** A browser-shaped global: one canvas with the card's root, an empty store. */
+function installBrowser() {
+  const map = new Map();
+  const storage = {
+    getItem(k) { return map.has(k) ? map.get(k) : null; },
+    setItem(k, v) { map.set(k, String(v)); },
+    removeItem(k) { map.delete(k); },
+    key(i) { return Array.from(map.keys())[i] ?? null; },
+    get length() { return map.size; }
+  };
+  globalThis.localStorage = storage;
+  globalThis.window = { localStorage: storage, AppCache: { peek: () => null } };
+  const card = stubEl();
+  const canvas = { querySelector: (sel) => (sel === '#td-canvas-offline' ? card : null) };
+  return { card, canvas, map };
+}
+
+const LOCATION = (s) => (s && typeof s.lat === 'number' ? { lat: s.lat, lon: s.lon, name: 'P' } : null);
+const TRIP_A = { origin: 'A', destination: 'B', lat: 40.4, lon: -3.7, startDate: '2026-11-20', durationDays: 2 };
+const TRIP_B = { origin: 'A', destination: 'C', lat: 41.9, lon: -4.5, startDate: '2026-11-20', durationDays: 2 };
+
+test('the card paints measured state instead of staying on its placeholder', async () => {
+  const { card, canvas } = installBrowser();
+  await import('./offline.mjs');
+  globalThis.tdResolveForecastLocation = LOCATION;
+
+  globalThis.tdRenderOfflineReadiness(canvas, TRIP_A);
+
+  const verdict = card.querySelector('[data-bind="td-off-verdict"]');
+  const forecast = card.querySelector('[data-bind="td-off-forecast-state"]');
+  const lead = card.querySelector('[data-bind="td-off-lead"]');
+  assert.notEqual(verdict.getAttribute('data-level'), 'unknown',
+    'the verdict is a measured level, not the markup placeholder');
+  assert.notEqual(verdict.textContent, '—', 'the verdict badge has real copy');
+  assert.equal(forecast.getAttribute('data-state'), 'none',
+    'the forecast row reports the measured (empty) store state');
+  assert.ok(lead.textContent.length > 0, 'the verdict lead is painted');
+  assert.equal(card.hidden, false, 'offline support on → the card is shown');
+});
+
+test('a changed trip reads stale only after a cache run recorded its inputs', async () => {
+  const { card, canvas, map } = installBrowser();
+  await import('./offline.mjs');
+  globalThis.tdResolveForecastLocation = LOCATION;
+  const lead = card.querySelector('[data-bind="td-off-lead"]');
+
+  assert.ok(globalThis.tdOfflineCacheSignature(TRIP_A).length > 0,
+    'the signature seam is defined and describes the trip');
+  globalThis.tdRenderOfflineReadiness(canvas, TRIP_B);
+  assert.doesNotMatch(lead.textContent, /Trip changed since last cache/,
+    'a trip that was never cached is not accused of being stale');
+
+  globalThis.tdMarkOfflineCacheCurrent(canvas, TRIP_A);
+  assert.ok(map.get('td_offline_cache_sig'), 'the signature is persisted for the draft');
+
+  globalThis.tdRenderOfflineReadiness(canvas, TRIP_B);
+  assert.match(lead.textContent, /Trip changed since last cache/,
+    'changing the trip after caching asks for a re-cache');
+
+  globalThis.tdRenderOfflineReadiness(canvas, TRIP_A);
+  assert.doesNotMatch(lead.textContent, /Trip changed since last cache/,
+    'returning to the cached inputs clears the warning');
+});

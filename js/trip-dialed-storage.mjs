@@ -221,6 +221,10 @@
     // so a fresh plan can preselect it — which is exactly why an account
     // boundary must not hand the next reader the previous user's activity.
     'td_designer_activity_selection',
+    // the Trip Designer's last-cache signature (owner: js/views/trip-designer/
+    // offline.mjs): derived per draft, but a leftover entry from a previous
+    // account would accuse the NEXT account's never-cached trip of being stale.
+    'td_offline_cache_sig',
     // the user's own resupply plan: which waypoints they tagged as restock
     // points (js/waypoint-checkins.mjs owns the key). It is the input to the
     // resupply plan every surface reads, so leaving it behind would hand the
