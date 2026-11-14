@@ -1887,7 +1887,7 @@
         statusTitle = 'Extension disabled — enable the plugin to configure this key';
         statusCls = 'is-locked';
       }
-      return '<article class="' + cardCls + '" data-api-overview-card="' + info.keyName + '" data-api-overview-configure="' + info.keyName + '"' + (cardState.enabled ? ' role="button" tabindex="0"' : ' aria-disabled="true"') + '>'
+      var cardHtml = '<article class="' + cardCls + '" data-api-overview-card="' + info.keyName + '" data-api-overview-configure="' + info.keyName + '"' + (cardState.enabled ? ' role="button" tabindex="0"' : ' aria-disabled="true"') + '>'
         + '<div class="pref-api-overview-identity">'
         + '<span class="pref-api-overview-icon" aria-hidden="true">' + info.icon + '</span>'
         + '<span class="pref-api-overview-copy"><strong>' + info.displayName + proBadge + '</strong><small>' + (info.usedBy || 'App services') + '</small></span>'
@@ -1895,6 +1895,40 @@
         + '<span class="pref-api-overview-status ' + statusCls + '" data-api-overview-status="' + info.keyName + '" title="' + statusTitle + '" aria-label="' + statusTitle + '" aria-hidden="true">' + statusText + '</span>'
         + '<span class="pref-chevron" aria-hidden="true"></span>'
         + '</article>';
+
+      if (info.keyName === 'garmin' && configured && cardState.enabled) {
+        var syncState = { syncing: false, syncedAt: 0, count: 0 };
+        try {
+          if (typeof window !== 'undefined' && typeof window.globalGetGarminSyncState === 'function') {
+            syncState = window.globalGetGarminSyncState() || syncState;
+          } else if (typeof window !== 'undefined' && window.localStorage) {
+            var raw = window.localStorage.getItem('td_calendar_garmin');
+            var parsed = raw ? JSON.parse(raw) : null;
+            if (parsed && typeof parsed === 'object') {
+              syncState.syncedAt = Number(parsed.syncedAt) || 0;
+              syncState.count = Array.isArray(parsed.activities) ? parsed.activities.length : 0;
+            }
+          }
+        } catch (_) {}
+        var when = '';
+        if (syncState.syncedAt) {
+          try { when = new Date(syncState.syncedAt).toLocaleString(); } catch (_) { when = ''; }
+        }
+        var statusLine = syncState.syncing
+          ? 'Syncing Garmin activities in background…'
+          : (syncState.syncedAt
+            ? ('Last synced ' + when + ' · ' + syncState.count + ' activities')
+            : 'Ready to sync Garmin activities with your calendar and trip history.');
+        cardHtml += '<div class="pref-api-garmin-sync" data-garmin-sync-block>'
+          + '<div class="pref-api-garmin-sync-copy">'
+          +   '<div class="pref-api-garmin-sync-title">Garmin background sync</div>'
+          +   '<div class="pref-api-garmin-sync-status" data-garmin-sync-status>' + statusLine + '</div>'
+          + '</div>'
+          + '<button type="button" class="pref-btn pref-btn-secondary pref-btn-sm" data-garmin-sync-now>Sync now</button>'
+          + '</div>';
+      }
+
+      return cardHtml;
     }).join('')}
           </div>
         </div>
@@ -3457,6 +3491,39 @@
           }
         });
       }
+    });
+
+    root.querySelectorAll('[data-garmin-sync-now]').forEach(function (btn) {
+      btn.addEventListener('click', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (btn.disabled) return;
+        var block = btn.closest('[data-garmin-sync-block]');
+        var statusEl = block ? block.querySelector('[data-garmin-sync-status]') : null;
+        var setStatus = function (text) { if (statusEl) statusEl.textContent = text; };
+        btn.disabled = true;
+        setStatus('Syncing Garmin activities in background…');
+        var run = (typeof window !== 'undefined' && typeof window.globalSyncGarminActivities === 'function')
+          ? window.globalSyncGarminActivities({ auto: false })
+          : Promise.resolve({ ok: false });
+        Promise.resolve(run).then(function (result) {
+          var st = (typeof window !== 'undefined' && typeof window.globalGetGarminSyncState === 'function')
+            ? (window.globalGetGarminSyncState() || {}) : {};
+          if (result && result.ok) {
+            var when = st.syncedAt ? new Date(st.syncedAt).toLocaleString() : '';
+            setStatus('Last synced ' + (when || 'just now') + ' · ' + (st.count || 0) + ' activities');
+          } else {
+            var whenFail = st.syncedAt ? new Date(st.syncedAt).toLocaleString() : '';
+            setStatus(st.syncedAt
+              ? ('Sync failed · Last synced ' + whenFail + ' · ' + (st.count || 0) + ' activities')
+              : 'Sync failed. Check your Garmin key and connection.');
+          }
+        }).catch(function () {
+          setStatus('Sync failed. Check your Garmin key and connection.');
+        }).finally(function () {
+          btn.disabled = false;
+        });
+      });
     });
 
     // Open-inspector rows — the whole tile opens the right panel for Font
@@ -7773,6 +7840,33 @@
           font-size: 9px;
           text-overflow: ellipsis;
           white-space: nowrap;
+        }
+        .pref-api-garmin-sync {
+          grid-column: 1 / -1;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 10px 12px;
+          border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 18%, rgba(255,255,255,0.08));
+          border-radius: var(--radius, 12px);
+          background: rgba(6,182,212,0.04);
+        }
+        .pref-api-garmin-sync-copy { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+        .pref-api-garmin-sync-title {
+          font-size: 12px;
+          font-weight: 700;
+          color: var(--text-primary, #f8fafc);
+        }
+        .pref-api-garmin-sync-status {
+          font-size: 11px;
+          color: var(--text-secondary, #94a3b8);
+          line-height: 1.4;
+        }
+        .pref-api-garmin-sync [data-garmin-sync-now] { flex: 0 0 auto; white-space: nowrap; }
+        @media (max-width: 640px) {
+          .pref-api-garmin-sync { flex-direction: column; align-items: stretch; }
+          .pref-api-garmin-sync [data-garmin-sync-now] { width: 100%; }
         }
         .pref-api-overview-status {
           display: inline-flex;
