@@ -1484,6 +1484,30 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
       } catch (_) { isCalculatedRoute = false; }
       var calcItem = statusEl.querySelector('.td-route-status-item.is-calc');
       if (calcItem) calcItem.hidden = !isCalculatedRoute;
+      // The estimate marker states the ONE thing the number cannot: this
+      // row's distance is a straight line between the points, not a routed
+      // measurement (user request). It reads the shared provenance seam, so
+      // it can never disagree with the Calculated marker — both come from
+      // routeStatsSource(), which also answers 'measured' for an imported
+      // track (neither badge, because a track is neither routed nor an
+      // estimate).
+      var estItem = statusEl.querySelector('.td-route-status-item.is-est');
+      if (estItem) {
+        var isEstimatedRoute = !isCalculatedRoute;
+        try {
+          if (_srcRU && typeof _srcRU.routeStatsSource === 'function') {
+            isEstimatedRoute = _srcRU.routeStatsSource(route) === 'estimated';
+          }
+        } catch (_) { isEstimatedRoute = !isCalculatedRoute; }
+        estItem.hidden = !isEstimatedRoute;
+      }
+      // Saved is the library's own fact: an inline route has no id until the
+      // explicit Save action copies it into the collection (`saved.id` lands
+      // on the applied route), so the marker follows the id, never the button.
+      var savedItem = statusEl.querySelector('.td-route-status-item.is-saved');
+      if (savedItem) {
+        savedItem.hidden = !(route && route.id != null && String(route.id).trim());
+      }
       statusEl.hidden = false;
       // The cache chips are painted AFTER the shared control's own read, from
       // the real measured state (see tdSyncRouteCacheChips) — never from the
@@ -1999,6 +2023,11 @@ globalThis.tdSaveCalculatedRoute = function tdSaveCalculatedRoute(canvasEl, rout
       : 'Saved to Routes';
     window.globalShowToast(saved.name ? savedMsg + ' · ' + saved.name : savedMsg, 'success');
   }
+  // Repaint the applied-route row from the LIBRARY copy: the Save action
+  // itself disappears (canSave needs an id-less route), so without this the
+  // only survivor of the save was the toast — the row still looked unsaved
+  // (user request: the row must show the route is now saved).
+  if (typeof tdRefreshRouteDetailsCard === 'function') tdRefreshRouteDetailsCard(canvasEl, saved);
   if (typeof tdRefreshCanvasMapPreview === 'function') tdRefreshCanvasMapPreview(canvasEl, state);
   if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
 };

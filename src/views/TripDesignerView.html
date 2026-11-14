@@ -10202,6 +10202,17 @@
     color: var(--td-warning, #f59e0b);
     background: color-mix(in srgb, var(--td-warning, #f59e0b) 12%, transparent);
   }
+  /* Distance is a straight-line estimate (no routed line) — a caveat about
+     the number beside it, so it wears the advisory colour, not success. */
+  .td-route-status-item.is-est {
+    color: var(--td-warning, #f59e0b);
+    background: color-mix(in srgb, var(--td-warning, #f59e0b) 12%, transparent);
+  }
+  /* The route now lives in the Routes library (Save to Routes completed). */
+  .td-route-status-item.is-saved {
+    color: var(--td-success, #10b981);
+    background: color-mix(in srgb, var(--td-success, #10b981) 12%, transparent);
+  }
   .td-route-status-item[hidden] {
     display: none;
   }
@@ -10846,6 +10857,9 @@
     // the Saved Routes row uses for the same fact.
     'designer.route.calcLabel': { en: 'Calculated', es: 'Calculada' },
     'designer.route.calcTitle': { en: 'Route calculated', es: 'Ruta calculada' },
+    'designer.route.estimatedTitle': { en: 'No routed line — distance is a straight-line estimate', es: 'Sin ruta calculada: la distancia es una estimación en línea recta' },
+    'designer.route.savedLabel': { en: 'Saved', es: 'Guardada' },
+    'designer.route.savedTitle': { en: 'Saved to Routes', es: 'Guardada en Rutas' },
     // ── Collapsed-section quick peek ─────────────────────────────
     // Shown in each section header while collapsed so the user can see
     // the selected values without expanding (empty = muted "Not set").

@@ -16351,12 +16351,18 @@ async function runTests() {
   // elevation (the Details pills' own values) rather than the retired
   // "distance & elevation estimated" caveat.
   await tester.group('applied chip: painted offline-map control + canonical distance/ascent', async (t) => {
+    const stateSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'state.mjs'), 'utf8');
     t.assert(/id="td-route-detail-distance"/.test(mjsSrc),
       'the applied chip declares the canonical distance stat');
     t.assert(!/td-route-detail-est/.test(mjsSrc) && !/td-route-est/.test(htmlSrc),
       'the old estimated distance/elevation marker is gone');
     t.assert(/function tdRefreshRouteDetailsCard[\s\S]*?_tdRouteCacheAction\(canvasEl\)[\s\S]*?refresh\(true\)/.test(mjsSrc),
       'applying a route refreshes the shared offline-map control');
+    t.assert(/function tdSaveCalculatedRoute[\s\S]*?tdRefreshRouteDetailsCard\(canvasEl, saved\)/.test(mjsSrc),
+      'saving a route repaints the applied-route row (the Saved marker lands immediately)');
+    t.assert(/td-route-status-item is-est/.test(stateSrc)
+      && /td-route-status-item is-saved/.test(stateSrc),
+      'the applied-route row declares estimate + saved markers');
 
     const sb = buildSandbox();
     runDesigner(sb);
@@ -16399,6 +16405,14 @@ async function runTests() {
       'the row states the canonical ascent (got "' + (asc && asc.textContent) + '")');
     t.assert(!calc || calc.hidden === true,
       'a route with no calculated line does not show the Calculated badge');
+    const est = sb.canvas.querySelector('#td-route-detail-status .td-route-status-item.is-est')
+      || sb.canvas.querySelector('.td-route-status-item.is-est');
+    t.assert(est && est.hidden === false,
+      'a route with no calculated line states its distance is a straight-line estimate');
+    const savedBadge = sb.canvas.querySelector('#td-route-detail-status .td-route-status-item.is-saved')
+      || sb.canvas.querySelector('.td-route-status-item.is-saved');
+    t.assert(!savedBadge || savedBadge.hidden === true,
+      'an inline (not yet saved) route shows no Saved marker');
 
     sb.sandbox.tdApplyRoute(sb.canvas, Object.assign({}, manual, {
       routeFeature: {
@@ -16415,6 +16429,15 @@ async function runTests() {
       t.assert(calc2.hidden === false,
         'a calculated route shows the Calculated badge');
     }
+    const est2 = sb.canvas.querySelector('.td-route-status-item.is-est');
+    t.assert(!est2 || est2.hidden === true,
+      'a calculated route drops the straight-line estimate marker');
+    // Save to Routes promotes the inline route into the library (route.id now
+    // exists); the row must state that, because the Save action itself hides.
+    sb.sandbox.tdApplyRoute(sb.canvas, Object.assign({}, manual, { id: 'sr-saved' }));
+    const saved2 = sb.canvas.querySelector('.td-route-status-item.is-saved');
+    t.assert(saved2 && saved2.hidden === false,
+      'a library route marks itself as Saved in the applied row');
   });
 
   // Group — Gate-hint auto-dismiss: the '👇 Start here' overlay above the
