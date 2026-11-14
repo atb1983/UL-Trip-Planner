@@ -86,7 +86,8 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
     + '.sky-widget-navbtn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
     + '.sky-widget-day{font-size:9.5px;font-weight:700;color:var(--text-secondary,#94a3b8);white-space:nowrap;padding:0 5px;font-family:Sora,sans-serif}'
     + '.sky-widget-toggle{display:inline-flex;align-items:center;gap:2px;padding:1px;border:1px solid rgba(255,255,255,.09);border-radius:8px;background:rgba(255,255,255,.03)}'
-    + '.sky-widget-viewbtn{padding:0 8px;height:26px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--text-tertiary,#64748b);font:700 9.5px/1 Inter,sans-serif;cursor:pointer}'
+    + '.sky-widget-viewbtn{padding:0 7px;height:26px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--text-tertiary,#64748b);font:700 9.5px/1 Inter,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}'
+    + '.sky-widget-viewbtn .ul-ico-svg{width:14px;height:14px}'
     + '.sky-widget-viewbtn:hover{background:rgba(255,255,255,.08);color:var(--text-primary,#f8fafc)}'
     + '.sky-widget-viewbtn.active{background:rgba(6,182,212,.16);border-color:rgba(6,182,212,.4);color:var(--accent,#06b6d4)}'
     + '.sky-widget-viewbtn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
@@ -474,12 +475,21 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
     var a = _starAlpha(sky);
     return a >= 0.65 ? 'Excellent' : a >= 0.4 ? 'Good' : a >= 0.15 ? 'Fair' : 'Hidden';
   }
+  function _buildWidgetViewToggle(view) {
+    var curveSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19V5"></path><path d="M4 19h16"></path><path d="M7 15l3-3 3 2 5-6"></path></svg>';
+    var cardsSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="8" height="8" rx="1.5"></rect><rect x="13" y="3" width="8" height="8" rx="1.5"></rect><rect x="3" y="13" width="8" height="8" rx="1.5"></rect><rect x="13" y="13" width="8" height="8" rx="1.5"></rect></svg>';
+    return '<div class="sky-widget-toggle" role="group" aria-label="Skyline view">'
+      + '<button type="button" class="sky-widget-viewbtn' + (view === 'curve' ? ' active' : '') + '" data-sky-wview="curve" aria-pressed="' + (view === 'curve') + '" aria-label="Curve view" title="Curve">' + curveSvg + '</button>'
+      + '<button type="button" class="sky-widget-viewbtn' + (view === 'cards' ? ' active' : '') + '" data-sky-wview="cards" aria-pressed="' + (view === 'cards') + '" aria-label="Cards view" title="Cards">' + cardsSvg + '</button>'
+      + '</div>';
+  }
+
+  function _buildWidgetDaylightChip(sky) {
+    return '<span class="sky-daylight-chip"><span aria-hidden="true">' + ((window.UL_ICONS&&window.UL_ICONS.svgSun)||'<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>') + '</span> ' + _esc(sky.daylightHrs) + '</span>';
+  }
+
   function _buildWidgetBar(sky, view) {
-    return '<div class="sky-widget-bar">'
-      + '<div class="sky-widget-toggle" role="group" aria-label="Skyline view">'
-      + '<button type="button" class="sky-widget-viewbtn' + (view === 'curve' ? ' active' : '') + '" data-sky-wview="curve" aria-pressed="' + (view === 'curve') + '">Curve</button>'
-      + '<button type="button" class="sky-widget-viewbtn' + (view === 'cards' ? ' active' : '') + '" data-sky-wview="cards" aria-pressed="' + (view === 'cards') + '">Cards</button>'
-      + '</div></div>';
+    return '<div class="sky-widget-bar">' + _buildWidgetDaylightChip(sky) + '</div>';
   }
   /** Compact hour deck: 12 two-hour snapshots with sun/moon height, golden
    *  hours flagged, and a real star field on night cards. */
@@ -824,7 +834,7 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
     var isCards = (view === 'cards');
     var h = window.BaseWidget.header(((window.UL_ICONS&&window.UL_ICONS.svgSunrise)||'<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v3"></path><path d="M5.6 6.6l2.1 2.1"></path><path d="M3 13h3"></path><path d="M18 13h3"></path><path d="M16.3 8.7l2.1-2.1"></path><path d="M3 18h18"></path><path d="M7 13a5 5 0 0 1 10 0"></path></svg>'), 'Skyline & Sun Curve', null, {
       i18nKey: 'widget.title.skyline',
-      metaHtml: '<span class="sky-daylight-chip"><span aria-hidden="true">' + ((window.UL_ICONS&&window.UL_ICONS.svgSun)||'<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>') + '</span> ' + _esc(sky.daylightHrs) + '</span>'
+      metaHtml: _buildWidgetViewToggle(view)
     });
     var miniPreview = '<div class="widget-mini-preview sky-mini">' +
       '<span class="sky-mini-ico" aria-hidden="true">' + ((window.UL_ICONS&&window.UL_ICONS.svgSunrise)||"<svg class=\"ul-ico-svg\" viewBox=\"0 0 24 24\" width=\"1em\" height=\"1em\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 3v3\"></path><path d=\"M5.6 6.6l2.1 2.1\"></path><path d=\"M3 13h3\"></path><path d=\"M18 13h3\"></path><path d=\"M16.3 8.7l2.1-2.1\"></path><path d=\"M3 18h18\"></path><path d=\"M7 13a5 5 0 0 1 10 0\"></path></svg>") + '</span>' +
