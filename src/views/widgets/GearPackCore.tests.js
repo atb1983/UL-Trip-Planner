@@ -3926,6 +3926,18 @@ async function runTests() {
     t.assert(!a.api._isBackpackItem({ name: 'Light Gloves', category: 'Clothing', subcategory: 'Clothing>Gloves' }),
       'ordinary gear is untouched by the rule');
 
+    // The Backpack category owns the pack's liner and cover too. Their SUBS say
+    // which role they are even when the name does not ('Trash Bag Liner'), and
+    // the generic 'pack' token must not claim them as carry.
+    t.assert(a.api._layer({ name: 'Trash Bag Liner', category: 'Backpack', subcategory: 'Pack Liner' }).cls === 'liner',
+      'a Pack Liner subcategory is the liner role (not carry)');
+    t.assert(a.api._layer({ name: 'Waterproof Pack Cover', category: 'Backpack', subcategory: 'Waterproof Cover' }).cls === 'cover',
+      'a Waterproof Cover subcategory is the cover role');
+    t.assert(!a.api._isCarryItem({ name: 'Trash Bag Liner', category: 'Backpack', subcategory: 'Pack Liner' }),
+      'a liner does not satisfy the carry requirement');
+    t.assert(!a.api._isCarryItem({ name: 'Waterproof Pack Cover', category: 'Backpack', subcategory: 'Waterproof Cover' }),
+      'nor does a cover');
+
     t.assert(a.api._catOfItem({ name: 'Osprey 40L', category: 'Essentials', subcategory: 'Pack' }) === 'Backpack',
       "_catOfItem routes the pack to its OWN category, not Essentials");
     t.assert(a.api._catOfItem({ name: 'Pack Liner', category: 'Essentials', subcategory: 'Essentials>Pack Liner' }) === 'Backpack',
