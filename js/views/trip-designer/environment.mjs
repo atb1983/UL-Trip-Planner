@@ -527,6 +527,37 @@ globalThis.tdEnvLocForecastMissing = function tdEnvLocForecastMissing(state, key
         _tdEnvAliasNearbyForecast(state, key, params, _shared);
         return false;
       }
+      // Fallback: any whole-trip forecast target/resolved location within reuse
+      // distance (e.g. origin/destination 5 km apart) covers this place.
+      try {
+        if (typeof _tdEnvForecastNearby === 'function') {
+          var _targets = [];
+          try {
+            if (typeof tdTripEnvelopeSamples === 'function' && typeof tdTripEnvelopeClusters === 'function') {
+              var _samples = tdTripEnvelopeSamples(state) || [];
+              var _clusters = _samples.length ? (tdTripEnvelopeClusters(_samples) || []) : [];
+              for (var _ci = 0; _ci < _clusters.length; _ci++) {
+                var _cl = _clusters[_ci];
+                if (_cl && typeof _cl.lat === 'number' && typeof _cl.lon === 'number') _targets.push({ lat: _cl.lat, lon: _cl.lon });
+              }
+            }
+          } catch (_) {}
+          try {
+            if (typeof tdResolveForecastLocation === 'function') {
+              var _res = tdResolveForecastLocation(state);
+              if (_res && typeof _res.lat === 'number') _targets.push(_res);
+            }
+          } catch (_) {}
+          for (var _ti = 0; _ti < _targets.length; _ti++) {
+            var _tp = _targets[_ti];
+            if (!_tp || !_tdEnvForecastNearby(params, _tp, _TD_ENV_FORECAST_REUSE_KM)) continue;
+            if (hasOwn(_tp) || (typeof _tp.lat === 'number' && typeof _tp.lon === 'number' && hasOwn({ lat: _tp.lat, lon: _tp.lon }))) {
+              _tdEnvAliasNearbyForecast(state, key, params, { params: _tp, entry: _tdEnvForecastSourceEntryForParams(_tp) });
+              return false;
+            }
+          }
+        }
+      } catch (_) {}
       return true;
     } catch (_) { return false; }
   }
