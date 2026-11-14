@@ -449,6 +449,11 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
   if (typeof tdRestoreOfflineCardState === 'function') {
     try { tdRestoreOfflineCardState(canvasEl); } catch (_) { /* best-effort */ }
   }
+  // Paint current measured offline/freshness state on mount so the card and
+  // sticky cache hint stay unified from first render.
+  if (typeof tdRenderOfflineReadiness === 'function') {
+    try { tdRenderOfflineReadiness(canvasEl, state); } catch (_) { /* best-effort */ }
+  }
   tdWireWhat(canvasEl);
   tdWireWho(canvasEl);
   tdRenumberSections(canvasEl);
