@@ -139,6 +139,62 @@ export function dailyTargets(input) {
   };
 }
 
+function _mobilityStyle(activity) {
+  const a = String(activity == null ? '' : activity).toLowerCase();
+  if (!a) return 'default';
+  // High-mobility / on-the-move activities: favor no-cook, one-hand, quick carbs,
+  // small/light options. Cycling and running share this need.
+  if (/(run|trail\s*run|jog|cycl|bike|bik|mtb|gravel)/.test(a)) return 'mobile';
+  // Hiking/backpacking tolerates heavier/cooked meals, especially multi-day.
+  if (/(hik|trek|backpack|walk|mountain)/.test(a)) return 'hike';
+  return 'default';
+}
+
+function _isQuickTrip(opts) {
+  const days = Math.round(Number(opts && opts.tripDays) || 1);
+  const hours = Number(opts && opts.durationHours);
+  if (isFinite(hours) && hours > 0) return hours <= 4;
+  return days <= 1 && opts && opts.quickTrip === true;
+}
+
+function _activityRankPenalty(meal, slotKey, opts) {
+  const style = _mobilityStyle(opts && opts.activity);
+  const quick = _isQuickTrip(opts || {});
+  if (style === 'default' && !quick) return 0;
+
+  const tags = Array.isArray(meal && meal.tags) ? meal.tags : [];
+  const has = function (t) { return tags.indexOf(t) !== -1; };
+  const kind = meal && meal.kind;
+  const grams = _gramsOf(meal);
+  let penalty = 0;
+
+  if (style === 'mobile' || quick) {
+    // Prefer no-cook / easy-to-eat / quick-energy / one-hand / compact items.
+    if (kind === 'nocook') penalty -= 2;
+    if (kind === 'cold') penalty -= 1;
+    if (kind === 'hot') penalty += 1;
+    if (has('quick-energy') || has('one-hand')) penalty -= 1;
+    if (has('high-carb')) penalty -= 1;
+    if (has('cold-soak') || has('one-pot') || has('freeze-dried')) penalty += 1;
+    if (grams > 0 && grams <= 90) penalty -= 1;
+    else if (grams >= 170) penalty += 1;
+    // During movement, trail slot especially benefits from grab-and-go food.
+    if (slotKey === 'trail') {
+      if (kind === 'nocook' || has('quick-energy') || has('one-hand')) penalty -= 1;
+      if (kind === 'hot') penalty += 1;
+    }
+    // Very quick outings: avoid anything that needs cooking/setup.
+    if (quick && (kind === 'hot' || has('cold-soak') || has('one-pot'))) penalty += 1;
+  } else if (style === 'hike') {
+    // Hiking is fine with heavier/cooked meals; gently prefer substantial options
+    // when appropriate without excluding light/no-cook choices.
+    if (kind === 'hot' || has('one-pot') || has('freeze-dried')) penalty -= 1;
+    if (grams >= 140) penalty -= 1;
+  }
+
+  return penalty;
+}
+
 /**
  * Rank the library for one slot.
  *
@@ -152,6 +208,9 @@ export function dailyTargets(input) {
  * @param {Object} [opts]
  * @param {boolean} [opts.hotAvailable] — the pack carries a stove; undefined = unknown
  * @param {string} [opts.tempKey] — GearKit temp band of the day, for `temps` matching
+ * @param {string} [opts.activity] — trip activity label (e.g. hike/run/bike) for meal suitability hints
+ * @param {number} [opts.durationHours] — trip duration in hours (quick outings favor easy/no-cook meals)
+ * @param {number} [opts.tripDays] — trip length in days
  * @param {number} [opts.limit=4]
  * @returns {Array<{meal:Object, fit:string, kcalTarget:number, needsFuel:boolean, tempFit:boolean}>}
  */
@@ -171,13 +230,15 @@ export function rankIdeas(slotSpec, library, opts) {
     const temps = Array.isArray(meal.temps) ? meal.temps : [];
     const tempFit = !temps.length || !tempKey || temps.indexOf(tempKey) !== -1;
     // Rank: fit first, then a hot meal the pack cannot cook, then a meal whose
-    // temperature band does not match the day. Fit is measured in SERVINGS (see
-    // servingsFor) — a slot is filled by a number of portions, not by one.
+    // temperature band does not match the day, then activity/quick-trip suitability.
+    // Fit is measured in SERVINGS (see servingsFor) — a slot is filled by a number
+    // of portions, not by one.
     const servings = servingsFor(kcal, target, o.maxServings);
     const fit = fitBand(kcal * servings, target);
     const fitRank = fit === FIT.spot ? 0 : (fit === FIT.close ? 1 : 2);
     const fuelRank = (isHot && !hotAvailable) ? 1 : 0;
     const tempRank = tempFit ? 0 : 1;
+    const activityRank = _activityRankPenalty(meal, spec.key, o);
     scored.push({
       meal: meal,
       fit: fit,
@@ -187,10 +248,12 @@ export function rankIdeas(slotSpec, library, opts) {
       needsFuel: isHot && !hotAvailable,
       tempFit: tempFit,
       _rank: (fitRank * 4) + (fuelRank * 2) + tempRank,
+      _activityRank: activityRank,
     });
   }
   scored.sort(function (a, b) {
     if (a._rank !== b._rank) return a._rank - b._rank;
+    if (a._activityRank !== b._activityRank) return a._activityRank - b._activityRank;
     // Stable, readable order inside a rank band: closest fill first.
     const ad = Math.abs(a.kcalTotal - target);
     const bd = Math.abs(b.kcalTotal - target);
@@ -223,6 +286,8 @@ export function rankIdeas(slotSpec, library, opts) {
  * @param {Object} [input.chosen] — { [mealId]: count } the user already picked
  * @param {boolean} [input.hotAvailable]  — the pack carries a stove
  * @param {string}  [input.tempKey]
+ * @param {string}  [input.activity] — activity label for suitability ranking (run/bike/hike, etc.)
+ * @param {number}  [input.durationHours] — trip duration hint for quick/no-cook suitability
  * @param {number}  [input.limit=4]
  * @returns {Object} plan
  */
@@ -241,6 +306,9 @@ export function deriveMealPlan(input) {
     const ideas = rankIdeas({ key: key, kcalTarget: kcalTarget }, library, {
       hotAvailable: in_.hotAvailable,
       tempKey: in_.tempKey,
+      activity: in_.activity,
+      durationHours: in_.durationHours,
+      tripDays: in_.tripDays != null ? in_.tripDays : targets.days,
       limit: in_.limit,
     });
     slots.push({ key: key, kcalTarget: kcalTarget, ideas: ideas });
