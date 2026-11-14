@@ -10124,6 +10124,7 @@ function atHydrateDeployBtn(canvas) {
       : hint;
     if (hintTarget) {
       if (state === 'active' && liveWx) {
+        if (hint) hint.hidden = false;
         // One line, one action: the window itself, tappable into the forecast
         // panel the app already has. It outranks the location pill (a downpour
         // in twenty minutes matters more than which waypoint is next), and it
@@ -10156,37 +10157,14 @@ function atHydrateDeployBtn(canvas) {
         // Completed trips own the footer hint: the celebratory wrap copy
         // wins over any acknowledged-warnings summary (the icon logic below
         // already checks complete first; the text must agree).
+        if (hint) hint.hidden = false;
         hintTarget.textContent = hintText;
       } else if (state !== 'active' && wxConfirmed && !redPending && ackSummary && !gearHintActive) {
-        // Pre-departure only: on trail the acknowledgement is a settled
-        // question, so a live trip shows its guidance (or its weather window
-        // above) instead of re-stating advisories the walker already accepted.
-        // Acknowledged-warnings state (user request): the footer hint
-        // carries the acknowledged advisory summary instead of the old
-        // "No major concerns" line, and tapping the summary re-opens the
-        // issues dialog — same behavior the hero ack bar had. Real <button>
-        // = keyboard access for free.
-        // ONE WORD (user request 2026-11: "if the user has already acknowledged
-        // … here we could just say 'done' as the only CTA button, to avoid
-        // issues"): the summary still travels in the accessible name and the
-        // tooltip, so nothing is lost to a screen reader, while the visible
-        // control says what is left to do — nothing.
-        var _ackPlain = String(ackSummary || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-        hintTarget.innerHTML = '<button type="button" class="hint-ack-btn" id="at-hint-open-issues"'
-          + ' aria-label="' + escapeHtml(_ackPlain) + '" title="' + escapeHtml(_ackPlain) + '">'
-          + _atT('at.footer.ackDone', 'Done') + '</button>';
-        var issuesBtn = (typeof hint.querySelector === 'function')
-          ? hint.querySelector('#at-hint-open-issues')
-          : null;
-        if (issuesBtn && issuesBtn.getAttribute('data-hint-wired') !== '1') {
-          issuesBtn.setAttribute('data-hint-wired', '1');
-          issuesBtn.addEventListener('click', function (ev) {
-            if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
-            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-            try { atReviewHazards(); } catch (_) {}
-          });
-        }
+        // Advisories acknowledged and nothing pending in this slot: hide it.
+        hintTarget.textContent = '';
+        if (hint) hint.hidden = true;
       } else if (!redPending && _hHigh === 0 && _hMed > 0) {
+        if (hint) hint.hidden = false;
         // The caution sentence ends "or review it first" while offering no way
         // to do it (user request: this weather copy should open exactly what
         // the "1 warning" row opens). Same seam, real <button> = keyboard
@@ -10218,6 +10196,7 @@ function atHydrateDeployBtn(canvas) {
           }
         }
       } else if (gearHintActive) {
+        if (hint) hint.hidden = false;
         // THE GEAR SENTENCE IS A DOOR, not a status line (user request 2026-11:
         // "make this tappable so it shows the gear checklist full panel
         // directly"). It already names the pack as the one review still owed,
@@ -10268,6 +10247,7 @@ function atHydrateDeployBtn(canvas) {
           }
         }
       } else {
+        if (hint) hint.hidden = false;
         // Every other state (including a live trip) is plain text. The live
         // hint used to splice an "Add notes" <button> into the sentence with
         // String.replace(label); that only ever matched when the translated
