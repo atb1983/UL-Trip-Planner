@@ -14435,10 +14435,12 @@ tester.group('Group 11 — deploy CTA not pushed down by legacy button leaks', f
   tester.assert(/\.hero-footer \.btn-step-action \{[\s\S]*?margin: 0;/.test(cssSrc),
     '.btn-step-action neutralizes the legacy margin-top:25px button push');
   // Mockup v2 footer anatomy (user request): hint LEFT + morphing CTA
-  // RIGHT in one flex row (.hero-footer justify-content: space-between),
-  // NOT the old under-step grid alignment.
+  // RIGHT in one flex row; when the hint is hidden/absent the CTA group
+  // still aligns to the right end of the row.
   tester.assert(/\.hero-footer \{[\s\S]*?display: flex;[\s\S]*?justify-content: space-between;/.test(cssSrc),
     '.hero-footer is a space-between flex row (mockup footer anatomy)');
+  tester.assert(/\.hf-btn-group \{[^}]*?margin-left:\s*auto;/.test(cssSrc),
+    '.hf-btn-group keeps the CTA right-aligned when it is the only visible element');
   tester.assert(/\.hf-btn-group \{[^}]*?display: flex;/.test(cssSrc),
     '.hf-btn-group lays the CTA out in the right slot');
   // Mockup .btn-step-action chrome: gradient per state (cyan/emerald/amber/

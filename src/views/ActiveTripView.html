@@ -6444,7 +6444,7 @@
 
   /* ── Row 4: Action Execution Footer (mockup v2 .hero-footer) ──
      One row: the step hint (.hf-hint, LEFT) + the single morphing CTA
-     (.hf-btn-group, RIGHT) via justify-content: space-between — matches
+     (.hf-btn-group, RIGHT) justified to the end — matches
      the mockup's footer anatomy. Exactly ONE of the five buttons is ever
      visible (atHydrateDeployBtn swaps them by state), so the row reads as
      the mockup's single morphing CTA. All five share the .btn-step-action
@@ -6930,8 +6930,7 @@
     align-items: center;
     justify-content: flex-end;
     gap: 10px;
-    flex-shrink: 0;
-  }
+    flex-shrink: 0; margin-left: auto; }
   /* Mockup .btn-step-action chrome: shared by the deploy button + every
      confirm CTA so whichever is visible looks like the single morphing
      CTA. Gradient per state (cyan → emerald → amber → purple), uppercase
