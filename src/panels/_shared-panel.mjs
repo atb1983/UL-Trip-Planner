@@ -1377,6 +1377,125 @@ function _tripDetailNum(trip, keys) {
     return (typeof crew === 'string' && crew) ? crew : '';
   }
 
+  function _tripDetailCrewChipHtml(trip) {
+    var raw = trip.crew || trip.companions || trip.partners;
+    if (raw == null || raw === '') return '';
+
+    // Count-only crew (e.g. 1/2 people)
+    if (typeof raw === 'number' && isFinite(raw)) {
+      var countLabel = raw === 1 ? t('designer.who.solo', 'Solo') : (raw + ' ' + t('panel.tripDetail.people', 'people'));
+      return '<span class="trip-detail-chip"><span class="trip-detail-chip-l">' + _esc(t('panel.tripDetail.crew', 'Crew')) + '</span>'
+        + '<span class="trip-detail-chip-v">' + _esc(countLabel) + '</span></span>';
+    }
+
+    // Normalize to tokens (ids or names)
+    var tokens = [];
+    if (Array.isArray(raw)) {
+      for (var ai = 0; ai < raw.length; ai++) {
+        var av = raw[ai];
+        if (av == null) continue;
+        if (typeof av === 'object') {
+          var oid = av.id || av.memberId || av.name || av.label;
+          if (oid != null && String(oid).trim()) tokens.push(String(oid).trim());
+        } else if (String(av).trim()) {
+          tokens.push(String(av).trim());
+        }
+      }
+    } else if (typeof raw === 'string') {
+      tokens = String(raw).split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    } else {
+      return '';
+    }
+    if (!tokens.length) return '';
+
+    // Resolve member records when crew store/helpers are available
+    var members = [];
+    try {
+      if (typeof globalThis.tdReadCrewMembers === 'function') members = globalThis.tdReadCrewMembers() || [];
+      else if (typeof window !== 'undefined' && typeof window.tdReadCrewMembers === 'function') members = window.tdReadCrewMembers() || [];
+    } catch (_) { members = []; }
+    var byId = {};
+    for (var mi = 0; mi < members.length; mi++) {
+      var mm = members[mi] || {};
+      var mid = '';
+      try {
+        if (typeof globalThis._tdMemberId === 'function') mid = String(globalThis._tdMemberId(mm) || '').trim();
+        else if (typeof window !== 'undefined' && typeof window._tdMemberId === 'function') mid = String(window._tdMemberId(mm) || '').trim();
+      } catch (_) { mid = ''; }
+      if (!mid) mid = String(mm.id || mm.memberId || mm.name || '').trim();
+      if (mid) byId[mid] = mm;
+    }
+
+    var names = [];
+    var stack = '';
+    var MAX_SHOWN = 5;
+    var shown = Math.min(tokens.length, MAX_SHOWN);
+    var extra = tokens.length - shown;
+    var escAttr = function (s) {
+      try { return (typeof globalThis._tdEsc === 'function') ? globalThis._tdEsc(s) : _esc(s); } catch (_) { return _esc(s); }
+    };
+    var safeBg = function (bg) {
+      try { return (typeof globalThis._tdSafeBg === 'function') ? globalThis._tdSafeBg(bg) : ''; } catch (_) { return ''; }
+    };
+
+    // Build avatar stack when member data/helpers exist; always include names
+    if (tokens.length) {
+      stack = '<span class="td-crew-stack" role="img" aria-label="' + escAttr('') + '">';
+      for (var si = 0; si < shown; si++) {
+        var tok = tokens[si];
+        var m = byId[tok] || {};
+        var name = String(m.name || tok).trim();
+        if (name) names.push(name);
+        var emoji = m.emoji || (name ? name.charAt(0).toUpperCase() : '?');
+        var bg = safeBg(m.bg);
+        var img = (m.imgUrl && typeof m.imgUrl === 'string' && m.imgUrl.trim()) ? m.imgUrl.trim() : '';
+        var style;
+        var content;
+        if (img) {
+          var safeUrl = img.replace(/["'()\\]/g, '');
+          style = 'background-image:url(' + safeUrl + ');background-size:cover;background-position:center';
+          content = '';
+        } else if (bg) {
+          style = 'background:' + bg;
+          content = escAttr(emoji);
+        } else {
+          style = 'background:linear-gradient(135deg, var(--td-accent, #06b6d4) 0%, var(--td-accent-blue, #3b82f6) 100%)';
+          content = escAttr(emoji);
+        }
+        stack += '<span class="td-crew-mini" style="' + style + '" title="' + escAttr(name) + '">' + content + '</span>';
+      }
+      // collect remaining names (beyond shown)
+      for (var ri = shown; ri < tokens.length; ri++) {
+        var rtok = tokens[ri];
+        var rm = byId[rtok] || {};
+        var rname = String(rm.name || rtok).trim();
+        if (rname) names.push(rname);
+      }
+      if (extra > 0) {
+        stack += '<span class="td-crew-mini td-crew-more" title="' + escAttr(tokens.length + ' ' + t('panel.tripDetail.crew', 'Crew')) + '">+' + extra + '</span>';
+      }
+      // fix aria-label with resolved names
+      var namesLabel = names.join(', ');
+      stack = stack.replace('aria-label=""', 'aria-label="' + escAttr(namesLabel) + '"');
+      stack += '</span>';
+    }
+
+    // Fallback plain text if stack ended up empty for some reason
+    if (!stack || !names.length) {
+      var plain = _tripDetailCrew(trip);
+      if (!plain) return '';
+      return '<span class="trip-detail-chip"><span class="trip-detail-chip-l">' + _esc(t('panel.tripDetail.crew', 'Crew')) + '</span>'
+        + '<span class="trip-detail-chip-v">' + _esc(plain) + '</span></span>';
+    }
+
+    var nameLine = names.join(', ');
+    return '<span class="trip-detail-chip trip-detail-chip--crew"><span class="trip-detail-chip-l">' + _esc(t('panel.tripDetail.crew', 'Crew')) + '</span>'
+      + '<span class="trip-detail-chip-v" style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">'
+      + stack
+      + '<span class="trip-detail-crew-names">' + _esc(nameLine) + '</span>'
+      + '</span></span>';
+  }
+
   function _tripDetailIsoToLabel(iso) {
     if (!iso || typeof iso !== 'string') return '';
     var m = String(iso).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -1562,7 +1681,8 @@ function _tripDetailNum(trip, keys) {
     }
     if (remindLabel) detailChips.push('<span class="trip-detail-chip"><span class="trip-detail-chip-l">' + _esc(t('panel.tripDetail.reminder', 'Reminder')) + '</span><span class="trip-detail-chip-v"><span aria-hidden="true" style="display:inline-flex;align-items:center;vertical-align:-0.1em;margin-right:4px">' + _tdSvg('svgBell') + '</span>' + _esc(remindLabel) + '</span></span>');
     if (repeatLabel) detailChips.push('<span class="trip-detail-chip"><span class="trip-detail-chip-l">' + _esc(t('panel.tripDetail.repeat', 'Repeat')) + '</span><span class="trip-detail-chip-v"><span aria-hidden="true" style="display:inline-flex;align-items:center;vertical-align:-0.1em;margin-right:4px">' + _tdSvg('svgRepeat') + '</span>' + _esc(repeatLabel) + '</span></span>');
-    if (crew) detailChips.push('<span class="trip-detail-chip"><span class="trip-detail-chip-l">' + _esc(t('panel.tripDetail.crew', 'Crew')) + '</span><span class="trip-detail-chip-v">' + _esc(crew) + '</span></span>');
+    var crewChip = _tripDetailCrewChipHtml(trip);
+    if (crewChip) detailChips.push(crewChip);
 
     var html = '<div class="trip-detail-wrap">';
     if (photo) {
