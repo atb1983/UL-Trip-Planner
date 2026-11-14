@@ -1367,11 +1367,29 @@ globalThis.tdClearRoute = function tdClearRoute(canvasEl) {
 
 globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvasEl, route) {
   if (!canvasEl || !route) return;
-  var meta = tdRouteActivityMeta(route.activity);
+  // Prefer the trip's current activity over the route's stored activity so
+  // route details stay consistent with the designer/hero (e.g. trail run vs hike).
+  var effectiveRoute = route;
+  try {
+    var st = (typeof tdGetState === 'function') ? tdGetState() : null;
+    if (st && st.activity) {
+      var act = st.activity;
+      var routeAct = act;
+      if (act === 'hike') routeAct = 'hiking';
+      else if (act === 'walk') routeAct = 'walking';
+      else if (act === 'run') routeAct = 'running';
+      else if (act === 'cycle') routeAct = 'cycling';
+      // custom/unknown: keep route.activity for icon/meta fallback
+      if (routeAct && routeAct !== route.activity) {
+        effectiveRoute = Object.assign({}, route, { activity: routeAct });
+      }
+    }
+  } catch (_) { effectiveRoute = route; }
+  var meta = tdRouteActivityMeta(effectiveRoute.activity);
   var distTxt = (typeof tdFormatRouteDist === 'function')
-    ? tdFormatRouteDist(route.distance)
-    : (((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance : 0).toFixed(1) + ' km');
-  var durTxt = tdRouteDurationText(route);
+    ? tdFormatRouteDist(effectiveRoute.distance)
+    : (((typeof effectiveRoute.distance === 'number' && !isNaN(effectiveRoute.distance)) ? effectiveRoute.distance : 0).toFixed(1) + ' km');
+  var durTxt = tdRouteDurationText(effectiveRoute);
   var set = function (root, sel, txt) {
     var el = root.querySelector(sel);
     if (el) el.textContent = txt;
@@ -1535,7 +1553,7 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
   // (2) Map card saved-route mode — delegated to the shared module so
   // the route-details strip is the same surface in both hosts.
   if (typeof window !== 'undefined' && window.TripMapPreviewCard) {
-    try { window.TripMapPreviewCard.refreshRouteDetails(canvasEl, route); } catch (_) {}
+    try { window.TripMapPreviewCard.refreshRouteDetails(canvasEl, effectiveRoute); } catch (_) {}
   }
 };
 
