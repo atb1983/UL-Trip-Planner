@@ -32,6 +32,9 @@ assert.ok(SCRIPT_MATCH, 'GearEditDialog.html has an inline <script type="module"
 
 function makeEl(id) {
   const attrs = {};
+  // Mirror the initial markup for the disclosure trigger; the dialog wires
+  // the listener but does not write the attribute until the first press.
+  if (id === 'advanced-toggle-trigger') attrs['aria-expanded'] = 'false';
   const classes = new Set();
   const handlers = {};
   return {
@@ -55,11 +58,12 @@ function makeEl(id) {
 }
 
 function makeDoc() {
-  // Only the Optional-Specs toggle's nodes exist, so the dialog's other
-  // wirings keep their own (null-safe) paths. They are created lazily because
-  // the dialog queries them after the modal body is captured.
+  // The Optional-Specs disclosure nodes exist so the toggle wiring can attach;
+  // the dialog's other wirings keep their own (null-safe) paths. They are
+  // created lazily because the dialog queries them after the modal body is
+  // captured.
   const els = {};
-  const want = ['advanced-drawer'];
+  const want = ['advanced-drawer', 'advanced-toggle-trigger'];
   return {
     _els: els,
     getElementById: (id) => {
@@ -743,14 +747,35 @@ function hiddenActivityValue(bodyHtml) {
     'the unplaceable-layer fallback is the catch-all bucket');
 }
 
-// ── Usage & details: always visible in the polished dialog (no collapsible
-// toggle/persistence). The drawer must be open on every dialog mount.
+// ── Usage & details: collapsed by default behind an accessible disclosure.
 {
   const fresh = openDialog({}, { name: 'x' });
   assert.ok(fresh.html.indexOf('id="advanced-drawer"') !== -1, 'Usage & details drawer is rendered');
-  assert.ok(/id="advanced-drawer"[^>]*class="[^"]*\bopen\b/.test(fresh.html) || /class="[^"]*\bopen\b[^"]*"[^>]*id="advanced-drawer"/.test(fresh.html),
-    'Usage & details drawer is open by default');
-  assert.ok(fresh.html.indexOf('id="advanced-toggle-trigger"') === -1, 'the collapsible toggle is removed');
+  assert.ok(!/id="advanced-drawer"[^>]*class="[^"]*\bopen\b/.test(fresh.html)
+    && !/class="[^"]*\bopen\b[^"]*"[^>]*id="advanced-drawer"/.test(fresh.html),
+    'Usage & details drawer starts collapsed');
+  assert.ok(fresh.html.indexOf('id="advanced-toggle-trigger"') !== -1, 'the disclosure trigger is rendered');
+  assert.ok(/id="advanced-toggle-trigger"[^>]*aria-expanded="false"[^>]*aria-controls="advanced-drawer"/.test(fresh.html),
+    'the trigger exposes its collapsed state and controls the drawer');
+
+  const trigger = fresh.doc._els['advanced-toggle-trigger'];
+  const drawer = fresh.doc._els['advanced-drawer'];
+  assert.strictEqual(trigger.getAttribute('aria-expanded'), 'false', 'the trigger starts collapsed');
+  trigger.fire('click');
+  assert.ok(drawer.classList.contains('open'), 'the first press opens the drawer');
+  assert.strictEqual(trigger.getAttribute('aria-expanded'), 'true', 'the trigger announces the open state');
+  trigger.fire('click');
+  assert.ok(!drawer.classList.contains('open'), 'the second press collapses it again');
+  assert.strictEqual(trigger.getAttribute('aria-expanded'), 'false', 'the trigger announces the closed state');
+
+  // The optional-section captions were removed to cut density; the controls
+  // keep explicit accessible names instead.
+  assert.ok(/id="best-temp-chip"[^>]*aria-label="Best for temperature"/.test(fresh.html),
+    'the temperature chip keeps an accessible name');
+  assert.ok(/id="best-activity-chip"[^>]*aria-label="Best for activity"/.test(fresh.html),
+    'the activity chip keeps an accessible name');
+  assert.ok(/id="edit-gear-desc"[^>]*aria-label="Notes and specs"/.test(fresh.html),
+    'the notes textarea keeps an accessible name');
 }
 
 // ── Picker popovers: dialog semantics, real empty states, no empty boxes ──

@@ -802,7 +802,10 @@
   }
 
   .edit-modal-card .adv-toggle-main{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;flex:1;}
+  .edit-modal-card .adv-toggle-title{font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);}
   .edit-modal-card .adv-toggle-optional{font-weight:500;color:var(--text-tertiary,#64748b);font-size:10px;}
+  .edit-modal-card .adv-toggle-arrow{flex:0 0 auto;font-size:12px;line-height:1;color:var(--text-tertiary,#64748b);transition:transform .2s ease;}
+  .edit-modal-card .advanced-toggle-bar[aria-expanded="true"] .adv-toggle-arrow{transform:rotate(180deg);}
   /* Per-section count badges on the Usage & details toggle (temp / activity /
      tags / notes) so the user sees what's been filled without opening the
      drawer. Shown as a compact summary line, especially when collapsed. */
@@ -1344,6 +1347,7 @@
     .edit-modal-card .weight-popover-chip,
     .edit-modal-card .weight-pill,
     .edit-modal-card .advanced-toggle-bar,
+    .edit-modal-card .adv-toggle-arrow,
     .edit-modal-card .std-input,
     .edit-modal-card .tag-suggest-btn,
     .edit-modal-card .btn-primary { transition-duration: 0.01ms !important; }
@@ -1653,9 +1657,10 @@
   };
 
   /**
-   * Legacy no-op: the Usage & details toggle/badges were removed from the
-   * polished dialog. Kept as a safe callable because other dialog code still
-   * invokes it after field changes.
+   * Paint the collapsed Usage & details toggle's summary badges. Only
+   * non-default values are shown: "Any temp"/"Any activity" are the empty
+   * state, so a brand-new item keeps a clean toggle until the user fills
+   * something optional.
    */
   const globalSyncEditGearAdvBadges = function () {
     const topDoc = window.parent?.document || document;
@@ -1688,8 +1693,10 @@
       return labels.length > 2 ? shown + ' +' + (labels.length - 2) : shown;
     };
     const tempLabels = Array.from(topDoc.querySelectorAll('.temp-pills-grid .temp-pill.active'))
+      .filter(p => p.getAttribute('data-temp') !== 'any')
       .map(p => TEMP_LABELS[p.getAttribute('data-temp')] || p.getAttribute('data-temp'));
     const actLabels = Array.from(topDoc.querySelectorAll('.activity-pills-row .act-pill.active'))
+      .filter(p => p.getAttribute('data-act') !== 'any')
       .map(p => {
         const id = p.getAttribute('data-act');
         if (id === 'custom') return customActName || 'Custom';
@@ -3396,8 +3403,18 @@
             <span class="bp-spec-hint" id="bp-spec-hint">${_bpZoneLine(bpComfortKgVal) ? _bpZoneLine(bpComfortKgVal) + ' · <span class="bp-zone-sub">used for trip advisories</span>' : 'ℹ️ Used for trip advisories — e.g. whether your kit fits the pack or exceeds its recommended comfort load.'}</span>
           </div>
 
-          <!-- 7. Usage & details (always visible in the polished dialog) -->
-          <div class="advanced-drawer open" id="advanced-drawer">
+          <!-- 7. Usage & details: optional fields live in a collapsed drawer
+               so the required essentials fit in one calm view. -->
+          <button type="button" class="advanced-toggle-bar" id="advanced-toggle-trigger"
+                  aria-expanded="false" aria-controls="advanced-drawer">
+            <span class="adv-toggle-main">
+              <span class="adv-toggle-title">${_uiText('gear.edit.usageDetails', 'Usage & details')}</span>
+              <span class="adv-toggle-optional">${_uiText('gear.edit.usageDetailsHint', 'Optional — temperature, activity, tags, notes')}</span>
+            </span>
+            <span class="adv-toggle-badges" id="adv-toggle-badges" hidden></span>
+            <span class="adv-toggle-arrow" id="adv-toggle-arrow" aria-hidden="true">▾</span>
+          </button>
+          <div class="advanced-drawer" id="advanced-drawer">
 
             <!-- Best for temp + Best for activity share one row (user request:
                  put the two pickers next to each other, as Category &
@@ -3406,9 +3423,8 @@
             <div class="emc-picker-pair-row">
             <!-- Best for temp (summary chip + multi-select picker) — Clothing-only -->
             <div class="field-group" id="best-temp-group">
-              ${_fieldLabel('svgThermometer', 'Best for temp')}
               <div class="popover-anchor emc-picker-anchor">
-                <button type="button" class="emc-picker-chip emc-picker-chip--wide" id="best-temp-chip" aria-haspopup="dialog" aria-expanded="false" aria-controls="best-temp-popover">
+                <button type="button" class="emc-picker-chip emc-picker-chip--wide" id="best-temp-chip" aria-label="${_uiText('gear.edit.bestForTemperature', 'Best for temperature')}" aria-haspopup="dialog" aria-expanded="false" aria-controls="best-temp-popover">
                   <span class="emc-picker-chip-value" id="best-temp-summary">🌡️ Any temp</span>
                   <span class="emc-picker-chip-caret" aria-hidden="true">▾</span>
                 </button>
@@ -3439,9 +3455,8 @@
 
             <!-- Best for activity (summary chip + multi-select picker) -->
             <div class="field-group" id="best-activity-group">
-              ${_fieldLabel('svgActivity', 'Best for activity')}
               <div class="popover-anchor emc-picker-anchor">
-                <button type="button" class="emc-picker-chip emc-picker-chip--wide" id="best-activity-chip" aria-haspopup="dialog" aria-expanded="false" aria-controls="best-activity-popover">
+                <button type="button" class="emc-picker-chip emc-picker-chip--wide" id="best-activity-chip" aria-label="${_uiText('gear.edit.bestForActivity', 'Best for activity')}" aria-haspopup="dialog" aria-expanded="false" aria-controls="best-activity-popover">
                   <span class="emc-picker-chip-value" id="best-activity-summary">🌟 Any activity</span>
                   <span class="emc-picker-chip-caret" aria-hidden="true">▾</span>
                 </button>
@@ -3465,7 +3480,6 @@
 
             <!-- Tags -->
             <div class="field-group">
-              ${_fieldLabel('svgTag', 'Tags')}
               <div class="tag-bubbles-container" id="tag-container">
                 <div id="edit-gear-tags-display" style="display: flex; flex-wrap: wrap; gap: 5px; align-items: center;"></div>
                 <input type="text" class="tag-inline-input" id="edit-gear-tag-input" placeholder="+ Type tag and press Enter" aria-label="Add a tag">
@@ -3475,8 +3489,7 @@
 
             <!-- Notes -->
             <div class="field-group">
-              ${_fieldLabel('svgBook', 'Notes & Specs')}
-              <textarea class="std-input emc-notes-input" id="edit-gear-desc" rows="2" placeholder="R-value 4.5, includes pump sack and repair kit" style="font-size: 12px;">${currentDesc.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}</textarea>
+              <textarea class="std-input emc-notes-input" id="edit-gear-desc" aria-label="${_uiText('gear.edit.notesSpecs', 'Notes and specs')}" rows="2" placeholder="R-value 4.5, includes pump sack and repair kit" style="font-size: 12px;">${currentDesc.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}</textarea>
             </div>
 
           </div>
@@ -3514,6 +3527,19 @@
     });
 
     const topDoc = window.parent?.document || document;
+
+    // Usage & details is a real disclosure: collapsed by default so the
+    // essential fields fit in one view. The button owns its state and the
+    // drawer's `.open` class; aria-expanded stays in lockstep for AT.
+    const advToggle = topDoc.getElementById('advanced-toggle-trigger');
+    const advDrawer = topDoc.getElementById('advanced-drawer');
+    if (advToggle && advDrawer) {
+      advToggle.addEventListener('click', () => {
+        const open = !advDrawer.classList.contains('open');
+        advDrawer.classList.toggle('open', open);
+        advToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+    }
 
     // Scoped event listeners wiring inside the mounted modal
     const togglePopover = (popoverId, event) => {
@@ -4285,7 +4311,7 @@
       });
     });
 
-    // Usage & details are always shown in the polished dialog (no collapsible toggle).
+    // Usage & details is collapsed by default; its disclosure wiring lives above.
 
     const magicWandBtn = topDoc.getElementById('magic-wand-trigger');
     if (magicWandBtn) {
