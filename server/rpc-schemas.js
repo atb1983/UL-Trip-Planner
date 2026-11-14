@@ -247,10 +247,14 @@ const plannedTrip = z.strictObject({
   // Empty/absent values are tolerated for queued legacy payload replay.
   color: plannedTripColor,
   // Reminder lead time — stored and surfaced; delivery is the shell's business.
-  remind: z.enum(['dayBefore', 'morningOf']).optional(),
+  // Empty/absent means no reminder (tolerate queued legacy payloads).
+  remind: z.preprocess((value) => {
+    if (value === '' || value == null) return undefined;
+    return value;
+  }, z.enum(['dayBefore', 'morningOf']).optional()),
   // Explicit status — overrides date classification. History sources never carry
   // it, so date classification stays the fallback.
-  status: z.enum(['planned', 'inProgress', 'completed', 'cancelled']).optional(),
+  status: z.enum(['planned', 'inProgress', 'completed', 'cancelled', 'missed']).optional(),
   // Recurrence rule — stored on the record; occurrence expansion is read-time.
   recurrence: z.object({
     freq: z.enum(['daily', 'everyOtherDay', 'weekly', 'monthly']),
