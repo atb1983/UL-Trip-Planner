@@ -756,6 +756,28 @@
   // name detection, then the category mark. A stored `emoji`/`icon` is the
   // user's item — it must outrank a generic subcategory glyph, or a real
   // "🧸" row displays the same 🛌 as every other sleep item.
+  // The starter closet is GENERATED from the canonical GearKit catalog, and
+  // the catalog's per-item `icon` is the real mark the item was saved with.
+  // Seeded rows do not carry their own emoji/icon through the import row
+  // shape, so without this lookup every default item fell through to the
+  // shared taxonomy glyph — a Sun Hat / Cap showed the generic accessory tag
+  // instead of 🧢 (user report). Exact-name match only; the catalog is the
+  // single source of truth for these icons.
+  function _kitIcon(name) {
+    var kit = (typeof window !== 'undefined') ? window.GearKit : null;
+    if (!kit || !kit.SUGGEST || !name) return '';
+    var want = String(name).trim().toLowerCase();
+    var cats = Object.keys(kit.SUGGEST);
+    for (var ci = 0; ci < cats.length; ci++) {
+      var list = kit.SUGGEST[cats[ci]] || [];
+      for (var ii = 0; ii < list.length; ii++) {
+        var entry = list[ii];
+        if (entry && entry.icon && String(entry.name || '').trim().toLowerCase() === want) return entry.icon;
+      }
+    }
+    return '';
+  }
+
   function _itemGlyph(item) {
     if (!item) return _catIcon('Other');
     var own = (typeof item.emoji === 'string' && item.emoji.trim())
@@ -764,6 +786,8 @@
     // Stored icons are text glyphs. Refuse markup here rather than treating a
     // user/imported value as trusted HTML; trusted SVG comes from _catIcon.
     if (own && own.indexOf('<') === -1) return _esc(own);
+    var kitIcon = _kitIcon(item.name || '');
+    if (kitIcon) return _esc(kitIcon);
     var detected = (window.globalGetGearIcon ? window.globalGetGearIcon(item.name || '', item.category) : '');
     return _subCatIcon(item) || (detected ? _esc(detected) : '') || _catIcon(item.category);
   }
@@ -5398,7 +5422,12 @@
     // Badge row (hero): one chip per selected best-for-temp / best-for-
     // activity value — same vocabulary the Add Gear dialog's pills show.
     // Renders for every item ('any' included) so the fit is always stated.
-    var _gcStripLead = function(s){ return String(s == null ? '' : s).replace(/^[\s\u2600-\u27BF\ud83c-\ud83f\ufe0f\u200d\u2b50\u23f0-\u23ff\u2190-\u21ff]+/, '').trim(); };
+    // The label vocabulary is emoji + text ('🧊 0–2°C'). The chip already
+    // draws its own stroke icon, so the emoji MUST be stripped or every pill
+    // showed the icon twice. The old character-class stripped lone surrogates
+    // (no /u flag), leaving the low half of 🧊 behind — a real duplicate mark
+    // for every astral emoji.
+    var _gcStripLead = function(s){ return String(s == null ? '' : s).replace(/^[\s\uFEFF]+/, '').replace(/^(?:[\u{1F000}-\u{1FAFF}\u{2190}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}\u{20E3}]+\s*)+/u, '').trim(); };
     var _gcThermSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"></path></svg>';
     var _gcActSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>';
     var badgeChips = '';
@@ -5414,8 +5443,11 @@
       ? '<div class="sp-detail-media" style="background-image:url(\'' + _escUrl(itemImg) + '\')">'
         + '<div class="sp-detail-media-overlay">'
         + '<div class="sp-detail-hero-name sp-detail-media-name">' + itemName + '</div>'
-        + badgeHtml
         + '<button type="button" class="sp-detail-media-zoom-btn" data-gc-detail="image" data-gc-img="' + _esc(itemImg) + '" data-gc-img-name="' + _esc(item.name || item.displayName || '') + '" title="' + _esc(_t('panel.gearCloset.viewFullImage', 'View image')) + '"><span aria-hidden="true">' + _gcSearchSvg + '</span> ' + _esc(_t('panel.gearCloset.viewImage', 'View image')) + '</button>'
+        // Fit chips LAST: pinned top-right they collided with the item title
+        // (user report), so they now sit under the name at the bottom of the
+        // banner and the eye reads image → title → fit.
+        + badgeHtml
         + '</div>'
         + '</div>'
       : '<div class="sp-detail-hero-visual">'

@@ -2071,8 +2071,16 @@
   background: linear-gradient(180deg, transparent 30%, rgba(11, 15, 26, 0.9) 100%);
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: 6px;
   padding: 10px 12px;
+}
+
+/* Name + fit chips are the banner's bottom block: the zoom button stays at the
+   top-right, `margin-top: auto` pushes the title down, and the chips follow it
+   in flow (they used to be pinned top-right ON TOP of the title). */
+.sp-detail-media-overlay .sp-detail-media-name {
+  margin-top: auto;
 }
 
 .sp-detail-media-zoom-btn {
@@ -2159,17 +2167,15 @@
   z-index: 1;
 }
 
-/* Best-for temp/activity chips sit at the top-right corner of the PHOTO
-   banner — the user's eye reads the fit summary before the centered
-   name/icon. Constrain the block to the banner so a long list cannot spill
-   past its rounded edge. */
+/* Best-for temp/activity chips sit at the BOTTOM of the photo banner, under
+   the item title — top-right placement collided with the title (user report).
+   They stay in flow so a long list grows the block instead of covering the
+   name, and `max-width` keeps them inside the banner's rounded edge. */
 .sp-detail-media-overlay .sp-detail-badges {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  max-width: calc(100% - 24px);
+  position: relative;
+  max-width: 100%;
   margin-top: 0;
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 
 /* No-photo hero: the chips are part of the panel's flow, BELOW the icon and
