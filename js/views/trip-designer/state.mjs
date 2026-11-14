@@ -14,6 +14,10 @@ globalThis.TD_HERO_CHIPS_MARKUP = (typeof window !== 'undefined' && window.TripS
 globalThis.TD_HERO_RING_MARKUP = (typeof window !== 'undefined' && window.HeroRing && window.HeroRing.html)
     ? window.HeroRing.html({
         idPrefix: 'td-hero-ring', value: 0, total: 5,
+        // A bare "0/5" ring did not say what it counted (user report): the
+        // visible READY label names the measure, and the number stays the
+        // score. The aria label already spells the full meaning out.
+        label: '<span data-i18n="designer.hero.ringLabel">Ready</span>',
         ariaLabel: 'Completion progress'
       })
     : '<div class="hr-ring" id="td-hero-ring" role="img" aria-label="Completion progress" data-i18n-aria-label="designer.hero.aria" data-hr-ring="1">' +
@@ -22,6 +26,7 @@ globalThis.TD_HERO_RING_MARKUP = (typeof window !== 'undefined' && window.HeroRi
           '<circle cx="50" cy="50" r="40" fill="none" stroke="var(--hr-color, var(--accent, #06b6d4))" stroke-width="7" stroke-linecap="round" stroke-dasharray="251.32741228718345" stroke-dashoffset="251.32741228718345" class="hr-fill" id="td-hero-ring-fill" transform="rotate(-90 50 50)" />' +
         '</svg>' +
         '<div class="hr-num" id="td-hero-ring-num">0<span class="hr-total">/5</span></div>' +
+        '<div class="hr-label" data-i18n="designer.hero.ringLabel">Ready</div>' +
       '</div>';
 globalThis.HEADER_TEMPLATE = `
 <section class="designer-card" aria-labelledby="td-title">
@@ -315,7 +320,7 @@ globalThis.WHERE_TEMPLATE = `
                    marker the Saved Routes row draws, with the 💾/⚠️ offline
                    badges to its right. Hidden by default; shown only for a
                    routed/calculated route. -->
-              <span class="td-route-status-item is-calc" title="Route calculated" data-i18n-title="designer.route.calcTitle" hidden><span aria-hidden="true">📋</span> <span class="td-route-status-label" data-i18n="designer.route.calcLabel">Calculated</span></span>
+              <span class="td-route-status-item is-calc" title="Route calculated" data-i18n-title="designer.route.calcTitle" hidden><span aria-hidden="true">${(window.UL_ICONS || {}).svgCopy || '📋'}</span> <span class="td-route-status-label" data-i18n="designer.route.calcLabel">Calculated</span></span>
               <span class="td-route-status-item is-cache" title="Cached offline" data-i18n-title="designer.route.cachedTitle" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="td-route-status-label" data-i18n="designer.route.cached">Cached</span></span>
               <span class="td-route-status-item is-partial" title="Partial offline coverage" data-i18n-title="designer.route.partialTitle" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="td-route-status-label" data-i18n="designer.route.partial">Partial</span></span>
             </span>
@@ -1064,9 +1069,15 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
     <div class="td-insp-card td-risk-card" id="td-env-risks" hidden>
       <div class="td-risk-card-h" id="td-env-risks-toggle" role="button" tabindex="0" aria-expanded="true" aria-controls="td-env-risks-body">
         <span class="td-risk-card-title"><span class="br-chip" aria-hidden="true">${(window.UL_ICONS || {}).svgFlag || ''}</span> <span data-i18n="designer.env.risks.title">Quick Risks</span></span>
-        <span class="td-risks-count-badge" id="td-env-risks-count" hidden></span>
-        <button type="button" class="wam-expand" data-wam-expand="Insights" aria-label="Open full view" title="Open full insights" data-i18n-aria-label="designer.env.openFullView"><span aria-hidden="true" class="wam-expand-ico">⛶</span></button>
-        <span class="td-sec-chevron" aria-hidden="true">▾</span>
+        <!-- Count badge + ⛶ + chevron are ONE right-aligned group (user
+             request: the ⛶ sits immediately left of the chevron, exactly like
+             the score card's .td-score-h-right). Spread across the head, the
+             hidden badge left the ⛶ parked mid-row. -->
+        <div class="td-risks-h-right">
+          <span class="td-risks-count-badge" id="td-env-risks-count" hidden></span>
+          <button type="button" class="wam-expand" data-wam-expand="Insights" aria-label="Open full view" title="Open full insights" data-i18n-aria-label="designer.env.openFullView"><span aria-hidden="true" class="wam-expand-ico">⛶</span></button>
+          <span class="td-sec-chevron" aria-hidden="true">▾</span>
+        </div>
       </div>
       <div class="td-nowcast td-nowcast--inline" id="td-nowcast" hidden>
         <div class="td-nowcast-ico" aria-hidden="true" data-bind="nowcast-ico">${(window.UL_ICONS || {}).svgCloudSun || ''}</div>
