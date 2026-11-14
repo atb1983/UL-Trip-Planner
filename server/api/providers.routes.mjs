@@ -474,7 +474,8 @@ export function createProvidersRouter({
         return res.status(502).json({ error: 'The Garmin key is expired, revoked, or invalid.', code: 'PROVIDER_AUTH_FAILED' });
       }
       const mapped = providerError(error);
-      console.error('[PROVIDER] Garmin activities request failed:', error && error.code ? error.code : 'unknown');
+      const safeDetail = [error && error.code, error && error.status].filter(Boolean).join(':') || 'unknown';
+      console.error('[PROVIDER] Garmin activities request failed:', safeDetail);
       return res.status(mapped.status).json(mapped.body);
     }
   });
