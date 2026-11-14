@@ -611,9 +611,18 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
     var wData = null;
     var pitchBlend = null;
 
+    // Whether the CANONICAL answered at all — an explicit `score: null` from it
+    // means "no forecast for this trip", not "this bundle is too old". The
+    // fallback below exists for the second case only: letting it run on the
+    // first is how a keyless/demo weather service turned "No forecast" into
+    // 100 / "Well dialed" / "No deductions" on this card while every other
+    // score surface said the trip is unscored (user report: "we cannot say 100
+    // score if we don't have the forecast available").
+    var canonicalAnswered = false;
     try {
       if (typeof window !== 'undefined' && typeof window.atComputeTripScore === 'function') {
         var info = window.atComputeTripScore(draft);
+        canonicalAnswered = !!info;
         if (info && typeof info.score === 'number' && !isNaN(info.score)) {
           score = info.score;
           deductions = info.deductions || [];
@@ -628,7 +637,8 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
     } catch (_) {}
 
     // Fallback: live weather data → compute deductions (same algorithm).
-    if (score == null) {
+    // ONLY when the canonical is absent — see `canonicalAnswered` above.
+    if (score == null && !canonicalAnswered) {
       try {
         // Route through the canonical AT weather accessor when loaded (same
         // reclaim as the Pitch surfaces): it installs/claims the live bridge
