@@ -850,6 +850,10 @@
   /* Summary chips + focused pickers (gear edit UX density pass) */
   .edit-modal-card .emc-picker-summary-row{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;}
   .edit-modal-card .emc-picker-summary-row > .emc-picker-anchor{flex:1 1 180px;min-width:0;}
+  /* The Counts As chip is a flex child, and .emc-picker-anchor sets its own
+     display — the UA [hidden] rule needs the !important to win when
+     syncBackpackSpecs hides it for a backpack item. */
+  .edit-modal-card .emc-picker-summary-row > .emc-picker-anchor[hidden]{display:none!important;}
   /* Outside the summary row an anchor is content-sized. It used to inherit
      `flex: 1 1 180px`, and inside a column .field-group that basis is
      VERTICAL — so each Best-for chip sat in a 180px-tall empty box (the gaps
@@ -3135,6 +3139,9 @@
     const catSummaryLabel = activeMainCat
       ? _pillContent(activeMainCat.label, _pillIconSvg(activeMainCat.id))
       : 'Choose category';
+    // Counts As is a picker chip too (user request): the closed chip is the
+    // readout, so it names the selected option without its pill emoji.
+    const countsAsSummary = ({ 0: 'Base Weight (Carry)', 1: 'Worn on Body', 2: 'Consumed' })[currentWeightType] || 'Base Weight (Carry)';
 
     const bodyHtml = `
       <div class="edit-modal-card">
@@ -3244,6 +3251,30 @@
                   <div class="emc-picker-footer"><button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">Done</button></div>
                 </div>
               </div>
+              <!-- Counts As LAST in the picker row (user request). It stays
+                   hidden for backpack-classified items: a backpack ALWAYS
+                   counts as Base Weight / Carry (syncBackpackSpecs toggles
+                   the group's hidden flag and the CSS keeps [hidden] off the
+                   flex row). -->
+              <div class="popover-anchor emc-picker-anchor" id="gear-counts-as-group">
+                <button type="button" class="emc-picker-chip" id="gear-counts-as-chip" data-picker="countsAs" aria-haspopup="dialog" aria-expanded="false" aria-controls="gear-counts-as-popover">
+                  <span class="emc-picker-chip-label">Counts As</span>
+                  <span class="emc-picker-chip-value" id="gear-counts-as-summary">${countsAsSummary}</span>
+                  <span class="emc-picker-chip-caret" aria-hidden="true">▾</span>
+                </button>
+                <div class="popover-box emc-picker-popover" id="gear-counts-as-popover" role="dialog" aria-modal="false" aria-label="Choose how this item counts" style="left:0; top:calc(100% + 6px); width:min(420px, 92vw);">
+                  <div class="popover-header">
+                    <span>Counts As</span>
+                    <button type="button" class="popover-close-btn" aria-label="Close counts-as picker">✕</button>
+                  </div>
+                  <div class="weight-type-grid" role="group" aria-label="Weight type">
+                    <button type="button" class="wt-option ${currentWeightType === 0 ? 'active' : ''}" data-wt="0" aria-pressed="${currentWeightType === 0 ? 'true' : 'false'}">🎒 Base Weight (Carry)</button>
+                    <button type="button" class="wt-option ${currentWeightType === 1 ? 'active' : ''}" data-wt="1" aria-pressed="${currentWeightType === 1 ? 'true' : 'false'}">👕 Worn on Body</button>
+                    <button type="button" class="wt-option ${currentWeightType === 2 ? 'active' : ''}" data-wt="2" aria-pressed="${currentWeightType === 2 ? 'true' : 'false'}">🍏 Consumed</button>
+                  </div>
+                  <div class="emc-picker-footer"><button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">Done</button></div>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -3319,17 +3350,8 @@
           </div>
           </div>
 
-          <!-- 6. Counts As Segmented Control — hidden for backpack-classified
-               items (a backpack ALWAYS counts as Base Weight / Carry; the
-               id lets syncBackpackSpecs toggle it). -->
-          <div class="field-group" id="gear-counts-as-group">
-            ${_fieldLabel('svgTarget', 'Counts As')}
-            <div class="weight-type-grid" role="group" aria-label="Weight type">
-              <button type="button" class="wt-option ${currentWeightType === 0 ? 'active' : ''}" data-wt="0" aria-pressed="${currentWeightType === 0 ? 'true' : 'false'}">🎒 Base Weight (Carry)</button>
-              <button type="button" class="wt-option ${currentWeightType === 1 ? 'active' : ''}" data-wt="1" aria-pressed="${currentWeightType === 1 ? 'true' : 'false'}">👕 Worn on Body</button>
-              <button type="button" class="wt-option ${currentWeightType === 2 ? 'active' : ''}" data-wt="2" aria-pressed="${currentWeightType === 2 ? 'true' : 'false'}">🍏 Consumed</button>
-            </div>
-          </div>
+          <!-- 6. Counts As lives in the category picker row above (its third
+               chip). It is not repeated here. -->
 
           <!-- 6b. Backpack Specs (conditional — the PACK itself only, i.e. an
                item whose subcategory is Pack; docs/backpack-gear-feature.md).
@@ -4247,6 +4269,7 @@
           o.classList.toggle('active', on);
           o.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
+        syncCountsAsSummary();
       } else {
         // No longer classified as a backpack — clear the forced flag, keep
         // the user's current weight-type choice (don't fight a manual pick).
@@ -4256,6 +4279,18 @@
       // read the hidden comfort field, which survives drawer toggles).
       if (typeof syncBackpackZones === 'function') syncBackpackZones();
     };
+
+    // The closed Counts As chip is the only readout once the picker closes, so
+    // it mirrors whichever option is active (leading pill emoji dropped — the
+    // chip value is plain text).
+    function syncCountsAsSummary() {
+      const sum = topDoc.getElementById('gear-counts-as-summary');
+      if (!sum) return;
+      const on = topDoc.querySelector('.wt-option.active') || topDoc.querySelector('.wt-option[data-wt="0"]');
+      if (!on) return;
+      sum.textContent = String(on.textContent || '').replace(/^[^\p{L}\p{N}]+/u, '').trim();
+    }
+    syncCountsAsSummary();
 
     let _bpLockToastShown = false;
     topDoc.querySelectorAll('.wt-option').forEach(wt => {
@@ -4280,6 +4315,7 @@
         wt.setAttribute('aria-pressed', 'true');
         const hiddenWt = topDoc.getElementById('edit-gear-weight-type');
         if (hiddenWt) hiddenWt.value = wtCode;
+        syncCountsAsSummary();
         _gearFieldsTouched = true;
       });
     });
@@ -4408,6 +4444,7 @@
     _wirePickerChip('gear-subcategory-chip', 'gear-subcategory-popover');
     _wirePickerChip('best-temp-chip', 'best-temp-popover');
     _wirePickerChip('best-activity-chip', 'best-activity-popover');
+    _wirePickerChip('gear-counts-as-chip', 'gear-counts-as-popover');
 
     topDoc.querySelectorAll('.emc-picker-clear[data-clear-multi]').forEach(btn => {
       btn.addEventListener('click', (e) => {

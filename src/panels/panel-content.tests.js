@@ -7221,10 +7221,13 @@ async function runTests() {
     // the dialog's pill vocabulary is used, multi-select ';'-joined values
     // split into one chip each, and 'any' renders as its own chip so every
     // item states its fit.
-    t.assert(html.indexOf('sp-detail-badges') !== -1 && html.indexOf('🧊 0–2°C') !== -1,
-      'detail renders the best-for-temp badge (dialog pill vocabulary)');
-    t.assert(html.indexOf('🏔️ Hiking') !== -1,
-      'detail renders the best-for-activity badge');
+    // The chip draws its own stroke icon, so the vocabulary's leading emoji
+    // must NOT survive into the label (it rendered the icon twice).
+    t.assert(html.indexOf('sp-detail-badges') !== -1 && html.indexOf('0–2°C') !== -1
+      && html.indexOf('🧊') === -1,
+      'detail renders the best-for-temp badge text once — no duplicated emoji');
+    t.assert(html.indexOf(' Hiking</span>') !== -1 && html.indexOf('🏔️ Hiking') === -1,
+      'detail renders the best-for-activity badge without a duplicated emoji icon');
     t.assert(html.indexOf('sp-detail-badge--temp') !== -1 && html.indexOf('sp-detail-badge--act') !== -1,
       'temp/activity badges use the dedicated chip variants');
     // A dozen fit chips used to wrap into a top-right absolute block that
@@ -7351,8 +7354,9 @@ async function runTests() {
     t.assert(bare !== null && bare.indexOf('Notes &amp; Specs') !== -1 &&
       bare.indexOf('sp-detail-notes-card--empty') !== -1 && bare.indexOf('No notes added') !== -1,
       'bare item still renders the Notes section with the empty placeholder (dialog parity)');
-    t.assert(bare !== null && bare.indexOf('🌡️ Any Temp') !== -1 && bare.indexOf('🌟 Any Activity') !== -1,
-      'bare item renders Any Temp / Any Activity badges (fit always stated)');
+    t.assert(bare !== null && bare.indexOf('Any Temp') !== -1 && bare.indexOf('Any Activity') !== -1
+      && bare.indexOf('🌡️ Any Temp') === -1 && bare.indexOf('🌟 Any Activity') === -1,
+      'bare item renders Any Temp / Any Activity badges once (chip icon is the SVG, not a duplicated emoji)');
   });
 
   // ─── GearClosetPanel: globalOpenGearItemDetail seam ─────────────────
@@ -7446,11 +7450,11 @@ async function runTests() {
     if (!captured) return;
     const html = captured.opts.props.html;
     // Both temp ranges render as separate chips.
-    t.assert(html.indexOf('🌤️ 8–12°C') !== -1 && html.indexOf('🥶 5–8°C') !== -1,
+    t.assert(html.indexOf(' 8–12°C</span>') !== -1 && html.indexOf(' 5–8°C</span>') !== -1,
       'multi temp splits into one badge per range (8–12°C AND 5–8°C)');
     // Hiking maps through the dialog vocabulary; the custom 'climbing' token
     // (not in ACT_LABELS) falls back to its raw value.
-    t.assert(html.indexOf('🏔️ Hiking') !== -1 && html.indexOf('climbing') !== -1,
+    t.assert(html.indexOf(' Hiking</span>') !== -1 && html.indexOf(' climbing</span>') !== -1,
       'multi activity splits into one badge per activity (Hiking + custom climbing)');
     // The raw joined strings must never leak into the badge row.
     t.assert(html.indexOf('range8_12;range5_8') === -1 && html.indexOf('hiking;climbing') === -1,
@@ -7474,7 +7478,7 @@ async function runTests() {
     dupWin.GearClosetPanel.mount(dupSlot);
     const dupCard = dupSlot.querySelector('.gc-card');
     if (dupCard) dupCard.dispatchEvent({ type: 'click', target: { closest: function () { return null; } } });
-    t.assert(dup !== null && (dup.match(/🧊 0–2°C/g) || []).length === 1,
+    t.assert(dup !== null && (dup.match(/ 0–2°C<\/span>/g) || []).length === 1,
       'duplicate multi-values dedupe to a single badge chip');
     // Dialog parity: 'any' is mutually exclusive with concrete values (the
     // dialog's globalJoinGearMultiValue drops 'any' when concrete tokens
@@ -7495,9 +7499,9 @@ async function runTests() {
     mixedWin.GearClosetPanel.mount(mixedSlot);
     const mixedCard = mixedSlot.querySelector('.gc-card');
     if (mixedCard) mixedCard.dispatchEvent({ type: 'click', target: { closest: function () { return null; } } });
-    t.assert(mixed !== null && mixed.indexOf('🌤️ 8–12°C') !== -1 && mixed.indexOf('🌡️ Any Temp') === -1,
+    t.assert(mixed !== null && mixed.indexOf(' 8–12°C</span>') !== -1 && mixed.indexOf('Any Temp') === -1,
       "'any;range8_12' renders only the concrete badge (any suppressed when concrete exists)");
-    t.assert(mixed !== null && mixed.indexOf('🏔️ Hiking') !== -1 && mixed.indexOf('🌟 Any Activity') === -1,
+    t.assert(mixed !== null && mixed.indexOf(' Hiking</span>') !== -1 && mixed.indexOf('Any Activity') === -1,
       "'any;hiking' renders only the concrete badge (any suppressed when concrete exists)");
   });
 

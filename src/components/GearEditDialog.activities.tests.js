@@ -779,7 +779,7 @@ function hiddenActivityValue(bodyHtml) {
 }
 
 // ── Picker popovers: dialog semantics, real empty states, no empty boxes ──
-// Audit findings: the four summary-chip pickers announced aria-haspopup
+// Audit findings: the summary-chip pickers announced aria-haspopup
 // without the dialog role they promised; a category with no subcategories
 // still opened a full-width popover containing one italic line; the popover
 // surface had no height cap (so a tall picker grew past the modal edge) and
@@ -787,10 +787,13 @@ function hiddenActivityValue(bodyHtml) {
 {
   const fresh = openDialog({}, { name: 'x' });
   const html = fresh.html;
-  assert.ok((html.match(/class="popover-box emc-picker-popover[^"]*"[^>]*role="dialog"/g) || []).length === 4,
-    'all four picker popovers are dialogs (aria-haspopup="dialog" must be true)');
+  // Five: category, subcategory, Counts As (user request: it became a picker
+  // in the summary row), temp and activity.
+  assert.ok((html.match(/class="popover-box emc-picker-popover[^"]*"[^>]*role="dialog"/g) || []).length === 5,
+    'all five picker popovers are dialogs (aria-haspopup="dialog" must be true)');
   assert.ok(/id="gear-category-chip"[^>]*aria-controls="gear-category-popover"/.test(html)
     && /id="gear-subcategory-chip"[^>]*aria-controls="gear-subcategory-popover"/.test(html)
+    && /id="gear-counts-as-chip"[^>]*aria-controls="gear-counts-as-popover"/.test(html)
     && /id="best-temp-chip"[^>]*aria-controls="best-temp-popover"/.test(html)
     && /id="best-activity-chip"[^>]*aria-controls="best-activity-popover"/.test(html),
     'each trigger names the popover it opens');

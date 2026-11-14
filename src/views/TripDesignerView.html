@@ -2080,15 +2080,17 @@
     border-radius: 8px;
     color: var(--text-secondary, #94a3b8);
   }
-  /* The ⛶ and the collapse chevron are ONE right-aligned pair. The Quick Risks
-     head is `space-between` and carries title, count badge, ⛶ and chevron; the
-     badge is hidden whenever the card is OPEN (its own rule), so three live
-     children were spread across the row and the ⛶ parked mid-row instead of
-     sitting beside the chevron at the end (user report). An auto margin absorbs
-     the free space before the ⛶, which also keeps a visible badge reading as
-     part of the title. `>` is deliberate: the score card's ⛶ lives inside its
-     own `.td-score-h-right` group and must not be pushed away from that badge. */
-  .td-risk-card-h > .wam-expand { margin-left: auto; }
+  /* The ⛶ and the collapse chevron are ONE right-aligned pair. Quick Risks
+     mirrors the score card: count badge + ⛶ + chevron live in a single group
+     at the end of the head (user request). The group — not the ⛶ itself —
+     absorbs the free space, so the ⛶ always sits immediately left of the
+     chevron whether or not the count badge is showing. */
+  .td-risks-h-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+  }
   .td-insp-head .wam-expand:hover,
   .td-risk-card-h .wam-expand:hover {
     background: rgba(255, 255, 255, 0.08);
