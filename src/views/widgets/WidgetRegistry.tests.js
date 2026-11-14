@@ -227,6 +227,62 @@ function buildSandbox(windowExtras) {
 async function runTests() {
   var tester = new SimpleTester();
 
+  // ─── 0. mount scaffold (loading placeholder) ─────────────────
+  await tester.group('mount scaffold: an unpainted slot keeps its card box, a painted one fades in', async (t) => {
+    var sandbox = buildSandbox();
+    vm.runInContext(REGISTRY_SRC, sandbox);
+
+    // Deferred first paint (async widget): the slot holds a card-sized
+    // scaffold so the grid does not measure a sliver and reflow.
+    var wr = new sandbox.window.WidgetRegistryConstructor();
+    var slot = buildMockContainer('slot-async');
+    slot.setAttribute('data-widget', 'AsyncWidget');
+    var parent = buildMockParent([slot]);
+    wr.register('AsyncWidget', { mount: function () { /* paints on a later tick */ } });
+    wr.mountSlots(parent);
+    t.assert(slot.getAttribute('data-widget-loading') === '',
+      'an unpainted slot is marked loading (the reserved box is CSS\'s job)');
+    t.assert(String(slot.innerHTML).indexOf('widget-scaffold') !== -1,
+      'and the scaffold markup is drawn into it');
+
+    // First real paint retires the scaffold and asks for the fade.
+    slot.innerHTML = '<div class="widget"><span class="w-h">Ready</span></div>';
+    wr._endMountScaffold(slot);
+    t.assert(slot.getAttribute('data-widget-loading') === null,
+      'the loading marker is gone once the widget has painted');
+    t.assert(String(slot.innerHTML).indexOf('widget-scaffold') === -1
+      && String(slot.innerHTML).indexOf('Ready') !== -1,
+      'and the scaffold never survives beside the widget\'s own content');
+    wr._clearMountScaffold(slot);
+
+    // A synchronous mount paints in the same turn: no flash, no leftover.
+    var wr2 = new sandbox.window.WidgetRegistryConstructor();
+    var slot2 = buildMockContainer('slot-sync');
+    slot2.setAttribute('data-widget', 'SyncWidget');
+    var parent2 = buildMockParent([slot2]);
+    wr2.register('SyncWidget', {
+      mount: function (el) { el.innerHTML = '<div class="widget">Sync</div>'; },
+    });
+    wr2.mountSlots(parent2);
+    t.assert(slot2.getAttribute('data-widget-loading') === null
+      && String(slot2.innerHTML).indexOf('widget-scaffold') === -1,
+      'a synchronous mount leaves no scaffold behind');
+
+    // A re-mount over live content is a REFRESH: the slot must not be
+    // blanked to draw a skeleton over content that is already there.
+    var wr3 = new sandbox.window.WidgetRegistryConstructor();
+    var slot3 = buildMockContainer('slot-live');
+    slot3.setAttribute('data-widget', 'LiveWidget');
+    slot3.innerHTML = '<div class="widget">Live content</div>';
+    var parent3 = buildMockParent([slot3]);
+    wr3.register('LiveWidget', { mount: function () { /* later render */ } });
+    wr3.mountSlots(parent3);
+    t.assert(slot3.getAttribute('data-widget-loading') === null
+      && String(slot3.innerHTML).indexOf('Live content') !== -1,
+      'a refresh over live content never replaces it with a skeleton');
+    wr3._clearMountScaffold(slot3);
+  });
+
   // ─── 1. register / get / has / unregister / list ──────────────
   await tester.group('WidgetRegistry: register / get / has / unregister / list', function (t) {
     var sb = buildSandbox();

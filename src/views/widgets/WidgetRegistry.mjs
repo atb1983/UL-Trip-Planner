@@ -546,6 +546,99 @@
     }
   };
 
+  // ── Mount scaffold (loading placeholder) ───────────────────────
+  // A widget slot that has not painted yet measures its own empty content, so
+  // the card collapses to a sliver and the grid reflows around it; the widget
+  // then paints and the card snaps to size. The scaffold reserves a card-sized
+  // box from the first frame and is replaced by the widget's own content on
+  // its first real paint, with a one-shot fade. ONLY an empty slot gets one:
+  // a re-mount over live content is a refresh, and blanking it to draw a
+  // skeleton would be the collapse this exists to prevent.
+  var _WIDGET_SCAFFOLD_HTML = '<div class="widget-scaffold" aria-hidden="true">'
+    + '<span class="widget-scaffold-bar is-title"></span>'
+    + '<span class="widget-scaffold-bar"></span>'
+    + '<span class="widget-scaffold-bar is-short"></span>'
+    + '</div>';
+
+  /**
+   * Draw the loading scaffold into an empty slot.
+   * @param {HTMLElement} slot
+   * @returns {boolean} true when a scaffold was drawn
+   */
+  WidgetRegistry.prototype._beginMountScaffold = function (slot) {
+    if (!slot || typeof slot.setAttribute !== 'function') return false;
+    try {
+      var hasContent = (slot.children && slot.children.length > 0)
+        || (typeof slot.innerHTML === 'string' && slot.innerHTML.replace(/\s+/g, '') !== '');
+      if (hasContent) return false;
+      slot.setAttribute('data-widget-loading', '');
+      if (typeof slot.innerHTML !== 'undefined') slot.innerHTML = _WIDGET_SCAFFOLD_HTML;
+      // A widget may paint later than its mount returns (an async fetch path).
+      // Watch the slot for the first child that is not the scaffold; the
+      // timeout is the fallback for a widget that never paints at all.
+      if (typeof window !== 'undefined' && typeof window.MutationObserver === 'function') {
+        var self = this;
+        var obs = new window.MutationObserver(function () {
+          var sc = (typeof slot.querySelector === 'function') ? slot.querySelector('.widget-scaffold') : null;
+          if (!sc || !slot.children || slot.children.length > 1) self._endMountScaffold(slot);
+        });
+        obs.observe(slot, { childList: true });
+        slot._tdScaffoldObserver = obs;
+        slot._tdScaffoldTimer = setTimeout(function () { self._endMountScaffold(slot, true); }, 6000);
+      }
+      return true;
+    } catch (_) { return false; }
+  };
+
+  /**
+   * Retire the scaffold once the widget has painted. When the slot still holds
+   * only the scaffold, it stays (that IS the loading state) unless `force`.
+   * @param {HTMLElement} slot
+   * @param {boolean} [force] — drop the scaffold even if nothing painted yet
+   */
+  WidgetRegistry.prototype._endMountScaffold = function (slot, force) {
+    if (!slot) return;
+    try {
+      var scaffold = (typeof slot.querySelector === 'function') ? slot.querySelector('.widget-scaffold') : null;
+      var html = (typeof slot.innerHTML === 'string') ? slot.innerHTML : '';
+      var childCount = slot.children ? slot.children.length : 0;
+      // Real DOM: the scaffold is the only CHILD. A mock slot (and any host that
+      // exposes innerHTML without live child nodes) is read from the markup, so
+      // the "still loading" answer does not depend on node identity.
+      var onlyScaffold = (scaffold && childCount === 1)
+        || (html.indexOf('widget-scaffold') !== -1 && childCount === 0 && !scaffold);
+      if (onlyScaffold && !force) return;
+      this._clearMountScaffold(slot);
+      if (scaffold && scaffold.parentNode && typeof scaffold.parentNode.removeChild === 'function') {
+        scaffold.parentNode.removeChild(scaffold);
+      }
+      if (slot.classList && typeof slot.classList.add === 'function') {
+        slot.classList.remove('widget-ready');
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(function () { if (slot.classList) slot.classList.add('widget-ready'); });
+        } else {
+          slot.classList.add('widget-ready');
+        }
+      }
+    } catch (_) { /* a partial DOM must not break a mount */ }
+  };
+
+  /** Detach a slot's scaffold watcher (painted, unmounted or torn down). */
+  WidgetRegistry.prototype._clearMountScaffold = function (slot) {
+    if (!slot) return;
+    try {
+      if (slot._tdScaffoldObserver) {
+        slot._tdScaffoldObserver.disconnect();
+        slot._tdScaffoldObserver = null;
+      }
+      if (slot._tdScaffoldTimer) {
+        clearTimeout(slot._tdScaffoldTimer);
+        slot._tdScaffoldTimer = null;
+      }
+      if (typeof slot.removeAttribute === 'function') slot.removeAttribute('data-widget-loading');
+    } catch (_) {}
+  };
+
   /** Read-only duplicate-mount counters. */
   WidgetRegistry.prototype.getChurnStats = function () {
     return { total: this._churn.total, byName: Object.assign({}, this._churn.byName) };
@@ -632,7 +725,12 @@
           mounted.push(name);
           continue;
         }
+        // Card-sized scaffold BEFORE the mount: an unpainted slot holds its
+        // box instead of collapsing the grid, and the fade runs when the
+        // widget's first paint retires it.
+        this._beginMountScaffold(slot);
         mountFn(slot, slotProps);
+        this._endMountScaffold(slot);
         mounted.push(name);
         this._markMounted(slot, name);
       } catch (err) {
@@ -690,6 +788,7 @@
       // A torn-down slot keeps no re-render watcher (the DOM writes above
       // would otherwise be answered by a re-assert on a dead slot).
       this._unwatchSlotForRerender(s);
+      this._clearMountScaffold(s);
       this._clearMountMarker(s);
     }
 
@@ -1070,7 +1169,12 @@
           mounted.push(name);
           continue;
         }
+        // Card-sized scaffold BEFORE the mount: an unpainted slot holds its
+        // box instead of collapsing the grid, and the fade runs when the
+        // widget's first paint retires it.
+        this._beginMountScaffold(slot);
         mountFn(slot, slotProps);
+        this._endMountScaffold(slot);
         mounted.push(name);
         this._markMounted(slot, name);
       } catch (err) {
