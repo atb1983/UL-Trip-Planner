@@ -150,11 +150,34 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
   }
 
   function _fmtMinutes(totalMins) {
-    var h = Math.floor(totalMins / 60);
-    var m = Math.floor(totalMins % 60);
+    var mins = Math.floor(Number(totalMins));
+    if (!isFinite(mins)) return '—';
+    mins = ((mins % 1440) + 1440) % 1440;
+    try {
+      var tf = (typeof window !== 'undefined' && window.TimeFormat) ? window.TimeFormat : null;
+      if (tf && typeof tf.formatMinutes === 'function') return tf.formatMinutes(mins) || '—';
+      if (tf && typeof tf.formatHM === 'function') return tf.formatHM(Math.floor(mins / 60), mins % 60) || '—';
+    } catch (_) {}
+    var h = Math.floor(mins / 60);
+    var m = mins % 60;
     var ampm = h >= 12 ? 'PM' : 'AM';
     h = h % 12 || 12;
     return h + ':' + (m < 10 ? '0' : '') + m + ' ' + ampm;
+  }
+
+  function _fmtSkyDisplayTime(value) {
+    if (value == null) return '—';
+    var s = String(value).trim();
+    if (!s || s === '—') return '—';
+    try {
+      var tf = (typeof window !== 'undefined' && window.TimeFormat) ? window.TimeFormat : null;
+      if (tf && typeof tf.formatAny === 'function') {
+        var out = tf.formatAny(s);
+        if (out) return out;
+      }
+    } catch (_) {}
+    var mins = _parseFmtTime(s);
+    return mins == null ? s : _fmtMinutes(mins);
   }
 
   // Parse "7:05 AM" / "7:05 PM" / "19:05" back to minutes-of-day.
@@ -391,11 +414,7 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
     return d;
   }
   function _fmtMins(mins) {
-    var m = ((Math.round(mins) % 1440) + 1440) % 1440;
-    var hh = Math.floor(m / 60), mm = m % 60;
-    var ap = hh >= 12 ? 'PM' : 'AM';
-    hh = hh % 12 || 12;
-    return hh + ':' + (mm < 10 ? '0' : '') + mm + ' ' + ap;
+    return _fmtMinutes(mins);
   }
   function _widgetDayLabel(offset) {
     var d = _widgetDate(offset);
@@ -542,15 +561,19 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
     }
     return html + '</div>';
   }
-  function _buildWidgetSummary(sky, view) {
+  function _buildWidgetSummary(sky, opts) {
+    opts = opts || {};
     var cloud = (typeof sky.cloudCoverPct === 'number') ? Math.round(sky.cloudCoverPct) + '%' : null;
-    var isCards = (view === 'cards');
+    // opts can be legacy view string 'cards' or options object
+    var isCards = (opts === 'cards') || !!opts.includeMoonrise;
+    var goldenTxt = (opts && opts.goldenTxt) ? opts.goldenTxt : _fmtSkyDisplayTime(sky.goldenHour);
+    var moonriseTxt = (opts && opts.moonriseTxt) ? opts.moonriseTxt : _fmtSkyDisplayTime(sky.moonrise);
     // Daylight chip is shown in both views; avoid repeating it here.
     // In curve view moonrise is shown in .sky-moon-info, so omit it from summary.
     var parts = [];
-    parts.push('<span>' + _wIco('Golden') + ' Golden <b>' + _esc(sky.goldenHour) + '</b></span>');
+    parts.push('<span>' + _wIco('Golden') + ' Golden <b>' + _esc(goldenTxt) + '</b></span>');
     if (isCards) {
-      parts.push('<span>' + _wIco('Moon') + ' Moonrise <b>' + _esc(sky.moonrise) + '</b></span>');
+      parts.push('<span>' + _wIco('Moon') + ' Moonrise <b>' + _esc(moonriseTxt) + '</b></span>');
     }
     if (cloud) parts.push('<span>☁ Cloud <b>' + cloud + '</b></span>');
     parts.push('<span>✦ Stars <b>' + _starLabel(sky) + '</b></span>');
@@ -948,11 +971,18 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
       i18nKey: 'widget.title.skyline',
       metaHtml: _buildWidgetViewToggle(view)
     });
+    var sunriseTxt = _fmtSkyDisplayTime(sky.sunrise);
+    var sunsetTxt = _fmtSkyDisplayTime(sky.sunset);
+    var solarNoonTxt = _fmtSkyDisplayTime(sky.solarNoon);
+    var goldenTxt = _fmtSkyDisplayTime(sky.goldenHour);
+    var moonriseTxt = _fmtSkyDisplayTime(sky.moonrise);
+    var moonsetTxt = _fmtSkyDisplayTime(sky.moonset);
+
     var miniPreview = '<div class="widget-mini-preview sky-mini">' +
       '<span class="sky-mini-ico" aria-hidden="true">' + ((window.UL_ICONS&&window.UL_ICONS.svgSunrise)||"<svg class=\"ul-ico-svg\" viewBox=\"0 0 24 24\" width=\"1em\" height=\"1em\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 3v3\"></path><path d=\"M5.6 6.6l2.1 2.1\"></path><path d=\"M3 13h3\"></path><path d=\"M18 13h3\"></path><path d=\"M16.3 8.7l2.1-2.1\"></path><path d=\"M3 18h18\"></path><path d=\"M7 13a5 5 0 0 1 10 0\"></path></svg>") + '</span>' +
-      '<span class="sky-mini-time">' + _esc(sky.sunrise) + '</span>' +
+      '<span class="sky-mini-time">' + _esc(sunriseTxt) + '</span>' +
       '<span class="sky-mini-arrow" aria-hidden="true">→</span>' +
-      '<span class="sky-mini-time">' + _esc(sky.sunset) + '</span>' +
+      '<span class="sky-mini-time">' + _esc(sunsetTxt) + '</span>' +
     '</div>';
 
     var body = '<style>' + SKY_WCSS + '</style>' + h + miniPreview +
@@ -962,18 +992,18 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
       (isCards ? '' :
         // One aligned row under the chart: which event each time is.
         '<div class="sky-time-row">' +
-          '<span class="sky-time"><span class="sky-time-ico" aria-hidden="true">' + ((window.UL_ICONS&&window.UL_ICONS.svgSunrise)||"<svg class=\"ul-ico-svg\" viewBox=\"0 0 24 24\" width=\"1em\" height=\"1em\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 3v3\"></path><path d=\"M5.6 6.6l2.1 2.1\"></path><path d=\"M3 13h3\"></path><path d=\"M18 13h3\"></path><path d=\"M16.3 8.7l2.1-2.1\"></path><path d=\"M3 18h18\"></path><path d=\"M7 13a5 5 0 0 1 10 0\"></path></svg>") + '</span><b>' + _esc(sky.sunrise) + '</b></span>' +
-          '<span class="sky-time"><span class="sky-time-ico" aria-hidden="true">' + ((window.UL_ICONS&&window.UL_ICONS.svgSun)||"<svg class=\"ul-ico-svg\" viewBox=\"0 0 24 24\" width=\"1em\" height=\"1em\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"4\"></circle><path d=\"M12 2v2\"></path><path d=\"M12 20v2\"></path><path d=\"m4.93 4.93 1.41 1.41\"></path><path d=\"m17.66 17.66 1.41 1.41\"></path><path d=\"M2 12h2\"></path><path d=\"M20 12h2\"></path><path d=\"m6.34 17.66-1.41 1.41\"></path><path d=\"m19.07 4.93-1.41 1.41\"></path></svg>") + '</span><b>' + _esc(sky.solarNoon) + '</b></span>' +
-          '<span class="sky-time"><span class="sky-time-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v3"></path><path d="M5.6 6.6l2.1 2.1"></path><path d="M3 13h3"></path><path d="M18 13h3"></path><path d="M16.3 8.7l2.1-2.1"></path><path d="M3 18h18"></path><path d="M7 13a5 5 0 0 1 10 0"></path><path d="M16 21l-4-3-4 3"></path></svg></span><b>' + _esc(sky.sunset) + '</b></span>' +
+          '<span class="sky-time"><span class="sky-time-ico" aria-hidden="true">' + ((window.UL_ICONS&&window.UL_ICONS.svgSunrise)||"<svg class=\"ul-ico-svg\" viewBox=\"0 0 24 24\" width=\"1em\" height=\"1em\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M12 3v3\"></path><path d=\"M5.6 6.6l2.1 2.1\"></path><path d=\"M3 13h3\"></path><path d=\"M18 13h3\"></path><path d=\"M16.3 8.7l2.1-2.1\"></path><path d=\"M3 18h18\"></path><path d=\"M7 13a5 5 0 0 1 10 0\"></path></svg>") + '</span><b>' + _esc(sunriseTxt) + '</b></span>' +
+          '<span class="sky-time"><span class="sky-time-ico" aria-hidden="true">' + ((window.UL_ICONS&&window.UL_ICONS.svgSun)||"<svg class=\"ul-ico-svg\" viewBox=\"0 0 24 24\" width=\"1em\" height=\"1em\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><circle cx=\"12\" cy=\"12\" r=\"4\"></circle><path d=\"M12 2v2\"></path><path d=\"M12 20v2\"></path><path d=\"m4.93 4.93 1.41 1.41\"></path><path d=\"m17.66 17.66 1.41 1.41\"></path><path d=\"M2 12h2\"></path><path d=\"M20 12h2\"></path><path d=\"m6.34 17.66-1.41 1.41\"></path><path d=\"m19.07 4.93-1.41 1.41\"></path></svg>") + '</span><b>' + _esc(solarNoonTxt) + '</b></span>' +
+          '<span class="sky-time"><span class="sky-time-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v3"></path><path d="M5.6 6.6l2.1 2.1"></path><path d="M3 13h3"></path><path d="M18 13h3"></path><path d="M16.3 8.7l2.1-2.1"></path><path d="M3 18h18"></path><path d="M7 13a5 5 0 0 1 10 0"></path><path d="M16 21l-4-3-4 3"></path></svg></span><b>' + _esc(sunsetTxt) + '</b></span>' +
         '</div>' +
         // Moon: phase + illumination + rise/set on ONE line.
         '<div class="sky-moon-info">' +
           '<span class="sky-moon-emoji" aria-hidden="true">' + _esc(sky.moonEmoji) + '</span>' +
           '<span class="sky-moon-phase">' + _esc(sky.moonPhase) + '</span>' +
           '<span class="sky-moon-illum">' + _esc(String(sky.moonIllum)) + '% illuminated</span>' +
-          '<span class="sky-moon-times"><span aria-hidden="true" style="display:inline-flex;align-items:center;vertical-align:-0.1em"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="0.9em" height="0.9em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path></svg></span> <b>' + _esc(sky.moonrise) + '</b> · <span aria-hidden="true" style="display:inline-flex;align-items:center;vertical-align:-0.1em"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="0.9em" height="0.9em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"></path><path d="m19 12-7 7-7-7"></path></svg></span> <b>' + _esc(sky.moonset) + '</b></span>' +
+          '<span class="sky-moon-times"><span aria-hidden="true" style="display:inline-flex;align-items:center;vertical-align:-0.1em"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="0.9em" height="0.9em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path></svg></span> <b>' + _esc(moonriseTxt) + '</b> · <span aria-hidden="true" style="display:inline-flex;align-items:center;vertical-align:-0.1em"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="0.9em" height="0.9em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"></path><path d="m19 12-7 7-7-7"></path></svg></span> <b>' + _esc(moonsetTxt) + '</b></span>' +
         '</div>') +
-      _buildWidgetSummary(sky, view);
+      _buildWidgetSummary(sky, { includeMoonrise: isCards, goldenTxt: goldenTxt, moonriseTxt: moonriseTxt });
 
     var viewClass = isCards ? ' sky-view-cards' : ' sky-view-curve';
     var html = window.BaseWidget.container(body, 'dw-card widget-skyline' + viewClass, { id: 'dw-skyline-card', style: 'cursor:pointer;' });
