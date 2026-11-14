@@ -22,7 +22,18 @@
   function setBind(slotEl, key, value) {
     if (!slotEl || !key || value == null) return;
     try { var el = slotEl.querySelector('[data-bind="' + key + '"]'); if (el) el.textContent = String(value); } catch (_) {}
-  }  // ONE category rule for this surface, mirroring the Gear Closet panel (the
+  }
+
+  // Category and item names are user/import data. This compact list renders
+  // them through innerHTML, so escape at the boundary rather than trusting the
+  // closet to hold only safe text.
+  function _esc(str) {
+    if (typeof str !== 'string') return String(str == null ? '' : str);
+    return str.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  // ONE category rule for this surface, mirroring the Gear Closet panel (the
   // canonical closet UI): the stored label is canonicalised first, so a legacy
   // 'Cook'/'Nutrition' row shares the bucket the panel shows it in, and the
   // bucket keys are then ordered by the shared taxonomy order rather than
@@ -103,10 +114,10 @@
         var catWt = 0;
         for (var ii = 0; ii < items.length; ii++) { if (items[ii].weight != null) catWt += Number(items[ii].weight); }
         bh += '<details class="at-insp-gear-closet-category" open>' +
-          '<summary><span class="gcc-name">' + cn + '</span><span class="gcc-count">' + items.length + ' items</span><span class="gcc-wt">' + catWt + ' g</span></summary>';
+          '<summary><span class="gcc-name">' + _esc(cn) + '</span><span class="gcc-count">' + items.length + ' items</span><span class="gcc-wt">' + catWt + ' g</span></summary>';
         for (var ji = 0; ji < items.length; ji++) {
           var gi = items[ji];
-          bh += '<div class="at-insp-gear-closet-item"><span class="gci-name">' + (gi.name || 'Item') + '</span><span class="gci-wt">' + (gi.weight != null ? gi.weight + 'g' : '--') + '</span></div>';
+          bh += '<div class="at-insp-gear-closet-item"><span class="gci-name">' + _esc(gi.name || 'Item') + '</span><span class="gci-wt">' + _esc(gi.weight != null ? gi.weight + 'g' : '--') + '</span></div>';
         }
         bh += '</details>';
       }

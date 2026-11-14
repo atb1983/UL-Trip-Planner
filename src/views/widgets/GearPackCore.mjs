@@ -4678,9 +4678,15 @@ function _scanTripTemps(dayArr, draft) {
   // without it 'Trail Sandals' matched 'trail' (→ 🥾) and 'Pack Liner' matched
   // 'pack' (→ 🎒), and both read as the wrong kind of object.
   var THUMBS = {
+    // Compound names first: a generic keyword inside one must not steal the
+    // glyph. These are also the default-catalog names, so the seeded closet
+    // reads as the object it is instead of the category fallback.
+    'running belt': '🎒', 'trash bag liner': '🧳',
+    'dog bootie': '🐾', 'dog blanket': '🛌', 'dog pack': '🐕',
+    'repair kit': '🧰', 'windshirt': '🧥', 'wind shell': '🧥',
     'trail sandal': '🩴', 'sandal': '🩴', 'flip flop': '🩴',
     'trail pants': '👖', 'running short': '🩳', 'liner short': '🩳',
-    'rain shell': '🧥', 'wind shell': '🌬️', 'windshirt': '🌬️',
+    'rain shell': '🧥',
     'liner sock': '🧦', 'camp bootie': '🧦', 'pack liner': '🧳',
     'sleep mask': '🎧', 'ear plug': '🎧', 'earplug': '🎧',
     'neck gaiter': '🧣', 'sun hat': '🧢', 'tent footprint': '📐',
@@ -4711,7 +4717,8 @@ function _scanTripTemps(dayArr, draft) {
     'gaiter': '🧣', 'balaclava': '🧣', 'visor': '🧢', 'cap': '🧢',
     'compass': '🧭', 'map': '🗺️', 'gps': '🛰️', 'beacon': '📡',
     'phone': '📱', 'camera': '📷', 'charger': '🔌', 'solar': '🔌', 'power bank': '🔋',
-    'sunscreen': '🧴', 'bottle': '🧴', 'flask': '🧴', 'soap': '🧼',
+    'sunscreen': '🧴', 'bottle': '🥤', 'flask': '🥤', 'soap': '🧼',
+    'blanket': '🛌',
     'towel': '🧻', 'toothbrush': '🪥', 'bug spray': '🧴', 'insect': '🦟',
     'bowl': '🥣', 'spork': '🥄', 'mug': '☕', 'cup': '☕', 'lighter': '🔥',
     'matches': '🔥', 'fuel': '⛽', 'gas': '⛽', 'canister': '⛽', 'filter': '💧',
@@ -4725,10 +4732,13 @@ function _scanTripTemps(dayArr, draft) {
     var name = ((item && (item.name || item.item)) || '').toLowerCase();
     for (var k in THUMBS) { if (name.indexOf(k) >= 0) return THUMBS[k]; }
     var cat = ((item && item.category) || '').toLowerCase();
+    if (cat.indexOf('backpack') >= 0) return '🎒';
     if (cat.indexOf('clothing') >= 0) return '👕';
+    if (cat.indexOf('companion') >= 0 || cat.indexOf('dog') >= 0) return '🐕';
     if (cat.indexOf('sleep') >= 0) return '🛌';
     if (cat.indexOf('shelter') >= 0) return '⛺';
-    if (cat.indexOf('cook') >= 0) return '🍳';
+    if (cat.indexOf('cook') >= 0 || cat.indexOf('nutrition') >= 0) return '🍳';
+    if (cat.indexOf('essentials') >= 0) return '🧭';
     return '📦';
   }
 

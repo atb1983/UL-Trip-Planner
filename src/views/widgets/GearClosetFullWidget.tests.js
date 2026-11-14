@@ -72,7 +72,12 @@ function textsOf(html, cls) {
   const re = new RegExp('class="' + cls + '">([^<]*)<', 'g');
   const out = [];
   let m;
-  while ((m = re.exec(html))) out.push(m[1]);
+  while ((m = re.exec(html))) {
+    // The renderer escapes text at the HTML boundary; the DOM would decode it,
+    // so decode here to compare the TEXT the user sees.
+    out.push(m[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>'));
+  }
   return out;
 }
 
@@ -153,6 +158,23 @@ const tester = new SimpleTester();
     // 10 rows, 9 canonical buckets: the two legacy labels share one group.
     t.assert(textsOf(html, 'gcc-name').length === 9,
       'the two legacy labels merge into one group (got ' + textsOf(html, 'gcc-name').length + ')');
+  });
+
+  await tester.group('output boundary: category and item names are escaped', (t) => {
+    const sb = buildWidget([
+      { name: '<img src=x onerror=alert(1)>', category: '<script>alert(2)</script>', weight: '<b>1</b>' },
+      { name: 'Tent', category: 'Shelter', weight: 1400 },
+    ]);
+    const slot = buildSlot();
+    sb.mountGearClosetFull(slot, {});
+    const html = slot.browse.innerHTML;
+    t.assert(html.indexOf('<img src=x') === -1, 'an item name cannot inject an <img> tag');
+    t.assert(html.indexOf('&lt;img src=x onerror=alert(1)&gt;') !== -1,
+      'the item name is rendered as text');
+    t.assert(html.indexOf('<script>') === -1, 'a category cannot inject a <script> tag');
+    t.assert(html.indexOf('&lt;script&gt;alert(2)&lt;/script&gt;') !== -1, 'the category is rendered as text');
+    t.assert(html.indexOf('<b>1</b>') === -1 && html.indexOf('&lt;b&gt;1&lt;/b&gt;g') !== -1,
+      'a non-numeric weight is escaped too');
   });
 
   await tester.group('an empty closet keeps the empty state', (t) => {

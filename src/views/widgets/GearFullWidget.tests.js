@@ -159,6 +159,24 @@ async function runTests() {
       'an empty checklist keeps the placeholder, never a vacant 0/0 (got ' + slotEmpty._textByFingerprint['data-bind="at-insp-gear-badge"'] + ')');
   });
 
+  await tester.group('output boundary: gear names and weights are escaped', (t) => {
+    const hostile = {
+      getGearList() {
+        return [{ id: 'x', name: '<img src=x onerror=alert(1)>', packed: false, weight: '<b>1</b>' }];
+      },
+    };
+    const sb = buildSandbox({ appDataStore: hostile });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearFull(slot);
+    const html = slot._textByFingerprint['#at-insp-gear-list'] || '';
+    t.assert(html.indexOf('<img src=x') === -1, 'a gear name cannot inject an <img> tag');
+    t.assert(html.indexOf('&lt;img src=x onerror=alert(1)&gt;') !== -1,
+      'the name is rendered as text (got ' + html + ')');
+    t.assert(html.indexOf('<b>1</b>') === -1 && html.indexOf('&lt;b&gt;1&lt;/b&gt;') !== -1,
+      'a non-numeric weight is escaped too');
+  });
+
   await tester.group('Phase 3: subscribes to keyed gear notifications and re-renders the list', (t) => {
     const gearList = [{ id: 'tent', name: 'Tent', packed: true, weight: 1200 }];
     const store = {
