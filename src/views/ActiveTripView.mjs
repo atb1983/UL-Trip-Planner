@@ -12796,6 +12796,32 @@ function atHydrateHeroTimer(canvas) {
       }
     } catch (_) {}
   }
+
+  // Dynamic start-badge countdown in hero title row (pre-deploy upcoming trips).
+  try {
+    var _startCountEl = (typeof canvas.querySelector === 'function')
+      ? canvas.querySelector('[data-bind="at-hero-start-count"]')
+      : null;
+    if (_startCountEl) {
+      var _startCountText = '';
+      var _showStartCount = false;
+      if (state === 'pre-deploy' && draft && draft.startDate) {
+        var _countStartMs = new Date(draft.startDate).getTime();
+        if (isFinite(_countStartMs)) {
+          var _secsToStart = Math.floor((_countStartMs - Date.now()) / 1000);
+          if (_secsToStart > 0) {
+            var _countLabel = (typeof atFormatHeroCountdown === 'function')
+              ? atFormatHeroCountdown(_secsToStart)
+              : atFormatHeroTimer(_secsToStart);
+            _startCountText = _atT('at.hero.timer.startsIn', 'Starts in') + ' ' + _countLabel;
+            _showStartCount = true;
+          }
+        }
+      }
+      _startCountEl.textContent = _startCountText;
+      _startCountEl.hidden = !_showStartCount;
+    }
+  } catch (_) {}
   // Past-planned-end warning (user request): a deployed trip whose planned
   // end (startDate + durationDays) has passed + 60 min grace reads
   // "Past planned end · 1h 20m". Informational only — the count-up keeps
@@ -14026,13 +14052,8 @@ function atHydrateHeaderFromDraft(canvas) {
       atStartDay.textContent = atStartParts.day;
       atStartTime.textContent = atStartParts.time;
       atStartBadge.hidden = false;
-      if (atStartCount) {
-        // Countdown is surfaced in the hero title for upcoming trips to match
-        // the dashboard hero; keep the badge compact (day/time) without a
-        // duplicate "Starts in ..." label.
-        atStartCount.textContent = '';
-        atStartCount.hidden = true;
-      }
+      // Countdown text/state is owned by atHydrateHeroTimer (ticks every second).
+      // Avoid clobbering it here so the badge stays dynamic.
     } else {
       atStartBadge.hidden = true;
       if (atStartCount) { atStartCount.textContent = ''; atStartCount.hidden = true; }

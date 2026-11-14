@@ -707,21 +707,44 @@
       return !isFinite(age) || age >= GARMIN_SYNC_STALE_MS;
     } catch (_) { return true; }
   }
+  function _reportGarminBgProgress(text, opts) {
+    try {
+      if (typeof window !== 'undefined' && window.DiscoveryPanel && typeof window.DiscoveryPanel.showBackgroundProgress === 'function') {
+        window.DiscoveryPanel.showBackgroundProgress(text, opts || {});
+      }
+    } catch (_) {}
+  }
+  function _hideGarminBgProgress(delayMs) {
+    try {
+      if (typeof window !== 'undefined' && window.DiscoveryPanel && typeof window.DiscoveryPanel.hideBackgroundProgress === 'function') {
+        window.DiscoveryPanel.hideBackgroundProgress(delayMs);
+      }
+    } catch (_) {}
+  }
+
   function _syncGarmin(slot, opts) {
-    if (_garminSyncing) return;
-    var auto = !!(opts && opts.auto);
+    opts = opts || {};
+    if (_garminSyncing) return Promise.resolve({ ok: false, reason: 'busy' });
+    var auto = !!opts.auto;
     var configured = _garminKeyConfigured();
-    if (auto && configured === false) return;
+    if (auto && configured === false) return Promise.resolve({ ok: false, reason: 'not-configured' });
     _garminSyncing = true;
     if (auto) _garminAutoSyncAttempt = Date.now();
     if (slot) _paint(slot);
     var showToast = function (msg, type) {
       try { if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') window.globalShowToast(msg, type || 'info'); } catch (_) {}
     };
-    if (auto || !(opts && opts.silent)) {
+    var reportProgress = !auto && !opts.silent;
+    if (reportProgress) {
+      _reportGarminBgProgress(_t('panel.calendar.garminSyncing', 'Syncing Garmin activities…'), {
+        sub: _t('panel.calendar.garminSyncSub', 'Syncing Garmin activities with your calendar and trip history'),
+        state: 'loading'
+      });
+    }
+    if (!auto && !(opts && opts.silent)) {
       showToast(_t('panel.calendar.garminSyncing', 'Syncing Garmin activities…'), 'info');
     }
-    fetch('/api/providers/garmin/activities?limit=50', { credentials: 'same-origin' })
+    return fetch('/api/providers/garmin/activities?limit=50', { credentials: 'same-origin' })
       .then(function (res) {
         return res.json().then(function (data) { return { ok: res.ok, status: res.status, data: data || {} }; }).catch(function () { return { ok: res.ok, status: res.status, data: {} }; });
       })
@@ -729,28 +752,60 @@
         _garminSyncing = false;
         if (!r.ok) {
           var code = r.data && r.data.code;
+          var msg = _t('panel.calendar.garminSyncFailed', 'Could not sync Garmin activities right now.');
           if (code === 'PROVIDER_KEY_MISSING') {
-            if (!auto) showToast(_t('panel.calendar.garminKeyMissing', 'Add a Garmin Personal API key in Preferences → API Keys to sync activities.'), 'warn');
+            msg = _t('panel.calendar.garminKeyMissing', 'Add a Garmin Personal API key in Preferences → API Keys to sync activities.');
           } else if (code === 'PROVIDER_AUTH_FAILED') {
-            showToast(_t('panel.calendar.garminAuthFailed', 'Garmin key is expired, revoked, or invalid. Update it in Preferences → API Keys.'), 'warn');
-          } else if (!auto) {
-            showToast(_t('panel.calendar.garminSyncFailed', 'Could not sync Garmin activities right now.'), 'warn');
+            msg = _t('panel.calendar.garminAuthFailed', 'Garmin key is expired, revoked, or invalid. Update it in Preferences → API Keys.');
           }
+          if (!auto || code === 'PROVIDER_AUTH_FAILED') showToast(msg, code === 'PROVIDER_AUTH_FAILED' ? 'warn' : 'warn');
+          if (reportProgress) _reportGarminBgProgress(msg, { state: 'error' });
+          if (reportProgress) _hideGarminBgProgress(2600);
           if (slot) _paint(slot);
-          return;
+          return { ok: false, code: code || 'error' };
         }
         var activities = Array.isArray(r.data.activities) ? r.data.activities : [];
         _garminCacheWrite(activities);
         _reloadEvents();
         if (slot) _paint(slot);
-        showToast(_t('panel.calendar.garminSynced', 'Synced {n} Garmin activities.').replace('{n}', String(activities.length)), 'success');
+        var doneMsg = _t('panel.calendar.garminSynced', 'Synced {n} Garmin activities.').replace('{n}', String(activities.length));
+        showToast(doneMsg, 'success');
+        if (reportProgress) _reportGarminBgProgress(doneMsg, { state: 'success' });
+        if (reportProgress) _hideGarminBgProgress(2200);
+        try {
+          if (typeof window !== 'undefined' && window.globalAppEventBus && typeof window.globalAppEventBus.emit === 'function') {
+            window.globalAppEventBus.emit('garmin:activities-synced', { count: activities.length, syncedAt: Date.now() });
+          }
+        } catch (_) {}
+        return { ok: true, count: activities.length };
       })
       .catch(function () {
         _garminSyncing = false;
-        if (!auto) showToast(_t('panel.calendar.garminSyncFailed', 'Could not sync Garmin activities right now.'), 'warn');
+        var failMsg = _t('panel.calendar.garminSyncFailed', 'Could not sync Garmin activities right now.');
+        if (!auto) showToast(failMsg, 'warn');
+        if (reportProgress) _reportGarminBgProgress(failMsg, { state: 'error' });
+        if (reportProgress) _hideGarminBgProgress(2600);
         if (slot) _paint(slot);
+        return { ok: false, code: 'network' };
       });
   }
+
+  // Expose Garmin sync for other surfaces (API keys/preferences, etc.).
+  try {
+    if (typeof window !== 'undefined') {
+      window.globalSyncGarminActivities = function (opts) { return _syncGarmin(null, opts || {}); };
+      window.globalGetGarminSyncState = function () {
+        try {
+          var cache = _garminCacheRead();
+          return {
+            syncing: !!_garminSyncing,
+            syncedAt: Number(cache.syncedAt) || 0,
+            count: Array.isArray(cache.activities) ? cache.activities.length : 0
+          };
+        } catch (_) { return { syncing: !!_garminSyncing, syncedAt: 0, count: 0 }; }
+      };
+    }
+  } catch (_) {}
   function _maybeAutoSyncGarmin(slot) {
     try {
       if (_garminSyncing) return;
