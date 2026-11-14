@@ -1897,7 +1897,7 @@
         + '</article>';
 
       if (info.keyName === 'garmin' && configured && cardState.enabled) {
-        var syncState = { syncing: false, syncedAt: 0, count: 0 };
+        var syncState = { syncing: false, syncedAt: 0, count: 0, lastSummary: null };
         try {
           if (typeof window !== 'undefined' && typeof window.globalGetGarminSyncState === 'function') {
             syncState = window.globalGetGarminSyncState() || syncState;
@@ -1907,6 +1907,7 @@
             if (parsed && typeof parsed === 'object') {
               syncState.syncedAt = Number(parsed.syncedAt) || 0;
               syncState.count = Array.isArray(parsed.activities) ? parsed.activities.length : 0;
+              syncState.lastSummary = parsed.lastSummary || null;
             }
           }
         } catch (_) {}
@@ -1915,16 +1916,22 @@
           try { when = new Date(syncState.syncedAt).toLocaleString(); } catch (_) { when = ''; }
         }
         var statusLine = syncState.syncing
-          ? 'Syncing Garmin activities in background…'
+          ? 'Syncing Garmin activities…'
           : (syncState.syncedAt
-            ? ('Last synced ' + when + ' · ' + syncState.count + ' activities')
+            ? ('Last synced ' + when + ' · ' + syncState.count + ' activities cached')
             : 'Ready to sync Garmin activities with your calendar and trip history.');
+        var hintLine = 'Auto-checks about once per day when you open the app. Use Backfill to import older history.';
         cardHtml += '<div class="pref-api-garmin-sync" data-garmin-sync-block>'
           + '<div class="pref-api-garmin-sync-copy">'
-          +   '<div class="pref-api-garmin-sync-title">Garmin background sync</div>'
+          +   '<div class="pref-api-garmin-sync-title">Garmin sync</div>'
           +   '<div class="pref-api-garmin-sync-status" data-garmin-sync-status>' + statusLine + '</div>'
+          +   '<div class="pref-api-garmin-sync-hint" style="font-size:11px;color:var(--text-tertiary,#64748b);line-height:1.4;">' + hintLine + '</div>'
           + '</div>'
-          + '<button type="button" class="pref-btn pref-btn-secondary pref-btn-sm" data-garmin-sync-now>Sync now</button>'
+          + '<div class="pref-api-garmin-sync-actions" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">'
+          +   '<button type="button" class="pref-btn pref-btn-secondary pref-btn-sm" data-garmin-sync-now>Sync now</button>'
+          +   '<button type="button" class="pref-btn pref-btn-secondary pref-btn-sm" data-garmin-sync-backfill title="Fetch older Garmin activities in pages (may take longer)">Backfill older</button>'
+          +   '<button type="button" class="pref-btn pref-btn-ghost pref-btn-sm" data-garmin-sync-summary title="Show last sync summary">Summary</button>'
+          + '</div>'
           + '</div>';
       }
 
@@ -3493,36 +3500,48 @@
       }
     });
 
-    root.querySelectorAll('[data-garmin-sync-now]').forEach(function (btn) {
+    root.querySelectorAll('[data-garmin-sync-now], [data-garmin-sync-backfill]').forEach(function (btn) {
       btn.addEventListener('click', function (event) {
         event.preventDefault();
         event.stopPropagation();
         if (btn.disabled) return;
+        var isBackfill = btn.hasAttribute('data-garmin-sync-backfill');
         var block = btn.closest('[data-garmin-sync-block]');
         var statusEl = block ? block.querySelector('[data-garmin-sync-status]') : null;
+        var buttons = block ? block.querySelectorAll('[data-garmin-sync-now],[data-garmin-sync-backfill],[data-garmin-sync-summary]') : [btn];
         var setStatus = function (text) { if (statusEl) statusEl.textContent = text; };
-        btn.disabled = true;
-        setStatus('Syncing Garmin activities in background…');
+        buttons.forEach(function (b) { b.disabled = true; });
+        setStatus(isBackfill ? 'Backfilling older Garmin activities…' : 'Syncing Garmin activities…');
         var run = (typeof window !== 'undefined' && typeof window.globalSyncGarminActivities === 'function')
-          ? window.globalSyncGarminActivities({ auto: false })
+          ? window.globalSyncGarminActivities({ auto: false, backfill: isBackfill })
           : Promise.resolve({ ok: false });
         Promise.resolve(run).then(function (result) {
           var st = (typeof window !== 'undefined' && typeof window.globalGetGarminSyncState === 'function')
             ? (window.globalGetGarminSyncState() || {}) : {};
+          var when = st.syncedAt ? new Date(st.syncedAt).toLocaleString() : '';
           if (result && result.ok) {
-            var when = st.syncedAt ? new Date(st.syncedAt).toLocaleString() : '';
-            setStatus('Last synced ' + (when || 'just now') + ' · ' + (st.count || 0) + ' activities');
+            setStatus('Last synced ' + (when || 'just now') + ' · ' + (st.count || 0) + ' activities cached');
           } else {
-            var whenFail = st.syncedAt ? new Date(st.syncedAt).toLocaleString() : '';
             setStatus(st.syncedAt
-              ? ('Sync failed · Last synced ' + whenFail + ' · ' + (st.count || 0) + ' activities')
+              ? ('Sync failed · Last synced ' + when + ' · ' + (st.count || 0) + ' activities cached')
               : 'Sync failed. Check your Garmin key and connection.');
           }
         }).catch(function () {
           setStatus('Sync failed. Check your Garmin key and connection.');
         }).finally(function () {
-          btn.disabled = false;
+          buttons.forEach(function (b) { b.disabled = false; });
         });
+      });
+    });
+    root.querySelectorAll('[data-garmin-sync-summary]').forEach(function (btn) {
+      btn.addEventListener('click', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (typeof window !== 'undefined' && typeof window.globalShowGarminSyncSummary === 'function') {
+          window.globalShowGarminSyncSummary();
+        } else if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+          window.globalShowToast('No Garmin sync summary available yet.', 'info');
+        }
       });
     });
 
@@ -7863,10 +7882,16 @@
           color: var(--text-secondary, #94a3b8);
           line-height: 1.4;
         }
-        .pref-api-garmin-sync [data-garmin-sync-now] { flex: 0 0 auto; white-space: nowrap; }
+        .pref-api-garmin-sync-actions { flex: 0 0 auto; }
+        .pref-api-garmin-sync [data-garmin-sync-now],
+        .pref-api-garmin-sync [data-garmin-sync-backfill],
+        .pref-api-garmin-sync [data-garmin-sync-summary] { flex: 0 0 auto; white-space: nowrap; }
         @media (max-width: 640px) {
           .pref-api-garmin-sync { flex-direction: column; align-items: stretch; }
-          .pref-api-garmin-sync [data-garmin-sync-now] { width: 100%; }
+          .pref-api-garmin-sync-actions { width: 100%; justify-content: stretch; }
+          .pref-api-garmin-sync [data-garmin-sync-now],
+          .pref-api-garmin-sync [data-garmin-sync-backfill],
+          .pref-api-garmin-sync [data-garmin-sync-summary] { flex: 1 1 0; width: 100%; }
         }
         .pref-api-overview-status {
           display: inline-flex;

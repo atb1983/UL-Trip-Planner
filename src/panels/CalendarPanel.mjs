@@ -89,7 +89,7 @@
   // ═══ State ══════════════════════════════════════════════════════════════
   var STATE_KEY = 'calendar.state';
   var GARMIN_CACHE_KEY = 'td_calendar_garmin';
-  var GARMIN_SYNC_STALE_MS = 12 * 60 * 60 * 1000; // 12h background refresh window
+  var GARMIN_SYNC_STALE_MS = 24 * 60 * 60 * 1000; // ~daily background refresh window (opportunistic on open)
   /** The canonical trip sources — ONE list, shared with Stats / Achievements /
    *  the repositories (see the header). Duplicates are dropped by id below. */
   var TRIP_KEYS = ['trip_dialed_pastLogs_cache', 'mission_history_logs', 'td_trips', 'td_trip_logs', 'td_past_trips'];
@@ -632,14 +632,28 @@
       var raw = window.localStorage.getItem(GARMIN_CACHE_KEY);
       var parsed = raw ? JSON.parse(raw) : null;
       if (!parsed || typeof parsed !== 'object') return { activities: [], syncedAt: 0 };
-      return { activities: Array.isArray(parsed.activities) ? parsed.activities : [], syncedAt: Number(parsed.syncedAt) || 0 };
-    } catch (_) { return { activities: [], syncedAt: 0 }; }
+      return {
+        activities: Array.isArray(parsed.activities) ? parsed.activities : [],
+        syncedAt: Number(parsed.syncedAt) || 0,
+        lastSummary: parsed.lastSummary && typeof parsed.lastSummary === 'object' ? parsed.lastSummary : null
+      };
+    } catch (_) { return { activities: [], syncedAt: 0, lastSummary: null }; }
   }
-  function _garminCacheWrite(activities) {
+  function _garminCacheWrite(activities, meta) {
     try {
       if (typeof window === 'undefined' || !window.localStorage) return;
-      window.localStorage.setItem(GARMIN_CACHE_KEY, JSON.stringify({ activities: Array.isArray(activities) ? activities : [], syncedAt: Date.now() }));
+      var prev = _garminCacheRead();
+      var payload = { activities: Array.isArray(activities) ? activities : [], syncedAt: Date.now() };
+      if (meta && typeof meta === 'object') payload.lastSummary = meta;
+      else if (prev && prev.lastSummary) payload.lastSummary = prev.lastSummary;
+      window.localStorage.setItem(GARMIN_CACHE_KEY, JSON.stringify(payload));
     } catch (_) { /* quota/private */ }
+  }
+  function _garminActivityId(a) {
+    if (!a || typeof a !== 'object') return '';
+    var id = a.activityId != null ? a.activityId : (a.activityUUID != null ? a.activityUUID : (a.id != null ? a.id : ''));
+    id = String(id == null ? '' : id).trim();
+    return id;
   }
   function _garminActivityStartMs(a) {
     if (!a || typeof a !== 'object') return null;
@@ -664,7 +678,8 @@
   function _garminToEvent(a) {
     var startMs = _garminActivityStartMs(a);
     if (startMs == null) return null;
-    var id = 'garmin:' + String((a && (a.activityId || a.activityUUID || a.id)) || startMs);
+    var idKey = _garminActivityId(a) || String(startMs);
+    var id = 'garmin:' + idKey;
     var durSec = Number(a && (a.duration || a.movingDuration || a.elapsedDuration)) || 0;
     var endMs = durSec > 0 ? startMs + Math.round(durSec * 1000) : startMs;
     var startDay = new Date(startMs); startDay.setHours(0, 0, 0, 0);
@@ -721,11 +736,110 @@
       }
     } catch (_) {}
   }
+  function _garminMergeActivities(existing, incoming) {
+    existing = Array.isArray(existing) ? existing : [];
+    incoming = Array.isArray(incoming) ? incoming : [];
+    var byId = Object.create(null);
+    var order = [];
+    function put(a, preferIncoming) {
+      var id = _garminActivityId(a);
+      var key = id || ('__anon__' + order.length + '_' + Math.random().toString(36).slice(2));
+      if (id && Object.prototype.hasOwnProperty.call(byId, id)) {
+        if (preferIncoming) byId[id] = a;
+        return;
+      }
+      if (id) byId[id] = a; else byId[key] = a;
+      order.push(id || key);
+    }
+    for (var i = 0; i < existing.length; i++) put(existing[i], false);
+    var before = 0;
+    for (var k in byId) if (Object.prototype.hasOwnProperty.call(byId, k)) before++;
+    var added = 0;
+    for (var j = 0; j < incoming.length; j++) {
+      var idj = _garminActivityId(incoming[j]);
+      if (idj && Object.prototype.hasOwnProperty.call(byId, idj)) {
+        byId[idj] = incoming[j]; // refresh with latest payload
+      } else {
+        added++;
+        put(incoming[j], true);
+      }
+    }
+    var merged = [];
+    for (var o = 0; o < order.length; o++) {
+      var kk = order[o];
+      if (Object.prototype.hasOwnProperty.call(byId, kk)) merged.push(byId[kk]);
+    }
+    // include any incoming with ids that collided via anonymous path (rare)
+    for (var m = 0; m < incoming.length; m++) {
+      var idm = _garminActivityId(incoming[m]);
+      if (!idm) merged.push(incoming[m]);
+    }
+    // dedupe merged by id while preserving first occurrence order approximation
+    var seen = Object.create(null), uniq = [];
+    for (var u = 0; u < merged.length; u++) {
+      var idu = _garminActivityId(merged[u]);
+      if (idu) {
+        if (seen[idu]) {
+          // replace with latest seen occurrence
+          for (var r = 0; r < uniq.length; r++) { if (_garminActivityId(uniq[r]) === idu) { uniq[r] = merged[u]; break; } }
+          continue;
+        }
+        seen[idu] = true;
+      }
+      uniq.push(merged[u]);
+    }
+    uniq.sort(function (a, b) { return (_garminActivityStartMs(b) || 0) - (_garminActivityStartMs(a) || 0); });
+    return { activities: uniq, added: added, total: uniq.length, previous: existing.length };
+  }
+  function _garminDateSpan(activities) {
+    var min = null, max = null;
+    var list = Array.isArray(activities) ? activities : [];
+    for (var i = 0; i < list.length; i++) {
+      var ms = _garminActivityStartMs(list[i]);
+      if (ms == null) continue;
+      if (min == null || ms < min) min = ms;
+      if (max == null || ms > max) max = ms;
+    }
+    return { oldestMs: min, newestMs: max };
+  }
+  function _fmtGarminDate(ms) {
+    if (ms == null || !isFinite(ms)) return '';
+    try { return new Date(ms).toLocaleDateString(); } catch (_) { return ''; }
+  }
+  function _showGarminSyncSummary(result) {
+    try {
+      if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') return;
+      var r = result || {};
+      var span = _garminDateSpan(r.activitiesSample || []);
+      // Prefer span from full cache if available
+      try { var cache = _garminCacheRead(); span = _garminDateSpan(cache.activities || []); } catch (_) {}
+      var lines = [];
+      lines.push('<div style="font-size:13px;line-height:1.55;color:var(--text-secondary,#94a3b8);">Garmin activities synced with your calendar and trip history.</div>');
+      lines.push('<ul style="margin:10px 0 0 18px;padding:0;font-size:13px;line-height:1.6;color:var(--text-primary,#f8fafc);">');
+      lines.push('<li><strong>' + _esc(String(r.fetched != null ? r.fetched : 0)) + '</strong> fetched this sync' + (r.pages ? ' (' + _esc(String(r.pages)) + ' page' + (r.pages === 1 ? '' : 's') + ')' : '') + '</li>');
+      lines.push('<li><strong>' + _esc(String(r.added != null ? r.added : 0)) + '</strong> new · <strong>' + _esc(String(r.total != null ? r.total : 0)) + '</strong> total cached</li>');
+      if (span.oldestMs != null || span.newestMs != null) {
+        lines.push('<li>Date range: ' + _esc(_fmtGarminDate(span.oldestMs) || '?') + ' – ' + _esc(_fmtGarminDate(span.newestMs) || '?') + '</li>');
+      }
+      if (r.capped) lines.push('<li>Stopped at safety cap to avoid long/risky sync. Run Backfill again to continue if needed.</li>');
+      if (r.partialError) lines.push('<li>Some pages could not be fetched; cached results were kept. ' + _esc(String(r.partialError)) + '</li>');
+      lines.push('</ul>');
+      lines.push('<div style="margin-top:10px;font-size:12px;color:var(--text-tertiary,#64748b);">Auto-sync checks for new activities about once per day when you open the app (and you can sync manually anytime).</div>');
+      window.globalShowSharedModal({
+        id: 'garmin-sync-summary',
+        title: 'Garmin sync complete',
+        bodyHtml: lines.join(''),
+        size: 'sm',
+        dismissible: true
+      });
+    } catch (_) { /* non-critical */ }
+  }
 
   function _syncGarmin(slot, opts) {
     opts = opts || {};
     if (_garminSyncing) return Promise.resolve({ ok: false, reason: 'busy' });
     var auto = !!opts.auto;
+    var backfill = !!opts.backfill;
     var configured = _garminKeyConfigured();
     if (auto && configured === false) return Promise.resolve({ ok: false, reason: 'not-configured' });
     _garminSyncing = true;
@@ -735,59 +849,117 @@
       try { if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') window.globalShowToast(msg, type || 'info'); } catch (_) {}
     };
     var reportProgress = !auto && !opts.silent;
+    var pageLimit = backfill ? 100 : 50;
+    var maxPages = backfill ? 20 : 1; // safety cap (~2000 activities) to avoid long/risky sync
     if (reportProgress) {
       _reportGarminBgProgress(_t('panel.calendar.garminSyncing', 'Syncing Garmin activities…'), {
-        sub: _t('panel.calendar.garminSyncSub', 'Syncing Garmin activities with your calendar and trip history'),
+        sub: backfill
+          ? 'Backfilling Garmin activities (older history may take a moment)…'
+          : _t('panel.calendar.garminSyncSub', 'Syncing Garmin activities with your calendar and trip history'),
         state: 'loading'
       });
     }
     if (!auto && !(opts && opts.silent)) {
-      showToast(_t('panel.calendar.garminSyncing', 'Syncing Garmin activities…'), 'info');
+      showToast(backfill ? 'Backfilling Garmin activities…' : _t('panel.calendar.garminSyncing', 'Syncing Garmin activities…'), 'info');
     }
-    return fetch('/api/providers/garmin/activities?limit=50', { credentials: 'same-origin' })
-      .then(function (res) {
-        return res.json().then(function (data) { return { ok: res.ok, status: res.status, data: data || {} }; }).catch(function () { return { ok: res.ok, status: res.status, data: {} }; });
-      })
-      .then(function (r) {
-        _garminSyncing = false;
-        if (!r.ok) {
-          var code = r.data && r.data.code;
-          var msg = _t('panel.calendar.garminSyncFailed', 'Could not sync Garmin activities right now.');
-          if (code === 'PROVIDER_KEY_MISSING') {
-            msg = _t('panel.calendar.garminKeyMissing', 'Add a Garmin Personal API key in Preferences → API Keys to sync activities.');
-          } else if (code === 'PROVIDER_AUTH_FAILED') {
-            msg = _t('panel.calendar.garminAuthFailed', 'Garmin key is expired, revoked, or invalid. Update it in Preferences → API Keys.');
+
+    var fetchedAll = [];
+    var pages = 0;
+    var start = 0;
+    var capped = false;
+    var partialError = '';
+
+    function fetchPage() {
+      if (pages >= maxPages) { capped = backfill; return Promise.resolve(); }
+      pages++;
+      if (reportProgress) {
+        _reportGarminBgProgress(_t('panel.calendar.garminSyncing', 'Syncing Garmin activities…'), {
+          sub: (backfill ? ('Backfilling') : ('Syncing')) + ' Garmin activities… page ' + pages + (fetchedAll.length ? (' · ' + fetchedAll.length + ' fetched') : ''),
+          state: 'loading'
+        });
+      }
+      return fetch('/api/providers/garmin/activities?start=' + start + '&limit=' + pageLimit, { credentials: 'same-origin' })
+        .then(function (res) {
+          return res.json().then(function (data) { return { ok: res.ok, status: res.status, data: data || {} }; }).catch(function () { return { ok: res.ok, status: res.status, data: {} }; });
+        })
+        .then(function (r) {
+          if (!r.ok) {
+            var code = r.data && r.data.code;
+            if (fetchedAll.length > 0) {
+              partialError = (code === 'PROVIDER_AUTH_FAILED')
+                ? 'Garmin key is expired, revoked, or invalid.'
+                : 'A later page could not be fetched.';
+              return;
+            }
+            var err = new Error(code || 'error');
+            err._garminCode = code || 'error';
+            throw err;
           }
-          if (!auto || code === 'PROVIDER_AUTH_FAILED') showToast(msg, code === 'PROVIDER_AUTH_FAILED' ? 'warn' : 'warn');
-          if (reportProgress) _reportGarminBgProgress(msg, { state: 'error' });
-          if (reportProgress) _hideGarminBgProgress(2600);
-          if (slot) _paint(slot);
-          return { ok: false, code: code || 'error' };
-        }
-        var activities = Array.isArray(r.data.activities) ? r.data.activities : [];
-        _garminCacheWrite(activities);
-        _reloadEvents();
-        if (slot) _paint(slot);
-        var doneMsg = _t('panel.calendar.garminSynced', 'Synced {n} Garmin activities.').replace('{n}', String(activities.length));
-        showToast(doneMsg, 'success');
-        if (reportProgress) _reportGarminBgProgress(doneMsg, { state: 'success' });
-        if (reportProgress) _hideGarminBgProgress(2200);
-        try {
-          if (typeof window !== 'undefined' && window.globalAppEventBus && typeof window.globalAppEventBus.emit === 'function') {
-            window.globalAppEventBus.emit('garmin:activities-synced', { count: activities.length, syncedAt: Date.now() });
-          }
-        } catch (_) {}
-        return { ok: true, count: activities.length };
-      })
-      .catch(function () {
-        _garminSyncing = false;
-        var failMsg = _t('panel.calendar.garminSyncFailed', 'Could not sync Garmin activities right now.');
-        if (!auto) showToast(failMsg, 'warn');
-        if (reportProgress) _reportGarminBgProgress(failMsg, { state: 'error' });
+          var activities = Array.isArray(r.data.activities) ? r.data.activities : [];
+          for (var i = 0; i < activities.length; i++) fetchedAll.push(activities[i]);
+          if (activities.length < pageLimit) return; // last page
+          start += pageLimit;
+          return fetchPage();
+        });
+    }
+
+    return fetchPage().then(function () {
+      _garminSyncing = false;
+      if (!fetchedAll.length && partialError) {
+        var msgErr = _t('panel.calendar.garminSyncFailed', 'Could not sync Garmin activities right now.');
+        if (!auto) showToast(msgErr, 'warn');
+        if (reportProgress) _reportGarminBgProgress(msgErr, { state: 'error' });
         if (reportProgress) _hideGarminBgProgress(2600);
         if (slot) _paint(slot);
-        return { ok: false, code: 'network' };
-      });
+        return { ok: false, code: 'error' };
+      }
+      var cache = _garminCacheRead();
+      // Recent sync merges with existing cache so backfilled history is preserved.
+      // Backfill also merges (id-deduped) so repeated runs are safe/idempotent.
+      var merged = _garminMergeActivities(cache.activities || [], fetchedAll);
+      var summary = {
+        fetched: fetchedAll.length,
+        added: merged.added,
+        total: merged.total,
+        pages: pages,
+        backfill: !!backfill,
+        capped: !!capped,
+        partialError: partialError || '',
+        syncedAt: Date.now()
+      };
+      _garminCacheWrite(merged.activities, summary);
+      _reloadEvents();
+      if (slot) _paint(slot);
+      var doneMsg = _t('panel.calendar.garminSynced', 'Synced {n} Garmin activities.').replace('{n}', String(fetchedAll.length));
+      if (backfill) doneMsg = 'Garmin backfill complete: ' + fetchedAll.length + ' fetched, ' + merged.added + ' new.';
+      if (partialError) doneMsg += ' Some older pages could not be fetched.';
+      showToast(doneMsg, partialError ? 'warn' : 'success');
+      if (reportProgress) _reportGarminBgProgress(doneMsg, { state: partialError ? 'error' : 'success' });
+      if (reportProgress) _hideGarminBgProgress(2400);
+      if (!auto && !opts.silent && !opts.skipSummary && typeof window !== 'undefined' && typeof window.globalShowSharedModal === 'function') {
+        _showGarminSyncSummary({ fetched: fetchedAll.length, added: merged.added, total: merged.total, pages: pages, capped: !!capped, partialError: partialError || '' });
+      }
+      try {
+        if (typeof window !== 'undefined' && window.globalAppEventBus && typeof window.globalAppEventBus.emit === 'function') {
+          window.globalAppEventBus.emit('garmin:activities-synced', { count: merged.total, fetched: fetchedAll.length, added: merged.added, backfill: !!backfill, syncedAt: Date.now() });
+        }
+      } catch (_) {}
+      return { ok: true, count: merged.total, fetched: fetchedAll.length, added: merged.added, pages: pages, backfill: !!backfill, capped: !!capped, partialError: partialError || '' };
+    }).catch(function (err) {
+      _garminSyncing = false;
+      var code = err && err._garminCode;
+      var msg = _t('panel.calendar.garminSyncFailed', 'Could not sync Garmin activities right now.');
+      if (code === 'PROVIDER_KEY_MISSING') {
+        msg = _t('panel.calendar.garminKeyMissing', 'Add a Garmin Personal API key in Preferences → API Keys to sync activities.');
+      } else if (code === 'PROVIDER_AUTH_FAILED') {
+        msg = _t('panel.calendar.garminAuthFailed', 'Garmin key is expired, revoked, or invalid. Update it in Preferences → API Keys.');
+      }
+      if (!auto || code === 'PROVIDER_AUTH_FAILED') showToast(msg, 'warn');
+      if (reportProgress) _reportGarminBgProgress(msg, { state: 'error' });
+      if (reportProgress) _hideGarminBgProgress(2600);
+      if (slot) _paint(slot);
+      return { ok: false, code: code || 'error' };
+    });
   }
 
   // Expose Garmin sync for other surfaces (API keys/preferences, etc.).
@@ -800,9 +972,17 @@
           return {
             syncing: !!_garminSyncing,
             syncedAt: Number(cache.syncedAt) || 0,
-            count: Array.isArray(cache.activities) ? cache.activities.length : 0
+            count: Array.isArray(cache.activities) ? cache.activities.length : 0,
+            lastSummary: cache.lastSummary || null
           };
-        } catch (_) { return { syncing: !!_garminSyncing, syncedAt: 0, count: 0 }; }
+        } catch (_) { return { syncing: !!_garminSyncing, syncedAt: 0, count: 0, lastSummary: null }; }
+      };
+      window.globalShowGarminSyncSummary = function () {
+        try {
+          var st = window.globalGetGarminSyncState ? window.globalGetGarminSyncState() : {};
+          if (st && st.lastSummary) _showGarminSyncSummary(st.lastSummary);
+          else if (typeof window.globalShowToast === 'function') window.globalShowToast('No Garmin sync summary yet. Run Sync now or Backfill first.', 'info');
+        } catch (_) {}
       };
     }
   } catch (_) {}
@@ -813,7 +993,7 @@
       if (configured === false) return;
       if (!_garminCacheIsStale()) return;
       if (_garminAutoSyncAttempt && (Date.now() - _garminAutoSyncAttempt) < (5 * 60 * 1000)) return;
-      _syncGarmin(slot, { auto: true });
+      _syncGarmin(slot, { auto: true, silent: true });
     } catch (_) { /* background sync is best-effort */ }
   }
 
