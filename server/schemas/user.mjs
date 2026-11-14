@@ -15,7 +15,8 @@ const apiKeysSchema = new mongoose.Schema({
   nasa: String,
   unsplash: String,
   openrouteservice: String,
-  opentripmap: String
+  opentripmap: String,
+  garmin: String
 }, { _id: false });
 
 /**

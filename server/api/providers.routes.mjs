@@ -78,6 +78,13 @@ const wikipediaSummarySchema = z.object({
   lang: z.string().trim().regex(/^[a-z]{2,3}(-[a-z]{2,4})?$/i, 'Invalid language code.').max(10).optional().default('en'),
 });
 
+const garminActivitiesSchema = z.object({
+  start: z.coerce.number().int().min(0).max(10000).optional().default(0),
+  limit: z.coerce.number().int().min(1).max(100).optional().default(50),
+  startDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  endDate: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+});
+
 // Provider-key verification endpoints (PR-A3): every verify flow runs
 // through a server-owned adapter so the browser never talks to a provider
 // with a raw key. The upstream call uses the user-typed key directly (the
@@ -330,6 +337,118 @@ export function createProvidersRouter({
     } catch (error) {
       const mapped = providerError(error);
       console.error('[PROVIDER] OpenRouteService request failed:', error && error.code ? error.code : 'unknown');
+      return res.status(mapped.status).json(mapped.body);
+    }
+  });
+
+  async function _resolveUserGarminKey(req) {
+    const user = await getUser(req.user.id || req.user._id);
+    if (!user) return { error: { status: 404, body: { error: 'User not found.', code: 'USER_NOT_FOUND' } } };
+    const userKeys = apiKeyCrypto.decryptApiKeys(user.apiKeys || {}, apiKeyEncryptionKey);
+    const effectiveKeys = buildEffectiveApiKeys(
+      userKeys,
+      user.isDeveloper ? getDevEnvKeys() : {}
+    );
+    const key = (effectiveKeys.garmin || '').trim();
+    if (!key) {
+      return {
+        error: {
+          status: 409,
+          body: { error: 'Configure a Garmin Personal API key before syncing activities.', code: 'PROVIDER_KEY_MISSING' }
+        }
+      };
+    }
+    return { key, user };
+  }
+
+  async function _garminExchangeToken(personalKey) {
+    const upstream = await externalFetch(
+      'https://personal.connectapi.garmin.com/personalapitoken-service/personal-api/personal-api-key/token',
+      {
+        method: 'POST',
+        headers: { Authorization: 'ApiKey ' + personalKey },
+        timeoutMs: 15000,
+        maxBytes: 512 * 1024,
+        retries: 0,
+      }
+    );
+    let token = '';
+    try {
+      const data = upstream.json();
+      if (typeof data === 'string') token = data.trim();
+      else if (data && typeof data === 'object') {
+        token = String(data.access_token || data.accessToken || data.token || data.bearerToken || data.personalApiToken || '').trim();
+      }
+    } catch (_) {
+      token = '';
+    }
+    if (!token) {
+      try {
+        const txt = String(upstream.text() || '').trim();
+        if (txt && txt.length < 4096) token = txt.replace(/^"|"$/g, '').trim();
+      } catch (_) {}
+    }
+    return token;
+  }
+
+  router.post('/garmin/verify', ensureAuthenticated, rateLimit, async (req, res) => {
+    const parsed = verifySchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: parsed.error.issues[0]?.message || 'Invalid API-key verification request.',
+        code: 'PROVIDER_VALIDATION_ERROR',
+      });
+    }
+    try {
+      const token = await _garminExchangeToken(parsed.data.key);
+      return res.json({ valid: !!token });
+    } catch (error) {
+      if (error && error.code === 'HTTP_ERROR' && [400, 401, 403].includes(error.status)) {
+        return res.status(200).json({ valid: false, code: 'PROVIDER_AUTH_FAILED' });
+      }
+      const mapped = providerError(error);
+      console.error('[PROVIDER] Garmin verification failed:', error && error.code ? error.code : 'unknown');
+      return res.status(mapped.status).json(mapped.body);
+    }
+  });
+
+  router.get('/garmin/activities', ensureAuthenticated, rateLimit, async (req, res) => {
+    const parsed = garminActivitiesSchema.safeParse(req.query || {});
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: parsed.error.issues[0]?.message || 'Invalid Garmin activities request.',
+        code: 'PROVIDER_VALIDATION_ERROR',
+      });
+    }
+    try {
+      const resolved = await _resolveUserGarminKey(req);
+      if (resolved.error) return res.status(resolved.error.status).json(resolved.error.body);
+      const token = await _garminExchangeToken(resolved.key);
+      if (!token) {
+        return res.status(502).json({ error: 'Garmin did not return an access token.', code: 'PROVIDER_AUTH_FAILED' });
+      }
+      const params = new URLSearchParams();
+      params.set('start', String(parsed.data.start));
+      params.set('limit', String(parsed.data.limit));
+      if (parsed.data.startDate) params.set('startDate', parsed.data.startDate);
+      if (parsed.data.endDate) params.set('endDate', parsed.data.endDate);
+      const endpoint = 'https://personal.connectapi.garmin.com/activitylist-service/activities/search/activities?' + params.toString();
+      const upstream = await externalFetch(endpoint, {
+        method: 'GET',
+        headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+        timeoutMs: 20000,
+        maxBytes: 2 * 1024 * 1024,
+        retries: 0,
+      });
+      const data = upstream.json();
+      const activities = Array.isArray(data) ? data : (data && Array.isArray(data.activities) ? data.activities : []);
+      return res.json({ activities });
+    } catch (error) {
+      if (error && error.code === 'HTTP_ERROR' && [401, 403].includes(error.status)) {
+        return res.status(502).json({ error: 'The Garmin provider rejected the configured key.', code: 'PROVIDER_AUTH_FAILED' });
+      }
+      const mapped = providerError(error);
+      console.error('[PROVIDER] Garmin activities request failed:', error && error.code ? error.code : 'unknown');
       return res.status(mapped.status).json(mapped.body);
     }
   });

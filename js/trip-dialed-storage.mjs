@@ -160,6 +160,9 @@
     // form). The device copy of a server-owned list: it is the previous account's
     // itinerary, so on a shared browser a fresh signup must not inherit it.
     'td_planned_trips',
+    // Garmin Connect activities synced into the calendar (read-only pull,
+    // server-fetched via /api/providers/garmin/activities). Account-scoped cache.
+    'td_calendar_garmin',
     'td_discovery_places',
     // the discovery feed's own delete record (approx cells the user threw
     // away — see DiscoveryPanel DISMISSED_KEY): a leftover cell would filter

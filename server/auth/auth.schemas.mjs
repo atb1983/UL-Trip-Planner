@@ -75,4 +75,5 @@ export const apiKeysSchema = z.object({
   unsplash: z.string().max(500).optional(),
   openrouteservice: z.string().max(500).optional(),
   opentripmap: z.string().max(500).optional(),
+  garmin: z.string().max(2000).optional(),
 });

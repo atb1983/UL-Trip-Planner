@@ -22,7 +22,7 @@
  * I/O, no globals.
  */
 
-const API_KEY_NAMES = ['openweather', 'nasa', 'unsplash', 'openrouteservice', 'opentripmap'];
+const API_KEY_NAMES = ['openweather', 'nasa', 'unsplash', 'openrouteservice', 'opentripmap', 'garmin'];
 
 /** Mask a key to '••••' + last 4 characters. Empty input → ''. */
 function maskKey(value) {
