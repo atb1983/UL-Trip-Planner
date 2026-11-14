@@ -292,17 +292,23 @@
       // left in an existing browser's storage is ignored, never reinterpreted.
       var flt = ls.getItem(STORAGE_PREFIX + 'filters');
       if (flt) {
-        var parsed = JSON.parse(flt);
-        if (parsed && typeof parsed === 'object') {
-          // `gaps` moved to ⋯ as Show Gaps; `wildcards` was retired from the
-          // toolbar. Ignore either legacy value so an old persisted filter
-          // cannot keep hiding items after its control is gone.
-          _activeFilters = {
-            lightweight: !!parsed.lightweight,
-            heavy: !!parsed.heavy,
-            cold: !!parsed.cold
-          };
-        }
+        // ONE PREFERENCE MUST NOT COST THE OTHERS: the outer try wraps the whole
+        // hydration, so an unparseable `td_gop_filters` (hand-edited, truncated
+        // write) used to abort the reads below it — Show Gaps, the mode note and
+        // both sort directions silently fell back to their defaults.
+        try {
+          var parsed = JSON.parse(flt);
+          if (parsed && typeof parsed === 'object') {
+            // `gaps` moved to ⋯ as Show Gaps; `wildcards` was retired from the
+            // toolbar. Ignore either legacy value so an old persisted filter
+            // cannot keep hiding items after its control is gone.
+            _activeFilters = {
+              lightweight: !!parsed.lightweight,
+              heavy: !!parsed.heavy,
+              cold: !!parsed.cold
+            };
+          }
+        } catch (_) { /* a corrupt filter falls back to the defaults */ }
       }
       // Quick-filter limits — ONE key shared with the Gear Closet.
       var thrRaw = ls.getItem('td_gear_filter_thresholds');
@@ -481,14 +487,29 @@
   function _getTripWeather() {
     try {
       var d = _readTripDraft();
-      if (d && (d.temperature != null || d.lowTemp != null || d.temp != null || d.weatherCondition || d.weather)) {
-        var temp = d.lowTemp != null ? Number(d.lowTemp) : d.temperature != null ? Number(d.temperature) : d.temp != null ? Number(d.temp) : 10;
-        var cond = String(d.weatherCondition || d.weather || 'clear').toLowerCase();
-        var wx = cond.indexOf('rain') !== -1 ? 'rain' : cond.indexOf('snow') !== -1 ? 'snow' : cond.indexOf('wind') !== -1 ? 'wind' : 'clear';
-        var tVal = isNaN(temp) ? 10 : Math.round(temp);
-        var label = tVal + '°C · ' + (wx.charAt(0).toUpperCase() + wx.slice(1));
-        return { temp: tVal, weather: wx, label: label };
-      }
+      if (!d) return null;
+      // ONLY WHAT THE DRAFT STATES. This used to default an absent temperature
+      // to 10 °C and an absent condition to "Clear", so a trip that named rain
+      // but no number offered "Use Active Trip (10°C · Rain)" and the press
+      // wrote a fabricated 10 °C into the simulator — the same class of lie the
+      // readiness score had (a number the user never gave). An absent half now
+      // stays absent: the button labels only the facts that exist, and the
+      // click applies only the attributes the button actually carries.
+      var rawTemp = d.lowTemp != null ? d.lowTemp : (d.temperature != null ? d.temperature : d.temp);
+      var temp = (rawTemp != null && rawTemp !== '' && isFinite(Number(rawTemp)))
+        ? Math.round(Number(rawTemp)) : null;
+      var rawCond = d.weatherCondition || d.weather;
+      var cond = rawCond == null ? '' : String(rawCond).toLowerCase();
+      var wx = cond.indexOf('rain') !== -1 ? 'rain'
+        : cond.indexOf('snow') !== -1 ? 'snow'
+          : cond.indexOf('wind') !== -1 ? 'wind'
+            : (cond.indexOf('clear') !== -1 || cond.indexOf('sun') !== -1 || cond.indexOf('dry') !== -1) ? 'clear'
+              : null;
+      if (temp == null && wx == null) return null;
+      var parts = [];
+      if (temp != null) parts.push(temp + '°C');
+      if (wx != null) parts.push(wx.charAt(0).toUpperCase() + wx.slice(1));
+      return { temp: temp, weather: wx, label: parts.join(' · ') };
     } catch (_) { }
     return null;
   }
@@ -5128,7 +5149,15 @@
             '<div class="pop-quick-presets">' +
               (function () {
                 var tw = _getTripWeather();
-                return tw ? '<button type="button" class="preset-btn preset-btn--trip" id="btn-sync-trip-weather" data-trip-temp="' + tw.temp + '" data-trip-weather="' + tw.weather + '">📍 ' + _t('panel.gearOptimizer.useActiveTrip', 'Use Active Trip') + ' (' + _esc(tw.label) + ')</button>' : '';
+                if (!tw) return '';
+                // ONE ATTRIBUTE PER FACT that exists: a missing temperature is
+                // not `data-trip-temp="null"` (Number(null) is 0, so the press
+                // would apply 0 °C) and a missing condition is not a weather
+                // the trip never stated.
+                var twTempAttr = tw.temp != null ? ' data-trip-temp="' + tw.temp + '"' : '';
+                var twWxAttr = tw.weather ? ' data-trip-weather="' + tw.weather + '"' : '';
+                var twLabel = tw.label ? ' (' + _esc(tw.label) + ')' : '';
+                return '<button type="button" class="preset-btn preset-btn--trip" id="btn-sync-trip-weather"' + twTempAttr + twWxAttr + '>📍 ' + _t('panel.gearOptimizer.useActiveTrip', 'Use Active Trip') + twLabel + '</button>';
               })() +
               '<button type="button" class="preset-btn" data-preset-temp="-5">🏔️ ' + _t('panel.gearOptimizer.deepFreeze', '-5°C Deep Freeze') + '</button>' +
               '<button type="button" class="preset-btn" data-preset-temp="0">🧊 ' + _t('panel.gearOptimizer.freezing0', '0°C Freezing') + '</button>' +
@@ -8412,9 +8441,14 @@
     var tripSyncBtn = container.querySelector('#btn-sync-trip-weather');
     if (tripSyncBtn) {
       tripSyncBtn.addEventListener('click', function () {
-        var t = Number(tripSyncBtn.getAttribute('data-trip-temp'));
+        var tRaw = tripSyncBtn.getAttribute('data-trip-temp');
         var w = tripSyncBtn.getAttribute('data-trip-weather');
-        if (!isNaN(t)) _simTemp = t;
+        // ABSENT is not 0: `Number(null)` and `Number('')` are both 0, so a
+        // trip with no stated temperature would have written 0 °C on the press.
+        if (tRaw != null && tRaw !== '') {
+          var t = Number(tRaw);
+          if (isFinite(t)) _simTemp = t;
+        }
         // A trip's weather is one of the known keys (or nothing is set at all):
         // an unknown value would normalize to clear and silently mislabel it.
         if (w && _simWeatherKeys.indexOf(w) !== -1) _simWeather = w;
@@ -9098,18 +9132,22 @@
       ? window.gearClosetStore.mutationToken() : null;
     window.API.rpc('getGearLibraryFull').then(function (data) {
       _closetFetchInFlight = false;
-      if (Array.isArray(data) && data.length) {
-        if (closetToken2 !== null && window.gearClosetStore &&
-            typeof window.gearClosetStore.isTokenCurrent === 'function' &&
-            !window.gearClosetStore.isTokenCurrent(closetToken2)) return;
-        if (window.gearClosetStore && typeof window.gearClosetStore.write === 'function') {
-          window.gearClosetStore.write(data);
-        } else {
-          try { window.cachedGearItems = data; } catch (_) { }
-        }
-        _closetFetchDone = true;
-        if (_mountedSlot) _softRefreshAll();
+      // AN EMPTY ARRAY IS A SUCCESS, and it is also an ANSWER: the closet really
+      // holds nothing. `data.length` made the panel ignore that answer (so the
+      // last deleted item stayed on screen from the cached global) and left the
+      // success latch unset (so every remount re-asked). Latching `[]` and
+      // writing it clears the stale cache through the store.
+      if (!Array.isArray(data)) return;
+      if (closetToken2 !== null && window.gearClosetStore &&
+          typeof window.gearClosetStore.isTokenCurrent === 'function' &&
+          !window.gearClosetStore.isTokenCurrent(closetToken2)) return;
+      if (window.gearClosetStore && typeof window.gearClosetStore.write === 'function') {
+        window.gearClosetStore.write(data);
+      } else {
+        try { window.cachedGearItems = data; } catch (_) { }
       }
+      _closetFetchDone = true;
+      if (_mountedSlot) _softRefreshAll();
     }).catch(function () {
       // Stay UNLATCHED: the next mount retries instead of the panel reporting an
       // empty closet it never managed to read.
