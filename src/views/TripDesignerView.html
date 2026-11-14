@@ -3642,18 +3642,22 @@
     min-height: 22px;
     margin-top: 6px;
   }
-  /* Compact pill chrome inside the hero strip so the five summary chips fit
-     one row on a desktop card (same compact override the dashboard hero-meta
-     uses — canonical .trip-chip chrome stays untouched elsewhere). */
+  /* Compact, neutral pill chrome inside the hero strip so summary chips fit
+     without accent/highlight emphasis (canonical .trip-chip chrome stays
+     untouched elsewhere). */
   .designer-card .td-hero-chips .trip-chip {
     padding: 2px 7px;
     font-size: 9.5px;
     gap: 3px;
+    background: transparent;
+    border-color: rgba(148, 163, 184, 0.14);
+    box-shadow: none;
+    color: var(--td-text-secondary, #94a3b8);
   }
   .designer-card .td-hero-chips .trip-chip .trip-chip-ico {
     font-size: 11px;
-    filter: grayscale(.35);
-    opacity: .85;
+    filter: none;
+    opacity: 0.9;
   }
   /* ── Hero Day + Time badge (right of the trip preview/name) ── */
   /* Pretty green→cyan pill fed by tdRefreshHeroStart from state.startDate
