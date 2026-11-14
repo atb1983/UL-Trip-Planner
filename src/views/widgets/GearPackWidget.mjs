@@ -98,7 +98,7 @@ function _tierWord(which) {
 // on the bridge below: a name the SANDBOX resolves as a global (this suite
 // injects the Core source) but the module forgot to import fails only in the
 // browser, where the ReferenceError was swallowed by the bridge's own catch.
-import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackPlanSyncState, gearPackIsPlanRow, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackPlanSyncState, gearPackIsPlanRow, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isOvernightTrip, _isPluginEnabled, _layer, _satisfiesLayer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
 import { _recBadge, _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _packSummaryModel, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
@@ -1277,6 +1277,11 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       var warnPill = _gpTempWarn(it) ? '<span class="gp-temp-warn" title="' + _esc(_tGp('widget.gearpack.tempWarn', 'Not rated for the trip\u2019s low temp')) + '"><span aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 3 2 20h20L12 3z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>' + '</span> ' + _esc(String(_gpTripMin) + '\u00b0C') + '</span>' : '';
       var inPack = false;
       try { inPack = _packedKeyHas(_packedKeySet(_getPackedState()), it.name); } catch (_) {}
+      // Per-ROW badge buffer: declared here (it was never declared at all, so
+      // the first alternative threw a ReferenceError and the picker's tbody
+      // stayed empty), and reset each row so one row's badges cannot leak
+      // into the next.
+      var micros = '';
       if (inPack) micros += '<span class="gp-micro packed">IN PACK</span>';
       if (it === lightest) micros += '<span class="gp-micro best"><span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M20 4c-5 0-9 3-11 8l-2 5 5-2c5-2 8-6 8-11z"></path><path d="M7 17 4 20"></path><path d="M10 14h4"></path></svg></span> LIGHTEST</span>';
       var picked = !!( _gpPicked && _gpPicked.name === it.name);
@@ -5952,6 +5957,21 @@ function _gpRunPackAll(names, opts) {
       try { return Number(_typicalWeight(row)) || 0; } catch (_) { return 0; }
     }
 
+    // The band INDEX (not the temperature) is what `_satisfiesLayer` reads for
+    // its band-aware headwear rule, and this is the same lookup the core's own
+    // occupant scan does. It was referenced here as a bare `rank` — undeclared,
+    // so the guard below threw and the surrounding catch silently kept the
+    // heavier suggestion the guard exists to drop. `null` is the documented
+    // "unknown band" answer, which that rule treats as neutral.
+    var _adviceBand = null;
+    try {
+      var _gkR = _gk();
+      var _adviceBandKey = (_gkR && typeof _gkR.bandForTemp === 'function' && _gpTripMin != null)
+        ? _gkR.bandForTemp(Number(_gpTripMin)) : null;
+      _adviceBand = (_gkR && _gkR.TEMP_IDX && _adviceBandKey != null && _gkR.TEMP_IDX[_adviceBandKey] != null)
+        ? _gkR.TEMP_IDX[_adviceBandKey] : null;
+    } catch (_) { /* unknown band keeps the layer + category match */ }
+
     for (var sri = 0; sri < (strategyMissing || []).length; sri++) {
       var sr = strategyMissing[sri];
       if (!sr) continue;
@@ -5983,7 +6003,7 @@ function _gpRunPackAll(names, opts) {
           for (var hw = 0; hw < hwList.length; hw++) {
             var hi = hwList[hw];
             if (!hi || hi === sr) continue;
-            if (!_satisfiesLayer(hi, srLayer.cls, rank, sr._displayCategory || _catOfItem(sr))) continue;
+            if (!_satisfiesLayer(hi, srLayer.cls, _adviceBand, sr._displayCategory || _catOfItem(sr))) continue;
             var hwG = Number(hi.wt != null ? hi.wt : hi.weight) || 0;
             if (hwG > 0 && hwG < srWt) { srHeavier = true; break; }
           }
