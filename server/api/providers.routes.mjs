@@ -208,7 +208,8 @@ export function createProvidersRouter({
         return res.status(200).json({ valid: false, code: 'PROVIDER_AUTH_FAILED' });
       }
       const mapped = providerError(error);
-      console.error('[PROVIDER] OpenRouteService verification failed:', error && error.code ? error.code : 'unknown');
+      const safeDetail = [error && error.code, error && error.status].filter(Boolean).join(':') || 'unknown';
+      console.error('[PROVIDER] OpenRouteService verification failed:', safeDetail);
       return res.status(mapped.status).json(mapped.body);
     }
   });
@@ -340,7 +341,8 @@ export function createProvidersRouter({
       return res.json({ route: upstream.json() });
     } catch (error) {
       const mapped = providerError(error);
-      console.error('[PROVIDER] OpenRouteService request failed:', error && error.code ? error.code : 'unknown');
+      const safeDetail = [error && error.code, error && error.status].filter(Boolean).join(':') || 'unknown';
+      console.error('[PROVIDER] OpenRouteService request failed:', safeDetail);
       return res.status(mapped.status).json(mapped.body);
     }
   });
