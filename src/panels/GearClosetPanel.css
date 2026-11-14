@@ -3373,3 +3373,7 @@
 .gc-analytics-toggle-title { display: inline-flex; align-items: center; gap: 8px; }
 .gc-analytics-toggle-ico { display: inline-flex; align-items: center; }
 .gc-analytics-toggle-ico svg { width: 1em; height: 1em; }
+
+/* Edit affordance glyph: a stroke pencil, sized to the 13px label it
+   replaced, so the card footer and table row keep their height. */
+.gc-card-edit svg { width: 14px; height: 14px; pointer-events: none; }
