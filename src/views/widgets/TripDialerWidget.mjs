@@ -5045,9 +5045,6 @@ function mountTripDialerWidget(slotEl, props) {
     // Camp Wind is the Pitch plugin's telemetry (its wind model) — the cell
     // only renders when pitch is enabled, mirroring the gear cell gate
     // (user report: 🏕️ Camp Wind showed with the pitch plugin disabled).
-    // When pitch is off, the slot shows the trip's planned DISTANCE instead
-    // (4-cell fill, user request); when even distance is missing the cell
-    // still renders with a neutral — so the 2×2 grid never has a hole.
     var windMetricHtml = '';
     if (dialerPitchApplies(draft)) {
       var windVal = (function () {
@@ -5057,9 +5054,6 @@ function mountTripDialerWidget(slotEl, props) {
       var windTxt = windVal == null ? '—' : windVal + ' km/h';
       var windState = windVal == null ? '' : (windVal >= 30 ? 'is-warn' : 'is-succ');
       windMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgCamp || '') + '</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleCampWind', 'Camp Wind') + '</span><strong class="tp-cell-val ' + windState + '" data-bind="tp-wind">' + windTxt + '</strong></div>';
-    } else {
-      var distTxt = formatTripDistance(draft && draft.distance);
-      windMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgRuler || '') + '</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleDistance', 'Distance') + '</span><strong class="tp-cell-val">' + (distTxt || '—') + '</strong></div>';
     }
     trackerHtml = '<div class="tp-tracker-box">'
       + '<div class="tp-metrics tp-metrics-grid" id="tp-gearcell">'
