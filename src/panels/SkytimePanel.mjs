@@ -136,6 +136,44 @@
     return hh + ':' + (mm < 10 ? '0' : '') + mm + ' ' + ap;
   }
 
+  function _moonForDate(date) {
+    try {
+      if (typeof window !== 'undefined' && window.LunarUtils) {
+        var LU = window.LunarUtils;
+        var frac = LU.lunarFrac(date.getTime());
+        var rs = (typeof LU.lunarRiseSet === 'function') ? LU.lunarRiseSet(frac) : null;
+        return {
+          moonPhase: LU.lunarPhaseName(frac),
+          moonIllum: LU.lunarIllum(frac),
+          moonEmoji: (typeof LU.lunarGlyph === 'function') ? LU.lunarGlyph(frac) : null,
+          moonrise: rs && rs.moonrise ? rs.moonrise : null,
+          moonset: rs && rs.moonset ? rs.moonset : null
+        };
+      }
+    } catch (_) {}
+    try {
+      var synodic = 29.530588853;
+      var knownNew = Date.UTC(2000, 0, 6, 18, 14, 0);
+      var days = (date.getTime() - knownNew) / 86400000;
+      var age = ((days % synodic) + synodic) % synodic;
+      var frac2 = age / synodic;
+      var illum = Math.round((1 - Math.cos(2 * Math.PI * frac2)) / 2 * 100);
+      var phaseName = 'New Moon';
+      var emoji = '🌑';
+      if (age < 1.84566) { phaseName = 'New Moon'; emoji = '🌑'; }
+      else if (age < 5.53699) { phaseName = 'Waxing Crescent'; emoji = '🌒'; }
+      else if (age < 9.22831) { phaseName = 'First Quarter'; emoji = '🌓'; }
+      else if (age < 12.91963) { phaseName = 'Waxing Gibbous'; emoji = '🌔'; }
+      else if (age < 16.61096) { phaseName = 'Full Moon'; emoji = '🌕'; }
+      else if (age < 20.30228) { phaseName = 'Waning Gibbous'; emoji = '🌖'; }
+      else if (age < 23.99361) { phaseName = 'Last Quarter'; emoji = '🌗'; }
+      else if (age < 27.68493) { phaseName = 'Waning Crescent'; emoji = '🌘'; }
+      else { phaseName = 'New Moon'; emoji = '🌑'; }
+      return { moonPhase: phaseName, moonIllum: illum, moonEmoji: emoji, moonrise: null, moonset: null };
+    } catch (_) {}
+    return null;
+  }
+
   function _computeDayData(dayOffset) {
     var base = _readSkyData();
     // Offset days used to inherit TODAY's sunrise/sunset, so "Tomorrow" showed
@@ -166,16 +204,16 @@
         }
       } catch (_) { /* keep today's payload when the service is unavailable */ }
     }
-    // Approximate moon phase/illumination for the offset day
-    if (typeof window !== 'undefined' && window.LunarUtils) {
-      var LU = window.LunarUtils;
-      var targetDate = Date.now() + (dayOffset || 0) * 86400000;
-      var frac = LU.lunarFrac(targetDate);
-      base.moonPhase = LU.lunarPhaseName(frac);
-      base.moonIllum = LU.lunarIllum(frac);
-      var rs = LU.lunarRiseSet(frac);
-      if (base.moonrise === '—' || dayOffset !== 0) base.moonrise = rs.moonrise;
-      if (base.moonset === '—' || dayOffset !== 0) base.moonset = rs.moonset;
+    // Ensure realistic moon phase/illumination/rise-set for the selected day.
+    var targetMoonDate = new Date();
+    targetMoonDate.setDate(targetMoonDate.getDate() + (dayOffset || 0));
+    var moon = _moonForDate(targetMoonDate);
+    if (moon) {
+      if (moon.moonPhase) base.moonPhase = moon.moonPhase;
+      if (typeof moon.moonIllum === 'number') base.moonIllum = moon.moonIllum;
+      if (moon.moonEmoji) base.moonEmoji = moon.moonEmoji;
+      if (moon.moonrise) base.moonrise = moon.moonrise;
+      if (moon.moonset) base.moonset = moon.moonset;
     }
     // Recompute stargazing quality with the offset moon data. The "target
     // hour" must come from the offset day itself (advance now by dayOffset
