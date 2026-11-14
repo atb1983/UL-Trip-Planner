@@ -36,6 +36,7 @@
   var _GC_SVG_LIST = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 6h12"></path><path d="M8 12h12"></path><path d="M8 18h12"></path><circle cx="4.5" cy="6" r="1"></circle><circle cx="4.5" cy="12" r="1"></circle><circle cx="4.5" cy="18" r="1"></circle></svg>';
   var _GC_SVG_NAME = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 18h16"></path><path d="M7 18 12 6l5 12"></path><path d="M9 14h6"></path></svg>';
   var _GC_SVG_FOLDER = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.5 7.5A2 2 0 0 1 5.5 5.5H10l2 2h6.5a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"></path></svg>';
+  var _GC_SVG_PENCIL = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>';
   var _GC_SVG_FEATHER = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 4c-5.5.5-9.5 3-12 7-1.3 2.1-2 4.4-2 7 2.6 0 4.9-.7 7-2 4-2.5 6.5-6.5 7-12z"></path><path d="M6 18c2-2 5-5 10-10"></path></svg>';
   var _GC_SVG_SNOW = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v18"></path><path d="M4.5 7.5 19.5 16.5"></path><path d="M19.5 7.5 4.5 16.5"></path><path d="m9 5 3 2 3-2"></path><path d="m9 19 3-2 3 2"></path></svg>';
   var _GC_SVG_SHIRT = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 4 4 7l3 3 1-1v10h8V9l1 1 3-3-4-3-2 2h-4z"></path></svg>';
@@ -871,7 +872,7 @@
       + '<span class="gc-card-wt">' + _fmtCardWt(w) + '</span>'
       + '<div class="gc-card-actions">'
       + '<span class="gc-card-type ' + typeCls + '">' + type + '</span>'
-      + '<button type="button" class="gc-card-edit gc-edit-item-btn" data-idx="' + idx + '">✏️</button>'
+      + '<button type="button" class="gc-card-edit gc-edit-item-btn" data-idx="' + idx + '" title="' + _esc(_t('panel.gearCloset.editItem', 'Edit item')) + '" aria-label="' + _esc(_t('panel.gearCloset.editItem', 'Edit item')) + '">' + _GC_SVG_PENCIL + '</button>'
       + '</div>'
       + '</div>'
       + '</div>';
@@ -972,7 +973,7 @@
       + (linkUrl
           ? '<td class="gc-td-link"><a class="gc-td-link-ico" href="' + _esc(linkUrl) + '" target="_blank" rel="noopener noreferrer" title="' + _t('panel.gearCloset.openProductPage', 'Open product page') + '" aria-label="' + _t('panel.gearCloset.openProductPageAria', 'Open product page of') + ' ' + _esc(item.name || item.displayName || 'item') + '">🔗</a></td>'
           : '<td class="gc-td-link"></td>')
-      + '<td><button type="button" class="gc-card-edit gc-edit-item-btn" data-idx="' + idx + '">✏️</button></td>'
+      + '<td><button type="button" class="gc-card-edit gc-edit-item-btn" data-idx="' + idx + '" title="' + _esc(_t('panel.gearCloset.editItem', 'Edit item')) + '" aria-label="' + _esc(_t('panel.gearCloset.editItem', 'Edit item')) + '">' + _GC_SVG_PENCIL + '</button></td>'
       + '</tr>';
   }
 
