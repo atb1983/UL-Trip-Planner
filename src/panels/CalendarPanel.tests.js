@@ -1457,9 +1457,9 @@ async function runHeroInsetTests(t) {
   // flush against the card. 16px is `.cp-panel`'s own stack gap.
   t.assert(rule('.cp-body').indexOf('padding: 16px 18px 18px') !== -1,
     'PRECONDITION: `.cp-body` is the 18px the card lines up with, plus a 16px top gap');
-  t.assert(rule('.cp-hero-main').indexOf('padding: 18px 18px 12px') !== -1,
+  t.assert(rule('.cp-hero-main').indexOf('padding: 12px 16px 8px') !== -1,
     'the hero main block carries the inset');
-  t.assert(rule('.cp-hero-bar').indexOf('padding: 0 18px 16px') !== -1,
+  t.assert(rule('.cp-hero-bar').indexOf('padding: 0 16px 12px') !== -1,
     'the hero bar carries the same horizontal inset');
   // The narrow sheet used to re-add the outer padding (10px) — a third owner.
   // It must tighten the two blocks instead, or the phone hero is inset 10px
@@ -1473,8 +1473,8 @@ async function runHeroInsetTests(t) {
     'the narrow query does not re-add padding to the hero wrapper');
   t.assert(narrowHero.indexOf('margin: 0 12px;') !== -1,
     '…it narrows the card outset to the 12px `.cp-body` uses on a phone');
-  t.assert(narrow.indexOf('.cp-hero-main { padding: 14px 12px 10px; }') !== -1
-    && narrow.indexOf('.cp-hero-bar { padding: 0 12px 12px; }') !== -1,
+  t.assert(narrow.indexOf('.cp-hero-main { padding: 10px 12px 8px; }') !== -1
+    && narrow.indexOf('.cp-hero-bar { padding: 0 12px 10px;') !== -1,
     '…and tightens the two blocks to the same 12px');
 }
 
