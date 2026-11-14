@@ -131,11 +131,14 @@
       : _t('common.items', 'items').toLowerCase());
 
     // No count badge (gc-count) — header has no metaHtml so the span is not rendered.
-    var h = window.BaseWidget.header('🎒', _t('dashboard.widget.gearCloset.title', 'Gear Closet'), null, { metaHtml: '', i18nKey: 'widget.title.gearCloset' });
+    // The closet is a library, not a backpack: 🎒 is the Backpack category's
+    // glyph. Use the neutral closet mark everywhere on this card so the header,
+    // mini preview and empty state cannot disagree with the full panel (📦).
+    var h = window.BaseWidget.header('📦', _t('dashboard.widget.gearCloset.title', 'Gear Closet'), null, { metaHtml: '', i18nKey: 'widget.title.gearCloset' });
 
     // Mini-preview (collapsed state) — item count + total weight
     var miniHtml = '<div class="widget-mini-preview" style="gap:8px;">' +
-      '<span style="font-size:15px;" aria-hidden="true">🎒</span>' +
+      '<span style="font-size:15px;" aria-hidden="true">📦</span>' +
       '<span style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);">' + countText + '</span>' +
       '<span style="margin-left:auto;font-size:11px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Sora\',sans-serif;">' + (count > 0 ? fmtWeight(stats.total) : '') + '</span>' +
     '</div>';
@@ -221,7 +224,7 @@
     } else {
       // ── Empty state ──
       body += '<div class="gc-empty" style="text-align:center;padding:8px 0 4px;">';
-      body += '<div style="width:44px;height:44px;border-radius:50%;background:rgba(6,182,210,0.1);border:1px solid rgba(6,182,210,0.2);display:flex;align-items:center;justify-content:center;font-size:22px;margin:0 auto 10px;">🎒</div>';
+      body += '<div style="width:44px;height:44px;border-radius:50%;background:rgba(6,182,210,0.1);border:1px solid rgba(6,182,210,0.2);display:flex;align-items:center;justify-content:center;font-size:22px;margin:0 auto 10px;">📦</div>';
       body += '<div style="font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc);margin-bottom:3px;" data-i18n="dashboard.widget.gearCloset.emptyTitle">Gear closet is empty</div>';
       body += '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin-bottom:12px;" data-i18n="dashboard.widget.gearCloset.emptyDesc">Add items to track your pack weight and optimize your loadout for every adventure.</div>';
       body += '<button type="button" class="gc-open-btn" id="gc-open-closet-btn" style="width:100%;padding:8px 12px;border-radius:8px;background:rgba(6,182,210,0.12);border:1px solid rgba(6,182,210,0.3);color:var(--accent,#06b6d4);font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;">' + _t('dashboard.widget.gearCloset.cta', '📦 Open Gear Closet') + '</button>';

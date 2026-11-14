@@ -2783,6 +2783,39 @@ async function runTests() {
       'the widget restores the glyph when a saved photo fails to load (capture-phase, no inline onerror)');
   });
 
+  await tester.group('default-catalog glyphs: compound names and every category have a real fallback', (t) => {
+    const thumb = buildCore().api._thumb;
+    const expected = {
+      'Windshirt': '\u{1F9E5}',
+      'Running Belt 1 L': '\u{1F392}',
+      'Trash Bag Liner': '\u{1F9F3}',
+      'Dog Booties': '\u{1F43E}',
+      'Dog Blanket': '\u{1F6CC}',
+      'Dog Pack / Carry': '\u{1F415}',
+      'Repair Kit / Tape': '\u{1F9F0}',
+      'Collapsible Bottle': '\u{1F964}',
+    };
+    Object.keys(expected).forEach((name) => {
+      const got = thumb({ name: name });
+      t.assert(got === expected[name],
+        name + ' uses ' + expected[name] + ' (got ' + got + ')');
+    });
+    // A name the table does not know still reads as its CATEGORY, not as the
+    // generic box — the starter closet has real rows in every one of these.
+    const categories = {
+      'Backpack \u{1F392}': '\u{1F392}',
+      'Companion': '\u{1F415}',
+      'Essentials': '\u{1F9ED}',
+      'Cook & Hydration': '\u{1F373}',
+      'Other': '\u{1F4E6}',
+    };
+    Object.keys(categories).forEach((cat) => {
+      const got = thumb({ name: 'Unknown row', category: cat });
+      t.assert(got === categories[cat],
+        cat + ' fallback is ' + categories[cat] + ' (got ' + got + ')');
+    });
+  });
+
   await tester.group('closet-drift check: weight edit + lighter fit + ghost now in closet', (t) => {
     // Owned closet drives both the snapshot and the check.
     const storage = {

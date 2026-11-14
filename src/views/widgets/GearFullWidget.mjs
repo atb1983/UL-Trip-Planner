@@ -21,6 +21,15 @@
     try { var el = slotEl.querySelector('[data-bind="' + key + '"]'); if (el) el.textContent = String(value); } catch (_) {}
   }
 
+  // Gear names come from the closet (user/import data), so they are text at
+  // this boundary — never markup. The list used to concatenate them straight
+  // into innerHTML, which let a gear name like `<img onerror=...>` run.
+  function _esc(str) {
+    if (typeof str !== 'string') return String(str == null ? '' : str);
+    return str.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
   /** The CANONICAL checklist pair — `window.gearPackChecklistProgress`
    *  (GearPackCore, published by GearPackWidget), the same read the rail badge,
    *  the AT CTA and the Gear Pack / Gear Weight cards use. `null` when the
@@ -61,8 +70,8 @@
         for (var i = 0; i < gearList.length; i++) {
           var g = gearList[i];
           if (g && g.packed) packed++;
-          var gName = g ? (g.name || 'Item') : 'Item';
-          var gWt = (g && g.weight != null) ? (typeof g.weight === 'number' ? g.weight + 'g' : g.weight) : '--';
+          var gName = _esc(g ? (g.name || 'Item') : 'Item');
+          var gWt = _esc((g && g.weight != null) ? (typeof g.weight === 'number' ? g.weight + 'g' : g.weight) : '--');
           html += '<div class="at-insp-gear-item"><span class="nm">' + gName + '</span><span class="wt">' + gWt + '</span></div>';
         }
         gearListEl.innerHTML = html;

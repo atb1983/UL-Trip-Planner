@@ -182,6 +182,18 @@ async function runTests() {
       'item count shows 0 when closet empty');
   });
 
+  await tester.group('closet chrome uses the neutral closet glyph, not the Backpack category glyph', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearClosetWidget(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('\u{1F392}') === -1,
+      'the card does not draw the Backpack category glyph for the whole closet');
+    t.assert((html.match(/\u{1F4E6}/gu) || []).length >= 3,
+      'header, mini preview and empty-state mark use the neutral closet glyph');
+  });
+
   await tester.group('shows dynamic item count from localStorage', (t) => {
     const i18n = minimalI18nDict();
     const items = [{ name: 'Pack' }, { name: 'Tent' }, { name: 'Stove' }];
