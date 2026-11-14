@@ -5741,6 +5741,9 @@ async function runTests() {
         // Backpack-as-gear: a flagged backpack with a capacity renders the
         // compact 🎒 capacity chip on its grid card.
         { id: '5', name: 'Osprey Aether 60', category: 'Essentials', subcategory: ['Essentials 🧭>Pack'], isBackpack: true, capacityL: 60 },
+        // Imported photo alias + a stored glyph, same contract as the table.
+        { id: '6', name: 'Alias Photo', category: 'Shelter', imageUrl: 'https://img.example.com/alias.jpg' },
+        { id: '7', name: 'Stuffed Bear', category: 'Sleep', subcategory: ['Sleep 🛌>Quilt'], emoji: '🧸' },
       ],
       CONFIG: { UNIFIED_GEAR_TAXONOMY: TAXONOMY },
       globalGetGearIcon: function (name) {
@@ -5779,6 +5782,10 @@ async function runTests() {
     // 2. Subcategory icon wins over the detected emoji.
     t.assert(/gc-card-ico-wrap" aria-hidden="true">🛌</.test(html),
       'subcategory icon wins for a matching subcategory item');
+    t.assert(/gc-card-ico-wrap" aria-hidden="true"><img class="gc-card-ico-img" src='https:\/\/img\.example\.com\/alias\.jpg'/.test(html),
+      'an imported imageUrl renders the real image on the card too');
+    t.assert(/gc-card-ico-wrap" aria-hidden="true">🧸</.test(html),
+      'a stored item emoji outranks the shared subcategory icon');
 
     // 3. Detected emoji wins without a subcategory.
     t.assert(/gc-card-ico-wrap" aria-hidden="true">💤</.test(html),
@@ -7011,6 +7018,11 @@ async function runTests() {
         { id: '2', name: 'Quilt', category: 'Sleep', subcategory: ['Sleep 🛌>Quilt'] },
         // No subcategory → detected name emoji.
         { id: '3', name: 'Sleeping Bag', category: 'Sleep' },
+        // Imported rows spell the same photo `imageUrl`, not `imgUrl`.
+        { id: '4', name: 'Alias Photo', category: 'Shelter', imageUrl: 'https://img.example.com/alias.jpg' },
+        // A stored item glyph outranks the shared subcategory mark.
+        { id: '5', name: 'Stuffed Bear', category: 'Sleep', subcategory: ['Sleep 🛌>Quilt'], emoji: '🧸' },
+        { id: '6', name: 'Trail Boots', category: 'Other', icon: '🥾' },
       ],
       CONFIG: { UNIFIED_GEAR_TAXONOMY: TAXONOMY },
       globalGetGearIcon: function (name) {
@@ -7025,6 +7037,11 @@ async function runTests() {
       'subcategory icon renders inside the tinted name-cell chip');
     t.assert(/gc-td-name-ico" aria-hidden="true">💤</.test(html),
       'detected emoji renders inside the name-cell chip');
+    t.assert(/gc-td-name-ico gc-td-name-ico--img gc-td-name-visual" data-gc-img="https:\/\/img\.example\.com\/alias\.jpg"[^>]*><img class="gc-td-name-img" src='https:\/\/img\.example\.com\/alias\.jpg'/.test(html),
+      'an imported imageUrl renders the real image in the table too');
+    t.assert(/gc-td-name-ico" aria-hidden="true">🧸</.test(html)
+      && /gc-td-name-ico" aria-hidden="true">🥾</.test(html),
+      'stored emoji/icon outrank the subcategory and category fallbacks');
     t.assert(html.indexOf('gc-td-name-ico" aria-hidden="true">🧥') === -1,
       'the bare category emoji is no longer the table name-cell visual');
 
