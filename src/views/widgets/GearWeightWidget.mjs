@@ -1096,7 +1096,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       // User request: the CTA label reads fully uppercase (like the other
       // header/CTA chrome) — CSS transform keeps the persisted/source text
       // intact while the label displays in caps.
-      '.gw-confirm-lbl { text-transform:uppercase; letter-spacing:0.6px; min-width:0; overflow-wrap:anywhere; } ' +
+      '.gw-confirm-lbl { text-transform:uppercase; letter-spacing:0.6px; min-width:0; white-space:nowrap; } ' +
       '.gw-confirm-btn.dialed { background:linear-gradient(135deg,#10b981,#059669); box-shadow:0 4px 18px rgba(16,185,129,0.4); } ' +
       '.gw-confirm-btn.dialed:hover { background:linear-gradient(135deg,#34d399,#10b981); transform:translateY(-2px); box-shadow:0 8px 24px rgba(16,185,129,0.5); } ' +
       '.gw-confirm-btn.warning { background:linear-gradient(135deg,#f59e0b,#d97706); box-shadow:0 4px 18px rgba(245,158,11,0.4); } ' +
