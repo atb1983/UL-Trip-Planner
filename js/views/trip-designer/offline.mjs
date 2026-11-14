@@ -1236,6 +1236,12 @@ function _paintVerdict(card, forecastRead, mapState) {
   // stays, since that verdict is about the trip, not about storage.
   var cacheAllBtn = card.querySelector('#td-off-cache-all');
   if (cacheAllBtn) cacheAllBtn.hidden = (v.level === 'ready');
+  // Default state follows readiness when the user has not made an explicit
+  // choice: collapse when everything is ready/offline, expand otherwise so
+  // missing pieces stay visible. Never override a persisted preference.
+  if (!_tdOfflineHasStoredPref()) {
+    _applyOfflineCardState(card, v.level === 'ready');
+  }
   var checked = card.querySelector('[data-bind="td-off-checked"]');
   if (checked) checked.textContent = _t('designer.offline.checked', 'Checked {when}', { when: _clock(Date.now()) });
 }
@@ -1250,6 +1256,17 @@ function _paintVerdict(card, forecastRead, mapState) {
    way. Restored at MOUNT (`tdRestoreOfflineCardState`, mount.mjs) because the
    canvas is rebuilt on every step switch while the class is not. */
 var OFFLINE_CARD_KEY = 'td_offline_collapsed';
+
+function _tdOfflineStoredPref() {
+  try {
+    if (typeof localStorage === 'undefined' || !localStorage) return null;
+    return localStorage.getItem(OFFLINE_CARD_KEY);
+  } catch (_) { return null; }
+}
+
+function _tdOfflineHasStoredPref() {
+  return _tdOfflineStoredPref() !== null;
+}
 
 /**
  * Apply the collapsed state to the card (and persist it).
@@ -1267,7 +1284,7 @@ var OFFLINE_CARD_KEY = 'td_offline_collapsed';
  */
 function _applyOfflineCardState(canvasEl, collapsed) {
   if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
-  var card = canvasEl.querySelector('#td-canvas-offline');
+  var card = canvasEl.id === 'td-canvas-offline' ? canvasEl : canvasEl.querySelector('#td-canvas-offline');
   if (!card || !card.classList) return;
   var isCollapsed = !!collapsed;
   card.classList.toggle('collapsed', isCollapsed);
