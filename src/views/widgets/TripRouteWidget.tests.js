@@ -745,7 +745,7 @@ const tester = new SimpleTester();
       'the passed marker is no longer the active one');
     t.assert(L1._markers[1]._icon.className.indexOf('tr-marker--active') !== -1,
       'the pointer advanced to the NEXT waypoint marker');
-    t.assert(L1._markers[1]._popup.indexOf('You are here') !== -1, 'the new current popup moved too');
+    t.assert(L1._markers[1]._popup.indexOf('Heading to') !== -1, 'the new current popup marks the next target in transit');
     t.assert(L1._markers[0]._popup.indexOf('Checked in') !== -1, 'the passed popup says checked in');
 
     // c) Every waypoint checked in → nothing current, progress reads n/n.
@@ -876,7 +876,7 @@ const tester = new SimpleTester();
     t.assert(L0._markers[1]._icon.className.indexOf('tr-marker--active') !== -1, 'the pointer marker advanced');
     t.assert(L0._markers[0]._popup.indexOf('Checked in') !== -1, 'the passed marker popup moved with the pointer');
     t.assert(L0._markers[0]._popup.indexOf(':') !== -1, 'the popup carries the check-in clock time');
-    t.assert(L0._markers[1]._popup.indexOf('You are here') !== -1, 'the new current popup says where you are');
+    t.assert(L0._markers[1]._popup.indexOf('Heading to') !== -1, 'the new current popup marks the next target in transit');
 
     // (c) A second tap on the stale button must NOT write a duplicate — a
     //     second timestamp for one waypoint would skew the pace baseline.
@@ -957,8 +957,8 @@ const tester = new SimpleTester();
     t.assert(L._markers[0]._popup.indexOf('Checked in') !== -1 && L._markers[0]._popup.indexOf(':') !== -1,
       'a checked waypoint popup carries its clock time');
     t.assert(L._markers[1]._popup.indexOf('along route') !== -1, 'the km-along-route line survives');
-    t.assert(L._markers[2]._popup.indexOf('You are here') !== -1 && L._markers[1]._popup.indexOf('You are here') === -1,
-      'the position line follows the pointer (waypoint 3, not 2)');
+    t.assert(L._markers[2]._popup.indexOf('Heading to') !== -1 && L._markers[1]._popup.indexOf('Heading to') === -1,
+      'the position line follows the pointer as next target (waypoint 3, not 2)');
   });
 
   await tester.group('16. Canonical route line (v10 colour unification)', (t) => {
