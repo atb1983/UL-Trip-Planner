@@ -732,7 +732,7 @@
           if (code === 'PROVIDER_KEY_MISSING') {
             if (!auto) showToast(_t('panel.calendar.garminKeyMissing', 'Add a Garmin Personal API key in Preferences → API Keys to sync activities.'), 'warn');
           } else if (code === 'PROVIDER_AUTH_FAILED') {
-            showToast(_t('panel.calendar.garminAuthFailed', 'Garmin rejected the configured key. Check it in Preferences → API Keys.'), 'warn');
+            showToast(_t('panel.calendar.garminAuthFailed', 'Garmin key is expired, revoked, or invalid. Update it in Preferences → API Keys.'), 'warn');
           } else if (!auto) {
             showToast(_t('panel.calendar.garminSyncFailed', 'Could not sync Garmin activities right now.'), 'warn');
           }
