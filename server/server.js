@@ -462,12 +462,19 @@ function renderTemplate(filename, templateVars = {}, _callStack = new Set()) {  
 bootLog('LEGACY', 'render-template evaluator active (server/legacy/render-template.mjs — guarded + measured)');
 
 
+// Every provider in server/api-keys-dto.js API_KEY_NAMES must be declared
+// here. Mongoose silently drops paths the schema does not know about, so a
+// missing entry makes POST /api/auth/api-keys answer success:true for a key
+// it never stored (user report: a valid Garmin key verified but never saved,
+// and the status DTO kept reporting only the previously saved providers).
+// server/auth/auth.tests.js pins this list against API_KEY_NAMES.
 const apiKeysSchema = new mongoose.Schema({
   openweather: String,
   nasa: String,
   unsplash: String,
   openrouteservice: String,
-  opentripmap: String
+  opentripmap: String,
+  garmin: String
 }, { _id: false });
 
 const userSchema = new mongoose.Schema({
