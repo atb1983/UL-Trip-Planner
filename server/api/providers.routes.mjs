@@ -41,7 +41,11 @@ const elevationSchema = z.object({
 });
 
 const verifySchema = z.object({
-  key: z.string().trim().min(1, 'An API key is required.').max(500),
+  // 2000, not 500: a Garmin personal API key is a long opaque token (often a
+  // 1k+ char JWT) and the save schema already accepts up to 2000 chars. The
+  // tighter cap 400'd the probe for a key the server had already saved, which
+  // then flipped the panel's verified CTA back to "Verify key" (user report).
+  key: z.string().trim().min(1, 'An API key is required.').max(2000),
 });
 
 const imageSearchSchema = z.object({
