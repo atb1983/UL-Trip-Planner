@@ -65,6 +65,13 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
   // ── Widget chrome: day paging, Curve/Cards toggle, card deck ─────
   var SKY_WCSS = ''
     + '.sky-golden-band{fill:rgba(251,191,36,0.16);}'
+    + '.sky-view-cards .sky-widget-bar{margin:5px 0 3px}'
+    + '.sky-view-cards .sky-wcards{padding:1px 2px 4px}'
+    + '.sky-view-cards .sky-wcard{min-height:76px;padding:4px 3px 3px}'
+    + '.sky-view-cards .sky-wcard-body{height:36px;margin:1px 0}'
+    + '.sky-view-cards .sky-wcard-sun{width:8px;height:8px}'
+    + '.sky-view-cards .sky-wcard-moon{width:7px;height:7px}'
+    + '.sky-view-cards .sky-wsummary{margin-top:4px;padding:4px 6px}'
     + '.sky-widget-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0 4px}'
     + '.sky-widget-nav{display:inline-flex;align-items:center;gap:2px;padding:1px;border:1px solid rgba(255,255,255,.09);border-radius:8px;background:rgba(255,255,255,.03)}'
     + '.sky-widget-navbtn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--text-tertiary,#64748b);font:700 14px/1 Inter,sans-serif;cursor:pointer}'
@@ -523,7 +530,8 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
         '</div>') +
       _buildWidgetSummary(sky);
 
-    var html = window.BaseWidget.container(body, 'dw-card widget-skyline', { id: 'dw-skyline-card', style: 'cursor:pointer;' });
+    var viewClass = isCards ? ' sky-view-cards' : ' sky-view-curve';
+    var html = window.BaseWidget.container(body, 'dw-card widget-skyline' + viewClass, { id: 'dw-skyline-card', style: 'cursor:pointer;' });
 
     slotEl.innerHTML = html;
 
