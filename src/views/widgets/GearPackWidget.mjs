@@ -4147,8 +4147,8 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
        pack is not necessary, and the View summary buttons aren't necessary
        either"). Both describe the LIVE pack — How to Pack draws the live
        checklist, View summary opens the live pack summary — so in a review of a
-       closed trip they are doors onto state this dialog is not showing. The two
-       DESTINATION buttons stay: they are where the user goes next. */
+       closed trip they are doors onto state this dialog is not showing. The
+       Closet DESTINATION stays: it is where the user goes next. */
     var summaryOnly = !!(opts && opts.summary);
     var btn = function (act, ico, label, title, off) {
       return '<button type="button" class="gp-em-head-btn" data-gp-em-act="' + act + '"'
@@ -4162,11 +4162,12 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // this one … rename it to Optimizer"). The panels themselves keep their
     // full names.
     var svgCloset = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path><path d="M12 8v10"></path></svg>';
-    var svgOpt = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"></path><path d="M19.4 15a1 1 0 0 0 .2 1.1l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1 1 0 0 0-1.1-.2 1 1 0 0 0-.6.9V20a2 2 0 1 1-4 0v-.2a1 1 0 0 0-.7-.9 1 1 0 0 0-1.1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1 1 0 0 0 .2-1.1 1 1 0 0 0-.9-.6H4a2 2 0 1 1 0-4h.2a1 1 0 0 0 .9-.7 1 1 0 0 0-.2-1.1l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1 1 0 0 0 1.1.2h.1a1 1 0 0 0 .6-.9V4a2 2 0 1 1 4 0v.2a1 1 0 0 0 .6.9 1 1 0 0 0 1.1-.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1 1 0 0 0-.2 1.1v.1a1 1 0 0 0 .9.6H20a2 2 0 1 1 0 4h-.2a1 1 0 0 0-.9.6z"></path></svg>';
     var closetLbl = _tGp('widget.gearpack.v2.scCloset', 'Closet');
-    var optLbl = _tGp('widget.gearpack.v2.scOptimizer', 'Optimizer');
-    var destButtons = btn('closet', svgCloset, closetLbl, closetLbl, '')
-      + btn('optimizer', svgOpt, optLbl, optLbl, '');
+    // The Optimizer destination is GONE (user request): the header keeps the
+    // single door the dialog needs. The card's own ⚙
+    // (`data-gp-action="open-gear-optimizer"`) and the v2 destinations row are
+    // still the routes into the optimizer.
+    var destButtons = btn('closet', svgCloset, closetLbl, closetLbl, '');
     // THE TWO REPORTS ARE STAGES NOW (How to Pack, Summary), so the header keeps
     // only the two DESTINATIONS: a control that leaves this dialog belongs beside
     // the title, while the views it offers belong in the flow strip below.

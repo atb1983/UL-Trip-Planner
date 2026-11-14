@@ -3471,9 +3471,10 @@ async function runTests() {
       'a legacy LIVE trip (no phase key, deploy stamp only) keeps Dead Weight as its default');
   });
 
-  await tester.group('Edit Pack modal header: 2 buttons · separator · 2 buttons', (t) => {
+  await tester.group('Edit Pack modal header: the Closet destination only', (t) => {
     // The header action cluster replaces the static "Toggles save..." note with
-    // a compact row: Gear Closet · Gear Optimizer ‖ How to Pack · View summary.
+    // a compact row: Gear Closet — the Optimizer destination was removed by
+    // user request, and How to Pack / Summary are stages, not header actions.
     // The two reports are gated on a non-empty pack; the note itself stays,
     // visually hidden, so the dialog's aria-describedby="gp-em-help" contract is
     // unchanged (user request).
@@ -3519,20 +3520,17 @@ async function runTests() {
     // The header now holds DESTINATIONS only: How to Pack and Summary became
     // stages of the flow strip (views of this same dialog), so they are not
     // actions here and there is no separator left to draw.
-    t.assert((head.match(/class="gp-em-head-btn"/g) || []).length === 2
+    t.assert((head.match(/class="gp-em-head-btn"/g) || []).length === 1
       && (head.match(/class="gp-em-head-sep"/g) || []).length === 0,
-      'the header cluster renders the two destination buttons and no separator');
-    const cAt = btnAt(head, 'closet');
-    const oAt = btnAt(head, 'optimizer');
-    t.assert(cAt !== -1 && oAt !== -1 && cAt < oAt,
-      'order is closet · optimizer (got ' + [cAt, oAt].join(',') + ')');
-    t.assert(btnLabel(head, 'closet') === dictVal('widget.gearpack.v2.scCloset')
-      && btnLabel(head, 'optimizer') === dictVal('widget.gearpack.v2.scOptimizer'),
-      'each button is labelled from the dictionary (EN), not hardcoded');
+      'the header cluster renders the Closet destination and no separator');
+    t.assert(btnAt(head, 'closet') !== -1 && btnAt(head, 'optimizer') === -1,
+      'Closet is the one destination — the Optimizer button is gone');
+    t.assert(btnLabel(head, 'closet') === dictVal('widget.gearpack.v2.scCloset'),
+      'the button is labelled from the dictionary (EN), not hardcoded');
     t.assert(btnAt(head, 'loadmap') === -1 && btnAt(head, 'summary') === -1,
       'neither report is a header action any more — both are stages of the flow');
-    t.assert(!/data-gp-em-act="(?:closet|optimizer)"[^>]*\bdisabled\b/.test(head),
-      'with gear present both destinations are enabled');
+    t.assert(!/data-gp-em-act="closet"[^>]*\bdisabled\b/.test(head),
+      'with gear present the destination is enabled');
     // The note stays, visually hidden, for the aria-describedby contract.
     t.assert(head.indexOf('id="gp-em-help"') !== -1 && /class="gp-em-head-help"/.test(head),
       'the aria-describedby target note still renders (visually hidden) behind the cluster');
@@ -3540,9 +3538,8 @@ async function runTests() {
     // Empty pack → the two reports grey out (empty-pack gate); destinations stay live.
     const bare = openHead({}, () => ({ packed: 0, total: 0, pct: 0 }));
     const closetBtn = btnMarkup(bare.head, 'closet');
-    const optBtn = btnMarkup(bare.head, 'optimizer');
-    t.assert(!/\bdisabled\b/.test(closetBtn) && !/\bdisabled\b/.test(optBtn),
-      'the two destinations stay enabled even when the pack is empty');
+    t.assert(!/\bdisabled\b/.test(closetBtn),
+      'the destination stays enabled even when the pack is empty');
     t.assert(bare.head.indexOf('aria-describedby="gp-em-locked-packmap"') !== -1
       && bare.head.indexOf('aria-describedby="gp-em-locked-summary"') !== -1,
       'and the empty pack states why its two report STAGES are locked, on the stages themselves');
@@ -16514,17 +16511,17 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // Every segment button still draws SVG and still keeps its text label: the
     // exception above is the TITLE only, not a licence for glyph chrome.
     const headEmoji = (live.head.match(new RegExp(EMOJI.source, 'gu')) || []);
-    // The head now also hosts the ACTION cluster (2 destinations · separator ·
-    // 2 reports), so the title is no longer its only glyph — the four action
-    // buttons draw emoji beside it. What must hold is that those are the ONLY
-    // head glyphs (the three segments stay SVG, asserted per-mode below).
+    // The head now also hosts the ACTION cluster (the Closet destination; the
+    // Optimizer button was removed by user request), so the title is no longer
+    // its only glyph. What must hold is that the strip's glyphs are the ONLY
+    // head glyphs besides it (the three segments stay SVG, asserted below).
     const headBtnCount = (live.head.match(/class="gp-em-head-btn"/g) || []).length;
     const headSepCount = (live.head.match(/class="gp-em-head-sep"/g) || []).length;
-    t.assert(headBtnCount === 2 && headSepCount === 0,
-      'the header action cluster is the two destinations, no separator (got '
+    t.assert(headBtnCount === 1 && headSepCount === 0,
+      'the header action cluster is the Closet destination, no separator (got '
         + headBtnCount + ' buttons, ' + headSepCount + ' separator)');
-    // The title's glyph plus the two destination actions: How to Pack and
-    // Summary are stages now, so they contribute no glyph here.
+    // The title's glyph plus the strip's stages: How to Pack and Summary are
+    // stages now, so they contribute no destination glyph here.
     t.assert(headEmoji.length === headBtnCount + 1 && headEmoji.indexOf(packIcon) !== -1,
       'the head chrome draws the title glyph plus the three emoji action glyphs (got: ' + headEmoji.join(' ') + ')');
     ['edit', 'deadweight'].forEach(function (mode) {
