@@ -127,8 +127,45 @@
     };
   }
 
+  /** Format minutes-of-day as a 12h wall clock. */
+  function _fmtMins(mins) {
+    var m = ((Math.round(mins) % 1440) + 1440) % 1440;
+    var hh = Math.floor(m / 60), mm = m % 60;
+    var ap = hh >= 12 ? 'PM' : 'AM';
+    hh = hh % 12 || 12;
+    return hh + ':' + (mm < 10 ? '0' : '') + mm + ' ' + ap;
+  }
+
   function _computeDayData(dayOffset) {
     var base = _readSkyData();
+    // Offset days used to inherit TODAY's sunrise/sunset, so "Tomorrow" showed
+    // today's clock times with tomorrow's moon. Recompute the solar day for
+    // the selected date through the canonical place-aware service.
+    if (dayOffset !== 0) {
+      try {
+        var svcDay = _skySvc();
+        var targetDate = new Date();
+        targetDate.setDate(targetDate.getDate() + dayOffset);
+        var lat = (typeof base.lat === 'number') ? base.lat : 40;
+        var lon = (typeof base.lon === 'number') ? base.lon : null;
+        var st = (svcDay && typeof svcDay.computeSunTimesForDate === 'function')
+          ? svcDay.computeSunTimesForDate(lat, targetDate, lon) : null;
+        if (st && st.sunrise != null && st.sunset != null) {
+          var riseM = st.sunrise, setM = st.sunset;
+          var dayM = setM - riseM;
+          if (dayM < 0) dayM += 1440;
+          base.sunrise = _fmtMins(riseM);
+          base.sunset = _fmtMins(setM);
+          base.solarNoon = _fmtMins((riseM + setM) / 2);
+          base.goldenHour = _fmtMins(setM - 60);
+          base.dawn = _fmtMins(riseM - 45);
+          base.dusk = _fmtMins(setM + 45);
+          base.daylightHrs = Math.floor(dayM / 60) + 'h ' + (dayM % 60 < 10 ? '0' : '') + (dayM % 60) + 'm';
+        } else if (st && (st.polarDay || st.polarNight)) {
+          base.sunrise = '—'; base.sunset = '—'; base.daylightHrs = st.polarDay ? '24h 00m' : '0h 00m';
+        }
+      } catch (_) { /* keep today's payload when the service is unavailable */ }
+    }
     // Approximate moon phase/illumination for the offset day
     if (typeof window !== 'undefined' && window.LunarUtils) {
       var LU = window.LunarUtils;
@@ -216,20 +253,35 @@
     return '';
   }
 
+  /** Day summary — rendered once above the view containers so every view
+   *  (Full / Cards / Table) carries the same Daylight · Golden · Moon facts. */
+  function _buildCardsSummary(sky) {
+    return '<div class="sky-cards-summary" aria-label="' + _esc(S.t('panel.sky.daySummary', 'Day summary')) + '">'
+      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">' + _skyUiSvg('sun','☀️') + '</span> ' + _esc(S.t('panel.sky.daylight', 'Daylight')) + ' <b>' + _esc(sky.daylightHrs) + '</b></span>'
+      + '<span class="sky-cs-sep" aria-hidden="true">·</span>'
+      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">' + _skyUiSvg('golden','✨') + '</span> ' + _esc(S.t('panel.sky.goldenHour', 'Golden Hour')) + ' <b>' + _esc(sky.goldenHour) + '</b></span>'
+      + '<span class="sky-cs-sep" aria-hidden="true">·</span>'
+      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">' + _skyUiSvg('moon','🌙') + '</span> ' + _esc(S.t('panel.sky.moonrise', 'Moonrise')) + ' <b>' + _esc(sky.moonrise) + '</b></span>'
+      + '<span class="sky-cs-sep" aria-hidden="true">·</span>'
+      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">' + _skyUiSvg('moon','🌙') + '</span> ' + _esc(S.t('panel.sky.moonset', 'Moonset')) + ' <b>' + _esc(sky.moonset) + '</b></span>'
+      + '</div>';
+  }
+
     function _buildHourlyCards(dayOffset) {
     var sky = _computeDayData(dayOffset || 0);
     var riseH = _parseTimeToHours(sky.sunrise) || 6;
     var setH = _parseTimeToHours(sky.sunset) || 18;
     var moonEmoji = sky.moonPhase ? _phaseToEmoji(sky.moonPhase) : '🌙';
-    var isFullMoon = sky.moonPhase && sky.moonPhase.indexOf('Full') !== -1;
-    var showStars = !isFullMoon;
+    // A star field earns its place when the moon is dim; the old literal
+    // "✦ ✧ ✦" line read as decoration rather than as a night sky.
+    var starsAlpha = Math.max(0, Math.min(0.95, ((100 - (sky.moonIllum || 0)) / 100) * 0.95));
     // Determine the current hour for the "NOW" indicator
     var nowHour = new Date().getHours();
     var isToday = (dayOffset || 0) === 0;
     // If showing a different day, no hour is "now"
     var nowHourMark = isToday ? nowHour : -1;
 
-    var html = '<div class="sky-hourly-scroll" id="sky-hourly-scroll">';
+    var html = '<div class="sky-hourly-scroll" id="sky-hourly-scroll" style="--sky-stars-alpha:' + starsAlpha.toFixed(2) + ';">';
     for (var h = 0; h < 24; h++) {
       var isDay = h >= riseH && h <= setH;
       var isTwilight = (h >= riseH - 0.75 && h < riseH) || (h > setH && h <= setH + 0.75);
@@ -251,8 +303,9 @@
         : (h % 12 || 12) + (h % 2 === 0 ? ':00' : ':30') + ' ' + (h < 12 ? 'AM' : 'PM');
 
       var period = isNight ? 'night' : (isTwilight ? 'twilight' : 'day');
+      var isGoldenHr = (h >= riseH && h < riseH + 0.75) || (h > setH - 0.75 && h <= setH);
       var nowCls = h === nowHourMark ? ' sky-hr-now' : '';
-      html += '<div class="sky-hr-card ' + bgClass + nowCls + '" data-hr-hour="' + h + '" data-hr-sun-elev="' + sunElev + '" data-hr-moon-elev="' + moonElev + '" data-hr-period="' + period + '" role="button" tabindex="0" title="' + timeStr + ' · ' + S.t('panel.sky.tipSun', 'Sun') + ' ' + sunElev + '° · ' + S.t('panel.sky.tipMoon', 'Moon') + ' ' + moonElev + '°">';
+      html += '<div class="sky-hr-card ' + bgClass + (isGoldenHr ? ' sky-hr-golden' : '') + nowCls + '" data-hr-hour="' + h + '" data-hr-sun-elev="' + sunElev + '" data-hr-moon-elev="' + moonElev + '" data-hr-period="' + period + '" data-hr-golden="' + (isGoldenHr ? '1' : '0') + '" role="button" tabindex="0" title="' + timeStr + ' · ' + S.t('panel.sky.tipSun', 'Sun') + ' ' + sunElev + '° · ' + S.t('panel.sky.tipMoon', 'Moon') + ' ' + moonElev + '°' + (isGoldenHr ? ' · ' + S.t('panel.sky.goldenHour', 'Golden hour') : '') + '">';
       // Time label (show on every card)
       html += '<div class="sky-hr-time">' + (typeof window !== 'undefined' && window.TripTimeAdvisor && window.TripTimeAdvisor.TimeFormat && typeof window.TripTimeAdvisor.TimeFormat.formatHM === 'function'
         ? window.TripTimeAdvisor.TimeFormat.formatHM(h, h % 2 === 0 ? 0 : 30)
@@ -266,10 +319,6 @@
       // Moon indicator
       var moonY = 100 - moonPct;
       html += '<div class="sky-hr-moon" style="bottom:' + moonY + '%;opacity:' + (moonElev > -6 ? 0.9 : 0.15) + ';">' + moonEmoji + '</div>';
-      // Stars (night cards, not full moon)
-      if (isNight && showStars) {
-        html += '<div class="sky-hr-stars" style="opacity:' + (sky.moonIllum < 50 ? 0.8 : 0.3) + ';">✦ ✧ ✦</div>';
-      }
       // Elevation bar
       html += '<div class="sky-hr-elev-bar" style="height:' + Math.max(2, sunPct) + '%;background:' + (isDay ? 'rgba(251,191,36,0.5)' : 'rgba(148,163,184,0.3)') + ';"></div>';
       html += '</div>';
@@ -277,17 +326,7 @@
       html += '<div class="sky-hr-elev-label">' + (h === Math.round(riseH) ? _skyUiSvg('sunrise','🌅') : h === Math.round(setH) ? _skyUiSvg('sunset','🌇') : '' ) + '</div>';
       html += '</div>';
     }
-    html += '</div>'
-      // Day summary strip under the cards — quick glance at the key times
-      + '<div class="sky-cards-summary">'
-      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">' + _skyUiSvg('sun','☀️') + '</span> ' + _esc(S.t('panel.sky.daylight', 'Daylight')) + ' <b>' + _esc(sky.daylightHrs) + '</b></span>'
-      + '<span class="sky-cs-sep" aria-hidden="true">·</span>'
-      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">' + _skyUiSvg('golden','✨') + '</span> ' + _esc(S.t('panel.sky.goldenHour', 'Golden Hour')) + ' <b>' + _esc(sky.goldenHour) + '</b></span>'
-      + '<span class="sky-cs-sep" aria-hidden="true">·</span>'
-      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">' + _skyUiSvg('moon','🌙') + '</span> ' + _esc(S.t('panel.sky.moonrise', 'Moonrise')) + ' <b>' + _esc(sky.moonrise) + '</b></span>'
-      + '<span class="sky-cs-sep" aria-hidden="true">·</span>'
-      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">' + _skyUiSvg('moon','🌙') + '</span> ' + _esc(S.t('panel.sky.moonset', 'Moonset')) + ' <b>' + _esc(sky.moonset) + '</b></span>'
-      + '</div>';
+    html += '</div>';
     return html;
   }
 
@@ -344,7 +383,7 @@
 
       html += '<tr class="' + rowCls + '" data-hr-hour="' + h + '" data-hr-sun-elev="' + sunElev + '" data-hr-moon-elev="' + moonElev + '" data-hr-period="' + period + '" role="button" tabindex="0">'
         + '<td class="sky-tbl-td-time"><span class="sky-tbl-time-text">' + timeStr + '</span></td>'
-        + '<td class="sky-tbl-td-period"><span class="sky-tbl-period-dot" style="background:' + periodColor + ';"></span><span class="sky-tbl-period-label">' + periodLabel + '</span></td>'
+        + '<td class="sky-tbl-td-period"><span class="sky-tbl-period"><span class="sky-tbl-period-dot" style="background:' + periodColor + ';"></span><span class="sky-tbl-period-label">' + periodLabel + '</span></span></td>'
         + '<td class="sky-tbl-td-elev"><span class="sky-tbl-elev-val ' + (sunElev > 0 ? 'sky-tbl-elev-up' : 'sky-tbl-evel-down') + '">' + sunElev + '°</span></td>'
         + '<td class="sky-tbl-td-elev"><span class="sky-tbl-elev-val ' + (moonElev > 0 ? 'sky-tbl-elev-up' : 'sky-tbl-evel-down') + '">' + moonElev + '°</span></td>'
         + '<td class="sky-tbl-td-bar"><div class="sky-tbl-bar-track"><span class="sky-tbl-bar-fill" style="height:' + Math.max(2, sunPct) + '%;background:' + (isDay ? 'rgba(251,191,36,0.6)' : 'rgba(148,163,184,0.3)') + ';"></span></div></td>'
@@ -676,7 +715,7 @@
     var dayOffset = (props && typeof props.dayOffset === 'number') ? props.dayOffset : 0;
     var showView = (props && props.currentView) || 'full';
     // Read saved view mode from localStorage (override props with saved preference)
-    try { var svv = window.localStorage && window.localStorage.getItem(SKY_VIEW_KEY); if (svv === 'cards' || svv === 'table') showView = svv; } catch (_) {}
+    try { var svv = window.localStorage && window.localStorage.getItem(SKY_VIEW_KEY); if (svv === 'full' || svv === 'cards' || svv === 'table') showView = svv; } catch (_) {}
     var sky = _readSkyData();
 
     // ── Condensed view ──
@@ -737,23 +776,21 @@
       + '</div>'
 
       + '</div>'
-      + '<div class="panel-overflow-wrap" id="sky-overflow-wrap">'
-      + '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="sky-overflow-btn" type="button" aria-label="' + _esc(S.t('panel.sky.viewOptions', 'View options')) + '" aria-haspopup="true" aria-expanded="false">⋯</button>'
-      + '<div class="panel-overflow-popover" id="sky-overflow-popover" hidden role="menu">'
-      + '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + S.t('panel.sky.view', 'View') + '</div>'
-      + '<div class="panel-overflow-row">'
-      + '<button class="panel-overflow-chk' + (showView === 'full' ? ' active' : '') + '" data-view="full" type="button" role="menuitem"><span class="sky-menu-ico" aria-hidden="true">' + _skyUiSvg('expand','') + '</span> ' + _esc(S.t('panel.sky.fullWidth', 'Full Width')) + '</button>'
-      + '<button class="panel-overflow-chk' + (showView === 'cards' ? ' active' : '') + '" data-view="cards" type="button" role="menuitem"><span class="sky-menu-ico" aria-hidden="true">' + _skyUiSvg('cards','') + '</span> ' + _esc(S.t('panel.sky.cards', 'Cards')) + '</button>'
-      + '<button class="panel-overflow-chk' + (showView === 'table' ? ' active' : '') + '" data-view="table" type="button" role="menuitem"><span class="sky-menu-ico" aria-hidden="true">' + _skyUiSvg('table','') + '</span> ' + _esc(S.t('panel.sky.table', 'Table')) + '</button>'
-      + '</div></div>'
-      + '</div></div>'
+      + '<div class="sky-hero-tools">'
+      + '<div class="sky-view-toggle" role="group" aria-label="' + _esc(S.t('panel.sky.view', 'View')) + '">'
+      + '<button type="button" class="sky-view-btn' + (showView === 'full' ? ' active' : '') + '" data-view="full" aria-pressed="' + (showView === 'full') + '" aria-label="' + _esc(S.t('panel.sky.fullWidth', 'Full Width')) + '" title="' + _esc(S.t('panel.sky.fullWidth', 'Full Width')) + '">' + _skyUiSvg('expand','⛶') + '</button>'
+      + '<button type="button" class="sky-view-btn' + (showView === 'cards' ? ' active' : '') + '" data-view="cards" aria-pressed="' + (showView === 'cards') + '" aria-label="' + _esc(S.t('panel.sky.cards', 'Cards')) + '" title="' + _esc(S.t('panel.sky.cards', 'Cards')) + '">' + _skyUiSvg('cards','▤') + '</button>'
+      + '<button type="button" class="sky-view-btn' + (showView === 'table' ? ' active' : '') + '" data-view="table" aria-pressed="' + (showView === 'table') + '" aria-label="' + _esc(S.t('panel.sky.table', 'Table')) + '" title="' + _esc(S.t('panel.sky.table', 'Table')) + '">' + _skyUiSvg('table','▦') + '</button>'
+      + '</div>'
+      + '<span class="sky-hero-sep" aria-hidden="true"></span>'
       + '<div class="sky-hero-home' + (hasHome ? '' : ' sky-hero-home-unset') + '" id="sky-hero-home" role="button" tabindex="0" aria-label="' + (hasHome ? S.t('panel.sky.homeBase', 'Home base') + ': ' + (home.name || '') : S.t('panel.sky.setHomeBase', 'Set home base')) + '">'
-      + '<div class="sky-hero-home-label">' + S.t('panel.sky.homeBase', 'Home Base') + '</div>'      + '<b class="sky-hero-home-val">' + (hasHome
+      + '<div class="sky-hero-home-label">' + S.t('panel.sky.homeBase', 'Home Base') + '</div>' + '<b class="sky-hero-home-val">' + (hasHome
         ? _esc(home.name || ((typeof home.lat === 'number' && typeof home.lon === 'number')
             ? home.lat.toFixed(2) + ', ' + home.lon.toFixed(2) : ''))
         : S.t('panel.sky.setHome', 'Set home →')) + '</b>'
       + '</div>'
-      + '</div>';
+      + '</div>'
+      + _buildCardsSummary(sky);
 
     // ── View containers ──
     // Full width view
@@ -1053,62 +1090,34 @@
       })(tblRows[tr]);
     }
 
-    // ── Overflow popover ──
-    var overflowWrap = slotEl.querySelector('#sky-overflow-wrap');
-    var overflowBtn = slotEl.querySelector('#sky-overflow-btn');
-    var overflowPopover = slotEl.querySelector('#sky-overflow-popover');
-    if (overflowWrap && overflowBtn && overflowPopover) {
-      overflowBtn.addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        var hidden = overflowPopover.hasAttribute('hidden');
-        overflowPopover.toggleAttribute('hidden');
-        overflowBtn.setAttribute('aria-expanded', String(!hidden));
-      });
-      // Close popover on outside click
-      var _closeOverflow = function () {
-        overflowPopover.setAttribute('hidden', '');
-        overflowBtn.setAttribute('aria-expanded', 'false');
-      };
-      document.addEventListener('click', function (ev) {
-        if (!overflowPopover.hasAttribute('hidden') && !overflowWrap.contains(ev.target)) {
-          _closeOverflow();
-        }
-      });
-      // View chips. Scoped to the SLOT rather than the popover: the only
-      // [data-view] elements live inside this popover, so the scopes are
-      // identical in the browser, while the flattened DOM of the
-      // panel-content test harness still finds them (the popover element
-      // has no nested children there).
-      var viewChips = slotEl.querySelectorAll('[data-view]');
-      for (var vc = 0; vc < viewChips.length; vc++) {
-        (function (chip) {
-          chip.addEventListener('click', function (ev) {
-            ev.stopPropagation();
-            var view = chip.getAttribute('data-view');
-            for (var vci = 0; vci < viewChips.length; vci++) {
-              viewChips[vci].classList.remove('active');
-            }
-            chip.classList.add('active');
-            _currentView = view;
-            // Persist view choice
-            try { window.localStorage && window.localStorage.setItem(SKY_VIEW_KEY, view); } catch (_) {}
-            var views = ['full', 'cards', 'table'];
-            for (var vi = 0; vi < views.length; vi++) {
-              var container = slotEl.querySelector('#sky-view-' + views[vi]);
-              if (container) container.style.display = views[vi] === view ? '' : 'none';
-            }
-            // Auto-scroll to NOW indicator when switching to cards or table view
-            if (view === 'cards') {
-              var nowCard = slotEl.querySelector('.sky-hr-now');
-              if (nowCard) setTimeout(function () { nowCard.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); }, 50);
-            } else if (view === 'table') {
-              var nowRow = slotEl.querySelector('.sky-tbl-row-now');
-              if (nowRow) setTimeout(function () { nowRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 50);
-            }
-            _closeOverflow();
-          });
-        })(viewChips[vc]);
-      }
+    // ── View toggle (hero toolbar, persisted) ──
+    var viewBtns = slotEl.querySelectorAll('.sky-view-btn[data-view]');
+    for (var vb = 0; vb < viewBtns.length; vb++) {
+      (function (btn) {
+        btn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          var view = btn.getAttribute('data-view');
+          for (var vbi = 0; vbi < viewBtns.length; vbi++) {
+            var on = viewBtns[vbi] === btn;
+            viewBtns[vbi].classList.toggle('active', on);
+            viewBtns[vbi].setAttribute('aria-pressed', String(on));
+          }
+          _currentView = view;
+          try { window.localStorage && window.localStorage.setItem(SKY_VIEW_KEY, view); } catch (_) {}
+          var views = ['full', 'cards', 'table'];
+          for (var vi = 0; vi < views.length; vi++) {
+            var container = slotEl.querySelector('#sky-view-' + views[vi]);
+            if (container) container.style.display = views[vi] === view ? '' : 'none';
+          }
+          if (view === 'cards') {
+            var nowCard2 = slotEl.querySelector('.sky-hr-now');
+            if (nowCard2) setTimeout(function () { nowCard2.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); }, 50);
+          } else if (view === 'table') {
+            var nowRow = slotEl.querySelector('.sky-tbl-row-now');
+            if (nowRow) setTimeout(function () { nowRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 50);
+          }
+        });
+      })(viewBtns[vb]);
     }
 
     var elevWrap = slotEl.querySelector('#sky-elevation-wrap');

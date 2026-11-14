@@ -179,6 +179,12 @@
       + '</linearGradient>'
       + '</defs>'
       + '<line x1="0" y1="80" x2="360" y2="80" stroke="rgba(255,255,255,0.08)" stroke-dasharray="4,4" />'
+      // Golden hour: the warm ~45 min after sunrise and before sunset. Shown
+      // as tinted bands so the best light window is visible on the curve.
+      + '<g class="sky-elev-golden">'
+      + '<rect x="' + (riseH / 24 * 360).toFixed(1) + '" y="0" width="' + (0.75 / 24 * 360).toFixed(1) + '" height="155"><title>' + S.t('panel.sky.goldenHour', 'Golden hour') + '</title></rect>'
+      + '<rect x="' + ((setH - 0.75) / 24 * 360).toFixed(1) + '" y="0" width="' + (0.75 / 24 * 360).toFixed(1) + '" height="155"><title>' + S.t('panel.sky.goldenHour', 'Golden hour') + '</title></rect>'
+      + '</g>'
       // Sun group
       + '<g>'
       + '<path d="' + sunArea + '" fill="url(#skyElevGrad' + (dayOffset || 0) + ')" />'
