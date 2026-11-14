@@ -1846,6 +1846,52 @@ function tripWeatherSummary(wData, draft, locale) {
   };
 }
 
+// The instant the draft actually starts. A quick-pick can store a date-only
+// `startDate` with the clock in `startTime`; treating that as midnight made
+// "start passed" and the weather rule disagree about the same trip.
+function dialerStartMs(draft) {
+  if (!draft || !draft.startDate) return null;
+  var raw = String(draft.startDate).trim();
+  if (!raw) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    var local = new Date(raw + 'T00:00:00');
+    if (isNaN(local.getTime())) return null;
+    var tm = String(draft.startTime || '').match(/^(\d{1,2}):(\d{2})/);
+    if (tm) local.setHours(Number(tm[1]), Number(tm[2]), 0, 0);
+    return local.getTime();
+  }
+  var ms = Date.parse(raw);
+  return isNaN(ms) ? null : ms;
+}
+
+// The forecast day the trip starts on. Reading days[0] unconditionally made a
+// tomorrow-morning trip cite today's rain (and recommend today's clear hour).
+// A date-less legacy/test payload has nothing to disagree with, so it keeps
+// days[0]; a dated payload with no matching day means the forecast does not
+// cover the trip and the rule must stay silent.
+function dialerForecastDay(wData, startMs) {
+  var days = (wData && Array.isArray(wData.days)) ? wData.days : null;
+  if (!days || !days.length) return null;
+  if (typeof startMs !== 'number' || !isFinite(startMs)) return days[0] || null;
+  var want = _wxDayKey(new Date(startMs));
+  var sawDatedDay = false;
+  for (var i = 0; i < days.length; i++) {
+    var day = days[i];
+    if (!day || typeof day !== 'object') continue;
+    // An hourly timestamp is not a DAY date: the legacy/date-less fixture has
+    // slots but no day.dt, and treating that as "today" made a future-trip
+    // lookup miss. Only an explicit day date can disagree with the trip date.
+    var hasDayDate = (typeof day.dateISO === 'string' && day.dateISO.length >= 10)
+      || typeof day.dt === 'number';
+    if (!hasDayDate) continue;
+    var key = _wxDayKeyOf(day);
+    if (!key) continue;
+    sawDatedDay = true;
+    if (key === want) return day;
+  }
+  return sawDatedDay ? null : (days[0] || null);
+}
+
 // V2 departure-window ribbon (trip_dialer_v2_mockup): a 12-hour
 // rain-probability sparkbar for the weather_shift suggestion so the user can
 // SEE the clear window instead of reading a text diff. Data-gated — returns
@@ -1856,7 +1902,8 @@ function tripWeatherSummary(wData, draft, locale) {
 // re-targets the recommendation (mockup: selectRibbonHour) via
 // data-tp-hour + the wire handler.
 function _buildDepartureRibbon(wData, locale, cmp) {
-  if (!wData || !wData.days || !wData.days[0] || !Array.isArray(wData.days[0].hourly) || !wData.days[0].hourly.length) return '';
+  var tripDay = dialerForecastDay(wData, cmp && cmp.startMs);
+  if (!tripDay || !Array.isArray(tripDay.hourly) || !tripDay.hourly.length) return '';
   if (!cmp || typeof cmp.origHour !== 'number') return '';
   var hours = [];
   for (var h = cmp.origHour - 2; h <= cmp.origHour + 9; h++) {
@@ -1868,7 +1915,7 @@ function _buildDepartureRibbon(wData, locale, cmp) {
   var slots = '';
   for (var i = 0; i < hours.length; i++) {
     var hr = hours[i];
-    var rain = rainAtStart(wData, hr);
+    var rain = rainAtStart(wData, hr, tripDay);
     var hgt = rain == null ? 4 : Math.max(5, Math.min(100, Math.round(rain)));
     var cls = (rain == null || rain <= 30) ? 'rain-low' : (rain <= 60 ? 'rain-mid' : 'rain-high');
     var marks = (hr === cmp.origHour ? ' is-orig' : '') + (hr === cmp.recHour ? ' is-rec' : '');
@@ -1887,7 +1934,8 @@ function _buildDepartureRibbon(wData, locale, cmp) {
     + '</div>';
 }
 
-// Rain probability at a given hour (0-23) from days[0].hourly, else current.
+// Rain probability at a given hour (0-23) from the requested trip day (or
+// days[0] when no day is supplied), else the current reading for today.
 function padHour(h) {
   h = Number(h);
   if (isNaN(h)) h = 0;
@@ -1919,16 +1967,17 @@ function _elevationContourPath(stops) {
 // Nearest clear departure hour (rain up to 40% or no data at that hour) to
 // the original start hour — the departure-window comparison dialog AND the
 // shift action both resolve the recommendation through this single helper.
-function findClearHour(wData, startHour, fallback) {
-  if (!wData || !wData.days || !wData.days[0] || !Array.isArray(wData.days[0].hourly)) {
+function findClearHour(wData, startHour, fallback, day) {
+  var tripDay = day || ((wData && wData.days) ? wData.days[0] : null);
+  if (!tripDay || !Array.isArray(tripDay.hourly)) {
     return { hour: fallback, rain: null };
   }
   var best = null;
   var bestDist = Infinity;
-  var hourly = wData.days[0].hourly;
+  var hourly = tripDay.hourly;
   for (var i = 0; i < hourly.length; i++) {
     var hh = new Date((hourly[i].dt || 0) * 1000).getHours();
-    var rr = rainAtStart(wData, hh);
+    var rr = rainAtStart(wData, hh, tripDay);
     if (rr == null || rr <= 40) {
       var dist = Math.abs(hh - startHour);
       if (dist < bestDist) { bestDist = dist; best = { hour: hh, rain: rr }; }
@@ -1937,11 +1986,13 @@ function findClearHour(wData, startHour, fallback) {
   return best || { hour: fallback, rain: null };
 }
 
-function rainAtStart(wData, hour) {
+function rainAtStart(wData, hour, day) {
   if (!wData) return null;
+  var firstDay = (wData.days && wData.days[0]) ? wData.days[0] : null;
+  var tripDay = day || firstDay;
   try {
-    if (wData.days && wData.days[0] && Array.isArray(wData.days[0].hourly)) {
-      var hourly = wData.days[0].hourly;
+    if (tripDay && Array.isArray(tripDay.hourly)) {
+      var hourly = tripDay.hourly;
       for (var i = 0; i < hourly.length; i++) {
         var h = hourly[i];
         var dt = new Date((h.dt || 0) * 1000).getHours();
@@ -1952,7 +2003,12 @@ function rainAtStart(wData, hour) {
       }
     }
   } catch (_) {}
-  if (wData.current && typeof wData.current.rain === 'number') return wData.current.rain;
+  // The current reading speaks for TODAY only. A future trip day with no slot
+  // at the requested hour is "no data" — using today's rain there is the
+  // false "Rain at 07:00" this helper used to report for tomorrow's trip.
+  if ((!day || day === firstDay) && wData.current && typeof wData.current.rain === 'number') {
+    return wData.current.rain;
+  }
   return null;
 }
 
@@ -2427,13 +2483,8 @@ function setBind(slot, key, value) {
 }
 
 function isStartPassed(draft) {
-  try {
-    if (draft && draft.startDate) {
-      var _dMs = Date.parse(draft.startDate);
-      if (!isNaN(_dMs) && _dMs < Date.now()) return true;
-    }
-  } catch (_) {}
-  return false;
+  var _dMs = dialerStartMs(draft);
+  return _dMs != null && _dMs < Date.now();
 }
 
 // ── 5-Pillar readiness model (real data; 'n/a' when a plugin is off) ────────
@@ -3785,17 +3836,36 @@ function mountTripDialerWidget(slotEl, props) {
     // already past that time"). It stands down; Update Start re-arms it with
     // the new departure.
     if (isPluginEnabled('weather') && !startPassed && !isSuggestionDismissed('weather_shift')) {
+      var _startMs = dialerStartMs(draft);
+      var _startDay = dialerForecastDay(wData, _startMs);
+      var _hasDays = !!(wData && Array.isArray(wData.days) && wData.days.length);
       var startHour = 8;
-      try {
-        if (draft && draft.startTime) { var hh = parseInt(String(draft.startTime).slice(0, 2), 10); if (!isNaN(hh)) startHour = hh; }
-      } catch (_) {}
-      var rain = rainAtStart(wData, startHour);
+      if (_startMs != null) {
+        startHour = new Date(_startMs).getHours();
+      } else {
+        try {
+          if (draft && draft.startTime) { var hh = parseInt(String(draft.startTime).slice(0, 2), 10); if (!isNaN(hh)) startHour = hh; }
+        } catch (_) {}
+      }
+      // A payload with NO days can still state the current rain; a payload
+      // whose dated days simply do not cover the trip must stay silent.
+      var rain = _startDay
+        ? rainAtStart(wData, startHour, _startDay)
+        : (_hasDays ? null : rainAtStart(wData, startHour, null));
       if (rain != null && rain > 30) {
-        var _tH = (startHour < 10 ? '0' + startHour : startHour) + ':00';
         // The recommendation (nearest clear hour) is resolved ONCE here and
         // carried on the suggestion, so the comparison dialog and the apply
         // action can never disagree about the recommended start.
-        var _recH = findClearHour(wData, startHour, 6);
+        var _recH = findClearHour(wData, startHour, 6, _startDay);
+        var _shiftLater = _recH.hour > startHour;
+        var _shiftEarlier = _recH.hour < startHour;
+        var _sugKey = _shiftLater ? 'dashboard.widget.tripDialer.sugWeatherLater'
+          : (_shiftEarlier ? 'dashboard.widget.tripDialer.sugWeatherEarlier' : 'dashboard.widget.tripDialer.sugWeather');
+        var _sugFallback = _shiftLater
+          ? 'Rain at {time} ({pct}%). Shift later to {rec} to avoid it.'
+          : (_shiftEarlier
+            ? 'Rain at {time} ({pct}%). Shift earlier to {rec} to avoid it.'
+            : 'Rain at {time} ({pct}%). Shift start to avoid it.');
         // Rain ≥ 30% is a HIGH red hazard on the Active Trip (WX_THRESH.RAIN),
         // so the card must match that severity (red tint + Review Hazard
         // primary, same as the freeze card) instead of a muted amber. The
@@ -3804,11 +3874,10 @@ function mountTripDialerWidget(slotEl, props) {
         var rainSug = {
           cls: rainSevere ? 'tp-sug-red' : 'tp-sug-warn', icon: _tpI('svgCloudSun', '🌤️'), id: 'tp-sug-weather',
           title: _t(locale, 'dashboard.widget.tripDialer.titleWeatherShift', 'Weather Window Shift'),
-          html: _t(locale, 'dashboard.widget.tripDialer.sugWeather',
-            'Rain expected (' + Math.round(rain) + '%). Shift start or verify waterproof gear.',
-            { time: _tH, pct: Math.round(rain) }),
+          html: _t(locale, _sugKey, _sugFallback,
+            { time: padHour(startHour), pct: Math.round(rain), rec: padHour(_recH.hour) }),
           dismissId: 'tp-dsm-weather', rule: 'weather_shift',
-          compare: { origHour: startHour, origRain: rain, recHour: _recH.hour, recRain: _recH.rain }
+          compare: { origHour: startHour, origRain: rain, recHour: _recH.hour, recRain: _recH.rain, startMs: _startMs }
         };
         if (rainSevere) {
           rainSug.actionCls = 'tp-btn-action tp-btn-red';
@@ -5560,7 +5629,7 @@ function mountTripDialerWidget(slotEl, props) {
           var h = Number(btn.getAttribute('data-tp-hour'));
           if (isNaN(h) || !slotEl._tpCompare) return;
           slotEl._tpCompare.recHour = h;
-          slotEl._tpCompare.recRain = rainAtStart(wData, h);
+          slotEl._tpCompare.recRain = rainAtStart(wData, h, dialerForecastDay(wData, slotEl._tpCompare.startMs));
           mountTripDialerWidget(slotEl, props);
         });
       })(slots[i]);
@@ -6408,7 +6477,8 @@ function mountTripDialerWidget(slotEl, props) {
           dObj.startTime = (clearHour < 10 ? '0' + clearHour : clearHour) + ':00';
           if (dObj.startDate) {
             try {
-            var sDate = new Date(dObj.startDate);
+            var _applyMs = dialerStartMs(dObj);
+            var sDate = new Date(_applyMs != null ? _applyMs : dObj.startDate);
             sDate.setHours(clearHour, 0, 0, 0);
               var pad = function (n) { return String(n).padStart(2, '0'); };
               dObj.startDate = sDate.getFullYear() + '-' + pad(sDate.getMonth() + 1) + '-' + pad(sDate.getDate()) + 'T' + pad(clearHour) + ':00';

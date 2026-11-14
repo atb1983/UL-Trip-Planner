@@ -1301,6 +1301,57 @@ async function runTests() {
       'nor its impossible Shift action');
   });
 
+  await tester.group('weather shift reads the trip day, not today’s forecast', (t) => {
+    // User report: at 07:53 a tomorrow-morning trip showed "Rain at 07:00
+    // (93%). Shift earlier" and a 19:00 lock. The rule read days[0] (today)
+    // and the current rain, even though the trip started on the next day.
+    const i18n = minimalI18nDict();
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+    const startIso = localIso(tomorrow, 7, 0);
+    const stamp = (d, h) => Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, 0, 0, 0).getTime() / 1000);
+    const weatherData = {
+      days: [
+        { dt: stamp(today, 12), hourly: [{ dt: stamp(today, 7), slot: { rain: 93, wind: 12, temp: 15 } }] },
+        { dt: stamp(tomorrow, 12), hourly: [
+          { dt: stamp(tomorrow, 7), slot: { rain: 90, wind: 12, temp: 15 } },
+          { dt: stamp(tomorrow, 8), slot: { rain: 80, wind: 12, temp: 15 } },
+          { dt: stamp(tomorrow, 9), slot: { rain: 20, wind: 12, temp: 15 } }
+        ] }
+      ],
+      current: { rain: 93, wind: 12, temp: 15 }
+    };
+    const draft = { origin: 'Yosemite', destination: 'Half Dome', startDate: startIso, startTime: '07:00', durationDays: 1 };
+    const lsMock = {
+      _store: { td_shell_designer_draft: JSON.stringify(draft) },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weatherData } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: draft, span: 2 });
+
+    t.assert(slot._innerHTML.includes('tp-sug-weather'),
+      'precondition: tomorrow morning’s rain still raises the weather card');
+    t.assert(slot._innerHTML.includes('Rain at 07:00 (90%)'),
+      'the card cites tomorrow’s 90%, not today’s 93% (got: '
+        + (slot._innerHTML.match(/tp-sug-text\">[^<]*/) || ['?'])[0] + ')');
+    t.assert(slot._innerHTML.includes('Shift later'),
+      'the recommendation is later in the day, so the copy says later');
+    t.assert(slot._innerHTML.indexOf('Shift earlier') === -1,
+      'the card does not claim an earlier shift when the clear hour is later');
+
+    const shiftBtn = slot.querySelector('#tp-act-shift');
+    (shiftBtn._handlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
+    t.assert(slot._innerHTML.includes('Lock Start 09:00'),
+      'the comparison locks tomorrow’s clear hour (09:00), not today’s fallback');
+    t.assert(slot._innerHTML.indexOf('Lock Start 06:00') === -1,
+      'the today-only fallback hour is not offered');
+  });
+
   await tester.group('hydration rows leave the gear suggestion while the hydration plugin is off', (t) => {
     // User report: "the hydratation plugin is trying to add water carry, electrolite
     // tabs into the trip even if that plugin is not enabled", evidenced by the
