@@ -4552,6 +4552,12 @@
         headers: csrfHeaders,
         body: JSON.stringify(payload)
       });
+    }).catch(function (err) {
+      if (typeof globalShowToast === 'function') {
+        var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
+        globalShowToast(t('preferences.apiKey.notSaved', 'Failed to save ' + (info ? info.displayName : 'API key') + '. Check your connection and try again.'), 'error');
+      }
+      throw err;
     })
       .then(function (res) {
         // A non-standard stub (tests) may omit `ok`; only an explicit
@@ -4573,14 +4579,11 @@
         // write that did not persist (user report: "key saved, but the
         // config is empty again" — the save was erroring and the UI lied).
         if (!result.httpOk || data.success !== true) {
-          if (typeof globalShowToast === 'function') {
-            var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
-            var errMsg = data && data.error
-              ? data.error
-              : t('preferences.apiKey.notSaved', 'Failed to save ' + (info ? info.displayName : 'API key') + '. Check your connection and try again.');
-            globalShowToast(errMsg, 'error');
-          }
-          return;
+          var errMsg = data && data.error
+            ? data.error
+            : ((typeof window.globalT === 'function' ? window.globalT : function (k, fb) { return fb || k; })('preferences.apiKey.notSaved', 'Failed to save ' + (info ? info.displayName : 'API key') + '. Check your connection and try again.'));
+          if (typeof globalShowToast === 'function') globalShowToast(errMsg, 'error');
+          throw new Error(errMsg);
         }
         // Refresh only the status DTO. The response intentionally does not
         // contain effectiveApiKeys or any raw credential.
@@ -4652,14 +4655,19 @@
         if (trimmed.length > 0 && typeof window.globalUpdatePluginTileAfterKeySave === 'function') {
           try { window.globalUpdatePluginTileAfterKeySave(keyName); } catch (e) { /* best-effort */ }
         }
+        return data;
       })
       .catch(function (err) {
-        // TEMP DIAGNOSTIC (user report: valid key never sticks).
-        console.error('[api-key:diag] save NETWORK error:', err && err.message ? err.message : String(err));
+        if (err && err._apiKeyToastShown) throw err;
+        var msg = (err && err.message) ? String(err.message) : '';
+        // Avoid duplicating specific save-failure toasts already shown above.
+        if (/Failed to save|Network error|not saved/i.test(msg)) throw err;
+        console.error('[api-key:diag] save NETWORK error:', msg || String(err));
         if (typeof globalShowToast === 'function') {
           var t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
           globalShowToast(t('preferences.apiKey.networkError', 'Network error — ' + (info ? info.displayName : '') + ' API key not saved.'), 'error');
         }
+        throw err;
       });
   }
 
