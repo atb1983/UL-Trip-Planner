@@ -88,6 +88,8 @@
 
   // ═══ State ══════════════════════════════════════════════════════════════
   var STATE_KEY = 'calendar.state';
+  var GARMIN_CACHE_KEY = 'td_calendar_garmin';
+  var GARMIN_SYNC_STALE_MS = 12 * 60 * 60 * 1000; // 12h background refresh window
   /** The canonical trip sources — ONE list, shared with Stats / Achievements /
    *  the repositories (see the header). Duplicates are dropped by id below. */
   var TRIP_KEYS = ['trip_dialed_pastLogs_cache', 'mission_history_logs', 'td_trips', 'td_trip_logs', 'td_past_trips'];
@@ -134,6 +136,8 @@
   var _formObserver = null;   // watches that overlay for its own dismissal
   var _formMetricPicker = null; // { key, prefix, api } for calendar form metric pickers
   var _plannedUnsub = null;   // the store subscription this mount owns
+  var _garminSyncing = false; // in-flight Garmin sync guard
+  var _garminAutoSyncAttempt = 0; // session throttle for background sync
   var _slotRef = null;        // the mounted slot, for focus restoration after a repaint
 
   // ═══ Persistence ════════════════════════════════════════════════════════
@@ -621,6 +625,144 @@
     seen[ev.id] = true;
     out.push(ev);
   }
+  // ═══ Garmin Connect (read-only, server-owned key) ════════════════════════
+  function _garminCacheRead() {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return { activities: [], syncedAt: 0 };
+      var raw = window.localStorage.getItem(GARMIN_CACHE_KEY);
+      var parsed = raw ? JSON.parse(raw) : null;
+      if (!parsed || typeof parsed !== 'object') return { activities: [], syncedAt: 0 };
+      return { activities: Array.isArray(parsed.activities) ? parsed.activities : [], syncedAt: Number(parsed.syncedAt) || 0 };
+    } catch (_) { return { activities: [], syncedAt: 0 }; }
+  }
+  function _garminCacheWrite(activities) {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return;
+      window.localStorage.setItem(GARMIN_CACHE_KEY, JSON.stringify({ activities: Array.isArray(activities) ? activities : [], syncedAt: Date.now() }));
+    } catch (_) { /* quota/private */ }
+  }
+  function _garminActivityStartMs(a) {
+    if (!a || typeof a !== 'object') return null;
+    var candidates = [a.startTimeLocal, a.startTimeGMT, a.startTime, a.beginTimestamp, a.startTimestampGMT, a.startTimestampLocal];
+    for (var i = 0; i < candidates.length; i++) {
+      var v = candidates[i];
+      if (v == null || v === '') continue;
+      if (typeof v === 'number' && isFinite(v)) return v > 1e12 ? v : v * 1000;
+      var n = Number(v);
+      if (isFinite(n) && String(v).trim() === String(n)) return n > 1e12 ? n : n * 1000;
+      var ms = Date.parse(String(v));
+      if (isFinite(ms)) return ms;
+    }
+    return null;
+  }
+  function _garminActivityTypeLabel(a) {
+    var t = a && a.activityType;
+    if (!t) return '';
+    if (typeof t === 'string') return t;
+    return String(t.typeKey || t.typeName || t.name || '').replace(/_/g, ' ').trim();
+  }
+  function _garminToEvent(a) {
+    var startMs = _garminActivityStartMs(a);
+    if (startMs == null) return null;
+    var id = 'garmin:' + String((a && (a.activityId || a.activityUUID || a.id)) || startMs);
+    var durSec = Number(a && (a.duration || a.movingDuration || a.elapsedDuration)) || 0;
+    var endMs = durSec > 0 ? startMs + Math.round(durSec * 1000) : startMs;
+    var startDay = new Date(startMs); startDay.setHours(0, 0, 0, 0);
+    var endDay = new Date(endMs); endDay.setHours(0, 0, 0, 0);
+    if (endDay.getTime() <= startDay.getTime()) endDay = new Date(startDay.getTime() + 86400000);
+    var spanDays = Math.max(1, Math.round((endDay.getTime() - startDay.getTime()) / 86400000));
+    var name = String((a && (a.activityName || a.name)) || '').trim() || _garminActivityTypeLabel(a) || _t('panel.calendar.garminActivity', 'Garmin activity');
+    var activity = _garminActivityTypeLabel(a);
+    var distM = Number(a && (a.distance || a.distanceInMeters));
+    var origin = (isFinite(distM) && distM > 0) ? ((distM >= 1000 ? (distM / 1000).toFixed(1) + ' km' : Math.round(distM) + ' m')) : '';
+    return {
+      id: id, baseId: id, trip: a || {}, planned: false, garmin: true, undated: false,
+      type: 'garmin', endDate: '', color: '', remind: '', status: 'completed', recurrence: null,
+      name: name, activity: activity, origin: origin, destination: '',
+      startMs: startDay.getTime(), endMs: endDay.getTime(), spanDays: spanDays, allDay: false,
+    };
+  }
+  function _garminEvents() {
+    var cache = _garminCacheRead();
+    var list = Array.isArray(cache.activities) ? cache.activities : [];
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var ev = _garminToEvent(list[i]);
+      if (ev) out.push(ev);
+    }
+    return out;
+  }
+  function _garminKeyConfigured() {
+    try {
+      var st = (typeof window !== 'undefined' && window.__apiKeyStatus) || null;
+      if (!st || !st.garmin) return null; // unknown
+      return !!(st.garmin.configured || st.garmin.demo);
+    } catch (_) { return null; }
+  }
+  function _garminCacheIsStale() {
+    try {
+      var cache = _garminCacheRead();
+      if (!cache || !Array.isArray(cache.activities) || !cache.activities.length) return true;
+      var age = Date.now() - (Number(cache.syncedAt) || 0);
+      return !isFinite(age) || age >= GARMIN_SYNC_STALE_MS;
+    } catch (_) { return true; }
+  }
+  function _syncGarmin(slot, opts) {
+    if (_garminSyncing) return;
+    var auto = !!(opts && opts.auto);
+    var configured = _garminKeyConfigured();
+    if (auto && configured === false) return;
+    _garminSyncing = true;
+    if (auto) _garminAutoSyncAttempt = Date.now();
+    if (slot) _paint(slot);
+    var showToast = function (msg, type) {
+      try { if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') window.globalShowToast(msg, type || 'info'); } catch (_) {}
+    };
+    if (auto || !(opts && opts.silent)) {
+      showToast(_t('panel.calendar.garminSyncing', 'Syncing Garmin activities…'), 'info');
+    }
+    fetch('/api/providers/garmin/activities?limit=50', { credentials: 'same-origin' })
+      .then(function (res) {
+        return res.json().then(function (data) { return { ok: res.ok, status: res.status, data: data || {} }; }).catch(function () { return { ok: res.ok, status: res.status, data: {} }; });
+      })
+      .then(function (r) {
+        _garminSyncing = false;
+        if (!r.ok) {
+          var code = r.data && r.data.code;
+          if (code === 'PROVIDER_KEY_MISSING') {
+            if (!auto) showToast(_t('panel.calendar.garminKeyMissing', 'Add a Garmin Personal API key in Preferences → API Keys to sync activities.'), 'warn');
+          } else if (code === 'PROVIDER_AUTH_FAILED') {
+            showToast(_t('panel.calendar.garminAuthFailed', 'Garmin rejected the configured key. Check it in Preferences → API Keys.'), 'warn');
+          } else if (!auto) {
+            showToast(_t('panel.calendar.garminSyncFailed', 'Could not sync Garmin activities right now.'), 'warn');
+          }
+          if (slot) _paint(slot);
+          return;
+        }
+        var activities = Array.isArray(r.data.activities) ? r.data.activities : [];
+        _garminCacheWrite(activities);
+        _reloadEvents();
+        if (slot) _paint(slot);
+        showToast(_t('panel.calendar.garminSynced', 'Synced {n} Garmin activities.').replace('{n}', String(activities.length)), 'success');
+      })
+      .catch(function () {
+        _garminSyncing = false;
+        if (!auto) showToast(_t('panel.calendar.garminSyncFailed', 'Could not sync Garmin activities right now.'), 'warn');
+        if (slot) _paint(slot);
+      });
+  }
+  function _maybeAutoSyncGarmin(slot) {
+    try {
+      if (_garminSyncing) return;
+      var configured = _garminKeyConfigured();
+      if (configured === false) return;
+      if (!_garminCacheIsStale()) return;
+      if (_garminAutoSyncAttempt && (Date.now() - _garminAutoSyncAttempt) < (5 * 60 * 1000)) return;
+      _syncGarmin(slot, { auto: true });
+    } catch (_) { /* background sync is best-effort */ }
+  }
+
+
   function _collectEvents() {
     var TC = (typeof window !== 'undefined' && window.TripCalendar) || null;
     if (!TC || typeof TC.planEvent !== 'function') return [];
@@ -657,6 +799,16 @@
     }
     var future = _plannedRecords();
     for (var f = 0; f < future.length; f++) _planRecord(future[f], true, TC, out, seen, existingLogIds);
+
+    try {
+      var garmin = _garminEvents();
+      for (var gi = 0; gi < garmin.length; gi++) {
+        var gev = garmin[gi];
+        if (!gev || seen[gev.id]) continue;
+        seen[gev.id] = true;
+        out.push(gev);
+      }
+    } catch (_) { /* Garmin cache unavailable */ }
 
     // Dedupe linked planned/logged/active representations of the same trip.
     // A trip started from a planned event/occurrence carries sourcePlannedTripId
@@ -848,6 +1000,7 @@
            draft.tripName || draft.title || draft.name || ''].join('|')
         : '');
     } catch (_) { parts.push(''); }
+    try { parts.push(String((typeof window !== 'undefined' && window.localStorage && window.localStorage.getItem(GARMIN_CACHE_KEY)) || '')); } catch (_) { parts.push(''); }
     return parts.join('\u0000');
   }
   function _searchHit(ev) {
@@ -1009,6 +1162,7 @@
       + ' title="' + _escAttr(_t('panel.calendar.more', 'More options')) + '" aria-label="' + _escAttr(_t('panel.calendar.more', 'More options')) + '">&#8943;</button>'
       + (_menuOpen
         ? '<div class="cp-menu" role="menu">'
+          + '<button type="button" role="menuitem" data-cp-sync-garmin>' + _ico('svgActivity') + _esc(_t('panel.calendar.syncGarmin', 'Sync Garmin')) + '</button>'
           + '<button type="button" role="menuitem" data-cp-export>' + _ico('calendar') + _esc(_t('panel.calendar.exportUpcoming', 'Export upcoming trips as .ics')) + '</button>'
           + '<button type="button" role="menuitem" data-cp-print>' + _ico('svgPrint') + _esc(_t('panel.calendar.printView', 'Print calendar')) + '</button>'
           + '<button type="button" role="menuitem" data-cp-toggle>' + _ico('map') + _esc(_t('panel.calendar.toggleView', 'Toggle view (Month/Week/Agenda)')) + '</button>'
@@ -1553,8 +1707,9 @@
       if (isActive) {
         prefixBadges += '<span class="cp-agenda-badge cp-badge--active">' + _esc(_t('panel.calendar.activeTrip', _t('panel.calendar.current', 'Active'))) + '</span>';
       } else {
-        if (typeLabel) prefixBadges += '<span class="cp-agenda-badge cp-badge--type">' + _esc(typeLabel) + '</span>';
-        if (isLogged) prefixBadges += '<span class="cp-agenda-badge cp-badge--logged">' + _esc(_t('panel.calendar.logged', 'Logged')) + '</span>';
+        if (ev && ev.garmin) prefixBadges += '<span class="cp-agenda-badge cp-badge--garmin">' + _esc(_t('panel.calendar.garmin', 'Garmin')) + '</span>';
+        if (typeLabel && !(ev && ev.garmin)) prefixBadges += '<span class="cp-agenda-badge cp-badge--type">' + _esc(typeLabel) + '</span>';
+        if (isLogged && !(ev && ev.garmin)) prefixBadges += '<span class="cp-agenda-badge cp-badge--logged">' + _esc(_t('panel.calendar.logged', 'Logged')) + '</span>';
         else if (ev.planned) prefixBadges += '<span class="cp-agenda-badge cp-badge--planned">' + _esc(_t('panel.calendar.planned', 'Planned')) + '</span>';
       }
       html += '<li class="cp-agenda-row cp-st--' + stClass + ' ' + _colorClass(ev) + (isLogged ? ' cp-trip--logged' : '') + (isActive ? ' cp-trip--active' : '') + '">'
@@ -1819,6 +1974,7 @@
       return '<button type="button" class="' + cls + '" data-cp-edit-trip="' + _escAttr(ev.id) + '"'
         + ' title="' + _escAttr(edit) + '" aria-label="' + _escAttr(edit) + '">&#9998;</button>';
     }
+    if (ev.garmin) return '';
     var details = _t('panel.calendar.viewTripDetails', 'View trip details');
     return '<button type="button" class="' + cls + '" data-cp-view-history-trip="' + _escAttr(ev.id) + '"'
       + ' title="' + _escAttr(details) + '" aria-label="' + _escAttr(details) + '">' + _ico('svgBook') + '</button>';
@@ -3269,7 +3425,7 @@
     if ((el = hit('[data-cp-menu]'))) { _menuOpen = !_menuOpen; if (_menuOpen) _pickerOpen = false; _paint(slot); return; }
     if (hit('[data-cp-toggle]')) { _toggleView(slot); return; }
     if (hit('[data-cp-today]')) { _goToday(slot, '[data-cp-today]'); return; }
-    if (hit('[data-cp-sync-garmin]')) { _menuOpen = false; _syncGarmin(slot); return; }
+    if (hit('[data-cp-sync-garmin]')) { _menuOpen = false; _syncGarmin(slot, { auto: false }); return; }
     if (hit('[data-cp-export]')) { _menuOpen = false; _exportUpcoming(); _paint(slot); return; }
     if (hit('[data-cp-print]')) { _menuOpen = false; _paint(slot); _openPrintPopup(); return; }
     if (hit('[data-cp-prev]')) { _goMonth(slot, -1, '[data-cp-prev]'); return; }
@@ -3515,6 +3671,7 @@
     _subscribePlanned(slot);
     _syncPlanned();
     _wireOpenFull(slot);
+    _maybeAutoSyncGarmin(slot);
     // The widget's ⛶ asks for this widget's FULL view, and for the calendar
     // that is the month grid, not the digest — the opener says so with
     // `expand`. The rail tab and the dashboard CTA pass no such prop and keep
