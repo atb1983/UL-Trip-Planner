@@ -32,6 +32,9 @@ globalThis._createTdStateStore = function _createTdStateStore() {
       // 'manual' when the reader typed the distance (the Details popover), so
       // the shared label lets it outrank the measured chain (form.mjs).
       distanceSource: '',
+      // Trip shape: when true, the route returns to the start point (destination
+      // acts as turnaround/furthest point for the manual chain).
+      roundTrip: false,
       notes: '',
       completeFields: {},
     };

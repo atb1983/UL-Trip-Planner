@@ -9368,6 +9368,41 @@
     margin: 0;
   }
 
+  /* Trip shape (one way / round trip) — compact route intent toggle */
+  .td-route-shape {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+  .td-route-shape-opt {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(255,255,255,0.03);
+    color: var(--td-text-secondary, #94a3b8);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    margin: 0;
+    width: auto;
+  }
+  .td-route-shape-opt:hover { border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 40%, transparent); color: #fff; }
+  .td-route-shape-opt.is-active {
+    color: #fff;
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 55%, transparent);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 16%, transparent);
+  }
+  .td-route-shape-opt:focus-visible { outline: 2px solid var(--td-accent, #06b6d4); outline-offset: 2px; }
+  .td-route-shape-hint { font-size: 10.5px; font-weight: 600; color: var(--td-accent, #06b6d4); }
+  .td-route-shape-hint[hidden] { display: none; }
+
   /* Top gap for the extra-stop block so the first stop pill does not
      hug the origin → end point row above it (user request). */
   .td-extra-dests {
@@ -10041,8 +10076,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
     padding: 0;
     margin: 0;
     font-size: 16px;
@@ -10053,6 +10088,10 @@
     border-radius: 8px;
     cursor: pointer;
     transition: all 0.15s ease;
+  }
+  .td-route-picker-back .ul-ico-svg {
+    width: 14px;
+    height: 14px;
   }
   .td-route-picker-back:hover {
     color: #fff;
@@ -10071,8 +10110,16 @@
     left: 10px;
     top: 50%;
     transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     font-size: 12px;
+    color: var(--td-text-tertiary, #64748b);
     pointer-events: none;
+  }
+  .td-route-search-ico .ul-ico-svg {
+    width: 14px;
+    height: 14px;
   }
   .td-route-search {
     width: 100%;
@@ -10163,6 +10210,10 @@
     cursor: pointer;
     flex-shrink: 0;
     transition: all 0.15s ease;
+  }
+  .td-route-row-edit .ul-ico-svg {
+    width: 13px;
+    height: 13px;
   }
   .td-route-row-edit:hover {
     color: #fff;
@@ -10286,7 +10337,15 @@
     display: none;
   }
   .td-route-empty-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     font-size: 22px;
+    color: var(--td-text-tertiary, #64748b);
+  }
+  .td-route-empty-ico .ul-ico-svg {
+    width: 22px;
+    height: 22px;
   }
   .td-route-empty-title {
     font-size: 11.5px;
@@ -10302,33 +10361,49 @@
   .td-route-picker-footer {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    margin-top: 2px;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
   }
   .td-route-create,
   .td-route-use {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 8px;
     width: 100%;
-    min-height: 38px;
-    padding: 8px 12px;
+    min-height: 40px;
+    padding: 10px 14px;
     margin: 0;
-    font-size: 11px;
-    font-weight: 800;
+    font-size: 12px;
+    font-weight: 700;
     font-family: inherit;
-    border-radius: 9px;
+    line-height: 1.2;
+    border-radius: 10px;
     cursor: pointer;
-    transition: all 0.18s ease;
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+  }
+  .td-route-btn-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    font-size: 14px;
+    line-height: 1;
+  }
+  .td-route-btn-ico .ul-ico-svg {
+    width: 14px;
+    height: 14px;
   }
   .td-route-create {
     color: var(--td-text-secondary, #94a3b8);
     background: rgba(255, 255, 255, 0.03);
-    border: 1px dashed rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.12);
   }
   .td-route-create:hover {
-    color: #fff;
-    border-color: rgba(255, 255, 255, 0.35);
+    color: var(--td-text-primary, #f8fafc);
+    border-color: rgba(255, 255, 255, 0.22);
     background: rgba(255, 255, 255, 0.06);
   }
   .td-route-create:focus-visible {
@@ -10336,25 +10411,30 @@
     outline-offset: 2px;
   }
   .td-route-use {
-    /* White on the green fill (user request): the dark teal-on-green read as a
-       secondary label on what is the picker's primary action. */
     color: #fff;
-    background: linear-gradient(135deg, var(--td-success, #10b981), #34d399);
-    border: 1px solid color-mix(in srgb, var(--td-success, #10b981) 60%, transparent);
-    box-shadow: 0 4px 14px color-mix(in srgb, var(--td-success, #10b981) 28%, transparent);
+    background: var(--td-success, #10b981);
+    border: 1px solid color-mix(in srgb, var(--td-success, #10b981) 70%, #000);
+    box-shadow: 0 8px 18px color-mix(in srgb, var(--td-success, #10b981) 22%, transparent);
   }
   .td-route-use:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--td-success, #10b981) 88%, #fff);
+    border-color: color-mix(in srgb, var(--td-success, #10b981) 80%, #000);
     transform: translateY(-1px);
-    box-shadow: 0 6px 18px color-mix(in srgb, var(--td-success, #10b981) 38%, transparent);
   }
   .td-route-use:focus-visible {
-    outline: 2px solid #fff;
+    outline: 2px solid color-mix(in srgb, var(--td-success, #10b981) 45%, #fff);
     outline-offset: 2px;
   }
   .td-route-use:disabled {
-    opacity: 0.38;
+    opacity: 0.45;
     cursor: not-allowed;
     box-shadow: none;
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.08);
+    color: var(--td-text-tertiary, #64748b);
+  }
+  .td-route-use:disabled .td-route-btn-ico {
+    opacity: 0.7;
   }
 
   /* ── Route action bar on the Trip Map Preview card ─────────────── */
@@ -10971,7 +11051,13 @@
     'designer.where.dest.cleared': { en: 'End point cleared', es: 'Punto final borrado' },
     'designer.presets.startHere': { en: 'Start here', es: 'Empieza aquí' },
     'designer.where.dest.empty': { en: 'Add end point (optional)', es: 'Añadir punto final (opcional)' },
+    'designer.where.dest.emptyRoundTrip': { en: 'Add turnaround point (optional)', es: 'Añadir punto de giro (opcional)' },
     'designer.where.dest.aria': { en: 'Set end point', es: 'Fijar punto final' },
+    'designer.where.destPillAriaRoundTrip': { en: 'Set turnaround point', es: 'Fijar punto de giro' },
+    'designer.where.tripShapeAria': { en: 'Trip shape', es: 'Tipo de ruta' },
+    'designer.where.shape.oneWay': { en: 'One way', es: 'Solo ida' },
+    'designer.where.shape.roundTrip': { en: 'Round trip', es: 'Ida y vuelta' },
+    'designer.where.shape.hint': { en: 'Returns to start', es: 'Vuelve al inicio' },
     // The end point's prerequisite (user request): with no start point there
     // is nothing for an end point to follow, so the pill goes inert and this
     // is its accessible name + tooltip — it states WHY rather than repeating
@@ -10990,7 +11076,10 @@
     'designer.where.stop.remove': { en: 'Remove stop', es: 'Eliminar parada' },
     // Straight-line route-distance strip (segment + total).
     'designer.where.distTotal': { en: '≈ {km} km total', es: '≈ {km} km en total' },
+    'designer.where.distTotalRoundTrip': { en: '≈ {km} km round trip', es: '≈ {km} km ida y vuelta' },
     'designer.where.distHint': { en: 'Straight-line distance between your selected points', es: 'Distancia en línea recta entre los puntos seleccionados' },
+    'designer.where.shape.roundTripHint': { en: 'returns to start', es: 'vuelve al inicio' },
+    'designer.where.shape.peekRoundTrip': { en: '↺ return', es: '↺ vuelta' },
     'designer.where.distEstimated': { en: 'Estimated (straight line)', es: 'Estimado (línea recta)' },
     // Saved-route loading (Route bar above the pills + light picker).
     'designer.where.loadRoute': { en: 'Load a saved route', es: 'Cargar una ruta guardada' },
@@ -11113,7 +11202,7 @@
     'designer.routePicker.searchPh': { en: 'Search routes…', es: 'Buscar rutas…' },
     'designer.routePicker.emptyTitle': { en: 'No saved routes yet', es: 'Aún no hay rutas guardadas' },
     'designer.routePicker.emptyDesc': { en: 'Draw a route on the map and it will show up here.', es: 'Dibuja una ruta en el mapa y aparecerá aquí.' },
-    'designer.routePicker.create': { en: '➕ Create a new route', es: '➕ Crear una nueva ruta' },
+    'designer.routePicker.create': { en: 'Create a new route', es: 'Crear una nueva ruta' },
     'designer.routePicker.use': { en: 'Use this route in this trip', es: 'Usar esta ruta en este viaje' },
     'designer.routePicker.editAria': { en: 'Open route in map', es: 'Abrir ruta en el mapa' },
     'designer.routePicker.editTitle': { en: 'Edit route on map', es: 'Editar ruta en el mapa' },

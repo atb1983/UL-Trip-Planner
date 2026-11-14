@@ -527,6 +527,9 @@ globalThis.tdRenderLocationPills = function tdRenderLocationPills(canvasEl, stat
   }
 
   // Keep the straight-line route-distance readout in sync with the pills.
+  if (typeof tdSyncRouteShapeUi === 'function') {
+    try { tdSyncRouteShapeUi(canvasEl, state); } catch (_) { /* best-effort */ }
+  }
   if (typeof tdRefreshRouteDistance === 'function') {
     try { tdRefreshRouteDistance(canvasEl, state); } catch (_) { /* best-effort */ }
   }
@@ -708,13 +711,25 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
   for (var li = 0; li < legs.length; li++) total += legs[li];
 
   strip.hidden = false;
-  var totalText = tdResolveBadgeText('designer.where.distTotal', '≈ {km} km total')
-    .replace('{km}', _tdDistFmt(total));
+  var roundTrip = !!(state && state.roundTrip);
+  var displayTotal = total;
+  if (roundTrip) {
+    // Manual straight-line chain: return to start adds the start↔last-point leg.
+    // If only start+destination exist this is 2x; with stops it closes the loop.
+    var lastPt = pts[pts.length - 1];
+    var backKm = tdComputeHaversineDistance(lastPt.lat, lastPt.lon, pts[0].lat, pts[0].lon);
+    if (isFinite(backKm) && backKm >= 0.05) displayTotal += backKm;
+  }
+  var totalKey = roundTrip ? 'designer.where.distTotalRoundTrip' : 'designer.where.distTotal';
+  var totalFallback = roundTrip ? '≈ {km} km round trip' : '≈ {km} km total';
+  var totalText = tdResolveBadgeText(totalKey, totalFallback)
+    .replace('{km}', _tdDistFmt(displayTotal));
   totalEl.textContent = totalText;
   // The connector caption states the TOTAL; the leg breakdown is the sr-only
   // line inside it (and the tooltip), so extra stops widen the fact without
   // turning the connector into a wall of numbers.
   var legsText = legs.length > 1 ? legs.map(_tdDistFmt).join(' + ') + ' km' : '';
+  if (roundTrip) legsText = (legsText ? legsText + ' + ' : '') + '↺';
   if (legsEl) legsEl.textContent = legsText;
   // Straight-line estimate indicator: shown unless a correctly calculated route
   // exists and the routing plugin/capability is enabled.
@@ -747,10 +762,47 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
   }
   var hint = tdResolveBadgeText('designer.where.distHint',
     'Straight-line distance between your selected points');
+  if (roundTrip) hint += ' · ' + tdResolveBadgeText('designer.where.shape.roundTripHint', 'returns to start');
   strip.title = hint;
   if (strip.setAttribute) {
     strip.setAttribute('aria-label', hint + ' — ' + totalText
       + (legsText ? ' (' + legsText + ')' : ''));
+  }
+};
+
+globalThis.tdSyncRouteShapeUi = function tdSyncRouteShapeUi(canvasEl, state) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var st = state || (typeof tdGetState === 'function' ? tdGetState() : null);
+  var round = !!(st && st.roundTrip);
+  var one = canvasEl.querySelector('#td-route-shape-oneway');
+  var rt = canvasEl.querySelector('#td-route-shape-roundtrip');
+  if (one) {
+    one.classList.toggle('is-active', !round);
+    one.setAttribute('aria-checked', round ? 'false' : 'true');
+  }
+  if (rt) {
+    rt.classList.toggle('is-active', round);
+    rt.setAttribute('aria-checked', round ? 'true' : 'false');
+  }
+  var hint = canvasEl.querySelector('#td-route-shape-hint');
+  if (hint) hint.hidden = !round;
+  var destText = canvasEl.querySelector('#td-pill-dest-text');
+  if (destText && st) {
+    var hasDest = !!(st.destination || typeof st.destinationLat === 'number');
+    if (!hasDest) {
+      destText.textContent = tdResolveBadgeText(
+        round ? 'designer.where.dest.emptyRoundTrip' : 'designer.where.dest.empty',
+        round ? 'Add turnaround point' : 'Add end point'
+      );
+      destText.setAttribute('data-i18n', round ? 'designer.where.dest.emptyRoundTrip' : 'designer.where.dest.empty');
+    }
+  }
+  var destPill = canvasEl.querySelector('#td-pill-dest');
+  if (destPill) {
+    destPill.setAttribute('aria-label', tdResolveBadgeText(
+      round ? 'designer.where.destPillAriaRoundTrip' : 'designer.where.destPillAria',
+      round ? 'Set turnaround point' : 'Set end point'
+    ));
   }
 };
 
