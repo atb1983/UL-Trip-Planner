@@ -185,45 +185,93 @@ function _isPluginEnabled(pid) {
   } catch (_) { return true; }
 }
 
-// ── Build plugin-grouped notification sections ───────────────────────
+// ── Build notification sections grouped by category ───────────────────
+// We group by user-facing category (not owning plugin) so related alerts
+// stay together. Only wired/supported notification types are shown when a
+// wired-types registry is available.
+var _NOTIF_CATEGORY_META = {
+  trip:      { id: 'trip',      label: 'Trip & reminders',      icon: '🚀', order: 1 },
+  weather:   { id: 'weather',   label: 'Weather & conditions',  icon: '🌤️', order: 2 },
+  celestial: { id: 'celestial', label: 'Sky & celestial',       icon: '🌌', order: 3 },
+  progress:  { id: 'progress',  label: 'Progress & milestones', icon: '🏁', order: 4 },
+  other:     { id: 'other',     label: 'Other alerts',          icon: '🔔', order: 5 }
+};
+
+var _NOTIF_TYPE_CATEGORY = {
+  departure: 'trip',
+  tripReady: 'trip',
+  tripDay: 'trip',
+  eventReminder: 'trip',
+  return: 'trip',
+  missionComplete: 'progress',
+  severeWeather: 'weather',
+  tempExtreme: 'weather',
+  freezeWatch: 'weather',
+  precipitation: 'weather',
+  lightningRisk: 'weather',
+  meteorShower: 'celestial',
+  eclipseEvent: 'celestial',
+  neoApproach: 'celestial',
+  planetAlignment: 'celestial',
+  waterApproach: 'trip',
+  achievementUnlock: 'progress'
+};
+
+function _notifCategoryFor(def) {
+  var type = def && def.type ? String(def.type) : '';
+  if (_NOTIF_TYPE_CATEGORY[type]) return _NOTIF_TYPE_CATEGORY[type];
+  var pid = String((def && def.pluginId) || '');
+  if (pid === 'weather') return 'weather';
+  if (pid === 'celestial' || pid === 'lunar' || pid === 'sky') return 'celestial';
+  if (pid === 'notifications') return 'trip';
+  return 'other';
+}
+
 function _buildGroupedSections() {
   var notifMap = _getNotifMap();
-  var pluginMap = _getPluginMap();
+  var wiredSet = _wiredTypesSet();
 
-  // Collect types by pluginId
+  // Collect supported types by display category.
   var groups = {};
   for (var typeKey in notifMap) {
     if (!notifMap.hasOwnProperty(typeKey)) continue;
     var def = notifMap[typeKey];
+    if (!def || !def.type) continue;
+    if (wiredSet && wiredSet[def.type] !== true) continue;
     var pid = def.pluginId || 'notifications';
-    if (!groups[pid]) groups[pid] = [];
-    groups[pid].push(def);
-  }
-  // Sort each plugin group's types alphabetically by label (stable UI order).
-  for (var gPid in groups) {
-    if (groups.hasOwnProperty(gPid)) {
-      groups[gPid].sort(function (a, b) {
-        return String(a.label || '').localeCompare(String(b.label || ''));
-      });
-    }
+    if (!_isPluginEnabled(pid)) continue;
+    var cid = _notifCategoryFor(def);
+    if (!groups[cid]) groups[cid] = [];
+    groups[cid].push(def);
   }
 
-  // Build an ordered list of plugin IDs that have notifications
-  var ordered = [];
-  for (var pid in groups) {
-    if (!groups.hasOwnProperty(pid)) continue;
-    // Only include plugins whose corresponding plugin is enabled
-    if (!_isPluginEnabled(pid)) continue;
-    ordered.push(pid);
+  for (var gCid in groups) {
+    if (!groups.hasOwnProperty(gCid)) continue;
+    groups[gCid].sort(function (a, b) {
+      return String(a.label || '').localeCompare(String(b.label || ''));
+    });
   }
-  // Sort groups by plugin name (fallback to id) for predictable grouping.
+
+  var ordered = [];
+  for (var cid in groups) {
+    if (!groups.hasOwnProperty(cid)) continue;
+    if (groups[cid] && groups[cid].length) ordered.push(cid);
+  }
   ordered.sort(function (a, b) {
-    var la = String((pluginMap[a] && pluginMap[a].label) || a || '');
-    var lb = String((pluginMap[b] && pluginMap[b].label) || b || '');
+    var ma = (_NOTIF_CATEGORY_META[a] && _NOTIF_CATEGORY_META[a].order) || 99;
+    var mb = (_NOTIF_CATEGORY_META[b] && _NOTIF_CATEGORY_META[b].order) || 99;
+    if (ma !== mb) return ma - mb;
+    var la = String((_NOTIF_CATEGORY_META[a] && _NOTIF_CATEGORY_META[a].label) || a);
+    var lb = String((_NOTIF_CATEGORY_META[b] && _NOTIF_CATEGORY_META[b].label) || b);
     return la.localeCompare(lb);
   });
 
-  return { groups: groups, ordered: ordered, pluginMap: pluginMap };
+  var categoryMap = {};
+  ordered.forEach(function (id) {
+    categoryMap[id] = _NOTIF_CATEGORY_META[id] || { id: id, label: id, icon: '🔔' };
+  });
+
+  return { groups: groups, ordered: ordered, pluginMap: categoryMap };
 }
 
 function _notificationsConfigBuildBodyHtml(note, quietHours) {
@@ -237,18 +285,13 @@ function _notificationsConfigBuildBodyHtml(note, quietHours) {
 
   var grouped = _buildGroupedSections();
 
-  // Tally totals for the summary strip — only counts types with a real
-  // producer (wired). Not-yet-active catalog types stay visible but are
-  // excluded so "N of M alert types enabled" is honest.
-  var wiredSet = _wiredTypesSet();
-  var isWired = function (type) { return !wiredSet || wiredSet[type] === true; };
+  // Tally totals for the summary strip — supported/wired alert types only.
   var totalTypes = 0;
   var enabledTypes = 0;
-  grouped.ordered.forEach(function (pid) {
-    var types = grouped.groups[pid];
+  grouped.ordered.forEach(function (cid) {
+    var types = grouped.groups[cid];
     if (!types) return;
     types.forEach(function (def) {
-      if (!isWired(def.type)) return;
       totalTypes++;
       var prefKey = 'notif_' + def.type;
       var on = prefs[prefKey] !== undefined ? prefs[prefKey] !== false : def.defaultOn !== false;
@@ -262,66 +305,50 @@ function _notificationsConfigBuildBodyHtml(note, quietHours) {
       ? 'No alert types enabled yet — flip a switch below to get started.'
       : enabledTypes + ' of ' + totalTypes + ' alert types enabled.');
 
-  // Build HTML for each plugin group
+  // Build HTML for each category group.
   var sectionsHtml = '';
-  grouped.ordered.forEach(function (pid) {
-    var types = grouped.groups[pid];
+  grouped.ordered.forEach(function (cid) {
+    var types = grouped.groups[cid];
     if (!types || types.length === 0) return;
 
-    var plugin = grouped.pluginMap[pid] || { label: pid, icon: '🔔' };
+    var cat = grouped.pluginMap[cid] || { label: cid, icon: '🔔' };
 
-    // Per-group enabled count — wired types only (see summary strip above).
-    var groupTotal = 0;
+    var groupTotal = types.length;
     var groupOn = 0;
     types.forEach(function (def) {
-      if (!isWired(def.type)) return;
-      groupTotal++;
       var prefKey = 'notif_' + def.type;
       var on = prefs[prefKey] !== undefined ? prefs[prefKey] !== false : def.defaultOn !== false;
       if (on) groupOn++;
     });
 
     var sectionHtml = ''
-      + '<div class="notif-cfg-group" data-notif-group="' + pid + '">'
-      +   (pid !== 'notifications'
-        ? '<div class="notif-cfg-plugin-header">'
-          + '<span class="notif-cfg-plugin-icon" aria-hidden="true">' + (plugin.icon || '🔔') + '</span>'
-          + '<span class="notif-cfg-plugin-name">' + (plugin.label || pid) + '</span>'
-          + '</div>'
-        : '')
-      // User request: per-group bulk toggle — Select all / Unselect all
-      // below the plugin header so a whole group can be flipped in one tap.
-      // Groups whose only types are not-yet-active (groupTotal 0) get no
-      // buttons — there is nothing to flip yet.
-      // Right-aligned + icon-led (user request): the pair sits at the far
-      // edge of the row under the group header, and each action carries its
-      // UL_ICONS glyph (aria-hidden, so the accessible name stays the plain
-      // "Select all" / "Unselect all" text) plus its own tint, so the two
-      // no longer read as two identical neutral buttons.
-      +   (groupTotal > 0 ? '<div class="notif-cfg-group-actions">'
-      +     '<button type="button" class="ul-cta ul-cta--sm notif-cfg-group-action notif-cfg-group-action--all" data-notif-group-action="' + pid + '" data-notif-group-value="all">'
-      +       _notifIcon('svgCheck') + '<span class="notif-cfg-group-action-lbl">' + _t('notif.group.selectAll', 'Select all') + '</span></button>'
-      +     '<button type="button" class="ul-cta ul-cta--secondary ul-cta--sm notif-cfg-group-action notif-cfg-group-action--none" data-notif-group-action="' + pid + '" data-notif-group-value="none">'
-      +       _notifIcon('svgX') + '<span class="notif-cfg-group-action-lbl">' + _t('notif.group.unselectAll', 'Unselect all') + '</span></button>'
-      +   '</div>' : '')
+      + '<div class="notif-cfg-group" data-notif-group="' + cid + '">'
+      + '<div class="notif-cfg-plugin-header">'
+      +   '<span class="notif-cfg-plugin-icon" aria-hidden="true">' + (cat.icon || '🔔') + '</span>'
+      +   '<span class="notif-cfg-plugin-name">' + _escAttr(cat.label || cid) + '</span>'
+      +   '<span class="notif-cfg-group-count">' + groupOn + '/' + groupTotal + '</span>'
+      + '</div>'
+      + (groupTotal > 0 ? '<div class="notif-cfg-group-actions">'
+      +   '<button type="button" class="ul-cta ul-cta--sm notif-cfg-group-action notif-cfg-group-action--all" data-notif-group-action="' + cid + '" data-notif-group-value="all">'
+      +     _notifIcon('svgCheck') + '<span class="notif-cfg-group-action-lbl">' + _t('notif.group.selectAll', 'Select all') + '</span></button>'
+      +   '<button type="button" class="ul-cta ul-cta--secondary ul-cta--sm notif-cfg-group-action notif-cfg-group-action--none" data-notif-group-action="' + cid + '" data-notif-group-value="none">'
+      +     _notifIcon('svgX') + '<span class="notif-cfg-group-action-lbl">' + _t('notif.group.unselectAll', 'Unselect all') + '</span></button>'
+      + '</div>' : '');
 
     types.forEach(function (def) {
       var prefKey = 'notif_' + def.type;
-      var soon = !isWired(def.type);
       var on = prefs[prefKey] !== undefined ? prefs[prefKey] !== false : def.defaultOn !== false;
       // data-search = lowercased label + desc haystack (same convention as
       // GearCloset's cards) so the filter matches name OR description.
       var searchHay = String(def.label + ' ' + (def.desc || '')).toLowerCase().replace(/"/g, '&quot;');
       sectionHtml += ''
-        + '<div class="notif-cfg-row' + (soon ? ' notif-cfg-row--soon' : '') + '" data-notif-row="' + prefKey + '" data-search="' + searchHay + '">'
+        + '<div class="notif-cfg-row" data-notif-row="' + prefKey + '" data-search="' + searchHay + '">'
         +   '<span class="notif-cfg-row-icon" aria-hidden="true">' + (def.icon || '🔔') + '</span>'
         +   '<div class="notif-cfg-body">'
-        +     '<div class="notif-cfg-title">' + def.label + '</div>'
-        +     '<div class="notif-cfg-desc">' + (def.desc || '') + '</div>'
+        +     '<div class="notif-cfg-title">' + _escAttr(def.label || '') + '</div>'
+        +     '<div class="notif-cfg-desc">' + _escAttr(def.desc || '') + '</div>'
         +   '</div>'
-        +   (soon
-            ? '<span class="notif-cfg-soon-badge" title="' + def.label + '">⏳ ' + _t('notif.soon.label', 'Not yet active') + '</span>'
-            : '<button type="button" role="switch" class="pref-switch notif-cfg-switch" data-notif-key="' + prefKey + '" aria-checked="' + (on ? 'true' : 'false') + '" aria-label="' + def.label + '"' + (masterOn ? '' : ' disabled') + '></button>')
+        +   '<button type="button" role="switch" class="pref-switch notif-cfg-switch" data-notif-key="' + prefKey + '" aria-checked="' + (on ? 'true' : 'false') + '" aria-label="' + _escAttr(def.label || '') + '"' + (masterOn ? '' : ' disabled') + '></button>'
         + '</div>';
     });
 
@@ -474,14 +501,11 @@ function notificationsConfigPanelMount(slotEl) {
       }
     } catch (_) {}
     var groupedNow = _buildGroupedSections();
-    var wiredNow = _wiredTypesSet();
-    var isWiredNow = function (type) { return !wiredNow || wiredNow[type] === true; };
     var tot = 0, on = 0;
-    groupedNow.ordered.forEach(function (pid) {
-      var types = groupedNow.groups[pid];
+    groupedNow.ordered.forEach(function (cid) {
+      var types = groupedNow.groups[cid];
       if (!types) return;
       types.forEach(function (def) {
-        if (!isWiredNow(def.type)) return;
         tot++;
         var prefKey = 'notif_' + def.type;
         if (prefsNow[prefKey] !== undefined ? prefsNow[prefKey] !== false : def.defaultOn !== false) on++;
