@@ -565,6 +565,48 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
       tdRefreshWhenSummary(canvasEl);
     }
 
+    // Restore in-progress (uncreated) selections unless an explicit
+    // restore/edit/prefill flow already owns the mount. Persisted until Reset.
+    var _scratchRestored = false;
+    if (!resumeWork && !routePending && !propsStartFrom && !(props && props.skipAutoRestore) && state) {
+      try {
+        var _hasCreatedTrip = (typeof window !== 'undefined' && typeof window.tdReadCreatedDraft === 'function')
+          ? !!window.tdReadCreatedDraft() : false;
+        var _rawScratch = (!_hasCreatedTrip && typeof window !== 'undefined' && window.localStorage)
+          ? window.localStorage.getItem(DESIGNER_DRAFT_KEY) : null;
+        if (_rawScratch) {
+          var _scratch = JSON.parse(_rawScratch);
+          var _isCreatedScratch = (typeof window.tdDraftIsCreated === 'function')
+            ? window.tdDraftIsCreated(_scratch) : !!(_scratch && _scratch.created === true);
+          if (_scratch && !_isCreatedScratch && tdHasFormContent(_scratch)) {
+            // Reuse the edit/inspiration hydration shape for form fields.
+            // Clear route-applied canvas handle first; hydration will reapply if needed.
+            try { canvasEl._tdRoute = null; } catch (_) {}
+            if (typeof tdHydrateInspirationDraft === 'function') {
+              tdHydrateInspirationDraft(canvasEl, _scratch);
+            }
+            // Restore fields not covered by inspiration hydration.
+            if (_scratch.routeId) state.routeId = String(_scratch.routeId);
+            if (_scratch.routeName) state.routeName = String(_scratch.routeName);
+            if (_scratch.route && typeof _scratch.route === 'object') state.route = _scratch.route;
+            state.roundTrip = !!_scratch.roundTrip;
+            if (typeof _scratch.distance === 'number' && _scratch.distance >= 0) state.distance = _scratch.distance;
+            state.distanceSource = _scratch.distanceSource || state.distanceSource || '';
+            if (_scratch.tripName) state.tripName = String(_scratch.tripName);
+            state.tripNameAuto = _scratch.tripNameAuto === true;
+            if (_scratch.notes) state.notes = String(_scratch.notes);
+            state.crew = _scratch.crew || state.crew || '';
+            tdRenderCrewMembers(canvasEl);
+            if (typeof tdSyncRouteShapeUi === 'function') tdSyncRouteShapeUi(canvasEl, state);
+            if (typeof tdRenderLocationPills === 'function') tdRenderLocationPills(canvasEl, state);
+            if (typeof tdRefreshRouteDistance === 'function') tdRefreshRouteDistance(canvasEl, state);
+            if (typeof tdRefreshCompletion === 'function') tdRefreshCompletion(canvasEl, state);
+            _scratchRestored = true;
+          }
+        }
+      } catch (_) { /* corrupt scratch — ignore */ }
+    }
+
     // Recreate extra destination pills from a restored draft.
     if (state && state.destinations && state.destinations.length > 0) {
       var savedDests = state.destinations.slice();
@@ -1186,16 +1228,15 @@ function _wireDesignerModeMount() {
       // is disabled, so nothing is lost by this reset. Runs on EVERY
       // non-designing transition, including 'deployed' (Create Trip).
       try { tdStateStore.reset(); } catch (_) { /* best-effort */ }
-      // "No CREATE TRIP, no trip" (user report): leaving the designer also
-      // drops a draft that was never created, so a form the user merely looked
-      // at cannot come back as a trip — no Resume entry, no panels deriving
-      // targets or a meal plan for it. This is the ONE place every exit runs
-      // through (Back to Dashboard, the CTA's 'deployed' flip, a mode change),
-      // so the rule holds for exits that do not exist yet. A CREATED draft is
-      // never touched: tdDiscardUncreatedDraft only removes un-created blobs,
-      // which makes this a no-op on the 'deployed' transition that just wrote
-      // one (the marker contract in draft.mjs).
-      try { tdDiscardUncreatedDraft(); } catch (_) { /* best-effort */ }
+      // Persist in-progress selections across designer exits (until Reset), but
+      // never treat an uncreated draft as a deployed trip. Created/deployed
+      // drafts are left untouched; Reset is the explicit way to clear scratch.
+      try {
+        var stLeave = (typeof tdGetState === 'function') ? tdGetState() : null;
+        var hasCreatedTripLeave = (typeof window !== 'undefined' && typeof window.tdReadCreatedDraft === 'function')
+          ? !!window.tdReadCreatedDraft() : false;
+        if (!hasCreatedTripLeave && stLeave && typeof tdSaveDraft === 'function') tdSaveDraft(stLeave);
+      } catch (_) { /* best-effort */ }
       // 'deployed' is OWNED by ActiveTripView — the designer must never
       // touch the canvas on that transition. This subscriber is registered
       // via the setTimeout(0) retry below (the ESM import evaluates before

@@ -403,6 +403,7 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           destinationLat: (typeof state.destinationLat === 'number') ? state.destinationLat : null,
           destinationLon: (typeof state.destinationLon === 'number') ? state.destinationLon : null,
           destinations: state.destinations || [],
+          roundTrip: !!state.roundTrip,
           // Loaded-route reference (id + name) so ActiveTripView and the
           // gear surfaces can attribute the trip to a saved route without
           // re-reading the WHERE chain (which is hidden while loaded).

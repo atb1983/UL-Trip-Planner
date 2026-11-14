@@ -198,6 +198,18 @@ globalThis.WHERE_TEMPLATE = `
           <button type="button" class="td-pill-clear" id="td-pill-dest-clear" aria-hidden="true" tabindex="-1" aria-label="Clear end point" title="Clear end point" data-i18n-aria-label="designer.where.clearEndAria" data-i18n-title="designer.where.clearEndAria">✕</button>
         </div>
       </div>
+      <!-- Trip shape: one-way vs round trip (return to start). Kept compact so the
+           route builder stays simple; destination acts as the turnaround point
+           when round trip is enabled. -->
+      <div class="td-route-shape" id="td-route-shape" role="radiogroup" aria-label="Trip shape" data-i18n-aria-label="designer.where.tripShapeAria">
+        <button type="button" class="td-route-shape-opt is-active" id="td-route-shape-oneway" data-shape="oneway" role="radio" aria-checked="true">
+          <span aria-hidden="true">→</span> <span data-i18n="designer.where.shape.oneWay">One way</span>
+        </button>
+        <button type="button" class="td-route-shape-opt" id="td-route-shape-roundtrip" data-shape="roundtrip" role="radio" aria-checked="false">
+          <span aria-hidden="true">↺</span> <span data-i18n="designer.where.shape.roundTrip">Round trip</span>
+        </button>
+        <span class="td-route-shape-hint" id="td-route-shape-hint" data-i18n="designer.where.shape.hint" hidden>Returns to start</span>
+      </div>
       <!-- Extra stops + the Add stop trigger. The trigger opens the
            Set-stop location picker; the stop pill only materializes once a
            valid location is confirmed (tdSetField creates it on apply).

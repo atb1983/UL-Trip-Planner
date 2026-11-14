@@ -45,12 +45,85 @@ globalThis.tdRestorePlaceLabel = function tdRestorePlaceLabel(canvasEl, st, draf
   st[key + 'Name'] = displayName;
 };
 
+function _tdBuildScratchDraft(state) {
+  if (!state || typeof state !== 'object') return null;
+  var draft = {
+    origin: state.origin || '',
+    originName: state.originName || '',
+    originLat: (typeof state.originLat === 'number') ? state.originLat : null,
+    originLon: (typeof state.originLon === 'number') ? state.originLon : null,
+    destination: state.destination || '',
+    destinationName: state.destinationName || '',
+    destinationLat: (typeof state.destinationLat === 'number') ? state.destinationLat : null,
+    destinationLon: (typeof state.destinationLon === 'number') ? state.destinationLon : null,
+    destinations: Array.isArray(state.destinations) ? state.destinations.slice() : [],
+    roundTrip: !!state.roundTrip,
+    activity: state.activity || '',
+    intensity: state.intensity || '',
+    customActivityName: state.customActivityName || '',
+    customIntensity: state.customIntensity || '',
+    crew: state.crew || '',
+    startDate: state.startDate || '',
+    startSource: state.startSource || '',
+    durationDays: (typeof state.durationDays === 'number') ? state.durationDays : 0.1,
+    durationSource: state.durationSource || '',
+    tripName: state.tripName || '',
+    tripNameAuto: state.tripNameAuto === true,
+    notes: state.notes || '',
+    desc: state.notes || '',
+    distance: (typeof state.distance === 'number') ? state.distance : 0,
+    distanceSource: state.distanceSource || '',
+    ascent: (typeof state.ascent === 'number') ? state.ascent : 0,
+    ascentSet: state.ascentSet === true,
+    routeId: state.routeId || '',
+    routeName: state.routeName || '',
+    route: (state.route && typeof state.route === 'object') ? state.route : null,
+    sourcePlannedTripId: state.sourcePlannedTripId || '',
+    sourceOccurrenceDate: state.sourceOccurrenceDate || '',
+    sourceLoggedTripId: state.sourceLoggedTripId || '',
+    itinerarySchedule: (state.itinerarySchedule && typeof state.itinerarySchedule === 'object') ? state.itinerarySchedule : null
+  };
+  var stops = draft.destinations;
+  for (var i = 0; i < stops.length; i++) {
+    var sk = 'destination-' + (i + 1);
+    draft[sk + 'Lat'] = (typeof state[sk + 'Lat'] === 'number') ? state[sk + 'Lat'] : null;
+    draft[sk + 'Lon'] = (typeof state[sk + 'Lon'] === 'number') ? state[sk + 'Lon'] : null;
+    draft[sk + 'Name'] = state[sk + 'Name'] || '';
+    draft[sk + 'PointType'] = state[sk + 'PointType'] || '';
+  }
+  return draft;
+}
+
 globalThis.tdSaveDraft = function tdSaveDraft(state, keyChanged, valChanged) {
-  // Draft auto-save DISABLED (user request): the designer no longer
-  // persists form state, so it always starts fresh. The state store
-  // keeps calling this seam; re-enabling is a one-line change.
+  // Persist in-progress designer selections as an UNCREATED scratch draft so
+  // options survive navigation/reload until the user clicks Reset. This must
+  // never stamp `created`/`savedAt` (those mark a deployed trip).
   if (!state || typeof window === 'undefined' || !window.localStorage) return;
-  return;
+  try {
+    var key = (typeof window.tdDraftKey === 'function') ? window.tdDraftKey() : DESIGNER_DRAFT_KEY;
+    if (!key) return;
+    var existingRaw = null;
+    try { existingRaw = window.localStorage.getItem(key); } catch (_) { existingRaw = null; }
+    if (existingRaw) {
+      try {
+        var existing = JSON.parse(existingRaw);
+        // Never overwrite a created/deployed trip draft with scratch autosave.
+        if (tdDraftIsCreated(existing)) return;
+      } catch (_) { /* corrupt/unreadable scratch will be replaced */ }
+    }
+    var draft = _tdBuildScratchDraft(state);
+    if (!draft) return;
+    // Only persist if there's something meaningful to restore.
+    var hasContent = !!(draft.origin || draft.destination || (draft.destinations && draft.destinations.length)
+      || draft.activity || draft.crew || draft.startDate || draft.tripName || draft.notes
+      || (typeof draft.distance === 'number' && draft.distance > 0) || draft.routeId
+      || (draft.route && typeof draft.route === 'object') || draft.roundTrip);
+    if (!hasContent) {
+      try { window.localStorage.removeItem(key); } catch (_) {}
+      return;
+    }
+    window.localStorage.setItem(key, JSON.stringify(draft));
+  } catch (_) { /* best-effort */ }
 };
 
 /* ══ The created-trip marker ═══════════════════════════════════════════════
@@ -699,6 +772,7 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
   // route is PUBLISHED to the surfaces at the end of this restore, applied
   // exactly like a loaded route (see the apply block below).
   st.route = (draft.route && typeof draft.route === 'object') ? draft.route : null;
+  st.roundTrip = !!draft.roundTrip;
   // …and each intermediate stop keeps its coordinates, which `destinations`
   // (labels only) does not carry. Older drafts saved before the stop keys were
   // persisted fall back to the route record's waypoints, matched BY NAME —
@@ -806,6 +880,7 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
   st.routeId = draft.routeId || '';
   st.routeName = draft.routeName || '';
   st.route = (draft.route && typeof draft.route === 'object') ? draft.route : null;
+  st.roundTrip = !!draft.roundTrip;
   var _tripRoute = null;
   var _RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
   if (st.routeId && _RU && typeof _RU.findSavedRoute === 'function') {

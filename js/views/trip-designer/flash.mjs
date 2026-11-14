@@ -204,9 +204,13 @@ globalThis.tdRefreshSectionPeeks = function tdRefreshSectionPeeks(canvasEl, stat
   if (routeLabel) {
     var rStops = Math.max(0, (state.destinations ? state.destinations.length : 0));
     whereParts.push('🗺️ ' + routeLabel + (rStops > 0 ? ' · ' + rStops + ' ' + (typeof tdResolveBadgeText === 'function' ? tdResolveBadgeText('designer.route.stopsPeek', 'stops') : 'stops') : ''));
+    if (state.roundTrip) whereParts.push(tdResolveBadgeText('designer.where.shape.peekRoundTrip', '↺ return'));
   } else {
     if (state.origin) whereParts.push(tdFormatLocation(state.originName || state.origin));
-    if (state.destination) whereParts.push('➔ ' + tdFormatLocation(state.destination));
+    if (state.destination) {
+      whereParts.push('➔ ' + tdFormatLocation(state.destination));
+      if (state.roundTrip) whereParts.push('↺');
+    }
   }
   setText('[data-peek="where"]', whereParts.join(' '));
 
