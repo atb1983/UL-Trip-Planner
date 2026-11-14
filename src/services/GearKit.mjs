@@ -3600,7 +3600,7 @@ var SUGGEST = {
     // IS the liner (user request: "just a trash bag liner should be enough").
     // The mode's policy picks this row for `liner` and drops `cover` entirely,
     // so neither the plan nor the catalog asks for the heavier kit.
-    { id: 'suggest-trash-bag-liner', name: 'Trash Bag Liner', icon: '🗑️', layer: 'liner', wt: '20 g', temp: ['any'], act: ['hiking', 'walk'], activityWeather: { walk: ['rain', 'snow'] }, strategies: ['ultralight'], tags: ['waterproof'] }
+    { id: 'suggest-trash-bag-liner', name: 'Trash Bag Liner', icon: '🗑️', layer: 'liner', wt: '20 g', temp: ['any'], act: ['hiking', 'walk'], activityWeather: { walk: ['rain', 'snow'] }, strategies: ['ultralight'], tags: ['waterproof'], weightType: 'carry' }
   ],
   'Essentials': [
     { name: 'Map & Compass',    icon: '🧭', layer: 'nav', wt: '85 g', temp: ['any'], act: ['any'], recommended: true },
