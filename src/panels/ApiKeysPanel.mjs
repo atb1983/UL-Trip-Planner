@@ -308,6 +308,15 @@ function _apiKeysMount(slotEl, props) {
     }
   }
 
+  // Clear any pending auto-save timers from a previous mount/re-render so
+  // stale callbacks cannot persist old values after the panel refreshes.
+  if (slotEl.__apiKeysTimers) {
+    Object.keys(slotEl.__apiKeysTimers).forEach(function (k) {
+      try { clearTimeout(slotEl.__apiKeysTimers[k]); } catch (_) {}
+    });
+  }
+  var timers = slotEl.__apiKeysTimers = {};
+
   // Self-heal the status cache: the panel decides Configured/Missing from
   // window.__apiKeyStatus, which can be empty when the boot-time fetch
   // 302'd before auth resolved (saved keys would falsely read "Missing"
@@ -332,8 +341,6 @@ function _apiKeysMount(slotEl, props) {
       });
     } catch (_) { /* best-effort — status fetch must never break the panel */ }
   }
-
-  var timers = {};
   slotEl.querySelectorAll('[data-api-config-input]').forEach(function (input) {
     var keyName = input.getAttribute('data-api-config-input');
     input.addEventListener('input', function () {
