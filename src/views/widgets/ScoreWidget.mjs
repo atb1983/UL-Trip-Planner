@@ -610,6 +610,24 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
     var score = null;
     var wData = null;
     var pitchBlend = null;
+    var scoreInfo = null;
+
+    // Prefer the weather payload this trip is already displaying/cached (e.g.
+    // Trip Designer conditions) so the widget grades the same forecast instead
+    // of re-fetching and reporting "no forecast" when data is available.
+    var scoreWx = (props && props.wx) ? props.wx : null;
+    if (!scoreWx && typeof window !== 'undefined') {
+      try {
+        if (window.__tdLastWeatherData && typeof window.tdEnvHasForecastFor === 'function' && draft) {
+          if (window.tdEnvHasForecastFor(draft, window.__tdLastWeatherData)) scoreWx = window.__tdLastWeatherData;
+        }
+      } catch (_) {}
+      if (!scoreWx) {
+        try {
+          if (window.__tdLastWeatherData && window.__tdLastWeatherData.current) scoreWx = window.__tdLastWeatherData;
+        } catch (_) {}
+      }
+    }
 
     // Whether the CANONICAL answered at all — an explicit `score: null` from it
     // means "no forecast for this trip", not "this bundle is too old". The
@@ -621,8 +639,9 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
     var canonicalAnswered = false;
     try {
       if (typeof window !== 'undefined' && typeof window.atComputeTripScore === 'function') {
-        var info = window.atComputeTripScore(draft);
+        var info = window.atComputeTripScore(draft, scoreWx);
         canonicalAnswered = !!info;
+        scoreInfo = info || null;
         if (info && typeof info.score === 'number' && !isNaN(info.score)) {
           score = info.score;
           deductions = info.deductions || [];
@@ -794,18 +813,35 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
       // honest unavailable state, never a made-up score.
       if (score == null) {
         var isOverdue = typeof window !== 'undefined' && window.atActiveTripOverdue && window.atActiveTripOverdue();
+        var noWindow = !!(scoreInfo && scoreInfo.noWindowForecast === true);
         setBind(slotEl, 'ov-scorecard-num', '--');
-        setBind(slotEl, 'ov-scorecard-advice', isOverdue ? 'Score unavailable — trip window has passed.' : (draft.origin ? _t('widget.score.empty.noForecast', 'No forecast available yet.') : _t('widget.score.empty.noTrip', 'No active trip. Plan a trip to see a score.')));
-        setBind(slotEl, 'ov-scorecard-sub', isOverdue ? 'The planned trip window has ended.' : (draft.origin ? _t('widget.score.empty.addSource', 'Add a weather source to score this trip.') : '--'));
+        if (isOverdue) {
+          setBind(slotEl, 'ov-scorecard-advice', 'Score unavailable — trip window has passed.');
+          setBind(slotEl, 'ov-scorecard-sub', 'The planned trip window has ended.');
+        } else if (noWindow) {
+          setBind(slotEl, 'ov-scorecard-advice', _t('widget.score.empty.noWindowForecast', 'No forecast in this trip window'));
+          setBind(slotEl, 'ov-scorecard-sub', _t('widget.score.empty.noWindowForecastSub', 'The forecast covers hours outside your trip. Refresh, or move the trip window.'));
+        } else if (draft && draft.origin) {
+          setBind(slotEl, 'ov-scorecard-advice', _t('widget.score.empty.noForecast', 'No forecast available yet.'));
+          setBind(slotEl, 'ov-scorecard-sub', _t('widget.score.empty.addSource', 'Add a weather source to score this trip.'));
+        } else {
+          setBind(slotEl, 'ov-scorecard-advice', _t('widget.score.empty.noTrip', 'No active trip. Plan a trip to see a score.'));
+          setBind(slotEl, 'ov-scorecard-sub', '--');
+        }
         setBind(slotEl, 'ov-score-ded-total', '--');
-      var bdElNoData = slotEl.querySelector('#ov-score-breakdown');
-      if (bdElNoData) bdElNoData.innerHTML = '<div class="ov-score-clean" style="text-align:center;padding:8px;font-size:11px;color:var(--text-tertiary);">' + (isOverdue ? 'Score unavailable — trip window has passed.' : _t('widget.score.empty.noForecastShort', 'No forecast available')) + '</div>';
-      // This early return used to skip the demo badge entirely, so the
-      // no-score state shipped with no explanation. Paint it here too — the
-      // same _demoReason the scored path asks, and the same question.
-      _applyDemoBadge(slotEl, !hasRealWeather ? _demoReason(wData) : null);
-      return;
-    }
+        var bdElNoData = slotEl.querySelector('#ov-score-breakdown');
+        if (bdElNoData) {
+          var emptyMsg = isOverdue ? 'Score unavailable — trip window has passed.'
+            : (noWindow ? _t('widget.score.empty.noWindowForecastShort', 'No forecast in this trip window')
+            : _t('widget.score.empty.noForecastShort', 'No forecast available'));
+          bdElNoData.innerHTML = '<div class="ov-score-clean" style="text-align:center;padding:8px;font-size:11px;color:var(--text-tertiary);">' + _escHtml(emptyMsg) + '</div>';
+        }
+        // This early return used to skip the demo badge entirely, so the
+        // no-score state shipped with no explanation. Paint it here too — the
+        // same _demoReason the scored path asks, and the same question.
+        _applyDemoBadge(slotEl, !hasRealWeather ? _demoReason(wData) : null);
+        return;
+      }
 
     // ── Populate UI with computed score ───────────────────────
 
@@ -876,7 +912,7 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
       }
       var worstEl = slotEl.querySelector('#ov-score-worst');
       if (worstEl) {
-        var worst = (info && info.worst) ? info.worst : null;
+        var worst = (scoreInfo && scoreInfo.worst) ? scoreInfo.worst : null;
         if (worst && worst.label && typeof worst.atMs === 'number' && isFinite(worst.atMs)) {
           worstEl.textContent = _t('widget.score.worstWindow', 'Worst on route: {what} · {time}', {
             what: worst.label,
