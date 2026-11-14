@@ -452,14 +452,7 @@ async function runTests() {
       '.tp-btn-dismiss neutralizes the _forms.css button leak (width:auto;margin:0;box-sizing:border-box)');
     t.assert(!/\.tp-btn-dismiss\{[^}]*margin-top/.test(mjsSrc),
       '.tp-btn-dismiss carries no residual margin-top from the _forms.css leak');
-    // Same leak on the waypoint stepper's <button> pips: without the reset the
-    // leak stretched them to the full row and pushed them 25px down, so the
-    // dots dropped below the connecting line (user report: the Return pip sat
-    // "pushed downwards").
-    t.assert(/\.tp-pip\{[^}]*width:auto;margin:0;box-sizing:border-box/.test(mjsSrc),
-      '.tp-pip neutralizes the _forms.css button leak (width:auto;margin:0;box-sizing:border-box)');
-    t.assert(!/\.tp-pip\{[^}]*margin-top/.test(mjsSrc),
-      '.tp-pip carries no residual margin-top from the _forms.css leak');
+    // Waypoint stepper pips were replaced by a progress bar; no pip <button> leak to neutralize.
   });
 
   await tester.group('card background rides the shared widget contract (normalized)', (t) => {
@@ -2307,7 +2300,7 @@ async function runTests() {
       'dialer keeps the neutral hint with plenty of window left');
   });
 
-  await tester.group('active phase: waypoint stepper reflects real destinations (no fabricated camps)', (t) => {
+  await tester.group('active phase: waypoint progress reflects real destinations (no fabricated camps)', (t) => {
     const i18n = minimalI18nDict();
     function mountActive(draft) {
       const lsMock = {
@@ -2323,64 +2316,46 @@ async function runTests() {
       sb.sandbox.window.mountTripDialerWidget(slot, { draft: draft, span: 2 });
       return slot;
     }
-    function pipCount(slot) {
-      return (slot._innerHTML.match(/class="tp-pip /g) || []).length;
-    }
 
-    // (a) origin + destination only → exactly 2 pips, no fabricated 'Camp 1'.
+    // (a) origin + destination only → progress targets destination, no fabricated 'Camp 1'.
     const slotA = mountActive({ origin: 'Trailhead', destination: 'Summit' });
-    t.assert(pipCount(slotA) === 2,
-      'origin + destination: exactly 2 waypoint pips (got ' + pipCount(slotA) + ')');
     t.assert(slotA._innerHTML.indexOf('Camp 1') === -1,
-      'no fabricated Camp 1 pip when the route has a single destination');
-    t.assert(slotA._innerHTML.indexOf('>Summit<') !== -1,
-      'destination pip labeled from the draft destination');
+      'no fabricated Camp 1 label when the route has a single destination');
+    t.assert(slotA._innerHTML.indexOf('Summit') !== -1,
+      'progress reflects the real destination label');
+    t.assert(slotA._innerHTML.indexOf('class="atf-status-bar"') !== -1
+      && slotA._innerHTML.indexOf('role="progressbar"') !== -1
+      && slotA._innerHTML.indexOf('aria-valuemin="0"') !== -1
+      && slotA._innerHTML.indexOf('aria-valuemax="100"') !== -1
+      && slotA._innerHTML.indexOf('aria-valuenow="') !== -1,
+      'active phase renders waypoint progress as an atf-style progress bar');
+    t.assert(slotA._innerHTML.indexOf('class="atf-status-bar-fill"') !== -1
+      && slotA._innerHTML.indexOf('style="width:') !== -1,
+      'progress bar renders a fill element with width');
 
-    // (b) origin + middle stops + destination → one pip per stop.
+    // (b) origin + middle stops + destination → progress targets first real next stop.
     const slotB = mountActive({ origin: 'Trailhead', destinations: ['Camp One', 'Camp Two'], destination: 'Summit' });
-    t.assert(pipCount(slotB) === 4,
-      'origin + 2 stops + destination: exactly 4 waypoint pips (got ' + pipCount(slotB) + ')');
-    t.assert(slotB._innerHTML.indexOf('>Camp One<') !== -1 && slotB._innerHTML.indexOf('>Camp Two<') !== -1,
-      'middle stop pips labeled from the draft destinations array');
+    t.assert(slotB._innerHTML.indexOf('Camp One') !== -1,
+      'progress reflects a real intermediate stop label');
 
-    // (c) No destination at all → readable 2-step fallback (trailhead →
-    //     Return), never a bare pip and never a fabricated 'Camp' (a short
-    //     waypoint-less out-and-back ends back at the trailhead — user
-    //     request: do not show dummy data).
+    // (c) No destination at all → readable fallback targets Return, not fabricated Camp.
     const slotC = mountActive({ origin: 'Trailhead' });
-    t.assert(pipCount(slotC) === 2,
-      'origin only: readable 2-step fallback (got ' + pipCount(slotC) + ')');
-    t.assert(slotC._innerHTML.indexOf('>Return<') !== -1,
-      'destination-less fallback pip reads Return, not Camp');
-    t.assert(slotC._innerHTML.indexOf('>Camp<') === -1,
-      'no fabricated Camp pip when the trip has no destination');
+    t.assert(slotC._innerHTML.indexOf('Return') !== -1,
+      'destination-less fallback progress targets Return, not Camp');
+    t.assert(slotC._innerHTML.indexOf('>Camp<') === -1 && slotC._innerHTML.indexOf('Camp 1') === -1,
+      'no fabricated Camp label when the trip has no destination');
 
-    // (d) V2 elevation stepper (trip_dialer_v2_mockup §13): the pips sit on
-    // a terrain-contour track (aria-hidden SVG) ONLY when the trip carries
-    // real elevation data (user request: never fabricate a climb profile),
-    // and a non-current destination pip carries the 🏕️ camp marker (the
-    // next goal stays ●).
+    // (d) Elevation contour track/stepper UI is no longer rendered; progress bar remains.
+    t.assert(slotA._innerHTML.indexOf('tp-pip-stepper') === -1,
+      'active phase no longer renders the waypoint stepper');
     t.assert(slotA._innerHTML.indexOf('class="tp-elevation-track"') === -1,
-      'active phase WITHOUT elevation data does not render the contour track');
-    t.assert(slotA._innerHTML.includes('tp-pip-stepper'),
-      'active phase still renders the bare waypoint stepper');
+      'active phase does not render the elevation contour track wrapper');
     t.assert(slotA._innerHTML.includes('tp-live-metrics'),
       'active phase live metrics row still renders');
     const slotElev = mountActive({ origin: 'Trailhead', destination: 'Summit', elevationGain: 512 });
-    t.assert(slotElev._innerHTML.includes('class="tp-elevation-track"'),
-      'active phase WITH elevation data wraps the stepper in the elevation track');
-    t.assert(slotElev._innerHTML.includes('tp-contour-svg') && slotElev._innerHTML.includes('<path d="M0,40'),
-      'elevation track renders the terrain contour path');
-    // 2-stop trip: Summit is the CURRENT goal → glowing ●, no camp marker.
-    const summitPipIdxA = slotA._innerHTML.indexOf('>Summit<');
-    const summitDotA = slotA._innerHTML.lastIndexOf('<span class="tp-pip-dot">', summitPipIdxA);
-    t.assert(summitDotA !== -1 && slotA._innerHTML.slice(summitDotA, summitDotA + 60).indexOf('●') !== -1,
-      'next goal pip glows ● (current stop)');
-    // 4-stop trip: Summit is a FUTURE stop → 🏕️ camp marker on its dot.
-    const summitPipIdxB = slotB._innerHTML.indexOf('>Summit<');
-    const summitDotB = slotB._innerHTML.lastIndexOf('<span class="tp-pip-dot">', summitPipIdxB);
-    t.assert(summitDotB !== -1 && slotB._innerHTML.slice(summitDotB, summitDotB + 60).indexOf('🏕️') !== -1,
-      'non-current destination pip dot shows the 🏕️ camp marker');
+    t.assert(slotElev._innerHTML.indexOf('tp-pip-stepper') === -1
+      && slotElev._innerHTML.indexOf('class="atf-status-bar"') !== -1,
+      'active phase with elevation data still renders the progress bar, not a stepper');
   });
 
   await tester.group('active phase: live metrics (sunset)', (t) => {
