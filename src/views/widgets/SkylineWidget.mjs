@@ -386,33 +386,76 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
     var lead = offset === 0 ? (locale === 'es' ? 'Hoy' : 'Today') : offset === 1 ? (locale === 'es' ? 'Mañana' : 'Tomorrow') : days[d.getDay()];
     return lead + ' · ' + months[d.getMonth()] + ' ' + d.getDate();
   }
+  function _skyMoonForDate(date) {
+    try {
+      if (typeof window !== 'undefined' && window.LunarUtils) {
+        var LU = window.LunarUtils;
+        var frac = LU.lunarFrac(date.getTime());
+        var rs = (typeof LU.lunarRiseSet === 'function') ? LU.lunarRiseSet(frac) : null;
+        return {
+          moonPhase: LU.lunarPhaseName(frac),
+          moonIllum: LU.lunarIllum(frac),
+          moonEmoji: (typeof LU.lunarGlyph === 'function') ? LU.lunarGlyph(frac) : '🌙',
+          moonrise: rs && rs.moonrise ? rs.moonrise : null,
+          moonset: rs && rs.moonset ? rs.moonset : null
+        };
+      }
+    } catch (_) {}
+    // Synodic fallback (approximate but realistic phase cycle)
+    try {
+      var synodic = 29.530588853;
+      var knownNew = Date.UTC(2000, 0, 6, 18, 14, 0);
+      var days = (date.getTime() - knownNew) / 86400000;
+      var age = ((days % synodic) + synodic) % synodic;
+      var frac2 = age / synodic;
+      var illum = Math.round((1 - Math.cos(2 * Math.PI * frac2)) / 2 * 100);
+      var phaseName = 'New Moon';
+      var emoji = '🌑';
+      if (age < 1.84566) { phaseName = 'New Moon'; emoji = '🌑'; }
+      else if (age < 5.53699) { phaseName = 'Waxing Crescent'; emoji = '🌒'; }
+      else if (age < 9.22831) { phaseName = 'First Quarter'; emoji = '🌓'; }
+      else if (age < 12.91963) { phaseName = 'Waxing Gibbous'; emoji = '🌔'; }
+      else if (age < 16.61096) { phaseName = 'Full Moon'; emoji = '🌕'; }
+      else if (age < 20.30228) { phaseName = 'Waning Gibbous'; emoji = '🌖'; }
+      else if (age < 23.99361) { phaseName = 'Last Quarter'; emoji = '🌗'; }
+      else if (age < 27.68493) { phaseName = 'Waning Crescent'; emoji = '🌘'; }
+      else { phaseName = 'New Moon'; emoji = '🌑'; }
+      return { moonPhase: phaseName, moonIllum: illum, moonEmoji: emoji, moonrise: null, moonset: null };
+    } catch (_) {}
+    return null;
+  }
+
   /** The sky for a selected day — the same canonical math the panel uses. */
   function _skyForOffset(offset) {
     var sky = _readSkyData();
-    if (offset === 0) return sky;
     var date = _widgetDate(offset);
     try {
       var svc = SkyDataService || ((typeof window !== 'undefined') ? window.SkyDataService : null);
       var lat = (typeof sky.lat === 'number') ? sky.lat : 40;
       var lon = (typeof sky.lon === 'number') ? sky.lon : null;
-      var st = (svc && typeof svc.computeSunTimesForDate === 'function')
-        ? svc.computeSunTimesForDate(lat, date, lon) : null;
-      if (st && st.sunrise != null && st.sunset != null) {
-        sky.sunrise = _fmtMins(st.sunrise);
-        sky.sunset = _fmtMins(st.sunset);
-        sky.solarNoon = _fmtMins((st.sunrise + st.sunset) / 2);
-        sky.goldenHour = _fmtMins(st.sunset - 60);
-        var dm = st.sunset - st.sunrise;
-        if (dm < 0) dm += 1440;
-        sky.daylightHrs = Math.floor(dm / 60) + 'h ' + (dm % 60 < 10 ? '0' : '') + (dm % 60) + 'm';
+      if (offset !== 0) {
+        var st = (svc && typeof svc.computeSunTimesForDate === 'function')
+          ? svc.computeSunTimesForDate(lat, date, lon) : null;
+        if (st && st.sunrise != null && st.sunset != null) {
+          sky.sunrise = _fmtMins(st.sunrise);
+          sky.sunset = _fmtMins(st.sunset);
+          sky.solarNoon = _fmtMins((st.sunrise + st.sunset) / 2);
+          sky.goldenHour = _fmtMins(st.sunset - 60);
+          var dm = st.sunset - st.sunrise;
+          if (dm < 0) dm += 1440;
+          sky.daylightHrs = Math.floor(dm / 60) + 'h ' + (dm % 60 < 10 ? '0' : '') + (dm % 60) + 'm';
+        }
       }
-      if (typeof window !== 'undefined' && window.LunarUtils) {
-        var frac = window.LunarUtils.lunarFrac(date.getTime());
-        sky.moonPhase = window.LunarUtils.lunarPhaseName(frac);
-        sky.moonIllum = window.LunarUtils.lunarIllum(frac);
-        sky.moonEmoji = window.LunarUtils.lunarGlyph(frac);
-        var rs = window.LunarUtils.lunarRiseSet(frac);
-        if (rs) { sky.moonrise = rs.moonrise; sky.moonset = rs.moonset; }
+      // Ensure realistic moon phase/illumination/emoji for the selected date.
+      var moon = _skyMoonForDate(date);
+      if (moon) {
+        if (moon.moonPhase) sky.moonPhase = moon.moonPhase;
+        if (typeof moon.moonIllum === 'number') sky.moonIllum = moon.moonIllum;
+        if (moon.moonEmoji) sky.moonEmoji = moon.moonEmoji;
+        // Prefer canonical rise/set from LunarUtils for the date when available;
+        // keep existing values if fallback has none.
+        if (moon.moonrise) sky.moonrise = moon.moonrise;
+        if (moon.moonset) sky.moonset = moon.moonset;
       }
     } catch (_) {}
     return sky;
