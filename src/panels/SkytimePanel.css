@@ -82,7 +82,7 @@
    ═══════════════════════════════════════════════════════════════════ */
 .sky-stat{flex:1;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.06));border-radius:8px;padding:6px;text-align:center;min-width:0}
 .sky-stat .v{font-size:13px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:'Sora',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sky-stat .l{font-size:8px;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;margin-top:1px}
+.sky-stat .l{font-size:8px;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.5px;margin-top:0;margin-bottom:1px}
 .sky-stat .v--sunrise{color:var(--warning, #f59e0b)}
 .sky-stat .v--sunset{color:#f59e0b}
 .sky-stat .v--moon{color:#a78bfa}
