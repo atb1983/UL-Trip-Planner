@@ -7626,12 +7626,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.offline.meteredConfirm': 'Download anyway',
     'designer.offline.meteredCancel': 'Not now',
     'designer.offline.meteredDeferred': 'Map download skipped on cellular data — download it from the Offline & freshness card when on Wi-Fi.',
-    'designer.offline.cacheHintBothSize': 'Will cache forecast and map ({size}) for offline use after you tap CREATE TRIP.',
-    'designer.offline.cacheHintBoth': 'Will cache forecast and map for offline use after you tap CREATE TRIP.',
-    'designer.offline.cacheHintMapSize': 'Will cache map ({size}) for offline use after you tap CREATE TRIP.',
-    'designer.offline.cacheHintMap': 'Will cache map for offline use after you tap CREATE TRIP.',
-    'designer.offline.cacheHintForecast': 'Will cache forecast for offline use after you tap CREATE TRIP.',
-    'designer.offline.cacheHintStale': 'Trip changed since last cache. Caching will refresh offline forecasts and map after you tap CREATE TRIP.',
+    'designer.offline.cacheHintBothSize': 'Forecast & map ({size}) will cache offline after Create trip.',
+    'designer.offline.cacheHintBoth': 'Forecast & map will cache offline after Create trip.',
+    'designer.offline.cacheHintMapSize': 'Map ({size}) will cache offline after Create trip.',
+    'designer.offline.cacheHintMap': 'Map will cache offline after Create trip.',
+    'designer.offline.cacheHintForecast': 'Forecast will cache offline after Create trip.',
+    'designer.offline.cacheHintStale': 'Trip changed — offline forecast & map will refresh after Create trip.',
     // Offline save (offline-app proposal §3.2) — trip saved on-device only
     'designer.save.offline': 'Saved on this device — will upload when you reconnect',
     'designer.save.quota': 'Saved on this device only — not enough storage to queue the upload. Free up space and save again to sync.',
@@ -7645,7 +7645,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.draft.corruptSub': 'Tap Reset to start fresh.',
     // ActiveTripView pending-upload pill (offline-app proposal §3.2)
     'at.outbox.pending': 'Pending upload',
-    'designer.action.nextStepsHint': 'Next step: brief the weather and confirm the forecast',
+    'designer.action.nextStepsHint': 'Next: check weather & forecast',
     'designer.action.updateAndContinue': 'Update and continue',
     // Trip Designer side-panel disclosure: the collapse button's accessible
     // name + tooltip, the expand tab's, and the expand tab's visible label.
@@ -17547,12 +17547,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.offline.meteredConfirm': 'Descargar de todos modos',
     'designer.offline.meteredCancel': 'Ahora no',
     'designer.offline.meteredDeferred': 'Descarga del mapa omitida en datos móviles: descárgalo desde la tarjeta Sin conexión y actualidad cuando tengas Wi-Fi.',
-    'designer.offline.cacheHintBothSize': 'Se guardarán el pronóstico y el mapa ({size}) para usar sin conexión después de pulsar CREAR VIAJE.',
-    'designer.offline.cacheHintBoth': 'Se guardarán el pronóstico y el mapa para usar sin conexión después de pulsar CREAR VIAJE.',
-    'designer.offline.cacheHintMapSize': 'Se guardará el mapa ({size}) para usar sin conexión después de pulsar CREAR VIAJE.',
-    'designer.offline.cacheHintMap': 'Se guardará el mapa para usar sin conexión después de pulsar CREAR VIAJE.',
-    'designer.offline.cacheHintStale': 'El viaje cambió desde la última caché. Al guardar se actualizarán los pronósticos y el mapa sin conexión después de pulsar CREAR VIAJE.',
-    'designer.offline.cacheHintForecast': 'Se guardará el pronóstico para usar sin conexión después de pulsar CREAR VIAJE.',
+    'designer.offline.cacheHintBothSize': 'Pronóstico y mapa ({size}) se guardarán sin conexión tras Crear viaje.',
+    'designer.offline.cacheHintBoth': 'Pronóstico y mapa se guardarán sin conexión tras Crear viaje.',
+    'designer.offline.cacheHintMapSize': 'Mapa ({size}) se guardará sin conexión tras Crear viaje.',
+    'designer.offline.cacheHintMap': 'Mapa se guardará sin conexión tras Crear viaje.',
+    'designer.offline.cacheHintStale': 'El viaje cambió: pronóstico y mapa sin conexión se actualizarán tras Crear viaje.',
+    'designer.offline.cacheHintForecast': 'Pronóstico se guardará sin conexión tras Crear viaje.',
     // Offline save (offline-app proposal §3.2) — trip saved on-device only
     'designer.save.offline': 'Guardado en este dispositivo: se subirá cuando te reconectes',
     'designer.save.quota': 'Guardado solo en este dispositivo: no hay suficiente espacio para encolar la subida. Libera espacio y guarda de nuevo para sincronizar.',
@@ -17566,7 +17566,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.draft.corruptSub': 'Toca Restablecer para empezar de nuevo.',
     // ActiveTripView pending-upload pill (offline-app proposal §3.2)
     'at.outbox.pending': 'Pendiente de subir',
-    'designer.action.nextStepsHint': 'Siguiente paso: revisar el tiempo y confirmar el pronóstico',
+    'designer.action.nextStepsHint': 'Siguiente: revisa clima y pronóstico',
     'designer.action.updateAndContinue': 'Actualizar y continuar',
     // Trip Designer side-panel disclosure (par de claves designer.side.*)
     'designer.side.collapse': 'Contraer barra lateral',

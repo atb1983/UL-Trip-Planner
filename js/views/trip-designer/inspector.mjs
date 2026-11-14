@@ -436,14 +436,8 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
       // churn + DOM mutations when the refresh runs on every form change.
       _tdRenderStickyHint(canvasEl, stickyHint, hint, missingEntries, missingTemplate);
       stickyHint.classList.toggle('ready', allDone && (tdStartingPointChosen || _originSet));
-      // ONE secondary line under the CTA. While the trip is incomplete the hint
-      // has the job (why the button is locked, and which fields are missing);
-      // once it is launchable that job is gone — the ring at 5/5 and the
-      // unlocked green CTA already say "ready" — so the forward-looking caption
-      // takes the slot instead. Two sentences stacked under one button was the
-      // densest part of the bar, and the reader only ever needs one of them.
-      // If CREATE TRIP will kick off background caching, append that fact so
-      // the user knows offline data is still being prepared after deploy.
+      // ONE secondary block under the CTA when ready: clear next step + optional
+      // offline cache note. Kept compact and readable with stroke icons.
       var stickyNext = canvasEl.querySelector('#td-sticky-next');
       var cacheHint = '';
       if (allDone) {
@@ -454,8 +448,17 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
         } catch (_) { cacheHint = ''; }
       }
       if (stickyNext) {
-        var nextBase = tdResolveBadgeText('designer.action.nextStepsHint', 'Next step: brief the weather and confirm the forecast');
-        stickyNext.textContent = cacheHint ? (nextBase + ' ' + cacheHint) : nextBase;
+        var nextBase = tdResolveBadgeText('designer.action.nextStepsHint', 'Next: check weather & forecast');
+        var esc = (typeof tdEsc === 'function') ? tdEsc : function (s) {
+          return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        };
+        var weatherSvg = '<svg class="td-sticky-next-ico ul-ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17.5 19H9a5 5 0 1 1 1.1-9.9A7 7 0 0 1 23 12.5 5.5 5.5 0 0 1 17.5 19z"></path></svg>';
+        var cacheSvg = '<svg class="td-sticky-next-ico ul-ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 21h14"></path></svg>';
+        var html = '<span class="td-sticky-next-line">' + weatherSvg + '<span class="td-sticky-next-text">' + esc(nextBase) + '</span></span>';
+        if (cacheHint) {
+          html += '<span class="td-sticky-next-line td-sticky-next-line--cache">' + cacheSvg + '<span class="td-sticky-next-text">' + esc(cacheHint) + '</span></span>';
+        }
+        stickyNext.innerHTML = html;
         stickyNext.hidden = !allDone;
       }
       stickyHint.hidden = !!allDone;
@@ -2088,22 +2091,26 @@ globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
   }
 
   function fmtActivity() {
-    if (!state.activity) return '';
-    // Custom activity uses the user-typed name as the label (NOT
-    // 'Custom' title-cased). Falls back to a generic label if blank.
+    if (!filled.activity) return '';
     var label;
     if (state.activity === 'custom') {
       var cn = (state.customActivityName || '').trim();
       label = cn || tdResolveBadgeText('designer.what.customActivity', 'Custom activity');
     } else {
-      // Title-case the activity so 'hike' reads as 'Hike' (the underlying
-      // state value matches what MissionPlanner accepts — case doesn't
-      // matter there, so this is purely a presentation detail).
       label = state.activity.charAt(0).toUpperCase() + state.activity.slice(1);
     }
-    return state.intensity
-      ? label + ' · ' + state.intensity.charAt(0).toUpperCase() + state.intensity.slice(1)
-      : label;
+    return label;
+  }
+  function fmtActivityHtml() {
+    if (!filled.activity) return '';
+    var label = fmtActivity();
+    var intKey = (typeof tdIntensityFor === 'function') ? tdIntensityFor(state) : (state && state.intensity);
+    var intLabel = (typeof tdIntensityLabel === 'function') ? tdIntensityLabel(intKey) : (intKey || '');
+    var intIcon = (typeof tdIntensityIconSvg === 'function') ? tdIntensityIconSvg(intKey) : '';
+    var escHtml = (typeof tdEscapeHtml === 'function') ? tdEscapeHtml : function (s) {
+      return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    };
+    return escHtml(label) + (intLabel ? ' <span class="td-sum-sep" aria-hidden="true">·</span> ' + intIcon + '<span class="td-sum-intensity">' + escHtml(intLabel) + '</span>' : '');
   }
   function fmtDuration() {
     if (!filled.durationDays) return '';
@@ -2222,6 +2229,16 @@ globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
     }
     if (field.optional && !text) text = tdResolveBadgeText('designer.insp.summary.optional', 'Optional');
     else if (!text)             text = tdResolveBadgeText('designer.insp.summary.pending',  'Pending');
+    // Activity row — include intensity stroke SVG and spaced label (e.g. "Very High").
+    if (field.key === 'activity' && filled.activity) {
+      el.innerHTML = fmtActivityHtml();
+      continue;
+    }
+    // Activity row — include intensity stroke SVG and spaced label (e.g. "Very High").
+    if (field.key === 'activity' && filled.activity) {
+      el.innerHTML = fmtActivityHtml();
+      continue;
+    }
     // Crew row — show a mini avatar preview of the people coming on the
     // trip instead of raw member ids like "__self__" or "alex,sam".
     // 'solo' is a trip mode (not a member id) so it keeps the text label.
