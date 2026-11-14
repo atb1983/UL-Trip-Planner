@@ -738,39 +738,62 @@
     return '';
   }
 
-  // Table name-cell visual: same resolution chain as the card icon
-  // (photo > subcategory icon > detected emoji > category emoji) but wrapped
-  // in a tinted chip so the table row shows the item's own visual, not a
-  // bare category glyph (user request — the td used to render only the
-  // generic category emoji with no tint or photo).
+  // The item's own visual fields. A closet row reaches this panel from
+  // several writers, and they do not all spell the photo the same way:
+  // `imgUrl` is the local cache's field, `imageUrl` is the sheets/CSV field,
+  // and older payloads used `photoUrl` / `photo`. Reading only `imgUrl` made
+  // an imported item's real image invisible everywhere while the fallback
+  // category glyph filled the tile.
+  function _itemPhoto(item) {
+    if (!item) return '';
+    var raw = item.imgUrl || item.imageUrl || item.photoUrl || item.image || item.photo || '';
+    if (typeof raw !== 'string') return '';
+    raw = raw.trim();
+    return /^https?:\/\//i.test(raw) ? raw : '';
+  }
+
+  // The item's own stored glyph, then the taxonomy's subcategory mark, then
+  // name detection, then the category mark. A stored `emoji`/`icon` is the
+  // user's item — it must outrank a generic subcategory glyph, or a real
+  // "🧸" row displays the same 🛌 as every other sleep item.
+  function _itemGlyph(item) {
+    if (!item) return _catIcon('Other');
+    var own = (typeof item.emoji === 'string' && item.emoji.trim())
+      ? item.emoji.trim()
+      : (typeof item.icon === 'string' && item.icon.trim() ? item.icon.trim() : '');
+    // Stored icons are text glyphs. Refuse markup here rather than treating a
+    // user/imported value as trusted HTML; trusted SVG comes from _catIcon.
+    if (own && own.indexOf('<') === -1) return _esc(own);
+    var detected = (window.globalGetGearIcon ? window.globalGetGearIcon(item.name || '', item.category) : '');
+    return _subCatIcon(item) || (detected ? _esc(detected) : '') || _catIcon(item.category);
+  }
+
+  // Table name-cell visual: the item's own picture/glyph in a tinted chip, so
+  // the row shows the stored item rather than a generic category mark (user
+  // request — the td used to render only the category emoji).
   function _tdNameVisual(item) {
-    var img = (typeof item.imgUrl === 'string' && /^https?:\/\//i.test(item.imgUrl)) ? item.imgUrl : '';
+    var img = _itemPhoto(item);
     if (img) {
       // Single-quoted src so _escUrl's quote/backslash escaping applies
       // (mirrors _cardVisual's XSS-safe img contract, AGENTS.md §3.6).
-      return '<button type="button" class="gc-td-name-ico gc-td-name-ico--img gc-td-name-visual" data-gc-img="' + _esc(item.imgUrl) + '" data-gc-img-name="' + _esc(item.name || item.displayName || '') + '" title="' + _esc(_t('panel.gearCloset.viewImage', 'View image')) + '" aria-label="' + _esc(_t('panel.gearCloset.viewImageOf', 'View image of {name}').replace(/\{name\}/g, item.name || item.displayName || _t('panel.gearCloset.item', 'item'))) + '"><img class="gc-td-name-img" src=\'' + _escUrl(img) + '\' alt="" loading="lazy" /></button>';
+      return '<button type="button" class="gc-td-name-ico gc-td-name-ico--img gc-td-name-visual" data-gc-img="' + _esc(img) + '" data-gc-img-name="' + _esc(item.name || item.displayName || '') + '" title="' + _esc(_t('panel.gearCloset.viewImage', 'View image')) + '" aria-label="' + _esc(_t('panel.gearCloset.viewImageOf', 'View image of {name}').replace(/\{name\}/g, item.name || item.displayName || _t('panel.gearCloset.item', 'item'))) + '"><img class="gc-td-name-img" src=\'' + _escUrl(img) + '\' alt="" loading="lazy" /></button>';
     }
-    var glyph = _subCatIcon(item)
-      || (window.globalGetGearIcon ? window.globalGetGearIcon(item.name || '', item.category) : '')
-      || _catIcon(item.category);
-    return '<span class="gc-td-name-ico" aria-hidden="true">' + glyph + '</span>';
+    return '<span class="gc-td-name-ico" aria-hidden="true">' + _itemGlyph(item) + '</span>';
   }
 
-  // Card icon visual: prefer the item's real photo (http(s) imgUrl), else
-  // the canonical subcategory icon, else the detected element emoji, else the
-  // category emoji. Returns the full inner-HTML for .gc-card-ico-wrap. Mirrors
-  // the detail hero resolution (user request — image > subcategory > emoji).
+  // Card icon visual: prefer the item's real photo, else its own stored
+  // glyph, else the canonical subcategory icon, else the detected element
+  // emoji, else the category emoji. Returns the full inner-HTML for
+  // .gc-card-ico-wrap.
   function _cardVisual(item) {
-    var img = (typeof item.imgUrl === 'string' && /^https?:\/\//i.test(item.imgUrl)) ? item.imgUrl : '';
+    var img = _itemPhoto(item);
     if (img) {
       // Single-quoted src so _escUrl's quote/backslash escaping applies
       // (it escapes ' and \\ but NOT " — double-quoting here would let a
       // crafted http(s) URL inject an onerror handler, AGENTS.md §3.6).
       return '<img class="gc-card-ico-img" src=\'' + _escUrl(img) + '\' alt="" loading="lazy" />';
     }
-    return _subCatIcon(item)
-      || (window.globalGetGearIcon ? window.globalGetGearIcon(item.name || '', item.category) : '')
-      || _catIcon(item.category);
+    return _itemGlyph(item);
   }
 
   /* ── Visual view (photo-first browse cards) ───────────────────────
@@ -811,17 +834,14 @@
     var name = _esc(item.name || item.displayName || 'Item');
     var sub = _esc(_subLabel(item));
     var brand = _esc(item.brand || '');
-    var img = (typeof item.imgUrl === 'string' && /^https?:\/\//i.test(item.imgUrl)) ? item.imgUrl : '';
+    var img = _itemPhoto(item);
     var photo;
     if (img) {
       // Single-quoted src so _escUrl's quote/backslash escaping applies
       // (mirrors _cardVisual's XSS-safe img contract, AGENTS.md §3.6).
       photo = '<img class="vis-photo-img" src=\'' + _escUrl(img) + '\' alt="" loading="lazy" />';
     } else {
-      var glyph = _subCatIcon(item)
-        || (window.globalGetGearIcon ? window.globalGetGearIcon(item.name || '', item.category) : '')
-        || _catIcon(item.category);
-      photo = '<span class="vis-fallback-emoji" aria-hidden="true">' + glyph + '</span>';
+      photo = '<span class="vis-fallback-emoji" aria-hidden="true">' + _itemGlyph(item) + '</span>';
     }
     return '<div class="vis-card" data-idx="' + idx + '" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-temp="' + _esc(item.bestForTemp || 'any') + '" data-type="' + t.label + '" data-weight-class="' + (t.cls === 'worn' ? 'worn' : (t.cls === 'cons' ? 'consumable' : 'carry')) + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
       + '<div class="vis-photo' + (img ? '' : ' vis-photo--fallback') + '"' + (img ? '' : ' style="background:' + _catGradient(item.category) + '"') + '>'
@@ -2329,7 +2349,13 @@
       var it = list[i] || {};
       out.push(String(it.id == null ? it.name : it.id) + '|' + (it.weight == null ? '' : it.weight)
         + '|' + (it.bestForActivity == null ? '' : it.bestForActivity)
-        + '|' + (it.category == null ? '' : it.category) + '|' + (it.name == null ? '' : it.name));
+        + '|' + (it.category == null ? '' : it.category) + '|' + (it.name == null ? '' : it.name)
+        // Visual fields are part of the paint: a server resolve can add the
+        // photo/emoji while every scalar above is unchanged, and the panel
+        // must repaint then rather than keep the generic fallback.
+        + '|' + (it.subcategory == null ? '' : (Array.isArray(it.subcategory) ? it.subcategory.join(';') : it.subcategory))
+        + '|' + (it.imgUrl || it.imageUrl || it.photoUrl || it.image || it.photo || '')
+        + '|' + (it.emoji || it.icon || ''));
     }
     return out.join(';');
   }
@@ -5306,10 +5332,10 @@
     // brand exists (same no-empty-cards rule as Link/Photo).
     var brandStr = item.brand ? String(item.brand) : '';
     var catName = item.category || 'Other';
-    // No-photo hero icon: the canonical subcategory icon wins, then the
-    // detected element emoji, then the category emoji (user request — the
-    // subcategory is the richer visual signal than a bare category).
-    var iconHtml = _subCatIcon(item) || (window.globalGetGearIcon ? window.globalGetGearIcon(item.name || '', item.category) : _catIcon(item.category));
+    // No-photo hero icon: the item's own stored glyph wins, then the
+    // canonical subcategory icon, then the detected element emoji, then the
+    // category emoji.
+    var iconHtml = _itemGlyph(item);
     var formattedWeight = itemW >= 1000
       ? (itemW / 1000).toFixed(1) + ' <span style="color:var(--text-tertiary,#64748b);font-weight:400;">kg</span>'
       : Math.round(itemW) + ' <span style="color:var(--text-tertiary,#64748b);font-weight:400;">g</span>';
@@ -5318,7 +5344,8 @@
     // Product link: only http(s) URLs are rendered (never javascript:/data:)
     // and the href/text are escaped (AGENTS.md §3.6).
     var urlVal = (typeof item.url === 'string' && /^https?:\/\//i.test(item.url)) ? item.url : '';
-    var hasImg = typeof item.imgUrl === 'string' && /^https?:\/\//i.test(item.imgUrl);
+    var itemImg = _itemPhoto(item);
+    var hasImg = !!itemImg;
     // Best-for-temp / activity — same pill vocabulary as the dialog. The
     // values are multi-select (';'-joined), so each selected range renders
     // its own badge chip (same chips the dialog shows when it opens). 'any'
@@ -5384,11 +5411,11 @@
     var badgeHtml = badgeChips ? '<div class="sp-detail-badges" role="list" aria-label="' + _esc(_t('panel.gearCloset.bestForBadges', 'Best for temperature and activity')) + '">' + badgeChips + '</div>' : '';
 
     var heroHtml = hasImg
-      ? '<div class="sp-detail-media" style="background-image:url(\'' + _escUrl(item.imgUrl) + '\')">'
+      ? '<div class="sp-detail-media" style="background-image:url(\'' + _escUrl(itemImg) + '\')">'
         + '<div class="sp-detail-media-overlay">'
         + '<div class="sp-detail-hero-name sp-detail-media-name">' + itemName + '</div>'
         + badgeHtml
-        + '<button type="button" class="sp-detail-media-zoom-btn" data-gc-detail="image" data-gc-img="' + _esc(item.imgUrl) + '" data-gc-img-name="' + _esc(item.name || item.displayName || '') + '" title="' + _esc(_t('panel.gearCloset.viewFullImage', 'View image')) + '"><span aria-hidden="true">' + _gcSearchSvg + '</span> ' + _esc(_t('panel.gearCloset.viewImage', 'View image')) + '</button>'
+        + '<button type="button" class="sp-detail-media-zoom-btn" data-gc-detail="image" data-gc-img="' + _esc(itemImg) + '" data-gc-img-name="' + _esc(item.name || item.displayName || '') + '" title="' + _esc(_t('panel.gearCloset.viewFullImage', 'View image')) + '"><span aria-hidden="true">' + _gcSearchSvg + '</span> ' + _esc(_t('panel.gearCloset.viewImage', 'View image')) + '</button>'
         + '</div>'
         + '</div>'
       : '<div class="sp-detail-hero-visual">'
