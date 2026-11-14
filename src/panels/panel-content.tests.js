@@ -15407,6 +15407,10 @@ async function runTests() {
       'the storm kit line names the Pack Liner role instead of the raw `liner` token');
     t.assert(!/\bliner\b/.test(stormKitLine.replace(/Pack Liner/g, '')),
       'and the line never prints the token itself');
+    t.assert(storm._innerHTML.indexOf('data-gop-role="liner"') !== -1,
+      'the storm Backpack checklist renders its Pack Liner role');
+    t.assert(storm._innerHTML.indexOf('data-gop-role="cover"') !== -1,
+      'and its Waterproof Cover role');
 
     // 2b. The matrix row tooltip lists the trip's roles as LABELS.
     const cloth = mountGop('Clothing', 7);
