@@ -25,6 +25,147 @@ function _formatBytes(bytes) {
   return (bytes / 1048576).toFixed(2) + ' MB';
 }
 
+function _netCfgText(key, fallback, vars) {
+  var text = fallback;
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      var translated = window.globalT(key);
+      if (translated && translated !== key) text = translated;
+    }
+  } catch (_) { /* best-effort */ }
+  if (vars) {
+    Object.keys(vars).forEach(function (name) {
+      text = String(text).split('{' + name + '}').join(String(vars[name]));
+    });
+  }
+  return text;
+}
+
+function _netCfgEsc(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function _netCfgSyncError(raw) {
+  var err = raw && (raw.lastError || raw.error);
+  if (err && typeof err === 'object') err = err.message || err.code || '';
+  return String(err == null ? '' : err).trim();
+}
+
+function _netCfgSyncWhen(value) {
+  if (!value) return '';
+  try {
+    var d = new Date(value);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleString();
+  } catch (_) { return ''; }
+}
+
+function _netCfgSyncRowHtml(record) {
+  var rec = record || {};
+  var type = rec.type ? String(rec.type) : _netCfgText('shell.network.syncUnknown', 'Unknown change');
+  var status = rec.source === 'outbox'
+    ? _netCfgText('shell.network.syncRetrying', 'Retry pending')
+    : _netCfgText('shell.network.syncFailed', 'Failed');
+  var attempts = Math.max(0, Number(rec.attempts) || 0);
+  var when = _netCfgSyncWhen(rec.at);
+  var error = _netCfgSyncError(rec);
+  var attemptsLabel = _netCfgText('shell.network.syncAttemptsLabel', 'Attempts');
+  return '<li class="net-cfg-sync-row" data-net-sync-source="' + _netCfgEsc(rec.source || '') + '">'
+    + '<div class="net-cfg-sync-row-head">'
+    +   '<span class="net-cfg-sync-kind">' + _netCfgEsc(type) + '</span>'
+    +   '<span class="net-cfg-sync-status">' + _netCfgEsc(status) + '</span>'
+    + '</div>'
+    + '<div class="net-cfg-sync-meta">'
+    +   (when ? '<span>' + _netCfgEsc(when) + '</span>' : '')
+    +   '<span>' + _netCfgEsc(attemptsLabel) + ' ' + attempts + '</span>'
+    + '</div>'
+    + '<div class="net-cfg-sync-error">' + _netCfgEsc(error || _netCfgText('shell.network.syncErrorFallback', 'No error details recorded')) + '</div>'
+    + '</li>';
+}
+
+function _netCfgSyncListHtml(records) {
+  if (!records || !records.length) {
+    return '<li class="net-cfg-sync-empty">' + _netCfgEsc(_netCfgText('shell.network.syncEmpty', 'No failed syncs — queued work retries automatically.')) + '</li>';
+  }
+  return records.map(_netCfgSyncRowHtml).join('');
+}
+
+function _netCfgSyncFocus(scope) {
+  var heading = scope && scope.querySelector ? scope.querySelector('[data-net-sync-heading]') : null;
+  if (!heading) return;
+  try { heading.focus({ preventScroll: true }); } catch (_) { try { heading.focus(); } catch (__) {} }
+  try {
+    if (typeof heading.scrollIntoView === 'function') {
+      var reduce = false;
+      try {
+        reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      } catch (_) { /* best-effort */ }
+      heading.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+    }
+  } catch (_) { /* best-effort */ }
+}
+
+/**
+ * Read BOTH queues that feed the popover's failed count: the mutation queue's
+ * abandoned records and the trip outbox's items that have already failed a
+ * replay. Payloads are deliberately NOT rendered — the log shows the type,
+ * attempt count, timestamp and error only.
+ */
+function _networkConfigPaintSync(scope, focus) {
+  var summaryEl = scope && scope.querySelector ? scope.querySelector('[data-net-sync-summary]') : null;
+  var listEl = scope && scope.querySelector ? scope.querySelector('[data-net-sync-list]') : null;
+  if (!summaryEl || !listEl) return Promise.resolve();
+
+  var queueFailed = [];
+  var queuePending = 0;
+  try {
+    var q = window.OfflineQueueService;
+    queueFailed = (q && typeof q.getFailed === 'function') ? (q.getFailed() || []) : [];
+    queuePending = (q && typeof q.getPendingCount === 'function') ? (q.getPendingCount() || 0) : 0;
+  } catch (_) { queueFailed = []; queuePending = 0; }
+
+  var outboxPending = (window.OfflineOutbox && typeof window.OfflineOutbox.pending === 'function')
+    ? window.OfflineOutbox.pending().catch(function () { return []; })
+    : Promise.resolve([]);
+
+  return outboxPending.then(function (outboxItems) {
+    outboxItems = Array.isArray(outboxItems) ? outboxItems : [];
+    var outboxFailed = outboxItems.filter(function (item) { return item && (Number(item.attempts) || 0) > 0; });
+    var records = [];
+    queueFailed.forEach(function (item) {
+      records.push({
+        source: 'queue',
+        type: item && item.type,
+        attempts: item && item.attempts,
+        lastError: item && item.lastError,
+        at: item && (item.failedAt || item.updatedAt || item.createdAt),
+      });
+    });
+    outboxFailed.forEach(function (item) {
+      records.push({
+        source: 'outbox',
+        type: item && item.kind,
+        attempts: item && item.attempts,
+        error: item && item.error,
+        at: item && item.createdAt,
+      });
+    });
+    records.sort(function (a, b) { return (Number(b.at) || 0) - (Number(a.at) || 0); });
+
+    var failed = queueFailed.length + outboxFailed.length;
+    var pending = queuePending + outboxItems.length;
+    summaryEl.textContent = _netCfgText('shell.network.syncSummary',
+      '{failed} failed · {pending} queued', { failed: failed, pending: pending });
+    listEl.innerHTML = _netCfgSyncListHtml(records);
+    if (focus === 'sync') _netCfgSyncFocus(scope);
+  }).catch(function () {
+    summaryEl.textContent = _netCfgText('shell.network.syncUnavailable', 'Sync activity unavailable.');
+    listEl.innerHTML = '';
+  });
+}
+
 
 // Inline stroke SVG chrome icons (UI only). Decorative; keep text labels.
 function _netSvg(name, fallback) {
@@ -87,6 +228,11 @@ function _networkConfigBuildBodyHtml() {
     +   '</div>'
     +   '<div class="net-cfg-intro">Gate data fetches to WiFi only, enable data compression, and review bandwidth. Changes apply immediately across the app.</div>'
     +   '<div class="net-cfg-status-row">' + statusChart + '</div>'
+    +   '<div class="net-cfg-sync" data-net-sync-activity>'
+    +     '<div class="net-cfg-breakdown-title" data-net-sync-heading role="heading" aria-level="3" tabindex="-1">' + _netCfgEsc(_netCfgText('shell.network.syncActivity', 'Sync activity')) + '</div>'
+    +     '<div class="net-cfg-sync-summary" data-net-sync-summary role="status" aria-live="polite">…</div>'
+    +     '<ul class="net-cfg-sync-list" data-net-sync-list aria-label="' + _netCfgEsc(_netCfgText('shell.network.syncActivity', 'Sync activity')) + '"></ul>'
+    +   '</div>'
     +   '<div class="net-cfg-row">'
     +     '<button type="button" role="switch" class="pref-switch net-cfg-switch" data-net-mode="offline" aria-checked="' + (isOffline ? 'true' : 'false') + '" aria-label="Flight mode"></button>'
     +     '<div class="net-cfg-body">'
@@ -131,7 +277,7 @@ function _networkConfigBuildBodyHtml() {
     + '</div>';
 }
 
-function networkConfigPanelMount(slotEl) {
+function networkConfigPanelMount(slotEl, props) {
   if (!slotEl) return;
   slotEl.innerHTML = _networkConfigBuildBodyHtml();
 
@@ -190,6 +336,11 @@ function networkConfigPanelMount(slotEl) {
       }
     });
   });
+
+  // The popover's failed-sync row opens this panel with { focus: 'sync' }.
+  // Paint the live queue log after the controls exist, then focus the section
+  // so the tapped diagnostic lands on the thing that was tapped.
+  try { _networkConfigPaintSync(slotEl, props && props.focus); } catch (_) {}
 }
 
 function networkConfigPanelUnmount() { /* no-op */ }

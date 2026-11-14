@@ -1613,8 +1613,26 @@ function _queueSnapshot() {
 function _netSyncText(count) {
   return count ? count + ' pending' : 'Up to date';
 }
+function _netOpenSyncLabel() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      var translated = window.globalT('shell.network.openSyncActivity');
+      if (translated && translated !== 'shell.network.openSyncActivity') return translated;
+    }
+  } catch (_) { /* best-effort */ }
+  return 'View sync activity';
+}
 function _netFailedSyncText(failed) {
-  return failed ? failed + ' failed — retry pending' : '';
+  if (!failed) return '';
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      var translated = window.globalT('shell.network.failedSyncText');
+      if (translated && translated !== 'shell.network.failedSyncText') {
+        return String(translated).split('{n}').join(String(failed));
+      }
+    }
+  } catch (_) { /* best-effort */ }
+  return failed + ' failed — retry pending';
 }
 
 /**
@@ -1654,6 +1672,7 @@ function _netSurfaceHtml() {
   const safeNetErrorLabel = esc(netT('shell.network.lastError', 'Last error'));
   const safeNetSyncLabel = esc(netT('shell.network.sync', 'Pending sync'));
   const safeNetFailedSyncsLabel = esc(netT('shell.network.failedSyncs', 'Failed syncs'));
+  const safeNetOpenSyncLabel = esc(netT('shell.network.openSyncActivity', 'View sync activity'));
   const safeNetModeLabel = esc(netT('shell.network.mode', 'Network mode'));
   const safeNetModeAllLabel = esc(netT('shell.network.modeAll', 'WiFi + Data'));
   const safeNetModeWifiLabel = esc(netT('shell.network.modeWifi', 'WiFi only'));
@@ -1696,7 +1715,13 @@ function _netSurfaceHtml() {
               <dt data-i18n="shell.network.sync">${safeNetSyncLabel}</dt>
               <dd data-net-sync="">${_netSyncText(pendingSync)}</dd>
               <dt data-net-failed-label="" data-i18n="shell.network.failedSyncs" hidden>${safeNetFailedSyncsLabel}</dt>
-              <dd data-net-failed-sync="" hidden></dd>
+              <dd data-net-failed-sync="" hidden>
+                <button type="button" class="footer-net-failed-btn" data-net-failed-open="true"
+                  aria-label="${safeNetOpenSyncLabel}" title="${safeNetOpenSyncLabel}">
+                  <span data-net-failed-text></span>
+                  <span class="footer-net-failed-chevron" aria-hidden="true">›</span>
+                </button>
+              </dd>
             </dl>
             <div class="footer-net-mode">
               <span class="footer-net-mode-label" data-i18n="shell.network.mode">${safeNetModeLabel}</span>
@@ -2746,6 +2771,8 @@ function globalMountFooter(container) {
         syncEl.textContent = _netSyncText(pending);
       }
       const failedSyncEl = pop.querySelector('[data-net-failed-sync]');
+      const failedTextEl = failedSyncEl && failedSyncEl.querySelector('[data-net-failed-text]');
+      const failedBtn = failedSyncEl && failedSyncEl.querySelector('[data-net-failed-open]');
       if (failedSyncEl) {
         // TWO queues feed this row, and only this row is durable across a
         // reload: the trip outbox (IndexedDB, items with attempts) and the
@@ -2767,7 +2794,13 @@ function globalMountFooter(container) {
             queueCount = (q && typeof q.getFailedCount === 'function') ? q.getFailedCount() : 0;
           } catch (_) { queueCount = 0; }
           const failed = outboxCount + queueCount;
-          failedSyncEl.textContent = _netFailedSyncText(failed);
+          const failedText = _netFailedSyncText(failed);
+          if (failedTextEl) failedTextEl.textContent = failedText;
+          if (failedBtn) {
+            const openLabel = _netOpenSyncLabel();
+            failedBtn.setAttribute('aria-label', failedText + ' — ' + openLabel);
+            failedBtn.setAttribute('title', failedText + ' — ' + openLabel);
+          }
           failedSyncEl.hidden = !failed;
           // The row's label was shipped hidden and nothing ever un-hid it, so
           // the count rendered as an unlabelled stray line.
@@ -3367,6 +3400,20 @@ function globalMountFooter(container) {
       _footerClockInterval = setInterval(_refreshFooterClock, 1000);
     } catch (_) { /* best-effort */ }
   };
+  const _openNetworkConfig = function (focus) {
+    try {
+      var insp = window.globalRightInspector;
+      if (insp && typeof insp.mountPanel === 'function') {
+        insp.mountPanel('network-config', focus ? { focus: focus } : undefined);
+      } else if (insp && typeof insp.openSubPanel === 'function') {
+        insp.openSubPanel('network-config', focus
+          ? { title: 'Network settings', props: { focus: focus } }
+          : { title: 'Network settings' });
+      } else if (typeof window.globalOpenPreferencesModal === 'function') {
+        window.globalOpenPreferencesModal('sec-plugins');
+      }
+    } catch (_) { /* best-effort */ }
+  };
   const _bindNetPopoverActions = function (pop) {
     try {
       if (!pop || pop.__netActionsBound) return;
@@ -3374,20 +3421,18 @@ function globalMountFooter(container) {
       pop.addEventListener('click', function (ev) {
         try {
           var t = ev && ev.target;
+          var failed = t && t.closest ? t.closest('[data-net-failed-open]') : null;
+          if (failed) {
+            if (ev) ev.stopPropagation();
+            _closeNetPopover();
+            _openNetworkConfig('sync');
+            return;
+          }
           var cfg = t && t.closest ? t.closest('[data-net-config]') : null;
           if (cfg) {
             if (ev) ev.stopPropagation();
             _closeNetPopover();
-            try {
-              var insp = window.globalRightInspector;
-              if (insp && typeof insp.mountPanel === 'function') {
-                insp.mountPanel('network-config');
-              } else if (insp && typeof insp.openSubPanel === 'function') {
-                insp.openSubPanel('network-config', { title: 'Network settings' });
-              } else if (typeof window.globalOpenPreferencesModal === 'function') {
-                window.globalOpenPreferencesModal('sec-plugins');
-              }
-            } catch (_) { /* best-effort */ }
+            _openNetworkConfig('');
             return;
           }
           var cache = t && t.closest ? t.closest('[data-net-cached]') : null;

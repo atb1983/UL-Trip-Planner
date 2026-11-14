@@ -4320,6 +4320,17 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.network.lastError': 'Last error',
     'shell.network.sync': 'Pending sync',
     'shell.network.failedSyncs': 'Failed syncs',
+    'shell.network.failedSyncText': '{n} failed — retry pending',
+    'shell.network.openSyncActivity': 'View sync activity',
+    'shell.network.syncActivity': 'Sync activity',
+    'shell.network.syncSummary': '{failed} failed · {pending} queued',
+    'shell.network.syncEmpty': 'No failed syncs — queued work retries automatically.',
+    'shell.network.syncUnavailable': 'Sync activity unavailable.',
+    'shell.network.syncAttemptsLabel': 'Attempts',
+    'shell.network.syncFailed': 'Failed',
+    'shell.network.syncRetrying': 'Retry pending',
+    'shell.network.syncErrorFallback': 'No error details recorded',
+    'shell.network.syncUnknown': 'Unknown change',
     // Shell topbar — home-base badge label when the stored home has no real
     // place name (GPS-detected / raw coordinates): show 'My Location' instead
     // of the raw lat/lon pair (user request).
@@ -14639,6 +14650,17 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.network.lastError': 'Último error',
     'shell.network.sync': 'Sincronización pendiente',
     'shell.network.failedSyncs': 'Sincronizaciones fallidas',
+    'shell.network.failedSyncText': '{n} fallidas — reintento pendiente',
+    'shell.network.openSyncActivity': 'Ver actividad de sincronización',
+    'shell.network.syncActivity': 'Actividad de sincronización',
+    'shell.network.syncSummary': '{failed} fallidas · {pending} en cola',
+    'shell.network.syncEmpty': 'No hay sincronizaciones fallidas — el trabajo en cola se reintenta automáticamente.',
+    'shell.network.syncUnavailable': 'Actividad de sincronización no disponible.',
+    'shell.network.syncAttemptsLabel': 'Intentos',
+    'shell.network.syncFailed': 'Fallida',
+    'shell.network.syncRetrying': 'Reintento pendiente',
+    'shell.network.syncErrorFallback': 'No se registraron detalles del error',
+    'shell.network.syncUnknown': 'Cambio desconocido',
     // Shell topbar — home-base badge label when the stored home has no real
     // place name (GPS-detected / raw coordinates): 'Mi ubicación' instead of
     // the raw lat/lon pair.
