@@ -4215,7 +4215,11 @@ function mountTripDialerWidget(slotEl, props) {
       });
     }
     // gear_pack: real unpacked checklist items
-    if (isPluginEnabled('gearManager') && needsAttention > 0 && !isSuggestionDismissed('gear_pack')) {
+    // If the gear pack was explicitly confirmed, treat packing as done for this suggestion
+    // even if some checklist rows remain unticked (user intent: confirmed pack is settled).
+    var _gearPackConfirmedForSug = false;
+    try { _gearPackConfirmedForSug = !!dialerGearConfirmed(); } catch (_) { _gearPackConfirmedForSug = false; }
+    if (isPluginEnabled('gearManager') && needsAttention > 0 && !_gearPackConfirmedForSug && !isSuggestionDismissed('gear_pack')) {
       // NAME what is left, and state progress against the whole list (user
       // report 2026-11: "3 items remaining in checklist" … "we don't know what
       // those 3 items are"). Show packed progress ("0 of 17 items packed") and
