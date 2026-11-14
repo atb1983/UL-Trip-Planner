@@ -1695,6 +1695,17 @@ async function runTests() {
       && (html.indexOf('Moonset') !== -1 || html.indexOf('Puesta lunar') !== -1),
       'cards view renders the day summary strip (Daylight · Golden Hour · Moonrise · Moonset)');
 
+    // The hero is a flex row. If it is not closed before the summary and the
+    // view containers, they become flex items: the copy collapses to one word
+    // per line and the hourly cards sit beside it instead of below it.
+    const heroStart = html.indexOf('class="sky-hero ');
+    const summaryStart = html.indexOf('class="sky-cards-summary"');
+    const heroMarkup = html.slice(heroStart, summaryStart);
+    const heroOpens = (heroMarkup.match(/<div\b/g) || []).length;
+    const heroCloses = (heroMarkup.match(/<\/div>/g) || []).length;
+    t.assert(heroStart !== -1 && summaryStart > heroStart && heroOpens === heroCloses,
+      'the hero closes before the day summary (summary/views are siblings, not flex items)');
+
     // The view picker is a persisted segmented toggle in the hero toolbar,
     // immediately left of Home Base (not buried in a ⋯ menu).
     t.assert(html.indexOf('sky-view-toggle') !== -1
