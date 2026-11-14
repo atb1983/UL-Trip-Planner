@@ -7668,6 +7668,8 @@ function _scanTripTemps(dayArr, draft) {
   // also holds a real item for the same role, the real item is the honest
   // match (see the closet-match ranking in the recommendation gap scan).
   function _isSampleClosetItem(item) {
+    var kit = _gk();
+    if (kit && typeof kit.isSampleItem === 'function') return kit.isSampleItem(item);
     if (!item) return false;
     var tags = item.tags;
     var list = Array.isArray(tags) ? tags : (typeof tags === 'string' ? tags.split(',') : []);
