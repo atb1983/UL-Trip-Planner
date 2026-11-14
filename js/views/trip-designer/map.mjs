@@ -168,11 +168,11 @@ globalThis.tdBuildRouteRow = function tdBuildRouteRow(route) {
         // the two surfaces answer one question about the route's data, so the
         // inline checkmark SVG (which read as "done") is retired here too. The
         // 💾 offline badge that follows it is the other half of that pair.
-        (hasCalc ? '<span class="td-route-status-item is-calc" title="' + tdEscapeHtml(tdResolveBadgeText('designer.route.calcTitle', 'Route calculated')) + '"><span aria-hidden="true">\uD83D\uDCCB</span></span>' : '') +
+        (hasCalc ? '<span class="td-route-status-item is-calc" title="' + tdEscapeHtml(tdResolveBadgeText('designer.route.calcTitle', 'Route calculated')) + '"><span aria-hidden="true">' + ((typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS.svgCopy) || '\uD83D\uDCCB') + '</span></span>' : '') +
         '<span class="td-route-status-item is-cache" title="' + tdEscapeHtml(tdResolveBadgeText('designer.route.cachedTitle', 'Cached offline')) + '" data-i18n-title="designer.route.cachedTitle" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="td-route-status-label" data-i18n="designer.route.cached">' + tdEscapeHtml(tdResolveBadgeText('designer.route.cached', 'Cached')) + '</span></span>' +
         '<span class="td-route-status-item is-partial" title="' + tdEscapeHtml(tdResolveBadgeText('designer.route.partialTitle', 'Partial offline coverage')) + '" data-i18n-title="designer.route.partialTitle" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="td-route-status-label" data-i18n="designer.route.partial">' + tdEscapeHtml(tdResolveBadgeText('designer.route.partial', 'Partial')) + '</span></span>' +
       '</span>' +
-      '<button type="button" class="td-route-row-edit" data-route-id="' + escId + '" aria-label="' + tdEscapeHtml(tdResolveBadgeText('designer.routePicker.editAria', 'Open route in map')) + '" title="' + tdEscapeHtml(tdResolveBadgeText('designer.routePicker.editTitle', 'Edit route on map')) + '">✎</button>' +
+      '<button type="button" class="td-route-row-edit" data-route-id="' + escId + '" aria-label="' + tdEscapeHtml(tdResolveBadgeText('designer.routePicker.editAria', 'Open route in map')) + '" title="' + tdEscapeHtml(tdResolveBadgeText('designer.routePicker.editTitle', 'Edit route on map')) + '"><span aria-hidden="true">' + ((typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS.svgPencil) || '✎') + '</span></button>' +
     '</div>' +
     '<div class="td-route-row-meta">' +
       '<span class="td-route-row-badge">' + meta.label + '</span>' +
