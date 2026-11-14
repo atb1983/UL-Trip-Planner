@@ -7366,6 +7366,28 @@ async function runTests() {
       'no right inspector → false, no subpanel');
   });
 
+  // The head's icon is MARKUP (a taxonomy SVG) and the title is plain text.
+  // The shell escapes the title once and injects the icon as HTML; pre-escaping
+  // either here painted `&lt;svg…` and `&amp;` literally (user report).
+  await tester.group('GearClosetPanel: gear-detail head keeps icon markup and raw title', (t) => {
+    const opened = [];
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '9', name: 'Bag & Co', weight: 300, category: 'Shelter', subcategory: ['Shelter ⛺>Tent'], tags: [] },
+      ],
+      globalRightInspector: {
+        openSubPanel: function (id, opts) { opened.push({ id: id, opts: opts }); },
+      },
+    });
+    gcWin.globalOpenGearItemDetail({ name: 'Bag & Co' });
+    t.assert(opened.length === 1, 'detail opens for the matched item');
+    const opts = opened.length ? opened[0].opts : null;
+    t.assert(opts && opts.title === 'Bag & Co',
+      'title is passed RAW — the shell escapes it exactly once (got ' + (opts && opts.title) + ')');
+    t.assert(opts && String(opts.icon || '').indexOf('&lt;') === -1,
+      'icon is markup, not pre-escaped text (got ' + (opts && opts.icon) + ')');
+  });
+
   // ─── GearClosetPanel: multi-select temp/activity badges ────────────
   // The Add Gear dialog stores bestForTemp / bestForActivity as ';'-joined
   // multi-select strings (GEAR_MULTI_SEP contract). The detail badge row

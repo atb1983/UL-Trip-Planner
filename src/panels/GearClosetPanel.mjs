@@ -4936,7 +4936,10 @@
     var titleEl = overlay.querySelector('.insp-subpanel-title');
     if (titleEl) titleEl.textContent = item.name || item.displayName || 'Gear Item';
     var iconEl = overlay.querySelector('.insp-subpanel-icon');
-    if (iconEl && built.icon) iconEl.textContent = built.icon;
+    // The icon is MARKUP (a subcategory SVG), not text. textContent serialized
+    // it as visible `&lt;svg…` in the head after an edit-save (user report).
+    // `built.icon` is internal, trusted icon markup — never item/user input.
+    if (iconEl && built.icon) iconEl.innerHTML = built.icon;
     // Re-render the pinned footer (it carries the item index, so an edit
     // after open must refresh it with the new payload). The head now
     // holds only the ✕ close button — headerActions is empty by design,
@@ -5527,7 +5530,7 @@
       // Edit + ⋯ bar pins to the bottom through the footer slot (user
       // request: ⋯ moved from the head to the far right of Edit; the head
       // keeps only the ✕ close button).
-      window.globalRightInspector.openSubPanel('gear-detail', { title: _esc(item.name || 'Gear Item'), icon: built.icon, headerActions: built.headerActions, footerActions: built.footerActions, props: { html: built.html } });
+      window.globalRightInspector.openSubPanel('gear-detail', { title: item.name || 'Gear Item', icon: built.icon, headerActions: built.headerActions, footerActions: built.footerActions, props: { html: built.html } });
     }
   }
 
