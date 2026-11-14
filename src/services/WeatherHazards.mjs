@@ -238,6 +238,11 @@ export function applyTripWindowRule(hazard, window) {
 
 function _fmtClock(ms) {
   try {
+    if (typeof window !== 'undefined' && window.TimeFormat && typeof window.TimeFormat.formatClock === 'function') {
+      return window.TimeFormat.formatClock(ms);
+    }
+  } catch (_) { /* fallback */ }
+  try {
     if (typeof window !== 'undefined' && window.TripTimeAdvisor &&
         typeof window.TripTimeAdvisor.TimeFormat === 'object' &&
         typeof window.TripTimeAdvisor.TimeFormat.formatClock === 'function') {
