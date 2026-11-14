@@ -3322,3 +3322,20 @@
 .sp-detail-media-zoom-btn { display:inline-flex; align-items:center; gap:6px; }
 .sp-detail-weight-type { display:inline-flex; align-items:center; gap:6px; }
 .sp-detail-weight-type .ul-ico-svg { width:14px; height:14px; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   TABLE DENSITY — one meta line per row; small groups read compact
+   ═══════════════════════════════════════════════════════════════════ */
+/* The item name owns the first line; subcategory + the other activities share
+   the second instead of stacking a third. */
+.gc-td-meta{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;margin-top:1px;line-height:1.25}
+.gc-td-meta .gc-td-sub,.gc-td-meta .gc-td-also{display:inline;margin:0}
+.gc-td-meta-sep{font-size:9px;opacity:.45}
+/* Trim the shared row padding a little; separators still read. */
+.gc-table td{padding:8px 12px}
+.gc-table th{padding:9px 12px}
+/* Small groups (<= 4 items, e.g. Accessories) get shorter rows and a smaller
+   chip, so a handful of light items no longer costs the same height as a
+   clothing run. */
+.gc-table-row[data-gc-compact="1"] > td{padding-top:6px;padding-bottom:6px}
+.gc-table-row[data-gc-compact="1"] .gc-td-name-ico{width:26px;height:26px;font-size:15px;border-radius:8px;margin-right:8px}

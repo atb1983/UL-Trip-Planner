@@ -920,7 +920,7 @@
   // Table row markup (extracted for the same Group-by reason as
   // _gcCardHtml). The name cell renders the item's own visual chip
   // (photo > subcategory icon > detected emoji > category emoji).
-  function _gcTableRowHtml(item, idx) {
+  function _gcTableRowHtml(item, idx, groupLabel, compact) {
     var w = (typeof item.weight === 'number' && isFinite(item.weight)) ? item.weight : 0;
     var isW = item.isWorn === true || (typeof item.markedAsWeightType === 'number' && item.markedAsWeightType === 1);
     var isC = item.isConsumable === true || (typeof item.markedAsWeightType === 'number' && item.markedAsWeightType === 2);
@@ -928,6 +928,9 @@
     // consumers; the Type COLUMN itself is removed (user request).
     var type = isW ? _t('panel.gearCloset.worn', 'Worn') : (isC ? _t('panel.gearCloset.consumed', 'Consumed') : _t('panel.gearCloset.carry', 'Carry'));
     var sub = _subLabel(item);
+    // The group header already names this level; repeating it under every item
+    // made the Accessories rows read "Accessories · Accessories".
+    if (sub && groupLabel && sub.toLowerCase() === String(groupLabel).toLowerCase()) sub = '';
     var tempCell = _tempCellHtml(item);
     var linkUrl = (typeof item.url === 'string' && /^https?:\/\//i.test(item.url)) ? item.url : '';
     // The activities the grouping does NOT show (each item lives in one group
@@ -936,7 +939,10 @@
     var alsoTxt = alsoActs.length
       ? _t('panel.gearCloset.alsoActivity', 'also {list}').replace('{list}', alsoActs.map(_actLabelFor).join(', '))
       : '';
-    return '<tr class="gc-table-row" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-temp="' + _esc(item.bestForTemp || 'any') + '" data-type="' + type + '" data-weight-class="' + (isW ? 'worn' : (isC ? 'consumable' : 'carry')) + '" data-brand="' + _esc(item.brand || '') + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
+    // The class and `data-cat` stay byte-exact: the panel's search/select
+    // contract and tests pin `class="gc-table-row" data-cat=`. Compactness
+    // rides on a trailing data attribute.
+    return '<tr class="gc-table-row" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-temp="' + _esc(item.bestForTemp || 'any') + '" data-type="' + type + '" data-weight-class="' + (isW ? 'worn' : (isC ? 'consumable' : 'carry')) + '" data-brand="' + _esc(item.brand || '') + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '"' + (compact ? ' data-gc-compact="1"' : '') + '>'
       + '<td><input type="checkbox" class="gc-item-checkbox" data-idx="' + idx + '" /></td>'
       // Name/Brand/Weight: the CELL VALUE itself is the edit control (user
       // choice: no pencil — a dotted underline on hover signals
@@ -952,8 +958,11 @@
       +   _tdNameVisual(item) + ' '
       +   '<button type="button" class="gc-td-inline-edit" data-gc-inline="name" data-idx="' + idx + '" title="' + _t('panel.gearCloset.renameItem', 'Rename item') + '" aria-label="' + _t('panel.gearCloset.renameItemAria', 'Rename') + ' ' + _esc(item.name || item.displayName || 'item') + '">'
       +   '<span class="gc-td-name-inner"><span class="gc-td-name-text">' + _esc(item.name || item.displayName || 'Item') + '</span>'
-      +   (sub ? '<span class="gc-td-sub">' + _esc(sub) + '</span>' : '')
-      +   (alsoTxt ? '<span class="gc-td-also">' + _esc(alsoTxt) + '</span>' : '')
+      +   ((sub || alsoTxt) ? '<span class="gc-td-meta">'
+      +     (sub ? '<span class="gc-td-sub">' + _esc(sub) + '</span>' : '')
+      +     (sub && alsoTxt ? '<span class="gc-td-meta-sep" aria-hidden="true">·</span>' : '')
+      +     (alsoTxt ? '<span class="gc-td-also">' + _esc(alsoTxt) + '</span>' : '')
+      +   '</span>' : '')
       +   '</span></button>'
       +   '</span></td>'
       + '<td class="gc-td-brand"><button type="button" class="gc-td-inline-edit" data-gc-inline="brand" data-idx="' + idx + '" title="' + _t('panel.gearCloset.editBrand', 'Edit brand') + '" aria-label="' + _t('panel.gearCloset.editBrand', 'Edit brand') + '">' + _esc(item.brand || '—') + '</button></td>'
@@ -2769,7 +2778,9 @@
             + _groupAddHtml(grp, _groupAddOpts(grp, depth))
             + _groupToggleHtml(path) + '</span></td></tr>';
         },
-        function (grp, item) { html += _gcTableRowHtml(item, allItems.indexOf(item)); });
+        // Activity groups in the nested walk carry subgroups rather than their
+        // own items array; guard before reading a length off it.
+        function (grp, item) { html += _gcTableRowHtml(item, allItems.indexOf(item), grp.label, !!(grp.items && grp.items.length <= 4)); });
       html += '</tbody></table>' + _gcNoResultsHtml('gc-table-empty') + '</div>';
 
       // Card view (formerly Visual view; photo-first browse — default view).
