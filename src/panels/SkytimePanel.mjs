@@ -336,18 +336,17 @@
       var moonElev = _elevationAt(h, moonriseH, moonsetH, 50);
       var moonPct = Math.max(0, Math.min(100, ((moonElev + 6) / 90) * 100));
 
-      var timeStr = (typeof window !== 'undefined' && window.TripTimeAdvisor && window.TripTimeAdvisor.TimeFormat && typeof window.TripTimeAdvisor.TimeFormat.formatHM === 'function')
-        ? window.TripTimeAdvisor.TimeFormat.formatHM(h, h % 2 === 0 ? 0 : 30)
-        : (h % 12 || 12) + (h % 2 === 0 ? ':00' : ':30') + ' ' + (h < 12 ? 'AM' : 'PM');
+      var _tf = (typeof window !== 'undefined' && window.TimeFormat && typeof window.TimeFormat.formatHM === 'function') ? window.TimeFormat
+        : ((typeof window !== 'undefined' && window.TripTimeAdvisor && window.TripTimeAdvisor.TimeFormat && typeof window.TripTimeAdvisor.TimeFormat.formatHM === 'function') ? window.TripTimeAdvisor.TimeFormat : null);
+      var _hm = (h % 2 === 0 ? 0 : 30);
+      var timeStr = _tf ? _tf.formatHM(h, _hm) : ((h % 12 || 12) + (_hm === 0 ? ':00' : ':30') + ' ' + (h < 12 ? 'AM' : 'PM'));
 
       var period = isNight ? 'night' : (isTwilight ? 'twilight' : 'day');
       var isGoldenHr = (h >= riseH && h < riseH + 0.75) || (h > setH - 0.75 && h <= setH);
       var nowCls = h === nowHourMark ? ' sky-hr-now' : '';
       html += '<div class="sky-hr-card ' + bgClass + (isGoldenHr ? ' sky-hr-golden' : '') + nowCls + '" data-hr-hour="' + h + '" data-hr-sun-elev="' + sunElev + '" data-hr-moon-elev="' + moonElev + '" data-hr-period="' + period + '" data-hr-golden="' + (isGoldenHr ? '1' : '0') + '" role="button" tabindex="0" title="' + timeStr + ' · ' + S.t('panel.sky.tipSun', 'Sun') + ' ' + sunElev + '° · ' + S.t('panel.sky.tipMoon', 'Moon') + ' ' + moonElev + '°' + (isGoldenHr ? ' · ' + S.t('panel.sky.goldenHour', 'Golden hour') : '') + '">';
       // Time label (show on every card)
-      html += '<div class="sky-hr-time">' + (typeof window !== 'undefined' && window.TripTimeAdvisor && window.TripTimeAdvisor.TimeFormat && typeof window.TripTimeAdvisor.TimeFormat.formatHM === 'function'
-        ? window.TripTimeAdvisor.TimeFormat.formatHM(h, h % 2 === 0 ? 0 : 30)
-        : (h % 12 || 12) + ':' + (h % 2 === 0 ? '00' : '30') + ' ' + (h < 12 ? 'AM' : 'PM')) + '</div>';
+      html += '<div class="sky-hr-time">' + timeStr + '</div>';
       // Sun indicator
       html += '<div class="sky-hr-body">';
       if (isDay || isTwilight) {
@@ -396,9 +395,9 @@
       if (moonsetH < moonriseH) moonsetH += 24;
       var moonElev = _elevationAt(h, moonriseH, moonsetH, 50);
 
-      var timeStr = (typeof window !== 'undefined' && window.TripTimeAdvisor && window.TripTimeAdvisor.TimeFormat && typeof window.TripTimeAdvisor.TimeFormat.formatHM === 'function')
-        ? window.TripTimeAdvisor.TimeFormat.formatHM(h, 0)
-        : (h % 12 || 12) + ':00 ' + (h < 12 ? 'AM' : 'PM');
+      var _tf2 = (typeof window !== 'undefined' && window.TimeFormat && typeof window.TimeFormat.formatHM === 'function') ? window.TimeFormat
+        : ((typeof window !== 'undefined' && window.TripTimeAdvisor && window.TripTimeAdvisor.TimeFormat && typeof window.TripTimeAdvisor.TimeFormat.formatHM === 'function') ? window.TripTimeAdvisor.TimeFormat : null);
+      var timeStr = _tf2 ? _tf2.formatHM(h, 0) : ((h % 12 || 12) + ':00 ' + (h < 12 ? 'AM' : 'PM'));
       var period = isNight ? 'night' : (isTwilight ? 'twilight' : 'day');
       var periodLabel = _stripLeadEmoji(isNight ? S.t('panel.sky.periodNight', 'Night') : (isTwilight ? S.t('panel.sky.periodTwilight', 'Twilight') : S.t('panel.sky.periodDay', 'Day')));
       var periodColor = isNight ? 'var(--sky-twilight, #6366f1)' : (isTwilight ? 'var(--accent-purple, #a78bfa)' : 'var(--warning, #f59e0b)');
@@ -446,9 +445,9 @@
     var sunElev = cardEl.getAttribute('data-hr-sun-elev') || '—';
     var moonElev = cardEl.getAttribute('data-hr-moon-elev') || '—';
     var period = cardEl.getAttribute('data-hr-period') || 'day';
-    var timeStr = (typeof window !== 'undefined' && window.TripTimeAdvisor && window.TripTimeAdvisor.TimeFormat && typeof window.TripTimeAdvisor.TimeFormat.formatHM === 'function')
-      ? window.TripTimeAdvisor.TimeFormat.formatHM(hour, 0)
-      : (hour % 12 || 12) + ':00 ' + (hour < 12 ? 'AM' : 'PM');
+    var _tf3 = (typeof window !== 'undefined' && window.TimeFormat && typeof window.TimeFormat.formatHM === 'function') ? window.TimeFormat
+      : ((typeof window !== 'undefined' && window.TripTimeAdvisor && window.TripTimeAdvisor.TimeFormat && typeof window.TripTimeAdvisor.TimeFormat.formatHM === 'function') ? window.TripTimeAdvisor.TimeFormat : null);
+    var timeStr = _tf3 ? _tf3.formatHM(hour, 0) : ((hour % 12 || 12) + ':00 ' + (hour < 12 ? 'AM' : 'PM'));
     var periodLabelText = _stripLeadEmoji(period === 'night' ? S.t('panel.sky.periodNight', 'Night') : period === 'twilight' ? S.t('panel.sky.periodTwilight', 'Twilight') : S.t('panel.sky.periodDay', 'Day'));
     var periodIcon = period === 'night' ? _skyUiSvg('moon','🌙') : (period === 'twilight' ? _skyUiSvg('sunset','🌆') : _skyUiSvg('sun','☀️'));
     // Determine best-for text
@@ -531,9 +530,9 @@
     var moonElev = cardEl.getAttribute('data-hr-moon-elev') || '—';
     var period = cardEl.getAttribute('data-hr-period') || 'day';
 
-    var timeStr = (typeof window !== 'undefined' && window.TripTimeAdvisor && window.TripTimeAdvisor.TimeFormat && typeof window.TripTimeAdvisor.TimeFormat.formatHM === 'function')
-      ? window.TripTimeAdvisor.TimeFormat.formatHM(hour, 0)
-      : (hour % 12 || 12) + ':00 ' + (hour < 12 ? 'AM' : 'PM');
+    var _tf4 = (typeof window !== 'undefined' && window.TimeFormat && typeof window.TimeFormat.formatHM === 'function') ? window.TimeFormat
+      : ((typeof window !== 'undefined' && window.TripTimeAdvisor && window.TripTimeAdvisor.TimeFormat && typeof window.TripTimeAdvisor.TimeFormat.formatHM === 'function') ? window.TripTimeAdvisor.TimeFormat : null);
+    var timeStr = _tf4 ? _tf4.formatHM(hour, 0) : ((hour % 12 || 12) + ':00 ' + (hour < 12 ? 'AM' : 'PM'));
 
     var periodLabelText = _stripLeadEmoji(period === 'night' ? S.t('panel.sky.periodNight', 'Night') : period === 'twilight' ? S.t('panel.sky.periodTwilight', 'Twilight') : S.t('panel.sky.periodDay', 'Day'));
     var periodDesc = period === 'night' ? S.t('panel.sky.descNight', 'Darkness — ideal for stargazing and night hikes.')
