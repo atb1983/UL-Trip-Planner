@@ -284,6 +284,32 @@ async function runTests() {
     t.assert(!slot._innerHTML.includes('{n}'), 'no raw {n} placeholder leaks into the chip');
   });
 
+  // The activity chip printed TWO icons (user report: "🏃 Hiking 🏔️"): it
+  // hardcoded a runner glyph AND appended the choice's own label, which still
+  // carried its emoji — the strip regex matched only a lone surrogate pair, and
+  // U+1F3D4 is followed by U+FE0F. ONE icon now, and it is the activity's own.
+  await tester.group('the activity chip shows the activity\'s own icon, once', (t) => {
+    const paint = (activity) => {
+      const { sandbox, callbacks } = buildSandbox();
+      const slot = buildSlot();
+      sandbox.window.mountInspirationWidget(slot);
+      callbacks[0]({
+        badge: 'TEST', text: 'An idea', place: { name: 'Yosemite', lat: 37, lon: -119 },
+        activity: activity, time: '2'
+      });
+      return String(slot._innerHTML);
+    };
+    const hiked = paint('Hiking 🏔️');
+    t.assert(hiked.indexOf('<span class="insp-chip">🏔️ Hiking</span>') !== -1,
+      'the hiking chip carries its own glyph once (got '
+        + (hiked.match(/<span class="insp-chip">[^<]*<\/span>/g) || []).join(' ') + ')');
+    t.assert(hiked.indexOf('🏃') === -1, 'and no second, hardcoded runner glyph sits beside it');
+    t.assert(paint('Cycling 🚴').indexOf('<span class="insp-chip">🚴 Cycling</span>') !== -1,
+      'cycling gets its own glyph, not the runner');
+    t.assert(paint('Hike').indexOf('<span class="insp-chip">🏔️ Hiking</span>') !== -1,
+      'a bare activity token resolves to the same label and glyph');
+  });
+
   await tester.group('moon-themed choice gets the night-sky treatment', (t) => {
     const { sandbox, callbacks } = buildSandbox();
     const slot = buildSlot();

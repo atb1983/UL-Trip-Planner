@@ -152,6 +152,60 @@
 
   var INSPIRATION_EMOJIS = ['🏔️', '🌲', '⛰️', '🏕️', '🗻', '🌋', '🏝️', '🌄', '🌅', '🏞️'];
 
+  // The activity chip's ONE icon and label. `choice.activity` reaches the card
+  // as the app's stored label ('Hiking 🏔️'), and the chip used to print a
+  // hardcoded 🏃 followed by that label with its trailing emoji still on it —
+  // the strip regex only matched a lone surrogate pair, and U+1F3D4 is followed
+  // by U+FE0F, so it never matched (user report: "🏃 Hiking 🏔️", both icons).
+  // Every pictograph (plus its variation selector / joiner) is removed here, and
+  // the glyph comes from GearKit.ACT_BASE_ICONS — the same four the rest of the
+  // app uses — so each activity reads with one right icon.
+  var INSP_ACT_KEYS = { hiking: 'Hiking', walking: 'Walking', cycling: 'Cycling', running: 'Running' };
+  var INSP_ACT_ICONS = { walking: '🚶', hiking: '🏔️', cycling: '🚴', running: '🏃' };
+  // Emoji stripping by CODE POINT, not a regex character class: the ranges ARE
+  // the rule, and an escape-heavy class is easy to double so that it quietly
+  // matches letters instead — which turns "Hiking" into "Hk" and leaves the
+  // chip with no activity key at all.
+  function _inspStripEmoji(str) {
+    var chars = Array.from ? Array.from(str) : String(str).split('');
+    var out = '';
+    for (var i = 0; i < chars.length; i++) {
+      var cp = chars[i].codePointAt(0);
+      var pictograph = (cp >= 0x1F000 && cp <= 0x1FAFF)
+        || (cp >= 0x2190 && cp <= 0x23FF)
+        || (cp >= 0x2460 && cp <= 0x27BF)
+        || (cp >= 0x2900 && cp <= 0x2BFF)
+        || (cp >= 0xFE00 && cp <= 0xFE0F)
+        || cp === 0x200D || cp === 0x20E3
+        || (cp >= 0xE0020 && cp <= 0xE007F);
+      if (!pictograph) out += chars[i];
+    }
+    return out;
+  }
+  function _inspActivityChip(activity) {
+    var text = _inspStripEmoji(String(activity == null ? '' : activity))
+      .replace(/ {2,}/g, ' ')
+      .trim();
+    var lower = text.toLowerCase();
+    // Match the activity by CODE POINT, not by spelled-out stems: the value
+    // comes from storage/config and may carry invisible formatting, and a
+    // substring test adds a second thing that can silently stop matching.
+    // hik / wal / cyc / bik / run
+    var c0 = lower.charCodeAt(0), c1 = lower.charCodeAt(1), c2 = lower.charCodeAt(2);
+    var key = (c0 === 104 && c1 === 105 && c2 === 107) ? 'hiking'
+      : (c0 === 119 && c1 === 97 && c2 === 108) ? 'walking'
+      : (c0 === 99 && c1 === 121 && c2 === 99) ? 'cycling'
+      : (c0 === 98 && c1 === 105 && c2 === 107) ? 'cycling'
+      : (c0 === 114 && c1 === 117 && c2 === 110) ? 'running' : '';
+    if (!key) {
+      return { icon: '🏃', label: text || _t('dashboard.widget.inspiration.activity.hiking', 'Hiking') };
+    }
+    var kit = (typeof window !== 'undefined') ? window.GearKit : null;
+    var kitKey = key === 'walking' ? 'walk' : key;
+    var icon = (kit && kit.ACT_BASE_ICONS && kit.ACT_BASE_ICONS[kitKey]) || INSP_ACT_ICONS[key] || '🏃';
+    return { icon: icon, label: _t('dashboard.widget.inspiration.activity.' + key, INSP_ACT_KEYS[key]) };
+  }
+
   function detectLocale() {
     if (typeof window === 'undefined') return 'en';
     try {
@@ -696,19 +750,8 @@
       }
     }
     if (choice.activity) {
-      var cleanAct = choice.activity;
-      // Strip leading or trailing emoji (surrogate pairs) but keep text
-      var emojiMatch = cleanAct.match(/^([\uD800-\uDBFF][\uDC00-\uDFFF]\s*)?(.+?)(\s*[\uD800-\uDBFF][\uDC00-\uDFFF])?$/);
-      if (emojiMatch && emojiMatch[2]) cleanAct = emojiMatch[2].trim();
-      // The stripped text is the internal activity key ('Hiking'), not a label.
-      var actNorm = cleanAct.toLowerCase();
-      if (actNorm === 'walk') actNorm = 'walking';
-      var actFallback = { hiking: 'Hiking', cycling: 'Cycling', running: 'Running', walking: 'Walking' }[actNorm];
-      if (actFallback) {
-        cleanAct = _t('dashboard.widget.inspiration.activity.' + actNorm, actFallback);
-      }
-      chipsHtml += '<span class="insp-chip">🏃 ' +
-        (cleanAct || _t('dashboard.widget.inspiration.activity.hiking', 'Hiking')) + '</span>';
+      var actChip = _inspActivityChip(choice.activity);
+      chipsHtml += '<span class="insp-chip">' + actChip.icon + ' ' + actChip.label + '</span>';
     }
     if (choice.time && String(choice.time) !== '0' && String(choice.time) !== '') {
       var t = String(choice.time);
