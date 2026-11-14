@@ -3577,6 +3577,13 @@ var SUGGEST = {
     // — is a copy/tier question about the severity vocabulary itself, and
     // "never recommend what you own" is the more valuable half to keep intact.
     { name: 'Daypack 20–25 L', icon: '🎒', layer: 'carry', wt: '450 g',  temp: ['any'], act: ['any'], shapes: ['day'] },
+    // Running's own carry answer (user request): a 1 L waist belt, 150 g, any
+    // temperature — the pack a runner can actually wear. It rides the same
+    // `carry` layer as the packs, so the one-pick-per-layer rule still admits
+    // exactly one carry row per trip; the running-only activity scope keeps
+    // hiking/cycling packs untouched. Every SUGGEST entry also seeds the
+    // starter closet, so it lands in the defaults without a second list.
+    { name: 'Running Belt 1 L', icon: '🎽', layer: 'carry', wt: '150 g', temp: ['any'], act: ['running'] },
     { name: 'Backpack 45–65 L', icon: '🎒', layer: 'carry', wt: '1100 g', temp: ['any'], act: ['any'], shapes: ['overnight'] },
     // The pack's waterproofing lives with the pack (user request: the Backpack
     // category owns Pack / Pack Liner / Waterproof Cover). It is HIKING kit
