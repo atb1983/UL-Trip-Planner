@@ -119,18 +119,26 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
   var createHandler = async function () {
     const state = tdGetState();
     if (!tdAllRequiredComplete(state) || _tdCreateBusy) return; // disabled guard
-    // Offline-safety: when offline support is enabled and trip data isn't fully
-    // cached yet, start caching in the background and create the trip now.
-    // Progress is reported via the shared bottom-right pill (Discovery/GearCloset
-    // background progress component), so the deploy CTA stays "CREATE TRIP".
+    // Offline-safety: fulfill the sticky "after you tap CREATE TRIP" promise.
+    // If the hint says caching is pending (or forecasts/map still need caching),
+    // start caching in the background and create the trip now. Progress is
+    // reported via the shared bottom-right pill, so the deploy CTA stays
+    // "CREATE TRIP".
     try {
       var w = (typeof window !== 'undefined') ? window : null;
       var offlineOn = w && typeof w.isOfflineSupportAllowed === 'function' && w.isOfflineSupportAllowed();
-      if (offlineOn && typeof window.tdOfflineCacheSummary === 'function' && typeof window.tdCacheEverything === 'function') {
-        var sum = window.tdOfflineCacheSummary(state, canvasEl) || {};
+      if (offlineOn && typeof window.tdCacheEverything === 'function') {
+        var pendingHint = '';
+        try {
+          if (typeof window.tdGetPendingOfflineCacheHint === 'function') {
+            pendingHint = String(window.tdGetPendingOfflineCacheHint(state, canvasEl) || '');
+          }
+        } catch (_) { pendingHint = ''; }
+        var sum = (typeof window.tdOfflineCacheSummary === 'function') ? (window.tdOfflineCacheSummary(state, canvasEl) || {}) : {};
         var fcNeeded = (sum.forecast && sum.forecast !== 'off' && sum.forecast !== 'saved');
         var mapNeeded = (sum.map && sum.map !== 'off' && sum.map !== 'ready' && sum.map !== 'empty');
-        if ((fcNeeded || mapNeeded) && !tdEditModeActive) {
+        var shouldCache = !tdEditModeActive && (!!pendingHint || fcNeeded || mapNeeded);
+        if (shouldCache) {
           var cacheStartLabel = (typeof tdResolveBadgeText === 'function')
             ? tdResolveBadgeText('designer.offline.cachingBeforeCreate', 'Caching for offline…')
             : 'Caching for offline…';
