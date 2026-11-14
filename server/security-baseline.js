@@ -129,6 +129,10 @@ const CONNECT_HOSTS = [
   'https://server.arcgisonline.com',
   'https://openmeteo.s3.amazonaws.com',
   'https://*.tilecache.rainviewer.com',
+  // Wikipedia thumbnails: WikiService fetches them client-side to inline as
+  // data URLs for offline/cache reuse (connect-src; <img> is covered by
+  // img-src https:). Thumbnails are served from upload/thumb wikimedia hosts.
+  'https://*.wikimedia.org',
 ];
 
 // Scripts loaded cross-origin. Google's script hosts, Mapbox's API and the
