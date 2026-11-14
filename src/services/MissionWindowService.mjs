@@ -95,8 +95,16 @@ export const MissionWindowService = {
     let label;
     if (customStartTs !== null || startIdx === 'custom') {
       const d = new Date(startTs * 1000);
-      label = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }).toUpperCase() +
-              " @ " + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+      let tStr = '';
+      try {
+        const tf = (typeof window !== 'undefined' && window.TimeFormat) ? window.TimeFormat : null;
+        if (tf && typeof tf.formatClock === 'function') tStr = tf.formatClock(d.getTime()) || '';
+      } catch (_) { tStr = ''; }
+      if (!tStr) {
+        try { tStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }); }
+        catch (_) { tStr = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
+      }
+      label = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }).toUpperCase() + " @ " + tStr;
     } else {
       const startOpt = this.START_DATE_OPTIONS[idx] || { label: "FUTURE" };
       label = startOpt.label.toUpperCase();

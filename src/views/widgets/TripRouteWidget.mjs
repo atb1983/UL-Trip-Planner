@@ -313,7 +313,10 @@
         // card listed it per waypoint — the information moves here, not away).
         if (typeof checkins[c].timestamp === 'number') {
           try {
-            times[cid] = new Date(checkins[c].timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            var tf = (typeof window !== 'undefined' && window.TimeFormat) ? window.TimeFormat : null;
+            times[cid] = (tf && typeof tf.formatClock === 'function')
+              ? (tf.formatClock(checkins[c].timestamp) || '')
+              : new Date(checkins[c].timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
           } catch (_) { /* no clock formatting — the tick still shows */ }
         }
       }

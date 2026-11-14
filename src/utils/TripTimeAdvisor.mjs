@@ -37,21 +37,35 @@ var TripTimeAdvisor = (function () {
   }
 
   // ── TimeFormat — single source of truth for app-wide time formatting ──
-  // Reads the footer clock's td_clock_24h preference (absent/'1'/'true' = 24h,
-  // only '0' = 12h AM/PM). All surfaces should route through here instead of
-  // hardcoding a format or using locale-default toLocaleTimeString.
+  // Prefers the global `window.TimeFormat` (src/utils/TimeFormat.mjs) when
+  // available so all surfaces share one implementation and `td_clock_24h` owner.
   var TimeFormat = (function () {
+    function _globalTF() {
+      try {
+        if (typeof window !== 'undefined' && window.TimeFormat) return window.TimeFormat;
+      } catch (_) {}
+      try {
+        if (typeof globalThis !== 'undefined' && globalThis.TimeFormat) return globalThis.TimeFormat;
+      } catch (_) {}
+      return null;
+    }
     var CLOCK_24H_KEY = 'td_clock_24h';
     function is24h() {
+      var tf = _globalTF();
+      if (tf && typeof tf.is24h === 'function') return tf.is24h();
       try {
         if (typeof window === 'undefined' || !window.localStorage) return true;
         return window.localStorage.getItem(CLOCK_24H_KEY) !== '0';
       } catch (_) { return true; }
     }
     function format(mins) {
+      var tf = _globalTF();
+      if (tf && typeof tf.formatMinutes === 'function') return tf.formatMinutes(mins);
       return is24h() ? _fmtTime(mins) : _fmtTime12(mins);
     }
     function formatHM(h, m) {
+      var tf = _globalTF();
+      if (tf && typeof tf.formatHM === 'function') return tf.formatHM(h, m);
       if (is24h()) {
         return String(h % 24).padStart(2, '0') + ':' + String(m).padStart(2, '0');
       }
@@ -59,17 +73,38 @@ var TripTimeAdvisor = (function () {
       var h12 = h % 12; if (h12 === 0) h12 = 12;
       return h12 + ':' + String(m).padStart(2, '0') + ' ' + ampm;
     }
+    function formatHMS(h, m, s) {
+      var tf = _globalTF();
+      if (tf && typeof tf.formatHMS === 'function') return tf.formatHMS(h, m, s);
+      var mm = String(m).padStart(2, '0');
+      var ss = String(s).padStart(2, '0');
+      if (is24h()) return String(h % 24).padStart(2, '0') + ':' + mm + ':' + ss;
+      var ampm = h >= 12 ? 'PM' : 'AM';
+      var h12 = h % 12; if (h12 === 0) h12 = 12;
+      return h12 + ':' + mm + ':' + ss + ' ' + ampm;
+    }
     function formatHours(decimalHr) {
+      var tf = _globalTF();
+      if (tf && typeof tf.formatHours === 'function') return tf.formatHours(decimalHr);
       var h = Math.floor(decimalHr) % 24;
       var m = Math.round((decimalHr - Math.floor(decimalHr)) * 60) % 60;
       return formatHM(h, m);
     }
     function formatClock(ms) {
+      var tf = _globalTF();
+      if (tf && typeof tf.formatClock === 'function') return tf.formatClock(ms);
       if (!ms && ms !== 0) return '';
       var d = new Date(ms);
       return formatHM(d.getHours(), d.getMinutes());
     }
-    return { is24h: is24h, format: format, formatHM: formatHM, formatHours: formatHours, formatClock: formatClock };
+    function formatClockSeconds(ms) {
+      var tf = _globalTF();
+      if (tf && typeof tf.formatClockSeconds === 'function') return tf.formatClockSeconds(ms);
+      if (!ms && ms !== 0) return '';
+      var d = new Date(ms);
+      return formatHMS(d.getHours(), d.getMinutes(), d.getSeconds());
+    }
+    return { is24h: is24h, format: format, formatHM: formatHM, formatHMS: formatHMS, formatHours: formatHours, formatClock: formatClock, formatClockSeconds: formatClockSeconds };
   })();
 
   // ── End TimeFormat ──────────────────────────────────────────────────

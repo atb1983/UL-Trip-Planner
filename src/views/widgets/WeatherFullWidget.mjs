@@ -987,7 +987,13 @@ var headerHtml = window.BaseWidget.header('\uD83C\uDF21\uFE0F', 'Weather Detail'
     var weatherStatusLabel = wx ? 'Current conditions loaded' : 'Weather unavailable — showing available cached data';
     if (weatherStatusUpdated) {
       var weatherStatusMs = typeof weatherStatusUpdated === 'number' ? weatherStatusUpdated : Date.parse(weatherStatusUpdated);
-      if (isFinite(weatherStatusMs)) weatherStatusLabel = 'Updated ' + new Date(weatherStatusMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      if (isFinite(weatherStatusMs)) {
+        var tf = (typeof window !== 'undefined' && window.TimeFormat) ? window.TimeFormat : null;
+        var wTime = (tf && typeof tf.formatClock === 'function')
+          ? (tf.formatClock(weatherStatusMs) || '')
+          : new Date(weatherStatusMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        weatherStatusLabel = 'Updated ' + wTime;
+      }
     }
     var weatherStatusHtml = '<div class="cfw-data-status" data-state="' + (wx ? 'ready' : 'unavailable') + '" role="status" aria-live="polite">' + _esc(weatherStatusLabel) + '</div>';
     var body = '' +

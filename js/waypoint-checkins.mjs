@@ -686,7 +686,12 @@
     if (!rec || typeof rec.startedAt !== 'number' || !isFinite(rec.startedAt)) return null;
     var clock = '';
     try {
-      clock = new Date(rec.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      var tf = (typeof window !== 'undefined' && window.TimeFormat) ? window.TimeFormat : null;
+      if (tf && typeof tf.formatClock === 'function') {
+        clock = tf.formatClock(rec.startedAt) || '';
+      } else {
+        clock = new Date(rec.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      }
     } catch (_) { clock = ''; }
     if (!clock) return null;
     var mins = Math.max(0, Math.round((Date.now() - rec.startedAt) / 60000));

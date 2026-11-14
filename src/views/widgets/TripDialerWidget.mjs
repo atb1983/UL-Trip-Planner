@@ -2690,7 +2690,10 @@ function _pushSkyOpportunities(locale, draft, wData, sugs) {
         if (!isNaN(at.getTime())) {
           var when = '';
           try {
-            when = at.toLocaleTimeString(locale === 'es' ? 'es-ES' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+            var tf = (typeof window !== 'undefined' && window.TimeFormat) ? window.TimeFormat : null;
+            when = (tf && typeof tf.formatClock === 'function')
+              ? (tf.formatClock(at.getTime()) || '')
+              : at.toLocaleTimeString(locale === 'es' ? 'es-ES' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
           } catch (_) { when = ''; }
           sugs.push({
             cls: 'tp-sug-succ tp-tint-teal', icon: _tpI('svgRadio', _tpI('svgSignal', '🛰️')), id: 'tp-sug-starlink',

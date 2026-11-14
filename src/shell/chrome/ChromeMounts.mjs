@@ -439,6 +439,11 @@ function _isDevUser() {
 var CLOCK_24H_KEY = 'td_clock_24h';
 function _clockPrefIs24h() {
   try {
+    if (typeof window !== 'undefined' && window.TimeFormat && typeof window.TimeFormat.is24h === 'function') {
+      return window.TimeFormat.is24h();
+    }
+  } catch (_) { /* fall through */ }
+  try {
     if (typeof window === 'undefined' || !window.localStorage) return true;
     return window.localStorage.getItem(CLOCK_24H_KEY) !== '0';
   } catch (_) { return true; }
@@ -725,6 +730,11 @@ function _formatSunDisplay(raw) {
   var mins = parseInt(m[2], 10);
   if (m[3] && m[3].toUpperCase() === 'PM' && h !== 12) h += 12;
   if (m[3] && m[3].toUpperCase() === 'AM' && h === 12) h = 0;
+  try {
+    if (typeof window !== 'undefined' && window.TimeFormat && typeof window.TimeFormat.formatHM === 'function') {
+      return window.TimeFormat.formatHM(h, mins);
+    }
+  } catch (_) { /* fall through */ }
   try {
     if (typeof window !== 'undefined' && window.TripTimeAdvisor &&
         window.TripTimeAdvisor.TimeFormat &&
@@ -2853,6 +2863,12 @@ function globalMountFooter(container) {
   };
   const _footerClockSet24h = function (use24) {
     try {
+      if (typeof window !== 'undefined' && window.TimeFormat && typeof window.TimeFormat.set24h === 'function') {
+        window.TimeFormat.set24h(use24);
+        return;
+      }
+    } catch (_) { /* fall through */ }
+    try {
       if (typeof window !== 'undefined' && window.localStorage) {
         window.localStorage.setItem(CLOCK_24H_KEY, use24 ? '1' : '0');
       }
@@ -2880,16 +2896,23 @@ function globalMountFooter(container) {
         const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
         day = wd + ', ' + months[d.getMonth()] + ' ' + d.getDate();
       }
-      const h = d.getHours();
-      const mm = String(d.getMinutes()).padStart(2, '0');
-      const ss = String(d.getSeconds()).padStart(2, '0');
       let time;
-      if (_footerClockIs24h()) {
-        time = String(h).padStart(2, '0') + ':' + mm + ':' + ss;
-      } else {
-        const ampm = h >= 12 ? 'PM' : 'AM';
-        const h12 = h % 12 || 12;
-        time = h12 + ':' + mm + ':' + ss + ' ' + ampm;
+      try {
+        if (typeof window !== 'undefined' && window.TimeFormat && typeof window.TimeFormat.formatHMS === 'function') {
+          time = window.TimeFormat.formatHMS(d.getHours(), d.getMinutes(), d.getSeconds());
+        }
+      } catch (_) { /* fall through */ }
+      if (!time) {
+        const h = d.getHours();
+        const mm = String(d.getMinutes()).padStart(2, '0');
+        const ss = String(d.getSeconds()).padStart(2, '0');
+        if (_footerClockIs24h()) {
+          time = String(h).padStart(2, '0') + ':' + mm + ':' + ss;
+        } else {
+          const ampm = h >= 12 ? 'PM' : 'AM';
+          const h12 = h % 12 || 12;
+          time = h12 + ':' + mm + ':' + ss + ' ' + ampm;
+        }
       }
       return { day: day, time: time };
     } catch (_) { return null; }

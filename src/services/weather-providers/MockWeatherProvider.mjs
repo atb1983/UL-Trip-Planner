@@ -51,6 +51,11 @@ export class MockWeatherProvider extends BaseWeatherProvider {
 
     const getTime = (dt) => {
       try {
+        if (typeof window !== 'undefined' && window.TimeFormat && typeof window.TimeFormat.formatClock === 'function') {
+          return window.TimeFormat.formatClock(dt * 1000);
+        }
+      } catch (_) { /* fallback */ }
+      try {
         if (typeof window !== 'undefined' && window.TripTimeAdvisor &&
             typeof window.TripTimeAdvisor.TimeFormat === 'object' &&
             typeof window.TripTimeAdvisor.TimeFormat.formatClock === 'function') {
