@@ -28,7 +28,7 @@
 // (`gearPackDrawnSubjectSet`, published by that list's mount) — so the
 // inspector cannot drift from the card: the projection is the list's input,
 // and the subject is its contents.
-import { _getGearItems, _getPackedState, _packedKeySet, _packedKeyHas, _normGearName, gearPackChecklistProgress, gearPackDrawnSubjectSet, gearPackPackedExtraRows } from '/js/widgets/GearPackCore.mjs';
+import { _getGearItems, _getPackedState, _packedKeySet, _packedKeyHas, _normGearName, _esc, gearPackChecklistProgress, gearPackDrawnSubjectSet, gearPackPackedExtraRows } from '/js/widgets/GearPackCore.mjs';
 
   'use strict';
 
