@@ -2043,6 +2043,27 @@
     if (hide) el.classList.add(GC_COLLAPSED_CLASS);
     else el.classList.remove(GC_COLLAPSED_CLASS);
   }
+  // One fold action, shared by the direct header listener and the slot-level
+  // fallback below so the two paths can never disagree.
+  function _toggleGroupHeader(slotEl, hdr) {
+    if (!hdr) return;
+    var path = hdr.getAttribute('data-gc-path');
+    if (!path) return;
+    var key = _groupKey(path);
+    if (_collapsedGroups[key]) delete _collapsedGroups[key];
+    else _collapsedGroups[key] = true;
+    _applyGroupCollapse(slotEl);
+  }
+  // The "+" (and any future link/field in a header) is a control, not a fold
+  // target. The event may land on a child of that control, so use closest.
+  function _isFoldControlTarget(t) {
+    if (!t) return false;
+    if (t.classList && t.classList.contains('gc-add-in-group')) return true;
+    if (t.closest && t.closest('.gc-add-in-group')) return true;
+    // The caret is a fold target too: it bubbles to the header and folds once.
+    if (t.closest && t.closest('a, input, select, textarea')) return true;
+    return false;
+  }
   function _bindGroupCollapse(slotEl) {
     if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
     // Two single-selector queries, not one comma list: a comma list is real
@@ -2057,17 +2078,24 @@
         if (h._gcCollapseBound) return;
         h._gcCollapseBound = true;
         h.addEventListener('click', function (e) {
-          var t = e && e.target;
-          // The "+" is the one control inside the header that must NOT fold it.
-          if (t && t.classList && t.classList.contains('gc-add-in-group')) return;
-          var path = h.getAttribute('data-gc-path');
-          if (!path) return;
-          var key = _groupKey(path);
-          if (_collapsedGroups[key]) delete _collapsedGroups[key];
-          else _collapsedGroups[key] = true;
-          _applyGroupCollapse(slotEl);
+          if (_isFoldControlTarget(e && e.target)) return;
+          _toggleGroupHeader(slotEl, h);
         });
       })(heads[i]);
+    }
+    // The async gear fetch repaints the closet after mount, which replaces the
+    // header elements and takes their listeners with them. One delegated
+    // listener on the slot survives that (and any later repaint); it only acts
+    // on headers the direct pass has not bound, so a click never folds twice.
+    if (!slotEl._gcFoldDelegated && typeof slotEl.addEventListener === 'function') {
+      slotEl._gcFoldDelegated = true;
+      slotEl.addEventListener('click', function (e) {
+        var t = e && e.target;
+        if (!t || !t.closest || _isFoldControlTarget(t)) return;
+        var hdr = t.closest('.gc-group-row, .gc-group-hdr');
+        if (!hdr || hdr._gcCollapseBound) return;
+        _toggleGroupHeader(slotEl, hdr);
+      });
     }
   }
 

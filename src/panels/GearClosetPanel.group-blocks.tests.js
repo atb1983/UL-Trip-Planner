@@ -73,6 +73,21 @@ test('the header sync counts a block\'s cards instead of the block', () => {
     'a group whose cards all filtered out hides its block with its header');
 });
 
+test('a repainted group header stays tappable through the slot-level fallback', () => {
+  const bind = PANEL.slice(
+    PANEL.indexOf('function _bindGroupCollapse'),
+    PANEL.indexOf('// The "+" pre-fill for a header')
+  );
+  assert.match(bind, /h\.addEventListener\('click'/,
+    'a freshly rendered header is bound directly');
+  assert.match(bind, /slotEl\.addEventListener\('click'/,
+    'the slot keeps a delegated listener that survives a repaint');
+  assert.match(bind, /closest\('\.gc-group-row, \.gc-group-hdr'\)/,
+    'the delegated listener still resolves the table row and the grid header');
+  assert.match(bind, /hdr\._gcCollapseBound\) return/,
+    'only unbound headers use the fallback, so one click never folds twice');
+});
+
 test('the group-aware sorter sorts inside the block and re-appends it under its header', () => {
   const sort = PANEL.slice(
     PANEL.indexOf('function _sortGrouped'),
