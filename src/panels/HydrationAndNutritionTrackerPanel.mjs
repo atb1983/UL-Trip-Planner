@@ -1383,6 +1383,7 @@
     }
     try {
       var lib = M.listLibrary();
+      var draft = _draft();
       var plan = P.deriveMealPlan({
         totalCalories: calories,
         protein: scen && scen.protein,
@@ -1394,6 +1395,8 @@
         chosen: M.getSelection(_tripKey()),
         hotAvailable: sim ? (_simDays > 1) : _hotAvailable(),
         tempKey: sim ? _simTemp : undefined,
+        activity: sim ? _simActivity : (draft && (draft.activity || draft.sport || draft.type)),
+        durationHours: sim ? undefined : (draft && (Number(draft.durationHours) || Number(draft.hours) || Number(draft.totalHours))),
         // The panel IS the library now, so every meal in a slot has to be
         // present: the old cap of five was exactly what forced "My meals" to be
         // a second, longer list of the same meals. Ranking is unchanged — the
@@ -11403,6 +11406,7 @@ function _packOpenHtml() {
         var calories = scen && scen.totalCalories;
         var lib = M.listLibrary();
         var chosen = M.getSelection(key);
+        var draft = _draft();
         var plan;
         try {
           plan = P.deriveMealPlan({
@@ -11413,6 +11417,8 @@ function _packOpenHtml() {
             chosen: chosen,
             hotAvailable: _hotAvailable(),
             tempKey: undefined,
+            activity: draft && (draft.activity || draft.sport || draft.type),
+            durationHours: draft && (Number(draft.durationHours) || Number(draft.hours) || Number(draft.totalHours)),
             limit: Math.max(1, lib.length)
           });
           if (!plan) return 0;

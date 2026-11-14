@@ -115,6 +115,8 @@ export function mealPlanBrief(draft, scenario) {
       // stove question belongs to which IDEAS are offered, not to how much of
       // the day the user's own meals already cover.
       hotAvailable: true,
+      activity: d.activity || d.sport || d.type,
+      durationHours: Number(d.durationHours) || Number(d.hours) || Number(d.totalHours) || (scen && Number(scen.activeHours)),
       limit: Math.max(1, lib.length || 1),
     });
   } catch (_) { return null; }
