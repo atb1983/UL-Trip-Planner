@@ -11,6 +11,7 @@ const path = require('node:path');
 
 (async () => {
   const schemas = await import('./auth.schemas.mjs');
+  const { API_KEY_NAMES } = require('../api-keys-dto');
   const routeSource = fs.readFileSync(path.join(__dirname, 'auth.routes.mjs'), 'utf8');
   const serviceSource = fs.readFileSync(path.join(__dirname, 'auth.service.mjs'), 'utf8');
   const middlewareSource = fs.readFileSync(path.join(__dirname, '..', 'bootstrap', 'middleware.mjs'), 'utf8');
@@ -26,6 +27,24 @@ const path = require('node:path');
   assert.equal(schemas.forgotPasswordSchema.safeParse({ email: 'hiker@example.com' }).success, true);
   assert.equal(schemas.forgotPasswordSchema.safeParse({ email: 'not-an-email' }).success, false);
   assert.equal(schemas.apiKeysSchema.safeParse({ openweather: 'x'.repeat(501) }).success, false);
+
+  // The request schema is only half the contract: the LIVE User model is
+  // registered in server/server.js, and Mongoose silently drops any apiKeys
+  // path its sub-schema does not declare. A provider missing there saved as
+  // success:true with the value discarded (user report: a valid Garmin key
+  // verified but never persisted, while the status DTO kept reporting the
+  // previously saved providers). Pin the live schema against the canonical
+  // provider list so adding a provider to the DTO/schema pair cannot drift.
+  const serverEntrySource = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const liveApiKeysStart = serverEntrySource.indexOf('const apiKeysSchema = new mongoose.Schema({');
+  const liveApiKeysEnd = serverEntrySource.indexOf('}, { _id: false });', liveApiKeysStart);
+  assert.ok(liveApiKeysStart >= 0 && liveApiKeysEnd > liveApiKeysStart,
+    'server/server.js declares the live User apiKeys sub-schema');
+  const liveApiKeysSource = serverEntrySource.slice(liveApiKeysStart, liveApiKeysEnd);
+  for (const provider of API_KEY_NAMES) {
+    assert.match(liveApiKeysSource, new RegExp('\\n\\s*' + provider + ':\\s*String'),
+      `live User apiKeys schema persists "${provider}" (a missing path is silently dropped on save)`);
+  }
   assert.match(routeSource, /router\.get\('\/api-key-status', requireAuth/);
   assert.match(routeSource, /res\.json\(\{ status: buildApiKeyStatusDto\(effectiveApiKeys\) \}\)/);
   const statusRouteSource = routeSource.slice(routeSource.indexOf("router.get('/api-key-status'"), routeSource.indexOf("router.get('/api-keys'"));
