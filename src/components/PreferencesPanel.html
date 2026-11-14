@@ -1208,6 +1208,12 @@
       });
     }
 
+    // The Network popover opens this same sub-panel directly from
+    // ChromeMounts. That opener injects the markup without running this
+    // closure, so the tiles row kept its "Measuring…" placeholder forever.
+    // Expose the one fill seam; the owner still lives here.
+    window.__prefOfflineFillTiles = fillTiles;
+
     // Row click → open the sub-panel (the tile's own switch keeps toggling).
     document.addEventListener('click', function (e) {
       var row = e.target && e.target.closest ? e.target.closest('[data-offline-open-config]') : null;
