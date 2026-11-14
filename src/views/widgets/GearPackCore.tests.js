@@ -1816,6 +1816,17 @@ async function runTests() {
       t.assert(!api._satisfiesLayer({ name: notLiner, category: 'Essentials' }, 'liner', 3, 'Essentials'),
         '"' + notLiner + '" does NOT satisfy the liner layer');
     }
+    // The COVER had the same missing case. The pack plan names a cover row for
+    // wet trips, and the owned item already classifies as `cover`; without a
+    // branch here the coverage scan still reported it missing in Active Trip.
+    for (const spelling of ['Waterproof Pack Cover', 'Pack Cover', 'Rain Cover']) {
+      t.assert(api._satisfiesLayer({ name: spelling, category: 'Backpack' }, 'cover', 3, 'Backpack'),
+        'an owned "' + spelling + '" satisfies the cover layer');
+    }
+    for (const notCover of ['Waterproof Pack Liner', 'Pack Liner', 'Rain Shell']) {
+      t.assert(!api._satisfiesLayer({ name: notCover, category: 'Backpack' }, 'cover', 3, 'Backpack'),
+        '"' + notCover + '" does NOT satisfy the cover layer');
+    }
     // Item 25: a long-sleeve t-shirt and a sun hoody are ACTIVE garments —
     // never insulation, never the accessory fallback; a down parka stays
     // insulation. (This is the layer classifier the pack strip + label use.)
@@ -2073,6 +2084,39 @@ async function runTests() {
       'sub-freezing trip requires headwear (acc)');
     t.assert(cold.some((m) => m.category === 'Sleep'),
       'overnight trip includes Sleep recommendations');
+  });
+
+  await tester.group('_detectMissingMandatory: an owned pack cover answers the waterproofing role', (t) => {
+    const { api, sandbox } = buildCore();
+    const realPlan = sandbox.window.GearKit.strategyPlan;
+    sandbox.window.GearKit.strategyPlan = function (mode, opts) {
+      const plan = realPlan(mode, opts);
+      if (!plan || !plan.categories) return plan;
+      const cat = plan.categories.Backpack || (plan.categories.Backpack = { inShape: true });
+      cat.inShape = true;
+      cat.suggestions = cat.suggestions || [];
+      cat.suggestions.push({ name: 'Waterproof Pack Cover', layer: 'cover', wt: '90 g' });
+      return plan;
+    };
+    const base = [
+      { name: 'Merino Baselayer', category: 'Clothing' },
+      { name: 'Hiking Pants', category: 'Clothing' },
+      { name: 'Trail Shoes', category: 'Clothing' },
+      { name: 'Wool Socks', category: 'Clothing' },
+    ];
+    const wet = { tempHigh: 14, tempLow: 8, rain: 40, precip: '60%' };
+    const draft = { activity: 'hiking' };
+    const withoutCover = api._detectMissingMandatory(base, wet, draft);
+    t.assert(withoutCover.some((r) => r._layer && r._layer.cls === 'cover'),
+      'precondition: the wet plan asks for a cover');
+
+    const withCover = base.concat([{
+      name: 'Waterproof Pack Cover', category: 'Backpack',
+      subcategory: 'Backpack \uD83C\uDF92>Waterproof Cover', weight: 90,
+    }]);
+    const rows = api._detectMissingMandatory(withCover, wet, draft);
+    t.assert(!rows.some((r) => r._layer && r._layer.cls === 'cover'),
+      'an owned cover removes the missing-essentials row');
   });
 
   await tester.group('_detectMissingMandatory: ONE recommendation row per ROLE, across categories', (t) => {
