@@ -1941,6 +1941,11 @@
       // activity.mjs): a preference for the NEXT plan, so it must not cross an
       // account boundary either.
       'td_designer_activity_selection',
+      // the Trip Designer's last-cache signature (owner: js/views/trip-designer/
+      // offline.mjs, mirroring USER_OWNED_KEYS in js/trip-dialed-storage.mjs):
+      // derived per draft, but a leftover entry would accuse the next
+      // account's never-cached trip of being stale.
+      'td_offline_cache_sig',
       // the user's own resupply plan (js/waypoint-checkins.mjs owns the key):
       // which waypoints they tagged as restock points. Wiped here for the same
       // reason as the rest — a leftover tag would key the next account's plan.
