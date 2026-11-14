@@ -65,6 +65,11 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
   // ── Widget chrome: day paging, Curve/Cards toggle, card deck ─────
   var SKY_WCSS = ''
     + '.sky-golden-band{fill:rgba(251,191,36,0.16);}'
+    + '.sky-daylight-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:rgba(251,191,36,0.10);border:1px solid rgba(251,191,36,0.22);color:#fcd34d;font-size:9px;font-weight:800;letter-spacing:.3px;white-space:nowrap}'
+    + '.sky-mini{display:flex;align-items:center;gap:8px}'
+    + '.sky-mini-ico{font-size:16px;line-height:1}'
+    + '.sky-mini-time{font-family:var(--font-display,Sora,sans-serif);font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc)}'
+    + '.sky-mini-arrow{color:var(--text-tertiary,#64748b)}'
     + '.sky-view-cards .sky-widget-bar{margin:5px 0 3px}'
     + '.sky-view-cards .sky-wcards{padding:1px 2px 4px}'
     + '.sky-view-cards .sky-wcard{min-height:76px;padding:4px 3px 3px}'
