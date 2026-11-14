@@ -1700,6 +1700,10 @@ async function runTests() {
       'recorded errors are escaped before entering the log markup');
     t.assert(/\.net-cfg-sync-row/.test(netPanelCssSrc) && /\.net-cfg-sync-error/.test(netPanelCssSrc),
       'the sync activity rows have a dedicated readable log style');
+    const prefPanelSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'components', 'PreferencesPanel.html'), 'utf8');
+    t.assert(/__prefOfflineFillTiles\s*=\s*fillTiles/.test(prefPanelSrc)
+      && /__prefOfflineFillTiles\s*\(/.test(chromeSrc),
+      'the Network popover opener runs the offline-cache tile fill instead of leaving Measuring… stuck');
 
     // Behavioral pin: paint the log from both queue sources, prove the
     // summary/records/error escaping, and prove the sync focus intent lands

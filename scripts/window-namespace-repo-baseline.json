@@ -616,6 +616,7 @@
       "__prefNightBound",
       "__prefNightInit",
       "__prefOfflineBound",
+      "__prefOfflineFillTiles",
       "__prefOfflineInit",
       "__prefSidebarBound",
       "__prefSidebarFlashT",

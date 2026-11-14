@@ -3449,6 +3449,18 @@ function globalMountFooter(container) {
                   icon: '📶',
                   props: { html: html }
                 });
+                // The Preferences row path fills the async tile size after
+                // opening. This direct path must do the same or the row sits
+                // on "Measuring…" forever.
+                if (typeof window.__prefOfflineInit === 'function') {
+                  try { window.__prefOfflineInit(); } catch (_) {}
+                }
+                if (typeof window.globalReapplyI18n === 'function') {
+                  try { window.globalReapplyI18n(); } catch (_) {}
+                }
+                if (typeof window.__prefOfflineFillTiles === 'function') {
+                  try { window.__prefOfflineFillTiles(); } catch (_) {}
+                }
               } else if (typeof window.globalOpenPreferencesModal === 'function') {
                 window.globalOpenPreferencesModal('preferences');
               }
