@@ -3339,3 +3339,13 @@
    clothing run. */
 .gc-table-row[data-gc-compact="1"] > td{padding-top:6px;padding-bottom:6px}
 .gc-table-row[data-gc-compact="1"] .gc-td-name-ico{width:26px;height:26px;font-size:15px;border-radius:8px;margin-right:8px}
+
+/* ═══════════════════════════════════════════════════════════════════
+   GROUP HEADER — the whole band is the fold target
+   ═══════════════════════════════════════════════════════════════════ */
+/* The row (table) and band (grid) both carry the click handler; give them the
+   same tap affordance so the caret is not mistaken for the only control. */
+.gc-group-row td.gc-group-hdr-cell,
+.gc-group-hdr{-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none}
+.gc-group-row td.gc-group-hdr-cell:active{background:rgba(255,255,255,0.09) !important}
+.gc-group-hdr:active{background:rgba(255,255,255,0.09)}
