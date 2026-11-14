@@ -3219,6 +3219,49 @@ function loadMapStylesCss() {
        a phone does not stretch a 250px-tall body across 700px. */
     '@media (max-width:900px){.glm-lay{grid-template-columns:minmax(0,1fr);}' +
       '.glm-lay-fig{width:100%;max-width:520px;margin-inline:auto;}} ' +
+    /* ANATOMY LAYOUT (Gear Optimizer parity): body-zone cards on the left, the
+       thermal base → insulation → shell stack on the right, and the companion's
+       gear in its own card below the person's zones. The cards are flat rows
+       rather than a silhouette, so the view works at any panel width — which is
+       the reason the figure it replaces was capped at a 250px drawing. */
+    '.glm-lay--ana .glm-ana-fig{justify-content:flex-start;gap:10px;padding:12px;} ' +
+    '.glm-lay--ana .glm-ana-zones{display:flex;flex-direction:column;gap:8px;width:100%;} ' +
+    '.glm-ana-zone{width:100%;display:flex;flex-direction:column;align-items:center;gap:6px;' +
+      'padding:9px 10px;border:1px solid var(--glm-line);border-radius:11px;' +
+      'background:linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0.015));} ' +
+    '.glm-ana-zone--head{border-color:rgba(167,139,250,0.34);} ' +
+    '.glm-ana-zone--torso{border-color:rgba(34,211,238,0.32);background:linear-gradient(180deg,rgba(34,211,238,0.07),rgba(34,211,238,0.02));} ' +
+    '.glm-ana-zone--legs{border-color:rgba(96,165,250,0.32);} ' +
+    '.glm-ana-zone--feet{border-color:rgba(16,185,129,0.32);} ' +
+    '.glm-ana-zone--companion{border-color:rgba(52,211,153,0.4);background:linear-gradient(180deg,rgba(52,211,153,0.08),rgba(52,211,153,0.02));margin-top:4px;} ' +
+    '.glm-ana-zone-title{font-size:9.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--glm-mute,#94a3b8);} ' +
+    '.glm-ana-zone-note{margin:0;font-size:10px;font-weight:600;line-height:1.4;color:var(--glm-mute,#94a3b8);text-align:center;} ' +
+    '.glm-ana-grp{display:flex;flex-direction:column;align-items:center;gap:5px;width:100%;min-width:0;} ' +
+    '.glm-ana-grp-label{font-size:8.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--glm-mute,#94a3b8);} ' +
+    '.glm-ana-zone-items{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;width:100%;min-width:0;} ' +
+    '.glm-ana-zone-wt{align-self:flex-end;font-size:9px;font-weight:800;color:var(--glm-fg,#e2e8f0);opacity:.75;} ' +
+    /* Two classes plus the chip's own class: `.glmpack-bodychip` ships later in
+       this sheet at full width, so a scoped override is the only one that wins. */
+    '.glm-lay .glm-ana-chip{flex:0 0 auto;width:auto;min-width:0;max-width:100%;height:44px;' +
+      'align-items:center;justify-content:flex-start;text-align:left;gap:6px;padding:4px 8px;' +
+      'font-size:10px;line-height:1.25;border-radius:9px;} ' +
+    '.glm-lay .glm-ana-chip::after{display:none;} ' +
+    '.glm-ana-stack{display:flex;flex-direction:column;gap:8px;min-width:0;} ' +
+    '.glm-ana-layer-row{display:flex;gap:10px;padding:10px 11px;border:1px solid var(--glm-line);' +
+      'border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,0.055),rgba(255,255,255,0.02));} ' +
+    '.glm-ana-layer-row--base{border-left:3px solid #34d399;} ' +
+    '.glm-ana-layer-row--mid{border-left:3px solid #fbbf24;} ' +
+    '.glm-ana-layer-row--shell{border-left:3px solid #38bdf8;} ' +
+    '.glm-ana-ord{flex:0 0 24px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;' +
+      'font-size:11px;font-weight:800;color:#0b1220;background:linear-gradient(180deg,#c4b5fd,#a78bfa);} ' +
+    '.glm-ana-layer-text{display:flex;flex-direction:column;gap:6px;flex:1 1 auto;min-width:0;} ' +
+    '.glm-ana-layer-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;} ' +
+    '.glm-ana-layer-title{font-size:12.5px;font-weight:800;line-height:1.3;color:var(--glm-fg,#f1f5f9);} ' +
+    '.glm-ana-role{font-size:9px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;} ' +
+    '.glm-ana-layer-row--base .glm-ana-role{color:#34d399;} ' +
+    '.glm-ana-layer-row--mid .glm-ana-role{color:#fbbf24;} ' +
+    '.glm-ana-layer-row--shell .glm-ana-role{color:#38bdf8;} ' +
+    '.glm-ana-empty{margin:0;font-size:11px;color:var(--glm-mute,#94a3b8);} ' +
     '.glm-dot{width:8px;height:8px;border-radius:50%;flex:none;} ' +
     '.glm-bar{display:flex;height:14px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,0.06);} ' +
     '.glm-seg{border:0;padding:0;cursor:pointer;min-width:3px;} ' +
