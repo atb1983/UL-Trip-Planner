@@ -2596,7 +2596,7 @@
         + '<div class="ov-divider"></div>'
         + '<button class="ov-action gc-ov-reco" role="menuitem" title="' + _t('panel.gearCloset.recoTitle', 'Summary of your closet — coverage, gaps, duplicates &amp; things to sell') + '"><span class="ov-ico" aria-hidden="true">' + _gcSvg('svgChart', _gcSvg('svgTarget','')) + '</span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.reco', 'Trip Dialer Recommendations')) + '</span></button>'
         + '<div class="ov-divider"></div>'
-        + '<button class="ov-action gc-ov-import" role="menuitem"><span class="gc-btn-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgImport || '📥') + '</span> ' + _t('panel.gearCloset.importData', 'Import Data').replace(/^📥\s*/, '') + '</button>'
+        + '<button class="ov-action gc-ov-import"' + (_importJobBusy() ? ' disabled aria-disabled="true" aria-busy="true" title="' + _esc(_t('panel.gearCloset.waitImportTitle', 'Waiting for the current import to finish')) + '"' : '') + ' role="menuitem"><span class="gc-btn-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgImport || '📥') + '</span> ' + (_importJobBusy() ? _esc(_t('panel.gearCloset.importing', 'Importing…')) : _t('panel.gearCloset.importData', 'Import Data').replace(/^📥\s*/, '')) + '</button>'
         + '<button class="ov-action gc-ov-export" role="menuitem"><span class="ov-ico" aria-hidden="true">' + _gcSvg('svgExport', _gcSvg('svgShare','')) + '</span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.exportData', 'Export Data')) + '</span></button>' + '</div>'
         + '</div>'
         + '</div>'
@@ -2876,7 +2876,7 @@
       var _job = _readImportJob();
       // `pending`/`queued` are the same wait to the user as `running`: a batch
       // is on its way, so the import buttons must not come back.
-      var _jobBusy = !!(_job && (_job.state === 'running' || _job.state === 'pending' || _job.state === 'queued'));
+      var _jobBusy = _importJobBusy();
       if (_jobBusy) {
         var _jobPct = Math.max(0, Math.min(100, Math.round(Number(_job.percent) || 0)));
         html += '<div class="gc-empty" role="status" aria-live="polite">'
@@ -2908,14 +2908,14 @@
         // (user request). The span is `aria-hidden` — "Add New Item" is the name.
         + '<button type="button" class="btn-can btn-can--primary gc-empty-add"><span class="gc-empty-add-ico" aria-hidden="true">' + (_gcIcons.svgPlus || '＋') + '</span> ' + _t('panel.gearCloset.addNewItem', 'Add New Item').replace(/^➕\s*/, '') + '</button>'
         + '<div class="gc-empty-actions-row">'
-        + '<button type="button" class="btn-can gc-ov-import"><span class="gc-btn-ico" aria-hidden="true">' + (_gcIcons.svgImport || '📥') + '</span> ' + _t('panel.gearCloset.importData', 'Import Data').replace(/^📥\s*/, '') + '</button>'
+        + '<button type="button" class="btn-can gc-ov-import"' + (_importJobBusy() ? ' disabled aria-disabled="true" aria-busy="true"' : '') + '><span class="gc-btn-ico" aria-hidden="true">' + (_gcIcons.svgImport || '📥') + '</span> ' + (_importJobBusy() ? _esc(_t('panel.gearCloset.importing', 'Importing…')) : _t('panel.gearCloset.importData', 'Import Data').replace(/^📥\s*/, '')) + '</button>'
         // EMPTY state offers the DEFAULTS, not the Optimizer (user request: "here
         // instead of Optimizer we could show the load default recommended
         // data"). An Optimizer over zero items has nothing to weigh, while the
         // starter catalog is exactly what an empty closet is missing. The
         // ⚖️ switch keeps its home in the hero above, where items exist and the
         // comparison means something.
-        + '<button type="button" class="btn-can gc-empty-defaults" title="' + _t('panel.gearCloset.loadDefaultsTitle', 'Load the pre-populated gear list into your closet') + '"><span class="gc-btn-ico" aria-hidden="true">' + (_gcIcons.svgSparkle || '🧰') + '</span> ' + _t('panel.gearCloset.loadDefaults', 'Load defaults').replace(/^🧰\s*/, '') + '</button>'
+        + '<button type="button" class="btn-can gc-empty-defaults"' + (_importJobBusy() ? ' disabled aria-disabled="true" aria-busy="true"' : '') + ' title="' + _esc(_importJobBusy() ? _t('panel.gearCloset.waitImportTitle', 'Waiting for the current import to finish') : _t('panel.gearCloset.loadDefaultsTitle', 'Load the pre-populated gear list into your closet')) + '"><span class="gc-btn-ico" aria-hidden="true">' + (_gcIcons.svgSparkle || '🧰') + '</span> ' + (_importJobBusy() ? _esc(_t('panel.gearCloset.importing', 'Importing…')) : _t('panel.gearCloset.loadDefaults', 'Load defaults').replace(/^🧰\s*/, '')) + '</button>'
         + '</div>'
         + '</div></div>';
       }
@@ -3002,6 +3002,12 @@
     } catch (_) { return null; }
   }
 
+  /** Is a batch on its way? pending/queued are the same wait to the user. */
+  function _importJobBusy() {
+    var s = _readImportJob();
+    return !!(s && (s.state === 'running' || s.state === 'pending' || s.state === 'queued'));
+  }
+
   function _writeImportJob(state) {
     try {
       if (!window.localStorage) return;
@@ -3026,6 +3032,45 @@
     } catch (_) { /* the pill still carries it */ }
   }
 
+  function _setCtaLabel(btn, text) {
+    if (!btn) return;
+    var last = btn.lastChild;
+    if (last && last.nodeType === 3) last.nodeValue = ' ' + text;
+    else if (typeof btn.textContent === 'string') btn.textContent = ' ' + text;
+  }
+
+  /** Flip the import/defaults CTAs into (or out of) their waiting state.
+   *  Called on every progress report, on finish/fail, and after mount so a
+   *  stale painted button can never invite a second batch. */
+  function _syncImportCtas(busy) {
+    var slot = (window.GearClosetPanel && window.GearClosetPanel._slotEl) || null;
+    if (!slot || typeof slot.querySelectorAll !== 'function') return;
+    if (typeof busy !== 'boolean') busy = _importJobBusy();
+    var imps = slot.querySelectorAll('.gc-ov-import');
+    for (var i = 0; i < imps.length; i++) {
+      var b = imps[i];
+      if (busy) b.setAttribute('disabled', '');
+      else b.removeAttribute('disabled');
+      b.disabled = busy;
+      b.setAttribute('aria-disabled', busy ? 'true' : 'false');
+      b.setAttribute('aria-busy', busy ? 'true' : 'false');
+      if (busy) b.classList.add('gc-import-wait');
+      else b.classList.remove('gc-import-wait');
+      b.title = busy ? _t('panel.gearCloset.waitImportTitle', 'Waiting for the current import to finish') : '';
+      _setCtaLabel(b, busy ? _t('panel.gearCloset.importing', 'Importing…') : _t('panel.gearCloset.importData', 'Import Data').replace(/^📥\s*/, ''));
+    }
+    var defs = slot.querySelectorAll('.gc-empty-defaults');
+    for (var d = 0; d < defs.length; d++) {
+      var bd = defs[d];
+      if (busy) bd.setAttribute('disabled', '');
+      else bd.removeAttribute('disabled');
+      bd.disabled = busy;
+      bd.setAttribute('aria-disabled', busy ? 'true' : 'false');
+      bd.title = busy ? _t('panel.gearCloset.waitImportTitle', 'Waiting for the current import to finish') : _t('panel.gearCloset.loadDefaultsTitle', 'Load the pre-populated gear list into your closet');
+      _setCtaLabel(bd, busy ? _t('panel.gearCloset.importing', 'Importing…') : _t('panel.gearCloset.loadDefaults', 'Load defaults').replace(/^🧰\s*/, ''));
+    }
+  }
+
   function _reportImportProgress(percent, step) {
     var state = _readImportJob() || {};
     state.state = 'running';
@@ -3038,6 +3083,7 @@
       }
     } catch (_) { /* no pill in a partial host */ }
     _paintImportJobDom(state);
+    _syncImportCtas(true);
   }
 
   var _gearImportJob = {
@@ -3073,12 +3119,14 @@
       } catch (_) {}
       // The closet paints from the server: re-read through the ONE add seam.
       try { _refreshAfterAdd(); } catch (_) {}
+      _syncImportCtas(false);
       // The record is UI state, not a fact worth keeping: drop it once painted.
       setTimeout(function () { _writeImportJob(null); }, 4000);
     },
     /** The batch failed: the pill says why, the closet keeps what it had. */
     fail: function (message) {
       _writeImportJob(null);
+      _syncImportCtas(false);
       try {
         if (window.DiscoveryPanel && typeof window.DiscoveryPanel.hideBackgroundProgress === 'function') {
           window.DiscoveryPanel.hideBackgroundProgress(0);
@@ -3588,6 +3636,7 @@
     // from _collapsedGroups so a re-render keeps what the user folded.
     _bindGroupCollapse(slotEl);
     _applyGroupCollapse(slotEl);
+    _syncImportCtas();
     _restoreFilters(slotEl, _fs);
     _recoApplyFindFilter(slotEl);
     // Quick filters restore with the view, before anything is read as visible.
@@ -3797,6 +3846,14 @@
     }
 
     _onAll('.gc-ov-import', function () {
+      if (_importJobBusy()) {
+        try {
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast(_t('panel.gearCloset.importInProgress', 'An import is already running — the closet refreshes when it finishes.'), 'info');
+          }
+        } catch (_) {}
+        return;
+      }
       var clearFirst = slotEl.querySelector('.gc-ov-clear');
       var importOpts = {
         expectedType: 'gear',
@@ -4090,7 +4147,14 @@
     var emptyDefaultsBtn = slotEl.querySelector('.gc-empty-defaults');
     if (emptyDefaultsBtn) {
       emptyDefaultsBtn.addEventListener('click', function () {
-        if (emptyDefaultsBtn.disabled) return;
+        if (emptyDefaultsBtn.disabled || _importJobBusy()) {
+          try {
+            if (typeof window.globalShowToast === 'function') {
+              window.globalShowToast(_t('panel.gearCloset.importInProgress', 'An import is already running — the closet refreshes when it finishes.'), 'info');
+            }
+          } catch (_) {}
+          return;
+        }
         var openImport = (typeof window !== 'undefined'
           && typeof window.globalOpenOnboardingImportDialog === 'function')
           ? window.globalOpenOnboardingImportDialog : null;

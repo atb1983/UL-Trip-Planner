@@ -3349,3 +3349,21 @@
 .gc-group-hdr{-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none}
 .gc-group-row td.gc-group-hdr-cell:active{background:rgba(255,255,255,0.09) !important}
 .gc-group-hdr:active{background:rgba(255,255,255,0.09)}
+
+/* ═══════════════════════════════════════════════════════════════════
+   IMPORT IN FLIGHT — the CTAs say why they are unavailable
+   ═══════════════════════════════════════════════════════════════════ */
+.ov-popover .ov-action[disabled],
+.gc-empty-actions .btn-can[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.ov-popover .ov-action[disabled]:hover {
+  background: transparent;
+  color: inherit;
+}
+.gc-import-wait .gc-btn-ico { animation: gcImportWait 1.4s ease-in-out infinite; }
+@keyframes gcImportWait { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .gc-import-wait .gc-btn-ico { animation: none; }
+}

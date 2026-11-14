@@ -8420,6 +8420,50 @@ async function runTests() {
     t.assert(fullHtml.indexOf('gc-ov-defaults') === -1, 'empty state has no Load Defaults button');
   });
 
+  // While a background import runs, the import / defaults CTAs must not invite
+  // a second batch: the ⋯ Import Data control says it is waiting (user request).
+  await tester.group('GearClosetPanel: import CTAs wait for the running import', (t) => {
+    const storage = {
+      getItem: (k) => k === 'td_gear_import_job'
+        ? JSON.stringify({ state: 'running', step: 'Importing starter gear…', percent: 40 })
+        : null,
+      setItem: () => {},
+      removeItem: () => {},
+    };
+    const dialogs = [];
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [],
+      localStorage: storage,
+      globalOpenOnboardingImportDialog: (o) => dialogs.push(o),
+    });
+
+    // Empty closet: the progress card replaces the CTAs outright.
+    const emptySlot = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(emptySlot);
+    gcWin.GearClosetPanel.mount(emptySlot);
+    const emptyFull = emptySlot.innerHTML.slice(emptySlot.innerHTML.indexOf('class="sheet-full-only'));
+    t.assert(emptyFull.indexOf('gc-import-progress') !== -1,
+      'an empty closet shows the live progress card');
+    t.assert(emptyFull.indexOf('gc-empty-defaults') === -1 && emptyFull.indexOf('gc-ov-import') === -1,
+      'and offers no Import Data / Load defaults buttons mid-import');
+
+    // Non-empty closet: the ⋯ menu keeps the action visible but waiting.
+    gcWin.cachedGearItems = [{ id: '1', name: 'Tent', weight: 1200, category: 'Shelter' }];
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcWin.GearClosetPanel.mount(slotEl);
+
+    const imp = slotEl.querySelector('.gc-ov-import');
+    t.assert(!!imp, 'the overflow Import Data control still renders');
+    t.assert(imp && imp.hasAttribute('disabled'), 'Import Data is disabled while the import runs');
+    t.assert(imp && imp.getAttribute('aria-busy') === 'true',
+      'and announces aria-busy so assistive tech knows it is waiting');
+    t.assert(imp && /Importing/.test(imp.textContent || ''),
+      'its label says Importing (got ' + (imp && imp.textContent) + ')');
+    if (imp) imp.dispatchEvent({ type: 'click' });
+    t.assert(dialogs.length === 0, 'clicking it does not start a second import');
+  });
+
   // ─── GearClosetPanel switch to Gear Optimizer (user request) ──────
   // The full panel exposes a ⚖️ Optimizer switch: clicking it closes the
   // Gear Closet full panel and mounts the Gear Optimizer full (mountPanel

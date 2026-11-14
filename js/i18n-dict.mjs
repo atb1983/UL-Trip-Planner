@@ -5187,6 +5187,9 @@ const TD_ATTR_BRIDGE_DICT = {
     // Empty-state action: the pre-populated starter closet, instead of an
     // Optimizer with nothing to weigh.
     'panel.gearCloset.loadDefaults': 'Load defaults',
+    'panel.gearCloset.importing': 'Importing…',
+    'panel.gearCloset.importInProgress': 'An import is already running — the closet refreshes when it finishes.',
+    'panel.gearCloset.waitImportTitle': 'Waiting for the current import to finish',
     'panel.gearCloset.loadDefaultsTitle': 'Load the pre-populated gear list into your closet',
     'panel.gearCloset.loadDefaultsDone': '✅ {n} default items loaded',
     'panel.gearCloset.loadDefaultsUnavailable': 'Default data is unavailable right now. Reload and try again.',
@@ -15344,6 +15347,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearCloset.optimizer': '⚖️ Optimizador',
     'panel.gearCloset.optimizerTitle': 'Abrir el optimizador de equipo',
     'panel.gearCloset.loadDefaults': 'Cargar valores por defecto',
+    'panel.gearCloset.importing': 'Importando…',
+    'panel.gearCloset.importInProgress': 'Ya hay una importación en curso: el armario se actualizará cuando termine.',
+    'panel.gearCloset.waitImportTitle': 'Esperando a que termine la importación actual',
     'panel.gearCloset.loadDefaultsTitle': 'Cargar la lista de equipo predefinida en tu armario',
     'panel.gearCloset.loadDefaultsDone': '✅ {n} elementos por defecto cargados',
     'panel.gearCloset.loadDefaultsUnavailable': 'Los datos por defecto no están disponibles ahora mismo. Recarga e inténtalo de nuevo.',
