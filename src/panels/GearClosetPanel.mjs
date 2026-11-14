@@ -2607,7 +2607,7 @@
       // hypothetical trip pack. Toggle header flips aria-expanded + collapsed class;
       // state lives in _gcAnalyticsCollapsed so a re-mount keeps the choice.
       html += '<button type="button" class="gc-analytics-toggle" id="gc-analytics-toggle" aria-expanded="' + (!_gcAnalyticsCollapsed) + '" aria-controls="gc-analytics-body" title="' + _t('panel.gearCloset.analyticsToggle', 'Expand or collapse the packing analytics') + '">'
-        + '<span class="gc-analytics-toggle-title">' + _t('panel.gearCloset.analytics', '📊 Analytics') + '</span>'
+        + '<span class="gc-analytics-toggle-title"><span class="gc-analytics-toggle-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 3v18h18"></path><path d="M7 15l3-3 3 2 4-6"></path></svg></span> ' + _t('panel.gearCloset.analytics', 'Analytics').replace(/^📊\s*/, '') + '</span>'
         + '<span class="gc-analytics-toggle-chev" aria-hidden="true">▾</span>'
         + '</button>'
         + '<div class="gc-analytics' + (_gcAnalyticsCollapsed ? ' gc-analytics--collapsed' : '') + '" id="gc-analytics-body">'
