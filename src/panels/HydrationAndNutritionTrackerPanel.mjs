@@ -5637,7 +5637,7 @@
       // column, so it lines up with the bar's leading edge — one row of label,
       // track, numbers — instead of riding inside the figures at the right end.
       html += '<span class="hnp-coverage-tag">'
-        + _esc(_t('panel.hydrationNutrition.covMeals', 'Meals')) + '</span>' +
+        + _hnpUiIcon('mealBox', '') + _esc(_t('panel.hydrationNutrition.covMeals', 'Meals')) + '</span>' +
         '<div class="hnp-coverage-block' + tone + '" role="img" aria-label="' +
         _esc(_t('panel.hydrationNutrition.coverageAria', '{pct}% of the day\'s calories covered').replace('{pct}', String(rawPct))) + '">' +
         '<span class="hnp-progress-fill" style="--hnp-pct:' + fillPct + '%"></span>' +
@@ -5662,7 +5662,7 @@
       var wpct = Math.round((waterCarried / waterTarget) * 100);
       var wtone = wpct >= 100 ? ' is-full' : (wpct >= 60 ? '' : ' is-low');
       html += '<span class="hnp-coverage-tag hnp-coverage-tag--water">'
-        + _esc(_t('panel.hydrationNutrition.covWater', 'Water')) + '</span>' +
+        + _hnpUiIcon('water', '') + _esc(_t('panel.hydrationNutrition.covWater', 'Water')) + '</span>' +
         '<div class="hnp-coverage-water hnp-coverage-water--' + (wtone.replace(' is-', '')) + '" role="img" aria-label="' +
         _esc(_t('panel.hydrationNutrition.waterCoverageAria', '{pct}% of the recommended water carried').replace('{pct}', String(wpct))) + '">' +
         '<span class="hnp-progress-fill" style="--hnp-pct:' + wpct + '%"></span>' +
