@@ -5311,6 +5311,14 @@ function _scanTripTemps(dayArr, draft) {
     // the phone above: trust the classifier, which already resolves
     // "pack liner" / "liner bag" by name to the `liner` class.
     if (cls === 'liner') return lyr.cls === 'liner';
+    // The COVER is the outside half of the pack waterproofing and has its own
+    // classifier role. Without this branch an owned "Waterproof Pack Cover"
+    // could never satisfy the plan's cover row: the kit block checked
+    // `_satisfiesLayer` for every owned item, got false, and still reported
+    // the cover as missing in Active Trip (user report: "but we do have this
+    // in my closet"). Trust the classifier, which already resolves "pack
+    // cover" / "rain cover" / "waterproof cover" to this role.
+    if (cls === 'cover') return lyr.cls === 'cover';
     if (cls === 'other') return lyr.cls === 'other';
     // Headwear classification is band-aware (see the band param doc above).
     // A sun cap is NOT a warm beanie — see the 'Sun hat does NOT satisfy the
