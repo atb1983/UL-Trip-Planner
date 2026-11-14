@@ -1438,10 +1438,32 @@ function generateSocialShareHtml(draft, lastApiResult) {
   }
   var weight = bpwG > 0 ? (bpwG / 1000).toFixed(2) : '0';
 
-  // Mission score: mirror the AT heuristic (intensity-based + weather
-  // deductions when lastApiResult carries a current observation).
-  var score = intensity === 'low' ? 92 : (intensity === 'high' ? 65 : 78);
-  var c = lastApiResult && lastApiResult.current;
+  // Mission score: the CANONICAL first. This card used to run an
+  // intensity-only heuristic with no canonical call at all, so a trip the
+  // scorer marked unscored (score: null — no captured forecast) still shared a
+  // number: the same fabrication every score surface removed (user rule: "we
+  // cannot say 100 score if we don't have the forecast available"). The
+  // heuristic now runs ONLY for a bundle without the canonical (a pre-boot
+  // share), and a canonical null stays null — the score badge is omitted.
+  var score = null;
+  var canonicalAnswered = false;
+  try {
+    if (typeof window !== 'undefined' && typeof window.atComputeTripScore === 'function') {
+      var _shareDraft = (typeof window.tdEnvScoreDraft === 'function')
+        ? (window.tdEnvScoreDraft(draft) || draft) : draft;
+      var _shareInfo = window.atComputeTripScore(_shareDraft);
+      canonicalAnswered = !!_shareInfo;
+      if (_shareInfo && typeof _shareInfo.score === 'number' && isFinite(_shareInfo.score)) {
+        score = Math.round(_shareInfo.score);
+      }
+    }
+  } catch (_) { canonicalAnswered = false; }
+  if (score == null && !canonicalAnswered) {
+    score = intensity === 'low' ? 92 : (intensity === 'high' ? 65 : 78);
+  }
+  // The weather half belongs to the HEURISTIC only: with a canonical number it
+  // would re-derive a second, weather-only score and overwrite the answer.
+  var c = (!canonicalAnswered && score != null) ? (lastApiResult && lastApiResult.current) : null;
   if (c) {
     var wind = typeof c.wind === 'number' ? c.wind : 0;
     var rain = typeof c.rain === 'number' ? c.rain : 0;
@@ -1462,8 +1484,8 @@ function generateSocialShareHtml(draft, lastApiResult) {
       ? window.clampScore(100 - ded)
       : Math.max(0, Math.min(100, 100 - ded));
   }
-  score = Math.max(0, Math.min(100, score));
-  var scoreColor = _shareScoreColor(score);
+  if (score != null) score = Math.max(0, Math.min(100, score));
+  var scoreColor = score == null ? 'rgba(226,232,240,0.9)' : _shareScoreColor(score);
 
   var tags = [];
   if (activityLabel) tags.push(activityLabel);
@@ -1499,7 +1521,7 @@ function generateSocialShareHtml(draft, lastApiResult) {
     '<div style="height:190px;' + photoStyle + 'position:relative;display:flex;align-items:flex-end;padding:18px 24px;box-sizing:border-box;">' +
       '<div style="position:absolute;top:16px;left:24px;right:24px;display:flex;justify-content:space-between;align-items:center;">' +
         '<span style="font-family:Sora,Inter,sans-serif;font-weight:800;letter-spacing:0.14em;font-size:11px;color:rgba(255,255,255,0.92);text-shadow:0 1px 6px rgba(0,0,0,0.45);">TRIP DIALED</span>' +
-        '<span style="background:rgba(8,12,24,0.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:5px 12px;border-radius:999px;font-size:10px;font-weight:800;border:1px solid rgba(255,255,255,0.20);color:' + scoreColor + ';box-shadow:0 4px 14px rgba(0,0,0,0.35);">&#128737;&#65039; ' + score + '/100</span>' +
+        '<span style="background:rgba(8,12,24,0.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:5px 12px;border-radius:999px;font-size:10px;font-weight:800;border:1px solid rgba(255,255,255,0.20);color:' + scoreColor + ';box-shadow:0 4px 14px rgba(0,0,0,0.35);">' + (score == null ? '' : '&#128737;&#65039; ' + score + '/100') + '</span>' +
       '</div>' +
       '<div style="width:100%;">' +
         '<div style="font-family:Sora,Inter,sans-serif;font-weight:800;font-size:23px;line-height:1.18;color:#ffffff;text-transform:uppercase;letter-spacing:0.6px;text-shadow:0 2px 10px rgba(0,0,0,0.5);">' + escTitle + '</div>' +
