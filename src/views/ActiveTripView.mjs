@@ -10312,9 +10312,10 @@ function atHydrateDeployBtn(canvas) {
         var _yellowOnlyHint = !redPending && warnCounts.med > 0 && warnCounts.high === 0 && !_wxSatisfiedHint;
         _hintActionable = redPending || _yellowOnlyHint || !_wxSatisfiedHint;
       }
+      var _mealsHintOpens = !!(typeof mealsHintActive !== 'undefined' && mealsHintActive);
       var _hasInnerHintBtn = !!(hint && typeof hint.querySelector === 'function' && hint.querySelector('.hint-ack-btn, .hint-gear-btn, .hint-live-btn'));
-      hintRow.classList.toggle('is-actionable', _hintActionable && !_hasInnerHintBtn);
-      if (_hintActionable && !_hasInnerHintBtn) {
+      hintRow.classList.toggle('is-actionable', (_hintActionable || _mealsHintOpens) && !_hasInnerHintBtn);
+      if ((_hintActionable || _mealsHintOpens) && !_hasInnerHintBtn) {
         hintRow.setAttribute('role', 'button');
         hintRow.setAttribute('tabindex', '0');
         hintRow.style.cursor = 'pointer';
@@ -13034,6 +13035,21 @@ function atFooterHintAction(canvas) {
     if (warnVisible && typeof warnBtn.click === 'function') {
       warnBtn.click();
       return;
+    }
+  }
+  // Meals & water hint mirrors the hydration review button when that check is shown.
+  var hydBtn = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-footer-hydration-btn') : null;
+  if (hydBtn) {
+    var hydVisible = hydBtn.hidden !== true;
+    try { if (hydBtn.style && hydBtn.style.display === 'none') hydVisible = false; } catch (_) {}
+    if (hydVisible && typeof atFooterMealPlanPillShown === 'function') {
+      var state = (typeof atDeriveTripState === 'function') ? atDeriveTripState() : null;
+      var cs = (typeof tdTripConfirmState !== 'undefined' && tdTripConfirmState) ? tdTripConfirmState
+        : ((typeof atLoadConfirmState === 'function') ? atLoadConfirmState() : null);
+      if (atFooterMealPlanPillShown(state, cs) && typeof hydBtn.click === 'function') {
+        hydBtn.click();
+        return;
+      }
     }
   }
   // Otherwise the confirm CTA, when on screen, is the hint's press — through
