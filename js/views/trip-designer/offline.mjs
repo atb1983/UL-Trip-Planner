@@ -474,6 +474,31 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
   var mapState = known || (bbox && mapOn ? 'checking' : (!bbox ? 'empty' : (mapOn ? 'none' : 'off')));
   _paintVerdict(card, fc, mapState);
 
+  // Explicit freshness: trip inputs changed since the last successful cache-all
+  // for this trip context. The per-row measurements still reflect current keys,
+  // but a prior cache may not cover the new route/forecast targets.
+  try {
+    var staleCache = _offlineCacheStale(canvasEl, state);
+    if (staleCache) {
+      var leadEl = card.querySelector('[data-bind="td-off-lead"]');
+      if (leadEl) {
+        leadEl.textContent = _t('designer.offline.cacheStale',
+          'Trip changed since last cache. Cache everything again so the latest forecasts and map are available offline.');
+      }
+      var verdictChip = card.querySelector('[data-bind="td-off-verdict"]');
+      if (verdictChip && verdictChip.getAttribute('data-level') === 'ready') {
+        verdictChip.setAttribute('data-level', 'partial');
+        verdictChip.textContent = _t('designer.offline.verdict.needsRecache', 'Needs re-cache');
+      }
+      var cacheAllBtn2 = card.querySelector('#td-off-cache-all');
+      if (cacheAllBtn2) cacheAllBtn2.hidden = false;
+      var job = canvasEl._tdOfflineCacheJob;
+      if (!job || (job.status !== 'running' && job.status !== 'error')) {
+        _setJobStatus(canvasEl, 'warning', _t('designer.offline.cacheStaleShort', 'Trip changed since last cache — cache again for offline use.'));
+      }
+    }
+  } catch (_) {}
+
   // The checked stamp is written when a full pass completes (see _paintVerdict
   // callers) — always with real numbers, never a fake "just now".
 
@@ -628,6 +653,14 @@ function _renderJobStatus(canvasEl) {
     _setJobStatus(canvasEl, job.status || 'idle', job.message || '');
   } catch (_) {}
 }
+
+globalThis.tdOfflineCacheSignature = function tdOfflineCacheSignature(st, canvasEl) {
+  return _offlineCacheSignature(st || _canvasTripState(canvasEl), canvasEl);
+};
+
+globalThis.tdMarkOfflineCacheCurrent = function tdMarkOfflineCacheCurrent(canvasEl, st) {
+  _markOfflineCacheCurrent(canvasEl, st || _canvasTripState(canvasEl));
+};
 
 globalThis.tdSetOfflineCacheJobStatus = function tdSetOfflineCacheJobStatus(canvasEl, status, message) {
   _setJobStatus(canvasEl, status, message);

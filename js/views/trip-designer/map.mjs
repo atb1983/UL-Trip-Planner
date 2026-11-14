@@ -803,6 +803,7 @@ function _tdRunAreaDownload(canvasEl, btn) {
     }
     toast('designer.where.cacheDone', 'Map cached for offline use', 'success');
     try { if (typeof window !== 'undefined' && typeof window.tdSetOfflineCacheJobStatus === 'function') window.tdSetOfflineCacheJobStatus(canvasEl, 'success', tdResolveBadgeText('designer.where.cacheDone', 'Map cached for offline use')); } catch (_) {}
+    try { if (typeof window !== 'undefined' && typeof window.tdMarkOfflineCacheCurrent === 'function') window.tdMarkOfflineCacheCurrent(canvasEl); } catch (_) {}
     _tdCacheReadinessDismissed = true;
     var banner = canvasEl.querySelector('#td-cache-readiness');
     if (banner) banner.hidden = true;
