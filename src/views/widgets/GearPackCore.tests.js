@@ -5287,6 +5287,30 @@ async function runTests() {
       'a same-name replace never deletes the row it should keep (got ' + JSON.stringify(stored3) + ')');
   });
 
+  await tester.group('GearPack row fit: reuse and risk come from the trip plan axes', (t) => {
+    const c = buildCore({ storage: {} });
+    const wx = { tempLow: 2, tempHigh: 9 };
+    const draft = { activity: 'hiking' };
+    const plan = c.api._tripPlan(wx, draft);
+    t.assert(!!plan && !!plan.bandKey, 'the trip plan resolves a band');
+
+    const ok = c.api.gearPackRowFit(
+      { name: 'Warm Layer', bestForTemp: plan.bandKey, bestForActivity: 'hiking' }, wx, draft);
+    t.assert(ok === null, 'an on-band, on-activity row wears no badge');
+
+    const reuse = c.api.gearPackRowFit(
+      { name: 'Cycling Cap', bestForTemp: plan.bandKey, bestForActivity: 'cycling' }, wx, draft);
+    t.assert(reuse && reuse.reuse === true && reuse.risk === true && reuse.axes === 'activity',
+      'temperature-compatible but another activity -> reuse + risk (got ' + JSON.stringify(reuse) + ')');
+
+    const gk = c.api._gk();
+    const warmBand = gk && typeof gk.bandForTemp === 'function' ? gk.bandForTemp(28) : 'range26_30';
+    const offBand = c.api.gearPackRowFit(
+      { name: 'Warm Shell', bestForTemp: warmBand, bestForActivity: 'hiking' }, wx, draft);
+    t.assert(offBand && offBand.reuse === false && offBand.risk === true && offBand.axes === 'temp',
+      'a wrong band is a warning without the reuse stand-in (got ' + JSON.stringify(offBand) + ')');
+  });
+
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
 }
