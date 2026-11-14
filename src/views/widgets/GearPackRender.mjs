@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight } from '/js/widgets/GearPackCore.mjs';
+import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight, gearPackRowFit } from '/js/widgets/GearPackCore.mjs';
 // The collapsible-card switch has ONE owner. This card's ▾ is the same
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
@@ -169,6 +169,29 @@ function _wearsRecMark(row) {
   var r = row || {};
   if (r._badge === _tierWord('RECOMMENDED')) return true;
   return r._badge === _tierWord('OPTIONAL') && r._pick === true;
+}
+
+/** Reuse / ⚠ fit badges for a CHECKLIST row (optimizer parity).
+ *  `gearPackRowFit` answers from the trip's own plan; a bare harness returns
+ *  null and the row renders exactly as before. */
+function _rowFitBadgeHtml(g, wxCtx, draft) {
+  var fit = null;
+  try { fit = gearPackRowFit(g, wxCtx, draft); } catch (_) { fit = null; }
+  if (!fit || !fit.risk) return '';
+  var reuse = '';
+  if (fit.reuse) {
+    var reuseTitle = _esc(_tR('panel.gearOptimizer.reuseBadge', 'reuse') + ' — '
+      + _tR('panel.gearOptimizer.riskWhyAct', 'rated for another activity than this trip'));
+    reuse = '<span class="gp-badge gp-badge-reuse" title="' + reuseTitle + '">'
+      + _esc(_tR('panel.gearOptimizer.reuseBadge', 'reuse')) + '</span>';
+  }
+  var why = fit.axes === 'activity'
+    ? _tR('panel.gearOptimizer.riskWhyAct', 'rated for another activity than this trip')
+    : (fit.axes === 'temp'
+      ? _tR('panel.gearOptimizer.riskWhyTemp', 'rated for warmer temperatures than this trip')
+      : _tR('panel.gearOptimizer.riskWhyBoth', 'rated for different conditions than this trip'));
+  var riskTitle = _esc(_tR('panel.gearOptimizer.riskBadgeTitle', 'Risky here — {why}').replace('{why}', why));
+  return reuse + '<span class="gp-badge gp-badge-risk" title="' + riskTitle + '">&#9888;&#65039;</span>';
 }
 
 function _packedRowBadges(g) {
@@ -2224,7 +2247,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
             (isPacked ? '<span class="gp-cb-check">&#10003;</span>' : '') +
           '</div>' +
           '<div class="gp-info">' +
-            '<span class="gp-name"><span class="gp-name-txt">' + _esc(g._name) + '</span> ' + badgeHtml + planQtyHtml + '</span>' +
+            '<span class="gp-name"><span class="gp-name-txt">' + _esc(g._name) + '</span> ' + badgeHtml + _rowFitBadgeHtml(g, wxCtx, draft) + planQtyHtml + '</span>' +
             '<span class="gp-sub">' + _esc(subTxt) + '</span>' +
           '</div>' +
           wornBtnHtml +

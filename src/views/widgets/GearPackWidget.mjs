@@ -10256,6 +10256,8 @@ function _gpRunPackAll(names, opts) {
       '.gp-info { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; } ' +
       '.gp-name { font-size:12.5px; font-weight:650; color:var(--text-primary); display:flex; align-items:center; gap:6px; flex-wrap:nowrap; min-width:0; } ' +
       '.gp-name-txt { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
+      '.gp-badge-reuse { background:rgba(16,185,129,0.14); color:#6ee7b7; border:1px dashed rgba(16,185,129,0.5); } ' +
+      '.gp-badge-risk { background:rgba(245,158,11,0.14); color:#fbbf24; border:1px solid rgba(245,158,11,0.45); } ' +
       '.gp-item.gp-checked { color:var(--text-secondary); } ' +
       // Packed row treatment (user request): strike the ROW itself (one line
       // across the whole row via ::after) instead of strikethrough on each
