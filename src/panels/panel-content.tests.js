@@ -1695,11 +1695,12 @@ async function runTests() {
       && (html.indexOf('Moonset') !== -1 || html.indexOf('Puesta lunar') !== -1),
       'cards view renders the day summary strip (Daylight · Golden Hour · Moonrise · Moonset)');
 
-    // The view picker chips (Full Width / Cards / Table) still render in
-    // the overflow menu after the SHOW filter was removed.
-    t.assert(html.indexOf('panel-overflow-chk') !== -1
-      && html.indexOf('data-view="full"') !== -1,
-      'view picker chips render in the overflow menu');
+    // The view picker is a persisted segmented toggle in the hero toolbar,
+    // immediately left of Home Base (not buried in a ⋯ menu).
+    t.assert(html.indexOf('sky-view-toggle') !== -1
+      && html.indexOf('data-view="full"') !== -1
+      && html.indexOf('sky-hero-sep') !== -1,
+      'view toggle renders in the hero toolbar beside Home Base');
 
     // Event cards: the tile owns the emoji, the name must not repeat it
     // (the old card read "✨✨ Golden Hour").

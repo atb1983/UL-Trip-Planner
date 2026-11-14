@@ -62,6 +62,36 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
      + '.sky-chart:hover .sky-sun-curve{stroke-width:2.6;filter:drop-shadow(0 0 3px rgba(251,191,36,0.5));}'
      + '.sky-chart:hover .sky-moon-curve{stroke-width:2.0;filter:drop-shadow(0 0 3px rgba(167,139,250,0.5));}';
 
+  // ── Widget chrome: day paging, Curve/Cards toggle, card deck ─────
+  var SKY_WCSS = ''
+    + '.sky-golden-band{fill:rgba(251,191,36,0.16);}'
+    + '.sky-widget-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0 4px}'
+    + '.sky-widget-nav{display:inline-flex;align-items:center;gap:2px;padding:1px;border:1px solid rgba(255,255,255,.09);border-radius:8px;background:rgba(255,255,255,.03)}'
+    + '.sky-widget-navbtn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--text-tertiary,#64748b);font:700 14px/1 Inter,sans-serif;cursor:pointer}'
+    + '.sky-widget-navbtn:hover{background:rgba(255,255,255,.08);color:var(--text-primary,#f8fafc)}'
+    + '.sky-widget-navbtn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
+    + '.sky-widget-day{font-size:9.5px;font-weight:700;color:var(--text-secondary,#94a3b8);white-space:nowrap;padding:0 5px;font-family:Sora,sans-serif}'
+    + '.sky-widget-toggle{display:inline-flex;align-items:center;gap:2px;padding:1px;border:1px solid rgba(255,255,255,.09);border-radius:8px;background:rgba(255,255,255,.03)}'
+    + '.sky-widget-viewbtn{padding:0 8px;height:26px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--text-tertiary,#64748b);font:700 9.5px/1 Inter,sans-serif;cursor:pointer}'
+    + '.sky-widget-viewbtn:hover{background:rgba(255,255,255,.08);color:var(--text-primary,#f8fafc)}'
+    + '.sky-widget-viewbtn.active{background:rgba(6,182,212,.16);border-color:rgba(6,182,212,.4);color:var(--accent,#06b6d4)}'
+    + '.sky-widget-viewbtn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
+    + '.sky-wcards{display:flex;gap:5px;overflow-x:auto;padding:2px 2px 6px;scroll-snap-type:x proximity}'
+    + '.sky-wcard{flex:0 0 auto;width:84px;min-height:114px;position:relative;overflow:hidden;scroll-snap-align:start;border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:5px 3px 4px;text-align:center;background:linear-gradient(180deg,rgba(6,182,212,.05),rgba(15,23,42,.25))}'
+    + '.sky-wcard.sky-wcard-night{background:linear-gradient(180deg,rgba(30,41,59,.55),rgba(7,12,22,.82))}'
+    + '.sky-wcard.sky-wcard-golden{border-color:rgba(251,191,36,.45);box-shadow:0 0 0 1px rgba(251,191,36,.14)}'
+    + '.sky-wcard-time{display:block;font-size:9px;font-weight:700;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums}'
+    + '.sky-wcard-body{position:relative;display:block;height:62px;margin:2px 0}'
+    + '.sky-wcard-sun{position:absolute;left:28%;width:10px;height:10px;border-radius:50%;transform:translate(-50%,50%);background:radial-gradient(circle,#fde68a,#f59e0b);box-shadow:0 0 8px rgba(251,191,36,.75)}'
+    + '.sky-wcard-moon{position:absolute;left:70%;width:8px;height:8px;border-radius:50%;transform:translate(-50%,50%);background:#e2e8f0;box-shadow:0 0 6px rgba(167,139,250,.6)}'
+    + '.sky-wcard-pitch{position:absolute;bottom:0;left:18%;right:18%;border-radius:3px 3px 0 0;background:rgba(251,191,36,.32)}'
+    + '.sky-wcard::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;background-image:radial-gradient(1.1px 1.1px at 18% 22%,rgba(255,255,255,.9),transparent 100%),radial-gradient(1px 1px at 74% 16%,rgba(255,255,255,.8),transparent 100%),radial-gradient(1.2px 1.2px at 38% 48%,rgba(255,255,255,.85),transparent 100%),radial-gradient(1px 1px at 82% 56%,rgba(255,255,255,.65),transparent 100%),radial-gradient(1px 1px at 12% 70%,rgba(255,255,255,.6),transparent 100%),radial-gradient(1.2px 1.2px at 58% 82%,rgba(255,255,255,.75),transparent 100%)}'
+    + '.sky-wcard.sky-wcard-night::before{opacity:var(--sky-stars-alpha,.6)}'
+    + '.sky-wsummary{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px;margin-top:6px;padding:5px 7px;border-radius:9px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);font-size:9px;color:var(--text-secondary,#94a3b8)}'
+    + '.sky-wsummary b{color:var(--text-primary,#f8fafc);font-weight:800}'
+    + '.sky-wsep{opacity:.4}'
+    + '@media (prefers-reduced-motion:reduce){.sky-wcard{transition:none}}';
+
   // ── Sun times for a PLACE — the canonical calculator, no local math ──
   // This used to be a noon-anchored approximation (sunrise = 12:00 − hour
   // angle) that ignored the longitude and the zone offset, so the chart drew
@@ -231,6 +261,9 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
     // Day / night bands
     var dayStart = x(sunriseM), dayEnd = x(sunsetM);
     var bands = '';
+    // Golden hour: the warm window just inside each end of the day.
+    bands += '<rect class="sky-golden-band" x="' + dayStart.toFixed(1) + '" y="0" width="' + Math.max(0, x(sunriseM + 45) - dayStart).toFixed(1) + '" height="' + H + '"/>';
+    bands += '<rect class="sky-golden-band" x="' + x(Math.max(0, sunsetM - 45)).toFixed(1) + '" y="0" width="' + (dayEnd - x(Math.max(0, sunsetM - 45))).toFixed(1) + '" height="' + H + '"/>';
     if (dayStart > 0.5) {
       bands += '<rect class="sky-night-band" x="0" y="0" width="' + dayStart.toFixed(1) + '" height="' + H + '"/>';
     }
@@ -299,10 +332,160 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
     };
   }
 
+  // ── View + day state (persisted view; day resets to today) ──────
+  var SKY_W_VIEW_KEY = 'td_skyline_widget_view';
+  var _wView = null;
+  var _wDay = 0;
+
+  var _W_SUN = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>';
+  var _W_MOON = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>';
+  var _W_GOLDEN = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v2"></path><path d="M12 19v2"></path><path d="M4.9 4.9l1.4 1.4"></path><path d="M17.7 17.7l1.4 1.4"></path><path d="M3 12h2"></path><path d="M19 12h2"></path><circle cx="12" cy="12" r="4"></circle></svg>';
+
+  function _wIco(name) {
+    var I = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+    return I['svg' + name] || (name === 'Moon' ? _W_MOON : name === 'Golden' ? _W_GOLDEN : _W_SUN);
+  }
+
+  function _readWidgetView() {
+    try {
+      var v = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage.getItem(SKY_W_VIEW_KEY) : null;
+      if (v === 'cards' || v === 'curve') return v;
+    } catch (_) {}
+    return 'curve';
+  }
+  function _writeWidgetView(v) {
+    _wView = v;
+    try { window.localStorage && window.localStorage.setItem(SKY_W_VIEW_KEY, v); } catch (_) {}
+  }
+  function _widgetDate(offset) {
+    var d = new Date();
+    d.setDate(d.getDate() + (offset || 0));
+    return d;
+  }
+  function _fmtMins(mins) {
+    var m = ((Math.round(mins) % 1440) + 1440) % 1440;
+    var hh = Math.floor(m / 60), mm = m % 60;
+    var ap = hh >= 12 ? 'PM' : 'AM';
+    hh = hh % 12 || 12;
+    return hh + ':' + (mm < 10 ? '0' : '') + mm + ' ' + ap;
+  }
+  function _widgetDayLabel(offset) {
+    var d = _widgetDate(offset);
+    var locale = (typeof window !== 'undefined' && window.localStorage && window.localStorage.getItem('td_locale') === 'es') ? 'es' : 'en';
+    var days = locale === 'es' ? ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'] : ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    var months = locale === 'es' ? ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'] : ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    var lead = offset === 0 ? (locale === 'es' ? 'Hoy' : 'Today') : offset === 1 ? (locale === 'es' ? 'Mañana' : 'Tomorrow') : days[d.getDay()];
+    return lead + ' · ' + months[d.getMonth()] + ' ' + d.getDate();
+  }
+  /** The sky for a selected day — the same canonical math the panel uses. */
+  function _skyForOffset(offset) {
+    var sky = _readSkyData();
+    if (offset === 0) return sky;
+    var date = _widgetDate(offset);
+    try {
+      var svc = SkyDataService || ((typeof window !== 'undefined') ? window.SkyDataService : null);
+      var lat = (typeof sky.lat === 'number') ? sky.lat : 40;
+      var lon = (typeof sky.lon === 'number') ? sky.lon : null;
+      var st = (svc && typeof svc.computeSunTimesForDate === 'function')
+        ? svc.computeSunTimesForDate(lat, date, lon) : null;
+      if (st && st.sunrise != null && st.sunset != null) {
+        sky.sunrise = _fmtMins(st.sunrise);
+        sky.sunset = _fmtMins(st.sunset);
+        sky.solarNoon = _fmtMins((st.sunrise + st.sunset) / 2);
+        sky.goldenHour = _fmtMins(st.sunset - 60);
+        var dm = st.sunset - st.sunrise;
+        if (dm < 0) dm += 1440;
+        sky.daylightHrs = Math.floor(dm / 60) + 'h ' + (dm % 60 < 10 ? '0' : '') + (dm % 60) + 'm';
+      }
+      if (typeof window !== 'undefined' && window.LunarUtils) {
+        var frac = window.LunarUtils.lunarFrac(date.getTime());
+        sky.moonPhase = window.LunarUtils.lunarPhaseName(frac);
+        sky.moonIllum = window.LunarUtils.lunarIllum(frac);
+        sky.moonEmoji = window.LunarUtils.lunarGlyph(frac);
+        var rs = window.LunarUtils.lunarRiseSet(frac);
+        if (rs) { sky.moonrise = rs.moonrise; sky.moonset = rs.moonset; }
+      }
+    } catch (_) {}
+    return sky;
+  }
+  function _starAlpha(sky) {
+    var illum = (typeof sky.moonIllum === 'number') ? sky.moonIllum : 40;
+    var cloud = (typeof sky.cloudCoverPct === 'number') ? sky.cloudCoverPct : 0;
+    return Math.max(0, Math.min(0.95, ((100 - illum) / 100) * (1 - cloud / 100) * 0.95));
+  }
+  function _starLabel(sky) {
+    var a = _starAlpha(sky);
+    return a >= 0.65 ? 'Excellent' : a >= 0.4 ? 'Good' : a >= 0.15 ? 'Fair' : 'Hidden';
+  }
+  function _buildWidgetBar(sky, view) {
+    return '<div class="sky-widget-bar">'
+      + '<div class="sky-widget-nav">'
+      + '<button type="button" class="sky-widget-navbtn" data-sky-day="-1" aria-label="Previous day">‹</button>'
+      + '<span class="sky-widget-day">' + _esc(_widgetDayLabel(_wDay)) + '</span>'
+      + '<button type="button" class="sky-widget-navbtn" data-sky-day="1" aria-label="Next day">›</button>'
+      + '</div>'
+      + '<div class="sky-widget-toggle" role="group" aria-label="Skyline view">'
+      + '<button type="button" class="sky-widget-viewbtn' + (view === 'curve' ? ' active' : '') + '" data-sky-wview="curve" aria-pressed="' + (view === 'curve') + '">Curve</button>'
+      + '<button type="button" class="sky-widget-viewbtn' + (view === 'cards' ? ' active' : '') + '" data-sky-wview="cards" aria-pressed="' + (view === 'cards') + '">Cards</button>'
+      + '</div></div>';
+  }
+  /** Compact hour deck: 12 two-hour snapshots with sun/moon height, golden
+   *  hours flagged, and a real star field on night cards. */
+  function _buildWidgetCards(sky) {
+    var riseM = _parseFmtTime(sky.sunrise), setM = _parseFmtTime(sky.sunset);
+    if (riseM == null || setM == null) {
+      var st = _approxSunTimes(40, new Date());
+      riseM = st.sunriseMinutes; setM = st.sunsetMinutes;
+    }
+    var moonriseM = _parseFmtTime(sky.moonrise), moonsetM = _parseFmtTime(sky.moonset);
+    if (moonriseM == null) moonriseM = (riseM + 12 * 60) % 1440;
+    if (moonsetM == null) moonsetM = (moonriseM + 12 * 60) % 1440;
+    function moonFrac(t) {
+      var rise = moonriseM, set = moonsetM;
+      if (set <= rise) set += 1440;
+      var tt = t;
+      if (tt < rise && set > 1440) tt += 1440;
+      return _elevFrac(tt, rise, set);
+    }
+    var alpha = _starAlpha(sky);
+    var html = '<div class="sky-wcards" role="list" aria-label="Hourly sky cards" style="--sky-stars-alpha:' + alpha.toFixed(2) + '">';
+    for (var h = 0; h < 24; h += 2) {
+      var t = h * 60;
+      var sunF = _elevFrac(t, riseM, setM);
+      var moonF = moonFrac(t);
+      var golden = (t >= riseM && t <= riseM + 45) || (t >= setM - 45 && t <= setM);
+      var sunDeg = sunF == null ? -6 : Math.round(sunF * 64);
+      var moonDeg = moonF == null ? -6 : Math.round(moonF * 55);
+      html += '<div class="sky-wcard' + (sunF == null ? ' sky-wcard-night' : '') + (golden ? ' sky-wcard-golden' : '') + '" role="listitem" data-sky-wcard-hour="' + h + '" title="' + _fmtMins(t) + ' · Sun ' + sunDeg + '° · Moon ' + moonDeg + '°' + (golden ? ' · Golden hour' : '') + '">'
+        + '<span class="sky-wcard-time">' + _fmtMins(t) + '</span>'
+        + '<span class="sky-wcard-body">'
+        + (sunF != null ? '<span class="sky-wcard-sun" style="bottom:' + Math.round(sunF * 78) + '%"></span>' : '')
+        + (moonF != null ? '<span class="sky-wcard-moon" style="bottom:' + Math.round(moonF * 78) + '%"></span>' : '')
+        + '</span>'
+        + '<span class="sky-wcard-pitch" style="height:' + Math.max(3, Math.round(((sunDeg + 6) / 90) * 100)) + '%"></span>'
+        + '</div>';
+    }
+    return html + '</div>';
+  }
+  function _buildWidgetSummary(sky) {
+    var cloud = (typeof sky.cloudCoverPct === 'number') ? Math.round(sky.cloudCoverPct) + '%' : null;
+    return '<div class="sky-wsummary">'
+      + '<span>' + _wIco('Sun') + ' Daylight <b>' + _esc(sky.daylightHrs) + '</b></span>'
+      + '<span class="sky-wsep">·</span>'
+      + '<span>' + _wIco('Golden') + ' Golden <b>' + _esc(sky.goldenHour) + '</b></span>'
+      + '<span class="sky-wsep">·</span>'
+      + '<span>' + _wIco('Moon') + ' Moonrise <b>' + _esc(sky.moonrise) + '</b></span>'
+      + (cloud ? '<span class="sky-wsep">·</span><span>☁ Cloud <b>' + cloud + '</b></span>' : '')
+      + '<span class="sky-wsep">·</span>'
+      + '<span>✦ Stars <b>' + _starLabel(sky) + '</b></span>'
+      + '</div>';
+  }
+
   function mountSkylineWidget(slotEl, props) {
     if (!slotEl) return;
-    var sky = _readSkyData();
+    var sky = _skyForOffset(_wDay);
     var chart = _buildChart(sky);
+    var view = (_wView = _wView || _readWidgetView());
     // Daylight is ONE fact, stated once: the header chip. It used to appear
     // three times (a stray amber pill above the chart, the mini row's trailing
     // span, and implicitly in the chart's bands), which made a single reading
@@ -319,9 +502,10 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
       '<span class="sky-mini-time">' + _esc(sky.sunset) + '</span>' +
     '</div>';
 
-    var body = h + miniPreview +
+    var body = '<style>' + SKY_WCSS + '</style>' + h + miniPreview +
+      _buildWidgetBar(sky, view) +
       // ── Integrated sun + moon chart ──
-      chart.html +
+      (view === 'cards' ? _buildWidgetCards(sky) : chart.html) +
 
       // One aligned row under the chart: which event each time is.
       '<div class="sky-time-row">' +
@@ -336,7 +520,8 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
         '<span class="sky-moon-phase">' + _esc(sky.moonPhase) + '</span>' +
         '<span class="sky-moon-illum">' + _esc(String(sky.moonIllum)) + '% illuminated</span>' +
         '<span class="sky-moon-times"><span aria-hidden="true" style="display:inline-flex;align-items:center;vertical-align:-0.1em"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="0.9em" height="0.9em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path></svg></span> <b>' + _esc(sky.moonrise) + '</b> · <span aria-hidden="true" style="display:inline-flex;align-items:center;vertical-align:-0.1em"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="0.9em" height="0.9em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"></path><path d="m19 12-7 7-7-7"></path></svg></span> <b>' + _esc(sky.moonset) + '</b></span>' +
-      '</div>';
+      '</div>' +
+      _buildWidgetSummary(sky);
 
     var html = window.BaseWidget.container(body, 'dw-card widget-skyline', { id: 'dw-skyline-card', style: 'cursor:pointer;' });
 
@@ -355,6 +540,31 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
           window.globalOpenWidgetFullPanel('Skyline');
         }
       });
+    }
+
+    // Day paging + Curve/Cards toggle (persisted).
+    var dayBtns = slotEl.querySelectorAll('[data-sky-day]');
+    for (var db = 0; db < dayBtns.length; db++) {
+      (function (btn) {
+        btn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          var dir = parseInt(btn.getAttribute('data-sky-day'), 10);
+          if (dir) _wDay += dir;
+          mountSkylineWidget(slotEl, props);
+        });
+      })(dayBtns[db]);
+    }
+    var viewBtns = slotEl.querySelectorAll('[data-sky-wview]');
+    for (var wb = 0; wb < viewBtns.length; wb++) {
+      (function (btn) {
+        btn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          var next = btn.getAttribute('data-sky-wview');
+          if (next === _wView) return;
+          _writeWidgetView(next);
+          mountSkylineWidget(slotEl, props);
+        });
+      })(viewBtns[wb]);
     }
 
     // Hover interactivity: cursor line + tooltip on the chart.

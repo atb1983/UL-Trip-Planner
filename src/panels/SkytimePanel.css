@@ -484,3 +484,62 @@
 .sky-cs-ico .sky-ui-svg{width:14px;height:14px}
 .sky-elevation-toggle-icon .sky-ui-svg{width:14px;height:14px;transition:transform .2s ease}
 .sky-elevation-wrap.collapsed .sky-elevation-toggle-icon .sky-ui-svg{transform:rotate(-90deg)}
+
+/* ═══════════════════════════════════════════════════════════════════
+   HERO TOOLBAR — inline Full / Cards / Table toggle
+   ═══════════════════════════════════════════════════════════════════ */
+.sky-hero-tools{order:8;display:flex;align-items:center;gap:10px;flex-shrink:0;margin-left:auto;align-self:center}
+.sky-hero-sep{width:1px;align-self:stretch;min-height:30px;background:linear-gradient(180deg,transparent,rgba(255,255,255,.22),transparent)}
+.sky-view-toggle{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid rgba(255,255,255,.10);border-radius:9px;background:rgba(255,255,255,.04)}
+/* 36px matches the panel's other hero controls; the group padding keeps the
+   combined hit area comfortable on touch without a 44px visual pill. */
+.sky-view-btn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--text-tertiary,#64748b);cursor:pointer;font:inherit;transition:background .15s ease,color .15s ease,border-color .15s ease}
+.sky-view-btn .sky-ui-svg{width:15px;height:15px}
+.sky-view-btn:hover{background:rgba(255,255,255,.08);color:var(--text-primary,#f8fafc)}
+.sky-view-btn.active{background:rgba(6,182,212,.16);border-color:rgba(6,182,212,.40);color:var(--accent,#06b6d4)}
+.sky-view-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+@media (max-width:640px){.sky-hero .sky-hero-tools{gap:6px}.sky-view-btn{width:32px;height:32px}}
+
+/* ═══════════════════════════════════════════════════════════════════
+   GOLDEN HOUR BANDS ON THE ELEVATION CHART
+   ═══════════════════════════════════════════════════════════════════ */
+.sky-elev-golden rect{fill:rgba(251,191,36,.13)}
+.sky-elev-golden rect:hover{fill:rgba(251,191,36,.22)}
+
+/* ═══════════════════════════════════════════════════════════════════
+   COMPACT INTERACTIVE TIMELINE
+   ═══════════════════════════════════════════════════════════════════ */
+.sky-hourly-scroll{gap:6px;padding:8px 4px 10px}
+.sky-hr-card{width:104px;min-height:210px;border-radius:12px;padding:9px 4px 6px}
+.sky-hr-body{min-height:104px}
+.sky-hr-sun{font-size:16px}
+.sky-hr-moon{font-size:14px}
+.sky-hr-elev-label{font-size:10px}
+.sky-hr-time{font-size:10px}
+.sky-hr-golden{border-color:rgba(251,191,36,.45);box-shadow:0 0 0 1px rgba(251,191,36,.16),0 4px 14px rgba(245,158,11,.12)}
+.sky-hr-golden .sky-hr-time{color:var(--warning,#f59e0b)}
+
+/* Night cards carry a real scattered star field instead of "✦ ✧ ✦" */
+.sky-hr-card::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s ease;background-image:
+  radial-gradient(1.2px 1.2px at 12% 18%,rgba(255,255,255,.95),transparent 100%),
+  radial-gradient(1px 1px at 78% 12%,rgba(255,255,255,.80),transparent 100%),
+  radial-gradient(1.4px 1.4px at 34% 42%,rgba(255,255,255,.90),transparent 100%),
+  radial-gradient(1px 1px at 66% 34%,rgba(255,255,255,.75),transparent 100%),
+  radial-gradient(1.1px 1.1px at 88% 58%,rgba(255,255,255,.70),transparent 100%),
+  radial-gradient(1px 1px at 8% 64%,rgba(255,255,255,.65),transparent 100%),
+  radial-gradient(1.3px 1.3px at 52% 74%,rgba(255,255,255,.80),transparent 100%),
+  radial-gradient(1px 1px at 24% 88%,rgba(255,255,255,.60),transparent 100%);}
+.sky-hr-card.sky-hr-night::before{opacity:var(--sky-stars-alpha,.6)}
+@keyframes skyTwinkle{0%,100%{opacity:calc(var(--sky-stars-alpha,.6) * .65)}50%{opacity:var(--sky-stars-alpha,.6)}}
+.sky-hr-card.sky-hr-night::before{animation:skyTwinkle 4.5s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.sky-hr-card::before{animation:none!important}}
+
+/* Day summary sits above the views, so it needs breathing room from the hero */
+.sky-cards-summary{margin:8px 0 10px}
+
+/* ═══════════════════════════════════════════════════════════════════
+   TABLE FIX — period is inline content, not a stretched flex cell
+   ═══════════════════════════════════════════════════════════════════ */
+.sky-tbl-td-period{display:table-cell;height:auto;white-space:nowrap}
+.sky-tbl-period{display:inline-flex;align-items:center;gap:5px;line-height:1}
+.sky-tbl-bar-track{height:18px}
