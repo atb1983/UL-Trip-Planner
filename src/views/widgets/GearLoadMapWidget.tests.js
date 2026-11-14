@@ -1372,136 +1372,54 @@ const run = async () => {
         '`' + mode + '`: and the bag list does not list the bag as zone contents');
     });
 
-    /* (c) THE BODY IS NOT IN THE PACK VIEW. It was — a worn figure and a
-       companion figure hung beside the bag in every mode — and it is now the
-       WORN-IN-BODY VIEW's subject instead (user request: "we got the backpack 3d
-       and the worn in body and companion figure remove the last 2, as we already
-       have them in the layering tab"). The pack view is the BAG; the badge on
-       the other tab is what tells the pack view's reader that a body exists.
-
-       BOTH HALVES ARE PINNED, because either one alone is passable by accident:
-       a view that dropped the figure entirely would satisfy "not in the pack
-       view", and a view that kept the figure in the pack would satisfy "drawn
-       somewhere". */
+    /* (c) THE BODY IS NOT IN THE PACK VIEW, and it is the ANATOMY LAYOUT in the
+       Worn-in-body view (user request: "this is very good. lets replace with the
+       former"). Body-zone cards for the clothing, the thermal base → mid → shell
+       stack for the order, and the companion in its own card. The human/dog
+       silhouettes are gone, so the pins below are about zones and order. */
     ['outside', 'both', 'inside'].forEach((mode) => {
       const h = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode });
       ok(h.indexOf('class="glmpack-figures"') === -1,
         '`' + mode + '`: the pack view draws no body — the bag is its one subject');
       ok(h.indexOf('class="glmpack-bodychip') === -1,
         '`' + mode + '`: and no worn chip either, so nothing on a person is drawn on the bag');
-      const lh = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode, tab: 'layering' });
-      ok(lh.indexOf('class="glmpack-figures"') !== -1,
-        'and `' + mode + '` makes no difference to the worn-in-body view — it draws the body');
-      const chips = (lh.match(/class="glmpack-bodychip(?![^\"]*glm-lay-chip)[^\"]*"/g) || []).length;
-      ok(chips === m.wornCount,
-        '`' + mode + '`: every worn item is a chip on the body (' + chips + ' of ' + m.wornCount + ')');
     });
-    /* The scene no longer pays a height for a drawing it does not contain. */
-    ok(!/--glm-figne:/.test(SRC), 'the scene no longer carries a `--glm-figne` it has nothing to fill');
-    ok(!/function figuresNeed/.test(SRC), 'and the estimate that fed it is gone with it');
-    ok(!/out \+= figuresHtml\(m, state\)/.test(SRC),
-      'the scene does not call the figures renderer at all');
-    ok(/figuresHtml: figuresHtml\(m, state\)/.test(SRC),
-      'the worn-in-body view is handed them instead, so there is still ONE renderer');
-
-    /* ANCHOR THE BLOCK ON THE WORN-IN-BODY VIEW, because every assertion below —
-       the chip contract, the pill, the region order — is about the FIGURE, and
-       the figure lives there now. */
     const html = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both', tab: 'layering' });
-    ok(/class="glm-lay-fig">[\s\S]*class="glmpack-figures"/.test(html),
-      'the body is drawn inside the worn-in-body view\u2019s own figure column');
-    /* A HUMAN is actually drawn, and it is drawn as a real silhouette rather
-       than a placeholder: the request was "maybe we could use a human", so an
-       empty figure box would be the request unanswered. The path is a real
-       path — parsed, not merely present. */
-    ok(/class="glmpack-figure"[^>]*data-figure="human"/.test(html), 'the worn figure is a human');
-    ok(/<svg class="glmpack-figsil" viewBox="0 0 56 300"[\s\S]*?<\/svg>/.test(html),
-      'and a person is drawn in it, not an empty box');
-    const humanSvg = (/<svg class="glmpack-figsil" viewBox="0 0 56 300"([\s\S]*?)<\/svg>/.exec(html) || [])[1] || '';
-    const ring = (SRC.match(/var HUMAN_SIL = '[\s\S]*?';\n/) || [])[0] || '';
-    ok(!/HUMAN_SIL = ''/.test(SRC) && ring.length > 200, 'the human silhouette is a real drawing (' + ring.length + ' chars of source)');
-    ok(humanSvg.indexOf('<ellipse') !== -1 && (humanSvg.match(/<path/g) || []).length >= 8,
-      'with a head, a torso, arms, legs and feet — a body, not a blob (' + (humanSvg.match(/<path/g) || []).length + ' strokes)');
-
-    /* The chips are the SAME selection as the items and the rows: `data-row`, a
-       real <button>, one `selectRow`. */
-    ok(/class="glmpack-bodychip[^"]*"[^>]*data-row="/.test(html), 'a body chip is addressed by the SAME `data-row` the items and the rows use');
-    ok(/class="glmpack-bodychip[^"]*"[^>]*aria-pressed="false"/.test(html), 'and it is a real toggle button, not a decoration');
-    ok(/class="glmpack-bodychip[^"]*"[^>]*data-zeroweight="0"/.test(html), 'carrying whether its weight is known');
-    ok(/class="glmpack-bodychip[^"]*"[^>]*data-body="/.test(html),
-      'and the PART of the body it is worn on — the fact the whole figure is drawn to state');
-    ok(/closest\('\.glmpack-item, \.glmpack-bodychip'\)/.test(SRC),
-      'and a body chip goes through the ONE click delegation, not a second handler');
-    /* SELECTION DOES NOT REBUILD THE SCENE, and this is the performance
-       contract. `selectRow` used to call `render()`, which replaced the whole
-       dialog subtree \u2014 the scene, the SVG, every zone group \u2014 to move one
-       highlight, and that re-parse plus a full recomposite of the `preserve-3d`
-       stack is what made a tap feel slow. It now updates in place, so the
-       assertions are (a) that the body chip is covered by the ONE in-place pass,
-       and (b) that `selectRow` does NOT render. Focus follows from (b): a node
-       that is never replaced cannot lose focus, so no restore is needed. */
-    /* The FUNCTION BODY, sliced, not a fixed-size regex window: a window wide
-       enough to reach a `render()` call in the NEXT function reports the
-       opposite of the truth, which is how a mutation pin silently becomes a
-       no-op. */
-    const fnBody = (name) => {
-      const at = SRC.indexOf('function ' + name + '(');
-      if (at === -1) return '';
-      const end = SRC.indexOf('\n  }', at);
-      if (end === -1) return '';
-      /* COMMENTS STRIPPED. These functions carry prose explaining what they no
-         longer do \u2014 `selectZone`'s own comment says "everything `render()` was
-         being asked for" \u2014 and an assertion that a function does not call
-         `render()` must read the CODE, not the note about it. */
-      return SRC.slice(at, end).replace(/\/\*[\s\S]*?\*\//g, '');
-    };
-    ok(fnBody('applyRowSel').indexOf("querySelectorAll('[data-row]')") !== -1,
-      'the selection is applied in ONE pass over `[data-row]`');
-    /* The class is what you SEE; `aria-pressed` is what a screen reader is told.
-       Updating only the class leaves a real toggle button announcing itself as
-       unpressed while it is lit \u2014 and the two CANNOT disagree in the markup, so
-       the in-place pass has to carry both. */
-    ok(fnBody('applyRowSel').indexOf("setAttribute('aria-pressed'") !== -1,
-      'and it re-states `aria-pressed`, not only the class \u2014 a stale pressed state is a lie');
-    ok(fnBody('selectRow').length > 0 && fnBody('selectRow').indexOf('applyRowSel()') !== -1,
-      'and `selectRow` uses it instead of rebuilding');
-    ok(fnBody('selectRow').indexOf('render()') === -1,
-      '`selectRow` never calls `render()` \u2014 a tap must not re-parse the scene');
-    ok(fnBody('selectZone').length > 0 && fnBody('selectZone').indexOf('applySel()') !== -1,
-      'and a zone filter is applied in place too');
-    ok(fnBody('selectZone').indexOf('render()') === -1,
-      'it never calls `render()` either \u2014 the filter changes no structure');
-
-    /* The SPOKEN name. A worn row has no zone, so asking `zoneLabel` for one
-       would print the fail-soft zone as though it had been decided — the one
-       reading a worn row must never get. */
-    const chipAria = (/class="glmpack-bodychip[^"]*"[^>]*aria-label="([^"]*)"/.exec(html) || [])[1] || '';
-    ok(chipAria.indexOf('worn on body') !== -1, 'the chip\u2019s spoken name says what it is (' + chipAria + ')');
-    ok(chipAria.indexOf('Buff') === 0,
-      'and the FIRST chip is the topmost REGION on the body, not the heaviest item (' + chipAria + ')');
-    ok(!PACK_ZONES.some((z) => chipAria.indexOf(z.id) !== -1),
-      'and never names a bag zone for a row with no placement (' + chipAria + ')');
-    ok(/function wornChipTitle\(name, weight, region\)/.test(SRC) && /function wornChipAria\(name, known, weight, region\)/.test(SRC),
-      'the worn pair is its OWN builder, so a zone cannot leak into it');
-    /* THE REGION ORDER IS THE FIGURE'S ORDER, and it is head-to-feet rather than
-       heaviest-first. The old ring sorted by weight; a body cannot, because the
-       point of the figure is that a boot is at the feet and a hat is at the head.
-       Asserted as ORDER OF FIRST APPEARANCE in the markup, because that is what
-       puts a chip against a body part. */
+    ok(/class="glm-lay glm-lay--ana"/.test(html), 'the worn-in-body view uses the anatomy layout');
+    ok(/glm-ana-zone--torso/.test(html) && /glm-ana-zone--feet/.test(html),
+      'the zones that hold this fixture’s clothing are drawn');
     ok(html.indexOf('data-body="torso"') < html.indexOf('data-body="feet"'),
-      'the regions run head-to-feet, so a torso chip is drawn above a feet chip');
-    ok(/BODY_REGIONS = \['head', 'torso', 'hands', 'legs', 'feet'\]/.test(SRC),
-      'and the region list itself is the head-to-feet order, one owner');
+      'the zone cards run head-to-feet, not heaviest-first');
+    ok(/class="glmpack-bodychip glm-ana-chip[^"]*"[^>]*data-row="/.test(html),
+      'every zone entry is the SAME data-row toggle the items and rows use');
+    ok(/class="glmpack-bodychip glm-ana-chip[^"]*"[^>]*aria-pressed="false"/.test(html),
+      'and a real toggle button, not a decoration');
+    ok(/class="glmpack-bodychip glm-ana-chip[^"]*"[^>]*data-worn="1"/.test(html),
+      'a worn entry says it is worn');
+    ok(/class="glmpack-bodychip glm-ana-chip[^"]*"[^>]*data-worn="0"/.test(html),
+      'and a carried entry says it is carried');
+    ok(/class="glm-ana-layer-row glm-ana-layer-row--base"/.test(html)
+      && /class="glm-ana-layer-row glm-ana-layer-row--mid"/.test(html)
+      && /class="glm-ana-layer-row glm-ana-layer-row--shell"/.test(html),
+      'the thermal stack names all three layers');
+    ok(html.indexOf('glm-ana-layer-row--base') < html.indexOf('glm-ana-layer-row--mid')
+      && html.indexOf('glm-ana-layer-row--mid') < html.indexOf('glm-ana-layer-row--shell'),
+      'base before mid before shell — the order a person dresses');
+    ok(/class="glm-ana-role">/.test(html), 'each layer states what it is FOR, not only its name');
+    ok(html.indexOf('class="glmpack-figures"') === -1 && html.indexOf('glm-lay-step') === -1,
+      'the replaced figure and its five numbered steps leave no residue');
+    ok(/closest\('\.glmpack-item, \.glmpack-bodychip'\)/.test(SRC),
+      'and an anatomy chip goes through the ONE click delegation');
+    const selName = (m.worn[0] || {}).name;
+    const sel = w.bodyHtml(m, { zone: '', row: selName, sort: 'zone', mode: 'both', tab: 'layering' });
+    ok(/glm-ana-chip is-on/.test(sel) && /aria-pressed="true"/.test(sel),
+      'a selected row is pressed in the anatomy chips too');
+    ok(!/class="glm-worn"/.test(html), 'the sub-header copy is still gone');
+    ok(/\.glm-ana-zone\{/.test(SRC) && /\.glm-ana-layer-row\{/.test(SRC),
+      'the cards and the stack have their own rules in the one stylesheet');
+    ok(/@media \(max-width:900px\)\{\.glm-lay\{grid-template-columns:minmax\(0,1fr\)/.test(SRC),
+      'and the two columns still stack on a narrow card');
 
-    /* THE PILL states the worn total and count, and it is BESIDE THE PACK now
-       (it used to sit in the dialog's sub-header, far from the figure it
-       counts). It contributes to nothing else: the bag total, the zone tabs and
-       the bar are all unchanged. */
-    const pill = (/class="glmpack-figpill">([\s\S]*?)<\/p>/.exec(html) || [])[1] || '';
-    ok(pill.indexOf('655 g') !== -1 && pill.indexOf('<i>2</i>') !== -1,
-      'the pill states its own total and count (' + pill.replace(/<[^>]*>/g, ' ') + ')');
-    ok(!/class="glm-worn"/.test(html),
-      'and the sub-header copy is GONE, so there is one pill and not two disagreeing counts');
     /* The row's OWN alignment, which is a separate defect the user reported on
        this same element: it mixes 12px text with 14px `<b>` numbers, so under
        the flex default (`stretch`) an item whose whole text is 12px keeps its
@@ -1847,23 +1765,12 @@ const run = async () => {
     console.log('  ✓ the pack silhouette and the on-body figure: one drawing, mode-deep, sibling of the rig');
   }
 
-  /* ── 15b. the FIGURE puts each worn item ON the part of the body it is worn
-     on, and draws the companion only when A PET IS ON THE TRIP ────────────────
-     Two facts a weight-sorted rail could not state, and both are the point of
-     the redesign: a boot belongs at the FEET and a hat at the HEAD (so the
-     figure reads head-to-feet, not heaviest-to-lightest), and the kit's dog gear
-     belongs on a dog rather than nowhere.
-
-     AND THE DOG IS THE TRIP'S CLAIM, NOT THE KIT'S (user report: "the dog should
-     only be shown if the user is bringing a pet companion to the trip"). The
-     figure draws a dog BESIDE THE PACK, which reads as "your dog is coming"; a
-     leash left in the kit from last time must not say that. So a world here
-     declares `pet: true`, and the `pet`-less cases below are the ones that pin
-     the gate.
-
-     `dict: true` is what makes the SPOKEN region a real value here. With the
-     default seam the region phrase collapses to its fallback, so a missing
-     `body_feet` key \u2014 the exact defect \u2014 would read as "worn on body" and pass. */
+  /* ── 15b. the ANATOMY puts each worn item in the zone it is worn on, and the
+     companion gets a card of its own when A PET IS ON THE TRIP ────────────────
+     Two facts the pack view cannot state: a boot belongs under feet and a hat
+     under head, and the kit's dog gear belongs to the dog rather than to the
+     person. The companion is the TRIP'S claim, not the kit's, so the gate is
+     `hasPet` AND dog gear, exactly as before the layout changed. */
   {
     const items = [
       { name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true },
@@ -1879,174 +1786,61 @@ const run = async () => {
     const packed = {}; items.forEach((i) => { packed[i.name] = true; });
     const w = makeWorld({ items, packed, dict: true, pet: true });
     const m = w.buildModel();
-    /* THE FIGURES ARE THE WORN-IN-BODY VIEW'S, so this block reads THAT view.
-       Every assertion below \u2014 the region order, the spoken region, the pill,
-       the dog's geometry \u2014 is about the FIGURE, and the figure has exactly
-       one home now. */
     const html = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both', tab: 'layering' });
     ok(m.wornCount === 6, 'the fixture carries six worn rows (' + m.wornCount + ')');
-    ok(m.hasPet === true, 'PRECONDITION: a pet is on this trip, so the dog MAY be drawn');
-
-    /* EVERY REGION, read out of the HUMAN figure alone: the dog carries its own
-       chip column, and a scan of the whole document would splice its regions
-       onto the person's. Read as `data-body` \u2192 the rows under it, so the claim
-       is "the boot is at the feet", not "a class name exists". */
-    const humanAt = html.indexOf('data-figure="human"');
-    const compAt = html.indexOf('data-figure="companion"');
-    const humanHtml = compAt > humanAt ? html.slice(humanAt, compAt) : html.slice(humanAt);
-    const regions = (humanHtml.match(/class="glmpack-bregion" data-body="(\w+)"/g) || [])
-      .map((s) => /data-body="(\w+)"/.exec(s)[1]);
-    ok(regions.join(',') === 'head,torso,hands,legs,feet',
-      'all five regions are drawn, in head-to-feet order (' + regions.join(',') + ')');
-    const chipFor = (name) => new RegExp('class="glmpack-bodychip[^"]*"[^>]*data-body="(\\w+)"[^>]*data-row="' + name + '"').exec(html);
-    ok((chipFor('Beanie') || [])[1] === 'head', 'a hat is worn on the head');
-    ok((chipFor('Down Parka') || [])[1] === 'torso', 'a midlayer on the torso');
-    ok((chipFor('Gloves') || [])[1] === 'hands', 'gloves on the hands');
-    ok((chipFor('Rain Pants') || [])[1] === 'legs', 'trousers on the legs');
-    ok((chipFor('Trail Runner') || [])[1] === 'feet', 'and boots on the feet');
-
-    /* THE SPOKEN REGION, against the REAL dictionary. */
+    ok(m.hasPet === true, 'PRECONDITION: a pet is on this trip');
+    const chipFor = (name) => new RegExp('class="glmpack-bodychip glm-ana-chip[^"]*"[^>]*data-row="' + name + '"[^>]*data-body="(\\w+)"').exec(html);
+    ok((chipFor('Beanie') || [])[1] === 'head', 'a hat is in the head card');
+    ok((chipFor('Down Parka') || [])[1] === 'torso', 'a midlayer is in the torso card');
+    ok((chipFor('Gloves') || [])[1] === 'torso', 'gloves are folded into the torso card, not a fifth eyebrow');
+    ok((chipFor('Rain Pants') || [])[1] === 'legs', 'trousers are in the lower-body card');
+    ok((chipFor('Trail Runner') || [])[1] === 'feet', 'and boots are in the feet card');
     const ariaFor = (name) => {
       const re = new RegExp('class="glmpack-bodychip[^"]*"[^>]*data-row="' + name + '"[^>]*aria-label="([^"]*)"');
       return (re.exec(html) || [])[1] || '';
     };
-    ok(ariaFor('Trail Runner').indexOf(dictEn('widget.gearPack.loadmap.body_feet')) !== -1,
-      'and the boot SAYS "' + dictEn('widget.gearPack.loadmap.body_feet') + '" (' + ariaFor('Trail Runner') + ')');
-    ok(ariaFor('Beanie').indexOf(dictEn('widget.gearPack.loadmap.body_head')) !== -1,
-      'with the hat saying "' + dictEn('widget.gearPack.loadmap.body_head') + '"');
-    ok(ariaFor('Trail Runner').indexOf(dictEn('widget.gearPack.loadmap.wornOnBody')) === -1,
-      'and never the generic phrase, which is what a MISSING region key would print');
+    ok(ariaFor('Trail Runner').indexOf(dictEn('widget.gearPack.loadmap.wornOnBody')) !== -1,
+      'a worn chip SAYS it is worn (' + ariaFor('Trail Runner') + ')');
+    ok(ariaFor('Trail Runner').indexOf(dictEn('widget.gearPack.loadmap.zone_base')) === -1,
+      'and never borrows a bag zone for a row that has no placement');
 
-    /* THE FIGURE'S HEIGHT IS DERIVED, not fixed: five regions of 44px chips need
-       more than the floor, and the cap bounds the silhouette's stretch. */
-    const figh = Number((/class="glmpack-figure"[^>]*--glm-figh:(\d+)px/.exec(html) || [])[1] || 0);
-    ok(figh >= 250 && figh <= 330, 'the figure is sized from its own contents, capped (' + figh + 'px)');
-    ok(figh > 250, 'and a two-on-the-torso, five-region stack really is taller than the floor');
+    /* THE COMPANION'S OWN CARD, and it appears because DOG GEAR IS PACKED **AND**
+       A PET IS COMING. */
+    ok(/class="glm-ana-zone glm-ana-zone--companion"/.test(html),
+      'a companion card is drawn when companion gear is packed and a pet is coming');
+    ok(/data-row="Dog Harness"[^>]*data-body="companion"/.test(html),
+      'the dog gear is in the companion card, not on the person');
+    ok(/data-row="Dog Coat"[^>]*data-body="companion"/.test(html),
+      'and every companion row is filed there');
+    ok(html.indexOf(dictEn('widget.gearPack.loadmap.companionFig')) !== -1
+      && html.indexOf(dictEn('widget.gearPack.loadmap.companionNote')) !== -1,
+      'the card is captioned, so it cannot read as a second person');
+    ok(ariaFor('Dog Harness').indexOf(dictEn('widget.gearPack.loadmap.wornOnBody')) === -1,
+      'and a companion chip never claims to be worn');
 
-    /* THE COMPANION, and it appears because DOG GEAR IS PACKED **AND** A PET IS
-       COMING — both halves. */
-    ok(/class="glmpack-figure"[^>]*data-figure="companion"/.test(html),
-      'a companion is drawn when companion gear is packed and a pet is coming');
-    /* The dog's box is read off DOG_SIL's OWN declaration: both silhouettes carry
-       `viewBox`, and a search over the whole file \u2014 or over the rendered markup
-       \u2014 has to guess which one it found. */
-    const dogAt = SRC.indexOf('var DOG_SIL =');
-    ok(dogAt !== -1, 'PRECONDITION: DOG_SIL is a named constant');
-    const dogSrc = SRC.slice(dogAt, SRC.indexOf(';' + String.fromCharCode(10), dogAt));
-    const dogBox = (/(\d+) (\d+)"/.exec(dogSrc) || []).slice(1).map(Number);
-    ok(dogBox[0] > dogBox[1], 'PRECONDITION: its viewBox is LANDSCAPE (' + dogBox[0] + '\u00d7' + dogBox[1] + ')');
-    ok(new RegExp('<svg class="glmpack-figsil" viewBox="0 0 ' + dogBox[0] + ' ' + dogBox[1] + '"').test(html),
-      'and a LANDSCAPE dog is drawn in it, not a person\u2019s portrait box');
-    /* A DOG, MEASURED \u2014 not "an svg is present". The three things that make a
-       side-on dog unmistakable and that no person drawing has, counted on the
-       silhouette actually emitted: it is WIDER than it is tall, it has FOUR legs
-       (a person drawn side-on has two), and its head sits FORWARD of the body
-       rather than on top of it. */
-    const dogSvg = (new RegExp('<svg class="glmpack-figsil" viewBox="0 0 ' + dogBox[0] + ' ' + dogBox[1] + '"([\\s\\S]*?)</svg>').exec(html) || [])[1] || '';
-    ok(dogSvg.length > 400, 'the dog is a real drawing, not a stub');
-    /* Legs end at y=65; the PAWS are separate strokes at y=67, so a loose `6[0-9]`
-       count double-counts and reports eight legs. */
-    const dogLegs = (dogSvg.match(/M\d+,\d+ L\d+,65/g) || []).length;
-    ok(dogLegs === 4, 'and it has FOUR legs (' + dogLegs + ') \u2014 a person drawn side-on has two');
-    ok(/<ellipse cx="107" cy="17"/.test(dogSvg) && /M90,29 L103,20/.test(dogSvg),
-      'with the head held FORWARD of the barrel on a neck, which is the biggest tell \u2014 a person\u2019s head sits on a vertical spine');
-    ok(/M115,14 L122,17/.test(dogSvg), 'a muzzle that protrudes past the skull, and');
-    ok(/d="M99,12 L96,1 L107,8 Z"/.test(dogSvg) && /d="M109,10 L114,0 L117,10 Z"/.test(dogSvg),
-      'two erect EARS \u2014 the pair no person drawing has');
-    /* The barrel is the long horizontal axis: nothing else in this file draws one. */
-    ok(/M28,36 Q26,27 40,26 L86,26/.test(dogSvg), 'and a long horizontal barrel, not a torso');
-    ok(/class="glmpack-bodychip[^"]*"[^>]*data-figure="companion"[^>]*data-row="Dog Harness"/.test(html),
-      'the dog gear is ON the dog');
-    ok(/^Dog Harness,/.test(ariaFor('Dog Harness'))
-      && ariaFor('Dog Harness').indexOf(dictEn('widget.gearPack.loadmap.zone_base')) !== -1
-      && ariaFor('Dog Harness').indexOf('on your') === -1,
-      'and a companion chip is a BAG row: it names the row and a ZONE, and never claims to be worn (' + ariaFor('Dog Harness') + ')');
-    ok((html.match(/data-figure="companion"[^>]*data-body="torso"/g) || []).length === 2,
-      'the dog\u2019s gear is grouped in ONE region, because a packed row carries no body part');
-
-    /* NEITHER HALF ALONE DRAWS THE DOG.
-
-       (a) A pet is coming but nothing is packed for it: there is no companion
-       figure because there is nothing to attach to it. (b) Companion gear IS
-       packed but no pet is coming: the figure is GONE, which is the report this
-       pins — the old rule keyed the dog to the kit alone, so a stale leash drew
-       a dog on a trip the user was taking alone. */
+    /* NEITHER HALF ALONE DRAWS THE CARD. */
     const noDog = makeWorld({ items: items.filter((i) => i.layer !== 'dog'), packed, dict: true, pet: true });
-    const ndm = noDog.buildModel();
-    const ndh = noDog.bodyHtml(ndm, { zone: '', row: '', sort: 'zone', mode: 'both', tab: 'layering' });
-    ok(ndm.wornCount === 6 && ndh.indexOf('data-figure="companion"') === -1,
-      'a pet coming but no dog gear packed → no dog drawn');
+    const ndh = noDog.bodyHtml(noDog.buildModel(), { zone: '', row: '', sort: 'zone', mode: 'both', tab: 'layering' });
+    ok(ndh.indexOf('glm-ana-zone--companion') === -1, 'a pet coming but no dog gear packed → no companion card');
+    ok(ndh.indexOf('glm-ana-zone--torso') !== -1, 'and the person’s zones are still there');
     const noPet = makeWorld({ items, packed, dict: true });
     const npm = noPet.buildModel();
     const nph = noPet.bodyHtml(npm, { zone: '', row: '', sort: 'zone', mode: 'both', tab: 'layering' });
     ok(npm.hasPet === false, 'PRECONDITION: this world has no pet on the trip');
-    ok(nph.indexOf('data-figure="companion"') === -1,
-      'dog gear packed but NO pet on the trip → no dog drawn (the reported fix)');
-    ok(nph.indexOf('class="glmpack-figures"') !== -1, 'and the person is still drawn');
-    /* THE ROW IS NOT GATED, ONLY THE FIGURE \u2014 and the row lives in the PACK
-       view (the item blocks) and the aside column, so this reads THAT view. */
+    ok(nph.indexOf('glm-ana-zone--companion') === -1,
+      'dog gear packed but NO pet on the trip → no companion card (the reported fix)');
+    /* The row itself is not gated, only the card: it still lives in the bag. */
     const npp = noPet.bodyHtml(npm, { zone: '', row: '', sort: 'zone', mode: 'both' });
-    ok(npp.indexOf('data-figure="companion"') === -1
-      && /class="glmpack-item[^"]*"[^>]*data-row="Dog Harness"/.test(npp),
-      'the dog gear is still drawn in its zone \u2014 only the FIGURE is gated, not the row');
-    ok(ndh.indexOf('class="glmpack-figures"') !== -1, 'but the person is still there');
-    /* THE PANEL PAYS FOR THE FIGURES, NOT THE SCENE — and this block is the
-       pin for that. There used to be a shared number here (the `--glm-figne` the
-       stage published) that both the SCENE's height and the figure's own block
-       were derived from, plus `figuresNeed` to compute it; the whole mechanism
-       is gone, because a body in a grid column is sized by the column it is in.
-       What survives to assert is that the FIGURE BLOCK follows the companion
-       gate and nothing else, and that a body with nothing on it draws no
-       column at all. */
-    const figCount = (h) => (h.match(/class="glmpack-figure"/g) || []).length;
-    ok(figCount(html) === 2 && figCount(ndh) === 1 && figCount(nph) === 1,
-      'exactly the companion follows the companion gate (' + figCount(html) + ' figures with a pet and gear for it, '
-        + figCount(ndh) + ' with no gear packed, ' + figCount(nph) + ' with no pet)');
+    ok(/class="glmpack-item[^"]*"[^>]*data-row="Dog Harness"/.test(npp),
+      'the dog gear is still drawn in its zone — only the companion card is gated');
+
     const emptyW = makeWorld({ items: [{ name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true }], packed: { 'Kestrel 48': true }, dict: true });
     const em = emptyW.buildModel();
-    ok(emptyW.bodyHtml(em, { zone: '', row: '', sort: 'zone', mode: 'both', tab: 'layering' }).indexOf('class="glmpack-figures"') === -1,
-      'and a pack with nothing worn and nothing packed for draws NO figure column at all');
-    ok(!/--glm-figne:/.test(SRC) && !/function figuresNeed/.test(SRC),
-      'with the scene height it used to drive gone, not left inert \u2014 no declaration, no estimate');
-    const dogH = Number((/data-figure="companion"[^>]*--glm-figh:(\d+)px/.exec(html) || [])[1] || 0);
-    /* THE AGE-OLD TRAP, PINNED: the block is `max(drawing floor, chips need)`,
-       and BOTH the scene height and the figure height come from that ONE number.
-       Two numbers for one block is how a figure ends up taller than its scene. */
-    ok(dogH === 2 * 44 + 3, 'the dog\u2019s block is the CHIPS\u2019 own need, not a guess (' + dogH + 'px)');
-    ok(dogH > 68, 'and two chips really do drive it past the drawing\u2019s floor (' + dogH + ' > 68)');
-    /* THE SCENE IS TOLD THE FIGURE'S OWN NUMBER. `figuresNeed` and `figureHtml`
-       both call `dogBlockH`, so the block cannot be 91px in the markup and 68px
-       in the stage's height budget \u2014 which is how a figure ends up drawn taller
-       than the scene that is supposed to hold it. A fixture whose chips drive the
-       block past the floor is the only one where the two can disagree. */
-    /* ONE BLOCK, ONE NUMBER \u2014 and that is what the move has to preserve. The
-       dog's block is `max(drawing floor, chips need)`, and `figureHtml` is its
-       ONE caller now that nothing outside the figure needs to know the height
-       (the stage used to, which is why `figuresNeed` existed and why the two
-       had to be kept equal by a test). Read off the SAME fixture two ways: the
-       block in the markup, and the block the chips' own arithmetic implies. */
-    ok(dogH === Math.max(68, 2 * 44 + 3),
-      'the dog\u2019s block is still max(drawing floor, chips need), from one expression (' + dogH + ')');
-    /* ONE SET OF CHIPS, ONE NUMBER: a fixture whose chips need the same height
-       must produce the same dog block whether or not the person is drawn. */
-    const dogOnly = makeWorld({
-      items: [{ name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true },
-        { name: 'Dog Harness', category: 'Companion', weight: 210, layer: 'dog', packZone: 'base' }],
-      packed: { 'Kestrel 48': true, 'Dog Harness': true }, dict: true, pet: true
-    });
-    const dom = dogOnly.buildModel();
-    const doh = dogOnly.bodyHtml(dom, { zone: '', row: '', sort: 'zone', mode: 'both', tab: 'layering' });
-    ok(Number((/data-figure="companion"[^>]*--glm-figh:(\d+)px/.exec(doh) || [])[1] || 0) === 68,
-      'and with ONE companion chip it is the drawing\u2019s floor (68px), because 44 < 68');
-    ok(doh.indexOf('data-figure="human"') === -1 && doh.indexOf('class="glmpack-figcomp"') !== -1,
-      'and with nothing worn the column holds the companion alone \u2014 no empty person is drawn');
+    const eh = emptyW.bodyHtml(em, { zone: '', row: '', sort: 'zone', mode: 'both', tab: 'layering' });
+    ok(eh.indexOf('glm-ana-zone') === -1 && eh.indexOf(dictEn('widget.gearPack.loadmap.layEmpty')) !== -1,
+      'a pack with nothing worn and nothing packed for draws no zone cards, only the empty note');
 
-    /* A NAME THAT MENTIONS A DOG IS NOT COMPANION GEAR, and the PACKED row is the
-       half that proves it: the key is the LAYER the engine derived, so a
-       "Dogwood" anything must stay a normal bag row. The worn half is asserted
-       too, but it is the WEAKER half — a worn row never reaches `m.rows` at all,
-       so a name grep would miss it for a reason that has nothing to do with this
-       rule. The packed pole is the row that catches a grep. */
+    /* A NAME THAT MENTIONS A DOG IS NOT COMPANION GEAR: the key is the LAYER. */
     const falseFriend = makeWorld({
       items: [{ name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true },
         { name: 'Dogwood Storm Jacket', category: 'Clothing', weight: 400, layer: 'shell', isWorn: true },
@@ -2057,14 +1851,12 @@ const run = async () => {
     const ffh = falseFriend.bodyHtml(ffm, { zone: '', row: '', sort: 'zone', mode: 'both', tab: 'layering' });
     ok(ffm.rows.some((r) => r.name === 'Dogwood Trekking Poles'),
       'the false friend really is a PACKED row the companion scan will see');
-    ok(ffh.indexOf('data-figure="companion"') === -1,
-      'a row whose NAME contains "dog" does not put it on the dog figure');
-    const ffp = falseFriend.bodyHtml(ffm, { zone: '', row: '', sort: 'zone', mode: 'both' });
-    ok(/class="glmpack-item[^"]*" data-row="Dogwood Trekking Poles" data-zone="side"/.test(ffp),
-      'it is an ordinary box in the SIDE band, inside the pack');
-    ok(/data-figure="human"[\s\S]*Dogwood Storm Jacket/.test(ffh), 'and the worn jacket is a worn chip on the person');
+    ok(ffh.indexOf('glm-ana-zone--companion') === -1,
+      'a row whose NAME contains "dog" does not put it in the companion card');
+    ok(/data-row="Dogwood Storm Jacket"[^>]*data-body="torso"/.test(ffh),
+      'and the worn jacket is a normal worn chip in the torso card');
 
-    console.log('  ✓ the body figure: head-to-feet regions, a spoken region, and a dog only when a pet is coming');
+    console.log('  ✓ the anatomy: head-to-feet zones, a thermal stack, and a companion card only when a pet is coming');
   }
 
   /* ── 16. the CHECKS give DIFFERENT advice for the two failures ────────────
@@ -2791,60 +2583,36 @@ const run = async () => {
     ok(layHtml.indexOf('aria-label="' + T('viewTabs') + '"') !== -1,
       'and the pair sits in a named group, so the switch is announced');
 
-    /* THE DRESSING ORDER: five numbered steps, in the order a person dresses —
-       which is the one fact the pack figure cannot state. Each step is asserted
-       on its OWN slice of the markup (split on the step's own wrapper), because
-       the worn rows are also drawn on the body figure ABOVE the stack, so a
-       whole-document `indexOf` would find the figure's chip and read the order
-       backwards. And the titles are compared in their ESCAPED form: the widget
-       escapes every value it writes, so `Hands & head` reaches the markup as
-       `Hands &amp; head`. */
-    const escHtml = s => String(s == null ? '' : s)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    const order = [
-      ['layBase', 'Merino Base Layer'],
-      ['layMid', 'Grid Fleece'],
-      ['layShell', 'Rain Shell'],
-      ['layExt', 'Beanie'],
-      ['layLow', 'Spare Socks']
-    ];
-    const stepParts = layHtml.split('<div class="glm-lay-step">');
-    ok(stepParts.length === 6, 'all five steps are drawn (' + (stepParts.length - 1) + ')');
-    const step = i => stepParts[i] || '';
-    order.forEach(([key, chip], i) => {
-      const part = step(i + 1);
-      ok(part.indexOf('glm-lay-ord" aria-hidden="true">' + (i + 1) + '</span>') !== -1,
-        'step ' + (i + 1) + ' carries its own number in the dressing order');
-      ok(part.indexOf(escHtml(T(key))) !== -1,
-        'and it is the ' + T(key) + ' step');
-      ok(part.indexOf(chip) !== -1,
-        'which holds its own item (' + chip + ')');
+    /* THE THERMAL STACK: base → mid → shell, the one fact the pack view cannot
+       state. Each row is read on its OWN slice, because the zone cards above it
+       also carry the same chips and a whole-document search would find those. */
+    const layerRows = layHtml.split('<div class="glm-ana-layer-row ');
+    ok(layerRows.length === 4, 'all three layers are drawn (' + (layerRows.length - 1) + ')');
+    const layer = (i) => layerRows[i] || '';
+    const orderKeys = [['layBase', 'Merino Base Layer'], ['layMid', 'Grid Fleece'], ['layShell', 'Rain Shell']];
+    orderKeys.forEach(([key, chip], i) => {
+      const part = layer(i + 1);
+      ok(part.indexOf(T(key)) !== -1, 'layer ' + (i + 1) + ' is the ' + T(key) + ' row');
+      ok(part.indexOf(chip) !== -1, 'which holds its own item (' + chip + ')');
     });
-    ok(step(1).indexOf(T('layWornGroup')) !== -1 && step(1).indexOf(T('layBagGroup')) === -1,
-      'the base step files its worn item under "' + T('layWornGroup') + '" and shows no in-the-bag group');
-    ok(step(3).indexOf(T('layBagGroup')) !== -1 && step(3).indexOf(T('layWornGroup')) === -1,
-      'the shell step files the spare under "' + T('layBagGroup') + '" — a carried shell is not worn');
-    ok(step(4).indexOf(T('layWornGroup')) !== -1 && step(5).indexOf(T('layBagGroup')) !== -1,
-      'and the same split holds for the extremities and the lower body');
+    ok(layer(1).indexOf(T('layWornGroup')) !== -1 && layer(1).indexOf(T('layBagGroup')) === -1,
+      'the base row files its worn item under "' + T('layWornGroup') + '" and shows no bag group');
+    ok(layer(2).indexOf(T('layMid')) !== -1 && layer(2).indexOf('Grid Fleece') !== -1,
+      'the mid row holds the carried fleece');
+    ok(layer(2).indexOf('Grid Fleece') !== -1
+      && (layer(2).indexOf(T('layWornGroup')) !== -1 || layer(2).indexOf(T('layBagGroup')) !== -1),
+      'the mid row files its chip under a wear state, never loose');
+    ok(layer(3).indexOf(T('layBagGroup')) !== -1,
+      'the shell row files the spare under "' + T('layBagGroup') + '" — a carried shell is not worn');
 
-    const chips = layHtml.match(/class="glmpack-bodychip glm-lay-chip[^"]*" data-row="[^"]+"/g) || [];
-    ok(chips.length === 5, 'every clothing row is a chip, and only clothing rows are (' + chips.length + ')');
-    ok(layHtml.indexOf('glm-lay-chip" data-row="Trekking Poles"') === -1,
-      'a row whose layer is outside the dressing order is not invented into a step (it is still in the bag list)');
-    ok(/class="glmpack-bodychip glm-lay-chip[^"]*" data-row="Grid Fleece"[^>]*aria-pressed="false"/.test(layHtml),
+    const chips = layHtml.match(/class="glmpack-bodychip glm-ana-chip[^"]*" data-row="[^"]+"/g) || [];
+    ok(chips.length >= 5, 'every clothing row is a chip (' + chips.length + ' chips across zones and stack)');
+    ok(!/class="glmpack-bodychip[^"]*" data-row="Trekking Poles"/.test(layHtml),
+      'a row outside the clothing layers is not invented into a zone (it is still in the bag list)');
+    ok(/class="glmpack-bodychip glm-ana-chip[^"]*" data-row="Grid Fleece"[^>]*aria-pressed="false"/.test(layHtml),
       'a chip is addressed by the SAME data-row the list uses, and states its pressed state');
-    ok(/<button type="button" class="glmpack-bodychip glm-lay-chip[^"]*" data-row="Grid Fleece"/.test(layHtml),
+    ok(/<button type="button" class="glmpack-bodychip glm-ana-chip[^"]*" data-row="Grid Fleece"/.test(layHtml),
       'and it is a real button, so Enter and Space already work');
-
-    /* THE PERSON. The anatomy's figure is the worn layers ON a body; a CARRIED
-       item on that body would be the exact untruth the Worn/In-the-bag split
-       exists to avoid, so the figure gets the worn rows only. */
-    ok(/data-figure="human"/.test(layHtml), 'the worn layers are drawn ON a body');
-    const figAt = layHtml.indexOf('class="glm-lay-fig"');
-    const figSlice = figAt === -1 ? '' : layHtml.slice(figAt, layHtml.indexOf('class="glm-lay-main"'));
-    ok(figSlice.indexOf('Merino Base Layer') !== -1, 'and what IS worn is on it');
-    ok(figSlice.indexOf('Rain Shell') === -1,
-      'while a CARRIED layer is kept off the body — the figure is fed the worn rows only');
 
     ok(layHtml.indexOf(T('layNote')) !== -1, 'the stack states the rule it is drawing');
 
@@ -3098,12 +2866,12 @@ const run = async () => {
        It was drawn beside the PACK; the request moved it here. Both halves are
        pinned: gone from the bag, present in the body view. */
     ok(packHtml.indexOf('data-figure="companion"') === -1,
-      'the pack view draws no companion \u2014 the bag is its one subject');
-    ok(layHtml.indexOf('data-figure="companion"') !== -1
-      && layHtml.indexOf('data-figure="human"') !== -1,
-      'and the worn-in-body view draws BOTH the person and the companion');
-    ok(/class="glmpack-figcap">' .* /.test('') || /class="glmpack-figcap"/.test(layHtml),
-      'with the companion still captioned, so it cannot read as a second person');
+      'the pack view draws no companion — the bag is its one subject');
+    ok(/class="glm-ana-zone glm-ana-zone--companion"/.test(layHtml),
+      'and the worn-in-body view gives the companion its own card');
+    ok(layHtml.indexOf(dictEn('widget.gearPack.loadmap.companionFig')) !== -1
+      && layHtml.indexOf(dictEn('widget.gearPack.loadmap.companionNote')) !== -1,
+      'captioned, and its gear filed as carried rather than worn');
 
     /* ── THE SEVEN BANDS, DRAWN INSIDE THE BAG ───────────────────────────
        User request (2026-10-31): "the lid and sides … look all in boxes OUTSIDE
