@@ -838,8 +838,8 @@ function run() {
       'Companion pins 3 of its 6 catalog rows to activities (the live axis the old gate removed)');
     assert.equal(k.categoryAxisProfile('Essentials').actVariedRows, 0,
       'Essentials pins none (the dead axis the old gate preserved)');
-    assert.equal(k.categoryAxisProfile('Backpack').actVariedRows, 3,
-      'Backpack pins its waterproof kit rows (liner, cover, ultralight trash bag) to hiking/walking');
+    assert.equal(k.categoryAxisProfile('Backpack').actVariedRows, 4,
+      'Backpack pins its waterproof kit rows (liner, cover, ultralight trash bag) to hiking/walking, plus the running belt');
     // The declared and measured halves agree — the same contract `--check`
     // enforces, asserted on the engine side so a divergence fails here too.
     for (const cat of Object.keys(PROFILE_TABLE)) {
@@ -3045,6 +3045,20 @@ function run() {
   const linerRow = k.SUGGEST.Backpack.find((row) => row.name === 'Waterproof Pack Liner');
   assert.ok(linerRow && Array.isArray(linerRow.tags) && linerRow.tags.indexOf('waterproof') !== -1,
     'the waterproof rows carry the waterproof tag the seeded closet inherits');
+
+  // Running belt (user request): a 1 L, 150 g, any-temperature carry row
+  // scoped to running. It must live in the Backpack catalog (that is what
+  // seeds the starter closet) and answer the running activity band.
+  const beltRow = k.SUGGEST.Backpack.find((row) => row.name === 'Running Belt 1 L');
+  assert.ok(beltRow, 'the starter catalog carries the running belt');
+  assert.equal(beltRow.layer, 'carry', 'the belt is the running carry answer');
+  assert.equal(beltRow.wt, '150 g', 'its stated weight is 150 g');
+  // `.join` rather than deepEqual: the catalog lives in the harness's vm
+  // realm, so its arrays fail a cross-realm prototype comparison.
+  assert.equal(beltRow.temp.join(','), 'any', 'rated for any temperature');
+  assert.equal(beltRow.act.join(','), 'running', 'and scoped to running');
+  assert.equal(k.catalogBandsFor('Backpack', beltRow).bestForActivity, 'running',
+    'the seeded closet row records running as its best-for activity');
 
   console.log(`GearKit.tests.js → ${Object.keys(k).length} exports OK (vocabulary + strategy-plan + dark-window contract verified)`);
 }
