@@ -491,6 +491,209 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
     return html + '</div>';
   }
 
+  // ── Hourly-detail modal (tap a compact sky-wcard to inspect the day) ──
+  var _skyDetailModalEl = null;
+  var _skyDetailModalTrigger = null;
+  var _skyDetailModalDay = 0;
+  var _skyDetailModalFocusHour = null;
+  var _skyDetailModalKeyHandler = null;
+
+  function _skyUiSvgModal(name) {
+    var paths = {
+      chevronLeft: '<path d="m15 18-6-6 6-6"></path>',
+      chevronRight: '<path d="m9 18 6-6-6-6"></path>',
+      sun: '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>',
+      moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>',
+      sunrise: '<path d="M12 3v3"></path><path d="M5.6 6.6l2.1 2.1"></path><path d="M3 13h3"></path><path d="M18 13h3"></path><path d="M16.3 8.7l2.1-2.1"></path><path d="M3 18h18"></path><path d="M7 13a5 5 0 0 1 10 0"></path>',
+      sunset: '<path d="M12 3v3"></path><path d="M5.6 6.6l2.1 2.1"></path><path d="M3 13h3"></path><path d="M18 13h3"></path><path d="M16.3 8.7l2.1-2.1"></path><path d="M3 18h18"></path><path d="M7 13a5 5 0 0 1 10 0"></path><path d="M16 21l-4-3-4 3"></path>',
+      golden: '<path d="M12 3v2"></path><path d="M12 19v2"></path><path d="M4.9 4.9l1.4 1.4"></path><path d="M17.7 17.7l1.4 1.4"></path><path d="M3 12h2"></path><path d="M19 12h2"></path><circle cx="12" cy="12" r="4"></circle>'
+    };
+    var p = paths[name] || paths.sun;
+    return '<svg class="sky-ui-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + p + '</svg>';
+  }
+
+  function _skyParseTimeToHours(str) {
+    var r = (typeof window !== 'undefined' && window.__SkytimeRender && typeof window.__SkytimeRender._parseTimeToHours === 'function')
+      ? window.__SkytimeRender._parseTimeToHours : null;
+    if (r) {
+      try { var v = r(str); if (typeof v === 'number' && isFinite(v)) return v; } catch (_) {}
+    }
+    var m = _parseFmtTime(str);
+    return (m == null) ? NaN : (m / 60);
+  }
+
+  function _skyElevationAt(hour, riseH, setH, maxAlt) {
+    var r = (typeof window !== 'undefined' && window.__SkytimeRender && typeof window.__SkytimeRender._elevationAt === 'function')
+      ? window.__SkytimeRender._elevationAt : null;
+    if (r) {
+      try { var v = r(hour, riseH, setH, maxAlt); if (typeof v === 'number' && isFinite(v)) return v; } catch (_) {}
+    }
+    var peak = (typeof maxAlt === 'number') ? maxAlt : 64;
+    if (!(setH > riseH)) return -6;
+    if (hour < riseH || hour > setH) return -6;
+    var t = (hour - riseH) / (setH - riseH);
+    return Math.round(Math.sin(Math.PI * t) * peak);
+  }
+
+  function _buildSkyDetailDayNav(dayOffset) {
+    var d = _widgetDate(dayOffset);
+    var locale = (typeof window !== 'undefined' && window.localStorage && window.localStorage.getItem('td_locale') === 'es') ? 'es' : 'en';
+    var days = locale === 'es' ? ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'] : ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    var months = locale === 'es' ? ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'] : ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    var dayLabel = dayOffset === 0 ? (locale === 'es' ? 'Hoy' : 'Today') : dayOffset === 1 ? (locale === 'es' ? 'Mañana' : 'Tomorrow') : days[d.getDay()];
+    var dateLabel = months[d.getMonth()] + ' ' + d.getDate();
+    return '<span class="sky-hero-day-label"><span class="lunar-nav-inline sky-nav-inline">'
+      + '<button class="lunar-nav-btn sky-nav-bar-btn" id="sky-nav-prev" type="button" aria-label="Prev">' + _skyUiSvgModal('chevronLeft') + '</button>'
+      + '<span class="lunar-hero-day-label sky-nav-bar-label">' + _esc(dayLabel + ' · ' + dateLabel) + '</span>'
+      + '<button class="lunar-nav-btn sky-nav-bar-btn sky-nav-bar-btn--right" id="sky-nav-next" type="button" aria-label="Next">' + _skyUiSvgModal('chevronRight') + '</button>'
+      + '</span></span>';
+  }
+
+  function _buildSkyDetailSummary(sky) {
+    return '<div class="sky-cards-summary" aria-label="Day summary">'
+      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">' + _skyUiSvgModal('sun') + '</span> Daylight <b>' + _esc(sky.daylightHrs) + '</b></span>'
+      + '<span class="sky-cs-sep" aria-hidden="true">·</span>'
+      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">' + _skyUiSvgModal('golden') + '</span> Golden Hour <b>' + _esc(sky.goldenHour) + '</b></span>'
+      + '<span class="sky-cs-sep" aria-hidden="true">·</span>'
+      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">' + _skyUiSvgModal('moon') + '</span> Moonrise <b>' + _esc(sky.moonrise) + '</b></span>'
+      + '<span class="sky-cs-sep" aria-hidden="true">·</span>'
+      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">' + _skyUiSvgModal('moon') + '</span> Moonset <b>' + _esc(sky.moonset) + '</b></span>'
+      + '</div>';
+  }
+
+  function _buildSkyDetailHourlyCards(dayOffset) {
+    var sky = _skyForOffset(dayOffset || 0);
+    var riseH = _skyParseTimeToHours(sky.sunrise);
+    var setH = _skyParseTimeToHours(sky.sunset);
+    if (!isFinite(riseH)) riseH = 6;
+    if (!isFinite(setH)) setH = 18;
+    var moonEmoji = sky.moonEmoji || '🌙';
+    var starsAlpha = _starAlpha(sky);
+    var nowHour = new Date().getHours();
+    var isToday = (dayOffset || 0) === 0;
+    var nowHourMark = isToday ? nowHour : -1;
+    var moonriseH = _skyParseTimeToHours(sky.moonrise);
+    var moonsetH = _skyParseTimeToHours(sky.moonset);
+    if (!isFinite(moonriseH)) moonriseH = 20;
+    if (!isFinite(moonsetH)) moonsetH = 8;
+    if (moonsetH < moonriseH) moonsetH += 24;
+    var html = '<div class="sky-hourly-scroll" id="sky-hourly-scroll" style="--sky-stars-alpha:' + starsAlpha.toFixed(2) + ';">';
+    for (var h = 0; h < 24; h++) {
+      var isDay = h >= riseH && h <= setH;
+      var isTwilight = (h >= riseH - 0.75 && h < riseH) || (h > setH && h <= setH + 0.75);
+      var isNight = !isDay && !isTwilight;
+      var bgClass = isNight ? 'sky-hr-night' : (isTwilight ? 'sky-hr-twilight' : 'sky-hr-day');
+      var sunElev = _skyElevationAt(h, riseH, setH, 64);
+      var sunPct = Math.max(0, Math.min(100, ((sunElev + 6) / 90) * 100));
+      var moonElev = _skyElevationAt(h, moonriseH, moonsetH, 50);
+      var moonPct = Math.max(0, Math.min(100, ((moonElev + 6) / 90) * 100));
+      var timeStr = _fmtMins(h * 60);
+      var period = isNight ? 'night' : (isTwilight ? 'twilight' : 'day');
+      var isGoldenHr = (h >= riseH && h < riseH + 0.75) || (h > setH - 0.75 && h <= setH);
+      var nowCls = h === nowHourMark ? ' sky-hr-now' : '';
+      html += '<div class="sky-hr-card ' + bgClass + (isGoldenHr ? ' sky-hr-golden' : '') + nowCls + '" data-hr-hour="' + h + '" data-hr-sun-elev="' + sunElev + '" data-hr-moon-elev="' + moonElev + '" data-hr-period="' + period + '" data-hr-golden="' + (isGoldenHr ? '1' : '0') + '" role="button" tabindex="0" title="' + _esc(timeStr + ' · Sun ' + sunElev + '° · Moon ' + moonElev + '°' + (isGoldenHr ? ' · Golden Hour' : '')) + '">';
+      html += '<div class="sky-hr-time">' + _esc(timeStr) + '</div>';
+      html += '<div class="sky-hr-body">';
+      if (isDay || isTwilight) {
+        var sunY = 100 - sunPct;
+        html += '<div class="sky-hr-sun" style="bottom:' + sunY + '%;opacity:' + (isTwilight ? 0.4 : (sunElev > 0 ? 1 : 0.3)) + ';">' + _skyUiSvgModal('sun') + '</div>';
+      }
+      var moonY = 100 - moonPct;
+      html += '<div class="sky-hr-moon" style="bottom:' + moonY + '%;opacity:' + (moonElev > -6 ? 0.9 : 0.15) + ';">' + _esc(moonEmoji) + '</div>';
+      html += '<div class="sky-hr-elev-bar" style="height:' + Math.max(2, sunPct) + '%;background:' + (isDay ? 'rgba(251,191,36,0.5)' : 'rgba(148,163,184,0.3)') + ';"></div>';
+      html += '</div>';
+      html += '<div class="sky-hr-elev-label">' + (h === Math.round(riseH) ? _skyUiSvgModal('sunrise') : h === Math.round(setH) ? _skyUiSvgModal('sunset') : '') + '</div>';
+      html += '</div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function _renderSkyDetailModalContent() {
+    if (!_skyDetailModalEl) return;
+    var body = _skyDetailModalEl.querySelector('[data-sky-detail-body]');
+    if (!body) return;
+    var sky = _skyForOffset(_skyDetailModalDay || 0);
+    body.innerHTML = ''
+      + '<div class="sky-detail-modal-top">'
+      + _buildSkyDetailDayNav(_skyDetailModalDay || 0)
+      + _buildSkyDetailSummary(sky)
+      + '</div>'
+      + '<div id="sky-view-cards">' + _buildSkyDetailHourlyCards(_skyDetailModalDay || 0) + '</div>';
+    var prevBtn = body.querySelector('#sky-nav-prev');
+    var nextBtn = body.querySelector('#sky-nav-next');
+    if (prevBtn) prevBtn.addEventListener('click', function (e) { if (e) e.stopPropagation(); _skyDetailModalDay = (_skyDetailModalDay || 0) - 1; _renderSkyDetailModalContent(); });
+    if (nextBtn) nextBtn.addEventListener('click', function (e) { if (e) e.stopPropagation(); _skyDetailModalDay = (_skyDetailModalDay || 0) + 1; _renderSkyDetailModalContent(); });
+    // Scroll/focus the tapped hour card if provided.
+    if (_skyDetailModalFocusHour != null) {
+      var target = body.querySelector('.sky-hr-card[data-hr-hour="' + String(_skyDetailModalFocusHour) + '"]');
+      if (target && typeof target.scrollIntoView === 'function') {
+        try { target.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (_) { try { target.scrollIntoView(); } catch (_2) {} }
+      }
+      _skyDetailModalFocusHour = null;
+    }
+  }
+
+  function _closeSkyDetailModal() {
+    if (!_skyDetailModalEl) return false;
+    try {
+      if (_skyDetailModalKeyHandler && typeof document !== 'undefined') document.removeEventListener('keydown', _skyDetailModalKeyHandler);
+    } catch (_) {}
+    _skyDetailModalKeyHandler = null;
+    try { if (_skyDetailModalEl.parentNode) _skyDetailModalEl.parentNode.removeChild(_skyDetailModalEl); } catch (_) {}
+    _skyDetailModalEl = null;
+    var trig = _skyDetailModalTrigger;
+    _skyDetailModalTrigger = null;
+    if (trig && typeof trig.focus === 'function') { try { trig.focus(); } catch (_) {} }
+    return true;
+  }
+
+  function _openSkyDetailModal(hour, triggerEl) {
+    if (typeof document === 'undefined' || !document.body) return false;
+    _closeSkyDetailModal();
+    _skyDetailModalDay = _wDay || 0;
+    _skyDetailModalFocusHour = (typeof hour === 'number' && isFinite(hour)) ? Math.max(0, Math.min(23, Math.round(hour))) : null;
+    _skyDetailModalTrigger = triggerEl || (document.activeElement || null);
+    var ov = document.createElement('div');
+    ov.className = 'td-sky-detail-modal';
+    ov.setAttribute('role', 'dialog');
+    ov.setAttribute('aria-modal', 'true');
+    ov.setAttribute('aria-label', 'Skyline hourly view');
+    ov.innerHTML = ''
+      + '<div class="td-sky-detail-modal-backdrop" data-sky-detail-close></div>'
+      + '<div class="td-sky-detail-modal-panel">'
+      + '  <div class="td-sky-detail-modal-head">'
+      + '    <div class="td-sky-detail-modal-title">Skyline & Sun Curve</div>'
+      + '    <button type="button" class="td-sky-detail-modal-close" data-sky-detail-close aria-label="Close">✕</button>'
+      + '  </div>'
+      + '  <div class="td-sky-detail-modal-body" data-sky-detail-body></div>'
+      + '</div>'
+      + '<style>'
+      + '.td-sky-detail-modal{position:fixed;inset:0;z-index:100050;display:flex;align-items:center;justify-content:center;padding:16px;}'
+      + '.td-sky-detail-modal-backdrop{position:absolute;inset:0;background:rgba(2,6,23,.62);backdrop-filter:blur(2px);}'
+      + '.td-sky-detail-modal-panel{position:relative;z-index:1;width:min(980px,96vw);max-height:92vh;display:flex;flex-direction:column;background:rgba(15,23,42,.98);border:1px solid rgba(255,255,255,.12);border-radius:14px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.45);}'
+      + '.td-sky-detail-modal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.08);}'
+      + '.td-sky-detail-modal-title{font:700 13px/1.2 Inter,sans-serif;color:var(--text-primary,#f8fafc);}'
+      + '.td-sky-detail-modal-close{width:30px;height:30px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:var(--text-secondary,#94a3b8);cursor:pointer;}'
+      + '.td-sky-detail-modal-body{overflow:auto;padding:10px 12px 12px;}'
+      + '.sky-detail-modal-top{display:flex;flex-direction:column;gap:8px;margin-bottom:8px;}'
+      + '</style>';
+    document.body.appendChild(ov);
+    _skyDetailModalEl = ov;
+    _skyDetailModalKeyHandler = function (e) {
+      if (e && e.key === 'Escape') { if (e.stopPropagation) e.stopPropagation(); _closeSkyDetailModal(); }
+    };
+    try { document.addEventListener('keydown', _skyDetailModalKeyHandler); } catch (_) {}
+    var closers = ov.querySelectorAll('[data-sky-detail-close]');
+    for (var i = 0; i < closers.length; i++) {
+      closers[i].addEventListener('click', function (e) { if (e) e.stopPropagation(); _closeSkyDetailModal(); });
+    }
+    _renderSkyDetailModalContent();
+    var closeBtn = ov.querySelector('.td-sky-detail-modal-close');
+    if (closeBtn && typeof closeBtn.focus === 'function') { try { closeBtn.focus(); } catch (_) {} }
+    return true;
+  }
+
   function mountSkylineWidget(slotEl, props) {
     if (!slotEl) return;
     var sky = _skyForOffset(_wDay);
@@ -543,7 +746,7 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
       card.addEventListener('click', function (ev) {
         var target = ev && ev.target;
         var interactive = target && target.closest
-          ? target.closest('button, input, a, select, textarea, .wam-trigger, [role="button"]')
+          ? target.closest('button, input, a, select, textarea, .wam-trigger, [role="button"], .sky-wcard')
           : null;
         if (interactive) return;
         if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
@@ -551,6 +754,29 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
           window.globalOpenWidgetFullPanel('Skyline');
         }
       });
+    }
+
+    // Tap a compact hourly card to open detailed hourly view in a modal.
+    var wcards = slotEl.querySelectorAll('.sky-wcard[data-sky-wcard-hour]');
+    for (var wc = 0; wc < wcards.length; wc++) {
+      (function (el) {
+        el.style.cursor = 'pointer';
+        el.setAttribute('tabindex', '0');
+        el.setAttribute('role', 'button');
+        var open = function (ev) {
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          var hour = parseInt(el.getAttribute('data-sky-wcard-hour'), 10);
+          _openSkyDetailModal(isNaN(hour) ? 0 : hour, el);
+        };
+        el.addEventListener('click', open);
+        el.addEventListener('keydown', function (ev) {
+          if (!ev) return;
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            if (ev.preventDefault) ev.preventDefault();
+            open(ev);
+          }
+        });
+      })(wcards[wc]);
     }
 
     // Day paging + Curve/Cards toggle (persisted).
@@ -638,6 +864,7 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
       }
       slotEl.__skyListeners = [];
     }
+    _closeSkyDetailModal();
     slotEl.innerHTML = '';
   }
 
