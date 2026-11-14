@@ -11528,6 +11528,40 @@ async function runTests() {
       'the Backpack group does not report 0 items when that row is present');
   });
 
+  await tester.group('a pack liner cannot displace the owned backpack', (t) => {
+    // User report: the Backpack group showed the liner/cover recommendations but
+    // not the pack in the closet. A 'Trash Bag Liner' stored under the canonical
+    // Pack Liner subcategory was classified as CARRY, so the one-carry-per-trip
+    // filter chose it and withheld the real pack.
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Waterproof Pack Liner', category: 'Backpack', subcategory: 'Pack Liner', weight: 45 },
+        { name: 'Trash Bag Liner', category: 'Backpack', subcategory: 'Pack Liner', weight: 20 },
+        { name: 'Waterproof Pack Cover', category: 'Backpack', subcategory: 'Waterproof Cover', weight: 90 },
+        { name: 'Kestrel 48', category: 'Backpack', subcategory: 'Pack', weight: 1100, isBackpack: true },
+      ],
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify({
+          origin: 'Sierra', activity: 'hiking', tempLow: 8, tempHigh: 20,
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('data-gp-item="Kestrel 48"') !== -1,
+      'the owned backpack is still listed beside its liner and cover');
+    const at = html.indexOf('data-gp-item="Trash Bag Liner"');
+    const next = at === -1 ? -1 : html.indexOf('data-gp-item="', at + 1);
+    const linerRow = at === -1 ? '' : html.slice(at, next === -1 ? html.length : next);
+    t.assert(linerRow.indexOf('data-gp-layer="carry"') === -1,
+      'the Trash Bag Liner is not painted as a carry item');
+    t.assert(linerRow.indexOf('data-gp-layer="liner"') !== -1,
+      'it keeps the liner role its Pack Liner subcategory names');
+  });
+
   await tester.group('Gear with NO category still renders (BASE_GEAR items are not dropped)', (t) => {
     // Real trip gear from MissionPlanner BASE_GEAR carries no category field
     // at all — the old allowlist gate dropped those items entirely (only the

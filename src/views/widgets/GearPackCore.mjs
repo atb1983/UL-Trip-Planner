@@ -4946,6 +4946,14 @@ function _scanTripTemps(dayArr, draft) {
     if (rawName.indexOf('pack cover') >= 0 || rawName.indexOf('rain cover') >= 0 ||
         rawName.indexOf('waterproof cover') >= 0) return LAYERS.cover;
     if (rawName.indexOf('pack liner') >= 0 || rawName.indexOf('liner bag') >= 0) return LAYERS.liner;
+    // The canonical SUBCATEGORY names the role even when the item's own name
+    // does not ('Trash Bag Liner'). This must run BEFORE the generic pack token
+    // below: that rule reads 'Pack Liner' as CARRY, which made a liner the
+    // trip's one carry item and filtered the actual backpack out of the list
+    // (user report: the Backpack group showed only the liner/cover suggestions,
+    // not the pack the user owns).
+    if (sub.indexOf('pack liner') >= 0 || sub.indexOf('liner bag') >= 0) return LAYERS.liner;
+    if (sub.indexOf('waterproof cover') >= 0 || sub.indexOf('pack cover') >= 0 || sub.indexOf('rain cover') >= 0) return LAYERS.cover;
     // The OTHER role: a row that STATES the canonical Other category is that
     // category's row — the multi-tool, the pack liner — and wears its layer
     // ('Other · Kit'), never the generic `accessory` fallback. `LAYERS.other`,
@@ -5130,6 +5138,12 @@ function _scanTripTemps(dayArr, draft) {
   function _isCarryItem(it) {
     if (!it) return false;
     if (it.isBackpack === true) return true;
+    // Backpack is also the CATEGORY that owns the pack's liner and cover. Those
+    // are gear IN the pack, not the pack itself: treating the category alone as
+    // carry made a liner satisfy the carry requirement and, in the checklist's
+    // one-carry-per-trip filter, push the real backpack off the list.
+    var cls = _layer(it).cls;
+    if (cls === 'liner' || cls === 'cover') return false;
     var tx = _tax();
     if (tx) {
       try {
@@ -5137,7 +5151,7 @@ function _scanTripTemps(dayArr, draft) {
         if (_catKey(_catOfItem(it)) === 'Backpack') return true;
       } catch (_) { /* taxonomy absent — fall through to the heuristics */ }
     }
-    return _layer(it).cls === 'carry';
+    return cls === 'carry';
   }
 
   // Typical weights + on-body status for MISSING mandatory recommendations:
