@@ -942,7 +942,7 @@ async function runTests() {
     // (b) Pitch off → the 🏕️ Camp Wind cell is the Pitch plugin's
     //     telemetry (its wind model) and must be omitted, mirroring the
     //     gear cell gate (user report: Camp Wind showed with pitch disabled).
-    //     4-cell fill: the pitch slot shows the trip's planned Distance.
+    //     Distance fallback removed (user request).
     const sbPitch = buildSandbox({ overrides: {
       i18nDict: i18n,
       weatherData: weatherDataWithRainAt8(),
@@ -962,8 +962,9 @@ async function runTests() {
     t.assert(slotPitch.querySelector('[data-bind="tp-wind"]') === null
       && slotPitch._innerHTML.indexOf('Camp Wind') === -1,
       'pitch off: Camp Wind metric is omitted');
-    t.assert(slotPitch._innerHTML.indexOf('Distance') !== -1 && slotPitch._innerHTML.indexOf('>12.5 km<') !== -1,
-      'pitch off: Distance fallback fills the pitch slot (12.5 km)');
+    t.assert(slotPitch._innerHTML.indexOf('>12.5 km<') === -1
+      && slotPitch._innerHTML.indexOf('teleDistance') === -1,
+      'pitch off: Distance fallback is not rendered');
     t.assert(slotPitch.querySelector('[data-bind="tp-departs"]') !== null
       && slotPitch.querySelector('[data-bind="tp-sos"]') !== null,
       'pitch off: Start Hour + SOS cells still render');
