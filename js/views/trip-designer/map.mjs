@@ -784,6 +784,7 @@ function _tdRunAreaDownload(canvasEl, btn) {
     // document.)
     function refused(key, fallback) {
       disarm(true);
+      try { if (typeof window !== 'undefined' && typeof window.tdSetOfflineCacheJobStatus === 'function') window.tdSetOfflineCacheJobStatus(canvasEl, 'error', tdResolveBadgeText(key, fallback)); } catch (_) {}
       toast(key, fallback);
       tdRefreshCacheReadiness(canvasEl);
     }
@@ -801,6 +802,7 @@ function _tdRunAreaDownload(canvasEl, btn) {
         'The map could not be stored for offline use — try again');
     }
     toast('designer.where.cacheDone', 'Map cached for offline use', 'success');
+    try { if (typeof window !== 'undefined' && typeof window.tdSetOfflineCacheJobStatus === 'function') window.tdSetOfflineCacheJobStatus(canvasEl, 'success', tdResolveBadgeText('designer.where.cacheDone', 'Map cached for offline use')); } catch (_) {}
     _tdCacheReadinessDismissed = true;
     var banner = canvasEl.querySelector('#td-cache-readiness');
     if (banner) banner.hidden = true;
@@ -818,6 +820,7 @@ function _tdRunAreaDownload(canvasEl, btn) {
     else if (typeof tdRefreshCacheReadiness === 'function') tdRefreshCacheReadiness(canvasEl);
     }).catch(function () {
       disarm(true);
+      try { if (typeof window !== 'undefined' && typeof window.tdSetOfflineCacheJobStatus === 'function') window.tdSetOfflineCacheJobStatus(canvasEl, 'error', tdResolveBadgeText('designer.where.cacheFailed', 'Could not cache the map — check your connection')); } catch (_) {}
       toast('designer.where.cacheFailed', 'Could not cache the map — check your connection');
       tdRefreshCacheReadiness(canvasEl);
     });
