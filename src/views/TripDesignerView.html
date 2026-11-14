@@ -3734,45 +3734,31 @@
     .td-hero-start { display: none; }
   }
 
-  /* ── Readiness indicator (deploy bar) ───────────────────────── */
-  /* Simplified from a circular ring to a clear text badge so users can
-     immediately understand trip readiness (e.g. "Ready 0/5"). */
+  /* ── Readiness indicator (deploy bar, minimal) ─────────────── */
   .td-sticky-lead {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     min-width: 0;
   }
   .td-sticky-lead .td-ready-indicator {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    border: 1px solid rgba(148, 163, 184, 0.18);
-    background: rgba(255, 255, 255, 0.03);
-    color: var(--td-text-secondary, #94a3b8);
-    font-size: 12px;
-    line-height: 1.2;
+    font-size: 11px;
+    line-height: 1;
+    color: var(--td-text-tertiary, #64748b);
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
     flex: 0 0 auto;
   }
-  .td-sticky-lead .td-ready-indicator .td-ready-label {
-    font-weight: 600;
-  }
   .td-sticky-lead .td-ready-indicator .td-ready-num {
-    font-weight: 700;
-    color: var(--td-text-primary, #e2e8f0);
-    font-variant-numeric: tabular-nums;
+    font-weight: 600;
   }
   .td-sticky-lead .td-ready-indicator .td-ready-total {
-    color: var(--td-text-secondary, #94a3b8);
-    font-weight: 600;
+    opacity: 0.85;
   }
   .td-sticky-lead .td-ready-indicator.complete {
-    border-color: color-mix(in srgb, var(--td-success, #10b981) 35%, transparent);
-    background: color-mix(in srgb, var(--td-success, #10b981) 10%, transparent);
-    color: color-mix(in srgb, var(--td-success, #10b981) 70%, var(--td-text-secondary, #94a3b8));
+    color: var(--td-success, #10b981);
   }
   .td-sticky-head {
     min-height: 52px;

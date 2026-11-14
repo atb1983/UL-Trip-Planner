@@ -158,6 +158,7 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     localized = localized
       .replace(/aria-label="Trip readiness: 0 of \d+ required fields complete"/g, 'aria-label="Trip readiness: 0 of ' + reqTotal + ' required fields complete"')
       .replace(/title="0 of \d+ required fields complete"/g, 'title="0 of ' + reqTotal + ' required fields complete"')
+      .replace('>0<span class="td-ready-total">/5</span>', '>0<span class="td-ready-total">/' + reqTotal + '</span>')
       .replace('>0<span class="hr-total td-ready-total">/5</span>', '>0<span class="hr-total td-ready-total">/' + reqTotal + '</span>')
       .replace('>0<span class="hr-total">/5</span>', '>0<span class="hr-total">/' + reqTotal + '</span>')
       .replace('>0<span class="td-hero-ring-total">/5</span>', '>0<span class="td-hero-ring-total">/' + reqTotal + '</span>')

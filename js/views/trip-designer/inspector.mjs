@@ -264,17 +264,14 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
   const bar = canvasEl.querySelector('#td-progress-bar');
   if (bar) bar.style.width = pct + '%';
 
-  // ── Hero completion/readiness indicator ───────────────────────
-  // Simplified text badge (replaces circular ring) so users can read it directly.
+  // ── Readiness indicator (minimal) ────────────────────────────
   var ring = canvasEl.querySelector('#td-hero-ring');
   if (ring) {
     var ringNum = canvasEl.querySelector('#td-hero-ring-num');
     if (ringNum) {
-      ringNum.innerHTML = String(complete) + '<span class="hr-total td-ready-total">/' + String(total) + '</span>';
+      ringNum.innerHTML = String(complete) + '<span class="td-ready-total">/' + String(total) + '</span>';
     }
-    var readyLabel = tdResolveBadgeText('designer.hero.ringLabel', 'Ready');
     var readyAria = tdResolveBadgeText('designer.hero.aria', 'Completion progress');
-    var readinessText = complete + '/' + total + ' ' + readyLabel.toLowerCase();
     var titleText = complete + ' of ' + total + ' required fields complete';
     if (ring.setAttribute) {
       ring.setAttribute('aria-label', readyAria + ': ' + titleText);
