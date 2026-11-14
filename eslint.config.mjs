@@ -277,6 +277,25 @@ export default [
     },
   },
 
+  // 4f. Widget source: no undeclared identifiers.
+  //
+  //     A bare identifier that is declared nowhere is a ReferenceError the
+  //     moment its branch runs — and on a widget surface that branch is often a
+  //     rare path (a hazard takeaway, a care tick, a plug-in gate), so it ships
+  //     silently. This audit found ten in the widget tree, including a care
+  //     store that was used but never injected and a hazard helper that was
+  //     used but never imported.
+  //
+  //     Scope is PRODUCTION widget modules only. `*.tests.js` are CommonJS Node
+  //     files under a different environment; `src/widgets/` is largely ignored
+  //     above (the shared widget runtime is maintained as one block).
+  {
+    files: ['src/views/widgets/**/*.mjs', 'src/widgets/**/*.mjs'],
+    rules: {
+      'no-undef': 'error',
+    },
+  },
+
   // 4b. ESLint cannot parse HTML, but inline `<script>` blocks in *.html
   //     still need the no-restricted-globals rule. We borrow the rule
   //     via a Vite plugin parser hook (out of scope for this PR) OR

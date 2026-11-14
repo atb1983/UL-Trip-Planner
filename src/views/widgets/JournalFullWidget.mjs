@@ -3300,6 +3300,8 @@ function _tripSummaryDeps() {
     buildHNPTab: _jfBuildHNPTab,
     buildRouteTab: _jfBuildRouteTab,
     careOpen: _jfCareOpen,
+    careSetDone: typeof gcCareSetDone === 'function' ? gcCareSetDone : null,
+    careClearDone: typeof gcCareClearDone === 'function' ? gcCareClearDone : null,
     coordLabel: _jfCoordLabel,
     dayLabel: _jfDayLabel,
     deleteHistoricalTrip: _jfDeleteHistoricalTrip,

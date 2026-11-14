@@ -3405,8 +3405,8 @@ function mountActiveTripFull(slotEl, props) {
     if (!isNaN(_tnLat) && !isNaN(_tnLon)) {
       _tripNameIsCoords = true;
       try {
-        if (typeof tdResolveHomeLocation === 'function') {
-          var _home = tdResolveHomeLocation();
+        if (typeof window !== 'undefined' && typeof window.tdResolveHomeLocation === 'function') {
+          var _home = window.tdResolveHomeLocation();
           if (_home && typeof _home.lat === 'number' && typeof _home.lon === 'number' &&
               Math.abs(_home.lat - _tnLat) < 0.005 && Math.abs(_home.lon - _tnLon) < 0.005) {
             // The store owns the name (homeLabel with NO fallback, so the

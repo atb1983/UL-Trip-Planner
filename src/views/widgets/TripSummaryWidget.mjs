@@ -37,7 +37,7 @@
 // ── Injected journal services ──────────────────────────────────────────────
 // Same names the renderer used inside JournalFullWidget, assigned once at
 // registration so the moved body reads exactly as it did there.
-var JF_CARE_CSS, JF_PRINT_CSS, _calculateDelta, _esc, _formatNumber, _jfBriefDayTabsHtml, _jfBuildBriefingTab, _jfBuildCareTab, _jfBuildGearTab, _jfBuildHNPTab, _jfBuildRouteTab, _jfCareOpen, _jfCoordLabel, _jfDayLabel, _jfDeleteHistoricalTrip, _jfExportTripPackPdf, _jfFormatDateTime, _jfHeroTripName, _jfHistTab, _jfHydrationPayload, _jfMomentMeta, _jfPlanSimilarTrip, _jfPluginEnabled, _jfResolveScore, _jfSafeUrl, _jfT, _jfTT, _jfTabBarHtml, _jfTripStart, _jfWeatherForDay, _jfZeroBasedDayKeys, _jfwTripKm, _saveState;
+var JF_CARE_CSS, JF_PRINT_CSS, _calculateDelta, _esc, _formatNumber, _jfBriefDayTabsHtml, _jfBuildBriefingTab, _jfBuildCareTab, _jfBuildGearTab, _jfBuildHNPTab, _jfBuildRouteTab, _jfCareOpen, _jfCoordLabel, _jfDayLabel, _jfDeleteHistoricalTrip, _jfExportTripPackPdf, _jfFormatDateTime, _jfHeroTripName, _jfHistTab, _jfHydrationPayload, _jfMomentMeta, _jfPlanSimilarTrip, _jfPluginEnabled, _jfResolveScore, _jfSafeUrl, _jfT, _jfTT, _jfTabBarHtml, _jfTripStart, _jfWeatherForDay, _jfZeroBasedDayKeys, _jfwTripKm, _saveState, _tsCareSetDone, _tsCareClearDone;
 var _tsDeps = null;
 
 function setTripSummaryDeps(deps) {
@@ -56,6 +56,8 @@ function setTripSummaryDeps(deps) {
   _jfBuildHNPTab = deps.buildHNPTab;
   _jfBuildRouteTab = deps.buildRouteTab;
   _jfCareOpen = deps.careOpen || {};
+  _tsCareSetDone = deps.careSetDone;
+  _tsCareClearDone = deps.careClearDone;
   _jfCoordLabel = deps.coordLabel;
   _jfDayLabel = deps.dayLabel;
   _jfDeleteHistoricalTrip = deps.deleteHistoricalTrip;
@@ -732,9 +734,12 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
         if (!reset && !step) return;
         var key = host.getAttribute('data-jfc-care') || 'current';
         try {
-          if (reset) gcCareClearDone(key);
-          else gcCareSetDone(key, step.getAttribute('data-jfc-care-step') || '',
-            step.getAttribute('aria-pressed') !== 'true');
+          if (reset) {
+            if (typeof _tsCareClearDone === 'function') _tsCareClearDone(key);
+          } else if (typeof _tsCareSetDone === 'function') {
+            _tsCareSetDone(key, step.getAttribute('data-jfc-care-step') || '',
+              step.getAttribute('aria-pressed') !== 'true');
+          }
         } catch (_) { return; /* the store refused — leave the plan as it was */ }
         _tsRemount(slotEl, Object.assign({}, slotEl.__jfLastProps || {}, { tab: 'care' }));
       });

@@ -24,6 +24,7 @@
 // one-sided edit to a threshold or a fallback would have shown two different
 // scores for one pitch — each surface internally correct, the two disagreeing,
 // and nothing to catch it.
+import { isPluginEnabled } from '/js/plugin-enabled.mjs';
 import {
   _pwSunsetMin,
   _pwMinutesOfDay,

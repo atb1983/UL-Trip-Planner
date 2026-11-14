@@ -34,7 +34,7 @@ import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
 // Shared hazard ACTION CARD kit (user request): markup + styles + Remind /
 // Add-to-calendar wiring live in one module consumed by BOTH forecast
 // surfaces (this panel and the compact dashboard widget).
-import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards, hazardFireMs, hazardRemindersAvailable } from '/js/widgets/WeatherHazardCard.mjs';
+import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards, hazardFireMs, hazardRemindersAvailable, hazardTextPlain } from '/js/widgets/WeatherHazardCard.mjs';
 
   'use strict';
 
@@ -754,7 +754,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     var takeaway = '';
     if (haz && Array.isArray(haz.hazards) && haz.hazards[0] && haz.hazards[0].text) {
       var firstHaz = haz.hazards[0];
-      var hzText = String(typeof hazardTextPlain === 'function' ? hazardTextPlain(firstHaz.text) : String(firstHaz.text || '').replace(/<[^>]+>/g, '')).replace(/\s*(?:around|near)\s+\d{1,2}:\d{2}\s*$/i, '').trim();
+      var hzText = String(hazardTextPlain(firstHaz.text)).replace(/\s*(?:around|near)\s+\d{1,2}:\d{2}\s*$/i, '').trim();
       if (hzText) {
         takeaway = hzText + (firstHaz.time ? ' · ' + String(firstHaz.time) : '');
         if (takeaway.length > 90) takeaway = takeaway.slice(0, 87) + '…';
