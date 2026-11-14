@@ -96,3 +96,14 @@ test('the backpack fields are read by the detail card the merge feeds', () => {
   assert.match(detail, /item\.comfortWeightG/, 'the card reads comfortWeightG');
   assert.match(detail, /item\.isBackpack === true/, 'the card reads isBackpack');
 });
+
+test('the detail head re-writes its icon as MARKUP after an edit', () => {
+  // `_refreshDetailSubpanel` used textContent, so an edit-save turned the
+  // subcategory SVG into visible "<svg …" text in the head (user report).
+  // The icon is internal icon markup, never item/user input.
+  const body = bodyOf(SRC, 'function _refreshDetailSubpanel');
+  assert.match(body, /iconEl\.innerHTML = built\.icon/,
+    'the refreshed icon is injected as markup');
+  assert.ok(!/iconEl\.textContent = built\.icon/.test(body),
+    'the icon is never written as text');
+});
