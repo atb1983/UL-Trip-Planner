@@ -257,9 +257,15 @@ function _apiKeysRunVerify(slotEl, bridge, keyName, value, opts) {
       var warn = !result.ok && /^⚠️/.test(String(result.msg || ''));
       feedback.className = 'api-cfg-feedback ' + (result.ok ? 'ok' : (warn ? 'warn' : 'error'));
     }
+    // The CTA reports SAVED state, not the last probe. The card is built from
+    // the status DTO, where any configured key already reads "Verified", so a
+    // probe that fails for a key the server does have must not flip the button
+    // back to an enabled "Verify key" — that is exactly what happened to a
+    // long Garmin personal key whose probe 400'd on a payload cap the save path
+    // accepted (user report: verified and saved still read "Verify key"). The
+    // feedback line still tells the truth about the probe.
     var configured = !!((window.__apiKeyStatus || {})[keyName] && (window.__apiKeyStatus || {})[keyName].configured);
-    var temporary = !!(result && !result.ok && /^⚠️/.test(String(result.msg || '')));
-    _apiKeysSetVerifyState(slotEl, keyName, !!(result && result.ok) || (configured && temporary));
+    _apiKeysSetVerifyState(slotEl, keyName, !!(result && result.ok) || configured);
     return result;
   }).catch(function () {
     return null;

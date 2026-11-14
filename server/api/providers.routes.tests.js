@@ -149,6 +149,18 @@ function request(port, options, body) {
     assert.ok(calls.some(c => c.url.includes('api.opentripmap.com/0.1/en/places/radius') && c.url.includes('apikey=otm-key-1234567890')));
     assert.ok(!JSON.stringify(otmVerify.body).includes('otm-key-1234567890'));
 
+    // Garmin personal API keys are long opaque tokens, and the SAVE schema
+    // already accepts up to 2000 chars. The verify schema used to stop at 500,
+    // so a saved key's probe 400'd and the panel re-enabled its CTA even
+    // though the key was configured (user report: verified + saved still read
+    // "Verify key").
+    const longGarminKey = 'A'.repeat(1200);
+    const garminVerify = await request(port, { path: '/api/providers/garmin/verify' }, { key: longGarminKey });
+    assert.equal(garminVerify.status, 200, 'a long Garmin personal key verifies');
+    assert.equal(garminVerify.body.valid, true);
+    assert.ok(!JSON.stringify(garminVerify.body).includes(longGarminKey),
+      'Garmin verify never echoes the key');
+
     // Invalid key → PROVIDER_AUTH_FAILED, still HTTP 200 with valid:false
     // (same contract as the ORS verify flow).
     const badVerify = await request(port, { path: '/api/providers/openweather/verify' }, { key: 'BAD_KEY' });
