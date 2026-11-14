@@ -1075,11 +1075,15 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
 
     // A STATUS outranks the place in every mode ("No forecast yet" is why the
     // strip is hidden). Show all locations so the bar states the full route,
-    // not just the selected/first location.
-    var freshTxt = label
-      ? (label + ' · ' + allLoc)
-      : allLoc;
-    setFreshText(freshTxt, !!(allLoc && freshTxt && freshTxt !== '\u2014'));
+    // not just the selected/first location — but ONLY while no chip states it:
+    // with a choice the chips are on this very line, so any text here repeats
+    // the pressed chip one element away (user report: the route text sat
+    // beside the chips that already named both places). The line goes empty
+    // and takes no width; the pin goes with it for the same reason.
+    var freshTxt = hasChoice
+      ? ''
+      : (label ? (label + ' · ' + allLoc) : allLoc);
+    setFreshText(freshTxt, !hasChoice && !!(allLoc && freshTxt && freshTxt !== '\u2014'));
   }
 };
 
