@@ -215,7 +215,7 @@ async function runTests() {
       'dashboard.widget.inspiration.loading': { en: 'Loading inspiration…', es: 'Cargando inspiración…' },
       'dashboard.widget.inspiration.loadingLabel': { en: 'Preparing your next idea…', es: 'Preparando tu próxima idea…' },
       'dashboard.widget.inspiration.planCta': { en: 'Plan This Trip', es: 'Planear este viaje' },
-      'dashboard.widget.inspiration.createCta': { en: '✏️ Start trip', es: '✏️ Iniciar viaje' },
+      'dashboard.widget.inspiration.createCta': { en: 'Start trip', es: 'Iniciar viaje' },
       'dashboard.widget.inspiration.ctaAria': { en: 'View trip inspiration details', es: 'Ver detalles de inspiración de viaje' },
     };
     sandbox.window.localStorage.getItem = (key) => key === 'td_locale' ? 'es' : null;

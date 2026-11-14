@@ -947,8 +947,8 @@ async function runTests() {
     t.assert(!/\.dashboard-plan-cta\.warn\s*\{[^}]*animation:/.test(htmlSrc)
       && /\.dashboard-plan-cta\.warn\s*\{[^}]*background:\s*transparent/.test(htmlSrc),
       'warn is an outline, not a pulsing red primary');
-    t.assert(/\.dashboard-plan-cta\.warn \.plan-cta-ico\s*\{[^}]*display:\s*none/.test(htmlSrc),
-      'the rocket yields to the warning glyph in the destructive state');
+    t.assert(mjsSrc.indexOf('plan-cta-ico') === -1 && mjsSrc.indexOf('plan-warn-ico') === -1,
+      'the plan CTA is text-only — no rocket or warning glyph');
     t.assert(/dashboard\.hero\.action\.planActiveAria/.test(mjsSrc)
       && /dashboard\.hero\.action\.planActiveAria': \{ en: '[^']+', es: '[^']+' \}/.test(htmlSrc),
       'the active-state aria label resolves through both locales');
