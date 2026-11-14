@@ -3780,14 +3780,18 @@ function mountActiveTripFull(slotEl, props) {
   var stopsChip = routeWps.length
     ? '📍 ' + routeWps.length + ' ' + _t('widget.activeTrip.status.stops', 'stops')
     : '';
-  // "Next waypoint": the first real stop after the start (waypoint[0] is
-  // the trailhead); single-waypoint routes fall back to that one stop.
-  // A single waypoint means the route is a round trip: the only stop is the
-  // start, so the "next stop" is actually the return to it (user request).
+  // "Next waypoint": check-in aware for active trips once progress exists
+  // (first unchecked target / in-transit destination), otherwise default to
+  // the first stop after start.
   var roundTrip = (routeWps.length === 1);
   var nextWp = null;
-  if (routeWps.length > 1) nextWp = routeWps[1];
-  else if (routeWps.length === 1) nextWp = routeWps[0];
+  if (state === 'active' && !roundTrip && _currentWpIdx > 0 && _currentWpIdx < routeWps.length) {
+    nextWp = routeWps[_currentWpIdx];
+  } else if (routeWps.length > 1) {
+    nextWp = routeWps[1];
+  } else if (routeWps.length === 1) {
+    nextWp = routeWps[0];
+  }
 
   // The title's place coordinates (optional — the door still opens on a name
   // alone): the route stop carrying the same name, else a coordinate label.

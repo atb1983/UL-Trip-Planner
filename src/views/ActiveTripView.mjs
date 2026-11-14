@@ -14225,7 +14225,23 @@ function atCurrentLocation(draft) {
   try { current = window.WaypointCheckins.currentWaypoint(wps, checkins); } catch (_) { current = null; }
   var complete = false;
   try { complete = window.WaypointCheckins.isComplete(wps, checkins); } catch (_) { complete = false; }
-  return { waypoints: wps, current: current, complete: complete, total: wps.length };
+  var inTransit = false;
+  var lastChecked = null;
+  if (current && current.index > 0 && Array.isArray(checkins) && checkins.length) {
+    var prev = wps[current.index - 1] || {};
+    var prevId = '';
+    try {
+      if (typeof window.WaypointCheckins.waypointId === 'function') {
+        prevId = window.WaypointCheckins.waypointId(prev, current.index - 1);
+      }
+    } catch (_) { prevId = ''; }
+    if (!prevId) prevId = (prev.id != null && String(prev.id)) ? String(prev.id) : ('wp-' + (current.index - 1));
+    for (var ci = 0; ci < checkins.length; ci++) {
+      var rec = checkins[ci];
+      if (rec && String(rec.wpId) === String(prevId)) { inTransit = true; lastChecked = prev; break; }
+    }
+  }
+  return { waypoints: wps, current: current, complete: complete, total: wps.length, inTransit: inTransit, lastChecked: lastChecked };
 }
 
 // ── Place display names for the hero's "where am I" surfaces ──────────
@@ -14355,7 +14371,8 @@ function atSyncCurrentLocChip(canvas, draft) {
     if (!chip) return;
     var info = atCurrentLocation(draft);
     if (!info || !info.current) return;
-    var label = atPlaceDisplayName(info.current.name, info.current.lat, info.current.lon);
+    var place = atPlaceDisplayName(info.current.name, info.current.lat, info.current.lon);
+    var label = info.inTransit ? ('→ ' + place) : place;
     var txt = chip.querySelector('.trip-chip-txt');
     if (txt) txt.textContent = label;
     chip.hidden = false;
@@ -14467,7 +14484,8 @@ function atHydrateCurrentLoc(canvas, draft) {
   var nameEl = canvas.querySelector('[data-bind="at-hero-current-loc-name"]');
   var metaEl = canvas.querySelector('[data-bind="at-hero-current-loc-meta"]');
   var nextEl = canvas.querySelector('[data-bind="at-hero-current-loc-next"]');
-  var hereLabel = atPlaceDisplayName(info.current.name, info.current.lat, info.current.lon);
+  var targetLabel = atPlaceDisplayName(info.current.name, info.current.lat, info.current.lon);
+  var hereLabel = info.inTransit ? (_atT('at.hero.currentLoc.headingTo', 'Heading to {name}', { name: String(targetLabel) })) : targetLabel;
   if (nameEl) nameEl.textContent = hereLabel;
   if (metaEl) metaEl.textContent = (info.current.index + 1) + '/' + info.total;
   var wps = info.waypoints;
