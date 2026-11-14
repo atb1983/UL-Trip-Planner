@@ -109,7 +109,9 @@ async function run() {
     { memberId: 'p-1', name: 'Ada', height: 165, age: 41, sex: 'female', lifeStage: 'adult' },
   ]).success, true, 'in-range stature and life stage are accepted');
   assert.equal(rpcSchemas.saveCrewMember.safeParse([{ memberId: 'p-1', name: 'Ada', height: 900 }]).success, false, 'height is bounded');
-  assert.equal(rpcSchemas.saveCrewMember.safeParse([{ memberId: 'p-1', name: 'Ada', height: '165' }]).success, false, 'height must be a number');
+  const coercedHeight = rpcSchemas.saveCrewMember.safeParse([{ memberId: 'p-1', name: 'Ada', height: '165' }]);
+  assert.equal(coercedHeight.success, true, 'numeric-string height is coerced for replay/legacy payload compatibility');
+  assert.equal(coercedHeight.data && coercedHeight.data[0] && coercedHeight.data[0].height, 165, 'coerced height becomes a number');
   assert.equal(rpcSchemas.saveCrewMember.safeParse([{ memberId: 'p-1', name: 'Ada', age: 0 }]).success, false, 'age is bounded');
   assert.equal(rpcSchemas.saveCrewMember.safeParse([{ memberId: 'p-1', name: 'Ada', sex: 'other' }]).success, false, 'sex is an enum');
   assert.equal(rpcSchemas.saveCrewMember.safeParse([{ memberId: 'p-1', name: 'Ada', lifeStage: 'vampire' }]).success, false, 'lifeStage is an enum');
