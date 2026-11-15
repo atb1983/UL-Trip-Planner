@@ -245,6 +245,131 @@
     return out;
   }
 
+  // ── Camp stops: the user's own sleep plan ───────────────────────────
+  // Which waypoints the user plans to sleep at. Its OWN store (not a flag on
+  // the resupply records): "I sleep here" and "I restock here" are different
+  // statements and a trip can make one without the other. Same shape
+  // (`{ routeKey, wpId }`), same seam, same cap, same announcing rule as the
+  // resupply list above, and the SAME canonical waypoint id, because both
+  // describe the same waypoints.
+  var CAMP_KEY = 'td_camp_stops';
+  var CAMP_MAX = 20;
+  var CAMP_EVENT = 'td:camp-stops';
+
+  /** Read + validate the stored camp marks (malformed/missing → []). */
+  function loadCampStops(store, routeKey) {
+    var raw = null;
+    try { raw = store ? store.getItem(CAMP_KEY) : null; } catch (_) { raw = null; }
+    var arr = [];
+    if (raw) {
+      try {
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) arr = parsed;
+      } catch (_) { arr = []; }
+    }
+    arr = arr.filter(_validStop);
+    if (routeKey != null) {
+      var wanted = String(routeKey);
+      arr = arr.filter(function (e) { return _stopRouteKey(e) === wanted; });
+    }
+    return arr;
+  }
+
+  /** Announce a camp-mark write so every reader can re-read the store. */
+  function announceCamp() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function'
+          && typeof window.CustomEvent === 'function') {
+        window.dispatchEvent(new window.CustomEvent(CAMP_EVENT));
+      }
+    } catch (_) { /* no window events (Node tests) — non-fatal */ }
+  }
+
+  /** Persist the whole camp list and announce the write (same contract as
+   *  `saveResupplyStops`: validation belongs to the READ, so a write never
+   *  prunes a record the reader only hides). */
+  function saveCampStops(list, store) {
+    if (!store) return;
+    if (!Array.isArray(list)) list = [];
+    try {
+      store.setItem(CAMP_KEY, JSON.stringify(list));
+    } catch (_) { /* storage full/blocked — non-fatal */ }
+    announceCamp();
+  }
+
+  /** Tag/untag ONE waypoint as a camp (returns a NEW list). Pure — the caller
+   *  persists it through saveCampStops; capped per route like resupply. */
+  function toggleCampStop(list, routeKey, wpId) {
+    if (!Array.isArray(list)) list = [];
+    var key = String(routeKey == null ? 'default' : routeKey);
+    var id = String(wpId == null ? '' : wpId);
+    if (!id) return list;
+    var next = [];
+    var found = false;
+    for (var i = 0; i < list.length; i++) {
+      var e = list[i];
+      if (!_validStop(e)) continue;
+      if (_stopRouteKey(e) === key && e.wpId === id) { found = true; continue; }
+      next.push(e);
+    }
+    if (found) return next;
+    var onRoute = 0;
+    for (var j = 0; j < next.length; j++) {
+      if (_stopRouteKey(next[j]) === key) onRoute++;
+    }
+    if (onRoute >= CAMP_MAX) return list;
+    return next.concat([{ routeKey: key, wpId: id }]);
+  }
+
+  /** Is this waypoint (on this route) marked as a camp? */
+  function isCampStop(list, routeKey, wpId) {
+    if (!Array.isArray(list)) return false;
+    var key = String(routeKey == null ? 'default' : routeKey);
+    var id = String(wpId == null ? '' : wpId);
+    for (var i = 0; i < list.length; i++) {
+      var e = list[i];
+      if (_validStop(e) && _stopRouteKey(e) === key && e.wpId === id) return true;
+    }
+    return false;
+  }
+
+  /** The camp-marked waypoint ids for one route (strings; [] when none). */
+  function campStopIds(store, routeKey) {
+    var list = loadCampStops(store);
+    var key = String(routeKey == null ? 'default' : routeKey);
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      if (_stopRouteKey(list[i]) === key) out.push(list[i].wpId);
+    }
+    return out;
+  }
+
+  /** The camp half of `rekeyResupplyStops`: marks ride the route key with the
+   *  trip's other route-scoped records, or they read as never made. */
+  function rekeyCampStops(fromKey, toKey, store) {
+    var st = store || (typeof window !== 'undefined' ? window.localStorage : null);
+    if (!st || fromKey == null || toKey == null) return 0;
+    if (String(fromKey) === String(toKey)) return 0;
+    var arr = null;
+    try {
+      var raw = st.getItem(CAMP_KEY);
+      var parsed = raw ? JSON.parse(raw) : null;
+      if (!Array.isArray(parsed)) return 0;
+      arr = parsed;
+    } catch (_) { return 0; }
+    var moved = 0;
+    for (var i = 0; i < arr.length; i++) {
+      var e = arr[i];
+      if (e && typeof e === 'object' && String(e.routeKey) === String(fromKey)) {
+        e.routeKey = String(toKey);
+        moved++;
+      }
+    }
+    if (!moved) return 0;
+    saveCampStops(arr, st);
+    return moved;
+  }
+
   /**
    * Map a route's tagged stops onto LEG BOUNDARIES for the resupply plan.
    *
@@ -802,6 +927,17 @@
     resupplyStopFractions: resupplyStopFractions,
     resupplyPlanFor: resupplyPlanFor,
     rekeyResupplyStops: rekeyResupplyStops,
+    // Camp stops — the user's own sleep plan, its own store (see the section
+    // above). Same shape and seam as the resupply tags, never the same key.
+    CAMP_KEY: CAMP_KEY,
+    CAMP_MAX: CAMP_MAX,
+    CAMP_EVENT: CAMP_EVENT,
+    loadCampStops: loadCampStops,
+    saveCampStops: saveCampStops,
+    toggleCampStop: toggleCampStop,
+    isCampStop: isCampStop,
+    campStopIds: campStopIds,
+    rekeyCampStops: rekeyCampStops,
   };
 
   if (typeof window !== 'undefined') {

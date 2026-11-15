@@ -1514,6 +1514,92 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'the route’s own measurement (gain / loss) still renders here');
   });
 
+  // User request: ANY stop can be marked as a camp or a resupply point from
+  // the route tab, and the mark persists — the store owns it, the classifier
+  // reads it back, and the row's chip follows that same classifier.
+  await tester.group('route tab: any stop can be marked camp / resupply, and it persists', (t) => {
+    const marks = { camp: [{ routeKey: 'r1', wpId: 'wp-0' }], resupply: [] };
+    const toggle = (list, routeKey, wpId) => (list.some((e) => e.wpId === wpId)
+      ? list.filter((e) => e.wpId !== wpId)
+      : list.concat([{ routeKey: routeKey, wpId: wpId }]));
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({
+          name: 'Sierra Loop', origin: 'Yosemite', activity: 'hike',
+          durationDays: 1, distance: 24, routeId: 'r1',
+        }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+      },
+    });
+    sb.sandbox.window.SavedRoutesPanel = {
+      getRoutes: function () {
+        return [{ id: 'r1', distance: 24, waypoints: [
+          { name: 'Trailhead', distance: 0, elevation: 1800 },
+          { name: 'Meadow', distance: 12, elevation: 2000 },
+        ] }];
+      },
+    };
+    sb.sandbox.window.WaypointCheckins = {
+      waypointId: function (wp, i) { return 'wp-' + i; },
+      loadCheckins: function () { return []; },
+      recordCheckin: function (l, r) { return (l || []).concat([r]); },
+      saveCheckins: function () {},
+      loadBreaks: function () { return []; },
+      activeTripBreak: function () { return null; },
+      resupplyStopIds: function () { return marks.resupply.map((e) => e.wpId); },
+      campStopIds: function () { return marks.camp.map((e) => e.wpId); },
+      loadResupplyStops: function () { return marks.resupply.slice(); },
+      saveResupplyStops: function (l) { marks.resupply = (l || []).slice(); },
+      toggleResupplyStop: toggle,
+      isResupplyStop: function (l, k, id) { return (l || []).some((e) => e.wpId === id); },
+      loadCampStops: function () { return marks.camp.slice(); },
+      saveCampStops: function (l) { marks.camp = (l || []).slice(); },
+      toggleCampStop: toggle,
+      isCampStop: function (l, k, id) { return (l || []).some((e) => e.wpId === id); },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const paneListeners = [];
+    const slot = buildMockSlot();
+    slot._els['#atf-pane-route'] = {
+      addEventListener: function (type, fn) { if (type === 'click') paneListeners.push(fn); },
+    };
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+    const html = slot._innerHTML;
+
+    t.assert((html.match(/<button[^>]*data-atf-mark="camp"/g) || []).length === 2,
+      'every stop carries a camp mark control');
+    t.assert((html.match(/<button[^>]*data-atf-mark="resupply"/g) || []).length === 2,
+      'and a resupply one');
+    t.assert(/data-atf-mark="camp" data-atf-mark-idx="0"[^>]*aria-pressed="true"/.test(html),
+      'a stored camp mark renders pressed');
+    t.assert(/data-atf-mark="camp" data-atf-mark-idx="1"[^>]*aria-pressed="false"/.test(html),
+      'and an unmarked stop does not');
+    t.assert(/data-atf-mark="resupply" data-atf-mark-idx="0"[^>]*aria-pressed="false"/.test(html),
+      'the two statements are independent');
+
+    // Press it: the store is written, the button states the new state, and the
+    // row's chip is re-derived from the same classifier (never a local guess).
+    const flagBox = { innerHTML: '' };
+    const row = { querySelector: (sel) => (sel === '[data-atf-flags]' ? flagBox : null) };
+    let pressedAfter = null;
+    const attrs = { 'data-atf-mark': 'camp', 'data-atf-mark-idx': '1', 'data-atf-mark-id': 'wp-1' };
+    const btn = {
+      getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null),
+      setAttribute: (k, v) => { if (k === 'aria-pressed') pressedAfter = v; },
+      classList: { toggle: function () {} },
+      closest: (sel) => (sel === '.atf-tl-row' ? row : null),
+    };
+    t.assert(paneListeners.length === 1, 'the route pane wires the mark controls once');
+    paneListeners[0]({
+      target: { closest: (sel) => (sel === '[data-atf-mark]' ? btn : null) },
+      preventDefault: function () {}, stopPropagation: function () {},
+    });
+    t.assert(pressedAfter === 'true', 'the button reports its new pressed state');
+    t.assert(marks.camp.some((e) => e.wpId === 'wp-1'), 'the mark is persisted through the store');
+    t.assert(flagBox.innerHTML.indexOf('atf-wp-flag--camp') !== -1,
+      'and the row chip is re-derived from the same classifier');
+  });
+
   // User request (flagged waypoints): a camp or a resupply stop is not just
   // another pin — the route timeline and the next-stop card must say so, and
   // they must say it from ONE classifier so a stop cannot be flagged in one

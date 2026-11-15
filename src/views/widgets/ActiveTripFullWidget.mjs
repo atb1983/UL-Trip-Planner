@@ -904,6 +904,15 @@ function _injectActiveTripStyles() {
     '.atf-wp-flag--water { color:#5eead4; background:rgba(20,184,166,0.12); border-color:rgba(20,184,166,0.32); }' +
     '.atf-wp-flag--viewpoint { color:#c4b5fd; background:rgba(167,139,250,0.12); border-color:rgba(167,139,250,0.32); }' +
     '.atf-wp-flags { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }' +
+    // Mark controls: every stop can be marked as a camp / resupply point
+    // (user request). Full 44px targets — these sit under a dense timeline,
+    // but a control a thumb cannot hit is not a control.
+    '.atf-mark-row { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }' +
+    '.atf-mark { display:inline-flex; align-items:center; gap:5px; min-height:44px; padding:0 12px; border-radius:99px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); color:#94a3b8; font-size:10px; font-weight:800; cursor:pointer; }' +
+    '.atf-mark:hover { border-color:rgba(255,255,255,0.24); color:#e2e8f0; }' +
+    '.atf-mark:focus-visible { outline:2px solid var(--accent, #06b6d4); outline-offset:2px; }' +
+    '.atf-mark.is-on { color:#fcd34d; background:rgba(245,158,11,0.14); border-color:rgba(245,158,11,0.4); }' +
+    '.atf-mark[data-atf-mark="resupply"].is-on { color:#7dd3fc; background:rgba(56,189,248,0.14); border-color:rgba(56,189,248,0.4); }' +
     // ── Route tab primitives ────────────────────────────────────────────
     // This pane used to spell every shape out in inline styles, so nothing
     // could be restyled without editing the template string. One class per
@@ -1473,19 +1482,25 @@ function _atfWaypointFlags(wp, opts) {
   var norm = function (v) { return String(v == null ? '' : v).trim().toLowerCase(); };
   var kinds = [norm(wp.type), norm(wp.kind), norm(wp.pointType), norm(wp.customPointType)];
   var hasKind = function (k) { return kinds.indexOf(k) !== -1; };
-  var isCamp = wp.camp === true || wp.isCamp === true
-    || hasKind('camp') || hasKind('campsite') || opts.campSchedule != null;
-  var isResupply = wp.resupply === true || wp.isResupply === true
-    || hasKind('resupply') || hasKind('store') || hasKind('shop');
-  if (!isResupply && opts.resupplyIds) {
+  // The user's own marks (a stop marked as a camp / resupply from the route
+  // tab) arrive as id sets keyed by every id form the stop is stored under.
+  var idInSet = function (set) {
+    if (!set) return false;
     var ids = [];
     if (opts.wpId != null) ids.push(String(opts.wpId));
     if (opts.idx != null) ids.push('wp-' + opts.idx);
     if (wp.id != null) ids.push(String(wp.id));
     for (var i = 0; i < ids.length; i++) {
-      if (Object.prototype.hasOwnProperty.call(opts.resupplyIds, ids[i])) { isResupply = true; break; }
+      if (Object.prototype.hasOwnProperty.call(set, ids[i])) return true;
     }
-  }
+    return false;
+  };
+  var isCamp = wp.camp === true || wp.isCamp === true
+    || hasKind('camp') || hasKind('campsite') || opts.campSchedule != null
+    || idInSet(opts.campIds);
+  var isResupply = wp.resupply === true || wp.isResupply === true
+    || hasKind('resupply') || hasKind('store') || hasKind('shop')
+    || idInSet(opts.resupplyIds);
   if (isResupply) {
     flags.push({
       key: 'resupply', icon: '\uD83D\uDED2',
@@ -5081,14 +5096,19 @@ function mountActiveTripFull(slotEl, props) {
                 try {
                   var _nWC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
                   var _nRSet = {};
+                  var _nCSet = {};
                   if (_nWC && typeof _nWC.resupplyStopIds === 'function' && window.localStorage && !_isRound) {
                     var _nRids = _nWC.resupplyStopIds(window.localStorage, _routeKey) || [];
                     for (var _nri = 0; _nri < _nRids.length; _nri++) _nRSet[String(_nRids[_nri])] = true;
                   }
+                  if (_nWC && typeof _nWC.campStopIds === 'function' && window.localStorage) {
+                    var _nCids = _nWC.campStopIds(window.localStorage, _routeKey) || [];
+                    for (var _nci = 0; _nci < _nCids.length; _nci++) _nCSet[String(_nCids[_nci])] = true;
+                  }
                   var _nWpId = (_nWC && typeof _nWC.waypointId === 'function')
                     ? String(_nWC.waypointId(_nwp, _currentWpIdx)) : ('wp-' + _currentWpIdx);
                   _nextFlags = _atfWaypointFlags(_nwp, {
-                    resupplyIds: _nRSet, wpId: _nWpId, idx: _currentWpIdx
+                    resupplyIds: _nRSet, campIds: _nCSet, wpId: _nWpId, idx: _currentWpIdx
                   });
                 } catch (_) { _nextFlags = []; }
                 var _nextEtaLbl = '';
@@ -5260,6 +5280,13 @@ function mountActiveTripFull(slotEl, props) {
                     for (var _rsi = 0; _rsi < _ridsNow.length; _rsi++) _resupplyIdSet[String(_ridsNow[_rsi])] = true;
                   }
                 } catch (_) {}
+                var _campIdSet = {};
+                try {
+                  if (_WC && typeof _WC.campStopIds === 'function' && window.localStorage) {
+                    var _cidsNow = _WC.campStopIds(window.localStorage, _routeKey) || [];
+                    for (var _csi = 0; _csi < _cidsNow.length; _csi++) _campIdSet[String(_cidsNow[_csi])] = true;
+                  }
+                } catch (_) {}
                 var _rtWinNow = null;
                 try { _rtWinNow = _atfWindowProgress(draft, state); } catch (_) { _rtWinNow = null; }
                 // `_isRound` is a LOCAL of the check-in card's IIFE above, so
@@ -5395,8 +5422,39 @@ function mountActiveTripFull(slotEl, props) {
                       if (_campTimes.length) _campNote = _campTimes.join(' · ');
                     }
                     var _wpFlags = _atfWaypointFlags(_tw, {
-                      resupplyIds: _resupplyIdSet, wpId: _twId, idx: _ti, campNote: _campNote
+                      resupplyIds: _resupplyIdSet, campIds: _campIdSet,
+                      wpId: _twId, idx: _ti, campNote: _campNote
                     });
+                    // The user's own marks (user request: mark ANY stop as a
+                    // camp or a resupply point from here). The button reports
+                    // the STORED mark; the chip beside the name reports what
+                    // the classifier knows — a typed camp keeps its chip even
+                    // while the user's own mark is off.
+                    var _twIds = [String(_twId), 'wp-' + _ti];
+                    if (_tw && _tw.id != null) _twIds.push(String(_tw.id));
+                    var _isCampMarked = false;
+                    var _isResupplyMarked = false;
+                    for (var _mi = 0; _mi < _twIds.length; _mi++) {
+                      if (_campIdSet[_twIds[_mi]]) _isCampMarked = true;
+                      if (_resupplyIdSet[_twIds[_mi]]) _isResupplyMarked = true;
+                    }
+                    var _markBtn = function (kind, on, icon, label, ariaLbl) {
+                      return '<button type="button" class="atf-mark' + (on ? ' is-on' : '') + '"'
+                        + ' data-atf-mark="' + kind + '" data-atf-mark-idx="' + _ti + '"'
+                        + ' data-atf-mark-id="' + _esc(String(_twId)) + '"'
+                        + ' aria-pressed="' + (on ? 'true' : 'false') + '"'
+                        + ' aria-label="' + _esc(ariaLbl) + '">'
+                        + '<span aria-hidden="true">' + icon + '</span> ' + _esc(label)
+                        + '</button>';
+                    };
+                    var _markRow = '<div class="atf-mark-row">'
+                      + _markBtn('camp', _isCampMarked, '⛺',
+                        _t('widget.activeTrip.route.camp', 'Camp'),
+                        _t('widget.activeTrip.route.markCampAria', 'Mark {name} as a camp', { name: (_tw && _tw.name) || '' }))
+                      + _markBtn('resupply', _isResupplyMarked, '🛒',
+                        _t('widget.activeTrip.route.resupply', 'Resupply'),
+                        _t('widget.activeTrip.route.markResupplyAria', 'Mark {name} as a resupply stop', { name: (_tw && _tw.name) || '' }))
+                      + '</div>';
                     _tml += '<div class="atf-tl-row">' +
                       '<div class="atf-tl-rail">' +
                         '<div class="atf-tl-dot' + (_stopState === 'done' ? ' atf-tl-dot--done' : (_stopState === 'current' ? ' atf-tl-dot--current' : '')) + '"></div>' +
@@ -5407,9 +5465,10 @@ function mountActiveTripFull(slotEl, props) {
                           '<span class="atf-tl-ico">' + _ico + '</span>' +
                           '<span class="atf-tl-name' + (_stopState === 'current' ? ' atf-tl-name--current' : (_stopState === 'done' ? ' atf-tl-name--done' : '')) + '">' + _esc(_tw.name) + '</span>' +
                           (_isDone ? '<span class="atf-tl-check">✓</span>' : '') +
-                          (_wpFlags.length ? _atfWpFlagsHtml(_wpFlags) : '') +
+                          '<span class="atf-wp-flags" data-atf-flags="' + _ti + '">' + _atfWpFlagsHtml(_wpFlags) + '</span>' +
                         '</div>' +
                         (_metaParts.length ? '<div class="atf-tl-meta">' + _esc(_metaParts.join(' · ')) + '</div>' : '') +
+                        _markRow +
                       '</div>' +
                     '</div>';
                     // The pause sits at the CURRENT stop — including the case
@@ -5640,6 +5699,55 @@ function mountActiveTripFull(slotEl, props) {
   // weather-fill re-render below can respect it — and so the pills it redraws
   // can be re-wired there (see _wireAtfDayPills).
   _wireAtfDayPills(slotEl, props);
+
+  // ── Route tab: mark a stop as a camp / resupply point ─────────────
+  // The press persists through the store's own toggle + save, then the row's
+  // chips are re-derived from the same classifier the timeline rendered with,
+  // so the button and the chip can never disagree.
+  if (tabRouteOn) {
+    var routePaneEl = slotEl.querySelector ? slotEl.querySelector('#atf-pane-route') : null;
+    if (routePaneEl && routePaneEl.addEventListener) {
+      routePaneEl.addEventListener('click', function (ev) {
+        try {
+          var _mt = ev && (ev.target || ev.srcElement);
+          var _mBtn = _mt && _mt.closest ? _mt.closest('[data-atf-mark]') : null;
+          if (!_mBtn) return;
+          if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          var _mWC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+          if (!_mWC || !window.localStorage) return;
+          var _mKind = String(_mBtn.getAttribute('data-atf-mark') || '');
+          var _mIdx = parseInt(_mBtn.getAttribute('data-atf-mark-idx'), 10);
+          var _mWpId = String(_mBtn.getAttribute('data-atf-mark-id') || '');
+          if (!_mWpId || isNaN(_mIdx) || _mIdx < 0 || _mIdx >= routeWps.length) return;
+          var _mIsCamp = _mKind === 'camp';
+          var _mLoad = _mIsCamp ? _mWC.loadCampStops : _mWC.loadResupplyStops;
+          var _mSave = _mIsCamp ? _mWC.saveCampStops : _mWC.saveResupplyStops;
+          var _mToggle = _mIsCamp ? _mWC.toggleCampStop : _mWC.toggleResupplyStop;
+          var _mIs = _mIsCamp ? _mWC.isCampStop : _mWC.isResupplyStop;
+          if (typeof _mLoad !== 'function' || typeof _mSave !== 'function' || typeof _mToggle !== 'function') return;
+          var _mNext = _mToggle(_mLoad(window.localStorage) || [], _routeKey, _mWpId);
+          _mSave(_mNext, window.localStorage);
+          var _mOn = (typeof _mIs === 'function') ? !!_mIs(_mNext, _routeKey, _mWpId) : false;
+          if (_mBtn.setAttribute) _mBtn.setAttribute('aria-pressed', _mOn ? 'true' : 'false');
+          if (_mBtn.classList && typeof _mBtn.classList.toggle === 'function') _mBtn.classList.toggle('is-on', _mOn);
+          var _mRow = (_mBtn.closest && _mBtn.closest('.atf-tl-row')) || null;
+          var _mBox = _mRow && _mRow.querySelector ? _mRow.querySelector('[data-atf-flags]') : null;
+          if (_mBox && typeof _mBox.innerHTML !== 'undefined') {
+            var _mCampSet = {};
+            var _mResSet = {};
+            var _mCids = (typeof _mWC.campStopIds === 'function') ? (_mWC.campStopIds(window.localStorage, _routeKey) || []) : [];
+            for (var _mci = 0; _mci < _mCids.length; _mci++) _mCampSet[String(_mCids[_mci])] = true;
+            var _mRids = (typeof _mWC.resupplyStopIds === 'function') ? (_mWC.resupplyStopIds(window.localStorage, _routeKey) || []) : [];
+            for (var _mri = 0; _mri < _mRids.length; _mri++) _mResSet[String(_mRids[_mri])] = true;
+            _mBox.innerHTML = _atfWpFlagsHtml(_atfWaypointFlags(routeWps[_mIdx], {
+              resupplyIds: _mResSet, campIds: _mCampSet, wpId: _mWpId, idx: _mIdx
+            }));
+          }
+        } catch (_) { /* a mark press never breaks the panel */ }
+      });
+    }
+  }
 
   // ── Route tab: check-in button ─────────────────────────────────────
   if (tabRouteOn) {
