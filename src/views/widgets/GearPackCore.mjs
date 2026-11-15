@@ -7774,8 +7774,8 @@ function _scanTripTemps(dayArr, draft) {
     // beside it — this chip says which of the two sizes the pack.
     if (ctx && (ctx.activeLow != null || ctx.activeHigh != null)) {
       chips += _tripRuleChip(_gpWxIconWrap('temp', 'gp-wx-tint-basis'), _t('widget.gearpack.rules.basis', 'Basis'),
-        _t('widget.gearpack.rules.basisValue', 'Effective temperature'),
-        _t('widget.gearpack.rules.basisWhy', 'Sun, wind, ground and trend applied to the air reading.'));
+        _t('widget.gearpack.rules.basisValue', 'Trip Dialer Real Feel'),
+        _t('widget.gearpack.rules.basisWhy', 'Trip Dialer Real Feel adjusts the air reading for sun, wind, ground, and trend.'));
     }
     // A companion is stated only when one is actually coming — "no dog" is the
     // absence the strip already stopped announcing (user request), so the rules
@@ -8108,7 +8108,7 @@ function _scanTripTemps(dayArr, draft) {
     // "remove duplicated data"), so only the facts the HUD does NOT carry stay
     // here: what is already owned, and the plan's total.
     if (inCloset > 0) parts.push('<span class="gp-txt-incloset">' + inCloset + ' in closet — pack</span>');
-    if (recCount > 0) parts.push('<span class="gp-txt-auto">' + recCount + ' recommended</span>');
+    if (recCount > 0) parts.push('<span class="gp-txt-auto">' + recCount + ' recommended gear items</span>');
 
     // No "all gear ready" fallback: an empty summary is the absence of FACTS,
     // and the HUD above is the surface that states whether the pack is covered.

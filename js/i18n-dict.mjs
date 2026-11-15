@@ -2945,8 +2945,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.activeRead': 'active {temp}',
     'widget.gearpack.effectiveBasisMini': 'Advice uses the effective temperature, not raw air.',
     'widget.gearpack.rules.basis': 'Basis',
-    'widget.gearpack.rules.basisValue': 'Effective temperature',
-    'widget.gearpack.rules.basisWhy': 'Sun, wind, ground and trend applied to the air reading.',
+    'widget.gearpack.rules.basisValue': 'Trip Dialer Real Feel',
+    'widget.gearpack.rules.basisWhy': 'Trip Dialer Real Feel adjusts the air reading for sun, wind, ground, and trend.',
     // Shared pack-summary footer actions (GearPackRender builder — checklist,
     // gear weight and the Active Trip summary all render this one footer).
     // EXPORT PDF replaced the Copy Checklist control on user request: one
@@ -13890,8 +13890,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.activeRead': 'activa {temp}',
     'widget.gearpack.effectiveBasisMini': 'El consejo usa la temperatura efectiva, no el aire bruto.',
     'widget.gearpack.rules.basis': 'Base',
-    'widget.gearpack.rules.basisValue': 'Temperatura efectiva',
-    'widget.gearpack.rules.basisWhy': 'Sol, viento, suelo y tendencia aplicados a la lectura del aire.',
+    'widget.gearpack.rules.basisValue': 'Trip Dialer Real Feel',
+    'widget.gearpack.rules.basisWhy': 'Trip Dialer Real Feel ajusta la lectura del aire según sol, viento, suelo y tendencia.',
     'widget.gearpack.exportPdf': 'Exportar PDF',
     'widget.gearpack.exportPdfAria': 'Exportar esta lista de equipo a PDF',
     'widget.gearpack.closeDetails': 'Cerrar detalles',
