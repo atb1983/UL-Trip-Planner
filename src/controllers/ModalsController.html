@@ -438,7 +438,7 @@
                     window.globalInitClpFavouritesTable();
                   }
                   if (typeof window.globalShowToast === 'function') {
-                    window.globalShowToast('⭐ Added "' + name + '" to favourites', 'success');
+                    window.globalShowToast(((window.globalT&&window.globalT('toast.fav.added','⭐ Added "{name}" to favourites'))||'⭐ Added "{name}" to favourites').replace('{name}', String(name || '')), 'success');
                   }
                 }).catch(function(err) {
                   console.error('[clp-fav] addFavoritePlaceEnriched failed:', err);
@@ -1645,7 +1645,7 @@
             try { window.globalRestoreLocationFromStorageV2('home-v2'); } catch (_) {}
           }
           if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('🏠 Home location set to ' + name, 'success');
+            window.globalShowToast(((window.globalT&&window.globalT('toast.fav.homeSet','🏠 Home location set to "{name}".'))||'🏠 Home location set to "{name}".').replace('{name}', String(name || '')), 'success');
           }
         });
       });
@@ -1822,7 +1822,7 @@
         _renderRows();
         _updateCount();
         if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('⭐ Added "' + name + '" to favourites', 'success');
+          window.globalShowToast(((window.globalT&&window.globalT('toast.fav.added','⭐ Added "{name}" to favourites'))||'⭐ Added "{name}" to favourites').replace('{name}', String(name || '')), 'success');
         }
       }).catch(function (err) {
         // Error — restore button label + re-enable (input still has text).
@@ -2189,7 +2189,7 @@
       // Fragment not loaded yet — show a one-shot toast so the user
       // sees why their click didn't open the modal.
       if (typeof globalShowToast === 'function') {
-        globalShowToast('🌍 Loading map…', 'info');
+        globalShowToast(((window.globalT&&window.globalT('panel.map.mapLoading','Loading map…'))||'Loading map…'), 'info');
       }
       try {
         await ensureMapFragmentReady();
@@ -4220,7 +4220,7 @@ window.globalOpenAccountDialog = function(type) {
   function globalOpenDeveloperToolsModal() {
     if (typeof globalIsUserDeveloper === 'function' && !globalIsUserDeveloper()) {
       if (typeof globalShowToast === 'function') {
-        globalShowToast('🛠️ Developer tools are only available to developer accounts.', 'error');
+        globalShowToast(((window.globalT&&window.globalT('toast.dev.toolsUnavailable','🛠️ Developer tools are only available to developer accounts.'))||'🛠️ Developer tools are only available to developer accounts.'), 'error');
       }
       return;
     }
@@ -4322,7 +4322,7 @@ window.globalOpenAccountDialog = function(type) {
     window.__developerEnvApiKeysIsDev = false;
     window.__developerEnvApiKeysPromise = null;
     if (typeof globalShowToast === 'function') {
-      globalShowToast('🛠️ Dev cache cleared.', 'success');
+      globalShowToast(((window.globalT&&window.globalT('toast.dev.cacheCleared','🛠️ Dev cache cleared.'))||'🛠️ Dev cache cleared.'), 'success');
     }
   }
   window.globalClearDeveloperCache = globalClearDeveloperCache;
