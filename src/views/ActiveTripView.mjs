@@ -1705,7 +1705,7 @@ var AT_HERO_TEMPLATE = `
     <span class="ha-road-track" id="track-1" aria-hidden="true"><span class="ha-road-track-fill"></span></span>
     <button type="button" class="ha-step" id="rm-step-ontrail" data-rm-step="ontrail">
       <span class="ha-node" aria-hidden="true">
-        <span class="ha-si" data-bind="rm-step-icon-ontrail" aria-hidden="true">${(window.UL_ICONS || {}).svgFootprints || '🥾'}</span>
+        <span class="ha-si" data-bind="rm-step-icon-ontrail" aria-hidden="true">🥾</span>
         <span class="ha-index">02</span>
       </span>
       <span class="ha-step-col">
@@ -2576,16 +2576,19 @@ var AT_CANVAS_TEMPLATE =
 function atOnTrailStepIconSvg(activity) {
   var icons = (typeof window !== 'undefined' && window.UL_ICONS) || {};
   var act = String(activity || '').toLowerCase();
-  var name = 'svgFootprints';
+  // The DEFAULT On Trail glyph is the boot EMOJI (user request 2026-11): the
+  // footprints SVG is also the Gear Pack's Socks/Shoes icon, and at 1em beside
+  // the step label it read as tracks rather than "this trip is walking". The
+  // activity-specific SVGs stay — they say WHICH kind of movement, which the
+  // boot cannot. An empty `name` means "the boot".
+  var name = '';
   if (/climb|mountain|alpine|scrambl|via ferr|boulder/.test(act)) name = 'svgMountain';
   else if (/camp|overnight|bivy|pitch/.test(act)) name = 'svgCamp';
   else if (/bike|cycl|mtb|biking/.test(act)) name = icons.svgBike ? 'svgBike' : 'svgRoute';
-  else if (/run|trail run|jog/.test(act)) name = 'svgFootprints';
   else if (/kayak|canoe|paddle|raft|sup/.test(act)) name = icons.svgWaves ? 'svgWaves' : 'svgRoute';
   else if (/ski|snowshoe|winter|snow/.test(act)) name = icons.svgSnowflake ? 'svgSnowflake' : 'svgMountain';
-  else if (/hike|walk|trek|trail|backpack/.test(act)) name = 'svgFootprints';
   else if (/route|navigate|travel/.test(act)) name = 'svgRoute';
-  return icons[name] || icons.svgFootprints || icons.svgRoute || icons.svgCompass || '🥾';
+  return name ? (icons[name] || icons.svgRoute || icons.svgCompass || '🥾') : '🥾';
 }
 
 function atCurrentOnTrailActivity() {
