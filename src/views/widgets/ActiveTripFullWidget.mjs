@@ -2751,7 +2751,12 @@ function _atfConditionsCompactHtml(draft, wData, state) {
 // telemetry) instead of a second, drifting one. Gated on the Trip Dialer
 // plugin (the card of a disabled surface is a dead card) and silently absent
 // when the bridge isn't loaded, so the card is additive and never empty.
-function _companionCardHtml(draft, state, wData) {
+// `onTrailHtml` — the Active Trip's own on-trail strip (live clock, planned
+// return, window bar, chips, doors). It is handed to the card so those facts
+// render INSIDE the Trip Dialer card instead of in a band beside it (user
+// report 2026-11: "I was expecting to see the route related stuff inside the
+// trip dialer companion"). Trusted markup from this host, never user input.
+function _companionCardHtml(draft, state, wData, onTrailHtml) {
   try {
     if (!draft || !_pluginEnabled('tripDialer')) return '';
     var renderer = (typeof window !== 'undefined') && window.TripDialerCompanionCard;
@@ -2783,6 +2788,9 @@ function _companionCardHtml(draft, state, wData) {
         env: { isPluginEnabled: _pluginEnabled, weatherData: wData || null }
       };
     }
+    try {
+      if (typeof onTrailHtml === 'string' && onTrailHtml) params.onTrailHtml = onTrailHtml;
+    } catch (_) {}
     return renderer.render(params);
   } catch (_) { return ''; }
 }
@@ -2829,6 +2837,11 @@ function _wireCompanionCard(slotEl) {
     }
     var activate = function (ev) {
       if (ev && ev.target && ev.target.closest && ev.target.closest('.br-card-toggle')) return;
+      // The host renders its status controls INSIDE this card (All Stops, Open
+      // map). They are real buttons with their own handlers, so the card's own
+      // activation must not also fire — one press, one action.
+      if (ev && ev.target && ev.target.closest
+          && ev.target.closest('[data-jump-tab], [data-atf-open-map], .atf-status-doors button')) return;
       if (ev && ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
       // An ON-TRAIL control (Weather / Water / SOS) wins over the card's own
       // activation, for the same nesting reason as the blocker below: each is a
@@ -4697,7 +4710,7 @@ function mountActiveTripFull(slotEl, props) {
 
   // Trip Dialer companion card (user request): the canonical readiness card
   // renders at the top of the briefing column in every trip state.
-  var companionCardHtml = _companionCardHtml(draft, state, wData);
+  var companionCardHtml = _companionCardHtml(draft, state, wData, activeStatusHtml);
   // Does the companion card own the progress + next-stop rows? When it renders,
   // yes: the route tab then states only what the companion cannot (the route's
   // own measurement, the legs, the check-in action).
@@ -4769,7 +4782,10 @@ function mountActiveTripFull(slotEl, props) {
           // pane's SUMMARY, so it sits ABOVE the Conditions card below rather
           // than after it (user request): "what's holding me back" belongs
           // before the readings it is holding you back from.
-          ((companionCardHtml || activeStatusHtml) ? '<div class="atf-companion-host">' + activeStatusHtml + companionCardHtml + '</div>' : '') +
+          // The strip rides INSIDE the companion card when that card renders
+          // (it is handed to the renderer as `onTrailHtml`); it only stands
+          // alone when there is no card to put it in (plugin off, no bridge).
+          ((companionCardHtml || activeStatusHtml) ? '<div class="atf-companion-host">' + (companionCardHtml || activeStatusHtml) + '</div>' : '') +
 
           // Conditions card lives in a dedicated slot so a late weather
           // fill (e.g. after an app restart, when the bridge kicks its
@@ -6345,7 +6361,7 @@ function mountActiveTripFull(slotEl, props) {
       var compListener = function () {
         try {
           if (!compHost || typeof compHost.innerHTML === 'undefined') return;
-          var fresh = _companionCardHtml(_getDraft() || {}, _getTripState(), _getWeather());
+          var fresh = _companionCardHtml(_getDraft() || {}, _getTripState(), _getWeather(), activeStatusHtml);
           // No renderer / disabled plugin ⇒ leave the host exactly as it is;
           // blanking it would delete a card the user is currently reading.
           if (!fresh) return;
