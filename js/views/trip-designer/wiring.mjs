@@ -119,6 +119,28 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
   var createHandler = async function () {
     const state = tdGetState();
     if (!tdAllRequiredComplete(state) || _tdCreateBusy) return; // disabled guard
+    // A trip created NOW starts from the conditions it will actually meet (user
+    // request 2026-11: "if the user creates trips we should refresh the forecast
+    // automatically, then cache it"). The card's Stale chip and the per-place
+    // "No forecast cached" badge are statements about the payload's AGE, and the
+    // user should never launch a trip and then discover them: this fires the
+    // trip-wide refresh (the same seam the Stale chip calls), which force-fetches
+    // the shown place, fetches every route cell that is missing or stale, and
+    // re-derives the envelope the score and hazards read. `cachedRpc` writes each
+    // answer to AppCache, so the offline pass below starts from a complete set.
+    // Fire-and-forget on purpose: the trip must not wait on the network to exist,
+    // and a failed refresh is reported by the card that owns that verdict.
+    try {
+      if (typeof window !== 'undefined'
+          && typeof window.tdEnvRefreshTripForecast === 'function'
+          && typeof window.tdForecastRefreshAvailable === 'function'
+          && window.tdForecastRefreshAvailable(state)) {
+        var _tdForecastRefreshP = window.tdEnvRefreshTripForecast(null, state);
+        if (_tdForecastRefreshP && typeof _tdForecastRefreshP.catch === 'function') {
+          _tdForecastRefreshP.catch(function () { /* the card owns the failure report */ });
+        }
+      }
+    } catch (_) { /* a forecast refresh never blocks the trip */ }
     // Offline-safety: fulfill the sticky "after you tap CREATE TRIP" promise.
     // If the hint says caching is pending (or forecasts/map still need caching),
     // start caching in the background and create the trip now. Progress is
