@@ -4399,8 +4399,11 @@ function mountActiveTripFull(slotEl, props) {
     var ico = (typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS[name]) ? window.UL_ICONS[name] : fallback;
     return '<span class="atf-tab-ico" aria-hidden="true">' + ico + '</span> ';
   };
-  var _atfBriefingLabel = state === 'active' ? _t('widget.activeTrip.tab.status', 'Status') : (state === 'complete' ? _t('widget.activeTrip.tab.summary', 'Summary') : _t('widget.activeTrip.tab.briefing', 'Briefing'));
-  var _atfGearLabel = state === 'active' ? _t('widget.activeTrip.tab.deadWeight', 'Dead Weight') : (state === 'complete' ? _t('widget.activeTrip.tab.packReport', 'Pack Report') : _t('widget.activeTrip.tab.gearPack', 'Gear Pack'));
+  var _atfTabLabelText = function (s) {
+    return String(s || '').replace(/^[\s\uFE0F\u200D\p{Extended_Pictographic}\p{Emoji_Presentation}]+/gu, '').trim();
+  };
+  var _atfBriefingLabel = _atfTabLabelText(state === 'active' ? _t('widget.activeTrip.tab.status', 'Status') : (state === 'complete' ? _t('widget.activeTrip.tab.summary', 'Summary') : _t('widget.activeTrip.tab.briefing', 'Briefing')));
+  var _atfGearLabel = _atfTabLabelText(state === 'active' ? _t('widget.activeTrip.tab.deadWeight', 'Dead Weight') : (state === 'complete' ? _t('widget.activeTrip.tab.packReport', 'Pack Report') : _t('widget.activeTrip.tab.gearPack', 'Gear Pack')));
   var tabButtonsHtml = '<button type="button" class="atf-tab active" data-atf-tab="briefing">' + _atfTabIco('svgBarChart', '📊') + _esc(_atfBriefingLabel) + '</button>';
   if (tabGearOn) {
     var _gearTabIcon = state === 'active' ? _atfTabIco('svgScale', '⚖️') : _atfTabIco('svgBackpack', '🎒');
