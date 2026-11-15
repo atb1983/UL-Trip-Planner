@@ -2185,7 +2185,7 @@ function mountJournalWidget(slotEl, props) {
             '<div class="link-add-bar">' +
               '<select class="link-select-input" id="link-provider-select">' +
                 '<option value="🏃 Strava">🏃 Strava</option>' +
-                '<option value="⌚ Garmin">⌚ Garmin</option>' +
+                ((typeof window !== 'undefined' && ((typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper()) || !!(window.__userIdentity && window.__userIdentity.isDeveloper))) ? '<option value="⌚ Garmin">⌚ Garmin</option>' : '') +
                 '<option value="🗺️ AllTrails">🗺️ AllTrails</option>' +
                 '<option value="🧭 Komoot">🧭 Komoot</option>' +
                 '<option value="📍 Gaia GPS">📍 Gaia GPS</option>' +
