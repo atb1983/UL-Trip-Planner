@@ -1460,7 +1460,7 @@
             if (typeof globalShowToast === 'function') globalShowToast(_dt('panel.discovery.removedFromFav', '☆ Removed from favourites.'), 'info');
             // Update button state in place
             favBtn.classList.remove('disc-detail-fav-btn--saved');
-            favBtn.textContent = '⭐ Save as favourite';
+            favBtn.textContent = '⭐ ' + _dt('panel.discovery.saveFav', 'Save as favourite');
             if (slotEl && slotEl.isConnected) mount(slotEl, {});
             return;
           }
@@ -1499,7 +1499,7 @@
           if (typeof globalShowToast === 'function') globalShowToast(_dt('panel.discovery.savedToFavToast', '⭐ Saved to favourites!'), 'success');
           // Update button state in place (keep subpanel open for continued viewing)
           favBtn.classList.add('disc-detail-fav-btn--saved');
-          favBtn.textContent = '⭐ Saved to favourites';
+          favBtn.textContent = '⭐ ' + _dt('panel.discovery.savedToFav', 'Saved to favourites');
           if (slotEl && slotEl.isConnected) mount(slotEl, {});
         });
       }
