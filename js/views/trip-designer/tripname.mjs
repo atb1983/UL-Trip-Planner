@@ -45,30 +45,36 @@ globalThis.tdAutoGenerateTripName = function tdAutoGenerateTripName(canvasEl, st
   // BOTH are empty, so generation still runs.)
   if (currentVal.length > 0 && currentVal === tdAutoTripName && !tdAutoNameHasSignals(state)) return;
 
-  var parts = [];
+  var _tnT = function (key, fallback) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        return String(window.globalT(key, fallback) || fallback || '');
+      }
+    } catch (_) {}
+    return String(fallback || '');
+  };
 
   // ── Activity label ──
   var activityLabels = {
-    walk:  { adj: 'Leisurely', name: 'Walk' },
-    hike:  { adj: 'Scenic',    name: 'Hike' },
-    run:   { adj: 'Trail',     name: 'Run' },
-    cycle: { adj: 'Cycle',     name: 'Ride' },
+    walk:  _tnT('designer.tripName.activity.walk', 'Leisurely Walk'),
+    hike:  _tnT('designer.tripName.activity.hike', 'Scenic Hike'),
+    run:   _tnT('designer.tripName.activity.run', 'Trail Run'),
+    cycle: _tnT('designer.tripName.activity.cycle', 'Cycle Ride')
   };
   var act = state.activity;
-  var actInfo = act ? activityLabels[act] : null;
+  var actName = act ? (activityLabels[act] || '') : '';
   // Custom activity: use the user's own custom-activity name when set;
   // otherwise fall back to the intensity adjective.
-  if (!actInfo && act === 'custom') {
+  if (!actName && act === 'custom') {
     var customActivityName = String(state.customActivityName || '').trim();
     if (customActivityName && !tdLooksLikeCoords(customActivityName)) {
-      actInfo = { adj: '', name: customActivityName };
+      actName = customActivityName;
     } else if (typeof tdIntensityFor === 'function') {
       var customIntensity = tdIntensityFor(state);
-      var intensityAdj = { low: 'Casual', mod: 'Adventure', high: 'Intensive' };
-      actInfo = { adj: intensityAdj[customIntensity] || 'Custom', name: 'Activity' };
+      var intensityAdj = { low: _tnT('designer.tripName.intensity.low', 'Casual'), mod: _tnT('designer.tripName.intensity.mod', 'Adventure'), high: _tnT('designer.tripName.intensity.high', 'Intensive') };
+      actName = (intensityAdj[customIntensity] || _tnT('designer.tripName.activity.custom', 'Custom Activity')).trim();
     }
   }
-  var actName = actInfo ? (actInfo.adj + ' ' + actInfo.name).trim() : '';
 
   // ── Location — destination FIRST (the trip goes TO somewhere; the
   // origin is usually the user's own home / 'My Location'). Named
@@ -90,49 +96,46 @@ globalThis.tdAutoGenerateTripName = function tdAutoGenerateTripName(canvasEl, st
   var durLabel = '';
   if (typeof state.durationDays === 'number' && state.durationDays >= DURATION_MIN) {
     if (state.durationDays < 1) {
-      durLabel = 'Outing';
+      durLabel = _tnT('designer.tripName.duration.outing', 'Outing');
     } else if (state.durationDays <= 1) {
-      durLabel = 'Day Trip';
+      durLabel = _tnT('designer.tripName.duration.dayTrip', 'Day Trip');
     } else if (state.durationDays <= 3) {
-      durLabel = 'Weekend';
+      durLabel = _tnT('designer.tripName.duration.weekend', 'Weekend');
     } else {
-      durLabel = 'Expedition';
+      durLabel = _tnT('designer.tripName.duration.expedition', 'Expedition');
     }
   }
 
+  var toWord = _tnT('designer.tripName.join.to', 'to');
+  var inWord = _tnT('designer.tripName.join.in', 'in');
+  var adventureWord = _tnT('designer.tripName.noun.adventure', 'Adventure');
+  var myWord = _tnT('designer.tripName.noun.my', 'My');
+
   // ── Build the official trip name — most descriptive pattern first ──
+  var parts = [];
   if (actName && destShort) {
-    // "Scenic Hike to Summit Ridge"
-    parts.push(actName, 'to', destShort);
+    parts.push(actName, toWord, destShort);
   } else if (actName && originShort) {
-    // act + in + origin, e.g. "Hike in Barcelona"
-    parts.push(actName, 'in', originShort);
+    parts.push(actName, inWord, originShort);
   } else if (durLabel && destShort) {
-    // dur + in + dest, e.g. "Weekend in Summit Ridge"
-    parts.push(durLabel, 'in', destShort);
+    parts.push(durLabel, inWord, destShort);
   } else if (durLabel && originShort) {
-    // dur + in + origin, e.g. "Weekend in Barcelona"
-    parts.push(durLabel, 'in', originShort);
+    parts.push(durLabel, inWord, originShort);
   } else if (actName && durLabel) {
-    // act + dur, e.g. "Hike Day Trip"
     parts.push(actName, durLabel);
   } else if (actName) {
-    // act only, e.g. "Hike"
     parts.push(actName);
   } else if (destShort) {
-    // dest + Adventure, e.g. "Summit Ridge Adventure"
-    parts.push(destShort, 'Adventure');
+    parts.push(destShort, adventureWord);
   } else if (originShort) {
-    // origin + Adventure, e.g. "Barcelona Adventure"
-    parts.push(originShort, 'Adventure');
+    parts.push(originShort, adventureWord);
   } else if (durLabel) {
-    // dur only, e.g. "Day Trip"
     parts.push(durLabel);
   } else {
-    parts.push('My', 'Adventure');
+    parts.push(myWord, adventureWord);
   }
 
-  var generatedName = parts.join(' ');
+  var generatedName = parts.join(' ').replace(/\s+/g, ' ').trim();
   // Cap at 60 chars (matches maxlength on the input)
   if (generatedName.length > 60) {
     generatedName = generatedName.substring(0, 57) + '...';
