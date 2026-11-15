@@ -6540,7 +6540,15 @@ function _scanTripTemps(dayArr, draft) {
   // Strip shell: the FIRST pill is the lead (the collapse state paints only
   // that one) and a toggle states how many readings are held back. `more` is
   // the reading budget, so a strip with a single pill grows no control at all.
-  function _fcStripHtml(cls, pills) {
+  /** The strip's one-line statement of WHAT the advice is graded on. Only when
+   *  the payload actually carried an effective reading (`ctx.activeLow/High`),
+   *  so a forecast without one never claims the engine ran. */
+  function _effectiveBasisMini(ctx) {
+    if (!ctx || (ctx.activeLow == null && ctx.activeHigh == null)) return '';
+    return _t('widget.gearpack.effectiveBasisMini', 'Advice uses the effective temperature, not raw air.');
+  }
+
+  function _fcStripHtml(cls, pills, basisText) {
     var leadHtml = String(pills[0]).replace('<div class="gp-fc-pill"', '<div class="gp-fc-pill gp-fc-pill--lead"');
     var rest = pills.slice(1);
     var more = rest.length;
@@ -6554,8 +6562,15 @@ function _scanTripTemps(dayArr, draft) {
         + '<span class="gp-fc-chev" aria-hidden="true">\u25BE</span>'
         + '</button>';
     }
+    // The basis note is a full-width line under the pills (the host flex rows
+    // wrap), so it explains the readings without competing with them for the
+    // reading budget.
+    var basis = basisText
+      ? '<div class="gp-fc-basis"><span class="gp-fc-basis-ico" aria-hidden="true">🌡️</span><span>'
+        + _esc(basisText) + '</span></div>'
+      : '';
     return '<div class="' + cls + '"' + (more > 0 ? ' data-gp-fc-collapsed="1"' : '') + '>'
-      + leadHtml + rest.join('') + toggle + '</div>';
+      + leadHtml + rest.join('') + toggle + basis + '</div>';
   }
 
   function _triggerStrip(ctx, draft, hasWeather, mini) {
@@ -6636,10 +6651,10 @@ function _scanTripTemps(dayArr, draft) {
         miniPills.push(lead[mp]);
       }
       if (!miniPills.length) return '';
-      return _fcStripHtml('gp-fc-strip gp-fc-strip--mini', miniPills);
+      return _fcStripHtml('gp-fc-strip gp-fc-strip--mini', miniPills, _effectiveBasisMini(ctx));
     }
     if (!lead.length) return '';
-    return _fcStripHtml('gp-fc-strip', lead);
+    return _fcStripHtml('gp-fc-strip', lead, _effectiveBasisMini(ctx));
   }
 
   // Missing-mandatory detection — band-scaled, shared GearKit model.
@@ -7455,7 +7470,7 @@ function _scanTripTemps(dayArr, draft) {
       + '</div>';
   }
 
-  function _tripRulesSection(draft) {
+  function _tripRulesSection(draft, ctx) {
     var chips = '';
     var overnight = _isOvernightTrip(draft);
     var nights = _nightsTxt(draft);
@@ -7464,6 +7479,14 @@ function _scanTripTemps(dayArr, draft) {
       overnight
         ? _tWith('widget.gearpack.rules.overnightWhy', 'Sleep system and shelter added for {nights}.', { nights: nights })
         : _t('widget.gearpack.rules.dayTripWhy', 'No sleep or shelter gear.'));
+    // WHAT the weather rules are graded on. The chips below state an air
+    // reading (Dawn Low / Day Peak) and, when the engine ran, the active one
+    // beside it — this chip says which of the two sizes the pack.
+    if (ctx && (ctx.activeLow != null || ctx.activeHigh != null)) {
+      chips += _tripRuleChip('🌡️', _t('widget.gearpack.rules.basis', 'Basis'),
+        _t('widget.gearpack.rules.basisValue', 'Effective temperature'),
+        _t('widget.gearpack.rules.basisWhy', 'Sun, wind, ground and trend applied to the air reading.'));
+    }
     // A companion is stated only when one is actually coming — "no dog" is the
     // absence the strip already stopped announcing (user request), so the rules
     // list does not reintroduce it.
@@ -7759,7 +7782,7 @@ function _scanTripTemps(dayArr, draft) {
           ' <span class="gp-txt-missing">Mode switches live in Strategy above.</span>' +
         '</div>' +
         '</div>' +
-        _tripRulesSection(draft) +
+        _tripRulesSection(draft, ctx) +
         '<section class="gp-wx-section"><h4>'
           + _t('widget.gearpack.rules.weatherTitle', 'Weather rules') + '</h4>' + _ruleChips + '</section>';
     }
@@ -7814,7 +7837,7 @@ function _scanTripTemps(dayArr, draft) {
       '<div class="gp-wx-txt"><strong>Packing Advisory</strong> · ' + primary
         + (summaryTxt ? ': ' + summaryTxt : '') + extraTxt + '</div>' +
       '</div>' +
-      _tripRulesSection(draft) +
+      _tripRulesSection(draft, ctx) +
       '<section class="gp-wx-section"><h4>'
         + _t('widget.gearpack.rules.weatherTitle', 'Weather rules') + '</h4>' + _ruleChips + '</section>' +
       _gapListHtml(missingItems);
