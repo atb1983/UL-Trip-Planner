@@ -9932,7 +9932,7 @@ function _gpRunPackAll(names, opts) {
       '.gp-wx-manual-triggers .wx-rule-top { display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0; font-size:10.5px; font-weight:800; color:var(--text-primary,#f8fafc); } ' +
       // The reading is the only part that may give way (a place-specific value
       // can be long); the state badge keeps its width.
-      '.gp-wx-manual-triggers .wx-rule-top > span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
+      '.gp-wx-manual-triggers .wx-rule-top > span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:inline-flex; align-items:center; gap:4px; } ' +
       '.gp-wx-manual-triggers .wx-rule-action { font-size:10px; line-height:1.4; color:var(--text-secondary,#94a3b8); overflow-wrap:anywhere; } ' +
       // Chip badges — the base plus the four states this advisory uses: green
       // NOMINAL/CALM/DRY, cyan MILD, amber FREEZE/HEAT/GUSTY, critical RAIN.
@@ -10026,7 +10026,23 @@ function _gpRunPackAll(names, opts) {
       '.gp-wx-ctx--nw { display:flex; align-items:center; gap:6px; padding:6px 10px; background:rgba(241,196,15,0.10); border:1px solid rgba(241,196,15,0.35); border-left:3px solid #f1c40f; border-radius:8px; font-size:10px; font-weight:800; line-height:1.35; color:#f1c40f; } ' +
       '.gp-wx-ctx--nw .gp-wx-ico { font-size:14px; line-height:1; margin-top:0; } ' +
       '.gp-wx-ctx--nw .gp-wx-txt { min-width:0; font-size:10.5px; line-height:1.35; } ' +
-      '.gp-wx-ico { font-size:22px; flex-shrink:0; margin-top:1px; } ' +
+      '.gp-wx-ico { font-size:22px; flex-shrink:0; margin-top:1px; display:inline-flex; align-items:center; justify-content:center; } ' +
+      '.gp-wx-ico-svg, .gp-wx-ico .gp-wx-ico-svg { display:inline-flex; align-items:center; justify-content:center; line-height:1; vertical-align:middle; } ' +
+      '.gp-wx-svg { display:block; width:1em; height:1em; } ' +
+      '.gp-wx-ctx .gp-wx-ico .gp-wx-svg { width:22px; height:22px; } ' +
+      '.gp-wx-ctx--nw .gp-wx-ico .gp-wx-svg { width:14px; height:14px; } ' +
+      '.wx-rule-top .gp-wx-ico-svg, .wx-rule-action .gp-wx-ico-svg { margin-right:4px; } ' +
+      '.wx-rule-top .gp-wx-svg, .wx-rule-action .gp-wx-svg { width:13px; height:13px; } ' +
+      '.gp-wx-tint-shape { color:#a78bfa; } ' +
+      '.gp-wx-tint-basis, .gp-wx-tint-cold { color:#67e8f9; } ' +
+      '.gp-wx-tint-companion { color:#fbbf24; } ' +
+      '.gp-wx-tint-activity { color:#34d399; } ' +
+      '.gp-wx-tint-quick { color:#f59e0b; } ' +
+      '.gp-wx-tint-sun { color:#fcd34d; } ' +
+      '.gp-wx-tint-wind { color:#38bdf8; } ' +
+      '.gp-wx-tint-rain { color:#93c5fd; } ' +
+      '.gp-wx-tint-warn { color:#fbbf24; } ' +
+      '.gp-wx-tint-partly { color:#94a3b8; } ' +
       '.gp-wx-txt { flex:1; font-size:11.5px; line-height:1.5; color:var(--text-secondary,#94a3b8); } ' +
       '.gp-wx-txt strong { color:var(--text-primary,#f8fafc); } ' +
       '.gp-txt-auto { color:#67e8f9; font-weight:700; } ' +

@@ -7523,6 +7523,28 @@ function _scanTripTemps(dayArr, draft) {
   // Every value reads the same owner the checklist reads — the trip draft, the
   // recommendation rows' `_closetMatch`, and GearKit's activity vocabulary — so
   // the explanation cannot describe a pack the rows do not show.
+  function _gpWxIcoSvg(kind) {
+    var k = String(kind || '');
+    var o = '<svg class="ul-ico-svg gp-wx-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
+    var c = '</svg>';
+    if (k === 'moon' || k === 'shape') return o + '<path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"></path>' + c;
+    if (k === 'temp' || k === 'basis') return o + '<path d="M14 14.76V5a2 2 0 1 0-4 0v9.76a4 4 0 1 0 4 0Z"></path><path d="M10 9h4"></path>' + c;
+    if (k === 'companion') return o + '<circle cx="7.5" cy="8.5" r="1.5"></circle><circle cx="12" cy="7" r="1.5"></circle><circle cx="16.5" cy="8.5" r="1.5"></circle><path d="M12 20c-3 0-5.5-2.2-5.5-4.8 0-1.8 1.4-3.2 3.2-3.2.9 0 1.7.4 2.3 1 .6-.6 1.4-1 2.3-1 1.8 0 3.2 1.4 3.2 3.2 0 2.6-2.5 4.8-5.5 4.8Z"></path>' + c;
+    if (k === 'walk') return o + '<circle cx="13" cy="4.5" r="1.8"></circle><path d="M9 20l2.2-5.2 2.3-2.3 2 2.2L17 20"></path><path d="M11.2 14.8 9.5 13l.8-3.2 3.1-1.5 2.3 1.7"></path>' + c;
+    if (k === 'hike') return o + '<path d="M2 19h20"></path><path d="M9.5 18.5 14 9l4.5 9.5"></path><path d="M4.5 18.5 8 12l1.6 2.7"></path>' + c;
+    if (k === 'quick') return o + '<path d="M13 2 4 14h6l-1 8 9-12h-6z"></path>' + c;
+    if (k === 'cold') return o + '<path d="M12 2v20"></path><path d="M4.5 6.5 19.5 17.5"></path><path d="M19.5 6.5 4.5 17.5"></path><path d="m8 4 4 3 4-3"></path><path d="m8 20 4-3 4 3"></path>' + c;
+    if (k === 'sun') return o + '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2.5"></path><path d="M12 19.5V22"></path><path d="M4.9 4.9l1.8 1.8"></path><path d="M17.3 17.3l1.8 1.8"></path><path d="M2 12h2.5"></path><path d="M19.5 12H22"></path><path d="M4.9 19.1l1.8-1.8"></path><path d="M17.3 6.7l1.8-1.8"></path>' + c;
+    if (k === 'wind') return o + '<path d="M3 8h10a3 3 0 1 0-3-3"></path><path d="M4 12h13a3 3 0 1 1-3 3"></path><path d="M2 16h7"></path>' + c;
+    if (k === 'rain') return o + '<path d="M7 18l-1 3"></path><path d="M12 18l-1 3"></path><path d="M17 18l-1 3"></path><path d="M6 15a4 4 0 0 1 .5-8 5.5 5.5 0 0 1 10.7 1.6A3.8 3.8 0 0 1 17 15Z"></path>' + c;
+    if (k === 'warn') return o + '<path d="M12 3 2.5 19.5h19L12 3Z"></path><path d="M12 9v4"></path><path d="M12 16.5h.01"></path>' + c;
+    if (k === 'partly') return o + '<path d="M12 3v2"></path><path d="M5.2 5.2l1.4 1.4"></path><path d="M3 12h2"></path><path d="M18.8 5.2l-1.4 1.4"></path><path d="M7 16a4 4 0 0 1 .4-8 5 5 0 0 1 9.5 1.4A3.4 3.4 0 0 1 16.5 16Z"></path>' + c;
+    return o + '<circle cx="12" cy="12" r="9"></circle>' + c;
+  }
+  function _gpWxIconWrap(kind, extraClass) {
+    return '<span class="gp-wx-ico-svg ' + (extraClass || '') + '" data-wx-ico="' + String(kind || '') + '">' + _gpWxIcoSvg(kind) + '</span>';
+  }
+
   function _tripRuleChip(icon, label, value, why) {
     return '<div class="wx-rule-chip">'
       + '<div class="wx-rule-top"><span>' + icon + ' ' + _esc(label) + '</span>'
@@ -7535,7 +7557,7 @@ function _scanTripTemps(dayArr, draft) {
     var chips = '';
     var overnight = _isOvernightTrip(draft);
     var nights = _nightsTxt(draft);
-    chips += _tripRuleChip('🌙', _t('widget.gearpack.rules.shape', 'Shape'),
+    chips += _tripRuleChip(_gpWxIconWrap('moon', 'gp-wx-tint-shape'), _t('widget.gearpack.rules.shape', 'Shape'),
       overnight ? _t('widget.gearpack.rules.overnight', 'Overnight') : _t('widget.gearpack.rules.dayTrip', 'Day trip'),
       overnight
         ? _tWith('widget.gearpack.rules.overnightWhy', 'Sleep system and shelter added for {nights}.', { nights: nights })
@@ -7544,7 +7566,7 @@ function _scanTripTemps(dayArr, draft) {
     // reading (Dawn Low / Day Peak) and, when the engine ran, the active one
     // beside it — this chip says which of the two sizes the pack.
     if (ctx && (ctx.activeLow != null || ctx.activeHigh != null)) {
-      chips += _tripRuleChip('🌡️', _t('widget.gearpack.rules.basis', 'Basis'),
+      chips += _tripRuleChip(_gpWxIconWrap('temp', 'gp-wx-tint-basis'), _t('widget.gearpack.rules.basis', 'Basis'),
         _t('widget.gearpack.rules.basisValue', 'Effective temperature'),
         _t('widget.gearpack.rules.basisWhy', 'Sun, wind, ground and trend applied to the air reading.'));
     }
@@ -7559,7 +7581,7 @@ function _scanTripTemps(dayArr, draft) {
         if (pets[pi] && pets[pi].name) names.push(String(pets[pi].name));
       }
       var petNames = names.join(' · ') || _t('widget.gearpack.rules.companionPets', 'Your pet');
-      chips += _tripRuleChip('🐾', _t('widget.gearpack.rules.companion', 'Companion'), petNames,
+      chips += _tripRuleChip(_gpWxIconWrap('companion', 'gp-wx-tint-companion'), _t('widget.gearpack.rules.companion', 'Companion'), petNames,
         _tWith('widget.gearpack.rules.companionWhy', '{names} coming — dog gear added.', { names: petNames }));
     }
     var actKey = draft && draft.activity ? String(draft.activity) : '';
@@ -7569,12 +7591,18 @@ function _scanTripTemps(dayArr, draft) {
       var actLabel = (actKey === 'custom' && draft.customActivityName)
         ? String(draft.customActivityName)
         : ((actMeta && actMeta.label) || actKey);
-      chips += _tripRuleChip((actMeta && actMeta.icon) || '🥾',
+      var _actIco = (actKey === 'walk' || actKey === 'walking') ? _gpWxIconWrap('walk', 'gp-wx-tint-activity')
+        : ((actKey === 'hike' || actKey === 'hiking' || actKey === 'trek' || actKey === 'backpacking' || actKey === 'mountaineering') ? _gpWxIconWrap('hike', 'gp-wx-tint-activity')
+        : (actKey === 'run' || actKey === 'trailrun' || actKey === 'running') ? _gpWxIconWrap('quick', 'gp-wx-tint-activity')
+        : (actKey === 'cycle' || actKey === 'bike' || actKey === 'cycling') ? _gpWxIconWrap('walk', 'gp-wx-tint-activity')
+        : (actKey === 'custom') ? _gpWxIconWrap('basis', 'gp-wx-tint-activity')
+        : _esc((actMeta && actMeta.icon) || '🥾'));
+      chips += _tripRuleChip(_actIco,
         _t('widget.gearpack.rules.activity', 'Activity'), actLabel,
         _tWith('widget.gearpack.rules.activityWhy', '{activity} picks from the catalog.', { activity: actLabel }));
     }
     if (_isQuickTrip(draft)) {
-      chips += _tripRuleChip('⚡', _t('widget.gearpack.rules.quickTrip', 'Quick trip'), '',
+      chips += _tripRuleChip(_gpWxIconWrap('quick', 'gp-wx-tint-quick'), _t('widget.gearpack.rules.quickTrip', 'Quick trip'), '',
         _t('widget.gearpack.rules.quickTripWhy', 'Under 6 h — no overnight gear.'));
     }
     // NO COVERAGE-TARGET CHIP. The advisory sentence directly above already
@@ -7678,14 +7706,14 @@ function _scanTripTemps(dayArr, draft) {
         nwText = 'Data unavailable.';
       }
       return '<div class="gp-wx-ctx gp-wx-ctx--nw">' +
-        '<span class="gp-wx-ico">&#9888;&#65039;</span>' +
+        '<span class="gp-wx-ico">' + _gpWxIconWrap('warn', 'gp-wx-tint-warn') + '</span>' +
         '<div class="gp-wx-txt"><strong>' + nwTitle + '</strong> &middot; ' + nwText + ' ' +
         '<span class="gp-txt-missing">Manual mode.</span></div>' +
         '</div>';
     }
     var tempLow = ctx.tempLow;
     var tempHigh = ctx.tempHigh;
-    var wxIcon = '🌤️';
+    var wxIcon = _gpWxIconWrap('partly', 'gp-wx-tint-partly');
     // ── What the pack is COVERING, and what each extra trigger ADDS ──────
     //
     // This sentence used to pick ONE rule with an `else if` chain and then
@@ -7746,10 +7774,10 @@ function _scanTripTemps(dayArr, draft) {
     }
     // …and the icon follows the strongest thing that is actually happening,
     // in the same order a reader would rank them.
-    if (freezing || coldFires) wxIcon = '🌡️';
-    else if (hotFires) wxIcon = '☀️';
-    else if (rainFires) wxIcon = '🌧️';
-    else if (windFires) wxIcon = '💨';
+    if (freezing || coldFires) wxIcon = _gpWxIconWrap('temp', 'gp-wx-tint-cold');
+    else if (hotFires) wxIcon = _gpWxIconWrap('sun', 'gp-wx-tint-sun');
+    else if (rainFires) wxIcon = _gpWxIconWrap('rain', 'gp-wx-tint-rain');
+    else if (windFires) wxIcon = _gpWxIconWrap('wind', 'gp-wx-tint-wind');
 
     // The EXTRA clauses: each trigger that fires BEYOND the primary says what
     // it adds, with its own reading. A trigger the primary already IS does not
@@ -7810,13 +7838,13 @@ function _scanTripTemps(dayArr, draft) {
     var chipRain = !!trigOn['gear.trigger.rainy'];
     var _ruleChips = '<div class="gp-wx-manual-triggers">'
       + '<div class="wx-rule-chip">'
-        + '<div class="wx-rule-top"><span' + _gradeStyle('temp', nightVal) + '>\u2744\uFE0F Dawn Low (' + nightVal + nightActive + ')</span><span class="card-badge ' + (freezing ? 'amber' : 'green') + '">' + (freezing ? 'FREEZE' : 'NOMINAL') + '</span></div>'
-        + '<div class="wx-rule-action"><span>' + (freezing ? '\u26A0\uFE0F Sub-zero night dip \u00b7 Insulation advised' : 'Mild overnight temperature') + '</span></div>'
+        + '<div class="wx-rule-top"><span' + _gradeStyle('temp', nightVal) + '>' + _gpWxIconWrap('cold', 'gp-wx-tint-cold') + ' Dawn Low (' + nightVal + nightActive + ')</span><span class="card-badge ' + (freezing ? 'amber' : 'green') + '">' + (freezing ? 'FREEZE' : 'NOMINAL') + '</span></div>'
+        + '<div class="wx-rule-action"><span>' + (freezing ? _gpWxIconWrap('warn', 'gp-wx-tint-warn') + ' Sub-zero night dip \u00b7 Insulation advised' : 'Mild overnight temperature') + '</span></div>'
       + '</div>'
       + '<div class="wx-rule-chip">'
-        + '<div class="wx-rule-top"><span' + _gradeStyle('temp', dayVal) + '>\u2600\uFE0F Day Peak (' + dayVal + dayActive + ')</span><span class="card-badge ' + (chipHot ? 'amber' : 'cyan') + '">' + (chipHot ? 'HEAT' : 'MILD') + '</span></div>'
+        + '<div class="wx-rule-top"><span' + _gradeStyle('temp', dayVal) + '>' + _gpWxIconWrap('sun', 'gp-wx-tint-sun') + ' Day Peak (' + dayVal + dayActive + ')</span><span class="card-badge ' + (chipHot ? 'amber' : 'cyan') + '">' + (chipHot ? 'HEAT' : 'MILD') + '</span></div>'
         + '<div class="wx-rule-action"><span>' + (chipHot
-          ? '\u26A0\uFE0F Too hot for comfort \u00b7 water, shade and rest stops essential'
+          ? _gpWxIconWrap('warn', 'gp-wx-tint-warn') + ' Too hot for comfort \u00b7 water, shade and rest stops essential'
           : (chipSun ? 'Sun hoody or UPF coverage advised' : 'Comfortable hiking temperature')) + '</span></div>'
       + '</div>'
       + '<div class="wx-rule-chip">'
@@ -7826,11 +7854,11 @@ function _scanTripTemps(dayArr, draft) {
         // it has never carried a gust, so the old label named a reading this
         // chip does not have. The gust figure stays on the Conditions card,
         // where the provider actually states it.
-        + '<div class="wx-rule-top"><span' + _gradeStyle('wind', windVal) + '>\uD83D\uDCA8 Wind (' + windVal + ')</span><span class="card-badge ' + (chipWind ? 'amber' : 'green') + '">' + (chipWind ? 'GUSTY' : 'CALM') + '</span></div>'
+        + '<div class="wx-rule-top"><span' + _gradeStyle('wind', windVal) + '>' + _gpWxIconWrap('wind', 'gp-wx-tint-wind') + ' Wind (' + windVal + ')</span><span class="card-badge ' + (chipWind ? 'amber' : 'green') + '">' + (chipWind ? 'GUSTY' : 'CALM') + '</span></div>'
         + '<div class="wx-rule-action"><span>' + (chipWind ? 'Wind-blocking shell advised on passes' : 'Light breeze on trail') + '</span></div>'
       + '</div>'
       + '<div class="wx-rule-chip">'
-        + '<div class="wx-rule-top"><span' + _gradeStyle('rain', rainVal) + '>\uD83C\uDF27\uFE0F Precip (' + rainVal + ')</span><span class="card-badge ' + (chipRain ? 'critical' : 'green') + '">' + (chipRain ? 'RAIN' : 'DRY') + '</span></div>'
+        + '<div class="wx-rule-top"><span' + _gradeStyle('rain', rainVal) + '>' + _gpWxIconWrap('rain', 'gp-wx-tint-rain') + ' Precip (' + rainVal + ')</span><span class="card-badge ' + (chipRain ? 'critical' : 'green') + '">' + (chipRain ? 'RAIN' : 'DRY') + '</span></div>'
         + '<div class="wx-rule-action"><span>' + (chipRain ? 'Waterproof rain jacket mandatory' : '72h clear radar \u00b7 Rain shell optional') + '</span></div>'
       + '</div>'
       + '</div>';
