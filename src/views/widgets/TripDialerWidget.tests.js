@@ -2356,6 +2356,68 @@ async function runTests() {
     t.assert(slotElev._innerHTML.indexOf('tp-pip-stepper') === -1
       && slotElev._innerHTML.indexOf('class="atf-status-bar"') !== -1,
       'active phase with elevation data still renders the progress bar, not a stepper');
+
+    // (e) ONE STOP (user report 2026-11: "I just started the route. but it says
+    //     that it is 100% completed (it is a route with just 1 start location)").
+    //     Progress is measured in LEGS, and the trailhead is a stop, not a leg,
+    //     so logging the only stop there is cannot read as a finished route.
+    function mountStubbed(draft, stubs) {
+      const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: (function () {
+        const ls = { _store: { mission_deployed_at: new Date().toISOString() },
+          getItem(k) { return this._store[k] || null; }, setItem(k, v) { this._store[k] = String(v); }, removeItem(k) { delete this._store[k]; } };
+        return ls;
+      })() } });
+      sb.sandbox.window.isMissionLocked = true;
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      Object.assign(sb.sandbox.window, stubs || {});
+      const slot = buildMockSlot('slot-trip-dialer-at');
+      sb.sandbox.window.mountTripDialerWidget(slot, { draft: draft, span: 2 });
+      return slot;
+    }
+    const oneStopStubs = function (checkins) {
+      return {
+        RouteUiHelpers: {
+          readActiveRouteWaypoints: function () { return [{ name: 'Ciudad Real', lat: 38.98, lon: -3.92 }]; },
+          activeRouteKey: function () { return 'default'; },
+        },
+        WaypointCheckins: {
+          waypointId: function (w, i) { return 'wp-' + i; },
+          loadCheckins: function () { return checkins; },
+        },
+      };
+    };
+    const startAt = Date.now() - 60000;
+    const slotOne = mountStubbed({ origin: 'Ciudad Real' }, oneStopStubs([
+      { wpId: 'wp-0', routeKey: 'default', timestamp: startAt, lat: 38.98, lon: -3.92 },
+    ]));
+    t.assert(slotOne._innerHTML.indexOf('Route complete') === -1,
+      'a one-stop route never reads as complete');
+    t.assert(slotOne._innerHTML.indexOf('aria-valuenow="0"') !== -1,
+      'logging the only stop is 0% of zero legs (got '
+        + (slotOne._innerHTML.match(/aria-valuenow="(\d+)"/) || [])[1] + '%)');
+
+    // (f) A one-stop route cannot be behind a plan either, even if the pace
+    //     engine answers with a deficit: there is no leg to measure.
+    const slotOnePace = mountStubbed({ origin: 'Ciudad Real' }, Object.assign(oneStopStubs([
+      { wpId: 'wp-0', routeKey: 'default', timestamp: startAt - 7200000, lat: 38.98, lon: -3.92 },
+      { wpId: 'wp-return', routeKey: 'default', timestamp: startAt, lat: 38.98, lon: -3.92 },
+    ]), {
+      PaceEngine: { checkInPace: function () { return { ok: true, minutesAhead: -6219, label: '6219 min behind' }; } },
+    }));
+    t.assert(slotOnePace._innerHTML.indexOf('tp-sug-pace') === -1,
+      'a one-stop route renders no behind-pace card (got one)');
+    t.assert(slotOnePace._innerHTML.indexOf('behind the planned pace') === -1,
+      'and never names a minutes-behind deficit');
+
+    // (g) The finished out-and-back still completes: start + Return logged →
+    //     100% of ONE leg, so the legs math did not break real completion.
+    const slotDone = mountStubbed({ origin: 'Ciudad Real' }, oneStopStubs([
+      { wpId: 'wp-0', routeKey: 'default', timestamp: startAt - 7200000, lat: 38.98, lon: -3.92 },
+      { wpId: 'wp-return', routeKey: 'default', timestamp: startAt, lat: 38.98, lon: -3.92 },
+    ]));
+    t.assert(slotDone._innerHTML.indexOf('aria-valuenow="100"') !== -1
+      && slotDone._innerHTML.indexOf('Route complete') !== -1,
+      'a logged trailhead + Return completes the one-leg chain at 100%');
   });
 
   await tester.group('active phase: live metrics (sunset)', (t) => {

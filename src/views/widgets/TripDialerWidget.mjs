@@ -2883,6 +2883,15 @@ function nextTrailStopName(chain) {
 
 function readTrailPace(draft) {
   try {
+    // PACE NEEDS A LEG. `checkInPace` compares the first and last located
+    // check-in, so it can only say "behind" when the route has somewhere to be
+    // behind ON — two stops, and two real positions between them. A
+    // single-location route answered a 6,219-minute deficit the moment the
+    // trailhead was logged (user report 2026-11: "I just started the route");
+    // the record pair it compared was not a leg of this trip. Gated here, on
+    // the route's own shape, instead of trusting whatever the bucket holds.
+    var wps = readTrailWaypoints(draft);
+    if (wps.length < 2) return null;
     if (typeof window !== 'undefined' && window.PaceEngine &&
         typeof window.PaceEngine.checkInPace === 'function') {
       var res = window.PaceEngine.checkInPace(readTrailCheckins(draft), {});
@@ -5222,22 +5231,32 @@ function mountTripDialerWidget(slotEl, props) {
     }
     // Fill to the waypoint being walked TO (user request 2026-11: progress read as
     // dead at 0% for the whole first leg). Nothing current → fall back to the
-    // logged fraction, which is what a finished chain shows.
+    // legs walked, which is what a finished chain shows.
+    //
+    // PROGRESS IS MEASURED IN LEGS, and the trailhead is a stop, not a leg
+    // (user report 2026-11: "I just started the route. but it says that it is
+    // 100% completed (it is a route with just 1 start location)"). Counting
+    // logged STOPS over STOPS made the only stop there is — the start you just
+    // logged — read as one completed stop out of one, i.e. a finished route
+    // before a single step was walked. A one-stop trip has zero legs, so it has
+    // zero progress to report until a second stop exists to walk to.
+    var _legs = Math.max(0, pips.length - 1);
     var _fillPct = 0;
     if (_currentIdx > 0) {
       // Progress is measured to the previous waypoint/checkpoint reached; while
       // heading toward the current target we haven't completed that leg yet.
-      _fillPct = Math.round(((_currentIdx - 1) / Math.max(1, pips.length - 1)) * 100);
+      _fillPct = Math.round(((_currentIdx - 1) / Math.max(1, _legs)) * 100);
     } else if (_currentIdx === 0) {
       _fillPct = 0;
-    } else {
-      _fillPct = Math.round((_doneCount / Math.max(1, pips.length)) * 100);
+    } else if (_legs > 0) {
+      // Every stop logged: the legs actually walked (the start is not one).
+      _fillPct = Math.round(((_doneCount - 1) / _legs) * 100);
     }
     _fillPct = Math.max(0, Math.min(100, _fillPct));
     var _progressLabel = '';
     if (_currentIdx >= 0 && pips[_currentIdx]) {
       _progressLabel = _t(locale, 'dashboard.widget.tripDialer.waypointProgressTo', 'Heading to {label} · {pct}%').replace('{label}', pips[_currentIdx].label).replace('{pct}', String(_fillPct));
-    } else if (_doneCount >= pips.length && pips.length > 0) {
+    } else if (_legs > 0 && _doneCount >= pips.length) {
       _progressLabel = _t(locale, 'dashboard.widget.tripDialer.waypointProgressDone', 'Route complete · {pct}%').replace('{pct}', String(_fillPct));
     } else {
       _progressLabel = _t(locale, 'dashboard.widget.tripDialer.waypointProgress', 'Waypoint progress · {pct}%').replace('{pct}', String(_fillPct));
