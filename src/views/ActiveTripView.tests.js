@@ -8696,8 +8696,8 @@ tester.group('Group 24-D7 — journal plugin off: 5-step roadmap (On Trail core,
   sandbox.window.atHydrateDeployBtn(canvas);
   tester.assert(ctaDisplays.finish === '' && ctaDisplays.log === 'none',
     'journal off + live: FINISH TRIP CTA shows directly, LOG MY TRIP never appears');
-  tester.assert(ctaDisplays.hint === 'Your trip is live. Add notes anytime, then finish when you are done.',
-    'journal off + live: hint keeps the plain live copy without the Add notes button (got "' + ctaDisplays.hint + '")');
+  tester.assert(ctaDisplays.hint === 'Your trip is live. Finish when you are done.',
+    'journal off + live: hint drops the Add notes clause it cannot offer (got "' + ctaDisplays.hint + '")');
 
   // ── Stepper pills: renumber without the journal chip ──
   const labels = {};
@@ -9262,11 +9262,19 @@ tester.group('Group 24-D10 — live hints + start step dynamic with gear/journal
   tester.assert(trailGearOff === LIVE_COPY,
     'gear off + journal on + trail logged: hint still reads the live copy (got "' + trailGearOff + '")');
 
-  // Live + journal OFF + gear OFF → same live copy, plain text (no button).
+  // Live + journal OFF → the notes clause is GONE: it names a surface the
+  // Journal plugin owns, and with that plugin off there is no journal to add a
+  // note to (user report 2026-11: "this one makes no sense, we don't have the
+  // journal plugin on").
   const bothOff = makeSandbox(['gearManager', 'journal']);
   const liveBothOff = runHint(bothOff, { weatherConfirmed: true, packedComplete: true, tripState: 'active' });
-  tester.assert(liveBothOff === LIVE_COPY,
-    'gear + journal off + live: hint reads the live copy (got "' + liveBothOff + '")');
+  tester.assert(liveBothOff === 'Your trip is live. Finish when you are done.',
+    'gear + journal off + live: hint drops the Add notes clause (got "' + liveBothOff + '")');
+  tester.assert(liveBothOff.indexOf('notes') === -1,
+    'journal off + live: nothing in the hint offers notes');
+  const trailBothOff = runHint(bothOff, { weatherConfirmed: true, packedComplete: true, tripState: 'active' }, true);
+  tester.assert(trailBothOff.indexOf('notes') === -1,
+    'journal off + trail logged: the trail copy drops notes too (got "' + trailBothOff + '")');
 
   // All plugins on → the same live copy (no fixed 4-of-6 / 5-of-6 numbering).
   const allOn = makeSandbox([]);
