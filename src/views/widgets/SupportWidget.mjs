@@ -54,10 +54,10 @@
       +   '<div style="padding:12px;border-radius:14px;background:#fff;box-shadow:0 8px 24px rgba(0,0,0,0.25);">'
       +     '<img src="' + SUPPORT_QR_IMG + '" alt="' + _escAttr(alt) + '" style="display:block;width:min(320px,72vw);height:auto;aspect-ratio:1/1;image-rendering:pixelated;" loading="eager" decoding="async">'
       +   '</div>'
-      +   '<a href="' + SUPPORT_URL + '" target="_blank" rel="noopener noreferrer" class="ul-cta ul-cta--primary" style="text-decoration:none;">☕ ' + openLabel + '</a>'
+      +   '<a href="' + SUPPORT_URL + '" target="_blank" rel="noopener noreferrer" class="ul-cta ul-cta--primary" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px;">' + _sptCoffeeSvg + ' ' + openLabel + '</a>'
       + '</div>';
     try {
-      window.globalShowSharedModal({ id: 'smc-support-bmc-qr', icon: '☕', title: title, bodyHtml: bodyHtml });
+      window.globalShowSharedModal({ id: 'smc-support-bmc-qr', icon: _sptCoffeeSvg, title: title, bodyHtml: bodyHtml });
     } catch (_) {
       try { window.open(SUPPORT_URL, '_blank', 'noopener,noreferrer'); } catch (__) {}
     }
