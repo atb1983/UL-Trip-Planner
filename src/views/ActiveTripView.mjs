@@ -10149,7 +10149,13 @@ function atHydrateDeployBtn(canvas) {
     // the meals branch makes the order the point.
     var hintText;
     if (state === 'complete') hintText = _atT('at.hint.complete', 'Review your trip summary, journal, and gear audit.');
-    else if (state === 'active') hintText = liveWxText || _atT('at.hint.active', 'Your trip is live. Add notes anytime, then finish when you are done.');
+    else if (state === 'active') hintText = liveWxText || (atIsPluginEnabled('journal')
+      ? _atT('at.hint.active', 'Your trip is live. Add notes anytime, then finish when you are done.')
+      // "Add notes" names a surface the Trip Journal plugin owns. With that
+      // plugin off there is no journal to add a note to, so the same live hint
+      // states only what is left to do (user report 2026-11: "this one makes
+      // no sense, we don't have the journal plugin on").
+      : _atT('at.hint.activeNoJournal', 'Your trip is live. Finish when you are done.'));
     else if (redPending) hintText = _atT('at.hint.redPending', 'Serious hazards require review before you can continue.');
     else if (optionalReviewText) hintText = optionalReviewText;
     else if (wxSatisfied) hintText = ackSummary || _atT('at.hint.ready', 'No major concerns. Ready to start.');
