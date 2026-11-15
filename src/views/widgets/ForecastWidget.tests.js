@@ -2928,6 +2928,32 @@ async function runTests() {
     t.assert(kept.current.effectiveC === 7 && calls === 0,
       'an existing reading is preserved and not recomputed (got '
         + kept.current.effectiveC + ', ' + calls + ' engine call(s))');
+
+    // THE LIVE/CACHED CASE IS THE ONE THE USER HIT: the payload was fetched and
+    // cached, but it predates the field (or was built by a surface that never
+    // ran the engine), so the chip was missing with real weather on screen.
+    // Both render seams attach the reading to whatever payload they receive.
+    t.assert(/_withEffectiveReading\(weather\);/.test(source),
+      'the compact render seam attaches the reading to ANY payload it is given');
+    t.assert(/_withEffectiveReading\(wx\);/.test(
+      fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8')),
+      '...and the full panel does the same for its payload');
+    // A live-shaped payload (current + day slots, no readings) leaves the seam
+    // with them attached — the engine is the same one, not a second copy.
+    const liveShape = keep({
+      current: { temp: 15, feel: '15°C', wind: 6, rain: 0, uvi: 1 },
+      days: [{
+        start: { temp: 12 }, peak: { temp: 18 }, cold: { temp: 7 },
+        hourly: [{ time: '09:00', slot: { temp: 12 } }],
+      }],
+    });
+    t.assert(liveShape.current.effectiveC === 13
+      && liveShape.days[0].peak.effectiveC === 16
+      && liveShape.days[0].cold.effectiveC === 5
+      && liveShape.days[0].hourly[0].slot.effectiveC === 10,
+      'a live-shaped payload gains the reading on current, day slots and hourly rows (got '
+        + JSON.stringify([liveShape.current.effectiveC, liveShape.days[0].peak.effectiveC,
+          liveShape.days[0].cold.effectiveC, liveShape.days[0].hourly[0].slot.effectiveC]) + ')');
   });
 
   return tester.report();

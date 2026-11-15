@@ -972,6 +972,14 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   }
 
   function _renderData(slotEl, weather) {
+    // The reading is attached AT THE SEAM, for every payload shape: the RPC
+    // result, a `props.weather` handed in by the dashboard, and a cached copy
+    // that was stored before the engine shipped all reach this one function.
+    // Relying on the payload's own `effectiveC` made the "Activa" chip depend
+    // on which surface built it (user report 2026-11: "we do have the weather
+    // for that trip cached and fetched"). `_withEffectiveReading` is idempotent
+    // — a reading that is already there is kept.
+    weather = _withEffectiveReading(weather);
     var setText = function (bind, val) {
       var els = slotEl.querySelectorAll('[data-bind="' + bind + '"]');
       for (var i = 0; i < els.length; i++) { els[i].textContent = String(val == null ? '' : val); }
@@ -2810,4 +2818,4 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   }
 // PR-R4.5 Slice 1: real ESM module. `window.*` assignments below are a
 // compatibility bridge for legacy consumers; the canonical API is the export list.
-export { _conditionEmoji, _shortCondition, _tempGradeClass, _buildDemoWeather, _readTripWindow, _resolveTripSurface, _isOffline, _hasSavedForecast, precipMmText, dayPrecipPeak, mountForecastWidget, refreshForecastWidget, unmountForecastWidget };
+export { _conditionEmoji, _shortCondition, _tempGradeClass, _buildDemoWeather, _withEffectiveReading, _readTripWindow, _resolveTripSurface, _isOffline, _hasSavedForecast, precipMmText, dayPrecipPeak, mountForecastWidget, refreshForecastWidget, unmountForecastWidget };

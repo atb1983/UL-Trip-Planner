@@ -29,7 +29,7 @@
  * ESM module (PR-R4.5 Slice 1) — real exports, imported by index-shell
  */
 
-import { _buildDemoWeather, _readTripWindow, _resolveTripSurface, _isOffline, _hasSavedForecast, precipMmText, dayPrecipPeak, FORECAST_DAYS_SHOWN } from '/js/widgets/ForecastWidget.mjs';
+import { _buildDemoWeather, _withEffectiveReading, _readTripWindow, _resolveTripSurface, _isOffline, _hasSavedForecast, precipMmText, dayPrecipPeak, FORECAST_DAYS_SHOWN } from '/js/widgets/ForecastWidget.mjs';
 import { forecastDayHazard } from '/js/widgets/WeatherTimelineWidget.mjs';
 // Shared hazard ACTION CARD kit (user request): markup + styles + Remind /
 // Add-to-calendar wiring live in one module consumed by BOTH forecast
@@ -1420,6 +1420,11 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   function _render(slotEl, wx, homeLocation, opts) {
     if (!slotEl) return;
     opts = opts || {};
+    // Same seam rule as the compact card: whatever payload reached us — RPC
+    // result, `props.weather` from the dashboard, or a cache entry — leaves
+    // here with a seasonally-adjusted reading, so the "Activa" chip never
+    // depends on which surface built the object.
+    wx = _withEffectiveReading(wx);
 
     var locName = (homeLocation && homeLocation.name) || '';
     var hazInfo = null;
