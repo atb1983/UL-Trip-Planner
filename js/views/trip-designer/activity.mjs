@@ -199,11 +199,17 @@ globalThis.tdFormatSuggestedDuration = function tdFormatSuggestedDuration(durati
   return '';
 };
 
-globalThis.tdSuggestedChipDesc = function tdSuggestedChipDesc(activity, durationDays, distance) {
+// `roundTrip` is optional: a suggestion whose shape was decided by a measured
+// place appends the designer's own shape marker (↺ returns to start / → one
+// way, the same pair the Where peek uses) so the chip states whether the way
+// back is included in that distance. Callers with no shape (a bare archetype)
+// get exactly the caption they had before.
+globalThis.tdSuggestedChipDesc = function tdSuggestedChipDesc(activity, durationDays, distance, roundTrip) {
   var dur = (typeof tdFormatSuggestedDuration === 'function')
     ? tdFormatSuggestedDuration(durationDays)
     : (durationDays + 'd');
-  return tdActivityLabelI18n(activity) + ' · ' + dur + ' · ' + distance + 'km';
+  var shape = (typeof roundTrip === 'boolean') ? (roundTrip ? ' ↺' : ' →') : '';
+  return tdActivityLabelI18n(activity) + ' · ' + dur + ' · ' + distance + 'km' + shape;
 };
 
 globalThis.tdReadFavouriteSuggestionNames = function tdReadFavouriteSuggestionNames() {

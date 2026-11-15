@@ -300,6 +300,55 @@ globalThis.tdWirePresetPopovers = function tdWirePresetPopovers(canvasEl) {
   });
 };
 
+/* ── A measured place distance is not yet a trip ─────────────────────────
+ * 100 km out and 100 km back is 200 km of ground and roughly two days of
+ * riding. The row used to keep the archetype's "2-3h" and simply print the new
+ * km beside it, which is a trip nobody can take (user report 2026-11: "do not
+ * recommend me a cycle 100km and head back as quick trip of 2-3h").
+ *
+ * PACE is per activity: moving speed on the ground, and the distance one honest
+ * day covers. The SHAPE decides whether the trip returns:
+ *   • round trip when the return leg still fits in one day's ground — the one
+ *     distance then states the whole loop, not half of it;
+ *   • one-way otherwise, because "and come back the same day" would be a lie
+ *     about the distance the reader is being sold.
+ * This is one rule for every surface that needs the answer; the chips read it
+ * from here rather than each keeping a table of paces.
+ */
+var TD_TRIP_PACE = {
+  walk:   { kmh: 4.5, dayKm: 25 },
+  hike:   { kmh: 3.2, dayKm: 20 },
+  run:    { kmh: 9,   dayKm: 25 },
+  cycle:  { kmh: 16,  dayKm: 70 },
+  custom: { kmh: 4,   dayKm: 15 }
+};
+var TD_TRIP_MAX_HOURS_DAY = 8;
+
+/** Realistic shape for a trip to a place `oneWayKm` away. Returns
+ *  `{ roundTrip, distance, durationDays, hours }`, or null with no distance.
+ *  `durationDays <= 0.1` is the sub-day band the chips render as "2-3h", so it
+ *  is only ever used for a trip that genuinely fits in a couple of hours. */
+globalThis.tdRealisticTripShape = function tdRealisticTripShape(activity, oneWayKm, opts) {
+  var km = (typeof oneWayKm === 'number' && isFinite(oneWayKm) && oneWayKm > 0) ? oneWayKm : 0;
+  if (!km) return null;
+  var pace = TD_TRIP_PACE[String(activity || '').toLowerCase()] || { kmh: 4, dayKm: 15 };
+  var maxHours = (opts && typeof opts.maxHours === 'number' && opts.maxHours > 0)
+    ? opts.maxHours : TD_TRIP_MAX_HOURS_DAY;
+  // The return leg is ground too — include it only while it still fits a day.
+  var roundTrip = (km * 2) <= pace.dayKm;
+  var total = roundTrip ? km * 2 : km;
+  var hours = total / pace.kmh;
+  var durationDays = hours <= 3
+    ? 0.1
+    : Math.min(7, Math.max(1, Math.ceil(hours / maxHours)));
+  return {
+    roundTrip: roundTrip,
+    distance: (typeof tdRoundDistanceKm === 'function') ? tdRoundDistanceKm(total) : Math.round(total),
+    durationDays: durationDays,
+    hours: hours
+  };
+};
+
 /**
  * Personalize a suggestion's SHAPE from the user's trip history — the ONE rule
  * behind both adaptive surfaces (the quick preset chips and Surprise Me).
@@ -326,6 +375,20 @@ globalThis.tdTuneSuggestionShape = function tdTuneSuggestionShape(sug, history) 
     ? tdTuneSuggestionDuration(sug.durationDays, avgDur)
     : sug.durationDays;
   if (typeof sug.destDistance === 'number' && sug.destDistance > 0) {
+    // A MEASURED place distance decides the shape, the total and the duration
+    // together (tdRealisticTripShape) — a route the rider needs a day for can
+    // never keep the template's quick "2-3h", and the return leg is counted
+    // when the trip actually comes back. History tuning stops here: an actual
+    // measurement outranks a preference (see this function's contract above).
+    var shape = (typeof tdRealisticTripShape === 'function')
+      ? tdRealisticTripShape(sug.activity, sug.destDistance)
+      : null;
+    if (shape) {
+      sug.distance = shape.distance;
+      sug.durationDays = shape.durationDays;
+      sug.roundTrip = shape.roundTrip;
+      return sug;
+    }
     sug.distance = tdRoundDistanceKm(sug.destDistance);
   } else if (tunedDur !== sug.durationDays) {
     // Scale the archetype distance with the tuned duration (the per-day pace
@@ -1148,7 +1211,7 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
         : (sug.durationDays + 'd');
       sug.desc = _cdur + ' · ' + sug.distance + 'km';
     } else {
-      sug.desc = tdSuggestedChipDesc(sug.activity, sug.durationDays, sug.distance);
+      sug.desc = tdSuggestedChipDesc(sug.activity, sug.durationDays, sug.distance, sug.roundTrip);
     }
     // The place rides ON the chip too (user request: a chip should carry theme
     // and place, not just shape). Theme first — it is the part that makes a
@@ -1233,7 +1296,15 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
       ? tdFormatSuggestedDuration(s.durationDays)
       : (s.durationDays + 'd');
     infoLines.push(_tPop('designer.preset.info.duration', 'Duration') + ': ' + _durInfo);
-    infoLines.push(_tPop('designer.preset.info.distance', 'Distance') + ': ' + s.distance + 'km');
+    // The distance line states the SHAPE too: "100km · One way" and
+    // "200km · Round trip" are different recommendations, and the number alone
+    // left the reader to guess whether the way back was included.
+    var _shapeWord = (typeof s.roundTrip === 'boolean')
+      ? ' · ' + (s.roundTrip
+        ? _tPop('designer.where.shape.roundTrip', 'Round trip')
+        : _tPop('designer.where.shape.oneWay', 'One way'))
+      : '';
+    infoLines.push(_tPop('designer.preset.info.distance', 'Distance') + ': ' + s.distance + 'km' + _shapeWord);
     var crewText = _tdPresetCrewText(s.crew);
     if (crewText) infoLines.push(_tPop('designer.preset.info.crew', 'Crew') + ': ' + crewText);
     if (s.packWeight) infoLines.push(_tPop('designer.preset.info.pack', 'Pack') + ': ~' + s.packWeight + 'kg');
@@ -1312,6 +1383,10 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
           : suggest.crew;
         state.distance = suggest.distance;
         state.packWeight = suggest.packWeight || 0;
+        // The chip states its own SHAPE when a measured place decided it: a
+        // loop that comes back, or a point-to-point trip. `undefined` (no
+        // measured destination) leaves the form's own default alone.
+        if (typeof suggest.roundTrip === 'boolean') state.roundTrip = suggest.roundTrip;
 
         // Attempt to fill origin from user's home location.
         if (homeOrigin && homeOrigin !== 'My Location') {
@@ -1353,6 +1428,12 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
         // stays as the user sees it).
         if (realDest && typeof tdPlaceNamedTripPoints === 'function') {
           try { tdPlaceNamedTripPoints(canvasEl, state); } catch (_) { /* best-effort */ }
+        }
+        // The shape control only renders with a destination, so it is synced
+        // AFTER the pill lands — otherwise the chip's round-trip decision is
+        // stored on state but the Where section still shows "One way".
+        if (typeof suggest.roundTrip === 'boolean' && typeof tdSyncRouteShapeUi === 'function') {
+          try { tdSyncRouteShapeUi(canvasEl, state); } catch (_) { /* best-effort */ }
         }
 
         // Name from the trip's OWN activity + destination (the ONE naming
