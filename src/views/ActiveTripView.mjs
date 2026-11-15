@@ -15334,11 +15334,12 @@ function atWeatherDemoBadge() {
   // tabindex; atWireHeroWeather's delegated handler opens the shared
   // DemoDataDialog explainer whose "Add API key" action deep-links to the
   // OpenWeather key config.
-  var title = 'Weather API key required for live data — showing demo data. Click to manage API keys' +
-    (badgeKey ? ' (' + badgeKey + ')' : '') + '.';
+  var demoLabel = _atT('widget.forecast.demo.badgeAria.apiKey', 'Demo data — add API key');
+  var demoTitleBase = _atT('widget.forecast.demo.badgeTitle.apiKey', 'Weather API key required for live data — showing demo data. Click to manage API keys');
+  var title = demoTitleBase + (badgeKey ? ' (' + badgeKey + ')' : '') + '.';
   return '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="button" tabindex="0"' +
-    ' aria-label="Demo data — add API key" title="' + title + '">' +
-    '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> Demo data' +
+    ' aria-label="' + escapeHtml(demoLabel) + '" title="' + escapeHtml(title) + '">' +
+    '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> ' + escapeHtml(_atT('widget.forecast.demo.badgeLabel', 'Demo data')) +
     '</span>';
 }
 
