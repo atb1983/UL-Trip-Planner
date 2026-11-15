@@ -722,8 +722,12 @@ async function runTests() {
     // cells. The count is therefore stated per renderer rather than as one
     // number for both, and the invariant that matters is unchanged: NO value
     // renders without its title.
+    // The briefing's own card carries FIVE cells now too (Departs, Window,
+    // Pace, Crew, Gear): the Pace cell was added to that renderer at the same
+    // time as the canonical one, and this count still said four. The invariant
+    // that matters is unchanged — no value renders without its title.
     for (const [name, src, expected] of [
-      ['BriefingPanel.mjs', mjsSrc, 4],
+      ['BriefingPanel.mjs', mjsSrc, 5],
       ['TripDialerCompanionCard.mjs', companionSrc, 5],
     ]) {
       const cells = src.match(/<strong class="br-tp-val"/g) || [];

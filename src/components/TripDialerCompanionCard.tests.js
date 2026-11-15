@@ -55,33 +55,43 @@ test('TripDialerCompanionCard: collect gathers the canonical inputs for every su
   assert.match(html, /Trip Dialer/);
 });
 
-test('TripDialerCompanionCard: a host on-trail strip renders INSIDE the card', () => {
-  // User report 2026-11: the Active Trip rendered its status as a band BESIDE
-  // this card, so an active trip had two status surfaces. The host now hands
-  // the strip in and the card renders it in its own body, replacing the coarse
-  // '· On trail' header sub (one clock, not two).
-  const mount = (params) => withWindow({ localStorage: mkLocalStorage({}), atDeriveTripState: () => 'active' }, () => renderCompanionCardHtml(params));
-  const withStrip = mount({
-    draft: { origin: 'Sierra', startDate: '2099-04-10T06:00', routeId: 'r1' },
+test('TripDialerCompanionCard: the on-trail card owns the clock, next stop and check-in', () => {
+  // 2026-11 rebuild: the host's band is gone. Its live facts arrive as DATA and
+  // the card lays them out itself, so an active trip has ONE status surface —
+  // clock + planned return, ONE progress statement, the next stop with its
+  // check-in action, then the reference cells (recommended pace first: it
+  // replaced the temperature cell, which the Conditions card already covers).
+  // A live location makes the route progress (and therefore the next stop and
+  // its check-in action) resolvable; without it the card rightly says nothing.
+  const mount = (params) => withWindow({
+    localStorage: mkLocalStorage({}),
+    atDeriveTripState: () => 'active',
+    atCurrentLocation: () => ({ waypoints: [{ name: 'Trailhead' }, { name: 'Meadow' }], current: null }),
+  }, () => renderCompanionCardHtml(params));
+  const base = {
+    draft: { origin: 'Sierra', startDate: '2099-04-10T06:00', routeId: 'r1', activity: 'hike', distance: 12, durationDays: 1 },
     phase: 'active',
     gear: { packed: 0, total: 0 },
     env: { isPluginEnabled: () => true },
-    onTrailHtml: '<div class="atf-status-strip" data-host-strip="1">status</div>',
-  });
-  assert.match(withStrip, /data-trip-dialer-companion="1"/, 'the card still renders');
-  assert.match(withStrip, /data-host-strip="1"/, 'the host strip is rendered');
-  assert.ok(withStrip.indexOf('data-host-strip="1"') > withStrip.indexOf('data-trip-dialer-companion="1"'),
-    'and it sits INSIDE the card, after its opening element');
-  assert.doesNotMatch(withStrip, /br-card-sub/, 'the host strip is the one clock (no coarse sub restating it)');
+  };
+  const hosted = mount({ ...base, onTrail: { clock: '⏱ 01:02:03', returnLabel: 'Nov 17, 08:00', checkinLabel: 'Check in', routeTab: true } });
+  assert.match(hosted, /data-trip-dialer-companion="1"/, 'the card still renders');
+  assert.match(hosted, /<div class="br-ot-clock" id="atf-status-big">/,
+    'the running clock is the card\u2019s own hero (the ticker keeps its id)');
+  assert.match(hosted, /⏱ 01:02:03/);
+  assert.match(hosted, /Back by<\/span> <b>Nov 17, 08:00<\/b>/, 'the planned return rides beside it');
+  assert.match(hosted, /class="br-ot-prog"/, 'one progress statement');
+  assert.doesNotMatch(hosted, /atf-status-strip/, 'no host band inside or beside the card');
+  assert.match(hosted, /data-br-checkin="1"/, 'the next stop can be checked in from here');
+  assert.match(hosted, /data-jump-tab="route"/, 'and the itinerary door is the card\u2019s own');
+  assert.match(hosted, /br-ot-cell--pace/, 'the pace cell replaced the temperature cell');
+  assert.doesNotMatch(hosted, /trail-weather/, 'the temperature control is gone');
+  assert.doesNotMatch(hosted, /br-card-sub/, 'one clock, not two (no coarse header sub)');
 
-  const withoutStrip = mount({
-    draft: { origin: 'Sierra', routeId: 'r1' },
-    phase: 'active',
-    gear: { packed: 0, total: 0 },
-    env: { isPluginEnabled: () => true },
-  });
-  assert.doesNotMatch(withoutStrip, /data-host-strip/, 'no strip unless the host supplies one');
-  assert.match(withoutStrip, /br-card-sub/, 'and the card keeps its own header sub');
+  const bare = mount(base);
+  assert.doesNotMatch(bare, /data-br-checkin/, 'no live trip \u2192 no check-in action');
+  assert.doesNotMatch(bare, /data-jump-tab/, 'and no itinerary door');
+  assert.match(bare, /br-card-sub/, 'the preview keeps its own header sub');
 });
 
 test('TripDialerCompanionCard: gear counts the pack, not the stored checklist', () => {
@@ -584,7 +594,9 @@ test('TripDialerCompanionCard: a LOADED forecast with unreviewed warnings is NOT
   assert.equal(result.pillars.weather, false,
     'a loaded forecast is not a reviewed forecast');
   assert.equal(result.pct, 80, '4 of 5 pillars done (weather is the outstanding one)');
-  assert.equal(result.blocker.icon, '\u{1F324}\uFE0F', 'the blocker is the weather pillar');
+  // The pillar carries its OWN key; asserting the key rather than the glyph
+  // keeps this test about the blocker's meaning after the icon moved to SVG.
+  assert.equal(result.blocker.key, 'weather', 'the blocker is the weather pillar');
   assert.match(result.blocker.label, /Review the weather warnings/,
     'the blocker names the outstanding review, not a vague "review the forecast"');
 });
@@ -747,11 +759,13 @@ test('TripDialerCompanionCard: on-trail / completed phases outrank the pill bran
   assert.doesNotMatch(active, /br-tp-pill/, 'no readiness pill while the trip is running');
   assert.doesNotMatch(active, /data-br-blocker-action="fix-start"/,
     'the destructive start-date repair is never offered while the trip is running');
-  assert.match(active, /data-br-trail-action="trail-weather"/);
+  // 2026-11: the temperature cell is replaced by the recommended pace, so the
+  // on-trail grid is Pace + Water (the missing emergency contact stays a
+  // blocker line, not a cell).
+  assert.match(active, /br-ot-cell--pace/, 'the recommended-pace cell renders');
+  assert.doesNotMatch(active, /trail-weather/, 'no temperature control on trail');
   assert.match(active, /data-br-trail-action="trail-water"/);
   assert.doesNotMatch(active, /data-br-trail-action="trail-sos"/);
-  assert.match(active, /data-br-trail-action="trail-weather"/);
-  assert.match(active, /data-br-trail-action="trail-water"/);
   const wrap = renderCompanionCardHtml({ draft: READY_DRAFT, gear: PACKED_GEAR, env, phase: 'wrap', departs: 'done' });
   assert.match(wrap, /Completed/);
   assert.doesNotMatch(wrap, /to review/);
@@ -765,8 +779,8 @@ test('TripDialerCompanionCard: the on-trail water cell belongs to the hydration 
   const active = renderCompanionCardHtml({ draft: READY_DRAFT, gear: PACKED_GEAR, env, phase: 'active', departs: 'Day 2' });
   assert.doesNotMatch(active, /data-br-trail-action="trail-water"/,
     'hydrationNutrition off → no water cell');
-  assert.match(active, /data-br-trail-action="trail-weather"/,
-    'the weather cell is unaffected by the hydration switch');
+  assert.match(active, /br-ot-cell--pace/,
+    'the pace cell is unaffected by the hydration switch');
 
   const on = renderCompanionCardHtml({ draft: READY_DRAFT, gear: PACKED_GEAR, env: FULL_ENV, phase: 'active', departs: 'Day 2' });
   assert.match(on, /data-br-trail-action="trail-water"/, 'precondition: the cell renders while the plugin is on');
@@ -1123,7 +1137,7 @@ test('TripDialerCompanionCard: on-trail rows are omitted rather than invented', 
   }));
   assert.doesNotMatch(html, /br-ot-route/, 'no route ⇒ no progress row');
   assert.doesNotMatch(html, /br-ot-sun/, 'no solar answer ⇒ no daylight row');
-  assert.match(html, /<strong class="br-tp-val" title="—">—<\/strong>/,
+  assert.match(html, /<strong class="br-ot-cell-val" title="—">—<\/strong>/,
     'the controls remain, showing no measurement rather than a fabricated one');
 });
 
@@ -1143,7 +1157,7 @@ test('TripDialerCompanionCard: the Water cell carries the real estimate (regress
     draft: { ...READY_DRAFT }, gear: PACKED_GEAR, phase: 'active',
     env: { ...FULL_ENV, onTrail: true, weatherData: w.__tdWeatherService.getWeatherData() },
   }));
-  const waterCell = (planned.match(/data-br-trail-action="trail-water"[\s\S]*?class="br-tp-val" title="([^"]*)"/) || [])[1];
+  const waterCell = (planned.match(/data-br-trail-action="trail-water"[\s\S]*?class="br-ot-cell-val" title="([^"]*)"/) || [])[1];
   assert.equal(waterCell, '9.4 L planned',
     'the Water cell states the planned litres from the hydration seam');
 
@@ -1152,7 +1166,7 @@ test('TripDialerCompanionCard: the Water cell carries the real estimate (regress
     draft: { ...READY_DRAFT, waterConsumed: 4.4 }, gear: PACKED_GEAR, phase: 'active',
     env: { ...FULL_ENV, onTrail: true, weatherData: null },
   }));
-  const leftCell = (drank.match(/data-br-trail-action="trail-water"[\s\S]*?class="br-tp-val" title="([^"]*)"/) || [])[1];
+  const leftCell = (drank.match(/data-br-trail-action="trail-water"[\s\S]*?class="br-ot-cell-val" title="([^"]*)"/) || [])[1];
   assert.equal(leftCell, '5 L left', 'a recorded consumption turns the plan into what is left');
 
   // User report 2026-11: this cell read "0.7 L planned" — the engine's
@@ -1166,7 +1180,7 @@ test('TripDialerCompanionCard: the Water cell carries the real estimate (regress
     draft: { ...READY_DRAFT }, gear: PACKED_GEAR, phase: 'active',
     env: { ...FULL_ENV, onTrail: true, weatherData: null },
   }));
-  const steppedCell = (stepped.match(/data-br-trail-action="trail-water"[\s\S]*?class="br-tp-val" title="([^"]*)"/) || [])[1];
+  const steppedCell = (stepped.match(/data-br-trail-action="trail-water"[\s\S]*?class="br-ot-cell-val" title="([^"]*)"/) || [])[1];
   assert.equal(steppedCell, '1 L planned',
     "the plan's stepped litres win over the engine's estimate");
 });
