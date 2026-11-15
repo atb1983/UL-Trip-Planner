@@ -25,6 +25,20 @@
 
 import { getThresholds, getWeatherGearConfig } from '../utils/config-accessor.mjs';
 
+/**
+ * The "feels like" this consumer should use: the seasonally-aware effective
+ * temperature when the payload carries one (WeatherService._attachEffectiveTemps),
+ * else the provider's own apparent temperature. Kept in ONE place so the score,
+ * the gear extras and the thermal range cannot disagree about which reading
+ * they compared.
+ */
+function slotFeelC(slot, fallback) {
+  const eff = slot ? Number(slot.effectiveC) : NaN;
+  if (isFinite(eff)) return eff;
+  const parsed = parseInt(slot && slot.feel != null ? slot.feel : fallback, 10);
+  return isFinite(parsed) ? parsed : NaN;
+}
+
 // =============================================================================
 //  CONFIG RESOLUTION
 // =============================================================================
@@ -108,7 +122,8 @@ export const WeatherProcessingService = {
       : ">18º";
 
     if (weather?.missionSlots?.length > 0) {
-      targetTemp = Math.min(...weather.missionSlots.map(s => parseInt(s.feel)));
+      const feels = weather.missionSlots.map(s => slotFeelC(s)).filter(n => isFinite(n));
+      targetTemp = feels.length ? Math.min(...feels) : 0;
       if (weatherMode !== 'manual') {
         const match = APP_CONSTANTS.THRESHOLDS.find(t => targetTemp <= t.max);
         gearRange = match ? match.label : ">18º";
@@ -126,7 +141,8 @@ export const WeatherProcessingService = {
     const { isHighIntensity, check, isNight, nightMinutes, isLowVisibility, weatherObj, filteredSlots, sleepMode, duration } = params;
 
     let maxRain = 0, maxWind = 0, minTemp = parseInt(check.temp), maxTemp = parseInt(check.temp), maxUvi = 0, maxSeverity = 0;
-    let minFeel = parseInt(check.feel), maxFeel = parseInt(check.feel);
+    let minFeel = slotFeelC(check), maxFeel = slotFeelC(check);
+    if (!isFinite(minFeel)) { minFeel = 0; maxFeel = 0; }
 
     filteredSlots.forEach(slot => {
       if (!slot) return;
@@ -134,8 +150,11 @@ export const WeatherProcessingService = {
       maxWind = Math.max(maxWind, parseInt(slot.wind ?? 0));
       minTemp = Math.min(minTemp, parseInt(slot.temp ?? 0));
       maxTemp = Math.max(maxTemp, parseInt(slot.temp ?? 0));
-      minFeel = Math.min(minFeel, parseInt(slot.feel ?? 0));
-      maxFeel = Math.max(maxFeel, parseInt(slot.feel ?? 0));
+      const sFeel = slotFeelC(slot);
+      if (isFinite(sFeel)) {
+        minFeel = Math.min(minFeel, sFeel);
+        maxFeel = Math.max(maxFeel, sFeel);
+      }
       maxUvi = Math.max(maxUvi, parseInt(slot.uvi ?? 0));
 
       const slotSev = this.getWeatherSeverity(slot, isHighIntensity).severity;
@@ -288,8 +307,8 @@ export const WeatherProcessingService = {
         peakRain = Math.max(peakRain, parseInt(s.rain) || 0);
         peakWind = Math.max(peakWind, parseInt(s.wind) || 0);
         maxTemp = Math.max(maxTemp, parseInt(s.temp) || 0);
-        const feel = parseInt(s.feel.toString().replace('°C', ''));
-        if (feel < minFeel) minFeel = feel;
+        const feel = slotFeelC(s, String(s.feel || '').replace('°C', ''));
+        if (isFinite(feel) && feel < minFeel) minFeel = feel;
       });
     }
 
@@ -362,7 +381,7 @@ export const WeatherProcessingService = {
 
   getWeatherSeverity(slot, isHighIntensity) {
     if (!slot) return { severity: 0, reason: "", color: "" };
-    const t = parseInt(slot.temp), f = parseInt(slot.feel), w = parseInt(slot.wind), r = parseInt(slot.rain), hum = parseInt(slot.humidity || 0);
+    const t = parseInt(slot.temp), f = slotFeelC(slot), w = parseInt(slot.wind), r = parseInt(slot.rain), hum = parseInt(slot.humidity || 0);
     const T = getThresholds();
     let severity = 0, reasons = [], color = "";
     const compass = EnvironmentUtils.getCardinalDirection(slot.windDeg);
