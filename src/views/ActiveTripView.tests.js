@@ -21577,8 +21577,11 @@ tester.group('the hazards dialog omits hydration & nutrition and gear pack confi
       origin: 'Sierra', activity: 'walk', startDate: '2026-08-14T06:00', intensity: 'low',
       crew: 'solo', durationDays: 1, created: true, tripId: 'at-dialog-order',
     }));
+    // An UNCONFIRMED brief: this group is about the accept naming the next owed
+    // check, which is the first-review state (`weatherConfirmed: true` is the
+    // re-review, where the dialog is a single OK instead).
     w.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
-      weatherConfirmed: true, packedComplete: !!opts.packed, hazardsAcknowledged: true,
+      weatherConfirmed: false, packedComplete: !!opts.packed, hazardsAcknowledged: true,
       mealsConfirmedCount: opts.meals,
       tripState: opts.tripState || 'pre-deploy',
     }));
@@ -21628,6 +21631,70 @@ tester.group('the hazards dialog omits hydration & nutrition and gear pack confi
     'with meals off, the accept names the unconfirmed pack instead (got "' + d3.confirmLabel + '")');
 });
 
+// ALREADY CONFIRMED → A DISMISSAL (user request: "if weather was already
+// confirmed, we shouldn't say the START ANYWAY CTA, acknowledge & continue. Just
+// a done or ok CTA should be enough"). The card still opens when the hazard
+// fingerprint changes, but the brief is answered — so it offers one OK: nothing
+// promising a transition that already happened, and no start the trip's own CTA
+// already owns.
+tester.group('an already-confirmed brief turns the hazards dialog into a single OK', function () {
+  const sandbox = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  const w = sandbox.window;
+  tester.assert(typeof w.atReviewHazards === 'function', 'atReviewHazards exposed on window');
+
+  let shown = null;
+  w.globalShowConfirmDialogV2 = function (opts) { shown = opts; };
+
+  function open(state) {
+    try { w.atClearActiveTripState(); } catch (_) {}
+    w.localStorage.setItem('td_gear_closet', JSON.stringify([{ name: 'Pack' }, { name: 'Tent' }]));
+    w.localStorage.removeItem('td_gear_checklist');
+    w.localStorage.setItem('plugin_hydrationNutrition', 'false');
+    w.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      origin: 'Sierra', activity: 'run', startDate: '2026-08-14T06:00',
+      intensity: 'high', crew: 'solo', durationDays: 4, created: true, tripId: 'at-dialog-ok',
+    }));
+    w.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(Object.assign({
+      weatherConfirmed: true, packedComplete: true, hazardsAcknowledged: false,
+      hazardFingerprint: '', tripState: 'pre-deploy',
+    }, state || {})));
+    w.MealLibrary = {
+      surfaceTripKey: function () { return 'trip:at-dialog-ok'; },
+      getSelection: function () { return {}; },
+    };
+    w.tdReadCreatedDraft = function () { return { created: true, tripId: 'at-dialog-ok' }; };
+    shown = null;
+    w.atReviewHazards();
+    return shown || {};
+  }
+
+  const d = open();
+  tester.assert(!!d.items && d.items.length >= 1,
+    'the conditions are still listed (got ' + JSON.stringify(d.items) + ')');
+  tester.assertEq(d.confirmLabel, 'OK',
+    'the only action is a dismissal (got "' + d.confirmLabel + '")');
+  tester.assert(!d.extraLabel,
+    'no Start trip anyway beside it (got "' + d.extraLabel + '")');
+  tester.assertEq(d.closeOnly, true, 'and the ✕ still closes it');
+  const panels = [];
+  w.globalShowPanel = function (panel) { panels.push(panel); };
+  d.onConfirm();
+  tester.assertEq(panels, [], 'OK acknowledges without opening a review it did not name');
+  tester.assert(sandbox.tdTripConfirmState.hazardsAcknowledged === true,
+    'and it does acknowledge the hazards');
+  const persisted = JSON.parse(w.localStorage.getItem('td_active_trip_confirm_state') || 'null');
+  tester.assert(persisted && persisted.hazardsAcknowledged === true && persisted.tripState === 'pre-deploy',
+    'persisted as an acknowledgement, not a start (got ' + JSON.stringify(persisted) + ')');
+
+  // A FIRST confirmation keeps the full row: the accept names the next owed
+  // check and the departure decision rides beside it (pinned above too).
+  const first = open({ weatherConfirmed: false });
+  tester.assert(first.confirmLabel !== 'OK',
+    'an unconfirmed brief still gets the named accept (got "' + first.confirmLabel + '")');
+  tester.assertEq(first.extraLabel, 'Start trip anyway',
+    'and still offers the departure decision beside it');
+});
+
 // The review dialog is a GATE, not a trap (user request): a user who has read
 // the hazards and decided to go gets a second button that acknowledges on the
 // way out and starts the trip, instead of being walked into the meal planner
@@ -21662,8 +21729,11 @@ tester.group('the hazards dialog offers "Start trip anyway" beside the review', 
       startDate: '2026-08-14T06:00', intensity: serious ? 'high' : 'low',
       crew: 'solo', durationDays: serious ? 4 : 1, created: true, tripId: 'at-dialog-anyway',
     }));
+    // FIRST review (brief unconfirmed): the row under test is the accept + the
+    // neutral start beside it. A confirmed brief is the single-OK case, pinned in
+    // its own group.
     w.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(Object.assign({
-      weatherConfirmed: true, packedComplete: true, hazardsAcknowledged: false,
+      weatherConfirmed: false, packedComplete: true, hazardsAcknowledged: false,
       hazardFingerprint: '', tripState: 'pre-deploy',
     }, state || {})));
     w.MealLibrary = {

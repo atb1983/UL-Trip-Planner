@@ -3282,6 +3282,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.score.dialog.title': 'Review serious hazards',
     'at.score.dialog.titleMild': 'Review hazards',
     'at.score.dialog.confirm': 'Acknowledge & Continue',
+    // The dismissal for a re-review: the brief was already confirmed and the
+    // hazards changed, so there is nothing to continue to or start from here.
+    'at.score.dialog.okCta': 'OK',
     'at.score.dialog.confirmGear': 'Acknowledge & Review Gear',
     'at.score.dialog.confirmMeals': 'Acknowledge & Review Meals & Water',
     'at.score.dialog.startAnyway': 'Start trip anyway',
@@ -14053,6 +14056,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.score.dialog.title': 'Revisar peligros graves',
     'at.score.dialog.titleMild': 'Revisar peligros',
     'at.score.dialog.confirm': 'Reconocer y continuar',
+    'at.score.dialog.okCta': 'Entendido',
     'at.score.dialog.confirmGear': 'Reconocer y revisar equipo',
     'at.score.dialog.confirmMeals': 'Reconocer y revisar comidas y agua',
     'at.score.dialog.startAnyway': 'Iniciar viaje igualmente',
