@@ -5956,6 +5956,35 @@ async function runTests() {
     t.assert(behind.slot._innerHTML.indexOf('45 min behind the planned pace') !== -1,
       'the behind-pace card names the real deficit (45 min)');
 
+    // A deficit LONGER THAN THE TRIP cannot describe this run: the bucket is
+    // route-scoped and keeps recent records, so an earlier attempt on the same
+    // route can pair with today's start and read "6219 min behind" seconds
+    // after pressing Start (user report 2026-11: "why is showing this? I just
+    // started the trip"). The same answer on a multi-day trip stands.
+    const readPace = a.sb.sandbox.readTrailPace;
+    t.assert(typeof readPace === 'function', 'the pace resolver is reachable from the widget');
+    if (typeof readPace === 'function') {
+      const stubPace = function () {
+        return { ok: true, minutesAhead: -6219, label: '6219 min behind' };
+      };
+      const priorEngine = a.sb.sandbox.window.PaceEngine;
+      a.sb.sandbox.window.PaceEngine = { checkInPace: stubPace };
+      const shortTrip = readPace({
+        origin: 'Ciudad Real', durationDays: 0.25,
+        route: { waypoints: [{ name: 'Start' }, { name: 'Finish' }] },
+      });
+      t.assert(shortTrip === null,
+        'a 6,219-min deficit on a 4-hour trip is rejected as a stale pair (got '
+          + JSON.stringify(shortTrip) + ')');
+      const longTrip = readPace({
+        origin: 'Ciudad Real', durationDays: 7,
+        route: { waypoints: [{ name: 'Start' }, { name: 'Finish' }] },
+      });
+      t.assert(!!longTrip && longTrip.minutesAhead === -6219,
+        'the same deficit on a week-long trip still reports');
+      a.sb.sandbox.window.PaceEngine = priorEngine;
+    }
+
     // (d) Ahead of / on plan → no card. PaceEngine is the authority, so a small
     //     deficit under the threshold stays silent too.
     const ahead = mountActive({

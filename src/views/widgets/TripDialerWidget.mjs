@@ -2895,7 +2895,24 @@ function readTrailPace(draft) {
     if (typeof window !== 'undefined' && window.PaceEngine &&
         typeof window.PaceEngine.checkInPace === 'function') {
       var res = window.PaceEngine.checkInPace(readTrailCheckins(draft), {});
-      if (res && res.ok) return res;
+      if (!res || !res.ok || typeof res.minutesAhead !== 'number') return null;
+      // A DEFICIT LARGER THAN THE WHOLE TRIP IS NOT THIS TRIP'S DEFICIT. The
+      // check-in bucket is route-scoped and keeps recent records, so an earlier
+      // attempt on the same route can sit beside today's start; `checkInPace`
+      // compares the FIRST and LAST record, and that stale pair measured 6,219
+      // minutes (4.3 days) on a four-hour trip seconds after pressing Start
+      // (user report 2026-11: "why is showing this? I just started the trip").
+      // You cannot be more behind than the entire plan, so anything beyond the
+      // trip's own length is a pair from another run, not a pace.
+      var plannedMin = 1440;
+      try {
+        var _pd = Number(draft && draft.durationDays);
+        var _ph = Number(draft && draft.durationHours);
+        if (isFinite(_pd) && _pd > 0) plannedMin = Math.max(60, _pd * 1440);
+        else if (isFinite(_ph) && _ph > 0) plannedMin = Math.max(60, _ph * 60);
+      } catch (_) { plannedMin = 1440; }
+      if (Math.abs(res.minutesAhead) > plannedMin) return null;
+      return res;
     }
   } catch (_) {}
   return null;
