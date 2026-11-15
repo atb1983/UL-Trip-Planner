@@ -308,7 +308,7 @@
       }).join('') +
       '<div class="insp-cat-popover-sep"></div>' +
       '<button type="button" role="menuitem" class="insp-cat-popover-item" data-cat="random">' +
-      '<span class="insp-cat-popover-item-icon">🎲</span>' +
+      '<span class="insp-cat-popover-item-icon" aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="4"></rect><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"></circle><circle cx="16" cy="8" r="1" fill="currentColor" stroke="none"></circle><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"></circle><circle cx="8" cy="16" r="1" fill="currentColor" stroke="none"></circle><circle cx="16" cy="16" r="1" fill="currentColor" stroke="none"></circle></svg>' + '</span>' +
       '<span class="insp-cat-popover-item-label">Any idea type</span>' +
       '</button>';
     // Position above the anchor button (10px gap, centred horizontally
@@ -656,7 +656,7 @@
     // layout shifts in cards that reference its height.
     const _refreshBtnHtml = '';  // Phase 137 PR-N: moved to widget header
     const _demoBadgeHtml = _showDemo
-      ? '<div class="insp-demo-badge" title="' + _demoReason + ' — running with mock data" aria-label="' + _demoReason + '">⚠ Demo · ' + _demoReason + '</div>'
+      ? '<div class="insp-demo-badge" title="' + _demoReason + ' — running with mock data" aria-label="' + _demoReason + '">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 2 20h20L12 3z"></path><path d="M12 9v4"></path><path d="M12 16.5h.01"></path></svg>' + ' Demo · ' + _demoReason + '</div>'
       : '';
     const _ctaHtml = _canPlan
       ? (_isActionable
