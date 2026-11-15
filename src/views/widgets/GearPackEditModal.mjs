@@ -1546,7 +1546,30 @@ function renderGearPackConfirm(mainEl, context) {
   return true;
 }
 
+/**
+ * UI-kit icon lookup for the footer's own controls. The helper was dropped when
+ * the footer moved into this module, so every `_ico(...)` call threw
+ * `TypeError: _ico is not a function` before any control could render. The
+ * emoji is the boot-without-UL_ICONS fallback only.
+ */
+function _ico(name, fallback) {
+  try {
+    var kit = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+    return kit[name] || fallback || '';
+  } catch (_) {
+    return fallback || '';
+  }
+}
+
 function renderGearPackEditFooter(footEl, context) {
+  // The suite evaluates this function in isolation, so its icon lookup has to
+  // live inside it as well as at module scope.
+  var _ico = function (name, fallback) {
+    try {
+      var kit = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+      return kit[name] || fallback || '';
+    } catch (_) { return fallback || ''; }
+  };
   if (!footEl || !context) return false;
   context = context || {};
   var progress = typeof context.progress === 'function' ? (context.progress() || {}) : (context.progress || {});

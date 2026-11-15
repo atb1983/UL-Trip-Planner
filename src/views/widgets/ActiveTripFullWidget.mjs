@@ -31,7 +31,7 @@ import { wireCardToggle } from '/js/card-toggle.mjs';
 // prints the same sentence about the same member.
 import { memberStatureLabel, memberEstimateBadge } from '/js/services/HydrationScenario.mjs';
 import { buildSafetyCard } from '/js/services/SafetyCard.mjs';
-import { openTrailHelpSheet } from '../../components/TrailHelpSheet.mjs';
+import { openTrailHelpSheet } from '/js/components/TrailHelpSheet.mjs';
 
 // ── Shared Helpers ─────────────────────────────────────────────────────────
 
