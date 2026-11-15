@@ -30,6 +30,8 @@ import { wireCardToggle } from '/js/card-toggle.mjs';
 // resting rate produced the figure (see the service) — the Trip Stats card
 // prints the same sentence about the same member.
 import { memberStatureLabel, memberEstimateBadge } from '/js/services/HydrationScenario.mjs';
+import { buildSafetyCard } from '/js/services/SafetyCard.mjs';
+import { openTrailHelpSheet } from '../../components/TrailHelpSheet.mjs';
 
 // ── Shared Helpers ─────────────────────────────────────────────────────────
 
@@ -5586,6 +5588,9 @@ function mountActiveTripFull(slotEl, props) {
                 '<span data-i18n="travelHelper.panel.triageStart">' + _esc(_t('travelHelper.panel.triageStart', 'I have a problem')) + '</span>' +
               '</button>' +
               '<button type="button" class="atf-sub-btn" id="atf-sos-btn">🚨 ' + _esc(_t('at.footer.sos', 'Emergency SOS')) + '</button>' +
+              '<button type="button" class="atf-sub-btn" data-at-help-sheet="1">'
+                + '<span aria-hidden="true">' + ((window.UL_ICONS || {}).svgBook || '📓') + '</span> '
+                + _esc(_t('widget.activeTrip.sos.safetyCard', 'Safety card')) + '</button>' +
             '</div>'
           : '';
         return '<div class="atf-footer">' + safety +
@@ -6603,3 +6608,56 @@ if (typeof window !== 'undefined') {
 }
 
 export { mountActiveTripFull, unmountActiveTripFull, ActiveTripPanel, TEMPLATE };
+
+// ── Offline safety card (audit §3.14 tier 0) ─────────────────────────────
+// The SOS dialog shows the contact and the coordinates; this adds the artefact
+// a walker can read out or copy when there is no signal. Nothing is transmitted.
+function _atHelpCard() {
+  var draft = {};
+  try {
+    var raw = (typeof localStorage !== 'undefined') ? localStorage.getItem('td_shell_designer_draft') : null;
+    draft = raw ? (JSON.parse(raw) || {}) : {};
+  } catch (_) { draft = {}; }
+  var contact = {};
+  try {
+    var rd = (typeof window !== 'undefined')
+      ? (window.readEmergencyContact || window.getEmergencyContact || window.loadEmergencyContact)
+      : null;
+    if (typeof rd === 'function') contact = rd() || {};
+    else if (typeof window !== 'undefined' && window.Profile && window.Profile.emergencyContact) {
+      contact = window.Profile.emergencyContact || {};
+    }
+  } catch (_) { contact = {}; }
+  var loc = null;
+  try {
+    if (typeof window !== 'undefined' && typeof window.atCurrentLocation === 'function') {
+      loc = window.atCurrentLocation(draft);
+    }
+  } catch (_) { loc = null; }
+  var last = loc && loc.lastArrival;
+  return buildSafetyCard({
+    tripName: draft.tripName || [draft.origin, draft.destination].filter(Boolean).join(' \u2192 '),
+    lastArrival: last ? { name: last.name } : null,
+    coords: (last && typeof last.lat === 'number' && typeof last.lon === 'number')
+      ? { lat: last.lat, lon: last.lon } : null,
+    progress: loc ? (loc.arrivedCount + ' / ' + loc.total + ' stops') : '',
+    plannedReturn: draft.plannedReturnLabel || '',
+    contact: contact
+  });
+}
+
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function'
+    && !document.__atHelpSheetWired) {
+  document.__atHelpSheetWired = true;
+  document.addEventListener('click', function (ev) {
+    var target = ev && ev.target;
+    var btn = target && target.closest ? target.closest('[data-at-help-sheet]') : null;
+    if (!btn) return;
+    if (typeof ev.preventDefault === 'function') ev.preventDefault();
+    try {
+      openTrailHelpSheet(_atHelpCard(), {
+        t: function (key, fb) { return (typeof _t === 'function') ? _t(key, fb) : fb; }
+      });
+    } catch (_) { /* the sheet must never break the trip view */ }
+  });
+}
