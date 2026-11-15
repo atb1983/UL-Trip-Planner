@@ -4445,12 +4445,13 @@
     if (cancelBtnEl) {
       cancelBtnEl.addEventListener('click', () => {
         if (!_gearFieldsTouched) { globalCloseEditGearModal(); return; }
+        const _geT = (k, fb) => (typeof window.resolveText === 'function' ? window.resolveText(k, fb) : ((window.globalT && window.globalT(k, fb)) || fb));
         if (typeof window.globalShowConfirmDialogV2 === 'function') {
           window.globalShowConfirmDialogV2({
-            title: 'Discard changes?',
-            message: 'You have unsaved changes to this gear item. Discard them?',
-            confirmLabel: 'Discard',
-            cancelLabel: 'Keep editing',
+            title: _geT('gear.edit.discardTitle', 'Discard changes?'),
+            message: _geT('gear.edit.discardMsg', 'You have unsaved changes to this gear item. Discard them?'),
+            confirmLabel: _geT('gear.edit.discardBtn', 'Discard'),
+            cancelLabel: _geT('gear.edit.keepEditingBtn', 'Keep editing'),
             onConfirm: () => globalCloseEditGearModal()
           });
         } else {
