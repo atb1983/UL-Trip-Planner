@@ -7350,6 +7350,22 @@ function _gpRunPackAll(names, opts) {
         return;
       }
 
+      var feelPill = e.target.closest && e.target.closest('.gp-fc-pill-feel[data-feel-kind="active"][data-feel-explain]');
+      if (feelPill) {
+        if (e.stopPropagation) e.stopPropagation();
+        if (e.preventDefault) e.preventDefault();
+        try {
+          var raw = feelPill.getAttribute('data-feel-explain') || '';
+          var data = raw ? JSON.parse(decodeURIComponent(raw)) : null;
+          if (data && window.WeatherFeelDisplay && typeof window.WeatherFeelDisplay.showRealFeelExplanation === 'function') {
+            window.WeatherFeelDisplay.showRealFeelExplanation(data);
+          } else if (data && typeof window.globalShowSharedModal === 'function') {
+            window.globalShowSharedModal({ id: 'fc-active-temp-explain', title: 'Trip Dialer Real Feel', bodyHtml: '<div style="padding:8px 0;">Real feel ' + (data.activeC != null ? Math.round(data.activeC) + '°' : '—') + '</div>' });
+          }
+        } catch (_) {}
+        return;
+      }
+
       // Used/unused audit toggle — only packed rows in a live trip can
       // become dead weight. Keep the action independent from the checkbox.
       var usedBtn = e.target.closest && e.target.closest('[data-gp-used-toggle]');
