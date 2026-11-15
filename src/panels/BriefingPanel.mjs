@@ -732,6 +732,30 @@ function _brTripDialerCompanionHtml(draft) {
   var gearTxt = gear.total > 0
     ? _brT('dashboard.widget.tripDialer.gearPkd', '{packed}/{total} pkd', { packed: gear.packed, total: gear.total })
     : (phase === 'prep' ? _brT('dashboard.widget.tripDialerCompanion.gearPackChecklist', 'Pack checklist') : '—');
+  var paceTxt = '';
+  try {
+    var _paceDist = Number(draft && (draft.distanceKm != null ? draft.distanceKm
+      : (draft.distance != null ? draft.distance
+      : (draft.routeDistance != null ? draft.routeDistance
+      : (draft.route && (draft.route.distance != null ? draft.route.distance : draft.route.totalDistance))))));
+    var _paceHours = Number(draft && (draft.durationHours != null ? draft.durationHours
+      : (draft.durationDays != null ? (Number(draft.durationDays) * 24) : NaN)));
+    if (!(isFinite(_paceDist) && _paceDist > 0 && isFinite(_paceHours) && _paceHours > 0)) {
+      var _paceStart = draft && (draft.startDate || draft.start);
+      var _paceEnd = draft && (draft.endDate || draft.end);
+      var _paceStartMs = _paceStart ? Date.parse(String(_paceStart)) : NaN;
+      var _paceEndMs = _paceEnd ? Date.parse(String(_paceEnd)) : NaN;
+      if (isFinite(_paceStartMs) && isFinite(_paceEndMs) && _paceEndMs > _paceStartMs) {
+        _paceHours = (_paceEndMs - _paceStartMs) / 3600000;
+      }
+    }
+    if (isFinite(_paceDist) && _paceDist > 0 && isFinite(_paceHours) && _paceHours > 0) {
+      var _paceKph = _paceDist / _paceHours;
+      if (isFinite(_paceKph) && _paceKph > 0) {
+        paceTxt = (Math.round(_paceKph * 10) / 10).toFixed(1).replace(/\.0$/, '') + ' km/h';
+      }
+    }
+  } catch (_) { paceTxt = ''; }
   // Crew cell (spec §10.2): reflects the real active crew composition —
   // humans (canonical count semantics: configured humans ARE the crew) and
   // pets — so the briefing card and the widget's crew-aware suggestions
@@ -875,6 +899,7 @@ function _brTripDialerCompanionHtml(draft) {
   // escaped string — never markup (AGENTS.md §3.6).
     +     '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgRocket || '') + '</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellDeparts', 'Departs')) + '</span><strong class="br-tp-val" title="' + _brEsc(departs) + '">' + _brEsc(departs) + '</strong></div>'
     +     (tripWindow ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgCalendar || '') + '</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellWindow', 'Window')) + '</span><strong class="br-tp-val" title="' + _brEsc(tripWindow) + '">' + _brEsc(tripWindow) + '</strong></div>' : '')
+    +     (paceTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20a8 8 0 1 1 8-8"></path><path d="M12 12l4-2"></path><path d="M12 7v1"></path><path d="M16.5 8.5l-.7.7"></path></svg></span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.cellPace', 'Pace')) + '</span><strong class="br-tp-val" title="' + _brEsc(paceTxt) + '">' + _brEsc(paceTxt) + '</strong></div>' : '')
     +     (crewTxt ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgUser || '') + '</span> ' + _brEsc(_brT('dashboard.widget.tripDialer.radarCrew', 'Crew')) + '</span><strong class="br-tp-val" title="' + _brEsc(crewTxt) + '">' + _brEsc(crewTxt) + '</strong></div>' : '')
     +     (_isPluginEnabled('gearManager') ? '<div class="br-tp-cell"><span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgBox || '') + '</span> ' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.radarGear', 'Gear')) + '</span><strong class="br-tp-val" title="' + _brEsc(gearTxt) + '">' + _brEsc(gearTxt) + '</strong></div>' : '')
     +   '</div>'
