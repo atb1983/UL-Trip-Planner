@@ -479,6 +479,40 @@ import { resolveText } from '/js/i18n-bridge.mjs';
       slotEl.innerHTML = populatedTemplate(isActive);
       slotEl._dashMapVariant = variant;
     }
+    try { slotEl.classList.add('dash-map-widget--clickable'); } catch (_) {}
+    if (!slotEl._dashMapFullWired) {
+      slotEl._dashMapFullWired = true;
+      slotEl.addEventListener('click', function (e) {
+        if (!slotEl || !slotEl.classList || !slotEl.classList.contains('dash-map-widget--clickable')) return;
+        var t = e && e.target;
+        // Let inner interactive controls handle their own clicks.
+        if (t && t.closest && t.closest('button, a, input, select, textarea, [role="button"]')) return;
+        try {
+          if (typeof window.globalOpenWidgetFullPanel === 'function') {
+            window.globalOpenWidgetFullPanel('DashboardMap');
+          }
+        } catch (_) {}
+      });
+      slotEl.addEventListener('keydown', function (e) {
+        if (!slotEl || !slotEl.classList || !slotEl.classList.contains('dash-map-widget--clickable')) return;
+        if (!e || (e.key !== 'Enter' && e.key !== ' ')) return;
+        var t = e.target;
+        if (t && t.closest && t.closest('button, a, input, select, textarea, [role="button"]')) return;
+        try { e.preventDefault(); } catch (_) {}
+        try {
+          if (typeof window.globalOpenWidgetFullPanel === 'function') {
+            window.globalOpenWidgetFullPanel('DashboardMap');
+          }
+        } catch (_) {}
+      });
+    }
+    if (typeof slotEl.setAttribute === 'function') {
+      if (!slotEl.hasAttribute('tabindex')) slotEl.setAttribute('tabindex', '0');
+      slotEl.setAttribute('role', 'button');
+      slotEl.setAttribute('aria-label', isActive
+        ? _wtext('widget.map.openFullAriaActive', 'Open full map canvas for current trip location')
+        : _wtext('widget.map.openFullAria', 'Open full map canvas'));
+    }
     // Never surface the internal geocoder-fallback marker ("(no-server-geocoder)
     // 38.9838, -3.9305") — it is plumbing, not copy. When the marker is all
     // there is, the coordinate pair itself is the honest label, the same
@@ -639,6 +673,7 @@ import { resolveText } from '/js/i18n-bridge.mjs';
       // this a re-mount into the empty state still announces as a button.
       // (_dashMapOpenHomeWired stays true so the delegated listeners are never
       // double-bound; they are no-ops in the empty state.)
+      try { slotEl.classList.remove('dash-map-widget--clickable'); } catch (_) {}
       if (typeof slotEl.removeAttribute === 'function') {
         slotEl.removeAttribute('role');
         slotEl.removeAttribute('tabindex');

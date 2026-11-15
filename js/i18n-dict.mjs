@@ -3871,6 +3871,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // describes the trip's current location instead of the saved home base.
     'widget.map.previewAria': 'Map preview of your saved location',
     'widget.map.previewAriaActive': 'Map preview of the current trip location',
+    'widget.map.openFullAria': 'Open full map canvas',
+    'widget.map.openFullAriaActive': 'Open full map canvas for current trip location',
     'widget.map.openPlaceAria': 'Open details for the current trip location',
     'widget.title.lifetimeTelemetry': 'Lifetime Telemetry',
 
@@ -14515,6 +14517,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.map.currentPosition': 'Posición actual',
     'widget.map.previewAria': 'Vista previa del mapa de tu ubicación guardada',
     'widget.map.previewAriaActive': 'Vista previa del mapa de la ubicación actual del viaje',
+    'widget.map.openFullAria': 'Abrir el mapa completo',
+    'widget.map.openFullAriaActive': 'Abrir el mapa completo de la ubicación actual del viaje',
     'widget.map.openPlaceAria': 'Abrir los detalles de la ubicación actual del viaje',
     'widget.title.lifetimeTelemetry': 'Telemetría de por Vida',
 
