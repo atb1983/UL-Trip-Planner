@@ -1644,6 +1644,7 @@
        * Background Task: Resolves precise location and fetches nearby discovery items without blocking.
        */
       async globalBackgroundLandmarks(radius = 10000, forceCoords = null, category = 'all') {
+        radius = Math.min(Number(radius) || 10000, 10000);
         const listContainer = document.getElementById('discovery-picker-list');
         const srv = this.api;
         const btn = document.getElementById('modalBtnScan');
@@ -1733,7 +1734,7 @@
       },
 
       async globalStartDiscoveryScan() {
-        const radiusVal = parseInt(document.getElementById('modalRadiusSelect')?.value || "10000");
+        const radiusVal = Math.min(parseInt(document.getElementById('modalRadiusSelect')?.value || "10000", 10) || 10000, 10000);
         const btn = document.getElementById('modalBtnScan');
         const list = document.getElementById('discovery-picker-list');
         const refInput = document.getElementById('modalRefInput')?.value.trim();

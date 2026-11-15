@@ -4103,6 +4103,17 @@ window.globalOpenAccountDialog = function(type) {
             }
             // Preserve locale only; account-boundary flags must not carry over.
             try { if (savedLocale) window.localStorage.setItem('td_locale', savedLocale); } catch (_) {}
+            try {
+              if (typeof window.AppCache === 'object' && window.AppCache && typeof window.AppCache.clear === 'function') {
+                window.AppCache.clear();
+              }
+            } catch (_) {}
+            try {
+              if (typeof window.OfflineOutbox === 'object' && window.OfflineOutbox && typeof window.OfflineOutbox.clear === 'function') {
+                Promise.resolve(window.OfflineOutbox.clear()).catch(function () {});
+              }
+            } catch (_) {}
+            try { if (window.indexedDB && typeof window.indexedDB.deleteDatabase === 'function') window.indexedDB.deleteDatabase('GearDataDB'); } catch (_) {}
             try { if (window.sessionStorage) window.sessionStorage.clear(); } catch (_) {}
           } catch (_) { /* best-effort */ }
           // Redirect to login (post-logout destination). /landing.html is the
