@@ -739,7 +739,7 @@ export class InspectorSlot {
         'WidgetsPanel': 'Widget Gallery',
         'preferences': 'Preferences',
         'space-invaders': 'Space Invaders',
-        'notification-feed': 'Notifications',
+        'notification-feed': 'Notification feed',
         'notifications-config': 'Notification settings',
         // Canonical short name (user request): the rail + panel headers
         // already say "Routes"; the sheet head must match, not echo the
