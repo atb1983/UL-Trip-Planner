@@ -294,7 +294,7 @@
     var push = function (name, source) {
       var key = _normGearName(name);
       if (!key || seen[key]) return;
-      if (!planRowsAllowed && gearPackIsPlanRow(key)) return;
+      if (!planRowsAllowed && (gearPackIsPlanRow(key) || gearPackIsHydrationPlanName(key))) return;
       seen[key] = true;
       out.push({ key: key, name: name, source: source });
     };
