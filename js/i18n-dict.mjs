@@ -499,7 +499,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'notif.feed.source.inApp': 'In-app only',
     // Feed chrome + settings copy (the two redesigned notification surfaces).
     // Every key here has an `es` twin in the Spanish block below.
-    'notif.feed.title': 'Notifications',
+    'notif.feed.title': 'Notification feed',
     'notif.feed.markAllRead': 'Mark all read',
     'notif.feed.settings': 'Notification settings',
     'notif.feed.clearAll': 'Clear all',
@@ -11382,7 +11382,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'notif.perm.request': 'Solicitar permiso',
     'notif.feed.source.onDevice': 'En este dispositivo',
     'notif.feed.source.inApp': 'Solo en la app',
-    'notif.feed.title': 'Notificaciones',
+    'notif.feed.title': 'Feed de notificaciones',
     'notif.feed.markAllRead': 'Marcar todo leído',
     'notif.feed.settings': 'Ajustes de notificaciones',
     'notif.feed.clearAll': 'Borrar todo',
