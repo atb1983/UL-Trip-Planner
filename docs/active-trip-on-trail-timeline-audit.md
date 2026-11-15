@@ -463,7 +463,7 @@ Centred on the last arrival, next leg emphasised. This is the only surface that 
 
 ```
 [🧭] Trip Dialer                              [⛶] [▾]
-⏱ 01:40 · paused 17 min                     Back by 15:10 · proj. 15:34 (+24)
+⏱ 01:40 · paused 17 min                     Back by 15:10 · proj. 15:34 (frozen)
 6.2 / 18.4 km · 34%                 ▓▓▓▓░░░░░░
 On break since 09:05 · 17 min            [End break]
 Next Collado Alto · ETA 10:30 (paused)
@@ -727,6 +727,16 @@ Audited the Active hero footer against the surfaces already covered, and extende
 4. **Map and current location (§6.6).** One interactive map (Trip Route full panel), one static preview (dashboard widget), a pin at the last arrival, and no map on the card or the Conditions card. The hero band is the door.
 5. **Phase 0 widened (§8).** The projection now migrates the hero band and removes the widget's break row, and the compact renderers merge in the same phase — dedupe before the card grows a pause state that would otherwise be built twice.
 
+### Revision 5 (2026-11-15) — trip shapes
+
+Round trips were covered (§3.5: the return is a role) but **one-way trips were only implied**, and the doc never stated which terminal state counts as done — so `Back by`, `planned return`, `n / total`, `%` and the hero's finished state all assumed a return.
+
+1. **§3.8 enumerates the shapes** (one-way, round trip, loop, minimal 1–2 waypoint) with checkpoints, the 100% condition, the card's timing line and the chronology's last row for each.
+2. **One progress formula** replaces per-shape arithmetic: `%` = completed leg distance ÷ planned leg distance, return role included as the last leg; legs when distance is unknown. Completion is the plan's terminal checkpoint being recorded, never "no unchecked pointer left".
+3. **One-way trips cannot invent a return** — no `Back by`, no return row, no `Check In Return`, `n / total` without a `+1`; the widget switches to `Planned finish`, the hero ends at the destination.
+4. **Early finish is a state** (`finished early`, actual `%`), not 100% and not extra check-ins.
+5. **Fixtures and Phase 0 gate name the shape** per case (§3.4, §8), and §4.1 gains a one-way rendering of the worked example (H).
+
 ### Revision 6 (2026-11-15) — activity-aware pace, projected return, suggested breaks
 
 1. **Activity is only half-wired (§3.2).** `ACTIVITY_BASE_KPH` (hike 4.5 / walk 5 / run 9 / cycle 15) feeds route duration, the importer and the card's recommended pace — but `checkInPace` falls back to 5 km/h, and the two surfaces that print "ahead/behind" pass no `baseKph` and no elevation profile. A hike is judged against a walker's default; a ride against it too. Added the table, the call-site finding and the realism order (activity → terrain → load → intensity → break allowance → moving time).
@@ -742,13 +752,3 @@ Camp was covered as a **plan mark** only. Nothing recorded the night, so a multi
 2. **The night is not a break:** breaks stay pauses inside a walking day; the overnight is a day boundary, never in the break store, never in the card's pause state, shown as one non-interactive band between two chronology rows.
 3. **Pace and projection segment by day:** actual pace is the day's moving pace (never spanning `camp-out`), the card states total elapsed *and* the day (`Day 2 · 01:23 moving` / `At camp · 12 h 25 m`), the projected return names its day, and sunset becomes per-day.
 4. **Surfaces and copy:** card in-camp state (`At camp · night 1 · leave by 07:00`, no pause control), chronology rows `Arrived camp` / `Broke camp`, and new EN+ES strings for both (§7.31). §4.1 gains an overnight example (I).
-
-### Revision 5 (2026-11-15) — trip shapes
-
-Round trips were covered (§3.5: the return is a role) but **one-way trips were only implied**, and the doc never stated which terminal state counts as done — so `Back by`, `planned return`, `n / total`, `%` and the hero's finished state all assumed a return.
-
-1. **§3.8 enumerates the shapes** (one-way, round trip, loop, minimal 1–2 waypoint) with checkpoints, the 100% condition, the card's timing line and the chronology's last row for each.
-2. **One progress formula** replaces per-shape arithmetic: `%` = completed leg distance ÷ planned leg distance, return role included as the last leg; legs when distance is unknown. Completion is the plan's terminal checkpoint being recorded, never "no unchecked pointer left".
-3. **One-way trips cannot invent a return** — no `Back by`, no return row, no `Check In Return`, `n / total` without a `+1`; the widget switches to `Planned finish`, the hero ends at the destination.
-4. **Early finish is a state** (`finished early`, actual `%`), not 100% and not extra check-ins.
-5. **Fixtures and Phase 0 gate name the shape** per case (§3.4, §8), and §4.1 gains a one-way rendering of the worked example (H).
