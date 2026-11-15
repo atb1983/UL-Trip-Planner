@@ -479,13 +479,9 @@
         if (!weightControlHtml) {
           weightControlHtml = '<input type="number" id="prof-edit-weight-fallback" value="' + _curWeight + '" class="prof-edit-input" min="35" max="200" step="0.5" aria-label="' + _escAttr(_t('panel.profile.weight', 'Weight')) + '">';
         }
-        var editHtml = '<div class="sp-detail-wrap">'
-          + '<div class="sp-detail-hero">'
-          + '<div class="sp-detail-ico">✏️</div>'
-          + '<div>'
-          + '<div class="sp-detail-name">' + _t('panel.profile.edit', 'Edit profile') + '</div>'
-          + '</div>'
-          + '</div>'
+        var _editIcon = (icons.svgPencil || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>');
+        var _saveIcon = (icons.svgCheck || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>');
+        var editHtml = '<div class="sp-detail-wrap prof-edit-wrap">'
           + '<div class="sp-detail-body prof-edit-form">'
           + '<div class="prof-edit-field"><label for="prof-edit-name">' + _t('panel.profile.name', 'Name') + '</label><input type="text" id="prof-edit-name" value="' + _esc(p.displayName) + '" class="prof-edit-input" autocomplete="name" aria-required="true" required></div>'
           + '<div class="prof-edit-field"><label for="prof-edit-email">' + _t('panel.profile.email', 'Email') + '</label><input type="email" id="prof-edit-email" value="' + _esc(p.email) + '" class="prof-edit-input" autocomplete="email"></div>'
@@ -532,10 +528,10 @@
         // the user is looking however far the form has scrolled.
         window.globalRightInspector.openSubPanel('profile-edit', {
           title: _t('panel.profile.edit', 'Edit profile'),
-          icon: '✏️',
+          icon: '<span class="insp-subpanel-icon-tint insp-subpanel-icon-tint--accent">' + _editIcon + '</span>',
           footerActions: '<div class="prof-edit-actions">'
             + '<div class="prof-edit-error" id="prof-edit-error" role="alert" aria-live="polite"></div>'
-            + '<button type="button" class="prof-form-btn prof-form-btn--primary prof-save-btn" id="prof-edit-save">💾 ' + _t('panel.common.save', 'Save') + '</button>'
+            + '<button type="button" class="prof-form-btn prof-form-btn--primary prof-save-btn" id="prof-edit-save"><span class="prof-btn-icon" aria-hidden="true">' + _saveIcon + '</span> ' + _t('panel.common.save', 'Save') + '</button>'
             + '</div>',
           props: { html: editHtml }
         });
@@ -603,7 +599,7 @@
                 }
                 // Show loading state on save button
                 saveBtn.disabled = true;
-                saveBtn.textContent = '💾 ' + _t('panel.profile.saving', 'Saving…');
+                saveBtn.innerHTML = '<span class="prof-btn-icon" aria-hidden="true">' + _saveIcon + '</span> ' + _esc(_t('panel.profile.saving', 'Saving…'));
                 var newAvatar = (document.getElementById('prof-edit-avatar') || {}).value || '';
                 // Read the picker's current value (kg — the API boundary of
                 // the 'kg' system); fall back to the number input or the
@@ -695,24 +691,22 @@
     // Change password via right inspector subpanel
     function _openChangePasswordPanel() {
       if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
-        var pwHtml = '<div class="sp-detail-wrap">'
-          + '<div class="sp-detail-hero">'
-          + '<div class="sp-detail-ico">🔒</div>'
-          + '<div>'
-          + '<div class="sp-detail-name">' + _t('panel.profile.changePassword', 'Change Password') + '</div>'
-          + '</div>'
-          + '</div>'
-          + '<div class="sp-detail-body">'
-          + '<div class="prof-edit-field"><label for="prof-pw-current">' + _t('panel.profile.currentPw', 'Current Password') + '</label><input type="password" id="prof-pw-current" class="prof-edit-input" required></div>'
-          + '<div class="prof-edit-field"><label for="prof-pw-new">' + _t('panel.profile.newPw', 'New Password') + '</label><input type="password" id="prof-pw-new" class="prof-edit-input" required></div>'
-          + '<div class="prof-edit-field"><label for="prof-pw-confirm">' + _t('panel.profile.confirmPw', 'Confirm New Password') + '</label><input type="password" id="prof-pw-confirm" class="prof-edit-input" required></div>'
-          + '<div class="prof-edit-field prof-edit-error" id="prof-pw-error" role="alert" aria-live="polite"></div>'
-          + '<button type="button" class="prof-form-btn prof-form-btn--primary prof-save-btn" id="prof-pw-save">🔒 ' + _t('panel.profile.updatePassword', 'Update Password') + '</button>'
+        var _keyIcon = (icons.svgKey || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8" cy="15" r="4"></circle><path d="M10.85 12.15L19 4"></path><path d="M18 5l2 2"></path><path d="M15 8l2 2"></path></svg>');
+        var _saveIconPw = (icons.svgCheck || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>');
+        var pwHtml = '<div class="sp-detail-wrap prof-edit-wrap">'
+          + '<div class="sp-detail-body prof-edit-form">'
+          + '<div class="prof-edit-field"><label for="prof-pw-current">' + _t('panel.profile.currentPw', 'Current Password') + '</label><input type="password" id="prof-pw-current" class="prof-edit-input" autocomplete="current-password" required></div>'
+          + '<div class="prof-edit-field"><label for="prof-pw-new">' + _t('panel.profile.newPw', 'New Password') + '</label><input type="password" id="prof-pw-new" class="prof-edit-input" autocomplete="new-password" required></div>'
+          + '<div class="prof-edit-field"><label for="prof-pw-confirm">' + _t('panel.profile.confirmPw', 'Confirm New Password') + '</label><input type="password" id="prof-pw-confirm" class="prof-edit-input" autocomplete="new-password" required></div>'
           + '</div>'
           + '</div>';
         window.globalRightInspector.openSubPanel('profile-change-password', {
           title: _t('panel.profile.changePassword', 'Change Password'),
-          icon: '🔒',
+          icon: '<span class="insp-subpanel-icon-tint insp-subpanel-icon-tint--accent">' + _keyIcon + '</span>',
+          footerActions: '<div class="prof-edit-actions">'
+            + '<div class="prof-edit-error" id="prof-pw-error" role="alert" aria-live="polite"></div>'
+            + '<button type="button" class="prof-form-btn prof-form-btn--primary prof-save-btn" id="prof-pw-save"><span class="prof-btn-icon" aria-hidden="true">' + _saveIconPw + '</span> ' + _t('panel.profile.updatePassword', 'Update Password') + '</button>'
+            + '</div>',
           props: { html: pwHtml }
         });
         setTimeout(function () {
@@ -742,10 +736,10 @@
                 return;
               }
               saveBtn.disabled = true;
-              saveBtn.textContent = '🔒 ' + _t('panel.profile.updating', 'Updating…');
+              saveBtn.innerHTML = '<span class="prof-btn-icon" aria-hidden="true">' + _saveIconPw + '</span> ' + _esc(_t('panel.profile.updating', 'Updating…'));
               function _restore() {
                 saveBtn.disabled = false;
-                saveBtn.textContent = '🔒 ' + _t('panel.profile.updatePassword', 'Update Password');
+                saveBtn.innerHTML = '<span class="prof-btn-icon" aria-hidden="true">' + _saveIconPw + '</span> ' + _esc(_t('panel.profile.updatePassword', 'Update Password'));
               }
               // Real change-password request (POST /api/auth/change-password,
               // CSRF + session-protected via the canonical API service).
@@ -848,7 +842,7 @@
               // a usable state (user-reported stuck "Saving…" bug).
               try {
                 saveBtn.disabled = true;
-                saveBtn.textContent = '💾 ' + _t('panel.profile.saving', 'Saving…');
+                saveBtn.innerHTML = '<span class="prof-btn-icon" aria-hidden="true">' + _saveIcon + '</span> ' + _esc(_t('panel.profile.saving', 'Saving…'));
                 _saveProfile({ emergencyName: newName.trim(), emergencyPhone: newPhone.trim() });
                 _closeSubPanel();
                 // Re-mount WITHOUT the section:'emergency' flag so the
