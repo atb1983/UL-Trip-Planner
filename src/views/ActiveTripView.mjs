@@ -6590,7 +6590,7 @@ function atGearPackCautionText() {
       ? _atT('at.footer.gearPackEmptyOptional', 'No gear packed yet — optional')
       : (packed < total
         ? _atT('at.gearCaution.partial', '{p} of {t} packed', { p: packed, t: total }) + _atT('at.gearCaution.optionalSuffix', ' — optional')
-        : _atT('at.gearCaution.all', 'All {t} packed — confirm the pack (optional)', { t: total }));
+        : _atT('at.gearCaution.all', 'All {t} packed — confirm the pack', { t: total }));
     return {
       text: text,
       packed: packed,
@@ -10172,6 +10172,57 @@ function atHydrateDeployBtn(canvas) {
         // Advisories acknowledged and nothing pending in this slot: hide it.
         hintTarget.textContent = '';
         if (hint) hint.hidden = true;
+      } else if (gearHintActive) {
+        if (hint) hint.hidden = false;
+        // THE GEAR SENTENCE IS A DOOR, not a status line (user request 2026-11:
+        // "make this tappable so it shows the gear checklist full panel
+        // directly"). It already names the pack as the one review still owed,
+        // and the pack's own panel is the only place to settle it — a reader
+        // had to find the 🎒 rail tab themselves. A REAL <button>: keyboard
+        // access, a 44px target from `.hint-ack-btn`, and the same sentence as
+        // its own name so nothing is lost to a screen reader.
+        hintTarget.innerHTML = '<button type="button" class="hint-ack-btn hint-gear-btn hint-warn-btn warn-amber" id="at-hint-open-gear"></button>';
+        var gearHintBtn = (typeof hint.querySelector === 'function')
+          ? hint.querySelector('#at-hint-open-gear')
+          : null;
+        if (!gearHintBtn) {
+          // A bare/mock mount that cannot resolve the injected button still gets
+          // the sentence — a hint that renders nothing is worse than plain text.
+          hintTarget.textContent = hintText;
+        }
+        if (gearHintBtn) {
+          gearHintBtn.textContent = hintText;
+          var gearHintAria = _atT('at.hint.gearAria', 'Open the gear checklist — {hint}', { hint: hintText });
+          if (typeof gearHintBtn.setAttribute === 'function') {
+            gearHintBtn.setAttribute('aria-label', gearHintAria);
+            gearHintBtn.setAttribute('title', gearHintAria);
+          }
+          if (gearHintBtn.getAttribute && gearHintBtn.getAttribute('data-hint-wired') !== '1') {
+            gearHintBtn.setAttribute('data-hint-wired', '1');
+            gearHintBtn.addEventListener('click', function (ev) {
+              if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+              if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+              // The AT's own router owns this panel (it mounts the checklist
+              // widget, the weight card and the patch header), so this press is
+              // the rail tab's press, not a second destination. `tool: true` =
+              // a tool open, not step navigation: the roadmap stays where it is.
+              try {
+                if (typeof atRoutePanelToSideInspector === 'function'
+                    && atRoutePanelToSideInspector('gear-checklist', { tool: true })) return;
+              } catch (_) {}
+              try {
+                if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function'
+                    && window.globalShowPanel('gear-checklist', { tool: true })) return;
+              } catch (_) {}
+              try {
+                if (typeof window !== 'undefined' && window.globalRightInspector
+                    && typeof window.globalRightInspector.mountPanel === 'function') {
+                  window.globalRightInspector.mountPanel('gear-checklist');
+                }
+              } catch (_) {}
+            });
+          }
+        }
       } else if (!redPending && _hHigh === 0 && _hMed > 0) {
         if (hint) hint.hidden = false;
         // The caution sentence ends "or review it first" while offering no way
@@ -10204,7 +10255,7 @@ function atHydrateDeployBtn(canvas) {
             });
           }
         }
-      } else if (gearHintActive) {
+      } else if (false) {
         if (hint) hint.hidden = false;
         // THE GEAR SENTENCE IS A DOOR, not a status line (user request 2026-11:
         // "make this tappable so it shows the gear checklist full panel
