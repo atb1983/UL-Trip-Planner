@@ -9762,10 +9762,31 @@ async function runTests() {
       && stripHtml.indexOf('⛰️ Camp 2') < stripHtml.indexOf('🏔️ Yosemite'),
       'waypoint strip renders stops before the destination (got "' + stripHtml + '")');
 
-    // (c) Single destination only → strip hidden (nothing to chain).
+    // (c) Start + end, no stops → the strip states the PAIR. It used to be
+    // hidden for exactly this case, which is the one that must show: the card
+    // began the chain at the first STOP, so a picked start vanished (user
+    // report 2026-11: the Where section had ciudad real → stop → destination
+    // and the card showed only stop → destination).
     st.destinations = [];
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(wpStrip && wpStrip.hidden === true, 'no waypoints → strip hidden');
+    const pairHtml = (() => {
+      const h = sb.canvas._innerHTML;
+      const from = h.indexOf('id="td-env-waypoints-list"');
+      if (from === -1) return '';
+      return h.slice(from, h.indexOf('</div>', from));
+    })();
+    t.assert(wpStrip && wpStrip.hidden === false, 'start + end → strip states the pair');
+    t.assert(pairHtml.indexOf('Mock City') !== -1
+      && pairHtml.indexOf('Mock City') < pairHtml.indexOf('Yosemite'),
+      'the START leads the chain (got "' + pairHtml + '")');
+
+    // (c2) Same trip with no start → nothing to chain.
+    st.origin = '';
+    st.originName = '';
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    t.assert(wpStrip && wpStrip.hidden === true, 'no start and no stops → strip hidden');
+    st.origin = 'Mock City';
+    st.originName = 'Mock City';
 
     // (d) Multi-day window aggregate: banner cond swaps + the temp range
     //     now lives in env-temp-now (the #td-env-wx-range line was removed

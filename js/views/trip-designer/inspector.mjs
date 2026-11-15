@@ -1615,6 +1615,18 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       return (w ? _RUwp.pointTypeIcon(w) : null) || fallback;
     };
     var wps = [];
+    // The START leads the chain. Listing stops from the first STOP onwards
+    // made the trip read as origin-less, so the card disagreed with the Where
+    // section it describes — the reader had picked ciudad real → stop →
+    // destination and the card showed only stop → destination (user report
+    // 2026-11). The start's glyph comes from the route's own first waypoint
+    // when a route is loaded, else the generic pin.
+    var _envOriginName = (typeof tdEnvSelectedLocLabel === 'function')
+      ? (tdEnvSelectedLocLabel(state, 'origin') || state.origin)
+      : state.origin;
+    if (_envOriginName) {
+      wps.push({ label: _envOriginName, primary: false, ico: wpIcoFor(0, '📍') });
+    }
     if (state.destinations && state.destinations.length) {
       for (var wi = 0; wi < state.destinations.length; wi++) {
         var wName = state.destinations[wi];
