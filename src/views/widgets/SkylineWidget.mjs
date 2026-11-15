@@ -570,7 +570,7 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
       var golden = (t >= riseM && t <= riseM + 45) || (t >= setM - 45 && t <= setM);
       var sunDeg = sunF == null ? -6 : Math.round(sunF * 64);
       var moonDeg = moonF == null ? -6 : Math.round(moonF * 55);
-      html += '<div class="sky-wcard' + (sunF == null ? ' sky-wcard-night' : '') + (golden ? ' sky-wcard-golden' : '') + '" role="listitem" data-sky-wcard-hour="' + h + '" title="' + _fmtMins(t) + ' · Sun ' + sunDeg + '° · Moon ' + moonDeg + '°' + (golden ? ' · Golden hour' : '') + '">'
+      html += '<div class="sky-wcard' + (sunF == null ? ' sky-wcard-night' : '') + (golden ? ' sky-wcard-golden' : '') + '" role="listitem" data-sky-wcard-hour="' + h + '" title="' + _esc(_fmtMins(t)) + ' · Sun ' + _esc(sunDeg) + '° · Moon ' + _esc(moonDeg) + '°' + (golden ? ' · Golden hour' : '') + '">'
         + '<span class="sky-wcard-time">' + _fmtMins(t) + '</span>'
         + '<span class="sky-wcard-body">'
         + (sunF != null ? '<span class="sky-wcard-sun" style="bottom:' + Math.round(sunF * 78) + '%"></span>' : '')
@@ -871,7 +871,7 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
       var period = isNight ? 'night' : (isTwilight ? 'twilight' : 'day');
       var isGoldenHr = (h >= riseH && h < riseH + 0.75) || (h > setH - 0.75 && h <= setH);
       var nowCls = h === nowHourMark ? ' sky-hr-now' : '';
-      html += '<div class="sky-hr-card ' + bgClass + (isGoldenHr ? ' sky-hr-golden' : '') + nowCls + '" data-hr-hour="' + h + '" data-hr-sun-elev="' + sunElev + '" data-hr-moon-elev="' + moonElev + '" data-hr-period="' + period + '" data-hr-golden="' + (isGoldenHr ? '1' : '0') + '" role="button" tabindex="0" title="' + _esc(timeStr + ' · Sun ' + sunElev + '° · Moon ' + moonElev + '°' + (isGoldenHr ? ' · Golden Hour' : '')) + '">';
+      html += '<div class="sky-hr-card ' + bgClass + (isGoldenHr ? ' sky-hr-golden' : '') + nowCls + '" data-hr-hour="' + h + '" data-hr-sun-elev="' + _esc(sunElev) + '" data-hr-moon-elev="' + _esc(moonElev) + '" data-hr-period="' + period + '" data-hr-golden="' + (isGoldenHr ? '1' : '0') + '" role="button" tabindex="0" title="' + _esc(timeStr) + ' · Sun ' + _esc(sunElev) + '° · Moon ' + _esc(moonElev) + '°' + (isGoldenHr ? ' · Golden Hour' : '') + '">';
       html += '<div class="sky-hr-time">' + _esc(timeStr) + '</div>';
       html += '<div class="sky-hr-body">';
       if (isDay || isTwilight) {

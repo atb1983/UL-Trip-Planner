@@ -824,12 +824,16 @@
     for (var i = 0; i < day.hours.length; i++) {
       var hr = day.hours[i];
       var isDep = i === day.departIdx, isCamp = i === day.campIdx;
-      cells += '<div class="wf-tl-hour' + (isDep ? ' dep' : '') + (isCamp ? ' camp' : '') + '" tabindex="0" data-wf-hour="' + i + '" role="button" aria-label="' + hr.time + ': ' + Math.round(hr.temp) + '°C, rain ' + hr.rain + ' mm/h, gusts ' + hr.gust + ' km/h">' +
+      // Every dynamic value below lands in an ATTRIBUTE (aria-label/title).
+      // They are numbers from the forecast payload, not user text, but an
+      // attribute is an output boundary all the same: escape the assembled
+      // value rather than interpolating it raw (audit:attr-escaping).
+      cells += '<div class="wf-tl-hour' + (isDep ? ' dep' : '') + (isCamp ? ' camp' : '') + '" tabindex="0" data-wf-hour="' + i + '" role="button" aria-label="' + _esc(hr.time + ': ' + Math.round(hr.temp) + '°C, rain ' + hr.rain + ' mm/h, gusts ' + hr.gust + ' km/h') + '">' +
         '<span class="wf-tl-h-time">' + _esc(hr.time) + '</span>' +
-        '<span class="wf-tl-h-ico" aria-hidden="true">' + hr.icon + '</span>' +
+        '<span class="wf-tl-h-ico" aria-hidden="true">' + _esc(hr.icon) + '</span>' +
         '<span class="wf-tl-h-temp">' + Math.round(hr.temp) + '°</span>' +
-        '<span class="wf-tl-h-rain" title="' + hr.rain + ' mm/h">💧' + (hr.rain >= 0.5 ? Math.round(hr.rain) : '0') + '</span>' +
-        '<span class="wf-tl-h-gust" title="gusts ' + hr.gust + ' km/h">💨' + hr.gust + '</span>' +
+        '<span class="wf-tl-h-rain" title="' + _esc(hr.rain + ' mm/h') + '">💧' + (hr.rain >= 0.5 ? Math.round(hr.rain) : '0') + '</span>' +
+        '<span class="wf-tl-h-gust" title="' + _esc('gusts ' + hr.gust + ' km/h') + '">💨' + _esc(hr.gust) + '</span>' +
       '</div>';
     }
     var coldestTxt = '—', coldestAt = '', hottestTxt = '—', hottestAt = '';
