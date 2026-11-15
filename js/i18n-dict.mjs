@@ -2862,6 +2862,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.openSwapPicker': 'Open swap picker',
     'widget.gearPack.advice.openSwapPickerAria': 'Open swap picker for {from}',
     'widget.gearPack.advice.swapTotal': 'Save {wt} by swapping {n}',
+    // The FIT warning under the swaps: a saving can cost the trip's band or its
+    // activity, and each row says which (user request: "it is lighter but it is
+    // not best for temperature, or best for your activity").
+    'widget.gearPack.advice.swapWarn': '{n} of these swaps may not suit this trip',
+    'widget.gearPack.advice.swapWarnOne': 'One of these swaps may not suit this trip',
+    'widget.gearPack.advice.swapWarnTemp': 'Lighter, but not rated for the temperature this trip needs ({trip}) \u2014 its range is {item}.',
+    'widget.gearPack.advice.swapWarnAct': 'Lighter, but not rated for your activity ({act}).',
+    'widget.gearPack.advice.swapWarnBoth': 'Lighter, but not rated for the temperature this trip needs ({trip}) or your activity ({act}) \u2014 its range is {item}.',
     'widget.gearPack.advice.swapDone': '🎒 Swapped',
     'widget.gearPack.advice.swapDoneHint': '{from} → {to} · {wt} saved',
     'widget.gearPack.advice.deltaUltraHeavier': 'Ultralight has no lighter pick for this trip',
@@ -13793,6 +13801,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advice.openSwapPicker': 'Abrir selector de intercambio',
     'widget.gearPack.advice.openSwapPickerAria': 'Abrir selector de intercambio para {from}',
     'widget.gearPack.advice.swapTotal': 'Ahorra {wt} cambiando {n}',
+    'widget.gearPack.advice.swapWarn': '{n} de estos cambios pueden no encajar con este viaje',
+    'widget.gearPack.advice.swapWarnOne': 'Uno de estos cambios puede no encajar con este viaje',
+    'widget.gearPack.advice.swapWarnTemp': 'Más ligero, pero no está pensado para la temperatura que pide este viaje ({trip}) \u2014 su rango es {item}.',
+    'widget.gearPack.advice.swapWarnAct': 'Más ligero, pero no está pensado para tu actividad ({act}).',
+    'widget.gearPack.advice.swapWarnBoth': 'Más ligero, pero no está pensado para la temperatura que pide este viaje ({trip}) ni para tu actividad ({act}) \u2014 su rango es {item}.',
     'widget.gearPack.advice.swapDone': '🎒 Cambiado',
     'widget.gearPack.advice.swapDoneHint': '{from} → {to} · {wt} ahorrados',
     'widget.gearPack.advice.deltaUltraHeavier': 'Ultraligero no tiene una opción más ligera para este viaje',

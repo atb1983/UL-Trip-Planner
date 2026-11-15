@@ -45,6 +45,10 @@ import { mealPlanBrief } from '/js/services/MealPlanBrief.mjs';
 // module-graph error ("doesn't provide an export named readTripDarkWindow").
 // This card only RENDERS the verdict — it never parses a sunrise of its own.
 import { resolveText } from '/js/i18n-bridge.mjs';
+// The activity NAME a swap-risk sentence carries ("not rated for your activity
+// (Cycling)"). The four canonical labels and their dict keys have one owner
+// already, so the card indexes it rather than keeping a second table.
+import { ACTIVITY_LABELS, ACTIVITY_LABEL_KEYS } from '/js/route-ui-helpers.mjs';
 import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
 
 // A mode has TWO dictionary names, and using the wrong one is a shipped defect,
@@ -95,6 +99,16 @@ function _t(key, fallback, vars) {
  * the moment the engine's answer changed.
  */
 var _starterSelKey = null;
+
+/**
+ * Whether the swaps' FIT warning is open.
+ *
+ * Module scope for the same measured reason as `_starterSelKey`: the card
+ * repaints on every checklist change, so an open state held in the render would
+ * slam shut the moment the user ticked something. It is a disclosure, not a
+ * write — nothing here is persisted.
+ */
+var _swapWarnOpen = false;
 
 /** The items list's element id, the one every chip points `aria-controls` at. */
 function _itemsId() {
@@ -784,6 +798,88 @@ function _liveSwaps(m) {
   return out;
 }
 
+/**
+ * WHY one swap may not suit the trip, in the user's own terms.
+ *
+ * Every fact comes from `swap.risk` (Core's `GearKit.matchAxes` verdict against
+ * this trip's band × activity): the card words it, it never decides it. The
+ * shape is the user's request — "it is lighter but it is not best for
+ * temperature, or best for your activity" — with the actual reading named, so
+ * "not best for temperature" is checkable against the item instead of a mood.
+ */
+function _swapWhyText(risk) {
+  var r = risk || {};
+  var trip = String(r.tripTemp || '--');
+  var item = String(r.itemTemp || '--');
+  var actKey = String(r.actKey || '');
+  var act = ACTIVITY_LABELS[actKey] || actKey || '--';
+  if (actKey && ACTIVITY_LABEL_KEYS[actKey]) act = _t(ACTIVITY_LABEL_KEYS[actKey], act);
+  if (r.temp && r.act) {
+    return _t('widget.gearPack.advice.swapWarnBoth',
+      'Lighter, but not rated for the temperature this trip needs ({trip}) or your activity ({act}) — its range is {item}.',
+      { trip: trip, act: act, item: item });
+  }
+  if (r.temp) {
+    return _t('widget.gearPack.advice.swapWarnTemp',
+      'Lighter, but not rated for the temperature this trip needs ({trip}) — its range is {item}.',
+      { trip: trip, item: item });
+  }
+  return _t('widget.gearPack.advice.swapWarnAct',
+    'Lighter, but not rated for your activity ({act}).', { act: act });
+}
+
+/**
+ * THE WARNING ABOVE THE LIGHTER SWAPS — which of these savings costs fit.
+ *
+ * The rows below are chosen on layer and weight alone, so some of them are
+ * lighter AND worse: an off-band replacement, or one rated for another
+ * activity. That was invisible while the block only stated the saving (user
+ * request: "add a warning if the elements shown may not fit the trip or if they
+ * are risky").
+ *
+ * It is a DISCLOSURE, not a write: the summary line names the count and opens
+ * the detail list — one row per risky swap, each with its own reason — so the
+ * user decides with the trade in front of them. Absent when no swap carries a
+ * risk, because a permanent "everything is fine" banner is noise.
+ */
+function _swapWarnHtml(list) {
+  var risky = [];
+  for (var i = 0; i < list.length; i++) {
+    var s = list[i] || {};
+    if (!s.name || !s.to) continue;
+    if (!s.risk || (!s.risk.temp && !s.risk.act)) continue;
+    risky.push(s);
+  }
+  if (!risky.length) return '';
+  var open = !!_swapWarnOpen;
+  var title = risky.length === 1
+    ? _t('widget.gearPack.advice.swapWarnOne', 'One of these swaps may not suit this trip')
+    : _t('widget.gearPack.advice.swapWarn', '{n} of these swaps may not suit this trip', { n: risky.length });
+  var bodyId = 'gpa-swap-warn-body';
+  var rows = '';
+  for (var r = 0; r < risky.length; r++) {
+    var sw = risky[r];
+    rows += '<li class="gpa-warn-row">'
+      + '<span class="gpa-warn-pair">'
+      + '<span class="gpa-name">' + _esc(sw.name) + '</span>'
+      + '<span class="gpa-warn-arrow" aria-hidden="true">\u2192</span>'
+      + '<span class="gpa-to">' + _esc(sw.to) + '</span>'
+      + '</span>'
+      + '<span class="gpa-warn-why">' + _esc(_swapWhyText(sw.risk)) + '</span>'
+      + '</li>';
+  }
+  return '<button type="button" class="gpa-swap-warn" data-gpa-swap-warn'
+    + ' aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="' + bodyId + '">'
+    + '<span class="gpa-swap-warn-ico" aria-hidden="true">\u26A0\uFE0F</span>'
+    + '<span class="gpa-swap-warn-txt">' + _esc(title) + '</span>'
+    + '<span class="gpa-swap-warn-chev" aria-hidden="true">\u25BE</span>'
+    + '</button>'
+    + '<div class="gpa-swap-warn-body" id="' + bodyId + '" role="region"'
+    + ' aria-label="' + _esc(title) + '"' + (open ? '' : ' hidden') + '>'
+    + '<ul class="gpa-warn-rows">' + rows + '</ul>'
+    + '</div>';
+}
+
 function _swapsHtml(m) {
   var list = _liveSwaps(m);
   if (!list.length) return '';
@@ -825,6 +921,7 @@ function _swapsHtml(m) {
   if (!rows) return '';
   return '<div class="gpa-block gpa-swaps">'
     + '<div class="gpa-headline">' + _esc(_t('widget.gearPack.advice.swapTitle', 'Lighter swaps')) + '</div>'
+    + _swapWarnHtml(list)
     + '<ul class="gpa-rows">' + rows + '</ul>'
     + '<p class="gpa-note gpa-note--total">' + _esc(_t('widget.gearPack.advice.swapTotal',
       'Save {wt} by swapping {n}', {
@@ -2217,6 +2314,25 @@ function _gpaWireControls(rootEl, model, selfRepaint, repaint, ctx) {
         repaint();
       });
     }(swapBtns[swi]));
+  }
+  // The FIT warning is a disclosure: toggling it in place (not a repaint) keeps
+  // focus on the press, and `_swapWarnOpen` survives the next repaint so the
+  // list the user opened does not slam shut on their next tick.
+  var warnTgls = rootEl.querySelectorAll ? rootEl.querySelectorAll('[data-gpa-swap-warn]') : [];
+  for (var wti = 0; wti < warnTgls.length; wti++) {
+    (function (btn) {
+      btn.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        _swapWarnOpen = !_swapWarnOpen;
+        btn.setAttribute('aria-expanded', _swapWarnOpen ? 'true' : 'false');
+        // The card paints exactly one warning body, so the class is the stable
+        // handle; `aria-controls` still points assistive tech at its id.
+        var body = rootEl.querySelector ? rootEl.querySelector('.gpa-swap-warn-body') : null;
+        if (!body) return;
+        if (_swapWarnOpen) body.removeAttribute('hidden');
+        else body.setAttribute('hidden', '');
+      });
+    }(warnTgls[wti]));
   }
   // Tapping the swap suggestion (the before/after lines) opens the swap picker
   // for the item being replaced, so the user can choose an alternative. This is

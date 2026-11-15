@@ -89,6 +89,9 @@ const editModalSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearPackEditModal.mj
 // The pack advice card: a COMPANION of the edit modal, mounted into its side
 // column's [data-gp-em-advice] dock in the Edit Pack segment only.
 const adviceSrc = fs.readFileSync(path.join(WIDGET_DIR, 'GearAdviceWidget.mjs'), 'utf8');
+// The ACTIVITY labels a swap-risk sentence names. `stripEsm` blanks that import
+// in the card, so the one owner of the four labels/keys is injected beside it.
+const routeHelpersSrc = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
 // The ONE place the gear pack's mark is declared. Read (never hardcoded) so a
 // surface that shows the pack cannot drift into a second icon for it.
 const catalogueSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'widgets', 'widget-catalogue.mjs'), 'utf8');
@@ -709,6 +712,7 @@ function buildSandbox(opts) {
   // stripEsm, so the module's names have to exist here or the companion refresh
   // catches a ReferenceError and paints an EMPTY advice dock, which is exactly
   // the failure the advice tests below must be able to see.
+  try { vm.runInContext(stripEsm(routeHelpersSrc), sb); } catch (e) { /* activity labels */ }
   try { vm.runInContext(stripEsm(adviceSrc), sb); } catch (e) { /* advice card is best-effort in tests */ }
   try { vm.runInContext(stripEsm(editModalSrc), sb); } catch (e) { /* modal session is best-effort in tests */ }
   // EffortGrade first: HydrationScenario's calculateScenario grades the trip
@@ -2646,7 +2650,8 @@ async function runTests() {
     const inLocale = (locale, mode) => {
       const sb = buildSandbox({ storage: { td_locale: locale } });
       sb.sandbox.window.i18nDict = STUB;
-      vm.runInContext(stripEsm(adviceSrc), sb.sandbox);
+      try { vm.runInContext(stripEsm(routeHelpersSrc), sb.sandbox); } catch (e) { /* activity labels */ }
+    vm.runInContext(stripEsm(adviceSrc), sb.sandbox);
       return sb.sandbox.buildGearPackAdviceHtml({
         mode,
         progress: { packed: 2, total: 7 },
@@ -19398,6 +19403,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // two weights sharing a cell; each line now owns its own figure and the press
     // is a glyph, because the two lines above it already say what is swapped.
     const sb = buildSandbox();
+    try { vm.runInContext(stripEsm(routeHelpersSrc), sb.sandbox); } catch (e) { /* activity labels */ }
     vm.runInContext(stripEsm(adviceSrc), sb.sandbox);
     const html = sb.sandbox.buildGearPackAdviceHtml({
       mode: 'recommended',
@@ -19463,6 +19469,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const sb = buildSandbox({
       storage: { 'td_gear_checklist': JSON.stringify({ Windshirt: true }) },
     });
+    try { vm.runInContext(stripEsm(routeHelpersSrc), sb.sandbox); } catch (e) { /* activity labels */ }
     vm.runInContext(stripEsm(adviceSrc), sb.sandbox);
     const card = (added) => sb.sandbox.buildGearPackAdviceHtml({
       mode: 'recommended',

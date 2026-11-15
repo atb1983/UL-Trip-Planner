@@ -65,6 +65,11 @@ const i18nBridgeSrc = readSrc(path.join(WIDGET_DIR, '..', '..', '..', 'js', 'i18
 // always null here and the suite would be measuring a permanently unknown plan.
 const mealBriefSrc = readSrc(path.join(WIDGET_DIR, '..', '..', 'services', 'MealPlanBrief.mjs'));
 const cardToggleSrc = readSrc(path.join(WIDGET_DIR, '..', '..', '..', 'js', 'card-toggle.mjs'));
+// The card names a swap's ACTIVITY through the one owner of the four canonical
+// labels and their dict keys (`route.activity.*`). `stripEsm` blanks that import,
+// so the helper is loaded here too — otherwise a swap-risk sentence would throw
+// and the warning could never be measured.
+const routeHelpersSrc = readSrc(path.join(WIDGET_DIR, '..', '..', '..', 'js', 'route-ui-helpers.mjs'));
 // The card formats weights through GearPackCore’s `_fmtWt`, which asks the
 // shared gear engine (`window.GearKit`). Without it every weight renders as the
 // honest "--" fallback, and a suite that changed a weight would be measuring
@@ -316,6 +321,7 @@ function buildSandbox(dom, opts) {
   try { vm.runInContext(stripEsm(gearKitSrc), sb); } catch (e) { /* best-effort */ }
   try { vm.runInContext(stripEsm(coreSrc), sb); } catch (e) { /* best-effort */ }
   try { vm.runInContext(stripEsm(cardToggleSrc), sb); } catch (e) { /* best-effort */ }
+  try { vm.runInContext(stripEsm(routeHelpersSrc), sb); } catch (e) { /* best-effort */ }
   try { vm.runInContext(stripEsm(i18nBridgeSrc), sb); } catch (e) { /* best-effort */ }
   try { vm.runInContext(stripEsm(mealBriefSrc), sb); } catch (e) { /* best-effort */ }
   vm.runInContext(stripEsm(adviceSrc), sb);
@@ -967,6 +973,84 @@ async function runTests() {
     }));
     t.assert(allTickedNoSwap.indexOf('gpa-done') !== -1,
       'with no swaps on offer the completion still renders');
+  });
+
+  await tester.group('the swaps warning opens the per-swap reasons, and stays quiet without one', (t) => {
+    // User request: "add a warning if the elements shown may not fit the trip or
+    // if they are risky, if user taps on this warning we show the items shown in
+    // the lighter swaps and we explain each one … it is lighter but it is not
+    // best for temperature, or best for your activity". The verdict is Core's
+    // (`swap.risk`, from `GearKit.matchAxes`); the card only words it.
+    const risky = {
+      name: 'Winter Static Layer', wt: 520, to: 'Summer Static Layer', toWt: 210, savesG: 310,
+      cat: 'Clothing', layer: 'static', present: true, packed: true,
+      risk: { temp: true, act: false, tripTemp: '2–5°C', itemTemp: '15–18°C', actKey: 'hiking' },
+    };
+    const riskyAct = {
+      name: 'Rain Shell', wt: 320, to: 'Cycling Shell', toWt: 180, savesG: 140,
+      cat: 'Clothing', layer: 'shell', present: true, packed: true,
+      risk: { temp: false, act: true, tripTemp: '2–5°C', itemTemp: '2–5°C', actKey: 'hiking' },
+    };
+    const safe = {
+      name: 'Beanie', wt: 60, to: 'UL Beanie', toWt: 30, savesG: 30,
+      cat: 'Accessories', layer: 'acc', present: true, packed: true, risk: null,
+    };
+    const model = (swaps) => ({
+      mode: 'manual', needsForecast: false, canUndo: false, canSwitchMode: false,
+      progress: { packed: 3, total: 3, pct: 100 }, packable: { total: 3, remaining: 0 },
+      delta: null, starters: [], swaps,
+    });
+    const sandbox = buildSandbox(createDom(), EMPTY_PACK);
+
+    // ONE risky row: the summary is singular, the reason names the band the trip
+    // needs AND the band the item carries.
+    const one = sandbox.sb.buildGearPackAdviceHtml(model([risky, safe]));
+    t.assert(one.indexOf('data-gpa-swap-warn') !== -1,
+      'a swap that costs fit renders the warning');
+    t.assert(one.indexOf('aria-expanded="false"') !== -1
+      && one.indexOf('aria-controls="gpa-swap-warn-body"') !== -1,
+      'it starts collapsed and controls the list it opens');
+    t.assert(one.indexOf('One of these swaps may not suit this trip') !== -1,
+      'the summary is singular for one row');
+    t.assert(one.indexOf('not rated for the temperature this trip needs') !== -1
+      && one.indexOf('(2–5°C)') !== -1 && one.indexOf('15–18°C') !== -1,
+      'the reason names the trip\u2019s band and the item\u2019s own range');
+    t.assert(one.indexOf('gpa-swap-warn-body"') !== -1 && one.indexOf(' hidden>') !== -1,
+      'the detail list exists but is hidden until asked for');
+
+    // TWO risky rows, one on each axis: the count is plural and each row states
+    // its OWN reason (activity names the trip's activity, translated).
+    const two = sandbox.sb.buildGearPackAdviceHtml(model([risky, riskyAct, safe]));
+    t.assert(two.indexOf('2 of these swaps may not suit this trip') !== -1,
+      'the summary counts the risky rows (got '
+        + (two.match(/\d+ of these swaps[^<]*/) || ['none'])[0] + ')');
+    t.assert(two.indexOf('not rated for your activity (Hiking)') !== -1,
+      'an off-activity swap says so, naming the trip\u2019s activity');
+
+    // NO RISK — no banner. A permanent "everything is fine" line over good
+    // advice is noise, and the block must be exactly what it was before.
+    const quiet = sandbox.sb.buildGearPackAdviceHtml(model([safe]));
+    t.assert(quiet.indexOf('gpa-swap-warn') === -1,
+      'a swap that fits the trip renders no warning at all');
+
+    // The disclosure TOGGLES: tapping it opens the reasons in place (no repaint,
+    // so the press keeps focus) and the button states the new state.
+    const dom = createDom();
+    const mounted = buildSandbox(dom, EMPTY_PACK);
+    mounted.sb.gearPackLighterSwaps = function () { return [risky, safe]; };
+    const host = dom.mkEl('div');
+    t.assert(mounted.sb.mountGearPackAdvice(host, { starters: [] }) === true, 'the card mounts');
+    const btn = host.querySelector('[data-gpa-swap-warn]');
+    const body = host.querySelector('.gpa-swap-warn-body');
+    t.assert(!!btn && !!body, 'the mounted card carries the warning and its list');
+    t.assert(!!btn && btn.getAttribute('aria-expanded') === 'false'
+      && !!body && body.hasAttribute('hidden'), 'closed on first paint');
+    btn.dispatch('click');
+    t.assert(btn.getAttribute('aria-expanded') === 'true' && !body.hasAttribute('hidden'),
+      'one press opens it and says so to assistive tech');
+    btn.dispatch('click');
+    t.assert(btn.getAttribute('aria-expanded') === 'false' && body.hasAttribute('hidden'),
+      'and a second press closes it');
   });
 
   await tester.group('the empty pack states the count the button PACKS, not the pack universe', (t) => {

@@ -4079,6 +4079,27 @@ function _scanTripTemps(dayArr, draft) {
   function gearPackLighterSwaps(opts) {
     var out = [];
     var minSave = Number(opts && opts.minSave) || 50;
+    // ── FIT, per swap ─────────────────────────────────────────────────────
+    // A swap is decided on LAYER and WEIGHT, so the lighter item can be rated
+    // for another band or another activity: "lighter, but not best for the
+    // temperature / your activity" is a fact the saving alone leaves out (user
+    // request: "add a warning if the elements shown may not fit the trip or if
+    // they are risky"). The verdict is not a second opinion — it is the engine's
+    // own band × activity pair (`_tripPlan`) reduced by `GearKit.matchAxes`, the
+    // same call `gearPackRowFit` badges checklist rows with. `null` when either
+    // side is unavailable: no measurement, no claim.
+    var fitPlan = null;
+    var fitGk = _gk();
+    try {
+      if (fitGk && typeof fitGk.matchAxes === 'function') {
+        var fitWx = null;
+        try { fitWx = _getWeather(); } catch (_) { fitWx = null; }
+        var fitDraft = null;
+        try { fitDraft = _readDraft(); } catch (_) { fitDraft = null; }
+        fitPlan = _tripPlan(fitWx, fitDraft);
+        if (!fitPlan || !fitPlan.bandKey || !fitPlan.actKey) fitPlan = null;
+      }
+    } catch (_) { fitPlan = null; }
     try {
       var owned = _getOwnedClosetItems() || [];
       // A packed checklist key is NORMALIZED, not a display name: "fleecegridjacket"
@@ -4216,6 +4237,43 @@ function _scanTripTemps(dayArr, draft) {
         if (!rowSubKey && !altSubKey && (!rowCat || String(rowCat) === 'Other')) continue;
         var save = wt - Number(alt.wt);
         if (save < minSave) continue;
+        // WHAT THE SAVING COSTS, on each axis of this trip. A warning is only
+        // raised for an axis the ROW IT DISPLACES already passed: a row that
+        // fails the band has no fit to trade, so replacing it is "same fit, less
+        // weight" and blaming the band on the swap would be a false report.
+        var risk = null;
+        if (fitPlan) {
+          var axTo = null;
+          var axFrom = null;
+          try {
+            axTo = fitGk.matchAxes(altRow, fitPlan.bandKey, fitPlan.actKey);
+            // The DISPLACED side is read from its CLOSET record, not from the
+            // checklist row: a plan/drawn row carries the name and weight but
+            // not `bestForTemp`/`bestForActivity`, so `matchAxes` on it sees
+            // 'any' and claims the row fits every band — which made an already
+            // off-band parka look like it had fit to lose. The row is the
+            // fallback only where no closet record exists.
+            var srcRow = null;
+            for (var so = 0; so < owned.length; so++) {
+              var soName = owned[so] && (owned[so].name || owned[so].item);
+              if (soName && _normGearName(soName) === _normGearName(name)) { srcRow = owned[so]; break; }
+            }
+            axFrom = fitGk.matchAxes(srcRow || row, fitPlan.bandKey, fitPlan.actKey);
+          } catch (_) { axTo = null; axFrom = null; }
+          var offTemp = !!(axTo && axFrom && !axTo.temp && axFrom.temp);
+          var offAct = !!(axTo && axFrom && !axTo.act && axFrom.act);
+          if (offTemp || offAct) {
+            risk = {
+              temp: offTemp,
+              act: offAct,
+              // The two readings the sentence needs, from the same owners the
+              // rest of the module labels a band with.
+              tripTemp: _tempRangeLabel([fitPlan.bandKey]),
+              itemTemp: _tempRangeLabel(_itemTempKeys(altRow)),
+              actKey: String(fitPlan.actKey || '')
+            };
+          }
+        }
         out.push({
           name: name, wt: wt, to: alt.name, toWt: Number(alt.wt), savesG: save,
           cat: row._displayCategory || row.category || '', layer: cls,
@@ -4223,7 +4281,10 @@ function _scanTripTemps(dayArr, draft) {
           // both, so a suggestion about a row the user has not packed cannot
           // pack its replacement behind their back.
           present: !!_packedKeyHas(present, name),
-          packed: !!_packedKeyHas(packedKeys, name)
+          packed: !!_packedKeyHas(packedKeys, name),
+          // {temp, act, tripTemp, itemTemp, actKey} when the lighter pick is
+          // off this trip's band or activity, otherwise null.
+          risk: risk
         });
       }
     } catch (_) { return []; }
