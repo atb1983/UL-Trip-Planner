@@ -410,15 +410,21 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     };
     if (typeof window.globalShowConfirmDialogV2 === 'function') {
       window.globalShowConfirmDialogV2({
-        title: 'Update closet too?',
-        message: wName + ' weighs ' + _fmtWt(closetWt) + ' in your gear closet, but this pack says ' + _fmtWt(Number(gramsC)) + '. Update the closet to match?',
-        confirmLabel: 'Update closet',
-        cancelLabel: 'Pack only',
+        title: _tGp('widget.gearpack.confirm.updateClosetTitle', 'Update closet too?'),
+        message: _tGp('widget.gearpack.confirm.updateClosetMsg', '{name} weighs {closetWeight} in your gear closet, but this pack says {packWeight}. Update the closet to match?').replace('{name}', String(wName || '')).replace('{closetWeight}', _fmtWt(closetWt)).replace('{packWeight}', _fmtWt(Number(gramsC))),
+        confirmLabel: _tGp('widget.gearpack.confirm.updateClosetBtn', 'Update closet'),
+        cancelLabel: _tGp('widget.gearpack.confirm.packOnlyBtn', 'Pack only'),
         type: 'primary',
         onConfirm: doSync
       });
     } else if (typeof window.globalShowConfirmDialog === 'function') {
-      window.globalShowConfirmDialog('Update closet too?', wName + ' weighs ' + _fmtWt(closetWt) + ' in your gear closet, but this pack says ' + _fmtWt(Number(gramsC)) + '. Update the closet to match?', 'Update closet', 'Pack only', doSync);
+      window.globalShowConfirmDialog(
+        _tGp('widget.gearpack.confirm.updateClosetTitle', 'Update closet too?'),
+        _tGp('widget.gearpack.confirm.updateClosetMsg', '{name} weighs {closetWeight} in your gear closet, but this pack says {packWeight}. Update the closet to match?').replace('{name}', String(wName || '')).replace('{closetWeight}', _fmtWt(closetWt)).replace('{packWeight}', _fmtWt(Number(gramsC))),
+        _tGp('widget.gearpack.confirm.updateClosetBtn', 'Update closet'),
+        _tGp('widget.gearpack.confirm.packOnlyBtn', 'Pack only'),
+        doSync
+      );
     }
     // No dialog helper (test VM / pre-boot) → silently keep the override;
     // the prompt is a UX nicety, never a blocker.
@@ -1785,15 +1791,21 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     };
     if (typeof window.globalShowConfirmDialogV2 === 'function') {
       window.globalShowConfirmDialogV2({
-        title: 'Use closet weight?',
-        message: newName + ' weighs ' + _fmtWt(closetWt) + ' in your gear closet, but this pack kept an old override of ' + _fmtWt(overrideWt) + '. Update the packed weight to the closet weight?',
-        confirmLabel: 'Use closet weight',
-        cancelLabel: 'Keep override',
+        title: _tGp('widget.gearpack.confirm.useClosetWeightTitle', 'Use closet weight?'),
+        message: _tGp('widget.gearpack.confirm.useClosetWeightMsg', '{name} weighs {closetWeight} in your gear closet, but this pack kept an old override of {overrideWeight}. Update the packed weight to the closet weight?').replace('{name}', String(newName || '')).replace('{closetWeight}', _fmtWt(closetWt)).replace('{overrideWeight}', _fmtWt(overrideWt)),
+        confirmLabel: _tGp('widget.gearpack.confirm.useClosetWeightBtn', 'Use closet weight'),
+        cancelLabel: _tGp('widget.gearpack.confirm.keepOverrideBtn', 'Keep override'),
         type: 'primary',
         onConfirm: doSync
       });
     } else if (typeof window.globalShowConfirmDialog === 'function') {
-      window.globalShowConfirmDialog('Use closet weight?', newName + ' weighs ' + _fmtWt(closetWt) + ' in your gear closet, but this pack kept an old override of ' + _fmtWt(overrideWt) + '. Update the packed weight to the closet weight?', 'Use closet weight', 'Keep override', doSync);
+      window.globalShowConfirmDialog(
+        _tGp('widget.gearpack.confirm.useClosetWeightTitle', 'Use closet weight?'),
+        _tGp('widget.gearpack.confirm.useClosetWeightMsg', '{name} weighs {closetWeight} in your gear closet, but this pack kept an old override of {overrideWeight}. Update the packed weight to the closet weight?').replace('{name}', String(newName || '')).replace('{closetWeight}', _fmtWt(closetWt)).replace('{overrideWeight}', _fmtWt(overrideWt)),
+        _tGp('widget.gearpack.confirm.useClosetWeightBtn', 'Use closet weight'),
+        _tGp('widget.gearpack.confirm.keepOverrideBtn', 'Keep override'),
+        doSync
+      );
     }
     // No dialog helper (test VM / pre-boot) → keep the override; the offer is
     // a UX nicety, never a blocker.
