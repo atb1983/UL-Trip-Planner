@@ -1063,7 +1063,13 @@
     if (isSelected) cls += ' selected';
 
     // "Route calculated" means measured/computed stats, not an estimate/placeholder.
-    var isCalc = !_routeStatsAreEstimated(route);
+    // Hide the badge when the route carries no meaningful computed stats yet
+    // (e.g. a bare start/end draft saved without routing results).
+    var _hasMeaningfulStats = (typeof route.distance === 'number' && isFinite(route.distance) && route.distance > 0)
+      || (typeof route.duration === 'number' && isFinite(route.duration) && route.duration > 0)
+      || (typeof route.ascent === 'number' && isFinite(route.ascent) && Math.abs(route.ascent) > 0)
+      || (typeof route.gpx === 'string' && route.gpx.length > 0);
+    var isCalc = !_routeStatsAreEstimated(route) && _hasMeaningfulStats;
 
     return '<div class="' + cls + '" data-route-id="' + _esc(route.id) + '">' +
       '<div class="sr-course-header">' +
