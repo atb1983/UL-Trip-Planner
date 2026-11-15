@@ -3475,7 +3475,7 @@ function mountJournalFull(slotEl, props) {
     '<!-- Progress Bar -->' +
     '<div class="jf-progress-box">' +
       '<div class="jf-progress-head">' +
-        '<span>Day Readiness</span>' +
+        '<span>' + _esc(_jft('widget.activeTrip.journal.dayReadiness', 'Day Readiness')) + '</span>' +
         '<span>' + pct + '%</span>' +
       '</div>' +
       '<div class="jf-progress-bar-wrap">' +
@@ -4221,7 +4221,7 @@ function _jfExportTripPackPdf(state, trip) {
       if (opened) {
         try {
           if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('Use the print dialog to save as PDF.', 'info');
+            window.globalShowToast(_jft('widget.gearpack.pdfHint', 'Use the print dialog to save as PDF.').replace(/^🖨️\s*/, ''), 'info');
           }
         } catch (_) {}
         return true;
@@ -4240,7 +4240,7 @@ function _jfExportJournalPdf(state, trip) {
       if (opened) {
         try {
           if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('Use the print dialog to save as PDF.', 'info');
+            window.globalShowToast(_jft('widget.gearpack.pdfHint', 'Use the print dialog to save as PDF.').replace(/^🖨️\s*/, ''), 'info');
           }
         } catch (_) {}
         return true;
