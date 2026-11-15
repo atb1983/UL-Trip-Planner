@@ -121,8 +121,22 @@ export function buildTrailProgress(input) {
     });
   }
 
+  // A check-in bucket is route-scoped, and a start-only trip's bucket is
+  // literally 'default' with stable ids ('wp-0', 'wp-return'). A new trip with
+  // the same start would therefore inherit LAST trip's records and read as
+  // complete before it began (user report: a just-started origin-only round trip
+  // showed "Route complete · Every waypoint is checked in"). `since` is this
+  // trip's start; records that predate it belong to the trip that ended, and the
+  // return still has to be checked in before the loop is closed.
+  var since = Number(src.since);
+  if (!isFinite(since) || since <= 0) since = null;
   var arrivals = (Array.isArray(src.checkins) ? src.checkins : [])
     .filter(isArrivalRecord)
+    .filter(function (rec) {
+      if (since == null) return true;
+      var ts = Number(rec && rec.timestamp);
+      return !isFinite(ts) || ts >= since;
+    })
     .slice()
     .sort(_byTimestamp);
 

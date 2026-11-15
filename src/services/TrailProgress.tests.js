@@ -143,6 +143,38 @@ function at(iso) { return new Date(iso).getTime(); }
     assert(p.ok === false && p.reason === 'no-waypoints', 'no route → ok:false');
   });
 
-  console.log('\n' + passed + ' passed, ' + failed + ' failed');
+  // ── A new trip must not inherit the previous trip's check-ins ──────────
+// Start-only trips share the 'default' bucket and the ids 'wp-0'/'wp-return',
+// so a stale pair from the trip that just ended read as a complete loop.
+{
+  const started = Date.parse('2026-11-15T22:02:00Z');
+  const stale = [
+    { wpId: 'wp-0', timestamp: started - 86400000 },
+    { wpId: 'wp-return', timestamp: started - 86400000 + 60000 }
+  ];
+  const fresh = [{ wpId: 'wp-0', timestamp: started + 60000 }];
+  const shape = {
+    waypoints: [{ id: 'wp-0', name: 'ciudad real', lat: 38.9, lon: -3.9 }],
+    returnWpId: 'wp-return',
+    returnName: 'Return to ciudad real'
+  };
+  const inherited = build(Object.assign({}, shape, { checkins: stale, since: started }));
+  assert(inherited.complete === false, 'yesterday\'s records do not close today\'s loop');
+  assert(inherited.percent === 0, 'and they contribute no progress (got ' + inherited.percent + '%)');
+  const once = build(Object.assign({}, shape, {
+    checkins: stale.concat(fresh), since: started
+  }));
+  assert(once.complete === false, 'the start alone is not the return');
+  assert(once.next && once.next.id === 'wp-return', 'the return is still waiting');
+  const closed = build(Object.assign({}, shape, {
+    checkins: stale.concat(fresh, [{ wpId: 'wp-return', timestamp: started + 120000 }]),
+    since: started
+  }));
+  assert(closed.complete === true && closed.percent === 100, 'only an explicit return check-in closes the loop');
+  const legacy = build(Object.assign({}, shape, { checkins: stale.concat(fresh) }));
+  assert(legacy.complete === true, 'without a stated start the old behaviour remains: records are trusted');
+}
+
+console.log('\n' + passed + ' passed, ' + failed + ' failed');
   if (failed) process.exitCode = 1;
 })();
