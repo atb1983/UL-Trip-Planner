@@ -52,6 +52,25 @@
  * `npm run build` run is sufficient to keep them in sync.
  */
 
+function i18nDebugEnabled() {
+  try {
+    if (typeof window !== 'undefined') {
+      if (window.localStorage && window.localStorage.getItem('td_i18n_debug') === '1') return true;
+      if (window.location && /[?&]i18nDebug=1(?:&|$)/.test(String(window.location.search || ''))) return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+const _i18nMissingWarned = (typeof globalThis !== 'undefined') ? (globalThis.__i18nMissingWarned || (globalThis.__i18nMissingWarned = {})) : {};
+function warnMissingI18n(key, locale) {
+  if (!i18nDebugEnabled()) return;
+  const k = String(locale || '') + '|' + String(key || '');
+  if (_i18nMissingWarned[k]) return;
+  _i18nMissingWarned[k] = true;
+  try { console.warn('[i18n] missing translation', { locale: locale, key: key }); } catch (_) {}
+}
+
 /**
  * Look up a key in a flat-key i18n dict with English fallback.
  * Returns the raw key when missing in both locales (i18n walker
@@ -68,6 +87,8 @@ function lookupKey(key, dict, locale) {
   if (localized && localized[key] != null) return localized[key];
   const fallback = (dict && dict.en) || null;
   if (fallback && fallback[key] != null) return fallback[key];
+  warnMissingI18n(key, locale);
+  if (i18nDebugEnabled() && key) return '⟦' + key + '⟧';
   return key;
 }
 
@@ -198,28 +219,35 @@ export function tdGetLocale() {
  */
 export function resolveText(key, fallback, vars) {
   let out = (fallback != null) ? fallback : key;
+  let resolved = false;
   try {
     if (typeof window !== 'undefined') {
-      let resolved = false;
       if (typeof window.globalT === 'function') {
         const viaGlobal = window.globalT(key);
-        if (typeof viaGlobal === 'string' && viaGlobal && viaGlobal !== key) {
-          out = viaGlobal;
-          resolved = true;
+        if (typeof viaGlobal === 'string' && viaGlobal) {
+          // In debug mode globalT may return a visible missing-key marker.
+          if (viaGlobal !== key || i18nDebugEnabled()) {
+            out = viaGlobal;
+            resolved = viaGlobal !== key || (i18nDebugEnabled() && String(viaGlobal).indexOf('⟦') === 0);
+          }
         }
       }
       if (!resolved) {
         const entry = window.i18nDict && window.i18nDict[key];
         if (entry && typeof entry === 'object') {
           const localized = entry[tdGetLocale()];
-          if (typeof localized === 'string' && localized) out = localized;
-          else if (typeof entry.en === 'string' && entry.en) out = entry.en;
+          if (typeof localized === 'string' && localized) { out = localized; resolved = true; }
+          else if (typeof entry.en === 'string' && entry.en) { out = entry.en; resolved = true; }
         } else if (typeof entry === 'string' && entry) {
-          out = entry;
+          out = entry; resolved = true;
         }
       }
     }
   } catch (_) { /* fall back to the English literal */ }
+  if (!resolved && i18nDebugEnabled() && key) {
+    warnMissingI18n(key, tdGetLocale());
+    out = '⟦' + key + '⟧';
+  }
   if (vars && typeof out === 'string') {
     for (const vk in vars) {
       if (Object.prototype.hasOwnProperty.call(vars, vk)) {
