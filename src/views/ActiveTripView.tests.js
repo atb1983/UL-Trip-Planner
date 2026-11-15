@@ -186,6 +186,10 @@ function makeDefaultSandboxWindow() {
     localStorage: ls,
     __lsStore: lsStore,
     __atListenerRegistered: false,
+    // The shell installs globalT; it returns the KEY when the dict has
+    // no entry. Groups that do not stub i18n still need that seam — 18
+    // of them used to throw here instead of testing the view.
+    globalT: function (k) { return k; },
     globalShellMode: null,
     globalRightInspector: null,
     // D17 (audit PR-SEP-11): `window.globalShowPanel` is installed by the
