@@ -207,6 +207,19 @@ globalThis.tdRefreshSectionPeeks = function tdRefreshSectionPeeks(canvasEl, stat
     if (state.roundTrip) whereParts.push(tdResolveBadgeText('designer.where.shape.peekRoundTrip', '↺ return'));
   } else {
     if (state.origin) whereParts.push(tdFormatLocation(state.originName || state.origin));
+    // The stops sit BETWEEN the two ends they were added between. Printing only
+    // start ➔ end claimed a route this trip does not have — the Where pills and
+    // the Conditions card both show the stop, while the header denied it (user
+    // report 2026-11: the Where peek read "ciudad real, es ➔ madrid" over a trip
+    // that is ciudad real → pozuelo de calatrava → madrid). Travel order, the
+    // same one the pills chain uses; `.td-sec-peek` ellipsizes an over-long
+    // chain at 260px, so the header never grows to hold it.
+    if (state.destinations && state.destinations.length) {
+      for (var _wpPeek = 0; _wpPeek < state.destinations.length; _wpPeek++) {
+        var _wpName = state.destinations[_wpPeek];
+        if (_wpName) whereParts.push('➔ ' + tdFormatLocation(_wpName));
+      }
+    }
     if (state.destination) {
       whereParts.push('➔ ' + tdFormatLocation(state.destination));
       if (state.roundTrip) whereParts.push('↺');
