@@ -17666,11 +17666,17 @@ function globalDeployMission(opts) {
     atSaveConfirmState();
   }
   var _deployActive = function () {
+    var _allGreenStart = false;
+    try {
+      var _cs = tdTripConfirmState || atLoadConfirmState();
+      _allGreenStart = !!(atWeatherStepSatisfied(_cs) && !atHazardsNeedAcknowledgement(_cs) && !atGearPackCautionText());
+    } catch (_) { _allGreenStart = false; }
     tdTripConfirmState.tripState = 'active';
     atSaveConfirmState();
-    // The trip's FIRST big moment: fanfare + confetti. Fired here (not at the
-    // button) because every START path runs through this one function.
-    atPlaySound('fanfare');
+    // The trip's FIRST big moment. "All green" starts get a distinct success
+    // sound; other starts keep the fanfare. Fired here (not at the button)
+    // because every START path runs through this one function.
+    atPlaySound(_allGreenStart ? 'success' : 'fanfare');
     atCelebrateTrip();
     try {
       var deployStamp = String(Date.now());
