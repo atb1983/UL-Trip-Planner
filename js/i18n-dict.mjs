@@ -7726,6 +7726,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // ActiveTripView pending-upload pill (offline-app proposal §3.2)
     'at.outbox.pending': 'Pending upload',
     'designer.action.nextStepsHint': 'Next: check weather & forecast',
+    'designer.sticky.overnight': 'Overnight trip — sleep & shelter gear will be added.',
+    'designer.sticky.pet': 'Pet companion aboard — their gear will be added too.',
     'designer.action.updateAndContinue': 'Update and continue',
     // Trip Designer side-panel disclosure: the collapse button's accessible
     // name + tooltip, the expand tab's, and the expand tab's visible label.
@@ -17984,6 +17986,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // ActiveTripView pending-upload pill (offline-app proposal §3.2)
     'at.outbox.pending': 'Pendiente de subir',
     'designer.action.nextStepsHint': 'Siguiente: revisa clima y pronóstico',
+    'designer.sticky.overnight': 'Viaje con pernocta — añadiremos equipo de descanso y refugio.',
+    'designer.sticky.pet': 'Mascota a bordo — añadiremos también su equipo.',
     'designer.action.updateAndContinue': 'Actualizar y continuar',
     // Trip Designer side-panel disclosure (par de claves designer.side.*)
     'designer.side.collapse': 'Contraer barra lateral',
