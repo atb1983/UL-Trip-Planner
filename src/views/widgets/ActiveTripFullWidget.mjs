@@ -1067,6 +1067,8 @@ function _injectActiveTripStyles() {
 
     // Launch CTA Footer
     '.atf-footer { padding:14px 16px; background:rgba(15, 23, 42, 0.95); border-top:1px solid rgba(255, 255, 255, 0.08); display:flex; flex-direction:column; gap:8px; backdrop-filter:blur(16px); }' +
+    '.atf-offline-ready { font-size:11px; color:#94a3b8; text-align:center; padding-top:2px; }' +
+    '.atf-offline-ready::before { content:\'\u2713 \'; color:#10b981; font-weight:700; }' +
     // User request: #atf-launch-btn matches #at-deploy-btn chrome.
     // Pre-deploy = amber gradient (same as .btn-step-action.amber).
     // Active state (LOG MY TRIP / FINISH) = emerald.
@@ -1122,6 +1124,12 @@ function _injectActiveTripStyles() {
     '.atf-status-sub { font-size:10.5px; color:var(--text-secondary, #94a3b8); font-weight:600; min-width:0; white-space:nowrap; }' +
     '.atf-status-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }' +
     '.atf-status-window { margin-left:auto; display:flex; flex-direction:column; align-items:flex-end; gap:4px; min-width:138px; max-width:208px; }' +
+    // Active trips: the status facts live in a strip inside the Trip Dialer
+    // companion host (see statusCardHtml), so this row is a band, not a card.
+    '.atf-status-strip { display:flex; flex-direction:column; gap:8px; }' +
+    '.atf-status-strip .atf-status-window { margin-left:0; align-items:stretch; max-width:none; }' +
+    '.atf-status-hero--strip { flex-wrap:wrap; gap:8px 12px; }' +
+    '.atf-status-doors { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }' +
     '.atf-status-ret { font-size:10.5px; font-weight:700; color:var(--text-secondary, #94a3b8); white-space:nowrap; }' +
     '.atf-status-ret b { color:#fff; font-family:var(--font-mono, monospace); font-weight:800; }' +
     '.atf-status-bar { width:100%; height:6px; border-radius:99px; background:rgba(255,255,255,0.10); overflow:hidden; }' +
@@ -3566,8 +3574,14 @@ function mountActiveTripFull(slotEl, props) {
   // distance-covered progress line only.
   if (routeDist == null && draft && draft.distance != null && draft.distance !== '') {
     var _draftKm = (typeof draft.distance === 'number') ? draft.distance : parseFloat(draft.distance);
-    if (isFinite(_draftKm)) routeDist = _draftKm;
+    if (isFinite(_draftKm) && _draftKm > 0) routeDist = _draftKm;
   }
+  // A zero is not a measurement. A route record (or the designer's free-text
+  // distance field) can hold 0 while the chain still has real coordinates, and
+  // a 0 total made EVERY leg read "0,0 km" — the bug that shipped in the route
+  // tab (user report 2026-11). Unknown is null, never 0: the haversine legs
+  // below then measure the chain, and "to go" states a real figure.
+  if (routeDist != null && !(routeDist > 0)) routeDist = null;
   // No route from the library — but a trip with a start and a destination HAS
   // stops: its own WHERE chain (start → stops → destination). This pane used to
   // read ONLY the saved route, so a hand-built trip — or one whose route was
@@ -3702,14 +3716,32 @@ function mountActiveTripFull(slotEl, props) {
   for (var _ci = 0; _ci < _wpCheckins.length; _ci++) {
     if (_wpCheckins[_ci] && _wpCheckins[_ci].wpId) _checkedIds[_wpCheckins[_ci].wpId] = true;
   }
-  var _checkedCount = Object.keys(_checkedIds).length;
+  // ONE stop is ONE check-in. A stored record can carry any of the three id
+  // forms a surface has used for the same stop (`<routeKey>-<i>`, `wp-<i>`, or
+  // the waypoint's own id), so counting RECORDS counted a stop twice — the
+  // route tab read "2/3 stops" with a single ✓ in its timeline (user report
+  // 2026-11). Resolve every stop against all three forms and count STOPS.
   var _totalWps = routeWps.length;
+  var _stopChecked = [];
+  var _checkedCount = 0;
+  for (var _csi = 0; _csi < _totalWps; _csi++) {
+    var _csKey = (_routeKey ? _routeKey + '-' : '') + _csi;
+    var _csCanon = 'wp-' + _csi;
+    try {
+      if (typeof window !== 'undefined' && window.WaypointCheckins
+          && typeof window.WaypointCheckins.waypointId === 'function') {
+        _csCanon = String(window.WaypointCheckins.waypointId(routeWps[_csi], _csi));
+      }
+    } catch (_) { /* canonical id is a nicety; the two legacy forms still count */ }
+    var _csDone = !!(_checkedIds[_csKey] || _checkedIds['wp-' + _csi] || _checkedIds[_csCanon]);
+    _stopChecked.push(_csDone);
+    if (_csDone) _checkedCount++;
+  }
   var _progressPct = _totalWps > 0 ? Math.round((_checkedCount / _totalWps) * 100) : 0;
   // Find current (first unchecked) waypoint index
   var _currentWpIdx = -1;
   for (var _wi = 0; _wi < _totalWps; _wi++) {
-    var _wpId = (_routeKey ? _routeKey + '-' : '') + _wi;
-    if (!_checkedIds[_wpId] && !_checkedIds['wp-' + _wi]) {
+    if (!_stopChecked[_wi]) {
       _currentWpIdx = _wi;
       break;
     }
@@ -3767,9 +3799,12 @@ function mountActiveTripFull(slotEl, props) {
   var _progressIsEstimate = false;
   var _lastCheckedIdx = -1;
   if (_checkedCount > 0 && _totalWps > 0) {
-    // Last checked waypoint in route order (sequential progress assumption).
-    _lastCheckedIdx = Math.min(_checkedCount - 1, _totalWps - 1);
-    if (_legDistances[_lastCheckedIdx] != null) _tripDoneKm = _legDistances[_lastCheckedIdx];
+    // Last checked waypoint in route order — the furthest CONFIRMED point. The
+    // old count-1 guess was only right while check-ins arrived in order.
+    for (var _lci = _totalWps - 1; _lci >= 0; _lci--) {
+      if (_stopChecked[_lci]) { _lastCheckedIdx = _lci; break; }
+    }
+    if (_lastCheckedIdx >= 0 && _legDistances[_lastCheckedIdx] != null) _tripDoneKm = _legDistances[_lastCheckedIdx];
   }
   _progressKmEst = _tripDoneKm;
   // In-transit estimate for active trips: last checked -> next unchecked.
@@ -3818,6 +3853,26 @@ function mountActiveTripFull(slotEl, props) {
         _progressKmEst = _anchorKm + (_targetKm - _anchorKm) * _fracTime;
         _progressIsEstimate = true;
       }
+    }
+  }
+  // Nothing checked in yet — the trip is still moving (or about to), so measure
+  // it by the CLOCK rather than by how many stops exist (user request: progress
+  // "depending on the duration of the route, not just if I have 2 locations").
+  // Anchored on the real deploy stamp, else the planned start; the route's own
+  // duration bounds it, else its distance at a walking pace. Capped below 100:
+  // only checking in at the destination claims an arrival.
+  if (state === 'active' && _progressKmEst == null && routeDist != null && routeDist > 0) {
+    var _liveStartMs = 0;
+    try { _liveStartMs = Number(window.localStorage && window.localStorage.getItem('mission_deployed_at')) || 0; } catch (_) { _liveStartMs = 0; }
+    if (!_liveStartMs && draft && draft.startDate) {
+      try { var _liveStart = new Date(draft.startDate); if (!isNaN(_liveStart.getTime())) _liveStartMs = _liveStart.getTime(); } catch (_) {}
+    }
+    var _liveDurSec = (route && typeof route.duration === 'number' && isFinite(route.duration) && route.duration > 0) ? route.duration : 0;
+    if (!_liveDurSec) _liveDurSec = (routeDist / 4.5) * 3600;
+    if (_liveStartMs && _liveDurSec > 0) {
+      var _liveFrac = Math.max(0, Math.min(0.99, (Date.now() - _liveStartMs) / (_liveDurSec * 1000)));
+      _progressKmEst = routeDist * _liveFrac;
+      _progressIsEstimate = true;
     }
   }
   if (_progressKmEst == null && _tripDoneKm != null) _progressKmEst = _tripDoneKm;
@@ -4025,8 +4080,35 @@ function mountActiveTripFull(slotEl, props) {
       + ' ' + _esc(_t('widget.activeTrip.status.openMap', 'Open full map'))
       + '</button>'
     : '';
-  var statusCardHtml =
-    '<div class="atf-card" data-atf-card="status" style="--atf-acc:#10b981;">' +
+  // ACTIVE trips render NO Trip Status card: the Trip Dialer companion right
+  // below states the trail clock, the route position and the next stop, so the
+  // two cards said the same three things (user report 2026-11: "in active trip
+  // mode, both are showing quite the same"). What this panel alone owns — the
+  // planned return, the elapsed share of the trip window, the chips and the
+  // doors out — renders as a STRIP inside that same companion host, not as a
+  // second card. Pre-deploy and complete keep the full card (countdown, chips,
+  // Open map).
+  var activeStatusHtml = (state === 'active')
+    ? '<div class="atf-status-strip">' +
+        // The live clock and its phase line keep their ids: the ticker in this
+        // widget rewrites them every second, and a merged status surface still
+        // owes the user the running mission clock.
+        '<div class="atf-status-hero atf-status-hero--strip">' +
+          '<div class="atf-status-big" id="atf-status-big">' + _esc(statusBig) + '</div>' +
+          (statusSub ? '<div class="atf-status-sub" id="atf-status-sub">' + _esc(statusSub) + '</div>' : '') +
+        '</div>' +
+        statusWindowHtml +
+        (statusChipsHtml ? '<div class="atf-status-chips" id="atf-status-chips">' + statusChipsHtml + '</div>' : '') +
+        statusMembersHtml +
+        '<div class="atf-status-doors">' +
+          (tabRouteOn ? '<button type="button" class="atf-status-next-link" data-jump-tab="route">' + _esc(_t('widget.activeTrip.status.allStops', 'All Stops')) + ' →</button>' : '') +
+          statusMapBtnHtml +
+        '</div>' +
+      '</div>'
+    : '';
+  var statusCardHtml = (state === 'active')
+    ? ''
+    : '<div class="atf-card" data-atf-card="status" style="--atf-acc:#10b981;">' +
       '<div class="atf-card-head">' +
         '<span class="atf-card-title"><span class="atf-chip">🧭</span> ' + _t('widget.activeTrip.status.title', 'Trip Status') + '</span>' +
         // Canonical ▾/▸ collapse toggle (same control + contract as the
@@ -4367,32 +4449,27 @@ function mountActiveTripFull(slotEl, props) {
   }
 
   function _atfOfflineReadinessHtml() {
-    // Hidden in Active Trip full widget: the same Offline & freshness card is
-    // already present in the Active Trip canvas/sidebar context, so rendering
-    // it here duplicates the UI (TODO #232 / active trip duplicate).
+    // Offline & freshness card is not shown in Active Trip; the footer shows a
+    // simple "Ready offline" line instead when offline support is enabled.
     return '';
+  }
+
+  function _atfOfflineReadyFooterHtml() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed()) {
+        return '';
+      }
+    } catch (_) { /* show by default if check unavailable */ }
+    var label = _t('designer.offline.verdict.ready', 'Ready offline');
+    return '<div class="atf-offline-ready" data-i18n="designer.offline.verdict.ready">' + _esc(label) + '</div>';
   }
 
   function _atfHydrateOfflineCard(rootEl) {
     try {
       if (!rootEl || typeof rootEl.querySelector !== 'function') return;
       var card = rootEl.querySelector('#td-canvas-offline');
-      if (!card) return;
-      if (typeof window !== 'undefined' && typeof window.tdWireOfflineReadiness === 'function') {
-        try { window.tdWireOfflineReadiness(rootEl); } catch (_) { /* best-effort */ }
-      }
-      if (typeof window !== 'undefined' && typeof window.tdRestoreOfflineCardState === 'function') {
-        try { window.tdRestoreOfflineCardState(rootEl); } catch (_) { /* best-effort */ }
-      }
-      var done = false;
-      try { done = !!card.getAttribute && card.getAttribute('data-at-offline-read') === '1'; } catch (_) { done = false; }
-      if (!done) {
-        try { if (card.setAttribute) card.setAttribute('data-at-offline-read', '1'); } catch (_) {}
-      }
-      if (typeof window !== 'undefined' && typeof window.tdRefreshOfflineReadiness === 'function') {
-        try { window.tdRefreshOfflineReadiness(rootEl); } catch (_) { /* best-effort */ }
-      }
-    } catch (_) { /* the card never breaks the view */ }
+      if (card) card.hidden = true;
+    } catch (_) { /* never break the view */ }
   }
 
   // Compact card mode (Focus-grid slot on the depart/start step, user
@@ -4433,6 +4510,7 @@ function mountActiveTripFull(slotEl, props) {
           (state === 'active' ? '' : '<button type="button" class="atf-launch-btn' + (launchReview ? ' atf-launch-btn--review' : '') + '"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
             (launchReview ? '⚠️ ' + _esc(_t('at.footer.startTripShort', 'START TRIP')) : '🚀 ' + _esc(_t('at.footer.startTripShort', 'START TRIP'))) +
           '</button>') +
+          _atfOfflineReadyFooterHtml() +
         '</div>' +
       '</div>';
     slotEl.innerHTML = compactHtml;
@@ -4527,7 +4605,7 @@ function mountActiveTripFull(slotEl, props) {
           // pane's SUMMARY, so it sits ABOVE the Conditions card below rather
           // than after it (user request): "what's holding me back" belongs
           // before the readings it is holding you back from.
-          (companionCardHtml ? '<div class="atf-companion-host">' + companionCardHtml + '</div>' : '') +
+          ((companionCardHtml || activeStatusHtml) ? '<div class="atf-companion-host">' + activeStatusHtml + companionCardHtml + '</div>' : '') +
 
           // Conditions card lives in a dedicated slot so a late weather
           // fill (e.g. after an app restart, when the bridge kicks its
@@ -4731,19 +4809,46 @@ function mountActiveTripFull(slotEl, props) {
                 ? (_rtDeparted
                   ? _t('widget.activeTrip.route.departedReturnPending', 'Departed · return pending')
                   : _t('widget.activeTrip.route.departureCheckinPending', 'Departure check-in pending'))
-                : _t('widget.activeTrip.route.stopsCount', '{done}/{total} stops').replace('{done}', String(_checkedCount)).replace('{total}', String(_totalWps));
+                : _t('widget.activeTrip.route.stopsCount', '{done}/{total} stops').replace('{done}', String(_checkedCount)).replace('{total}', String(_totalWps))
+                  // The label and the bar are ONE fact. "2/3 stops" beside a 67%
+                  // bar contradicted itself whenever the two measures disagreed;
+                  // the measured share is appended where it exists, so the
+                  // number in the label and the width of the bar cannot diverge.
+                  + (routeDist != null && routeDist > 0 ? ' · ' + _rtPct + '%' : '');
+              // Total gain / loss for the whole route — stated once, in the
+              // progress card, and only from a real measurement: the route's own
+              // ascent/descent, else the elevation samples the profile seam
+              // already extracts for this same route. No profile, no line.
+              var _rtGain = null, _rtLoss = null;
+              try {
+                if (route && typeof route.ascent === 'number' && isFinite(route.ascent)) _rtGain = route.ascent;
+                if (route && typeof route.descent === 'number' && isFinite(route.descent)) _rtLoss = route.descent;
+                if (_rtGain == null && _rtLoss == null && typeof window !== 'undefined' && window.ElevationProfile
+                    && typeof window.ElevationProfile.extractPoints === 'function') {
+                  var _eProfPts = window.ElevationProfile.extractPoints(route);
+                  if (_eProfPts && _eProfPts.length > 1) {
+                    var _eGain = 0, _eLoss = 0;
+                    for (var _epi = 1; _epi < _eProfPts.length; _epi++) {
+                      var _ePrev = _eProfPts[_epi - 1] && _eProfPts[_epi - 1].elev;
+                      var _eNow = _eProfPts[_epi] && _eProfPts[_epi].elev;
+                      if (typeof _ePrev !== 'number' || typeof _eNow !== 'number') continue;
+                      var _eDelta = _eNow - _ePrev;
+                      if (_eDelta > 0) _eGain += _eDelta; else _eLoss -= _eDelta;
+                    }
+                    if (_eGain > 0 || _eLoss > 0) { _rtGain = Math.round(_eGain); _rtLoss = Math.round(_eLoss); }
+                  }
+                }
+              } catch (_) { _rtGain = null; _rtLoss = null; }
               var _planRows = '';
               if (_isRound && routeWps[0]) {
                 _planRows = '<div style="margin-top:8px; display:flex; flex-direction:column; gap:6px;">' +
                   '<div style="display:flex; align-items:flex-start; gap:8px;"><span aria-hidden="true">🚩</span><div style="min-width:0;"><div style="font-size:10px; font-weight:700; color:#e2e8f0;">' + _esc(_t('widget.activeTrip.route.plannedStart', 'Planned start / check-in')) + '</div><div style="font-size:10.5px; color:#fff; font-weight:700;">' + _esc(routeWps[0].name) + '</div>' + (_plannedStartLbl ? '<div style="font-size:9.5px; color:#94a3b8;">' + _esc(_plannedStartLbl) + '</div>' : '') + (_rtDeparted ? '<div style="font-size:9.5px; color:#10b981; font-weight:700;">✓ ' + _esc(_t('widget.activeTrip.route.checkedInDeparted', 'Checked in · departed')) + '</div>' : '') + '</div></div>' +
                   '<div style="display:flex; align-items:flex-start; gap:8px;"><span aria-hidden="true">🏁</span><div style="min-width:0;"><div style="font-size:10px; font-weight:700; color:#e2e8f0;">' + _esc(_t('widget.activeTrip.route.plannedReturn', 'Planned return')) + '</div><div style="font-size:10.5px; color:#fff; font-weight:700;">' + _esc(_t('widget.activeTrip.status.returnTo', 'Return to')) + ' ' + _esc(routeWps[0].name) + '</div>' + (_plannedReturnLbl ? '<div style="font-size:9.5px; color:#94a3b8;">' + _esc(_plannedReturnLbl) + '</div>' : '') + '</div></div>' +
                 '</div>';
-              } else if (_plannedStartLbl || _plannedReturnLbl) {
-                _planRows = '<div style="margin-top:8px; display:flex; flex-wrap:wrap; gap:10px; font-size:9.5px; color:#94a3b8;">' +
-                  (_plannedStartLbl ? '<span>🕒 ' + _esc(_t('widget.activeTrip.route.plannedStartShort', 'Start')) + ': <b style="color:#e2e8f0;">' + _esc(_plannedStartLbl) + '</b></span>' : '') +
-                  (_plannedReturnLbl ? '<span>🏁 ' + _esc(_t('widget.activeTrip.route.plannedReturnShort', 'Return')) + ': <b style="color:#e2e8f0;">' + _esc(_plannedReturnLbl) + '</b></span>' : '') +
-                '</div>';
               }
+              // (A one-way trip used to restate its start and return here, and
+              // the timeline below states both on the rows where they belong.
+              // Removed: one fact, one place.)
               var _nextCard = '';
               if (_currentWpIdx >= 0 && _currentWpIdx < _totalWps) {
                 var _nwp = routeWps[_currentWpIdx];
@@ -4833,7 +4938,8 @@ function mountActiveTripFull(slotEl, props) {
                 '<div style="height:6px; background:rgba(255,255,255,0.08); border-radius:99px; overflow:hidden;">' +
                   '<div style="height:100%; width:' + _rtPct + '%; background:linear-gradient(90deg,#06b6d4,#10b981); border-radius:99px; transition:width 0.3s ease;"></div>' +
                 '</div>' +
-                ((_progressKmEst != null && _progressKmEst > 0) ? '<div style="font-size:9.5px; color:#94a3b8; margin-top:6px;">' + (_progressIsEstimate ? '~ ' : '') + _fmtKm(_progressKmEst) + ' done</div>' : '') +
+                ((_progressKmEst != null && _progressKmEst > 0) ? '<div style="font-size:9.5px; color:#94a3b8; margin-top:6px;">' + (_progressIsEstimate ? '~ ' : '') + _fmtKm(_progressKmEst) + ' done' + (routeDist != null && routeDist > 0 ? ' · ' + _fmtKm(Math.max(0, routeDist - _progressKmEst)) + ' ' + _esc(_t('widget.activeTrip.route.toGo', 'to go')) : '') + '</div>' : '') +
+                ((_rtGain != null || _rtLoss != null) ? '<div style="font-size:9.5px; color:#94a3b8; margin-top:4px;">' + _esc(_t('widget.activeTrip.route.elevTotals', '↗ {gain} gain · ↘ {loss} loss', { gain: _fmtElev(_rtGain || 0), loss: _fmtElev(_rtLoss || 0) })) + '</div>' : '') +
                 _planRows +
               '</div>' + _nextCard;
             })() +
@@ -5035,9 +5141,11 @@ function mountActiveTripFull(slotEl, props) {
                     var _lineColor = _isDone ? '#10b981' : 'rgba(255,255,255,0.08)';
                     var _ico = _isFirst ? '🚩' : (_isLastT ? '🏁' : '📍');
                     var _dist = '';
-                    if (_legDistances[_ti] != null) {
-                      if (_ti === 0) _dist = _fmtKm(0);
-                      else if (_legDistances[_ti - 1] != null) _dist = _fmtKm(Math.max(0, _legDistances[_ti] - _legDistances[_ti - 1]));
+                    // The start row carries "Start: <time>", not "0,0 km":
+                    // zero kilometres travelled before you set off is not a leg,
+                    // and printing it made the first stop look unmeasured.
+                    if (_ti > 0 && _legDistances[_ti] != null) {
+                      if (_legDistances[_ti - 1] != null) _dist = _fmtKm(Math.max(0, _legDistances[_ti] - _legDistances[_ti - 1]));
                       else _dist = _fmtKm(_legDistances[_ti]);
                     }
                     var _metaParts = [];
@@ -5110,6 +5218,43 @@ function mountActiveTripFull(slotEl, props) {
                 // Every stop is checked in (no current stop): the pause still
                 // happened, so it closes the timeline rather than vanishing.
                 if (_brk && !_brkPlaced) _tml += _brkRow(false);
+                // COMPLETED breaks are part of the itinerary too (user request:
+                // "include when the user takes breaks"). They are closed
+                // records, so each states its own window and length — a pause
+                // the user logged should not vanish the moment it ends.
+                var _pastBreaks = [];
+                try {
+                  if (state === 'active' && typeof window !== 'undefined' && window.localStorage
+                      && window.WaypointCheckins && typeof window.WaypointCheckins.loadBreaks === 'function') {
+                    _pastBreaks = (window.WaypointCheckins.loadBreaks(window.localStorage, _routeKey) || [])
+                      .filter(function (b) { return b && typeof b.startedAt === 'number' && typeof b.endedAt === 'number'; });
+                  }
+                } catch (_) { _pastBreaks = []; }
+                for (var _pbi = 0; _pbi < _pastBreaks.length; _pbi++) {
+                  var _pb = _pastBreaks[_pbi];
+                  var _pbMins = Math.max(0, Math.round((_pb.endedAt - _pb.startedAt) / 60000));
+                  var _pbFrom = '';
+                  var _pbTo = '';
+                  try {
+                    _pbFrom = new Date(_pb.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    _pbTo = new Date(_pb.endedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                  } catch (_) { _pbFrom = ''; _pbTo = ''; }
+                  var _pbMeta = (_pbFrom && _pbTo)
+                    ? (_pbFrom + ' → ' + _pbTo + ' · ' + _pbMins + ' min')
+                    : (_pbMins + ' min');
+                  _tml += '<div style="display:flex; align-items:stretch; gap:10px;">' +
+                    '<div style="display:flex; flex-direction:column; align-items:center; width:16px; flex-shrink:0;">' +
+                      '<div style="width:8px; height:8px; border-radius:50%; background:rgba(251,191,36,0.55); border:2px solid rgba(251,191,36,0.3); flex-shrink:0; margin-top:4px;"></div>' +
+                    '</div>' +
+                    '<div style="padding-bottom:8px; min-width:0;">' +
+                      '<div style="display:flex; align-items:center; gap:5px;">' +
+                        '<span style="font-size:10px;" aria-hidden="true">\u2615</span>' +
+                        '<span style="font-size:10.5px; font-weight:600; color:#e2e8f0;">' + _esc(_t('widget.activeTrip.route.breaks', 'Breaks')) + '</span>' +
+                      '</div>' +
+                      '<div style="font-size:9px; color:#64748b; margin-top:1px;">' + _esc(_pbMeta) + '</div>' +
+                    '</div>' +
+                  '</div>';
+                }
                 return _tml;
               })() +
             '</div>'
@@ -5160,6 +5305,7 @@ function mountActiveTripFull(slotEl, props) {
           '<span>' + (launchReview ? '⚠️' : '🚀') + '</span>' +
           '<span>' + _esc(_t('at.footer.startTrip', 'START TRIP · LAUNCH TIMER')) + '</span>' +
         '</button>') +
+        _atfOfflineReadyFooterHtml() +
         '</div>' +
         '</div>';
       })()

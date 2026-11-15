@@ -7791,8 +7791,10 @@ function atAllMovableSlots() {
    answer the card last wrote. This is the ONE place the step decides both, and
    it runs from atApplyStepWidgetLayout (mount, step switch, finish hand-off),
    so the two cards can never disagree about the step.
-   Off-step, each card falls back to its OWN gate: the map plugin for the
-   preview, `isOfflineSupportAllowed` for the readiness card. */
+   Off-step, the map preview falls back to its own gate (the map plugin).
+   The Offline & freshness card is intentionally not shown in Active Trip —
+   a simple "Ready offline" line is rendered in the Active Trip footer when
+   offline support is enabled. */
 function atSyncSummaryStepAsideCards(canvas, step) {
   if (!canvas || typeof canvas.querySelector !== 'function') return;
   var summary = atResolveActiveStep(step) === 'summary';
@@ -7800,26 +7802,8 @@ function atSyncSummaryStepAsideCards(canvas, step) {
   if (mapCard) mapCard.hidden = summary || !atMapPluginEnabled();
   var offCard = canvas.querySelector('#td-canvas-offline');
   if (offCard) {
-    var allowed = true;
-    try {
-      if (typeof window !== 'undefined' && typeof window.isOfflineSupportAllowed === 'function') {
-        allowed = !!window.isOfflineSupportAllowed();
-      }
-    } catch (_) { allowed = true; }
-    // The template ships this card `hidden` and its own renderer unhides it, so
-    // a non-summary pass must not reveal a card nobody hydrated yet. The marker
-    // says "this hide is the step's", and the step only takes it back on the
-    // card it hid — the same undo-only-what-you-did contract the build writes
-    // into shared trees.
-    var ours = false;
-    try { ours = offCard.getAttribute && offCard.getAttribute('data-at-summary-hidden') === '1'; } catch (_) { ours = false; }
-    if (summary) {
-      offCard.hidden = true;
-      try { if (offCard.setAttribute) offCard.setAttribute('data-at-summary-hidden', '1'); } catch (_) {}
-    } else if (ours) {
-      offCard.hidden = !allowed;
-      try { if (offCard.removeAttribute) offCard.removeAttribute('data-at-summary-hidden'); } catch (_) {}
-    }
+    offCard.hidden = true;
+    try { if (offCard.setAttribute) offCard.setAttribute('data-at-summary-hidden', '1'); } catch (_) {}
   }
 }
 
@@ -16597,47 +16581,15 @@ function atOpenCanvasMapReadOnly(canvas, fallback, inlineRoute) {
   return false;
 }
 
-// Mount the Designer's Offline & freshness card on the ACTIVE TRIP canvas.
-// Reuse, not a port: the template and every seam belong to offline.mjs, and
-// the id-scoped helpers take the canvas to search, so the same card (and the
-// same persisted collapse state) serves both hosts. Idempotent — wiring is
-// guarded per element inside offline.mjs, and the cache read runs once per
-// canvas instance rather than on every UI update.
+// Offline & freshness card is not shown in Active Trip (replaced by a simple
+// "Ready offline" line in the Active Trip footer when offline support is enabled).
+// Keep the canvas hook as a no-op hide so any existing markup never surfaces.
 function atHydrateOfflineCard(canvas) {
   try {
     if (!canvas || typeof canvas.querySelector !== 'function') return;
     var card = canvas.querySelector('#td-canvas-offline');
-    if (!card) return;
-    // The finished trip's step hides this card (atSyncSummaryStepAsideCards) —
-    // hydrating it here would re-show it, because tdRenderOfflineReadiness
-    // unhides the card it owns.
-    if (atResolveActiveStep() === 'summary') { card.hidden = true; return; }
-    // Publish the trip THIS host renders: the Designer's global state is never
-    // hydrated in an Active Trip (its view is not mounted there), so the card's
-    // seams measured an empty trip and answered "No trip set" over a started
-    // trip (user report 2026-11-13). The lenient draft read is the same one
-    // every other AT surface uses; clearing it when the trip is gone keeps a
-    // stale trip from being measured here.
-    try {
-      var atOfflineDraft = atReadRawTripDraft();
-      if (atOfflineDraft && typeof atOfflineDraft === 'object') canvas.__tdTripState = atOfflineDraft;
-      else if (canvas.__tdTripState) delete canvas.__tdTripState;
-    } catch (_) { /* the card falls back to the Designer state */ }
-    if (typeof window !== 'undefined' && typeof window.tdWireOfflineReadiness === 'function') {
-      try { window.tdWireOfflineReadiness(canvas); } catch (_) { /* best-effort */ }
-    }
-    if (typeof window !== 'undefined' && typeof window.tdRestoreOfflineCardState === 'function') {
-      try { window.tdRestoreOfflineCardState(canvas); } catch (_) { /* best-effort */ }
-    }
-    var done = false;
-    try { done = !!card.getAttribute && card.getAttribute('data-at-offline-read') === '1'; } catch (_) { done = false; }
-    if (!done) {
-      try { if (card.setAttribute) card.setAttribute('data-at-offline-read', '1'); } catch (_) {}
-      if (typeof window !== 'undefined' && typeof window.tdRefreshOfflineReadiness === 'function') {
-        try { window.tdRefreshOfflineReadiness(canvas); } catch (_) { /* best-effort */ }
-      }
-    }
-  } catch (_) { /* the card never breaks the view */ }
+    if (card) card.hidden = true;
+  } catch (_) { /* never break the view */ }
 }
 
 function atRefreshTripMapPreview(canvas) {
