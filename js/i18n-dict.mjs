@@ -9331,6 +9331,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.hint.mealsPending': 'Review your meals & water — {n} serving{s} planned, not confirmed.',
     'at.hint.mealsEmpty': 'Review your meals & water — nothing planned yet.',
     'at.hint.acknowledged': 'Acknowledged {parts} advisories detected on route',
+    'at.hint.done': { en: 'Done', es: 'Hecho' },
     'at.hint.liveRainNow': 'Rain {from}–{to} — now',
     'at.hint.liveRainSoon': 'Rain in {n} h · {from}–{to}',
     'at.hint.liveWindNow': 'Strong gusts {from}–{to} — now',
