@@ -2121,6 +2121,20 @@ function _tripDetailNum(trip, keys) {
     opts = opts || {};
     try {
       var seed = tripDesignerSeed(record);
+      // "Plan similar" starts from a FINISHED trip. Its name, dates and notes
+      // are log facts, not planning inputs: carrying them made the prefill read
+      // as a created trip (the marker contract in js/views/trip-designer/draft.mjs),
+      // and the copied dates scheduled the new trip in last season. Starting a
+      // trip FROM an event still carries all three — that is the flow that owns
+      // them.
+      if (opts.startSimilar) {
+        delete seed.tripName;
+        delete seed.tripNameAuto;
+        delete seed.startDate;
+        delete seed.endDate;
+        delete seed.notes;
+        delete seed.routeId;
+      }
       if (opts.sourcePlannedTripId && !seed.sourcePlannedTripId) seed.sourcePlannedTripId = String(opts.sourcePlannedTripId);
       if (opts.sourceOccurrenceDate && !seed.sourceOccurrenceDate) seed.sourceOccurrenceDate = String(opts.sourceOccurrenceDate);
       // A trip started from a HISTORY/log record has no planned event to point

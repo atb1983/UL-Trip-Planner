@@ -3272,7 +3272,7 @@ function _jfPlanSimilarTrip(trip) {
     }
     return;
   }
-  S.planTripFromRecord(subject, {});
+  S.planTripFromRecord(subject, { startSimilar: true });
 }
 
 // Print-isolated stylesheet for the trip-details summary (Export PDF).
