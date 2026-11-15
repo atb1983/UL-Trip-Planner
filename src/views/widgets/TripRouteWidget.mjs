@@ -34,6 +34,12 @@
 
   'use strict';
 
+  // ONE derivation of shape/percent/terminal state (docs/active-trip-on-trail-
+  // timeline-audit.md §3.4). The widget used to answer "complete?" from its own
+  // list arithmetic, which made a round trip's return checkpoint a second
+  // opinion. buildTrailProgress is pure: check-ins are passed in.
+  import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
+
   var TR_CSS = ''
     // Expanded body — map first, stats strip, pills, footer.
     + '.tr-widget-root{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}'
@@ -330,6 +336,10 @@
     for (var i = 0; i < wps.length; i++) {
       if (passed[_wpId(WC, wps[i], i)]) done++;
     }
+    var progress = null;
+    try {
+      progress = buildTrailProgress({ waypoints: wps, checkins: checkins });
+    } catch (_) { progress = null; }
     return {
       passed: passed,
       times: times,
@@ -337,9 +347,16 @@
       currentIndex: current ? current.index : -1,
       done: done,
       total: wps.length,
-      // Every waypoint checked in. Needs at least one record, otherwise "not
-      // started" is indistinguishable from "finished" (both give no pointer).
-      complete: checkins.length > 0 && !current
+      // Every CHECKPOINT reached, from the shared projection. It knows the
+      // return role is one more checkpoint rather than a second waypoint, so a
+      // round trip is not complete before the return is recorded. The local
+      // pointer rule remains only as the fallback when the projection cannot
+      // build (no check-ins module in a bare mount).
+      complete: progress ? !!progress.complete : (checkins.length > 0 && !current),
+      // Exposed for the mini preview / hosts that want the distance-weighted
+      // answer; never re-derived here.
+      percent: progress ? progress.percent : null,
+      nextId: (progress && progress.next) ? progress.next.wpId : null
     };
   }
 
