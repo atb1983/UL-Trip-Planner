@@ -1121,7 +1121,15 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     // not as a row of identical shapes (user request 2026-11-10).
     // The engine's own badge leads the caption when the place has no theme of
     // its own: an idea chip should read as the idea, not only as a shape.
-    sug.theme = (destPick && destPick.theme) || sug.badge || '';
+    // …but a place TYPE is not a theme: a saved place often carries
+    // `category: 'Location'`, which used to overwrite the idea's own badge on
+    // every chip in the row ("Theme: Location" on all six). Generic type words
+    // are ignored here, so the chip states what the idea is for.
+    var _pickTheme = (destPick && destPick.theme) || '';
+    var _pickThemeGeneric = typeof globalThis.tdPlaceThemeIsGeneric === 'function'
+      ? globalThis.tdPlaceThemeIsGeneric(_pickTheme)
+      : /^(location|place|places|other|my location|ubicación|ubicacion|lugar|lugares|otro|otros)$/i.test(String(_pickTheme).trim());
+    sug.theme = (!_pickThemeGeneric && _pickTheme) ? _pickTheme : (sug.badge || '');
     if (typeof _tdLocalizePresetTemplateText === 'function') {
       var _locTheme = _tdLocalizePresetTemplateText('', sug.theme || '');
       sug.theme = _locTheme.theme || sug.theme;
@@ -1150,7 +1158,7 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     // row names the chip after its theme now), and the generic "Other".
     var themeLc = String(sug.theme || '').trim().toLowerCase();
     var nameLc = String(sug.name || '').trim().toLowerCase();
-    var themeToShow = (sug.theme && themeLc !== 'other' && themeLc !== nameLc) ? sug.theme : '';
+    var themeToShow = (sug.theme && !/^(location|place|places|other|my location|ubicación|ubicacion|lugar|lugares|otro|otros)$/i.test(themeLc) && themeLc !== nameLc) ? sug.theme : '';
     if (sug.dest) {
       sug.desc = (themeToShow ? themeToShow + ' · ' : '') + sug.desc + ' · ' + sug.dest;
     } else if (themeToShow) {
