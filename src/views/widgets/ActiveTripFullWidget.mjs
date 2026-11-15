@@ -2495,7 +2495,7 @@ function _atfDeployOrReview() {
     _seamsOk = false;
     try {
       if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-        window.globalShowToast('⚠️ Deploy prerequisites unavailable — try again.', 'error');
+        window.globalShowToast(_t('widget.activeTrip.deploy.prereqUnavailable', '⚠️ Deploy prerequisites unavailable — try again.'), 'error');
       }
     } catch (_) {}
     return;
@@ -2505,7 +2505,7 @@ function _atfDeployOrReview() {
   } else {
     try {
       if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-        window.globalShowToast('⚠️ Deploy unavailable — try again.', 'error');
+        window.globalShowToast(_t('widget.activeTrip.deploy.unavailable', '⚠️ Deploy unavailable — try again.'), 'error');
       }
     } catch (_) {}
   }
@@ -2580,8 +2580,9 @@ function _atfConditionsCompactHtml(draft, wData, state) {
         needAck = (typeof window !== 'undefined' && typeof window.atHazardsNeedAcknowledgement === 'function' && !!window.atHazardsNeedAcknowledgement());
       } catch (_) { needAck = false; }
       if (advisories.length) {
-        review = '<span class="atf-cc-haz ' + (hasHigh ? 'red' : 'yellow') + '">⚠ ' + advisories.length + (advisories.length > 1 ? ' hazards' : ' hazard') + '</span>';
-        if (needAck) review += '<button type="button" class="atf-cc-review" title="Review serious hazards">Review</button>';
+        var _hazLbl = advisories.length > 1 ? _t('widget.activeTrip.conditions.hazardPlural', 'hazards') : _t('widget.activeTrip.conditions.hazardSingular', 'hazard');
+        review = '<span class="atf-cc-haz ' + (hasHigh ? 'red' : 'yellow') + '">⚠ ' + advisories.length + ' ' + _esc(_hazLbl) + '</span>';
+        if (needAck) review += '<button type="button" class="atf-cc-review" title="' + _esc(_t('widget.activeTrip.conditions.reviewTitle', 'Review serious hazards')) + '">' + _esc(String(_t('widget.activeTrip.conditions.review', 'Review serious hazards')).replace(/^[^\p{L}\p{N}]+/u, '').trim() || 'Review') + '</button>';
       }
     }
     if (temp == null && feel == null && !chips && !review) return '';
@@ -3223,7 +3224,7 @@ var _runSosAction = function () {
   if (!showDialog) {
     if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
       if (contact.name || contact.phone) {
-        window.globalShowToast('🚨 ' + (contact.name || '') + (contact.phone ? ' · ' + contact.phone : ''), 'success');
+        window.globalShowToast(_t('widget.activeTrip.sos.contactToast', '🚨 {contact}').replace('{contact}', (contact.name || '') + (contact.phone ? ' · ' + contact.phone : '')), 'success');
       } else {
         window.globalShowToast(_t('widget.activeTrip.sos.noContactToast', '🚨 No emergency contact set — add one in your profile.'), 'error');
       }
@@ -3524,8 +3525,8 @@ function mountActiveTripFull(slotEl, props) {
   var gearVal = gear.total > 0 ? gear.pct + '% Pkd' : 'Empty';
   var safetyVal = score != null ? score + '/100' : (alertCount > 0 ? alertCount + ' alert' + (alertCount !== 1 ? 's' : '') : '—');
   var prepDone = cs.weatherConfirmed && cs.packedComplete;
-  var prepVal = prepDone ? '✓ Ready' : ((cs.weatherConfirmed ? 1 : 0) + (cs.packedComplete ? 1 : 0) + '/2 confirmed');
-  var goAction = prepDone ? 'All Go ✓' : 'Pre-flight in progress';
+  var prepVal = prepDone ? _t('widget.activeTrip.status.prepReady', '✓ Ready') : _t('widget.activeTrip.status.prepProgress', '{n}/2 confirmed').replace('{n}', String((cs.weatherConfirmed ? 1 : 0) + (cs.packedComplete ? 1 : 0)));
+  var goAction = prepDone ? _t('widget.activeTrip.status.allGo', 'All Go ✓') : _t('widget.activeTrip.status.preflightInProgress', 'Pre-flight in progress');
   // START TRIP launch CTA mirrors the AT canvas deploy button (user
   // request): GREEN (emerald) when there are no warnings — AMBER review
   // tint while BOTH pre-flight confirms are outstanding. Same condition as
@@ -4113,8 +4114,8 @@ function mountActiveTripFull(slotEl, props) {
     missingItemsHtml += '<div class="gp2-row gp2-missing-row">' +
       '<span class="ico">⚠️</span>' +
       '<span class="name">' + _esc(mit.name) + '</span>' +
-      '<span class="badge badge-must">MUST</span>' +
-      '<span class="meta">NOT PACKED</span>' +
+      '<span class="badge badge-must">' + _esc(_t('widget.activeTrip.gear.badgeMust', 'MUST')) + '</span>' +
+      '<span class="meta">' + _esc(_t('widget.activeTrip.gear.notPacked', 'NOT PACKED')) + '</span>' +
     '</div>';
   }
   var packedGroupsHtml = '';
@@ -4283,7 +4284,7 @@ function mountActiveTripFull(slotEl, props) {
       (packComplete ? dwBlock + packStatusQuiet : packStatusBlock + dwBlock) +
       '<div class="gp2-metrics" style="--gp2-cols:' + _gp2MetricCols(activeMetricTiles) + '">' + activeMetricTiles +
       '</div>' +
-      (missingItems.length > 0 ? '<div class="gp2-section missing">Missing — REQUIRED</div>' + missingItemsHtml : '') +
+      (missingItems.length > 0 ? '<div class="gp2-section missing">' + _esc(_t('widget.activeTrip.gear.missingRequired', 'Missing — REQUIRED')) + '</div>' + missingItemsHtml : '') +
       '<div class="gp2-list">' + (packedGroupsHtml || '<div class="gp2-empty">' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.activeTrip.noItemsPackedYet', 'No items packed yet — tap rows below to add them to your pack.')) || 'No items packed yet — tap rows below to add them to your pack.')) + '</div>') + '</div>' +
       '<div class="gp2-actions">' +
         // (No "✓ Pack All" button here: removed at the user's request. The
@@ -4315,11 +4316,11 @@ function mountActiveTripFull(slotEl, props) {
         '<div class="gp2-status-meta"><b>' + gear.packedCount + ' / ' + gear.total + ' items</b> packed for this trip<br>' + _fmtWt(gearTotalWt) + ' pack weight</div>' +
       '</div>' +
       '<div class="gp2-metrics">' +
-        '<div class="gp2-tile"><div class="gp2-tile-lbl">Total</div><div class="gp2-tile-val accent">' + _fmtWt(gearTotalWt) + '</div></div>' +
-        '<div class="gp2-tile"><div class="gp2-tile-lbl">Base</div><div class="gp2-tile-val green">' + _fmtWt(gear.baseG) + '</div></div>' +
-        '<div class="gp2-tile"><div class="gp2-tile-lbl">Worn</div><div class="gp2-tile-val">' + _fmtWt(gear.wornG) + '</div></div>' +
-        '<div class="gp2-tile"><div class="gp2-tile-lbl">Consum.</div><div class="gp2-tile-val purple">' + _fmtWt(gear.consG) + '</div></div>' +
-        (deadG > 0 ? '<div class="gp2-tile"><div class="gp2-tile-lbl">Dead Wt</div><div class="gp2-tile-val red">' + _fmtWt(deadG) + '</div></div>' : '') +
+        '<div class="gp2-tile"><div class="gp2-tile-lbl">' + _esc(_t('widget.activeTrip.gear.tileTotal', 'Total')) + '</div><div class="gp2-tile-val accent">' + _fmtWt(gearTotalWt) + '</div></div>' +
+        '<div class="gp2-tile"><div class="gp2-tile-lbl">' + _esc(_t('widget.activeTrip.gear.tileBase', 'Base')) + '</div><div class="gp2-tile-val green">' + _fmtWt(gear.baseG) + '</div></div>' +
+        '<div class="gp2-tile"><div class="gp2-tile-lbl">' + _esc(_t('widget.activeTrip.gear.tileWorn', 'Worn')) + '</div><div class="gp2-tile-val">' + _fmtWt(gear.wornG) + '</div></div>' +
+        '<div class="gp2-tile"><div class="gp2-tile-lbl">' + _esc(_t('widget.activeTrip.gear.tileConsum', 'Consum.')) + '</div><div class="gp2-tile-val purple">' + _fmtWt(gear.consG) + '</div></div>' +
+        (deadG > 0 ? '<div class="gp2-tile"><div class="gp2-tile-lbl">' + _esc(_t('widget.activeTrip.gear.tileDead', 'Dead Wt')) + '</div><div class="gp2-tile-val red">' + _fmtWt(deadG) + '</div></div>' : '') +
       '</div>' +
       '<div class="gp2-list">' + packedGroupsHtml + '</div>' +
       '<div class="atf-wrap-box' + (deadG > 0 ? ' warn' : '') + '">' +
@@ -4581,7 +4582,7 @@ function mountActiveTripFull(slotEl, props) {
           // (`_wireAtfCardToggle`, per-card key `td_atf_quicklog_card_expanded`).
           (journalOn ? '<div class="atf-card" data-atf-card="quicklog" style="--atf-acc:var(--accent-purple, #a855f7); padding:12px 14px;">' +
             '<div class="atf-card-head">' +
-              '<span class="atf-card-title"><span class="atf-chip">📓</span> Quick Log</span>' +
+              '<span class="atf-card-title"><span class="atf-chip">📓</span> ' + _esc(_t('widget.activeTrip.journal.quickLog', 'Quick Log')) + '</span>' +
               '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _esc(_t('widget.activeTrip.card.toggleAria', 'Collapse or expand this card')) + '" title="' + _esc(_t('widget.activeTrip.card.toggleTitle', 'Collapse/Expand')) + '">▾</button>' +
             '</div>' +
 
@@ -4646,7 +4647,7 @@ function mountActiveTripFull(slotEl, props) {
                   '<div class="atf-ql-ring-val">' + (_jTotal > 0 ? (_jCompleted + '/' + _jTotal) : '—') + '</div>' +
                 (_jFirstMissing ? '</button>' : '</div>') +
                 '<div class="atf-ql-jtxt">' +
-                  '<div class="atf-ql-jtitle">Day Readiness</div>' +
+                  '<div class="atf-ql-jtitle">' + _esc(_t('widget.activeTrip.journal.dayReadiness', 'Day Readiness')) + '</div>' +
                   '<div class="atf-ql-jsub">' +
                     (_jTotal === 0 ? 'Journal sections loading…'
                       : (_jCompleted === _jTotal ? 'All sections logged ✓'
@@ -4677,14 +4678,14 @@ function mountActiveTripFull(slotEl, props) {
 
               '<div style="background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:8px 12px; display:flex; flex-direction:column; gap:6px;">' +
                 '<div style="display:flex; justify-content:space-between; align-items:center; font-size:11px;">' +
-                  '<span style="font-weight:700; color:#fff;">Pack Verification</span>' +
+                  '<span style="font-weight:700; color:#fff;">' + _esc(_t('widget.activeTrip.gear.packVerification', 'Pack Verification')) + '</span>' +
                   '<span style="font-weight:800; color:#10b981;" id="atf-gear-pack-status">' + gear.pct + '% Packed (' + gear.packedCount + '/' + gear.total + ')</span>' +
                 '</div>' +
                 '<div class="atf-gear-progress-track"><div class="atf-gear-progress-fill" id="atf-gear-prog-fill" style="width:' + gear.pct + '%;"></div></div>' +
               '</div>' +
               gearGroupsHtml +
               '<div style="display:flex; gap:8px; margin-top:4px;">' +
-                '<button type="button" class="atf-sub-btn" id="atf-pack-all">✓ Pack All Items</button>' +
+                '<button type="button" class="atf-sub-btn" id="atf-pack-all">✓ ' + _esc(_t('widget.activeTrip.gear.packAllItems', 'Pack All Items')) + '</button>' +
                 '<button type="button" class="atf-sub-btn" id="atf-reset-pack">⟳ Reset</button>' +
               '</div>'
             ))) +
@@ -5339,7 +5340,7 @@ function mountActiveTripFull(slotEl, props) {
             var _toastName = _recordReturn
               ? (_t('widget.activeTrip.status.returnTo', 'Return to') + ' ' + ((wp && wp.name) || ''))
               : ((wp ? wp.name : 'Stop ' + (wpIdx + 1)));
-            window.globalShowToast('✅ Checked in: ' + _toastName, 'success');
+            window.globalShowToast(_t('widget.activeTrip.status.checkedInToast', '✅ Checked in: {name}').replace('{name}', String(_toastName || '')), 'success');
           }
         } catch (_) {}
         // In-place update: refresh progress bar + next waypoint without full re-mount
@@ -5856,7 +5857,7 @@ function mountActiveTripFull(slotEl, props) {
           try { window.atHydrateHeroTools(document.getElementById('shell-canvas')); } catch (_) {}
         }
         if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast(isNowUnused ? '⚖️ Marked unused (dead weight)' : '✓ Marked used', itemName);
+          window.globalShowToast(isNowUnused ? _t('widget.activeTrip.gear.markedUnusedToast', '⚖️ Marked unused (dead weight)') : _t('widget.activeTrip.gear.markedUsedToast', '✓ Marked used'), itemName);
         }
       });
     });
