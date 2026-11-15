@@ -98,9 +98,13 @@
   // ─── Activity metadata for the saved-route details strip ────────────────
   var ACTIVITY_META = {
     hiking:  { ico: '🥾', label: 'Hike' },
+    hike:    { ico: '🥾', label: 'Hike' },
     walking: { ico: '🚶', label: 'Walk' },
+    walk:    { ico: '🚶', label: 'Walk' },
     running: { ico: '🏃', label: 'Run' },
+    run:     { ico: '🏃', label: 'Run' },
     cycling: { ico: '🚴', label: 'Cycle' },
+    cycle:   { ico: '🚴', label: 'Cycle' },
     bike:    { ico: '🚴', label: 'Cycle' }
   };
 
@@ -242,7 +246,8 @@
   }
 
   function activityMeta(act) {
-    return ACTIVITY_META[act] || ACTIVITY_META.hiking;
+    var key = String(act || '').trim().toLowerCase();
+    return ACTIVITY_META[key] || ACTIVITY_META.hiking;
   }
 
   // ─── Route action bar (below the map) ───────────────────────────────────
