@@ -1209,6 +1209,8 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     return {
       temp: temp,
       feel: feelNum(cur.feel != null ? cur.feel : main.feels_like),
+      effective: num(cur.effectiveC),
+      effectiveMeta: (cur && cur.effectiveMeta && typeof cur.effectiveMeta === 'object') ? cur.effectiveMeta : null,
       wind: num(cur.wind != null ? cur.wind : (cur.wind && cur.wind.speed)),
       windDeg: num(cur.windDeg != null ? cur.windDeg : (cur.wind && cur.wind.deg)),
       // Gusts ride the same slot as the wind (the WeatherSlot contract's
@@ -1406,16 +1408,173 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     var dispFeel = (subDayAgg && subDayAgg.feel != null)
       ? subDayAgg.feel
       : wxAll.feel;
-    // Only when it differs from the temperature the line above states: "16°C
-    // · feels like 16°C" is the same number twice (audit 2026-11-10). A degree
-    // or more of wind chill / humidity is information; zero is noise.
+    var dispEffective = (subDayAgg && subDayAgg.effective != null)
+      ? subDayAgg.effective
+      : (wxAll.effective != null ? wxAll.effective : null);
     var feelNum = (typeof dispFeel === 'number') ? Math.round(dispFeel) : null;
+    var effectiveNum = (typeof dispEffective === 'number') ? Math.round(dispEffective) : null;
     var statedTemp = (subDayAgg && subDayAgg.temp != null)
       ? Math.round(subDayAgg.temp)
       : (typeof wxAll.temp === 'number' ? Math.round(wxAll.temp) : null);
-    setText('env-feel', (feelNum !== null && (statedTemp === null || feelNum !== statedTemp))
-      ? tdI18nText('designer.env.feel', 'feels like') + ' ' + feelNum + '°C'
-      : '');
+    var _feelMode = 'tripdialer';
+    try {
+      if (typeof window !== 'undefined' && typeof window.getWeatherFeelMode === 'function' && window.getWeatherFeelMode() === 'openweather') _feelMode = 'openweather';
+    } catch (_) {}
+    var showRealFeel = (_feelMode === 'tripdialer' && effectiveNum !== null);
+    var showProviderFeel = !showRealFeel && feelNum !== null && (statedTemp === null || feelNum !== statedTemp);
+    var _feelEl = q('[data-bind="env-feel"]');
+    var _escHtml = function (s) {
+      return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    };
+    var _showEnvFeelExplanation = function (el) {
+      var data = el && el.__tdEnvFeelExplain ? el.__tdEnvFeelExplain : null;
+      if (!data) return;
+      var title = tdI18nText('widget.forecast.activeExplainDialogTitle', 'Why “Trip Dialer Real Feel”?');
+      var intro = tdI18nText('widget.forecast.activeExplainIntroSimple',
+        'Trip Dialer Real Feel adjusts for conditions and movement, so it can differ from air temperature and feels-like.');
+      function _fmtTemp(v) { return (typeof v === 'number' && isFinite(v)) ? (Math.round(v) + '°') : '—'; }
+      function _fmtDelta(v) {
+        if (typeof v !== 'number' || !isFinite(v) || Math.abs(v) < 0.05) return '';
+        var n = Math.round(v * 10) / 10;
+        var s = (Math.abs(n - Math.round(n)) < 0.001 ? String(Math.round(n)) : n.toFixed(1));
+        return (n > 0 ? '+' : '') + s + '°';
+      }
+      function _svg(kind) {
+        var common = 'class="fcx-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
+        if (kind === 'air') return '<svg ' + common + '><path d="M14 14.8V5.5a2 2 0 1 0-4 0v9.3a4 4 0 1 0 4 0Z"></path><path d="M10 9h4"></path></svg>';
+        if (kind === 'feels') return '<svg ' + common + '><path d="M12 3v14"></path><path d="M8.5 13.5a3.5 3.5 0 1 0 7 0c0-1.4-.8-2.4-2-3.1V6a1.5 1.5 0 1 0-3 0v4.4c-1.2.7-2 1.7-2 3.1Z"></path><path d="M5 8c1.2-1.2 2.8-1.2 4 0"></path><path d="M15 8c1.2-1.2 2.8-1.2 4 0"></path></svg>';
+        if (kind === 'active') return '<svg ' + common + '><path d="M13 2 4 14h6l-1 8 9-12h-6z"></path></svg>';
+        if (kind === 'wind') return '<svg ' + common + '><path d="M3 8h10a3 3 0 1 0-3-3"></path><path d="M4 12h13a3 3 0 1 1-3 3"></path><path d="M2 16h7"></path></svg>';
+        if (kind === 'sun') return '<svg ' + common + '><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2.5"></path><path d="M12 19.5V22"></path><path d="M4.9 4.9l1.8 1.8"></path><path d="M17.3 17.3l1.8 1.8"></path><path d="M2 12h2.5"></path><path d="M19.5 12H22"></path><path d="M4.9 19.1l1.8-1.8"></path><path d="M17.3 6.7l1.8-1.8"></path></svg>';
+        if (kind === 'ground') return '<svg ' + common + '><path d="M3 18h18"></path><path d="M6 18l2.5-5 2.5 3 2-4 5 6"></path></svg>';
+        if (kind === 'trend') return '<svg ' + common + '><path d="M4 18h16"></path><path d="M6 15l4-4 3 3 5-6"></path><path d="M14 8h4v4"></path></svg>';
+        if (kind === 'humidity') return '<svg ' + common + '><path d="M12 3s5 5.2 5 9a5 5 0 0 1-10 0c0-3.8 5-9 5-9Z"></path></svg>';
+        if (kind === 'terrain') return '<svg ' + common + '><path d="M3 18 9 8l4 5 2-2 6 7"></path><path d="M3 18h18"></path></svg>';
+        if (kind === 'wet') return '<svg ' + common + '><path d="M7 17a4 4 0 0 1 0-8 5 5 0 0 1 9.7 1.5A3.5 3.5 0 0 1 16 17Z"></path><path d="M8 20l1-2"></path><path d="M12 21l1-2"></path><path d="M16 20l1-2"></path></svg>';
+        return '<svg ' + common + '><circle cx="12" cy="12" r="8"></circle></svg>';
+      }
+      var providerName = tdI18nText('panel.weather.source.live', 'OpenWeatherMap');
+      try {
+        var src = (typeof window !== 'undefined' && typeof window.getWeatherSource === 'function') ? window.getWeatherSource() : 'live';
+        if (src === 'weathernext') providerName = tdI18nText('panel.weather.source.weathernext', 'WeatherNext (Google)');
+      } catch (_) {}
+      var airTxt = _fmtTemp(data.airC);
+      var feelsTxt = _fmtTemp(data.feelsC);
+      var activeTxt = _fmtTemp(data.activeC);
+      var airLabel = providerName + ' — ' + tdI18nText('widget.forecast.activeExplainAirTemp', 'Air temperature');
+      var feelsLabel = providerName + ' — ' + tdI18nText('widget.forecast.activeExplainProviderFeels', 'Feels like');
+      var realFeelLabel = tdI18nText('widget.forecast.activeExplainRealFeel', 'Trip Dialer Real Feel');
+      var rows = [
+        { ico: _svg('air'), label: airLabel, sub: tdI18nText('widget.forecast.activeExplainAirSub', 'Normal temperature'), value: airTxt },
+        { ico: _svg('feels'), label: feelsLabel, value: feelsTxt },
+        { ico: _svg('active'), label: realFeelLabel, value: activeTxt, accent: true }
+      ];
+      var detailsHtml = '<div style="display:grid;gap:8px;">';
+      for (var ri = 0; ri < rows.length; ri++) {
+        var row = rows[ri];
+        detailsHtml += '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid ' + (row.accent ? 'rgba(34,211,238,0.22)' : 'rgba(148,163,184,0.14)') + ';border-radius:12px;background:' + (row.accent ? 'rgba(34,211,238,0.08)' : 'rgba(255,255,255,0.02)') + ';">'
+          + '<div style="display:flex;align-items:center;gap:10px;min-width:0;">'
+          + '<span style="display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;color:' + (row.accent ? 'var(--accent,#22d3ee)' : 'var(--text-secondary,#94a3b8)') + ';background:rgba(148,163,184,0.08);flex:0 0 auto;">' + row.ico + '</span>'
+          + '<span style="display:flex;flex-direction:column;min-width:0;">'
+          + '<span style="font-size:13px;color:var(--text-secondary,#cbd5e1);line-height:1.25;">' + _escHtml(row.label) + '</span>'
+          + (row.sub ? '<span style="font-size:11px;color:var(--text-tertiary,#94a3b8);line-height:1.2;">' + _escHtml(row.sub) + '</span>' : '')
+          + '</span>'
+          + '</div>'
+          + '<strong style="font-size:16px;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;">' + _escHtml(row.value) + '</strong>'
+          + '</div>';
+      }
+      detailsHtml += '</div>';
+      var meta = data.effectiveMeta || null;
+      var deltas = meta && meta.deltas ? meta.deltas : null;
+      if (deltas) {
+        var defs = [
+          ['windC', tdI18nText('widget.forecastFull.deltaWind', 'wind'), 'wind'],
+          ['solarC', tdI18nText('widget.forecastFull.deltaSun', 'sun'), 'sun'],
+          ['groundC', tdI18nText('widget.forecastFull.deltaGround', 'ground'), 'ground'],
+          ['trajectoryC', tdI18nText('widget.forecastFull.deltaTrend', 'trend'), 'trend'],
+          ['humidityC', tdI18nText('widget.forecastFull.deltaHumidity', 'humidity'), 'humidity'],
+          ['terrainC', tdI18nText('widget.forecastFull.deltaTerrain', 'terrain'), 'terrain'],
+          ['wetC', tdI18nText('widget.forecastFull.deltaWet', 'wet'), 'wet'],
+          ['acclimationC', tdI18nText('widget.forecastFull.deltaAcclimation', 'acclimation'), 'ground']
+        ];
+        var chips = '';
+        for (var di = 0; di < defs.length; di++) {
+          var dv = _fmtDelta(deltas[defs[di][0]]);
+          if (!dv) continue;
+          var neg = String(dv).charAt(0) === '-';
+          chips += '<span style="display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border-radius:999px;background:' + (neg ? 'rgba(56,189,248,0.10)' : 'rgba(251,191,36,0.10)') + ';border:1px solid ' + (neg ? 'rgba(56,189,248,0.20)' : 'rgba(251,191,36,0.20)') + ';font:600 11px var(--font-mono,monospace);color:var(--text-primary,#e2e8f0);white-space:nowrap;">'
+            + '<span style="display:inline-flex;align-items:center;color:' + (neg ? '#7dd3fc' : '#fcd34d') + ';">' + _svg(defs[di][2]) + '</span>'
+            + _escHtml(defs[di][1] + ' ' + dv)
+            + '</span>';
+        }
+        if (chips) {
+          detailsHtml += '<div style="display:flex;flex-direction:column;gap:8px;">'
+            + '<div style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.05em;">'
+            + '<span style="display:inline-flex;align-items:center;color:var(--accent,#22d3ee);">' + _svg('active') + '</span>'
+            + '<span>' + _escHtml(tdI18nText('widget.forecast.activeExplainAdjustments', 'Adjustments')) + '</span>'
+            + '<span style="font-weight:600;text-transform:none;letter-spacing:0;color:var(--text-tertiary,#94a3b8);">· ' + _escHtml(realFeelLabel) + '</span>'
+            + '</div>'
+            + '<div style="display:flex;flex-wrap:wrap;gap:8px;">' + chips + '</div>'
+            + '</div>';
+        }
+      }
+      var bodyHtml = '<div style="font-size:13px;line-height:1.5;color:var(--text-primary,#e2e8f0);display:flex;flex-direction:column;gap:12px;">'
+        + '<p style="margin:0;color:var(--text-secondary,#94a3b8);">' + _escHtml(intro) + '</p>'
+        + detailsHtml
+        + '</div>';
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalShowSharedModal === 'function') {
+          window.globalShowSharedModal({ id: 'fc-active-temp-explain', title: title, bodyHtml: bodyHtml });
+        }
+      } catch (_) {}
+    };
+    if (_feelEl) {
+      if (showRealFeel) {
+        _feelEl.textContent = tdI18nText('widget.forecastFull.active', 'Real feel') + ' ' + effectiveNum + '°C';
+        _feelEl.setAttribute('role', 'button');
+        _feelEl.setAttribute('tabindex', '0');
+        _feelEl.setAttribute('data-feel-kind', 'active');
+        _feelEl.setAttribute('aria-label', tdI18nFmt('widget.forecast.activeExplainAria', 'Trip Dialer Real Feel: {temp}°. Tap to learn why.', { temp: String(effectiveNum) }));
+        _feelEl.title = tdI18nText('widget.forecast.activeExplainTitle', 'Tap to learn why this is the Trip Dialer Real Feel temperature');
+        _feelEl.style.cursor = 'pointer';
+        _feelEl.__tdEnvFeelExplain = {
+          airC: (typeof wxAll.temp === 'number') ? wxAll.temp : null,
+          feelsC: feelNum,
+          activeC: effectiveNum,
+          effectiveMeta: wxAll.effectiveMeta || null
+        };
+        _feelEl.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); _showEnvFeelExplanation(_feelEl); };
+        _feelEl.onkeydown = function (ev) {
+          if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+          if (ev.preventDefault) ev.preventDefault();
+          _showEnvFeelExplanation(_feelEl);
+        };
+      } else if (showProviderFeel) {
+        _feelEl.textContent = tdI18nText('designer.env.feel', 'feels like') + ' ' + feelNum + '°C';
+        _feelEl.removeAttribute('role');
+        _feelEl.removeAttribute('tabindex');
+        _feelEl.removeAttribute('aria-label');
+        _feelEl.removeAttribute('data-feel-kind');
+        _feelEl.title = '';
+        _feelEl.style.cursor = '';
+        _feelEl.__tdEnvFeelExplain = null;
+        _feelEl.onclick = null;
+        _feelEl.onkeydown = null;
+      } else {
+        _feelEl.textContent = '';
+        _feelEl.removeAttribute('role');
+        _feelEl.removeAttribute('tabindex');
+        _feelEl.removeAttribute('aria-label');
+        _feelEl.removeAttribute('data-feel-kind');
+        _feelEl.title = '';
+        _feelEl.style.cursor = '';
+        _feelEl.__tdEnvFeelExplain = null;
+        _feelEl.onclick = null;
+        _feelEl.onkeydown = null;
+      }
+    } else {
+      setText('env-feel', '');
+    }
     // Rain = precipitation PROBABILITY % (user request: "Rain 0 mm — it is
     // better to use rain probability"). The realtime "current" slot always
     // carries rain: 0 (the OWM current endpoint has no pop), so the first
@@ -1548,7 +1707,17 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     if (_windTileNoData && typeof _windTileNoData.removeAttribute === 'function') {
       _windTileNoData.removeAttribute('title');
     }
-    setText('env-feel', '');
+    var _feelElNoData = q('[data-bind="env-feel"]');
+    if (_feelElNoData) {
+      _feelElNoData.textContent = '';
+      _feelElNoData.removeAttribute('role');
+      _feelElNoData.removeAttribute('tabindex');
+      _feelElNoData.removeAttribute('aria-label');
+      _feelElNoData.removeAttribute('data-feel-kind');
+      _feelElNoData.title = '';
+      _feelElNoData.style.cursor = '';
+      _feelElNoData.__tdEnvFeelExplain = null;
+    }
     setText('env-cond', '');
     setText('env-cond-ico', '🌡️');
     setGrad('env-temp-now', '', null);
