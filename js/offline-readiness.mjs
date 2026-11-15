@@ -395,9 +395,9 @@ export function readMapArea(bbox, opts) {
   const est = estimateArea(bbox, opts);
   const unknown = { cached: null, missing: null, missingBytes: null };
   const w = _win();
-  if (!bbox) return Promise.resolve(Object.assign({ state: 'none' }, est, unknown));
+  if (!bbox) return Promise.resolve(Object.assign({ state: 'none', reason: 'none' }, est, unknown));
   if (!w || !w.mapLeaflet || typeof w.mapLeaflet.checkCacheCoverage !== 'function') {
-    return Promise.resolve(Object.assign({ state: 'unknown' }, est, unknown));
+    return Promise.resolve(Object.assign({ state: 'unknown', reason: 'unknown' }, est, unknown));
   }
   const win = windowForBbox(bbox, opts);
   return Promise.resolve(w.mapLeaflet.checkCacheCoverage(bbox, {
@@ -411,6 +411,11 @@ export function readMapArea(bbox, opts) {
     const state = raw === 'cached' ? 'ready' : raw;
     const total = (cov && typeof cov.total === 'number' && cov.total > 0) ? cov.total : est.tiles;
     let cached = (cov && typeof cov.cached === 'number') ? cov.cached : null;
+
+    // WHY this row asks for a download: 'new' means none of the area's tiles are
+    // stored (a new place or a new route area — nothing to reuse), 'partial'
+    // means some are. Measured from the cache itself, never a per-trip flag.
+    const mapReason = state === 'ready' ? 'ready' : ((cached === 0) ? 'new' : 'partial');
     let missing = null;
     if (cov && Array.isArray(cov.missingUrls)) missing = cov.missingUrls.length;
     else if (cached !== null && total) missing = Math.max(0, total - cached);
@@ -420,10 +425,10 @@ export function readMapArea(bbox, opts) {
     // number, and the caller falls back to the total rather than inventing one.
     if (missing === null && state === 'ready') missing = 0;
     if (missing === null && state === 'missing') missing = total;
-    return Object.assign({ state: state, cached: cached, missing: missing,
+    return Object.assign({ state: state, reason: mapReason, cached: cached, missing: missing,
       missingBytes: (missing === null) ? null : missing * avgTileBytes() }, est);
   }).catch(function () {
-    return Object.assign({ state: 'unknown' }, est, unknown);
+    return Object.assign({ state: 'unknown', reason: 'unknown' }, est, unknown);
   });
 }
 

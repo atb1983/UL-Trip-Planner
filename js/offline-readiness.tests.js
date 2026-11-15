@@ -352,7 +352,7 @@ async function main() {
 
     priced(100, 1000);
     global.window.mapLeaflet.checkCacheCoverage = () => Promise.resolve({
-      state: 'partial', cached: 96, total: 100,
+      state: 'partial', reason: 'partial', cached: 96, total: 100,
       missingUrls: ['a', 'b', 'c', 'd']
     });
     const partial = await R.readMapArea([40, -3, 40.1, -3]);
@@ -370,7 +370,7 @@ async function main() {
 
     priced(10, 1000);
     global.window.mapLeaflet.checkCacheCoverage = () => Promise.resolve({
-      state: 'partial', cached: 9, total: 10
+      state: 'partial', reason: 'partial', cached: 9, total: 10
     });
     const counted = await R.readMapArea([40, -3, 40.1, -3]);
     t('without a missingUrls list the count is derived from cached/total', () => {

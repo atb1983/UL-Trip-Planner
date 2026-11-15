@@ -347,8 +347,14 @@ globalThis.tdCacheTripArea = function tdCacheTripArea(canvasEl, opts) {
   var win = (typeof windowForBbox === 'function') ? windowForBbox(bbox, opts) : fitZoomWindow(bbox, opts);
   var est = estimateArea(bbox, win);
   if (est.tooLarge) return Promise.reject(new Error('Area too large'));
+  // The coverage the card already read IS the work list: warming the gaps
+  // instead of the whole bbox is what makes a second download of a mostly
+  // stored area finish in seconds rather than re-fetch thousands of tiles.
+  var knownMissing = Array.isArray(opts.urls) ? opts.urls
+    : (Array.isArray(opts.missingUrls) ? opts.missingUrls : null);
   return window.mapLeaflet.warmTilesForBbox(bbox, {
     tileId: opts.tileId || 'osm',
+    urls: knownMissing || undefined,
     minZoom: win.minZoom,
     maxZoom: win.maxZoom,
     onProgress: onProgress,
@@ -453,6 +459,13 @@ function _tdPaintCacheNotice(canvasEl, cov) {
       _tdBannerText(text, est, suffix, tdResolveBadgeText('designer.where.cachePartial', 'Map data incomplete offline — {est} missing.'), missingLabel);
     } else {
       _tdBannerText(text, est, suffix, tdResolveBadgeText('designer.where.cacheMissing', 'Map not available offline — {est} needed.'), estLabel);
+      // WHY it asks again, measured from the cache: a brand-new area has no
+      // stored tiles to reuse, so the download is the first one — not a repeat.
+      // A partially stored area says how much is missing instead (above).
+      if (cov && cov.reason === 'new' && suffix) {
+        suffix.textContent = ' ' + tdResolveBadgeText('designer.where.cacheWhyNew',
+          'This area has not been downloaded before.');
+      }
     }
   }
   if (action) {

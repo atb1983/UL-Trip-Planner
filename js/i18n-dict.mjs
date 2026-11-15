@@ -8686,6 +8686,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.where.loadRouteAria': 'Load a saved route into this trip',
     'designer.where.cacheChecking': 'Checking map cache…',
     'designer.where.cacheMissing': 'Map not available offline — {est} needed.',
+    'designer.where.cacheWhyNew': 'This area has not been downloaded before.',
     'designer.where.cachePartial': 'Map data incomplete offline — {est} missing.',
     'designer.where.cacheError': 'Could not check map cache',
     // The check FAILED, the area did not: the notice keeps its download
@@ -19095,6 +19096,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.where.loadRouteAria': 'Cargar una ruta guardada en este viaje',
     'designer.where.cacheChecking': 'Comprobando caché del mapa…',
     'designer.where.cacheMissing': 'El mapa no está disponible sin conexión — se necesitan {est}.',
+    'designer.where.cacheWhyNew': 'Esta zona no se ha descargado antes.',
     'designer.where.cachePartial': 'Datos del mapa incompletos sin conexión — faltan {est}.',
     'designer.where.cacheError': 'No se pudo comprobar la caché del mapa',
     'designer.where.cacheUnchecked': 'No se pudo comprobar la caché del mapa — {est} para guardarlo igualmente.',

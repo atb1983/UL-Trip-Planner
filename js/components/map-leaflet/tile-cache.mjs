@@ -453,7 +453,17 @@ export function warmTilesForBbox(bbox, opts) {
         if (_failShown > _failMax) return;
         _diag('tile failed (' + _failShown + '/' + _failMax + ' shown): ' + why + ' — ' + url);
       }
-      checkCacheCoverage(bbox, opts).then(function (cov) {
+      // A caller that already knows what is missing (the readiness card probed
+      // this area a moment ago) hands the URLs in: warming then costs one pass
+      // over the gaps instead of a second full `cache.match` scan of thousands
+      // of tiles. `opts.urls` is deliberately the SAME contract as
+      // `cov.missingUrls`, so there is one notion of "what is missing".
+      var knownUrls = Array.isArray(opts.urls) ? opts.urls : null;
+      var coverageStep = knownUrls
+        ? Promise.resolve({ state: knownUrls.length ? 'partial' : 'cached', cached: null,
+            total: knownUrls.length, missingUrls: knownUrls })
+        : checkCacheCoverage(bbox, opts);
+      coverageStep.then(function (cov) {
         covRef = cov;
         var queue = (cov.missingUrls || []).slice(0, maxTiles);
         skipped = cov.total - queue.length;
