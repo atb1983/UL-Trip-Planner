@@ -31,6 +31,10 @@ import { wireCardToggle } from '/js/card-toggle.mjs';
 // prints the same sentence about the same member.
 import { memberStatureLabel, memberEstimateBadge } from '/js/services/HydrationScenario.mjs';
 import { buildSafetyCard } from '/js/services/SafetyCard.mjs';
+// ONE progress answer (docs/active-trip-on-trail-timeline-audit.md §3.4):
+// percent, the pointer and the terminal state come from the projection — this
+// pane formats them and never counts its own list.
+import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
 import { openTrailHelpSheet } from '/js/components/TrailHelpSheet.mjs';
 
 // ── Shared Helpers ─────────────────────────────────────────────────────────
@@ -3955,6 +3959,7 @@ function mountActiveTripFull(slotEl, props) {
   var _totalWps = routeWps.length;
   var _stopChecked = [];
   var _checkedCount = 0;
+  var _visitedCanonical = [];
   for (var _csi = 0; _csi < _totalWps; _csi++) {
     var _csKey = (_routeKey ? _routeKey + '-' : '') + _csi;
     var _csCanon = 'wp-' + _csi;
@@ -3966,18 +3971,44 @@ function mountActiveTripFull(slotEl, props) {
     } catch (_) { /* canonical id is a nicety; the two legacy forms still count */ }
     var _csDone = !!(_checkedIds[_csKey] || _checkedIds['wp-' + _csi] || _checkedIds[_csCanon]);
     _stopChecked.push(_csDone);
-    if (_csDone) _checkedCount++;
+    if (_csDone) { _checkedCount++; _visitedCanonical.push(String(_csCanon)); }
   }
-  var _progressPct = _totalWps > 0 ? Math.round((_checkedCount / _totalWps) * 100) : 0;
-  // Find current (first unchecked) waypoint index
+  // A one-point plan is a round trip: the return is a ROLE, not a second stop,
+  // so it is one more checkpoint in the projection and never a waypoint here.
+  var _returnRoleId = (_totalWps === 1) ? 'wp-return' : null;
+  if (_returnRoleId) {
+    try {
+      if (typeof window !== 'undefined' && window.WaypointCheckins
+          && window.WaypointCheckins.RETURN_WP_ID) {
+        _returnRoleId = String(window.WaypointCheckins.RETURN_WP_ID);
+      }
+    } catch (_) { /* the store's alias stays the default */ }
+    if (_checkedIds[_returnRoleId] || _checkedIds['wp-return']) _visitedCanonical.push(_returnRoleId);
+  }
+  var _proj = null;
+  try {
+    _proj = buildTrailProgress({
+      waypoints: routeWps,
+      visitedIds: _visitedCanonical,
+      returnWpId: _returnRoleId,
+      finishedEarly: false
+    });
+    if (!_proj || !_proj.ok) _proj = null;
+  } catch (_) { _proj = null; }
+  var _progressPct = _proj
+    ? _proj.percent
+    : (_totalWps > 0 ? Math.round((_checkedCount / _totalWps) * 100) : 0);
+  // The pointer is the projection's `next`. A round trip's next checkpoint is
+  // the return ROLE, which is checked in at the origin (index 0). `-1` is a
+  // real answer — nothing is left — and never a fallback to the last stop.
   var _currentWpIdx = -1;
-  for (var _wi = 0; _wi < _totalWps; _wi++) {
-    if (!_stopChecked[_wi]) {
-      _currentWpIdx = _wi;
-      break;
+  if (_proj && _proj.next) {
+    _currentWpIdx = (_proj.next.role === 'return') ? 0 : _proj.next.index;
+  } else if (!_proj) {
+    for (var _wi = 0; _wi < _totalWps; _wi++) {
+      if (!_stopChecked[_wi]) { _currentWpIdx = _wi; break; }
     }
   }
-  if (_currentWpIdx === -1 && _totalWps > 0) _currentWpIdx = _totalWps - 1;
   // Leg distance (cumulative km from route start). Prefer real haversine
   // segments when waypoint coords exist so per-stop distances stay consistent
   // across surfaces; fall back to proportional split over routeDist/waypoint
@@ -5042,16 +5073,25 @@ function mountActiveTripFull(slotEl, props) {
               // first check-in as "departed/start checked in" and keep "return" as
               // the next planned step instead of showing an immediate "route complete".
               var _rtDeparted = _isRound && _checkedCount > 0;
-              var _rtDonePhases = _isRound ? (_rtDeparted ? 1 : 0) : _checkedCount;
-              var _rtTotalPhases = _isRound ? 2 : _totalWps;
-              var _rtPct = _rtTotalPhases > 0 ? Math.round((_rtDonePhases / _rtTotalPhases) * 100) : _progressPct;
+              // Completion is the projection's terminal checkpoint (§3.8), never
+              // "no unchecked pointer remains" — a round trip whose return is
+              // recorded is done, and one whose last outbound stop is ticked is
+              // not.
+              var _rtComplete = !!(_proj && _proj.complete);
+              var _rtPct = _proj
+                ? _proj.percent
+                : (_isRound
+                  ? ((_rtDeparted ? 1 : 0) / 2) * 100
+                  : (_totalWps > 0 ? Math.round((_checkedCount / _totalWps) * 100) : _progressPct));
               if (!_isRound && routeDist != null && routeDist > 0 && _progressKmEst != null) {
                 _rtPct = Math.max(0, Math.min(100, Math.round((_progressKmEst / routeDist) * 100)));
               }
               var _rtCountLabel = _isRound
-                ? (_rtDeparted
-                  ? _t('widget.activeTrip.route.departedReturnPending', 'Departed · return pending')
-                  : _t('widget.activeTrip.route.departureCheckinPending', 'Departure check-in pending'))
+                ? (_rtComplete
+                  ? _t('widget.activeTrip.route.routeComplete', 'Route complete')
+                  : (_rtDeparted
+                    ? _t('widget.activeTrip.route.departedReturnPending', 'Departed · return pending')
+                    : _t('widget.activeTrip.route.departureCheckinPending', 'Departure check-in pending')))
                 : _t('widget.activeTrip.route.stopsCount', '{done}/{total} stops').replace('{done}', String(_checkedCount)).replace('{total}', String(_totalWps))
                   // The label and the bar are ONE fact. "2/3 stops" beside a 67%
                   // bar contradicted itself whenever the two measures disagreed;

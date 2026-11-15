@@ -1,3 +1,5 @@
+import { buildTrailProgress, waypointId as trailWaypointId } from '../services/TrailProgress.mjs';
+
 /**
  * TripDialerCompanionCard.mjs
  * Canonical Trip Dialer Companion card for the Briefing side panel.
@@ -328,72 +330,80 @@ function runTrailAction(action) {
 // (A card that says "—" for a row it cannot compute is honest; a card that
 // invents a distance is not.)
 
-// Where am I on the planned route. `atCurrentLocation` is the AT view's
-// canonical "where am I" pointer — the same check-in pointer the hero chip and
-// the trip weather envelope re-anchor from, so this card cannot disagree with
-// either about which waypoint is next.
+// Where am I on the planned route — from the ONE progress projection
+// (docs/active-trip-on-trail-timeline-audit.md §3.4, Phase 0).
+//
+// The card used to do its own arithmetic over the check-in pointer: it took the
+// NEXT stop's along-route km as distance walked and divided by the last stop's,
+// so a finished route read "0%" beside a check-in, and a route whose stops
+// carried no `distKm` fell back to counting its own list. Both answers now come
+// from `buildTrailProgress` fed by the Active Trip location seam, so this card,
+// the route pane and the dashboard widget cannot disagree.
+//
+// The seam returns the reached SET (`visitedIds`) plus the pointer; the card
+// only formats it. The return ROLE stays one extra checkpoint (§3.5) and never
+// becomes a second waypoint.
 function _trailProgress(draft) {
   try {
     if (typeof window === 'undefined' || typeof window.atCurrentLocation !== 'function') return null;
     var loc = window.atCurrentLocation(draft || {});
     if (!loc || !Array.isArray(loc.waypoints) || !loc.waypoints.length) return null;
     var wps = loc.waypoints;
-    var idx = -1;
-    for (var i = 0; i < wps.length; i++) if (wps[i] === loc.current) { idx = i; break; }
-    if (idx === -1 && loc.current) return null;   // a pointer we cannot place: say nothing
-    // A finished route has no pointer, which used to resolve to pos 0 and
-    // print `0%` beside a "Next" row and a check-in for a trip already done
-    // (audit §3.4). `arrivedCount` is stops REACHED; completion is its own
-    // state, never the absence of a pointer.
-    var arrived = (typeof loc.arrivedCount === 'number' && isFinite(loc.arrivedCount))
-      ? loc.arrivedCount
-      : (idx >= 0 ? idx : (loc.complete ? wps.length : 0));
-    var pos = loc.complete ? wps.length : Math.min(arrived, wps.length);
-    var total = wps.length;
-    var label = null;
-    if (!loc.complete && pos > 0) {
-      label = _tdccT('dashboard.widget.tripDialerCompanion.trailNext', 'Next', {});
+    var last = wps[wps.length - 1] || {};
+    var returnId = (last && (last._derivedReturn === true
+      || last.role === 'return'
+      || String(last.id) === 'wp-return')) ? String(last.id) : null;
+    var stops = returnId ? wps.slice(0, -1) : wps;
+    if (!stops.length) return null;
+    // Leg lengths and the total come from the stops' own cumulative `distKm`,
+    // and only when EVERY stop carries one — a partial chain still measures by
+    // checkpoints (the projection says `distanceKnown: false`).
+    var legs = [];
+    var distOk = true;
+    for (var i = 0; i < stops.length; i++) {
+      var d = Number(stops[i] && stops[i].distKm);
+      if (!isFinite(d)) { distOk = false; break; }
+      if (i > 0) legs.push(Math.max(0, d - Number(stops[i - 1].distKm)));
     }
-    var name = '';
-    try {
-      var w = loc.complete ? null : wps[pos];
-      if (w && typeof w === 'object') {
-        name = String(w.name || w.title || '').trim();
-        if (!name && typeof window.tripPlaceLabel === 'function') name = String(window.tripPlaceLabel(w) || '').trim();
-      }
-    } catch (_) {}
-    if (!name && typeof window.RouteUiHelpers === 'function' && typeof window.RouteUiHelpers.tripPlaceLabel === 'function') {
-      try { name = String(window.RouteUiHelpers.tripPlaceLabel(wps[pos], 'current') || '').trim(); } catch (_) {}
+    var returnKm = null;
+    if (returnId && distOk && last && isFinite(Number(last.distKm))) {
+      returnKm = Math.max(0, Number(last.distKm) - Number(stops[stops.length - 1].distKm));
     }
-    // Real distances when the route carries them; otherwise an honest waypoint
-    // count. Never a percentage of nothing.
-    var doneKm = null, totalKm = null;
-    for (var k = 0; k < wps.length; k++) {
-      var d = wps[k] && typeof wps[k] === 'object' ? Number(wps[k].distKm) : NaN;
-      if (!isFinite(d)) { doneKm = null; totalKm = null; break; }
-      if (totalKm == null || d > totalKm) totalKm = d;
+    var proj = buildTrailProgress({
+      waypoints: stops,
+      visitedIds: Array.isArray(loc.visitedIds) ? loc.visitedIds : [],
+      returnWpId: returnId,
+      legsKm: distOk ? legs : undefined,
+      returnKm: returnKm
+    });
+    if (!proj || !proj.ok) return null;
+    // Stops reached, for the 1-based position the card prints. Membership is
+    // read off the projection's own id rule, never re-derived here.
+    var reached = 0;
+    var visited = {};
+    for (var v = 0; v < proj.visitedIds.length; v++) visited[String(proj.visitedIds[v])] = true;
+    for (var s = 0; s < stops.length; s++) {
+      if (visited[trailWaypointId(stops[s], s)]) reached++;
     }
-    // Distance walked is the LAST ARRIVAL's along-route km, never the next
-    // stop's (that read the route at the point you have not reached yet).
-    var arrivedKm = (loc.lastArrival && loc.lastArrival.distKm != null && isFinite(Number(loc.lastArrival.distKm)))
-      ? Number(loc.lastArrival.distKm) : null;
-    if (doneKm == null) {
-      if (arrivedKm != null) doneKm = arrivedKm;
-      // A host that predates arrivedCount still gets the pointer's own km —
-      // the number this card has always shown — instead of a sudden 0%.
-      else if (pos < wps.length && isFinite(Number(wps[pos] && wps[pos].distKm))) {
-        doneKm = Number(wps[pos].distKm);
-      }
+    var name = proj.next ? String(proj.next.name || '') : '';
+    if (name && typeof window.RouteUiHelpers === 'function'
+        && typeof window.RouteUiHelpers.tripPlaceLabel === 'function' && proj.next) {
+      try {
+        var nicer = String(window.RouteUiHelpers.tripPlaceLabel(stops[proj.next.index], proj.next.role) || '').trim();
+        if (nicer) name = nicer;
+      } catch (_) { /* the projection's own name stands */ }
     }
-    var pct = loc.complete ? 100 : (total > 0
-      ? Math.round(((doneKm != null ? doneKm : pos) / (totalKm != null ? totalKm : total)) * 100)
-      : 0);
-    if (!isFinite(pct)) pct = 0;
-    if (pct < 0) pct = 0;
-    if (pct > 100) pct = 100;
     return {
-      pos: pos, arrived: arrived, total: total, name: name, complete: !!loc.complete,
-      doneKm: doneKm, totalKm: totalKm, pct: pct, label: label
+      pos: proj.complete ? proj.total : reached,
+      arrived: reached,
+      total: proj.total,
+      name: name,
+      complete: !!proj.complete,
+      doneKm: proj.doneKm,
+      totalKm: proj.totalKm,
+      pct: proj.percent,
+      label: (!proj.complete && proj.next)
+        ? _tdccT('dashboard.widget.tripDialerCompanion.trailNext', 'Next', {}) : null
     };
   } catch (_) { return null; }
 }
