@@ -341,15 +341,22 @@ function _trailProgress(draft) {
     var idx = -1;
     for (var i = 0; i < wps.length; i++) if (wps[i] === loc.current) { idx = i; break; }
     if (idx === -1 && loc.current) return null;   // a pointer we cannot place: say nothing
-    var pos = (idx === -1) ? 0 : idx;
+    // A finished route has no pointer, which used to resolve to pos 0 and
+    // print `0%` beside a "Next" row and a check-in for a trip already done
+    // (audit §3.4). `arrivedCount` is stops REACHED; completion is its own
+    // state, never the absence of a pointer.
+    var arrived = (typeof loc.arrivedCount === 'number' && isFinite(loc.arrivedCount))
+      ? loc.arrivedCount
+      : (idx >= 0 ? idx : (loc.complete ? wps.length : 0));
+    var pos = loc.complete ? wps.length : Math.min(arrived, wps.length);
     var total = wps.length;
     var label = null;
-    if (pos > 0 || loc.complete) {
+    if (!loc.complete && pos > 0) {
       label = _tdccT('dashboard.widget.tripDialerCompanion.trailNext', 'Next', {});
     }
     var name = '';
     try {
-      var w = wps[pos];
+      var w = loc.complete ? null : wps[pos];
       if (w && typeof w === 'object') {
         name = String(w.name || w.title || '').trim();
         if (!name && typeof window.tripPlaceLabel === 'function') name = String(window.tripPlaceLabel(w) || '').trim();
@@ -366,13 +373,26 @@ function _trailProgress(draft) {
       if (!isFinite(d)) { doneKm = null; totalKm = null; break; }
       if (totalKm == null || d > totalKm) totalKm = d;
     }
-    if (doneKm == null && isFinite(Number(wps[pos] && wps[pos].distKm))) doneKm = Number(wps[pos].distKm);
-    var pct = total > 0 ? Math.round(((doneKm != null ? doneKm : pos) / (totalKm != null ? totalKm : total)) * 100) : 0;
+    // Distance walked is the LAST ARRIVAL's along-route km, never the next
+    // stop's (that read the route at the point you have not reached yet).
+    var arrivedKm = (loc.lastArrival && loc.lastArrival.distKm != null && isFinite(Number(loc.lastArrival.distKm)))
+      ? Number(loc.lastArrival.distKm) : null;
+    if (doneKm == null) {
+      if (arrivedKm != null) doneKm = arrivedKm;
+      // A host that predates arrivedCount still gets the pointer's own km —
+      // the number this card has always shown — instead of a sudden 0%.
+      else if (pos < wps.length && isFinite(Number(wps[pos] && wps[pos].distKm))) {
+        doneKm = Number(wps[pos].distKm);
+      }
+    }
+    var pct = loc.complete ? 100 : (total > 0
+      ? Math.round(((doneKm != null ? doneKm : pos) / (totalKm != null ? totalKm : total)) * 100)
+      : 0);
     if (!isFinite(pct)) pct = 0;
     if (pct < 0) pct = 0;
     if (pct > 100) pct = 100;
     return {
-      pos: pos, total: total, name: name, complete: !!loc.complete,
+      pos: pos, arrived: arrived, total: total, name: name, complete: !!loc.complete,
       doneKm: doneKm, totalKm: totalKm, pct: pct, label: label
     };
   } catch (_) { return null; }
@@ -728,7 +748,7 @@ function _renderOnTrailCard(params, phase) {
       });
     } else {
       distTxt = _tdccT('dashboard.widget.tripDialerCompanion.trailStops', '{pos} / {total} stops', {
-        pos: (progress.pos + 1), total: progress.total
+        pos: (progress.complete ? progress.total : progress.pos + 1), total: progress.total
       });
     }
     progressHtml = ''
