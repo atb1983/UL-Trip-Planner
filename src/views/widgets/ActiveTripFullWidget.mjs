@@ -902,6 +902,75 @@ function _injectActiveTripStyles() {
     '.atf-wp-flag--camp { color:#fcd34d; background:rgba(245,158,11,0.12); border-color:rgba(245,158,11,0.32); }' +
     '.atf-wp-flag--resupply { color:#7dd3fc; background:rgba(56,189,248,0.12); border-color:rgba(56,189,248,0.32); }' +
     '.atf-wp-flags { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }' +
+    // ── Route tab primitives ────────────────────────────────────────────
+    // This pane used to spell every shape out in inline styles, so nothing
+    // could be restyled without editing the template string. One class per
+    // shape now: the markup carries the meaning, the stylesheet carries the
+    // look, and a re-skin changes this block instead of forty attributes.
+    '.atf-rt-card { background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px 14px; }' +
+    '.atf-rt-card--next { background:rgba(16,185,129,0.08); border-color:rgba(16,185,129,0.25); margin-top:8px; }' +
+    '.atf-rt-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }' +
+    '.atf-rt-title { font-size:11px; font-weight:700; color:#fff; }' +
+    '.atf-rt-pct { font-size:10px; font-weight:800; color:#06b6d4; }' +
+    '.atf-rt-pct--done { color:#10b981; }' +
+    '.atf-rt-track { height:6px; background:rgba(255,255,255,0.08); border-radius:99px; overflow:hidden; }' +
+    '.atf-rt-fill { height:100%; background:linear-gradient(90deg,#06b6d4,#10b981); border-radius:99px; transition:width 0.3s ease; }' +
+    '.atf-rt-sub { font-size:9.5px; color:#94a3b8; margin-top:6px; }' +
+    '.atf-rt-elev { font-size:9.5px; color:#94a3b8; margin:2px 0 6px; }' +
+    '.atf-rt-plan { margin-top:8px; display:flex; flex-direction:column; gap:6px; }' +
+    '.atf-rt-planrow { display:flex; align-items:flex-start; gap:8px; }' +
+    '.atf-rt-planbody { min-width:0; }' +
+    '.atf-rt-planlbl { font-size:10px; font-weight:700; color:#e2e8f0; }' +
+    '.atf-rt-planval { font-size:10.5px; color:#fff; font-weight:700; }' +
+    '.atf-rt-planmeta { font-size:9.5px; color:#94a3b8; }' +
+    '.atf-rt-plandone { font-size:9.5px; color:#10b981; font-weight:700; }' +
+    '.atf-rt-actionhead { display:flex; align-items:center; gap:8px; margin-bottom:6px; }' +
+    '.atf-rt-actionico { font-size:13px; }' +
+    '.atf-rt-kicker { font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#6ee7b7; }' +
+    '.atf-rt-name { font-size:12px; font-weight:800; color:#fff; }' +
+    '.atf-rt-metrics { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:8px; }' +
+    '.atf-rt-metric { font-size:10px; color:#94a3b8; }' +
+    '.atf-rt-metricval { color:#6ee7b7; font-weight:700; }' +
+    '.atf-rt-metricval--loss { color:#38bdf8; }' +
+    '.atf-rt-checkin { width:100%; padding:8px; border-radius:6px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.4); color:#6ee7b7; font-size:11px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; }' +
+    '.atf-rt-returnlbl { font-size:11px; font-weight:700; color:#6ee7b7; }' +
+    '.atf-rt-returnmeta { font-size:10px; color:#94a3b8; margin-top:4px; }' +
+    '.atf-rt-returnmeta b { color:#e2e8f0; }' +
+    '.atf-rt-itinerary { display:flex; align-items:center; gap:10px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px 14px; margin-bottom:8px; }' +
+    '.atf-rt-itinerary-ico { font-size:15px; }' +
+    '.atf-rt-itinerary-title { font-size:11px; font-weight:700; color:#fff; }' +
+    '.atf-rt-itinerary-sub { font-size:9.5px; color:#94a3b8; margin-top:1px; }' +
+    '.atf-rt-empty { font-size:11px; color:#94a3b8; line-height:1.5; padding:6px 2px; }' +
+    '.atf-wp-ico--start { color:#10b981; }' +
+    '.atf-wp-ico--end { color:#a855f7; }' +
+    '.atf-wp-ico--mid { color:#94a3b8; }' +
+    '.atf-wp-meta { font-size:9.5px; color:#94a3b8; }' +
+    '.atf-wp-delta { font-size:9.5px; font-weight:700; }' +
+    '.atf-wp-delta--up { color:#6ee7b7; }' +
+    '.atf-wp-delta--down { color:#38bdf8; }' +
+    '.atf-wp-elev-wrap { text-align:right; }' +
+    '.atf-tl { margin-top:10px; display:flex; flex-direction:column; gap:0; }' +
+    '.atf-tl-row { display:flex; align-items:stretch; gap:10px; }' +
+    '.atf-tl-rail { display:flex; flex-direction:column; align-items:center; width:16px; flex-shrink:0; }' +
+    '.atf-tl-dot { width:8px; height:8px; border-radius:50%; border:2px solid rgba(255,255,255,0.1); flex-shrink:0; margin-top:4px; background:rgba(255,255,255,0.15); }' +
+    '.atf-tl-dot--done { background:#10b981; }' +
+    '.atf-tl-dot--current { background:#06b6d4; border-color:#06b6d4; }' +
+    '.atf-tl-dot--break { background:rgba(251,191,36,0.55); border-color:rgba(251,191,36,0.3); }' +
+    '.atf-tl-dot--open { background:#fbbf24; border-color:rgba(251,191,36,0.45); }' +
+    '.atf-tl-line { width:2px; flex:1; background:rgba(255,255,255,0.08); margin:2px 0; }' +
+    '.atf-tl-line--done { background:#10b981; }' +
+    '.atf-tl-line--break { background:rgba(251,191,36,0.35); }' +
+    '.atf-tl-body { padding-bottom:8px; min-width:0; }' +
+    '.atf-tl-head { display:flex; align-items:center; gap:5px; flex-wrap:wrap; }' +
+    '.atf-tl-ico { font-size:10px; }' +
+    '.atf-tl-name { font-size:10.5px; font-weight:600; color:#94a3b8; }' +
+    '.atf-tl-name--done { color:#10b981; }' +
+    '.atf-tl-name--current { color:#fff; font-weight:800; }' +
+    '.atf-tl-check { font-size:9px; color:#10b981; }' +
+    '.atf-tl-meta { font-size:9px; color:#64748b; margin-top:1px; }' +
+    '.atf-tl-breakname { font-size:10.5px; font-weight:800; color:#fde68a; }' +
+    '.atf-tl-breakmeta { font-size:9px; color:#b45309; margin-top:1px; }' +
+    '.atf-tl-breakspan { font-size:10.5px; font-weight:600; color:#e2e8f0; }' +
 
     // Gear Checklist
     '.atf-gear-metrics { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }' +
@@ -4515,7 +4584,7 @@ function mountActiveTripFull(slotEl, props) {
     // destination, nothing between them) — a manual trip with a start and a
     // destination now lists its own chain above, so this copy no longer tells
     // the user to go load a saved route they may not want.
-    routeWpsHtml = '<div style="font-size:11px; color:#94a3b8; line-height:1.5; padding:6px 2px;">'
+    routeWpsHtml = '<div class="atf-rt-empty">'
       + _esc(_t('widget.activeTrip.route.empty', 'No stops yet — add a start and a destination in the trip designer.')) + '</div>';
   } else {
     for (var wpi = 0; wpi < routeWps.length; wpi++) {
@@ -4526,15 +4595,15 @@ function mountActiveTripFull(slotEl, props) {
       // carries no type metadata.
       var isLastWp = wpi === routeWps.length - 1;
       var ic = wpi === 0 ? '🚩' : (isLastWp ? '🏁' : '📍');
-      var cl = wpi === 0 ? '#10b981' : (isLastWp ? '#a855f7' : '#94a3b8');
+      var wpIcoCls = wpi === 0 ? ' atf-wp-ico--start' : (isLastWp ? ' atf-wp-ico--end' : ' atf-wp-ico--mid');
       var wpBaseElev = (routeWps[0] && routeWps[0].elev != null) ? routeWps[0].elev : null;
       var dElev = (rw.elev != null && wpBaseElev != null && wpi > 0) ? Math.round(rw.elev - wpBaseElev) : null;
-      var elevBadge = dElev != null ? ' <span style="color:' + (dElev >= 0 ? '#6ee7b7' : '#38bdf8') + '; font-size:9.5px; font-weight:700;">(' + (dElev >= 0 ? '+' : '') + dElev + ' m)</span>' : '';
-      routeWpsHtml += '<div class="atf-wp-row"><div class="atf-wp-left"><span style="color:' + cl + ';">' + ic + '</span>' +
+      var elevBadge = dElev != null ? ' <span class="atf-wp-delta' + (dElev >= 0 ? ' atf-wp-delta--up' : ' atf-wp-delta--down') + '">(' + (dElev >= 0 ? '+' : '') + dElev + ' m)</span>' : '';
+      routeWpsHtml += '<div class="atf-wp-row"><div class="atf-wp-left"><span class="atf-wp-ico' + wpIcoCls + '">' + ic + '</span>' +
         '<div><strong>' + _esc(rw.name) + '</strong>' +
-        (rw.dist != null ? '<div style="font-size:9.5px; color:#94a3b8;">' + _fmtKm(rw.dist) + elevBadge + '</div>' : (elevBadge ? '<div style="font-size:9.5px;">' + elevBadge + '</div>' : '')) +
+        (rw.dist != null ? '<div class="atf-wp-meta">' + _fmtKm(rw.dist) + elevBadge + '</div>' : (elevBadge ? '<div class="atf-wp-meta">' + elevBadge + '</div>' : '')) +
         '</div></div>' +
-        (rw.elev != null ? '<div style="text-align:right;"><div class="atf-wp-elev">' + Math.round(rw.elev) + ' m</div></div>' : '') +
+        (rw.elev != null ? '<div class="atf-wp-elev-wrap"><div class="atf-wp-elev">' + Math.round(rw.elev) + ' m</div></div>' : '') +
         '</div>';
     }
   }
@@ -4936,9 +5005,9 @@ function mountActiveTripFull(slotEl, props) {
               } catch (_) { _rtGain = null; _rtLoss = null; }
               var _planRows = '';
               if (_isRound && routeWps[0]) {
-                _planRows = '<div style="margin-top:8px; display:flex; flex-direction:column; gap:6px;">' +
-                  '<div style="display:flex; align-items:flex-start; gap:8px;"><span aria-hidden="true">🚩</span><div style="min-width:0;"><div style="font-size:10px; font-weight:700; color:#e2e8f0;">' + _esc(_t('widget.activeTrip.route.plannedStart', 'Planned start / check-in')) + '</div><div style="font-size:10.5px; color:#fff; font-weight:700;">' + _esc(routeWps[0].name) + '</div>' + (_plannedStartLbl ? '<div style="font-size:9.5px; color:#94a3b8;">' + _esc(_plannedStartLbl) + '</div>' : '') + (_rtDeparted ? '<div style="font-size:9.5px; color:#10b981; font-weight:700;">✓ ' + _esc(_t('widget.activeTrip.route.checkedInDeparted', 'Checked in · departed')) + '</div>' : '') + '</div></div>' +
-                  '<div style="display:flex; align-items:flex-start; gap:8px;"><span aria-hidden="true">🏁</span><div style="min-width:0;"><div style="font-size:10px; font-weight:700; color:#e2e8f0;">' + _esc(_t('widget.activeTrip.route.plannedReturn', 'Planned return')) + '</div><div style="font-size:10.5px; color:#fff; font-weight:700;">' + _esc(_t('widget.activeTrip.status.returnTo', 'Return to')) + ' ' + _esc(routeWps[0].name) + '</div>' + (_plannedReturnLbl ? '<div style="font-size:9.5px; color:#94a3b8;">' + _esc(_plannedReturnLbl) + '</div>' : '') + '</div></div>' +
+                _planRows = '<div class="atf-rt-plan">' +
+                  '<div class="atf-rt-planrow"><span aria-hidden="true">🚩</span><div class="atf-rt-planbody"><div class="atf-rt-planlbl">' + _esc(_t('widget.activeTrip.route.plannedStart', 'Planned start / check-in')) + '</div><div class="atf-rt-planval">' + _esc(routeWps[0].name) + '</div>' + (_plannedStartLbl ? '<div class="atf-rt-planmeta">' + _esc(_plannedStartLbl) + '</div>' : '') + (_rtDeparted ? '<div class="atf-rt-plandone">✓ ' + _esc(_t('widget.activeTrip.route.checkedInDeparted', 'Checked in · departed')) + '</div>' : '') + '</div></div>' +
+                  '<div class="atf-rt-planrow"><span aria-hidden="true">🏁</span><div class="atf-rt-planbody"><div class="atf-rt-planlbl">' + _esc(_t('widget.activeTrip.route.plannedReturn', 'Planned return')) + '</div><div class="atf-rt-planval">' + _esc(_t('widget.activeTrip.status.returnTo', 'Return to')) + ' ' + _esc(routeWps[0].name) + '</div>' + (_plannedReturnLbl ? '<div class="atf-rt-planmeta">' + _esc(_plannedReturnLbl) + '</div>' : '') + '</div></div>' +
                 '</div>';
               }
               // (A one-way trip used to restate its start and return here, and
@@ -5002,33 +5071,32 @@ function mountActiveTripFull(slotEl, props) {
                 // The next-stop NAME is the companion card's row when that card
                 // is on screen (single source); the metrics and the action stay
                 // here, because they are the route's detail, not a copy of it.
-                _nextCard = '<div style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.25); border-radius:10px; padding:12px 14px; margin-top:8px;">' +
-                  (_companionOwnsProgress ? '' : ('<div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">' +
-                    '<span style="font-size:13px;">' + _typeIco + '</span>' +
+                _nextCard = '<div class="atf-rt-card atf-rt-card--next">' +
+                  (_companionOwnsProgress ? '' : ('<div class="atf-rt-actionhead">' +
+                    '<span class="atf-rt-actionico">' + _typeIco + '</span>' +
                     '<div>' +
-                      '<div style="font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#6ee7b7;">' + _esc(_t('widget.activeTrip.route.next', 'Next')) + ': ' + _esc(_typeLabel) + '</div>' +
-                      '<div style="font-size:12px; font-weight:800; color:#fff;">' + _esc(_nextTitle) + '</div>' +
+                      '<div class="atf-rt-kicker">' + _esc(_t('widget.activeTrip.route.next', 'Next')) + ': ' + _esc(_typeLabel) + '</div>' +
+                      '<div class="atf-rt-name">' + _esc(_nextTitle) + '</div>' +
                     '</div>' +
                   '</div>')) +
                   (_nextFlags.length ? '<div class="atf-wp-flags">' + _atfWpFlagsHtml(_nextFlags) + '</div>' : '') +
-                  '<div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:8px;">' +
-                    (_nwpDist != null && !_isRound ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _fmtKm(_nwpDist) + '</span> ' + _esc(_t('widget.activeTrip.route.toGo', 'to go')) + '</div>' : '') +
-                    (_nwpElevDiff != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:' + (_nwpElevDiff >= 0 ? '#6ee7b7' : '#38bdf8') + '; font-weight:700;">' + (_nwpElevDiff >= 0 ? '+' : '') + _fmtElev(_nwpElevDiff) + '</span> ' + _esc(_t('widget.activeTrip.route.elev', 'elev')) + '</div>' : '') +
-                    (_nwp.elev != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _fmtElev(_nwp.elev) + '</span> ' + _esc(_t('widget.activeTrip.route.elev', 'elev')) + '</div>' : '') +
-                    (_isRound && _plannedReturnLbl && _rtDeparted ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _esc(_plannedReturnLbl) + '</span> ' + _esc(_t('widget.activeTrip.route.plannedReturnShort', 'planned return')) + '</div>' : '') +
-                    (_isRound && _plannedStartLbl && !_rtDeparted ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _esc(_plannedStartLbl) + '</span> ' + _esc(_t('widget.activeTrip.route.plannedStartShort', 'planned start')) + '</div>' : '') +
-                    (!_isRound && _currentWpIdx === 0 && _plannedStartLbl ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _esc(_plannedStartLbl) + '</span> ' + _esc(_t('widget.activeTrip.route.plannedStartShort', 'planned start')) + '</div>' : '') +
-                    (!_isRound && _currentWpIdx > 0 && _nextEtaLbl ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">~ ' + _esc(_nextEtaLbl) + '</span> ETA</div>' : '') +
+                  '<div class="atf-rt-metrics">' +
+                    (_nwpDist != null && !_isRound ? '<div class="atf-rt-metric"><span class="atf-rt-metricval">' + _fmtKm(_nwpDist) + '</span> ' + _esc(_t('widget.activeTrip.route.toGo', 'to go')) + '</div>' : '') +
+                    (_nwpElevDiff != null ? '<div class="atf-rt-metric"><span class="atf-rt-metricval' + (_nwpElevDiff >= 0 ? '' : ' atf-rt-metricval--loss') + '">' + (_nwpElevDiff >= 0 ? '+' : '') + _fmtElev(_nwpElevDiff) + '</span> ' + _esc(_t('widget.activeTrip.route.elev', 'elev')) + '</div>' : '') +
+                    (_nwp.elev != null ? '<div class="atf-rt-metric"><span class="atf-rt-metricval">' + _fmtElev(_nwp.elev) + '</span> ' + _esc(_t('widget.activeTrip.route.elev', 'elev')) + '</div>' : '') +
+                    (_isRound && _plannedReturnLbl && _rtDeparted ? '<div class="atf-rt-metric"><span class="atf-rt-metricval">' + _esc(_plannedReturnLbl) + '</span> ' + _esc(_t('widget.activeTrip.route.plannedReturnShort', 'planned return')) + '</div>' : '') +
+                    (_isRound && _plannedStartLbl && !_rtDeparted ? '<div class="atf-rt-metric"><span class="atf-rt-metricval">' + _esc(_plannedStartLbl) + '</span> ' + _esc(_t('widget.activeTrip.route.plannedStartShort', 'planned start')) + '</div>' : '') +
+                    (!_isRound && _currentWpIdx === 0 && _plannedStartLbl ? '<div class="atf-rt-metric"><span class="atf-rt-metricval">' + _esc(_plannedStartLbl) + '</span> ' + _esc(_t('widget.activeTrip.route.plannedStartShort', 'planned start')) + '</div>' : '') +
+                    (!_isRound && _currentWpIdx > 0 && _nextEtaLbl ? '<div class="atf-rt-metric"><span class="atf-rt-metricval">~ ' + _esc(_nextEtaLbl) + '</span> ETA</div>' : '') +
                   '</div>' +
-                  '<button type="button" id="atf-route-checkin" data-atf-wp-idx="' + _currentWpIdx + '" ' +
-                    'style="width:100%; padding:8px; border-radius:6px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.4); color:#6ee7b7; font-size:11px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">' +
+                  '<button type="button" id="atf-route-checkin" class="atf-rt-checkin" data-atf-wp-idx="' + _currentWpIdx + '">' +
                     '✅ ' + _esc(_btnLabel) + (_isRound ? '' : (': ' + _esc(routeWps[_currentWpIdx].name))) +
                   '</button>' +
                 '</div>';
               } else if (_isRound && _rtDeparted) {
-                _nextCard = '<div style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.25); border-radius:10px; padding:12px 14px; margin-top:8px;">' +
-                  '<div style="font-size:11px; font-weight:700; color:#6ee7b7;">' + _esc(_t('widget.activeTrip.route.onReturnLeg', 'Departed · on return leg')) + '</div>' +
-                  (_plannedReturnLbl ? '<div style="font-size:10px; color:#94a3b8; margin-top:4px;">' + _esc(_t('widget.activeTrip.route.plannedReturnShort', 'Planned return')) + ': <b style="color:#e2e8f0;">' + _esc(_plannedReturnLbl) + '</b></div>' : '') +
+                _nextCard = '<div class="atf-rt-card atf-rt-card--next">' +
+                  '<div class="atf-rt-returnlbl">' + _esc(_t('widget.activeTrip.route.onReturnLeg', 'Departed · on return leg')) + '</div>' +
+                  (_plannedReturnLbl ? '<div class="atf-rt-returnmeta">' + _esc(_t('widget.activeTrip.route.plannedReturnShort', 'Planned return')) + ': <b>' + _esc(_plannedReturnLbl) + '</b></div>' : '') +
                 '</div>';
               }
               // ONE progress row on screen. The Trip Dialer companion card is
@@ -5037,24 +5105,24 @@ function mountActiveTripFull(slotEl, props) {
               // of its restatements: the bar with its label, and the next-stop
               // header. What survives is the route's own measurement (gain /
               // loss), the per-leg detail below, and the check-in ACTION.
-              var _progressCardHtml = '<div style="background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px 14px;">' +
-                '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
-                  '<span style="font-size:11px; font-weight:700; color:#fff;">' + _esc(_t('widget.activeTrip.route.progress', 'Route Progress')) + '</span>' +
-                  '<span id="atf-route-progress-lbl" style="font-size:10px; font-weight:800; color:' + (_rtPct >= 100 && !_isRound ? '#10b981' : '#06b6d4') + ';">' + _esc(_rtCountLabel) + '</span>' +
+              var _progressCardHtml = '<div class="atf-rt-card">' +
+                '<div class="atf-rt-head">' +
+                  '<span class="atf-rt-title">' + _esc(_t('widget.activeTrip.route.progress', 'Route Progress')) + '</span>' +
+                  '<span id="atf-route-progress-lbl" class="atf-rt-pct' + (_rtPct >= 100 && !_isRound ? ' atf-rt-pct--done' : '') + '">' + _esc(_rtCountLabel) + '</span>' +
                 '</div>' +
-                '<div style="height:6px; background:rgba(255,255,255,0.08); border-radius:99px; overflow:hidden;">' +
-                  '<div style="height:100%; width:' + _rtPct + '%; background:linear-gradient(90deg,#06b6d4,#10b981); border-radius:99px; transition:width 0.3s ease;"></div>' +
+                '<div class="atf-rt-track">' +
+                  '<div class="atf-rt-fill" style="width:' + _rtPct + '%;"></div>' +
                 '</div>' +
-                ((_progressKmEst != null && _progressKmEst > 0) ? '<div style="font-size:9.5px; color:#94a3b8; margin-top:6px;">' + (_progressIsEstimate ? '~ ' : '') + _fmtKm(_progressKmEst) + ' done' + (routeDist != null && routeDist > 0 ? ' · ' + _fmtKm(Math.max(0, routeDist - _progressKmEst)) + ' ' + _esc(_t('widget.activeTrip.route.toGo', 'to go')) : '') + '</div>' : '') +
+                ((_progressKmEst != null && _progressKmEst > 0) ? '<div class="atf-rt-sub">' + (_progressIsEstimate ? '~ ' : '') + _fmtKm(_progressKmEst) + ' done' + (routeDist != null && routeDist > 0 ? ' · ' + _fmtKm(Math.max(0, routeDist - _progressKmEst)) + ' ' + _esc(_t('widget.activeTrip.route.toGo', 'to go')) : '') + '</div>' : '') +
                 _planRows +
               '</div>';
-              var _elevTotalsLine = ((_rtGain != null || _rtLoss != null) ? '<div style="font-size:9.5px; color:#94a3b8; margin:2px 0 6px;">' + _esc(_t('widget.activeTrip.route.elevTotals', '↗ {gain} gain · ↘ {loss} loss', { gain: _fmtElev(_rtGain || 0), loss: _fmtElev(_rtLoss || 0) })) + '</div>' : '');
+              var _elevTotalsLine = ((_rtGain != null || _rtLoss != null) ? '<div class="atf-rt-elev">' + _esc(_t('widget.activeTrip.route.elevTotals', '↗ {gain} gain · ↘ {loss} loss', { gain: _fmtElev(_rtGain || 0), loss: _fmtElev(_rtLoss || 0) })) + '</div>' : '');
               return (_companionOwnsProgress ? _elevTotalsLine : _progressCardHtml + _elevTotalsLine) + _nextCard;
             })() +
 
             // Stop timeline (stops, not "waypoints" — the panel's own
             // vocabulary; see routeStopsLabel above)
-            '<div style="margin-top:10px; display:flex; flex-direction:column; gap:0;">' +
+            '<div class="atf-tl">' +
               (function () {
                 var _tml = '';
                 // A LOGGED BREAK IS A PLACE IN THIS ITINERARY (user request:
@@ -5074,17 +5142,17 @@ function mountActiveTripFull(slotEl, props) {
                 } catch (_) { _brk = null; }
                 var _brkPlaced = false;
                 var _brkRow = function (withLine) {
-                  return '<div style="display:flex; align-items:stretch; gap:10px;">' +
-                    '<div style="display:flex; flex-direction:column; align-items:center; width:16px; flex-shrink:0;">' +
-                      '<div style="width:8px; height:8px; border-radius:50%; background:#fbbf24; border:2px solid rgba(251,191,36,0.45); flex-shrink:0; margin-top:4px;"></div>' +
-                      (withLine ? '<div style="width:2px; flex:1; background:rgba(251,191,36,0.35); margin:2px 0;"></div>' : '') +
+                  return '<div class="atf-tl-row">' +
+                    '<div class="atf-tl-rail">' +
+                      '<div class="atf-tl-dot atf-tl-dot--open"></div>' +
+                      (withLine ? '<div class="atf-tl-line atf-tl-line--break"></div>' : '') +
                     '</div>' +
-                    '<div style="padding-bottom:8px; min-width:0;">' +
-                      '<div style="display:flex; align-items:center; gap:5px;">' +
-                        '<span style="font-size:10px;" aria-hidden="true">\u2615</span>' +
-                        '<span style="font-size:10.5px; font-weight:800; color:#fde68a;">' + _esc(_t('widget.activeTrip.route.onBreak', 'On break')) + '</span>' +
+                    '<div class="atf-tl-body">' +
+                      '<div class="atf-tl-head">' +
+                        '<span class="atf-tl-ico" aria-hidden="true">\u2615</span>' +
+                        '<span class="atf-tl-breakname">' + _esc(_t('widget.activeTrip.route.onBreak', 'On break')) + '</span>' +
                       '</div>' +
-                      '<div style="font-size:9px; color:#b45309; margin-top:1px;">' +
+                      '<div class="atf-tl-breakmeta">' +
                         _esc(_brk.mins > 0
                           ? _t('widget.activeTrip.route.onBreakSinceFor', 'since {time} · {n} min',
                             { time: _brk.clock, n: _brk.mins })
@@ -5213,20 +5281,19 @@ function mountActiveTripFull(slotEl, props) {
                   for (var _ri = 0; _ri < _steps.length; _ri++) {
                     var _rs = _steps[_ri];
                     var _rsLast = _ri === _steps.length - 1;
-                    var _rsDot = _rs.done ? '#10b981' : (_rs.current ? '#06b6d4' : 'rgba(255,255,255,0.15)');
-                    var _rsLine = _rs.done ? '#10b981' : 'rgba(255,255,255,0.08)';
-                    _tml += '<div style="display:flex; align-items:stretch; gap:10px;">' +
-                      '<div style="display:flex; flex-direction:column; align-items:center; width:16px; flex-shrink:0;">' +
-                        '<div style="width:8px; height:8px; border-radius:50%; background:' + _rsDot + '; border:2px solid ' + (_rs.current ? '#06b6d4' : 'rgba(255,255,255,0.1)') + '; flex-shrink:0; margin-top:4px;"></div>' +
-                        (!_rsLast ? '<div style="width:2px; flex:1; background:' + _rsLine + '; margin:2px 0;"></div>' : '') +
+                    var _rsState = _rs.done ? 'done' : (_rs.current ? 'current' : 'pending');
+                    _tml += '<div class="atf-tl-row">' +
+                      '<div class="atf-tl-rail">' +
+                        '<div class="atf-tl-dot' + (_rsState === 'done' ? ' atf-tl-dot--done' : (_rsState === 'current' ? ' atf-tl-dot--current' : '')) + '"></div>' +
+                        (!_rsLast ? '<div class="atf-tl-line' + (_rs.done ? ' atf-tl-line--done' : '') + '"></div>' : '') +
                       '</div>' +
-                      '<div style="padding-bottom:8px; min-width:0;">' +
-                        '<div style="display:flex; align-items:center; gap:5px;">' +
-                          '<span style="font-size:10px;">' + _rs.ico + '</span>' +
-                          '<span style="font-size:10.5px; font-weight:' + (_rs.current ? '800' : '600') + '; color:' + (_rs.current ? '#fff' : (_rs.done ? '#10b981' : '#94a3b8')) + ';">' + _esc(_rs.name) + '</span>' +
-                          (_rs.done ? '<span style="font-size:9px; color:#10b981;">✓</span>' : '') +
+                      '<div class="atf-tl-body">' +
+                        '<div class="atf-tl-head">' +
+                          '<span class="atf-tl-ico">' + _rs.ico + '</span>' +
+                          '<span class="atf-tl-name' + (_rsState === 'current' ? ' atf-tl-name--current' : (_rsState === 'done' ? ' atf-tl-name--done' : '')) + '">' + _esc(_rs.name) + '</span>' +
+                          (_rs.done ? '<span class="atf-tl-check">✓</span>' : '') +
                         '</div>' +
-                        (_rs.meta ? '<div style="font-size:9px; color:#64748b; margin-top:1px;">' + _esc(_rs.meta) + '</div>' : '') +
+                        (_rs.meta ? '<div class="atf-tl-meta">' + _esc(_rs.meta) + '</div>' : '') +
                       '</div>' +
                     '</div>';
                     // Show active break on the current/active leg (departure -> return).
@@ -5245,8 +5312,7 @@ function mountActiveTripFull(slotEl, props) {
                     var _isCurrent = _ti === _currentWpIdx;
                     var _twId = (_WC && typeof _WC.waypointId === 'function') ? _WC.waypointId(_tw, _ti) : ('wp-' + _ti);
                     var _isDone = _ti < _currentWpIdx || _checkedIds[(_routeKey ? _routeKey + '-' : '') + _ti] || _checkedIds['wp-' + _ti] || _checkedIds[String(_twId)];
-                    var _dotColor = _isDone ? '#10b981' : (_isCurrent ? '#06b6d4' : 'rgba(255,255,255,0.15)');
-                    var _lineColor = _isDone ? '#10b981' : 'rgba(255,255,255,0.08)';
+                    var _stopState = _isDone ? 'done' : (_isCurrent ? 'current' : 'pending');
                     var _ico = _isFirst ? '🚩' : (_isLastT ? '🏁' : '📍');
                     var _dist = '';
                     // The start row carries "Start: <time>", not "0,0 km":
@@ -5296,19 +5362,19 @@ function mountActiveTripFull(slotEl, props) {
                     var _wpFlags = _atfWaypointFlags(_tw, {
                       resupplyIds: _resupplyIdSet, wpId: _twId, idx: _ti, campNote: _campNote
                     });
-                    _tml += '<div style="display:flex; align-items:stretch; gap:10px;">' +
-                      '<div style="display:flex; flex-direction:column; align-items:center; width:16px; flex-shrink:0;">' +
-                        '<div style="width:8px; height:8px; border-radius:50%; background:' + _dotColor + '; border:2px solid ' + (_isCurrent ? '#06b6d4' : 'rgba(255,255,255,0.1)') + '; flex-shrink:0; margin-top:4px;"></div>' +
-                        (_ti < _totalWps - 1 ? '<div style="width:2px; flex:1; background:' + _lineColor + '; margin:2px 0;"></div>' : '') +
+                    _tml += '<div class="atf-tl-row">' +
+                      '<div class="atf-tl-rail">' +
+                        '<div class="atf-tl-dot' + (_stopState === 'done' ? ' atf-tl-dot--done' : (_stopState === 'current' ? ' atf-tl-dot--current' : '')) + '"></div>' +
+                        (_ti < _totalWps - 1 ? '<div class="atf-tl-line' + (_isDone ? ' atf-tl-line--done' : '') + '"></div>' : '') +
                       '</div>' +
-                      '<div style="padding-bottom:8px; min-width:0;">' +
-                        '<div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">' +
-                          '<span style="font-size:10px;">' + _ico + '</span>' +
-                          '<span style="font-size:10.5px; font-weight:' + (_isCurrent ? '800' : '600') + '; color:' + (_isCurrent ? '#fff' : (_isDone ? '#10b981' : '#94a3b8')) + ';">' + _esc(_tw.name) + '</span>' +
-                          (_isDone ? '<span style="font-size:9px; color:#10b981;">✓</span>' : '') +
+                      '<div class="atf-tl-body">' +
+                        '<div class="atf-tl-head">' +
+                          '<span class="atf-tl-ico">' + _ico + '</span>' +
+                          '<span class="atf-tl-name' + (_stopState === 'current' ? ' atf-tl-name--current' : (_stopState === 'done' ? ' atf-tl-name--done' : '')) + '">' + _esc(_tw.name) + '</span>' +
+                          (_isDone ? '<span class="atf-tl-check">✓</span>' : '') +
                           (_wpFlags.length ? _atfWpFlagsHtml(_wpFlags) : '') +
                         '</div>' +
-                        (_metaParts.length ? '<div style="font-size:9px; color:#64748b; margin-top:1px;">' + _esc(_metaParts.join(' · ')) + '</div>' : '') +
+                        (_metaParts.length ? '<div class="atf-tl-meta">' + _esc(_metaParts.join(' · ')) + '</div>' : '') +
                       '</div>' +
                     '</div>';
                     // The pause sits at the CURRENT stop — including the case
@@ -5347,16 +5413,16 @@ function mountActiveTripFull(slotEl, props) {
                   var _pbMeta = (_pbFrom && _pbTo)
                     ? (_pbFrom + ' → ' + _pbTo + ' · ' + _pbMins + ' min')
                     : (_pbMins + ' min');
-                  _tml += '<div style="display:flex; align-items:stretch; gap:10px;">' +
-                    '<div style="display:flex; flex-direction:column; align-items:center; width:16px; flex-shrink:0;">' +
-                      '<div style="width:8px; height:8px; border-radius:50%; background:rgba(251,191,36,0.55); border:2px solid rgba(251,191,36,0.3); flex-shrink:0; margin-top:4px;"></div>' +
+                  _tml += '<div class="atf-tl-row">' +
+                    '<div class="atf-tl-rail">' +
+                      '<div class="atf-tl-dot atf-tl-dot--break"></div>' +
                     '</div>' +
-                    '<div style="padding-bottom:8px; min-width:0;">' +
-                      '<div style="display:flex; align-items:center; gap:5px;">' +
-                        '<span style="font-size:10px;" aria-hidden="true">\u2615</span>' +
-                        '<span style="font-size:10.5px; font-weight:600; color:#e2e8f0;">' + _esc(_t('widget.activeTrip.route.breaks', 'Breaks')) + '</span>' +
+                    '<div class="atf-tl-body">' +
+                      '<div class="atf-tl-head">' +
+                        '<span class="atf-tl-ico" aria-hidden="true">\u2615</span>' +
+                        '<span class="atf-tl-breakspan">' + _esc(_t('widget.activeTrip.route.breaks', 'Breaks')) + '</span>' +
                       '</div>' +
-                      '<div style="font-size:9px; color:#64748b; margin-top:1px;">' + _esc(_pbMeta) + '</div>' +
+                      '<div class="atf-tl-meta">' + _esc(_pbMeta) + '</div>' +
                     '</div>' +
                   '</div>';
                 }
@@ -5367,11 +5433,11 @@ function mountActiveTripFull(slotEl, props) {
             )
           ) : (
             // ── Pre-deploy / Complete: full route itinerary ──────────
-            '<div style="display:flex; align-items:center; gap:10px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px 14px; margin-bottom:8px;">' +
-              '<span style="font-size:15px;">' + ((window.UL_ICONS || {}).svgMap || '') + '</span>' +
+            '<div class="atf-rt-itinerary">' +
+              '<span class="atf-rt-itinerary-ico">' + ((window.UL_ICONS || {}).svgMap || '') + '</span>' +
               '<div>' +
-                (routeStopsLabel ? '<div style="font-size:11px; font-weight:700; color:#fff;">' + _esc(routeStopsLabel) + '</div>' : '') +
-                '<div style="font-size:9.5px; color:#94a3b8; margin-top:1px;">' +
+                (routeStopsLabel ? '<div class="atf-rt-itinerary-title">' + _esc(routeStopsLabel) + '</div>' : '') +
+                '<div class="atf-rt-itinerary-sub">' +
                   (state === 'complete' ? 'Trip complete' : 'Full route itinerary') +
                 '</div>' +
               '</div>' +
