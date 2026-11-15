@@ -901,7 +901,13 @@ function onTrailWindow(over = {}) {
     localStorage: mkLocalStorage({ td_user_profile: JSON.stringify({ emergencyName: 'Ana', emergencyPhone: '555' }) }),
     atDeriveTripState: () => 'active',
     atLoadConfirmState: () => ({ mission_deployed_at: new Date(Date.now() - 84 * 60000).toISOString() }),
-    atCurrentLocation: () => ({ waypoints: wps, current: wps[1], complete: false, total: wps.length }),
+    // The canonical seam's real shape: the pointer PLUS the reached set. The
+    // card no longer reads the pointer's own km as "distance walked" (audit
+    // §3.4); progress is the projection's answer for who is actually reached.
+    atCurrentLocation: () => ({
+      waypoints: wps, current: wps[2], complete: false, total: wps.length,
+      visitedIds: ['w1', 'w2'], arrivedCount: 2,
+    }),
     TripTimeAdvisor: { sunTimesFor: () => ({ sunrise: 6 * 60 + 40, sunset: 20 * 60 + 14 }) },
     HydrationScenarioCalculator: {
       tripDraftScenario: () => ({ people: [{}] }),
@@ -928,9 +934,9 @@ test('TripDialerCompanionCard: the on-trail card reports state, not a readiness 
     env: { ...FULL_ENV, weatherData: w.__tdWeatherService.getWeatherData(), onTrail: true },
   }));
 
-  // Progress from the canonical check-in pointer: waypoint 2 of 3, 8.4 of 21 km.
-  assert.match(html, /8\.4 \/ 21 km/, 'the route progress is the real distance from the check-in pointer');
-  assert.match(html, /Fuente de los Navarros/, 'and it names the waypoint that is next');
+  // Progress from the ONE projection: two of three stops reached, 8.4 of 21 km.
+  assert.match(html, /8\.4 \/ 21 km/, 'the route progress is the distance actually walked');
+  assert.match(html, /Refugio/, 'and it names the waypoint that is next');
   assert.match(html, /br-ot-route[^>]*aria-label="40 percent of the route covered"/,
     'the track states its position for a screen reader, not just its colour');
 

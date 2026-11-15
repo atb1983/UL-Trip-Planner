@@ -132,6 +132,14 @@
     + '.tr-wp-here{display:none;width:6px;height:6px;border-radius:50%;background:var(--accent,#06b6d4);box-shadow:0 0 0 3px rgba(6,182,212,0.22);flex-shrink:0}'
     + '.tr-wp-pill--current .tr-wp-here{display:block}'
     // Mini preview (collapsed Everything-Else state).
+    // One progress line (read-only card): label + percent + bar + next stop.
+    + '.tr-progress{display:flex;flex-direction:column;gap:3px;padding:1px 1px 0}'
+    + '.tr-progress-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}'
+    + '.tr-progress-lbl{font-size:8.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--text-tertiary,#64748b)}'
+    + '.tr-progress-pct{font-family:Sora,sans-serif;font-weight:850;font-size:11px;color:var(--accent,#06b6d4);font-variant-numeric:tabular-nums}'
+    + '.tr-progress-track{height:5px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden}'
+    + '.tr-progress-fill{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,rgba(6,182,212,.9),rgba(16,185,129,.9))}'
+    + '.tr-progress-next{font-size:9.5px;font-weight:700;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.tr-mini-preview{display:none;gap:8px;align-items:center;min-width:0}'
     + '[data-widget-state="mini"] .tr-widget-root{display:none!important}'
     + '[data-widget-state="mini"] .tr-mini-preview{display:flex!important}'
@@ -388,7 +396,8 @@
       // Exposed for the mini preview / hosts that want the distance-weighted
       // answer; never re-derived here.
       percent: progress ? progress.percent : null,
-      nextId: (progress && progress.next) ? progress.next.wpId : null
+      // The projection's checkpoint shape is `{ id, index, name, role }`.
+      nextId: (progress && progress.next) ? progress.next.id : null
     };
   }
 
@@ -399,13 +408,6 @@
   // every other surface read the same pointer. The write goes through the
   // same store seam they all use (js/waypoint-checkins.mjs → saveCheckins),
   // under the same route-scoped bucket and the same canonical waypoint id.
-
-  function _loadCheckins(data) {
-    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
-    if (!WC || typeof WC.loadCheckins !== 'function') return null;
-    try { return WC.loadCheckins(window.localStorage, _routeKey(data)) || []; }
-    catch (_) { return []; }
-  }
 
   // ── Resupply stops (the user's own plan) ───────────────────────────────
   //
@@ -436,321 +438,6 @@
     }
     return { byId: byId, ids: ids, count: ids.length };
   }
-
-  /**
-   * Tag/untag one waypoint as a resupply stop.
-   *
-   * Reads and writes the WHOLE list (every route bucket), because the store is
-   * one flat array shared by every trip on the browser: filtering to this
-   * route's records and writing that back would delete the other trips' tags.
-   * Returns false when nothing was written — the module is absent, the index is
-   * out of range, or the store refused a NEW tag at its per-route cap (an
-   * untoggle at the cap still succeeds, so the caller can tell the user the
-   * difference).
-   */
-  function _toggleResupplyStop(data, idx) {
-    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
-    if (!WC || typeof WC.toggleResupplyStop !== 'function'
-        || typeof WC.saveResupplyStops !== 'function') return false;
-    var wps = (data && data.waypoints) || [];
-    if (idx < 0 || idx >= wps.length) return false;
-    var id = _wpId(WC, wps[idx], idx);
-    if (!id) return false;
-    var list = [];
-    try { list = WC.loadResupplyStops(window.localStorage) || []; } catch (_) { list = []; }
-    var next;
-    try { next = WC.toggleResupplyStop(list, _routeKey(data), id); } catch (_) { return false; }
-    // The store returns the SAME array when it refuses to add (the cap). An
-    // untoggle always builds a new one, so identity here means "no change".
-    if (next === list) { _resupplyCapToast(); return false; }
-    WC.saveResupplyStops(next, window.localStorage);
-    return true;
-  }
-
-  /** The per-route stop cap is a real refusal the user has to be told about —
-   *  a chip that silently does nothing reads as a broken control. */
-  function _resupplyCapToast() {
-    try {
-      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-        window.globalShowToast('⚠️ ' + _t('widget.tripRoute.resupplyCapToast', 'Too many resupply stops on this route'), 'warning');
-      }
-    } catch (_) { /* no toast seam — the chip simply does not move */ }
-  }
-
-  // Real pace only: PaceEngine needs TWO timestamped check-ins that carry
-  // coordinates, so before that this says what to do instead of inventing a
-  // number (the retired card's rule — kept). `ok:false` means the line is the
-  // neutral instruction, not a measurement (the row styles it quieter).
-  function _paceInfo(data, stats) {
-    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
-    if (!WC || typeof WC.paceSummary !== 'function') return null;
-    var list = _loadCheckins(data);
-    if (!list) return null;
-    var opts = {};
-    if (stats && typeof stats.dist === 'number' && isFinite(stats.dist)) opts.totalKm = stats.dist;
-    // Compare against the TRIP's activity, not the 5 km/h walker default
-    // (audit §3.2). The assembled route carries an activity only on some
-    // paths; absent, the engine default stays and the line is unchanged.
-    try {
-      if (data && data.activity && typeof window !== 'undefined' && window.RouteUiHelpers
-          && typeof window.RouteUiHelpers.baseKphForActivity === 'function') {
-        var baseKph = Number(window.RouteUiHelpers.baseKphForActivity(data.activity, 0)) || 0;
-        if (baseKph > 0) opts.baseKph = baseKph;
-      }
-    } catch (_) { /* no table — keep the engine default */ }
-    var pace = null;
-    try { pace = WC.paceSummary(list, opts); } catch (_) { pace = null; }
-    if (!pace || !pace.ok) {
-      return { ok: false, text: _t('widget.tripRoute.paceNeutral', 'Check in twice to track your pace') };
-    }
-    var mins = String(Math.abs(pace.minutesAhead));
-    return {
-      ok: true,
-      text: pace.minutesAhead >= 0
-        ? _t('widget.tripRoute.paceAhead', '{n} min ahead of plan').replace('{n}', mins)
-        : _t('widget.tripRoute.paceBehind', '{n} min behind plan').replace('{n}', mins)
-    };
-  }
-
-  // Cumulative km-along-route for one waypoint (null when the stats carry no
-  // per-waypoint legs).
-  function _alongKm(stats, i) {
-    var legs = stats && stats.legs;
-    if (!legs || !Array.isArray(legs) || i <= 0 || i >= legs.length) return null;
-    return (typeof legs[i] === 'number' && isFinite(legs[i])) ? legs[i] : null;
-  }
-
-  // The current-waypoint row's parts: where the trip is, the elevation + km
-  // along route, the pace vs plan and the one-tap check-in. Built from the
-  // SAME `state` the pills and markers use, so the three cannot disagree.
-  // Returns null when there is nothing to check in (no route / no pointer).
-  function _hereRow(data, stats, state) {
-    if (!state || !state.total) return null;
-    if (state.complete) {
-      var doneLbl = _t('widget.tripRoute.routeComplete', 'Route complete');
-      return {
-        cls: 'tr-here tr-here--done',
-        aria: doneLbl,
-        inner: '<div class="tr-here-info">'
-          // One line: the label already says the route is complete, and the
-          // pills below carry which waypoints made it so. The second line was
-          // a 20px restatement of the same sentence.
-          + '<span class="tr-here-lbl">✓ ' + _esc(doneLbl) + '</span>'
-          + '</div>'
-      };
-    }
-    if (state.currentId == null || state.currentIndex < 0) return null;
-    var wps = data.waypoints || [];
-    var cur = wps[state.currentIndex] || {};
-    var name = _wpLabel(cur) || ('#' + (state.currentIndex + 1));
-    var elev = _fmtElev(cur.elev != null ? cur.elev : cur.z);
-    var km = _alongKm(stats, state.currentIndex);
-    // If a previous waypoint is checked in, the current unchecked waypoint is
-    // the NEXT target (in transit toward it), not the user's current location.
-    var inTransitToCurrent = false;
-    if (state.currentIndex > 0 && state.passed) {
-      var prev = wps[state.currentIndex - 1];
-      var prevId = _wpId((typeof window !== 'undefined') ? window.WaypointCheckins : null, prev, state.currentIndex - 1);
-      inTransitToCurrent = !!(state.passed[prevId] || state.passed['wp-' + (state.currentIndex - 1)]);
-    }
-    var prevKm = (inTransitToCurrent && state.currentIndex > 0) ? _alongKm(stats, state.currentIndex - 1) : null;
-    var legKm = (km != null && prevKm != null) ? Math.max(0, km - prevKm) : (km != null ? km : null);
-    var meta;
-    if (inTransitToCurrent) {
-      meta = (elev !== '--' ? '⛰️ ' + elev + (legKm != null ? ' · ' : '') : '')
-        + (legKm != null ? _fmtDist(legKm) + ' ' + _t('widget.tripRoute.toGo', 'to go') : '');
-    } else {
-      meta = (elev !== '--' ? '⛰️ ' + elev + (km != null ? ' · ' : '') : '')
-        + (km != null ? _fmtDist(km) + ' ' + _t('widget.tripRoute.alongRoute', 'along route') : '');
-    }
-    var pace = _paceInfo(data, stats);
-    var isLast = (state.currentIndex === state.total - 1);
-    var isDerivedReturn = !!(data && data._derivedReturnTrip && isLast);
-    var isSimpleRound = !!(data && data._derivedReturnTrip && state.total === 2);
-    var btnText = _t('widget.tripRoute.checkIn', 'Check in');
-    var btnAria = _t('widget.tripRoute.checkInAria', 'Check in at {name}').replace('{name}', name);
-    if (isDerivedReturn) {
-      // Derived return for simple out-and-back: first check-in is start, second is return.
-      var startId = _wpId((typeof window !== 'undefined') ? window.WaypointCheckins : null, wps[0], 0);
-      var departed = !!(state.passed && state.passed[startId]);
-      btnText = departed ? _t('widget.activeTrip.route.checkInReturn', 'Check In Return') : _t('widget.activeTrip.route.checkInStart', 'Check In at Start');
-      btnAria = btnText + ': ' + name;
-    } else if (isLast && !isSimpleRound) {
-      btnText = _t('widget.activeTrip.route.checkInDestination', 'Check In Destination');
-      btnAria = btnText + ': ' + name;
-    }
-    var hereLbl = inTransitToCurrent
-      ? _t('widget.tripRoute.headingTo', 'Heading to')
-      : _t('widget.tripRoute.here', 'You are here');
-    return {
-      cls: 'tr-here',
-      aria: inTransitToCurrent ? _t('widget.tripRoute.nextAria', 'Next waypoint') : _t('widget.tripRoute.currentAria', 'Current waypoint'),
-      inner: '<div class="tr-here-info">'
-        + '<span class="tr-here-lbl">📍 ' + _esc(hereLbl) + '</span>'
-        + '<span class="tr-here-name">' + _esc(name) + '</span>'
-        + (meta ? '<span class="tr-here-meta">' + _esc(meta) + '</span>' : '')
-        + (pace ? '<span class="tr-here-pace' + (pace.ok ? '' : ' tr-here-pace--neutral') + '">⏱️ ' + _esc(pace.text) + '</span>' : '')
-        + '</div>'
-        + '<button type="button" class="ul-cta ul-cta--primary tr-checkin-btn" data-tr-checkin="' + state.currentIndex + '"'
-        + ' aria-label="' + _esc(btnAria) + '">'
-        + '<span aria-hidden="true">⚡</span> ' + _esc(btnText)
-        + '</button>'
-    };
-  }
-
-  // ── Breaks ──────────────────────────────────────────────────────────
-  // A logged pause (user request: "a way to check in a temporary stop ... or a
-  // break. we should log it"). It is NOT a third check-in: a check-in moves the
-  // progress pointer and feeds the pace math, so saying "I sat down for ten
-  // minutes" that way would report the trip further along and slower than it
-  // is. The record lives in the SAME on-trail store, in its own list.
-  function _breakClock(ts) {
-    var d = new Date(Number(ts));
-    if (isNaN(d.getTime())) return '--:--';
-    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-  }
-
-  function _breakRowParts(list) {
-    var open = null;
-    var last = null;
-    for (var i = 0; i < list.length; i++) {
-      var b = list[i];
-      if (!b) continue;
-      if (b.endedAt == null) open = b;
-      last = b;
-    }
-    var label;
-    var action;
-    if (open) {
-      label = _t('widget.tripRoute.breakOn', 'On break since {time}')
-        .replace('{time}', _breakClock(open.startedAt));
-      action = '<button type="button" class="tr-break-btn tr-break-btn--end" data-tr-break="end" aria-label="'
-        + _esc(_t('widget.tripRoute.breakEndAria', 'End the break')) + '">☕ '
-        + _esc(_t('widget.tripRoute.breakEnd', 'End break')) + '</button>';
-    } else {
-      var lastTxt = '';
-      if (last && last.endedAt != null) {
-        var mins = Math.max(1, Math.round((last.endedAt - last.startedAt) / 60000));
-        lastTxt = _t('widget.tripRoute.breakLast', 'Last break {n} min').replace('{n}', String(mins));
-      }
-      label = lastTxt || _t('widget.tripRoute.breakHint', 'Taking a longer stop? Log it so the day accounts for it.');
-      action = '<button type="button" class="tr-break-btn" data-tr-break="start" aria-label="'
-        + _esc(_t('widget.tripRoute.breakStartAria', 'Log a break')) + '">☕ '
-        + _esc(_t('widget.tripRoute.breakStart', 'Take a break')) + '</button>';
-    }
-    return { open: !!open, inner: '<span class="tr-break-txt">' + _esc(label) + '</span>' + action };
-  }
-
-  function _breakListFor(data) {
-    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
-    if (!WC || typeof WC.loadBreaks !== 'function' || typeof window === 'undefined'
-        || !window.localStorage) return null;
-    try { return WC.loadBreaks(window.localStorage, _routeKey(data)) || []; } catch (_) { return null; }
-  }
-
-  function _breakRowHtml(data) {
-    var list = _breakListFor(data);
-    if (!list) return '';
-    var parts = _breakRowParts(list);
-    return '<div class="tr-break-row' + (parts.open ? ' is-open' : '') + '" data-tr-break-row role="group" aria-label="'
-      + _esc(_t('widget.tripRoute.breakRow', 'Breaks')) + '">' + parts.inner + '</div>';
-  }
-
-  // Swap the row in place from the store as it is NOW, so logging a break never
-  // re-renders the card (a re-render would tear down and re-boot Leaflet).
-  function _refreshBreakRow(slotEl, data) {
-    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
-    var row = slotEl.querySelector('[data-tr-break-row]');
-    var list = _breakListFor(data);
-    if (!row || !list) return;
-    var parts = _breakRowParts(list);
-    row.innerHTML = parts.inner;
-    if (typeof row.setAttribute === 'function') {
-      row.setAttribute('class', 'tr-break-row' + (parts.open ? ' is-open' : ''));
-    }
-  }
-
-  // Delegated off the widget root (same reason as the check-in and resupply
-  // rows): the row's state changes in place, so no handler is orphaned by it.
-  function _wireBreak(slotEl, data) {
-    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
-    var root = slotEl.querySelector('.tr-widget-root');
-    if (!root || root.__trBreakWired || typeof root.addEventListener !== 'function') return;
-    root.__trBreakWired = true;
-    root.addEventListener('click', function (ev) {
-      var t = ev && ev.target;
-      var btn = (t && typeof t.closest === 'function') ? t.closest('[data-tr-break]') : null;
-      if (!btn) return;
-      if (ev.stopPropagation) ev.stopPropagation();
-      var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
-      if (!WC || typeof window === 'undefined' || !window.localStorage) return;
-      // ONE write for both surfaces that offer a pause (audit 2026-11): the
-      // store's `toggleTripBreak`/`endTripBreak` own the load → flip → save. The
-      // bucket is passed EXPLICITLY — this card resolves its own key from the
-      // route data, and letting the store re-derive it from the draft could
-      // write under a different one than the row below reads.
-      var key = _routeKey(data);
-      var out = btn.getAttribute('data-tr-break') === 'end'
-        ? (typeof WC.endTripBreak === 'function' ? WC.endTripBreak(window.localStorage, data, Date.now(), key) : null)
-        : (typeof WC.toggleTripBreak === 'function' ? WC.toggleTripBreak(window.localStorage, data, Date.now(), key) : null);
-      if (!out) return;
-      _refreshBreakRow(slotEl, data);
-    });
-  }
-
-  function _hereRowHtml(data, stats, state) {
-    var row = _hereRow(data, stats, state);
-    if (!row) return '';
-    return '<div class="' + row.cls + '" data-tr-here role="group" aria-label="' + _esc(row.aria) + '">'
-      + row.inner + '</div>';
-  }
-
-  // Record a check-in for the waypoint at `idx` through the shared store.
-  // Returns false when the store is absent (pre-boot / sandbox) or the index
-  // is unknown — the caller then leaves the card untouched rather than
-  // pretending something was saved.
-  function _recordCheckin(data, idx) {
-    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
-    if (!WC || typeof WC.recordCheckin !== 'function' || typeof WC.saveCheckins !== 'function') return false;
-    var wp = (data.waypoints || [])[idx];
-    if (!wp) return false;
-    var routeKey = _routeKey(data);
-    var rec = { wpId: _wpId(WC, wp, idx), routeKey: routeKey, timestamp: Date.now() };
-    if (typeof wp.lat === 'number' && isFinite(wp.lat)
-        && typeof wp.lon === 'number' && isFinite(wp.lon)) {
-      rec.lat = wp.lat;
-      rec.lon = wp.lon;
-    }
-    try {
-      var list = WC.loadCheckins(window.localStorage, routeKey) || [];
-      // Idempotent: a waypoint that already carries a record is never written
-      // twice. A double-tap (or a stale button) would otherwise add a second
-      // timestamp for the same waypoint and skew the pace computation.
-      for (var e = 0; e < list.length; e++) {
-        if (list[e] && String(list[e].wpId) === rec.wpId) return false;
-      }
-      WC.saveCheckins(WC.recordCheckin(list, rec), window.localStorage);
-      return true;
-    } catch (_) { return false; }
-  }
-
-  // Swap the row in place from the store as it is NOW. The row is re-rendered
-  // (not re-mounted) so a check-in never tears down and re-boots Leaflet. The
-  // outer class + aria-label are re-applied too, because a check-in moves the
-  // row between states (current → done → complete).
-  function _refreshHereRow(slotEl, data) {
-    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
-    var row = slotEl.querySelector('[data-tr-here]');
-    if (!row) return;
-    var built = _hereRow(data, _computeStats(data), _checkinState(data));
-    if (!built) { row.innerHTML = ''; return; }
-    if (typeof row.setAttribute === 'function') {
-      row.setAttribute('class', built.cls);
-      row.setAttribute('aria-label', built.aria);
-    }
-    row.innerHTML = built.inner;
-  }
-
   // ── Data ───────────────────────────────────────────────────────────
 
   // Canonical trip-route assembler (same source as the AT map button).
@@ -1029,41 +716,6 @@
     return '<div class="tr-stats">' + cells.join('') + '</div>';
   }
 
-  function _wpPillHtml(wp, i, total, state, tags) {
-    var type = _wpType(i, total);
-    var typeLabel = type === 'start' ? _t('widget.tripRoute.start', 'Start')
-      : type === 'dest' ? _t('widget.tripRoute.dest', 'Destination')
-      : _t('widget.tripRoute.stop', 'Stop');
-    var ico = type === 'start' ? '📍' : (type === 'dest' ? '🏁' : '🔹');
-    var jumpAria = _t('widget.tripRoute.jumpAria', 'Jump to {name}').replace('{name}', _wpLabel(wp) || String(i + 1));
-    // Check-in state, baked at render so it survives a re-render and can be
-    // toggled in place (classes + aria-current) when the pointer moves.
-    var id = _wpId((typeof window !== 'undefined') ? window.WaypointCheckins : null, wp, i);
-    var done = !!(state && state.passed[id]);
-    var current = !!(state && state.currentId != null && state.currentId === id);
-    // Resupply: the pill is marked when THIS waypoint is one of the stops the
-    // user tagged (the ⬡ itself is the pill's own `::after`, so a tag toggled in
-    // place can add and remove the badge — a span baked into this markup could
-    // only ever be added by a full re-render).
-    var tagged = !!(tags && tags.byId && tags.byId[id]);
-    var resupplyAria = tagged ? ' · ' + _t('widget.tripRoute.resupplyStopAria', 'resupply stop') : '';
-    var cls = 'tr-wp-pill' + (done ? ' tr-wp-pill--done' : '') + (current ? ' tr-wp-pill--current' : '') + (tagged ? ' tr-wp-pill--resupply' : '');
-    var ariaLabel = jumpAria + (resupplyAria ? ' · ' + resupplyAria : '');
-    // The pill's pressed state IS its tick: a done waypoint that announces
-    // aria-pressed="false" tells a screen reader the opposite of what the user
-    // sees (the start/return pills were both ticked and both announced unpressed).
-    return '<button type="button" class="' + cls + '" data-tr-wp="' + i + '" aria-pressed="' + (done ? 'true' : 'false') + '"'
-      + (current ? ' aria-current="step"' : '')
-      + ' aria-label="' + _esc(ariaLabel) + '">'
-      + '<span class="tr-wp-ico" aria-hidden="true">' + ico + '</span>'
-      + '<span class="tr-wp-txt">'
-      + '<span class="tr-wp-type">' + _esc(typeLabel) + '</span>'
-      + '<span class="tr-wp-name">' + _esc(_wpLabel(wp) || ('#' + (i + 1))) + '</span>'
-      + '</span>'
-      + '<span class="tr-wp-here" aria-hidden="true"></span>'
-      + '</button>';
-  }
-
   function _popupHtml(wp, i, total, stats, state, tags) {
     var type = _wpType(i, total);
     var typeLabel = type === 'start' ? _t('widget.tripRoute.start', 'Start')
@@ -1138,34 +790,34 @@
       })
       : '';
   }
-
-  /**
-   * The resupply-stop toggle row — the user tagging where they can restock.
-   *
-   * One chip per INTERIOR waypoint (index 1..n-2): the trailhead is where the
-   * user sets out with what they carry and the destination is where they end, so
-   * neither is a resupply stop on the way (the store's boundary derivation
-   * refuses both for the same reason — a leg with nothing in front of it is not
-   * a leg). Under three waypoints there is nothing to tag, so no row.
-   */
-  function _resupplyRowHtml(data, tags) {
-    var wps = (data && data.waypoints) || [];
-    // null = the store module is absent (pre-boot / sandbox): render nothing
-    // rather than a row whose buttons cannot work.
-    if (!tags || wps.length < 3) return '';
-    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
-    var chips = '';
-    for (var i = 1; i < wps.length - 1; i++) {
-      var on = !!tags.byId[_wpId(WC, wps[i], i)];
-      var label = _wpLabel(wps[i]) || ('#' + (i + 1));
-      chips += '<button type="button" class="tr-rs-chip" data-tr-rs="' + i + '" aria-pressed="' + (on ? 'true' : 'false') + '"'
-        + ' aria-label="' + _esc(_t('widget.tripRoute.resupplyToggleAria', 'Toggle resupply stop at {name}').replace('{name}', label)) + '">'
-        + '⬡ ' + _esc(label) + '</button>';
+  // ONE progress line, from the shared projection (`_checkinState` wraps
+  // buildTrailProgress): how far along, and what is next. A read-only card
+  // states the fact once; it never offers the action that changes it.
+  function _progressRowHtml(data, stats, state) {
+    if (!state || !state.total) return '';
+    var pct = (state.percent != null)
+      ? Math.max(0, Math.min(100, Math.round(state.percent)))
+      : Math.round(((state.done || 0) / state.total) * 100);
+    var label = state.complete
+      ? _t('widget.tripRoute.routeComplete', 'Route complete')
+      : _t('widget.tripRoute.progress', 'Progress');
+    var nextName = '';
+    if (!state.complete && state.nextId) {
+      var wps = (data && data.waypoints) || [];
+      var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+      for (var i = 0; i < wps.length; i++) {
+        if (_wpId(WC, wps[i], i) === String(state.nextId)) { nextName = _wpLabel(wps[i]); break; }
+      }
     }
-    return '<div class="tr-rs-row" role="group" aria-label="' + _esc(_t('widget.tripRoute.resupplyRow', 'Resupply stops')) + '">'
-      + '<span class="tr-rs-cap">' + _esc(_t('widget.tripRoute.resupplyCap', 'Resupply')) + '</span>'
-      + chips
-      + '<span class="tr-rs-hint">' + _esc(_t('widget.tripRoute.resupplyHint', 'Tag where you can restock water + food')) + '</span>'
+    return '<div class="tr-progress" role="group" aria-label="' + _esc(label) + '">'
+      + '<div class="tr-progress-head">'
+      +   '<span class="tr-progress-lbl">' + _esc(label) + '</span>'
+      +   '<span class="tr-progress-pct">' + pct + '%</span>'
+      + '</div>'
+      + '<div class="tr-progress-track"><span class="tr-progress-fill" style="width:' + pct + '%"></span></div>'
+      + (nextName
+        ? '<div class="tr-progress-next">' + _esc(_t('widget.tripRoute.next', 'Next')) + ': ' + _esc(nextName) + '</div>'
+        : '')
       + '</div>';
   }
 
@@ -1173,10 +825,7 @@
     opts = opts || {};
     var stats = _computeStats(data);
     var name = _routeName(data);
-    var pills = '';
     var wps = data.waypoints || [];
-    var tags = _resupplyTags(data);
-    for (var i = 0; i < wps.length; i++) pills += _wpPillHtml(wps[i], i, wps.length, state, tags);
     var mode = _modeMeta(data.transportMode);
     var modeHtml = mode.label
       ? '<div class="tr-stat tr-stat--mode" title="' + _esc(_t('widget.tripRoute.transportMode', 'Transport mode')) + '">'
@@ -1253,19 +902,17 @@
       + (opts.startOnly ? '' : _statsStripHtml(stats, modeHtml, data))
       + (opts.startOnly ? '' : timingHtml)
       + startOnlyHtml
-      // In start-only mode the trip begins where the user already is, so
-      // the "You are here / Check in" row would duplicate the start location
-      // and offer a meaningless check-in. The start-only block above is the
-      // right place to read that location.
-      + (opts.startOnly ? '' : _hereRowHtml(data, stats, state))
-      // A closed loop offers no "taking a longer stop?" prompt: there is no
-      // remaining day to account for, and the 44px CTA was the tallest row
-      // left under a finished route.
-      + (opts.startOnly || (state && state.complete) ? '' : _breakRowHtml(data))
-      + (opts.startOnly ? '' : '<div class="tr-wp-row" role="group" aria-label="' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '">' + pills + '</div>')
-      + (opts.startOnly ? '' : _resupplyRowHtml(data, tags))
+      // READ-ONLY CARD (docs/active-trip-on-trail-timeline-audit.md §6.4).
+      // The dashboard card states the route, its honest stats and ONE progress
+      // line; tapping it opens the operator surfaces. Check-in, breaks,
+      // resupply marks and the waypoint pills live in the Active Trip route
+      // pane and the Trip Route full panel — one operator per context, so a
+      // reader can never complete the same trip in three places and see three
+      // answers. The completion line went with them: completion is stated by
+      // the card/chronology, from the same projection this line formats.
+      + (opts.startOnly ? '' : _progressRowHtml(data, stats, state))
       + '</div>';
-    return { body: body, name: name, stats: stats, tags: tags };
+    return { body: body, name: name, stats: stats };
   }
 
   // The collapsed row's one-line summary. Same rule as the strip: a route with
@@ -1313,7 +960,6 @@
     );
     _wire(slotEl, props, data, opts);
     _wireCheckinSync(slotEl, data);
-    _wireResupplySync(slotEl, data);
     // Deferred so the synchronous AT step-layout mini pass (which runs right
     // after mountProfile) has applied data-widget-state="mini" before we
     // decide — a card that is about to collapse must not boot Leaflet.
@@ -1591,24 +1237,6 @@
     }
   }
 
-  function _jumpTo(slotEl, data, idx) {
-    var wps = (data && data.waypoints) || [];
-    var wp = wps[idx];
-    if (!wp || typeof wp.lat !== 'number' || typeof wp.lon !== 'number') return;
-    _setActivePill(slotEl, idx);
-    var host = slotEl.querySelector('.tr-map-host');
-    if (host && host._trMap) {
-      try {
-        var targetZoom = Math.max(host._trMap.getZoom(), 14);
-        if (typeof host._trMap.flyTo === 'function') {
-          host._trMap.flyTo([wp.lat, wp.lon], targetZoom, { duration: 0.6 });
-        } else {
-          host._trMap.setView([wp.lat, wp.lon], targetZoom);
-        }
-      } catch (_) {}
-    }
-  }
-
   // ── Wiring ─────────────────────────────────────────────────────────
 
   function _watchExpand(slotEl, data, opts) {
@@ -1695,116 +1323,8 @@
   function _wire(slotEl, props, data, opts) {
     if (!slotEl) return;
     _watchExpand(slotEl, data, opts);
-    _wireCheckin(slotEl, data);
-    _wireBreak(slotEl, data);
-    _wireResupply(slotEl, data);
     _wireCardTap(slotEl);
-    var pillRow = slotEl.querySelector('.tr-wp-row');
-    if (pillRow) {
-      // Keep handler identity for potential off/on; one listener per render.
-      if (!pillRow.__trWired) {
-        pillRow.__trWired = true;
-        pillRow.addEventListener('click', function (ev) {
-          var t = ev && ev.target;
-          var pill = t && typeof t.closest === 'function' ? t.closest('[data-tr-wp]') : null;
-          if (!pill) return;
-          var idx = Number(pill.getAttribute('data-tr-wp'));
-          if (isNaN(idx)) return;
-          if (ev.stopPropagation) ev.stopPropagation();
-          _jumpTo(slotEl, data, idx);
-        });
-      }
-    }
   }
-
-  // The check-in button (delegated off the widget root, so the row can be
-  // re-rendered in place after a check-in without re-binding the handler).
-  function _wireCheckin(slotEl, data) {
-    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
-    var root = slotEl.querySelector('.tr-widget-root');
-    if (!root || root.__trCheckinWired || typeof root.addEventListener !== 'function') return;
-    root.__trCheckinWired = true;
-    root.addEventListener('click', function (ev) {
-      var t = ev && ev.target;
-      var btn = (t && typeof t.closest === 'function') ? t.closest('[data-tr-checkin]') : null;
-      if (!btn) return;
-      var idx = Number(btn.getAttribute('data-tr-checkin'));
-      if (isNaN(idx)) return;
-      if (ev.stopPropagation) ev.stopPropagation();
-      // The store write is the only step that can fail (module absent, storage
-      // blocked) — on success re-mark from the store, so the row, the pills and
-      // the markers all read the record that was just saved, never a local
-      // guess.
-      if (!_recordCheckin(data, idx)) return;
-      _applyCheckinMarks(slotEl, data);
-      // A check-in is the one press on this card that deserves an audible
-      // receipt (user request). The master switch lives in
-      // NotificationCenter.playSound — it is a silent no-op when the user has
-      // sound effects off, so this never reads the preference itself.
-      try {
-        if (typeof window !== 'undefined' && window.NotificationCenter
-            && typeof window.NotificationCenter.playSound === 'function') {
-          window.NotificationCenter.playSound('success');
-        }
-      } catch (_) { /* audio blocked — the check-in still landed */ }
-    });
-  }
-
-  // The resupply chips, delegated off the widget root for the same reason as
-  // the check-in: the row's state changes IN PLACE (aria-pressed + the pill
-  // classes), so a full re-render would tear down and re-boot Leaflet on every
-  // tag. Delegating off the root also means a re-render never orphans a chip's
-  // handler.
-  function _wireResupply(slotEl, data) {
-    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
-    var root = slotEl.querySelector('.tr-widget-root');
-    if (!root || root.__trResupplyWired || typeof root.addEventListener !== 'function') return;
-    root.__trResupplyWired = true;
-    root.addEventListener('click', function (ev) {
-      var t = ev && ev.target;
-      var chip = (t && typeof t.closest === 'function') ? t.closest('[data-tr-rs]') : null;
-      if (!chip) return;
-      var idx = Number(chip.getAttribute('data-tr-rs'));
-      if (isNaN(idx)) return;
-      // A chip is a control inside the card: it must not also open the full
-      // panel (the whole-card tap handler ignores real buttons by tag, but a
-      // delegated row here is reached before that check).
-      if (ev.stopPropagation) ev.stopPropagation();
-      if (!_toggleResupplyStop(data, idx)) return;
-      _applyResupplyMarks(slotEl, data);
-    });
-  }
-
-  /**
-   * Re-mark the resupply chips + pills from the store as it is NOW, in place.
-   *
-   * Both surfaces read the SAME saved records (never a local guess), and the
-   * pill badge is the pill's own `::after`, so one class toggle adds and
-   * removes it. The row itself is only rendered when the route has an interior
-   * waypoint, so an absent row is a no-op rather than something to rebuild.
-   */
-  function _applyResupplyMarks(slotEl, data) {
-    if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
-    var tags = _resupplyTags(data);
-    if (!tags) return;
-    var wps = (data && data.waypoints) || [];
-    if (!wps.length) return;
-    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
-    var chips = slotEl.querySelectorAll('.tr-rs-chip');
-    for (var c = 0; c < chips.length; c++) {
-      var ci = Number(chips[c].getAttribute && chips[c].getAttribute('data-tr-rs'));
-      if (isNaN(ci) || !chips[c].setAttribute) continue;
-      chips[c].setAttribute('aria-pressed',
-        (ci >= 0 && ci < wps.length && tags.byId[_wpId(WC, wps[ci], ci)]) ? 'true' : 'false');
-    }
-    var pills = slotEl.querySelectorAll('.tr-wp-pill');
-    for (var i = 0; i < pills.length && i < wps.length; i++) {
-      var p = pills[i];
-      if (!p || !p.classList || typeof p.classList.toggle !== 'function') continue;
-      p.classList.toggle('tr-wp-pill--resupply', !!tags.byId[_wpId(WC, wps[i], i)]);
-    }
-  }
-
   // The announcement the check-ins store fires on every write (its own
   // constant when loaded, so a rename there cannot silently unsync this).
   function _checkinEventName() {
@@ -1821,30 +1341,10 @@
     var wps = (data && data.waypoints) || [];
     if (!wps.length) return;
     var state = _checkinState(data);
-    // The row carries the action: it must move to the next waypoint (or the
-    // complete state) in the same beat as the pills.
-    try { _refreshHereRow(slotEl, data); } catch (_) { /* cosmetic only */ }
+    // READ-ONLY CARD (audit §6.4): a check-in recorded on another surface
+    // re-marks the MAP only. This card has no pills and no action to move, and
+    // its progress line is rebuilt by the next mount.
     var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
-    var pills = slotEl.querySelectorAll('.tr-wp-pill');
-    for (var i = 0; i < pills.length && i < wps.length; i++) {
-      var id = _wpId(WC, wps[i], i);
-      var done = !!(state && state.passed[id]);
-      var current = !!(state && state.currentId != null && state.currentId === id);
-      var p = pills[i];
-      if (p && p.classList) {
-        if (typeof p.classList.toggle === 'function') {
-          p.classList.toggle('tr-wp-pill--done', done);
-          p.classList.toggle('tr-wp-pill--current', current);
-        } else {
-          if (done) p.classList.add('tr-wp-pill--done');
-          if (current) p.classList.add('tr-wp-pill--current');
-        }
-      }
-      if (p && typeof p.setAttribute === 'function') {
-        if (current) p.setAttribute('aria-current', 'step');
-        else if (typeof p.removeAttribute === 'function') p.removeAttribute('aria-current');
-      }
-    }
     var host = (typeof slotEl.querySelector === 'function') ? slotEl.querySelector('.tr-map-host') : null;
     if (host && host._trMarkers && typeof window !== 'undefined' && window.L) {
       var stats = _computeStats(data);
@@ -1881,29 +1381,6 @@
     slotEl.__trCheckinHandler = slot;
     try { window.addEventListener(event, slot.fn); } catch (_) { slotEl.__trCheckinHandler = null; }
   }
-
-  // The resupply store's own announcement (its constant when loaded, so a
-  // rename there cannot silently unsync this) — a stop tagged in the hydration
-  // planner or on another surface has to mark this card too, or the card
-  // contradicts the plan it is supposed to be the input for.
-  function _resupplyEventName() {
-    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
-    return (WC && WC.RESUPPLY_EVENT) ? WC.RESUPPLY_EVENT : 'td:resupply-stops';
-  }
-
-  function _wireResupplySync(slotEl, data) {
-    if (!slotEl) return;
-    if (slotEl.__trResupplyHandler) { slotEl.__trResupplyHandler.data = data; return; }
-    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
-    var event = _resupplyEventName();
-    var slot = { event: event, data: data, fn: null };
-    slot.fn = function () {
-      try { _applyResupplyMarks(slotEl, slot.data); } catch (_) { /* cosmetic only */ }
-    };
-    slotEl.__trResupplyHandler = slot;
-    try { window.addEventListener(event, slot.fn); } catch (_) { slotEl.__trResupplyHandler = null; }
-  }
-
   // ── Mount / unmount / refresh ─────────────────────────────────────
 
   function mountTripRouteWidget(slotEl, props) {
@@ -1947,8 +1424,6 @@
       try { window.removeEventListener(slotEl.__trResupplyHandler.event, slotEl.__trResupplyHandler.fn); } catch (_) {}
     }
     slotEl.__trResupplyHandler = null;
-    var pillRow = slotEl.querySelector && slotEl.querySelector('.tr-wp-row');
-    if (pillRow) pillRow.__trWired = false;
     if (typeof window !== 'undefined' && window.PluginEventBus &&
         typeof window.PluginEventBus.off === 'function') {
       try { window.PluginEventBus.off('saved-routes', 'data:updated', _handleUpdate); } catch (_) {}

@@ -81,6 +81,10 @@ function _weights(stopCount, roundTrip, legs, returnKm) {
  * @param {Object} input
  * @param {Array}  input.waypoints   route stops ({id,name,lat,lon}) — no return
  * @param {Array}  input.checkins    [{wpId,timestamp,kind?}] oldest-first or not
+ * @param {Array}  [input.visitedIds] checkpoint ids already reached, when the
+ *                 caller holds the visited SET but not the records (the Active
+ *                 Trip "where am I" seam returns exactly that). Ordering and
+ *                 `lastArrival` are then unknown — never fabricated.
  * @param {string} [input.returnWpId] the return ROLE id; present = round trip
  * @param {string} [input.returnName]
  * @param {Array}  [input.legsKm]    leg lengths between consecutive stops
@@ -148,6 +152,15 @@ export function buildTrailProgress(input) {
     var rid = String(rec.wpId);
     visited[rid] = true;
     lastArrival = rid;
+  }
+  // A caller that already holds the reached SET (no timestamps) still gets the
+  // same percent, count and terminal state — the mode the Active Trip location
+  // seam exposes. It never claims a last arrival it cannot place in time.
+  if (Array.isArray(src.visitedIds)) {
+    for (var vi = 0; vi < src.visitedIds.length; vi++) {
+      if (src.visitedIds[vi] == null || !String(src.visitedIds[vi])) continue;
+      visited[String(src.visitedIds[vi])] = true;
+    }
   }
 
   var byId = {};

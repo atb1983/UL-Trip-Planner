@@ -14492,7 +14492,11 @@ function atCurrentLocation(draft) {
   return {
     waypoints: wps, current: current, complete: complete, total: wps.length,
     inTransit: inTransit, lastChecked: lastChecked,
-    arrivedCount: arrivedCount, lastArrival: lastArrival, start: wps[0] || null
+    arrivedCount: arrivedCount, lastArrival: lastArrival, start: wps[0] || null,
+    // The reached SET, for the one progress projection (TrailProgress). The
+    // hero needs a count; a projection needs to know WHICH stops, and asking
+    // the store a second time from each surface is how two answers happen.
+    visitedIds: Object.keys(seenArrived)
   };
 }
 

@@ -371,9 +371,13 @@ const tester = new SimpleTester();
     t.assert(/globalGetActiveTripRoute/.test(widgetSrc), 'reads via the shared trip-route assembler');
   });
 
-  await tester.group('2. Populated render — canonical map host, stats, pills, footer', (t) => {
+  await tester.group('2. Populated render — canonical map host, stats, one progress line', (t) => {
+    // The one progress line reads the canonical check-in store (the projection
+    // behind it needs the reached set), so the sandbox carries the real module.
+    const g = checkinGlobals(null);
     const { sandbox } = runSandbox({
-      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() }
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+      localStorage: g.localStorage, WaypointCheckins: g.WaypointCheckins
     });
     const slot = createMockElement('div');
     slot.setAttribute('data-widget-state', 'expanded');
@@ -391,9 +395,17 @@ const tester = new SimpleTester();
     t.assert(html.indexOf('12.4') !== -1, 'saved-route distance shown');
     t.assert(html.indexOf('640') !== -1, 'saved-route ascent shown');
     t.assert(html.indexOf('4h') !== -1, 'saved-route duration formatted (seconds → hours)');
-    const pills = html.match(/tr-wp-pill/g) || [];
-    t.assert(pills.length >= 3, 'a pill per waypoint (got ' + pills.length + ')');
-    t.assert(html.indexOf('Trailhead') !== -1 && html.indexOf('Summit Cabin') !== -1, 'first + last names rendered');
+    // READ-ONLY CARD (audit §6.4): the dashboard widget states the route and
+    // ONE progress line; check-in, breaks, resupply and the waypoint pills live
+    // in the operator surfaces (route pane / full panel).
+    const body = bodyMarkup(html);
+    t.assert(body.indexOf('class="tr-wp-pill') === -1, 'no waypoint pills on the dashboard card');
+    t.assert(html.indexOf('data-tr-checkin') === -1, 'no check-in control on the dashboard card');
+    t.assert(html.indexOf('data-tr-break') === -1, 'no break control on the dashboard card');
+    t.assert(html.indexOf('data-tr-rs') === -1, 'no resupply toggles on the dashboard card');
+    t.assert(/class="tr-progress"/.test(body), 'one progress line instead');
+    t.assert(/tr-progress-pct">(\d+)%/.test(body), 'and it states a percentage');
+    t.assert(body.indexOf('tr-progress-track') !== -1, 'the progress line draws its bar');
     t.assert(html.indexOf('tr-open-map') === -1, 'no open-full-map button (user request: removed)');
     t.assert(html.indexOf('widget.tripRoute.openFullMap') === -1, 'no dangling openFullMap i18n key reference');
   });
@@ -481,80 +493,6 @@ const tester = new SimpleTester();
       'haversine distance computed for bare waypoints (got: ' + (html.match(/\d+\.\d km/g) || []).join(',') + ')');
   });
 
-  await tester.group('5. Waypoint pills — typing + escaping', (t) => {
-    const { sandbox } = runSandbox();
-    const evil = { lat: 40.5, lon: -3.5, name: '<script>alert(1)</script>' };
-    const slot = createMockElement('div');
-    sandbox.mountTripRouteWidget(slot, {
-      routeData: {
-        routeName: 'Evil Test', routeFeature: null, transportMode: 'walk',
-        waypoints: [
-          { lat: 40.0, lon: -3.0, name: 'A <b>bold</b>' },
-          evil,
-          { lat: 40.2, lon: -3.2, name: 'End' }
-        ]
-      }
-    });
-    const html = slot.innerHTML;
-    t.assert(html.indexOf('&lt;script&gt;alert(1)&lt;/script&gt;') !== -1, 'user waypoint name HTML-escaped in the pill');
-    const ev = { target: { closest: (sel) => sel === '[data-tr-wp]' ? { getAttribute: () => '1' } : null } };
-    const slot2 = createMockElement('div');
-    slot2.setAttribute('data-widget-state', 'expanded');
-    sandbox.mountTripRouteWidget(slot2, { routeData: FALLBACK_DATA });
-    // Clicking the middle pill must not throw (jump path without Leaflet).
-    let threw = false;
-    try {
-      const row = slot2.querySelector('.tr-wp-row');
-      row.trigger('click', ev);
-    } catch (e) { threw = true; }
-    t.assert(!threw, 'pill click without Leaflet is a safe no-op');
-  });
-
-  await tester.group('6. Pill jump — active state + marker popup path', (t) => {
-    const marker = { openPopup: function () {}, setLatLng: function () {} };
-    const mapStub = {
-      getZoom: () => 8,
-      flyTo: function () {},
-      setView: function () {},
-      invalidateSize: function () {},
-      fitBounds: function () {},
-      remove: function () {}
-    };
-    const L = {
-      map: () => mapStub,
-      tileLayer: () => ({ addTo: () => ({}) }),
-      polyline: () => ({ addTo: () => ({}), setLatLngs: () => {} }),
-      marker: () => ({
-        addTo: () => ({ bindPopup: () => ({ on: () => {} }), on: () => {} }),
-        bindPopup: () => ({ on: () => {} }),
-        on: () => {},
-        setLatLng: function () {},
-        openPopup: function () {}
-      }),
-      latLngBounds: (ll) => ({ _ll: ll }),
-      divIcon: (o) => o
-    };
-    const mapLeaflet = {
-      ensureLeaflet: () => Promise.resolve(),
-      mapPreviewHtml: realMapPreviewHtml()
-    };
-    const { sandbox } = runSandbox({ L: L, mapLeaflet: mapLeaflet });
-    const slot = createMockElement('div');
-    slot.setAttribute('data-widget-state', 'expanded');
-    sandbox.mountTripRouteWidget(slot, { routeData: FALLBACK_DATA });
-    // The map host mock gets the L.map() stub attached as _trMap via _initMap.
-    const host = slot.querySelector('.tr-map-host');
-    if (host) host._trMap = mapStub;
-    const ev = { target: { closest: (sel) => sel === '[data-tr-wp]' ? { getAttribute: () => '2' } : null } };
-    let threw = false;
-    try {
-      const row = slot.querySelector('.tr-wp-row');
-      row.trigger('click', ev);
-    } catch (e) { threw = true; }
-    t.assert(!threw, 'pill click with a Leaflet stub is a safe no-op');
-    t.assert(mapStub.flyTo.length >= 0, 'flyTo path exercised');
-  });
-
   await tester.group('7. Mini preview (collapsed Everything-Else state)', (t) => {
     const { sandbox } = runSandbox();
     const slot = createMockElement('div');
@@ -617,9 +555,8 @@ const tester = new SimpleTester();
     // match CSS text that precedes the body.
     const statsIdx = html.indexOf('class="tr-stats"');
     const modeIdx = html.indexOf('class="tr-stat tr-stat--mode"');
-    const wpRowIdx = html.indexOf('class="tr-wp-row"');
-    t.assert(statsIdx !== -1 && wpRowIdx !== -1 && modeIdx > statsIdx && modeIdx < wpRowIdx,
-      'the mode cell sits between the strip opening and the waypoint row (one block, not a second row)');
+    t.assert(statsIdx !== -1 && modeIdx > statsIdx && html.indexOf('class="tr-wp-row"') === -1,
+      'the mode cell sits inside the strip, and no waypoint row follows it (read-only card)');
     t.assert(html.indexOf('>Mode</div>') !== -1 || html.indexOf('Mode</div>') !== -1,
       'the mode cell is labelled (widget.tripRoute.mode)');
     // Unknown mode → cell omitted entirely (never a dead cell).
@@ -715,235 +652,16 @@ const tester = new SimpleTester();
   // waypoint. It resolves the CANONICAL pointer (WaypointCheckins.current-
   // Waypoint) over its own waypoint list and the same route-scoped bucket
   // every other surface uses, then marks the pills + map markers.
-  await tester.group('11. Check-in awareness — current + passed waypoints', (t) => {
-    // a) Nothing checked in yet → the pointer is the FIRST waypoint ("you are
-    //    at the start"), the same thing the AT hero band shows.
-    const g0 = checkinGlobals(null);
-    const L0 = fakeLeaflet();
-    const s0 = runSandbox({ L: L0, localStorage: g0.localStorage, WaypointCheckins: g0.WaypointCheckins });
-    const slot0 = createMockElement('div');
-    slot0.setAttribute('data-widget-state', 'expanded');
-    s0.sandbox.mountTripRouteWidget(slot0, { routeData: ROUTE_DATA });
-    const pills0 = pillMarkup(slot0.innerHTML);
-    t.assert(pills0.indexOf('tr-wp-pill--current') !== -1, 'the first waypoint is marked current before any check-in');
-    t.assert(pills0.indexOf('aria-current="step"') !== -1, 'the current pill carries aria-current="step"');
-    t.assert(pills0.indexOf('tr-wp-pill--done') === -1, 'nothing is marked done without a check-in');
-    t.assert(L0._markers.length === 3, 'the map drew a marker per waypoint (got ' + L0._markers.length + ')');
-    t.assert(L0._markers[0]._icon.className.indexOf('tr-marker--active') !== -1,
-      'the current waypoint marker carries tr-marker--active');
-    t.assert(L0._markers[1]._icon.className.indexOf('tr-marker--active') === -1, 'other markers stay plain');
-    t.assert(L0._markers[0]._popup.indexOf('You are here') !== -1, 'the current marker popup names the position');
-    t.assert(L0._markers[0]._icon.html === '<span>1</span>', 'an unchecked marker keeps its ordinal');
-
-    // b) One check-in at the first waypoint (routeKey from data.routeId).
-    const g1 = checkinGlobals(null);
-    g1.WaypointCheckins.saveCheckins([{ wpId: 'wp-0', routeKey: 'r1', timestamp: 1000 }], g1.localStorage);
-    const L1 = fakeLeaflet();
-    const s1 = runSandbox({ L: L1, localStorage: g1.localStorage, WaypointCheckins: g1.WaypointCheckins });
-    const slot1 = createMockElement('div');
-    slot1.setAttribute('data-widget-state', 'expanded');
-    s1.sandbox.mountTripRouteWidget(slot1, { routeData: ROUTE_DATA });
-    const pills1 = pillMarkup(slot1.innerHTML);
-    t.assert(pills1.indexOf('tr-wp-pill--done') !== -1, 'the checked-in waypoint is marked done');
-    // The pointer moved off #1 — prove it by counting the current marks.
-    t.assert((pills1.match(/tr-wp-pill--current/g) || []).length === 1, 'exactly one pill is current');
-    t.assert((pills1.match(/tr-wp-pill--done/g) || []).length === 1, 'exactly one pill is done');
-    t.assert(L1._markers[0]._icon.html === '<span>✓</span>', 'a checked-in marker shows a tick');
-    t.assert(L1._markers[0]._icon.className.indexOf('tr-marker--active') === -1,
-      'the passed marker is no longer the active one');
-    t.assert(L1._markers[1]._icon.className.indexOf('tr-marker--active') !== -1,
-      'the pointer advanced to the NEXT waypoint marker');
-    t.assert(L1._markers[1]._popup.indexOf('Heading to') !== -1, 'the new current popup marks the next target in transit');
-    t.assert(L1._markers[0]._popup.indexOf('Checked in') !== -1, 'the passed popup says checked in');
-
-    // c) Every waypoint checked in → nothing current, progress reads n/n.
-    const g2 = checkinGlobals([
-      { wpId: 'wp-0', routeKey: 'r1', timestamp: 1000 },
-      { wpId: 'wp-1', routeKey: 'r1', timestamp: 2000 },
-      { wpId: 'wp-2', routeKey: 'r1', timestamp: 3000 }
-    ]);
-    const s2 = runSandbox({ localStorage: g2.localStorage, WaypointCheckins: g2.WaypointCheckins });
-    const slot2 = createMockElement('div');
-    s2.sandbox.mountTripRouteWidget(slot2, { routeData: ROUTE_DATA });
-    const pills2 = pillMarkup(slot2.innerHTML);
-    t.assert(pills2.indexOf('tr-wp-pill--current') === -1, 'a finished route has no current pill');
-    t.assert((pills2.match(/tr-wp-pill--done/g) || []).length === 3, 'every pill is done when every waypoint is checked in');
-    t.assert(slot2.innerHTML.indexOf('3/3') !== -1, 'the mini preview carries the check-in progress');
-
-    // d) Check-ins from a DIFFERENT route must not leak into this one.
-    const g3 = checkinGlobals([{ wpId: 'wp-0', routeKey: 'other-route', timestamp: 1000 }]);
-    const s3 = runSandbox({ localStorage: g3.localStorage, WaypointCheckins: g3.WaypointCheckins });
-    const slot3 = createMockElement('div');
-    s3.sandbox.mountTripRouteWidget(slot3, { routeData: ROUTE_DATA });
-    t.assert(pillMarkup(slot3.innerHTML).indexOf('tr-wp-pill--done') === -1, 'another route\'s check-ins never mark this route');
-  });
-
   // The store announces every write (js/waypoint-checkins.mjs → saveCheckins),
   // and the widget re-marks in place instead of re-mounting (a re-mount would
   // tear down and re-boot Leaflet on every check-in).
-  await tester.group('12. Live re-mark on a check-in recorded elsewhere', (t) => {
-    const g = checkinGlobals(null);
-    const bus = fakeEventBus();
-    const L = fakeLeaflet();
-    const sb = runSandbox({
-      L: L, localStorage: g.localStorage, WaypointCheckins: g.WaypointCheckins,
-      addEventListener: bus.addEventListener, removeEventListener: bus.removeEventListener,
-      dispatchEvent: bus.dispatchEvent
-    });
-    const slot = createMockElement('div');
-    slot.setAttribute('data-widget-state', 'expanded');
-    sb.sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
-    t.assert(bus._count(g.WaypointCheckins.EVENT) === 1, 'one listener per mount (got ' + bus._count(g.WaypointCheckins.EVENT) + ')');
-    t.assert(L._markers[0]._icon.className.indexOf('tr-marker--active') !== -1, 'waypoint 1 starts as the current one');
-
-    // Another surface records the check-in, then announces it.
-    g.WaypointCheckins.saveCheckins([{ wpId: 'wp-0', routeKey: 'r1', timestamp: 1000 }], g.localStorage);
-    bus.dispatchEvent({ type: g.WaypointCheckins.EVENT });
-    t.assert(L._markers[0]._icon.html === '<span>✓</span>', 'the passed marker re-iconed to a tick');
-    t.assert(L._markers[1]._icon.className.indexOf('tr-marker--active') !== -1, 'the current marker moved to waypoint 2');
-
-    sb.sandbox.unmountTripRouteWidget(slot);
-    t.assert(bus._count(g.WaypointCheckins.EVENT) === 0, 'unmount removes the listener (no leak)');
-  });
-
   // The listener is registered ONCE per slot, so a re-mount (route switched in
   // the Routes panel / a refresh) must re-bind the route it reads — otherwise
   // the marks would be computed against the previous route's bucket forever.
-  await tester.group('13. Re-mount re-binds the check-in sync to the new route', (t) => {
-    const g = checkinGlobals(null);
-    const bus = fakeEventBus();
-    const L = fakeLeaflet();
-    const sb = runSandbox({
-      L: L, localStorage: g.localStorage, WaypointCheckins: g.WaypointCheckins,
-      addEventListener: bus.addEventListener, removeEventListener: bus.removeEventListener,
-      dispatchEvent: bus.dispatchEvent
-    });
-    const slot = createMockElement('div');
-    slot.setAttribute('data-widget-state', 'expanded');
-    sb.sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
-    t.assert(bus._count(g.WaypointCheckins.EVENT) === 1, 'one listener after the first mount');
-
-    const ROUTE_2 = Object.assign({}, ROUTE_DATA, { routeId: 'r2', routeName: 'Ridge Traverse' });
-    sb.sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_2 });
-    t.assert(bus._count(g.WaypointCheckins.EVENT) === 1, 'a re-mount does not stack a second listener');
-    t.assert(slot.innerHTML.indexOf('Ridge Traverse') !== -1, 'the re-mounted slot renders the new route');
-
-    // The r1 bucket is empty, so this is unambiguously the r2 pointer. A
-    // listener still bound to the first route would read the 'r1' bucket and
-    // mark nothing.
-    g.WaypointCheckins.saveCheckins([{ wpId: 'wp-0', routeKey: 'r2', timestamp: 1000 }], g.localStorage);
-    bus.dispatchEvent({ type: g.WaypointCheckins.EVENT });
-    // The fake Leaflet accumulates across mounts; the re-mount's markers are
-    // the last three.
-    const fresh = L._markers.slice(-3);
-    t.assert(fresh.length === 3, 'the re-mounted map drew the new route\'s markers');
-    t.assert(fresh[0]._icon.html === '<span>✓</span>',
-      'the new route\'s check-in re-iconed its marker (the listener re-bound to r2)');
-    t.assert(fresh[1]._icon.className.indexOf('tr-marker--active') !== -1,
-      'the pointer advanced inside the new route');
-  });
-
   // ── The merged check-in action (user request 2026-09) ─────────────────
   // The Waypoint Check-In card is gone: THIS card owns the waypoint list AND
   // the check-in, so the action sits on the current waypoint's row and every
   // mark (row, pills, markers, popups) derives from the one check-in store.
-  await tester.group('14. Check-in row — the action on the current waypoint', (t) => {
-    // (a) It renders the pointer + the action, and never invents a pace.
-    const g0 = checkinGlobals(null);
-    const L0 = fakeLeaflet();
-    const s0 = runSandbox({ L: L0, localStorage: g0.localStorage, WaypointCheckins: g0.WaypointCheckins });
-    const slot0 = createMockElement('div');
-    slot0.setAttribute('data-widget-state', 'expanded');
-    s0.sandbox.mountTripRouteWidget(slot0, { routeData: ROUTE_DATA });
-    const html0 = slot0.innerHTML;
-    t.assert(html0.indexOf('data-tr-here') !== -1, 'the current-waypoint row renders');
-    t.assert(html0.indexOf('You are here') !== -1, 'the row names the pointer');
-    t.assert(html0.indexOf('Check in at Trailhead') !== -1,
-      'the button carries a waypoint-specific accessible name');
-    t.assert(html0.indexOf('data-tr-checkin="0"') !== -1, 'the button targets the current index');
-    t.assert(html0.indexOf('Check in twice to track your pace') !== -1,
-      'no pace figure is invented before two timestamped check-ins');
-    t.assert(html0.indexOf('min ahead of plan') === -1, 'no fabricated pace number');
-
-    // (b) One tap writes the canonical record and moves every mark in place.
-    const root0 = slot0.querySelector('.tr-widget-root');
-    const click0 = { target: { closest: (sel) => sel === '[data-tr-checkin]' ? { getAttribute: () => '0' } : null }, stopPropagation() {} };
-    root0.trigger('click', click0);
-    const stored = JSON.parse(g0.store['td_wp_checkins'] || '[]');
-    t.assert(stored.length === 1, 'one check-in persisted (got ' + stored.length + ')');
-    t.assert(stored[0] && stored[0].wpId === 'wp-0', 'the canonical waypoint id is stored');
-    t.assert(stored[0] && stored[0].routeKey === 'r1', 'the route-scoped bucket is stored');
-    t.assert(stored[0] && typeof stored[0].timestamp === 'number' && stored[0].timestamp > 0,
-      'the record is timestamped');
-    t.assert(stored[0] && stored[0].lat === 40.1 && stored[0].lon === -3.1,
-      'the waypoint coordinates ride along (pace needs them)');
-    const row0 = slot0.querySelector('[data-tr-here]');
-    t.assert(row0.innerHTML.indexOf('Canyon View') !== -1, 'the row advanced to the next waypoint in place');
-    t.assert(row0.innerHTML.indexOf('data-tr-checkin="1"') !== -1, 'the button now targets the next waypoint');
-    t.assert(L0._markers[0]._icon.html === '<span>✓</span>', 'the checked waypoint marker shows a tick');
-    t.assert(L0._markers[1]._icon.className.indexOf('tr-marker--active') !== -1, 'the pointer marker advanced');
-    t.assert(L0._markers[0]._popup.indexOf('Checked in') !== -1, 'the passed marker popup moved with the pointer');
-    t.assert(L0._markers[0]._popup.indexOf(':') !== -1, 'the popup carries the check-in clock time');
-    t.assert(L0._markers[1]._popup.indexOf('Heading to') !== -1, 'the new current popup marks the next target in transit');
-
-    // (c) A second tap on the stale button must NOT write a duplicate — a
-    //     second timestamp for one waypoint would skew the pace baseline.
-    root0.trigger('click', click0);
-    t.assert(JSON.parse(g0.store['td_wp_checkins']).length === 1,
-      'an already-checked waypoint is never recorded twice');
-
-    // (d) Two timestamped check-ins → the REAL pace line, from the store.
-    // The pace bridge is read from window INSIDE WaypointCheckins.paceSummary,
-    // so the stub has to live in the store module's own sandbox too.
-    const paceStub = { checkInPace: () => ({ ok: true, minutesAhead: 7, label: '7 min ahead' }) };
-    const g1 = checkinGlobals(null, null, { PaceEngine: paceStub });
-    g1.WaypointCheckins.saveCheckins([
-      { wpId: 'wp-0', routeKey: 'r1', timestamp: 1000, lat: 40.1, lon: -3.1 },
-      { wpId: 'wp-1', routeKey: 'r1', timestamp: 5000, lat: 40.2, lon: -3.2 }
-    ], g1.localStorage);
-    const s1 = runSandbox({
-      localStorage: g1.localStorage, WaypointCheckins: g1.WaypointCheckins,
-      PaceEngine: paceStub
-    });
-    const slot1 = createMockElement('div');
-    s1.sandbox.mountTripRouteWidget(slot1, { routeData: ROUTE_DATA });
-    t.assert(slot1.innerHTML.indexOf('7 min ahead of plan') !== -1,
-      'the real pace (via WaypointCheckins.paceSummary) renders in the row');
-    t.assert(slot1.innerHTML.indexOf('data-tr-checkin="2"') !== -1 && slot1.innerHTML.indexOf('Summit Cabin') !== -1,
-      'the pointer is the first unchecked waypoint');
-
-    // (e) Every waypoint checked in → the row states completion, no button.
-    const g2 = checkinGlobals([
-      { wpId: 'wp-0', routeKey: 'r1', timestamp: 1000 },
-      { wpId: 'wp-1', routeKey: 'r1', timestamp: 2000 },
-      { wpId: 'wp-2', routeKey: 'r1', timestamp: 3000 }
-    ]);
-    const s2 = runSandbox({ localStorage: g2.localStorage, WaypointCheckins: g2.WaypointCheckins });
-    const slot2 = createMockElement('div');
-    s2.sandbox.mountTripRouteWidget(slot2, { routeData: ROUTE_DATA });
-    t.assert(slot2.innerHTML.indexOf('Route complete') !== -1, 'a finished route says so');
-    const completeBody = bodyMarkup(slot2.innerHTML);
-    t.assert(completeBody.indexOf('Route complete') !== -1
-      && completeBody.indexOf('Every waypoint is checked in') === -1,
-      'the completion line states the state once; the ticked pills carry the detail');
-    t.assert(slot2.innerHTML.indexOf('data-tr-checkin') === -1, 'no check-in button on a finished route');
-
-    // (f) No store loaded (pre-boot / sandbox) → no row at all, never a dead button.
-    const s3 = runSandbox();
-    const slot3 = createMockElement('div');
-    s3.sandbox.mountTripRouteWidget(slot3, { routeData: ROUTE_DATA });
-    t.assert(slot3.innerHTML.indexOf('data-tr-here') === -1,
-      'without the check-ins module the row is absent');
-
-    // (g) Another route's check-ins never move this row.
-    const g4 = checkinGlobals([{ wpId: 'wp-0', routeKey: 'other-route', timestamp: 1000 }]);
-    const s4 = runSandbox({ localStorage: g4.localStorage, WaypointCheckins: g4.WaypointCheckins });
-    const slot4 = createMockElement('div');
-    s4.sandbox.mountTripRouteWidget(slot4, { routeData: ROUTE_DATA });
-    t.assert(slot4.innerHTML.indexOf('data-tr-checkin="0"') !== -1 && slot4.innerHTML.indexOf('Trailhead') !== -1,
-      'a foreign bucket leaves the pointer at waypoint 1');
-  });
-
   // The old check-in card carried a per-waypoint list; the surviving list is
   // this card's pill row, whose popup now carries the elevation + check-in time
   // that list used to show.
@@ -1287,155 +1005,5 @@ const tester = new SimpleTester();
   // mode. The stops are the USER'S now: they tag the waypoints they can
   // restock at, and the hydration planner reads those tags as its leg
   // boundaries, so this row is the input to the plan, not a decoration.
-  await tester.group('18. Resupply stops — the user tags their own restock points', (t) => {
-    // ── (a) The row, and what it deliberately does NOT offer ────────────
-    const g = checkinGlobals(null);
-    const L = fakeLeaflet();
-    const sb = runSandbox({ L: L, localStorage: g.localStorage, WaypointCheckins: g.WaypointCheckins });
-    const slot = createMockElement('div');
-    slot.setAttribute('data-widget-state', 'expanded');
-    sb.sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
-    const html = slot.innerHTML;
-    t.assert(html.indexOf('class="tr-rs-row"') !== -1, 'the resupply row renders on a 3-waypoint route');
-    // Interior waypoints only: the trailhead is where the user sets out
-    // already loaded and the destination is where they end, so neither is a
-    // restock on the way (and a boundary there would be a zero-length leg).
-    const chips = chipList(html);
-    t.assert(chips.length === 1, 'one chip per INTERIOR waypoint (got ' + chips.length + ' for 3 waypoints)');
-    t.assert(chips[0].getAttribute('data-tr-rs') === '1', 'the chip points at waypoint index 1');
-    t.assert(chips[0].getAttribute('aria-pressed') === 'false', 'untagged chips start unpressed');
-    t.assert(html.indexOf('Toggle resupply stop at Canyon View') !== -1,
-      'the chip names the waypoint for assistive tech');
-    // Fewer than three waypoints → nothing to tag → no row at all.
-    const two = runSandbox({ L: fakeLeaflet(), localStorage: g.localStorage, WaypointCheckins: g.WaypointCheckins });
-    const slot2 = createMockElement('div');
-    two.sandbox.mountTripRouteWidget(slot2, {
-      routeData: {
-        routeId: 'r1', transportMode: 'walk',
-        waypoints: [{ lat: 40.1, lon: -3.1, name: 'Trailhead' }, { lat: 40.3, lon: -3.3, name: 'Summit' }]
-      }
-    });
-    // The widget inlines its own <style>, which NAMES every class it renders —
-    // so these read the markup with the style block out, or the CSS would
-    // satisfy the assertion on its own.
-    t.assert(bodyMarkup(slot2.innerHTML).indexOf('tr-rs-row') === -1,
-      'a 2-waypoint route has no interior waypoint, so no row is rendered');
-    // Store module absent (pre-boot / degraded env): no row rather than a row
-    // of buttons that cannot work.
-    const bare = runSandbox();
-    const slotB = createMockElement('div');
-    bare.sandbox.mountTripRouteWidget(slotB, { routeData: ROUTE_DATA });
-    t.assert(bodyMarkup(slotB.innerHTML).indexOf('tr-rs-chip') === -1,
-      'with no resupply store loaded the card renders no chips (not dead controls)');
-
-    // ── (b) A click writes through the REAL store and re-marks in place ─
-    const markersBefore = L._markers.length;
-    slot.querySelector('.tr-widget-root').trigger('click', {
-      target: { closest: (sel) => (sel === '[data-tr-rs]' ? { getAttribute: () => '1' } : null) },
-      stopPropagation() {}
-    });
-    t.assert(JSON.stringify(g.WaypointCheckins.resupplyStopIds(g.localStorage, 'r1')) === JSON.stringify(['wp-1']),
-      'the click persisted the tag through the resupply store, under the route bucket');
-    // Read the SAME element objects the widget re-marked (the mock parses the
-    // markup once per render, like a live DOM): re-parsing the markup string
-    // here would assert against the pre-click render, not the marked row.
-    const chips2 = slot.querySelectorAll('.tr-rs-chip');
-    const pills2 = slot.querySelectorAll('.tr-wp-pill');
-    t.assert(chips2.length === 1 && chips2[0].getAttribute('aria-pressed') === 'true',
-      'the chip flipped to pressed');
-    t.assert(pills2[1].classList.contains('tr-wp-pill--resupply'),
-      'the tagged waypoint\'s pill carries the resupply mark');
-    t.assert(!pills2[0].classList.contains('tr-wp-pill--resupply') && !pills2[2].classList.contains('tr-wp-pill--resupply'),
-      'the untagged pills are left alone');
-    t.assert(L._markers.length === markersBefore,
-      'the tag re-marks IN PLACE — it does not re-render (no Leaflet re-boot)');
-
-    // The badge is the pill's own `::after`: a span baked into the markup
-    // could only be added by a full re-render, so a tag toggled in place
-    // would leave the chip row and the pills contradicting each other.
-    t.assert(/\.tr-wp-pill--resupply \.tr-wp-ico::after\{content:"⬡"/.test(widgetSrc),
-      'the ⬡ is pure CSS on the tagged pill, so the in-place toggle owns it');
-    t.assert(pillMarkup(slot.innerHTML).indexOf('tr-wp-ico-resupply') === -1,
-      'no badge span is baked into the pill markup (it would outlive the untoggle)');
-
-    // ── (c) The store is ONE flat list shared by every trip on the browser,
-    // so untagging here must not evict another trip's tags.
-    const g1 = checkinGlobals(null);
-    const sb1 = runSandbox({ localStorage: g1.localStorage, WaypointCheckins: g1.WaypointCheckins });
-    const slot1 = createMockElement('div');
-    sb1.sandbox.mountTripRouteWidget(slot1, { routeData: ROUTE_DATA });
-    g1.WaypointCheckins.saveResupplyStops(
-      [{ routeKey: 'r1', wpId: 'wp-1' }, { routeKey: 'other-trip', wpId: 'wp-1' }], g1.localStorage);
-    sb1.sandbox.mountTripRouteWidget(slot1, { routeData: ROUTE_DATA });
-    slot1.querySelector('.tr-widget-root').trigger('click', {
-      target: { closest: (sel) => (sel === '[data-tr-rs]' ? { getAttribute: () => '1' } : null) },
-      stopPropagation() {}
-    });
-    t.assert(g1.WaypointCheckins.resupplyStopIds(g1.localStorage, 'r1').length === 0,
-      'untagging this route\'s stop removes it');
-    t.assert(g1.WaypointCheckins.resupplyStopIds(g1.localStorage, 'other-trip').length === 1,
-      '…and another trip\'s tag for the SAME waypoint id survives (one flat store)');
-
-    // ── (d) A stop tagged on ANOTHER surface marks this card ────────────
-    const g2 = checkinGlobals(null);
-    const bus = fakeEventBus();
-    const L2 = fakeLeaflet();
-    const sb2 = runSandbox({
-      L: L2, localStorage: g2.localStorage, WaypointCheckins: g2.WaypointCheckins,
-      addEventListener: bus.addEventListener, removeEventListener: bus.removeEventListener,
-      dispatchEvent: bus.dispatchEvent
-    });
-    const slot4 = createMockElement('div');
-    slot4.setAttribute('data-widget-state', 'expanded');
-    sb2.sandbox.mountTripRouteWidget(slot4, { routeData: ROUTE_DATA });
-    t.assert(bus._count(g2.WaypointCheckins.RESUPPLY_EVENT) === 1,
-      'the card listens for the resupply store\'s announcement');
-    g2.WaypointCheckins.saveResupplyStops([{ routeKey: 'r1', wpId: 'wp-1' }], g2.localStorage);
-    bus.dispatchEvent({ type: g2.WaypointCheckins.RESUPPLY_EVENT });
-    t.assert(slot4.querySelectorAll('.tr-wp-pill')[1].classList.contains('tr-wp-pill--resupply'),
-      'a stop tagged in the hydration planner marks this card too');
-    sb2.sandbox.unmountTripRouteWidget(slot4);
-    t.assert(bus._count(g2.WaypointCheckins.RESUPPLY_EVENT) === 0,
-      'unmount removes the resupply listener (no leak)');
-
-    // ── (e) The per-route cap is a real refusal, told to the user ───────
-    const g3 = checkinGlobals(null);
-    let list = [];
-    for (let i = 0; i < g3.WaypointCheckins.RESUPPLY_MAX; i++) {
-      list = g3.WaypointCheckins.toggleResupplyStop(list, 'r1', 'wp-x' + i);
-    }
-    g3.WaypointCheckins.saveResupplyStops(list, g3.localStorage);
-    var toasts = [];
-    const sb3 = runSandbox({
-      localStorage: g3.localStorage, WaypointCheckins: g3.WaypointCheckins,
-      globalShowToast: (msg) => { toasts.push(msg); }
-    });
-    const slot5 = createMockElement('div');
-    sb3.sandbox.mountTripRouteWidget(slot5, { routeData: ROUTE_DATA });
-    sb3.sandbox.mountTripRouteWidget(slot5, { routeData: ROUTE_DATA });
-    slot5.querySelector('.tr-widget-root').trigger('click', {
-      target: { closest: (sel) => (sel === '[data-tr-rs]' ? { getAttribute: () => '1' } : null) },
-      stopPropagation() {}
-    });
-    t.assert(g3.WaypointCheckins.resupplyStopIds(g3.localStorage, 'r1').length === g3.WaypointCheckins.RESUPPLY_MAX,
-      'the cap refused the new tag (nothing written past the cap)');
-    t.assert(toasts.length === 1 && /Too many resupply stops/.test(toasts[0]),
-      'the refusal is told to the user — a chip that silently does nothing reads as broken');
-
-    // ── (f) The start-only card renders at all (it used to throw) ───────
-    const one = checkinGlobals(null);
-    const sb4 = runSandbox({ localStorage: one.localStorage, WaypointCheckins: one.WaypointCheckins });
-    const slot6 = createMockElement('div');
-    slot6.setAttribute('data-widget-state', 'expanded');
-    let threw = null;
-    try {
-      sb4.sandbox.mountTripRouteWidget(slot6, {
-        routeData: { routeId: 'r1', transportMode: 'walk', waypoints: [{ lat: 40.0, lon: -3.0, name: 'Base Camp' }] }
-      });
-    } catch (e) { threw = e; }
-    t.assert(!threw, 'start-only mode renders without throwing (was a ReferenceError)');
-    t.assert(slot6.innerHTML.indexOf('class="tr-startonly"') !== -1, 'the start-only block renders');
-  });
-
   process.exit(tester.report() ? 0 : 1);
 })();
