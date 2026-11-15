@@ -1604,9 +1604,13 @@ globalThis._tdElevOverlay = { restore: null, anchorHandler: null };
 globalThis.tdStateStore = _createTdStateStore();
 globalThis.TD_ROUTE_ACTIVITY_META = {
   hiking:  { ico: '🥾', label: 'Hike' },
+  hike:    { ico: '🥾', label: 'Hike' },
   walking: { ico: '🚶', label: 'Walk' },
+  walk:    { ico: '🚶', label: 'Walk' },
   running: { ico: '🏃', label: 'Run' },
+  run:     { ico: '🏃', label: 'Run' },
   cycling: { ico: '🚴', label: 'Cycle' },
+  cycle:   { ico: '🚴', label: 'Cycle' },
   bike:    { ico: '🚴', label: 'Cycle' }
 };
 globalThis._tdPickerField = null;
