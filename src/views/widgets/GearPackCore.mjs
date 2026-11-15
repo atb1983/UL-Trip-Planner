@@ -2931,14 +2931,14 @@ function _ghostRow(name, entry) {
     }
     for (var gi = 0; gi < g.length && shown < 3; gi++, shown++) {
       window.globalShowToast(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.toast.nowInCloset', '🎐 Now in your closet')) || '🎐 Now in your closet'), {
-        message: g[gi] + ' was packed for speed and is now in your gear closet.',
+        message: ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.toast.nowInClosetMsg', '{name} was packed for speed and is now in your gear closet.', { name: g[gi] })) || (g[gi] + ' was packed for speed and is now in your gear closet.')).replace('{name}', String(g[gi] || '')),
         variant: 'success'
       });
     }
     if (total > shown) {
       var rest = total - shown;
-      window.globalShowToast('\uD83E\uDDEA Gear closet changed', {
-        message: rest + ' more item' + (rest === 1 ? '' : 's') + ' changed \u2014 review the Gear Pack.',
+      window.globalShowToast(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.toast.closetChanged', '🧪 Gear closet changed')) || '🧪 Gear closet changed'), {
+        message: rest === 1 ? ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.toast.closetChangedOne', '1 more item changed — review the Gear Pack.')) || '1 more item changed — review the Gear Pack.') : ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.toast.closetChangedMany', '{count} more items changed — review the Gear Pack.', { count: rest })) || (rest + ' more items changed — review the Gear Pack.')).replace('{count}', String(rest)),
         variant: 'info'
       });
     }
