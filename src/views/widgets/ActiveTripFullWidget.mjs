@@ -5858,17 +5858,26 @@ function mountActiveTripFull(slotEl, props) {
               var _nwId = (_routeKey ? _routeKey + '-' : '') + _nwi;
               if (!_newChecked[_nwId] && !_newChecked['wp-' + _nwi]) { _nextIdx = _nwi; break; }
             }
-            if (_nextIdx === -1 && _totalWps > 0) _nextIdx = _totalWps - 1;
+            // -1 is a real answer: nothing is left. The old fallback pointed at
+            // the last waypoint so the pane always had a "next" — which meant a
+            // fully checked route still read "Next: <destination>" and offered
+            // a check-in for it, and "Route complete" was unreachable.
           }
           var _nextNameEl = slotEl.querySelector('#atf-status-next-name');
-          if (_nextNameEl && routeWps[_nextIdx]) _nextNameEl.textContent = routeWps[_nextIdx].name;
+          if (_nextNameEl) {
+            _nextNameEl.textContent = (_nextIdx >= 0 && routeWps[_nextIdx]) ? routeWps[_nextIdx].name : '';
+          }
           var _subEl = slotEl.querySelector('#atf-status-sub');
-          if (_subEl && _nextIdx >= 0 && routeWps[_nextIdx]) {
-            _subEl.textContent = _isRoundTrip
-              ? (_returnLogged
-                ? _t('widget.activeTrip.route.routeComplete', 'Route complete')
-                : (_t('widget.activeTrip.status.returnTo', 'Return to') + ': ' + routeWps[_nextIdx].name))
-              : (_t('widget.activeTrip.route.next', 'Next') + ': ' + routeWps[_nextIdx].name);
+          if (_subEl) {
+            if (_nextIdx >= 0 && routeWps[_nextIdx]) {
+              _subEl.textContent = _isRoundTrip
+                ? (_returnLogged
+                  ? _t('widget.activeTrip.route.routeComplete', 'Route complete')
+                  : (_t('widget.activeTrip.status.returnTo', 'Return to') + ': ' + routeWps[_nextIdx].name))
+                : (_t('widget.activeTrip.route.next', 'Next') + ': ' + routeWps[_nextIdx].name);
+            } else {
+              _subEl.textContent = _t('widget.activeTrip.route.routeComplete', 'Route complete');
+            }
           }
           // Check in button: update to next waypoint or hide if all checked
           // The route pane's own counter is the SAME fact as the card's bar
@@ -5903,6 +5912,7 @@ function mountActiveTripFull(slotEl, props) {
               }
             } else if (_nextIdx >= 0 && routeWps[_nextIdx]) {
               _checkinBtn.setAttribute('data-atf-wp-idx', _nextIdx);
+              _checkinBtn.disabled = false;
               var _isDestNext = (_nextIdx === _totalWps - 1);
               _checkinBtn.textContent = '✅ ' + (_isDestNext
                 ? _t('widget.activeTrip.route.checkInDestination', 'Check In Destination')
