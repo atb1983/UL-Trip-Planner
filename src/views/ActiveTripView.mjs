@@ -17229,10 +17229,21 @@ function atReviewHazards() {
   for (var _ti = 0; _ti < items.length; _ti++) {
     if (items[_ti] && items[_ti].severity === 'high') { _hasHigh = true; break; }
   }
+  // ALREADY CONFIRMED → A DISMISSAL, NOT A DEPARTURE (user request: "if weather
+  // was already confirmed, we shouldn't say the START ANYWAY CTA … just a done or
+  // ok CTA should be enough"). This card still opens when the hazard FINGERPRINT
+  // changed after an earlier confirmation: the brief and the pre-departure review
+  // are already answered, so the one thing owed is a fresh acknowledgement of the
+  // conditions that changed. "Acknowledge & Continue" there re-promises a
+  // transition that already happened, and "Start trip anyway" offers a start the
+  // user has already been offered — the trip's own CTA owns that decision.
+  var _weatherAlreadyConfirmed = cs.weatherConfirmed === true;
   // The accept action's label — the next pre-departure check still owed.
-  var _acceptLabel = _nextReview
-    ? _atT(_nextReview.i18nKey, _nextReview.fallback)
-    : _atT('at.score.dialog.confirm', 'Acknowledge & Continue');
+  var _acceptLabel = _weatherAlreadyConfirmed
+    ? _atT('at.score.dialog.okCta', 'OK')
+    : (_nextReview
+      ? _atT(_nextReview.i18nKey, _nextReview.fallback)
+      : _atT('at.score.dialog.confirm', 'Acknowledge & Continue'));
   // …and its destination: MEALS FIRST, then the pack — the label's own promise.
   // Only ONE panel is opened (two in a row would be a tour, not a review): the
   // meal planner is the surface the label names, and the pack keeps its footer
@@ -17263,13 +17274,19 @@ function atReviewHazards() {
   // review.
   //
   // A started trip has nothing to start (the button would be a dead press), so
-  // there the start is not offered at all and the accept label stands alone.
-  var _startOffered = _canStartNow;
+  // there the start is not offered at all and the accept label stands alone. An
+  // ALREADY-CONFIRMED brief is the same answer for a different reason: this card
+  // is then a re-acknowledgement (see `_weatherAlreadyConfirmed`), and the
+  // departure decision stays with the trip's own CTA.
+  var _startOffered = _canStartNow && !_weatherAlreadyConfirmed;
   var _startLabel = _atT('at.score.dialog.startAnyway', 'Start trip anyway');
   // Acknowledge, then do what the label promised: take the reader to the
   // surface it names (meals first, then the pack — `_openReviewPanel`).
   function _acknowledgeAndReview() {
     finishReview();
+    // In the already-confirmed state the label promised ONLY the acknowledgement
+    // (an "OK"), so it must not walk the user into a review it did not name.
+    if (_weatherAlreadyConfirmed) return;
     _openReviewPanel();
   }
   // Acknowledge, then run the ONE start transition, so every other gate still
