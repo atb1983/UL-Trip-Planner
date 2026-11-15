@@ -45,7 +45,18 @@ globalThis.tdRefreshWhenSummary = function tdRefreshWhenSummary(canvasEl) {
 
       if (heroStart) heroStart.removeAttribute('hidden');
       if (heroDay) heroDay.textContent = dayStr;
-      if (heroTime) heroTime.textContent = parts && parts.time ? parts.time : timeStr;
+      // TWO writers paint this time (here and tdRefreshHeroStart), so a past
+      // start must carry the SAME past statement from both — otherwise whichever
+      // ran last decided whether the pill admitted it. One key, one sentence.
+      if (heroTime) {
+        var _heroTimeStr = (parts && parts.time) ? parts.time : timeStr;
+        if (isPast) {
+          _heroTimeStr = ((typeof tdResolveBadgeText === 'function')
+            ? tdResolveBadgeText('designer.badge.pastTime', '\u23F0 Past \u2022 ')
+            : '⏰ Past \u2022 ') + _heroTimeStr;
+        }
+        heroTime.textContent = _heroTimeStr;
+      }
 
       if (heroStart) {
         if (isPast) heroStart.classList.add('td-hero-start-past');

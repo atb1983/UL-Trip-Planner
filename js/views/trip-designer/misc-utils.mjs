@@ -534,6 +534,28 @@ globalThis.tdCountdownLabel = function tdCountdownLabel(iso) {
 globalThis.tdEnsureDepartureTicker = function tdEnsureDepartureTicker() {
   if (tdDepartureTickerHandle !== null) return;
   if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') return;
+  // A background tab throttles this interval to about once a minute, so a start
+  // that passed while the designer sat in another tab would be noticed late.
+  // Repaint on return instead of waiting for the next tick. The latch rides the
+  // function object (not a new window global) so the ownership gates stay
+  // exactly as they are.
+  try {
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function'
+        && !tdEnsureDepartureTicker.__visibilityWired) {
+      tdEnsureDepartureTicker.__visibilityWired = true;
+      document.addEventListener('visibilitychange', function () {
+        try {
+          if (typeof document.visibilityState === 'string' && document.visibilityState !== 'visible') return;
+          var _visCanvas = (typeof document.querySelector === 'function') ? document.querySelector('#shell-canvas') : null;
+          if (!_visCanvas) return;
+          var _visState = (typeof tdGetState === 'function') ? tdGetState() : null;
+          if (typeof tdRefreshWhenSummary === 'function') tdRefreshWhenSummary(_visCanvas);
+          if (typeof tdRefreshHeroStart === 'function') tdRefreshHeroStart(_visCanvas, _visState);
+          if (typeof tdRefreshCompletion === 'function') tdRefreshCompletion(_visCanvas, _visState);
+        } catch (_) { /* best-effort repaint */ }
+      });
+    }
+  } catch (_) { /* no document: the interval still runs */ }
   globalThis.tdDepartureTickerHandle = setInterval(function () {
     try {
       var nodes = document.querySelectorAll('#td-hero-start-count');
@@ -548,6 +570,24 @@ globalThis.tdEnsureDepartureTicker = function tdEnsureDepartureTicker() {
           node.textContent = '';
           node.hidden = true;
           delete node.__tdCountdownIso;
+          // THE START JUST WENT PAST while the designer was open (user request:
+          // "if trip designer selected start date and time is now in the past,
+          // we should say so … detect that dynamically"). A disappearing
+          // countdown is not that statement: the hero pill has to say it, the
+          // Fix affordance has to appear, and a past start stops counting as a
+          // filled required field (required.mjs reads tdWhenStartIsPast). So
+          // repaint the three surfaces that own those answers, once — the
+          // marker is deleted above, so the next tick skips this node.
+          try {
+            var _pastCanvas = (node.closest && typeof node.closest === 'function')
+              ? (node.closest('#shell-canvas') || node.closest('#tripdesigner-view')) : null;
+            if (_pastCanvas) {
+              var _pastState = (typeof tdGetState === 'function') ? tdGetState() : null;
+              if (typeof tdRefreshWhenSummary === 'function') tdRefreshWhenSummary(_pastCanvas);
+              if (typeof tdRefreshHeroStart === 'function') tdRefreshHeroStart(_pastCanvas, _pastState);
+              if (typeof tdRefreshCompletion === 'function') tdRefreshCompletion(_pastCanvas, _pastState);
+            }
+          } catch (_) { /* the pill keeps whatever its last paint said */ }
           continue;
         }
         node.hidden = false;
