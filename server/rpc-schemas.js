@@ -256,11 +256,14 @@ const plannedTrip = z.strictObject({
   // it, so date classification stays the fallback.
   status: z.enum(['planned', 'inProgress', 'completed', 'cancelled', 'missed']).optional(),
   // Recurrence rule — stored on the record; occurrence expansion is read-time.
+  // The calendar's whole-record save sends `recurrence: null` when the trip does
+  // not repeat (the same shape `toPlannedTripDto` returns), so null is a stated
+  // "no rule" rather than a malformed rule: accept it and let the handler drop it.
   recurrence: z.object({
     freq: z.enum(['daily', 'everyOtherDay', 'weekly', 'monthly']),
     until: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     count: z.number().int().min(1).max(365).optional(),
-  }).optional(),
+  }).nullable().optional(),
   // Linkage to started/completed logged trips (prevents planned-vs-log duplicates).
   linkedLogId: z.string().trim().max(120).optional(),
   sourceLogId: z.string().trim().max(120).optional(),

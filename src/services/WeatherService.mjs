@@ -129,6 +129,7 @@ import { WeatherDemoState } from './WeatherDemoState.mjs';
 // Attached additively to the slots below as `effectiveC`; the provider's own
 // `feel` keeps its meaning, so every existing consumer is unaffected.
 import { effectiveForSlot } from '../../js/effective-temperature.mjs';
+import { recentMean as climateMean14, recordDailyMean as recordClimateMean } from '../../js/climate-history.mjs';
 
 export const EnvironmentUtils = {
   calculateMoonPhase(dt) {
@@ -428,7 +429,7 @@ export const WeatherInteractor = {
       fetchedAt: Date.now(),
       days, current: { ...provider.formatSlot(current, true), dt: current.dt }
     };
-    this._attachEffectiveTemps(payload, astro, current.coord || null);
+    this._attachEffectiveTemps(payload, astro, current.coord || null, !!data.isDemo);
     return payload;
   },
 
@@ -448,8 +449,16 @@ export const WeatherInteractor = {
    * the afternoon). Ground memory is the day's own mean, which is the only
    * surface-history statement this payload makes.
    */
-  _attachEffectiveTemps(payload, astro, coord) {
+  _attachEffectiveTemps(payload, astro, coord, isDemo) {
     if (!payload) return payload;
+    // 14-day acclimatization: the engine biases toward feeling colder after a
+    // cold fortnight. `recentMean` answers null until the app's own history has
+    // enough distinct days, so a fresh install simply has no term.
+    let climate = null;
+    try {
+      if (typeof climateMean14 === 'function') climate = climateMean14();
+    } catch (_) { climate = null; }
+    const mean14 = climate && climate.meanC != null ? climate.meanC : null;
     const latDeg = coord && isFinite(Number(coord.lat)) ? Number(coord.lat) : null;
     const lonDeg = coord && isFinite(Number(coord.lon)) ? Number(coord.lon) : null;
     const nightAt = (dt) => {
@@ -468,6 +477,7 @@ export const WeatherInteractor = {
         {
           isNight: nightAt(dt),
           mean48hTempC: mean48hTempC != null ? mean48hTempC : null,
+          mean14dTempC: mean14,
           dateMs: isFinite(dt) ? dt * 1000 : null,
           latDeg,
           lonDeg,
@@ -482,6 +492,9 @@ export const WeatherInteractor = {
           deltas: eff.deltas,
           solarSource: eff.solarSource,
           groundSource: eff.groundSource,
+          // How many of the user's own days the acclimatization term stands on
+          // (0 when the term is dormant).
+          acclimationSamples: (eff.available && eff.available.acclimation && climate) ? climate.samples : 0,
         };
       }
       return slot;
@@ -498,6 +511,16 @@ export const WeatherInteractor = {
       const cold = day.cold ? Number(day.cold.temp) : NaN;
       return (isFinite(peak) && isFinite(cold)) ? ((peak + cold) / 2) : null;
     });
+    // Remember today's mean from a LIVE payload only. Demo/mock weather must
+    // never become the user's climate record: the term would then be built on
+    // invented readings and reported as measured.
+    if (!isDemo && payload.dt != null && means[0] != null) {
+      try {
+        if (typeof recordClimateMean === 'function') {
+          recordClimateMean(new Date(Number(payload.dt) * 1000).toISOString().slice(0, 10), means[0], 'weather');
+        }
+      } catch (_) { /* climate history is best-effort */ }
+    }
     const firstHourlyTemp = (day) => (day && Array.isArray(day.hourly) && day.hourly[0] && day.hourly[0].slot
       && isFinite(Number(day.hourly[0].slot.temp)) ? Number(day.hourly[0].slot.temp) : null);
     for (let i = 0; i < days.length; i++) {
