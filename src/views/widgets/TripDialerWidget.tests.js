@@ -1633,11 +1633,25 @@ async function runTests() {
     t.assert(slotA._innerHTML.includes('tp-sug-opportunity'), 'insights ON: prime opportunity suggestion renders');
     t.assert(slotA._innerHTML.includes('tp-act-insights'), 'action button tp-act-insights is present');
 
+    const opened = [];
+    sb.sandbox.window.globalOpenWidgetFullPanel = function (name) { opened.push(name); };
     let scrolledToInsights = false;
     sb.sandbox.window.globalScrollToInsights = function () { scrolledToInsights = true; };
     const btn = slotA.querySelector('#tp-act-insights');
     (btn._handlers.click || []).forEach(fn => fn({}));
-    t.assert(scrolledToInsights, 'clicking action invokes globalScrollToInsights');
+    t.assert(opened.length === 1 && opened[0] === 'Insights',
+      'the CTA opens the FULL Trip Insights panel in the right inspector (got '
+        + JSON.stringify(opened) + ')');
+    t.assert(!scrolledToInsights,
+      'and does not merely scroll the compact card into view');
+
+    // Without an inspector seam the scroll stays as the fallback: the press must
+    // still reach the compact card rather than doing nothing.
+    delete sb.sandbox.window.globalOpenWidgetFullPanel;
+    scrolledToInsights = false;
+    (btn._handlers.click || []).forEach(fn => fn({}));
+    t.assert(scrolledToInsights,
+      'no full-panel seam → the compact Insights card is still reached');
 
     // plugin disabled
     lsMock._store.plugin_insights = 'false';

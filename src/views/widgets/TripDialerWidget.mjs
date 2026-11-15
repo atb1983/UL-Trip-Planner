@@ -6157,15 +6157,29 @@ function mountTripDialerWidget(slotEl, props) {
   });
   wireById('tp-dsm-score', function () { dismissSuggestionId('score_hazard'); mountTripDialerWidget(slotEl, props); });
 
-  // prime_opportunity → Scroll to Insights widget
+  // prime_opportunity → the FULL Trip Insights panel in the right inspector
+  // (user request 2026-11: "the CTA should show the full version of the trip
+  // insights (right panel) when tapping here"). It used to only scroll the
+  // dashboard's compact Insights card into view — a summary of the very
+  // suggestion the card had just stated. The full-panel seam is the one
+  // InsightsWidget's own CTA and the designer use; the scroll stays as the
+  // fallback for a host without an inspector, so the press is never dead.
   wireById('tp-act-insights', function () {
     dismissSuggestionId('prime_opportunity');
-    if (typeof window !== 'undefined' && typeof window.globalScrollToInsights === 'function') {
-      window.globalScrollToInsights();
-    } else if (typeof document !== 'undefined') {
-      var el = document.getElementById('slot-insights-at') || document.querySelector('.insights-widget');
-      if (el && typeof el.scrollIntoView === 'function') {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    var opened = false;
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalOpenWidgetFullPanel === 'function') {
+        opened = window.globalOpenWidgetFullPanel('Insights') !== false;
+      }
+    } catch (_) { opened = false; }
+    if (!opened) {
+      if (typeof window !== 'undefined' && typeof window.globalScrollToInsights === 'function') {
+        window.globalScrollToInsights();
+      } else if (typeof document !== 'undefined') {
+        var el = document.getElementById('slot-insights-at') || document.querySelector('.insights-widget');
+        if (el && typeof el.scrollIntoView === 'function') {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
       }
     }
     mountTripDialerWidget(slotEl, props);
