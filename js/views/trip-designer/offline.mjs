@@ -1472,12 +1472,16 @@ globalThis.tdGetPendingOfflineCacheHint = function tdGetPendingOfflineCacheHint(
 
     if (fcNeeded && mapNeeded) {
       if (mapSize) {
+        // The hint states BOTH halves of what Create trip does: the forecast is
+        // refreshed first (wiring.mjs fires tdEnvRefreshTripForecast), then the
+        // refreshed reading is what gets cached. Saying only "will cache"
+        // described the storage and hid the fetch (user request 2026-11).
         return _t('designer.offline.cacheHintBothSize',
-          'Forecast & map ({size}) will cache offline after Create trip.',
+          'Forecast refreshes, then it & the map ({size}) cache offline after Create trip.',
           { size: mapSize });
       }
       return _t('designer.offline.cacheHintBoth',
-        'Forecast & map will cache offline after Create trip.');
+        'Forecast refreshes, then it & the map cache offline after Create trip.');
     }
     if (mapNeeded) {
       if (mapSize) {
@@ -1490,9 +1494,9 @@ globalThis.tdGetPendingOfflineCacheHint = function tdGetPendingOfflineCacheHint(
     }
     if (fcNeeded) {
       return _t('designer.offline.cacheHintForecast',
-        'Forecast will cache offline after Create trip.');
+        'Forecast refreshes, then caches offline after Create trip.');
     }
     return _t('designer.offline.cacheHintStale',
-      'Trip changed — offline forecast & map will refresh after Create trip.');
+      'Trip changed — forecast refreshes, then it & the map cache offline after Create trip.');
   } catch (_) { return ''; }
 };
