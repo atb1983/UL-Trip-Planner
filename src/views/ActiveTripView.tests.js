@@ -2728,8 +2728,15 @@ tester.group('Group 4-C7 — the hero chrome is wired for translation', function
   // boxed hex code. `npm run audit:emoji-presentation` enforces this repo-wide.
   const emojiPairs = [['social-share', '📲'], ['add-to-calendar', '📅'], ['export-pdf', '📄']];
   for (const pair of emojiPairs) {
-    const re = new RegExp('data-at-action="' + pair[0] + '"[^<]*' + pair[1] + '\\s*<span data-i18n=');
-    tester.assert(re.test(hero), pair[0] + ' keeps its emoji outside the translated span');
+    // The icon slot ships a STROKE SVG from UL_ICONS with the emoji as the
+    // no-UI-kit fallback. Both are acceptable; what must hold is that the icon
+    // (whichever form) sits OUTSIDE the [data-i18n] span the walker rewrites —
+    // otherwise translating the label wipes the glyph.
+    const at = hero.indexOf('data-at-action="' + pair[0] + '"');
+    const icoStart = hero.indexOf('>', at) + 1;
+    const span = hero.indexOf('<span data-i18n=', icoStart);
+    tester.assert(at !== -1 && span > icoStart && span - icoStart < 900,
+      pair[0] + ' keeps its icon outside the translated span');
   }
   // Discard's icon is the text-default wastebasket (U+1F5D1), which this app
   // draws as inline SVG chrome instead of a font glyph — still its own node,

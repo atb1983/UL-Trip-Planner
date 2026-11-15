@@ -7807,8 +7807,17 @@ function atSyncSummaryStepAsideCards(canvas, step) {
   if (mapCard) mapCard.hidden = summary || !atMapPluginEnabled();
   var offCard = canvas.querySelector('#td-canvas-offline');
   if (offCard) {
-    offCard.hidden = true;
-    try { if (offCard.setAttribute) offCard.setAttribute('data-at-summary-hidden', '1'); } catch (_) {}
+    // The summary recap owns that column, but on every live step the offline
+    // card keeps its own support gate. Hiding it unconditionally (the previous
+    // rule) removed the card from the whole trip.
+    var allowed = !summary;
+    if (summary) {
+      offCard.hidden = true;
+      try { if (offCard.setAttribute) offCard.setAttribute('data-at-summary-hidden', '1'); } catch (_) {}
+    } else {
+      offCard.hidden = !allowed;
+      try { if (offCard.removeAttribute) offCard.removeAttribute('data-at-summary-hidden'); } catch (_) {}
+    }
   }
 }
 
@@ -10444,7 +10453,7 @@ function atHydrateDeployBtn(canvas) {
     // emoji only as the fallback a boot without the UI kit can actually draw.
     // The previous fallbacks were bare typographic marks (›, ✓, ⚑) or empty,
     // which read as a missing icon rather than a smaller one.
-    hintIcon.innerHTML = state === 'complete'
+    var _hintIcoMarkup = state === 'complete'
       ? _svg('svgTrophy', '🏆')
       : (redPending
         ? _svg('svgFlag', '🚩')
@@ -10453,6 +10462,11 @@ function atHydrateDeployBtn(canvas) {
           : ((state === 'active' && liveWx)
             ? (liveWx.kind === 'rain' ? _svg('svgCloudRain', '🌧️') : _svg('svgWind', '💨'))
             : ((state !== 'active' && wxConfirmed && ackSummary) ? _svg('svgCheck', '✅') : _svg('svgChevronRight', '👉')))));
+    // An emoji is a character, not markup: writing it through innerHTML worked
+    // in the browser but made the fallback invisible to textContent readers
+    // (screens that assert the glyph, and any boot whose UI kit is absent).
+    if (/^\s*<svg/i.test(_hintIcoMarkup)) hintIcon.innerHTML = _hintIcoMarkup;
+    else hintIcon.textContent = _hintIcoMarkup;
   }
   // The phase's sub-steps, read ONCE (see atPredepCheckState). The row
   // displays, the chip's count and the list's own count line all come from
@@ -16672,11 +16686,49 @@ function atOpenCanvasMapReadOnly(canvas, fallback, inlineRoute) {
 // Offline & freshness card is not shown in Active Trip (replaced by a simple
 // "Ready offline" line in the Active Trip footer when offline support is enabled).
 // Keep the canvas hook as a no-op hide so any existing markup never surfaces.
+// Offline readiness (offline-app proposal §3.2): the Active Trip renders the
+// Designer's ONE card, so it must hand that card THIS canvas and the trip this
+// host is actually showing. It used to hide the card unconditionally, which
+// meant the offline-support state was never available on the surface that needs
+// it most (a walker already on the trail).
 function atHydrateOfflineCard(canvas) {
   try {
     if (!canvas || typeof canvas.querySelector !== 'function') return;
     var card = canvas.querySelector('#td-canvas-offline');
-    if (card) card.hidden = true;
+    if (!card) {
+      try { delete canvas.__tdTripState; } catch (_) {}
+      return;
+    }
+    if (atResolveActiveStep() === 'summary') { card.hidden = true; return; }
+    var draft = atReadRawTripDraft();
+    if (!draft || (!draft.origin && !draft.destination)) {
+      try { delete canvas.__tdTripState; } catch (_) {}
+      card.hidden = true;
+      return;
+    }
+    // The card measures the trip the HOST renders, not the Designer's global
+    // store (which is empty in an Active Trip — it used to answer "No trip set"
+    // over a started trip).
+    canvas.__tdTripState = {
+      origin: draft.origin || '',
+      destination: draft.destination || '',
+      originLat: draft.originLat,
+      originLon: draft.originLon,
+      destinationLat: draft.destinationLat,
+      destinationLon: draft.destinationLon
+    };
+    card.hidden = false;
+    var wire = (typeof window !== 'undefined') ? window.tdWireOfflineReadiness : null;
+    if (typeof wire === 'function') wire(canvas);
+    var restore = (typeof window !== 'undefined') ? window.tdRestoreOfflineCardState : null;
+    if (typeof restore === 'function') restore(canvas);
+    var alreadyRead = (typeof card.getAttribute === 'function'
+      && card.getAttribute('data-at-offline-read') === '1');
+    if (!alreadyRead) {
+      var refresh = (typeof window !== 'undefined') ? window.tdRefreshOfflineReadiness : null;
+      if (typeof refresh === 'function') refresh(canvas);
+      if (typeof card.setAttribute === 'function') card.setAttribute('data-at-offline-read', '1');
+    }
   } catch (_) { /* never break the view */ }
 }
 
