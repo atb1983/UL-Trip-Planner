@@ -4773,7 +4773,7 @@ function mountActiveTripFull(slotEl, props) {
   var _atfGearLabel = _atfTabLabelText(state === 'active' ? _t('widget.activeTrip.tab.deadWeight', 'Dead Weight') : (state === 'complete' ? _t('widget.activeTrip.tab.packReport', 'Pack Report') : _t('widget.activeTrip.tab.gearPack', 'Gear Pack')));
   var tabButtonsHtml = '<button type="button" class="atf-tab active" data-atf-tab="briefing">' + _atfTabIco('svgBarChart', '📊') + _esc(_atfBriefingLabel) + '</button>';
   if (tabGearOn) {
-    var _gearTabIcon = state === 'active' ? _atfTabIco('svgScale', '⚖️') : _atfTabIco('svgBackpack', '🎒');
+    var _gearTabIcon = state === 'active' ? _atfTabIco('svgScale', '⚖️') : _atfTabIco('svgBackpack', '');
     tabButtonsHtml += '<button type="button" class="atf-tab" data-atf-tab="gear">' + _gearTabIcon + _esc(_atfGearLabel) + '</button>';
   }
   if (tabRouteOn) {
