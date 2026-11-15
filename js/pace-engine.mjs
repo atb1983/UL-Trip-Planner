@@ -171,6 +171,80 @@
     };
   }
 
+  /**
+   * Remaining walking minutes for a distance, at the trip's own base pace (or
+   * an actual average when the caller has one). Flat by design: profile-aware
+   * callers pass the remaining leg through timeAtDistance themselves.
+   */
+  function remainingMinutes(remainingKm, opts) {
+    var km = Number(remainingKm);
+    if (!isFinite(km) || km < 0) return { ok: false };
+    var kph = 0;
+    if (opts && typeof opts.avgKph === 'number' && isFinite(opts.avgKph) && opts.avgKph > 0) kph = opts.avgKph;
+    else if (opts && typeof opts.baseKph === 'number' && isFinite(opts.baseKph) && opts.baseKph > 0) kph = opts.baseKph;
+    else kph = DEFAULT_BASE_KPH;
+    var hours = km / kph;
+    return { ok: true, hours: hours, minutes: Math.round(hours * 60), avgKph: kph };
+  }
+
+  /**
+   * Projected arrival/return and whether it is ahead of, behind, or on the
+   * plan. `deadBandMin` exists so schedule noise is not reported as progress
+   * (§3.9). Returns { ok: false } without a usable clock or distance — never a
+   * guess.
+   */
+  function projectReturn(input) {
+    var src = input || {};
+    var now = Number(src.nowMs);
+    if (!isFinite(now)) return { ok: false };
+    var rem = remainingMinutes(src.remainingKm, src);
+    if (!rem.ok) return { ok: false };
+    var allowance = Number(src.breakAllowanceMin);
+    if (!isFinite(allowance) || allowance < 0) allowance = 0;
+    var projectedAt = now + (rem.minutes + allowance) * 60000;
+    var planned = Number(src.plannedAtMs);
+    var deltaMin = isFinite(planned) ? Math.round((projectedAt - planned) / 60000) : null;
+    var dead = (typeof src.deadBandMin === 'number' && isFinite(src.deadBandMin) && src.deadBandMin >= 0)
+      ? src.deadBandMin : 5;
+    var state = 'unknown';
+    if (deltaMin != null) {
+      if (deltaMin > dead) state = 'behind';
+      else if (deltaMin < -dead) state = 'ahead';
+      else state = 'on-plan';
+    }
+    return {
+      ok: true,
+      movingMin: rem.minutes,
+      breakAllowanceMin: allowance,
+      projectedAt: projectedAt,
+      deltaMin: deltaMin,
+      state: state
+    };
+  }
+
+  /**
+   * Minutes covered by logged breaks inside [fromMs, toMs]; an open break
+   * counts up to `toMs`. Lets a caller compare moving with moving instead of
+   * elapsed with moving (§3.7).
+   */
+  function breakMinutesBetween(breaks, fromMs, toMs) {
+    var from = Number(fromMs);
+    var to = Number(toMs);
+    if (!Array.isArray(breaks) || !isFinite(from) || !isFinite(to) || to <= from) return 0;
+    var total = 0;
+    for (var i = 0; i < breaks.length; i++) {
+      var b = breaks[i] || {};
+      var start = Number(b.startedAt);
+      if (!isFinite(start)) continue;
+      var end = Number(b.endedAt);
+      if (!isFinite(end)) end = to;
+      var lo = Math.max(from, start);
+      var hi = Math.min(to, end);
+      if (hi > lo) total += (hi - lo) / 60000;
+    }
+    return Math.round(total);
+  }
+
   var PaceEngine = {
     // Exposed so every surface (importer, MapPanel, route helpers) references
     // ONE walking base instead of hardcoding 4.5/5 in different places (F8).
@@ -178,7 +252,10 @@
     paceForGrade: paceForGrade,
     timeAtDistance: timeAtDistance,
     etaForProfile: etaForProfile,
-    checkInPace: checkInPace
+    checkInPace: checkInPace,
+    remainingMinutes: remainingMinutes,
+    projectReturn: projectReturn,
+    breakMinutesBetween: breakMinutesBetween
   };
 
   if (typeof window !== 'undefined') {

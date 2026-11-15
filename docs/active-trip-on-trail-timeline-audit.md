@@ -1,7 +1,7 @@
 # Active Trip On-Trail Timeline — Audit & Proposal
 
 **Status:** Design audit / proposal (no implementation in this doc)
-**Revised:** 2026-11-15 (revision 10 adds abort help: safety card, contact, nearby places, and what the app must not promise; see §10 for all revisions)
+**Revised:** 2026-11-15 (revision 11 audits the doc again and records the first implementation slice; see §10 for all revisions)
 **Scope:** Trip Designer, Trip Dialer, Trip Route widget, Weather Timeline, Hydration & Nutrition, Active Trip on-trail surfaces
 **Goal:** Evaluate whether a unified "trip progress timeline" is useful and define widget responsibilities so timeline, route, pacing, check-ins, resupply, camps, meals/hydration, breaks, and ETA/sunset can work together without duplicating ownership.
 
@@ -383,7 +383,7 @@ Today the check-in store is append-only: `recordCheckin` concatenates and trims 
 
 ### 3.14 Abort help: what it may offer, and what it must not promise
 
-The instinct is right — an abort is a moment, and a moment needs a next step. But "nearest town / bus stop / taxi / Uber" is not one feature: it is four tiers with different data, different connectivity and different honesty. Shipping them as one row of buttons would manufacture help that does not exist.
+The instinct is right — an abort is a moment, and a moment needs a next step. But "nearest town / bus stop / taxi / Uber" is not one feature: it is five tiers — one offline card and four that depend on signal — with different data, different connectivity and different honesty. Shipping them as one row of buttons would manufacture help that does not exist.
 
 **What already exists (verified):**
 - `td_user_profile.emergencyName` / `emergencyPhone`, edited in Profile → Emergency Contact, is surfaced by the active-trip SOS dialog with a sanitized `tel:` link and coordinates through `CoordFormatter`.
@@ -776,7 +776,7 @@ The widget is worth keeping — the map is the only place a dashboard reader see
 20. **Shape is a plan field, not a guess (§3.8):** the projection must be told whether the plan has a return role; "no unchecked waypoint left" is not completion for a round trip and must never invent a return for a one-way.
 21. **Early finish (§3.8):** the lifecycle needs the `finished early` stamp and the card/chronology need the copy for it. Without it the only honest options are a misleading 100% or a trip that never ends.
 22. **Timing-line copy per shape (§3.8):** `Back by` and `Planned finish` are different claims. Today's "planned return" is printed even for plans that have no return, which is how a start time ends up shown as its own return (§3.4).
-23. **Activity base in every pace call (§3.2):** the widget and compact dialer compare against the 5 km/h default while the card's recommended pace uses the activity table. Pass `baseKphForActivity` (and the elevation profile) at each call site before any "ahead/behind" claim ships.
+23. **Activity base in every pace call (§3.2):** the compact dialer now passes `baseKphForActivity`; the Trip Route widget still supplies no base and no elevation profile, so its ahead/behind line remains a 5 km/h artefact until it does.
 24. **Load and intensity are not in `PaceEngine` (§3.2):** `packWeight` and `effortGradeOf` exist; the engine ignores both. Until the load factor lands, the pace is activity + grade only, and the label must not imply otherwise.
 25. **Projected return does not exist yet (§3.9):** `minutesAhead` is about the last check-in, not the return. The projection needs `remainingMovingMin + breakAllowanceMin`, and every surface needs the `on plan` threshold so noise is not reported as progress.
 26. **No break allowance in the plan (§3.2, §3.10):** with moving-only plan time, the first break guarantees a late return. Either the plan carries an allowance or the projection must add the breaks already taken — otherwise "behind" is a measurement artefact.
@@ -785,9 +785,9 @@ The widget is worth keeping — the map is the only place a dashboard reader see
 29. **Pace segmentation (§3.11):** `checkInPace` must segment at `camp-out`; otherwise every overnight trip reads as catastrophically slow and the projected return is nonsense.
 30. **Sunset per day (§3.11):** surfaces carry one sunset today. A multi-day plan needs tonight's and tomorrow's, and the buffer that drives advisories must be the day's.
 31. **Camp copy and i18n (§3.11):** "camped", "broke camp", "night N", "leave by" are new user-facing strings in EN + ES; the overnight band must be non-interactive (not a button, not focusable).
-32. **No abort state (§3.12):** `lock / unlock / complete / clear` cannot express "stopped early". Add `abort()` + `reopen()` and the `finished early` stamp, without touching the check-in records.
+32. **Abort state (§3.12):** `abort()` / `reopen()` now exist in the lifecycle store with an `aborted` state and stamp, without touching the check-in records; the surfaces still have to call them and show `finished early`.
 33. **Return-home leg (§3.12):** the plan must not be rewritten to model walking home. The projection needs an execution-only off-plan leg with its own projected arrival, measured from the last recorded position.
-34. **No remove/correct API (§3.13):** `recordCheckin` only appends. Add `removeCheckin` / `updateCheckin` / `removeBreak` to the store, each announcing the existing event; idempotent, route-scoped.
+34. **Correct/remove API (§3.13):** `removeCheckin` / `updateCheckin` / `removeBreak` now exist in the store (idempotent, selector-scoped, announced on save); the undo toast and the chronology-row affordance are still unbuilt.
 35. **Undoing a completion (§3.13):** removing the return check-in has to move the lifecycle out of `completed` through `reopen()`, not leave a finished trip with a missing record.
 36. **Undo affordance and a11y (§3.13):** a toast is not enough as the only path. The chronology row carries undo, the toast is keyboard-reachable and politely announced, and older-record undo explains its cost before it happens.
 37. **Offline transitions (§3.12):** abort, reopen and check-in corrections must work with no network and never block on a sync attempt.
@@ -804,7 +804,7 @@ The widget is worth keeping — the map is the only place a dashboard reader see
 ## 8. Suggested phased rollout
 
 0. **Phase 0 — One progress truth (no new surface).** Build the projection (§3.4) and switch the existing readers onto it: the dashboard Trip Route widget's sub/stats/completion line, the companion card, the Active Trip route pane and the hero band's `lastArrival` (§3.6). Fix the unknown-distance and round-trip semantics (§3.5), remove the widget's duplicate controls (§6.4) and its break row (§3.7), and merge the two compact renderers (§6.5) so the card is the only "now" surface. Items 1–2 are the gate; the rest is dedupe and can land in any order. Add the correction primitives (`removeCheckin` / `updateCheckin` / `removeBreak`, §3.13) so the projection is never built on records that cannot be repaired, and pass the activity base and elevation profile into every pace call (§3.2) — the same route must compare against its own activity, not the 5 km/h default. Gate: a fixture per shape (§3.8) where every surface that states progress agrees, a completed round trip and a completed one-way both offer no check-in, a one-way shows no return anywhere, no surface toggles a pause except the card/chronology, and a hike and a ride each compare against their own base.
-1. **Phase A — Read-only unified timeline (MVP).** One pure projection (`src/services/TrailTimeline.mjs`) + the Active Trip Trail tab (replacing the route tab's current content) + a full view. Composes planned schedule, lifecycle start stamp, check-ins/breaks/marks, intake, basic ETA, sunset marker (§4.1 shows the result), and carries `projectedReturn` / `returnDelta` / `breakAllowanceMin` so the card and the AHEAD row can state ahead/behind (§3.9). Also `abort()` / `reopen()` with the last-check-in undo (§3.12, §3.13), and the tier-0 safety card plus the one-tap call to the emergency contact behind abort (§3.14) — an early end and a mis-tap are both ordinary events, neither should require faking a completion, and help must work with one bar. No new storage, no new plugin id, no fourth card.
+1. **Phase A — Read-only unified timeline (MVP).** One pure projection (`src/services/TrailTimeline.mjs`) + the Active Trip Trail tab (replacing the route tab's current content) + a full view. Composes planned schedule, lifecycle start stamp, check-ins/breaks/marks, intake, basic ETA, sunset marker (§4.1 shows the result), and carries `projectedReturn` / `returnDelta` / `breakAllowanceMin` so the card and the AHEAD row can state ahead/behind (§3.9). Also `abort()` / `reopen()` with the last-check-in undo (§3.12, §3.13), and the tier-0 safety card plus the one-tap call to the emergency contact behind abort (§3.14) — an early end and a mis-tap are both ordinary events, neither should require faking a completion, and help must work with one bar. The abort state reuses the lifecycle store (two keys there, no new store), no new plugin id, no fourth card.
 2. **Phase B — Start accuracy.** Consolidate `mission_deployed_at` behind the lifecycle store/helper; keep the origin check-in **explicit** (no auto-check-in). Add the "not departed yet" affordance only as a UI correction, never a second record kind.
 3. **Phase C — Domain event integration.** Timestamped intake/meal events on the chronology; actual-vs-planned pace labelled by source; break-aware moving time and the pack-load factor in `PaceEngine` (§3.2); break cadence suggestions (§3.10); multi-day execution — `camp-in` / `camp-out`, day-segmented pace, per-day sunset and the overnight band (§3.11); the return-home off-plan leg (§3.12); abort-help tiers 3–4 — nearby places and transport with degraded-data labelling (§3.14); Trip Dialer insights tied to timeline state.
 4. **Phase D — UX refinement and, only if earned, a plugin.** Expanded chronology, filters (route/weather/nutrition/system), reminders; a dedicated plugin surface with its fixtures/gates/namespace cost paid deliberately.
@@ -916,7 +916,7 @@ Also tightened: the timeline "presents **and delegates**" (it has actions), the 
 
 ### Revision 10 (2026-11-15) — abort help, and the promise it must not make
 
-"Should abort offer help — emergency contact, nearest town, bus stop, taxi, Uber?" Yes in spirit, no as one row of buttons. The answer became four tiers plus an offline artefact:
+"Should abort offer help — emergency contact, nearest town, bus stop, taxi, Uber?" Yes in spirit, no as one row of buttons. The answer became five tiers, with the offline card as tier 0:
 
 1. **Tier 0 is a safety card, not a network call (§3.14).** Generated at deploy and refreshed on check-in, it carries the trip, the last check-in, coordinates in two formats, the planned return and the contact, with a copy action and a prefilled `sms:` compose. It works on one bar; every other tier degrades.
 2. **Tier 1 is the contact that already exists.** Profile → Emergency Contact feeds the active-trip SOS dialog with a sanitized `tel:` link today; abort links the same seam instead of inventing a second contact store.
@@ -925,3 +925,17 @@ Also tightened: the timeline "presents **and delegates**" (it has actions), the 
 5. **Help is not behind abort.** The SOS entry point stays on the card and panel; abort opens the same sheet, so asking for help never requires ending the trip first.
 
 §4.1 (J) gains the sheet, §5 its owner row, §7.38–44 the missing pieces.
+
+### Revision 11 (2026-11-15) — audit, and the first implementation slice
+
+The audit found two internal defects and three stale status claims, all fixed above: the tier table had five rows while the prose said "four"; Phase A still promised "no new storage" although abort necessarily adds two keys to the lifecycle store; and §7.23/32/34 described as missing what this change now implements.
+
+**Implemented with tests (data layer, no surface rewiring yet):**
+- `src/services/TrailProgress.mjs` — the one projection: shape (one-way / round trip / minimal), distance-weighted or count-fallback progress, `lastArrival`, `next`, `terminalReached`, `complete`, early-finish passthrough, and a return role that never inflates `total`.
+- `js/waypoint-checkins.mjs` — `removeCheckin`, `updateCheckin`, `removeBreak` (selector-scoped, idempotent, invalid patches refused).
+- `src/stores/tripLifecycle.mjs` — `abort(at)` / `reopen()` and the `aborted` state, with `complete()`/`clear()` clearing the stamp.
+- `js/pace-engine.mjs` — `remainingMinutes`, `projectReturn` (5-minute dead band, `ahead/on-plan/behind/unknown`) and `breakMinutesBetween`.
+- `src/services/SafetyCard.mjs` — the offline tier-0 card: DD + DMS, last check-in, planned return, contact, copyable SMS text, no transmission.
+- `TripDialerWidget` now compares check-in pace against the trip's activity base instead of the 5 km/h default.
+
+**Still to build:** wiring the projection into the widget/card/route pane/hero, the Trail chronology, the abort and undo UI, the safety-card sheet, and the Trip Route widget's pace base. Sketching icons for those with stroke SVGs (`ul-ico-svg`, 24×24, `stroke="currentColor"`) keeps them consistent with the existing primitives.
