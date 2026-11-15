@@ -636,6 +636,33 @@ function _trailElapsed(nowMs) {
   return mins;
 }
 
+// The recommended pace for this trip: the planner's own base speed for the
+// activity (`RouteUiHelpers.baseKphForActivity` — the same table the route
+// importer and duration estimates use), falling back to the plan's own
+// distance ÷ hours when the activity is unknown. Empty string when neither
+// seam can answer — the cell prints an honest dash.
+function _trailPaceTxt(draft) {
+  try {
+    var kph = null;
+    try {
+      var UH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+      if (UH && typeof UH.baseKphForActivity === 'function') {
+        var base = Number(UH.baseKphForActivity(draft && draft.activity, 0));
+        if (isFinite(base) && base > 0) kph = base;
+      }
+    } catch (_) { kph = null; }
+    if (!(kph > 0)) {
+      var dist = Number(draft && (draft.distanceKm != null ? draft.distanceKm
+        : (draft.distance != null ? draft.distance : draft.routeDistance)));
+      var hours = Number(draft && (draft.durationHours != null ? draft.durationHours
+        : (draft.durationDays != null ? (Number(draft.durationDays) * 24) : NaN)));
+      if (isFinite(dist) && dist > 0 && isFinite(hours) && hours > 0) kph = dist / hours;
+    }
+    if (!(kph > 0) || !isFinite(kph)) return '';
+    return (Math.round(kph * 10) / 10).toFixed(1).replace(/\.0$/, '') + ' km/h';
+  } catch (_) { return ''; }
+}
+
 // The ON-TRAIL card.
 //
 // Same shell, same tokens, same hosts, same collapse control — a different
@@ -688,6 +715,10 @@ function _renderOnTrailCard(params, phase) {
 
   // Progress: real distances when the route carries them, the waypoint count
   // when it doesn't. Omitted entirely when there is no route to be on.
+  // ONE progress statement, in the card's own body: what is left of the route
+  // and how far along it you are. The host strip used to state a second one
+  // beside it ("Waypoint 1 of 1" plus a separate trip-window bar), which is the
+  // duplication this layout removes.
   var progressHtml = '';
   if (progress) {
     var distTxt = '';
@@ -696,22 +727,38 @@ function _renderOnTrailCard(params, phase) {
         done: (Math.round(progress.doneKm * 10) / 10), total: (Math.round(progress.totalKm * 10) / 10)
       });
     } else {
-      distTxt = _tdccT('dashboard.widget.tripDialerCompanion.trailWaypoint', 'Waypoint {pos} of {total}', {
+      distTxt = _tdccT('dashboard.widget.tripDialerCompanion.trailStops', '{pos} / {total} stops', {
         pos: (progress.pos + 1), total: progress.total
       });
     }
     progressHtml = ''
-      + '<div class="br-ot-hero">'
-      +   '<div class="br-ot-dist">' + _tdccEsc(distTxt) + '</div>'
-      + '</div>'
-      + '<div class="br-ot-route" role="img" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailProgressAria', '{pct} percent of the route covered', { pct: progress.pct })) + '">'
-      +   '<i style="width:' + progress.pct + '%"></i><b style="left:' + progress.pct + '%"></b>'
+      + '<div class="br-ot-prog">'
+      +   '<div class="br-ot-proghead">'
+      +     '<span class="br-ot-proglbl">' + _tdccEsc(distTxt) + '</span>'
+      +     '<span class="br-ot-progpct">' + progress.pct + '%</span>'
+      +   '</div>'
+      +   '<div class="br-ot-route" role="img" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailProgressAria', '{pct} percent of the route covered', { pct: progress.pct })) + '">'
+      +     '<i style="width:' + progress.pct + '%"></i><b style="left:' + progress.pct + '%"></b>'
+      +   '</div>'
       + '</div>';
-    if (progress.name) {
-      progressHtml += '<div class="br-ot-next"><span aria-hidden="true">📍</span>'
-        + ' <span>' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailNext', 'Next', {}))
-        + ' <b>' + _tdccEsc(progress.name) + '</b></span></div>';
-    }
+  }
+
+  // Next stop + the ACTION that advances it. The card is where the walker
+  // already is, so checking in belongs here — not one tab away from the thing
+  // it is about. The host supplies the label (and therefore the permission):
+  // a card rendered without a host (the Briefing panel's preview) shows no
+  // check-in, because it has no live trip to advance.
+  var nextRowHtml = '';
+  if (progress && progress.name) {
+    var _checkinLbl = (params.onTrail && params.onTrail.checkinLabel) ? String(params.onTrail.checkinLabel) : '';
+    nextRowHtml = '<div class="br-ot-nextrow">'
+      + '<div class="br-ot-nextmain">'
+      +   '<span class="br-ot-nextlbl">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailNext', 'Next', {})) + '</span>'
+      +   '<b class="br-ot-nextname" id="atf-status-next-name">' + _tdccEsc(progress.name) + '</b>'
+      + '</div>'
+      + (_checkinLbl ? '<button type="button" class="br-ot-checkin" data-br-checkin="1">'
+        + '<span aria-hidden="true">✅</span> ' + _tdccEsc(_checkinLbl) + '</button>' : '')
+      + '</div>';
   }
 
   var sunEvent = _trailSunEvent(daylight, wData, nowMins);
@@ -769,13 +816,12 @@ function _renderOnTrailCard(params, phase) {
       + '<span class="br-tp-blocker-cta" aria-hidden="true">→</span></button>';
   }
 
-  // The three controls. Each names where it goes, so each carries an
-  // accessible name beyond its label+value ("Weather — open the weather panel").
-  var weatherVal = '—';
-  if (cur && typeof cur.temp === 'number') {
-    weatherVal = Math.round(cur.temp) + '°';
-    if (typeof cur.wind === 'number' && isFinite(cur.wind)) weatherVal += ' · ' + Math.round(cur.wind) + ' km/h';
-  }
+  // The control cells. Each names where it goes, so each carries an accessible
+  // name beyond its label+value ("Water — open the hydration panel").
+  //
+  // The temperature cell is GONE (user request): on trail the question is not
+  // how warm it is — the Conditions card answers that — it is how fast to walk,
+  // so the first cell is the RECOMMENDED PACE for this activity.
   var waterVal = '—';
   if (water) {
     waterVal = (water.left != null)
@@ -788,17 +834,23 @@ function _renderOnTrailCard(params, phase) {
 
   function trailCell(action, icon, labelKey, labelFallback, value) {
     var label = _tdccT(labelKey, labelFallback, {});
-    return '<button type="button" class="br-tp-cell br-tp-cell--action" data-br-trail-action="' + action + '"'
+    return '<button type="button" class="br-ot-cell br-ot-cell--action" data-br-trail-action="' + action + '"'
       + ' aria-label="' + _tdccEsc(label + ' · ' + _tdccT('dashboard.widget.tripDialerCompanion.trailOpen', 'Open {label}', { label: label })) + '">'
-      + '<span class="br-tp-lbl"><span class="br-tp-ico" aria-hidden="true">' + icon + '</span> ' + _tdccEsc(label) + '</span>'
-      + '<strong class="br-tp-val" title="' + _tdccEsc(value) + '">' + _tdccEsc(value) + '</strong>'
+      + '<span class="br-ot-cell-lbl"><span class="br-tp-ico" aria-hidden="true">' + icon + '</span> ' + _tdccEsc(label) + '</span>'
+      + '<strong class="br-ot-cell-val" title="' + _tdccEsc(value) + '">' + _tdccEsc(value) + '</strong>'
       + '</button>';
   }
 
-  var cells = '';
-  if (isPluginEnabled('weather')) {
-    cells += trailCell(TRAIL_ACTIONS.weather, '🌡️', 'dashboard.widget.tripDialer.confirmNow', 'Now', weatherVal);
-  }
+  // PACE first: the recommended pace is the card's answer to "how fast should I
+  // be walking", stated as a reference the walker can hold themselves to.
+  var paceTxt = _trailPaceTxt(draft);
+  var cells = '<div class="br-ot-cell br-ot-cell--pace">'
+    + '<span class="br-ot-cell-lbl"><span aria-hidden="true">🥾</span> '
+    + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellPace', 'Pace')) + '</span>'
+    + '<strong class="br-ot-cell-val">' + _tdccEsc(paceTxt || '—') + '</strong>'
+    + '<span class="br-ot-cell-hint">'
+    + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellPaceHint', 'recommended')) + '</span>'
+    + '</div>';
   // Water is the HYDRATION plugin's number, so the cell goes with the plugin:
   // the list is built per enabled plugin, never enabling/disabling a cell.
   if (isPluginEnabled('hydrationNutrition')) {
@@ -809,10 +861,19 @@ function _renderOnTrailCard(params, phase) {
   // "N pre-trip checks still open — …" / "Pre-trip checks confirmed" family
   // never ships on trail; the Trip Dialer panel owns readiness.
 
+  // The host's live facts (clock, planned return, the check-in action and the
+  // door to the itinerary) arrive as a small OBJECT, never as a blob of markup:
+  // the card owns the layout, so it can drop what it already states and the
+  // two surfaces cannot render the same fact twice.
+  var host = (params.onTrail && typeof params.onTrail === 'object') ? params.onTrail : null;
+  var clockTxt = (host && host.clock) ? String(host.clock)
+    : (elapsed != null ? '⏱ ' + _trailDuration(elapsed) : '');
+  var retTxt = (host && host.returnLabel) ? String(host.returnLabel) : '';
+
   return ''
-    + '<div class="br-card br-card--tripprep br-clickable" role="button" tabindex="0" data-trip-dialer-companion="1">'
+    + '<div class="br-card br-card--tripprep br-clickable br-ot-card" role="button" tabindex="0" data-trip-dialer-companion="1">'
     +   '<div class="br-card-head">'
-    +     '<span class="br-card-title"><span class="br-chip">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgRocket || '') + '</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialer.title', 'Trip Dialer', {})) + (params && params.onTrailHtml ? '' : '<span class="br-card-sub">' + _tdccEsc(headSub) + '</span>') + '</span>'
+    +     '<span class="br-card-title"><span class="br-chip">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgRocket || '') + '</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialer.title', 'Trip Dialer', {})) + (host ? '' : '<span class="br-card-sub">' + _tdccEsc(headSub) + '</span>') + '</span>'
     // ORDER: open-full THEN collapse (user request 2026-11), the same order the
     // Trip Score card's head uses — the ▾ toggle is the last control in the row,
     // so the two card heads read the same way.
@@ -820,16 +881,19 @@ function _renderOnTrailCard(params, phase) {
     +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleAria', 'Toggle Trip Dialer details', {})) + '" title="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleTitle', 'Collapse/Expand', {})) + '">▾</button>'
     +   '</div>'
     +   '<div class="br-card-sep"></div>'
-    // Host-supplied on-trail strip (the Active Trip's clock / planned return /
-    // window / chips / doors). It renders INSIDE this card so an active trip
-    // has ONE status surface — not a band beside the dialer card (user report
-    // 2026-11). Trusted markup: the host escapes every value it interpolates.
-    +   (params && params.onTrailHtml ? String(params.onTrailHtml) : '')
-    +   progressHtml
-    +   sunriseHtml
-    +   daylightHtml
-    +   blockerHtml
-    +   '<div class="br-tp-grid">' + cells + '</div>'
+    +   '<div class="br-ot-body">'
+    +     '<div class="br-ot-top">'
+    +       (clockTxt ? '<div class="br-ot-clock" id="atf-status-big">' + _tdccEsc(clockTxt) + '</div>' : '')
+    +       (retTxt ? '<div class="br-ot-back"><span>' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailBackBy', 'Back by', {})) + '</span> <b>' + _tdccEsc(retTxt) + '</b></div>' : '')
+    +     '</div>'
+    +     progressHtml
+    +     nextRowHtml
+    +     sunriseHtml
+    +     daylightHtml
+    +     blockerHtml
+    +     '<div class="br-ot-grid">' + cells + '</div>'
+    +     ((host && host.routeTab) ? '<button type="button" class="br-ot-door" data-jump-tab="route">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailAllStops', 'All stops', {})) + ' →</button>' : '')
+    +   '</div>'
     + '</div>';
 }
 

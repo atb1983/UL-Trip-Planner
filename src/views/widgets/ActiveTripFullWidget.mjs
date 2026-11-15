@@ -2785,12 +2785,11 @@ function _atfConditionsCompactHtml(draft, wData, state) {
 // telemetry) instead of a second, drifting one. Gated on the Trip Dialer
 // plugin (the card of a disabled surface is a dead card) and silently absent
 // when the bridge isn't loaded, so the card is additive and never empty.
-// `onTrailHtml` — the Active Trip's own on-trail strip (live clock, planned
-// return, window bar, chips, doors). It is handed to the card so those facts
-// render INSIDE the Trip Dialer card instead of in a band beside it (user
-// report 2026-11: "I was expecting to see the route related stuff inside the
-// trip dialer companion"). Trusted markup from this host, never user input.
-function _companionCardHtml(draft, state, wData, onTrailHtml) {
+// `onTrail` — the Active Trip's live facts as DATA (running clock, planned
+// return, the check-in label, whether the route tab is on). The card owns the
+// layout, so it renders those facts in its own body and drops whatever it
+// already states; the host's standalone strip only ships when no card renders.
+function _companionCardHtml(draft, state, wData, onTrail) {
   try {
     if (!draft || !_pluginEnabled('tripDialer')) return '';
     var renderer = (typeof window !== 'undefined') && window.TripDialerCompanionCard;
@@ -2823,7 +2822,7 @@ function _companionCardHtml(draft, state, wData, onTrailHtml) {
       };
     }
     try {
-      if (typeof onTrailHtml === 'string' && onTrailHtml) params.onTrailHtml = onTrailHtml;
+      if (onTrail && typeof onTrail === 'object') params.onTrail = onTrail;
     } catch (_) {}
     return renderer.render(params);
   } catch (_) { return ''; }
@@ -2871,6 +2870,25 @@ function _wireCompanionCard(slotEl) {
     }
     var activate = function (ev) {
       if (ev && ev.target && ev.target.closest && ev.target.closest('.br-card-toggle')) return;
+      // The door to the itinerary is its own control: one press, one action.
+      if (ev && ev.target && ev.target.closest && ev.target.closest('[data-jump-tab]')) return;
+      // The check-in press advances the trip through the route tab's CANONICAL
+      // handler (one action, two surfaces) and then re-renders the card from
+      // fresh state, because the card is the surface that states progress.
+      var checkinEl = (ev && ev.target && ev.target.closest)
+        ? ev.target.closest('[data-br-checkin]') : null;
+      if (checkinEl) {
+        if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        try {
+          var routeBtn = slotEl.querySelector ? slotEl.querySelector('#atf-route-checkin') : null;
+          if (routeBtn && typeof routeBtn.click === 'function') routeBtn.click();
+        } catch (_) { /* best-effort — never break the card */ }
+        try {
+          if (typeof slotEl.__atfCompanionRefresh === 'function') slotEl.__atfCompanionRefresh();
+        } catch (_) {}
+        return;
+      }
       // The host renders its status controls INSIDE this card (All Stops, Open
       // map). They are real buttons with their own handlers, so the card's own
       // activation must not also fire — one press, one action.
@@ -4744,7 +4762,12 @@ function mountActiveTripFull(slotEl, props) {
 
   // Trip Dialer companion card (user request): the canonical readiness card
   // renders at the top of the briefing column in every trip state.
-  var companionCardHtml = _companionCardHtml(draft, state, wData, activeStatusHtml);
+  var companionCardHtml = _companionCardHtml(draft, state, wData, {
+    clock: statusBig,
+    returnLabel: (statusWin && statusWin.label) || '',
+    checkinLabel: _t('widget.activeTrip.companion.checkIn', 'Check in'),
+    routeTab: tabRouteOn
+  });
   // Does the companion card own the progress + next-stop rows? When it renders,
   // yes: the route tab then states only what the companion cannot (the route's
   // own measurement, the legs, the check-in action).
@@ -6488,7 +6511,16 @@ function mountActiveTripFull(slotEl, props) {
       var compListener = function () {
         try {
           if (!compHost || typeof compHost.innerHTML === 'undefined') return;
-          var fresh = _companionCardHtml(_getDraft() || {}, _getTripState(), _getWeather(), activeStatusHtml);
+          var _cd = _getDraft() || {};
+          var _cst = _getTripState();
+          var _cwin = _atfWindowProgress(_cd, _cst);
+          var _cel = _getElapsedSecs();
+          var fresh = _companionCardHtml(_cd, _cst, _getWeather(), {
+            clock: (_cel != null) ? ('⏱ ' + _fmtClock(_cel)) : '',
+            returnLabel: (_cwin && _cwin.label) || '',
+            checkinLabel: _t('widget.activeTrip.companion.checkIn', 'Check in'),
+            routeTab: tabRouteOn
+          });
           // No renderer / disabled plugin ⇒ leave the host exactly as it is;
           // blanking it would delete a card the user is currently reading.
           if (!fresh) return;
@@ -6500,6 +6532,9 @@ function mountActiveTripFull(slotEl, props) {
       };
       window.addEventListener('at:draft_saved', compListener);
       window.addEventListener('td:trip-changed', compListener);
+      // A check-in pressed on the CARD re-renders through this same path, so
+      // the clock, progress and next stop move together.
+      slotEl.__atfCompanionRefresh = compListener;
       var _prevCompCleanup = (typeof slotEl.__atfCleanup === 'function') ? slotEl.__atfCleanup : null;
       slotEl.__atfCleanup = function () {
         if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {

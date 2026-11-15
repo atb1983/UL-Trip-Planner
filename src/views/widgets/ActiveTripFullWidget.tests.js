@@ -1475,7 +1475,8 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
             // sees where it lands.
             return '<div class="br-card" data-trip-dialer-companion="1">'
               + '<div class="br-card-head"></div><div class="br-card-sep"></div>'
-              + (params && params.onTrailHtml ? params.onTrailHtml : '')
+              + (params && params.onTrail && params.onTrail.clock
+                ? '<div class="br-ot-clock" id="atf-status-big">' + params.onTrail.clock + '</div>' : '')
               + '<div class="br-ot-hero"><div class="br-ot-dist">1 / 24 km</div></div>'
               + '<div class="br-ot-route" role="img" aria-label="4 percent of the route covered"><i style="width:4%"></i><b style="left:4%"></b></div>'
               + '<div class="br-ot-next"><span>Next <b>Waterfall</b></span></div></div>';
@@ -1497,11 +1498,9 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'no companion card → the route tab states progress and the next stop itself');
     t.assert(withC.html.indexOf('data-trip-dialer-companion="1"') !== -1,
       'the companion card is on screen');
-    t.assert(withC.html.indexOf('atf-status-strip') > withC.html.indexOf('data-trip-dialer-companion="1"')
-      && withC.html.indexOf('atf-status-strip') < withC.html.indexOf('data-atf-cond-slot'),
-      'the active status strip renders INSIDE the companion card — not in a band beside it');
-    t.assert((withC.html.match(/atf-status-strip"/g) || []).length === 1,
-      'and exactly once (no second strip left over in the host)');
+    t.assert(withC.html.indexOf('atf-status-strip') === -1
+      && withC.html.indexOf('id="atf-status-big"') !== -1,
+      'the companion card owns the status hero — no strip sits beside it');
     t.assert(withC.pane.indexOf('id="atf-route-progress-lbl"') === -1
       && withC.pane.indexOf('Route Progress') === -1,
       'companion on screen → the route tab renders no second progress bar');

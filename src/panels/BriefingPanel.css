@@ -468,6 +468,152 @@
   border: 1px solid rgba(129, 140, 248, 0.30);
   color: var(--text-primary, #f8fafc);
 }
+/* ── Rebuilt on-trail card (2026-11) ─────────────────────────────────────
+   One surface: the running clock, the planned return, ONE progress statement,
+   the next stop with its check-in action, then the sun/blocker rows and the
+   reference cells (recommended pace first — it replaced the temperature cell).
+   Everything is class-scoped (AGENTS.md 5.1). */
+.br-ot-card {
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgba(129, 140, 248, 0.16), transparent 62%),
+    rgba(0, 0, 0, 0.28);
+  border-radius: var(--radius-lg, 14px);
+}
+.br-ot-body { display: flex; flex-direction: column; gap: 10px; }
+.br-ot-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.br-ot-clock {
+  font-family: 'Sora', sans-serif;
+  font-size: 20px;
+  font-weight: 850;
+  letter-spacing: -0.5px;
+  line-height: 1.1;
+  color: var(--text-primary, #f8fafc);
+  font-variant-numeric: tabular-nums;
+}
+.br-ot-back {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-secondary, #94a3b8);
+  white-space: nowrap;
+}
+.br-ot-back b {
+  color: var(--text-primary, #f8fafc);
+  font-family: ui-monospace, monospace;
+  font-weight: 800;
+}
+.br-ot-prog { display: flex; flex-direction: column; gap: 4px; }
+.br-ot-proghead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.br-ot-proglbl { font-size: 11px; font-weight: 700; color: var(--text-secondary, #94a3b8); }
+.br-ot-progpct {
+  font-family: 'Sora', sans-serif;
+  font-size: 12px;
+  font-weight: 850;
+  color: var(--text-success, #34d399);
+  font-variant-numeric: tabular-nums;
+}
+.br-ot-nextrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(16, 185, 129, 0.10);
+  border: 1px solid rgba(16, 185, 129, 0.26);
+}
+.br-ot-nextmain { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.br-ot-nextlbl {
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-tertiary, #64748b);
+}
+.br-ot-nextname {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-primary, #f8fafc);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.br-ot-checkin {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-full, 9999px);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  color: #052e16;
+  background: var(--success, #10b981);
+  border: 1px solid transparent;
+}
+.br-ot-checkin:hover { filter: brightness(1.08); }
+.br-ot-checkin:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
+.br-ot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.br-ot-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  min-height: 44px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  text-align: left;
+  font-family: inherit;
+  color: inherit;
+}
+.br-ot-cell-lbl {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-tertiary, #64748b);
+}
+.br-ot-cell-val {
+  font-size: 14px;
+  font-weight: 850;
+  color: var(--text-primary, #f8fafc);
+  line-height: 1.25;
+}
+.br-ot-cell-hint { font-size: 9px; font-weight: 700; color: var(--text-tertiary, #64748b); }
+.br-ot-cell--pace {
+  border-color: rgba(129, 140, 248, 0.28);
+  background: rgba(129, 140, 248, 0.10);
+}
+.br-ot-cell--pace .br-ot-cell-val { color: #c7d2fe; }
+.br-ot-cell--action { cursor: pointer; }
+.br-ot-cell--action:hover { background: rgba(0, 0, 0, 0.4); border-color: var(--br-accent, #818cf8); }
+.br-ot-cell--action:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 1px; }
+.br-ot-door {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-full, 9999px);
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--text-secondary, #94a3b8);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.br-ot-door:hover { color: var(--text-primary, #f8fafc); border-color: rgba(255, 255, 255, 0.32); }
+.br-ot-door:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .br-ot-checkin, .br-ot-door { transition: none; }
+}
+
 /* A trail cell is a CONTROL (it opens a panel), so it takes the cell's own
    button reset rather than the global one, plus a visible hover/focus ring. */
 .br-tp-cell--action {
