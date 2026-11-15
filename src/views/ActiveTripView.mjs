@@ -1563,9 +1563,9 @@ var AT_HERO_TEMPLATE = `
         <!-- Labels ride a nested [data-i18n] span so the walker's textContent
              assignment never wipes the emoji (same pattern as the category
              pills and the Wrap-hub cards). -->
-        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="social-share">📲 <span data-i18n="at.more.socialShare">Social Share Card</span></button>
-        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="add-to-calendar">📅 <span data-i18n="at.more.addToCalendar">Add to calendar</span></button>
-        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="export-pdf">📄 <span data-i18n="at.more.exportPdf">Export PDF</span></button>
+        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="social-share">${(window.UL_ICONS || {}).svgShare || '📲'} <span data-i18n="at.more.socialShare">Social Share Card</span></button>
+        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="add-to-calendar">${(window.UL_ICONS || {}).svgCalendar || '📅'} <span data-i18n="at.more.addToCalendar">Add to calendar</span></button>
+        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="export-pdf">${(window.UL_ICONS || {}).svgExport || '📄'} <span data-i18n="at.more.exportPdf">Export PDF</span></button>
         <span class="at-more-sep" aria-hidden="true"></span>
         <button type="button" class="at-trip-more-item danger" role="menuitem" data-at-action="discard">${(window.UL_ICONS || {}).svgTrash || ''} <span data-i18n="at.more.discard">Discard Trip</span></button>
       </div>
@@ -12852,6 +12852,7 @@ function atHydrateHeroTimer(canvas) {
   try { atHydrateBreakChip(canvas, draft); } catch (_) {}
   atSetBind(canvas, 'at-hero-timer', timerText);
   atSetBind(canvas, 'at-hero-timer-sub', subText);
+  try { atRefreshHeroTitle(canvas, draft); } catch (_) {}
   // Integrate the live timer into the On Trail roadmap step state.
   // Uses compact elapsed text (1s/1m/1h 30m/1d 3h) with "In progress:" prefix.
   if (state === 'active') {
@@ -13849,6 +13850,69 @@ function atTripEnvelopeChipText(draft) {
   return label;
 }
 
+function atRefreshHeroTitle(canvas, draft) {
+  if (!canvas) return;
+  var titleEl = canvas.querySelector('[data-bind="at-trip-title"]');
+  if (!titleEl) return;
+  if (!draft) draft = atReadTripDraft() || atReadRawTripDraft() || {};
+
+  // Hero title: base name/route (trip name preferred, then origin→destination).
+  var tripName = String(draft.tripName || '').trim();
+  var toLoc = (draft.destinationName || draft.destination || '');
+  if (toLoc) toLoc = atFormatLocation(toLoc, toLoc);
+  var heroTitle = '';
+  if (tripName) {
+    var toSeg = toLoc ? String(toLoc).split(/[,:;–—]/)[0].trim().toLowerCase() : '';
+    var nameHasDest = !!toSeg && tripName.toLowerCase().indexOf(toSeg) !== -1;
+    heroTitle = (toLoc && !nameHasDest) ? (tripName + ' → ' + toLoc) : tripName;
+  } else if (draft.origin) {
+    var fromLoc = atFormatLocation(draft.originName || draft.origin, '');
+    heroTitle = toLoc
+      ? (fromLoc + ' → ' + toLoc)
+      : (fromLoc + ' · ' + _atT('at.hero.activeSuffix', 'Active Trip'));
+  } else {
+    heroTitle = _atT('at.hero.titleFallback', 'Trip Active');
+  }
+
+  // Match dashboard hero for upcoming trips: DAY · NAME (countdown until start).
+  // Countdown shows hours when >= 1h, minutes when < 1h. Recomputed on each tick.
+  var _displayTitle = heroTitle || _atT('at.hero.titleFallback', 'Trip Active');
+  try {
+    var _startMs = draft && draft.startDate ? Date.parse(draft.startDate) : NaN;
+    var _tripState = (typeof atDeriveTripState === 'function') ? atDeriveTripState() : '';
+    if (!isNaN(_startMs) && _tripState !== 'active' && _tripState !== 'complete') {
+      var _nowMs = Date.now();
+      if (_startMs > _nowMs) {
+        var _now = new Date();
+        var _startDate = new Date(_startMs);
+        var _today = new Date(_now); _today.setHours(0, 0, 0, 0);
+        var _startDay0 = new Date(_startDate); _startDay0.setHours(0, 0, 0, 0);
+        var _dayDiff = Math.round((_startDay0.getTime() - _today.getTime()) / 86400000);
+        var _dayLabel = 'TODAY';
+        if (_dayDiff === 1) _dayLabel = 'TOMORROW';
+        else if (_dayDiff > 1) {
+          try {
+            _dayLabel = _startDate.toLocaleDateString(undefined, { weekday: 'short' }).toUpperCase();
+          } catch (_) { _dayLabel = 'UPCOMING'; }
+        } else if (_dayDiff < 0) {
+          _dayLabel = 'TODAY';
+        }
+        var _secsLeft = Math.max(0, Math.floor((_startMs - _nowMs) / 1000));
+        var _countLabel = '';
+        if (_secsLeft >= 3600) _countLabel = Math.round(_secsLeft / 3600) + 'h';
+        else _countLabel = Math.max(1, Math.ceil(_secsLeft / 60)) + 'm';
+        _displayTitle = _dayLabel + ' · ' + String(heroTitle || '').toUpperCase() + ' (' + _countLabel + ')';
+      } else if (_tripState === 'pre-deploy') {
+        // Start time passed but still pre-deploy: show TODAY label without countdown.
+        var _todayLabel = 'TODAY';
+        _displayTitle = _todayLabel + ' · ' + String(heroTitle || '').toUpperCase();
+      }
+    }
+  } catch (_) { /* keep base title */ }
+
+  titleEl.textContent = _displayTitle || _atT('at.hero.titleFallback', 'Trip Active');
+}
+
 function atHydrateHeaderFromDraft(canvas) {
   if (!canvas) return;
   // Raw (ungated) read — the hero shows whatever the draft carries, so it uses
@@ -13897,61 +13961,13 @@ function atHydrateHeaderFromDraft(canvas) {
       }
     }
   }
-  const titleEl = canvas.querySelector('[data-bind="at-trip-title"]');
-  if (titleEl && draft) {
-    // Hero title: base name/route (trip name preferred, then origin→destination).
-    var tripName = String(draft.tripName || '').trim();
-    var toLoc = (draft.destinationName || draft.destination || '');
-    if (toLoc) toLoc = atFormatLocation(toLoc, toLoc);
-    var heroTitle = '';
-    if (tripName) {
-      var toSeg = toLoc ? String(toLoc).split(/[,:;–—]/)[0].trim().toLowerCase() : '';
-      var nameHasDest = !!toSeg && tripName.toLowerCase().indexOf(toSeg) !== -1;
-      heroTitle = (toLoc && !nameHasDest) ? (tripName + ' → ' + toLoc) : tripName;
-    } else if (draft.origin) {
-      var fromLoc = atFormatLocation(draft.originName || draft.origin, '');
-      heroTitle = toLoc
-        ? (fromLoc + ' → ' + toLoc)
-        : (fromLoc + ' · ' + _atT('at.hero.activeSuffix', 'Active Trip'));
-    } else {
-      heroTitle = _atT('at.hero.titleFallback', 'Trip Active');
-    }
-
-    // Match dashboard hero for upcoming trips: DAY · NAME (countdown until start).
-    // Countdown shows hours when >= 1h, minutes when < 1h.
-    var _displayTitle = heroTitle || _atT('at.hero.titleFallback', 'Trip Active');
-    try {
-      var _startMs = draft && draft.startDate ? Date.parse(draft.startDate) : NaN;
-      var _tripState = (typeof atDeriveTripState === 'function') ? atDeriveTripState() : '';
-      if (!isNaN(_startMs) && _startMs > Date.now() && _tripState !== 'active' && _tripState !== 'complete') {
-        var _now = new Date();
-        var _startDate = new Date(_startMs);
-        var _today = new Date(_now); _today.setHours(0, 0, 0, 0);
-        var _startDay0 = new Date(_startDate); _startDay0.setHours(0, 0, 0, 0);
-        var _dayDiff = Math.round((_startDay0.getTime() - _today.getTime()) / 86400000);
-        var _dayLabel = 'TODAY';
-        if (_dayDiff === 1) _dayLabel = 'TOMORROW';
-        else if (_dayDiff > 1) {
-          try {
-            _dayLabel = _startDate.toLocaleDateString(undefined, { weekday: 'short' }).toUpperCase();
-          } catch (_) { _dayLabel = 'UPCOMING'; }
-        } else if (_dayDiff < 0) {
-          _dayLabel = 'TODAY';
-        }
-        var _secsLeft = Math.max(0, Math.floor((_startMs - Date.now()) / 1000));
-        var _countLabel = '';
-        if (_secsLeft >= 3600) _countLabel = Math.round(_secsLeft / 3600) + 'h';
-        else _countLabel = Math.max(1, Math.ceil(_secsLeft / 60)) + 'm';
-        _displayTitle = _dayLabel + ' · ' + String(heroTitle || '').toUpperCase() + ' (' + _countLabel + ')';
-      }
-    } catch (_) { /* keep base title */ }
-
-    titleEl.textContent = _displayTitle || _atT('at.hero.titleFallback', 'Trip Active');
+  atRefreshHeroTitle(canvas, draft);
+  if (draft) {
     // One-line description: shown beneath the title when draft.desc or
     // draft.description is set. Clamped to 2 lines via CSS.
     var descEl = canvas.querySelector('#at-hero-desc');
     var descTextEl = canvas.querySelector('[data-bind="at-hero-desc"]');
-    if (descEl && descTextEl && draft) {
+    if (descEl && descTextEl) {
       var descVal = String(draft.desc || draft.description || '').trim();
       if (descVal) {
         descTextEl.textContent = descVal;
