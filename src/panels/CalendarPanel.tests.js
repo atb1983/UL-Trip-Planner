@@ -2058,6 +2058,111 @@ async function runGarminSyncTests(t) {
     'the toast points at Preferences → API Keys');
 }
 
+// ── Garmin auto-sync gates ───────────────────────────────────────────────────
+
+/**
+ * The opportunistic refresh on mount has four gates, and each one exists to
+ * stop a different request: not-a-developer, a cache inside the refresh window,
+ * and the 5-minute retry throttle. The whole point of the background path is
+ * that opening the calendar twice does not hammer Garmin, so the assertions are
+ * about requests NOT made, plus one staleness refresh that proves the window
+ * boundary itself is live.
+ */
+async function runGarminAutoSyncThrottleTests(t) {
+  const TODAY = new Date('2026-11-12');
+  const baseState = { 'calendar.state': { view: 'agenda', month: '2026-11', status: 'all' } };
+  const cachedActivity = {
+    activityId: 1,
+    activityName: 'Cached Ride',
+    activityType: { typeKey: 'cycling' },
+    startTimeLocal: '2026-11-01T06:00:00.0',
+    distance: 20000,
+    duration: 3600,
+  };
+  // The sandbox freezes "today" for the date-sensitive groups, so cache ages
+  // have to be measured on the SAME clock the panel reads. Using the real
+  // clock here made a 25h-old cache look like it was in the future, and the
+  // staleness window never opened.
+  const sandboxNow = buildSandbox({ overrides: { fixedToday: TODAY } }).sandbox.Date.now();
+  const freshCache = { syncedAt: sandboxNow - (60 * 60 * 1000), activities: [cachedActivity] };
+  // The refresh window is 24h (GARMIN_SYNC_STALE_MS); 25h is unambiguously out.
+  const staleCache = { syncedAt: sandboxNow - (25 * 60 * 60 * 1000), activities: [cachedActivity] };
+  const settle = async () => {
+    for (let i = 0; i < 40; i++) await new Promise((r) => setTimeout(r, 5));
+  };
+  const okFetch = (sink) => (url) => {
+    sink.push(url);
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ activities: [{
+      activityId: 2,
+      activityName: 'Fresh Ride',
+      activityType: { typeKey: 'cycling' },
+      startTimeLocal: '2026-11-11T06:00:00.0',
+      distance: 21000,
+      duration: 3700,
+    }] }) });
+  };
+  const build = (storage, fetched, toasts) => {
+    const sb = buildSandbox({
+      storage,
+      showToast: (m) => { if (toasts) toasts.push(m); },
+      overrides: { fixedToday: TODAY },
+    });
+    sb.win.__apiKeyStatus = { garmin: { configured: true } };
+    sb.sandbox.fetch = okFetch(fetched);
+    return sb;
+  };
+
+  // (1) A non-developer never triggers the background refresh.
+  const guestFetch = [];
+  const guestStore = Object.assign({}, baseState, { td_calendar_garmin: JSON.stringify(staleCache) });
+  const guestSb = build(guestStore, guestFetch, null);
+  guestSb.win.CalendarPanel.mount(buildSlot());
+  await settle();
+  t.assert(guestFetch.length === 0, 'a non-developer mount never starts a Garmin sync');
+
+  // (2) A cache inside the refresh window is trusted.
+  const freshFetch = [];
+  const freshStore = Object.assign({}, baseState, { td_calendar_garmin: JSON.stringify(freshCache) });
+  const freshSb = build(freshStore, freshFetch, null);
+  freshSb.win.__userIdentity = { isDeveloper: true };
+  freshSb.win.CalendarPanel.mount(buildSlot());
+  await settle();
+  t.assert(freshFetch.length === 0, 'a cache younger than the refresh window needs no request');
+
+  // (3) A stale cache refreshes exactly once and resets the window.
+  const staleFetch = [];
+  const staleToasts = [];
+  const staleStore = Object.assign({}, baseState, { td_calendar_garmin: JSON.stringify(staleCache) });
+  const staleSb = build(staleStore, staleFetch, staleToasts);
+  staleSb.win.__userIdentity = { isDeveloper: true };
+  staleSb.win.CalendarPanel.mount(buildSlot());
+  await settle();
+  t.assert(
+    staleFetch.length === 1
+      && (staleFetch[0] === '/api/providers/garmin/activities?limit=50'
+        || staleFetch[0] === '/api/providers/garmin/activities?start=0&limit=50'),
+    'a stale cache refreshes once against the server adapter (got '
+      + staleFetch.length + ' request(s): ' + staleFetch.join(', ') + ')');
+  const refreshed = JSON.parse(staleStore['td_calendar_garmin'] || '{}');
+  t.assert(refreshed.syncedAt > staleCache.syncedAt,
+    'the refresh moves syncedAt forward, so the next mount is inside the window');
+  t.assert((refreshed.activities || []).some((a) => a.activityId === 2),
+    'the background refresh keeps the new activities');
+  // NOTE: the success toast is not gated on `auto`, so the background refresh
+  // does report its count. This pins the behaviour the user actually sees; if
+  // the toast is ever suppressed for auto syncs, this assertion moves with it.
+  t.assert(staleToasts.some((m) => /Synced 1 Garmin activities/.test(m)),
+    'the background refresh reports how many activities it fetched');
+
+  // (4) A second mount in the same session is throttled even if the cache is
+  // stale again (the retry window is 5 minutes, not the refresh window).
+  staleStore['td_calendar_garmin'] = JSON.stringify(staleCache);
+  staleSb.win.CalendarPanel.mount(buildSlot());
+  await settle();
+  t.assert(staleFetch.length === 1,
+    'a second mount inside the retry window makes no further request (got ' + staleFetch.length + ')');
+}
+
 // ── entry point ──────────────────────────────────────────────────────────────
 
 async function run() {
@@ -2080,6 +2185,7 @@ async function run() {
   await tester.group('CalendarPanel.mjs: the running trip is resumable from its agenda row', runActiveTripRowTests);
   await tester.group('CalendarPanel.mjs: no-ESM window-attached contract', runNoEsmTests);
   await tester.group('CalendarPanel.mjs: Garmin activities sync into the calendar', runGarminSyncTests);
+  await tester.group('CalendarPanel.mjs: Garmin auto-sync throttle', runGarminAutoSyncThrottleTests);
   await tester.group('CalendarPanel.css: the hero inset has one owner', runHeroInsetTests);
   await tester.group('CalendarPanel: the nav is three targets and a 44px thumb', runNavTests);
   // The heading states the CONTRACT, not the retired track: a two-control row
