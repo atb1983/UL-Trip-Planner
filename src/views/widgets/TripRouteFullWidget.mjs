@@ -331,6 +331,11 @@
     if (!WC || typeof WC.loadCheckins !== 'function' || typeof WC.currentWaypoint !== 'function') return null;
     var checkins = [];
     try { checkins = WC.loadCheckins(window.localStorage, _routeKey(data)) || []; } catch (_) { checkins = []; }
+    // Last trip's records must not tick this trip (see WC.tripStartMs).
+    try {
+      var since = (typeof WC.tripStartMs === 'function') ? WC.tripStartMs(_readDraftForRoute()) : null;
+      if (typeof WC.sinceFilter === 'function') checkins = WC.sinceFilter(checkins, since);
+    } catch (_) { /* older store — keep the records as loaded */ }
     var passed = {};
     for (var i = 0; i < checkins.length; i++) {
       if (checkins[i] && checkins[i].wpId != null && String(checkins[i].wpId)) passed[String(checkins[i].wpId)] = true;

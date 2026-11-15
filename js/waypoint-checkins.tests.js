@@ -625,5 +625,51 @@ t('exposure: window.WaypointCheckins bridge, GAS-include safe', () => {
   assert.ok(WC.CAMP_MAX >= 1, 'and the camp cap is exposed too');
 });
 
+// ── A finished trip's check-ins must not tick the next trip ────────────
+// Origin-only trips share the 'default' bucket and the stable ids, so the
+// start bound is the only thing separating one trip's records from another's.
+function tripCase(name, fn) {
+  try { fn(); passed++; } catch (e) { failed++; console.log('  ✗ ' + name + ' — ' + e.message); }
+}
+
+tripCase('tripStartMs reads the draft start date + time', () => {
+  const WC2 = load({});
+  const ms = WC2.tripStartMs({ startDate: '2026-11-15', startTime: '22:02' });
+  assert.ok(isFinite(ms) && ms > 0);
+  assert.strictEqual(new Date(ms).getDate(), 15);
+});
+
+tripCase('tripStartMs is null when nothing states a start', () => {
+  const WC2 = load({});
+  assert.strictEqual(WC2.tripStartMs({}), null);
+  assert.strictEqual(WC2.tripStartMs(null), null);
+});
+
+tripCase('sinceFilter drops the previous trip and keeps this one', () => {
+  const WC2 = load({});
+  const t = WC2.tripStartMs({ startDate: '2026-11-15', startTime: '22:02' });
+  const stale = [{ wpId: 'wp-0', timestamp: t - 60000 }, { wpId: 'wp-return', timestamp: t - 30000 }];
+  const fresh = { wpId: 'wp-0', timestamp: t + 1000 };
+  const kept = WC2.sinceFilter(stale.concat([fresh]), t);
+  assert.strictEqual(kept.length, 1, 'only the record written after the start survives');
+  assert.strictEqual(kept[0].wpId, 'wp-0');
+});
+
+tripCase('sinceFilter keeps untimed records and is a no-op without a start', () => {
+  const WC2 = load({});
+  const untimed = [{ wpId: 'wp-1' }];
+  assert.strictEqual(WC2.sinceFilter(untimed, null).length, 1, 'unknown age is not staleness');
+  assert.strictEqual(WC2.sinceFilter(untimed, Date.now()).length, 1, 'no timestamp still counts');
+});
+
+tripCase('a stale loop does not read as this trip being complete', () => {
+  const WC2 = load({});
+  const t = WC2.tripStartMs({ startDate: '2026-11-15', startTime: '22:02' });
+  const wps = [{ id: 'wp-0', name: 'ciudad real' }, { id: 'wp-return', name: 'Return' }];
+  const stale = [{ wpId: 'wp-0', timestamp: t - 60000 }, { wpId: 'wp-return', timestamp: t - 30000 }];
+  assert.strictEqual(WC2.isComplete(wps, stale), true, 'the records alone would close the loop');
+  assert.strictEqual(WC2.isComplete(wps, WC2.sinceFilter(stale, t)), false, 'but not for a trip that just started');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
