@@ -2016,7 +2016,6 @@ var AT_HERO_TEMPLATE = `
            replaces it (the final action of a live trip). Shown/hidden by
            atHydrateDeployBtn. -->
       <button type="button" class="btn-step-action emerald confirm-cta confirm-finish" id="at-finish-trip-cta" style="display:none;" title="Finish the trip and view your debrief" aria-label="Finish trip" data-i18n-aria-label="at.cta.finishTripAria" data-i18n-title="at.cta.finishTripTitle">
-        <span class="cta-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgFlag || '🏁'}</span>
         <span class="cta-label" data-i18n="at.cta.finishTrip">FINISH TRIP &amp; VIEW SUMMARY</span>
       </button>
     </div>

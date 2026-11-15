@@ -3542,7 +3542,7 @@
           <div class="emc-footer-actions">
             <button type="button" id="edit-gear-cancel-btn" class="btn-ghost" data-i18n="common.cancel">Cancel</button>
             <button type="button" id="edit-gear-save-btn" class="btn-primary">
-              <span id="edit-gear-save-label">${((itemData.name || itemData.item) && !_forceCreate) ? (window.UL_ICONS?.svgCheck || '✓') + ' ' : ''}${((itemData.name || itemData.item) && !_forceCreate) ? 'Save Changes' : 'Create Item'}</span>
+              <span id="edit-gear-save-label">${((itemData.name || itemData.item) && !_forceCreate) ? 'Save Changes' : 'Create Item'}</span>
             </button>
           </div>
         </div>
@@ -4749,7 +4749,7 @@
       }
       if (saveLabel) {
         const _saveIsEdit = (window._editingGearItemData?.name || window._editingGearItemData?.item) && window._editingGearItemData?._forceCreate !== true;
-        saveLabel.innerHTML = (_saveIsEdit ? (window.UL_ICONS?.svgCheck || '✓') + ' ' : '') + (_saveIsEdit ? 'Save Changes' : 'Create Item');
+        saveLabel.textContent = _saveIsEdit ? 'Save Changes' : 'Create Item';
       }
     };
 
