@@ -545,7 +545,7 @@
         // stayed stuck on "Loading inspiration…" forever (user report:
         // "inspiration widget mini version only says loading").
         '<div class="widget-mini-preview" aria-hidden="true">' +
-          '<span class="insp-mini-emoji" data-bind="insp-mini-emoji">✨</span>' +
+          '<span class="insp-mini-emoji" data-bind="insp-mini-emoji"><svg class="ul-ico-svg insp-mini-spark" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"></path><path d="M19 4v3"></path><path d="M20.5 5.5h-3"></path></svg></span>' +
           '<span class="insp-mini-title" data-bind="insp-mini-title">' + _t('dashboard.widget.inspiration.loading', 'Loading inspiration…') + '</span>' +
         '</div>' +
         '<div class="insp-loading" id="insp-hero-root" role="status" aria-live="polite" aria-label="' + _t('dashboard.widget.inspiration.loading', 'Loading inspiration') + '">' +
@@ -643,7 +643,7 @@
       window.BaseWidget.container(
         _headerHtml() +
         '<div class="widget-mini-preview" aria-hidden="true">' +
-          '<span class="insp-mini-emoji">✨</span>' +
+          '<span class="insp-mini-emoji"><svg class="ul-ico-svg insp-mini-spark" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"></path><path d="M19 4v3"></path><path d="M20.5 5.5h-3"></path></svg></span>' +
           '<span class="insp-mini-title">' + retryText + '</span>' +
         '</div>' +
         '<div class="insp-error" role="status" aria-live="polite">' +
@@ -806,8 +806,12 @@
     slotEl.__inspPaintedLocale = _detectLocale();
 
     // Keep the collapsed mini-preview in sync with the generated choice
-    var miniEmojiEl = slotEl.querySelector('[data-bind="insp-mini-emoji"]');
-    if (miniEmojiEl) miniEmojiEl.textContent = choice.emoji || (choice.place && choice.place.emoji) || '✨';
+    var miniEmojiEl = slotEl.querySelector('[data-bind=\"insp-mini-emoji\"]');
+    if (miniEmojiEl) {
+      var _miniEm = choice.emoji || (choice.place && choice.place.emoji) || '';
+      if (_miniEm && _miniEm !== '✨') miniEmojiEl.textContent = _miniEm;
+      else miniEmojiEl.innerHTML = '<svg class="ul-ico-svg insp-mini-spark" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"></path><path d="M19 4v3"></path><path d="M20.5 5.5h-3"></path></svg>';
+    }
     var miniTitleEl = slotEl.querySelector('[data-bind="insp-mini-title"]');
     if (miniTitleEl) {
       var cleanTitle = rawText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -903,7 +907,7 @@
       window.BaseWidget.container(
         _headerHtml() +
         '<div class="widget-mini-preview">' +
-          '<span class="insp-mini-emoji" data-bind="insp-mini-emoji" aria-hidden="true">' + (data.emoji || '✨') + '</span>' +
+          '<span class="insp-mini-emoji" data-bind="insp-mini-emoji" aria-hidden="true">' + ((data.emoji && data.emoji !== '✨') ? data.emoji : '<svg class="ul-ico-svg insp-mini-spark" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"></path><path d="M19 4v3"></path><path d="M20.5 5.5h-3"></path></svg>') + '</span>' +
           '<span class="insp-mini-title" data-bind="insp-mini-title">' + data.title + '</span>' +
           '<span class="insp-mini-cta" aria-hidden="true">→</span>' +
         '</div>' +
@@ -931,8 +935,11 @@
     }
 
     // Keep the collapsed mini-preview in sync with the featured data
-    var miniEmojiEl = slotEl.querySelector('[data-bind="insp-mini-emoji"]');
-    if (miniEmojiEl) miniEmojiEl.textContent = data.emoji || '✨';
+    var miniEmojiEl = slotEl.querySelector('[data-bind=\"insp-mini-emoji\"]');
+    if (miniEmojiEl) {
+      if (data.emoji && data.emoji !== '✨') miniEmojiEl.textContent = data.emoji;
+      else miniEmojiEl.innerHTML = '<svg class="ul-ico-svg insp-mini-spark" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z"></path><path d="M19 4v3"></path><path d="M20.5 5.5h-3"></path></svg>';
+    }
     var miniTitleEl = slotEl.querySelector('[data-bind="insp-mini-title"]');
     if (miniTitleEl) miniTitleEl.textContent = data.title;
 
