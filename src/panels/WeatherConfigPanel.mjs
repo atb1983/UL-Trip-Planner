@@ -21,7 +21,9 @@
 var WEATHER_CONFIG_PANEL_ID = 'weather-config';
 var WEATHER_CACHE_TTL_KEY = 'td_weather_cache_ttl';
 var WEATHER_SOURCE_KEY = 'td_weather_source';
+var WEATHER_FEEL_MODE_KEY = 'td_weather_feel_mode';
 var WEATHCFG_DEFAULT_TTL = 21600; // 6 hours — matches APP_CONSTANTS.WEATHER.CACHE_TTL
+var WEATHCFG_DEFAULT_FEEL_MODE = 'tripdialer'; // Trip Dialer Real Feel enabled by default
 
 // Weather sources offered in the picker. `live` is the OpenWeatherMap
 // provider (the user's own key); `weathernext` is the server-configured
@@ -87,6 +89,18 @@ function _weathcfgReadTtl() {
   return WEATHCFG_DEFAULT_TTL;
 }
 
+function _weathcfgIsDevUser() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalIsUserDeveloper === 'function') {
+      return !!window.globalIsUserDeveloper();
+    }
+  } catch (_) {}
+  try {
+    return !!(typeof window !== 'undefined' && window.__userIdentity && window.__userIdentity.isDeveloper);
+  } catch (_) {}
+  return false;
+}
+
 // The canonical read of the user's weather source. Anything other than the
 // explicit 'weathernext' selection falls back to 'live' — an unknown or
 // corrupt value must never silently route to a provider that may be disabled.
@@ -96,6 +110,15 @@ function _weathcfgReadSource() {
     if (raw === 'weathernext') return 'weathernext';
   } catch (_) {}
   return 'live';
+}
+
+// Display preference: "tripdialer" = Trip Dialer Real Feel (default), "openweather" = provider feels-like.
+function _weathcfgReadFeelMode() {
+  try {
+    var raw = localStorage.getItem(WEATHER_FEEL_MODE_KEY);
+    if (raw === 'openweather') return 'openweather';
+  } catch (_) {}
+  return WEATHCFG_DEFAULT_FEEL_MODE;
 }
 
 // Probe the server for which sources it can actually serve. Resolves with a
@@ -118,15 +141,18 @@ function _weathcfgFetchSourceAvailability(cb) {
 }
 
 function _weathcfgSourceOptionsHtml(current, availability) {
-  return _WEATHCFG_SOURCES.map(function (s) {
-    var checked = s.id === current ? ' checked' : '';
+  var dev = _weathcfgIsDevUser();
+  var sources = dev ? _WEATHCFG_SOURCES : _WEATHCFG_SOURCES.filter(function (s) { return s.id === 'live'; });
+  var effectiveCurrent = (current === 'weathernext' && !dev) ? 'live' : current;
+  return sources.map(function (s) {
+    var checked = s.id === effectiveCurrent ? ' checked' : '';
     var avail = availability && Object.prototype.hasOwnProperty.call(availability, s.id)
       ? availability[s.id] : null;
     var unavailable = avail === false;
     // Disable an unavailable option ONLY when it is not the current pick: a
     // disabled-yet-checked radio would trap the user with no way to switch
     // away after the server stopped serving that source.
-    var disabled = (unavailable && s.id !== current) ? ' disabled' : '';
+    var disabled = (unavailable && s.id !== effectiveCurrent) ? ' disabled' : '';
     var note = '';
     if (unavailable) {
       note = '<span class="weathcfg-src-note is-bad">' + _weathcfgEsc(_weathcfgT('panel.weather.source.notConfigured', 'Not configured')) + '</span>';
@@ -139,6 +165,20 @@ function _weathcfgSourceOptionsHtml(current, availability) {
       +   '<span class="weathcfg-src-name">' + _weathcfgEsc(_weathcfgT(s.labelKey, s.labelFallback)) + '</span>'
       +   note
       + '</span>'
+      + '</label>';
+  }).join('');
+}
+
+function _weathcfgFeelOptionsHtml(current) {
+  var opts = [
+    { id: 'tripdialer', labelKey: 'panel.weather.feel.tripdialer', labelFallback: 'Trip Dialer Real Feel (recommended)' },
+    { id: 'openweather', labelKey: 'panel.weather.feel.openweather', labelFallback: 'OpenWeather feels like' }
+  ];
+  return opts.map(function (o) {
+    var checked = o.id === current ? ' checked' : '';
+    return '<label class="weathcfg-option">'
+      + '<input type="radio" name="weathcfg-feel" value="' + _weathcfgEsc(o.id) + '"' + checked + '>'
+      + '<span class="weathcfg-option-pill">' + _weathcfgEsc(_weathcfgT(o.labelKey, o.labelFallback)) + '</span>'
       + '</label>';
   }).join('');
 }
@@ -194,11 +234,25 @@ function _weathcfgWireTtl(slotEl) {
   });
 }
 
+function _weathcfgWireFeel(slotEl) {
+  slotEl.querySelectorAll('input[name="weathcfg-feel"]').forEach(function (input) {
+    input.addEventListener('change', function () {
+      var mode = input.value === 'openweather' ? 'openweather' : 'tripdialer';
+      try { localStorage.setItem(WEATHER_FEEL_MODE_KEY, mode); } catch (_) {}
+      if (typeof window !== 'undefined' && window.globalAppEventBus && typeof window.globalAppEventBus.emit === 'function') {
+        try { window.globalAppEventBus.emit('weather:feel-mode', { mode: mode }); } catch (_) {}
+      }
+      _weathcfgFlashSave(slotEl, _weathcfgT('panel.weather.feel.changed', 'Temperature feel updated'));
+    });
+  });
+}
+
 function weatherConfigPanelMount(slotEl) {
   if (!slotEl) return;
   var currentTtl = _weathcfgReadTtl();
   var currentTtlLabel = _weathcfgTtlLabel(currentTtl);
   var currentSource = _weathcfgReadSource();
+  var currentFeel = _weathcfgReadFeelMode();
 
   var optionsHtml = _WEATHCFG_OPTIONS.map(function (o) {
     var checked = o.ttl === currentTtl ? ' checked' : '';
@@ -227,6 +281,13 @@ function weatherConfigPanelMount(slotEl) {
     +     '</div>'
     +   '</div>'
     +   '<div class="weathcfg-card" style="margin-top:12px">'
+    +     '<div class="weathcfg-card-title">' + _weathcfgEsc(_weathcfgT('panel.weather.feel.title', 'Temperature feel')) + '</div>'
+    +     '<div class="weathcfg-card-desc">' + _weathcfgEsc(_weathcfgT('panel.weather.feel.desc', 'Choose whether forecast cards show Trip Dialer Real Feel or OpenWeather feels-like temperature.')) + '</div>'
+    +     '<div class="weathcfg-options" role="radiogroup" aria-label="' + _weathcfgEsc(_weathcfgT('panel.weather.feel.group', 'Temperature feel')) + '">'
+    +       _weathcfgFeelOptionsHtml(currentFeel)
+    +     '</div>'
+    +   '</div>'
+    +   '<div class="weathcfg-card" style="margin-top:12px">'
     +     '<div class="weathcfg-card-title">' + _weathcfgEsc(_weathcfgT('panel.weather.refresh.title', 'Data refresh interval')) + '</div>'
     +     '<div class="weathcfg-card-desc">' + _weathcfgEsc(_weathcfgT('panel.weather.refresh.current', 'Currently refresh every {label}. Weather for an active trip is always fetched fresh.')).replace('{label}', '<strong data-weathcfg-current>' + _weathcfgEsc(currentTtlLabel) + '</strong>') + '</div>'
     +     '<div class="weathcfg-options" role="radiogroup" aria-label="' + _weathcfgEsc(_weathcfgT('panel.weather.refreshIntervalAria', 'Weather refresh interval')) + '">' + optionsHtml + '</div>'
@@ -239,6 +300,7 @@ function weatherConfigPanelMount(slotEl) {
 
   _weathcfgWireTtl(slotEl);
   _weathcfgWireSource(slotEl);
+  _weathcfgWireFeel(slotEl);
 
   // Probe the server, then re-render ONLY the source options so availability
   // notes appear without rebuilding the panel (and without losing focus on
@@ -276,5 +338,7 @@ var WeatherConfigPanel = {
     // every weather call that passes the 'auto' sentinel; it is the single
     // owner of `td_weather_source`.
     window.getWeatherSource = _weathcfgReadSource;
+    // Forecast display preference: Trip Dialer Real Feel vs provider feels-like.
+    window.getWeatherFeelMode = _weathcfgReadFeelMode;
   }
 })();

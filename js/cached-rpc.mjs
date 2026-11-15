@@ -194,12 +194,27 @@ import { CACHE_POLICIES as METHOD_POLICIES, DEFAULT_TTL } from './rpc-cache-poli
       window.AppCache && typeof window.AppCache.isUserScoped === 'function' &&
       window.AppCache.isUserScoped());
     // Resolve TTL: explicit opts.ttl > method policy > global default.
+    // Weather methods follow the user-configured refresh interval
+    // (td_weather_cache_ttl / window.getWeatherCacheTtl) unless the caller
+    // passed an explicit opts.ttl, so the Weather settings interval actually
+    // controls forecast freshness in the client cache too.
+    var weatherUserTtl = 0;
+    if (typeof opts.ttl !== 'number' && (method === 'getCurrentWeather' || method === 'getWeatherForecast')) {
+      try {
+        if (typeof window !== 'undefined' && typeof window.getWeatherCacheTtl === 'function') {
+          var _wut = window.getWeatherCacheTtl();
+          if (typeof _wut === 'number' && _wut > 0) weatherUserTtl = _wut;
+        }
+      } catch (_) {}
+    }
     // Unscoped private methods ignore opts.ttl and are never cached.
     var ttl = (typeof opts.ttl === 'number' && opts.ttl > 0 && !(policy && policy.private && !scopedUser))
       ? opts.ttl
-      : (policy && policy.ttl > 0
-          ? policy.ttl
-          : DEFAULT_TTL);
+      : (weatherUserTtl > 0
+          ? weatherUserTtl
+          : (policy && policy.ttl > 0
+              ? policy.ttl
+              : DEFAULT_TTL));
     // neverCache: policy says ttl 0, OR the response is user-private and no
     // per-user scope is active (must not live in the shared store — R1.7).
     var neverCache = (policy && (policy.ttl === 0 || (policy.private === true && !scopedUser)));

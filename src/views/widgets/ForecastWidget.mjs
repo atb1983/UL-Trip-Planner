@@ -1224,9 +1224,27 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         // Prefer the seasonally-aware reading when the payload carries one; the
         // label changes with it so "Feels" is never used for a number the
         // provider did not state (js/effective-temperature.mjs).
+        var _feelMode = 'tripdialer';
+        try {
+          if (typeof window !== 'undefined' && typeof window.getWeatherFeelMode === 'function') {
+            var _fm = window.getWeatherFeelMode();
+            if (_fm === 'openweather') _feelMode = 'openweather';
+          }
+        } catch (_) {}
+        var _providerFeel = (function (v1, v2, v3, v4, v5, v6, v7) {
+          function _p(v) {
+            if (typeof v === 'number' && isFinite(v)) return v;
+            if (typeof v === 'string') { var m = v.match(/-?\d+(?:[.,]\d+)?/); if (m) { var n = parseFloat(m[0].replace(',', '.')); return isFinite(n) ? n : null; } }
+            return null;
+          }
+          var n = _p(v1); if (n == null) n = _p(v2); if (n == null) n = _p(v3); if (n == null) n = _p(v4); if (n == null) n = _p(v5); if (n == null) n = _p(v6);
+          if (n == null && v7 && typeof v7 === 'object') n = _p(v7.feels_like);
+          return n;
+        })(curNow.feel, curNow.feelsC, curNow.feelsLike, curNow.feels_like, curNow.apparentTemperature, curNow.apparentTemp, curNow.main);
         var nowActive = typeof curNow.effectiveC === 'number' ? curNow.effectiveC : null;
-        var nowFeel = nowActive != null ? nowActive
-          : (typeof curNow.feel === 'number' ? curNow.feel : (typeof curNow.temp === 'number' ? curNow.temp : null));
+        var _useActiveFeel = (_feelMode === 'tripdialer' && nowActive != null);
+        var nowFeel = _useActiveFeel ? nowActive
+          : (_providerFeel != null ? _providerFeel : (nowActive != null ? nowActive : (typeof curNow.temp === 'number' ? curNow.temp : null)));
         var nowWind = typeof curNow.wind === 'number' ? curNow.wind : heroStats.wind;
         var nowHum = typeof curNow.humidity === 'number' ? curNow.humidity : heroStats.humidity;
         var nowRain = typeof curNow.rain === 'number' ? curNow.rain : (hRain > 0 ? hRain : null);
@@ -1234,7 +1252,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         var nowCond = (curNow && typeof curNow.condition === 'string' && curNow.condition) ? curNow.condition : hCond;
         setHtml('fc-hero-now-ico', nowCond ? _conditionEmoji(nowCond) : '');
         if (nowFeel != null) {
-          var _feelKind = nowActive != null ? 'active' : 'feels';
+          var _feelKind = _useActiveFeel ? 'active' : 'feels';
           var _feelTempTxt = Math.round(nowFeel) + '°';
           setText('fc-hero-now-feel', (_feelKind === 'active'
             ? _t('widget.forecastFull.active', 'Real feel')
@@ -1251,23 +1269,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
             var _feelEl = slotEl.querySelector('[data-bind="fc-hero-now-feel"]');
             if (_feelEl) _feelEl.disabled = (_feelKind !== 'active');
             var _airTemp = (typeof curNow.temp === 'number') ? curNow.temp : (typeof temp === 'number' ? temp : null);
-            var _parseFeels = function (v) {
-              if (typeof v === 'number' && isFinite(v)) return v;
-              if (typeof v === 'string') {
-                var m = v.match(/-?\d+(?:[.,]\d+)?/);
-                if (m) { var n = parseFloat(m[0].replace(',', '.')); return isFinite(n) ? n : null; }
-              }
-              return null;
-            };
-            var _feelsLike = _parseFeels(curNow.feel);
-            if (_feelsLike == null) _feelsLike = _parseFeels(curNow.feelsC);
-            if (_feelsLike == null) _feelsLike = _parseFeels(curNow.feelsLike);
-            if (_feelsLike == null) _feelsLike = _parseFeels(curNow.feels_like);
-            if (_feelsLike == null) _feelsLike = _parseFeels(curNow.apparentTemperature);
-            if (_feelsLike == null) _feelsLike = _parseFeels(curNow.apparentTemp);
-            if (_feelsLike == null && curNow.main) _feelsLike = _parseFeels(curNow.main.feels_like);
+            var _feelsLike = _providerFeel;
             var _effMeta = (curNow && curNow.effectiveMeta) ? curNow.effectiveMeta : null;
-            if (!_effMeta && _feelKind === 'active' && typeof window !== 'undefined' && window.EffectiveTemperature) {
+            if (!_effMeta && nowActive != null && typeof window !== 'undefined' && window.EffectiveTemperature) {
               try {
                 var _et = window.EffectiveTemperature;
                 var _res = null;

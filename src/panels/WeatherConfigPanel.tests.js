@@ -103,6 +103,13 @@ function loadPanel(opts) {
     AppCache: { invalidateMethod: (m) => invalidated.push(m) },
     API: opts.API
   };
+  if (opts.isDeveloper) {
+    win.globalIsUserDeveloper = () => true;
+    win.__userIdentity = { isDeveloper: true };
+  } else {
+    win.globalIsUserDeveloper = () => false;
+    win.__userIdentity = { isDeveloper: false };
+  }
   const sandbox = {
     console, setTimeout, clearTimeout, localStorage, window: win
   };
@@ -142,15 +149,16 @@ function loadPanel(opts) {
   assert.strictEqual(c.win.getWeatherCacheTtl(), 21600, 'a malformed TTL falls back');
 }
 
-// ─── 3. Mount renders both groups and checks the persisted pick ────────────
+// ─── 3. Mount renders groups and checks persisted picks ────────────────────
 
 {
-  const panel = loadPanel({ storage: { td_weather_source: 'weathernext', td_weather_cache_ttl: '10800' } });
+  // Dev users see both weather sources (WeatherNext is dev-only UI).
+  const panel = loadPanel({ storage: { td_weather_source: 'weathernext', td_weather_cache_ttl: '10800' }, isDeveloper: true });
   const slot = makeSlot();
   panel.win.WeatherConfigPanel.mount(slot);
 
   const srcInputs = slot._inputs('weathcfg-src');
-  assert.strictEqual(srcInputs.length, 2, 'both sources are offered');
+  assert.strictEqual(srcInputs.length, 2, 'dev: both sources are offered');
   assert.deepStrictEqual(srcInputs.map((i) => i.value), ['live', 'weathernext'], 'source order is live then weathernext');
   assert.strictEqual(srcInputs[0].checked, false, 'live is not checked when weathernext is stored');
   assert.strictEqual(srcInputs[1].checked, true, 'the persisted source is the checked radio');
@@ -159,13 +167,17 @@ function loadPanel(opts) {
   assert.strictEqual(ttlInputs.length, 6, 'six refresh intervals are offered');
   assert.strictEqual(ttlInputs.filter((i) => i.checked).length, 1, 'exactly one TTL option is checked');
   assert.strictEqual(ttlInputs.find((i) => i.checked).value, '10800', 'the stored TTL is the checked one');
+
+  const feelInputs = slot._inputs('weathcfg-feel');
+  assert.strictEqual(feelInputs.length, 2, 'two temperature feel options are offered');
+  assert.strictEqual(feelInputs.find((i) => i.checked).value, 'tripdialer', 'Trip Dialer Real Feel is enabled by default');
   assert.ok(slot.innerHTML.includes('td_weather') === false, 'no storage key leaks into the markup');
 }
 
 // ─── 4. Selecting a source persists + invalidates the source-blind cache ───
 
 {
-  const panel = loadPanel();
+  const panel = loadPanel({ isDeveloper: true });
   const slot = makeSlot();
   panel.win.WeatherConfigPanel.mount(slot);
 
@@ -189,6 +201,7 @@ function loadPanel(opts) {
 {
   const panel = loadPanel({
     storage: { td_weather_source: 'live' },
+    isDeveloper: true,
     API: {
       rpc: (method) => {
         assert.strictEqual(method, 'getWeatherSources', 'the probe calls the capability RPC');
@@ -212,6 +225,7 @@ function loadPanel(opts) {
     // selectable so the user can move away from it.
     const trapped = loadPanel({
       storage: { td_weather_source: 'weathernext' },
+      isDeveloper: true,
       API: { rpc: () => Promise.resolve({ sources: [{ id: 'live', available: true }, { id: 'weathernext', available: false }] }) }
     });
     const trappedSlot = makeSlot();
@@ -226,7 +240,38 @@ function loadPanel(opts) {
   }, 0);
 }
 
-// ─── 6. Every new key exists in BOTH locales ───────────────────────────────
+// ─── 6. Feel-mode default/read/persist and dev-only WeatherNext UI ─────────
+
+{
+  const a = loadPanel();
+  assert.strictEqual(a.win.getWeatherFeelMode(), 'tripdialer', 'Trip Dialer Real Feel is enabled by default');
+
+  const b = loadPanel({ storage: { td_weather_feel_mode: 'openweather' } });
+  assert.strictEqual(b.win.getWeatherFeelMode(), 'openweather', 'an explicit feel-mode pick is honored');
+
+  const c = loadPanel({ storage: { td_weather_feel_mode: 'garbage' } });
+  assert.strictEqual(c.win.getWeatherFeelMode(), 'tripdialer', 'a corrupt feel-mode value falls back to Trip Dialer Real Feel');
+
+  const panel = loadPanel();
+  const slot = makeSlot();
+  panel.win.WeatherConfigPanel.mount(slot);
+  const feelInputs = slot._inputs('weathcfg-feel');
+  feelInputs[1].fire(); // choose openweather
+  assert.strictEqual(panel.store.td_weather_feel_mode, 'openweather', 'feel-mode pick is persisted');
+  assert.ok(panel.emitted.some((e) => e.evt === 'weather:feel-mode' && e.payload.mode === 'openweather'),
+    'a weather:feel-mode event is announced');
+
+  // Non-dev users must not see WeatherNext UI at all.
+  const nonDev = loadPanel({ storage: { td_weather_source: 'weathernext' } });
+  const nonDevSlot = makeSlot();
+  nonDev.win.WeatherConfigPanel.mount(nonDevSlot);
+  const nonDevSrc = nonDevSlot._inputs('weathcfg-src');
+  assert.strictEqual(nonDevSrc.length, 1, 'non-dev users see only OpenWeatherMap source');
+  assert.strictEqual(nonDevSrc[0].value, 'live', 'non-dev source picker shows live');
+  assert.strictEqual(nonDevSrc[0].checked, true, 'non-dev source picker selects live');
+}
+
+// ─── 7. Every new key exists in BOTH locales ───────────────────────────────
 
 {
   const KEYS = [
@@ -238,6 +283,12 @@ function loadPanel(opts) {
     'panel.weather.source.available',
     'panel.weather.source.notConfigured',
     'panel.weather.source.changed',
+    'panel.weather.feel.title',
+    'panel.weather.feel.desc',
+    'panel.weather.feel.group',
+    'panel.weather.feel.tripdialer',
+    'panel.weather.feel.openweather',
+    'panel.weather.feel.changed',
     'panel.weather.saving',
     'panel.weather.saved'
   ];

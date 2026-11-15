@@ -1738,6 +1738,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         var feelsC = _slotNum(curNow.feel) || _slotNum(curNow.feelsC) || _slotNum(curNow.feelsLike) || _slotNum(curNow.feels_like);
         var activeC = _slotNum(curNow.effectiveC);
         var effMeta = curNow.effectiveMeta || null;
+        var _feelMode = 'tripdialer';
+        try {
+          if (typeof window !== 'undefined' && typeof window.getWeatherFeelMode === 'function' && window.getWeatherFeelMode() === 'openweather') _feelMode = 'openweather';
+        } catch (_) {}
         if (!effMeta && activeC != null && typeof window !== 'undefined' && window.EffectiveTemperature) {
           try {
             var _et = window.EffectiveTemperature;
@@ -1747,7 +1751,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
             if (_res && _res.ok) effMeta = { available: _res.available, deltas: _res.deltas, band: _res.band, groundSource: _res.groundSource, solarSource: _res.solarSource };
           } catch (_) {}
         }
-        if (activeC != null) {
+        if (activeC != null && _feelMode === 'tripdialer') {
           slotEl.__fcfNowFeelExplain = { airC: airC, feelsC: feelsC, activeC: activeC, displayC: activeC, effectiveMeta: effMeta };
         }
       }
