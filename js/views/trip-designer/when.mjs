@@ -151,6 +151,30 @@ globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) 
   var endDay = endParts[0];
   var endTime = endParts.length > 1 ? endParts[1] : '';
   var typeIco = typeInfo.icon;
+  var svgOpen = '<svg class="ul-ico-svg td-rng-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
+  var arrowSvg = svgOpen + '<path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg>';
+  function _rngTypeSvg() {
+    if (state.durationSource === 'overnight') {
+      return svgOpen + '<path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"></path></svg>';
+    }
+    if (days < 1) {
+      return svgOpen + '<path d="M13 2 4 14h6l-1 8 9-12h-6z"></path></svg>';
+    }
+    if (days <= 1) {
+      return svgOpen + '<path d="M3 20h18"></path><path d="M7 20v-8l5-4 5 4v8"></path><path d="M10 20v-4h4v4"></path></svg>';
+    }
+    if (days <= 2) {
+      return svgOpen + '<path d="M3 20h18"></path><path d="M5 20l7-10 7 10"></path><path d="M8 20h8"></path></svg>';
+    }
+    if (days <= 4) {
+      return svgOpen + '<path d="M2 19h20"></path><path d="M9.5 18.5 14 9l4.5 9.5"></path><path d="M4.5 18.5 8 12l1.6 2.7"></path></svg>';
+    }
+    return svgOpen + '<circle cx="12" cy="12" r="9"></circle><path d="m16 8-5 1-2 5 5-1 2-5Z"></path><circle cx="12" cy="12" r="1"></circle></svg>';
+  }
+  var durSvg = svgOpen + '<circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg>';
+  var relSvg = svgOpen + '<path d="M5 22h14"></path><path d="M6 2h12v5a6 6 0 0 1-6 6 6 6 0 0 1-6-6V2Z"></path><path d="M6 7h12"></path></svg>';
+  var pastSvg = svgOpen + '<circle cx="12" cy="13" r="7.5"></circle><path d="M12 10v3.5l2 1.5"></path><path d="M9 3h6"></path><path d="M12 3v2"></path></svg>';
+  var customSvg = svgOpen + '<path d="M12 3v4"></path><path d="M12 17v4"></path><path d="M4.9 7.5 8.4 9.5"></path><path d="M15.6 14.5 19.1 16.5"></path><path d="M19.1 7.5 15.6 9.5"></path><path d="M8.4 14.5 4.9 16.5"></path><circle cx="12" cy="12" r="3"></circle></svg>';
   // The length tail is dropped when the type label ALREADY counts the trip
   // ('Day Trip' · 1 day, '2-Day Trip' · 2 days — the tail only repeated the
   // label). The labels that carry no length (Quick, Multi-Day, Extended, and
@@ -164,7 +188,7 @@ globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) 
   // through the dictionary (it used to be a hardcoded English string next to
   // a translated sibling).
   var customPrefix = state.startSource === 'custom'
-    ? '<span class="td-rng-chip td-rng-custom">\u2728 ' + tdEscapeHtml(tdI18nText('designer.when.custom', 'Custom')) + '</span>'
+    ? '<span class="td-rng-chip td-rng-custom"><span class="td-rng-chip-ico" aria-hidden="true">' + customSvg + '</span> ' + tdEscapeHtml(tdI18nText('designer.when.custom', 'Custom')) + '</span>'
     : '';
   pillVal.innerHTML =
     customPrefix
@@ -176,7 +200,7 @@ globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) 
       + '<span class="td-rng-day">' + tdEscapeHtml(startDay) + '</span>'
       + (startTime ? '<span class="td-rng-time">' + tdEscapeHtml(startTime) + '</span>' : '')
     + '</span>'
-    + '<span class="td-rng-arrow" aria-hidden="true">\u2192</span>'
+    + '<span class="td-rng-arrow" aria-hidden="true">' + arrowSvg + '</span>'
     + '<span class="td-rng-end">'
       + '<span class="td-rng-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgFlag || '🏁') + '</span>'
       + '<span class="td-rng-day">' + tdEscapeHtml(endDay) + '</span>'
@@ -186,15 +210,15 @@ globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) 
     // green tinted chip — '⛺ Weekend Trip · 1.5d' — so the pill reads as a
     // single at-a-glance segment instead of two separate tinted pills. The
     // relative ⏳ chip stays separate.
-    + (typeLabel ? '<span class="td-rng-chip td-rng-type">' + (typeIco ? typeIco + ' ' : '') + tdEscapeHtml(typeLabel)
+    + (typeLabel ? '<span class="td-rng-chip td-rng-type"><span class="td-rng-chip-ico" aria-hidden="true">' + _rngTypeSvg() + '</span> ' + tdEscapeHtml(typeLabel)
         + typeTail + '</span>'
-      : (durStr ? '<span class="td-rng-chip td-rng-dur">\u23F1 ' + tdEscapeHtml(durStr) + '</span>' : ''))
-    + (rel ? '<span class="td-rng-chip td-rng-rel">\u23F3 ' + tdEscapeHtml(rel) + '</span>' : '')
+      : (durStr ? '<span class="td-rng-chip td-rng-dur"><span class="td-rng-chip-ico" aria-hidden="true">' + durSvg + '</span> ' + tdEscapeHtml(durStr) + '</span>' : ''))
+    + (rel ? '<span class="td-rng-chip td-rng-rel"><span class="td-rng-chip-ico" aria-hidden="true">' + relSvg + '</span> ' + tdEscapeHtml(rel) + '</span>' : '')
     // User request: flag the pill while editing when the picked start has
     // already passed — instead of only discovering it at Create/Update time
     // (the ⏰ warning toast). The red chip + invalid pill styling surface
     // the problem on the When section itself so it can be fixed earlier.
-    + (startMs < Date.now() ? '<span class="td-rng-chip td-rng-past">\u23F0 ' + tdEscapeHtml((typeof tdResolveBadgeText === 'function') ? tdResolveBadgeText('designer.when.pastChip', 'in the past') : 'in the past') + '</span>' : '');
+    + (startMs < Date.now() ? '<span class="td-rng-chip td-rng-past"><span class="td-rng-chip-ico" aria-hidden="true">' + pastSvg + '</span> ' + tdEscapeHtml((typeof tdResolveBadgeText === 'function') ? tdResolveBadgeText('designer.when.pastChip', 'in the past') : 'in the past') + '</span>' : '');
   // Mirror the invalid state on the pill button itself (red ring + aria
   // so screen readers announce the invalid start too).
   if (pill && pill.classList && typeof pill.classList.toggle === 'function') {

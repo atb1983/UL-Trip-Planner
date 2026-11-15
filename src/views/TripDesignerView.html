@@ -9064,6 +9064,20 @@
       color: var(--td-text-tertiary, #64748b);
       margin: 0 2px;
       flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+    }
+    .td-when-range-pill .td-rng-arrow .td-rng-svg,
+    .td-when-range-pill .td-rng-chip-ico .td-rng-svg {
+      display: block;
+      width: 12px;
+      height: 12px;
+    }
+    .td-when-range-pill .td-rng-chip-ico {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
     }
     /* Tinted chips: trip type + duration combined (green, user request),
        relative (purple). td-rng-dur remains as the amber fallback for the
@@ -9071,7 +9085,7 @@
     .td-when-range-pill .td-rng-chip {
       display: inline-flex;
       align-items: center;
-      gap: 3px;
+      gap: 4px;
       padding: 1px 7px;
       border-radius: 999px;
       font-size: 11px;
@@ -9079,12 +9093,13 @@
       letter-spacing: 0.2px;
       flex-shrink: 0;
       border: 1px solid transparent;
-      /* The chip's leading glyph (⏳/⚡/⏰) takes the chip's own tint as a
-         quiet mark, the same treatment as the quick-start strip. Not text
-         presentation: ⏳ U+23F3 and ⏰ U+23F0 are emoji-only, so that request
-         renders as a boxed hex code rather than a glyph. */
       opacity: 0.95;
     }
+    .td-when-range-pill .td-rng-type .td-rng-chip-ico { color: var(--td-success, #10b981); }
+    .td-when-range-pill .td-rng-rel .td-rng-chip-ico { color: var(--td-accent-purple, #a78bfa); }
+    .td-when-range-pill .td-rng-dur .td-rng-chip-ico,
+    .td-when-range-pill .td-rng-custom .td-rng-chip-ico { color: var(--td-text-secondary, #94a3b8); }
+    .td-when-range-pill .td-rng-past .td-rng-chip-ico { color: #fca5a5; }
     .td-when-range-pill .td-rng-dur,
     .td-when-range-pill .td-rng-custom {
       color: var(--td-text-tertiary, #64748b);
