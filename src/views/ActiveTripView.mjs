@@ -7058,7 +7058,7 @@ function atWireCanvasHead(canvas) {
         if (cs && cs.tripState === 'active') {
           if (typeof window.globalShowToast === 'function') {
             try {
-              window.globalShowToast('\uD83D\uDD12 Trip has started — the itinerary is locked. Finish or discard the trip to plan a new one.', 'warning');
+              window.globalShowToast('\uD83D\uDD12 ' + _atT('at.toast.itineraryLocked', 'Trip has started — the itinerary is locked. Finish or discard the trip to plan a new one.'), 'warning');
             } catch (_) {}
           }
           try {
@@ -11919,7 +11919,7 @@ function atWireWrapHub(canvas) {
         if (gpx) {
           var fName = String(gName).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'trip';
           mapL.downloadTextFile({ filename: fName + '.gpx', text: gpx });
-          try { if (typeof window.globalShowToast === 'function') window.globalShowToast('📍 GPX track exported.', 'success'); } catch (_) {}
+          try { if (typeof window.globalShowToast === 'function') window.globalShowToast(_atT('at.toast.gpxExported', '📍 GPX track exported.'), 'success'); } catch (_) {}
           done = true;
         }
       }
@@ -12016,7 +12016,7 @@ function atWireWrapHub(canvas) {
       a.href = url;
       a.download = String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') + '-card.png';
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      try { if (typeof window.globalShowToast === 'function') window.globalShowToast('🖼️ Social card saved.', 'success'); } catch (_) {}
+      try { if (typeof window.globalShowToast === 'function') window.globalShowToast(_atT('at.toast.socialCardSaved', '🖼️ Social card saved.'), 'success'); } catch (_) {}
       done = true;
     } catch (_) {}
     if (!done) {
@@ -12179,7 +12179,7 @@ function atWireDeployBtn(canvas) {
       } catch (_) {}
       atSyncStepChrome('trail');
       if (typeof window.globalShowToast === 'function') {
-        try { window.globalShowToast('\uD83D\uDCD3 Journal', 'Log your trip progress and reflections.'); } catch (_) {}
+        try { window.globalShowToast('\uD83D\uDCD3 ' + _atT('at.toast.journalPromptTitle', 'Journal'), _atT('at.toast.journalPromptBody', 'Log your trip progress and reflections.')); } catch (_) {}
       }
     });
   }
@@ -16231,7 +16231,7 @@ function globalQuickAddNote(text, mood) {
     atRenderLatestNote();
     if (typeof window.globalShowToast === 'function') {
       try {
-        window.globalShowToast('\u2705 Note saved', 'Quick note added to journal.', { variant: 'success', duration: 2500 });
+        window.globalShowToast('\u2705 ' + _atT('at.toast.noteSavedTitle', 'Note saved'), _atT('at.toast.noteSavedBody', 'Quick note added to journal.'), { variant: 'success', duration: 2500 });
       } catch (_) {}
     }
   } catch (_) { /* best-effort */ }
@@ -17133,7 +17133,7 @@ function atReviewHazards() {
     var canvas = document.getElementById('shell-canvas');
     if (canvas) { try { globalUpdateTripUI(canvas); } catch (_) {} }
     if (typeof window.globalShowToast === 'function') {
-      try { window.globalShowToast('✓ Hazards acknowledged · Briefing confirmed', 'You can start the trip when ready.'); } catch (_) {}
+      try { window.globalShowToast(_atT('at.toast.hazardsAcknowledged', '✓ Hazards acknowledged · Briefing confirmed'), _atT('at.toast.hazardsAcknowledgedBody', 'You can start the trip when ready.')); } catch (_) {}
     }
   };
   // Trip-score advice (user request): the dialog must carry the overall
@@ -17544,7 +17544,7 @@ function globalReopenMission() {
   if (typeof window.globalDiscardActiveTrip === 'function') {
     // Show a toast for feedback (like mockup does)
     if (typeof window.globalShowToast === 'function') {
-      try { window.globalShowToast('\u2699 Trip reset', 'Your trip has been discarded and you are back at the dashboard.'); } catch (_) {}
+      try { window.globalShowToast('\u2699 ' + _atT('at.toast.tripResetTitle', 'Trip reset'), _atT('at.toast.tripResetBody', 'Your trip has been discarded and you are back at the dashboard.')); } catch (_) {}
     }
     window.globalDiscardActiveTrip();
   }
@@ -17580,7 +17580,7 @@ function globalConfirmWeather() {
     // runs even when the weather plugin / forecast is disabled, so the
     // message must not claim a forecast was confirmed (user request).
     if (typeof window.globalShowToast === 'function') {
-      try { window.globalShowToast('\u2713 Conditions acknowledged', 'You can now proceed with gear and deployment.'); } catch (_) {}
+      try { window.globalShowToast(_atT('at.toast.conditionsAcknowledged', '✓ Conditions acknowledged'), _atT('at.toast.conditionsAcknowledgedBody', 'You can now proceed with gear and deployment.')); } catch (_) {}
     }
   }
 }
@@ -17603,7 +17603,7 @@ function globalFinishPacking() {
     window.globalUpdateTripUI(canvas);
     // Gear remains available as a tool; the phase roadmap stays unchanged.
     if (typeof window.globalShowToast === 'function') {
-      try { window.globalShowToast('\u2713 Gear packed', 'All recommended gear is packed. You\u2019re ready to start!'); } catch (_) {}
+      try { window.globalShowToast(_atT('at.toast.gearPacked', '✓ Gear packed'), _atT('at.toast.gearPackedBody', 'All recommended gear is packed. You’re ready to start!')); } catch (_) {}
     }
   }
   // Confirming gear is a "I am done with this" gesture, so it DISMISSES the gear
@@ -17636,7 +17636,7 @@ function globalConfirmMeals() {
     try { window.globalUpdateTripUI(canvas); } catch (_) {}
   }
   if (typeof window.globalShowToast === 'function') {
-    try { window.globalShowToast('\u2713 Meals confirmed', 'Your food and water plan is ready for this trip.'); } catch (_) {}
+    try { window.globalShowToast(_atT('at.toast.mealsConfirmed', '✓ Meals confirmed'), _atT('at.toast.mealsConfirmedBody', 'Your food and water plan is ready for this trip.')); } catch (_) {}
   }
   // Announce it on the store's own channel. `td:meals-changed` is what every
   // plan-reading surface re-reads on (the planner's body, the hydration cards,
@@ -17730,7 +17730,7 @@ function globalDeployMission(opts) {
       try { globalUpdateTripUI(canvas); } catch (_) {}
       try { if (typeof window.globalShowPanel === 'function') window.globalShowPanel('activetrip'); } catch (_) {}
       if (typeof window.globalShowToast === 'function') {
-        try { window.globalShowToast('🏁 Trip started', 'You are on trail. Gear and Journal remain available anytime.'); } catch (_) {}
+        try { window.globalShowToast('🏁 ' + _atT('at.toast.tripStartedTitle', 'Trip started'), _atT('at.toast.tripStartedBody', 'You are on trail. Gear and Journal remain available anytime.')); } catch (_) {}
       }
       try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) {}
     }
@@ -18861,7 +18861,7 @@ function globalFinishMission() {
       try { window.globalShowPanel('summary'); } catch (_) {}
     }
     if (typeof window.globalShowToast === 'function') {
-      try { window.globalShowToast('\u2705 Trip complete', 'Great adventure! Your trip summary is ready below.'); } catch (_) {}
+      try { window.globalShowToast('\u2705 ' + _atT('at.toast.tripCompleteTitle', 'Trip complete'), _atT('at.toast.tripCompleteBody', 'Great adventure! Your trip summary is ready below.')); } catch (_) {}
     }
     if (typeof window.globalShowAchievementProgressionOverlay === 'function') {
       try { window.globalShowAchievementProgressionOverlay(); } catch (_) {}
