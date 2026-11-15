@@ -10,18 +10,19 @@ function globalOpenTitleEditor(event, currentTitle) {
   // system so the "where am I?" affordance (back button + N/M stack badge) +
   // focus trap + ESC LIFO all light up automatically. Stable id
   // `smc-title-editor` keeps re-opens idempotent.
+  const _qeT = (k, fb) => ((window.globalT && window.globalT(k, fb)) || fb);
   globalShowSharedModal({
     id: 'smc-title-editor',
     icon: '📝',
-    title: 'EDIT MISSION TITLE',
+    title: _qeT('quickEditor.title.missionTitle', 'EDIT MISSION TITLE'),
     bodyHtml: `
       <div class="log-textarea-group" style="margin-bottom: 5px;">
-        <label style="font-size: 10px; display: flex; align-items: center; gap: 6px;">🆔 MISSION TITLE</label>
+        <label style="font-size: 10px; display: flex; align-items: center; gap: 6px;">🆔 ${_qeT('quickEditor.label.missionTitle', 'MISSION TITLE')}</label>
         <input type="text" id="edit-mission-title-input" class="log-textarea" value="${currentTitle}" style="margin-top:8px; height:44px;" maxlength="50"
                oninput="if(window.globalUpdateCharCounter) window.globalUpdateCharCounter('edit-mission-title-input', 50)">
         <span id="edit-mission-title-input-counter" class="char-counter" style="position: static; display: block; text-align: right; margin-top: 4px;">0/50</span>
       </div>
-      <button onclick="window.globalSaveMissionTitle()" class="btn-primary" style="margin-top: 15px; font-weight: 800; border-radius: 12px;">✅ SAVE</button>
+      <button onclick="window.globalSaveMissionTitle()" class="btn-primary" style="margin-top: 15px; font-weight: 800; border-radius: 12px;">${_qeT('quickEditor.btn.save', '✅ SAVE')}</button>
   `
   });
   // Initialize counter with a small delay for modal injection
@@ -69,15 +70,16 @@ function globalOpenLocationQuickEditor(event) {
   if (event) event.stopPropagation();
   const cur = lastApiResult?.weather?.location || "";
   // Phase 51 PR-N11: see globalOpenTitleEditor for migration rationale.
+  const _qeT = (k, fb) => ((window.globalT && window.globalT(k, fb)) || fb);
   globalShowSharedModal({
     id: 'smc-location-quick-editor',
     icon: '📍',
-    title: 'EDIT LOCATION',
+    title: _qeT('quickEditor.title.location', 'EDIT LOCATION'),
     bodyHtml: `
       <div id="quick-loc-slot" style="display: flex; margin-bottom: 15px;">
         ${globalGetLocationInputHtml({ prefix: 'quick-loc', value: cur, height: '48px' })}
       </div>
-      <button onclick="globalSaveLocationQuickEditor()" class="btn-primary">✅ APPLY</button>
+      <button onclick="globalSaveLocationQuickEditor()" class="btn-primary">${_qeT('quickEditor.btn.apply', '✅ APPLY')}</button>
   `
   });
   globalInitLocationComponent('quick-loc');
@@ -104,22 +106,23 @@ function globalOpenWindowQuickEditor(event) {
   const curIdx = lastApiResult?.startDate || "0";
   const curDur = lastApiResult?.duration || "day";
   // Phase 51 PR-N11: see globalOpenTitleEditor for migration rationale.
+  const _qeT = (k, fb) => ((window.globalT && window.globalT(k, fb)) || fb);
   globalShowSharedModal({
     id: 'smc-window-quick-editor',
     icon: '🪟',
-    title: 'MISSION WINDOW',
+    title: _qeT('quickEditor.title.window', 'MISSION WINDOW'),
     bodyHtml: `
-      <label style="font-size: 10px; color: var(--accent); margin-bottom: 8px; display: block;">START DATE</label>
+      <label style="font-size: 10px; color: var(--accent); margin-bottom: 8px; display: block;">${_qeT('quickEditor.label.startDate', 'START DATE')}</label>
       <div class="option-grid" style="grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 20px;">
-        <div class="option-opt ${curIdx==='0'?'active':''}" onclick="globalSetMissionWindow('0',null)"><span><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4"></path><path d="M8 2v4"></path><path d="M3 10h18"></path></svg></span>TODAY</div>
-        <div class="option-opt ${curIdx==='1'?'active':''}" onclick="globalSetMissionWindow('1',null)"><span>⏭️</span>TMORROW</div>
-        <div class="option-opt ${curIdx==='2'?'active':''}" onclick="globalSetMissionWindow('2',null)"><span>📅</span>+2 DAYS</div>
+        <div class="option-opt ${curIdx==='0'?'active':''}" onclick="globalSetMissionWindow('0',null)"><span><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4"></path><path d="M8 2v4"></path><path d="M3 10h18"></path></svg></span>${_qeT('quickEditor.option.today', 'TODAY')}</div>
+        <div class="option-opt ${curIdx==='1'?'active':''}" onclick="globalSetMissionWindow('1',null)"><span>⏭️</span>${_qeT('quickEditor.option.tomorrow', 'TOMORROW')}</div>
+        <div class="option-opt ${curIdx==='2'?'active':''}" onclick="globalSetMissionWindow('2',null)"><span>📅</span>${_qeT('quickEditor.option.plus2', '+2 DAYS')}</div>
       </div>
-      <label style="font-size: 10px; color: var(--accent); margin-bottom: 8px; display: block;">DURATION</label>
+      <label style="font-size: 10px; color: var(--accent); margin-bottom: 8px; display: block;">${_qeT('quickEditor.label.duration', 'DURATION')}</label>
       <div class="option-grid" style="grid-template-columns: repeat(3, 1fr); gap: 8px;">
-        <div class="option-opt ${curDur==='quick'?'active':''}" onclick="globalSetMissionWindow(null,'quick')"><span>⚡</span>QUICK</div>
-        <div class="option-opt ${curDur==='day'?'active':''}" onclick="globalSetMissionWindow(null,'day')"><span>☀️</span>DAY</div>
-        <div class="option-opt ${curDur==='overnight'?'active':''}" onclick="globalSetMissionWindow(null,'overnight')"><span>⛺</span>NIGHT</div>
+        <div class="option-opt ${curDur==='quick'?'active':''}" onclick="globalSetMissionWindow(null,'quick')"><span>⚡</span>${_qeT('quickEditor.option.quick', 'QUICK')}</div>
+        <div class="option-opt ${curDur==='day'?'active':''}" onclick="globalSetMissionWindow(null,'day')"><span>☀️</span>${_qeT('quickEditor.option.day', 'DAY')}</div>
+        <div class="option-opt ${curDur==='overnight'?'active':''}" onclick="globalSetMissionWindow(null,'overnight')"><span>⛺</span>${_qeT('quickEditor.option.night', 'NIGHT')}</div>
       </div>
   `
   });
@@ -140,15 +143,16 @@ function globalOpenSoloTeamQuickEditor(event) {
   if (event) event.stopPropagation();
   const isDog = lastApiResult?.dogComing;
   // Phase 51 PR-N11: see globalOpenTitleEditor for migration rationale.
+  const _qeT = (k, fb) => ((window.globalT && window.globalT(k, fb)) || fb);
   globalShowSharedModal({
     id: 'smc-solo-team-quick-editor',
     icon: '👥',
-    title: 'SOLO / TEAM',
+    title: _qeT('quickEditor.title.soloTeam', 'SOLO / TEAM'),
     bodyHtml: `
-      <label style="font-size: 10px; color: var(--accent); margin-bottom: 8px; display: block;">ADVENTURE MODE</label>
+      <label style="font-size: 10px; color: var(--accent); margin-bottom: 8px; display: block;">${_qeT('quickEditor.label.adventureMode', 'ADVENTURE MODE')}</label>
       <div class="option-grid" style="grid-template-columns: 1fr 1fr; gap: 8px;">
-        <div class="option-opt ${!isDog ? 'active' : ''}" onclick="globalSetSoloTeam(false)"><span>👤</span>SOLO</div>
-        <div class="option-opt ${isDog ? 'active' : ''}" onclick="globalSetSoloTeam(true)"><span>👥</span>TEAM</div>
+        <div class="option-opt ${!isDog ? 'active' : ''}" onclick="globalSetSoloTeam(false)"><span>👤</span>${_qeT('quickEditor.option.solo', 'SOLO')}</div>
+        <div class="option-opt ${isDog ? 'active' : ''}" onclick="globalSetSoloTeam(true)"><span>👥</span>${_qeT('quickEditor.option.team', 'TEAM')}</div>
       </div>
   `
   });
