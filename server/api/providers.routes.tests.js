@@ -206,6 +206,20 @@ function request(port, options, body) {
     assert.ok(!JSON.stringify(garminSync.body).includes(garminKey), 'the key never reaches the browser');
     assert.ok(!JSON.stringify(garminSync.body).includes(GARMIN_TOKEN), 'the token never reaches the browser');
 
+    // Backfill paging: the offset reaches Garmin verbatim, and an offset past
+    // the safety range fails before the provider is called.
+    const backfillCallsBefore = calls.length;
+    const garminPage = await request(port, { method: 'GET', path: '/api/providers/garmin/activities?start=100&limit=100' }, {});
+    assert.equal(garminPage.status, 200, 'a backfill page is served');
+    const pageCall = calls.slice(backfillCallsBefore).find((c) => c.url.includes('activitylist-service'));
+    assert.ok(pageCall, 'the backfill page is fetched from Garmin');
+    assert.ok(/[?&]start=100(&|$)/.test(pageCall.url), 'the offset reaches Garmin (' + pageCall.url + ')');
+    assert.ok(/[?&]limit=100(&|$)/.test(pageCall.url), 'the page size reaches Garmin (' + pageCall.url + ')');
+    const garminBeforeBadOffset = calls.length;
+    const garminBadOffset = await request(port, { method: 'GET', path: '/api/providers/garmin/activities?start=10001' }, {});
+    assert.equal(garminBadOffset.status, 400);
+    assert.equal(calls.length, garminBeforeBadOffset, 'an out-of-range offset never reaches Garmin');
+
     // Query bounds are enforced before any upstream call.
     const garminBeforeBadQuery = calls.length;
     const garminBadLimit = await request(port, { method: 'GET', path: '/api/providers/garmin/activities?limit=101' }, {});
