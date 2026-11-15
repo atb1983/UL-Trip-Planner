@@ -385,7 +385,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     _closetSyncPrompted[wName] = true;
     var doSync = function () {
       if (!window.API || typeof window.API.rpc !== 'function') {
-        if (window.globalShowToast) window.globalShowToast('\u26A0\uFE0F Closet sync unavailable', wName + ' keeps the pack weight \u2014 the gear API isn\u2019t loaded.');
+        if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.toast.closetSyncUnavailable','⚠️ Closet sync unavailable'), _tGp('widget.gearpack.toast.closetSyncUnavailableMsg','{name} keeps the pack weight — the gear API isn’t loaded.').replace('{name}', String(wName || '')));
         return;
       }
       window.API.rpc('editGearItemServer', wName, _closetPayloadForWeight(it, gramsC))
@@ -397,14 +397,14 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
             if (wOver[wName] != null) { delete wOver[wName]; _setWeightOverrides(wOver); }
           } catch (_) {}
           if (window.globalShowToast) {
-            window.globalShowToast('\u2705 Closet updated', wName + ' now weighs ' + _fmtWt(Number(gramsC)) + ' in your gear closet too.');
+            window.globalShowToast(_tGp('widget.gearpack.toast.closetUpdated','✅ Closet updated'), _tGp('widget.gearpack.toast.closetUpdatedMsg','{name} now weighs {weight} in your gear closet too.').replace('{name}', String(wName || '')).replace('{weight}', _fmtWt(Number(gramsC))));
           }
           try { mountGearPackWidget(slotEl, props); } catch (_) {}
           _refreshSideWidgets();
         })
         .catch(function (err) {
           if (window.globalShowToast) {
-            window.globalShowToast('\u26A0\uFE0F Closet sync failed', (err && err.message) || 'Please try again.');
+            window.globalShowToast(_tGp('widget.gearpack.toast.closetSyncFailed','⚠️ Closet sync failed'), (err && err.message) || _tGp('widget.gearpack.toast.tryAgain','Please try again.'));
           }
         });
     };
@@ -1435,7 +1435,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       // half). EN text is unchanged.
       if (window.globalShowToast) {
         window.globalShowToast('\uD83D\uDD90\uFE0F ' + _tGp('widget.gearpack.strategyManual', 'Manual'),
-          'Your closet only \u2014 pack items manually.');
+          _tGp('widget.gearpack.toast.manualStrategyBody', 'Your closet only — pack items manually.'));
       }
       _capturePackSnapshot();
       mountGearPackWidget(slotEl, props);
@@ -1718,10 +1718,10 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     _closeSwapDrawer(slotEl);
     mountGearPackWidget(slotEl, props);
     _refreshSideWidgets();
-    if (window.globalShowToast) window.globalShowToast('\uD83D\uDD04 Swapped', newName + ' (' + _fmtWt(newWt) + ')');
+    if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.toast.swapped','🔄 Swapped'), newName + ' (' + _fmtWt(newWt) + ')');
     if (isTempWarn && window.globalShowToast) {
       setTimeout(function () {
-        window.globalShowToast('\u26A0 Temperature Warning', newName + ' is rated for warmer temps than the trip low.');
+        window.globalShowToast(_tGp('widget.gearpack.toast.tempWarning','⚠ Temperature Warning'), _tGp('widget.gearpack.toast.tempWarningMsg','{name} is rated for warmer temps than the trip low.').replace('{name}', String(newName || '')));
       }, 500);
     }
     // Offer to sync the packed weight to the new item's CLOSET weight when a
@@ -1778,7 +1778,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         }
       } catch (_) {}
       if (window.globalShowToast) {
-        window.globalShowToast('\u2696\uFE0F Weight synced', newName + ' now uses its closet weight (' + _fmtWt(closetWt) + ').');
+        window.globalShowToast(_tGp('widget.gearpack.toast.weightSynced','⚖️ Weight synced'), _tGp('widget.gearpack.toast.weightSyncedMsg','{name} now uses its closet weight ({weight}).').replace('{name}', String(newName || '')).replace('{weight}', _fmtWt(closetWt)));
       }
       try { mountGearPackWidget(slotEl, props); } catch (_) {}
       _refreshSideWidgets();
@@ -7532,7 +7532,7 @@ function _gpRunPackAll(names, opts) {
         _capturePackSnapshot();
         mountGearPackWidget(slotEl, props);
         _refreshSideWidgets();
-        if (window.globalShowToast) window.globalShowToast('\u21BA Checklist cleared', 'All items unmarked.');
+        if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.toast.checklistCleared','↺ Checklist cleared'), _tGp('widget.gearpack.toast.allItemsUnmarked','All items unmarked.'));
         return;
       }
 
@@ -7971,8 +7971,8 @@ function _gpRunPackAll(names, opts) {
         if (recCb && toggleResult.checklist[_checklistKeyFor(toggleResult.checklist, itemName)] === true && !matchIsCloset) {
           if (window.globalShowToast) {
             var ghostInfo = toggleResult.ghosts[itemName] || {};
-            window.globalShowToast('\\u26A0 Packed \\u2014 not in your closet', {
-              message: itemName + ' isn\\u2019t in your gear closet (' + _fmtWt(ghostInfo.wt || 0) + '). Add it there to track it properly.',
+            window.globalShowToast(_tGp('widget.gearpack.toast.packedNotInCloset','⚠ Packed — not in your closet'), {
+              message: _tGp('widget.gearpack.toast.packedNotInClosetBody','{name} isn’t in your gear closet ({weight}). Add it there to track it properly.').replace('{name}', String(itemName || '')).replace('{weight}', _fmtWt(ghostInfo.wt || 0)),
               variant: 'warn'
             });
           }
@@ -8275,7 +8275,7 @@ function _gpRunPackAll(names, opts) {
           _persistConfirm({ packedComplete: true });
           try {
             if (window.globalShowToast) {
-              window.globalShowToast('\u2713 Gear packed', 'All recommended gear is packed. You\u2019re ready to start!');
+              window.globalShowToast(_tGp('widget.gear.toast.packed','✓ Gear packed'), _tGp('widget.gear.toast.allPackedReady','All recommended gear is packed. You’re ready to start!'));
             }
           } catch (_) {}
         }
