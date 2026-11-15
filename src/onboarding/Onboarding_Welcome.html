@@ -1494,6 +1494,11 @@
     window.globalSetPresetMode('basic');
 
     document.getElementById('welcome-back-ok-btn').addEventListener('click', () => {
+      try {
+        if (typeof window !== 'undefined' && window.NotificationCenter && typeof window.NotificationCenter.playSound === 'function') {
+          window.NotificationCenter.playSound('chime');
+        }
+      } catch (_) { /* sound is best-effort */ }
       applySelectedPreset();
       globalCloseTopmostModal();
       // Welcome dismissed (user request): the dashboard's "Start here" badge
@@ -1633,6 +1638,11 @@
     window.globalSetPresetMode('basic');
 
     document.getElementById('first-run-ok-btn').addEventListener('click', () => {
+      try {
+        if (typeof window !== 'undefined' && window.NotificationCenter && typeof window.NotificationCenter.playSound === 'function') {
+          window.NotificationCenter.playSound('chime');
+        }
+      } catch (_) { /* sound is best-effort */ }
       globalCloseTopmostModal();
       // Welcome dismissed (user request): show the dashboard's "Start here"
       // badge only now, not behind/under the welcome dialog.
