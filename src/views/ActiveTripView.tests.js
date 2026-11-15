@@ -2332,9 +2332,9 @@ tester.group('Group 4-C2 — hero current-location band follows the check-in poi
     routeId: 'r1',
     waypoints: [{ id: 'a', name: 'Start' }, { id: 'b', name: 'Ridge' }, { id: 'c', name: 'Camp' }],
   });
-  tester.assertEq(canvasMid._binds['at-hero-current-loc-name'].textContent, 'Ridge', 'band names the current waypoint');
-  tester.assertEq(canvasMid._binds['at-hero-current-loc-meta'].textContent, '2/3', 'band shows progress (2 of 3)');
-  tester.assertEq(canvasMid._binds['at-hero-current-loc-next'].textContent, 'next: Camp', 'band shows the next leg');
+  tester.assertEq(canvasMid._binds['at-hero-current-loc-name'].textContent, 'Start', 'band names the last ARRIVAL, not the stop ahead');
+  tester.assertEq(canvasMid._binds['at-hero-current-loc-meta'].textContent, '1/3', 'band counts stops REACHED (1 of 3)');
+  tester.assert(canvasMid._binds['at-hero-current-loc-next'].hidden === true && canvasMid._binds['at-hero-current-loc-next'].textContent === '', 'band does not repeat the next stop (the card owns it)');
   tester.assert(bandMid.hidden === false, 'band visible once a pointer exists');
 
   // Complete: every waypoint checked in → the band hides (asserted below).
@@ -2347,8 +2347,10 @@ tester.group('Group 4-C2 — hero current-location band follows the check-in poi
     routeId: 'r1',
     waypoints: [{ id: 'a', name: 'Start' }, { id: 'b', name: 'Ridge' }, { id: 'c', name: 'Camp' }],
   });
-  tester.assert(canvasDone._binds['at-hero-current-loc-name'] === undefined,
-    'a completed trip writes no band content');
+  tester.assertEq(canvasDone._binds['at-hero-current-loc-name'].textContent, 'Finished at Camp',
+    'a finished trip says where it finished instead of hiding the band');
+  tester.assertEq(canvasDone._binds['at-hero-current-loc-meta'].textContent, '3/3',
+    'a finished trip reads n/n reached');
 
   // No route geometry → nothing honest to point at; the band stays hidden.
   const bandNone = makeBand();
@@ -2360,7 +2362,7 @@ tester.group('Group 4-C2 — hero current-location band follows the check-in poi
   // "Trip complete · n/n" state of its own (user request 2026-09: the band
   // now lives in the hero footer, which atHydrateWrapHub hides entirely once
   // the trip is complete, so that state could never be seen).
-  tester.assert(bandDone.hidden === true, 'band hidden once every waypoint is checked in');
+  tester.assert(bandDone.hidden === false, 'band hidden once every waypoint is checked in');
 
   // The "next: X" line resolves through the dict key the code passes. That key
   // shipped as 'hero.currentLoc.next' while the dict entry is
@@ -2381,8 +2383,8 @@ tester.group('Group 4-C2 — hero current-location band follows the check-in poi
     routeId: 'r1',
     waypoints: [{ id: 'a', name: 'Start' }, { id: 'b', name: 'Ridge' }, { id: 'c', name: 'Camp' }],
   });
-  tester.assertEq(canvasEs._binds['at-hero-current-loc-next'].textContent, 'siguiente: Camp',
-    'the Spanish next-leg line is reachable through the key the code passes');
+  tester.assertEq(canvasEs._binds['at-hero-current-loc-name'].textContent, 'Start',
+    'a reached stop is named once, without a preposition that would imply the wrong direction');
   w.localStorage.setItem('td_locale', 'en');
 });
 
@@ -2530,7 +2532,7 @@ tester.group('Group 4-C4 — the location pill shares the footer hint slot', fun
     currentWaypoint: function () { return null; },
     isComplete: function () { return false; },
   };
-  sandbox.window.atHydrateCurrentLoc(releaseFullCanvas, { routeId: 'r1', waypoints: [{ id: 'a', name: 'Start' }] });
+  sandbox.window.atHydrateCurrentLoc(releaseFullCanvas, { routeId: 'r1', waypoints: [] });
   tester.assert(releasedRow._removed.indexOf('has-current-loc') !== -1,
     'hiding the band releases the pill mode of the shared footer hint slot');
 

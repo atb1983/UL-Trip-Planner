@@ -768,7 +768,7 @@ The widget is worth keeping — the map is the only place a dashboard reader see
 12. **Progress projection before timeline (Phase 0):** build `TrailProgress` and migrate the three current readers (dashboard widget sub/stats/here line, companion card, Active Trip route pane) onto it. Without this the timeline is a fourth opinion (§3.4). Tests: the fixtures in §3.4 plus one assertion that a completed route never offers a check-in.
 13. **Round-trip roles (§3.5):** counts and chronology must exclude the synthetic return waypoint; `planned return` must not echo the start by construction. This is a plan-model change and a prerequisite for an honest chronology.
 14. **No fourth status card (§4.1, §6.1):** the chronology is the Trail tab, not another briefing card. Tab exclusivity is the guard; adding a card beside the mini Trip Dialer re-creates §3.4's two-answers problem.
-15. **Hero current-location source (§3.6):** the band must read `lastArrival`, not the first-unchecked pointer, and keep a completed state instead of hiding. Until then the hero cannot be trusted as the answer to "where am I" and the card is the only honest one.
+15. **Hero current-location source (§3.6):** the band now reads `lastArrival` with a REACHED count, keeps `Finished at X · n / n` instead of hiding, and no longer prints the next stop. Before revision 12 it named the first-unchecked pointer ("where you are going") and counted its 1-based index as progress.
 16. **Break consolidation (§3.7):** remove the Trip Route widget's break row and the compact dialer's break suggestion; render the state from `activeTripBreak` in the card and chronology and offer the control there. Two writers already share one store — the duplication is in presentation, which is cheaper to fix.
 17. **Paused ETA and moving time (§3.7):** the projection needs `pausedSince` / `breakMinutes` / `movingMinutes`; `PaceEngine` needs the moving-time variant. Until then every pace number is elapsed-time and must say so.
 18. **One compact renderer (§6.5):** merging the stepper onto the companion card is a refactor, not a redesign — do it before the card grows a pause state, or the pause gets implemented twice.
@@ -939,3 +939,10 @@ The audit found two internal defects and three stale status claims, all fixed ab
 - `TripDialerWidget` now compares check-in pace against the trip's activity base instead of the 5 km/h default.
 
 **Still to build:** wiring the projection into the widget/card/route pane/hero, the Trail chronology, the abort and undo UI, the safety-card sheet, and the Trip Route widget's pace base. Sketching icons for those with stroke SVGs (`ul-ico-svg`, 24×24, `stroke="currentColor"`) keeps them consistent with the existing primitives.
+
+### Revision 12 (2026-11-15) — audit fixes on the hero band and the finished card
+
+Auditing the Active Trip surfaces against §3.4/§3.6 found the two contradictions the doc predicted, both fixed with tests:
+
+1. **The hero band answered "where next", not "where am I".** `atCurrentLocation` resolves the first unchecked pointer, so mid-route with the start checked in the band read `Ridge · 2/3` — one stop ahead of the walker, with the index of the stop ahead printed as progress. It now exposes `lastArrival`, `arrivedCount` and the origin from the same records; the band reads `Start · 1/3`, says `Started at …` before the first check-in, says `Finished at … · n/n` instead of hiding, and the `next:` span is gone. The row-2 location chip follows the same anchor so the two cannot drift.
+2. **A finished route read `0%` with a next stop and a check-in.** The companion card derived `pos` from the pointer, which is null on completion, so `pos` fell to 0. It now uses `arrivedCount`, reports 100% when complete, drops the next/check-in row, takes covered distance from the last arrival instead of the next stop, and never prints `n+1` stops past the total.

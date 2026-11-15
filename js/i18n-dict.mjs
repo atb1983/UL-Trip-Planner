@@ -3299,6 +3299,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.score.hero.day': '1 day',
     'widget.score.hero.days': '{n} days',
     'at.hero.currentLoc.next': 'next: {name}',
+  'at.hero.currentLoc.started': { en: 'Started at {name}', es: 'Iniciado en {name}' },
+  'at.hero.currentLoc.finished': { en: 'Finished at {name}', es: 'Terminado en {name}' },
     'at.hero.currentLoc.headingTo': 'Heading to {name}',
     'at.score.reason.noWxRisk': 'No significant weather risk',
     'at.score.reason.noLiveWx': 'No live weather — intensity estimate',

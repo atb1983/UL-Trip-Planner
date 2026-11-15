@@ -14391,7 +14391,42 @@ function atCurrentLocation(draft) {
       if (rec && String(rec.wpId) === String(prevId)) { inTransit = true; lastChecked = prev; break; }
     }
   }
-  return { waypoints: wps, current: current, complete: complete, total: wps.length, inTransit: inTransit, lastChecked: lastChecked };
+  // WHERE AM I is not WHERE AM I GOING (audit §3.6). `current` is the first
+  // unchecked pointer, so the hero band used to name the stop ahead of the
+  // walker and print that stop's 1-based position as if it were progress. The
+  // same pass now yields the last recorded arrival and the number of stops
+  // actually reached; both facts come from the same records the pointer reads.
+  var arrivedCount = 0;
+  var lastArrival = null;
+  var seenArrived = {};
+  for (var wi = 0; wi < wps.length; wi++) {
+    var wid = '';
+    try {
+      if (typeof window.WaypointCheckins.waypointId === 'function') {
+        wid = window.WaypointCheckins.waypointId(wps[wi], wi);
+      }
+    } catch (_) { wid = ''; }
+    if (!wid) wid = (wps[wi] && wps[wi].id != null) ? String(wps[wi].id) : ('wp-' + wi);
+    for (var cj = 0; cj < checkins.length; cj++) {
+      if (checkins[cj] && String(checkins[cj].wpId) === String(wid)) {
+        if (!seenArrived[wid]) { seenArrived[wid] = true; arrivedCount++; }
+        lastArrival = {
+          name: wps[wi] && wps[wi].name,
+          lat: wps[wi] && wps[wi].lat,
+          lon: wps[wi] && wps[wi].lon,
+          distKm: wps[wi] && wps[wi].distKm,
+          index: wi,
+          wpId: wid
+        };
+        break;
+      }
+    }
+  }
+  return {
+    waypoints: wps, current: current, complete: complete, total: wps.length,
+    inTransit: inTransit, lastChecked: lastChecked,
+    arrivedCount: arrivedCount, lastArrival: lastArrival, start: wps[0] || null
+  };
 }
 
 // ── Place display names for the hero's "where am I" surfaces ──────────
@@ -14520,9 +14555,12 @@ function atSyncCurrentLocChip(canvas, draft) {
     var chip = row.querySelector('[data-chip="location"]');
     if (!chip) return;
     var info = atCurrentLocation(draft);
-    if (!info || !info.current) return;
-    var place = atPlaceDisplayName(info.current.name, info.current.lat, info.current.lon);
-    var label = info.inTransit ? ('→ ' + place) : place;
+    var anchor = (info && info.lastArrival) || (info && info.start);
+    if (!info || !anchor) return;
+    var place = atPlaceDisplayName(anchor.name, anchor.lat, anchor.lon);
+    var label = info.complete
+      ? _atT('at.hero.currentLoc.finished', 'Finished at {name}', { name: String(place) })
+      : ((info.arrivedCount > 0) ? ('→ ' + place) : place);
     var txt = chip.querySelector('.trip-chip-txt');
     if (txt) txt.textContent = label;
     chip.hidden = false;
@@ -14626,7 +14664,17 @@ function atHydrateCurrentLoc(canvas, draft) {
     return;
   }
   var info = atCurrentLocation(draft);
-  if (!info || !info.current || info.complete) {
+  // A completed trip keeps the band: "Finished at X · n / n" is the answer to
+  // the question this band exists for, and hiding it made "where am I"
+  // disappear exactly when the trip stopped moving. No route geometry is the
+  // only honest reason to stand down.
+  if (!info || !info.waypoints || !info.waypoints.length) {
+    box.hidden = true;
+    atReleaseFooterHintSlot(canvas);
+    return;
+  }
+  var anchor = info.lastArrival || info.start || null;
+  if (!anchor) {
     box.hidden = true;
     atReleaseFooterHintSlot(canvas);
     return;
@@ -14634,22 +14682,21 @@ function atHydrateCurrentLoc(canvas, draft) {
   var nameEl = canvas.querySelector('[data-bind="at-hero-current-loc-name"]');
   var metaEl = canvas.querySelector('[data-bind="at-hero-current-loc-meta"]');
   var nextEl = canvas.querySelector('[data-bind="at-hero-current-loc-next"]');
-  var targetLabel = atPlaceDisplayName(info.current.name, info.current.lat, info.current.lon);
-  var hereLabel = info.inTransit ? (_atT('at.hero.currentLoc.headingTo', 'Heading to {name}', { name: String(targetLabel) })) : targetLabel;
-  if (nameEl) nameEl.textContent = hereLabel;
-  if (metaEl) metaEl.textContent = (info.current.index + 1) + '/' + info.total;
-  var wps = info.waypoints;
-  var nxt = (info.current.index + 1 < wps.length) ? wps[info.current.index + 1] : null;
-  if (nextEl) {
-    if (nxt && nxt.name) {
-      // Key must match the dict entry ('at.hero.currentLoc.next') — the bare
-      // 'hero.currentLoc.next' this used to pass missed the dict, so the
-      // Spanish line was unreachable and every locale read English.
-      var nextLabel = atPlaceDisplayName(nxt.name, nxt.lat, nxt.lon);
-      nextEl.textContent = _atT('at.hero.currentLoc.next', 'next: {name}', { name: String(nextLabel) });
-      nextEl.hidden = false;
-    } else { nextEl.hidden = true; nextEl.textContent = ''; }
+  var targetLabel = atPlaceDisplayName(anchor.name, anchor.lat, anchor.lon);
+  var hereLabel;
+  if (info.complete) {
+    hereLabel = _atT('at.hero.currentLoc.finished', 'Finished at {name}', { name: String(targetLabel) });
+  } else if (info.arrivedCount > 0) {
+    hereLabel = targetLabel;
+  } else {
+    hereLabel = _atT('at.hero.currentLoc.started', 'Started at {name}', { name: String(targetLabel) });
   }
+  if (nameEl) nameEl.textContent = hereLabel;
+  // The count is stops REACHED, not the index of the stop ahead.
+  if (metaEl) metaEl.textContent = (info.complete ? info.total : info.arrivedCount) + '/' + info.total;
+  // The next stop belongs to the card directly below (audit §3.6): one row
+  // repeating it here was the second answer this band must not give.
+  if (nextEl) { nextEl.hidden = true; nextEl.textContent = ''; }
   box.hidden = false;
   // Tap / Enter / Space → the PLACE's own detail dialog (user request
   // 2026-11: "tapping here should show a dialog with info about the location
@@ -14659,7 +14706,7 @@ function atHydrateCurrentLoc(canvas, draft) {
   if (box.getAttribute && box.getAttribute('data-wired-at-current-loc') === null) {
     if (box.setAttribute) box.setAttribute('data-wired-at-current-loc', '');
     var open = function () {
-      var here = info.current || {};
+      var here = anchor || {};
       atOpenPlaceDetails(String(here.name || ''), here.lat, here.lon);
     };
     if (typeof box.addEventListener === 'function') {
