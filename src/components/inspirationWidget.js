@@ -169,20 +169,27 @@
   }
 
   function _inspirationCheckHasGeoCoords() {
-    // Canonical write path: Component_LocationInput writes JSON to
-    // localStorage.user_location_coords. Any object with two in-range
-    // numeric fields (typeof number already excludes null) counts as
-    // "has geo".
     try {
-      const raw = localStorage.getItem('user_location_coords');
-      if (!raw || raw === 'null') return false;
-      const c = JSON.parse(raw);
-      if (!c || typeof c !== 'object') return false;
-      return typeof c.lat === 'number'
-        && typeof c.lon === 'number'
-        && Math.abs(c.lat) <= 90
-        && Math.abs(c.lon) <= 180;
-    } catch (_e) { return false; }
+      if (typeof window !== 'undefined' && window.globalLocationStore && typeof window.globalLocationStore.getHomeLocationFlat === 'function') {
+        const flat = window.globalLocationStore.getHomeLocationFlat();
+        if (flat && typeof flat.lat === 'number') {
+          const lon = (typeof flat.lon === 'number') ? flat.lon : (typeof flat.lng === 'number' ? flat.lng : null);
+          if (typeof lon === 'number' && Math.abs(flat.lat) <= 90 && Math.abs(lon) <= 180) return true;
+        }
+      }
+    } catch (_e) {}
+    try {
+      const keys = ['user_location_coords', 'td_home_location'];
+      for (let i = 0; i < keys.length; i++) {
+        const raw = localStorage.getItem(keys[i]);
+        if (!raw || raw === 'null') continue;
+        const c = JSON.parse(raw);
+        if (!c || typeof c !== 'object') continue;
+        const lon = (typeof c.lon === 'number') ? c.lon : (typeof c.lng === 'number' ? c.lng : null);
+        if (typeof c.lat === 'number' && typeof lon === 'number' && Math.abs(c.lat) <= 90 && Math.abs(lon) <= 180) return true;
+      }
+    } catch (_e) {}
+    return false;
   }
 
   // ─── Phase 42 PR-N: long-press category picker on the refresh button ──
@@ -879,9 +886,13 @@
       // made the widget time out to "Could not load inspiration right now."
       const moonCanGenerate = inspSettings.moon && (moonPhase <= 0.08 || moonPhase >= 0.92 || (moonPhase >= 0.45 && moonPhase <= 0.55) || (moonPhase >= 0.22 && moonPhase <= 0.28) || (moonPhase >= 0.72 && moonPhase <= 0.78));
       const getEmptyReason = function () {
-        if (!userCoords || !Number.isFinite(userCoords.lat) || !Number.isFinite(userCoords.lon)) return 'no-location';
-        if (inspSettings.discovery && uniqueDisc.length === 0) return 'discovery-empty';
-        if (inspSettings.favorites && uniqueSaved.length === 0) return 'favorites-empty';
+        const hasCoords = !!(userCoords && Number.isFinite(userCoords.lat) && Number.isFinite(userCoords.lon));
+        if (!hasCoords) {
+          // Generic activity ideas can be generated without a home/base.
+          if (!(inspSettings.activities || (inspSettings.moon && moonCanGenerate))) return 'no-location';
+        }
+        if (inspSettings.discovery && uniqueDisc.length === 0) return hasCoords ? 'discovery-empty' : 'sources-empty';
+        if (inspSettings.favorites && uniqueSaved.length === 0) return hasCoords ? 'favorites-empty' : 'sources-empty';
         if (inspSettings.celestial && astroEvents.length === 0) return 'celestial-empty';
         if (inspSettings.savedRoutes) {
           try {
@@ -1047,9 +1058,9 @@
         var canUseBasePlace = places.length > 0 || hasRealBasecamp || hasBaseCoords;
         const randPlace = places.length > 0
           ? places[Math.floor(Math.random() * places.length)]
-          : (canUseBasePlace
+          : (canUseBasePlace && hasBaseCoords && userLocName && userLocName !== 'Current Base' && userLocName !== 'null')
             ? { name: userLocName, distAway: 0 }
-            : { name: _inspT('dashboard.widget.inspiration.nearbyGeneric', 'your area'), distAway: 0, _genericArea: true });
+            : { name: _inspT('dashboard.widget.inspiration.nearbyGeneric', 'your area'), distAway: 0, _genericArea: true };
         const isMountain = !randPlace._genericArea && String(randPlace.name || '').toLowerCase().match(/peak|mount|sierra|cima|pico/);
 
         // Select activity based on mood or randomly, respecting visible activities
