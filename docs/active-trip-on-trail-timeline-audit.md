@@ -1,7 +1,7 @@
 # Active Trip On-Trail Timeline — Audit & Proposal
 
 **Status:** Design audit / proposal (no implementation in this doc)
-**Revised:** 2026-11-15 (revision 2 adds the Trip Route dashboard widget and the one-progress-projection prerequisite; see §10 for both revisions)
+**Revised:** 2026-11-15 (revision 4 adds the Active hero, break/pause mode and the map/current-location placement, and audits every surface for duplication; see §10 for all revisions)
 **Scope:** Trip Designer, Trip Dialer, Trip Route widget, Weather Timeline, Hydration & Nutrition, Active Trip on-trail surfaces
 **Goal:** Evaluate whether a unified "trip progress timeline" is useful and define widget responsibilities so timeline, route, pacing, check-ins, resupply, camps, meals/hydration, breaks, and ETA/sunset can work together without duplicating ownership.
 
@@ -15,7 +15,8 @@ Today the app has strong but **fragmented** on-trail surfaces:
 - **Weather Timeline widget** (`src/views/widgets/WeatherTimelineWidget.mjs`) is a **weather/event timeline** (hourly conditions, hazards, depart/camp/return windows, sun cues), not a trip-progress timeline.
 - **Trip Dialer** (`src/views/widgets/TripDialerWidget.mjs`, plus `trip-dialer-facts.mjs` and the shared on-trail card `src/components/TripDialerCompanionCard.mjs`) is an **adaptive readiness/suggestion** surface across idle/prep/active/wrap; it nudges actions and, on trail, states clock / progress / next stop / recommended pace, but it does not own route chronology.
 - **Hydration & Nutrition** surfaces track intake and planning; their logs are timestamped (`src/services/JournalService.mjs` → `appendIntake`) but are not presented on a single trip chronology.
-- **Active Trip view** (`src/views/ActiveTripView.mjs`) orchestrates state, deploy/start, stepper/layout, widgets, and progress semantics. It **reads** lifecycle state; it does not own it (see §2.2).
+- **Active Trip view** (`src/views/ActiveTripView.mjs`) orchestrates state, deploy/start, stepper/layout, widgets, and progress semantics. It **reads** lifecycle state; it does not own it (see §2.2). Its **hero footer** is a surface in its own right: it already prints a current-location band (derived from the first *unchecked* waypoint, plus the waypoint after it), the checks chip and the one CTA (§2.8).
+- **Break (pause)** is one store read across five surfaces — mission clock, roadmap strip, compact dialer, Trip Route widget — but the always-visible companion card does not show it at all, and two surfaces offer the control (§2.9).
 - **Trip lifecycle store** (`src/stores/tripLifecycle.mjs`, exposed to classic-pipeline code as the `TripLifecycle` bridge) is the ONE owner of the trip's locked/completed state and its two storage keys. `mission_deployed_at` is the deployment timestamp written by the deploy flow and read by the timer, the companion card, diagnostics and the Active Trip ticker.
 
 **Recommendation:** Yes, a unified on-trail timeline is a good idea — but it must be a **projection/composition surface**, not a new source of truth, and it must not be a new plugin in its first phase. The timeline reads canonical events/state from existing owners (route/check-ins/breaks/camp marks, intake logs, weather/sun windows, lifecycle stamps) and presents them chronologically with ETAs and context. **Trip Route** remains the operational route/check-in control, **Trip Dialer** remains the proactive advisor, and the timeline **presents**.
@@ -114,6 +115,27 @@ These are the right foundations. A unified timeline must **read** them and never
 1. **One writer per fact type** — check-in/break/resupply/camp in the waypoint store, intake in the intake/journal store, lifecycle in `tripLifecycle`, plan in the draft/route.
 2. **One classifier per presentation** — a stop's chips (camp / resupply / water / viewpoint) come from the existing shared classifier. A timeline that re-derives flags will eventually show "resupply" where the route tab shows "camp".
 
+### 2.8 Active hero and footer (`ActiveTripView.mjs`, `#at-hero-footer`)
+**Primary role:** chrome — which phase the trip is in, the one CTA, the pre-departure checks, safety copy, and (since 2026-09) a current-location band.
+
+**Responsibilities (observed):**
+- Phase/step chrome and the morphing CTA (`#at-deploy-btn`, then the confirm/log/finish CTAs), the checks chip and its inline list (warnings / meals & water / gear), and the hazard/advisory hint row.
+- `#at-hero-current-loc`: a tappable band naming `atCurrentLocation(draft).current` — the **check-in pointer, i.e. the first waypoint without a check-in** — with `index + 1 / total` and an optional `next: <waypoint after it>` span. It yields the slot to safety copy or an owed review, and hides when `info.complete`.
+- Row-2 chips read the same helper, so the band and the location chip cannot drift from each other.
+
+**Observed duplication (one screen, one trip):** the hero states the *next* stop and the stop after it, the companion card states the next stop with an ETA and a check-in, and the route tab states the next stop with an ETA. And the band's "current location" is not a location: it is where the user is *going*. When every stop is checked the band disappears, so "where am I" vanishes exactly when the answer is "finished" — which is how the card came to offer a check-in on a completed route (§3.4).
+
+**Should own:** phase, CTA, checks, safety copy, and ONE "where I am" line (last recorded arrival + `n / total`) that doubles as the door to the route panel.
+**Should not own:** the next stop or its ETA, progress/pace, sunset, or a pause control (§3.6, §3.7).
+
+### 2.9 Break (pause) state across surfaces
+`WaypointCheckins` owns the record (`activeTripBreak`, `toggleTripBreak`, `endTripBreak`, `loadBreaks`) and every surface reads that one seam. Presentation is not consolidated: the state is rendered by the mission clock (`TimerWidget`), the Active Trip roadmap strip (`ActiveTripFullWidget`), the compact dialer (`TripDialerWidget` — suggestion *and* toggle), and the Trip Route widget's break row (read *and* toggle). The companion card — the one card that is always visible on trail — shows nothing at all.
+
+`PaceEngine.checkInPace` divides distance by **elapsed** time (`last.timestamp - first.timestamp`), so a logged or open break inflates the denominator: every pause makes the trip read slower, with no way to tell why (§3.7).
+
+### 2.10 Two mini "Trip Dialer" renderers
+`TripDialerWidget` (dashboard compact) implements its own active state — "Live Waypoint Stepper": clock, next stop, check-in, break suggestion. `TripDialerCompanionCard` is what the briefing panel and the Active Trip column mount. They answer the same question with different markup and different rules: the card applies the one-progress rule and has no pause state; the stepper has a pause toggle and its own counting. Two renderers, one question (§6.5).
+
 ---
 
 ## 3. Key questions
@@ -184,6 +206,31 @@ All four read `WaypointCheckins`; no two agree. The causes are derivations, not 
 - `planned return == start` is a plan with no duration, not a return at the departure minute. State "planned return: not set" instead of printing the same timestamp twice (the companion card already refuses to invent unknown values).
 - Progress for a one-point round trip is 0% before departure, 50% after the outbound check-in, 100% after the return — never `0% / 1 of 1` with a check-in offered for a completed route.
 
+### 3.6 Where "where am I" and "where next" live
+
+Two questions, two fields, two homes. Today one helper answers both and the hero prints both, one row above a card that prints one of them again.
+
+| Question | Home | Source | Not here |
+|---|---|---|---|
+| Where am I right now? | Hero footer band | last recorded arrival + `n / total`; `Started at <origin>` before the first check-in; `Finished at <last> · n / n` after the return | the card (its next row looks forward); the dashboard widget (a dot on the preview map only) |
+| What is next, and when? | Companion card | projection's `next` + composed ETA | the hero — the `next:` span is removed, it repeats the card one row below |
+| What happened, in order? | Trail chronology | projection events | the hero |
+| Where is that on the ground? | Trip Route full panel | map centred on the last arrival, next leg emphasised | the card; the Conditions card |
+
+**Consequence for the source:** `atCurrentLocation`'s first-unchecked pointer *is* the next stop, so it cannot supply "where I am". The projection exposes both — `lastArrival` (last check-in, else the origin) and `next` — and the hero reads `lastArrival` only. Completion is a **state of the band**, not a reason to hide it; a finished trip says so in the place that always answered "where am I".
+
+**Anything else for the hero?** No. Phase, CTA, checks and safety copy are already its own; progress %, pace, ETA, sunset and the pause control all have an owner one row below or one tab away. The hero's job is to be true at a glance, not to be a second dashboard.
+
+### 3.7 What break (pause) mode changes
+
+- **One state, one writer.** `WaypointCheckins.activeTripBreak` is the only read; `toggleTripBreak` / `endTripBreak` the only writes. Surfaces render it and never keep a copy.
+- **Where the control lives:** the companion card (always visible) and the chronology's NOW row — the same rule as check-in, one action with several entry points, never two in one view. The dashboard widget's break row goes (§6.4); the compact dialer's suggestion goes when the two renderers merge (§6.5). The hero may state `On break · 22 min` in the hint row **only** when no safety copy or owed review owns that row.
+- **Pause freezes moving time, not progress.** A break does not complete a stop, does not move the pointer, and must not advance `%`.
+- **The ETA freezes at pause start** and is labelled `paused`; a countdown that keeps ticking while the walker sits still is a false claim. On resume it recomputes from moving time.
+- **Pace is labelled by its denominator.** `checkInPace` is elapsed-time today, so the card says "elapsed" until `PaceEngine` gains a moving-time variant (Phase C). Never subtract break minutes inside a widget.
+- **A check-in closes an open break** at the check-in timestamp (the walk resumed), one write per fact; an explicit **End break** remains for stopping without arriving anywhere.
+- **Long pauses state the cost once, not a nag:** if the frozen ETA plus the pause crosses the daylight buffer, the card's advisory line says so, and nothing blocks or re-confirms.
+
 ---
 
 ## 4. Proposed unified "Trail Timeline" (concept)
@@ -211,7 +258,7 @@ A chronological feed for the active trip (optionally previewable pre-deploy), co
 - Announce at most meaningful changes (`aria-live="polite"` on the "next" line), never every clock tick.
 - Escape every user-sourced label (place names, notes) at the output boundary.
 
-### 4.1 Worked example — one trip, four surfaces
+### 4.1 Worked example — one trip, every surface
 
 One trip, used consistently below: **Sierra Loop** (hike), 18.4 km, +780 m / −780 m, four stops plus the return role. Planned departure 07:30, planned return 15:10, deployed 07:44, sunset 19:42. Checked in at the trailhead 07:44 and at Fuente del Prado 08:58; 500 ml water logged 09:05; a 7-minute break 08:58–09:05. Collado Alto is still ahead.
 
@@ -270,7 +317,7 @@ Open  [ Trail chronology ]  [ Conditions ]
 
 Readiness pillars, the departure gate and the blocker-repair flow are pre-trip only; on trail the panel is the operator: next stop, check-in, marks, log actions, advisories.
 
-#### D. Trip Dialer — mini widget, on trail (the same component as the Active Trip briefing card)
+#### D. Trip Dialer — compact dashboard widget, on trail (today a separate renderer; §6.5 merges it)
 
 ```
 [🧭] Trip Dialer                              [⛶] [▾]
@@ -280,6 +327,53 @@ Next Collado Alto · ETA 10:30                [Check in]
 Pace  4.1 km/h actual · 4.4 plan
 All stops →
 ```
+
+#### E. Active hero footer — one "where I am" line
+
+```
+┌ hero footer (on trail) ──────────────────────────────────────────┐
+│ 📍 At Fuente del Prado · 2 / 4                            ›       │
+│                                  [ LOG MY TRIP IN JOURNAL ]      │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+No `next:` span, no progress, no pace: the card directly below answers those. Before the first check-in the same band reads `Started at Trailhead · 0 / 4`; on a finished trip `Finished at Trailhead · 4 / 4` instead of hiding.
+
+#### F. Trip Route full panel — the ONE interactive map
+
+```
+TRIP ROUTE — Sierra Loop                            [×] [⛶]
+┌───────────────────── map ─────────────────────────────┐
+│  ● Trailhead ── ● Fuente ── ◉ you ── ○ Collado Alto … │
+└───────────────────────────────────────────────────────┘
+◉ Fuente del Prado   💧 Water source      Arrived 08:58
+2 / 4 stops · 6.2 / 18.4 km · next Collado Alto (5.7 km)
+[ Check in at Collado Alto ]    ⛺ camp    🛒 resupply
+```
+
+Centred on the last arrival, next leg emphasised. This is the only surface that pans, zooms or edits; the dashboard widget keeps a static preview of the same map (§6.6).
+
+#### G. The same card, paused
+
+```
+[🧭] Trip Dialer                              [⛶] [▾]
+⏱ 01:40 · paused 17 min                     Back by 15:10
+6.2 / 18.4 km · 34%                 ▓▓▓▓░░░░░░
+On break since 09:05 · 17 min            [End break]
+Next Collado Alto · ETA 10:30 (paused)
+All stops →
+```
+
+and the chronology's NOW row in the same moment:
+
+```
+─────────────── NOW 09:22 · PAUSED ───────
+09:05  Break started · 17 min so far
+       [ End break ]
+NEXT   Collado Alto · 5.7 km · ETA 10:30 (frozen)
+```
+
+Progress stays at 34%; the clock keeps running; the ETA does not.
 
 #### Why the chronology is a tab and not a fourth card
 
@@ -298,6 +392,9 @@ The briefing column's single status surface is the mini Trip Dialer card. A chro
 | Intake events | intake service | chronology row; full-panel log action |
 | Sunset / buffer | weather/sun data → projection | chronology; full panel |
 | Planned return | draft schedule | mini ("Back by"), chronology, dashboard widget |
+| Current location | last check-in + projection | hero band; full-panel map pin |
+| Pause state + control | break store (one writer) | card; chronology NOW row; hero hint **only** when the row is free |
+| Map | route geometry + Leaflet helpers | Trip Route full panel (interactive); dashboard widget (static preview) |
 
 **Tab exclusivity is the duplication guard:** Briefing (mini card) and Trail (chronology) are never visible together, and the dashboard widget is a different context. Within one view, each fact appears exactly once.
 
@@ -310,14 +407,16 @@ The briefing column's single status surface is the mini Trip Dialer card. A chro
 | **Trip Designer** | Draft, route plan, waypoints, schedule inputs | Weather/route helpers | No live timeline; provides planned baseline |
 | **Trip lifecycle store** (`src/stores/tripLifecycle.mjs`) | Locked/completed state + its two keys; transition vocabulary | — | The ONE owner of "trip started / finished" state |
 | **Deploy flow** | `mission_deployed_at`, `mission_completed_at` stamps | Draft | Provides the start/finish timestamps (consolidation gap, §2.2) |
-| **Active Trip view** | Orchestration, step layout, widget mounting, "now" for its own cards | `TripLifecycle`, `mission_deployed_at`, all stores | Hosts the Phase A timeline card; passes state in |
+| **Active Trip view** | Orchestration, step layout, widget mounting, "now" for its own cards | `TripLifecycle`, `mission_deployed_at`, all stores | Hosts the Trail-tab chronology; passes state in |
+| **Active hero + footer** | Phase, CTA, pre-departure checks, safety copy, and ONE "where I am" line (last arrival + `n / total`) as a door | `lastArrival` from the projection, checks predicates | **Orientation only** — no next stop, ETA, progress or pause control (§3.6) |
 | **Trip Route full panel** (`TripRouteFullWidget`) | Route rendering, check-in/break/camp/resupply actions, stop chips via the shared classifier | `WaypointCheckins`, route helpers, `TrailProgress` | **Operational surface**; states progress, never invents it |
 | **Trip Route dashboard widget** (`TripRouteWidget`) | Map + route stats + one progress line + door (read-only) | `TrailProgress`, route stats | A **summary**, not a second operator (§6.4) |
 | **Progress projection** (Phase 0) | Completion, current stop, `%`, distance-known, next action | Check-ins, breaks, route stats | **The only source of progress** for every surface above |
 | **Weather Timeline widget** | Weather/hazard/sun event timeline | Weather/day-plan data | **Environmental timeline**; feeds sunset/hazard windows |
 | **Trip Dialer** | Suggestions, readiness nudges, action dispatch | Facts/services from all domains | **Advisor layer** on timeline insight, not the log |
+| **Compact dialer card** (dashboard `TripDialerWidget` active state + `TripDialerCompanionCard`) | ONE renderer for clock / progress / next / check-in / pace / pause, hosted by both contexts (§6.5) | Projection, break store | States the "now" answer once per view |
 | **Hydration & Nutrition** | Intake/meal plans and logs | Journal/intake services | **Event source** for meal/hydration entries |
-| **Trail Timeline (Phase A card + full view; plugin only in Phase D)** | Presentation model + view state (filters, collapsed groups) | Lifecycle stamps, check-ins/breaks/marks, intake events, weather/sun, `PaceEngine` ETAs | **Unified chronology UI** — composes, never persists domain facts |
+| **Trail Timeline (Phase A tab + full view; plugin only in Phase D)** | Presentation model + view state (filters, collapsed groups) | Lifecycle stamps, check-ins/breaks/marks, intake events, weather/sun, `PaceEngine` ETAs | **Unified chronology UI** — composes, never persists domain facts |
 
 **Key rules:** one writer per fact type; one classifier per presentation; one owner for composed ETA (`PaceEngine` math + the timeline projection). Timeline aggregates read-only projections.
 
@@ -349,11 +448,26 @@ The widget is worth keeping — the map is the only place a dashboard reader see
 | Stats grid (distance / ascent / descent / duration) | When measured | One honest "not measured" state instead of `0,0 km` plus three `--` cells. |
 | Timing line | Yes | "planned return: not set" when it equals the start by construction (§3.5). |
 | `tr-here` completion line | No | Completion is stated once, by the card/chronology, from the projection. |
-| Break row + button | No | Breaks stay an action of the operational surface (full panel / route pane); the chronology states the result. |
+| Break row + button | No | The card and the chronology NOW row own the control (§3.7); a read-only widget neither states nor toggles a pause. |
 | Waypoint pills | Read-only, or no | They duplicate the chronology and currently list the synthetic return. |
 | Check-in / mark controls | Never | The dashboard widget is read-only plus a door. One operator per context. |
 
 **One operator per context:** the Active Trip route pane operates on trail; the Trip Route full panel operates from the dashboard; the dashboard widget never mutates. That is the simplification that makes the timeline safe to add — otherwise a reader can complete the trip in three places and see three different answers.
+
+### 6.5 Two compact renderers, one card
+
+`TripDialerWidget`'s active state and `TripDialerCompanionCard` are two implementations of one question. Keeping both means every decision in this doc has to be made twice, and they have already diverged: the card applies the one-progress rule and has no pause state; the stepper has a pause toggle, its own counting and its own next-stop markup.
+
+**Verdict: one renderer, two hosts.** The dashboard slot and the Active Trip briefing column mount the same card component; `TripDialerWidget` keeps idle/prep/wrap and the suggestion engine. If a phased compromise is needed, the stepper's duplicate clock/next/break block goes first and the card is mounted in its place — a door is better than a second opinion.
+
+### 6.6 Where the route map and the current location live
+
+- **One interactive map:** the Trip Route full panel (`TripRouteFullWidget`) — centred on the last arrival, next leg emphasised; the only surface that pans, zooms or edits.
+- **One static preview:** the dashboard Trip Route widget's mini map (route shape + a current-location dot, click to open the panel).
+- **Not on the companion card.** An always-visible map competes with the card's one job (what now) and drags Leaflet into a card that must stay cheap to re-render.
+- **Not in the Conditions card.** Weather surfaces explain conditions; they do not own geometry.
+- **The hero band is the door, not a map.** Tapping `At Fuente del Prado` opens the place details and the route panel at that stop; it never embeds a second map.
+- **At completion** the pin stays on the last stop with a `Finished` state; no "route complete" banner anywhere except the card/chronology completion row (§6.4).
 
 ---
 
@@ -373,12 +487,17 @@ The widget is worth keeping — the map is the only place a dashboard reader see
 12. **Progress projection before timeline (Phase 0):** build `TrailProgress` and migrate the three current readers (dashboard widget sub/stats/here line, companion card, Active Trip route pane) onto it. Without this the timeline is a fourth opinion (§3.4). Tests: the fixtures in §3.4 plus one assertion that a completed route never offers a check-in.
 13. **Round-trip roles (§3.5):** counts and chronology must exclude the synthetic return waypoint; `planned return` must not echo the start by construction. This is a plan-model change and a prerequisite for an honest chronology.
 14. **No fourth status card (§4.1, §6.1):** the chronology is the Trail tab, not another briefing card. Tab exclusivity is the guard; adding a card beside the mini Trip Dialer re-creates §3.4's two-answers problem.
+15. **Hero current-location source (§3.6):** the band must read `lastArrival`, not the first-unchecked pointer, and keep a completed state instead of hiding. Until then the hero cannot be trusted as the answer to "where am I" and the card is the only honest one.
+16. **Break consolidation (§3.7):** remove the Trip Route widget's break row and the compact dialer's break suggestion; render the state from `activeTripBreak` in the card and chronology and offer the control there. Two writers already share one store — the duplication is in presentation, which is cheaper to fix.
+17. **Paused ETA and moving time (§3.7):** the projection needs `pausedSince` / `breakMinutes` / `movingMinutes`; `PaceEngine` needs the moving-time variant. Until then every pace number is elapsed-time and must say so.
+18. **One compact renderer (§6.5):** merging the stepper onto the companion card is a refactor, not a redesign — do it before the card grows a pause state, or the pause gets implemented twice.
+19. **Map ownership (§6.6):** one interactive map (route full panel), one preview (dashboard widget), no map in the card or the Conditions card. The hero band opens the panel; it does not embed a map.
 
 ---
 
 ## 8. Suggested phased rollout
 
-0. **Phase 0 — One progress truth (no new UI).** Build the projection (§3.4) and switch the existing readers onto it: the dashboard Trip Route widget's sub/stats/completion line, the companion card, and the Active Trip route pane. Fix the unknown-distance and round-trip semantics (§3.5) and remove the widget's duplicate controls (§6.4). Gate: a fixture where all three surfaces state the same progress, and a completed route offers no check-in.
+0. **Phase 0 — One progress truth (no new UI).** Build the projection (§3.4) and switch the existing readers onto it: the dashboard Trip Route widget's sub/stats/completion line, the companion card, the Active Trip route pane and the hero band's `lastArrival` (§3.6). Fix the unknown-distance and round-trip semantics (§3.5), remove the widget's duplicate controls (§6.4) and its break row (§3.7), and merge the two compact renderers (§6.5) so the card is the only "now" surface. Items 1–2 are the gate; the rest is dedupe and can land in any order. Gate: a fixture where all four surfaces state the same progress, a completed route offers no check-in, and no surface toggles a pause except the card/chronology.
 1. **Phase A — Read-only unified timeline (MVP).** One pure projection (`src/services/TrailTimeline.mjs`) + the Active Trip Trail tab (replacing the route tab's current content) + a full view. Composes planned schedule, lifecycle start stamp, check-ins/breaks/marks, intake, basic ETA, sunset marker (§4.1 shows the result). No new storage, no new plugin id, no fourth card.
 2. **Phase B — Start accuracy.** Consolidate `mission_deployed_at` behind the lifecycle store/helper; keep the origin check-in **explicit** (no auto-check-in). Add the "not departed yet" affordance only as a UI correction, never a second record kind.
 3. **Phase C — Domain event integration.** Timestamped intake/meal events on the chronology; actual-vs-planned pace labelled by source; break-aware moving time in `PaceEngine`; Trip Dialer insights tied to timeline state.
@@ -391,8 +510,10 @@ The widget is worth keeping — the map is the only place a dashboard reader see
 - **Good idea:** a unified on-trail timeline materially improves situational awareness.
 - **Correct architecture:** **Timeline (view) presents**, **WaypointCheckins + Trip Route operate route progress and marks**, **Hydration/Nutrition log intake**, **Weather Timeline explains conditions**, **Trip Dialer advises**, **tripLifecycle + deploy stamps own start/finish**, **PaceEngine owns pace/ETA math**.
 - **Start:** the deploy stamp is the anchor. No automatic origin check-in — a check-in means "I am here", and the record cannot yet say otherwise.
+- **Orientation:** the hero states where you *are* (last arrival, `n / total`); the card states what is *next*. The hero's `next:` line and the widget's break row are the two things that make one trip read three ways.
+- **Pause:** a break is a state with one writer and one control. It pauses moving time, not progress; the ETA freezes and says so, and the pace label says which denominator it used.
 - **Pace:** relevant when labelled (planned from `PaceEngine`, actual from `paceSummary` with ≥2 located check-ins), break-aware once `PaceEngine` supports it, sunset-aware always.
-- **Ship small:** Phase A is a card + full view composed from reads. A plugin is a later decision with a price.
+- **Ship small:** Phase A is the Trail tab + a full view composed from reads. A plugin is a later decision with a price.
 
 ---
 
@@ -422,3 +543,13 @@ Folded the dashboard widget into the design after reviewing it beside the Active
 Added §4.1: one trip rendered on all four surfaces (Trail chronology, simplified Trip Route widget, Trip Dialer full panel on trail, Trip Dialer mini widget on trail), plus the "what states what" table and the tab-exclusivity rule.
 
 Writing the examples forced one correction: the chronology is **not** a new briefing-column card. The column already holds the mini Trip Dialer, and a second card beside it would undo the merge that removed the duplicate status band. The chronology therefore replaces the Route tab's current content and is relabelled "Trail"; Phase A and §6.1 now say so, and §7.14 makes it a rule.
+
+### Revision 4 (2026-11-15) — the hero, pause mode, and a surface-by-surface audit
+
+Audited the Active hero footer against the surfaces already covered, and extended the design to break mode and map placement:
+
+1. **The hero already states the next stop — twice (§2.8, §3.6).** `#at-hero-current-loc` is fed by `atCurrentLocation`, which resolves the *first unchecked* waypoint, so the band's "current location" is really "where you are going", and its `next:` span names the stop after it. One row above the card that states next + ETA + check-in. Verdict: hero owns **where you are** (last arrival + `n / total`), the card owns **what is next**; the `next:` span goes, and a finished trip keeps the band in a `Finished` state instead of hiding it.
+2. **Break mode had no owner (§2.9, §3.7).** Five surfaces read the break store, two of them offer the toggle, and the one always-visible card shows nothing. Breaks now render on the card and the chronology NOW row, pause moving time rather than progress, freeze the ETA, close on check-in, and carry a labelled denominator (elapsed until Phase C).
+3. **Two compact dialer renderers (§2.10, §6.5).** `TripDialerWidget`'s active state and the companion card answer one question in two implementations that have already drifted (pause, progress rules, markup). Verdict: one renderer, two hosts.
+4. **Map and current location (§6.6).** One interactive map (Trip Route full panel), one static preview (dashboard widget), a pin at the last arrival, and no map on the card or the Conditions card. The hero band is the door.
+5. **Phase 0 widened (§8).** The projection now migrates the hero band and removes the widget's break row, and the compact renderers merge in the same phase — dedupe before the card grows a pause state that would otherwise be built twice.
