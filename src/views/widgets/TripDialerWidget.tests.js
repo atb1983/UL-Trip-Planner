@@ -429,6 +429,10 @@ async function runTests() {
       // The intake log's one writer/reader: the water card promises a log, so
       // it writes the journal's events rather than a counter of its own.
       '/js/services/JournalService.mjs',
+      // The on-trail card's ONE renderer (audit §6.5): the dashboard mounts the
+      // same card the Active Trip column does instead of keeping a second
+      // implementation of clock/progress/next/pause.
+      '/js/components/TripDialerCompanionCard.mjs',
     ];
     const imports = [...mjsSrc.matchAll(/^\s*import\s+\{([^}]*)\}\s+from\s+'([^']+)'/gm)];
     t.assert(imports.length > 0 && imports.length <= ALLOWED_IMPORTS.length,
@@ -7084,6 +7088,56 @@ await tester.group('the trip-shape answer is read from ONE owner, not restated',
     t.assert(foodEntries.length === 1 && typeof foodEntries[0].label === 'string',
       'Log a snack appends a food event with a label and no invented calories');
     global.window = prevWindow;
+  });
+
+  // One renderer, two hosts (on-trail audit §6.5): when the companion card is
+  // loaded, the dashboard's on-trail body IS that card. The stepper is the
+  // fallback for a host that never loaded it, not a second answer.
+  await tester.group('the on-trail body is the companion card when it is loaded', (t) => {
+    const lsMock = {
+      _store: { mission_deployed_at: new Date().toISOString() },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict(), localStorage: lsMock } });
+    sb.sandbox.window.isMissionLocked = true;
+    let asked = 0;
+    let askedPhase = null;
+    sb.sandbox.collectCompanionParams = function () { return { phase: 'active' }; };
+    sb.sandbox.renderCompanionCardHtml = function (params, phase) {
+      asked++;
+      askedPhase = phase;
+      return '<div class="cc-host-card">COMPANION CARD BODY</div>';
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot('slot-trip-dialer-at');
+    sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
+
+    t.assert(asked === 1, 'the card renderer is asked once (got ' + asked + ')');
+    t.assert(askedPhase === 'active', 'it is asked for the active phase (got ' + askedPhase + ')');
+    t.assert(slot._innerHTML.indexOf('cc-host-card') !== -1,
+      'the on-trail body is the companion card markup');
+    t.assert(slot._innerHTML.indexOf('tp-companion-host') !== -1,
+      'and it is mounted in the one host the widget reserves for it');
+    // The class NAMES also appear in the inline <style> block, so the assertion
+    // has to name the MARKUP: a rule left in the stylesheet is not a rendered
+    // stepper.
+    t.assert(slot._innerHTML.indexOf('class="tp-metrics tp-live-metrics"') === -1,
+      'the stepper metrics element is gone when the card renders');
+    t.assert(slot._innerHTML.indexOf('class="atf-status-bar"') === -1,
+      'and the stepper progress bar is not restated beside the card');
+
+    // A card that renders nothing is not a renderer: the stepper must survive
+    // rather than leaving the on-trail body blank.
+    const empty = buildSandbox({ overrides: { i18nDict: minimalI18nDict(), localStorage: lsMock } });
+    empty.sandbox.window.isMissionLocked = true;
+    empty.sandbox.renderCompanionCardHtml = function () { return ''; };
+    vm.runInContext(stripEsm(mjsSrc), empty.sandbox);
+    const slot2 = buildMockSlot('slot-trip-dialer-at');
+    empty.sandbox.window.mountTripDialerWidget(slot2, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
+    t.assert(slot2._innerHTML.indexOf('class="tp-metrics tp-live-metrics"') !== -1,
+      'an empty card falls back to the stepper instead of a blank body');
   });
 
   return tester.report();

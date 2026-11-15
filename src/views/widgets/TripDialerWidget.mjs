@@ -69,6 +69,7 @@ import { mealPlanBrief } from '/js/services/MealPlanBrief.mjs';
 // The intake log's ONE writer and its read seam. The water card promises a log,
 // so it must read the same events the journal owns — not a second counter.
 import { appendIntake, readIntake } from '/js/services/JournalService.mjs';
+import { renderCompanionCardHtml, collectCompanionParams } from '/js/components/TripDialerCompanionCard.mjs';
 
 // ── Scoped Design-Token CSS (.tp-*) ──────────────────────────────────────────
 var TP_CSS = ''
@@ -5409,6 +5410,29 @@ function mountTripDialerWidget(slotEl, props) {
       + resupplyRowHtml
       + breakBarHtml
       + '</div>';
+    // ONE renderer, two hosts (on-trail audit §6.5): the dashboard's on-trail
+    // body is the companion card itself when that module is present, so the
+    // clock/progress/next/pause answer exists once. The stepper above stays as
+    // the fallback for a context that never loaded the card (the widget can be
+    // mounted standalone); it is not a second answer when the card is here.
+    if (typeof renderCompanionCardHtml === 'function') {
+      try {
+        var _ccParams = (typeof collectCompanionParams === 'function')
+          ? collectCompanionParams({
+              draft: draft,
+              phase: 'active',
+              surface: 'dashboard',
+              env: { isPluginEnabled: function (k) { try { return !!isPluginEnabled(k); } catch (_) { return true; } } }
+            })
+          : {};
+        var _ccHtml = renderCompanionCardHtml(_ccParams || {}, 'active');
+        // A card that returns nothing is NOT a renderer — fall back rather than
+        // blanking the on-trail body.
+        if (typeof _ccHtml === 'string' && _ccHtml.length > 40) {
+          trackerHtml = '<div class="tp-companion-host">' + _ccHtml + '</div>';
+        }
+      } catch (_) { /* keep the stepper */ }
+    }
   } else { // wrap
     var stats = readTripStats(draft);
     trackerHtml = '<div class="tp-tracker-box">'
