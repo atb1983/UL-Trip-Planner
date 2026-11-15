@@ -280,11 +280,11 @@ function mkSlot() {
 // absent. Both states must fall back to "Trip History" so every surface
 // (gallery, empty state, populated timeline) reads identically.
 {
-  const popHeader = /header\('📜', 'Trip History', meta/.test(MODULE);
-  const emptyHeader = /header\('📜', 'Trip History', '0 trips'/.test(MODULE);
+  const popHeader = /BaseWidget\.header\([\s\S]*?, 'Trip History', meta/.test(MODULE);
+  const emptyHeader = /BaseWidget\.header\([\s\S]*?, 'Trip History', '0 trips'/.test(MODULE);
   assert.ok(popHeader && emptyHeader,
     'populated + empty headers both fall back to "Trip History" (populated: ' + popHeader + ', empty: ' + emptyHeader + ')');
-  assert.ok(!/header\('📜', 'Trip Timeline'/.test(MODULE),
+  assert.ok(!/BaseWidget\.header\([\s\S]*?, 'Trip Timeline'/.test(MODULE),
     "populated header no longer falls back to 'Trip Timeline'");
 }
 
