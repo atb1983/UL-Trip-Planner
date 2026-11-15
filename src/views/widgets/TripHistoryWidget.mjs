@@ -53,7 +53,7 @@ function _thwTripKm(rec, fallback) {
   // ─── Templates ────────────────────────────────────────────────────────
   var EMPTY_TEMPLATE = (
 function () {
-    var h = window.BaseWidget.header('📜', 'Trip History', '0 trips', { titleId: 'trip-history-widget-title', i18nKey: 'widget.title.tripHistory' });
+    var h = window.BaseWidget.header('<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>', 'Trip History', '0 trips', { titleId: 'trip-history-widget-title', i18nKey: 'widget.title.tripHistory' });
     return window.BaseWidget.container(
       h +
       '<div class="widget-mini-preview">'+
@@ -61,7 +61,7 @@ function () {
         '<span data-i18n="widget.trip.noTrips" style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);">No trips yet</span>'+
       '</div>'+
       '<div style="text-align:center;padding:12px 6px 6px;">'+
-        '<div style="font-size:32px;margin-bottom:8px;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.5));">🧭</div>'+
+        '<div style="margin-bottom:8px;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.5));color:var(--accent,#06b6d4);" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="m16.2 7.8-2.6 6-6 2.6 2.6-6z"></path></svg></div>'+
         '<div style="font-family:\'Sora\',sans-serif;font-weight:800;font-size:14px;margin-bottom:4px;color:var(--text-primary,#f8fafc);" data-i18n="dashboard.widget.tripHistory.empty">No trips yet</div>'+
         '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin-bottom:12px;" data-i18n="dashboard.widget.tripHistory.emptyDesc">Your adventures will appear here as a timeline.</div>'+
         '<button id="trip-history-empty-cta" type="button" class="ul-cta ul-cta--primary" data-i18n="dashboard.widget.tripHistory.cta" style="font-weight:800;font-size:11.5px;padding:8px 16px;">🚀 Plan a Trip →</button>'+
@@ -78,7 +78,7 @@ function () {
     // disagreed with the widget gallery's 'Trip History' entry. The i18n
     // key already resolves to 'Trip History' at runtime; this only fixes
     // the no-dict fallback (early boot / tests).
-    var h = window.BaseWidget.header('📜', 'Trip History', meta, { titleId: 'trip-history-widget-title', i18nKey: 'widget.title.tripHistory' });
+    var h = window.BaseWidget.header('<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>', 'Trip History', meta, { titleId: 'trip-history-widget-title', i18nKey: 'widget.title.tripHistory' });
     return window.BaseWidget.container(
       // The collapsed row is the canonical .widget-mini-preview: its box (30px
       // of the 84px card) is owned by src/styles/styles/_widgets.css, so this
