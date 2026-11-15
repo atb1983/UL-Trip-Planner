@@ -347,7 +347,7 @@ function _buildBodyHtml() {
   var headerHtml = ''
     + '<div class="notif-feed-header">'
     +   '<div class="notif-feed-title">'
-    +     '<span aria-hidden="true">🔔</span>'
+    +     '<span aria-hidden="true" class="notif-feed-title-ico"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 7h18s-3 0-3-7"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg></span>'
     +     '<span>' + _nfEscHtml(_nfT('notif.feed.title', 'Notifications')) + '</span>'
     +     (unread > 0 ? '<span class="notif-feed-count">' + _nfEscHtml(_nfT('notif.feed.unreadBadge', unread + ' unread', { n: unread })) + '</span>' : '')
     +   '</div>'
@@ -388,7 +388,7 @@ function _buildBodyHtml() {
     if (upcoming.length === 0) {
       bodyHtml = ''
         + '<div class="notif-feed-empty">'
-        +   '<span class="notif-feed-empty-icon" aria-hidden="true">🔔</span>'
+        +   '<span class="notif-feed-empty-icon" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 7h18s-3 0-3-7"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg></span>'
         +   '<div class="notif-feed-empty-title">' + _nfEscHtml(_nfT('notif.feed.emptyTitle', 'All caught up')) + '</div>'
         +   '<div class="notif-feed-empty-sub">' + _nfEscHtml(_nfT('notif.feed.emptyBody', 'Weather alerts, celestial events, and trip reminders land here.')) + '</div>'
         + '</div>';
