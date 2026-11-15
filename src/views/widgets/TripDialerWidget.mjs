@@ -4387,16 +4387,25 @@ function mountTripDialerWidget(slotEl, props) {
     // behind_pace (audit 2026-09 D9): a real on-trail schedule problem, ranked
     // above packing/logistics but below the physical hazards. Needs two located
     // check-ins, so a trip with no GPS check-ins renders nothing.
+    // If pace is not set/calculated or trip distance is 0, do not show it.
     if (!isSuggestionDismissed('behind_pace')) {
       var trailPace = readTrailPace(draft);
+      var _paceDist = Number(draft && (draft.distance != null ? draft.distance
+        : (draft.routeDistance != null ? draft.routeDistance
+        : (draft.distanceKm != null ? draft.distanceKm
+        : (draft.route && draft.route.distance)))));
+      var _paceKph = trailPace && Number(trailPace.realKph);
+      var _paceSet = isFinite(_paceKph) && _paceKph > 0;
       if (trailPace && typeof trailPace.minutesAhead === 'number' &&
-          trailPace.minutesAhead <= -PACE_BEHIND_MINUTES) {
+          trailPace.minutesAhead <= -PACE_BEHIND_MINUTES &&
+          _paceSet && !(isFinite(_paceDist) && _paceDist <= 0)) {
+        var _paceTxt = (Math.round(_paceKph * 10) / 10).toFixed(1).replace(/\.0$/, '');
         sugs.push({
           cls: 'tp-sug-warn', icon: _tpI('svgClock', '🐢'), id: 'tp-sug-pace',
           title: _t(locale, 'dashboard.widget.tripDialer.titleBehindPace', 'Behind the Plan'),
           html: _t(locale, 'dashboard.widget.tripDialer.sugBehindPace',
-            '{min} min behind the planned pace — consider a shorter day or an earlier camp.',
-            { min: Math.abs(trailPace.minutesAhead) }),
+            'Pace {pace} km/h · {min} min behind the planned pace — consider a shorter day or an earlier camp.',
+            { pace: _paceTxt, min: Math.abs(trailPace.minutesAhead) }),
           actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actReviewRoute', 'Review Route'), actionId: 'tp-act-behind-pace',
           dismissId: 'tp-dsm-behind-pace', rule: 'behind_pace'
         });
