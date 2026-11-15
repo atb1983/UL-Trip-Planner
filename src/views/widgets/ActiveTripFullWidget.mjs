@@ -35,6 +35,7 @@ import { buildSafetyCard } from '/js/services/SafetyCard.mjs';
 // percent, the pointer and the terminal state come from the projection — this
 // pane formats them and never counts its own list.
 import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
+import { buildTrailTimeline } from '/js/services/TrailTimeline.mjs';
 import { openTrailHelpSheet } from '/js/components/TrailHelpSheet.mjs';
 
 // ── Shared Helpers ─────────────────────────────────────────────────────────
@@ -5241,7 +5242,90 @@ function mountActiveTripFull(slotEl, props) {
                 _planRows +
               '</div>';
               var _elevTotalsLine = ((_rtGain != null || _rtLoss != null) ? '<div class="atf-rt-elev">' + _esc(_t('widget.activeTrip.route.elevTotals', '↗ {gain} gain · ↘ {loss} loss', { gain: _fmtElev(_rtGain || 0), loss: _fmtElev(_rtLoss || 0) })) + '</div>' : '');
-              return (_companionOwnsProgress ? _elevTotalsLine : _progressCardHtml + _elevTotalsLine) + _nextCard;
+              // Trail chronology — the Trail tab's own content (§4.1 of the
+              // on-trail audit): what happened, in order, composed from the
+              // stores that own the facts. It states no progress and answers no
+              // "where am I" of its own: the projection supplies next/complete,
+              // so the list cannot disagree with the bar above it.
+              var _trailHtml = '';
+              try {
+                var _tlWC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+                var _tlStore = (typeof window !== 'undefined') ? window.localStorage : null;
+                var _tlCheckins = (_tlWC && typeof _tlWC.loadCheckins === 'function' && _tlStore)
+                  ? (_tlWC.loadCheckins(_tlStore, _routeKey) || []) : [];
+                var _tlBreaks = (_tlWC && typeof _tlWC.loadBreaks === 'function' && _tlStore)
+                  ? (_tlWC.loadBreaks(_tlStore, _routeKey) || []) : [];
+                var _tlNextWp = (_currentWpIdx >= 0 && _currentWpIdx < _totalWps) ? routeWps[_currentWpIdx] : null;
+                var _tlNextId = '';
+                try {
+                  _tlNextId = (_tlNextWp && _tlWC && typeof _tlWC.waypointId === 'function')
+                    ? String(_tlWC.waypointId(_tlNextWp, _currentWpIdx)) : ('wp-' + _currentWpIdx);
+                } catch (_) { _tlNextId = 'wp-' + _currentWpIdx; }
+                var _tl = buildTrailTimeline({
+                  waypoints: routeWps,
+                  checkins: _tlCheckins,
+                  breaks: _tlBreaks,
+                  progress: {
+                    next: _tlNextWp ? { id: _tlNextId, name: _tlNextWp.name, role: 'stop', index: _currentWpIdx } : null,
+                    complete: _rtPct >= 100 && !_isRound
+                  }
+                });
+                var _tlRows = '';
+                var _tlClock = function (ms) {
+                  try { return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+                  catch (_) { return ''; }
+                };
+                for (var _ti = 0; _ti < _tl.past.length; _ti++) {
+                  var _tr = _tl.past[_ti];
+                  var _trIco = _tr.kind === 'break' ? '☕' : (_tr.kind === 'camp-in' ? '⛺' : (_tr.kind === 'camp-out' ? '🌅' : '📍'));
+                  var _trLbl;
+                  if (_tr.kind === 'break') {
+                    _trLbl = _tr.minutes != null
+                      ? _t('at.trail.break', 'Break · {n} min', { n: _tr.minutes })
+                      : _t('at.trail.breakOpen', 'On break');
+                  } else if (_tr.kind === 'camp-in') {
+                    _trLbl = _t('at.trail.campIn', 'Camped at {name}', { name: _tr.name || '' });
+                  } else if (_tr.kind === 'camp-out') {
+                    _trLbl = _t('at.trail.campOut', 'Broke camp');
+                  } else {
+                    _trLbl = _t('at.trail.arrived', 'Arrived {name}', { name: _tr.name || '' });
+                  }
+                  _tlRows += '<div class="atf-tl-row">' +
+                    '<div class="atf-tl-rail"><div class="atf-tl-dot atf-tl-dot--done"></div>' +
+                      ((_ti < _tl.past.length - 1 || _tl.next) ? '<div class="atf-tl-line atf-tl-line--done"></div>' : '') +
+                    '</div>' +
+                    '<div class="atf-tl-body"><div class="atf-tl-head">' +
+                      '<span class="atf-tl-ico" aria-hidden="true">' + _trIco + '</span>' +
+                      '<span class="atf-tl-name">' + _esc(_tlClock(_tr.at)) + ' · ' + _esc(_trLbl) + '</span>' +
+                    '</div></div>' +
+                  '</div>';
+                }
+                if (_tl.next) {
+                  _tlRows += '<div class="atf-tl-row">' +
+                    '<div class="atf-tl-rail"><div class="atf-tl-dot atf-tl-dot--current"></div></div>' +
+                    '<div class="atf-tl-body"><div class="atf-tl-head">' +
+                      '<span class="atf-tl-ico" aria-hidden="true">➜</span>' +
+                      '<span class="atf-tl-name atf-tl-name--current">' + _esc(_t('at.trail.next', 'Next: {name}', { name: _tl.next.name })) + '</span>' +
+                    '</div></div>' +
+                  '</div>';
+                }
+                if (_tl.complete) {
+                  _tlRows += '<div class="atf-tl-row">' +
+                    '<div class="atf-tl-rail"><div class="atf-tl-dot atf-tl-dot--done"></div></div>' +
+                    '<div class="atf-tl-body"><div class="atf-tl-head">' +
+                      '<span class="atf-tl-ico" aria-hidden="true">🏁</span>' +
+                      '<span class="atf-tl-name atf-tl-name--done">' + _esc(_t('at.trail.complete', 'Route complete')) + '</span>' +
+                    '</div></div>' +
+                  '</div>';
+                }
+                if (_tlRows) {
+                  _trailHtml = '<div class="atf-rt-card atf-rt-card--trail">' +
+                    '<div class="atf-rt-head"><span class="atf-rt-title">' + _esc(_t('at.trail.title', 'Trail')) + '</span></div>' +
+                    '<div class="atf-tl">' + _tlRows + '</div>' +
+                  '</div>';
+                }
+              } catch (_) { _trailHtml = ''; }
+              return _trailHtml + (_companionOwnsProgress ? _elevTotalsLine : _progressCardHtml + _elevTotalsLine) + _nextCard;
             })() +
 
             // Stop timeline (stops, not "waypoints" — the panel's own

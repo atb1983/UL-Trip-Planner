@@ -1,0 +1,116 @@
+/**
+ * TrailTimeline.tests.js — the chronology projection is pure and ordered.
+ *
+ * Run: node src/services/TrailTimeline.tests.js
+ */
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+// The module is ESM; load it into a sandbox the same way the browser build
+// resolves it (its only import is the sibling id rule, inlined here).
+const here = __dirname;
+const tpSrc = fs.readFileSync(path.join(here, 'TrailProgress.mjs'), 'utf8')
+  .replace(/^export default[\s\S]*$/m, '')
+  .replace(/^export /gm, '');
+const ttlSrc = fs.readFileSync(path.join(here, 'TrailTimeline.mjs'), 'utf8')
+  .replace(/^import\s+[^;]+;\s*$/gm, '')
+  .replace(/^export default[\s\S]*$/m, '')
+  .replace(/^export /gm, '');
+
+const sandbox = { module: { exports: {} }, console };
+vm.createContext(sandbox);
+vm.runInContext(tpSrc + '\n' + ttlSrc + '\nmodule.exports = { waypointId: waypointId, buildTrailTimeline: buildTrailTimeline };', sandbox);
+const { buildTrailTimeline } = sandbox.module.exports;
+
+let passed = 0;
+const failures = [];
+function check(cond, msg) {
+  if (cond) { passed++; } else { failures.push(msg); console.log('  ✗ ' + msg); }
+}
+
+const WPS = [
+  { id: 'a', name: 'Trailhead' },
+  { id: 'b', name: 'Fuente' },
+  { id: 'c', name: 'Refugio' },
+];
+
+// 1. Arrivals are ordered by time, never by storage order.
+{
+  const out = buildTrailTimeline({
+    waypoints: WPS,
+    checkins: [
+      { wpId: 'b', timestamp: 2000 },
+      { wpId: 'a', timestamp: 1000 },
+    ],
+  });
+  check(out.past.length === 2, 'two rows (got ' + out.past.length + ')');
+  check(out.past[0].name === 'Trailhead' && out.past[1].name === 'Fuente',
+    'rows follow the clock, not the record order');
+  check(out.past[0].kind === 'arrive', 'a record with no kind is an arrival');
+}
+
+// 2. It never invents a stop name for an id it cannot place.
+{
+  const out = buildTrailTimeline({ waypoints: WPS, checkins: [{ wpId: 'zz', timestamp: 5 }] });
+  check(out.past.length === 1 && out.past[0].name === null,
+    'an unplaceable id keeps its row and names no stop');
+}
+
+// 3. Camp records keep their kind (they never become arrivals).
+{
+  const out = buildTrailTimeline({
+    waypoints: WPS,
+    checkins: [
+      { wpId: 'b', timestamp: 100, kind: 'camp-in' },
+      { wpId: 'b', timestamp: 200, kind: 'camp-out' },
+    ],
+  });
+  check(out.past.map((r) => r.kind).join(',') === 'camp-in,camp-out',
+    'camp kinds survive the projection');
+}
+
+// 4. Breaks: a closed one states its minutes, a running one states none.
+{
+  const out = buildTrailTimeline({
+    waypoints: WPS,
+    checkins: [{ wpId: 'a', timestamp: 1000 }],
+    breaks: [
+      { startedAt: 1000, endedAt: 1000 + 7 * 60000 },
+      { startedAt: 5000 },
+    ],
+  });
+  const br = out.past.filter((r) => r.kind === 'break');
+  check(br.length === 2, 'both break records become rows');
+  check(br[0].minutes === 7, 'a closed break states its minutes (got ' + br[0].minutes + ')');
+  check(br[1].minutes === null, 'a running break invents no duration');
+  check(out.past[0].kind === 'arrive' && out.past[1].kind === 'break',
+    'the rows stay chronological across kinds');
+}
+
+// 5. next/complete come from the projection, and nothing else is derived.
+{
+  const progress = {
+    next: { id: 'b', name: 'Fuente', role: 'stop', index: 1 },
+    complete: false,
+  };
+  const out = buildTrailTimeline({ waypoints: WPS, checkins: [], progress });
+  check(out.next && out.next.name === 'Fuente' && out.next.role === 'stop',
+    'the next row is the projection next');
+  check(out.complete === false, 'complete is the projection answer');
+  const done = buildTrailTimeline({ waypoints: WPS, checkins: [], progress: { next: null, complete: true } });
+  check(done.complete === true && done.next === null, 'a completed trip has no next row');
+}
+
+// 6. Empty input is an empty chronology, never a fabricated row.
+{
+  const out = buildTrailTimeline({});
+  check(out.past.length === 0 && out.next === null && out.complete === false,
+    'no waypoints, no records, no rows');
+}
+
+console.log('\n' + passed + ' passed, ' + failures.length + ' failed');
+if (failures.length) process.exitCode = 1;
