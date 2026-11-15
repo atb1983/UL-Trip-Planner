@@ -1,7 +1,7 @@
 # Active Trip On-Trail Timeline — Audit & Proposal
 
 **Status:** Design audit / proposal (no implementation in this doc)
-**Revised:** 2026-11-15 (revision 4 adds the Active hero, break/pause mode and the map/current-location placement, and audits every surface for duplication; see §10 for all revisions)
+**Revised:** 2026-11-15 (revision 5 adds trip shapes — one-way, round trip, loop, minimal route — and the terminal-state rules; see §10 for all revisions)
 **Scope:** Trip Designer, Trip Dialer, Trip Route widget, Weather Timeline, Hydration & Nutrition, Active Trip on-trail surfaces
 **Goal:** Evaluate whether a unified "trip progress timeline" is useful and define widget responsibilities so timeline, route, pacing, check-ins, resupply, camps, meals/hydration, breaks, and ETA/sunset can work together without duplicating ownership.
 
@@ -196,11 +196,11 @@ All four read `WaypointCheckins`; no two agree. The causes are derivations, not 
 
 **Rule (added to §5):** `progress`, `complete`, `current stop`, `distance-known` and the offered action come from **ONE projection** — Phase 0's `TrailProgress`/`TrailTimeline` — and every surface only formats it. No surface counts its own list, and no surface infers "done" from the absence of a pointer.
 
-**Minimum fixtures for that projection:** one-point round trip fully checked; one-point round trip part-checked; route with real distances; route with unknown distances; nothing checked; everything checked; a stop marked camp or resupply.
+**Minimum fixtures for that projection:** one-point round trip fully checked; one-point round trip part-checked; one-way fully and part-checked; one-way with unknown distance; loop whose final stop is the start; an early finish; route with real distances; route with unknown distances; nothing checked; everything checked; a stop marked camp or resupply. Shapes are enumerated in §3.8 — every fixture names its shape, because "done" means something different in each.
 
 ### 3.5 Round trips and one-point routes: the return is a role, not a waypoint
 
-- `WaypointCheckins` already models a return role (`RETURN_WP_ID`) alongside the destination, so a one-point round trip can be checked out and back without a second place.
+- `WaypointCheckins` already models a return role (`RETURN_WP_ID`) alongside the destination, so a one-point round trip can be checked out and back without a second place. A one-way trip has no such role and must not be given one (§3.8).
 - The UI currently materializes both as rows ("Planned start / check-in: X", "Return to X") with identical timestamps and identical names.
 - Keep the role; never present it as a second **waypoint**: no second pill, no `+1` in the count, no second row in the chronology — one arrival plus one return, labelled by role.
 - `planned return == start` is a plan with no duration, not a return at the departure minute. State "planned return: not set" instead of printing the same timestamp twice (the companion card already refuses to invent unknown values).
@@ -230,6 +230,27 @@ Two questions, two fields, two homes. Today one helper answers both and the hero
 - **Pace is labelled by its denominator.** `checkInPace` is elapsed-time today, so the card says "elapsed" until `PaceEngine` gains a moving-time variant (Phase C). Never subtract break minutes inside a widget.
 - **A check-in closes an open break** at the check-in timestamp (the walk resumed), one write per fact; an explicit **End break** remains for stopping without arriving anywhere.
 - **Long pauses state the cost once, not a nag:** if the frozen ETA plus the pause crosses the daylight buffer, the card's advisory line says so, and nothing blocks or re-confirms.
+
+### 3.8 Trip shapes — one-way, round trip, loop, minimal route
+
+§3.5 settles the return *role*; it does not say which terminal state "done" means. Each shape needs one, and every surface reads it from the same place.
+
+| Shape | Plan | Checkpoints (`n / total`) | 100% at | Card's timing line | Chronology's last row |
+|---|---|---|---|---|---|
+| **One-way A→B** | N stops, no return role | N | destination checked in | `Planned finish 12:30` | `Arrive B · 12:30` |
+| **Round trip A→A** | N outbound stops + return role | N + 1 | return checked in | `Back by 15:10` | `Returned to A · 15:04` |
+| **Loop** (A→…→A as a real final place) | N stops, last one is A | N | last stop checked in | `Back by 15:10` | `Arrive A · 15:04` |
+| **Minimal route** | 1 waypoint (out-and-back) or 2 (A→B) | 2 either way | as above | `Back by …` / `Planned finish …` | `Returned …` / `Arrive B …` |
+
+**One progress formula for all shapes:** `%` = completed leg distance ÷ planned leg distance, where the return role counts as the final leg — a one-point round trip is 50% outbound and 100% back, and a multi-stop round trip is not complete when the last outbound stop is reached. Where distance is unknown, the same formula runs on legs (completed ÷ planned, return counted as a leg). `complete` is therefore defined by the plan's **terminal checkpoint being recorded**, never by "no unchecked pointer remains" — that inference is the bug in §3.4.
+
+**One-way trips have no return, so nothing may invent one:** no `Back by`, no `planned return: <start>`, no return row in the chronology, no `Check In Return`, and the hero's finished state names the destination (`Finished at Refugio · 4 / 4`). The dashboard widget's timing line follows the same rule.
+
+**A one-way trip's `total` excludes a return checkpoint**, so hero `n / total`, the card's `x / N stops` and the chronology's count all agree without a `+1` (§3.4, cause 3).
+
+**Finishing early is a fact, not 100%:** a trip ended before its terminal checkpoint keeps the `%` it actually reached, is stamped `finished early`, and says so in the chronology and on the card. The lifecycle records the decision; the projection does not round it up, and no surface may back-fill check-ins to make the number look planned.
+
+**Out of scope:** multi-day through-hikes stitched from several plans, and a return leg that differs from the outbound (lollipop with a different descent). The formula above supports them only when the plan models them as stops; this doc introduces no new plan model.
 
 ---
 
@@ -375,6 +396,30 @@ NEXT   Collado Alto · 5.7 km · ETA 10:30 (frozen)
 
 Progress stays at 34%; the clock keeps running; the ETA does not.
 
+#### H. The same route as a ONE-WAY trip (finish at Refugio)
+
+The shape changes what the surfaces are allowed to promise, not their layout:
+
+```
+[🧭] Trip Dialer                              [⛶] [▾]
+⏱ 01:23                     Planned finish 12:30
+6.2 / 18.4 km · 34%                 ▓▓▓▓░░░░░░
+Next Collado Alto · ETA 10:30                [Check in]
+Pace  4.1 km/h actual · 4.4 plan
+All stops →
+```
+
+```
+TRAIL — Sierra Loop (one-way)                        [⛶]
+…
+─────────────── AHEAD ──────────────
+~11:20 Refugio                                   ⛺ Camp
+12:30  Planned finish · Refugio
+19:42  Sunset · 7 h 12 m after the planned finish
+```
+
+Hero: `📍 At Fuente del Prado · 2 / 4` (four checkpoints, no return added). Widget: `Planned finish 12:30` in place of `Planned return`. At the end: `Finished at Refugio · 4 / 4` and 100% when the destination is checked in. Nothing anywhere offers a return.
+
 #### Why the chronology is a tab and not a fourth card
 
 The briefing column's single status surface is the mini Trip Dialer card. A chronology card beside it would restore exactly the two-status-surfaces problem this doc removes (and the one revision 1 fixed). So the chronology **replaces today's Route-tab content** (next-stop card + stop timeline) and extends it with intake and break events. The tab is relabelled "Trail" — same slot, same contract — leaving one question per tab: Briefing = state now, Trail = what has happened / what is next, Gear = the pack.
@@ -391,7 +436,8 @@ The briefing column's single status surface is the mini Trip Dialer card. A chro
 | Break state | break store | chronology event; full-panel action |
 | Intake events | intake service | chronology row; full-panel log action |
 | Sunset / buffer | weather/sun data → projection | chronology; full panel |
-| Planned return | draft schedule | mini ("Back by"), chronology, dashboard widget |
+| Planned return / finish | draft schedule + trip shape | mini ("Back by" vs "Planned finish"), chronology, dashboard widget |
+| Trip shape + terminal state | plan (return role present?) → projection | card's timing line, hero's finished state, chronology's last row (§3.8) |
 | Current location | last check-in + projection | hero band; full-panel map pin |
 | Pause state + control | break store (one writer) | card; chronology NOW row; hero hint **only** when the row is free |
 | Map | route geometry + Leaflet helpers | Trip Route full panel (interactive); dashboard widget (static preview) |
@@ -411,7 +457,7 @@ The briefing column's single status surface is the mini Trip Dialer card. A chro
 | **Active hero + footer** | Phase, CTA, pre-departure checks, safety copy, and ONE "where I am" line (last arrival + `n / total`) as a door | `lastArrival` from the projection, checks predicates | **Orientation only** — no next stop, ETA, progress or pause control (§3.6) |
 | **Trip Route full panel** (`TripRouteFullWidget`) | Route rendering, check-in/break/camp/resupply actions, stop chips via the shared classifier | `WaypointCheckins`, route helpers, `TrailProgress` | **Operational surface**; states progress, never invents it |
 | **Trip Route dashboard widget** (`TripRouteWidget`) | Map + route stats + one progress line + door (read-only) | `TrailProgress`, route stats | A **summary**, not a second operator (§6.4) |
-| **Progress projection** (Phase 0) | Completion, current stop, `%`, distance-known, next action | Check-ins, breaks, route stats | **The only source of progress** for every surface above |
+| **Progress projection** (Phase 0) | Completion, current stop, `%`, distance-known, trip shape/terminal state, next action | Check-ins, breaks, route stats, plan shape | **The only source of progress** for every surface above |
 | **Weather Timeline widget** | Weather/hazard/sun event timeline | Weather/day-plan data | **Environmental timeline**; feeds sunset/hazard windows |
 | **Trip Dialer** | Suggestions, readiness nudges, action dispatch | Facts/services from all domains | **Advisor layer** on timeline insight, not the log |
 | **Compact dialer card** (dashboard `TripDialerWidget` active state + `TripDialerCompanionCard`) | ONE renderer for clock / progress / next / check-in / pace / pause, hosted by both contexts (§6.5) | Projection, break store | States the "now" answer once per view |
@@ -492,12 +538,15 @@ The widget is worth keeping — the map is the only place a dashboard reader see
 17. **Paused ETA and moving time (§3.7):** the projection needs `pausedSince` / `breakMinutes` / `movingMinutes`; `PaceEngine` needs the moving-time variant. Until then every pace number is elapsed-time and must say so.
 18. **One compact renderer (§6.5):** merging the stepper onto the companion card is a refactor, not a redesign — do it before the card grows a pause state, or the pause gets implemented twice.
 19. **Map ownership (§6.6):** one interactive map (route full panel), one preview (dashboard widget), no map in the card or the Conditions card. The hero band opens the panel; it does not embed a map.
+20. **Shape is a plan field, not a guess (§3.8):** the projection must be told whether the plan has a return role; "no unchecked waypoint left" is not completion for a round trip and must never invent a return for a one-way.
+21. **Early finish (§3.8):** the lifecycle needs the `finished early` stamp and the card/chronology need the copy for it. Without it the only honest options are a misleading 100% or a trip that never ends.
+22. **Timing-line copy per shape (§3.8):** `Back by` and `Planned finish` are different claims. Today's "planned return" is printed even for plans that have no return, which is how a start time ends up shown as its own return (§3.4).
 
 ---
 
 ## 8. Suggested phased rollout
 
-0. **Phase 0 — One progress truth (no new UI).** Build the projection (§3.4) and switch the existing readers onto it: the dashboard Trip Route widget's sub/stats/completion line, the companion card, the Active Trip route pane and the hero band's `lastArrival` (§3.6). Fix the unknown-distance and round-trip semantics (§3.5), remove the widget's duplicate controls (§6.4) and its break row (§3.7), and merge the two compact renderers (§6.5) so the card is the only "now" surface. Items 1–2 are the gate; the rest is dedupe and can land in any order. Gate: a fixture where all four surfaces state the same progress, a completed route offers no check-in, and no surface toggles a pause except the card/chronology.
+0. **Phase 0 — One progress truth (no new UI).** Build the projection (§3.4) and switch the existing readers onto it: the dashboard Trip Route widget's sub/stats/completion line, the companion card, the Active Trip route pane and the hero band's `lastArrival` (§3.6). Fix the unknown-distance and round-trip semantics (§3.5), remove the widget's duplicate controls (§6.4) and its break row (§3.7), and merge the two compact renderers (§6.5) so the card is the only "now" surface. Items 1–2 are the gate; the rest is dedupe and can land in any order. Gate: a fixture per shape (§3.8) where all four surfaces state the same progress, a completed round trip and a completed one-way both offer no check-in, a one-way shows no return anywhere, and no surface toggles a pause except the card/chronology.
 1. **Phase A — Read-only unified timeline (MVP).** One pure projection (`src/services/TrailTimeline.mjs`) + the Active Trip Trail tab (replacing the route tab's current content) + a full view. Composes planned schedule, lifecycle start stamp, check-ins/breaks/marks, intake, basic ETA, sunset marker (§4.1 shows the result). No new storage, no new plugin id, no fourth card.
 2. **Phase B — Start accuracy.** Consolidate `mission_deployed_at` behind the lifecycle store/helper; keep the origin check-in **explicit** (no auto-check-in). Add the "not departed yet" affordance only as a UI correction, never a second record kind.
 3. **Phase C — Domain event integration.** Timestamped intake/meal events on the chronology; actual-vs-planned pace labelled by source; break-aware moving time in `PaceEngine`; Trip Dialer insights tied to timeline state.
@@ -512,6 +561,7 @@ The widget is worth keeping — the map is the only place a dashboard reader see
 - **Start:** the deploy stamp is the anchor. No automatic origin check-in — a check-in means "I am here", and the record cannot yet say otherwise.
 - **Orientation:** the hero states where you *are* (last arrival, `n / total`); the card states what is *next*. The hero's `next:` line and the widget's break row are the two things that make one trip read three ways.
 - **Pause:** a break is a state with one writer and one control. It pauses moving time, not progress; the ETA freezes and says so, and the pace label says which denominator it used.
+- **Shapes:** one-way, round trip, loop and the minimal 1–2 waypoint route each have an explicit terminal state (§3.8). A one-way trip may not grow a return; a round trip is not finished at its last outbound stop; an early finish is reported as such, not rounded to 100%.
 - **Pace:** relevant when labelled (planned from `PaceEngine`, actual from `paceSummary` with ≥2 located check-ins), break-aware once `PaceEngine` supports it, sunset-aware always.
 - **Ship small:** Phase A is the Trail tab + a full view composed from reads. A plugin is a later decision with a price.
 
@@ -553,3 +603,13 @@ Audited the Active hero footer against the surfaces already covered, and extende
 3. **Two compact dialer renderers (§2.10, §6.5).** `TripDialerWidget`'s active state and the companion card answer one question in two implementations that have already drifted (pause, progress rules, markup). Verdict: one renderer, two hosts.
 4. **Map and current location (§6.6).** One interactive map (Trip Route full panel), one static preview (dashboard widget), a pin at the last arrival, and no map on the card or the Conditions card. The hero band is the door.
 5. **Phase 0 widened (§8).** The projection now migrates the hero band and removes the widget's break row, and the compact renderers merge in the same phase — dedupe before the card grows a pause state that would otherwise be built twice.
+
+### Revision 5 (2026-11-15) — trip shapes
+
+Round trips were covered (§3.5: the return is a role) but **one-way trips were only implied**, and the doc never stated which terminal state counts as done — so `Back by`, `planned return`, `n / total`, `%` and the hero's finished state all assumed a return.
+
+1. **§3.8 enumerates the shapes** (one-way, round trip, loop, minimal 1–2 waypoint) with checkpoints, the 100% condition, the card's timing line and the chronology's last row for each.
+2. **One progress formula** replaces per-shape arithmetic: `%` = completed leg distance ÷ planned leg distance, return role included as the last leg; legs when distance is unknown. Completion is the plan's terminal checkpoint being recorded, never "no unchecked pointer left".
+3. **One-way trips cannot invent a return** — no `Back by`, no return row, no `Check In Return`, `n / total` without a `+1`; the widget switches to `Planned finish`, the hero ends at the destination.
+4. **Early finish is a state** (`finished early`, actual `%`), not 100% and not extra check-ins.
+5. **Fixtures and Phase 0 gate name the shape** per case (§3.4, §8), and §4.1 gains a one-way rendering of the worked example (H).
