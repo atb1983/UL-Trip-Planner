@@ -1,7 +1,7 @@
 # Active Trip On-Trail Timeline — Audit & Proposal
 
 **Status:** Design audit / proposal (no implementation in this doc)
-**Revised:** 2026-11-15 (see §10 for what this revision corrected and why)
+**Revised:** 2026-11-15 (revision 2 adds the Trip Route dashboard widget and the one-progress-projection prerequisite; see §10 for both revisions)
 **Scope:** Trip Designer, Trip Dialer, Trip Route widget, Weather Timeline, Hydration & Nutrition, Active Trip on-trail surfaces
 **Goal:** Evaluate whether a unified "trip progress timeline" is useful and define widget responsibilities so timeline, route, pacing, check-ins, resupply, camps, meals/hydration, breaks, and ETA/sunset can work together without duplicating ownership.
 
@@ -20,7 +20,9 @@ Today the app has strong but **fragmented** on-trail surfaces:
 
 **Recommendation:** Yes, a unified on-trail timeline is a good idea — but it must be a **projection/composition surface**, not a new source of truth, and it must not be a new plugin in its first phase. The timeline reads canonical events/state from existing owners (route/check-ins/breaks/camp marks, intake logs, weather/sun windows, lifecycle stamps) and presents them chronologically with ETAs and context. **Trip Route** remains the operational route/check-in control, **Trip Dialer** remains the proactive advisor, and the timeline **presents**.
 
-**Phase A therefore ships as a card in the Active Trip briefing column plus a full-panel view under an existing surface** — no new plugin id, no new storage. Promoting it to its own plugin is a Phase D decision with a real cost (§6.3).
+**Phase 0 is not optional.** Today the existing surfaces already disagree about progress: on one screen the dashboard Trip Route widget reads "Route complete — every waypoint is checked in" (`2/2`) while the companion card reads `1 / 1 stops`, `0%` and offers a **Check in** for the same trip, and the route pane offers `Check In Return` with both rows already ticked. A timeline built on top of that would be a fourth opinion. One progress projection must land first (§3.4); the dashboard widget keeps its map and stats and loses its duplicated completion/break/waypoint controls (§6.4).
+
+**Phase A therefore ships as the Active Trip "Trail" tab's chronology (replacing today's route-tab content), plus a full-panel view** — no new plugin id, no new storage, and no fourth status card in the briefing column. Promoting it to its own plugin is a Phase D decision with a real cost (§6.3).
 
 ---
 
@@ -52,7 +54,9 @@ Today the app has strong but **fragmented** on-trail surfaces:
 **Should own (for timeline):** nothing new. It reads the `TripLifecycle` bridge + `mission_deployed_at` and passes them in.
 
 ### 2.3 Trip Route widget (`TripRouteWidget.mjs`, `TripRouteFullWidget.mjs`)
-**Primary role:** route visualization + on-trail route operations.
+**Primary role:** route visualization + route operations.
+
+**Two surfaces, one job each:** `TripRouteWidget` is the dashboard widget (mini preview, read-only map, stats, timing — and today also completion, break and waypoint controls); `TripRouteFullWidget` is the full panel. Only the full panel and the Active Trip route pane perform operations; the dashboard widget should not (§6.4).
 
 **Responsibilities (observed):**
 - Renders the current trip route (saved route or draft-derived start/destination/waypoints), stats, waypoint pills, and mini map via shared route/map helpers.
@@ -149,6 +153,37 @@ Why an auto check-in is not a harmless convenience:
 
 **Constraint:** it is a **read model/view**. It owns presentation state (filters, collapsed groups) and nothing else. It does not write, and it does not re-derive flags or pace.
 
+### 3.4 One progress projection — the existing surfaces already disagree
+
+The timeline cannot be the first honest answer; the surfaces it would sit beside are already inconsistent. Observed on one screen, same moment, same trip:
+
+| Surface | What it stated |
+|---|---|
+| Dashboard **Trip Route widget** mini preview | `0,0 km · 2 Waypoints · 2/2` |
+| Dashboard **Trip Route widget** stats | Distance `0,0 km`; Ascent / Descent / Duration `--` |
+| Dashboard **Trip Route widget** state line | `✓ Route complete — Every waypoint is checked in` |
+| Active Trip **companion card** | `1 / 1 stops`, `0%`, `Next ciudad real, es`, and a **Check in** button |
+| Active Trip **route pane** | both rows ticked (`Planned start / check-in` ✓ and `Return to ciudad real, es` ✓) **and** `Check In Return` still offered |
+| Timing (both surfaces) | `Start: 16 Nov, 08:00` and `planned return: 16 Nov, 08:00` |
+
+All four read `WaypointCheckins`; no two agree. The causes are derivations, not data:
+
+1. **Each surface counts its own waypoints.** The widget counts its waypoint list (`2/2`); the companion card (`_trailProgress`) resolves the current pointer and derives `pos / total`, and a finished route has no current pointer — so it reads `0%` and invents a "next" stop with a check-in action.
+2. **Unknown distance renders as zero.** A hand-built chain carries no distance or elevation, so the widget prints `0,0 km` and three `--` cells; the Active Trip route tab already says "distance unknown" instead.
+3. **The round trip is modelled as a second waypoint.** `Return to X` is the origin carrying the return *role*; counting it inflates the denominator (`2/2`), produces "Route complete" on a trip that never moved, and prints a start time as its own planned return.
+
+**Rule (added to §5):** `progress`, `complete`, `current stop`, `distance-known` and the offered action come from **ONE projection** — Phase 0's `TrailProgress`/`TrailTimeline` — and every surface only formats it. No surface counts its own list, and no surface infers "done" from the absence of a pointer.
+
+**Minimum fixtures for that projection:** one-point round trip fully checked; one-point round trip part-checked; route with real distances; route with unknown distances; nothing checked; everything checked; a stop marked camp or resupply.
+
+### 3.5 Round trips and one-point routes: the return is a role, not a waypoint
+
+- `WaypointCheckins` already models a return role (`RETURN_WP_ID`) alongside the destination, so a one-point round trip can be checked out and back without a second place.
+- The UI currently materializes both as rows ("Planned start / check-in: X", "Return to X") with identical timestamps and identical names.
+- Keep the role; never present it as a second **waypoint**: no second pill, no `+1` in the count, no second row in the chronology — one arrival plus one return, labelled by role.
+- `planned return == start` is a plan with no duration, not a return at the departure minute. State "planned return: not set" instead of printing the same timestamp twice (the companion card already refuses to invent unknown values).
+- Progress for a one-point round trip is 0% before departure, 50% after the outbound check-in, 100% after the return — never `0% / 1 of 1` with a check-in offered for a completed route.
+
 ---
 
 ## 4. Proposed unified "Trail Timeline" (concept)
@@ -176,6 +211,96 @@ A chronological feed for the active trip (optionally previewable pre-deploy), co
 - Announce at most meaningful changes (`aria-live="polite"` on the "next" line), never every clock tick.
 - Escape every user-sourced label (place names, notes) at the output boundary.
 
+### 4.1 Worked example — one trip, four surfaces
+
+One trip, used consistently below: **Sierra Loop** (hike), 18.4 km, +780 m / −780 m, four stops plus the return role. Planned departure 07:30, planned return 15:10, deployed 07:44, sunset 19:42. Checked in at the trailhead 07:44 and at Fuente del Prado 08:58; 500 ml water logged 09:05; a 7-minute break 08:58–09:05. Collado Alto is still ahead.
+
+#### A. Trail chronology — the new surface (Active Trip "Trail" tab; full panel from its header)
+
+```
+TRAIL — Sierra Loop                                        [⛶]
+─────────────── PAST ───────────────
+07:30  Planned departure · Trailhead                  (plan)
+07:44  Trip started                                  14 min late
+08:58  Arrived Fuente del Prado                  💧 Water source
+08:58  Break 7 min · ended 09:05
+09:05  Logged 500 ml water
+─────────────── NOW 09:07 ──────────
+NEXT   Collado Alto · 5.7 km · +310 m · 👀 Viewpoint
+       ETA 10:30 (est) · 4.1 km/h actual vs 4.4 plan
+       [ Check in ]   [ ⛺ Camp ]   [ 🛒 Resupply ]
+─────────────── AHEAD ──────────────
+~11:20 Refugio                                        ⛺ Camp
+15:10  Planned return · Trailhead
+19:42  Sunset · 4 h 32 m after the planned return
+```
+
+#### B. Trip Route widget — dashboard, simplified (read-only summary + door)
+
+```
+🗺️  Trip Route        Sierra Loop · hike            [⛶] [⋯]
+┌────────────────── mini map ──────────────────┐
+│   ● Trailhead ── ● Fuente del Prado ── ● …    │
+└───────────────────────────────────────────────┘
+18.4 km      +780 m      −780 m       4 h 10 m
+Progress     6.2 / 18.4 km · 34%     ▓▓▓▓░░░░░░
+Next         Collado Alto · ETA 10:30
+Planned return  15:10
+[ Open route → ]
+```
+
+No check-in, no break button, no waypoint pills, no "Route complete" line: those live in the operational surfaces (§6.4).
+
+#### C. Trip Dialer — full panel, on-trail mode
+
+```
+TRIP DIALER · ON TRAIL 01:23                              [×]
+Next stop
+  Collado Alto · 5.7 km · +310 m
+  ETA 10:30 (est) · 4.1 km/h actual vs 4.4 plan
+  [ Check in ]   ⛺ Mark camp   🛒 Mark resupply
+Advisory
+  6 min behind plan — 4 h 32 m before sunset, no action needed
+Daylight
+  Sunset 19:42 · planned return 15:10
+Log
+  [ 💧 Water ]  [ 🍎 Meal ]  [ ☕ Start break ]
+Open  [ Trail chronology ]  [ Conditions ]
+```
+
+Readiness pillars, the departure gate and the blocker-repair flow are pre-trip only; on trail the panel is the operator: next stop, check-in, marks, log actions, advisories.
+
+#### D. Trip Dialer — mini widget, on trail (the same component as the Active Trip briefing card)
+
+```
+[🧭] Trip Dialer                              [⛶] [▾]
+⏱ 01:23                             Back by 15:10
+6.2 / 18.4 km · 34%                 ▓▓▓▓░░░░░░
+Next Collado Alto · ETA 10:30                [Check in]
+Pace  4.1 km/h actual · 4.4 plan
+All stops →
+```
+
+#### Why the chronology is a tab and not a fourth card
+
+The briefing column's single status surface is the mini Trip Dialer card. A chronology card beside it would restore exactly the two-status-surfaces problem this doc removes (and the one revision 1 fixed). So the chronology **replaces today's Route-tab content** (next-stop card + stop timeline) and extends it with intake and break events. The tab is relabelled "Trail" — same slot, same contract — leaving one question per tab: Briefing = state now, Trail = what has happened / what is next, Gear = the pack.
+
+#### What states what (one visible answer per view)
+
+| Fact | Owner | Where it is stated |
+|---|---|---|
+| Clock / elapsed | `mission_deployed_at` + `TripLifecycle` | mini widget; full-panel header |
+| Progress %, distance, completion | `TrailProgress` projection | mini, full, chronology, dashboard widget |
+| Next stop + ETA | projection (`PaceEngine` math) | mini (Briefing tab) **or** chronology NEXT row (Trail tab) **or** full panel — never two in one view |
+| Check-in action | `WaypointCheckins` (one handler) | mini card, chronology NOW row, full panel — one action, three entry points |
+| Stop chips (camp / resupply / water / viewpoint) | shared classifier | chronology rows; full panel |
+| Break state | break store | chronology event; full-panel action |
+| Intake events | intake service | chronology row; full-panel log action |
+| Sunset / buffer | weather/sun data → projection | chronology; full panel |
+| Planned return | draft schedule | mini ("Back by"), chronology, dashboard widget |
+
+**Tab exclusivity is the duplication guard:** Briefing (mini card) and Trail (chronology) are never visible together, and the dashboard widget is a different context. Within one view, each fact appears exactly once.
+
 ---
 
 ## 5. Responsibility split (recommended)
@@ -186,7 +311,9 @@ A chronological feed for the active trip (optionally previewable pre-deploy), co
 | **Trip lifecycle store** (`src/stores/tripLifecycle.mjs`) | Locked/completed state + its two keys; transition vocabulary | — | The ONE owner of "trip started / finished" state |
 | **Deploy flow** | `mission_deployed_at`, `mission_completed_at` stamps | Draft | Provides the start/finish timestamps (consolidation gap, §2.2) |
 | **Active Trip view** | Orchestration, step layout, widget mounting, "now" for its own cards | `TripLifecycle`, `mission_deployed_at`, all stores | Hosts the Phase A timeline card; passes state in |
-| **Trip Route widget** | Route rendering, check-in/break/camp/resupply actions, route progress UI, stop chips via the shared classifier | `WaypointCheckins`, route helpers, `PaceEngine` | **Operational source + compact route-progress view** (not cross-domain chronology) |
+| **Trip Route full panel** (`TripRouteFullWidget`) | Route rendering, check-in/break/camp/resupply actions, stop chips via the shared classifier | `WaypointCheckins`, route helpers, `TrailProgress` | **Operational surface**; states progress, never invents it |
+| **Trip Route dashboard widget** (`TripRouteWidget`) | Map + route stats + one progress line + door (read-only) | `TrailProgress`, route stats | A **summary**, not a second operator (§6.4) |
+| **Progress projection** (Phase 0) | Completion, current stop, `%`, distance-known, next action | Check-ins, breaks, route stats | **The only source of progress** for every surface above |
 | **Weather Timeline widget** | Weather/hazard/sun event timeline | Weather/day-plan data | **Environmental timeline**; feeds sunset/hazard windows |
 | **Trip Dialer** | Suggestions, readiness nudges, action dispatch | Facts/services from all domains | **Advisor layer** on timeline insight, not the log |
 | **Hydration & Nutrition** | Intake/meal plans and logs | Journal/intake services | **Event source** for meal/hydration entries |
@@ -199,8 +326,8 @@ A chronological feed for the active trip (optionally previewable pre-deploy), co
 ## 6. Where the timeline lives
 
 ### 6.1 Phase A placement
-- **Active Trip briefing column:** the "at a glance" card (now / next / ETA / last check-in / sunset buffer). This is where the companion card already lives, so the two are read together and neither needs a new slot.
-- **Full view:** the chronological detail (past events, leg-by-leg, intake, breaks), opened from the card through the existing full-panel pattern.
+- **Active Trip "Trail" tab:** the chronology replaces today's Route-tab content (next-stop card + stop timeline), extended with intake and break events. It is **not** a fourth card in the briefing column — that column's single status card is the mini Trip Dialer, and a chronology card beside it would restore the two-status-surfaces problem this doc removes (§4.1).
+- **Full view:** the same chronology in the existing full-panel pattern, opened from the tab header.
 
 ### 6.2 Where not to put it
 - **Not the inspector.** The inspector is a single-panel slot with a focus-trap/teardown contract (AGENTS §4.4); a continuously updating timeline there competes with whatever panel the user just opened, and a timeline that steals the inspector is a timeline users stop opening.
@@ -209,7 +336,24 @@ A chronological feed for the active trip (optionally previewable pre-deploy), co
 ### 6.3 Naming, and the cost of a new plugin
 The existing **Weather Timeline** keeps the "timeline" word for weather. If the trip chronology becomes a user-facing surface name, use **Trail Timeline** (never "Timeline" alone).
 
-A new plugin surface is **not** free: `fixtures/plugin-surfaces.json5` entry, catalogue regeneration (`npm run build:plugins`), the plugin gates, `window` namespace accounting, EN+ES strings and a slot contract. Phase A deliberately avoids all of it by shipping the card + full view under existing surfaces. Promote to a plugin only after the projection has proven useful.
+A new plugin surface is **not** free: `fixtures/plugin-surfaces.json5` entry, catalogue regeneration (`npm run build:plugins`), the plugin gates, `window` namespace accounting, EN+ES strings and a slot contract. Phase A deliberately avoids all of it by shipping the chronology in the existing Trail-tab slot plus a full view. Promote to a plugin only after the projection has proven useful.
+
+### 6.4 Keep, simplify or redo the Trip Route dashboard widget?
+
+The widget is worth keeping — the map is the only place a dashboard reader sees the route's shape — but most of its *state* duplicates the Active Trip card and its *controls* duplicate the route pane. Verdict: **keep the map, drop the duplicate state and controls.**
+
+| Part | Keep? | Change |
+|---|---|---|
+| Mini preview (name + sub) | Name yes | The sub must read `TrailProgress`; never `0,0 km · 2 Waypoints · 2/2` when the route has no measurement or the "waypoint" is the synthetic return. |
+| Map, click-to-open | Yes | Unchanged; it is the widget's reason to exist on the dashboard. |
+| Stats grid (distance / ascent / descent / duration) | When measured | One honest "not measured" state instead of `0,0 km` plus three `--` cells. |
+| Timing line | Yes | "planned return: not set" when it equals the start by construction (§3.5). |
+| `tr-here` completion line | No | Completion is stated once, by the card/chronology, from the projection. |
+| Break row + button | No | Breaks stay an action of the operational surface (full panel / route pane); the chronology states the result. |
+| Waypoint pills | Read-only, or no | They duplicate the chronology and currently list the synthetic return. |
+| Check-in / mark controls | Never | The dashboard widget is read-only plus a door. One operator per context. |
+
+**One operator per context:** the Active Trip route pane operates on trail; the Trip Route full panel operates from the dashboard; the dashboard widget never mutates. That is the simplification that makes the timeline safe to add — otherwise a reader can complete the trip in three places and see three different answers.
 
 ---
 
@@ -226,12 +370,16 @@ A new plugin surface is **not** free: `fixtures/plugin-surfaces.json5` entry, ca
 9. **i18n/a11y/escaping:** localized labels and units, escaped user labels, keyboard-readable chronology, a live region only on the "next" line, reduced-motion-safe transitions.
 10. **No duplicated persistence:** no "timeline log" store. If a cache ever exists it is derived, invalidated by the stores' events, and must not be read as a fact source.
 11. **Testing/gates:** unit tests on the pure projection (ordering, missing seams, break awareness, marker vs arrival); one contract test that the projection reads only the canonical stores (no direct `localStorage`); `npm run lint`, `audit:i18n-dict-parse`, mirror-pair/freshness checks when a card/MJS mirror is added; no new global bridge.
+12. **Progress projection before timeline (Phase 0):** build `TrailProgress` and migrate the three current readers (dashboard widget sub/stats/here line, companion card, Active Trip route pane) onto it. Without this the timeline is a fourth opinion (§3.4). Tests: the fixtures in §3.4 plus one assertion that a completed route never offers a check-in.
+13. **Round-trip roles (§3.5):** counts and chronology must exclude the synthetic return waypoint; `planned return` must not echo the start by construction. This is a plan-model change and a prerequisite for an honest chronology.
+14. **No fourth status card (§4.1, §6.1):** the chronology is the Trail tab, not another briefing card. Tab exclusivity is the guard; adding a card beside the mini Trip Dialer re-creates §3.4's two-answers problem.
 
 ---
 
 ## 8. Suggested phased rollout
 
-1. **Phase A — Read-only unified timeline (MVP).** One pure projection (`src/services/TrailTimeline.mjs`) + a briefing-column card + a full view. Composes planned schedule, lifecycle start stamp, check-ins/breaks/marks, basic ETA, sunset marker. No new storage, no new plugin id.
+0. **Phase 0 — One progress truth (no new UI).** Build the projection (§3.4) and switch the existing readers onto it: the dashboard Trip Route widget's sub/stats/completion line, the companion card, and the Active Trip route pane. Fix the unknown-distance and round-trip semantics (§3.5) and remove the widget's duplicate controls (§6.4). Gate: a fixture where all three surfaces state the same progress, and a completed route offers no check-in.
+1. **Phase A — Read-only unified timeline (MVP).** One pure projection (`src/services/TrailTimeline.mjs`) + the Active Trip Trail tab (replacing the route tab's current content) + a full view. Composes planned schedule, lifecycle start stamp, check-ins/breaks/marks, intake, basic ETA, sunset marker (§4.1 shows the result). No new storage, no new plugin id, no fourth card.
 2. **Phase B — Start accuracy.** Consolidate `mission_deployed_at` behind the lifecycle store/helper; keep the origin check-in **explicit** (no auto-check-in). Add the "not departed yet" affordance only as a UI correction, never a second record kind.
 3. **Phase C — Domain event integration.** Timestamped intake/meal events on the chronology; actual-vs-planned pace labelled by source; break-aware moving time in `PaceEngine`; Trip Dialer insights tied to timeline state.
 4. **Phase D — UX refinement and, only if earned, a plugin.** Expanded chronology, filters (route/weather/nutrition/system), reminders; a dedicated plugin surface with its fixtures/gates/namespace cost paid deliberately.
@@ -259,3 +407,18 @@ This revision corrected five issues in the first draft, each of which would have
 5. **No new plugin in Phase A.** The draft proposed a Timeline plugin as the primary Phase A surface. `fixtures/plugin-surfaces.json5` has no timeline surface, and adding one costs a fixture entry, catalogue regeneration, gates, namespace accounting and i18n. Phase A ships a briefing-column card + full view under existing surfaces; plugin promotion moved to Phase D.
 
 Also corrected: file paths (`src/views/widgets/trip-dialer-facts.mjs`, `src/services/JournalService.mjs`), placement (briefing column, not the single-panel inspector), break-store naming, and added offline, escaping, live-region and test/gate requirements.
+
+### Revision 2 (2026-11-15) — the Trip Route dashboard widget
+
+Folded the dashboard widget into the design after reviewing it beside the Active Trip card, which exposed a contradiction the doc could not ignore:
+
+1. **The surfaces disagree today (§3.4).** The widget reported "Route complete — every waypoint is checked in" (`2/2`) while the companion card reported `0% / 1 of 1 stops` and offered a check-in, and the route pane offered a return check-in with both rows ticked. Root causes: per-surface counting, unknown distance rendered as `0,0 km`, and the synthetic return waypoint. Added the one-projection rule and its fixture list.
+2. **Round trips are roles, not waypoints (§3.5).** The return role stays; the second waypoint row, the `+1` count and "planned return == start" do not.
+3. **The widget is simplified, not deleted (§6.4).** Keep the map and honest stats; drop the completion line, break controls, waypoint pills and any check-in/mark control; one operator per context.
+4. **Phase 0 added (§8).** Migrate the existing surfaces onto the projection *before* the timeline ships, so the new surface inherits one answer instead of creating a fourth.
+
+### Revision 3 (2026-11-15) — worked examples, and where the chronology lives
+
+Added §4.1: one trip rendered on all four surfaces (Trail chronology, simplified Trip Route widget, Trip Dialer full panel on trail, Trip Dialer mini widget on trail), plus the "what states what" table and the tab-exclusivity rule.
+
+Writing the examples forced one correction: the chronology is **not** a new briefing-column card. The column already holds the mini Trip Dialer, and a second card beside it would undo the merge that removed the duplicate status band. The chronology therefore replaces the Route tab's current content and is relabelled "Trail"; Phase A and §6.1 now say so, and §7.14 makes it a rule.
