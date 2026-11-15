@@ -1176,6 +1176,8 @@ function _injectActiveTripStyles() {
     // emergency affordance must read as danger at a glance, distinct from
     // the neutral secondary sub-buttons.
     '.atf-sub-btn#atf-sos-btn { background:rgba(239, 68, 68, 0.14); border:1px solid rgba(248, 113, 113, 0.45); color:#fecaca; }' +
+    '.atf-sos-ico { display:inline-flex; align-items:center; color:currentColor; }' +
+    '.atf-sos-ico .ul-ico-svg { width:1em; height:1em; stroke:currentColor; }' +
     '.atf-sub-btn#atf-sos-btn:hover { background:rgba(239, 68, 68, 0.24); border-color:#f87171; color:#fee2e2; }' +
     // "I have a problem" (user request 2026-10-17): the Travel Helper card is
     // hidden on the canvas by default, so the triage flow moves here — right
@@ -3460,7 +3462,9 @@ var _runSosAction = function () {
         + '<div class="atf-sos-coords-hdr">'
         + '<span class="atf-sos-coords-title">' + _esc(_t('widget.activeTrip.sos.rawCoords', 'Raw coordinates')) + '</span>'
         + '<span class="atf-sos-cta-row">'
-        + '<button type="button" class="atf-sos-mini" id="atf-sos-copy">📋 ' + _esc(_t('widget.activeTrip.sos.copy', 'Copy')) + '</button>'
+        + '<button type="button" class="atf-sos-mini" id="atf-sos-copy">'
+          + '<span class="atf-sos-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgCopy || '📋') + '</span> '
+          + _esc(_t('widget.activeTrip.sos.copy', 'Copy')) + '</button>'
         + '</span>'
         + '</div>'
         + '<div class="atf-sos-grid">'
@@ -5587,7 +5591,9 @@ function mountActiveTripFull(slotEl, props) {
                 '<span aria-hidden="true">🩺</span>' +
                 '<span data-i18n="travelHelper.panel.triageStart">' + _esc(_t('travelHelper.panel.triageStart', 'I have a problem')) + '</span>' +
               '</button>' +
-              '<button type="button" class="atf-sub-btn" id="atf-sos-btn">🚨 ' + _esc(_t('at.footer.sos', 'Emergency SOS')) + '</button>' +
+              '<button type="button" class="atf-sub-btn" id="atf-sos-btn">'
+                + '<span class="atf-sos-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgAlert || '🚨') + '</span> '
+                + _esc(_t('at.footer.sos', 'Emergency SOS')) + '</button>' +
               '<button type="button" class="atf-sub-btn" data-at-help-sheet="1">'
                 + '<span aria-hidden="true">' + ((window.UL_ICONS || {}).svgBook || '📓') + '</span> '
                 + _esc(_t('widget.activeTrip.sos.safetyCard', 'Safety card')) + '</button>' +
