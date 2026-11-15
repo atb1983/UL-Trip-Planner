@@ -1235,20 +1235,51 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         setHtml('fc-hero-now-ico', nowCond ? _conditionEmoji(nowCond) : '');
         if (nowFeel != null) {
           var _feelKind = nowActive != null ? 'active' : 'feels';
+          var _feelTempTxt = Math.round(nowFeel) + '°';
           setText('fc-hero-now-feel', (_feelKind === 'active'
             ? _t('widget.forecastFull.active', 'Active')
-            : _t('widget.forecastFull.feels', 'Feels')) + ' ' + Math.round(nowFeel) + '°');
+            : _t('widget.forecastFull.feels', 'Feels')) + ' ' + _feelTempTxt);
           setAttr('fc-hero-now-feel', 'class', 'fcf-hero-now-feel fc-grade-' + _tempGradeClass(nowFeel));
           setAttr('fc-hero-now-feel', 'data-feel-kind', _feelKind);
           setAttr('fc-hero-now-feel', 'aria-label', _feelKind === 'active'
-            ? _t('widget.forecast.activeExplainAria', 'Active temperature: {temp}°. Tap to learn why.', { temp: Math.round(nowFeel) })
-            : _t('widget.forecast.feelsExplainAria', 'Feels like: {temp}°.', { temp: Math.round(nowFeel) }));
+            ? _t('widget.forecast.activeExplainAria', 'Active temperature: {temp}°. Tap to learn why.').replace('{temp}', String(Math.round(nowFeel)))
+            : _t('widget.forecast.feelsExplainAria', 'Feels like: {temp}°.').replace('{temp}', String(Math.round(nowFeel))));
           setAttr('fc-hero-now-feel', 'title', _feelKind === 'active'
             ? _t('widget.forecast.activeExplainTitle', 'Tap to learn why this is the active temperature')
             : _t('widget.forecastFull.feels', 'Feels'));
           try {
             var _feelEl = slotEl.querySelector('[data-bind="fc-hero-now-feel"]');
             if (_feelEl) _feelEl.disabled = (_feelKind !== 'active');
+            var _airTemp = (typeof curNow.temp === 'number') ? curNow.temp : (typeof temp === 'number' ? temp : null);
+            var _feelsLike = (typeof curNow.feel === 'number') ? curNow.feel : (typeof curNow.feelsC === 'number' ? curNow.feelsC : null);
+            var _effMeta = (curNow && curNow.effectiveMeta) ? curNow.effectiveMeta : null;
+            if (!_effMeta && _feelKind === 'active' && typeof window !== 'undefined' && window.EffectiveTemperature) {
+              try {
+                var _et = window.EffectiveTemperature;
+                var _res = null;
+                if (_et && typeof _et.forSlot === 'function') {
+                  _res = _et.forSlot(curNow || {}, null, {});
+                } else if (_et && typeof _et.compute === 'function') {
+                  _res = _et.compute({
+                    tempC: _airTemp,
+                    feelsLikeC: _feelsLike,
+                    windKmh: (typeof curNow.wind === 'number') ? curNow.wind : nowWind,
+                    humidityPct: (typeof curNow.humidity === 'number') ? curNow.humidity : nowHum
+                  }, {});
+                }
+                if (_res && _res.ok) {
+                  _effMeta = { available: _res.available, deltas: _res.deltas, band: _res.band, groundSource: _res.groundSource, solarSource: _res.solarSource };
+                }
+              } catch (_) {}
+            }
+            slotEl.__fcNowFeelExplain = {
+              kind: _feelKind,
+              airC: _airTemp,
+              feelsC: _feelsLike,
+              activeC: nowActive != null ? nowActive : null,
+              displayC: nowFeel,
+              effectiveMeta: _effMeta
+            };
           } catch (_) {}
         } else {
           setText('fc-hero-now-feel', '');
@@ -1259,6 +1290,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
           try {
             var _feelElEmpty = slotEl.querySelector('[data-bind="fc-hero-now-feel"]');
             if (_feelElEmpty) _feelElEmpty.disabled = true;
+            slotEl.__fcNowFeelExplain = null;
           } catch (_) {}
         }
         setHtml('fc-hero-now-rain', nowRain != null ? _fcCell(_fcIco('svgCloudRain', ''), Math.round(nowRain) + '%' + (nowMm ? ' · ' + nowMm : '')) : '');
@@ -2316,9 +2348,65 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
 
   function _showActiveFeelExplanation(slotEl) {
     var title = _t('widget.forecast.activeExplainDialogTitle', 'Why “Active” temperature?');
-    var body = _t('widget.forecast.activeExplainDialogBody',
+    var intro = _t('widget.forecast.activeExplainDialogBody',
       '<p><strong>Active temperature</strong> is an adjusted “effective” temperature for current conditions and movement.</p><p>It can differ from air temperature and feels-like because it accounts for factors such as sun, wind, humidity, ground/terrain, and recent temperature trend (when data is available).</p>');
-    var bodyHtml = '<div style="font-size:13px;line-height:1.55;color:var(--text-primary,#e2e8f0);display:flex;flex-direction:column;gap:8px;">' + body + '</div>';
+    var data = null;
+    try { data = slotEl && slotEl.__fcNowFeelExplain ? slotEl.__fcNowFeelExplain : null; } catch (_) { data = null; }
+
+    function _fmtTemp(v) {
+      if (typeof v !== 'number' || !isFinite(v)) return '—';
+      return Math.round(v) + '°';
+    }
+    function _fmtDelta(v) {
+      if (typeof v !== 'number' || !isFinite(v) || Math.abs(v) < 0.05) return '';
+      var n = Math.round(v * 10) / 10;
+      var s = (Math.abs(n - Math.round(n)) < 0.001 ? String(Math.round(n)) : n.toFixed(1));
+      return (n > 0 ? '+' : '') + s + '°';
+    }
+
+    var detailsHtml = '';
+    if (data) {
+      var airTxt = _fmtTemp(data.airC);
+      var feelsTxt = _fmtTemp(data.feelsC);
+      var activeTxt = _fmtTemp(data.activeC != null ? data.activeC : data.displayC);
+      detailsHtml += '<div style="display:grid;gap:6px;padding:10px 12px;border:1px solid rgba(148,163,184,0.18);border-radius:10px;background:rgba(255,255,255,0.03);">'
+        + '<div style="display:flex;justify-content:space-between;gap:12px;"><span style="color:var(--text-secondary,#94a3b8);">' + _esc(_t('widget.forecast.activeExplainAirTemp', 'Air temperature')) + '</span><strong>' + _esc(airTxt) + '</strong></div>'
+        + '<div style="display:flex;justify-content:space-between;gap:12px;"><span style="color:var(--text-secondary,#94a3b8);">' + _esc(_t('widget.forecastFull.feels', 'Feels')) + '</span><strong>' + _esc(feelsTxt) + '</strong></div>'
+        + '<div style="display:flex;justify-content:space-between;gap:12px;"><span style="color:var(--text-secondary,#94a3b8);">' + _esc(_t('widget.forecastFull.active', 'Active')) + '</span><strong>' + _esc(activeTxt) + '</strong></div>'
+        + '</div>';
+
+      var meta = data.effectiveMeta || null;
+      var deltas = meta && meta.deltas ? meta.deltas : null;
+      if (deltas) {
+        var defs = [
+          ['windC', _t('widget.forecastFull.deltaWind', 'wind')],
+          ['solarC', _t('widget.forecastFull.deltaSun', 'sun')],
+          ['groundC', _t('widget.forecastFull.deltaGround', 'ground')],
+          ['trajectoryC', _t('widget.forecastFull.deltaTrend', 'trend')],
+          ['humidityC', _t('widget.forecastFull.deltaHumidity', 'humidity')],
+          ['terrainC', _t('widget.forecastFull.deltaTerrain', 'terrain')],
+          ['wetC', _t('widget.forecastFull.deltaWet', 'wet')],
+          ['acclimationC', _t('widget.forecastFull.deltaAcclimation', 'acclimation')]
+        ];
+        var chips = '';
+        for (var di = 0; di < defs.length; di++) {
+          var dv = _fmtDelta(deltas[defs[di][0]]);
+          if (!dv) continue;
+          chips += '<span class="fcf-hero-now-delta" style="display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;background:rgba(148,163,184,0.12);border:1px solid rgba(148,163,184,0.18);font:600 11px var(--font-mono,monospace);color:var(--text-secondary,#cbd5e1);white-space:nowrap;">' + _esc(defs[di][1] + ' ' + dv) + '</span>';
+        }
+        if (chips) {
+          detailsHtml += '<div style="display:flex;flex-direction:column;gap:6px;">'
+            + '<div style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.04em;">' + _esc(_t('widget.forecast.activeExplainAdjustments', 'Adjustments')) + '</div>'
+            + '<div class="fcf-hero-now-deltas" style="display:flex;flex-wrap:wrap;gap:6px;">' + chips + '</div>'
+            + '</div>';
+        }
+      }
+    }
+
+    var bodyHtml = '<div style="font-size:13px;line-height:1.55;color:var(--text-primary,#e2e8f0);display:flex;flex-direction:column;gap:10px;">'
+      + intro
+      + detailsHtml
+      + '</div>';
     try {
       if (typeof window !== 'undefined' && typeof window.globalShowSharedModal === 'function') {
         window.globalShowSharedModal({
