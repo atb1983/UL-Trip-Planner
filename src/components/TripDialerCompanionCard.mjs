@@ -812,7 +812,7 @@ function _renderOnTrailCard(params, phase) {
   return ''
     + '<div class="br-card br-card--tripprep br-clickable" role="button" tabindex="0" data-trip-dialer-companion="1">'
     +   '<div class="br-card-head">'
-    +     '<span class="br-card-title"><span class="br-chip">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgRocket || '') + '</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialer.title', 'Trip Dialer', {})) + '<span class="br-card-sub">' + _tdccEsc(headSub) + '</span></span>'
+    +     '<span class="br-card-title"><span class="br-chip">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgRocket || '') + '</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialer.title', 'Trip Dialer', {})) + (params && params.onTrailHtml ? '' : '<span class="br-card-sub">' + _tdccEsc(headSub) + '</span>') + '</span>'
     // ORDER: open-full THEN collapse (user request 2026-11), the same order the
     // Trip Score card's head uses — the ▾ toggle is the last control in the row,
     // so the two card heads read the same way.
@@ -820,6 +820,11 @@ function _renderOnTrailCard(params, phase) {
     +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleAria', 'Toggle Trip Dialer details', {})) + '" title="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleTitle', 'Collapse/Expand', {})) + '">▾</button>'
     +   '</div>'
     +   '<div class="br-card-sep"></div>'
+    // Host-supplied on-trail strip (the Active Trip's clock / planned return /
+    // window / chips / doors). It renders INSIDE this card so an active trip
+    // has ONE status surface — not a band beside the dialer card (user report
+    // 2026-11). Trusted markup: the host escapes every value it interpolates.
+    +   (params && params.onTrailHtml ? String(params.onTrailHtml) : '')
     +   progressHtml
     +   sunriseHtml
     +   daylightHtml
@@ -828,13 +833,17 @@ function _renderOnTrailCard(params, phase) {
     + '</div>';
 }
 
-// Renders one card. `params` is what collectCompanionParams() returns, plus two
-// host-supplied extras:
-//   phase  'prep' | 'active' | 'wrap' (defaults to the draft-derived phase)
-//   now    the clock the ON-TRAIL card renders at (Date | ISO | ms). Optional:
-//          omitted, the card reads the live clock. Tests pin it so the
-//          time-relative rows (sunrise window, daylight deadline) are asserted
-//          at a stated hour rather than at whatever hour the suite runs.
+// Renders one card. `params` is what collectCompanionParams() returns, plus
+// three host-supplied extras:
+//   phase       'prep' | 'active' | 'wrap' (defaults to the draft-derived phase)
+//   now         the clock the ON-TRAIL card renders at (Date | ISO | ms). Optional:
+//               omitted, the card reads the live clock. Tests pin it so the
+//               time-relative rows (sunrise window, daylight deadline) are asserted
+//               at a stated hour rather than at whatever hour the suite runs.
+//   onTrailHtml trusted markup from an on-trail host (the Active Trip's clock,
+//               planned return, window bar, chips and doors). It renders inside
+//               the card and replaces the header's coarse '· On trail' sub, so
+//               the merged card states one clock, not two.
 export function renderCompanionCardHtml(params) {
   var draft = params.draft;
   if (!draft) return '';

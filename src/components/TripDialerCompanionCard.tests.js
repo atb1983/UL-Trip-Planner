@@ -55,6 +55,35 @@ test('TripDialerCompanionCard: collect gathers the canonical inputs for every su
   assert.match(html, /Trip Dialer/);
 });
 
+test('TripDialerCompanionCard: a host on-trail strip renders INSIDE the card', () => {
+  // User report 2026-11: the Active Trip rendered its status as a band BESIDE
+  // this card, so an active trip had two status surfaces. The host now hands
+  // the strip in and the card renders it in its own body, replacing the coarse
+  // '· On trail' header sub (one clock, not two).
+  const mount = (params) => withWindow({ localStorage: mkLocalStorage({}), atDeriveTripState: () => 'active' }, () => renderCompanionCardHtml(params));
+  const withStrip = mount({
+    draft: { origin: 'Sierra', startDate: '2099-04-10T06:00', routeId: 'r1' },
+    phase: 'active',
+    gear: { packed: 0, total: 0 },
+    env: { isPluginEnabled: () => true },
+    onTrailHtml: '<div class="atf-status-strip" data-host-strip="1">status</div>',
+  });
+  assert.match(withStrip, /data-trip-dialer-companion="1"/, 'the card still renders');
+  assert.match(withStrip, /data-host-strip="1"/, 'the host strip is rendered');
+  assert.ok(withStrip.indexOf('data-host-strip="1"') > withStrip.indexOf('data-trip-dialer-companion="1"'),
+    'and it sits INSIDE the card, after its opening element');
+  assert.doesNotMatch(withStrip, /br-card-sub/, 'the host strip is the one clock (no coarse sub restating it)');
+
+  const withoutStrip = mount({
+    draft: { origin: 'Sierra', routeId: 'r1' },
+    phase: 'active',
+    gear: { packed: 0, total: 0 },
+    env: { isPluginEnabled: () => true },
+  });
+  assert.doesNotMatch(withoutStrip, /data-host-strip/, 'no strip unless the host supplies one');
+  assert.match(withoutStrip, /br-card-sub/, 'and the card keeps its own header sub');
+});
+
 test('TripDialerCompanionCard: gear counts the pack, not the stored checklist', () => {
   // User report: the card read "0 of 2 packed" beside a Trip Dialer showing
   // "0/15 pkd" for the same trip. `td_gear_checklist` holds only rows with an
