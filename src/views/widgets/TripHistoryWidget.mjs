@@ -57,7 +57,7 @@ function () {
     return window.BaseWidget.container(
       h +
       '<div class="widget-mini-preview">'+
-        '<span style="font-size:15px;" aria-hidden="true">🧭</span>'+
+        '<span style="display:inline-flex;align-items:center;justify-content:center;color:var(--accent,#06b6d4);" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="m16.2 7.8-2.6 6-6 2.6 2.6-6z"></path></svg></span>'+
         '<span data-i18n="widget.trip.noTrips" style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);">No trips yet</span>'+
       '</div>'+
       '<div style="text-align:center;padding:12px 6px 6px;">'+
