@@ -267,6 +267,38 @@ async function runTests() {
       'live canonical score is not branded as demo data');
   });
 
+  await tester.group('no payload is handed to the scorer (one call, like the full panel)', (t) => {
+    // User report 2026-11: the card read 100 / "No deductions" while the full
+    // panel opened from its \u26f6 read 92 / "Wind \u221213". The card preferred a
+    // payload it had in reach (props.wx / the last forecast it saw); the panel
+    // fetched for itself. One trip, two forecasts. The card now passes ONLY
+    // the draft, so the canonical scorer fetches the same weather for both.
+    const seen = [];
+    const sb = buildSandbox({
+      storage: { 'td_shell_designer_draft': '{"origin":"Test City","intensity":"high"}' },
+      atComputeTripScore: function (draft, wx) {
+        seen.push(wx);
+        return { score: 92, hasLiveWeather: true, deductions: [{ icon: '\uD83D\uDCA8', label: 'Wind impact', val: 13, pct: 100 }] };
+      },
+      tdEnvScoreDraft: function (d) { return d; },
+    });
+    sb.sandbox.window.__tdLastWeatherData = { current: { temp: 14, wind: 36, rain: 0, uvi: 1 }, days: [] };
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreWidget(slot, {
+      draft: { origin: 'Test City', intensity: 'high' },
+      wx: { current: { temp: 14, wind: 0, rain: 0, uvi: 1 }, days: [] },
+    });
+    t.assert(seen.length > 0, 'the canonical scorer ran');
+    t.assert(seen.every(function (wx) { return wx === undefined; }),
+      'every call passes NO payload (props.wx and __tdLastWeatherData are ignored) — got '
+        + JSON.stringify(seen));
+    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-num"'] === '92',
+      'the card shows the canonical number (got '
+        + slot._textByFingerprint['data-bind="ov-scorecard-num"'] + ')');
+  });
+
   // User report 2026-10-18: this widget and the designer's Conditions score
   // card showed different numbers for ONE trip. The card resolved a live-state
   // draft (tdEnvScoreDraft), while this widget's fallback handed the canonical
