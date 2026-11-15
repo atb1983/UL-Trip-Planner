@@ -163,6 +163,18 @@ async function run() {
   const noDb = createPlannedTripsHandler({ getDb: () => null });
   await assert.rejects(() => noDb.execute('listPlannedTrips', [], 'user-a'), /Database is temporarily unavailable/);
 
+  // ── schema: a null recurrence is a stated "no rule" ──────────────────────
+  // The calendar's whole-record save sends `recurrence: null` for a trip that
+  // does not repeat — the same shape `toPlannedTripDto` returns. Validation
+  // rejected it while the handler was already ready for null, so the save
+  // failed with VALIDATION_ERROR before it ever reached the database.
+  assert.equal(rpcSchemas.savePlannedTrip.safeParse([{
+    id: 'pt-1', name: 'test', type: 'trip', startDate: '2026-11-11', recurrence: null,
+  }]).success, true, 'a null recurrence passes validation');
+  assert.equal(rpcSchemas.savePlannedTrip.safeParse([{
+    id: 'pt-1', name: 'test', startDate: '2026-11-11', recurrence: { freq: 'hourly' },
+  }]).success, false, 'an unknown frequency is still rejected');
+
   console.log('planned-trips.tests.js: all assertions passed');
 }
 

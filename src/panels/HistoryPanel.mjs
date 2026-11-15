@@ -406,6 +406,17 @@ function _historyPanelReadTrips() {
     } catch (_) {}
   }
 
+  // Feed the app's own 14-day climate memory: each archived trip's weather
+  // snapshot is real, dated exposure, which is what the effective-temperature
+  // acclimatization term needs. Bridge-guarded and best-effort — a missing
+  // module or a malformed entry never affects the history list itself.
+  try {
+    if (typeof window !== 'undefined' && window.ClimateHistory &&
+        typeof window.ClimateHistory.ingestTripLogs === 'function' && trips.length) {
+      window.ClimateHistory.ingestTripLogs(trips);
+    }
+  } catch (_) { /* climate history is best-effort */ }
+
   return trips;
 }
 
