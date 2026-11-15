@@ -5474,11 +5474,11 @@
     var _gcExpSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12"></path><path d="m7 8 5-5 5 5"></path><path d="M5 21h14"></path></svg>';
     var _gcDelSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>';
     var overflowItems = ''
-      + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="edit" data-gc-idx="' + idx + '">' + _gcIco(_gcEditSvg) + 'Edit Item</button>'
-      + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="duplicate" data-gc-idx="' + idx + '">' + _gcIco(_gcDupSvg) + 'Duplicate</button>'
-      + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="export" data-gc-idx="' + idx + '">' + _gcIco(_gcExpSvg) + 'Export</button>'
+      + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="edit" data-gc-idx="' + idx + '">' + _gcIco(_gcEditSvg) + _esc(_t('panel.gearCloset.editItem', 'Edit Item')) + '</button>'
+      + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="duplicate" data-gc-idx="' + idx + '">' + _gcIco(_gcDupSvg) + _esc(_t('panel.gearCloset.duplicate', 'Duplicate')) + '</button>'
+      + '<button type="button" class="sp-detail-more-item" role="menuitem" data-gc-detail="export" data-gc-idx="' + idx + '">' + _gcIco(_gcExpSvg) + _esc(_t('panel.gearCloset.export', 'Export')) + '</button>'
       + '<div class="sp-detail-more-divider" role="separator"></div>'
-      + '<button type="button" class="sp-detail-more-item sp-detail-more-item--danger" role="menuitem" data-gc-detail="delete" data-gc-idx="' + idx + '">' + _gcIco(_gcDelSvg) + 'Delete</button>';
+      + '<button type="button" class="sp-detail-more-item sp-detail-more-item--danger" role="menuitem" data-gc-detail="delete" data-gc-idx="' + idx + '">' + _gcIco(_gcDelSvg) + _esc(_gcStripLeadEmoji(_t('panel.gearCloset.delete', 'Delete'))) + '</button>';
     var _gcSearchSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>';
     var _gcScaleSvg = _gcSvg('svgScale', _GC_SVG_WEIGHT);
     // Header actions: NONE (user request) — the ⋯ overflow lives in the
@@ -5536,7 +5536,7 @@
     var weightHeroHtml = '<div class="sp-detail-weight-hero">'
       + '<div class="sp-detail-weight-ico" aria-hidden="true">' + _gcScaleSvg + '</div>'
       + '<div class="sp-detail-weight-info">'
-      + '<div class="sp-detail-weight-label">Weight</div>'
+      + '<div class="sp-detail-weight-label">' + _esc(_t('panel.gearCloset.weightLabel', 'Weight')) + '</div>'
       + '<div class="sp-detail-weight-val">' + formattedWeight + '</div>'
       + '</div>'
       + '<button type="button" class="sp-detail-weight-type ' + typeBadgeClass + '" data-gc-detail="cycle-type" data-gc-idx="' + idx + '" title="' + _esc(_t('panel.gearCloset.cycleWeightType', 'Click to cycle weight type: Base / Worn / Consumable')) + '" style="cursor:pointer;border:none;">' + typeEmoji + ' ' + typeLabel + '</button>'
@@ -5550,7 +5550,7 @@
     if (brandStr) {
       specCards += '<div class="sp-detail-spec">'
         + '<div class="sp-spec-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.6 13.4 12 22l-8.6-8.6a2 2 0 0 1 0-2.8L10 4h8v8l-6.6 6.6a2 2 0 0 1-2.8 0z"></path><circle cx="14.5" cy="7.5" r="1"></circle></svg></div>'
-        + '<div class="sp-spec-info"><div class="sp-spec-label">Brand</div>'
+        + '<div class="sp-spec-info"><div class="sp-spec-label">' + _esc(_t('panel.gearCloset.brandLabel', 'Brand')) + '</div>'
         + '<div class="sp-spec-value">' + _esc(brandStr) + '</div></div></div>';
     }
     // Category + subcategory spec cards carry the CANONICAL taxonomy icons
@@ -5559,7 +5559,7 @@
     // token has no taxonomy match.
     specCards += '<div class="sp-detail-spec">'
       + '<div class="sp-spec-ico" aria-hidden="true">' + _catIcon(catName) + '</div>'
-      + '<div class="sp-spec-info"><div class="sp-spec-label">Category</div>'
+      + '<div class="sp-spec-info"><div class="sp-spec-label">' + _esc(_t('panel.gearCloset.categoryLabel', 'Category')) + '</div>'
       + '<div class="sp-spec-value">' + _esc(_catLabel(catName)) + '</div></div></div>';
     // Subcategory spec card (pairs with Category in the 2-col grid). Renders
     // only when the item actually has a subcategory (shared _subLabel
@@ -5568,7 +5568,7 @@
     if (subLabel) {
       specCards += '<div class="sp-detail-spec">'
         + '<div class="sp-spec-ico" aria-hidden="true">' + (_subCatIcon(item) || '🗂️') + '</div>'
-        + '<div class="sp-spec-info"><div class="sp-spec-label">Subcategory</div>'
+        + '<div class="sp-spec-info"><div class="sp-spec-label">' + _esc(_t('panel.gearCloset.subcategoryLabel', 'Subcategory')) + '</div>'
         + '<div class="sp-spec-value">' + _esc(subLabel) + '</div></div></div>';
     }
     // Backpack-as-gear: capacity + comfort-load spec cards for backpacks
@@ -5578,27 +5578,27 @@
     if (bpCapL != null && !isNaN(Number(bpCapL))) {
       specCards += '<div class="sp-detail-spec sp-detail-spec--bp">'
         + '<div class="sp-spec-ico" aria-hidden="true">' + _gcSvg('svgBackpack','🎒') + '</div>'
-        + '<div class="sp-spec-info"><div class="sp-spec-label">Capacity</div>'
+        + '<div class="sp-spec-info"><div class="sp-spec-label">' + _esc(_t('panel.gearCloset.capacityLabel', 'Capacity')) + '</div>'
         + '<div class="sp-spec-value">' + _esc(String(Number(bpCapL))) + ' L</div></div></div>';
     }
     var bpComfortG = (item.isBackpack === true || _isCarryName(item)) ? item.comfortWeightG : null;
     if (bpComfortG != null && !isNaN(Number(bpComfortG))) {
       specCards += '<div class="sp-detail-spec sp-detail-spec--bp">'
         + '<div class="sp-spec-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="2"></circle><path d="M4 20h16"></path><path d="M7 20l3-11h4l3 11"></path></svg></div>'
-        + '<div class="sp-spec-info"><div class="sp-spec-label">Comfort Load</div>'
+        + '<div class="sp-spec-info"><div class="sp-spec-label">' + _esc(_t('panel.gearCloset.comfortLoadLabel', 'Comfort Load')) + '</div>'
         + '<div class="sp-spec-value">' + _esc(_fmtWeight(Number(bpComfortG))) + '</div></div></div>';
     }
     if (urlVal) {
       specCards += '<div class="sp-detail-spec">'
         + '<div class="sp-spec-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7"></path><path d="M14 11a5 5 0 0 0-7.1 0l-3 3a5 5 0 1 0 7.1 7.1l1.7-1.7"></path></svg></div>'
-        + '<div class="sp-spec-info"><div class="sp-spec-label">Product Link</div>'
+        + '<div class="sp-spec-info"><div class="sp-spec-label">' + _esc(_t('panel.gearCloset.productLinkLabel', 'Product Link')) + '</div>'
         + '<a href="' + _esc(urlVal) + '" target="_blank" rel="noopener noreferrer" class="sp-detail-ext-link">'
-        + '<span>Open product page</span><span class="sp-detail-ext-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7"></path><path d="M9 7h8v8"></path></svg></span>'
+        + '<span>' + _esc(_t('panel.gearCloset.openProductPageText', 'Open product page')) + '</span><span class="sp-detail-ext-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7"></path><path d="M9 7h8v8"></path></svg></span>'
         + '</a></div></div>';
     }
     // No Photo spec card: the image IS the hero banner with its 🔍 View
     // Image zoom (user request — a second Photo spec card was a duplicate).
-    var specsHtml = '<div class="sp-detail-section-title">Specifications</div>'
+    var specsHtml = '<div class="sp-detail-section-title">' + _esc(_t('panel.gearCloset.specifications', 'Specifications')) + '</div>'
       + '<div class="sp-detail-specs">' + specCards + '</div>';
 
     // Tags — mockup colored chips (accent / purple / orange cycling). The
@@ -5610,7 +5610,7 @@
       for (var tg = 0; tg < tagList.length; tg++) {
         tagChips += '<span class="sp-detail-tag' + TAG_PALETTE[tg % TAG_PALETTE.length] + '">' + _esc(tagList[tg]) + '</span>';
       }
-      tagsHtml = '<div class="sp-detail-section-title">Tags</div>'
+      tagsHtml = '<div class="sp-detail-section-title">' + _esc(_t('panel.gearCloset.tagsLabel', 'Tags')) + '</div>'
         + '<div class="sp-detail-tags">' + tagChips + '</div>';
     }
 
@@ -5619,7 +5619,7 @@
     // a legacy separate notes value renders as a second card when it
     // differs; a muted placeholder keeps the section present for empty
     // items so the field is discoverable.
-    var notesHtml = '<div class="sp-detail-section-title">Notes &amp; Specs</div>';
+    var notesHtml = '<div class="sp-detail-section-title">' + _esc(_t('panel.gearCloset.notesAndSpecs', 'Notes & Specs')) + '</div>';
     if (descVal) {
       notesHtml += '<div class="sp-detail-notes-card">' + _esc(descVal) + '</div>';
     }
@@ -5627,7 +5627,7 @@
       notesHtml += '<div class="sp-detail-notes-card sp-detail-notes-card--legacy">' + _esc(notesVal) + '</div>';
     }
     if (!descVal && !notesVal) {
-      notesHtml += '<div class="sp-detail-notes-card sp-detail-notes-card--empty">No notes added.</div>';
+      notesHtml += '<div class="sp-detail-notes-card sp-detail-notes-card--empty">' + _esc(_t('panel.gearCloset.noNotes', 'No notes added.')) + '</div>';
     }
 
     // Persistent footer actions rendered OUTSIDE the scrollable body via
@@ -5640,7 +5640,7 @@
     // positioned wrap so the document-delegated handler (parentNode
     // lookup) keeps working and the menu opens upward from the footer.
     var footerActions = '<div class="sp-detail-actions">'
-      + '<button type="button" class="sp-btn sp-btn--ghost" data-gc-detail="edit" data-gc-idx="' + idx + '"><span aria-hidden="true">' + _gcEditSvg + '</span> Edit</button>'
+      + '<button type="button" class="sp-btn sp-btn--ghost" data-gc-detail="edit" data-gc-idx="' + idx + '"><span aria-hidden="true">' + _gcEditSvg + '</span> ' + _esc(_t('panel.gearCloset.edit', 'Edit').replace(/^[^\p{L}\p{N}]+/u, '').trim()) + '</button>'
       + '<span class="sp-detail-more-wrap">'
       + '<button type="button" class="sp-detail-more" data-gc-detail-more aria-haspopup="menu" aria-expanded="false" aria-label="' + _esc(_t('panel.gearCloset.itemOptions', 'Item options')) + '" title="' + _esc(_t('panel.gearCloset.itemOptions', 'Item options')) + '"><span aria-hidden="true">⋯</span></button>'
       + '<div class="sp-detail-more-menu" role="menu" aria-label="' + _esc(_t('panel.gearCloset.itemOptions', 'Item options')) + '" hidden>' + overflowItems + '</div>'
