@@ -485,19 +485,19 @@ var HERO_TEMPLATE = `
                  as the Active Trip hero). Children keep the canonical
                  data-chip/data-stat hooks; the dashboard hydration calls the
                  shared AT pairing pass (atSyncChipPairs) to sync visibility. -->
-            <span class="trip-chip" data-chip="location" hidden data-i18n-title="dashboard.tooltip.tripLocation"><span class="trip-chip-ico" aria-hidden="true">📍</span><span class="trip-chip-txt"></span></span>
+            <span class="trip-chip" data-chip="location" hidden data-i18n-title="dashboard.tooltip.tripLocation"><span class="trip-chip-ico" aria-hidden="true" style="color:#38bdf8">${(window.UL_ICONS || {}).svgPin || ''}</span><span class="trip-chip-txt"></span></span>
             <span class="trip-chip-pair" data-chip-pair="activity-dist" hidden>
-              <span class="trip-chip" data-chip="activity" hidden data-i18n-title="dashboard.tooltip.tripActivity"><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRoute || ''}</span><span class="trip-chip-txt"></span></span>
+              <span class="trip-chip" data-chip="activity" hidden data-i18n-title="dashboard.tooltip.tripActivity"><span class="trip-chip-ico" aria-hidden="true" style="color:#34d399">${(window.UL_ICONS || {}).svgFootprints || (window.UL_ICONS || {}).svgRoute || ''}</span><span class="trip-chip-txt"></span></span>
               <!-- Intensity sits inside the activity-dist pair (user request):
                    activity · intensity · distance read as one unit. Driven by
                    the shared atHydrateHeroStat / atSyncChipPairs seams. -->
-              <span class="trip-chip ha-stat" data-stat="intensity" hidden data-i18n-title="dashboard.tooltip.statIntensity"><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
-              <span class="trip-chip ha-stat" data-stat="distance" hidden data-i18n-title="dashboard.tooltip.statDistance"><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance"></span></span>
+              <span class="trip-chip ha-stat" data-stat="intensity" hidden data-i18n-title="dashboard.tooltip.statIntensity"><span class="trip-chip-ico" aria-hidden="true" style="color:#fbbf24">${(window.UL_ICONS || {}).svgFlame || (window.UL_ICONS || {}).svgActivity || ''}</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
+              <span class="trip-chip ha-stat" data-stat="distance" hidden data-i18n-title="dashboard.tooltip.statDistance"><span class="trip-chip-ico" aria-hidden="true" style="color:#22d3ee">${(window.UL_ICONS || {}).svgRuler || ''}</span><span class="trip-chip-txt" data-bind="at-hero-distance"></span></span>
             </span>
-            <span class="trip-chip" data-chip="crew" hidden data-i18n-title="dashboard.tooltip.tripCrew"><span class="trip-chip-ico" aria-hidden="true">👤</span><span class="trip-chip-txt"></span></span>
+            <span class="trip-chip" data-chip="crew" hidden data-i18n-title="dashboard.tooltip.tripCrew"><span class="trip-chip-ico" aria-hidden="true" style="color:#a78bfa">${(window.UL_ICONS || {}).svgUser || ''}</span><span class="trip-chip-txt"></span></span>
             <span class="trip-chip-pair" data-chip-pair="when" hidden>
-              <span class="trip-chip" data-chip="start" hidden data-i18n-title="dashboard.tooltip.tripStart"><span class="trip-chip-ico" aria-hidden="true">📅</span><span class="trip-chip-txt"></span></span>
-              <span class="trip-chip td-rng-chip td-rng-type" data-chip="duration" hidden data-i18n-title="dashboard.tooltip.tripDurationChip"><span class="trip-chip-ico" aria-hidden="true">⏱️</span><span class="trip-chip-txt"></span></span>
+              <span class="trip-chip" data-chip="start" hidden data-i18n-title="dashboard.tooltip.tripStart"><span class="trip-chip-ico" aria-hidden="true" style="color:#60a5fa">${(window.UL_ICONS || {}).svgCalendar || ''}</span><span class="trip-chip-txt"></span></span>
+              <span class="trip-chip td-rng-chip td-rng-type" data-chip="duration" hidden data-i18n-title="dashboard.tooltip.tripDurationChip"><span class="trip-chip-ico" aria-hidden="true" style="color:#94a3b8">${(window.UL_ICONS || {}).svgClock || ''}</span><span class="trip-chip-txt"></span></span>
             </span>
             <!-- PR-N: dashboard status chips share the canonical .trip-chip
                  pill chrome (TripSummaryChips.mjs component / _shared-ui.css)
@@ -515,10 +515,10 @@ var HERO_TEMPLATE = `
                  All start hidden; the active-trip branch reveals the ones with
                  real values. (TODO: these live INSIDE #dashboard-trip-chips so
                  they ride the same hover-reveal group as the summary chips.) -->
-            <span class="trip-chip ha-stat" data-stat="elevation" hidden data-i18n-title="dashboard.tooltip.statElevation"><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMountain || ''}</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
-            <span class="trip-chip ha-stat" data-stat="bpw" hidden data-i18n-title="dashboard.tooltip.statBpw"><span class="trip-chip-ico" aria-hidden="true">🎒</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
-            <span class="trip-chip ha-stat" data-stat="hydration" hidden data-i18n-title="dashboard.tooltip.statHydration"><span class="trip-chip-ico" aria-hidden="true">🍱</span><span class="trip-chip-txt" data-bind="at-hero-hydration"></span></span>
-            <span class="trip-chip ha-stat sos-chip" data-stat="sos" hidden data-i18n-title="dashboard.tooltip.statSos"><span class="trip-chip-ico" aria-hidden="true">🚨</span><span class="trip-chip-txt" data-bind="at-hero-sos"></span></span>
+            <span class="trip-chip ha-stat" data-stat="elevation" hidden data-i18n-title="dashboard.tooltip.statElevation"><span class="trip-chip-ico" aria-hidden="true" style="color:#a3e635">${(window.UL_ICONS || {}).svgMountain || ''}</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
+            <span class="trip-chip ha-stat" data-stat="bpw" hidden data-i18n-title="dashboard.tooltip.statBpw"><span class="trip-chip-ico" aria-hidden="true" style="color:#f59e0b">'<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6V5a3 3 0 0 1 6 0v1"></path><path d="M6 8a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"></path><path d="M9 12h6"></path><path d="M9 16h4"></path></svg>'</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
+            <span class="trip-chip ha-stat" data-stat="hydration" hidden data-i18n-title="dashboard.tooltip.statHydration"><span class="trip-chip-ico" aria-hidden="true" style="color:#34d399">(window.UL_ICONS || {}).svgMeal || ''</span><span class="trip-chip-txt" data-bind="at-hero-hydration"></span></span>
+            <span class="trip-chip ha-stat sos-chip" data-stat="sos" hidden data-i18n-title="dashboard.tooltip.statSos"><span class="trip-chip-ico" aria-hidden="true" style="color:#f87171">${(window.UL_ICONS || {}).svgAlert || (window.UL_ICONS || {}).svgSignal || ''}</span><span class="trip-chip-txt" data-bind="at-hero-sos"></span></span>
           </div>
 
           <!-- Dashboard stat chips (km logged · home · last trip · completed
@@ -531,7 +531,7 @@ var HERO_TEMPLATE = `
                a static sibling (it is guidance copy, not a stat). -->
           <div class="dashboard-stat-chips" id="dashboard-stat-chips" hidden>
             <span class="trip-chip dashboard-chip dashboard-dist-chip" data-i18n-title="dashboard.tooltip.totalKm">
-              <span class="emoji" aria-hidden="true">${(window.UL_ICONS || {}).svgMountain || ''}</span>
+              <span class="emoji" aria-hidden="true" style="color:#22d3ee">${(window.UL_ICONS || {}).svgRoute || (window.UL_ICONS || {}).svgMountain || ''}</span>
               <span class="num" data-bind="total-km">0</span>
               <span data-i18n="dashboard.hero.chip.tracker"></span>
             </span>
@@ -539,15 +539,15 @@ var HERO_TEMPLATE = `
               <span data-bind="home-chip-text"></span>
             </span>
             <span class="trip-chip dashboard-chip dashboard-last-trip-chip" hidden data-i18n-title="dashboard.tooltip.lastTrip">
-              <span aria-hidden="true">📜</span>
+              <span aria-hidden="true" style="color:#94a3b8">${(window.UL_ICONS || {}).svgBook || ''}</span>
               <span data-bind="last-trip-text"></span>
             </span>
             <span class="trip-chip dashboard-chip dashboard-completed-chip" hidden data-i18n-title="dashboard.tooltip.completedTrips">
-              <span aria-hidden="true">🏆</span>
+              <span aria-hidden="true" style="color:#fbbf24">${(window.UL_ICONS || {}).svgTrophy || ''}</span>
               <span data-bind="completed-trips-text"></span>
             </span>
             <span class="trip-chip dashboard-chip dashboard-newuser-chip" hidden data-i18n-title="dashboard.tooltip.newUser">
-              <span aria-hidden="true">✨</span>
+              <span aria-hidden="true" style="color:#a78bfa">${(window.UL_ICONS || {}).svgSparkle || ''}</span>
               <span data-i18n="dashboard.hero.chip.newuser"></span>
             </span>
           </div>
