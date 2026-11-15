@@ -3811,6 +3811,23 @@ async function runTests() {
     t.assert(oneDay.tempLow === 8 && oneDay.nightTemp === '8°C',
       '1-day trip scopes the scan to day 0 only: ' + oneDay.nightTemp);
 
+    // The scan reports the effective-only extremes beside the widened band, so
+    // the Conditions card can name the reading the pack was actually sized on.
+    const effDay = withDays([{
+      actualLow: 5, actualHigh: 20,
+      cold: { temp: 5, effectiveC: 1 }, peak: { temp: 20, effectiveC: 24 },
+    }]).api._getWeather({ durationDays: 1 });
+    t.assert(effDay.tempLow === 1 && effDay.activeLow === 1,
+      'a colder effective reading widens the band and is reported separately (got '
+        + effDay.tempLow + ' / ' + effDay.activeLow + ')');
+    t.assert(effDay.tempHigh === 24 && effDay.activeHigh === 24,
+      'a warmer effective reading widens the high too (got '
+        + effDay.tempHigh + ' / ' + effDay.activeHigh + ')');
+    const rawOnly = withDays([{ actualLow: 5, actualHigh: 20, cold: { temp: 5 }, peak: { temp: 20 } }])
+      .api._getWeather({ durationDays: 1 });
+    t.assert(rawOnly.activeLow === null && rawOnly.activeHigh === null,
+      'a payload that states no effective reading reports none — never the air figure');
+
     const overnight = withDays(realDays).api._getWeather({
       origin: 'Yosemite', durationSource: 'overnight', durationDays: 0.48,
     });

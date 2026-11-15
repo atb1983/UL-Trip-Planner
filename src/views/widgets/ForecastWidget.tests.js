@@ -730,8 +730,8 @@ async function runTests() {
       'the Day Telemetry rain cell states the peak amount beside the chance');
     t.assert(/class="rain-mm">💧 5\.6 mm/.test(html),
       'the hourly row states the hour\'s own amount');
-    t.assert(/🌧️ 100% · 5\.6 mm/.test(html),
-      'the NOW row states the live block\'s amount');
+    t.assert(/100% · 5\.6 mm/.test(html) && /<svg/.test(html),
+      'the NOW row states the live block\'s amount beside its stroke icon');
     t.assert(!/💧 0 mm/.test(html) && !/· 0 mm/.test(html),
       'an unmeasured block never prints 0 mm anywhere on the card');
   });
@@ -1174,7 +1174,7 @@ async function runTests() {
     // Remind / Add-to-calendar wiring live in WeatherHazardCard.mjs, consumed
     // by BOTH the full panel and the compact widget.
     const hazKitSrc = fs.readFileSync(path.join(__dirname, 'WeatherHazardCard.mjs'), 'utf8');
-    t.assert(fullSrc.indexOf("import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards, hazardFireMs, hazardRemindersAvailable } from '/js/widgets/WeatherHazardCard.mjs'") !== -1,
+    t.assert(/import \{[^}]*WEATHER_HAZARD_CARD_CSS[^}]*weatherHazardListHtml[^}]*wireWeatherHazardCards[^}]*\} from '\/js\/widgets\/WeatherHazardCard\.mjs'/.test(fullSrc),
       'full widget imports the shared hazard-card kit');
     t.assert(/WEATHER_HAZARD_CARD_CSS/.test(fullSrc) && /weatherHazardListHtml\(/.test(fullSrc)
       && /wireWeatherHazardCards\(slotEl/.test(fullSrc),

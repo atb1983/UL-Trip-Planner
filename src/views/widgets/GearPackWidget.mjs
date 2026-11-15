@@ -10288,7 +10288,7 @@ function _gpRunPackAll(names, opts) {
       '.gp-item { display:flex; align-items:center; gap:8px; padding:5px 10px; min-height:36px; margin:1px 4px; border-radius:8px; border:1px solid transparent; cursor:pointer; transition:background 0.15s ease,border-color 0.15s ease,color 0.15s ease; position:relative; } ' +
       // The card's lower edge is not a row's edge: without this the last row sat
       // 2px off the rounded border while the header padded 10px at the top — the
-      // card looked short at the bottom. 6px + the row's own 2px = 8px, between
+      // card looked short at the bottom. 4px + the row's own 2px = 6px, between
       // the header's 10 and the 12 between cards, so the whole column reads as
       // one scale instead of three.
       '.gp-item:last-child { margin-bottom:4px; } ' +
