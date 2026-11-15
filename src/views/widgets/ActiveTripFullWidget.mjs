@@ -895,6 +895,13 @@ function _injectActiveTripStyles() {
     '.atf-wp-row { display:flex; align-items:center; justify-content:space-between; padding:7px 9px; background:rgba(255, 255, 255, 0.04); border:1px solid rgba(255, 255, 255, 0.04); border-radius:8px; font-size:11px; margin-bottom:5px; }' +
     '.atf-wp-left { display:flex; align-items:center; gap:8px; }' +
     '.atf-wp-elev { font-family:var(--font-mono, monospace); font-size:10.5px; color:#06b6d4; font-weight:700; }' +
+    // Flagged waypoints: a camp or a resupply stop is not just another pin.
+    // Icon + text (never colour alone), one shape for every surface that draws
+    // them — the route timeline and the next-stop card.
+    '.atf-wp-flag { display:inline-flex; align-items:center; gap:4px; font-size:9px; font-weight:800; letter-spacing:0.02em; padding:1px 6px; border-radius:99px; border:1px solid transparent; white-space:nowrap; }' +
+    '.atf-wp-flag--camp { color:#fcd34d; background:rgba(245,158,11,0.12); border-color:rgba(245,158,11,0.32); }' +
+    '.atf-wp-flag--resupply { color:#7dd3fc; background:rgba(56,189,248,0.12); border-color:rgba(56,189,248,0.32); }' +
+    '.atf-wp-flags { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }' +
 
     // Gear Checklist
     '.atf-gear-metrics { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }' +
@@ -1375,6 +1382,71 @@ function _atfWindowProgress(draft, state) {
 }
 
 // "Sep 1, 18:00" (year only when it differs from the current one).
+// ── Flagged waypoints (camp / resupply) ───────────────────────────────────
+// A camp or a resupply stop is not just another pin: it is where the plan
+// changes (sleep, water, food). ONE classifier answers for every surface that
+// draws a stop — the timeline, the next-stop card and the check-in action — so
+// a stop cannot wear a ⛺ in one place and nothing in another.
+//
+// A flag comes from one of three places, all read the same way:
+//   · the waypoint's own type (`type` / `kind` / `pointType`, or camp flags),
+//   · the `resupply` boolean some route records carry,
+//   · the user's saved resupply marks (`WaypointCheckins.resupplyStopIds`),
+//     matched on every id form the stop can be stored under.
+// `campNote` carries a schedule fragment ("Pitch by 18:40") when the itinerary
+// knows one; it extends the camp label rather than adding a second chip.
+function _atfWaypointFlags(wp, opts) {
+  opts = opts || {};
+  var flags = [];
+  if (!wp) return flags;
+  var norm = function (v) { return String(v == null ? '' : v).trim().toLowerCase(); };
+  var kinds = [norm(wp.type), norm(wp.kind), norm(wp.pointType), norm(wp.customPointType)];
+  var hasKind = function (k) { return kinds.indexOf(k) !== -1; };
+  var isCamp = wp.camp === true || wp.isCamp === true
+    || hasKind('camp') || hasKind('campsite') || opts.campSchedule != null;
+  var isResupply = wp.resupply === true || wp.isResupply === true
+    || hasKind('resupply') || hasKind('store') || hasKind('shop');
+  if (!isResupply && opts.resupplyIds) {
+    var ids = [];
+    if (opts.wpId != null) ids.push(String(opts.wpId));
+    if (opts.idx != null) ids.push('wp-' + opts.idx);
+    if (wp.id != null) ids.push(String(wp.id));
+    for (var i = 0; i < ids.length; i++) {
+      if (Object.prototype.hasOwnProperty.call(opts.resupplyIds, ids[i])) { isResupply = true; break; }
+    }
+  }
+  if (isResupply) {
+    flags.push({
+      key: 'resupply', icon: '\uD83D\uDED2',
+      label: _t('widget.activeTrip.route.resupply', 'Resupply'),
+      cls: 'atf-wp-flag--resupply'
+    });
+  }
+  if (isCamp) {
+    var campLabel = _t('widget.activeTrip.route.camp', 'Camp');
+    if (opts.campNote) campLabel += ' · ' + opts.campNote;
+    flags.push({
+      key: 'camp', icon: '\u26FA',
+      label: campLabel,
+      cls: 'atf-wp-flag--camp'
+    });
+  }
+  return flags;
+}
+
+/** The flags as markup: one chip each, icon + text, never colour alone. */
+function _atfWpFlagsHtml(flags) {
+  var out = '';
+  for (var i = 0; flags && i < flags.length; i++) {
+    var f = flags[i];
+    if (!f) continue;
+    out += '<span class="atf-wp-flag ' + f.cls + '">'
+      + '<span aria-hidden="true">' + f.icon + '</span> ' + _esc(f.label)
+      + '</span>';
+  }
+  return out;
+}
+
 function _atfReturnLabel(ms) {
   try {
     var d = new Date(ms);
@@ -3557,7 +3629,18 @@ function mountActiveTripFull(slotEl, props) {
         dist: (typeof rwp.distance === 'number') ? rwp.distance : (typeof rwp.mile === 'number' ? rwp.mile : null),
         elev: (typeof rwp.elevation === 'number') ? rwp.elevation : null,
         lat: (typeof rwp.lat === 'number') ? rwp.lat : null,
-        lon: (typeof rwp.lon === 'number') ? rwp.lon : null
+        lon: (typeof rwp.lon === 'number') ? rwp.lon : null,
+        // The stop's IDENTITY travels with it: the flags below (camp,
+        // resupply) and the check-in bucket are keyed off these fields, and
+        // dropping them here is why a typed camp stop rendered as a plain pin.
+        id: (rwp.id != null && rwp.id !== '') ? rwp.id : null,
+        type: rwp.type || rwp.waypointType || null,
+        kind: rwp.kind || null,
+        pointType: rwp.pointType || null,
+        customPointType: rwp.customPointType || null,
+        isCamp: rwp.isCamp === true,
+        camp: rwp.camp === true,
+        resupply: rwp.resupply === true || rwp.isResupply === true
       });
     }
     routeDist = (typeof route.distance === 'number') ? route.distance : null;
@@ -3613,7 +3696,15 @@ function mountActiveTripFull(slotEl, props) {
             dist: (typeof _rw2.distance === 'number') ? _rw2.distance : null,
             elev: (typeof _rw2.elevation === 'number') ? _rw2.elevation : null,
             lat: (typeof _rw2.lat === 'number') ? _rw2.lat : null,
-            lon: (typeof _rw2.lon === 'number') ? _rw2.lon : null
+            lon: (typeof _rw2.lon === 'number') ? _rw2.lon : null,
+            id: (_rw2.id != null && _rw2.id !== '') ? _rw2.id : null,
+            type: _rw2.type || _rw2.waypointType || null,
+            kind: _rw2.kind || null,
+            pointType: _rw2.pointType || null,
+            customPointType: _rw2.customPointType || null,
+            isCamp: _rw2.isCamp === true,
+            camp: _rw2.camp === true,
+            resupply: _rw2.resupply === true || _rw2.isResupply === true
           });
         }
       }
@@ -4879,20 +4970,23 @@ function mountActiveTripFull(slotEl, props) {
                 var _nextTitle = _isRound && _rtDeparted
                   ? (_t('widget.activeTrip.status.returnTo', 'Return to') + ' ' + _nwp.name)
                   : _nwp.name;
-                var _nextTags = [];
+                // Same classifier as the timeline: the stop you are walking to
+                // wears exactly the flags its row below wears (user request
+                // 2026-11: camps and resupply points are flagged waypoints).
+                var _nextFlags = [];
                 try {
                   var _nWC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+                  var _nRSet = {};
                   if (_nWC && typeof _nWC.resupplyStopIds === 'function' && window.localStorage && !_isRound) {
                     var _nRids = _nWC.resupplyStopIds(window.localStorage, _routeKey) || [];
-                    var _nWpId = (typeof _nWC.waypointId === 'function') ? _nWC.waypointId(_nwp, _currentWpIdx) : ('wp-' + _currentWpIdx);
-                    for (var _nri = 0; _nri < _nRids.length; _nri++) {
-                      if (String(_nRids[_nri]) === String(_nWpId) || String(_nRids[_nri]) === 'wp-' + _currentWpIdx) { _nextTags.push('🛒 ' + _t('widget.activeTrip.route.resupply', 'Resupply')); break; }
-                    }
+                    for (var _nri = 0; _nri < _nRids.length; _nri++) _nRSet[String(_nRids[_nri])] = true;
                   }
-                  if (!_isRound && _nwp && (_nwp.type === 'camp' || _nwp.kind === 'camp' || _nwp.isCamp === true || _nwp.camp === true)) {
-                    _nextTags.push('⛺ ' + _t('widget.activeTrip.route.camp', 'Camp'));
-                  }
-                } catch (_) {}
+                  var _nWpId = (_nWC && typeof _nWC.waypointId === 'function')
+                    ? String(_nWC.waypointId(_nwp, _currentWpIdx)) : ('wp-' + _currentWpIdx);
+                  _nextFlags = _atfWaypointFlags(_nwp, {
+                    resupplyIds: _nRSet, wpId: _nWpId, idx: _currentWpIdx
+                  });
+                } catch (_) { _nextFlags = []; }
                 var _nextEtaLbl = '';
                 try {
                   if (!_isRound && _plannedStartLbl && routeDist != null && routeDist > 0 && _legDistances && _legDistances[_currentWpIdx] != null) {
@@ -4916,7 +5010,7 @@ function mountActiveTripFull(slotEl, props) {
                       '<div style="font-size:12px; font-weight:800; color:#fff;">' + _esc(_nextTitle) + '</div>' +
                     '</div>' +
                   '</div>')) +
-                  (_nextTags.length ? '<div style="font-size:9.5px; color:#fde68a; font-weight:700; margin-bottom:6px;">' + _esc(_nextTags.join(' · ')) + '</div>' : '') +
+                  (_nextFlags.length ? '<div class="atf-wp-flags">' + _atfWpFlagsHtml(_nextFlags) + '</div>' : '') +
                   '<div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:8px;">' +
                     (_nwpDist != null && !_isRound ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _fmtKm(_nwpDist) + '</span> ' + _esc(_t('widget.activeTrip.route.toGo', 'to go')) + '</div>' : '') +
                     (_nwpElevDiff != null ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:' + (_nwpElevDiff >= 0 ? '#6ee7b7' : '#38bdf8') + '; font-weight:700;">' + (_nwpElevDiff >= 0 ? '+' : '') + _fmtElev(_nwpElevDiff) + '</span> ' + _esc(_t('widget.activeTrip.route.elev', 'elev')) + '</div>' : '') +
@@ -5190,21 +5284,18 @@ function mountActiveTripFull(slotEl, props) {
                         _metaParts.push('ETA ~ ' + _atfReturnLabel(_etaTi));
                       } catch (_) {}
                     }
-                    var _tagParts = [];
-                    if (_resupplyIdSet[String(_twId)] || _resupplyIdSet['wp-' + _ti]) _tagParts.push('🛒 ' + _t('widget.activeTrip.route.resupply', 'Resupply'));
-                    var _isCampStop = (_tw && (_tw.type === 'camp' || _tw.kind === 'camp' || _tw.isCamp === true || _tw.camp === true));
                     var _schedCampTw = null;
                     try { _schedCampTw = _schedCamp(_twId, _tw && _tw.name); } catch (_) { _schedCampTw = null; }
-                    if (_isCampStop || _schedCampTw) {
-                      var _campLbl = '⛺ ' + _t('widget.activeTrip.route.camp', 'Camp');
-                      if (_schedCampTw && (_schedCampTw.plannedArriveBy || _schedCampTw.plannedDepartAt)) {
-                        var _campTimes = [];
-                        if (_schedCampTw.plannedArriveBy) _campTimes.push((_t('widget.activeTrip.route.pitchBy', 'Pitch by') || 'Pitch by') + ' ' + _fmtSched(_schedCampTw.plannedArriveBy));
-                        if (_schedCampTw.plannedDepartAt) _campTimes.push((_t('widget.activeTrip.route.departure', 'Departure') || 'Departure') + ' ' + _fmtSched(_schedCampTw.plannedDepartAt));
-                        if (_campTimes.length) _campLbl += ' · ' + _campTimes.join(' · ');
-                      }
-                      _tagParts.push(_campLbl);
+                    var _campNote = '';
+                    if (_schedCampTw && (_schedCampTw.plannedArriveBy || _schedCampTw.plannedDepartAt)) {
+                      var _campTimes = [];
+                      if (_schedCampTw.plannedArriveBy) _campTimes.push((_t('widget.activeTrip.route.pitchBy', 'Pitch by') || 'Pitch by') + ' ' + _fmtSched(_schedCampTw.plannedArriveBy));
+                      if (_schedCampTw.plannedDepartAt) _campTimes.push((_t('widget.activeTrip.route.departure', 'Departure') || 'Departure') + ' ' + _fmtSched(_schedCampTw.plannedDepartAt));
+                      if (_campTimes.length) _campNote = _campTimes.join(' · ');
                     }
+                    var _wpFlags = _atfWaypointFlags(_tw, {
+                      resupplyIds: _resupplyIdSet, wpId: _twId, idx: _ti, campNote: _campNote
+                    });
                     _tml += '<div style="display:flex; align-items:stretch; gap:10px;">' +
                       '<div style="display:flex; flex-direction:column; align-items:center; width:16px; flex-shrink:0;">' +
                         '<div style="width:8px; height:8px; border-radius:50%; background:' + _dotColor + '; border:2px solid ' + (_isCurrent ? '#06b6d4' : 'rgba(255,255,255,0.1)') + '; flex-shrink:0; margin-top:4px;"></div>' +
@@ -5215,7 +5306,7 @@ function mountActiveTripFull(slotEl, props) {
                           '<span style="font-size:10px;">' + _ico + '</span>' +
                           '<span style="font-size:10.5px; font-weight:' + (_isCurrent ? '800' : '600') + '; color:' + (_isCurrent ? '#fff' : (_isDone ? '#10b981' : '#94a3b8')) + ';">' + _esc(_tw.name) + '</span>' +
                           (_isDone ? '<span style="font-size:9px; color:#10b981;">✓</span>' : '') +
-                          (_tagParts.length ? '<span style="font-size:9px; color:#fde68a; font-weight:700;">' + _esc(_tagParts.join(' · ')) + '</span>' : '') +
+                          (_wpFlags.length ? _atfWpFlagsHtml(_wpFlags) : '') +
                         '</div>' +
                         (_metaParts.length ? '<div style="font-size:9px; color:#64748b; margin-top:1px;">' + _esc(_metaParts.join(' · ')) + '</div>' : '') +
                       '</div>' +
