@@ -8,7 +8,7 @@
  *     accepting BOTH the short canonical keys ('lt0') and the legacy
  *     'range_*' tokens the gear forms store;
  *   • normTempKey / tempByKey — the token shapes resolve to the SAME band;
- *   • TEMPS — the 8-band grading (every band its own tone) that surfaces
+ *   • TEMPS — the 9-band grading (every band its own tone) that surfaces
  *     must NOT re-color in their own CSS.
  */
 'use strict';
@@ -38,10 +38,10 @@ function run() {
   const k = loadKit();
   assert.ok(k, 'window.GearKit bridge is set');
 
-  // ── TEMPS: 8 bands, every band its own tone (no repeated colors) ────
-  assert.equal(k.TEMPS.length, 8, 'eight canonical temperature bands');
+  // ── TEMPS: 9 bands, every band its own tone (no repeated colors) ────
+  assert.equal(k.TEMPS.length, 9, 'nine canonical temperature bands');
   const colors = k.TEMPS.map((b) => b.color);
-  assert.equal(new Set(colors).size, 8, 'every band has its own color (repeated colors were the user bug)');
+  assert.equal(new Set(colors).size, 9, 'every band has its own color (repeated colors were the user bug)');
 
   // ── Key normalization: short + legacy tokens resolve identically ────
   assert.equal(k.normTempKey('lt0'), 'lt0', 'short lt0 key');
@@ -57,7 +57,7 @@ function run() {
   assert.equal(k.tempBadgeLabel('any'), '🌡️ Any Temp', 'any temp chip label');
   assert.equal(k.tempBadgeLabel('range_lt0'), '🏔️ <0°C', 'legacy cold token chip label');
   assert.equal(k.tempBadgeLabel('lt0'), '🏔️ <0°C', 'short cold key chip label (same label)');
-  assert.equal(k.tempBadgeLabel('range_gt18'), '🔥 >18°C', 'legacy hot token chip label');
+  assert.equal(k.tempBadgeLabel('range_gt18'), '🔥 >20°C', 'legacy hot token chip label');
   assert.equal(k.tempBadgeLabel('range0_2'), '🧊 0–2°C', '0–2 band chip label');
 
   // ── actBadgeLabel: activity chips, same emoji + title format ────────
@@ -144,6 +144,17 @@ function run() {
   assert.equal(k.bandForTemp(5), 'range2_5', '5°C → 2–5 band (top edge)');
   assert.equal(k.bandForTemp(8), 'range5_8', '8°C → 5–8 band (top edge)');
   assert.equal(k.bandForTemp(18), 'range15_18', '18°C → 15–18 band (top edge)');
+  // ── 18–20 °C: a window between warm and hot, borrowing the hot rating ──
+  assert.equal(k.bandForTemp(19), 'range18_20', '19°C → the 18–20 window');
+  assert.equal(k.bandForTemp(20), 'gt18', '20°C belongs to the >20 band');
+  assert.equal(k.bandForTemp(21), 'gt18', 'above 20 stays in the hot band');
+  assert.equal((k.TEMPS.find((t) => t.key === 'range18_20') || {}).label, '18–20°C', 'the chip states the window');
+  const hotRows = k.suggestFor('Clothing', 'gt18', 'hiking', 'recommended', 'day').map((r) => r.name).sort();
+  const windowRows = k.suggestFor('Clothing', 'range18_20', 'hiking', 'recommended', 'day').map((r) => r.name).sort();
+  assert.deepEqual(windowRows, hotRows, '18–20 recommends exactly the >18 gear (one rating, one answer)');
+  const hotShelter = k.suggestFor('Shelter', 'gt18', 'any', 'recommended', 'overnight').map((r) => r.name).sort();
+  const windowShelter = k.suggestFor('Shelter', 'range18_20', 'any', 'recommended', 'overnight').map((r) => r.name).sort();
+  assert.deepEqual(windowShelter, hotShelter, 'the shelter system follows the borrowed rating');
   assert.equal(k.bandForTemp(25), 'gt18', '25°C → gt18');
 
   // ── tempColorForDisplay: universal display color grading ─────────────
@@ -408,6 +419,7 @@ function run() {
     range8_12: 'Down Quilt',
     range12_15: 'Down Quilt',
     range15_18: 'Summer Quilt',
+    range18_20: 'Summer Quilt',
     gt18: 'Summer Quilt'
   };
   // The BUDGET rows sit beside the ultralight one (user request: "lets have a
@@ -1035,7 +1047,8 @@ function run() {
     .filter((s) => s.layer === layer).map((s) => s.name).join(',');
   const criticalWx = { rainPercent: THRESHOLDS.rain.criticalMinPercent };
   const criticalWind = { windKmh: THRESHOLDS.wind.criticalMinKmh };
-  const ordinaryBands = { lt0: 'Insulated Pants', range8_12: 'Softshell Pants', gt18: 'Trail Pants / Shorts' };
+  const ordinaryBands = { lt0: 'Insulated Pants', range8_12: 'Softshell Pants',
+    range18_20: 'Trail Pants / Shorts', gt18: 'Trail Pants / Shorts' };
   for (const band of Object.keys(ordinaryBands)) {
     // Advisory rain (the ladder's own trigger) must NOT promote: the catalog's
     // ordinary answer stays exactly as it is on a dry day.
@@ -2720,8 +2733,11 @@ function run() {
     const gatedBands = k.TEMPS.map((t) => t.key).filter((b) =>
       names('Clothing', b, 'hiking', 'recommended').includes('Packable Windbreaker')
       && !names('Clothing', b, 'hiking', 'ultralight').includes('Packable Windbreaker'));
-    assert.equal(JSON.stringify(gatedBands), JSON.stringify(['range15_18', 'gt18']),
-      'the windbreaker is the Recommended-only row, gated at exactly the two bands it was asked for');
+    // Three bands, not two: 18–20 °C borrows the >18 rating, so the window the
+    // band was carved out of is answered by the same row (the gate is still
+    // exact — every OTHER band is excluded, which is what this asserts).
+    assert.equal(JSON.stringify(gatedBands), JSON.stringify(['range15_18', 'range18_20', 'gt18']),
+      'the windbreaker is the Recommended-only row, gated at exactly the warm bands it was asked for');
 
     // 5. NO ROW IS DEAD. Every catalog row must be renderable by SOME input: a
     //    typo in an `act` token (`runing`) or a `temp` band that does not exist

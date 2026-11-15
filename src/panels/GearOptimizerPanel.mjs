@@ -2553,7 +2553,7 @@
   // hardcoded rank, so moving the limit moves the band set with it.
   var _BAND_UPPER = {
     lt0: 0, range_lt0: 0, range0_2: 2, range2_5: 5, range5_8: 8,
-    range8_12: 12, range12_15: 15, range15_18: 18, gt18: 99, range_gt18: 99
+    range8_12: 12, range12_15: 15, range15_18: 18, range18_20: 20, gt18: 99, range_gt18: 99
   };
   // Cold-weather filter: keep gear rated at the threshold or colder. An Any-
   // temperature item stays because its rating explicitly covers cold bands.
@@ -3448,7 +3448,7 @@
       // same table, kept for that load only.
       shelterSystem = (GK && typeof GK.shelterSystemForBand === 'function')
         ? GK.shelterSystemForBand(kitBand, _mode)
-        : kitBand === 'gt18' ? 'bivy'
+        : (kitBand === 'gt18' || kitBand === 'range18_20') ? 'bivy'
         : (kitBand === 'range15_18' && _mode === 'ultralight') ? 'tarp'
         : 'tent';
       if (layer !== shelterSystem) return null;
