@@ -137,8 +137,9 @@
     var h = window.BaseWidget.header('📦', _t('dashboard.widget.gearCloset.title', 'Gear Closet'), null, { metaHtml: '', i18nKey: 'widget.title.gearCloset' });
 
     // Mini-preview (collapsed state) — item count + total weight
+    var boxSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"></path><path d="M3 8l9 5 9-5"></path><path d="M12 13v8"></path></svg>';
     var miniHtml = '<div class="widget-mini-preview" style="gap:8px;">' +
-      '<span style="font-size:15px;" aria-hidden="true">📦</span>' +
+      '<span style="display:inline-flex;align-items:center;justify-content:center;color:var(--accent,#06b6d4);" aria-hidden="true">' + boxSvg + '</span>' +
       '<span style="font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);">' + countText + '</span>' +
       '<span style="margin-left:auto;font-size:11px;font-weight:800;color:var(--accent,#06b6d4);font-family:\'Sora\',sans-serif;">' + (count > 0 ? fmtWeight(stats.total) : '') + '</span>' +
     '</div>';
