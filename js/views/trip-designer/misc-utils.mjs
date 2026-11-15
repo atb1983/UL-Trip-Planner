@@ -302,14 +302,30 @@ globalThis.tdReadDiscoverySuggestionNames = function tdReadDiscoverySuggestionNa
 // The THEME Inspiration would print on a place — the same field chain its own
 // formatPlace() walks (tags → category → region), so a chip's theme and the
 // Inspiration hero's tag can never disagree about the same saved place.
+// A place TYPE is not a theme. Saved places and discoveries frequently store
+// `category: 'Location'` (or 'Place' / 'Other'), and printing that on every
+// chip made the whole suggestion row say "Location · Walk · 1d …" — the type
+// word the destination field already implies. Generic type words resolve to
+// no theme, so the chip falls back to its own idea badge instead.
+var _TD_GENERIC_PLACE_THEMES = {
+  location: 1, place: 1, places: 1, other: 1, 'my location': 1,
+  ubicación: 1, ubicacion: 1, lugar: 1, lugares: 1, otro: 1, otros: 1
+};
+function _tdPlaceThemeIsGeneric(theme) {
+  var v = String(theme || '').trim().toLowerCase();
+  return !!_TD_GENERIC_PLACE_THEMES[v];
+}
 function _tdPlaceTheme(p) {
   if (!p || typeof p !== 'object') return '';
   var tags = Array.isArray(p.tags) ? p.tags.filter(function (t) {
-    return typeof t === 'string' && !!t.trim();
+    return typeof t === 'string' && !!t.trim() && !_tdPlaceThemeIsGeneric(t);
   }) : [];
-  var theme = tags.length ? tags.slice(0, 2).join(' · ') : (p.category || p.region || '');
+  var fallback = p.category || p.region || '';
+  if (_tdPlaceThemeIsGeneric(fallback)) fallback = '';
+  var theme = tags.length ? tags.slice(0, 2).join(' · ') : fallback;
   return String(theme || '').trim();
 }
+globalThis.tdPlaceThemeIsGeneric = _tdPlaceThemeIsGeneric;
 
 // name (lowercased) → theme, for the places the suggestion row may dress chips
 // with. Read from the same keys Inspiration's getPlaces() feeds from; saved
