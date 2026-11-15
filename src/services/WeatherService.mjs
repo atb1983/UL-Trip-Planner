@@ -125,6 +125,10 @@ import { WeatherNextProvider } from './weather-providers/WeatherNextProvider.mjs
 import { LogisticsEvaluator } from './LogisticsEvaluator.mjs';
 import { MissionWindowService } from './MissionWindowService.mjs';
 import { WeatherDemoState } from './WeatherDemoState.mjs';
+// The ONE owner of "what does this air feel like on a body in motion".
+// Attached additively to the slots below as `effectiveC`; the provider's own
+// `feel` keeps its meaning, so every existing consumer is unaffected.
+import { effectiveForSlot } from '../../js/effective-temperature.mjs';
 
 export const EnvironmentUtils = {
   calculateMoonPhase(dt) {
@@ -407,7 +411,7 @@ export const WeatherInteractor = {
     const moonPhase = EnvironmentUtils.calculateMoonPhase(current.dt);
     const moonTimes = EnvironmentUtils.getMoonTimes(moonPhase);
 
-    return {
+    const payload = {
       location: current.name, cityId: current.id, dt: current.dt,
       moonPhase,
       isNight: (current.dt < astro.sunriseRaw || current.dt > astro.sunsetRaw),
@@ -424,6 +428,70 @@ export const WeatherInteractor = {
       fetchedAt: Date.now(),
       days, current: { ...provider.formatSlot(current, true), dt: current.dt }
     };
+    this._attachEffectiveTemps(payload, astro);
+    return payload;
+  },
+
+  /**
+   * Attach `effectiveC` to the current reading and to each day's start / peak /
+   * cold slots, computed by the ONE engine in js/effective-temperature.mjs.
+   *
+   * Additive by contract: `feel` keeps stating the provider's apparent
+   * temperature, and only consumers that ask for the better reading read
+   * `effectiveC`. The engine reports every term it could NOT compute, so a
+   * payload with no UV index (OpenWeather 2.5) simply carries no solar gain
+   * instead of a fabricated clear sky.
+   *
+   * Trajectory is the next CHRONOLOGICAL reading inside the payload: a cold
+   * slot is nudged by the day's first hourly block (the warming that follows
+   * dawn), a peak slot by the next day's first block (the cooling that follows
+   * the afternoon). Ground memory is the day's own mean, which is the only
+   * surface-history statement this payload makes.
+   */
+  _attachEffectiveTemps(payload, astro) {
+    if (!payload) return payload;
+    const nightAt = (dt) => {
+      const t = Number(dt);
+      const sunrise = Number(astro && astro.sunriseRaw) || 0;
+      const sunset = Number(astro && astro.sunsetRaw) || 0;
+      if (!isFinite(t) || !sunrise || !sunset) return false;
+      return t < sunrise || t > sunset;
+    };
+    const enrich = (slot, nextTemp, meanTempC) => {
+      if (!slot || typeof slot !== 'object') return slot;
+      const eff = effectiveForSlot(
+        { ...slot, meanTempC },
+        nextTemp != null ? { temp: nextTemp } : null,
+        { isNight: nightAt(slot.dt != null ? slot.dt : payload.dt) },
+      );
+      if (eff && eff.ok && eff.effectiveC != null) slot.effectiveC = eff.effectiveC;
+      return slot;
+    };
+    const days = Array.isArray(payload.days) ? payload.days : [];
+    const firstHourlyTemp = (day) => (day && Array.isArray(day.hourly) && day.hourly[0] && day.hourly[0].slot
+      && isFinite(Number(day.hourly[0].slot.temp)) ? Number(day.hourly[0].slot.temp) : null);
+    for (let i = 0; i < days.length; i++) {
+      const day = days[i];
+      if (!day) continue;
+      const hi = Number(day.actualHigh);
+      const lo = Number(day.actualLow);
+      const peakTemp = day.peak ? Number(day.peak.temp) : NaN;
+      const coldTemp = day.cold ? Number(day.cold.temp) : NaN;
+      const mean = (isFinite(hi) && isFinite(lo)) ? ((hi + lo) / 2)
+        : ((isFinite(peakTemp) && isFinite(coldTemp)) ? ((peakTemp + coldTemp) / 2) : null);
+      const firstHour = firstHourlyTemp(day);
+      const nextDayFirstHour = firstHourlyTemp(days[i + 1]);
+      enrich(day.start, firstHour != null ? firstHour : peakTemp, mean);
+      enrich(day.cold, firstHour != null ? firstHour : coldTemp, mean);
+      enrich(day.peak, nextDayFirstHour != null ? nextDayFirstHour : peakTemp, mean);
+    }
+    if (payload.current) {
+      const today = days[0];
+      const next = firstHourlyTemp(today) != null ? firstHourlyTemp(today)
+        : (today && today.start && isFinite(Number(today.start.temp)) ? Number(today.start.temp) : null);
+      enrich(payload.current, next, null);
+    }
+    return payload;
   },
 
   _calculateAstroData(current, forecast, tzOffset) {
