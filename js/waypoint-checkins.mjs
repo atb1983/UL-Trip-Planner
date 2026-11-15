@@ -598,6 +598,48 @@
   var RETURN_WP_ID = 'wp-return';
 
   /**
+   * When the trip in `draft` started, in ms, or null when nothing states it.
+   *
+   * Check-in records are route-scoped, and an origin-only round trip's bucket is
+   * literally 'default' with the stable ids 'wp-0' / 'wp-return'. A new trip at
+   * the same trailhead therefore reads the PREVIOUS trip's records as its own and
+   * reports a complete loop before the walker has checked in. Readers use this
+   * as a lower bound so a finished trip's records cannot tick a fresh one.
+   * Null keeps the readers' old behaviour instead of guessing.
+   */
+  function tripStartMs(draft) {
+    draft = draft || {};
+    var cands = [draft.startedAt, draft.tripStartedAt, draft.startTimestamp, draft.startAt];
+    for (var i = 0; i < cands.length; i++) {
+      var v = cands[i];
+      var n = (typeof v === 'number') ? v
+        : (typeof v === 'string' && v.trim() ? Date.parse(v) : NaN);
+      if (isFinite(n) && n > 0) return n;
+    }
+    if (draft.startDate) {
+      var stamp = String(draft.startDate) + (draft.startTime ? ' ' + String(draft.startTime) : '');
+      var parsed = Date.parse(stamp);
+      if (isFinite(parsed) && parsed > 0) return parsed;
+    }
+    return null;
+  }
+
+  /**
+   * Drop records that predate `since` (a previous trip's check-ins). Records
+   * with no timestamp are kept — an unknown age is not evidence of staleness.
+   */
+  function sinceFilter(checkins, since) {
+    if (!Array.isArray(checkins)) return [];
+    var from = Number(since);
+    if (!isFinite(from) || from <= 0) return checkins.slice();
+    return checkins.filter(function (rec) {
+      var ts = Number(rec && rec.timestamp);
+      return !isFinite(ts) || ts >= from;
+    });
+  }
+
+
+  /**
    * Canonical "where am I" pointer for a route (docs/weather-providers.md
    * check-in progress pointer): the FIRST waypoint that has no check-in — the
    * one the user is heading to — or null when all of them are checked in.
@@ -963,6 +1005,8 @@
     removeBreak: removeBreak,
     paceSummary: paceSummary,
     waypointId: waypointId,
+    tripStartMs: tripStartMs,
+    sinceFilter: sinceFilter,
     RETURN_WP_ID: RETURN_WP_ID,
     currentWaypoint: currentWaypoint,
     isComplete: isComplete,

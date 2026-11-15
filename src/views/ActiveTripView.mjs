@@ -14430,6 +14430,14 @@ function atCurrentLocation(draft) {
   var routeKey = atRouteKey(draft);
   var checkins = [];
   try { checkins = window.WaypointCheckins.loadCheckins(window.localStorage, routeKey) || []; } catch (_) { checkins = []; }
+  // A start-only trip shares the 'default' bucket and its ids, so the last
+  // trip's records would otherwise make a fresh trip read as finished.
+  try {
+    var WCref = window.WaypointCheckins;
+    if (typeof WCref.sinceFilter === 'function') {
+      checkins = WCref.sinceFilter(checkins, (typeof WCref.tripStartMs === 'function') ? WCref.tripStartMs(draft) : null);
+    }
+  } catch (_) { /* older store — keep the records as loaded */ }
   var current = null;
   try { current = window.WaypointCheckins.currentWaypoint(wps, checkins); } catch (_) { current = null; }
   var complete = false;
