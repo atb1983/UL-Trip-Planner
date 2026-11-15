@@ -6209,31 +6209,68 @@
     box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
   }
 
-  /* ── Side-by-Side Route Pills Row ────────────────────────────── */
-  .td-route-pills-row {
+  /* ── The route chain — one ordered list, top-down = travel order ── */
+  /* Row 1 is the START, with the trip shape at its right: one way / round trip
+     is a property of the whole trip, so it belongs beside the point the trip
+     starts from, not in a row of its own under the end point. */
+  .td-route-head {
     display: flex;
     align-items: center;
     gap: 10px;
     width: 100%;
   }
 
-  .td-route-pills-row .td-location-pill {
-    flex: 1;
+  .td-route-head .td-location-pill {
+    flex: 1 1 auto;
     min-width: 0;
   }
 
-  /* The connector between the two pills: the arrow AND the straight-line
-     distance it measures (user request 2026-11-10: "integrate the distance
-     better with the ui ux"). One row states the route and how long it is; the
-     old full-width strip below Add stop is gone. */
+  .td-route-head .td-route-shape {
+    flex: 0 0 auto;
+    margin-top: 0;
+  }
+
+  /* The shape toggle is display:inline-flex, which out-ranks the UA's
+     [hidden] rule — without this an "if applicable" control would render in
+     the start row for a one-point trip. */
+  .td-route-shape[hidden] {
+    display: none;
+  }
+
+  /* Narrow widths: the toggle drops under the start pill instead of squeezing
+     the place name it sits beside. */
+  @media (max-width: 420px) {
+    .td-route-head {
+      flex-wrap: wrap;
+    }
+    .td-route-head .td-route-shape {
+      width: 100%;
+      justify-content: flex-end;
+    }
+  }
+
+  /* The chain's LAST step: the end point closes the list. It used to sit beside
+     the start, above the stops that come before it, which read as "start, end,
+     then some places after the end". */
+  .td-route-end {
+    margin-top: 10px;
+  }
+
+  .td-route-end .td-location-pill {
+    margin: 0;
+  }
+
+  /* The measured length CLOSES the chain: the arrow AND the straight-line
+     distance for every leg above it. Row layout, centred, with the estimate
+     caption wrapping under the total. */
   .td-route-conn {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     align-items: center;
     justify-content: center;
-    gap: 1px;
-    flex-shrink: 0;
-    min-width: 52px;
+    gap: 6px;
+    width: 100%;
+    margin-top: 10px;
   }
 
   .td-route-arrow {
@@ -9571,6 +9608,70 @@
     white-space: nowrap;
     pointer-events: none;
     user-select: none;
+  }
+
+  /* Reorder affordances on a stop pill. A route is an ORDER and the stops are
+     the part of it the user sequences, so the order is editable where it is
+     read. Same chrome as .td-pill-remove; 36px on coarse pointers because this
+     is a touch target in the field (documented exception to 44px — it lives
+     inside the pill, whose own row is the larger target). */
+  .td-pill-move {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    margin: 0;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: none;
+    color: var(--td-text-tertiary, #64748b);
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+    font-family: inherit;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+
+  .td-pill-move .ul-ico-svg,
+  .td-pill-move svg {
+    width: 13px;
+    height: 13px;
+    display: block;
+  }
+
+  .td-pill-move:hover {
+    color: var(--td-accent, #06b6d4);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 12%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
+  }
+
+  .td-pill-move:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+
+  .td-pill-move[hidden] {
+    display: none;
+  }
+
+  /* The move pair LEADS the action cluster, so it carries the auto margin that
+     parks the controls at the right end of the pill; the ✕ follows it instead
+     of grabbing the same auto margin for itself. */
+  .td-location-pill-extra .td-pill-move--up {
+    margin-left: auto;
+  }
+
+  .td-location-pill-extra .td-pill-remove {
+    margin-left: 2px;
+  }
+
+  @media (pointer: coarse) {
+    .td-pill-move {
+      width: 36px;
+      height: 36px;
+    }
   }
 
   .td-add-stop-btn {

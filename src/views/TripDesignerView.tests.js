@@ -16983,16 +16983,19 @@ async function runTests() {
       'apply: the distance reports every leg (origin → 2 stops → end), got: '
         + (distLegs && distLegs.textContent));
 
-    // The distance is a property of the CONNECTOR, not a row of its own
-    // (user request: "integrate the distance better with the ui ux"). It sits
-    // in the pills row between the two pills it measures, and no strip below
-    // the stops states it a second time.
+    // The chain reads in travel order — start, stops, Add stop, END point — and
+    // the measured length CLOSES it (user request 2026-11: "the last stop would
+    // be the destination"). The km caption describes every leg above it, so it
+    // sits under them rather than between two pills that are no longer adjacent;
+    // it is still one statement, never a second visible row.
     const connAt = mjsSrc.indexOf('class="td-route-conn"');
     const distAt = mjsSrc.indexOf('id="td-route-dist"');
     const destAt = mjsSrc.indexOf('id="td-pill-dest"');
-    t.assert(connAt > -1 && connAt < distAt && distAt < destAt,
-      'distance: the km caption rides the connector between the pills (got positions '
-        + connAt + '/' + distAt + '/' + destAt + ')');
+    const addStopAt = mjsSrc.indexOf('id="td-add-stop"');
+    t.assert(destAt > -1 && connAt > -1 && distAt > -1 && addStopAt > -1
+      && addStopAt < destAt && destAt < connAt && connAt < distAt,
+      'distance: the km caption closes the chain under the end point (got positions '
+        + addStopAt + '/' + destAt + '/' + connAt + '/' + distAt + ')');
     t.assert(/td-route-dist-legs td-sr-only/.test(mjsSrc),
       'distance: the leg breakdown is the screen-reader line, not a second visible row');
 

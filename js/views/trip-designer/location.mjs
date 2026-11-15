@@ -526,6 +526,13 @@ globalThis.tdRenderLocationPills = function tdRenderLocationPills(canvasEl, stat
     }
   }
 
+  // The reorder affordances follow the list they reorder: up on the first stop
+  // and down on the last would move nothing, so those buttons are hidden
+  // (tdSyncStopMoveButtons is the one owner of that rule).
+  if (typeof tdSyncStopMoveButtons === 'function') {
+    try { tdSyncStopMoveButtons(canvasEl); } catch (_) { /* best-effort */ }
+  }
+
   // Keep the straight-line route-distance readout in sync with the pills.
   if (typeof tdSyncRouteShapeUi === 'function') {
     try { tdSyncRouteShapeUi(canvasEl, state); } catch (_) { /* best-effort */ }
