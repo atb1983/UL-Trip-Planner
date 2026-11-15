@@ -3411,18 +3411,54 @@
     }
   }
 
+  function _normGearMatchName(v) {
+    return String(v || '').trim().toLowerCase();
+  }
+
+  function _readClosetItemsForKitEdit() {
+    try {
+      if (typeof window !== 'undefined' && window.gearClosetStore && typeof window.gearClosetStore.read === 'function') {
+        var storeItems = window.gearClosetStore.read();
+        if (Array.isArray(storeItems)) return storeItems;
+      }
+    } catch (_) { /* fall through */ }
+    try {
+      if (typeof window !== 'undefined' && Array.isArray(window.cachedGearItems)) return window.cachedGearItems;
+    } catch (_) { /* fall through */ }
+    try {
+      if (typeof localStorage === 'undefined') return [];
+      var raw = localStorage.getItem('td_gear_closet') || localStorage.getItem('trip_dialed_master_gear_cache') || '';
+      var parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) { return []; }
+  }
+
+  function _findExistingClosetItemForKit(name, category) {
+    var needle = _normGearMatchName(name);
+    if (!needle) return null;
+    var catNeedle = _normGearMatchName(category);
+    var items = _readClosetItemsForKitEdit();
+    var fallback = null;
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (!it || typeof it !== 'object') continue;
+      var itName = _normGearMatchName(it.name || it.item || it.title);
+      if (itName !== needle) continue;
+      if (!catNeedle) return it;
+      var itCat = _normGearMatchName(it.category || it.cat || '');
+      if (itCat === catNeedle) return it;
+      if (!fallback) fallback = it;
+    }
+    return fallback;
+  }
+
   /** The First Aid Kit card's "Add to Closet", run from the delegated click
-   *  listener above. Opens the canonical Add Gear dialog in CREATE mode with
-   *  the kit's name + category pre-filled (GearEditDialog's
+   *  listener above. If the same kit item already exists in the closet, open
+   *  the canonical Edit dialog for it; otherwise open the canonical Add dialog
+   *  in CREATE mode with the kit's name + category pre-filled (GearEditDialog's
    *  `globalShowAddGearModalWithPrefilledItem`, the seam GearPack uses for the
-   *  same action) and falls back to the Gear Closet PANEL when the dialog is
-   *  not on the page — the closet is where the item would land either way.
-   *
-   *  It used to call `window.showGearCloset(name, cat)` as its second hop: no
-   *  such global exists anywhere in the app, so the fallback was dead, and
-   *  `globalShowPanel('gear-closet', { prefill })` ignores a prefill prop
-   *  (GearClosetPanel has no `prefill` mount contract), so the first hop opened
-   *  an UNFILLED panel. Both are corrected here. */
+   *  same action) and fall back to the Gear Closet PANEL when dialogs are not
+   *  available. */
   function _addKitToCloset(el) {
     var name = _attr(el, 'data-gp-add-closet-name');
     if (!name) return;
@@ -3460,6 +3496,11 @@
     // shape that leaves the reader unsure which one is live.
     _closeKitModal();
     try {
+      var existing = _findExistingClosetItemForKit(prefill.name, prefill.category);
+      if (existing && typeof window.globalShowEditGearModal === 'function') {
+        window.globalShowEditGearModal(existing);
+        return;
+      }
       if (typeof window.globalShowAddGearModalWithPrefilledItem === 'function') {
         window.globalShowAddGearModalWithPrefilledItem(prefill);
         return;
