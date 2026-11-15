@@ -5350,6 +5350,106 @@ async function runTests() {
         + (row && row.savesG) + ')');
   });
 
+  // A SWAP IS NOT FIT-NEUTRAL (user request: "add a warning if the elements
+  // shown may not fit the trip or if they are risky … it is lighter but it is
+  // not best for temperature, or best for your activity"). The scan pairs items
+  // on LAYER and WEIGHT, so the lighter pick can be rated for another band or
+  // another activity — and the card must state the fit the saving costs.
+  await tester.group('gearPackLighterSwaps states the fit a swap trades away', function (t) {
+    const heavy = {
+      name: 'Winter Static Layer', category: 'Clothing', subcategory: 'Clothing>Static',
+      weight: 520, bestForTemp: 'range2_5', bestForActivity: 'hiking',
+    };
+    function withTrip(closet, checklist) {
+      const core = buildCore({
+        storage: {
+          td_gear_pack_strategy: 'manual',
+          td_gear_closet: JSON.stringify(closet),
+          td_gear_checklist: JSON.stringify(checklist),
+        },
+      });
+      // A 2–5 °C walking trip: the band × activity pair every swap is judged on.
+      core.api.window.__tdWeatherService = {
+        getWeatherData() {
+          return {
+            current: { temp: 4, wind: 5, rain: 0 },
+            days: [{ actualLow: 4, actualHigh: 5, cold: { temp: 4 }, peak: { temp: 5 } }],
+          };
+        },
+      };
+      return core;
+    }
+
+    // TEMPERATURE: the lighter pick is rated for a warmer band.
+    const offBand = withTrip([
+      heavy,
+      { name: 'Summer Static Layer', category: 'Clothing', subcategory: 'Clothing>Static', weight: 210, bestForTemp: 'range15_18', bestForActivity: 'hiking' },
+    ], { 'Winter Static Layer': true }).api.gearPackLighterSwaps();
+    const bandRow = offBand.filter(function (s) { return s.to === 'Summer Static Layer'; })[0];
+    t.assert(!!bandRow, 'the off-band alternative is still offered (got ' + JSON.stringify(offBand) + ')');
+    t.assert(!!bandRow && !!bandRow.risk && bandRow.risk.temp === true && bandRow.risk.act === false,
+      'it is flagged on the TEMPERATURE axis only (got ' + JSON.stringify(bandRow && bandRow.risk) + ')');
+    t.assert(!!bandRow && !!bandRow.risk && bandRow.risk.tripTemp === '2–5°C'
+      && bandRow.risk.itemTemp === '15–18°C',
+      '…and carries both readings the sentence needs (got ' + JSON.stringify(bandRow && bandRow.risk) + ')');
+
+    // ACTIVITY: same band, but the lighter pick is rated for cycling.
+    const offAct = withTrip([
+      heavy,
+      { name: 'Cycling Static Layer', category: 'Clothing', subcategory: 'Clothing>Static', weight: 200, bestForTemp: 'range2_5', bestForActivity: 'cycling' },
+    ], { 'Winter Static Layer': true }).api.gearPackLighterSwaps();
+    const actRow = offAct.filter(function (s) { return s.to === 'Cycling Static Layer'; })[0];
+    t.assert(!!actRow && !!actRow.risk && actRow.risk.act === true && actRow.risk.temp === false,
+      'a wrong-activity alternative is flagged on the ACTIVITY axis only (got '
+        + JSON.stringify(actRow && actRow.risk) + ')');
+    t.assert(!!actRow && !!actRow.risk && actRow.risk.actKey === 'hiking',
+      'and names the activity the trip is actually on (got ' + JSON.stringify(actRow && actRow.risk) + ')');
+
+    // BOTH: off-band AND wrong activity, in one row.
+    const both = withTrip([
+      heavy,
+      { name: 'Cycling Summer Layer', category: 'Clothing', subcategory: 'Clothing>Static', weight: 190, bestForTemp: 'range15_18', bestForActivity: 'cycling' },
+    ], { 'Winter Static Layer': true }).api.gearPackLighterSwaps();
+    const bothRow = both.filter(function (s) { return s.to === 'Cycling Summer Layer'; })[0];
+    t.assert(!!bothRow && !!bothRow.risk && bothRow.risk.temp === true && bothRow.risk.act === true,
+      'an item off both axes states both (got ' + JSON.stringify(bothRow && bothRow.risk) + ')');
+
+    // FIT IS NOT A WARNING: a replacement rated for this trip carries none, so
+    // the card does not print a permanent "looks risky" banner over good advice.
+    const fine = withTrip([
+      heavy,
+      { name: 'Lighter Static Layer', category: 'Clothing', subcategory: 'Clothing>Static', weight: 210, bestForTemp: 'range2_5', bestForActivity: 'hiking' },
+    ], { 'Winter Static Layer': true }).api.gearPackLighterSwaps();
+    const fineRow = fine.filter(function (s) { return s.to === 'Lighter Static Layer'; })[0];
+    t.assert(!!fineRow && !fineRow.risk,
+      'an on-band, on-activity swap carries no risk (got ' + JSON.stringify(fineRow) + ')');
+
+    // A row that ALREADY fails the band has no fit to trade: replacing it is
+    // "same fit, less weight", so the swap is not blamed for the band.
+    const alreadyOff = withTrip([
+      { name: 'Summit Parka', category: 'Clothing', subcategory: 'Clothing>Static', weight: 900, bestForTemp: 'lt0', bestForActivity: 'hiking' },
+      { name: 'Summer Static Layer', category: 'Clothing', subcategory: 'Clothing>Static', weight: 210, bestForTemp: 'range15_18', bestForActivity: 'hiking' },
+    ], { 'Summit Parka': true }).api.gearPackLighterSwaps();
+    const offRow = alreadyOff.filter(function (s) { return s.to === 'Summer Static Layer'; })[0];
+    t.assert(!!offRow && !offRow.risk,
+      'a row that already fails the band does not blame its replacement (got ' + JSON.stringify(offRow) + ')');
+
+    // NO MEASUREMENT, NO CLAIM: without the engine's band there is no risk field
+    // to render — the card never states a check that did not run.
+    const noWx = buildCore({
+      storage: {
+        td_gear_pack_strategy: 'manual',
+        td_gear_closet: JSON.stringify([
+          heavy,
+          { name: 'Summer Static Layer', category: 'Clothing', subcategory: 'Clothing>Static', weight: 210, bestForTemp: 'range15_18', bestForActivity: 'hiking' },
+        ]),
+        td_gear_checklist: JSON.stringify({ 'Winter Static Layer': true }),
+      },
+    }).api.gearPackLighterSwaps();
+    t.assert(noWx.every(function (s) { return !s.risk; }),
+      'with no live forecast nothing is reported as risky (got ' + JSON.stringify(noWx) + ')');
+  });
+
   await tester.group('a swap keeps the checklist slot it replaces', (t) => {
     // THE REPORT: "the replace item doesn't seem to work — I don't see it
     // swapped out in my gear checklist when I pressed replace". The swap wrote

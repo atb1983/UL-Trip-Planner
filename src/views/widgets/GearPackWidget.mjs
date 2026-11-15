@@ -9372,6 +9372,25 @@ function _gpRunPackAll(names, opts) {
       // it is the one block that asks for an ACTION, not a report.
       '.gpa-block.gpa-starters { padding:8px 0; border-top:1px solid rgba(255,255,255,0.07); border-bottom:1px solid rgba(255,255,255,0.07); } ' +
       '.gpa-headline { font-family:Sora,Inter,sans-serif; font-weight:800; font-size:12.5px; line-height:1.35; color:var(--text-primary,#f8fafc); } ' +
+      // ── The swap FIT warning (user request: "add a warning if the elements
+      // shown may not fit the trip or if they are risky"). AMBER, not red: the
+      // swap still saves real weight, it just costs fit — and the summary line
+      // is the 44px target that opens the per-swap reasons.
+      '.gpa-swap-warn { display:flex; align-items:flex-start; gap:8px; width:100%; min-height:44px; margin:0; padding:8px 10px; border-radius:9px; border:1px solid rgba(251,191,36,0.34); background:rgba(251,191,36,0.10); color:var(--text-primary,#f8fafc); font:inherit; font-size:11px; line-height:1.4; text-align:left; cursor:pointer; } ' +
+      '.gpa-swap-warn:hover { background:rgba(251,191,36,0.16); } ' +
+      '.gpa-swap-warn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      '.gpa-swap-warn-ico { flex:none; line-height:1.3; } ' +
+      '.gpa-swap-warn-txt { flex:1 1 auto; min-width:0; font-weight:650; } ' +
+      '.gpa-swap-warn-chev { flex:none; color:var(--text-tertiary,#94a3b8); transition:transform .15s ease; } ' +
+      '.gpa-swap-warn[aria-expanded="true"] .gpa-swap-warn-chev { transform:rotate(180deg); } ' +
+      '@media (prefers-reduced-motion: reduce) { .gpa-swap-warn-chev { transition:none; } } ' +
+      '.gpa-swap-warn-body[hidden] { display:none; } ' +
+      '.gpa-warn-rows { margin:6px 0 0; padding:0; list-style:none; display:flex; flex-direction:column; gap:6px; } ' +
+      '.gpa-warn-row { display:flex; flex-direction:column; gap:3px; padding:6px 8px; border-radius:8px; border-left:2px solid rgba(251,191,36,0.55); background:rgba(255,255,255,0.03); } ' +
+      '.gpa-warn-pair { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px; font-size:11px; } ' +
+      '.gpa-warn-pair .gpa-name, .gpa-warn-pair .gpa-to { white-space:normal; overflow-wrap:anywhere; } ' +
+      '.gpa-warn-arrow { color:var(--text-muted,#64748b); } ' +
+      '.gpa-warn-why { font-size:10.5px; line-height:1.45; color:var(--text-tertiary,#94a3b8); } ' +
       '.gpa-note { margin:0; font-size:11px; line-height:1.45; color:var(--text-tertiary,#94a3b8); } ' +
       '.gpa-rows { margin:0; padding:0; list-style:none; display:flex; flex-direction:column; } ' +
       // CONDENSED (user request: "in this case we could save some height can
