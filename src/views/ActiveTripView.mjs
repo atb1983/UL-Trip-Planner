@@ -13898,8 +13898,14 @@ function atRefreshHeroTitle(canvas, draft) {
         }
         var _secsLeft = Math.max(0, Math.floor((_startMs - _nowMs) / 1000));
         var _countLabel = '';
-        if (_secsLeft >= 3600) _countLabel = Math.round(_secsLeft / 3600) + 'h';
-        else _countLabel = Math.max(1, Math.ceil(_secsLeft / 60)) + 'm';
+        var _cdDays = Math.floor(_secsLeft / 86400);
+        var _cdHours = Math.floor((_secsLeft % 86400) / 3600);
+        var _cdMins = Math.floor((_secsLeft % 3600) / 60);
+        var _cdSecs = _secsLeft % 60;
+        if (_cdDays > 0) _countLabel = _cdDays + 'd ' + _cdHours + 'h';
+        else if (_cdHours > 0) _countLabel = _cdHours + 'h ' + _cdMins + 'm';
+        else if (_cdMins > 0) _countLabel = _cdMins + 'm ' + _cdSecs + 's';
+        else _countLabel = _cdSecs + 's';
         _displayTitle = _dayLabel + ' · ' + String(heroTitle || '').toUpperCase() + ' (' + _countLabel + ')';
       } else if (_tripState === 'pre-deploy') {
         // Start time passed but still pre-deploy: show TODAY label without countdown.
