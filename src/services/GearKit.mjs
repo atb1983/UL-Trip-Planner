@@ -63,20 +63,35 @@ var TEMPS = [
   { key: 'range8_12',  label: '8–12°C',  icon: '🌤️', color: '#67e8f9' },
   { key: 'range12_15', label: '12–15°C', icon: '🍃', color: '#5eead4' },
   { key: 'range15_18', label: '15–18°C', icon: '☀️', color: '#fcd34d' },
-  { key: 'gt18',       label: '>18°C',   icon: '🔥', color: '#fb923c' }
+  { key: 'range18_20', label: '18–20°C', icon: '☀️', color: '#fbbf24' },
+  { key: 'gt18',       label: '>20°C',   icon: '🔥', color: '#fb923c' }
 ];
 var TEMP_IDX = {};
 (function () { for (var i = 0; i < TEMPS.length; i++) TEMP_IDX[TEMPS[i].key] = i; })();
 
 var TEMP_KEY_NORM = {
-  'any': 'any', 'range_gt18': 'gt18', 'range15_18': 'range15_18', 'range12_15': 'range12_15',
+  'any': 'any', 'range_gt18': 'gt18', 'range18_20': 'range18_20', 'range15_18': 'range15_18', 'range12_15': 'range12_15',
   'range8_12': 'range8_12', 'range5_8': 'range5_8', 'range2_5': 'range2_5', 'range0_2': 'range0_2', 'range_lt0': 'lt0'
 };
 var TEMP_TOKEN_BY_KEY = {
-  'any': 'any', 'gt18': 'range_gt18', 'range15_18': 'range15_18', 'range12_15': 'range12_15',
+  'any': 'any', 'gt18': 'range_gt18', 'range18_20': 'range18_20', 'range15_18': 'range15_18', 'range12_15': 'range12_15',
   'range8_12': 'range8_12', 'range5_8': 'range5_8', 'range2_5': 'range2_5', 'range0_2': 'range0_2', 'lt0': 'range_lt0'
 };
 var TEMP_LEGACY = { 'cold': 'range_lt0', 'cool': 'range0_2', 'moderate': 'range5_8', 'mild': 'range8_12', 'warm': 'range15_18', 'hot': 'range_gt18' };
+
+// A band with no catalogue rows of its own borrows the nearest WARMER band's.
+//
+// `tempBands` on a row is its RATING, not a list of windows: an item rated
+// `>18°C` is rated for 18–20 as well. Adding the new band to 75 rating lists is
+// what silently dropped rows out of the plan (a row that lists a band twice the
+// catalog never matches), so the window resolves to the rating it was carved
+// out of, in ONE place, at lookup time. Display still uses the band itself:
+// the chip says 18–20°C, the gear behind it is the hot-weather set.
+var BAND_ROW_ALIAS = { 'range18_20': 'gt18' };
+function rowsBandKey(tempKey) {
+  var k = normTempKey(tempKey);
+  return BAND_ROW_ALIAS[k] || k;
+}
 
 function normTempKey(key) {
   var k = String(key == null ? '' : key).toLowerCase().trim();
@@ -157,6 +172,7 @@ function bandForTemp(temp) {
   if (t <= 12) return 'range8_12';
   if (t <= 15) return 'range12_15';
   if (t <= 18) return 'range15_18';
+  if (t < 20) return 'range18_20';
   return 'gt18';
 }
 
@@ -1534,6 +1550,7 @@ function tiersFromReasons(reasons) {
 //   say WHY a layer is on the list and HOW HARD it is, instead of re-guessing
 //   either from the item's name or rating.
 function requiredLayers(catKey, tempKey) {
+  tempKey = rowsBandKey(tempKey);
   var spec = LAYER_SETS[catKey] || { anyOf: [], base: [], tiers: [] };
   var idx = TEMP_IDX[tempKey] != null ? TEMP_IDX[tempKey] : 7;
   var req = spec.base.slice();
@@ -1754,7 +1771,7 @@ var STRATEGY_SHAPE_POLICY = {
 var CONSUMABLE_MODEL = {
   waterLitresPerDay: {
     lt0: 2, range0_2: 2, range2_5: 2.5, range5_8: 3,
-    range8_12: 3, range12_15: 3.5, range15_18: 3.5, gt18: 4
+    range8_12: 3, range12_15: 3.5, range15_18: 3.5, range18_20: 4, gt18: 4
   },
   defaultWaterLitresPerDay: 3,
   foodGramsPerDay: 800,
@@ -2385,6 +2402,7 @@ function readingKey(v) {
 // would be the one surface lying. It deliberately does NOT reach the per-ROLE
 // trim further down — see there.
 function suggestFor(catKey, tempKey, actKey, mode, shape, weather, opts) {
+  tempKey = rowsBandKey(tempKey);
   // The catalog answers for the activity it CAN answer for (see `actForCatalog`),
   // not for the token the caller happened to hand us.
   actKey = actForCatalog(actKey);
@@ -2836,6 +2854,7 @@ function itemAxes(item) {
 }
 
 function matchAxes(item, tempKey, actKey) {
+  tempKey = rowsBandKey(tempKey);
   if (!item) return { temp: false, act: false, covers: false };
   var axes = itemAxes(item);
   var temps = axes.temps;
@@ -2893,7 +2912,11 @@ var SHELTER_SYSTEM_BY_MODE = {
   ultralight: { 'range15_18': 'tarp' }
 };
 function shelterSystemForBand(tempKey, mode) {
-  var band = normTempKey(tempKey);
+  // The strategy is chosen by the band's RATING, exactly like its rows: 18–20 °C
+  // borrows the hot band's system, so the Bivy it inherits is the Bivy it is
+  // offered (without this the rows matched but the system fell back to Tent,
+  // and Recommended offered no shelter body at all).
+  var band = rowsBandKey(tempKey);
   var m = String(mode == null ? '' : mode).toLowerCase().trim();
   if (m !== 'ultralight') m = 'recommended';
   var stated = SHELTER_SYSTEM_BY_MODE[m][band];
