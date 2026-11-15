@@ -439,6 +439,16 @@
     if (!list) return null;
     var opts = {};
     if (stats && typeof stats.dist === 'number' && isFinite(stats.dist)) opts.totalKm = stats.dist;
+    // Compare against the TRIP's activity, not the 5 km/h walker default
+    // (audit §3.2). The assembled route carries an activity only on some
+    // paths; absent, the engine default stays and the line is unchanged.
+    try {
+      if (data && data.activity && typeof window !== 'undefined' && window.RouteUiHelpers
+          && typeof window.RouteUiHelpers.baseKphForActivity === 'function') {
+        var baseKph = Number(window.RouteUiHelpers.baseKphForActivity(data.activity, 0)) || 0;
+        if (baseKph > 0) opts.baseKph = baseKph;
+      }
+    } catch (_) { /* no table — keep the engine default */ }
     var pace = null;
     try { pace = WC.paceSummary(list, opts); } catch (_) { pace = null; }
     if (!pace || !pace.ok) {

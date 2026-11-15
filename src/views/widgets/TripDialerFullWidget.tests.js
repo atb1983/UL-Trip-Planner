@@ -1330,7 +1330,7 @@ async function runTests() {
     // presentation change, not a second readiness score.
     t.assert(badgeC && badgeC.textContent === '20% Ready',
       'badge shows 20% Ready (SOS covered, route/weather/gear/pitch pending)');
-    t.assert(slotC._innerHTML.includes('Emergency contact ready — SOS channel armed.'),
+    t.assert(slotC._innerHTML.includes('Emergency contact ready — call them from the SOS button.'),
       'the SOS row reflects the configured emergency contact');
   });
 

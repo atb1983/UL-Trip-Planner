@@ -792,7 +792,7 @@ The widget is worth keeping — the map is the only place a dashboard reader see
 36. **Undo affordance and a11y (§3.13):** a toast is not enough as the only path. The chronology row carries undo, the toast is keyboard-reachable and politely announced, and older-record undo explains its cost before it happens.
 37. **Offline transitions (§3.12):** abort, reopen and check-in corrections must work with no network and never block on a sync attempt.
 38. **No transport categories in discovery (§3.14):** `fetchNearbyLocations` answers nature/landmark kinds; "nearest bus stop / town / taxi" needs a transport query with its own radius and an offline cache with an age.
-39. **SOS copy overclaims (§3.14):** "SOS channel armed" and "sends your location + trip details" describe transmission that does not exist. Rewrite to "call" language, or implement sending deliberately with consent.
+39. **SOS copy overclaimed (§3.14):** "SOS channel armed" and "sends your location + trip details" described transmission that does not exist. Fixed in revision 13: the readiness row says "call them from the SOS button" and the Travel Helper copy says the button calls the contact and sends nothing automatically.
 40. **The safety card does not exist (§3.14):** the offline artefact (trip, last check-in, coordinates, planned return, contact, prefilled SMS) is missing, so tier 0 is absent and every other tier assumes connectivity.
 41. **Emergency-number policy (§3.14):** the country → short-code mapping and its fallback need an explicit source; the app must not guess from coordinates.
 42. **No auto-dial / share consent tests (§3.14):** assert that mount performs no navigation and no `tel:`/`sms:`/share call, and that coordinates never enter logs or analytics.
@@ -946,3 +946,9 @@ Auditing the Active Trip surfaces against §3.4/§3.6 found the two contradictio
 
 1. **The hero band answered "where next", not "where am I".** `atCurrentLocation` resolves the first unchecked pointer, so mid-route with the start checked in the band read `Ridge · 2/3` — one stop ahead of the walker, with the index of the stop ahead printed as progress. It now exposes `lastArrival`, `arrivedCount` and the origin from the same records; the band reads `Start · 1/3`, says `Started at …` before the first check-in, says `Finished at … · n/n` instead of hiding, and the `next:` span is gone. The row-2 location chip follows the same anchor so the two cannot drift.
 2. **A finished route read `0%` with a next stop and a check-in.** The companion card derived `pos` from the pointer, which is null on completion, so `pos` fell to 0. It now uses `arrivedCount`, reports 100% when complete, drops the next/check-in row, takes covered distance from the last arrival instead of the next stop, and never prints `n+1` stops past the total.
+
+### Revision 13 (2026-11-15) — honest SOS copy, and the Active Trip harness
+
+1. **The app no longer claims to transmit.** `radarSosDescReady` (EN + ES), its widget fallback and both Travel Helper strings now say the SOS button CALLS the emergency contact and that nothing is sent automatically. `navigator.share` remains the only explicit, user-driven share.
+2. **The harness supplies the shell's `globalT` seam.** Groups that do not stub i18n crashed on `window.globalT is not a function` — a seam the browser always has, whose contract returns the key when the dictionary has no entry. The suite now defaults it so those groups measure behaviour.
+3. **Trip Route widget pace follows the trip's activity** whenever the assembled route carries one, instead of always comparing against the 5 km/h walker default.

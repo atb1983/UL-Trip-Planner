@@ -874,7 +874,7 @@ function mountTripDialerFull(slotEl, props) {
       desc: !sosOn
         ? _t(locale, 'dashboard.widget.tripDialerFull.pluginNa', 'Plugin disabled — n/a.')
         : (hasSos
-          ? _t(locale, 'dashboard.widget.tripDialerFull.radarSosDescReady', 'Emergency contact ready — SOS channel armed.')
+          ? _t(locale, 'dashboard.widget.tripDialerFull.radarSosDescReady', 'Emergency contact ready — call them from the SOS button.')
           : _t(locale, 'dashboard.widget.tripDialerFull.radarSosDescPending', 'No emergency contact set — configure one in Profile.')),
       done: sosOn && hasSos, na: !sosOn, act: 'sos'
     });

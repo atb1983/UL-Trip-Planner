@@ -1628,9 +1628,9 @@ var HELPER_ITEMS = [
       { en: 'Whistle: 3 blasts, pause, repeat (30s cycle).', es: 'Silbato: 3 toses, pausa.' },
       { en: 'Mirror: 6 flashes, pause (60s cycle).', es: 'Espejo: 6 destellos.' },
       { en: 'Stay put and conserve energy/battery.', es: 'Quédate; ahorra energía.' },
-      { en: 'The app SOS button sends your location + trip details.', es: 'El botón SOS envía ubicación.' }
+      { en: 'The SOS button calls your emergency contact — it does not send your location automatically.', es: 'El botón SOS llama a tu contacto; no envía tu ubicación automáticamente.' }
     ],
-    escalate: { sos: true, note: { en: 'Use the app SOS button — it sends your trip details to emergency contacts.', es: 'Usa el botón SOS — envía tus datos.' } }
+    escalate: { sos: true, note: { en: 'Use the SOS button to call your contact — nothing is transmitted automatically.', es: 'Usa el botón SOS para llamar a tu contacto; no se envía nada automáticamente.' } }
   },
 
   // ── General ────────────────────────────────────────────────────
