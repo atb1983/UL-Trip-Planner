@@ -363,6 +363,9 @@ import {
       // Stays null when no slot time is resolvable: a wrong time is worse than
       // none, and the dialog then simply omits the chip.
       var rainPeakMs = null;
+      // WHEN the window's peak wind/gust lands (ms), so wind advisories can
+      // show a "when" badge in review/confirm surfaces.
+      var windPeakMs = null;
       var days = Array.isArray(wData.days) ? wData.days : [];
       var _whI = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
       var _tWinI = (_whI && typeof _whI.tripWindowFromDraft === 'function') ? _whI.tripWindowFromDraft(draft) : null;
@@ -400,8 +403,14 @@ import {
           if (typeof d.actualHigh === 'number' && (tempMax === null || d.actualHigh > tempMax)) tempMax = Math.round(d.actualHigh);
           if (d.peak) {
             if (typeof d.peak.temp === 'number' && (tempMax === null || d.peak.temp > tempMax)) tempMax = Math.round(d.peak.temp);
-            if (typeof d.peak.wind === 'number' && d.peak.wind > wind) wind = parseInt(d.peak.wind, 10);
-            if (typeof d.peak.gust === 'number' && isFinite(d.peak.gust) && (gustPeak === null || d.peak.gust > gustPeak)) gustPeak = d.peak.gust;
+            if (typeof d.peak.wind === 'number' && d.peak.wind > wind) {
+              wind = parseInt(d.peak.wind, 10);
+              windPeakMs = (_whI && typeof _whI.resolveSlotWhen === 'function') ? _whI.resolveSlotWhen(d.peak, dKey) : null;
+            }
+            if (typeof d.peak.gust === 'number' && isFinite(d.peak.gust) && (gustPeak === null || d.peak.gust > gustPeak)) {
+              gustPeak = d.peak.gust;
+              if (windPeakMs == null && _whI && typeof _whI.resolveSlotWhen === 'function') windPeakMs = _whI.resolveSlotWhen(d.peak, dKey);
+            }
             if (typeof d.peak.rain === 'number' && d.peak.rain > rain) {
               rain = parseInt(d.peak.rain, 10);
               rainPeakMs = (_whI && typeof _whI.resolveSlotWhen === 'function') ? _whI.resolveSlotWhen(d.peak, dKey) : null;
@@ -415,7 +424,10 @@ import {
         if (d.start) {
           if (windAtStart === null && typeof d.start.wind === 'number' && isFinite(d.start.wind)) windAtStart = d.start.wind;
           if (gustAtStart === null && typeof d.start.gust === 'number' && isFinite(d.start.gust)) gustAtStart = d.start.gust;
-          if (typeof d.start.wind === 'number' && d.start.wind > wind) wind = parseInt(d.start.wind, 10);
+          if (typeof d.start.wind === 'number' && d.start.wind > wind) {
+            wind = parseInt(d.start.wind, 10);
+            windPeakMs = (_whI && typeof _whI.resolveSlotWhen === 'function') ? _whI.resolveSlotWhen(d.start, dKey) : null;
+          }
           if (typeof d.start.rain === 'number' && d.start.rain > rain) {
             rain = parseInt(d.start.rain, 10);
             rainPeakMs = (_whI && typeof _whI.resolveSlotWhen === 'function') ? _whI.resolveSlotWhen(d.start, dKey) : null;
@@ -452,8 +464,14 @@ import {
             }
             if (windAtStart === null && typeof hs.wind === 'number' && isFinite(hs.wind)) windAtStart = hs.wind;
             if (gustAtStart === null && typeof hs.gust === 'number' && isFinite(hs.gust)) gustAtStart = hs.gust;
-            if (typeof hs.gust === 'number' && isFinite(hs.gust) && (gustPeak === null || hs.gust > gustPeak)) gustPeak = hs.gust;
-            if (typeof hs.wind === 'number' && hs.wind > wind) wind = parseInt(hs.wind, 10);
+            if (typeof hs.gust === 'number' && isFinite(hs.gust) && (gustPeak === null || hs.gust > gustPeak)) {
+              gustPeak = hs.gust;
+              if (windPeakMs == null && typeof hMs === 'number' && isFinite(hMs)) windPeakMs = hMs;
+            }
+            if (typeof hs.wind === 'number' && hs.wind > wind) {
+              wind = parseInt(hs.wind, 10);
+              windPeakMs = (typeof hMs === 'number' && isFinite(hMs)) ? hMs : windPeakMs;
+            }
             if (typeof hs.rain === 'number' && hs.rain > rain) {
               rain = parseInt(hs.rain, 10);
               rainPeakMs = (typeof hMs === 'number' && isFinite(hMs)) ? hMs : rainPeakMs;
@@ -497,9 +515,9 @@ import {
 
       // Wind advisories
       if (wind >= 40) {
-        advisories.push({ icon: '🚩', title: _t('widget.insights.adv.gale', 'Gale-force winds {n} km/h', { n: wind }), sub: _t('widget.insights.adv.galeSub', 'Expect stability issues. Avoid exposed ridges and secure all gear.') + _windSteadyNote(wind, windNow) });
+        advisories.push({ icon: '🚩', title: _t('widget.insights.adv.gale', 'Gale-force winds {n} km/h', { n: wind }), sub: _t('widget.insights.adv.galeSub', 'Expect stability issues. Avoid exposed ridges and secure all gear.') + _windSteadyNote(wind, windNow), whenMs: windPeakMs });
       } else if (wind >= 25) {
-        advisories.push({ icon: '🌬️', title: _t('widget.insights.adv.strongWinds', 'Strong winds {n} km/h', { n: wind }), sub: _t('widget.insights.adv.strongWindsSub', 'Wind-blocking layers recommended. Secure tent with extra stakes.') + _windSteadyNote(wind, windNow) });
+        advisories.push({ icon: '🌬️', title: _t('widget.insights.adv.strongWinds', 'Strong winds {n} km/h', { n: wind }), sub: _t('widget.insights.adv.strongWindsSub', 'Wind-blocking layers recommended. Secure tent with extra stakes.') + _windSteadyNote(wind, windNow), whenMs: windPeakMs });
       } else if (wind >= 15) {
         // `wind` is the PEAK the window reaches, so a 6 km/h afternoon with 15
         // km/h gusts read "Breezy 15 km/h" right beside a card stating Wind 6
@@ -525,7 +543,8 @@ import {
           title: breezyPair
             ? _t('widget.insights.adv.breezyGusts', 'Breezy \u2014 {n} km/h wind, gusts to {g} km/h', { n: breezySteady, g: breezyGust })
             : _t('widget.insights.adv.breezy', 'Breezy {n} km/h', { n: breezyPeak }),
-          sub: _t('widget.insights.adv.breezySub', 'Mild wind. Comfortable for hiking but bring a wind shell.') + (breezyPair ? '' : _windSteadyNote(breezyPeak, breezySteady))
+          sub: _t('widget.insights.adv.breezySub', 'Mild wind. Comfortable for hiking but bring a wind shell.') + (breezyPair ? '' : _windSteadyNote(breezyPeak, breezySteady)),
+          whenMs: windPeakMs
         });
       }
 
