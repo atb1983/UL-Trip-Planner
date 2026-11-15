@@ -217,9 +217,13 @@ function _status(ev) {
     try { return p.statusOf(ev); } catch (_) { /* fall through */ }
   }
   var today = _startOfDay(Date.now());
+  // Compare by DAY, not timestamp: a timed start later today must still be
+  // "current", not "future" (otherwise a trip starting today can render as an
+  // upcoming row with "starts today" while "Today" says nothing planned).
+  var startDay = _startOfDay(ev.startMs);
   // `_lastDay(ev)`, not `endMs`: the event end is EXCLUSIVE (RFC 5545 DTEND).
   if (_lastDay(ev) < today) return 'past';
-  if (ev.startMs <= today) return 'current';
+  if (startDay <= today) return 'current';
   return 'future';
 }
 
