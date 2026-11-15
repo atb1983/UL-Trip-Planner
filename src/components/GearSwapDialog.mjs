@@ -43,6 +43,20 @@
   // surface binds against.
   function shell(o) {
     o = o || {};
+    function t(key, fallback) {
+      try {
+        if (typeof window !== 'undefined' && window.globalT) return window.globalT(key, fallback);
+      } catch (_) {}
+      return fallback;
+    }
+    function escAttr(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    function escHtml(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
     // DEFAULT SCOPE IS THE WHOLE CATEGORY (user request: "by default … same
     // category should be enabled"). The subcategory chip starts OFF because the
     // drawer already ranks the source's own subcategory first, so narrowing to
@@ -52,51 +66,51 @@
     // adopts this shell cannot open with a filter the picker did not apply.
     var chipsRow = o.chips !== false
       ? '<div class="gp-chips">' +
-          '<button type="button" class="gp-chip" data-gp-chip-sub=""><span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg></span> Same Subcategory</button>' +
-          '<button type="button" class="gp-chip on" data-gp-chip-cat=""><span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path><path d="M12 8v10"></path></svg></span> Same Category</button>' +
-          '<button type="button" class="gp-chip" data-gp-chip-packed=""><span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg></span> Show Already-Packed</button>' +
+          '<button type="button" class="gp-chip" data-gp-chip-sub=""><span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg></span> ' + escHtml(t('widget.gearSwap.chipSameSubcategory', 'Same Subcategory')) + '</button>' +
+          '<button type="button" class="gp-chip on" data-gp-chip-cat=""><span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path><path d="M12 8v10"></path></svg></span> ' + escHtml(t('widget.gearSwap.chipSameCategory', 'Same Category')) + '</button>' +
+          '<button type="button" class="gp-chip" data-gp-chip-packed=""><span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg></span> ' + escHtml(t('widget.gearSwap.chipShowPacked', 'Show Already-Packed')) + '</button>' +
         '</div>'
       : '';
     return '<div class="gp-swap-overlay" hidden>' +
-      '<div class="gp-swap-drawer gp-picker" role="dialog" aria-modal="true" aria-label="Swap item alternative">' +
+      '<div class="gp-swap-drawer gp-picker" role="dialog" aria-modal="true" aria-label="' + escAttr(t('widget.gearSwap.dialogAria', 'Swap item alternative')) + '">' +
         '<div class="gp-head">' +
           '<div class="gp-head-left">' +
             '<span class="gp-head-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 7h11l-3-3"></path><path d="M18 17H7l3 3"></path></svg></span>' +
             '<div>' +
-              '<div class="gp-title">Swap Gear Item</div>' +
+              '<div class="gp-title">' + escHtml(t('widget.gearSwap.title', 'Swap Gear Item')) + '</div>' +
               '<div class="gp-title-sub">' +
-                '<span class="gp-pill" data-gp-mode-pill="">GEAR PICKER &#183; ACTIVE LAYER</span>' +
-                '<span class="gp-pill ghost" data-gp-context-pill="">SAME CATEGORY</span>' +
+                '<span class="gp-pill" data-gp-mode-pill="">' + escHtml(t('widget.gearSwap.modePill', 'GEAR PICKER \u00B7 ACTIVE LAYER')) + '</span>' +
+                '<span class="gp-pill ghost" data-gp-context-pill="">' + escHtml(t('widget.gearSwap.sameCategoryPill', 'SAME CATEGORY')) + '</span>' +
               '</div>' +
             '</div>' +
           '</div>' +
-          '<button type="button" class="gp-close" data-gp-swap-close="" aria-label="Close"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg></button>' +
+          '<button type="button" class="gp-close" data-gp-swap-close="" aria-label="' + escAttr(t('common.close', 'Close')) + '"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg></button>' +
         '</div>' +
         '<div class="gp-body">' +
           '<div class="gp-compare">' +
             '<div class="gp-cc">' +
               '<span class="gp-cc-ico" data-gp-cur-ico="">&#129518;</span>' +
               '<div class="gp-cc-txt">' +
-                '<div class="gp-cc-lbl">Current Item</div>' +
+                '<div class="gp-cc-lbl">' + escHtml(t('widget.gearSwap.currentItem', 'Current Item')) + '</div>' +
                 '<div class="gp-cc-val" data-gp-cur-val="">&mdash;</div>' +
                 '<div class="gp-cc-meta" data-gp-cur-meta=""></div>' +
               '</div>' +
             '</div>' +
-            '<div class="gp-delta neutral" data-gp-delta-badge=""><span class="d-sub">Delta</span><span class="d-val" data-gp-delta-val="">&mdash;</span></div>' +
+            '<div class="gp-delta neutral" data-gp-delta-badge=""><span class="d-sub">' + escHtml(t('widget.gearSwap.delta', 'Delta')) + '</span><span class="d-val" data-gp-delta-val="">&mdash;</span></div>' +
             '<div class="gp-cc" data-gp-sel-card="">' +
               '<span class="gp-cc-ico" data-gp-sel-ico="">&#129300;</span>' +
               '<div class="gp-cc-txt">' +
-                '<div class="gp-cc-lbl">Selected Alternative</div>' +
+                '<div class="gp-cc-lbl">' + escHtml(t('widget.gearSwap.selectedAlternative', 'Selected Alternative')) + '</div>' +
                 '<div class="gp-cc-val ph" data-gp-sel-val="">&mdash;</div>' +
-                '<div class="gp-cc-meta" data-gp-sel-meta="">Pick an item below&#8230;</div>' +
+                '<div class="gp-cc-meta" data-gp-sel-meta="">' + escHtml(t('widget.gearSwap.pickItem', 'Pick an item below\u2026')) + '</div>' +
               '</div>' +
             '</div>' +
           '</div>' +
           '<div class="gp-search">' +
             '<div class="gp-search-wrap">' +
               '<span class="gp-search-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></span>' +
-              '<input type="text" class="gp-search-input" data-gp-search="" placeholder="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearSwap.searchPlaceholder', 'Search gear closet by name, brand, or tag\u2026')) || 'Search gear closet by name, brand, or tag\u2026') + '" autocomplete="off" aria-label="' + ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearSwap.searchAria', 'Search your gear closet')) || 'Search your gear closet') + '" />' +
-              '<button type="button" class="gp-clear" data-gp-clear="" hidden><span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg></span> Clear</button>' +
+              '<input type="text" class="gp-search-input" data-gp-search="" placeholder="' + escAttr(t('widget.gearSwap.searchPlaceholder', 'Search gear closet by name, brand, or tag\u2026')) + '" autocomplete="off" aria-label="' + escAttr(t('widget.gearSwap.searchAria', 'Search your gear closet')) + '" />' +
+              '<button type="button" class="gp-clear" data-gp-clear="" hidden><span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg></span> ' + escHtml(t('widget.gearSwap.clear', 'Clear')) + '</button>' +
             '</div>' +
             // NO "Auto-Pick Lightest" press (user request: "remove this button
             // and apply it automatically"). The lightest visible candidate is
@@ -107,24 +121,24 @@
           '<div class="gp-list">' +
             '<table class="gp-table">' +
               '<thead><tr>' +
-                '<th style="width:auto;"><button type="button" class="gp-sort" data-gp-sort="name">Candidate Items <span class="gp-sort-ind">&#8645;</span></button></th>' +
-                '<th style="width:120px;"><button type="button" class="gp-sort" data-gp-sort="category">Category <span class="gp-sort-ind">&#8645;</span></button></th>' +
-                '<th style="width:120px; text-align:center;">Temperature</th>' +
-                '<th style="width:100px; text-align:right;"><button type="button" class="gp-sort" data-gp-sort="weight">Weight <span class="gp-sort-ind">&#8645;</span></button></th>' +
-                '<th style="width:110px; text-align:right;"><button type="button" class="gp-sort" data-gp-sort="delta">Delta <span class="gp-sort-ind">&#8645;</span></button></th>' +
+                '<th style="width:auto;"><button type="button" class="gp-sort" data-gp-sort="name">' + escHtml(t('widget.gearSwap.colItems', 'Candidate Items')) + ' <span class="gp-sort-ind">&#8645;</span></button></th>' +
+                '<th style="width:120px;"><button type="button" class="gp-sort" data-gp-sort="category">' + escHtml(t('widget.gearSwap.colCategory', 'Category')) + ' <span class="gp-sort-ind">&#8645;</span></button></th>' +
+                '<th style="width:120px; text-align:center;">' + escHtml(t('widget.gearSwap.colTemp', 'Temperature')) + '</th>' +
+                '<th style="width:100px; text-align:right;"><button type="button" class="gp-sort" data-gp-sort="weight">' + escHtml(t('widget.gearSwap.colWeight', 'Weight')) + ' <span class="gp-sort-ind">&#8645;</span></button></th>' +
+                '<th style="width:110px; text-align:right;"><button type="button" class="gp-sort" data-gp-sort="delta">' + escHtml(t('widget.gearSwap.colDelta', 'Delta')) + ' <span class="gp-sort-ind">&#8645;</span></button></th>' +
               '</tr></thead>' +
               '<tbody data-gp-tbody=""></tbody>' +
             '</table>' +
             '<div class="gp-empty" data-gp-empty="" hidden>' +
-              '<div class="gp-empty-msg">No matches found in your closet.</div>' +
-              '<button type="button" class="gp-btn gp-empty-add" data-gp-add-item=""><span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg></span> Add new gear item</button>' +
+              '<div class="gp-empty-msg">' + escHtml(t('widget.gearSwap.noMatches', 'No matches found in your closet.')) + '</div>' +
+              '<button type="button" class="gp-btn gp-empty-add" data-gp-add-item=""><span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg></span> ' + escHtml(t('widget.gearSwap.addNewItem', 'Add new gear item')) + '</button>' +
             '</div>' +
           '</div>' +
           '<div class="gp-foot">' +
-            '<div class="gp-foot-hint"><span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 4c-5 0-9 3-11 8l-2 5 5-2c5-2 8-6 8-11z"></path><path d="M7 17 4 20"></path><path d="M10 14h4"></path></svg></span> = lightest option \u00B7 \u25BC = lighter \u00B7 \u25B2 = heavier than current</div>' +
+            '<div class="gp-foot-hint"><span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 4c-5 0-9 3-11 8l-2 5 5-2c5-2 8-6 8-11z"></path><path d="M7 17 4 20"></path><path d="M10 14h4"></path></svg></span> ' + escHtml(t('widget.gearSwap.footHint', '= lightest option \u00B7 \u25BC = lighter \u00B7 \u25B2 = heavier than current')) + '</div>' +
             '<div>' +
-              '<button type="button" class="gp-btn cancel" data-gp-cancel="">' + ((typeof window !== 'undefined' && window.globalT && window.globalT('common.cancel', 'Cancel')) || 'Cancel') + '</button>' +
-              '<button type="button" class="gp-btn primary" data-gp-apply="" disabled><span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"></path></svg></span> Replace Item</button>' +
+              '<button type="button" class="gp-btn cancel" data-gp-cancel="">' + escHtml(t('common.cancel', 'Cancel')) + '</button>' +
+              '<button type="button" class="gp-btn primary" data-gp-apply="" disabled><span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"></path></svg></span> ' + escHtml(t('widget.gearSwap.replaceItem', 'Replace Item')) + '</button>' +
             '</div>' +
           '</div>' +
         '</div>' +
