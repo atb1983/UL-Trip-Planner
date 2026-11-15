@@ -709,6 +709,7 @@
     };
   }
   function _garminEvents() {
+    if (!_isDevUser()) return [];
     var cache = _garminCacheRead();
     var list = Array.isArray(cache.activities) ? cache.activities : [];
     var out = [];
@@ -848,6 +849,7 @@
 
   function _syncGarmin(slot, opts) {
     opts = opts || {};
+    if (!_isDevUser()) return Promise.resolve({ ok: false, reason: 'dev-only' });
     if (_garminSyncing) return Promise.resolve({ ok: false, reason: 'busy' });
     var auto = !!opts.auto;
     var backfill = !!opts.backfill;
@@ -999,6 +1001,7 @@
   } catch (_) {}
   function _maybeAutoSyncGarmin(slot) {
     try {
+      if (!_isDevUser()) return;
       if (_garminSyncing) return;
       var configured = _garminKeyConfigured();
       if (configured === false) return;

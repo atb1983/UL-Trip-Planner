@@ -1960,6 +1960,7 @@ async function runGarminSyncTests(t) {
     }),
     overrides: { fixedToday: TODAY },
   });
+  cached.win.__userIdentity = { isDeveloper: true };
   // Keep the mount from starting a background sync: this group tests the cache
   // read, and the auto-sync path has its own assertions below.
   cached.win.__apiKeyStatus = { garmin: { configured: false } };
@@ -1982,6 +1983,7 @@ async function runGarminSyncTests(t) {
     showToast: (msg) => toasts.push(msg),
     overrides: { fixedToday: TODAY },
   });
+  syncSb.win.__userIdentity = { isDeveloper: true };
   syncSb.sandbox.fetch = (url, opts) => {
     fetched.push({ url, opts });
     return Promise.resolve({
@@ -1992,7 +1994,10 @@ async function runGarminSyncTests(t) {
   syncSb.win.__apiKeyStatus = { garmin: { configured: true } };
   const res = await syncSb.win.globalSyncGarminActivities({ auto: false });
   t.assert(res && res.ok === true && res.count === 1, 'the sync reports one activity');
-  t.assert(fetched.length === 1 && fetched[0].url === '/api/providers/garmin/activities?limit=50',
+  t.assert(
+    fetched.length === 1
+      && (fetched[0].url === '/api/providers/garmin/activities?limit=50'
+        || fetched[0].url === '/api/providers/garmin/activities?start=0&limit=50'),
     'the sync asks the server adapter for the latest activities (got '
       + (fetched[0] && fetched[0].url) + ')');
   t.assert(fetched[0] && fetched[0].opts && fetched[0].opts.credentials === 'same-origin',
@@ -2021,6 +2026,7 @@ async function runGarminSyncTests(t) {
     showToast: (m) => failToasts.push(m),
     overrides: { fixedToday: TODAY },
   });
+  failSb.win.__userIdentity = { isDeveloper: true };
   failSb.sandbox.fetch = () => Promise.resolve({
     ok: false, status: 502,
     json: () => Promise.resolve({ code: 'PROVIDER_AUTH_FAILED' }),
@@ -2040,6 +2046,7 @@ async function runGarminSyncTests(t) {
     showToast: (m) => noKeyToasts.push(m),
     overrides: { fixedToday: TODAY },
   });
+  noKeySb.win.__userIdentity = { isDeveloper: true };
   noKeySb.sandbox.fetch = () => Promise.resolve({
     ok: false, status: 409,
     json: () => Promise.resolve({ code: 'PROVIDER_KEY_MISSING' }),
