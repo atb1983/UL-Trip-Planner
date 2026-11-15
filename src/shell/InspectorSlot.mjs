@@ -720,6 +720,8 @@ export class InspectorSlot {
         'saved-routes': '🗺️',
         'font-size': '🔤', language: '🌐', 'color-tint': '🎨',
         'space-invaders': '👾',
+        'notification-feed': '🔔',
+        'notifications-config': '🔔',
         // One surface, one mark: the Travel Helper panel wears the same 🆘 its
         // rail tab and its Extensions card do. Its widget's inspector head is
         // gone (`TravelHelperFull` retired 2026-10-17 with the card). `TipsFull`
@@ -737,6 +739,8 @@ export class InspectorSlot {
         'WidgetsPanel': 'Widget Gallery',
         'preferences': 'Preferences',
         'space-invaders': 'Space Invaders',
+        'notification-feed': 'Notifications',
+        'notifications-config': 'Notification settings',
         // Canonical short name (user request): the rail + panel headers
         // already say "Routes"; the sheet head must match, not echo the
         // legacy "Saved routes" wording.
@@ -848,8 +852,15 @@ export class InspectorSlot {
         fullToggle.hidden = (panelId === 'space-invaders') || /Full$/.test(panelId)
           || panelId === 'set-location' || panelId === 'place-details';
       }
-      if (textEl) textEl.textContent = _sheetT('shell.sheet.title.' + panelId, TITLES[panelId]
-        || panelId.charAt(0).toUpperCase() + panelId.slice(1).replace(/-/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2'));
+      if (textEl) {
+        var _sheetTitleKey = 'shell.sheet.title.' + panelId;
+        var _sheetTitleFallback = TITLES[panelId]
+          || panelId.charAt(0).toUpperCase() + panelId.slice(1).replace(/-/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
+        if (panelId === 'notification-feed') {
+          _sheetTitleFallback = _sheetT('notif.feed.title', _sheetTitleFallback);
+        }
+        textEl.textContent = _sheetT(_sheetTitleKey, _sheetTitleFallback);
+      }
       if (subEl) subEl.textContent = props && props.designingContext ? 'Designing' : '';
 
       // Hide fullscreen toggle when the back button is visible (user is in

@@ -876,7 +876,8 @@
       // don't need a basecamp (moon/activities) still flow through to the
       // standard paths below when the user actually has one.
       const userLocNameRaw = localStorage.getItem('user_location_name');
-      const hasRealBasecamp = !!userLocNameRaw && userLocNameRaw !== 'null' && userLocNameRaw !== 'Current Base';
+      const hasCoords = !!(userCoords && Number.isFinite(userCoords.lat) && Number.isFinite(userCoords.lon));
+      const hasRealBasecamp = hasCoords || (!!userLocNameRaw && userLocNameRaw !== 'null' && userLocNameRaw !== 'Current Base');
 
       // Don't early-return if moon phase / activities / saved routes are
       // enabled — they can work with just the user's base location (or the
@@ -886,7 +887,6 @@
       // made the widget time out to "Could not load inspiration right now."
       const moonCanGenerate = inspSettings.moon && (moonPhase <= 0.08 || moonPhase >= 0.92 || (moonPhase >= 0.45 && moonPhase <= 0.55) || (moonPhase >= 0.22 && moonPhase <= 0.28) || (moonPhase >= 0.72 && moonPhase <= 0.78));
       const getEmptyReason = function () {
-        const hasCoords = !!(userCoords && Number.isFinite(userCoords.lat) && Number.isFinite(userCoords.lon));
         if (!hasCoords) {
           // Generic activity ideas can be generated without a home/base.
           if (!(inspSettings.activities || (inspSettings.moon && moonCanGenerate))) return 'no-location';
@@ -917,6 +917,12 @@
         }
         _emitChoice(null, getEmptyReason());
         return;
+      }
+
+      // With a known base location but no source data yet, activity/moon ideas are
+      // still valid; avoid emitting a misleading "set a home location" reason.
+      if (places.length === 0 && astroEvents.length === 0 && !moonCanGenerate && inspSettings.activities && hasCoords) {
+        // fall through to activity generation
       }
 
       const selectionPool = [];
