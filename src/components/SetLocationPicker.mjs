@@ -274,6 +274,37 @@
     return groups;
   }
 
+  /** Home base the chip distances are measured FROM — one resolver for every
+   *  picker instance. Canonical store first (`globalLocationStore`, the same
+   *  reader the rest of the app uses), then the legacy `td_home_location` key
+   *  that store writes. `globalHomeLocation` is the oldest in-memory mirror and
+   *  is read LAST: a stale object there used to outvote the store, which is how
+   *  the chips kept measuring from the previous base after the home moved. The
+   *  picker's own field value is never a home source — it is the place being
+   *  edited, not the base. */
+  function _homeForDistances() {
+    function ok(x) {
+      return !!(x && typeof x.lat === 'number' && isFinite(x.lat)
+        && typeof x.lon === 'number' && isFinite(x.lon));
+    }
+    try {
+      var store = window.globalLocationStore;
+      if (store && typeof store.getHomeLocationFlat === 'function') {
+        var flat = store.getHomeLocationFlat();
+        if (ok(flat)) return { lat: flat.lat, lon: flat.lon };
+      }
+    } catch (_) {}
+    try {
+      var raw = window.localStorage.getItem('td_home_location');
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (ok(parsed)) return { lat: parsed.lat, lon: parsed.lon };
+      }
+    } catch (_) {}
+    var legacy = window.globalHomeLocation;
+    return ok(legacy) ? { lat: legacy.lat, lon: legacy.lon } : null;
+  }
+
   /** Status line: "Name · lat, lon", never the duplicated coord pair. */
   function _statusLine(name, lat, lon) {
     var label = name && String(name).trim() ? String(name).trim() : _t('setlocation.home', 'Home');
@@ -1413,30 +1444,7 @@
       var visible = expanded ? items : items.slice(0, MAX_CHIPS);
       var html = '';
 
-      var home = null;
-      if (typeof window !== 'undefined') {
-        if (window.GlobalLocationStore && typeof window.GlobalLocationStore.getHomeLocation === 'function') {
-          var h = window.GlobalLocationStore.getHomeLocation();
-          if (h && typeof h.lat === 'number' && typeof h.lon === 'number') home = h;
-        }
-        if (!home && window.globalHomeLocation && typeof window.globalHomeLocation.lat === 'number') {
-          home = window.globalHomeLocation;
-        }
-        if (!home && typeof state === 'object' && state && typeof state.lat === 'number' && typeof state.lon === 'number') {
-          home = state;
-        }
-        if (!home) {
-          try {
-            var rawHome = window.localStorage.getItem('td_home_location');
-            if (rawHome) {
-              var parsedHome = JSON.parse(rawHome);
-              if (parsedHome && typeof parsedHome.lat === 'number' && typeof parsedHome.lon === 'number') {
-                home = parsedHome;
-              }
-            }
-          } catch (_) {}
-        }
-      }
+      var home = (typeof window !== 'undefined') ? _homeForDistances() : null;
 
       function calcDist(lat1, lon1, lat2, lon2) {
         if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return '';
@@ -1562,6 +1570,31 @@
       chipsExpanded[key] = !chipsExpanded[key];
       renderChips();
     }
+
+    // A chip's distance is a statement about the CURRENT home base. When the
+    // base changes while a picker is open — the Set Location panel setting it,
+    // the store restoring it, or another tab writing it — the rendered numbers
+    // describe the old base. Re-render on every home-change seam rather than
+    // leaving yesterday's km on screen (user report 2026-11: chips read
+    // 1425 km after the base had already moved to that region).
+    var _homeSubs = [];
+    try {
+      if (typeof window.addEventListener === 'function') {
+        var _onHomeChanged = function () { renderChips(); };
+        window.addEventListener('homeLocationChanged', _onHomeChanged);
+        _homeSubs.push(function () { window.removeEventListener('homeLocationChanged', _onHomeChanged); });
+        var _onHomeStorage = function (e) {
+          if (!e || e.key === null || e.key === 'td_home_location') renderChips();
+        };
+        window.addEventListener('storage', _onHomeStorage);
+        _homeSubs.push(function () { window.removeEventListener('storage', _onHomeStorage); });
+      }
+      var _homeStore = window.globalLocationStore;
+      if (_homeStore && typeof _homeStore.onChange === 'function') {
+        var _unsubHome = _homeStore.onChange(function () { renderChips(); });
+        if (typeof _unsubHome === 'function') _homeSubs.push(_unsubHome);
+      }
+    } catch (_) {}
 
     // Wire input events
     if (input) {
@@ -1771,6 +1804,10 @@
       enterEditMode: enterEditMode,
       exitEditMode: exitEditMode,
       destroy: function () {
+        for (var _si = 0; _si < _homeSubs.length; _si++) {
+          try { _homeSubs[_si](); } catch (_) {}
+        }
+        _homeSubs.length = 0;
         if (expanded) collapsePreviewMap();
         clearTimeout(previewMapTimer);
         clearTimeout(gpsFallbackTimer);
