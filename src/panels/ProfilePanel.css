@@ -492,7 +492,8 @@ button.prof-pill,
    breaks sticky inside the scrolling body (see InspectorSlot.openSubPanel).
    The slot is outlined on the panel edges so the bar reads as chrome rather
    than as the last thing in the form. */
-#shell-inspector .insp-subpanel-overlay[data-subpanel="profile-edit"] .insp-subpanel-footer {
+#shell-inspector .insp-subpanel-overlay[data-subpanel="profile-edit"] .insp-subpanel-footer,
+#shell-inspector .insp-subpanel-overlay[data-subpanel="profile-change-password"] .insp-subpanel-footer {
   flex: 0 0 auto;
   padding: 0;
   background: rgba(11, 15, 26, 0.97);
@@ -522,4 +523,81 @@ button.prof-pill,
 /* ── Responsive ─────────────────────────────────────────────────── */
 @media (max-width: 560px) {
   .prof-plugin-card { width: 96px; }
+}
+
+
+/* ── Profile subpanels: canonical tint/stroke icon polish ─────── */
+#shell-inspector .insp-subpanel-overlay[data-subpanel="profile-edit"] .insp-subpanel-icon,
+#shell-inspector .insp-subpanel-overlay[data-subpanel="profile-change-password"] .insp-subpanel-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+#shell-inspector .insp-subpanel-overlay[data-subpanel="profile-edit"] .insp-subpanel-head .h,
+#shell-inspector .insp-subpanel-overlay[data-subpanel="profile-change-password"] .insp-subpanel-head .h {
+  gap: 10px;
+}
+.insp-subpanel-icon-tint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.05);
+  color: var(--text-secondary,#94a3b8);
+  flex-shrink: 0;
+}
+.insp-subpanel-icon-tint--accent {
+  background: rgba(6,182,212,0.12);
+  border-color: rgba(6,182,212,0.22);
+  color: var(--accent,#06b6d4);
+  box-shadow: 0 0 0 1px rgba(6,182,212,0.06) inset;
+}
+.insp-subpanel-icon-tint .ul-ico-svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+.prof-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.prof-btn-icon .ul-ico-svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+.prof-save-btn .prof-btn-icon .ul-ico-svg {
+  width: 15px;
+  height: 15px;
+}
+.prof-edit-wrap {
+  padding-top: 0;
+}
+.prof-edit-wrap .prof-edit-form {
+  gap: 14px;
+}
+.prof-edit-form .prof-edit-field > label,
+.prof-edit-form .prof-edit-field > .prof-edit-label {
+  color: var(--text-secondary,#94a3b8);
+}
+.prof-edit-form .prof-edit-input {
+  background-color: rgba(255,255,255,0.04);
+}
+.prof-edit-optional {
+  background-color: rgba(6,182,212,0.03);
+  border-color: rgba(6,182,212,0.14);
+}
+.prof-edit-optional:hover {
+  border-color: rgba(6,182,212,0.22);
+}
+.prof-edit-optional[open] {
+  background-color: rgba(6,182,212,0.05);
+  border-color: rgba(6,182,212,0.28);
+}
+.prof-edit-actions .prof-save-btn {
+  box-shadow: 0 8px 20px rgba(6,182,212,0.22), inset 0 1px 0 rgba(255,255,255,0.18);
 }
