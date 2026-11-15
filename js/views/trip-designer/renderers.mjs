@@ -1785,7 +1785,19 @@ globalThis.tdEnvScoreDraft = function tdEnvScoreDraft(state) {
     originLat: (scoreCoords && typeof scoreCoords.lat === 'number') ? scoreCoords.lat : null,
     originLon: (scoreCoords && typeof scoreCoords.lon === 'number') ? scoreCoords.lon : null,
     startDate: state.startDate,
-    durationDays: state.durationDays || 1,
+    // THE WINDOW EVERY SURFACE GRADES must be the trip's own. The designer
+    // stores a sub-day trip as HOURS (`state.durationHours`, read by the
+    // triggers) while a deployed draft carries DAYS; falling back to a whole
+    // day here made the Conditions card score a 24-hour window while the Score
+    // panel scored the actual 2-hour one — same trip, 100/100 beside 91/100,
+    // because only the narrow window contained the 37 km/h gust.
+    durationDays: (function () {
+      var days = Number(state.durationDays);
+      if (isFinite(days) && days > 0) return days;
+      var hours = Number(state.durationHours);
+      if (isFinite(hours) && hours > 0) return hours / 24;
+      return 1;
+    })(),
     // Canonical effort derivation (custom-aware) so the activity-adjusted
     // heat/cold ladders grade this trip right (user decision 2026-09).
     intensity: (typeof tdIntensityFor === 'function') ? tdIntensityFor(state) : (state.intensity || 'mod'),
