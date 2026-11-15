@@ -154,21 +154,28 @@ export function createRouteActions(host) {
   // ── Floating "⋯" context menu ────────────────────────────────────────────
   function _buildActionsMenuInner(routeId) {
     var id = _esc(routeId);
+    var ico = {
+      edit: '<svg class="ul-ico-svg sr-ov-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>',
+      dup: '<svg class="ul-ico-svg sr-ov-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"></rect><rect x="4" y="4" width="11" height="11" rx="2"></rect></svg>',
+      exp: '<svg class="ul-ico-svg sr-ov-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12"></path><path d="m7 8 5-5 5 5"></path><path d="M5 21h14"></path></svg>',
+      trip: '<svg class="ul-ico-svg sr-ov-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="m16.2 7.8-2.6 6-6 2.6 2.6-6z"></path></svg>',
+      del: '<svg class="ul-ico-svg sr-ov-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path></svg>'
+    };
     return '' +
       // Manage group
-      '<button type="button" class="ul-cta ul-cta--ghost" data-action="edit" data-route-id="' + id + '">✏️ ' + _t('panel.savedRoutes.edit', 'Edit Route') + '</button>' +
-      '<button type="button" class="ul-cta ul-cta--ghost" data-action="duplicate" data-route-id="' + id + '">📋 ' + _t('panel.savedRoutes.duplicate', 'Duplicate') + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--ghost sr-overflow-tint-edit" data-action="edit" data-route-id="' + id + '">' + ico.edit + ' ' + _t('panel.savedRoutes.edit', 'Edit Route') + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--ghost sr-overflow-tint-dup" data-action="duplicate" data-route-id="' + id + '">' + ico.dup + ' ' + _t('panel.savedRoutes.duplicate', 'Duplicate') + '</button>' +
       '<div class="sr-overflow-divider"></div>' +
       // Export group — one "Export" opens the shared exporter dialog
       // (js/route-exporter.mjs) with a summary + format picker (GPX · KML ·
       // KMZ · PDF · JPG) + share, instead of separate GPX/PDF buttons.
-      '<button type="button" class="ul-cta ul-cta--ghost" data-action="export" data-route-id="' + id + '">📤 ' + _t('panel.savedRoutes.exportGpx', 'Export') + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--ghost sr-overflow-tint-export" data-action="export" data-route-id="' + id + '">' + ico.exp + ' ' + _t('panel.savedRoutes.exportGpx', 'Export') + '</button>' +
       '<div class="sr-overflow-divider"></div>' +
       // Trip group
-      '<button type="button" class="ul-cta ul-cta--ghost" data-action="use-trip" data-route-id="' + id + '">🧭 ' + _t('panel.savedRoutes.useInTrip', 'Use in a Trip') + '</button>' +
+      '<button type="button" class="ul-cta ul-cta--ghost sr-overflow-tint-trip" data-action="use-trip" data-route-id="' + id + '">' + ico.trip + ' ' + _t('panel.savedRoutes.useInTrip', 'Use in a Trip') + '</button>' +
       '<div class="sr-overflow-divider"></div>' +
       // Danger group
-      '<button type="button" class="ul-cta ul-cta--ghost sr-overflow-danger" data-action="delete" data-route-id="' + id + '">' + _t('panel.savedRoutes.delete', 'Delete') + '</button>';
+      '<button type="button" class="ul-cta ul-cta--ghost sr-overflow-danger" data-action="delete" data-route-id="' + id + '">' + ico.del + ' ' + _t('panel.savedRoutes.delete', 'Delete') + '</button>';
   }
 
   function _ensureActionsMenu() {
