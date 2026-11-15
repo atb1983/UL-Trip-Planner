@@ -196,7 +196,12 @@ export const EXPECTED = Object.freeze({
     // go) is caught immediately. It sits BELOW the ceiling's remaining slack
     // on purpose: this budget is the operative check, the ceiling only a
     // backstop (see the ceiling's own note).
-    growthBudget: 20_000,
+    //
+    // RAISED 2026-11 (20,000 → 30,000) for a deliberate i18n key-existence
+    // migration: added 179 missing EN/ES keys referenced in source so the new
+    // audit-i18n-keys gate can guarantee catalog coverage (~26k chars, 2 locales
+    // × keys with fallbacks). This is a one-time sweep, not a runaway insertion.
+    growthBudget: 30_000,
     // Details rework + honest hazard-dialog tone). Four new keys and the two
     // reprocessed hazard-dialog sentences: designer.details.elevation,
     // at.score.dialog.titleMild / toastMild and at.sidebar.previewTab (EN
