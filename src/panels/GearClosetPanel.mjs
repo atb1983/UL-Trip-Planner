@@ -451,8 +451,26 @@
   }
   function _catLabel(cat) {
     var tx = _tax();
-    if (tx) return tx.label(cat);
-    return String(cat || '').trim();
+    var raw = tx ? tx.label(cat) : String(cat || '').trim();
+    var norm = String(raw || '').replace(/\s*[\u{1F300}-\u{1FAFF}]\uFE0F?/gu, '').trim().toLowerCase();
+    var keyMap = {
+      'backpack': 'onboarding.welcome.breakdown.cat.backpack',
+      'clothing': 'onboarding.welcome.breakdown.cat.clothing',
+      'companion': 'onboarding.welcome.breakdown.cat.companion',
+      'sleep': 'onboarding.welcome.breakdown.cat.sleep',
+      'shelter': 'onboarding.welcome.breakdown.cat.shelter',
+      'cook & hydration': 'onboarding.welcome.breakdown.cat.cookhydration',
+      'cook and hydration': 'onboarding.welcome.breakdown.cat.cookhydration',
+      'cook hydration': 'onboarding.welcome.breakdown.cat.cookhydration',
+      'essentials': 'onboarding.welcome.breakdown.cat.essentials',
+      'other': 'onboarding.welcome.breakdown.cat.other'
+    };
+    var key = keyMap[norm];
+    if (key) {
+      var translated = _t(key, raw);
+      if (translated && translated !== key) return translated;
+    }
+    return raw;
   }
   // Chip display label: backpack categories render bare ('Backpack') so the
   // canonical 🎒 icon is not doubled by the emoji-suffixed stored label.
