@@ -25,6 +25,21 @@
 
 'use strict';
 
+// Module-level i18n helper. This file has three render paths (summary, edit
+// form, export) in separate functions; the helper used to be declared inside
+// the edit form only, so the summary and the PDF export threw
+// "ReferenceError: _jft is not defined" instead of rendering. It resolves at
+// CALL time (globalT can arrive with the shell) and never throws.
+function _jft(k, fb) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      var v = window.globalT(k, fb);
+      if (v) return v;
+    }
+  } catch (_) {}
+  return fb;
+}
+
 // Gear pack state, read through GearPackCore's OWN seams. The journal used to
 // read nothing and print an empty card; the temptation is to read the
 // `td_gear_*` keys directly, which is the ownership violation
@@ -359,7 +374,6 @@ function _mountJournalFullEdit(slotEl, props, state, activeDayKey, dayData) {
   var hydrationNotes = dayData.hydrationNotes || '';
 
   function _numVal(v) { return v != null ? v : ''; }
-  var _jft = function(k, fb) { try { return (typeof window !== 'undefined' && window.globalT && window.globalT(k, fb)) || fb; } catch (_) { return fb; } };
 
   var html = '<div class="jf-card journal-full-widget jf-trip-summary jfs-edit-mode">' +
     '<div class="drawer-chrome-head">' +
