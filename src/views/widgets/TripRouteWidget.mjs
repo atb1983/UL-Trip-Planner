@@ -43,7 +43,7 @@
   var TR_CSS = ''
     // Expanded body — map first, stats strip, pills, footer.
     + '.tr-widget-root{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}'
-    + '.tr-body{padding:4px 2px 2px;display:flex;flex-direction:column;gap:8px}'
+    + '.tr-body{padding:2px 2px 0;display:flex;flex-direction:column;gap:6px}'
     // Map host — the CANONICAL preview markup (mapLeaflet.mapPreviewHtml →
     // `mp-cond-map map-readonly`), whose 180px box, border, background and
     // pointer-events live in MapPanel.css (inlined by the shell for every
@@ -94,7 +94,7 @@
     + '.tr-startonly-name{font-size:12px;font-weight:800;color:var(--text-primary,#f8fafc)}'
     + '.tr-startonly-desc{font-size:9.5px;color:var(--text-tertiary,#64748b);line-height:1.5}'
     // Waypoint pills row — horizontally scrollable.
-    + '.tr-wp-row{display:flex;gap:6px;overflow-x:auto;padding:2px 1px 4px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,0.08) transparent}'
+    + '.tr-wp-row{display:flex;gap:6px;overflow-x:auto;padding:1px 1px 2px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,0.08) transparent}'
     + '.tr-wp-pill{flex:0 0 auto;display:flex;align-items:center;gap:6px;max-width:190px;padding:5px 9px;border-radius:999px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);cursor:pointer;transition:all 0.15s ease;font-family:inherit;margin:0}'
     + '.tr-wp-pill:hover{border-color:rgba(6,182,212,0.4);color:var(--text-primary,#f8fafc);background:rgba(6,182,212,0.07)}'
     + '.tr-wp-pill:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
@@ -154,7 +154,7 @@
     // card shows the route AND records where the trip is. 44px button — the
     // only primary on-trail action in the card, so it meets the touch target.
     + '.tr-here{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid rgba(6,182,212,0.3);background:linear-gradient(135deg,rgba(6,182,212,0.1),rgba(15,23,42,0.4))}'
-    + '.tr-here--done{border-color:rgba(16,185,129,0.35);background:linear-gradient(135deg,rgba(16,185,129,0.12),rgba(15,23,42,0.4))}'
+    + '.tr-here--done{border-color:rgba(16,185,129,0.35);background:linear-gradient(135deg,rgba(16,185,129,0.12),rgba(15,23,42,0.4));padding:5px 10px}'
     + '.tr-here-info{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}'
     + '.tr-here-lbl{font-size:8.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.6px;color:var(--accent,#06b6d4)}'
     + '.tr-here--done .tr-here-lbl{color:var(--success,#10b981)}'
@@ -532,8 +532,10 @@
         cls: 'tr-here tr-here--done',
         aria: doneLbl,
         inner: '<div class="tr-here-info">'
+          // One line: the label already says the route is complete, and the
+          // pills below carry which waypoints made it so. The second line was
+          // a 20px restatement of the same sentence.
           + '<span class="tr-here-lbl">✓ ' + _esc(doneLbl) + '</span>'
-          + '<span class="tr-here-name">' + _esc(_t('widget.tripRoute.allCheckedIn', 'Every waypoint is checked in')) + '</span>'
           + '</div>'
       };
     }
@@ -992,18 +994,39 @@
 
   function _statsStripHtml(stats, modeHtml, data) {
     var dur = _durationCell(data, stats);
-    return '<div class="tr-stats">'
-      + '<div class="tr-stat"><div class="tr-stat-val accent">' + _esc(_fmtDist(stats.dist)) + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.distance', 'Distance')) + '</div></div>'
-      + '<div class="tr-stat"><div class="tr-stat-val green">' + _esc(_fmtElev(stats.ascent)) + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.ascent', 'Ascent')) + '</div></div>'
-      + '<div class="tr-stat"><div class="tr-stat-val pink">' + _esc(_fmtElev(stats.descent)) + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.descent', 'Descent')) + '</div></div>'
-      + '<div class="tr-stat' + (dur.estimated ? ' tr-stat--est' : '') + '"'
+    // A cell with no figure is a GAP, not information (user report: a route
+    // with nothing measured printed "0,0 km" beside three "--" tiles and a
+    // waypoint count, i.e. a whole second row of absences). Cells are built
+    // only when they carry a value, so the same 3-column grid packs them into
+    // one row instead of two.
+    var cells = [];
+    // A route with no located stop has no length to show: `_computeStats`
+    // reports 0 for it, and "0,0 km" is a fabricated figure, not a fact.
+    if (typeof stats.dist === 'number' && isFinite(stats.dist) && stats.dist > 0) {
+      cells.push('<div class="tr-stat"><div class="tr-stat-val accent">' + _esc(_fmtDist(stats.dist))
+        + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.distance', 'Distance')) + '</div></div>');
+    }
+    if (stats.ascent != null && isFinite(Number(stats.ascent))) {
+      cells.push('<div class="tr-stat"><div class="tr-stat-val green">' + _esc(_fmtElev(stats.ascent))
+        + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.ascent', 'Ascent')) + '</div></div>');
+    }
+    if (stats.descent != null && isFinite(Number(stats.descent))) {
+      cells.push('<div class="tr-stat"><div class="tr-stat-val pink">' + _esc(_fmtElev(stats.descent))
+        + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.descent', 'Descent')) + '</div></div>');
+    }
+    if (dur && dur.text && dur.text !== '--') {
+      cells.push('<div class="tr-stat' + (dur.estimated ? ' tr-stat--est' : '') + '"'
         + (dur.estimated ? ' title="' + _esc(_t('widget.tripRoute.durationEstimated', 'Estimated from this route\u2019s distance and elevation \u2014 it carries no routing ETA')) + '"' : '') + '>'
         + '<div class="tr-stat-val">' + _esc(dur.text) + '</div>'
         + '<div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.duration', 'Duration'))
-          + (dur.estimated ? ' ' + _esc(_t('widget.tripRoute.estSuffix', 'est.')) : '') + '</div></div>'
-      + '<div class="tr-stat"><div class="tr-stat-val">' + stats.count + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '</div></div>'
-      + (modeHtml || '')
-      + '</div>';
+          + (dur.estimated ? ' ' + _esc(_t('widget.tripRoute.estSuffix', 'est.')) : '') + '</div></div>');
+    }
+    if (stats.count) {
+      cells.push('<div class="tr-stat"><div class="tr-stat-val">' + stats.count
+        + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '</div></div>');
+    }
+    if (modeHtml) cells.push(modeHtml);
+    return '<div class="tr-stats">' + cells.join('') + '</div>';
   }
 
   function _wpPillHtml(wp, i, total, state, tags) {
@@ -1235,11 +1258,27 @@
       // and offer a meaningless check-in. The start-only block above is the
       // right place to read that location.
       + (opts.startOnly ? '' : _hereRowHtml(data, stats, state))
-      + (opts.startOnly ? '' : _breakRowHtml(data))
+      // A closed loop offers no "taking a longer stop?" prompt: there is no
+      // remaining day to account for, and the 44px CTA was the tallest row
+      // left under a finished route.
+      + (opts.startOnly || (state && state.complete) ? '' : _breakRowHtml(data))
       + (opts.startOnly ? '' : '<div class="tr-wp-row" role="group" aria-label="' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '">' + pills + '</div>')
       + (opts.startOnly ? '' : _resupplyRowHtml(data, tags))
       + '</div>';
     return { body: body, name: name, stats: stats, tags: tags };
+  }
+
+  // The collapsed row's one-line summary. Same rule as the strip: a route with
+  // no located stop has no length, so it is left out instead of read as "0,0
+  // km"; the waypoint count is a fact either way.
+  function _miniSubStats(stats, state) {
+    var parts = [];
+    if (stats && typeof stats.dist === 'number' && isFinite(stats.dist) && stats.dist > 0) {
+      parts.push(_fmtDist(stats.dist));
+    }
+    if (stats && stats.count) parts.push(stats.count + ' ' + _t('widget.tripRoute.waypoints', 'Waypoints'));
+    if (state && state.done) parts.push(state.done + '/' + state.total);
+    return parts.join(' · ');
   }
 
   function _renderPopulated(slotEl, props, data, opts) {
@@ -1263,8 +1302,7 @@
         : _t('widget.title.tripRoute', 'Trip Route'))) + '</div>'
       + '<div class="tr-mp-sub" data-bind="tr-mp-sub">' + (opts.startOnly
         ? _esc(_t('widget.tripRoute.startOnlyMiniSub', '📍 Trip start set — add a destination'))
-        : _esc(_fmtDist(stats.dist) + ' · ' + stats.count + ' ' + _t('widget.tripRoute.waypoints', 'Waypoints')
-          + (state && state.done ? ' · ' + state.done + '/' + state.total : '')))
+        : _esc(_miniSubStats(stats, state)))
       + '</div>'
       + '</div>'
       + '</div>';

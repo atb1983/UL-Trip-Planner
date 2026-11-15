@@ -465,7 +465,15 @@ const tester = new SimpleTester();
     const slot = createMockElement('div');
     sandbox.mountTripRouteWidget(slot, { routeData: FALLBACK_DATA });
     const html = slot.innerHTML;
-    t.assert(html.indexOf('--') !== -1, 'duration + ascent show -- when unknown');
+    // A tile whose value is unknown was an empty box in the strip (user
+    // report: "not have those empty gaps"). The figure is omitted instead of
+    // printed as "--"; nothing is estimated in its place.
+    t.assert(html.indexOf('Duration</div>') === -1, 'unknown duration renders no empty tile');
+    t.assert(html.indexOf('Ascent</div>') === -1 && html.indexOf('Descent</div>') === -1,
+      'unknown ascent/descent render no empty tiles');
+    // The widget's own <style> block names the same class, so this has to look
+    // at the rendered body, not the whole innerHTML.
+    t.assert(bodyMarkup(html).indexOf('tr-stat--est') === -1, 'and no estimate is claimed for a route with no length');
     t.assert(html.indexOf('Home') !== -1 && html.indexOf('Lake') !== -1, 'start/dest names rendered');
     // 1 degree of latitude ≈ 111 km — the two 0.1° diagonal hops at
     // ~lat 40 sum to ~28 km (haversine, not a fabricated stat).
@@ -914,7 +922,10 @@ const tester = new SimpleTester();
     const slot2 = createMockElement('div');
     s2.sandbox.mountTripRouteWidget(slot2, { routeData: ROUTE_DATA });
     t.assert(slot2.innerHTML.indexOf('Route complete') !== -1, 'a finished route says so');
-    t.assert(slot2.innerHTML.indexOf('Every waypoint is checked in') !== -1, 'the completion line explains the state');
+    const completeBody = bodyMarkup(slot2.innerHTML);
+    t.assert(completeBody.indexOf('Route complete') !== -1
+      && completeBody.indexOf('Every waypoint is checked in') === -1,
+      'the completion line states the state once; the ticked pills carry the detail');
     t.assert(slot2.innerHTML.indexOf('data-tr-checkin') === -1, 'no check-in button on a finished route');
 
     // (f) No store loaded (pre-boot / sandbox) → no row at all, never a dead button.
@@ -1023,8 +1034,14 @@ const tester = new SimpleTester();
       waypoints: [{ name: 'Nowhere' }, { name: 'Elsewhere' }]
     });
     const noLenHtml = mountWith(noLength, helpers);
-    t.assert(noLenHtml.indexOf('tr-stat tr-stat--est') === -1 && />--</.test(noLenHtml),
-      'with no length the cell still reads -- and claims nothing');
+    const noLenBody = bodyMarkup(noLenHtml);
+    // No length, no ETA, nothing to price: the strip omits the Duration tile
+    // rather than printing "--", and it does not report the 0 km that
+    // `_computeStats` falls back to either (that was the fabricated tile).
+    t.assert(noLenBody.indexOf('Duration</div>') === -1 && noLenBody.indexOf('tr-stat--est') === -1,
+      'with no length the Duration tile is omitted and no estimate is claimed');
+    t.assert(noLenBody.indexOf('0.0 km') === -1 && noLenBody.indexOf('>--<') === -1,
+      'and no fabricated 0 km / -- tile stands in its place');
   });
 
   // User report: the widget "loads the route but does not display the
