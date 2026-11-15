@@ -212,6 +212,32 @@ function _events() {
   try { return p.readEvents() || []; } catch (_) { return []; }
 }
 
+/**
+ * The events a DATED card can place: a finite, plausible start day.
+ *
+ * The panel keeps undated and corrupt records so its agenda can still surface
+ * them (under "Undated" and in search) — that is the right call for a list of
+ * everything. This card's every line is a date ("Thu, Jan 1 · starts today"),
+ * so a null/epoch/placeholder start can only produce a phantom trip with a
+ * made-up day beside "Nothing planned today" (user report). Filtering here,
+ * at the single read seam, is what keeps the badge, the week strip, the today
+ * line and the rows all counting the SAME set — a filter applied to the rows
+ * alone leaves a badge claiming "1 upcoming" for a row that was dropped.
+ */
+function _datedEvents(list) {
+  var out = [];
+  if (!list || !list.length) return out;
+  for (var i = 0; i < list.length; i++) {
+    var ev = list[i];
+    if (!ev || ev.undated) continue;
+    var ms = Number(ev.startMs);
+    if (!isFinite(ms) || ms === 0) continue;
+    if (new Date(ms).getFullYear() < 2000) continue;
+    out.push(ev);
+  }
+  return out;
+}
+
 function _status(ev) {
   var p = _panel();
   if (p && typeof p.statusOf === 'function') {
@@ -292,7 +318,8 @@ function _weekStripHtml(list, todayMs) {
 
 function buildWidgetHtml(props) {
   void props;
-  var list = _events();
+  var all = _events();
+  var list = _datedEvents(all);
   var todayMs = _startOfDay(Date.now());
   var up = _upcoming(list);
 
@@ -306,11 +333,6 @@ function buildWidgetHtml(props) {
     // Defensive: a trip whose start falls today must be treated as current so
     // we never render "Nothing planned today" alongside a "starts today" row.
     if (st === 'future' && _daysBetween(ev.startMs, todayMs) === 0) st = 'current';
-    // Skip obvious placeholder/corrupt dated events that slipped through.
-    if (ev && ev.startMs != null && isFinite(Number(ev.startMs))) {
-      var y = new Date(Number(ev.startMs)).getFullYear();
-      if (y < 2000) continue;
-    }
     if (st === 'current') { if (!current) current = ev; continue; }
     rows.push(ev);
   }
@@ -336,6 +358,10 @@ function buildWidgetHtml(props) {
   var miniTxt;
   if (current) miniTxt = current.name + ' · ' + _endsIn(current, todayMs);
   else if (rows.length) miniTxt = rows[0].name + ' · ' + _relative(rows[0], todayMs);
+  // Same honesty rule as the body: only a user with NO trips gets "No trips
+  // yet". One whose trips are all undated has trips — the card just has no
+  // date to state, so the collapsed row must not deny them either.
+  else if (all.length) miniTxt = _t('widget.calendar.noUpcomingTitle', 'No upcoming trips');
   else miniTxt = _t('panel.calendar.empty', 'No trips yet — plan one and it appears here.');
   var mini = '<div class="widget-mini-preview wc-mini">'
     + '<span class="mp-ico" aria-hidden="true">' + _iconHtml('mp-ico-img') + '</span>'
@@ -357,7 +383,9 @@ function buildWidgetHtml(props) {
       + emptyCta
       + '</div>';
   }
-  if (!list.length) {
+  // `all`, not `list`: a user whose only trips are undated HAS trips, and the
+  // empty copy must not tell them they have none.
+  if (!all.length) {
     body = _wcEmpty('panel.calendar.emptyTitle', 'No trips yet');
   } else if (!up.length) {
     body = _wcEmpty('widget.calendar.noUpcomingTitle', 'No upcoming trips');
