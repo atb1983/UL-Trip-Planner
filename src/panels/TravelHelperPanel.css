@@ -297,6 +297,35 @@
    head's 15px title; 13/12/12 keeps the hierarchy while making the steps legible
    at a glance, and the line heights give the numbered list room to breathe. */
 .tvh-card .tvh-body { flex: 1; min-width: 0; }
+.tvh-head-row { display: flex; align-items: flex-start; }
+.tvh-card-toggle {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+}
+.tvh-card-toggle:focus-visible {
+  outline: 2px solid var(--accent, #7c9cff);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.tvh-card-toggle-ico {
+  flex: 0 0 auto;
+  width: 14px;
+  color: var(--text-secondary, #94a3b8);
+  line-height: 1.2;
+  margin-top: 1px;
+}
+.tvh-card:not(.tvh-card--digest):not(.tvh-card--triage) .tvh-head-row .tvh-title { margin-bottom: 0; }
+.tvh-card:not(.tvh-card--digest):not(.tvh-card--triage).tvh-card--collapsed .tvh-collapsible-body[hidden] { display: none; }
 .tvh-card .tvh-title {
   font-size: 13px;
   font-weight: 800;
