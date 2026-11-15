@@ -369,7 +369,7 @@
     display: block;
     width: 128px;
     height: 128px;
-    margin: 0 auto 14px;
+    margin: 12px auto 14px;
     object-fit: contain;
   }
 
@@ -1245,8 +1245,8 @@
     const esActive = current === 'es';
     return `
     <div class="ob-locale-switcher" role="group" data-i18n-aria-label="onboarding.welcome.locale.aria" aria-label="Language">
-      <button type="button" class="ob-locale-btn${enActive ? ' active' : ''}" data-ob-locale="en" aria-pressed="${enActive ? 'true' : 'false'}">🇬🇧 English</button>
-      <button type="button" class="ob-locale-btn${esActive ? ' active' : ''}" data-ob-locale="es" aria-pressed="${esActive ? 'true' : 'false'}">🇪🇸 Español</button>
+      <button type="button" class="ob-locale-btn${enActive ? ' active' : ''}" data-ob-locale="en" aria-pressed="${enActive ? 'true' : 'false'}"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path></svg> English</button>
+      <button type="button" class="ob-locale-btn${esActive ? ' active' : ''}" data-ob-locale="es" aria-pressed="${esActive ? 'true' : 'false'}"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path></svg> Español</button>
     </div>
   `;
   }
