@@ -17,6 +17,15 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
       .replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
+  function _wT(key, fallback) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        var v = window.globalT(key);
+        if (v && v !== key) return v;
+      }
+    } catch (_) {}
+    return fallback || key;
+  }
 
   // ── Chart CSS (design tokens, namespaced sky-*) ─────────────────
   var SKY_CSS = ''
@@ -54,10 +63,12 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
      + '@media (prefers-reduced-motion:reduce){.sky-sun-dot,.sky-moon-dot{transition:none!important}}'
      // Hover interactivity: cursor line + tooltip on the chart.
      + '.sky-chart{cursor:crosshair;}'
-     + '.sky-cursor{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,0.35);pointer-events:none;opacity:0;transition:opacity 0.12s ease;}'
+     + '.sky-cursor{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,0.35);pointer-events:none;opacity:0;transition:opacity 0.12s ease;z-index:4;}'
      + '.sky-chart:hover .sky-cursor{opacity:1;}'
-     + '.sky-tooltip{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.92);border:1px solid rgba(255,255,255,0.18);color:var(--text-primary,#f8fafc);font-size:9px;font-weight:700;padding:3px 7px;border-radius:6px;pointer-events:none;opacity:0;transition:opacity 0.12s ease;white-space:nowrap;z-index:5;}'
+     + '.sky-tooltip{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.92);border:1px solid rgba(255,255,255,0.18);color:var(--text-primary,#f8fafc);font-size:9px;font-weight:700;padding:3px 7px;border-radius:6px;pointer-events:none;opacity:0;transition:opacity 0.12s ease;white-space:nowrap;z-index:6;}'
      + '.sky-chart:hover .sky-tooltip{opacity:1;}'
+     + '.sky-now-line{position:absolute;top:0;bottom:0;width:1px;background:rgba(6,182,212,0.75);box-shadow:0 0 6px rgba(6,182,212,0.35);pointer-events:none;z-index:3;}'
+     + '.sky-now-label{position:absolute;top:2px;transform:translateX(-50%);padding:1px 5px;border-radius:999px;background:rgba(6,182,212,0.18);border:1px solid rgba(6,182,212,0.45);color:#67e8f9;font-size:8px;font-weight:800;letter-spacing:.2px;line-height:1.4;pointer-events:none;z-index:5;white-space:nowrap;}'
      + '.sky-sun-curve,.sky-moon-curve{transition:stroke-width 0.15s ease,filter 0.15s ease;}'
      + '.sky-chart:hover .sky-sun-curve{stroke-width:2.6;filter:drop-shadow(0 0 3px rgba(251,191,36,0.5));}'
      + '.sky-chart:hover .sky-moon-curve{stroke-width:2.0;filter:drop-shadow(0 0 3px rgba(167,139,250,0.5));}';
@@ -366,10 +377,18 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
       '<line class="sky-horizon" x1="0" y1="' + horizonY.toFixed(1) + '" x2="' + W + '" y2="' + horizonY.toFixed(1) + '"/>' +
       '</svg>';
 
+    var nowPct = (x(nowM) / W * 100);
+    var showNow = opts.showNow === true;
+    var nowLabel = opts.nowLabel ? String(opts.nowLabel) : 'Now';
+    var nowHtml = showNow
+      ? '<div class="sky-now-line" aria-hidden="true" style="left:' + nowPct.toFixed(2) + '%;"></div>'
+        + '<div class="sky-now-label" aria-hidden="true" style="left:' + nowPct.toFixed(2) + '%;">' + _esc(nowLabel) + '</div>'
+      : '';
     return {
       html: '<style>' + SKY_CSS + '</style>' +
         '<div class="sky-chart" id="' + chartId + '">' +
           svg +
+          nowHtml +
           '<div class="sky-sun-dot" id="' + sunDotId + '" style="left:' + (sunDot.left / W * 100).toFixed(2) + '%;top:' + (sunDot.top / H * 100).toFixed(2) + '%;" aria-hidden="true"></div>' +
           '<div class="sky-moon-dot" id="' + moonDotId + '" style="left:' + (moonDot.left / W * 100).toFixed(2) + '%;top:' + (moonDot.top / H * 100).toFixed(2) + '%;" aria-hidden="true"></div>' +
           '<div class="sky-cursor" id="' + cursorId + '" aria-hidden="true"></div>' +
@@ -377,6 +396,7 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
         '</div>',
       sunriseM: sunriseM, sunsetM: sunsetM, noonM: noonM,
       moonriseM: moonriseM, moonsetM: moonsetM,
+      nowM: nowM,
       sunDot: sunDot, moonDot: moonDot,
       ySun: ySun, yMoon: yMoon,
       W: W, H: H
@@ -646,7 +666,7 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
     _skyChartModalListeners = [];
 
     var sky = _skyForOffset(_skyChartModalDay || 0);
-    var chart = _buildChart(sky, { width: 600, height: 180, step: 10, uid: '-modal', chartId: 'sky-chart-modal' });
+    var chart = _buildChart(sky, { width: 600, height: 180, step: 10, uid: '-modal', chartId: 'sky-chart-modal', showNow: (_skyChartModalDay || 0) === 0, nowLabel: (typeof _wT === 'function' ? _wT('panel.sky.now', 'Now') : 'Now') });
     var nav = _buildSkyDetailDayNav(_skyChartModalDay || 0);
     // adapt nav button IDs to avoid conflicts with detail modal (if both open unlikely, but safe)
     nav = nav.replace('id="sky-nav-prev"', 'id="sky-chart-nav-prev"').replace('id="sky-nav-next"', 'id="sky-chart-nav-next"');
@@ -959,7 +979,7 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
   function mountSkylineWidget(slotEl, props) {
     if (!slotEl) return;
     var sky = _skyForOffset(_wDay);
-    var chart = _buildChart(sky);
+    var chart = _buildChart(sky, { showNow: (_wDay || 0) === 0, nowLabel: (typeof _wT === 'function' ? _wT('panel.sky.now', 'Now') : 'Now') });
     var view = (_wView = _wView || _readWidgetView());
     // Daylight is ONE fact, stated once: the header chip. It used to appear
     // three times (a stray amber pill above the chart, the mini row's trailing
