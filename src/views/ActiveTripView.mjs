@@ -6591,7 +6591,7 @@ function atGearPackCautionText() {
       ? _atT('at.footer.gearPackEmptyOptional', 'No gear packed yet — optional')
       : (packed < total
         ? _atT('at.gearCaution.partial', '{p} of {t} packed', { p: packed, t: total }) + _atT('at.gearCaution.optionalSuffix', ' — optional')
-        : _atT('at.gearCaution.all', 'All {t} packed', { t: total }));
+        : _atT('at.gearCaution.all', 'All {t} packed — confirm the pack (optional)', { t: total }));
     return {
       text: text,
       packed: packed,
