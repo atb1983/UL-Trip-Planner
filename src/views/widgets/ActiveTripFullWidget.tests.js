@@ -1505,6 +1505,72 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'the route’s own measurement (gain / loss) still renders here');
   });
 
+  // User request (flagged waypoints): a camp or a resupply stop is not just
+  // another pin — the route timeline and the next-stop card must say so, and
+  // they must say it from ONE classifier so a stop cannot be flagged in one
+  // place and plain in another.
+  await tester.group('route tab: camps and resupply stops are flagged waypoints', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        // Base camp is the FIRST stop, so the next-stop card is about it.
+        'td_shell_designer_draft': JSON.stringify({
+          name: 'Sierra Loop', origin: 'Yosemite', activity: 'hike',
+          durationDays: 2, distance: 24, routeId: 'r1',
+        }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+      },
+    });
+    sb.sandbox.window.SavedRoutesPanel = {
+      getRoutes: function () {
+        return [{ id: 'r1', distance: 24, waypoints: [
+          { name: 'Base camp', distance: 0, type: 'camp', elevation: 2000 },
+          { name: 'Village', distance: 6, elevation: 2100 },
+          { name: 'Ridge', distance: 12, elevation: 2400 },
+        ] }];
+      },
+    };
+    sb.sandbox.window.WaypointCheckins = {
+      waypointId: function (wp, i) { return 'wp-' + i; },
+      loadCheckins: function () { return []; },
+      recordCheckin: function (l, r) { return (l || []).concat([r]); },
+      saveCheckins: function () {},
+      // The user marked the second stop as a resupply point.
+      resupplyStopIds: function () { return ['wp-1']; },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+    const html = slot._innerHTML;
+    const paneStart = html.indexOf('id="atf-pane-route"');
+    const pane = html.slice(paneStart === -1 ? 0 : paneStart);
+
+    // The next-stop CARD ends at the check-in button; the timeline follows it.
+    const btnIdx = pane.indexOf('id="atf-route-checkin"');
+    const nextCard = btnIdx === -1 ? '' : pane.slice(Math.max(0, btnIdx - 1800), btnIdx);
+    const timeline = btnIdx === -1 ? pane : pane.slice(btnIdx);
+    t.assert(timeline.indexOf('atf-wp-flag--camp') !== -1 && timeline.indexOf(' Camp<') !== -1,
+      'a typed camp stop carries the camp chip on the timeline');
+    t.assert(timeline.indexOf('atf-wp-flag--resupply') !== -1 && timeline.indexOf(' Resupply<') !== -1,
+      'a user-marked resupply stop carries the resupply chip');
+    t.assert((timeline.match(/atf-wp-flag--camp/g) || []).length === 1,
+      'only the camp stop is flagged as a camp on the timeline');
+    t.assert((timeline.match(/atf-wp-flag--resupply/g) || []).length === 1,
+      'and only the marked stop is flagged as a resupply');
+    t.assert(nextCard.indexOf('atf-wp-flag--camp') !== -1,
+      'the next-stop card flags the camp it is taking you to');
+    t.assert(nextCard.indexOf('atf-wp-flag--resupply') === -1,
+      'and does not borrow the resupply flag from another stop');
+
+    // One classifier: the flags resolve through the dict (a Spanish card must
+    // not read "Camp") and the identity fields survive the route projection.
+    t.assert(mjsSrc.indexOf('function _atfWaypointFlags') !== -1
+      && mjsSrc.indexOf('_atfWaypointFlags(_nwp') !== -1
+      && mjsSrc.indexOf('_atfWaypointFlags(_tw') !== -1,
+      'the timeline and the next-stop card read the same classifier');
+    t.assert(/id: \(rwp\.id != null[\s\S]{0,400}resupply: rwp\.resupply/.test(mjsSrc),
+      'the route projection keeps each stop’s id and camp/resupply flags');
+  });
+
   await tester.group('route progress: distance covered, never the route total', (t) => {
     function progressHtml(checkedIds) {
       const sb = buildSandbox({
