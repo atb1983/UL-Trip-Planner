@@ -4281,6 +4281,40 @@ tester.group('Group 16 — no live weather → atComputeWeatherScore reports no 
     'canonical returns score:null + hasLiveWeather:false when no forecast');
 });
 
+tester.group('Group 17-E — one reading parser: a unit cannot change the score', function () {
+  // User report 2026-11 ("and differ again"): the designer card hands over the
+  // payload it DISPLAYS, where a reading is the formatted string the card
+  // renders ("36 km/h", "14\u00b0C"), while Active Trip hands over the service
+  // payload's numbers. Same wind, same threshold, 100 beside 92. A unit is a
+  // presentation of a number, not a different reading, so both shapes must
+  // produce ONE deduction list and ONE score.
+  const numericCurrent = { temp: 14, wind: 36, rain: 0, uvi: 1 };
+  const stringCurrent = { temp: '14\u00b0C', wind: '36 km/h', rain: '0%', uvi: '1' };
+  const fromService = function (current) {
+    const win = makeDefaultSandboxWindow();
+    win.__tdWeatherService = {
+      getWeatherData: function () { return { current: current }; },
+    };
+    return runOrchestratorInSandbox(win).window.atComputeTripScore({ intensity: 'mod', forecastSource: 'live' });
+  };
+  const numeric = fromService(numericCurrent);
+  const strings = fromService(stringCurrent);
+  tester.assert(numeric.deductions.some(function (d) { return d && d.icon === '\uD83D\uDCA8'; }),
+    'a numeric 36 km/h charges the wind penalty (precondition: got '
+      + JSON.stringify(numeric.deductions) + ')');
+  tester.assertEq(strings.score, numeric.score,
+    'display strings score the same trip as the service numbers');
+  tester.assertEq(strings.deductions.length, numeric.deductions.length,
+    'and the breakdown has the same rows');
+  // The designer's hand path: a FLAT payload (no `current`), which is the shape
+  // the env card displays and passes.
+  const flat = runOrchestratorInSandbox(makeDefaultSandboxWindow())
+    .window.atComputeTripScore({ intensity: 'mod', forecastSource: 'live' },
+      { temp: '14\u00b0C', wind: '36 km/h', rain: '0%', uvi: '1' });
+  tester.assertEq(flat.score, numeric.score,
+    'a flat display payload (no `current`) scores the same number');
+});
+
 tester.group('Group 17-D — the "worst on route" hour is inside the trip window', function () {
   // User report 2026-11: "Peor punto en ruta: \uD83D\uDCA8 53 km/h \u00b7 13:00 —
   // this is totally made up, at any point of the trip we get 53 km/h, not
