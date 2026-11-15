@@ -124,8 +124,9 @@
     }
     var coords = route.routeFeature && route.routeFeature.geometry
       && route.routeFeature.geometry.coordinates;
-    if (Array.isArray(coords) && coords.length >= 2) return false;
-    if (typeof route.gpx === 'string' && route.gpx.length > 0) return false;
+    var hasPolyline = Array.isArray(coords) && coords.length > 2;
+    var hasGpx = typeof route.gpx === 'string' && route.gpx.length > 0;
+    if (hasPolyline || hasGpx) return false;
     return true;
   };
   var _fmtRouteDist = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.fmtRouteDist) || function (km) {

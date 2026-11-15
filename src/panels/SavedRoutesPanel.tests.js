@@ -2131,7 +2131,7 @@ async function runTests() {
     // sr-1 carries a calculated route line (so its stats are not an estimate → pip);
     // sr-2 is a plain manual route with no calculated line.
     const routes = [
-      { id: 'sr-1', name: 'Ciudad Real - alarcos', activity: 'hiking', distance: 7.7, createdAt: 2, waypoints: [{ lat: 38.98, lon: -3.93 }, { lat: 38.99, lon: -3.9 }], routeFeature: { geometry: { coordinates: [[-3.93, 38.98], [-3.9, 38.99]] } } },
+      { id: 'sr-1', name: 'Ciudad Real - alarcos', activity: 'hiking', distance: 7.7, createdAt: 2, waypoints: [{ lat: 38.98, lon: -3.93 }, { lat: 38.99, lon: -3.9 }], routeFeature: { geometry: { coordinates: [[-3.93, 38.98], [-3.915, 38.985], [-3.9, 38.99]] } } },
       { id: 'sr-2', name: 'A mano', activity: 'hiking', distance: 3, createdAt: 1 },
     ];
     const { sandbox: sb } = buildSandbox({ storage: { td_saved_routes: JSON.stringify(routes), td_locale: 'es' } });

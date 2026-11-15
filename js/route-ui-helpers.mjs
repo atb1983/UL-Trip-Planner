@@ -393,6 +393,9 @@ export function hasRouteLineGeometry(route) {
  * Resolve a route's stats provenance → 'calculated' | 'measured' | 'estimated'.
  * Never throws and never fabricates: an unknown/absent shape resolves on the
  * geometry, so a partially-populated route still gets an honest answer.
+ *
+ * A bare 2-point straight segment is not treated as a calculated/measured route
+ * line on inference alone; explicit statsSource declarations still win.
  */
 export function routeStatsSource(route) {
   route = route || {};
@@ -400,7 +403,11 @@ export function routeStatsSource(route) {
   for (var i = 0; i < ROUTE_STATS_SOURCES.length; i++) {
     if (declared === ROUTE_STATS_SOURCES[i]) return declared;
   }
-  return hasRouteLineGeometry(route) ? 'calculated' : 'estimated';
+  var coords = route.routeFeature && route.routeFeature.geometry
+    && route.routeFeature.geometry.coordinates;
+  var hasPolyline = Array.isArray(coords) && coords.length > 2;
+  var hasGpx = typeof route.gpx === 'string' && route.gpx.length > 0;
+  return (hasPolyline || hasGpx) ? 'calculated' : 'estimated';
 }
 
 /**
