@@ -9503,7 +9503,14 @@ function _gpRunPackAll(names, opts) {
       '.gp-bp-cap { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:11.5px; color:var(--text-secondary,#94a3b8); font-weight:600; } ' +
       '.gp-bp-cap b { color:var(--accent,#06b6d4); font-weight:800; } ' +
       '.gp-bp-chip { display:flex; align-items:center; gap:9px; font-size:11.5px; padding:8px 11px; border-radius:9px; border:1px solid; line-height:1.35; } ' +
-      '.gp-bp-chip .ic { font-size:15px; flex-shrink:0; } ' +      '.gp-bp-chip .right { margin-left:auto; white-space:nowrap; font-weight:800; font-size:11px; } '+
+      '.gp-bp-chip .ic { font-size:15px; flex-shrink:0; } ' +
+      '.gp-bp-chip .right { margin-left:auto; white-space:nowrap; font-weight:800; font-size:11px; } ' +
+      '.gp-bp-chip--switch { align-items:flex-start; } ' +
+      '.gp-bp-chip--switch .ic { margin-top:2px; } ' +
+      '.gp-bp-chip-content { display:flex; flex-direction:column; gap:8px; flex:1 1 auto; min-width:0; } ' +
+      '.gp-bp-chip-text { min-width:0; } ' +
+      '.gp-bp-chip-actions { display:flex; gap:8px; flex-wrap:wrap; } ' +
+      '.gp-bp-chip-actions .gpa-btn { flex:1 1 9.5rem; justify-content:center; min-height:40px; } ' +
       // The mode-delta chip is a BUTTON (it opens the item-by-item comparison),
       // so it carries the resets the legacy unscoped `button { width:100%;
       // margin-top }` rules would otherwise impose, the app's focus ring, and a
