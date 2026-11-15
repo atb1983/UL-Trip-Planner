@@ -7764,11 +7764,25 @@ function _scanTripTemps(dayArr, draft) {
     var chips = '';
     var overnight = _isOvernightTrip(draft);
     var nights = _nightsTxt(draft);
+    var _twStart = draft && (draft.startDate || draft.date || '');
+    var _twEnd = draft && (draft.endDate || '');
+    function _fmtTw(s) {
+      if (!s) return '';
+      var t = Date.parse(String(s));
+      if (!isFinite(t)) return String(s);
+      try { return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); } catch (_) { return String(s).slice(0, 10); }
+    }
+    var _twA = _fmtTw(_twStart), _twB = _fmtTw(_twEnd);
+    var _tripWindowTxt = (_twA && _twB && _twA !== _twB) ? (_twA + '–' + _twB) : (_twA || _twB || '');
     chips += _tripRuleChip(_gpWxIconWrap('moon', 'gp-wx-tint-shape'), _t('widget.gearpack.rules.shape', 'Shape'),
       overnight ? _t('widget.gearpack.rules.overnight', 'Overnight') : _t('widget.gearpack.rules.dayTrip', 'Day trip'),
       overnight
         ? _tWith('widget.gearpack.rules.overnightWhy', 'Sleep system and shelter added for {nights}.', { nights: nights })
         : _t('widget.gearpack.rules.dayTripWhy', 'No sleep or shelter gear.'));
+    if (_tripWindowTxt) {
+      chips += _tripRuleChip(_gpWxIconWrap('sun', 'gp-wx-tint-sun'), _t('widget.gearpack.rules.tripWindow', 'Trip window'), _tripWindowTxt,
+        _t('widget.gearpack.rules.tripWindowWhy', 'Weather and gear recommendations are based on this trip window.'));
+    }
     // WHAT the weather rules are graded on. The chips below state an air
     // reading (Dawn Low / Day Peak) and, when the engine ran, the active one
     // beside it — this chip says which of the two sizes the pack.
@@ -7963,22 +7977,43 @@ function _scanTripTemps(dayArr, draft) {
     var windFires = !!trigOn['gear.trigger.windy'];
     var coldFires = !!trigOn['gear.trigger.cold'];
 
-    // The PRIMARY is the trip's own coverage target. The readings already
-    // carry their unit (nightTemp/dayTemp are '11°C'/'27°C'), so they print
-    // as-is — appending a unit again is where '26°C°C' came from.
-    var primary;
-    if (overnightTrip) {
-      primary = 'covering the overnight low (' + (ctx.nightTemp || '--')
-        + ' · ' + _nightsTxt(draft) + ')';
-    } else {
-      // A day trip has no overnight, so its coverage target is the whole
-      // walking band — stated as the range, because a day trip's answer is
-      // different at 6 °C and at 24 °C and naming only the peak hid that.
-      var loTxt = ctx.nightTemp || '--';
-      var hiTxt = ctx.dayTemp || '--';
-      primary = 'covering the day band (' + loTxt
-        + (loTxt !== hiTxt ? '–' + hiTxt : '') + ')';
+    // Trip window label for advisory/rules context.
+  function _tripWindowLabel(d) {
+    if (!d) return '';
+    var start = d.startDate || d.date || '';
+    var end = d.endDate || '';
+    function fmt(s) {
+      if (!s) return '';
+      var t = Date.parse(String(s));
+      if (!isFinite(t)) return String(s);
+      try {
+        return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      } catch (_) { return String(s).slice(0, 10); }
     }
+    var a = fmt(start), b = fmt(end);
+    if (a && b && a !== b) return a + '–' + b;
+    if (a) return a;
+    if (b) return b;
+    return '';
+  }
+  var _tripWindow = _tripWindowLabel(draft);
+
+  // The PRIMARY is the trip's own coverage target. The readings already
+  // carry their unit (nightTemp/dayTemp are '11°C'/'27°C'), so they print
+  // as-is — appending a unit again is where '26°C°C' came from.
+  var primary;
+  if (overnightTrip) {
+    primary = 'covering the overnight low (' + (ctx.nightTemp || '--')
+      + ' · ' + _nightsTxt(draft) + (_tripWindow ? ' · ' + _tripWindow : '') + ')';
+  } else {
+    // A day trip has no overnight, so its coverage target is the whole
+    // walking band — stated as the range, because a day trip's answer is
+    // different at 6 °C and at 24 °C and naming only the peak hid that.
+    var loTxt = ctx.nightTemp || '--';
+    var hiTxt = ctx.dayTemp || '--';
+    primary = 'covering the day band (' + loTxt
+      + (loTxt !== hiTxt ? '–' + hiTxt : '') + (_tripWindow ? ' · ' + _tripWindow : '') + ')';
+  }
     // …and the icon follows the strongest thing that is actually happening,
     // in the same order a reader would rank them.
     if (freezing || coldFires) wxIcon = _gpWxIconWrap('temp', 'gp-wx-tint-cold');
