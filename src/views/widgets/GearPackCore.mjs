@@ -6766,7 +6766,7 @@ function _scanTripTemps(dayArr, draft) {
       if (valN == null) return null;
       var color = (_gradeTempColor && _gradeTempColor(valN)) || (mode === 'tripdialer' ? '#22d3ee' : '#67e8f9');
       var label = showActive ? _t('widget.forecastFull.active', 'Real feel') : _t('widget.forecastFull.feels', 'Feels');
-      var shortLabel = 'MIN FEEL';
+      var shortLabel = 'COLDEST REAL FEEL';
       var titleTxt = (showActive ? _t('widget.forecast.activeExplainRealFeel', 'Trip Dialer Real Feel') : _t('widget.forecast.activeExplainProviderFeels', 'Feels like')) + ': ' + Math.round(valN) + '°C';
       var vStyle = ' style="color:' + color + ';"';
       var tint = ' style="background:' + _fcHexToRgba(color, 0.10) + ';border-color:' + _fcHexToRgba(color, 0.30) + ';"';
