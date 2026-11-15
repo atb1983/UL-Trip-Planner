@@ -795,7 +795,7 @@
       if (window.parent && window.parent.globalExecuteCalendarAdd) {
         window.parent.globalExecuteCalendarAdd(null, `Moon Phase: ${name}`, date.toISOString(), metadata);
       } else {
-        showToast("Calendar sync unavailable in standalone mode.");
+        showToast(((window.globalT&&window.globalT('toast.lunar.calendarUnavailable','Calendar sync unavailable in standalone mode.'))||'Calendar sync unavailable in standalone mode.'));
       }
     };
 
