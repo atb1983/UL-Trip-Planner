@@ -301,8 +301,18 @@ function buildWidgetHtml(props) {
   var current = null;
   var rows = [];
   for (var i = 0; i < up.length; i++) {
-    if (_status(up[i]) === 'current') { current = up[i]; continue; }
-    rows.push(up[i]);
+    var ev = up[i];
+    var st = _status(ev);
+    // Defensive: a trip whose start falls today must be treated as current so
+    // we never render "Nothing planned today" alongside a "starts today" row.
+    if (st === 'future' && _daysBetween(ev.startMs, todayMs) === 0) st = 'current';
+    // Skip obvious placeholder/corrupt dated events that slipped through.
+    if (ev && ev.startMs != null && isFinite(Number(ev.startMs))) {
+      var y = new Date(Number(ev.startMs)).getFullYear();
+      if (y < 2000) continue;
+    }
+    if (st === 'current') { if (!current) current = ev; continue; }
+    rows.push(ev);
   }
 
   // ── Canonical widget chrome (the BaseWidget contract) ──────────────────
