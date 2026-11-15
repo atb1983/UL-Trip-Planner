@@ -49,6 +49,9 @@ function buildSandbox() {
 
   // The seams tdEnvScopeAggregate delegates to, stubbed to a forecast whose
   // hourly slots are 7 / 9 / 11°C and whose live reading is 4°C.
+  // environment.mjs resolves the origin label while aggregating; without the
+  // seam every check threw before reaching its assertion.
+  sb.tdOriginLabel = function () { return ''; };
   sb.tdEnvPreviewDayIndex = function () { return -1; };
   sb.tdEnvPreviewIsNow = function () { return false; };
   sb.tdEnvWindowAggregate = function () { return null; };
@@ -180,6 +183,24 @@ check('a provider that states no wind or rain leaves those readings alone', func
   const out = sb.tdEnvScopeAggregate(state, {}, { temp: 4 }, {});
   assert.strictEqual(out.subDayAgg.windMin, 9, 'no wind reading → the window\'s own low, never 0');
   assert.strictEqual(out.subDayAgg.rainMin, 58, 'no rain reading → the window\'s own low, never 0');
+});
+
+check('a sub-day trip stored in HOURS grades the same window as its draft', function () {
+  // The designer keeps a 2.4-hour trip as `durationHours`, while a deployed
+  // draft carries `durationDays`. The score-draft resolver used to fall back to
+  // a whole day, so the Conditions card graded 24 calm hours while the Score
+  // panel graded the actual 13:04–15:28 window that held the 37 km/h gust —
+  // 100/100 beside 91/100 for one trip.
+  const sb = buildSandbox();
+  vm.runInContext(stripEsm(fs.readFileSync(path.join(__dirname, 'renderers.mjs'), 'utf8')), sb);
+  const byHours = sb.tdEnvScoreDraft({ origin: 'Sierra', startDate: '2026-11-15T13:04', durationHours: 2.4 });
+  assert.ok(byHours, 'the hours-only state still yields a score draft');
+  assert.ok(Math.abs(byHours.durationDays - 0.1) < 1e-9,
+    'a 2.4-hour trip is a 0.1-day window (got ' + byHours.durationDays + ')');
+  const byDays = sb.tdEnvScoreDraft({ origin: 'Sierra', startDate: '2026-11-15T13:04', durationDays: 2, durationHours: 2.4 });
+  assert.strictEqual(byDays.durationDays, 2, 'an explicit day span still wins over hours');
+  const neither = sb.tdEnvScoreDraft({ origin: 'Sierra', startDate: '2026-11-15T13:04' });
+  assert.strictEqual(neither.durationDays, 1, 'no span at all keeps the documented one-day default');
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
