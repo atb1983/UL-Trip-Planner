@@ -2079,6 +2079,9 @@
   /* TripDesignerView modules MUST evaluate BEFORE DashboardView.mjs because
      DashboardView calls window.globalMountTripDesignerView which is
      defined in js/views/trip-designer/mount.mjs. */
+  // BEFORE the designer: state.mjs renders the activity grid from
+  // `globalThis.ActivityIcons`, the one owner of the activity glyphs and tints.
+  import '/js/activity-icons.mjs';
   import '/js/views/trip-designer/mount.mjs';
   /* Trip weather envelope, resolved at EVERY boot rather than only inside the
      Trip Designer. The envelope is the trip's overall weather (coldest low,

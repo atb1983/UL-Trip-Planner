@@ -1273,24 +1273,16 @@
     return icons[name] || inline[name] || '';
   }
 
+  // The trip-detail row draws the activity with the app's ONE icon
+  // (`js/activity-icons.mjs`, published as `globalThis.ActivityIcons`). It used
+  // to keep a second activity map (walk→svgWalk, cycling→svgBike) whose paths
+  // differed from the designer tile's, so one trip read as two different
+  // drawings (user request: "put it in a single place, so we have 1 source of
+  // truth"). The generic icons above stay for the non-activity rows.
   function _tripDetailActivityIcon(trip) {
-    var a = trip && trip.activity;
-    var key = (typeof a === 'string' && a) ? a.toLowerCase().trim() : '';
-    var map = {
-      hike: 'svgHike', hiking: 'svgHike', walk: 'svgWalk', walking: 'svgWalk',
-      run: 'svgRun', running: 'svgRun', cycle: 'svgBike', cycling: 'svgBike', bike: 'svgBike',
-      camp: 'svgCamp', camping: 'svgCamp', backpack: 'svgBackpack', backpacking: 'svgBackpack',
-      explore: 'svgPin'
-    };
-    var iconName = map[key];
-    if (!iconName) {
-      for (var k in map) { if (key.indexOf(k) !== -1) { iconName = map[k]; break; } }
-    }
-    if (iconName) {
-      var svg = _tdSvg(iconName);
-      if (svg) return svg;
-    }
-    return _tripDetailActivityEmoji(trip);
+    var api = (typeof globalThis !== 'undefined') ? globalThis.ActivityIcons : null;
+    if (api && typeof api.svg === 'function') return api.svg(trip && trip.activity);
+    return '';
   }
 
   // Trip distance in km — ONE resolver for the alias family (js/trip-distance.mjs).

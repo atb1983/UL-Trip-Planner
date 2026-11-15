@@ -321,18 +321,13 @@
     return '📦';
   }
 
+  // The activity glyph is the app's ONE drawing of it (`activity-icons.mjs`,
+  // published as `globalThis.ActivityIcons`). The local emoji chain this used
+  // to carry (🥾 / 🚴 / 🏃 / 🏔️) is retired: the printed report is the same
+  // document as the screen, so it draws the activity the same way.
   function _activityIcon(act) {
-    var a = String(act || '').toLowerCase();
-    if (/hik|trek|walk/.test(a)) return '🥾';
-    if (/climb|mount|alp/.test(a)) return '🧗';
-    if (/camp/.test(a)) return '⛺';
-    if (/cicl|bike|cycl/.test(a)) return '🚴';
-    if (/run|trail/.test(a)) return '🏃';
-    if (/canoe|kayak|paddl/.test(a)) return '🛶';
-    if (/ski|snow/.test(a)) return '⛷️';
-    if (/fish/.test(a)) return '🎣';
-    if (/travel|trip|adventure/.test(a)) return '✈️';
-    return '🏔️';
+    var api = (typeof globalThis !== 'undefined') ? globalThis.ActivityIcons : null;
+    return (api && typeof api.svg === 'function') ? api.svg(act) : '';
   }
 
   function _dateLabel(v) {

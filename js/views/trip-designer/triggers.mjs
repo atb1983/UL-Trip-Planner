@@ -24,16 +24,15 @@
  *   • whether the applied route carries turn-by-turn steps (RouteUiHelpers).
  */
 
-// Activity → glyph. The designer's ids (state.mjs's #td-activity-grid):
-// walk / hike / run / cycle / custom. The mountain is the shared SVG (the
-// hike chip draws it too); the rest are emoji-presentation glyphs.
-var TD_TRIGGER_ACTIVITY_ICONS = {
-  walk: '🚶',
-  hike: '⛰️',
-  run: '🏃',
-  cycle: '🚴',
-  custom: '✏️',
-};
+// Activity → glyph. The drawing is NOT defined here: it is the app's one
+// activity icon (`js/activity-icons.mjs`, published as
+// `globalThis.ActivityIcons`), the same SVG + tint the designer's grid tile
+// uses. The emoji map this replaced drew 🚶 / ⛰️ / 🏃 / 🚴 beside a tile that
+// drew stroke SVGs (user request: one source of truth).
+function tdActivityGlyph(activity) {
+  var api = (typeof globalThis !== 'undefined') ? globalThis.ActivityIcons : null;
+  return (api && typeof api.svg === 'function') ? api.svg(activity) : '';
+}
 
 // Intensity → dictionary key tail + the English fallback the row reads with
 // no dictionary loaded (same Low/Medium/High wording the chips row uses).
@@ -195,7 +194,7 @@ globalThis.tdBuildTripTriggers = function tdBuildTripTriggers(state, risks, canv
       ? tdActivityChipLabel(state.activity)
       : state.activity;
     out.push({
-      icon: TD_TRIGGER_ACTIVITY_ICONS[state.activity] || '⛰️',
+      icon: tdActivityGlyph(state.activity),
       label: tdI18nFmt('designer.triggers.activity', '{activity} activity', { activity: label }),
     });
   }

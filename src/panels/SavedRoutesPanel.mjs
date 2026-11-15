@@ -206,7 +206,17 @@
     return fallback || '';
   }
 
-  var ACTIVITY_EMOJI = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.ACTIVITY_EMOJI) || { hiking: '⛰️', cycling: '🚴', running: '🏃', walking: '🚶' };
+  // The route's activity glyph is the app's ONE activity icon
+  // (`js/activity-icons.mjs`, published as `globalThis.ActivityIcons`) — stroke
+  // SVG + id normaliser, the same drawing the designer tile uses. The emoji
+  // table and the '📍' fallback this used to keep are retired: a route row and
+  // the tile that created it must not show two different glyphs.
+  function _routeActivityGlyph(id) {
+    var api = (typeof globalThis !== 'undefined') ? globalThis.ActivityIcons : null;
+    if (api && typeof api.svg === 'function') return api.svg(id);
+    var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) ? window.RouteUiHelpers : null;
+    return (RU && RU.ACTIVITY_EMOJI && RU.ACTIVITY_EMOJI[id]) || '';
+  }
   var ACTIVITY_LABELS = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.ACTIVITY_LABELS) || { hiking: 'Hiking', cycling: 'Cycling', running: 'Running', walking: 'Walking' };
   var TRANSPORT_EMOJI = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.TRANSPORT_EMOJI) || { walk: '🚶', cycle: '🚴', car: '🚗', bus: '🚌' };
   var TRANSPORT_LABELS = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.TRANSPORT_LABELS) || { walk: 'Foot-hiking', cycle: 'Bike', car: 'Car', bus: 'Bus' };
@@ -353,7 +363,7 @@
       var k = ACTIVITY_ORDER[ai];
       var on = current === k;
       items += '<button type="button" class="sr-import-act-opt' + (on ? ' active' : '') + '" data-route-activity-opt="' + k + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" title="' + _esc(_actLabel(k)) + '">' +
-        '<span class="sr-import-act-ico" aria-hidden="true">' + (ACTIVITY_EMOJI[k] || '📍') + '</span>' +
+        '<span class="sr-import-act-ico" aria-hidden="true">' + _routeActivityGlyph(k) + '</span>' +
         '<span class="sr-import-act-name">' + _esc(_actLabel(k)) + '</span>' +
         '</button>';
     }
@@ -1045,9 +1055,9 @@
     if (act === 'custom') {
       var cn = (route && route.customActivityName && String(route.customActivityName).trim())
         ? String(route.customActivityName).trim() : 'Custom';
-      return { act: 'custom', icon: '✏️', label: cn };
+      return { act: 'custom', icon: _routeActivityGlyph('custom'), label: cn };
     }
-    return { act: act, icon: ACTIVITY_EMOJI[act] || '📍', label: _actLabel(act) };
+    return { act: act, icon: _routeActivityGlyph(act), label: _actLabel(act) };
   }
 
   // ── Course item ──
@@ -1401,7 +1411,7 @@
     return keys.map(function (k) {
       return {
         key: k,
-        emoji: ACTIVITY_EMOJI[k] || '📍',
+        emoji: _routeActivityGlyph(k),
         label: _actLabel(k)
       };
     });
@@ -2980,7 +2990,7 @@
     for (var i = 0; i < Math.min(total, 3); i++) {
       var r = routes[i];
       h += '<div style="font-size:10px;color:var(--text-secondary,#94a3b8);font-weight:600;display:flex;align-items:center;gap:6px;">' +
-        '<span>' + (ACTIVITY_EMOJI[r.activity] || '📍') + '</span>' +
+        '<span>' + _routeActivityGlyph(r.activity) + '</span>' +
         '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + _esc(r.name) + '</span>' +
         // F17: Number() so an imported string distance can never throw here.
         '<span style="color:var(--text-tertiary,#64748b);font-size:9px;">' + (Number(r.distance) || 0).toFixed(1) + ' km</span>' +

@@ -4,6 +4,18 @@
  * global object in both the test bundler and real ES modules) and write via
  * globalThis.X. No local bindings => no cross-module divergence.
  */
+// Activity glyphs and tints have ONE home: `js/activity-icons.mjs`, published as
+// `globalThis.ActivityIcons` (the shell imports it before this module). The grid
+// tiles below ask it instead of carrying their own SVG copies — the same
+// drawing, tint and id normaliser every other surface uses.
+function tdActivityIcon(id) {
+  var api = (typeof globalThis !== 'undefined') ? globalThis.ActivityIcons : null;
+  return (api && typeof api.svg === 'function') ? api.svg(id) : '';
+}
+function tdActivityTint(id) {
+  var api = (typeof globalThis !== 'undefined') ? globalThis.ActivityIcons : null;
+  return (api && typeof api.tint === 'function') ? api.tint(id) : 'currentColor';
+}
 globalThis.TD_HERO_CHIPS_MARKUP = (typeof window !== 'undefined' && window.TripSummaryChips && window.TripSummaryChips.CHIP_TEMPLATE)
     ? window.TripSummaryChips.CHIP_TEMPLATE
     : '<span class="trip-chip" data-chip="location" hidden><span class="trip-chip-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgPin || '📍') + '</span><span class="trip-chip-txt"></span></span>' +
@@ -385,27 +397,27 @@ globalThis.WHAT_TEMPLATE = `
            the wrapper that occupies the grid cell. -->
       <div class="td-activity-slot">
         <button type="button" class="td-activity-opt td-activity-opt-custom" role="radio" aria-checked="false" data-activity="custom" data-intensity="" data-custom-defined="false">
-          <div class="ai" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></div>
+          <div class="ai" aria-hidden="true" style="color:${tdActivityTint('custom')}">${tdActivityIcon('custom')}</div>
           <div class="an" id="td-custom-activity-label" data-i18n="designer.what.activity.custom">Custom</div>
           <div class="al td-custom-al" id="td-custom-activity-al" hidden></div>
         </button>
-        <button type="button" class="td-activity-edit" id="td-custom-activity-edit" aria-label="Edit custom activity" title="Edit custom activity" data-i18n-aria-label="designer.what.customEditAria" data-i18n-title="designer.what.customEditAria" hidden><span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></span></button>
+        <button type="button" class="td-activity-edit" id="td-custom-activity-edit" aria-label="Edit custom activity" title="Edit custom activity" data-i18n-aria-label="designer.what.customEditAria" data-i18n-title="designer.what.customEditAria" hidden><span aria-hidden="true">${tdActivityIcon('custom')}</span></button>
       </div>
       <span class="td-activity-sep" aria-hidden="true"></span>
       <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="walk" data-intensity="low">
-        <div class="ai" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="13" cy="4.5" r="1.8"></circle><path d="M9 20l2.2-5.2 2.3-2.3 2 2.2L17 20"></path><path d="M11.2 14.8 9.5 13l.8-3.2 3.1-1.5 2.3 1.7"></path></svg></div><div class="an" data-i18n="designer.what.activity.walk">Walk</div><div class="al low" data-i18n="designer.what.intensity.low">Low</div>
+        <div class="ai" aria-hidden="true" style="color:${tdActivityTint('walk')}">${tdActivityIcon('walk')}</div><div class="an" data-i18n="designer.what.activity.walk">Walk</div><div class="al low" data-i18n="designer.what.intensity.low">Low</div>
       </button>
       <!-- The presets run up the effort LADDER (user request): low → mod →
            high → veryHigh, so Run sits last and states its real tier instead of
            sharing Cycle's "High". The order is also the arrow-key walk. -->
       <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="hike" data-intensity="mod">
-        <div class="ai" aria-hidden="true">${(window.UL_ICONS || {}).svgMountain || ''}</div><div class="an" data-i18n="designer.what.activity.hike">Hike</div><div class="al mod" data-i18n="designer.what.intensity.mod">Mod</div>
+        <div class="ai" aria-hidden="true" style="color:${tdActivityTint('hike')}">${tdActivityIcon('hike')}</div><div class="an" data-i18n="designer.what.activity.hike">Hike</div><div class="al mod" data-i18n="designer.what.intensity.mod">Mod</div>
       </button>
       <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="cycle" data-intensity="high">
-        <div class="ai" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6.5" cy="17" r="3.2"></circle><circle cx="17.5" cy="17" r="3.2"></circle><path d="M6.5 17l4-7h3l2 3.5h2"></path><path d="M10.5 10l2 7"></path><path d="M14.5 10l1.2 3.5"></path><circle cx="14.8" cy="6.2" r="1.2"></circle></svg></div><div class="an" data-i18n="designer.what.activity.cycle">Cycle</div><div class="al high" data-i18n="designer.what.intensity.high">High</div>
+        <div class="ai" aria-hidden="true" style="color:${tdActivityTint('cycle')}">${tdActivityIcon('cycle')}</div><div class="an" data-i18n="designer.what.activity.cycle">Cycle</div><div class="al high" data-i18n="designer.what.intensity.high">High</div>
       </button>
       <button type="button" class="td-activity-opt" role="radio" aria-checked="false" data-activity="run" data-intensity="veryHigh">
-        <div class="ai" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="14.5" cy="4.5" r="1.7"></circle><path d="M8 20l3.2-4.6 2.7-1.5 2.2 2.1"></path><path d="M11.2 15.4 9.8 12.8l2.7-2.8 3.2 1.2"></path><path d="M16.1 16l2.9 3"></path></svg></div><div class="an" data-i18n="designer.what.activity.run">Run</div><div class="al veryHigh" data-i18n="designer.what.intensity.veryHigh">Very High</div>
+        <div class="ai" aria-hidden="true" style="color:${tdActivityTint('run')}">${tdActivityIcon('run')}</div><div class="an" data-i18n="designer.what.activity.run">Run</div><div class="al veryHigh" data-i18n="designer.what.intensity.veryHigh">Very High</div>
       </button>
     </div>
 

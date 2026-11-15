@@ -123,20 +123,15 @@ function () {
 
   var POPULATED_FOOTER = '</div>';
 
-  // ─── Activity emoji map ──────────────────────────────────────────────
-  var ACTIVITY_EMOJI = {
-    hike: '🥾', hiking: '🥾', hiker: '🥾',
-    walk: '🚶', walking: '🚶',
-    run: '🏃', running: '🏃', trail: '🏃',
-    cycle: '🚴', cycling: '🚴', bike: '🚴', biking: '🚴',
-    climb: '🧗', climbing: '🧗', mountaineer: '🧗',
-    camp: '🏕️', camping: '🏕️', backpack: '🎒', backpacking: '🎒',
-    paddle: '🚣', kayak: '🚣', canoe: '🛶',
-    ski: '⛷️', snow: '❄️', winter: '❄️',
-    fish: '🎣', fishing: '🎣',
-    explore: '🧭', discovery: '🧭', adventure: '🏔️',
-    road: '🚗', drive: '🚗', driving: '🚗',
-  };
+  // ─── Activity glyph ──────────────────────────────────────────────────
+  // The history row draws the activity with the app's ONE icon
+  // (`js/activity-icons.mjs` via `globalThis.ActivityIcons`) instead of the
+  // emoji table it used to keep here — a finished trip and the designer tile
+  // that planned it must not show two different drawings of "hike".
+  function activityGlyph(activity) {
+    var api = (typeof globalThis !== 'undefined') ? globalThis.ActivityIcons : null;
+    return (api && typeof api.svg === 'function') ? api.svg(activity) : '';
+  }
 
   // ─── i18n walker (flat-only, mirrors sibling widgets) ─────────────────
   function applyI18n(rootHtml, locale) {
@@ -229,16 +224,11 @@ function () {
     } catch (_) { return ''; }
   }
 
+  // The id normalisation and the drawing both live in `activity-icons.mjs`,
+  // so "trail run", "running" and "run" are one glyph here exactly as they
+  // are on the designer tile.
   function resolveEmoji(activity) {
-    if (!activity) return '🏔️';
-    var key = String(activity).toLowerCase().trim();
-    // Check direct match
-    if (ACTIVITY_EMOJI[key]) return ACTIVITY_EMOJI[key];
-    // Check partial match
-    for (var k in ACTIVITY_EMOJI) {
-      if (key.indexOf(k) !== -1) return ACTIVITY_EMOJI[k];
-    }
-    return '🏔️';
+    return activityGlyph(activity);
   }
 
   // Stat summary mirrors _sharedPanel.tripStatSummary (buildTripDetailHtml's

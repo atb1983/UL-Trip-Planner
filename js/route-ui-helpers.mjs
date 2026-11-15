@@ -1378,8 +1378,24 @@ export function activeRouteKey(draft) {
 
 // Key order is the app's activity order — walk, hike, cycling, running
 // (user request) — so Object.keys() consumers list it the same way.
+//
+// The VALUES are stroke `<svg>` markup from the one owner of an activity's
+// drawing (`js/activity-icons.mjs`, published as `globalThis.ActivityIcons`).
+// This map used to carry emoji (🚶 ⛰️ 🚴 🏃), which meant a route row, a trip
+// history row and the designer grid drew the same activity three different
+// ways (user request: "make the stroke svgs and tint for those activities
+// canonical … put it in a single place"). The exported NAME is kept because
+// its consumers index it (`ACTIVITY_EMOJI[act]`) and it is part of the
+// `__routeUi` bridge; what it holds is the glyph, not a font emoji.
+function _activityGlyph(id) {
+  var api = (typeof globalThis !== 'undefined') ? globalThis.ActivityIcons : null;
+  return (api && typeof api.svg === 'function') ? api.svg(id) : '';
+}
 export const ACTIVITY_EMOJI = {
-  walking: '🚶', hiking: '⛰️', cycling: '🚴', running: '🏃'
+  get walking() { return _activityGlyph('walking'); },
+  get hiking() { return _activityGlyph('hiking'); },
+  get cycling() { return _activityGlyph('cycling'); },
+  get running() { return _activityGlyph('running'); }
 };
 export const ACTIVITY_LABELS = {
   walking: 'Walking', hiking: 'Hiking', cycling: 'Cycling', running: 'Running'
