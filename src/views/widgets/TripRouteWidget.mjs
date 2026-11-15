@@ -301,6 +301,38 @@
    * the route has no waypoints; `{ passed:{}, currentId:null }` when nothing is
    * checked in yet.
    */
+  /**
+   * When THIS trip started, in ms, or null when nothing states it.
+   *
+   * The check-in store is route-scoped and a start-only trip's bucket is
+   * 'default' with stable ids, so a new trip at the same trailhead would
+   * otherwise inherit the previous trip's records and read as complete. Every
+   * shape the hosts use is accepted; null keeps the old behaviour rather than
+   * guessing a start time.
+   */
+  function _tripStartedAtMs(data) {
+    var cands = [];
+    if (data) {
+      cands.push(data.startedAt, data.tripStartedAt, data.startTimestamp, data.startAt);
+    }
+    try {
+      var draft = (typeof _readDraftForRoute === 'function') ? _readDraftForRoute() : null;
+      if (draft) {
+        cands.push(draft.startedAt, draft.tripStartedAt, draft.startTimestamp, draft.startAt);
+        if (draft.startDate && draft.startTime) {
+          var parsed = Date.parse(String(draft.startDate) + ' ' + String(draft.startTime));
+          if (isFinite(parsed)) cands.push(parsed);
+        }
+      }
+    } catch (_) { /* no draft — no start stated */ }
+    for (var i = 0; i < cands.length; i++) {
+      var v = cands[i];
+      var n = (typeof v === 'number') ? v : (typeof v === 'string' && v.trim() ? Date.parse(v) : NaN);
+      if (isFinite(n) && n > 0) return n;
+    }
+    return null;
+  }
+
   function _checkinState(data) {
     var wps = (data && data.waypoints) || [];
     if (!wps.length || typeof window === 'undefined') return null;
@@ -338,7 +370,7 @@
     }
     var progress = null;
     try {
-      progress = buildTrailProgress({ waypoints: wps, checkins: checkins });
+      progress = buildTrailProgress({ waypoints: wps, checkins: checkins, since: _tripStartedAtMs(data) });
     } catch (_) { progress = null; }
     return {
       passed: passed,
@@ -994,7 +1026,10 @@
     var resupplyAria = tagged ? ' · ' + _t('widget.tripRoute.resupplyStopAria', 'resupply stop') : '';
     var cls = 'tr-wp-pill' + (done ? ' tr-wp-pill--done' : '') + (current ? ' tr-wp-pill--current' : '') + (tagged ? ' tr-wp-pill--resupply' : '');
     var ariaLabel = jumpAria + (resupplyAria ? ' · ' + resupplyAria : '');
-    return '<button type="button" class="' + cls + '" data-tr-wp="' + i + '" aria-pressed="false"'
+    // The pill's pressed state IS its tick: a done waypoint that announces
+    // aria-pressed="false" tells a screen reader the opposite of what the user
+    // sees (the start/return pills were both ticked and both announced unpressed).
+    return '<button type="button" class="' + cls + '" data-tr-wp="' + i + '" aria-pressed="' + (done ? 'true' : 'false') + '"'
       + (current ? ' aria-current="step"' : '')
       + ' aria-label="' + _esc(ariaLabel) + '">'
       + '<span class="tr-wp-ico" aria-hidden="true">' + ico + '</span>'
