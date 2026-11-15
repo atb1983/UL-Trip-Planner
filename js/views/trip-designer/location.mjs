@@ -693,9 +693,14 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
   if (!canvasEl || typeof canvasEl.querySelector !== 'function' || !state) return;
   var strip = canvasEl.querySelector('#td-route-dist');
   if (!strip) return;
+  var conn = canvasEl.querySelector('.td-route-conn');
+  function _hideConn() {
+    strip.hidden = true;
+    if (conn) { conn.hidden = true; conn.setAttribute('aria-hidden', 'true'); }
+  }
   var totalEl = canvasEl.querySelector('[data-bind="td-route-dist-total"]');
   var legsEl = canvasEl.querySelector('[data-bind="td-route-dist-legs"]');
-  if (!totalEl) { strip.hidden = true; return; }
+  if (!totalEl) { _hideConn(); return; }
 
   // Route-ordered points with known coordinates — from the SHARED resolver
   // (RouteUiHelpers.orderedTripPoints) so this strip and the Trip Map Preview
@@ -703,7 +708,7 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
   // no "bridge absent" fallback to keep in sync.
   var pts = orderedTripPoints(state);
 
-  if (pts.length < 2) { strip.hidden = true; return; }
+  if (pts.length < 2) { _hideConn(); return; }
 
   var legs = [];
   var prev = pts[0];
@@ -713,11 +718,12 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
     legs.push(km);
     prev = pts[pi];
   }
-  if (!legs.length) { strip.hidden = true; return; }
+  if (!legs.length) { _hideConn(); return; }
   var total = 0;
   for (var li = 0; li < legs.length; li++) total += legs[li];
 
   strip.hidden = false;
+  if (conn) { conn.hidden = false; conn.removeAttribute('aria-hidden'); }
   var roundTrip = !!(state && state.roundTrip);
   var displayTotal = total;
   if (roundTrip) {
