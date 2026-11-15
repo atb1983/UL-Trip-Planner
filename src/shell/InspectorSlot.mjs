@@ -509,7 +509,7 @@ export class InspectorSlot {
         <div class="rail-sheet-panel" role="document">
           <div class="rail-sheet-head">
             <div class="h">
-              <span class="sheet-title-icon">📋</span>
+              <span class="sheet-title-icon" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><path d="M9 5h6"></path><path d="M9 3h6a2 2 0 0 1 2 2v1H7V5a2 2 0 0 1 2-2z"></path><rect x="6" y="6" width="12" height="15" rx="2"></rect><path d="M9 11h6"></path><path d="M9 15h6"></path></svg></span>
               <span class="sheet-title-text"></span>
               <span class="sub sheet-title-sub"></span>
             </div>
