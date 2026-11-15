@@ -2822,6 +2822,32 @@ function _wireAtfCondDetail(slotEl) {
 function _wireAtfCondHeadTools(slotEl) {
   try {
     if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
+    if (!slotEl._atfFeelExplainDelegated && typeof slotEl.addEventListener === 'function') {
+      slotEl._atfFeelExplainDelegated = true;
+      var openFeelExplain = function (btn, ev) {
+        if (!btn) return;
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+        try {
+          var raw = btn.getAttribute ? (btn.getAttribute('data-atf-feel-explain') || '') : '';
+          var data = raw ? JSON.parse(decodeURIComponent(raw)) : null;
+          if (data && window.WeatherFeelDisplay && typeof window.WeatherFeelDisplay.showRealFeelExplanation === 'function') {
+            window.WeatherFeelDisplay.showRealFeelExplanation(data);
+          }
+        } catch (_) { /* best-effort */ }
+      };
+      slotEl.addEventListener('click', function (ev) {
+        var t = ev && (ev.target || ev.srcElement);
+        var btn = t && t.closest ? t.closest('[data-atf-feel-explain]') : null;
+        if (btn) openFeelExplain(btn, ev);
+      });
+      slotEl.addEventListener('keydown', function (ev) {
+        if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+        var t = ev.target || ev.srcElement;
+        var btn = t && t.closest ? t.closest('[data-atf-feel-explain]') : null;
+        if (btn) openFeelExplain(btn, ev);
+      });
+    }
     var openBtns = slotEl.querySelectorAll('[data-atf-cond-open]') || [];
     for (var o = 0; o < openBtns.length; o++) {
       (function (btn) {
