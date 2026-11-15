@@ -790,7 +790,7 @@
       if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
         var emHtml = '<div class="sp-detail-wrap">'
           + '<div class="sp-detail-hero">'
-          + '<div class="sp-detail-ico">🚨</div>'
+          + '<div class="sp-detail-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgAlert || _profIcon('svgAlert') || '🚨') + '</div>'
           + '<div>'
           + '<div class="sp-detail-name">' + _t('panel.profile.emergency', 'Emergency Contact') + '</div>'
           + '</div>'
@@ -1006,7 +1006,7 @@
     if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
       var emHtml = '<div class="sp-detail-wrap">'
         + '<div class="sp-detail-hero">'
-        + '<div class="sp-detail-ico">🚨</div>'
+        + '<div class="sp-detail-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgAlert || _profIcon('svgAlert') || '🚨') + '</div>'
         + '<div>'
         + '<div class="sp-detail-name">' + _t('panel.profile.emergency', 'Emergency Contact') + '</div>'
         + '</div>'
