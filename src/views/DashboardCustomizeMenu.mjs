@@ -394,7 +394,7 @@
     var footer = document.createElement('button');
     footer.type = 'button';
     footer.className = 'rail-ctx-item dwc-footer';
-    footer.textContent = '⚙️ ' + _t('dashboard.widgets.openGallery', 'Open full widgets gallery');
+    footer.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect></svg> ' + _t('dashboard.widgets.openGallery', 'Open full widgets gallery');
     footer.addEventListener('click', function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
       // Dismiss the popover BEFORE opening the panel so it doesn't leak
@@ -416,7 +416,7 @@
     var prefFooter = document.createElement('button');
     prefFooter.type = 'button';
     prefFooter.className = 'rail-ctx-item dwc-footer';
-    prefFooter.textContent = '🎨 ' + _t('dashboard.widgets.openPreferences', 'Open preferences');
+    prefFooter.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg> ' + _t('dashboard.widgets.openPreferences', 'Open preferences');
     prefFooter.addEventListener('click', function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
       menu._dismiss();
