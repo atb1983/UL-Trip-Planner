@@ -2093,6 +2093,8 @@ globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
     if (state.activity === 'custom') {
       var cn = (state.customActivityName || '').trim();
       label = cn || tdResolveBadgeText('designer.what.customActivity', 'Custom activity');
+    } else if (typeof tdActivityLabelI18n === 'function') {
+      label = tdActivityLabelI18n(state.activity);
     } else {
       label = state.activity.charAt(0).toUpperCase() + state.activity.slice(1);
     }

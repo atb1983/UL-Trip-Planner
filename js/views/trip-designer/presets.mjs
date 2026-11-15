@@ -888,20 +888,23 @@ function _tdGenerateActivityIdeas(activity, deal, inspirationIdeas, archetypes, 
     var srcTheme = (src && (src.badge || src.theme || src.name)) || '';
     var srcLc = String(srcTheme || '').trim().toLowerCase();
     var keepInspTheme = srcTheme && srcLc !== 'other' && srcLc !== String(t.name || '').toLowerCase();
+    var _locTpl = (typeof _tdLocalizePresetTemplateText === 'function')
+      ? _tdLocalizePresetTemplateText(t.name, t.theme || '')
+      : { name: t.name, theme: (t.theme || '') };
     push({
       id: 'act-' + activity + '-' + i + '-' + rot,
       ideaKey: (src && src.ideaKey) || '',
       icon: t.icon || '🌍',
-      name: t.name,
-      badge: t.theme || t.name,
-      theme: t.theme || (keepInspTheme ? srcTheme : ''),
+      name: _locTpl.name,
+      badge: _locTpl.theme || _locTpl.name,
+      theme: _locTpl.theme || (keepInspTheme ? srcTheme : ''),
       activity: activity,
       intensity: intensity,
       durationDays: t.durationDays,
       crew: (src && src.crew) || 'solo',
       distance: t.distance,
       packWeight: t.packWeight,
-      tripName: t.tripName || t.name,
+      tripName: _locTpl.name || t.tripName || t.name,
       tripNameFromCategory: false
     });
   }
@@ -1119,6 +1122,13 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     // The engine's own badge leads the caption when the place has no theme of
     // its own: an idea chip should read as the idea, not only as a shape.
     sug.theme = (destPick && destPick.theme) || sug.badge || '';
+    if (typeof _tdLocalizePresetTemplateText === 'function') {
+      var _locTheme = _tdLocalizePresetTemplateText('', sug.theme || '');
+      sug.theme = _locTheme.theme || sug.theme;
+      var _locName = _tdLocalizePresetTemplateText(sug.name || '', '');
+      if (_locName.name && sug.name) sug.name = _locName.name;
+      if (!sug.tripNameFromCategory && _locName.name) sug.tripName = _locName.name;
+    }
     tdTuneSuggestionShape(sug, history);
     if (personalCrew) sug.crew = personalCrew;
     if (sug.activity === 'custom') {
@@ -1189,26 +1199,27 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     // it will generate before picking. The data-attribute-driven popover
     // (tdWirePresetPopovers) renders it as icon rows; no native title —
     // the browser tooltip would duplicate it without icons or line breaks.
+    var _tPop = function (k, fb) { return (typeof tdI18nText === 'function') ? tdI18nText(k, fb) : fb; };
     var infoLines = [];
-    if (s.tripName) infoLines.push('Trip: ' + s.tripName);
-    if (s.theme) infoLines.push('Theme: ' + s.theme);
-    if (s.dest) infoLines.push('Destination: ' + s.dest);
-    else infoLines.push('Destination: (pick on map)');
+    if (s.tripName) infoLines.push(_tPop('designer.preset.info.trip', 'Trip') + ': ' + s.tripName);
+    if (s.theme) infoLines.push(_tPop('designer.preset.info.theme', 'Theme') + ': ' + s.theme);
+    if (s.dest) infoLines.push(_tPop('designer.preset.info.destination', 'Destination') + ': ' + s.dest);
+    else infoLines.push(_tPop('designer.preset.info.destination', 'Destination') + ': ' + _tPop('designer.preset.info.pickOnMap', '(pick on map)'));
     // The activity line names the activity the way the chip's own
     // description does — 'Cycle', not the stored 'cycle' — and a custom
     // activity keeps the user's name instead of collapsing to 'Custom'.
     var activityText = (s.activity === 'custom')
       ? (s.name || tdResolveBadgeText('designer.what.activity.custom', 'Custom'))
       : tdActivityLabelI18n(s.activity);
-    infoLines.push('Activity: ' + activityText);
+    infoLines.push(_tPop('designer.preset.info.activity', 'Activity') + ': ' + activityText);
     var _durInfo = (typeof tdFormatSuggestedDuration === 'function')
       ? tdFormatSuggestedDuration(s.durationDays)
       : (s.durationDays + 'd');
-    infoLines.push('Duration: ' + _durInfo);
-    infoLines.push('Distance: ' + s.distance + 'km');
+    infoLines.push(_tPop('designer.preset.info.duration', 'Duration') + ': ' + _durInfo);
+    infoLines.push(_tPop('designer.preset.info.distance', 'Distance') + ': ' + s.distance + 'km');
     var crewText = _tdPresetCrewText(s.crew);
-    if (crewText) infoLines.push('Crew: ' + crewText);
-    if (s.packWeight) infoLines.push('Pack: ~' + s.packWeight + 'kg');
+    if (crewText) infoLines.push(_tPop('designer.preset.info.crew', 'Crew') + ': ' + crewText);
+    if (s.packWeight) infoLines.push(_tPop('designer.preset.info.pack', 'Pack') + ': ~' + s.packWeight + 'kg');
     // NOTE: join('\\n') produces LITERAL backslash-n (matches the static
     // chips' data-preset-info attributes). The popover splitter handles
     // both literal backslash-n and real newlines (tdRenderPresetInfoRows).
