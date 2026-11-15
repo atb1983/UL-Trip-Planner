@@ -257,6 +257,7 @@ export function reconcileTripRouteAssociation(opts) {
   // best-effort like everything else here.
   let checkinsMoved;
   let stopsMoved;
+  let campsMoved;
   if (assocStale) {
     checkinsMoved = _rekeyCheckins(win, verdict.routeId, activeRouteKey(cleaned));
     // Resupply stops are route-scoped by the SAME key and are the INPUT to the
@@ -264,6 +265,10 @@ export function reconcileTripRouteAssociation(opts) {
     // reason check-ins do: left behind, the trip's tags look like they were
     // never made and the plan silently reverts to the app's derived legs.
     stopsMoved = _rekeyResupplyStops(win, verdict.routeId, activeRouteKey(cleaned));
+    // Camp marks are route-scoped by the same key and are just as invisible
+    // when the bucket moves: the user's own sleep plan would read as never
+    // made. Best-effort, like the two above.
+    campsMoved = _rekeyCampStops(win, verdict.routeId, activeRouteKey(cleaned));
   }
 
   const sync = repaired ? _pushCleanedDraft(win, cleaned) : 'none';
@@ -285,6 +290,7 @@ export function reconcileTripRouteAssociation(opts) {
     inlineName: inlineVerdict.name,
     checkinsMoved: checkinsMoved,
     stopsMoved: stopsMoved,
+    campsMoved: campsMoved,
     sync: sync
   };
 }
@@ -312,6 +318,15 @@ function _rekeyResupplyStops(win, fromKey, toKey) {
     const C = win.WaypointCheckins;
     if (!C || typeof C.rekeyResupplyStops !== 'function') return 0;
     return C.rekeyResupplyStops(fromKey, toKey, win.localStorage) || 0;
+  } catch (_) { return 0; }
+}
+
+/** The camp-mark half of the same surgery (see _rekeyResupplyStops). */
+function _rekeyCampStops(win, fromKey, toKey) {
+  try {
+    const C = win.WaypointCheckins;
+    if (!C || typeof C.rekeyCampStops !== 'function') return 0;
+    return C.rekeyCampStops(fromKey, toKey, win.localStorage) || 0;
   } catch (_) { return 0; }
 }
 

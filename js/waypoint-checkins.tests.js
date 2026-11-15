@@ -301,6 +301,68 @@ t('the per-route tag cap is enforced and does not disturb other trips', () => {
   assert.strictEqual(WC.resupplyStopIds(store, 'r1').length, WC.RESUPPLY_MAX);
 });
 
+// ── Camp stops: the user's own sleep plan ──────────────────────────────────
+// Same shape and seam as the resupply tags above, its OWN key: "I sleep here"
+// and "I restock here" are different statements and a trip can make one
+// without the other (user request: mark any stop as a camp or a resupply
+// point, and persist it).
+
+t('camp stops round-trip through their own store, scoped by route', () => {
+  const store = fakeStore();
+  let list = WC.toggleCampStop([], 'r1', 'wp-1');
+  assert.deepStrictEqual(list, [{ routeKey: 'r1', wpId: 'wp-1' }]);
+  WC.saveCampStops(list, store);
+  assert.deepStrictEqual(WC.campStopIds(store, 'r1'), ['wp-1']);
+  assert.deepStrictEqual(WC.campStopIds(store, 'r2'), [], 'scoped to the trip that made it');
+  assert.strictEqual(WC.isCampStop(WC.loadCampStops(store), 'r1', 'wp-1'), true);
+  assert.strictEqual(WC.CAMP_KEY, 'td_camp_stops', 'its own key — never the resupply store');
+
+  // The two stores never read each other's tags.
+  WC.saveResupplyStops([{ routeKey: 'r1', wpId: 'wp-2' }], store);
+  assert.deepStrictEqual(WC.campStopIds(store, 'r1'), ['wp-1']);
+  assert.deepStrictEqual(WC.resupplyStopIds(store, 'r1'), ['wp-2']);
+
+  // Toggling off persists, and only for that trip.
+  list = WC.toggleCampStop(WC.loadCampStops(store), 'r1', 'wp-1');
+  WC.saveCampStops(list, store);
+  assert.deepStrictEqual(WC.campStopIds(store, 'r1'), []);
+
+  // Junk never enters the store, and a missing route key is the default bucket.
+  assert.strictEqual(WC.toggleCampStop([], 'r1', '').length, 0, 'empty wpId → no tag');
+  assert.deepStrictEqual(WC.toggleCampStop([], null, 'wp-1'), [{ routeKey: 'default', wpId: 'wp-1' }],
+    'a missing route key is the default bucket');
+  assert.strictEqual(WC.toggleCampStop(null, 'r1', 'wp-1').length, 1, 'null list → starts fresh');
+
+  // Malformed / missing storage → no tags, never a throw.
+  store.setItem(WC.CAMP_KEY, '{not json');
+  assert.strictEqual(WC.loadCampStops(store).length, 0);
+  assert.deepStrictEqual(WC.campStopIds(store, 'r1'), []);
+  store.setItem(WC.CAMP_KEY, null);
+  assert.strictEqual(WC.loadCampStops(store).length, 0, 'missing → []');
+  assert.strictEqual(WC.loadCampStops(null).length, 0, 'null store → []');
+
+  // The per-route cap holds here too, and an OFF-toggle still works at it.
+  let capped = [];
+  for (let i = 0; i < WC.CAMP_MAX + 3; i++) capped = WC.toggleCampStop(capped, 'r1', 'wp-' + i);
+  assert.strictEqual(capped.length, WC.CAMP_MAX, 'capped at CAMP_MAX per route');
+  WC.saveCampStops(capped, store);
+  assert.strictEqual(WC.campStopIds(store, 'r1').length, WC.CAMP_MAX);
+});
+
+t('camp marks ride the route key when the association moves', () => {
+  const store = fakeStore();
+  WC.saveCampStops([{ routeKey: 'r1', wpId: 'wp-1' }, { routeKey: 'r2', wpId: 'wp-1' }], store);
+  const moved = WC.rekeyCampStops('r1', 'default', store);
+  assert.strictEqual(moved, 1, 'only the vacated bucket moved');
+  assert.deepStrictEqual(WC.campStopIds(store, 'default'), ['wp-1']);
+  assert.deepStrictEqual(WC.campStopIds(store, 'r2'), ['wp-1'], 'another trip is untouched');
+  assert.strictEqual(WC.rekeyCampStops('r1', 'default', store), 0, 'no match → 0');
+  assert.strictEqual(WC.rekeyCampStops('r1', 'r1', store), 0, 'same key → nothing to do');
+  assert.strictEqual(WC.rekeyCampStops(null, 'x', store), 0, 'missing key → no-op');
+  assert.strictEqual(WC.rekeyCampStops('r1', null, store), 0, 'missing target → no-op');
+  assert.strictEqual(WC.rekeyCampStops('r1', 'x', null && undefined), 0, 'no store → no-op');
+});
+
 t('resupplyStopFractions maps tags onto leg boundaries (distance-weighted)', () => {
   const wps = [
     { id: 'start' }, { id: 'mid' }, { id: 'far' }, { id: 'dest' },
@@ -558,7 +620,9 @@ t('exposure: window.WaypointCheckins bridge, GAS-include safe', () => {
   assert.ok(!/^\s*export\s+/m.test(SRC), 'no ESM exports');
   assert.strictEqual(WC.STORAGE_KEY, 'td_wp_checkins');
   assert.strictEqual(WC.RESUPPLY_KEY, 'td_resupply_stops');
+  assert.strictEqual(WC.CAMP_KEY, 'td_camp_stops');
   assert.ok(WC.RESUPPLY_MAX >= 1, 'the stop cap is exposed for the plan math');
+  assert.ok(WC.CAMP_MAX >= 1, 'and the camp cap is exposed too');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
