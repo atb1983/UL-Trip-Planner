@@ -350,6 +350,9 @@ function globalRenderSharedModal(opts) {
         ? `<img class="smc-icon" src="assets/svg/rocket.svg" alt="" aria-hidden="true" draggable="false">`
         : `<span class="smc-icon" aria-hidden="true">${_smcEscapeHtml(icon)}</span>`);
 
+  const footerHtml = (typeof opts.footerHtml === 'string' && opts.footerHtml) ? opts.footerHtml : '';
+  const footerSection = footerHtml ? `\n          <div class="smc-footer">${footerHtml}</div>` : '';
+
   return `
             <div id="${id}" class="${panel ? 'shared-modal-overlay panel' : (initialFullscreen ? 'shared-modal-overlay fullscreen' : 'shared-modal-overlay')}" data-open="true" role="presentation" style="z-index: 100040;">
         <div class="shared-modal-card" role="dialog" aria-modal="true"${title          ? ' aria-label="' + _smcEscapeAttr(title) + '"' : ''}>
@@ -369,7 +372,7 @@ function globalRenderSharedModal(opts) {
           ${tourHtml}
           <div class="smc-body" data-smc-body-id="${id}">
             ${bodyHtml}
-          </div>
+          </div>${footerSection}
         </div>
       </div>`;
 }
@@ -563,6 +566,13 @@ function globalShowSharedModal(opts) {
       }
     }
   });
+
+  // Store optional close callback so every dismiss path (X, backdrop, ESC,
+  // programmatic) can notify callers. Kept on the overlay element (not a
+  // global map) so it survives the module's DOM-based stack model.
+  if (typeof opts.onClose === 'function') {
+    try { overlay.__smcOnClose = opts.onClose; } catch (_) {}
+  }
 
   // Backdrop-click closes the modal (click on overlay outside the card).
   // Skipped when opts.noBackdropClose is true — the canonical use case
@@ -815,6 +825,15 @@ function globalCloseSharedModal(id) {
   } catch (_) { /* non-fatal */ }
 
   _releaseSharedModalFocusTrap(overlay);
+
+  // Fire optional onClose callback once per close. Guard with a flag so
+  // repeated close attempts (double-click/ESC race) do not invoke twice.
+  try {
+    if (overlay && !overlay.__smcOnCloseFired && typeof overlay.__smcOnClose === 'function') {
+      overlay.__smcOnCloseFired = true;
+      try { overlay.__smcOnClose(overlay); } catch (e) { console.warn('[shared-modal] onClose failed', e); }
+    }
+  } catch (_) {}
 
   // Fade-out mirrors the existing globalShowWebAppModal/close-then-setTimeout
   // pattern (CSS transition + 300ms cleanup timeout). The data-open flip
