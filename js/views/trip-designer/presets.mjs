@@ -458,6 +458,25 @@ function _tdReadInspirationIdeas(deal) {
   // without the In-App Map, so its idea leaves the row with the plugin (user
   // request). Read per render, so a live plugin toggle re-deals the row.
   var mapOn = (typeof tdIsPluginEnabled === 'function') ? tdIsPluginEnabled('map') : true;
+  function _tdIdeaPluginAvailable(pluginId) {
+    if (!pluginId) return true;
+    if (typeof tdIsPluginEnabled === 'function') return !!tdIsPluginEnabled(pluginId);
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+        return !!window.globalIsPluginEnabled(pluginId);
+      }
+    } catch (_) {}
+    return false;
+  }
+  // Inspiration config gates some sources behind plugins/extensions. The engine's
+  // category enabled flag reflects user prefs, but an unavailable source must not
+  // surface suggested presets (e.g. celestial without the celestial extension,
+  // discovered landmarks without the locations plugin).
+  var requiredPluginByCat = {
+    celestial: 'celestial',
+    discover: 'locations',
+    routes: 'map'
+  };
   // Every enabled category contributes UP TO three of its own badges, dealt
   // round-robin so each category is represented before any category repeats
   // (user request 2026-11: the row always showed the same two category titles).
@@ -468,6 +487,8 @@ function _tdReadInspirationIdeas(deal) {
   for (var i = 0; i < cats.length; i++) {
     var c = cats[i] || {};
     if (c.key === 'routes' && !mapOn) continue;
+    var reqPlugin = requiredPluginByCat[c.key] || '';
+    if (reqPlugin && !_tdIdeaPluginAvailable(reqPlugin)) continue;
     var shape = shapes[c.key];
     if (!shape || c.enabled === false || !c.badges || !c.badges.length) continue;
     // The deal rotates WHICH badge leads each category, so re-dealing changes
