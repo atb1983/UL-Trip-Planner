@@ -10020,7 +10020,11 @@ function atHydrateDeployBtn(canvas) {
   } else if (state === 'pre-deploy') {
     btn.classList.add('pre-deploy', 'ready', 'emerald');
     if (label) label.textContent = _atT('at.cta.startTrip', 'START TRIP (DEPART ON TRAIL)');
-    if (icon) icon.textContent = '';
+    // Stroke SVG with the kit's currentColor tint, emoji only when the kit is
+    // absent — the same rule every other CTA icon follows. The start button was
+    // the one morph state that rendered label-only, so it read as the plainest
+    // control in a row of icon-bearing ones.
+    if (icon) icon.innerHTML = (window.UL_ICONS || {}).svgRocket || '🚀';
     btn.setAttribute('aria-label', _atT('at.cta.startTripAria', 'Start the trip'));
     btn.setAttribute('title', _atT('at.cta.startTripAria', 'Start the trip'));
   } else {
