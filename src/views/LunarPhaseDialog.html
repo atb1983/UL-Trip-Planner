@@ -776,7 +776,7 @@
       textArea.select();
       document.execCommand('copy');
       document.body.removeChild(textArea);
-      showToast("Details copied to clipboard! 📋");
+      showToast(((window.globalT&&window.globalT('toast.lunar.detailsCopied','Details copied to clipboard! 📋'))||'Details copied to clipboard! 📋'));
     };
 
     window.addLunarToCalendar = function (idx) {

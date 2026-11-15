@@ -201,7 +201,7 @@
     // Validation: Enforcement of Adventure Title on first step
     const draft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
     if (idx !== 0 && (!draft.title || !draft.title.trim())) {
-      globalShowToast("⚠️ Adventure Title is required!");
+      globalShowToast(((window.globalT&&window.globalT('toast.journal.titleRequired','⚠️ Adventure Title is required!'))||'⚠️ Adventure Title is required!'));
       const titleIn = document.getElementById('journal-title');
       if (titleIn) {
         titleIn.focus();
@@ -453,13 +453,13 @@
         document.getElementById('trip-photo-url').classList.add('sparkle-prefill');
         globalUpdateJournalPhotoPreview();
         globalDebouncedSaveJournalDraft();
-        globalShowToast("📸 Photo updated from Unsplash!");
+        globalShowToast(((window.globalT&&window.globalT('toast.journal.photoUpdated','📸 Photo updated from Unsplash!'))||'📸 Photo updated from Unsplash!'));
       } else {
-        globalShowToast("⚠️ No matching photos found.", "error");
+        globalShowToast(((window.globalT&&window.globalT('toast.journal.noPhotosFound','⚠️ No matching photos found.'))||'⚠️ No matching photos found.'), "error");
       }
     } catch (err) {
       console.error('[Journal] searchUnsplash failed:', err);
-      globalShowToast("⚠️ Unsplash search failed.", "error");
+      globalShowToast(((window.globalT&&window.globalT('toast.journal.unsplashFailed','⚠️ Unsplash search failed.'))||'⚠️ Unsplash search failed.'), "error");
     }
   };
 
@@ -1250,7 +1250,7 @@
     // Refresh the entire panel to show selected icons immediately
     if (lastApiResult) {
       window.globalRenderTripNotesPanel(lastApiResult);
-      globalShowToast("✨ Applied Ideal Defaults");
+      globalShowToast(((window.globalT&&window.globalT('toast.journal.appliedDefaults','✨ Applied Ideal Defaults'))||'✨ Applied Ideal Defaults'));
       // Re-render tags after populating defaults
       const updatedDraft = JSON.parse(localStorage.getItem('journal_draft') || '{}');
       if (updatedDraft.tags) globalRenderTags(updatedDraft.tags);
@@ -1734,7 +1734,7 @@
 
     if (typeof window.globalShowToast === 'function') {
       localStorage.setItem('mission_just_completed', 'true');
-      window.globalShowToast("🏆 MISSION ACCOMPLISHED: Adventure Archived & Secured!", "success", 5000);
+      window.globalShowToast(((window.globalT&&window.globalT('toast.journal.missionAccomplished','🏆 MISSION ACCOMPLISHED: Adventure Archived & Secured!'))||'🏆 MISSION ACCOMPLISHED: Adventure Archived & Secured!'), "success", 5000);
     }
 
     if (btn) {
@@ -2100,7 +2100,7 @@
     const logs = journalRepo.getAll();
     const logEntry = logs[originalIndex];
     if (!logEntry) {
-      showToast("Log entry not found.");
+      showToast(((window.globalT&&window.globalT('toast.journal.logEntryNotFound','Log entry not found.'))||'Log entry not found.'));
       return;
     }
 
@@ -2209,7 +2209,7 @@
     const logCardElement = document.querySelector(`[data-original-index="${index}"]`);
     const doDelete = () => {
       journalRepo.delete(index);
-      globalShowToast("🗑️ Trip log permanently deleted.");
+      globalShowToast(((window.globalT&&window.globalT('toast.journal.logDeleted','🗑️ Trip log permanently deleted.'))||'🗑️ Trip log permanently deleted.'));
       globalRenderTripLogs(document.getElementById('logs-search-input')?.value || '');
       window._pendingDeleteIndex = null;
 
@@ -2446,13 +2446,13 @@
           targetPhaseIdx = phases.findIndex(p => p.id === 'environment');
           if (targetPhaseIdx !== -1 && targetPhaseIdx !== window.currentJournalPhaseIdx) {
             window.globalGoToJournalPhase(targetPhaseIdx);
-            globalShowToast("🌧️ Conditions changed to #rainy. Loading Environment settings.");
+            globalShowToast(((window.globalT&&window.globalT('toast.journal.conditionsRainy','🌧️ Conditions changed to #rainy. Loading Environment settings.'))||'🌧️ Conditions changed to #rainy. Loading Environment settings.'));
           }
         } else if (tagText === '#emergency') {
           targetPhaseIdx = phases.findIndex(p => p.id === 'performance');
           if (targetPhaseIdx !== -1 && targetPhaseIdx !== window.currentJournalPhaseIdx) {
             window.globalGoToJournalPhase(targetPhaseIdx);
-            globalShowToast("🚨 Safety alert triggered via #emergency tag!");
+            globalShowToast(((window.globalT&&window.globalT('toast.journal.safetyEmergency','🚨 Safety alert triggered via #emergency tag!'))||'🚨 Safety alert triggered via #emergency tag!'));
           }
         }
       }
