@@ -308,7 +308,7 @@ function injectGearPackEditModalStyles(doc) {
     // Confirm owns the right edge. The 44px control floor stays on every
     // button; what shrinks is the padding and the space BETWEEN bands.
     '.gp-em-side .gw-progress-card{display:none;} .gp-em-foot .gw-progress-card{margin-top:0;flex:1;min-width:0;display:grid;grid-template-columns:minmax(84px,0.45fr) auto auto minmax(180px,1.25fr);align-items:center;gap:8px;padding:6px 10px;} ' +
-    '.gp-em-foot .gw-pp-col{min-width:0;display:flex;flex-direction:column;gap:4px;} .gp-em-foot .gw-pp-track{height:5px;} .gp-em-foot .gw-pp-status{font-size:11px;} .gp-em-foot .gw-confirm-wrap{margin-top:0;padding-top:0;border-top:none;flex:0 0 auto;min-width:0;max-width:100%;} .gp-em-foot .gw-confirm-subtext{display:none;} .gp-em-foot .gw-confirm-btn{min-height:44px;white-space:normal;padding:8px 14px;max-width:100%;} .gp-em-foot .gw-confirm-lbl{white-space:nowrap;overflow-wrap:normal;word-break:normal;} .gp-em-foot .gw-pack-btn{min-height:44px;} ' +
+    '.gp-em-foot .gw-pp-col{min-width:0;display:flex;flex-direction:column;gap:4px;} .gp-em-foot .gw-pp-track{height:5px;} .gp-em-foot .gw-pp-status{font-size:11px;} .gp-em-foot .gw-confirm-wrap{margin-top:0;padding-top:0;border-top:none;flex:0 0 auto;min-width:0;max-width:100%;width:fit-content;} .gp-em-foot .gw-confirm-subtext{display:none;} .gp-em-foot .gw-confirm-btn{min-height:44px;white-space:normal;padding:8px 14px;max-width:100%;width:fit-content;flex:0 0 auto;} .gp-em-foot .gw-confirm-lbl{white-space:nowrap;overflow-wrap:normal;word-break:normal;} .gp-em-foot .gw-pack-btn{min-height:44px;} ' +
     /* THE ACTIONS ROW IS ONE ROW, and always was meant to be: `.gw-pp-actions` had
        NO base rule at all, so its four buttons were inline-blocks that wrapped the
        moment their labels stopped fitting — which is why the footer changed shape
@@ -343,7 +343,7 @@ function injectGearPackEditModalStyles(doc) {
     // …and `flex-wrap`, because a row of three buttons on a phone is three
     // targets fighting for 320px. Wrapping puts the OK on its own line — a gap
     // is honest, an overlap is not.
-    '.gp-em-foot .gw-progress-card.gp-em-foot--ack{display:flex;justify-content:flex-end;flex-wrap:wrap;row-gap:10px;} .gp-em-foot--ack .gw-confirm-wrap{flex:0 0 auto;min-width:0;} .gp-em-foot--ack .gw-confirm-btn{width:auto;} ' +
+    '.gp-em-foot .gw-progress-card.gp-em-foot--ack{display:flex;justify-content:flex-end;flex-wrap:wrap;row-gap:10px;} .gp-em-foot--ack .gw-confirm-wrap{flex:0 0 auto;min-width:0;width:fit-content;} .gp-em-foot--ack .gw-confirm-btn{width:fit-content;} ' +
     /* The review steps (How to Pack · Summary) keep the progress card and one short
        Done button, so the confirm column does not need its 200px hold for a CTA
        caption — letting it shrink keeps the progress line the wide element. */
@@ -527,8 +527,8 @@ function injectGearPackEditModalStyles(doc) {
     + '@container (min-width:430px){'
     + '.gp-em-foot .gw-progress-card{width:auto;grid-template-columns:minmax(0,0.4fr) auto auto minmax(170px,1fr);gap:8px;padding:6px 10px;} '
     + '.gp-em-foot .gw-pp-actions,.gp-em-foot .gp-em-dw-acts{width:auto;} '
-    + '.gp-em-foot .gw-confirm-wrap{width:auto;min-width:0;} '
-    + '.gp-em-foot .gw-confirm-btn{width:auto;} '
+    + '.gp-em-foot .gw-confirm-wrap{width:fit-content;min-width:0;} '
+    + '.gp-em-foot .gw-confirm-btn{width:fit-content;} '
     + '.gp-em-foot .gw-pp-status{overflow-wrap:anywhere;} '
     + '} '
     + '@container (min-width:620px){'
