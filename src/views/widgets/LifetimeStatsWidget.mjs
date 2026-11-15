@@ -185,21 +185,20 @@
   }
 
   var TEMPLATE = (function () {
-    // No level chip in the header: the ring already names the level, and a
-    // second copy in the chrome was the duplication (user request).
+    // Ring and mini badge show trip count (not achievement levels).
     var h = window.BaseWidget.header(_lsSvg('chart'), 'Lifetime Telemetry', '',
       { titleId: 'lifetime-stats-widget-title', i18nKey: 'widget.title.lifetimeTelemetry' });
     return '<style>' + LIFETIME_CSS + '</style>' + window.BaseWidget.container(
       h +
       '<div class="widget-mini-preview ls-mini-preview" aria-hidden="true">' +
-        '<span class="ls-mini-level" data-bind="lifetime-stats-mini-level">Scout</span>' +
+        '<span class="ls-mini-level" data-bind="lifetime-stats-mini-level">0</span>' +
         '<span class="ls-mini-dist"><strong data-bind="lifetime-stats-mini-dist">0</strong><span class="ls-mini-unit" data-i18n="dashboard.widget.stats.unit.kmLogged">km logged</span></span>' +
         '<span class="ls-mini-empty" data-bind="lifetime-stats-mini-empty" data-i18n="panel.stats.noTrips" hidden>No trips yet</span>' +
       '</div>' +
       '<div class="ls-hero">' +
         '<div class="ls-ring" data-bind="lifetime-stats-ring-visual" aria-hidden="true">' +
           '<svg viewBox="0 0 100 100"><circle class="ls-ring-track" cx="50" cy="50" r="40"></circle><circle class="ls-ring-fill" data-bind="lifetime-stats-ring" cx="50" cy="50" r="40"></circle></svg>' +
-          '<div class="ls-ring-center"><span class="ls-ring-level" data-bind="lifetime-stats-ring-level">Scout</span><span class="ls-ring-caption" data-i18n="dashboard.widget.stats.level">level</span></div>' +
+          '<div class="ls-ring-center"><span class="ls-ring-level" data-bind="lifetime-stats-ring-level">0</span><span class="ls-ring-caption" data-i18n="dashboard.widget.stats.trips">trips</span></div>' +
         '</div>' +
         '<div class="ls-hero-copy"><div class="ls-hero-kicker" data-i18n="dashboard.widget.stats.pulseKicker">Lifetime expedition pulse</div><div class="ls-hero-total" data-bind="lifetime-stats-hero-total"><strong data-bind="lifetime-stats-hero-dist">0</strong><span data-i18n="dashboard.widget.stats.unit.kmLogged">km logged</span></div><div class="ls-hero-sub" data-bind="lifetime-stats-hero-sub" data-i18n="dashboard.widget.stats.pulseSub">Keep moving — every trip adds to your trail record.</div></div>' +
       '</div>' +
@@ -297,13 +296,14 @@
     // Each number has ONE bind. The hero headline and the mini preview used to
     // share `lifetime-stats-mini-dist`, so querySelector only ever updated the
     // hidden mini copy and the visible headline stayed at 0.
+    var tripsCount = Number(data.tripsCount) || 0;
     setText('lifetime-stats-hero-dist', formatInt(data.totalDistance));
     setText('lifetime-stats-mini-dist', formatInt(data.totalDistance));
     setText('lifetime-stats-elev', formatInt(data.totalElevation));
     setText('lifetime-stats-long', formatInt(data.longestTrip));
     setText('lifetime-stats-bw', formatKg(data.avgBaseWeight));
-    setText('lifetime-stats-ring-level', data.level || ZERO_STATS.level);
-    setText('lifetime-stats-mini-level', data.level || ZERO_STATS.level);
+    setText('lifetime-stats-ring-level', formatInt(tripsCount));
+    setText('lifetime-stats-mini-level', formatInt(tripsCount));
 
     renderTrend(slotEl, 'lifetime-stats-trend-elev', data.trendElevation, '%', locale);
     renderTrend(slotEl, 'lifetime-stats-trend-long', data.trendLongest, '%', locale);
@@ -314,7 +314,6 @@
     // logged" headline and a grid of zeroes beside the empty wording. The
     // aggregate is the only source of truth here, so no-data hides the
     // placeholder chrome and shows the empty copy alone (user request).
-    var tripsCount = Number(data.tripsCount) || 0;
     var hasData = tripsCount > 0
       || Number(data.totalDistance) > 0
       || Number(data.totalElevation) > 0

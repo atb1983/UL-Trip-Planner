@@ -151,6 +151,7 @@ function minimalI18nDict() {
     'dashboard.widget.stats.unit.km':        { en: 'km',                              es: 'km' },
     'dashboard.widget.stats.unit.m':         { en: 'm',                               es: 'm' },
     'dashboard.widget.stats.level':           { en: 'level',                            es: 'nivel' },
+    'dashboard.widget.stats.trips':          { en: 'trips',                           es: 'viajes' },
     'dashboard.widget.stats.pulseKicker':     { en: 'Lifetime expedition pulse',        es: 'Pulso de expediciones' },
     'dashboard.widget.stats.pulseSub':       { en: 'Keep moving — every trip adds to your trail record.', es: 'Sigue avanzando: cada viaje se suma a tu historial.' },
     'dashboard.widget.stats.unit.kmLogged':  { en: 'km logged',                         es: 'km registrados' },
@@ -184,6 +185,7 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountLifetimeStatsWidget(slot, {
       data: {
+        tripsCount: 12,
         totalDistance: 287,
         totalElevation: 18420,
         longestTrip: 85,
@@ -200,7 +202,7 @@ async function runTests() {
     t.assert(slot._innerHTML.includes('Lifetime Telemetry'),
       'widget title rendered');
     t.assert(slot._innerHTML.includes('ls-ring'),
-      'visual level ring rendered');
+      'visual stats ring rendered');
     // The old decorative pulse bars had hard-coded heights, so they read as a
     // chart of data the widget never had (user request: no placeholders).
     t.assert(!slot._innerHTML.includes('ls-pulse-bar'),
@@ -232,8 +234,10 @@ async function runTests() {
       'longestTrip rendered as 85');
     t.assert(slot.querySelector('[data-bind="lifetime-stats-bw"]').textContent === '5.8',
       'avgBaseWeight rendered as 5.8');
-    t.assert(slot.querySelector('[data-bind="lifetime-stats-ring-level"]').textContent === 'Pathfinder',
-      'the ring names the level (one copy, no header chip)');
+    t.assert(slot.querySelector('[data-bind="lifetime-stats-ring-level"]').textContent === '12',
+      'the ring shows trip count (no achievement level)');
+    t.assert(slot.querySelector('[data-bind="lifetime-stats-mini-level"]').textContent === '12',
+      'the mini badge shows trip count');
     t.assert(slot.querySelector('[data-bind="lifetime-stats-hero-dist"]').textContent === '287',
       'the visible hero headline is populated (it no longer shares the hidden mini bind)');
     t.assert(slot._innerHTML.indexOf('data-bind="lifetime-stats-level"') === -1,
@@ -284,7 +288,7 @@ async function runTests() {
     t.assert(slot.querySelector('[data-bind="lifetime-stats-mini-empty"]').getAttribute('hidden') === null,
       'no data: the mini preview states that there are no trips');
     t.assert(slot.querySelector('[data-bind="lifetime-stats-mini-level"]').getAttribute('hidden') === '',
-      'no data: the mini preview does not print a placeholder level');
+      'no data: the mini preview does not print a placeholder trip count');
     // Zero trends are hidden rather than labelled "No change" — with fewer than
     // two periods there is nothing to compare.
     ['elev', 'long', 'bw'].forEach(function (k) {
@@ -302,7 +306,7 @@ async function runTests() {
     const sb = buildSandbox({ locale: 'es', overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountLifetimeStatsWidget(slot, { locale: 'es', data: { totalDistance: 287, totalElevation: 18420, longestTrip: 85, avgBaseWeight: 5.8, level: 'Pathfinder' } });
+    sb.sandbox.window.mountLifetimeStatsWidget(slot, { locale: 'es', data: { tripsCount: 12, totalDistance: 287, totalElevation: 18420, longestTrip: 85, avgBaseWeight: 5.8, level: 'Pathfinder' } });
     t.assert(slot._innerHTML.includes('Telemetría de por vida'),
       'locale=es: widget.title renders Spanish');
     t.assert(slot._innerHTML.includes('km registrados'),
@@ -325,7 +329,7 @@ async function runTests() {
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
-    sb.sandbox.window.mountLifetimeStatsWidget(slot, { data: { totalDistance: 100, totalElevation: 5000, longestTrip: 20, avgBaseWeight: 4.5, level: 'Scout' } });
+    sb.sandbox.window.mountLifetimeStatsWidget(slot, { data: { tripsCount: 3, totalDistance: 100, totalElevation: 5000, longestTrip: 20, avgBaseWeight: 4.5, level: 'Scout' } });
     t.assert(slot._innerHTML.length > 0, 'precondition: mount populated slot');
     sb.sandbox.window.unmountLifetimeStatsWidget(slot);
     t.assert(slot._innerHTML === '', 'unmount: slot innerHTML cleared');
