@@ -58,10 +58,25 @@ test('footer glyph slots render stroke icons, not emoji', () => {
     assert.ok(all.indexOf('class="' + cls + '"') !== -1,
       cls + ' is present in the footer markup');
   });
-  const icons = all.match(/\(window\.UL_ICONS \|\| \{\}\)\.svg[A-Z][A-Za-z]*/g) || [];
+  // The deploy slot's glyph is not spelled in the footer template: the CTA is
+  // one morphing button and atHydrateDeployBtn writes its phase icon into
+  // `.deploy-icon` at hydrate time. Its UL_ICONS read therefore lives outside
+  // the footer slice, and joining it in is what keeps this check about the
+  // GLYPH SOURCE rather than about where the assignment was written.
+  const DEPLOY_ICON_AT = MJS.indexOf("btn.querySelector('.deploy-icon')");
+  const deployIconWrite = DEPLOY_ICON_AT === -1 ? '' : MJS.slice(DEPLOY_ICON_AT, DEPLOY_ICON_AT + 6000);
+  assert.ok(deployIconWrite.indexOf('.svgRocket') !== -1,
+    'the deploy slot renders its rocket from UL_ICONS at hydrate time');
+  const glyphSource = all + deployIconWrite;
+  const icons = glyphSource.match(/\(window\.UL_ICONS \|\| \{\}\)\.svg[A-Z][A-Za-z]*/g) || [];
   assert.ok(icons.length >= 8,
     'the footer draws its glyphs from UL_ICONS (got ' + icons.length + ')');
-  ['svgRocket', 'svgFlag', 'svgBox', 'svgBook', 'svgCloudSun', 'svgMeal', 'svgPin', 'svgCheck']
+  // The names are the glyphs the FOOTER's slots actually read: the pin (current
+  // location), the hint chevron, the checks chip, the warning/hydration rows,
+  // the two CTA marks, plus the deploy rocket the hydrate write supplies above.
+  // svgCloudSun is not a footer slot (the envelope chip lives in the hero), so
+  // requiring it here made the test fail on markup it was never about.
+  ['svgRocket', 'svgFlag', 'svgBox', 'svgBook', 'svgMeal', 'svgPin', 'svgCheck', 'svgChevronRight']
     .forEach((name) => {
       assert.ok(icons.some((i) => i.indexOf(name) !== -1), name + ' is used by a footer slot');
     });
