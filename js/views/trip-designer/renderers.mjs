@@ -1926,34 +1926,15 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
   // auto-save is a no-op, so a persisted draft can be stale vs the trip
   // being edited — live state first, everywhere.
   var draft = tdEnvScoreDraft(state);
-  // Score the payload this card is DISPLAYING (user report: a 37 °C heatwave
-  // chip sat beside a 100/100 score). The scorer used to fetch its own reading,
-  // which in demo mode is the default 'clear' scenario rather than the
-  // scenario on screen — one card, two forecasts. The payload is remembered on
-  // the card because the envelope repaint re-renders the score with no weather
-  // argument, and that second pass must grade the same forecast.
-  if (wxRaw && typeof wxRaw === 'object') {
-    try { card.__tdEnvWx = wxRaw; } catch (_) { /* frozen card — the fetch path answers */ }
-  }
-  // WHICH forecast this number grades. The caller's payload wins; with none, the
-  // CURRENT one wins when it describes this trip; only then the payload the card
-  // remembered. That middle step is what a refresh needs: the envelope pass
-  // re-renders the score with no payload argument, and it used to re-grade the
-  // PREVIOUS fetch — so a manual Refresh repainted the tiles and then wrote the
-  // old reading's score back over them (user report: "if forecast is updated,
-  // the trip score and risks should be updated too").
-  var scoreWx = (wxRaw && typeof wxRaw === 'object') ? wxRaw : null;
-  if (!scoreWx && typeof window !== 'undefined' && window.__tdLastWeatherData
-      && typeof tdEnvHasForecastFor === 'function'
-      && tdEnvHasForecastFor(state, window.__tdLastWeatherData)) {
-    scoreWx = window.__tdLastWeatherData;
-  }
-  if (!scoreWx) scoreWx = card.__tdEnvWx || null;
-  // Remember what was actually graded, so the next no-argument repaint grades
-  // the same forecast instead of whatever the card first held.
-  if (scoreWx && typeof scoreWx === 'object') {
-    try { card.__tdEnvWx = scoreWx; } catch (_) { /* frozen card */ }
-  }
+  // NO PAYLOAD IS HANDED IN (user request 2026-11: "make the designer's Trip
+  // Score fetch weather through the exact same call as Active Trip, so no
+  // surface hands the scorer its own payload"). This card used to hand over the
+  // payload it was displaying, which meant two surfaces graded two different
+  // readings of one trip (100 beside 92) and the card had to remember which
+  // forecast it had passed. `atComputeTripScore(draft)` now fetches for itself
+  // through WeatherService, exactly as Active Trip does; the scenario it grades
+  // is the draft's own `forecastSource`, which is how demo mode names the
+  // preview the user is looking at, so no payload has to travel.
 
   var score = 85;
   var deductions = [];
@@ -1961,7 +1942,7 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
   var scoreReason = null;
   if (typeof window !== 'undefined' && typeof window.atComputeTripScore === 'function') {
     try {
-      var res = window.atComputeTripScore(draft, scoreWx);
+      var res = window.atComputeTripScore(draft);
       if (res && typeof res.score === 'number') {
         score = Math.round(res.score);
         deductions = Array.isArray(res.deductions) ? res.deductions : [];

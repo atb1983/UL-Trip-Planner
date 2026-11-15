@@ -8474,30 +8474,29 @@ async function runTests() {
     t.assert(!!card, 'the conditions card resolves');
     // The probe reads the payload the canonical scorer receives: which forecast
     // the number is computed FROM is the contract under test.
-    const graded = [];
+    // ONE contract with Active Trip (user request 2026-11: "no surface hands
+    // the scorer its own payload"): the card calls atComputeTripScore(draft)
+    // and the scorer fetches through WeatherService itself, honouring the
+    // draft's forecastSource. The probe records what the scorer RECEIVES.
+    const calls = [];
     sb.sandbox.window.atComputeTripScore = function (draft, wx) {
-      graded.push(wx && wx.temp);
+      calls.push({ draft: draft, wx: wx });
       return { score: 72, deductions: [] };
     };
-    // Paint forecast A; the card remembers it for later no-argument repaints.
     sb.sandbox.window.__tdLastWeatherData = { temp: 14, wind: 6, rain: 10, days: [] };
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st, card);
-    t.assert(graded.length > 0 && graded[graded.length - 1] === 14,
-      'first paint grades the forecast on screen (got ' + graded.join(',') + ')');
+    t.assert(calls.length > 0, 'the card scores through the canonical atComputeTripScore');
+    t.assert(calls[calls.length - 1].wx === undefined,
+      'and hands it NO payload — it fetches like Active Trip (got '
+        + JSON.stringify(calls[calls.length - 1].wx) + ')');
+    t.assert(!!calls[calls.length - 1].draft && calls[calls.length - 1].draft.startDate === st.startDate,
+      'the draft is the one input it does pass');
 
-    // A refresh lands forecast B. The envelope pass re-renders the score with no
-    // payload argument — it must grade B, not the remembered A.
-    sb.sandbox.window.__tdLastWeatherData = { temp: 31, wind: 40, rain: 90, days: [] };
-    const coversStub = sb.sandbox.tdEnvHasForecastFor;
-    sb.sandbox.tdEnvHasForecastFor = function () { return true; };
-    try {
-      sb.sandbox.tdEnvRenderTripScore(card, st);
-    } finally {
-      sb.sandbox.tdEnvHasForecastFor = coversStub;
-    }
-    t.assert(graded[graded.length - 1] === 31,
-      'a no-argument repaint grades the CURRENT forecast, not the previous one (got '
-        + graded[graded.length - 1] + ')');
+    // A repaint (no weather argument at all) keeps the same single contract.
+    const before = calls.length;
+    sb.sandbox.tdEnvRenderTripScore(card, st);
+    t.assert(calls.length > before && calls[calls.length - 1].wx === undefined,
+      'a repaint still passes no payload');
 
     // …and the refresh path re-derives the envelope even when coverage is
     // already complete, instead of returning early.
