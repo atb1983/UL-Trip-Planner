@@ -1237,15 +1237,15 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
           var _feelKind = nowActive != null ? 'active' : 'feels';
           var _feelTempTxt = Math.round(nowFeel) + '°';
           setText('fc-hero-now-feel', (_feelKind === 'active'
-            ? _t('widget.forecastFull.active', 'Active')
+            ? _t('widget.forecastFull.active', 'Real feel')
             : _t('widget.forecastFull.feels', 'Feels')) + ' ' + _feelTempTxt);
           setAttr('fc-hero-now-feel', 'class', 'fcf-hero-now-feel fc-grade-' + _tempGradeClass(nowFeel));
           setAttr('fc-hero-now-feel', 'data-feel-kind', _feelKind);
           setAttr('fc-hero-now-feel', 'aria-label', _feelKind === 'active'
-            ? _t('widget.forecast.activeExplainAria', 'Active temperature: {temp}°. Tap to learn why.').replace('{temp}', String(Math.round(nowFeel)))
+            ? _t('widget.forecast.activeExplainAria', 'Trip Dialer Real Feel: {temp}°. Tap to learn why.').replace('{temp}', String(Math.round(nowFeel)))
             : _t('widget.forecast.feelsExplainAria', 'Feels like: {temp}°.').replace('{temp}', String(Math.round(nowFeel))));
           setAttr('fc-hero-now-feel', 'title', _feelKind === 'active'
-            ? _t('widget.forecast.activeExplainTitle', 'Tap to learn why this is the active temperature')
+            ? _t('widget.forecast.activeExplainTitle', 'Tap to learn why this is the Trip Dialer Real Feel temperature')
             : _t('widget.forecastFull.feels', 'Feels'));
           try {
             var _feelEl = slotEl.querySelector('[data-bind="fc-hero-now-feel"]');
@@ -2361,9 +2361,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   }
 
   function _showActiveFeelExplanation(slotEl) {
-    var title = _t('widget.forecast.activeExplainDialogTitle', 'Why “Active” temperature?');
+    var title = _t('widget.forecast.activeExplainDialogTitle', 'Why “Trip Dialer Real Feel”?');
     var intro = _t('widget.forecast.activeExplainIntroSimple',
-      'Active temperature adjusts for conditions and movement, so it can differ from air temperature and feels-like.');
+      'Trip Dialer Real Feel adjusts for conditions and movement, so it can differ from air temperature and feels-like.');
     var data = null;
     try { data = slotEl && slotEl.__fcNowFeelExplain ? slotEl.__fcNowFeelExplain : null; } catch (_) { data = null; }
 
@@ -2400,7 +2400,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       var rows = [
         { ico: _svg('air'), label: _t('widget.forecast.activeExplainAirTemp', 'Air temperature'), value: airTxt },
         { ico: _svg('feels'), label: _t('widget.forecastFull.feels', 'Feels'), value: feelsTxt },
-        { ico: _svg('active'), label: _t('widget.forecastFull.active', 'Active'), value: activeTxt, accent: true }
+        { ico: _svg('active'), label: _t('widget.forecastFull.active', 'Real feel'), value: activeTxt, accent: true }
       ];
       detailsHtml += '<div style="display:grid;gap:8px;">';
       for (var ri = 0; ri < rows.length; ri++) {
@@ -2463,7 +2463,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     } catch (_) {}
     try {
       if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-        window.globalShowToast(title, _t('widget.forecastFull.active', 'Active'));
+        window.globalShowToast(title, _t('widget.forecastFull.active', 'Real feel'));
       }
     } catch (_) {}
   }
