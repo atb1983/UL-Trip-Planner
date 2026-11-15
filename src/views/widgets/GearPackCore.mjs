@@ -3051,6 +3051,47 @@ function _ghostRow(name, entry) {
     return isFinite(v) ? v : null;
   }
 
+  function _slotProviderFeelC(slot) {
+    if (!slot || typeof slot !== 'object') return null;
+    var v = null;
+    if (typeof slot.feel === 'number' && isFinite(slot.feel)) v = slot.feel;
+    else if (typeof slot.feelsC === 'number' && isFinite(slot.feelsC)) v = slot.feelsC;
+    else if (typeof slot.feelsLike === 'number' && isFinite(slot.feelsLike)) v = slot.feelsLike;
+    else if (typeof slot.feels_like === 'number' && isFinite(slot.feels_like)) v = slot.feels_like;
+    else if (slot.main && typeof slot.main.feels_like === 'number' && isFinite(slot.main.feels_like)) v = slot.main.feels_like;
+    else if (typeof slot.apparentTemperature === 'number' && isFinite(slot.apparentTemperature)) v = slot.apparentTemperature;
+    else if (typeof slot.feel === 'string') {
+      var m = slot.feel.match(/-?\d+(?:[.,]\d+)?/);
+      if (m) { var n = parseFloat(m[0].replace(',', '.')); if (isFinite(n)) v = n; }
+    }
+    return (v != null && isFinite(v)) ? v : null;
+  }
+
+  function _dayFeelExtreme(day, wantLow, reader) {
+    if (!day || typeof day !== 'object' || typeof reader !== 'function') return null;
+    var slots = wantLow ? [day.cold, day.start, day.peak] : [day.peak, day.start, day.cold];
+    if (Array.isArray(day.hourly)) {
+      for (var hi = 0; hi < day.hourly.length; hi++) {
+        if (day.hourly[hi] && day.hourly[hi].slot) slots.push(day.hourly[hi].slot);
+      }
+    }
+    var out = null;
+    for (var i = 0; i < slots.length; i++) {
+      var v = reader(slots[i]);
+      if (v != null && (out == null || (wantLow ? v < out : v > out))) out = v;
+    }
+    return out;
+  }
+
+  function _weatherFeelModeCtx() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.getWeatherFeelMode === 'function') {
+        return window.getWeatherFeelMode() === 'openweather' ? 'openweather' : 'tripdialer';
+      }
+    } catch (_) {}
+    return 'tripdialer';
+  }
+
   // The gear band is sized for the WORST air the trip is expected to feel, so
   // the effective reading WIDENS the raw band — never narrows it. A windy, damp
   // dawn therefore adds the insulation the raw low alone would have missed,
@@ -3155,9 +3196,9 @@ function _ghostRow(name, entry) {
 // start / peak / cold readings, so a payload with no hourly rows still widens.
 var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
 function _scanTripTemps(dayArr, draft) {
-    var lo = null, hi = null, effLo = null, effHi = null;
+    var lo = null, hi = null, effLo = null, effHi = null, providerFeelLo = null, providerFeelHi = null;
     if (!Array.isArray(dayArr) || dayArr.length === 0) {
-      return { lo: lo, hi: hi, effLo: effLo, effHi: effHi };
+      return { lo: lo, hi: hi, effLo: effLo, effHi: effHi, providerFeelLo: providerFeelLo, providerFeelHi: providerFeelHi };
     }
     var nDays = _tripForecastDayCount(draft);
     var limit = nDays > 0 ? Math.min(nDays, dayArr.length) : dayArr.length;
@@ -3175,8 +3216,12 @@ function _scanTripTemps(dayArr, draft) {
       var eh = _dayEffectiveExtreme(dayArr[di], false);
       if (el != null && (effLo == null || el < effLo)) effLo = el;
       if (eh != null && (effHi == null || eh > effHi)) effHi = eh;
+      var pfl = _dayFeelExtreme(dayArr[di], true, _slotProviderFeelC);
+      var pfh = _dayFeelExtreme(dayArr[di], false, _slotProviderFeelC);
+      if (pfl != null && (providerFeelLo == null || pfl < providerFeelLo)) providerFeelLo = pfl;
+      if (pfh != null && (providerFeelHi == null || pfh > providerFeelHi)) providerFeelHi = pfh;
     }
-    return { lo: lo, hi: hi, effLo: effLo, effHi: effHi };
+    return { lo: lo, hi: hi, effLo: effLo, effHi: effHi, providerFeelLo: providerFeelLo, providerFeelHi: providerFeelHi };
   }
 
   // The WORST rain / wind / UV over the same trip window `_scanTripTemps`
@@ -3341,9 +3386,13 @@ function _scanTripTemps(dayArr, draft) {
     // reached GearKit as rain-only and never selected wind protection.
     var ctx = { dayTemp: '--', nightTemp: '--', wind: '--', precip: '--', sky: '⛅',
                 tempHigh: null, tempLow: null, rain: null, windKmh: null, uvi: null,
-                // Effective-only extremes (the Conditions card's "active"
-                // reading); null when no slot states an effective temperature.
+                // Effective-only extremes (Trip Dialer Real Feel min/max when available)
                 activeLow: null, activeHigh: null,
+                // Provider feels-like extremes (OpenWeather / provider feels-like)
+                providerFeelLow: null, providerFeelHigh: null,
+                // Selected feel extremes according to weather feel mode (tripdialer/openweather)
+                selectedFeelLow: null, selectedFeelHigh: null,
+                weatherFeelMode: _weatherFeelModeCtx(),
                 // Precipitation AMOUNT (mm per 3h block) and its snow half. null
                 // means no slot in the trip window stated one — never 0 mm.
                 precipMm: null, snowMm: null,
@@ -3368,6 +3417,7 @@ function _scanTripTemps(dayArr, draft) {
           if (scan0.lo != null || scan0.hi != null) {
             lo = scan0.lo; hi = scan0.hi;
             ctx.activeLow = scan0.effLo; ctx.activeHigh = scan0.effHi;
+            ctx.providerFeelLow = scan0.providerFeelLo; ctx.providerFeelHigh = scan0.providerFeelHi;
             break;
           }
         }
@@ -3398,6 +3448,8 @@ function _scanTripTemps(dayArr, draft) {
           if (hi == null) hi = scanS.hi;
           if (ctx.activeLow == null) ctx.activeLow = scanS.effLo;
           if (ctx.activeHigh == null) ctx.activeHigh = scanS.effHi;
+          if (ctx.providerFeelLow == null) ctx.providerFeelLow = scanS.providerFeelLo;
+          if (ctx.providerFeelHigh == null) ctx.providerFeelHigh = scanS.providerFeelHi;
         }
       } catch (_) {}
     }
@@ -3435,6 +3487,17 @@ function _scanTripTemps(dayArr, draft) {
         hi = scanW.hi;
         ctx.activeLow = scanW.effLo;
         ctx.activeHigh = scanW.effHi;
+        ctx.providerFeelLow = scanW.providerFeelLo;
+        ctx.providerFeelHigh = scanW.providerFeelHi;
+      } else if (ctx.activeLow == null || ctx.activeHigh == null || ctx.providerFeelLow == null || ctx.providerFeelHigh == null) {
+        var scanW2 = _scanTripTemps(
+          (Array.isArray(w.days) && w.days.length) ? w.days
+            : (Array.isArray(w.daily) ? w.daily : []),
+          draft);
+        if (ctx.activeLow == null) ctx.activeLow = scanW2.effLo;
+        if (ctx.activeHigh == null) ctx.activeHigh = scanW2.effHi;
+        if (ctx.providerFeelLow == null) ctx.providerFeelLow = scanW2.providerFeelLo;
+        if (ctx.providerFeelHigh == null) ctx.providerFeelHigh = scanW2.providerFeelHi;
       }
       // …and rain / wind / UV widen over the SAME window, by the SAME day
       // count and lead-time cap. Written as MAX so a wetter or windier live
@@ -3512,7 +3575,38 @@ function _scanTripTemps(dayArr, draft) {
         ctx.tempHigh = liveSlot.temp;
         ctx.dayTemp = Math.round(liveSlot.temp) + '°C';
       }
+      var _lsEff = _slotEffectiveC(liveSlot);
+      var _lsPf = _slotProviderFeelC(liveSlot);
+      if (_lsEff != null) {
+        if (ctx.activeLow == null || _lsEff < ctx.activeLow) ctx.activeLow = _lsEff;
+        if (ctx.activeHigh == null || _lsEff > ctx.activeHigh) ctx.activeHigh = _lsEff;
+      }
+      if (_lsPf != null) {
+        if (ctx.providerFeelLow == null || _lsPf < ctx.providerFeelLow) ctx.providerFeelLow = _lsPf;
+        if (ctx.providerFeelHigh == null || _lsPf > ctx.providerFeelHigh) ctx.providerFeelHigh = _lsPf;
+      }
     }
+
+    // Selected feel extremes follow weather feel mode so UI and gear
+    // recommendations use the same "min feel" value the user chose.
+    ctx.selectedFeelLow = (ctx.weatherFeelMode === 'openweather') ? ctx.providerFeelLow : ctx.activeLow;
+    ctx.selectedFeelHigh = (ctx.weatherFeelMode === 'openweather') ? ctx.providerFeelHigh : ctx.activeHigh;
+    // Fallbacks keep behavior sensible when one source is unavailable.
+    if (ctx.selectedFeelLow == null) ctx.selectedFeelLow = (ctx.weatherFeelMode === 'openweather') ? ctx.activeLow : ctx.providerFeelLow;
+    if (ctx.selectedFeelHigh == null) ctx.selectedFeelHigh = (ctx.weatherFeelMode === 'openweather') ? ctx.activeHigh : ctx.providerFeelHigh;
+
+    // Gear checklist engine uses selected feel temp for recommendations/display context.
+    if (ctx.selectedFeelLow != null && isFinite(Number(ctx.selectedFeelLow))) {
+      ctx.tempLow = Number(ctx.selectedFeelLow);
+      ctx.nightTemp = Math.round(ctx.tempLow) + '°C';
+      ctx.tripTempKnown = true;
+    }
+    if (ctx.selectedFeelHigh != null && isFinite(Number(ctx.selectedFeelHigh))) {
+      ctx.tempHigh = Number(ctx.selectedFeelHigh);
+      ctx.dayTemp = Math.round(ctx.tempHigh) + '°C';
+      ctx.tripTempKnown = true;
+    }
+
     if (ctx.tempLow != null || ctx.tempHigh != null) ctx.tripTempKnown = true;
     return ctx;
   }
@@ -6668,8 +6762,50 @@ function _scanTripTemps(dayArr, draft) {
     // builder deliberately does not know about).
     var lead = [];
     var leadKeys = [];
+    function _feelPillHtmlForCtx(ctxObj) {
+      if (!ctxObj) return null;
+      var mode = ctxObj.weatherFeelMode === 'openweather' ? 'openweather' : 'tripdialer';
+      var showActive = mode === 'tripdialer' && ctxObj.activeLow != null && isFinite(Number(ctxObj.activeLow));
+      var valN = null;
+      if (mode === 'tripdialer') valN = (ctxObj.activeLow != null && isFinite(Number(ctxObj.activeLow))) ? Number(ctxObj.activeLow) : ((ctxObj.providerFeelLow != null && isFinite(Number(ctxObj.providerFeelLow))) ? Number(ctxObj.providerFeelLow) : null);
+      else valN = (ctxObj.providerFeelLow != null && isFinite(Number(ctxObj.providerFeelLow))) ? Number(ctxObj.providerFeelLow) : ((ctxObj.activeLow != null && isFinite(Number(ctxObj.activeLow))) ? Number(ctxObj.activeLow) : null);
+      if (valN == null && ctxObj.tempLow != null && isFinite(Number(ctxObj.tempLow))) valN = Number(ctxObj.tempLow);
+      if (valN == null) return null;
+      var color = (_gradeTempColor && _gradeTempColor(valN)) || (mode === 'tripdialer' ? '#22d3ee' : '#67e8f9');
+      var label = showActive ? _t('widget.forecastFull.active', 'Real feel') : _t('widget.forecastFull.feels', 'Feels');
+      var shortLabel = showActive ? 'REAL' : 'FEELS';
+      // Keep visible value concise; tooltip/title carries full label.
+      var titleTxt = (showActive ? label : label) + ': ' + Math.round(valN) + '°C';
+      var vStyle = ' style="color:' + color + ';"';
+      var tint = ' style="background:' + _fcHexToRgba(color, 0.10) + ';border-color:' + _fcHexToRgba(color, 0.30) + ';"';
+      var explain = null;
+      if (showActive) {
+        explain = {
+          airC: (ctxObj.tempLow != null && mode === 'tripdialer' ? null : null),
+          feelsC: (ctxObj.providerFeelLow != null ? ctxObj.providerFeelLow : null),
+          activeC: (ctxObj.activeLow != null ? ctxObj.activeLow : valN),
+          effectiveMeta: null
+        };
+      }
+      var attrs = '';
+      if (showActive && explain) {
+        attrs = ' data-feel-kind="active" data-feel-explain="' + _esc(encodeURIComponent(JSON.stringify(explain))) + '" role="button" tabindex="0" aria-label="' + _esc(_t('widget.forecast.activeExplainAria', 'Trip Dialer Real Feel: {temp}°. Tap to learn why.').replace('{temp}', String(Math.round(valN)))) + '" title="' + _esc(_t('widget.forecast.activeExplainTitle', 'Tap to learn why this is the Trip Dialer Real Feel temperature')) + '"';
+      } else {
+        attrs = ' title="' + _esc(titleTxt) + '"';
+      }
+      return '<div class="gp-fc-pill gp-fc-pill-feel"' + tint + attrs + '>' +
+        '<span class="gp-fc-ico" aria-hidden="true">' + (showActive ? '⚡' : '🌡️') + '</span>' +
+        '<span class="gp-fc-l">' + _esc(shortLabel) + '</span>' +
+        '<span class="gp-fc-v"' + vStyle + '>' + Math.round(valN) + '°C</span>' +
+        '</div>';
+    }
     for (var bi = 0; bi < badges.length; bi++) {
-      lead.push(gearTriggerBadgesHtml([badges[bi]], 'gp-fc'));
+      if (badges[bi].key === 'gear.trigger.minTemp') {
+        var _feelPill = _feelPillHtmlForCtx(ctx);
+        lead.push(_feelPill || gearTriggerBadgesHtml([badges[bi]], 'gp-fc'));
+      } else {
+        lead.push(gearTriggerBadgesHtml([badges[bi]], 'gp-fc'));
+      }
       leadKeys.push(badges[bi].key);
       if (badges[bi].key === 'gear.trigger.minTemp' && actPill) { lead.push(actPill); leadKeys.push('gp.activity'); }
       // The companion follows the activity: both are trip facts rather than

@@ -188,11 +188,35 @@
     var c = wx.current;
     var temp = (typeof c.temp === 'number') ? Math.round(c.temp) + '°C' : (c.temp || '--°C');
     var lo = (typeof c.lo === 'number') ? '/ ' + Math.round(c.lo) + '°C' : (c.lo || '');
-    var feel = (typeof c.feel === 'number') ? Math.round(c.feel) + '°C' : (c.feel || '--');
     var wind = (typeof c.wind === 'number') ? c.wind + ' km/h' : (c.wind || '--');
     var rain = (typeof c.rain === 'number') ? c.rain + '%' : (c.rain || '--');
     var uvi = (typeof c.uvi === 'number') ? String(c.uvi) : (c.uvi || '--');
     var icon = wx.icon || '⛅';
+
+    var _feelNum = function (v) {
+      if (typeof v === 'number' && isFinite(v)) return Math.round(v);
+      if (typeof v === 'string') { var m = v.match(/-?\d+(?:[.,]\d+)?/); if (m) return Math.round(parseFloat(m[0].replace(',', '.'))); }
+      return null;
+    };
+    var airN = _feelNum(c.temp);
+    var providerFeelN = _feelNum((c.feel != null ? c.feel : (c.feelsC != null ? c.feelsC : (c.feels_like != null ? c.feels_like : (c.main && c.main.feels_like)))));
+    var activeN = _feelNum(c.effectiveC);
+    var feelMode = 'tripdialer';
+    try { if (typeof window !== 'undefined' && typeof window.getWeatherFeelMode === 'function' && window.getWeatherFeelMode() === 'openweather') feelMode = 'openweather'; } catch (_) {}
+    var showActive = feelMode === 'tripdialer' && activeN != null;
+    var feelLabel = showActive ? 'Real feel' : 'feels like';
+    var feelValue = showActive ? activeN : (providerFeelN != null ? providerFeelN : activeN);
+    var feelHtml = '';
+    if (feelValue != null) {
+      if (showActive) {
+        var explain = encodeURIComponent(JSON.stringify({ airC: airN, feelsC: providerFeelN, activeC: activeN, effectiveMeta: c.effectiveMeta || null }));
+        feelHtml = '<span class="wfw-feel-badge" data-feel-kind="active" data-feel-explain="' + explain + '" role="button" tabindex="0" aria-label="Trip Dialer Real Feel: ' + feelValue + '°. Tap to learn why." title="Tap to learn why this is the Trip Dialer Real Feel temperature" style="cursor:pointer;border-bottom:1px dotted rgba(148,163,184,0.45);">' + _esc(feelLabel) + ' ' + feelValue + '°C</span>';
+      } else {
+        feelHtml = '<span class="wfw-feel-badge">' + _esc(feelLabel) + ' ' + feelValue + '°C</span>';
+      }
+    } else {
+      feelHtml = '<span class="wfw-feel-badge">feels like --</span>';
+    }
 
     return '' +
       '<div style="display:flex;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));margin-bottom:12px;">' +
@@ -202,7 +226,7 @@
             '<span style="font-size:26px;font-weight:800;color:var(--text-primary,#f8fafc);font-family:\'Sora\',sans-serif;letter-spacing:-0.5px;">' + _esc(temp) + ' </span>' +
             (lo ? '<span style="font-size:14px;font-weight:600;color:var(--text-tertiary,#64748b);">' + _esc(lo) + '</span>' : '') +
           '</div>' +
-          '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:1px;">feels like ' + _esc(feel) + ' · wind ' + _esc(wind) + '</div>' +
+          '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:1px;">' + feelHtml + ' · wind ' + _esc(wind) + '</div>' +
         '</div>' +
       '</div>' +
 
@@ -926,6 +950,31 @@
     }
   }
 
+  function _bindFeelBadges(slotEl) {
+    if (!slotEl || !slotEl.querySelectorAll) return;
+    var badges = slotEl.querySelectorAll('.wfw-feel-badge[data-feel-kind="active"]');
+    var open = function (el) {
+      var raw = el && el.getAttribute ? el.getAttribute('data-feel-explain') : '';
+      if (!raw) return;
+      try {
+        var data = JSON.parse(decodeURIComponent(raw));
+        if (window.WeatherFeelDisplay && typeof window.WeatherFeelDisplay.showRealFeelExplanation === 'function') {
+          window.WeatherFeelDisplay.showRealFeelExplanation(data);
+          return;
+        }
+        if (typeof window.globalShowSharedModal === 'function') {
+          window.globalShowSharedModal({ id: 'fc-active-temp-explain', title: 'Trip Dialer Real Feel', bodyHtml: '<div style="padding:8px 0;">Real feel ' + (data.activeC != null ? Math.round(data.activeC) + '°' : '—') + '</div>' });
+        }
+      } catch (_) {}
+    };
+    for (var i = 0; i < badges.length; i++) {
+      (function (el) {
+        el.addEventListener('click', function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); open(el); });
+        el.addEventListener('keydown', function (ev) { if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return; if (ev.preventDefault) ev.preventDefault(); open(el); });
+      })(badges[i]);
+    }
+  }
+
   // ─── Mount ────────────────────────────────────────────────────────────
   function mountWeatherFull(slotEl, props) {
     if (!slotEl) return;
@@ -1035,6 +1084,7 @@ var headerHtml = window.BaseWidget.header('\uD83C\uDF21\uFE0F', 'Weather Detail'
     // + hover scrub HUD. Best-effort — never block the panel on wiring.
     try { _wfHydrateAlpine(slotEl, alpCtx); } catch (_) {}
     try { _wfWireTimeline(slotEl, tlDays); } catch (_) {}
+    try { _bindFeelBadges(slotEl); } catch (_) {}
 
     // Subscribe to weather plugin data updates (re-render when fresh data arrives)
     if (typeof window !== 'undefined' && window.PluginEventBus &&

@@ -12550,11 +12550,46 @@ function atHydrateWeatherFocusCard(canvas, draft) {
     var nowLow = atTodayHiLo(wData).lo;
     atSetBind(canvas, 'ov-wx-temp', (nowTemp != null ? nowTemp : '--') + '°C');
     atSetBind(canvas, 'ov-wx-lo', nowLow != null ? ' / ' + Math.round(nowLow) + '°C' : '');
-    // Feel arrives as a string ("-8°C") — parse it instead of rounding the
-    // raw string (which would render "feels like NaN°C" in demo mode).
+    // Feel: respect weather feel mode (Trip Dialer Real Feel vs provider feels-like)
+    // and make Real Feel tappable for explanation when shown.
+    var _ovAir = (typeof wData.current.temp === 'number' && isFinite(wData.current.temp)) ? Math.round(wData.current.temp) : null;
     var _feelRaw = window.parseFeel(wData.current.feel, NaN);
-    var feel2 = isNaN(_feelRaw) ? nowTemp : Math.round(_feelRaw);
-    atSetBind(canvas, 'ov-wx-desc', 'feels like ' + feel2 + '°C');
+    var _ovProviderFeel = isNaN(_feelRaw) ? _ovAir : Math.round(_feelRaw);
+    var _ovActive = (typeof wData.current.effectiveC === 'number' && isFinite(wData.current.effectiveC)) ? Math.round(wData.current.effectiveC) : null;
+    var _ovMode = 'tripdialer';
+    try { if (typeof window !== 'undefined' && typeof window.getWeatherFeelMode === 'function' && window.getWeatherFeelMode() === 'openweather') _ovMode = 'openweather'; } catch (_) {}
+    var _ovShowActive = (_ovMode === 'tripdialer' && _ovActive != null);
+    var _ovFeelVal = _ovShowActive ? _ovActive : (_ovProviderFeel != null ? _ovProviderFeel : _ovActive);
+    if (_ovFeelVal != null) {
+      atSetBind(canvas, 'ov-wx-desc', (_ovShowActive ? 'Real feel ' : 'feels like ') + _ovFeelVal + '°C');
+    } else {
+      atSetBind(canvas, 'ov-wx-desc', 'feels like --°C');
+    }
+    try {
+      var _ovDescEl = canvas.querySelector('[data-bind="ov-wx-desc"]') || canvas.querySelector('.ov-wx-desc') || null;
+      if (_ovDescEl) {
+        if (_ovShowActive) {
+          _ovDescEl.setAttribute('role', 'button');
+          _ovDescEl.setAttribute('tabindex', '0');
+          _ovDescEl.style.cursor = 'pointer';
+          _ovDescEl.title = 'Tap to learn why this is the Trip Dialer Real Feel temperature';
+          var _ovExplain = { airC: _ovAir, feelsC: _ovProviderFeel, activeC: _ovActive, effectiveMeta: wData.current.effectiveMeta || null };
+          var _ovOpenExplain = function (ev) {
+            if (ev && ev.stopPropagation) ev.stopPropagation();
+            try { if (window.WeatherFeelDisplay && typeof window.WeatherFeelDisplay.showRealFeelExplanation === 'function') window.WeatherFeelDisplay.showRealFeelExplanation(_ovExplain); } catch (_) {}
+          };
+          _ovDescEl.onclick = _ovOpenExplain;
+          _ovDescEl.onkeydown = function (ev) { if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return; if (ev.preventDefault) ev.preventDefault(); _ovOpenExplain(ev); };
+        } else {
+          _ovDescEl.removeAttribute('role');
+          _ovDescEl.removeAttribute('tabindex');
+          _ovDescEl.style.cursor = '';
+          _ovDescEl.title = '';
+          _ovDescEl.onclick = null;
+          _ovDescEl.onkeydown = null;
+        }
+      }
+    } catch (_) {}
     atSetBind(canvas, 'ov-wx-wind', (wData.current.wind || '--') + ' km/h');
     atSetBind(canvas, 'ov-wx-rain', (wData.current.rain || '--') + '%');
     atSetBind(canvas, 'ov-wx-uv', wData.current.uvi != null ? wData.current.uvi : '--');
@@ -12570,6 +12605,10 @@ function atHydrateWeatherFocusCard(canvas, draft) {
     atSetBind(canvas, 'ov-wx-temp', '--°C');
     atSetBind(canvas, 'ov-wx-lo', '');
     atSetBind(canvas, 'ov-wx-desc', 'Weather data unavailable');
+    try {
+      var _ovDescEl2 = canvas.querySelector('[data-bind="ov-wx-desc"]') || canvas.querySelector('.ov-wx-desc') || null;
+      if (_ovDescEl2) { _ovDescEl2.removeAttribute('role'); _ovDescEl2.removeAttribute('tabindex'); _ovDescEl2.style.cursor = ''; _ovDescEl2.title = ''; _ovDescEl2.onclick = null; _ovDescEl2.onkeydown = null; }
+    } catch (_) {}
     atSetBind(canvas, 'ov-wx-wind', '-- km/h');
     atSetBind(canvas, 'ov-wx-rain', '--%');
     atSetBind(canvas, 'ov-wx-uv', '--');

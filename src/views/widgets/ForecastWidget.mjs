@@ -1462,7 +1462,11 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       try {
         var cur = (weather && weather.current) || {};
         var heroStats = _dayStats(hero);
-        var feel = typeof cur.feel === 'number' ? cur.feel : (typeof cur.temp === 'number' ? cur.temp : (typeof hero.actualHigh === 'number' ? hero.actualHigh : null));
+        var _feelModeT = 'tripdialer';
+        try { if (typeof window !== 'undefined' && typeof window.getWeatherFeelMode === 'function' && window.getWeatherFeelMode() === 'openweather') _feelModeT = 'openweather'; } catch (_) {}
+        var _providerFeelT = (typeof cur.feel === 'number') ? cur.feel : ((typeof cur.feelsC === 'number') ? cur.feelsC : null);
+        var _activeFeelT = (typeof cur.effectiveC === 'number') ? cur.effectiveC : null;
+        var feel = (_feelModeT === 'tripdialer' && _activeFeelT != null) ? _activeFeelT : (_providerFeelT != null ? _providerFeelT : (_activeFeelT != null ? _activeFeelT : (typeof cur.temp === 'number' ? cur.temp : (typeof hero.actualHigh === 'number' ? hero.actualHigh : null))));
         var windVal = typeof cur.wind === 'number' ? cur.wind : heroStats.wind;
         var humVal = typeof cur.humidity === 'number' ? cur.humidity : heroStats.humidity;
         var cloudVal = typeof cur.clouds === 'number' ? cur.clouds : heroStats.clouds;

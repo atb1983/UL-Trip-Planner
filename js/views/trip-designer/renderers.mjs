@@ -2143,11 +2143,17 @@ globalThis.tdEnvRenderNowcast = function tdEnvRenderNowcast(card, wxRaw) {
 
     // Heat alert: temp rises to 35°C+ from below 35°C
     if (slot.temp != null && slot.temp >= 35 && current.temp != null && current.temp < 35) {
+      var _ncFeelMode = 'tripdialer';
+      try { if (typeof window !== 'undefined' && typeof window.getWeatherFeelMode === 'function' && window.getWeatherFeelMode() === 'openweather') _ncFeelMode = 'openweather'; } catch (_) {}
+      var _ncFeelVal = (_ncFeelMode === 'tripdialer' && typeof slot.effectiveC === 'number' && isFinite(slot.effectiveC))
+        ? Math.round(slot.effectiveC)
+        : (typeof slot.feel === 'number' && isFinite(slot.feel) ? Math.round(slot.feel) : (typeof slot.feel === 'string' ? slot.feel : Math.round(slot.temp) + '°C'));
+      var _ncFeelLabel = (_ncFeelMode === 'tripdialer' && typeof slot.effectiveC === 'number' && isFinite(slot.effectiveC)) ? 'Real feel' : 'Feels like';
       alerts.push({
         type: 'heat',
         icon: '🌡️',
         msg: 'Heat spike to ' + Math.round(slot.temp) + '°C in ~' + tdFormatMinsAhead(minsAhead),
-        detail: 'Feels like ' + (slot.feel || slot.temp + '°C'),
+        detail: _ncFeelLabel + ' ' + (typeof _ncFeelVal === 'number' ? (_ncFeelVal + '°C') : _ncFeelVal),
         severity: 'high'
       });
     }
