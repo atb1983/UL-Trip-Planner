@@ -400,6 +400,83 @@ globalThis.tdReadSuggestionDestinationPool = function tdReadSuggestionDestinatio
   return pool;
 };;
 
+/* ── Sticky-bar trip facts the Gear Manager will act on ───────────────────
+ *
+ * The deploy bar's "Next:" caption promised weather + forecast only. Two facts
+ * the user has already entered change what the pack will contain, and the user
+ * asked to be told about them there: an OVERNIGHT plan adds sleep/shelter gear,
+ * and a PET companion adds their own kit. Both notices are gated on the Gear
+ * Manager plugin — with it off there is no pack to promise, so saying "we will
+ * add sleep gear" would describe a surface the user cannot open.
+ *
+ * The decisions live here (pure over `state` + the crew roster) rather than in
+ * the renderer, so the bar and any future surface read ONE rule. */
+function _tdStickyMemberId(m) {
+  if (!m || typeof m !== 'object') return '';
+  var id = m.id || m.memberId || m.uid || m._id || '';
+  return String(id || '').trim();
+}
+function _tdStickyMemberIsPet(m) {
+  if (!m || typeof m !== 'object') return false;
+  if (m.isPet === true || m.pet === true) return true;
+  var kind = String(m.type || m.kind || m.species || m.category || '').trim().toLowerCase();
+  if (kind === 'pet' || kind === 'animal' || kind === 'dog' || kind === 'cat') return true;
+  // A pet member created by the Crew editor carries its own size field, and
+  // no person row does — a reliable shape signal when the type word is absent.
+  if (m.petSize || m.pet_size) return true;
+  return false;
+}
+function _tdStickyPetComing(state) {
+  if (!state) return false;
+  if (state.petComing === true || state.dogComing === true || state.hasPet === true) return true;
+  // Which roster members are actually on THIS trip. `crew` is the storage
+  // encoding ('solo' or a comma-joined id list); an array is accepted too.
+  var selected = [];
+  var raw = state.crew;
+  if (Array.isArray(raw)) selected = raw.map(function (x) { return String(x || '').trim(); }).filter(Boolean);
+  else {
+    var txt = String(raw || '').trim();
+    if (txt && txt !== 'solo') selected = txt.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+  if (!selected.length) return false;
+  var members = [];
+  try {
+    members = (typeof tdReadCrewMembers === 'function') ? (tdReadCrewMembers() || []) : [];
+  } catch (_) { members = []; }
+  for (var i = 0; i < members.length; i++) {
+    var id = _tdStickyMemberId(members[i]);
+    if (id && selected.indexOf(id) !== -1 && _tdStickyMemberIsPet(members[i])) return true;
+  }
+  return false;
+}
+function _tdStickyGearManagerOn() {
+  var ids = ['gearManager', 'gearpack', 'gear'];
+  for (var i = 0; i < ids.length; i++) {
+    try {
+      if (typeof tdIsPluginEnabled === 'function' && tdIsPluginEnabled(ids[i])) return true;
+      if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function'
+          && window.globalIsPluginEnabled(ids[i])) return true;
+    } catch (_) { /* try the next id / reader */ }
+  }
+  return false;
+}
+/**
+ * Notice keys the deploy bar should state, in display order: 'overnight' then
+ * 'pet'. Empty without the Gear Manager, and empty for the facts the trip does
+ * not have. `opts.gearOn` overrides the plugin probe (tests / previews).
+ */
+globalThis.tdStickyNextNotices = function tdStickyNextNotices(state, opts) {
+  var out = [];
+  if (!state) return out;
+  var gearOn = (opts && typeof opts.gearOn === 'boolean') ? opts.gearOn : _tdStickyGearManagerOn();
+  if (!gearOn) return out;
+  var overnight = state.durationSource === 'overnight' || state.tripType === 'overnight'
+    || state.duration === 'overnight';
+  if (overnight) out.push('overnight');
+  if (_tdStickyPetComing(state)) out.push('pet');
+  return out;
+};
+
 globalThis.tdInlineHostHidden = function tdInlineHostHidden(canvasEl, id) {
   var host = canvasEl.querySelector(id);
   if (!host) return true;

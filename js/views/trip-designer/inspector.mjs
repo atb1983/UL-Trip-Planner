@@ -451,7 +451,27 @@ globalThis.tdRefreshCompletion = function tdRefreshCompletion(canvasEl, state) {
         };
         var weatherSvg = '<svg class="td-sticky-next-ico ul-ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17.5 19H9a5 5 0 1 1 1.1-9.9A7 7 0 0 1 23 12.5 5.5 5.5 0 0 1 17.5 19z"></path></svg>';
         var cacheSvg = '<svg class="td-sticky-next-ico ul-ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 21h14"></path></svg>';
+        // Detected trip facts the Gear Manager will act on (user request): an
+        // overnight plan adds sleep/shelter gear, a pet companion adds their
+        // kit. Stated only when the Gear Manager is on — with it off there is
+        // no pack to promise. The decisions live in tdStickyNextNotices.
+        var gearNotices = [];
+        try {
+          if (typeof tdStickyNextNotices === 'function') gearNotices = tdStickyNextNotices(state) || [];
+        } catch (_) { gearNotices = []; }
+        var tentSvg = '<svg class="td-sticky-next-ico ul-ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4.5 2.5 20h19L12 4.5z"></path><path d="M12 12.5 8.5 20h7L12 12.5z"></path></svg>';
+        var pawSvg = '<svg class="td-sticky-next-ico ul-ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="7" cy="9" rx="2" ry="2.6"></ellipse><ellipse cx="12" cy="7" rx="2" ry="2.8"></ellipse><ellipse cx="17" cy="9" rx="2" ry="2.6"></ellipse><path d="M12 12.5c3 0 5 1.9 5 4 0 1.7-1.4 2.8-3.2 2.8-1 0-1.3-.4-1.8-.4s-.8.4-1.8.4C8.4 19.3 7 18.2 7 16.5c0-2.1 2-4 5-4Z"></path></svg>';
         var html = '<span class="td-sticky-next-line">' + weatherSvg + '<span class="td-sticky-next-text">' + esc(nextBase) + '</span></span>';
+        if (gearNotices.indexOf('overnight') !== -1) {
+          html += '<span class="td-sticky-next-line">' + tentSvg + '<span class="td-sticky-next-text">'
+            + esc(tdResolveBadgeText('designer.sticky.overnight', 'Overnight trip \u2014 sleep & shelter gear will be added.'))
+            + '</span></span>';
+        }
+        if (gearNotices.indexOf('pet') !== -1) {
+          html += '<span class="td-sticky-next-line">' + pawSvg + '<span class="td-sticky-next-text">'
+            + esc(tdResolveBadgeText('designer.sticky.pet', 'Pet companion aboard \u2014 their gear will be added too.'))
+            + '</span></span>';
+        }
         if (cacheHint) {
           html += '<span class="td-sticky-next-line td-sticky-next-line--cache">' + cacheSvg + '<span class="td-sticky-next-text">' + esc(cacheHint) + '</span></span>';
         }
