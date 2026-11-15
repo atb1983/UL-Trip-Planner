@@ -2947,6 +2947,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.rules.basis': 'Basis',
     'widget.gearpack.rules.basisValue': 'Trip Dialer Real Feel',
     'widget.gearpack.rules.basisWhy': 'Trip Dialer Real Feel adjusts the air reading for sun, wind, ground, and trend.',
+    'widget.gearpack.rules.tripWindow': 'Trip window',
+    'widget.gearpack.rules.tripWindowWhy': 'Weather and gear recommendations are based on this trip window.',
     // Shared pack-summary footer actions (GearPackRender builder — checklist,
     // gear weight and the Active Trip summary all render this one footer).
     // EXPORT PDF replaced the Copy Checklist control on user request: one
@@ -13892,6 +13894,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.rules.basis': 'Base',
     'widget.gearpack.rules.basisValue': 'Trip Dialer Real Feel',
     'widget.gearpack.rules.basisWhy': 'Trip Dialer Real Feel ajusta la lectura del aire según sol, viento, suelo y tendencia.',
+    'widget.gearpack.rules.tripWindow': 'Ventana del viaje',
+    'widget.gearpack.rules.tripWindowWhy': 'Las recomendaciones de clima y equipo se basan en esta ventana del viaje.',
     'widget.gearpack.exportPdf': 'Exportar PDF',
     'widget.gearpack.exportPdfAria': 'Exportar esta lista de equipo a PDF',
     'widget.gearpack.closeDetails': 'Cerrar detalles',
