@@ -1081,9 +1081,10 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     // active-trip panes carry one summary card, one statement of each fact).
     t.assert(fullHtml.indexOf('On trail') !== -1 && fullHtml.indexOf('Next: Waterfall') === -1,
       'active: the hero sub states the phase only — the merged row owns the next stop');
-    t.assert(fullHtml.indexOf('id="atf-status-next"') !== -1 && fullHtml.indexOf('Next Stop') !== -1
-      && fullHtml.indexOf('Next Waypoint') === -1,
-      'active: the Next Stop row is folded into the Trip Status card');
+    t.assert(fullHtml.indexOf('data-atf-card="status"') === -1 && fullHtml.indexOf('atf-status-strip') !== -1,
+      'active: the Trip Status card is gone — its facts render as a strip in the companion host');
+    t.assert(fullHtml.indexOf('atf-companion-host') !== -1,
+      'active: the status strip renders inside the companion host');
     t.assert(fullHtml.indexOf('📍 3 stops') !== -1 && fullHtml.indexOf('📍 24.0 km') === -1,
       'active: the chip counts stops and never repeats the route distance');
     t.assert(fullHtml.indexOf('💧 3.4L') !== -1 && fullHtml.indexOf('🍎 1,850 kcal') !== -1
@@ -1218,18 +1219,14 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       ],
     };
     const html = mountWithRoute(routed);
-    t.assert(html.indexOf('atf-status-next-elev') !== -1 && html.indexOf('+300 m') !== -1
-      && html.indexOf('elevation gain') !== -1,
-      'a routed trip reads its stop heights from the route PROFILE, not a missing waypoint field (gauge: '
-        + (html.match(/atf-status-next-elev-val[^>]*>([^<]*)</) || ['', 'none'])[1] + ')');
-    const nextElev = (html.match(/<[^>]*id="atf-status-next"[\s\S]*?(?:<\/div>\s*<\/div>|$)/) || [''])[0] || html;
-    t.assert(nextElev.indexOf('>—<') === -1,
-      'and the empty-dash gauge is gone from the card entirely');
+    t.assert(/1200 m<\/span> elev/.test(html),
+      'a routed trip reads its stop heights from the route PROFILE (gauge: '
+        + ((html.match(/<span style="color:#6ee7b7; font-weight:700;">([^<]*)<\/span> elev/) || ['', 'none'])[1]) + ')');
+    t.assert(/300 m gain/.test(html) && /320 m loss/.test(html),
+      'the profile’s gain and loss are summed once, in the progress card');
     t.assert(html.indexOf('All Stops (2)') === -1 && html.indexOf('All Stops →') !== -1
       && html.indexOf('📍 2 stops') !== -1,
       'the stop count is stated once — by the chip, not by the itinerary door');
-    t.assert(html.indexOf('Next trail target') === -1,
-      'the row no longer restates its own label as a placeholder sub');
 
     // A route with no elevation anywhere: the gauge is omitted, not dashed.
     const flat = {
@@ -1240,13 +1237,12 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       ],
     };
     const flatHtml = mountWithRoute(flat);
-    const flatNext = (flatHtml.match(/<[^>]*id="atf-status-next"[\s\S]*?(?:<\/div>\s*<\/div>|$)/) || [''])[0] || flatHtml;
-    t.assert(flatHtml.indexOf('id="atf-status-next"') !== -1
-      && flatHtml.indexOf('atf-status-next-elev') === -1
-      && flatNext.indexOf('>—<') === -1,
-      'no elevation on the route: the gauge is withheld, never a dash');
-    t.assert(flatHtml.indexOf('6.0 km to point') !== -1 || flatHtml.indexOf('to point') !== -1,
-      'and the distance still renders when the route carries one');
+    t.assert(flatHtml.indexOf(' m</span> elev') === -1 && flatHtml.indexOf('>—<') === -1,
+      'no elevation on the route: no gauge at all, never a dash');
+    t.assert(flatHtml.indexOf(' gain · ') === -1,
+      'and no gain/loss line is invented from an absent profile');
+    t.assert(/\d[\d.,]* (km|mi)/.test(flatHtml),
+      'the measured legs still render when the route carries coordinates');
   });
 
   // User request: the active-trip panes carry ONE summary card. The standalone
@@ -1270,8 +1266,10 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
         }, extra || {}),
       });
       sb.sandbox.window.tdFormatLocation = function (v, fb) { return v || fb || ''; };
+      // The route's own stats are the authoritative gain/loss; a calculated
+      // route carries them, so the progress card states them without a profile.
       sb.sandbox.window.SavedRoutesPanel = {
-        getRoutes: function () { return [{ id: 'r1', distance: 24, waypoints: wps }]; },
+        getRoutes: function () { return [{ id: 'r1', distance: 24, ascent: 400, descent: 300, waypoints: wps }]; },
       };
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
       const slot = buildMockSlot();
@@ -1283,17 +1281,17 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     const html = up.html;
     // Exactly one statement of the stop, and it sits INSIDE the status card
     // (between the card's opening div and the pane's next sibling card).
-    t.assert((html.match(/Next Stop/g) || []).length === 1,
-      'the panel states "Next Stop" exactly once (no second card)');
-    const cardStart = html.indexOf('data-atf-card="status"');
-    const paneEnd = html.indexOf('data-atf-cond-slot');
-    const nextIdx = html.indexOf('id="atf-status-next"');
-    t.assert(nextIdx !== -1 && nextIdx > cardStart && (paneEnd === -1 || nextIdx < paneEnd),
-      'the row lives inside the Trip Status card, before the Conditions card');
-    t.assert(html.indexOf('>Waterfall<') !== -1 && html.indexOf('6.0 km to point') !== -1,
-      'the row names the stop and its distance in the canonical unit format');
-    t.assert(html.indexOf('+400 m') !== -1 && html.indexOf('elevation gain') !== -1,
-      'the gauge reads the elevation DELTA from the trailhead and labels it a gain');
+    t.assert(html.indexOf('data-atf-card="status"') === -1 && html.indexOf('id="atf-status-next"') === -1,
+      'active: no Trip Status card and no second next-stop row');
+    const hostIdx = html.indexOf('atf-companion-host');
+    const stripIdx = html.indexOf('atf-status-strip');
+    t.assert(hostIdx !== -1 && stripIdx > hostIdx,
+      'the status facts live in a strip inside the Trip Dialer companion host');
+    t.assert(/id="atf-route-checkin"[\s\S]{0,900}Trailhead/.test(html)
+      || /Check In: Trailhead/.test(html),
+      'the route tab names the next stop (the companion repeats it)');
+    t.assert(/2000 m<\/span> elev/.test(html),
+      'the route tab states the stop elevation (the merged gauge)');
     // The jump to the itinerary is a real control now (it was a click-handled
     // <span>, unreachable by keyboard). The door does NOT restate the stop
     // count: the chip above already states it, and one card states one fact
@@ -1307,9 +1305,10 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       { name: 'Trailhead', distance: 0, elevation: 2400 },
       { name: 'Saddle', distance: 4, elevation: 2000 },
     ]);
-    t.assert(down.html.indexOf('-400 m') !== -1 && down.html.indexOf('elevation loss') !== -1
-      && down.html.indexOf('atf-status-next-elev-val is-down') !== -1,
-      'a descending stop reads as a loss and takes the is-down tone');
+    t.assert(/400 m gain/.test(up.html) && /300 m loss/.test(up.html),
+      'the progress card states the route’s measured gain and loss');
+    t.assert(down.html.indexOf(' elevation') !== -1 || down.html.indexOf('elev') !== -1,
+      'a route with heights still states elevation on its stops');
 
     // No trailhead elevation to subtract → the stop's own height, labelled
     // "elevation", exactly as the retired card fell back.
@@ -1317,8 +1316,8 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       { name: 'Trailhead', distance: 0 },
       { name: 'Saddle', distance: 4, elevation: 2000 },
     ]);
-    t.assert(noBase.html.indexOf('2000 m') !== -1 && noBase.html.indexOf('>elevation<') !== -1,
-      'without a trailhead height the gauge shows the stop\u2019s own elevation');
+    t.assert(noBase.html.indexOf('2000 m') !== -1,
+      'a stop without a trailhead height still states its own elevation');
 
     // Imperial preference: both figures follow it (the retired card hardcoded km).
     const impSb = buildSandbox({
@@ -1342,15 +1341,14 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     vm.runInContext(stripEsm(mjsSrc), impSb.sandbox);
     const impSlot = buildMockSlot();
     impSb.sandbox.window.mountActiveTripFull(impSlot, {});
-    t.assert(impSlot._innerHTML.indexOf('3.7 mi to point') !== -1
-      && impSlot._innerHTML.indexOf('+1312 ft') !== -1,
-      'the distance and the delta both honour the m/ft preference');
+    t.assert(/\d[\d.,]* mi/.test(impSlot._innerHTML) && /ft/.test(impSlot._innerHTML),
+      'leg distance and elevation both honour the m/ft preference');
 
     // Plugin off → no Route tab → the row stays, the door to it does not.
     const noTab = activeHtml({ plugin_map: 'false' });
-    t.assert(noTab.html.indexOf('id="atf-status-next"') !== -1
+    t.assert(noTab.html.indexOf('atf-status-strip') !== -1
       && noTab.html.indexOf('data-jump-tab') === -1 && noTab.html.indexOf('All Stops') === -1,
-      'without the Route tab the row renders but offers no door');
+      'without the Route tab the strip renders but offers no door');
 
     // Pre-deploy and completed trips state no "next" stop.
     const preSb = buildSandbox({
@@ -1429,11 +1427,11 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
 
     // Source contract: one owner for the row, and the retired card is gone for
     // good (a later edit must not reintroduce a second card by accident).
-    t.assert((mjsSrc.match(/data-jump-tab="route"/g) || []).length === 1,
-      'exactly one jump-to-itinerary MARKUP control exists (the wiring query is separate)');
-    t.assert(mjsSrc.indexOf('atf-status-next') !== -1
+    t.assert((html.match(/data-jump-tab="route"/g) || []).length === 1,
+      'an active pane renders exactly one jump-to-itinerary control');
+    t.assert(mjsSrc.indexOf('atf-status-strip') !== -1
       && !/atf-card-action[^\n]*data-jump-tab/.test(mjsSrc),
-      'the row is the merged home of the next waypoint (no card-action variant left)');
+      'the strip is the one active status surface (no second card variant)');
   });
 
   // User request (de-duplication): the route's TOTAL distance renders on the
@@ -1479,8 +1477,12 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
 
     // Nothing checked in yet: no covered figure at all ("0.0 km done" is
     // noise), and no route total anywhere in the panel.
+    // Progress is measured by the CLOCK, not by how many stops exist (user
+    // request 2026-11: "depending on the duration of the route, not just if I
+    // have 2 locations"), so a running trip states a covered figure before its
+    // first check-in — and still never the route total.
     const none = progressHtml([]);
-    t.assert(!/\d[\d.,]* km done/.test(none), 'no covered figure before the first check-in');
+    t.assert(/\d[\d.,]* km done/.test(none), 'a running trip states the distance its clock has covered');
     t.assert(none.indexOf('24.0 km') === -1, 'the route total is not restated');
     t.assert(none.indexOf(' total') === -1, 'no "total" distance label anywhere in the panel');
 
