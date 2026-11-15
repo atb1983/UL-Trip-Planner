@@ -901,6 +901,8 @@ function _injectActiveTripStyles() {
     '.atf-wp-flag { display:inline-flex; align-items:center; gap:4px; font-size:9px; font-weight:800; letter-spacing:0.02em; padding:1px 6px; border-radius:99px; border:1px solid transparent; white-space:nowrap; }' +
     '.atf-wp-flag--camp { color:#fcd34d; background:rgba(245,158,11,0.12); border-color:rgba(245,158,11,0.32); }' +
     '.atf-wp-flag--resupply { color:#7dd3fc; background:rgba(56,189,248,0.12); border-color:rgba(56,189,248,0.32); }' +
+    '.atf-wp-flag--water { color:#5eead4; background:rgba(20,184,166,0.12); border-color:rgba(20,184,166,0.32); }' +
+    '.atf-wp-flag--viewpoint { color:#c4b5fd; background:rgba(167,139,250,0.12); border-color:rgba(167,139,250,0.32); }' +
     '.atf-wp-flags { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }' +
     // ── Route tab primitives ────────────────────────────────────────────
     // This pane used to spell every shape out in inline styles, so nothing
@@ -1451,10 +1453,10 @@ function _atfWindowProgress(draft, state) {
 }
 
 // "Sep 1, 18:00" (year only when it differs from the current one).
-// ── Flagged waypoints (camp / resupply) ───────────────────────────────────
+// ── Flagged waypoints (camp / resupply / water / viewpoint) ───────────────────────────────────
 // A camp or a resupply stop is not just another pin: it is where the plan
-// changes (sleep, water, food). ONE classifier answers for every surface that
-// draws a stop — the timeline, the next-stop card and the check-in action — so
+// changes (sleep, water, food); a water source or a viewpoint is where the walk
+// pays off. ONE classifier answers for every surface that draws a stop — the timeline, the next-stop card and the check-in action — so
 // a stop cannot wear a ⛺ in one place and nothing in another.
 //
 // A flag comes from one of three places, all read the same way:
@@ -1498,6 +1500,23 @@ function _atfWaypointFlags(wp, opts) {
       key: 'camp', icon: '\u26FA',
       label: campLabel,
       cls: 'atf-wp-flag--camp'
+    });
+  }
+  var isWater = hasKind('water') || hasKind('water source') || hasKind('spring')
+    || hasKind('stream') || hasKind('waterfall') || hasKind('lake');
+  if (isWater) {
+    flags.push({
+      key: 'water', icon: '\uD83D\uDCA7',
+      label: _t('widget.activeTrip.route.water', 'Water source'),
+      cls: 'atf-wp-flag--water'
+    });
+  }
+  var isViewpoint = hasKind('viewpoint') || hasKind('vista') || hasKind('lookout');
+  if (isViewpoint) {
+    flags.push({
+      key: 'viewpoint', icon: '\uD83D\uDC40',
+      label: _t('widget.activeTrip.route.viewpoint', 'Viewpoint'),
+      cls: 'atf-wp-flag--viewpoint'
     });
   }
   return flags;

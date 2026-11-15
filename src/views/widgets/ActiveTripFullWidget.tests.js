@@ -1535,6 +1535,8 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
           { name: 'Base camp', distance: 0, type: 'camp', elevation: 2000 },
           { name: 'Village', distance: 6, elevation: 2100 },
           { name: 'Ridge', distance: 12, elevation: 2400 },
+          { name: 'Spring', distance: 18, pointType: 'water', elevation: 2200 },
+          { name: 'Mirador', distance: 20, type: 'viewpoint', elevation: 2500 },
         ] }];
       },
     };
@@ -1569,6 +1571,19 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'the next-stop card flags the camp it is taking you to');
     t.assert(nextCard.indexOf('atf-wp-flag--resupply') === -1,
       'and does not borrow the resupply flag from another stop');
+    // Same classifier, two more kinds (user request): a water source and a
+    // viewpoint wear the same chip shape as camp / resupply, from the same
+    // type fields the map picker and discovery write.
+    t.assert(timeline.indexOf('atf-wp-flag--water') !== -1 && timeline.indexOf(' Water source</span>') !== -1,
+      'a water-source stop carries the water chip');
+    t.assert(timeline.indexOf('atf-wp-flag--viewpoint') !== -1 && timeline.indexOf(' Viewpoint</span>') !== -1,
+      'a viewpoint stop carries the viewpoint chip');
+    t.assert((timeline.match(/atf-wp-flag--water/g) || []).length === 1
+      && (timeline.match(/atf-wp-flag--viewpoint/g) || []).length === 1,
+      'one chip each — the kinds do not bleed onto other stops');
+    t.assert(nextCard.indexOf('atf-wp-flag--water') === -1
+      && nextCard.indexOf('atf-wp-flag--viewpoint') === -1,
+      'the next-stop card only flags the stop it actually names');
 
     // One classifier: the flags resolve through the dict (a Spanish card must
     // not read "Camp") and the identity fields survive the route projection.
