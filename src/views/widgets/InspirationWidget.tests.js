@@ -188,11 +188,12 @@ async function runTests() {
     t.assert(!slot._innerHTML.includes('background-image:url'), 'random fallback image is not painted');
   });
 
-  await tester.group('empty generator result renders a localized source explanation', (t) => {
+  await tester.group('empty generator result falls back to a usable inspiration card', (t) => {
     const { sandbox, callbacks } = buildSandbox();
     sandbox.window.i18nDict = {
       'dashboard.widget.inspiration.error': { en: 'Could not load inspiration right now.', es: 'No se pudo cargar la inspiración en este momento.' },
       'dashboard.widget.inspiration.retry': { en: 'Try again', es: 'Reintentar' },
+      'dashboard.widget.inspiration.badge.default': { en: 'Inspiration', es: 'Inspiración' },
       'dashboard.widget.inspiration.reason.discovery-empty': { en: 'Discovery is enabled, but no landmarks are saved yet.', es: 'Discovery está activado, pero aún no hay lugares guardados.' },
       'dashboard.widget.inspiration.reason.unknown': { en: 'Check your connection and try again.', es: 'Comprueba tu conexión e inténtalo de nuevo.' },
     };
@@ -201,11 +202,9 @@ async function runTests() {
     sandbox.window.mountInspirationWidget(slot);
     callbacks[0](null, 'discovery-empty');
 
-    t.assert(slot._innerHTML.includes('No se pudo cargar la inspiración en este momento.'),
-      'empty result uses the localized error heading');
-    t.assert(slot._innerHTML.includes('Discovery está activado, pero aún no hay lugares guardados.'),
-      'empty result explains the enabled source in Spanish');
-    t.assert(slot._innerHTML.includes('Reintentar'), 'retry action is localized');
+    t.assert(!slot._innerHTML.includes('class="insp-error"') && !slot._innerHTML.includes("class='insp-error'"), 'empty generator result does not render the error state when fallback content is available');
+    t.assert(slot._innerHTML.includes('insp-hero') || slot._innerHTML.includes('featured insp-widget'), 'fallback inspiration content is rendered');
+    t.assert(slot._innerHTML.includes('insp-widget-cta'), 'fallback card remains actionable');
     t.assert(!slot._innerHTML.includes('Preparing your next idea'), 'loading state is replaced immediately');
   });
 

@@ -876,6 +876,38 @@
           slotEl.__inspLoadTimeout = null;
         }
         if (!choice) {
+          // If the generator can't produce a contextual idea (e.g. no home/base),
+          // still show a usable inspiration card from saved places/routes or a
+          // curated fallback instead of a hard error.
+          var fallback = null;
+          try { fallback = getFeatured(); } catch (_) { fallback = null; }
+          if (!fallback) {
+            try {
+              var c = CURATED[Math.floor(Math.random() * CURATED.length)] || null;
+              if (c) {
+                fallback = {
+                  tag: '✨ ' + _t('dashboard.widget.inspiration.badge.default', 'Inspiration'),
+                  title: c.name,
+                  sub: c.desc || (c.region ? ('Explore ' + c.name + ' in ' + c.region + '.') : ('Discover ' + c.name + '.')),
+                  location: c.region || c.name || '',
+                  ctaHref: '#',
+                  image: '',
+                  emoji: c.emoji || '🏔️'
+                };
+              }
+            } catch (_) { fallback = null; }
+          }
+          if (fallback) {
+            // Render explicit fallback data without re-invoking the generator.
+            var _savedGen = window.globalGenerateInspiration;
+            try {
+              window.globalGenerateInspiration = null;
+              mountInspirationWidget(slotEl, { force: true, data: fallback });
+            } finally {
+              window.globalGenerateInspiration = _savedGen;
+            }
+            return;
+          }
           slotEl.__inspPending = false;
           slotEl.__inspRendered = false;
           if (typeof window !== 'undefined') window.__tdInspirationErrorReason = reason || 'unknown';
