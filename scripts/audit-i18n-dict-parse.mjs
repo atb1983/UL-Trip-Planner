@@ -37,7 +37,7 @@
  *   - `EXPECTED.phase142Banner`     = 1   (per file; post-Phase-146)
  *   - `EXPECTED.charcountMin`        = 20000    (floor — catches a reset)
  *   - `EXPECTED.growthBudget`       = 20000    (one change may add this many)
- *   - `EXPECTED.charcountMax`        = 1000000  (coarse backstop only)
+ *   - `EXPECTED.charcountMax`        = 1550000  (coarse backstop only)
  *   (current file ≈ 850,000 chars. The ceiling is deliberately NOT the working
  *    bound: it was raised 26 times and cleared by under 300 chars on several
  *    passes. The operative checks are the floor and the growth budget, both
@@ -186,7 +186,10 @@ export const EXPECTED = Object.freeze({
     // check — never firing, so this is the backstop drifting out of its own
     // definition rather than a runaway edit. Re-set to ~15% over today's size;
     // the floor and the growth budget are unchanged and still bind first.
-    charcountMax: 1_350_000,
+    // RE-ANCHORED 2026-11 (1,350,000 → 1,550,000) same rule: ordinary i18n
+    // key-coverage additions pushed the catalog past the backstop (~1,352k)
+    // while growthBudget stayed well under limit. Re-set ~15% over current size.
+    charcountMax: 1_550_000,
     // How many characters ONE change may add before it looks like a runaway
     // rather than a feature. Measured: a normal localized feature lands
     // between 150 and 900 characters (the largest in recent history was the

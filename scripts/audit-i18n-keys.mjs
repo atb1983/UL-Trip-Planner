@@ -116,8 +116,10 @@ function scanFile(file, refs) {
       addRef(refs, m[2].trim(), file.rel, i + 1, 'call');
     }
   }
-  // Common local helpers in app code: _t('key', ...), t('key', 'fallback').
-  const helperRe = /\b(?:_t|gt|i18n\.t|this\.t)\s*\(\s*(["'])([A-Za-z0-9_.-]+(?:\.[A-Za-z0-9_.-]+)+)\1/g;
+  // Common local helpers in app code: _t('key', ...), t('key', 'fallback'),
+  // and component-scoped helpers like _atT/_atBriefingT/_atSosT that take
+  // (dottedKey, fallback[, vars]). Require a dotted key to avoid noise.
+  const helperRe = /\b(?:_t|gt|i18n\.t|this\.t|[A-Za-z_]\w*T)\s*\(\s*(["'])([A-Za-z0-9_.-]+(?:\.[A-Za-z0-9_.-]+)+)\1/g;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     let m;
