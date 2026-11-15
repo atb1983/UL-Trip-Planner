@@ -679,25 +679,46 @@
     // Full-density and triage cards keep the plain reading layout: the full card
     // already IS the item (nothing to jump to), and the triage answer is the end
     // of the flow.
+    var recId = _esc(rec.id || '');
     var emojiHtml = '<span class="tvh-emoji" aria-hidden="true">' + emoji + '</span>';
     var bodyInner = '<div class="tvh-title">' + _esc(title) + '</div>' + summaryHtml + itemsHtml + stepsHtml;
     var contentHtml = emojiHtml + '<div class="tvh-body">' + bodyInner + actionHtml + '</div>';
     if (compact && !triage) {
       var openLabel = _t('travelHelper.card.openItem', 'Open “{title}” in the full list').replace('{title}', title);
-      contentHtml = '<button type="button" class="tvh-digest-main" data-tvh-digest-open="' + _esc(rec.id || '') + '"' +
+      contentHtml = '<button type="button" class="tvh-digest-main" data-tvh-digest-open="' + recId + '"' +
           ' aria-label="' + _esc(openLabel) + '">' +
           emojiHtml + '<div class="tvh-body">' + bodyInner + '</div>' +
         '</button>' +
         actionHtml;
+    } else if (!compact && !triage) {
+      var expanded = _isTvhCardExpanded(rec.id || '');
+      var toggleLabel = expanded
+        ? _t('travelHelper.card.collapse', 'Collapse details')
+        : _t('travelHelper.card.expand', 'Expand details');
+      var toggleLabelFull = toggleLabel + ' — ' + title;
+      var headHtml = '<div class="tvh-head-row">' +
+        '<button type="button" class="tvh-card-toggle" data-tvh-card-toggle="' + recId + '"' +
+          ' aria-expanded="' + (expanded ? 'true' : 'false') + '"' +
+          ' aria-label="' + _esc(toggleLabelFull) + '"' +
+          ' title="' + _esc(toggleLabel) + '">' +
+          '<span class="tvh-card-toggle-ico" aria-hidden="true">' + (expanded ? '▾' : '▸') + '</span>' +
+          '<span class="tvh-title">' + _esc(title) + '</span>' +
+        '</button>' +
+      '</div>';
+      var detailsHtml = '<div class="tvh-collapsible-body"' + (expanded ? '' : ' hidden') + '>' +
+        summaryHtml + itemsHtml + stepsHtml + actionHtml +
+      '</div>';
+      contentHtml = emojiHtml + '<div class="tvh-body">' + headHtml + detailsHtml + '</div>';
     }
     return '<div class="tvh-card' + (compact ? ' tvh-card--digest' : '') +
       (triage ? ' tvh-card--triage' : '') +
+      ((!compact && !triage && !_isTvhCardExpanded(rec.id || '')) ? ' tvh-card--collapsed' : '') +
       (catHidden ? ' tvh-hidden' : '') +
       (textHidden ? ' tvh-text-hidden' : '') +
       (issueHidden ? ' ' + _ISSUE_HIDDEN_CLASS : '') +
       (urgentHidden ? ' ' + _URGENT_HIDDEN_CLASS : '') +
       (activityHidden ? ' ' + _ACTIVITY_HIDDEN_CLASS : '') + '"' +
-      ' data-tvh-id="' + _esc(rec.id || '') + '"' +
+      ' data-tvh-id="' + recId + '"' +
       ' data-tvh-group="' + _esc(group || 'tips') + '"' +
       ' data-category="' + _esc(cardCat) + '"' +
       ' data-tvh-tags="' + _esc((rec.tags || []).join(' ')) + '"' +
@@ -1130,6 +1151,48 @@
   // step is about the read in front of you, and a `td_*` key would need an
   // owner, a shape and a migration plan to claim anything stronger.
   var _stepDone = {};
+
+  // Full-density advice cards: collapsed by default, with persisted per-card
+  // expansion so a reader can reopen details they care about. Stored as a map
+  // of record id -> true for expanded cards only.
+  var TVH_CARD_EXPANDED_KEY = 'td_tvh_cards_expanded';
+  var _tvhCardExpanded = null;
+
+  function _loadTvhCardExpanded() {
+    if (_tvhCardExpanded) return _tvhCardExpanded;
+    _tvhCardExpanded = {};
+    try {
+      var raw = null;
+      if (typeof window !== 'undefined' && window.TripDialedStorage && typeof window.TripDialedStorage.get === 'function') {
+        raw = window.TripDialedStorage.get(TVH_CARD_EXPANDED_KEY, null);
+      } else if (typeof localStorage !== 'undefined') {
+        raw = localStorage.getItem(TVH_CARD_EXPANDED_KEY);
+      }
+      if (typeof raw === 'string') raw = JSON.parse(raw);
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) _tvhCardExpanded = raw;
+    } catch (_) { _tvhCardExpanded = {}; }
+    return _tvhCardExpanded;
+  }
+
+  function _isTvhCardExpanded(id) {
+    if (!id) return false;
+    return _loadTvhCardExpanded()[String(id)] === true;
+  }
+
+  function _setTvhCardExpanded(id, expanded) {
+    if (!id) return;
+    var map = _loadTvhCardExpanded();
+    var key = String(id);
+    if (expanded) map[key] = true;
+    else delete map[key];
+    try {
+      if (typeof window !== 'undefined' && window.TripDialedStorage && typeof window.TripDialedStorage.set === 'function') {
+        window.TripDialedStorage.set(TVH_CARD_EXPANDED_KEY, map);
+      } else if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(TVH_CARD_EXPANDED_KEY, JSON.stringify(map));
+      }
+    } catch (_) { /* best-effort */ }
+  }
   // The records the LAST render drew ({ ctx, tips, emergency, available }).
   // Module state rather than a DOM read: the digest's repaint needs the
   // records, not the markup, and re-reading the catalogue at filter time could
@@ -2743,6 +2806,35 @@
     return true;
   }
 
+  /** Toggle a full-density advice card's details in place and persist choice. */
+  function _toggleCardCollapse(el) {
+    var id = _attr(el, 'data-tvh-card-toggle');
+    if (id === null || id === '') return false;
+    var card = _closestByClass(el, 'tvh-card');
+    if (!card) return false;
+    var body = (typeof card.querySelector === 'function') ? card.querySelector('.tvh-collapsible-body') : null;
+    var nowExpanded = !_isTvhCardExpanded(id);
+    _setTvhCardExpanded(id, nowExpanded);
+    _toggleClass(card, 'tvh-card--collapsed', !nowExpanded);
+    if (body) body.hidden = !nowExpanded;
+    if (typeof el.setAttribute === 'function') {
+      var title = '';
+      try {
+        var rec = _cardById(id);
+        title = rec ? _str(rec.title) : '';
+      } catch (_) { title = ''; }
+      var label = nowExpanded
+        ? _t('travelHelper.card.collapse', 'Collapse details')
+        : _t('travelHelper.card.expand', 'Expand details');
+      el.setAttribute('aria-expanded', nowExpanded ? 'true' : 'false');
+      el.setAttribute('aria-label', (label + (title ? ' — ' + title : '')));
+      el.setAttribute('title', label);
+      var ico = (typeof el.querySelector === 'function') ? el.querySelector('.tvh-card-toggle-ico') : null;
+      if (ico) ico.textContent = nowExpanded ? '▾' : '▸';
+    }
+    return true;
+  }
+
   /** Copy a card's steps to the clipboard, with the app's toast for both
    *  outcomes. The async API is preferred; the textarea path covers an insecure
    *  origin, where `navigator.clipboard` is absent. */
@@ -3255,6 +3347,10 @@
       if (_attr(el, 'data-tvh-actions-menu') !== null
           && String(el.className == null ? '' : el.className).indexOf('tvh-actions-btn') >= 0) {
         _toggleCardMenu(el);
+        return;
+      }
+      if (_attr(el, 'data-tvh-card-toggle') !== null) {
+        _toggleCardCollapse(el);
         return;
       }
       if (_attr(el, 'data-tvh-copy') !== null) {
