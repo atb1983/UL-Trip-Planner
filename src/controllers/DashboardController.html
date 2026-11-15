@@ -1659,23 +1659,27 @@ function globalRefreshDashboardExtras() {
   // 1. Lifetime Metrics — comprehensive breakdown (delegated to shared computeLifetimeStats)
   const logs = journalRepo.getAll();
   const s = computeLifetimeStats(logs);
-  const streakText = s.recentTrips > 0 ? ` • ${s.recentTrips} this month 🔥` : '';
+  const _dt = function(k, fb, vars){ try { if (typeof window !== 'undefined' && window.globalT) { var v = window.globalT(k, fb); if (vars) { Object.keys(vars).forEach(function(kk){ v = String(v).replace(new RegExp('\\{'+kk+'\\}','g'), String(vars[kk])); }); } return v; } } catch(_){} if (vars && fb) { Object.keys(vars).forEach(function(kk){ fb = String(fb).replace(new RegExp('\\{'+kk+'\\}','g'), String(vars[kk])); }); } return fb; };
+  const streakText = s.recentTrips > 0 ? (' • ' + _dt('dashboard.stats.thisMonth', '{n} this month 🔥', { n: s.recentTrips })) : '';
 
   // textContent, not innerHTML: the label is numeric today, but this is a
   // DOM node a future value could put user text in — keep the write safe.
-  statsLabel.textContent = `${s.totalKm.toFixed(0)}km • ${s.totalMissions} trips${streakText}`;
+  const _tripsLabel = _dt(s.totalMissions === 1 ? 'dashboard.stats.tripSingular' : 'dashboard.stats.tripPlural', s.totalMissions === 1 ? '{n} trip' : '{n} trips', { n: s.totalMissions });
+  statsLabel.textContent = `${s.totalKm.toFixed(0)}km • ${_tripsLabel}${streakText}`;
 
   const statsTooltip = document.getElementById('mgmt-stats-tooltip');
   const statsTooltipInner = document.getElementById('mgmt-stats-tooltip-inner');
   const tooltipTarget = statsTooltipInner || statsTooltip;
   if (tooltipTarget) {
+    const _esc = window.escapeHtml || (function (v) { return String(v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); });
     if (s.totalMissions === 0) {
-      tooltipTarget.innerHTML = `<div style="text-align:center; padding: 8px 0; color: var(--db-text-muted); font-size: 12px;">📊 No trips logged yet.<br>Complete your first adventure to start building lifetime stats!</div>`;
+      const _noTripsTitle = _dt('dashboard.stats.noTripsTitle', '📊 No trips logged yet.');
+      const _noTripsBody = _dt('dashboard.stats.noTripsBody', 'Complete your first adventure to start building lifetime stats!');
+      tooltipTarget.innerHTML = `<div style="text-align:center; padding: 8px 0; color: var(--db-text-muted); font-size: 12px;">${_esc(_noTripsTitle)}<br>${_esc(_noTripsBody)}</div>`;
     } else {
       // Helper for stat rows. label/value are escaped at the boundary:
       // activity names and location names are user data (user-typed trip
       // title/location) that used to flow raw into innerHTML.
-      const _esc = window.escapeHtml || (function (v) { return String(v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); });
       const statRow = (label, value, icon) => `<div style="display:flex; justify-content:space-between; align-items:center; padding:3px 0; font-size:11px;"><span style="color:var(--db-text-secondary);">${icon || ''} ${_esc(label)}</span><b style="color:var(--db-text);">${_esc(value)}</b></div>`;
       const sectionHeader = (title) => `<div style="font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:1px; color:var(--db-accent); margin:10px 0 4px 0; padding-bottom:3px; border-bottom:1px solid rgba(255,255,255,0.08);">${_esc(title)}</div>`;
 
