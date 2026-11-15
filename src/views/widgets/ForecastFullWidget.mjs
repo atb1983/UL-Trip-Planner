@@ -1264,15 +1264,24 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       return '<svg ' + common + '><circle cx="12" cy="12" r="8"></circle></svg>';
     }
 
+    var providerName = _t('panel.weather.source.live', 'OpenWeatherMap');
+    try {
+      var src = (typeof window !== 'undefined' && typeof window.getWeatherSource === 'function') ? window.getWeatherSource() : 'live';
+      if (src === 'weathernext') providerName = _t('panel.weather.source.weathernext', 'WeatherNext (Google)');
+    } catch (_) {}
+
     var detailsHtml = '';
     if (data) {
       var airTxt = _fmtTemp(data.airC);
       var feelsTxt = _fmtTemp(data.feelsC);
       var activeTxt = _fmtTemp(data.activeC != null ? data.activeC : data.displayC);
+      var airLabel = providerName + ' — ' + _t('widget.forecast.activeExplainAirTemp', 'Air temperature');
+      var feelsLabel = providerName + ' — ' + _t('widget.forecast.activeExplainProviderFeels', 'Feels like');
+      var realFeelLabel = _t('widget.forecast.activeExplainRealFeel', 'Trip Dialer Real Feel');
       var rows = [
-        { ico: _svg('air'), label: _t('widget.forecast.activeExplainAirTemp', 'Air temperature'), value: airTxt },
-        { ico: _svg('feels'), label: _t('widget.forecastFull.feels', 'Feels'), value: feelsTxt },
-        { ico: _svg('active'), label: _t('widget.forecastFull.active', 'Real feel'), value: activeTxt, accent: true }
+        { ico: _svg('air'), label: airLabel, sub: _t('widget.forecast.activeExplainAirSub', 'Normal temperature'), value: airTxt },
+        { ico: _svg('feels'), label: feelsLabel, value: feelsTxt },
+        { ico: _svg('active'), label: realFeelLabel, value: activeTxt, accent: true }
       ];
       detailsHtml += '<div style="display:grid;gap:8px;">';
       for (var ri = 0; ri < rows.length; ri++) {
@@ -1280,7 +1289,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         detailsHtml += '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid ' + (row.accent ? 'rgba(34,211,238,0.22)' : 'rgba(148,163,184,0.14)') + ';border-radius:12px;background:' + (row.accent ? 'rgba(34,211,238,0.08)' : 'rgba(255,255,255,0.02)') + ';">'
           + '<div style="display:flex;align-items:center;gap:10px;min-width:0;">'
           + '<span style="display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;color:' + (row.accent ? 'var(--accent,#22d3ee)' : 'var(--text-secondary,#94a3b8)') + ';background:rgba(148,163,184,0.08);flex:0 0 auto;">' + row.ico + '</span>'
-          + '<span style="font-size:13px;color:var(--text-secondary,#cbd5e1);">' + _esc(row.label) + '</span>'
+          + '<span style="display:flex;flex-direction:column;min-width:0;">'
+          + '<span style="font-size:13px;color:var(--text-secondary,#cbd5e1);line-height:1.25;">' + _esc(row.label) + '</span>'
+          + (row.sub ? '<span style="font-size:11px;color:var(--text-tertiary,#94a3b8);line-height:1.2;">' + _esc(row.sub) + '</span>' : '')
+          + '</span>'
           + '</div>'
           + '<strong style="font-size:16px;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;">' + _esc(row.value) + '</strong>'
           + '</div>';
@@ -1312,7 +1324,11 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         }
         if (chips) {
           detailsHtml += '<div style="display:flex;flex-direction:column;gap:8px;">'
-            + '<div style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.05em;">' + _esc(_t('widget.forecast.activeExplainAdjustments', 'Adjustments')) + '</div>'
+            + '<div style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.05em;">'
+            + '<span style="display:inline-flex;align-items:center;color:var(--accent,#22d3ee);">' + _svg('active') + '</span>'
+            + '<span>' + _esc(_t('widget.forecast.activeExplainAdjustments', 'Adjustments')) + '</span>'
+            + '<span style="font-weight:600;text-transform:none;letter-spacing:0;color:var(--text-tertiary,#94a3b8);">· ' + _esc(realFeelLabel) + '</span>'
+            + '</div>'
             + '<div style="display:flex;flex-wrap:wrap;gap:8px;">' + chips + '</div>'
             + '</div>';
         }
