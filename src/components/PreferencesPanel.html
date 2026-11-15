@@ -3606,38 +3606,44 @@
           var key = next === 'es' ? 'preferences.language.switchedToEs' : 'preferences.language.switchedToEn';
           globalShowToast(t(key, next === 'es' ? 'Idioma cambiado a Español.' : 'Language changed to English.'), 'success');
         }
-        // Soft-refresh the Preferences panel so the language tile's
-        // own active state + "Currently: X" label + emoji icon update inline.
-        var mb = document.getElementById('modal-body');
-        var inline = document.getElementById('preferences-inline-container');
-        if (mb || inline) {
-          // getMarkup() is now top-level, but we still update the tile UI
-          // manually here for a fast, focus-preserving response (a full
-          // getMarkup() re-render would drop the language dropdown state).
-          root.querySelectorAll('[data-locale-toggle]').forEach(function (b) {
-            var loc = b.getAttribute('data-locale-toggle');
-            b.classList.toggle('active', loc === next);
-          });
-          // Update the "Currently: X" label + icon emoji on the language tile.
-          var localeTile = root.querySelector('[data-locale-tile]');
-          if (localeTile) {
-            var desc = localeTile.querySelector('.pref-tile-desc');
-            if (desc) {
-              // Update data-name so the {name} placeholder in the dict value
-              // interpolates the NEW locale label on the re-walk below
-              // (replacing innerHTML with hardcoded English would break the
-              // Spanish path).
-              desc.setAttribute('data-name', next === 'es' ? 'Español' : 'English');
+        // Re-render the Preferences panel so all dynamically-built translated
+        // strings (not only data-i18n-walked nodes) reflect the new locale.
+        var prefRoot = root && root.closest ? (root.closest('[data-pref-root]') || root) : root;
+        var container = prefRoot && prefRoot.parentElement ? prefRoot.parentElement : null;
+        var currentSection = null;
+        try {
+          var activeNav = prefRoot ? prefRoot.querySelector('.pref-sidenav-item.active[data-section-target]') : null;
+          currentSection = activeNav ? activeNav.getAttribute('data-section-target') : (window.__prefCurrentSection || null);
+        } catch (_) { currentSection = window.__prefCurrentSection || null; }
+        if (container && typeof window.getMarkup === 'function') {
+          try {
+            container.innerHTML = window.getMarkup(currentSection);
+            var newRoot = container.querySelector('[data-pref-root]') || container;
+            if (typeof window.globalWirePrefTierSwitcher === 'function') {
+              window.globalWirePrefTierSwitcher(newRoot);
             }
-            var icon = localeTile.querySelector('.pref-tile-icon');
-            if (icon) {
-              icon.textContent = next === 'es' ? '🇪🇸' : '🇬🇧';
+            if (typeof window.globalLoadPreferencesContent === 'function') {
+              window.globalLoadPreferencesContent(newRoot, currentSection || undefined);
+            } else {
+              if (typeof window.globalReapplyI18n === 'function') window.globalReapplyI18n();
             }
+            return;
+          } catch (_) {
+            // Fall through to lightweight update below if full re-render fails.
           }
         }
-        // Re-walk once more so the language tile's desc picks up the new
-        // data-name + locale (the earlier reapply ran before data-name was
-        // updated, so it would have interpolated the stale label).
+        // Fallback: update visible locale tile bits and re-walk i18n.
+        root.querySelectorAll('[data-locale-toggle]').forEach(function (b) {
+          var loc = b.getAttribute('data-locale-toggle');
+          b.classList.toggle('active', loc === next);
+        });
+        var localeTile = root.querySelector('[data-locale-tile]');
+        if (localeTile) {
+          var desc = localeTile.querySelector('.pref-tile-desc');
+          if (desc) desc.setAttribute('data-name', next === 'es' ? 'Español' : 'English');
+          var icon = localeTile.querySelector('.pref-tile-icon');
+          if (icon) icon.textContent = next === 'es' ? '🇪🇸' : '🇬🇧';
+        }
         if (typeof window.globalReapplyI18n === 'function') {
           window.globalReapplyI18n();
         }
