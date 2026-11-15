@@ -5946,15 +5946,37 @@ async function runTests() {
     t.assert(b.slot._innerHTML.indexOf('id="tp-act-checkin"') === -1,
       'the check-in press is gone once nothing is left to log');
 
-    // (c) Real pace behind plan → the behind-pace card names the delta.
+    // (c) Real pace behind plan → the behind-pace card names the delta and pace.
     const behind = mountActive({
       WaypointCheckins: { loadCheckins: function () { return [{ wpId: 'w1', routeKey: 'default', timestamp: Date.now() }]; } },
-      PaceEngine: { checkInPace: function () { return { ok: true, minutesAhead: -45, label: '45 min behind' }; } },
+      PaceEngine: { checkInPace: function () { return { ok: true, realKph: 3.2, plannedKph: 4.5, minutesAhead: -45, label: '45 min behind' }; } },
     });
     t.assert(behind.slot._innerHTML.indexOf('id="tp-sug-pace"') !== -1,
       'a real pace deficit → the behind-pace card renders');
+    t.assert(behind.slot._innerHTML.indexOf('Pace 3.2 km/h') !== -1,
+      'the behind-pace card shows the calculated pace');
     t.assert(behind.slot._innerHTML.indexOf('45 min behind the planned pace') !== -1,
       'the behind-pace card names the real deficit (45 min)');
+    const behindNoPace = mountActive({
+      WaypointCheckins: { loadCheckins: function () { return [{ wpId: 'w1', routeKey: 'default', timestamp: Date.now() }]; } },
+      PaceEngine: { checkInPace: function () { return { ok: true, minutesAhead: -45, label: '45 min behind' }; } },
+    });
+    t.assert(behindNoPace.slot._innerHTML.indexOf('tp-sug-pace') === -1,
+      'pace not set/calculated → no behind-pace card');
+    const behindZeroDist = mountActive({
+      WaypointCheckins: { loadCheckins: function () { return [{ wpId: 'w1', routeKey: 'default', timestamp: Date.now() }]; } },
+      PaceEngine: { checkInPace: function () { return { ok: true, realKph: 3.2, minutesAhead: -45, label: '45 min behind' }; } },
+    });
+    behindZeroDist.slot._innerHTML = '';
+    // distance 0 on draft should suppress the card
+    // (re-mount with explicit distance 0)
+    (function () {
+      const sb = behindZeroDist.sb;
+      const slot = buildMockSlot('slot-trip-dialer-at');
+      sb.sandbox.window.mountTripDialerWidget(slot, { draft: Object.assign({}, DRAFT, { distance: 0 }), span: 2 });
+      t.assert(slot._innerHTML.indexOf('tp-sug-pace') === -1,
+        'distance is 0 → no behind-pace card');
+    })();
 
     // A deficit LONGER THAN THE TRIP cannot describe this run: the bucket is
     // route-scoped and keeps recent records, so an earlier attempt on the same
