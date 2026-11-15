@@ -1203,10 +1203,16 @@
             if (!_eLabel && (_ss.kind === 'return' || _ss.kind === 'destination') && (_ss.plannedArrivalAt || _ss.plannedDepartureAt)) _eLabel = _fmtSched(_ss.plannedArrivalAt || _ss.plannedDepartureAt);
           }
           if (!_sLabel) { for (var _sj = 0; _sj < _stops.length; _sj++) { var _ss2 = _stops[_sj]; if (_ss2 && _ss2.plannedDepartureAt) { _sLabel = _fmtSched(_ss2.plannedDepartureAt); break; } } }
-          if (!_eLabel) { for (var _sk = _stops.length - 1; _sk >= 0; _sk--) { var _ss3 = _stops[_sk]; if (_ss3 && (_ss3.plannedArrivalAt || _ss3.plannedDepartureAt)) { _eLabel = _fmtSched(_ss3.plannedArrivalAt || _ss3.plannedDepartureAt); break; } } }
+          // The reverse fallback must not hand back the START stop: an
+          // origin-only trip's plan has one stop, so its departure was being
+          // printed as "planned return: <same time as start>" — a return that
+          // is the same instant as departure is the same event, not a plan.
+          if (!_eLabel) { for (var _sk = _stops.length - 1; _sk >= 0; _sk--) { var _ss3 = _stops[_sk]; if (!_ss3 || _ss3.kind === 'start' || _ss3.index === 0) continue; if (_ss3.plannedArrivalAt || _ss3.plannedDepartureAt) { _eLabel = _fmtSched(_ss3.plannedArrivalAt || _ss3.plannedDepartureAt); break; } } }
         } catch (_) {}
         if (!_sLabel && _sMs) _sLabel = _fmtT(_sMs);
         if (!_eLabel && _eMs) _eLabel = _fmtT(_eMs);
+        // A "return" that reads exactly like the start is not a separate plan.
+        if (_eLabel && _sLabel && _eLabel === _sLabel) _eLabel = '';
         if (_sLabel || _eLabel) {
           var parts = [];
           if (_sLabel) parts.push(_t('widget.activeTrip.route.plannedStartShort','Start') + ': ' + _sLabel);
