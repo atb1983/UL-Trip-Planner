@@ -195,6 +195,7 @@
     if (s.view === 'agenda' || s.view === 'month' || s.view === 'week') _view = s.view;
     _status = _normalizeStatus(s.status);
     _sourceFilter = (s.source === 'garmin' || s.source === 'trips') ? s.source : 'all';
+    if (_sourceFilter === 'garmin' && !_isDevUser()) _sourceFilter = 'all';
     _searchScope = 'all';
     var m = /^(\d{4})-(\d{2})$/.exec(String(s.month || ''));
     if (m) _cursor = { y: Number(m[1]), m: Number(m[2]) - 1 };
@@ -1284,7 +1285,7 @@
         if (_statusHas('future') && st === 'future') ok = true;
         if (!ok) continue;
       }
-      if (_sourceFilter === 'garmin' && !ev.garmin) continue;
+      if (_sourceFilter === 'garmin' && (!_isDevUser() || !ev.garmin)) continue;
       if (_sourceFilter === 'trips' && ev.garmin) continue;
       // Date-scope chips removed; show all dates.
       if (!_searchHit(ev)) continue;
@@ -1384,6 +1385,14 @@
     try { return typeof navigator !== 'undefined' && navigator && navigator.onLine === false; } catch (_) { return false; }
   }
 
+  function _isDevUser() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper()) return true;
+      if (typeof window !== 'undefined' && window.__userIdentity && window.__userIdentity.isDeveloper) return true;
+    } catch (_) {}
+    return false;
+  }
+
   // ═══ Rendering ══════════════════════════════════════════════════════════
   var STATUS_SVG = {
     all: function () { try { return (window.UL_ICONS && window.UL_ICONS.svgLayers) || (window.UL_ICONS && window.UL_ICONS.svgCalendar) || ''; } catch (_) { return ''; } },
@@ -1410,7 +1419,7 @@
       + ' title="' + _escAttr(_t('panel.calendar.more', 'More options')) + '" aria-label="' + _escAttr(_t('panel.calendar.more', 'More options')) + '">&#8943;</button>'
       + (_menuOpen
         ? '<div class="cp-menu" role="menu">'
-          + '<button type="button" role="menuitem" data-cp-sync-garmin>' + _ico('svgActivity') + _esc(_t('panel.calendar.syncGarmin', 'Sync Garmin')) + '</button>'
+          + (_isDevUser() ? '<button type="button" role="menuitem" data-cp-sync-garmin>' + _ico('svgActivity') + _esc(_t('panel.calendar.syncGarmin', 'Sync Garmin')) + '</button>' : '')
           + '<button type="button" role="menuitem" data-cp-export>' + _ico('calendar') + _esc(_t('panel.calendar.exportUpcoming', 'Export upcoming trips as .ics')) + '</button>'
           + '<button type="button" role="menuitem" data-cp-print>' + _ico('svgPrint') + _esc(_t('panel.calendar.printView', 'Print calendar')) + '</button>'
           + '<button type="button" role="menuitem" data-cp-toggle>' + _ico('map') + _esc(_t('panel.calendar.toggleView', 'Toggle view (Month/Week/Agenda)')) + '</button>'
@@ -1535,9 +1544,9 @@
       + '<div class="cp-chip-group" role="group" aria-label="' + _escAttr(_t('panel.calendar.filterStatus', 'Filter by trip status')) + '">'
       + _statusChip('all', c.all) + _statusChip('past', c.past) + _statusChip('current', c.current + c.today) + _statusChip('future', c.future)
       + '</div>'
-      + '<div class="cp-chip-group" role="group" aria-label="Filter by source">'
+      + (_isDevUser() ? ('<div class="cp-chip-group" role="group" aria-label="Filter by source">'
       + '<button type="button" class="cp-chip cp-chip--garmin' + (_sourceFilter === 'garmin' ? ' is-on' : '') + '" data-cp-source="garmin" title="Show Garmin Connect activities">' + _esc(_t('panel.calendar.garmin', 'Garmin')) + '<span class="cp-chip-n">' + (c.garmin || 0) + '</span></button>'
-      + '</div>'
+      + '</div>') : '')
       + '</div>'
       + '<div class="cp-hero-tools">'
       + '<input type="search" class="cp-search" data-cp-search value="' + _escAttr(_search) + '"'
