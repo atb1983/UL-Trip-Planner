@@ -376,6 +376,54 @@ async function runTests() {
       'no trip means no fake progress');
   });
 
+  await tester.group('placeholder/corrupt records never become a made-up row', (t) => {
+    // The reported card: "Today — Nothing planned today" above a row reading
+    // "🏃 Trip · Thu, Jan 1 · starts today". The name came from the event
+    // owner's fallback and "Jan 1" from `new Date(null)` — a record with no
+    // usable start has no day to state, and a dated card must not invent one.
+    const undated = { id: 'u', name: 'Trip', startMs: null, endMs: null, spanDays: 0, undated: true };
+    const epoch = { id: 'e', name: 'Trip', startMs: 0, endMs: 86400000, spanDays: 1 };
+    const real = event('r', 'Next Ridge', 5, 6);
+    const panel = {
+      readEvents() { return [undated, epoch, real]; },
+      statusOf(ev) {
+        if (ev.undated) return 'undated';
+        // A corrupt record a classifier calls "future" is still not a date.
+        if (ev.startMs === 0) return 'future';
+        return ev.startMs <= dayMs(0) ? 'current' : 'future';
+      },
+    };
+    const sb = buildSandbox({ panel });
+    const slot = buildMockSlot();
+    sb.window.mountCalendarWidget(slot);
+    const html = slot.innerHTML;
+    t.assert(html.indexOf('Jan 1') === -1,
+      'no phantom "Thu, Jan 1" is painted from a null/epoch start');
+    t.assert((html.match(/class="wc-row"/g) || []).length === 1,
+      'only the trip with a real date becomes a row (got '
+        + (html.match(/class="wc-row"/g) || []).length + ')');
+    t.assert(html.indexOf('Next Ridge') !== -1, 'the dated trip still renders');
+    t.assert(html.indexOf('>Trip<') === -1, 'the placeholder name is not painted');
+    t.assert(html.indexOf('1 upcoming') !== -1,
+      'the badge counts the dated trips only — not the rows that were dropped');
+
+    // With ONLY unplaceable records the card is not "no trips yet": the user
+    // has trips, they just carry no date. The empty copy must stay honest.
+    const onlyPhantom = buildSandbox({
+      panel: { readEvents() { return [undated]; }, statusOf() { return 'undated'; } },
+    });
+    const phantomSlot = buildMockSlot();
+    onlyPhantom.window.mountCalendarWidget(phantomSlot);
+    const phantomHtml = phantomSlot.innerHTML;
+    t.assert(phantomHtml.indexOf('wc-row') === -1 && phantomHtml.indexOf('Jan 1') === -1,
+      'an undated-only card paints no dated row');
+    t.assert(phantomHtml.indexOf('0 upcoming') !== -1, 'and claims no upcoming trips');
+    t.assert(phantomHtml.indexOf('No upcoming trips') !== -1,
+      'it says there is nothing upcoming, not that the user has no trips');
+    t.assert(phantomHtml.indexOf('No trips yet') === -1,
+      'the undated trip is not denied by the empty state');
+  });
+
   await tester.group('collapsed reading: current / next / empty', (t) => {
     const cur = buildSandbox({ panel: mkPanel([event('c', 'On Trail Now', -1, 2)]) });
     const curSlot = buildMockSlot();
