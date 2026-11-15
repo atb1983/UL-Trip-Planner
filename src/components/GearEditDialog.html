@@ -1237,12 +1237,23 @@
 
   .edit-modal-card .emc-footer {
     display: flex;
-    justify-content: flex-end;
+    justify-content: space-between;
     align-items: center;
     gap: 12px;
     padding-top: 14px;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
     flex-shrink: 0;
+  }
+  .edit-modal-card .emc-footer .emc-form-legend {
+    margin: 0;
+    text-align: left;
+    flex: 1 1 auto;
+  }
+  .edit-modal-card .emc-footer-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 0 0 auto;
   }
 
   /* Explicit Cancel (audit #3) — visual parity with the Save/Create
@@ -3158,8 +3169,6 @@
           <input type="hidden" id="edit-gear-url" value="${currentUrl}">
           <input type="hidden" id="edit-gear-img" value="${currentImg}">
 
-          <p class="emc-form-legend"><span class="emc-req" aria-hidden="true">*</span> ${_uiText('gear.edit.legendRequired', 'Required field · everything else is optional')}</p>
-
           <!-- 1. Item Name Row with Avatar & Auto-Fill -->
           <div class="field-group" id="gear-name-group">
             ${_fieldLabel('svgTag', _uiText('gear.edit.itemName', 'Item name'), { required: true })}
@@ -3519,10 +3528,13 @@
 
         <!-- Footer -->
         <div class="emc-footer">
-          <button type="button" id="edit-gear-cancel-btn" class="btn-ghost" data-i18n="common.cancel">Cancel</button>
-          <button type="button" id="edit-gear-save-btn" class="btn-primary">
-            <span id="edit-gear-save-label">${((itemData.name || itemData.item) && !_forceCreate) ? (window.UL_ICONS?.svgCheck || '✓') : (window.UL_ICONS?.svgPlus || '➕')} ${((itemData.name || itemData.item) && !_forceCreate) ? 'Save Changes' : 'Create Item'}</span>
-          </button>
+          <p class="emc-form-legend"><span class="emc-req" aria-hidden="true">*</span> ${_uiText('gear.edit.legendRequired', 'Required field · everything else is optional')}</p>
+          <div class="emc-footer-actions">
+            <button type="button" id="edit-gear-cancel-btn" class="btn-ghost" data-i18n="common.cancel">Cancel</button>
+            <button type="button" id="edit-gear-save-btn" class="btn-primary">
+              <span id="edit-gear-save-label">${((itemData.name || itemData.item) && !_forceCreate) ? (window.UL_ICONS?.svgCheck || '✓') + ' ' : ''}${((itemData.name || itemData.item) && !_forceCreate) ? 'Save Changes' : 'Create Item'}</span>
+            </button>
+          </div>
         </div>
       </div>
     `;
@@ -4707,7 +4719,7 @@
       }
       if (saveLabel) {
         const _saveIsEdit = (window._editingGearItemData?.name || window._editingGearItemData?.item) && window._editingGearItemData?._forceCreate !== true;
-        saveLabel.innerHTML = (_saveIsEdit ? (window.UL_ICONS?.svgCheck || '✓') : (window.UL_ICONS?.svgPlus || '➕')) + ' ' + (_saveIsEdit ? 'Save Changes' : 'Create Item');
+        saveLabel.innerHTML = (_saveIsEdit ? (window.UL_ICONS?.svgCheck || '✓') + ' ' : '') + (_saveIsEdit ? 'Save Changes' : 'Create Item');
       }
     };
 
