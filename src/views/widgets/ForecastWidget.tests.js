@@ -2880,6 +2880,56 @@ async function runTests() {
     t.assert(!slot._listeners.click || slot._listeners.click.length === 0, 'unmount removes demo click listener');
   });
 
+  await tester.group('demo forecast carries the effective (Activa) reading', (t) => {
+    // User report 2026-11: "I don't see the active chip". The demo payload is
+    // built in the widget (and, with no service seam, entirely synthetic), so
+    // it never went through WeatherService and carried no `effectiveC` — the
+    // Now row then had nothing to label "Activa". ONE engine
+    // (js/effective-temperature.mjs, exposed as window.EffectiveTemperature)
+    // now adjusts demo air exactly as it adjusts live air.
+    const sb = buildSandbox({});
+    sb.sandbox.window.EffectiveTemperature = {
+      forSlot: function (slot) {
+        if (!slot || typeof slot.temp !== 'number') return { ok: false };
+        return {
+          ok: true,
+          effectiveC: slot.temp - 2,
+          band: 'mild',
+          deltas: { windC: -2 },
+          solarSource: 'none',
+          groundSource: 'none',
+        };
+      },
+    };
+    vm.runInContext(stripEsm(source), sb.sandbox);
+    const demo = vm.runInContext('_buildDemoWeather()', sb.sandbox);
+    t.assert(demo && demo.current && typeof demo.current.effectiveC === 'number',
+      'the demo CURRENT reading states an effectiveC (got '
+        + JSON.stringify(demo && demo.current) + ')');
+    const hourRow = ((demo.days || [])[0] || {}).hourly || [];
+    t.assert(hourRow.length > 0 && hourRow.every(function (row) {
+      return !row.slot || typeof row.slot.effectiveC === 'number';
+    }), 'every demo hourly slot carries its own reading');
+    t.assert(hourRow.some(function (row) {
+      return row.slot && row.slot.effectiveMeta && row.slot.effectiveMeta.deltas;
+    }), 'the explanation rides along (effectiveMeta.deltas), so the chip can explain itself');
+
+    // A payload that ALREADY states a reading is never recomputed: the live
+    // path's number stays the number.
+    let calls = 0;
+    const original = sb.sandbox.window.EffectiveTemperature.forSlot;
+    sb.sandbox.window.EffectiveTemperature.forSlot = function () {
+      calls++;
+      return original.apply(null, arguments);
+    };
+    const keep = vm.runInContext('_withEffectiveReading', sb.sandbox);
+    const kept = keep({ current: { temp: 12, effectiveC: 7 }, days: [] });
+    sb.sandbox.window.EffectiveTemperature.forSlot = original;
+    t.assert(kept.current.effectiveC === 7 && calls === 0,
+      'an existing reading is preserved and not recomputed (got '
+        + kept.current.effectiveC + ', ' + calls + ' engine call(s))');
+  });
+
   return tester.report();
 }
 
