@@ -1062,14 +1062,15 @@
     var cls = 'sr-course-item ' + act;
     if (isSelected) cls += ' selected';
 
-    var hasCalc = _routeHasMapData(route);
+    // "Route calculated" means measured/computed stats, not an estimate/placeholder.
+    var isCalc = !_routeStatsAreEstimated(route);
 
     return '<div class="' + cls + '" data-route-id="' + _esc(route.id) + '">' +
       '<div class="sr-course-header">' +
       '<span class="sr-course-icon" aria-hidden="true">' + ico + '</span>' +
       '<div class="sr-course-name">' + _esc(_routeName(route)) + '</div>' +
       '<span class="sr-route-status" data-route-status="' + _esc(route.id) + '"' +
-        ' data-calculated="' + (hasCalc ? 'true' : 'false') + '"' +
+        ' data-calculated="' + (isCalc ? 'true' : 'false') + '"' +
         ' data-cached="false">' +
         '<span class="sr-route-status-item is-cache" title="' + _esc(_t('panel.savedRoutes.cacheLabelTitle', 'Cached offline')) + '" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="sr-route-status-label">' + _esc(_t('panel.savedRoutes.cacheLabel', 'Cached')) + '</span></span>' +
         '<span class="sr-route-status-item is-partial" title="' + _esc(_t('panel.savedRoutes.partialLabelTitle', 'Partial offline coverage')) + '" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="sr-route-status-label">' + _esc(_t('panel.savedRoutes.partialLabel', 'Partial')) + '</span></span>' +
@@ -1089,7 +1090,7 @@
       // The cluster owns the auto margin, so the two stay adjacent instead of
       // being split apart by the badge's own `margin-left: auto`.
       '<span class="sr-meta-tail">' +
-      (hasCalc ? '<span class="sr-route-status-item is-calc" title="' + _t('panel.savedRoutes.routeCalculated', 'Route calculated') + '"><span aria-hidden="true">' + _srSvg('list','📋') + '</span></span>' : '') +
+      (isCalc ? '<span class="sr-route-status-item is-calc" title="' + _t('panel.savedRoutes.routeCalculated', 'Route calculated') + '"><span aria-hidden="true">📋</span></span>' : '') +
       // Offline cache button — populated async from the REAL SW tile cache
       // (offline-map §0.5: cache truth, never the mapCachedAt timestamp).
       '<button type="button" class="sr-cache-badge" data-cache-route="' + _esc(route.id) + '" hidden title="' + _t('panel.savedRoutes.cacheAvailable', 'Available offline') + '" aria-label="' + _t('panel.savedRoutes.cacheAvailable', 'Available offline') + '"></button>' +
@@ -1353,7 +1354,7 @@
           // `.sr-meta-tail` box + the icon-only pip's square rule already
           // declare `--sr-icon-box` for exactly this cluster.
           '<span class="sr-meta-tail">' +
-          (_routeHasMapData(r) ? '<span class="sr-route-status-item is-calc" title="' + _esc(_t('panel.savedRoutes.routeCalculated', 'Route calculated')) + '"><span aria-hidden="true">\uD83D\uDCCB</span></span>' : '') +
+          (!_routeStatsAreEstimated(r) ? '<span class="sr-route-status-item is-calc" title="' + _esc(_t('panel.savedRoutes.routeCalculated', 'Route calculated')) + '"><span aria-hidden="true">\uD83D\uDCCB</span></span>' : '') +
           // A <span>, not the full rows' <button>: the badge is hydrated from a
           // READ (the real tile cache) and has no action anywhere, so a focusable
           // control here would be a dead stop for keyboard users.

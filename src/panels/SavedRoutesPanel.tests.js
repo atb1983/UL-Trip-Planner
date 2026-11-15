@@ -2128,9 +2128,10 @@ async function runTests() {
     vm.createContext(hsb);
     vm.runInContext(stripEsm(helpersSrc), hsb);
 
-    // sr-1 has two waypoints (a real line → the pip), sr-2 has none.
+    // sr-1 carries a calculated route line (so its stats are not an estimate → pip);
+    // sr-2 is a plain manual route with no calculated line.
     const routes = [
-      { id: 'sr-1', name: 'Ciudad Real - alarcos', activity: 'hiking', distance: 7.7, createdAt: 2, waypoints: [{ lat: 38.98, lon: -3.93 }, { lat: 38.99, lon: -3.9 }] },
+      { id: 'sr-1', name: 'Ciudad Real - alarcos', activity: 'hiking', distance: 7.7, createdAt: 2, waypoints: [{ lat: 38.98, lon: -3.93 }, { lat: 38.99, lon: -3.9 }], routeFeature: { geometry: { coordinates: [[-3.93, 38.98], [-3.9, 38.99]] } } },
       { id: 'sr-2', name: 'A mano', activity: 'hiking', distance: 3, createdAt: 1 },
     ];
     const { sandbox: sb } = buildSandbox({ storage: { td_saved_routes: JSON.stringify(routes), td_locale: 'es' } });
@@ -2150,9 +2151,9 @@ async function runTests() {
 
     const rows = html.split('<div class="panel-featured-item sr-cond-item"').slice(1);
     t.assert(rows.length === 2, 'both condensed rows rendered (got ' + rows.length + ')');
-    // The calculated pip appears on the row that HAS a line, and only there.
+    // The calculated pip appears on the row that HAS a calculated line, and only there.
     t.assert(/is-calc" title="Ruta calculada"/.test(rows[0]),
-      'the row with waypoints carries the route-calculated pip');
+      'the row with a calculated route carries the route-calculated pip');
     t.assert(!/is-calc/.test(rows[1]),
       'a route with no calculated line carries no pip');
     // Both rows group the pip + badge in the one tail cluster.
