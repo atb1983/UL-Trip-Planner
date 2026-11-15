@@ -1309,13 +1309,13 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       'Switch to Ultralight mode and save {wt}.').replace('{wt}', savePlain);
     return '<div class="gp-bp-chip gp-bp-chip--ok gp-bp-chip--switch" data-gp-switch-ultralight-chip="1">' +
       '<span class="ic" aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 4c-5 0-9 3-11 8l-2 5 5-2c5-2 8-6 8-11z"></path><path d="M7 17 4 20"></path><path d="M10 14h4"></path></svg>' + '</span>' +
-      '<span><b>' + _esc(_tR('widget.gearPack.delta.title', 'Ultralight vs Recommended')) + '</b> — ' +
-      _esc(msg) + '</span>' +
-      '<span class="right" style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">' +
+      '<span class="gp-bp-chip-content">' +
+      '<span class="gp-bp-chip-text"><b>' + _esc(_tR('widget.gearPack.delta.title', 'Ultralight vs Recommended')) + '</b> — ' + _esc(msg) + '</span>' +
+      '<span class="gp-bp-chip-actions">' +
       '<button type="button" class="gpa-btn gpa-btn--ghost gpa-btn--mini" data-gp-compare aria-haspopup="dialog" aria-label="' + _esc(compareAria) + '" title="' + _esc(compareAria) + '">' +
       _esc(_tR('widget.gearPack.delta.compareCta', 'Compare')) + '</button>' +
       '<button type="button" class="gpa-btn gpa-btn--primary gpa-btn--mini" data-gp-switch-mode="ultralight" aria-label="' + _esc(switchAria) + '" title="' + _esc(switchAria) + '">' +
-      _esc(cta) + '</button></span></div>';
+      _esc(cta) + '</button></span></span></div>';
   }
 
   // Backpack-as-gear (docs/backpack-gear-feature.md §4.1): capacity + comfort
