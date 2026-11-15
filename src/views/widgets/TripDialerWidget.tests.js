@@ -1014,7 +1014,11 @@ async function runTests() {
       'all plugins on: grid shows exactly 4 metric cells (got ' + countGridCells(slotOn) + ')');
 
     // All plugins off AND no duration/distance facts → the fallback cells
-    // still render with a neutral — (no holes in the 2×2).
+    // still render with a neutral —. Three cells, not four: with the
+    // travelHelper plugin off the SOS slot is genuinely OMITTED (the 2026-11
+    // rule in TP_CSS), and the odd-cell rule spans the last cell so the grid
+    // still has no hole. This fixture used to demand a fourth cell the widget
+    // no longer renders by design.
     const sbOff = buildSandbox({ overrides: { i18nDict: i18n, localStorage: {
       getItem: function (key) {
         if (key === 'plugin_gearManager' || key === 'plugin_pitch' || key === 'plugin_weather') return 'false';
@@ -1027,8 +1031,8 @@ async function runTests() {
     sbOff.sandbox.window.mountTripDialerWidget(slotOff, {
       draft: { origin: 'Yosemite', destination: 'Half Dome' },
     });
-    t.assert(countGridCells(slotOff) === 4,
-      'all plugins off, no fallback facts: grid still shows 4 metric cells (got ' + countGridCells(slotOff) + ')');
+    t.assert(countGridCells(slotOff) === 3,
+      'all plugins off: SOS slot omitted, odd-cell rule spans the grid (got ' + countGridCells(slotOff) + ')');
     t.assert(slotOff._innerHTML.indexOf('data-bind="tp-gearcheck"') === -1 &&
       slotOff._innerHTML.indexOf('data-bind="tp-wind"') === -1,
       'plugins off: gear/wind plugin cells are replaced by fallback cells');
