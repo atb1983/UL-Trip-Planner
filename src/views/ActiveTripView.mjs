@@ -1333,11 +1333,11 @@ function _atIsOvernightTrip(draft) {
 
 var AT_TRIP_CHIPS_MARKUP = (typeof window !== 'undefined' && window.TripSummaryChips && window.TripSummaryChips.CHIP_TEMPLATE)
   ? window.TripSummaryChips.CHIP_TEMPLATE
-  : '<span class="trip-chip" data-chip="location" hidden><span class="trip-chip-ico" aria-hidden="true">\uD83D\uDCCD</span><span class="trip-chip-txt"></span></span>'
-  + '<span class="trip-chip" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span><span class="trip-chip-txt"></span></span>'
-  + '<span class="trip-chip" data-chip="crew" hidden><span class="trip-chip-ico" aria-hidden="true">\uD83D\uDC64</span><span class="trip-chip-txt"></span></span>'
-  + '<span class="trip-chip" data-chip="start" hidden><span class="trip-chip-ico" aria-hidden="true">\uD83D\uDCC5</span><span class="trip-chip-txt"></span></span>'
-  + '<span class="trip-chip" data-chip="duration" hidden><span class="trip-chip-ico" aria-hidden="true">\u23F1</span><span class="trip-chip-txt"></span></span>';
+  : '<span class="trip-chip" data-chip="location" hidden><span class="trip-chip-ico" aria-hidden="true" style="color:#38bdf8">' + ((window.UL_ICONS || {}).svgPin || '') + '</span><span class="trip-chip-txt"></span></span>'
+  + '<span class="trip-chip" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true" style="color:#34d399">' + ((window.UL_ICONS || {}).svgFootprints || (window.UL_ICONS || {}).svgRoute || '') + '</span><span class="trip-chip-txt"></span></span>'
+  + '<span class="trip-chip" data-chip="crew" hidden><span class="trip-chip-ico" aria-hidden="true" style="color:#a78bfa">' + ((window.UL_ICONS || {}).svgUser || '') + '</span><span class="trip-chip-txt"></span></span>'
+  + '<span class="trip-chip" data-chip="start" hidden><span class="trip-chip-ico" aria-hidden="true" style="color:#60a5fa">' + ((window.UL_ICONS || {}).svgCalendar || '') + '</span><span class="trip-chip-txt"></span></span>'
+  + '<span class="trip-chip" data-chip="duration" hidden><span class="trip-chip-ico" aria-hidden="true" style="color:#94a3b8">' + ((window.UL_ICONS || {}).svgClock || '') + '</span><span class="trip-chip-txt"></span></span>';
 
 // Canonical mission-score ring: the shared HeroRing component (same SVG +
 // dashoffset as the Trip Designer hero ring — one source of truth, user
@@ -1629,31 +1629,31 @@ var AT_HERO_TEMPLATE = `
          renders as ONE plain pill (no colour tint — user request: the row is
          busy enough and the tint signalled nothing actionable).
          The dashboard's markup is the reference — keep the two in step. -->
-    <span class="trip-chip" data-chip="location" hidden><span class="trip-chip-ico" aria-hidden="true">📍</span><span class="trip-chip-txt"></span></span>
+    <span class="trip-chip" data-chip="location" hidden><span class="trip-chip-ico" aria-hidden="true" style="color:#38bdf8">${(window.UL_ICONS || {}).svgPin || ''}</span><span class="trip-chip-txt"></span></span>
     <span class="trip-chip-pair" data-chip-pair="activity-dist" hidden>
       <!-- Activity uses svgRoute, NOT svgMountain: elevation draws the mountain,
          and two chips in one row must not share a glyph (the same rule the
          day/duration chips follow). -->
-    <span class="trip-chip" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRoute || ''}</span><span class="trip-chip-txt"></span></span>
-      <span class="trip-chip ha-stat" data-stat="intensity" hidden><span class="trip-chip-ico" aria-hidden="true">⚡</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
-      <span class="trip-chip ha-stat" data-stat="distance" hidden><span class="trip-chip-ico" aria-hidden="true">📏</span><span class="trip-chip-txt" data-bind="at-hero-distance"></span></span>
+    <span class="trip-chip" data-chip="activity" hidden><span class="trip-chip-ico" aria-hidden="true" style="color:#34d399">${(window.UL_ICONS || {}).svgFootprints || (window.UL_ICONS || {}).svgRoute || ''}</span><span class="trip-chip-txt"></span></span>
+      <span class="trip-chip ha-stat" data-stat="intensity" hidden><span class="trip-chip-ico" aria-hidden="true" style="color:#fbbf24">${(window.UL_ICONS || {}).svgFlame || (window.UL_ICONS || {}).svgActivity || ''}</span><span class="trip-chip-txt" data-bind="at-hero-intensity"></span></span>
+      <span class="trip-chip ha-stat" data-stat="distance" hidden><span class="trip-chip-ico" aria-hidden="true" style="color:#22d3ee">${(window.UL_ICONS || {}).svgRuler || ''}</span><span class="trip-chip-txt" data-bind="at-hero-distance"></span></span>
     </span>
-    <span class="trip-chip" data-chip="crew" hidden><span class="trip-chip-ico" aria-hidden="true">👤</span><span class="trip-chip-txt"></span></span>
+    <span class="trip-chip" data-chip="crew" hidden><span class="trip-chip-ico" aria-hidden="true" style="color:#a78bfa">${(window.UL_ICONS || {}).svgUser || ''}</span><span class="trip-chip-txt"></span></span>
     <span class="trip-chip-pair" data-chip-pair="when" hidden>
-      <span class="trip-chip" data-chip="start" hidden><span class="trip-chip-ico" aria-hidden="true">📅</span><span class="trip-chip-txt"></span></span>
-      <span class="trip-chip" data-chip="duration" hidden><span class="trip-chip-ico" aria-hidden="true">⏱</span><span class="trip-chip-txt"></span></span>
+      <span class="trip-chip" data-chip="start" hidden><span class="trip-chip-ico" aria-hidden="true" style="color:#60a5fa">${(window.UL_ICONS || {}).svgCalendar || ''}</span><span class="trip-chip-txt"></span></span>
+      <span class="trip-chip" data-chip="duration" hidden><span class="trip-chip-ico" aria-hidden="true" style="color:#94a3b8">${(window.UL_ICONS || {}).svgClock || ''}</span><span class="trip-chip-txt"></span></span>
     </span>
     <!-- Day chip: 🗓️ (NOT ⏱ — the duration chip owns the stopwatch glyph,
          user request: two badges must not share the same icon). -->
     <span class="trip-chip ha-stat" data-stat="day" hidden><span class="trip-chip-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4"></path><path d="M8 2v4"></path><path d="M3 10h18"></path></svg></span><span class="trip-chip-txt" data-bind="at-hero-day"></span></span>
-    <span class="trip-chip ha-stat" data-stat="elevation" hidden><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMountain || ''}</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
+    <span class="trip-chip ha-stat" data-stat="elevation" hidden><span class="trip-chip-ico" aria-hidden="true" style="color:#a3e635">${(window.UL_ICONS || {}).svgMountain || ''}</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
     <!-- Trip weather envelope chip (docs/weather-providers.md): the WHOLE
          trip's weather from the deployed handoff — coldest→warmest, peak wind,
          hazards. Re-anchored to the remaining route as the user checks in.
          Hidden when the handoff carries no envelope. 🌤️ keeps the row
          icon-unique. Hydrated by atTripEnvelopeChipText. -->
-    <span class="trip-chip ha-stat" data-stat="envelope" hidden><span class="trip-chip-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCloudSun || ''}</span><span class="trip-chip-txt" data-bind="at-hero-envelope"></span></span>
-    <span class="trip-chip ha-stat" data-stat="bpw" hidden><span class="trip-chip-ico" aria-hidden="true">🎒</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
+    <span class="trip-chip ha-stat" data-stat="envelope" hidden><span class="trip-chip-ico" aria-hidden="true" style="color:#38bdf8">${(window.UL_ICONS || {}).svgCloudSun || ''}</span><span class="trip-chip-txt" data-bind="at-hero-envelope"></span></span>
+    <span class="trip-chip ha-stat" data-stat="bpw" hidden><span class="trip-chip-ico" aria-hidden="true" style="color:#f59e0b"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6V5a3 3 0 0 1 6 0v1"></path><path d="M6 8a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"></path><path d="M9 12h6"></path><path d="M9 16h4"></path></svg></span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
     <!-- Gear packed chip: packed/total from the live checklist — the hero's ONE
          place for the count, and only once there IS a count: with nothing
          packed the status is the "Review gear first" nudge the footer pill
@@ -1661,7 +1661,7 @@ var AT_HERO_TEMPLATE = `
          request). 🧰 keeps the row icon-unique (🎒 belongs to the BPW chip; the
          row never shares a glyph). Hidden when the gearManager plugin is off.
          Hydrated by atHydrateHeroGearPacked. -->
-    <span class="trip-chip ha-stat" data-stat="gear" hidden><span class="trip-chip-ico" aria-hidden="true">🧰</span><span class="trip-chip-txt" data-bind="at-hero-gear-packed"></span></span>
+    <span class="trip-chip ha-stat" data-stat="gear" hidden><span class="trip-chip-ico" aria-hidden="true" style="color:#94a3b8"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 7V5a2 2 0 0 0-4 0v2"></path><rect x="3" y="7" width="18" height="13" rx="2"></rect><path d="M3 12h18"></path></svg></span><span class="trip-chip-txt" data-bind="at-hero-gear-packed"></span></span>
     <!-- Hydration chip: meal count when the hydration plugin is enabled —
          hydrated by atHydrateHeroHydration. Hidden when the plugin is off or
          no meals are planned (the footer pill carries the nudge instead). -->
