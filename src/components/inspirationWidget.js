@@ -1040,9 +1040,17 @@
       if (currentMood === '⛺') activityWeight *= 1.5; // Boost if overnight mood
 
       if (inspSettings.activities) {
-        // Use a place if available, otherwise fall back to user's base location
-        const randPlace = places.length > 0 ? places[Math.floor(Math.random() * places.length)] : { name: userLocName, distAway: 0 };
-        const isMountain = randPlace.name.toLowerCase().match(/peak|mount|sierra|cima|pico/);
+        // Use a place if available, otherwise fall back to user's base location.
+        // Without a known home/base, still suggest generic activity ideas (no
+        // location dependency) instead of forcing a "set basecamp" error.
+        var hasBaseCoords = !!(userCoords && Number.isFinite(userCoords.lat) && Number.isFinite(userCoords.lon));
+        var canUseBasePlace = places.length > 0 || hasRealBasecamp || hasBaseCoords;
+        const randPlace = places.length > 0
+          ? places[Math.floor(Math.random() * places.length)]
+          : (canUseBasePlace
+            ? { name: userLocName, distAway: 0 }
+            : { name: _inspT('dashboard.widget.inspiration.nearbyGeneric', 'your area'), distAway: 0, _genericArea: true });
+        const isMountain = !randPlace._genericArea && String(randPlace.name || '').toLowerCase().match(/peak|mount|sierra|cima|pico/);
 
         // Select activity based on mood or randomly, respecting visible activities
         let selectedActivityType;
@@ -1062,7 +1070,9 @@
         const maxKm = act.distRange[1];
         const randomDist = Math.floor(Math.random() * (maxKm - minKm + 1)) + minKm;
 
-        const pLabel = _inspirationPlaceLabel(randPlace, userLat, userLon);
+        const pLabel = randPlace._genericArea
+          ? String(randPlace.name || _inspT('dashboard.widget.inspiration.nearbyGeneric', 'your area'))
+          : _inspirationPlaceLabel(randPlace, userLat, userLon);
         selectionPool.push({
           badge: isMountain ? _inspT('dashboard.widget.inspiration.badge.mountainMission','🏔️ MOUNTAIN MISSION') : _inspT('dashboard.widget.inspiration.badge.localExploration','🌲 LOCAL EXPLORATION'),
           icon: act.icon, time: '2', activity: selectedActivityType,
@@ -1070,7 +1080,7 @@
           text: _inspT('dashboard.widget.inspiration.text.activityNear','Hey! Do you wanna try to go for a {activity} of <span class="insp-highlight-val">{km}km</span> near <span class="insp-highlight-loc">{place}</span>?',{activity:_inspirationActivityName(act.label,{lower:true}),km:randomDist,place:pLabel}),
           place: randPlace,
           routeDist: randomDist,
-          weight: activityWeight, requiresGeo: true
+          weight: activityWeight, requiresGeo: !randPlace._genericArea
         });
       }
 
