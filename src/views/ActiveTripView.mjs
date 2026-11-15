@@ -2016,6 +2016,10 @@ var AT_HERO_TEMPLATE = `
         <span class="predep-checks-chev" aria-hidden="true">▾</span>
       </button>
       <button type="button" class="btn-step-action amber deploy-btn pre-deploy" id="at-deploy-btn" aria-label="Continue trip setup" data-i18n-aria-label="at.cta.continueSetup">
+        <!-- atHydrateDeployBtn writes the phase icon here (`.deploy-icon`). The
+             slot was missing from this template, so the hydration queried an
+             element that never existed and the CTA rendered label-only. -->
+        <span class="deploy-icon" aria-hidden="true"></span>
         <span class="deploy-label" data-i18n="at.cta.startTrip">START TRIP (DEPART ON TRAIL)</span>
       </button>
       <!-- User request: the CONFIRM WEATHER BRIEFING CTA matches the hero
@@ -10190,9 +10194,37 @@ function atHydrateDeployBtn(canvas) {
         if (hint) hint.hidden = false;
         hintTarget.textContent = hintText;
       } else if (state !== 'active' && wxConfirmed && !redPending && ackSummary && !gearHintActive) {
-        // Advisories acknowledged and nothing pending in this slot: hide it.
-        hintTarget.textContent = '';
-        if (hint) hint.hidden = true;
+        // Acknowledged advisories keep the row, as the ONE-WORD confirmation the
+        // user asked for ("just say 'done' as the only CTA"). This branch used to
+        // HIDE the row while the icon logic below still styled an acknowledged
+        // summary with ✅ — the two disagreed, so the confirmation (and the way
+        // back to the advisory list) was never on screen. The counts stay in the
+        // button's accessible name and tooltip; the visible word stays short.
+        if (hint) hint.hidden = false;
+        hintTarget.innerHTML = '<button type="button" class="hint-ack-btn" id="at-hint-done"></button>';
+        var doneHintBtn = (typeof hint.querySelector === 'function')
+          ? hint.querySelector('#at-hint-done')
+          : null;
+        if (!doneHintBtn) {
+          // Standalone/mock mounts cannot resolve the injected button; the word
+          // must still render rather than an empty row.
+          hintTarget.textContent = _atT('at.hint.done', 'Done');
+        }
+        if (doneHintBtn) {
+          doneHintBtn.textContent = _atT('at.hint.done', 'Done');
+          if (typeof doneHintBtn.setAttribute === 'function') {
+            doneHintBtn.setAttribute('aria-label', ackSummary);
+            doneHintBtn.setAttribute('title', ackSummary);
+          }
+          if (doneHintBtn.getAttribute && doneHintBtn.getAttribute('data-hint-wired') !== '1') {
+            doneHintBtn.setAttribute('data-hint-wired', '1');
+            doneHintBtn.addEventListener('click', function (ev) {
+              if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+              if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+              try { atReviewHazards(); } catch (_) {}
+            });
+          }
+        }
       } else if (gearHintActive) {
         if (hint) hint.hidden = false;
         // THE GEAR SENTENCE IS A DOOR, not a status line (user request 2026-11:
@@ -10387,15 +10419,19 @@ function atHydrateDeployBtn(canvas) {
       var _hasInnerHintBtn = !!(hint && typeof hint.querySelector === 'function' && hint.querySelector('.hint-ack-btn, .hint-gear-btn, .hint-live-btn'));
       hintRow.classList.toggle('is-actionable', (_hintActionable || _mealsHintOpens) && !_hasInnerHintBtn);
       if ((_hintActionable || _mealsHintOpens) && !_hasInnerHintBtn) {
-        hintRow.setAttribute('role', 'button');
-        hintRow.setAttribute('tabindex', '0');
-        hintRow.style.cursor = 'pointer';
+        // Minimal mounts (panels, legacy stubs) hand this row without DOM
+        // helpers; the affordance is cosmetic there and must not throw.
+        if (typeof hintRow.setAttribute === 'function') {
+          hintRow.setAttribute('role', 'button');
+          hintRow.setAttribute('tabindex', '0');
+        }
+        if (hintRow.style) hintRow.style.cursor = 'pointer';
       } else {
         if (hintRow.getAttribute && hintRow.getAttribute('role') === 'button' && hintRow.getAttribute('data-wired-footer-hint') === '1') {
           hintRow.removeAttribute('role');
           hintRow.removeAttribute('tabindex');
         }
-        hintRow.style.cursor = '';
+        if (hintRow.style) hintRow.style.cursor = '';
       }
     }
   }
