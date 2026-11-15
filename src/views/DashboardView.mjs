@@ -3183,7 +3183,7 @@ function globalMountDashboardView(canvasEl, props) {
     if (newuserChip) newuserChip.hidden = true;
     if (isEl(completedChip)) {
       const compText = completedChip.querySelector('[data-bind="completed-trips-text"]');
-      if (compText) compText.textContent = tripsCount + ' trip' + (tripsCount === 1 ? '' : 's') + ' logged';
+      if (compText) compText.textContent = ((typeof window !== 'undefined' && window.globalT && window.globalT(tripsCount === 1 ? 'dashboard.insights.tripLogged' : 'dashboard.insights.tripsLogged', tripsCount === 1 ? '{n} trip logged' : '{n} trips logged')) || (tripsCount === 1 ? '{n} trip logged' : '{n} trips logged')).replace('{n}', String(tripsCount));
     }
     // Populate last-trip-chip with most recent trip name
     if (lastTripChip) {

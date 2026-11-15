@@ -211,6 +211,8 @@ const TD_ATTR_BRIDGE_DICT = {
       'briefing.checkGear': '🎒 CHECK YOUR GEAR →',
     // D.10 PR-N — Hero More-actions dropdown
     'dashboard.hero.action.more': 'More actions',
+    'dashboard.insights.tripLogged': '{n} trip logged',
+    'dashboard.insights.tripsLogged': '{n} trips logged',
     // D.9 PR-N — Hero Details toggle
     'dashboard.hero.toggle.details': 'Details',
     'dashboard.empty.allHidden': 'No widgets are visible. Enable widgets in the Widgets panel to see them here.',
@@ -2230,6 +2232,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.journal.randomCoverPhoto': 'Random cover photo',
     'widget.journal.activeDayLog': 'Active Day Log',
     'widget.journal.loggedCount': '{n} logged',
+    'widget.journal.loggedProgress': '{done}/{total} logged',
     'widget.journal.noTrailMomentsYet': 'No trail moments logged yet. Tap a 1-Tap Log chip above or add below.',
     'widget.journal.noMomentsForDay': 'No moments logged for this day yet.',
     'widget.journal.minTemp': 'Min Temp',
@@ -11136,6 +11139,8 @@ const TD_ATTR_BRIDGE_DICT = {
       'briefing.checkGear': '🎒 REVISA TU EQUIPO →',
     // D.10 PR-N — Hero More-actions dropdown
     'dashboard.hero.action.more': 'Más acciones',
+    'dashboard.insights.tripLogged': '{n} viaje registrado',
+    'dashboard.insights.tripsLogged': '{n} viajes registrados',
     // D.9 PR-N — Hero Details toggle
     'dashboard.hero.toggle.details': 'Detalles',
     'dashboard.empty.allHidden': 'No hay widgets visibles. Activa widgets en el panel Widgets para verlos aquí.',
@@ -13295,6 +13300,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.journal.randomCoverPhoto': 'Foto de portada aleatoria',
     'widget.journal.activeDayLog': 'Registro del día activo',
     'widget.journal.loggedCount': '{n} registrados',
+    'widget.journal.loggedProgress': '{done}/{total} registrados',
     'widget.journal.noTrailMomentsYet': 'Aún no hay momentos registrados. Toca un chip de registro rápido arriba o añade uno abajo.',
     'widget.journal.noMomentsForDay': 'Aún no hay momentos registrados para este día.',
     'widget.journal.minTemp': 'Temp. mín.',

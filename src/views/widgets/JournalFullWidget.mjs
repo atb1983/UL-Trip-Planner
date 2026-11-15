@@ -3466,7 +3466,7 @@ function mountJournalFull(slotEl, props) {
       '</div>' +
       '<div style="display:flex; gap:6px; align-items:center;">' +
         '<span class="jf-badge ' + (status.completedCount === status.total ? 'success' : (status.completedCount > 0 ? '' : 'warning')) + '">' +
-          status.completedCount + '/' + status.total + ' logged' +
+          _esc(_jft('widget.journal.loggedProgress', '{done}/{total} logged').replace('{done}', String(status.completedCount)).replace('{total}', String(status.total))) +
         '</span>' +
         '<span class="jf-badge">' + _esc(_jfDayLabel(activeDayKey, _jfZeroBasedDayKeys(Object.keys(state.days || {})))) + '</span>' +
       '</div>' +
