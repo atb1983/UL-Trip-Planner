@@ -6717,15 +6717,8 @@ function _scanTripTemps(dayArr, draft) {
         + '<span class="gp-fc-chev" aria-hidden="true">\u25BE</span>'
         + '</button>';
     }
-    // The basis note is a full-width line under the pills (the host flex rows
-    // wrap), so it explains the readings without competing with them for the
-    // reading budget.
-    var basis = basisText
-      ? '<div class="gp-fc-basis"><span class="gp-fc-basis-ico" aria-hidden="true">🌡️</span><span>'
-        + _esc(basisText) + '</span></div>'
-      : '';
     return '<div class="' + cls + '"' + (more > 0 ? ' data-gp-fc-collapsed="1"' : '') + '>'
-      + leadHtml + rest.join('') + toggle + basis + '</div>';
+      + leadHtml + rest.join('') + toggle + '</div>';
   }
 
   function _triggerStrip(ctx, draft, hasWeather, mini) {
@@ -6773,15 +6766,14 @@ function _scanTripTemps(dayArr, draft) {
       if (valN == null) return null;
       var color = (_gradeTempColor && _gradeTempColor(valN)) || (mode === 'tripdialer' ? '#22d3ee' : '#67e8f9');
       var label = showActive ? _t('widget.forecastFull.active', 'Real feel') : _t('widget.forecastFull.feels', 'Feels');
-      var shortLabel = showActive ? 'REAL' : 'FEELS';
-      // Keep visible value concise; tooltip/title carries full label.
-      var titleTxt = (showActive ? label : label) + ': ' + Math.round(valN) + '°C';
+      var shortLabel = 'MIN FEEL';
+      var titleTxt = (showActive ? _t('widget.forecast.activeExplainRealFeel', 'Trip Dialer Real Feel') : _t('widget.forecast.activeExplainProviderFeels', 'Feels like')) + ': ' + Math.round(valN) + '°C';
       var vStyle = ' style="color:' + color + ';"';
       var tint = ' style="background:' + _fcHexToRgba(color, 0.10) + ';border-color:' + _fcHexToRgba(color, 0.30) + ';"';
       var explain = null;
       if (showActive) {
         explain = {
-          airC: (ctxObj.tempLow != null && mode === 'tripdialer' ? null : null),
+          airC: null,
           feelsC: (ctxObj.providerFeelLow != null ? ctxObj.providerFeelLow : null),
           activeC: (ctxObj.activeLow != null ? ctxObj.activeLow : valN),
           effectiveMeta: null
@@ -6813,6 +6805,15 @@ function _scanTripTemps(dayArr, draft) {
       // gear the engine suggests, the companion in the Companion group that
       // appears or does not.
       if (badges[bi].key === 'gear.trigger.minTemp' && companionPill) { lead.push(companionPill); leadKeys.push('gp.companion'); }
+    }
+    // Always include min feel pill when available (lead context), even if
+    // temp-trigger badges did not produce a minTemp row.
+    var _alwaysFeel = _feelPillHtmlForCtx(ctx);
+    if (_alwaysFeel && leadKeys.indexOf('gear.trigger.minTemp') === -1) {
+      lead.unshift(_alwaysFeel);
+      leadKeys.unshift('gear.trigger.minTemp');
+      if (actPill) { lead.splice(1, 0, actPill); leadKeys.splice(1, 0, 'gp.activity'); }
+      if (companionPill) { lead.splice(actPill ? 2 : 1, 0, companionPill); leadKeys.splice(actPill ? 2 : 1, 0, 'gp.companion'); }
     }
     if (mini) {
       // MINI ROW PRIORITY (user request: "show the max temp too. if rain
@@ -6848,10 +6849,10 @@ function _scanTripTemps(dayArr, draft) {
         miniPills.push(lead[mp]);
       }
       if (!miniPills.length) return '';
-      return _fcStripHtml('gp-fc-strip gp-fc-strip--mini', miniPills, _effectiveBasisMini(ctx));
+      return _fcStripHtml('gp-fc-strip gp-fc-strip--mini', miniPills, '');
     }
     if (!lead.length) return '';
-    return _fcStripHtml('gp-fc-strip', lead, _effectiveBasisMini(ctx));
+    return _fcStripHtml('gp-fc-strip', lead, '');
   }
 
   // Missing-mandatory detection — band-scaled, shared GearKit model.
