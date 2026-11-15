@@ -197,8 +197,12 @@ test.describe('Trip Designer fills the trip from a loaded route', () => {
     // Conditions card: travel order, with the route's point types.
     // Same owner as the badge: the strip's per-point glyphs come from
     // POINT_TYPES too, so this reads the canonical vocabulary rather than a
-    // remembered emoji.
-    expect(applied.strip.join('→'))
+    // remembered emoji. The strip LEADS with the start point (user report
+    // 2026-11: it began at the first stop, so the picked origin vanished from a
+    // card that is supposed to describe the route the Where section holds).
+    expect(applied.strip.length, JSON.stringify(applied.strip)).toBe(4);
+    expect(applied.strip[0]).toContain('Trailhead');
+    expect(applied.strip.slice(1).join('→'))
       .toBe(`${glyphs.water} Beck Head→${glyphs.summit} Summit Cairn→${glyphs.shelter} Base Camp`);
     // The real map preview renders the route.
     expect(applied.leafletHostHidden).toBe(false);
