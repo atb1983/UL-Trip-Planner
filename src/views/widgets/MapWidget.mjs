@@ -561,42 +561,17 @@ import { resolveText } from '/js/i18n-bridge.mjs';
       if (!loading) _renderPreview(previewEl, lat, lon);
     }
 
-    // User request: tapping the map widget (populated state) opens the
-    // set-home / set-location right panel — same surface as the topbar
-    // location chip and the empty-state Set Location CTA. A delegated
-    // listener on the widget root keeps it working across re-renders
-    // (re-mount rewrites innerHTML).
-    // What the card currently shows, so the click handler opens the matching
-    // panel (trip place vs home base) without re-deriving anything, and can
-    // hand the panel the Wikipedia data this card already resolved.
+    // Store current place for state-change repairs; widget tap opens the full
+    // map canvas (same action as the map panel's "Open Full Map Canvas" CTA).
     slotEl._dashMapPlace = { name: name, lat: lat, lon: lon, active: isActive === true };
     slotEl._dashMapWiki = cache || null;
 
     slotEl.setAttribute('role', 'button');
     slotEl.setAttribute('tabindex', '0');
-    // The accessible name must describe what the card opens — a live trip opens
-    // the place, not the home-base editor.
     slotEl.setAttribute('aria-label', isActive
-      ? _wtext('widget.map.openPlaceAria', 'Open details for the current trip location')
-      // Same resolver as the active branch: this used to be a hardcoded English
-      // literal, so the dashboard card announced English in every locale.
-      : _wtext('widget.map.setHomeAria', 'Set home base location'));
+      ? _wtext('widget.map.openFullAriaActive', 'Open full map canvas for current trip location')
+      : _wtext('widget.map.openFullAria', 'Open full map canvas'));
     slotEl.classList.add('dash-map-widget--clickable');
-    if (!slotEl._dashMapOpenHomeWired) {
-      slotEl._dashMapOpenHomeWired = true;
-      slotEl.addEventListener('click', function (e) {
-        // Ignore clicks on interactive children (mini-map leaflet, links).
-        var t = e.target;
-        if (t && t.closest && t.closest('a, button, .leaflet-container')) return;
-        _openPlacePanel(slotEl);
-      });
-      slotEl.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          _openPlacePanel(slotEl);
-        }
-      });
-    }
   }
 
   function _openSetHome() {
