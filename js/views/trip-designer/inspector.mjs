@@ -1641,11 +1641,27 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       wps.push({ label: tdEnvSelectedLocLabel(state, 'destination') || state.destination, primary: true, ico: wpIcoFor(lastIdx, '🏔️') });
     }
     if (wps.length >= 2) {
+      var _wpSvgOpen = '<svg class="ul-ico-svg td-env-wp-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
+      var _wpConnSvg = _wpSvgOpen + '<path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg>';
+      var _wpIcoHtml = function (ico, primary) {
+        var raw = String(ico == null ? '' : ico);
+        if (raw.indexOf('<svg') !== -1) return '<span class="td-env-wp-ico" aria-hidden="true">' + raw + '</span>';
+        var svg = '';
+        if (raw === '🏔️' || raw === '⛰️' || raw === '🏔' || raw === '⛰') {
+          svg = _wpSvgOpen + '<path d="M2 19h20"></path><path d="M9.5 18.5 14 9l4.5 9.5"></path><path d="M4.5 18.5 8 12l1.6 2.7"></path></svg>';
+        } else if (raw === '📍' || raw === '🚩') {
+          svg = _wpSvgOpen + '<path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10Z"></path><circle cx="12" cy="11" r="2"></circle></svg>';
+        } else if (raw === '🏁') {
+          svg = _wpSvgOpen + '<path d="M5 21V4"></path><path d="M5 4h14l-3 4.5 3 4.5H5z"></path></svg>';
+        }
+        if (svg) return '<span class="td-env-wp-ico" aria-hidden="true">' + svg + '</span>';
+        return '<span class="td-env-wp-ico" aria-hidden="true">' + esc(raw) + '</span>';
+      };
       var wpHtml = '';
       for (var wj = 0; wj < wps.length; wj++) {
-        if (wj > 0) wpHtml += '<span class="td-env-wp-conn" aria-hidden="true">→</span>';
+        if (wj > 0) wpHtml += '<span class="td-env-wp-conn" aria-hidden="true">' + _wpConnSvg + '</span>';
         wpHtml += '<span class="td-env-wp' + (wps[wj].primary ? ' td-env-wp-primary' : '') + '">'
-          + esc(wps[wj].ico + ' ' + wps[wj].label) + '</span>';
+          + _wpIcoHtml(wps[wj].ico, wps[wj].primary) + '<span class="td-env-wp-lbl">' + esc(wps[wj].label) + '</span></span>';
       }
       wpList.innerHTML = wpHtml;
       wpStrip.hidden = false;
