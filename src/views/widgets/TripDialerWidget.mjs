@@ -5223,9 +5223,16 @@ function mountTripDialerWidget(slotEl, props) {
     // Fill to the waypoint being walked TO (user request 2026-11: progress read as
     // dead at 0% for the whole first leg). Nothing current → fall back to the
     // logged fraction, which is what a finished chain shows.
-    var _fillPct = _currentIdx > 0
-      ? Math.round((_currentIdx / Math.max(1, pips.length - 1)) * 100)
-      : Math.round((_doneCount / Math.max(1, pips.length)) * 100);
+    var _fillPct = 0;
+    if (_currentIdx > 0) {
+      // Progress is measured to the previous waypoint/checkpoint reached; while
+      // heading toward the current target we haven't completed that leg yet.
+      _fillPct = Math.round(((_currentIdx - 1) / Math.max(1, pips.length - 1)) * 100);
+    } else if (_currentIdx === 0) {
+      _fillPct = 0;
+    } else {
+      _fillPct = Math.round((_doneCount / Math.max(1, pips.length)) * 100);
+    }
     _fillPct = Math.max(0, Math.min(100, _fillPct));
     var _progressLabel = '';
     if (_currentIdx >= 0 && pips[_currentIdx]) {
