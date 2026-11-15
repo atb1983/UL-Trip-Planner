@@ -771,13 +771,34 @@ function atEnvelopeRouteBand() {
  * wind, …, days }`). Normalizing here means a caller can hand over the payload
  * it is DISPLAYING without reshaping it first.
  */
+// ONE reading parser for every weather value the scorer charges for (user
+// report 2026-11: "and differ again"). The designer card hands over the payload
+// it is DISPLAYING, and a displayed reading can be a formatted string
+// ("36 km/h", "40%", "14°C"); `typeof v === 'number'` read that as calm air, so
+// one 36 km/h wind scored −13 in Active Trip and 0 beside it in the designer —
+// same forecast, same threshold, two answers. A unit is a presentation of a
+// number, not a different reading. Absent → null (never a fabricated 0): the
+// caller decides what "not stated" means for its own penalty.
+function atSlotReading(v) {
+  if (typeof v === 'number') return isFinite(v) ? v : null;
+  if (typeof v !== 'string') return null;
+  var m = v.match(/-?\d+(?:\.\d+)?/);
+  if (!m) return null;
+  var n = Number(m[0]);
+  return isFinite(n) ? n : null;
+}
+
 function atWeatherCurrentOf(wData) {
   if (!wData || typeof wData !== 'object') return null;
   if (wData.current && typeof wData.current === 'object') return wData.current;
-  if (typeof wData.temp !== 'number') return null;
-  var pick = function (k) { return (typeof wData[k] === 'number') ? wData[k] : undefined; };
+  var flatTemp = atSlotReading(wData.temp);
+  if (flatTemp == null) return null;
+  var pick = function (k) {
+    var n = atSlotReading(wData[k]);
+    return n == null ? undefined : n;
+  };
   return {
-    temp: wData.temp,
+    temp: flatTemp,
     feel: pick('feel'),
     wind: pick('wind'),
     gust: pick('gust'),
@@ -4220,24 +4241,27 @@ function atComputeTripScore(draft, wxOverride) {
   var totalDed = 0;
   if (hasLive) {
     var c = wData.current;
-    var wind = typeof c.wind === 'number' ? c.wind : 0;
+    // Every reading goes through the ONE parser (atSlotReading), so the same
+    // forecast scores the same whether it arrives as numbers (the service
+    // payload) or as the formatted strings a display payload carries.
+    var wind = atSlotReading(c.wind) || 0;
     // Gusts are the hazard the wind penalty should charge for: atWxService's
     // aggregate already prefers a higher gust, and this keeps a payload that
     // states only `gust` from scoring as calm.
-    var gust = typeof c.gust === 'number' ? c.gust : 0;
+    var gust = atSlotReading(c.gust) || 0;
     if (gust > wind) wind = gust;
-    var rain = typeof c.rain === 'number' ? c.rain : 0;
-    var temp = typeof c.temp === 'number' ? c.temp : 0;
+    var rain = atSlotReading(c.rain) || 0;
+    var temp = atSlotReading(c.temp) || 0;
     // Precipitation AMOUNT (mm per 3h block). Absent → 0 for the PENALTY math
     // only: a payload that states no amount cannot be charged for one, and
     // null/undefined must not become a claim of "0 mm fell".
-    var precipMm = typeof c.precipMm === 'number' && isFinite(c.precipMm) ? c.precipMm : 0;
-    var snowMm = typeof c.snowMm === 'number' && isFinite(c.snowMm) ? c.snowMm : 0;
+    var precipMm = atSlotReading(c.precipMm) || 0;
+    var snowMm = atSlotReading(c.snowMm) || 0;
     // Providers format feels-like as a string ("-8°C") — parse the number
     // out so the feels-like temp feeds the cold/heat penalty in demo and
     // live data alike (falling back to raw temp when unparseable).
     var feel = window.parseFeel(c.feel, temp);
-    var uvi = typeof c.uvi === 'number' ? c.uvi : 0;
+    var uvi = atSlotReading(c.uvi) || 0;
     if (wind >= WX_THRESH.WIND) {
       var windPen = Math.round((wind - 25) * 1.2);
       deductions.push({ icon: '💨', label: 'Wind impact', val: windPen, pct: Math.min(100, windPen * 8), why: 'Sustained wind ' + wind + ' km/h exceeds the ' + WX_THRESH.WIND + ' km/h threshold — (wind−25)×1.2 = −' + windPen });
@@ -12333,20 +12357,22 @@ function atHydrateScoreCard(canvas, draft) {
       wData = atAggregateWeather(wData, draft);
       if (wData && wData.current) {
         var c = wData.current;
-        var wind = typeof c.wind === 'number' ? c.wind : 0;
+        // The ONE reading parser (atSlotReading), so this breakdown and the
+        // canonical score charge the same numbers for the same payload.
+        var wind = atSlotReading(c.wind) || 0;
         // Gusts over sustained wind — mirrors atComputeTripScore.
-        var gust = typeof c.gust === 'number' ? c.gust : 0;
+        var gust = atSlotReading(c.gust) || 0;
         if (gust > wind) wind = gust;
-        var rain = typeof c.rain === 'number' ? c.rain : 0;
-        var temp = typeof c.temp === 'number' ? c.temp : 0;
+        var rain = atSlotReading(c.rain) || 0;
+        var temp = atSlotReading(c.temp) || 0;
         // Amount half of the rain hazard — same bounded pair as the canonical
         // score (probability + amount share PRECIP_RAIN_CAP).
-        var precipMm = typeof c.precipMm === 'number' && isFinite(c.precipMm) ? c.precipMm : 0;
-        var snowMm = typeof c.snowMm === 'number' && isFinite(c.snowMm) ? c.snowMm : 0;
+        var precipMm = atSlotReading(c.precipMm) || 0;
+        var snowMm = atSlotReading(c.snowMm) || 0;
         // Feel arrives as a string ("-8°C") from both providers — parse it
         // so the breakdown mirrors the canonical atComputeTripScore math.
         var feel = window.parseFeel(c.feel, temp);
-        var uvi = typeof c.uvi === 'number' ? c.uvi : 0;
+        var uvi = atSlotReading(c.uvi) || 0;
         if (wind >= WX_THRESH.WIND) {
           var windPen = Math.round((wind - 25) * 1.2);
           deductions.push({ icon: '💨', label: 'Wind impact', val: windPen, pct: Math.min(100, windPen * 8) });
