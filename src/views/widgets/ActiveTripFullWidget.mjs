@@ -4538,6 +4538,10 @@ function mountActiveTripFull(slotEl, props) {
   // Trip Dialer companion card (user request): the canonical readiness card
   // renders at the top of the briefing column in every trip state.
   var companionCardHtml = _companionCardHtml(draft, state, wData);
+  // Does the companion card own the progress + next-stop rows? When it renders,
+  // yes: the route tab then states only what the companion cannot (the route's
+  // own measurement, the legs, the check-in action).
+  var _companionOwnsProgress = !!companionCardHtml;
 
   var _roleLabelFull = _wpRole === 'destination' ? _t('widget.activeTrip.role.destination', 'Destination') : (_wpRole === 'trip' ? _t('widget.activeTrip.role.trip', 'Trip') : _t('widget.activeTrip.role.start', 'Start'));
   // Tabs Bar — plugin-gated (user request): tabs whose owning plugin is
@@ -4901,14 +4905,17 @@ function mountActiveTripFull(slotEl, props) {
                     }
                   }
                 } catch (_) { _nextEtaLbl = ''; }
+                // The next-stop NAME is the companion card's row when that card
+                // is on screen (single source); the metrics and the action stay
+                // here, because they are the route's detail, not a copy of it.
                 _nextCard = '<div style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.25); border-radius:10px; padding:12px 14px; margin-top:8px;">' +
-                  '<div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">' +
+                  (_companionOwnsProgress ? '' : ('<div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">' +
                     '<span style="font-size:13px;">' + _typeIco + '</span>' +
                     '<div>' +
                       '<div style="font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#6ee7b7;">' + _esc(_t('widget.activeTrip.route.next', 'Next')) + ': ' + _esc(_typeLabel) + '</div>' +
                       '<div style="font-size:12px; font-weight:800; color:#fff;">' + _esc(_nextTitle) + '</div>' +
                     '</div>' +
-                  '</div>' +
+                  '</div>')) +
                   (_nextTags.length ? '<div style="font-size:9.5px; color:#fde68a; font-weight:700; margin-bottom:6px;">' + _esc(_nextTags.join(' · ')) + '</div>' : '') +
                   '<div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:8px;">' +
                     (_nwpDist != null && !_isRound ? '<div style="font-size:10px; color:#94a3b8;"><span style="color:#6ee7b7; font-weight:700;">' + _fmtKm(_nwpDist) + '</span> ' + _esc(_t('widget.activeTrip.route.toGo', 'to go')) + '</div>' : '') +
@@ -4930,7 +4937,13 @@ function mountActiveTripFull(slotEl, props) {
                   (_plannedReturnLbl ? '<div style="font-size:10px; color:#94a3b8; margin-top:4px;">' + _esc(_t('widget.activeTrip.route.plannedReturnShort', 'Planned return')) + ': <b style="color:#e2e8f0;">' + _esc(_plannedReturnLbl) + '</b></div>' : '') +
                 '</div>';
               }
-              return '<div style="background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px 14px;">' +
+              // ONE progress row on screen. The Trip Dialer companion card is
+              // the single source for progress and the next stop when it is
+              // rendered (user request 2026-11), so this pane then drops BOTH
+              // of its restatements: the bar with its label, and the next-stop
+              // header. What survives is the route's own measurement (gain /
+              // loss), the per-leg detail below, and the check-in ACTION.
+              var _progressCardHtml = '<div style="background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:12px 14px;">' +
                 '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
                   '<span style="font-size:11px; font-weight:700; color:#fff;">' + _esc(_t('widget.activeTrip.route.progress', 'Route Progress')) + '</span>' +
                   '<span id="atf-route-progress-lbl" style="font-size:10px; font-weight:800; color:' + (_rtPct >= 100 && !_isRound ? '#10b981' : '#06b6d4') + ';">' + _esc(_rtCountLabel) + '</span>' +
@@ -4939,9 +4952,10 @@ function mountActiveTripFull(slotEl, props) {
                   '<div style="height:100%; width:' + _rtPct + '%; background:linear-gradient(90deg,#06b6d4,#10b981); border-radius:99px; transition:width 0.3s ease;"></div>' +
                 '</div>' +
                 ((_progressKmEst != null && _progressKmEst > 0) ? '<div style="font-size:9.5px; color:#94a3b8; margin-top:6px;">' + (_progressIsEstimate ? '~ ' : '') + _fmtKm(_progressKmEst) + ' done' + (routeDist != null && routeDist > 0 ? ' · ' + _fmtKm(Math.max(0, routeDist - _progressKmEst)) + ' ' + _esc(_t('widget.activeTrip.route.toGo', 'to go')) : '') + '</div>' : '') +
-                ((_rtGain != null || _rtLoss != null) ? '<div style="font-size:9.5px; color:#94a3b8; margin-top:4px;">' + _esc(_t('widget.activeTrip.route.elevTotals', '↗ {gain} gain · ↘ {loss} loss', { gain: _fmtElev(_rtGain || 0), loss: _fmtElev(_rtLoss || 0) })) + '</div>' : '') +
                 _planRows +
-              '</div>' + _nextCard;
+              '</div>';
+              var _elevTotalsLine = ((_rtGain != null || _rtLoss != null) ? '<div style="font-size:9.5px; color:#94a3b8; margin:2px 0 6px;">' + _esc(_t('widget.activeTrip.route.elevTotals', '↗ {gain} gain · ↘ {loss} loss', { gain: _fmtElev(_rtGain || 0), loss: _fmtElev(_rtLoss || 0) })) + '</div>' : '');
+              return (_companionOwnsProgress ? _elevTotalsLine : _progressCardHtml + _elevTotalsLine) + _nextCard;
             })() +
 
             // Stop timeline (stops, not "waypoints" — the panel's own

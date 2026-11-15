@@ -1441,6 +1441,70 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
   // old line printed the route's total plus `routeDist - legDistances[current]`
   // as "done", which is the distance still AHEAD to the waypoint being
   // walked to).
+  // User request (single source): once the Trip Dialer companion card is on
+  // screen it owns the progress row and the next-stop row, so the route tab
+  // states neither a second bar nor a second next-stop header — only the
+  // route's own measurement, the legs, and the check-in ACTION.
+  await tester.group('route tab: the companion card is the single progress + next-stop source', (t) => {
+    function mountPane(withCompanion) {
+      const sb = buildSandbox({
+        storage: {
+          'td_shell_designer_draft': JSON.stringify({
+            name: 'Sierra Loop', origin: 'Yosemite', activity: 'hike',
+            durationDays: 1, distance: 24, routeId: 'r1',
+          }),
+          'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+          'mission_deployed_at': String(Date.now() - 3600 * 1000),
+        },
+      });
+      sb.sandbox.window.SavedRoutesPanel = {
+        getRoutes: function () {
+          return [{ id: 'r1', distance: 24, ascent: 400, descent: 300, waypoints: [
+            { name: 'Trailhead', distance: 0, lat: 37.70, lon: -119.50, elevation: 2000 },
+            { name: 'Waterfall', distance: 6, lat: 37.72, lon: -119.49, elevation: 2400 },
+            { name: 'Camp', distance: 12, lat: 37.74, lon: -119.48, elevation: 2100 },
+          ] }];
+        },
+      };
+      if (withCompanion) {
+        sb.sandbox.window.TripDialerCompanionCard = {
+          collect: function (draft) { return { draft: draft, phase: 'active' }; },
+          render: function () {
+            return '<div class="br-card" data-trip-dialer-companion="1">'
+              + '<div class="br-card-head"></div><div class="br-card-sep"></div>'
+              + '<div class="br-ot-hero"><div class="br-ot-dist">1 / 24 km</div></div>'
+              + '<div class="br-ot-route" role="img" aria-label="4 percent of the route covered"><i style="width:4%"></i><b style="left:4%"></b></div>'
+              + '<div class="br-ot-next"><span>Next <b>Waterfall</b></span></div></div>';
+          },
+        };
+      }
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+      const html = slot._innerHTML;
+      const start = html.indexOf('id="atf-pane-route"');
+      return { html: html, pane: html.slice(start === -1 ? 0 : start) };
+    }
+
+    const withC = mountPane(true);
+    const without = mountPane(false);
+    t.assert(without.pane.indexOf('id="atf-route-progress-lbl"') !== -1
+      && without.pane.indexOf('id="atf-route-checkin"') !== -1,
+      'no companion card → the route tab states progress and the next stop itself');
+    t.assert(withC.html.indexOf('data-trip-dialer-companion="1"') !== -1,
+      'the companion card is on screen');
+    t.assert(withC.pane.indexOf('id="atf-route-progress-lbl"') === -1
+      && withC.pane.indexOf('Route Progress') === -1,
+      'companion on screen → the route tab renders no second progress bar');
+    t.assert(withC.pane.indexOf('>Next: ') === -1,
+      'and no second next-stop header (the companion names the stop)');
+    t.assert(withC.pane.indexOf('id="atf-route-checkin"') !== -1
+      && withC.pane.indexOf('Check In: Trailhead') !== -1,
+      'the check-in ACTION survives — it is a control, not a restated fact');
+    t.assert(withC.pane.indexOf('400 m gain') !== -1,
+      'the route’s own measurement (gain / loss) still renders here');
+  });
+
   await tester.group('route progress: distance covered, never the route total', (t) => {
     function progressHtml(checkedIds) {
       const sb = buildSandbox({
