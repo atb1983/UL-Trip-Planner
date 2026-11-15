@@ -7764,48 +7764,11 @@ function _scanTripTemps(dayArr, draft) {
     var chips = '';
     var overnight = _isOvernightTrip(draft);
     var nights = _nightsTxt(draft);
-    var _tripWindowTxt = (function (d) {
-      if (!d) return '';
-      var startRaw = d.startDate || d.start || d.date || '';
-      var endRaw = d.endDate || d.end || '';
-      var startMs = Date.parse(String(startRaw || ''));
-      var endMs = Date.parse(String(endRaw || ''));
-      var hasStartTime = /T\d{2}:\d{2}/.test(String(startRaw || '')) || !!(d.startTime || d.time);
-      var hasEndTime = /T\d{2}:\d{2}/.test(String(endRaw || ''));
-      if (!isFinite(startMs) && d.startDate && d.startTime) startMs = Date.parse(String(d.startDate) + 'T' + String(d.startTime));
-      if (!isFinite(endMs) && d.endDate && d.endTime) endMs = Date.parse(String(d.endDate) + 'T' + String(d.endTime));
-      if (!isFinite(endMs) && isFinite(startMs)) {
-        var durH = Number(d.durationHours);
-        var durD = Number(d.durationDays);
-        if (isFinite(durH) && durH > 0) endMs = startMs + durH * 3600000;
-        else if (isFinite(durD) && durD > 0) endMs = startMs + durD * 86400000;
-        else if (Number(d.nights) > 0) endMs = startMs + Number(d.nights) * 86400000;
-      }
-      function fmt(ms, showTime) {
-        if (!isFinite(ms)) return '';
-        try {
-          var dt = new Date(ms);
-          var date = dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-          if (!showTime) return date;
-          var time = dt.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
-          return date + ' ' + time;
-        } catch (_) { return ''; }
-      }
-      var startTxt = fmt(startMs, true);
-      var endTxt = fmt(endMs, true);
-      if (!startTxt && !endTxt) return '';
-      if (startTxt && endTxt) return startTxt + ' – ' + endTxt;
-      return startTxt || endTxt;
-    })(draft);
     chips += _tripRuleChip(_gpWxIconWrap('moon', 'gp-wx-tint-shape'), _t('widget.gearpack.rules.shape', 'Shape'),
       overnight ? _t('widget.gearpack.rules.overnight', 'Overnight') : _t('widget.gearpack.rules.dayTrip', 'Day trip'),
       overnight
         ? _tWith('widget.gearpack.rules.overnightWhy', 'Sleep system and shelter added for {nights}.', { nights: nights })
         : _t('widget.gearpack.rules.dayTripWhy', 'No sleep or shelter gear.'));
-    if (_tripWindowTxt) {
-      chips += _tripRuleChip(_gpWxIconWrap('sun', 'gp-wx-tint-sun'), _t('widget.gearpack.rules.tripWindow', 'Trip window'), _tripWindowTxt,
-        _t('widget.gearpack.rules.tripWindowWhy', 'Weather and gear recommendations are based on this trip window.'));
-    }
     // WHAT the weather rules are graded on. The chips below state an air
     // reading (Dawn Low / Day Peak) and, when the engine ran, the active one
     // beside it — this chip says which of the two sizes the pack.
@@ -8006,8 +7969,6 @@ function _scanTripTemps(dayArr, draft) {
     var endRaw = d.endDate || d.end || '';
     var startMs = Date.parse(String(startRaw || ''));
     var endMs = Date.parse(String(endRaw || ''));
-    var hasStartTime = /T\d{2}:\d{2}/.test(String(startRaw || '')) || !!(d.startTime || d.time);
-    var hasEndTime = /T\d{2}:\d{2}/.test(String(endRaw || ''));
     if (!isFinite(startMs) && d.startDate && d.startTime) startMs = Date.parse(String(d.startDate) + 'T' + String(d.startTime));
     if (!isFinite(endMs) && d.endDate && d.endTime) endMs = Date.parse(String(d.endDate) + 'T' + String(d.endTime));
     if (!isFinite(endMs) && isFinite(startMs)) {
@@ -8017,18 +7978,17 @@ function _scanTripTemps(dayArr, draft) {
       else if (isFinite(durD) && durD > 0) endMs = startMs + durD * 86400000;
       else if (Number(d.nights) > 0) endMs = startMs + Number(d.nights) * 86400000;
     }
-    function fmt(ms, showTime) {
+    function fmt(ms) {
       if (!isFinite(ms)) return '';
       try {
         var dt = new Date(ms);
         var date = dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-        if (!showTime) return date;
         var time = dt.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
         return date + ' ' + time;
       } catch (_) { return ''; }
     }
-    var startTxt = fmt(startMs, hasStartTime || isFinite(startMs));
-    var endTxt = fmt(endMs, hasEndTime || (isFinite(endMs) && (Number(d.durationHours) > 0 || /T\d{2}:\d{2}/.test(String(endRaw || '')))));
+    var startTxt = fmt(startMs);
+    var endTxt = fmt(endMs);
     if (!startTxt && !endTxt) return '';
     if (startTxt && endTxt) return startTxt + ' – ' + endTxt;
     return startTxt || endTxt;
