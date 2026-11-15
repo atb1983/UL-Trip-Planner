@@ -2016,9 +2016,10 @@ var AT_HERO_TEMPLATE = `
         <span class="predep-checks-chev" aria-hidden="true">▾</span>
       </button>
       <button type="button" class="btn-step-action amber deploy-btn pre-deploy" id="at-deploy-btn" aria-label="Continue trip setup" data-i18n-aria-label="at.cta.continueSetup">
-        <!-- atHydrateDeployBtn writes the phase icon here (`.deploy-icon`). The
+        <!-- atHydrateDeployBtn writes the phase icon into .deploy-icon. The
              slot was missing from this template, so the hydration queried an
-             element that never existed and the CTA rendered label-only. -->
+             element that never existed and the CTA rendered label-only.
+             (No backticks in this comment: it lives in a template literal.) -->
         <span class="deploy-icon" aria-hidden="true"></span>
         <span class="deploy-label" data-i18n="at.cta.startTrip">START TRIP (DEPART ON TRAIL)</span>
       </button>
@@ -10201,7 +10202,7 @@ function atHydrateDeployBtn(canvas) {
         // back to the advisory list) was never on screen. The counts stay in the
         // button's accessible name and tooltip; the visible word stays short.
         if (hint) hint.hidden = false;
-        hintTarget.innerHTML = '<button type="button" class="hint-ack-btn" id="at-hint-done"></button>';
+        hintTarget.innerHTML = '<button type="button" class="hint-ack-btn hint-done-btn" id="at-hint-done"></button>';
         var doneHintBtn = (typeof hint.querySelector === 'function')
           ? hint.querySelector('#at-hint-done')
           : null;
