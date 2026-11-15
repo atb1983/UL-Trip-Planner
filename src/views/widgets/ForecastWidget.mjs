@@ -2315,7 +2315,6 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   }
 
   function _showActiveFeelExplanation(slotEl) {
-    var locale = _locale();
     var title = _t('widget.forecast.activeExplainDialogTitle', 'Why “Active” temperature?');
     var body = _t('widget.forecast.activeExplainDialogBody',
       '<p><strong>Active temperature</strong> is an adjusted “effective” temperature for current conditions and movement.</p><p>It can differ from air temperature and feels-like because it accounts for factors such as sun, wind, humidity, ground/terrain, and recent temperature trend (when data is available).</p>');
@@ -2328,7 +2327,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     } catch (_) {}
     try {
       if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-        window.globalShowToast(title, locale === 'es' ? 'info' : 'info');
+        window.globalShowToast(title, _t('widget.forecastFull.active', 'Active'));
       }
     } catch (_) {}
   }
