@@ -1251,7 +1251,14 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
             var _feelEl = slotEl.querySelector('[data-bind="fc-hero-now-feel"]');
             if (_feelEl) _feelEl.disabled = (_feelKind !== 'active');
             var _airTemp = (typeof curNow.temp === 'number') ? curNow.temp : (typeof temp === 'number' ? temp : null);
-            var _feelsLike = (typeof curNow.feel === 'number') ? curNow.feel : (typeof curNow.feelsC === 'number' ? curNow.feelsC : null);
+            var _feelsLike = (typeof curNow.feel === 'number') ? curNow.feel
+              : (typeof curNow.feelsC === 'number') ? curNow.feelsC
+              : (typeof curNow.feelsLike === 'number') ? curNow.feelsLike
+              : (typeof curNow.feels_like === 'number') ? curNow.feels_like
+              : (typeof curNow.apparentTemperature === 'number') ? curNow.apparentTemperature
+              : (typeof curNow.apparentTemp === 'number') ? curNow.apparentTemp
+              : (curNow.main && typeof curNow.main.feels_like === 'number') ? curNow.main.feels_like
+              : null;
             var _effMeta = (curNow && curNow.effectiveMeta) ? curNow.effectiveMeta : null;
             if (!_effMeta && _feelKind === 'active' && typeof window !== 'undefined' && window.EffectiveTemperature) {
               try {
