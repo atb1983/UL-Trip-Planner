@@ -862,7 +862,11 @@ function atAggregateWeather(wData, draft) {
       function consider(slot) {
         if (!slot || typeof slot !== 'object') return;
         var t = Number(slot.temp); if (isFinite(t) && t > maxTemp) maxTemp = t;
-        var f = Number(window.parseFeel(slot.feel, slot.temp));
+        // Same preference as the score engine: the effective reading is what the
+        // trip is graded on, and `feel` is only its stand-in when absent.
+        var f = slot.effectiveC != null && isFinite(Number(slot.effectiveC))
+          ? Number(slot.effectiveC)
+          : Number(window.parseFeel(slot.feel, slot.temp));
         if (isFinite(f) && f < minFeel) minFeel = f;
         var w = Number(slot.wind); if (isFinite(w) && w > maxWind) maxWind = w;
         var r = Number(slot.rain); if (isFinite(r) && r > maxRain) maxRain = r;

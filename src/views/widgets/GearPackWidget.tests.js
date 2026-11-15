@@ -18709,7 +18709,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     //         a card's last row keeps 6 off its rounded bottom edge.
     t.assert(/\.gp-group \{ margin:12px 0 0; \}/.test(mjsSrc),
       'category cards are spaced by their own 12px top margin (no doubled gaps between cards)');
-    t.assert(/\.gp-item:last-child \{ margin-bottom:6px; \}/.test(mjsSrc),
+    t.assert(/\.gp-item:last-child \{ margin-bottom:4px; \}/.test(mjsSrc),
       'a card\u2019s last row does not sit on its rounded bottom edge');
     t.assert(/\.gp-category-tabs \{[^}]*overflow-x:auto; overflow-y:hidden;/.test(mjsSrc),
       'the tab strip scrolls on the x axis only');

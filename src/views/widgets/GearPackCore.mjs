@@ -3057,10 +3057,13 @@ function _ghostRow(name, entry) {
   // while a sunny afternoon cannot remove the cold-weather kit the raw low
   // already justified. Slots without `effectiveC` contribute nothing, so this
   // is a no-op for payloads that predate the engine.
-  function _dayEffectiveLowC(day) {
-    var raw = _dayLowC(day);
-    if (!day || typeof day !== 'object') return raw;
-    var slots = [day.cold, day.start, day.peak];
+  // Effective-only extreme for a day (null when no slot states one). The
+  // raw-union wrappers below use it, and so does the Conditions card: the
+  // "active" figure is what the band is sized on, so it is reported beside
+  // the air reading rather than re-derived by the render.
+  function _dayEffectiveExtreme(day, wantLow) {
+    if (!day || typeof day !== 'object') return null;
+    var slots = wantLow ? [day.cold, day.start, day.peak] : [day.peak, day.start, day.cold];
     if (Array.isArray(day.hourly)) {
       for (var hi = 0; hi < day.hourly.length; hi++) {
         if (day.hourly[hi] && day.hourly[hi].slot) slots.push(day.hourly[hi].slot);
@@ -3069,26 +3072,21 @@ function _ghostRow(name, entry) {
     var eff = null;
     for (var i = 0; i < slots.length; i++) {
       var v = _slotEffectiveC(slots[i]);
-      if (v != null && (eff == null || v < eff)) eff = v;
+      if (v != null && (eff == null || (wantLow ? v < eff : v > eff))) eff = v;
     }
+    return eff;
+  }
+
+  function _dayEffectiveLowC(day) {
+    var raw = _dayLowC(day);
+    var eff = _dayEffectiveExtreme(day, true);
     if (eff == null) return raw;
     return raw == null ? eff : Math.min(raw, eff);
   }
 
   function _dayEffectiveHighC(day) {
     var raw = _dayHighC(day);
-    if (!day || typeof day !== 'object') return raw;
-    var slots = [day.peak, day.start, day.cold];
-    if (Array.isArray(day.hourly)) {
-      for (var hi = 0; hi < day.hourly.length; hi++) {
-        if (day.hourly[hi] && day.hourly[hi].slot) slots.push(day.hourly[hi].slot);
-      }
-    }
-    var eff = null;
-    for (var i = 0; i < slots.length; i++) {
-      var v = _slotEffectiveC(slots[i]);
-      if (v != null && (eff == null || v > eff)) eff = v;
-    }
+    var eff = _dayEffectiveExtreme(day, false);
     if (eff == null) return raw;
     return raw == null ? eff : Math.max(raw, eff);
   }
@@ -3157,8 +3155,10 @@ function _ghostRow(name, entry) {
 // start / peak / cold readings, so a payload with no hourly rows still widens.
 var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
 function _scanTripTemps(dayArr, draft) {
-    var lo = null, hi = null;
-    if (!Array.isArray(dayArr) || dayArr.length === 0) return { lo: lo, hi: hi };
+    var lo = null, hi = null, effLo = null, effHi = null;
+    if (!Array.isArray(dayArr) || dayArr.length === 0) {
+      return { lo: lo, hi: hi, effLo: effLo, effHi: effHi };
+    }
     var nDays = _tripForecastDayCount(draft);
     var limit = nDays > 0 ? Math.min(nDays, dayArr.length) : dayArr.length;
     var leadCap = _actionableLeadDays();
@@ -3169,8 +3169,14 @@ function _scanTripTemps(dayArr, draft) {
       var dh = _dayEffectiveHighC(dayArr[di]);
       if (dl != null && (lo == null || dl < lo)) lo = dl;
       if (dh != null && (hi == null || dh > hi)) hi = dh;
+      // The effective-only extremes are carried alongside the union: the band
+      // has already folded them in, and the card states them separately.
+      var el = _dayEffectiveExtreme(dayArr[di], true);
+      var eh = _dayEffectiveExtreme(dayArr[di], false);
+      if (el != null && (effLo == null || el < effLo)) effLo = el;
+      if (eh != null && (effHi == null || eh > effHi)) effHi = eh;
     }
-    return { lo: lo, hi: hi };
+    return { lo: lo, hi: hi, effLo: effLo, effHi: effHi };
   }
 
   // The WORST rain / wind / UV over the same trip window `_scanTripTemps`
@@ -3335,6 +3341,9 @@ function _scanTripTemps(dayArr, draft) {
     // reached GearKit as rain-only and never selected wind protection.
     var ctx = { dayTemp: '--', nightTemp: '--', wind: '--', precip: '--', sky: '⛅',
                 tempHigh: null, tempLow: null, rain: null, windKmh: null, uvi: null,
+                // Effective-only extremes (the Conditions card's "active"
+                // reading); null when no slot states an effective temperature.
+                activeLow: null, activeHigh: null,
                 // Precipitation AMOUNT (mm per 3h block) and its snow half. null
                 // means no slot in the trip window stated one — never 0 mm.
                 precipMm: null, snowMm: null,
@@ -3356,7 +3365,11 @@ function _scanTripTemps(dayArr, draft) {
             (Array.isArray(cand.days) && cand.days.length) ? cand.days
               : (Array.isArray(cand.daily) ? cand.daily : []),
             draft);
-          if (scan0.lo != null || scan0.hi != null) { lo = scan0.lo; hi = scan0.hi; break; }
+          if (scan0.lo != null || scan0.hi != null) {
+            lo = scan0.lo; hi = scan0.hi;
+            ctx.activeLow = scan0.effLo; ctx.activeHigh = scan0.effHi;
+            break;
+          }
         }
       }
     } catch (_) {}
@@ -3383,6 +3396,8 @@ function _scanTripTemps(dayArr, draft) {
           var scanS = _scanTripTemps(seamWx.days, draft);
           if (lo == null) lo = scanS.lo;
           if (hi == null) hi = scanS.hi;
+          if (ctx.activeLow == null) ctx.activeLow = scanS.effLo;
+          if (ctx.activeHigh == null) ctx.activeHigh = scanS.effHi;
         }
       } catch (_) {}
     }
@@ -3418,6 +3433,8 @@ function _scanTripTemps(dayArr, draft) {
           draft);
         lo = scanW.lo;
         hi = scanW.hi;
+        ctx.activeLow = scanW.effLo;
+        ctx.activeHigh = scanW.effHi;
       }
       // …and rain / wind / UV widen over the SAME window, by the SAME day
       // count and lead-time cap. Written as MAX so a wetter or windier live
@@ -7685,6 +7702,18 @@ function _scanTripTemps(dayArr, draft) {
     // surface states the same reading twice.
     var nightVal = ctx.nightTemp != null ? ctx.nightTemp : (tempLow != null ? tempLow : '--');
     var dayVal = ctx.dayTemp != null ? ctx.dayTemp : (tempHigh != null ? tempHigh : '--');
+    // The chip's reading is the AIR figure the band was widened from; when the
+    // engine states a different effective one, it is named beside it — the
+    // checklist's band is sized on that reading, so hiding it made the chip and
+    // the packing advice describe two different trips.
+    function _activeReadSuffix(effC, shown) {
+      if (effC == null || !isFinite(Number(effC))) return '';
+      var eff = Math.round(Number(effC)) + '°C';
+      if (!shown || shown === '--' || shown === eff) return '';
+      return ' &middot; ' + _tWith('widget.gearpack.activeRead', 'active {temp}', { temp: eff });
+    }
+    var nightActive = _activeReadSuffix(ctx.activeLow, nightVal);
+    var dayActive = _activeReadSuffix(ctx.activeHigh, dayVal);
     var windVal = ctx.wind != null ? ctx.wind : '0';
     var rainVal = ctx.precip != null ? ctx.precip : (ctx.rain != null ? ctx.rain : '0');
     // The chips' OWN verdicts, read from the same trigger list the strip uses.
@@ -7697,11 +7726,11 @@ function _scanTripTemps(dayArr, draft) {
     var chipRain = !!trigOn['gear.trigger.rainy'];
     var _ruleChips = '<div class="gp-wx-manual-triggers">'
       + '<div class="wx-rule-chip">'
-        + '<div class="wx-rule-top"><span' + _gradeStyle('temp', nightVal) + '>\u2744\uFE0F Dawn Low (' + nightVal + ')</span><span class="card-badge ' + (freezing ? 'amber' : 'green') + '">' + (freezing ? 'FREEZE' : 'NOMINAL') + '</span></div>'
+        + '<div class="wx-rule-top"><span' + _gradeStyle('temp', nightVal) + '>\u2744\uFE0F Dawn Low (' + nightVal + nightActive + ')</span><span class="card-badge ' + (freezing ? 'amber' : 'green') + '">' + (freezing ? 'FREEZE' : 'NOMINAL') + '</span></div>'
         + '<div class="wx-rule-action"><span>' + (freezing ? '\u26A0\uFE0F Sub-zero night dip \u00b7 Insulation advised' : 'Mild overnight temperature') + '</span></div>'
       + '</div>'
       + '<div class="wx-rule-chip">'
-        + '<div class="wx-rule-top"><span' + _gradeStyle('temp', dayVal) + '>\u2600\uFE0F Day Peak (' + dayVal + ')</span><span class="card-badge ' + (chipHot ? 'amber' : 'cyan') + '">' + (chipHot ? 'HEAT' : 'MILD') + '</span></div>'
+        + '<div class="wx-rule-top"><span' + _gradeStyle('temp', dayVal) + '>\u2600\uFE0F Day Peak (' + dayVal + dayActive + ')</span><span class="card-badge ' + (chipHot ? 'amber' : 'cyan') + '">' + (chipHot ? 'HEAT' : 'MILD') + '</span></div>'
         + '<div class="wx-rule-action"><span>' + (chipHot
           ? '\u26A0\uFE0F Too hot for comfort \u00b7 water, shade and rest stops essential'
           : (chipSun ? 'Sun hoody or UPF coverage advised' : 'Comfortable hiking temperature')) + '</span></div>'
