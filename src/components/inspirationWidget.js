@@ -876,8 +876,11 @@
       // don't need a basecamp (moon/activities) still flow through to the
       // standard paths below when the user actually has one.
       const userLocNameRaw = localStorage.getItem('user_location_name');
+      const resolvedLocName = (userLocNameRaw && userLocNameRaw !== 'null')
+        ? userLocNameRaw
+        : (userLocName || '');
       const hasCoords = !!(userCoords && Number.isFinite(userCoords.lat) && Number.isFinite(userCoords.lon));
-      const hasRealBasecamp = hasCoords || (!!userLocNameRaw && userLocNameRaw !== 'null' && userLocNameRaw !== 'Current Base');
+      const hasRealBasecamp = hasCoords || (!!resolvedLocName && resolvedLocName !== 'null' && resolvedLocName !== 'Current Base');
 
       // Don't early-return if moon phase / activities / saved routes are
       // enabled — they can work with just the user's base location (or the
