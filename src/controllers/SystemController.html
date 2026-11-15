@@ -343,7 +343,7 @@
       .then(res => {
         if (btn) { btn.disabled = false; btn.innerText = origText; }
         if (res.ok) {
-          if (typeof window.globalShowToast === 'function') window.globalShowToast("✅ Bug report sent. Thank you!", "success");
+          if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.bugReport.sent','✅ Bug report sent. Thank you!'))||'✅ Bug report sent. Thank you!'), "success");
           // Close the report-bug modal via the canonical shared-modal
           // helper. The underlying smc-server-error stays mounted so the
           // user can still copy the message or reload.
@@ -354,14 +354,14 @@
             if (modal) modal.remove();
           }
         } else if (res.status === 401) {
-          if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ You must be logged in to report a bug.", "error");
+          if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.bugReport.loginRequired','❌ You must be logged in to report a bug.'))||'❌ You must be logged in to report a bug.'), "error");
         } else {
-          if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ Could not send report. Try again later.", "error");
+          if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.bugReport.sendFailed','❌ Could not send report. Try again later.'))||'❌ Could not send report. Try again later.'), "error");
         }
       })
       .catch(_ => {
         if (btn) { btn.disabled = false; btn.innerText = origText; }
-        if (typeof window.globalShowToast === 'function') window.globalShowToast("❌ Network error. Try again later.", "error");
+        if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.bugReport.networkError','❌ Network error. Try again later.'))||'❌ Network error. Try again later.'), "error");
       });
   }
   window.globalSubmitBugReport = globalSubmitBugReport;
@@ -496,7 +496,7 @@
 
     if (forecastMode === 'live' && !isVerified) {
       if (window.globalShowToast) {
-        window.globalShowToast("📍 Please enter and verify a valid start location to proceed.", "error");
+        window.globalShowToast(((window.globalT&&window.globalT('toast.location.verifyStartValid','📍 Please enter and verify a valid start location to proceed.'))||'📍 Please enter and verify a valid start location to proceed.'), "error");
       }
       return;
     }

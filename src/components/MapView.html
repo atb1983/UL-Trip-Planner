@@ -1049,7 +1049,7 @@
 
       function _toggleMeasureMode() {
         if (_isReadOnlyMap()) {
-          if (typeof globalShowToast === 'function') globalShowToast('📏 Measurement not available in read-only preview', 'info');
+          if (typeof globalShowToast === 'function') globalShowToast(((window.globalT&&window.globalT('toast.map.measurementReadOnly','📏 Measurement not available in read-only preview'))||'📏 Measurement not available in read-only preview'), 'info');
           return;
         }
         _measuring = !_measuring;
@@ -1308,7 +1308,7 @@
               var text = _ctxLat.toFixed(5) + ', ' + _ctxLon.toFixed(5);
               if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(text).then(function () {
-                  if (typeof globalShowToast === 'function') globalShowToast('📋 Coordinates copied: ' + text, 'success');
+                  if (typeof globalShowToast === 'function') globalShowToast(((window.globalT&&window.globalT('toast.map.coordsCopiedText','📋 Coordinates copied: {coords}',{coords:text}))||('📋 Coordinates copied: ' + text)).replace('{coords}', String(text||'')), 'success');
                 });
               } else {
                 // Fallback for older browsers
@@ -1316,7 +1316,7 @@
                 ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
                 document.body.appendChild(ta); ta.select();
                 document.execCommand('copy'); document.body.removeChild(ta);
-                if (typeof globalShowToast === 'function') globalShowToast('📋 Coordinates copied: ' + text, 'success');
+                if (typeof globalShowToast === 'function') globalShowToast(((window.globalT&&window.globalT('toast.map.coordsCopiedText','📋 Coordinates copied: {coords}',{coords:text}))||('📋 Coordinates copied: ' + text)).replace('{coords}', String(text||'')), 'success');
               }
             } else if (action === 'google-maps') {
               window.open('https://www.google.com/maps?q=' + _ctxLat + ',' + _ctxLon, '_blank');
