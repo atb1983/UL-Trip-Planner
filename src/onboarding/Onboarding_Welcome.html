@@ -1783,6 +1783,10 @@
         const bestForTemp = bands.bestForTemp;
         const bestForActivity = bands.bestForActivity;
         const weightGrams = parseInt(String(entry.wt == null ? '' : entry.wt).replace(/[^0-9.]/g, ''), 10) || 0;
+        var _entryWeightType = String(entry.weightType || '').toLowerCase();
+        var _markedAsWeightType = 0;
+        if (_entryWeightType === 'worn' || entry.markedAsWeightType === 1) _markedAsWeightType = 1;
+        else if (_entryWeightType === 'consumable' || entry.markedAsWeightType === 2) _markedAsWeightType = 2;
         items.push({
           name: entry.name,
           category: storageCat,
@@ -1797,7 +1801,7 @@
           price: '',
           url: '',
           quantity: 1,
-          markedAsWeightType: 0,
+          markedAsWeightType: _markedAsWeightType,
           // Catalog tags travel with the row (`waterproof` on the pack kit), so
           // the seeded closet can be filtered and read like the catalog. The
           // `sample` tag stays first: removal and the one-pass heals key on it.
