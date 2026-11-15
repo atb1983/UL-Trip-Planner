@@ -590,6 +590,11 @@
     } else {
       undated = true;
     }
+    // Drop clearly bogus dated events (e.g. epoch/placeholder records) so a
+    // bad draft or corrupt trip cannot render as a phantom "Thu, Jan 1" trip.
+    if (!undated && (startMs === 0 || (isFinite(startMs) && new Date(startMs).getFullYear() < 2000))) {
+      return;
+    }
     var baseId = _tripId(trip, { startMs: startMs || 0 });
     var ev = {
       id: baseId,
