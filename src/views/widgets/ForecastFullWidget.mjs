@@ -809,11 +809,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     if (!isToday || !wx || !wx.current) return '';
     var cur = wx.current;
     var temp = _slotNum(cur.temp);
-    // `feel` is the documented slot field; `feelsLike` is the same reading
-    // under the spelling some payloads carry, so neither spelling goes silent.
-    var feel = _slotNum(cur.feel != null ? cur.feel : cur.feelsLike);
+    // Provider feels-like (OpenWeather/WeatherNext). Accept common field spellings.
+    var feel = _slotNum(cur.feel != null ? cur.feel : (cur.feelsC != null ? cur.feelsC : (cur.feelsLike != null ? cur.feelsLike : cur.feels_like)));
     var cond = typeof cur.condition === 'string' && cur.condition ? cur.condition : _dayCondition(day);
-    if (temp == null && feel == null && !cond) return '';
     var stats = _dayMaxStats(day);
     var rain = typeof cur.rain === 'number' ? cur.rain : stats.rain;
     var wind = typeof cur.wind === 'number' ? cur.wind : stats.wind;
@@ -821,46 +819,30 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // The NOW reading's own amount, then the day's peak: the live block and
     // the day are different statements, so the live one wins when it exists.
     var nowMm = precipMmText(typeof cur.precipMm === 'number' ? cur.precipMm : stats.precipMm);
-    // The seasonally-aware reading: air corrected for sun, wind, ground
-    // memory, trend, terrain, wetness and acclimatization (one engine,
-    // js/effective-temperature.mjs). It is stated NEXT TO the provider's
-    // apparent temperature, never in place of it — the two answer different
-    // questions and a user comparing them is the point.
+    // The seasonally-aware reading (Trip Dialer Real Feel). Show either provider
+    // feels-like or Real Feel based on the weather feel preference; deltas live
+    // in the explanation dialog, not the hero row.
+    var _feelMode = 'tripdialer';
+    try {
+      if (typeof window !== 'undefined' && typeof window.getWeatherFeelMode === 'function' && window.getWeatherFeelMode() === 'openweather') _feelMode = 'openweather';
+    } catch (_) {}
     var active = _slotNum(cur.effectiveC);
-    var activeMeta = cur.effectiveMeta && cur.effectiveMeta.deltas ? cur.effectiveMeta.deltas : null;
-    var activeTitle = _t('widget.forecastFull.activeTitle',
-      'Seasonally adjusted feel — accounts for sun, wind, ground, trend, terrain and humidity');
-    var deltaBits = '';
-    if (activeMeta) {
-      var deltaDefs = [
-        ['windC', 'widget.forecastFull.deltaWind', 'wind'],
-        ['solarC', 'widget.forecastFull.deltaSun', 'sun'],
-        ['groundC', 'widget.forecastFull.deltaGround', 'ground'],
-        ['humidityC', 'widget.forecastFull.deltaHumidity', 'humidity'],
-        ['trajectoryC', 'widget.forecastFull.deltaTrend', 'trend'],
-        ['terrainC', 'widget.forecastFull.deltaTerrain', 'terrain'],
-        ['wetC', 'widget.forecastFull.deltaWet', 'wet'],
-        ['acclimationC', 'widget.forecastFull.deltaSeason', 'season'],
-      ];
-      var bits = [];
-      for (var di = 0; di < deltaDefs.length; di++) {
-        var dv = Number(activeMeta[deltaDefs[di][0]]);
-        if (!isFinite(dv) || Math.round(dv * 10) === 0) continue;
-        var sign = dv > 0 ? '+' : '−';
-        bits.push('<span class="fcf-hero-now-delta">' + _esc(_t(deltaDefs[di][1], deltaDefs[di][2]))
-          + ' ' + sign + _esc(String(Math.abs(Math.round(dv * 10) / 10))) + '°</span>');
-      }
-      deltaBits = bits.length ? '<span class="fcf-hero-now-deltas" title="' + _esc(activeTitle) + '">'
-        + bits.join('') + '</span>' : '';
+    var showActive = (_feelMode === 'tripdialer' && active != null);
+    var showFeels = !showActive && feel != null;
+    if (!showActive && !showFeels && _feelMode === 'openweather' && active != null) {
+      // No provider feels-like available; fall back to Real Feel so we still show a reading.
+      showActive = true;
     }
+    if (temp == null && feel == null && active == null && !cond) return '';
+    var activeTitle = _t('widget.forecastFull.activeTitle',
+      'Trip Dialer Real Feel — seasonally adjusted for sun, wind, ground, trend, terrain and humidity');
     var main = '<span class="fcf-hero-now-live" aria-hidden="true"></span>' +
       '<span class="fcf-hero-now-tag">' + _esc(_t('widget.forecastFull.nowLabel', 'Now')) + '</span>' +
       (cond ? '<span class="fcf-hero-now-ico" aria-hidden="true">' + _condEmoji(cond) + '</span>' : '') +
       (temp != null ? '<span class="fcf-hero-now-temp fcf-grade-' + _tempGrade(temp) + '">' + _esc(Math.round(temp) + '°') + '</span>' : '') +
-      (feel != null ? '<span class="fcf-hero-now-feel fcf-grade-' + _tempGrade(feel) + '">' + _esc(_t('widget.forecastFull.feels', 'Feels')) + ' ' + _esc(Math.round(feel) + '°') + '</span>' : '') +
-      (active != null ? '<button type="button" class="fcf-hero-now-active" data-fcf-active-explain="1" aria-label="' + _esc(_t('widget.forecast.activeExplainAria', 'Trip Dialer Real Feel: {temp}°. Tap to learn why.').replace('{temp}', String(Math.round(active)))) + '" title="' + _esc(_t('widget.forecast.activeExplainTitle', 'Tap to learn why this is the Trip Dialer Real Feel temperature')) + '">'
-        + _esc(_t('widget.forecastFull.active', 'Real feel')) + ' ' + _esc(Math.round(active) + '°') + '</button>' : '')
-      + deltaBits;
+      (showFeels ? '<span class="fcf-hero-now-feel fcf-grade-' + _tempGrade(feel) + '">' + _esc(_t('widget.forecastFull.feels', 'Feels')) + ' ' + _esc(Math.round(feel) + '°') + '</span>' : '') +
+      (showActive ? '<button type="button" class="fcf-hero-now-active" data-fcf-active-explain="1" aria-label="' + _esc(_t('widget.forecast.activeExplainAria', 'Trip Dialer Real Feel: {temp}°. Tap to learn why.').replace('{temp}', String(Math.round(active)))) + '" title="' + _esc(_t('widget.forecast.activeExplainTitle', 'Tap to learn why this is the Trip Dialer Real Feel temperature')) + '">'
+        + _esc(_t('widget.forecastFull.active', 'Real feel')) + ' ' + _esc(Math.round(active) + '°') + '</button>' : '');
     var _ffIco = function (name, fallbackSvg) {
       try { var ic = (typeof window !== 'undefined' && window.UL_ICONS) || {}; if (name && ic[name]) return ic[name]; } catch (_) {}
       return fallbackSvg || '';
@@ -1767,7 +1749,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
             if (_res && _res.ok) effMeta = { available: _res.available, deltas: _res.deltas, band: _res.band, groundSource: _res.groundSource, solarSource: _res.solarSource };
           } catch (_) {}
         }
-        if (activeC != null && _feelMode === 'tripdialer') {
+        if (activeC != null) {
           slotEl.__fcfNowFeelExplain = { airC: airC, feelsC: feelsC, activeC: activeC, displayC: activeC, effectiveMeta: effMeta };
         }
       }
