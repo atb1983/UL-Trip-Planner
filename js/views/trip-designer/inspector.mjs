@@ -1411,6 +1411,9 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     var dispEffective = (subDayAgg && subDayAgg.effective != null)
       ? subDayAgg.effective
       : (wxAll.effective != null ? wxAll.effective : null);
+    var dispEffectiveMeta = (subDayAgg && subDayAgg.effectiveMeta && typeof subDayAgg.effectiveMeta === 'object')
+      ? subDayAgg.effectiveMeta
+      : (wxAll.effectiveMeta || null);
     var feelNum = (typeof dispFeel === 'number') ? Math.round(dispFeel) : null;
     var effectiveNum = (typeof dispEffective === 'number') ? Math.round(dispEffective) : null;
     var statedTemp = (subDayAgg && subDayAgg.temp != null)
@@ -1420,6 +1423,37 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     try {
       if (typeof window !== 'undefined' && typeof window.getWeatherFeelMode === 'function' && window.getWeatherFeelMode() === 'openweather') _feelMode = 'openweather';
     } catch (_) {}
+    if (effectiveNum == null && _feelMode === 'tripdialer' && typeof window !== 'undefined' && window.EffectiveTemperature) {
+      try {
+        var _et = window.EffectiveTemperature;
+        var _etSlot = {
+          temp: (subDayAgg && subDayAgg.temp != null) ? subDayAgg.temp : wxAll.temp,
+          feel: dispFeel,
+          wind: (subDayAgg && subDayAgg.wind != null) ? subDayAgg.wind : wxAll.wind,
+          humidity: (subDayAgg && subDayAgg.humidity != null) ? subDayAgg.humidity : wxAll.humidity,
+          gust: (subDayAgg && subDayAgg.gust != null) ? subDayAgg.gust : wxAll.gust,
+          clouds: (subDayAgg && subDayAgg.clouds != null) ? subDayAgg.clouds : wxAll.clouds,
+          uvi: (subDayAgg && subDayAgg.uvi != null) ? subDayAgg.uvi : wxAll.uvi
+        };
+        var _etRes = null;
+        if (_et && typeof _et.forSlot === 'function') {
+          _etRes = _et.forSlot(_etSlot, null, {});
+        } else if (_et && typeof _et.compute === 'function') {
+          _etRes = _et.compute({
+            tempC: _etSlot.temp,
+            feelsLikeC: _etSlot.feel,
+            windKmh: _etSlot.wind,
+            humidityPct: _etSlot.humidity
+          }, {});
+        }
+        if (_etRes && _etRes.ok && typeof _etRes.effectiveC === 'number' && isFinite(_etRes.effectiveC)) {
+          effectiveNum = Math.round(_etRes.effectiveC);
+          if (!dispEffectiveMeta) {
+            dispEffectiveMeta = _etRes.effectiveMeta || { available: _etRes.available, deltas: _etRes.deltas, band: _etRes.band, groundSource: _etRes.groundSource, solarSource: _etRes.solarSource, acclimationSamples: _etRes.acclimationSamples };
+          }
+        }
+      } catch (_) {}
+    }
     var showRealFeel = (_feelMode === 'tripdialer' && effectiveNum !== null);
     var showProviderFeel = !showRealFeel && feelNum !== null && (statedTemp === null || feelNum !== statedTemp);
     var _feelEl = q('[data-bind="env-feel"]');
@@ -1541,7 +1575,7 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
           airC: (typeof wxAll.temp === 'number') ? wxAll.temp : null,
           feelsC: feelNum,
           activeC: effectiveNum,
-          effectiveMeta: wxAll.effectiveMeta || null
+          effectiveMeta: dispEffectiveMeta || null
         };
         _feelEl.onclick = function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); _showEnvFeelExplanation(_feelEl); };
         _feelEl.onkeydown = function (ev) {
