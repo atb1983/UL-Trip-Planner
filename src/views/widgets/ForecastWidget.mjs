@@ -1662,6 +1662,56 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     { high: 23, low: 12, rain: 9, condition: 'Sunny' }
   ];
 
+  // The seasonally-aware reading, for a payload that did NOT come through
+  // WeatherService. Live payloads get `effectiveC` from
+  // `WeatherService._attachEffectiveTemps`; the demo payload built here is
+  // hand-made (and, when the service seam is absent, entirely synthetic), so
+  // it carried no reading at all and the "Activa" chip was missing from every
+  // demo forecast (user report 2026-11: "I don't see the active chip"). ONE
+  // engine computes it — `js/effective-temperature.mjs`, exposed as
+  // window.EffectiveTemperature — so demo and live air are adjusted the same
+  // way. Slots that already state a reading keep it (nothing is recomputed).
+  function _withEffectiveReading(payload) {
+    try {
+      var ET = (typeof window !== 'undefined') ? window.EffectiveTemperature : null;
+      if (!ET || typeof ET.forSlot !== 'function' || !payload) return payload;
+      var attach = function (slot, nextSlot, isNight) {
+        if (!slot || typeof slot !== 'object') return;
+        if (typeof slot.effectiveC === 'number') return;
+        var r = ET.forSlot(slot, nextSlot || null, { isNight: !!isNight });
+        if (r && r.ok && r.effectiveC != null) {
+          slot.effectiveC = r.effectiveC;
+          slot.effectiveMeta = {
+            band: r.band,
+            deltas: r.deltas,
+            solarSource: r.solarSource,
+            groundSource: r.groundSource,
+            acclimationSamples: 0
+          };
+        }
+      };
+      if (payload.current) attach(payload.current, null, false);
+      var days = Array.isArray(payload.days) ? payload.days : [];
+      for (var i = 0; i < days.length; i++) {
+        var d = days[i];
+        if (!d) continue;
+        attach(d.start, d.peak, false);
+        attach(d.peak, null, false);
+        attach(d.cold, d.start, true);
+        if (!Array.isArray(d.hourly)) continue;
+        for (var h = 0; h < d.hourly.length; h++) {
+          var row = d.hourly[h];
+          var slot = row && row.slot ? row.slot : row;
+          var nextRow = d.hourly[h + 1];
+          var nextSlot = nextRow && nextRow.slot ? nextRow.slot : nextRow;
+          var hh = parseInt(String((row && row.time) || ''), 10);
+          attach(slot, nextSlot, isFinite(hh) ? (hh < 6 || hh >= 20) : false);
+        }
+      }
+    } catch (_) { /* the reading is additive: never block the demo payload */ }
+    return payload;
+  }
+
   function _buildDemoWeather() {
     try {
       var ws = (typeof window !== 'undefined' && (window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null)));
@@ -1704,7 +1754,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
               sunsetRaw: d.sunsetRaw || null
             };
           });
-          return { current: w.current, days: mappedDays, demo: true };
+          return _withEffectiveReading({ current: w.current, days: mappedDays, demo: true });
         }
       }
     } catch (_) {}
@@ -1740,7 +1790,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         sunset: '20:00'
       };
     });
-    return { current: { temp: 19, condition: 'Partly cloudy' }, days: days, demo: true };
+    return _withEffectiveReading({ current: { temp: 19, condition: 'Partly cloudy' }, days: days, demo: true });
   }
 
   // A location is usable when it resolves to coordinates OR to a place name.
