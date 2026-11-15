@@ -10440,15 +10440,19 @@ function atHydrateDeployBtn(canvas) {
     var _ico = (window.UL_ICONS || {});
     var _svg = function (name, fb) { return _ico[name] || fb || ''; };
     var _svgDrop = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5s5 5.2 5 9a5 5 0 1 1-10 0c0-3.8 5-9 5-9z"></path></svg>';
+    // Stroke SVG first (the project's icon language, tinted by currentColor),
+    // emoji only as the fallback a boot without the UI kit can actually draw.
+    // The previous fallbacks were bare typographic marks (›, ✓, ⚑) or empty,
+    // which read as a missing icon rather than a smaller one.
     hintIcon.innerHTML = state === 'complete'
-      ? _svg('svgCheck', '✓')
+      ? _svg('svgTrophy', '🏆')
       : (redPending
-        ? _svg('svgFlag', '⚑')
+        ? _svg('svgFlag', '🚩')
         : (gearHintActive
-          ? _svg('svgBox', '')
+          ? _svg('svgBox', '🎒')
           : ((state === 'active' && liveWx)
-            ? (liveWx.kind === 'rain' ? _svg('svgCloudRain', '') : _svg('svgWind', ''))
-            : ((state !== 'active' && wxConfirmed && ackSummary) ? _svg('svgCheck', '✓') : _svg('svgChevronRight', '›')))));
+            ? (liveWx.kind === 'rain' ? _svg('svgCloudRain', '🌧️') : _svg('svgWind', '💨'))
+            : ((state !== 'active' && wxConfirmed && ackSummary) ? _svg('svgCheck', '✅') : _svg('svgChevronRight', '👉')))));
   }
   // The phase's sub-steps, read ONCE (see atPredepCheckState). The row
   // displays, the chip's count and the list's own count line all come from
