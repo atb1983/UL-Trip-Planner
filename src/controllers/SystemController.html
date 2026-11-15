@@ -119,7 +119,7 @@
   // non-developers. Unknown errors fall back to a generic copy. Kept in
   // sync with src/utils/GlobalCore.html mirror.
   function friendlyErrorTitle(r) {
-    return 'Something went wrong';
+    return (typeof window !== 'undefined' && window.globalT && window.globalT('common.error.generic', 'Something went wrong')) || 'Something went wrong';
   }
 
   function _isLocalDevErrorMode() {
@@ -139,7 +139,7 @@
     // details so "Copy error" and "Send feedback" still include full context.
     const bodyHtml = `
       <div class="error-box" id="smc-error-box" style="max-width:100%; width:100%; background:transparent; border:0; border-radius:0; padding:0; color:var(--text-primary,#f8fafc); box-shadow:none;">
-        <h3 id="error-msg-visible" style="margin:0; color:var(--text-primary,#f8fafc); font-size:18px; font-weight:700; line-height:1.3;">Something went wrong</h3>
+        <h3 id="error-msg-visible" style="margin:0; color:var(--text-primary,#f8fafc); font-size:18px; font-weight:700; line-height:1.3;" data-i18n="common.error.generic">Something went wrong</h3>
         <p style="margin:8px 0 0; font-size:14px; line-height:1.6; color:var(--text-secondary,#94a3b8);">We hit an unexpected problem. You can copy the error details or send feedback so we can fix it.</p>
 
         <div id="error-dev-details" style="display:none;" aria-hidden="true">
@@ -164,14 +164,14 @@
       // message instead of a silent crash. (Never expected in prod
       // because Phase 51 PR-N2's module load is unconditional.)
       console.error('[globalShowErrorOverlay] globalShowSharedModal missing — error:', errMsg, r);
-      if (typeof window.globalShowToast === 'function') window.globalShowToast('Something went wrong. Please try again.', 'error');
+      if (typeof window.globalShowToast === 'function') window.globalShowToast(((typeof window !== 'undefined' && window.globalT && window.globalT('common.error.genericBody', 'Something went wrong. Please try again.')) || 'Something went wrong. Please try again.'), 'error');
       return;
     }
 
     globalShowSharedModal({
       id: 'smc-server-error',
       icon: '⚠️',
-      title: 'Something went wrong',
+      title: (typeof window !== 'undefined' && window.globalT && window.globalT('common.error.generic', 'Something went wrong')) || 'Something went wrong',
       // Phase 24 PR-N13: noClose (replaces the prior noBackdropClose
       // flag). The X close button is hidden and the backdrop click is
       // locked, so a stray click outside the card never drops the

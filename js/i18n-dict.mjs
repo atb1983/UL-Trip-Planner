@@ -5990,6 +5990,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearOptimizer.countsAsConsumable': 'Consumable',
     // Phase 168 PR-N — Skytime panel i18n keys (en)
     'panel.sky.title': 'Skyline',
+    'panel.skytime.settingUpTrip': 'Setting up trip for {name} — {date}…',
+    'panel.skytime.eventFallback': 'Sky Event',
     'panel.sky.fullSubtitle': 'Solar and lunar conditions for your selected day.',
     'panel.sky.today': 'Today',
     'panel.sky.rise': 'Rise',
@@ -10328,6 +10330,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.garminSyncSub': 'Syncing Garmin activities with your calendar and trip history',
     'panel.calendar.garminSynced': 'Synced {n} Garmin activities.',
     'panel.calendar.garminSyncing': 'Syncing Garmin activities…',
+    'panel.garmin.noSyncSummary': 'No Garmin sync summary yet. Run Sync now or Backfill first.',
     'panel.calendar.syncGarmin': 'Sync Garmin',
     'panel.crew.subtitle': 'Your trusted team for every adventure',
     'panel.favourites.detailCountry': 'Country',
@@ -10412,6 +10415,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // ── Key coverage (helper-referenced keys) ──
     'at.hero.timer.pastEnd': 'Past planned end · {label}',
     'common.confirm': 'Confirm',
+    'common.error.generic': 'Something went wrong',
+    'common.error.genericBody': 'Something went wrong. Please try again.',
     'common.day': 'Day',
     'panel.apiKeys.verified': 'Verified',
     'panel.apiKeys.verifyKey': 'Verify key',
@@ -16603,6 +16608,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearOptimizer.countsAsConsumable': 'Consumible',
     // Phase 168 PR-N — Skytime panel i18n keys (es)
     'panel.sky.title': 'Horizonte',
+    'panel.skytime.settingUpTrip': 'Preparando viaje para {name} — {date}…',
+    'panel.skytime.eventFallback': 'Evento astronómico',
     'panel.sky.fullSubtitle': 'Condiciones solares y lunares para el día seleccionado.',
     'panel.sky.today': 'Hoy',
     'panel.sky.rise': 'Salida',
@@ -19955,6 +19962,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.calendar.garminSyncSub': 'Importando tus actividades recientes',
     'panel.calendar.garminSynced': 'Actividades de Garmin sincronizadas',
     'panel.calendar.garminSyncing': 'Sincronizando Garmin…',
+    'panel.garmin.noSyncSummary': 'Aún no hay resumen de sincronización de Garmin. Ejecuta Sincronizar ahora o Rellenar primero.',
     'panel.calendar.syncGarmin': 'Sincronizar Garmin',
     'panel.crew.subtitle': 'Personas y mascotas de este viaje',
     'panel.favourites.detailCountry': 'País',
@@ -20038,6 +20046,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // ── Key coverage (helper-referenced keys) ──
     'at.hero.timer.pastEnd': 'Fin previsto superado · {label}',
     'common.confirm': 'Confirmar',
+    'common.error.generic': 'Algo salió mal',
+    'common.error.genericBody': 'Algo salió mal. Inténtalo de nuevo.',
     'common.day': 'Día',
     'panel.apiKeys.verified': 'Verificada',
     'panel.apiKeys.verifyKey': 'Verificar clave',
