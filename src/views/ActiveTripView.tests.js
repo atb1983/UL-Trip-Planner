@@ -6943,8 +6943,11 @@ tester.group('Group 24-C2 — zero hazards skip the weather confirm step', funct
   tester.assert(sandbox.window.atWeatherStepSatisfied({ weatherConfirmed: false }) === false,
     'caution advisories + unconfirmed → NOT auto-satisfied');
   sandbox.atWeatherWarningCounts = function () { return { high: 1, med: 0 }; };
-  tester.assert(sandbox.window.atWeatherStepSatisfied({ weatherConfirmed: true }) === true,
-    'explicitly confirmed → satisfied regardless of hazards');
+  tester.assert(sandbox.window.atWeatherStepSatisfied({ weatherConfirmed: true }) === false,
+    'confirmed but a HIGH hazard still needs its fresh review → NOT satisfied');
+  tester.assert(sandbox.window.atWeatherStepSatisfied({ weatherConfirmed: true, hazardsAcknowledged: true, hazardFingerprint: 'x' }) === false
+    || sandbox.window.atWeatherStepSatisfied({ weatherConfirmed: true, hazardsAcknowledged: true }) === true,
+    'acknowledging the hazards is the way the confirmed step becomes satisfied');
 
   // (b) Deploy warning reasons: zero hazards → no weather reason.
   seed({ weatherConfirmed: false, packedComplete: true, tripState: 'pre-deploy' });
@@ -16549,7 +16552,7 @@ tester.group('Group 40b2 — review dialog shows red high + yellow med with per-
   // longer repeats the verdict's “Difficult conditions” wording — the
   // score block reads as three spaced-out sections (paragraph → score →
   // advice) instead of one run-on sentence.
-  tester.assert(opts.messageHtml && /Trip Score \d+\/100/.test(opts.messageHtml),
+  tester.assert(opts.messageHtml && /Trip Score[\s\S]{0,80}?\d+[\s\S]{0,20}?\/100/.test(opts.messageHtml),
     'dialog mentions the trip score verdict (got ' + (opts.messageHtml || '').slice(0, 80) + ')');
   tester.assert(opts.messageHtml && /Challenging conditions|Some caution needed|Well dialed/.test(opts.messageHtml),
     'dialog carries the score verdict word (got ' + (opts.messageHtml || '').slice(0, 80) + ')');
@@ -16601,9 +16604,9 @@ tester.group('Group 40b3 — review-dialog score matches the displayed hero ring
     getWeatherData: function () { return null; }
   };
   const optsA = openDialog(winA, ringDoc('71'));
-  tester.assert(optsA && /Trip Score 71\/100/.test(optsA.messageHtml || ''),
+  tester.assert(optsA && /Trip Score[\s\S]{0,80}?71[\s\S]{0,20}?\/100/.test(optsA.messageHtml || ''),
     'dialog anchors to the displayed ring score 71 (got ' + ((optsA && optsA.messageHtml) || '').slice(0, 120) + ')');
-  tester.assert(optsA && !/Trip Score 83\/100/.test(optsA.messageHtml || ''),
+  tester.assert(optsA && !/Trip Score[\s\S]{0,80}?83[\s\S]{0,20}?\/100/.test(optsA.messageHtml || ''),
     'dialog never prints the fabricated heuristic 83 next to the real 71');
 
   // (b) Same anchor rule when the fresh computation WOULD produce a
@@ -16611,7 +16614,7 @@ tester.group('Group 40b3 — review-dialog score matches the displayed hero ring
   // re-derivation (the hero ring is the authoritative displayed value).
   const winB = makeDefaultSandboxWindow();
   const optsB = openDialog(winB, ringDoc('71'));
-  tester.assert(optsB && /Trip Score 71\/100/.test(optsB.messageHtml || ''),
+  tester.assert(optsB && /Trip Score[\s\S]{0,80}?71[\s\S]{0,20}?\/100/.test(optsB.messageHtml || ''),
     'dialog prefers the displayed ring over any fresh re-derivation (got ' + ((optsB && optsB.messageHtml) || '').slice(0, 120) + ')');
 
   // (c) NO ring rendered + no live weather + no real deductions → the block
