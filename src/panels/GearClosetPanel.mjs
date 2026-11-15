@@ -474,14 +474,14 @@
     };
     var key = keyMap[norm];
     if (key) {
-      var translated = _t(key, raw);
-      if (translated && translated !== key && translated !== raw) return translated;
       try {
         if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
           var gt = window.globalT(key, '');
           if (gt && gt !== key && gt !== raw) return gt;
         }
       } catch (_) {}
+      var translated = _t(key, raw);
+      if (translated && translated !== key) return translated;
     }
     return raw;
   }
@@ -1231,7 +1231,14 @@
     };
     if (token && keyMap[token]) {
       var fallback = (ACT_LABELS && ACT_LABELS[token]) ? String(ACT_LABELS[token]).replace(/^[^\p{L}\p{N}]+/u, '').trim() : token;
-      var label = _t(keyMap[token], fallback);
+      var label = fallback;
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+          var gt = window.globalT(keyMap[token], '');
+          if (gt && gt !== keyMap[token]) label = gt;
+        }
+      } catch (_) {}
+      if (label === fallback) label = _t(keyMap[token], fallback);
       if (icons[token]) return icons[token] + ' ' + label;
       return label;
     }
