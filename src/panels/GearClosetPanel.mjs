@@ -1136,6 +1136,20 @@
   // Human label for an activity token (emoji + label from the canonical
   // vocabulary, falling back to the raw token for custom activities).
   function _actLabelFor(token) {
+    var icons = { walk: '🚶', hiking: '🏔️', cycling: '🚴', running: '🏃', any: '🌟' };
+    var keyMap = {
+      walk: 'dashboard.widget.inspiration.activity.walking',
+      hiking: 'dashboard.widget.inspiration.activity.hiking',
+      cycling: 'dashboard.widget.inspiration.activity.cycling',
+      running: 'dashboard.widget.inspiration.activity.running',
+      any: 'panel.gearCloset.anyActivity'
+    };
+    if (token && keyMap[token]) {
+      var fallback = (ACT_LABELS && ACT_LABELS[token]) ? String(ACT_LABELS[token]).replace(/^[^\p{L}\p{N}]+/u, '').trim() : token;
+      var label = _t(keyMap[token], fallback);
+      if (icons[token]) return icons[token] + ' ' + label;
+      return label;
+    }
     return ACT_LABELS && ACT_LABELS[token] ? ACT_LABELS[token] : token;
   }
   // Canonical activity sequence for grouping/chips (GearKit vocabulary order),
