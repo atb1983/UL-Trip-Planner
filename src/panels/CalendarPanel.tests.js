@@ -2163,6 +2163,133 @@ async function runGarminAutoSyncThrottleTests(t) {
     'a second mount inside the retry window makes no further request (got ' + staleFetch.length + ')');
 }
 
+// ── Garmin backfill (more than the latest 50) ────────────────────────────────
+
+/**
+ * The daily sync only asks for the latest page, so older history arrives through
+ * the explicit backfill: it pages with `start` offsets, merges every page into
+ * the ONE account-scoped cache, and stops on the first short page. The safety
+ * cap is part of the contract too — an unbounded loop against Garmin is not a
+ * feature, it is a hang waiting to happen.
+ */
+async function runGarminBackfillTests(t) {
+  const TODAY = new Date('2026-11-12');
+  const baseState = { 'calendar.state': { view: 'agenda', month: '2026-11', status: 'all' } };
+  const baseMs = Date.UTC(2025, 0, 1);
+  const makeActivity = (id) => ({
+    activityId: id,
+    activityName: 'Activity ' + id,
+    activityType: { typeKey: 'running' },
+    startTimeLocal: new Date(baseMs + (id * 86400000)).toISOString().slice(0, 10) + 'T07:00:00.0',
+    distance: 5000 + id,
+    duration: 1800,
+  });
+  const offsetOf = (url) => {
+    const m = /[?&]start=(\d+)/.exec(url || '');
+    return m ? Number(m[1]) : -1;
+  };
+  const limitOf = (url) => {
+    const m = /[?&]limit=(\d+)/.exec(url || '');
+    return m ? Number(m[1]) : -1;
+  };
+
+  // (1) Three pages: 100 + 100 + 25. The short page ends the walk.
+  const store = Object.assign({}, baseState);
+  const fetched = [];
+  const toasts = [];
+  const sb = buildSandbox({
+    storage: store,
+    showToast: (m) => toasts.push(m),
+    overrides: { fixedToday: TODAY },
+  });
+  sb.win.__userIdentity = { isDeveloper: true };
+  sb.win.__apiKeyStatus = { garmin: { configured: true } };
+  sb.sandbox.fetch = (url) => {
+    fetched.push(url);
+    const start = offsetOf(url);
+    const size = start === 200 ? 25 : 100;
+    const activities = [];
+    for (let i = 0; i < size; i++) activities.push(makeActivity(start + i + 1));
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ activities }) });
+  };
+  const res = await sb.win.globalSyncGarminActivities({ auto: false, backfill: true, skipSummary: true });
+  t.assert(res && res.ok === true && res.backfill === true, 'the backfill reports success');
+  t.assert(res.fetched === 225 && res.count === 225 && res.added === 225,
+    'all three pages land in the cache (fetched ' + (res && res.fetched) + ', count '
+      + (res && res.count) + ', added ' + (res && res.added) + ')');
+  t.assert(res.pages === 3 && res.capped === false, 'the walk stops on the short page, not the cap');
+  t.assert(fetched.length === 3 && offsetOf(fetched[0]) === 0 && offsetOf(fetched[1]) === 100
+    && offsetOf(fetched[2]) === 200,
+    'each page asks for the next offset (got ' + fetched.map(offsetOf).join(', ') + ')');
+  t.assert(fetched.every((url) => limitOf(url) === 100), 'backfill asks for full pages');
+  const written = JSON.parse(store['td_calendar_garmin'] || '{}');
+  t.assert(Array.isArray(written.activities) && written.activities.length === 225,
+    'the calendar cache holds more than the latest 50 (got '
+      + ((written.activities || []).length) + ')');
+  t.assert(sb.win.globalGetGarminSyncState().count === 225,
+    'the sync-state reader sees the backfilled history');
+  t.assert(sb.win.globalGetGarminSyncState().lastSummary.backfill === true,
+    'the cached summary records that this was a backfill');
+  t.assert(toasts.some((m) => /Garmin backfill complete: 225 fetched, 225 new/.test(m)),
+    'the toast states what the backfill actually fetched');
+
+  // (2) Full pages never end the walk: the 20-page safety cap does, and says so.
+  const capStore = Object.assign({}, baseState);
+  const capFetched = [];
+  const capToasts = [];
+  const capSb = buildSandbox({
+    storage: capStore,
+    showToast: (m) => capToasts.push(m),
+    overrides: { fixedToday: TODAY },
+  });
+  capSb.win.__userIdentity = { isDeveloper: true };
+  capSb.win.__apiKeyStatus = { garmin: { configured: true } };
+  capSb.sandbox.fetch = (url) => {
+    capFetched.push(url);
+    const start = offsetOf(url);
+    const activities = [];
+    for (let i = 0; i < 100; i++) activities.push(makeActivity(start + i + 1));
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ activities }) });
+  };
+  const capped = await capSb.win.globalSyncGarminActivities({ auto: false, backfill: true, skipSummary: true });
+  t.assert(capFetched.length === 20 && offsetOf(capFetched[19]) === 1900,
+    'the walk is capped at 20 pages / 2000 activities (got ' + capFetched.length + ')');
+  t.assert(capped && capped.capped === true && capped.count === 2000,
+    'the cap is reported, not hidden (count ' + (capped && capped.count) + ')');
+  t.assert(capSb.win.globalGetGarminSyncState().count === 2000,
+    'everything the cap allows is cached');
+  t.assert(capToasts.some((m) => /Garmin backfill complete: 2000 fetched/.test(m)),
+    'the toast reports the capped total');
+
+  // (3) A failure on a later page keeps what was already fetched.
+  const partialStore = Object.assign({}, baseState);
+  const partialToasts = [];
+  const partialSb = buildSandbox({
+    storage: partialStore,
+    showToast: (m) => partialToasts.push(m),
+    overrides: { fixedToday: TODAY },
+  });
+  partialSb.win.__userIdentity = { isDeveloper: true };
+  partialSb.win.__apiKeyStatus = { garmin: { configured: true } };
+  partialSb.sandbox.fetch = (url) => {
+    const start = offsetOf(url);
+    if (start === 100) {
+      return Promise.resolve({ ok: false, status: 502, json: () => Promise.resolve({ code: 'PROVIDER_AUTH_FAILED' }) });
+    }
+    const activities = [];
+    for (let i = 0; i < 100; i++) activities.push(makeActivity(start + i + 1));
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ activities }) });
+  };
+  const partial = await partialSb.win.globalSyncGarminActivities({ auto: false, backfill: true, skipSummary: true });
+  const partialCache = JSON.parse(partialStore['td_calendar_garmin'] || '{}');
+  t.assert((partialCache.activities || []).length === 100,
+    'the first page survives a later-page failure (got '
+      + ((partialCache.activities || []).length) + ')');
+  t.assert(partial && partial.partialError, 'the partial result says a page was missed');
+  t.assert(partialToasts.some((m) => /Some older pages could not be fetched/.test(m)),
+    'the toast warns that older pages were missed');
+}
+
 // ── entry point ──────────────────────────────────────────────────────────────
 
 async function run() {
@@ -2186,6 +2313,7 @@ async function run() {
   await tester.group('CalendarPanel.mjs: no-ESM window-attached contract', runNoEsmTests);
   await tester.group('CalendarPanel.mjs: Garmin activities sync into the calendar', runGarminSyncTests);
   await tester.group('CalendarPanel.mjs: Garmin auto-sync throttle', runGarminAutoSyncThrottleTests);
+  await tester.group('CalendarPanel.mjs: Garmin backfill paging', runGarminBackfillTests);
   await tester.group('CalendarPanel.css: the hero inset has one owner', runHeroInsetTests);
   await tester.group('CalendarPanel: the nav is three targets and a 44px thumb', runNavTests);
   // The heading states the CONTRACT, not the retired track: a two-control row
