@@ -624,6 +624,60 @@
       .toLowerCase();
   }
 
+  var _SUB_LABEL_KEYS = {
+    'Accessories': 'panel.gearCloset.sub.accessories',
+    'Active Layer': 'panel.gearCloset.sub.activeLayer',
+    'Bag': 'panel.gearCloset.sub.bag',
+    'Bivy': 'panel.gearCloset.sub.bivy',
+    'Bottle': 'panel.gearCloset.sub.bottle',
+    'Bottoms': 'panel.gearCloset.sub.bottoms',
+    'Cookware': 'panel.gearCloset.sub.cookware',
+    'Dog Gear': 'panel.gearCloset.sub.dogGear',
+    'Dog Sleep': 'panel.gearCloset.sub.dogSleep',
+    'Filter': 'panel.gearCloset.sub.filter',
+    'First Aid': 'panel.gearCloset.sub.firstAid',
+    'Food': 'panel.gearCloset.sub.food',
+    'Gloves': 'panel.gearCloset.sub.gloves',
+    'Groundsheet': 'panel.gearCloset.sub.groundsheet',
+    'Headlamp': 'panel.gearCloset.sub.headlamp',
+    'Hydration': 'panel.gearCloset.sub.hydration',
+    'Mobile': 'panel.gearCloset.sub.mobile',
+    'Navigation': 'panel.gearCloset.sub.navigation',
+    'Other': 'panel.gearCloset.sub.other',
+    'Pack': 'panel.gearCloset.sub.pack',
+    'Pack Liner': 'panel.gearCloset.sub.packLiner',
+    'Pad': 'panel.gearCloset.sub.pad',
+    'Repair': 'panel.gearCloset.sub.repair',
+    'Shell': 'panel.gearCloset.sub.shell',
+    'Shoes': 'panel.gearCloset.sub.shoes',
+    'Socks': 'panel.gearCloset.sub.socks',
+    'Stakes': 'panel.gearCloset.sub.stakes',
+    'Static': 'panel.gearCloset.sub.static',
+    'Stove': 'panel.gearCloset.sub.stove',
+    'Sun Protection': 'panel.gearCloset.sub.sunProtection',
+    'Tarp': 'panel.gearCloset.sub.tarp',
+    'Tent': 'panel.gearCloset.sub.tent',
+    'Top': 'panel.gearCloset.sub.top',
+    'Waterproof Cover': 'panel.gearCloset.sub.waterproofCover',
+    'Winter Fuel': 'panel.gearCloset.sub.winterFuel'
+  };
+  function _subCatDisplayLabel(rawLabel) {
+    var label = String(rawLabel == null ? '' : rawLabel).trim();
+    if (!label) return '';
+    var key = _SUB_LABEL_KEYS[label];
+    if (key) {
+      var translated = _t(key, label);
+      if (translated && translated !== key) return translated;
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+          var gt = window.globalT(key, '');
+          if (gt && gt !== key) return gt;
+        }
+      } catch (_) {}
+    }
+    return label;
+  }
+
   // Subcategory label extraction: stored tokens are display-form
   // ('Clothing 🧥>Active Layer' — parent label > sub label, ';'-joined for
   // multiple). Renders the sub label(s), falling back to the raw token when
@@ -646,7 +700,7 @@
         var tax = window.GearTaxonomy;
         if (tax && typeof tax.normalizeSubcategory === 'function') subTxt = tax.normalizeSubcategory(subTxt) || subTxt;
       } catch (_) { /* keep the raw token */ }
-      subParts.push(subTxt);
+      subParts.push(_subCatDisplayLabel(subTxt));
     }
     return subParts.filter(Boolean).join(', ');
   }
@@ -1920,12 +1974,17 @@
       var key = order[k];
       var label, iconHtml;
       if (groupBy === 'subcategory') {
-        label = key;
+        var firstItem = map[key][0];
         // A bucket named after its CATEGORY (a row with no subcategory) wears
         // that category's own icon, not the generic tag: "Backpack" with a 🎒
         // reads as a category, "Backpack" with a 🏷️ reads as a broken group.
-        var firstItem = map[key][0];
         var isCatBucket = !!(firstItem && _chipLabel(firstItem.category || 'Other') === key);
+        if (isCatBucket) {
+          label = key;
+        } else {
+          var subLeaf = _canonSubName(key);
+          label = _subCatDisplayLabel(subLeaf || key);
+        }
         iconHtml = isCatBucket
           ? _catIcon(key)
           : (firstItem ? (_subCatIcon(firstItem) || '🏷️') : '🏷️');
@@ -2041,9 +2100,10 @@
       // row reads as a category, never as a broken group.
       var firstRow = map[key][0];
       var isCatBucket = !!(firstRow && _chipLabel(firstRow.category || 'Other') === key);
+      var displayChild = child ? _subCatDisplayLabel(child) : '';
       out.push({
         key: key,
-        label: child || key,
+        label: isCatBucket ? key : (displayChild || child || key),
         iconHtml: isCatBucket
           ? _catIcon(key)
           : (firstRow ? (_subCatIcon(firstRow) || '🏷️') : '🏷️'),
