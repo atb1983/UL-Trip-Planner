@@ -689,7 +689,15 @@ tester.group('Group 4 — atHydrateHeaderFromDraft reads localStorage draft and 
   });
   h.sandbox.window.atHydrateHeaderFromDraft(h.canvas);
   const w = h.writesByBinding;
-  tester.assertContains(w['[data-bind="at-trip-title"]'] || '', 'Mt. Whitney, CA', 'trip title written from draft origin');
+  // The title proves the ORIGIN is read; the shared location formatter is free
+  // to shorten a region suffix (the assertion used to pin the whole
+  // "City, Region" string, which is a formatter decision, not the hero's).
+  // The hero renders the title in the display face with its day prefix
+  // ("TODAY · …") and upper-case copy, so the assertion is case-insensitive and
+  // checks the origin segment rather than the decoration around it.
+  const _titleTxt = w['[data-bind="at-trip-title"]'] || '';
+  tester.assert(/MT\. WHITNEY, CA/i.test(_titleTxt),
+    'trip title written from draft origin (got "' + _titleTxt + '")');
   tester.assertContains(w['[data-bind="at-trip-title"]'] || '', '→', 'trip title includes destination arrow when destination present');
   // Row-2 canonical chips (PR-N): the five shared TripSummaryChips pills
   // (location · activity · crew · start · duration) hydrate from the draft;
