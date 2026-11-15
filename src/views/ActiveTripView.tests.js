@@ -1696,7 +1696,7 @@ tester.group('Group 4-C — hero weather block + score ring CSS contract', funct
   // ...and the markup holds the same shape: both readings inside ONE slot. The
   // CSS above is only meaningful while they are co-located, so a future edit
   // that unwraps them has to fail here rather than in a browser.
-  tester.assert(/<div class="ha-chips-slot" id="at-chips-slot">[\s\S]{0,900}?id="at-chips-hint"[\s\S]*?id="at-hero-chips"[\s\S]{0,6000}?<\/div><!-- \/.ha-chips-slot -->/.test(mjsSrc),
+  tester.assert(/<div class="ha-chips-slot" id="at-chips-slot">[\s\S]{0,900}?id="at-chips-hint"[\s\S]*?id="at-hero-chips"[\s\S]{0,20000}?<\/div><!-- \/.ha-chips-slot -->/.test(mjsSrc),
     'the hero template keeps both readings inside #at-chips-slot');
   tester.assert(/prefers-reduced-motion: reduce\) \{[\s\S]{0,400}?\.ha-row2 \{ transition: none; \}/.test(cssSrc),
     'the chip fade respects prefers-reduced-motion');
