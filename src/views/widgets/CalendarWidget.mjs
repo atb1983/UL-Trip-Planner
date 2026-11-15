@@ -141,7 +141,8 @@ function _daysBetween(fromMs, toMs) {
  *  vocabulary, so the day count is a word rather than a bare number. */
 function _relative(ev, todayMs) {
   var d = _daysBetween(todayMs, ev.startMs);
-  if (d <= 0) return _t('widget.calendar.startsToday', 'starts today');
+  if (d === 0) return _t('widget.calendar.startsToday', 'starts today');
+  if (d < 0) return _t('widget.calendar.startedDaysAgo', 'started {n} days ago').replace('{n}', String(Math.abs(d)));
   if (d === 1) return _t('widget.calendar.startsTomorrow', 'starts tomorrow');
   return _t('widget.calendar.startsInDays', 'in {n} days').replace('{n}', String(d));
 }
