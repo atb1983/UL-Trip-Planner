@@ -3780,13 +3780,17 @@ function _maybeShowFirstTripProUpsell() {
     };
 
     if (typeof window.globalShowSharedModal === 'function') {
+      // Mark seen immediately so a remount/race cannot show the upsell twice.
+      try { if (window.localStorage) window.localStorage.setItem(seenKey, '1'); } catch (_) {}
       window.globalShowSharedModal({
         id: modalId,
         icon: '✨',
         title: title,
         bodyHtml: bodyHtml,
-        footerHtml: '<button type="button" class="btn-cancel smc-btn" data-smc-upsell-later="1">' + later.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</button>'
-          + '<button type="button" class="btn-ok smc-btn smc-btn-primary" data-smc-upsell-upgrade="1">' + cta.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</button>',
+        footerHtml: '<div class="smc-actions" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">'
+          + '<button type="button" class="btn-cancel smc-btn" data-smc-upsell-later="1">' + later.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</button>'
+          + '<button type="button" class="btn-ok smc-btn smc-btn-primary" data-smc-upsell-upgrade="1">' + cta.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</button>'
+          + '</div>',
         hideDefaultFooter: true,
         dismissible: true,
         onClose: function () { try { if (window.localStorage) window.localStorage.setItem(seenKey, '1'); } catch (_) {} }
