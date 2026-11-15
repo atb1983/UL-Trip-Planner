@@ -4395,12 +4395,19 @@ function mountActiveTripFull(slotEl, props) {
   // tabs survive the plugin gates — the panes and their ids are untouched, so a
   // surface that still activates one of them by name keeps working.
   var tabsBarHtml = '';
-  var tabButtonsHtml = '<button type="button" class="atf-tab active" data-atf-tab="briefing">' + _esc(state === 'active' ? _t('widget.activeTrip.tab.status', '📊 Status') : (state === 'complete' ? _t('widget.activeTrip.tab.summary', '📊 Summary') : _t('widget.activeTrip.tab.briefing', '📋 Briefing'))) + '</button>';
+  var _atfTabIco = function (name, fallback) {
+    var ico = (typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS[name]) ? window.UL_ICONS[name] : fallback;
+    return '<span class="atf-tab-ico" aria-hidden="true">' + ico + '</span> ';
+  };
+  var _atfBriefingLabel = state === 'active' ? _t('widget.activeTrip.tab.status', 'Status') : (state === 'complete' ? _t('widget.activeTrip.tab.summary', 'Summary') : _t('widget.activeTrip.tab.briefing', 'Briefing'));
+  var _atfGearLabel = state === 'active' ? _t('widget.activeTrip.tab.deadWeight', 'Dead Weight') : (state === 'complete' ? _t('widget.activeTrip.tab.packReport', 'Pack Report') : _t('widget.activeTrip.tab.gearPack', 'Gear Pack'));
+  var tabButtonsHtml = '<button type="button" class="atf-tab active" data-atf-tab="briefing">' + _atfTabIco('svgBarChart', '📊') + _esc(_atfBriefingLabel) + '</button>';
   if (tabGearOn) {
-    tabButtonsHtml += '<button type="button" class="atf-tab" data-atf-tab="gear">' + _esc(state === 'active' ? _t('widget.activeTrip.tab.deadWeight', '⚖️ Dead Weight') : (state === 'complete' ? _t('widget.activeTrip.tab.packReport', '🎒 Pack Report') : _t('widget.activeTrip.tab.gearPack', '🎒 Gear Pack'))) + '</button>';
+    var _gearTabIcon = state === 'active' ? _atfTabIco('svgScale', '⚖️') : _atfTabIco('svgBackpack', '🎒');
+    tabButtonsHtml += '<button type="button" class="atf-tab" data-atf-tab="gear">' + _gearTabIcon + _esc(_atfGearLabel) + '</button>';
   }
   if (tabRouteOn) {
-    tabButtonsHtml += '<button type="button" class="atf-tab" data-atf-tab="route">🌍 ' + _esc(_t('widget.activeTrip.tab.route', 'Route & Stops')) + '</button>';
+    tabButtonsHtml += '<button type="button" class="atf-tab" data-atf-tab="route">' + _atfTabIco('svgGlobe', '🌍') + _esc(_t('widget.activeTrip.tab.route', 'Route & Stops')) + '</button>';
   }
   if ((tabButtonsHtml.match(/data-atf-tab=/g) || []).length > 1) {
     tabsBarHtml = '<div class="atf-tabs-bar">' + tabButtonsHtml + '</div>';
