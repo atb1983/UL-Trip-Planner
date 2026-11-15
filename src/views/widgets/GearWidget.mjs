@@ -194,7 +194,7 @@
         } else {
           try {
             if (window.globalShowToast) {
-              window.globalShowToast('\u2713 Gear packed', 'All recommended gear is packed. You\u2019re ready to start!');
+              window.globalShowToast(((window.globalT&&window.globalT('widget.gear.toast.packed','✓ Gear packed'))||'✓ Gear packed'), ((window.globalT&&window.globalT('widget.gear.toast.allPackedReady','All recommended gear is packed. You’re ready to start!'))||'All recommended gear is packed. You’re ready to start!'));
             }
           } catch (_) {}
         }

@@ -874,11 +874,11 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
           var result = gearPackChecklistMutation('packAll');
           var count = result.count || 0;
           if (!count) {
-            if (window.globalShowToast) window.globalShowToast('🎒 Pack All', 'No items in your checklist yet.');
+            if (window.globalShowToast) window.globalShowToast(((window.globalT&&window.globalT('widget.gear.actions.packAll','Pack All'))||'Pack All'), ((window.globalT&&window.globalT('widget.gear.toast.packAllEmpty','No items in your checklist yet.'))||'No items in your checklist yet.'));
             return;
           }
           _refreshSideAndPack();
-          if (window.globalShowToast) window.globalShowToast('✅ Pack All', count + ' checklist item' + (count === 1 ? '' : 's') + ' packed.');
+          if (window.globalShowToast) window.globalShowToast(((window.globalT&&window.globalT('widget.gear.actions.packAll','Pack All'))||'Pack All'), count === 1 ? ((window.globalT&&window.globalT('widget.gear.toast.packAllDone','{count} checklist item packed.',{count:count}))||('{count} checklist item packed.').replace('{count}',count)) : ((window.globalT&&window.globalT('widget.gear.toast.packAllDonePlural','{count} checklist items packed.',{count:count}))||('{count} checklist items packed.').replace('{count}',count)));
         });
       }
       var unpackAllBtn = slotEl.querySelector('[data-gw-unpack-all]');
@@ -886,7 +886,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
         unpackAllBtn.addEventListener('click', function () {
           gearPackChecklistMutation('unpackAll');
           _refreshSideAndPack();
-          if (window.globalShowToast) window.globalShowToast('🔄 Unpack All', 'Pack cleared.');
+          if (window.globalShowToast) window.globalShowToast(((window.globalT&&window.globalT('widget.gear.actions.unpackAll','Unpack All'))||'Unpack All'), ((window.globalT&&window.globalT('widget.gear.toast.unpackAll','Pack cleared.'))||'Pack cleared.'));
         });
       }
       var confirmBtn = slotEl.querySelector('[data-gw-confirm]');
@@ -918,7 +918,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
             try { window.globalFinishPacking(); } catch (_) {}
           } else {
             _persistConfirm({ packedComplete: true });
-            if (window.globalShowToast) window.globalShowToast('🔒 Gear packed', 'All gear confirmed — ready to start!');
+            if (window.globalShowToast) window.globalShowToast(((window.globalT&&window.globalT('widget.gear.toast.packed','✓ Gear packed'))||'✓ Gear packed'), ((window.globalT&&window.globalT('widget.gear.toast.gearPackedReady','All gear confirmed — ready to start!'))||'All gear confirmed — ready to start!'));
           }
           _refreshSideAndPack();
         });

@@ -281,7 +281,7 @@
 
     function _copyShareToClipboard() {
       if (typeof window.globalCopyToClipboard === 'function') {
-        window.globalCopyToClipboard(shareText, '\u{1F517} Location copied to clipboard!');
+        window.globalCopyToClipboard(shareText, _dt('panel.discovery.toast.copied', '🔗 Location copied to clipboard!'));
         return;
       }
       try {
@@ -292,7 +292,7 @@
         ta.select();
         document.execCommand('copy');
         document.body.removeChild(ta);
-        if (typeof globalShowToast === 'function') globalShowToast('\u{1F517} Location copied to clipboard!', 'info');
+        if (typeof globalShowToast === 'function') globalShowToast(_dt('panel.discovery.toast.copied', '🔗 Location copied to clipboard!'), 'info');
       } catch (_) {
         if (typeof globalShowToast === 'function') globalShowToast(_dt('toast.fav.copyFailed','Could not copy to clipboard.'), 'warning');
       }
@@ -1407,7 +1407,7 @@
               }
             }, { push: true });
             if (typeof globalShowToast === 'function') {
-              globalShowToast('🗺️ Starting new route from ' + name + '…', 'info');
+              globalShowToast(_dtf('panel.discovery.toast.startingRoute', '🗺️ Starting new route from {name}…', { name: name }), 'info');
             }
           } else if (typeof globalShowToast === 'function') {
             globalShowToast(_dt('toast.map.routerUnavailable','Map router is not available.'), 'warning');
@@ -1747,15 +1747,15 @@
         var lon = parseFloat(lonEl ? lonEl.value : '');
 
         if (_validated) {
-          if (typeof globalShowToast === 'function') globalShowToast('✓ Already validated.', 'info');
+          if (typeof globalShowToast === 'function') globalShowToast(_dt('panel.discovery.toast.alreadyValidated', '✓ Already validated.'), 'info');
           return;
         }
         if (!name) {
-          if (typeof globalShowToast === 'function') globalShowToast('⚠️ Enter a location name first.', 'warning');
+          if (typeof globalShowToast === 'function') globalShowToast(_dt('panel.discovery.toast.enterName', '⚠️ Enter a location name first.'), 'warning');
           return;
         }
         if (isNaN(lat) || isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
-          if (typeof globalShowToast === 'function') globalShowToast('⚠️ Enter valid coordinates (lat: -90 to 90, lon: -180 to 180).', 'warning');
+          if (typeof globalShowToast === 'function') globalShowToast(_dt('panel.discovery.toast.invalidCoords', '⚠️ Enter valid coordinates (lat: -90 to 90, lon: -180 to 180).'), 'warning');
           return;
         }
 
@@ -1789,7 +1789,7 @@
           validateBtn.disabled = true;
           validateBtn.innerHTML = '✓ Validated';
         }
-        if (typeof globalShowToast === 'function') globalShowToast('✓ Location validated.', 'success');
+        if (typeof globalShowToast === 'function') globalShowToast(_dt('panel.discovery.toast.validated', '✓ Location validated.'), 'success');
       },
 
       onSave: function () {
@@ -1817,7 +1817,7 @@
         };
 
         _savePlaceEdits(saved);
-        if (typeof globalShowToast === 'function') globalShowToast('💾 Location saved.', 'success');
+        if (typeof globalShowToast === 'function') globalShowToast(_dt('panel.discovery.toast.saved', '💾 Location saved.'), 'success');
         try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
         if (slotEl && slotEl.isConnected) mount(slotEl, {});
       },
@@ -1837,7 +1837,7 @@
               places = places.filter(function (p) { return p.id !== placeObj.id; });
               _savePlaces(places);
               try { window.globalRightInspector.closeSubPanel(); } catch (_) {}
-              if (typeof globalShowToast === 'function') globalShowToast('🗑️ Location deleted.', 'info');
+              if (typeof globalShowToast === 'function') globalShowToast(_dt('panel.discovery.toast.deleted', '🗑️ Location deleted.'), 'info');
               if (slotEl.isConnected) mount(slotEl, {});
             }
           });
@@ -2045,7 +2045,7 @@
   function _doRefresh(slotEl, props) {
     var home = _readHomeLocation();
     if (!home.lat || !home.lon) {
-      if (typeof globalShowToast === 'function') globalShowToast('⚠️ Set a home location first.', 'warning');
+      if (typeof globalShowToast === 'function') globalShowToast(_dt('panel.discovery.toast.setHomeFirst', '⚠️ Set a home location first.'), 'warning');
       return;
     }
     // Read scan radius (stored selection is authoritative; pill text is display-only)
@@ -2066,15 +2066,15 @@
           // A degraded scan gets the honest warning INSTEAD of the success
           // count — otherwise the good news lands last and hides the caveat.
           if (!_warnDegradedScan(landmarks) && typeof globalShowToast === 'function') {
-            globalShowToast('🔄 ' + mergedResult.added + ' spot' + (mergedResult.added !== 1 ? 's' : '') + ' refreshed near ' + (home.name || 'home'), 'success');
+            globalShowToast(mergedResult.added === 1 ? _dtf('panel.discovery.toast.refreshed', '🔄 {count} spot refreshed near {name}', { count: mergedResult.added, name: (home.name || 'home') }) : _dtf('panel.discovery.toast.refreshedPlural', '🔄 {count} spots refreshed near {name}', { count: mergedResult.added, name: (home.name || 'home') }), 'success');
           }
           if (slotEl && slotEl.isConnected) mount(slotEl, props);
         })
         .catch(function () {
-          if (typeof globalShowToast === 'function') globalShowToast('⚠️ Refresh failed — check your connection.', 'warning');
+          if (typeof globalShowToast === 'function') globalShowToast(_dt('panel.discovery.toast.refreshFailed', '⚠️ Refresh failed — check your connection.'), 'warning');
         });
     } else {
-      if (typeof globalShowToast === 'function') globalShowToast('⚠️ API not available in offline mode.', 'warning');
+      if (typeof globalShowToast === 'function') globalShowToast(_dt('panel.discovery.toast.offline', '⚠️ API not available in offline mode.'), 'warning');
     }
   }
 
@@ -2502,7 +2502,7 @@
       addBtn.addEventListener('click', function () {
         var home = _readHomeLocation();
         if (!home.lat || !home.lon) {
-          if (typeof globalShowToast === 'function') globalShowToast('⚠️ Set a home location first.', 'warning');
+          if (typeof globalShowToast === 'function') globalShowToast(_dt('panel.discovery.toast.setHomeFirst', '⚠️ Set a home location first.'), 'warning');
           return;
         }
         // One scan at a time — a background scan (new home base) or a previous
@@ -2579,7 +2579,7 @@
             })
             .catch(function (err) {
               console.warn('[DiscoveryPanel] Search failed:', err && err.message || err);
-              if (typeof globalShowToast === 'function') globalShowToast('⚠️ Discovery failed — check your connection.', 'warning');
+              if (typeof globalShowToast === 'function') globalShowToast(_dt('panel.discovery.toast.discoveryFailed', '⚠️ Discovery failed — check your connection.'), 'warning');
             })
             .finally(function () {
               if (_progressTimer) clearInterval(_progressTimer);
@@ -2587,7 +2587,7 @@
               _endManualScan(slotEl);
             });
         } else {
-          if (typeof globalShowToast === 'function') globalShowToast('⚠️ API not available in offline mode.', 'warning');
+          if (typeof globalShowToast === 'function') globalShowToast(_dt('panel.discovery.toast.offline', '⚠️ API not available in offline mode.'), 'warning');
           if (_progressTimer) clearInterval(_progressTimer);
           _hideBgScanProgress();
           _endManualScan(slotEl);
