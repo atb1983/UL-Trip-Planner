@@ -930,6 +930,11 @@
           zoomBar = c && c.querySelector('.leaflet-bar.leaflet-control-zoom');
         }
         if (!zoomBar) return;
+        // Replace Leaflet's default +/− text with stroke SVGs for consistent chrome.
+        var zoomIn = zoomBar.querySelector('.leaflet-control-zoom-in');
+        var zoomOut = zoomBar.querySelector('.leaflet-control-zoom-out:not(.map-fit-zoom-btn)');
+        if (zoomIn) zoomIn.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>';
+        if (zoomOut) zoomOut.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"></path></svg>';
         // Guard against double-append across repeated ensureMap calls.
         if (zoomBar.querySelector('.map-fit-zoom-btn')) return;
         var fitBtn = L2.DomUtil.create('a', 'leaflet-control-zoom-out map-fit-zoom-btn', zoomBar);
