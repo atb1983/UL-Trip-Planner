@@ -1096,7 +1096,7 @@
       // The cluster owns the auto margin, so the two stay adjacent instead of
       // being split apart by the badge's own `margin-left: auto`.
       '<span class="sr-meta-tail">' +
-      (isCalc ? '<span class="sr-route-status-item is-calc" title="' + _t('panel.savedRoutes.routeCalculated', 'Route calculated') + '"><span aria-hidden="true">📋</span></span>' : '') +
+      (isCalc ? '<span class="sr-route-status-item is-calc" title="' + _t('panel.savedRoutes.routeCalculated', 'Route calculated') + '"><span aria-hidden="true">' + _srSvg('list','') + '</span></span>' : '') +
       // Offline cache button — populated async from the REAL SW tile cache
       // (offline-map §0.5: cache truth, never the mapCachedAt timestamp).
       '<button type="button" class="sr-cache-badge" data-cache-route="' + _esc(route.id) + '" hidden title="' + _t('panel.savedRoutes.cacheAvailable', 'Available offline') + '" aria-label="' + _t('panel.savedRoutes.cacheAvailable', 'Available offline') + '"></button>' +
@@ -1360,7 +1360,7 @@
           // `.sr-meta-tail` box + the icon-only pip's square rule already
           // declare `--sr-icon-box` for exactly this cluster.
           '<span class="sr-meta-tail">' +
-          (!_routeStatsAreEstimated(r) ? '<span class="sr-route-status-item is-calc" title="' + _esc(_t('panel.savedRoutes.routeCalculated', 'Route calculated')) + '"><span aria-hidden="true">\uD83D\uDCCB</span></span>' : '') +
+          ((!_routeStatsAreEstimated(r) && ((typeof r.distance === 'number' && isFinite(r.distance) && r.distance > 0) || (typeof r.duration === 'number' && isFinite(r.duration) && r.duration > 0) || (typeof r.ascent === 'number' && isFinite(r.ascent) && Math.abs(r.ascent) > 0) || (typeof r.gpx === 'string' && r.gpx.length > 0))) ? '<span class="sr-route-status-item is-calc" title="' + _esc(_t('panel.savedRoutes.routeCalculated', 'Route calculated')) + '"><span aria-hidden="true">' + _srSvg('list','') + '</span></span>' : '') +
           // A <span>, not the full rows' <button>: the badge is hydrated from a
           // READ (the real tile cache) and has no action anywhere, so a focusable
           // control here would be a dead stop for keyboard users.
