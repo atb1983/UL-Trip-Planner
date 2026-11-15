@@ -6524,11 +6524,10 @@
   }
 
   /* Tinted stroke icons per activity (user request): keep strokes, add color. */
-  .td-activity-opt[data-activity="custom"] .ai { color: #a78bfa; }
-  .td-activity-opt[data-activity="walk"] .ai { color: #22d3ee; }
-  .td-activity-opt[data-activity="hike"] .ai { color: #34d399; }
-  .td-activity-opt[data-activity="cycle"] .ai { color: #f59e0b; }
-  .td-activity-opt[data-activity="run"] .ai { color: #fb7185; }
+  /* The per-activity TINTS are no longer stated here: each tile carries its
+     colour inline from js/activity-icons.mjs (`style="color:<tint>"`), the one
+     owner of the activity glyph + tint. Five rules duplicated that table in CSS
+     and nothing else read them. */
 
   .td-activity-opt .an {
     font-family: 'Sora', sans-serif;

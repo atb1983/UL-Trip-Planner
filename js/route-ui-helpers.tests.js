@@ -56,6 +56,15 @@ function loadHelpers(overrides) {
     Date, Math, isNaN, JSON,
   };
   vm.createContext(sandbox);
+  // The activity glyph map reads the ONE owner of the drawing
+  // (`activity-icons.mjs`, published as `globalThis.ActivityIcons`); load it
+  // into this sandbox first, exactly as the shell loads it before the designer.
+  try {
+    const iconsSrc = fs.readFileSync(path.join(__dirname, 'activity-icons.mjs'), 'utf8')
+      .replace(/^\s*export\s+default\s+[^;]*;\s*$/gm, '')
+      .replace(/^export\s+/gm, '');
+    vm.runInContext(iconsSrc, sandbox);
+  } catch (e) { /* the glyph assertions below fail loudly if this cannot load */ }
   const src = fs.readFileSync(path.join(__dirname, 'route-ui-helpers.mjs'), 'utf8');
   // .mjs in plain Node runs as ESM; evaluate as a script (module has no
   // import statements — only the export keyword) by stripping `export`.
@@ -334,8 +343,14 @@ async function runTests() {
 
   await tester.group('activity/transport vocabulary maps are the single source', (t) => {
     const { exports: h } = loadHelpers();
-    t.assert(h.ACTIVITY_EMOJI.hiking === '⛰️' && h.ACTIVITY_LABELS.hiking === 'Hiking',
-      'activity emoji/label maps present');
+    // The value is the canonical STROKE SVG, not an emoji: the route surfaces
+    // and the designer tile draw one activity one way (activity-icons.mjs).
+    t.assert(String(h.ACTIVITY_EMOJI.hiking).indexOf('ul-ico-svg') !== -1
+      && h.ACTIVITY_LABELS.hiking === 'Hiking',
+      'activity glyphs come from the canonical icon module, with the label map');
+    t.assert(String(h.ACTIVITY_EMOJI.hiking) !== String(h.ACTIVITY_EMOJI.walking)
+      && String(h.ACTIVITY_EMOJI.hiking).indexOf('<svg') !== -1,
+      'walk and hike draw their own distinct paths (not the same fallback)');
     t.assert(h.TRANSPORT_EMOJI.walk === '🚶' && h.TRANSPORT_LABELS.cycle === 'Bike',
       'transport emoji/label maps present');
   });
