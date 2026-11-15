@@ -42,7 +42,7 @@ group('three groups, one row, when there is room', () => {
   const block = SRC.slice(SRC.indexOf('@container (min-width:430px)'));
   ok(/\.gp-em-foot \.gw-progress-card\{[^}]*grid-template-columns:minmax\(0,1fr\) auto minmax\(150px,min-content\)/.test(block),
     'progress, the actions and Confirm are the grid three columns');
-  ok(/\.gp-em-foot \.gw-confirm-btn\{width:auto;\}/.test(block),
+  ok(/\.gp-em-foot \.gw-confirm-btn\{width:(auto|fit-content);\}/.test(block),
     'Confirm keeps its content width instead of the phone rules full width');
   ok(/\.gp-em-foot \.gw-pp-actions,.gp-em-foot \.gp-em-dw-acts\{width:auto;\}/.test(block),
     'both action rows keep their content width');

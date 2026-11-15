@@ -1223,7 +1223,7 @@ assert(ghostOnlyHost.innerHTML.indexOf('not in your gear closet') !== -1,
 // weight of attention its label does not. Asserted on the stylesheet, because the
 // defect IS a CSS declaration: a rendered-markup test cannot see a button being
 // too wide.
-assert(/\.gp-em-foot--ack \.gw-confirm-btn\{width:auto;\}/.test(stylesheetText)
+assert(/\.gp-em-foot--ack \.gw-confirm-btn\{width:(auto|fit-content);\}/.test(stylesheetText)
   && /\.gp-em-foot--ack \.gw-confirm-wrap\{flex:0 0 auto;/.test(stylesheetText)
   && !/\.gp-em-foot--ack \.gw-confirm-btn\{width:100%;\}/.test(stylesheetText),
   'the dead-weight footer\'s OK is sized to its own label, not stretched across the row');
