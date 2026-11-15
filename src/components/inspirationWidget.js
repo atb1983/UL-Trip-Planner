@@ -926,6 +926,13 @@
         return;
       }
 
+      // If no basecamp/location content exists but generic ideas can still be
+      // generated (activities/moon), do not block with a "set basecamp" prompt.
+      if (!hasLastAdventure && !hasRealBasecamp && places.length === 0 && astroEvents.length === 0
+          && (inspSettings.activities || moonCanGenerate || inspSettings.savedRoutes)) {
+        // fall through to idea generation
+      }
+
       // With activities (or moon ideas) available, generic inspiration can still be
       // generated without resolved coords/place content.
       if (places.length === 0 && astroEvents.length === 0 && !moonCanGenerate && inspSettings.activities) {
