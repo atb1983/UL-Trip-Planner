@@ -1197,10 +1197,19 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
       // theme); archetypes name the trip after themselves.
       if (!s.tripNameFromCategory) s.tripName = s.name;
     }
+    var _effortKey = (s && (s.intensity || (typeof tdIntensityFor === 'function' ? tdIntensityFor(s.activity) : ''))) || '';
+    var _effDays = (s && typeof s.durationDays === 'number') ? s.durationDays : 1;
+    var _effort = 'moderate';
+    if (_effortKey === 'veryHigh' || _effortKey === 'high' || _effDays >= 3) _effort = 'hard';
+    else if ((_effortKey === 'low' || _effortKey === '') && _effDays <= 1) _effort = 'easy';
+    else if (_effortKey === 'mod' || _effDays > 1) _effort = 'moderate';
+
     var btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'td-preset td-suggested-preset';
+    btn.className = 'td-preset td-suggested-preset td-suggested-effort-' + _effort;
     btn.setAttribute('data-suggested', s.id);
+    btn.setAttribute('data-effort', _effort);
+    btn.setAttribute('data-duration-days', String(_effDays));
 
     // User request: info popover on each quick preset chip so the user
     // sees destination, distance, duration, activity, crew + the trip name
