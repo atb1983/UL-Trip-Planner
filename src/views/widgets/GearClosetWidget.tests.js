@@ -147,7 +147,7 @@ function minimalI18nDict() {
   return {
     'dashboard.widget.gearCloset.title': { en: 'Gear Closet', es: 'Armario de Equipo' },
     'dashboard.widget.gearCloset.body': { en: 'Your personal gear catalog', es: 'Tu catálogo de equipo personal' },
-    'dashboard.widget.gearCloset.cta': { en: '📦 Open Gear Closet', es: '📦 Abrir Armario' },
+    'dashboard.widget.gearCloset.cta': { en: 'Open Gear Closet', es: 'Abrir Armario' },
     'dashboard.widget.gearCloset.count': { en: '0 items', es: '0 artículos' },
     'dashboard.widget.gearCloset.emptyTitle': { en: 'Gear closet is empty', es: 'Armario de equipo vacío' },
     'dashboard.widget.gearCloset.emptyDesc': { en: 'Add items to track your pack weight', es: 'Añade artículos para rastrear tu peso' },
@@ -176,13 +176,13 @@ async function runTests() {
     sb.sandbox.window.mountGearClosetWidget(slot);
     t.assert(slot._innerHTML.includes('Gear Closet'),
       'widget title rendered');
-    t.assert(slot._innerHTML.includes('Open Gear Closet') || slot._innerHTML.includes('📥'),
+    t.assert(slot._innerHTML.includes('Open Gear Closet'),
       'CTA button text rendered');
     t.assert(slot._innerHTML.includes('0 items'),
       'item count shows 0 when closet empty');
   });
 
-  await tester.group('closet chrome uses the neutral closet glyph, not the Backpack category glyph', (t) => {
+  await tester.group('closet chrome uses the neutral closet icon, not the Backpack category glyph', (t) => {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
@@ -190,8 +190,8 @@ async function runTests() {
     const html = slot._innerHTML;
     t.assert(html.indexOf('\u{1F392}') === -1,
       'the card does not draw the Backpack category glyph for the whole closet');
-    t.assert((html.match(/\u{1F4E6}/gu) || []).length >= 3,
-      'header, mini preview and empty-state mark use the neutral closet glyph');
+    t.assert((html.match(/<svg[^>]*ul-ico-svg/gu) || []).length >= 3,
+      'header, mini preview and empty-state mark use the neutral closet SVG icon');
   });
 
   await tester.group('shows dynamic item count from localStorage', (t) => {
