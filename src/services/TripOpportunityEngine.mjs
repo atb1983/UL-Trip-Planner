@@ -496,7 +496,14 @@ export function evaluateOpportunities(draft, weatherData, opts) {
   var hasDog = !!(draft.dogComing || draft.hasDog || draft.companionPet || draft.hasPet);
   var durationHours = _tripHours(draft);
 
-  var effectiveTemp = feel != null ? feel : temp;
+  // The seasonally-aware reading when the payload carries one (sun, wind,
+  // ground, trend, terrain already accounted for), else the provider's
+  // apparent temperature, else the air. ONE preference order for every rule
+  // below, so the insight cannot grade one rule on a different reading than
+  // the next.
+  var effectiveTemp = (en.effectiveC != null && isFinite(Number(en.effectiveC)))
+    ? Number(en.effectiveC)
+    : (feel != null ? feel : temp);
 
   // Best "go" window from hourly data (attached to timing rules below).
   var win = _scanWindow(slots, actId, intensity);

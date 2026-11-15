@@ -1209,7 +1209,12 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       try {
         var curNow = (weather && weather.current) || {};
         var heroStats = _dayStats(hero);
-        var nowFeel = typeof curNow.feel === 'number' ? curNow.feel : (typeof curNow.temp === 'number' ? curNow.temp : null);
+        // Prefer the seasonally-aware reading when the payload carries one; the
+        // label changes with it so "Feels" is never used for a number the
+        // provider did not state (js/effective-temperature.mjs).
+        var nowActive = typeof curNow.effectiveC === 'number' ? curNow.effectiveC : null;
+        var nowFeel = nowActive != null ? nowActive
+          : (typeof curNow.feel === 'number' ? curNow.feel : (typeof curNow.temp === 'number' ? curNow.temp : null));
         var nowWind = typeof curNow.wind === 'number' ? curNow.wind : heroStats.wind;
         var nowHum = typeof curNow.humidity === 'number' ? curNow.humidity : heroStats.humidity;
         var nowRain = typeof curNow.rain === 'number' ? curNow.rain : (hRain > 0 ? hRain : null);
@@ -1217,7 +1222,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         var nowCond = (curNow && typeof curNow.condition === 'string' && curNow.condition) ? curNow.condition : hCond;
         setHtml('fc-hero-now-ico', nowCond ? _conditionEmoji(nowCond) : '');
         if (nowFeel != null) {
-          setText('fc-hero-now-feel', _t('widget.forecastFull.feels', 'Feels') + ' ' + Math.round(nowFeel) + '°');
+          setText('fc-hero-now-feel', (nowActive != null
+            ? _t('widget.forecastFull.active', 'Active')
+            : _t('widget.forecastFull.feels', 'Feels')) + ' ' + Math.round(nowFeel) + '°');
           setAttr('fc-hero-now-feel', 'class', 'fcf-hero-now-feel fc-grade-' + _tempGradeClass(nowFeel));
         } else {
           setText('fc-hero-now-feel', '');

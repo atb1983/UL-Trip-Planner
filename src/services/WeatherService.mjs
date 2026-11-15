@@ -428,7 +428,7 @@ export const WeatherInteractor = {
       fetchedAt: Date.now(),
       days, current: { ...provider.formatSlot(current, true), dt: current.dt }
     };
-    this._attachEffectiveTemps(payload, astro);
+    this._attachEffectiveTemps(payload, astro, current.coord || null);
     return payload;
   },
 
@@ -448,8 +448,10 @@ export const WeatherInteractor = {
    * the afternoon). Ground memory is the day's own mean, which is the only
    * surface-history statement this payload makes.
    */
-  _attachEffectiveTemps(payload, astro) {
+  _attachEffectiveTemps(payload, astro, coord) {
     if (!payload) return payload;
+    const latDeg = coord && isFinite(Number(coord.lat)) ? Number(coord.lat) : null;
+    const lonDeg = coord && isFinite(Number(coord.lon)) ? Number(coord.lon) : null;
     const nightAt = (dt) => {
       const t = Number(dt);
       const sunrise = Number(astro && astro.sunriseRaw) || 0;
@@ -457,17 +459,45 @@ export const WeatherInteractor = {
       if (!isFinite(t) || !sunrise || !sunset) return false;
       return t < sunrise || t > sunset;
     };
-    const enrich = (slot, nextTemp, meanTempC) => {
+    const enrich = (slot, nextTemp, meanTempC, mean48hTempC) => {
       if (!slot || typeof slot !== 'object') return slot;
+      const dt = slot.dt != null ? Number(slot.dt) : Number(payload.dt);
       const eff = effectiveForSlot(
         { ...slot, meanTempC },
         nextTemp != null ? { temp: nextTemp } : null,
-        { isNight: nightAt(slot.dt != null ? slot.dt : payload.dt) },
+        {
+          isNight: nightAt(dt),
+          mean48hTempC: mean48hTempC != null ? mean48hTempC : null,
+          dateMs: isFinite(dt) ? dt * 1000 : null,
+          latDeg,
+          lonDeg,
+        },
       );
-      if (eff && eff.ok && eff.effectiveC != null) slot.effectiveC = eff.effectiveC;
+      if (eff && eff.ok && eff.effectiveC != null) {
+        slot.effectiveC = eff.effectiveC;
+        // The explanation rides along so a surface can show WHY this reading
+        // differs from the provider's, without re-running the engine.
+        slot.effectiveMeta = {
+          band: eff.band,
+          deltas: eff.deltas,
+          solarSource: eff.solarSource,
+          groundSource: eff.groundSource,
+        };
+      }
       return slot;
     };
     const days = Array.isArray(payload.days) ? payload.days : [];
+    // Day means, used as the surface memory proxy. Computed BEFORE the attach
+    // loop so a day can look back at its own predecessors.
+    const means = days.map((day) => {
+      if (!day) return null;
+      const hi = Number(day.actualHigh);
+      const lo = Number(day.actualLow);
+      if (isFinite(hi) && isFinite(lo)) return (hi + lo) / 2;
+      const peak = day.peak ? Number(day.peak.temp) : NaN;
+      const cold = day.cold ? Number(day.cold.temp) : NaN;
+      return (isFinite(peak) && isFinite(cold)) ? ((peak + cold) / 2) : null;
+    });
     const firstHourlyTemp = (day) => (day && Array.isArray(day.hourly) && day.hourly[0] && day.hourly[0].slot
       && isFinite(Number(day.hourly[0].slot.temp)) ? Number(day.hourly[0].slot.temp) : null);
     for (let i = 0; i < days.length; i++) {
@@ -479,17 +509,37 @@ export const WeatherInteractor = {
       const coldTemp = day.cold ? Number(day.cold.temp) : NaN;
       const mean = (isFinite(hi) && isFinite(lo)) ? ((hi + lo) / 2)
         : ((isFinite(peakTemp) && isFinite(coldTemp)) ? ((peakTemp + coldTemp) / 2) : null);
+      // 48-hour surface memory: the two PRIOR days' means when the payload has
+      // them, else today's own mean (a weaker proxy, reported as `groundSource:
+      // 'day'`). Never a fabricated history.
+      const prior = [means[i - 1], means[i - 2]].filter((v) => v != null);
+      const mean48 = prior.length ? (prior.reduce((a, b) => a + b, 0) / prior.length) : mean;
       const firstHour = firstHourlyTemp(day);
       const nextDayFirstHour = firstHourlyTemp(days[i + 1]);
-      enrich(day.start, firstHour != null ? firstHour : peakTemp, mean);
-      enrich(day.cold, firstHour != null ? firstHour : coldTemp, mean);
-      enrich(day.peak, nextDayFirstHour != null ? nextDayFirstHour : peakTemp, mean);
+      enrich(day.start, firstHour != null ? firstHour : peakTemp, mean, mean48);
+      enrich(day.cold, firstHour != null ? firstHour : coldTemp, mean, mean48);
+      enrich(day.peak, nextDayFirstHour != null ? nextDayFirstHour : peakTemp, mean, mean48);
+      // Hourly rows too: the trip envelope and the gear band scan them, and a
+      // row without the reading would silently fall back to raw air inside an
+      // otherwise-corrected day.
+      if (Array.isArray(day.hourly)) {
+        for (let h = 0; h < day.hourly.length; h++) {
+          const row = day.hourly[h];
+          if (!row || !row.slot) continue;
+          const nextRow = day.hourly[h + 1] && day.hourly[h + 1].slot;
+          const nextRowTemp = nextRow && isFinite(Number(nextRow.temp)) ? Number(nextRow.temp)
+            : (day.peak && isFinite(Number(day.peak.temp)) ? Number(day.peak.temp) : null);
+          enrich(row.slot, nextRowTemp, mean, mean48);
+        }
+      }
     }
     if (payload.current) {
       const today = days[0];
       const next = firstHourlyTemp(today) != null ? firstHourlyTemp(today)
         : (today && today.start && isFinite(Number(today.start.temp)) ? Number(today.start.temp) : null);
-      enrich(payload.current, next, null);
+      const priorNow = [means[0], means[1]].filter((v) => v != null);
+      const mean48Now = priorNow.length ? (priorNow.reduce((a, b) => a + b, 0) / priorNow.length) : null;
+      enrich(payload.current, next, null, mean48Now);
     }
     return payload;
   },
