@@ -2935,6 +2935,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.windShell': 'Wind Protection · {wind} of wind on the route',
     'widget.gearpack.tempShell': 'Temperature Essential · Shell required at this band (low {temp})',
     'widget.gearpack.activeRead': 'active {temp}',
+    'widget.gearpack.effectiveBasisMini': 'Advice uses the effective temperature, not raw air.',
+    'widget.gearpack.rules.basis': 'Basis',
+    'widget.gearpack.rules.basisValue': 'Effective temperature',
+    'widget.gearpack.rules.basisWhy': 'Sun, wind, ground and trend applied to the air reading.',
     // Shared pack-summary footer actions (GearPackRender builder — checklist,
     // gear weight and the Active Trip summary all render this one footer).
     // EXPORT PDF replaced the Copy Checklist control on user request: one
@@ -13846,6 +13850,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.windShell': 'Protección contra el viento · {wind} de viento en la ruta',
     'widget.gearpack.tempShell': 'Esencial por temperatura · Capa exterior necesaria en esta franja (mínima {temp})',
     'widget.gearpack.activeRead': 'activa {temp}',
+    'widget.gearpack.effectiveBasisMini': 'El consejo usa la temperatura efectiva, no el aire bruto.',
+    'widget.gearpack.rules.basis': 'Base',
+    'widget.gearpack.rules.basisValue': 'Temperatura efectiva',
+    'widget.gearpack.rules.basisWhy': 'Sol, viento, suelo y tendencia aplicados a la lectura del aire.',
     'widget.gearpack.exportPdf': 'Exportar PDF',
     'widget.gearpack.exportPdfAria': 'Exportar esta lista de equipo a PDF',
     'widget.gearpack.closeDetails': 'Cerrar detalles',

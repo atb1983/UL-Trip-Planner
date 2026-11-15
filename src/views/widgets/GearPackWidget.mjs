@@ -10038,6 +10038,11 @@ function _gpRunPackAll(names, opts) {
       // Small top padding lifts the pill row off the banner head / advisory
       // text above it (user request).
       '.gp-fc-strip { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; padding-top:6px; } ' +
+      // The basis note ("advice uses the effective temperature") takes its own
+      // full-width line under the pills, so it explains them without joining
+      // the reading budget. Quiet, because it is an explanation, not a reading.
+      '.gp-fc-basis { flex:1 0 100%; display:flex; align-items:center; gap:6px; margin-top:2px; font-size:10.5px; line-height:1.35; color:var(--text-tertiary,#64748b); } ' +
+      '.gp-fc-basis-ico { font-size:11px; } ' +
       // The mini strip lives INSIDE the pack-context row, where the base rule's
       // bottom margin sat inside the centred box and pushed the pills ~4px above
       // the chip they sit beside (measured 32.5 vs 36.5 centre). This rule is the
