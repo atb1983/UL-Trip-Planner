@@ -900,7 +900,7 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
         // happens in the browser's print dialog).
         try {
           if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('Use the print dialog to save as PDF.', 'info');
+            window.globalShowToast(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.pdfHint', 'Use the print dialog to save as PDF.')) || 'Use the print dialog to save as PDF.').replace(/^🖨️\s*/, ''), 'info');
           }
         } catch (_) {}
       }
@@ -925,7 +925,7 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
         } catch (_) { /* no sound surface — the toast still confirms */ }
         try {
           if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast('Trip deleted from history.', 'success');
+            window.globalShowToast(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.tripSummary.deletedToast', 'Trip deleted from history.')) || 'Trip deleted from history.'), 'success');
           }
         } catch (_) {}
         try {
