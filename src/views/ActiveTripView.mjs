@@ -18983,6 +18983,7 @@ function globalUpdateTripUI(canvas) {
           var c = document.getElementById('shell-canvas');
           if (c && c.contains(canvas)) {
             atHydrateHeroTimer(canvas);
+            atRefreshHeroTitle(canvas);
             atUpdateDeprecatedBanner(canvas);
           } else {
             atClearHeroTimerInterval();
