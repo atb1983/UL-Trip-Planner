@@ -118,7 +118,7 @@ export const HARNESS_END = '// ─── Test runner';
 /** One temperature per BAND (GearKit.TEMPS), not "a few": a band nobody swept
  *  is a band where a surface can leak.
  *  lt0 / range0_2 / range2_5 / range5_8 / range8_12 / range12_15 / range15_18 / gt18 */
-export const TEMPS = [-2, 1, 4, 7, 10, 13, 16, 22];
+export const TEMPS = [-2, 1, 4, 7, 10, 13, 16, 19, 22];
 /** Ultralight is swept on the cold / mid / warm band only: same catalog, a
  *  different pick policy, and the full axis for both modes doubles the panel
  *  mounts for very little extra coverage. */
