@@ -88,8 +88,12 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fcf-hero-now-ico{font-size:15px;line-height:1;}'
     + '.fcf-hero-now-ico:empty{display:none;}'
     + '.fc-hero-temp,.fcf-hero-now-temp{font-family:var(--font-heading,Sora);font-weight:850;font-size:15px;line-height:1;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
-    + '.fcf-hero-now-feel{font:600 10px var(--font-mono,monospace);color:var(--text-secondary,#94a3b8);white-space:nowrap;}'
+    + '.fcf-hero-now-feel{font:600 10px var(--font-mono,monospace);color:var(--text-secondary,#94a3b8);white-space:nowrap;background:none;border:0;padding:0;margin:0;appearance:none;-webkit-appearance:none;cursor:default;}'
+    + '.fcf-hero-now-feel:not(:empty):not([disabled]){cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px;}'
+    + '.fcf-hero-now-feel:not(:empty):not([disabled]):hover{color:var(--text-primary,#f8fafc);}'
+    + '.fcf-hero-now-feel:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:4px;}'
     + '.fcf-hero-now-feel:empty{display:none;}'
+    + '.fcf-hero-now-feel[disabled]{pointer-events:none;}'
     + '.fcf-hero-now-cells{display:inline-flex;align-items:center;gap:12px;font:700 10px var(--font-mono,monospace);color:var(--text-secondary,#94a3b8);margin-left:auto;flex-wrap:wrap;}'
     + '.fcf-hero-now-cell{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;}'
     + '.fcf-hero-now-cell .fcf-hero-now-ico,.fcf-hero-now-cell .ul-ico-svg,.fcf-hero-now-cell svg{display:inline-flex;width:1em;height:1em;flex:0 0 auto;}'
@@ -665,7 +669,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
               '<span class="fc-hero-nowhint">' + _esc(_t('widget.forecastFull.nowLabel', 'Now')) + '</span>' +
               '<span class="fcf-hero-now-ico" aria-hidden="true" data-bind="fc-hero-now-ico"></span>' +
               '<span class="fc-hero-temp fcf-hero-now-temp" data-bind="fc-hero-temp">--</span>' +
-              '<span class="fcf-hero-now-feel" data-bind="fc-hero-now-feel"></span>' +
+              '<button type="button" class="fcf-hero-now-feel" data-bind="fc-hero-now-feel"></button>' +
             '</span>' +
             '<span class="fcf-hero-now-cells">' +
               '<span class="fcf-hero-now-cell" data-bind="fc-hero-now-rain"></span>' +
@@ -1230,13 +1234,32 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         var nowCond = (curNow && typeof curNow.condition === 'string' && curNow.condition) ? curNow.condition : hCond;
         setHtml('fc-hero-now-ico', nowCond ? _conditionEmoji(nowCond) : '');
         if (nowFeel != null) {
-          setText('fc-hero-now-feel', (nowActive != null
+          var _feelKind = nowActive != null ? 'active' : 'feels';
+          setText('fc-hero-now-feel', (_feelKind === 'active'
             ? _t('widget.forecastFull.active', 'Active')
             : _t('widget.forecastFull.feels', 'Feels')) + ' ' + Math.round(nowFeel) + '°');
           setAttr('fc-hero-now-feel', 'class', 'fcf-hero-now-feel fc-grade-' + _tempGradeClass(nowFeel));
+          setAttr('fc-hero-now-feel', 'data-feel-kind', _feelKind);
+          setAttr('fc-hero-now-feel', 'aria-label', _feelKind === 'active'
+            ? _t('widget.forecast.activeExplainAria', 'Active temperature: {temp}°. Tap to learn why.', { temp: Math.round(nowFeel) })
+            : _t('widget.forecast.feelsExplainAria', 'Feels like: {temp}°.', { temp: Math.round(nowFeel) }));
+          setAttr('fc-hero-now-feel', 'title', _feelKind === 'active'
+            ? _t('widget.forecast.activeExplainTitle', 'Tap to learn why this is the active temperature')
+            : _t('widget.forecastFull.feels', 'Feels'));
+          try {
+            var _feelEl = slotEl.querySelector('[data-bind="fc-hero-now-feel"]');
+            if (_feelEl) _feelEl.disabled = (_feelKind !== 'active');
+          } catch (_) {}
         } else {
           setText('fc-hero-now-feel', '');
           setAttr('fc-hero-now-feel', 'class', 'fcf-hero-now-feel');
+          setAttr('fc-hero-now-feel', 'data-feel-kind', '');
+          setAttr('fc-hero-now-feel', 'aria-label', '');
+          setAttr('fc-hero-now-feel', 'title', '');
+          try {
+            var _feelElEmpty = slotEl.querySelector('[data-bind="fc-hero-now-feel"]');
+            if (_feelElEmpty) _feelElEmpty.disabled = true;
+          } catch (_) {}
         }
         setHtml('fc-hero-now-rain', nowRain != null ? _fcCell(_fcIco('svgCloudRain', ''), Math.round(nowRain) + '%' + (nowMm ? ' · ' + nowMm : '')) : '');
         setHtml('fc-hero-now-wind', nowWind != null ? _fcCell(_fcIco('svgWind', ''), Math.round(nowWind) + ' km/h') : '');
@@ -2235,6 +2258,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     }
     _renderData(slotEl, weather);
     _wireModeSwitcher(slotEl);
+    _wireNowFeelExplanation(slotEl);
     // Whole-card tap → Forecast Detail on any host (see _bindCardTapToFull).
     _bindCardTapToFull(slotEl);
     // Keep "now" now: the payload is remembered on the slot and a one-minute
@@ -2287,6 +2311,42 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       } catch (_) { /* storage unavailable — state still applies in-memory */ }
     };
     slotEl.__fcHourlyFoldClick = handler;
+    slotEl.addEventListener('click', handler);
+  }
+
+  function _showActiveFeelExplanation(slotEl) {
+    var locale = _locale();
+    var title = _t('widget.forecast.activeExplainDialogTitle', 'Why “Active” temperature?');
+    var body = _t('widget.forecast.activeExplainDialogBody',
+      '<p><strong>Active temperature</strong> is an adjusted “effective” temperature for current conditions and movement.</p><p>It can differ from air temperature and feels-like because it accounts for factors such as sun, wind, humidity, ground/terrain, and recent temperature trend (when data is available).</p>');
+    var html = '<div style="font-size:13px;line-height:1.5;color:var(--text-primary,#e2e8f0);display:flex;flex-direction:column;gap:8px;">' + body + '</div>';
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowSharedModal === 'function') {
+        window.globalShowSharedModal(title, html, 'close', 560);
+        return;
+      }
+    } catch (_) {}
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+        window.globalShowToast(title, locale === 'es' ? 'info' : 'info');
+      }
+    } catch (_) {}
+  }
+
+  function _wireNowFeelExplanation(slotEl) {
+    if (!slotEl || slotEl.__fcNowFeelWired || typeof slotEl.addEventListener !== 'function') return;
+    slotEl.__fcNowFeelWired = true;
+    var handler = function (ev) {
+      var target = ev && ev.target;
+      var btn = target && typeof target.closest === 'function'
+        ? target.closest('[data-bind="fc-hero-now-feel"]')
+        : null;
+      if (!btn || (btn.getAttribute && btn.getAttribute('data-feel-kind') !== 'active') || btn.disabled) return;
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      _showActiveFeelExplanation(slotEl);
+    };
+    slotEl.__fcNowFeelClick = handler;
     slotEl.addEventListener('click', handler);
   }
 
@@ -2732,7 +2792,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         try { slotEl.__fcLocUnsub(); } catch (_) { /* best-effort */ }
         slotEl.__fcLocUnsub = null;
       }
-      // Remove the delegated hourly-fold toggle listener (slot-level, bound
+      // Remove delegated hourly-fold/active-feel listeners (slot-level, bound
       // once per mount) so unmount leaves no click listeners behind.
       if (slotEl.__fcHourlyFoldClick && typeof slotEl.removeEventListener === 'function') {
         try { slotEl.removeEventListener('click', slotEl.__fcHourlyFoldClick); } catch (_) {}
@@ -2740,6 +2800,13 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       if (slotEl.__fcHourlyFoldClick) {
         try { delete slotEl.__fcHourlyFoldClick; } catch (_) { slotEl.__fcHourlyFoldClick = null; }
         slotEl.__fcHourlyFoldWired = false;
+      }
+      if (slotEl.__fcNowFeelClick && typeof slotEl.removeEventListener === 'function') {
+        try { slotEl.removeEventListener('click', slotEl.__fcNowFeelClick); } catch (_) {}
+      }
+      if (slotEl.__fcNowFeelClick) {
+        try { delete slotEl.__fcNowFeelClick; } catch (_) { slotEl.__fcNowFeelClick = null; }
+        slotEl.__fcNowFeelWired = false;
       }
       _clearDemoInteraction(slotEl);
       if (typeof window !== 'undefined' && window.PluginEventBus &&
