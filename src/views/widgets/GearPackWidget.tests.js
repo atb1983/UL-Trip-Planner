@@ -5013,7 +5013,7 @@ async function runTests() {
     t.assert(hot.indexOf('triggers heat rules') === -1
       && hot.indexOf('for sun protection') === -1,
       'the counts are never attributed to one rule (the old "27 recommended for sun protection")');
-    t.assert(/(\d+ recommended items not in closet|<span class="gp-txt-auto">\d+ recommended<\/span>)/.test(hot),
+    t.assert(/(\d+ recommended items not in closet|<span class="gp-txt-auto">\d+ recommended gear items<\/span>)/.test(hot),
       'the counts are still stated, unattributed');
     // The clause text is wrapped in its own colour span, so the assertion is on
     // the clause itself plus the 'Also:' lead — never on the joined markup.
@@ -5473,7 +5473,7 @@ async function runTests() {
     t.assert(adv.length > 40, 'the pack summary rendered (' + adv.length + ' chars)');
     t.assert(adv.indexOf('items flagged required') === -1, 'the summary no longer splits required from recommended');
     t.assert(!/\d+ required item/.test(adv), 'nor calls the not-in-closet rows "required"');
-    t.assert(/<span class="gp-txt-auto">\d+ recommended<\/span>/.test(adv),
+    t.assert(/<span class="gp-txt-auto">\d+ recommended gear items<\/span>/.test(adv),
       'it states one RECOMMENDED figure (got: ' + adv.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() + ')');
 
     // The figure must be the SUM. The two counts come from the engine's own
@@ -5490,7 +5490,7 @@ async function runTests() {
     t.assert(mustN > 0 && autoN > 0,
       'the fixture tiers rows BOTH ways, so "summed" is distinguishable from "one counter" ('
         + gkTier.RECOMMENDED + '=' + mustN + ' ' + gkTier.OPTIONAL + '=' + autoN + ')');
-    const recN = Number((adv.match(/gp-txt-auto">(\d+) recommended/) || [])[1]);
+    const recN = Number((adv.match(/gp-txt-auto">(\d+) recommended gear items/) || [])[1]);
     t.assert(recN === mustN + autoN,
       'the summary figure is the SUM of the two tiers (' + recN + ' = ' + mustN + ' + ' + autoN + '), not one of them');
   });
