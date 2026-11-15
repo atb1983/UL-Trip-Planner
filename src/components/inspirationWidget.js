@@ -889,10 +889,15 @@
       const getEmptyReason = function () {
         if (!hasCoords) {
           // Generic activity ideas can be generated without a home/base.
-          if (!(inspSettings.activities || (inspSettings.moon && moonCanGenerate))) return 'no-location';
+          if (inspSettings.activities || (inspSettings.moon && moonCanGenerate)) return 'sources-empty';
+          // A named basecamp without resolved coords is still "location configured"
+          // enough to avoid the "set a home location" prompt; show a content/source
+          // message instead.
+          if (hasRealBasecamp) return 'sources-empty';
+          return 'no-location';
         }
-        if (inspSettings.discovery && uniqueDisc.length === 0) return hasCoords ? 'discovery-empty' : 'sources-empty';
-        if (inspSettings.favorites && uniqueSaved.length === 0) return hasCoords ? 'favorites-empty' : 'sources-empty';
+        if (inspSettings.discovery && uniqueDisc.length === 0) return 'discovery-empty';
+        if (inspSettings.favorites && uniqueSaved.length === 0) return 'favorites-empty';
         if (inspSettings.celestial && astroEvents.length === 0) return 'celestial-empty';
         if (inspSettings.savedRoutes) {
           try {
@@ -912,16 +917,18 @@
               <div class="insp-cta-text">Pick the spot you head out from so we can suggest regional hikes, dark-sky walks, and moonlit adventures near you.</div>
               <button class="insp-cta-button" type="button">📍 SET BASECAMP</button>
             </div>`;
-        } else if (!hasLastAdventure) {
-          if (inspSlot) inspSlot.innerHTML = `<div class="insp-loader"><div style="opacity:0.5; font-size:11px;">Add favorites to unlock regional mission ideas.</div></div>`;
+          _emitChoice(null, 'no-location');
+          return;
         }
+        // If the user has a base/name but no coords and no generatable sources,
+        // avoid claiming location is missing; let callers handle a content/source reason.
         _emitChoice(null, getEmptyReason());
         return;
       }
 
-      // With a known base location but no source data yet, activity/moon ideas are
-      // still valid; avoid emitting a misleading "set a home location" reason.
-      if (places.length === 0 && astroEvents.length === 0 && !moonCanGenerate && inspSettings.activities && hasCoords) {
+      // With activities (or moon ideas) available, generic inspiration can still be
+      // generated without resolved coords/place content.
+      if (places.length === 0 && astroEvents.length === 0 && !moonCanGenerate && inspSettings.activities) {
         // fall through to activity generation
       }
 
