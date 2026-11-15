@@ -2917,20 +2917,20 @@ function _ghostRow(name, entry) {
       });
     }
     for (var wi = 0; wi < w.length && shown < 3; wi++, shown++) {
-      window.globalShowToast('\u2696\uFE0F Weight updated', {
+      window.globalShowToast(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.toast.weightUpdated', '⚖️ Weight updated')) || '⚖️ Weight updated'), {
         message: w[wi].name + ' now weighs ' + _fmtWt(w[wi].newWt) + ' in your closet (was ' + _fmtWt(w[wi].oldWt) + ')',
         variant: 'info'
       });
     }
     for (var fi = 0; fi < f.length && shown < 3; fi++, shown++) {
-      window.globalShowToast('\uD83C\uDF90 Better fit found', {
+      window.globalShowToast(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.toast.betterFit', '🎐 Better fit found')) || '🎐 Better fit found'), {
         message: f[fi].alt + ' (' + _fmtWt(f[fi].altWt) + ') is a lighter ' + f[fi].layerLabel +
           ' than ' + f[fi].packed + ' (' + _fmtWt(f[fi].packedWt) + ')',
         variant: 'success'
       });
     }
     for (var gi = 0; gi < g.length && shown < 3; gi++, shown++) {
-      window.globalShowToast('\uD83C\uDF90 Now in your closet', {
+      window.globalShowToast(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.toast.nowInCloset', '🎐 Now in your closet')) || '🎐 Now in your closet'), {
         message: g[gi] + ' was packed for speed and is now in your gear closet.',
         variant: 'success'
       });
