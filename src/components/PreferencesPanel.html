@@ -1835,16 +1835,20 @@
   // Plugin enablement for API-key cards: a card is active when ANY of its
   // owning plugins is enabled (matches the plugin_<id> contract used by the
   // plugin manager). Pro-tier plugin keys get a Pro badge for Basic users.
-  const API_KEY_PRO_PLUGINS = { lunar: true, sky: true, map: true };
+  const API_KEY_PRO_PLUGINS = { lunar: true, sky: true, map: true, celestial: true };
+  const API_KEY_PRO_KEYS = { nasa: true, garmin: true };
   function _apiKeyPluginEnabled(pluginId) {
     if (!pluginId) return true;
     try { return localStorage.getItem('plugin_' + pluginId) !== 'false'; } catch (_) { return true; }
   }
   function _apiKeyCardState(info) {
     const ids = (info && info.pluginIds) || [];
-    if (!ids.length) return { enabled: true, pro: false };
+    const keyName = info && info.keyName ? info.keyName : '';
+    if (!ids.length) {
+      return { enabled: true, pro: !!API_KEY_PRO_KEYS[keyName] && !isUserPro() };
+    }
     const enabled = ids.some(_apiKeyPluginEnabled);
-    const pro = ids.some(function (pid) { return !!API_KEY_PRO_PLUGINS[pid]; }) && !isUserPro();
+    const pro = (ids.some(function (pid) { return !!API_KEY_PRO_PLUGINS[pid]; }) || !!API_KEY_PRO_KEYS[keyName]) && !isUserPro();
     return { enabled: enabled, pro: pro };
   }
 
@@ -1869,7 +1873,14 @@
         </div>
         <div class="pref-section-body">
           <div class="pref-api-overview-grid">
-            ${API_KEY_INFO.map(function (info) {
+            ${API_KEY_INFO.filter(function (info) {
+      if (info && info.keyName === 'garmin') {
+        var isDev = (typeof window !== 'undefined' && typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper())
+          || !!(typeof window !== 'undefined' && window.__userIdentity && window.__userIdentity.isDeveloper);
+        return !!isDev;
+      }
+      return true;
+    }).map(function (info) {
       var configured = !!(status[info.keyName] && status[info.keyName].configured);
       var cardState = _apiKeyCardState(info);
       var cardCls = 'pref-api-overview-card' + (cardState.enabled ? '' : ' is-disabled') + (cardState.pro ? ' is-pro' : '');
