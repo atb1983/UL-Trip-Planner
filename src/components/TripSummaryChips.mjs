@@ -418,12 +418,9 @@
     // (tdDurationLabel). Checked BEFORE the length ladder, because the whole
     // point is that the length cannot answer this question.
     if (durationSource === 'overnight') {
-      // The 🌙 rides IN the label: that dictionary value is what the
-      // `[data-i18n]` duration chip renders as its whole text, so the icon
-      // lives there and this slot stays empty — the same split the designer's
-      // When pill uses (`typeIco` is '' for overnight). Filling both put two
-      // moons on the chip; the fallback carries it for a key-less boot.
-      return { icon: '', label: _chipT('designer.when.duration.overnight', '🌙 Overnight'), statesLength: false };
+      var ovLabel = _chipT('designer.when.duration.overnight', 'Overnight');
+      ovLabel = String(ovLabel || 'Overnight').replace(/^\s*🌙\s*/u, '');
+      return { icon: '🌙', iconHtml: _tintedSvg('svgMoon', '#a78bfa') || '🌙', label: ovLabel, statesLength: false };
     }
     if (typeof days !== 'number' || days <= 0) return null;
     if (days < 1) return { icon: '⚡', label: _chipT('designer.chip.tripType.quick', 'Quick Trip'), statesLength: false };
@@ -625,9 +622,9 @@
       }
       if (relItem) {
         var relIco = relChip.querySelector('.trip-chip-ico');
-        var relSvg = _chipSvg('svgClock');
+        var relHtml = relItem.iconHtml || _tintedSvg('svgClock', '#94a3b8') || relItem.icon || '';
         if (relIco) {
-          if (relSvg && relIco.innerHTML !== undefined) relIco.innerHTML = relSvg;
+          if (relHtml && relIco.innerHTML !== undefined) relIco.innerHTML = relHtml;
           else if (relIco.textContent !== undefined) relIco.textContent = relItem.icon;
         }
         var relTxt = relChip.querySelector('.trip-chip-txt');
