@@ -3102,7 +3102,15 @@ function _ghostRow(name, entry) {
   // raw-union wrappers below use it, and so does the Conditions card: the
   // "active" figure is what the band is sized on, so it is reported beside
   // the air reading rather than re-derived by the render.
-  function _dayEffectiveExtreme(day, wantLow) {
+  function _slotAirC(slot) {
+    if (!slot || typeof slot !== 'object') return null;
+    var v = (typeof slot.temp === 'number' && isFinite(slot.temp)) ? slot.temp : null;
+    if (v == null && slot.main && typeof slot.main.temp === 'number' && isFinite(slot.main.temp)) v = slot.main.temp;
+    if (v == null && typeof slot.tempC === 'number' && isFinite(slot.tempC)) v = slot.tempC;
+    return v;
+  }
+
+  function _dayEffectiveExtremeInfo(day, wantLow) {
     if (!day || typeof day !== 'object') return null;
     var slots = wantLow ? [day.cold, day.start, day.peak] : [day.peak, day.start, day.cold];
     if (Array.isArray(day.hourly)) {
@@ -3110,12 +3118,25 @@ function _ghostRow(name, entry) {
         if (day.hourly[hi] && day.hourly[hi].slot) slots.push(day.hourly[hi].slot);
       }
     }
-    var eff = null;
+    var best = null;
     for (var i = 0; i < slots.length; i++) {
       var v = _slotEffectiveC(slots[i]);
-      if (v != null && (eff == null || (wantLow ? v < eff : v > eff))) eff = v;
+      if (v == null) continue;
+      if (best == null || (wantLow ? v < best.eff : v > best.eff)) {
+        best = {
+          eff: v,
+          meta: (slots[i].effectiveMeta && typeof slots[i].effectiveMeta === 'object') ? slots[i].effectiveMeta : null,
+          air: _slotAirC(slots[i]),
+          feel: _slotProviderFeelC(slots[i])
+        };
+      }
     }
-    return eff;
+    return best;
+  }
+
+  function _dayEffectiveExtreme(day, wantLow) {
+    var info = _dayEffectiveExtremeInfo(day, wantLow);
+    return info ? info.eff : null;
   }
 
   function _dayEffectiveLowC(day) {
@@ -3197,8 +3218,9 @@ function _ghostRow(name, entry) {
 var HAZARD_MARKER_SLOTS = ['peak', 'cold', 'start'];
 function _scanTripTemps(dayArr, draft) {
     var lo = null, hi = null, effLo = null, effHi = null, providerFeelLo = null, providerFeelHi = null;
+    var rawLo = null, rawHi = null, effLoMeta = null, effLoAir = null, effLoFeel = null;
     if (!Array.isArray(dayArr) || dayArr.length === 0) {
-      return { lo: lo, hi: hi, effLo: effLo, effHi: effHi, providerFeelLo: providerFeelLo, providerFeelHi: providerFeelHi };
+      return { lo: lo, hi: hi, effLo: effLo, effHi: effHi, providerFeelLo: providerFeelLo, providerFeelHi: providerFeelHi, rawLo: rawLo, rawHi: rawHi, effLoMeta: effLoMeta, effLoAir: effLoAir, effLoFeel: effLoFeel };
     }
     var nDays = _tripForecastDayCount(draft);
     var limit = nDays > 0 ? Math.min(nDays, dayArr.length) : dayArr.length;
@@ -3206,22 +3228,32 @@ function _scanTripTemps(dayArr, draft) {
     for (var di = 0; di < limit; di++) {
       var lead = _leadDaysForTripDay(draft, di);
       if (lead != null && lead > leadCap) continue;
-      var dl = _dayEffectiveLowC(dayArr[di]);
-      var dh = _dayEffectiveHighC(dayArr[di]);
+      var day = dayArr[di];
+      var dl = _dayEffectiveLowC(day);
+      var dh = _dayEffectiveHighC(day);
       if (dl != null && (lo == null || dl < lo)) lo = dl;
       if (dh != null && (hi == null || dh > hi)) hi = dh;
+      var drl = _dayLowC(day);
+      var drh = _dayHighC(day);
+      if (drl != null && (rawLo == null || drl < rawLo)) rawLo = drl;
+      if (drh != null && (rawHi == null || drh > rawHi)) rawHi = drh;
       // The effective-only extremes are carried alongside the union: the band
       // has already folded them in, and the card states them separately.
-      var el = _dayEffectiveExtreme(dayArr[di], true);
-      var eh = _dayEffectiveExtreme(dayArr[di], false);
-      if (el != null && (effLo == null || el < effLo)) effLo = el;
-      if (eh != null && (effHi == null || eh > effHi)) effHi = eh;
-      var pfl = _dayFeelExtreme(dayArr[di], true, _slotProviderFeelC);
-      var pfh = _dayFeelExtreme(dayArr[di], false, _slotProviderFeelC);
+      var eli = _dayEffectiveExtremeInfo(day, true);
+      var ehi = _dayEffectiveExtremeInfo(day, false);
+      if (eli && eli.eff != null && (effLo == null || eli.eff < effLo)) {
+        effLo = eli.eff;
+        effLoMeta = eli.meta || null;
+        effLoAir = (typeof eli.air === 'number' && isFinite(eli.air)) ? eli.air : null;
+        effLoFeel = (typeof eli.feel === 'number' && isFinite(eli.feel)) ? eli.feel : null;
+      }
+      if (ehi && ehi.eff != null && (effHi == null || ehi.eff > effHi)) effHi = ehi.eff;
+      var pfl = _dayFeelExtreme(day, true, _slotProviderFeelC);
+      var pfh = _dayFeelExtreme(day, false, _slotProviderFeelC);
       if (pfl != null && (providerFeelLo == null || pfl < providerFeelLo)) providerFeelLo = pfl;
       if (pfh != null && (providerFeelHi == null || pfh > providerFeelHi)) providerFeelHi = pfh;
     }
-    return { lo: lo, hi: hi, effLo: effLo, effHi: effHi, providerFeelLo: providerFeelLo, providerFeelHi: providerFeelHi };
+    return { lo: lo, hi: hi, effLo: effLo, effHi: effHi, providerFeelLo: providerFeelLo, providerFeelHi: providerFeelHi, rawLo: rawLo, rawHi: rawHi, effLoMeta: effLoMeta, effLoAir: effLoAir, effLoFeel: effLoFeel };
   }
 
   // The WORST rain / wind / UV over the same trip window `_scanTripTemps`
@@ -3388,6 +3420,8 @@ function _scanTripTemps(dayArr, draft) {
                 tempHigh: null, tempLow: null, rain: null, windKmh: null, uvi: null,
                 // Effective-only extremes (Trip Dialer Real Feel min/max when available)
                 activeLow: null, activeHigh: null,
+                activeLowMeta: null, activeLowAir: null, activeLowFeel: null,
+                rawTempLow: null, rawTempHigh: null,
                 // Provider feels-like extremes (OpenWeather / provider feels-like)
                 providerFeelLow: null, providerFeelHigh: null,
                 // Selected feel extremes according to weather feel mode (tripdialer/openweather)
@@ -3418,6 +3452,10 @@ function _scanTripTemps(dayArr, draft) {
             lo = scan0.lo; hi = scan0.hi;
             ctx.activeLow = scan0.effLo; ctx.activeHigh = scan0.effHi;
             ctx.providerFeelLow = scan0.providerFeelLo; ctx.providerFeelHigh = scan0.providerFeelHi;
+            ctx.rawTempLow = scan0.rawLo; ctx.rawTempHigh = scan0.rawHi;
+            ctx.activeLowMeta = scan0.effLoMeta || null;
+            ctx.activeLowAir = (typeof scan0.effLoAir === 'number' && isFinite(scan0.effLoAir)) ? scan0.effLoAir : null;
+            ctx.activeLowFeel = (typeof scan0.effLoFeel === 'number' && isFinite(scan0.effLoFeel)) ? scan0.effLoFeel : ((typeof scan0.providerFeelLo === 'number' && isFinite(scan0.providerFeelLo)) ? scan0.providerFeelLo : null);
             break;
           }
         }
@@ -3450,6 +3488,11 @@ function _scanTripTemps(dayArr, draft) {
           if (ctx.activeHigh == null) ctx.activeHigh = scanS.effHi;
           if (ctx.providerFeelLow == null) ctx.providerFeelLow = scanS.providerFeelLo;
           if (ctx.providerFeelHigh == null) ctx.providerFeelHigh = scanS.providerFeelHi;
+          if (ctx.rawTempLow == null) ctx.rawTempLow = scanS.rawLo;
+          if (ctx.rawTempHigh == null) ctx.rawTempHigh = scanS.rawHi;
+          if (ctx.activeLowMeta == null && scanS.effLoMeta) ctx.activeLowMeta = scanS.effLoMeta;
+          if (ctx.activeLowAir == null && typeof scanS.effLoAir === 'number' && isFinite(scanS.effLoAir)) ctx.activeLowAir = scanS.effLoAir;
+          if (ctx.activeLowFeel == null) ctx.activeLowFeel = (typeof scanS.effLoFeel === 'number' && isFinite(scanS.effLoFeel)) ? scanS.effLoFeel : scanS.providerFeelLo;
         }
       } catch (_) {}
     }
@@ -3489,7 +3532,11 @@ function _scanTripTemps(dayArr, draft) {
         ctx.activeHigh = scanW.effHi;
         ctx.providerFeelLow = scanW.providerFeelLo;
         ctx.providerFeelHigh = scanW.providerFeelHi;
-      } else if (ctx.activeLow == null || ctx.activeHigh == null || ctx.providerFeelLow == null || ctx.providerFeelHigh == null) {
+        ctx.rawTempLow = scanW.rawLo; ctx.rawTempHigh = scanW.rawHi;
+        ctx.activeLowMeta = scanW.effLoMeta || null;
+        ctx.activeLowAir = (typeof scanW.effLoAir === 'number' && isFinite(scanW.effLoAir)) ? scanW.effLoAir : null;
+        ctx.activeLowFeel = (typeof scanW.effLoFeel === 'number' && isFinite(scanW.effLoFeel)) ? scanW.effLoFeel : scanW.providerFeelLo;
+      } else if (ctx.activeLow == null || ctx.activeHigh == null || ctx.providerFeelLow == null || ctx.providerFeelHigh == null || ctx.rawTempLow == null || ctx.rawTempHigh == null || ctx.activeLowMeta == null) {
         var scanW2 = _scanTripTemps(
           (Array.isArray(w.days) && w.days.length) ? w.days
             : (Array.isArray(w.daily) ? w.daily : []),
@@ -3498,6 +3545,11 @@ function _scanTripTemps(dayArr, draft) {
         if (ctx.activeHigh == null) ctx.activeHigh = scanW2.effHi;
         if (ctx.providerFeelLow == null) ctx.providerFeelLow = scanW2.providerFeelLo;
         if (ctx.providerFeelHigh == null) ctx.providerFeelHigh = scanW2.providerFeelHi;
+        if (ctx.rawTempLow == null) ctx.rawTempLow = scanW2.rawLo;
+        if (ctx.rawTempHigh == null) ctx.rawTempHigh = scanW2.rawHi;
+        if (ctx.activeLowMeta == null && scanW2.effLoMeta) ctx.activeLowMeta = scanW2.effLoMeta;
+        if (ctx.activeLowAir == null && typeof scanW2.effLoAir === 'number' && isFinite(scanW2.effLoAir)) ctx.activeLowAir = scanW2.effLoAir;
+        if (ctx.activeLowFeel == null) ctx.activeLowFeel = (typeof scanW2.effLoFeel === 'number' && isFinite(scanW2.effLoFeel)) ? scanW2.effLoFeel : scanW2.providerFeelLo;
       }
       // …and rain / wind / UV widen over the SAME window, by the SAME day
       // count and lead-time cap. Written as MAX so a wetter or windier live
@@ -3577,14 +3629,25 @@ function _scanTripTemps(dayArr, draft) {
       }
       var _lsEff = _slotEffectiveC(liveSlot);
       var _lsPf = _slotProviderFeelC(liveSlot);
+      var _lsAir = _slotAirC(liveSlot);
+      if (_lsAir != null) {
+        if (ctx.rawTempLow == null || _lsAir < ctx.rawTempLow) ctx.rawTempLow = _lsAir;
+        if (ctx.rawTempHigh == null || _lsAir > ctx.rawTempHigh) ctx.rawTempHigh = _lsAir;
+      }
       if (_lsEff != null) {
-        if (ctx.activeLow == null || _lsEff < ctx.activeLow) ctx.activeLow = _lsEff;
+        if (ctx.activeLow == null || _lsEff < ctx.activeLow) {
+          ctx.activeLow = _lsEff;
+          ctx.activeLowMeta = (liveSlot.effectiveMeta && typeof liveSlot.effectiveMeta === 'object') ? liveSlot.effectiveMeta : ctx.activeLowMeta;
+          ctx.activeLowAir = (_lsAir != null ? _lsAir : ctx.activeLowAir);
+          ctx.activeLowFeel = (_lsPf != null ? _lsPf : ctx.activeLowFeel);
+        }
         if (ctx.activeHigh == null || _lsEff > ctx.activeHigh) ctx.activeHigh = _lsEff;
       }
       if (_lsPf != null) {
         if (ctx.providerFeelLow == null || _lsPf < ctx.providerFeelLow) ctx.providerFeelLow = _lsPf;
         if (ctx.providerFeelHigh == null || _lsPf > ctx.providerFeelHigh) ctx.providerFeelHigh = _lsPf;
       }
+      if (ctx.activeLowFeel == null && _lsPf != null) ctx.activeLowFeel = _lsPf;
     }
 
     // Selected feel extremes follow weather feel mode so UI and gear
@@ -6780,10 +6843,10 @@ function _scanTripTemps(dayArr, draft) {
       var explain = null;
       if (showActive) {
         explain = {
-          airC: null,
-          feelsC: (ctxObj.providerFeelLow != null ? ctxObj.providerFeelLow : null),
+          airC: (ctxObj.activeLowAir != null ? ctxObj.activeLowAir : (ctxObj.rawTempLow != null ? ctxObj.rawTempLow : null)),
+          feelsC: (ctxObj.activeLowFeel != null ? ctxObj.activeLowFeel : (ctxObj.providerFeelLow != null ? ctxObj.providerFeelLow : null)),
           activeC: (ctxObj.activeLow != null ? ctxObj.activeLow : valN),
-          effectiveMeta: null
+          effectiveMeta: ctxObj.activeLowMeta || null
         };
       }
       var attrs = '';
