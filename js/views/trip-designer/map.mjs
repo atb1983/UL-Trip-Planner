@@ -2,7 +2,7 @@
  * Shared state lives in ./state.mjs (globalThis). Functions are attached to
  * globalThis so bare calls resolve in real ES modules.
  */
-import { estimateArea, formatBytes, fitZoomWindow, readMapArea } from '../../offline-readiness.mjs';
+import { estimateArea, formatBytes, fitZoomWindow, readMapArea, windowForBbox } from '../../offline-readiness.mjs';
 globalThis.tdReadSavedSuggestionRoutes = function tdReadSavedSuggestionRoutes() {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return [];
@@ -280,12 +280,13 @@ globalThis.tdTripCacheBbox = function tdTripCacheBbox(canvasEl) {
           pts.push({ lat: origin.lat, lon: origin.lon });
         }
       }
-      // A single point (e.g. origin/start only) still needs a real offline
-      // map area. Expand by trip distance when known; otherwise use a modest
-      // default radius so the start area can be cached/viewed offline.
+      // A single point (e.g. origin/start only) is the START AREA, not the
+      // route: a fixed 1.5 km box. It used to scale with the trip's distance,
+      // so the same start point in a new trip produced a different bbox (and a
+      // different zoom window) and the same place had to be downloaded again —
+      // a route's area takes over the moment a second point exists.
       if (pts.length === 1) {
-        var km = Number(state && state.distance) || 0;
-        var radiusKm = km > 0 ? (km / 2) : 1.5;
+        var radiusKm = 1.5;
         var deg = Math.max(0.02, radiusKm * 0.009); // ~1km per 0.009° lat
         var o = pts[0];
         pts = [
@@ -317,7 +318,8 @@ globalThis.tdTripCacheBbox = function tdTripCacheBbox(canvasEl) {
 // at, or the card can promise what the download never stores.
 globalThis.tdCacheEstimate = function tdCacheEstimate(bbox) {
   var est = estimateArea(bbox);
-  var win = fitZoomWindow(bbox);
+  // The SAME area window the price was measured at, remembered per area.
+  var win = (typeof windowForBbox === 'function') ? windowForBbox(bbox) : fitZoomWindow(bbox);
   return {
     count: est.tiles, kb: Math.round(est.bytes / 1024), tooLarge: est.tooLarge,
     minZoom: win.minZoom, maxZoom: win.maxZoom, fitZoom: win.fitZoom
@@ -342,7 +344,7 @@ globalThis.tdCacheTripArea = function tdCacheTripArea(canvasEl, opts) {
   if (!bbox) return Promise.reject(new Error('Nothing to cache yet'));
   // The SAME window the card priced and probed this area at (fit), unless the
   // caller knows better.
-  var win = fitZoomWindow(bbox, opts);
+  var win = (typeof windowForBbox === 'function') ? windowForBbox(bbox, opts) : fitZoomWindow(bbox, opts);
   var est = estimateArea(bbox, win);
   if (est.tooLarge) return Promise.reject(new Error('Area too large'));
   return window.mapLeaflet.warmTilesForBbox(bbox, {

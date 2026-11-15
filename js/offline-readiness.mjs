@@ -141,6 +141,65 @@ export function tilesAtZoom(bbox, z) {
  * @param {{minZoom?:number, maxZoom?:number}} [opts]
  * @returns {{ minZoom:number, maxZoom:number, fitZoom:number }}
  */
+/** Rounded area key: ~110 m grid, so a tiny pan is the same area and the
+ *  same download. Testable and pure. */
+export function areaSignature(bbox) {
+  if (!bbox || bbox.length < 4) return '';
+  const round = (v) => Math.round(Number(v) * 1000) / 1000;
+  return [round(bbox[0]), round(bbox[1]), round(bbox[2]), round(bbox[3])].join(',');
+}
+
+/** Where a measured area's zoom window is remembered (~40 areas, oldest out). */
+export const AREA_WINDOW_KEY = 'td_map_area_zoom';
+const AREA_WINDOW_MAX = 40;
+
+function _areaWindows() {
+  try {
+    const raw = globalThis.localStorage && globalThis.localStorage.getItem(AREA_WINDOW_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return (parsed && typeof parsed === 'object') ? parsed : {};
+  } catch (_) { return {}; }
+}
+
+function _rememberAreaWindow(sig, win) {
+  if (!sig) return;
+  try {
+    const all = _areaWindows();
+    all[sig] = { minZoom: win.minZoom, maxZoom: win.maxZoom, fitZoom: win.fitZoom };
+    const keys = Object.keys(all);
+    for (let i = 0; i < keys.length - AREA_WINDOW_MAX; i++) delete all[keys[i]];
+    if (globalThis.localStorage) globalThis.localStorage.setItem(AREA_WINDOW_KEY, JSON.stringify(all));
+  } catch (_) { /* storage is best-effort */ }
+}
+
+/**
+ * The window THIS area was measured at last time, else the fitted one.
+ *
+ * Without this, every new trip re-fitted the window from its own bbox: the same
+ * start point asked for different zoom levels (a 1.5 km start area fits deeper
+ * than a 30 km leg), and a tile is keyed z/x/y — so the places you had already
+ * downloaded were re-downloaded because they were asked for at another level.
+ * The window now travels with the area, so pricing, probing and warming all
+ * reuse the levels the area already holds.
+ */
+export function windowForBbox(bbox, opts) {
+  opts = opts || {};
+  const explicit = (typeof opts.minZoom === 'number') || (typeof opts.maxZoom === 'number');
+  if (explicit) return fitZoomWindow(bbox, opts);
+  const sig = areaSignature(bbox);
+  const stored = sig ? _areaWindows()[sig] : null;
+  if (stored && typeof stored.minZoom === 'number' && typeof stored.maxZoom === 'number') {
+    return {
+      minZoom: stored.minZoom,
+      maxZoom: stored.maxZoom,
+      fitZoom: (typeof stored.fitZoom === 'number' ? stored.fitZoom : stored.minZoom)
+    };
+  }
+  const win = fitZoomWindow(bbox, opts);
+  _rememberAreaWindow(sig, win);
+  return win;
+}
+
 export function fitZoomWindow(bbox, opts) {
   opts = opts || {};
   const fallback = { minZoom: 12, maxZoom: 16, fitZoom: 13 };
@@ -305,7 +364,7 @@ export function estimateArea(bbox, opts) {
   let tiles = 0;
   let win = null;
   try {
-    win = fitZoomWindow(bbox, opts);
+    win = windowForBbox(bbox, opts);
     tiles = w.mapLeaflet.countTilesForBbox(bbox, {
       tileId: opts.tileId || 'osm',
       minZoom: win.minZoom,
@@ -340,7 +399,7 @@ export function readMapArea(bbox, opts) {
   if (!w || !w.mapLeaflet || typeof w.mapLeaflet.checkCacheCoverage !== 'function') {
     return Promise.resolve(Object.assign({ state: 'unknown' }, est, unknown));
   }
-  const win = fitZoomWindow(bbox, opts);
+  const win = windowForBbox(bbox, opts);
   return Promise.resolve(w.mapLeaflet.checkCacheCoverage(bbox, {
     tileId: opts.tileId || 'osm',
     minZoom: win.minZoom,
