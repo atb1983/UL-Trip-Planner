@@ -1048,7 +1048,7 @@ window.globalConfirmDeleteActiveTrip = function() {
     window.API.rpc('setMissionLockState', false).catch(() => {});
   }
 
-  globalShowToast("🗑️ Active trip deleted.");
+  globalShowToast(((window.globalT&&window.globalT('toast.dashboard.activeTripDeleted','🗑️ Active trip deleted.'))||'🗑️ Active trip deleted.'));
 };
 
 window.globalStartFreshTrip = function() {
@@ -1416,7 +1416,7 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
         // user. (Belt-and-braces against an outdated browser cache.)
         if (typeof globalShowMissingApiKeyModal !== 'function') {
           if (typeof globalShowToast === 'function') {
-            globalShowToast('⚠️ OpenWeather API key not set — weather will be unavailable.', 'warn');
+            globalShowToast(((window.globalT&&window.globalT('toast.weather.apiKeyMissing','⚠️ OpenWeather API key not set — weather will be unavailable.'))||'⚠️ OpenWeather API key not set — weather will be unavailable.'), 'warn');
           }
           doRpcCall();
           return;

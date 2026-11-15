@@ -390,7 +390,7 @@ export function globalAddNewLogicRulePrompt(section, initialActivity, onComplete
                 window.cachedLogicRules = targetCacheAdd;
               }
             }
-            if (typeof window.globalShowToast === 'function') window.globalShowToast("✅ New recommendation rule created!");
+            if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.gear.recommendationCreated','✅ New recommendation rule created!'))||'✅ New recommendation rule created!'));
             if (typeof onComplete === 'function') {
               try { onComplete(); } catch (_) { /* best-effort callback */ }
             }
@@ -631,7 +631,7 @@ export function globalShowRowPreview(key, isSleep, event, isEditable) {
                 }
               }
             }
-            if (typeof window.globalShowToast === 'function') window.globalShowToast("✅ Recommendation updated successfully!");
+            if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.gear.recommendationUpdated','✅ Recommendation updated successfully!'))||'✅ Recommendation updated successfully!'));
             // Trigger GearOptimizerPanel soft-refresh so the user sees updated data
             // immediately without a full page reload.
             if (typeof window._triggerGopRefresh === 'function') {

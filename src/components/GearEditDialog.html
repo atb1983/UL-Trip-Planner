@@ -4345,7 +4345,7 @@
           // the locked options don't spam the user.
           if (!_bpLockToastShown && typeof window.globalShowToast === 'function') {
             _bpLockToastShown = true;
-            window.globalShowToast('🎒 A backpack always counts as carried weight', 'info');
+            window.globalShowToast(((window.globalT&&window.globalT('toast.gear.backpackCarryWeight','🎒 A backpack always counts as carried weight'))||'🎒 A backpack always counts as carried weight'), 'info');
           }
           return;
         }

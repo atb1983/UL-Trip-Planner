@@ -4347,7 +4347,7 @@ window.globalOpenAccountDialog = function(type) {
         window.globalApplyDevBadgeToAvatars();
       }
       if (typeof globalShowToast === 'function') {
-        globalShowToast('🔄 Dev status refreshed.', 'success');
+        globalShowToast(((window.globalT&&window.globalT('toast.dev.statusRefreshed','🔄 Dev status refreshed.'))||'🔄 Dev status refreshed.'), 'success');
       }
       globalOpenDeveloperToolsModal();
     } catch (err) {

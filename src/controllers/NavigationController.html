@@ -318,7 +318,7 @@
     const isVerified = locInput && locInput.dataset.validated === 'true';
 
     if (forecastMode === 'live' && !isVerified) {
-      if (window.globalShowToast) window.globalShowToast("📍 Please enter and verify a valid location to proceed.", "error");
+      if (window.globalShowToast) window.globalShowToast(((window.globalT&&window.globalT('toast.location.verifyValid','📍 Please enter and verify a valid location to proceed.'))||'📍 Please enter and verify a valid location to proceed.'), "error");
       return;
     }
     globalChangeStep(2);
@@ -375,7 +375,7 @@
       const isVerified = locInput && locInput.dataset.validated === 'true';
 
       if (forecastMode === 'live' && !isVerified) {
-        if (window.globalShowToast) window.globalShowToast("📍 Please enter and verify a valid location to proceed.", "error");
+        if (window.globalShowToast) window.globalShowToast(((window.globalT&&window.globalT('toast.location.verifyValid','📍 Please enter and verify a valid location to proceed.'))||'📍 Please enter and verify a valid location to proceed.'), "error");
         return;
       }
     }
