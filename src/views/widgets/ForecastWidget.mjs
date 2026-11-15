@@ -1251,14 +1251,21 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
             var _feelEl = slotEl.querySelector('[data-bind="fc-hero-now-feel"]');
             if (_feelEl) _feelEl.disabled = (_feelKind !== 'active');
             var _airTemp = (typeof curNow.temp === 'number') ? curNow.temp : (typeof temp === 'number' ? temp : null);
-            var _feelsLike = (typeof curNow.feel === 'number') ? curNow.feel
-              : (typeof curNow.feelsC === 'number') ? curNow.feelsC
-              : (typeof curNow.feelsLike === 'number') ? curNow.feelsLike
-              : (typeof curNow.feels_like === 'number') ? curNow.feels_like
-              : (typeof curNow.apparentTemperature === 'number') ? curNow.apparentTemperature
-              : (typeof curNow.apparentTemp === 'number') ? curNow.apparentTemp
-              : (curNow.main && typeof curNow.main.feels_like === 'number') ? curNow.main.feels_like
-              : null;
+            var _parseFeels = function (v) {
+              if (typeof v === 'number' && isFinite(v)) return v;
+              if (typeof v === 'string') {
+                var m = v.match(/-?\d+(?:[.,]\d+)?/);
+                if (m) { var n = parseFloat(m[0].replace(',', '.')); return isFinite(n) ? n : null; }
+              }
+              return null;
+            };
+            var _feelsLike = _parseFeels(curNow.feel);
+            if (_feelsLike == null) _feelsLike = _parseFeels(curNow.feelsC);
+            if (_feelsLike == null) _feelsLike = _parseFeels(curNow.feelsLike);
+            if (_feelsLike == null) _feelsLike = _parseFeels(curNow.feels_like);
+            if (_feelsLike == null) _feelsLike = _parseFeels(curNow.apparentTemperature);
+            if (_feelsLike == null) _feelsLike = _parseFeels(curNow.apparentTemp);
+            if (_feelsLike == null && curNow.main) _feelsLike = _parseFeels(curNow.main.feels_like);
             var _effMeta = (curNow && curNow.effectiveMeta) ? curNow.effectiveMeta : null;
             if (!_effMeta && _feelKind === 'active' && typeof window !== 'undefined' && window.EffectiveTemperature) {
               try {
@@ -2355,8 +2362,8 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
 
   function _showActiveFeelExplanation(slotEl) {
     var title = _t('widget.forecast.activeExplainDialogTitle', 'Why “Active” temperature?');
-    var intro = _t('widget.forecast.activeExplainDialogBody',
-      '<p><strong>Active temperature</strong> is an adjusted “effective” temperature for current conditions and movement.</p><p>It can differ from air temperature and feels-like because it accounts for factors such as sun, wind, humidity, ground/terrain, and recent temperature trend (when data is available).</p>');
+    var intro = _t('widget.forecast.activeExplainIntroSimple',
+      'Active temperature adjusts for conditions and movement, so it can differ from air temperature and feels-like.');
     var data = null;
     try { data = slotEl && slotEl.__fcNowFeelExplain ? slotEl.__fcNowFeelExplain : null; } catch (_) { data = null; }
 
@@ -2370,48 +2377,78 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       var s = (Math.abs(n - Math.round(n)) < 0.001 ? String(Math.round(n)) : n.toFixed(1));
       return (n > 0 ? '+' : '') + s + '°';
     }
+    function _svg(kind) {
+      var common = 'class="fcx-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
+      if (kind === 'air') return '<svg ' + common + '><path d="M14 14.8V5.5a2 2 0 1 0-4 0v9.3a4 4 0 1 0 4 0Z"></path><path d="M10 9h4"></path></svg>';
+      if (kind === 'feels') return '<svg ' + common + '><path d="M12 3v14"></path><path d="M8.5 13.5a3.5 3.5 0 1 0 7 0c0-1.4-.8-2.4-2-3.1V6a1.5 1.5 0 1 0-3 0v4.4c-1.2.7-2 1.7-2 3.1Z"></path><path d="M5 8c1.2-1.2 2.8-1.2 4 0"></path><path d="M15 8c1.2-1.2 2.8-1.2 4 0"></path></svg>';
+      if (kind === 'active') return '<svg ' + common + '><path d="M13 2 4 14h6l-1 8 9-12h-6z"></path></svg>';
+      if (kind === 'wind') return '<svg ' + common + '><path d="M3 8h10a3 3 0 1 0-3-3"></path><path d="M4 12h13a3 3 0 1 1-3 3"></path><path d="M2 16h7"></path></svg>';
+      if (kind === 'sun') return '<svg ' + common + '><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2.5"></path><path d="M12 19.5V22"></path><path d="M4.9 4.9l1.8 1.8"></path><path d="M17.3 17.3l1.8 1.8"></path><path d="M2 12h2.5"></path><path d="M19.5 12H22"></path><path d="M4.9 19.1l1.8-1.8"></path><path d="M17.3 6.7l1.8-1.8"></path></svg>';
+      if (kind === 'ground') return '<svg ' + common + '><path d="M3 18h18"></path><path d="M6 18l2.5-5 2.5 3 2-4 5 6"></path></svg>';
+      if (kind === 'trend') return '<svg ' + common + '><path d="M4 18h16"></path><path d="M6 15l4-4 3 3 5-6"></path><path d="M14 8h4v4"></path></svg>';
+      if (kind === 'humidity') return '<svg ' + common + '><path d="M12 3s5 5.2 5 9a5 5 0 0 1-10 0c0-3.8 5-9 5-9Z"></path></svg>';
+      if (kind === 'terrain') return '<svg ' + common + '><path d="M3 18 9 8l4 5 2-2 6 7"></path><path d="M3 18h18"></path></svg>';
+      if (kind === 'wet') return '<svg ' + common + '><path d="M7 17a4 4 0 0 1 0-8 5 5 0 0 1 9.7 1.5A3.5 3.5 0 0 1 16 17Z"></path><path d="M8 20l1-2"></path><path d="M12 21l1-2"></path><path d="M16 20l1-2"></path></svg>';
+      return '<svg ' + common + '><circle cx="12" cy="12" r="8"></circle></svg>';
+    }
 
     var detailsHtml = '';
     if (data) {
       var airTxt = _fmtTemp(data.airC);
       var feelsTxt = _fmtTemp(data.feelsC);
       var activeTxt = _fmtTemp(data.activeC != null ? data.activeC : data.displayC);
-      detailsHtml += '<div style="display:grid;gap:6px;padding:10px 12px;border:1px solid rgba(148,163,184,0.18);border-radius:10px;background:rgba(255,255,255,0.03);">'
-        + '<div style="display:flex;justify-content:space-between;gap:12px;"><span style="color:var(--text-secondary,#94a3b8);">' + _esc(_t('widget.forecast.activeExplainAirTemp', 'Air temperature')) + '</span><strong>' + _esc(airTxt) + '</strong></div>'
-        + '<div style="display:flex;justify-content:space-between;gap:12px;"><span style="color:var(--text-secondary,#94a3b8);">' + _esc(_t('widget.forecastFull.feels', 'Feels')) + '</span><strong>' + _esc(feelsTxt) + '</strong></div>'
-        + '<div style="display:flex;justify-content:space-between;gap:12px;"><span style="color:var(--text-secondary,#94a3b8);">' + _esc(_t('widget.forecastFull.active', 'Active')) + '</span><strong>' + _esc(activeTxt) + '</strong></div>'
-        + '</div>';
+      var rows = [
+        { ico: _svg('air'), label: _t('widget.forecast.activeExplainAirTemp', 'Air temperature'), value: airTxt },
+        { ico: _svg('feels'), label: _t('widget.forecastFull.feels', 'Feels'), value: feelsTxt },
+        { ico: _svg('active'), label: _t('widget.forecastFull.active', 'Active'), value: activeTxt, accent: true }
+      ];
+      detailsHtml += '<div style="display:grid;gap:8px;">';
+      for (var ri = 0; ri < rows.length; ri++) {
+        var row = rows[ri];
+        detailsHtml += '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid ' + (row.accent ? 'rgba(34,211,238,0.22)' : 'rgba(148,163,184,0.14)') + ';border-radius:12px;background:' + (row.accent ? 'rgba(34,211,238,0.08)' : 'rgba(255,255,255,0.02)') + ';">'
+          + '<div style="display:flex;align-items:center;gap:10px;min-width:0;">'
+          + '<span style="display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;color:' + (row.accent ? 'var(--accent,#22d3ee)' : 'var(--text-secondary,#94a3b8)') + ';background:rgba(148,163,184,0.08);flex:0 0 auto;">' + row.ico + '</span>'
+          + '<span style="font-size:13px;color:var(--text-secondary,#cbd5e1);">' + _esc(row.label) + '</span>'
+          + '</div>'
+          + '<strong style="font-size:16px;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;">' + _esc(row.value) + '</strong>'
+          + '</div>';
+      }
+      detailsHtml += '</div>';
 
       var meta = data.effectiveMeta || null;
       var deltas = meta && meta.deltas ? meta.deltas : null;
       if (deltas) {
         var defs = [
-          ['windC', _t('widget.forecastFull.deltaWind', 'wind')],
-          ['solarC', _t('widget.forecastFull.deltaSun', 'sun')],
-          ['groundC', _t('widget.forecastFull.deltaGround', 'ground')],
-          ['trajectoryC', _t('widget.forecastFull.deltaTrend', 'trend')],
-          ['humidityC', _t('widget.forecastFull.deltaHumidity', 'humidity')],
-          ['terrainC', _t('widget.forecastFull.deltaTerrain', 'terrain')],
-          ['wetC', _t('widget.forecastFull.deltaWet', 'wet')],
-          ['acclimationC', _t('widget.forecastFull.deltaAcclimation', 'acclimation')]
+          ['windC', _t('widget.forecastFull.deltaWind', 'wind'), 'wind'],
+          ['solarC', _t('widget.forecastFull.deltaSun', 'sun'), 'sun'],
+          ['groundC', _t('widget.forecastFull.deltaGround', 'ground'), 'ground'],
+          ['trajectoryC', _t('widget.forecastFull.deltaTrend', 'trend'), 'trend'],
+          ['humidityC', _t('widget.forecastFull.deltaHumidity', 'humidity'), 'humidity'],
+          ['terrainC', _t('widget.forecastFull.deltaTerrain', 'terrain'), 'terrain'],
+          ['wetC', _t('widget.forecastFull.deltaWet', 'wet'), 'wet'],
+          ['acclimationC', _t('widget.forecastFull.deltaAcclimation', 'acclimation'), 'ground']
         ];
         var chips = '';
         for (var di = 0; di < defs.length; di++) {
           var dv = _fmtDelta(deltas[defs[di][0]]);
           if (!dv) continue;
-          chips += '<span class="fcf-hero-now-delta" style="display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;background:rgba(148,163,184,0.12);border:1px solid rgba(148,163,184,0.18);font:600 11px var(--font-mono,monospace);color:var(--text-secondary,#cbd5e1);white-space:nowrap;">' + _esc(defs[di][1] + ' ' + dv) + '</span>';
+          var neg = String(dv).charAt(0) === '-';
+          chips += '<span style="display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border-radius:999px;background:' + (neg ? 'rgba(56,189,248,0.10)' : 'rgba(251,191,36,0.10)') + ';border:1px solid ' + (neg ? 'rgba(56,189,248,0.20)' : 'rgba(251,191,36,0.20)') + ';font:600 11px var(--font-mono,monospace);color:var(--text-primary,#e2e8f0);white-space:nowrap;">'
+            + '<span style="display:inline-flex;align-items:center;color:' + (neg ? '#7dd3fc' : '#fcd34d') + ';">' + _svg(defs[di][2]) + '</span>'
+            + _esc(defs[di][1] + ' ' + dv)
+            + '</span>';
         }
         if (chips) {
-          detailsHtml += '<div style="display:flex;flex-direction:column;gap:6px;">'
-            + '<div style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.04em;">' + _esc(_t('widget.forecast.activeExplainAdjustments', 'Adjustments')) + '</div>'
-            + '<div class="fcf-hero-now-deltas" style="display:flex;flex-wrap:wrap;gap:6px;">' + chips + '</div>'
+          detailsHtml += '<div style="display:flex;flex-direction:column;gap:8px;">'
+            + '<div style="font-size:11px;font-weight:700;color:var(--text-secondary,#94a3b8);text-transform:uppercase;letter-spacing:0.05em;">' + _esc(_t('widget.forecast.activeExplainAdjustments', 'Adjustments')) + '</div>'
+            + '<div style="display:flex;flex-wrap:wrap;gap:8px;">' + chips + '</div>'
             + '</div>';
         }
       }
     }
 
-    var bodyHtml = '<div style="font-size:13px;line-height:1.55;color:var(--text-primary,#e2e8f0);display:flex;flex-direction:column;gap:10px;">'
-      + intro
+    var bodyHtml = '<div style="font-size:13px;line-height:1.5;color:var(--text-primary,#e2e8f0);display:flex;flex-direction:column;gap:12px;">'
+      + '<p style="margin:0;color:var(--text-secondary,#94a3b8);">' + _esc(intro) + '</p>'
       + detailsHtml
       + '</div>';
     try {
