@@ -741,7 +741,7 @@ function _setStartToNow() {
     }
   } catch (_) {}
   try {
-    if (typeof window.showToast === 'function') window.showToast('Start time set to now (' + timeStr + ')');
+    if (typeof window.showToast === 'function') window.showToast(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.tripDialer.toast.startSetNow', 'Start time set to now ({time})', { time: timeStr })) || ('Start time set to now (' + timeStr + ')')).replace('{time}', String(timeStr || '')));
   } catch (_) {}
 }
 

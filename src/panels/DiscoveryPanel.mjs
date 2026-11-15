@@ -1457,7 +1457,7 @@
                 window.globalAppEventBus.emit('favourites:changed', { tabId: 'favourites', count: favs.length });
               } catch (_) { /* best-effort */ }
             }
-            if (typeof globalShowToast === 'function') globalShowToast('☆ Removed from favourites.', 'info');
+            if (typeof globalShowToast === 'function') globalShowToast(_dt('panel.discovery.removedFromFav', '☆ Removed from favourites.'), 'info');
             // Update button state in place
             favBtn.classList.remove('disc-detail-fav-btn--saved');
             favBtn.textContent = '⭐ Save as favourite';
@@ -1496,7 +1496,7 @@
           // Also mark as saved in the discovery list (set, don't toggle)
           _markSaved(place.id);
 
-          if (typeof globalShowToast === 'function') globalShowToast('⭐ Saved to favourites!', 'success');
+          if (typeof globalShowToast === 'function') globalShowToast(_dt('panel.discovery.savedToFavToast', '⭐ Saved to favourites!'), 'success');
           // Update button state in place (keep subpanel open for continued viewing)
           favBtn.classList.add('disc-detail-fav-btn--saved');
           favBtn.textContent = '⭐ Saved to favourites';
@@ -2055,7 +2055,7 @@
         .then(function (landmarks) {
           _logDiscoveryResult('[DiscoveryPanel] refresh fetchNearbyLocations →', landmarks);
           if (!landmarks || !landmarks.length) {
-            if (typeof globalShowToast === 'function') globalShowToast('ℹ️ No landmarks found nearby.', 'info');
+            if (typeof globalShowToast === 'function') globalShowToast(_dt('panel.discovery.noLandmarksNearby', 'ℹ️ No landmarks found nearby.'), 'info');
             return;
           }
           // MERGE (never replace): the feed keeps prior discoveries, their
@@ -2554,7 +2554,7 @@
             .then(function (landmarks) {
               _logDiscoveryResult('[DiscoveryPanel] search fetchNearbyLocations →', landmarks);
               if (!landmarks || !landmarks.length) {
-                if (typeof globalShowToast === 'function') globalShowToast('ℹ️ No landmarks found nearby.', 'info');
+                if (typeof globalShowToast === 'function') globalShowToast(_dt('panel.discovery.noLandmarksNearby', 'ℹ️ No landmarks found nearby.'), 'info');
                 _hideBgScanProgress();
                 _endManualScan(slotEl);
                 return;
@@ -2570,7 +2570,7 @@
               var added = mergedResult.added;
               if (!_warnDegradedScan(landmarks) && typeof globalShowToast === 'function') {
                 if (added === 0) {
-                  globalShowToast('ℹ️ No new spots — every nearby result was already in your feed.', 'info');
+                  globalShowToast(_dt('panel.discovery.noNewSpots', 'ℹ️ No new spots — every nearby result was already in your feed.'), 'info');
                 } else {
                   globalShowToast('📍 ' + added + ' new spot' + (added !== 1 ? 's' : '') + ' added near ' + (home.name || 'home'), 'success');
                 }

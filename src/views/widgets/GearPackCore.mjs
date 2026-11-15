@@ -2911,7 +2911,7 @@ function _ghostRow(name, entry) {
     if (!total) return;
     var shown = 0;
     for (var ri = 0; ri < r.length && shown < 3; ri++, shown++) {
-      window.globalShowToast('\uD83D\uDDD1\uFE0F Removed from the pack', {
+      window.globalShowToast(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.toast.removedFromPack', '🗑️ Removed from the pack')) || '🗑️ Removed from the pack'), {
         message: r[ri] + ' was deleted from your gear closet, so its packed row was removed too.',
         variant: 'info'
       });

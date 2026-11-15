@@ -809,7 +809,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // toast (not the success-styled one) that names the item and points to
     // Add to Closet. It is NOT packed, so it does not say "Packed".
     if (window.globalShowToast) {
-      window.globalShowToast('\u26A0 Added to checklist — not in your closet', {
+      window.globalShowToast(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.toast.addedNotInCloset', '⚠ Added to checklist — not in your closet')) || '⚠ Added to checklist — not in your closet'), {
         message: name + ' isn\u2019t in your gear closet (' + _fmtWt(Number(wt) || 0) + '). Add it there to track it properly.',
         variant: 'warn'
       });

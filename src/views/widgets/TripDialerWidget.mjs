@@ -5853,7 +5853,7 @@ function mountTripDialerWidget(slotEl, props) {
       } catch (_) {}
 
       if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
-        window.showToast('Start time set to now (' + timeStr + ')');
+        window.showToast(_t(locale, 'widget.tripDialer.toast.startSetNow', 'Start time set to now ({time})', { time: timeStr }));
       }
     };
 
@@ -5915,7 +5915,7 @@ function mountTripDialerWidget(slotEl, props) {
   wireById('tp-act-wn-pack', function () {
     var packed = markAllGearPacked();
     if (packed && typeof window.showToast === 'function') {
-      window.showToast('All items marked as packed!');
+      window.showToast(_t(locale, 'widget.tripDialer.toast.allPacked', 'All items marked as packed!'));
     }
     dismissSuggestionId('gear_pack');
     mountTripDialerWidget(slotEl, props);
@@ -6545,7 +6545,7 @@ function mountTripDialerWidget(slotEl, props) {
           }
           window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(dObj));
           if (typeof window !== 'undefined' && typeof window.showToast === 'function') {
-            window.showToast('Start shifted to ' + dObj.startTime + ' (avoids rain)');
+            window.showToast(_t(locale, 'widget.tripDialer.toast.startShifted', 'Start shifted to {time} (avoids rain)', { time: dObj.startTime }));
           }
           // Same announcement as the Set-now action above (and for the same
           // reason: this is a same-tab draft write, so nothing else on this
