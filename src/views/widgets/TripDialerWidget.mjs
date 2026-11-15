@@ -803,16 +803,31 @@ function openHazardReview(slotEl, props, dismissRule) {
 // Mirrors openHazardReview: prefer the AT seam, keep the generic panel behind it.
 function openOnTrailMap() {
   if (typeof window === 'undefined') return false;
+  // THE MAP IS THE SAVED ROUTES PLUGIN'S SURFACE. With that plugin disabled
+  // the Map full-panel seam mounts nothing, so the behind-pace
+  // card's "Review Route" press did nothing at all (user report 2026-11:
+  // "the Review Route won't show if the saved routes plugin is disabled").
+  // The route still has a home that never depends on the map: the planner,
+  // which owns the draft the route lives in. Map when it exists, planner when
+  // it does not — never a dead press.
+  var mapOn = true;
+  try { mapOn = isPluginEnabled('map'); } catch (_) { mapOn = true; }
   var deployed = false;
   try {
     deployed = !!(window.globalShellMode && window.globalShellMode.currentMode === 'deployed');
   } catch (_) { deployed = false; }
-  if (deployed && typeof window.globalOpenActiveTripMap === 'function') {
+  if (deployed && mapOn && typeof window.globalOpenActiveTripMap === 'function') {
     try { window.globalOpenActiveTripMap(); return true; } catch (_) { /* fall through */ }
   }
-  if (typeof window.globalOpenWidgetFullPanel === 'function') {
+  if (mapOn && typeof window.globalOpenWidgetFullPanel === 'function') {
     try { window.globalOpenWidgetFullPanel('Map'); return true; } catch (_) { /* best-effort */ }
   }
+  try {
+    if (typeof openTripDesigner === 'function') {
+      openTripDesigner();
+      return true;
+    }
+  } catch (_) { /* planner seam unavailable — report nothing opened */ }
   return false;
 }
 

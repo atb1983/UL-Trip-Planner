@@ -6130,8 +6130,27 @@ async function runTests() {
     //      a future card cannot quietly reintroduce the editable canvas.
     t.assert((mjsSrc.match(/globalOpenWidgetFullPanel\('Map'\)/g) || []).length === 1,
       'exactly one globalOpenWidgetFullPanel(\'Map\') call site in the widget');
-    t.assert(/function openOnTrailMap\(\)[\s\S]{0,900}?globalOpenWidgetFullPanel\('Map'\)/.test(mjsSrc),
+    // The window is a distance, not a contract: what matters is that the call
+    // lives inside this function (the plugin gate above it is part of it now).
+    t.assert(/function openOnTrailMap\(\)[\s\S]{0,1600}?globalOpenWidgetFullPanel\('Map'\)/.test(mjsSrc),
       '...and it is the fallback INSIDE the deployed-aware opener');
+
+    // (k4) Saved Routes plugin OFF: the Map panel cannot mount, so the same
+    //      press must land on the planner instead of doing nothing (user
+    //      report 2026-11: "the Review Route won't show if the saved routes
+    //      plugin is disabled").
+    let plannerOpened = 0;
+    const mapOffSb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: mkLs({ plugin_map: 'false' }) } });
+    vm.runInContext(stripEsm(mjsSrc), mapOffSb.sandbox);
+    const panelsOff = [];
+    mapOffSb.sandbox.window.globalOpenWidgetFullPanel = function (name) { panelsOff.push(name); };
+    mapOffSb.sandbox.window.globalOpenActiveTripMap = function () { panelsOff.push('AT-MAP'); };
+    mapOffSb.sandbox.openTripDesigner = function () { plannerOpened++; };
+    const openedOff = vm.runInContext('openOnTrailMap()', mapOffSb.sandbox);
+    t.assert(panelsOff.length === 0,
+      'map plugin off → no Map surface is opened (got ' + JSON.stringify(panelsOff) + ')');
+    t.assert(plannerOpened === 1 && openedOff === true,
+      '…the press lands on the planner instead (calls: ' + plannerOpened + ')');
   });
 
   // ── The pitch surface is overnight-only ────────────────────────────────
