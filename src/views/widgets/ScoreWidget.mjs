@@ -612,22 +612,14 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
     var pitchBlend = null;
     var scoreInfo = null;
 
-    // Prefer the weather payload this trip is already displaying/cached (e.g.
-    // Trip Designer conditions) so the widget grades the same forecast instead
-    // of re-fetching and reporting "no forecast" when data is available.
-    var scoreWx = (props && props.wx) ? props.wx : null;
-    if (!scoreWx && typeof window !== 'undefined') {
-      try {
-        if (window.__tdLastWeatherData && typeof window.tdEnvHasForecastFor === 'function' && draft) {
-          if (window.tdEnvHasForecastFor(draft, window.__tdLastWeatherData)) scoreWx = window.__tdLastWeatherData;
-        }
-      } catch (_) {}
-      if (!scoreWx) {
-        try {
-          if (window.__tdLastWeatherData && window.__tdLastWeatherData.current) scoreWx = window.__tdLastWeatherData;
-        } catch (_) {}
-      }
-    }
+    // NO PAYLOAD IS HANDED IN (user request 2026-11: "no surface hands the
+    // scorer its own payload"). This card used to prefer `props.wx` / the last
+    // forecast it saw and pass it to atComputeTripScore, so it graded whatever
+    // payload happened to be in reach — a cached or demo reading — while the
+    // full panel opened from its ⛶ graded the trip afresh: one trip, 100 /
+    // "No deductions" on the card beside 92 / "Wind −13" in the panel. The
+    // canonical scorer now fetches for itself, exactly as it does for the full
+    // panel, the hero ring and the designer's Conditions card.
 
     // Whether the CANONICAL answered at all — an explicit `score: null` from it
     // means "no forecast for this trip", not "this bundle is too old". The
@@ -639,7 +631,7 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
     var canonicalAnswered = false;
     try {
       if (typeof window !== 'undefined' && typeof window.atComputeTripScore === 'function') {
-        var info = window.atComputeTripScore(draft, scoreWx);
+        var info = window.atComputeTripScore(draft);
         canonicalAnswered = !!info;
         scoreInfo = info || null;
         if (info && typeof info.score === 'number' && !isNaN(info.score)) {
