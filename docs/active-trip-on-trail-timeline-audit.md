@@ -1,8 +1,9 @@
 # Active Trip On-Trail Timeline — Audit & Proposal
 
-**Status:** Design audit / proposal (no implementation in this doc)  
-**Scope:** Trip Designer, Trip Dialer, Trip Route widget, Weather Timeline, Hydration & Nutrition, Active Trip on-trail surfaces  
-**Goal:** Evaluate whether a unified "trip progress timeline" is useful and define widget responsibilities so timeline, route, pacing, check-ins, resupply, meals/hydration, breaks, and ETA/sunset can work together without duplicating ownership.
+**Status:** Design audit / proposal (no implementation in this doc)
+**Revised:** 2026-11-15 (see §10 for what this revision corrected and why)
+**Scope:** Trip Designer, Trip Dialer, Trip Route widget, Weather Timeline, Hydration & Nutrition, Active Trip on-trail surfaces
+**Goal:** Evaluate whether a unified "trip progress timeline" is useful and define widget responsibilities so timeline, route, pacing, check-ins, resupply, camps, meals/hydration, breaks, and ETA/sunset can work together without duplicating ownership.
 
 ---
 
@@ -10,13 +11,16 @@
 
 Today the app has strong but **fragmented** on-trail surfaces:
 
-- **Trip Route widget** (`src/views/widgets/TripRouteWidget.mjs`) is the closest thing to a live route-progress surface: it shows the trip route, waypoint pills, current waypoint, check-in action, resupply-stop tagging, break logging, and real pace feedback (`WaypointCheckins.paceSummary` / pace-related copy).
-- **Weather Timeline widget** (`src/views/widgets/WeatherTimelineWidget.mjs`) is a **weather/event timeline** (hourly conditions, hazards, depart/camp/return windows, sun-related planning cues), not a trip-progress timeline.
-- **Trip Dialer** (`src/views/widgets/TripDialerWidget.mjs`, companion/facts modules) is an **adaptive readiness/suggestion** surface across idle/prep/active/wrap states; it nudges actions but does not own route chronology.
-- **Hydration & Nutrition** surfaces track intake/planning/logging, but they are not currently presented as events on a single trip chronology.
-- **Active Trip view** (`src/views/ActiveTripView.mjs`) orchestrates state, deploy/start, stepper/layout, widgets, and progress semantics; it is the natural owner of trip lifecycle and cross-surface coordination.
+- **Trip Route widget** (`src/views/widgets/TripRouteWidget.mjs`, `TripRouteFullWidget.mjs`) is the closest thing to a live route-progress surface: route and waypoint pills, current waypoint, check-in action, resupply/camp marking, break logging, and real pace feedback (`WaypointCheckins.paceSummary`, which wraps `PaceEngine.checkInPace`).
+- **Weather Timeline widget** (`src/views/widgets/WeatherTimelineWidget.mjs`) is a **weather/event timeline** (hourly conditions, hazards, depart/camp/return windows, sun cues), not a trip-progress timeline.
+- **Trip Dialer** (`src/views/widgets/TripDialerWidget.mjs`, plus `trip-dialer-facts.mjs` and the shared on-trail card `src/components/TripDialerCompanionCard.mjs`) is an **adaptive readiness/suggestion** surface across idle/prep/active/wrap; it nudges actions and, on trail, states clock / progress / next stop / recommended pace, but it does not own route chronology.
+- **Hydration & Nutrition** surfaces track intake and planning; their logs are timestamped (`src/services/JournalService.mjs` → `appendIntake`) but are not presented on a single trip chronology.
+- **Active Trip view** (`src/views/ActiveTripView.mjs`) orchestrates state, deploy/start, stepper/layout, widgets, and progress semantics. It **reads** lifecycle state; it does not own it (see §2.2).
+- **Trip lifecycle store** (`src/stores/tripLifecycle.mjs`, exposed to classic-pipeline code as the `TripLifecycle` bridge) is the ONE owner of the trip's locked/completed state and its two storage keys. `mission_deployed_at` is the deployment timestamp written by the deploy flow and read by the timer, the companion card, diagnostics and the Active Trip ticker.
 
-**Recommendation:** Yes, a unified on-trail timeline is a good idea — but it should be a **projection/composition surface**, not a new source of truth. The timeline should read canonical events/state from existing owners (route/check-ins/breaks, intake logs, weather/sun windows, trip draft/schedule) and present them chronologically with ETAs and context. The **Timeline plugin/widget** (or a dedicated "Trail Timeline" card/panel) is a good place to show it (especially in sidebar/inspector), while **Trip Route** remains the operational route/check-in control and **Trip Dialer** remains the proactive suggestion engine.
+**Recommendation:** Yes, a unified on-trail timeline is a good idea — but it must be a **projection/composition surface**, not a new source of truth, and it must not be a new plugin in its first phase. The timeline reads canonical events/state from existing owners (route/check-ins/breaks/camp marks, intake logs, weather/sun windows, lifecycle stamps) and presents them chronologically with ETAs and context. **Trip Route** remains the operational route/check-in control, **Trip Dialer** remains the proactive advisor, and the timeline **presents**.
+
+**Phase A therefore ships as a card in the Active Trip briefing column plus a full-panel view under an existing surface** — no new plugin id, no new storage. Promoting it to its own plugin is a Phase D decision with a real cost (§6.3).
 
 ---
 
@@ -26,133 +30,151 @@ Today the app has strong but **fragmented** on-trail surfaces:
 **Primary role:** planning and authoring the trip draft/route before deployment.
 
 **Responsibilities (observed):**
-- Owns/produces the trip draft, route association, waypoints, schedule inputs, and planning-time decisions (`src/views/TripDesignerView*`, `js/views/trip-designer/*`, route helpers like `RouteUiHelpers.buildTripRoute`).
+- Owns/produces the trip draft, route association, waypoints, schedule inputs, and planning-time decisions (`src/views/TripDesignerView*`, `js/views/trip-designer/*`, `RouteUiHelpers.buildTripRoute`).
 - Provides route/distance/elevation context used by downstream surfaces.
-- Hands off to Active Trip/deploy flow; not responsible for live on-trail event logging.
+- Hands off to the Active Trip/deploy flow; not responsible for live on-trail event logging.
 
 **Should not own:** live check-ins, break state, actual pace from timestamps, or real-time progress chronology (those are runtime concerns).
 
-### 2.2 Active Trip view (`src/views/ActiveTripView.mjs`)
-**Primary role:** workspace/orchestrator for pre-deploy, active/on-trail, and wrap-up states.
+### 2.2 Active Trip view + trip lifecycle store
+**Primary role (view):** workspace/orchestrator for pre-deploy, active/on-trail, and wrap-up states.
 
 **Responsibilities (observed):**
-- Resolves trip state (`pre-deploy` / active / complete), stepper/layout, and step-specific visibility (`atResolveActiveStep`, `atApplyStepWidgetLayout`, `atSyncSummaryStepAsideCards`).
+- Resolves trip state (`pre-deploy` / active / complete), stepper/layout, step-specific visibility (`atResolveActiveStep`, `atApplyStepWidgetLayout`, `atSyncSummaryStepAsideCards`).
 - Mounts/hydrates Active Trip widgets and route/trip data (`globalGetActiveTripRoute` seam used by route surfaces).
-- Owns lifecycle transitions and confirmation/readiness semantics (deploy/start, review/ack flows, completion/wrap-up).
-- Coordinates shared context (draft, weather, plugin gating) across cards.
+- Runs lifecycle transitions, confirmation/readiness flows and wrap-up, and coordinates shared context (draft, weather, plugin gating).
+- Owns the "now" used by its own cards today (ticker, companion refresh).
 
-**Should own (for timeline):** canonical trip lifecycle timestamps/state transitions exposed to readers (e.g. started/deployed time, active state, finish time), and a single place to derive "now" context for timeline consumers. It should **not** duplicate check-in/break/intake storage.
+**Lifecycle ownership belongs to the store, not the view.** `src/stores/tripLifecycle.mjs` exists precisely because six files used to hand-write `window.isMissionLocked` / `isMissionCompleted` plus their storage keys. Its vocabulary is `lock() / unlock() / complete() / clear()` and it keeps flag and key in step. It deliberately does **not** own the surrounding cleanup (`mission_deployed_at`, `journal_draft`, `mission_completed_at`), so:
 
-### 2.3 Trip Route widget (`src/views/widgets/TripRouteWidget.mjs`, `TripRouteFullWidget.mjs`)
+**Open gap:** `mission_deployed_at` is still written at deploy call sites rather than by the store. For a timeline that needs ONE trustworthy "started" timestamp, this is the fact to consolidate — in the store or in one helper it exposes — before any ETA/elapsed projection is built on top of it.
+
+**Should own (for timeline):** nothing new. It reads the `TripLifecycle` bridge + `mission_deployed_at` and passes them in.
+
+### 2.3 Trip Route widget (`TripRouteWidget.mjs`, `TripRouteFullWidget.mjs`)
 **Primary role:** route visualization + on-trail route operations.
 
 **Responsibilities (observed):**
-- Renders current trip route (saved route or draft-derived start/destination/waypoints), stats, waypoint pills, and mini map via shared route/map helpers.
-- Shows route progress using the **canonical waypoint check-in store** (`window.WaypointCheckins`, `td_wp_checkins`, route-scoped bucket): current waypoint, passed/completed state, check-in action.
-- Supports **break logging** via the same on-trail store seam (`loadBreaks`/toggle/end break behavior in widget/store integration), separate from progress-moving check-ins.
-- Supports **resupply-stop tagging** (`td_resupply_stops`, same route scope / waypoint id conventions) and reflects tags in UI.
-- Displays pace feedback from real check-in data (`WaypointCheckins.paceSummary` / pace copy) when enough timestamped/located records exist; otherwise shows neutral guidance (not fabricated pace).
+- Renders the current trip route (saved route or draft-derived start/destination/waypoints), stats, waypoint pills, and mini map via shared route/map helpers.
+- Shows route progress from the **canonical waypoint check-in store** (the `WaypointCheckins` bridge to `js/waypoint-checkins.mjs`, `td_wp_checkins`, route-scoped bucket): current waypoint, passed/completed state, check-in action.
+- Supports **break logging** through the same store seam (`toggleTripBreak` / `endTripBreak` / `loadBreaks`, its own `BREAK_KEY`), deliberately separate from progress-moving check-ins.
+- Supports **resupply and camp marking** — `td_resupply_stops` and `td_camp_stops`, route-scoped by the canonical waypoint id — and reflects the marks as chips on the timeline and on the next-stop card.
+- Classifies a stop's chips in ONE place (`_atfWaypointFlags` in `ActiveTripFullWidget.mjs`): camp / resupply / water source / viewpoint, from the waypoint's own type AND the user's stored marks. Every surface that draws a stop reads that classifier.
+- Displays pace feedback from real check-in data (`WaypointCheckins.paceSummary` → `PaceEngine.checkInPace`) when at least two located, timestamped check-ins exist; otherwise shows nothing rather than a fabricated pace.
 - Derives "you are here / heading to" and route-complete states from shared check-in pointer logic.
 
-**Should continue to own:** route-specific operational controls (check in, tag/untag resupply stop, log break/resume on route context), and route-local visualization.  
+**Should continue to own:** route-specific operational controls (check in, mark/clear camp or resupply, log break/resume) and route-local visualization.
 **Should not own:** global trip chronology aggregation across weather, meals, hydration, and non-route events (it can feed it).
 
-### 2.4 Weather Timeline widget (`src/views/widgets/WeatherTimelineWidget.mjs`, `WeatherTimelineFullWidget.mjs`)
+### 2.4 Weather Timeline widget (`WeatherTimelineWidget.mjs`, `WeatherTimelineFullWidget.mjs`)
 **Primary role:** weather and conditions timeline for the trip window (hourly/periodic forecast, hazards, sun/trek windows).
 
 **Responsibilities (observed):**
 - Renders a 24h/multi-day **weather event timeline** (temperature/rain/wind/hazards, depart/camp/return planning markers) from weather data.
-- Uses day-plan/weather helpers (`/js/trip-day-plan.mjs`, `WeatherHazards`/threshold logic patterns) to explain conditions and recommended windows.
-- Useful for "sunset/rain/wind/heat" context, not for "where am I on the route" or "what did I log".
+- Uses day-plan/weather helpers (`/js/trip-day-plan.mjs`, hazard threshold logic) to explain conditions and recommended windows.
+- Answers "sunset/rain/wind/heat", not "where am I on the route" or "what did I log".
 
-**Should continue to own:** weather/sun/hazard timing visualization and condition advisories.  
+**Should continue to own:** weather/sun/hazard timing visualization and condition advisories.
 **Should not own:** trip progress events (check-ins, breaks, intake logs) except as contextual overlays if explicitly composed.
 
-### 2.5 Trip Dialer (`src/views/widgets/TripDialerWidget.mjs`, `TripDialerFullWidget.mjs`, `js/widgets/trip-dialer-facts.mjs`, companion card)
+### 2.5 Trip Dialer (`TripDialerWidget.mjs`, `TripDialerFullWidget.mjs`, `trip-dialer-facts.mjs`, companion card)
 **Primary role:** adaptive mission guide / readiness navigator and suggestion engine.
 
 **Responsibilities (observed):**
-- State-driven guidance across idle/prep/active/wrap (per widget contract/docs patterns).
-- Plugin-gated and data-gated suggestions/actions; dismiss/restore behavior and advisor actions are centralized in `trip-dialer-facts.mjs` (shared owner to avoid surface drift).
-- In active/on-trail context, provides prompts and shortcuts (e.g. review, log, adjust) but not the canonical progress record.
+- State-driven guidance across idle/prep/active/wrap.
+- Plugin- and data-gated suggestions/actions, with dismiss/restore centralized in `src/views/widgets/trip-dialer-facts.mjs` (shared owner, so surfaces cannot drift).
+- On trail, the companion card (`src/components/TripDialerCompanionCard.mjs`) states the running clock, planned return, ONE progress statement, the next stop with its check-in action, and a recommended-pace cell. It is a **presentation** surface: the check-in runs the route tab's canonical handler; it does not persist anything itself.
+- Provides prompts and shortcuts (review, log, adjust) but not the canonical progress record.
 
-**Should continue to own:** proactive recommendations, readiness nudges, and 1-tap actions that call canonical seams.  
+**Should continue to own:** proactive recommendations, readiness nudges, and 1-tap actions that call canonical seams.
 **Should not own:** timeline data model or pace/check-in persistence.
 
 ### 2.6 Hydration & Nutrition surfaces
 **Primary role:** planning and logging consumables/intake.
 
 **Responsibilities (observed, high-level):**
-- Panels/widgets/services manage hydration/nutrition targets, plans, and logs (e.g. intake/journal seams such as `appendIntake`/`readIntake` in `js/services/JournalService.mjs`, meal-plan brief/helpers referenced by Trip Dialer facts).
-- Can answer "how much logged / remaining / suggested", but not "where on route/time this happened" unless events are timestamped and exposed to timeline consumers.
+- Panels/widgets/services manage hydration/nutrition targets, plans and logs (`src/services/JournalService.mjs` → `appendIntake` / intake readers; the hydration planner's scenarios and the panel that owns the stepped pack-water figure).
+- Can answer "how much logged / remaining / suggested", but not "where on route/time this happened" unless the events are timestamped and exposed to timeline consumers. Intake entries carry a time; meals/hydration checkpoints may not.
 
-**Should continue to own:** intake/meal state and logging APIs.  
-**Timeline role:** consume timestamped intake events (or summarized checkpoints) for "log meal and hydration" entries.
+**Should continue to own:** intake/meal state and logging APIs.
+**Timeline role:** consume timestamped intake events (or summarized checkpoints) for "logged meal / water" entries.
 
 ### 2.7 Pace and waypoint state primitives
-- **`js/pace-engine.mjs`**: gradient-adjusted walking pace math (Naismith/Tobler-style factors), segment/time helpers — **pure calculation**, no storage/UI.
-- **`js/waypoint-checkins.mjs`**: canonical route-scoped check-in records, break records, resupply-stop tags, waypoint id derivation, pace summary bridge inputs/events (`td:waypoint-checkin`).
-- **`js/route-ui-helpers.mjs`** and related route helpers: route assembly/stats/geometry semantics shared across surfaces.
+- **`js/pace-engine.mjs`** — the ONE home of slope-aware walking pace math (grade-adjusted factor, 0.5 km/h floor), exposed as the `PaceEngine` global: `paceForGrade`, `timeAtDistance`, `etaForProfile`, `checkInPace`. Pure calculation, no storage, no UI.
+- **`js/waypoint-checkins.mjs`** — canonical route-scoped records: check-ins (`td_wp_checkins`), breaks (`BREAK_KEY`), resupply marks (`td_resupply_stops`), camp marks (`td_camp_stops`), canonical waypoint ids (`waypointId`), and the pace bridge (`paceSummary`). Announces every write (`td:waypoint-checkin`, break/resupply/camp events) so readers re-read instead of caching.
+- **`js/route-ui-helpers.mjs`** and related helpers — route assembly/stats/geometry semantics shared across surfaces.
 
-These are the right foundations for timeline/progress derivation; a unified timeline should read them, not reimplement them.
+These are the right foundations. A unified timeline must **read** them and never reimplement a number.
+
+**Two rules that follow (both enforced by this doc's model):**
+1. **One writer per fact type** — check-in/break/resupply/camp in the waypoint store, intake in the intake/journal store, lifecycle in `tripLifecycle`, plan in the draft/route.
+2. **One classifier per presentation** — a stop's chips (camp / resupply / water / viewpoint) come from the existing shared classifier. A timeline that re-derives flags will eventually show "resupply" where the route tab shows "camp".
 
 ---
 
 ## 3. Key questions
 
-### 3.1 Auto-check-in origin when the user starts a trip?
-**Recommendation: opt-in/default-on with clear semantics, not a silent hidden mutation.**
+### 3.1 Should the app auto-check-in the origin when the trip starts?
+**No. Not in this design, and not without a record schema change.**
 
-- **Why it helps:** establishes a concrete "Departed origin" anchor for elapsed time, pace, ETA, and "time since last progress/check-in" without forcing an extra tap at the exact start moment.
-- **Risks:** users may press "Start trip" before physically departing, or start from a different point than planned; automatic check-in can create false progress.
-- **Proposed behavior:**
-  - On trip start/deploy-to-active transition, **offer** (or default) to record a departure/start event at the route origin/first waypoint with timestamp = trip start time (or now), clearly labeled ("Departed / Started at origin").
-  - Allow undo/edit (or "not departed yet") so planning/start confirmation and physical departure can differ.
-  - If no route/waypoints exist, record a trip-level start event only (no waypoint check-in fabrication).
-- **Implementation note:** this must write through the canonical check-in/event seam (`WaypointCheckins` / Active Trip lifecycle state) so Trip Route, hero, and timeline agree.
+The departure anchor already exists: `mission_deployed_at`, written at deploy and read by the timer, the companion card, diagnostics and the ticker. The timeline therefore reads the deploy stamp as "started" and needs no synthetic check-in.
+
+Why an auto check-in is not a harmless convenience:
+
+- **The record cannot express "this was automatic".** `WaypointCheckins` records are `{ wpId, routeKey, timestamp, lat?, lon? }`. A departure written through `recordCheckin` is indistinguishable from an arrival.
+- **It advances progress.** `currentWaypoint`/`isComplete` and the stop counts read the same store, so pressing Start would mark the origin as *visited* before anyone walked.
+- **It becomes a pace sample.** `PaceEngine.checkInPace` needs only two located, timestamped records; a synthetic first record makes "actual pace" and "N minutes ahead/behind" measure the time since someone pressed Start.
+- **"Start" is not "departed".** Users frequently deploy a trip at home, at a trailhead car park, or the night before.
+
+**Recommended behaviour instead:**
+- Timeline treats `mission_deployed_at` (via the lifecycle store's transition) as **Trip started** — attributed to the lifecycle, not to a waypoint.
+- An origin arrival stays an explicit **Check in** press (route tab or companion card), timestamped when the user says they are there.
+- If the product later wants a one-press "I'm on the trail" shortcut, it needs: `kind: 'depart' | 'arrive'` (+ optional `source: 'auto'`), a migration for existing records, and filtering in `paceSummary`, `currentWaypoint` and route progress so a departure never counts as an arrival. That is a schema change with tests, not a label in the UI.
 
 ### 3.2 How should pace be calculated? Is pace relevant?
-**Pace is relevant, but must be labeled by confidence/source and never fabricated.**
+**Pace is relevant, but must be labelled by source and never fabricated.** The seams already enforce most of this:
 
-- **Current direction (good):** use **real timestamped check-ins** (`WaypointCheckins.paceSummary`) for actual pace/progress deltas; use **`PaceEngine`** for planned/gradient-adjusted estimates (route profile/elevation-aware) rather than flat speed when geometry/elevation is available.
-- **Recommended model:**
-  - **Planned pace/ETA:** from route distance + elevation profile + activity/base pace (`PaceEngine`, route stats). Show as estimate ("Est.").
-  - **Actual pace:** from >=2 valid check-in timestamps (and distance/leg context) — real measurement; show as "Actual / so far".
-  - **Adjusted ETA:** blend remaining planned segment time with actual pace trend when confidence is sufficient; otherwise fall back to planned ETA and explain.
-  - **Break-aware time:** distinguish moving time vs elapsed time; open breaks should pause/annotate moving-time assumptions and surface "on break since …".
-- **When not relevant:** very short trips, no route/waypoints, or insufficient check-ins — show schedule/ETA from plan only, not a misleading pace number.
-- **Sunset/constraints:** ETA should be shown alongside daylight/sunset (from Weather Timeline/sun data) so "speed up / adjust plan" suggestions are grounded.
+- **Planned / gradient-adjusted pace and ETA:** `PaceEngine.etaForProfile` / `timeAtDistance` over the route's elevation profile, with base pace from `RouteUiHelpers.baseKphForActivity(activity)`. Label as an estimate.
+- **Actual pace:** `WaypointCheckins.paceSummary` → `PaceEngine.checkInPace`, which requires ≥2 check-ins with coordinates and timestamps and returns `{ ok: false }` otherwise. Label as actual, "so far".
+- **Adjusted ETA:** blend remaining planned segment time with the actual trend only when the actual sample exists; otherwise fall back to planned and say so.
+- **Break-aware time:** breaks live in `WaypointCheckins` today, but **`checkInPace` does not subtract break time** — actual pace is therefore elapsed-time pace. That is honest as long as it is labelled; adding moving-time pace belongs in `PaceEngine` (a break-aware variant), not in each surface.
+- **Sunset/constraints:** state ETA beside the daylight/sunset window so "speed up / adjust plan" suggestions are grounded.
+
+**Ownership:** `PaceEngine` owns the arithmetic; a single timeline projection owns the *composed* ETA field; every surface only formats it.
+
+**When pace is not relevant:** very short trips, no route/waypoints, or fewer than two valid check-ins — show schedule/ETA from the plan only, never a pace number.
 
 ### 3.3 Do we need a unified timeline surface?
-**Yes.** A single chronological view answers "what has happened, what's next, and am I on track?" better than jumping between route, weather, meals, and dialer suggestions.
+**Yes** — a single chronological view answers "what has happened, what's next, and am I on track?" better than jumping between route, weather, meals and dialer prompts. It makes dependencies visible (depart → next waypoint/resupply/camp → meal/hydration → breaks → ETA vs sunset) and gives pace/ETA context one home.
 
-**Value:** reduces cognitive load on trail, makes dependencies visible (depart → next waypoint/resupply → meal/hydration → breaks → ETA vs sunset), and creates a natural home for pace/ETA context.
-
-**Constraint:** it must be a **read model/view**, not a second data owner.
+**Constraint:** it is a **read model/view**. It owns presentation state (filters, collapsed groups) and nothing else. It does not write, and it does not re-derive flags or pace.
 
 ---
 
 ## 4. Proposed unified "Trail Timeline" (concept)
 
-A chronological feed for the active (and optionally pre-deploy preview) trip, composed from canonical sources:
+A chronological feed for the active trip (optionally previewable pre-deploy), composed from canonical sources:
 
 | Time / Event | Source of truth | Example content |
 |---|---|---|
-| Planned departure | Trip draft/schedule (`startDate/time`, route origin) | "Depart Origin A at 12:00" |
-| Trip started / actual departure | Active Trip lifecycle + (optional) origin check-in | "Started 12:07 (7 min late)" |
-| Leg to next waypoint/resupply | Route geometry/stats + resupply tags | "Resupply/Waypoint B · 10 km · Est. arrival 14:40" |
-| Pace snapshot | `WaypointCheckins` pace summary + `PaceEngine` plan | "Pace 4.6 km/h (actual) vs 4.2 km/h (plan)" |
-| Check-in | `td_wp_checkins` | "Arrived Waypoint B 14:32" |
-| Meal / hydration log | Intake/journal services | "Logged meal / 500 ml water" |
-| Break start/end | Break records in waypoint/check-in store seam | "Break 15 min (14:35–14:50)" |
-| In-progress to destination | Route remaining + pace/ETA calc | "To destination: 6 km · ETA 16:20" |
-| Environmental constraint | Weather/sun timeline data | "Sunset 19:42 · buffer 3h 22m" |
-| Completion / return | Active Trip completion state | "Returned/finished 18:10" |
+| Planned departure | Trip draft/schedule (`startDate`, route origin) | "Depart Origin A at 12:00" |
+| Trip started | `tripLifecycle` transition + `mission_deployed_at` | "Started 12:07 (7 min late)" |
+| Check-in (arrival) | `td_wp_checkins` | "Arrived Waypoint B 14:32" |
+| Leg to next stop | Route geometry/stats + user marks (`td_resupply_stops`, `td_camp_stops`) | "Resupply · 10 km · Est. arrival 14:40" |
+| Stop chips | Shared classifier (`_atfWaypointFlags`) | "Camp", "Resupply", "Water source", "Viewpoint" |
+| Pace snapshot | `WaypointCheckins.paceSummary` + `PaceEngine` plan | "4.6 km/h actual vs 4.2 km/h plan" |
+| Meal / hydration log | `JournalService` intake | "Logged 500 ml water 13:05" |
+| Break start/end | `WaypointCheckins` break store | "Break 15 min (14:35–14:50)" |
+| Remaining to destination | Route remaining + composed ETA (PaceEngine) | "To destination: 6 km · ETA 16:20" |
+| Environmental constraint | Weather/sun data | "Sunset 19:42 · buffer 3 h 22 m" |
+| Completion / return | `tripLifecycle.complete()` + `mission_completed_at` | "Finished 18:10" |
 
 **UX notes:**
-- Show **past (actual)**, **now**, and **upcoming (estimated)** with clear visual distinction.
-- Keep actions contextual (e.g. "Check in", "Log water/meal", "Start/end break") but execute via canonical owners; timeline can host buttons only as delegated actions.
-- Prefer sidebar/inspector placement for continuous visibility without overwhelming the main active-trip canvas; allow expansion to full panel for detail.
+- Show **past (actual)**, **now**, and **upcoming (estimated)** with a clear visual distinction.
+- Actions are contextual and delegated ("Check in", "Log water", "Start/end break"); the timeline calls the canonical owner and never persists its own copy.
+- Live updates come from the stores' own events (`td:waypoint-checkin`, break/resupply/camp events, intake writes, lifecycle transitions). Recompute the projection on those, not on a timer.
+- Announce at most meaningful changes (`aria-live="polite"` on the "next" line), never every clock tick.
+- Escape every user-sourced label (place names, notes) at the output boundary.
 
 ---
 
@@ -161,55 +183,79 @@ A chronological feed for the active (and optionally pre-deploy preview) trip, co
 | Surface | Owns | Reads | Timeline responsibility |
 |---|---|---|---|
 | **Trip Designer** | Draft, route plan, waypoints, schedule inputs | Weather/route helpers | No live timeline; provides planned baseline |
-| **Active Trip view** | Lifecycle state, start/finish, orchestration, "now" context | All relevant stores/services | Provides canonical trip timing/state; may host timeline slot |
-| **Trip Route widget** | Route rendering, check-in/break/resupply actions & route progress UI | `WaypointCheckins`, route helpers, `PaceEngine` summaries | **Primary operational source + compact route-progress view** (not full cross-domain chronology) |
-| **Weather Timeline widget** | Weather/hazard/sun event timeline | Weather/day-plan data | **Environmental timeline**; feed sunset/hazard windows into unified timeline |
-| **Trip Dialer** | Suggestions, readiness nudges, action dispatch | Facts/services from all domains | **Advisor layer** on timeline insights (e.g. "behind pace vs sunset, log break/meal"), not the log |
+| **Trip lifecycle store** (`src/stores/tripLifecycle.mjs`) | Locked/completed state + its two keys; transition vocabulary | — | The ONE owner of "trip started / finished" state |
+| **Deploy flow** | `mission_deployed_at`, `mission_completed_at` stamps | Draft | Provides the start/finish timestamps (consolidation gap, §2.2) |
+| **Active Trip view** | Orchestration, step layout, widget mounting, "now" for its own cards | `TripLifecycle`, `mission_deployed_at`, all stores | Hosts the Phase A timeline card; passes state in |
+| **Trip Route widget** | Route rendering, check-in/break/camp/resupply actions, route progress UI, stop chips via the shared classifier | `WaypointCheckins`, route helpers, `PaceEngine` | **Operational source + compact route-progress view** (not cross-domain chronology) |
+| **Weather Timeline widget** | Weather/hazard/sun event timeline | Weather/day-plan data | **Environmental timeline**; feeds sunset/hazard windows |
+| **Trip Dialer** | Suggestions, readiness nudges, action dispatch | Facts/services from all domains | **Advisor layer** on timeline insight, not the log |
 | **Hydration & Nutrition** | Intake/meal plans and logs | Journal/intake services | **Event source** for meal/hydration entries |
-| **Timeline plugin/widget (proposed)** | Timeline presentation model/view state (filters, collapsed groups) only | Active Trip state, route/check-ins/breaks, resupply tags, intake events, weather/sun, pace/ETA derivations | **Unified chronology UI** (sidebar/full) — composes, does not persist domain facts |
+| **Trail Timeline (Phase A card + full view; plugin only in Phase D)** | Presentation model + view state (filters, collapsed groups) | Lifecycle stamps, check-ins/breaks/marks, intake events, weather/sun, `PaceEngine` ETAs | **Unified chronology UI** — composes, never persists domain facts |
 
-**Key rule:** one writer per fact type (check-in/break/resupply in waypoint store, intake in intake/journal store, lifecycle in Active Trip/trip state, plan in draft/route). Timeline aggregates read-only projections.
+**Key rules:** one writer per fact type; one classifier per presentation; one owner for composed ETA (`PaceEngine` math + the timeline projection). Timeline aggregates read-only projections.
 
 ---
 
-## 6. Should the Timeline plugin show this in the sidebar?
+## 6. Where the timeline lives
 
-**Yes, as the primary unified presentation — with the right scope.**
+### 6.1 Phase A placement
+- **Active Trip briefing column:** the "at a glance" card (now / next / ETA / last check-in / sunset buffer). This is where the companion card already lives, so the two are read together and neither needs a new slot.
+- **Full view:** the chronological detail (past events, leg-by-leg, intake, breaks), opened from the card through the existing full-panel pattern.
 
-- **Sidebar/inspector card:** ideal for "at a glance" progress (now/next, ETA, last check-in, sunset buffer) while on trail.
-- **Expanded/full view:** chronological detail, historical events, and leg-by-leg breakdown.
-- **Important distinction:** the existing **Weather Timeline** should remain the weather/hazard timeline; the unified trip-progress timeline should be either a **separate "Trail/Trip Timeline" surface** or a clearly composed mode that merges domains without confusing weather-only semantics. Naming matters to avoid UX ambiguity.
-- **Mobile/small screens:** keep compact summary in sidebar/step surfaces; full chronology in panel/fullscreen.
+### 6.2 Where not to put it
+- **Not the inspector.** The inspector is a single-panel slot with a focus-trap/teardown contract (AGENTS §4.4); a continuously updating timeline there competes with whatever panel the user just opened, and a timeline that steals the inspector is a timeline users stop opening.
+- **Not inside Trip Route.** Route already owns operations; adding chronology there is how the route pane became the place everything was crammed.
+
+### 6.3 Naming, and the cost of a new plugin
+The existing **Weather Timeline** keeps the "timeline" word for weather. If the trip chronology becomes a user-facing surface name, use **Trail Timeline** (never "Timeline" alone).
+
+A new plugin surface is **not** free: `fixtures/plugin-surfaces.json5` entry, catalogue regeneration (`npm run build:plugins`), the plugin gates, `window` namespace accounting, EN+ES strings and a slot contract. Phase A deliberately avoids all of it by shipping the card + full view under existing surfaces. Promote to a plugin only after the projection has proven useful.
 
 ---
 
 ## 7. Gaps and implementation considerations
 
-1. **Canonical event schema (read model):** define a normalized timeline event shape (timestamp/estimated flag, type, source, waypoint/ref ids, labels, metrics) assembled from existing stores.
-2. **Start/depart semantics:** explicit trip-start timestamp and optional origin auto-check-in policy (with undo) so "departed A at 12:00" is trustworthy.
-3. **ETA engine composition:** combine `PaceEngine` (planned/gradient), actual pace from `WaypointCheckins`, remaining route distance/legs, break durations, and daylight/sunset constraints.
-4. **Hydration/meal event timestamps:** ensure logs are timestamped and queryable for timeline insertion (and attributable to route/time context where possible).
-5. **Resupply as plan + execution:** tagged resupply stops (plan) vs reached/logged events (execution) should both appear distinctly.
-6. **Plugin/data gating:** timeline entries must degrade gracefully (no weather → no sunset/hazard rows; no route → schedule-only; no check-ins → planned ETAs only).
-7. **i18n/a11y/performance:** localized labels/units, keyboard/screen-reader friendly chronology, and incremental refresh on `td:waypoint-checkin`/intake/state events (no heavy recompute on every render).
-8. **No duplicated persistence:** do not create a parallel "timeline log" store unless it is strictly a derived cache with clear invalidation; prefer on-demand projection from canonical stores.
+1. **Canonical event shape (read model):** `{ at, estimated, kind, source, refId?, label, metrics? }`, produced by one pure projection. No storage.
+2. **Start timestamp ownership:** consolidate `mission_deployed_at` behind the lifecycle store (or one helper it exposes) before building elapsed/ETA on it. A timeline must not guess "started" from a page load.
+3. **ETA ownership:** `PaceEngine` gains the composed remaining-time call (planned profile + actual trend + break minutes); the projection owns the composed value; surfaces format only. Do not grow a fourth ETA formula in the timeline.
+4. **Break-aware pace:** `checkInPace` is elapsed-time today. Either label it honestly or add a moving-time variant in `PaceEngine` — never subtract breaks inside a widget.
+5. **Camp marks and stop chips:** read `campStopIds`/`resupplyStopIds` and the shared classifier. Resupply/camp are plan facts; an actual arrival is an execution fact — render them differently.
+6. **Hydration/meal timestamps:** confirm intake entries carry a usable time and can be attributed to the trip/day; otherwise the timeline may only show checkpoints, and should say so.
+7. **Plugin/data gating:** no weather → no sunset/hazard rows; no route → schedule-only; fewer than two check-ins → planned ETA only.
+8. **Offline/local-first:** stores are local; `js/offline-outbox.mjs` replays `trip.save`/`mission.save`. The timeline must render from local state and must never imply server sync it cannot verify.
+9. **i18n/a11y/escaping:** localized labels and units, escaped user labels, keyboard-readable chronology, a live region only on the "next" line, reduced-motion-safe transitions.
+10. **No duplicated persistence:** no "timeline log" store. If a cache ever exists it is derived, invalidated by the stores' events, and must not be read as a fact source.
+11. **Testing/gates:** unit tests on the pure projection (ordering, missing seams, break awareness, marker vs arrival); one contract test that the projection reads only the canonical stores (no direct `localStorage`); `npm run lint`, `audit:i18n-dict-parse`, mirror-pair/freshness checks when a card/MJS mirror is added; no new global bridge.
 
 ---
 
 ## 8. Suggested phased rollout
 
-1. **Phase A — Read-only unified timeline (MVP):** compose planned schedule + check-ins/breaks/resupply tags + basic ETAs + sunset marker into one sidebar card/panel. No new writers.
-2. **Phase B — Start/depart accuracy:** trip-start event semantics + optional origin auto-check-in flow and undo/edit.
-3. **Phase C — Domain event integration:** timestamped hydration/meal events, richer pace (actual vs planned vs adjusted), and proactive Trip Dialer insights tied to timeline state.
-4. **Phase D — UX refinement:** expanded chronology view, filters (route/weather/nutrition/system), notifications/reminders, and offline/resume correctness.
+1. **Phase A — Read-only unified timeline (MVP).** One pure projection (`src/services/TrailTimeline.mjs`) + a briefing-column card + a full view. Composes planned schedule, lifecycle start stamp, check-ins/breaks/marks, basic ETA, sunset marker. No new storage, no new plugin id.
+2. **Phase B — Start accuracy.** Consolidate `mission_deployed_at` behind the lifecycle store/helper; keep the origin check-in **explicit** (no auto-check-in). Add the "not departed yet" affordance only as a UI correction, never a second record kind.
+3. **Phase C — Domain event integration.** Timestamped intake/meal events on the chronology; actual-vs-planned pace labelled by source; break-aware moving time in `PaceEngine`; Trip Dialer insights tied to timeline state.
+4. **Phase D — UX refinement and, only if earned, a plugin.** Expanded chronology, filters (route/weather/nutrition/system), reminders; a dedicated plugin surface with its fixtures/gates/namespace cost paid deliberately.
 
 ---
 
 ## 9. Bottom line
 
-- **Good idea:** a unified on-trail timeline would significantly improve situational awareness.
-- **Correct architecture:** **Timeline (plugin/view) presents**, **Route/Waypoint store operates route progress**, **Hydration/Nutrition log intake**, **Weather Timeline explains conditions**, **Trip Dialer advises**, and **Active Trip orchestrates lifecycle**.
-- **Pace:** relevant when measured/estimated transparently (actual from check-ins, planned/adjusted via `PaceEngine`, break-aware, sunset-aware).
-- **Auto check-in origin:** useful if implemented as an explicit, editable departure event rather than silent inference.
+- **Good idea:** a unified on-trail timeline materially improves situational awareness.
+- **Correct architecture:** **Timeline (view) presents**, **WaypointCheckins + Trip Route operate route progress and marks**, **Hydration/Nutrition log intake**, **Weather Timeline explains conditions**, **Trip Dialer advises**, **tripLifecycle + deploy stamps own start/finish**, **PaceEngine owns pace/ETA math**.
+- **Start:** the deploy stamp is the anchor. No automatic origin check-in — a check-in means "I am here", and the record cannot yet say otherwise.
+- **Pace:** relevant when labelled (planned from `PaceEngine`, actual from `paceSummary` with ≥2 located check-ins), break-aware once `PaceEngine` supports it, sunset-aware always.
+- **Ship small:** Phase A is a card + full view composed from reads. A plugin is a later decision with a price.
 
-This split preserves single-source-of-truth ownership while delivering the "one place to understand the trip" experience the user is asking for.
+---
+
+## 10. Revision notes (2026-11-15)
+
+This revision corrected five issues in the first draft, each of which would have reintroduced the duplication the doc exists to prevent:
+
+1. **Start-time ownership.** The draft attributed lifecycle state to the Active Trip view. The owner is `src/stores/tripLifecycle.mjs` (the `TripLifecycle` bridge); the view orchestrates and reads. `mission_deployed_at` remains a deploy-flow stamp and is named as the consolidation gap.
+2. **No automatic origin check-in.** The draft recommended an opt-in/default-on auto check-in. The record schema has no `kind`/`source`, so a synthetic departure would advance progress and become the first sample of `checkInPace`; the deploy stamp already supplies the anchor. Auto-marking now requires a schema change, migration and filtering, and is explicitly out of scope.
+3. **Camp marks.** The draft listed resupply tagging only. `WaypointCheckins` also owns camp marks (`td_camp_stops`), and one classifier (`_atfWaypointFlags`) renders camp/resupply/water/viewpoint chips. Added the camp source and the "one classifier per presentation" rule.
+4. **ETA ownership.** The draft left "ETA engine composition" unassigned. `PaceEngine` owns the math; one projection owns the composed ETA; surfaces format only.
+5. **No new plugin in Phase A.** The draft proposed a Timeline plugin as the primary Phase A surface. `fixtures/plugin-surfaces.json5` has no timeline surface, and adding one costs a fixture entry, catalogue regeneration, gates, namespace accounting and i18n. Phase A ships a briefing-column card + full view under existing surfaces; plugin promotion moved to Phase D.
+
+Also corrected: file paths (`src/views/widgets/trip-dialer-facts.mjs`, `src/services/JournalService.mjs`), placement (briefing column, not the single-panel inspector), break-store naming, and added offline, escaping, live-region and test/gate requirements.
