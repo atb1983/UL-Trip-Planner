@@ -3325,7 +3325,7 @@ function mountJournalWidget(slotEl, props) {
   function _updateMomentsCountBadge() {
     if (momentsCountBadge) {
       var count = Array.isArray(dayData.moments) ? dayData.moments.length : 0;
-      momentsCountBadge.textContent = count > 0 ? count + ' logged' : dict.notSet;
+      momentsCountBadge.textContent = count > 0 ? ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.loggedCount', '{n} logged')) || '{n} logged').replace('{n}', String(count)) : dict.notSet;
       momentsCountBadge.className = 'badge ' + (count > 0 ? 'done' : '');
     }
   }

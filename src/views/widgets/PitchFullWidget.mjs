@@ -1122,7 +1122,7 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
           try { window.print(); } catch (_) {}
         }
         if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-          try { window.globalShowToast('🖨️ Use the print dialog to save as PDF.', 'info'); } catch (_) {}
+          try { window.globalShowToast(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.pdfHint', 'Use the print dialog to save as PDF.')) || 'Use the print dialog to save as PDF.').replace(/^🖨️\s*/, ''), 'info'); } catch (_) {}
         }
       } catch (_) { /* cosmetic */ }
     });
