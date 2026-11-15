@@ -1256,7 +1256,10 @@
         // Navigate to Trip Designer with the event date as startDateOverride
         // (matching the Lunar Forecast's _planTripFromDate pattern)
         if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast('Setting up trip for ' + _stripLeadEmoji(name || 'Sky Event') + ' — ' + (dateStr || 'today') + '…', 'info');
+          var _skyTripMsg = ((typeof window !== 'undefined' && window.globalT && window.globalT('panel.skytime.settingUpTrip', 'Setting up trip for {name} — {date}…')) || 'Setting up trip for {name} — {date}…')
+            .replace('{name}', _stripLeadEmoji(name || ((typeof window !== 'undefined' && window.globalT && window.globalT('panel.skytime.eventFallback', 'Sky Event')) || 'Sky Event')))
+            .replace('{date}', dateStr || ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.common.today', 'today')) || 'today'));
+          window.globalShowToast(_skyTripMsg, 'info');
         }
         if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
           window.globalShellMode.set('designing');

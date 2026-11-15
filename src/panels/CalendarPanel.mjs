@@ -994,7 +994,7 @@
         try {
           var st = window.globalGetGarminSyncState ? window.globalGetGarminSyncState() : {};
           if (st && st.lastSummary) _showGarminSyncSummary(st.lastSummary);
-          else if (typeof window.globalShowToast === 'function') window.globalShowToast('No Garmin sync summary yet. Run Sync now or Backfill first.', 'info');
+          else if (typeof window.globalShowToast === 'function') window.globalShowToast(((typeof window !== 'undefined' && window.globalT && window.globalT('panel.garmin.noSyncSummary', 'No Garmin sync summary yet. Run Sync now or Backfill first.')) || 'No Garmin sync summary yet. Run Sync now or Backfill first.'), 'info');
         } catch (_) {}
       };
     }
