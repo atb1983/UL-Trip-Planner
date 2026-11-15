@@ -1183,6 +1183,9 @@ function _injectActiveTripStyles() {
     + '.atf-cond-temp.cold, .atf-cond-feel.cold { color:#67e8f9; }'
     + '.atf-cond-temp.freezing, .atf-cond-feel.freezing { color:#93c5fd; }' +
     '.atf-cond-copy { font-size:11.5px; color:var(--text-secondary, #94a3b8); font-weight:700; }' +
+    '.atf-cond-feel-badge { display:inline-flex; align-items:center; gap:3px; padding:1px 6px; border-radius:999px; border:1px solid rgba(6,182,212,0.32); background:rgba(6,182,212,0.10); color:var(--accent,#22d3ee); font:700 10px var(--font-mono,monospace); white-space:nowrap; cursor:pointer; appearance:none; -webkit-appearance:none; line-height:1.2; margin-left:2px; vertical-align:baseline; }' +
+    '.atf-cond-feel-badge:hover { background:rgba(6,182,212,0.16); border-color:rgba(6,182,212,0.45); }' +
+    '.atf-cond-feel-badge:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:1px; }' +
     '.atf-cond-day { font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.8px; color:var(--text-tertiary, #64748b); white-space:nowrap; }' +
     '.atf-cond-head-right { display:flex; align-items:center; gap:8px; margin-left:auto; }' +
     '.atf-cond-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:10px; }' +
@@ -2312,13 +2315,40 @@ function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
     if (showNowHero) {
       var curGrade = atfTempGrade(temp);
       var curColor = temp != null ? atfTempColor(temp) : '';
-      var feelGrade = feel != null ? atfTempGrade(feel) : '';
-      var feelColor = feel != null ? atfTempColor(feel) : '';
+      var feelHtml = '';
+      try {
+        var _wfd = (typeof window !== 'undefined') ? window.WeatherFeelDisplay : null;
+        var _feelSlot = cur || {};
+        var _feelResolved = (_wfd && typeof _wfd.resolveFeelDisplay === 'function')
+          ? _wfd.resolveFeelDisplay(_feelSlot)
+          : null;
+        var _feelMode = (_feelResolved && _feelResolved.mode) ? _feelResolved.mode : ((typeof window !== 'undefined' && typeof window.getWeatherFeelMode === 'function' && window.getWeatherFeelMode() === 'openweather') ? 'openweather' : 'tripdialer');
+        var _airC = _feelResolved ? _feelResolved.airC : (typeof temp === 'number' ? temp : null);
+        var _providerFeelC = _feelResolved ? _feelResolved.providerFeelC : feel;
+        var _activeC = _feelResolved ? _feelResolved.activeC : (typeof cur.effectiveC === 'number' && isFinite(cur.effectiveC) ? cur.effectiveC : null);
+        var _showActiveFeel = (_feelMode === 'tripdialer' && _activeC != null);
+        var _showFeelVal = _showActiveFeel ? _activeC : (_providerFeelC != null ? _providerFeelC : (_activeC != null ? _activeC : null));
+        if (_showFeelVal != null) {
+          var _feelGrade = atfTempGrade(_showFeelVal);
+          var _feelColor = atfTempColor(_showFeelVal);
+          var _feelStyle = (_feelGrade ? ' ' + _feelGrade : '') + '"' + (_feelColor ? ' style="color:' + _feelColor + '"' : '');
+          if (_showActiveFeel) {
+            var _explain = encodeURIComponent(JSON.stringify({ airC: _airC, providerFeelC: _providerFeelC, feelsC: _providerFeelC, activeC: _activeC, effectiveMeta: (_feelResolved && _feelResolved.effectiveMeta) || cur.effectiveMeta || null }));
+            feelHtml = ' · <button type="button" class="atf-cond-feel-badge" data-atf-feel-explain="' + _explain + '" aria-label="' + _esc(_t('widget.forecast.activeExplainAria', 'Trip Dialer Real Feel: {temp}°. Tap to learn why.').replace('{temp}', String(Math.round(_showFeelVal)))) + '" title="' + _esc(_t('widget.forecast.activeExplainTitle', 'Tap to learn why this is the Trip Dialer Real Feel temperature')) + '">' + _esc(_t('widget.forecastFull.active', 'Real feel')) + ' ' + Math.round(_showFeelVal) + '°</button>';
+          } else {
+            feelHtml = ' · ' + _esc(_t('widget.forecastFull.feels', 'Feels')) + ' <span class="atf-cond-feel' + _feelStyle + '>' + Math.round(_showFeelVal) + '°C</span>';
+          }
+        }
+      } catch (_) {
+        if (feel != null) {
+          var _fg = atfTempGrade(feel);
+          var _fc = atfTempColor(feel);
+          feelHtml = ' · ' + _esc(_t('widget.activeTrip.conditions.feels', 'Feels')) + ' <span class="atf-cond-feel' + (_fg ? ' ' + _fg : '') + '"' + (_fc ? ' style="color:' + _fc + '"' : '') + '>' + feel + '°C</span>';
+        }
+      }
       html += '<div class="atf-cond-now">'
         + '<span class="atf-cond-temp' + (curGrade ? ' ' + curGrade : '') + '"' + (curColor ? ' style="color:' + curColor + '"' : '') + '>' + temp + '°</span>'
-        + '<span class="atf-cond-copy">' + _esc(emoji + ' ' + condTxt)
-          + (feel != null ? ' · ' + _esc(_t('widget.activeTrip.conditions.feels', 'Feels')) + ' <span class="atf-cond-feel' + (feelGrade ? ' ' + feelGrade : '') + '"' + (feelColor ? ' style="color:' + feelColor + '"' : '') + '>' + feel + '°C</span>' : '')
-        + '</span>'
+        + '<span class="atf-cond-copy">' + _esc(emoji + ' ' + condTxt) + feelHtml + '</span>'
       + '</div>';
     }
     var cell = function (val, key, fb, unit, cls, color) {
