@@ -1,7 +1,7 @@
 # Active Trip On-Trail Timeline — Audit & Proposal
 
 **Status:** Design audit / proposal (no implementation in this doc)
-**Revised:** 2026-11-15 (revision 5 adds trip shapes — one-way, round trip, loop, minimal route — and the terminal-state rules; see §10 for all revisions)
+**Revised:** 2026-11-15 (revision 7 covers overnight: camp-in, breaking camp next morning, and pace across a night; see §10 for all revisions)
 **Scope:** Trip Designer, Trip Dialer, Trip Route widget, Weather Timeline, Hydration & Nutrition, Active Trip on-trail surfaces
 **Goal:** Evaluate whether a unified "trip progress timeline" is useful and define widget responsibilities so timeline, route, pacing, check-ins, resupply, camps, meals/hydration, breaks, and ETA/sunset can work together without duplicating ownership.
 
@@ -158,17 +158,31 @@ Why an auto check-in is not a harmless convenience:
 - If the product later wants a one-press "I'm on the trail" shortcut, it needs: `kind: 'depart' | 'arrive'` (+ optional `source: 'auto'`), a migration for existing records, and filtering in `paceSummary`, `currentWaypoint` and route progress so a departure never counts as an arrival. That is a schema change with tests, not a label in the UI.
 
 ### 3.2 How should pace be calculated? Is pace relevant?
-**Pace is relevant, but must be labelled by source and never fabricated.** The seams already enforce most of this:
 
-- **Planned / gradient-adjusted pace and ETA:** `PaceEngine.etaForProfile` / `timeAtDistance` over the route's elevation profile, with base pace from `RouteUiHelpers.baseKphForActivity(activity)`. Label as an estimate.
-- **Actual pace:** `WaypointCheckins.paceSummary` → `PaceEngine.checkInPace`, which requires ≥2 check-ins with coordinates and timestamps and returns `{ ok: false }` otherwise. Label as actual, "so far".
-- **Adjusted ETA:** blend remaining planned segment time with the actual trend only when the actual sample exists; otherwise fall back to planned and say so.
-- **Break-aware time:** breaks live in `WaypointCheckins` today, but **`checkInPace` does not subtract break time** — actual pace is therefore elapsed-time pace. That is honest as long as it is labelled; adding moving-time pace belongs in `PaceEngine` (a break-aware variant), not in each surface.
-- **Sunset/constraints:** state ETA beside the daylight/sunset window so "speed up / adjust plan" suggestions are grounded.
+**Pace is relevant, but only when the number it is compared against uses the same activity, the same terrain and the same clock.** Today those three are not aligned.
 
-**Ownership:** `PaceEngine` owns the arithmetic; a single timeline projection owns the *composed* ETA field; every surface only formats it.
+| Number | Owner | Activity-aware? | Terrain-aware? | Clock | Shown on |
+|---|---|---|---|---|---|
+| Base speed per activity | `RouteUiHelpers.baseKphForActivity` (`ACTIVITY_BASE_KPH`: hike 4.5, walk 5, run 9, cycle 15, aliases included) | yes | no | — | plan duration, route-importer duration, the card's **recommended** pace |
+| Planned pace / ETA | `PaceEngine.etaForProfile` / `timeAtDistance` | only if the caller passes `baseKph` | yes, via `elevPts` | moving time | plan, ETA rows |
+| Actual pace | `PaceEngine.checkInPace` | **only if `opts.baseKph` is passed — it defaults to 5 km/h** | yes, via `elevPts` | **elapsed** (breaks included) | card, Trip Route widget, compact dialer |
+| Ahead / behind so far | `checkInPace.minutesAhead` | same caveat | same caveat | elapsed vs moving | card, Trip Route widget |
 
-**When pace is not relevant:** very short trips, no route/waypoints, or fewer than two valid check-ins — show schedule/ETA from the plan only, never a pace number.
+Observed call sites: the Trip Route widget passes `{ totalKm }` and the compact dialer passes `{}` — neither passes the activity base or the elevation profile. So a hike at 4.5 km/h is measured against 5 km/h (permanently "behind"), a 15 km/h ride against 5 km/h (absurdly "ahead"), a run against 5 — while the card's **recommended** pace cell does use the activity table. Two numbers derived from two different bases can therefore appear in one card.
+
+**What "realistic" needs, in order:**
+1. **Activity** — always pass `baseKphForActivity(draft.activity)` into `checkInPace` / `etaForProfile`. The table already exists; not passing it is a bug, not a design choice.
+2. **Terrain** — pass the route's elevation profile so grade adjusts the planned pace (the engine supports it; several callers do not supply it).
+3. **Load** — the draft carries `packWeight` and `GearPackCore` knows the packed weight, but `PaceEngine` has no weight input: a daypack and a 15 kg expedition pack get the same base. A load factor belongs in `PaceEngine` as an option (Phase C), never a widget constant.
+4. **Intensity / custom activity** — `effortGradeOf` already grades the trip and the pace engine does not read it; a custom activity has no base at all and falls back to the walker. For those, the plan's distance ÷ hours is the honest answer, labelled "from your plan".
+5. **Planned break allowance** — the plan is moving time only, so *any* break makes the trip "behind" by construction (§3.10).
+6. **Moving vs elapsed** — `checkInPace` divides by elapsed; a break counts as walking (§3.7). Compare moving against moving, or label which clock is in the number.
+
+**Labels are part of the number.** A pace is "planned", "actual so far" or "projected"; an ETA is an estimate until two located check-ins exist; a return is "projected" when it includes remaining legs plus break allowance (§3.9). No surface prints an unlabelled figure.
+
+**Ownership:** `PaceEngine` owns the arithmetic; the projection owns the composed fields (`remainingMovingMin`, `projectedReturn`, `returnDelta`); surfaces format only.
+
+**When pace is not relevant:** very short trips, no route/waypoints, or fewer than two valid check-ins — show the plan's schedule/ETA only, never a pace number.
 
 ### 3.3 Do we need a unified timeline surface?
 **Yes** — a single chronological view answers "what has happened, what's next, and am I on track?" better than jumping between route, weather, meals and dialer prompts. It makes dependencies visible (depart → next waypoint/resupply/camp → meal/hydration → breaks → ETA vs sunset) and gives pace/ETA context one home.
@@ -252,6 +266,69 @@ Two questions, two fields, two homes. Today one helper answers both and the hero
 
 **Out of scope:** multi-day through-hikes stitched from several plans, and a return leg that differs from the outbound (lollipop with a different descent). The formula above supports them only when the plan models them as stops; this doc introduces no new plan model.
 
+### 3.9 Ahead or behind the estimated return
+
+`checkInPace.minutesAhead` answers "how am I doing at the last check-in" — it compares elapsed time so far against the planned time for that distance, and stops there. It does **not** answer "will I be back when I said". The projection does:
+
+1. `remainingMovingMin` — `PaceEngine.etaForProfile` over the remaining legs with the activity base and the elevation profile; adjusted by the actual trend only when a real sample exists (≥2 located check-ins).
+2. `breakAllowanceMin` — the planned breaks still ahead (§3.10), not the ones already taken.
+3. `projectedReturn` (or `projectedFinish` for a one-way, §3.8) = now + `remainingMovingMin` + `breakAllowanceMin`.
+4. `returnDelta` = projected − planned. Positive = late, negative = early.
+
+**Presentation rules:**
+- **Under 5 minutes is "on plan"**, not "3 min ahead" — schedule noise is not news.
+- **One statement per surface.** The card puts it on its timing line: `Back by 15:10 · proj. 15:34 (+24)`. The chronology puts it on the AHEAD row: `Projected return 15:34 · +24 min`. No banner, no badge repeated in three places.
+- **The dashboard widget does not show the delta.** It is a read-only summary (§6.4) and already shows the plan.
+- **Fewer than two located check-ins → `On plan (est.)`**, never "ahead": without a sample the only honest statement is the plan's own estimate.
+- **Late is measured against the daylight buffer, not against zero.** `+24 min` with 4 h of light is information; the same delta at dusk is an advisory, and it is the advisory that changes colour.
+- **Paused:** the projection freezes (§3.7); on resume the paused minutes enter the projection once, not the pace.
+
+### 3.10 Suggested breaks in the chronology
+
+Breaks are recorded by hand today and suggested by nobody — the store exists (`WaypointCheckins`), no cadence helper does. The chronology should **suggest**, never invent:
+
+| Input | Source | Effect |
+|---|---|---|
+| Activity cadence | `ACTIVITY_BASE_KPH` / activity | hike every 45–60 min, run 20–30, ride ~90 |
+| Intensity | `effortGradeOf` | high effort shortens the interval |
+| Terrain | elevation profile | a sustained climb earns the break at the top, not mid-slope |
+| Intake plan | hydration/nutrition plan | water or meal due → the break doubles as the intake moment |
+| Daylight | weather/sun | never suggest something that pushes the projected return past sunset |
+
+**Rules:**
+- Suggestions are **estimated events** (`estimated: true`, `kind: 'break-suggested'`) in the AHEAD section, visually distinct from a logged break, with one action: **Start break** (the existing store write).
+- **One at a time.** The next appears after the previous is taken or the cadence moves on. No countdown, no repeated nudge.
+- **Never persisted, never auto-started**, never a check-in, never a mark.
+- **Suppressed** while a break is open, on the last leg, and when the projection is already late enough that the honest advice is to keep moving — in that case the advisory says so instead of offering a break.
+- **Dismissal is per trip**; a suggestion ignored twice stops being offered for that trip. A hint nobody accepts is noise.
+- **A break with no allowance moves the return.** If the plan has no `breakAllowanceMin`, accepting a suggestion must state that the projection grew by that much — otherwise the return time slips silently.
+
+### 3.11 Overnight: camp, sleep, and breaking camp
+
+Camp exists today as a **plan mark** (`td_camp_stops` through `WaypointCheckins`, drawn by the shared classifier). Nothing records that the night *happened*: a multi-day trip has no "camped here", no "broke camp", and no day boundary in its execution record. That is not cosmetic — the pace math would treat the night as walking. Two check-ins either side of a 12-hour night produce a pace of a few hundred metres per hour and a return projection days late.
+
+**Three facts, three homes:**
+
+| Fact | Kind | Where |
+|---|---|---|
+| "There is a camp at Refugio (night 1)" | plan mark | `td_camp_stops` — exists today, per stop, editable |
+| "We are camped at Refugio for the night" | execution, `camp-in` | check-in record, new `kind` |
+| "We broke camp at 07:05" | execution, `camp-out` | check-in record, new `kind` |
+
+**Record shape** — the schema change §3.1 already defers: `{ wpId, routeKey, timestamp, lat?, lon?, kind: 'arrive' | 'depart' | 'camp-in' | 'camp-out', dayIndex }`. Migration: existing records become `kind: 'arrive'`; `currentWaypoint`, progress and `paceSummary` filter so a `camp-out` never moves the pointer and a `camp-in` counts as an arrival only at its own stop.
+
+**Rules:**
+- **A camp mark is a plan; `camp-in` is the fact.** Marking a camp must not imply arrival (§7.5), and a `camp-in` somewhere unmarked is allowed — the plan is editable, the night is not negotiable.
+- **The overnight is not a break.** Breaks are pauses inside a walking day; a night is a day boundary. Never log the night as a break, never let the break store hold it, never show it in the card's pause state.
+- **Pace never spans a night.** `paceSummary` / `checkInPace` segment at `camp-out`, and at any `dayIndex` change: actual pace is the **day's** moving pace, and the projection adds the next day's plan. A two-day trip is compared against each day's plan, not one elapsed window.
+- **The clock states both.** Total elapsed keeps running (`⏱ 1 d 04:12`), and the day is stated once: `Day 2 · 01:23 moving`; while camped, `At camp · 12 h 25 m`.
+- **Projected return across days** uses the plan's day boundaries: `Back by 15:10 (day 3)`; ahead/behind compares today's projected finish first, the whole trip second.
+- **Sunset is per day.** The buffer that matters is tonight's (camp before dark) and tomorrow's (finish before dark) — one sunset number for a multi-day trip is wrong.
+- **Suggested breaks reset at `camp-out`**, and none are offered while camped; the first after departure follows the morning cadence (§3.10).
+- **Late arrival or late departure is normal:** camp-in after dark is an advisory (headlamp, shelter), not a failure; a late `camp-out` shifts the day's projection, never the recorded plan.
+- **Chronology:** two rows and one band — `18:40 Arrived camp · Refugio (night 1)`, `Overnight · 12 h 25 m` (non-interactive, collapsed, not a blank gap and not a break row), `07:05 Broke camp · day 2`.
+- **Completion** is still the plan's terminal checkpoint (§3.8); breaking camp on the last morning is not arriving anywhere.
+
 ---
 
 ## 4. Proposed unified "Trail Timeline" (concept)
@@ -268,6 +345,11 @@ A chronological feed for the active trip (optionally previewable pre-deploy), co
 | Pace snapshot | `WaypointCheckins.paceSummary` + `PaceEngine` plan | "4.6 km/h actual vs 4.2 km/h plan" |
 | Meal / hydration log | `JournalService` intake | "Logged 500 ml water 13:05" |
 | Break start/end | `WaypointCheckins` break store | "Break 15 min (14:35–14:50)" |
+| Suggested break (estimated) | activity cadence + intake + terrain + daylight (§3.10) | "Break suggested 10:45 · 20 min" — one action, never recorded until taken |
+| Projected return | projection (`remainingMovingMin` + `breakAllowanceMin`) | "Projected return 15:34 · +24 min vs plan" |
+| Camp-in (night) | check-in store, `kind: 'camp-in'` | "Camped at Refugio 18:40 · night 1" |
+| Camp-out | check-in store, `kind: 'camp-out'` | "Broke camp 07:05 · day 2" |
+| Overnight | derived from `camp-in` / `camp-out` | one collapsed band — never a break row |
 | Remaining to destination | Route remaining + composed ETA (PaceEngine) | "To destination: 6 km · ETA 16:20" |
 | Environmental constraint | Weather/sun data | "Sunset 19:42 · buffer 3 h 22 m" |
 | Completion / return | `tripLifecycle.complete()` + `mission_completed_at` | "Finished 18:10" |
@@ -299,7 +381,9 @@ NEXT   Collado Alto · 5.7 km · +310 m · 👀 Viewpoint
        [ Check in ]   [ ⛺ Camp ]   [ 🛒 Resupply ]
 ─────────────── AHEAD ──────────────
 ~11:20 Refugio                                        ⛺ Camp
+~10:45 Suggested break · 20 min (est)                 ☕
 15:10  Planned return · Trailhead
+15:34  Projected return · +24 min vs plan
 19:42  Sunset · 4 h 32 m after the planned return
 ```
 
@@ -331,6 +415,7 @@ Advisory
   6 min behind plan — 4 h 32 m before sunset, no action needed
 Daylight
   Sunset 19:42 · planned return 15:10
+  Projected return 15:34 (+24 min) · inside the daylight buffer
 Log
   [ 💧 Water ]  [ 🍎 Meal ]  [ ☕ Start break ]
 Open  [ Trail chronology ]  [ Conditions ]
@@ -342,7 +427,7 @@ Readiness pillars, the departure gate and the blocker-repair flow are pre-trip o
 
 ```
 [🧭] Trip Dialer                              [⛶] [▾]
-⏱ 01:23                             Back by 15:10
+⏱ 01:23                             Back by 15:10 · proj. 15:34 (+24)
 6.2 / 18.4 km · 34%                 ▓▓▓▓░░░░░░
 Next Collado Alto · ETA 10:30                [Check in]
 Pace  4.1 km/h actual · 4.4 plan
@@ -378,7 +463,7 @@ Centred on the last arrival, next leg emphasised. This is the only surface that 
 
 ```
 [🧭] Trip Dialer                              [⛶] [▾]
-⏱ 01:40 · paused 17 min                     Back by 15:10
+⏱ 01:40 · paused 17 min                     Back by 15:10 · proj. 15:34 (+24)
 6.2 / 18.4 km · 34%                 ▓▓▓▓░░░░░░
 On break since 09:05 · 17 min            [End break]
 Next Collado Alto · ETA 10:30 (paused)
@@ -402,7 +487,7 @@ The shape changes what the surfaces are allowed to promise, not their layout:
 
 ```
 [🧭] Trip Dialer                              [⛶] [▾]
-⏱ 01:23                     Planned finish 12:30
+⏱ 01:23                     Planned finish 12:30 · proj. 12:54 (+24)
 6.2 / 18.4 km · 34%                 ▓▓▓▓░░░░░░
 Next Collado Alto · ETA 10:30                [Check in]
 Pace  4.1 km/h actual · 4.4 plan
@@ -419,6 +504,29 @@ TRAIL — Sierra Loop (one-way)                        [⛶]
 ```
 
 Hero: `📍 At Fuente del Prado · 2 / 4` (four checkpoints, no return added). Widget: `Planned finish 12:30` in place of `Planned return`. At the end: `Finished at Refugio · 4 / 4` and 100% when the destination is checked in. Nothing anywhere offers a return.
+
+#### I. Overnight at Refugio (day 1 → day 2)
+
+```
+[🧭] Trip Dialer                              [⛶] [▾]
+⏱ 1 d 04:12 · Day 2 · 01:23 moving   Back by day 3, 15:10
+6.2 / 18.4 km · 34%                 ▓▓▓▓░░░░░░
+Next Collado Alto · ETA 10:30                [Check in]
+Pace  4.1 km/h actual (day 2) · 4.4 plan
+All stops →
+```
+
+```
+TRAIL — Sierra Loop                                  [⛶]
+…
+18:40  Arrived camp · Refugio                    ⛺ night 1
+       Overnight · 12 h 25 m
+07:05  Broke camp · day 2
+──────────── NOW · day 2, 09:07 ────────
+…
+```
+
+While actually camped the card replaces the next/check-in row with `At camp · night 1 · leave by 07:00`, drops the pause control (the night is not a break, §3.7), and keeps the day's progress untouched. Pace on the morning after is the **day's** pace, never the average over the night (§3.11).
 
 #### Why the chronology is a tab and not a fourth card
 
@@ -440,6 +548,7 @@ The briefing column's single status surface is the mini Trip Dialer card. A chro
 | Trip shape + terminal state | plan (return role present?) → projection | card's timing line, hero's finished state, chronology's last row (§3.8) |
 | Current location | last check-in + projection | hero band; full-panel map pin |
 | Pause state + control | break store (one writer) | card; chronology NOW row; hero hint **only** when the row is free |
+| Overnight / day boundary | check-in store (`camp-in` / `camp-out`) | chronology band + card day line; never the break state |
 | Map | route geometry + Leaflet helpers | Trip Route full panel (interactive); dashboard widget (static preview) |
 
 **Tab exclusivity is the duplication guard:** Briefing (mini card) and Trail (chronology) are never visible together, and the dashboard widget is a different context. Within one view, each fact appears exactly once.
@@ -457,12 +566,13 @@ The briefing column's single status surface is the mini Trip Dialer card. A chro
 | **Active hero + footer** | Phase, CTA, pre-departure checks, safety copy, and ONE "where I am" line (last arrival + `n / total`) as a door | `lastArrival` from the projection, checks predicates | **Orientation only** — no next stop, ETA, progress or pause control (§3.6) |
 | **Trip Route full panel** (`TripRouteFullWidget`) | Route rendering, check-in/break/camp/resupply actions, stop chips via the shared classifier | `WaypointCheckins`, route helpers, `TrailProgress` | **Operational surface**; states progress, never invents it |
 | **Trip Route dashboard widget** (`TripRouteWidget`) | Map + route stats + one progress line + door (read-only) | `TrailProgress`, route stats | A **summary**, not a second operator (§6.4) |
-| **Progress projection** (Phase 0) | Completion, current stop, `%`, distance-known, trip shape/terminal state, next action | Check-ins, breaks, route stats, plan shape | **The only source of progress** for every surface above |
+| **Progress projection** (Phase 0) | Completion, current stop, `%`, distance-known, trip shape/terminal state, `remainingMovingMin`, `breakAllowanceMin`, `projectedReturn`, `returnDelta`, next action | Check-ins, breaks, route stats, plan shape, `PaceEngine` | **The only source of progress and projected return** for every surface above |
 | **Weather Timeline widget** | Weather/hazard/sun event timeline | Weather/day-plan data | **Environmental timeline**; feeds sunset/hazard windows |
 | **Trip Dialer** | Suggestions, readiness nudges, action dispatch | Facts/services from all domains | **Advisor layer** on timeline insight, not the log |
 | **Compact dialer card** (dashboard `TripDialerWidget` active state + `TripDialerCompanionCard`) | ONE renderer for clock / progress / next / check-in / pace / pause, hosted by both contexts (§6.5) | Projection, break store | States the "now" answer once per view |
 | **Hydration & Nutrition** | Intake/meal plans and logs | Journal/intake services | **Event source** for meal/hydration entries |
 | **Trail Timeline (Phase A tab + full view; plugin only in Phase D)** | Presentation model + view state (filters, collapsed groups) | Lifecycle stamps, check-ins/breaks/marks, intake events, weather/sun, `PaceEngine` ETAs | **Unified chronology UI** — composes, never persists domain facts |
+| **Camp execution** (`camp-in` / `camp-out`) | One record kind in `WaypointCheckins`, plus the day boundary the pace math needs | Camp plan marks, check-ins | Supplies the overnight band and day segmentation (§3.11) |
 
 **Key rules:** one writer per fact type; one classifier per presentation; one owner for composed ETA (`PaceEngine` math + the timeline projection). Timeline aggregates read-only projections.
 
@@ -541,15 +651,24 @@ The widget is worth keeping — the map is the only place a dashboard reader see
 20. **Shape is a plan field, not a guess (§3.8):** the projection must be told whether the plan has a return role; "no unchecked waypoint left" is not completion for a round trip and must never invent a return for a one-way.
 21. **Early finish (§3.8):** the lifecycle needs the `finished early` stamp and the card/chronology need the copy for it. Without it the only honest options are a misleading 100% or a trip that never ends.
 22. **Timing-line copy per shape (§3.8):** `Back by` and `Planned finish` are different claims. Today's "planned return" is printed even for plans that have no return, which is how a start time ends up shown as its own return (§3.4).
+23. **Activity base in every pace call (§3.2):** the widget and compact dialer compare against the 5 km/h default while the card's recommended pace uses the activity table. Pass `baseKphForActivity` (and the elevation profile) at each call site before any "ahead/behind" claim ships.
+24. **Load and intensity are not in `PaceEngine` (§3.2):** `packWeight` and `effortGradeOf` exist; the engine ignores both. Until the load factor lands, the pace is activity + grade only, and the label must not imply otherwise.
+25. **Projected return does not exist yet (§3.9):** `minutesAhead` is about the last check-in, not the return. The projection needs `remainingMovingMin + breakAllowanceMin`, and every surface needs the `on plan` threshold so noise is not reported as progress.
+26. **No break allowance in the plan (§3.2, §3.10):** with moving-only plan time, the first break guarantees a late return. Either the plan carries an allowance or the projection must add the breaks already taken — otherwise "behind" is a measurement artefact.
+27. **No break cadence helper (§3.10):** suggestions need one pure source (activity + intensity + terrain + intake + daylight) with a per-trip dismissal memory that is not a new persistence key if it can live on the draft.
+28. **Overnight is unrecorded (§3.11):** camp marks are plan-only. Without `camp-in` / `camp-out` a multi-day trip has no day boundary, and a pace spanning the night is meaningless. The record `kind` + `dayIndex` is the one schema change §3.1 defers — make it once, for departure and for camp.
+29. **Pace segmentation (§3.11):** `checkInPace` must segment at `camp-out`; otherwise every overnight trip reads as catastrophically slow and the projected return is nonsense.
+30. **Sunset per day (§3.11):** surfaces carry one sunset today. A multi-day plan needs tonight's and tomorrow's, and the buffer that drives advisories must be the day's.
+31. **Camp copy and i18n (§3.11):** "camped", "broke camp", "night N", "leave by" are new user-facing strings in EN + ES; the overnight band must be non-interactive (not a button, not focusable).
 
 ---
 
 ## 8. Suggested phased rollout
 
-0. **Phase 0 — One progress truth (no new UI).** Build the projection (§3.4) and switch the existing readers onto it: the dashboard Trip Route widget's sub/stats/completion line, the companion card, the Active Trip route pane and the hero band's `lastArrival` (§3.6). Fix the unknown-distance and round-trip semantics (§3.5), remove the widget's duplicate controls (§6.4) and its break row (§3.7), and merge the two compact renderers (§6.5) so the card is the only "now" surface. Items 1–2 are the gate; the rest is dedupe and can land in any order. Gate: a fixture per shape (§3.8) where all four surfaces state the same progress, a completed round trip and a completed one-way both offer no check-in, a one-way shows no return anywhere, and no surface toggles a pause except the card/chronology.
-1. **Phase A — Read-only unified timeline (MVP).** One pure projection (`src/services/TrailTimeline.mjs`) + the Active Trip Trail tab (replacing the route tab's current content) + a full view. Composes planned schedule, lifecycle start stamp, check-ins/breaks/marks, intake, basic ETA, sunset marker (§4.1 shows the result). No new storage, no new plugin id, no fourth card.
+0. **Phase 0 — One progress truth (no new UI).** Build the projection (§3.4) and switch the existing readers onto it: the dashboard Trip Route widget's sub/stats/completion line, the companion card, the Active Trip route pane and the hero band's `lastArrival` (§3.6). Fix the unknown-distance and round-trip semantics (§3.5), remove the widget's duplicate controls (§6.4) and its break row (§3.7), and merge the two compact renderers (§6.5) so the card is the only "now" surface. Items 1–2 are the gate; the rest is dedupe and can land in any order. Pass the activity base and elevation profile into every pace call (§3.2) — the same route must compare against its own activity, not the 5 km/h default. Gate: a fixture per shape (§3.8) where all four surfaces state the same progress, a completed round trip and a completed one-way both offer no check-in, a one-way shows no return anywhere, no surface toggles a pause except the card/chronology, and a hike and a ride each compare against their own base.
+1. **Phase A — Read-only unified timeline (MVP).** One pure projection (`src/services/TrailTimeline.mjs`) + the Active Trip Trail tab (replacing the route tab's current content) + a full view. Composes planned schedule, lifecycle start stamp, check-ins/breaks/marks, intake, basic ETA, sunset marker (§4.1 shows the result), and carries `projectedReturn` / `returnDelta` / `breakAllowanceMin` so the card and the AHEAD row can state ahead/behind (§3.9). No new storage, no new plugin id, no fourth card.
 2. **Phase B — Start accuracy.** Consolidate `mission_deployed_at` behind the lifecycle store/helper; keep the origin check-in **explicit** (no auto-check-in). Add the "not departed yet" affordance only as a UI correction, never a second record kind.
-3. **Phase C — Domain event integration.** Timestamped intake/meal events on the chronology; actual-vs-planned pace labelled by source; break-aware moving time in `PaceEngine`; Trip Dialer insights tied to timeline state.
+3. **Phase C — Domain event integration.** Timestamped intake/meal events on the chronology; actual-vs-planned pace labelled by source; break-aware moving time and the pack-load factor in `PaceEngine` (§3.2); break cadence suggestions (§3.10); multi-day execution — `camp-in` / `camp-out`, day-segmented pace, per-day sunset and the overnight band (§3.11); Trip Dialer insights tied to timeline state.
 4. **Phase D — UX refinement and, only if earned, a plugin.** Expanded chronology, filters (route/weather/nutrition/system), reminders; a dedicated plugin surface with its fixtures/gates/namespace cost paid deliberately.
 
 ---
@@ -562,6 +681,10 @@ The widget is worth keeping — the map is the only place a dashboard reader see
 - **Orientation:** the hero states where you *are* (last arrival, `n / total`); the card states what is *next*. The hero's `next:` line and the widget's break row are the two things that make one trip read three ways.
 - **Pause:** a break is a state with one writer and one control. It pauses moving time, not progress; the ETA freezes and says so, and the pace label says which denominator it used.
 - **Shapes:** one-way, round trip, loop and the minimal 1–2 waypoint route each have an explicit terminal state (§3.8). A one-way trip may not grow a return; a round trip is not finished at its last outbound stop; an early finish is reported as such, not rounded to 100%.
+- **Pace realism:** the activity table exists (`hike 4.5 · walk 5 · run 9 · cycle 15`), but the comparison base is not passed at the call sites that render "ahead/behind", so a hike is currently judged against 5 km/h and a ride against it too. Pass the base and the elevation profile; load and intensity come later, labelled until they do.
+- **Return, not last check-in:** "ahead/behind" means projected return vs planned return, with the break allowance included and a 5-minute dead band. The projected number lives in the projection, is stated once per surface, and is judged against daylight rather than zero.
+- **Breaks are suggested, not invented:** the chronology may offer an estimated break from activity, intensity, terrain, intake and daylight; accepting it is a normal store write, ignoring it twice silences it for the trip.
+- **Overnight is a day boundary, not a pause:** `camp-in` / `camp-out` are execution records; the night never enters the break store, pace never spans it, and the chronology shows one non-interactive band between the two rows.
 - **Pace:** relevant when labelled (planned from `PaceEngine`, actual from `paceSummary` with ≥2 located check-ins), break-aware once `PaceEngine` supports it, sunset-aware always.
 - **Ship small:** Phase A is the Trail tab + a full view composed from reads. A plugin is a later decision with a price.
 
@@ -603,6 +726,22 @@ Audited the Active hero footer against the surfaces already covered, and extende
 3. **Two compact dialer renderers (§2.10, §6.5).** `TripDialerWidget`'s active state and the companion card answer one question in two implementations that have already drifted (pause, progress rules, markup). Verdict: one renderer, two hosts.
 4. **Map and current location (§6.6).** One interactive map (Trip Route full panel), one static preview (dashboard widget), a pin at the last arrival, and no map on the card or the Conditions card. The hero band is the door.
 5. **Phase 0 widened (§8).** The projection now migrates the hero band and removes the widget's break row, and the compact renderers merge in the same phase — dedupe before the card grows a pause state that would otherwise be built twice.
+
+### Revision 6 (2026-11-15) — activity-aware pace, projected return, suggested breaks
+
+1. **Activity is only half-wired (§3.2).** `ACTIVITY_BASE_KPH` (hike 4.5 / walk 5 / run 9 / cycle 15) feeds route duration, the importer and the card's recommended pace — but `checkInPace` falls back to 5 km/h, and the two surfaces that print "ahead/behind" pass no `baseKph` and no elevation profile. A hike is judged against a walker's default; a ride against it too. Added the table, the call-site finding and the realism order (activity → terrain → load → intensity → break allowance → moving time).
+2. **"Ahead/behind" now means the return (§3.9).** `minutesAhead` only describes the last check-in. The projection gains `remainingMovingMin`, `breakAllowanceMin`, `projectedReturn` and `returnDelta`, with a 5-minute dead band, one statement per surface, no delta on the read-only dashboard widget, and late judged against the daylight buffer.
+3. **Suggested breaks (§3.10).** The chronology gains estimated `break-suggested` rows derived from activity cadence, intensity, terrain, intake and daylight — one at a time, one action, never persisted, suppressed while on a break or when keeping moving is the honest advice, dismissed per trip.
+4. **Examples and gaps updated.** §4.1 now shows the suggested break and the projected return on the AHEAD row and the card's timing line; §7.23–27 name the missing base, load factor, projection, break allowance and cadence helper.
+
+### Revision 7 (2026-11-15) — overnight and breaking camp
+
+Camp was covered as a **plan mark** only. Nothing recorded the night, so a multi-day trip had no day boundary — and `checkInPace` divides by the whole elapsed window, so two check-ins either side of a night would report a few hundred metres per hour and a return projection days late.
+
+1. **Three facts, three homes (§3.11):** the camp mark stays a plan fact (`td_camp_stops`); `camp-in` and `camp-out` become execution records with a `kind` + `dayIndex`, extending the schema change §3.1 already defers (existing records migrate to `arrive`).
+2. **The night is not a break:** breaks stay pauses inside a walking day; the overnight is a day boundary, never in the break store, never in the card's pause state, shown as one non-interactive band between two chronology rows.
+3. **Pace and projection segment by day:** actual pace is the day's moving pace (never spanning `camp-out`), the card states total elapsed *and* the day (`Day 2 · 01:23 moving` / `At camp · 12 h 25 m`), the projected return names its day, and sunset becomes per-day.
+4. **Surfaces and copy:** card in-camp state (`At camp · night 1 · leave by 07:00`, no pause control), chronology rows `Arrived camp` / `Broke camp`, and new EN+ES strings for both (§7.31). §4.1 gains an overnight example (I).
 
 ### Revision 5 (2026-11-15) — trip shapes
 
