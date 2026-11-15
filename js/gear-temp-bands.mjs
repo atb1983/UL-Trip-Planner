@@ -20,9 +20,12 @@
  * both with the range that breaks them, so the panel can name the row instead
  * of rejecting the save silently.
  *
- * The shipped table is unchanged from the pre-module one on purpose: retuning
- * a boundary moves gear between ranges, so it is a decision for the panel (and
- * needs the engine's nearest-band fallback), never a side effect of this file.
+ * The shipped table carries the 18–20 window and moves the hot band's floor to
+ * 20 °C. Ranges are half-open, so 18 belongs to 18–20 and 20 to >20 — the same
+ * boundaries GearKit's TEMPS and the optimizer fixture declare. A band with no
+ * catalogue rows of its own borrows the nearest warmer rating (GearKit's
+ * BAND_ROW_ALIAS), which is how 18–20 recommends the hot gear instead of
+ * emptying the list.
  */
 
 export var STORAGE_KEY = 'td_gear_temp_bands';
@@ -38,7 +41,8 @@ var DEFAULT_BANDS = [
   { key: 'range8_12',  label: '8–12°C',  min: 8,    max: 12 },
   { key: 'range12_15', label: '12–15°C', min: 12,   max: 15 },
   { key: 'range15_18', label: '15–18°C', min: 15,   max: 18 },
-  { key: 'gt18',       label: '>18°C',   min: 18,   max: null }
+  { key: 'range18_20', label: '18–20°C', min: 18,   max: 20 },
+  { key: 'gt18',       label: '>20°C',   min: 20,   max: null }
 ];
 
 function clone(list) {
