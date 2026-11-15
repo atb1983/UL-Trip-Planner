@@ -353,11 +353,20 @@ async function runTests() {
     t.assert(h.routeStatsAreEstimated({ distance: 22, duration: 17640, waypoints: [] }) === true,
       'a route carrying only numbers (no line) is an estimate');
 
-    // Real router output → measured.
-    const routed = { routeFeature: { geometry: { coordinates: [[-3, 40, 100], [-3.1, 40.1, 120]] } } };
+    // Real router output → calculated/measured line (polyline with >2 points).
+    const routed = { routeFeature: { geometry: { coordinates: [[-3, 40, 100], [-3.05, 40.05, 110], [-3.1, 40.1, 120]] } } };
     t.assert(h.hasRouteLineGeometry(routed) === true, 'routeFeature coordinates are a real line');
     t.assert(h.routeStatsSource(routed) === 'calculated', 'routed geometry resolves as calculated');
     t.assert(h.routeStatsAreEstimated(routed) === false, 'a calculated route is not an estimate');
+
+    // A bare 2-point straight segment is geometry, but not a calculated/measured
+    // route line when provenance is inferred (e.g. unsnapped draft/placeholder).
+    const straight = { routeFeature: { geometry: { coordinates: [[-3, 40], [-3.1, 40.1]] } } };
+    t.assert(h.hasRouteLineGeometry(straight) === true, 'a 2-point segment is still line geometry');
+    t.assert(h.routeStatsSource(straight) === 'estimated', 'an inferred 2-point segment resolves as estimated');
+    t.assert(h.routeStatsAreEstimated(straight) === true, 'an inferred 2-point segment is treated as estimate');
+    t.assert(h.routeStatsSource({ statsSource: 'calculated', routeFeature: straight.routeFeature }) === 'calculated',
+      'an explicit calculated declaration still wins for a 2-point segment');
 
     // A designer calculation stores literal GPX — also a real line.
     const withGpx = { gpx: '<?xml version="1.0"?><gpx><trk><trkseg/></trk></gpx>' };
