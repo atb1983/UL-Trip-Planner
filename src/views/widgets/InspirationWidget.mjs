@@ -570,15 +570,35 @@
     return 'en';
   }
 
-  // Home coords (user_location_coords) for the 📍 chip label — used to
-  // detect when an idea's place IS the user's own base location.
+  // Home coords for the 📍 chip label — used to detect when an idea's place IS
+  // the user's own base location. Resolves via canonical store and legacy keys.
   function _homeCoords() {
+    try {
+      if (typeof window !== 'undefined' && window.globalLocationStore && typeof window.globalLocationStore.getHomeLocationFlat === 'function') {
+        var flat = window.globalLocationStore.getHomeLocationFlat();
+        if (flat && typeof flat.lat === 'number') {
+          var lon = (typeof flat.lon === 'number') ? flat.lon : (typeof flat.lng === 'number' ? flat.lng : null);
+          if (typeof lon === 'number') return { lat: flat.lat, lon: lon };
+        }
+      }
+    } catch (_) {}
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         var raw = window.localStorage.getItem('user_location_coords');
         if (raw && raw !== 'null') {
           var parsed = JSON.parse(raw);
-          if (parsed && typeof parsed.lat === 'number' && typeof parsed.lon === 'number') return parsed;
+          if (parsed && typeof parsed.lat === 'number') {
+            var lon2 = (typeof parsed.lon === 'number') ? parsed.lon : (typeof parsed.lng === 'number' ? parsed.lng : null);
+            if (typeof lon2 === 'number') return { lat: parsed.lat, lon: lon2 };
+          }
+        }
+        var legacy = window.localStorage.getItem('td_home_location');
+        if (legacy) {
+          var l = JSON.parse(legacy);
+          if (l && typeof l.lat === 'number') {
+            var lon3 = (typeof l.lon === 'number') ? l.lon : (typeof l.lng === 'number' ? l.lng : null);
+            if (typeof lon3 === 'number') return { lat: l.lat, lon: lon3 };
+          }
         }
       }
     } catch (_) {}
