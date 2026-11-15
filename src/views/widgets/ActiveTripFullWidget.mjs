@@ -2326,6 +2326,27 @@ function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
         var _airC = _feelResolved ? _feelResolved.airC : (typeof temp === 'number' ? temp : null);
         var _providerFeelC = _feelResolved ? _feelResolved.providerFeelC : feel;
         var _activeC = _feelResolved ? _feelResolved.activeC : (typeof cur.effectiveC === 'number' && isFinite(cur.effectiveC) ? cur.effectiveC : null);
+        var _effectiveMeta = (_feelResolved && _feelResolved.effectiveMeta) || cur.effectiveMeta || null;
+        if (_activeC == null && _feelMode === 'tripdialer' && typeof window !== 'undefined' && window.EffectiveTemperature) {
+          try {
+            var _et = window.EffectiveTemperature;
+            var _etRes = null;
+            if (_et && typeof _et.forSlot === 'function') {
+              _etRes = _et.forSlot(cur || {}, null, {});
+            } else if (_et && typeof _et.compute === 'function') {
+              _etRes = _et.compute({
+                tempC: _airC,
+                feelsLikeC: _providerFeelC,
+                windKmh: (typeof cur.wind === 'number') ? cur.wind : null,
+                humidityPct: (typeof cur.humidity === 'number') ? cur.humidity : null
+              }, {});
+            }
+            if (_etRes && _etRes.ok && typeof _etRes.effectiveC === 'number' && isFinite(_etRes.effectiveC)) {
+              _activeC = _etRes.effectiveC;
+              if (!_effectiveMeta) _effectiveMeta = { available: _etRes.available, deltas: _etRes.deltas, band: _etRes.band, groundSource: _etRes.groundSource, solarSource: _etRes.solarSource };
+            }
+          } catch (_) {}
+        }
         var _showActiveFeel = (_feelMode === 'tripdialer' && _activeC != null);
         var _showFeelVal = _showActiveFeel ? _activeC : (_providerFeelC != null ? _providerFeelC : (_activeC != null ? _activeC : null));
         if (_showFeelVal != null) {
@@ -2333,7 +2354,7 @@ function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
           var _feelColor = atfTempColor(_showFeelVal);
           var _feelStyle = (_feelGrade ? ' ' + _feelGrade : '') + '"' + (_feelColor ? ' style="color:' + _feelColor + '"' : '');
           if (_showActiveFeel) {
-            var _explain = encodeURIComponent(JSON.stringify({ airC: _airC, providerFeelC: _providerFeelC, feelsC: _providerFeelC, activeC: _activeC, effectiveMeta: (_feelResolved && _feelResolved.effectiveMeta) || cur.effectiveMeta || null }));
+            var _explain = encodeURIComponent(JSON.stringify({ airC: _airC, providerFeelC: _providerFeelC, feelsC: _providerFeelC, activeC: _activeC, effectiveMeta: _effectiveMeta }));
             feelHtml = ' · <button type="button" class="atf-cond-feel-badge" data-atf-feel-explain="' + _explain + '" aria-label="' + _esc(_t('widget.forecast.activeExplainAria', 'Trip Dialer Real Feel: {temp}°. Tap to learn why.').replace('{temp}', String(Math.round(_showFeelVal)))) + '" title="' + _esc(_t('widget.forecast.activeExplainTitle', 'Tap to learn why this is the Trip Dialer Real Feel temperature')) + '">' + _esc(_t('widget.forecastFull.active', 'Real feel')) + ' ' + Math.round(_showFeelVal) + '°</button>';
           } else {
             feelHtml = ' · ' + _esc(_t('widget.forecastFull.feels', 'Feels')) + ' <span class="atf-cond-feel' + _feelStyle + '>' + Math.round(_showFeelVal) + '°C</span>';
