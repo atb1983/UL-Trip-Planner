@@ -39,6 +39,8 @@
  *     lock()      a trip is deployed / started
  *     unlock()    a deployed trip is released, keeping the journal
  *     complete()  the trip is finished
+ *     abort(at)   the trip stopped early; records are kept, the finish is stamped
+ *     reopen()    an aborted/completed trip is active again (same records)
  *     clear()     there is no trip any more (delete, fresh trip, new plan)
  *
  * Each owns the flag AND the matching key, so the pair cannot be half-written.
@@ -75,6 +77,11 @@
 
 const LOCKED_KEY = 'is_mission_locked';
 const COMPLETED_KEY = 'is_mission_completed';
+// Abort is a COMPLETED trip with a reason-shaped stamp: a finished trip that
+// ended before its terminal checkpoint. Two keys rather than a second state
+// flag, so every existing completed reader stays correct.
+const ABORTED_KEY = 'is_mission_aborted';
+const ABORTED_AT_KEY = 'mission_aborted_at';
 
 // NOTE ON SCOPE. These two helpers used to be top-level bindings — `hasWindow`
 // (a `const`, colliding with the identical `const` in lastApiResult.mjs) and
@@ -147,10 +154,16 @@ export function createTripLifecycle(options) {
     }
   }
 
-  /** 'none' | 'locked' | 'completed' — the one question the pair was answering. */
+  /** Was this completion an early stop? */
+  function isAborted() {
+    return readFlags().completed && readKey(ABORTED_KEY) === 'true';
+  }
+
+  /** 'none' | 'locked' | 'completed' | 'aborted' — the one question the pair
+   *  was answering, with the early-finish case named. */
   function state() {
     const f = readFlags();
-    if (f.completed) return 'completed';
+    if (f.completed) return isAborted() ? 'aborted' : 'completed';
     if (f.locked) return 'locked';
     return 'none';
   }
@@ -211,12 +224,52 @@ export function createTripLifecycle(options) {
    * is over, and "over" is not "deployed".
    */
   function complete() {
+    // A real completion clears any earlier abort stamp: the same trip can be
+    // reopened and finished properly, and "aborted" must not outlive that.
+    writeKey(ABORTED_KEY, null);
+    writeKey(ABORTED_AT_KEY, null);
     writeKeysAndFlags(false, true);
+    return state();
+  }
+
+  /**
+   * The trip stopped where it is. Records are NOT touched — that is the
+   * caller's business — and the trip reads as completed (so every existing
+   * reader ends the deployment) with an abort stamp for the surfaces that need
+   * to say "finished early" instead of "done".
+   */
+  function abort(atMs) {
+    const previous = state();
+    writeFlags(false, true);
+    writeKey(LOCKED_KEY, null);
+    writeKey(COMPLETED_KEY, 'true');
+    writeKey(ABORTED_KEY, 'true');
+    const at = (typeof atMs === 'number' && isFinite(atMs)) ? atMs : Date.now();
+    writeKey(ABORTED_AT_KEY, String(at));
+    notify(previous);
+    return state();
+  }
+
+  /**
+   * The trip is active again with the records it already has. The one path
+   * back from an abort (and from undoing a return check-in, §3.13), so it is a
+   * transition rather than a client-side flag flip.
+   */
+  function reopen() {
+    const previous = state();
+    writeFlags(true, false);
+    writeKey(LOCKED_KEY, 'true');
+    writeKey(COMPLETED_KEY, null);
+    writeKey(ABORTED_KEY, null);
+    writeKey(ABORTED_AT_KEY, null);
+    notify(previous);
     return state();
   }
 
   /** There is no trip any more. */
   function clear() {
+    writeKey(ABORTED_KEY, null);
+    writeKey(ABORTED_AT_KEY, null);
     writeKeysAndFlags(false, false);
     return state();
   }
@@ -272,17 +325,17 @@ export function createTripLifecycle(options) {
   }
 
   return {
-    state, isLocked, isCompleted,
-    lock, unlock, complete, clear, forget, restoreFromStorage,
+    state, isLocked, isCompleted, isAborted,
+    lock, unlock, complete, abort, reopen, clear, forget, restoreFromStorage,
     subscribe,
-    _keys: { LOCKED_KEY, COMPLETED_KEY },
+    _keys: { LOCKED_KEY, COMPLETED_KEY, ABORTED_KEY, ABORTED_AT_KEY },
   };
 }
 
 /** The app-wide instance. Targets are resolved lazily, at call time. */
 export const tripLifecycle = createTripLifecycle();
 
-export const TRIP_LIFECYCLE_KEYS = { LOCKED_KEY, COMPLETED_KEY };
+export const TRIP_LIFECYCLE_KEYS = { LOCKED_KEY, COMPLETED_KEY, ABORTED_KEY, ABORTED_AT_KEY };
 
 // NOTE: deliberately NO `export default` — this module is inlined into a
 // CLASSIC <script>, where `export default x;` → `default x;` is not a statement

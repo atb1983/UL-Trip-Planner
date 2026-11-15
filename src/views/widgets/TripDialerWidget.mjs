@@ -2909,7 +2909,17 @@ function readTrailPace(draft) {
     if (wps.length < 2) return null;
     if (typeof window !== 'undefined' && window.PaceEngine &&
         typeof window.PaceEngine.checkInPace === 'function') {
-      var res = window.PaceEngine.checkInPace(readTrailCheckins(draft), {});
+      // The comparison base is the TRIP's activity, not the walker default:
+      // an 8% climb hike read permanently "behind" a 5 km/h plan, and a ride
+      // read absurdly "ahead" of it (audit §3.2). RouteUiHelpers owns the table.
+      var _baseKph = 0;
+      try {
+        if (window.RouteUiHelpers && typeof window.RouteUiHelpers.baseKphForActivity === 'function') {
+          _baseKph = Number(window.RouteUiHelpers.baseKphForActivity(draft && draft.activity, 0)) || 0;
+        }
+      } catch (_) { _baseKph = 0; }
+      var res = window.PaceEngine.checkInPace(
+        readTrailCheckins(draft), _baseKph > 0 ? { baseKph: _baseKph } : {});
       if (!res || !res.ok || typeof res.minutesAhead !== 'number') return null;
       // A DEFICIT LARGER THAN THE WHOLE TRIP IS NOT THIS TRIP'S DEFICIT. The
       // check-in bucket is route-scoped and keeps recent records, so an earlier

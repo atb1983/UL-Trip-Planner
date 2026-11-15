@@ -113,6 +113,70 @@
     return list.concat([rec]).slice(-MAX);
   }
 
+  // ── Corrections (audit 2026-11 §3.13) ─────────────────────────────────
+  //
+  // A record was append-only: a tap on the wrong stop moved the pointer, the
+  // percentage, the pace sample and the ETA everywhere, with no way back. These
+  // three operations are the store's own answer; callers save the new list
+  // through saveCheckins/saveBreaks, which announces the write so every reader
+  // re-reads instead of keeping a stale number.
+  //
+  // A selector with no fields matches NOTHING on purpose — "remove every
+  // check-in" is a nuclear action, not an edit.
+  function _matchesRecord(rec, sel) {
+    if (!rec || typeof rec !== 'object' || !sel || typeof sel !== 'object') return false;
+    var any = false;
+    if (sel.wpId != null) { any = true; if (String(rec.wpId) !== String(sel.wpId)) return false; }
+    if (sel.routeKey != null) { any = true; if (String(rec.routeKey) !== String(sel.routeKey)) return false; }
+    if (sel.timestamp != null) { any = true; if (Number(rec.timestamp) !== Number(sel.timestamp)) return false; }
+    return any;
+  }
+
+  /** Remove matching check-ins; returns a NEW array (idempotent). */
+  function removeCheckin(list, sel) {
+    if (!Array.isArray(list)) return [];
+    return list.filter(function (rec) { return !_matchesRecord(rec, sel); });
+  }
+
+  /**
+   * Correct a record's timestamp (and coordinates when both are valid). The
+   * record keeps its identity, so the chronology shows a corrected arrival
+   * rather than a gap. Invalid patches are refused, never half-applied.
+   */
+  function updateCheckin(list, sel, patch) {
+    if (!Array.isArray(list)) return [];
+    if (!patch || typeof patch !== 'object') return list;
+    var clean = {};
+    if (patch.timestamp != null) {
+      var t = Number(patch.timestamp);
+      if (!isFinite(t) || t <= 0) return list;
+      clean.timestamp = t;
+    }
+    var hasLat = typeof patch.lat === 'number' && isFinite(patch.lat);
+    var hasLon = typeof patch.lon === 'number' && isFinite(patch.lon);
+    if (hasLat && hasLon) { clean.lat = patch.lat; clean.lon = patch.lon; }
+    if (!Object.keys(clean).length) return list;
+    return list.map(function (rec) {
+      return _matchesRecord(rec, sel) ? Object.assign({}, rec, clean) : rec;
+    });
+  }
+
+  /** Remove matching breaks; an open break is matched by its startedAt. */
+  function removeBreak(list, sel) {
+    if (!Array.isArray(list)) return [];
+    if (!sel || typeof sel !== 'object') return list;
+    var any = false;
+    if (sel.startedAt != null) any = true;
+    if (sel.routeKey != null) any = true;
+    if (!any) return list;
+    return list.filter(function (rec) {
+      if (!rec || typeof rec !== 'object') return true;
+      if (sel.startedAt != null && Number(rec.startedAt) !== Number(sel.startedAt)) return true;
+      if (sel.routeKey != null && String(rec.routeKey) !== String(sel.routeKey)) return true;
+      return false;
+    });
+  }
+
   // ── Resupply stops ────────────────────────────────────────────────────
   //
   // The user's own resupply plan: which waypoints they can restock at. One
@@ -894,6 +958,9 @@
     loadCheckins: loadCheckins,
     saveCheckins: saveCheckins,
     recordCheckin: recordCheckin,
+    removeCheckin: removeCheckin,
+    updateCheckin: updateCheckin,
+    removeBreak: removeBreak,
     paceSummary: paceSummary,
     waypointId: waypointId,
     RETURN_WP_ID: RETURN_WP_ID,
