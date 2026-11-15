@@ -6704,7 +6704,14 @@ function _scanTripTemps(dayArr, draft) {
   }
 
   function _fcStripHtml(cls, pills, basisText) {
-    var leadHtml = String(pills[0]).replace('<div class="gp-fc-pill"', '<div class="gp-fc-pill gp-fc-pill--lead"');
+    var first = String(pills[0] || '');
+    var leadHtml = first;
+    if (first.indexOf('gp-fc-pill--lead') === -1) {
+      leadHtml = first.replace(/class="gp-fc-pill([^"]*)"/, 'class="gp-fc-pill gp-fc-pill--lead$1"');
+      if (leadHtml === first) {
+        leadHtml = first.replace('<div class="gp-fc-pill"', '<div class="gp-fc-pill gp-fc-pill--lead"');
+      }
+    }
     var rest = pills.slice(1);
     var more = rest.length;
     var toggle = '';
