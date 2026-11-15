@@ -3041,6 +3041,58 @@ function _ghostRow(name, entry) {
     return isFinite(n) ? n : null;
   }
 
+  // The seasonally-aware reading the WEATHER PIPELINE attached to a slot
+  // (WeatherService._attachEffectiveTemps → js/effective-temperature.mjs).
+  // null when the payload carried none, which is what keeps every fixture and
+  // every provider that cannot compute it on the raw-temperature behaviour.
+  function _slotEffectiveC(slot) {
+    if (!slot || typeof slot !== 'object') return null;
+    var v = Number(slot.effectiveC);
+    return isFinite(v) ? v : null;
+  }
+
+  // The gear band is sized for the WORST air the trip is expected to feel, so
+  // the effective reading WIDENS the raw band — never narrows it. A windy, damp
+  // dawn therefore adds the insulation the raw low alone would have missed,
+  // while a sunny afternoon cannot remove the cold-weather kit the raw low
+  // already justified. Slots without `effectiveC` contribute nothing, so this
+  // is a no-op for payloads that predate the engine.
+  function _dayEffectiveLowC(day) {
+    var raw = _dayLowC(day);
+    if (!day || typeof day !== 'object') return raw;
+    var slots = [day.cold, day.start, day.peak];
+    if (Array.isArray(day.hourly)) {
+      for (var hi = 0; hi < day.hourly.length; hi++) {
+        if (day.hourly[hi] && day.hourly[hi].slot) slots.push(day.hourly[hi].slot);
+      }
+    }
+    var eff = null;
+    for (var i = 0; i < slots.length; i++) {
+      var v = _slotEffectiveC(slots[i]);
+      if (v != null && (eff == null || v < eff)) eff = v;
+    }
+    if (eff == null) return raw;
+    return raw == null ? eff : Math.min(raw, eff);
+  }
+
+  function _dayEffectiveHighC(day) {
+    var raw = _dayHighC(day);
+    if (!day || typeof day !== 'object') return raw;
+    var slots = [day.peak, day.start, day.cold];
+    if (Array.isArray(day.hourly)) {
+      for (var hi = 0; hi < day.hourly.length; hi++) {
+        if (day.hourly[hi] && day.hourly[hi].slot) slots.push(day.hourly[hi].slot);
+      }
+    }
+    var eff = null;
+    for (var i = 0; i < slots.length; i++) {
+      var v = _slotEffectiveC(slots[i]);
+      if (v != null && (eff == null || v > eff)) eff = v;
+    }
+    if (eff == null) return raw;
+    return raw == null ? eff : Math.max(raw, eff);
+  }
+
   // Origin strings the weather bridge may have been keyed under. The AT
   // prime uses originName||origin; a trip label ("Waypoint 1") and its
   // place ("Madrid") are different cache keys — asking only draft.origin
@@ -3113,8 +3165,8 @@ function _scanTripTemps(dayArr, draft) {
     for (var di = 0; di < limit; di++) {
       var lead = _leadDaysForTripDay(draft, di);
       if (lead != null && lead > leadCap) continue;
-      var dl = _dayLowC(dayArr[di]);
-      var dh = _dayHighC(dayArr[di]);
+      var dl = _dayEffectiveLowC(dayArr[di]);
+      var dh = _dayEffectiveHighC(dayArr[di]);
       if (dl != null && (lo == null || dl < lo)) lo = dl;
       if (dh != null && (hi == null || dh > hi)) hi = dh;
     }

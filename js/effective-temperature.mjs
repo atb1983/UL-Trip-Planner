@@ -51,7 +51,7 @@
 
 'use strict';
 
-export const EFFECTIVE_TEMPERATURE_VERSION = '1.0.0';
+export const EFFECTIVE_TEMPERATURE_VERSION = '1.1.0';
 
 /** Wind exposure per terrain. A forest is sheltered, a ridge is not. */
 export const TERRAIN_WIND_FACTOR = {
@@ -153,7 +153,11 @@ export function effectiveTemperature(input, opts) {
   var uvi = _num(input.uvi);
   var precip = _num(input.precipMm);
   var next = _num(input.nextTempC);
-  var mean = _num(input.meanTempC);
+  var mean = _num(input.mean48hTempC != null ? input.mean48hTempC : input.meanTempC);
+  var mean14 = _num(input.mean14dTempC);
+  var dateMs = _num(input.dateMs);
+  var latDeg = _num(input.latDeg);
+  var lonDeg = _num(input.lonDeg);
   var elevation = _num(input.elevationM);
   var elevationRef = _num(input.elevationRefM);
   var terrainKey = String(input.terrain || opts.terrain || 'urban');
@@ -161,6 +165,8 @@ export function effectiveTemperature(input, opts) {
 
   var available = _zeroAvailable();
   var deltas = _zeroDeltas();
+  var solarSource = null;
+  var groundSource = null;
 
   // ── Wind: sustained + gust, terrain exposure, zero at calm ──────────────
   if (windKmh != null) {
@@ -176,20 +182,51 @@ export function effectiveTemperature(input, opts) {
     deltas.windC = (-_round1(_clamp(windPenalty, 0, 8))) || 0;
   }
 
-  // ── Solar: only from a STATED UV index, only in daylight ───────────────
-  if (uvi != null && uvi > 0 && !isNight) {
+  // ── Solar: daylight only; UVI when stated, solar elevation otherwise ──
+  // OpenWeather 2.5 states no UVI, but time + coordinates are enough to know
+  // whether the sun is up and how steeply it hits, which is the fact the spec
+  // wants. A missing UVI therefore no longer means "no sun modelled": it means
+  // the clear-sky irradiance is derived from elevation (Haurwitz) instead.
+  var clouds = cloud != null ? _clamp(cloud, 0, 100) : 0;
+  var sunElev = null;
+  if (dateMs != null && latDeg != null && lonDeg != null) {
+    sunElev = solarElevationDeg(dateMs, latDeg, lonDeg);
+  }
+  var daylight = !isNight && (sunElev == null || sunElev > 0);
+  if (daylight && uvi != null && uvi > 0) {
     available.solar = true;
-    var clouds = cloud != null ? _clamp(cloud, 0, 100) : 0;
+    solarSource = 'uvi';
     var clearSky = _clamp(uvi * 95, 0, 1000);
-    var transmitted = clearSky * (1 - 0.85 * (clouds / 100));
     // 0.006 °C per W/m² keeps full summer sun near +6 °C, not +8.
-    deltas.solarC = _round1(_clamp(0.006 * transmitted, 0, 6));
+    deltas.solarC = _round1(_clamp(0.006 * clearSky * (1 - 0.85 * (clouds / 100)), 0, 6));
+  } else if (daylight && uvi == null && sunElev != null) {
+    available.solar = true;
+    solarSource = 'elevation';
+    var sinE = Math.sin(sunElev * Math.PI / 180);
+    // Haurwitz clear-sky global horizontal irradiance (W/m²).
+    var clearW = sinE > 0 ? _clamp(1098 * sinE * Math.exp(-0.057 / Math.max(0.05, sinE)), 0, 1050) : 0;
+    deltas.solarC = _round1(_clamp(0.006 * clearW * (1 - 0.85 * (clouds / 100)), 0, 6));
   }
 
-  // ── Ground thermal memory: a stated mean, not an invented one ──────────
+  // ── Ground thermal memory: a stated 48-hour mean, not an invented one ──
+  // A 48-hour mean is the surface's recent memory; the caller may only have a
+  // day mean, which is a weaker but still stated proxy. Which one arrived is
+  // reported so a surface can label the reading honestly.
   if (mean != null) {
     available.ground = true;
+    groundSource = input.mean48hTempC != null ? '48h' : 'day';
     deltas.groundC = _round1(_clamp(0.15 * (mean - raw), -2.5, 2.5));
+  }
+
+  // ── Acclimatization: a cold-season comfort bias, not a thermodynamic term ──
+  // The spec's 14-day adaptation claim is real but acts on the PERSON, not the
+  // air: after two cold weeks the same 10 °C reads colder and layers come out
+  // earlier. Only the cold-season direction is claimed (no "summer makes 10 °C
+  // feel warmer"); it is bounded to 1.2 °C and reported separately.
+  if (mean14 != null) {
+    available.acclimation = true;
+    // `|| 0` folds the negative zero a warm-season mean would produce.
+    deltas.acclimationC = (-_round1(_clamp(0.1 * (12 - mean14), 0, 1.2))) || 0;
   }
 
   // ── Humidity: damp chill in the cold, humid heat in the warm ───────────
@@ -233,7 +270,8 @@ export function effectiveTemperature(input, opts) {
   }
 
   var total = raw + deltas.windC + deltas.solarC + deltas.groundC
-    + deltas.humidityC + deltas.trajectoryC + deltas.terrainC + deltas.wetC;
+    + deltas.humidityC + deltas.trajectoryC + deltas.terrainC + deltas.wetC
+    + deltas.acclimationC;
 
   // The correction must never pretend to know more than the air did: keep the
   // result inside a physically defensible envelope around the stated air temp
@@ -253,6 +291,8 @@ export function effectiveTemperature(input, opts) {
     feelC: feel == null ? null : _round1(feel),
     deltas: deltas,
     available: available,
+    solarSource: solarSource,
+    groundSource: groundSource,
     band: thermalBand(_round1(total)),
     requiredClo: requiredClo(_round1(total), input.met),
     cloEstimate: true,
@@ -262,7 +302,7 @@ export function effectiveTemperature(input, opts) {
 function _zeroDeltas() {
   return {
     windC: 0, solarC: 0, groundC: 0, humidityC: 0,
-    trajectoryC: 0, terrainC: 0, wetC: 0,
+    trajectoryC: 0, terrainC: 0, wetC: 0, acclimationC: 0,
   };
 }
 
@@ -270,12 +310,14 @@ function _zeroAvailable() {
   return {
     wind: false, solar: false, ground: false, humidity: false,
     trajectory: false, terrain: false, elevation: false, wet: false,
+    acclimation: false,
   };
 }
 
 /** The per-slot adapter the weather pipeline uses. Missing fields stay 0. */
 export function effectiveForSlot(slot, nextSlot, opts) {
   if (!slot || typeof slot !== 'object') return null;
+  opts = opts || {};
   var nextTemp = null;
   if (nextSlot && typeof nextSlot === 'object') {
     nextTemp = _num(nextSlot.temp);
@@ -294,11 +336,95 @@ export function effectiveForSlot(slot, nextSlot, opts) {
     meanTempC: slot.meanTempC,
     elevationM: slot.elevationM,
     elevationRefM: slot.elevationRefM,
-    terrain: slot.terrain || (opts && opts.terrain),
-    isNight: slot.isNight != null ? slot.isNight : (opts && opts.isNight),
-    met: slot.met != null ? slot.met : (opts && opts.met),
+    terrain: slot.terrain || opts.terrain,
+    isNight: slot.isNight != null ? slot.isNight : opts.isNight,
+    met: slot.met != null ? slot.met : opts.met,
     nextTempC: nextTemp,
+    mean48hTempC: slot.mean48hTempC != null ? slot.mean48hTempC : opts.mean48hTempC,
+    mean14dTempC: slot.mean14dTempC != null ? slot.mean14dTempC : opts.mean14dTempC,
+    dateMs: slot.dateMs != null ? slot.dateMs : opts.dateMs,
+    latDeg: slot.latDeg != null ? slot.latDeg : opts.latDeg,
+    lonDeg: slot.lonDeg != null ? slot.lonDeg : opts.lonDeg,
   }, opts);
+}
+
+/**
+ * Solar elevation in degrees (NOAA's simplified solar position). 0 = horizon,
+ * negative = below it. Coordinates are WGS84; the epoch is UTC so a device in
+ * another timezone cannot move the sun.
+ */
+export function solarElevationDeg(dateMs, latDeg, lonDeg) {
+  // `Number(null)` is 0, which would place every coordinate-less payload on
+  // the equator at Greenwich — the exact invention this returns null to avoid.
+  if (dateMs == null || latDeg == null || latDeg === '' || lonDeg == null || lonDeg === '') return null;
+  var ms = Number(dateMs);
+  var lat = Number(latDeg);
+  var lon = Number(lonDeg);
+  if (!isFinite(ms) || !isFinite(lat) || !isFinite(lon)) return null;
+  var d = new Date(ms);
+  var rad = Math.PI / 180;
+  var startOfYear = Date.UTC(d.getUTCFullYear(), 0, 1);
+  var dayOfYear = Math.floor((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - startOfYear) / 86400000) + 1;
+  var declination = 23.44 * rad * Math.sin(2 * Math.PI * (284 + dayOfYear) / 365);
+  var utcHours = d.getUTCHours() + (d.getUTCMinutes() / 60) + (d.getUTCSeconds() / 3600);
+  var solarHours = utcHours + (lon / 15);
+  var hourAngle = (solarHours - 12) * 15 * rad;
+  var sinElev = (Math.sin(lat * rad) * Math.sin(declination))
+    + (Math.cos(lat * rad) * Math.cos(declination) * Math.cos(hourAngle));
+  return _round1(Math.asin(_clamp(sinElev, -1, 1)) / rad);
+}
+
+/**
+ * A trip-level envelope over chronological slots: worst-case cold, peak warmth,
+ * the spread that decides how modular the layering must be, and the clo each
+ * phase really asks for (moving vs static camp).
+ *
+ * Spread thresholds are the spec's, kept because they describe a real packing
+ * decision: <5 °C one continuous setup, 5–11 °C two stages, >11 °C three.
+ * Sleep is deliberately absent: a sleeping bag is rated by its own comfort
+ * limit, not by worn clo, and pretending otherwise is what produces "3.0 clo"
+ * for every winter night.
+ */
+export function tripEnvelope(slots, opts) {
+  var list = Array.isArray(slots) ? slots : [];
+  var points = [];
+  for (var i = 0; i < list.length; i++) {
+    var s = list[i] || {};
+    var next = list[i + 1] || null;
+    var r = effectiveForSlot(s, next && next.temp != null ? { temp: next.temp } : null, opts || {});
+    if (!r || !r.ok || r.effectiveC == null) continue;
+    points.push({
+      dt: s.dt != null ? s.dt : null,
+      effectiveC: r.effectiveC,
+      phase: s.phase || (opts && opts.phase) || 'moving',
+    });
+  }
+  if (!points.length) {
+    return { ok: false, reason: 'no-usable-slots', slots: [], minC: null, maxC: null, spreadC: null, stages: 'unknown', requiredClo: {} };
+  }
+  var minC = Infinity;
+  var maxC = -Infinity;
+  var byPhase = { moving: [], camp: [] };
+  for (var p = 0; p < points.length; p++) {
+    if (points[p].effectiveC < minC) minC = points[p].effectiveC;
+    if (points[p].effectiveC > maxC) maxC = points[p].effectiveC;
+    if (byPhase[points[p].phase]) byPhase[points[p].phase].push(points[p].effectiveC);
+  }
+  var spread = _round1(maxC - minC);
+  return {
+    ok: true,
+    slots: points,
+    minC: _round1(minC),
+    maxC: _round1(maxC),
+    spreadC: spread,
+    stages: spread < 5 ? 'single' : (spread <= 11 ? 'two-stage' : 'three-stage'),
+    requiredClo: {
+      // The same worst-case air costs more insulation standing in camp (1.2
+      // MET) than moving (3 MET) — this is why the static puffy exists.
+      moving: requiredClo(minC, 3.0),
+      camp: requiredClo(minC, 1.2),
+    },
+  };
 }
 
 if (typeof window !== 'undefined') {

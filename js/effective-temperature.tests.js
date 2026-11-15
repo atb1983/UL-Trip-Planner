@@ -211,6 +211,83 @@ t('the slot adapter tolerates a missing slot', () => {
   assert.equal(effectiveForSlot(null), null);
 });
 
+// ── Solar elevation, ground history, acclimatization ───────────────────
+const { solarElevationDeg, tripEnvelope } = require('./effective-temperature.mjs');
+
+t('solar elevation is high at noon, negative at midnight, null without coords', () => {
+  const noon = Date.UTC(2026, 5, 21, 12, 0, 0);
+  const midnight = Date.UTC(2026, 5, 21, 0, 0, 0);
+  assert.ok(solarElevationDeg(noon, 0, 0) > 60, 'equator June noon is high');
+  assert.ok(solarElevationDeg(midnight, 0, 0) < 0, 'midnight sun is below the horizon');
+  assert.equal(solarElevationDeg(noon, null, 0), null);
+  assert.equal(solarElevationDeg(NaN, 0, 0), null);
+});
+
+t('solar gain is modelled from elevation when no UVI is stated', () => {
+  const noon = Date.UTC(2026, 6, 1, 12, 0, 0);
+  const r = effectiveTemperature({
+    tempC: 20, latDeg: 40, lonDeg: -3, dateMs: noon, cloudPct: 0, uvi: null,
+  });
+  assert.equal(r.available.solar, true);
+  assert.equal(r.solarSource, 'elevation');
+  assert.ok(r.deltas.solarC > 1, 'midday summer sun is a real gain');
+  const night = effectiveTemperature({
+    tempC: 20, latDeg: 40, lonDeg: -3, dateMs: Date.UTC(2026, 6, 1, 0, 5, 0), cloudPct: 0, uvi: null,
+  });
+  assert.equal(night.deltas.solarC, 0, 'no sun at night even without an isNight flag');
+  assert.equal(night.available.solar, false, 'and the term is reported unavailable');
+});
+
+t('a stated 48-hour mean wins over the day mean and says so', () => {
+  const r = effectiveTemperature({ ...BASE, mean48hTempC: 30, meanTempC: 10 });
+  assert.equal(r.groundSource, '48h');
+  assert.ok(r.deltas.groundC > 0, 'a warm 48h surface reads warm');
+  const dayOnly = effectiveTemperature({ ...BASE, meanTempC: 2 });
+  assert.equal(dayOnly.groundSource, 'day');
+  assert.ok(dayOnly.deltas.groundC < 0);
+});
+
+t('cold-season acclimatization biases colder; warm-season claims nothing', () => {
+  const winter = effectiveTemperature({ ...BASE, mean14dTempC: 2 });
+  const summer = effectiveTemperature({ ...BASE, mean14dTempC: 24 });
+  assert.equal(winter.available.acclimation, true);
+  assert.ok(winter.deltas.acclimationC < 0, 'after two cold weeks the same air reads colder');
+  assert.ok(winter.deltas.acclimationC >= -1.2, 'bounded');
+  assert.equal(summer.deltas.acclimationC, 0, 'no "summer feels warmer" claim');
+  assert.equal(effectiveTemperature({ ...BASE }).available.acclimation, false);
+});
+
+t('the envelope reports min, max, spread and the layering stage', () => {
+  const single = tripEnvelope([{ temp: 12, wind: 0, humidity: 50 }]);
+  assert.equal(single.ok, true);
+  assert.equal(single.minC, 12);
+  assert.equal(single.stages, 'single');
+  // The first slot is nudged toward the next reading (the trajectory term), so
+  // the stage is asserted, not a raw min that deliberately excludes it.
+  const two = tripEnvelope([{ temp: 10, wind: 0 }, { temp: 18, wind: 0 }]);
+  assert.equal(two.stages, 'two-stage');
+  assert.ok(two.spreadC >= 5 && two.spreadC <= 11, 'two-stage spread sits in 5–11');
+  const three = tripEnvelope([{ temp: 2, wind: 0 }, { temp: 24, wind: 0 }]);
+  assert.equal(three.stages, 'three-stage');
+  assert.ok(three.spreadC > 11, 'three-stage spread exceeds 11');
+});
+
+t('the envelope asks camp for more insulation than moving', () => {
+  const env = tripEnvelope([
+    { temp: 8, wind: 0, phase: 'moving' },
+    { temp: 8, wind: 0, phase: 'camp' },
+  ]);
+  assert.ok(env.requiredClo.camp > env.requiredClo.moving,
+    'standing in camp needs more clo than walking');
+});
+
+t('an empty envelope fails closed', () => {
+  const env = tripEnvelope([]);
+  assert.equal(env.ok, false);
+  assert.equal(env.reason, 'no-usable-slots');
+  assert.equal(env.minC, null);
+});
+
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length) {
   failures.forEach((f) => console.log('  - ' + f));

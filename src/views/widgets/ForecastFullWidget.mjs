@@ -148,6 +148,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fcf-hero-now-ico{font-size:15px;line-height:1;}'
     + '.fcf-hero-now-temp{font-family:var(--font-heading,Sora);font-weight:850;font-size:15px;line-height:1;font-variant-numeric:tabular-nums;}'
     + '.fcf-hero-now-feel{font:600 10px var(--font-mono,monospace);color:var(--text-secondary,#94a3b8);white-space:nowrap;}'
+    + '.fcf-hero-now-active{display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:999px;border:1px solid rgba(6,182,212,0.32);background:rgba(6,182,212,0.10);color:var(--accent,#22d3ee);font:700 9.5px var(--font-mono,monospace);white-space:nowrap;}'
+    + '.fcf-hero-now-deltas{display:inline-flex;align-items:center;gap:6px;font:650 9px var(--font-mono,monospace);color:var(--text-tertiary,#64748b);white-space:nowrap;}'
+    + '.fcf-hero-now-delta{display:inline-flex;align-items:center;gap:2px;}'
     + '.fcf-hero-now-cells{display:inline-flex;align-items:center;gap:12px;font:700 10px var(--font-mono,monospace);color:var(--text-secondary,#94a3b8);margin-left:auto;}'
     + '.fcf-hero-now-cell{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;}'
     + '.fcf-hero-now-cell .fcf-hero-now-ico,.fcf-hero-now-cell .ul-ico-svg,.fcf-hero-now-cell svg{display:inline-flex;width:1em;height:1em;flex:0 0 auto;}'
@@ -816,11 +819,46 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // The NOW reading's own amount, then the day's peak: the live block and
     // the day are different statements, so the live one wins when it exists.
     var nowMm = precipMmText(typeof cur.precipMm === 'number' ? cur.precipMm : stats.precipMm);
+    // The seasonally-aware reading: air corrected for sun, wind, ground
+    // memory, trend, terrain, wetness and acclimatization (one engine,
+    // js/effective-temperature.mjs). It is stated NEXT TO the provider's
+    // apparent temperature, never in place of it — the two answer different
+    // questions and a user comparing them is the point.
+    var active = _slotNum(cur.effectiveC);
+    var activeMeta = cur.effectiveMeta && cur.effectiveMeta.deltas ? cur.effectiveMeta.deltas : null;
+    var activeTitle = _t('widget.forecastFull.activeTitle',
+      'Seasonally adjusted feel — accounts for sun, wind, ground, trend, terrain and humidity');
+    var deltaBits = '';
+    if (activeMeta) {
+      var deltaDefs = [
+        ['windC', 'widget.forecastFull.deltaWind', 'wind'],
+        ['solarC', 'widget.forecastFull.deltaSun', 'sun'],
+        ['groundC', 'widget.forecastFull.deltaGround', 'ground'],
+        ['humidityC', 'widget.forecastFull.deltaHumidity', 'humidity'],
+        ['trajectoryC', 'widget.forecastFull.deltaTrend', 'trend'],
+        ['terrainC', 'widget.forecastFull.deltaTerrain', 'terrain'],
+        ['wetC', 'widget.forecastFull.deltaWet', 'wet'],
+        ['acclimationC', 'widget.forecastFull.deltaSeason', 'season'],
+      ];
+      var bits = [];
+      for (var di = 0; di < deltaDefs.length; di++) {
+        var dv = Number(activeMeta[deltaDefs[di][0]]);
+        if (!isFinite(dv) || Math.round(dv * 10) === 0) continue;
+        var sign = dv > 0 ? '+' : '−';
+        bits.push('<span class="fcf-hero-now-delta">' + _esc(_t(deltaDefs[di][1], deltaDefs[di][2]))
+          + ' ' + sign + _esc(String(Math.abs(Math.round(dv * 10) / 10))) + '°</span>');
+      }
+      deltaBits = bits.length ? '<span class="fcf-hero-now-deltas" title="' + _esc(activeTitle) + '">'
+        + bits.join('') + '</span>' : '';
+    }
     var main = '<span class="fcf-hero-now-live" aria-hidden="true"></span>' +
       '<span class="fcf-hero-now-tag">' + _esc(_t('widget.forecastFull.nowLabel', 'Now')) + '</span>' +
       (cond ? '<span class="fcf-hero-now-ico" aria-hidden="true">' + _condEmoji(cond) + '</span>' : '') +
       (temp != null ? '<span class="fcf-hero-now-temp fcf-grade-' + _tempGrade(temp) + '">' + _esc(Math.round(temp) + '°') + '</span>' : '') +
-      (feel != null ? '<span class="fcf-hero-now-feel fcf-grade-' + _tempGrade(feel) + '">' + _esc(_t('widget.forecastFull.feels', 'Feels')) + ' ' + _esc(Math.round(feel) + '°') + '</span>' : '');
+      (feel != null ? '<span class="fcf-hero-now-feel fcf-grade-' + _tempGrade(feel) + '">' + _esc(_t('widget.forecastFull.feels', 'Feels')) + ' ' + _esc(Math.round(feel) + '°') + '</span>' : '') +
+      (active != null ? '<span class="fcf-hero-now-active" title="' + _esc(activeTitle) + '">'
+        + _esc(_t('widget.forecastFull.active', 'Active')) + ' ' + _esc(Math.round(active) + '°') + '</span>' : '')
+      + deltaBits;
     var _ffIco = function (name, fallbackSvg) {
       try { var ic = (typeof window !== 'undefined' && window.UL_ICONS) || {}; if (name && ic[name]) return ic[name]; } catch (_) {}
       return fallbackSvg || '';
