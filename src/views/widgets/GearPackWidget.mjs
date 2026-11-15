@@ -10274,10 +10274,10 @@ function _gpRunPackAll(names, opts) {
       '.gp-chevron { font-size:8px; color:var(--text-tertiary,#64748b); transition:transform 0.2s ease; display:inline-block; } ' +
       '.gp-chevron.gp-chev-open { transform:rotate(90deg); } ' +
       '.gp-group.gp-collapsed .gp-chevron { transform:rotate(0deg); } ' +
-      '.gp-group-body { padding:4px 0; } ' +
-      '.gp-sub-sec { padding:4px 8px 2px; } ' +
-      '.gp-sub-sec + .gp-sub-sec { border-top:1px dashed rgba(255,255,255,0.05); margin-top:4px; } ' +
-      '.gp-sub-empty-row { display:flex; flex-wrap:wrap; align-items:center; gap:5px; padding:5px 10px 7px; } ' +
+      '.gp-group-body { padding:2px 0; } ' +
+      '.gp-sub-sec { padding:2px 6px 1px; } ' +
+      '.gp-sub-sec + .gp-sub-sec { border-top:1px dashed rgba(255,255,255,0.05); margin-top:2px; } ' +
+      '.gp-sub-empty-row { display:flex; flex-wrap:wrap; align-items:center; gap:5px; padding:4px 8px 5px; } ' +
       // Quiet "add" affordance (user request: grey it down): these chips are a
       // SUGGESTION for an empty sub-group, not an action competing with the
       // green gear rows above them, so they take neutral border/surface/text
@@ -10285,18 +10285,18 @@ function _gpRunPackAll(names, opts) {
       '.gp-sub-chip { font-size:9.5px; font-weight:750; letter-spacing:0.3px; padding:3px 10px; border-radius:99px; border:1px dashed rgba(148,163,184,0.32); background:rgba(148,163,184,0.06); color:var(--text-tertiary,#64748b); cursor:pointer; font-family:inherit; width:auto; margin:0; white-space:nowrap; transition:all 0.15s ease; } ' +
       '.gp-sub-chip:hover { background:rgba(148,163,184,0.16); border-style:solid; border-color:rgba(148,163,184,0.50); color:var(--text-secondary,#94a3b8); transform:translateY(-1px); } ' +
       '.gp-group.gp-collapsed .gp-group-body { display:none; } ' +
-      '.gp-item { display:flex; align-items:center; gap:9px; padding:8px 12px; min-height:40px; margin:2px 4px; border-radius:10px; border:1px solid transparent; cursor:pointer; transition:background 0.15s ease,border-color 0.15s ease,color 0.15s ease; position:relative; } ' +
+      '.gp-item { display:flex; align-items:center; gap:8px; padding:5px 10px; min-height:36px; margin:1px 4px; border-radius:8px; border:1px solid transparent; cursor:pointer; transition:background 0.15s ease,border-color 0.15s ease,color 0.15s ease; position:relative; } ' +
       // The card's lower edge is not a row's edge: without this the last row sat
       // 2px off the rounded border while the header padded 10px at the top — the
       // card looked short at the bottom. 6px + the row's own 2px = 8px, between
       // the header's 10 and the 12 between cards, so the whole column reads as
       // one scale instead of three.
-      '.gp-item:last-child { margin-bottom:6px; } ' +
+      '.gp-item:last-child { margin-bottom:4px; } ' +
       '.gp-item:hover { background:rgba(6,182,212,0.06); border-color:rgba(6,182,212,0.18); } ' +
       '.gp-item:active { background:rgba(6,182,212,0.08); } ' +
-      '.gp-layer-strip { width:3.5px; height:28px; border-radius:99px; flex-shrink:0; opacity:0.75; align-self:center; background:var(--gp-layer-color, currentColor); } ' +
-      '.gp-thumb { width:32px; height:32px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:15px; flex-shrink:0; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); overflow:hidden; box-shadow:inset 0 1px 0 rgba(255,255,255,0.08); } ' +
-      '.gp-thumb img { display:block; width:100%; height:100%; object-fit:cover; border-radius:8px; } ' +
+      '.gp-layer-strip { width:3px; height:22px; border-radius:99px; flex-shrink:0; opacity:0.75; align-self:center; background:var(--gp-layer-color, currentColor); } ' +
+      '.gp-thumb { width:28px; height:28px; border-radius:7px; display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); overflow:hidden; box-shadow:inset 0 1px 0 rgba(255,255,255,0.08); } ' +
+      '.gp-thumb img { display:block; width:100%; height:100%; object-fit:cover; border-radius:7px; } ' +
       // The edge here is the control's ONLY affordance when it is unchecked
       // (no label, no fill) — so WCAG 1.4.11 applies to it directly. At
       // 0.16 it measured 1.61:1 against the row; 0.42 clears 3:1 while still
@@ -10322,8 +10322,8 @@ function _gpRunPackAll(names, opts) {
       '.gp-item.gp-checked { background:rgba(148,163,184,0.06); border-color:rgba(148,163,184,0.12); } ' +
       '.gp-item.gp-checked .gp-name, .gp-item.gp-checked .gp-sub { color:var(--text-tertiary,#64748b); } ' +
       '.gp-item.gp-checked .gp-thumb { filter:grayscale(0.85); opacity:0.6; } ' +
-      '.gp-item.gp-checked::after { content:\'\'; position:absolute; left:40px; right:44px; top:50%; height:1.5px; background:rgba(148,163,184,0.5); border-radius:99px; pointer-events:none; } ' +
-      '.gp-sub { font-size:8.5px; font-weight:700; letter-spacing:0.4px; text-transform:uppercase; color:var(--text-tertiary); } ' +
+      '.gp-item.gp-checked::after { content:\'\'; position:absolute; left:36px; right:40px; top:50%; height:1.5px; background:rgba(148,163,184,0.5); border-radius:99px; pointer-events:none; } ' +
+      '.gp-sub { font-size:8px; font-weight:700; letter-spacing:0.35px; text-transform:uppercase; color:var(--text-tertiary); } ' +
       // ONE rule tints the row caption from the row's own layer colour,
       // replacing thirteen hand-written `.gp-ls-<layer>` rules. Those had
       // drifted from GearPackCore's LAYERS (31 classes, counted): only 11 of
