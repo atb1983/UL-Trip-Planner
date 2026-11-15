@@ -142,7 +142,7 @@ globalThis.WHERE_TEMPLATE = `
       <!-- Pills chain — hidden while a route is loaded (the chip carries it) -->
       <div class="td-route-chain" id="td-route-chain">
 
-      <div class="td-route-pills-row">
+      <div class="td-route-head">
         <div class="td-location-pill" id="td-pill-origin" data-field="origin" tabindex="0" role="button" aria-label="Set origin location" data-i18n-aria-label="designer.where.originPillAria">
           <span class="td-pill-ico" aria-hidden="true">📍</span>
           <span class="td-pill-text" id="td-pill-origin-text" data-i18n="designer.where.origin.empty">Set start point</span>
@@ -162,22 +162,46 @@ globalThis.WHERE_TEMPLATE = `
                pill itself stays the keyboard control). -->
           <button type="button" class="td-pill-clear" id="td-pill-origin-clear" aria-hidden="true" tabindex="-1" aria-label="Clear start point" title="Clear start point" data-i18n-aria-label="designer.where.clearStartAria" data-i18n-title="designer.where.clearStartAria">✕</button>
         </div>
-        <!-- The DISTANCE rides the connector it measures (user request
-             2026-11-10: "integrate the distance better with the ui ux"). It
-             used to be a full-width strip below Add stop — a third row stating
-             the gap between two pills it did not sit next to. Between the
-             pills it answers the question the row already asks (how far is
-             the start from the end) and the section loses a row. With extra
-             stops this stays the TOTAL; each leg is stated in the title and
-             the screen-reader line rather than in a second visual row. -->
-        <div class="td-route-conn">
-          <span class="td-route-arrow" aria-hidden="true"><svg class="ul-ico-svg td-route-arrow-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg></span>
-          <span class="td-route-dist" id="td-route-dist" hidden>
-            <span class="td-route-dist-total" data-bind="td-route-dist-total"></span>
-            <span class="td-route-dist-est" id="td-route-dist-est" data-i18n="designer.where.distEstimated" hidden>Estimated (straight line)</span>
-            <span class="td-route-dist-legs td-sr-only" data-bind="td-route-dist-legs"></span>
-          </span>
+        <!-- Trip shape: one-way vs round trip (return to start). It rides the
+             START row, at the right of the point the trip starts from: the shape
+             describes the whole trip, not the end point, and the end point is now
+             the chain's LAST step (below the stops). Hidden until there is an end
+             point to return from — tdSyncRouteShapeUi owns that. -->
+        <div class="td-route-shape" id="td-route-shape" role="radiogroup" aria-label="Trip shape" data-i18n-aria-label="designer.where.tripShapeAria">
+          <button type="button" class="td-route-shape-opt is-active" id="td-route-shape-oneway" data-shape="oneway" role="radio" aria-checked="true">
+            <span aria-hidden="true">→</span> <span data-i18n="designer.where.shape.oneWay">One way</span>
+          </button>
+          <button type="button" class="td-route-shape-opt" id="td-route-shape-roundtrip" data-shape="roundtrip" role="radio" aria-checked="false">
+            <span aria-hidden="true">↺</span> <span data-i18n="designer.where.shape.roundTrip">Round trip</span>
+          </button>
+          <span class="td-route-shape-hint" id="td-route-shape-hint" data-i18n="designer.where.shape.hint" hidden>Returns to start</span>
         </div>
+      </div>
+      <!-- The route, top-down = travel order. A route is a sequence, and the
+           end point is the sequence's LAST stop — it used to sit beside the
+           start, above the stops that come before it, which read as "start,
+           end, then some places after the end" (user request 2026-11: "the
+           last stop would be the destination"). Stops are added here, between
+           the start and the end, and can be reordered — tdMoveExtraStop.
+
+           The trigger opens the Set-stop location picker; the stop pill only
+           materializes once a valid location is confirmed (tdSetField creates
+           it on apply). -->
+      <div class="td-extra-dests" id="td-extra-dests"></div>
+      <button type="button" class="td-add-stop-btn" id="td-add-stop" data-i18n-aria-label="designer.where.addStop">
+        <span class="td-add-stop-ico" aria-hidden="true">＋</span>
+        <span data-i18n="designer.where.addStop">Add stop</span>
+      </button>
+      <!-- Stop-cap hint (v13): discoverable BEFORE the limit is hit. Hidden
+           until the route reaches the soft cap, then it names the rule (and
+           at the ceiling the reason the button is disabled). role="status" so
+           a screen reader hears the change without a focus move. Filled by
+           tdRefreshAddStopCap — never by static copy, so the count and the
+           message can't disagree. -->
+      <div class="td-stop-cap-hint" id="td-stop-cap-hint" role="status" hidden></div>
+      <!-- The chain's last step: the END point, where every stop above it
+           leads. -->
+      <div class="td-route-end" id="td-route-end">
         <div class="td-location-pill" id="td-pill-dest" data-field="destination" tabindex="0" role="button" aria-label="Set end point" data-i18n-aria-label="designer.where.destPillAria">
           <span class="td-pill-ico" aria-hidden="true">🏁</span>
           <span class="td-pill-text" id="td-pill-dest-text" data-i18n="designer.where.dest.empty">Add end point</span>
@@ -197,36 +221,20 @@ globalThis.WHERE_TEMPLATE = `
           <button type="button" class="td-pill-clear" id="td-pill-dest-clear" aria-hidden="true" tabindex="-1" aria-label="Clear end point" title="Clear end point" data-i18n-aria-label="designer.where.clearEndAria" data-i18n-title="designer.where.clearEndAria">✕</button>
         </div>
       </div>
-      <!-- Trip shape: one-way vs round trip (return to start). Kept compact so the
-           route builder stays simple; destination acts as the turnaround point
-           when round trip is enabled. -->
-      <div class="td-route-shape" id="td-route-shape" role="radiogroup" aria-label="Trip shape" data-i18n-aria-label="designer.where.tripShapeAria">
-        <button type="button" class="td-route-shape-opt is-active" id="td-route-shape-oneway" data-shape="oneway" role="radio" aria-checked="true">
-          <span aria-hidden="true">→</span> <span data-i18n="designer.where.shape.oneWay">One way</span>
-        </button>
-        <button type="button" class="td-route-shape-opt" id="td-route-shape-roundtrip" data-shape="roundtrip" role="radio" aria-checked="false">
-          <span aria-hidden="true">↺</span> <span data-i18n="designer.where.shape.roundTrip">Round trip</span>
-        </button>
-        <span class="td-route-shape-hint" id="td-route-shape-hint" data-i18n="designer.where.shape.hint" hidden>Returns to start</span>
+      <!-- The route's measured length closes the chain (user request: "we
+           still need the td-route-conn somewhere"). It states the TOTAL for
+           every leg above it, so it sits under the last of those legs rather
+           than between two pills that are no longer adjacent; the per-leg
+           breakdown is the title and the screen-reader line, never a second
+           visible row. Written by tdRefreshRouteDistance. -->
+      <div class="td-route-conn">
+        <span class="td-route-arrow" aria-hidden="true"><svg class="ul-ico-svg td-route-arrow-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg></span>
+        <span class="td-route-dist" id="td-route-dist" hidden>
+          <span class="td-route-dist-total" data-bind="td-route-dist-total"></span>
+          <span class="td-route-dist-est" id="td-route-dist-est" data-i18n="designer.where.distEstimated" hidden>Estimated (straight line)</span>
+          <span class="td-route-dist-legs td-sr-only" data-bind="td-route-dist-legs"></span>
+        </span>
       </div>
-      <!-- Extra stops + the Add stop trigger. The trigger opens the
-           Set-stop location picker; the stop pill only materializes once a
-           valid location is confirmed (tdSetField creates it on apply).
-           The container holds the dynamically-added stop pills; the button
-           sits below the route row so the section reads as a route
-           builder, not a two-field form. -->
-      <div class="td-extra-dests" id="td-extra-dests"></div>
-      <button type="button" class="td-add-stop-btn" id="td-add-stop" data-i18n-aria-label="designer.where.addStop">
-        <span class="td-add-stop-ico" aria-hidden="true">＋</span>
-        <span data-i18n="designer.where.addStop">Add stop</span>
-      </button>
-      <!-- Stop-cap hint (v13): discoverable BEFORE the limit is hit. Hidden
-           until the route reaches the soft cap, then it names the rule (and
-           at the ceiling the reason the button is disabled). role="status" so
-           a screen reader hears the change without a focus move. Filled by
-           tdRefreshAddStopCap — never by static copy, so the count and the
-           message can't disagree. -->
-      <div class="td-stop-cap-hint" id="td-stop-cap-hint" role="status" hidden></div>
 
       <!-- Route actions MOVED INTO #td-route-bar (user request: "integrate it
            with #td-route-bar") — they are the bar's second half now, so this

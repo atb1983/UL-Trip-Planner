@@ -877,10 +877,24 @@ globalThis.tdAddExtraDestination = function tdAddExtraDestination(canvasEl) {
   // readable at a glance. {n} is substituted per pill + kept in sync by
   // tdRenumberExtraDestinations when a stop is removed.
   var wpLabel = tdResolveBadgeText('designer.where.waypoint', 'Waypoint {n}').replace('{n}', String(idx));
+  // Reorder affordances (user request 2026-11): the stops are the part of the
+  // route the user sequences, so the sequence is editable in place. Plain ↑/↓
+  // per stop — the route is a list, and a list needs no drag affordance to be
+  // usable by keyboard, touch or a screen reader.
+  var moveUpLabel = tdResolveBadgeText('designer.where.stop.moveUp', 'Move stop up');
+  var moveDownLabel = tdResolveBadgeText('designer.where.stop.moveDown', 'Move stop down');
+  // These two labels land in ATTRIBUTES, so they are escaped at the boundary
+  // (a translated string is untrusted input like any other).
+  var escAttr = (typeof tdEscapeHtml === 'function') ? tdEscapeHtml : function (s) { return String(s == null ? '' : s); };
+  var moveSvg = function (d) {
+    return '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + d + '"></path></svg>';
+  };
   pill.innerHTML =
     '<span class="td-pill-ico" aria-hidden="true">⚑</span>' +
     '<span class="td-pill-wp">' + wpLabel + '</span>' +
     '<span class="td-pill-text">' + stopLabel + '</span>' +
+    '<button type="button" class="td-pill-move td-pill-move--up" aria-label="' + escAttr(moveUpLabel) + '" title="' + escAttr(moveUpLabel) + '" data-move="up">' + moveSvg('m6 15 6-6 6 6') + '</button>' +
+    '<button type="button" class="td-pill-move td-pill-move--down" aria-label="' + escAttr(moveDownLabel) + '" title="' + escAttr(moveDownLabel) + '" data-move="down">' + moveSvg('m6 9 6 6 6-6') + '</button>' +
     '<button type="button" class="td-pill-remove" aria-label="' + removeStopLabel + '" data-remove="' + destId + '">✕</button>' +
     '<span class="td-pill-arrow" aria-hidden="true">▸</span>' +
     '<input type="hidden" id="' + destId + '" />';
@@ -915,6 +929,22 @@ globalThis.tdAddExtraDestination = function tdAddExtraDestination(canvasEl) {
       // destination).
       if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
     });
+  }
+
+  // Reorder wiring: ONE handler per pill, reading the button's data-move so a
+  // renumbered pill keeps working (the buttons are never rebuilt by
+  // tdRenumberExtraDestinations — they move with their pill).
+  var moveBtns = (pill && typeof pill.querySelectorAll === 'function') ? pill.querySelectorAll('.td-pill-move') : null;
+  if (moveBtns && moveBtns.length) {
+    for (var mb = 0; mb < moveBtns.length; mb++) {
+      (function (btn) {
+        btn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          var dir = (btn.getAttribute && btn.getAttribute('data-move') === 'up') ? -1 : 1;
+          if (typeof tdMoveExtraStop === 'function') tdMoveExtraStop(canvasEl, pill, dir);
+        });
+      })(moveBtns[mb]);
+    }
   }
 
   // Track extra destinations in state.
@@ -971,6 +1001,7 @@ globalThis.tdRenumberExtraDestinations = function tdRenumberExtraDestinations(ca
       snapshot[fromSlot] = {
         lat: state['destination-' + fromSlot + 'Lat'],
         lon: state['destination-' + fromSlot + 'Lon'],
+        name: state['destination-' + fromSlot + 'Name'],
       };
       if (fromSlot > maxSlot) maxSlot = fromSlot;
       if (coordMoves[mi].to > maxSlot) maxSlot = coordMoves[mi].to;
@@ -990,6 +1021,12 @@ globalThis.tdRenumberExtraDestinations = function tdRenumberExtraDestinations(ca
         delete state['destination-' + slot + 'Lat'];
         delete state['destination-' + slot + 'Lon'];
       }
+      // The display NAME is slot-keyed too (tdRenderLocationPills reads
+      // destination-<n>Name), so it travels with the coords. Left behind, a
+      // reordered stop would keep the label of the place it no longer is and
+      // one stop's name would sit on another stop's position.
+      if (source && source.name) state['destination-' + slot + 'Name'] = source.name;
+      else delete state['destination-' + slot + 'Name'];
     }
     state.destinations = newDests;
   }
@@ -998,6 +1035,63 @@ globalThis.tdRenumberExtraDestinations = function tdRenumberExtraDestinations(ca
   // stop list (user request: straight-line distance per leg + total).
   if (typeof tdRenderLocationPills === 'function') {
     try { tdRenderLocationPills(canvasEl, state); } catch (_) { /* best-effort */ }
+  }
+  // The ends of the list have no move in one direction — hide those buttons
+  // rather than leave dead controls beside the stops that DO move.
+  if (typeof tdSyncStopMoveButtons === 'function') {
+    try { tdSyncStopMoveButtons(canvasEl); } catch (_) { /* best-effort */ }
+  }
+};;
+
+/* Move a stop one place up (-1) or down (+1) its route.
+ *
+ * The route is an ORDER, and the stops are the only part of it the user
+ * sequences — so the order is editable where it is read. The move is a swap
+ * with the neighbouring stop: nothing else changes place.
+ *
+ * Slot-keyed data follows the pill rather than the position it left: the
+ * hidden input rides the node, and tdRenumberExtraDestinations rebuilds the
+ * slot-keyed names + coords from the new DOM order (that is the ONE rule
+ * shared with removal, so a swap and a delete can never disagree about which
+ * coordinates belong to which stop). */
+globalThis.tdMoveExtraStop = function tdMoveExtraStop(canvasEl, pill, dir) {
+  if (!canvasEl || !pill || typeof canvasEl.querySelector !== 'function') return;
+  if (dir !== -1 && dir !== 1) return;
+  var container = canvasEl.querySelector('#td-extra-dests');
+  if (!container || typeof container.insertBefore !== 'function') return;
+  var pills = (typeof container.querySelectorAll === 'function')
+    ? container.querySelectorAll('.td-location-pill-extra') : null;
+  if (!pills || !pills.length) return;
+  var idx = -1;
+  for (var i = 0; i < pills.length; i++) {
+    if (pills[i] === pill) { idx = i; break; }
+  }
+  if (idx < 0) return;
+  var target = idx + dir;
+  if (target < 0 || target >= pills.length) return;
+  // Up: insert before the stop above. Down: insert before the stop two slots
+  // down (i.e. after the one below), which swaps the pair.
+  var ref = dir < 0 ? pills[target] : (pills[target].nextElementSibling || null);
+  container.insertBefore(pill, ref);
+  // An inline route was derived from the old sequence, so it goes with it —
+  // otherwise the map card goes on drawing the order the user just corrected.
+  // Library routes (an id) are never touched, same as removal.
+  if (typeof tdInvalidateInlineRoute === 'function') tdInvalidateInlineRoute(canvasEl);
+  if (typeof tdRenumberExtraDestinations === 'function') tdRenumberExtraDestinations(canvasEl);
+  if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
+};;
+
+/* Hide the move that cannot happen: up on the first stop, down on the last. */
+globalThis.tdSyncStopMoveButtons = function tdSyncStopMoveButtons(canvasEl) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var container = canvasEl.querySelector('#td-extra-dests');
+  if (!container || typeof container.querySelectorAll !== 'function') return;
+  var pills = container.querySelectorAll('.td-location-pill-extra');
+  for (var i = 0; i < pills.length; i++) {
+    var up = (typeof pills[i].querySelector === 'function') ? pills[i].querySelector('.td-pill-move--up') : null;
+    var down = (typeof pills[i].querySelector === 'function') ? pills[i].querySelector('.td-pill-move--down') : null;
+    if (up) up.hidden = i === 0;
+    if (down) down.hidden = i === pills.length - 1;
   }
 };;
 
@@ -1087,6 +1181,7 @@ globalThis.tdClearExtraStops = function tdClearExtraStops(canvasEl) {
   }
   _tdStopSoftCapNoticed = false;
   if (typeof tdRefreshAddStopCap === 'function') tdRefreshAddStopCap(canvasEl);
+  if (typeof tdSyncStopMoveButtons === 'function') tdSyncStopMoveButtons(canvasEl);
 };
 
 // Reflect the cap on the Add-stop button + its own cap hint. Runs on wire,
