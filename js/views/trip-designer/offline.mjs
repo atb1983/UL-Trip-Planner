@@ -183,6 +183,26 @@ function _tripLocations(state) {
       push(_locParams(state, 'destination-' + (i + 1)));
     }
   }
+  // A trip built from a ROUTE names its ends but may hold no coordinate fields
+  // of its own — the points live on the route (inline or saved). The card
+  // measured "no location" and cached no forecasts for a route the map was
+  // already drawing (user report 2026-11). Read the SAME chain resolver the
+  // area uses; only when the named fields produced nothing, so a normal trip's
+  // target count cannot change.
+  if (!locations.length) {
+    try {
+      var RU = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+      if (RU && typeof RU.resolveActiveRoute === 'function') {
+        var active = RU.resolveActiveRoute(state, { coordsOnly: true });
+        var wps = (active && Array.isArray(active.waypoints)) ? active.waypoints : [];
+        for (var w = 0; w < wps.length; w++) {
+          var wp = wps[w];
+          if (!wp) continue;
+          push({ lat: wp.lat, lon: wp.lon, name: String(wp.name || '').trim() });
+        }
+      }
+    } catch (_) { /* no route resolver — the named fields are all we know */ }
+  }
   return locations;
 }
 
