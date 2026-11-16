@@ -326,12 +326,12 @@ async function runTests() {
     // in <span class="w-meta"> — and the global .w-meta rule paints that
     // wrapper cyan. Regression: it must go through opts.metaHtml so the gold
     // .plugin-demo-badge renders raw, unwrapped.
-    t.assert(/BaseWidget\.header\('💧', 'Hydration & Nutrition', null, \{/.test(mjsSrc),
+    t.assert(/BaseWidget\.header\(_ico\('svgDroplet'\), 'Hydration & Nutrition', null, \{/.test(mjsSrc),
       'header passes null positional meta (no w-meta wrapper)');
     t.assert(/metaHtml: metaHtml/.test(mjsSrc),
       'demo badge is delivered via opts.metaHtml (renders raw, no blue pill)');
-    t.assert(!/header\('💧', 'Hydration & Nutrition', metaHtml,/.test(mjsSrc),
-      'badge is no longer passed as the wrapped positional meta arg');
+    t.assert(!/header\('💧'/.test(mjsSrc),
+      'the title mark is a stroke droplet, not an emoji glyph');
     // AT mini-blank regression: the AT step layout stamps the slot with
     // data-widget-state="mini" BEFORE the widget mounts; setWidgetState then
     // short-circuits on the re-run (state unchanged) so the inner .widget
@@ -366,6 +366,14 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('hydration-tracker-widget') !== -1, 'renders tracker widget');
     t.assert(slot._innerHTML.indexOf('Hydration & Nutrition') !== -1, 'renders title');
     t.assert(slot._innerHTML.indexOf('ht-visual') !== -1, 'renders visual summary');
+    t.assert(/class="w-emoji"[^>]*><svg/.test(slot._innerHTML),
+      'the title mark is a stroke SVG');
+    t.assert(!/[💧🍎🍱🧂🚶🎒📊📋⚠]/.test(slot._innerHTML),
+      'the card uses stroke icons, not emoji glyphs');
+    t.assert(slot._innerHTML.indexOf('% of a 4,000 kcal day') !== -1,
+      'the fuel bar names the reference it fills against');
+    t.assert(/class="ht-orb-label">per day/.test(slot._innerHTML),
+      'the orb states whether it is a daily plan or a trip carry');
     t.assert(slot._innerHTML.indexOf('ht-water-fill') !== -1, 'renders animated water fill');
     t.assert(slot._innerHTML.indexOf('ht-fuel-fill') !== -1, 'renders animated fuel fill');
     t.assert(slot._innerHTML.indexOf('role="img"') !== -1, 'visual summary has an accessible name');
@@ -404,7 +412,7 @@ async function runTests() {
     // User request ("mini mode needs improvements"): the widget's promise is
     // water + electrolytes + calories — the tabs were computed but never
     // rendered. The collapsed card now carries them too.
-    t.assert(/🧂 10 tabs/.test(mini), 'mini sub line shows the electrolyte tab count (🧂 10 tabs)');
+    t.assert(/· 10 tabs/.test(mini), 'mini sub line shows the electrolyte tab count (10 tabs)');
   });
 
   // User request: "we need a limit of how much liters of water and kg of food
@@ -649,9 +657,9 @@ async function runTests() {
       t.assert(mini.indexOf('ht-mini-fig-num">' + engineParts.amount + '<') === -1,
         'the engine\u2019s own figure (' + engineParts.amount + ' L) is gone from the collapsed card');
     }
-    t.assert(mini.indexOf('🧂 ' + Math.round(5 / days) + ' tabs') !== -1,
+    t.assert(mini.indexOf('· ' + Math.round(5 / days) + ' tabs') !== -1,
       'and the tab count follows the stepped amount too (got "'
-        + ((mini.match(/🧂 ([0-9]+) tabs/) || [])[1] || 'none') + '" tabs)');
+        + ((mini.match(/· ([0-9]+) tabs/) || [])[1] || 'none') + '" tabs)');
   });
 
   await tester.group('compact view keeps detailed inspector metrics out', (t) => {
@@ -731,8 +739,8 @@ async function runTests() {
     })();
     t.assert(fuelHtml.indexOf('energy load') === -1,
       'no unbacked "N% energy load" claim under the fuel bar');
-    t.assert(/class="ht-fuel-caption"><span>kcal \/ day<\/span><\/div>/.test(fuelHtml),
-      'one caption, naming the unit the number is in');
+    t.assert(/class="ht-fuel-caption"><span>\d+% of a 4,000 kcal day<\/span><span>per day<\/span>/.test(fuelHtml),
+      'the caption names the reference the fill is measured against');
   });
 
   await tester.group('one water figure: the mini headline and the orb agree', (t) => {
@@ -802,18 +810,18 @@ async function runTests() {
     // is not a control, so it has no hover and no pill chrome.
     t.assert(mjsSrc.indexOf('.ht-meals,.ht-pack-status,.htw-consumption-row{display:flex') !== -1,
       'the three rows share one box rule');
-    t.assert(mjsSrc.indexOf('.ht-meals-ico,.ht-pack-ico,.htw-consume-ico{flex:0 0 16px') !== -1,
+    t.assert(mjsSrc.indexOf('.ht-meals-ico,.ht-pack-ico,.htw-consume-ico{display:inline-flex') !== -1,
       'and one icon slot, so their text starts on the same x');
     t.assert(mjsSrc.indexOf('.ht-intensity:hover') === -1
       && /'\.ht-intensity\{display:flex;align-items:center;gap:7px;margin-top:9px;padding:0 2px/.test(mjsSrc),
       'the scenario line is a full-width caption with no hover \u2014 it is not tappable');
-    t.assert(/@media \(prefers-reduced-motion:reduce\)\{[^}]*\.ht-intensity-dot\{animation:none!important\}/.test(mjsSrc),
-      'and its pulse is switched off under reduced motion');
+    t.assert(mjsSrc.indexOf('ht-intensity-dot') === -1 && /\.ht-intensity-ico\{display:inline-flex/.test(mjsSrc),
+      'the intensity mark is a static stroke icon, not an animated dot');
   });
 
   await tester.group('reduced-motion CSS disables decorative animation', (t) => {
     t.assert(/prefers-reduced-motion:reduce/.test(mjsSrc), 'reduced-motion media query exists');
-    t.assert(/\.ht-water-fill,\.ht-water-fill::before,\.ht-fuel-fill,\.ht-intensity-dot\{animation:none!important\}/.test(mjsSrc),
+    t.assert(/\.ht-water-fill,\.ht-water-fill::before,\.ht-fuel-fill\{animation:none!important\}/.test(mjsSrc),
       'reduced-motion disables the water and fuel fills and the scenario dot\u2019s pulse');
   });
 
@@ -952,7 +960,7 @@ async function runTests() {
     // The collapsed card's own sub line names the FOOD too (user request:
     // "mention also how many meals we are adding"), from the same brief, so the
     // mini and the line above it cannot disagree about the number.
-    t.assert(/class="ht-mini-sub">[^<]*🍱 3 servings/.test(slot._innerHTML),
+    t.assert(/class="ht-mini-sub">[^<]*· 3 servings/.test(slot._innerHTML),
       'the mini sub line states the servings the trip is adding (got '
         + (slot._innerHTML.match(/<span class="ht-mini-sub">[^]*?<\/span>/) || ['none'])[0] + ')');
 
@@ -971,7 +979,7 @@ async function runTests() {
       'and nowhere on the card does "1 servings" appear');
     t.assert(/aria-label="Open the meal planner — 1 serving picked, \d+% of the day covered"/.test(oneSlot._innerHTML),
       'the accessible name agrees with the visible line');
-    t.assert(/class="ht-mini-sub">[^<]*🍱 1 serving(?!s)/.test(oneSlot._innerHTML),
+    t.assert(/class="ht-mini-sub">[^<]*· 1 serving(?!s)/.test(oneSlot._innerHTML),
       'and so does the mini sub line (got '
         + ((oneSlot._innerHTML.match(/class="ht-mini-sub">([^<]*)</) || [])[1] || 'none') + ')');
     sb.sandbox.window.MealPlanner.deriveMealPlan = () => (
@@ -990,7 +998,7 @@ async function runTests() {
     t.assert(emptySlot._innerHTML.indexOf('0% of the day') === -1,
       'no measured shortfall is claimed before anything is picked');
     const emptyMini = (emptySlot._innerHTML.match(/class="ht-mini-sub">([^<]*)</) || [])[1] || '';
-    t.assert(emptyMini.indexOf('🍱') === -1,
+    t.assert(emptyMini.indexOf('serving') === -1,
       'and the mini makes no claim about servings when nothing is picked (got "' + emptyMini + '")');
 
     // Without the store/planner seams the line is absent, never zeroed.

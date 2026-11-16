@@ -52,6 +52,10 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // `.widget .w-h .w-meta + .widget-actions` chrome).
     + '.hydration-tracker-widget .w-h .plugin-demo-badge{margin-left:auto}'
     + '.hydration-tracker-widget .w-h .plugin-demo-badge + .wam-trigger{margin-left:6px}'
+    // The title mark and every icon slot on the card are STROKE drawings
+    // (UL_ICONS, plus the local droplet/pack below), so each holder is a flex
+    // box rather than a font-size on a glyph.
+    + '.hydration-tracker-widget .w-h .w-emoji{display:inline-flex;align-items:center;font-size:16px;line-height:1;color:var(--accent,#06b6d4)}'
     + '.ht-root{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}'
     // The row's own layout lives here, NOT on the mini-scoped rule: the
     // preview row's BOX (height, padding, flex, gap) is owned by _widgets.css,
@@ -62,6 +66,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // `.widget-mini-preview{display:none!important}` is what keeps it off the
     // expanded card), so the mini rule below only has to show it.
     + '.ht-mini-preview{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px}'
+    + '.ht-mini-preview .mp-ico{display:inline-flex;align-items:center;justify-content:center;font-size:15px;line-height:1;color:var(--accent,#06b6d4)}'
     // Dashboard "Your scenario" badge — same right-aligned slot as the demo
     // pill (mirrors .plugin-demo-badge chrome) but informational (no click).
     + '.hydration-tracker-widget .w-h .ht-scenario-badge{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:99px;background:rgba(34,197,94,0.14);border:1px solid rgba(34,197,94,0.38);color:#6ee7b7;font-size:8.5px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;margin-left:auto;line-height:1.5;white-space:nowrap}'
@@ -123,8 +128,9 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-orb-label{font-size:8px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;opacity:0.72;margin-top:5px}'
     + '.ht-fuel{min-width:0}'
     + '.ht-fuel-head{display:flex;align-items:center;gap:7px;margin-bottom:8px;color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.7px}'
-    + '.ht-fuel-icon{font-size:17px;line-height:1}'
+    + '.ht-fuel-icon{display:inline-flex;align-items:center;font-size:15px;line-height:1;color:var(--success,#10b981)}'
     + '.ht-fuel-value{margin-left:auto;font-family:Sora,sans-serif;font-size:18px;line-height:1;color:var(--text-primary,#f8fafc);letter-spacing:-0.3px}'
+    + '.ht-fuel-unit{font-family:Inter,system-ui,sans-serif;font-size:9px;font-weight:800;color:var(--text-tertiary,#64748b);letter-spacing:0;margin-left:2px}'
     + '.ht-fuel-track{height:12px;border-radius:99px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,0.22)}'
     + '.ht-fuel-fill{--ht-fuel-pct:90%;height:100%;width:var(--ht-fuel-pct);border-radius:inherit;background:linear-gradient(90deg,var(--success,#10b981),#a3e635);box-shadow:0 0 14px rgba(34,197,94,0.28);animation:ht-fuel-fill 1.2s cubic-bezier(0.22,1,0.36,1) both}'
     + '.ht-fuel-caption{display:flex;justify-content:space-between;gap:8px;margin-top:7px;font-size:9px;color:var(--text-tertiary,#64748b);font-weight:700;transition:color .2s ease}'
@@ -153,7 +159,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // distinguishes them is the affordance, not the box: a doorway ends in ›,
     // a fact does not.
     + '.ht-meals,.ht-pack-status,.htw-consumption-row{display:flex;align-items:center;gap:7px;width:100%;margin-top:8px;padding:7px 10px;border-radius:9px;border:1px solid rgba(255,255,255,0.07);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font:700 9.5px/1.35 Inter,system-ui,sans-serif;text-align:left}'
-    + '.ht-meals-ico,.ht-pack-ico,.htw-consume-ico{flex:0 0 16px;text-align:center;font-size:12px;line-height:1}'
+    + '.ht-meals-ico,.ht-pack-ico,.htw-consume-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 16px;font-size:12px;line-height:1}'
     // Doors: hover, focus ring, and a chevron that leans in — the same › the
     // meals row uses, which the pack row was missing while being just as
     // tappable (two identical-looking rows, one of them a doorway).
@@ -165,8 +171,8 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-pack-status:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.ht-pack-status.is-added{background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.34);color:#6ee7b7}'
     + '.ht-pack-status.is-missing{background:rgba(245,158,11,0.09);border-color:rgba(245,158,11,0.32);color:#fcd34d}'
-    + '.ht-intensity-dot{width:6px;height:6px;border-radius:50%;background:var(--success,#10b981);box-shadow:0 0 8px currentColor;animation:htDotPulse 2.4s ease-in-out infinite;flex:0 0 auto}'
-    + '.ht-resupply-warn{display:flex;align-items:center;gap:6px;margin-top:8px;padding:7px 9px;border-radius:9px;background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.22);color:#fde68a;font-size:9.5px;line-height:1.35}.ht-resupply-warn[hidden]{display:none}.ht-resupply-ico{font-size:13px;flex-shrink:0}.ht-resupply-lead{flex:1;min-width:0;font-size:10px;font-weight:850;color:#fde68a;letter-spacing:0.1px}.ht-resupply-cta{display:inline-block;margin:0 0 0 4px;padding:2px;background:none;border:0;font:inherit;font-weight:800;color:#7dd3fc;text-decoration:underline;cursor:pointer}.ht-resupply-cta:hover{color:#bae6fd}.ht-resupply-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:3px}.ht-resupply-lead{font-weight:850;color:#fde68a}@media (pointer:coarse){.ht-resupply-cta{min-height:44px;min-width:44px;padding:0 6px}}'
+    + '.ht-intensity-ico{display:inline-flex;align-items:center;justify-content:center;font-size:12px;line-height:1;color:var(--text-tertiary,#64748b);flex:0 0 auto}'
+    + '.ht-resupply-warn{display:flex;align-items:center;gap:6px;margin-top:8px;padding:7px 9px;border-radius:9px;background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.22);color:#fde68a;font-size:9.5px;line-height:1.35}.ht-resupply-warn[hidden]{display:none}.ht-resupply-ico{display:inline-flex;align-items:center;font-size:13px;flex-shrink:0}.ht-resupply-lead{flex:1;min-width:0;font-size:10px;font-weight:850;color:#fde68a;letter-spacing:0.1px}.ht-resupply-cta{display:inline-block;margin:0 0 0 4px;padding:2px;background:none;border:0;font:inherit;font-weight:800;color:#7dd3fc;text-decoration:underline;cursor:pointer}.ht-resupply-cta:hover{color:#bae6fd}.ht-resupply-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:3px}.ht-resupply-lead{font-weight:850;color:#fde68a}@media (pointer:coarse){.ht-resupply-cta{min-height:44px;min-width:44px;padding:0 6px}}'
     // The consumption line stays a FACT: same box as the doors, no chevron
     // and no hover, because there is nothing behind it to open.
     + '.htw-consumption-row{cursor:default}'
@@ -202,7 +208,6 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-meals.is-planned{background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.34);color:#6ee7b7}'
     + '.ht-meals.is-empty{background:rgba(245,158,11,0.09);border-color:rgba(245,158,11,0.32);color:#fcd34d}'
     + '@media (pointer:coarse){.ht-meals{min-height:44px}}'
-    + '@keyframes htDotPulse{0%,100%{transform:scale(1);opacity:0.85}50%{transform:scale(1.2);opacity:1}}'
     + '@keyframes ht-water-rise{from{height:0;transform:translateY(10px)}to{height:var(--ht-water-pct);transform:translateY(0)}}'
     + '@keyframes ht-wave{0%,100%{transform:translateX(-3%)}50%{transform:translateX(3%)}}'
     + '@keyframes ht-fuel-fill{from{width:0}to{width:var(--ht-fuel-pct)}}'
@@ -210,7 +215,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // Reduced motion: the water and fuel fills stop, and so does the scenario
     // dot's endless pulse and the chevrons' lean-in (both are decoration, and
     // the dot was the one looping animation no rule switched off).
-    + '@media (prefers-reduced-motion:reduce){.ht-water-fill,.ht-water-fill::before,.ht-fuel-fill,.ht-intensity-dot{animation:none!important}.ht-water-fill{height:var(--ht-water-pct)}.ht-fuel-fill{width:var(--ht-fuel-pct)}.ht-meals-chev,.ht-pack-chev{transition:none;transform:none}}';
+    + '@media (prefers-reduced-motion:reduce){.ht-water-fill,.ht-water-fill::before,.ht-fuel-fill{animation:none!important}.ht-water-fill{height:var(--ht-water-pct)}.ht-fuel-fill{width:var(--ht-fuel-pct)}.ht-meals-chev,.ht-pack-chev{transition:none;transform:none}}';
 
   // Canonical escape helper (matches the sibling widgets' module-scope
   // `_esc` pattern — the widget interpolates user/draft-derived strings
@@ -219,6 +224,25 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  // Stroke marks for this card. UL_ICONS owns the shared set; the droplet and
+  // the pack are local because the registry deliberately has no backpack mark
+  // (its old one read as a clipboard). Every icon position here is a stroke
+  // drawing — none may fall back to a platform emoji.
+  var HT_ICONS = {
+    droplet: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5s6 6.4 6 10.3A6 6 0 0 1 6 13.8c0-3.9 6-10.3 6-10.3z"></path></svg>',
+    pack: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 7V5a4 4 0 0 1 8 0v2"></path><rect x="5" y="7" width="14" height="13" rx="3"></rect><path d="M9 12h6"></path><path d="M9 16h4"></path></svg>'
+  };
+
+  function _ico(key) {
+    if (key === 'svgDroplet') return HT_ICONS.droplet;
+    if (key === 'svgPack') return HT_ICONS.pack;
+    try {
+      var U = (typeof window !== 'undefined') ? window.UL_ICONS : null;
+      if (U && U[key]) return U[key];
+    } catch (_) {}
+    return '';
   }
 
   function _fmtNum(n) {
@@ -390,7 +414,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     return '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="button" tabindex="0"' +
       ' aria-label="' + _esc(_t('widget.forecastFull.demoAria', 'Demo data — add API key')) + '"' +
       ' title="' + _esc(_t('widget.forecastFull.demoTitle', 'Weather API key required for live data — showing demo data. Click to manage API keys')) + '">' +
-      '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> ' + _esc(_t('widget.forecast.demo.badge', 'Demo data')) + '</span>';
+      '<span class="plugin-demo-badge-icon" aria-hidden="true">' + _ico('svgAlert') + '</span> ' + _esc(_t('widget.forecast.demo.badge', 'Demo data')) + '</span>';
   }
 
   // Informational dashboard pill (user request): when the compact widget
@@ -402,7 +426,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     return '<span class="ht-scenario-badge" role="img"' +
       ' aria-label="' + _esc(_t('widget.hydration.yourScenarioBadgeAria', 'Your scenario — customize it in the full planner')) + '"' +
       ' title="' + _esc(_t('widget.hydration.yourScenarioBadgeTitle', 'Custom scenario from the Hydration & Nutrition planner')) + '">' +
-      '<span aria-hidden="true">&#127894;&#65039;</span> ' + _esc(_t('widget.hydration.yourScenario', 'Your scenario')) + '</span>';
+      '<span aria-hidden="true">' + _ico('svgSparkle') + '</span> ' + _esc(_t('widget.hydration.yourScenario', 'Your scenario')) + '</span>';
   }
 
   function _openDemoDialog() {
@@ -471,13 +495,13 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       (typeof window !== 'undefined' && !!(window.__tdWeatherService || window.lastApiResult));
     var label;
     if (hasExplicitWeather && tempC >= 35) {
-      label = '🔥 ' + _t('widget.hydration.label.heatWarning', 'Heat warning') + ' · ' + Math.round(tempC) + '°C';
+      label = _t('widget.hydration.label.heatWarning', 'Heat warning') + ' · ' + Math.round(tempC) + '°C';
     } else if (hasExplicitWeather && tempC >= 28) {
-      label = '☀️ ' + _t('widget.hydration.label.heatAdvisory', 'Heat advisory') + ' · ' + Math.round(tempC) + '°C';
+      label = _t('widget.hydration.label.heatAdvisory', 'Heat advisory') + ' · ' + Math.round(tempC) + '°C';
     } else if (hasExplicitWeather && tempC > 25) {
-      label = '🌤️ ' + _t('widget.hydration.label.warmWeather', 'Warm weather') + ' · ' + Math.round(tempC) + '°C';
+      label = _t('widget.hydration.label.warmWeather', 'Warm weather') + ' · ' + Math.round(tempC) + '°C';
     } else if (hasExplicitWeather && tempC <= 5) {
-      label = '❄️ ' + _t('widget.hydration.label.coldWeather', 'Cold weather') + ' · ' + Math.round(tempC) + '°C';
+      label = _t('widget.hydration.label.coldWeather', 'Cold weather') + ' · ' + Math.round(tempC) + '°C';
     } else {
       label = intensity === 'high' ? _t('widget.hydration.label.highExertion', 'High exertion') : (intensity === 'low' ? _t('widget.hydration.label.mildActivity', 'Mild activity') : _t('widget.hydration.label.moderateActivity', 'Moderate activity'));
     }
@@ -573,7 +597,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     var act = scen.activity || {};
     var scenObj = scen.scenario || {};
     var actLabel = _t('widget.hydration.activity.' + scenObj.activity, act.label || 'Activity');
-    var label = (act.icon ? act.icon + ' ' : '') + actLabel
+    var label = actLabel
       + (scenObj.duration ? ' · ' + scenObj.duration + 'h' : '')
       + ' · ' + _rateText(rate);
     return {
@@ -649,7 +673,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // doorway), and only one of them used to look like it.
     return '<button type="button" class="ht-pack-status' + cls + '" data-ht-pack-link="1"'
       + ' title="' + _esc(openLabel) + '" aria-label="' + _esc(openAria) + '">'
-      + '<span class="ht-pack-ico" aria-hidden="true">🎒</span>'
+      + '<span class="ht-pack-ico" aria-hidden="true">' + _ico('svgPack') + '</span>'
       + '<span class="ht-pack-status-txt">' + _esc(txt) + '</span>'
       + '<span class="ht-pack-chev" aria-hidden="true">›</span>'
       + '</button>';
@@ -678,21 +702,32 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
   function _targetsPillHtml(draft) {
     var water = draft && draft.waterTargetL != null ? Number(draft.waterTargetL) : null;
     var kcal = draft && draft.kcalTarget != null ? Number(draft.kcalTarget) : null;
-    var parts = [];
-    if (water != null && isFinite(water)) parts.push('💧 ' + water.toFixed(1) + ' L ' + _t('hnp.targets.water'));
-    if (kcal != null && isFinite(kcal)) parts.push('🔥 ' + kcal.toLocaleString() + ' ' + _t('hnp.targets.kcal'));
-    if (!parts.length) return '';
-    return '<span class="htw-chip htw-chip--target" role="status" aria-label="' + _esc(parts.join(' · ')) + '">'
-      + _esc(parts.join(' · ')) + '</span>';
+    var ariaParts = [];
+    var htmlParts = [];
+    if (water != null && isFinite(water)) {
+      var waterTxt = water.toFixed(1) + ' L ' + _t('hnp.targets.water');
+      ariaParts.push(waterTxt);
+      htmlParts.push(_ico('svgDroplet') + ' ' + _esc(waterTxt));
+    }
+    if (kcal != null && isFinite(kcal)) {
+      var kcalTxt = kcal.toLocaleString() + ' ' + _t('hnp.targets.kcal');
+      ariaParts.push(kcalTxt);
+      htmlParts.push(_ico('svgFlame') + ' ' + _esc(kcalTxt));
+    }
+    if (!ariaParts.length) return '';
+    return '<span class="htw-chip htw-chip--target" role="status" aria-label="' + _esc(ariaParts.join(' · ')) + '">'
+      + htmlParts.join(' · ') + '</span>';
   }
 
   /** On-trip phase: chip row "X of Y items consumed today" for the given date. */
   function _consumptionChipHtml(dateISO) {
     var c = _consumptionCountForToday(dateISO);
-    var label = _t('hnp.totals.consumedToday', '{x} of {y} items consumed today')
-      .replace('{x}', String(c.consumed)).replace('{y}', String(c.total));
+    var label = c.total > 0
+      ? _t('hnp.totals.consumedToday', '{x} of {y} items consumed today')
+        .replace('{x}', String(c.consumed)).replace('{y}', String(c.total))
+      : _t('widget.hydration.nothingLoggedToday', 'Nothing logged today yet');
     return '<div class="htw-consumption-row" role="status" aria-label="' + _esc(label) + '">'
-      + '<span class="htw-consume-ico" aria-hidden="true">📊</span>'
+      + '<span class="htw-consume-ico" aria-hidden="true">' + _ico('svgChart') + '</span>'
       + '<span class="htw-consume-count" data-bind="htw-consumption-count">' + _esc(label) + '</span>'
       + '</div>';
   }
@@ -715,7 +750,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       var label = _t('hnp.summary.allDays', 'Consumed {x} of {y} days on plan')
         .replace('{x}', String(consumedDays)).replace('{y}', String(totalDays));
       return '<div class="htw-consumption-row htw-consumption-row--summary" role="status" aria-label="' + _esc(label) + '">'
-        + '<span class="htw-consume-ico" aria-hidden="true">📋</span>'
+        + '<span class="htw-consume-ico" aria-hidden="true">' + _ico('svgChart') + '</span>'
         + '<span class="htw-consume-count" data-bind="htw-consumption-summary">' + _esc(label) + '</span>'
         + '<button type="button" class="htw-btn htw-btn--quiet" data-htw-export-consumption-pdf="1"'
         + ' aria-label="' + _esc(_t('hnp.export.consumePdf', 'Export consumption PDF')) + '"'
@@ -883,11 +918,12 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // card's percentage differ from the panel's for the same picks.
     var brief = null;
     try { brief = mealPlanBrief(draft, (scenScope === 'draft' || scenScope === 'saved') ? scen : null); } catch (_) { brief = null; }
-    // Orb fill: heuristic scales the daily target (0–6 L); the scenario
-    // mode mirrors the full planner's meter, which scales the per-hour pace.
-    var waterPct = scen
-      ? Math.min(100, Math.max(20, Math.round(hData.rate * 100)))
-      : Math.min(100, Math.max(0, Math.round((hData.water / 6) * 100)));
+    // The orb is a RESERVOIR of the amount planned, not a progress meter:
+    // until consumption is logged there is no done share to draw, and the old
+    // pace×100 fill read as progress against a scale it never measured (a
+    // 0.13 L/h pace showed 20%). A plan with water is a full orb; the
+    // consumption row below is the card's only progress statement.
+    var waterPct = Number(hData.water) > 0 ? 100 : 0;
     var fuelPct = Math.min(100, Math.max(0, Math.round((nData.cals / 4000) * 100)));
 
     // Collapsed (mini) headline: the two numbers a hiker scans for at a
@@ -917,14 +953,14 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // carries the same 3 facts as the full planner (user request: "mini
     // mode needs improvements").
     var lytesTxt = (Number(hData.lytes) > 0)
-      ? ' · 🧂 ' + hData.lytes + ' ' + _t('widget.hydration.tabsShort', 'tabs')
+      ? ' · ' + hData.lytes + ' ' + _t('widget.hydration.tabsShort', 'tabs')
       : '';
     // The mini also says how much FOOD the trip is adding (user request: "mention
     // also how many meals we are adding"): the servings the planner's own line
     // counts, so the collapsed card and the plan cannot disagree about the number.
     var miniServings = (brief && brief.hasPicks) ? Number(brief.servings) || 0 : 0;
     var mealsTxt = miniServings > 0
-      ? ' · 🍱 ' + miniServings + ' ' + (miniServings === 1
+      ? ' · ' + miniServings + ' ' + (miniServings === 1
           ? _t('widget.hydration.servingShort', 'serving')
           : _t('widget.hydration.servingsShort', 'servings'))
       : '';
@@ -937,7 +973,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
 
     var miniPreview = '<div class="widget-mini-preview ht-mini-preview">'
       + '<div class="ht-mini-row">'
-        + '<span class="mp-ico" aria-hidden="true">💧</span>'
+        + '<span class="mp-ico" aria-hidden="true">' + _ico('svgDroplet') + '</span>'
         + '<span class="ht-mini-fig">'
           + '<span class="ht-mini-fig-num">' + _esc(hData.vol.amount) + '</span>'
           + '<span class="ht-mini-fig-unit">' + _esc(hData.vol.unit) + '</span>'
@@ -960,27 +996,25 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
           + '<div class="ht-water-content">'
             + '<span class="ht-amt" id="ht-amt" data-bind="ht-amt">' + _esc(hData.vol.amount) + '</span>'
             + '<span class="ht-unit">' + _esc(hData.vol.unit) + '</span>'
-            + '<span class="ht-orb-label">' + (scenTotals
-              ? _t('widget.hydration.compactTotal', 'total')
+            + '<span class="ht-orb-label">' + _esc(scenTotals
+              ? _t('widget.hydration.toCarry', 'to carry')
               : _t('widget.hydration.perDay', 'per day')) + '</span>'
           + '</div>'
         + '</div>'
         + '<div class="ht-fuel">'
-          + '<div class="ht-fuel-head"><span class="ht-fuel-icon" aria-hidden="true">🍎</span><span>' + _esc(_t('widget.hydration.fuelTarget', 'Fuel target')) + '</span><strong class="ht-fuel-value" id="ht-cals" data-bind="ht-cals">' + nData.cals.toLocaleString() + '</strong></div>'
+          + '<div class="ht-fuel-head"><span class="ht-fuel-icon" aria-hidden="true">' + _ico('svgFlame') + '</span><span>' + _esc(scenTotals ? _t('widget.hydration.fuelToCarry', 'Fuel to carry') : _t('widget.hydration.fuelPerDay', 'Fuel per day')) + '</span><strong class="ht-fuel-value" id="ht-cals" data-bind="ht-cals">' + nData.cals.toLocaleString() + '<span class="ht-fuel-unit"> kcal</span></strong></div>'
           + '<div class="ht-fuel-track" aria-hidden="true"><div class="ht-fuel-fill" style="--ht-fuel-pct:' + fuelPct + '%"></div></div>'
-          // One caption, not two: "{pct}% energy load" stated a percentage of a
-          // scale the card never names (the fill is kcal against a 4,000 kcal
-          // reference), which reads as "you are at 100% of your energy". The
-          // unit is the fact; the fill is the gauge (user request: "improve
-          // this version").
-          + '<div class="ht-fuel-caption"><span>' + (scenTotals ? _t('widget.hydration.kcalTotal', 'kcal · total') : _t('widget.hydration.kcalPerDay', 'kcal / day')) + '</span></div>'
+          // The caption names the reference the fill is measured against, so
+          // the percentage is a statement rather than a mystery: 350 kcal is
+          // 9% of a 4,000 kcal day (user report: "9% of what?").
+          + '<div class="ht-fuel-caption"><span>' + _esc(_t('widget.hydration.fuelReference', '{pct}% of a 4,000 kcal day').replace('{pct}', String(fuelPct))) + '</span><span>' + _esc(scenTotals ? _t('widget.hydration.compactTotal', 'total') : _t('widget.hydration.perDay', 'per day')) + '</span></div>'
           // The FOOD half sits WITH the fuel it belongs to (user request
           // 2026-11): the panel's own progress figure, rendered as a caption
           // line under the calorie bar instead of a third stacked box.
           + mealPlanLineHtml(brief, _t, _esc)
         + '</div>'
       + '</div>'
-      + '<div class="ht-intensity"><span class="ht-intensity-dot" aria-hidden="true"></span><span>' + _esc(hData.label) + '</span></div>'
+      + '<div class="ht-intensity"><span class="ht-intensity-ico" aria-hidden="true">' + _ico('svgActivity') + '</span><span>' + _esc(hData.label) + '</span></div>'
       + _buildPackStatusHtml()
       // ── HNP consumption (PR 3) ─────────────────────────────────────────
       // On-trip: consumption chip "X of Y items consumed today".
@@ -1016,7 +1050,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // and the global .w-meta rule paints that wrapper cyan — so the gold
     // .plugin-demo-badge pill showed inside a blue capsule (user report).
     // metaHtml renders raw (same as WeatherTimeline).
-    var h = window.BaseWidget.header('💧', 'Hydration & Nutrition', null, {
+    var h = window.BaseWidget.header(_ico('svgDroplet'), 'Hydration & Nutrition', null, {
       titleId: 'ht-widget-title',
       i18nKey: 'widget.title.hydration',
       metaHtml: metaHtml
@@ -1097,7 +1131,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // the attr-escaping gate, which cannot see a call across a `+`.
     return '<div class="ht-resupply-warn" role="status" title="' + _esc(detailTxt) + '" aria-label="' +
         _esc(leadTxt) + ': ' + _esc(detailTxt) + '">' +
-      '<span class="ht-resupply-ico" aria-hidden="true">&#9888;&#65039;</span>' +
+      '<span class="ht-resupply-ico" aria-hidden="true">' + _ico('svgAlert') + '</span>' +
       '<span class="ht-resupply-lead">' + _esc(leadTxt) + '</span>' +
       '<button type="button" class="ht-resupply-cta" data-ht-resupply-route aria-label="' +
         _esc(_t('widget.hydration.resupplyCtaAria', 'Open the trip route to tag resupply stops')) +

@@ -42,6 +42,13 @@ import { mealPlanSummaryText } from '/js/services/MealPlanBrief.mjs';
  * @param {function(*): string} esc
  * @returns {string} markup, or '' when there is no plan to state
  */
+function _mealIco() {
+  try {
+    var U = (typeof window !== 'undefined') ? window.UL_ICONS : null;
+    return (U && U.svgMeal) || '';
+  } catch (_) { return ''; }
+}
+
 export function mealPlanLineHtml(brief, t, esc) {
   if (!brief) return '';
   var has = !!brief.hasPicks;
@@ -58,7 +65,7 @@ export function mealPlanLineHtml(brief, t, esc) {
     : t('widget.hydration.mealsAriaNone', 'Open the meal planner — no meals picked yet');
   return '<button type="button" class="ht-meals' + (has ? ' is-planned' : ' is-empty') + '" data-ht-meals="1"'
     + ' title="' + esc(aria) + '" aria-label="' + esc(aria) + '">'
-    + '<span class="ht-meals-ico" aria-hidden="true">🍱</span>'
+    + '<span class="ht-meals-ico" aria-hidden="true">' + _mealIco() + '</span>'
     + '<span class="ht-meals-txt">' + esc(txt) + '</span>'
     + '<span class="ht-meals-chev" aria-hidden="true">›</span>'
     + '</button>';
