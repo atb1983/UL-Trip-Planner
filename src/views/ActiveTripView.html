@@ -8918,14 +8918,16 @@
   .at-tl-row.is-done .at-tl-text { text-decoration: line-through; color: var(--text-tertiary, #94a3b8); }
   .at-tl-row.is-done .at-tl-dot { background: var(--success, #34d399); }
   .at-tl-check { color: var(--success, #34d399); font-weight: 800; }
-  /* A CHECK STILL OWED reads amber (user request 2026-11): a soft tint on the
-     row, an amber time cell, and a PILL-shaped dot instead of the round event
-     dot — "Pending" is legible at a glance without reading like an error.
-     Scoped to the checklist (timeline events keep their own dots) and excluded
-     from done / not-needed rows, which already have their own states. */
-  .at-tl-checks .at-tl-row:not(.is-done):not(.is-na) {
-    background: rgba(245, 158, 11, 0.09);
-    border-radius: 8px;
+  /* A CHECK STILL OWED reads amber (user request 2026-11) — amber time cell and
+     a PILL-shaped dot instead of the round event dot — but it is a ROW, not a
+     card. Two tinted, rounded rows sat above the log at two different heights
+     because only the gear row is a <button> (user report 2026-11: "gear rows
+     got different height"). The checklist now states its pending state with
+     type and dot on the timeline's own surface, and BOTH rows get the same
+     44px box below. */
+  .at-tl-checks .at-tl-row {
+    box-sizing: border-box;
+    min-height: 44px;
   }
   .at-tl-checks .at-tl-row:not(.is-done):not(.is-na) .at-tl-time {
     color: var(--warning, #f59e0b);
@@ -8978,7 +8980,7 @@
   }
   .at-tl-checks .at-tl-row-action.at-tl-row:last-child { border-bottom: 0; }
   .at-tl-checks .at-tl-row-action:not(.is-done):not(.is-na):hover {
-    background: rgba(245, 158, 11, 0.16);
+    background: rgba(245, 158, 11, 0.08);
   }
   .at-tl-row-action:focus-visible {
     outline: 2px solid var(--warning, #f59e0b);

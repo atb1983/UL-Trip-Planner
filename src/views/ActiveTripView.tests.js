@@ -14875,6 +14875,48 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   var leaveRow = dupeRows.filter(function (r) { return r.kind === 'campOut'; })[0];
   tester.assert(!!leaveRow && leaveRow.at === Date.parse('2099-01-02T07:00:00'),
     'and the night ends at its own planned departure time (got ' + JSON.stringify(leaveRow) + ')');
+  // The same plan with NO round-trip flag: a deployed draft can predate the
+  // flag while its schedule still says it returns home. The dedupe reads the
+  // plan, so the duplicates stay gone.
+  var dupeNoFlag = w.atBuildTripTimelineRows(Object.assign({}, DUPE_DRAFT, { roundTrip: false }), CS);
+  tester.assert(!dupeNoFlag.some(function (r) { return r.kind === 'return'; }),
+    'a schedule with a homecoming stop drops the return row without a round-trip flag (got '
+      + JSON.stringify(dupeNoFlag.map(function (r) { return r.kind; })) + ')');
+  tester.assert(!dupeNoFlag.some(function (r) { return r.kind === 'eta' && r.vars.name === FAR; }),
+    'and the camp place is still not announced twice when the flag is absent');
+  // The BOOTSTRAP path: no schedule seam loaded, so the raw contract supplies
+  // the ETAs and the window supplies a synthetic return — the same two
+  // statements of the same place. The post-pass has to see both.
+  w.TripItinerarySchedule = undefined;
+  var BOOT_DRAFT = Object.assign({}, START_2099, {
+    startDate: '2099-01-01T13:36:00',
+    roundTrip: true,
+    durationDays: 1,
+    origin: HOME,
+    destination: FAR,
+    itinerarySchedule: {
+      stops: [
+        { name: HOME, plannedDepartureAt: '2099-01-01T13:36:00' },
+        { name: FAR, plannedArrivalAt: '2099-01-02T13:36:00' },
+        { name: HOME, plannedArrivalAt: '2099-01-02T13:36:00' }
+      ],
+      overnightCamps: [
+        { name: FAR, plannedArriveBy: '2099-01-01T18:00:00', plannedDepartAt: '2099-01-02T07:00:00' }
+      ]
+    }
+  });
+  var bootRows = w.atBuildTripTimelineRows(BOOT_DRAFT, CS);
+  tester.assert(!bootRows.some(function (r) { return r.kind === 'return'; }),
+    'the bootstrap plan does not keep a synthetic return beside its homecoming ETA (got '
+      + JSON.stringify(bootRows.map(function (r) { return r.kind; })) + ')');
+  tester.assert(!bootRows.some(function (r) { return r.kind === 'eta' && r.vars.name === FAR; }),
+    'and its camp place is not announced as an ETA');
+  tester.assert(bootRows.filter(function (r) { return r.kind === 'eta' && r.vars.name === HOME; }).length === 1,
+    'exactly one homecoming row survives the bootstrap path');
+  w.TripItinerarySchedule = {
+    readTripItinerarySchedule: function (draft) { return draft.itinerarySchedule; },
+    deriveItinerarySchedule: function () { return null; }
+  };
   var dupeHost = { innerHTML: '' };
   w.atRenderBriefingTimeline(
     { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? dupeHost : null; } },

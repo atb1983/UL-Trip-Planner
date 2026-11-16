@@ -7927,13 +7927,16 @@ function atBuildTripTimelineRows(draft, cs, nowIn) {
   var tripDays = Number(d.durationDays);
   var tripEndMs = (isFinite(startMs) && startMs > 0 && isFinite(tripDays) && tripDays > 0)
     ? startMs + tripDays * 86400000 : 0;
-  // The HOMECOMING stop: on a round trip the schedule may state the return as
-  // a plain stop at the origin (an ETA) rather than a `kind: 'return'` entry.
-  // That stop is the leg home; a second return row would be the same place at
-  // a different instant, which is what made the log read "Return to A 08:22"
-  // beside "Expected at A 11:58" (user report 2026-11).
+  // The HOMECOMING stop: the schedule may state the return as a plain stop at
+  // the origin (an ETA) rather than a `kind: 'return'` entry. That stop is the
+  // leg home; a second return row would be the same place at a different
+  // instant, which is what made the log read "Return to A 08:22" beside
+  // "Expected at A 11:58" (user report 2026-11). This reads the PLAN, not the
+  // draft's round-trip flag: a deployed draft can predate that flag (or lose
+  // it) while its schedule still carries both statements, and gating on the
+  // flag is exactly how the duplicates survived the first fix.
   var homeArrivalAt = 0;
-  if (d.roundTrip && originName) {
+  if (originName) {
     for (var hc = 0; hc < schedStops.length; hc++) {
       var homeStop = schedStops[hc];
       if (!homeStop || homeStop === startStop || homeStop.kind === 'start' || homeStop.kind === 'return') continue;
@@ -7947,7 +7950,10 @@ function atBuildTripTimelineRows(draft, cs, nowIn) {
   // restates the camp row one line later (and at the trip's end time). The camp
   // is the arrival statement for that place; the ETA is dropped.
   var campPlaces = {};
-  var earlyCamps = (sched && Array.isArray(sched.overnightCamps)) ? sched.overnightCamps : [];
+  var earlyCamps = (sched && Array.isArray(sched.overnightCamps) && sched.overnightCamps.length)
+    ? sched.overnightCamps
+    : ((d.itinerarySchedule && Array.isArray(d.itinerarySchedule.overnightCamps))
+      ? d.itinerarySchedule.overnightCamps : []);
   for (var ec = 0; ec < earlyCamps.length; ec++) {
     var ecName = String((earlyCamps[ec] && earlyCamps[ec].name) || '').trim().toLowerCase();
     if (ecName) campPlaces[ecName] = true;
@@ -8041,8 +8047,8 @@ function atBuildTripTimelineRows(draft, cs, nowIn) {
     var stopNameLc = stopName.toLowerCase();
     // One statement per place/time: the homecoming ETA replaces the return row,
     // and the camp row already says where the night is spent.
-    if (d.roundTrip && stopKind === 'return' && homeArrivalAt > 0) continue;
-    if (d.roundTrip && stopKind === 'eta' && stopNameLc && campPlaces[stopNameLc]) continue;
+    if (stopKind === 'return' && homeArrivalAt > 0) continue;
+    if (stopKind === 'eta' && stopNameLc && campPlaces[stopNameLc]) continue;
     add(stopAt, stopKind, { name: stopName });
   }
   // Partial bootstrap: no schedule seam loaded, so read the raw contract
@@ -8079,6 +8085,25 @@ function atBuildTripTimelineRows(draft, cs, nowIn) {
       }
     }
   } catch (_) { /* pace is optional — no bridge, no row */ }
+  // A POST-PASS, because TWO paths feed `out`: the schedule loop and the raw-
+  // contract bootstrap. The rule is "one statement per place" and it has to
+  // hold whichever path supplied the row (user screenshot 2026-11 still showed
+  // Return + two ETAs after the pre-pass only knew the schedule path).
+  var homeNameLc = originName.toLowerCase();
+  var hasHomeEta = false;
+  for (var hq = 0; hq < out.length; hq++) {
+    var hqr = out[hq];
+    var hqn = (hqr && hqr.vars && hqr.vars.name) ? String(hqr.vars.name).trim().toLowerCase() : '';
+    if (hqn && hqn === homeNameLc && (hqr.kind === 'eta' || hqr.kind === 'destination')) hasHomeEta = true;
+  }
+  if (hasHomeEta) {
+    out = out.filter(function (r) { return r.kind !== 'return'; });
+  }
+  out = out.filter(function (r) {
+    if (r.kind !== 'eta' && r.kind !== 'destination') return true;
+    var nm = (r.vars && r.vars.name) ? String(r.vars.name).trim().toLowerCase() : '';
+    return !(nm && campPlaces[nm]);
+  });
   out.sort(function (a, b) { return a.at - b.at; });
   return out;
 }
