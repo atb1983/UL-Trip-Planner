@@ -10580,6 +10580,26 @@ tester.group('Group 24-G — gear step counts the canonical pack list + camp tic
       'atClearActiveTripState clears ' + ON_TRAIL_KEYS[otkd]);
   }
 
+  // The Pitch Guide's shown marker is per trip too. It used to be removed only
+  // by this teardown's own hand-written line, so the designer's fresh-create
+  // path (which iterates the list) opened the next trip's guide pre-dismissed.
+  tester.assert(Array.isArray(sandboxWindow.AT_ACTIVE_TRIP_KEYS)
+    && sandboxWindow.AT_ACTIVE_TRIP_KEYS.indexOf('td_pitch_guide_shown') !== -1,
+    'the pitch-guide marker is part of AT_ACTIVE_TRIP_KEYS');
+  sandboxWindow.localStorage.setItem('td_pitch_guide_shown', '1');
+  sandboxWindow.atClearActiveTripState();
+  tester.assert(sandboxWindow.localStorage.getItem('td_pitch_guide_shown') === null,
+    'atClearActiveTripState clears the pitch-guide marker');
+
+  // The gear pack's own per-trip keys are cleared through the OWNER's seam, so
+  // this module never names a second key GearPackCore owns.
+  var tripPackResets = 0;
+  sandboxWindow.gearPackChecklistProgress = function () {};
+  sandboxWindow.gearPackChecklistProgress.clearTripScoped = function () { tripPackResets++; };
+  sandboxWindow.atClearActiveTripState();
+  tester.assert(tripPackResets === 1,
+    'atClearActiveTripState resets the gear pack through gearPackChecklistProgress');
+
   // TODAY'S CONSUMPTION is trip state too (user request: "today's consumption
   // should be reset if we create a new trip. it is trip related"): the Log tab's
   // day belongs to the trip that was being lived, so the canonical teardown
