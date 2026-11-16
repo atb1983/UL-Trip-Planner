@@ -80,6 +80,30 @@ test('the card paints measured state instead of staying on its placeholder', asy
   assert.equal(card.hidden, false, 'offline support on → the card is shown');
 });
 
+test('a route-only trip measures from the route it already draws', async () => {
+  const { canvas } = installBrowser();
+  await import('./offline.mjs');
+  globalThis.tdResolveForecastLocation = () => null;
+  const routeOnly = { routeId: 'r1', startDate: '2026-11-20', durationDays: 1 };
+
+  globalThis.window.RouteUiHelpers = {
+    resolveActiveRoute: () => ({
+      waypoints: [{ lat: 40.4, lon: -3.7 }, { lat: 41.0, lon: -4.0 }, { lat: 40.4, lon: -3.7 }]
+    })
+  };
+  const withRoute = globalThis.tdOfflineCacheSignature(routeOnly);
+  globalThis.window.RouteUiHelpers = { resolveActiveRoute: () => ({ waypoints: [] }) };
+  const withoutRoute = globalThis.tdOfflineCacheSignature(routeOnly);
+
+  assert.match(withRoute, /40\.400,-3\.700/,
+    'the route\'s own points are forecast targets when the trip holds no coordinates');
+  assert.equal(withRoute.split('|').filter((p) => p.indexOf(',') !== -1).length, 2,
+    'the round trip\'s repeated origin is deduped to two places');
+  assert.notEqual(withRoute, withoutRoute,
+    'and the offline signature describes the route, not an empty trip');
+  globalThis.tdRenderOfflineReadiness(canvas, routeOnly);
+});
+
 test('a changed trip reads stale only after a cache run recorded its inputs', async () => {
   const { card, canvas, map } = installBrowser();
   await import('./offline.mjs');

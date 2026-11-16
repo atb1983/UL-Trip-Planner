@@ -280,6 +280,19 @@ globalThis.tdTripCacheBbox = function tdTripCacheBbox(canvasEl) {
           pts.push({ lat: origin.lat, lon: origin.lon });
         }
       }
+      // A trip built from a ROUTE can name both ends and still carry no
+      // `originLat`/`destinationLat`: the coordinates live on the route
+      // (inline or in the saved-route library). Without this fallback the
+      // card said "Add a location to size the area" over a route the map was
+      // already drawing (user report 2026-11: a round trip from a route).
+      // `resolveActiveRoute` is the shared resolver, so the area is the chain
+      // the preview plots — including a round trip's way back.
+      if (!pts.length && RU && typeof RU.resolveActiveRoute === 'function') {
+        try {
+          var active = RU.resolveActiveRoute(state, { coordsOnly: true });
+          if (active && Array.isArray(active.waypoints)) pts = active.waypoints;
+        } catch (_) { pts = []; }
+      }
       // A single point (e.g. origin/start only) is the START AREA, not the
       // route: a fixed 1.5 km box. It used to scale with the trip's distance,
       // so the same start point in a new trip produced a different bbox (and a
