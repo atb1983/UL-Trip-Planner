@@ -8862,7 +8862,118 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
+    /* A centralized log is longer than the old plan-only list. Cap it and
+       scroll rather than push the panel's footer off-screen. */
+    max-height: min(62vh, 540px);
+    overflow-y: auto;
+    padding-right: 2px;
   }
+  .at-tl-tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 0 6px;
+  }
+  .at-tl-tools-lbl {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--text-tertiary, #94a3b8);
+  }
+  .at-tl-filters { position: relative; }
+  .at-tl-filters-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    min-height: 32px;
+    padding: 0 9px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.13));
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-secondary, #94a3b8);
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .at-tl-filters-trigger[aria-expanded="true"] {
+    background: rgba(6, 182, 212, 0.14);
+    border-color: rgba(6, 182, 212, 0.4);
+    color: var(--accent, #06b6d4);
+  }
+  .at-tl-filters-trigger:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  .at-tl-filters-pop {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: 12;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 172px;
+    padding: 6px;
+    border: 1px solid rgba(6, 182, 212, 0.35);
+    border-radius: 10px;
+    background: var(--surface-raised, #0d1526);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  }
+  .at-tl-filters-pop[hidden] { display: none; }
+  .at-tl-filter-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 9px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.02);
+    color: var(--text-secondary, #94a3b8);
+    font-size: 11px;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+  }
+  .at-tl-filter-pill.on {
+    color: var(--text-primary, #f8fafc);
+    background: rgba(6, 182, 212, 0.1);
+    border-color: rgba(6, 182, 212, 0.22);
+  }
+  .at-tl-filter-pill:not(.on) { opacity: 0.7; }
+  .at-tl-filter-pill:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 1px;
+  }
+  .at-tl-filter-check {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    border-radius: 4px;
+    border: 1.5px solid rgba(148, 163, 184, 0.55);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    line-height: 1;
+    color: transparent;
+  }
+  .at-tl-filter-pill.on .at-tl-filter-check {
+    background: rgba(6, 182, 212, 0.22);
+    border-color: rgba(6, 182, 212, 0.7);
+    color: var(--accent, #06b6d4);
+  }
+  .at-tl-filter-pill.on .at-tl-filter-check::before { content: '✓'; }
+  .at-tl-row[data-at-tl-kind="checkin"] .at-tl-dot { background: var(--success, #34d399); }
+  .at-tl-row[data-at-tl-kind="break"] .at-tl-dot { background: var(--warning, #f59e0b); }
+  .at-tl-row[data-at-tl-cat="notes"] .at-tl-dot { background: #f472b6; }
+  .at-tl-row[data-at-tl-cat="weather"] .at-tl-dot { background: var(--critical, #ef4444); }
+  .at-tl-row[data-at-tl-kind="sunrise"] .at-tl-dot,
+  .at-tl-row[data-at-tl-kind="sunset"] .at-tl-dot { background: #fbbf24; }
   .at-tl-row {
     display: grid;
     /* The stamp is 13 characters ("Nov 16 · 13:36"); 78px was narrower than
