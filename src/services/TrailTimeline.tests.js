@@ -53,11 +53,23 @@ const WPS = [
   check(out.past[0].kind === 'arrive', 'a record with no kind is an arrival');
 }
 
-// 2. It never invents a stop name for an id it cannot place.
+// 2. A record whose stop is not in THIS route is not an arrival here (user
+//    report 2026-11: an orphan record rendered as "Arrived " with no place).
 {
   const out = buildTrailTimeline({ waypoints: WPS, checkins: [{ wpId: 'zz', timestamp: 5 }] });
-  check(out.past.length === 1 && out.past[0].name === null,
-    'an unplaceable id keeps its row and names no stop');
+  check(out.past.length === 0,
+    'an unplaceable arrival is dropped, never an arrival with no place');
+  const ret = buildTrailTimeline({
+    waypoints: WPS,
+    checkins: [{ wpId: 'wp-return', timestamp: 5 }],
+    returnId: 'wp-return',
+    returnName: 'Trailhead',
+  });
+  check(ret.past.length === 1 && ret.past[0].kind === 'return' && ret.past[0].name === 'Trailhead',
+    'the synthetic return role is named and reads as a return, not an arrival');
+  const orphanReturn = buildTrailTimeline({ waypoints: WPS, checkins: [{ wpId: 'wp-return', timestamp: 5 }] });
+  check(orphanReturn.past.length === 0,
+    'a return record on a one-way trip is dropped too');
 }
 
 // 3. Camp records keep their kind (they never become arrivals).
