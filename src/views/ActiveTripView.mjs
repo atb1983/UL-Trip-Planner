@@ -7841,6 +7841,24 @@ function atBuildTripTimelineRows(draft, cs) {
   if (s.mealsConfirmedAt) add(s.mealsConfirmedAt, 'meals', { n: Number(s.mealsConfirmedCount) || 0 });
   add(s.packedConfirmedAt, 'packed');
   add(s.startedAt, 'started');
+  // Explicit overnight camps (docs/trip-itinerary-schedule-contract.md): a
+  // night the plan says is spent on trail is a row with its own time. A trip
+  // that camps on night 1 and not on night 2 simply has no second row — the
+  // absence is the statement, never a "no camp" row invented here.
+  var camps = (d.itinerarySchedule && Array.isArray(d.itinerarySchedule.overnightCamps))
+    ? d.itinerarySchedule.overnightCamps : [];
+  for (var ci = 0; ci < camps.length; ci++) {
+    var camp = camps[ci];
+    if (!camp) continue;
+    var campAt = Date.parse(camp.plannedArriveBy || camp.plannedArriveAt || '');
+    if (!isFinite(campAt)) continue;
+    var night = Number(camp.nightIndex);
+    if (!isFinite(night)) night = Number(camp.dayIndex);
+    add(campAt, 'camp', {
+      n: isFinite(night) ? (night + 1) : '',
+      name: String(camp.name || '').trim()
+    });
+  }
   out.sort(function (a, b) { return a.at - b.at; });
   return out;
 }
@@ -7882,14 +7900,25 @@ function atRenderBriefingTimeline(panel, draftIn, csIn) {
     var html = '';
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
-      var copy = AT_TIMELINE_COPY[row.kind];
-      if (!copy) continue;
+      var label = '';
+      if (row.kind === 'camp') {
+        var nm = String((row.vars && row.vars.name) || '').trim();
+        var night = row.vars && row.vars.n;
+        if (nm && night) label = _atT('at.timeline.campNamed', 'Camp · night {n} · {name}', row.vars);
+        else if (nm) label = _atT('at.timeline.campPlace', 'Camp · {name}', row.vars);
+        else if (night) label = _atT('at.timeline.camp', 'Camp · night {n}', row.vars);
+        else label = _atT('at.timeline.campShort', 'Camp');
+      } else {
+        var copy = AT_TIMELINE_COPY[row.kind];
+        if (!copy) continue;
+        label = _atT(copy[0], copy[1], row.vars);
+      }
       var when = atTimelineWhen(row.at);
       if (!when) continue;
       html += '<div class="at-tl-row" data-at-tl-kind="' + row.kind + '">' +
         '<span class="at-tl-time">' + escapeHtml(when) + '</span>' +
         '<span class="at-tl-dot" aria-hidden="true"></span>' +
-        '<span class="at-tl-text">' + escapeHtml(_atT(copy[0], copy[1], row.vars)) + '</span>' +
+        '<span class="at-tl-text">' + escapeHtml(label) + '</span>' +
       '</div>';
     }
     host.innerHTML = html

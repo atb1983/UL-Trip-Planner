@@ -14195,6 +14195,19 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(noStamps.length === 0,
     'confirmations without stamps are omitted, never dated with "now"');
 
+  // Explicit overnight camps: the timeline states the night the plan camps,
+  // and a trip that camps only one night has exactly one camp row.
+  var CAMP_DRAFT = Object.assign({}, DRAFT, {
+    itinerarySchedule: {
+      overnightCamps: [
+        { nightIndex: 0, name: 'Refugio', plannedArriveBy: '2026-11-16T18:40:00' }
+      ]
+    }
+  });
+  var campRows = w.atBuildTripTimelineRows(CAMP_DRAFT, CS).filter(function (r) { return r.kind === 'camp'; });
+  tester.assert(campRows.length === 1,
+    'one planned camp night → one camp row (got ' + campRows.length + ')');
+
   var host = { innerHTML: '' };
   var panel = { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? host : null; } };
   tester.assert(w.atRenderBriefingTimeline(panel, DRAFT, CS) === true, 'the panel renders the log');
@@ -14203,6 +14216,14 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(host.innerHTML.indexOf('3 servings') !== -1,
     'the meal row carries the plan size it confirmed');
   tester.assert(/data-at-tl-kind="started"/.test(host.innerHTML), 'and the trip start is on the log');
+
+  var campHost = { innerHTML: '' };
+  var campPanel = { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? campHost : null; } };
+  w.atRenderBriefingTimeline(campPanel, CAMP_DRAFT, CS);
+  tester.assert(campHost.innerHTML.indexOf('night 1') !== -1 && campHost.innerHTML.indexOf('Refugio') !== -1,
+    'the camp row names its night and place');
+  tester.assert(campHost.innerHTML.indexOf('night 2') === -1,
+    'a trip that does not camp the second night lists no second camp');
 
   // Tab switch: the briefing-only nodes stand down, the pane shows.
   var nodes = {
