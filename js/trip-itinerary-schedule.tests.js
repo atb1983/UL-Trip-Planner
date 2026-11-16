@@ -72,6 +72,48 @@ function loadModule() {
     t.assert(!!sched.stops[1].plannedArrivalAt, 'end arrival derived');
   });
 
+  await t.group('deriveItinerarySchedule: an overnight round trip camps at the far point and returns', () => {
+    const start = '2026-11-16T11:23:00';
+    const travelSec = 10320; // 2 h 52 m home
+    const durationDays = 0.87; // window ends 2026-11-17T08:15
+    const draft = {
+      startDate: start,
+      durationDays: durationDays,
+      roundTrip: true,
+      originName: 'A',
+      destinationName: 'B',
+      route: {
+        distance: 12,
+        duration: travelSec,
+        waypoints: [
+          { id: 'wp-0', name: 'A' },
+          { id: 'wp-1', name: 'B' }
+        ]
+      }
+    };
+    const sched = api.deriveItinerarySchedule(draft);
+    const startMs = Date.parse(start);
+    const endMs = startMs + durationDays * 86400000;
+    const ret = sched.stops.filter((s) => s.kind === 'return')[0];
+    t.assert(!!ret && ret.name === 'A',
+      'the plan closes back at the origin (got ' + JSON.stringify(ret) + ')');
+    // The ISO helper stores whole minutes, so a fractional-day window lands
+    // within a minute of the raw instant.
+    t.assert(!!ret && Math.abs(Date.parse(ret.plannedArrivalAt) - endMs) < 60000,
+      'the return arrives at the trip window end (got ' + (ret && ret.plannedArrivalAt) + ')');
+    const camp = sched.overnightCamps[0] || {};
+    const pitch = new Date(Date.parse(camp.plannedArriveBy));
+    t.assert(pitch.getDate() === 16 && pitch.getHours() >= 17,
+      'camp is pitched on the evening of day 1, not 18h after the start clock (got '
+        + camp.plannedArriveBy + ')');
+    t.assert(!!camp.plannedDepartAt
+      && Math.abs(Date.parse(camp.plannedDepartAt) - (endMs - travelSec * 1000)) < 60000,
+      'the last morning leaves camp `return travel` before the window closes (got '
+        + camp.plannedDepartAt + ')');
+    t.assert(camp.name === 'B' && Date.parse(camp.plannedArriveBy) < Date.parse(camp.plannedDepartAt),
+      'a single overnight camps at the far point, as an interval (got ' + JSON.stringify(camp) + ')');
+  });
+
   await t.group('readTripItinerarySchedule: normalizes stop fields', () => {
     const sched = api.readTripItinerarySchedule({
       itinerarySchedule: {

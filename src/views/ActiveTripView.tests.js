@@ -14630,6 +14630,24 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(campHost.innerHTML.indexOf('night 2') === -1,
     'a trip that does not camp the second night lists no second camp');
 
+  // A camp row is a NIGHT, not the instant the user leaves (user report
+  // 2026-11: camping showed at 05:23, the departure, instead of Nov 16).
+  var CAMP_INTERVAL = Object.assign({}, DRAFT, {
+    itinerarySchedule: {
+      overnightCamps: [
+        { nightIndex: 0, name: 'Refugio', plannedArriveBy: '2099-01-01T18:40:00', plannedDepartAt: '2099-01-02T05:23:00' }
+      ]
+    }
+  });
+  var intervalHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline(
+    { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? intervalHost : null; } },
+    CAMP_INTERVAL, CS);
+  tester.assert(intervalHost.innerHTML.indexOf('Jan 1 · 18:40') !== -1,
+    'a camp row starts on the evening it is pitched (got ' + intervalHost.innerHTML.slice(0, 500) + ')');
+  tester.assert(intervalHost.innerHTML.indexOf('until 05:23') !== -1,
+    'and states the morning it ends');
+
   // Expected arrivals + pace come from the two seams that own them: the
   // schedule contract's planned times and the check-in pace summary. Neither
   // is derived here, and a plan with no time produces no row.
@@ -14768,6 +14786,32 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     START_2099, CS);
   tester.assert(roundHost.innerHTML.indexOf('Return to Trailhead') !== -1,
     'the round-trip row names where it returns to');
+
+  // A round trip whose plan only lists the FAR point still comes home (user
+  // report 2026-11): the window's end is the return, so the log adds the leg
+  // rather than ending at the destination.
+  w.TripItinerarySchedule = {
+    readTripItinerarySchedule: function () {
+      return {
+        stops: [
+          { kind: 'start', name: 'Trailhead', plannedDepartureAt: '2099-01-01T08:00:00' },
+          { kind: 'destination', name: 'Summit', plannedArrivalAt: '2099-01-01T12:00:00' }
+        ],
+        overnightCamps: []
+      };
+    },
+    deriveItinerarySchedule: function () { return null; }
+  };
+  var RT_DRAFT = Object.assign({}, START_2099, { roundTrip: true, durationDays: 1 });
+  var rtRows = w.atBuildTripTimelineRows(RT_DRAFT, CS);
+  var rtReturn = rtRows.filter(function (r) { return r.kind === 'return'; })[0];
+  tester.assert(!!rtReturn && rtReturn.vars.name === 'Trailhead'
+    && rtReturn.at === Date.parse('2099-01-02T08:00:00'),
+    'a round trip closes back at its origin at the window end (got ' + JSON.stringify(rtReturn) + ')');
+  var rtReturnAt = rtRows.map(function (r) { return r.kind; }).indexOf('return');
+  var rtDestAt = rtRows.map(function (r) { return r.kind; }).indexOf('destination');
+  tester.assert(rtDestAt === -1 || rtDestAt < rtReturnAt,
+    'and the return is stated AFTER the destination, not instead of it');
   w.TripItinerarySchedule = undefined;
 
   // Tab switch: the briefing-only nodes stand down, the pane shows.
