@@ -9035,6 +9035,10 @@ function atRevealSideBriefingPanel() {
     var panel = (aside && aside.querySelector) ? aside.querySelector('.at-side-briefing') : null;
     if (!panel) return null;
     if (panel.style) panel.style.display = '';
+    // The Summary hides the view strip (it is a recap, not the live
+    // briefing); revealing the panel from the Active Trip restores it.
+    var revealTabs = (typeof panel.querySelector === 'function') ? panel.querySelector('.at-side-tabs') : null;
+    if (revealTabs) revealTabs.hidden = false;
     var hideIds = ['at-side-activetrip-panel', 'at-side-journal-panel', 'at-side-gear-panel'];
     for (var i = 0; i < hideIds.length; i++) {
       var el = doc.getElementById(hideIds[i]);
@@ -22883,6 +22887,19 @@ function atRoutePanelToSideInspector(panelName, options) {
       try { leafHost._tdLeafletMap.invalidateSize(); } catch (_) {}
     }
   }
+
+  // Summary is the finished-trip recap, not the live Briefing: the
+  // Briefing / Timeline / Route & Stops strip does not apply to it, so it
+  // hides with the live chrome (user request). The panel node is reused
+  // across routes, so every other panel restores the strip. Resetting to
+  // the Briefing pane also matters — a Summary opened from Timeline would
+  // otherwise leave the recap mounted behind a hidden pane.
+  if (panelName === 'summary') {
+    try { atSetBriefingTab(briefPanel, 'briefing'); } catch (_) {}
+  }
+  var sideTabs = (briefPanel && typeof briefPanel.querySelector === 'function')
+    ? briefPanel.querySelector('.at-side-tabs') : null;
+  if (sideTabs) sideTabs.hidden = panelName === 'summary';
 
   var target = document.getElementById('at-canvas-inspector');
   if (!target) return false;
