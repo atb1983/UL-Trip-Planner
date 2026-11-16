@@ -13748,10 +13748,15 @@ function globalActiveTripOnModeChange(mode) {
     // (invoked right after this block) — intentionally redundant, both
     // passes are idempotent via the parentNode guard.
     try { atApplyStepWidgetLayout(canvas); } catch (_) {}
+    // skipMounted: this mode-change block can run more than once against the
+    // same canvas (a mode re-broadcast, a hydration tail), and every widget
+    // mount replaces the slot's innerHTML. Re-mounting an already-mounted
+    // widget wipes live content, re-runs its fetches and restarts its paint —
+    // the identical pass the dashboard's arrange seam already skips.
     if (typeof wr.mountProfile === 'function') {
-      wr.mountProfile(canvas, profileName, atWidgetProps);
+      wr.mountProfile(canvas, profileName, atWidgetProps, { skipMounted: true });
     } else {
-      wr.mountSlots(canvas, atWidgetProps);
+      wr.mountSlots(canvas, atWidgetProps, { skipMounted: true });
     }
     // Record the profile actually applied to this canvas so a mid-session
     // state change (pre-deploy → active) can re-run mountProfile (see
@@ -16464,7 +16469,7 @@ function atInit() {
           activeTripSummary: true,
           showConfirm: false,
           compact: true,
-        });
+        }, { skipMounted: true });
         _atAppliedWidgetProfile = _toggleProfile;
       } catch (_) {
         try {
@@ -16474,7 +16479,7 @@ function atInit() {
             activeTripSummary: true,
             showConfirm: false,
             compact: true,
-          });
+          }, { skipMounted: true });
         } catch (_2) {}
       }
       if (typeof window !== 'undefined' && window.widgetActionMenu &&
@@ -19082,13 +19087,16 @@ function globalUpdateTripUI(canvas) {
     if (_atAppliedWidgetProfile !== derivedProfile) {
       var wrP = (typeof window !== 'undefined' && window.WidgetRegistry) || null;
       if (wrP && typeof wrP.mountProfile === 'function') {
+        // skipMounted: a profile change mounts the widgets the new profile
+        // ADDS into slots the previous pass cleared; the ones both profiles
+        // share are already live with the same props and must not be wiped.
         wrP.mountProfile(canvas, derivedProfile, {
           mode: 'summary',
           readOnly: true,
           activeTripSummary: true,
           showConfirm: false,
           compact: true,
-        });
+        }, { skipMounted: true });
         _atAppliedWidgetProfile = derivedProfile;
       }
       // Profile re-mount can overwrite the journal slot with the compact
