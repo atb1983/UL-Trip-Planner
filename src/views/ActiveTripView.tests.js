@@ -14395,7 +14395,7 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     // host/legacy button rule that slips in wins a property nobody declared
     // (user report 2026-11: the gear row still looked like a native button).
     tester.assert(/display:\s*grid/.test(doorRule)
-      && /grid-template-columns:\s*78px 14px 1fr/.test(doorRule),
+      && /grid-template-columns:\s*92px 10px 1fr/.test(doorRule),
       'the door is laid out as the checklist grid row, not a button');
     tester.assert(/border-radius:\s*0/.test(doorRule) && /box-shadow:\s*none/.test(doorRule),
       'and declares the corner/shadow a native button would otherwise keep');
