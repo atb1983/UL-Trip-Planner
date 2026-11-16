@@ -14427,6 +14427,27 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       w.atRoutePanelToSideInspector = prevSideRoute;
     }
 
+    // A FULL PACK IS A FINISHED PACK (user report 2026-11): the reported state
+    // — 27 of 27 packed, no separate confirm — must render as a done row, not
+    // a Pending door. The row is the same one the user was looking at.
+    var beforeFull = w.gearPackChecklistProgress;
+    try {
+      w.gearPackChecklistProgress = function () { return { packed: 27, total: 27, pct: 100 }; };
+      var fullHost = { innerHTML: '' };
+      w.atRenderBriefingTimeline(
+        { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? fullHost : null; } },
+        DRAFT, pendingCs);
+      tester.assert(/at-tl-row is-done[^>]*data-at-tl-kind="check-packed"/.test(fullHost.innerHTML),
+        'a fully packed pack is marked done without a separate confirm (got '
+          + fullHost.innerHTML.slice(0, 600) + ')');
+      tester.assert(fullHost.innerHTML.indexOf('Gear pack confirmed <span class="at-tl-check"') !== -1,
+        'with the same check glyph every other completed row wears');
+      tester.assert(!/data-at-tl-open="gear-pack"/.test(fullHost.innerHTML),
+        'and it is no longer a pending door');
+    } finally {
+      w.gearPackChecklistProgress = beforeFull;
+    }
+
     // The MEALS row gets the same treatment (user request 2026-11): a pending
     // row states the plan size it is waiting on, never "0 servings".
     // Seed the plan the way the app stores it: the count is read from

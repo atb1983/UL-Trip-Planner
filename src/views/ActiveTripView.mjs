@@ -8212,10 +8212,20 @@ function atBuildTripChecks(cs) {
     try { packProgress = atGearChecklistProgress(); } catch (_) { packProgress = null; }
     var packedN = Math.max(0, Number(packProgress && packProgress.packed) || 0);
     var packTotal = Math.max(0, Number(packProgress && packProgress.total) || 0);
-    var withCount = !s.packedComplete && packTotal > 0;
+    // EVERY ROW PACKED IS A FINISHED PACK (user report 2026-11: "27 of 27
+    // packed" still read Pending after the user confirmed it). The explicit
+    // Confirm bar still settles a pack with rows deliberately left unticked,
+    // but it is no longer the ONLY way to be done: a pack whose own count is
+    // complete is complete. The companion card already treats a full pack as
+    // settled; the log must not contradict it. `packedComplete` alone can be
+    // reset by any later checklist write, and a 27/27 checklist that reads
+    // Pending is the row lying about the pack in front of it.
+    var packFull = packTotal > 0 && packedN >= packTotal;
+    var packDone = !!s.packedComplete || packFull;
+    var withCount = !packDone && packTotal > 0;
     checks.push({
       kind: 'packed', applicable: gearOn && (hasPack || !!s.packedComplete),
-      done: !!s.packedComplete, at: s.packedConfirmedAt,
+      done: packDone, at: s.packedConfirmedAt,
       key: withCount ? 'at.timeline.checkPackedCount' : 'at.timeline.checkPacked',
       fb: withCount
         ? 'Gear pack confirmed \u00b7 {packed} of {total} packed'
