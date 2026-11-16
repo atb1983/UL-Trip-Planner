@@ -94,6 +94,51 @@ export function countsAsPill(countsAs) {
   };
 }
 
+// ── Stroke icons for the shared item-details dialog ─────────────────────────
+// The dialog's chrome is DRAWN, not typed. Emoji ignored `currentColor`, so the
+// icon could not take the amber of the swap control, the blue of Edit or the
+// red of Remove it sat inside, and the same glyph changed shape between
+// platforms. These paths are 24×24 stroke geometry shipped through the same
+// `ul-ico-svg` vocabulary as the rest of the pack UI. ONE table, because the
+// pack, the recommendation row, the quick-add row and the Packed Items Summary
+// all open the same dialog.
+var _GI_ICONS = {
+  close: '<path d="M18 6 6 18"></path><path d="M6 6l12 12"></path>',
+  list: '<path d="M8 6h13"></path><path d="M8 12h13"></path><path d="M8 18h13"></path><path d="M3 6h.01"></path><path d="M3 12h.01"></path><path d="M3 18h.01"></path>',
+  swap: '<path d="M17 2l4 4-4 4"></path><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><path d="M7 22l-4-4 4-4"></path><path d="M21 13v2a4 4 0 0 1-4 4H3"></path>',
+  edit: '<path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>',
+  trash: '<path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path>',
+  thermometer: '<path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"></path>',
+  tag: '<path d="M20.6 13.4 12 22l-9-9V4h9l8.6 8.6a1.4 1.4 0 0 1 0 2z"></path><circle cx="7.5" cy="7.5" r="1.5"></circle>',
+  alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path>',
+  box: '<path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path><path d="M12 8v10"></path>'
+};
+function _giIco(name) {
+  var p = _GI_ICONS[name];
+  if (!p) return '';
+  return '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + p + '</svg>';
+}
+
+/**
+ * The photo well of the item-details dialog.
+ *
+ * A saved photo fills the well. Without one it used to take `_itemVisual`'s
+ * emoji: the platform's 🎒 rendered 33px tall directly above a category badge
+ * drawing the SAME subject as a stroke mark, so one dialog stated one category
+ * in two icon languages. The well now draws the category's stroke mark large —
+ * the same `GearTaxonomy` registry the badge below it reads, so the two cannot
+ * describe different subjects.
+ */
+function _popPhotoHtml(item, catKey, opts) {
+  var visual = '';
+  try { visual = _itemVisual(item, catKey, opts) || ''; } catch (_) { visual = ''; }
+  if (/^\s*<img/i.test(visual)) return visual;
+  var mark = '';
+  try { mark = _catIcon(catKey) || ''; } catch (_) { mark = ''; }
+  if (mark) return '<span class="gid-photo-ico" aria-hidden="true">' + mark + '</span>';
+  return visual;
+}
+
 function _recBadge(reason) {
   // The badge names the TIER, not the Recommended strategy: in Ultralight the
   // same ✨ marks the lightest pick for the layer, and printing "Recommended"
@@ -1006,7 +1051,7 @@ function _tierWord(which) {
     if (!grad) grad = 'background:linear-gradient(90deg,#fca5a5,#c4b5fd,#67e8f9,#fcd34d);';
     var lbl = _esc(_tempRangeLabel(keys));
     return '<span class="dh-temp-bar" style="' + grad + '" aria-hidden="true"></span>' +
-      '<span class="dh-temp-lbl">&#127777;&#65039; ' + lbl + '</span>';
+      '<span class="dh-temp-lbl">' + _giIco('thermometer') + ' ' + lbl + '</span>';
   }
 
   /**
@@ -1057,15 +1102,15 @@ function _tierWord(which) {
       _detailPopover({
         name: mName,
         badgeHtml: '',
-        closeHtml: '<button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="' + ((typeof _gprT === 'function' && _gprT('widget.gearpack.closeDetails', 'Close details')) || ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.closeDetails', 'Close details')) || 'Close details')) + '">\u2715</button>',
-        photoHtml: _itemVisual(it, mCatKey),
+        closeHtml: '<button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="' + ((typeof _gprT === 'function' && _gprT('widget.gearpack.closeDetails', 'Close details')) || ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.closeDetails', 'Close details')) || 'Close details')) + '">' + _giIco('close') + '</button>',
+        photoHtml: _popPhotoHtml(it, mCatKey),
         url: it.url,
         tagsHtml: gHasRealTags ? _tagChips(it, mSub) : '',
         tempHtml: _tempChipHtml(it),
         metaHtml:
           '<div class="gid-tax">' +
             '<span class="gid-badge gid-badge-cat" style="color:' + _esc(mCatClr) + ';background:' + _hexA(mCatClr, 0.12) + ';border-color:' + _hexA(mCatClr, 0.35) + ';">' + mCatIco + ' ' + _esc(mCatLbl) + '</span>' +
-            (mSub ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(lyr && lyr.color) + ';background:' + _hexA(lyr && lyr.color, 0.10) + ';border-color:' + _hexA(lyr && lyr.color, 0.30) + ';">' + (LAYER_ICOS[lyr && lyr.cls] || '📦') + ' ' + _esc(mSub) + '</span>' : '') +
+            (mSub ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(lyr && lyr.color) + ';background:' + _hexA(lyr && lyr.color, 0.10) + ';border-color:' + _hexA(lyr && lyr.color, 0.30) + ';">' + _giIco('box') + ' ' + _esc(mSub) + '</span>' : '') +
           '</div>' +
           // Counts-As pill — worn / carry / consumable — the same vocabulary the
           // pack row's toggle cycles through, asked from the same resolver so the
@@ -1074,7 +1119,7 @@ function _tierWord(which) {
             '<span class="gid-badge gid-badge-counts-as' + mCountsAsPill.cls + '">' + mCountsAsPill.label + '</span>' +
           '</div>' +
           '<div class="gid-meta-row">' +
-            (it.brand ? '<span class="gid-meta-left">&#127991;&#65039; ' + _esc(it.brand) + '</span>' : '<span class="gid-meta-left"></span>') +
+            (it.brand ? '<span class="gid-meta-left">' + _giIco('tag') + ' ' + _esc(it.brand) + '</span>' : '<span class="gid-meta-left"></span>') +
             '<span class="gid-wt">' + wtStr + '</span>' +
           '</div>' +
           // OWNED rows only, for the same reason as the pack-row popover: a
@@ -1091,11 +1136,11 @@ function _tierWord(which) {
           ((it._ghost || it._derivedHydration) ? '' : '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> In your closet</span>'),
         fullHtml: readOnly
           ? ''
-          : '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(mName) + '">&#128203; Full Details</button>',
+          : '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(mName) + '">' + _giIco('list') + ' Full Details</button>',
         actionsHtml: readOnly
           ? ''
           : (hasCollision
-            ? '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-qa-swap="' + _esc(colName) + '" data-gp-qa-swap-new="' + _esc(mName) + '" data-gp-qa-cat="' + mCatAttr + '" data-gp-qa-wt="' + mWt + '" title="Swap out ' + _esc(colName) + ' (' + _esc(deltaLabel) + ')">&#128260; Swap</button>'
+            ? '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-qa-swap="' + _esc(colName) + '" data-gp-qa-swap-new="' + _esc(mName) + '" data-gp-qa-cat="' + mCatAttr + '" data-gp-qa-wt="' + mWt + '" title="Swap out ' + _esc(colName) + ' (' + _esc(deltaLabel) + ')">' + _giIco('swap') + ' Swap</button>'
             : '')
           + '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-qa-add="' + _esc(mName) + '" data-gp-qa-cat="' + mCatAttr + '" data-gp-qa-wt="' + mWt + '" data-gp-qa-sub="' + mSubAttr + '">&#xFF0B; Add to Pack</button>'
       }) +
@@ -2000,8 +2045,8 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
             _detailPopover({
               name: match ? (match.name || match.item) : m._name,
               badgeHtml: badgeHtml,
-              closeHtml: '<button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="' + ((typeof _gprT === 'function' && _gprT('widget.gearpack.closeDetails', 'Close details')) || ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.closeDetails', 'Close details')) || 'Close details')) + '">\u2715</button>',
-              photoHtml: match ? _itemVisual(match, mCatKey) : m._thumb,
+              closeHtml: '<button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="' + ((typeof _gprT === 'function' && _gprT('widget.gearpack.closeDetails', 'Close details')) || ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.closeDetails', 'Close details')) || 'Close details')) + '">' + _giIco('close') + '</button>',
+              photoHtml: match ? _popPhotoHtml(match, mCatKey) : _popPhotoHtml(m, mCatKey),
               url: match && match.url,
               // Subcategory moved OUT of the unowned tags row into the
               // colored meta line — it previously rendered twice (tags chip
@@ -2019,7 +2064,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
               metaHtml:
                 '<div class="gid-tax">' +
                   '<span class="gid-badge gid-badge-cat" style="color:' + _esc(mCatClr) + ';background:' + _hexA(mCatClr, 0.12) + ';border-color:' + _hexA(mCatClr, 0.35) + ';">' + mCatIco + ' ' + _esc(mCatLbl) + '</span>' +
-                  (mSubTxt ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(m._layer && m._layer.color) + ';background:' + _hexA(m._layer && m._layer.color, 0.10) + ';border-color:' + _hexA(m._layer && m._layer.color, 0.30) + ';">' + (LAYER_ICOS[m._layer && m._layer.cls] || '📦') + ' ' + _esc(mSubTxt) + '</span>' : '') +
+                  (mSubTxt ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(m._layer && m._layer.color) + ';background:' + _hexA(m._layer && m._layer.color, 0.10) + ';border-color:' + _hexA(m._layer && m._layer.color, 0.30) + ';">' + _giIco('box') + ' ' + _esc(mSubTxt) + '</span>' : '') +
                   // Counts-As pill (user request: the item detail was missing the
                   // WORN / CARRY / CONSUMABLE label). It answers the SAME fact the
                   // row's own toggle answers — `mRowCountsAs` above, already
@@ -2040,7 +2085,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
                 // unowned rows keep the purple NOT-IN-CLOSET badge instead.
                 (match ? '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> In your closet</span>' : ''),
               actionsHtml:
-                '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-missing-swap="' + _esc(m._name) + '">&#128260; Swap</button>' +
+                '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-missing-swap="' + _esc(m._name) + '">' + _giIco('swap') + ' Swap</button>' +
                 (match ? '<button type="button" class="pack gp-dpa gp-dpa-pack" data-gp-pack="' + _esc(match.name || match.item) + '" data-gp-pack-cat="' + _esc(match.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(match.weight || 0)) + '">&#128229; Pack</button>' : (opts.canCreateCloset === false ? '' : '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-action="open-gear-closet">' + _esc(_tt('widget.gearpack.addToCloset', '+ Add to Closet')) + '</button>'))
             }) +
           '</div>' +
@@ -2265,8 +2310,8 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
             _detailPopover({
               name: g._name,
               badgeHtml: badgeHtml,
-              closeHtml: '<button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="' + ((typeof _gprT === 'function' && _gprT('widget.gearpack.closeDetails', 'Close details')) || ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.closeDetails', 'Close details')) || 'Close details')) + '">\u2715</button>',
-              photoHtml: _itemVisual(g, gCatKey, { icon: planIco }),
+              closeHtml: '<button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="' + ((typeof _gprT === 'function' && _gprT('widget.gearpack.closeDetails', 'Close details')) || ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.closeDetails', 'Close details')) || 'Close details')) + '">' + _giIco('close') + '</button>',
+              photoHtml: _popPhotoHtml(g, gCatKey, { icon: planIco }),
               url: g.url,
               tagsHtml: gHasRealTags ? _tagChips(g, subTxt) : '',
               tempHtml: _tempChipHtml(g),
@@ -2278,7 +2323,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
               metaHtml:
                 '<div class="gid-tax">' +
                   '<span class="gid-badge gid-badge-cat" style="color:' + _esc(gCatClr) + ';background:' + _hexA(gCatClr, 0.12) + ';border-color:' + _hexA(gCatClr, 0.35) + ';">' + gCatIco + ' ' + _esc(gCatLbl) + '</span>' +
-                  (subTxt ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(lyr && lyr.color) + ';background:' + _hexA(lyr && lyr.color, 0.10) + ';border-color:' + _hexA(lyr && lyr.color, 0.30) + ';">' + (LAYER_ICOS[lyr && lyr.cls] || '📦') + ' ' + _esc(subTxt) + '</span>' : '') +
+                  (subTxt ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(lyr && lyr.color) + ';background:' + _hexA(lyr && lyr.color, 0.10) + ';border-color:' + _hexA(lyr && lyr.color, 0.30) + ';">' + _giIco('box') + ' ' + _esc(subTxt) + '</span>' : '') +
                   // Counts-As pill (user request: the item detail was missing the
                   // WORN / CARRY / CONSUMABLE label). `countsAsType` is the SAME
                   // resolver the row's own pill uses two blocks up, so the popover
@@ -2287,7 +2332,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
                   '<span class="gid-badge gid-badge-counts-as' + countsAsP.cls + '" title="' + _esc(countsAsP.tip) + '">' + countsAsP.label + '</span>' +
                 '</div>' +
                 '<div class="gid-meta-row">' +
-                  (g.brand ? '<span class="gid-meta-left">&#127991;&#65039; ' + _esc(g.brand) + '</span>' : '<span class="gid-meta-left"></span>') +
+                  (g.brand ? '<span class="gid-meta-left">' + _giIco('tag') + ' ' + _esc(g.brand) + '</span>' : '<span class="gid-meta-left"></span>') +
                   '<span class="gid-wt">' + wtStr + '</span>' +
                 '</div>' +
                 // OWNED rows only. A ghost IS a packed NOT-IN-CLOSET
@@ -2305,7 +2350,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
                 // MUST items explain WHY (user: "if an item is a must we need
                 // to add to the item details the reason"). Ghost-packed
                 // essentials carry _must; owned rows carry the rules badge.
-                ((g._badge === _tierWord('RECOMMENDED') || g._must === true) ? '<br><span class="dh-reason">&#9888;&#65039; ' + _esc(_mustReason(g, wxCtx)) + '</span>' : ''),
+                ((g._badge === _tierWord('RECOMMENDED') || g._must === true) ? '<br><span class="dh-reason">' + _giIco('alert') + ' ' + _esc(_mustReason(g, wxCtx)) + '</span>' : ''),
               // A PLAN-added row has no closet record behind it to swap and
               // nothing this pack owns to show in Full Details: both buttons
               // opened surfaces about an item that does not exist yet (user
@@ -2318,7 +2363,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
               // same case: its amount and name are owned by the meal planner, so
               // the gear item dialog has nothing to open (user request: hide Full
               // Details on a Hydration & Nutrition row).
-              fullHtml: (planOwned || g._derivedHydration) ? '' : '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(g._name) + '">&#128203; Full Details</button>',
+              fullHtml: (planOwned || g._derivedHydration) ? '' : '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(g._name) + '">' + _giIco('list') + ' Full Details</button>',
               actionsHtml:
                 // ONE rule for a Hydration & Nutrition row: NO actions. Every
                 // button here was wrong for one — Swap asked the closet for a
@@ -2336,7 +2381,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
                 ((planOwned || _isPlanOwnedRow(g))
                   ? (_planRowsEditableElsewhere()
                     ? ''
-                    : '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">&#10005; Remove</button>')
+                    : '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">' + _giIco('trash') + ' Remove</button>')
                   // A row the USER packs: Swap asks the closet for a
                   // substitute; a ghost (packed NOT-IN-CLOSET placeholder) has
                   // no closet record, so it is promoted instead of edited
@@ -2344,13 +2389,13 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
                   // ghost via '+ Add to Closet', reuse the ghost name and delete
                   // the ghost map entry immediately"); an owned row is edited;
                   // Remove takes it out of the pack.
-                  : '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-swap="' + _esc(g._name) + '">&#128260; Swap</button>' +
+                  : '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-swap="' + _esc(g._name) + '">' + _giIco('swap') + ' Swap</button>' +
                     (g._ghost
                       ? (opts.canCreateCloset === false
                         ? ''
                         : '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-action="open-gear-closet">' + _esc(_tt('widget.gearpack.addToCloset', '+ Add to Closet')) + '</button>')
-                      : '<button type="button" class="edit gp-dpa gp-dpa-edit" data-gp-edit="' + _esc(g._name) + '">&#9999;&#65039; Edit</button>') +
-                    '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">&#10005; Remove</button>')
+                      : '<button type="button" class="edit gp-dpa gp-dpa-edit" data-gp-edit="' + _esc(g._name) + '">' + _giIco('edit') + ' Edit</button>') +
+                    '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">' + _giIco('trash') + ' Remove</button>')
             }) +
           '</div>' +
         '</div>';

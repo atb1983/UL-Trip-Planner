@@ -391,6 +391,7 @@
       grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect>',
       ruler: '<path d="M3 5h18v4H3z"></path><path d="M7 5v2"></path><path d="M11 5v3"></path><path d="M15 5v2"></path><path d="M19 5v3"></path><path d="M5 14h14"></path><path d="M5 18h10"></path>',
       target: '<circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle>',
+      thermometer: '<path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"></path>',
       chart: '<path d="M4 19V5"></path><path d="M4 19h16"></path><path d="M8 16v-4"></path><path d="M12 16V8"></path><path d="M16 16v-6"></path>',
       shield: '<path d="M12 3 5 6v6c0 5 3.5 7.5 7 9 3.5-1.5 7-4 7-9V6l-7-3z"></path><path d="m9 12 2 2 4-4"></path>',
       scale: '<path d="M12 4v16"></path><path d="M5 8h14"></path><path d="M7 8 4 14h6L7 8z"></path><path d="M17 8 14 14h6l-3-6z"></path>',
@@ -2346,7 +2347,7 @@
       lbl = labels.join(' \u00B7 ');
     }
     return '<span class="dh-temp-bar" style="' + grad + '" aria-hidden="true"></span>' +
-      '<span class="dh-temp-lbl">\uD83C\uDF21\uFE0F ' + _esc(lbl) + '</span>';
+      '<span class="dh-temp-lbl"><span class="gop-ui-ico" aria-hidden="true">' + _gopSvg('thermometer', '') + '</span> ' + _esc(lbl) + '</span>';
   }
 
   // Temperature band containing a live temperature — drives the simulator's

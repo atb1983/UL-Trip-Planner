@@ -11667,10 +11667,15 @@ async function runTests() {
     t.assert(slot2._innerHTML.indexOf('gp-sub') !== -1,
       'parent-only token falls back to the layer-label caption');
     const meta = (() => {
-      const start = rowOf('adidas t shirt blue').indexOf('gp-dp-meta');
-      // Wide enough to cross the canonical SVG badge before the subcaption;
-      // the old fixed 500-char window measured a shorter emoji badge.
-      return start === -1 ? '' : rowOf('adidas t shirt blue').slice(start, start + 2000);
+      // Read from the WHOLE response, not the 2600-char row window: the dialog
+      // draws its badge icons as inline SVG now, so those paths alone push
+      // `gp-dp-meta` past the window `rowOf` keeps. The block ENDS at the action
+      // row rather than at a character count for the same reason.
+      const at = html.indexOf('data-gp-item="adidas t shirt blue"');
+      const start = at === -1 ? -1 : html.indexOf('gp-dp-meta', at);
+      if (start === -1) return '';
+      const end = html.indexOf('gp-dp-actions', start);
+      return html.slice(start, end === -1 ? start + 3000 : end);
     })();
     t.assert(meta.indexOf('Active Layer') !== -1 && meta.indexOf('Clothing · Active Layer') === -1,
       'detail popover meta also carries the subcategory without the category');
