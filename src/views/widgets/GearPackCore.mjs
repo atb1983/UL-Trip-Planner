@@ -1244,6 +1244,15 @@ function _ghostRow(name, entry) {
       var next = {};
       for (var k in cur) { if (cur.hasOwnProperty(k)) next[k] = cur[k]; }
       for (var uk in (update || {})) { if (update.hasOwnProperty(uk)) next[uk] = update[uk]; }
+      // A CONFIRMATION BELONGS TO THE PACK IT WAS GIVEN FOR. Recording the
+      // checklist signature at confirm time is what lets a restart tell a
+      // hydration re-write of the SAME pack from a real change: without it the
+      // boot re-read cleared packedComplete and the confirmed pack came back
+      // unconfirmed (user report 2026-11).
+      if (next.packedComplete === true && !next.packedChecklistSig) {
+        next.packedChecklistSig = _gearTripChecklistSignature();
+      }
+      if (next.packedComplete === false) delete next.packedChecklistSig;
       window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(next));
       // Announce the write on the SAME channel the Active Trip view's own
       // confirm actions use (atSaveConfirmState). The briefing checklist
@@ -1439,7 +1448,35 @@ function _ghostRow(name, entry) {
   // surface (the dashboard's simulator included) happens to be mounted.
   var _gearConfirmedChecklist = null;
   function _gearTripChecklistSignature() {
-    try { return _gearGet('td_gear_checklist', 'trip') || ''; } catch (_) { return ''; }
+    // SEMANTIC signature: the PACKED ROWS, sorted. A raw JSON string made a
+    // re-serialized or re-ordered checklist look like a changed pack, so the
+    // boot re-read invalidated a confirmation nobody had touched (user report
+    // 2026-11: confirmed pack came back unconfirmed after a restart).
+    //
+    // It covers the GHOST map too (`td_gear_packed_missing`): a row packed but
+    // not in the closet is still a packed row, and adopting one into the
+    // closet is a pack change that must reopen the confirmation.
+    var parts = [];
+    try {
+      var raw = _gearGet('td_gear_checklist', 'trip') || '';
+      var map = raw ? ((typeof raw === 'string') ? JSON.parse(raw) : raw) : null;
+      if (map && typeof map === 'object') {
+        for (var k in map) {
+          if (map.hasOwnProperty(k) && map[k]) parts.push('c:' + String(k));
+        }
+      }
+    } catch (_) { /* an unreadable checklist is no rows */ }
+    try {
+      var rawG = _gearGet('td_gear_packed_missing', 'trip') || '';
+      var ghosts = rawG ? ((typeof rawG === 'string') ? JSON.parse(rawG) : rawG) : null;
+      if (ghosts && typeof ghosts === 'object') {
+        for (var g in ghosts) {
+          if (ghosts.hasOwnProperty(g)) parts.push('g:' + String(g));
+        }
+      }
+    } catch (_) { /* an unreadable ghost map is no rows */ }
+    parts.sort();
+    return parts.join('\u0001');
   }
   function _gearMarkChecklistReconciled() {
     _gearConfirmedChecklist = _gearTripChecklistSignature();
@@ -1447,6 +1484,16 @@ function _ghostRow(name, entry) {
   // Seeded at load: the checklist already on the device is the one any
   // confirmation in it was given for, so the boot re-read has nothing to clear.
   _gearMarkChecklistReconciled();
+  // MIGRATION: a confirmation written before signatures existed is stamped
+  // with the pack it was given for, once, at load. Without this the first
+  // boot re-read after upgrading would still revoke it (user report 2026-11).
+  // A later real change moves the signature and revokes it normally.
+  try {
+    var _bootConfirm = _readConfirmState();
+    if (_bootConfirm && _bootConfirm.packedComplete === true && !_bootConfirm.packedChecklistSig) {
+      _persistConfirm({ packedComplete: true });
+    }
+  } catch (_) { /* storage unavailable — nothing to migrate */ }
 
   /**
    * Has the TRIP's checklist changed since the confirmation was last reconciled
@@ -1460,11 +1507,16 @@ function _ghostRow(name, entry) {
     return true;
   }
 
-  function _invalidateGearConfirmation() {
+  function _invalidateGearConfirmation(force) {
     if (!_confirmationIsTripOwned()) return;
     try {
       var cs = _readConfirmState();
       if (!cs || !cs.packedComplete) return;
+      // Same pack as the one confirmed? Then nothing to revoke — this is the
+      // boot re-read (or a re-serialization) announcing, not an edit. Only a
+      // confirmation that recorded no signature (legacy) falls through, so a
+      // build before this rule still behaves as it did.
+      if (!force && cs.packedChecklistSig && cs.packedChecklistSig === _gearTripChecklistSignature()) return;
       _persistConfirm({ packedComplete: false });
       // Re-sync the Active Trip chrome (stepper badge, deploy-row confirm
       // CTA) so the invalidation is visible immediately. Guarded for
@@ -9230,6 +9282,11 @@ function _scanTripTemps(dayArr, draft) {
       || action === 'swap' || action === 'autoPack' || action === 'category'
       || action === 'packAll' || action === 'unpackAll' || action === 'clear'
       || action === 'rename') _setGhostPacked(ghosts);
+    // A REAL mutation reopens the review even when the checklist text did not
+    // change: adopting a ghost moves the row from the ghost map into the
+    // closet, and the ghost map is written after `_writeChecklist`. Forced,
+    // because the signature comparison is for BOOT re-reads, not edits.
+    _invalidateGearConfirmation(true);
     return result;
   }
 
