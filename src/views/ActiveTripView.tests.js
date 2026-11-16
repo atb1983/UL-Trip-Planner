@@ -14380,13 +14380,23 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     // and a box-sizing that keeps the 44px target from overflowing the list
     // (user report 2026-11: the gear row read as an unstyled button).
     var doorCss = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
-    var doorRule = (doorCss.match(/\.at-tl-row-action\s*\{[^}]*\}/) || [''])[0];
+    var doorRule = (doorCss.match(/\.at-tl-checks \.at-tl-row-action\.at-tl-row\s*\{[^}]*\}/) || [''])[0];
     tester.assert(/border-bottom:\s*1px solid/.test(doorRule),
       'the door row keeps the checklist divider');
     tester.assert(/background:\s*transparent/.test(doorRule),
       'and draws no native button face (the amber pending surface comes from the row rule)');
     tester.assert(/box-sizing:\s*border-box/.test(doorRule),
       'and sizes to the row, not past it');
+    // A <button> is not a <div>: the rule must restate the whole row box, or a
+    // host/legacy button rule that slips in wins a property nobody declared
+    // (user report 2026-11: the gear row still looked like a native button).
+    tester.assert(/display:\s*grid/.test(doorRule)
+      && /grid-template-columns:\s*78px 14px 1fr/.test(doorRule),
+      'the door is laid out as the checklist grid row, not a button');
+    tester.assert(/border-radius:\s*0/.test(doorRule) && /box-shadow:\s*none/.test(doorRule),
+      'and declares the corner/shadow a native button would otherwise keep');
+    tester.assert(/appearance:\s*none/.test(doorRule) && /padding:\s*6px 0/.test(doorRule),
+      'with the native appearance and button padding turned off explicitly');
     var openedPanels = [];
     var prevShowPanel = w.globalShowPanel;
     var prevSideRoute = w.atRoutePanelToSideInspector;

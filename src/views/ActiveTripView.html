@@ -8937,30 +8937,46 @@
     background: var(--warning, #f59e0b);
   }
   /* A pending check that IS a door (the gear row). It is a real <button>, so
-     focus/keyboard and the 44px target come from the platform; only the native
-     chrome is stripped and the row's own amber surface kept. */
-  .at-tl-row-action {
+     focus/keyboard and the 44px target come from the platform — which also
+     means every piece of native button chrome must be turned off HERE rather
+     than inherited from wherever the timeline is mounted (user report 2026-11:
+     the row still rendered as a native button). A button is not a div, so the
+     rule restates the row's whole box: layout, spacing, border, radius, face,
+     type and motion. The selector repeats the row's own classes so no host or
+     legacy `button` rule can outrank it. The amber pending surface still comes
+     from the `.at-tl-checks` rule above, which is more specific than this one. */
+  .at-tl-checks .at-tl-row-action.at-tl-row {
     -webkit-appearance: none;
     appearance: none;
+    display: grid;
+    grid-template-columns: 78px 14px 1fr;
+    align-items: center;
+    justify-content: normal;
+    gap: 8px;
     box-sizing: border-box;
     width: 100%;
     min-height: 44px;
     margin: 0;
-    /* The row IS a button, but it must still read as a ROW: the native face
-       and chrome go, while the checklist's divider stays (a bare `border: 0`
-       deleted the line every sibling row draws, so the door looked unstyled
-       and taller than the list it sits in — user report 2026-11). The amber
-       pending surface comes from the `.at-tl-checks` rule above, which is more
-       specific than this one. */
+    padding: 6px 0;
     border: 0;
     border-bottom: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.12));
+    border-radius: 0;
     background: transparent;
-    font: inherit;
-    text-align: left;
+    box-shadow: none;
     color: inherit;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 400;
+    font-style: normal;
+    line-height: 1.4;
+    letter-spacing: normal;
+    text-align: left;
+    text-decoration: none;
+    text-transform: none;
     cursor: pointer;
+    transition: none;
   }
-  .at-tl-row-action:last-child { border-bottom: 0; }
+  .at-tl-checks .at-tl-row-action.at-tl-row:last-child { border-bottom: 0; }
   .at-tl-checks .at-tl-row-action:not(.is-done):not(.is-na):hover {
     background: rgba(245, 158, 11, 0.16);
   }
