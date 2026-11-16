@@ -12858,8 +12858,8 @@ async function runTests() {
     t.assert(sb.sandbox.tdEnvPreviewIsNow(st) === false, 'leaving Now clears the flag');
     t.assert(bindText('env-temp-now') === '11–36°C',
       'ALL returns: the window range is back (got ' + bindText('env-temp-now') + ')');
-    t.assert(sb.sandbox.tdEnvBandScopeText(sb.canvas.querySelector('#td-briefing-env') || sb.canvas, st) === 'Trip',
-      'ALL: the band caption names the window again');
+    t.assert(sb.sandbox.tdEnvBandScopeText(sb.canvas.querySelector('#td-briefing-env') || sb.canvas, st) === 'for the whole trip',
+      'ALL: the band caption names the window again ("for the whole trip")');
 
     // A day tap leaves Now too (it is a scope, not a sticky mode).
     sb.sandbox._tdEnvPreviewNow = true;
@@ -18693,7 +18693,7 @@ async function runTests() {
     });
     const beforePreviewDay = sb.sandbox.window._tdEnvPreviewDay;
     try {
-      t.assert(sb.sandbox.tdEnvBandScopeText(scopeCard(false), st) === 'Trip',
+      t.assert(sb.sandbox.tdEnvBandScopeText(scopeCard(false), st) === 'for the whole trip',
         'multi-day with no day selected → the caption names the window');
       sb.sandbox.window._tdEnvPreviewDay = '2026-08-07';
       sb.sandbox._tdEnvPreviewDay = '2026-08-07';

@@ -2286,7 +2286,7 @@ globalThis.tdEnvBandScopeText = function tdEnvBandScopeText(card, state) {
     return tdI18nText('designer.env.band.scopeNow', 'Now');
   }
   if (idx < 0 && strip && strip.hidden === false) {
-    return tdI18nText('designer.env.band.scopeAll', 'Trip');
+    return tdI18nText('designer.env.band.scopeAll', 'for the whole trip');
   }
   var d = (typeof tdEnvPreviewDate === 'function') ? tdEnvPreviewDate(state) : state.startDate;
   var dt = d ? new Date(d) : null;
