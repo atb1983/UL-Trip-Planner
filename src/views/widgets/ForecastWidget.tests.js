@@ -769,7 +769,7 @@ async function runTests() {
       },
     });
     const todayLabelNo = slotNoNow.querySelector('[data-bind="fc-hero-today"]');
-    t.assert(!!todayLabelNo && todayLabelNo.textContent === 'Today · Fri 4 Sep',
+    t.assert(!!todayLabelNo && todayLabelNo.textContent === 'Today Fri 4 Sep',
       'hero badge label appends the calendar date when present');
     const nowLineNo = slotNoNow.querySelector('[data-bind="fc-hero-nowline"]');
     t.assert(!!nowLineNo && nowLineNo.hidden === true,

@@ -1202,9 +1202,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       // (freezing → cold blue … hot → red), same grade scale as the day cards.
       setAttr('fc-hero-temp', 'class', 'fc-hero-temp fc-grade-' + grade);
       setText('fc-hero-range', (hHigh != null ? Math.round(hHigh) + '°' : '--') + ' / ' + (hLow != null ? Math.round(hLow) + '°' : '--'));
-      // TODAY card identity (user request): the hero label hydrates to the
-      // localized Today + the calendar date when the provider supplies one.
-      setText('fc-hero-today', _t('widget.forecast.today', 'Today') + (hero.dateLabel ? ' · ' + hero.dateLabel : ''));
+      // TODAY card identity: the hero label hydrates to the localized Today
+      // plus the calendar date when the provider supplies one.
+      setText('fc-hero-today', _t('widget.forecast.today', 'Today') + (hero.dateLabel ? ' ' + hero.dateLabel : ''));
       // The NOW tag only claims "current" when real current data exists.
       var heroNowLine = slotEl.querySelector('[data-bind="fc-hero-nowline"]');
       var hasCurrent = !!(weather.current && typeof weather.current.temp === 'number');
