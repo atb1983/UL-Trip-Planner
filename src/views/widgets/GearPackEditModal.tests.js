@@ -1268,8 +1268,11 @@ assert(/\.gp-em-dw-acts .gw-pack-btn .gp-em-foot-ico\{display:none;\}/.test(dwLa
 assert(/\.gp-em-dw-acts\{overflow-x:auto;/.test(dwLadder.p400)
   && /\.gp-em-dw-acts .gw-pack-btn\{flex:0 0 auto;padding:0 8px;\}/.test(dwLadder.p400),
   'and below 400px both rows scroll rather than truncate a label that says what it does');
-assert(/\.gp-em-foot--ack\{[^}]*flex-wrap:wrap;/.test(stylesheetText),
-  '…and the row wraps rather than overlapping when even that is not enough');
+assert(/\.gp-em-foot \.gw-progress-card\.gp-em-foot--ack\{[^}]*flex-wrap:nowrap;/.test(stylesheetText)
+  && /\.gp-em-foot \.gw-progress-card\.gp-em-foot--ack\{[^}]*align-items:center;/.test(stylesheetText),
+  'the dead-weight footer keeps every control on one vertically centered line');
+assert(/\.gp-em-foot \.gw-progress-card\.gp-em-foot--ack \.gp-em-dw-acts\{[^}]*overflow-x:auto;/.test(stylesheetText),
+  '…and its action pair scrolls instead of wrapping when the row runs out of width');
 assert(/\.gp-em-foot \.gw-confirm-ico \.gp-em-dw-state-ico\{[^}]*margin-right:0;/.test(stylesheetText),
   'the OK\'s checkmark takes the button\'s own gap, not the toggle\'s 4px margin on top of it');
 // On a phone the SAME `width:auto` is overridden back to full width by the
