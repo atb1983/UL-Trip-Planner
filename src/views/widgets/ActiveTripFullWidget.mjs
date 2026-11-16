@@ -45,6 +45,26 @@ function _esc(s) {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+// ── The chronology's marks ────────────────────────────────────────────────
+// Every mark in the Trail chronology and the stop timeline comes from the
+// stroke registry (`UL_ICONS`), tinted per kind. A pictograph standing alone in
+// an icon position asks the platform's text fallback for a glyph no font
+// carries — that is the boxed-hex complaint behind this rule. The tint is
+// decoration, never the message: the row's label says what happened, so
+// colour is not the only signal.
+var ATF_TL_ICO = {
+  '📍': 'svgPin', '🚩': 'svgPin', '➜': 'svgRoute', '🏁': 'svgFlag',
+  '⛺': 'svgCamp', '☕': 'svgCoffee', '🌅': 'svgSunrise', '🛒': 'svgBox'
+};
+function _atfTlIco(nameOrGlyph, tint) {
+  var key = String(nameOrGlyph == null ? '' : nameOrGlyph);
+  var svgName = (key.charAt(0) === 's' && key.charAt(1) === 'v' && key.charAt(2) === 'g')
+    ? key : (ATF_TL_ICO[key] || 'svgPin');
+  var svg = '';
+  try { svg = (typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS[svgName]) || ''; } catch (_) { svg = ''; }
+  return '<span class="atf-tl-ico" aria-hidden="true"' + (tint ? ' style="color:' + tint + '"' : '') + '>' + svg + '</span>';
+}
+
 // A PLACE NAME IS A DOOR (user request 2026-11): the card's title and the
 // next-stop name open the SAME read-only place panel the Active Trip hero's
 // current-location band opens (`place-details`, owned by SetLocationPanel;
@@ -5389,7 +5409,9 @@ function mountActiveTripFull(slotEl, props) {
                 };
                 for (var _ti = 0; _ti < _tl.past.length; _ti++) {
                   var _tr = _tl.past[_ti];
-                  var _trIco = _tr.kind === 'break' ? '☕' : (_tr.kind === 'camp-in' ? '⛺' : (_tr.kind === 'camp-out' ? '🌅' : (_tr.kind === 'return' ? '🏁' : '📍')));
+                  var _trIco = _atfTlIco(
+                    _tr.kind === 'break' ? 'svgCoffee' : (_tr.kind === 'camp-in' ? 'svgCamp' : (_tr.kind === 'camp-out' ? 'svgSunrise' : (_tr.kind === 'return' ? 'svgFlag' : 'svgPin'))),
+                    _tr.kind === 'break' ? '#fbbf24' : (_tr.kind === 'camp-in' ? '#a78bfa' : (_tr.kind === 'camp-out' ? '#f59e0b' : (_tr.kind === 'return' ? '#34d399' : '#38bdf8'))));
                   var _trLbl;
                   if (_tr.kind === 'break') {
                     _trLbl = _tr.minutes != null
@@ -5409,7 +5431,7 @@ function mountActiveTripFull(slotEl, props) {
                       ((_ti < _tl.past.length - 1 || _tl.next) ? '<div class="atf-tl-line atf-tl-line--done"></div>' : '') +
                     '</div>' +
                     '<div class="atf-tl-body"><div class="atf-tl-head">' +
-                      '<span class="atf-tl-ico" aria-hidden="true">' + _trIco + '</span>' +
+                      _trIco +
                       '<span class="atf-tl-name">' + _esc(_tlClock(_tr.at)) + ' · ' + _esc(_trLbl) + '</span>' +
                     '</div></div>' +
                   '</div>';
@@ -5418,7 +5440,7 @@ function mountActiveTripFull(slotEl, props) {
                   _tlRows += '<div class="atf-tl-row">' +
                     '<div class="atf-tl-rail"><div class="atf-tl-dot atf-tl-dot--current"></div></div>' +
                     '<div class="atf-tl-body"><div class="atf-tl-head">' +
-                      '<span class="atf-tl-ico" aria-hidden="true">➜</span>' +
+                      _atfTlIco('svgRoute', '#22d3ee') +
                       '<span class="atf-tl-name atf-tl-name--current">' + _esc(_t('at.trail.next', 'Next: {name}', { name: _tl.next.name })) + '</span>' +
                     '</div></div>' +
                   '</div>';
@@ -5430,7 +5452,7 @@ function mountActiveTripFull(slotEl, props) {
                   _tlRows += '<div class="atf-tl-row">' +
                     '<div class="atf-tl-rail"><div class="atf-tl-dot atf-tl-dot--ahead"></div></div>' +
                     '<div class="atf-tl-body"><div class="atf-tl-head">' +
-                      '<span class="atf-tl-ico" aria-hidden="true">🏁</span>' +
+                      _atfTlIco('svgFlag', '#fbbf24') +
                       '<span class="atf-tl-name">' + _esc(_t('at.trail.projectedReturn', 'Projected return {time}', { time: _trailProj.label })) +
                         ' · ' + _esc(_atfReturnDeltaText(_trailProj)) + '</span>' +
                     '</div></div>' +
@@ -5440,7 +5462,7 @@ function mountActiveTripFull(slotEl, props) {
                   _tlRows += '<div class="atf-tl-row">' +
                     '<div class="atf-tl-rail"><div class="atf-tl-dot atf-tl-dot--done"></div></div>' +
                     '<div class="atf-tl-body"><div class="atf-tl-head">' +
-                      '<span class="atf-tl-ico" aria-hidden="true">🏁</span>' +
+                      _atfTlIco('svgFlag', '#34d399') +
                       '<span class="atf-tl-name atf-tl-name--done">' + _esc(_t('at.trail.complete', 'Route complete')) + '</span>' +
                     '</div></div>' +
                   '</div>';
@@ -5484,7 +5506,7 @@ function mountActiveTripFull(slotEl, props) {
                     '</div>' +
                     '<div class="atf-tl-body">' +
                       '<div class="atf-tl-head">' +
-                        '<span class="atf-tl-ico" aria-hidden="true">\u2615</span>' +
+                        _atfTlIco('svgCoffee', '#fbbf24') +
                         '<span class="atf-tl-breakname">' + _esc(_t('widget.activeTrip.route.onBreak', 'On break')) + '</span>' +
                       '</div>' +
                       '<div class="atf-tl-breakmeta">' +
@@ -5631,7 +5653,7 @@ function mountActiveTripFull(slotEl, props) {
                       '</div>' +
                       '<div class="atf-tl-body">' +
                         '<div class="atf-tl-head">' +
-                          '<span class="atf-tl-ico">' + _rs.ico + '</span>' +
+                          _atfTlIco(_rs.ico, _rs.current ? '#22d3ee' : (_rs.done ? '#94a3b8' : '')) +
                           '<span class="atf-tl-name' + (_rsState === 'current' ? ' atf-tl-name--current' : (_rsState === 'done' ? ' atf-tl-name--done' : '')) + '">' + _esc(_rs.name) + '</span>' +
                           (_rs.done ? '<span class="atf-tl-check">✓</span>' : '') +
                         '</div>' +
@@ -5724,14 +5746,14 @@ function mountActiveTripFull(slotEl, props) {
                         + ' data-atf-mark-id="' + _esc(String(_twId)) + '"'
                         + ' aria-pressed="' + (on ? 'true' : 'false') + '"'
                         + ' aria-label="' + _esc(ariaLbl) + '">'
-                        + '<span aria-hidden="true">' + icon + '</span> ' + _esc(label)
+                        + _atfTlIco(icon) + ' ' + _esc(label)
                         + '</button>';
                     };
                     var _markRow = '<div class="atf-mark-row">'
-                      + _markBtn('camp', _isCampMarked, '⛺',
+                      + _markBtn('camp', _isCampMarked, 'svgCamp',
                         _t('widget.activeTrip.route.camp', 'Camp'),
                         _t('widget.activeTrip.route.markCampAria', 'Mark {name} as a camp', { name: (_tw && _tw.name) || '' }))
-                      + _markBtn('resupply', _isResupplyMarked, '🛒',
+                      + _markBtn('resupply', _isResupplyMarked, 'svgBox',
                         _t('widget.activeTrip.route.resupply', 'Resupply'),
                         _t('widget.activeTrip.route.markResupplyAria', 'Mark {name} as a resupply stop', { name: (_tw && _tw.name) || '' }))
                       + '</div>';
@@ -5742,7 +5764,7 @@ function mountActiveTripFull(slotEl, props) {
                       '</div>' +
                       '<div class="atf-tl-body">' +
                         '<div class="atf-tl-head">' +
-                          '<span class="atf-tl-ico">' + _ico + '</span>' +
+                          _atfTlIco(_ico, _isFirst ? '#38bdf8' : (_isLastT ? '#fbbf24' : '#94a3b8')) +
                           '<span class="atf-tl-name' + (_stopState === 'current' ? ' atf-tl-name--current' : (_stopState === 'done' ? ' atf-tl-name--done' : '')) + '">' + _esc(_tw.name) + '</span>' +
                           (_isDone ? '<span class="atf-tl-check">✓</span>' : '') +
                           '<span class="atf-wp-flags" data-atf-flags="' + _ti + '">' + _atfWpFlagsHtml(_wpFlags) + '</span>' +
@@ -5793,7 +5815,7 @@ function mountActiveTripFull(slotEl, props) {
                     '</div>' +
                     '<div class="atf-tl-body">' +
                       '<div class="atf-tl-head">' +
-                        '<span class="atf-tl-ico" aria-hidden="true">\u2615</span>' +
+                        _atfTlIco('svgCoffee', '#fbbf24') +
                         '<span class="atf-tl-breakspan">' + _esc(_t('widget.activeTrip.route.breaks', 'Breaks')) + '</span>' +
                       '</div>' +
                       '<div class="atf-tl-meta">' + _esc(_pbMeta) + '</div>' +

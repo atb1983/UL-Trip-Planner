@@ -156,6 +156,28 @@ function buildSandbox(opts) {
   return { sandbox: sb };
 }
 
+// Overnight camp days (user request): an overnight trip that camps D1 and not
+// D2 must SAY so on this widget. The schedule contract owns which nights camp;
+// a draft with no `overnightCamps` produces no note rather than a guess.
+async function pitchCampNoteHtml(camps) {
+  const sb = buildSandbox({
+    weatherService: { getWeatherData: function () { return { current: { wind: 8, windDeg: 90, temp: 20, rain: 5 } }; } }
+  });
+  sb.sandbox.window.UL_ICONS = { svgCamp: '<svg class="ul-ico-svg" data-ico="camp"></svg>', svgMoon: '<svg class="ul-ico-svg" data-ico="moon"></svg>' };
+  sb.sandbox.window.atReadTripDraft = function () {
+    return {
+      startDate: '2026-11-16T08:00',
+      durationDays: 2,
+      itinerarySchedule: { overnightCamps: camps }
+    };
+  };
+  vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+  vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+  const slot = buildMockSlot();
+  sb.sandbox.window.mountPitchWidget(slot);
+  return slot._innerHTML;
+}
+
 async function runTests() {
   const tester = new SimpleTester();
 
@@ -172,6 +194,21 @@ async function runTests() {
       'no private celestial-gate copy survives — the shared owner is the only one');
     t.assert(/window\.mountPitchWidget\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.unmountPitchWidget\s*=/.test(mjsSrc), 'unmount attached');
+  });
+
+  await tester.group('camp days: the widget says which night camps and which does not', async (t) => {
+    const oneNight = await pitchCampNoteHtml([{ dayIndex: 0, name: 'Refugio' }]);
+    t.assert(/data-pw-camp-note="1"/.test(oneNight), 'a camp night is stated as such');
+    t.assert(oneNight.indexOf('Camp night 1') !== -1, 'and names the night it belongs to');
+
+    const secondNight = await pitchCampNoteHtml([{ dayIndex: 1 }]);
+    t.assert(/data-pw-camp-note="0"/.test(secondNight), 'a day with no planned camp says so');
+    t.assert(secondNight.indexOf('No camp night 1') !== -1,
+      'the note speaks about the SELECTED day, not the one that does camp');
+
+    const derived = await pitchCampNoteHtml([]);
+    t.assert(derived.indexOf('data-pw-camp-note') === -1,
+      'no schedule → no claim about which nights camp');
   });
 
   await tester.group('mount renders pitch card markup', (t) => {

@@ -7821,7 +7821,7 @@ function atAllMovableSlots() {
 // ONE composer for the rows: it reads the draft's own stamps and the confirm
 // state's stamps and emits them in clock order. A fact with no recorded time
 // is omitted — the log never invents "at" from a boolean.
-function atBuildTripTimelineRows(draft, cs) {
+function atBuildTripTimelineRows(draft, cs, nowIn) {
   var d = draft || {};
   var s = cs || {};
   var out = [];
@@ -7859,6 +7859,40 @@ function atBuildTripTimelineRows(draft, cs) {
       name: String(camp.name || '').trim()
     });
   }
+  // Expected arrivals: the plan's own times for stops that have not happened
+  // yet (schedule contract `stops[].plannedArrivalAt`). The log states the
+  // promise; it never derives an ETA the plan does not carry.
+  var nowRef = (typeof nowIn === 'number' && isFinite(nowIn)) ? nowIn : Date.now();
+  var schedStops = (d.itinerarySchedule && Array.isArray(d.itinerarySchedule.stops))
+    ? d.itinerarySchedule.stops : [];
+  for (var si = 0; si < schedStops.length; si++) {
+    var sp = schedStops[si];
+    if (!sp) continue;
+    var etaAt = Date.parse(sp.plannedArrivalAt || sp.plannedArriveAt || '');
+    if (!isFinite(etaAt) || etaAt < nowRef) continue;
+    add(etaAt, 'eta', { name: String(sp.name || '').trim() });
+  }
+  // Ahead/behind: the ONE pace seam (`WaypointCheckins.paceSummary` →
+  // `PaceEngine.checkInPace`) measured at the last located check-in. Fewer than
+  // two located check-ins and there is no row — the log never guesses.
+  try {
+    var WCp = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    if (WCp && typeof WCp.loadCheckins === 'function' && typeof WCp.paceSummary === 'function'
+        && window.localStorage) {
+      var paceList = WCp.loadCheckins(window.localStorage, atRouteKey(d)) || [];
+      var ps = WCp.paceSummary(paceList, {});
+      if (ps && ps.ok === true && isFinite(Number(ps.minutesAhead))) {
+        var lastRec = paceList[paceList.length - 1] || {};
+        var lastAt = Date.parse(lastRec.timestamp);
+        if (isFinite(lastAt)) {
+          add(lastAt, 'pace', {
+            n: Math.round(Math.abs(Number(ps.minutesAhead))),
+            ahead: Number(ps.minutesAhead) > 0
+          });
+        }
+      }
+    }
+  } catch (_) { /* pace is optional — no bridge, no row */ }
   out.sort(function (a, b) { return a.at - b.at; });
   return out;
 }
@@ -7901,7 +7935,17 @@ function atRenderBriefingTimeline(panel, draftIn, csIn) {
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
       var label = '';
-      if (row.kind === 'camp') {
+      if (row.kind === 'eta') {
+        var etaName = String((row.vars && row.vars.name) || '').trim();
+        label = etaName
+          ? _atT('at.timeline.eta', 'Expected at {name}', row.vars)
+          : _atT('at.timeline.etaNoName', 'Expected arrival');
+      } else if (row.kind === 'pace') {
+        var pv = row.vars || {};
+        label = pv.ahead
+          ? _atT('at.timeline.paceAhead', '{n} min ahead of plan', pv)
+          : _atT('at.timeline.paceBehind', '{n} min behind plan', pv);
+      } else if (row.kind === 'camp') {
         var nm = String((row.vars && row.vars.name) || '').trim();
         var night = row.vars && row.vars.n;
         if (nm && night) label = _atT('at.timeline.campNamed', 'Camp · night {n} · {name}', row.vars);
