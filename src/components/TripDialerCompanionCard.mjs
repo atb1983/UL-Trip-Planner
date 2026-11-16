@@ -928,7 +928,7 @@ function _renderOnTrailCard(params, phase) {
   // be walking", stated as a reference the walker can hold themselves to.
   var paceTxt = _trailPaceTxt(draft);
   var cells = '<div class="br-ot-cell br-ot-cell--pace">'
-    + '<span class="br-ot-cell-lbl"><span aria-hidden="true">🥾</span> '
+    + '<span class="br-ot-cell-lbl"><span aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgFootprints || '') + '</span> '
     + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellPace', 'Pace')) + '</span>'
     + '<strong class="br-ot-cell-val">' + _tdccEsc(paceTxt || '—') + '</strong>'
     + '<span class="br-ot-cell-hint">'
@@ -950,7 +950,7 @@ function _renderOnTrailCard(params, phase) {
   // two surfaces cannot render the same fact twice.
   var host = (params.onTrail && typeof params.onTrail === 'object') ? params.onTrail : null;
   var clockTxt = (host && host.clock) ? String(host.clock)
-    : (elapsed != null ? '⏱ ' + _trailDuration(elapsed) : '');
+    : (elapsed != null ? _trailDuration(elapsed) : '');
   var retTxt = (host && host.returnLabel) ? String(host.returnLabel) : '';
   // The projection rides the SAME row as the plan it is measured against:
   // "Back by 08:00 · proj. 15:34 (+24 min)". Under the dead band the delta is
@@ -979,13 +979,13 @@ function _renderOnTrailCard(params, phase) {
     // ORDER: open-full THEN collapse (user request 2026-11), the same order the
     // Trip Score card's head uses — the ▾ toggle is the last control in the row,
     // so the two card heads read the same way.
-    +     '<button type="button" class="wam-expand br-card-expand" data-wam-expand="TripDialer" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.expandAria', 'Open full view')) + '"><span aria-hidden="true" class="wam-expand-ico">⛶</span></button>'
+    +     '<button type="button" class="wam-expand br-card-expand" data-wam-expand="TripDialer" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.expandAria', 'Open full view')) + '"><span aria-hidden="true" class="wam-expand-ico">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgExpand || '') + '</span></button>'
     +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleAria', 'Toggle Trip Dialer details', {})) + '" title="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleTitle', 'Collapse/Expand', {})) + '">▾</button>'
     +   '</div>'
     +   '<div class="br-card-sep"></div>'
     +   '<div class="br-ot-body">'
     +     '<div class="br-ot-top">'
-    +       (clockTxt ? '<div class="br-ot-clock" id="atf-status-big">' + _tdccEsc(clockTxt) + '</div>' : '')
+    +       (clockTxt ? '<div class="br-ot-clock" id="atf-status-big"><span aria-hidden="true" style="color:#94a3b8">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgClock || '') + '</span> ' + _tdccEsc(clockTxt) + '</div>' : '')
     +       (retTxt ? '<div class="br-ot-back"><span>' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailBackBy', 'Back by', {})) + '</span> <b>' + _tdccEsc(retTxt) + '</b>' + projHtml + '</div>' : '')
     +     '</div>'
     +     progressHtml
@@ -1128,7 +1128,7 @@ export function renderCompanionCardHtml(params) {
     // title and ▾ is the LAST control in the row. This builder kept the old
     // toggle-first order, so the same card read two different ways depending on
     // which render path drew it.
-    +     '<button type="button" class="wam-expand br-card-expand" data-wam-expand="TripDialer" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.expandAria', 'Open full view')) + '"><span aria-hidden="true" class="wam-expand-ico">⛶</span></button>'
+    +     '<button type="button" class="wam-expand br-card-expand" data-wam-expand="TripDialer" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.expandAria', 'Open full view')) + '"><span aria-hidden="true" class="wam-expand-ico">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgExpand || '') + '</span></button>'
     +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleAria', 'Toggle Trip Dialer details')) + '" title="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleTitle', 'Collapse/Expand')) + '">▾</button>'
     +   '</div>'
     +   '<div class="br-card-sep"></div>'

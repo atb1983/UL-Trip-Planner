@@ -14225,6 +14225,43 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(campHost.innerHTML.indexOf('night 2') === -1,
     'a trip that does not camp the second night lists no second camp');
 
+  // Expected arrivals + pace come from the two seams that own them: the
+  // schedule contract's planned times and the check-in pace summary. Neither
+  // is derived here, and a plan with no time produces no row.
+  var SCHED_DRAFT = Object.assign({}, DRAFT, {
+    itinerarySchedule: {
+      stops: [{ waypointId: 'wp-2', name: 'Puerto', plannedArrivalAt: '2099-01-01T12:00:00' }]
+    }
+  });
+  w.WaypointCheckins = {
+    loadCheckins: function () {
+      return [
+        { timestamp: '2026-11-16T09:40:00.000Z', lat: 1, lon: 1 },
+        { timestamp: '2026-11-16T10:40:00.000Z', lat: 2, lon: 2 }
+      ];
+    },
+    paceSummary: function () { return { ok: true, minutesAhead: 7 }; }
+  };
+  var planRows = w.atBuildTripTimelineRows(SCHED_DRAFT, CS);
+  var etaRow = planRows.filter(function (r) { return r.kind === 'eta'; })[0];
+  tester.assert(!!etaRow && etaRow.vars.name === 'Puerto',
+    'a planned arrival becomes an expected-arrival row');
+  var paceRow = planRows.filter(function (r) { return r.kind === 'pace'; })[0];
+  tester.assert(!!paceRow && paceRow.vars.n === 7 && paceRow.vars.ahead === true,
+    'pace states how far ahead the last check-in is');
+  tester.assert(!w.atBuildTripTimelineRows(SCHED_DRAFT, CS, Date.parse('2100-01-01T00:00:00Z'))
+    .some(function (r) { return r.kind === 'eta'; }),
+    'a planned arrival already in the past is not offered as an ETA');
+
+  var planHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline(
+    { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? planHost : null; } },
+    SCHED_DRAFT, CS);
+  tester.assert(planHost.innerHTML.indexOf('Expected at Puerto') !== -1,
+    'the log states the planned arrival');
+  tester.assert(planHost.innerHTML.indexOf('7 min ahead of plan') !== -1,
+    'and the pace delta, in the same sequence');
+
   // Tab switch: the briefing-only nodes stand down, the pane shows.
   var nodes = {
     '#at-canvas-inspector': { hidden: false },

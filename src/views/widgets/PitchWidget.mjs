@@ -80,6 +80,9 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     + '.wt-mn-tab:hover{background:rgba(255,255,255,0.05)}'
     + '.wt-mn-tab.active{background:rgba(6,182,212,0.12);border-color:rgba(6,182,212,0.4)}'
     + '.wt-mn-tab:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.pw-campnote{margin:6px 0 2px;padding:6px 8px;border-radius:7px;background:rgba(167,139,250,0.10);border:1px solid rgba(167,139,250,0.28);color:#c4b5fd;font-size:10px;font-weight:700;display:flex;align-items:center;gap:6px}'
+    + '.pw-campnote--none{background:rgba(148,163,184,0.08);border-color:rgba(148,163,184,0.22);color:var(--text-secondary,#94a3b8)}'
+    + '.pw-campnote-ico{display:inline-flex;font-size:12px}'
     + '@media (prefers-reduced-motion:reduce){.wt-mn-tab{transition:none!important}}';
 
   // ─── Wind direction helpers ─────────────────────────────────────
@@ -414,6 +417,41 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     } catch (_) { return ''; }
   }
 
+  // Which trip days end in a camp night. Explicit `overnightCamps` (the
+  // schedule contract) is authoritative when present; a camp row with no
+  // `dayIndex` falls back to its `nightIndex`, and with that too the plan says
+  // nothing — so null, and the surfaces say nothing rather than guessing.
+  function _pwCampDaySet(draft) {
+    var camps = (draft && draft.itinerarySchedule && Array.isArray(draft.itinerarySchedule.overnightCamps))
+      ? draft.itinerarySchedule.overnightCamps : null;
+    if (!camps || !camps.length) return null;
+    var set = {};
+    for (var i = 0; i < camps.length; i++) {
+      var c = camps[i]; if (!c) continue;
+      var day = Number(c.dayIndex);
+      if (!isFinite(day)) day = Number(c.nightIndex);
+      if (isFinite(day)) set[day] = true;
+    }
+    return set;
+  }
+
+  // An overnight trip that camps D1 and not D2 must say so here too (user
+  // request): the note states the selected day's night in words, because the
+  // day tabs are a selector, not a legend. Absent schedule → no note at all.
+  function _renderCampNote(dayIndex, draft) {
+    var set = _pwCampDaySet(draft);
+    if (!set) return '';
+    var n = (Number(dayIndex) || 0) + 1;
+    var camps = !!set[dayIndex];
+    var icons = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+    return '<div class="pw-campnote' + (camps ? '' : ' pw-campnote--none') + '" role="status" data-pw-camp-note="' + (camps ? '1' : '0') + '">'
+      + '<span class="pw-campnote-ico" aria-hidden="true">' + (camps ? (icons.svgCamp || '') : (icons.svgMoon || '')) + '</span> '
+      + _esc(camps
+        ? _t('widget.pitch.campNightNote', 'Camp night {n} — pitch before sunset', { n: n })
+        : _t('widget.pitch.noCampNightNote', 'No camp night {n} — nothing to pitch', { n: n }))
+      + '</div>';
+  }
+
   function _renderDayScrubber(days, activeIdx, draft) {
     var html = '<div class="wt-mn-tabs" role="tablist" aria-label="' + _esc(_t('widget.pitch.daysAria', 'Trekking Day')) + '">';
     for (var i = 0; i < days.length; i++) {
@@ -427,7 +465,12 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
       // which is information the dot only implied with a colour.
       var dayScore = Math.round(Number(dd.score) || 0);
       var dayTip = _t('widget.pitch.dayScoreTip', 'Pitch score {n}/100', { n: dayScore });
-      html += '<button type="button" class="wt-mn-tab' + (i === activeIdx ? ' active' : '') + '" data-wt-day="' + (i + 1) + '" data-wt-score="' + dayScore + '" title="' + _esc(dayTip) + '" role="tab" aria-selected="' + (i === activeIdx ? 'true' : 'false') + '">' +
+      // The tab states the NIGHT's status in its tooltip; the visible note
+      // under the strip (below) is what a touch reader gets.
+      var campSet = _pwCampDaySet(draft);
+      var campsThisDay = campSet ? !!campSet[i] : null;
+      if (campsThisDay === false) dayTip += ' · ' + _t('widget.pitch.tabNoCamp', 'no camp');
+      html += '<button type="button" class="wt-mn-tab' + (i === activeIdx ? ' active' : '') + '" data-wt-day="' + (i + 1) + '" data-wt-score="' + dayScore + '" data-pw-camp="' + (campsThisDay === false ? '0' : (campsThisDay ? '1' : '')) + '" title="' + _esc(dayTip) + '" role="tab" aria-selected="' + (i === activeIdx ? 'true' : 'false') + '">' +
         'D' + (i + 1) + (wd ? ' &middot; ' + _esc(wd) : '') +
       '</button>';
     }
@@ -883,6 +926,7 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     var days = _fetchPitchDays(data.weather, data.draft);
     var bodyHtml = '' +
       _renderDayScrubber(days, _pwActiveDay, data.draft) +
+      _renderCampNote(_pwActiveDay, data.draft) +
       '<div class="pw-hero">' +
         _renderScoreRing(score, demoReason) +
         '<div class="pw-info">' +

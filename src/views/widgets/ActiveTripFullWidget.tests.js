@@ -2502,8 +2502,12 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     // Active trips draw the live progress + timeline branch (the itinerary
     // rows belong to the pre-deploy/complete branch), so the chain is asserted
     // where an active trip actually states it: the timeline's stop markers.
-    t.assert(pane.indexOf('🚩') !== -1 && pane.indexOf('🏁') !== -1,
-      'the route pane renders the chain with real start / destination markers');
+    // The markers are stroke SVGs from UL_ICONS now (an icon position must not
+    // ask a font for a glyph), so the chain is asserted by its mark spans and
+    // the names beside them — the sandbox loads no registry, so the svg body
+    // itself is empty here and the LABEL is what proves the row exists.
+    t.assert((pane.match(/class="atf-tl-ico"/g) || []).length >= 2,
+      'the route pane renders the chain with registry marks (start → destination)');
     t.assert(pane.indexOf('Malagon') !== -1 && pane.indexOf('Camp') !== -1 && pane.indexOf('Madrid') !== -1,
       'the chain is listed in order (start → stop → destination)');
     t.assert(pane.indexOf('0/3 stops') !== -1,
