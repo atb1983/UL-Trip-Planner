@@ -5372,6 +5372,11 @@ function mountActiveTripFull(slotEl, props) {
                   waypoints: routeWps,
                   checkins: _tlCheckins,
                   breaks: _tlBreaks,
+                  // The synthetic return role is not in `routeWps`; without its
+                  // name a return check-in was an "Arrived " row with no
+                  // place (user report 2026-11).
+                  returnId: (_tlWC && _tlWC.RETURN_WP_ID) ? String(_tlWC.RETURN_WP_ID) : 'wp-return',
+                  returnName: _isRound ? String(draft.destination || draft.origin || '') : '',
                   progress: {
                     next: _tlNextWp ? { id: _tlNextId, name: _tlNextWp.name, role: 'stop', index: _currentWpIdx } : null,
                     complete: _rtPct >= 100 && !_isRound
@@ -5384,7 +5389,7 @@ function mountActiveTripFull(slotEl, props) {
                 };
                 for (var _ti = 0; _ti < _tl.past.length; _ti++) {
                   var _tr = _tl.past[_ti];
-                  var _trIco = _tr.kind === 'break' ? '☕' : (_tr.kind === 'camp-in' ? '⛺' : (_tr.kind === 'camp-out' ? '🌅' : '📍'));
+                  var _trIco = _tr.kind === 'break' ? '☕' : (_tr.kind === 'camp-in' ? '⛺' : (_tr.kind === 'camp-out' ? '🌅' : (_tr.kind === 'return' ? '🏁' : '📍')));
                   var _trLbl;
                   if (_tr.kind === 'break') {
                     _trLbl = _tr.minutes != null
@@ -5394,6 +5399,8 @@ function mountActiveTripFull(slotEl, props) {
                     _trLbl = _t('at.trail.campIn', 'Camped at {name}', { name: _tr.name || '' });
                   } else if (_tr.kind === 'camp-out') {
                     _trLbl = _t('at.trail.campOut', 'Broke camp');
+                  } else if (_tr.kind === 'return') {
+                    _trLbl = _t('at.trail.returned', 'Returned to {name}', { name: _tr.name || '' });
                   } else {
                     _trLbl = _t('at.trail.arrived', 'Arrived {name}', { name: _tr.name || '' });
                   }

@@ -55,6 +55,21 @@ export function buildTrailTimeline(input) {
     if (at == null) continue;
     var id = String(rec.wpId);
     var kind = (rec.kind == null || rec.kind === '') ? 'arrive' : String(rec.kind);
+    // A record whose stop is not in THIS route is not an arrival here (user
+    // report 2026-11: an orphan record rendered as "Arrived " with no place —
+    // an arrival the walker never made). The synthetic RETURN role is the one
+    // exception: it is not a route stop, so the caller supplies its name and
+    // the row says "returned", never "arrived".
+    if (kind === 'arrive' && !names[id]) {
+      var returnId = (src.returnId == null || src.returnId === '') ? '' : String(src.returnId);
+      var returnName = (src.returnName == null) ? '' : String(src.returnName).trim();
+      if (returnId && id === returnId && returnName) {
+        names[id] = returnName;
+        kind = 'return';
+      } else {
+        continue;
+      }
+    }
     past.push({
       at: at,
       kind: kind,
