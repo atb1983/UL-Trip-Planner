@@ -1013,13 +1013,16 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
     </div>
 
     <div class="td-env-band td-env-band--conditions" data-env-band="conditions" data-env-band-needs="td-env-weather-grid td-env-envelope">
-      <!-- The caption is a STATIC band label (user request 2026-11-10): it used
-           to carry the condition itself, so the card's heading repeated what the
-           icon tile beside it already said. The condition WORD now lives with
-           the reading it describes, visually hidden (the icon states it), and a
-           one-day scope updates it there. -->
+      <!-- The caption states WHAT the numbers are and WHICH scope they cover
+           (user request 2026-11-11: "it should say Conditions for the whole
+           trip"): the label is static, the scope span is written by
+           tdEnvBandScopeText — "for the whole trip" for the window, "Now" or
+           "Day 2 · Sat 19" when the card is narrowed. The condition WORD itself
+           lives with the reading it describes (visually hidden; the icon
+           states it), never here. -->
       <div class="td-env-band-cap td-env-cond-cap">
         <span class="td-env-band-lbl" data-bind="env-cond-cap" data-i18n="designer.env.band.conditions">Conditions</span>
+        <span class="td-env-band-scope" data-bind="env-band-scope"></span>
       </div>
       <div class="td-env-band-body">
     <!-- Weather detail rows (v2 — user request): banner + stat tiles merged

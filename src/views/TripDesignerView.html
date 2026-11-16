@@ -265,6 +265,8 @@
     color: var(--td-accent, #06b6d4);
     white-space: nowrap;
   }
+  /* No scope resolved (no start date yet) → no dangling gap in the caption. */
+  .td-env-band-scope:empty { display: none; }
   .td-env-band-body > * { margin-top: 0; margin-bottom: 0; }
   .td-env-band-body > * + * { margin-top: 6px; }
   .td-env-band-more {
@@ -10988,7 +10990,7 @@
     'designer.env.band.plan': { en: 'Plan', es: 'Plan' },
     'designer.env.band.assessment': { en: 'Assessment', es: 'Evaluación' },
     'designer.env.band.route': { en: 'Route', es: 'Ruta' },
-    'designer.env.band.scopeAll': { en: 'Trip', es: 'Viaje' },
+    'designer.env.band.scopeAll': { en: 'for the whole trip', es: 'para todo el viaje' },
     'designer.env.band.scopeDay': { en: 'Day {n}', es: 'Día {n}' },
     // The day-scope strip's aggregate chip. These two lived ONLY in
     // js/i18n-dict.mjs, so a boot whose dictionary came from this view dict read

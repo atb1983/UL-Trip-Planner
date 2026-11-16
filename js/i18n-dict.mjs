@@ -8322,7 +8322,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.band.plan': 'Plan',
     'designer.env.band.assessment': 'Assessment',
     'designer.env.band.route': 'Route',
-    'designer.env.band.scopeAll': 'Trip',
+    'designer.env.band.scopeAll': 'for the whole trip',
     'designer.env.band.scopeNow': 'Now',
     'designer.env.band.scopeDay': 'Day {n}',
     // The dotted caption underline is a hint that the band keeps a secondary
@@ -18875,7 +18875,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.band.plan': 'Plan',
     'designer.env.band.assessment': 'Valoración',
     'designer.env.band.route': 'Ruta',
-    'designer.env.band.scopeAll': 'Viaje',
+    'designer.env.band.scopeAll': 'para todo el viaje',
     'designer.env.band.scopeNow': 'Ahora',
     'designer.env.band.scopeDay': 'Día {n}',
     'designer.env.band.moreTitle': 'Más detalle',
