@@ -8457,7 +8457,13 @@ function atRenderBriefingTimeline(panel, draftIn, csIn) {
     for (var hs = 0; hs < rows.length; hs++) {
       if (rows[hs].kind === 'started' && rows[hs].at) { tripHasStarted = true; break; }
     }
+    // Trip created is the FIRST thing in the log (user report 2026-11): it is
+    // what the user did before reviewing, planning or starting anything, so it
+    // stands above the conditions door and the checks rather than being pushed
+    // down by them.
+    var createdHtml = '';
     var html = '';
+    var nowMs = Date.now();
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
       var label = '';
@@ -8521,18 +8527,29 @@ function atRenderBriefingTimeline(panel, draftIn, csIn) {
           }
         }
       }
-      html += '<div class="at-tl-row' + (rowLate ? ' is-late' : '') + '" data-at-tl-kind="' + row.kind + '">' +
+      // One dot vocabulary for the whole log (user request 2026-11): a row
+      // that HAS happened is a filled pill, struck through, with the same ✓ a
+      // done check wears; a row that has NOT happened yet is an empty pill
+      // (outline, no fill). A passed planned start keeps its own amber late
+      // state instead, and checks keep their done/not-needed states.
+      var rowDone = (row.kind === 'created' || row.kind === 'started');
+      var rowPending = !rowDone && !rowLate && row.at > nowMs;
+      var rowCls = 'at-tl-row' + (rowLate ? ' is-late' : (rowDone ? ' is-done' : (rowPending ? ' is-pending' : '')));
+      var rowHtml = '<div class="' + rowCls + '" data-at-tl-kind="' + row.kind + '">' +
         '<span class="at-tl-time">' + escapeHtml(when) + '</span>' +
         '<span class="at-tl-dot" aria-hidden="true"></span>' +
-        '<span class="at-tl-text">' + escapeHtml(label) + '</span>' +
+        '<span class="at-tl-text">' + escapeHtml(label)
+          + (rowDone ? ' <span class="at-tl-check" aria-hidden="true">✓</span>' : '') + '</span>' +
       '</div>';
+      if (row.kind === 'created') createdHtml += rowHtml;
+      else html += rowHtml;
     }
-    // The conditions door and the pre-departure checklist come FIRST (user
-    // request 2026-11): a reader opening the tab needs to know what trip this
-    // log belongs to, and which checks are still owed, before any timestamp.
+    // The conditions door and the pre-departure checklist follow Trip created
+    // (user request 2026-11): a reader opening the tab sees what trip this log
+    // belongs to, and which checks are still owed, before any later timestamp.
     var condHtml = atTimelineConditionsHtml(draftNow, csNow);
     var checksHtml = atTimelineChecksHtml(csNow);
-    host.innerHTML = (condHtml + checksHtml + html)
+    host.innerHTML = (createdHtml + condHtml + checksHtml + html)
       || ('<p class="at-tl-empty">' + escapeHtml(_atT('at.timeline.empty', 'Nothing logged yet — this fills as you plan, confirm and start.')) + '</p>');
     // A check row can be a DOOR (the pending gear check opens its pack). The
     // rows are re-rendered wholesale, so exactly one delegated listener per

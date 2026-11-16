@@ -14328,13 +14328,17 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'the meal row carries the plan size it confirmed');
   tester.assert(/data-at-tl-kind="started"/.test(host.innerHTML), 'and the trip start is on the log');
 
-  // The conditions door is the FIRST line, and the checklist states each
-  // pre-departure check with its time, struck through once done.
+  // Trip created leads (user request 2026-11); the conditions door follows it,
+  // and the checklist states each pre-departure check with its time, struck
+  // through once done. The count is scoped to CHECK rows: the created row is
+  // done too and wears the same pill, so a bare is-done count is ambiguous.
   tester.assert(host.innerHTML.indexOf('data-at-tl-conditions') !== -1,
-    'the timeline opens with the tappable trip-conditions line');
+    'the timeline carries the tappable trip-conditions line');
+  tester.assert(host.innerHTML.indexOf('Trip created') < host.innerHTML.indexOf('data-at-tl-conditions'),
+    'and the created trip stands above it');
   tester.assert(host.innerHTML.indexOf('Pre-departure checks · 3 of 3 done') !== -1,
     'the checklist says how far it got');
-  tester.assert((host.innerHTML.match(/at-tl-row is-done/g) || []).length === 3,
+  tester.assert((host.innerHTML.match(/at-tl-row is-done[^>]*data-at-tl-kind="check-/g) || []).length === 3,
     'every completed check is struck through');
   tester.assert(host.innerHTML.indexOf('Pending') === -1,
     'a fully confirmed trip has nothing pending');
@@ -14659,6 +14663,15 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   w.atRenderBriefingTimeline(
     { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? intervalHost : null; } },
     CAMP_INTERVAL, CS);
+  // One dot vocabulary (user request 2026-11): done = filled pill + strike +
+  // ✓, not-yet = empty pill. And Trip created leads the log, above checks.
+  tester.assert(/at-tl-row is-done[^>]*data-at-tl-kind="created"/.test(intervalHost.innerHTML)
+    && /Trip created <span class="at-tl-check"/.test(intervalHost.innerHTML),
+    'the created row is done: struck through, check-marked, filled pill');
+  tester.assert(intervalHost.innerHTML.indexOf('Trip created') < intervalHost.innerHTML.indexOf('at-tl-checks'),
+    'and it is the first row in the log, above the pre-departure checks');
+  tester.assert(/at-tl-row is-pending[^>]*data-at-tl-kind="camp"/.test(intervalHost.innerHTML),
+    'a camp still ahead is an empty pill (got ' + intervalHost.innerHTML.slice(0, 900) + ')');
   tester.assert(intervalHost.innerHTML.indexOf('Jan 1 · 18:40') !== -1,
     'a camp row starts on the evening it is pitched (got ' + intervalHost.innerHTML.slice(0, 500) + ')');
   tester.assert(intervalHost.innerHTML.indexOf('until 05:23') === -1,
