@@ -46,6 +46,71 @@
     return tip && tip.title ? 'trail:' + tip.title : '';
   }
 
+  function _ttSvg(name, fallback) {
+    var icons = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+    if (name && icons[name]) return icons[name];
+    return fallback || '';
+  }
+
+  function _ttTipIcon(tip) {
+    if (!tip) return _ttSvg('svgSparkle', '');
+    var key = tip.icon || '';
+    var icons = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+    if (key && icons[key]) return icons[key];
+    var byKey = {
+      svgSun: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>',
+      svgDroplet: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5s6 6.4 6 10.3A6 6 0 0 1 6 13.8c0-3.9 6-10.3 6-10.3z"></path></svg>',
+      svgLeaf: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 4c-7 0-12 3-14 8 0 5 3 8 8 8 5-2 8-7 8-14 0-.7-.7-2-2-2z"></path><path d="M6 12c3 0 6 2 8 6"></path></svg>',
+      svgSnowflake: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v18"></path><path d="M4.2 7.5 19.8 16.5"></path><path d="M19.8 7.5 4.2 16.5"></path><path d="m9 5 3 2 3-2"></path><path d="m9 19 3-2 3 2"></path><path d="m5 10.5 3.5.5L10 8"></path><path d="m14 16 1.5-3 3.5.5"></path></svg>',
+      svgBolt: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"></path></svg>'
+    };
+    if (key && byKey[key]) return byKey[key];
+    var em = tip.emoji || '';
+    if (em === '💧' || em === '🚰' || em === '🧴') return byKey.svgDroplet;
+    if (em === '☀️' || em === '🥵') return byKey.svgSun || _ttSvg('svgCloudSun', '');
+    if (em === '❄️' || em === '🧊') return byKey.svgSnowflake;
+    if (em === '🌿' || em === '🌸' || em === '🍂') return byKey.svgLeaf;
+    if (em === '🔋') return byKey.svgBolt;
+    if (em === '🧭') return _ttSvg('svgCompass', '');
+    if (em === '🌡️') return _ttSvg('svgThermometer', '');
+    if (em === '🌙' || em === '🛌') return _ttSvg('svgMoon', '');
+    if (em === '🌄') return _ttSvg('svgSunrise', '');
+    if (em === '🌧️' || em === '☔' || em === '⛈️') return _ttSvg('svgCloudRain', '');
+    if (em === '🌫️') return _ttSvg('svgCloudSun', '');
+    if (em === '💨' || em === '🌬️') return _ttSvg('svgWind', '');
+    if (em === '🔥' || em === '🧯') return _ttSvg('svgFlame', '');
+    if (em === '🏕️') return _ttSvg('svgCamp', '');
+    if (em === '⛰️' || em === '🏔️' || em === '🪨') return _ttSvg('svgMountain', '');
+    if (em === '🧤') return _ttSvg('svgShirt', '');
+    if (em === '💉' || em === '💊') return _ttSvg('svgBandage', '');
+    if (em === '⏱️') return _ttSvg('svgClock', '');
+    if (em === '📱') return _ttSvg('svgSignal', '');
+    if (em === '🆘') return _ttSvg('svgAlert', '');
+    if (em === '🎒') return _ttSvg('svgBox', '');
+    if (em === '🍫' || em === '🍌') return _ttSvg('svgMeal', '');
+    if (em === '🌍') return _ttSvg('svgRoute', '');
+    if (em === '📏') return _ttSvg('svgRuler', '');
+    if (em === '⚖️') return _ttSvg('svgScale', '');
+    if (em === '🐕' || em === '🐻' || em === '🐕‍🦺') return _ttSvg('svgPaw', '');
+    if (em === '🚴' || em === '🏃') return _ttSvg('svgActivity', '');
+    if (em === '🧍') return _ttSvg('svgUser', '');
+    if (em === '🥾') return _ttSvg('svgFootprints', '');
+    return _ttSvg('svgSparkle', '') || _ttSvg('svgCompass', '');
+  }
+
+  function _ttHeaderIcon() {
+    return _ttSvg('svgSparkle', '') || _ttSvg('svgCompass', '');
+  }
+
+  function _ttEmptyIcon() {
+    return _ttSvg('svgMap', '') || _ttSvg('svgCompass', '');
+  }
+
+  function _ttIconMarkup(svg, cls, style) {
+    if (!svg) return '';
+    return '<span class="' + (cls || '') + '" aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;color:var(--accent,#06b6d4);' + (style || '') + '">' + svg + '</span>';
+  }
+
   /**
    * Resolve the active-trip context used to tailor which tips show.
    * Source of truth: the draft trip stored by the Trip Designer in
@@ -163,28 +228,32 @@
     return list.length ? list : TRAIL_TIPS.slice();
   }
 
-  var TEMPLATE =
-    window.BaseWidget.container(
-      window.BaseWidget.header('💡', ((typeof window!=='undefined'&&window.globalT&&window.globalT('dashboard.widget.missionTips.title'))||'Trail Tips'), null, {
+  function _ttWidgetTemplate() {
+    return window.BaseWidget.container(
+      window.BaseWidget.header(_ttHeaderIcon(), ((typeof window!=='undefined'&&window.globalT&&window.globalT('dashboard.widget.missionTips.title'))||'Trail Tips'), null, {
         titleId: 'tt-widget-title',
         i18nKey: 'widget.title.trailTips'
       }) +
+      '<style>.tt-widget-root .tt-mini-ico svg{display:block;width:14px;height:14px}.tt-widget-root .tt-emoji svg{display:block;width:22px;height:22px}.tt-widget-root .w-emoji svg{display:block;width:1em;height:1em}</style>' +
+      '<div class="tt-widget-root">' +
       '<div class="widget-mini-preview">'+
-        '<span data-bind="tt-mini-emoji" style="font-size:16px;line-height:1;flex-shrink:0;">🎒</span>'+
+        _ttIconMarkup(_ttSvg('svgBox', ''), 'tt-mini-ico', 'width:16px;height:16px;flex-shrink:0;color:var(--accent,#06b6d4);') +
         '<span data-bind="tt-mini-title" style="flex:1;min-width:0;font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Pack Light</span>'+
       '</div>'+
       '<div class="tt-body" data-bind="tt-body" style="padding:2px 0 0;">'+
         '<div class="tt-card" data-bind="tt-card" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;">'+
-          '<span class="tt-emoji" data-bind="tt-emoji" style="font-size:24px;line-height:1;flex-shrink:0;">🎒</span>'+
+          _ttIconMarkup(_ttSvg('svgBox', ''), 'tt-emoji', 'width:28px;height:28px;border-radius:8px;background:rgba(6,182,212,0.10);color:var(--accent,#06b6d4);flex-shrink:0;') +
           '<div style="flex:1;min-width:0;">'+
             '<div class="tt-title" data-bind="tt-title" style="font-family:\'Sora\',sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);margin-bottom:2px;">Pack Light</div>'+
             '<div class="tt-body-text" data-bind="tt-body-text" style="font-size:10.5px;color:var(--text-secondary,#94a3b8);line-height:1.5;">Every gram counts. Aim for a base weight under 4.5 kg.</div>'+
           '</div>'+
         '</div>'+
+      '</div>' +
       '</div>',
       null,
       { labelledBy: 'tt-widget-title' }
     );
+  }
 
   function applyI18n(rootHtml, locale) {
     if (typeof rootHtml !== 'string' || !rootHtml.length) return rootHtml;
@@ -225,7 +294,7 @@
     props = props || {};
     if (!slotEl) return;
     var locale = props.locale || detectLocale();
-    slotEl.innerHTML = applyI18n(TEMPLATE, locale);
+    slotEl.innerHTML = applyI18n(_ttWidgetTemplate(), locale);
 
     var ctx = resolveTripContext();
     var tips = shuffle(relevantTips(ctx));
@@ -233,22 +302,29 @@
     var intervalId = null;
     var paused = false;
 
-    var emojiEl = slotEl.querySelector('[data-bind="tt-emoji"]');
+    var emojiEl = slotEl.querySelector('.tt-emoji');
     var titleEl = slotEl.querySelector('[data-bind="tt-title"]');
     var bodyEl = slotEl.querySelector('[data-bind="tt-body-text"]');
     var cardEl = slotEl.querySelector('[data-bind="tt-card"]');
-    var miniEmojiEl = slotEl.querySelector('[data-bind="tt-mini-emoji"]');
+    var miniEmojiEl = slotEl.querySelector('.tt-mini-ico');
     var miniTitleEl = slotEl.querySelector('[data-bind="tt-mini-title"]');
+
+    function _setIcon(el, svg) {
+      if (!el) return;
+      if (typeof el.innerHTML === 'string' || el.innerHTML !== undefined) el.innerHTML = svg || '';
+      else el.textContent = '';
+    }
 
     function showTip(idx) {
       if (!tips.length) return;
       idx = ((idx % tips.length) + tips.length) % tips.length;
       currentIdx = idx;
       var tip = tips[idx];
-      if (emojiEl) emojiEl.textContent = tip.emoji;
+      var svg = _ttTipIcon(tip);
+      _setIcon(emojiEl, svg);
       if (titleEl) titleEl.textContent = _ttTipText(tip,'title',tip.title);
       if (bodyEl) bodyEl.textContent = _ttTipText(tip,'body',tip.body || tip.desc || '');
-      if (miniEmojiEl) miniEmojiEl.textContent = tip.emoji;
+      _setIcon(miniEmojiEl, svg);
       if (miniTitleEl) miniTitleEl.textContent = _ttTipText(tip,'title',tip.title);
     }
 
@@ -258,12 +334,13 @@
 
     if (!tips.length) {
       // No active trip → empty state (Trail Tips are trip-scoped).
-      if (emojiEl) emojiEl.textContent = '🗺️';
+      var emptySvg = _ttEmptyIcon();
+      _setIcon(emojiEl, emptySvg);
       var _noTripTitle = (typeof window !== 'undefined' && typeof window.globalT === 'function') ? window.globalT('widget.trailTips.noTrip.title') || 'No active trip yet' : 'No active trip yet';
       var _noTripBody = (typeof window !== 'undefined' && typeof window.globalT === 'function') ? window.globalT('widget.trailTips.noTrip.body') || 'Trail tips appear here once you plan an active trip in the Trip Designer.' : 'Trail tips appear here once you plan an active trip in the Trip Designer.';
       if (titleEl) titleEl.textContent = _noTripTitle;
       if (bodyEl) bodyEl.textContent = _noTripBody;
-      if (miniEmojiEl) miniEmojiEl.textContent = '🗺️';
+      _setIcon(miniEmojiEl, emptySvg);
       if (miniTitleEl) miniTitleEl.textContent = _noTripTitle;
       slotEl.__ttInterval = null;
       return;

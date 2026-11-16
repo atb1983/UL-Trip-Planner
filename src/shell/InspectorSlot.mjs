@@ -704,31 +704,38 @@ export class InspectorSlot {
       const textEl = c.querySelector('.sheet-title-text');
       const subEl = c.querySelector('.sheet-title-sub');
 
+      const _ulIcons = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+      const _svgIcon = function (name, fallback) {
+        if (name && _ulIcons[name]) return _ulIcons[name];
+        return fallback || '📋';
+      };
       const ICONS = {
-        preferences: '⚙️', favourites: '⭐', crew: '👥',
-        celestial: '🌌', lunar: '🌙', 'trip-history': '📜',
-        widgets: '🧩', 'gear-optimizer': '⚖️',
-        'gear-closet': '📦', discovery: '🧭', skytime: '🌇',
+        preferences: _svgIcon('svgSettings', '⚙️'),
+        favourites: '⭐', crew: _svgIcon('svgUser', '👥'),
+        celestial: _svgIcon('svgMoon', '🌌'), lunar: _svgIcon('svgMoon', '🌙'), 'trip-history': _svgIcon('svgClock', '📜'),
+        widgets: _svgIcon('svgLayers', '🧩'), 'gear-optimizer': _svgIcon('svgScale', '⚖️'),
+        'gear-closet': _svgIcon('svgBox', '📦'), discovery: _svgIcon('svgCompass', '🧭'), skytime: _svgIcon('svgSunrise', '🌇'),
         // Same mark as the panel's own hero tile, so the sheet chrome and the
         // banner do not disagree about what this surface is.
         // 🍽️ — food, legible at rail size (the same mark the rail tab uses).
-        'hydration-and-nutrition': '🍽️',
+        'hydration-and-nutrition': _svgIcon('svgMeal', '🍽️'),
         // Same surface, condensed body: the dashboard rail's card wears the
         // same mark as the planner it opens.
-        'hydration-and-nutrition-card': '🍽️',
-        profile: '👤', 'set-location': '📍',
-        'saved-routes': '🗺️',
+        'hydration-and-nutrition-card': _svgIcon('svgMeal', '🍽️'),
+        profile: _svgIcon('svgUser', '👤'), 'set-location': _svgIcon('svgPin', '📍'),
+        'saved-routes': _svgIcon('svgRoute', '🗺️'),
         'font-size': '🔤', language: '🌐', 'color-tint': '🎨',
-        'space-invaders': '👾',
-        'notification-feed': '🔔',
-        'notifications-config': '🔔',
+        'space-invaders': _svgIcon('svgRocket', '👾'),
+        'notification-feed': _svgIcon('svgBell', '🔔'),
+        'notifications-config': _svgIcon('svgBell', '🔔'),
         // One surface, one mark: the Travel Helper panel wears the same 🆘 its
         // rail tab and its Extensions card do. Its widget's inspector head is
         // gone (`TravelHelperFull` retired 2026-10-17 with the card). `TipsFull`
         // stays 💡 — that is the Travel Tips plugin, a different feature.
-        'travelHelper': '🆘',
-        'TipsFull': '💡',
-        'TripRouteFull': '🗺️',
+        'travelHelper': _svgIcon('svgAlert', '🆘'),
+        'TipsFull': _svgIcon('svgSparkle', '💡'),
+        'TrailTipsFull': _svgIcon('svgSparkle', '💡'),
+        'TripRouteFull': _svgIcon('svgRoute', '🗺️'),
       };
 
       // Friendly display titles for panels whose raw id is an internal
@@ -808,7 +815,7 @@ export class InspectorSlot {
         if (_panelSvg) {
           iconEl.innerHTML = '<img class="sheet-title-icon-img" src="' + _panelSvg.replace(/ /g, '%20') + '" alt="" aria-hidden="true" draggable="false">';
         } else {
-          iconEl.textContent = ICONS[panelId]
+          var _iconVal = ICONS[panelId]
             || (function () {
               var wr = (typeof window !== 'undefined' && window.WidgetRegistry) ? window.WidgetRegistry : null;
               if (!wr || typeof wr.getMeta !== 'function') return null;
@@ -820,6 +827,11 @@ export class InspectorSlot {
               return (meta && meta.icon) ? meta.icon : null;
             })()
             || '📋';
+          if (typeof _iconVal === 'string' && /^\s*<svg[\s>]/i.test(_iconVal)) {
+            iconEl.innerHTML = _iconVal;
+          } else {
+            iconEl.textContent = _iconVal;
+          }
         }
       }
 

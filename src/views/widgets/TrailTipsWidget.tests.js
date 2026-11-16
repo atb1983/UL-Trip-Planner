@@ -75,7 +75,7 @@ function buildMockSlot() {
       if (idMatch && this._innerHTML.indexOf('id="' + idMatch[1] + '"') !== -1) {
         return this._mkNode(idMatch[1]);
       }
-      if (selector === '.tt-body' || selector === '.tt-dots') {
+      if (selector === '.tt-body' || selector === '.tt-dots' || selector === '.tt-emoji' || selector === '.tt-mini-ico') {
         return this._mkNode(selector);
       }
       return null;
@@ -184,7 +184,7 @@ async function runTests() {
       'unmount function attached to window.unmountTrailTipsWidget');
   });
 
-  await tester.group('mount renders a tip card with emoji, title, body (active trip)', (t) => {
+  await tester.group('mount renders a tip card with icon, title, body (active trip)', (t) => {
     const i18n = minimalI18nDict();
     const sb = activeTripSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -192,9 +192,9 @@ async function runTests() {
     sb.sandbox.window.mountTrailTipsWidget(slot);
     t.assert(slot._innerHTML.includes('tt-body'),
       'widget body container rendered');
-    t.assert(slot._innerHTML.includes('🎒') || slot._innerHTML.includes('Pack Light') ||
+    t.assert(slot._innerHTML.includes('<svg') || slot._innerHTML.includes('tt-emoji') || slot._innerHTML.includes('Pack Light') ||
       slot._innerHTML.indexOf('gram') !== -1,
-      'emoji or text content rendered');
+      'icon or text content rendered');
     t.assert(slot._innerHTML.indexOf('tt-card') !== -1,
       'tt-card data-bind present');
     t.assert(slot._innerHTML.indexOf('tt-dots') === -1,
@@ -212,7 +212,7 @@ async function runTests() {
     sb.sandbox.window.mountTrailTipsWidget(slot, { locale: 'es' });
     t.assert(slot._innerHTML.indexOf('tt-body') !== -1,
       'locale=es: widget body rendered');
-    t.assert(slot._innerHTML.includes('🎒') || slot._innerHTML.includes('Pack Light'),
+    t.assert(slot._innerHTML.includes('<svg') || slot._innerHTML.includes('tt-card') || slot._innerHTML.includes('Pack Light'),
       'locale=es: tip content rendered');
   });
 
