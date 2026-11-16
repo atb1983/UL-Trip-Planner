@@ -735,6 +735,8 @@ export class InspectorSlot {
         'travelHelper': _svgIcon('svgAlert', '🆘'),
         'TipsFull': _svgIcon('svgSparkle', '💡'),
         'TrailTipsFull': _svgIcon('svgSparkle', '💡'),
+        'PitchFull': _svgIcon('svgCamp', '⛺'),
+        'pitch-guide': _svgIcon('svgCamp', '⛺'),
         'TripRouteFull': _svgIcon('svgRoute', '🗺️'),
       };
 
@@ -1677,6 +1679,8 @@ if (typeof window !== 'undefined') {
       'gear-closet': '📦', discovery: '🧭', skytime: '🌇',
       'hydration-and-nutrition': '🍽️',
       profile: '👤', 'set-location': '📍',
+      'pitch-guide': ((typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS.svgCamp) || '⛺'),
+      'PitchFull': ((typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS.svgCamp) || '⛺'),
       // 🆘 — the Travel Helper plugin's own mark, the same one its rail tab and
       // its Extensions card wear (see the sheet-head map above).
       'travelHelper': '🆘',
