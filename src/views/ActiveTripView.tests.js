@@ -14653,6 +14653,44 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(routeHost.innerHTML.indexOf('Return') === -1,
     'a trip with a destination does not also print a return leg');
 
+  // A planned start is DYNAMIC (user request 2026-11): while it is still ahead
+  // the row states how long, and once the clock has passed it with no start
+  // recorded the row turns amber. The absolute stamp stays in the time cell;
+  // the relative fact is added to the label so the log still says WHEN.
+  var FUTURE_START = Object.assign({}, DRAFT, {
+    startDate: new Date(Date.now() + 90 * 60000).toISOString()
+  });
+  var futureHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline(
+    { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? futureHost : null; } },
+    FUTURE_START, CS);
+  tester.assert(futureHost.innerHTML.indexOf('Starts in') !== -1,
+    'a planned start still ahead states the remaining time (got ' +
+      futureHost.innerHTML.slice(0, 400) + ')');
+  tester.assert(!/at-tl-row is-late/.test(futureHost.innerHTML),
+    'and it is not alarmed before it is late');
+
+  var PAST_START = Object.assign({}, DRAFT, {
+    startDate: new Date(Date.now() - 120 * 60000).toISOString()
+  });
+  var PAST_UNSTARTED = Object.assign({}, CS, { startedAt: undefined });
+  var pastHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline(
+    { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? pastHost : null; } },
+    PAST_START, PAST_UNSTARTED);
+  tester.assert(pastHost.innerHTML.indexOf('Start time passed') !== -1,
+    'a planned start whose time has passed says so');
+  tester.assert(/at-tl-row is-late[^>]*data-at-tl-kind="plannedStart"/.test(pastHost.innerHTML),
+    'and that row carries the amber late state');
+
+  var pastStartedHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline(
+    { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? pastStartedHost : null; } },
+    PAST_START, CS);
+  tester.assert(pastStartedHost.innerHTML.indexOf('Start time passed') === -1
+    && !/at-tl-row is-late/.test(pastStartedHost.innerHTML),
+    'a trip that DID start needs no late warning beside its own start row');
+
   // Round trip: no destination in the plan -> the seam's return leg is the end
   // of the route, stated with its ETA rather than silently dropped.
   w.TripItinerarySchedule.deriveItinerarySchedule = function () {

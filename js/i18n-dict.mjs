@@ -9358,6 +9358,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.timeline.created': 'Trip created',
     'at.timeline.plannedStart': 'Planned start',
     'at.timeline.plannedStartNamed': 'Planned start · {name}',
+    // The planned-start row is dynamic: a future start states how long is
+    // left, a passed one (with no start recorded) turns amber and says so.
+    'at.timeline.startsIn': 'Starts in {when}',
+    'at.timeline.startPassed': 'Start time passed',
     'at.timeline.destinationNamed': 'Destination · {name}',
     'at.timeline.destination': 'Destination',
     'at.timeline.returnNamed': 'Return to {name}',
@@ -19678,6 +19682,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.timeline.created': 'Viaje creado',
     'at.timeline.plannedStart': 'Inicio previsto',
     'at.timeline.plannedStartNamed': 'Inicio previsto · {name}',
+    'at.timeline.startsIn': 'Empieza en {when}',
+    'at.timeline.startPassed': 'La hora de inicio ya pasó',
     'at.timeline.destinationNamed': 'Destino · {name}',
     'at.timeline.destination': 'Destino',
     'at.timeline.returnNamed': 'Vuelta a {name}',

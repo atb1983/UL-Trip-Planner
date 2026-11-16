@@ -8294,6 +8294,13 @@ function atRenderBriefingTimeline(panel, draftIn, csIn) {
     var draftNow = draftIn || atReadRawTripDraft() || {};
     var csNow = csIn || atLoadConfirmState() || {};
     var rows = atBuildTripTimelineRows(draftNow, csNow);
+    // Whether THIS trip has actually started decides if a passed start time is
+    // late or merely history — answered once from the rows, so a started trip
+    // never carries a warning beside its own "Trip started" entry.
+    var tripHasStarted = false;
+    for (var hs = 0; hs < rows.length; hs++) {
+      if (rows[hs].kind === 'started' && rows[hs].at) { tripHasStarted = true; break; }
+    }
     var html = '';
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
@@ -8335,7 +8342,25 @@ function atRenderBriefingTimeline(panel, draftIn, csIn) {
       }
       var when = atTimelineWhen(row.at);
       if (!when) continue;
-      html += '<div class="at-tl-row" data-at-tl-kind="' + row.kind + '">' +
+      // A PLANNED START IS DYNAMIC (user request 2026-11): while it is still
+      // ahead the row says how long is left; once the clock passes it and the
+      // trip has not started, the row turns amber. The absolute stamp stays in
+      // the time cell — the relative fact is an addition, never a replacement.
+      var rowLate = false;
+      if (row.kind === 'plannedStart') {
+        var startAtMs = Number(row.at);
+        if (isFinite(startAtMs) && startAtMs > 0) {
+          var minsToStart = Math.round((startAtMs - Date.now()) / 60000);
+          if (minsToStart > 0) {
+            label += ' · ' + _atT('at.timeline.startsIn', 'Starts in {when}',
+              { when: atFormatOverdueLabel(minsToStart) });
+          } else if (!tripHasStarted) {
+            rowLate = true;
+            label += ' · ' + _atT('at.timeline.startPassed', 'Start time passed');
+          }
+        }
+      }
+      html += '<div class="at-tl-row' + (rowLate ? ' is-late' : '') + '" data-at-tl-kind="' + row.kind + '">' +
         '<span class="at-tl-time">' + escapeHtml(when) + '</span>' +
         '<span class="at-tl-dot" aria-hidden="true"></span>' +
         '<span class="at-tl-text">' + escapeHtml(label) + '</span>' +
