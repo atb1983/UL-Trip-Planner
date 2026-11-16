@@ -690,7 +690,9 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
   // which would have left a newly added loading state on screen for good.
   var settleForecast = function () {
     window.__tdForecastFetched = true;
-    if (typeof tdRefreshEnvironmentPreview === 'function') tdRefreshEnvironmentPreview(null, state, envCard);
+    try {
+      if (typeof tdRefreshEnvironmentPreview === 'function') tdRefreshEnvironmentPreview(null, state, envCard);
+    } catch (_) { /* best-effort repaint */ }
   };
   // Record a fetch that did NOT produce a forecast for the selected place.
   // `reason` is for diagnostics/console forensics, never for copy: the card
@@ -704,218 +706,234 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
       at: Date.now(),
     };
   };
-  // Do NOT clear the previous real payload while the new fetch flies: a
-  // failed or pending refresh must not blank the env card — the AT live
-  // bridge may have just published real data for the same place (user
-  // report: env grid empty even though the active trip / forecast widget
-  // showed real weather). The env card's tdEnvHasForecastFor key check
-  // already prevents a payload for ANOTHER place from masquerading (it
-  // renders honest dashes on a key mismatch), so retaining the old payload
-  // is safe and never misleading; a successful fetch still overwrites it.
-  // The card this fetch paints, resolved ONCE and then passed EXPLICITLY to
-  // every repaint below. The inspector root we were handed wins over the
-  // document root because the Conditions card template is mounted by more than
-  // one host (the designer and the Briefing panel) while `#td-canvas-env` is an
-  // id every instance shares — a document-root lookup paints whichever one the
-  // document happens to return first.
-  var envCard = (inspRoot && inspRoot.querySelector) ? inspRoot.querySelector('#td-canvas-env') : null;
-  if (!envCard && typeof document !== 'undefined' && document.querySelector) {
-    envCard = document.querySelector('#td-canvas-env');
-  }
-  if (envCard) { envCard.classList.remove('td-env-loaded'); tdRefreshEnvironmentPreview(null, state, envCard); }
-  // Pre-fill the SELECTED location's forecast synchronously from the device
-  // copy (AppCache / warm client cache), so the Conditions Preview fills
-  // instantly — including when the user swaps forecast-location chips, where
-  // the place they came back to is usually already cached and the card must
-  // not blank out for a round trip (user request: "if we already have the data
-  // (it is cached) we should see the forecast when swapping between days or
-  // locations without delay or flickering"). The RPC below still fires on
-  // purpose: it refreshes __tdLastWeatherData, populates the inspector
-  // forecast-glance cells (tdSetRealForecastCells), and sets the throttle keys
-  // — skipping it would leave those surfaces stale.
-  var prefill = (typeof tdPrefillForecastForLocation === 'function')
-    ? tdPrefillForecastForLocation(state)
-    : tdPrefillHomeWeather(state);
-  if (prefill) {
-    window.__tdLastWeatherData = prefill;
-    if (prefill && typeof prefill === 'object') prefill._fetchedAt = Date.now();
-    // Book the throttle keys for the prefill too, so the freshness banner
-    // knows the cached payload IS for the currently-selected location
-    // (otherwise it would read "No forecast yet" right after a home hit).
-    window.__tdForecastOrigin = locKey;
-    window.__tdForecastFetchTime = Date.now();
-    tdRefreshEnvironmentPreview(null, state, envCard);
-    tdRefreshRecommendedWithWeather(state);
-    emitWeatherUpdated();
-  }
-  // Guard: API + cachedRpc must be available (not all envs have the RPC
-  // bridge; without cachedRpc the call below would throw synchronously,
-  // killing the whole fetch chain and leaving the Conditions card stuck on
-  // the "No forecast" strip with no way to recover).
-  if (typeof window.API !== 'object' || typeof window.API.rpc !== 'function' ||
-      typeof window.cachedRpc !== 'function') {
-    failForecast('no-bridge');
-    settleForecast();
-    return;
-  }
-  // Fire the RPC — same signature as FloatingWeatherWidget._fetch(). A
-  // manual Refresh sets forceRefresh so cachedRpc bypasses its AppCache TTL
-  // AND (via the method's forwardForceRefresh policy) flips the positional
-  // forceRefresh arg the server reads, so the server's own weather cache is
-  // bypassed too — a refresh always means a real API call.
-  // No explicit ttl: the DECLARED policy for the weather reads (6h) is what
-  // keeps the forecast available offline. A 900s override here used to write
-  // the SAME AppCache entry every surface reads, so 15 minutes after a designer
-  // fetch the entry lost its purge race and `cachedRpc`'s offline fallback
-  // (AppCache.peek) had nothing left to serve — the trip's own forecast fell
-  // out of the device copy hours before its policy said it should. Planning
-  // freshness is unaffected: the ↻ Refresh action force-refreshes through this
-  // path (forwardForceRefresh also bypasses the server cache).
-  // A NAME-only payload is not callable: the weather methods take an object and
-  // the server rejects a string ("expected object, received string" → HTTP 400,
-  // which left the card on placeholder values with no error surfaced — user
-  // report). `tdResolveForecastPayloadArgs` geocodes the name once, writes the
-  // coordinates back onto the trip state (so this fetch and every later cache
-  // key describe the same place) and answers null when no coordinates can be
-  // established — in which case NO call is made and nothing is invented.
-  //
-  // It answers SYNCHRONOUSLY whenever the coordinates are already known (which
-  // is nearly always), so the RPC still starts in this tick and every
-  // fetch-before-assert caller — the suite included — sees it immediately; the
-  // promise shape exists only for the geocode that a bare name needs.
-  var _rpcArgs = null;
-  var _argsOrP = (typeof tdResolveForecastPayloadArgs === 'function')
-    ? tdResolveForecastPayloadArgs(state)
-    : locPayload;
-  var _fire = function (args) {
-    _rpcArgs = args;
-    // No coordinates for a name-only place: nothing was asked, so nothing can
-    // have been answered — the card says the fetch failed rather than silently
-    // re-stating the guidance the user just acted on.
-    if (!args) { failForecast('no-place'); settleForecast(); return null; }
-    // ONE call carries both halves of the forecast.
+  var envCard = null;
+  try {
+    // Do NOT clear the previous real payload while the new fetch flies: a
+    // failed or pending refresh must not blank the env card — the AT live
+    // bridge may have just published real data for the same place (user
+    // report: env grid empty even though the active trip / forecast widget
+    // showed real weather). The env card's tdEnvHasForecastFor key check
+    // already prevents a payload for ANOTHER place from masquerading (it
+    // renders honest dashes on a key mismatch), so retaining the old payload
+    // is safe and never misleading; a successful fetch still overwrites it.
+    // The card this fetch paints, resolved ONCE and then passed EXPLICITLY to
+    // every repaint below. The inspector root we were handed wins over the
+    // document root because the Conditions card template is mounted by more than
+    // one host (the designer and the Briefing panel) while `#td-canvas-env` is an
+    // id every instance shares — a document-root lookup paints whichever one the
+    // document happens to return first.
+    envCard = (inspRoot && inspRoot.querySelector) ? inspRoot.querySelector('#td-canvas-env') : null;
+    if (!envCard && typeof document !== 'undefined' && document.querySelector) {
+      envCard = document.querySelector('#td-canvas-env');
+    }
+    if (envCard) { envCard.classList.remove('td-env-loaded'); tdRefreshEnvironmentPreview(null, state, envCard); }
+    // Pre-fill the SELECTED location's forecast synchronously from the device
+    // copy (AppCache / warm client cache), so the Conditions Preview fills
+    // instantly — including when the user swaps forecast-location chips, where
+    // the place they came back to is usually already cached and the card must
+    // not blank out for a round trip (user request: "if we already have the data
+    // (it is cached) we should see the forecast when swapping between days or
+    // locations without delay or flickering"). The RPC below still fires on
+    // purpose: it refreshes __tdLastWeatherData, populates the inspector
+    // forecast-glance cells (tdSetRealForecastCells), and sets the throttle keys
+    // — skipping it would leave those surfaces stale.
+    var prefill = (typeof tdPrefillForecastForLocation === 'function')
+      ? tdPrefillForecastForLocation(state)
+      : (typeof tdPrefillHomeWeather === 'function' ? tdPrefillHomeWeather(state) : null);
+    if (prefill) {
+      window.__tdLastWeatherData = prefill;
+      if (prefill && typeof prefill === 'object') prefill._fetchedAt = Date.now();
+      // Book the throttle keys for the prefill too, so the freshness banner
+      // knows the cached payload IS for the currently-selected location
+      // (otherwise it would read "No forecast yet" right after a home hit).
+      window.__tdForecastOrigin = locKey;
+      window.__tdForecastFetchTime = Date.now();
+      tdRefreshEnvironmentPreview(null, state, envCard);
+      if (typeof tdRefreshRecommendedWithWeather === 'function') tdRefreshRecommendedWithWeather(state);
+      if (typeof emitWeatherUpdated === 'function') emitWeatherUpdated();
+    }
+    // Guard: API + cachedRpc must be available (not all envs have the RPC
+    // bridge; without cachedRpc the call below would throw synchronously,
+    // killing the whole fetch chain and leaving the Conditions card stuck on
+    // the "No forecast" strip with no way to recover).
+    if (typeof window.API !== 'object' || typeof window.API.rpc !== 'function' ||
+        typeof window.cachedRpc !== 'function') {
+      failForecast('no-bridge');
+      settleForecast();
+      return;
+    }
+    // Fire the RPC — same signature as FloatingWeatherWidget._fetch(). A
+    // manual Refresh sets forceRefresh so cachedRpc bypasses its AppCache TTL
+    // AND (via the method's forwardForceRefresh policy) flips the positional
+    // forceRefresh arg the server reads, so the server's own weather cache is
+    // bypassed too — a refresh always means a real API call.
+    // No explicit ttl: the DECLARED policy for the weather reads (6h) is what
+    // keeps the forecast available offline. A 900s override here used to write
+    // the SAME AppCache entry every surface reads, so 15 minutes after a designer
+    // fetch the entry lost its purge race and `cachedRpc`'s offline fallback
+    // (AppCache.peek) had nothing left to serve — the trip's own forecast fell
+    // out of the device copy hours before its policy said it should. Planning
+    // freshness is unaffected: the ↻ Refresh action force-refreshes through this
+    // path (forwardForceRefresh also bypasses the server cache).
+    // A NAME-only payload is not callable: the weather methods take an object and
+    // the server rejects a string ("expected object, received string" → HTTP 400,
+    // which left the card on placeholder values with no error surfaced — user
+    // report). `tdResolveForecastPayloadArgs` geocodes the name once, writes the
+    // coordinates back onto the trip state (so this fetch and every later cache
+    // key describe the same place) and answers null when no coordinates can be
+    // established — in which case NO call is made and nothing is invented.
     //
-    // This seam used to fire `getCurrentWeather` and then a second
-    // `getWeatherForecast` purely to merge `days[]` onto the payload — because
-    // the current-weather shape is flattened and deliberately omits the day
-    // rows. But the FORECAST payload already holds everything the card needs:
-    // `current` (the very object getCurrentWeather flattens into its top level)
-    // and `days`. So the second call bought no fact the first did not carry, and
-    // cost a round trip per location — and TWO provider calls on every ↻ Refresh,
-    // because forceRefresh bypasses the server cache for both.
-    //
-    // `tdMapWeatherToPreviewShape` re-shapes it to the FLAT payload every
-    // consumer of `__tdLastWeatherData` and the inspector's forecast-glance
-    // cells reads (temp / feel / wind / humidity / rain / uvi / condition /
-    // sunrise… plus days), so the contract those surfaces hold is unchanged.
-    //
-    // No `ttl` override on the call: the DECLARED policy for the weather reads
-    // (6h, js/rpc-cache-policy.mjs) is what keeps the forecast available offline.
-    var FC_METHOD = 'getWeatherForecast';
-    return window.cachedRpc(FC_METHOD, args, 'live', false, { forceRefresh: !!forceRefresh })
-      .then(function (res) {
-      var flat = null;
-      if (res && typeof res === 'object' && !res.error) {
-        flat = (typeof tdMapWeatherToPreviewShape === 'function')
-          ? tdMapWeatherToPreviewShape(res, (typeof tdEnvSelectedLocLabel === 'function')
-              ? tdEnvSelectedLocLabel(state) : '')
-          : null;
-      }
-      // The payload must carry a real current reading: a shape without one is
-      // not a forecast for this place, and publishing it would blank the card
-      // it was fetched for (the honest half of the old `res && !res.error`
-      // check, which accepted `{}` and published an empty payload).
-      if (flat && typeof flat.temp === 'number') {
-        window.__tdForecastError = null;
-        tdSetRealForecastCells(inspRoot, flat);
-        // Update source pill to show it's real data.
-        var fcSource = (inspRoot && inspRoot.querySelector) ? inspRoot.querySelector('[data-bind="insp-fc-source"]') : null;
-        if (fcSource) fcSource.textContent = tdResolveBadgeText('designer.insp.forecast.refreshed', 'Live · Refreshed');
-        // Honest age: a cache hit or the offline fallback resolves through this
-        // same handler, and stamping the wall clock made a 5h-old payload read
-        // "Updated just now" (user request: the card must be able to say the
-        // forecast is outdated). The store entry's own ts is the truth — and the
-        // entry is the one THIS call read (the method just called), not the
-        // sibling the mirror below is written under, whose ts is this fetch by
-        // construction and would report "just now" for a cache-served payload.
-        try {
-          var storeRead = readForecast(args, { method: FC_METHOD });
-          if (storeRead && typeof storeRead.ts === 'number' && storeRead.ts < Date.now() - 1000) {
-            flat._storeTs = storeRead.ts;
+    // It answers SYNCHRONOUSLY whenever the coordinates are already known (which
+    // is nearly always), so the RPC still starts in this tick and every
+    // fetch-before-assert caller — the suite included — sees it immediately; the
+    // promise shape exists only for the geocode that a bare name needs.
+    var _rpcArgs = null;
+    var _argsOrP = (typeof tdResolveForecastPayloadArgs === 'function')
+      ? tdResolveForecastPayloadArgs(state)
+      : locPayload;
+    var _fire = function (args) {
+      _rpcArgs = args;
+      // No coordinates for a name-only place: nothing was asked, so nothing can
+      // have been answered — the card says the fetch failed rather than silently
+      // re-stating the guidance the user just acted on.
+      if (!args) { failForecast('no-place'); settleForecast(); return null; }
+      // ONE call carries both halves of the forecast.
+      //
+      // This seam used to fire `getCurrentWeather` and then a second
+      // `getWeatherForecast` purely to merge `days[]` onto the payload — because
+      // the current-weather shape is flattened and deliberately omits the day
+      // rows. But the FORECAST payload already holds everything the card needs:
+      // `current` (the very object getCurrentWeather flattens into its top level)
+      // and `days`. So the second call bought no fact the first did not carry, and
+      // cost a round trip per location — and TWO provider calls on every ↻ Refresh,
+      // because forceRefresh bypasses the server cache for both.
+      //
+      // `tdMapWeatherToPreviewShape` re-shapes it to the FLAT payload every
+      // consumer of `__tdLastWeatherData` and the inspector's forecast-glance
+      // cells reads (temp / feel / wind / humidity / rain / uvi / condition /
+      // sunrise… plus days), so the contract those surfaces hold is unchanged.
+      //
+      // No `ttl` override on the call: the DECLARED policy for the weather reads
+      // (6h, js/rpc-cache-policy.mjs) is what keeps the forecast available offline.
+      var FC_METHOD = 'getWeatherForecast';
+      try {
+        return window.cachedRpc(FC_METHOD, args, 'live', false, { forceRefresh: !!forceRefresh })
+          .then(function (res) {
+          var flat = null;
+          if (res && typeof res === 'object' && !res.error) {
+            flat = (typeof tdMapWeatherToPreviewShape === 'function')
+              ? tdMapWeatherToPreviewShape(res, (typeof tdEnvSelectedLocLabel === 'function')
+                  ? tdEnvSelectedLocLabel(state) : '')
+              : null;
           }
-        } catch (_) { /* age enrichment is best-effort */ }
-        flat._fetchedAt = Date.now();
-        // Store for use by the Environment Preview card. `days` rides along, so
-        // the multi-day window aggregate (user request: every Conditions metric
-        // as a range) is stated by THIS one repaint instead of waiting for a
-        // second call to land.
-        window.__tdLastWeatherData = flat;
-        // Mirror the same payload into the `getCurrentWeather` entry — the one
-        // `tdPrefillForecastForLocation` reads to make a location/day swap
-        // instant (user request: no delay, no flickering), and the one the
-        // Offline & freshness card measures for THIS place. ONE RPC therefore
-        // keeps ONE entry per place per method and no reader is starved by the
-        // consolidation. A local write, never a second call, under THAT method's
-        // own declared TTL so the mirror cannot outlive the entry it copies.
-        try {
-          var mirrorTtl = ttlFor('getCurrentWeather');
-          if (mirrorTtl && window.AppCache && typeof window.AppCache.put === 'function') {
-            window.AppCache.put('getCurrentWeather', args, flat, mirrorTtl);
-            // A NAME-only place is keyed by its NAME everywhere the card reads
-            // it back (`tdPrefillForecastForLocation` reads the string key),
-            // while this fetch had to geocode it first and would otherwise
-            // write ONLY the coordinate entry — so swapping back to a place the
-            // user had already fetched found nothing and re-geocoded, showing
-            // "no forecast" over data the device actually held (user report:
-            // "it is not caching it correctly"). One extra local write, same
-            // payload, same declared TTL: the entry the read asks for.
-            if (typeof locPayload === 'string' && locPayload.trim()) {
-              window.AppCache.put('getCurrentWeather', locPayload.trim(), flat, mirrorTtl);
-            }
+          // The payload must carry a real current reading: a shape without one is
+          // not a forecast for this place, and publishing it would blank the card
+          // it was fetched for (the honest half of the old `res && !res.error`
+          // check, which accepted `{}` and published an empty payload).
+          if (flat && typeof flat.temp === 'number') {
+            window.__tdForecastError = null;
+            if (typeof tdSetRealForecastCells === 'function') tdSetRealForecastCells(inspRoot, flat);
+            // Update source pill to show it's real data.
+            var fcSource = (inspRoot && inspRoot.querySelector) ? inspRoot.querySelector('[data-bind="insp-fc-source"]') : null;
+            if (fcSource) fcSource.textContent = tdResolveBadgeText('designer.insp.forecast.refreshed', 'Live · Refreshed');
+            // Honest age: a cache hit or the offline fallback resolves through this
+            // same handler, and stamping the wall clock made a 5h-old payload read
+            // "Updated just now" (user request: the card must be able to say the
+            // forecast is outdated). The store entry's own ts is the truth — and the
+            // entry is the one THIS call read (the method just called), not the
+            // sibling the mirror below is written under, whose ts is this fetch by
+            // construction and would report "just now" for a cache-served payload.
+            try {
+              var storeRead = readForecast(args, { method: FC_METHOD });
+              if (storeRead && typeof storeRead.ts === 'number' && storeRead.ts < Date.now() - 1000) {
+                flat._storeTs = storeRead.ts;
+              }
+            } catch (_) { /* age enrichment is best-effort */ }
+            flat._fetchedAt = Date.now();
+            // Store for use by the Environment Preview card. `days` rides along, so
+            // the multi-day window aggregate (user request: every Conditions metric
+            // as a range) is stated by THIS one repaint instead of waiting for a
+            // second call to land.
+            window.__tdLastWeatherData = flat;
+            // Mirror the same payload into the `getCurrentWeather` entry — the one
+            // `tdPrefillForecastForLocation` reads to make a location/day swap
+            // instant (user request: no delay, no flickering), and the one the
+            // Offline & freshness card measures for THIS place. ONE RPC therefore
+            // keeps ONE entry per place per method and no reader is starved by the
+            // consolidation. A local write, never a second call, under THAT method's
+            // own declared TTL so the mirror cannot outlive the entry it copies.
+            try {
+              var mirrorTtl = ttlFor('getCurrentWeather');
+              if (mirrorTtl && window.AppCache && typeof window.AppCache.put === 'function') {
+                window.AppCache.put('getCurrentWeather', args, flat, mirrorTtl);
+                // A NAME-only place is keyed by its NAME everywhere the card reads
+                // it back (`tdPrefillForecastForLocation` reads the string key),
+                // while this fetch had to geocode it first and would otherwise
+                // write ONLY the coordinate entry — so swapping back to a place the
+                // user had already fetched found nothing and re-geocoded, showing
+                // "no forecast" over data the device actually held (user report:
+                // "it is not caching it correctly"). One extra local write, same
+                // payload, same declared TTL: the entry the read asks for.
+                if (typeof locPayload === 'string' && locPayload.trim()) {
+                  window.AppCache.put('getCurrentWeather', locPayload.trim(), flat, mirrorTtl);
+                }
+              }
+            } catch (_) { /* best-effort — the forecast entry still serves the swap */ }
+            // Update throttling bookkeeping.
+            window.__tdForecastOrigin = locKey;
+            window.__tdForecastFetchTime = now;
+            // Refresh the env card with real temperature AND the day window.
+            tdRefreshEnvironmentPreview(null, state, envCard);
+            // Keep the 🛡️ Recommended departure in step with the fresh forecast.
+            if (typeof tdRefreshRecommendedWithWeather === 'function') tdRefreshRecommendedWithWeather(state);
+            if (typeof emitWeatherUpdated === 'function') emitWeatherUpdated();
           }
-        } catch (_) { /* best-effort — the forecast entry still serves the swap */ }
-        // Update throttling bookkeeping.
-        window.__tdForecastOrigin = locKey;
-        window.__tdForecastFetchTime = now;
-        // Refresh the env card with real temperature AND the day window.
-        tdRefreshEnvironmentPreview(null, state, envCard);
-        // Keep the 🛡️ Recommended departure in step with the fresh forecast.
-        tdRefreshRecommendedWithWeather(state);
-        emitWeatherUpdated();
-      }
-        settleForecast();
-      })
-      .catch(function () {
-        // Silent fallback: pseudo-random values already rendered — but the
-        // FAILURE is recorded, so a manual Refresh over good data still reports
-        // that this attempt did not land.
+          settleForecast();
+        })
+          .catch(function () {
+          // Silent fallback: pseudo-random values already rendered — but the
+          // FAILURE is recorded, so a manual Refresh over good data still reports
+          // that this attempt did not land.
+          failForecast('network');
+          settleForecast();
+        });
+      } catch (_) {
         failForecast('network');
         settleForecast();
+        return null;
+      }
+    };
+    // Sync when the coordinates are known, deferred only for the geocode.
+    if (_argsOrP && typeof _argsOrP.then === 'function') {
+      // The deferred branch is the one that can stall: a geocode that rejects
+      // (offline, unknown place, provider down) used to skip every settle path,
+      // leaving the in-flight marker at `false` for good — the header ↻ then read
+      // as permanently busy and each press was a dead click. Both paths below
+      // settle THIS fetch and nothing else: the rejection is recorded like any
+      // other failure, and the bounded watchdog covers a promise that never
+      // resolves at all. A late success still repaints when it lands.
+      _tdForecastFetchSeq += 1;
+      var fetchSeq = _tdForecastFetchSeq;
+      var watchdog = setTimeout(function () {
+        if (_tdForecastFetchSeq !== fetchSeq) return;      // a newer fetch owns the marker
+        if (window.__tdForecastFetched !== false) return;  // already settled
+        failForecast('timeout');
+        settleForecast();
+      }, TD_FORECAST_SETTLE_TIMEOUT_MS);
+      try { if (watchdog && typeof watchdog.unref === 'function') watchdog.unref(); } catch (_) {}
+      _argsOrP.then(_fire).catch(function () {
+        failForecast('geocode');
+        settleForecast();
       });
-  };
-  // Sync when the coordinates are known, deferred only for the geocode.
-  if (_argsOrP && typeof _argsOrP.then === 'function') {
-    // The deferred branch is the one that can stall: a geocode that rejects
-    // (offline, unknown place, provider down) used to skip every settle path,
-    // leaving the in-flight marker at `false` for good — the header ↻ then read
-    // as permanently busy and each press was a dead click. Both paths below
-    // settle THIS fetch and nothing else: the rejection is recorded like any
-    // other failure, and the bounded watchdog covers a promise that never
-    // resolves at all. A late success still repaints when it lands.
-    _tdForecastFetchSeq += 1;
-    var fetchSeq = _tdForecastFetchSeq;
-    var watchdog = setTimeout(function () {
-      if (_tdForecastFetchSeq !== fetchSeq) return;      // a newer fetch owns the marker
-      if (window.__tdForecastFetched !== false) return;  // already settled
-      failForecast('timeout');
-      settleForecast();
-    }, TD_FORECAST_SETTLE_TIMEOUT_MS);
-    try { if (watchdog && typeof watchdog.unref === 'function') watchdog.unref(); } catch (_) {}
-    _argsOrP.then(_fire).catch(function () {
-      failForecast('geocode');
-      settleForecast();
-    });
-  } else _fire(_argsOrP);
+    } else _fire(_argsOrP);
+  } catch (_) {
+    // A fetch must ALWAYS settle: an unexpected throw after the in-flight
+    // marker was set (prefill/render/helper bug, sync RPC throw) would
+    // otherwise leave `__tdForecastFetched === false` forever and the refresh
+    // CTA spinning with no way to recover (user report: newly created trip).
+    failForecast('error');
+    settleForecast();
+  }
 };;
 
 /**
