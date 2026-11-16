@@ -8869,6 +8869,24 @@
   .at-tl-row.is-done .at-tl-text { text-decoration: line-through; color: var(--text-tertiary, #94a3b8); }
   .at-tl-row.is-done .at-tl-dot { background: var(--success, #34d399); }
   .at-tl-check { color: var(--success, #34d399); font-weight: 800; }
+  /* A CHECK STILL OWED reads amber (user request 2026-11): a soft tint on the
+     row, an amber time cell, and a PILL-shaped dot instead of the round event
+     dot — "Pending" is legible at a glance without reading like an error.
+     Scoped to the checklist (timeline events keep their own dots) and excluded
+     from done / not-needed rows, which already have their own states. */
+  .at-tl-checks .at-tl-row:not(.is-done):not(.is-na) {
+    background: rgba(245, 158, 11, 0.09);
+    border-radius: 8px;
+  }
+  .at-tl-checks .at-tl-row:not(.is-done):not(.is-na) .at-tl-time {
+    color: var(--warning, #f59e0b);
+  }
+  .at-tl-checks .at-tl-row:not(.is-done):not(.is-na) .at-tl-dot {
+    width: 14px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--warning, #f59e0b);
+  }
   /* "Nothing to review" is a real state: muted, never struck through, because
      it is not work the reader completed. */
   .at-tl-row.is-na .at-tl-text { color: var(--text-tertiary, #94a3b8); font-style: italic; }
