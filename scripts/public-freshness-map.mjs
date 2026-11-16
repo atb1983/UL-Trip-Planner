@@ -124,13 +124,14 @@ export function walkFiles(dirRel, { filter = null, skipDirNames = SKIP_DIR_NAMES
 export const MIRROR_RULES = [
   // js/** → public/js/** (recursive; the runtime ESM + classic module mirror).
   { from: 'js', to: 'public/js', mode: 'tree', exts: ['.js', '.mjs'] },
-  // Panels/widgets/services/utils are REAL ESM modules imported by URL, so each
-  // lives in its own mirror directory rather than in the inline module block.
+  // Panels/widgets/services/utils/components are REAL ESM modules imported by URL,
+  // so each lives in its own mirror directory rather than in the inline module block.
   { from: 'src/panels', to: 'public/js/panels', mode: 'flat', exts: ['.mjs'] },
   { from: 'src/views/widgets', to: 'public/js/widgets', mode: 'flat', exts: ['.mjs'] },
   { from: 'src/services', to: 'public/js/services', mode: 'tree', exts: ['.mjs'] },
   { from: 'src/stores', to: 'public/js/stores', mode: 'flat', exts: ['.mjs'] },
   { from: 'src/utils', to: 'public/js/utils', mode: 'flat', exts: ['.mjs'] },
+  { from: 'src/components', to: 'public/js/components', mode: 'flat', exts: ['.mjs'] },
   { from: 'Utils', to: 'public/Utils', mode: 'flat', exts: ['.mjs'] },
   // The one /src/ URL surface the shell requests verbatim (see AGENTS.md §1.2):
   // a PUBLISHED SUBSET of src/utils, served from its own path shape.
