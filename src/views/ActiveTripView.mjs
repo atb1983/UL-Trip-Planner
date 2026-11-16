@@ -7905,19 +7905,62 @@ function atBuildTripTimelineRows(draft, cs, nowIn) {
 // the deploy gate reads — so the tab cannot disagree with the Start button
 // about what is still owed. `done` alone is enough to strike a row; a stamp is
 // only needed to say WHEN.
+// ONE source of truth for what is still owed before departure. Every question
+// is asked of the predicate that already owns it — the SAME ones the deploy CTA
+// and the hazard review read — and this composer only decides which rows the
+// briefing shows:
+//   • weather  → atWeatherStepSatisfied / atHazardsNeedAcknowledgement. A clear
+//     forecast needs no review: the check is SATISFIED WITHOUT A STAMP (na),
+//     which is why it must not sit there "Pending" (user report 2026-11).
+//   • meals    → the hydrationNutrition plugin owns the plan; no plugin, no
+//     check, unless it was already confirmed (a completed trip keeps its log).
+//   • gear     → the gearManager plugin owns the pack; a trip with no real pack
+//     owes no review, unless the pack was already confirmed.
+// `applicable: false` rows are not rendered; `na` rows are rendered but leave
+// the denominator, because "nothing to review" is not "done".
 function atBuildTripChecks(cs) {
   var s = cs || {};
+  var checks = [];
+  var hazardsDue = false;
+  try { hazardsDue = atHazardsNeedAcknowledgement(s); } catch (_) { hazardsDue = false; }
+  var wxSatisfied = false;
+  try { wxSatisfied = atWeatherStepSatisfied(s); } catch (_) { wxSatisfied = false; }
+  var wxAck = !!s.weatherConfirmed && !hazardsDue;
+  checks.push({
+    kind: 'weather',
+    applicable: true,
+    done: wxSatisfied,
+    na: wxSatisfied && !wxAck,
+    at: s.weatherConfirmedAt,
+    key: hazardsDue
+      ? 'at.timeline.checkWeatherReview'
+      : (wxSatisfied && !wxAck ? 'at.timeline.checkWeatherNotNeeded' : 'at.timeline.checkWeather'),
+    fb: hazardsDue
+      ? 'Weather warnings to review'
+      : (wxSatisfied && !wxAck ? 'Weather review not needed — conditions clear' : 'Weather reviewed')
+  });
   var mealsN = Number(s.mealsConfirmedCount) || 0;
-  return [
-    { kind: 'weather', done: !!s.weatherConfirmed, at: s.weatherConfirmedAt,
-      key: 'at.timeline.checkWeather', fb: 'Weather reviewed' },
-    { kind: 'meals', done: mealsN > 0, at: s.mealsConfirmedAt,
+  var mealsOn = false;
+  try { mealsOn = atIsPluginEnabled('hydrationNutrition'); } catch (_) { mealsOn = false; }
+  if (mealsOn || mealsN > 0) {
+    checks.push({
+      kind: 'meals', applicable: true, done: mealsN > 0, at: s.mealsConfirmedAt,
       key: mealsN > 0 ? 'at.timeline.checkMeals' : 'at.timeline.checkMealsNoN',
       fb: mealsN > 0 ? 'Meals confirmed · {n} servings' : 'Meals confirmed',
-      vars: { n: mealsN } },
-    { kind: 'packed', done: !!s.packedComplete, at: s.packedConfirmedAt,
-      key: 'at.timeline.checkPacked', fb: 'Gear pack confirmed' }
-  ];
+      vars: { n: mealsN }
+    });
+  }
+  var gearOn = false, hasPack = false;
+  try { gearOn = atIsPluginEnabled('gearManager'); } catch (_) { gearOn = false; }
+  try { hasPack = atHasRealGearPack(); } catch (_) { hasPack = false; }
+  if (gearOn || s.packedComplete) {
+    checks.push({
+      kind: 'packed', applicable: gearOn && (hasPack || !!s.packedComplete),
+      done: !!s.packedComplete, at: s.packedConfirmedAt,
+      key: 'at.timeline.checkPacked', fb: 'Gear pack confirmed'
+    });
+  }
+  return checks;
 }
 
 // A pet on the trip changes packing, water and heat advice, so it is a
@@ -7945,8 +7988,13 @@ function atHasCompanionPets(draft) {
 function atComposeTripConditions(draft, cs) {
   var d = draft || {};
   var checks = atBuildTripChecks(cs || {});
-  var done = 0;
-  for (var i = 0; i < checks.length; i++) if (checks[i].done) done++;
+  var done = 0, owed = 0;
+  for (var i = 0; i < checks.length; i++) {
+    var chk = checks[i];
+    if (chk.applicable === false || chk.na) continue;
+    owed++;
+    if (chk.done) done++;
+  }
   var days = Number(d.durationDays);
   var startMs = Date.parse(d.startDate);
   var isOvernight = (isFinite(days) && days > 1)
@@ -7971,7 +8019,7 @@ function atComposeTripConditions(draft, cs) {
   var offlineTxt = offline
     ? _atT('at.timeline.condOffline', 'Offline ready')
     : _atT('at.timeline.condOnline', 'Online only');
-  var checksTxt = _atT('at.timeline.condChecks', '{n} of {total} checks', { n: done, total: checks.length });
+  var checksTxt = _atT('at.timeline.condChecks', '{n} of {total} checks', { n: done, total: owed });
   var triggers = [];
   if (isOvernight) triggers.push(_atT('at.timeline.condOvernight', 'Overnight'));
   if (pets) triggers.push(_atT('at.timeline.condPets', 'Pet companion'));
@@ -8013,24 +8061,30 @@ function atTimelineConditionsHtml(draft, cs) {
 
 function atTimelineChecksHtml(cs) {
   var checks = atBuildTripChecks(cs || {});
-  var done = 0;
+  var done = 0, owed = 0;
   var rows = '';
   for (var i = 0; i < checks.length; i++) {
     var c = checks[i];
-    if (c.done) done++;
-    var when = c.done
-      ? (atTimelineWhen(c.at) || _atT('at.timeline.checkDone', 'Done'))
-      : _atT('at.timeline.checkPending', 'Pending');
+    if (c.applicable === false) continue;
+    if (!c.na) {
+      owed++;
+      if (c.done) done++;
+    }
+    var when = c.na
+      ? _atT('at.timeline.checkNotNeeded', 'Not needed')
+      : (c.done
+        ? (atTimelineWhen(c.at) || _atT('at.timeline.checkDone', 'Done'))
+        : _atT('at.timeline.checkPending', 'Pending'));
     var label = _atT(c.key, c.fb, c.vars || {});
-    rows += '<div class="at-tl-row' + (c.done ? ' is-done' : '') + '" data-at-tl-kind="check-' + c.kind + '">'
+    rows += '<div class="at-tl-row' + (c.done && !c.na ? ' is-done' : '') + (c.na ? ' is-na' : '') + '" data-at-tl-kind="check-' + c.kind + '">'
       + '<span class="at-tl-time">' + escapeHtml(when) + '</span>'
       + '<span class="at-tl-dot" aria-hidden="true"></span>'
       + '<span class="at-tl-text">' + escapeHtml(label)
-      + (c.done ? ' <span class="at-tl-check" aria-hidden="true">✓</span>' : '') + '</span>'
+      + (c.done && !c.na ? ' <span class="at-tl-check" aria-hidden="true">✓</span>' : '') + '</span>'
       + '</div>';
   }
   return '<div class="at-tl-checks" role="group" aria-label="' + escapeHtml(_atT('at.timeline.condChecksLbl', 'Pre-departure checks')) + '">'
-    + '<div class="at-tl-checks-head">' + escapeHtml(_atT('at.timeline.checksHead', 'Pre-departure checks · {n} of {total} done', { n: done, total: checks.length })) + '</div>'
+    + '<div class="at-tl-checks-head">' + escapeHtml(_atT('at.timeline.checksHead', 'Pre-departure checks · {n} of {total} done', { n: done, total: owed })) + '</div>'
     + rows + '</div>';
 }
 
@@ -17179,6 +17233,29 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     if (typeof ev.preventDefault === 'function') ev.preventDefault();
     atSetBriefingTab(panel, btn.getAttribute('data-at-briefing-tab') === 'timeline' ? 'timeline' : 'briefing');
   });
+}
+// A check IS a confirm-state fact, so a completion anywhere — the gear pack's
+// Confirm bar, the hazard acknowledgment, the meal plan — must move this
+// checklist without a remount (user request 2026-11). ONE listener pair on the
+// window, registered once: the panel is rebuilt on step switches, so a per-node
+// binding would die with it. The renderer re-reads the state on every call, so
+// this is a re-render, never a cached copy of the checklist.
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function'
+    && !window.__atTimelineChecksWired) {
+  window.__atTimelineChecksWired = true;
+  window.__atRefreshTimelineChecks = function (ev) {
+    try {
+      if (ev && ev.type === 'storage' && ev.key && ev.key !== AT_CONFIRM_STATE_KEY) return;
+      if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+      var host = document.getElementById('at-briefing-timeline');
+      if (!host || host.isConnected === false) return;
+      var panel = (host.closest && typeof host.closest === 'function')
+        ? host.closest('.at-side-briefing') : null;
+      if (panel) atRenderBriefingTimeline(panel);
+    } catch (_) { /* a refresh must never break the event it answers */ }
+  };
+  window.addEventListener('at:confirm-state-changed', window.__atRefreshTimelineChecks);
+  window.addEventListener('storage', window.__atRefreshTimelineChecks);
 }
 if (typeof window !== 'undefined') {
   window.atRenderBriefingTimeline = atRenderBriefingTimeline;
