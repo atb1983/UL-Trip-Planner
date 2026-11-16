@@ -3409,12 +3409,44 @@ function globalMountDashboardView(canvasEl, props) {
         } else {
           var keys = (Array.isArray(window.AT_ACTIVE_TRIP_KEYS) && window.AT_ACTIVE_TRIP_KEYS.length)
             ? window.AT_ACTIVE_TRIP_KEYS
-            : ['td_shell_designer_draft', 'td_active_trip_confirm_state',
-              'td_active_trip_journal', 'td_active_trip_journal_notes',
-              'lastApiResult', 'is_mission_locked',
-              'is_mission_completed', 'mission_deployed_at',
-              'td_gear_checklist', 'td_gear_used_state', 'gear_checklist_state',
-              'td_camp_checklist'];
+            // VERBATIM copy of AT_ACTIVE_TRIP_KEYS (same order, constants
+            // resolved), for a discard before ActiveTripView publishes. It
+            // named 11 of 32 keys, so the on-trail stores, review flags, pitch
+            // marker and destination fields survived a pre-boot discard and
+            // greeted the next trip. A test compares this copy with the
+            // canonical array so it cannot drift again.
+            : ['td_shell_designer_draft',
+              'td_active_trip_confirm_state',
+              'td_active_trip_journal',
+              'is_mission_locked',
+              'is_mission_completed',
+              'mission_deployed_at',
+              'mission_completed_at',
+              'lastApiResult',
+              'journal_draft',
+              'journal_mode',
+              'last_active_tab',
+              'td_rail_active',
+              'gear_checklist_state',
+              'td_gear_checklist',
+              'td_gear_used_state',
+              'td_gear_worn_state',
+              'td_camp_checklist',
+              'td_active_trip_journal_notes',
+              'td_active_trip_dead_weight_audit',
+              'td_active_trip_dead_weight_reviewed',
+              'td_active_trip_hnp_reviewed',
+              'td_trip_review_snapshot',
+              'active_mission_photo_url',
+              'dest_location_coords',
+              'dest_location_name',
+              'td_trail_launched',
+              'td_hnp_consumption_state',
+              'td_wp_checkins',
+              'td_trip_breaks',
+              'td_resupply_stops',
+              'td_camp_stops',
+              'td_pitch_guide_shown'];
           for (var ki = 0; ki < keys.length; ki++) {
             try { window.localStorage.removeItem(keys[ki]); } catch (_) {}
           }
