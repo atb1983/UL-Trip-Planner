@@ -17170,6 +17170,21 @@ function atInit() {
         } catch (_) { /* best-effort — never break the check-in flow */ }
       });
     } catch (_) {}
+    // A break started or ended ANYWHERE (the route card's rest toggle, the
+    // mission clock) states the trip paused/resumed; the hero band belongs to
+    // the same event so it cannot show a running trip while another surface
+    // shows a pause. Same handler: the store announces, every reader re-reads.
+    try {
+      window.addEventListener(
+        (window.WaypointCheckins && window.WaypointCheckins.BREAK_EVENT) || 'td:trip-break',
+        function () {
+          try {
+            var draft = atReadRawTripDraft();
+            atHydrateCurrentLoc(canvas, draft);
+            atSyncCurrentLocChip(canvas, draft);
+          } catch (_) { /* best-effort — never break the break flow */ }
+        });
+    } catch (_) {}
   }
   // Dependency-refresh rule (user request): when a widget's depended
   // plugin refreshes its data (PluginEventBus data:updated), the widget

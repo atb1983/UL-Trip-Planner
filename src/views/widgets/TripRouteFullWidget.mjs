@@ -877,6 +877,13 @@
       var onCheckin = function () { renderRows(); };
       window.addEventListener('td:waypoint-checkin', onCheckin);
       slotEl._trfCheckinListener = onCheckin;
+      // Breaks belong to the same re-read: a pause begun on the route card or
+      // the mission clock is the trip's state, and this panel states the trip.
+      var onBreak = function () { renderRows(); };
+      var breakEvent = (window.WaypointCheckins && window.WaypointCheckins.BREAK_EVENT) || 'td:trip-break';
+      window.addEventListener(breakEvent, onBreak);
+      slotEl._trfBreakListener = onBreak;
+      slotEl._trfBreakEvent = breakEvent;
     }
 
     // ── Route details: the calculated route's steps, DEFAULT COLLAPSED ──
@@ -962,6 +969,12 @@
         && typeof slotEl._trfCheckinListener === 'function') {
       try { window.removeEventListener('td:waypoint-checkin', slotEl._trfCheckinListener); } catch (_) {}
     }
+    if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function'
+        && typeof slotEl._trfBreakListener === 'function') {
+      try { window.removeEventListener(slotEl._trfBreakEvent || 'td:trip-break', slotEl._trfBreakListener); } catch (_) {}
+    }
+    slotEl._trfBreakListener = null;
+    slotEl._trfBreakEvent = null;
     slotEl._trfCheckinListener = null;
     slotEl._trfCheckIn = null;
     slotEl._trfRenderRows = null;

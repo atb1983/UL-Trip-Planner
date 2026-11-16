@@ -429,6 +429,10 @@ async function runTests() {
       // The intake log's one writer/reader: the water card promises a log, so
       // it writes the journal's events rather than a counter of its own.
       '/js/services/JournalService.mjs',
+      // The on-trail read model: check-ins, the Return checkpoint, the running
+      // break and progression are ONE snapshot (src/services/TrailSnapshot.mjs),
+      // so the dialer cannot state a count the hero or route pane disagrees with.
+      '/js/services/TrailSnapshot.mjs',
     ];
     const imports = [...mjsSrc.matchAll(/^\s*import\s+\{([^}]*)\}\s+from\s+'([^']+)'/gm)];
     t.assert(imports.length > 0 && imports.length <= ALLOWED_IMPORTS.length,
