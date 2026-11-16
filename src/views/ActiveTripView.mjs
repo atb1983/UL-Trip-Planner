@@ -17357,11 +17357,17 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function'
     && !window.__atTimelineChecksWired) {
   window.__atTimelineChecksWired = true;
-  window.__atRefreshTimelineChecks = function (ev) {
+  window.__atRefreshTimelineChecks = function (ev, hostIn) {
     try {
       if (ev && ev.type === 'storage' && ev.key && ev.key !== AT_CONFIRM_STATE_KEY) return;
-      if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
-      var host = document.getElementById('at-briefing-timeline');
+      // `hostIn` is the test seam: the live listener always resolves the host
+      // from the document, but a caller that already holds the timeline node
+      // must not have to fake a DOM to re-render it.
+      var host = hostIn || null;
+      if (!host) {
+        if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+        host = document.getElementById('at-briefing-timeline');
+      }
       if (!host || host.isConnected === false) return;
       var panel = (host.closest && typeof host.closest === 'function')
         ? host.closest('.at-side-briefing') : null;
