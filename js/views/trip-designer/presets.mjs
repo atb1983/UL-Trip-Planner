@@ -371,6 +371,8 @@ globalThis.tdDurationDaysForTrip = function tdDurationDaysForTrip(activity, km) 
     else pace = TD_TRIP_PACE.custom;
   }
   var hours = n / pace.kmh;
+  // A trip that fits within a single day's moving hours is a 1-day trip (e.g.
+  // a 5 km walk is ~1 h, never 2 days), even if callers round up aggressively.
   return Math.min(7, Math.max(1, Math.ceil(hours / TD_TRIP_MAX_HOURS_DAY)));
 };
 

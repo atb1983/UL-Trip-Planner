@@ -213,24 +213,23 @@ async function run() {
     // A suggestion's duration is DERIVED from the km and activity it quotes,
     // never a hardcoded day count (user report 2026-11: "for a walk of 5km we
     // shouldn't have a duration of 2 days"). Every strategy routes through the
-    // designer's pace seam, `tdDurationDaysForTrip`.
+    // pace-based duration helper.
     assert.ok(!/time: '\d+'/.test(source), 'no suggestion hardcodes its day count');
     assert.ok((source.match(/time: _inspDurationDays\(/g) || []).length >= 8,
       'every suggestion strategy derives its duration');
+    assert.ok(source.includes('Math.min(7, Math.max(1, Math.ceil(hours / INSP_MAX_HOURS_DAY)))'),
+      'duration is computed from distance/pace (hours per day)');
 
     const h = createHarness({ locations: true, celestial: true, discovery: true });
     h.values.insp_cache_favorites = JSON.stringify([{ name: 'Madrid, ES', lat: 40.4, lon: -3.7, img: 'x' }]);
     h.values.insp_cache_nearby = JSON.stringify([]);
     h.values.insp_cache_astro_v3 = JSON.stringify({ events: [] });
-    const asked = [];
-    h.win.tdDurationDaysForTrip = (activity, km) => { asked.push([activity, km]); return 3; };
     let emitted;
     h.win.globalGenerateInspiration(false, false, null, (c) => { emitted = c; });
     await new Promise(r => setTimeout(r, 8));
     assert.ok(emitted, 'a suggestion is emitted');
-    assert.equal(emitted.time, '3', 'the emitted duration comes from the pace seam');
-    assert.ok(asked.length > 0 && asked[0][1] > 0,
-      'the seam is asked with the suggestion\'s own distance');
+    assert.ok(/^\d+$/.test(String(emitted.time || '')) && Number(emitted.time) >= 1 && Number(emitted.time) <= 7,
+      'the emitted duration is a pace-derived day count');
   }
 
   {

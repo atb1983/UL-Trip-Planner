@@ -963,17 +963,13 @@
       function _inspDurationDays(km, activityLabel) {
         const n = Number(km);
         if (!Number.isFinite(n) || n <= 0) return '1';
-        if (typeof window !== 'undefined' && typeof window.tdDurationDaysForTrip === 'function') {
-          const viaSeam = window.tdDurationDaysForTrip(activityLabel, n);
-          if (typeof viaSeam === 'number' && isFinite(viaSeam) && viaSeam > 0) {
-            return String(Math.round(viaSeam));
-          }
-        }
         const label = String(activityLabel || '').toLowerCase();
         const key = /hik/.test(label) ? 'hike'
           : (/cycl|bike/.test(label) ? 'cycle'
             : (/run/.test(label) ? 'run' : (/walk/.test(label) ? 'walk' : 'custom')));
         const hours = n / (INSP_PACE_KMH[key] || INSP_PACE_KMH.custom);
+        // Duration is derived from distance + pace only (a 5 km walk is ~1 h —
+        // never 2 days). The local pace table mirrors the designer seam.
         return String(Math.min(7, Math.max(1, Math.ceil(hours / INSP_MAX_HOURS_DAY))));
       }
 
