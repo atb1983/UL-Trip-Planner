@@ -8916,7 +8916,27 @@
     box-shadow: none;
   }
   .at-tl-row.is-done .at-tl-text { text-decoration: line-through; color: var(--text-tertiary, #94a3b8); }
-  .at-tl-row.is-done .at-tl-dot { background: var(--success, #34d399); }
+  /* DONE = a FILLED pill (user request 2026-11), the same shape the pending
+     dot outline uses, so "happened" and "not yet" are one vocabulary instead
+     of a round event dot versus a pill. */
+  .at-tl-row.is-done .at-tl-dot {
+    width: 14px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--success, #34d399);
+    box-shadow: none;
+  }
+  /* NOT YET = the SAME pill, empty: an outline with no fill. This outranks the
+     per-kind dot colours above (camp violet, ETA ring, start ring) because a
+     future row states one thing — it has not happened — and only then does the
+     kind's own colour matter. Placed after the kind rules on purpose. */
+  .at-tl-row.is-pending .at-tl-dot {
+    width: 14px;
+    height: 6px;
+    border-radius: 999px;
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--text-tertiary, #94a3b8);
+  }
   .at-tl-check { color: var(--success, #34d399); font-weight: 800; }
   /* A CHECK STILL OWED reads amber (user request 2026-11) — amber time cell and
      a PILL-shaped dot instead of the round event dot — but it is a ROW, not a
@@ -8936,7 +8956,8 @@
     width: 14px;
     height: 6px;
     border-radius: 999px;
-    background: var(--warning, #f59e0b);
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--warning, #f59e0b);
   }
   /* A pending check that IS a door (the gear row). It is a real <button>, so
      focus/keyboard and the 44px target come from the platform — which also
