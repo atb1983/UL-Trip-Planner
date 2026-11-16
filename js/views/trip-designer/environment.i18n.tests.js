@@ -93,8 +93,15 @@ function envDict() {
 }
 
 // A single trip day whose 14:00 block is heavy rain + high gusts.
-// Future-dated: tdEnvWeatherRisks skips trip days that have already elapsed.
-const START = '2026-11-10';
+// Future-dated: tdEnvWeatherRisks skips trip days that have already elapsed,
+// so a literal date turns this whole suite red the day after it passes. Keep
+// the fixture 30 days ahead of the run instead.
+const START = (function () {
+  const d = new Date();
+  d.setDate(d.getDate() + 30);
+  const p = (n) => (n < 10 ? '0' : '') + n;
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+})();
 function wxRain() {
   const dt = Math.floor(new Date(START + 'T14:00:00').getTime() / 1000);
   return {
