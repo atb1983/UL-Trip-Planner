@@ -4959,7 +4959,12 @@ function mountActiveTripFull(slotEl, props) {
   var _atfBriefingLabel = _atfTabLabelText(state === 'active' ? _t('widget.activeTrip.tab.status', 'Status') : (state === 'complete' ? _t('widget.activeTrip.tab.summary', 'Summary') : _t('widget.activeTrip.tab.briefing', 'Briefing')));
   var _atfGearLabel = _atfTabLabelText(state === 'active' ? _t('widget.activeTrip.tab.deadWeight', 'Dead Weight') : (state === 'complete' ? _t('widget.activeTrip.tab.packReport', 'Pack Report') : _t('widget.activeTrip.tab.gearPack', 'Gear Pack')));
   var tabButtonsHtml = '<button type="button" class="atf-tab active" data-atf-tab="briefing">' + _atfTabIco('svgBarChart', '📊') + _esc(_atfBriefingLabel) + '</button>';
-  if (tabGearOn) {
+  // The Dead Weight tab is gone on trail (user request 2026-11: "hide or
+  // remove Dead Weight"). The pane and its handlers stay in place for the
+  // pre-deploy Gear Pack and the completed Pack Report, which still need that
+  // markup; only the on-trail tab is withheld, so no active trip offers a
+  // weight audit in the middle of a walk.
+  if (tabGearOn && state !== 'active') {
     var _gearTabIcon = state === 'active' ? _atfTabIco('svgScale', '⚖️') : _atfTabIco('svgBackpack', '');
     tabButtonsHtml += '<button type="button" class="atf-tab" data-atf-tab="gear">' + _gearTabIcon + _esc(_atfGearLabel) + '</button>';
   }
