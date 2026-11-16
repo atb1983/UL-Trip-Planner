@@ -2529,7 +2529,10 @@ var AT_CANVAS_TEMPLATE =
         // this one line carries its answer — can this trip leave the signal
         // behind? Hidden when offline support is off (atHydrateOfflineCard).
         '<div class="at-side-briefing-foot">' +
-          '<div class="at-side-offline-ready" id="at-side-offline-ready" data-bind="at-side-offline-ready" data-i18n="designer.offline.verdict.ready">Ready offline</div>' +
+          // Hidden until atSyncOfflineReadyVerdict copies the Designer card's
+          // painted verdict: the template must never flash "Ready offline" for
+          // a trip whose own card says nothing is cached yet.
+          '<div class="at-side-offline-ready" id="at-side-offline-ready" data-bind="at-side-offline-ready" hidden data-i18n="designer.offline.verdict.ready">Ready offline</div>' +
         '</div>' +
       '</div>' +
       // Active Trip side panel — mounts the mockup-matched ActiveTripFullWidget
@@ -17112,15 +17115,19 @@ function atHydrateOfflineCard(canvas) {
   atSyncOfflineReadyVerdict(canvas);
 }
 
-// The briefing footer's one offline fact. Truth is the offline-support gate —
-// the same function the card's own refresh reads — so the line cannot claim
-// offline readiness the app is not allowed to provide.
+// The briefing footer's one offline fact. Truth is the Designer card's own
+// verdict: `_paintVerdict` (offline.mjs) owns the readiness question and paints
+// `#td-off-verdict` from the MEASURED forecast + map state. Copying that chip
+// is what stops this line announcing "Ready offline" over a card that says
+// "No trip set" (user report 2026-11) — the footer is a second surface for one
+// fact, never a second opinion about it. No painted verdict, no claim: the line
+// stays hidden rather than defaulting to the hopeful wording in the template.
 function atSyncOfflineReadyVerdict(canvas) {
   try {
     var doc = (canvas && canvas.ownerDocument)
       || ((typeof document !== 'undefined') ? document : null);
-    var node = (doc && typeof doc.getElementById === 'function')
-      ? doc.getElementById('at-side-offline-ready') : null;
+    if (!doc || typeof doc.getElementById !== 'function') return;
+    var node = doc.getElementById('at-side-offline-ready');
     if (!node) return;
     var allowed = true;
     try {
@@ -17128,7 +17135,32 @@ function atSyncOfflineReadyVerdict(canvas) {
         allowed = !!window.isOfflineSupportAllowed();
       }
     } catch (_) { allowed = true; }
-    node.hidden = !allowed;
+    if (!allowed) { node.hidden = true; return; }
+    var chip = doc.getElementById('td-off-verdict');
+    var level = (chip && typeof chip.getAttribute === 'function')
+      ? String(chip.getAttribute('data-level') || '').trim() : '';
+    var chipTxt = (chip && chip.textContent) ? String(chip.textContent).trim() : '';
+    if (!chipTxt && !level) { node.hidden = true; return; }
+    // The card paints each level from one shared key; reuse the level → key map
+    // so a language switch re-translates the footer with the card's own wording
+    // (needsRecache is the card's async map state, set outside _paintVerdict).
+    var VERDICT_KEYS = {
+      ready: 'designer.offline.verdict.ready',
+      partial: 'designer.offline.verdict.partial',
+      none: 'designer.offline.verdict.none',
+      empty: 'designer.offline.verdict.empty',
+      needsRecache: 'designer.offline.verdict.needsRecache'
+    };
+    var key = VERDICT_KEYS[level] || '';
+    node.hidden = false;
+    node.textContent = key
+      ? _atT(key, chipTxt || 'Ready offline')
+      : (chipTxt || _atT('designer.offline.verdict.ready', 'Ready offline'));
+    if (typeof node.setAttribute === 'function') {
+      node.setAttribute('data-level', level || 'unknown');
+      if (key) node.setAttribute('data-i18n', key);
+      else if (typeof node.removeAttribute === 'function') node.removeAttribute('data-i18n');
+    }
   } catch (_) { /* the verdict is decoration next to the trip itself */ }
 }
 
