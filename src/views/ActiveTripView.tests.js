@@ -14352,6 +14352,71 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(planHost.innerHTML.indexOf('7 min ahead of plan') !== -1,
     'and the pace delta, in the same sequence');
 
+  // The route PLAN is part of the log (user request 2026-11): where the trip
+  // starts, the waypoints it passes with their ETAs, and where it ends — a
+  // destination, or the return leg on a round trip. All of it comes from the
+  // schedule seam, so the briefing states the same plan the Trip Route widget
+  // shows rather than a second computation.
+  var START_2099 = Object.assign({}, DRAFT, { startDate: '2099-01-01T08:00:00' });
+  w.TripItinerarySchedule = {
+    readTripItinerarySchedule: function () { return null; },
+    deriveItinerarySchedule: function () {
+      return {
+        stops: [
+          { kind: 'start', name: 'Trailhead', plannedDepartureAt: '2099-01-01T08:00:00' },
+          { kind: 'stop', name: 'Ridge', plannedArrivalAt: '2099-01-01T09:30:00' },
+          { kind: 'destination', name: 'Summit', plannedArrivalAt: '2099-01-01T12:00:00' }
+        ],
+        overnightCamps: []
+      };
+    }
+  };
+  var routeRows = w.atBuildTripTimelineRows(START_2099, CS);
+  var routeStart = routeRows.filter(function (r) { return r.kind === 'plannedStart'; })[0];
+  tester.assert(!!routeStart && routeStart.vars.name === 'Trailhead',
+    'the planned start names the origin the route leaves from');
+  var routeStop = routeRows.filter(function (r) { return r.kind === 'eta'; })[0];
+  tester.assert(!!routeStop && routeStop.vars.name === 'Ridge',
+    'each waypoint is an expected arrival');
+  var routeDest = routeRows.filter(function (r) { return r.kind === 'destination'; })[0];
+  tester.assert(!!routeDest && routeDest.vars.name === 'Summit',
+    'a non-round trip ends at its destination');
+  var routeHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline(
+    { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? routeHost : null; } },
+    START_2099, CS);
+  tester.assert(routeHost.innerHTML.indexOf('Planned start · Trailhead') !== -1
+    && routeHost.innerHTML.indexOf('Expected at Ridge') !== -1
+    && routeHost.innerHTML.indexOf('Destination · Summit') !== -1,
+    'the log reads start, waypoint ETA and destination in order');
+  tester.assert(routeHost.innerHTML.indexOf('Return') === -1,
+    'a trip with a destination does not also print a return leg');
+
+  // Round trip: no destination in the plan -> the seam's return leg is the end
+  // of the route, stated with its ETA rather than silently dropped.
+  w.TripItinerarySchedule.deriveItinerarySchedule = function () {
+    return {
+      stops: [
+        { kind: 'start', name: 'Trailhead', plannedDepartureAt: '2099-01-01T08:00:00' },
+        { kind: 'return', name: 'Trailhead', plannedArrivalAt: '2099-01-01T17:00:00' }
+      ],
+      overnightCamps: []
+    };
+  };
+  var roundRows = w.atBuildTripTimelineRows(START_2099, CS);
+  var roundEnd = roundRows.filter(function (r) { return r.kind === 'return'; })[0];
+  tester.assert(!!roundEnd && roundEnd.vars.name === 'Trailhead',
+    'a round trip closes with its return leg');
+  tester.assert(!roundRows.some(function (r) { return r.kind === 'plannedReturn'; }),
+    'and the duration fallback does not print a second return');
+  var roundHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline(
+    { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? roundHost : null; } },
+    START_2099, CS);
+  tester.assert(roundHost.innerHTML.indexOf('Return to Trailhead') !== -1,
+    'the round-trip row names where it returns to');
+  w.TripItinerarySchedule = undefined;
+
   // Tab switch: the briefing-only nodes stand down, the pane shows.
   var nodes = {
     '#at-canvas-inspector': { hidden: false },
