@@ -179,6 +179,41 @@ globalThis.tdReadCreatedDraft = function tdReadCreatedDraft() {
  * something was removed. NEVER touches a created trip: that blob is the
  * deployed trip every other surface reads.
  */
+// One cleanup for every DISCARD door, so a discard clears what a CREATE
+// clears (wiring.mjs): the abandoned attempt's pack ticks, confirmations,
+// journal, pitch marker and route-scoped on-trail records must not be
+// inherited by the next trip (user request 2026-11: "take into account if the
+// trip is discarded too"). The list is CONSUMED from ActiveTripView's export —
+// never mirrored — and the named fallback covers a discard before that module
+// has published. The draft key itself is removed by each caller.
+var TD_TRIP_SCOPED_FALLBACK = [
+  'td_wp_checkins', 'td_trip_breaks', 'td_resupply_stops', 'td_camp_stops',
+  'td_active_trip_confirm_state', 'td_active_trip_journal',
+  'td_active_trip_journal_notes', 'td_trail_launched',
+  'td_gear_checklist', 'td_gear_used_state', 'td_gear_worn_state',
+  'td_camp_checklist', 'td_hnp_consumption_state',
+  'td_active_trip_dead_weight_reviewed', 'td_active_trip_hnp_reviewed',
+  'td_active_trip_dead_weight_audit', 'td_trip_review_snapshot',
+  'td_pitch_guide_shown'
+];
+function _tdClearTripScopedState() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window.atClearActiveTripState === 'function') {
+      // The canonical teardown — same key list, same in-memory nulling, same
+      // "history survives" rule (the archive keys are deliberately absent).
+      window.atClearActiveTripState(false);
+      return;
+    }
+    var keys = (Array.isArray(window.AT_ACTIVE_TRIP_KEYS) && window.AT_ACTIVE_TRIP_KEYS.length)
+      ? window.AT_ACTIVE_TRIP_KEYS
+      : TD_TRIP_SCOPED_FALLBACK;
+    for (var i = 0; i < keys.length; i++) {
+      try { window.localStorage.removeItem(keys[i]); } catch (_) {}
+    }
+  } catch (_) {}
+}
+
 globalThis.tdDiscardUncreatedDraft = function tdDiscardUncreatedDraft() {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return false;
@@ -190,6 +225,9 @@ globalThis.tdDiscardUncreatedDraft = function tdDiscardUncreatedDraft() {
     // Unparsable bytes are scratch too — nothing can read them as a trip.
     if (draft && tdDraftIsCreated(draft)) return false;
     window.localStorage.removeItem(key);
+    // A scratch draft is the ONLY draft a discard may remove, so the trip state
+    // it wrote while the reader tried the trip goes with it.
+    _tdClearTripScopedState();
     return true;
   } catch (_) { return false; }
 };
@@ -235,6 +273,10 @@ globalThis.tdDiscardFinishedTripDraft = function tdDiscardFinishedTripDraft() {
     var key = (typeof window.tdDraftKey === 'function') ? window.tdDraftKey() : DESIGNER_DRAFT_KEY;
     if (!key || ls.getItem(key) === null) return false;
     ls.removeItem(key);
+    // The finished trip's plan is being dropped, and its leftovers are the same
+    // set a create clears: the wrap hub's ✓ flags and the review record must
+    // not greet the next trip as if they described it.
+    _tdClearTripScopedState();
     return true;
   } catch (_) { return false; }
 };
