@@ -14661,8 +14661,12 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     CAMP_INTERVAL, CS);
   tester.assert(intervalHost.innerHTML.indexOf('Jan 1 · 18:40') !== -1,
     'a camp row starts on the evening it is pitched (got ' + intervalHost.innerHTML.slice(0, 500) + ')');
-  tester.assert(intervalHost.innerHTML.indexOf('until 05:23') !== -1,
-    'and states the morning it ends');
+  tester.assert(intervalHost.innerHTML.indexOf('until 05:23') === -1,
+    'the camp row does not fold the morning into an until-suffix');
+  tester.assert(/data-at-tl-kind="campOut"[\s\S]{0,240}Leave camp/.test(intervalHost.innerHTML),
+    'the night ends on its own Leave camp row (got ' + intervalHost.innerHTML.slice(0, 900) + ')');
+  tester.assert(/Jan 2 · 05:23[\s\S]{0,200}Leave camp/.test(intervalHost.innerHTML),
+    'and that row uses the plan\u2019s recommended departure time');
 
   // Expected arrivals + pace come from the two seams that own them: the
   // schedule contract's planned times and the check-in pace summary. Neither
@@ -14828,6 +14832,57 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   var rtDestAt = rtRows.map(function (r) { return r.kind; }).indexOf('destination');
   tester.assert(rtDestAt === -1 || rtDestAt < rtReturnAt,
     'and the return is stated AFTER the destination, not instead of it');
+
+  // The user's own round trip (report 2026-11): the plan states the far point
+  // AND the homecoming twice — a return row at the window's end beside a plain
+  // ETA at the origin, plus an ETA at the place it already camps. One place,
+  // one time: the homecoming ETA is the leg home, the camp names the night's
+  // place, and the night ends on its own Leave camp row.
+  var HOME = 'ciudad real, es';
+  var FAR = 'pozuelo de calatrava, es';
+  var DUPE_DRAFT = Object.assign({}, START_2099, {
+    roundTrip: true,
+    durationDays: 1,
+    origin: HOME,
+    destination: FAR,
+    itinerarySchedule: {
+      stops: [
+        { kind: 'start', name: HOME, plannedDepartureAt: '2099-01-01T11:58:00' },
+        { kind: 'stop', name: FAR, plannedArrivalAt: '2099-01-02T11:58:00' },
+        { kind: 'return', name: HOME, plannedArrivalAt: '2099-01-02T08:22:00' },
+        { kind: 'stop', name: HOME, plannedArrivalAt: '2099-01-02T11:58:00' }
+      ],
+      overnightCamps: [
+        { nightIndex: 0, name: FAR, plannedArriveBy: '2099-01-01T18:00:00', plannedDepartAt: '2099-01-02T07:00:00' }
+      ]
+    }
+  });
+  // The composer reads through the seam: hand it THIS draft's schedule (the
+  // previous round-trip test left a stub behind).
+  w.TripItinerarySchedule = {
+    readTripItinerarySchedule: function (draft) { return draft.itinerarySchedule; },
+    deriveItinerarySchedule: function () { return null; }
+  };
+  var dupeRows = w.atBuildTripTimelineRows(DUPE_DRAFT, CS);
+  var kinds = dupeRows.map(function (r) { return r.kind; });
+  tester.assert(kinds.indexOf('return') === -1,
+    'a homecoming ETA replaces the return row (got ' + JSON.stringify(kinds) + ')');
+  tester.assert(!dupeRows.some(function (r) { return r.kind === 'eta' && r.vars.name === FAR; }),
+    'the camp place is not announced a second time as an ETA');
+  var homeEtas = dupeRows.filter(function (r) { return r.kind === 'eta' && r.vars.name === HOME; });
+  tester.assert(homeEtas.length === 1 && homeEtas[0].at === Date.parse('2099-01-02T11:58:00'),
+    'exactly one homecoming ETA survives, when the plan says it arrives');
+  var leaveRow = dupeRows.filter(function (r) { return r.kind === 'campOut'; })[0];
+  tester.assert(!!leaveRow && leaveRow.at === Date.parse('2099-01-02T07:00:00'),
+    'and the night ends at its own planned departure time (got ' + JSON.stringify(leaveRow) + ')');
+  var dupeHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline(
+    { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? dupeHost : null; } },
+    DUPE_DRAFT, CS);
+  tester.assert(dupeHost.innerHTML.indexOf('Leave camp') !== -1
+    && dupeHost.innerHTML.indexOf('Return to ' + HOME) === -1,
+    'the rendered log leaves camp instead of returning at the window end (got '
+      + dupeHost.innerHTML.slice(0, 1200) + ')');
   w.TripItinerarySchedule = undefined;
 
   // Tab switch: the briefing-only nodes stand down, the pane shows.

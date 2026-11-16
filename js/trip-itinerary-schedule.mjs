@@ -268,7 +268,14 @@ export function deriveItinerarySchedule(draft) {
     for (var i = 0; i < wps.length; i++) {
       var wp = wps[i] || {};
       var frac = (wps.length <= 1) ? 0 : (i / (wps.length - 1));
-      var atMs = (totalSec > 0) ? (startMs + frac * totalSec * 1000) : (i === 0 ? startMs : (i === wps.length - 1 && endMs > startMs ? endMs : 0));
+      // On a ROUND TRIP the window's end is the RETURN, not the arrival at the
+      // far point — dating the last waypoint at `endMs` stated the turn-around
+      // an entire return leg late (user report 2026-11: an ETA at the camp's
+      // own place at the window end). With no travel time the arrival is
+      // unknown, and the seam says nothing rather than something false.
+      var atMs = (totalSec > 0) ? (startMs + frac * totalSec * 1000)
+        : (i === 0 ? startMs
+          : (i === wps.length - 1 && !draft.roundTrip && endMs > startMs ? endMs : 0));
       var kind = _str(wp.kind) || (i === 0 ? 'start' : (i === wps.length - 1 ? 'destination' : 'stop'));
       var wpId = _str(wp.id) || ('wp-' + i);
       var wpDep = _wpTime(wp, ['plannedDepartureAt', 'departureAt', 'scheduledDepartureAt', 'departAt']);
@@ -279,7 +286,7 @@ export function deriveItinerarySchedule(draft) {
       if (i === 0) {
         if (!entry.plannedDepartureAt) entry.plannedDepartureAt = _toIsoLocal(startMs);
       } else if (i === wps.length - 1) {
-        if (!entry.plannedArrivalAt) entry.plannedArrivalAt = _toIsoLocal(atMs || endMs || startMs);
+        if (!entry.plannedArrivalAt && atMs > 0) entry.plannedArrivalAt = _toIsoLocal(atMs);
       } else {
         if (!entry.plannedArrivalAt && atMs > 0) entry.plannedArrivalAt = _toIsoLocal(atMs);
         if (!entry.plannedDepartureAt && atMs > 0) entry.plannedDepartureAt = _toIsoLocal(atMs);
@@ -291,7 +298,11 @@ export function deriveItinerarySchedule(draft) {
     var originName = _str(draft.originName || draft.origin || 'Start');
     stops.push({ waypointId: 'wp-0', index: 0, name: originName, kind: 'start', plannedDepartureAt: _toIsoLocal(startMs), plannedArrivalAt: null, dayIndex: 0, notes: '' });
     if (draft.destination || draft.destinationName) {
-      stops.push({ waypointId: 'wp-1', index: 1, name: _str(draft.destinationName || draft.destination || 'Destination'), kind: 'destination', plannedDepartureAt: null, plannedArrivalAt: _toIsoLocal(endMs || startMs), dayIndex: 0, notes: '' });
+      // Same rule as the waypoint path: a round trip's far point is not dated
+      // at the window end that belongs to the leg home.
+      var destArrMs = totalSec > 0 ? (startMs + totalSec * 1000)
+        : (draft.roundTrip ? 0 : (endMs || startMs));
+      stops.push({ waypointId: 'wp-1', index: 1, name: _str(draft.destinationName || draft.destination || 'Destination'), kind: 'destination', plannedDepartureAt: null, plannedArrivalAt: destArrMs ? _toIsoLocal(destArrMs) : null, dayIndex: 0, notes: '' });
     } else {
       stops.push({ waypointId: 'wp-return', index: 1, name: originName, kind: 'return', plannedDepartureAt: null, plannedArrivalAt: _toIsoLocal(endMs || startMs), dayIndex: 0, notes: '' });
     }
