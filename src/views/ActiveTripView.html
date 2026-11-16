@@ -9100,6 +9100,13 @@
     border-top: 3px solid var(--success, #10b981);
     padding: 0;
     overflow: hidden;
+    /* The tab strip owns its own spacing. The panel's flex gap added a second
+       12px under the same row (user report 2026-11: unnecessary height gap
+       between the side tabs and the trip view). */
+    gap: 0;
+  }
+  #at-side-activetrip-panel .at-side-tabs--nav {
+    margin: 10px 12px 8px;
   }
   #at-side-activetrip-panel .atf-widget {
     background: transparent;

@@ -1222,6 +1222,16 @@ function _injectActiveTripStyles() {
     '.atf-compact { border:1px solid rgba(255, 255, 255, 0.1); border-radius:14px; overflow:hidden; box-shadow:0 8px 32px rgba(0, 0, 0, 0.3); }' +
     '.atf-compact .atf-body { padding:12px 14px; }' +
     '.atf-compact .atf-footer { padding:10px 14px; }' +
+    // Embedded (Active Trip side panel) mount: the panel already supplies the
+    // frame, so the widget's own padding was a second inset under the tab
+    // strip — the empty height the user reported. Tighten the head/body/footer
+    // and drop the body's outer card frame; its children are the real cards.
+    '.atf-embedded .atf-head { padding:10px 14px; }' +
+    '.atf-embedded .atf-body { padding:10px 12px; gap:10px; }' +
+    '.atf-embedded .atf-tab-pane { gap:10px; }' +
+    '.atf-embedded .atf-body > .atf-card { padding:0; border:0; background:none; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; }' +
+    '.atf-embedded .atf-body > .atf-card::before { display:none; }' +
+    '.atf-embedded .atf-footer { padding:10px 14px; gap:6px; }' +
 
     // Trip Status summary (user request): pre-deploy shows the countdown +
     // itinerary meta; live shows elapsed time, next waypoint, route and

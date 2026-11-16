@@ -420,6 +420,13 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'the Route & Stops pane still renders for the side strip to activate');
     t.assert(typeof slot.__atfActivateTab === 'function',
       'the side strip activates panes through the widget, not a DOM click on a hidden bar');
+    // The side panel already frames the surface; the widget's nested paddings
+    // and its body's outer card were a second inset (user report: unnecessary
+    // height gaps). The embedded overrides keep one frame and one inset.
+    t.assert(/\.atf-embedded \.atf-head\s*\{[^}]*padding:10px 14px/.test(mjsSrc),
+      'embedded head is tightened');
+    t.assert(/\.atf-embedded \.atf-body > \.atf-card\s*\{[^}]*padding:0/.test(mjsSrc),
+      'the embedded body card is a plain wrapper, not a second frame');
   });
 
   await tester.group('full widget renders REAL data (weather, gear, confirm)', (t) => {
