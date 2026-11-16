@@ -2674,9 +2674,11 @@
     // Positive variant. The extra action is not always a DISCARD: a caller may
     // offer a constructive alternative, and advertising it in the destructive
     // red would say "dangerous" about the safe path. Opt in with
-    // `extraTone: 'positive'`.
+    // `extraTone: 'positive'` (soft) or `extraTone: 'positive-solid'` (primary CTA).
     '.gconfirm-extra--positive { border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.12); color: #6ee7b7; }',
     '.gconfirm-extra--positive:hover { background: rgba(16, 185, 129, 0.24); color: #fff; }',
+    '.gconfirm-extra--positive-solid { border: none; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #fff; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35); }',
+    '.gconfirm-extra--positive-solid:hover { filter: brightness(1.1); transform: translateY(-1px); box-shadow: 0 6px 18px rgba(16, 185, 129, 0.45); background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #fff; }',
     // …and a NEUTRAL third action, for a choice that is neither a discard nor
     // a success ("Acknowledge & Review Meals" beside "Start trip anyway"): the
     // red default would call the review route dangerous.
@@ -2692,9 +2694,12 @@
     '@media (pointer: coarse) { .gconfirm-close { width: 44px; height: 44px; } }',
     // The PRIMARY action can be a constructive one ("Start trip anyway"), and
     // the card's own gradient is the hazard amber/red. Opt in with
-    // `confirmTone: 'positive'` to paint the same button in the success ramp.
+    // `confirmTone: 'positive'` to paint the same button in the success ramp,
+    // or `confirmTone: 'secondary'` to de-emphasize it as a semi-transparent choice.
     '.gconfirm-confirm--positive { background: linear-gradient(135deg, #10b981 0%, #059669 100%); box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35); }',
     '.gconfirm-confirm--positive:hover { box-shadow: 0 6px 18px rgba(16, 185, 129, 0.45); }',
+    '.gconfirm-confirm--secondary { background: rgba(255, 255, 255, 0.06); color: #cdd6f4; border: 1px solid rgba(255, 255, 255, 0.14); box-shadow: none; }',
+    '.gconfirm-confirm--secondary:hover { background: rgba(255, 255, 255, 0.12); color: #fff; filter: none; transform: none; box-shadow: none; }',
     '.gconfirm-confirm {',
     '  background: var(--gconfirm-grad, linear-gradient(135deg, #e74c3c 0%, #c0392b 100%));',
     '  color: #fff;',
@@ -2944,9 +2949,14 @@
       // the side path beside the decision). A caller whose Confirm is the "do
       // less" choice may set `extraAfterConfirm` to place its extra on the
       // RIGHT instead, so the row reads in the order the decision reads.
+      const extraToneClass = o.extraTone === 'positive' ? ' gconfirm-extra--positive'
+        : (o.extraTone === 'positive-solid' ? ' gconfirm-extra--positive-solid'
+          : (o.extraTone === 'neutral' ? ' gconfirm-extra--neutral' : ''));
       const extraBtnHtml = o.extraLabel
-        ? '<button type="button" class="gconfirm-extra' + (o.extraTone === 'positive' ? ' gconfirm-extra--positive' : (o.extraTone === 'neutral' ? ' gconfirm-extra--neutral' : '')) + '" id="gconfirm-extra-btn">' + escStr(o.extraLabel) + '</button>'
+        ? '<button type="button" class="gconfirm-extra' + extraToneClass + '" id="gconfirm-extra-btn">' + escStr(o.extraLabel) + '</button>'
         : '';
+      const confirmToneClass = o.confirmTone === 'positive' ? ' gconfirm-confirm--positive'
+        : (o.confirmTone === 'secondary' ? ' gconfirm-confirm--secondary' : '');
       card.innerHTML =
         '<button type="button" class="gconfirm-close" id="gconfirm-close-btn" aria-label="' +
           escStr(o.closeLabel || closeAria) + '" title="' + escStr(o.closeLabel || closeAria) + '">✕</button>' +
@@ -2960,7 +2970,7 @@
         '<div class="gconfirm-actions">' +
           (o.closeOnly ? '' : '<button type="button" class="gconfirm-cancel" id="gconfirm-cancel-btn">' + escStr(o.cancelLabel) + '</button>') +
           (o.extraAfterConfirm ? '' : extraBtnHtml) +
-          '<button type="button" class="gconfirm-confirm' + (o.confirmTone === 'positive' ? ' gconfirm-confirm--positive' : '') + '" id="gconfirm-confirm-btn">' + escStr(o.confirmLabel) + '</button>' +
+          '<button type="button" class="gconfirm-confirm' + confirmToneClass + '" id="gconfirm-confirm-btn">' + escStr(o.confirmLabel) + '</button>' +
           (o.extraAfterConfirm ? extraBtnHtml : '') +
         '</div>';
       overlay.appendChild(card);
