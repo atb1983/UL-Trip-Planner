@@ -14367,6 +14367,14 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'the rendered log names both live events');
   w.WaypointCheckins = prevWC;
 
+  // The summary/PDF bridge reads the SAME builder and states a label per row —
+  // no relative countdown (a finished trip is history, not a countdown).
+  var summaryRows = w.atTimelineSummaryRows(DRAFT, CS);
+  tester.assert(summaryRows.length === 4 && summaryRows[0].label === 'Trip created',
+    'the summary bridge returns labelled rows in clock order');
+  tester.assert(summaryRows.every(function (r) { return r.cat && r.label && !/Starts in/.test(r.label); }),
+    'every summary row has a category and a static label');
+
   // Trip created leads (user request 2026-11); the conditions door follows it,
   // and the checklist states each pre-departure check with its time, struck
   // through once done. The count is scoped to CHECK rows: the created row is

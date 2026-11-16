@@ -7910,9 +7910,10 @@ var AT_TIMELINE_CAT = {
   hazard: 'weather', sunrise: 'sun', sunset: 'sun'
 };
 
-function atBuildTripTimelineRows(draft, cs, nowIn) {
+function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
   var d = draft || {};
   var s = cs || {};
+  var opt = opts || {};
   var out = [];
   function add(ms, kind, vars) {
     var t = Number(ms);
@@ -8149,21 +8150,27 @@ function atBuildTripTimelineRows(draft, cs, nowIn) {
         }
       } catch (_) { /* names are optional; the row still states the check-in */ }
     }
-    if (WC && typeof WC.loadCheckins === 'function' && window.localStorage) {
-      var checkins = [];
+    var checkins = Array.isArray(opt.checkins) ? opt.checkins : null;
+    if (!checkins && WC && typeof WC.loadCheckins === 'function' && window.localStorage) {
+      checkins = [];
       try { checkins = WC.loadCheckins(window.localStorage, routeKey) || []; } catch (_) { checkins = []; }
       if (WC.sinceFilter) { try { checkins = WC.sinceFilter(checkins, liveSince) || []; } catch (_) {} }
+    }
+    if (checkins) {
       for (var ki = 0; ki < checkins.length; ki++) {
         var krec = checkins[ki];
         if (!krec) continue;
         var kid = String(krec.wpId || '');
-        var isReturn = !!(WC.RETURN_WP_ID && kid === String(WC.RETURN_WP_ID));
+        var isReturn = !!(WC && WC.RETURN_WP_ID && kid === String(WC.RETURN_WP_ID));
         add(krec.timestamp, 'checkin', { name: wpNames[kid] || '', ret: isReturn });
       }
     }
-    if (WC && typeof WC.loadBreaks === 'function' && window.localStorage) {
-      var breaks = [];
+    var breaks = Array.isArray(opt.breaks) ? opt.breaks : null;
+    if (!breaks && WC && typeof WC.loadBreaks === 'function' && window.localStorage) {
+      breaks = [];
       try { breaks = WC.loadBreaks(window.localStorage, routeKey) || []; } catch (_) { breaks = []; }
+    }
+    if (breaks) {
       for (var bi = 0; bi < breaks.length; bi++) {
         var brec = breaks[bi];
         if (!brec) continue;
@@ -8179,8 +8186,8 @@ function atBuildTripTimelineRows(draft, cs, nowIn) {
   // general note list, so a note written before this trip started is not part
   // of its log.
   try {
-    var noteList = null;
-    if (typeof window !== 'undefined' && window.TripDialedStorage
+    var noteList = Array.isArray(opt.notes) ? opt.notes : null;
+    if (!noteList && typeof window !== 'undefined' && window.TripDialedStorage
         && typeof window.TripDialedStorage.get === 'function') {
       noteList = window.TripDialedStorage.get('td_notes', null);
     }
@@ -8207,9 +8214,11 @@ function atBuildTripTimelineRows(draft, cs, nowIn) {
   try {
     var journalOn = true;
     try { if (typeof window.isPluginEnabled === 'function') journalOn = !!window.isPluginEnabled('journal'); } catch (_) {}
-    if (journalOn && typeof window !== 'undefined' && window.localStorage) {
-      var jstate = null;
-      try { jstate = JSON.parse(window.localStorage.getItem('td_active_trip_journal') || 'null'); } catch (_) {}
+    var jstate = (opt.journal && typeof opt.journal === 'object') ? opt.journal : null;
+    if ((journalOn || jstate) && typeof window !== 'undefined' && (jstate || window.localStorage)) {
+      if (!jstate) {
+        try { jstate = JSON.parse(window.localStorage.getItem('td_active_trip_journal') || 'null'); } catch (_) {}
+      }
       var jdays = (jstate && jstate.days && typeof jstate.days === 'object') ? jstate.days : null;
       var jbase = Date.parse(d.startDate) || startMs;
       if (jdays && isFinite(jbase)) {
@@ -8690,7 +8699,80 @@ function atTimelineFiltersHtml() {
     + pills + '</div></div></div>';
 }
 
-function atRenderBriefingTimeline(panel, draftIn, csIn) {
+// The text a log row states. Shared by the live timeline renderer and the
+// summary/PDF row builder so a printed line and a rendered line cannot drift.
+function atTimelineRowLabel(row) {
+  if (!row) return '';
+  var label = '';
+  if (row.kind === 'eta') {
+    var etaName = String((row.vars && row.vars.name) || '').trim();
+    label = etaName ? _atT('at.timeline.eta', 'Expected at {name}', row.vars)
+      : _atT('at.timeline.etaNoName', 'Expected arrival');
+  } else if (row.kind === 'pace') {
+    var pv = row.vars || {};
+    label = pv.ahead ? _atT('at.timeline.paceAhead', '{n} min ahead of plan', pv)
+      : _atT('at.timeline.paceBehind', '{n} min behind plan', pv);
+  } else if (row.kind === 'camp') {
+    var nm = String((row.vars && row.vars.name) || '').trim();
+    var night = row.vars && row.vars.n;
+    if (nm && night) label = _atT('at.timeline.campNamed', 'Camp · night {n} · {name}', row.vars);
+    else if (nm) label = _atT('at.timeline.campPlace', 'Camp · {name}', row.vars);
+    else if (night) label = _atT('at.timeline.camp', 'Camp · night {n}', row.vars);
+    else label = _atT('at.timeline.campShort', 'Camp');
+  } else if (row.kind === 'campOut') {
+    label = _atT('at.timeline.leaveCamp', 'Leave camp');
+  } else if (row.kind === 'plannedStart') {
+    var psName = String((row.vars && row.vars.name) || '').trim();
+    label = psName ? _atT('at.timeline.plannedStartNamed', 'Planned start · {name}', row.vars)
+      : _atT('at.timeline.plannedStart', 'Planned start');
+  } else if (row.kind === 'destination') {
+    label = String((row.vars && row.vars.name) || '').trim()
+      ? _atT('at.timeline.destinationNamed', 'Destination · {name}', row.vars)
+      : _atT('at.timeline.destination', 'Destination');
+  } else if (row.kind === 'return') {
+    label = String((row.vars && row.vars.name) || '').trim()
+      ? _atT('at.timeline.returnNamed', 'Return to {name}', row.vars)
+      : _atT('at.timeline.return', 'Return trip');
+  } else if (row.kind === 'checkin') {
+    var cName = String((row.vars && row.vars.name) || '').trim();
+    if (row.vars && row.vars.ret) label = _atT('at.timeline.returned', 'Returned to trailhead');
+    else if (cName) label = _atT('at.timeline.checkinNamed', 'Checked in · {name}', row.vars);
+    else label = _atT('at.timeline.checkin', 'Checked in');
+  } else if (row.kind === 'break') {
+    var bmins = Number(row.vars && row.vars.mins) || 0;
+    label = bmins > 0 ? _atT('at.timeline.breakMins', 'Break · {n} min', { n: bmins })
+      : _atT('at.timeline.breakStarted', 'Break started');
+  } else if (row.kind === 'note') {
+    label = _atT('at.timeline.note', 'Note · {text}', { text: String((row.vars && row.vars.text) || '') });
+  } else if (row.kind === 'journal') {
+    label = _atT('at.timeline.journal', 'Journal · {text}', { text: String((row.vars && row.vars.text) || '') });
+  } else if (row.kind === 'hazard') {
+    label = String((row.vars && row.vars.text) || '');
+  } else if (row.kind === 'sunrise' || row.kind === 'sunset') {
+    label = row.kind === 'sunrise' ? _atT('at.timeline.sunrise', 'Sunrise')
+      : _atT('at.timeline.sunset', 'Sunset');
+  } else {
+    var copy = AT_TIMELINE_COPY[row.kind];
+    if (copy) label = _atT(copy[0], copy[1], row.vars);
+  }
+  return label;
+}
+
+// Rows for a read-only surface (Trip Summary tab + printed report): the same
+// builder, with an explicit label the whole row states. No relative "starts
+// in" copy here — a summary is history, not a countdown.
+function atTimelineSummaryRows(draft, cs, sources) {
+  var built = atBuildTripTimelineRows(draft, cs, 0, sources || {});
+  var out = [];
+  for (var i = 0; i < built.length; i++) {
+    var label = atTimelineRowLabel(built[i]);
+    if (!label) continue;
+    out.push({ at: built[i].at, kind: built[i].kind, cat: built[i].cat, label: label });
+  }
+  return out;
+}
+
+function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
   try {
     var host = (panel && typeof panel.querySelector === 'function')
       ? panel.querySelector('#at-briefing-timeline') : null;
@@ -8700,8 +8782,9 @@ function atRenderBriefingTimeline(panel, draftIn, csIn) {
     if (!host) return false;
     var draftNow = draftIn || atReadRawTripDraft() || {};
     var csNow = csIn || atLoadConfirmState() || {};
-    var rows = atBuildTripTimelineRows(draftNow, csNow);
+    var rows = atBuildTripTimelineRows(draftNow, csNow, 0, (optsIn && optsIn.sources) || null);
     var toolsHtml = atTimelineFiltersHtml();
+    var showStructure = !(optsIn && optsIn.hideChecks === true);
     // Whether THIS trip has actually started decides if a passed start time is
     // late or merely history — answered once from the rows, so a started trip
     // never carries a warning beside its own "Trip started" entry.
@@ -8823,7 +8906,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn) {
     var condHtml = atTimelineConditionsHtml(draftNow, csNow);
     var checksHtml = atTimelineChecksHtml(csNow);
     var bodyHtml = createdHtml;
-    if (atTimelineFilterOn('plan')) bodyHtml += condHtml + checksHtml;
+    if (showStructure && atTimelineFilterOn('plan')) bodyHtml += condHtml + checksHtml;
     bodyHtml += html;
     if (!atTimelineAnyFilterOn()) {
       bodyHtml = '<p class="at-tl-empty">'
@@ -18113,6 +18196,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 }
 if (typeof window !== 'undefined') {
   window.atRenderBriefingTimeline = atRenderBriefingTimeline;
+  window.atTimelineSummaryRows = atTimelineSummaryRows;
   window.atSetBriefingTab = atSetBriefingTab;
   window.atBuildTripTimelineRows = atBuildTripTimelineRows;
   window.atBuildTripChecks = atBuildTripChecks;

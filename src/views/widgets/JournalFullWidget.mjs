@@ -1312,6 +1312,10 @@ function _jfTabBarHtml(activeTab, includeJournal, includeGear, includeHnp, inclu
   var tabs = [
     { id: 'briefing', icon: _jfI('svgBook', '📋'), label: _jfT('widget.journal.tab.briefing', 'Briefing') }
   ];
+  // The centralized timeline sits between the plan and the route: it is the
+  // chronological record of the trip, so it reads after the briefing and
+  // before the route detail (user request 2026-11).
+  tabs.push({ id: 'timeline', icon: _jfI('svgClock', '🕒'), label: _jfT('widget.journal.tab.timeline', 'Timeline') });
   tabs.push({ id: 'route', icon: _jfI('svgMap', '🗺️'), label: _jfT('widget.journal.route.title', 'Route') });
   // Hydration & Nutrition sits IMMEDIATELY after Briefing (user report: "its
   // order is incorrect, it should be shown after the briefing"). The order is

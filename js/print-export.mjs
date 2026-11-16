@@ -522,7 +522,54 @@
     return '<div class="advisories">' + rows + '</div>';
   }
 
+  /** Date + clock for a log row. The report's old Timeline listed dates only;
+   *  a centralized log is about the time something happened, so both are shown. */
+  function _timelineWhen(ms) {
+    var d = new Date(Number(ms));
+    if (!isFinite(d.getTime())) return '';
+    try {
+      return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+        + ' \u00b7 ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch (_) { return d.toISOString().slice(0, 16).replace('T', ' \u00b7 '); }
+  }
+
+  /** The trip's centralized log, when the Active Trip builder is on the page.
+   *  Archived records keep their journal under `days`; those keys are D1-based
+   *  while the builder's source is D0-based, so they are normalized here. */
+  function _deriveTimelineRows(mission) {
+    if (!mission) return [];
+    try {
+      if (typeof window === 'undefined' || typeof window.atTimelineSummaryRows !== 'function') return [];
+      var draft = mission.missionParams || mission;
+      var cs = {
+        startedAt: Number(draft.startedAt || (mission.confirmState && mission.confirmState.startedAt)
+          || mission.deployedAt || mission.startedAt || mission.startTs || 0) || 0,
+        completedAt: Number(draft.completedAt || mission.completedAt || mission.endTs || 0) || 0
+      };
+      var rawDays = mission.days || (mission.journal && mission.journal.days) || null;
+      var sources = null;
+      if (rawDays && typeof rawDays === 'object' && !Array.isArray(rawDays)) {
+        var days = {};
+        var keys = Object.keys(rawDays);
+        for (var i = 0; i < keys.length; i++) {
+          var m = /^D(\d+)$/.exec(keys[i]);
+          var key = m ? 'D' + Math.max(0, Number(m[1]) - 1) : keys[i];
+          days[key] = rawDays[keys[i]];
+        }
+        sources = { journal: { days: days } };
+      }
+      return window.atTimelineSummaryRows(draft, cs, sources) || [];
+    } catch (_) { return []; }
+  }
+
   function _renderTimeline(m) {
+    if (Array.isArray(m.timeline) && m.timeline.length) {
+      var logRows = m.timeline.map(function (r) {
+        return '<tr><td class="tl-when">' + _esc(_timelineWhen(r.at)) + '</td>'
+          + '<td class="tl-what">' + _esc(r.label || '') + '</td></tr>';
+      }).join('');
+      return '<div class="kv-table timeline-table"><table class="kv"><tbody>' + logRows + '</tbody></table></div>';
+    }
     var rows = [];
     if (m.startDate) rows.push({ lbl: 'Start', val: _dateLabel(m.startDate) });
     if (m.confirmedAt) rows.push({ lbl: 'Weather confirmed', val: _dateLabel(m.confirmedAt) });
@@ -550,6 +597,8 @@
   function _buildStyles() {
     return [
       '@page { margin: 12mm 14mm; }',
+      '.timeline-table .tl-when { white-space: nowrap; width: 150px; color: #64748b; font-size: 11px; font-variant-numeric: tabular-nums; }',
+      '.timeline-table .tl-what { color: #0f172a; font-weight: 500; }',
       '* { box-sizing: border-box; }',
       'body { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #1e293b; margin: 0; line-height: 1.55; font-size: 12.5px; background: #f8fafc; }',
       '.report { max-width: 860px; margin: 0 auto; padding: 20px; }',
@@ -695,6 +744,12 @@
    */
   function buildReportHtml(mission, mapDataUrl, pluginSections) {
     var m = _resolve(mission);
+    // The centralized trip log, when the Active Trip builder is present. A
+    // caller may pass its own `timeline`; the archive path derives it from the
+    // stored plan/journal instead of leaving the report with only the four
+    // lifecycle stamps.
+    if (Array.isArray(mission.timeline)) m.timeline = mission.timeline;
+    else if (!Array.isArray(m.timeline)) m.timeline = _deriveTimelineRows(mission);
 
     var hasJournal = !!(m.overallReflection || m.tripVibe || m.gearRating);
     var title = _esc(m.title);
