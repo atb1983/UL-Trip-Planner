@@ -34,7 +34,7 @@ import { buildSafetyCard } from '/js/services/SafetyCard.mjs';
 // ONE progress answer (docs/active-trip-on-trail-timeline-audit.md §3.4):
 // percent, the pointer and the terminal state come from the projection — this
 // pane formats them and never counts its own list.
-import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
+import { buildTrailProgress, composeReturnProjection } from '/js/services/TrailProgress.mjs';
 import { buildTrailTimeline } from '/js/services/TrailTimeline.mjs';
 import { openTrailHelpSheet } from '/js/components/TrailHelpSheet.mjs';
 
@@ -970,6 +970,7 @@ function _injectActiveTripStyles() {
     '.atf-tl { margin-top:10px; display:flex; flex-direction:column; gap:0; }' +
     '.atf-tl-row { display:flex; align-items:stretch; gap:10px; }' +
     '.atf-tl-rail { display:flex; flex-direction:column; align-items:center; width:16px; flex-shrink:0; }' +
+    '.atf-tl-dot--ahead { background:#f59e0b; }' +
     '.atf-tl-dot { width:8px; height:8px; border-radius:50%; border:2px solid rgba(255,255,255,0.1); flex-shrink:0; margin-top:4px; background:rgba(255,255,255,0.15); }' +
     '.atf-tl-dot--done { background:#10b981; }' +
     '.atf-tl-dot--current { background:#06b6d4; border-color:#06b6d4; }' +
@@ -1468,6 +1469,49 @@ function _atfWindowProgress(draft, state) {
       : Math.max(0, Math.min(100, Math.round((Date.now() - startMs) / (endMs - startMs) * 100)));
     return { pct: pct, startMs: startMs, endMs: endMs, label: _atfReturnLabel(endMs) };
   } catch (_) { return null; }
+}
+
+// ONE projected return for the Active Trip surfaces (docs §3.9): remaining
+// route at the trip's own base pace, compared with the plan's end inside a
+// 5-minute dead band. PaceEngine owns the arithmetic; this supplies the trip's
+// numbers. Nothing usable → null, and the caller omits the row.
+function _atfReturnProjection(draft, state, routeDist, progressKm, plannedAtMs) {
+  try {
+    if (state !== 'active') return null;
+    if (routeDist == null || !(routeDist > 0) || progressKm == null) return null;
+    var remaining = Math.round(Math.max(0, Number(routeDist) - Number(progressKm)) * 10) / 10;
+    if (!isFinite(remaining)) return null;
+    var baseKph = null;
+    try {
+      var UH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+      if (UH && typeof UH.baseKphForActivity === 'function') {
+        var b = Number(UH.baseKphForActivity(draft && draft.activity, 0));
+        if (isFinite(b) && b > 0) baseKph = b;
+      }
+    } catch (_) { baseKph = null; }
+    var proj = composeReturnProjection({
+      nowMs: Date.now(),
+      remainingKm: remaining,
+      baseKph: baseKph || undefined,
+      plannedAtMs: (plannedAtMs > 0) ? plannedAtMs : undefined,
+      deadBandMin: 5
+    });
+    if (!proj || !proj.ok) return null;
+    var label = _atfReturnLabel(proj.projectedAt);
+    if (!label) return null;
+    return { label: label, deltaMin: (proj.deltaMin == null ? null : proj.deltaMin) };
+  } catch (_) { return null; }
+}
+
+// "+24 min vs plan" / "−6 min vs plan" / "on plan" — one wording, so the card
+// and the chronology cannot describe the same delta differently.
+function _atfReturnDeltaText(proj) {
+  if (!proj) return '';
+  var d = Number(proj.deltaMin);
+  if (!isFinite(d) || Math.abs(d) <= 5) return _t('at.trail.returnOnPlan', 'on plan');
+  return d > 0
+    ? _t('at.trail.returnBehind', '+{n} min vs plan', { n: d })
+    : _t('at.trail.returnAhead', '−{n} min vs plan', { n: Math.abs(d) });
 }
 
 // "Sep 1, 18:00" (year only when it differs from the current one).
@@ -4803,6 +4847,10 @@ function mountActiveTripFull(slotEl, props) {
   var companionCardHtml = _companionCardHtml(draft, state, wData, {
     clock: statusBig,
     returnLabel: (statusWin && statusWin.label) || '',
+    // The card states the projection on the same row as the plan; the value is
+    // the trip's own (the card computes from the progress it prints), so only
+    // the planned end is passed as context.
+    plannedEndMs: (statusWin && statusWin.endMs) || 0,
     checkinLabel: _t('widget.activeTrip.companion.checkIn', 'Check in'),
     routeTab: tabRouteOn
   });
@@ -5248,6 +5296,7 @@ function mountActiveTripFull(slotEl, props) {
               // "where am I" of its own: the projection supplies next/complete,
               // so the list cannot disagree with the bar above it.
               var _trailHtml = '';
+              var _trailProj = _atfReturnProjection(draft, state, routeDist, _progressKmEst, (_rtWin && _rtWin.endMs) || 0);
               try {
                 var _tlWC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
                 var _tlStore = (typeof window !== 'undefined') ? window.localStorage : null;
@@ -5306,6 +5355,19 @@ function mountActiveTripFull(slotEl, props) {
                     '<div class="atf-tl-body"><div class="atf-tl-head">' +
                       '<span class="atf-tl-ico" aria-hidden="true">➜</span>' +
                       '<span class="atf-tl-name atf-tl-name--current">' + _esc(_t('at.trail.next', 'Next: {name}', { name: _tl.next.name })) + '</span>' +
+                    '</div></div>' +
+                  '</div>';
+                }
+                // The projected return, on the chronology's AHEAD side: the
+                // plan's promise and the number that says whether it still
+                // holds, stated once, above the rows that explain it.
+                if (_trailProj && _trailProj.label && !_tl.complete) {
+                  _tlRows += '<div class="atf-tl-row">' +
+                    '<div class="atf-tl-rail"><div class="atf-tl-dot atf-tl-dot--ahead"></div></div>' +
+                    '<div class="atf-tl-body"><div class="atf-tl-head">' +
+                      '<span class="atf-tl-ico" aria-hidden="true">🏁</span>' +
+                      '<span class="atf-tl-name">' + _esc(_t('at.trail.projectedReturn', 'Projected return {time}', { time: _trailProj.label })) +
+                        ' · ' + _esc(_atfReturnDeltaText(_trailProj)) + '</span>' +
                     '</div></div>' +
                   '</div>';
                 }

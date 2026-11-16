@@ -1,4 +1,4 @@
-import { buildTrailProgress, waypointId as trailWaypointId } from '../services/TrailProgress.mjs';
+import { buildTrailProgress, waypointId as trailWaypointId, composeReturnProjection } from '../services/TrailProgress.mjs';
 
 /**
  * TripDialerCompanionCard.mjs
@@ -428,6 +428,58 @@ function _trailNowMins(nowMs) {
   return d.getHours() * 60 + d.getMinutes();
 }
 
+// "Nov 17, 15:34" — the same shape as the planned-return label the host prints,
+// so the plan and the projection read as one comparison and not two formats.
+function _trailReturnClock(ms) {
+  try {
+    var d = new Date(ms);
+    if (isNaN(d.getTime())) return '';
+    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var time = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    var year = d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : '';
+    return months[d.getMonth()] + ' ' + d.getDate() + year + ', ' + time;
+  } catch (_) { return ''; }
+}
+
+// The projected return (docs §3.9): remaining route at the trip's own base pace,
+// compared with the plan's end. The card computes it from the SAME progress
+// numbers it prints, so the projection cannot describe a different route than
+// the bar above it. `composeReturnProjection` is the one seam onto PaceEngine.
+// No distances, no engine or no clock → null: the row is omitted, never guessed.
+function _trailReturnProjection(draft, params, progress) {
+  try {
+    if (!progress || progress.totalKm == null || progress.doneKm == null) return null;
+    var remaining = Math.round(Math.max(0, Number(progress.totalKm) - Number(progress.doneKm)) * 10) / 10;
+    if (!isFinite(remaining)) return null;
+    var baseKph = null;
+    try {
+      var UH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+      if (UH && typeof UH.baseKphForActivity === 'function') {
+        var b = Number(UH.baseKphForActivity(draft && draft.activity, 0));
+        if (isFinite(b) && b > 0) baseKph = b;
+      }
+    } catch (_) { baseKph = null; }
+    var plannedAtMs = NaN;
+    try {
+      if (typeof window !== 'undefined' && typeof window.atTripWindowEndInfo === 'function') {
+        var info = window.atTripWindowEndInfo();
+        if (info && info.plannedEndMs) plannedAtMs = Number(info.plannedEndMs);
+      }
+    } catch (_) { plannedAtMs = NaN; }
+    var proj = composeReturnProjection({
+      nowMs: _trailNowMs(params),
+      remainingKm: remaining,
+      baseKph: baseKph || undefined,
+      plannedAtMs: (isFinite(plannedAtMs) && plannedAtMs > 0) ? plannedAtMs : undefined,
+      deadBandMin: 5
+    });
+    if (!proj || !proj.ok) return null;
+    var label = _trailReturnClock(proj.projectedAt);
+    if (!label) return null;
+    return { label: label, deltaMin: (proj.deltaMin == null ? null : proj.deltaMin) };
+  } catch (_) { return null; }
+}
+
 // Daylight where the user IS, not at the trip's origin: the sun times at the
 // current waypoint for today, through the ONE solar calculator
 // (TripTimeAdvisor), with the shell's own `_computeSunTimes` as the fallback it
@@ -732,6 +784,7 @@ function _renderOnTrailCard(params, phase) {
   var nowMs = _trailNowMs(params);
   var nowMins = _trailNowMins(nowMs);
   var progress = _trailProgress(draft);
+  var returnProj = _trailReturnProjection(draft, params, progress);
   var daylight = _trailDaylight(draft, progress, nowMs);
   var water = _trailWater(draft);
   var elapsed = _trailElapsed(nowMs);
@@ -899,6 +952,25 @@ function _renderOnTrailCard(params, phase) {
   var clockTxt = (host && host.clock) ? String(host.clock)
     : (elapsed != null ? '⏱ ' + _trailDuration(elapsed) : '');
   var retTxt = (host && host.returnLabel) ? String(host.returnLabel) : '';
+  // The projection rides the SAME row as the plan it is measured against:
+  // "Back by 08:00 · proj. 15:34 (+24 min)". Under the dead band the delta is
+  // omitted — schedule noise is not news (§3.9).
+  var projHtml = '';
+  if (returnProj && returnProj.label) {
+    var projDelta = '';
+    var dMin = Number(returnProj.deltaMin);
+    if (isFinite(dMin) && Math.abs(dMin) > 5) {
+      // The SAME delta wording as the Trail chronology (at.trail.return*), so
+      // the two surfaces cannot drift apart.
+      projDelta = dMin > 0
+        ? _tdccT('at.trail.returnBehind', '+{n} min vs plan', { n: dMin })
+        : _tdccT('at.trail.returnAhead', '−{n} min vs plan', { n: Math.abs(dMin) });
+    }
+    projHtml = ' · <span class="br-ot-back-proj">'
+      + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailProj', 'proj.')) + ' <b>' + _tdccEsc(returnProj.label) + '</b>'
+      + (projDelta ? ' <span class="br-ot-back-delta">(' + _tdccEsc(projDelta) + ')</span>' : '')
+      + '</span>';
+  }
 
   return ''
     + '<div class="br-card br-card--tripprep br-clickable br-ot-card" role="button" tabindex="0" data-trip-dialer-companion="1">'
@@ -914,7 +986,7 @@ function _renderOnTrailCard(params, phase) {
     +   '<div class="br-ot-body">'
     +     '<div class="br-ot-top">'
     +       (clockTxt ? '<div class="br-ot-clock" id="atf-status-big">' + _tdccEsc(clockTxt) + '</div>' : '')
-    +       (retTxt ? '<div class="br-ot-back"><span>' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailBackBy', 'Back by', {})) + '</span> <b>' + _tdccEsc(retTxt) + '</b></div>' : '')
+    +       (retTxt ? '<div class="br-ot-back"><span>' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailBackBy', 'Back by', {})) + '</span> <b>' + _tdccEsc(retTxt) + '</b>' + projHtml + '</div>' : '')
     +     '</div>'
     +     progressHtml
     +     nextRowHtml
