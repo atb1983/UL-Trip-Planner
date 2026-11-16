@@ -1506,8 +1506,14 @@ globalThis.tdWireDetailPills = function tdWireDetailPills(canvasEl) {
       var km = raw === '' ? 0 : parseFloat(raw);
       if (!isFinite(km) || km < 0) return;
       var s2 = tdGetState();
+      // THE FIELD IS PREFILLED WITH THE DERIVED DISTANCE, so a plain focus + blur
+      // (no edit at all) must not freeze it as a manual answer: only a number
+      // that differs from the route's own reading is the reader's decision.
+      var derivedKm = (typeof tdTripDistanceLabel === 'function'
+        && typeof tdTripDistanceLabel.km === 'function')
+        ? Math.max(0, Number(tdTripDistanceLabel.km(s2)) || 0) : 0;
       s2.distance = km;
-      s2.distanceSource = km > 0 ? 'manual' : '';
+      s2.distanceSource = (km > 0 && Math.abs(km - derivedKm) > 0.05) ? 'manual' : '';
       tdRefreshDetailPillLabels(canvasEl);
       tdScheduleInspectorRefresh(canvasEl);
     };
