@@ -7821,6 +7821,30 @@ function atAllMovableSlots() {
    a simple "Ready offline" line is rendered in the Active Trip footer when
    offline support is enabled. */
 // ── Trip timeline (briefing panel's second tab) ────────────────────────────
+// The route plan the log renders, read through the ONE schedule seam
+// (`js/trip-itinerary-schedule.mjs`) so the briefing, the Trip Route widget and
+// the full Active Trip schedule cannot disagree about it. Explicit schedule
+// stops win; with none, the seam's derived plan supplies start → waypoints →
+// destination (or start → return for a round trip). Camps stay EXPLICIT only:
+// a derived camp is a heuristic, and the log never invents a night the user did
+// not plan.
+function atTimelineSchedule(d) {
+  try {
+    var TIS = (typeof window !== 'undefined') ? window.TripItinerarySchedule : null;
+    if (!TIS) return null;
+    var explicit = (typeof TIS.readTripItinerarySchedule === 'function')
+      ? TIS.readTripItinerarySchedule(d) : null;
+    var stops = (explicit && Array.isArray(explicit.stops)) ? explicit.stops : [];
+    if (!stops.length && typeof TIS.deriveItinerarySchedule === 'function') {
+      var derived = TIS.deriveItinerarySchedule(d);
+      stops = (derived && Array.isArray(derived.stops)) ? derived.stops : [];
+    }
+    var camps = (explicit && Array.isArray(explicit.overnightCamps)) ? explicit.overnightCamps : [];
+    if (!stops.length && !camps.length) return null;
+    return { stops: stops, overnightCamps: camps };
+  } catch (_) { return null; }
+}
+
 // ONE composer for the rows: it reads the draft's own stamps and the confirm
 // state's stamps and emits them in clock order. A fact with no recorded time
 // is omitted — the log never invents "at" from a boolean.
@@ -7834,9 +7858,35 @@ function atBuildTripTimelineRows(draft, cs, nowIn) {
     out.push({ at: t, kind: kind, vars: vars || {} });
   }
   add(Date.parse(d.createdAt), 'created');
+  var sched = atTimelineSchedule(d);
+  var schedStops = (sched && Array.isArray(sched.stops)) ? sched.stops : [];
+  // Origin: the plan's start stop names it, and the draft's own start fields
+  // are the fallback, so a trip with no schedule still says where it leaves
+  // from. The seam's placeholder labels ("Start"/"Destination") are not names.
+  var startStop = null;
+  for (var q = 0; q < schedStops.length; q++) {
+    var stq = schedStops[q];
+    if (stq && (stq.kind === 'start'
+        || (q === 0 && !stq.kind && !stq.plannedArrivalAt))) { startStop = stq; break; }
+  }
   var startMs = Date.parse(d.startDate);
-  add(startMs, 'plannedStart');
-  if (isFinite(startMs) && startMs > 0) {
+  if (!isFinite(startMs) && startStop) {
+    startMs = Date.parse(startStop.plannedDepartureAt || startStop.plannedArrivalAt || '');
+  }
+  var originName = String((startStop && startStop.name) || '').trim()
+    || String(d.originName || d.origin || '').trim();
+  if (/^(start|destination)$/i.test(originName)) originName = '';
+  add(startMs, 'plannedStart', { name: originName });
+  // Endpoints: a destination or return stop carries its own arrival, so the
+  // generic duration-based "planned return" is only the fallback for a plan
+  // without one — otherwise the same return would print twice.
+  var hasEndStop = false;
+  for (var e2 = 0; e2 < schedStops.length; e2++) {
+    if (schedStops[e2] && (schedStops[e2].kind === 'return' || schedStops[e2].kind === 'destination')) {
+      hasEndStop = true; break;
+    }
+  }
+  if (!hasEndStop && isFinite(startMs) && startMs > 0) {
     var days = Number(d.durationDays);
     if (isFinite(days) && days >= 1) add(startMs + days * 86400000, 'plannedReturn');
   }
@@ -7848,8 +7898,12 @@ function atBuildTripTimelineRows(draft, cs, nowIn) {
   // night the plan says is spent on trail is a row with its own time. A trip
   // that camps on night 1 and not on night 2 simply has no second row — the
   // absence is the statement, never a "no camp" row invented here.
-  var camps = (d.itinerarySchedule && Array.isArray(d.itinerarySchedule.overnightCamps))
-    ? d.itinerarySchedule.overnightCamps : [];
+  // Explicit camps through the seam, with the raw contract as the partial-
+  // bootstrap fallback (the seam normalizes this exact shape).
+  var camps = (sched && Array.isArray(sched.overnightCamps) && sched.overnightCamps.length)
+    ? sched.overnightCamps
+    : ((d.itinerarySchedule && Array.isArray(d.itinerarySchedule.overnightCamps))
+      ? d.itinerarySchedule.overnightCamps : []);
   for (var ci = 0; ci < camps.length; ci++) {
     var camp = camps[ci];
     if (!camp) continue;
@@ -7866,14 +7920,35 @@ function atBuildTripTimelineRows(draft, cs, nowIn) {
   // yet (schedule contract `stops[].plannedArrivalAt`). The log states the
   // promise; it never derives an ETA the plan does not carry.
   var nowRef = (typeof nowIn === 'number' && isFinite(nowIn)) ? nowIn : Date.now();
-  var schedStops = (d.itinerarySchedule && Array.isArray(d.itinerarySchedule.stops))
-    ? d.itinerarySchedule.stops : [];
+  // Every stop after the origin is a row: a waypoint reads "Expected at {name}",
+  // the plan's end reads "Destination" or, on a round trip, "Return to {name}".
+  // The origin is already stated by plannedStart, so it is skipped here.
   for (var si = 0; si < schedStops.length; si++) {
     var sp = schedStops[si];
-    if (!sp) continue;
-    var etaAt = Date.parse(sp.plannedArrivalAt || sp.plannedArriveAt || '');
-    if (!isFinite(etaAt) || etaAt < nowRef) continue;
-    add(etaAt, 'eta', { name: String(sp.name || '').trim() });
+    if (!sp || sp === startStop || sp.kind === 'start') continue;
+    var stopAt = Date.parse(sp.plannedArrivalAt || sp.plannedDepartureAt || sp.plannedArriveAt || '');
+    if (!isFinite(stopAt)) continue;
+    var stopKind = sp.kind === 'return' ? 'return'
+      : (sp.kind === 'destination' ? 'destination' : 'eta');
+    // A waypoint whose planned arrival already passed is progress, not a
+    // promise; the endpoints still state where and when the plan ends.
+    if (stopKind === 'eta' && stopAt < nowRef) continue;
+    var stopName = String(sp.name || '').trim();
+    if (/^(start|destination)$/i.test(stopName)) stopName = '';
+    add(stopAt, stopKind, { name: stopName });
+  }
+  // Partial bootstrap: no schedule seam loaded, so read the raw contract
+  // (the shape the seam normalizes) rather than dropping the plan entirely.
+  if (!sched) {
+    var rawStops = (d.itinerarySchedule && Array.isArray(d.itinerarySchedule.stops))
+      ? d.itinerarySchedule.stops : [];
+    for (var ri = 0; ri < rawStops.length; ri++) {
+      var rsp = rawStops[ri];
+      if (!rsp) continue;
+      var rawAt = Date.parse(rsp.plannedArrivalAt || rsp.plannedArriveAt || '');
+      if (!isFinite(rawAt) || rawAt < nowRef) continue;
+      add(rawAt, 'eta', { name: String(rsp.name || '').trim() });
+    }
   }
   // Ahead/behind: the ONE pace seam (`WaypointCheckins.paceSummary` →
   // `PaceEngine.checkInPace`) measured at the last located check-in. Fewer than
@@ -8141,6 +8216,19 @@ function atRenderBriefingTimeline(panel, draftIn, csIn) {
         else if (nm) label = _atT('at.timeline.campPlace', 'Camp · {name}', row.vars);
         else if (night) label = _atT('at.timeline.camp', 'Camp · night {n}', row.vars);
         else label = _atT('at.timeline.campShort', 'Camp');
+      } else if (row.kind === 'plannedStart') {
+        var psName = String((row.vars && row.vars.name) || '').trim();
+        label = psName
+          ? _atT('at.timeline.plannedStartNamed', 'Planned start · {name}', row.vars)
+          : _atT('at.timeline.plannedStart', 'Planned start');
+      } else if (row.kind === 'destination') {
+        label = String((row.vars && row.vars.name) || '').trim()
+          ? _atT('at.timeline.destinationNamed', 'Destination · {name}', row.vars)
+          : _atT('at.timeline.destination', 'Destination');
+      } else if (row.kind === 'return') {
+        label = String((row.vars && row.vars.name) || '').trim()
+          ? _atT('at.timeline.returnNamed', 'Return to {name}', row.vars)
+          : _atT('at.timeline.return', 'Return trip');
       } else {
         var copy = AT_TIMELINE_COPY[row.kind];
         if (!copy) continue;
