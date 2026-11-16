@@ -612,6 +612,34 @@ globalThis.tdLoadMostRecentDraft = function tdLoadMostRecentDraft(canvasEl) {
   }
 };
 
+// A NEW trip is prefilled with its START POINT only. Destination, waypoints,
+// the saved-route reference and the itinerary schedule belong to the trip that
+// was planned, and carrying them made a brand-new trip open already routed to
+// the previous trip's end (user request 2026-11: "don't persist destinations or
+// waypoints anymore, just the start point should be persisted").
+//
+// This strips the IN-MEMORY prefill payload only — the one the mount hands to
+// tdHydrateInspirationDraft. Storage is never touched, so a deployed/active
+// trip keeps its route: the Active Trip edit path hydrates the stored draft and
+// this function is not on it. The caller's object is copied, never mutated,
+// because a writer may reuse the seed it built.
+var TD_PREFILL_START_ONLY_DROP = [
+  'destination', 'destinationName', 'destinationLat', 'destinationLon',
+  'destinations', 'route', 'routeId', 'routeName', 'routeFeature',
+  'waypoints', 'waypointNames', 'stops', 'roundTrip', 'itinerarySchedule'
+];
+globalThis.tdStartPointOnlyPrefill = function tdStartPointOnlyPrefill(seed) {
+  if (!seed || typeof seed !== 'object') return seed;
+  var out = {};
+  for (var k in seed) {
+    if (Object.prototype.hasOwnProperty.call(seed, k)) out[k] = seed[k];
+  }
+  for (var i = 0; i < TD_PREFILL_START_ONLY_DROP.length; i++) {
+    delete out[TD_PREFILL_START_ONLY_DROP[i]];
+  }
+  return out;
+};
+
 globalThis.tdHydrateInspirationDraft = function tdHydrateInspirationDraft(canvasEl, seed) {
   if (!canvasEl || typeof window === 'undefined') return;
   // The seed ARRIVES IN MEMORY (a hand-off object from `planTripFromRecord` /

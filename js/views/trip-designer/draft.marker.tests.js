@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const draftSrc = fs.readFileSync(path.join(__dirname, 'draft.mjs'), 'utf8');
 const wiringSrc = fs.readFileSync(path.join(__dirname, 'wiring.mjs'), 'utf8');
+const mountSrc = fs.readFileSync(path.join(__dirname, 'mount.mjs'), 'utf8');
 
 const KEY = 'td_shell_designer_draft';
 
@@ -116,6 +117,48 @@ async function run() {
     assert.equal(typeof sb.tdReadCreatedDraft, 'function', 'window.tdReadCreatedDraft');
     assert.equal(typeof sb.tdDiscardUncreatedDraft, 'function', 'window.tdDiscardUncreatedDraft');
     assert.equal(typeof sb.tdDiscardFinishedTripDraft, 'function', 'window.tdDiscardFinishedTripDraft');
+  });
+
+  await check('a new-trip prefill carries the start point, never the route', () => {
+    const { sb } = build();
+    assert.equal(typeof sb.tdStartPointOnlyPrefill, 'function', 'window.tdStartPointOnlyPrefill');
+    const seed = {
+      origin: 'Madrid', originName: 'Madrid', originLat: 40.4168, originLon: -3.7038,
+      destination: 'Sierra Loop', destinationName: 'Sierra Loop',
+      destinationLat: 40.9, destinationLon: -3.9,
+      destinations: [{ name: 'Sierra Loop' }],
+      routeId: 'sr-1', routeName: 'Loop', route: { waypoints: [{ name: 'Puerto' }] },
+      routeFeature: { type: 'Feature' }, waypoints: [{ name: 'Puerto' }],
+      stops: [{ name: 'Puerto' }], roundTrip: true,
+      itinerarySchedule: { stops: [{ name: 'Puerto' }] },
+      activity: 'hike', durationDays: 2, startDate: '2026-11-20T08:00'
+    };
+    const out = sb.tdStartPointOnlyPrefill(seed);
+    // The start point survives intact — label AND position.
+    assert.equal(out.origin, 'Madrid');
+    assert.equal(out.originName, 'Madrid');
+    assert.equal(out.originLat, 40.4168);
+    assert.equal(out.originLon, -3.7038);
+    // Planning inputs that are not the previous trip's route survive too.
+    assert.equal(out.activity, 'hike');
+    assert.equal(out.durationDays, 2);
+    assert.equal(out.startDate, '2026-11-20T08:00');
+    // The previous trip's destination / route is NOT part of a new trip.
+    for (const k of ['destination', 'destinationName', 'destinationLat', 'destinationLon',
+      'destinations', 'route', 'routeId', 'routeName', 'routeFeature', 'waypoints',
+      'stops', 'roundTrip', 'itinerarySchedule']) {
+      assert.equal(out[k], undefined, k + ' must not be prefilled');
+    }
+    // The writer's seed is not mutated — a hand-off may be reused.
+    assert.equal(seed.destination, 'Sierra Loop');
+    assert.equal(seed.routeId, 'sr-1');
+    // A legacy boolean flag passes through unchanged.
+    assert.equal(sb.tdStartPointOnlyPrefill(true), true);
+  });
+
+  await check('the mount routes the prefill seed through the start-only seam', () => {
+    assert.match(mountSrc, /tdStartPointOnlyPrefill\(inspirationPending\)/,
+      'mount.mjs must sanitize the prefill before hydrating it');
   });
 
   // A FINISHED trip's plan is not a plan to resume. The designer mounts blank
