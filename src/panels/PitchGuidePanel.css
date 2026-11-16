@@ -1984,3 +1984,30 @@
   .pg-ribbon-head { flex-wrap: wrap; }
   .pg-ribbon-head .pg-camp-checklist-btn { width: 100%; justify-content: center; }
 }
+
+/* Tinted stroke SVG icons in timeline/chips/tags (lift/camp unification pass) */
+.pg-night-tag .pg-ui-ico,
+.pg-night-chip .pg-chip-ico,
+.pg-night-chip .pg-ui-ico,
+.pg-ribbon-loc .pg-ui-ico,
+.pg-env-val .pg-ui-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: -0.12em;
+  line-height: 1;
+  color: currentColor;
+}
+.pg-night-tag .pg-ui-ico svg,
+.pg-night-chip .pg-chip-ico svg,
+.pg-night-chip .pg-ui-ico svg,
+.pg-ribbon-loc .pg-ui-ico svg,
+.pg-env-val .pg-ui-ico svg {
+  width: 1em;
+  height: 1em;
+  stroke: currentColor;
+  fill: none;
+}
+.pg-night-tag--lift { color: var(--warning, #f59e0b); }
+.pg-night-chip--depart .pg-night-val { color: var(--warning, #f59e0b); font-weight: 800; }
+.pg-night-lift .pg-night-row { align-items: center; }
