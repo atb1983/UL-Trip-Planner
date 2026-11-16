@@ -347,10 +347,18 @@ function injectGearPackEditModalStyles(doc) {
     // saying it will do. `width:auto` with a `0 0 auto` wrap is the content
     // width; the ≤600px rule below still goes full-width, where a full-width
     // touch target is the right answer on a phone.
-    // …and `flex-wrap`, because a row of three buttons on a phone is three
-    // targets fighting for 320px. Wrapping puts the OK on its own line — a gap
-    // is honest, an overlap is not.
-    '.gp-em-foot .gw-progress-card.gp-em-foot--ack{display:flex;justify-content:flex-end;flex-wrap:wrap;row-gap:10px;} .gp-em-foot--ack .gw-confirm-wrap{flex:0 0 auto;min-width:0;width:fit-content;} .gp-em-foot--ack .gw-confirm-btn{width:fit-content;} ' +
+    // ONE ROW AT EVERY WIDTH (user request): the footer is a single centered
+    // line. The action pair yields — and scrolls below 400px — instead of
+    // wrapping the OK onto a second line; Export and OK stay content-sized at
+    // the trailing edge. The high-specificity selectors below also survive the
+    // ≤600px phone block, which stacks the other footers.
+    '.gp-em-foot .gw-progress-card.gp-em-foot--ack{display:flex;flex-direction:row;align-items:center;justify-content:flex-end;flex-wrap:nowrap;gap:8px;row-gap:0;} '
+    + '.gp-em-foot .gw-progress-card.gp-em-foot--ack .gp-em-dw-acts{align-items:center;width:auto;min-width:0;flex:1 1 auto;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;} '
+    + '.gp-em-foot .gw-progress-card.gp-em-foot--ack .gp-em-dw-acts .gw-pack-btn{flex:0 0 auto;} '
+    + '.gp-em-foot .gw-progress-card.gp-em-foot--ack .gp-em-foot-export,.gp-em-foot .gw-progress-card.gp-em-foot--ack .gp-em-foot-export .glm-export{width:auto;flex:0 0 auto;} '
+    + '.gp-em-foot .gw-progress-card.gp-em-foot--ack .gw-confirm-wrap{width:fit-content;flex:0 0 auto;min-width:0;} '
+    + '.gp-em-foot .gw-progress-card.gp-em-foot--ack .gw-confirm-btn{width:fit-content;} '
+    + '.gp-em-foot--ack .gw-confirm-wrap{flex:0 0 auto;min-width:0;width:fit-content;} .gp-em-foot--ack .gw-confirm-btn{width:fit-content;} ' +
     /* The review steps (How to Pack · Summary) keep the progress card and one short
        Done button, so the confirm column does not need its 200px hold for a CTA
        caption — letting it shrink keeps the progress line the wide element. */
