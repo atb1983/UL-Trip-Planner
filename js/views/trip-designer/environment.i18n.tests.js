@@ -196,6 +196,41 @@ const esHeat = rowsFor('es', wxHeat());
 const esHeatText = (esHeat || []).map((r) => r.label).join(' | ');
 assert(/Ola de calor de hasta 37°C/.test(esHeatText), 'es: heatwave row is Spanish (got ' + esHeatText + ')');
 
+// A ROUND TRIP HAS NO DESTINATION (user report 2026-11): the far point is the
+// turnaround, so the location chip must name that role while keeping the
+// `destination` forecast key. One-way trips keep the Destination word.
+{
+  const sb = loadSandbox('en', dict);
+  vm.runInContext('globalThis.tdOriginLabel = function () { return "A"; };'
+    + ' globalThis.tdLooksLikeCoords = function () { return false; };', sb);
+  const optsRound = vm.runInContext(
+    'tdEnvLocOptions(' + JSON.stringify({
+      origin: 'A', startDate: START, destination: 'B', destinationName: 'B', roundTrip: true
+    }) + ')', sb);
+  const roundDest = (optsRound || []).filter((o) => o.key === 'destination')[0] || {};
+  assert(/Turnaround \u2014 B/.test(String(roundDest.label)) && !/Destination/.test(String(roundDest.label)),
+    'en round trip: the far-point chip says Turnaround (got ' + roundDest.label + ')');
+  const optsOneWay = vm.runInContext(
+    'tdEnvLocOptions(' + JSON.stringify({
+      origin: 'A', startDate: START, destination: 'B', destinationName: 'B'
+    }) + ')', sb);
+  const oneWayDest = (optsOneWay || []).filter((o) => o.key === 'destination')[0] || {};
+  assert(/Destination \u2014 B/.test(String(oneWayDest.label)),
+    'en one-way: the end point is still the Destination (got ' + oneWayDest.label + ')');
+}
+{
+  const sb = loadSandbox('es', dict);
+  vm.runInContext('globalThis.tdOriginLabel = function () { return "A"; };'
+    + ' globalThis.tdLooksLikeCoords = function () { return false; };', sb);
+  const optsRound = vm.runInContext(
+    'tdEnvLocOptions(' + JSON.stringify({
+      origin: 'A', startDate: START, destination: 'B', destinationName: 'B', roundTrip: true
+    }) + ')', sb);
+  const roundDest = (optsRound || []).filter((o) => o.key === 'destination')[0] || {};
+  assert(/Punto de giro \u2014 B/.test(String(roundDest.label)),
+    'es round trip: the far-point chip says Punto de giro (got ' + roundDest.label + ')');
+}
+
 // The designer's own fallback label path (no window.i18nDict) must still work.
 {
   const sb = loadSandbox('es', {});
