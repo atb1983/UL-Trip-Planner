@@ -8835,6 +8835,10 @@
     background: rgba(15, 23, 42, 0.45);
     border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.18));
   }
+  /* The Summary is a recap, not the live Briefing, so it hides this strip.
+     An author display rule beats the UA [hidden] rule — keep hidden
+     authoritative here like the collapsed-sidebar tab. */
+  .at-side-tabs[hidden] { display: none; }
   .at-side-tab {
     flex: 1 1 0;
     min-height: 32px;

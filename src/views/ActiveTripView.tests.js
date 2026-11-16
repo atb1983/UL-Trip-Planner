@@ -15068,6 +15068,75 @@ tester.group('Summary step hides the map + offline planning cards', () => {
     'and a filter pill cannot re-reveal one either');
 });
 
+// User request: the Summary is a finished-trip recap, not the live Briefing,
+// so its Briefing / Timeline / Route & Stops strip does not belong on it. The
+// panel node is reused across routes, so every other panel restores the strip.
+tester.group('Summary hides the Briefing / Timeline / Route & Stops strip', function () {
+  const sbWindow = makeDefaultSandboxWindow();
+  const els = {};
+  const tabs = { hidden: false };
+  const iconEl = { textContent: '' };
+  const titleEl = { childNodes: [{}, { textContent: '' }] };
+  const briefingNodes = {
+    '#at-canvas-inspector': { hidden: true },
+    '#at-side-briefing-content': { hidden: true },
+    '.at-side-briefing-foot': { hidden: true },
+    '#at-side-timeline-pane': { hidden: false },
+    '#at-briefing-timeline': { innerHTML: '' },
+  };
+  const sidePanel = {
+    style: {},
+    querySelector: function (sel) {
+      if (sel === '.at-side-tabs') return tabs;
+      if (sel === '.at-side-title .emoji') return iconEl;
+      if (sel === '.at-side-title') return titleEl;
+      return briefingNodes[sel] || null;
+    },
+    querySelectorAll: function () { return []; },
+    classList: { add: function () {}, remove: function () {}, toggle: function () {} },
+    appendChild: function () {},
+  };
+  const briefPanel = {
+    style: { display: '' },
+    querySelector: sidePanel.querySelector,
+    querySelectorAll: function () { return []; },
+  };
+  const target = {
+    innerHTML: '',
+    closest: function (sel) { return sel === '.at-side-panel' ? sidePanel : null; },
+    classList: { add: function () {}, remove: function () {} },
+  };
+  const doc = {
+    getElementById: function (id) {
+      if (id === 'at-canvas-inspector') return target;
+      if (!els[id]) els[id] = { style: { display: '' }, querySelector: function () { return null; }, querySelectorAll: function () { return []; } };
+      return els[id];
+    },
+    querySelector: function (sel) {
+      if (sel === '.at-side-briefing') return briefPanel;
+      return null;
+    },
+    querySelectorAll: function () { return []; },
+    createElement: function () { return { setAttribute: function () {}, appendChild: function () {} }; },
+  };
+  sbWindow.__document__ = doc;
+  sbWindow.__atInspector = { getPanel: function () { return { mount: function () {} }; } };
+  const sb = runOrchestratorInSandbox(sbWindow);
+
+  sb.window.atRoutePanelToSideInspector('summary', { noModal: true });
+  tester.assert(tabs.hidden === true, 'the Summary route hides the view strip');
+  tester.assert(briefingNodes['#at-canvas-inspector'].hidden === false
+    && briefingNodes['#at-side-timeline-pane'].hidden === true,
+    'and puts the reused panel back on the Briefing pane so the recap is visible');
+
+  sb.window.atRoutePanelToSideInspector('briefing', { noModal: true, tool: true });
+  tester.assert(tabs.hidden === false, 'the next non-summary panel restores the strip');
+
+  const css = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  tester.assert(/\.at-side-tabs\[hidden\] \{ display: none; \}/.test(css),
+    'and `hidden` beats the strip\u2019s own display:flex');
+});
+
 // ─── Shared Trip Map Preview card (extracted from TripDesignerView) ───────────
 // The reusable TripMapPreviewCard module (loaded before ActiveTripView.mjs
 // in the sandbox) mounts in the AT side column and is hydrated by the
