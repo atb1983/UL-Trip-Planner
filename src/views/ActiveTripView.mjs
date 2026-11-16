@@ -18712,6 +18712,17 @@ function globalFinishPacking() {
   // The timeline's "gear pack confirmed" row reads this stamp (the flag alone
   // only says the pack is confirmed, not when).
   tdTripConfirmState.packedConfirmedAt = Date.now();
+  // WHICH PACK the confirmation covers. A restart re-reads and may re-write
+  // the checklist; storing its signature at confirm time lets GearPackCore's
+  // invalidation see "same pack" instead of clearing the confirmation on a
+  // hydration announce (user report 2026-11: confirmed pack came back
+  // unconfirmed). Bridge is the existing progress function, not a new global.
+  try {
+    if (typeof window !== 'undefined' && window.gearPackChecklistProgress
+        && typeof window.gearPackChecklistProgress.signature === 'function') {
+      tdTripConfirmState.packedChecklistSig = window.gearPackChecklistProgress.signature();
+    }
+  } catch (_) { /* no bridge: the pack-side writer stamps its own */ }
   atSaveConfirmState();  // Packing is an independent tool action; it must not move the phase
   // roadmap. Clear only a stale tool-layout override.
   tdStepFocusOverride = null;

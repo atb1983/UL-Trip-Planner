@@ -145,6 +145,33 @@ function buildCore(opts) {
 async function runTests() {
   const tester = new SimpleTester();
 
+  // A CONFIRMED PACK SURVIVES A RESTART (user report 2026-11). The boot
+  // hydration re-reads and may re-write the same checklist; that is not an
+  // edit and must not revoke the user's confirmation. Only a real change in
+  // the PACKED ROWS may.
+  await tester.group('a confirmation is bound to the pack it was given for', (t) => {
+    const storage = { 'td_gear_checklist': JSON.stringify({ Tent: true, Quilt: true }) };
+    const first = buildCore({ storage });
+    first.api._persistConfirm({ packedComplete: true });
+    const saved = JSON.parse(storage['td_active_trip_confirm_state']);
+    t.assert(saved.packedComplete === true, 'the confirm writes packedComplete');
+    t.assert(typeof saved.packedChecklistSig === 'string' && saved.packedChecklistSig.length > 0,
+      'and records the pack signature it was given for (got '
+        + JSON.stringify(saved.packedChecklistSig) + ')');
+
+    // "Restart": a fresh module over the same storage, then a hydration write
+    // of the SAME rows in a different order/serialization.
+    const second = buildCore({ storage });
+    second.api._writeChecklist({ Quilt: true, Tent: true });
+    t.assert(JSON.parse(storage['td_active_trip_confirm_state']).packedComplete === true,
+      'rewriting the same pack (boot re-read, reordered rows) keeps it confirmed');
+
+    // A REAL change — a row left unpacked — still asks for the review again.
+    second.api._writeChecklist({ Tent: true, Quilt: false });
+    t.assert(JSON.parse(storage['td_active_trip_confirm_state']).packedComplete === false,
+      'unpacking a row still revokes the confirmation');
+  });
+
   // A switched-OFF Hydration & Nutrition plugin owns nothing in the pack: its
   // Cook & Hydration category, its plan rows and their count all leave with it
   // (user request 2026-11-13: the pack still said "0 of 20" over 18 rows and
