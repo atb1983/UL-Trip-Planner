@@ -845,8 +845,16 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
             // construction and would report "just now" for a cache-served payload.
             try {
               var storeRead = readForecast(args, { method: FC_METHOD });
-              if (storeRead && typeof storeRead.ts === 'number' && storeRead.ts < Date.now() - 1000) {
-                flat._storeTs = storeRead.ts;
+              var storeTs = (storeRead && typeof storeRead.ts === 'number') ? storeRead.ts : null;
+              if (storeTs !== null && storeTs < Date.now() - 1000) {
+                flat._storeTs = storeTs;
+              } else {
+                // The entry this call read is fresh (or unreadable), so any
+                // `_storeTs` riding on the payload describes a DIFFERENT, older
+                // copy — the offline fallback stamped it before this read.
+                // Keeping it made a just-refreshed forecast render "Stale"
+                // until the payload aged out of the cache.
+                delete flat._storeTs;
               }
             } catch (_) { /* age enrichment is best-effort */ }
             flat._fetchedAt = Date.now();

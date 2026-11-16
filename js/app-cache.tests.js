@@ -137,6 +137,33 @@ async function runTests() {
       'retrieved data matches stored value (temp=22, condition=Clear)');
   });
 
+  // 1b. Age stamps stay out of the store. `_storeTs` describes the copy the
+  //     caller read, so persisting it made a newly written entry report the
+  //     old copy's age — a forecast refreshed after a server restart kept
+  //     reading "Stale" on every later cache hit.
+  await tester.group('AppCache — age stamps are not persisted', (t) => {
+    const ls = makeMockLocalStorage();
+    const Cache = loadAppCacheInSandbox(ls);
+
+    const payload = {
+      temp: 21,
+      condition: 'Clear',
+      _storeTs: Date.now() - (6 * 3600 * 1000),
+      _fetchedAt: Date.now()
+    };
+    Cache.put('getCurrentWeather', { lat: 1, lon: 2 }, payload);
+
+    const result = Cache.get('getCurrentWeather', { lat: 1, lon: 2 });
+    t.assert(result && result.temp === 21 && result.condition === 'Clear',
+      'payload fields survive the store');
+    t.assert(result && !('_storeTs' in result),
+      'device-copy store stamp is not persisted');
+    t.assert(result && !('_fetchedAt' in result),
+      'fetch clock is not persisted');
+    t.assert(payload._storeTs !== undefined,
+      'caller payload is not mutated by the write');
+  });
+
   // 2. Missing key returns null — get() on a never-stored key MUST
   //    return null (not undefined, not a thrown error).
   await tester.group('AppCache — missing key returns null', (t) => {

@@ -293,8 +293,33 @@
     var key = _buildKey(method, params);
     var store = _readStore();
     var ttl = (typeof ttlSeconds === 'number' && ttlSeconds > 0) ? ttlSeconds : DEFAULT_TTL;
+    // `_storeTs` / `_fetchedAt` are AGE STAMPS about the copy a caller just
+    // read, never facts about the payload. Persisting them made a freshly
+    // written entry carry the age of the copy it was rebuilt from: a forecast
+    // fetch served by the offline fallback stamped the old device copy's
+    // `_storeTs`, then mirrored that object under a new entry `ts`, so every
+    // later cache hit (the first after a server restart included) read
+    // "Stale" for hours. The entry's own `ts` is the only store time; readers
+    // re-derive the stamp from it on every read.
+    var stored = data;
+    if (data && typeof data === 'object' && !Array.isArray(data)) {
+      var stampKeys = ['_storeTs', '_fetchedAt'];
+      var hasStamp = false;
+      for (var sk = 0; sk < stampKeys.length; sk++) {
+        if (Object.prototype.hasOwnProperty.call(data, stampKeys[sk])) { hasStamp = true; break; }
+      }
+      if (hasStamp) {
+        stored = {};
+        var dataKeys = Object.keys(data);
+        for (var dk = 0; dk < dataKeys.length; dk++) {
+          if (dataKeys[dk] !== '_storeTs' && dataKeys[dk] !== '_fetchedAt') {
+            stored[dataKeys[dk]] = data[dataKeys[dk]];
+          }
+        }
+      }
+    }
     store[key] = {
-      data: data,
+      data: stored,
       ts: Date.now(),
       ttl: ttl
     };
