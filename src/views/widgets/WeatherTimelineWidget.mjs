@@ -847,21 +847,34 @@ function statusFor(d, item) {
 function renderHourlyGrid(grid, d) {
   if (!grid) return;
   grid.innerHTML = '';
+  var _hgSvg = function (paths, vb) {
+    return '<svg class="wtf-svg" viewBox="' + (vb || '0 0 24 24') + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + paths + '</svg>';
+  };
+  var _hg = {
+    sun: _hgSvg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"/>'),
+    cold: _hgSvg('<path d="M12 2v20"/><path d="m4.93 4.93 14.14 14.14"/><path d="M2 12h20"/><path d="m19.07 4.93-14.14 14.14"/><path d="m9 5 3 3 3-3"/><path d="m9 19 3-3 3 3"/>'),
+    rain: _hgSvg('<path d="M7 15a4 4 0 0 1 .5-7.97A5.5 5.5 0 0 1 18 8.5a3.5 3.5 0 0 1-.5 6.97"/><path d="M8 19v2M12 17v4M16 19v2"/>'),
+    partly: _hgSvg('<path d="M12 3v2"/><path d="m5.2 5.2 1.4 1.4"/><path d="M3 12h2"/><circle cx="11" cy="11" r="3.5"/><path d="M7 18a4 4 0 0 1 .5-7.97A5.5 5.5 0 0 1 18 11.5a3.5 3.5 0 0 1-.5 6.5H7z"/>'),
+    sunrise: _hgSvg('<path d="M12 3v5"/><path d="m8 6 4-4 4 4"/><path d="M4 18h16"/><path d="M6.5 18a5.5 5.5 0 0 1 11 0"/>'),
+    flag: _hgSvg('<path d="M5 21V4"/><path d="M5 4h11l-2.5 3.5L16 11H5"/>'),
+    camp: _hgSvg('<path d="M3 20 12 4l9 16"/><path d="M7.5 20 12 12l4.5 8"/>'),
+    moon: _hgSvg('<path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/>')
+  };
   fullHours(d).forEach(function (item) {
     var hNum = parseInt(item.h, 10);
     var col = document.createElement('div');
     col.className = 'tl-hour' + ((item.depart || item.camp || item.return) ? ' active-trek' : '');
     var rainH = Math.max(3, (item.r / 100) * 40);
     var hasGust = item.g >= 25;
-    var ic = '☀️';
-    if (item.extreme === 'cold') ic = '🥶';
-    else if (item.extreme === 'hot') ic = '☀️';
-    else if (item.r >= 40) ic = '🌧️';
-    else if (item.r > 10) ic = '⛅';
-    else if (item.depart) ic = '🌅';
-    else if (item.return) ic = '🏁';
-    else if (item.camp) ic = '⛺';
-    else if (hNum < 6 || hNum >= 20) ic = '🌙';
+    var ic = _hg.sun;
+    if (item.extreme === 'cold') ic = _hg.cold;
+    else if (item.extreme === 'hot') ic = _hg.sun;
+    else if (item.r >= 40) ic = _hg.rain;
+    else if (item.r > 10) ic = _hg.partly;
+    else if (item.depart) ic = _hg.sunrise;
+    else if (item.return) ic = _hg.flag;
+    else if (item.camp) ic = _hg.camp;
+    else if (hNum < 6 || hNum >= 20) ic = _hg.moon;
     col.innerHTML = '<span class="tl-hour-ico" aria-hidden="true">' + ic + '</span>'
       + '<div class="tl-rain-track"><div class="tl-rain-bar' + (item.r >= 40 ? ' heavy' : (item.r > 10 ? ' light' : '')) + '" style="height:' + rainH.toFixed(1) + 'px;" title="Rain ' + item.r + '%"></div></div>'
       + (hasGust ? '<span class="tl-gust-dot" title="Gusts ' + item.g + ' km/h"></span>' : '')
