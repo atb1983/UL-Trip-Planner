@@ -385,6 +385,36 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
     // disabled — the designer still always starts fresh on mount).
     if (typeof window !== 'undefined' && window.localStorage) {
       try {
+        // The deploy reads STATE, but the pill is what the user SEES: a start
+        // location prefilled by the home/GPS path (or a restored suggestion)
+        // can be on screen without having reached the store, and the Active
+        // Trip then deploys with no origin and anchors its forecast nowhere.
+        // This fallback is read-only — the pill is the same field's render —
+        // and it only runs when the store is genuinely empty.
+        try {
+          if (!state.origin) {
+            var _originPillNode = (canvasEl && typeof canvasEl.querySelector === 'function')
+              ? canvasEl.querySelector('#td-pill-origin-text') : null;
+            var _originPillTxt = (_originPillNode && _originPillNode.textContent)
+              ? String(_originPillNode.textContent).trim() : '';
+            if (_originPillTxt && _originPillTxt !== '\u2014') {
+              state.origin = _originPillTxt;
+              if (!state.originName) state.originName = _originPillTxt;
+            }
+          }
+          // A start stored as a coordinate pair carries its own numbers, and
+          // the draft's originLat/originLon are what the Active Trip anchors
+          // the forecast to. Parse them here instead of deploying a name-only
+          // origin the weather lookup cannot place (user report 2026-11: start
+          // right away and the Active Trip takes the wrong location/forecast).
+          if (typeof state.originLat !== 'number' || typeof state.originLon !== 'number') {
+            var _originPair = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(String(state.origin || '').trim());
+            if (_originPair) {
+              state.originLat = parseFloat(_originPair[1]);
+              state.originLon = parseFloat(_originPair[2]);
+            }
+          }
+        } catch (_) { /* best-effort — deploy proceeds with what state has */ }
         var draft = {
           // ── The created-trip marker — the ONE stamp, at the ONE writer ────
           // `created: true` is what makes this blob a TRIP: every reader that
