@@ -8185,16 +8185,70 @@ function atTimelineChecksHtml(cs) {
         ? (atTimelineWhen(c.at) || _atT('at.timeline.checkDone', 'Done'))
         : _atT('at.timeline.checkPending', 'Pending'));
     var label = _atT(c.key, c.fb, c.vars || {});
-    rows += '<div class="at-tl-row' + (c.done && !c.na ? ' is-done' : '') + (c.na ? ' is-na' : '') + '" data-at-tl-kind="check-' + c.kind + '">'
-      + '<span class="at-tl-time">' + escapeHtml(when) + '</span>'
+    var inner = '<span class="at-tl-time">' + escapeHtml(when) + '</span>'
       + '<span class="at-tl-dot" aria-hidden="true"></span>'
       + '<span class="at-tl-text">' + escapeHtml(label)
-      + (c.done && !c.na ? ' <span class="at-tl-check" aria-hidden="true">✓</span>' : '') + '</span>'
-      + '</div>';
+      + (c.done && !c.na ? ' <span class="at-tl-check" aria-hidden="true">✓</span>' : '') + '</span>';
+    // A PENDING GEAR CHECK IS A DOOR (user request 2026-11): the row names the
+    // pack that clears it, so tapping it opens that pack — the route the footer
+    // gear button and the gear-caution action already take. It renders as a
+    // real <button>, so keyboard operation, focus and the 44px target come from
+    // the platform; every other row stays a plain div (nothing is behind it).
+    var door = (c.kind === 'packed' && !c.done && !c.na && c.applicable !== false);
+    if (door) {
+      rows += '<button type="button" class="at-tl-row at-tl-row-action"'
+        + ' data-at-tl-kind="check-' + c.kind + '" data-at-tl-open="gear-pack"'
+        + ' aria-label="' + escapeHtml(label + ' — ' + _atT('at.timeline.openPackHint', 'Open gear pack')) + '">'
+        + inner + '</button>';
+    } else {
+      rows += '<div class="at-tl-row' + (c.done && !c.na ? ' is-done' : '') + (c.na ? ' is-na' : '') + '" data-at-tl-kind="check-' + c.kind + '">'
+        + inner + '</div>';
+    }
   }
   return '<div class="at-tl-checks" role="group" aria-label="' + escapeHtml(_atT('at.timeline.condChecksLbl', 'Pre-departure checks')) + '">'
     + '<div class="at-tl-checks-head">' + escapeHtml(_atT('at.timeline.checksHead', 'Pre-departure checks · {n} of {total} done', { n: done, total: owed })) + '</div>'
     + rows + '</div>';
+}
+
+// ── The checklist's doors ────────────────────────────────────────────────
+// ONE resolver for "a check row asked for a surface", so a row never grows its
+// own routing. Same chain the hero/footer gear entries use: the side inspector
+// that already sits beside the timeline, the shared panel router, then a direct
+// mount for a page whose router has not published.
+function atOpenTimelineCheck(target) {
+  if (String(target || '') !== 'gear-pack') return false;
+  try {
+    if (typeof atRoutePanelToSideInspector === 'function'
+        && atRoutePanelToSideInspector('gear-checklist', { tool: true })) return true;
+  } catch (_) { /* fall through to the shared router */ }
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function'
+        && window.globalShowPanel('gear-checklist', { tool: true })) return true;
+  } catch (_) { /* fall through to the direct mount */ }
+  try {
+    if (typeof window !== 'undefined' && window.globalRightInspector
+        && typeof window.globalRightInspector.mountPanel === 'function') {
+      window.globalRightInspector.mountPanel('gear-checklist');
+      return true;
+    }
+  } catch (_) { /* nothing to open */ }
+  return false;
+}
+window.atOpenTimelineCheck = atOpenTimelineCheck;
+
+// The host is re-rendered wholesale on every confirm announcement, so its doors
+// are wired ONCE by delegation — a per-row listener would be destroyed with the
+// innerHTML it was attached to.
+function atTimelineHostClick(ev) {
+  try {
+    var target = ev && ev.target;
+    if (!target || typeof target.closest !== 'function') return;
+    var el = target.closest('[data-at-tl-open]');
+    if (!el || typeof el.getAttribute !== 'function') return;
+    if (atOpenTimelineCheck(el.getAttribute('data-at-tl-open'))) {
+      try { if (typeof ev.preventDefault === 'function') ev.preventDefault(); } catch (_) {}
+    }
+  } catch (_) { /* a failed open must not break the log */ }
 }
 
 function atTimelineWhen(ms) {
@@ -8283,6 +8337,15 @@ function atRenderBriefingTimeline(panel, draftIn, csIn) {
     var checksHtml = atTimelineChecksHtml(csNow);
     host.innerHTML = (condHtml + checksHtml + html)
       || ('<p class="at-tl-empty">' + escapeHtml(_atT('at.timeline.empty', 'Nothing logged yet — this fills as you plan, confirm and start.')) + '</p>');
+    // A check row can be a DOOR (the pending gear check opens its pack). The
+    // rows are re-rendered wholesale, so exactly one delegated listener per
+    // host — attaching per row would be lost on the next render.
+    try {
+      if (typeof host.addEventListener === 'function' && !host._atTimelineDoorsWired) {
+        host._atTimelineDoorsWired = true;
+        host.addEventListener('click', atTimelineHostClick);
+      }
+    } catch (_) { /* a host without listeners just cannot be tapped */ }
     return true;
   } catch (_) { return false; }
 }

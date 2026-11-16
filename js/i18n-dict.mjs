@@ -9407,6 +9407,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // Pending pack row: the count the gear card's confirm button shows, so the
     // briefing and the pack never state two different numbers.
     'at.timeline.checkPackedCount': 'Gear pack confirmed \u00b7 {packed} of {total} packed',
+    // The pending gear row is a door: its accessible name says what a press does.
+    'at.timeline.openPackHint': 'Open gear pack',
     'at.hint.liveRainNow': 'Rain {from}–{to} — now',
     'at.hint.liveRainSoon': 'Rain in {n} h · {from}–{to}',
     'at.hint.liveWindNow': 'Strong gusts {from}–{to} — now',
@@ -19719,6 +19721,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.timeline.checkMeals': 'Comidas confirmadas · {n} raciones',
     'at.timeline.checkPacked': 'Mochila confirmada',
     'at.timeline.checkPackedCount': 'Mochila confirmada \u00b7 {packed} de {total} empaquetados',
+    'at.timeline.openPackHint': 'Abrir la mochila',
     'at.hint.liveRainNow': 'Lluvia {from}–{to} — ahora',
     'at.hint.liveRainSoon': 'Lluvia en {n} h · {from}–{to}',
     'at.hint.liveWindNow': 'Rachas fuertes {from}–{to} — ahora',
