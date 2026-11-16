@@ -43,9 +43,10 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     return '';
   }
 
-  function _pgIcoSpan(svg, cls, style) {
+  function _pgIcoSpan(svg, cls, style, color) {
     if (!svg) return '';
-    return '<span class="' + (cls || 'pg-ico') + '" aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;color:var(--accent,#06b6d4);' + (style || '') + '">' + svg + '</span>';
+    var c = color || 'var(--accent,#06b6d4)';
+    return '<span class="' + (cls || 'pg-ico') + '" aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;color:' + c + ';' + (style || '') + '">' + svg + '</span>';
   }
 
   function _pgShelterIcon(key) {
@@ -53,6 +54,13 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     if (key === 'tarp') return _pgIco('svgLayers', 'svgCamp');
     if (key === 'big') return _pgIco('svgCamp', 'svgMountain');
     return _pgIco('svgCamp', 'svgMountain');
+  }
+
+  function _pgShelterTint(key) {
+    if (key === 'bivy') return '#a78bfa';
+    if (key === 'tarp') return '#f59e0b';
+    if (key === 'big') return '#34d399';
+    return '#06b6d4';
   }
 
   // Overnight gate: Pitch Guide is overnight-only. A day trip has none of
@@ -533,10 +541,17 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
   // key (GlobalCore PLUGIN_KEYS).
   function _t(key, fallback, vars) {
     var s = fallback || key;
-    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
-      var g = window.globalT(key);
-      if (g) s = g;
-    }
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        var g = window.globalT(key);
+        if (g && g !== key) s = g;
+      } else if (typeof window !== 'undefined' && window.i18nDict && window.i18nDict[key]) {
+        var lang = 'en';
+        try { lang = (window.localStorage && window.localStorage.getItem('td_locale')) || (navigator && navigator.language && navigator.language.slice(0, 2)) || 'en'; } catch (_) {}
+        if (lang !== 'en' && lang !== 'es') lang = 'en';
+        s = window.i18nDict[key][lang] || window.i18nDict[key].en || fallback || key;
+      }
+    } catch (_) {}
     if (vars) {
       for (var vk in vars) {
         if (Object.prototype.hasOwnProperty.call(vars, vk)) {
@@ -599,16 +614,19 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
   // ─── Status row: location + score badge ─────────────────────────
   function _renderDrawerStatus(d, score) {
     var badgeIcon = score >= 80 ? _pgIco('svgSparkle', 'svgCheck') : _pgIco('svgAlert', 'svgAlert');
+    var badgeColor = score >= 80 ? 'var(--success,#34d399)' : (score >= 60 ? 'var(--warning,#f59e0b)' : 'var(--critical,#f87171)');
+    var subParts = [];
+    if (d.elev) subParts.push(_esc(_t('widget.pitch.full.elev', 'Elev {e}', { e: d.elev })));
+    if (d.exposure) subParts.push(_esc(d.exposure));
+    var sub = _esc(d.locName) + (subParts.length ? ' · ' + subParts.join(' · ') : '');
+    var statusTitleText = _t('widget.pitch.full.title', 'Pitch Guide');
     return '' +
       '<div class="pg-drawer-status">' +
         '<div class="pg-drawer-status-txt">' +
-          '<div class="pg-drawer-status-title">' + _pgIcoSpan(_pgIco('svgCamp', 'svgMountain'), 'pg-title-ico', 'margin-right:6px;color:var(--accent,#06b6d4);') + _esc(_t('widget.pitch.full.title', 'Pitch Guide')) + '</div>' +
-          '<div class="pg-drawer-status-sub">' + _esc(d.locName) +
-            (d.elev ? ' · ' + _esc(_t('widget.pitch.full.elev', 'Elev {e}', { e: d.elev })) : '') +
-            (d.exposure ? ' · ' + _esc(d.exposure) : '') +
-          '</div>' +
+          '<div class="pg-drawer-status-title">' + _pgIcoSpan(_pgIco('svgPin', 'svgCamp'), 'pg-title-ico', 'margin-right:6px;font-size:14px;', 'var(--accent,#06b6d4)') + '<span>' + _esc(d.locName || statusTitleText) + '</span><span style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;">' + _esc(statusTitleText) + '</span></div>' +
+          '<div class="pg-drawer-status-sub">' + sub + '</div>' +
         '</div>' +
-        '<span class="pg-drawer-badge ' + _drawerBadgeClass(score) + '">' + _pgIcoSpan(badgeIcon, 'pg-badge-ico', 'margin-right:4px;') + score + '/100</span>' +
+        '<span class="pg-drawer-badge ' + _drawerBadgeClass(score) + '">' + _pgIcoSpan(badgeIcon, 'pg-badge-ico', 'margin-right:4px;font-size:12px;', badgeColor) + score + '/100</span>' +
       '</div>';
   }
 
@@ -652,21 +670,34 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
       ? 'var(--' + (_WG.windGrade && _WG.windGrade(d.windSpeed) === 'wx-calm' ? 'success' : _WG.windGrade && _WG.windGrade(d.windSpeed) === 'wx-moderate' ? 'warning' : 'critical') + ', ' + _WG.windColor(d.windSpeed) + ')'
       : (d.windSpeed > 25 ? 'var(--critical, #ef4444)' : d.windSpeed > 15 ? 'var(--warning, #f59e0b)' : 'var(--success, #10b981)');
     var gustTxt = (d.gust != null ? d.gust : '—');
-    var thermSvg = _pgIcoSpan(_pgIco('svgThermometer', ''), 'pg-inline-ico', 'margin:0 4px;font-size:12px;vertical-align:-2px;color:var(--text-secondary,#94a3b8);');
-    var gustTempLine = _t('widget.pitch.full.gustsTemp', 'Gusts {g} km/h · {t}°C', { g: gustTxt, t: d.temp });
-    // Keep localized text (tests/i18n) but replace thermometer emoji with tinted SVG.
-    if (gustTempLine.indexOf('🌡️') !== -1) {
-      gustTempLine = _esc(gustTempLine).replace(/🌡️\s*/g, thermSvg);
+    var tempVal = (d.temp != null ? Math.round(d.temp) : '—');
+    var tempColor = '#ffffff';
+    try {
+      if (_WG.tempColor) tempColor = _WG.tempColor(d.temp);
+      else if (window.GearKit && window.GearKit.tempColorForDisplay) tempColor = window.GearKit.tempColorForDisplay(d.temp);
+    } catch (_) {}
+    var thermSvg = _pgIcoSpan(_pgIco('svgThermometer', ''), 'pg-inline-ico', 'margin:0 4px 0 0;font-size:12px;vertical-align:-2px;', tempColor);
+    var windSvg = _pgIcoSpan(_pgIco('svgWind', 'svgCloudSun'), 'pg-drawer-windbar-ico', 'font-size:16px;', speedColor);
+    var gustTxtStr = _t('widget.pitch.full.gusts', 'Gusts {g} km/h', { g: gustTxt });
+    var gustTempKey = 'widget.pitch.full.gustsTemp';
+    var gustTempRaw = _t(gustTempKey, '', { g: gustTxt, t: tempVal });
+    var gustSubHtml = '';
+    if (gustTempRaw && gustTempRaw !== gustTempKey) {
+      if (gustTempRaw.indexOf('🌡️') !== -1) {
+        gustSubHtml = _esc(gustTempRaw).replace(/🌡️\s*/g, thermSvg);
+      } else {
+        gustSubHtml = _esc(gustTempRaw);
+      }
     } else {
-      gustTempLine = _esc(_t('widget.pitch.full.gusts', 'Gusts {g} km/h', { g: gustTxt })) + ' · ' + thermSvg + _esc(d.temp + '°C');
+      gustSubHtml = _esc(gustTxtStr) + ' · ' + thermSvg + '<span style="color:' + tempColor + ';font-weight:700;">' + _esc(tempVal) + '°C</span>';
     }
     return '' +
       '<div class="pg-drawer-windbar">' +
         '<div class="pg-drawer-windbar-left">' +
-          _pgIcoSpan(_pgIco('svgWind', 'svgCloudSun'), 'pg-drawer-windbar-ico', 'font-size:16px;') +
-          '<div>' +
-            '<div class="pg-drawer-windbar-main"><span style="color:' + speedColor + ';">' + d.windSpeed + '</span> km/h <span class="pg-drawer-windbar-dir">' + _esc(d.windDirName) + ' · ' + Math.round(d.windDeg) + '°</span></div>' +
-            '<div class="pg-drawer-windbar-sub">' + gustTempLine + '</div>' +
+          windSvg +
+          '<div class="pg-drawer-windbar-copy">' +
+            '<div class="pg-drawer-windbar-main"><span style="color:' + speedColor + ';font-weight:800;">' + _esc(d.windSpeed) + '</span> <span>km/h</span> <span class="pg-drawer-windbar-dir">' + _esc(d.windDirName) + ' · ' + Math.round(d.windDeg) + '°</span></div>' +
+            '<div class="pg-drawer-windbar-sub">' + gustSubHtml + '</div>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -719,7 +750,7 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
           '</g>' +
 
           // Creek + LNT buffer line
-          '<path d="M 0 200 Q 60 190 100 260" fill="none" stroke="rgba(245, 158, 11, 0.4)" stroke-width="1.5" stroke-dasharray="4 3"/>' +
+          '<path d="M 0 200 Q 60 190 100 260" fill="none" stroke="rgba(56, 189, 248, 0.35)" stroke-width="1.5" stroke-dasharray="4 3"/>' +
           '<text x="10" y="245" fill="#38bdf8" font-size="9" font-weight="800">' + _esc(_t('widget.pitch.full.creek', 'Creek')) + '</text>' +
 
           // Dynamic shelter unit (rotates with the heading)
@@ -839,13 +870,14 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
 
   function _renderShelterPicker() {
     var html = '<div class="pg-drawer-shelter">' +
-      '<div class="pg-drawer-shelter-label">' + _pgIcoSpan(_pgIco('svgCamp', ''), 'pg-inline-ico', 'margin-right:6px;') + _esc(_t('widget.pitch.full.activeShelter', 'Shelter')) + '</div>' +
+      '<div class="pg-drawer-shelter-label">' + _pgIcoSpan(_pgIco('svgCamp', ''), 'pg-inline-ico', 'margin-right:6px;font-size:13px;', 'var(--accent,#06b6d4)') + _esc(_t('widget.pitch.full.activeShelter', 'Shelter')) + '</div>' +
       '<div class="pg-drawer-shelter-grid" role="group" aria-label="' + _esc(_t('widget.pitch.shelterAria', 'Shelter model')) + '">';
     for (var i = 0; i < _SHELTERS.length; i++) {
       var s = _SHELTERS[i];
       var on = s.key === _activeShelter;
-      html += '<button type="button" class="pg-drawer-shelter-btn' + (on ? ' active' : '') + '" data-pg-shelter="' + s.key + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-        _pgIcoSpan(_pgShelterIcon(s.key), 'pg-shelter-ico', 'margin-right:5px;font-size:12px;') + _esc(_t(s.tkey, s.fb)) + '</button>';
+      var tint = _pgShelterTint(s.key);
+      html += '<button type="button" class="pg-drawer-shelter-btn' + (on ? ' active' : '') + '" data-pg-shelter="' + s.key + '" aria-pressed="' + (on ? 'true' : 'false') + '" style="' + (on ? 'border-color:' + tint + '66;background:' + tint + '1f;color:var(--text-primary,#f8fafc);' : '') + '">' +
+        _pgIcoSpan(_pgShelterIcon(s.key), 'pg-shelter-ico', 'margin-right:5px;font-size:12px;', tint) + _esc(_t(s.tkey, s.fb)) + '</button>';
     }
     return html + '</div></div>';
   }
@@ -877,7 +909,7 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
       var ico = a.icon || _pgIco('svgSparkle', 'svgAlert');
       var tint = _pgAdviceTint(a);
       html += '<div class="pg-advice-item" style="border-left:3px solid ' + tint.fg + ';background:' + tint.bg + ';border-color:' + tint.bd + ';">' +
-        '<div class="pg-advice-ico pg-adv-' + _esc(a.type || 'blue') + '" style="color:' + tint.fg + ';background:rgba(255,255,255,0.04);">' + _pgIcoSpan(ico, 'pg-advice-svg', 'font-size:14px;') + '</div>' +
+        '<div class="pg-advice-ico pg-adv-' + _esc(a.type || 'blue') + '" style="color:' + tint.fg + ';background:rgba(255,255,255,0.04);">' + _pgIcoSpan(ico, 'pg-advice-svg', 'font-size:14px;', tint.fg) + '</div>' +
         '<div class="pg-advice-body">' +
           '<div class="pg-advice-title">' + _esc(a.title) + '</div>' +
           '<div class="pg-advice-desc">' + _esc(a.desc) + '</div>' +
@@ -907,10 +939,10 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
 
       // Manual heading slider (orientation dial) + Auto-Align
       '<div class="pg-slider-strip pg-drawer-orient">' +
-        '<span class="pg-slider-label">' + _pgIcoSpan(_pgIco('svgRefresh', 'svgCompass'), 'pg-inline-ico', 'margin-right:4px;font-size:12px;') + _esc(_t('widget.pitch.manual', 'Heading')) + '</span>' +
+        '<span class="pg-slider-label">' + _pgIcoSpan(_pgIco('svgRefresh', 'svgCompass'), 'pg-inline-ico', 'margin-right:4px;font-size:12px;', '#94a3b8') + _esc(_t('widget.pitch.manual', 'Heading')) + '</span>' +
         '<input type="range" class="pg-drawer-range" data-pg-rotate min="0" max="359" step="1" value="' + rot + '" aria-label="' + _esc(_t('widget.pitch.angleAria', 'Manual tent heading')) + '">' +
         '<strong class="pg-slider-deg pg-drawer-angle" data-pg-angle>' + rot + '° (' + _windDirName(rot) + ')</strong>' +
-        '<button type="button" class="ul-cta ul-cta--sm pg-tool-btn pg-drawer-align" data-pg-align>' + _pgIcoSpan(_pgIco('svgBolt', 'svgSparkle'), 'pg-inline-ico', 'margin-right:4px;font-size:12px;') + _esc(_t('widget.pitch.autoAlign', 'Auto-Align')) + '</button>' +
+        '<button type="button" class="ul-cta ul-cta--sm pg-tool-btn pg-drawer-align" data-pg-align>' + _pgIcoSpan(_pgIco('svgBolt', 'svgSparkle'), 'pg-inline-ico', 'margin-right:4px;font-size:12px;', '#f59e0b') + _esc(_t('widget.pitch.autoAlign', 'Auto-Align')) + '</button>' +
       '</div>' +
 
       // Shelter quick-selector
@@ -919,7 +951,7 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
       // Tactical advice (open)
       '<div class="pg-accordion open">' +
         '<button type="button" class="pg-accordion-head" data-pg-collapse aria-expanded="true">' +
-          '<span class="pg-accordion-title">' + _pgIcoSpan(_pgIco('svgTarget', 'svgSparkle'), 'pg-inline-ico', 'margin-right:6px;font-size:13px;') + _esc(_t('widget.pitch.tactical', 'Recommendations')) + '</span>' +
+          '<span class="pg-accordion-title">' + _pgIcoSpan(_pgIco('svgTarget', 'svgSparkle'), 'pg-inline-ico', 'margin-right:6px;font-size:13px;', '#34d399') + _esc(_t('widget.pitch.tactical', 'Recommendations')) + '</span>' +
           '<span class="pg-caret">▼</span>' +
         '</button>' +
         '<div class="pg-accordion-body">' + _renderDrawerAdvice(d) + '</div>' +
@@ -928,7 +960,7 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
       // Staking kit summary (closed)
       '<div class="pg-accordion">' +
         '<button type="button" class="pg-accordion-head" data-pg-collapse aria-expanded="false">' +
-          '<span class="pg-accordion-title">' + _pgIcoSpan(_pgIco('svgPin', 'svgBox'), 'pg-inline-ico', 'margin-right:6px;font-size:13px;') + _esc(_t('widget.pitch.stakingSpec', 'Staking')) + '</span>' +
+          '<span class="pg-accordion-title">' + _pgIcoSpan(_pgIco('svgPin', 'svgBox'), 'pg-inline-ico', 'margin-right:6px;font-size:13px;', '#94a3b8') + _esc(_t('widget.pitch.stakingSpec', 'Staking')) + '</span>' +
           '<span class="pg-caret">▼</span>' +
         '</button>' +
         '<div class="pg-accordion-body"><div class="pg-drawer-staking" data-pg-staking>' + _esc(_shelterSummary(_activeShelter)) + '</div></div>' +
@@ -1070,10 +1102,10 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
   function _renderFullGuideCta() {
     return '<div class="pg-open-full-cta-row">' +
       '<button type="button" class="pg-open-full-cta" data-pg-camp-checklist aria-label="' + _esc(_t('widget.pitch.campChecklist', 'Camp Checklist')) + '">' +
-        _pgIcoSpan(_pgIco('svgCheck', 'svgCamp'), 'pg-inline-ico', 'margin-right:6px;font-size:13px;') + _esc(_t('widget.pitch.campChecklist', 'Camp Checklist')) +
+        _pgIcoSpan(_pgIco('svgCheck', 'svgCamp'), 'pg-inline-ico', 'margin-right:6px;font-size:13px;', 'var(--success,#34d399)') + _esc(_t('widget.pitch.campChecklist', 'Camp Checklist')) +
       '</button>' +
       '<button type="button" class="pg-open-full-cta" data-pg-open-full>' +
-        _pgIcoSpan(_pgIco('svgCamp', 'svgExpand'), 'pg-inline-ico', 'margin-right:6px;font-size:13px;') + _esc(_t('widget.pitch.openFullCta', 'Full guide')) +
+        _pgIcoSpan(_pgIco('svgCamp', 'svgExpand'), 'pg-inline-ico', 'margin-right:6px;font-size:13px;', 'var(--accent,#06b6d4)') + _esc(_t('widget.pitch.openFullCta', 'Full guide')) +
       '</button>' +
     '</div>';
   }
