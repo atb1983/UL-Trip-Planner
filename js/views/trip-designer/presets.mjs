@@ -349,6 +349,31 @@ globalThis.tdRealisticTripShape = function tdRealisticTripShape(activity, oneWay
   };
 };
 
+/** Days a trip of `km` takes at an activity's own pace.
+ *
+ * The ONE answer for a distance + activity pair, so a suggestion can never
+ * print a 5 km walk beside "2 days" (user report 2026-11: "for a walk of 5km
+ * we shouldn't have a duration of 2 days"). The pace table above decides the
+ * moving speed; eight hours is one honest day on the ground; the result is
+ * whole days, floored at 1 (a suggestion is at least a day) and capped at the
+ * same 7 days the chips use. Returns 0 with no usable distance.
+ */
+globalThis.tdDurationDaysForTrip = function tdDurationDaysForTrip(activity, km) {
+  var n = (typeof km === 'number' && isFinite(km) && km > 0) ? km : 0;
+  if (!n) return 0;
+  var key = String(activity || '').toLowerCase();
+  var pace = TD_TRIP_PACE[key];
+  if (!pace) {
+    if (/hik/.test(key)) pace = TD_TRIP_PACE.hike;
+    else if (/cycl|bike/.test(key)) pace = TD_TRIP_PACE.cycle;
+    else if (/run/.test(key)) pace = TD_TRIP_PACE.run;
+    else if (/walk/.test(key)) pace = TD_TRIP_PACE.walk;
+    else pace = TD_TRIP_PACE.custom;
+  }
+  var hours = n / pace.kmh;
+  return Math.min(7, Math.max(1, Math.ceil(hours / TD_TRIP_MAX_HOURS_DAY)));
+};
+
 /**
  * Personalize a suggestion's SHAPE from the user's trip history — the ONE rule
  * behind both adaptive surfaces (the quick preset chips and Surprise Me).

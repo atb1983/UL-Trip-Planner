@@ -111,6 +111,24 @@ check('an unknown activity still gets a walking-ish pace, not a crash', () => {
   assert.ok(s && s.distance > 0 && s.durationDays >= 0.1);
 });
 
+check('duration follows the suggestion distance, not a hardcoded day count', () => {
+  // The bug: a 5 km walk was offered as a 2-day trip.
+  assert.strictEqual(sb.tdDurationDaysForTrip('Walk \u{1F6B6}', 5), 1, 'a 5 km walk is a day trip');
+  assert.strictEqual(sb.tdDurationDaysForTrip('walk', 5), 1);
+  // 40 km of hiking at 3.2 km/h is 12.5 h — a second day, not seven.
+  assert.strictEqual(sb.tdDurationDaysForTrip('Hiking \u{1F3D4}\u{FE0F}', 40), 2,
+    'a long hike earns its second day');
+  // 100 km of riding at 16 km/h (6.25 h) still fits one honest day.
+  assert.strictEqual(sb.tdDurationDaysForTrip('cycling', 100), 1);
+  // 90 km of running at 9 km/h is 10 h — two days.
+  assert.strictEqual(sb.tdDurationDaysForTrip('Running \u{1F3C3}', 90), 2);
+  // An unknown activity keeps the custom walking-ish pace, never throws.
+  assert.strictEqual(sb.tdDurationDaysForTrip('underwater-basket-weaving', 10), 1);
+  // No distance → no invented duration.
+  assert.strictEqual(sb.tdDurationDaysForTrip('walk', 0), 0);
+  assert.strictEqual(sb.tdDurationDaysForTrip('walk', null), 0);
+});
+
 check('a measured place overrides the template duration AND states the shape', () => {
   const sug = { activity: 'cycle', durationDays: 0.1, distance: 15, destDistance: 100 };
   sb.tdTuneSuggestionShape(sug, null);
