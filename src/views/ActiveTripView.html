@@ -6913,6 +6913,16 @@
   }
   .predep-checks-panel .hint-warn-btn.warn-amber .predep-checks-row-label { color: #fcd34d; }
   .predep-checks-panel .hint-warn-btn.warn-amber .predep-checks-row-ico { background: rgba(245, 158, 11, 0.16); }
+  /* The OPTIONAL tag is a pending-review pill too (user request 2026-11):
+     amber, so the tag and the row's amber bar say the same thing. It is keyed
+     off the i18n key because that is the tag's stable identity — the label is
+     translated and the required hazard row uses the same element with a
+     different key, whose red treatments are untouched. */
+  .predep-checks-row-tag[data-i18n="at.footer.checkTagOptional"] {
+    border-color: rgba(245, 158, 11, 0.35);
+    background: rgba(245, 158, 11, 0.16);
+    color: #fcd34d;
+  }
   .predep-checks-panel .hint-warn-btn:hover {
     background: rgba(255, 255, 255, 0.07);
     border-color: rgba(255, 255, 255, 0.2);
