@@ -26,7 +26,6 @@
  */
 
 var NOTIFICATIONS_CONFIG_PANEL_ID = 'notifications-config';
-var _PAUSED_SUMMARY_TEXT = 'All notifications paused — master switch is off.';
 var _QUIET_HOURS_KEY = 'td_notifications_quiet_hours';
 
 // PR-TF.19: resolve an i18n key through the dict with a hardcoded fallback
@@ -95,11 +94,8 @@ var _FALLBACK_NOTIF_MAP = {
   'lightningRisk':  { type: 'lightningRisk',  label: 'Lightning risk',              icon: '⚡', desc: 'Thunderstorm probability > 40% near exposed terrain.', tier: 'pro', defaultOn: false },
   'tripDay':        { type: 'tripDay',        label: 'Trip-day reminders',          icon: '📅', desc: '24h reminder before any archived trip date.', tier: 'pro', defaultOn: true },
   'eventReminder':  { type: 'eventReminder',  label: 'Event reminders',             icon: '⏰', desc: 'One-off reminders for scheduled events in your timeline.', tier: 'pro', defaultOn: true },
-  'tripReady':      { type: 'tripReady',      label: 'Trip ready',                  icon: '🎒', desc: 'When a trip is locked and deployed.', tier: 'pro', defaultOn: true },
   'missionComplete':{ type: 'missionComplete',label: 'Mission complete',            icon: '🏁', desc: 'When a trip is marked complete.', tier: 'pro', defaultOn: true },
   'departure':      { type: 'departure',      label: 'Departure reminder',          icon: '🚀', desc: 'When your trip is deployed and leaving soon.', tier: 'pro', defaultOn: true },
-  'return':         { type: 'return',         label: 'Return reminder',             icon: '🏠', desc: 'When your trip is marked complete.', tier: 'pro', defaultOn: true },
-  'neoApproach':    { type: 'neoApproach',    label: 'NEO approaches',              icon: '☄️', desc: 'Near-Earth objects passing within 10 lunar distances.', tier: 'pro', defaultOn: false },
   'meteorShower':   { type: 'meteorShower',   label: 'Meteor shower peaks',         icon: '🌠', desc: 'Peak meteor shower activity during your trip window.', tier: 'pro', defaultOn: false },
 };
 
@@ -199,10 +195,8 @@ var _NOTIF_CATEGORY_META = {
 
 var _NOTIF_TYPE_CATEGORY = {
   departure: 'trip',
-  tripReady: 'trip',
   tripDay: 'trip',
   eventReminder: 'trip',
-  return: 'trip',
   missionComplete: 'progress',
   severeWeather: 'weather',
   tempExtreme: 'weather',
@@ -211,7 +205,6 @@ var _NOTIF_TYPE_CATEGORY = {
   lightningRisk: 'weather',
   meteorShower: 'celestial',
   eclipseEvent: 'celestial',
-  neoApproach: 'celestial',
   planetAlignment: 'celestial',
   waterApproach: 'trip',
   achievementUnlock: 'progress'
@@ -274,6 +267,16 @@ function _buildGroupedSections() {
   return { groups: groups, ordered: ordered, pluginMap: categoryMap };
 }
 
+// The master card states the state in words. A raw "7/10 on" chip made the
+// reader do the arithmetic; "All on" / "7 of 10 on" / "Paused" says whether
+// alerts are actually reaching them.
+function _notifMasterStatus(masterOn, enabled, total) {
+  if (!masterOn) return _t('notif.master.paused', 'Paused');
+  if (enabled === 0) return _t('notif.master.allOff', 'All off');
+  if (total > 0 && enabled >= total) return _t('notif.master.allOn', 'All on');
+  return _t('notif.master.partial', '{on} of {total} on', { on: enabled, total: total });
+}
+
 function _notificationsConfigBuildBodyHtml(note, quietHours) {
   var prefs = {};
   try {
@@ -299,11 +302,7 @@ function _notificationsConfigBuildBodyHtml(note, quietHours) {
     });
   });
 
-  var summaryText = !masterOn
-    ? _PAUSED_SUMMARY_TEXT
-    : (enabledTypes === 0
-      ? 'No alert types enabled yet — flip a switch below to get started.'
-      : enabledTypes + ' of ' + totalTypes + ' alert types enabled.');
+  var masterStatus = _notifMasterStatus(masterOn, enabledTypes, totalTypes);
 
   // Build HTML for each category group.
   var sectionsHtml = '';
@@ -320,6 +319,12 @@ function _notificationsConfigBuildBodyHtml(note, quietHours) {
       var on = prefs[prefKey] !== undefined ? prefs[prefKey] !== false : def.defaultOn !== false;
       if (on) groupOn++;
     });
+    // ONE group action, not an Enable all + Disable all pair under every
+    // heading: the button states what pressing it will do and flips the group.
+    var groupAllOn = groupTotal > 0 && groupOn >= groupTotal;
+    var groupActionLabel = groupAllOn
+      ? _t('notif.group.turnOff', 'Turn all off')
+      : _t('notif.group.turnOn', 'Turn all on');
 
     var sectionHtml = ''
       + '<div class="notif-cfg-group" data-notif-group="' + cid + '">'
@@ -329,10 +334,8 @@ function _notificationsConfigBuildBodyHtml(note, quietHours) {
       +   '<span class="notif-cfg-group-count">' + groupOn + '/' + groupTotal + '</span>'
       + '</div>'
       + (groupTotal > 0 ? '<div class="notif-cfg-group-actions">'
-      +   '<button type="button" class="ul-cta ul-cta--sm notif-cfg-group-action notif-cfg-group-action--all" data-notif-group-action="' + cid + '" data-notif-group-value="all">'
-      +     _notifIcon('svgCheck') + '<span class="notif-cfg-group-action-lbl">' + _t('notif.group.selectAll', 'Select all') + '</span></button>'
-      +   '<button type="button" class="ul-cta ul-cta--secondary ul-cta--sm notif-cfg-group-action notif-cfg-group-action--none" data-notif-group-action="' + cid + '" data-notif-group-value="none">'
-      +     _notifIcon('svgX') + '<span class="notif-cfg-group-action-lbl">' + _t('notif.group.unselectAll', 'Unselect all') + '</span></button>'
+      +   '<button type="button" class="ul-cta ul-cta--secondary ul-cta--sm notif-cfg-group-action notif-cfg-group-action--toggle" data-notif-group-action="' + cid + '" data-notif-group-value="toggle" aria-label="' + _escAttr(groupActionLabel) + '">'
+      +     _notifIcon(groupAllOn ? 'svgX' : 'svgCheck') + '<span class="notif-cfg-group-action-lbl">' + _escAttr(groupActionLabel) + '</span></button>'
       + '</div>' : '');
 
     types.forEach(function (def) {
@@ -361,13 +364,12 @@ function _notificationsConfigBuildBodyHtml(note, quietHours) {
     +   '<div class="cfg-save-badge" data-cfg-save-badge hidden></div>'
     +   '<div class="notif-cfg-head notif-cfg-master-card">'
     +     '<span class="notif-cfg-head-icon" aria-hidden="true">🔔</span>'
-    +     '<div class="notif-cfg-head-copy">'
-    +       '<div class="notif-cfg-head-kicker">Alerts &amp; Reminders</div>'
+    +   '<div class="notif-cfg-head-copy">'
     +       '<div class="notif-cfg-head-title">Notifications</div>'
     +       '<div class="notif-cfg-head-desc">' + _t('notif.cfg.masterDesc', 'In-app feed and toasts work without browser permission.') + '</div>'
     +     '</div>'
     +     '<div class="notif-cfg-head-actions">'
-    +       '<span class="notif-cfg-group-count notif-cfg-head-count">' + enabledTypes + '/' + totalTypes + ' on</span>'
+    +       '<span class="notif-cfg-group-count notif-cfg-head-count">' + masterStatus + '</span>'
     +       '<button type="button" role="switch" class="pref-switch notif-cfg-switch" data-notif-key="notificationsEnabled" aria-checked="' + (masterOn ? 'true' : 'false') + '" aria-label="Enable notifications"></button>'
     +     '</div>'
     +   '</div>'
@@ -440,7 +442,7 @@ function notificationsConfigPanelMount(slotEl) {
     +   '</div>'
     +   '<button type="button" role="switch" class="pref-switch notif-cfg-switch notif-quiet-switch" id="notif-quiet-hours-enabled" aria-checked="false" aria-label="' + _t('notif.quiet.enable', 'Enable quiet hours') + '"></button>'
     + '</div>'
-    + '<div class="notif-quiet-hours-controls">'
+    + '<div class="notif-quiet-hours-controls" hidden>'
     +   '<span class="notif-quiet-hours-times"><input type="time" id="notif-quiet-start" value="22:00" aria-label="' + _t('notif.quiet.start', 'Quiet hours start') + '"> <span class="notif-quiet-hours-sep">' + _t('notif.quiet.to', 'to') + '</span> <input type="time" id="notif-quiet-end" value="07:00" aria-label="' + _t('notif.quiet.end', 'Quiet hours end') + '"></span>'
     + '</div>'
     + '</div>';
@@ -459,8 +461,11 @@ function notificationsConfigPanelMount(slotEl) {
     var syncQuietTimes = function () {
       var on = !!quietEnabled && quietEnabled.getAttribute('aria-checked') === 'true';
       [quietStart, quietEnd].forEach(function (el) { if (el) el.disabled = !on; });
-      var times = slotEl.querySelector('.notif-quiet-hours-times');
-      if (times) times.classList.toggle('is-off', !on);
+      // No dead time pickers: when quiet hours are off the whole control row
+      // stands down, so the card is label + switch rather than three dimmed
+      // controls the user cannot use.
+      var controls = slotEl.querySelector('.notif-quiet-hours-controls');
+      if (controls) controls.hidden = !on;
     };
     syncQuietTimes();
     var quietPersist = function () {
@@ -511,8 +516,37 @@ function notificationsConfigPanelMount(slotEl) {
         if (prefsNow[prefKey] !== undefined ? prefsNow[prefKey] !== false : def.defaultOn !== false) on++;
       });
     });
+    var masterCb = slotEl.querySelector('.notif-cfg-switch[data-notif-key="notificationsEnabled"]');
+    var masterNow = masterCb
+      ? masterCb.getAttribute('aria-checked') === 'true'
+      : prefsNow.notificationsEnabled !== false;
     var headChip = slotEl.querySelector('.notif-cfg-head .notif-cfg-head-count');
-    if (headChip) headChip.textContent = on + '/' + tot + ' on';
+    if (headChip) headChip.textContent = _notifMasterStatus(masterNow, on, tot);
+    syncGroupActions();
+  }
+  // Keep each group's count chip and single toggle aligned with its switches
+  // after any individual or bulk toggle — no stale "Turn all off" label.
+  function syncGroupActions() {
+    slotEl.querySelectorAll('.notif-cfg-group[data-notif-group]').forEach(function (group) {
+      var allOn = true;
+      var groupTotal = 0;
+      var groupOn = 0;
+      group.querySelectorAll('.notif-cfg-switch[data-notif-key]').forEach(function (cb) {
+        groupTotal++;
+        if (cb.getAttribute('aria-checked') === 'true') groupOn++;
+        else allOn = false;
+      });
+      var count = group.querySelector('.notif-cfg-group-count');
+      if (count) count.textContent = groupOn + '/' + groupTotal;
+      var btn = group.querySelector('.notif-cfg-group-action');
+      if (!btn || groupTotal === 0) return;
+      var label = allOn
+        ? _t('notif.group.turnOff', 'Turn all off')
+        : _t('notif.group.turnOn', 'Turn all on');
+      btn.setAttribute('aria-label', label);
+      btn.innerHTML = _notifIcon(allOn ? 'svgX' : 'svgCheck')
+        + '<span class="notif-cfg-group-action-lbl">' + _escAttr(label) + '</span>';
+    });
   }
   syncSummaryStrip();
 
@@ -541,17 +575,23 @@ function notificationsConfigPanelMount(slotEl) {
     });
   });
 
-  // User request: per-group Select all / Unselect all bulk toggles. Both
-  // buttons live inside .notif-cfg-sub, so the master-switch is-disabled
-  // gate (pointer-events:none) disables them automatically with the rest.
+  // One per-group toggle flips every switch in the group. It lives inside
+  // .notif-cfg-sub, so the master-switch is-disabled gate (pointer-events:none)
+  // disables it automatically with the rows.
   slotEl.querySelectorAll('.notif-cfg-group-action').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var pid = btn.getAttribute('data-notif-group-action');
       var value = btn.getAttribute('data-notif-group-value');
-      if (!pid || (value !== 'all' && value !== 'none')) return;
+      if (!pid || value !== 'toggle') return;
       var group = slotEl.querySelector('.notif-cfg-group[data-notif-group="' + pid + '"]');
       if (!group) return;
-      var desired = value === 'all';
+      // Flip the whole group: if every switch is on, the action turns them
+      // all off; otherwise it turns the partial/empty group all on.
+      var allOn = true;
+      group.querySelectorAll('.notif-cfg-switch[data-notif-key]').forEach(function (cb) {
+        if (cb.getAttribute('aria-checked') !== 'true') allOn = false;
+      });
+      var desired = !allOn;
       var changed = false;
       group.querySelectorAll('.notif-cfg-switch[data-notif-key]').forEach(function (cb) {
         var key = cb.getAttribute('data-notif-key');

@@ -4022,8 +4022,8 @@ async function runTests() {
     // New header hero.
     t.assert(typeof html === 'string' && html.indexOf('notif-cfg-head') !== -1,
       'reskin: renders the header hero (notif-cfg-head)');
-    t.assert(typeof html === 'string' && html.indexOf('Alerts &amp; Reminders') !== -1,
-      'reskin: header kicker copy is present');
+    t.assert(typeof html === 'string' && html.indexOf('notif-cfg-head-kicker') === -1,
+      'reskin: the redundant Alerts & Reminders kicker is gone — the title leads');
     // Quiet hours card sits BELOW the head (user request: moved down under
     // notif-cfg-head instead of above the header). getContent() omits the
     // mount-only prefix, so assert against the MOUNTED markup.
@@ -4066,13 +4066,12 @@ async function runTests() {
       t.assert(false, 'layout: mount runs without throwing (' + (e && e.message ? e.message : 'ok') + ')');
     }
 
-    // Live summary strip with state dot + role=status.
-    t.assert(typeof html === 'string' && /class="notif-cfg-summary" data-state="[a-z]+" role="status"/.test(html),
-      'reskin: renders the live summary strip with data-state + role=status');
-    t.assert(typeof html === 'string' && html.indexOf('notif-cfg-summary-dot') !== -1,
-      'reskin: summary strip includes the status dot');
-    t.assert(typeof html === 'string' && /alert types enabled/.test(html),
-      'reskin: summary strip shows the enabled-count text');
+    // Master status is stated in words in the header card; the separate
+    // summary strip was retired because it repeated the same count.
+    t.assert(typeof html === 'string' && html.indexOf('notif-cfg-summary') === -1,
+      'reskin: the redundant summary strip is gone');
+    t.assert(typeof html === 'string' && /notif-cfg-head-count">[^<]+</.test(html),
+      'reskin: master card carries a human status (All on / N of M on / Paused)');
 
     // Grouped rows with icon chips + right-side switches.
     t.assert(typeof html === 'string' && html.indexOf('notif-cfg-group') !== -1,
@@ -4086,32 +4085,30 @@ async function runTests() {
     const reskinNotificationsSrc = readSrc(path.join(__dirname, 'NotificationsConfigPanel.mjs'), 'utf8');
     t.assert(typeof html === 'string' && html.indexOf('notif-cfg-group-actions') !== -1,
       'bulk: renders the per-group actions row below the header');
-    t.assert(typeof html === 'string' && html.indexOf('data-notif-group-value="all"') !== -1
-      && html.indexOf('data-notif-group-value="none"') !== -1,
-      'bulk: Select all + Unselect all buttons carry all/none values');
-    t.assert(reskinNotificationsSrc.indexOf('data-notif-group-action="\' + pid + \'"') !== -1,
-      'bulk: buttons are scoped to their group via data-notif-group-action');
+    t.assert(typeof html === 'string' && html.indexOf('data-notif-group-value="toggle"') !== -1
+      && html.indexOf('data-notif-group-value="all"') === -1,
+      'bulk: one group toggle replaces the duplicated Enable all + Disable all pair');
+    t.assert(reskinNotificationsSrc.indexOf('data-notif-group-action="\' + cid + \'"') !== -1,
+      'bulk: the action is scoped to its group via data-notif-group-action');
+    t.assert(reskinNotificationsSrc.indexOf("if (!pid || value !== 'toggle') return;") !== -1
+      && reskinNotificationsSrc.indexOf('var desired = !allOn;') !== -1,
+      'bulk: pressing it flips the group based on whether every switch is already on');
     t.assert(reskinNotificationsSrc.indexOf('globalSetNotificationPref(key, desired)') !== -1,
       'bulk: each flipped switch persists through globalSetNotificationPref');
-    // User request: the bulk row is right-aligned and each action carries its
-    // own icon + tint, so the pair stops reading as two identical neutral
-    // buttons hanging off the left gutter.
     const notifPanelCss = readSrc(path.join(__dirname, 'NotificationsConfigPanel.css'), 'utf8');
     t.assert(/\.notif-cfg-group-actions\s*\{[^}]*justify-content:\s*flex-end/s.test(notifPanelCss),
-      'bulk: the per-group actions row is right-aligned');
-    t.assert(/\.notif-cfg-group-actions \.notif-cfg-group-action:first-child\s*\{\s*margin-left:\s*auto/s.test(notifPanelCss),
-      'bulk: the first action pushes the pair to the trailing edge');
-    t.assert(/\.notif-cfg-group-action--all\s*\{[^}]*border-color/s.test(notifPanelCss)
-      && /\.notif-cfg-group-action--none\s*\{[^}]*border-color/s.test(notifPanelCss),
-      'bulk: each action carries its own tint');
-    t.assert(reskinNotificationsSrc.indexOf('_notifIcon(\'svgCheck\')') !== -1
-      && reskinNotificationsSrc.indexOf('_notifIcon(\'svgX\')') !== -1,
-      'bulk: both actions render a UL_ICONS glyph through the _notifIcon seam');
+      'bulk: the group action is right-aligned');
+    t.assert(/\.notif-cfg-group-actions \.notif-cfg-group-action\s*\{[^}]*margin-left:\s*auto/s.test(notifPanelCss),
+      'bulk: the single action sits on the trailing edge');
+    t.assert(/\.notif-cfg-group-action--toggle\s*\{[^}]*border-color/s.test(notifPanelCss),
+      'bulk: the single action carries its own quiet tint');
+    t.assert(reskinNotificationsSrc.indexOf("_notifIcon(allOn ? 'svgX' : 'svgCheck')") !== -1,
+      'bulk: the glyph follows the action it will take');
     // The glyph is decorative: it must stay aria-hidden so the accessible
     // name is the plain label text, never "Select all" + an icon's alt.
     t.assert(reskinNotificationsSrc.indexOf('<span class="notif-cfg-group-action-lbl">') !== -1,
       'bulk: the label is wrapped so the icon cannot leak into the accessible name');
-    t.assert(reskinNotificationsSrc.indexOf('notif-cfg-group-action-lbl">\' + _t(') !== -1,
+    t.assert(reskinNotificationsSrc.indexOf('notif-cfg-group-action-lbl">\' + _escAttr(label)') !== -1,
       'bulk: the label span carries the translated copy');
     // User request: the PRO/CORE tier badge is removed from plugin headers
     // (the CORE chip added noise) — assert no tier span survives.
@@ -4126,6 +4123,11 @@ async function runTests() {
       'search: renders the search input (data-notif-search)');
     t.assert(typeof html === 'string' && html.indexOf('data-notif-search-empty') !== -1,
       'search: renders the no-results empty state (data-notif-search-empty)');
+    t.assert(/\.notif-cfg-search\s*\{[^}]*display:\s*flex/s.test(notifPanelCss),
+      'search: the field is visible (the old CSS hid the whole feature)');
+    t.assert(reskinNotificationsSrc.indexOf('controls.hidden = !on') !== -1
+      && /\.notif-quiet-hours-controls\[hidden\]\s*\{[^}]*display:\s*none/s.test(notifPanelCss),
+      'quiet hours: the time controls stand down while quiet hours are off');
     t.assert(reskinNotificationsSrc.indexOf('row.hidden = !show') !== -1
       && reskinNotificationsSrc.indexOf('group.hidden = !visible') !== -1,
       'search: filter hides non-matching rows and collapses empty groups');
@@ -4144,7 +4146,7 @@ async function runTests() {
       t.assert(weatherRow && weatherRow.hidden === false, 'search: matching row stays visible');
       t.assert(tripRow && tripRow.hidden === true, 'search: non-matching row hidden');
       const weatherGroup = searchEl.querySelector('.notif-cfg-group[data-notif-group="weather"]');
-      const notifGroup = searchEl.querySelector('.notif-cfg-group[data-notif-group="notifications"]');
+      const notifGroup = searchEl.querySelector('.notif-cfg-group[data-notif-group="trip"]');
       t.assert(weatherGroup && weatherGroup.hidden === false, 'search: group with matches stays visible');
       t.assert(notifGroup && notifGroup.hidden === true, 'search: group without matches collapses');
       const emptyState = searchEl.querySelector('[data-notif-search-empty]');

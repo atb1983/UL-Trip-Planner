@@ -1079,7 +1079,7 @@
     // Immediate UI Sync using the shared component
     if (window.globalSyncDeploymentUI) window.globalSyncDeploymentUI(window.lastApiResult);
 
-    // Trip-ready notification + 24h-reminder registration. The notification
+    // Departure notification + 24h-reminder registration. The notification
     // goes through NotificationCenter so it benefits from the same Pro
     // gating + dedup memo as every other notification. Registering the
     // trip here means the scheduler (started by Component_NotificationCenter
@@ -1089,7 +1089,6 @@
       const r = window.lastApiResult || {};
       const tripName = r.activity || '';
       const tripLocation = (r.weather && r.weather.location) || r.cityInput || '';
-      window.NotificationCenter.tripReady(tripName, tripLocation);
       window.NotificationCenter.departure({ id: 'mw_' + (r.missionWindow && r.missionWindow.start), name: tripName, location: tripLocation });
 
       // Register the trip for the 24h reminder. Latest-deploy-wins: drop

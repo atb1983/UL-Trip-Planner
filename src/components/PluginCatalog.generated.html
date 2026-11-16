@@ -82,17 +82,14 @@ const NOTIFICATION_TYPE_MAP = {
   "lightningRisk": {"pluginId":"weather","type":"lightningRisk","label":"Lightning risk","icon":"⚡","desc":"Thunderstorm probability > 40% near exposed terrain.","tier":"pro","defaultOn":false,"dedupMs":21600000},
   "meteorShower": {"pluginId":"celestial","type":"meteorShower","label":"Meteor shower peaks","icon":"🌠","desc":"Peak meteor shower activity during your trip window.","tier":"pro","defaultOn":false,"dedupMs":86400000},
   "missionComplete": {"pluginId":"system","type":"missionComplete","label":"Mission complete","icon":"🏁","desc":"When a trip is marked complete.","tier":"pro","defaultOn":true,"dedupMs":604800000},
-  "neoApproach": {"pluginId":"celestial","type":"neoApproach","label":"NEO approaches","icon":"☄️","desc":"Near-Earth objects passing within 10 lunar distances.","tier":"pro","defaultOn":false,"dedupMs":86400000},
   "planetAlignment": {"pluginId":"celestial","type":"planetAlignment","label":"Planetary alignments","icon":"🪐","desc":"Jupiter, Saturn, Mars at opposition or conjunction.","tier":"pro","defaultOn":false,"dedupMs":86400000},
   "precipitation": {"pluginId":"weather","type":"precipitation","label":"Rain/snow likelihood","icon":"🌧️","desc":"Precipitation probability > 70% during active mission hours.","tier":"basic","defaultOn":true,"dedupMs":21600000},
-  "return": {"pluginId":"notifications","type":"return","label":"Return reminder","icon":"🏠","desc":"When your trip is marked complete.","tier":"pro","defaultOn":true,"dedupMs":86400000},
   "severeWeather": {"pluginId":"weather","type":"severeWeather","label":"Severe weather alerts","icon":"⛈️","desc":"High wind, heavy rain, or storm warnings during your trip.","tier":"basic","defaultOn":true,"dedupMs":43200000},
   "tempExtreme": {"pluginId":"weather","type":"tempExtreme","label":"Temperature extremes","icon":"🌡️","desc":"Feels-like temps below freezing or above heat thresholds.","tier":"basic","defaultOn":true,"dedupMs":43200000},
   "tripDay": {"pluginId":"notifications","type":"tripDay","label":"Trip-day reminders","icon":"📅","desc":"24h reminder before any archived trip date.","tier":"pro","defaultOn":true,"dedupMs":43200000},
-  "tripReady": {"pluginId":"system","type":"tripReady","label":"Trip ready","icon":"🎒","desc":"When a trip is locked and deployed.","tier":"pro","defaultOn":true,"dedupMs":86400000},
   "waterApproach": {"pluginId":"notifications","type":"waterApproach","label":"Water supply ahead","icon":"💧","desc":"When the trip clock puts you within ~1.2 km of the next water supply on your route.","tier":"pro","defaultOn":true,"dedupMs":21600000}
 };
 
 // NOTIFICATION_TYPE_KEYS — sorted list of all known notification types.
-const NOTIFICATION_TYPE_KEYS = ["achievementUnlock","departure","eclipseEvent","eventReminder","freezeWatch","lightningRisk","meteorShower","missionComplete","neoApproach","planetAlignment","precipitation","return","severeWeather","tempExtreme","tripDay","tripReady","waterApproach"];
+const NOTIFICATION_TYPE_KEYS = ["achievementUnlock","departure","eclipseEvent","eventReminder","freezeWatch","lightningRisk","meteorShower","missionComplete","planetAlignment","precipitation","severeWeather","tempExtreme","tripDay","waterApproach"];
 

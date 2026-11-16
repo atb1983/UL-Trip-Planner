@@ -27,7 +27,7 @@
    It is a footnote under the list now — the claim still holds, the box doesn't. */
 .notif-category-status {
   margin: 14px 4px 0;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.5;
   color: var(--text-tertiary, #94a3b8);
 }
@@ -82,14 +82,6 @@
 }
 .notif-cfg-head-copy {
   min-width: 0;
-}
-.notif-cfg-head-kicker {
-  font-family: 'Sora', 'Inter', sans-serif;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--text-accent, #22d3ee);
 }
 .notif-cfg-head-title {
   margin-top: 2px;
@@ -173,7 +165,16 @@
 
 /* ── Search ───────────────────────────────────────────────────────── */
 .notif-cfg-search {
-  display: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0 0 12px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.45);
+  border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.18));
+  transition: background-color 0.18s ease, border-color 0.18s ease;
 }
 .notif-cfg-search:focus-within {
   border-color: rgba(6, 182, 212, 0.45);
@@ -472,11 +473,9 @@
   gap: 6px;
   padding: 8px 4px 9px;
 }
-.notif-cfg-group-actions .notif-cfg-group-action:first-child {
-  margin-left: auto;
-}
 .notif-cfg-group-actions .notif-cfg-group-action {
   min-height: 30px;
+  margin-left: auto;
   padding: 4px 10px;
   border-radius: 8px;
   font-size: 10px;
@@ -484,23 +483,15 @@
   white-space: nowrap;
   gap: 5px;
 }
-.notif-cfg-group-action--all {
-  color: var(--success, #10b981);
-  background: rgba(16, 185, 129, 0.1);
-  border-color: rgba(16, 185, 129, 0.35);
-}
-.notif-cfg-group-action--all:hover {
-  background: rgba(16, 185, 129, 0.2);
-  border-color: rgba(16, 185, 129, 0.55);
-}
-.notif-cfg-group-action--none {
+.notif-cfg-group-action--toggle {
   color: var(--text-secondary, #94a3b8);
-  background: rgba(255, 255, 255, 0.03);
-  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.14);
 }
-.notif-cfg-group-action--none:hover {
+.notif-cfg-group-action--toggle:hover {
+  color: var(--text-primary, #f8fafc);
   background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.24);
 }
 .notif-cfg-group-actions .notif-cfg-group-action-ico {
   display: inline-flex;
@@ -613,6 +604,9 @@
   justify-content: flex-end;
   margin-top: 8px;
   padding-left: calc(var(--notif-control-size) + 12px);
+}
+.notif-quiet-hours-controls[hidden] {
+  display: none;
 }
 .notif-quiet-hours-times {
   display: flex;

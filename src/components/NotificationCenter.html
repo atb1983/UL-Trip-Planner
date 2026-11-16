@@ -12,7 +12,6 @@
  *
  *   NotificationCenter.weatherAdvisory(alert, locationName)
  *   NotificationCenter.celestialEvent(event, favLocation, eventDate)
- *   NotificationCenter.tripReady(tripName, location)
  *   NotificationCenter.missionComplete(tripName)
  *   NotificationCenter.tripDayReminder(trip)        // NEW
  *   NotificationCenter.scheduleEvent(event, opts)  // One-off future event;
@@ -56,7 +55,6 @@
  *    strategy:
  *      weather  → `${alert.title}|${alert.text}`
  *      celestial → `${event.name}|${favLocation}|${isoDate}`
- *      tripReady → `${tripName}|${location}`
  *      missionComplete → `${missionTimestamp}`
  *      tripDay → `${tripId}`  (= missionWindow.start + deployedAt hash)
  *  - Trip-day window: "24h before" is interpreted as `[tripStart-24h,
@@ -111,9 +109,7 @@
     celestial:         { type: 'celestial',         pluginId: 'celestial',        label: 'Celestial',             tier: 'pro',   defaultOn: false, dedupMs: 24 * 60 * 60 * 1000 },
     eclipseEvent:      { type: 'eclipseEvent',      pluginId: 'celestial',        label: 'Solar/lunar eclipses',  tier: 'pro',   defaultOn: false, dedupMs: 7 * 24 * 60 * 60 * 1000 },
     meteorShower:      { type: 'meteorShower',      pluginId: 'celestial',        label: 'Meteor shower peaks',   tier: 'pro',   defaultOn: false, dedupMs: 24 * 60 * 60 * 1000 },
-    neoApproach:       { type: 'neoApproach',       pluginId: 'celestial',        label: 'NEO approaches',        tier: 'pro',   defaultOn: false, dedupMs: 24 * 60 * 60 * 1000 },
     planetAlignment:   { type: 'planetAlignment',   pluginId: 'celestial',        label: 'Planetary alignments',  tier: 'pro',   defaultOn: false, dedupMs: 24 * 60 * 60 * 1000 },
-    tripReady:         { type: 'tripReady',         pluginId: 'system',           label: 'Trip Ready',            tier: 'pro',   defaultOn: true,  dedupMs: 24 * 60 * 60 * 1000 },
     missionComplete:   { type: 'missionComplete',   pluginId: 'system',           label: 'Mission complete',      tier: 'pro',   defaultOn: true,  dedupMs: 7 * 24 * 60 * 60 * 1000 },
     departure:         { type: 'departure',         pluginId: 'notifications',    label: 'Departure reminder',    tier: 'pro',   defaultOn: true,  dedupMs: 24 * 60 * 60 * 1000 },
     return:            { type: 'return',            pluginId: 'notifications',    label: 'Return reminder',       tier: 'pro',   defaultOn: true,  dedupMs: 7 * 24 * 60 * 60 * 1000 },
@@ -123,6 +119,13 @@
     waterApproach:     { type: 'waterApproach',     pluginId: 'notifications',    label: 'Water supply ahead',    tier: 'pro',   defaultOn: true,  dedupMs: 6 * 60 * 60 * 1000 },
   };
 
+  // Types retired 2026-11. `return` was sent at the same instant as
+  // `missionComplete` (two alerts for one event); `tripReady` duplicated the
+  // deploy/departure moment; `neoApproach` is an astronomy novelty, not a
+  // trip action. Unknown/retired ids are blocked before lookup so a stale
+  // producer or an old integration cannot resurrect them.
+  var _RETIRED_TYPES = { return: true, tripReady: true, neoApproach: true };
+
   // ── Wired types registry ──────────────────────────────────────────────
   // The notification types that have a REAL producer behind them today
   // (a _send call site or a producer that feeds _send). Config surfaces
@@ -131,22 +134,20 @@
   //
   // Producers (all in this file unless noted):
   //   severeWeather    ← weatherAdvisory/processMissionResult
-  //   tripReady        ← tripReady (deploy) + testAlert
   //   missionComplete  ← missionComplete
-  //   departure        ← departure (deploy)
-  //   return           ← tripReturn (mission complete)
+  //   departure        ← departure (deploy) + testAlert
   //   tripDay          ← tripDayReminder/scheduler
   //   eventReminder    ← scheduleEvent → checkScheduledEvents
   //   waterApproach    ← waterApproach (Water Radar)
   //   achievementUnlock← AchievementRepository._send
   //   tempExtreme/freezeWatch/precipitation/lightningRisk ← processMissionWeather
-  //   meteorShower/eclipseEvent/neoApproach/planetAlignment ← processMissionCelestial
+  //   meteorShower/eclipseEvent/planetAlignment ← processMissionCelestial
   var _WIRED_TYPES = [
     'severeWeather', 'tempExtreme', 'freezeWatch', 'precipitation', 'lightningRisk',
-    'tripReady', 'missionComplete', 'tripDay', 'eventReminder', 'waterApproach',
-    'departure', 'return',
+    'missionComplete', 'tripDay', 'eventReminder', 'waterApproach',
+    'departure',
     'achievementUnlock',
-    'meteorShower', 'eclipseEvent', 'neoApproach', 'planetAlignment'
+    'meteorShower', 'eclipseEvent', 'planetAlignment'
   ];
 
   // ── Notification arrival surface ──────────────────────────────────────────
@@ -193,13 +194,11 @@
   var _CELESTIAL_TYPE_BY_EVENT = {
     meteor: 'meteorShower', meteorShower: 'meteorShower',
     eclipse: 'eclipseEvent', eclipseEvent: 'eclipseEvent',
-    neo: 'neoApproach', neoApproach: 'neoApproach',
     planet: 'planetAlignment', planetAlignment: 'planetAlignment'
   };
   var _CELESTIAL_TITLE = {
     meteorShower: '🌠 Meteor Shower Peak',
     eclipseEvent: '🌘 Eclipse',
-    neoApproach: '☄️ NEO Approach',
     planetAlignment: '🪐 Planetary Alignment'
   };
 
@@ -441,10 +440,8 @@
   const NOTIFICATION_TYPES = {
     weather:          { prefKey: 'weatherAdvisory',   isPro: true,  dedupTtlMs: 12 * 60 * 60 * 1000 },
     celestial:        { prefKey: 'celestialNearby',  isPro: true,  dedupTtlMs: 24 * 60 * 60 * 1000 },
-    tripReady:        { prefKey: undefined,          isPro: true,  dedupTtlMs: 24 * 60 * 60 * 1000 },
     missionComplete:  { prefKey: undefined,          isPro: true,  dedupTtlMs: 7 * 24 * 60 * 60 * 1000 },
     departure:        { prefKey: undefined,          isPro: true,  dedupTtlMs: 24 * 60 * 60 * 1000 },
-    return:           { prefKey: undefined,          isPro: true,  dedupTtlMs: 7 * 24 * 60 * 60 * 1000 },
     tripDay:          { prefKey: 'savedDayWindow',    isPro: true,  dedupTtlMs: 0 /* expiry on trip-end cleanup */ }
   };
 
@@ -647,6 +644,7 @@
   // toast so the user doesn't miss critical information.
   function _send(type, id, title, body, opts) {
     opts = opts || {};
+    if (_RETIRED_TYPES[type]) return false;
     const def = _resolveTypeDef(type);
     if (!def) {
       console.warn('[NotificationCenter] Unknown notification type:', type);
@@ -1078,21 +1076,11 @@
     return sent;
   };
 
-  NotificationCenter.tripReady = function (tripName, location) {
-    if (!tripName && !location) return false;
-    const id = (tripName || 'Trip') + '|' + (location || '');
-    const t = tripName ? `Trip: ${tripName}` : 'Your Trip';
-    const locSuffix = location ? ` at ${location}` : '';
-    return _send('tripReady', id, '🎒 Trip Ready!', t + locSuffix + ' is locked and ready.',
-      { url: TRIP_PANEL_URL });
-  };
-
   NotificationCenter.missionComplete = function (tripName) {
     const id = (tripName || 'mission') + '|' + Date.now();
     const t = tripName ? `Trip: ${tripName}` : 'Your adventure';
     _send('missionComplete', id, '🏁 Mission Accomplished!', t + ' is complete and secured.',
       { url: TRIP_PANEL_URL });
-    _send('return', id, '🏠 Safe Return', t + ' has ended. Well done.', { url: TRIP_PANEL_URL });
     return true;
   };
 
@@ -1592,7 +1580,7 @@
 
     var fire = function () {
       _testAlertTimer = null;
-      _send('tripReady', 'test_' + Date.now(),
+      _send('departure', 'test_' + Date.now(),
         _ntText('notif.testAlert.title', '🔔 Test alert'),
         _ntText('notif.testAlert.body', 'Proves it survives a background tab — nothing arrives with the tab CLOSED.'),
         { force: true, url: TRIP_PANEL_URL });
@@ -1674,7 +1662,7 @@
    * `notif_<type>` keys. Runs once on boot (marks `notif_migrated_v2`).
    * Maps:
    *   weatherAdvisory  → notif_severeWeather, notif_tempExtreme, notif_precipitation
-   *   celestialNearby  → notif_neoApproach, notif_meteorShower, notif_eclipseEvent, notif_planetAlignment
+   *   celestialNearby  → notif_meteorShower, notif_eclipseEvent, notif_planetAlignment
    *   savedDayWindow   → notif_tripDay
    *
    * Legacy default is true for all — if the user never explicitly disabled
@@ -1700,10 +1688,10 @@
           }
         }
       }
-      // Migrate celestialNearby → neoApproach + meteorShower + eclipseEvent + planetAlignment
+      // Migrate celestialNearby → the surviving celestial types.
       if (prefs.celestialNearby !== undefined) {
         var c = prefs.celestialNearby !== false;
-        var cPrefs = { 'notif_neoApproach': c, 'notif_meteorShower': c, 'notif_eclipseEvent': c, 'notif_planetAlignment': c };
+        var cPrefs = { 'notif_meteorShower': c, 'notif_eclipseEvent': c, 'notif_planetAlignment': c };
         for (var ck in cPrefs) {
           if (typeof window.globalSetNotificationPref === 'function') {
             window.globalSetNotificationPref(ck, cPrefs[ck]);

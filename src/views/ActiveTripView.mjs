@@ -18347,7 +18347,7 @@ function globalMountActiveTripView(canvasEl, props) {
  * Why not reuse the legacy `globalExecuteMissionReady()` directly? That
  * function has UI side effects that the silent shell-mode flip should NOT
  * trigger: it fires `globalFireMissionCommitSequence()` confetti, opens a
- * deployment modal, sends a `NotificationCenter.tripReady()` toast, and
+ * deployment modal, sends a `NotificationCenter.departure()` toast, and
  * writes via `API.rpc('setMissionLockState')`. Mirroring only the pure
  * state-mutation lines here keeps the new shell path side-effect-free;
  * the modern shell remains the canonical active-trip owner.

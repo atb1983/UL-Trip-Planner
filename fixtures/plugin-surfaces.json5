@@ -159,9 +159,9 @@
     },
     // Core system notifications — always available, no toggle needed.
     // Safety insights advice moved to in-panel only; notification producers
-    // are not wired for tacticAdvice/crewMismatch.
+    // are not wired for tacticAdvice/crewMismatch. Trip-ready was retired
+    // (2026-11): it duplicated the deploy/departure moment.
     notifications: [
-      { type: 'tripReady',       label: 'Trip ready',              icon: '🎒', desc: 'When a trip is locked and deployed.', tier: 'pro', defaultOn: true, dedupMs: 86400000 },
       { type: 'missionComplete', label: 'Mission complete',        icon: '🏁', desc: 'When a trip is marked complete.',      tier: 'pro', defaultOn: true, dedupMs: 604800000 },
     ],
   },
@@ -508,7 +508,6 @@
     },
     // Celestial notifications — all OFF by default (fun/niche, not safety-critical).
     notifications: [
-      { type: 'neoApproach',      label: 'NEO approaches',          icon: '☄️', desc: 'Near-Earth objects passing within 10 lunar distances.',          tier: 'pro',  defaultOn: false, dedupMs: 86400000 },
       { type: 'meteorShower',     label: 'Meteor shower peaks',     icon: '🌠', desc: 'Peak meteor shower activity during your trip window.',           tier: 'pro',  defaultOn: false, dedupMs: 86400000 },
       { type: 'eclipseEvent',     label: 'Solar/lunar eclipses',    icon: '🌑', desc: 'Solar or lunar eclipses visible from your saved locations.',       tier: 'pro',  defaultOn: false, dedupMs: 604800000 },
       { type: 'planetAlignment',  label: 'Planetary alignments',    icon: '🪐', desc: 'Jupiter, Saturn, Mars at opposition or conjunction.',               tier: 'pro',  defaultOn: false, dedupMs: 86400000 },
@@ -1200,15 +1199,15 @@
         { id: 'status-badge-notifications', label: 'Notification alerts' },
       ],
     },
-    // Notifications plugin owns trip-day, departure/return, achievement, and
+    // Notifications plugin owns trip-day, departure, achievement, and
     // one-off event reminders, plus the on-trail water-approach alert (user
     // request 2026-09: the Water Radar fires a "refill ahead" notification
     // ONLY while this plugin is enabled — the plugin gate is the same
-    // privilege check every other notification type goes through).
+    // privilege check every other notification type goes through). Return
+    // was retired (2026-11): Mission complete already announces the ending.
     notifications: [
       { type: 'tripDay',           label: 'Trip-day reminders',     icon: '📅', desc: '24h reminder before any archived trip date.',      tier: 'pro', defaultOn: true, dedupMs: 0 },
       { type: 'departure',         label: 'Departure reminder',     icon: '🚀', desc: 'When your trip is deployed and leaving soon.',     tier: 'pro', defaultOn: true, dedupMs: 86400000 },
-      { type: 'return',            label: 'Return reminder',        icon: '🏠', desc: 'When your trip is marked complete.',              tier: 'pro', defaultOn: true, dedupMs: 86400000 },
       { type: 'eventReminder',     label: 'Event reminders',        icon: '⏰', desc: 'One-off reminders for scheduled events in your timeline.', tier: 'pro', defaultOn: true, dedupMs: 604800000 },
       { type: 'achievementUnlock', label: 'Achievement unlocked',   icon: '🏅', desc: 'When a new achievement badge is earned.',            tier: 'pro', defaultOn: true, dedupMs: 604800000 },
       { type: 'waterApproach',     label: 'Water supply ahead',     icon: '💧', desc: 'When the trip clock puts you within ~1.2 km of the next water supply on your route.', tier: 'pro', defaultOn: true, dedupMs: 21600000 },
