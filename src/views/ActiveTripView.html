@@ -8790,6 +8790,84 @@
      statement that the trip works without a signal. Same glyph/tone as the
      Active Trip panel's footer line, so the two surfaces read the same fact
      the same way. Hidden by atHydrateOfflineCard when the gate says no. */
+  /* Briefing ⇄ Timeline (user request 2026-11): one tablist on the panel's own
+     surface. The active tab reads the shell chroma, the inactive ones are
+     quiet text — the strip is chrome, not a second card. 44px floor under
+     coarse pointers because these are taps. */
+  .at-side-tabs {
+    display: flex;
+    gap: 4px;
+    margin: 0 0 10px;
+    padding: 3px;
+    border-radius: 10px;
+    background: rgba(15, 23, 42, 0.45);
+    border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.18));
+  }
+  .at-side-tab {
+    flex: 1 1 0;
+    min-height: 32px;
+    padding: 4px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--text-tertiary, #94a3b8);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    cursor: pointer;
+  }
+  .at-side-tab.is-active {
+    background: rgba(6, 182, 212, 0.16);
+    color: var(--text-primary, #e2e8f0);
+  }
+  .at-side-tab:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  .at-side-briefing-pane[hidden] { display: none; }
+  .at-side-timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .at-tl-row {
+    display: grid;
+    grid-template-columns: 78px 14px 1fr;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.12));
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .at-tl-row:last-child { border-bottom: 0; }
+  .at-tl-time {
+    color: var(--text-tertiary, #94a3b8);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .at-tl-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--shell-chroma, #06b6d4);
+    justify-self: center;
+  }
+  .at-tl-row[data-at-tl-kind="plannedStart"] .at-tl-dot,
+  .at-tl-row[data-at-tl-kind="plannedReturn"] .at-tl-dot {
+    background: transparent;
+    box-shadow: inset 0 0 0 2px var(--text-tertiary, #94a3b8);
+  }
+  .at-tl-text { color: var(--text-primary, #e2e8f0); }
+  .at-tl-empty {
+    margin: 4px 0;
+    color: var(--text-tertiary, #94a3b8);
+    font-size: 12px;
+  }
+  @media (max-width: 720px), (pointer: coarse) {
+    .at-side-tab { min-height: 44px; }
+  }
   .at-side-briefing-foot {
     padding: 8px 0 2px;
   }

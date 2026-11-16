@@ -14160,6 +14160,78 @@ tester.group('Group 34-B — collapsed (mini) widgets count + filter as visible'
 // summary mode". The map card answers this inside its own refresh pass, but
 // that pass only runs when the card is hydrated, so the step decides both in
 // ONE place and the offline card's own renderer cannot re-show its half.
+// ─── Trip timeline: the briefing panel's second view ────────────────────────
+// User request 2026-11: a tab that logs the main actions with timestamps. The
+// composer states a time only where one was recorded, so a bare flag never
+// becomes a dated row.
+tester.group('Trip timeline — the briefing tab logs what happened, with times', function () {
+  var sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  var w = sb.window;
+  var ct = String(w.AT_CANVAS_TEMPLATE || '');
+  tester.assert(ct.indexOf('data-at-briefing-tab="timeline"') !== -1,
+    'the briefing panel offers a Timeline tab');
+  tester.assert(ct.indexOf('role="tablist"') !== -1
+    && ct.indexOf('role="tablist"') < ct.indexOf('data-at-briefing-tab="timeline"'),
+    'inside a real tablist');
+  tester.assert(ct.indexOf('id="at-side-timeline-pane"') !== -1 && ct.indexOf('id="at-briefing-timeline"') !== -1,
+    'with its own tabpanel and log host');
+
+  var DRAFT = { createdAt: '2026-11-15T09:00:00.000Z', startDate: '2026-11-16T08:00', durationDays: 2 };
+  var CS = {
+    weatherConfirmedAt: Date.parse('2026-11-15T10:00:00.000Z'),
+    mealsConfirmedCount: 3,
+    mealsConfirmedAt: Date.parse('2026-11-15T10:30:00.000Z'),
+    packedConfirmedAt: Date.parse('2026-11-15T11:00:00.000Z'),
+    startedAt: Date.parse('2026-11-16T08:05:00.000Z')
+  };
+  var rows = w.atBuildTripTimelineRows(DRAFT, CS);
+  tester.assert(rows.length === 7,
+    'created + planned start/return + three confirmations + start (got ' + rows.length + ')');
+  tester.assert(rows[0].kind === 'created' && rows[rows.length - 1].kind === 'plannedReturn',
+    'rows come out in clock order (the planned return is the latest, being in the future)');
+  tester.assert(rows.every(function (r, i) { return i === 0 || rows[i - 1].at <= r.at; }),
+    'and the clock never goes backwards');
+  var noStamps = w.atBuildTripTimelineRows({}, { weatherConfirmed: true, packedComplete: true, mealsConfirmedCount: 2 });
+  tester.assert(noStamps.length === 0,
+    'confirmations without stamps are omitted, never dated with "now"');
+
+  var host = { innerHTML: '' };
+  var panel = { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? host : null; } };
+  tester.assert(w.atRenderBriefingTimeline(panel, DRAFT, CS) === true, 'the panel renders the log');
+  tester.assert(host.innerHTML.indexOf('Trip created') !== -1 && host.innerHTML.indexOf('Gear pack confirmed') !== -1,
+    'the rows name what happened');
+  tester.assert(host.innerHTML.indexOf('3 servings') !== -1,
+    'the meal row carries the plan size it confirmed');
+  tester.assert(/data-at-tl-kind="started"/.test(host.innerHTML), 'and the trip start is on the log');
+
+  // Tab switch: the briefing-only nodes stand down, the pane shows.
+  var nodes = {
+    '#at-canvas-inspector': { hidden: false },
+    '#at-side-briefing-content': { hidden: false },
+    '.at-side-briefing-foot': { hidden: false },
+    '#at-side-timeline-pane': { hidden: true },
+    '#at-briefing-timeline': host
+  };
+  function mkTab(name) {
+    return {
+      getAttribute: function () { return name; },
+      setAttribute: function () {},
+      classList: { toggle: function () {} }
+    };
+  }
+  var panel2 = {
+    querySelector: function (sel) { return nodes[sel] || null; },
+    querySelectorAll: function () { return [mkTab('briefing'), mkTab('timeline')]; }
+  };
+  tester.assert(w.atSetBriefingTab(panel2, 'timeline') === true, 'the tab switch is handled');
+  tester.assert(nodes['#at-canvas-inspector'].hidden === true && nodes['.at-side-briefing-foot'].hidden === true,
+    'briefing-only nodes stand down while the timeline is open');
+  tester.assert(nodes['#at-side-timeline-pane'].hidden === false, 'and the timeline pane shows');
+  w.atSetBriefingTab(panel2, 'briefing');
+  tester.assert(nodes['#at-canvas-inspector'].hidden === false && nodes['#at-side-timeline-pane'].hidden === true,
+    'switching back restores the briefing');
+});
+
 tester.group('Summary step hides the map + offline planning cards', () => {
   const src = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
   tester.assert(/function atSyncSummaryStepAsideCards\(canvas, step\)/.test(src),

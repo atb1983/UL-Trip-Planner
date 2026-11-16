@@ -2504,11 +2504,26 @@ var AT_CANVAS_TEMPLATE =
         '<div class="at-side-head">' +
           '<div class="at-side-title"><span class="emoji">📋</span> Briefing</div>' +
         '</div>' +
+        // Two views of the same trip (user request 2026-11): what to do next,
+        // and what has already happened. The tab strip is a real tablist; the
+        // panes are toggled by atSetBriefingTab, never by two copies of the
+        // briefing content.
+        '<div class="at-side-tabs" role="tablist" aria-label="Briefing views">' +
+          '<button type="button" class="at-side-tab is-active" id="at-side-tab-briefing" role="tab" aria-selected="true" aria-controls="at-side-briefing-pane" data-at-briefing-tab="briefing" data-i18n="at.timeline.tabBriefing">Briefing</button>' +
+          '<button type="button" class="at-side-tab" id="at-side-tab-timeline" role="tab" aria-selected="false" aria-controls="at-side-timeline-pane" data-at-briefing-tab="timeline" data-i18n="at.timeline.tab">Timeline</button>' +
+        '</div>' +
         // User request: the overview cards (Route/Sun/Conditions/Lunar/
         // Quick Risks) render first — the My Notes section sits BELOW the
         // Quick Risks card, not above the whole briefing.
         '<div id="at-canvas-inspector"></div>' +
         '<div class="at-side-briefing-copy" id="at-side-briefing-content"></div>' +
+        // Trip timeline (user request 2026-11): the trip's own log — when it
+        // was created, when each confirmation happened, when it started. It
+        // reads the stores that own those facts and states a time only where a
+        // time was recorded; a flag without a stamp is not shown.
+        '<div class="at-side-briefing-pane" id="at-side-timeline-pane" role="tabpanel" aria-labelledby="at-side-tab-timeline" hidden>' +
+          '<div class="at-side-timeline" id="at-briefing-timeline"></div>' +
+        '</div>' +
         // Offline verdict in the briefing FOOTER (user request 2026-11): the
         // full Offline & freshness card stands down on the Active Trip, and
         // this one line carries its answer — can this trip leave the signal
@@ -7802,6 +7817,113 @@ function atAllMovableSlots() {
    The Offline & freshness card is intentionally not shown in Active Trip —
    a simple "Ready offline" line is rendered in the Active Trip footer when
    offline support is enabled. */
+// ── Trip timeline (briefing panel's second tab) ────────────────────────────
+// ONE composer for the rows: it reads the draft's own stamps and the confirm
+// state's stamps and emits them in clock order. A fact with no recorded time
+// is omitted — the log never invents "at" from a boolean.
+function atBuildTripTimelineRows(draft, cs) {
+  var d = draft || {};
+  var s = cs || {};
+  var out = [];
+  function add(ms, kind, vars) {
+    var t = Number(ms);
+    if (!isFinite(t) || t <= 0) return;
+    out.push({ at: t, kind: kind, vars: vars || {} });
+  }
+  add(Date.parse(d.createdAt), 'created');
+  var startMs = Date.parse(d.startDate);
+  add(startMs, 'plannedStart');
+  if (isFinite(startMs) && startMs > 0) {
+    var days = Number(d.durationDays);
+    if (isFinite(days) && days >= 1) add(startMs + days * 86400000, 'plannedReturn');
+  }
+  add(s.weatherConfirmedAt, 'weather');
+  if (s.mealsConfirmedAt) add(s.mealsConfirmedAt, 'meals', { n: Number(s.mealsConfirmedCount) || 0 });
+  add(s.packedConfirmedAt, 'packed');
+  add(s.startedAt, 'started');
+  out.sort(function (a, b) { return a.at - b.at; });
+  return out;
+}
+
+function atTimelineWhen(ms) {
+  try {
+    var dt = new Date(ms);
+    if (isNaN(dt.getTime())) return '';
+    var mo = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var hh = String(dt.getHours()); if (hh.length < 2) hh = '0' + hh;
+    var mm = String(dt.getMinutes()); if (mm.length < 2) mm = '0' + mm;
+    return mo[dt.getMonth()] + ' ' + dt.getDate() + ' · ' + hh + ':' + mm;
+  } catch (_) { return ''; }
+}
+
+// One key/fallback per row kind, so the composer stays language-free and the
+// rows translate through the flat catalog like every other string here.
+var AT_TIMELINE_COPY = {
+  created: ['at.timeline.created', 'Trip created'],
+  plannedStart: ['at.timeline.plannedStart', 'Planned start'],
+  plannedReturn: ['at.timeline.plannedReturn', 'Planned return'],
+  weather: ['at.timeline.weather', 'Warnings acknowledged'],
+  meals: ['at.timeline.meals', 'Meals confirmed · {n} servings'],
+  packed: ['at.timeline.packed', 'Gear pack confirmed'],
+  started: ['at.timeline.started', 'Trip started']
+};
+
+function atRenderBriefingTimeline(panel, draftIn, csIn) {
+  try {
+    var host = (panel && typeof panel.querySelector === 'function')
+      ? panel.querySelector('#at-briefing-timeline') : null;
+    if (!host && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+      host = document.getElementById('at-briefing-timeline');
+    }
+    if (!host) return false;
+    var rows = atBuildTripTimelineRows(
+      draftIn || atReadRawTripDraft() || {},
+      csIn || atLoadConfirmState() || {});
+    var html = '';
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      var copy = AT_TIMELINE_COPY[row.kind];
+      if (!copy) continue;
+      var when = atTimelineWhen(row.at);
+      if (!when) continue;
+      html += '<div class="at-tl-row" data-at-tl-kind="' + row.kind + '">' +
+        '<span class="at-tl-time">' + escapeHtml(when) + '</span>' +
+        '<span class="at-tl-dot" aria-hidden="true"></span>' +
+        '<span class="at-tl-text">' + escapeHtml(_atT(copy[0], copy[1], row.vars)) + '</span>' +
+      '</div>';
+    }
+    host.innerHTML = html
+      || ('<p class="at-tl-empty">' + escapeHtml(_atT('at.timeline.empty', 'Nothing logged yet — this fills as you plan, confirm and start.')) + '</p>');
+    return true;
+  } catch (_) { return false; }
+}
+
+// Briefing ⇄ Timeline. The panes are siblings in the panel, so the toggle is
+// one list of nodes plus the tab's own ARIA state; the rail/offline footer
+// belongs to the Briefing view and goes with it.
+function atSetBriefingTab(panel, tab) {
+  try {
+    if (!panel || typeof panel.querySelector !== 'function') return false;
+    var timeline = tab === 'timeline';
+    var tabs = (typeof panel.querySelectorAll === 'function') ? panel.querySelectorAll('[data-at-briefing-tab]') : [];
+    for (var i = 0; i < tabs.length; i++) {
+      var btn = tabs[i];
+      var on = btn && btn.getAttribute && btn.getAttribute('data-at-briefing-tab') === tab;
+      if (btn && btn.setAttribute) btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      if (btn && btn.classList && typeof btn.classList.toggle === 'function') btn.classList.toggle('is-active', !!on);
+    }
+    var briefNodes = ['#at-canvas-inspector', '#at-side-briefing-content', '.at-side-briefing-foot'];
+    for (var b = 0; b < briefNodes.length; b++) {
+      var node = panel.querySelector(briefNodes[b]);
+      if (node) node.hidden = timeline;
+    }
+    var pane = panel.querySelector('#at-side-timeline-pane');
+    if (pane) pane.hidden = !timeline;
+    if (timeline) atRenderBriefingTimeline(panel);
+    return true;
+  } catch (_) { return false; }
+}
+
 function atSyncSummaryStepAsideCards(canvas, step) {
   if (!canvas || typeof canvas.querySelector !== 'function') return;
   var summary = atResolveActiveStep(step) === 'summary';
@@ -16733,6 +16855,28 @@ function atSyncOfflineReadyVerdict(canvas) {
     } catch (_) { allowed = true; }
     node.hidden = !allowed;
   } catch (_) { /* the verdict is decoration next to the trip itself */ }
+}
+
+// Tab switching is delegated at the document, like the other panel controls in
+// this view: the briefing panel is rebuilt on a step switch, and a listener
+// bound to a node would leave the new panel's tabs dead.
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function'
+    && !document.__atBriefingTabsWired) {
+  document.__atBriefingTabsWired = true;
+  document.addEventListener('click', function (ev) {
+    var target = ev && ev.target;
+    var btn = (target && target.closest) ? target.closest('[data-at-briefing-tab]') : null;
+    if (!btn) return;
+    var panel = (btn.closest && btn.closest('.at-side-briefing')) || null;
+    if (!panel) return;
+    if (typeof ev.preventDefault === 'function') ev.preventDefault();
+    atSetBriefingTab(panel, btn.getAttribute('data-at-briefing-tab') === 'timeline' ? 'timeline' : 'briefing');
+  });
+}
+if (typeof window !== 'undefined') {
+  window.atRenderBriefingTimeline = atRenderBriefingTimeline;
+  window.atSetBriefingTab = atSetBriefingTab;
+  window.atBuildTripTimelineRows = atBuildTripTimelineRows;
 }
 
 function atRefreshTripMapPreview(canvas) {
