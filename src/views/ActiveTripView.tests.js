@@ -14484,6 +14484,50 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     tester.assert(clearHost.innerHTML.indexOf('Not needed') === -1,
       'a review the trip still owes is never labelled not-needed');
   }
+
+  // A WEATHER CHECK MUST EARN ITS TICK (user report 2026-11): a clear sky is
+  // "not needed", warnings leave it PENDING, and the deploy path's stamp-less
+  // `weatherConfirmed` auto-set is not evidence that anyone reviewed anything.
+  // The composer calls these as BARE names inside the VM, so the stubs belong
+  // on the sandbox context (`sb`), not on `window` — a window-only copy is a
+  // second property the module never reads.
+  var prevAdvisories = sb.atDeriveAdvisories;
+  var prevWarningCounts = sb.atWeatherWarningCounts;
+  var prevHazardsAck = sb.atHazardsNeedAcknowledgement;
+  try {
+    sb.atDeriveAdvisories = function () { return [{ severity: 'med', title: 'Heavy rain', sub: 'up to 90%' }]; };
+    sb.atWeatherWarningCounts = function () { return { high: 0, med: 1, outsideTrip: 0 }; };
+    sb.atHazardsNeedAcknowledgement = function () { return false; };
+    var autoOnly = w.atBuildTripChecks({
+      weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy'
+    }).filter(function (c) { return c.kind === 'weather'; })[0];
+    tester.assert(!!autoOnly && autoOnly.done === false && autoOnly.na !== true,
+      'warnings + only the auto-set flag → the weather check stays PENDING (got ' +
+        JSON.stringify(autoOnly) + ')');
+    tester.assert(!!autoOnly && autoOnly.key === 'at.timeline.checkWeatherReview',
+      'and it asks for the review rather than saying Weather reviewed');
+
+    var reviewed = w.atBuildTripChecks({
+      weatherConfirmed: true, weatherConfirmedAt: Date.now(), packedComplete: true, tripState: 'pre-deploy'
+    }).filter(function (c) { return c.kind === 'weather'; })[0];
+    tester.assert(!!reviewed && reviewed.done === true,
+      'an explicit review stamp still completes the check');
+
+    sb.atDeriveAdvisories = function () { return []; };
+    sb.atWeatherWarningCounts = function () { return { high: 0, med: 0, outsideTrip: 0 }; };
+    var clearCheck = w.atBuildTripChecks({
+      weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy'
+    }).filter(function (c) { return c.kind === 'weather'; })[0];
+    tester.assert(!!clearCheck && clearCheck.na === true && clearCheck.done === true,
+      'a clear forecast with no review is satisfied-without-a-stamp (na + done)');
+    tester.assert(!!clearCheck && clearCheck.key === 'at.timeline.checkWeatherNotNeeded'
+      && clearCheck.at == null,
+      'and it reads not-needed with no review time, never Weather reviewed');
+  } finally {
+    sb.atDeriveAdvisories = prevAdvisories;
+    sb.atWeatherWarningCounts = prevWarningCounts;
+    sb.atHazardsNeedAcknowledgement = prevHazardsAck;
+  }
   var clearOwed = clearChecks.filter(function (c) { return c.applicable !== false && !c.na; }).length;
   tester.assert(clearHost.innerHTML.indexOf('of ' + clearOwed + ' done') !== -1,
     'the head counts only the checks the trip still owes');

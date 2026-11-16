@@ -4789,6 +4789,11 @@ function atDeriveTripState() {
     // reset the confirm state machine and clear stale completed flags.
     tdTripConfirmState.tripState = 'pre-deploy';
     tdTripConfirmState.weatherConfirmed = false;
+    // A new trip has not been briefed. The STAMPS are dropped with the flag:
+    // leaving them behind let the next trip's checklist print the previous
+    // trip's review time over a forecast nobody had read (user report 2026-11).
+    delete tdTripConfirmState.weatherConfirmedAt;
+    delete tdTripConfirmState.weatherAckSig;
     tdTripConfirmState.packedComplete = false;
     // A fresh trip confirms nothing about its plan either (the field holds the
     // plan SIZE that was confirmed). Deleted rather than zeroed: `0` would read
@@ -8003,9 +8008,12 @@ function atBuildTripTimelineRows(draft, cs, nowIn) {
 // is asked of the predicate that already owns it — the SAME ones the deploy CTA
 // and the hazard review read — and this composer only decides which rows the
 // briefing shows:
-//   • weather  → atWeatherStepSatisfied / atHazardsNeedAcknowledgement. A clear
-//     forecast needs no review: the check is SATISFIED WITHOUT A STAMP (na),
-//     which is why it must not sit there "Pending" (user report 2026-11).
+//   • weather  → the review STAMP (`weatherConfirmedAt`) plus the advisory
+//     counts. Only an explicit acknowledgment completes it; warnings leave it
+//     pending until reviewed, and a clear sky is "not needed" (na) without
+//     pretending the user read anything. The deploy-gate predicate
+//     (atWeatherStepSatisfied) is deliberately NOT used as `done`: it is true
+//     for a clear sky and for the deploy path's stamp-less auto-set.
 //   • meals    → the hydrationNutrition plugin owns the plan; no plugin, no
 //     check, unless it was already confirmed (a completed trip keeps its log).
 //   • gear     → the gearManager plugin owns the pack; a trip with no real pack
@@ -8017,21 +8025,47 @@ function atBuildTripChecks(cs) {
   var checks = [];
   var hazardsDue = false;
   try { hazardsDue = atHazardsNeedAcknowledgement(s); } catch (_) { hazardsDue = false; }
+  // A WEATHER CHECK IS A USER ACKNOWLEDGMENT, NOT A DEDUCTION (user report
+  // 2026-11: "but I haven't reviewed the weather yet" over a green, stamped
+  // "Weather reviewed" row). `atWeatherStepSatisfied` answers the DEPLOY gate —
+  // it also returns true for a clear sky nobody had to read. Reusing it as
+  // `done` let a trip with warnings or no forecast read as reviewed, because
+  // the deploy path auto-sets `weatherConfirmed` without a stamp.
+  //
+  // So the checklist asks two separate questions:
+  //   • was anything ACTUALLY reviewed? → the explicit `weatherConfirmedAt`
+  //     stamp, which only the two confirm actions write. `weatherConfirmed`
+  //     alone is not evidence: globalDeployMission sets it on a clear start.
+  //   • are warnings owed? → `hazardsDue` (RED) or any HIGH/MED advisory.
+  // Warnings therefore leave the row PENDING and amber until reviewed, and a
+  // clear sky is "not needed" rather than a fake completed check.
+  var wxWarnings = 0;
+  try {
+    var wxc = atWeatherWarningCounts();
+    wxWarnings = (Number(wxc && wxc.high) || 0) + (Number(wxc && wxc.med) || 0);
+  } catch (_) { wxWarnings = 0; }
   var wxSatisfied = false;
   try { wxSatisfied = atWeatherStepSatisfied(s); } catch (_) { wxSatisfied = false; }
-  var wxAck = !!s.weatherConfirmed && !hazardsDue;
+  // A review is a PRESS, not a flag: globalDeployMission sets
+  // `weatherConfirmed` on a clear-sky start without anyone reading a forecast,
+  // and an older trip's stamp can outlive its flag. Both halves are required
+  // before a row may say "Weather reviewed".
+  var wxReviewed = !!(s && s.weatherConfirmed && s.weatherConfirmedAt);
+  var wxNeedsReview = hazardsDue || (wxWarnings > 0 && !wxReviewed);
+  var wxDone = wxNeedsReview ? false : wxSatisfied;
+  var wxClear = wxDone && !wxReviewed;
   checks.push({
     kind: 'weather',
     applicable: true,
-    done: wxSatisfied,
-    na: wxSatisfied && !wxAck,
-    at: s.weatherConfirmedAt,
-    key: hazardsDue
+    done: wxDone,
+    na: wxClear,
+    at: wxReviewed ? s.weatherConfirmedAt : null,
+    key: wxNeedsReview
       ? 'at.timeline.checkWeatherReview'
-      : (wxSatisfied && !wxAck ? 'at.timeline.checkWeatherNotNeeded' : 'at.timeline.checkWeather'),
-    fb: hazardsDue
+      : (wxClear ? 'at.timeline.checkWeatherNotNeeded' : 'at.timeline.checkWeather'),
+    fb: wxNeedsReview
       ? 'Weather warnings to review'
-      : (wxSatisfied && !wxAck ? 'Weather review not needed — conditions clear' : 'Weather reviewed')
+      : (wxClear ? 'Weather review not needed — conditions clear' : 'Weather reviewed')
   });
   var mealsN = Number(s.mealsConfirmedCount) || 0;
   // PENDING states the count it is still waiting on, the same way the gear row
