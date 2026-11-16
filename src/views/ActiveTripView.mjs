@@ -17473,13 +17473,33 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
         host = document.getElementById('at-briefing-timeline');
       }
       if (!host || host.isConnected === false) return;
+      // The HOST is the mount point; the panel is only a convenience handle.
+      // Requiring a `.at-side-briefing` ancestor meant a host mounted through
+      // any other container re-rendered NOTHING, silently — which is how a
+      // confirmed gear pack could go on reading "Pending · 0 of 15 packed" in
+      // the checklist (user report 2026-11). The renderer resolves the host by
+      // id when it is given no panel, so a null panel is a supported call.
       var panel = (host.closest && typeof host.closest === 'function')
         ? host.closest('.at-side-briefing') : null;
-      if (panel) atRenderBriefingTimeline(panel);
+      if (!panel) {
+        // No panel wraps this host (a harness, or a future placement): render
+        // the node we were handed rather than guessing one from the document.
+        panel = {
+          querySelector: function (sel) {
+            return sel === '#at-briefing-timeline' ? host : null;
+          }
+        };
+      }
+      atRenderBriefingTimeline(panel);
     } catch (_) { /* a refresh must never break the event it answers */ }
   };
   window.addEventListener('at:confirm-state-changed', window.__atRefreshTimelineChecks);
   window.addEventListener('storage', window.__atRefreshTimelineChecks);
+  // A pack write (Pack All, a row tick, an Edit Pack confirm) announces on
+  // `td:gear-closet-changed`; the checklist's gear row states that same pack,
+  // so it re-reads on that signal too rather than waiting for a confirm-state
+  // event that a checklist-only change never sends.
+  window.addEventListener('td:gear-closet-changed', window.__atRefreshTimelineChecks);
 }
 if (typeof window !== 'undefined') {
   window.atRenderBriefingTimeline = atRenderBriefingTimeline;
