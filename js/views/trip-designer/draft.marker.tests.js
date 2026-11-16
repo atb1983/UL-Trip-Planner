@@ -280,6 +280,43 @@ async function run() {
     assert.equal(sb.__state.origin, 'Madrid', 'the boolean form still hydrates the stored draft');
   });
 
+  await check('discarding a scratch draft clears the trip-scoped state too', () => {
+    // A CREATE clears the canonical set (wiring.mjs); a DISCARD must clear the
+    // same set, or the abandoned attempt's pack ticks and on-trail records are
+    // inherited by the next trip (user request 2026-11).
+    const { sb, storage } = build(SCRATCH, {
+      td_gear_checklist: JSON.stringify({ Pack: true }),
+      td_wp_checkins: JSON.stringify([{ routeKey: 'default', wpId: 'wp-1', timestamp: 1 }]),
+      td_active_trip_confirm_state: JSON.stringify({ packedComplete: true, tripState: 'pre-deploy' }),
+      td_pitch_guide_shown: '1'
+    });
+    assert.equal(sb.tdDiscardUncreatedDraft(), true, 'the scratch draft is discarded');
+    for (const k of ['td_gear_checklist', 'td_wp_checkins',
+      'td_active_trip_confirm_state', 'td_pitch_guide_shown']) {
+      assert.equal(storage.getItem(k), null, k + ' cleared with the discarded draft');
+    }
+  });
+
+  await check('refusing a created trip leaves its trip state alone', () => {
+    const { sb, storage } = build(CREATED, {
+      td_gear_checklist: JSON.stringify({ Pack: true })
+    });
+    assert.equal(sb.tdDiscardUncreatedDraft(), false, 'a created trip is not a discard');
+    assert.equal(storage.getItem('td_gear_checklist'), JSON.stringify({ Pack: true }),
+      'its pack state survives the refusal');
+  });
+
+  await check('leaving a finished draft behind clears the trip-scoped state too', () => {
+    const { sb, storage } = build(CREATED, {
+      is_mission_completed: 'true',
+      td_gear_checklist: JSON.stringify({ Pack: true }),
+      td_wp_checkins: JSON.stringify([{ routeKey: 'default', wpId: 'wp-1', timestamp: 1 }])
+    });
+    assert.equal(sb.tdDiscardFinishedTripDraft(), true, 'the finished plan is dropped');
+    assert.equal(storage.getItem('td_gear_checklist'), null, 'pack state goes with it');
+    assert.equal(storage.getItem('td_wp_checkins'), null, 'on-trail records go with it');
+  });
+
   await check('leaving the designer discards an un-created draft', () => {
     const { sb, storage } = build(SCRATCH);
     assert.equal(sb.tdDiscardUncreatedDraft(), true, 'something was discarded');
