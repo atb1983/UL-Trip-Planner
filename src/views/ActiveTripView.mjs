@@ -8048,10 +8048,25 @@ function atBuildTripChecks(cs) {
   try { gearOn = atIsPluginEnabled('gearManager'); } catch (_) { gearOn = false; }
   try { hasPack = atHasRealGearPack(); } catch (_) { hasPack = false; }
   if (gearOn || s.packedComplete) {
+    // PENDING states the count. The row is the briefing's only answer to "how
+    // much is left", and the gear card's confirm button already says "x/y" for
+    // the same pack — one pack, one number (user request 2026-11). A confirmed
+    // pack keeps the plain done label: the count there would restate a finished
+    // fact, and the done row is struck through. `total === 0` (no checklist yet)
+    // keeps the old label, because "0 of 0 packed" says nothing.
+    var packProgress = null;
+    try { packProgress = atGearChecklistProgress(); } catch (_) { packProgress = null; }
+    var packedN = Math.max(0, Number(packProgress && packProgress.packed) || 0);
+    var packTotal = Math.max(0, Number(packProgress && packProgress.total) || 0);
+    var withCount = !s.packedComplete && packTotal > 0;
     checks.push({
       kind: 'packed', applicable: gearOn && (hasPack || !!s.packedComplete),
       done: !!s.packedComplete, at: s.packedConfirmedAt,
-      key: 'at.timeline.checkPacked', fb: 'Gear pack confirmed'
+      key: withCount ? 'at.timeline.checkPackedCount' : 'at.timeline.checkPacked',
+      fb: withCount
+        ? 'Gear pack confirmed \u00b7 {packed} of {total} packed'
+        : 'Gear pack confirmed',
+      vars: withCount ? { packed: packedN, total: packTotal } : null
     });
   }
   return checks;
