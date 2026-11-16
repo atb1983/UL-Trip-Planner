@@ -156,7 +156,7 @@ function _t(key, fallback, vars) {
   try {
     if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
       var v = window.globalT(key);
-      if (v) s = v;
+      if (v && v !== key) s = v;
     }
   } catch (_) { /* dictionary not installed yet — the shipped text stands */ }
   if (vars) {
@@ -359,14 +359,14 @@ var CSS = ''
   + '.cc-check{flex:none;width:18px;height:18px;border-radius:5px;border:1.5px solid rgba(148,163,184,0.55);display:grid;place-items:center;font-size:11px;font-weight:900;color:transparent;transition:background 0.15s ease,border-color 0.15s ease}'
   + '.cc-row[aria-pressed="true"] .cc-check{background:var(--success,#10b981);border-color:var(--success,#10b981);color:#04150d}'
   + '.cc-tips{margin-top:10px;border:1px solid rgba(255,255,255,0.08);border-radius:10px;background:rgba(255,255,255,0.02);overflow:hidden}'
-  + '.cc-tips-sum{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 12px;min-height:44px;font:700 11.5px/1.3 Inter,system-ui,sans-serif;color:var(--text-secondary,#94a3b8)}'
-  + '.cc-tips-sum::-webkit-details-marker{display:none}'
-  + '.cc-tips-sum:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.04)}'
-  + '.cc-tips-sum:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px}'
+  + '.cc-tips-toggle{width:100%;margin:0;border:0;background:transparent;cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 12px;min-height:44px;font:700 11.5px/1.3 Inter,system-ui,sans-serif;color:var(--text-secondary,#94a3b8);text-align:left}'
+  + '.cc-tips-toggle:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.04)}'
+  + '.cc-tips-toggle:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px}'
   + '.cc-tips-ico{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:999px;border:1px solid rgba(52,211,153,0.45);color:var(--success,#10b981);font-size:11px;font-weight:800;flex:none}'
   + '.cc-tips-chev{margin-left:auto;color:var(--text-tertiary,#94a3b8);transition:transform 0.15s ease}'
-  + '.cc-tips[open] .cc-tips-chev{transform:rotate(180deg)}'
+  + '.cc-tips.is-open .cc-tips-chev{transform:rotate(180deg)}'
   + '.cc-tips-body{padding:0 12px 10px 12px;border-top:1px solid rgba(255,255,255,0.06)}'
+  + '.cc-tips-body[hidden]{display:none}'
   + '.cc-tip{margin:8px 0 0;font:500 11px/1.45 Inter,system-ui,sans-serif;color:var(--text-secondary,#94a3b8)}'
   + '.cc-tip strong{color:var(--text-primary,#f8fafc);font-weight:700}'
   + '.cc-foot{display:flex;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid rgba(255,255,255,0.06)}'
@@ -638,10 +638,14 @@ export function open(opts) {
         '</div>' +
         '<p class="cc-trip-line" id="cc-trip-line" hidden></p>' +
         '<div class="cc-list" role="group" aria-label="' + _esc(_t(_ctx.itemsAriaKey, _ctx.itemsAria)) + '"></div>' +
-        '<details class="cc-tips" data-cc-tips>' +
-          '<summary class="cc-tips-sum"><span class="cc-tips-ico" aria-hidden="true">?</span><span class="cc-tips-title"></span><span class="cc-tips-chev" aria-hidden="true">▾</span></summary>' +
-          '<div class="cc-tips-body"></div>' +
-        '</details>' +
+        '<div class="cc-tips" data-cc-tips>' +
+          '<button type="button" class="cc-tips-toggle" data-cc-tips-toggle aria-expanded="false" aria-controls="cc-tips-body">' +
+            '<span class="cc-tips-ico" aria-hidden="true">?</span>' +
+            '<span class="cc-tips-title"></span>' +
+            '<span class="cc-tips-chev" aria-hidden="true">▾</span>' +
+          '</button>' +
+          '<div class="cc-tips-body" id="cc-tips-body" hidden></div>' +
+        '</div>' +
       '</div>' +
       '<footer class="cc-foot">' +
         '<button type="button" class="cc-reset" data-cc-reset>\u21BA ' + _esc(_t('widget.pitch.resetDay', 'Reset day')) + '</button>' +
@@ -665,6 +669,7 @@ export function open(opts) {
     allDone: dlg.querySelector('[data-cc-alldone]'),
     reset: dlg.querySelector('[data-cc-reset]'),
     tips: dlg.querySelector('[data-cc-tips]'),
+    tipsToggle: dlg.querySelector('[data-cc-tips-toggle]'),
     tipsTitle: dlg.querySelector('.cc-tips-title'),
     tipsBody: dlg.querySelector('.cc-tips-body')
   };
@@ -675,6 +680,15 @@ export function open(opts) {
   dlg.addEventListener('click', function (ev) {
     var t = ev && ev.target;
     if (!t || typeof t.closest !== 'function') return;
+    if (t.closest('[data-cc-tips-toggle]')) {
+      if (_refs && _refs.tips && _refs.tipsToggle && _refs.tipsBody) {
+        var open = !_refs.tips.classList.contains('is-open');
+        _refs.tips.classList.toggle('is-open', open);
+        _refs.tipsToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        _refs.tipsBody.hidden = !open;
+      }
+      return;
+    }
     if (t.closest('[data-cc-close]') || t.closest('[data-cc-done]')) { _cleanup(); return; }
     var reset = t.closest('[data-cc-reset]');
     if (reset) {
