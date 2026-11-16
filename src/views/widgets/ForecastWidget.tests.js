@@ -2956,6 +2956,37 @@ async function runTests() {
           liveShape.days[0].cold.effectiveC, liveShape.days[0].hourly[0].slot.effectiveC]) + ')');
   });
 
+  await tester.group('collapsed mini-preview reads today from current, not just day slots', (t) => {
+    // User report 2026-11: the mini card showed "Now -- Today -- --" while the
+    // hero right below read 11° / 11°. A live payload can carry today's reading
+    // only in `current` — no actualHigh/Low and no hourly slots — so the mini
+    // must resolve the range/reading through the same helpers the hero uses.
+    const weather = {
+      current: { temp: 11, condition: 'Clear' },
+      days: [
+        { date: '2026-11-16', weekday: 'Sun', start: { condition: 'Clear' }, hourly: [] },
+        { date: '2026-11-17', weekday: 'Mon', actualHigh: 16, actualLow: 11, start: { condition: 'Clear' }, hourly: [] },
+      ],
+    };
+    const sb = buildSandbox({ keyAvailable: true, storage: { user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }) } });
+    vm.runInContext(stripEsm(source), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountForecastWidget(slot, { weather: weather });
+    t.assert(slot.querySelector('[data-bind="fc-mp-now"]').textContent === '11°',
+      'mini \"Now\" states the current reading (got '
+        + slot.querySelector('[data-bind="fc-mp-now"]').textContent + ')');
+    t.assert(slot.querySelector('[data-bind="fc-mp-high"]').textContent === '11°',
+      'mini high resolves today from current (got '
+        + slot.querySelector('[data-bind="fc-mp-high"]').textContent + ')');
+    t.assert(slot.querySelector('[data-bind="fc-mp-low"]').textContent === '11°',
+      'mini low resolves today from current (got '
+        + slot.querySelector('[data-bind="fc-mp-low"]').textContent + ')');
+    t.assert(slot.querySelector('[data-bind="fc-high-0"]').textContent === '11°',
+      'today card high uses the same range rule as the hero');
+    t.assert(slot.querySelector('[data-bind="fc-high-1"]').textContent === '16°',
+      'a future day keeps its own high (current is not folded into it)');
+  });
+
   return tester.report();
 }
 
