@@ -859,15 +859,25 @@ function _tdRunAreaDownload(canvasEl, btn) {
       var msg = (err && err.message) ? String(err.message) : '';
       var key = 'designer.where.cacheFailed';
       var fallback = 'Could not cache the map — try again';
+      var noLocation = false;
       if (/Offline maps unavailable/i.test(msg)) { key = 'designer.where.cacheUnavailable'; fallback = 'Offline maps are not available on this device'; }
-      else if (/Nothing to cache yet/i.test(msg)) { key = 'designer.offline.map.none'; fallback = 'Add a location to size the area'; }
+      else if (/Nothing to cache yet/i.test(msg)) { key = 'designer.offline.map.none'; fallback = 'Add a location to size the area'; noLocation = true; }
       else if (/Area too large/i.test(msg)) { key = 'designer.where.cacheTooLarge'; fallback = 'Area too large — zoom in or reduce distance'; }
       else if (/Offline support disabled/i.test(msg)) { key = 'designer.where.cacheUnavailable'; fallback = 'Offline maps are not available on this device'; }
       else if (typeof navigator !== 'undefined' && navigator && navigator.onLine === false) {
         key = 'designer.where.cacheFailedOffline';
         fallback = 'Could not cache the map — check your connection';
       }
-      try { if (typeof window !== 'undefined' && typeof window.tdSetOfflineCacheJobStatus === 'function') window.tdSetOfflineCacheJobStatus(canvasEl, 'error', tdResolveBadgeText(key, fallback)); } catch (_) {}
+      // "Nothing to cache yet" is a STATE the card's map row states itself, not
+      // a job result (user report 2026-11: an error line saying "Add a location
+      // to size the area" outlived the location the user then set). Do not
+      // record it as an error; the map row is the one place that says it.
+      try {
+        if (typeof window !== 'undefined' && typeof window.tdSetOfflineCacheJobStatus === 'function') {
+          if (noLocation) window.tdSetOfflineCacheJobStatus(canvasEl, 'idle', '');
+          else window.tdSetOfflineCacheJobStatus(canvasEl, 'error', tdResolveBadgeText(key, fallback), '');
+        }
+      } catch (_) {}
       toast(key, fallback);
       if (typeof tdRenderOfflineReadiness === 'function') {
         try { tdRenderOfflineReadiness(canvasEl, (canvasEl && canvasEl.__tdTripState) || null); } catch (_) {}

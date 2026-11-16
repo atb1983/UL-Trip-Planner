@@ -80,6 +80,31 @@ test('the card paints measured state instead of staying on its placeholder', asy
   assert.equal(card.hidden, false, 'offline support on → the card is shown');
 });
 
+test('a no-location job does not outlive the location it complained about', async () => {
+  // User report 2026-11: the card said "Add a location to size the area" over
+  // a trip whose Where section named ciudad real. A failed map job had recorded
+  // the missing-location state as an ERROR, and it stayed on screen after the
+  // location existed. The map row owns that state; the job line must let go.
+  const { card, canvas } = installBrowser();
+  await import('./offline.mjs');
+  globalThis.tdResolveForecastLocation = LOCATION;
+  globalThis.tdTripCacheBbox = () => ({ minLat: 40, maxLat: 41, minLon: -4, maxLon: -3 });
+  canvas._tdOfflineCacheJob = {
+    status: 'error',
+    message: 'Add a location to size the area',
+    code: 'no-location',
+    at: Date.now()
+  };
+
+  globalThis.tdRenderOfflineReadiness(canvas, TRIP_A);
+
+  assert.equal(canvas._tdOfflineCacheJob.status, 'idle',
+    'the stale no-location error is cleared once an area exists');
+  assert.equal(card.querySelector('[data-bind="td-off-job"]').hidden, true,
+    'the job line is hidden instead of contradicting the map row');
+  delete globalThis.tdTripCacheBbox;
+});
+
 test('a route-only trip measures from the route it already draws', async () => {
   const { canvas } = installBrowser();
   await import('./offline.mjs');
