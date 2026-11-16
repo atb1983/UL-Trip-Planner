@@ -64,6 +64,73 @@ import {
 
   'use strict';
 
+  // Stroke SVG icon set (tinted via currentColor). Used to replace emoji
+  // chrome so icons read crisply at small sizes and follow theme tint.
+  function _svg(paths, cls, vb) {
+    return '<svg class="wtf-svg' + (cls ? ' ' + cls : '') + '" viewBox="' + (vb || '0 0 24 24') + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + paths + '</svg>';
+  }
+  var WTF_ICONS = {
+    list: _svg('<path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/>'),
+    graph: _svg('<polyline points="4 18 9 11 13 14 20 6"/><polyline points="16 6 20 6 20 10"/>'),
+    hazard: _svg('<path d="M12 3.5 2.8 19.5a1 1 0 0 0 .87 1.5h16.66a1 1 0 0 0 .87-1.5L12 3.5z"/><path d="M12 9v5"/><path d="M12 17h.01"/>'),
+    depart: _svg('<path d="M14 4h6v6"/><path d="M10 14 20 4"/><path d="M20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5"/>'),
+    sun: _svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"/>'),
+    sunrise: _svg('<path d="M12 3v5"/><path d="m8 6 4-4 4 4"/><path d="M4 18h16"/><path d="M6.5 18a5.5 5.5 0 0 1 11 0"/>'),
+    sunset: _svg('<path d="M12 13V8"/><path d="m8 10 4 4 4-4"/><path d="M4 18h16"/><path d="M6.5 18a5.5 5.5 0 0 1 11 0"/>'),
+    rain: _svg('<path d="M7 15a4 4 0 0 1 .5-7.97A5.5 5.5 0 0 1 18 8.5a3.5 3.5 0 0 1-.5 6.97"/><path d="M8 19v2M12 17v4M16 19v2"/>'),
+    cold: _svg('<path d="M12 2v20"/><path d="m4.93 4.93 14.14 14.14"/><path d="M2 12h20"/><path d="m19.07 4.93-14.14 14.14"/><path d="m9 5 3 3 3-3"/><path d="m9 19 3-3 3 3"/>'),
+    hot: _svg('<path d="M14 14.76V5a2 2 0 1 0-4 0v9.76a4 4 0 1 0 4 0z"/>'),
+    wind: _svg('<path d="M3 8h10.5a2.5 2.5 0 1 0-2.5-2.5"/><path d="M3 12h14.5a2.5 2.5 0 1 1-2.5 2.5"/><path d="M3 16h8.5a2 2 0 1 1-2 2"/>'),
+    water: _svg('<path d="M12 3s6 6.2 6 10.5a6 6 0 0 1-12 0C6 9.2 12 3 12 3z"/>'),
+    clock: _svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+    calendar: _svg('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'),
+    camp: _svg('<path d="M3 20 12 4l9 16"/><path d="M7.5 20 12 12l4.5 8"/>'),
+    flag: _svg('<path d="M5 21V4"/><path d="M5 4h11l-2.5 3.5L16 11H5"/>'),
+    bell: _svg('<path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 7h18s-3 0-3-7"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>'),
+    bolt: _svg('<polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2"/>'),
+    moon: _svg('<path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/>'),
+    partly: _svg('<path d="M12 3v2"/><path d="m5.2 5.2 1.4 1.4"/><path d="M3 12h2"/><circle cx="11" cy="11" r="3.5"/><path d="M7 18a4 4 0 0 1 .5-7.97A5.5 5.5 0 0 1 18 11.5a3.5 3.5 0 0 1-.5 6.5H7z"/>'),
+    start: _svg('<path d="M7 4.5v15l11-7.5z" fill="currentColor" stroke="none"/>')
+  };
+  // Map event/semantic emoji (from buildEvents, phase labels, UI chrome) to
+  // stroke SVGs. Unknown emoji fall back to the original glyph.
+  var _ICO_MAP = {
+    '🚀': WTF_ICONS.depart,
+    '🥶': WTF_ICONS.cold,
+    '☀️': WTF_ICONS.sun,
+    '🌤️': WTF_ICONS.partly,
+    '🌅': WTF_ICONS.sunrise,
+    '🌇': WTF_ICONS.sunset,
+    '🌙': WTF_ICONS.moon,
+    '🏁': WTF_ICONS.flag,
+    '⛺': WTF_ICONS.camp,
+    '⚠️': WTF_ICONS.hazard,
+    '⚡': WTF_ICONS.bolt,
+    '📅': WTF_ICONS.calendar,
+    '🌧️': WTF_ICONS.rain,
+    '💧': WTF_ICONS.water,
+    '💨': WTF_ICONS.wind,
+    '🥵': WTF_ICONS.hot,
+    '🕒': WTF_ICONS.clock,
+    '🔔': WTF_ICONS.bell,
+    '📋': WTF_ICONS.list,
+    '📈': WTF_ICONS.graph
+  };
+  function _icoSvg(emoji, cls) {
+    var s = String(emoji || '').trim();
+    var base = _ICO_MAP[s] || _esc(s);
+    if (!cls) return base;
+    // inject extra class on the root svg when mapped
+    if (_ICO_MAP[s]) return base.replace('class="wtf-svg', 'class="wtf-svg ' + cls);
+    return '<span class="' + _esc(cls) + '">' + base + '</span>';
+  }
+  function _labelWithSvg(label) {
+    var s = String(label || '');
+    var m = s.match(/^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)\s*/u);
+    if (m && _ICO_MAP[m[1]]) return _icoSvg(m[1], 'wtf-inline-ico') + ' ' + _esc(s.slice(m[0].length));
+    return _esc(s);
+  }
+
   var WTF_CSS = ''
   // Fill the sheet body (rail-sheet-body is flex:1 with a definite height),
   // so the widget grows to the sheet-plugin-credit footer instead of
@@ -109,8 +176,17 @@ import {
     + '.wtf-filter-pill:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px;}'
     + '.wtf-filter-check{width:14px;height:14px;border-radius:4px;border:1.5px solid rgba(148,163,184,0.55);display:inline-flex;align-items:center;justify-content:center;flex:0 0 14px;color:transparent;font-size:10px;line-height:1;background:rgba(255,255,255,0.02);transition:all 0.15s ease;}'
     + '.wtf-filter-pill.on .wtf-filter-check{background:rgba(6,182,212,0.22);border-color:rgba(6,182,212,0.7);color:var(--accent,#06b6d4);}'
-    + '.wtf-filter-pill.on .wtf-filter-check::before{content:"✓";font-weight:900;}'
-    + '.wtf-filter-pill > span[aria-hidden="true"]{font-size:12px;line-height:1;}'
+    + '.wtf-filter-pill.on .wtf-filter-check::before{content:"";width:8px;height:8px;display:block;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 16 16\' fill=\'none\' stroke=\'black\' stroke-width=\'2.4\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'M3.5 8.5l3 3 6-7\'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 16 16\' fill=\'none\' stroke=\'black\' stroke-width=\'2.4\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'M3.5 8.5l3 3 6-7\'/%3E%3C/svg%3E") center/contain no-repeat;}'
+    + '.wtf-filter-pill > span[aria-hidden="true"]{font-size:12px;line-height:1;display:inline-flex;align-items:center;justify-content:center;color:currentColor;}'
+    + '.wtf-svg{width:1em;height:1em;display:block;flex-shrink:0;}'
+    + '.wtf-inline-ico{width:1.05em;height:1.05em;display:inline-block;vertical-align:-0.15em;}'
+    + '.wtf-view-toggle .wtf-svg,.wtf-filter-pill .wtf-svg,.wt-haz-chip .wtf-svg,.wtf-day-sep-ico .wtf-svg{width:14px;height:14px;}'
+    + '.wtf-ev-ico .wtf-svg{width:18px;height:18px;}'
+    + '.tl-hour-ico .wtf-svg{width:14px;height:14px;}'
+    + '.sh-ico .wtf-svg{width:14px;height:14px;}'
+    + '.wt-timeline-pin .wtf-svg{width:12px;height:12px;}'
+    + '.wtf-pop-act .wtf-svg{width:14px;height:14px;}'
+    + '.wtf-ev-ico svg{width:18px;height:18px;display:block;}'
     // ── Hazard chip (header) + banner ──
     + '.wt-haz-chip{display:none;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:10px;font-weight:800;font-family:var(--font-mono,monospace);letter-spacing:0.4px;text-transform:uppercase;cursor:pointer;border:1px solid transparent;background:transparent;width:auto;margin:0;box-sizing:border-box;flex-shrink:0;transition:filter 0.15s ease,opacity 0.15s ease,box-shadow 0.15s ease;}'
     + '.wt-haz-chip.show{display:inline-flex;}'
@@ -125,8 +201,9 @@ import {
     // text by the day's worst severity.
     + '.wtf-hazard-note{display:flex;align-items:center;gap:6px;margin:0;font-size:11px;font-weight:800;color:var(--text-secondary,#94a3b8);letter-spacing:0.1px;}'
     + '.wtf-hazard-note.red b{color:var(--critical,#ef4444);}'
-    + '.wtf-hazard-note .hi{font-size:13px;flex-shrink:0;line-height:1;filter:drop-shadow(0 0 6px rgba(245,158,11,0.35));}'
-    + '.wtf-hazard-note.red .hi{filter:drop-shadow(0 0 6px rgba(239,68,68,0.4));}'
+    + '.wtf-hazard-note .hi{font-size:13px;flex-shrink:0;line-height:1;display:inline-flex;color:var(--warning,#f59e0b);filter:drop-shadow(0 0 6px rgba(245,158,11,0.35));}'
+    + '.wtf-hazard-note .hi .wtf-svg{width:14px;height:14px;}'
+    + '.wtf-hazard-note.red .hi{color:var(--critical,#ef4444);filter:drop-shadow(0 0 6px rgba(239,68,68,0.4));}'
     + '.wtf-hazard-note b{color:var(--warning,#f59e0b);}'
     // Canonical hazard action cards (user request): the banner hazard list is
     // the SHARED fcf-haz-card markup (same cards as the forecast surfaces),
@@ -152,7 +229,7 @@ import {
     // not just a hairline.
     + '.wtf-day-sep{display:flex;align-items:center;gap:10px;margin:16px 0 8px;padding:7px 12px;background:rgba(255,255,255,0.045);border:1px solid var(--border-strong,rgba(255,255,255,0.13));border-radius:var(--radius-sm,8px);scroll-margin-top:8px;}'
     + '.wtf-day-sep:first-child{margin-top:0;}'
-    + '.wtf-day-sep-ico{font-size:15px;line-height:1;}'
+    + '.wtf-day-sep-ico{font-size:15px;line-height:1;display:inline-flex;align-items:center;color:var(--accent,#06b6d4);}'
     + '.wtf-day-sep-lbl{font-size:12px;font-weight:800;font-family:var(--font-mono,monospace);letter-spacing:0.3px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);}'
     + '.wtf-day-sep-lbl b{color:var(--text-primary,#f8fafc);}'
     + '.wtf-phase-label{display:flex;align-items:center;gap:8px;margin:7px 2px 3px;font-size:10px;font-weight:800;letter-spacing:0.9px;text-transform:uppercase;color:var(--text-tertiary,#64748b);}'
@@ -197,7 +274,11 @@ import {
     + '.wtf-ev-dot.warn-red{background:var(--critical,#ef4444);box-shadow:0 0 10px rgba(239,68,68,0.8);animation:wtf-warn-pulse 2.4s ease-in-out infinite;}'
     + '@keyframes wtf-warn-pulse{0%,100%{box-shadow:0 0 6px rgba(239,68,68,0.5);}50%{box-shadow:0 0 13px rgba(239,68,68,0.95);}}'
     + '.wtf-ev-main{min-width:0;display:flex;align-items:center;gap:8px;}'
-    + '.wtf-ev-ico{font-size:17px;line-height:1;flex-shrink:0;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.4));}'
+    + '.wtf-ev-ico{font-size:17px;line-height:1;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;color:var(--text-secondary,#94a3b8);filter:drop-shadow(0 2px 4px rgba(0,0,0,0.35));}'
+    + '.wtf-event-row.pin-depart .wtf-ev-ico,.wtf-event-row.pin-return .wtf-ev-ico{color:var(--success,#10b981);}'
+    + '.wtf-event-row.pin-camp .wtf-ev-ico{color:var(--purple,#a855f7);}'
+    + '.wtf-event-row.warn-row .wtf-ev-ico{color:var(--warning,#f59e0b);}'
+    + '.wtf-event-row.warn-row-red .wtf-ev-ico{color:var(--critical,#ef4444);}'
     + '.wtf-ev-text{min-width:0;}'
     + '.wtf-ev-title{font-size:13px;font-weight:600;color:var(--text-primary,#f8fafc);line-height:1.3;}'
     + '.wtf-ev-sub{font-size:11px;color:var(--text-tertiary,#64748b);margin-top:1px;line-height:1.35;}'
@@ -217,6 +298,7 @@ import {
     + '.wtf-ev-val .v-cap.warn-cap{color:var(--warning,#f59e0b);}'
     + '.wtf-ev-val.empty{color:var(--text-tertiary,#64748b);opacity:0.6;font-weight:500;}'
     + '.wtf-ev-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-family:var(--font-mono,monospace);font-size:10px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;white-space:nowrap;}'
+    + '.wtf-ev-pill .wtf-svg{width:12px;height:12px;}'
     + '.wtf-ev-pill.start{color:var(--success,#10b981);background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.35);}'
     + '.wtf-ev-pill.camp{color:var(--purple,#a855f7);background:rgba(168,85,247,0.12);border:1px solid rgba(168,85,247,0.35);}'
     + '.wtf-ev-pill.return{color:var(--success,#10b981);background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.35);}'
@@ -244,7 +326,7 @@ import {
     + '.tl-xlabel{position:absolute;transform:translateX(-50%);font-size:10px;font-family:var(--font-mono,monospace);font-weight:700;color:var(--text-secondary,#94a3b8);}'
     + '.wt-trek-window-band{position:absolute;top:0;bottom:0;z-index:2;background:linear-gradient(180deg,rgba(16,185,129,0.13) 0%,rgba(6,182,212,0.04) 100%);border-left:2px dashed rgba(16,185,129,0.35);border-right:2px dashed rgba(168,85,247,0.35);pointer-events:none;transition:left 0.3s ease,width 0.3s ease;}'
     + '.wt-trek-band-label{position:absolute;top:8px;left:50%;transform:translateX(-50%);font-size:9.5px;font-weight:800;font-family:var(--font-mono,monospace);letter-spacing:0.6px;text-transform:uppercase;color:var(--success,#10b981);background:rgba(4,14,10,0.82);padding:3px 10px;border-radius:99px;border:1px solid rgba(16,185,129,0.35);white-space:nowrap;z-index:3;}'
-    + '.wt-timeline-pin{position:absolute;top:6px;transform:translateX(-50%);font-size:10.5px;font-weight:800;font-family:var(--font-mono,monospace);padding:3px 10px;border-radius:99px;z-index:4;display:flex;align-items:center;gap:5px;box-shadow:0 4px 14px rgba(0,0,0,0.6);white-space:nowrap;transition:left 0.3s ease;}'
+    + '.wt-timeline-pin{position:absolute;top:6px;transform:translateX(-50%);font-size:10.5px;font-weight:800;font-family:var(--font-mono,monospace);padding:3px 10px;border-radius:99px;z-index:4;display:inline-flex;align-items:center;gap:5px;box-shadow:0 4px 14px rgba(0,0,0,0.6);white-space:nowrap;transition:left 0.3s ease;}'
     + '.wt-timeline-pin.depart{background:var(--success,#10b981);color:#04160f;}'
     + '.wt-timeline-pin.camp{background:var(--purple,#a855f7);color:#fff;}'
     + '.wt-timeline-pin.return{background:var(--success,#10b981);color:#04160f;}'
@@ -269,7 +351,7 @@ import {
     + '.wt-scrub-hud{margin-top:8px;padding:6px 12px;border-radius:var(--radius-sm,8px);background:rgba(20,28,44,0.9);border:1px solid var(--border-strong,rgba(255,255,255,0.13));display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;min-width:0;font-family:var(--font-mono,monospace);}'
     + '.wt-scrub-hud .sh{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;font-size:11px;color:var(--text-secondary,#94a3b8);}'
     + '.wt-scrub-hud .sh strong{font-size:13px;font-weight:700;color:var(--text-primary,#f8fafc);}'
-    + '.wt-scrub-hud .sh-ico{font-size:14px;line-height:1;}'
+    + '.wt-scrub-hud .sh-ico{font-size:14px;line-height:1;display:inline-flex;align-items:center;color:var(--text-secondary,#94a3b8);}'
     + '.wt-scrub-hud .sh-status{flex-basis:100%;margin:2px 0 0;padding-top:4px;border-top:1px solid rgba(255,255,255,0.07);display:flex;align-items:center;justify-content:flex-end;gap:10px;}'
     + '.wt-scrub-hud .sh-status .sh-time-strong{font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);font-family:var(--font-mono,monospace);}'
     + '.card-badge{font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;padding:3px 10px;border-radius:99px;white-space:nowrap;}'
@@ -286,10 +368,10 @@ import {
 
   function _renderFilterPills() {
     var defs = [
-      { id: 'hazard', ico: '⚠️', label: _t('weatherTimeline.filter.hazards', 'Hazards') },
-      { id: 'suggestion', ico: '🚀', label: _t('weatherTimeline.filter.suggestions', 'Start/Return') },
-      { id: 'sun', ico: '🌅', label: _t('weatherTimeline.filter.sun', 'Sun') },
-      { id: 'weather', ico: '🌧️', label: _t('weatherTimeline.filter.weather', 'Weather') }
+      { id: 'hazard', ico: WTF_ICONS.hazard, label: _t('weatherTimeline.filter.hazards', 'Hazards') },
+      { id: 'suggestion', ico: WTF_ICONS.depart, label: _t('weatherTimeline.filter.suggestions', 'Start/Return') },
+      { id: 'sun', ico: WTF_ICONS.sunrise, label: _t('weatherTimeline.filter.sun', 'Sun') },
+      { id: 'weather', ico: WTF_ICONS.rain, label: _t('weatherTimeline.filter.weather', 'Weather') }
     ];
     var aria = _esc(_t('weatherTimeline.filter.aria', 'Show or hide timeline rows'));
     var pills = '';
@@ -323,8 +405,8 @@ import {
     // title is kept as a visually-hidden span so the widget region keeps its
     // aria-labelledby accessible name.
     var toggleHtml = '<span class="wtf-view-toggle" role="tablist" aria-label="' + _esc(_t('weatherTimeline.view.aria', 'View')) + '">'
-      + '<button type="button" data-wtf-view="list" class="' + (currentView === 'list' ? 'active' : '') + '" role="tab" aria-selected="' + (currentView === 'list' ? 'true' : 'false') + '">📋 ' + _esc(_t('weatherTimeline.view.timeline', 'Timeline')) + '</button>'
-      + '<button type="button" data-wtf-view="timeline" class="' + (currentView === 'timeline' ? 'active' : '') + '" role="tab" aria-selected="' + (currentView === 'timeline' ? 'true' : 'false') + '">📈 ' + _esc(_t('weatherTimeline.view.graph', 'Graph')) + '</button>'
+      + '<button type="button" data-wtf-view="list" class="' + (currentView === 'list' ? 'active' : '') + '" role="tab" aria-selected="' + (currentView === 'list' ? 'true' : 'false') + '">' + WTF_ICONS.list + ' ' + _esc(_t('weatherTimeline.view.timeline', 'Timeline')) + '</button>'
+      + '<button type="button" data-wtf-view="timeline" class="' + (currentView === 'timeline' ? 'active' : '') + '" role="tab" aria-selected="' + (currentView === 'timeline' ? 'true' : 'false') + '">' + WTF_ICONS.graph + ' ' + _esc(_t('weatherTimeline.view.graph', 'Graph')) + '</button>'
       + '</span>';
     var sideHtml = '';
     if (isDemo) {
@@ -339,12 +421,12 @@ import {
           sideHtml += '<span class="w-meta warning" title="' + _esc(_t('widget.weatherTimeline.stale.title', 'Trip window has passed')) + '">' + _esc(_t('widget.weatherTimeline.stale.body', 'Timeline data is from the original trip window')) + '</span>';
         } else if (hazInfo && hazInfo.count > 0) {
           var hazTitle = _t(hazInfo.count > 1 ? 'weatherTimeline.hazard.many' : 'weatherTimeline.hazard.single', hazInfo.count + ' hazard' + (hazInfo.count > 1 ? 's' : '') + ' detected — tap to toggle').replace('{n}', String(hazInfo.count));
-          sideHtml += '<button type="button" class="wt-haz-chip show ' + hazInfo.severity + '" data-wtf-haz-toggle="" aria-expanded="true" title="' + _esc(hazTitle) + '">⚠️ ' + hazInfo.count + '</button>';
+          sideHtml += '<button type="button" class="wt-haz-chip show ' + hazInfo.severity + '" data-wtf-haz-toggle="" aria-expanded="true" title="' + _esc(hazTitle) + '">' + WTF_ICONS.hazard + ' ' + hazInfo.count + '</button>';
         }
       } catch (_) {
         if (hazInfo && hazInfo.count > 0) {
           var hazTitle = _t(hazInfo.count > 1 ? 'weatherTimeline.hazard.many' : 'weatherTimeline.hazard.single', hazInfo.count + ' hazard' + (hazInfo.count > 1 ? 's' : '') + ' detected — tap to toggle').replace('{n}', String(hazInfo.count));
-          sideHtml += '<button type="button" class="wt-haz-chip show ' + hazInfo.severity + '" data-wtf-haz-toggle="" aria-expanded="true" title="' + _esc(hazTitle) + '">⚠️ ' + hazInfo.count + '</button>';
+          sideHtml += '<button type="button" class="wt-haz-chip show ' + hazInfo.severity + '" data-wtf-haz-toggle="" aria-expanded="true" title="' + _esc(hazTitle) + '">' + WTF_ICONS.hazard + ' ' + hazInfo.count + '</button>';
         }
       }
     }
@@ -444,7 +526,7 @@ import {
         + '</div>';
     }
     if (!zones) return '';
-    return '<div class="wtf-hazard-note' + (sev === 'red' ? ' red' : '') + '"><span class="hi">⚠️</span><b>' + b.hazards.length + ' hazard' + (b.hazards.length > 1 ? 's' : '') + ' detected</b></div>'
+    return '<div class="wtf-hazard-note' + (sev === 'red' ? ' red' : '') + '"><span class="hi">' + WTF_ICONS.hazard + '</span><b>' + b.hazards.length + ' hazard' + (b.hazards.length > 1 ? 's' : '') + ' detected</b></div>'
       + '<div class="wtf-hazard-cards">' + zones + '</div>';
   }
 
@@ -505,12 +587,12 @@ import {
         + ' data-wtf-notify-title="' + _esc(_t('weatherTimeline.notificationTitle', 'Trekking event reminder') + ': ' + name) + '"'
         + ' data-wtf-notify-body="' + _esc(sub) + '"'
         + ' aria-pressed="' + (scheduled ? 'true' : 'false') + '" aria-label="' + _esc(label) + '" title="' + _esc(label) + '">'
-        + (scheduled ? '✓ ' + _esc(_t('weatherTimeline.notifyScheduled', 'Reminder scheduled')) : '🔔 ' + _esc(_t('weatherTimeline.notifyAria', 'Create a reminder for this event'))) + '</button>';
+        + (scheduled ? _svg('<path d="M4 12.5l5 5L20 6.5"/>') + ' ' + _esc(_t('weatherTimeline.notifyScheduled', 'Reminder scheduled')) : WTF_ICONS.bell + ' ' + _esc(_t('weatherTimeline.notifyAria', 'Create a reminder for this event'))) + '</button>';
     }
     var calBtn = '<button type="button" class="wtf-pop-act" data-wtf-cal="1"'
       + ' data-wtf-cal-name="' + _esc(name) + '" data-wtf-cal-at="' + _esc(atMs) + '"'
       + ' data-wtf-cal-sub="' + _esc(sub) + '"'
-      + ' aria-label="' + _esc(_t('weatherTimeline.calAdd', 'Add to calendar')) + '">📅 ' + _esc(_t('weatherTimeline.calAdd', 'Add to calendar')) + '</button>';
+      + ' aria-label="' + _esc(_t('weatherTimeline.calAdd', 'Add to calendar')) + '">' + WTF_ICONS.calendar + ' ' + _esc(_t('weatherTimeline.calAdd', 'Add to calendar')) + '</button>';
     return '<div class="wtf-row-pop" role="group" aria-label="' + _esc(_t('weatherTimeline.popAria', 'Event actions')) + '">'
       + remindBtn + calBtn + '</div>';
   }
@@ -528,7 +610,7 @@ import {
       if (!WT_FILTERS[_eventCat(e)]) continue;
       var ph = phaseFor(e.time);
       if (ph.id !== lastPhase) {
-        html += '<div class="wtf-phase-label">' + _esc(ph.label) + '</div>';
+        html += '<div class="wtf-phase-label">' + _labelWithSvg(ph.label) + '</div>';
         lastPhase = ph.id;
       }
       var rowCls = ['wtf-event-row'];
@@ -548,19 +630,20 @@ import {
       var valHtml = '';
       if (e.pill) {
         var pillCls = e.pill === 'start' ? 'start' : (e.pill === 'return' ? 'return' : 'camp');
-        var pillTxt = e.pill === 'start' ? '▶ Start' : (e.pill === 'return' ? '🏁 Return' : '🏕️ Camp');
-        valHtml = '<span class="wtf-ev-pill ' + pillCls + '">' + pillTxt + '</span>';
+        var pillIco = e.pill === 'start' ? WTF_ICONS.start : (e.pill === 'return' ? WTF_ICONS.flag : WTF_ICONS.camp);
+        var pillTxt = e.pill === 'start' ? 'Start' : (e.pill === 'return' ? 'Return' : 'Camp');
+        valHtml = '<span class="wtf-ev-pill ' + pillCls + '">' + pillIco + ' ' + pillTxt + '</span>';
       } else {
         var cap = e.cap ? '<span class="v-cap' + (e.warn ? ' warn-cap' : '') + '">' + _esc(e.cap) + '</span>' : '';
         var vCls = ['wtf-ev-val', e.cls || '', e.peakCrit ? 'peak-crit' : ''].filter(Boolean).join(' ');
         var valTxt = (e.val === '' || e.val == null) ? '—' : _esc(e.val);
         valHtml = '<span class="' + vCls + '">' + valTxt + cap + '</span>';
       }
-      html += '<div class="' + rowCls.join(' ') + '">'
+      html += '<div class="' + rowCls.join(' ') + '" data-wtf-ev-ico="' + _esc(e.ico || '') + '">'
         + '<span class="wtf-ev-time">' + _esc(e.time) + '</span>'
         + '<span class="wtf-ev-rail"><span class="' + dotCls + '"></span></span>'
         + '<div class="wtf-ev-main">'
-        +   '<span class="wtf-ev-ico" aria-hidden="true">' + _esc(e.ico) + '</span>'
+        +   '<span class="wtf-ev-ico" aria-hidden="true">' + _icoSvg(e.ico) + '</span>'
         +   '<span class="wtf-ev-text">'
         +     '<span class="wtf-ev-title">' + _esc(e.title) + '</span>'
         +     '<div class="wtf-ev-sub">' + _esc(e.sub) + '</div>'
@@ -592,7 +675,7 @@ import {
       var d = multiDayData[k];
       // Day separator header — the scroll target for the jump-to tabs.
       var dayNum = parseInt(k, 10);
-      var dayIco = d.quickTrip ? '⚡' : '📅';
+      var dayIco = d.quickTrip ? WTF_ICONS.bolt : WTF_ICONS.calendar;
       html += '<div class="wtf-day-sep" id="wtf-day-sep-' + _esc(k) + '" data-day="' + _esc(k) + '">'
         + '<span class="wtf-day-sep-ico" aria-hidden="true">' + dayIco + '</span>'
         + '<span class="wtf-day-sep-lbl"><b>' + _esc(d.date) + '</b></span>'
@@ -609,8 +692,8 @@ import {
     var rows = slotEl.querySelectorAll('.wtf-event-row.warn-row');
     var hits = [];
     for (var i = 0; i < rows.length; i++) {
-      var rowIco = rows[i].querySelector('.wtf-ev-ico');
-      if (rowIco && rowIco.textContent === ico) hits.push(rows[i]);
+      var rowIco = rows[i].getAttribute ? rows[i].getAttribute('data-wtf-ev-ico') : '';
+      if (rowIco && rowIco === ico) hits.push(rows[i]);
     }
     // Fallback: any warn-row.
     if (!hits.length && rows.length) hits.push(rows[0]);
@@ -688,7 +771,7 @@ import {
     var label = _t('weatherTimeline.notifyScheduled', 'Reminder scheduled');
     button.setAttribute('aria-label', label);
     button.setAttribute('title', label);
-    button.innerHTML = '✓ ' + _esc(label);
+    button.innerHTML = _svg('<path d="M4 12.5l5 5L20 6.5"/>') + ' ' + _esc(label);
   }
 
   // Add-to-calendar: canonical Google Calendar seam (globalExecuteCalendarAdd)
@@ -842,10 +925,10 @@ import {
       +     '</svg>'
       +     '<div class="tl-gridlines">' + gridLines + '</div>'
       +     '<div class="wt-trek-window-band" id="wtf-trek-band">' + (showBandLabel ? '<span class="wt-trek-band-label">' + bandLabel + '</span>' : '') + '</div>'
-      +     '<div class="wt-timeline-pin depart" id="wtf-pin-depart">🚀 ' + _esc(_departPinTime(d)) + '</div>'
+      +     '<div class="wt-timeline-pin depart" id="wtf-pin-depart">' + WTF_ICONS.depart + ' ' + _esc(_departPinTime(d)) + '</div>'
       +     (d.quickTrip
-          ? '<div class="wt-timeline-pin return" id="wtf-pin-return">🏁 ' + _esc(d.returnTime) + '</div>'
-          : '<div class="wt-timeline-pin camp" id="wtf-pin-camp">⛺ ' + _esc(d.campTime) + '</div>')
+          ? '<div class="wt-timeline-pin return" id="wtf-pin-return">' + WTF_ICONS.flag + ' ' + _esc(d.returnTime) + '</div>'
+          : '<div class="wt-timeline-pin camp" id="wtf-pin-camp">' + WTF_ICONS.camp + ' ' + _esc(d.campTime) + '</div>')
       +     '<div class="tl-dot cold" id="wtf-dot-cold" style="left:' + dots.cold.x.toFixed(1) + '%;top:' + dots.cold.y.toFixed(1) + '%" title="Coldest: ' + dots.cold.temp + '°C"><span class="tl-dot-lbl">' + dots.cold.temp + '°</span></div>'
       +     '<div class="tl-dot hot" id="wtf-dot-hot" style="left:' + dots.hot.x.toFixed(1) + '%;top:' + dots.hot.y.toFixed(1) + '%" title="Hottest: ' + dots.hot.temp + '°C"><span class="tl-dot-lbl">' + dots.hot.temp + '°</span></div>'
       +     '<div class="tl-scrub" id="wtf-scrub"></div>'
@@ -854,16 +937,16 @@ import {
       +   '</div>'
       +   '<div class="tl-detail-strip" id="wtf-hourly-grid"></div>'
       +   '<div class="wt-scrub-hud">'
-      +     '<span class="sh"><span class="sh-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgThermometer || '') + '</span><strong id="wtf-sh-temp">--</strong></span>'
-      +     '<span class="sh"><span class="sh-ico" aria-hidden="true">💧</span><strong id="wtf-sh-rain" style="color:var(--ice,#38bdf8)">--</strong></span>'
-      +     '<span class="sh"><span class="sh-ico" aria-hidden="true">💨</span><strong id="wtf-sh-gust" style="color:var(--purple,#a855f7)">--</strong></span>'
+      +     '<span class="sh"><span class="sh-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgThermometer || WTF_ICONS.hot) + '</span><strong id="wtf-sh-temp">--</strong></span>'
+      +     '<span class="sh"><span class="sh-ico" aria-hidden="true">' + WTF_ICONS.water + '</span><strong id="wtf-sh-rain" style="color:var(--ice,#38bdf8)">--</strong></span>'
+      +     '<span class="sh"><span class="sh-ico" aria-hidden="true">' + WTF_ICONS.wind + '</span><strong id="wtf-sh-gust" style="color:var(--purple,#a855f7)">--</strong></span>'
       // NOTE: these comment lines must NOT start with `+` — a leading `+`
       // survives comment-stripping and becomes an extra unary plus, so the
       // status-row string below gets coerced to NaN and the whole row
       // vanishes from the scrub HUD ("</strong></span>NaN").
       // User request: the time readout sits on the status row, to the
       // left of the DEPART/ON TRAIL badge.
-      +     '<span class="sh sh-status"><span class="sh-ico" aria-hidden="true">🕒</span><strong class="sh-time-strong" id="wtf-sh-time">--:--</strong><span id="wtf-sh-status" class="card-badge cyan">ON TRAIL</span></span>'
+      +     '<span class="sh sh-status"><span class="sh-ico" aria-hidden="true">' + WTF_ICONS.clock + '</span><strong class="sh-time-strong" id="wtf-sh-time">--:--</strong><span id="wtf-sh-status" class="card-badge cyan">ON TRAIL</span></span>'
       +   '</div>'
       + '</div>'
       + '</div>';

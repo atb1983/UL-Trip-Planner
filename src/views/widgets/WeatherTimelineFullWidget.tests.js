@@ -261,7 +261,9 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML.includes('wtf-view-toggle'), 'Header carries the Timeline ⇄ Graph view toggle');
     t.assert(slot.innerHTML.includes('data-wtf-view="list"') && slot.innerHTML.includes('data-wtf-view="timeline"'),
       'View toggle has list + timeline buttons');
-    t.assert(slot.innerHTML.includes('>📋 Timeline<') && slot.innerHTML.includes('>📈 Graph<'),
+    t.assert(slot.innerHTML.includes('data-wtf-view="list"') && slot.innerHTML.includes('> Timeline<')
+      && slot.innerHTML.includes('data-wtf-view="timeline"') && slot.innerHTML.includes('> Graph<')
+      && slot.innerHTML.includes('wtf-svg'),
       'Toggle labels read Timeline (list view) + Graph (timeline view)');
     t.assert(slot.innerHTML.includes('wtf-body'), 'Body wrapper present');
   });
@@ -282,7 +284,8 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML.includes('Recommended camp'), 'List has the camp event');
     // 🏕 carries its U+FE0F selector (text-default codepoint; see
     // `npm run audit:emoji-presentation`).
-    t.assert(slot.innerHTML.includes('▶ Start') && slot.innerHTML.includes('🏕️ Camp'), 'Start + Camp pills render');
+    t.assert(slot.innerHTML.includes('wtf-ev-pill start') && slot.innerHTML.includes('> Start</span>')
+      && slot.innerHTML.includes('wtf-ev-pill camp') && slot.innerHTML.includes('> Camp</span>'), 'Start + Camp pills render');
     // Hazard banner: day 1 has 3 hazards (match the RENDERED markup, not
     // the .wtf-hazard-note class inside the <style> block).
     t.assert(slot.innerHTML.includes('<div class="wtf-hazard-note'), 'Hazard banner rendered');
@@ -499,7 +502,7 @@ const tester = new SimpleTester();
     t.assert(!slot.innerHTML.includes('wtf-phase-label">🌅'), 'No pre-dawn phase when its events are all in the past');
     // The positive half, so the assertion above cannot pass by the widget simply
     // never rendering a phase header.
-    t.assert(/wtf-phase-label">[🌅☀️🌤️🌙]/.test(slot.innerHTML),
+    t.assert(slot.innerHTML.indexOf('wtf-phase-label') !== -1 && /Morning|Afternoon|Evening/.test(slot.innerHTML.replace(/<[^>]+>/g,' ')),
       'a phase header IS rendered — it is the pre-dawn one that is absent');
   });
 
