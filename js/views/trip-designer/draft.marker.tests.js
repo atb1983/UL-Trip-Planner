@@ -299,6 +299,14 @@ async function run() {
     assert.ok(fbBlock, 'TD_TRIP_SCOPED_FALLBACK block found');
     const fallback = [...fbBlock[1].matchAll(/'([^']+)'/g)].map(x => x[1]);
     assert.deepEqual(fallback, live, 'the fallback is a verbatim copy of the canonical list');
+    // Every discard door keeps its own pre-boot copy; the dashboard's drifted to
+    // 11 of 32 keys, which is why the on-trail stores and review flags survived a
+    // discard that happened before ActiveTripView published.
+    const dashSrc = fs.readFileSync(path.join(__dirname, '../../../src/views/DashboardView.mjs'), 'utf8');
+    const dashBlock = dashSrc.match(/var keys = \(Array\.isArray\(window\.AT_ACTIVE_TRIP_KEYS\)[\s\S]*?: \[([\s\S]*?)\];/);
+    assert.ok(dashBlock, 'dashboard discard fallback block found');
+    const dash = [...dashBlock[1].matchAll(/'([^']+)'/g)].map(x => x[1]);
+    assert.deepEqual(dash, live, 'the dashboard discard fallback matches the canonical list');
   });
 
   await check('discarding a scratch draft clears the trip-scoped state too', () => {
