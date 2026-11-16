@@ -49,16 +49,31 @@
     return s;
   }
 
+  // Stroke marks for the dialog's own chrome. The close control and the product
+  // link were text glyphs (✕ / 🔗): an emoji ignores `currentColor`, so the
+  // link could not take the accent that makes it read as a link, and the pair
+  // changed shape between platforms. Drawn geometry instead, on the same
+  // `ul-ico-svg` vocabulary the rest of the app ships.
+  var _ICONS = {
+    close: '<path d="M18 6 6 18"></path><path d="M6 6l12 12"></path>',
+    link: '<path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1L11 4.8"></path><path d="M14 11a5 5 0 0 0-7.1 0l-3 3A5 5 0 0 0 11 21l1.9-1.9"></path>'
+  };
+  function _ico(name) {
+    var p = _ICONS[name];
+    if (!p) return '';
+    return '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + p + '</svg>';
+  }
+
   function render(o) {
     o = o || {};
     var name = _esc(o.name || '');
     var badge = o.badgeHtml || '';
     var close = o.closeHtml ||
-      '<button type="button" class="dh-close gp-dp-close" data-gid-close aria-label="Close details">\u2715</button>';
+      '<button type="button" class="dh-close gp-dp-close" data-gid-close aria-label="Close details">' + _ico('close') + '</button>';
     var photo = o.photoHtml || '';
     var url = _safeUrl(o.url);
     var link = url
-      ? '<a class="dh-link" href="' + _esc(url) + '" target="_blank" rel="noopener noreferrer">&#128279; View product</a>'
+      ? '<a class="dh-link" href="' + _esc(url) + '" target="_blank" rel="noopener noreferrer">' + _ico('link') + ' View product</a>'
       : '';
     var tags = o.tagsHtml || '';
     var temp = o.tempHtml || '';
@@ -174,6 +189,20 @@
       '.gid-pop .dla .add:hover { background:linear-gradient(135deg, rgba(16,185,129,0.38) 0%, rgba(5,150,105,0.50) 100%); color:#fff; border-color:#34d399; box-shadow:0 4px 12px rgba(16,185,129,0.3); } ' +
       '.gid-pop .dla .pack { background:rgba(16,185,129,0.12); color:#34d399; } ' +
       '.gid-pop .dla .pack:hover { filter:brightness(1.3); background:rgba(16,185,129,0.22); } ' +
+      // Stroke icons across the dialog. Sizes are stated HERE rather than
+      // inline so one rule covers every caller: the close box (28px control),
+      // the icon+label action buttons, the small chips and the photo well's
+      // category mark. `stroke-width` on the well is lighter because the mark
+      // is drawn at 34px, where a 2px stroke reads heavy.
+      '.gid-pop .ul-ico-svg { flex-shrink:0; } ' +
+      '.gid-pop .dh-close .ul-ico-svg { width:13px; height:13px; } ' +
+      '.gid-pop .dh-photo .gid-photo-ico { display:inline-flex; align-items:center; justify-content:center; } ' +
+      '.gid-pop .dh-photo .gid-photo-ico .ul-ico-svg { width:34px; height:34px; stroke-width:1.6; } ' +
+      '.gid-pop .dh-detail-btn, .gid-pop .dla button { display:inline-flex; align-items:center; justify-content:center; gap:5px; } ' +
+      '.gid-pop .dh-detail-btn .ul-ico-svg, .gid-pop .dla button .ul-ico-svg { width:11px; height:11px; } ' +
+      '.gid-pop .gid-badge .ul-ico-svg { width:10px; height:10px; } ' +
+      '.gid-pop .gid-meta-left .ul-ico-svg, .gid-pop .dh-temp-lbl .ul-ico-svg { width:10px; height:10px; vertical-align:-1px; } ' +
+      '.gid-pop .dh-reason .ul-ico-svg { width:9px; height:9px; vertical-align:-1px; } ' +
       // Unified tier badges (user request): MUST red, rec yellow, NOT IN
       // CLOSET purple, any-temp blue. Same classes in the pack rows, the
       // pack popover and the optimizer popover. (The ❄️ cold-relevant badge
