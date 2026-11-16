@@ -13483,20 +13483,52 @@ tester.group('Group 33-C4 — advisories surface on the weather step state line'
   tester.assert(wxState() === 'Ready to go',
     'yellow advisory → weather state line reads Ready to go (got "' + wxState() + '")');
 
-  // No warnings (intensity low) → neutral Pending.
+  // No warnings (intensity low) → the step is satisfied WITHOUT a stamp, so
+  // the chip reads Verified (audit 2026-11: it said Pending beside a green
+  // START TRIP, because the stepper read the raw weatherConfirmed flag instead
+  // of the step's predicate).
   seedDraft('low');
   sandbox.window.atHydrateStepper(canvas);
-  tester.assert(wxState() === 'Pending',
-    'no advisories → weather state line reads Pending');
+  tester.assert(wxState() === 'Verified ✓',
+    'no advisories → weather state line reads Verified (got "' + wxState() + '")');
+
+  // The SAME predicate pair answers the other pre-departure surfaces, so the
+  // chip above cannot disagree with the START warning list, the footer review
+  // pill or the Brief checks row.
+  tester.assert(sandbox.window.atDeployWarningReasons().indexOf('Weather forecast not confirmed') === -1,
+    'a clear-forecast trip owes no weather confirmation warning');
+  tester.assert(sandbox.window.atFooterReviewPending('pre-deploy', {}) === false,
+    'the footer review pill agrees with the chip');
+  // The Brief checklist is the exposed half of the same reading (the internal
+  // atPredepCheckState is its compact form): with clear conditions the weather
+  // row is satisfied-without-a-stamp, never a pending review.
+  var clearChecks = sandbox.window.atBuildTripChecks({});
+  var clearWx = clearChecks.filter(function (c) { return c.kind === 'weather'; })[0];
+  tester.assert(!!clearWx && clearWx.na === true && clearWx.done === true,
+    'the Brief checklist agrees with the chip (not needed, not pending)');
 
   // Confirmed with advisories → Reviewed ⚠️ ✓ (no duplicate chip anywhere).
+  // The step predicate ALSO asks whether those serious advisories were
+  // acknowledged for the current fingerprint — that ordering rule is pinned by
+  // its own group — so this renderer assertion stubs that half off and seeds
+  // the confirmation the acknowledgement write leaves behind.
   sandbox.window.atClearActiveTripState();
   sandbox.window.localStorage.setItem('td_active_trip_confirm_state',
-    JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }));
-  seedDraft('high');
-  sandbox.window.atHydrateStepper(canvas);
-  tester.assert(wxState() === 'Reviewed ⚠️ ✓',
-    'confirmed weather with advisories → state line reads Reviewed ⚠️ ✓ (got "' + wxState() + '")');
+    JSON.stringify({ weatherConfirmed: true, hazardsAcknowledged: true,
+      hazardFingerprint: 'seeded', packedComplete: false, tripState: 'pre-deploy' }));
+  var _origHazAck = sandbox.atHazardsNeedAcknowledgement;
+  var _stubHazAck = function () { return false; };
+  sandbox.atHazardsNeedAcknowledgement = _stubHazAck;
+  sandbox.window.atHazardsNeedAcknowledgement = _stubHazAck;
+  try {
+    seedDraft('high');
+    sandbox.window.atHydrateStepper(canvas);
+    tester.assert(wxState() === 'Reviewed ⚠️ ✓',
+      'confirmed weather with advisories → state line reads Reviewed ⚠️ ✓ (got "' + wxState() + '")');
+  } finally {
+    sandbox.atHazardsNeedAcknowledgement = _origHazAck;
+    sandbox.window.atHazardsNeedAcknowledgement = _origHazAck;
+  }
 });
 
 // ─── Group 33-B2: production 3-phase stepper — Brief state line names
