@@ -109,6 +109,11 @@ var WT_CSS = ''
   + '.mn-next-apply:hover{background:rgba(16,185,129,0.22);border-color:rgba(16,185,129,0.55);}'
   + '.mn-next-apply:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px;}'
   + '.mn-next-row.pin-depart .mn-next-apply{border-color:rgba(16,185,129,0.35);background:rgba(16,185,129,0.12);color:var(--success,#10b981);}'
+  // Mini-preview tinted stroke icons (replacing emoji glyphs).
+  + '.weather-timeline-widget .widget-mini-preview .mp-ico{color:var(--text-secondary,#94a3b8);}'
+  + '.weather-timeline-widget .widget-mini-preview .mp-ico svg{display:block;width:14px;height:14px;}'
+  + '.weather-timeline-widget .widget-mini-preview .mp-ico.mp-cold{color:var(--ice,#38bdf8);}'
+  + '.weather-timeline-widget .widget-mini-preview .mp-ico.mp-hot{color:var(--warning,#f59e0b);}'
   // ── Hazard chip (header meta) — the single hazard state on the mini ──
   + '.wt-haz-chip{display:none;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:10px;font-weight:800;font-family:var(--font-mono,monospace);letter-spacing:0.4px;text-transform:uppercase;cursor:default;border:1px solid transparent;background:transparent;width:auto;margin:0;box-sizing:border-box;flex-shrink:0;}'
   + '.wt-haz-chip.show{display:inline-flex;}'
@@ -1980,15 +1985,21 @@ function mountWeatherTimelineWidget(slotEl, props) {
     var headerHtml = _renderHeader(isDemo, hazInfo);
     var bodyHtml = _renderMiniBody(d, _renderMiniDayTabs(multiDayData, currentDay));
     // Collapsed state (registry preserves .w-h + .widget-mini-preview):
-    // single-line essential stats (for the selected day).
+    // single-line essential stats (for the selected day), rendered with
+    // tinted stroke SVG icons (currentColor) instead of emoji glyphs.
+    var icons = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+    var icoRocket = icons.svgRocket || '';
+    var icoEnd = d.quickTrip ? (icons.svgFlag || icons.svgCamp || '') : (icons.svgCamp || '');
+    var icoCold = icons.svgThermometer || '';
+    var icoHot = icons.svgSun || icons.svgThermometer || '';
     var miniPreview = '<div class="widget-mini-preview">'
-      + '<span class="mp-ico" aria-hidden="true">🚀</span><span class="mp-v">' + _esc(d.departTime) + '</span>'
+      + '<span class="mp-ico" aria-hidden="true">' + icoRocket + '</span><span class="mp-v">' + _esc(d.departTime) + '</span>'
       + '<span class="mp-sep" aria-hidden="true">·</span>'
-      + '<span class="mp-ico" aria-hidden="true">' + (d.quickTrip ? '🏁' : '⛺') + '</span><span class="mp-v">' + _esc(d.quickTrip ? d.returnTime : d.campTime) + '</span>'
+      + '<span class="mp-ico" aria-hidden="true">' + icoEnd + '</span><span class="mp-v">' + _esc(d.quickTrip ? d.returnTime : d.campTime) + '</span>'
       + '<span class="mp-sep" aria-hidden="true">·</span>'
-      + '<span class="mp-ico" aria-hidden="true">🥶</span><span class="mp-v">' + _esc(d.coldest.temp) + '</span>'
+      + '<span class="mp-ico mp-cold" aria-hidden="true">' + icoCold + '</span><span class="mp-v">' + _esc(d.coldest.temp) + '</span>'
       + '<span class="mp-sep" aria-hidden="true">·</span>'
-      + '<span class="mp-ico" aria-hidden="true">☀️</span><span class="mp-v">' + _esc(d.hottest.temp) + '</span>'
+      + '<span class="mp-ico mp-hot" aria-hidden="true">' + icoHot + '</span><span class="mp-v">' + _esc(d.hottest.temp) + '</span>'
       + '</div>';
 
     var fullHtml = '<style>' + WT_CSS + '</style>';
