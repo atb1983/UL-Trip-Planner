@@ -13221,6 +13221,36 @@ async function runTests() {
     t.assert(afterPass === sb.sandbox.tdTripDistanceLabel(st),
       '...which is the ONE resolver\u2019s answer (got ' + JSON.stringify(afterPass) + ')');
 
+    // A ROUND TRIP IS THE WHOLE LOOP (user report 2026-11): with start +
+    // destination picked the route strip said "≈ 13 km round trip" while this
+    // row said 6.6 km and the Details field stayed empty. Round trip now adds
+    // the return leg in the ONE resolver, and the Details field is prefilled
+    // from that same number instead of only from a typed one.
+    st.roundTrip = false;
+    const oneWayKm = sb.sandbox.tdTripDistanceLabel.km(st);
+    t.assert(oneWayKm > 0, 'precondition: the one-way chain measures (got ' + oneWayKm + ')');
+    const oneWayLabel = sb.sandbox.tdTripDistanceLabel(st);
+    st.roundTrip = true;
+    sb.sandbox.tdRefreshTripSummary(sb.canvas, st);
+    const roundKm = sb.sandbox.tdTripDistanceLabel.km(st);
+    const roundLabel = sb.sandbox.tdTripDistanceLabel(st);
+    t.assert(Math.abs(roundKm - oneWayKm * 2) < 0.2,
+      'a round trip measures the return leg too (one-way ' + oneWayKm + ' → ' + roundKm + ')');
+    t.assert(roundLabel !== oneWayLabel && String(pill().textContent) === roundLabel,
+      'the summary row states the ROUND-TRIP distance (got ' + JSON.stringify(String(pill().textContent)) +
+        ' vs one-way ' + JSON.stringify(oneWayLabel) + ')');
+    const prefilled = String(sb.canvas.querySelector('#td-distance-km-input').value || '');
+    t.assert(parseFloat(prefilled.replace(',', '.')) > 0,
+      'the Details distance field is prefilled from the route (got ' + JSON.stringify(prefilled) + ')');
+    t.assert(Math.abs(parseFloat(prefilled.replace(',', '.')) - roundKm) < 0.6,
+      '...with the round-trip number the row states (got ' + JSON.stringify(prefilled) + ' vs ' + roundKm + ')');
+    // A typed distance still wins over the measurement.
+    st.distance = 5; st.distanceSource = 'manual';
+    t.assert(sb.sandbox.tdTripDistanceLabel.km(st) === 5,
+      'a manual distance still outranks the round-trip measurement');
+    st.distance = 0; st.distanceSource = '';
+    st.roundTrip = false;
+
     // (b) An empty chain keeps the pill's own empty copy — the row's
     //     "Optional" never leaks onto the pill.
     st.origin = ''; st.destination = '';

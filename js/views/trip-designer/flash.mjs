@@ -331,10 +331,22 @@ globalThis.tdRefreshDetailPillLabels = function tdRefreshDetailPillLabels(canvas
   var label = (typeof tdTripDistanceLabel === 'function') ? tdTripDistanceLabel(state) : '';
   var noDist = (typeof tdResolveBadgeText === 'function' ? tdResolveBadgeText('designer.details.noDistance', 'No distance set') : 'No distance set');
   if (distInput) {
-    // Editable metric pill: show numeric km value when present; keep placeholder empty.
+    // Editable metric pill. It shows the TRIP's distance, not just a typed one:
+    // after start + destination are picked the field used to stay empty while
+    // the route strip stated ≈13 km and the summary row stated 6.6 km (user
+    // report 2026-11). The same shared resolver answers all three, and the
+    // value stays editable — committing a different number makes it manual.
     var ownKm = (typeof state.distance === 'number' && isFinite(state.distance) && state.distance > 0) ? state.distance : 0;
+    var derivedKm = (typeof tdTripDistanceLabel === 'function'
+      && typeof tdTripDistanceLabel.km === 'function')
+      ? Math.max(0, Number(tdTripDistanceLabel.km(state)) || 0) : 0;
+    var shownKm = ownKm > 0 ? ownKm : derivedKm;
     var active = (typeof document !== 'undefined' && document.activeElement === distInput);
-    if (!active) distInput.value = ownKm > 0 ? String(ownKm) : '';
+    if (!active) {
+      distInput.value = shownKm > 0
+        ? ((typeof _tdDistFmt === 'function') ? _tdDistFmt(shownKm) : String(shownKm))
+        : '';
+    }
     distInput.placeholder = '';
   }
   if (distPill) {

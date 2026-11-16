@@ -140,18 +140,13 @@ globalThis.tdFormatRouteDist = function tdFormatRouteDist(km) {
  * empty-state copy fits ("Optional" in the summary, "No distance set" on the
  * pill).
  */
-globalThis.tdTripDistanceLabel = function tdTripDistanceLabel(state) {
-  if (!state) return '';
-  var fmt = function (km) {
-    return (typeof tdFormatRouteDist === 'function')
-      ? tdFormatRouteDist(km)
-      : (Number(km).toFixed(1) + ' km');
-  };
+function _tdTripDistanceKm(state) {
+  if (!state) return 0;
   var own = (typeof state.distance === 'number' && isFinite(state.distance) && state.distance > 0)
     ? state.distance : 0;
   // A number the user typed, or one a route actually measured, is an answer —
   // not an estimate — so it wins even when the chain could be measured too.
-  if (own > 0 && (state.distanceSource === 'manual' || state.routeId)) return fmt(own);
+  if (own > 0 && (state.distanceSource === 'manual' || state.routeId)) return own;
   var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
   if (RU && typeof RU.orderedTripPoints === 'function'
       && typeof RU.haversineKm === 'function') {
@@ -166,14 +161,36 @@ globalThis.tdTripDistanceLabel = function tdTripDistanceLabel(state) {
       for (var i = 1; i < pts.length; i++) {
         totalKm += RU.haversineKm(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon);
       }
+      // A ROUND TRIP INCLUDES THE WAY BACK. The WHERE strip already measured
+      // it ("≈ 13 km round trip"), but this reading stopped at the furthest
+      // point — so the Details pill and the Summary row quoted 6.6 km for the
+      // same 13 km loop (user report 2026-11). The return leg is the last
+      // point back to the start, the same closure the strip draws.
+      if (state.roundTrip) {
+        var lastPt = pts[pts.length - 1];
+        var backKm = RU.haversineKm(lastPt.lat, lastPt.lon, pts[0].lat, pts[0].lon);
+        if (isFinite(backKm) && backKm > 0) totalKm += backKm;
+      }
       // A chain of coincident points measures 0 km, which is no answer at all:
       // fall through to the trip's own number instead of printing "0 km".
-      if (totalKm > 0) return fmt(totalKm);
+      if (totalKm > 0) return totalKm;
     }
   }
-  if (own > 0) return fmt(own);
-  return '';
+  return own > 0 ? own : 0;
+}
+
+globalThis.tdTripDistanceLabel = function tdTripDistanceLabel(state) {
+  var km = _tdTripDistanceKm(state);
+  if (!(km > 0)) return '';
+  return (typeof tdFormatRouteDist === 'function')
+    ? tdFormatRouteDist(km)
+    : (Number(km).toFixed(1) + ' km');
 };
+// The NUMERIC companion the Details field prefills with (and the manual commit
+// compares against). It rides the label function instead of introducing a new
+// window name: the global surface is gated, and this is one fact with one
+// owner — the same rule that formats the row.
+globalThis.tdTripDistanceLabel.km = _tdTripDistanceKm;
 
 /**
  * The elevation-gain pill's ONE reading (user request: an optional ascent
