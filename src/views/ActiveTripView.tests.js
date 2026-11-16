@@ -7222,6 +7222,11 @@ tester.group('Group 24-D8 — mid-session deploy re-runs mountProfile with the a
     'globalUpdateTripUI re-mounts only when the profile changed');
   tester.assert(/mountProfile\(canvas,\s*derivedProfile/.test(src),
     'globalUpdateTripUI re-runs mountProfile with the derived profile');
+  // Both profiles share most widgets, so the re-mount must SKIP the slots the
+  // first pass already mounted: re-mounting them wipes live cards and restarts
+  // their paint (the boot flicker + duplicate fetch the churn watchdog logs).
+  tester.assert(/mountProfile\(canvas,\s*derivedProfile[\s\S]{0,260}skipMounted:\s*true/.test(src),
+    'the profile re-mount skips widgets the previous profile already mounted');
   tester.assert(/_atAppliedWidgetProfile\s*=\s*derivedProfile/.test(src),
     'globalUpdateTripUI updates the tracker after re-mounting');
 
