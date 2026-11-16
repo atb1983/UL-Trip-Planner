@@ -952,6 +952,31 @@
         }
       });
 
+      // A suggestion's DURATION is derived from its own distance and activity,
+      // never hardcoded beside the km (user report 2026-11: a 5 km walk offered
+      // as a 2-day trip). The pace table is the designer's own
+      // (`tdDurationDaysForTrip`, js/views/trip-designer/presets.mjs), so a
+      // suggestion, the quick chips and the designer cannot disagree; the local
+      // mirror only covers a page where that module has not loaded.
+      const INSP_PACE_KMH = { walk: 4.5, hike: 3.2, run: 9, cycle: 16, custom: 4 };
+      const INSP_MAX_HOURS_DAY = 8;
+      function _inspDurationDays(km, activityLabel) {
+        const n = Number(km);
+        if (!Number.isFinite(n) || n <= 0) return '1';
+        if (typeof window !== 'undefined' && typeof window.tdDurationDaysForTrip === 'function') {
+          const viaSeam = window.tdDurationDaysForTrip(activityLabel, n);
+          if (typeof viaSeam === 'number' && isFinite(viaSeam) && viaSeam > 0) {
+            return String(Math.round(viaSeam));
+          }
+        }
+        const label = String(activityLabel || '').toLowerCase();
+        const key = /hik/.test(label) ? 'hike'
+          : (/cycl|bike/.test(label) ? 'cycle'
+            : (/run/.test(label) ? 'run' : (/walk/.test(label) ? 'walk' : 'custom')));
+        const hours = n / (INSP_PACE_KMH[key] || INSP_PACE_KMH.custom);
+        return String(Math.min(7, Math.max(1, Math.ceil(hours / INSP_MAX_HOURS_DAY))));
+      }
+
       // --- Strategy A: Celestial/Astrophotography ---
       let astroWeight = 4 + Math.random() * 4; // Random base 4-8 for celestial
       if (currentMood === '📸') astroWeight *= 1.5; // Boost if photography mood
@@ -969,7 +994,7 @@
         const tLabel = _inspirationPlaceLabel(target, userLat, userLon);
 
         selectionPool.push({
-          badge: _inspT('dashboard.widget.inspiration.badge.celestialWindow','🔥 CELESTIAL WINDOW'), icon: '🌌', time: '1', activity: actType,
+          badge: _inspT('dashboard.widget.inspiration.badge.celestialWindow','🔥 CELESTIAL WINDOW'), icon: '🌌', time: _inspDurationDays(randomDist, actType), activity: actType,
           img: 'https://images.unsplash.com/photo-1502957291543-d85480254bf8?w=1200&q=80',
           text: _inspT('dashboard.widget.inspiration.text.celestialWindow','Hey! Wanna try to view {name}? Let\'s plan a <span class="insp-highlight-val">{km}km</span> session near <span class="insp-highlight-loc">{place}</span>!',{name:imminentAstro.name,km:randomDist,place:tLabel}),
           place: target, weight: astroWeight, requiresNasa: true
@@ -995,7 +1020,7 @@
           const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
           const newMoonImgs = _UAL.newMoon || [];
           selectionPool.push({
-            badge: _inspT('dashboard.widget.inspiration.badge.newMoonDarkSky','🌑 NEW MOON — DARK SKY'), icon: '🔭', time: '1', activity: actType,
+            badge: _inspT('dashboard.widget.inspiration.badge.newMoonDarkSky','🌑 NEW MOON — DARK SKY'), icon: '🔭', time: _inspDurationDays(randomDist, actType), activity: actType,
             img: newMoonImgs[Math.floor(Math.random() * newMoonImgs.length)],
             text: _inspT('dashboard.widget.inspiration.text.newMoonDarkSky','Hey! The sky is perfectly dark with a new moon. Wanna try a <span class="insp-highlight-val">{km}km</span> starlight walk near <span class="insp-highlight-loc">{place}</span>?',{km:randomDist,place:tLabel}),
             place: target, weight: moonWeight, requiresNasa: true
@@ -1006,7 +1031,7 @@
           const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
           const fullMoonImgs = _UAL.fullMoon || [];
           selectionPool.push({
-            badge: _inspT('dashboard.widget.inspiration.badge.fullMoonNightHike','🌕 FULL MOON — NIGHT HIKE'), icon: '🌙', time: '1', activity: actType,
+            badge: _inspT('dashboard.widget.inspiration.badge.fullMoonNightHike','🌕 FULL MOON — NIGHT HIKE'), icon: '🌙', time: _inspDurationDays(randomDist, actType), activity: actType,
             img: fullMoonImgs[Math.floor(Math.random() * fullMoonImgs.length)],
             text: _inspT('dashboard.widget.inspiration.text.fullMoonNightHike','Hey! The full moon is perfect for a <span class="insp-highlight-val">{km}km</span> night hike near <span class="insp-highlight-loc">{place}</span>! No headlamp needed.',{km:randomDist,place:tLabel}),
             place: target, weight: moonWeight, requiresNasa: true
@@ -1017,7 +1042,7 @@
           const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
           const quarterMoonImgs = _UAL.quarterMoon || [];
           selectionPool.push({
-            badge: _inspT('dashboard.widget.inspiration.badge.quarterMoonTwilightRide','🌓 QUARTER MOON — TWILIGHT RIDE'), icon: '🚴', time: '1', activity: actType,
+            badge: _inspT('dashboard.widget.inspiration.badge.quarterMoonTwilightRide','🌓 QUARTER MOON — TWILIGHT RIDE'), icon: '🚴', time: _inspDurationDays(randomDist, actType), activity: actType,
             img: quarterMoonImgs[Math.floor(Math.random() * quarterMoonImgs.length)],
             text: _inspT('dashboard.widget.inspiration.text.quarterMoonTwilightRide','Hey! The quarter moon offers great twilight conditions for a <span class="insp-highlight-val">{km}km</span> ride near <span class="insp-highlight-loc">{place}</span>.',{km:randomDist,place:tLabel}),
             place: target, weight: moonWeight, requiresNasa: true
@@ -1040,7 +1065,7 @@
         if (target) {
           const tLabel = _inspirationPlaceLabel(target, userLat, userLon);
           selectionPool.push({
-            badge: _inspT('dashboard.widget.inspiration.badge.ruralAwareness','🏹 RURAL AWARENESS'), icon: '🟠', time: '2', activity: 'Hiking 🏔️',
+            badge: _inspT('dashboard.widget.inspiration.badge.ruralAwareness','🏹 RURAL AWARENESS'), icon: '🟠', time: _inspDurationDays(randomDist, actType), activity: 'Hiking 🏔️',
             img: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1200&q=80',
             text: _inspT('dashboard.widget.inspiration.text.ruralAwareness','Hey! Do you wanna go for a mid-week <span class="insp-highlight-val">{km}km</span> hike around <span class="insp-highlight-loc">{place}</span>? Just stay alert for active hunting.',{km:randomDist,place:tLabel}),
             place: target, weight: ruralWeight, requiresGeo: true
@@ -1061,7 +1086,7 @@
         const tLabel = _inspirationPlaceLabel(target, userLat, userLon);
 
         selectionPool.push({
-          badge: _inspT('dashboard.widget.inspiration.badge.newFrontier','🚀 NEW FRONTIER'), icon: '🌍', time: '1', activity: actType,
+          badge: _inspT('dashboard.widget.inspiration.badge.newFrontier','🚀 NEW FRONTIER'), icon: '🌍', time: _inspDurationDays(randomDist, actType), activity: actType,
           img: target.img || FALLBACK_IMAGES[0],
           text: _inspT('dashboard.widget.inspiration.text.newFrontier','Hey! Wanna explore somewhere new? How about a <span class="insp-highlight-val">{km}km</span> run near <span class="insp-highlight-loc">{place}</span>?',{km:randomDist,place:tLabel}),
           place: target, weight: frontierWeight, requiresGeo: true
@@ -1109,7 +1134,7 @@
           : _inspirationPlaceLabel(randPlace, userLat, userLon);
         selectionPool.push({
           badge: isMountain ? _inspT('dashboard.widget.inspiration.badge.mountainMission','🏔️ MOUNTAIN MISSION') : _inspT('dashboard.widget.inspiration.badge.localExploration','🌲 LOCAL EXPLORATION'),
-          icon: act.icon, time: '2', activity: selectedActivityType,
+          icon: act.icon, time: _inspDurationDays(randomDist, selectedActivityType), activity: selectedActivityType,
           img: randPlace.img || FALLBACK_IMAGES[Math.floor(Math.random() * FALLBACK_IMAGES.length)],
           text: _inspT('dashboard.widget.inspiration.text.activityNear','Hey! Do you wanna try to go for a {activity} of <span class="insp-highlight-val">{km}km</span> near <span class="insp-highlight-loc">{place}</span>?',{activity:_inspirationActivityName(act.label,{lower:true}),km:randomDist,place:pLabel}),
           place: randPlace,
@@ -1186,7 +1211,7 @@
         const act = ACTIVITY_PROPS['Walk \u{1F6B6}'];
         const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];            const magicImg = (_UAL.magicHour && _UAL.magicHour[0]) || '';
         selectionPool.push({
-          badge: motif.badge, icon: motif.emoji, time: '1', activity: 'Walk \u{1F6B6}',
+          badge: motif.badge, icon: motif.emoji, time: _inspDurationDays(randomDist, 'Walk \u{1F6B6}'), activity: 'Walk \u{1F6B6}',
           img: magicImg,
           text: _inspT('dashboard.widget.inspiration.text.photoWindow','Hey! Wanna try a <span class="insp-highlight-val">{km}km</span> walk and snap {desc} near <span class="insp-highlight-loc">{place}</span>? Best light around <span class="insp-highlight-val">{time}</span>. {season} light is magic right now.',{km:randomDist,desc:motif.desc,place:targetLabel,time:motif.bestTime,season:seasonCap}),
           place: target, weight: photoWeight, requiresGeo: true
@@ -1208,7 +1233,7 @@
         const act = ACTIVITY_PROPS['Hiking \u{1F3D4}\u{FE0F}'];
         const randomDist = Math.floor(Math.random() * (act.distRange[1] - act.distRange[0] + 1)) + act.distRange[0];
         selectionPool.push({
-          badge: seasonMeta.badge, icon: seasonMeta.icon, time: '2', activity: 'Hiking \u{1F3D4}\u{FE0F}',
+          badge: seasonMeta.badge, icon: seasonMeta.icon, time: _inspDurationDays(randomDist, 'Hiking \u{1F3D4}\u{FE0F}'), activity: 'Hiking \u{1F3D4}\u{FE0F}',
           img: seasonImgs[seasonWord],
           text: _inspT('dashboard.widget.inspiration.text.seasonHike','Hey! {season} is in full swing — how about a <span class="insp-highlight-val">{km}km</span> hike near <span class="insp-highlight-loc">{place}</span> to {verb}?',{season:seasonCap,km:randomDist,place:targetLabel,verb:seasonMeta.verb}),
           place: target, weight: photoWeight * 0.6 // season card is softer when not time-aligned
