@@ -8869,6 +8869,13 @@
   .at-tl-row.is-done .at-tl-text { text-decoration: line-through; color: var(--text-tertiary, #94a3b8); }
   .at-tl-row.is-done .at-tl-dot { background: var(--success, #34d399); }
   .at-tl-check { color: var(--success, #34d399); font-weight: 800; }
+  /* "Nothing to review" is a real state: muted, never struck through, because
+     it is not work the reader completed. */
+  .at-tl-row.is-na .at-tl-text { color: var(--text-tertiary, #94a3b8); font-style: italic; }
+  .at-tl-row.is-na .at-tl-dot {
+    background: transparent;
+    box-shadow: inset 0 0 0 2px var(--text-tertiary, #94a3b8);
+  }
   .at-tl-cond {
     display: flex;
     align-items: center;

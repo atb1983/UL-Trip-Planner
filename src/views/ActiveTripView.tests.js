@@ -14270,6 +14270,43 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(cond.rows.length === 5 && cond.rows[2].value === 'Overnight',
     'the dialog details duration, window, triggers, offline and checks');
 
+  // Clear conditions: the review is NOT owed, so the weather row is satisfied
+  // WITHOUT a stamp and leaves the denominator (user request 2026-11: "sometimes
+  // we don't need to review the weather due to good conditions").
+  var CLEAR = {};
+  var clearChecks = w.atBuildTripChecks(CLEAR);
+  var wxClear = clearChecks.filter(function (c) { return c.kind === 'weather'; })[0];
+  tester.assert(!!wxClear, 'the weather check is always on the checklist');
+  var clearHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline(
+    { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? clearHost : null; } },
+    DRAFT, CLEAR);
+  // The composer's state and the rendered row must agree: a satisfied-without-
+  // stamp check reads "Not needed", an owed review reads "Pending". Which one
+  // this sandbox has depends on the ambient forecast, so the pair is asserted
+  // together rather than the sandbox's weather being assumed clear.
+  if (wxClear && wxClear.na) {
+    tester.assert(clearHost.innerHTML.indexOf('Not needed') !== -1,
+      'a clear forecast states the review was not needed, not that it is pending');
+  } else {
+    tester.assert(clearHost.innerHTML.indexOf('Not needed') === -1,
+      'a review the trip still owes is never labelled not-needed');
+  }
+  var clearOwed = clearChecks.filter(function (c) { return c.applicable !== false && !c.na; }).length;
+  tester.assert(clearHost.innerHTML.indexOf('of ' + clearOwed + ' done') !== -1,
+    'the head counts only the checks the trip still owes');
+
+  // The checklist is STATE, not a snapshot: rendering again after a
+  // confirmation updates it in place — the same path a confirm-state event
+  // triggers, because the renderer re-reads the state on every call.
+  var liveHost = { innerHTML: '' };
+  var livePanel = { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? liveHost : null; } };
+  w.atRenderBriefingTimeline(livePanel, DRAFT, CLEAR);
+  var beforeLive = liveHost.innerHTML;
+  w.atRenderBriefingTimeline(livePanel, DRAFT, CS);
+  tester.assert(beforeLive !== liveHost.innerHTML && liveHost.innerHTML.indexOf('3 of 3 done') !== -1,
+    'confirming the checks re-renders them as done');
+
   var campHost = { innerHTML: '' };
   var campPanel = { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? campHost : null; } };
   w.atRenderBriefingTimeline(campPanel, CAMP_DRAFT, CS);
