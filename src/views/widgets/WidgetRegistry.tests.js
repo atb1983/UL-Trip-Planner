@@ -256,13 +256,27 @@ async function runTests() {
       'the one-shot fade class is set before the first paint, so content cannot flash visible first');
 
     // First real paint retires the scaffold and asks for the fade.
+    var firstPaint = makeChildElement({ classList: ['widget'] });
     slot.innerHTML = '<div class="widget"><span class="w-h">Ready</span></div>';
+    slot.appendChild(firstPaint);
     wr._endMountScaffold(slot);
     t.assert(slot.getAttribute('data-widget-loading') === null,
       'the loading marker is gone once the widget has painted');
     t.assert(String(slot.innerHTML).indexOf('widget-scaffold') === -1
       && String(slot.innerHTML).indexOf('Ready') !== -1,
       'and the scaffold never survives beside the widget\'s own content');
+    t.assert(firstPaint.classList.contains('widget-first-paint'),
+      'the fade class rides the element that replaced the scaffold');
+
+    // A booting dashboard re-renders the same card (local state, then server
+    // state). Those re-renders replace the painted element; the replacement
+    // must not start the fade again — that replay was the visible blinking.
+    var secondPaint = makeChildElement({ classList: ['widget'] });
+    slot.innerHTML = '<div class="widget">Rendered again</div>';
+    slot.appendChild(secondPaint);
+    wr._endMountScaffold(slot);
+    t.assert(!secondPaint.classList.contains('widget-first-paint'),
+      'a re-render of the same card does not replay the fade');
     wr._clearMountScaffold(slot);
 
     // A synchronous mount paints in the same turn: no flash, no leftover.
