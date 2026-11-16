@@ -408,6 +408,26 @@
     return h >= 4 && h < 12;
   }
 
+  // A TINTED STROKE MARK for a chip icon (the shared "stroke svgs and tint"
+  // rule). The icon slot accepts innerHTML, so the tint rides an aria-hidden
+  // wrapper and the chip's LABEL stays the only text. When the registry has
+  // no such glyph the helper returns '' and the caller's own emoji fallback
+  // answers — an icon slot must never end up blank because a mark is missing.
+  //
+  // This helper was CALLED here (overnight moon, rel clock) before it existed,
+  // so every syncChips() threw and took its callers with it: tdRefreshCompletion
+  // → tdApplyStartISO aborted mid-mount, which is why starting a trip right
+  // away could deploy without the start location the form was showing.
+  function _tintedSvg(name, tint) {
+    var svg = '';
+    try {
+      svg = (typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS[name]) || '';
+    } catch (_) { svg = ''; }
+    if (!svg) return '';
+    return '<span class="trip-chip-ico-tint" aria-hidden="true"'
+      + (tint ? ' style="color:' + tint + '"' : '') + '>' + svg + '</span>';
+  }
+
   function formatDurationType(days, durationSource) {
     // An OVERNIGHT plan is a SHAPE, not a length. Its stored fraction is the
     // distance to tomorrow's sunrise, so it is < 1 by definition — read as a
