@@ -14378,6 +14378,54 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(beforeLive !== liveHost.innerHTML && liveHost.innerHTML.indexOf('3 of 3 done') !== -1,
     'confirming the checks re-renders them as done');
 
+  // The GEAR PACK's Confirm bar is the real path (widget → globalFinishPacking
+  // → atSaveConfirmState). It must move THIS checklist without a remount: one
+  // assertion pins the announcement, one drives the listener the mount
+  // registered against a host owned by the briefing panel.
+  w.tdTripConfirmState = { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' };
+  w.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(w.tdTripConfirmState));
+  var gearHost = { innerHTML: '' };
+  var gearPanel = {
+    querySelector: function (sel) { return sel === '#at-briefing-timeline' ? gearHost : null; }
+  };
+  gearHost.closest = function () { return gearPanel; };
+  var prevDoc = w.document;
+  var prevPluginGate = w.globalIsPluginEnabled;
+  var fakeDoc = { getElementById: function (id) { return id === 'at-briefing-timeline' ? gearHost : null; } };
+  w.document = fakeDoc;
+  // The gear row is plugin-owned (gearManager). This group is about the LIVE
+  // update, so the plugin question is held on — its own gates are pinned
+  // elsewhere (atBuildTripChecks).
+  w.globalIsPluginEnabled = function () { return true; };
+  // Record what the Confirm bar announces: this is the channel the briefing
+  // checklist's one listener reads, and the fallback writer
+  // (GearPackCore._persistConfirm) announces on the same one.
+  var announcedTypes = [];
+  var prevDispatch = w.dispatchEvent;
+  var prevCustomEvent = w.CustomEvent;
+  w.dispatchEvent = function (ev) { announcedTypes.push(ev && ev.type); return true; };
+  if (typeof w.CustomEvent !== 'function') {
+    w.CustomEvent = function (type) { this.type = type; };
+  }
+  try {
+    w.globalFinishPacking();
+    var persistedGear = JSON.parse(w.localStorage.getItem('td_active_trip_confirm_state') || '{}');
+    tester.assert(persistedGear.packedComplete === true,
+      'the pack Confirm bar persists the confirmation');
+    tester.assert(announcedTypes.indexOf('at:confirm-state-changed') !== -1,
+      'and announces it on the briefings channel');
+    if (typeof w.__atRefreshTimelineChecks === 'function') {
+      w.__atRefreshTimelineChecks({ type: 'at:confirm-state-changed' }, gearHost);
+      tester.assert(gearHost.innerHTML.indexOf('Gear pack confirmed') !== -1,
+        'the briefing checklist re-renders as confirmed, in place');
+    }
+  } finally {
+    w.document = prevDoc;
+    w.globalIsPluginEnabled = prevPluginGate;
+    w.dispatchEvent = prevDispatch;
+    w.CustomEvent = prevCustomEvent;
+  }
+
   var campHost = { innerHTML: '' };
   var campPanel = { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? campHost : null; } };
   w.atRenderBriefingTimeline(campPanel, CAMP_DRAFT, CS);

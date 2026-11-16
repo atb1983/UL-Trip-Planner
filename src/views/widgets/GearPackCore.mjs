@@ -1245,6 +1245,20 @@ function _ghostRow(name, entry) {
       for (var k in cur) { if (cur.hasOwnProperty(k)) next[k] = cur[k]; }
       for (var uk in (update || {})) { if (update.hasOwnProperty(uk)) next[uk] = update[uk]; }
       window.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(next));
+      // Announce the write on the SAME channel the Active Trip view's own
+      // confirm actions use (atSaveConfirmState). The briefing checklist
+      // re-renders from this event, so the pack's Confirm bar — and a pack
+      // edit that re-opens the review (packedComplete reset above) — updates
+      // it in place instead of waiting for a remount (user request 2026-11:
+      // "verify the gear pack's Confirm bar actually updates the briefing
+      // checklist live"). This is the pack's ONE confirm writer, so both the
+      // widget and the weight card's fallback go through it.
+      try {
+        if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function'
+            && typeof window.dispatchEvent === 'function') {
+          window.dispatchEvent(new window.CustomEvent('at:confirm-state-changed'));
+        }
+      } catch (_) {}
     } catch (_) {}
   }
 
