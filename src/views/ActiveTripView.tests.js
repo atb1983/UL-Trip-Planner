@@ -14332,6 +14332,52 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'every completed check is struck through');
   tester.assert(host.innerHTML.indexOf('Pending') === -1,
     'a fully confirmed trip has nothing pending');
+
+  // A PENDING pack states its count (user request 2026-11): the same x/y the
+  // gear card's confirm button shows, so the briefing cannot say "pack pending"
+  // while the pack says 5/9. The count comes from the pack's own progress
+  // bridge — this module mirrors the rule but never owns it.
+  var prevPackProgress = w.gearPackChecklistProgress;
+  var prevPackPlugin = w.globalIsPluginEnabled;
+  w.gearPackChecklistProgress = function () { return { packed: 5, total: 9, pct: 56 }; };
+  w.globalIsPluginEnabled = function () { return true; };
+  try {
+    w.localStorage.setItem('td_gear_checklist', JSON.stringify({
+      Tent: true, 'Sleeping pad': true, Stove: false
+    }));
+    var pendingCs = {
+      weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy',
+      mealsConfirmedCount: 3, mealsConfirmedAt: Date.now()
+    };
+    var pendingHost = { innerHTML: '' };
+    var pendingPanel = {
+      querySelector: function (sel) { return sel === '#at-briefing-timeline' ? pendingHost : null; }
+    };
+    w.atRenderBriefingTimeline(pendingPanel, DRAFT, pendingCs);
+    tester.assert(pendingHost.innerHTML.indexOf('5 of 9 packed') !== -1,
+      'a pending pack row states the packed count (got ' +
+      pendingHost.innerHTML.slice(0, 320) + ')');
+    tester.assert(pendingHost.innerHTML.indexOf('Gear pack confirmed \u00b7 5 of 9 packed') !== -1,
+      'the count rides on the gear check row itself');
+    tester.assert(/data-at-tl-kind="check-packed"/.test(pendingHost.innerHTML),
+      'and that row is still the gear check');
+
+    // A confirmed pack keeps the plain label: the count there restates a
+    // finished fact, and the row is struck through.
+    var doneHost = { innerHTML: '' };
+    var donePanel = {
+      querySelector: function (sel) { return sel === '#at-briefing-timeline' ? doneHost : null; }
+    };
+    w.atRenderBriefingTimeline(donePanel, DRAFT, CS);
+    tester.assert(!/\d+ of \d+ packed/.test(doneHost.innerHTML),
+      'a confirmed pack states no count (got ' + doneHost.innerHTML.slice(0, 240) + ')');
+    tester.assert(doneHost.innerHTML.indexOf('Gear pack confirmed') !== -1,
+      'and keeps the plain confirmed label');
+  } finally {
+    w.gearPackChecklistProgress = prevPackProgress;
+    w.globalIsPluginEnabled = prevPackPlugin;
+    w.localStorage.removeItem('td_gear_checklist');
+  }
   tester.assert(/data-at-tl-kind="check-weather"/.test(host.innerHTML)
     && /data-at-tl-kind="check-packed"/.test(host.innerHTML),
     'each check is its own row, keyed for the owning flag');
