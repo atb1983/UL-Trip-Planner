@@ -17726,12 +17726,16 @@ tester.group('Group 42 — full data lifecycle: draft → weather → gear → j
   var cs = JSON.parse(ls.getItem('td_active_trip_confirm_state'));
   tester.assert(cs.weatherConfirmed === true && cs.tripState === 'pre-deploy',
     'weather confirm persists weatherConfirmed=true (step machine still pre-deploy)');
+  tester.assert(typeof cs.weatherConfirmedAt === 'number' && cs.weatherConfirmedAt > 0,
+    'the confirmation is timestamped so the trip timeline can state WHEN it was acknowledged');
 
   // 3. GEAR step: pack everything + confirm (persists checklist + packedComplete).
   ls.setItem('td_gear_checklist', JSON.stringify({ 'Tent': true, 'Puffy Jacket': true, 'Stove': true }));
   sb.window.globalFinishPacking();
   cs = JSON.parse(ls.getItem('td_active_trip_confirm_state'));
   tester.assert(cs.packedComplete === true, 'gear confirm persists packedComplete=true');
+  tester.assert(typeof cs.packedConfirmedAt === 'number' && cs.packedConfirmedAt > 0,
+    'the gear confirmation is timestamped too');
 
   // 4. DEPLOY the trip (tripState → active).
   sb.window.globalDeployMission();
