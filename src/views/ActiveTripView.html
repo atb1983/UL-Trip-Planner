@@ -8898,6 +8898,23 @@
     box-shadow: inset 0 0 0 2px var(--accent, #06b6d4);
   }
   .at-tl-row[data-at-tl-kind="pace"] .at-tl-dot { background: var(--success, #34d399); }
+  /* A PLANNED START IS DYNAMIC (user request 2026-11): once its time has
+     passed and no start is recorded, the row reads amber. This is a late plan,
+     not an owed check, so it is keyed on the event kind and never inside
+     `.at-tl-checks`. The relative "Starts in …" / "Start time passed" copy
+     rides the label, so the time cell keeps stating the actual stamp. */
+  .at-tl-row.is-late {
+    background: rgba(245, 158, 11, 0.09);
+    border-radius: 8px;
+  }
+  .at-tl-row.is-late .at-tl-time { color: var(--warning, #f59e0b); }
+  .at-tl-row.is-late .at-tl-dot {
+    width: 14px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--warning, #f59e0b);
+    box-shadow: none;
+  }
   .at-tl-row.is-done .at-tl-text { text-decoration: line-through; color: var(--text-tertiary, #94a3b8); }
   .at-tl-row.is-done .at-tl-dot { background: var(--success, #34d399); }
   .at-tl-check { color: var(--success, #34d399); font-weight: 800; }
