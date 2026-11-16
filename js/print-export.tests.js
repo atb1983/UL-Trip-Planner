@@ -118,6 +118,21 @@ group('buildReportHtml: live mission result', (t) => {
   assert(t, html.indexOf('<html') > -1 && html.indexOf('<!DOCTYPE html>') > -1, 'returns a full HTML document');
 });
 
+// ── Centralized trip log (Trip Summary / Active Trip timeline) ────
+group('buildReportHtml: structured timeline rows print with date and clock', (t) => {
+  const mission = Object.assign({}, liveMission, {
+    timeline: [
+      { at: Date.parse('2026-08-10T07:30:00Z'), label: 'Trip started' },
+      { at: Date.parse('2026-08-10T09:15:00Z'), label: 'Checked in · Cathedral Lakes' }
+    ]
+  });
+  const html = PE.buildReportHtml(mission);
+  assert(t, html.indexOf('Timeline') > -1, 'the Timeline section renders');
+  assert(t, html.indexOf('Checked in · Cathedral Lakes') > -1, 'the log label prints');
+  assert(t, /class="tl-when"/.test(html) && /class="tl-what"/.test(html),
+    'each row states its own time and label');
+});
+
 // ── Archived history-log shape ────────────────────────────────────
 group('buildReportHtml: archived history-log shape', (t) => {
   const html = PE.buildReportHtml(archivedLog);

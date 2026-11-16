@@ -424,8 +424,9 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
         ? (activeTab === 'gear' ? _jfBuildGearTab(trip, mp)
           : (activeTab === 'hnp' ? _jfBuildHNPTab(trip, mp, dayData, activeDayKey)
             : (activeTab === 'route' ? _jfBuildRouteTab(trip, mp)
-              : (activeTab === 'care' ? _jfBuildCareTab(trip, mp)
-                : _jfBuildBriefingTab(trip, mp, dayData, (props.briefDay && props.briefDay !== '__all') ? props.briefDay : null)))))
+              : (activeTab === 'timeline' ? '<div class="jfs-timeline-host at-side-timeline" data-at-timeline-summary="1"></div>'
+                : (activeTab === 'care' ? _jfBuildCareTab(trip, mp)
+                  : _jfBuildBriefingTab(trip, mp, dayData, (props.briefDay && props.briefDay !== '__all') ? props.briefDay : null))))))
         : (dayPillsHtml +
 
       // Stats strip (user request): a compact at-a-glance row above the day
@@ -696,6 +697,42 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
   '</div>';
 
   slotEl.innerHTML = html;
+
+  // Trip Details → Timeline: mount the ONE central log into the tab host. It
+  // is the same renderer (and therefore the same labels, filters and rows)
+  // the Active Trip shows; the structural checks are hidden because a finished
+  // trip is a record, not a checklist. Archived day keys are D1-based while the
+  // timeline's journal source is D0-based, so the keys are normalized here —
+  // never by shifting timestamps inside the renderer.
+  if (isHistorical && activeTab === 'timeline') {
+    try {
+      var tlHost = slotEl.querySelector ? slotEl.querySelector('.jfs-timeline-host') : null;
+      if (tlHost && typeof window.atRenderBriefingTimeline === 'function') {
+        var tlDaysRaw = (trip && trip.days && typeof trip.days === 'object' && !Array.isArray(trip.days))
+          ? trip.days : ((trip && trip.journal && trip.journal.days) ? trip.journal.days : null);
+        var tlDays = null;
+        if (tlDaysRaw) {
+          tlDays = {};
+          var tlKeys = Object.keys(tlDaysRaw);
+          for (var tli = 0; tli < tlKeys.length; tli++) {
+            var tlm = /^D(\d+)$/.exec(tlKeys[tli]);
+            var tlKey = tlm ? 'D' + Math.max(0, Number(tlm[1]) - 1) : tlKeys[tli];
+            tlDays[tlKey] = tlDaysRaw[tlKeys[tli]];
+          }
+        }
+        var tlCs = {
+          startedAt: Number(mp.startedAt || mp.deployedAt || (trip && (trip.startedAt || trip.startTs)) || 0) || 0,
+          completedAt: Number(mp.completedAt || (trip && (trip.completedAt || trip.endTs)) || 0) || 0
+        };
+        window.atRenderBriefingTimeline(
+          { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? tlHost : null; } },
+          Object.assign({}, trip || {}, mp || {}),
+          tlCs,
+          { hideChecks: true, sources: tlDays ? { journal: { days: tlDays } } : null }
+        );
+      }
+    } catch (_) { /* the tab keeps its host; a missing bridge is an empty log */ }
+  }
 
   // GEAR CARE TICKS. Delegated from the slot, installed once: every press
   // re-mounts the widget to repaint the plan, so a listener per row would be a

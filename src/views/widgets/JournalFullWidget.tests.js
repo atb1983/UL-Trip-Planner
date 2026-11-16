@@ -885,10 +885,17 @@ async function runTests() {
       'plugin off: historical Trip Details still render');
     t.assert(slot._innerHTML.indexOf('jfd-tabs') !== -1
       && slot._innerHTML.indexOf('data-jfd-tab="briefing"') !== -1
+      && slot._innerHTML.indexOf('data-jfd-tab="timeline"') !== -1
       && slot._innerHTML.indexOf('data-jfd-tab="gear"') !== -1,
-      'plugin off: Briefing + Gear Packed tabs render');
+      'plugin off: Briefing + Timeline + Gear Packed tabs render');
     t.assert(slot._innerHTML.indexOf('data-jfd-tab="journal"') === -1,
       'plugin off: NO Journal tab in Trip Details');
+    // The Timeline tab is a core summary view (it does not belong to a plugin)
+    // and its host is mounted even before the Active Trip bridge is present.
+    const tlSlot = buildMockSlot();
+    sbOff.window.mountJournalFull(tlSlot, { mode: 'summary', readOnly: true, trip, tab: 'timeline' });
+    t.assert(tlSlot._innerHTML.indexOf('jfs-timeline-host') !== -1,
+      'Timeline tab renders its log host');
     // NOTE: assert on the pill BUTTON markup (data-jfs-day), not the
     // jfs-day-pills class — that class name also appears inside the
     // injected print stylesheet (JF_PRINT_CSS), which made the old
