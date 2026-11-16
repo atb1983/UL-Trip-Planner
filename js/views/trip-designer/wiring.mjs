@@ -617,16 +617,34 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
                   if (draft.destination || draft.destinationName) _dStops.push({ waypointId:'wp-1', index:1, name:String(draft.destinationName||draft.destination||'Destination'), kind:'destination', plannedDepartureAt:null, plannedArrivalAt:_dToIso(_dEnd||_dStart), dayIndex:0, notes:'' });
                   else _dStops.push({ waypointId:'wp-return', index:1, name:_oname, kind:'return', plannedDepartureAt:null, plannedArrivalAt:_dToIso(_dEnd||_dStart), dayIndex:0, notes:'' });
                 }
+                // The window's end is the RETURN on an out-and-back plan, so
+                // append the leg the route waypoints alone do not state.
+                if (draft.roundTrip) {
+                  var _dHasReturn = false;
+                  for (var _dr=0; _dr<_dStops.length; _dr++) { if (_dStops[_dr].kind==='return') { _dHasReturn=true; break; } }
+                  if (!_dHasReturn) _dStops.push({ waypointId:'wp-return', index:_dStops.length, name:String(draft.originName||draft.origin||'Start'), kind:'return', plannedDepartureAt:null, plannedArrivalAt:_dToIso(_dEnd||_dStart), dayIndex:0, notes:'Derived from the trip shape' });
+                }
                 var _dCamps = [];
                 var _multi = _dOver || Number(draft.durationDays) > 1;
+                var _dLastWp = _dWps.length ? (_dWps[_dWps.length-1] || {}) : {};
+                var _dCampName = String(_dLastWp.name || draft.destinationName || draft.destination || '');
+                var _dTravelMs = _dTotalSec>0 ? _dTotalSec*1000 : 0;
                 if (_multi && _dStart>0 && _dEnd>_dStart) {
                   var _nights = _dOver ? 1 : Math.max(1, Math.round((_dEnd-_dStart)/86400000));
                   for (var _n=0; _n<_nights; _n++) {
-                    var _dayS=_dStart+_n*86400000;
-                    var _arr=_dayS+18*3600000;
-                    var _dep=_dayS+24*3600000+7*3600000;
-                    if (_dep>_dEnd) _dep=0;
-                    _dCamps.push({ nightIndex:_n, dayIndex:_n, waypointId:'', name:_nights===1?'Overnight camp':('Camp night '+(_n+1)), plannedArriveBy:_dToIso(_arr), plannedDepartAt:_dep?_dToIso(_dep):null, notes:'Derived from duration and start date' });
+                    // Pitch on the trip day's EVENING (never 18h after the start
+                    // clock), break camp at the next morning's suggested hour,
+                    // and on a round trip back the last departure off the
+                    // window's end by the return travel.
+                    var _nMs=_dStart+_n*86400000;
+                    var _nDay=new Date(_nMs); _nDay=new Date(_nDay.getFullYear(), _nDay.getMonth(), _nDay.getDate()).getTime();
+                    var _arr=Math.max(_nDay+18*3600000, _dStart+30*60000);
+                    var _nNext=new Date(_nDay+24*3600000); _nNext=new Date(_nNext.getFullYear(), _nNext.getMonth(), _nNext.getDate()).getTime();
+                    var _dep=_nNext+7*3600000;
+                    if (_n===_nights-1 && draft.roundTrip && _dTravelMs>0 && (_dEnd-_dTravelMs)>_arr) _dep=_dEnd-_dTravelMs;
+                    if (_dep>_dEnd) _dep=_dEnd;
+                    if (_dep<=_arr) _dep=0;
+                    _dCamps.push({ nightIndex:_n, dayIndex:_n, waypointId:'', name:(_nights===1&&_dCampName)?_dCampName:(_nights===1?'Overnight camp':('Camp night '+(_n+1))), plannedArriveBy:_dToIso(_arr), plannedDepartAt:_dep?_dToIso(_dep):null, notes:'Derived from duration and start date' });
                   }
                 }
                 if (_dStops.length || _dCamps.length) _deriveSched = { version:1, stops:_dStops, overnightCamps:_dCamps, _derived:true };

@@ -7849,13 +7849,27 @@ function atAllMovableSlots() {
 // (`js/trip-itinerary-schedule.mjs`) so the briefing, the Trip Route widget and
 // the full Active Trip schedule cannot disagree about it. Explicit schedule
 // stops win; with none, the seam's derived plan supplies start → waypoints →
-// destination (or start → return for a round trip). Camps stay EXPLICIT only:
-// a derived camp is a heuristic, and the log never invents a night the user did
-// not plan.
+// destination (and the return leg on a round trip). A schedule the DEPLOY
+// derived is recomputed, not trusted: it is a heuristic, and an old draft would
+// otherwise keep the heuristic it was saved with forever (user report 2026-11:
+// camp at 05:23 because the old derivation added 18h to the start clock). An
+// authored schedule is authoritative and is never recomputed.
 function atTimelineSchedule(d) {
   try {
     var TIS = (typeof window !== 'undefined') ? window.TripItinerarySchedule : null;
     if (!TIS) return null;
+    var rawSched = (d && d.itinerarySchedule && typeof d.itinerarySchedule === 'object')
+      ? d.itinerarySchedule : null;
+    if (rawSched && rawSched._derived && typeof TIS.deriveItinerarySchedule === 'function') {
+      var refreshed = TIS.deriveItinerarySchedule(d);
+      if (refreshed && ((refreshed.stops && refreshed.stops.length)
+          || (refreshed.overnightCamps && refreshed.overnightCamps.length))) {
+        return {
+          stops: refreshed.stops || [],
+          overnightCamps: refreshed.overnightCamps || []
+        };
+      }
+    }
     var explicit = (typeof TIS.readTripItinerarySchedule === 'function')
       ? TIS.readTripItinerarySchedule(d) : null;
     var stops = (explicit && Array.isArray(explicit.stops)) ? explicit.stops : [];
@@ -7901,18 +7915,32 @@ function atBuildTripTimelineRows(draft, cs, nowIn) {
     || String(d.originName || d.origin || '').trim();
   if (/^(start|destination)$/i.test(originName)) originName = '';
   add(startMs, 'plannedStart', { name: originName });
+  var tripDays = Number(d.durationDays);
+  var tripEndMs = (isFinite(startMs) && startMs > 0 && isFinite(tripDays) && tripDays > 0)
+    ? startMs + tripDays * 86400000 : 0;
   // Endpoints: a destination or return stop carries its own arrival, so the
   // generic duration-based "planned return" is only the fallback for a plan
   // without one — otherwise the same return would print twice.
   var hasEndStop = false;
+  var hasReturnStop = false;
+  var lastEndAt = 0;
   for (var e2 = 0; e2 < schedStops.length; e2++) {
-    if (schedStops[e2] && (schedStops[e2].kind === 'return' || schedStops[e2].kind === 'destination')) {
-      hasEndStop = true; break;
+    var endStop = schedStops[e2];
+    if (endStop && (endStop.kind === 'return' || endStop.kind === 'destination')) {
+      hasEndStop = true;
+      if (endStop.kind === 'return') hasReturnStop = true;
+      var endAt = Date.parse(endStop.plannedArrivalAt || endStop.plannedDepartureAt || '');
+      if (isFinite(endAt) && endAt > lastEndAt) lastEndAt = endAt;
     }
   }
-  if (!hasEndStop && isFinite(startMs) && startMs > 0) {
-    var days = Number(d.durationDays);
-    if (isFinite(days) && days >= 1) add(startMs + days * 86400000, 'plannedReturn');
+  if (!hasEndStop && tripEndMs > 0) {
+    if (d.roundTrip) add(tripEndMs, 'return', { name: originName });
+    else add(tripEndMs, 'plannedReturn');
+  } else if (d.roundTrip && !hasReturnStop && tripEndMs > 0 && tripEndMs > lastEndAt) {
+    // A ROUND TRIP ENDS AT ITS START (user report 2026-11): a plan that only
+    // lists the arrival at the far point still comes home, and the trip window's
+    // end is when it does. The author's own return stop wins over this.
+    add(tripEndMs, 'return', { name: originName });
   }
   // The three pre-departure confirmations are NOT log rows: the briefing's
   // checklist states them with done/pending and the time they were completed
@@ -7932,12 +7960,19 @@ function atBuildTripTimelineRows(draft, cs, nowIn) {
     var camp = camps[ci];
     if (!camp) continue;
     var campAt = Date.parse(camp.plannedArriveBy || camp.plannedArriveAt || '');
+    var campDepartAt = Date.parse(camp.plannedDepartAt || camp.plannedDepartureAt || '');
+    // A night is an INTERVAL. When only the morning departure survived (an
+    // older derived schedule), date the row at the evening before it rather
+    // than at the moment the user leaves camp (user report 2026-11: camping
+    // "shown" at 05:23, the departure, instead of the night before).
+    if (!isFinite(campAt) && isFinite(campDepartAt)) campAt = campDepartAt - 12 * 3600000;
     if (!isFinite(campAt)) continue;
     var night = Number(camp.nightIndex);
     if (!isFinite(night)) night = Number(camp.dayIndex);
     add(campAt, 'camp', {
       n: isFinite(night) ? (night + 1) : '',
-      name: String(camp.name || '').trim()
+      name: String(camp.name || '').trim(),
+      departAt: isFinite(campDepartAt) ? campDepartAt : 0
     });
   }
   // Expected arrivals: the plan's own times for stops that have not happened
@@ -8299,6 +8334,16 @@ function atTimelineHostClick(ev) {
   } catch (_) { /* a failed open must not break the log */ }
 }
 
+function atTimelineClock(ms) {
+  try {
+    var dt = new Date(Number(ms));
+    if (isNaN(dt.getTime())) return '';
+    var hh = String(dt.getHours()); if (hh.length < 2) hh = '0' + hh;
+    var mm = String(dt.getMinutes()); if (mm.length < 2) mm = '0' + mm;
+    return hh + ':' + mm;
+  } catch (_) { return ''; }
+}
+
 function atTimelineWhen(ms) {
   try {
     var dt = new Date(ms);
@@ -8359,6 +8404,12 @@ function atRenderBriefingTimeline(panel, draftIn, csIn) {
         else if (nm) label = _atT('at.timeline.campPlace', 'Camp · {name}', row.vars);
         else if (night) label = _atT('at.timeline.camp', 'Camp · night {n}', row.vars);
         else label = _atT('at.timeline.campShort', 'Camp');
+        // The row's time cell is when the night STARTS; the morning it ends is
+        // what the row itself states (user request 2026-11).
+        var campDepartTxt = atTimelineClock(row.vars && row.vars.departAt);
+        if (campDepartTxt) {
+          label += ' · ' + _atT('at.timeline.campUntil', 'until {time}', { time: campDepartTxt });
+        }
       } else if (row.kind === 'plannedStart') {
         var psName = String((row.vars && row.vars.name) || '').trim();
         label = psName

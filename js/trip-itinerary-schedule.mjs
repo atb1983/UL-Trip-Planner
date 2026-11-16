@@ -173,6 +173,38 @@ function _toIsoLocal(ms) {
   } catch (_) { return null; }
 }
 
+function _dayStartMs(ms) {
+  var d = new Date(ms);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
+// Sun times are the app's own suggestion seam (`TripTimeAdvisor`), not a
+// second solar model. Without the bridge (unit context, SSR) the fallbacks are
+// the civil hours the old heuristic used.
+function _sunTimes(ms) {
+  try {
+    var A = (typeof globalThis !== 'undefined' && globalThis.TripTimeAdvisor)
+      || (typeof window !== 'undefined' && window.TripTimeAdvisor) || null;
+    if (A && typeof A.computeSunTimes === 'function') {
+      var st = A.computeSunTimes(new Date(ms));
+      if (st && typeof st === 'object') return st;
+    }
+  } catch (_) { /* no bridge — civil fallback */ }
+  return null;
+}
+
+function _campMinutes(ms) {
+  var st = _sunTimes(ms);
+  var m = st && typeof st.sunset === 'number' ? st.sunset : null;
+  return (typeof m === 'number' && isFinite(m)) ? m : 18 * 60;
+}
+
+function _sunriseMinutes(ms) {
+  var st = _sunTimes(ms);
+  var m = st && typeof st.sunrise === 'number' ? st.sunrise : null;
+  return (typeof m === 'number' && isFinite(m)) ? m : 7 * 60;
+}
+
 function _parseStartMs(draft) {
   if (!draft || !draft.startDate) return 0;
   var s = String(draft.startDate).trim();
@@ -202,8 +234,10 @@ function _tripEndMs(draft, startMs) {
   if (!(startMs > 0)) return 0;
   var dur = Number(draft && draft.durationDays);
   if (!(dur > 0)) dur = 1;
-  if (_isOvernightDraft(draft)) dur = Math.max(dur, 1);
-  else dur = Math.max(1, Math.round(dur));
+  // A sub-day window keeps its FRACTIONAL length: a trip that leaves 11:23 and
+  // is home by 08:15 is 0.87 day, and rounding it up to 1 stated the walk home
+  // an hour late (user report 2026-11). Only whole-day plans are rounded.
+  if (!_isOvernightDraft(draft)) dur = Math.max(1, Math.round(dur));
   var endMs = startMs + dur * 86400000;
   return isFinite(endMs) ? endMs : 0;
 }
@@ -263,22 +297,75 @@ export function deriveItinerarySchedule(draft) {
     }
   }
 
+  // A ROUND TRIP ENDS WHERE IT STARTED (user report 2026-11: an A→B→A
+  // overnight trip listed only the arrival at B and never the leg home). The
+  // trip window's end IS the return, so its arrival is the window end; with no
+  // window, mirror the outbound travel time. An authored `return` stop wins.
+  var destName = '';
+  var destWpId = '';
+  if (wps.length) {
+    var lastWp = wps[wps.length - 1] || {};
+    destName = _str(lastWp.name);
+    destWpId = _str(lastWp.id) || ('wp-' + (wps.length - 1));
+  }
+  if (!destName) destName = _str(draft.destinationName || draft.destination);
+  var hasReturnStop = false;
+  for (var rr = 0; rr < stops.length; rr++) {
+    if (stops[rr] && stops[rr].kind === 'return') { hasReturnStop = true; break; }
+  }
+  if (draft.roundTrip && !hasReturnStop) {
+    var backMs = endMs;
+    if (!(backMs > startMs) && totalSec > 0) backMs = startMs + totalSec * 2000;
+    if (backMs > startMs) {
+      stops.push({
+        waypointId: 'wp-return',
+        index: stops.length,
+        name: _str(draft.originName || draft.origin || 'Start') || 'Start',
+        kind: 'return',
+        plannedDepartureAt: null,
+        plannedArrivalAt: _toIsoLocal(backMs),
+        dayIndex: 0,
+        notes: 'Derived from the trip shape'
+      });
+    }
+  }
+
   var overnightCamps = [];
   var overnight = _isOvernightDraft(draft) || Number(draft.durationDays) > 1;
   if (overnight && startMs > 0 && endMs > startMs) {
     // Derive camp nights from duration/start: at least one camp for overnight/multi-day.
     var nights = Math.max(1, Math.round((endMs - startMs) / 86400000));
     if (_isOvernightDraft(draft)) nights = 1;
+    var travelMs = totalSec > 0 ? totalSec * 1000 : 0;
+    // ONE overnight on an out-and-back plan is spent at the far point: the
+    // destination is the turn-around, so the camp says where it is instead of a
+    // generic "Overnight camp". Multi-night plans stay generic — a night is not
+    // necessarily at the destination (user question 2026-11).
+    var campPlace = nights === 1 ? destName : '';
+    var campPlaceId = nights === 1 ? destWpId : '';
     for (var n = 0; n < nights; n++) {
-      var dayStart = startMs + n * 86400000;
-      var arriveBy = dayStart + 18 * 3600000; // heuristic evening pitch-by
-      var departNext = dayStart + 24 * 3600000 + 7 * 3600000; // heuristic next morning
-      if (departNext > endMs) departNext = 0;
+      var nightMs = startMs + n * 86400000;
+      // A night is an INTERVAL, not an instant: pitch at the day's SUGGESTED
+      // camp time (sunset), never 18 h after the clock the trip happened to
+      // start (user report 2026-11: start 11:23 printed camp at 05:23 next day).
+      var arriveBy = Math.max(
+        _dayStartMs(nightMs) + _campMinutes(nightMs) * 60000,
+        startMs + 30 * 60000);
+      var departNext = _dayStartMs(nightMs + 86400000) + _sunriseMinutes(nightMs + 86400000) * 60000;
+      // The LAST morning is backed off the trip's own end by the return leg:
+      // the window ends when the user is home, so leaving at `end - travel` is
+      // the only departure that makes the stated window true (user report:
+      // leave camp 05:23, home 08:15).
+      if (n === nights - 1 && draft.roundTrip && travelMs > 0 && (endMs - travelMs) > arriveBy) {
+        departNext = endMs - travelMs;
+      }
+      if (departNext > endMs) departNext = endMs;
+      if (departNext <= arriveBy) departNext = 0;
       overnightCamps.push({
         nightIndex: n,
         dayIndex: n,
-        waypointId: '',
-        name: nights === 1 ? 'Overnight camp' : ('Camp night ' + (n + 1)),
+        waypointId: campPlaceId,
+        name: campPlace || (nights === 1 ? 'Overnight camp' : ('Camp night ' + (n + 1))),
         plannedArriveBy: _toIsoLocal(arriveBy),
         plannedDepartAt: departNext ? _toIsoLocal(departNext) : null,
         notes: 'Derived from duration and start date'
