@@ -2587,9 +2587,19 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
   function gpMiniPreviewHtml(o) {
     o = o || {};
     var reading = gpMiniReading(o);
+    var ico = o.icon;
+    if (!ico || ico === '&#127754;' || ico === '\uD83C\uDF0A') {
+      var icons = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+      ico = icons.svgBox || icons.svgArchive || '';
+    } else if (typeof ico === 'string' && !/<svg[\s>]/i.test(ico)) {
+      // Replace unexpected emoji/text glyphs with a tinted stroke SVG.
+      var icons2 = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+      ico = icons2.svgBox || icons2.svgArchive || '';
+    }
+    var icoWarn = reading.noteCls && /gp-mini-note--warn/.test(reading.noteCls) ? ' gp-mini-note--warn' : '';
     return '<div class="widget-mini-preview gearpack-mini" data-gp-mini="1">' +
         '<div class="gp-mini-row">' +
-          '<span class="mp-ico" aria-hidden="true">' + (o.icon || '&#127754;') + '</span>' +
+          '<span class="mp-ico' + icoWarn + '" aria-hidden="true">' + ico + '</span>' +
           '<span class="gp-mini-info">' +
             '<span class="gp-mini-label">' + _esc(reading.label) + '</span>' +
             (reading.note
@@ -2630,7 +2640,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       // this block EVERY child would be hidden and the card would vanish
       // from the canvas (user report: gear pack missing on the active trip).
       gpMiniPreviewHtml({
-        icon: '&#127754;', t: t, total: totalCount, packed: packedCount,
+        t: t, total: totalCount, packed: packedCount,
         confirmNeeded: !!mini.confirmNeeded,
         recommendedMissing: mini.recommendedMissing
       });

@@ -7200,7 +7200,7 @@ function _gpRunPackAll(names, opts) {
       // the caller says so explicitly rather than letting a manual list borrow
       // the word "recommended".
       gpMiniPreviewHtml({
-        icon: (wxCtx && wxCtx.icon ? wxCtx.icon : '&#127754;'),
+        icon: (wxCtx && wxCtx.icon && /<svg[\s>]/i.test(String(wxCtx.icon)) ? wxCtx.icon : null),
         t: _tGp,
         total: progress.total,
         packed: progress.packed,
@@ -10692,6 +10692,9 @@ function _gpRunPackAll(names, opts) {
       // `justify-content: flex-start`, not by this container.
       '.gearpack-mini { display:flex; flex-direction:column; justify-content:center; align-items:stretch; gap:2px; padding:0 !important; } ' +
       '.gp-mini-row { display:flex; align-items:center; justify-content:flex-start; gap:8px; width:100%; min-width:0; } ' +
+      '.gp-mini-row .mp-ico { color: var(--text-secondary,#94a3b8); } ' +
+      '.gp-mini-row .mp-ico svg { display:block; width:14px; height:14px; } ' +
+      '.gp-mini-row .mp-ico.gp-mini-note--warn { color: var(--warning,#f59e0b); } ' +
       '.gp-mini-info { display:flex; flex-direction:column; gap:1px; min-width:0; flex:1; text-align:left; } ' +
       '.gp-mini-label { font-size:10px; font-weight:700; color:var(--text-primary,#f8fafc); line-height:1.2; } ' +
       // The note says what the count cannot: an unconfirmed checklist, and (in a
