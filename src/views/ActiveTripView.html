@@ -8919,6 +8919,28 @@
     border-radius: 999px;
     background: var(--warning, #f59e0b);
   }
+  /* A pending check that IS a door (the gear row). It is a real <button>, so
+     focus/keyboard and the 44px target come from the platform; only the native
+     chrome is stripped and the row's own amber surface kept. */
+  .at-tl-row-action {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
+    border: 0;
+    font: inherit;
+    text-align: left;
+    color: inherit;
+    cursor: pointer;
+  }
+  .at-tl-checks .at-tl-row-action:not(.is-done):not(.is-na):hover {
+    background: rgba(245, 158, 11, 0.16);
+  }
+  .at-tl-row-action:focus-visible {
+    outline: 2px solid var(--warning, #f59e0b);
+    outline-offset: 2px;
+  }
   /* "Nothing to review" is a real state: muted, never struck through, because
      it is not work the reader completed. */
   .at-tl-row.is-na .at-tl-text { color: var(--text-tertiary, #94a3b8); font-style: italic; }

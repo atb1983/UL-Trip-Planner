@@ -14350,6 +14350,8 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       mealsConfirmedCount: 3, mealsConfirmedAt: Date.now()
     };
     var pendingHost = { innerHTML: '' };
+    var pendingClick = null;
+    pendingHost.addEventListener = function (type, fn) { if (type === 'click') pendingClick = fn; };
     var pendingPanel = {
       querySelector: function (sel) { return sel === '#at-briefing-timeline' ? pendingHost : null; }
     };
@@ -14361,6 +14363,37 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       'the count rides on the gear check row itself');
     tester.assert(/data-at-tl-kind="check-packed"/.test(pendingHost.innerHTML),
       'and that row is still the gear check');
+    // The row is a DOOR (user request 2026-11): a real button, so the platform
+    // provides keyboard + focus, with a name that says what the press does.
+    tester.assert(/<button[^>]*class="at-tl-row at-tl-row-action"[^>]*data-at-tl-open="gear-pack"/.test(pendingHost.innerHTML),
+      'the pending gear row renders as a button door (got ' + pendingHost.innerHTML.slice(0, 260) + ')');
+    tester.assert(pendingHost.innerHTML.indexOf('Open gear pack') !== -1,
+      'and its accessible name states what the press does');
+    var openedPanels = [];
+    var prevShowPanel = w.globalShowPanel;
+    var prevSideRoute = w.atRoutePanelToSideInspector;
+    w.atRoutePanelToSideInspector = function () { return false; };
+    w.globalShowPanel = function (name, opts) { openedPanels.push({ name: name, opts: opts }); return true; };
+    try {
+      tester.assert(typeof pendingClick === 'function', 'precondition: the door is wired');
+      if (typeof pendingClick === 'function') {
+        pendingClick({ target: { closest: function (sel) {
+          return sel === '[data-at-tl-open]'
+            ? { getAttribute: function () { return 'gear-pack'; } } : null;
+        } } });
+      }
+      tester.assert(openedPanels.length === 1 && openedPanels[0].name === 'gear-checklist',
+        'tapping the row opens the gear pack panel (got ' + JSON.stringify(openedPanels) + ')');
+      tester.assert(openedPanels[0] && openedPanels[0].opts && openedPanels[0].opts.tool === true,
+        'as a TOOL open, so the roadmap does not move');
+      if (typeof pendingClick === 'function') {
+        pendingClick({ target: { closest: function () { return null; } } });
+      }
+      tester.assert(openedPanels.length === 1, 'a click outside a door does nothing');
+    } finally {
+      w.globalShowPanel = prevShowPanel;
+      w.atRoutePanelToSideInspector = prevSideRoute;
+    }
 
     // A confirmed pack keeps the plain label: the count there restates a
     // finished fact, and the row is struck through.
