@@ -368,7 +368,17 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
   // which keeps the What section fresh by design. Runs after the
   // What-fresh clear so the restored activity survives the mount.
   if (inspirationPending) {
-    try { tdHydrateInspirationDraft(canvasEl, inspirationPending); } catch (_) {}
+    try {
+      // A NEW trip opens on its START POINT only (see tdStartPointOnlyPrefill
+      // in draft.mjs): the hand-off seed may carry the planned trip's
+      // destination, waypoints and route, and those belong to that trip. Only
+      // the in-memory payload is sanitized — the stored draft is untouched, so
+      // a deployed/active trip keeps its route.
+      tdHydrateInspirationDraft(canvasEl,
+        (typeof globalThis.tdStartPointOnlyPrefill === 'function')
+          ? globalThis.tdStartPointOnlyPrefill(inspirationPending)
+          : inspirationPending);
+    } catch (_) {}
   }
   // Active Trip → "← Trip Designer" edit flow: restore the full deployed
   // draft — INCLUDING the What selection — and swap the deploy CTA to an
