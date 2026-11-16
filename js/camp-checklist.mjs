@@ -358,6 +358,17 @@ var CSS = ''
   + '.cc-lbl{flex:1 1 auto;min-width:0}'
   + '.cc-check{flex:none;width:18px;height:18px;border-radius:5px;border:1.5px solid rgba(148,163,184,0.55);display:grid;place-items:center;font-size:11px;font-weight:900;color:transparent;transition:background 0.15s ease,border-color 0.15s ease}'
   + '.cc-row[aria-pressed="true"] .cc-check{background:var(--success,#10b981);border-color:var(--success,#10b981);color:#04150d}'
+  + '.cc-tips{margin-top:10px;border:1px solid rgba(255,255,255,0.08);border-radius:10px;background:rgba(255,255,255,0.02);overflow:hidden}'
+  + '.cc-tips-sum{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 12px;min-height:44px;font:700 11.5px/1.3 Inter,system-ui,sans-serif;color:var(--text-secondary,#94a3b8)}'
+  + '.cc-tips-sum::-webkit-details-marker{display:none}'
+  + '.cc-tips-sum:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.04)}'
+  + '.cc-tips-sum:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px}'
+  + '.cc-tips-ico{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:999px;border:1px solid rgba(52,211,153,0.45);color:var(--success,#10b981);font-size:11px;font-weight:800;flex:none}'
+  + '.cc-tips-chev{margin-left:auto;color:var(--text-tertiary,#94a3b8);transition:transform 0.15s ease}'
+  + '.cc-tips[open] .cc-tips-chev{transform:rotate(180deg)}'
+  + '.cc-tips-body{padding:0 12px 10px 12px;border-top:1px solid rgba(255,255,255,0.06)}'
+  + '.cc-tip{margin:8px 0 0;font:500 11px/1.45 Inter,system-ui,sans-serif;color:var(--text-secondary,#94a3b8)}'
+  + '.cc-tip strong{color:var(--text-primary,#f8fafc);font-weight:700}'
   + '.cc-foot{display:flex;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid rgba(255,255,255,0.06)}'
   + '.cc-all-done{flex:1 1 auto;min-width:0;font:800 11px/1.3 Inter,system-ui,sans-serif;color:var(--success,#10b981)}'
   + '.cc-all-done[hidden]{display:none}'
@@ -426,6 +437,27 @@ function _writeDayState(dayIndex, mode, dayTicks) {
 function _syncActiveState() {
   _ctx = _dayMode(_activeDay);
   _state = readState(_ctx);
+}
+
+function _tipsHtml() {
+  var tips = (_ctx.mode === 'lift')
+    ? [
+        { k: 'campChecklist.tip.lnt.trash', f: 'Leave No Trace: pack out all trash, food scraps, and micro-trash. Do a final sweep of the campsite before you go.' },
+        { k: 'campChecklist.tip.lift.sleepDry', f: 'Before packing your sleeping bag or quilt, air it out and let condensation dry so it doesn’t get stored wet. Keep it in a dry liner or bag.' },
+        { k: 'campChecklist.tip.lift.shelterDry', f: 'Shake out and dry the shelter when possible; pack wet fabric separately from your sleep system and dry clothing.' },
+        { k: 'campChecklist.tip.lift.water', f: 'Refill and treat water for the next stretch, away from camp and water sources when possible.' }
+      ]
+    : [
+        { k: 'campChecklist.tip.lnt.general', f: 'Leave No Trace: camp on durable surfaces, minimize impact, and pack out everything you bring in.' },
+        { k: 'campChecklist.tip.sleepDry', f: 'Keep your sleeping bag or quilt dry: vent the shelter to reduce condensation, avoid cooking inside, and change out of damp layers before getting in.' },
+        { k: 'campChecklist.tip.waterDistance', f: 'Collect, filter, and wash at least 60 m / 200 ft (about 70 steps) from water sources and camp when possible.' },
+        { k: 'campChecklist.tip.foodStore', f: 'Store food and scented items securely and away from your sleeping area; follow local wildlife and bear guidance.' }
+      ];
+  var html = '';
+  for (var i = 0; i < tips.length; i++) {
+    html += '<p class="cc-tip">• ' + _esc(_t(tips[i].k, tips[i].f)) + '</p>';
+  }
+  return html;
 }
 
 function _listHtml() {
@@ -515,6 +547,8 @@ function _paint(focusKey) {
     _refs.allDone.hidden = !all;
     if (all) _refs.allDone.textContent = _t(_ctx.allDoneKey, _ctx.allDone);
   }
+  if (_refs.tipsTitle) _refs.tipsTitle.textContent = _t('campChecklist.tips.title', 'Leave No Trace & camp tips');
+  if (_refs.tipsBody) _refs.tipsBody.innerHTML = _tipsHtml();
   if (_refs.reset) _refs.reset.disabled = day.done === 0;
   if (focusKey && _refs.list) {
     try {
@@ -604,6 +638,10 @@ export function open(opts) {
         '</div>' +
         '<p class="cc-trip-line" id="cc-trip-line" hidden></p>' +
         '<div class="cc-list" role="group" aria-label="' + _esc(_t(_ctx.itemsAriaKey, _ctx.itemsAria)) + '"></div>' +
+        '<details class="cc-tips" data-cc-tips>' +
+          '<summary class="cc-tips-sum"><span class="cc-tips-ico" aria-hidden="true">?</span><span class="cc-tips-title"></span><span class="cc-tips-chev" aria-hidden="true">▾</span></summary>' +
+          '<div class="cc-tips-body"></div>' +
+        '</details>' +
       '</div>' +
       '<footer class="cc-foot">' +
         '<button type="button" class="cc-reset" data-cc-reset>\u21BA ' + _esc(_t('widget.pitch.resetDay', 'Reset day')) + '</button>' +
@@ -625,7 +663,10 @@ export function open(opts) {
     headCount: dlg.querySelector('#cc-head-count'),
     tripLine: dlg.querySelector('#cc-trip-line'),
     allDone: dlg.querySelector('[data-cc-alldone]'),
-    reset: dlg.querySelector('[data-cc-reset]')
+    reset: dlg.querySelector('[data-cc-reset]'),
+    tips: dlg.querySelector('[data-cc-tips]'),
+    tipsTitle: dlg.querySelector('.cc-tips-title'),
+    tipsBody: dlg.querySelector('.cc-tips-body')
   };
 
   // ONE delegated click owner on the dialog: every control is inside it, and the
