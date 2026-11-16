@@ -66,7 +66,23 @@ test('TripDialerCompanionCard: the on-trail card owns the clock, next stop and c
   const mount = (params) => withWindow({
     localStorage: mkLocalStorage({}),
     atDeriveTripState: () => 'active',
-    atCurrentLocation: () => ({ waypoints: [{ name: 'Trailhead' }, { name: 'Meadow' }], current: null }),
+    // Distances on the stops + the reached SET are what let the card project:
+    // no measurement means no projection, which the `bare` case below proves.
+    atCurrentLocation: () => ({
+      waypoints: [{ name: 'Trailhead', distKm: 0 }, { name: 'Meadow', distKm: 8 }],
+      visitedIds: ['wp-0'],
+      current: null,
+    }),
+    RouteUiHelpers: { baseKphForActivity: () => 4.5 },
+    atTripWindowEndInfo: () => ({ plannedEndMs: new Date(2026, 10, 17, 8, 0).getTime() }),
+    PaceEngine: {
+      projectReturn: () => ({
+        ok: true,
+        projectedAt: new Date(2026, 10, 17, 15, 34).getTime(),
+        deltaMin: 24,
+        state: 'behind',
+      }),
+    },
   }, () => renderCompanionCardHtml(params));
   const base = {
     draft: { origin: 'Sierra', startDate: '2099-04-10T06:00', routeId: 'r1', activity: 'hike', distance: 12, durationDays: 1 },
@@ -80,6 +96,9 @@ test('TripDialerCompanionCard: the on-trail card owns the clock, next stop and c
     'the running clock is the card\u2019s own hero (the ticker keeps its id)');
   assert.match(hosted, /⏱ 01:02:03/);
   assert.match(hosted, /Back by<\/span> <b>Nov 17, 08:00<\/b>/, 'the planned return rides beside it');
+  assert.match(hosted, /br-ot-back-proj/, 'the projected return rides the same row as the plan');
+  assert.match(hosted, /proj\. <b>Nov 17, 15:34<\/b>/, 'with the projected clock time');
+  assert.match(hosted, /\(\+24 min vs plan\)/, 'and the delta against the plan');
   assert.match(hosted, /class="br-ot-prog"/, 'one progress statement');
   assert.doesNotMatch(hosted, /atf-status-strip/, 'no host band inside or beside the card');
   assert.match(hosted, /data-br-checkin="1"/, 'the next stop can be checked in from here');
@@ -92,6 +111,19 @@ test('TripDialerCompanionCard: the on-trail card owns the clock, next stop and c
   assert.doesNotMatch(bare, /data-br-checkin/, 'no live trip \u2192 no check-in action');
   assert.doesNotMatch(bare, /data-jump-tab/, 'and no itinerary door');
   assert.match(bare, /br-card-sub/, 'the preview keeps its own header sub');
+  assert.doesNotMatch(bare, /br-ot-back-proj/, 'without a host row there is no projection to hang it on');
+
+  // No engine / no planned end → the projection is omitted, never fabricated.
+  const noEngine = withWindow({
+    localStorage: mkLocalStorage({}),
+    atDeriveTripState: () => 'active',
+    atCurrentLocation: () => ({
+      waypoints: [{ name: 'Trailhead', distKm: 0 }, { name: 'Meadow', distKm: 8 }],
+      visitedIds: ['wp-0'],
+      current: null,
+    }),
+  }, () => renderCompanionCardHtml({ ...base, onTrail: { clock: '\u23f1 01:02:03', returnLabel: 'Nov 17, 08:00', routeTab: true } }));
+  assert.doesNotMatch(noEngine, /br-ot-back-proj/, 'no pace engine → no projection (never a guess)');
 });
 
 test('TripDialerCompanionCard: gear counts the pack, not the stored checklist', () => {

@@ -262,4 +262,33 @@ export function buildTrailProgress(input) {
   };
 }
 
-export default { waypointId, isArrivalRecord, buildTrailProgress };
+/**
+ * Compose the projected return from the ONE pace engine (docs §3.9). Both the
+ * companion card and the Trail chronology call this, so "back by 15:10 · proj.
+ * 15:34" is one comparison of moving time against the plan's end — not a
+ * second ETA formula inside a widget. `PaceEngine` owns the arithmetic; this is
+ * only the seam that makes it reachable from an ESM service.
+ *
+ * Returns `{ ok: false }` when there is no clock, no remaining distance, or no
+ * engine loaded. Never a guess.
+ */
+export function composeReturnProjection(input) {
+  var src = input || {};
+  try {
+    var PE = (typeof window !== 'undefined') ? window.PaceEngine : null;
+    if (!PE || typeof PE.projectReturn !== 'function') return { ok: false, reason: 'no-engine' };
+    return PE.projectReturn({
+      nowMs: src.nowMs,
+      remainingKm: src.remainingKm,
+      baseKph: src.baseKph,
+      avgKph: src.avgKph,
+      plannedAtMs: src.plannedAtMs,
+      breakAllowanceMin: src.breakAllowanceMin,
+      deadBandMin: src.deadBandMin
+    });
+  } catch (_) {
+    return { ok: false, reason: 'error' };
+  }
+}
+
+export default { waypointId, isArrivalRecord, buildTrailProgress, composeReturnProjection };
