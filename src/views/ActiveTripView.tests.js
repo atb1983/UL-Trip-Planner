@@ -409,7 +409,10 @@ tester.group('Group 1 — Template constants are non-empty + structured', functi
   // CTA (#at-deploy-btn) is rendered under the stepper with the icon +
   // label children that atHydrateDeployBtn + atWireDeployBtn expect.
   tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'id="at-deploy-btn"', 'AT_HERO renders the NEXT/confirm deploy button');
-  tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'class="deploy-icon"', 'deploy button has the icon slot');
+  // User request: the deploy CTA is label-only. The phase glyph slot is gone,
+  // so atHydrateDeployBtn must not query one either.
+  tester.assert(sandbox.window.AT_HERO_TEMPLATE.indexOf('class="deploy-icon"') === -1,
+    'deploy button has no icon slot');
   tester.assertContains(sandbox.window.AT_HERO_TEMPLATE, 'class="deploy-label"', 'deploy button has the label slot');
   // Mockup v2 footer anatomy: the CTA row is the .hero-footer flex
   // (step hint LEFT + morphing CTA RIGHT), not the old under-step grid.
@@ -9739,11 +9742,10 @@ tester.group('Group 24-D4b — completed deploy CTA morphs to RETURN TO DASHBOAR
   sandbox.window.atHydrateDeployBtn(canvas);
   tester.assert(attrs.label === 'EXPEDITION COMPLETED \u2713',
     'completed CTA starts as EXPEDITION COMPLETED ✓ (got "' + attrs.label + '")');
-  // The slot draws a canonical stroke SVG from UL_ICONS (✅ is only its
-  // fallback when the registry is absent), so the assertion is by icon family.
-  const initialIcon = attrs.icon;
-  tester.assert((/<svg/i.test(attrs.icon) || attrs.icon === '\u2705') && /return to Dashboard/i.test(attrs.aria),
-    'completed CTA keeps its icon (stroke SVG, or the glyph fallback) + return-to-Dashboard aria (got "' + attrs.icon + '")');
+  // Label-only CTA (user request): the button carries no phase glyph, and its
+  // accessible name still states the return.
+  tester.assert(attrs.icon === '' && /return to Dashboard/i.test(attrs.aria),
+    'completed CTA is label-only and keeps the return-to-Dashboard aria');
   tester.assert(typeof capturedTimer === 'function', 'morph timer armed on the real-DOM canvas');
   const fire = capturedTimer;
   // Re-hydration before the timer fires must NOT arm a second timer and
@@ -9754,12 +9756,10 @@ tester.group('Group 24-D4b — completed deploy CTA morphs to RETURN TO DASHBOAR
   tester.assert(attrs.label === 'EXPEDITION COMPLETED \u2713',
     're-hydration before the morph keeps the celebratory label');
 
-  // Fire the morph: label + icon + aria flip to the dashboard return.
+  // Fire the morph: label + aria flip to the dashboard return.
   fire();
   tester.assert(attrs.label === 'RETURN TO DASHBOARD',
     'after the morph the CTA reads RETURN TO DASHBOARD (got "' + attrs.label + '")');
-  tester.assert(attrs.icon !== initialIcon && attrs.icon.length > 0,
-    'morphed CTA swaps to the dashboard icon (got "' + attrs.icon + '")');
   tester.assert(attrs.aria === 'Return to Dashboard', 'morphed CTA aria reads Return to Dashboard');
 
   // Re-hydration after the morph keeps RETURN TO DASHBOARD (no revert).

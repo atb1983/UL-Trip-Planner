@@ -1871,11 +1871,6 @@
     transition: all 0.25s ease;
   }
 
-  .deploy-btn .deploy-icon {
-    font-size: 14px;
-    flex-shrink: 0;
-  }
-
   .deploy-btn .deploy-label {
     white-space: nowrap;
   }
@@ -1970,12 +1965,6 @@
     justify-content: center;
     border-radius: 12px;
     margin-top: 10px;
-  }
-
-  /* hide rocket icon when ::before handles the indicator */
-  .deploy-btn.active .deploy-icon,
-  .deploy-btn.complete .deploy-icon {
-    display: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -7011,7 +7000,6 @@
      size and tint, and the mark is the canonical UL_ICONS stroke SVG — so the
      hint, the chip, the CTA and the review rows all draw icons from one
      family, and a red row's mark is red without a second rule. */
-  .hero-footer .deploy-icon,
   .hero-footer .cta-ico {
     display: inline-grid;
     place-items: center;
@@ -7022,7 +7010,6 @@
     background: rgba(255, 255, 255, 0.16);
     color: inherit;
   }
-  .hero-footer .deploy-icon > svg,
   .hero-footer .cta-ico > svg { display: block; width: 14px; height: 14px; }
   .hero-footer .hint-ico > svg { display: block; width: 12px; height: 12px; }
   .hero-footer .predep-checks-row-ico { color: #fca5a5; }
