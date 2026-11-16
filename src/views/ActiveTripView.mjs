@@ -2556,6 +2556,15 @@ var AT_CANVAS_TEMPLATE =
       '</div>' +
       // Active Trip side panel — mounts the mockup-matched ActiveTripFullWidget
       '<div class="at-side-panel at-side-activetrip" id="at-side-activetrip-panel" style="display:none;">' +
+        // The Briefing ⇄ Timeline views are reachable from THIS panel too (user
+        // request 2026-11): a live trip lands on the Active Trip panel, so
+        // without this strip the timeline lived one rail tab away. These
+        // buttons reveal the briefing panel and select its pane — one tablist
+        // state, never a second copy of the timeline.
+        '<div class="at-side-tabs at-side-tabs--nav">' +
+          '<button type="button" class="at-side-tab" data-at-briefing-tab="briefing" data-at-briefing-remote="1" data-i18n="at.timeline.tabBriefing">Briefing</button>' +
+          '<button type="button" class="at-side-tab" data-at-briefing-tab="timeline" data-at-briefing-remote="1" data-i18n="at.timeline.tab">Timeline</button>' +
+        '</div>' +
         '<div id="at-canvas-inspector-activetrip"></div>' +
       '</div>' +
       // Journal side panel — mounts the mockup-matched JournalFullWidget
@@ -8542,6 +8551,31 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 // Briefing ⇄ Timeline. The panes are siblings in the panel, so the toggle is
 // one list of nodes plus the tab's own ARIA state; the rail/offline footer
 // belongs to the Briefing view and goes with it.
+// A Briefing/Timeline press from the ACTIVE TRIP side panel: that panel is not
+// inside `.at-side-briefing`, so the tab switcher below cannot find a panel to
+// own the press. Reveal the briefing panel (the sidebar's other view) and let
+// atSetBriefingTab set the pane — the Active Trip view is one tab switch away.
+function atRevealSideBriefingPanel() {
+  try {
+    var doc = (typeof document !== 'undefined') ? document : null;
+    if (!doc || typeof doc.getElementById !== 'function') return null;
+    var aside = doc.getElementById('at-canvas-side');
+    var panel = (aside && aside.querySelector) ? aside.querySelector('.at-side-briefing') : null;
+    if (!panel) return null;
+    if (panel.style) panel.style.display = '';
+    var hideIds = ['at-side-activetrip-panel', 'at-side-journal-panel', 'at-side-gear-panel'];
+    for (var i = 0; i < hideIds.length; i++) {
+      var el = doc.getElementById(hideIds[i]);
+      if (el && el.style) el.style.display = 'none';
+    }
+    var copy = doc.getElementById('at-side-briefing-content');
+    if (copy && copy.style) copy.style.display = '';
+    var mapCard = doc.getElementById('td-canvas-map-card');
+    if (mapCard && mapCard.style) mapCard.style.display = '';
+    return panel;
+  } catch (_) { return null; }
+}
+
 function atSetBriefingTab(panel, tab) {
   try {
     if (!panel || typeof panel.querySelector !== 'function') return false;
@@ -17560,6 +17594,11 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     var btn = (target && target.closest) ? target.closest('[data-at-briefing-tab]') : null;
     if (!btn) return;
     var panel = (btn.closest && btn.closest('.at-side-briefing')) || null;
+    // The strip inside the ACTIVE TRIP panel names the briefing views but
+    // lives in another panel; reveal the briefing panel it switches to.
+    if (!panel && btn.getAttribute && btn.getAttribute('data-at-briefing-remote') === '1') {
+      panel = atRevealSideBriefingPanel();
+    }
     if (!panel) return;
     if (typeof ev.preventDefault === 'function') ev.preventDefault();
     atSetBriefingTab(panel, btn.getAttribute('data-at-briefing-tab') === 'timeline' ? 'timeline' : 'briefing');
