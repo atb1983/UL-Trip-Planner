@@ -8785,6 +8785,25 @@
     margin: 0 0 10px;
     color: var(--text-tertiary, #94a3b8);
   }
+  /* Offline verdict (user request 2026-11): the full Offline & freshness card
+     stands down on the Active Trip, so this footer line is the briefing's ONE
+     statement that the trip works without a signal. Same glyph/tone as the
+     Active Trip panel's footer line, so the two surfaces read the same fact
+     the same way. Hidden by atHydrateOfflineCard when the gate says no. */
+  .at-side-briefing-foot {
+    padding: 8px 0 2px;
+  }
+  .at-side-offline-ready {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-tertiary, #94a3b8);
+    text-align: center;
+  }
+  .at-side-offline-ready::before {
+    content: '\2713 ';
+    color: var(--success, #10b981);
+    font-weight: 700;
+  }
 
   /* Active Trip inspector panel (mount target for ActiveTripFullWidget) —
      chrome matches the Briefing/Gear side panels (user request): the

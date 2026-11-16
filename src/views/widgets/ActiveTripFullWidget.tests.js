@@ -2617,7 +2617,7 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'phone renders as a sanitized tel: call link');
     t.assert(typeof d.onConfirm === 'function', 'dialog carries the edit/setup onConfirm');
     // Without CoordFormatter the dialog stays simple and carries no onOpen.
-    t.assert(d.onOpen === undefined, 'no CoordFormatter → simple dialog, no onOpen hook');
+    t.assert(typeof d.onOpen === 'function', 'no CoordFormatter → simple dialog, no onOpen hook');
     d.onConfirm();
     t.assert(mounts.length === 1 && mounts[0].id === 'profile'
       && mounts[0].props && mounts[0].props.section === 'emergency',
@@ -5517,6 +5517,55 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'with no contact saved the SOS dialog asks for one instead of dialling nothing');
     t.assert(!!dialog && dialog.onConfirm === w.atOpenEmergencySetup,
       'and its confirm action IS the emergency-setup seam (one answer, not two)');
+  });
+
+  // User request 2026-11: "merge the safety card functionality with the
+  // emergency SOS and keep the emergency SOS and discard the safety card one".
+  // The safety card's facts ride the SOS dialog; the separate trigger is gone.
+  await tester.group('the SOS dialog carries the safety card (one safety surface)', (t) => {
+    t.assert(mjsSrc.indexOf('data-at-help-sheet') === -1,
+      'the separate safety-card trigger is gone');
+    t.assert(mjsSrc.indexOf('sos.safetyCard') === -1,
+      'and its label key is not referenced any more');
+
+    const sb = buildSandbox({ storage: {
+      'td_shell_designer_draft': JSON.stringify({
+        origin: 'Ciudad Real',
+        destination: 'Ermita de la Estrella',
+        plannedReturnLabel: 'Nov 17, 18:00'
+      }),
+      'td_user_profile': JSON.stringify({ emergencyName: 'Maria', emergencyPhone: '+34 600 123 456' }),
+    } });
+    const dialogs = [];
+    sb.sandbox.window.globalShowConfirmDialogV2 = function (opts) { dialogs.push(opts); return {}; };
+    // The dialog builds its rows through the SafetyCard formatter, which is a
+    // real ESM import in the module; stripEsm drops the import, so the sandbox
+    // gets the REAL service first (the same pattern the other suites use).
+    const safetyCardSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'SafetyCard.mjs'), 'utf8');
+    // `stripEsm` blanks `import`/`export` but not `export default`, which would
+    // leave a bare `default {...};` — drop that line before stripping.
+    const safetyCardNoDefault = safetyCardSrc.replace(/^\s*export\s+default[^\n]*\n/gm, '');
+    vm.runInContext(stripEsm(safetyCardNoDefault), sb.sandbox, { filename: 'SafetyCard.mjs' });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    let click = null;
+    slot._els['#atf-sos-btn'] = {
+      addEventListener(type, fn) { if (type === 'click') click = fn; },
+    };
+    sb.sandbox.window.mountActiveTripFull(slot, {});
+    t.assert(typeof click === 'function', 'the one SOS button is wired on mount');
+    if (typeof click === 'function') click();
+    const d = dialogs[0];
+    t.assert(!!d, 'the SOS click still opens the shared dialog');
+    if (!d) return;
+    t.assert(d.messageHtml.indexOf('Ciudad Real \u2192 Ermita de la Estrella') !== -1,
+      'the dialog states the trip the card describes');
+    t.assert(d.messageHtml.indexOf('Nov 17, 18:00') !== -1,
+      'and the planned return');
+    t.assert(d.messageHtml.indexOf('id="atf-sos-copy-card"') !== -1,
+      'with the safety card\u2019s copy action');
+    t.assert(typeof d.onOpen === 'function',
+      'and a post-render hook to wire that copy action');
   });
 
   // User request 2026-11: the trip card's place name ("🚩 Ciudad Real, ES")

@@ -2509,6 +2509,13 @@ var AT_CANVAS_TEMPLATE =
         // Quick Risks card, not above the whole briefing.
         '<div id="at-canvas-inspector"></div>' +
         '<div class="at-side-briefing-copy" id="at-side-briefing-content"></div>' +
+        // Offline verdict in the briefing FOOTER (user request 2026-11): the
+        // full Offline & freshness card stands down on the Active Trip, and
+        // this one line carries its answer — can this trip leave the signal
+        // behind? Hidden when offline support is off (atHydrateOfflineCard).
+        '<div class="at-side-briefing-foot">' +
+          '<div class="at-side-offline-ready" id="at-side-offline-ready" data-bind="at-side-offline-ready" data-i18n="designer.offline.verdict.ready">Ready offline</div>' +
+        '</div>' +
       '</div>' +
       // Active Trip side panel — mounts the mockup-matched ActiveTripFullWidget
       '<div class="at-side-panel at-side-activetrip" id="at-side-activetrip-panel" style="display:none;">' +
@@ -7800,20 +7807,14 @@ function atSyncSummaryStepAsideCards(canvas, step) {
   var summary = atResolveActiveStep(step) === 'summary';
   var mapCard = canvas.querySelector('#td-canvas-map-card');
   if (mapCard) mapCard.hidden = summary || !atMapPluginEnabled();
+  // The Offline & freshness card never surfaces here (user request 2026-11):
+  // the briefing footer states the one fact it exists for ("Ready offline"),
+  // so the card's rows would duplicate the briefing on every live step. This
+  // pass owns the hidden flag because it runs last on a step switch — leaving
+  // the unhide to `atHydrateOfflineCard` alone let a step change bring the
+  // card back.
   var offCard = canvas.querySelector('#td-canvas-offline');
-  if (offCard) {
-    // The summary recap owns that column, but on every live step the offline
-    // card keeps its own support gate. Hiding it unconditionally (the previous
-    // rule) removed the card from the whole trip.
-    var allowed = !summary;
-    if (summary) {
-      offCard.hidden = true;
-      try { if (offCard.setAttribute) offCard.setAttribute('data-at-summary-hidden', '1'); } catch (_) {}
-    } else {
-      offCard.hidden = !allowed;
-      try { if (offCard.removeAttribute) offCard.removeAttribute('data-at-summary-hidden'); } catch (_) {}
-    }
-  }
+  if (offCard) offCard.hidden = true;
 }
 
 function atApplyStepWidgetLayout(canvas, step) {
@@ -16699,43 +16700,39 @@ function atOpenCanvasMapReadOnly(canvas, fallback, inlineRoute) {
 // it most (a walker already on the trail).
 function atHydrateOfflineCard(canvas) {
   try {
-    if (!canvas || typeof canvas.querySelector !== 'function') return;
-    var card = canvas.querySelector('#td-canvas-offline');
-    if (!card) {
-      try { delete canvas.__tdTripState; } catch (_) {}
-      return;
-    }
-    if (atResolveActiveStep() === 'summary') { card.hidden = true; return; }
-    var draft = atReadRawTripDraft();
-    if (!draft || (!draft.origin && !draft.destination)) {
-      try { delete canvas.__tdTripState; } catch (_) {}
-      card.hidden = true;
-      return;
-    }
-    // The card measures the trip the HOST renders, not the Designer's global
-    // store (which is empty in an Active Trip — it used to answer "No trip set"
-    // over a started trip).
-    canvas.__tdTripState = {
-      origin: draft.origin || '',
-      destination: draft.destination || '',
-      originLat: draft.originLat,
-      originLon: draft.originLon,
-      destinationLat: draft.destinationLat,
-      destinationLon: draft.destinationLon
-    };
-    card.hidden = false;
-    var wire = (typeof window !== 'undefined') ? window.tdWireOfflineReadiness : null;
-    if (typeof wire === 'function') wire(canvas);
-    var restore = (typeof window !== 'undefined') ? window.tdRestoreOfflineCardState : null;
-    if (typeof restore === 'function') restore(canvas);
-    var alreadyRead = (typeof card.getAttribute === 'function'
-      && card.getAttribute('data-at-offline-read') === '1');
-    if (!alreadyRead) {
-      var refresh = (typeof window !== 'undefined') ? window.tdRefreshOfflineReadiness : null;
-      if (typeof refresh === 'function') refresh(canvas);
-      if (typeof card.setAttribute === 'function') card.setAttribute('data-at-offline-read', '1');
+    if (canvas && typeof canvas.querySelector === 'function') {
+      var card = canvas.querySelector('#td-canvas-offline');
+      if (card) {
+        // The Designer's card is not the Active Trip's surface any more: it is
+        // hidden on every step and its verdict is restated in the briefing
+        // footer (user request 2026-11). The card keeps its own owner and keys
+        // for the Designer canvas, which still renders it.
+        card.hidden = true;
+        try { if (card.setAttribute) card.setAttribute('data-at-offline-read', '1'); } catch (_) {}
+      }
     }
   } catch (_) { /* never break the view */ }
+  atSyncOfflineReadyVerdict(canvas);
+}
+
+// The briefing footer's one offline fact. Truth is the offline-support gate —
+// the same function the card's own refresh reads — so the line cannot claim
+// offline readiness the app is not allowed to provide.
+function atSyncOfflineReadyVerdict(canvas) {
+  try {
+    var doc = (canvas && canvas.ownerDocument)
+      || ((typeof document !== 'undefined') ? document : null);
+    var node = (doc && typeof doc.getElementById === 'function')
+      ? doc.getElementById('at-side-offline-ready') : null;
+    if (!node) return;
+    var allowed = true;
+    try {
+      if (typeof window !== 'undefined' && typeof window.isOfflineSupportAllowed === 'function') {
+        allowed = !!window.isOfflineSupportAllowed();
+      }
+    } catch (_) { allowed = true; }
+    node.hidden = !allowed;
+  } catch (_) { /* the verdict is decoration next to the trip itself */ }
 }
 
 function atRefreshTripMapPreview(canvas) {

@@ -4246,7 +4246,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.sos.copied': 'Coordinates copied',
     'widget.activeTrip.sos.unavailable': '⚠️ Location unavailable — enable location access and try again.',
     'widget.activeTrip.sos.protocol': 'SOS protocol',
-    'widget.activeTrip.sos.safetyCard': 'Safety card',
+    'widget.activeTrip.sos.copyCard': 'Copy safety card',
+    'widget.activeTrip.sos.cardCopied': '✓ Safety card copied',
+    'widget.activeTrip.sos.cardCopyFailed': 'Could not copy the safety card',
     'widget.activeTrip.sos.protocolBody': 'Whistle: 3 blasts every 30 s. Flash: 6 flashes every 60 s. Stay put unless in immediate danger; conserve phone battery.',
     // Active Trip inspector panel (ActiveTripFullWidget) — Conditions card,
     // trip-window hazard rows + wrap summary (user request 2026-09).
@@ -15244,7 +15246,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.activeTrip.sos.copied': 'Coordenadas copiadas',
     'widget.activeTrip.sos.unavailable': '⚠️ Ubicación no disponible — activa el acceso a la ubicación e inténtalo de nuevo.',
     'widget.activeTrip.sos.protocol': 'Protocolo SOS',
-    'widget.activeTrip.sos.safetyCard': 'Tarjeta de seguridad',
+    'widget.activeTrip.sos.copyCard': 'Copiar tarjeta de seguridad',
+    'widget.activeTrip.sos.cardCopied': '✓ Tarjeta de seguridad copiada',
+    'widget.activeTrip.sos.cardCopyFailed': 'No se pudo copiar la tarjeta de seguridad',
     'widget.activeTrip.sos.protocolBody': 'Silbato: 3 pitidos cada 30 s. Destello: 6 destellos cada 60 s. No te muevas salvo peligro inmediato; ahorra batería del móvil.',
     // Active Trip inspector panel (ActiveTripFullWidget) — Conditions card,
     // trip-window hazard rows + wrap summary (user request 2026-09).
