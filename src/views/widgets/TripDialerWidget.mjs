@@ -33,6 +33,13 @@
 
 'use strict';
 
+// ONE read of the trip's on-trail state (src/services/TrailSnapshot.mjs):
+// waypoints, route-scoped check-ins, the Return checkpoint, the running break
+// and the shared progression. The widget used to count its own check-in chain
+// and resolve its own return rule, which is how it could state a different
+// "3 of 4" than the hero band and the route pane for the same trip.
+import { readTrailSnapshot } from '/js/services/TrailSnapshot.mjs';
+
 // D13 (audit PR-SEP-9): the two dismissal accessors, the two forward seams and
 // the dashboard rule table are owned by trip-dialer-facts.mjs, which the full
 // widget reads too. This file kept private copies of all four, which is how the
@@ -2803,6 +2810,14 @@ function readTrailBreak(draft) {
   try {
     if (typeof window !== 'undefined' && window.WaypointCheckins
         && typeof window.WaypointCheckins.activeTripBreak === 'function') {
+      // The snapshot wraps the SAME store reader; reading through it keeps the
+      // dialer's break line and its progress line on one record set. A host
+      // sandbox without the import falls through to the store directly rather
+      // than letting an undefined binding take the read down with it.
+      if (typeof readTrailSnapshot === 'function') {
+        var snap = readTrailSnapshot(draft);
+        if (snap && snap.ok) return snap.activeBreak || null;
+      }
       return window.WaypointCheckins.activeTripBreak(window.localStorage, draft || {}) || null;
     }
   } catch (_) {}
@@ -2819,6 +2834,14 @@ function readTrailBreak(draft) {
 // every reader sees one chain, not a route chain with an exception bolted on.
 // Every surface that asks "what is left to log?" asks here.
 function trailChainState(draft) {
+  // The shared snapshot is the ONE answer when its bridges are present; the
+  // local count below stays only as the bare-mount fallback (no store).
+  try {
+    if (typeof readTrailSnapshot === 'function') {
+      var snap = readTrailSnapshot(draft);
+      if (snap && snap.ok && snap.chain) return snap.chain;
+    }
+  } catch (_) { /* fall through to the local read */ }
   var wps = readTrailWaypoints(draft);
   var cis = readTrailCheckins(draft);
   var logged = Object.create(null);
