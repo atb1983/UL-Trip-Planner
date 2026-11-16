@@ -594,6 +594,19 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
   var mapChip, mapSub, mapSubTitle = '';
   var bbox = (typeof tdTripCacheBbox === 'function') ? tdTripCacheBbox(canvasEl) : null;
   var bboxKey = bbox ? _bboxKey(bbox) : '';
+  // A "no location" error belongs to the state the card was in when the job
+  // ran, not to the trip (user report 2026-11: the card said "Add a location to
+  // size the area" over a trip whose Where section names ciudad real). It is a
+  // state the map row already states, so once an area exists the job line is
+  // cleared instead of aging on screen.
+  try {
+    var staleJob = canvasEl._tdOfflineCacheJob;
+    if (bbox && staleJob && staleJob.status === 'error'
+        && (staleJob.code === 'no-location'
+            || staleJob.message === _t('designer.offline.map.none', 'Add a location to size the area'))) {
+      _setJobStatus(canvasEl, 'idle', '');
+    }
+  } catch (_) { /* the job line is progress chrome — never block the card */ }
   // A reading is reused for the SAME area — EXCEPT an 'unknown' one. 'unknown'
   // is the mark of a check that could not be made (the map seam not loaded
   // yet, a read that threw, a probe that timed out), not a measurement, and
@@ -805,10 +818,15 @@ globalThis.tdOfflineCacheSummary = function tdOfflineCacheSummary(state, canvasE
  *   (caller drives its own busy/progress UI, e.g. the Create Trip bar).
  */
 
-function _setJobStatus(canvasEl, status, message) {
+function _setJobStatus(canvasEl, status, message, code) {
   if (!canvasEl) return;
   try {
-    canvasEl._tdOfflineCacheJob = { status: status || 'idle', message: message || '', at: Date.now() };
+    canvasEl._tdOfflineCacheJob = {
+      status: status || 'idle',
+      message: message || '',
+      code: code || '',
+      at: Date.now()
+    };
   } catch (_) {}
   try {
     var card = canvasEl.querySelector ? canvasEl.querySelector('#td-canvas-offline') : null;
@@ -924,8 +942,8 @@ globalThis.tdMarkOfflineCacheCurrent = function tdMarkOfflineCacheCurrent(canvas
   _markOfflineCacheCurrent(canvasEl, st || _canvasTripState(canvasEl));
 };
 
-globalThis.tdSetOfflineCacheJobStatus = function tdSetOfflineCacheJobStatus(canvasEl, status, message) {
-  _setJobStatus(canvasEl, status, message);
+globalThis.tdSetOfflineCacheJobStatus = function tdSetOfflineCacheJobStatus(canvasEl, status, message, code) {
+  _setJobStatus(canvasEl, status, message, code);
 };
 
 globalThis.tdCacheEverything = function tdCacheEverything(canvasEl, opts) {
