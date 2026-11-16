@@ -14276,6 +14276,12 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(ct.indexOf('role="tablist"') !== -1
     && ct.indexOf('role="tablist"') < ct.indexOf('data-at-briefing-tab="timeline"'),
     'inside a real tablist');
+  // The Active Trip side panel (the live trip's default view) offers the same
+  // Briefing/Timeline switch (user request 2026-11): the timeline must not be
+  // one rail tab away from the trip it logs.
+  tester.assert(/id="at-side-activetrip-panel"[\s\S]{0,900}data-at-briefing-remote="1"/.test(ct)
+    && /data-at-briefing-remote="1"[\s\S]{0,300}data-at-briefing-tab="timeline"/.test(ct),
+    'the Active Trip side panel also offers the Briefing/Timeline views');
   tester.assert(ct.indexOf('id="at-side-timeline-pane"') !== -1 && ct.indexOf('id="at-briefing-timeline"') !== -1,
     'with its own tabpanel and log host');
 
