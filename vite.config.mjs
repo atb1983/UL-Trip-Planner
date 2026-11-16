@@ -504,6 +504,21 @@ const staticFilesPlugin = {
         atomicCopyFile(path.join(panelsSrc, pf), path.join(publicPanelsDir, pf));
       }
     }
+
+    // Components: src/components/*.mjs → public/js/components/. Runtime ESM
+    // modules imported by URL as `/js/components/<Name>.mjs` (same contract as
+    // widgets/panels/services/utils). TripDialerWidget and other consumers
+    // import these directly; without this mirror the browser gets a 404 (and a
+    // SW "unexpected error" when the fetch strategy rejects on the miss).
+    const componentsSrc = path.join(projectRoot, 'src', 'components');
+    if (fs.existsSync(componentsSrc)) {
+      const publicComponentsDir = path.join(PUBLIC_DIR, 'js', 'components');
+      fs.mkdirSync(publicComponentsDir, { recursive: true });
+      for (const cf of fs.readdirSync(componentsSrc)) {
+        if (!cf.endsWith('.mjs') || cf.endsWith('.tests.js')) continue;
+        atomicCopyFile(path.join(componentsSrc, cf), path.join(publicComponentsDir, cf));
+      }
+    }
     // Stores: src/stores/*.mjs → public/js/stores/. The shell module block
     // imports the two trip-store owners as `/js/stores/<Name>.mjs`
     // (root-absolute, same contract as widgets/services/panels). Without
