@@ -4212,6 +4212,11 @@ async function runTests() {
     t.assert(html.indexOf('id="tp-act-pack-review"') !== -1
       && html.indexOf('id="tp-act-pack"') === -1,
       'the card offers Review gear, not a blind Pack All');
+    t.assert(html.indexOf('class="tp-btn-action tp-btn-pack-review" id="tp-act-pack-review"') !== -1,
+      'Review gear uses the green action class');
+    t.assert(/tp-btn-action\.tp-btn-pack-review\{[^}]*background:var\(--success,#10b981\)/.test(html)
+      && /tp-btn-action\.tp-btn-pack-review\{[^}]*color:#fff/.test(html),
+      'Review gear is a success-green fill with white text');
 
     const reviewBtn = slot.querySelector('#tp-act-pack-review');
     t.assert(reviewBtn && reviewBtn._handlers && reviewBtn._handlers.click && reviewBtn._handlers.click.length > 0,
