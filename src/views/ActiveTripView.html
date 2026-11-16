@@ -6658,6 +6658,28 @@
     border-color: rgba(255, 255, 255, 0.26);
     background: rgba(255, 255, 255, 0.07);
   }
+  /* THE PENDING-REVIEW PILL reads amber like the checklist rows it stands for
+     (user request 2026-11): the chip is only on screen while optional reviews
+     are owed, so its neutral grey surface was the last place "still pending"
+     lost the amber language — the count badge beside it was already amber.
+     `.is-severe` keeps its red: a required hazard is not an optional review,
+     and its rules below come later, so they win this one. */
+  .predep-checks-chip:not(.is-severe) {
+    border-color: rgba(245, 158, 11, 0.35);
+    background: rgba(245, 158, 11, 0.09);
+    color: #fcd34d;
+  }
+  .predep-checks-chip:not(.is-severe):hover {
+    border-color: rgba(245, 158, 11, 0.55);
+    background: rgba(245, 158, 11, 0.15);
+  }
+  .predep-checks-chip:not(.is-severe) .predep-checks-ico {
+    background: rgba(245, 158, 11, 0.16);
+    color: #fcd34d;
+  }
+  .predep-checks-chip:not(.is-severe) .predep-checks-what {
+    color: #fcd34d;
+  }
   .predep-checks-chip:focus-visible {
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
