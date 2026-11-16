@@ -8865,9 +8865,12 @@
   }
   .at-tl-row {
     display: grid;
-    grid-template-columns: 78px 14px 1fr;
+    /* The stamp is 13 characters ("Nov 16 · 13:36"); 78px was narrower than
+       the text, so it overflowed into the gap and the pending pill sat flush
+       against the clock (user report 2026-11: "the cells don't have gap"). */
+    grid-template-columns: 92px 10px 1fr;
     align-items: center;
-    gap: 8px;
+    column-gap: 10px;
     padding: 6px 0;
     border-bottom: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.12));
     font-size: 12px;
@@ -8920,7 +8923,7 @@
      dot outline uses, so "happened" and "not yet" are one vocabulary instead
      of a round event dot versus a pill. */
   .at-tl-row.is-done .at-tl-dot {
-    width: 14px;
+    width: 10px;
     height: 6px;
     border-radius: 999px;
     background: var(--success, #34d399);
@@ -8931,11 +8934,11 @@
      future row states one thing — it has not happened — and only then does the
      kind's own colour matter. Placed after the kind rules on purpose. */
   .at-tl-row.is-pending .at-tl-dot {
-    width: 14px;
+    width: 10px;
     height: 6px;
     border-radius: 999px;
     background: transparent;
-    box-shadow: inset 0 0 0 1.5px var(--text-tertiary, #94a3b8);
+    box-shadow: inset 0 0 0 2px var(--text-tertiary, #94a3b8);
   }
   .at-tl-check { color: var(--success, #34d399); font-weight: 800; }
   /* A CHECK STILL OWED reads amber (user request 2026-11) — amber time cell and
@@ -8953,11 +8956,11 @@
     color: var(--warning, #f59e0b);
   }
   .at-tl-checks .at-tl-row:not(.is-done):not(.is-na) .at-tl-dot {
-    width: 14px;
+    width: 10px;
     height: 6px;
     border-radius: 999px;
     background: transparent;
-    box-shadow: inset 0 0 0 1.5px var(--warning, #f59e0b);
+    box-shadow: inset 0 0 0 2px var(--warning, #f59e0b);
   }
   /* A pending check that IS a door (the gear row). It is a real <button>, so
      focus/keyboard and the 44px target come from the platform — which also
@@ -8972,10 +8975,10 @@
     -webkit-appearance: none;
     appearance: none;
     display: grid;
-    grid-template-columns: 78px 14px 1fr;
+    grid-template-columns: 92px 10px 1fr;
     align-items: center;
     justify-content: normal;
-    gap: 8px;
+    column-gap: 10px;
     box-sizing: border-box;
     width: 100%;
     min-height: 44px;
