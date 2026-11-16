@@ -695,6 +695,41 @@ var TD_PREFILL_START_ONLY_DROP = [
   'destinations', 'route', 'routeId', 'routeName', 'routeFeature',
   'waypoints', 'waypointNames', 'stops', 'roundTrip', 'itinerarySchedule'
 ];
+// The start point is the HOME BASE (user decision 2026-11: "the start point
+// is always the home base location"). It is therefore NOT carried as a copy of
+// the previous trip's origin — that copy could be a trailhead or a
+// reverse-geocoded town — but resolved from the one home-base owner at prefill
+// time. A reader with no home base set keeps the seed's start point: there is
+// nothing to derive it from, and the mount's own seeding / "Set start point"
+// CTA still applies.
+function _tdHomeBaseStartForPrefill() {
+  try {
+    if (typeof window === 'undefined') return null;
+    var store = window.globalLocationStore || window.GlobalLocationStore || null;
+    var loc = (store && typeof store.getHomeLocationFlat === 'function')
+      ? store.getHomeLocationFlat() : null;
+    if (!loc && window.localStorage) {
+      var raw = window.localStorage.getItem('user_location_coords');
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.lat === 'number' && typeof parsed.lon === 'number') {
+          loc = { lat: parsed.lat, lon: parsed.lon };
+        }
+      }
+    }
+    if (!loc || typeof loc.lat !== 'number' || typeof loc.lon !== 'number') return null;
+    if (!isFinite(loc.lat) || !isFinite(loc.lon)) return null;
+    var word = (typeof tdResolveBadgeText === 'function')
+      ? tdResolveBadgeText('location.homeBase', 'Home base') : 'Home base';
+    var label = (store && typeof store.homeLabel === 'function')
+      ? String(store.homeLabel({ fallback: word }) || '').trim() : '';
+    if (!label && window.localStorage) {
+      label = String(window.localStorage.getItem('user_location_name') || '').trim();
+    }
+    return { lat: loc.lat, lon: loc.lon, label: label || word };
+  } catch (_) { return null; }
+}
+
 globalThis.tdStartPointOnlyPrefill = function tdStartPointOnlyPrefill(seed) {
   if (!seed || typeof seed !== 'object') return seed;
   var out = {};
@@ -703,6 +738,14 @@ globalThis.tdStartPointOnlyPrefill = function tdStartPointOnlyPrefill(seed) {
   }
   for (var i = 0; i < TD_PREFILL_START_ONLY_DROP.length; i++) {
     delete out[TD_PREFILL_START_ONLY_DROP[i]];
+  }
+  var home = _tdHomeBaseStartForPrefill();
+  if (home) {
+    out.origin = home.label;
+    out.originName = home.label;
+    out.originLat = home.lat;
+    out.originLon = home.lon;
+    out.originObj = { lat: home.lat, lon: home.lon, name: home.label, locationName: home.label };
   }
   return out;
 };

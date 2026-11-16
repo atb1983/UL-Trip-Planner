@@ -156,6 +156,36 @@ async function run() {
     assert.equal(sb.tdStartPointOnlyPrefill(true), true);
   });
 
+  await check('a new-trip prefill starts from the HOME BASE, never the seed\'s origin', () => {
+    // User decision 2026-11: "the start point is always the home base
+    // location" — so it is resolved from the store, not copied from the trip
+    // that was planned last (which may have begun at a trailhead).
+    const { sb } = build(undefined, {
+      user_location_coords: JSON.stringify({ lat: 38.984, lon: -3.9298 }),
+      user_location_name: 'Villanueva de los Infantes'
+    });
+    const out = sb.tdStartPointOnlyPrefill({
+      origin: 'Trailhead', originName: 'Trailhead', originLat: 40.1, originLon: -3.2,
+      activity: 'hike', durationDays: 2
+    });
+    assert.equal(out.originName, 'Villanueva de los Infantes', 'the home name labels the start point');
+    assert.equal(out.origin, 'Villanueva de los Infantes', 'and is what the pill prints');
+    assert.equal(out.originLat, 38.984, 'the home latitude wins');
+    assert.equal(out.originLon, -3.9298, 'the home longitude wins');
+    assert.equal(out.activity, 'hike', 'planning inputs still ride along');
+  });
+
+  await check('with no home base the seed\'s start point is kept', () => {
+    // Nothing to derive from: dropping it would leave a new trip with no start
+    // point at all, and the mount's own seeding / CTA still applies.
+    const { sb } = build(undefined, {});
+    const out = sb.tdStartPointOnlyPrefill({
+      origin: 'Trailhead', originName: 'Trailhead', originLat: 40.1, originLon: -3.2
+    });
+    assert.equal(out.originName, 'Trailhead');
+    assert.equal(out.originLat, 40.1);
+  });
+
   await check('the mount routes the prefill seed through the start-only seam', () => {
     assert.match(mountSrc, /tdStartPointOnlyPrefill\(inspirationPending\)/,
       'mount.mjs must sanitize the prefill before hydrating it');
@@ -307,6 +337,13 @@ async function run() {
     assert.ok(dashBlock, 'dashboard discard fallback block found');
     const dash = [...dashBlock[1].matchAll(/'([^']+)'/g)].map(x => x[1]);
     assert.deepEqual(dash, live, 'the dashboard discard fallback matches the canonical list');
+    // Preferences live OUTSIDE the trip bucket (user decision 2026-11): the
+    // crew you usually go with and the activity you usually do are remembered
+    // across trips, so no teardown may name them.
+    for (const pref of ['td_designer_crew_selection', 'td_designer_activity_selection', 'td_custom_activity']) {
+      assert.equal(live.indexOf(pref), -1,
+        pref + ' is a preference, not trip state — it must stay out of the teardown');
+    }
   });
 
   await check('discarding a scratch draft clears the trip-scoped state too', () => {
