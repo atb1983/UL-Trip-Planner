@@ -7927,6 +7927,31 @@ function atBuildTripTimelineRows(draft, cs, nowIn) {
   var tripDays = Number(d.durationDays);
   var tripEndMs = (isFinite(startMs) && startMs > 0 && isFinite(tripDays) && tripDays > 0)
     ? startMs + tripDays * 86400000 : 0;
+  // The HOMECOMING stop: on a round trip the schedule may state the return as
+  // a plain stop at the origin (an ETA) rather than a `kind: 'return'` entry.
+  // That stop is the leg home; a second return row would be the same place at
+  // a different instant, which is what made the log read "Return to A 08:22"
+  // beside "Expected at A 11:58" (user report 2026-11).
+  var homeArrivalAt = 0;
+  if (d.roundTrip && originName) {
+    for (var hc = 0; hc < schedStops.length; hc++) {
+      var homeStop = schedStops[hc];
+      if (!homeStop || homeStop === startStop || homeStop.kind === 'start' || homeStop.kind === 'return') continue;
+      var homeName = String(homeStop.name || '').trim();
+      if (!homeName || homeName.toLowerCase() !== originName.toLowerCase()) continue;
+      var homeAt = Date.parse(homeStop.plannedArrivalAt || homeStop.plannedDepartureAt || '');
+      if (isFinite(homeAt) && homeAt > homeArrivalAt) homeArrivalAt = homeAt;
+    }
+  }
+  // Where the plan camps, by name: a round trip's ETA at the camp's own place
+  // restates the camp row one line later (and at the trip's end time). The camp
+  // is the arrival statement for that place; the ETA is dropped.
+  var campPlaces = {};
+  var earlyCamps = (sched && Array.isArray(sched.overnightCamps)) ? sched.overnightCamps : [];
+  for (var ec = 0; ec < earlyCamps.length; ec++) {
+    var ecName = String((earlyCamps[ec] && earlyCamps[ec].name) || '').trim().toLowerCase();
+    if (ecName) campPlaces[ecName] = true;
+  }
   // Endpoints: a destination or return stop carries its own arrival, so the
   // generic duration-based "planned return" is only the fallback for a plan
   // without one — otherwise the same return would print twice.
@@ -7943,9 +7968,12 @@ function atBuildTripTimelineRows(draft, cs, nowIn) {
     }
   }
   if (!hasEndStop && tripEndMs > 0) {
-    if (d.roundTrip) add(tripEndMs, 'return', { name: originName });
-    else add(tripEndMs, 'plannedReturn');
-  } else if (d.roundTrip && !hasReturnStop && tripEndMs > 0 && tripEndMs > lastEndAt) {
+    if (d.roundTrip) {
+      if (!homeArrivalAt) add(tripEndMs, 'return', { name: originName });
+    } else {
+      add(tripEndMs, 'plannedReturn');
+    }
+  } else if (d.roundTrip && !hasReturnStop && !homeArrivalAt && tripEndMs > 0 && tripEndMs > lastEndAt) {
     // A ROUND TRIP ENDS AT ITS START (user report 2026-11): a plan that only
     // lists the arrival at the far point still comes home, and the trip window's
     // end is when it does. The author's own return stop wins over this.
@@ -7977,12 +8005,19 @@ function atBuildTripTimelineRows(draft, cs, nowIn) {
     if (!isFinite(campAt) && isFinite(campDepartAt)) campAt = campDepartAt - 12 * 3600000;
     if (!isFinite(campAt)) continue;
     var night = Number(camp.nightIndex);
-    if (!isFinite(night)) night = Number(camp.dayIndex);
+    if (!isFinite(night)) night = Number(camp.dayIndex);    var campName = String(camp.name || '').trim();
     add(campAt, 'camp', {
       n: isFinite(night) ? (night + 1) : '',
-      name: String(camp.name || '').trim(),
+      name: campName,
       departAt: isFinite(campDepartAt) ? campDepartAt : 0
     });
+    // A night ENDS on its own row (user report 2026-11: "Leave camp" at the
+    // morning's recommended departure, instead of a return row at the window's
+    // end). The time is the plan's own depart time — the suggested departure
+    // the card already states — never a new "until" suffix on the camp row.
+    if (isFinite(campDepartAt) && campDepartAt > campAt) {
+      add(campDepartAt, 'campOut', { name: campName });
+    }
   }
   // Expected arrivals: the plan's own times for stops that have not happened
   // yet (schedule contract `stops[].plannedArrivalAt`). The log states the
@@ -8003,6 +8038,11 @@ function atBuildTripTimelineRows(draft, cs, nowIn) {
     if (stopKind === 'eta' && stopAt < nowRef) continue;
     var stopName = String(sp.name || '').trim();
     if (/^(start|destination)$/i.test(stopName)) stopName = '';
+    var stopNameLc = stopName.toLowerCase();
+    // One statement per place/time: the homecoming ETA replaces the return row,
+    // and the camp row already says where the night is spent.
+    if (d.roundTrip && stopKind === 'return' && homeArrivalAt > 0) continue;
+    if (d.roundTrip && stopKind === 'eta' && stopNameLc && campPlaces[stopNameLc]) continue;
     add(stopAt, stopKind, { name: stopName });
   }
   // Partial bootstrap: no schedule seam loaded, so read the raw contract
@@ -8413,12 +8453,11 @@ function atRenderBriefingTimeline(panel, draftIn, csIn) {
         else if (nm) label = _atT('at.timeline.campPlace', 'Camp · {name}', row.vars);
         else if (night) label = _atT('at.timeline.camp', 'Camp · night {n}', row.vars);
         else label = _atT('at.timeline.campShort', 'Camp');
-        // The row's time cell is when the night STARTS; the morning it ends is
-        // what the row itself states (user request 2026-11).
-        var campDepartTxt = atTimelineClock(row.vars && row.vars.departAt);
-        if (campDepartTxt) {
-          label += ' · ' + _atT('at.timeline.campUntil', 'until {time}', { time: campDepartTxt });
-        }
+      } else if (row.kind === 'campOut') {
+        // The night's end is its own row at the recommended departure time
+        // (user report 2026-11), so the camp row states the place and when it
+        // starts, and this one states when the day starts moving again.
+        label = _atT('at.timeline.leaveCamp', 'Leave camp');
       } else if (row.kind === 'plannedStart') {
         var psName = String((row.vars && row.vars.name) || '').trim();
         label = psName
