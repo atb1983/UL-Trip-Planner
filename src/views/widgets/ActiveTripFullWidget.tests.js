@@ -399,6 +399,29 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'full widget does NOT use the compact chrome');
   });
 
+  await tester.group('embedded active trip: the tab bar merges into the side strip', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({
+          name: 'Sierra Loop', origin: 'Sierra', activity: 'hike',
+          startDate: '2026-08-16', distance: 24,
+        }),
+        'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active' }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, { embedded: true });
+    t.assert(slot._innerHTML.indexOf('atf-tabs-bar') === -1,
+      'on trail the widget paints no second tab bar (the side strip owns the tabs)');
+    t.assert(slot._innerHTML.indexOf('atf-embedded') !== -1,
+      'the embedded mount is marked on the root');
+    t.assert(slot._innerHTML.indexOf('atf-pane-route') !== -1,
+      'the Route & Stops pane still renders for the side strip to activate');
+    t.assert(typeof slot.__atfActivateTab === 'function',
+      'the side strip activates panes through the widget, not a DOM click on a hidden bar');
+  });
+
   await tester.group('full widget renders REAL data (weather, gear, confirm)', (t) => {
     const sb = buildSandbox({
       storage: {
