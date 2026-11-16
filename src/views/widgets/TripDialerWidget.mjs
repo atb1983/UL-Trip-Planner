@@ -197,6 +197,9 @@ var TP_CSS = ''
   + '.tp-btn-action:hover{filter:brightness(1.08)}'
   + '.tp-btn-action.tp-btn-warn{background:var(--warning,#f59e0b);color:#2b1a02}'
   + '.tp-btn-action.tp-btn-succ{background:var(--success,#10b981);color:#04231b}'
+  // Review gear is the one GREEN call to action in the suggestion carousel,
+  // with white text (user request) — same success fill, not the dark succ text.
+  + '.tp-btn-action.tp-btn-pack-review{background:var(--success,#10b981);color:#fff}'
   // Secondary builders still emit tp-btn-sec; it is the neutral outline so
   // every secondary action matches without touching each builder. New code
   // may use .tp-btn-ghost directly.
@@ -4296,7 +4299,7 @@ function mountTripDialerWidget(slotEl, props) {
         // the pack, where each remaining row is a tick the user can see and
         // check. The pack keeps its own Pack All over those same rows, so the
         // bulk action lives where its subject does.
-        actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actReviewGear', 'Review gear', { n: needsAttention }), actionId: 'tp-act-pack-review',
+        actionCls: 'tp-btn-action tp-btn-pack-review', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actReviewGear', 'Review gear', { n: needsAttention }), actionId: 'tp-act-pack-review',
         dismissId: 'tp-dsm-gear', rule: 'gear_pack'
       });
     }
