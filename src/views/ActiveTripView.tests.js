@@ -14395,6 +14395,36 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       w.atRoutePanelToSideInspector = prevSideRoute;
     }
 
+    // The MEALS row gets the same treatment (user request 2026-11): a pending
+    // row states the plan size it is waiting on, never "0 servings".
+    // Seed the plan the way the app stores it: the count is read from
+    // MealLibrary's trip selection, so the real reader is exercised (a stub on
+    // the function would only prove the stub).
+    var prevMealLib = w.MealLibrary;
+    w.MealLibrary = {
+      surfaceTripKey: function () { return 'trip-1'; },
+      getSelection: function () { return { porridge: 2, soup: 1 }; }
+    };
+    try {
+      // pendingCs has meals ALREADY confirmed (it exists to keep the gear door
+      // pending in isolation), so the pending-meals case needs its own state.
+      var mealsCs = Object.assign({}, pendingCs);
+      delete mealsCs.mealsConfirmedCount;
+      delete mealsCs.mealsConfirmedAt;
+      var mealsHost = { innerHTML: '' };
+      var mealsPanel = {
+        querySelector: function (sel) { return sel === '#at-briefing-timeline' ? mealsHost : null; }
+      };
+      w.atRenderBriefingTimeline(mealsPanel, DRAFT, mealsCs);
+      tester.assert(mealsHost.innerHTML.indexOf('3 servings planned') !== -1,
+        'a pending meals row states the servings planned (got ' +
+        mealsHost.innerHTML.slice(mealsHost.innerHTML.indexOf('at-tl-checks'), mealsHost.innerHTML.indexOf('at-tl-checks') + 700) + ')');
+      tester.assert(!/<button[^>]*data-at-tl-kind="check-meals"/.test(mealsHost.innerHTML),
+        'the meals row is not a door — only the gear row opens a panel');
+    } finally {
+      w.MealLibrary = prevMealLib;
+    }
+
     // A confirmed pack keeps the plain label: the count there restates a
     // finished fact, and the row is struck through.
     var doneHost = { innerHTML: '' };
