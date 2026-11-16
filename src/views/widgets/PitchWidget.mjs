@@ -184,18 +184,40 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
         : ((typeof window !== 'undefined' && window.TripItinerarySchedule && typeof window.TripItinerarySchedule.readTripItinerarySchedule === 'function')
           ? window.TripItinerarySchedule.readTripItinerarySchedule(draft || {}) : null);
       var stops = (sched && Array.isArray(sched.stops)) ? sched.stops : [];
-      var best = null;
+      var camps = (sched && Array.isArray(sched.overnightCamps)) ? sched.overnightCamps : [];
+      var candidates = [];
+
+      // Break-camp morning: previous night's planned departure/start for this day.
+      if (dayIndex > 0) {
+        for (var ci = 0; ci < camps.length; ci++) {
+          var c = camps[ci]; if (!c) continue;
+          var cni = Number(c.nightIndex); var cdi = Number(c.dayIndex);
+          if (cni === dayIndex - 1 || cdi === dayIndex - 1) {
+            var cdep = c.plannedDepartAt || c.plannedDepartureAt || null;
+            if (cdep) candidates.push(String(cdep));
+          }
+        }
+      }
+
+      // Timeline/stop departures for this day (prefer explicit day start/departure).
+      var bestStop = null;
       for (var i = 0; i < stops.length; i++) {
         var s = stops[i]; if (!s) continue;
         var di = Number(s.dayIndex);
         if (isFinite(di) && di !== dayIndex) continue;
         var dep = s.plannedDepartureAt || s.departureAt || null;
         if (!dep) continue;
-        if (!best || (String(dep) < String(best))) best = dep;
+        if (!bestStop || String(dep) < String(bestStop)) bestStop = dep;
       }
-      t = _pwFormatTimeFromIso(best);
+      if (bestStop) candidates.push(String(bestStop));
+
+      // Pick earliest timeline-derived start for the day.
+      if (candidates.length) {
+        candidates.sort();
+        t = _pwFormatTimeFromIso(candidates[0]);
+      }
     } catch (_) {}
-    if (!t && draft && draft.startTime) t = String(draft.startTime).trim();
+    if (!t && dayIndex === 0 && draft && draft.startTime) t = String(draft.startTime).trim();
     return t;
   }
 
@@ -993,10 +1015,11 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     }
 
     var metaHtml = '<span class="w-meta" data-bind="pw-demo-cta" style="background:' + badgeBg + ';border:1px solid ' + badgeBorder + ';color:' + badgeColor + ';font-weight:700;' + (demoReason === 'api-key' ? 'cursor:pointer;' : '') + '"' + badgeCtaAttrs + '>' + badgeTxt + '</span>';
+    var headerMetaHtml = isCampDay ? metaHtml : '';
     var headerIcon = '<span aria-hidden="true" style="color:var(--accent,#06b6d4);display:inline-flex;">' + _pwIcon('svgCamp', '') + '</span>';
     var headerHtml = window.BaseWidget.header(headerIcon, 'Pitch Guide', null, {
       titleId: 'pitch-widget-title',
-      metaHtml: metaHtml,
+      metaHtml: headerMetaHtml,
       i18nKey: 'widget.title.pitchGuide'
     });
 
@@ -1026,8 +1049,10 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     var miniIco = isCampDay ? _pwIcon('svgCamp', '') : _pwIcon('svgBox', '');
     var miniPreviewHtml = '<div class="widget-mini-preview" style="gap:10px;">' +
       '<span style="font-size:20px;display:inline-flex;color:var(--accent,#06b6d4);" aria-hidden="true">' + miniIco + '</span>' +
-      '<span data-bind="pw-mini-score" style="font-family:Sora,sans-serif;font-weight:850;font-size:18px;color:' + scoreColor + ';">' + score + '</span>' +
-      '<span data-bind="pw-mini-badge" style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:6px;background:' + badgeBg + ';color:' + badgeColor + ';">' + badgeTxt + '</span>' +
+      (isCampDay
+        ? '<span data-bind="pw-mini-score" style="font-family:Sora,sans-serif;font-weight:850;font-size:18px;color:' + scoreColor + ';">' + score + '</span>' +
+          '<span data-bind="pw-mini-badge" style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:6px;background:' + badgeBg + ';color:' + badgeColor + ';">' + badgeTxt + '</span>'
+        : '') +
       '<span style="margin-left:auto;font-size:12px;color:var(--text-secondary,#94a3b8);">' + _esc(isCampDay ? data.windDirName : departureLabel) + '</span>' +
     '</div>';
 
@@ -1049,13 +1074,15 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     var bodyHtml = '' +
       _renderDayScrubber(days, _pwActiveDay, data.draft) +
       _renderCampNote(_pwActiveDay, data.draft) +
-      '<div class="pw-hero">' +
-        _renderScoreRing(score, demoReason) +
-        '<div class="pw-info">' +
-          _renderWindBadge(data.windSpeed, data.windDeg, data.windDirName) +
-          _renderCondChips(data) +
-        '</div>' +
-      '</div>' +
+      (isCampDay
+        ? '<div class="pw-hero">' +
+            _renderScoreRing(score, demoReason) +
+            '<div class="pw-info">' +
+              _renderWindBadge(data.windSpeed, data.windDeg, data.windDirName) +
+              _renderCondChips(data) +
+            '</div>' +
+          '</div>'
+        : '') +
       _renderMiniCampsite(data, isCampDay ? {} : { lift: true, departureLabel: departureLabel }) +
       actionsHtml;
 

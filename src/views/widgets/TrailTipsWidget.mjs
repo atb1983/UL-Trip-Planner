@@ -269,7 +269,11 @@
         titleId: 'tt-widget-title',
         i18nKey: 'widget.title.trailTips'
       }) +
-      '<style>.tt-widget-root .tt-emoji svg{display:block;width:22px;height:22px}.tt-widget-root .w-emoji svg{display:block;width:1em;height:1em}</style>' +
+      '<style>.tt-widget-root .tt-emoji svg{display:block;width:22px;height:22px}.tt-widget-root .w-emoji svg{display:block;width:1em;height:1em}.tt-mini-preview{display:flex;align-items:center;gap:8px;min-width:0}.tt-mini-preview .tt-mini-tip{flex:1;min-width:0;font-size:11px;font-weight:600;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style>' +
+      '<div class="widget-mini-preview tt-mini-preview" data-bind="tt-mini-wrap">' +
+        '<span class="tt-mini-ico" aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;flex-shrink:0;"></span>' +
+        '<span class="tt-mini-tip" data-bind="tt-mini-tip">Trail tip</span>' +
+      '</div>' +
       '<div class="tt-widget-root">' +
       '<div class="tt-body" data-bind="tt-body" style="padding:2px 0 0;">'+
         '<div class="tt-card" data-bind="tt-card" style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-mockup,rgba(255,255,255,0.08));border-radius:10px;">'+
@@ -337,6 +341,8 @@
     var titleEl = slotEl.querySelector('[data-bind="tt-title"]');
     var bodyEl = slotEl.querySelector('[data-bind="tt-body-text"]');
     var cardEl = slotEl.querySelector('[data-bind="tt-card"]');
+    var miniTipEl = slotEl.querySelector('[data-bind="tt-mini-tip"]');
+    var miniIcoEl = slotEl.querySelector('.tt-mini-ico');
 
     function _setIcon(el, svg) {
       if (!el) return;
@@ -358,6 +364,15 @@
       }
       if (titleEl) titleEl.textContent = _ttTipText(tip,'title',tip.title);
       if (bodyEl) bodyEl.textContent = _ttTipText(tip,'body',tip.body || tip.desc || '');
+      _setIcon(miniIcoEl, svg);
+      if (miniIcoEl && miniIcoEl.style) {
+        miniIcoEl.style.color = tint.fg;
+        miniIcoEl.style.background = tint.bg;
+        miniIcoEl.style.borderRadius = '4px';
+        miniIcoEl.style.width = '16px';
+        miniIcoEl.style.height = '16px';
+      }
+      if (miniTipEl) miniTipEl.textContent = _ttTipText(tip,'title',tip.title);
     }
 
     function nextTip() {
@@ -377,6 +392,9 @@
       var _noTripBody = (typeof window !== 'undefined' && typeof window.globalT === 'function') ? window.globalT('widget.trailTips.noTrip.body') || 'Trail tips appear here once you plan an active trip in the Trip Designer.' : 'Trail tips appear here once you plan an active trip in the Trip Designer.';
       if (titleEl) titleEl.textContent = _noTripTitle;
       if (bodyEl) bodyEl.textContent = _noTripBody;
+      _setIcon(miniIcoEl, emptySvg);
+      if (miniIcoEl && miniIcoEl.style) { miniIcoEl.style.color = emptyTint.fg; miniIcoEl.style.background = emptyTint.bg; miniIcoEl.style.borderRadius = '4px'; }
+      if (miniTipEl) miniTipEl.textContent = _noTripTitle;
       slotEl.__ttInterval = null;
       return;
     }

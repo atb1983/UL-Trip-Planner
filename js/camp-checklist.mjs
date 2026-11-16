@@ -1,65 +1,147 @@
 /**
- * js/camp-checklist.mjs — ONE Camp Setup Checklist, for every surface that
- * offers one.
+ * js/camp-checklist.mjs — ONE Camp Checklist dialog for every pitch surface.
  * =========================================================================
  *
  * WHY THIS MODULE EXISTS
  * ----------------------
  * Three surfaces offer a camp checklist — the compact Pitch widget, the pitch
- * drawer, and the Pitch Guide — and each one used to carry its own copy: its
- * own items, its own storage reader, its own dialog, its own day tabs, its own
- * Escape handler, its own z-index. Three copies of a checklist is three
- * checklists: a tick made in one could not be seen in another, and a fix to the
- * dialog had to be made three times (it was reported dead three times, and the
- * third report was against the copy that had been missed). The copies are gone.
- *
- * The bridge is `window.CampChecklist`. The pitch widgets and the guide are
- * classic includes and cannot import an ES module, so — exactly like
- * `js/gear-care.mjs` and its `window.GearCare` — this module publishes one
- * object for them. Nothing else may open a camp dialog.
+ * drawer, and the Pitch Guide — and each one used to carry its own copy. The
+ * copies are gone. The bridge is `window.CampChecklist`; nothing else may open
+ * a camp dialog.
  *
  * DESIGN
  * ------
- *  - `<dialog>` + `showModal()`: the TOP LAYER. That is what makes the dialog
- *    reachable no matter what the shell is doing — no z-index to lose, no
- *    stacking context to be trapped in, no fixed-position overlay to be painted
- *    over. The old fixed-div copy depended on a `--z-camp-modal` band and on its
- *    stylesheet surviving a slot repaint; this one depends on neither. The
- *    full-viewport dialog box carries the dim itself, so the appearance is the
- *    same whether or not `::backdrop` is styled.
- *  - Its styles are injected ONCE into `<head>` (`#cc-camp-css`) and never ride
- *    a widget slot, so a re-render cannot strip them.
- *  - One step = one real `<button aria-pressed>` in a list, 44px tall, so the
- *    tick is keyboard-native (Enter/Space, a focus ring that moves with the
- *    keyboard) rather than a div with a click handler.
- *  - Progress is stated, not implied: the active day's bar and count, plus the
- *    whole trip's count when the trip has more than one night.
- *  - A tick repaints the LIST, not the dialog: the close button, the tabs and
- *    the footer keep their nodes and their focus, and the row you just pressed
- *    takes focus back.
- *  - Storage is `td_pitch_camp_checklist`, read through TripDialedStorage so the
- *    key is namespaced from now on; the legacy flat document is still READ (so
- *    existing ticks survive) and is retired on the first write (`migrate: true`).
- *    The document shape is unchanged: `{ "<dayIndex>": { "<itemKey>": true } }`.
- *  - Advice only in the sense that matters: this list tracks the user's own
- *    evening routine. It writes nothing but that document — no trip, no pack,
- *    no score.
+ *  - `<dialog>` + `showModal()` (top layer), styles injected once into `<head>`.
+ *  - One step = one real `<button aria-pressed>` (44px tall, keyboard-native).
+ *  - A tick repaints the list, not the dialog; focus returns to the pressed row.
+ *  - Storage is mode-scoped and read through TripDialedStorage so keys are
+ *    namespaced; legacy flat documents are still READ and retired on first write.
+ *    Document shape is unchanged: `{ "<dayIndex>": { "<itemKey>": true } }`.
+ *  - Modes:
+ *      - setup (default): evening/camp setup routine, storage `td_pitch_camp_checklist`.
+ *      - lift: break-camp/departure routine for no-camp/lift days, storage
+ *        `td_pitch_break_camp_checklist` (separate so setup ticks are preserved).
+ *  - This tracks the user's own routine only — no trip/pack/score writes.
  */
 
-/** The eight steps of making camp, in the order they are actually done. */
+/** Camp setup steps (evening), in the order they are actually done. */
 export var ITEMS = [
-  { key: 'pitch', ico: '\u26FA', labelKey: 'campChecklist.item.pitch', label: 'Pitch the tent' },
-  { key: 'sleep', ico: '\uD83D\uDECC', labelKey: 'campChecklist.item.sleep', label: 'Set up the sleeping system' },
-  { key: 'water', ico: '\uD83D\uDCA7', labelKey: 'campChecklist.item.water', label: 'Filter & store water' },
-  { key: 'cook', ico: '\uD83C\uDF73', labelKey: 'campChecklist.item.cook', label: 'Cook dinner' },
-  { key: 'food', ico: '\uD83D\uDC3B', labelKey: 'campChecklist.item.food', label: 'Hang / store food' },
-  { key: 'wash', ico: '\uD83E\uDDFC', labelKey: 'campChecklist.item.wash', label: 'Wash up away from water' },
-  { key: 'gear', ico: '\uD83C\uDF92', labelKey: 'campChecklist.item.gear', label: 'Stage gear for the morning' },
-  { key: 'layers', ico: '\uD83E\uDDE5', labelKey: 'campChecklist.item.layers', label: 'Lay out warm layers' }
+  { key: 'pitch', icon: 'svgCamp', labelKey: 'campChecklist.item.pitch', label: 'Pitch the tent' },
+  { key: 'sleep', icon: 'svgMoon', labelKey: 'campChecklist.item.sleep', label: 'Set up the sleeping system' },
+  { key: 'water', icon: 'svgDroplet', labelKey: 'campChecklist.item.water', label: 'Filter & store water' },
+  { key: 'cook', icon: 'svgMeal', labelKey: 'campChecklist.item.cook', label: 'Cook dinner' },
+  { key: 'food', icon: 'svgBox', labelKey: 'campChecklist.item.food', label: 'Hang / store food' },
+  { key: 'wash', icon: 'svgDroplet', labelKey: 'campChecklist.item.wash', label: 'Wash up away from water' },
+  { key: 'gear', icon: 'svgBox', labelKey: 'campChecklist.item.gear', label: 'Stage gear for the morning' },
+  { key: 'layers', icon: 'svgThermometer', labelKey: 'campChecklist.item.layers', label: 'Lay out warm layers' }
 ];
 
-/** The document this module owns. Shapes are documented at the top. */
+/** Break-camp / lift-tent steps for a no-camp departure day. */
+export var LIFT_ITEMS = [
+  { key: 'breakfast', icon: 'svgMeal', labelKey: 'campChecklist.lift.item.breakfast', label: 'Breakfast and refill water' },
+  { key: 'packSleep', icon: 'svgBox', labelKey: 'campChecklist.lift.item.packSleep', label: 'Pack sleeping system' },
+  { key: 'strikeTent', icon: 'svgCamp', labelKey: 'campChecklist.lift.item.strikeTent', label: 'Take down and pack shelter' },
+  { key: 'trash', icon: 'svgSparkle', labelKey: 'campChecklist.lift.item.trash', label: 'Collect trash and check campsite' },
+  { key: 'layersLift', icon: 'svgThermometer', labelKey: 'campChecklist.lift.item.layers', label: 'Dress for departure conditions' },
+  { key: 'finalCheck', icon: 'svgCheck', labelKey: 'campChecklist.lift.item.finalCheck', label: 'Final gear check and depart' }
+];
+
+/** Storage documents (mode-scoped). Shape unchanged: `{ "<dayIndex>": { "<itemKey>": true } }`. */
 export var STORAGE_KEY = 'td_pitch_camp_checklist';
+export var LIFT_STORAGE_KEY = 'td_pitch_break_camp_checklist';
+
+var MODES = {
+  setup: {
+    mode: 'setup',
+    items: ITEMS,
+    storageKey: STORAGE_KEY,
+    titleKey: 'campChecklist.title',
+    title: 'Camp Setup Checklist',
+    titleIcon: 'svgCamp',
+    allDoneKey: 'campChecklist.allDone',
+    allDone: 'All set for tonight \u2713',
+    progressAriaKey: 'campChecklist.progressAria',
+    progressAria: 'Camp setup progress',
+    itemsAriaKey: 'campChecklist.itemsLabel',
+    itemsAria: 'Camp setup steps'
+  },
+  lift: {
+    mode: 'lift',
+    items: LIFT_ITEMS,
+    storageKey: LIFT_STORAGE_KEY,
+    titleKey: 'campChecklist.lift.title',
+    title: 'Break Camp Checklist',
+    titleIcon: 'svgBox',
+    allDoneKey: 'campChecklist.lift.allDone',
+    allDone: 'Ready to depart \u2713',
+    progressAriaKey: 'campChecklist.lift.progressAria',
+    progressAria: 'Break camp progress',
+    itemsAriaKey: 'campChecklist.lift.itemsLabel',
+    itemsAria: 'Break camp steps'
+  }
+};
+
+function _modeOf(modeOrOpts) {
+  if (modeOrOpts && typeof modeOrOpts === 'object') modeOrOpts = modeOrOpts.mode;
+  return (modeOrOpts === 'lift') ? MODES.lift : MODES.setup;
+}
+
+var _CC_FALLBACK_ICONS = {
+  svgDroplet: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5s6 6.4 6 10.3A6 6 0 0 1 6 13.8c0-3.9 6-10.3 6-10.3z"></path></svg>',
+  svgSunrise: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 19h18"></path><path d="M7 19a5 5 0 0 1 10 0"></path><path d="M12 8V3"></path><path d="M9.5 5.5 12 3l2.5 2.5"></path></svg>',
+  svgClock: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg>'
+};
+
+function _ccTint(key, mode) {
+  var isLift = mode === 'lift';
+  var map = {
+    pitch:      { fg: '#06b6d4', bg: 'rgba(6,182,212,0.14)' },
+    sleep:      { fg: '#a78bfa', bg: 'rgba(167,139,250,0.14)' },
+    water:      { fg: '#38bdf8', bg: 'rgba(56,189,248,0.14)' },
+    cook:       { fg: '#fb923c', bg: 'rgba(251,146,60,0.14)' },
+    food:       { fg: '#f59e0b', bg: 'rgba(245,158,11,0.14)' },
+    wash:       { fg: '#22d3ee', bg: 'rgba(34,211,238,0.14)' },
+    gear:       { fg: '#94a3b8', bg: 'rgba(148,163,184,0.14)' },
+    layers:     { fg: '#f87171', bg: 'rgba(248,113,113,0.14)' },
+    breakfast:  { fg: '#fb923c', bg: 'rgba(251,146,60,0.14)' },
+    packSleep:  { fg: '#a78bfa', bg: 'rgba(167,139,250,0.14)' },
+    strikeTent: { fg: '#06b6d4', bg: 'rgba(6,182,212,0.14)' },
+    trash:      { fg: '#34d399', bg: 'rgba(52,211,153,0.14)' },
+    layersLift: { fg: '#f87171', bg: 'rgba(248,113,113,0.14)' },
+    finalCheck: { fg: '#10b981', bg: 'rgba(16,185,129,0.14)' }
+  };
+  return map[key] || (isLift ? { fg: '#f59e0b', bg: 'rgba(245,158,11,0.14)' } : { fg: '#06b6d4', bg: 'rgba(6,182,212,0.14)' });
+}
+
+function _iconHtml(name, fallback) {
+  try {
+    if (name && typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS[name]) {
+      return '<span class="cc-svg" aria-hidden="true">' + window.UL_ICONS[name] + '</span>';
+    }
+  } catch (_) {}
+  var fbSvg = (name && _CC_FALLBACK_ICONS[name]) ? _CC_FALLBACK_ICONS[name] : '';
+  return '<span class="cc-svg" aria-hidden="true">' + (fbSvg || _esc(fallback || '')) + '</span>';
+}
+
+function _campDaySet(draft) {
+  var camps = (draft && draft.itinerarySchedule && Array.isArray(draft.itinerarySchedule.overnightCamps))
+    ? draft.itinerarySchedule.overnightCamps : null;
+  if (!camps || !camps.length) return null;
+  var set = {};
+  for (var i = 0; i < camps.length; i++) {
+    var c = camps[i]; if (!c) continue;
+    var day = Number(c.dayIndex);
+    if (!isFinite(day)) day = Number(c.nightIndex);
+    if (isFinite(day)) set[day] = true;
+  }
+  return set;
+}
+
+function _dayMode(dayIndex) {
+  if (_forceMode) return _forceMode;
+  if (!_campSet) return MODES.setup;
+  return _campSet[dayIndex] ? MODES.setup : MODES.lift;
+}
 
 /** Day tabs are rendered synchronously, so a nonsense `durationDays` (a unit
  *  mix-up, a hand-edited draft) must not ask for thousands of them. A camp is
@@ -100,19 +182,18 @@ function _store() {
   return (api && typeof api.get === 'function' && typeof api.set === 'function') ? api : null;
 }
 
-/** The whole document, with anything that is not `{ day: { item: true } }`
- *  dropped. A malformed or array-shaped document reads as empty rather than as
- *  a crash on the first tick. */
-export function readState() {
+/** Read the whole checklist document for a mode. */
+export function readState(modeOrOpts) {
+  var m = _modeOf(modeOrOpts);
   var doc = null;
   var api = _store();
   try {
-    if (api) doc = api.get(STORAGE_KEY, null);
-    else if (window.localStorage) doc = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || 'null');
+    if (api) doc = api.get(m.storageKey, null);
+    else if (window.localStorage) doc = JSON.parse(window.localStorage.getItem(m.storageKey) || 'null');
   } catch (_) { doc = null; }
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return {};
   var known = {};
-  for (var i = 0; i < ITEMS.length; i++) known[ITEMS[i].key] = true;
+  for (var i = 0; i < m.items.length; i++) known[m.items[i].key] = true;
   var out = {};
   for (var d in doc) {
     if (!Object.prototype.hasOwnProperty.call(doc, d)) continue;
@@ -122,9 +203,6 @@ export function readState() {
     var any = false;
     for (var k in day) {
       if (!Object.prototype.hasOwnProperty.call(day, k)) continue;
-      // Only the eight steps exist. A key from an older list (or a hand-edited
-      // document) is NOT progress: counting it would report a night as further
-      // along than the list can show.
       if (day[k] === true && known[k]) { ticks[k] = true; any = true; }
     }
     if (any) out[d] = ticks;
@@ -132,18 +210,18 @@ export function readState() {
   return out;
 }
 
-/** Write the document. Through TripDialedStorage when it is on the page, so the
- *  key is namespaced and the legacy flat copy is retired on this first write. */
-export function writeState(state) {
+/** Write the checklist document for a mode. */
+export function writeState(state, modeOrOpts) {
+  var m = _modeOf(modeOrOpts);
   var doc = (state && typeof state === 'object' && !Array.isArray(state)) ? state : {};
   var api = _store();
   try {
-    if (api) api.set(STORAGE_KEY, doc, { migrate: true });
-    else if (window.localStorage) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(doc));
-  } catch (_) { /* private mode / quota — the tick still shows for this session */ }
+    if (api) api.set(m.storageKey, doc, { migrate: true });
+    else if (window.localStorage) window.localStorage.setItem(m.storageKey, JSON.stringify(doc));
+  } catch (_) { /* private mode / quota — tick still shows for this session */ }
 }
 
-/** Tick or untick one step on one day. Pure: returns the NEW document. */
+/** Tick or untick one step on one day. Pure. */
 export function toggleItem(state, dayIndex, itemKey) {
   var doc = (state && typeof state === 'object' && !Array.isArray(state)) ? state : {};
   var day = String(dayIndex == null ? 0 : dayIndex);
@@ -161,9 +239,6 @@ export function toggleItem(state, dayIndex, itemKey) {
   if (!next[day]) next[day] = {};
   if (next[day][key]) {
     delete next[day][key];
-    // An emptied night leaves the document: the stored shape is "nights that
-    // have a tick", so unticking the last one is the same document as never
-    // having ticked it (and the reader's Reset does not leave husks behind).
     if (!Object.keys(next[day]).length) delete next[day];
   } else {
     next[day][key] = true;
@@ -171,7 +246,7 @@ export function toggleItem(state, dayIndex, itemKey) {
   return next;
 }
 
-/** Reset one day. Pure: returns the NEW document. */
+/** Reset one day. Pure. */
 export function resetDay(state, dayIndex) {
   var doc = (state && typeof state === 'object' && !Array.isArray(state)) ? state : {};
   var day = String(dayIndex == null ? 0 : dayIndex);
@@ -183,28 +258,30 @@ export function resetDay(state, dayIndex) {
   return next;
 }
 
-function _countDay(day, ticks) {
+function _countDayFor(items, ticks) {
   var n = 0;
-  for (var i = 0; i < ITEMS.length; i++) if (ticks[ITEMS[i].key]) n++;
+  for (var i = 0; i < items.length; i++) if (ticks && ticks[items[i].key]) n++;
   return n;
 }
 
-/** How far through ONE day the reader is. */
-export function dayProgress(state, dayIndex) {
+/** Progress for ONE day. `modeOrOpts` defaults to setup. */
+export function dayProgress(state, dayIndex, modeOrOpts) {
+  var m = _modeOf(modeOrOpts);
   var doc = (state && typeof state === 'object') ? state : {};
   var ticks = doc[String(dayIndex == null ? 0 : dayIndex)] || {};
-  var done = _countDay(dayIndex, ticks);
-  var total = ITEMS.length;
+  var done = _countDayFor(m.items, ticks);
+  var total = m.items.length;
   return { done: done, total: total, pct: total ? Math.round((done / total) * 100) : 0 };
 }
 
-/** How far through the TRIP the reader is (every night counts). */
-export function progress(state, dayCountValue) {
+/** Progress for the whole trip. `modeOrOpts` defaults to setup. */
+export function progress(state, dayCountValue, modeOrOpts) {
+  var m = _modeOf(modeOrOpts);
   var doc = (state && typeof state === 'object') ? state : {};
   var days = Math.max(1, Math.min(DAY_CAP, Math.round(Number(dayCountValue) || 1)));
-  var total = ITEMS.length * days;
+  var total = m.items.length * days;
   var done = 0;
-  for (var d = 0; d < days; d++) done += _countDay(d, doc[String(d)] || {});
+  for (var d = 0; d < days; d++) done += _countDayFor(m.items, doc[String(d)] || {});
   return { done: done, total: total, pct: total ? Math.round((done / total) * 100) : 0 };
 }
 
@@ -248,8 +325,11 @@ var CSS = ''
   + '.cc-modal.is-fallback{background:rgba(0,0,0,0.62);z-index:var(--z-camp-modal,100039)}'
   + '.cc-card{width:100%;max-width:430px;margin:16px;max-height:min(88dvh,720px);display:flex;flex-direction:column;background:rgba(15,23,42,0.98);border:1px solid rgba(255,255,255,0.1);border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,0.5);overflow:hidden;font-family:Inter,system-ui,sans-serif}'
   + '.cc-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,0.06)}'
-  + '.cc-title{margin:0;flex:1 1 auto;min-width:0;font-family:Sora,Inter,sans-serif;font-size:13.5px;font-weight:800;color:var(--text-primary,#f8fafc)}'
-  + '.cc-head-count{flex:none;font:800 11px/1 Inter,system-ui,sans-serif;color:var(--text-tertiary,#94a3b8);font-variant-numeric:tabular-nums}'  + '.cc-close{flex:none;font-family:inherit;margin:0;width:44px;height:44px;display:grid;place-items:center;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--text-secondary,#94a3b8);font-size:16px;line-height:1;cursor:pointer}'
+  + '.cc-title{margin:0;flex:1 1 auto;min-width:0;display:inline-flex;align-items:center;gap:8px;font-family:Sora,Inter,sans-serif;font-size:13.5px;font-weight:800;color:var(--text-primary,#f8fafc)}'
+  + '.cc-title .cc-svg{display:inline-flex;color:var(--accent,#06b6d4);font-size:16px;line-height:1}'
+  + '.cc-title .cc-svg svg,.cc-ico .cc-svg svg{width:1em;height:1em;stroke:currentColor;fill:none}'
+  + '.cc-head-count{flex:none;font:800 11px/1 Inter,system-ui,sans-serif;color:var(--text-tertiary,#94a3b8);font-variant-numeric:tabular-nums}'
+  + '.cc-close{flex:none;font-family:inherit;margin:0;width:44px;height:44px;display:grid;place-items:center;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--text-secondary,#94a3b8);font-size:16px;line-height:1;cursor:pointer}'
   + '.cc-close:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.06)}'
   + '.cc-close:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
   + '.cc-days{display:flex;gap:4px;padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.02);overflow-x:auto}'
@@ -273,7 +353,8 @@ var CSS = ''
   + '.cc-row:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
   + '.cc-row[aria-pressed="true"]{opacity:0.72}'
   + '.cc-row[aria-pressed="true"] .cc-lbl{text-decoration:line-through}'
-  + '.cc-ico{flex:none;font-size:15px;line-height:1}'
+  + '.cc-ico{flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:15px;line-height:1;color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);width:26px;height:26px;border-radius:7px}'
+  + '.cc-day.is-lift .cc-day-name{color:var(--warning,#f59e0b)}'
   + '.cc-lbl{flex:1 1 auto;min-width:0}'
   + '.cc-check{flex:none;width:18px;height:18px;border-radius:5px;border:1.5px solid rgba(148,163,184,0.55);display:grid;place-items:center;font-size:11px;font-weight:900;color:transparent;transition:background 0.15s ease,border-color 0.15s ease}'
   + '.cc-row[aria-pressed="true"] .cc-check{background:var(--success,#10b981);border-color:var(--success,#10b981);color:#04150d}'
@@ -308,26 +389,55 @@ var _dlg = null;        // the open <dialog>, or null
 var _returnFocus = null;
 var _activeDay = 0;
 var _days = 1;
-var _state = {};
+var _state = {};        // active-day ticks cache
 var _refs = null;
+var _ctx = MODES.setup; // active-day mode context
+var _draftRef = null;
+var _campSet = null;    // { [dayIndex]: true } for camp nights, or null if unknown
+var _forceMode = null;  // explicit mode override (or null for per-day)
 
 function _itemLabel(item) {
   return _t(item.labelKey, item.label);
 }
 
-function _dayLabel(index) {
+function _dayLabel(index, mode) {
+  var m = mode || MODES.setup;
+  if (m.mode === 'lift') return _t('widget.pitch.liftDay', 'Day {n} (break camp)', { n: index + 1 });
   return _t('widget.pitch.day', 'Day {n}', { n: index + 1 });
+}
+
+function _readDayState(dayIndex, mode) {
+  var m = mode || _dayMode(dayIndex);
+  var doc = readState(m);
+  return doc[String(dayIndex == null ? 0 : dayIndex)] || {};
+}
+
+function _writeDayState(dayIndex, mode, dayTicks) {
+  var m = mode || _dayMode(dayIndex);
+  var doc = readState(m);
+  var dayKey = String(dayIndex == null ? 0 : dayIndex);
+  var next = {};
+  for (var d in doc) { if (Object.prototype.hasOwnProperty.call(doc, d) && d !== dayKey) next[d] = doc[d]; }
+  if (dayTicks && Object.keys(dayTicks).length) next[dayKey] = dayTicks;
+  writeState(next, m);
+  return next;
+}
+
+function _syncActiveState() {
+  _ctx = _dayMode(_activeDay);
+  _state = readState(_ctx);
 }
 
 function _listHtml() {
   var ticks = _state[String(_activeDay)] || {};
   var html = '';
-  for (var i = 0; i < ITEMS.length; i++) {
-    var it = ITEMS[i];
+  for (var i = 0; i < _ctx.items.length; i++) {
+    var it = _ctx.items[i];
     var on = !!ticks[it.key];
+    var tint = _ccTint(it.key, _ctx.mode);
     html += '<button type="button" class="cc-row" data-cc-key="' + _esc(it.key) + '"' +
       ' aria-pressed="' + (on ? 'true' : 'false') + '">' +
-      '<span class="cc-ico" aria-hidden="true">' + it.ico + '</span>' +
+      '<span class="cc-ico" aria-hidden="true" style="color:' + tint.fg + ';background:' + tint.bg + ';width:26px;height:26px;border-radius:7px;">' + _iconHtml(it.icon, '') + '</span>' +
       '<span class="cc-lbl">' + _esc(_itemLabel(it)) + '</span>' +
       '<span class="cc-check" aria-hidden="true">' + (on ? '\u2713' : '') + '</span>' +
     '</button>';
@@ -338,26 +448,44 @@ function _listHtml() {
 function _daysHtml() {
   var html = '';
   for (var d = 0; d < _days; d++) {
-    var p = dayProgress(_state, d);
-    html += '<button type="button" class="cc-day" role="tab" data-cc-day="' + d + '"' +
+    var m = _dayMode(d);
+    var doc = readState(m);
+    var p = dayProgress(doc, d, m);
+    html += '<button type="button" class="cc-day' + (m.mode === 'lift' ? ' is-lift' : '') + '" role="tab" data-cc-day="' + d + '"' +
       ' aria-selected="' + (d === _activeDay ? 'true' : 'false') + '"' +
       ' tabindex="' + (d === _activeDay ? '0' : '-1') + '">' +
-      '<span class="cc-day-name">' + _esc(_dayLabel(d)) + '</span>' +
+      '<span class="cc-day-name">' + _esc(_dayLabel(d, m)) + '</span>' +
       '<span class="cc-day-pct">' + p.pct + '%</span>' +
     '</button>';
   }
   return html;
 }
 
-/** Repaint the parts that change. The dialog's nodes are NOT rebuilt: the close
- *  button, the tabs and the footer keep their identity, and the row just pressed
- *  takes focus back by its key (focus is the keyboard user's position in the
- *  list — losing it on every tick made the checklist unusable without a mouse). */
+function _tripProgressSummary() {
+  var done = 0, total = 0;
+  for (var d = 0; d < _days; d++) {
+    var m = _dayMode(d);
+    var p = dayProgress(readState(m), d, m);
+    done += p.done; total += p.total;
+  }
+  return { done: done, total: total, pct: total ? Math.round((done / total) * 100) : 0 };
+}
+
+/** Repaint the parts that change. Dialog nodes keep identity/focus. */
 function _paint(focusKey) {
   if (!_refs) return;
-  var day = dayProgress(_state, _activeDay);
-  var trip = progress(_state, _days);
-  if (_refs.list) _refs.list.innerHTML = _listHtml();
+  _syncActiveState();
+  var day = dayProgress(_state, _activeDay, _ctx);
+  var trip = _tripProgressSummary();
+  if (_refs.title) {
+    var titleTint = _ctx.mode === 'lift' ? '#f59e0b' : '#06b6d4';
+    _refs.title.innerHTML = '<span style="color:' + titleTint + ';display:inline-flex;">' + _iconHtml(_ctx.titleIcon, '') + '</span> ' + _esc(_t(_ctx.titleKey, _ctx.title));
+  }
+  if (_refs.barWrap) _refs.barWrap.setAttribute('aria-label', _esc(_t(_ctx.progressAriaKey, _ctx.progressAria)));
+  if (_refs.list) {
+    _refs.list.innerHTML = _listHtml();
+    _refs.list.setAttribute('aria-label', _esc(_t(_ctx.itemsAriaKey, _ctx.itemsAria)));
+  }
   if (_refs.days) {
     _refs.days.innerHTML = _daysHtml();
     _refs.days.hidden = _days <= 1;
@@ -385,14 +513,14 @@ function _paint(focusKey) {
   if (_refs.allDone) {
     var all = day.pct === 100;
     _refs.allDone.hidden = !all;
-    if (all) _refs.allDone.textContent = _t('campChecklist.allDone', 'All set for tonight \u2713');
+    if (all) _refs.allDone.textContent = _t(_ctx.allDoneKey, _ctx.allDone);
   }
   if (_refs.reset) _refs.reset.disabled = day.done === 0;
   if (focusKey && _refs.list) {
     try {
       var next = _refs.list.querySelector('[data-cc-key="' + String(focusKey).replace(/"/g, '') + '"]');
       if (next && typeof next.focus === 'function') next.focus();
-    } catch (_) { /* focus is a courtesy, not a correctness gate */ }
+    } catch (_) { /* focus is a courtesy */ }
   }
 }
 
@@ -400,6 +528,11 @@ function _cleanup() {
   var dlg = _dlg;
   _dlg = null;
   _refs = null;
+  _ctx = MODES.setup;
+  _draftRef = null;
+  _campSet = null;
+  _forceMode = null;
+  _state = {};
   if (!dlg) return;
   try { if (typeof dlg.close === 'function' && dlg.open) dlg.close(); } catch (_) {}
   try { if (dlg.parentNode) dlg.parentNode.removeChild(dlg); } catch (_) {}
@@ -422,23 +555,13 @@ export function isOpen() {
 /**
  * Open the camp checklist for this trip.
  *
- * @param {{draft?:object, day?:number, trigger?:Element}} [opts]
- *   `trigger` is the control that was pressed: focus returns to it on close.
+ * @param {{draft?:object, day?:number, trigger?:Element, mode?:'setup'|'lift'}} [opts]
  * @returns {boolean} whether a dialog is now on screen.
  */
 export function open(opts) {
   if (typeof document === 'undefined' || typeof document.createElement !== 'function') return false;
   var o = opts || {};
-  // ONE dialog at a time, whichever surface asked: a second open from the other
-  // button would otherwise stack a duplicate the user has to dismiss twice.
-  //
-  // `_dlg` is only trusted when the node is still IN THE DOCUMENT and open. A
-  // host that tears the layer down on Escape (the inspector's own dialogs, a
-  // panel unmount, a global Escape handler) removes the node without going
-  // through `_cleanup`, leaving this module holding a dead reference — and an
-  // early return on that reference wedged the dialog for the rest of the
-  // session: Escape closed it, and the button then did nothing ("Escape closes
-  // it and leaves nothing behind" passed while "open it again" hung).
+  // ONE dialog at a time. `_dlg` is only trusted when still in the document/open.
   if (_dlg) {
     var alive = false;
     try { alive = _dlg.isConnected !== false && (_dlg.open || _dlg.classList.contains('is-fallback')); } catch (_) { alive = false; }
@@ -448,14 +571,19 @@ export function open(opts) {
     }
     _dlg = null;
     _refs = null;
+    _ctx = MODES.setup;
   }
   _injectCss();
 
   var draft = (o.draft && typeof o.draft === 'object') ? o.draft : _draft();
+  _draftRef = draft;
+  _campSet = _campDaySet(draft);
+  // Per-day mode from schedule when known; else honor explicit mode (or setup).
+  _forceMode = _campSet ? null : _modeOf(o.mode);
   _days = dayCount(draft);
-  _state = readState();
   _activeDay = Math.max(0, Math.min(_days - 1, Math.round(Number(o.day) || 0)));
   _returnFocus = o.trigger || null;
+  _syncActiveState();
 
   var dlg = document.createElement('dialog');
   dlg.className = 'cc-modal';
@@ -463,22 +591,19 @@ export function open(opts) {
   dlg.innerHTML =
     '<div class="cc-card">' +
       '<header class="cc-head">' +
-        // Its OWN key: `widget.pitch.campChecklist` is the BUTTON label ("Camp
-        // Checklist"), and a dialog titled with the button's words read as the
-        // same thing twice. This one names the thing itself.
-        '<h2 class="cc-title" id="cc-title">\u26FA ' + _esc(_t('campChecklist.title', 'Camp Setup Checklist')) + '</h2>' +
+        '<h2 class="cc-title" id="cc-title"></h2>' +
         '<span class="cc-head-count" id="cc-head-count" aria-hidden="true"></span>' +
         '<button type="button" class="cc-close" data-cc-close aria-label="' + _esc(_t('common.close', 'Close')) + '">\u2715</button>' +
       '</header>' +
-      '<div class="cc-days" role="tablist" aria-label="' + _esc(_t('campChecklist.daysLabel', 'Nights')) + '"' + (_days > 1 ? '' : ' hidden') + '></div>' +
+      '<div class="cc-days" role="tablist" aria-label="' + _esc(_t('campChecklist.daysLabel', 'Days')) + '"' + (_days > 1 ? '' : ' hidden') + '></div>' +
       '<div class="cc-body">' +
         '<div class="cc-progress">' +
           '<div class="cc-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"' +
-            ' aria-label="' + _esc(_t('campChecklist.progressAria', 'Camp setup progress')) + '"><span class="cc-fill" style="width:0%"></span></div>' +
+            ' aria-label="' + _esc(_t(_ctx.progressAriaKey, _ctx.progressAria)) + '"><span class="cc-fill" style="width:0%"></span></div>' +
           '<span class="cc-progress-txt" id="cc-progress-txt" aria-live="polite"></span>' +
         '</div>' +
         '<p class="cc-trip-line" id="cc-trip-line" hidden></p>' +
-        '<div class="cc-list" role="group" aria-label="' + _esc(_t('campChecklist.itemsLabel', 'Camp setup steps')) + '"></div>' +
+        '<div class="cc-list" role="group" aria-label="' + _esc(_t(_ctx.itemsAriaKey, _ctx.itemsAria)) + '"></div>' +
       '</div>' +
       '<footer class="cc-foot">' +
         '<button type="button" class="cc-reset" data-cc-reset>\u21BA ' + _esc(_t('widget.pitch.resetDay', 'Reset day')) + '</button>' +
@@ -489,9 +614,11 @@ export function open(opts) {
 
   _refs = {
     card: dlg.querySelector('.cc-card'),
+    title: dlg.querySelector('#cc-title'),
     close: dlg.querySelector('[data-cc-close]'),
     list: dlg.querySelector('.cc-list'),
     days: dlg.querySelector('.cc-days'),
+    barWrap: dlg.querySelector('.cc-bar'),
     bar: dlg.querySelector('.cc-bar'),
     filly: dlg.querySelector('.cc-fill'),
     count: dlg.querySelector('#cc-progress-txt'),
@@ -510,8 +637,9 @@ export function open(opts) {
     if (t.closest('[data-cc-close]') || t.closest('[data-cc-done]')) { _cleanup(); return; }
     var reset = t.closest('[data-cc-reset]');
     if (reset) {
+      _syncActiveState();
       _state = resetDay(_state, _activeDay);
-      writeState(_state);
+      writeState(_state, _ctx);
       _paint();
       return;
     }
@@ -524,9 +652,10 @@ export function open(opts) {
     }
     var row = t.closest('[data-cc-key]');
     if (row) {
+      _syncActiveState();
       var key = row.getAttribute('data-cc-key') || '';
       _state = toggleItem(_state, _activeDay, key);
-      writeState(_state);
+      writeState(_state, _ctx);
       _paint(key);
       return;
     }
@@ -598,7 +727,9 @@ export function open(opts) {
 if (typeof window !== 'undefined') {
   window.CampChecklist = {
     ITEMS: ITEMS,
+    LIFT_ITEMS: LIFT_ITEMS,
     STORAGE_KEY: STORAGE_KEY,
+    LIFT_STORAGE_KEY: LIFT_STORAGE_KEY,
     DAY_CAP: DAY_CAP,
     open: open,
     close: close,
@@ -615,6 +746,7 @@ if (typeof window !== 'undefined') {
 
 export default {
   ITEMS: ITEMS,
+  LIFT_ITEMS: LIFT_ITEMS,
   open: open,
   close: close,
   isOpen: isOpen,
