@@ -7900,6 +7900,16 @@ function atTimelineSchedule(d) {
 // ONE composer for the rows: it reads the draft's own stamps and the confirm
 // state's stamps and emits them in clock order. A fact with no recorded time
 // is omitted — the log never invents "at" from a boolean.
+// Which filter category a row belongs to. One map, so a new row kind cannot
+// render without saying which switch hides it.
+var AT_TIMELINE_CAT = {
+  created: 'plan', plannedStart: 'plan', plannedReturn: 'plan',
+  camp: 'plan', campOut: 'plan', eta: 'plan', destination: 'plan', return: 'plan',
+  started: 'live', pace: 'live', checkin: 'live', break: 'live',
+  note: 'notes', journal: 'notes',
+  hazard: 'weather', sunrise: 'sun', sunset: 'sun'
+};
+
 function atBuildTripTimelineRows(draft, cs, nowIn) {
   var d = draft || {};
   var s = cs || {};
@@ -7907,7 +7917,7 @@ function atBuildTripTimelineRows(draft, cs, nowIn) {
   function add(ms, kind, vars) {
     var t = Number(ms);
     if (!isFinite(t) || t <= 0) return;
-    out.push({ at: t, kind: kind, vars: vars || {} });
+    out.push({ at: t, kind: kind, vars: vars || {}, cat: AT_TIMELINE_CAT[kind] || 'plan' });
   }
   add(Date.parse(d.createdAt), 'created');
   var sched = atTimelineSchedule(d);
@@ -8109,6 +8119,166 @@ function atBuildTripTimelineRows(draft, cs, nowIn) {
     var nm = (r.vars && r.vars.name) ? String(r.vars.name).trim().toLowerCase() : '';
     return !(nm && campPlaces[nm]);
   });
+  // ── Live log: the user's own actions on the trail ──────────────────────
+  // Every row is a record the app already owns; none of these is derived. A
+  // check-in names the waypoint it was taken at (the store's own id rule), a
+  // break states its own length, and a note or journal moment keeps its own
+  // stamp. Each source is capped so a long trip cannot make the side panel
+  // render an unbounded list.
+  var liveSince = 0;
+  try {
+    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    var routeKey = 'default';
+    try { routeKey = atRouteKey(d) || 'default'; } catch (_) { routeKey = 'default'; }
+    try {
+      liveSince = (WC && typeof WC.tripStartMs === 'function') ? Number(WC.tripStartMs(d)) : 0;
+    } catch (_) { liveSince = 0; }
+    if (!isFinite(liveSince) || liveSince <= 0) {
+      liveSince = Number(s.startedAt) || (isFinite(startMs) ? startMs : 0);
+    }
+    var wpNames = {};
+    if (WC && typeof WC.waypointId === 'function') {
+      try {
+        var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+        var route = (RH && typeof RH.resolveActiveRoute === 'function') ? RH.resolveActiveRoute(d) : null;
+        var wps = (route && Array.isArray(route.waypoints)) ? route.waypoints : [];
+        for (var wi = 0; wi < wps.length; wi++) {
+          var wid = WC.waypointId(wps[wi], wi);
+          var wnm = String((wps[wi] && wps[wi].name) || '').trim();
+          if (wid && wnm) wpNames[wid] = wnm;
+        }
+      } catch (_) { /* names are optional; the row still states the check-in */ }
+    }
+    if (WC && typeof WC.loadCheckins === 'function' && window.localStorage) {
+      var checkins = [];
+      try { checkins = WC.loadCheckins(window.localStorage, routeKey) || []; } catch (_) { checkins = []; }
+      if (WC.sinceFilter) { try { checkins = WC.sinceFilter(checkins, liveSince) || []; } catch (_) {} }
+      for (var ki = 0; ki < checkins.length; ki++) {
+        var krec = checkins[ki];
+        if (!krec) continue;
+        var kid = String(krec.wpId || '');
+        var isReturn = !!(WC.RETURN_WP_ID && kid === String(WC.RETURN_WP_ID));
+        add(krec.timestamp, 'checkin', { name: wpNames[kid] || '', ret: isReturn });
+      }
+    }
+    if (WC && typeof WC.loadBreaks === 'function' && window.localStorage) {
+      var breaks = [];
+      try { breaks = WC.loadBreaks(window.localStorage, routeKey) || []; } catch (_) { breaks = []; }
+      for (var bi = 0; bi < breaks.length; bi++) {
+        var brec = breaks[bi];
+        if (!brec) continue;
+        var bstart = Number(brec.startedAt);
+        if (liveSince && bstart < liveSince) continue;
+        var bmins = (typeof brec.endedAt === 'number' && isFinite(brec.endedAt))
+          ? Math.max(0, Math.round((brec.endedAt - bstart) / 60000)) : 0;
+        add(bstart, 'break', { mins: bmins });
+      }
+    }
+  } catch (_) { /* a broken store never blocks the plan rows */ }
+  // Notes are trip-scoped here by their own stamp: td_notes is the browser's
+  // general note list, so a note written before this trip started is not part
+  // of its log.
+  try {
+    var noteList = null;
+    if (typeof window !== 'undefined' && window.TripDialedStorage
+        && typeof window.TripDialedStorage.get === 'function') {
+      noteList = window.TripDialedStorage.get('td_notes', null);
+    }
+    if (!Array.isArray(noteList) && typeof window !== 'undefined' && window.localStorage) {
+      var nraw = window.localStorage.getItem('td_notes');
+      if (nraw) noteList = JSON.parse(nraw);
+    }
+    if (Array.isArray(noteList)) {
+      for (var ni = 0; ni < noteList.length && ni < 40; ni++) {
+        var nrec = noteList[ni];
+        if (!nrec || typeof nrec !== 'object') continue;
+        var nAt = Date.parse(nrec.createdAt || '');
+        if (!isFinite(nAt)) continue;
+        if (liveSince && nAt < liveSince) continue;
+        var ntext = String(nrec.text || '').trim();
+        if (!ntext) continue;
+        add(nAt, 'note', { text: ntext.length > 80 ? ntext.slice(0, 77) + '…' : ntext });
+      }
+    }
+  } catch (_) { /* malformed notes are not log rows */ }
+  // Journal moments: the live journal is per-trip (td_active_trip_journal),
+  // and its days are D0/D1…, so a moment's clock is placed on that trip day.
+  // A moment with no clock is left out rather than dated at noon.
+  try {
+    var journalOn = true;
+    try { if (typeof window.isPluginEnabled === 'function') journalOn = !!window.isPluginEnabled('journal'); } catch (_) {}
+    if (journalOn && typeof window !== 'undefined' && window.localStorage) {
+      var jstate = null;
+      try { jstate = JSON.parse(window.localStorage.getItem('td_active_trip_journal') || 'null'); } catch (_) {}
+      var jdays = (jstate && jstate.days && typeof jstate.days === 'object') ? jstate.days : null;
+      var jbase = Date.parse(d.startDate) || startMs;
+      if (jdays && isFinite(jbase)) {
+        var jkeys = Object.keys(jdays);
+        for (var ji = 0; ji < jkeys.length; ji++) {
+          var jd = jdays[jkeys[ji]];
+          var jmoms = (jd && Array.isArray(jd.moments)) ? jd.moments : [];
+          var dm = /^D(\d+)$/.exec(jkeys[ji]);
+          var dayBase = dm ? jbase + Number(dm[1]) * 86400000 : Date.parse(jkeys[ji]);
+          if (!isFinite(dayBase)) continue;
+          for (var jmi = 0; jmi < jmoms.length && jmi < 40; jmi++) {
+            var mom = jmoms[jmi];
+            var clock = String((mom && mom.time) || '');
+            var mm = /^(\d{1,2}):(\d{2})/.exec(clock);
+            if (!mm) continue;
+            var jdt = new Date(dayBase);
+            jdt.setHours(Number(mm[1]), Number(mm[2]), 0, 0);
+            if (liveSince && jdt.getTime() < liveSince) continue;
+            var jtxt = String((mom && mom.text) || '').trim();
+            if (!jtxt) continue;
+            add(jdt.getTime(), 'journal', { text: jtxt.length > 80 ? jtxt.slice(0, 77) + '…' : jtxt });
+          }
+        }
+      }
+    }
+  } catch (_) { /* a journal that cannot be read adds no rows */ }
+  // Weather hazards reuse the canonical advisory builder, which already
+  // applies the trip window and the weather-plugin gate. Only a hazard with a
+  // real instant is logged; a day-wide advisory gets no invented clock time.
+  try {
+    if (typeof atDeriveWeatherOnlyAdvisories === 'function') {
+      var advs = atDeriveWeatherOnlyAdvisories(d) || [];
+      for (var ai = 0; ai < advs.length && ai < 30; ai++) {
+        var adv = advs[ai];
+        if (!adv || adv.outsideTrip) continue;
+        if (adv.severity !== 'high' && adv.severity !== 'med') continue;
+        var aat = Number(adv.whenMs);
+        if (!isFinite(aat) || aat <= 0) continue;
+        var atxt = String(adv.title || adv.text || '').trim();
+        if (!atxt) continue;
+        add(aat, 'hazard', { text: atxt, sev: adv.severity });
+      }
+    }
+  } catch (_) { /* no weather bridge → no hazard rows */ }
+  // Sun rows come from the payload the conditions card already paints. The
+  // top-level sunrise/sunset is day 1; later days are read from `days`. The
+  // clock string is the provider's own, never a fixed 06:00/20:00 guess.
+  try {
+    var wx = (typeof window !== 'undefined') ? window.__tdLastWeatherData : null;
+    var sunBase = Date.parse(d.startDate) || startMs;
+    if (wx && isFinite(sunBase) && sunBase > 0) {
+      var addSun = function (clock, kind, dayMs) {
+        var sm = /^(\d{1,2}):(\d{2})/.exec(String(clock || ''));
+        if (!sm) return;
+        var sdt = new Date(dayMs);
+        sdt.setHours(Number(sm[1]), Number(sm[2]), 0, 0);
+        add(sdt.getTime(), kind, {});
+      };
+      addSun(wx.sunrise, 'sunrise', sunBase);
+      addSun(wx.sunset, 'sunset', sunBase);
+      var wdays = Array.isArray(wx.days) ? wx.days : [];
+      for (var sdi = 1; sdi < wdays.length && sdi <= 4; sdi++) {
+        var sd = wdays[sdi];
+        if (!sd) continue;
+        addSun(sd.sunrise, 'sunrise', sunBase + sdi * 86400000);
+        addSun(sd.sunset, 'sunset', sunBase + sdi * 86400000);
+      }
+    }
+  } catch (_) { /* no payload → no sun rows */ }
   out.sort(function (a, b) { return a.at - b.at; });
   return out;
 }
@@ -8414,7 +8584,30 @@ window.atOpenTimelineCheck = atOpenTimelineCheck;
 function atTimelineHostClick(ev) {
   try {
     var target = ev && ev.target;
+    var host = ev && ev.currentTarget;
     if (!target || typeof target.closest !== 'function') return;
+    // Category menu: ⋯ toggles the popover; a pill flips one category and
+    // re-renders the host from the same builder. The host is re-rendered
+    // wholesale, so this stays one delegated listener.
+    var trig = target.closest('.at-tl-filters-trigger');
+    if (trig) {
+      var open = trig.getAttribute('aria-expanded') === 'true';
+      if (trig.setAttribute) trig.setAttribute('aria-expanded', open ? 'false' : 'true');
+      var pop = host && host.querySelector ? host.querySelector('.at-tl-filters-pop') : null;
+      if (pop) pop.hidden = open;
+      try { if (ev.stopPropagation) ev.stopPropagation(); } catch (_) {}
+      return;
+    }
+    var pill = target.closest('[data-at-tl-filter]');
+    if (pill) {
+      var fid = pill.getAttribute && pill.getAttribute('data-at-tl-filter');
+      if (fid && Object.prototype.hasOwnProperty.call(atTimelineFilters, fid)) {
+        atTimelineFilters[fid] = !atTimelineFilters[fid];
+        var panel = (host && host.closest) ? host.closest('.at-side-panel') : null;
+        atRenderBriefingTimeline(panel);
+      }
+      return;
+    }
     var el = target.closest('[data-at-tl-open]');
     if (!el || typeof el.getAttribute !== 'function') return;
     if (atOpenTimelineCheck(el.getAttribute('data-at-tl-open'))) {
@@ -8454,6 +8647,49 @@ var AT_TIMELINE_COPY = {
   started: ['at.timeline.started', 'Trip started']
 };
 
+// The log's category switches. State is per page session: it is a reading
+// preference, not trip data, so it is deliberately not a persisted key.
+var AT_TIMELINE_CATS = ['plan', 'live', 'weather', 'sun', 'notes'];
+var atTimelineFilters = { plan: true, live: true, weather: true, sun: true, notes: true };
+
+function atTimelineFilterOn(cat) {
+  return atTimelineFilters[cat] !== false;
+}
+
+function atTimelineAnyFilterOn() {
+  for (var i = 0; i < AT_TIMELINE_CATS.length; i++) {
+    if (atTimelineFilterOn(AT_TIMELINE_CATS[i])) return true;
+  }
+  return false;
+}
+
+function atTimelineFiltersHtml() {
+  var aria = _atT('at.timeline.filtersAria', 'Show or hide timeline categories');
+  var defs = [
+    { id: 'plan', key: 'at.timeline.filterPlan', fb: 'Plan' },
+    { id: 'live', key: 'at.timeline.filterLive', fb: 'Live' },
+    { id: 'weather', key: 'at.timeline.filterWeather', fb: 'Weather' },
+    { id: 'sun', key: 'at.timeline.filterSun', fb: 'Sun' },
+    { id: 'notes', key: 'at.timeline.filterNotes', fb: 'Notes' }
+  ];
+  var pills = '';
+  for (var i = 0; i < defs.length; i++) {
+    var f = defs[i];
+    var on = atTimelineFilterOn(f.id);
+    pills += '<button type="button" class="at-tl-filter-pill' + (on ? ' on' : '') + '"'
+      + ' data-at-tl-filter="' + f.id + '" aria-pressed="' + (on ? 'true' : 'false') + '">'
+      + '<span class="at-tl-filter-check" aria-hidden="true"></span>'
+      + '<span>' + escapeHtml(_atT(f.key, f.fb)) + '</span></button>';
+  }
+  return '<div class="at-tl-tools">'
+    + '<span class="at-tl-tools-lbl">' + escapeHtml(_atT('at.timeline.tools', 'Trip log')) + '</span>'
+    + '<div class="at-tl-filters">'
+    + '<button type="button" class="at-tl-filters-trigger" aria-expanded="false" aria-haspopup="true"'
+    + ' aria-label="' + escapeHtml(aria) + '" title="' + escapeHtml(aria) + '">⋯</button>'
+    + '<div class="at-tl-filters-pop" role="group" aria-label="' + escapeHtml(aria) + '" hidden>'
+    + pills + '</div></div></div>';
+}
+
 function atRenderBriefingTimeline(panel, draftIn, csIn) {
   try {
     var host = (panel && typeof panel.querySelector === 'function')
@@ -8465,6 +8701,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn) {
     var draftNow = draftIn || atReadRawTripDraft() || {};
     var csNow = csIn || atLoadConfirmState() || {};
     var rows = atBuildTripTimelineRows(draftNow, csNow);
+    var toolsHtml = atTimelineFiltersHtml();
     // Whether THIS trip has actually started decides if a passed start time is
     // late or merely history — answered once from the rows, so a started trip
     // never carries a warning beside its own "Trip started" entry.
@@ -8481,6 +8718,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn) {
     var nowMs = Date.now();
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
+      if (!atTimelineFilterOn(row.cat)) continue;
       var label = '';
       if (row.kind === 'eta') {
         var etaName = String((row.vars && row.vars.name) || '').trim();
@@ -8517,6 +8755,26 @@ function atRenderBriefingTimeline(panel, draftIn, csIn) {
         label = String((row.vars && row.vars.name) || '').trim()
           ? _atT('at.timeline.returnNamed', 'Return to {name}', row.vars)
           : _atT('at.timeline.return', 'Return trip');
+      } else if (row.kind === 'checkin') {
+        var cName = String((row.vars && row.vars.name) || '').trim();
+        if (row.vars && row.vars.ret) label = _atT('at.timeline.returned', 'Returned to trailhead');
+        else if (cName) label = _atT('at.timeline.checkinNamed', 'Checked in · {name}', row.vars);
+        else label = _atT('at.timeline.checkin', 'Checked in');
+      } else if (row.kind === 'break') {
+        var bmins = Number(row.vars && row.vars.mins) || 0;
+        label = bmins > 0
+          ? _atT('at.timeline.breakMins', 'Break · {n} min', { n: bmins })
+          : _atT('at.timeline.breakStarted', 'Break started');
+      } else if (row.kind === 'note') {
+        label = _atT('at.timeline.note', 'Note · {text}', { text: String((row.vars && row.vars.text) || '') });
+      } else if (row.kind === 'journal') {
+        label = _atT('at.timeline.journal', 'Journal · {text}', { text: String((row.vars && row.vars.text) || '') });
+      } else if (row.kind === 'hazard') {
+        label = String((row.vars && row.vars.text) || '');
+      } else if (row.kind === 'sunrise' || row.kind === 'sunset') {
+        label = row.kind === 'sunrise'
+          ? _atT('at.timeline.sunrise', 'Sunrise')
+          : _atT('at.timeline.sunset', 'Sunset');
       } else {
         var copy = AT_TIMELINE_COPY[row.kind];
         if (!copy) continue;
@@ -8550,7 +8808,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn) {
       var rowDone = (row.kind === 'created' || row.kind === 'started');
       var rowPending = !rowDone && !rowLate && row.at > nowMs;
       var rowCls = 'at-tl-row' + (rowLate ? ' is-late' : (rowDone ? ' is-done' : (rowPending ? ' is-pending' : '')));
-      var rowHtml = '<div class="' + rowCls + '" data-at-tl-kind="' + row.kind + '">' +
+      var rowHtml = '<div class="' + rowCls + '" data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '">' +
         '<span class="at-tl-time">' + escapeHtml(when) + '</span>' +
         '<span class="at-tl-dot" aria-hidden="true"></span>' +
         '<span class="at-tl-text">' + escapeHtml(label)
@@ -8564,8 +8822,15 @@ function atRenderBriefingTimeline(panel, draftIn, csIn) {
     // belongs to, and which checks are still owed, before any later timestamp.
     var condHtml = atTimelineConditionsHtml(draftNow, csNow);
     var checksHtml = atTimelineChecksHtml(csNow);
-    host.innerHTML = (createdHtml + condHtml + checksHtml + html)
-      || ('<p class="at-tl-empty">' + escapeHtml(_atT('at.timeline.empty', 'Nothing logged yet — this fills as you plan, confirm and start.')) + '</p>');
+    var bodyHtml = createdHtml;
+    if (atTimelineFilterOn('plan')) bodyHtml += condHtml + checksHtml;
+    bodyHtml += html;
+    if (!atTimelineAnyFilterOn()) {
+      bodyHtml = '<p class="at-tl-empty">'
+        + escapeHtml(_atT('at.timeline.filtersEmpty', 'All categories are hidden — use ⋯ to show rows.')) + '</p>';
+    }
+    host.innerHTML = toolsHtml + (bodyHtml
+      || ('<p class="at-tl-empty">' + escapeHtml(_atT('at.timeline.empty', 'Nothing logged yet — this fills as you plan, confirm and start.')) + '</p>'));
     // A check row can be a DOOR (the pending gear check opens its pack). The
     // rows are re-rendered wholesale, so exactly one delegated listener per
     // host — attaching per row would be lost on the next render.
@@ -8573,6 +8838,34 @@ function atRenderBriefingTimeline(panel, draftIn, csIn) {
       if (typeof host.addEventListener === 'function' && !host._atTimelineDoorsWired) {
         host._atTimelineDoorsWired = true;
         host.addEventListener('click', atTimelineHostClick);
+      }
+      // One document listener per host closes the category menu on an outside
+      // click or Escape. A replaced host is inert (`isConnected` false), so the
+      // listener cannot act on a log the user is no longer looking at.
+      if (!host._atTimelineFiltersDocWired) {
+        host._atTimelineFiltersDocWired = true;
+        var doc = host.ownerDocument || (typeof document !== 'undefined' ? document : null);
+        if (doc && typeof doc.addEventListener === 'function') {
+          var closeTimelineFilters = function () {
+            try {
+              if (host.isConnected === false) return;
+              var t = host.querySelector ? host.querySelector('.at-tl-filters-trigger') : null;
+              var p = host.querySelector ? host.querySelector('.at-tl-filters-pop') : null;
+              if (t && t.setAttribute) t.setAttribute('aria-expanded', 'false');
+              if (p) p.hidden = true;
+            } catch (_) {}
+          };
+          doc.addEventListener('click', function (ev) {
+            try {
+              if (host.isConnected === false) return;
+              if (host.contains && host.contains(ev.target)) return;
+              closeTimelineFilters();
+            } catch (_) {}
+          });
+          doc.addEventListener('keydown', function (ev) {
+            if (ev && ev.key === 'Escape') closeTimelineFilters();
+          });
+        }
       }
     } catch (_) { /* a host without listeners just cannot be tapped */ }
     return true;

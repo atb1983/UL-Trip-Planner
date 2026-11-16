@@ -14335,6 +14335,38 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'the meal row carries the plan size it confirmed');
   tester.assert(/data-at-tl-kind="started"/.test(host.innerHTML), 'and the trip start is on the log');
 
+  // The centralized log is filterable: every row states its category, and the
+  // ⋯ menu offers one switch per category (user request 2026-11).
+  tester.assert(rows.every(function (r) { return !!r.cat; }),
+    'every row states the category that can hide it');
+  tester.assert(host.innerHTML.indexOf('at-tl-filters-trigger') !== -1,
+    'the log carries the ⋯ category menu');
+  tester.assert((host.innerHTML.match(/data-at-tl-filter="/g) || []).length === 5,
+    'all five categories are togglable');
+  tester.assert(/data-at-tl-cat="plan"/.test(host.innerHTML),
+    'rendered rows carry their category');
+
+  // Live rows come from the stores that own them: a check-in and a finished
+  // break are both on the clock, so neither is dated with "now".
+  var prevWC = w.WaypointCheckins;
+  w.WaypointCheckins = {
+    loadCheckins: function () { return [{ wpId: 'wp-0', routeKey: 'default', timestamp: Date.parse('2026-11-16T09:00:00Z') }]; },
+    loadBreaks: function () { return [{ routeKey: 'default', startedAt: Date.parse('2026-11-16T09:30:00Z'), endedAt: Date.parse('2026-11-16T09:40:00Z') }]; },
+    tripStartMs: function () { return Date.parse('2026-11-16T08:00:00Z'); },
+    waypointId: function (wp, i) { return (wp && wp.id) || ('wp-' + i); },
+    RETURN_WP_ID: 'wp-return'
+  };
+  var liveRows = w.atBuildTripTimelineRows(DRAFT, CS);
+  tester.assert(liveRows.some(function (r) { return r.kind === 'checkin' && r.cat === 'live'; }),
+    'a check-in is a live row, not a plan row');
+  tester.assert(liveRows.some(function (r) { return r.kind === 'break' && r.vars.mins === 10; }),
+    'a finished break states its own length');
+  var liveHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline({ querySelector: function (sel) { return sel === '#at-briefing-timeline' ? liveHost : null; } }, DRAFT, CS);
+  tester.assert(liveHost.innerHTML.indexOf('Checked in') !== -1 && liveHost.innerHTML.indexOf('Break · 10 min') !== -1,
+    'the rendered log names both live events');
+  w.WaypointCheckins = prevWC;
+
   // Trip created leads (user request 2026-11); the conditions door follows it,
   // and the checklist states each pre-departure check with its time, struck
   // through once done. The count is scoped to CHECK rows: the created row is
