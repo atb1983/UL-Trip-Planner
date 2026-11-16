@@ -200,8 +200,15 @@ globalThis.tdEnvLocOptions = function tdEnvLocOptions(state) {
   if (state.destination) {
     var dLabel = tdEnvSelectedLocLabel(state, 'destination');
     if (dLabel) {
+      // A ROUND TRIP HAS NO DESTINATION TO END AT (user report 2026-11): the
+      // far point is where the trip turns back, so calling it "Destination"
+      // contradicted the shape chip and the return leg. The chip names the
+      // place's ROLE in this trip — Turnaround — while the key stays
+      // `destination` (it is the same forecast location, not a new one).
+      var destRoleKey = state.roundTrip ? 'designer.env.loc.turnaround' : 'designer.env.loc.dest';
+      var destRole = state.roundTrip ? 'Turnaround' : 'Destination';
       out.push({ key: 'destination',
-        label: '🏔️ ' + tdI18nText('designer.env.loc.dest', 'Destination') + ' — ' + dLabel });
+        label: '🏔️ ' + tdI18nText(destRoleKey, destRole) + ' — ' + dLabel });
     }
   }
   if (state.destinations && state.destinations.length) {
