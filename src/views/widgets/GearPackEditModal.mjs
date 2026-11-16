@@ -330,8 +330,12 @@ function injectGearPackEditModalStyles(doc) {
        so without this span the guard below is silently inert and the row overflows
        the modal instead of truncating. */
     '.gp-em-foot .gw-pack-text{display:inline-flex;align-items:center;justify-content:center;min-width:0;max-width:100%;line-height:1.1;} ' +
-    '.gp-em-foot .gw-pack-lbl{min-width:0;max-width:100%;text-align:center;line-height:1.15;white-space:nowrap;} ' +/* Stay on 1 line when space is available; responsive rules handle tighter widths. */  +
-    '.gp-em-foot .gw-pack-lbl .gw-pp-badge{display:inline-flex;vertical-align:middle;margin-left:4px;} ' +
+    '.gp-em-foot .gw-pack-lbl{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:0;max-width:100%;text-align:center;line-height:1.15;white-space:nowrap;} ' +
+    /* Stay on 1 line when space is available; responsive rules handle tighter widths. */
+    // The count is part of the label's own flex row, not an inline chip with a
+    // margin: that margin could push it past the CTA's rounded edge, and the
+    // badge's taller line-height sat it a little off the label's centre.
+    '.gp-em-foot .gw-pack-lbl .gw-pp-badge{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;box-sizing:border-box;height:1.65em;min-height:0;margin-left:0;padding:0 5px;line-height:1;vertical-align:middle;} ' +
     /* Tabular figures plus a width floor: the badge is a COUNT, and letting it
        change the button width as the number changes makes the whole row twitch
        while you pack. */

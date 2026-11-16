@@ -1227,6 +1227,16 @@ assert(/\.gp-em-foot--ack \.gw-confirm-btn\{width:(auto|fit-content);\}/.test(st
   && /\.gp-em-foot--ack \.gw-confirm-wrap\{flex:0 0 auto;/.test(stylesheetText)
   && !/\.gp-em-foot--ack \.gw-confirm-btn\{width:100%;\}/.test(stylesheetText),
   'the dead-weight footer\'s OK is sized to its own label, not stretched across the row');
+
+// THE COUNT BADGE STAYS INSIDE THE CTA.
+//
+// A margin-left inline chip could sit past the button's rounded edge, and its
+// taller line-height left it a little off the label's centre. The label is now
+// a centered flex row and the badge a fixed-height flex item within it.
+assert(/\.gp-em-foot \.gw-pack-lbl\{[^}]*display:inline-flex;/.test(stylesheetText)
+  && /\.gp-em-foot \.gw-pack-lbl \.gw-pp-badge\{[^}]*margin-left:0;/.test(stylesheetText)
+  && /\.gp-em-foot \.gw-pack-lbl \.gw-pp-badge\{[^}]*height:1\.65em;/.test(stylesheetText),
+  'the Pack/Unpack count is a centered flex item inside the CTA label, not an offset inline chip');
 // THE ACTIONS FILL THE ROW.
 //
 // The group takes every pixel the OK does not (`flex:1 1 auto`) and the four
