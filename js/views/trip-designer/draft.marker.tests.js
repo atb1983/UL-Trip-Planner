@@ -28,6 +28,23 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const draftSrc = fs.readFileSync(path.join(__dirname, 'draft.mjs'), 'utf8');
 const wiringSrc = fs.readFileSync(path.join(__dirname, 'wiring.mjs'), 'utf8');
 const mountSrc = fs.readFileSync(path.join(__dirname, 'mount.mjs'), 'utf8');
+// The canonical trip-state list, parsed from its ONE owner. The sandbox stands
+// in for the shell, which has already evaluated ActiveTripView and published
+// this array — so the discard tests exercise the real key set without a copy
+// of their own to keep in step.
+const OWNER_TRIP_KEYS = (function () {
+  const atSrc = fs.readFileSync(path.join(__dirname, '../../../src/views/ActiveTripView.mjs'), 'utf8');
+  const consts = {};
+  for (const m of atSrc.matchAll(/var (AT_[A-Z_]+)\s*=\s*'([^']+)'/g)) consts[m[1]] = m[2];
+  const block = atSrc.match(/var AT_ACTIVE_TRIP_KEYS\s*=\s*\[([\s\S]*?)\n\];/);
+  if (!block) throw new Error('AT_ACTIVE_TRIP_KEYS not found in ActiveTripView.mjs');
+  const out = [];
+  for (const raw of block[1].replace(/\/\/[^\n]*/g, '').split(',')) {
+    const tok = raw.trim().replace(/^'|'$/g, '');
+    if (tok) out.push(consts[tok] || tok);
+  }
+  return out;
+})();
 
 const KEY = 'td_shell_designer_draft';
 
@@ -71,6 +88,8 @@ function build(seedDraft, extra) {
   sb.tdDraftKey = () => KEY;
   sb.DESIGNER_DRAFT_KEY = KEY;
   sb.TD_FORM_SECTION_IDS = [];
+  // The owner's published list, as the shell would already have it.
+  sb.AT_ACTIVE_TRIP_KEYS = OWNER_TRIP_KEYS.slice();
   sb.tdGetState = () => { calls.getState++; return sb.__state; };
   sb.__state = { origin: '', destination: '', activity: '' };
   // The field/length writers the module's OWN helpers call: draft.mjs defines
@@ -310,38 +329,30 @@ async function run() {
     assert.equal(sb.__state.origin, 'Madrid', 'the boolean form still hydrates the stored draft');
   });
 
-  await check('the pre-boot fallback matches the canonical trip-state list', () => {
-    // The fallback exists for a discard before ActiveTripView publishes. It is a
-    // COPY, so it drifts silently: a key added to the canonical teardown would
-    // be cleared by a create/AT discard but survive a designer discard. Compare
-    // the two lists (constants in the canonical array resolved to their values).
-    const atSrc = fs.readFileSync(path.join(__dirname, '../../../src/views/ActiveTripView.mjs'), 'utf8');
-    const consts = {};
-    for (const m of atSrc.matchAll(/var (AT_[A-Z_]+)\s*=\s*'([^']+)'/g)) consts[m[1]] = m[2];
-    const block = atSrc.match(/var AT_ACTIVE_TRIP_KEYS\s*=\s*\[([\s\S]*?)\n\];/);
-    assert.ok(block, 'AT_ACTIVE_TRIP_KEYS block found');
-    const live = [];
-    for (const raw of block[1].replace(/\/\/[^\n]*/g, '').split(',')) {
-      const tok = raw.trim().replace(/^'|'$/g, '');
-      if (tok) live.push(consts[tok] || tok);
-    }
-    const fbBlock = draftSrc.match(/var TD_TRIP_SCOPED_FALLBACK\s*=\s*\[([\s\S]*?)\n\];/);
-    assert.ok(fbBlock, 'TD_TRIP_SCOPED_FALLBACK block found');
-    const fallback = [...fbBlock[1].matchAll(/'([^']+)'/g)].map(x => x[1]);
-    assert.deepEqual(fallback, live, 'the fallback is a verbatim copy of the canonical list');
-    // Every discard door keeps its own pre-boot copy; the dashboard's drifted to
-    // 11 of 32 keys, which is why the on-trail stores and review flags survived a
-    // discard that happened before ActiveTripView published.
+  await check('the trip-state list has ONE home: every door consumes it', () => {
+    // ActiveTripView declares the list and publishes it; every other teardown
+    // door reads that array. A copy drifts silently — the dashboard's had 11 of
+    // the owner's 32 keys, and the designer's 32 had to be kept in step by hand.
+    assert.ok(OWNER_TRIP_KEYS.length > 20,
+      'the owner list resolved (' + OWNER_TRIP_KEYS.length + ' keys)');
     const dashSrc = fs.readFileSync(path.join(__dirname, '../../../src/views/DashboardView.mjs'), 'utf8');
-    const dashBlock = dashSrc.match(/var keys = \(Array\.isArray\(window\.AT_ACTIVE_TRIP_KEYS\)[\s\S]*?: \[([\s\S]*?)\];/);
-    assert.ok(dashBlock, 'dashboard discard fallback block found');
-    const dash = [...dashBlock[1].matchAll(/'([^']+)'/g)].map(x => x[1]);
-    assert.deepEqual(dash, live, 'the dashboard discard fallback matches the canonical list');
+    for (const [label, src] of [['draft.mjs', draftSrc], ['DashboardView.mjs', dashSrc]]) {
+      assert.equal(/'td_wp_checkins'/.test(src), false,
+        label + ' keeps no private copy of the list');
+      assert.equal(/AT_ACTIVE_TRIP_KEYS/.test(src), true,
+        label + ' consumes the published list');
+    }
+    assert.equal(/TD_TRIP_SCOPED_FALLBACK/.test(draftSrc), false,
+      'the designer fallback copy is gone, not merely unused');
+    // The four on-trail stores the copies used to lose are in the ONE list.
+    for (const k of ['td_wp_checkins', 'td_trip_breaks', 'td_resupply_stops', 'td_camp_stops']) {
+      assert.equal(OWNER_TRIP_KEYS.indexOf(k) !== -1, true, k + ' is published by the owner');
+    }
     // Preferences live OUTSIDE the trip bucket (user decision 2026-11): the
     // crew you usually go with and the activity you usually do are remembered
     // across trips, so no teardown may name them.
     for (const pref of ['td_designer_crew_selection', 'td_designer_activity_selection', 'td_custom_activity']) {
-      assert.equal(live.indexOf(pref), -1,
+      assert.equal(OWNER_TRIP_KEYS.indexOf(pref), -1,
         pref + ' is a preference, not trip state — it must stay out of the teardown');
     }
   });
