@@ -44,6 +44,7 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     + '.pw-cond-chip{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:6px;font-size:10px;font-weight:600;color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06)}'
     + '.pw-tip{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;margin:8px 0 10px;border-radius:8px;background:rgba(6,182,212,0.06);border:1px solid rgba(6,182,212,0.12)}'
     + '.pw-tip-ico{font-size:14px;line-height:1.2;flex-shrink:0}'
+    + '.pw-tip-ico svg{width:14px;height:14px;stroke:currentColor;fill:none;display:block}'
     + '.pw-tip-body{flex:1;min-width:0}'
     + '.pw-tip-title{font-size:10px;font-weight:700;color:var(--text-primary,#f8fafc);line-height:1.2}'
     + '.pw-tip-desc{font-size:9px;color:var(--text-secondary,#94a3b8);line-height:1.3;margin-top:2px}'
@@ -52,10 +53,7 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     + '.pw-open-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.pw-empty{padding:14px;text-align:center}'
     + '.pw-empty-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin:0 0 10px}'
-    // ── Multiday day scrubber + mini campsite visual (mockup parity) ──
     + '.pw-days{display:flex;gap:6px;margin-bottom:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:8px;padding:4px}'
-    // margin:0 neutralizes the legacy `button { margin-top: 25px }` leak
-    // (Styles.html _forms.css) that pushes every button down 25px.
     + '.pw-day{margin:0;flex:1;padding:6px 4px;min-height:36px;justify-content:center;text-align:center;border-radius:6px;cursor:pointer;border:1px solid transparent;background:transparent;color:var(--text-secondary,#94a3b8);font-family:inherit;transition:all 0.15s;display:flex;flex-direction:column;align-items:center;gap:1px}'
     + '.pw-day:hover{background:rgba(255,255,255,0.05)}'
     + '.pw-day.active{background:rgba(6,182,212,0.12);border-color:rgba(6,182,212,0.4)}'
@@ -65,6 +63,7 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     + '.pw-day-score{font-size:9px;font-family:var(--font-mono,monospace);font-weight:700}'
     + '.pw-mini-box{display:flex;align-items:center;gap:10px;padding:8px 10px;margin:8px 0 10px;border-radius:8px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06)}'
     + '.pw-mini-svg{width:52px;height:52px;flex-shrink:0;background:#0a1120;border-radius:6px;border:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:center}'
+    + '.pw-mini-svg-lift{font-size:22px}'
     + '.pw-mini-desc{flex:1;min-width:0}'
     + '.pw-mini-title{font-size:10px;font-weight:700;color:var(--text-primary,#f8fafc);display:flex;align-items:center;gap:4px}'
     + '.pw-mini-text{font-size:9px;color:var(--text-secondary,#94a3b8);line-height:1.3;margin-top:2px}'
@@ -73,8 +72,17 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     + '.pw-btn-full{flex:1.4}'
     + '.pw-btn:hover{background:rgba(6,182,212,0.18);border-color:rgba(6,182,212,0.5)}'
     + '.pw-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.pw-lift-info{margin:6px 0 2px;padding:8px 10px;border-radius:8px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.22);display:flex;flex-direction:column;gap:8px}'
+    + '.pw-lift-row{display:flex;align-items:flex-start;gap:8px}'
+    + '.pw-lift-row-main{align-items:flex-start}'
+    + '.pw-lift-ico{display:inline-flex;font-size:14px;line-height:1;flex-shrink:0;margin-top:1px}'
+    + '.pw-lift-copy{flex:1;min-width:0}'
+    + '.pw-lift-title{font-size:11px;font-weight:800;color:var(--text-primary,#f8fafc);line-height:1.2}'
+    + '.pw-lift-desc{font-size:9.5px;color:var(--text-secondary,#94a3b8);line-height:1.3;margin-top:2px}'
+    + '.pw-lift-depart{align-items:center;padding-top:6px;border-top:1px solid rgba(255,255,255,0.06)}'
+    + '.pw-lift-k{font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8)}'
+    + '.pw-lift-v{margin-left:auto;font-family:Sora,Inter,sans-serif;font-size:12px;font-weight:800;color:var(--warning,#f59e0b);font-variant-numeric:tabular-nums}'
     + '@media (prefers-reduced-motion:reduce){.pw-ring-fg,.pw-day,.pw-btn,.pw-open-btn,.pw-mini-box{transition:none!important}}'
-    // ── Day scrubber (tabstrip) ────────────────────────────────────
     + '.wt-mn-tabs{display:flex;gap:4px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:8px;padding:4px}'
     + '.wt-mn-tab{margin:0;flex:1;padding:6px 4px;min-height:36px;justify-content:center;text-align:center;border-radius:6px;cursor:pointer;border:1px solid transparent;background:transparent;color:var(--text-secondary,#94a3b8);font-family:inherit;transition:all 0.15s;display:flex;flex-direction:column;align-items:center;gap:1px}'
     + '.wt-mn-tab:hover{background:rgba(255,255,255,0.05)}'
@@ -83,6 +91,8 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     + '.pw-campnote{margin:6px 0 2px;padding:6px 8px;border-radius:7px;background:rgba(167,139,250,0.10);border:1px solid rgba(167,139,250,0.28);color:#c4b5fd;font-size:10px;font-weight:700;display:flex;align-items:center;gap:6px}'
     + '.pw-campnote--none{background:rgba(148,163,184,0.08);border-color:rgba(148,163,184,0.22);color:var(--text-secondary,#94a3b8)}'
     + '.pw-campnote-ico{display:inline-flex;font-size:12px}'
+    + '.pw-inline-ico{display:inline-flex;vertical-align:middle;line-height:1}'
+    + '.pw-inline-ico svg{width:1em;height:1em;stroke:currentColor;fill:none}'
     + '@media (prefers-reduced-motion:reduce){.wt-mn-tab{transition:none!important}}';
 
   // ─── Wind direction helpers ─────────────────────────────────────
@@ -96,13 +106,9 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
   }
 
   // ── Camp checklist ────────────────────────────────────────────────
-  // The checklist is NOT here any more. Its items, its dialog, its night tabs,
-  // its progress and its storage live in js/camp-checklist.mjs — the ONE
-  // implementation every pitch surface opens through window.CampChecklist, so
-  // the compact card, the drawer and the Pitch Guide cannot drift into three
-  // checklists again (they did, and the copy that was missed read as a dead
-  // button three separate times). This view only presses the button.
-  function _openCampChecklist(trigger) {
+  // The checklist lives in js/camp-checklist.mjs (ONE implementation).
+  // `mode` is 'setup' (camp night) or 'lift' (break camp / depart day).
+  function _openCampChecklist(trigger, opts) {
     var api = (typeof window !== 'undefined') ? window.CampChecklist : null;
     if (!api || typeof api.open !== 'function') return false;
     var from = trigger || null;
@@ -111,12 +117,107 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
         from = (typeof document !== 'undefined' && document.activeElement) ? document.activeElement : null;
       } catch (_) { from = null; }
     }
+    var o = opts || {};
+    // Allow button data attrs to drive mode/day (used by delegated/document fallback).
     try {
-      return api.open({ trigger: from });
+      if (from && from.getAttribute) {
+        if (!o.mode) o.mode = from.getAttribute('data-cc-mode') || 'setup';
+        if (o.day == null) {
+          var dAttr = from.getAttribute('data-cc-day');
+          if (dAttr != null && dAttr !== '') o.day = parseInt(dAttr, 10);
+        }
+      }
+    } catch (_) {}
+    try {
+      return api.open({ trigger: from, mode: o.mode || 'setup', day: o.day, draft: o.draft });
     } catch (_) {
-      // A failing checklist must never take the card with it.
       return false;
     }
+  }
+
+  function _pwIcon(name, fallbackEmoji) {
+    var ico = (typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS[name]) ? window.UL_ICONS[name] : '';
+    return ico || (fallbackEmoji || '');
+  }
+
+  function _pwCampDaySet(draft) {
+    var camps = (draft && draft.itinerarySchedule && Array.isArray(draft.itinerarySchedule.overnightCamps))
+      ? draft.itinerarySchedule.overnightCamps : null;
+    if (!camps || !camps.length) return null;
+    var set = {};
+    for (var i = 0; i < camps.length; i++) {
+      var c = camps[i]; if (!c) continue;
+      var day = Number(c.dayIndex);
+      if (!isFinite(day)) day = Number(c.nightIndex);
+      if (isFinite(day)) set[day] = true;
+    }
+    return set;
+  }
+
+  function _pwIsCampDay(draft, dayIndex) {
+    var set = _pwCampDaySet(draft);
+    if (!set) return true; // unknown schedule: preserve camp-night behavior
+    return !!set[dayIndex];
+  }
+
+  function _pwFormatTimeFromIso(iso) {
+    if (!iso) return '';
+    try {
+      if (typeof window !== 'undefined' && window.TripItinerarySchedule && typeof window.TripItinerarySchedule.formatScheduleTime === 'function') {
+        var f = window.TripItinerarySchedule.formatScheduleTime(iso);
+        if (f) return String(f);
+      }
+      var d = new Date(iso);
+      if (!isNaN(d.getTime())) {
+        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+      }
+      var m = String(iso).match(/T(\d{2}:\d{2})/);
+      return m ? m[1] : '';
+    } catch (_) { return ''; }
+  }
+
+  function _pwRecommendedDepartTime(draft, dayIndex) {
+    var t = '';
+    try {
+      var sched = (draft && draft.itinerarySchedule && Array.isArray(draft.itinerarySchedule.stops))
+        ? draft.itinerarySchedule
+        : ((typeof window !== 'undefined' && window.TripItinerarySchedule && typeof window.TripItinerarySchedule.readTripItinerarySchedule === 'function')
+          ? window.TripItinerarySchedule.readTripItinerarySchedule(draft || {}) : null);
+      var stops = (sched && Array.isArray(sched.stops)) ? sched.stops : [];
+      var best = null;
+      for (var i = 0; i < stops.length; i++) {
+        var s = stops[i]; if (!s) continue;
+        var di = Number(s.dayIndex);
+        if (isFinite(di) && di !== dayIndex) continue;
+        var dep = s.plannedDepartureAt || s.departureAt || null;
+        if (!dep) continue;
+        if (!best || (String(dep) < String(best))) best = dep;
+      }
+      t = _pwFormatTimeFromIso(best);
+    } catch (_) {}
+    if (!t && draft && draft.startTime) t = String(draft.startTime).trim();
+    return t;
+  }
+
+  function _renderLiftInfo(dayIndex, draft) {
+    var n = (Number(dayIndex) || 0) + 1;
+    var dep = _pwRecommendedDepartTime(draft, dayIndex);
+    var depLabel = dep || _t('widget.pitch.departureStart.planned', 'Planned start');
+    return '' +
+      '<div class="pw-lift-info" role="status">' +
+        '<div class="pw-lift-row pw-lift-row-main">' +
+          '<span class="pw-lift-ico" aria-hidden="true" style="color:var(--accent,#06b6d4);">' + _pwIcon('svgBox', '') + '</span>' +
+          '<div class="pw-lift-copy">' +
+            '<div class="pw-lift-title">' + _esc(_t('widget.pitch.lift.title', 'Lift camp and depart')) + '</div>' +
+            '<div class="pw-lift-desc">' + _esc(_t('widget.pitch.lift.desc', 'No camp night {n}. Pack up and start at the recommended time.', { n: n })) + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="pw-lift-row pw-lift-depart">' +
+          '<span class="pw-lift-ico" aria-hidden="true" style="color:var(--warning,#f59e0b);">' + _pwIcon('svgClock', '') + '</span>' +
+          '<span class="pw-lift-k">' + _esc(_t('widget.pitch.departureStart', 'Recommended departure')) + '</span>' +
+          '<strong class="pw-lift-v">' + _esc(depLabel) + '</strong>' +
+        '</div>' +
+      '</div>';
   }
 
   // ─── Score color / grade ────────────────────────────────────────
@@ -417,38 +518,17 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     } catch (_) { return ''; }
   }
 
-  // Which trip days end in a camp night. Explicit `overnightCamps` (the
-  // schedule contract) is authoritative when present; a camp row with no
-  // `dayIndex` falls back to its `nightIndex`, and with that too the plan says
-  // nothing — so null, and the surfaces say nothing rather than guessing.
-  function _pwCampDaySet(draft) {
-    var camps = (draft && draft.itinerarySchedule && Array.isArray(draft.itinerarySchedule.overnightCamps))
-      ? draft.itinerarySchedule.overnightCamps : null;
-    if (!camps || !camps.length) return null;
-    var set = {};
-    for (var i = 0; i < camps.length; i++) {
-      var c = camps[i]; if (!c) continue;
-      var day = Number(c.dayIndex);
-      if (!isFinite(day)) day = Number(c.nightIndex);
-      if (isFinite(day)) set[day] = true;
-    }
-    return set;
-  }
-
-  // An overnight trip that camps D1 and not D2 must say so here too (user
-  // request): the note states the selected day's night in words, because the
-  // day tabs are a selector, not a legend. Absent schedule → no note at all.
+  // An overnight trip that camps D1 and not D2 must say so here too.
+  // Absent schedule → no note at all (preserve camp-night behavior).
   function _renderCampNote(dayIndex, draft) {
     var set = _pwCampDaySet(draft);
     if (!set) return '';
+    if (!set[dayIndex]) return _renderLiftInfo(dayIndex, draft);
     var n = (Number(dayIndex) || 0) + 1;
-    var camps = !!set[dayIndex];
-    var icons = (typeof window !== 'undefined' && window.UL_ICONS) || {};
-    return '<div class="pw-campnote' + (camps ? '' : ' pw-campnote--none') + '" role="status" data-pw-camp-note="' + (camps ? '1' : '0') + '">'
-      + '<span class="pw-campnote-ico" aria-hidden="true">' + (camps ? (icons.svgCamp || '') : (icons.svgMoon || '')) + '</span> '
-      + _esc(camps
-        ? _t('widget.pitch.campNightNote', 'Camp night {n} — pitch before sunset', { n: n })
-        : _t('widget.pitch.noCampNightNote', 'No camp night {n} — nothing to pitch', { n: n }))
+    var tint = _pwTipTint('camp');
+    return '<div class="pw-campnote" role="status" data-pw-camp-note="1" style="background:' + tint.bg + ';border-color:' + tint.bd + ';color:' + tint.fg + ';">'
+      + '<span class="pw-campnote-ico" aria-hidden="true" style="color:' + tint.fg + ';">' + _pwIcon('svgCamp', '') + '</span> '
+      + _esc(_t('widget.pitch.campNightNote', 'Camp night {n} — pitch before sunset', { n: n }))
       + '</div>';
   }
 
@@ -477,20 +557,32 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     return html + '</div>';
   }
 
-  function _renderMiniCampsite(d) {
+  function _renderMiniCampsite(d, opts) {
+    opts = opts || {};
+    if (opts.lift) {
+      var dep = opts.departureLabel || _t('widget.pitch.departureStart.planned', 'Planned start');
+      return '' +
+        '<div class="pw-mini-box pw-mini-box-lift">' +
+          '<div class="pw-mini-svg pw-mini-svg-lift" aria-hidden="true" style="color:var(--warning,#f59e0b);font-size:22px;">' + _pwIcon('svgSunrise', _pwIcon('svgClock', '')) + '</div>' +
+          '<div class="pw-mini-desc">' +
+            '<div class="pw-mini-title"><span aria-hidden="true" style="color:var(--accent,#06b6d4);margin-right:4px;">' + _pwIcon('svgBox', '') + '</span><span>' + _esc(_t('widget.pitch.lift.miniTitle', 'Break camp')) + '</span></div>' +
+            '<div class="pw-mini-text">' + _esc(_t('widget.pitch.lift.miniDesc', 'Depart around {time}. Pack shelter, check the site, and start on time.', { time: dep })) + '</div>' +
+          '</div>' +
+        '</div>';
+    }
     var optimal = Math.round(((d.windDeg + 180) % 360 + 360) % 360);
     var optName = _windDirName(optimal);
     var tipVars = { dir: d.windDirName || '—', opt: optName, deg: optimal };
     var tip = d.windSpeed > 25
-      ? _t('widget.pitch.tip.highWind', '⚠️ High wind! Aero-aligned door at {opt} ({deg}°) — storm-guy the windward side.', tipVars)
+      ? _t('widget.pitch.tip.highWind', 'High wind: align door to {opt} ({deg}°) and guy out the windward side.', tipVars)
       : _t('widget.pitch.tip.tail', 'Tail pegged into {dir} wind. Door sheltered facing {opt} ({deg}°).', tipVars);
     return '' +
       '<div class="pw-mini-box">' +
         '<div class="pw-mini-svg">' +
           '<svg width="44" height="44" viewBox="0 0 60 60" role="img" aria-label="' + _esc(_t('widget.pitch.previewAria', 'Campsite preview with tent orientation')) + '">' +
             '<defs><marker id="pw-m-wind" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,1 L5,3 L0,5" fill="#f87171"/></marker></defs>' +
-            '<circle cx="16" cy="18" r="8" fill="rgba(16,185,129,0.25)" stroke="#10b981" stroke-width="1"/>' +
-            '<text x="16" y="21" font-size="10" text-anchor="middle">🌲</text>' +
+            '<circle cx="16" cy="18" r="8" fill="rgba(16,185,129,0.22)" stroke="#10b981" stroke-width="1"/>' +
+            '<path d="M16 11c2 2 3 4 2 7-2-1-4-3-5-6 1 0 2 0 3-1z" fill="#34d399" opacity="0.9"/>' +
             '<g id="pwMiniTent" transform="translate(30,34) rotate(' + optimal + ')">' +
               '<polygon points="0,-12 -8,8 8,8" fill="rgba(6,182,212,0.35)" stroke="#06b6d4" stroke-width="1.5"/>' +
               '<line x1="0" y1="-12" x2="0" y2="8" stroke="#22d3ee" stroke-width="1"/>' +
@@ -499,7 +591,7 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
           '</svg>' +
         '</div>' +
         '<div class="pw-mini-desc">' +
-          '<div class="pw-mini-title"><span>⛺ ' + _esc(_t('widget.pitch.aeroTitle', 'Pitch Aerodynamics')) + '</span></div>' +
+          '<div class="pw-mini-title"><span aria-hidden="true" style="color:var(--accent,#06b6d4);margin-right:4px;">' + _pwIcon('svgCamp', '') + '</span><span>' + _esc(_t('widget.pitch.aeroTitle', 'Pitch Aerodynamics')) + '</span></div>' +
           '<div class="pw-mini-text">' + _esc(tip) + '</div>' +
         '</div>' +
       '</div>';
@@ -589,29 +681,42 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
 
     return '' +
       '<div class="pw-cond-row">' +
-        '<span class="pw-cond-chip"><span style="color:' + windColor + ';">💨</span> ' + Math.round(d.windSpeed) + ' km/h</span>' +
-        '<span class="pw-cond-chip"><span style="color:' + tempColor + ';">' + ((window.UL_ICONS || {}).svgThermometer || '') + '</span> ' + Math.round(d.temp) + '°C</span>' +
-        '<span class="pw-cond-chip"><span style="color:' + rainColor + ';">' + ((window.UL_ICONS || {}).svgCloudRain || '') + '</span> ' + Math.round(d.rain) + '%</span>' +
+        '<span class="pw-cond-chip"><span style="color:' + windColor + ';" aria-hidden="true">' + _pwIcon('svgWind', '') + '</span> ' + Math.round(d.windSpeed) + ' km/h</span>' +
+        '<span class="pw-cond-chip"><span style="color:' + tempColor + ';" aria-hidden="true">' + _pwIcon('svgThermometer', '') + '</span> ' + Math.round(d.temp) + '°C</span>' +
+        '<span class="pw-cond-chip"><span style="color:' + rainColor + ';" aria-hidden="true">' + _pwIcon('svgCloudRain', '') + '</span> ' + Math.round(d.rain) + '%</span>' +
       '</div>';
+  }
+
+  function _pwTipTint(cat) {
+    var map = {
+      wind:  { fg: '#38bdf8', bg: 'rgba(56,189,248,0.12)', bd: 'rgba(56,189,248,0.28)' },
+      rain:  { fg: '#60a5fa', bg: 'rgba(96,165,250,0.12)', bd: 'rgba(96,165,250,0.28)' },
+      moon:  { fg: '#a78bfa', bg: 'rgba(167,139,250,0.12)', bd: 'rgba(167,139,250,0.28)' },
+      clear: { fg: '#34d399', bg: 'rgba(52,211,153,0.12)',  bd: 'rgba(52,211,153,0.28)' },
+      camp:  { fg: '#06b6d4', bg: 'rgba(6,182,212,0.12)',   bd: 'rgba(6,182,212,0.28)' },
+      default:{ fg: '#06b6d4', bg: 'rgba(6,182,212,0.10)',  bd: 'rgba(6,182,212,0.20)' }
+    };
+    return map[cat] || map.default;
   }
 
   function _renderTopTip(d) {
     var tip = {};
     if (d.windSpeed > 25) {
-      tip = { icon: '🌬️', title: _t('widget.pitch.tip.secure.title', 'Secure camp'), desc: _t('widget.pitch.tip.secure.desc', 'High wind — use all guylines, stake at 45°, pitch low.') };
+      tip = { cat: 'wind', icon: _pwIcon('svgWind', '🌬️'), title: _t('widget.pitch.tip.secure.title', 'Secure camp'), desc: _t('widget.pitch.tip.secure.desc', 'High wind — use all guylines, stake at 45°, pitch low.') };
     } else if (d.windSpeed > 15) {
-      tip = { icon: '⛺', title: _t('widget.pitch.tip.face.title', 'Face opening away'), desc: _t('widget.pitch.tip.face.desc', 'Orient tent opening {dir} (downwind).', { dir: _windDirName((d.windDeg + 180) % 360) }) };
+      tip = { cat: 'wind', icon: _pwIcon('svgCamp', '⛺'), title: _t('widget.pitch.tip.face.title', 'Face opening away'), desc: _t('widget.pitch.tip.face.desc', 'Orient tent opening {dir} (downwind).', { dir: _windDirName((d.windDeg + 180) % 360) }) };
     } else if (d.rain > 30) {
-      tip = { icon: '💧', title: _t('widget.pitch.tip.rain.title', 'Rain protection'), desc: _t('widget.pitch.tip.rain.desc', 'Avoid low ground. Keep rainfly deployed and sealed.') };
+      tip = { cat: 'rain', icon: _pwIcon('svgCloudRain', '💧'), title: _t('widget.pitch.tip.rain.title', 'Rain protection'), desc: _t('widget.pitch.tip.rain.desc', 'Avoid low ground. Keep rainfly deployed and sealed.') };
     } else if (d.moonIllum != null && d.moonIllum > 80) {
-      tip = { icon: '🌕', title: _t('widget.pitch.tip.moon.title', 'Bright moon'), desc: _t('widget.pitch.tip.moon.desc', 'Pack eye mask for sleep. Great for night visibility.') };
+      tip = { cat: 'moon', icon: _pwIcon('svgMoon', '🌕'), title: _t('widget.pitch.tip.moon.title', 'Bright moon'), desc: _t('widget.pitch.tip.moon.desc', 'Pack eye mask for sleep. Great for night visibility.') };
     } else {
-      tip = { icon: '✨', title: _t('widget.pitch.tip.clear.title', 'Clear skies'), desc: _t('widget.pitch.tip.clear.desc', 'Excellent stargazing — pitch with unobstructed sky view.') };
+      tip = { cat: 'clear', icon: _pwIcon('svgSparkle', '✨'), title: _t('widget.pitch.tip.clear.title', 'Clear skies'), desc: _t('widget.pitch.tip.clear.desc', 'Excellent stargazing — pitch with unobstructed sky view.') };
     }
-
+    var tint = _pwTipTint(tip.cat);
+    var iconHtml = '<span class="pw-tip-ico" aria-hidden="true" style="color:' + tint.fg + ';display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;background:' + tint.bg + ';flex-shrink:0;">' + tip.icon + '</span>';
     return '' +
-      '<div class="pw-tip">' +
-        '<span class="pw-tip-ico" aria-hidden="true">' + tip.icon + '</span>' +
+      '<div class="pw-tip" style="background:' + tint.bg + ';border-color:' + tint.bd + ';border-left:3px solid ' + tint.fg + ';">' +
+        iconHtml +
         '<div class="pw-tip-body">' +
           '<div class="pw-tip-title">' + _esc(tip.title) + '</div>' +
           '<div class="pw-tip-desc">' + _esc(tip.desc) + '</div>' +
@@ -831,7 +936,8 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
         pwDoc.addEventListener('click', function (ev) {
           var t = ev && ev.target;
           if (!t || typeof t.closest !== 'function') return;
-          if (t.closest('#pwBtnCampChecklist')) { _openCampChecklist(t.closest('#pwBtnCampChecklist')); return; }
+          var cc = t.closest('#pwBtnCampChecklist');
+          if (cc) { _openCampChecklist(cc); return; }
           if (t.closest('#pwBtnFullGuide')) _openPitchFullGuide();
         });
       }
@@ -863,6 +969,9 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
 
     var data = props.pitchData || _fetchPitchData(_pwActiveDay);
     var hasLiveData = data.hasWeather === true;
+    var isCampDay = _pwIsCampDay(data.draft || pwDraft, _pwActiveDay);
+    var departureTime = _pwRecommendedDepartTime(data.draft || pwDraft, _pwActiveDay);
+    var departureLabel = departureTime || _t('widget.pitch.departureStart.planned', 'Planned start');
     var score = hasLiveData ? _computePitchScore(data) : null;
     var scoreColor = hasLiveData ? _scoreColor(score) : '#fbbf24';
     var scoreLabel = hasLiveData ? _scoreLabel(score) : _t('widget.pitch.demo.label', 'Demo data');
@@ -884,10 +993,8 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     }
 
     var metaHtml = '<span class="w-meta" data-bind="pw-demo-cta" style="background:' + badgeBg + ';border:1px solid ' + badgeBorder + ';color:' + badgeColor + ';font-weight:700;' + (demoReason === 'api-key' ? 'cursor:pointer;' : '') + '"' + badgeCtaAttrs + '>' + badgeTxt + '</span>';
-    // No `collapsible` chevron (user request): the WAM ⋯ menu already owns
-    // the Collapse/Expand toggle, so a second collapse button in the header
-    // was duplicated chrome.
-    var headerHtml = window.BaseWidget.header('🏕️', 'Pitch Guide', null, {
+    var headerIcon = '<span aria-hidden="true" style="color:var(--accent,#06b6d4);display:inline-flex;">' + _pwIcon('svgCamp', '') + '</span>';
+    var headerHtml = window.BaseWidget.header(headerIcon, 'Pitch Guide', null, {
       titleId: 'pitch-widget-title',
       metaHtml: metaHtml,
       i18nKey: 'widget.title.pitchGuide'
@@ -916,14 +1023,29 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
       return;
     }
 
+    var miniIco = isCampDay ? _pwIcon('svgCamp', '') : _pwIcon('svgBox', '');
     var miniPreviewHtml = '<div class="widget-mini-preview" style="gap:10px;">' +
-      '<span style="font-size:20px;" aria-hidden="true">' + ((window.UL_ICONS || {}).svgCamp || '') + '</span>' +
+      '<span style="font-size:20px;display:inline-flex;color:var(--accent,#06b6d4);" aria-hidden="true">' + miniIco + '</span>' +
       '<span data-bind="pw-mini-score" style="font-family:Sora,sans-serif;font-weight:850;font-size:18px;color:' + scoreColor + ';">' + score + '</span>' +
       '<span data-bind="pw-mini-badge" style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:6px;background:' + badgeBg + ';color:' + badgeColor + ';">' + badgeTxt + '</span>' +
-      '<span style="margin-left:auto;font-size:12px;color:var(--text-secondary,#94a3b8);">' + _esc(data.windDirName) + '</span>' +
+      '<span style="margin-left:auto;font-size:12px;color:var(--text-secondary,#94a3b8);">' + _esc(isCampDay ? data.windDirName : departureLabel) + '</span>' +
     '</div>';
 
     var days = _fetchPitchDays(data.weather, data.draft);
+    var checklistLabel = isCampDay
+      ? _t('widget.pitch.campChecklist', 'Camp Checklist')
+      : _t('widget.pitch.liftChecklist', 'Break Camp Checklist');
+    var checklistIco = isCampDay ? _pwIcon('svgCamp', '') : _pwIcon('svgBox', '');
+    var checklistMode = isCampDay ? 'setup' : 'lift';
+    var actionsHtml = '<div class="pw-actions">' +
+      '<button type="button" class="pw-btn" id="pwBtnCampChecklist" data-cc-mode="' + checklistMode + '" data-cc-day="' + _pwActiveDay + '">' +
+        '<span aria-hidden="true" style="display:inline-flex;">' + checklistIco + '</span> ' + _esc(checklistLabel) +
+      '</button>' +
+      (isCampDay
+        ? '<button type="button" class="pw-btn pw-btn-full" id="pwBtnFullGuide"><span aria-hidden="true" style="display:inline-flex;">' + _pwIcon('svgCamp', '') + '</span> ' + _esc(_t('widget.pitch.fullGuide', 'Full Guide')) + '</button>'
+        : '') +
+    '</div>';
+
     var bodyHtml = '' +
       _renderDayScrubber(days, _pwActiveDay, data.draft) +
       _renderCampNote(_pwActiveDay, data.draft) +
@@ -934,11 +1056,8 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
           _renderCondChips(data) +
         '</div>' +
       '</div>' +
-      _renderMiniCampsite(data) +
-      '<div class="pw-actions">' +
-        '<button type="button" class="pw-btn" id="pwBtnCampChecklist">🏕️ ' + _esc(_t('widget.pitch.campChecklist', 'Camp Checklist')) + '</button>' +
-        '<button type="button" class="pw-btn pw-btn-full" id="pwBtnFullGuide"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgCamp || '') + '</span> ' + _esc(_t('widget.pitch.fullGuide', 'Full Guide')) + '</button>' +
-      '</div>';
+      _renderMiniCampsite(data, isCampDay ? {} : { lift: true, departureLabel: departureLabel }) +
+      actionsHtml;
 
     slotEl.innerHTML = '<style>' + PITCH_CSS + '</style>' +
       window.BaseWidget.container(

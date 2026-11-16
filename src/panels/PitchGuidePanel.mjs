@@ -53,6 +53,66 @@ function _pgEsc(s) {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+function _pgIcon(name, fallbackEmoji) {
+  try {
+    if (name && typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS[name]) {
+      return window.UL_ICONS[name];
+    }
+  } catch (_) {}
+  return fallbackEmoji || '';
+}
+
+function _pgIconSpan(name, fallbackEmoji, cls, style) {
+  var svg = _pgIcon(name, fallbackEmoji);
+  if (!svg) return '';
+  return '<span class="' + (cls || 'pg-ui-ico') + '" aria-hidden="true"' + (style ? ' style="' + style + '"' : '') + '>' + svg + '</span>';
+}
+
+function _pgCampDaySet(draft) {
+  var camps = (draft && draft.itinerarySchedule && Array.isArray(draft.itinerarySchedule.overnightCamps))
+    ? draft.itinerarySchedule.overnightCamps : null;
+  if (!camps || !camps.length) return null;
+  var set = {};
+  for (var i = 0; i < camps.length; i++) {
+    var c = camps[i]; if (!c) continue;
+    var day = Number(c.dayIndex);
+    if (!isFinite(day)) day = Number(c.nightIndex);
+    if (isFinite(day)) set[day] = true;
+  }
+  return set;
+}
+
+function _pgDepartTimeForDay(draft, dayIndex) {
+  var t = '';
+  try {
+    var sched = (draft && draft.itinerarySchedule && Array.isArray(draft.itinerarySchedule.stops))
+      ? draft.itinerarySchedule
+      : ((typeof window !== 'undefined' && window.TripItinerarySchedule && typeof window.TripItinerarySchedule.readTripItinerarySchedule === 'function')
+        ? window.TripItinerarySchedule.readTripItinerarySchedule(draft || {}) : null);
+    var stops = (sched && Array.isArray(sched.stops)) ? sched.stops : [];
+    var best = null;
+    for (var i = 0; i < stops.length; i++) {
+      var st = stops[i]; if (!st) continue;
+      var di = Number(st.dayIndex);
+      if (isFinite(di) && di !== dayIndex) continue;
+      var dep = st.plannedDepartureAt || st.departureAt || null;
+      if (!dep) continue;
+      if (!best || String(dep) < String(best)) best = dep;
+    }
+    if (best) {
+      if (typeof window !== 'undefined' && window.TripItinerarySchedule && typeof window.TripItinerarySchedule.formatScheduleTime === 'function') {
+        t = window.TripItinerarySchedule.formatScheduleTime(best) || '';
+      }
+      if (!t) {
+        var m = String(best).match(/T(\d{2}:\d{2})/);
+        if (m) t = m[1];
+      }
+    }
+  } catch (_) {}
+  if (!t && draft && draft.startTime) t = String(draft.startTime).trim();
+  return t || _pgT('widget.pitch.departureStart.planned', 'Planned start');
+}
+
 // i18n — English fallbacks; real EN/ES entries live in js/i18n-dict.mjs.
 function _pgT(key, fallback, vars) {
   var s = fallback || key;
@@ -94,7 +154,21 @@ function _pgLocalPitchScore(d) {
       return window._computePitchScore(d);
     }
   } catch (_) {}
-  return 100;
+  var score = 100;
+  if (!d) return 100;
+  if (d.windSpeed > 25) score -= Math.min(30, (d.windSpeed - 25) * 2);
+  else if (d.windSpeed > 15) score -= 8;
+  if (d.rain > 50) score -= 20;
+  else if (d.rain > 30) score -= 10;
+  else if (d.rain > 15) score -= 4;
+  if (d.moonIllum != null && d.moonIllum > 85) score -= 12;
+  else if (d.moonIllum != null && d.moonIllum > 65) score -= 5;
+  if (d.temp < 0) score -= 15;
+  else if (d.temp < 5) score -= 8;
+  if (d.temp > 36) score -= 22;
+  else if (d.temp > 32) score -= 14;
+  else if (d.temp > 28) score -= 7;
+  return Math.max(15, Math.min(100, Math.round(score)));
 }
 
 function _pgComputePitchScore(d) {
@@ -960,6 +1034,8 @@ function _pgGetItineraryDays() {
       moonIllum: null,
       moonEmoji: '🌙',
       campMin: null,
+      isCamp: true,
+      departTime: '',
       // The provider's own hourly rows for this day, kept so the HUD's wind line
       // can follow the SELECTED hour (user request: "if available, we need to
       // show the wind related to the selected time and day"). Nothing is
@@ -1141,12 +1217,21 @@ function _pgGetItineraryDays() {
     days.hasLive = false;
     return days;
   }
+  // Day type: camp night vs lift/departure (no camp). Derived from the same
+  // itinerary schedule contract as the compact/drawer pitch surfaces.
+  var campSet = _pgCampDaySet(draft);
+  for (var ci = 0; ci < days.length; ci++) {
+    var isCampDay = campSet ? !!campSet[ci] : true;
+    days[ci].isCamp = isCampDay;
+    days[ci].departTime = isCampDay ? '' : _pgDepartTimeForDay(draft, ci);
+  }
   // Expose the trip start date to render helpers — the bug-card
   // tick-season gate must use the TRIP's own month, not today's — plus the
   // location these rows describe (the ribbon states it ONCE).
   days._tripStartIso = startIso || null;
   days._location = loc.label || '';
   days._locations = locList;
+  days._campSet = campSet;
   days.hasLive = true;
   return days;
 }
@@ -2022,41 +2107,58 @@ function _pgOvernightLow(wd, nextW, day) {
   return { temp: Math.round(bestTemp), atMin: bestMin, onNextDay: bestOnNextDay };
 }
 
-// One graded metric pill. The severity travels as a CSS custom property
-// (--gx) plus the shared wx-* grade class — the SAME contract the wind HUD
-// uses — so this module states no colours of its own and the stylesheet owns
-// every paint decision. The VALUE sits in its own span because the label
-// ("Temp") must not turn amber with the number.
+// One graded metric pill (tinted stroke SVG icon + graded value).
 function _pgMetricChip(ico, label, value, kind, metric) {
   var color = _pgWeatherColor(kind, metric);
   var grade = _pgWeatherGradeClass(kind, metric);
+  var icoHtml = (ico && String(ico).indexOf('<svg') !== -1)
+    ? '<span class="pg-chip-ico" aria-hidden="true">' + ico + '</span>'
+    : (ico ? '<span aria-hidden="true">' + _pgEsc(ico) + '</span>' : '');
   return '<span class="pg-night-chip pg-night-chip--' + kind + (grade ? ' ' + grade : '') + '"'
     + (color ? ' style="--gx:' + color + ';"' : '') + '>'
-    + ico + ' ' + label + ' <span class="pg-night-val">' + value + '</span></span>';
+    + icoHtml + ' ' + label + ' <span class="pg-night-val">' + value + '</span></span>';
 }
 
-// Night forecast block for a timeline day card — labeled pills that say
-// WHAT each value is (wind / gusts / temp / rain), WHEN it applies (the
-// camp hour, i.e. sunset + 30 min), plus the night's moon illumination,
-// the overnight low, and the next-morning (sunrise) outlook. Every value is
-// graded through the canonical WeatherGrades palette, so a hot camp hour, a
-// strong wind and a likely rain are legible at a glance across the ribbon.
+// Night/camp or lift/departure block for a timeline day card.
 function _pgNightHtml(d) {
   var windW = _pgEsc(_pgT('widget.pitch.night.wind', 'Wind'));
   var gustW = _pgEsc(_pgT('widget.pitch.night.gusts', 'Gusts'));
   var tempW = _pgEsc(_pgT('widget.pitch.night.temp', 'Temp'));
   var rainW = _pgEsc(_pgT('widget.pitch.night.rain', 'Rain'));
+  var icoCamp = _pgIcon('svgCamp', '');
+  var icoWind = _pgIcon('svgWind', '');
+  var icoTemp = _pgIcon('svgThermometer', '');
+  var icoRain = _pgIcon('svgCloudRain', '');
+  var icoMoon = _pgIcon('svgMoon', '');
+
+  if (d && d.isCamp === false) {
+    var dep = d.departTime || _pgT('widget.pitch.departureStart.planned', 'Planned start');
+    var liftRow = '<div class="pg-night pg-night-lift">' +
+      '<div class="pg-night-row">' +
+        '<span class="pg-night-tag pg-night-tag--primary pg-night-tag--lift">' + _pgIconSpan('svgBox', '') + ' ' + _pgEsc(_pgT('widget.pitch.lift.title', 'Lift camp and depart')) + '</span>' +
+        '<span class="pg-night-chip pg-night-chip--depart">' + _pgIconSpan('svgClock', '') + ' ' + _pgEsc(_pgT('widget.pitch.departureStart', 'Recommended departure')) + ' <span class="pg-night-val">' + _pgEsc(dep) + '</span></span>' +
+      '</div>' +
+      '<div class="pg-night-row">' +
+        _pgMetricChip(icoWind, windW, d.windSpeed + ' km/h' + (d.windDir ? ' ' + _pgEsc(d.windDir) : ''), 'wind', d.windSpeed) +
+        (d.gust != null ? _pgMetricChip(icoWind, gustW, d.gust + ' km/h', 'wind', d.gust) : '') +
+        _pgMetricChip(icoTemp, tempW, d.temp + '°C', 'temp', d.temp) +
+        _pgMetricChip(icoRain, rainW, d.rain + '%', 'rain', d.rain) +
+      '</div>' +
+    '</div>';
+    return liftRow;
+  }
+
   var campTag = (d.campMin != null)
     ? _pgT('widget.pitch.night.campAt', 'Camp {t}', { t: _pgClock(d.campMin) })
     : _pgT('widget.pitch.night.daySum', 'Day summary');
 
   var row = '<div class="pg-night">' +
     '<div class="pg-night-row">' +
-      '<span class="pg-night-tag pg-night-tag--primary">🏕️ ' + _pgEsc(campTag) + '</span>' +
-      _pgMetricChip('💨', windW, d.windSpeed + ' km/h' + (d.windDir ? ' ' + _pgEsc(d.windDir) : ''), 'wind', d.windSpeed) +
-      (d.gust != null ? _pgMetricChip('🌬️', gustW, d.gust + ' km/h', 'wind', d.gust) : '') +
-      _pgMetricChip('🌡️', tempW, d.temp + '°C', 'temp', d.temp) +
-      _pgMetricChip('🌧️', rainW, d.rain + '%', 'rain', d.rain) +
+      '<span class="pg-night-tag pg-night-tag--primary">' + _pgIconSpan('svgCamp', '') + ' ' + _pgEsc(campTag) + '</span>' +
+      _pgMetricChip(icoWind, windW, d.windSpeed + ' km/h' + (d.windDir ? ' ' + _pgEsc(d.windDir) : ''), 'wind', d.windSpeed) +
+      (d.gust != null ? _pgMetricChip(icoWind, gustW, d.gust + ' km/h', 'wind', d.gust) : '') +
+      _pgMetricChip(icoTemp, tempW, d.temp + '°C', 'temp', d.temp) +
+      _pgMetricChip(icoRain, rainW, d.rain + '%', 'rain', d.rain) +
     '</div>';
 
   // ── The same FIELDS on every day card (user report: "if multiple days, we
@@ -2100,18 +2202,19 @@ function _pgNightHtml(d) {
   var lowTag = _pgT('widget.pitch.night.lowTagOn', 'Overnight low · {d}', { d: lowDayLabel });
 
   row += '<div class="pg-night-row">' +
-    '<span class="pg-night-chip pg-night-chip--moon">' + (d.moon ? (d.moonEmoji || '🌙') + ' ' +
-      _pgEsc(_pgT('widget.pitch.night.moonLabel', 'Moon · {m}', { m: d.moon })) : '🌙 ' +
-      _pgEsc(_pgT('widget.pitch.env.moonNone', 'No lunar data — phase is not shown'))) +
+    '<span class="pg-night-chip pg-night-chip--moon">' + _pgIconSpan('svgMoon', '') + ' ' +
+      (d.moon
+        ? _pgEsc(_pgT('widget.pitch.night.moonLabel', 'Moon · {m}', { m: d.moon }))
+        : _pgEsc(_pgT('widget.pitch.env.moonNone', 'No lunar data — phase is not shown'))) +
     '</span>' +
   '</div>';
 
   row += '<div class="pg-night-row">' +
-    '<span class="pg-night-tag">❄️ ' + _pgEsc(lowTag) + '</span>' +
+    '<span class="pg-night-tag">' + _pgIconSpan('svgSnowflake', _pgIcon('svgThermometer','')) + ' ' + _pgEsc(lowTag) + '</span>' +
     ((d.lowTemp != null && d.lowAtMin != null)
       ? '<span class="pg-night-chip pg-night-chip--low pg-night-chip--temp"'
         + (_pgWeatherColor('temp', d.lowTemp) ? ' style="--gx:' + _pgWeatherColor('temp', d.lowTemp) + ';"' : '') + '>'
-        + d.lowTemp + '°C · ' + _pgClock(d.lowAtMin) + '</span>'
+        + _pgIconSpan('svgThermometer','') + ' <span class="pg-night-val">' + d.lowTemp + '°C · ' + _pgClock(d.lowAtMin) + '</span></span>'
       : '<span class="pg-night-chip pg-night-chip--none">' + _pgEsc(_pgT('widget.pitch.night.noData', 'No hourly forecast')) + '</span>') +
   '</div>';
 
@@ -2129,11 +2232,11 @@ function _pgNightHtml(d) {
         : _pgT('widget.pitch.night.morningWord', '{d} · Dawn {t}', { d: _pgTomorrow(), t: _pgClock(d.amMin) }))
     : _pgT('widget.pitch.night.morningNext', 'Next morning');
   row += '<div class="pg-night-row">' +
-    '<span class="pg-night-tag">🌅 ' + _pgEsc(dawnTag) + '</span>' +
+    '<span class="pg-night-tag">' + _pgIconSpan('svgSunrise','') + ' ' + _pgEsc(dawnTag) + '</span>' +
     ((d.amWind != null && d.amTemp != null)
-      ? _pgMetricChip('💨', windW, d.amWind + ' km/h' + (d.amWindDir ? ' ' + _pgEsc(d.amWindDir) : ''), 'wind', d.amWind) +
-        _pgMetricChip('🌡️', tempW, d.amTemp + '°C', 'temp', d.amTemp) +
-        _pgMetricChip('🌧️', rainW, (d.amRain != null ? d.amRain : 0) + '%', 'rain', d.amRain != null ? d.amRain : 0)
+      ? _pgMetricChip(_pgIcon('svgWind',''), windW, d.amWind + ' km/h' + (d.amWindDir ? ' ' + _pgEsc(d.amWindDir) : ''), 'wind', d.amWind) +
+        _pgMetricChip(_pgIcon('svgThermometer',''), tempW, d.amTemp + '°C', 'temp', d.amTemp) +
+        _pgMetricChip(_pgIcon('svgCloudRain',''), rainW, (d.amRain != null ? d.amRain : 0) + '%', 'rain', d.amRain != null ? d.amRain : 0)
       : '<span class="pg-night-chip pg-night-chip--none">' +
         _pgEsc(d.nextDayExists
           ? _pgT('widget.pitch.night.noData', 'No hourly forecast')
@@ -2190,12 +2293,15 @@ function _pgBuildHtml(dayRows) {
         _pgNightHtml(d) +
       '</button>';
   }
-  var campChecklistBtn = '<button type="button" class="ul-cta ul-cta--sm pg-tool-btn pg-camp-checklist-btn" data-pg-camp-checklist>' +
-    '<span class="pg-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg></span> ' +
-    _pgEsc(_pgT('widget.pitch.campChecklist', 'Camp Checklist')) +
+  var activeIsLift = !!(cur && cur.isCamp === false);
+  var checklistLabel = activeIsLift ? _pgT('widget.pitch.liftChecklist', 'Break Camp Checklist') : _pgT('widget.pitch.campChecklist', 'Camp Checklist');
+  var checklistIcon = activeIsLift ? _pgIcon('svgBox','') : _pgIcon('svgCheck','');
+  var campChecklistBtn = '<button type="button" class="ul-cta ul-cta--sm pg-tool-btn pg-camp-checklist-btn" data-pg-camp-checklist data-cc-day="' + _activeDayIndex + '">' +
+    '<span class="pg-ui-ico" aria-hidden="true">' + checklistIcon + '</span> ' +
+    _pgEsc(checklistLabel) +
   '</button>';
   var ribbonHead = '<div class="pg-ribbon-head">' +
-    (days._location ? '<div class="pg-ribbon-loc"><span aria-hidden="true">📍</span> ' + _pgEsc(days._location) + '</div>' : '<div class="pg-ribbon-loc"></div>') +
+    (days._location ? '<div class="pg-ribbon-loc">' + _pgIconSpan('svgPin','') + ' ' + _pgEsc(days._location) + '</div>' : '<div class="pg-ribbon-loc"></div>') +
     campChecklistBtn +
   '</div>';
 
@@ -2210,12 +2316,32 @@ function _pgBuildHtml(dayRows) {
     };
   });
   var adviceItems = (cur.advice || []).concat(surfAdvice);
+  function _pgAdviceTint(a) {
+    var type = String((a && a.type) || '').toLowerCase();
+    var t = String((a && a.title) || '').toLowerCase();
+    var d = String((a && a.desc) || '').toLowerCase();
+    var text = t + ' ' + d;
+    if (/shelter|bivy|tarp|tent|mismatch|inadequate|marginal|risky/.test(text)) return { fg: '#f87171', bg: 'rgba(248,113,113,0.12)', bd: 'rgba(248,113,113,0.26)' };
+    if (/wind|gust|breez|storm|aero|crosswind/.test(text)) return { fg: '#38bdf8', bg: 'rgba(56,189,248,0.12)', bd: 'rgba(56,189,248,0.26)' };
+    if (/rain|wet|damp|soak|drip|shower|precip|snow load|flood|drain/.test(text)) return { fg: '#60a5fa', bg: 'rgba(96,165,250,0.12)', bd: 'rgba(96,165,250,0.26)' };
+    if (/freez|cold|chill|snow|ice|frost|winter/.test(text)) return { fg: '#67e8f9', bg: 'rgba(103,232,249,0.12)', bd: 'rgba(103,232,249,0.26)' };
+    if (/heat|hot|warm|sun|uv/.test(text)) return { fg: '#fb923c', bg: 'rgba(251,146,60,0.12)', bd: 'rgba(251,146,60,0.26)' };
+    if (/moon|dark|night|stargaz|sleep mask/.test(text)) return { fg: '#a78bfa', bg: 'rgba(167,139,250,0.12)', bd: 'rgba(167,139,250,0.26)' };
+    if (/terrain|stake|anchor|ground|rock|grass|river|shale|dirt|lnt|buffer|drainage|condens/.test(text)) return { fg: '#34d399', bg: 'rgba(52,211,153,0.12)', bd: 'rgba(52,211,153,0.26)' };
+    if (/calm|clear|settled|excellent|good/.test(text) || type === 'green') return { fg: '#34d399', bg: 'rgba(52,211,153,0.12)', bd: 'rgba(52,211,153,0.26)' };
+    if (type === 'rose') return { fg: '#f87171', bg: 'rgba(248,113,113,0.12)', bd: 'rgba(248,113,113,0.26)' };
+    if (type === 'amber') return { fg: '#f59e0b', bg: 'rgba(245,158,11,0.12)', bd: 'rgba(245,158,11,0.26)' };
+    if (type === 'blue') return { fg: '#60a5fa', bg: 'rgba(96,165,250,0.12)', bd: 'rgba(96,165,250,0.26)' };
+    return { fg: '#06b6d4', bg: 'rgba(6,182,212,0.12)', bd: 'rgba(6,182,212,0.26)' };
+  }
+
   var adviceHtml = '';
   for (var ai = 0; ai < adviceItems.length; ai++) {
     var a = adviceItems[ai];
+    var atint = _pgAdviceTint(a);
     adviceHtml += '' +
-      '<div class="pg-advice-item">' +
-        '<span class="pg-advice-ico pg-adv-' + _pgEsc(a.type || 'blue') + '" aria-hidden="true">' + (a.ico || '•') + '</span>' +
+      '<div class="pg-advice-item" style="border-left:3px solid ' + atint.fg + ';background:' + atint.bg + ';border-color:' + atint.bd + ';">' +
+        '<span class="pg-advice-ico pg-adv-' + _pgEsc(a.type || 'blue') + '" aria-hidden="true" style="color:' + atint.fg + ';">' + (a.ico || '•') + '</span>' +
         '<div class="pg-advice-body">' +
           '<strong class="pg-advice-title">' + _pgEsc(a.title) + ':</strong> ' +
           '<span class="pg-advice-desc">' + _pgEsc(a.desc) + '</span>' +
@@ -2263,21 +2389,25 @@ function _pgBuildHtml(dayRows) {
         ? _pgT('widget.pitch.env.moonSub', 'Good camp light · Sleep mask ok')
         : _pgT('widget.pitch.env.moonDark', 'Dark night — headlamp handy')));
   var surfKey = _activeSurface;
+  var envTintTerrain = { fg: '#34d399', bg: 'rgba(52,211,153,0.10)', bd: 'rgba(52,211,153,0.24)' };
+  var envTintWater   = { fg: '#38bdf8', bg: 'rgba(56,189,248,0.10)', bd: 'rgba(56,189,248,0.24)' };
+  var envTintMoon    = { fg: '#a78bfa', bg: 'rgba(167,139,250,0.10)', bd: 'rgba(167,139,250,0.24)' };
+  var envTintBug     = { fg: (bug && bug.color) || '#f59e0b', bg: 'rgba(245,158,11,0.10)', bd: 'rgba(245,158,11,0.24)' };
   var envHtml = '' +
-    '<div class="pg-env-card"><div class="pg-env-label">' + _pgT('widget.pitch.env.terrain', 'Terrain & Surface') + '</div>' +
-      '<div id="pgEnvTerrain" class="pg-env-val"><span>' + ((window.UL_ICONS || {}).svgMountain || '') + '</span> ' + _pgEsc(_pgSurfT(surfKey, 'terrain', surface.env.terrain)) + '</div>' +
+    '<div class="pg-env-card" style="border-left:3px solid ' + envTintTerrain.fg + ';background:' + envTintTerrain.bg + ';border-color:' + envTintTerrain.bd + ';"><div class="pg-env-label">' + _pgT('widget.pitch.env.terrain', 'Terrain & Surface') + '</div>' +
+      '<div id="pgEnvTerrain" class="pg-env-val" style="color:' + envTintTerrain.fg + ';"><span>' + ((window.UL_ICONS || {}).svgMountain || '') + '</span> ' + _pgEsc(_pgSurfT(surfKey, 'terrain', surface.env.terrain)) + '</div>' +
       '<div id="pgEnvTerrainSub" class="pg-env-sub">' + _pgEsc(_pgSurfT(surfKey, 'terrainSub', surface.env.terrainSub)) + '</div></div>' +
     // Water PROXIMITY only (user request: "remove the water recommendation").
     // The card states where water is relative to the chosen scenario; the
     // carry/LNT guidance it used to append is gone — the panel does not
     // know this site's water, and a recommendation read as if it did.
-    '<div class="pg-env-card"><div class="pg-env-label">' + _pgT('widget.pitch.env.water', 'Water Proximity') + '</div>' +
-      '<div id="pgEnvWater" class="pg-env-val"><span>💧</span> ' + _pgEsc(_pgSurfT(surfKey, 'water', surface.env.water)) + '</div></div>' +
-    '<div class="pg-env-card"><div class="pg-env-label">' + _pgT('widget.pitch.env.moon', 'Overnight Moon') + '</div>' +
-      '<div id="pgEnvMoon" class="pg-env-val"><span>' + (cur.moonEmoji || '🌙') + '</span> ' + _pgEsc(cur.moon || '—') + '</div>' +
+    '<div class="pg-env-card" style="border-left:3px solid ' + envTintWater.fg + ';background:' + envTintWater.bg + ';border-color:' + envTintWater.bd + ';"><div class="pg-env-label">' + _pgT('widget.pitch.env.water', 'Water Proximity') + '</div>' +
+      '<div id="pgEnvWater" class="pg-env-val" style="color:' + envTintWater.fg + ';">' + _pgIconSpan('svgDroplet','') + ' ' + _pgEsc(_pgSurfT(surfKey, 'water', surface.env.water)) + '</div></div>' +
+    '<div class="pg-env-card" style="border-left:3px solid ' + envTintMoon.fg + ';background:' + envTintMoon.bg + ';border-color:' + envTintMoon.bd + ';"><div class="pg-env-label">' + _pgT('widget.pitch.env.moon', 'Overnight Moon') + '</div>' +
+      '<div id="pgEnvMoon" class="pg-env-val" style="color:' + envTintMoon.fg + ';">' + _pgIconSpan('svgMoon','') + ' ' + _pgEsc(cur.moon || '—') + '</div>' +
       '<div class="pg-env-sub">' + moonSub + '</div></div>' +
-    '<div class="pg-env-card"><div class="pg-env-label">' + _pgT('widget.pitch.env.bugs', 'Bug Activity') + '</div>' +
-      '<div id="pgEnvBugs" class="pg-env-val" style="color:' + bug.color + ';"><span>🦟</span> ' + _pgEsc(bug.label) + '</div>' +
+    '<div class="pg-env-card" style="border-left:3px solid ' + envTintBug.fg + ';background:' + envTintBug.bg + ';border-color:' + envTintBug.bd + ';"><div class="pg-env-label">' + _pgT('widget.pitch.env.bugs', 'Bug Activity') + '</div>' +
+      '<div id="pgEnvBugs" class="pg-env-val" style="color:' + envTintBug.fg + ';"><span aria-hidden="true">🦟</span> ' + _pgEsc(bug.label) + '</div>' +
       '<div id="pgEnvBugsSub" class="pg-env-sub">' + _pgEsc(bug.sub) + '</div>' + tickLineHtml + '</div>';
 
   // Live/sample sync badge — honest label (implementation win over mockup)
@@ -2838,7 +2968,7 @@ function pitchGuidePanelMount(slotEl, props) {
   if (campBtn && typeof campBtn.addEventListener === 'function') {
     campBtn.addEventListener('click', function () {
       var api = (typeof window !== 'undefined') ? window.CampChecklist : null;
-      if (api && typeof api.open === 'function') api.open({ trigger: campBtn });
+      if (api && typeof api.open === 'function') api.open({ trigger: campBtn, day: _activeDayIndex });
     });
   }
 

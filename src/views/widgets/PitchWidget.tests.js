@@ -202,13 +202,16 @@ async function runTests() {
     t.assert(oneNight.indexOf('Camp night 1') !== -1, 'and names the night it belongs to');
 
     const secondNight = await pitchCampNoteHtml([{ dayIndex: 1 }]);
-    t.assert(/data-pw-camp-note="0"/.test(secondNight), 'a day with no planned camp says so');
-    t.assert(secondNight.indexOf('No camp night 1') !== -1,
-      'the note speaks about the SELECTED day, not the one that does camp');
+    t.assert(/class="pw-lift-info"/.test(secondNight), 'a day with no planned camp shows lift/departure info');
+    t.assert(/data-pw-camp-note="0"/.test(secondNight) === false, 'no camp-night note element is shown for a lift/departure day');
+    t.assert(/widget\.pitch\.lift\.title|Lift camp and depart/.test(secondNight),
+      'the lift/departure state is labeled on the selected (non-camp) day');
 
     const derived = await pitchCampNoteHtml([]);
     t.assert(derived.indexOf('data-pw-camp-note') === -1,
       'no schedule → no claim about which nights camp');
+    t.assert(/class="pw-lift-info"/.test(derived) === false,
+      'no schedule → no lift/departure claim');
   });
 
   await tester.group('mount renders pitch card markup', (t) => {
