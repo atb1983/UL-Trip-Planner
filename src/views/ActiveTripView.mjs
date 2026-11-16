@@ -8201,14 +8201,17 @@ function atComposeTripConditions(draft, cs) {
   };
 }
 
-function atTimelineConditionsHtml(draft, cs) {
-  var cond = atComposeTripConditions(draft, cs);
+// The door is a DOOR, not a summary (user request 2026-11-11: "simplify this as
+// we show most of the info in the dialog already"). Duration, triggers,
+// offline readiness and the checks count are all stated in the dialog — and
+// the checks are repeated in their own cluster immediately below — so the
+// row names the subject and offers the chevron, nothing more.
+function atTimelineConditionsHtml() {
   var icons = (typeof window !== 'undefined' && window.UL_ICONS) || {};
   return '<button type="button" class="at-tl-cond" data-at-tl-conditions="1" aria-haspopup="dialog"'
     + ' aria-label="' + escapeHtml(_atT('at.timeline.condOpenAria', 'Trip conditions — open details')) + '">'
     + '<span class="at-tl-cond-ico" aria-hidden="true">' + (icons.svgCloudSun || '') + '</span>'
-    + '<span class="at-tl-cond-txt"><b>' + escapeHtml(_atT('at.timeline.condRow', 'Trip conditions')) + '</b>'
-    + (cond.parts.length ? ' · ' + escapeHtml(cond.parts.join(' · ')) : '') + '</span>'
+    + '<span class="at-tl-cond-txt"><b>' + escapeHtml(_atT('at.timeline.condRow', 'Trip conditions')) + '</b></span>'
     + '<span class="at-tl-cond-more" aria-hidden="true">›</span>'
     + '</button>';
 }

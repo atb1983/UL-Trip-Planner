@@ -14461,6 +14461,16 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'the conditions summary names the overnight trigger and offline readiness');
   tester.assert(cond.rows.length === 5 && cond.rows[2].value === 'Overnight',
     'the dialog details duration, window, triggers, offline and checks');
+  // The door itself states only its subject (user request 2026-11-11): the
+  // dialog carries duration, triggers, offline and checks, and the checks
+  // cluster is repeated directly below the row, so restating them here only
+  // made the timeline heavier.
+  var condDoorIdx = host.innerHTML.indexOf('at-tl-cond-txt');
+  var condDoor = condDoorIdx === -1 ? '' : host.innerHTML.slice(condDoorIdx, condDoorIdx + 200);
+  tester.assert(condDoor.indexOf('<b>Trip conditions</b></span>') !== -1
+    && !/Day trip|Overnight|Offline ready| of \d+ checks/.test(condDoor),
+    'the conditions door is a label + chevron, not a second copy of the dialog (got '
+      + condDoor + ')');
 
   // Clear conditions: the review is NOT owed, so the weather row is satisfied
   // WITHOUT a stamp and leaves the denominator (user request 2026-11: "sometimes
