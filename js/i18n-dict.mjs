@@ -9402,6 +9402,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.timeline.checkWeatherNotNeeded': 'Weather review not needed — conditions clear',
     'at.timeline.checkNotNeeded': 'Not needed',
     'at.timeline.checkMealsNoN': 'Meals confirmed',
+    // Pending meals row: the plan size it is waiting on (same shape as the gear
+    // row's packed count).
+    'at.timeline.checkMealsPlanned': 'Meals confirmed · {n} servings planned',
     'at.timeline.checkMeals': 'Meals confirmed · {n} servings',
     'at.timeline.checkPacked': 'Gear pack confirmed',
     // Pending pack row: the count the gear card's confirm button shows, so the
@@ -19718,6 +19721,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.timeline.checkWeatherNotNeeded': 'No hace falta revisar el tiempo — condiciones despejadas',
     'at.timeline.checkNotNeeded': 'No hace falta',
     'at.timeline.checkMealsNoN': 'Comidas confirmadas',
+    'at.timeline.checkMealsPlanned': 'Comidas confirmadas · {n} raciones planificadas',
     'at.timeline.checkMeals': 'Comidas confirmadas · {n} raciones',
     'at.timeline.checkPacked': 'Mochila confirmada',
     'at.timeline.checkPackedCount': 'Mochila confirmada \u00b7 {packed} de {total} empaquetados',
