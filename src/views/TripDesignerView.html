@@ -6295,9 +6295,10 @@
     margin: 0;
   }
 
-  /* The measured length CLOSES the chain: the arrow AND the straight-line
-     distance for every leg above it. Row layout, centred, with the estimate
-     caption wrapping under the total. */
+  /* The measured length CLOSES the chain: the straight-line distance for every
+     leg above it. Row layout, centred, with the estimate caption wrapping
+     under the total. No arrow glyph (user request 2026-11): the chain's own
+     top-to-bottom order already states the direction. */
   .td-route-conn {
     display: flex;
     flex-direction: row;
@@ -6308,22 +6309,6 @@
     margin-top: 10px;
   }
   .td-route-conn[hidden] { display: none !important; }
-
-  .td-route-arrow {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 15px;
-    line-height: 1;
-    color: #67e8f9;
-    filter: drop-shadow(0 0 8px color-mix(in srgb, var(--td-accent, #06b6d4) 50%, transparent));
-  }
-  .td-route-arrow .ul-ico-svg,
-  .td-route-arrow svg {
-    width: 16px;
-    height: 16px;
-    display: block;
-  }
 
   /* Inline elements inside location-input — matching mockup .li-ico/.li-val/.li-check */
   .td-li-ico {
@@ -9715,7 +9700,11 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    width: 100%;
+    /* The control belongs to the STOPS list, not the section's full-width
+       chrome: inset from both edges so it reads as "another stop row" under
+       the pills it adds to (user request 2026-11). `width:auto` keeps the
+       inset without overflowing the column. */
+    width: auto;
     min-height: 48px;
     padding: 10px 14px;
     font-size: 11px;
@@ -9726,7 +9715,7 @@
     border: 1px dashed rgba(255, 255, 255, 0.15);
     border-radius: 10px;
     cursor: pointer;
-    margin-top: 8px;
+    margin: 8px 14px 0;
     transition: all 0.2s ease;
   }
 

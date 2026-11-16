@@ -228,7 +228,6 @@ globalThis.WHERE_TEMPLATE = `
            breakdown is the title and the screen-reader line, never a second
            visible row. Written by tdRefreshRouteDistance. -->
       <div class="td-route-conn" hidden>
-        <span class="td-route-arrow" aria-hidden="true"><svg class="ul-ico-svg td-route-arrow-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg></span>
         <span class="td-route-dist" id="td-route-dist" hidden>
           <span class="td-route-dist-total" data-bind="td-route-dist-total"></span>
           <span class="td-route-dist-est" id="td-route-dist-est" data-i18n="designer.where.distEstimated" hidden>Estimated (straight line)</span>

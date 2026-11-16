@@ -1457,6 +1457,19 @@ async function runTests() {
       'distance detail pill keeps 44px touch target');
     t.assert(/\.td-add-stop-btn \{[\s\S]*?min-height: 48px/.test(htmlSrc),
       'add-stop button keeps 48px touch target');
+    // The Add-stop control is inset with the stops it adds to (user request
+    // 2026-11: "if this is a waypoint we can add some indentation or left
+    // padding"). The distance connector no longer carries an arrow glyph — the
+    // chain's top-to-bottom order states the direction on its own.
+    t.assert(/\.td-add-stop-btn \{[\s\S]*?margin: 8px 14px 0/.test(htmlSrc)
+      && /\.td-add-stop-btn \{[\s\S]*?width: auto/.test(htmlSrc),
+      'add-stop is inset under the stop list instead of spanning the section');
+    t.assert(htmlSrc.indexOf('td-route-arrow') === -1,
+      'the route connector carries no arrow (the distance alone closes the chain)');
+    var designerStateSrc = require('fs').readFileSync(
+      require('path').join(__dirname, '..', '..', 'js', 'views', 'trip-designer', 'state.mjs'), 'utf8');
+    t.assert(designerStateSrc.indexOf('td-route-arrow') === -1,
+      'and the chain markup no longer renders one either');
     // The trigger and the lifecycle actions share ONE height token (audit
     // 2026-11-10): a 44px CTA beside 32px buttons read as two stacked rows.
     t.assert(/\.td-route-trigger \{[\s\S]*?min-height: var\(--td-route-row-h, 36px\)/.test(htmlSrc),
