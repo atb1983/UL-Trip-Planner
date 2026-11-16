@@ -8379,9 +8379,26 @@ tester.group('Group 24-D5f — Active Trip states the offline verdict, not the c
     hidden: false,
     setAttribute: function (k, v) { this.attrs[k] = String(v); }
   };
-  var verdict = { hidden: false };
+  // The footer MIRRORS the card's painted verdict — the bug was a static
+  // "Ready offline" line over a card that said "No trip set".
+  var verdict = {
+    hidden: false, textContent: '', attrs: {},
+    setAttribute: function (k, v) { this.attrs[k] = String(v); },
+    removeAttribute: function (k) { delete this.attrs[k]; }
+  };
+  var chip = {
+    textContent: 'No trip set',
+    attrs: { 'data-level': 'empty' },
+    getAttribute: function (k) { return this.attrs[k] == null ? null : String(this.attrs[k]); }
+  };
   var canvas = {
-    ownerDocument: { getElementById: function (id) { return id === 'at-side-offline-ready' ? verdict : null; } },
+    ownerDocument: {
+      getElementById: function (id) {
+        if (id === 'at-side-offline-ready') return verdict;
+        if (id === 'td-off-verdict') return chip;
+        return null;
+      }
+    },
     querySelector: function (sel) { return sel === '#td-canvas-offline' ? card : null; }
   };
   var sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
@@ -8396,6 +8413,8 @@ tester.group('Group 24-D5f — Active Trip states the offline verdict, not the c
     'the stand-down is recorded on the card, not on a second module-level mirror');
   tester.assert(verdict.hidden === false,
     'the briefing footer states the verdict the card used to carry');
+  tester.assert(verdict.textContent !== 'Ready offline' && verdict.attrs['data-level'] === 'empty',
+    'and it repeats the card\'s verdict ("No trip set"), not a hopeful default');
 
   // The gate is the truth: no offline support → no claim.
   sb.window.isOfflineSupportAllowed = function () { return false; };
@@ -8406,11 +8425,24 @@ tester.group('Group 24-D5f — Active Trip states the offline verdict, not the c
   hydrate(canvas);
   tester.assert(verdict.hidden === false, 'and the line comes back when the gate allows it');
 
-  // A canvas without the card is still a canvas with a verdict to update.
-  var bare = { querySelector: function () { return null; }, ownerDocument: canvas.ownerDocument };
-  verdict.hidden = true;
+  // The card turning ready moves the footer with it, key and all.
+  chip.textContent = 'Ready offline';
+  chip.attrs['data-level'] = 'ready';
+  hydrate(canvas);
+  tester.assert(verdict.textContent === 'Ready offline' && verdict.attrs['data-level'] === 'ready',
+    'a ready card makes the footer say ready');
+  chip.textContent = 'No trip set';
+  chip.attrs['data-level'] = 'empty';
+
+  // No painted card verdict → the line makes no claim at all (the old behaviour
+  // showed "Ready offline" precisely when nothing had been measured).
+  var bare = {
+    querySelector: function () { return null; },
+    ownerDocument: { getElementById: function (id) { return id === 'at-side-offline-ready' ? verdict : null; } }
+  };
+  verdict.hidden = false;
   hydrate(bare);
-  tester.assert(verdict.hidden === false, 'the verdict does not depend on the card existing');
+  tester.assert(verdict.hidden === true, 'no card verdict → the footer stays quiet');
 
   // The line lives in the briefing panel's footer, under the shared key.
   var ct = String(sb.window.AT_CANVAS_TEMPLATE || sb.AT_CANVAS_TEMPLATE || '');
