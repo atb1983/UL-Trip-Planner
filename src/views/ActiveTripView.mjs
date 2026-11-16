@@ -2530,6 +2530,10 @@ var AT_CANVAS_TEMPLATE =
         '<div class="at-side-tabs" role="tablist" aria-label="Briefing views">' +
           '<button type="button" class="at-side-tab is-active" id="at-side-tab-briefing" role="tab" aria-selected="true" aria-controls="at-side-briefing-pane" data-at-briefing-tab="briefing" data-i18n="at.timeline.tabBriefing">Briefing</button>' +
           '<button type="button" class="at-side-tab" id="at-side-tab-timeline" role="tab" aria-selected="false" aria-controls="at-side-timeline-pane" data-at-briefing-tab="timeline" data-i18n="at.timeline.tab">Timeline</button>' +
+          // Route & Stops is the Active Trip panel's third view (user request
+          // 2026-11): its widget tab bar merged into this strip, so the strip
+          // offers the three views a live trip has.
+          (atMapPluginEnabled() ? '<button type="button" class="at-side-tab" role="tab" aria-selected="false" data-atf-side-tab="route" data-i18n="widget.activeTrip.tab.route">Route &amp; Stops</button>' : '') +
         '</div>' +
         // User request: the overview cards (Route/Sun/Conditions/Lunar/
         // Quick Risks) render first — the My Notes section sits BELOW the
@@ -2564,6 +2568,7 @@ var AT_CANVAS_TEMPLATE =
         '<div class="at-side-tabs at-side-tabs--nav">' +
           '<button type="button" class="at-side-tab" data-at-briefing-tab="briefing" data-at-briefing-remote="1" data-i18n="at.timeline.tabBriefing">Briefing</button>' +
           '<button type="button" class="at-side-tab" data-at-briefing-tab="timeline" data-at-briefing-remote="1" data-i18n="at.timeline.tab">Timeline</button>' +
+          (atMapPluginEnabled() ? '<button type="button" class="at-side-tab" data-atf-side-tab="route" data-i18n="widget.activeTrip.tab.route">Route &amp; Stops</button>' : '') +
         '</div>' +
         '<div id="at-canvas-inspector-activetrip"></div>' +
       '</div>' +
@@ -17674,6 +17679,68 @@ function atSyncOfflineReadyVerdict(canvas) {
   } catch (_) { /* the verdict is decoration next to the trip itself */ }
 }
 
+// Route & Stops lives in the side strip now (user request 2026-11): the Active
+// Trip panel's own Briefing / Route tab bar merged into the Briefing /
+// Timeline strip, so this one function owns the press — reveal the Active Trip
+// panel, make sure its widget is mounted, and activate the route pane through
+// the widget's own activator. No second copy of the tab state.
+function atSyncSideRouteTab(on) {
+  try {
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return false;
+    var btns = document.querySelectorAll('[data-atf-side-tab="route"]');
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i];
+      if (b && b.classList) {
+        if (on) b.classList.add('is-active');
+        else b.classList.remove('is-active');
+      }
+      if (b && b.setAttribute) b.setAttribute('aria-selected', on ? 'true' : 'false');
+    }
+    if (on) {
+      var remote = document.querySelectorAll('#at-side-activetrip-panel [data-at-briefing-tab]');
+      for (var r = 0; r < remote.length; r++) {
+        if (remote[r] && remote[r].classList) remote[r].classList.remove('is-active');
+        if (remote[r] && remote[r].setAttribute) remote[r].setAttribute('aria-selected', 'false');
+      }
+    }
+    return true;
+  } catch (_) { return false; }
+}
+
+function atShowActiveTripRouteTab() {
+  try {
+    var doc = (typeof document !== 'undefined') ? document : null;
+    if (!doc || typeof doc.getElementById !== 'function') return false;
+    var panel = doc.getElementById('at-side-activetrip-panel');
+    var host = doc.getElementById('at-canvas-inspector-activetrip');
+    if (!panel || !host) return false;
+    if (panel.style) panel.style.display = '';
+    var aside = doc.getElementById('at-canvas-side');
+    var briefPanel = (aside && aside.querySelector) ? aside.querySelector('.at-side-briefing') : null;
+    if (briefPanel && briefPanel.style) briefPanel.style.display = 'none';
+    var hideIds = ['at-side-journal-panel', 'at-side-gear-panel'];
+    for (var i = 0; i < hideIds.length; i++) {
+      var el = doc.getElementById(hideIds[i]);
+      if (el && el.style) el.style.display = 'none';
+    }
+    var mapCard = doc.getElementById('td-canvas-map-card');
+    if (mapCard && mapCard.style) mapCard.style.display = 'none';
+    if (!host.querySelector('[data-atf-tab="route"]') && typeof window !== 'undefined'
+        && typeof window.mountActiveTripFull === 'function') {
+      host.innerHTML = '';
+      window.mountActiveTripFull(host, { embedded: true });
+    }
+    if (typeof host.__atfActivateTab === 'function') {
+      host.__atfActivateTab('route');
+    } else {
+      var routeBtn = host.querySelector('[data-atf-tab="route"]');
+      if (routeBtn && typeof routeBtn.click === 'function') routeBtn.click();
+    }
+    atSyncSideRouteTab(true);
+    return true;
+  } catch (_) { return false; }
+}
+
 // Tab switching is delegated at the document, like the other panel controls in
 // this view: the briefing panel is rebuilt on a step switch, and a listener
 // bound to a node would leave the new panel's tabs dead.
@@ -17682,6 +17749,12 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   document.__atBriefingTabsWired = true;
   document.addEventListener('click', function (ev) {
     var target = ev && ev.target;
+    var routeBtn = (target && target.closest) ? target.closest('[data-atf-side-tab="route"]') : null;
+    if (routeBtn) {
+      if (typeof ev.preventDefault === 'function') ev.preventDefault();
+      atShowActiveTripRouteTab();
+      return;
+    }
     var btn = (target && target.closest) ? target.closest('[data-at-briefing-tab]') : null;
     if (!btn) return;
     var panel = (btn.closest && btn.closest('.at-side-briefing')) || null;
@@ -17692,6 +17765,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     }
     if (!panel) return;
     if (typeof ev.preventDefault === 'function') ev.preventDefault();
+    atSyncSideRouteTab(false);
     atSetBriefingTab(panel, btn.getAttribute('data-at-briefing-tab') === 'timeline' ? 'timeline' : 'briefing');
   });
 }
@@ -22270,10 +22344,13 @@ function atRoutePanelToSideInspector(panelName, options) {
     if (activeTripTarget) {
       activeTripTarget.innerHTML = '';
       try {
+        // `embedded`: this mount is the side panel's full trip view, whose tab
+        // strip now lives in the panel's Briefing / Timeline row — so the
+        // widget must not paint a second tab bar on trail.
         if (typeof window.mountActiveTripFull === 'function') {
-          window.mountActiveTripFull(activeTripTarget, {});
+          window.mountActiveTripFull(activeTripTarget, { embedded: true });
         } else if (typeof window.mountActiveTripFullWidget === 'function') {
-          window.mountActiveTripFullWidget(activeTripTarget, {});
+          window.mountActiveTripFullWidget(activeTripTarget, { embedded: true });
         }
       } catch (_) {}
     }

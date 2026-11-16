@@ -4971,11 +4971,17 @@ function mountActiveTripFull(slotEl, props) {
   if (tabRouteOn) {
     tabButtonsHtml += '<button type="button" class="atf-tab" data-atf-tab="route">' + _atfTabIco('svgGlobe', '🌍') + _esc(_t('widget.activeTrip.tab.route', 'Route & Stops')) + '</button>';
   }
-  if ((tabButtonsHtml.match(/data-atf-tab=/g) || []).length > 1) {
+  // The Active Trip SIDE panel merges this row into its own Briefing /
+  // Timeline strip (user request 2026-11): on trail the widget's Status tab
+  // and the side Briefing tab said the same thing, so the bar is not rendered
+  // there — the side strip carries Briefing, Timeline and Route & Stops, and
+  // activates this pane through `__atfActivateTab`.
+  var _atfEmbeddedActive = !!(props && props.embedded) && state === 'active';
+  if (!_atfEmbeddedActive && (tabButtonsHtml.match(/data-atf-tab=/g) || []).length > 1) {
     tabsBarHtml = '<div class="atf-tabs-bar">' + tabButtonsHtml + '</div>';
   }
   var html =
-    '<div class="atf-widget">' +
+    '<div class="atf-widget' + (props && props.embedded ? ' atf-embedded' : '') + '">' +
       
       // Header
       '<div class="atf-head">' +
@@ -5946,26 +5952,36 @@ function mountActiveTripFull(slotEl, props) {
     });
   }
 
-  // Tabs switching
+  // Tabs switching — ONE activator, used by the bar's clicks and by the side
+  // panel's merged Route & Stops tab (the bar is not rendered when embedded on
+  // trail, so a DOM click would have nothing to hit).
   var tabs = slotEl.querySelectorAll('.atf-tab');
   var panes = slotEl.querySelectorAll('.atf-tab-pane');
+  var _activateAtfTab = function (target) {
+    tabs.forEach(function (t) {
+      var on = t.getAttribute('data-atf-tab') === target;
+      if (on) t.classList.add('active');
+      else t.classList.remove('active');
+      if (t.setAttribute) t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    panes.forEach(function (p) { p.classList.remove('active'); });
+    var pane = slotEl.querySelector('#atf-pane-' + target);
+    if (pane) pane.classList.add('active');
+    // The checklist pane mounts ITS widget on first activation, not at render:
+    // the gear card is a full widget with its own model, and painting one
+    // behind a tab nobody opened costs the pack's whole projection for a
+    // surface that is not on screen. Mounting again later is cheap and keeps
+    // the card in step with the pack after a mutation elsewhere.
+    if (target === 'gearcheck') _mountAtfGearChecklist(slotEl);
+  };
   tabs.forEach(function (tab) {
     tab.addEventListener('click', function () {
-      tabs.forEach(function (t) { t.classList.remove('active'); });
-      panes.forEach(function (p) { p.classList.remove('active'); });
-
-      tab.classList.add('active');
-      var target = tab.getAttribute('data-atf-tab');
-      var pane = slotEl.querySelector('#atf-pane-' + target);
-      if (pane) pane.classList.add('active');
-      // The checklist pane mounts ITS widget on first activation, not at render:
-      // the gear card is a full widget with its own model, and painting one
-      // behind a tab nobody opened costs the pack's whole projection for a
-      // surface that is not on screen. Mounting again later is cheap and keeps
-      // the card in step with the pack after a mutation elsewhere.
-      if (target === 'gearcheck') _mountAtfGearChecklist(slotEl);
+      _activateAtfTab(tab.getAttribute('data-atf-tab'));
     });
   });
+  // The side panel's Route & Stops tab owns the press but this widget owns the
+  // pane — one activation path, no second copy of the tab state.
+  slotEl.__atfActivateTab = _activateAtfTab;
 
   /* Mount the Gear Pack card into the checklist tab's host.
    *

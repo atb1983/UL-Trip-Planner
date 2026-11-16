@@ -521,6 +521,30 @@ silently return to "markup class with no CSS".
 
 ---
 
+## The Active Trip tab bar moved into the side strip (2026-11-16)
+
+User request: while a trip is live, move the widget's Status / Route & Stops tab row into
+the side panel's Briefing / Timeline strip, hide the duplicate Briefing tab, and leave
+**Briefing · Timeline · Route & Stops** as the three views.
+
+### Contract
+
+* The side panel mounts the full widget with `{ embedded: true }`. When the trip is
+  `active`, the widget does **not** render `.atf-tabs-bar`: its Status pane duplicated the
+  side Briefing, and the side strip now carries the route view. The panes and their ids stay
+  in the markup, so a surface that activates one by name still works.
+* Tab state has ONE activator — `slot.__atfActivateTab(target)` — used by the widget's own
+  bar and by the side strip. The side strip's `[data-atf-side-tab="route"]` button (rendered
+  in both the Briefing panel and the Active Trip panel, gated on the map plugin) calls
+  `atShowActiveTripRouteTab()`, which reveals the Active Trip panel, mounts the widget if the
+  slot is empty, and activates the route pane through that same activator. `atSyncSideRouteTab`
+  owns the strip's highlight/`aria-selected` state, so no second copy of the tab state exists.
+* Tests: `ActiveTripFullWidget.tests.js` (embedded active mount omits the bar, keeps the route
+  pane, publishes the activator) and `ActiveTripView.tests.js` (both strips offer the
+  translated Route & Stops tab).
+
+---
+
 ## The Briefing / Route tab row read as loose buttons, not a tab bar (2026-09-13)
 
 User report: `.atf-tabs-bar` had no background or border.

@@ -14284,6 +14284,13 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'the Active Trip side panel also offers the Briefing/Timeline views');
   tester.assert(ct.indexOf('id="at-side-timeline-pane"') !== -1 && ct.indexOf('id="at-briefing-timeline"') !== -1,
     'with its own tabpanel and log host');
+  // Route & Stops merged into the side strip (user request 2026-11): the
+  // Active Trip panel's own tab bar is gone, so both side strips carry the
+  // third view — Briefing, Timeline, Route & Stops.
+  tester.assert((ct.match(/data-atf-side-tab="route"/g) || []).length >= 2,
+    'both side strips offer Route & Stops');
+  tester.assert(ct.indexOf('data-i18n="widget.activeTrip.tab.route"') !== -1,
+    'the merged tab reuses the translated route label');
 
   var DRAFT = { createdAt: '2026-11-15T09:00:00.000Z', startDate: '2026-11-16T08:00', durationDays: 2 };
   var CS = {
