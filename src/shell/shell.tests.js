@@ -3345,7 +3345,7 @@ async function runTests() {
     t.assert(/celestialEvent = function \(event, favLocation, eventDate\)/.test(ncSrc)
       && /_CELESTIAL_TYPE_BY_EVENT/.test(ncSrc)
       && !/return _send\('celestial'/.test(ncSrc),
-      'celestialEvent routes onto catalog types (meteorShower/eclipseEvent/neoApproach/planetAlignment), no legacy celestial send');
+      'celestialEvent routes onto catalog types (meteorShower/eclipseEvent/planetAlignment), no legacy celestial send');
 
     // Both mission seams invoke all three producers from the same result.
     for (const name of ['processMissionResult', 'processMissionWeather', 'processMissionCelestial']) {
@@ -3357,11 +3357,9 @@ async function runTests() {
 
     // Config panel marks non-wired catalog rows instead of offering a dead switch.
     t.assert(/function _wiredTypesSet/.test(panelSrc)
-      && /notif-cfg-soon-badge/.test(panelSrc)
-      && /'Not yet active'/.test(panelSrc),
-      'NotificationsConfigPanel renders a Not-yet-active badge for unwired types');
-    t.assert(/isWired = function \(type\)/.test(panelSrc)
-      && /if \(!isWired\(def\.type\)\) return;/.test(panelSrc),
+      && /if \(wiredSet && wiredSet\[def\.type\] !== true\) continue;/.test(panelSrc),
+      'NotificationsConfigPanel excludes unwired types instead of selling a dead toggle');
+    t.assert(/if \(wiredSet && wiredSet\[def\.type\] !== true\) continue;/.test(panelSrc),
       'config summary + group counts exclude not-yet-active types (honest N of M)');
 
     // Feed panel maps exactly the wired set: real wired types present,
@@ -3372,8 +3370,8 @@ async function runTests() {
       && !/^\s*weather: '⛈️'/m.test(feedSrc),
       'feed panel dropped the dead weather/calorieDeficit/celestial map entries');
     t.assert(/meteorShower: '🌠'/.test(feedSrc) && /eclipseEvent: '🌑'/.test(feedSrc)
-      && /neoApproach: '☄️'/.test(feedSrc) && /planetAlignment: '🪐'/.test(feedSrc),
-      'feed panel maps the four celestial catalog types the producer now sends');
+      && /planetAlignment: '🪐'/.test(feedSrc),
+      'feed panel maps the celestial catalog types the producer now sends');
   });
 
   // ─── 22b3. Granular producers fire the right catalog types (runtime) ──────
@@ -3393,9 +3391,9 @@ async function runTests() {
           notificationsEnabled: true,
           notif_severeWeather: true, notif_tempExtreme: true, notif_freezeWatch: true,
           notif_precipitation: true, notif_lightningRisk: true,
-          notif_tripReady: true, notif_missionComplete: true, notif_tripDay: true,
+          notif_missionComplete: true, notif_tripDay: true,
           notif_eventReminder: true, notif_waterApproach: true, notif_achievementUnlock: true,
-          notif_meteorShower: true, notif_eclipseEvent: true, notif_neoApproach: true,
+          notif_meteorShower: true, notif_eclipseEvent: true,
           notif_planetAlignment: true,
         }),
         globalShowToast: () => {},
@@ -3412,14 +3410,19 @@ async function runTests() {
       return;
     }
     const nc = sb.window.NotificationCenter;
-    t.assert(Array.isArray(nc.WIRED_TYPES) && nc.WIRED_TYPES.length === 17
+    t.assert(Array.isArray(nc.WIRED_TYPES) && nc.WIRED_TYPES.length === 14
       && nc.WIRED_TYPES.indexOf('meteorShower') !== -1
       && nc.WIRED_TYPES.indexOf('freezeWatch') !== -1
       && nc.WIRED_TYPES.indexOf('departure') !== -1
-      && nc.WIRED_TYPES.indexOf('return') !== -1
+      && nc.WIRED_TYPES.indexOf('return') === -1
+      && nc.WIRED_TYPES.indexOf('tripReady') === -1
+      && nc.WIRED_TYPES.indexOf('neoApproach') === -1
       && nc.WIRED_TYPES.indexOf('celestial') === -1
       && nc.WIRED_TYPES.indexOf('weather') === -1,
-      'WIRED_TYPES lists the 17 wired types and excludes legacy weather/celestial bridges');
+      'WIRED_TYPES lists the 14 surviving wired types and excludes the retired + legacy bridges');
+    t.assert(/var _RETIRED_TYPES = \{ return: true, tripReady: true, neoApproach: true \}/.test(fileSrc)
+      && /if \(_RETIRED_TYPES\[type\]\) return false;/.test(fileSrc),
+      'retired alert ids are blocked before type lookup so stale producers cannot resurrect them');
 
     // ── processMissionWeather: classify a freezing, stormy, wet mission ──
     const startSec = Date.UTC(2026, 8, 10, 22, 0, 0) / 1000; // 22:00 UTC — night hours
@@ -3569,7 +3572,7 @@ async function runTests() {
         NotificationCenter: {},
         NotificationFeed: { log: () => {} },
         globalGetUserTier: () => 'pro',
-        globalGetNotificationPrefs: () => ({ notificationsEnabled: true, notif_tripReady: true }),
+        globalGetNotificationPrefs: () => ({ notificationsEnabled: true, notif_departure: true }),
         globalShowToast: () => {},
         globalT: () => '',
       },
