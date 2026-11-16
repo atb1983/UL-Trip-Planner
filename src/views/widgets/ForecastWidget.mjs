@@ -1124,9 +1124,13 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // Mini-preview
     if (days.length > 0) {
       var d0 = days[0];
-      var mpHigh = null, mpLow = null, mpCond = 'partly-cloudy';
-      if (typeof d0.actualHigh === 'number') mpHigh = d0.actualHigh;
-      if (typeof d0.actualLow === 'number') mpLow = d0.actualLow;
+      // The day's range and current reading come from the SAME helpers the
+      // hero uses (user report 2026-11: the collapsed card showed "Now --
+      // Today -- --" while the hero right below it read 11° / 11°). Today's
+      // payload can carry its reading only in `current` — no actualHigh/Low,
+      // no hourly slots — and the mini used to read those fields alone.
+      var _mpRange = _dayRange(d0, weather.current);
+      var mpHigh = _mpRange.high, mpLow = _mpRange.low, mpCond = '';
       if (d0.hourly && d0.hourly.length > 0) {
         for (var mphi = 0; mphi < d0.hourly.length; mphi++) {
           var mphs = d0.hourly[mphi];
@@ -1135,24 +1139,23 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
               if (mpHigh === null || mphs.slot.temp > mpHigh) mpHigh = mphs.slot.temp;
               if (mpLow === null || mphs.slot.temp < mpLow) mpLow = mphs.slot.temp;
             }
-            if (mphi >= 11 && mphi <= 13 && mphs.slot && mphs.slot.condition && mpCond === 'partly-cloudy') {
+            if (mphi >= 11 && mphi <= 13 && mphs.slot && mphs.slot.condition && !mpCond) {
               mpCond = mphs.slot.condition;
             }
           }
         }
       }
+      if (!mpCond && d0.start && d0.start.condition) mpCond = d0.start.condition;
+      if (!mpCond && weather.current && weather.current.condition) mpCond = weather.current.condition;
+      if (!mpCond) mpCond = 'partly-cloudy';
       setHtml('fc-mp-emoji', _conditionIcon(mpCond, 22));
       // The CURRENT reading, from whatever shape this forecast carries it in:
-      // an explicit "now", the day's live current block, or the first hourly
-      // slot. A missing reading stays `--` rather than borrowing the high, which
-      // would state a temperature nobody measured.
+      // an explicit "now", the day's live current block, or the nearest hourly
+      // slot — the same `_nowReading` the hero uses, so the two can never
+      // disagree. A missing reading stays `--` rather than borrowing the high,
+      // which would state a temperature nobody measured.
       var mpNow = null;
-      try {
-        if (typeof d0.currentTemp === 'number') mpNow = d0.currentTemp;
-        else if (typeof d0.now === 'number') mpNow = d0.now;
-        else if (d0.current && typeof d0.current.temp === 'number') mpNow = d0.current.temp;
-        else if (d0.hourly && d0.hourly[0] && d0.hourly[0].slot && typeof d0.hourly[0].slot.temp === 'number') mpNow = d0.hourly[0].slot.temp;
-      } catch (_) { mpNow = null; }
+      try { mpNow = _nowReading(d0, weather.current); } catch (_) { mpNow = null; }
       setText('fc-mp-now', mpNow != null ? Math.round(mpNow) + '°' : '--');
       setText('fc-mp-high', mpHigh != null ? Math.round(mpHigh) + '°' : '--');
       setText('fc-mp-low', mpLow != null ? Math.round(mpLow) + '°' : '--');
@@ -1638,9 +1641,11 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       var day = days[di];
       if (!day) continue;
 
-      var high = null, low = null;
-      if (typeof day.actualHigh === 'number') high = day.actualHigh;
-      if (typeof day.actualLow === 'number') low = day.actualLow;
+      // Same range rule as the hero. `current` is folded in for TODAY only:
+      // adding the live reading to a future day would fabricate that day's
+      // low/high from a temperature it does not own.
+      var _dayBase = _dayRange(day, di === 0 ? weather.current : null);
+      var high = _dayBase.high, low = _dayBase.low;
 
       var maxRain = 0;
       var maxMm = null;
