@@ -8367,59 +8367,59 @@ tester.group('Group 24-D5e — a weather acknowledgment expires with its trip wi
     'confirming the conditions stamps the window it graded (got ' + confirmSrc.slice(0, 140) + ')');
 });
 
-// ── Group 24-D5f: the Active Trip mounts the Designer's Offline card
-// User request: the Offline & freshness card "in the active trip as well".
-// ONE owner: the Designer's template plus offline.mjs seams, given THIS
-// canvas — so the collapse key (td_offline_collapsed), the rows and the cache
-// actions have a single implementation rather than a second copy.
-tester.group('Group 24-D5f — the Active Trip reuses the Designer offline card', function () {
+// ── Group 24-D5f: the Active Trip states the offline verdict, not the card
+// User request 2026-11: the full Offline & freshness card "we can hide as long
+// as we have [the Ready offline line] in the active trip -> briefing mode". The
+// Designer card keeps its owner for the Designer canvas; the Active Trip's
+// briefing footer carries the ONE fact the card exists for, so a walker sees
+// whether the trip works without a signal without a card of duplicate rows.
+tester.group('Group 24-D5f — Active Trip states the offline verdict, not the card', function () {
   var card = {
     attrs: {},
-    getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
+    hidden: false,
     setAttribute: function (k, v) { this.attrs[k] = String(v); }
   };
-  var canvas = { querySelector: function (sel) { return sel === '#td-canvas-offline' ? card : null; } };
+  var verdict = { hidden: false };
+  var canvas = {
+    ownerDocument: { getElementById: function (id) { return id === 'at-side-offline-ready' ? verdict : null; } },
+    querySelector: function (sel) { return sel === '#td-canvas-offline' ? card : null; }
+  };
   var sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
-  var calls = [];
-  sb.window.tdWireOfflineReadiness = function (c) { calls.push('wire:' + (c === canvas)); };
-  sb.window.tdRestoreOfflineCardState = function (c) { calls.push('restore:' + (c === canvas)); };
-  sb.window.tdRefreshOfflineReadiness = function (c) { calls.push('refresh:' + (c === canvas)); };
   var hydrate = sb.window.atHydrateOfflineCard || sb.atHydrateOfflineCard;
-  tester.assert(typeof hydrate === 'function', 'the Active Trip exposes the offline-card mount');
+  tester.assert(typeof hydrate === 'function', 'the Active Trip exposes the offline verdict hydrator');
   if (typeof hydrate !== 'function') return;
-  // The Designer's global store is never hydrated in an Active Trip, so the card
-  // used to measure an empty trip and answer "No trip set" over a started trip
-  // (user report 2026-11-13). The host publishes the trip it renders instead.
-  var DRAFT_KEY = 'td_shell_designer_draft';
-  sb.window.localStorage.setItem(DRAFT_KEY, JSON.stringify({
-    origin: 'Madrid', originLat: 40.4, originLon: -3.7,
-    destination: 'Toledo', destinationLat: 39.86, destinationLon: -4.02,
-    activity: 'hike', startDate: '2026-11-13T08:00'
-  }));
+
   hydrate(canvas);
-  tester.assert(calls.length === 3
-    && calls[0] === 'wire:true' && calls[1] === 'restore:true' && calls[2] === 'refresh:true',
-    'it hands THIS canvas to the Designer seams — wire, restore, then read (got ' + calls.join(', ') + ')');
-  hydrate(canvas);
-  tester.assert(calls.filter(function (c) { return c.indexOf('refresh') === 0; }).length === 1,
-    'a re-hydrate does not re-read the cache on every UI update');
+  tester.assert(card.hidden === true,
+    'the Designer offline card stands down in the Active Trip');
   tester.assert(card.attrs['data-at-offline-read'] === '1',
-    'the read is recorded on the card, not on a second module-level mirror');
-  tester.assert(canvas.__tdTripState && canvas.__tdTripState.origin === 'Madrid'
-    && canvas.__tdTripState.destination === 'Toledo',
-    'the trip this host renders is published on the canvas for the card to measure');
-  var before = calls.length;
-  hydrate({ querySelector: function () { return null; } });
-  tester.assert(calls.length === before, 'a canvas with no offline card is left alone');
-  // No trip any more → nothing to measure, and nothing stale left behind.
-  sb.window.localStorage.removeItem(DRAFT_KEY);
+    'the stand-down is recorded on the card, not on a second module-level mirror');
+  tester.assert(verdict.hidden === false,
+    'the briefing footer states the verdict the card used to carry');
+
+  // The gate is the truth: no offline support → no claim.
+  sb.window.isOfflineSupportAllowed = function () { return false; };
+  verdict.hidden = false;
   hydrate(canvas);
-  tester.assert(!canvas.__tdTripState,
-    'a canvas whose trip is gone does not keep publishing the old one');
-  // The card must be the Designer's template, never a second copy of its markup.
-  var mountSrc = String(sb.window.globalMountActiveTripView || sb.globalMountActiveTripView || '');
-  tester.assert(/atHydrateOfflineCard/.test(mountSrc) || /atHydrateOfflineCard/.test(String(sb.window.globalUpdateTripUI || sb.globalUpdateTripUI || '')),
-    'the view hydrates the card as part of its own update path');
+  tester.assert(verdict.hidden === true, 'offline support off → no verdict line');
+  sb.window.isOfflineSupportAllowed = function () { return true; };
+  hydrate(canvas);
+  tester.assert(verdict.hidden === false, 'and the line comes back when the gate allows it');
+
+  // A canvas without the card is still a canvas with a verdict to update.
+  var bare = { querySelector: function () { return null; }, ownerDocument: canvas.ownerDocument };
+  verdict.hidden = true;
+  hydrate(bare);
+  tester.assert(verdict.hidden === false, 'the verdict does not depend on the card existing');
+
+  // The line lives in the briefing panel's footer, under the shared key.
+  var ct = String(sb.window.AT_CANVAS_TEMPLATE || sb.AT_CANVAS_TEMPLATE || '');
+  tester.assert(ct.indexOf('id="at-side-offline-ready"') !== -1,
+    'the briefing panel renders the verdict slot');
+  tester.assert(ct.indexOf('data-i18n="designer.offline.verdict.ready"') !== -1,
+    'with the shared offline verdict key');
+  tester.assert(/at-side-briefing-content[\s\S]{0,400}at-side-briefing-foot/.test(ct),
+    'in the briefing panel footer, below its content');
 });
 
 tester.group('Group 24-D5c — weather update re-hydrates the deploy footer (no stale "No major concerns")', function () {
@@ -14168,10 +14168,9 @@ tester.group('Summary step hides the map + offline planning cards', () => {
     'the step layout asks it on every mount and every step switch');
   tester.assert(/mapCard\.hidden = summary \|\| !atMapPluginEnabled\(\);/.test(src),
     'the map card hides on the summary step and keeps its map-plugin gate elsewhere');
-  tester.assert(/if \(summary\) \{\n\s*offCard\.hidden = true;/.test(src)
-    && /offCard\.hidden = !allowed;/.test(src),
-    'the offline card hides on the summary step and keeps its offline-support gate elsewhere');
-  tester.assert(/if \(atResolveActiveStep\(\) === 'summary'\) \{ card\.hidden = true; return; \}/.test(src),
+  tester.assert(/var offCard = canvas\.querySelector\('#td-canvas-offline'\);\n\s*if \(offCard\) offCard\.hidden = true;/.test(src),
+    'the offline card stands down on every step — its verdict lives in the briefing footer');
+  tester.assert(!/card\.hidden = false/.test(src.slice(src.indexOf('function atHydrateOfflineCard'), src.indexOf('function atSyncOfflineReadyVerdict'))),
     'offline hydration cannot re-show the card the step hid');
   const css = fs.readFileSync(__dirname + '/TripDesignerView.html', 'utf8');
   tester.assert(/\.td-canvas-map-card\[hidden\],[\s\S]{0,60}?\.td-canvas-off-card\[hidden\] \{[\s\S]{0,60}?display: none !important;/.test(css),

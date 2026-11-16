@@ -36,7 +36,7 @@ import { buildSafetyCard } from '/js/services/SafetyCard.mjs';
 // pane formats them and never counts its own list.
 import { buildTrailProgress, composeReturnProjection } from '/js/services/TrailProgress.mjs';
 import { buildTrailTimeline } from '/js/services/TrailTimeline.mjs';
-import { openTrailHelpSheet } from '/js/components/TrailHelpSheet.mjs';
+import { copyHelpText } from '/js/components/TrailHelpSheet.mjs';
 
 // ── Shared Helpers ─────────────────────────────────────────────────────────
 
@@ -3484,8 +3484,58 @@ if (copyBtn) {
 // request): the hero's `sos-chip` triggers the exact same dialog/flow as
 // this footer button. Exposed on window as runEmergencySosAction so the
 // classic include-pipeline hero (ActiveTripView.mjs) can trigger it.
+// The safety card IS the SOS dialog (user request 2026-11: "merge the safety
+// card functionality with the emergency SOS and keep the emergency SOS and
+// discard the safety card one"). One entry point, one artefact: the rows the
+// separate sheet listed (trip, last check-in, planned return, progress) sit in
+// the dialog above the contact, and the copy action hands over the whole
+// message. The contact has its own row with a dial link below; coordinates
+// have their four-format block when CoordFormatter is present.
+function _atfSosCardRows(card) {
+  var out = '';
+  try {
+    var lines = (card && Array.isArray(card.lines)) ? card.lines : [];
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      if (!line || !line.value) continue;
+      if (line.key === 'contact') continue;
+      if (String(line.key || '').indexOf('coordinates') === 0) continue;
+      out += '<div class="atf-sos-line"><span class="atf-sos-label">' + _esc(line.label) + '</span>'
+        + '<span class="atf-sos-value">' + _esc(line.value) + '</span></div>';
+    }
+  } catch (_) { out = ''; }
+  return out;
+}
+
+function _wireSosCopyCard(overlayEl, card) {
+  try {
+    if (!overlayEl || typeof overlayEl.querySelector !== 'function') return;
+    var btn = overlayEl.querySelector('#atf-sos-copy-card');
+    if (!btn || typeof btn.addEventListener !== 'function') return;
+    btn.addEventListener('click', function () {
+      copyHelpText((card && card.smsText) || '', {
+        onCopied: function (ok) {
+          if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+            window.globalShowToast(
+              ok ? _t('widget.activeTrip.sos.cardCopied', '✓ Safety card copied')
+                : _t('widget.activeTrip.sos.cardCopyFailed', 'Could not copy the safety card'),
+              ok ? 'success' : 'error');
+          }
+        }
+      });
+    });
+  } catch (_) { /* the dialog must never fail to open over this */ }
+}
+
 var _runSosAction = function () {
   var contact = _readEmergencyContact();
+  var safety = null;
+  try { safety = _atHelpCard(); } catch (_) { safety = null; }
+  var safetyRows = _atfSosCardRows(safety);
+  var copyCardBtn = '<div class="atf-sos-copyrow"><button type="button" class="atf-sos-mini" id="atf-sos-copy-card">'
+    + '<span class="atf-sos-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgCopy || '📋') + '</span> '
+    + _esc(_t('widget.activeTrip.sos.copyCard', 'Copy safety card')) + '</button></div>';
+  var safetyBlock = safetyRows ? ('<div class="atf-sos-body atf-sos-safety">' + safetyRows + '</div>') : '';
   var showDialog = (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function')
     ? window.globalShowConfirmDialogV2 : null;
   if (!showDialog) {
@@ -3533,6 +3583,8 @@ var _runSosAction = function () {
           : '<span class="atf-sos-value">' + _esc(contact.phone || '—') + '</span>')
         + '</div>'
         + coordsHtml
+        + safetyBlock
+        + copyCardBtn
         + '</div>';
       showDialog({
         title: _t('widget.activeTrip.sos.title', '🚨 Emergency SOS'),
@@ -3543,6 +3595,7 @@ var _runSosAction = function () {
         onConfirm: _openEmergencySetup,
         onOpen: function (overlayEl) {
           _wireSosCoords(overlayEl);
+          _wireSosCopyCard(overlayEl, safety);
         }
       });
     } else {
@@ -3555,11 +3608,16 @@ var _runSosAction = function () {
             ? '<a class="atf-sos-call" href="' + _esc(telHref) + '" rel="noopener noreferrer">' + _esc(contact.phone || '—') + '</a>'
             : '<span class="atf-sos-value">' + _esc(contact.phone || '—') + '</span>')
           + '</div>'
+          + safetyBlock
+          + copyCardBtn
           + '</div>',
         confirmLabel: _t('widget.activeTrip.sos.edit', '✏️ Edit contact'),
         cancelLabel: _t('widget.activeTrip.sos.close', 'Close'),
         type: 'danger',
-        onConfirm: _openEmergencySetup
+        onConfirm: _openEmergencySetup,
+        onOpen: function (overlayEl) {
+          _wireSosCopyCard(overlayEl, safety);
+        }
       });
     }
   } else {
@@ -5780,9 +5838,7 @@ function mountActiveTripFull(slotEl, props) {
               '<button type="button" class="atf-sub-btn" id="atf-sos-btn">'
                 + '<span class="atf-sos-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgAlert || '🚨') + '</span> '
                 + _esc(_t('at.footer.sos', 'Emergency SOS')) + '</button>' +
-              '<button type="button" class="atf-sub-btn" data-at-help-sheet="1">'
-                + '<span aria-hidden="true">' + ((window.UL_ICONS || {}).svgBook || '📓') + '</span> '
-                + _esc(_t('widget.activeTrip.sos.safetyCard', 'Safety card')) + '</button>' +
+
             '</div>'
           : '';
         return '<div class="atf-footer">' + safety +
@@ -6807,7 +6863,11 @@ export { mountActiveTripFull, unmountActiveTripFull, ActiveTripPanel, TEMPLATE }
 function _atHelpCard() {
   var draft = {};
   try {
-    var raw = (typeof localStorage !== 'undefined') ? localStorage.getItem('td_shell_designer_draft') : null;
+    // The host's store, not a bare global: in a browser these are the same
+    // object, but only the window one exists in every mount (tests, embeds).
+    var store = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage
+      : ((typeof localStorage !== 'undefined') ? localStorage : null);
+    var raw = store ? store.getItem('td_shell_designer_draft') : null;
     draft = raw ? (JSON.parse(raw) || {}) : {};
   } catch (_) { draft = {}; }
   var contact = {};
@@ -6838,18 +6898,6 @@ function _atHelpCard() {
   });
 }
 
-if (typeof document !== 'undefined' && typeof document.addEventListener === 'function'
-    && !document.__atHelpSheetWired) {
-  document.__atHelpSheetWired = true;
-  document.addEventListener('click', function (ev) {
-    var target = ev && ev.target;
-    var btn = target && target.closest ? target.closest('[data-at-help-sheet]') : null;
-    if (!btn) return;
-    if (typeof ev.preventDefault === 'function') ev.preventDefault();
-    try {
-      openTrailHelpSheet(_atHelpCard(), {
-        t: function (key, fb) { return (typeof _t === 'function') ? _t(key, fb) : fb; }
-      });
-    } catch (_) { /* the sheet must never break the trip view */ }
-  });
-}
+// The separate safety-card trigger is gone (user request 2026-11): its content
+// lives in the SOS dialog above, so there is one safety surface and no second
+// entry point that could drift from it.
