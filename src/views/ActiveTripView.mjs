@@ -2016,11 +2016,6 @@ var AT_HERO_TEMPLATE = `
         <span class="predep-checks-chev" aria-hidden="true">▾</span>
       </button>
       <button type="button" class="btn-step-action amber deploy-btn pre-deploy" id="at-deploy-btn" aria-label="Continue trip setup" data-i18n-aria-label="at.cta.continueSetup">
-        <!-- atHydrateDeployBtn writes the phase icon into .deploy-icon. The
-             slot was missing from this template, so the hydration queried an
-             element that never existed and the CTA rendered label-only.
-             (No backticks in this comment: it lives in a template literal.) -->
-        <span class="deploy-icon" aria-hidden="true"></span>
         <span class="deploy-label" data-i18n="at.cta.startTrip">START TRIP (DEPART ON TRAIL)</span>
       </button>
       <!-- User request: the CONFIRM WEATHER BRIEFING CTA matches the hero
@@ -9997,15 +9992,11 @@ function atHydrateDeployBtn(canvas) {
     btn.classList.remove('pre-deploy', 'active', 'complete', 'review', 'ready', 'cyan', 'emerald', 'amber', 'purple');
   }
   var label = btn.querySelector('.deploy-label');
-  var icon = btn.querySelector('.deploy-icon');
   if (state === 'complete') {
     btn.classList.add('complete', 'emerald');
     if (label) label.textContent = atCompleteCtaMorphed
       ? _atT('at.cta.returnToDashboardUpper', 'RETURN TO DASHBOARD')
       : _atT('at.cta.expeditionCompleteUpper', 'EXPEDITION COMPLETED ✓');
-    if (icon) icon.innerHTML = atCompleteCtaMorphed
-      ? ((window.UL_ICONS || {}).svgCompass || '🏠')
-      : ((window.UL_ICONS || {}).svgCheck || '✅');
     btn.setAttribute('aria-label', atCompleteCtaMorphed
       ? _atT('at.cta.returnToDashboard', 'Return to Dashboard')
       : _atT('at.cta.expeditionComplete', 'Expedition complete — return to Dashboard'));
@@ -10020,17 +10011,11 @@ function atHydrateDeployBtn(canvas) {
   } else if (state === 'pre-deploy') {
     btn.classList.add('pre-deploy', 'ready', 'emerald');
     if (label) label.textContent = _atT('at.cta.startTrip', 'START TRIP (DEPART ON TRAIL)');
-    // Stroke SVG with the kit's currentColor tint, emoji only when the kit is
-    // absent — the same rule every other CTA icon follows. The start button was
-    // the one morph state that rendered label-only, so it read as the plainest
-    // control in a row of icon-bearing ones.
-    if (icon) icon.innerHTML = (window.UL_ICONS || {}).svgRocket || '🚀';
     btn.setAttribute('aria-label', _atT('at.cta.startTripAria', 'Start the trip'));
     btn.setAttribute('title', _atT('at.cta.startTripAria', 'Start the trip'));
   } else {
     btn.classList.add('active', 'emerald');
     if (label) label.textContent = _atT('at.cta.finishTripWrap', 'FINISH TRIP & VIEW WRAP');
-    if (icon) icon.innerHTML = (window.UL_ICONS || {}).svgFlag || '\uD83C\uDFC1';
     btn.setAttribute('aria-label', _atT('at.cta.finishTripWrapAria', 'Finish trip and view wrap'));
   }
   if (wxCta && typeof wxCta.querySelector === 'function') {
