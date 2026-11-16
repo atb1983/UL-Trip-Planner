@@ -10561,6 +10561,25 @@ tester.group('Group 24-G — gear step counts the canonical pack list + camp tic
   tester.assert(sandboxWindow.localStorage.getItem('td_camp_checklist') === null,
     'atClearActiveTripState clears the camp checklist ticks');
 
+  // On-trail EXECUTION records are trip state, not route state (user report
+  // 2026-11: a new trip opened with the previous trip's check-ins and breaks).
+  // Their routeKey is the literal 'default' whenever the trip has no saved
+  // route, so the bucket is shared unless the teardown drops it — every door
+  // iterates AT_ACTIVE_TRIP_KEYS, so the four stores must be named there.
+  var ON_TRAIL_KEYS = ['td_wp_checkins', 'td_trip_breaks', 'td_resupply_stops', 'td_camp_stops'];
+  for (var otki = 0; otki < ON_TRAIL_KEYS.length; otki++) {
+    tester.assert(Array.isArray(sandboxWindow.AT_ACTIVE_TRIP_KEYS)
+      && sandboxWindow.AT_ACTIVE_TRIP_KEYS.indexOf(ON_TRAIL_KEYS[otki]) !== -1,
+      ON_TRAIL_KEYS[otki] + ' is part of AT_ACTIVE_TRIP_KEYS');
+    sandboxWindow.localStorage.setItem(ON_TRAIL_KEYS[otki],
+      JSON.stringify([{ routeKey: 'default', wpId: 'wp-1', startedAt: 1, timestamp: 1 }]));
+  }
+  sandboxWindow.atClearActiveTripState();
+  for (var otkd = 0; otkd < ON_TRAIL_KEYS.length; otkd++) {
+    tester.assert(sandboxWindow.localStorage.getItem(ON_TRAIL_KEYS[otkd]) === null,
+      'atClearActiveTripState clears ' + ON_TRAIL_KEYS[otkd]);
+  }
+
   // TODAY'S CONSUMPTION is trip state too (user request: "today's consumption
   // should be reset if we create a new trip. it is trip related"): the Log tab's
   // day belongs to the trip that was being lived, so the canonical teardown

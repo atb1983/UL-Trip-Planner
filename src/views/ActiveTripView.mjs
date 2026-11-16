@@ -109,6 +109,18 @@ var AT_ACTIVE_TRIP_KEYS = [
                               // day-keyed, but every day in it belongs to the
                               // trip that was being lived, so a new trip starts
                               // with nothing logged.
+  // On-trail execution records are TRIP state, not route state. They are
+  // filtered by `routeKey`, and that key is the literal 'default' for every
+  // trip with no saved route (RouteUiHelpers.activeRouteKey), so two different
+  // trips shared one bucket: a brand-new trip opened with the previous trip's
+  // arrivals, running break, resupply tags and camp marks (user report
+  // 2026-11: "we are saving active trip elements and showing them in recently
+  // created new ones"). Naming them here makes every teardown door — finish,
+  // discard, dashboard reset — drop the bucket with the rest of the trip.
+  'td_wp_checkins',
+  'td_trip_breaks',
+  'td_resupply_stops',
+  'td_camp_stops',
 ];
 // Canonical overview-section collapse persistence (mirrors the dashboard's
 // td_dw_section_collapse). {focus, secondary} booleans; applied + wired by
