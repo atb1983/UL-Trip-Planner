@@ -9257,7 +9257,12 @@ function atHydrateStepperLegacy(canvas) {
   }
   var state = atDeriveTripState();
   var cs = tdTripConfirmState || atLoadConfirmState();
-  var wxConfirmed = cs && cs.weatherConfirmed;
+  // The weather chip reads the STEP's predicate, not the raw stamp: with zero
+  // hazards the step is satisfied without an acknowledgment, and the stepper
+  // must say "Verified" / open the gear step beside an already-green START
+  // TRIP rather than calling it Pending + Locked (audit 2026-11).
+  var wxSatisfied = atWeatherStepSatisfied(cs);
+  var wxConfirmed = wxSatisfied;
   var gearDone = cs && cs.packedComplete;
   // User request: when the Trip Journal plugin is disabled, the Journal
   // (trail) step is hidden from the roadmap entirely — the chip never
@@ -10234,7 +10239,10 @@ var AT_STEP_TO_TAB = { weather: 'briefing', gear: 'gear-checklist', start: 'acti
 // about weather advisories.
 function atDeployWarningReasons() {
   var cs = tdTripConfirmState || atLoadConfirmState();
-  var wxConfirmed = !!(cs && cs.weatherConfirmed);
+  // Both reasons below ask the ONE weather predicate (which is auto-satisfied
+  // with no hazards), and the count comes from the canonical counter — this
+  // surface used to re-derive the advisory list itself (audit 2026-11).
+  var wxSatisfied = atWeatherStepSatisfied(cs);
   var reasons = [];
   // Skipped when there are no hazards — no confirmation is owed.
   if (!atWeatherStepSatisfied(cs)) reasons.push('Weather forecast not confirmed');    // Gear is a tool, not a phase gate. Its readiness is surfaced by the
@@ -10248,14 +10256,10 @@ function atDeployWarningReasons() {
   }
   var totalWarn = 0;
   try {
-    var advisories = atDeriveAdvisories(atReadTripDraft());
-    if (advisories && advisories.length) {
-      for (var j = 0; j < advisories.length; j++) {
-        if (advisories[j].severity === 'high' || advisories[j].severity === 'med') totalWarn++;
-      }
-    }
-  } catch (_) {}
-  if (!wxConfirmed && totalWarn > 0) {
+    var _wc = atWeatherWarningCounts();
+    totalWarn = (_wc.high || 0) + (_wc.med || 0);
+  } catch (_) { totalWarn = 0; }
+  if (!wxSatisfied && totalWarn > 0) {
     reasons.push(totalWarn + ' weather warning' + (totalWarn > 1 ? 's' : '') + ' acknowledged');
   }
   return reasons;
@@ -10273,10 +10277,11 @@ function atFooterReviewPending(state, cs) {
   if (state !== 'pre-deploy') return false;
   if (atGearPackPending(cs)) return true;
   if (atMealPlanPending(cs)) return true;
-  var wxConfirmed = !!(cs && cs.weatherConfirmed);
   var redPending = atHazardsNeedAcknowledgement(cs);
-  // Optional MED-only advisories → the Review Warnings button.
-  if (!wxConfirmed && !redPending) {
+  // Optional MED-only advisories → the Review Warnings button. "Not satisfied
+  // and no serious hazard owed" IS the MED-only case — the same predicate pair
+  // the deploy CTA reads, not a second reading of the raw flag (audit 2026-11).
+  if (!atWeatherStepSatisfied(cs) && !redPending) {
     var counts = atWeatherWarningCounts();
     if (counts.high === 0 && counts.med > 0) return true;
   }
@@ -10305,13 +10310,13 @@ function atPredepCheckState(state, cs) {
   }
   var redPending = atHazardsNeedAcknowledgement(cs);
   var counts = atWeatherWarningCounts();
-  var wxConfirmed = !!(cs && cs.weatherConfirmed);
+  var wxSatisfied = atWeatherStepSatisfied(cs);
   // ONE row, two severities: a serious advisory that is not acknowledged is the
   // required check; a MED-only caution is the same subject as an optional one
   // (the row's amber "you can start anyway" case). The conditions row used to
   // exist only for the MED half — the HIGH half was the red CTA alone, which
   // left the phase's blocking sub-step out of the phase's own list.
-  var warn = !!redPending || (!wxConfirmed && counts.high === 0 && counts.med > 0);
+  var warn = !!redPending || (!wxSatisfied && counts.high === 0 && counts.med > 0);
   var meals = atFooterMealPlanPillShown(state, cs);
   var gear = atFooterGearPillShown(state, cs);
   return {
@@ -10950,7 +10955,7 @@ function atHydrateDeployBtn(canvas) {
     var hintRow = canvas.querySelector('#at-footer-hint');
     if (hintRow && hintRow.classList && typeof hintRow.classList.toggle === 'function') {
       var locBandEl = canvas.querySelector('#at-hero-current-loc');
-      var showWarnNow = state === 'pre-deploy' && !wxConfirmed && !redPending
+      var showWarnNow = state === 'pre-deploy' && !wxSatisfied && !redPending
         && warnCounts.high === 0 && warnCounts.med > 0;
       // The band's rule is its OWN and it is not the pill's: the band stands
       // down while ANY review is still owed, which is atFooterReviewPending —
@@ -16042,7 +16047,9 @@ function atHydrateHeroWeather(canvas, draft) {
     // sets weatherConfirmed), the hero warning display (icon + chips) is
     // removed — the advisories were acknowledged, the block goes quiet.
     var wxConfState = atLoadConfirmState();
-    if (wxConfState && wxConfState.weatherConfirmed) {
+    // Hide on the STEP's answer (auto-satisfied with zero hazards included),
+    // not the raw acknowledgement stamp (audit 2026-11).
+    if (atWeatherStepSatisfied(wxConfState)) {
       warnEl.innerHTML = '';
       if (warnEl.style) warnEl.style.display = 'none';
     } else {
@@ -19686,7 +19693,10 @@ function globalUpdateTripUI(canvas) {
   if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
   var cs = tdTripConfirmState;
   var state = cs.tripState || 'pre-deploy';
-  var wxConfirmed = cs.weatherConfirmed;
+  // The overview badge / acknowledge button state the STEP's answer: with zero
+  // hazards there is nothing to acknowledge, so "Unconfirmed" + an ack button
+  // beside a green START TRIP is the disagreement this audit removes.
+  var wxConfirmed = atWeatherStepSatisfied(cs);
   var gearDone = cs.packedComplete;
 
   // Hero tools stay live when Gear or Journal changes.
