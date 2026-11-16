@@ -8034,14 +8034,25 @@ function atBuildTripChecks(cs) {
       : (wxSatisfied && !wxAck ? 'Weather review not needed — conditions clear' : 'Weather reviewed')
   });
   var mealsN = Number(s.mealsConfirmedCount) || 0;
+  // PENDING states the count it is still waiting on, the same way the gear row
+  // does (user request 2026-11): the size of the plan that exists but has not
+  // been acknowledged — not "0 servings". Nothing planned keeps the plain
+  // label, because "0 servings planned" says nothing.
+  var mealsPlanned = 0;
+  try { mealsPlanned = Number(atMealPlanPickedCount()) || 0; } catch (_) { mealsPlanned = 0; }
   var mealsOn = false;
   try { mealsOn = atIsPluginEnabled('hydrationNutrition'); } catch (_) { mealsOn = false; }
   if (mealsOn || mealsN > 0) {
+    var mealsOwed = mealsN <= 0 && mealsPlanned > 0;
     checks.push({
       kind: 'meals', applicable: true, done: mealsN > 0, at: s.mealsConfirmedAt,
-      key: mealsN > 0 ? 'at.timeline.checkMeals' : 'at.timeline.checkMealsNoN',
-      fb: mealsN > 0 ? 'Meals confirmed · {n} servings' : 'Meals confirmed',
-      vars: { n: mealsN }
+      key: mealsN > 0
+        ? 'at.timeline.checkMeals'
+        : (mealsOwed ? 'at.timeline.checkMealsPlanned' : 'at.timeline.checkMealsNoN'),
+      fb: mealsN > 0
+        ? 'Meals confirmed · {n} servings'
+        : (mealsOwed ? 'Meals confirmed · {n} servings planned' : 'Meals confirmed'),
+      vars: { n: mealsN > 0 ? mealsN : mealsPlanned }
     });
   }
   var gearOn = false, hasPack = false;
@@ -18603,10 +18614,11 @@ function globalDeployMission(opts) {
     // only the legacy `globalShowDeleteConfirmModal` fallback is present the
     // extra button is simply not drawn, leaving the row to the other actions.
     extraLabel: _atT('at.dialog.gearPackConfirm.extra', 'Confirm Pack & Continue'),
-    // The extra button defaults to the destructive red ("Discard & import"),
-    // which would advertise the SAFE path as the dangerous one — so this one
-    // opts into the success palette.
-    extraTone: 'positive',
+    // Visual emphasis (user request): "Confirm Pack & Continue" is the primary,
+    // solid-green action, while "Start anyway" is the de-emphasized secondary
+    // choice.
+    confirmTone: 'secondary',
+    extraTone: 'positive-solid',
     // The row is the CHOICE and leaving is chrome (user request: "in this case
     // remove the Cancel"). Same shape the hazards review already uses: the ✕
     // (and Esc / the overlay) dismisses, the two named actions decide. A third
