@@ -5252,8 +5252,13 @@ async function runTests() {
       'prefill: mount reads the __tdInspirationDraft PAYLOAD (not a boolean)');
     t.assert(/window\.__tdInspirationDraft = false/.test(mjsSrc),
       'prefill: mount consumes + clears the flag');
-    t.assert(/if \(inspirationPending\) \{[\s\S]*?tdHydrateInspirationDraft\(canvasEl, inspirationPending\)/.test(mjsSrc),
-      'prefill: mount hands the seed itself to the hydrator');
+    // A NEW trip is prefilled with its START POINT only (user request): the
+    // mount routes the seed through tdStartPointOnlyPrefill before hydrating
+    // it, so a hand-off cannot carry the previous trip's destination/route.
+    t.assert(/if \(inspirationPending\) \{[\s\S]*?tdStartPointOnlyPrefill\(inspirationPending\)[\s\S]*?tdHydrateInspirationDraft\(canvasEl,/.test(mjsSrc),
+      'prefill: mount sanitizes the seed to the start point before hydrating it');
+    // The sanitizer's own behaviour is pinned in draft.marker.tests.js
+    // (whole-module evaluation); this group only locks the mount's call.
   });
 
   // Group 23b2 — Inspiration "Create plan" prefill (user request): the
@@ -5267,6 +5272,7 @@ async function runTests() {
     runDesigner(sb);
     const seed = {
       origin: 'Madrid', destination: 'Sierra Loop',
+      routeId: 'sr-sierra', waypoints: [{ name: 'Puerto' }],
       activity: 'Cycling', intensity: 'mod',
       estimatedDistance: 150, durationDays: 2, tripName: 'Sierra Loop',
     };
@@ -5281,8 +5287,13 @@ async function runTests() {
       'inspiration prefill: Cycling → canonical cycle id (got: ' + (st && st.activity) + ')');
     t.assert(st && st.intensity === 'high',
       'inspiration prefill: intensity derived from activity (got: ' + (st && st.intensity) + ')');
-    t.assert(st && st.destination === 'Sierra Loop',
-      'inspiration prefill: destination restored (got: ' + (st && st.destination) + ')');
+    // A NEW trip carries its START POINT only: the seed's destination is the
+    // planned trip's, not this one's (user request 2026-11), so the prefill
+    // must leave Where's end blank and let the user choose it.
+    t.assert(st && st.origin === 'Madrid',
+      'inspiration prefill: origin restored from the seed (got: ' + (st && st.origin) + ')');
+    t.assert(st && !st.destination,
+      'inspiration prefill: destination NOT restored (got: ' + (st && st.destination) + ')');
     t.assert(st && st.distance === 150,
       'inspiration prefill: distance restored (got: ' + (st && st.distance) + ')');
     t.assert(st && st.durationDays === 2,
