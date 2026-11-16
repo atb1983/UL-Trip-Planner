@@ -7837,9 +7837,9 @@ function atBuildTripTimelineRows(draft, cs, nowIn) {
     var days = Number(d.durationDays);
     if (isFinite(days) && days >= 1) add(startMs + days * 86400000, 'plannedReturn');
   }
-  add(s.weatherConfirmedAt, 'weather');
-  if (s.mealsConfirmedAt) add(s.mealsConfirmedAt, 'meals', { n: Number(s.mealsConfirmedCount) || 0 });
-  add(s.packedConfirmedAt, 'packed');
+  // The three pre-departure confirmations are NOT log rows: the briefing's
+  // checklist states them with done/pending and the time they were completed
+  // (atBuildTripChecks), so a stamp would print the same fact twice on one tab.
   add(s.startedAt, 'started');
   // Explicit overnight camps (docs/trip-itinerary-schedule-contract.md): a
   // night the plan says is spent on trail is a row with its own time. A trip
@@ -7897,6 +7897,140 @@ function atBuildTripTimelineRows(draft, cs, nowIn) {
   return out;
 }
 
+// ── The briefing checklist ─────────────────────────────────────────────────
+// The pre-departure checks are the confirm state's own flags — the same ones
+// the deploy gate reads — so the tab cannot disagree with the Start button
+// about what is still owed. `done` alone is enough to strike a row; a stamp is
+// only needed to say WHEN.
+function atBuildTripChecks(cs) {
+  var s = cs || {};
+  var mealsN = Number(s.mealsConfirmedCount) || 0;
+  return [
+    { kind: 'weather', done: !!s.weatherConfirmed, at: s.weatherConfirmedAt,
+      key: 'at.timeline.checkWeather', fb: 'Weather reviewed' },
+    { kind: 'meals', done: mealsN > 0, at: s.mealsConfirmedAt,
+      key: mealsN > 0 ? 'at.timeline.checkMeals' : 'at.timeline.checkMealsNoN',
+      fb: mealsN > 0 ? 'Meals confirmed · {n} servings' : 'Meals confirmed',
+      vars: { n: mealsN } },
+    { kind: 'packed', done: !!s.packedComplete, at: s.packedConfirmedAt,
+      key: 'at.timeline.checkPacked', fb: 'Gear pack confirmed' }
+  ];
+}
+
+// A pet on the trip changes packing, water and heat advice, so it is a
+// trigger the conditions door names. Crew partners are the one store that
+// holds them; the draft fallbacks cover a hand-built trip that has not written
+// the roster yet.
+function atHasCompanionPets(draft) {
+  try {
+    var raw = (typeof window !== 'undefined' && window.localStorage)
+      ? window.localStorage.getItem('crew_partners_list') : null;
+    var list = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(list) && list.length) {
+      for (var i = 0; i < list.length; i++) {
+        var m = list[i];
+        if (m && (m.type === 'pet' || m.petSize || m.pet_size)) return true;
+      }
+    }
+  } catch (_) { /* unreadable roster is not a pet */ }
+  var d = draft || {};
+  return !!(d.crewPets || d.hasPets);
+}
+
+// Everything the first line states and the dialog explains. One composer, so
+// the summary and its detail cannot drift.
+function atComposeTripConditions(draft, cs) {
+  var d = draft || {};
+  var checks = atBuildTripChecks(cs || {});
+  var done = 0;
+  for (var i = 0; i < checks.length; i++) if (checks[i].done) done++;
+  var days = Number(d.durationDays);
+  var startMs = Date.parse(d.startDate);
+  var isOvernight = (isFinite(days) && days > 1)
+    || !!(d.itinerarySchedule && Array.isArray(d.itinerarySchedule.overnightCamps)
+      && d.itinerarySchedule.overnightCamps.length);
+  var pitch = false;
+  try {
+    if (typeof window !== 'undefined' && typeof window.isPluginEnabled === 'function') {
+      pitch = !!window.isPluginEnabled('pitch');
+    }
+  } catch (_) { pitch = false; }
+  var offline = true;
+  try {
+    if (typeof window !== 'undefined' && typeof window.isOfflineSupportAllowed === 'function') {
+      offline = !!window.isOfflineSupportAllowed();
+    }
+  } catch (_) { offline = true; }
+  var pets = atHasCompanionPets(d);
+  var duration = (isFinite(days) && days > 1)
+    ? _atT('at.timeline.condDays', '{n} days', { n: Math.round(days) })
+    : _atT('at.timeline.condDayTrip', 'Day trip');
+  var offlineTxt = offline
+    ? _atT('at.timeline.condOffline', 'Offline ready')
+    : _atT('at.timeline.condOnline', 'Online only');
+  var checksTxt = _atT('at.timeline.condChecks', '{n} of {total} checks', { n: done, total: checks.length });
+  var triggers = [];
+  if (isOvernight) triggers.push(_atT('at.timeline.condOvernight', 'Overnight'));
+  if (pets) triggers.push(_atT('at.timeline.condPets', 'Pet companion'));
+  if (pitch) triggers.push(_atT('at.timeline.condPitch', 'Pitch guide on'));
+  var windowTxt = '';
+  if (isFinite(startMs) && startMs > 0) {
+    windowTxt = atTimelineWhen(startMs);
+    if (isFinite(days) && days >= 1) windowTxt += ' → ' + atTimelineWhen(startMs + days * 86400000);
+  }
+  var parts = [duration];
+  if (isOvernight) parts.push(_atT('at.timeline.condOvernight', 'Overnight'));
+  if (pets) parts.push(_atT('at.timeline.condPets', 'Pet companion'));
+  if (pitch) parts.push(_atT('at.timeline.condPitch', 'Pitch guide on'));
+  parts.push(offlineTxt);
+  parts.push(checksTxt);
+  return {
+    parts: parts,
+    rows: [
+      { label: _atT('at.timeline.condDurationLbl', 'Duration'), value: duration },
+      { label: _atT('at.timeline.condWindowLbl', 'Trip window'), value: windowTxt || '—' },
+      { label: _atT('at.timeline.condTriggersLbl', 'Triggers'), value: triggers.length ? triggers.join(' · ') : '—' },
+      { label: _atT('at.timeline.condOfflineLbl', 'Offline'), value: offlineTxt },
+      { label: _atT('at.timeline.condChecksLbl', 'Pre-departure checks'), value: checksTxt }
+    ]
+  };
+}
+
+function atTimelineConditionsHtml(draft, cs) {
+  var cond = atComposeTripConditions(draft, cs);
+  var icons = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+  return '<button type="button" class="at-tl-cond" data-at-tl-conditions="1" aria-haspopup="dialog"'
+    + ' aria-label="' + escapeHtml(_atT('at.timeline.condOpenAria', 'Trip conditions — open details')) + '">'
+    + '<span class="at-tl-cond-ico" aria-hidden="true">' + (icons.svgCloudSun || '') + '</span>'
+    + '<span class="at-tl-cond-txt"><b>' + escapeHtml(_atT('at.timeline.condRow', 'Trip conditions')) + '</b>'
+    + (cond.parts.length ? ' · ' + escapeHtml(cond.parts.join(' · ')) : '') + '</span>'
+    + '<span class="at-tl-cond-more" aria-hidden="true">›</span>'
+    + '</button>';
+}
+
+function atTimelineChecksHtml(cs) {
+  var checks = atBuildTripChecks(cs || {});
+  var done = 0;
+  var rows = '';
+  for (var i = 0; i < checks.length; i++) {
+    var c = checks[i];
+    if (c.done) done++;
+    var when = c.done
+      ? (atTimelineWhen(c.at) || _atT('at.timeline.checkDone', 'Done'))
+      : _atT('at.timeline.checkPending', 'Pending');
+    var label = _atT(c.key, c.fb, c.vars || {});
+    rows += '<div class="at-tl-row' + (c.done ? ' is-done' : '') + '" data-at-tl-kind="check-' + c.kind + '">'
+      + '<span class="at-tl-time">' + escapeHtml(when) + '</span>'
+      + '<span class="at-tl-dot" aria-hidden="true"></span>'
+      + '<span class="at-tl-text">' + escapeHtml(label)
+      + (c.done ? ' <span class="at-tl-check" aria-hidden="true">✓</span>' : '') + '</span>'
+      + '</div>';
+  }
+  return '<div class="at-tl-checks" role="group" aria-label="' + escapeHtml(_atT('at.timeline.condChecksLbl', 'Pre-departure checks')) + '">'
+    + '<div class="at-tl-checks-head">' + escapeHtml(_atT('at.timeline.checksHead', 'Pre-departure checks · {n} of {total} done', { n: done, total: checks.length })) + '</div>'
+    + rows + '</div>';
+}
+
 function atTimelineWhen(ms) {
   try {
     var dt = new Date(ms);
@@ -7914,9 +8048,7 @@ var AT_TIMELINE_COPY = {
   created: ['at.timeline.created', 'Trip created'],
   plannedStart: ['at.timeline.plannedStart', 'Planned start'],
   plannedReturn: ['at.timeline.plannedReturn', 'Planned return'],
-  weather: ['at.timeline.weather', 'Warnings acknowledged'],
-  meals: ['at.timeline.meals', 'Meals confirmed · {n} servings'],
-  packed: ['at.timeline.packed', 'Gear pack confirmed'],
+
   started: ['at.timeline.started', 'Trip started']
 };
 
@@ -7928,9 +8060,9 @@ function atRenderBriefingTimeline(panel, draftIn, csIn) {
       host = document.getElementById('at-briefing-timeline');
     }
     if (!host) return false;
-    var rows = atBuildTripTimelineRows(
-      draftIn || atReadRawTripDraft() || {},
-      csIn || atLoadConfirmState() || {});
+    var draftNow = draftIn || atReadRawTripDraft() || {};
+    var csNow = csIn || atLoadConfirmState() || {};
+    var rows = atBuildTripTimelineRows(draftNow, csNow);
     var html = '';
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
@@ -7965,10 +8097,80 @@ function atRenderBriefingTimeline(panel, draftIn, csIn) {
         '<span class="at-tl-text">' + escapeHtml(label) + '</span>' +
       '</div>';
     }
-    host.innerHTML = html
+    // The conditions door and the pre-departure checklist come FIRST (user
+    // request 2026-11): a reader opening the tab needs to know what trip this
+    // log belongs to, and which checks are still owed, before any timestamp.
+    var condHtml = atTimelineConditionsHtml(draftNow, csNow);
+    var checksHtml = atTimelineChecksHtml(csNow);
+    host.innerHTML = (condHtml + checksHtml + html)
       || ('<p class="at-tl-empty">' + escapeHtml(_atT('at.timeline.empty', 'Nothing logged yet — this fills as you plan, confirm and start.')) + '</p>');
     return true;
   } catch (_) { return false; }
+}
+
+// The conditions door's dialog: read-only, because every fact it states is
+// owned by the surface that produces it (schedule, crew roster, offline gate).
+// Reuses the finish-preview overlay styles, so the dialog a user sees here is
+// the one they already know; ESC, the backdrop and Close all dismiss it, and
+// focus returns to the row that opened it.
+function atShowTripConditionsDialog(draftIn, csIn) {
+  try {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return false;
+    var doc = document;
+    var cond = atComposeTripConditions(draftIn || atReadRawTripDraft() || {}, csIn || atLoadConfirmState() || {});
+    var overlay = doc.createElement('div');
+    var card = doc.createElement('div');
+    overlay.className = 'at-fp-overlay';
+    card.className = 'at-fp-card at-tl-cond-card';
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    card.setAttribute('aria-labelledby', 'at-tl-cond-title');
+    var body = '';
+    for (var i = 0; i < cond.rows.length; i++) {
+      body += '<div class="at-tl-cond-drow"><span class="at-tl-cond-dlbl">'
+        + escapeHtml(cond.rows[i].label) + '</span><span class="at-tl-cond-dval">'
+        + escapeHtml(cond.rows[i].value) + '</span></div>';
+    }
+    card.innerHTML = '<div class="at-fp-head"><div class="at-fp-head-t">'
+      + '<h3 id="at-tl-cond-title">' + escapeHtml(_atT('at.timeline.condTitle', 'Trip conditions')) + '</h3>'
+      + '</div></div><div class="at-fp-body"><div class="at-tl-cond-dlist">' + body + '</div></div>'
+      + '<div class="at-fp-foot"><button type="button" class="at-fp-btn at-fp-cancel" id="at-tl-cond-close">'
+      + escapeHtml(_atT('at.timeline.condClose', 'Close')) + '</button></div>';
+    overlay.appendChild(card);
+    var prevFocus = null;
+    try { prevFocus = doc.activeElement; } catch (_) { prevFocus = null; }
+    var close = function () {
+      try { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); } catch (_) {}
+      try { if (prevFocus && typeof prevFocus.focus === 'function') prevFocus.focus(); } catch (_) {}
+    };
+    overlay.addEventListener('click', function (ev) {
+      var t = ev && ev.target;
+      if (t === overlay || (t && t.closest && t.closest('#at-tl-cond-close'))) close();
+    });
+    overlay.addEventListener('keydown', function (ev) {
+      if (ev && ev.key === 'Escape') close();
+    });
+    doc.body.appendChild(overlay);
+    try {
+      var closeBtn = card.querySelector ? card.querySelector('#at-tl-cond-close') : null;
+      if (closeBtn && typeof closeBtn.focus === 'function') closeBtn.focus();
+    } catch (_) {}
+    return true;
+  } catch (_) { return false; }
+}
+
+// One delegated listener for the conditions door, for the same reason the tabs
+// are delegated: the panel is rebuilt on a step switch.
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function'
+    && !document.__atTimelineCondWired) {
+  document.__atTimelineCondWired = true;
+  document.addEventListener('click', function (ev) {
+    var t = ev && ev.target;
+    var btn = (t && t.closest) ? t.closest('[data-at-tl-conditions]') : null;
+    if (!btn) return;
+    if (typeof ev.preventDefault === 'function') ev.preventDefault();
+    atShowTripConditionsDialog();
+  });
 }
 
 // Briefing ⇄ Timeline. The panes are siblings in the panel, so the toggle is
@@ -16950,6 +17152,8 @@ if (typeof window !== 'undefined') {
   window.atRenderBriefingTimeline = atRenderBriefingTimeline;
   window.atSetBriefingTab = atSetBriefingTab;
   window.atBuildTripTimelineRows = atBuildTripTimelineRows;
+  window.atBuildTripChecks = atBuildTripChecks;
+  window.atComposeTripConditions = atComposeTripConditions;
 }
 
 function atRefreshTripMapPreview(canvas) {
