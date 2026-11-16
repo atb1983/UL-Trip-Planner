@@ -17223,6 +17223,9 @@ function atReviewHazards() {
     // from the RED departure path without silently inferring consent.
     cs.weatherConfirmed = true;
     cs.weatherAckSig = atWeatherAckSignature();
+    // Stamped for the trip timeline: the flag says WHAT was confirmed, the
+    // stamp says WHEN — a log cannot reconstruct the second from the first.
+    cs.weatherConfirmedAt = Date.now();
     tdTripConfirmState = cs;
     atSaveConfirmState();
     var canvas = document.getElementById('shell-canvas');
@@ -17654,6 +17657,7 @@ function globalConfirmWeather() {
     return;
   }
   tdTripConfirmState.weatherConfirmed = true;
+  tdTripConfirmState.weatherConfirmedAt = Date.now();
   // Stamp the window this press is about, so a later edit to the start time,
   // date or duration can tell that the acknowledgment no longer applies.
   tdTripConfirmState.weatherAckSig = atWeatherAckSignature();
@@ -17688,6 +17692,9 @@ function globalConfirmWeather() {
 function globalFinishPacking() {
   if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
   tdTripConfirmState.packedComplete = true;
+  // The timeline's "gear pack confirmed" row reads this stamp (the flag alone
+  // only says the pack is confirmed, not when).
+  tdTripConfirmState.packedConfirmedAt = Date.now();
   atSaveConfirmState();  // Packing is an independent tool action; it must not move the phase
   // roadmap. Clear only a stale tool-layout override.
   tdStepFocusOverride = null;
@@ -17722,6 +17729,7 @@ function globalFinishPacking() {
 function globalConfirmMeals() {
   if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
   tdTripConfirmState.mealsConfirmedCount = atMealPlanPickedCount();
+  tdTripConfirmState.mealsConfirmedAt = Date.now();
   atSaveConfirmState();
   // Repaint so the footer row, the checks chip and the panel strip all read the
   // new state from the one place that stores it. Not a phase change, so the
@@ -17806,6 +17814,9 @@ function globalDeployMission(opts) {
       _allGreenStart = !!(atWeatherStepSatisfied(_cs) && !atHazardsNeedAcknowledgement(_cs) && !atGearPackCautionText());
     } catch (_) { _allGreenStart = false; }
     tdTripConfirmState.tripState = 'active';
+    // Deployment is the trip's start event; the timeline states it with the
+    // time it happened rather than the planned start beside it.
+    tdTripConfirmState.startedAt = Date.now();
     atSaveConfirmState();
     // The trip's FIRST big moment. "All green" starts get a distinct success
     // sound; other starts keep the fanfare. Fired here (not at the button)
