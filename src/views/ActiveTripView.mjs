@@ -121,6 +121,13 @@ var AT_ACTIVE_TRIP_KEYS = [
   'td_trip_breaks',
   'td_resupply_stops',
   'td_camp_stops',
+  // The Pitch Guide's "already shown" marker is a fact about ONE trip's guide.
+  // The teardown removed it by hand, so the dashboard's discard dropped it but
+  // the designer's fresh-create path (which iterates this list) did not — the
+  // next trip's guide then opened pre-dismissed. Named here (the constant is
+  // declared further down, so the literal is correct at this point) so every
+  // door clears it.
+  'td_pitch_guide_shown',
 ];
 // Canonical overview-section collapse persistence (mirrors the dashboard's
 // td_dw_section_collapse). {focus, secondary} booleans; applied + wired by
@@ -19491,6 +19498,18 @@ function atClearActiveTripState(keepConfirmState) {
     for (var ki = 0; ki < keys.length; ki++) {
       try { window.localStorage.removeItem(keys[ki]); } catch (_) {}
     }
+    // The gear pack's OWN per-trip keys (ghost-packed rows, weight overrides,
+    // pack strategy, HTFP mode) are dropped through the owner's one-call seam,
+    // never by naming keys here — GearPackCore owns them and
+    // audit:gear-storage-ownership fails on new non-owner access. Best-effort:
+    // the bridge only exists once GearPackCore has published, and the designer
+    // path clears the pack itself before this ever runs.
+    try {
+      if (typeof window.gearPackChecklistProgress === 'function'
+          && typeof window.gearPackChecklistProgress.clearTripScoped === 'function') {
+        window.gearPackChecklistProgress.clearTripScoped();
+      }
+    } catch (_) {}
     // Per-trip Pitch Guide "shown" marker (td_pitch_guide_shown) is
     // consumed at archive time; teardown without archiving (discard /
     // pre-deploy cancel) clears it so it never leaks into the next trip.
