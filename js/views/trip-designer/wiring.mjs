@@ -379,19 +379,16 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
         }
         // …and the REST of the canonical trip-state set. This is the fresh-
         // CREATE path, so nothing in that list can belong to the trip written
-        // just below. Consumed from ActiveTripView's export — never mirrored —
-        // so a key added to the teardown set is cleared here too. The four
-        // route-scoped on-trail stores are the pre-boot fallback, where the AT
-        // module has not published its list yet: their routeKey is 'default'
-        // for every route-less trip, which is how the last trip's check-ins,
-        // breaks and marks reached a brand-new one (user report 2026-11).
+        // just below. Consumed from ActiveTripView's ONE published list —
+        // never mirrored — so a key added to the teardown is cleared here too
+        // (the on-trail stores' routeKey is 'default' for every route-less
+        // trip, which is how the last trip's check-ins, breaks and marks
+        // reached a brand-new one). No private fallback: with the list
+        // unpublished there is nothing to name, and the pack/consumption
+        // resets above already ran through their own owners.
         try {
-          var _tripScoped = (Array.isArray(window.AT_ACTIVE_TRIP_KEYS))
-            ? window.AT_ACTIVE_TRIP_KEYS
-            : ['td_wp_checkins', 'td_trip_breaks', 'td_resupply_stops',
-              'td_camp_stops', 'td_active_trip_confirm_state',
-              'td_active_trip_journal', 'td_active_trip_journal_notes',
-              'td_trail_launched'];
+          var _tripScoped = Array.isArray(window.AT_ACTIVE_TRIP_KEYS)
+            ? window.AT_ACTIVE_TRIP_KEYS : [];
           for (var _tsi = 0; _tsi < _tripScoped.length; _tsi++) {
             try { window.localStorage.removeItem(_tripScoped[_tsi]); } catch (_) {}
           }
