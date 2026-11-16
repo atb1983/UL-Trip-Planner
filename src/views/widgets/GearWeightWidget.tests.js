@@ -208,8 +208,8 @@ async function runTests() {
     t.assert(/GearLogicCore\.UL_BASE_TARGET_GRAMS/.test(mjsSrc), 'compares against UL_BASE_TARGET_GRAMS');
     t.assert(/targetKg = \(GearLogicCore\.UL_BASE_TARGET_GRAMS \/ 1000\)\.toFixed\(1\)/.test(mjsSrc),
       'the displayed target text is derived from the constant (one home for the number)');
-    t.assert(/gw-bpw-badge/.test(mjsSrc) && /cursor:help/.test(mjsSrc),
-      'the UL goal badge with a how-to-reach tooltip exists in the hero');
+    t.assert(!/gw-bpw-badge/.test(mjsSrc),
+      'no status pill — the target-delta note is the only statement of over/under');
     t.assert(/gw-wbars/.test(mjsSrc), 'renders the 3-segment weight bars stack');
     t.assert(/gw-progress-card/.test(mjsSrc), 'renders the pack progress card');
     t.assert(/data-gw-pack-all/.test(mjsSrc) && /data-gw-unpack-all/.test(mjsSrc),
@@ -249,8 +249,8 @@ async function runTests() {
       'detects a packed backpack and renders the hero pack meta strip');
     t.assert(/\.gw-bpw-pack-av/.test(mjsSrc) && /\.gw-bpw-pack-cap/.test(mjsSrc) && /\.gw-bpw-pack-wt/.test(mjsSrc),
       'hero pack avatar + capacity + weight styles exist');
-    t.assert(/\.gw-bpw-top \{/.test(mjsSrc) && /gw-bpw-badge/.test(mjsSrc),
-      'badge rides the label row (gw-bpw-top), not a floating sibling');
+    t.assert(/\.gw-bpw-label \{/.test(mjsSrc) && !/gw-bpw-top/.test(mjsSrc),
+      'the label stands alone on its row (its badge wrapper went with the badge)');
     t.assert(!/gw-bpw-pack-sep/.test(mjsSrc) && !/gw-bpw-pack-ul/.test(mjsSrc),
       'separator spans and the redundant UL chip class are gone (CSS gap + pack-wt)');
   });
@@ -501,18 +501,10 @@ async function runTests() {
     t.assert(html.indexOf('gw-bpw-num') !== -1, 'renders the big BPW number');
     t.assert(html.indexOf('SUB-4.5KG') === -1 && html.indexOf('gw-bpw-flag') === -1,
       'no duplicated ⚡ SUB-4.5KG flag / legacy badge');
-    t.assert(html.indexOf('gw-bpw-badge') !== -1 && html.indexOf('UL') !== -1,
-      'packed pack → the UL status badge renders on the label row');
-    t.assert(html.indexOf('gw-bpw-top') !== -1 && /gw-bpw-top[\s\S]*?gw-bpw-badge/.test(html),
-      'badge sits inside the label row (label · badge), not between avatar and number');
-    t.assert(/title="(Reach the 4\.5 kg ultralight target|You hit the 4\.5 kg ultralight target)/.test(html),
-      'UL badge carries the how-to-reach tooltip');
-    t.assert(html.indexOf('under 4.5kg UL Target') !== -1,
-      'hero note is the single under-target statement (with the delta)');
-    const badgeM = html.match(/gw-bpw-badge(?: over)?"[^>]*>([^<]*)</);
-    t.assert(!!badgeM && /UL|Over/.test(badgeM[1] || '')
-      && (badgeM[1] || '').indexOf('UL Target') === -1,
-      'badge copy is status only (no second "UL Target" beside the note)');
+    t.assert(html.indexOf('gw-bpw-badge') === -1 && html.indexOf('gw-bpw-top') === -1,
+      'no status pill and no pill wrapper — the note is the one state statement');
+    t.assert(html.indexOf('3300 g under the 4.5 kg target') !== -1,
+      'hero note states the delta and the target once (3300 g under the 4.5 kg target)');
     t.assert(html.indexOf('UL Dialed') === -1 && html.indexOf('High mobility secured') === -1,
       'the repeating dialed tip is gone (hero note already says it)');
     // 3 segment weight bars.
@@ -1307,28 +1299,25 @@ await tester.group('the NOT-IN-CLOSET warning has MOVED to the pack advisory (no
 
     // 1. First render is OVER the target — no celebration.
     sb.sandbox.window.mountGearWeightWidget(slot);
-    t.assert(slot._innerHTML.indexOf('over 4.5kg UL Target') !== -1,
+    t.assert(slot._innerHTML.indexOf('1500 g over the 4.5 kg target') !== -1,
       'over-target pack shows the over-delta note (single state statement)');
     t.assert(slot._innerHTML.indexOf('gw-bpw-hero celebrate') === -1,
       'no celebration while still over target');
-    t.assert(/gw-bpw-badge over/.test(slot._innerHTML)
-      && slot._innerHTML.indexOf('Reach the 4.5 kg ultralight target') !== -1
-      && slot._innerHTML.indexOf('&#9650; Over') !== -1,
-      'over-target pack shows the amber status pill (status copy + how-to tooltip)');
-    t.assert(slot._innerHTML.indexOf('Reach the 4.5 kg ultralight target') !== -1,
-      'over-target badge tooltip explains how to reach the UL target');
+    t.assert(slot._innerHTML.indexOf('gw-bpw-badge') === -1
+      && slot._innerHTML.indexOf('gw-note-over') !== -1
+      && slot._innerHTML.indexOf('>Over<') === -1,
+      'over target → the note alone states it, in the over treatment');
 
     // 2. User packs/lights down to under the target → celebrate class + toast.
     sb.sandbox.window.lastApiResult.totalList[0].weight = 3000;
     sb.sandbox.window.mountGearWeightWidget(slot);
     t.assert(slot._innerHTML.indexOf('gw-bpw-hero celebrate') !== -1,
       'crossing under 4.5 kg adds the celebrate class to the hero');
-    t.assert(slot._innerHTML.indexOf('under 4.5kg UL Target') !== -1,
+    t.assert(slot._innerHTML.indexOf('1500 g under the 4.5 kg target') !== -1,
       'under-target pack shows the under-delta note (single state statement)');
-    t.assert(/gw-bpw-badge[^>]*>/.test(slot._innerHTML)
-      && slot._innerHTML.indexOf('&#10003; UL') !== -1
-      && slot._innerHTML.indexOf('You hit the 4.5 kg ultralight target') !== -1,
-      'under-target badge flips to the emerald status pill with a keep-it tooltip');
+    t.assert(slot._innerHTML.indexOf('gw-bpw-badge') === -1
+      && slot._innerHTML.indexOf('gw-note-under') !== -1,
+      'under target → the note alone states it, in the under treatment');
     t.assert(toasts.length === 1 && toasts[0].title.indexOf('under 4.5 kg') !== -1,
       'crossing fires the Dialed toast exactly once');
 
@@ -1354,7 +1343,7 @@ await tester.group('the NOT-IN-CLOSET warning has MOVED to the pack advisory (no
 
     // 1. Heavy pack → over target.
     sb.sandbox.window.mountGearWeightWidget(slot);
-    t.assert(slot._innerHTML.indexOf('over 4.5kg UL Target') !== -1,
+    t.assert(slot._innerHTML.indexOf('1500 g over the 4.5 kg target') !== -1,
       'heavy pack shows the over-delta note (single state statement)');
 
     // 2. User clears the pack (checklist empty) → 0 g carries, which reads as

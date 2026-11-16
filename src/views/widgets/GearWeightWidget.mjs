@@ -275,10 +275,11 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     return '<span class="gw-bpw-pack-av" aria-hidden="true">' + _esc(_thumb(bp)) + '</span>';
   }
 
-  // Meta line: name · capacity · pack weight. Capacity and weight segments
-  // only render when the item actually carries them — never invent a litre
-  // or a gram for a name-only pack. Separators are CSS gap, not spans; the
-  // weight chip no longer prefixes "UL" (that restated the hero badge/goal).
+  // Meta line: name · capacity · pack weight, as plain text — no chips, no
+  // accent colours (the hero states the number this card is about; the pack
+  // line is context, so it stays quiet). Capacity and weight segments only
+  // render when the item actually carries them — never invent a litre or a
+  // gram for a name-only pack. Separators are CSS, not spans.
   function _bpMetaHtml(bp) {
     if (!bp) return '';
     var parts = [];
@@ -393,7 +394,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       m.bpwNum, m.carryWt, m.wornWt, m.consWt, m.basePct, m.wornPct, m.consPct,
       m.packedCount, m.totalCount, m.pctPacked,
       m.emptyPack ? 1 : 0, m.over ? 1 : 0, m.delta,
-      m.noteMode, m.noteInner, m.badgeMode, m.badgeText,
+      m.noteMode, m.noteInner,
       m.hasPack ? 1 : 0, m.packKey, m.progressStatusHtml,
       m.actionsDisabled ? 1 : 0, m.toPackN, m.toUnpackN,
       m.ctaCls, m.ctaIco, m.ctaLbl, m.celebrate ? 1 : 0
@@ -433,7 +434,6 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     var packAll = card.querySelector('[data-gw-pack-all]');
     var unpackAll = card.querySelector('[data-gw-unpack-all]');
     var summaryBtn = card.querySelector('[data-gw-summary]');
-    var badgeEl = card.querySelector('.gw-bpw-badge');
     var noteEl = card.querySelector('.gw-bpw-note');
     var avEl = card.querySelector('.gw-bpw-pack-av');
     var metaEl = card.querySelector('.gw-bpw-pack-meta');
@@ -443,7 +443,6 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     // not a patch. The packed backpack is checked by IDENTITY (name/capacity/
     // weight), because neither `_bpAvatarHtml` nor `_bpMetaHtml` is rewritten
     // here — a different pack is a different node set.
-    if (!!badgeEl !== (m.badgeMode !== 'none')) return false;
     if (!!noteEl !== (m.noteMode !== 'none')) return false;
     if (!!avEl !== m.hasPack || !!metaEl !== m.hasPack) return false;
     if (String(slotEl._gwPackKey == null ? '' : slotEl._gwPackKey) !== String(m.packKey == null ? '' : m.packKey)) return false;
@@ -505,13 +504,6 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     icoEl.innerHTML = m.ctaIco;
     lblEl.textContent = m.ctaLbl;
     if (noteEl) noteEl.innerHTML = m.noteInner;
-    if (badgeEl) {
-      badgeEl.className = 'gw-bpw-badge' + (m.badgeMode === 'over' ? ' over' : '');
-      badgeEl.setAttribute('role', 'img');
-      badgeEl.setAttribute('aria-label', m.badgeAria);
-      badgeEl.setAttribute('title', m.badgeTitle);
-      badgeEl.innerHTML = m.badgeText;
-    }
     if (hero.classList) {
       if (m.celebrate) hero.classList.add('celebrate');
       else hero.classList.remove('celebrate');
@@ -639,44 +631,22 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     // single statement of the 4.5 kg UL state. The empty state is carried by
     // the progress row + tip instead.
     //
-    // Status pill on the label row: STATUS copy only ("✓ UL" / "▲ Over");
-    // the exact delta lives in the note, the how-to in the tooltip. It no
-    // longer repeats "UL Target" beside the note, and the empty-pack note
-    // wrapper is dropped rather than shipping an empty div.
+    // ONE state statement: the delta and the target, said once. A status pill
+    // on the label row used to restate the same over/under state in the same
+    // viewport ("▲ Over" beside "435g over 4.5kg"), so the note carries it
+    // alone. Colour is a hint, never the message — "over"/"under" is spelled
+    // out. The empty-pack note wrapper is dropped rather than shipping an
+    // empty div.
+    //
     // Display form of THIS card's target (base pack weight) — derived from the
     // canonical constant instead of a second hardcoded "4.5" (audit O2).
     var targetKg = (GearLogicCore.UL_BASE_TARGET_GRAMS / 1000).toFixed(1);
     var noteHtml = '';
     if (!emptyPack) {
       noteHtml = over
-        ? '<span class="gw-note-over">&#9650; ' + Math.round(Math.abs(delta)) + 'g over ' + targetKg + 'kg UL Target</span>'
-        : '<span class="gw-note-under">&#10003; ' + Math.round(Math.abs(delta)) + 'g under ' + targetKg + 'kg UL Target</span>';
+        ? '<span class="gw-note-over">' + Math.round(Math.abs(delta)) + ' g over the ' + targetKg + ' kg target</span>'
+        : '<span class="gw-note-under">' + Math.round(Math.abs(delta)) + ' g under the ' + targetKg + ' kg target</span>';
     }
-
-    // The badge is assembled from NAMED parts rather than one literal string,
-    // because the patch path rewrites it on the live node: a single literal can
-    // only ever be replaced wholesale, which is how a patched card ends up with
-    // a nested <span> where the attribute-only update was intended.
-    var badgeMode = 'none';
-    var badgeAria = '';
-    var badgeTitle = '';
-    var badgeText = '';
-    if (!emptyPack) {
-      if (over) {
-        badgeMode = 'over';
-        badgeText = '&#9650; Over';
-        badgeAria = 'Over the ' + targetKg + ' kg ultralight target';
-        badgeTitle = 'Reach the ' + targetKg + ' kg ultralight target: swap heavy carry items for lighter alternatives and trim consumables like food and water.';
-      } else {
-        badgeMode = 'ul';
-        badgeText = '&#10003; UL';
-        badgeAria = 'At or under the ' + targetKg + ' kg ultralight target';
-        badgeTitle = 'You hit the ' + targetKg + ' kg ultralight target! Keep it by choosing the lightest version of each item and trimming consumables.';
-      }
-    }
-    var ulBadgeHtml = badgeMode === 'none'
-      ? ''
-      : '<span class="gw-bpw-badge' + (badgeMode === 'over' ? ' over' : '') + '" role="img" aria-label="' + badgeAria + '" title="' + badgeTitle + '">' + badgeText + '</span>';
 
     // Confirm CTA state
     var confirmState = _readConfirmState();
@@ -712,7 +682,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     // component: the pack advisory card owns that advice, computed through the
     // canonical GearLogicCore seam, so the number, the target and the wording
     // cannot drift between the two cards. This card keeps what only it can
-    // state: the BPW figure, the UL badge and the one target-delta note.
+    // state: the BPW figure, the pack it came from, and the one target-delta note.
 
     // Packed backpack on the hero (user request): avatar + capacity + the
     // pack's own UL-calculated weight, only while that pack is on the
@@ -737,10 +707,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       '<div class="' + heroCls + '">' +
         bpAvatarHtml +
         '<div class="gw-bpw-num-group">' +
-          '<div class="gw-bpw-top">' +
-            '<span class="gw-bpw-label">Base Pack Weight (BPW)</span>' +
-            ulBadgeHtml +
-          '</div>' +
+          '<span class="gw-bpw-label">Base Pack Weight (BPW)</span>' +
           '<div class="gw-bpw-value"><span class="gw-bpw-num">' + (carryWt / 1000).toFixed(2) + '</span><span class="gw-bpw-unit">kg</span></div>' +
           (noteHtml ? '<div class="gw-bpw-note">' + noteHtml + '</div>' : '') +
           bpMetaHtml +
@@ -798,7 +765,6 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       progressStatusHtml: progressStatusHtml,
       noteMode: noteHtml ? (over ? 'over' : 'under') : 'none',
       noteInner: noteHtml,
-      badgeMode: badgeMode, badgeAria: badgeAria, badgeTitle: badgeTitle, badgeText: badgeText,
       bpwNum: (carryWt / 1000).toFixed(2),
       hasPack: !!packedBp,
       packKey: packedBp
@@ -983,32 +949,30 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       '.gw-title { display:flex; align-items:center; gap:8px; font-family:var(--font-display,Sora,sans-serif); font-weight:850; font-size:11.5px; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-primary,#f8fafc); } ' +
       '.gw-emoji { font-size:15px; filter:drop-shadow(0 0 8px rgba(6,182,212,0.65)); } ' +
       // BPW hero display (mockup bpw-hero-display).
-      '.gw-bpw-hero { position:relative; display:flex; align-items:center; gap:14px; padding:14px 16px; margin-top:4px; background:linear-gradient(135deg,rgba(6,182,212,0.12),rgba(16,185,129,0.07)); border:1px solid rgba(6,182,212,0.25); border-radius:14px; transition:transform 0.2s ease,box-shadow 0.2s ease,border-color 0.2s ease; } ' +
-      '.gw-bpw-hero:hover { transform:translateY(-1px); border-color:rgba(6,182,212,0.5); box-shadow:0 0 22px rgba(6,182,212,0.22); } ' +
+      // Neutral surface, not a gradient: the hero is the card's quietest large
+      // block, so it uses the same raised sub-card treatment as the progress
+      // card instead of a cyan→green wash that competed with the bars below.
+      '.gw-bpw-hero { position:relative; display:flex; align-items:center; gap:14px; padding:14px 16px; margin-top:4px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.09); border-radius:14px; transition:border-color 0.2s ease; } ' +
+      '.gw-bpw-hero:hover { border-color:rgba(255,255,255,0.14); } ' +
       '.gw-bpw-hero.celebrate { animation:scaleCelebrate 0.6s ease-out; } ' +
       '.gw-bpw-num-group { display:flex; flex-direction:column; min-width:0; flex:1; } ' +
-      '.gw-bpw-top { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; } ' +
       '.gw-bpw-label { font-size:9px; font-weight:750; text-transform:uppercase; letter-spacing:0.6px; color:var(--text-secondary,#94a3b8); } ' +
       '.gw-bpw-value { display:flex; align-items:baseline; gap:4px; margin-top:2px; } ' +
       '.gw-bpw-num { font-family:var(--font-display,Sora,monospace); font-size:30px; font-weight:850; color:#fff; line-height:1.05; letter-spacing:-0.5px; } ' +
-      '.gw-bpw-unit { font-size:14px; font-weight:600; color:var(--accent,#06b6d4); } ' +
+      '.gw-bpw-unit { font-size:14px; font-weight:600; color:var(--text-secondary,#94a3b8); } ' +
       '.gw-bpw-note { margin-top:4px; font-size:10.5px; display:flex; align-items:center; gap:5px; } ' +
       '.gw-note-under { color:#34d399; font-weight:700; } ' +
       '.gw-note-over { color:#fbbf24; font-weight:700; } ' +
-      // Status pill rides the label row (gw-bpw-top), right-aligned — not
-      // floating between avatar and the number group.
-      '.gw-bpw-badge { flex-shrink:0; display:inline-flex; align-items:center; gap:3px; padding:2px 7px; border-radius:99px; font-size:9px; font-weight:850; text-transform:uppercase; letter-spacing:0.7px; cursor:help; line-height:1.3; } ' +
-      '.gw-bpw-badge.over { background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); color:#fbbf24; } ' +
-      '.gw-bpw-badge:not(.over) { background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.35); color:#34d399; } ' +
       // Packed backpack on the hero: avatar left; meta line under the delta
-      // states name + capacity + pack weight (CSS gap, no separator spans).
-      '.gw-bpw-pack-av { flex-shrink:0; width:40px; height:40px; border-radius:11px; display:flex; align-items:center; justify-content:center; font-size:22px; line-height:1; background:rgba(6,182,212,0.14); border:1px solid rgba(6,182,212,0.35); overflow:hidden; } ' +
+      // states name + capacity + pack weight. Both are neutral — the pack is
+      // context for the number, not a second accent surface.
+      '.gw-bpw-pack-av { flex-shrink:0; width:40px; height:40px; border-radius:11px; display:flex; align-items:center; justify-content:center; font-size:22px; line-height:1; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.12); overflow:hidden; } ' +
       '.gw-bpw-pack-av.has-img { padding:0; } ' +
       '.gw-bpw-pack-av img { width:100%; height:100%; object-fit:cover; display:block; } ' +
-      '.gw-bpw-pack-meta { margin-top:5px; display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:10px; font-weight:650; color:var(--text-secondary,#94a3b8); min-width:0; } ' +
-      '.gw-bpw-pack-name { color:var(--text-primary,#f8fafc); font-weight:750; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%; } ' +
-      '.gw-bpw-pack-cap, .gw-bpw-pack-wt { display:inline-flex; align-items:center; padding:1px 6px; border-radius:99px; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.28); color:#67e8f9; font-family:ui-monospace,monospace; font-size:9.5px; font-weight:750; letter-spacing:0.2px; } ' +
-      '.gw-bpw-pack-wt { background:rgba(16,185,129,0.12); border-color:rgba(16,185,129,0.28); color:#34d399; } ' +
+      '.gw-bpw-pack-meta { margin-top:4px; display:flex; flex-wrap:wrap; align-items:baseline; font-size:10px; font-weight:600; color:var(--text-secondary,#94a3b8); min-width:0; } ' +
+      '.gw-bpw-pack-name { color:var(--text-secondary,#94a3b8); font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%; } ' +
+      '.gw-bpw-pack-cap, .gw-bpw-pack-wt { font-family:ui-monospace,monospace; font-size:9.5px; font-weight:700; color:var(--text-tertiary,#94a3b8); } ' +
+      '.gw-bpw-pack-cap::before, .gw-bpw-pack-wt::before { content:"\\00B7"; margin:0 5px; } ' +
       // 3 segment weight breakdown bars (mockup weight-bars-stack).
       '.gw-wbars { display:flex; flex-direction:column; gap:11px; margin-top:12px; } ' +
       '.gw-wbar { display:flex; flex-direction:column; gap:4px; } ' +

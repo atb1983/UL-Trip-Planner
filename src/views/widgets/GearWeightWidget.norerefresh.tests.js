@@ -455,8 +455,9 @@ async function runTests() {
 
     const card1 = slot.querySelector('.gw-card');
     const writesAfterFirst = slot._writes;
-    t.assert(!!slot.querySelector('.gw-bpw-badge'), 'precondition: a packed pack carries the UL badge');
-    t.assert(!!slot.querySelector('.gw-bpw-note'), 'precondition: and the one target-delta note');
+    t.assert(!slot.querySelector('.gw-bpw-badge'),
+      'precondition: no status pill — the note is the one statement');
+    t.assert(!!slot.querySelector('.gw-bpw-note'), 'precondition: and it carries the target delta');
     t.assert(!!slot.querySelector('[data-gw-bpw-pack]'), 'precondition: and the packed-backpack meta strip');
 
     // Unpacking everything removes the badge, the note AND the pack meta — the
@@ -467,7 +468,8 @@ async function runTests() {
     t.assert(slot._writes === writesAfterFirst + 1,
       'the shape change IS a build (writes: ' + writesAfterFirst + ' → ' + slot._writes + ')');
     t.assert(slot.querySelector('.gw-card') !== card1, 'a genuinely new card is painted');
-    t.assert(!slot.querySelector('.gw-bpw-badge'), 'the UL badge is gone (it states a number nothing packed can have)');
+    t.assert(!slot.querySelector('.gw-bpw-badge'),
+      'no status pill appears for an empty pack (it was removed as a duplicate)');
     t.assert(!slot.querySelector('.gw-bpw-note'), 'the delta note is gone with it');
     t.assert(!slot.querySelector('[data-gw-bpw-pack]'), 'and so is the packed-backpack strip');
     t.assert(!!slot.querySelector('.gw-card'), 'the card itself is still there — an empty pack is a state, not a removal');
