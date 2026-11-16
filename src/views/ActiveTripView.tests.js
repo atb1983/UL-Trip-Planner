@@ -14369,6 +14369,18 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       'the pending gear row renders as a button door (got ' + pendingHost.innerHTML.slice(0, 260) + ')');
     tester.assert(pendingHost.innerHTML.indexOf('Open gear pack') !== -1,
       'and its accessible name states what the press does');
+    // The door is a real <button>, so its NATIVE chrome is stripped — but the
+    // row contract stays: the divider every sibling row draws, no native face,
+    // and a box-sizing that keeps the 44px target from overflowing the list
+    // (user report 2026-11: the gear row read as an unstyled button).
+    var doorCss = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+    var doorRule = (doorCss.match(/\.at-tl-row-action\s*\{[^}]*\}/) || [''])[0];
+    tester.assert(/border-bottom:\s*1px solid/.test(doorRule),
+      'the door row keeps the checklist divider');
+    tester.assert(/background:\s*transparent/.test(doorRule),
+      'and draws no native button face (the amber pending surface comes from the row rule)');
+    tester.assert(/box-sizing:\s*border-box/.test(doorRule),
+      'and sizes to the row, not past it');
     var openedPanels = [];
     var prevShowPanel = w.globalShowPanel;
     var prevSideRoute = w.atRoutePanelToSideInspector;
@@ -14528,6 +14540,27 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       tester.assert(gearHost.innerHTML.indexOf('Gear pack confirmed') !== -1,
         'the briefing checklist re-renders as confirmed, in place');
     }
+    // A CONFIRM WRITTEN BY THE PACK ITSELF (GearPackCore._persistConfirm
+    // merges its own document and announces on the same channel) does NOT touch
+    // this view's in-memory variable, and the host it lives in need not have a
+    // `.at-side-briefing` ancestor. Both were silent bail-outs: the row kept
+    // reading "Pending · 0 of 15 packed" over a pack the user had confirmed
+    // (user report 2026-11). The refresh must read the STORE and must render
+    // the host it was handed.
+    w.tdTripConfirmState = { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' };
+    var externallyConfirmed = JSON.parse(w.localStorage.getItem('td_active_trip_confirm_state') || '{}');
+    externallyConfirmed.packedComplete = true;
+    w.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(externallyConfirmed));
+    // `hostIn` is the live listener's own seam (it is handed the node the
+    // document resolves); the point here is that NO `.at-side-briefing`
+    // ancestor is required for the render to happen.
+    var externalHost = { innerHTML: '', closest: function () { return null; } };
+    w.__atRefreshTimelineChecks({ type: 'at:confirm-state-changed' }, externalHost);
+    tester.assert(externalHost.innerHTML.indexOf('Gear pack confirmed') !== -1,
+      'an externally written confirm refreshes a host with no side-panel ancestor (got ' +
+        String(externalHost.innerHTML).slice(0, 500) + ')');
+    tester.assert(externalHost.innerHTML.indexOf('at-tl-row-action') === -1,
+      'and the pending door is replaced by the done row, not left open');
   } finally {
     w.document = prevDoc;
     w.globalIsPluginEnabled = prevPluginGate;

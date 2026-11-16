@@ -8925,15 +8925,25 @@
   .at-tl-row-action {
     -webkit-appearance: none;
     appearance: none;
+    box-sizing: border-box;
     width: 100%;
     min-height: 44px;
     margin: 0;
+    /* The row IS a button, but it must still read as a ROW: the native face
+       and chrome go, while the checklist's divider stays (a bare `border: 0`
+       deleted the line every sibling row draws, so the door looked unstyled
+       and taller than the list it sits in — user report 2026-11). The amber
+       pending surface comes from the `.at-tl-checks` rule above, which is more
+       specific than this one. */
     border: 0;
+    border-bottom: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.12));
+    background: transparent;
     font: inherit;
     text-align: left;
     color: inherit;
     cursor: pointer;
   }
+  .at-tl-row-action:last-child { border-bottom: 0; }
   .at-tl-checks .at-tl-row-action:not(.is-done):not(.is-na):hover {
     background: rgba(245, 158, 11, 0.16);
   }
