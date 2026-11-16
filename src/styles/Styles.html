@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-11-14T05:29:18.512Z
+  Generated: 2026-11-16T05:35:29.360Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -4933,8 +4933,13 @@ button, input, select, textarea, label, form { margin: 0; }
 .widget-scaffold-bar.is-short {
     width: 62%;
 }
-/* One-shot fade when the widget's own content replaces the scaffold. */
-[data-widget].widget-ready > .widget {
+/* One-shot fade when the widget's own content replaces the scaffold.
+   The class rides the PAINTED ELEMENT, not the slot: a later re-render
+   replaces that element, and the replacement is never faded again. The old
+   slot-scoped rule (`[data-widget].widget-ready > .widget`) replayed the
+   fade on every render inside the ready window — on boot the dashboard
+   re-renders a card 2–3 times, which read as the widgets blinking. */
+.widget-first-paint {
     animation: widget-ready-fade 320ms ease-out both;
 }
 @keyframes widget-ready-fade {
@@ -4943,7 +4948,7 @@ button, input, select, textarea, label, form { margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
     .widget-scaffold-bar { animation: none; opacity: 0.4; }
-    [data-widget].widget-ready > .widget { animation: none; }
+    .widget-first-paint { animation: none; }
 }
 
 .widget[data-widget-state="mini"] {
@@ -10830,6 +10835,36 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
   font-size: 12.5px; font-weight: 700; color: var(--text-primary, #f8fafc);
   line-height: 1.35; overflow-wrap: anywhere;
 }
+.trip-detail-chip--crew .trip-detail-chip-v { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.trip-detail-chip .td-crew-stack {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 0;
+}
+.trip-detail-chip .td-crew-mini {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 800;
+  color: #fff;
+  background-color: var(--surface-1, #0f1624);
+  border: 2px solid var(--surface-1, #0f1624);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  margin-left: -5px;
+  flex-shrink: 0;
+}
+.trip-detail-chip .td-crew-mini:first-child { margin-left: 0; }
+.trip-detail-chip .td-crew-more {
+  background: color-mix(in srgb, var(--accent, #06b6d4) 22%, var(--surface-1, #0f1624));
+  border-color: color-mix(in srgb, var(--accent, #06b6d4) 45%, transparent);
+  color: var(--accent, #06b6d4);
+  font-size: 8px;
+}
+.trip-detail-crew-names { font-size: 12.5px; font-weight: 700; color: var(--text-primary, #f8fafc); }
 .trip-detail-row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; font-size: 12.5px; line-height: 1.45; }
 .trip-detail-row-l { color: var(--text-secondary, #94a3b8); font-weight: 600; flex-shrink: 0; }
 .trip-detail-row-v { color: var(--text-primary, #f8fafc); font-weight: 700; text-align: right; overflow-wrap: anywhere; }

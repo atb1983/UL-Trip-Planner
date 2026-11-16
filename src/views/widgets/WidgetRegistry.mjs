@@ -632,6 +632,30 @@
       if (scaffold && scaffold.parentNode && typeof scaffold.parentNode.removeChild === 'function') {
         scaffold.parentNode.removeChild(scaffold);
       }
+      // One-shot fade on the element that replaced the scaffold. The class
+      // rides the PAINTED CHILD, not the slot, so a widget that re-renders
+      // again (a booting dashboard paints each card 2–3 times as local state,
+      // then server state, arrives) cannot replay it: the re-render replaces
+      // this element, and its replacement never carries the class. The old
+      // slot-scoped animation did replay, once per render.
+      if (pending && !slot._tdReadyFaded) {
+        var painted = null;
+        try {
+          painted = (typeof slot.querySelector === 'function') ? slot.querySelector(':scope > .widget') : null;
+        } catch (_) { painted = null; }
+        if (!painted && slot.children && slot.children.length) painted = slot.children[0];
+        if (painted && painted.classList && typeof painted.classList.add === 'function') {
+          try {
+            painted.classList.add('widget-first-paint');
+            slot._tdReadyFaded = true;
+            if (typeof painted.addEventListener === 'function') {
+              painted.addEventListener('animationend', function () {
+                try { painted.classList.remove('widget-first-paint'); } catch (_) {}
+              });
+            }
+          } catch (_) { /* a partial DOM must not break a mount */ }
+        }
+      }
       // Hold the class for the one-shot animation, then drop it. Leaving it on
       // the slot made every later re-render of `.widget` start the fade again,
       // which is the flicker this replaces.
