@@ -2224,10 +2224,26 @@
               (globalThis.TripLifecycle || window.TripLifecycle).clear();
           // Phase 6a §10.5 — defensive write (see Storage.mjs).
           Storage?.mission?.clearLastApiResult?.();
-          localStorage.removeItem('mission_deployed_at');
-          localStorage.removeItem('journal_draft');
-          localStorage.removeItem('gear_checklist_state');
-          localStorage.removeItem('active_mission_photo_url');
+          // Delete the ACTIVE trip through the canonical teardown, not a
+          // hand-picked list — the confirm state, the on-trail stores, the
+          // review flags and the pitch marker were missing here, so a deleted
+          // trip could still be resumed from them. Exported list is the fallback
+          // for a page where ActiveTripView has not published; the four legacy
+          // removals are the last resort (never a copied list).
+          if (typeof window.atClearActiveTripState === 'function') {
+            try { window.atClearActiveTripState(false); } catch (_) {}
+          } else if (Array.isArray(window.AT_ACTIVE_TRIP_KEYS) && window.AT_ACTIVE_TRIP_KEYS.length) {
+            try {
+              for (var _jvKi = 0; _jvKi < window.AT_ACTIVE_TRIP_KEYS.length; _jvKi++) {
+                try { localStorage.removeItem(window.AT_ACTIVE_TRIP_KEYS[_jvKi]); } catch (_) {}
+              }
+            } catch (_) {}
+          } else {
+            localStorage.removeItem('mission_deployed_at');
+            localStorage.removeItem('journal_draft');
+            localStorage.removeItem('gear_checklist_state');
+            localStorage.removeItem('active_mission_photo_url');
+          }
           Object.keys(localStorage).forEach(key => {
             if (key.startsWith('journal-section-')) localStorage.removeItem(key);
           });

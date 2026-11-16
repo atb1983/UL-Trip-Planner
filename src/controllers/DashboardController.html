@@ -1015,10 +1015,27 @@ window.globalConfirmDeleteActiveTrip = function() {
 
   // Phase 6a §10.5 — defensive write (see Storage.mjs).
   Storage?.mission?.clearLastApiResult?.();
-  localStorage.removeItem('mission_deployed_at');
-  localStorage.removeItem('journal_draft');
-  localStorage.removeItem('gear_checklist_state');
-  localStorage.removeItem('active_mission_photo_url');
+  // The canonical teardown, NOT a hand-picked list: deleting a trip must drop
+  // the confirm state, the on-trail stores, the wrap-hub review flags and the
+  // pitch marker too — none of which this block named, so a deleted trip could
+  // still ghost-resume from them. ActiveTripView owns the list; the exported
+  // array is the fallback for a page where it has not published, and the four
+  // original removals are the last resort when neither exists (never a new
+  // copied list).
+  if (typeof window.atClearActiveTripState === 'function') {
+    try { window.atClearActiveTripState(false); } catch (_) {}
+  } else if (Array.isArray(window.AT_ACTIVE_TRIP_KEYS) && window.AT_ACTIVE_TRIP_KEYS.length) {
+    try {
+      for (var _delKi = 0; _delKi < window.AT_ACTIVE_TRIP_KEYS.length; _delKi++) {
+        try { localStorage.removeItem(window.AT_ACTIVE_TRIP_KEYS[_delKi]); } catch (_) {}
+      }
+    } catch (_) {}
+  } else {
+    localStorage.removeItem('mission_deployed_at');
+    localStorage.removeItem('journal_draft');
+    localStorage.removeItem('gear_checklist_state');
+    localStorage.removeItem('active_mission_photo_url');
+  }
 
   // Clear persistent journal section states
   Object.keys(localStorage).forEach(key => {
@@ -1089,9 +1106,23 @@ window.globalConfirmStartFreshTrip = function() {
   }
 
   window.missionReadyToastFired = false; // Reset introductory gear dialog flag
-  localStorage.removeItem('journal_draft');
-  localStorage.removeItem('gear_checklist_state'); // Fresh trip, fresh checklist
-  localStorage.removeItem('td_shell_designer_draft'); // Fresh trip, fresh designer draft
+  // Same rule as the delete door: a fresh trip clears the CANONICAL set (the
+  // confirm state, on-trail stores, review flags and pitch marker were not in
+  // this hand-picked list, so the new trip could open with the last one's
+  // "arrived" rows). Exported list → old removals, in that order, pre-boot.
+  if (typeof window.atClearActiveTripState === 'function') {
+    try { window.atClearActiveTripState(false); } catch (_) {}
+  } else if (Array.isArray(window.AT_ACTIVE_TRIP_KEYS) && window.AT_ACTIVE_TRIP_KEYS.length) {
+    try {
+      for (var _freshKi = 0; _freshKi < window.AT_ACTIVE_TRIP_KEYS.length; _freshKi++) {
+        try { localStorage.removeItem(window.AT_ACTIVE_TRIP_KEYS[_freshKi]); } catch (_) {}
+      }
+    } catch (_) {}
+  } else {
+    localStorage.removeItem('journal_draft');
+    localStorage.removeItem('gear_checklist_state'); // Fresh trip, fresh checklist
+    localStorage.removeItem('td_shell_designer_draft'); // Fresh trip, fresh designer draft
+  }
   // P1.6 SHELL DECOMMISSION: `show_dashboard_on_load` flag removed.
   localStorage.removeItem('nearby_inspiration_cache');
   localStorage.removeItem('active_mission_photo_url');
@@ -1242,14 +1273,17 @@ function process(forceRefresh = false, isSilent = false, targetTab = 'briefing',
       }
     }, 200);
 
-      // New calculations clear any existing deployment locks and completed state
+      // New calculations clear any existing deployment locks and completed state.
+      // The canonical teardown names the whole trip set; the explicit removals
+      // are its pre-boot fallback, not a second list.
       (globalThis.TripLifecycle || window.TripLifecycle).clear();
-      localStorage.removeItem('mission_deployed_at');
-      localStorage.removeItem('mission_completed_at');
-      localStorage.removeItem('journal_draft'); // New plan, new journal
-      localStorage.removeItem('td_active_trip_confirm_state');
       if (typeof window.atClearActiveTripState === 'function') {
         try { window.atClearActiveTripState(false); } catch (_) {}
+      } else {
+        localStorage.removeItem('mission_deployed_at');
+        localStorage.removeItem('mission_completed_at');
+        localStorage.removeItem('journal_draft'); // New plan, new journal
+        localStorage.removeItem('td_active_trip_confirm_state');
       }
       window.completedTabConfettiFired = false; // Reset confetti flag
       window.missionReadyToastFired = false; // Reset introductory gear dialog flag
