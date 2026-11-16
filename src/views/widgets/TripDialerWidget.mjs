@@ -189,43 +189,35 @@ var TP_CSS = ''
   + '.tp-compare-row.tp-compare-rec{color:var(--text-success,#34d399)}'
   + '.tp-sug-footer{display:flex;align-items:center;justify-content:flex-end;gap:6px;width:100%;padding-top:0}'
   + '.tp-sug-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto}'
-  // V2 action styling (trip_dialer_v2_mockup): primary actions use the
-  // gradient + glow treatment (btn-action-glow), secondary actions the
-  // bordered ghost (btn-action-ghost). The glow IS the hierarchy signal —
-  // the primary (rightmost) button always carries it; the order in the
-  // markup keeps ghost/secondary on the left, primary glow on the right.
-  + '.tp-btn-action{background:linear-gradient(135deg,var(--accent,#06b6d4),#3b82f6);color:#fff;border:none;font-family:var(--font-display,"Sora",sans-serif);font-size:11px;font-weight:800;padding:6px 13px;border-radius:99px;cursor:pointer;white-space:nowrap;transition:transform 0.15s ease,box-shadow 0.15s ease;margin:0;width:auto;box-shadow:0 4px 14px rgba(6,182,212,0.35)}'
-  + '.tp-btn-action:hover{transform:translateY(-1px);filter:brightness(1.1);box-shadow:0 6px 20px rgba(6,182,212,0.5)}'
-  + '.tp-btn-action.tp-btn-warn{background:linear-gradient(135deg,var(--warning,#f59e0b),#d97706);box-shadow:0 4px 14px rgba(245,158,11,0.35)}'
-  + '.tp-btn-action.tp-btn-warn:hover{box-shadow:0 6px 20px rgba(245,158,11,0.5)}'
-  + '.tp-btn-action.tp-btn-succ{background:linear-gradient(135deg,var(--success,#10b981),#059669);color:#fff;box-shadow:0 4px 14px rgba(16,185,129,0.35)}'
-  + '.tp-btn-action.tp-btn-succ:hover{box-shadow:0 6px 20px rgba(16,185,129,0.5)}'
-  // Secondary builders still emit tp-btn-sec; in V2 it aliases the ghost
-  // style (bordered, no glow) so every secondary action matches the mockup
-  // without touching each builder. New code may use .tp-btn-ghost directly.
+  // CTA hierarchy is FLAT (user request 2026-11: "simplify the CTAs and flat
+  // them a bit"): one solid fill + hairline border per intent, no gradients,
+  // glow, lift or pill radius. Accent / success / warning carry dark ink
+  // because white on #06b6d4, #f59e0b and #10b981 does not meet contrast.
+  + '.tp-btn-action{background:var(--accent,#06b6d4);color:#04222e;border:1px solid transparent;font-family:var(--font-display,"Sora",sans-serif);font-size:11px;font-weight:700;padding:6px 12px;border-radius:8px;cursor:pointer;white-space:nowrap;transition:background 0.15s ease,border-color 0.15s ease;margin:0;width:auto;box-shadow:none}'
+  + '.tp-btn-action:hover{filter:brightness(1.08)}'
+  + '.tp-btn-action.tp-btn-warn{background:var(--warning,#f59e0b);color:#2b1a02}'
+  + '.tp-btn-action.tp-btn-succ{background:var(--success,#10b981);color:#04231b}'
+  // Secondary builders still emit tp-btn-sec; it is the neutral outline so
+  // every secondary action matches without touching each builder. New code
+  // may use .tp-btn-ghost directly.
   + '.tp-btn-action.tp-btn-sec{background:rgba(255,255,255,0.06);border:1px solid var(--border-medium,rgba(255,255,255,0.14));color:var(--text-secondary,#cbd5e1);box-shadow:none}'
   + '.tp-btn-action.tp-btn-sec:hover{background:rgba(255,255,255,0.12);color:#fff}'
-  // Hazard-review tint: mirrors the hero confirm-weather CTA's warn-red
-  // gradient (#ef4444→#b91c1c) so the What's-next confirm action matches
-  // the main CTA exactly when serious hazards need review (user request).
-  + '.tp-btn-action.tp-btn-red{background:linear-gradient(135deg,#ef4444,#b91c1c);box-shadow:0 4px 14px rgba(239,68,68,0.4);color:#fff}'
-  + '.tp-btn-action.tp-btn-red:hover{box-shadow:0 6px 20px rgba(239,68,68,0.55)}'
+  // Hazard-review tint: the same solid critical fill the hero's confirm CTA
+  // uses when serious hazards need review (user request).
+  + '.tp-btn-action.tp-btn-red{background:var(--critical,#ef4444);color:#fff}'
   + '.tp-btn-action:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-  // V2 secondary/ghost action (btn-action-ghost): bordered translucent, no
-  // glow — sits LEFT of the primary glow action.
-  + '.tp-btn-ghost{background:rgba(255,255,255,0.06);border:1px solid var(--border-medium,rgba(255,255,255,0.14));color:var(--text-secondary,#cbd5e1);font-family:var(--font-display,"Sora",sans-serif);font-size:10.5px;font-weight:700;padding:6px 12px;border-radius:99px;cursor:pointer;transition:all 0.15s;margin:0;width:auto;white-space:nowrap}'
+  // Secondary/ghost action: bordered translucent, no glow — sits LEFT of the
+  // solid primary.
+  + '.tp-btn-ghost{background:rgba(255,255,255,0.04);border:1px solid var(--border-medium,rgba(255,255,255,0.14));color:var(--text-secondary,#cbd5e1);font-family:var(--font-display,"Sora",sans-serif);font-size:10.5px;font-weight:700;padding:6px 12px;border-radius:8px;cursor:pointer;transition:background 0.15s ease,color 0.15s ease;margin:0;width:auto;white-space:nowrap}'
   + '.tp-btn-ghost:hover{background:rgba(255,255,255,0.12);color:#fff}'
   + '.tp-btn-ghost:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-  // The suggestion card's two CTAs now carry the card's own tint (user request:
-  // "the ctas need some color"). A transparent bordered pill and a near-invisible
-  // ghost read as DISABLED beside a tinted card, and the tint is what names the
-  // action: Check In wears the sky accent its own card wears, Take a break the
-  // violet that says "pause, not progress". Scoped to `.tp-sug-actions` on
-  // purpose — the same two classes elsewhere keep the shell's neutral hierarchy.
-  + '.tp-sug-actions .tp-btn-action.tp-btn-sec{background:linear-gradient(135deg,var(--accent,#06b6d4),#3b82f6);color:#fff;border:1px solid rgba(125,211,252,0.55);box-shadow:0 4px 14px rgba(6,182,212,0.32)}'
-  + '.tp-sug-actions .tp-btn-action.tp-btn-sec:hover{filter:brightness(1.08);box-shadow:0 6px 20px rgba(6,182,212,0.48)}'
-  + '.tp-sug-actions .tp-btn-ghost{background:rgba(167,139,250,0.16);border:1px solid rgba(167,139,250,0.45);color:#e9e3ff}'
-  + '.tp-sug-actions .tp-btn-ghost:hover{background:rgba(167,139,250,0.26);color:#fff}'
+  // In a suggestion's action row the PRIMARY is the plain accent fill and the
+  // escape hatch is a quiet outline — not two competing gradients (the old
+  // pair painted the secondary blue and the ghost violet).
+  + '.tp-sug-actions .tp-btn-action.tp-btn-sec{background:var(--accent,#06b6d4);color:#04222e;border-color:transparent}'
+  + '.tp-sug-actions .tp-btn-action.tp-btn-sec:hover{filter:brightness(1.08)}'
+  + '.tp-sug-actions .tp-btn-ghost{background:transparent;border-color:var(--border-medium,rgba(255,255,255,0.16));color:var(--text-secondary,#cbd5e1)}'
+  + '.tp-sug-actions .tp-btn-ghost:hover{background:rgba(255,255,255,0.06);color:#fff}'
   // Neutralize the legacy unscoped _forms.css `button { width:100%; margin-top:10px; padding:20px }` / `button { margin-top:25px }` leaks (AGENTS.md §5.2): the ✕ was pushed downwards into the box. Same width:auto/margin:0/box-sizing pattern as .tp-btn-action and the other in-card buttons.
   + '.tp-btn-dismiss{background:transparent;border:none;color:var(--text-muted,#64748b);font-family:var(--font-display,"Sora",sans-serif);font-size:12px;cursor:pointer;padding:2px 4px;border-radius:4px;width:auto;margin:0;box-sizing:border-box;flex-shrink:0;line-height:1}'
 
@@ -477,11 +469,9 @@ var TP_CSS = ''
   // their primary action carry a soft pulsing amber glow so hazards surface
   // at a glance without reading the copy. Reduced motion keeps the static
   // ring; the animation is purely decorative.
-  + '.tp-sug-box.tp-sug-warn{box-shadow:0 0 0 1px rgba(245,158,11,0.16),0 0 16px rgba(245,158,11,0.10);animation:tpHazardShimmer 2.8s ease-in-out infinite}'
-  + '@keyframes tpHazardShimmer{0%,100%{box-shadow:0 0 0 1px rgba(245,158,11,0.16),0 0 10px rgba(245,158,11,0.08)}50%{box-shadow:0 0 0 1px rgba(245,158,11,0.40),0 0 22px rgba(245,158,11,0.22)}}'
-  + '.tp-sug-box.tp-sug-warn .tp-btn-action.tp-btn-warn{box-shadow:0 0 10px rgba(245,158,11,0.35)}'
-  + '.tp-sug-box.tp-sug-warn .tp-btn-action.tp-btn-warn:hover{box-shadow:0 0 16px rgba(245,158,11,0.55);filter:brightness(1.15)}'
-  + '@media (prefers-reduced-motion:reduce){.tp-btn-action,.tp-sug-box.tp-sug-warn,.tp-help-btn{transition:none!important;animation:none!important}}';
+  // No hazard glow/shimmer: the amber border + left rule already carry the
+  // severity, and a pulsing card is the opposite of the flat CTA treatment.
+  + '@media (prefers-reduced-motion:reduce){.tp-btn-action,.tp-btn-ghost,.tp-help-btn{transition:none!important}}';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 

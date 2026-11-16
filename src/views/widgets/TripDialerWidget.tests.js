@@ -3112,7 +3112,7 @@ async function runTests() {
       'Apply Recommended dismisses the weather suggestion');
   });
 
-  await tester.group('hazard shimmer: warn-severity suggestions carry the pulsing glow (no undo toast)', (t) => {
+  await tester.group('hazard suggestions keep their severity tint, without the pulsing glow (no undo toast)', (t) => {
     const i18n = minimalI18nDict();
     const lsMock = {
       _store: {
@@ -3140,13 +3140,13 @@ async function runTests() {
       'severe rain card leads with the Review Hazard action');
     t.assert(slot._innerHTML.indexOf('class="tp-btn-action tp-btn-red" id="tp-act-rain-review"') !== -1,
       'severe rain primary action is the critical red tint');
-    t.assert(slot._innerHTML.includes('tpHazardShimmer'),
-      'warn/red cards reference the hazard shimmer animation (shared keyframes)');
+    t.assert(!slot._innerHTML.includes('tpHazardShimmer'),
+      'no hazard shimmer keyframes: the flat tint carries the severity');
     t.assert(slot._innerHTML.indexOf('undo-toast') === -1 && slot._innerHTML.indexOf('tp-undo') === -1,
       'no undo toast is rendered (user request: elevation + shimmer, no undo)');
   });
 
-  await tester.group('V2 UI/UX: glow primary last + ghost secondaries + labelled telemetry cells', (t) => {
+  await tester.group('V2 UI/UX: flat primary last + ghost secondaries + labelled telemetry cells', (t) => {
     const i18n = minimalI18nDict();
     const lsMock = {
       _store: {
@@ -3174,36 +3174,39 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('Emergency SOS</span><strong class="tp-cell-val is-warn" data-bind="tp-sos">Not set<') !== -1,
       'Emergency SOS cell is amber when not configured (is-warn)');
 
-    // (b) Action bar hierarchy: the primary glow action is present, and the
+    // (b) Action bar hierarchy: the primary action is present, and the
     //     standalone Maybe Later ghost is gone (user request — the nav
-    //     ‹/› + ✕ dismiss cover "not now"; no leftover ghost before the glow).
+    //     ‹/› + ✕ dismiss cover "not now"; no leftover ghost before it).
     const shiftIdx = slot._innerHTML.indexOf('id="tp-act-shift"');
     t.assert(shiftIdx !== -1, 'primary Shift action renders');
     t.assert(slot._innerHTML.indexOf('id="tp-sug-later"') === -1,
       'no tp-sug-later ghost in the action bar');
     t.assert(slot._innerHTML.indexOf('class="tp-btn-action tp-btn-warn" id="tp-act-shift"') !== -1,
-      'primary action keeps the glow (warn) style');
+      'primary action keeps the solid warn fill');
 
-    // (c) Comparison: Keep Original ghost LEFT, Apply Recommended glow RIGHT.
+    // (c) Comparison: Keep Original ghost LEFT, Apply Recommended primary RIGHT.
     const shiftBtn = slot.querySelector('#tp-act-shift');
     (shiftBtn._handlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
     const keepIdx = slot._innerHTML.indexOf('id="tp-act-compare-keep"');
     const applyIdx = slot._innerHTML.indexOf('id="tp-act-compare-apply"');
     t.assert(keepIdx !== -1 && applyIdx !== -1 && keepIdx < applyIdx,
-      'Keep Original (ghost) renders before Apply Recommended (glow)');
+      'Keep Original (ghost) renders before Apply Recommended (primary)');
     t.assert(slot._innerHTML.indexOf('class="tp-btn-ghost" id="tp-act-compare-keep"') !== -1,
       'Keep Original uses the V2 ghost style');
     t.assert(slot._innerHTML.indexOf('class="tp-btn-action tp-btn-warn" id="tp-act-compare-apply"') !== -1,
-      'Apply Recommended keeps the glow (warn) style');
+      'Apply Recommended keeps the solid warn fill');
 
-    // (d) Glow box-shadows are wired per variant (button colors from the
-    //     mockup: cyan default, amber warn, green succ, red crit).
-    t.assert(/tp-btn-action\{[^}]*box-shadow:0 4px 14px rgba\(6,182,212,0\.35\)/.test(slot._innerHTML),
-      'primary action carries the cyan glow');
-    t.assert(/tp-btn-succ\{[^}]*box-shadow:0 4px 14px rgba\(16,185,129,0\.35\)/.test(slot._innerHTML),
-      'succ action carries the green glow');
-    t.assert(/tp-btn-red\{[^}]*box-shadow:0 4px 14px rgba\(239,68,68,0\.4\)/.test(slot._innerHTML),
-      'red/hazard action carries the critical glow');
+    // (d) The CTAs are FLAT (user request 2026-11): a solid fill per intent,
+    //     no gradient, no box-shadow glow, no lift.
+    t.assert(/tp-btn-action\{[^}]*background:var\(--accent,#06b6d4\)/.test(slot._innerHTML)
+      && /tp-btn-action\{[^}]*box-shadow:none/.test(slot._innerHTML),
+      'primary action is a flat solid accent fill with no glow');
+    t.assert(/tp-btn-action\.tp-btn-warn\{[^}]*background:var\(--warning,#f59e0b\)/.test(slot._innerHTML),
+      'warn action is a solid amber fill');
+    t.assert(/tp-btn-action\.tp-btn-red\{[^}]*background:var\(--critical,#ef4444\)/.test(slot._innerHTML),
+      'red/hazard action is a solid critical fill');
+    t.assert(slot._innerHTML.indexOf('linear-gradient(135deg,var(--accent') === -1,
+      'no CTA carries a gradient');
   });
 
   // ── V2 upgrade group (trip_dialer_v2_mockup): 5-pillar readiness dial,
