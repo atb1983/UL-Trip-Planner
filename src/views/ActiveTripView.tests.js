@@ -14178,6 +14178,8 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
 
   var DRAFT = { createdAt: '2026-11-15T09:00:00.000Z', startDate: '2026-11-16T08:00', durationDays: 2 };
   var CS = {
+    weatherConfirmed: true,
+    packedComplete: true,
     weatherConfirmedAt: Date.parse('2026-11-15T10:00:00.000Z'),
     mealsConfirmedCount: 3,
     mealsConfirmedAt: Date.parse('2026-11-15T10:30:00.000Z'),
@@ -14185,8 +14187,8 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     startedAt: Date.parse('2026-11-16T08:05:00.000Z')
   };
   var rows = w.atBuildTripTimelineRows(DRAFT, CS);
-  tester.assert(rows.length === 7,
-    'created + planned start/return + three confirmations + start (got ' + rows.length + ')');
+  tester.assert(rows.length === 4,
+    'created + planned start/return + start; the three confirmations live in the checklist (got ' + rows.length + ')');
   tester.assert(rows[0].kind === 'created' && rows[rows.length - 1].kind === 'plannedReturn',
     'rows come out in clock order (the planned return is the latest, being in the future)');
   tester.assert(rows.every(function (r, i) { return i === 0 || rows[i - 1].at <= r.at; }),
@@ -14216,6 +14218,25 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(host.innerHTML.indexOf('3 servings') !== -1,
     'the meal row carries the plan size it confirmed');
   tester.assert(/data-at-tl-kind="started"/.test(host.innerHTML), 'and the trip start is on the log');
+
+  // The conditions door is the FIRST line, and the checklist states each
+  // pre-departure check with its time, struck through once done.
+  tester.assert(host.innerHTML.indexOf('data-at-tl-conditions') !== -1,
+    'the timeline opens with the tappable trip-conditions line');
+  tester.assert(host.innerHTML.indexOf('Pre-departure checks · 3 of 3 done') !== -1,
+    'the checklist says how far it got');
+  tester.assert((host.innerHTML.match(/at-tl-row is-done/g) || []).length === 3,
+    'every completed check is struck through');
+  tester.assert(host.innerHTML.indexOf('Pending') === -1,
+    'a fully confirmed trip has nothing pending');
+  tester.assert(/data-at-tl-kind="check-weather"/.test(host.innerHTML)
+    && /data-at-tl-kind="check-packed"/.test(host.innerHTML),
+    'each check is its own row, keyed for the owning flag');
+  var cond = w.atComposeTripConditions(DRAFT, CS);
+  tester.assert(cond.parts.indexOf('Overnight') !== -1 && cond.parts.indexOf('Offline ready') !== -1,
+    'the conditions summary names the overnight trigger and offline readiness');
+  tester.assert(cond.rows.length === 5 && cond.rows[2].value === 'Overnight',
+    'the dialog details duration, window, triggers, offline and checks');
 
   var campHost = { innerHTML: '' };
   var campPanel = { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? campHost : null; } };
