@@ -280,6 +280,27 @@ async function run() {
     assert.equal(sb.__state.origin, 'Madrid', 'the boolean form still hydrates the stored draft');
   });
 
+  await check('the pre-boot fallback matches the canonical trip-state list', () => {
+    // The fallback exists for a discard before ActiveTripView publishes. It is a
+    // COPY, so it drifts silently: a key added to the canonical teardown would
+    // be cleared by a create/AT discard but survive a designer discard. Compare
+    // the two lists (constants in the canonical array resolved to their values).
+    const atSrc = fs.readFileSync(path.join(__dirname, '../../../src/views/ActiveTripView.mjs'), 'utf8');
+    const consts = {};
+    for (const m of atSrc.matchAll(/var (AT_[A-Z_]+)\s*=\s*'([^']+)'/g)) consts[m[1]] = m[2];
+    const block = atSrc.match(/var AT_ACTIVE_TRIP_KEYS\s*=\s*\[([\s\S]*?)\n\];/);
+    assert.ok(block, 'AT_ACTIVE_TRIP_KEYS block found');
+    const live = [];
+    for (const raw of block[1].replace(/\/\/[^\n]*/g, '').split(',')) {
+      const tok = raw.trim().replace(/^'|'$/g, '');
+      if (tok) live.push(consts[tok] || tok);
+    }
+    const fbBlock = draftSrc.match(/var TD_TRIP_SCOPED_FALLBACK\s*=\s*\[([\s\S]*?)\n\];/);
+    assert.ok(fbBlock, 'TD_TRIP_SCOPED_FALLBACK block found');
+    const fallback = [...fbBlock[1].matchAll(/'([^']+)'/g)].map(x => x[1]);
+    assert.deepEqual(fallback, live, 'the fallback is a verbatim copy of the canonical list');
+  });
+
   await check('discarding a scratch draft clears the trip-scoped state too', () => {
     // A CREATE clears the canonical set (wiring.mjs); a DISCARD must clear the
     // same set, or the abandoned attempt's pack ticks and on-trail records are

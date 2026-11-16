@@ -183,17 +183,42 @@ globalThis.tdReadCreatedDraft = function tdReadCreatedDraft() {
 // clears (wiring.mjs): the abandoned attempt's pack ticks, confirmations,
 // journal, pitch marker and route-scoped on-trail records must not be
 // inherited by the next trip (user request 2026-11: "take into account if the
-// trip is discarded too"). The list is CONSUMED from ActiveTripView's export —
-// never mirrored — and the named fallback covers a discard before that module
-// has published. The draft key itself is removed by each caller.
+// trip is discarded too"). The list is CONSUMED from ActiveTripView's export;
+// this fallback covers a discard before that module has published and is a
+// VERBATIM copy of AT_ACTIVE_TRIP_KEYS (same order, constants resolved), so a
+// key added there must be added here too.
 var TD_TRIP_SCOPED_FALLBACK = [
-  'td_wp_checkins', 'td_trip_breaks', 'td_resupply_stops', 'td_camp_stops',
-  'td_active_trip_confirm_state', 'td_active_trip_journal',
-  'td_active_trip_journal_notes', 'td_trail_launched',
-  'td_gear_checklist', 'td_gear_used_state', 'td_gear_worn_state',
-  'td_camp_checklist', 'td_hnp_consumption_state',
-  'td_active_trip_dead_weight_reviewed', 'td_active_trip_hnp_reviewed',
-  'td_active_trip_dead_weight_audit', 'td_trip_review_snapshot',
+  'td_shell_designer_draft',
+  'td_active_trip_confirm_state',
+  'td_active_trip_journal',
+  'is_mission_locked',
+  'is_mission_completed',
+  'mission_deployed_at',
+  'mission_completed_at',
+  'lastApiResult',
+  'journal_draft',
+  'journal_mode',
+  'last_active_tab',
+  'td_rail_active',
+  'gear_checklist_state',
+  'td_gear_checklist',
+  'td_gear_used_state',
+  'td_gear_worn_state',
+  'td_camp_checklist',
+  'td_active_trip_journal_notes',
+  'td_active_trip_dead_weight_audit',
+  'td_active_trip_dead_weight_reviewed',
+  'td_active_trip_hnp_reviewed',
+  'td_trip_review_snapshot',
+  'active_mission_photo_url',
+  'dest_location_coords',
+  'dest_location_name',
+  'td_trail_launched',
+  'td_hnp_consumption_state',
+  'td_wp_checkins',
+  'td_trip_breaks',
+  'td_resupply_stops',
+  'td_camp_stops',
   'td_pitch_guide_shown'
 ];
 function _tdClearTripScopedState() {
