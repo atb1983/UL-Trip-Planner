@@ -1535,6 +1535,51 @@ async function runTests() {
       'CREATE TRIP restores the forecasts rather than trusting whatever is still inside its TTL');
   });
 
+  // CREATE TRIP re-caches a STALE trip (user report 2026-11-17): the card said
+  // "Needs re-cache" while both rows still read Saved/Unavailable — the handler
+  // only checked the row states, so pressing CREATE TRIP re-cached nothing and
+  // the verdict stayed. It now asks the card's own `tdCreateNeedsCaching`,
+  // whose staleness read is the same one behind the verdict.
+  await tester.group('Create trip re-caches a stale trip', async (t) => {
+    const sb = buildSandbox();
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'Ciudad Real, ES';
+    st.activity = 'hike';
+    st.crew = 'solo';
+    st.startDate = FUTURE_START;
+    st.durationDays = 1;
+    st.forecastSource = 'live';
+    if (typeof sb.sandbox.tdRefreshCompletion === 'function') {
+      sb.sandbox.tdRefreshCompletion(sb.canvas, st);
+    }
+    const w = sb.sandbox.window;
+    const prev = {
+      needs: w.tdCreateNeedsCaching, cache: w.tdCacheEverything,
+      allowed: w.isOfflineSupportAllowed
+    };
+    let seen = null;
+    w.tdCreateNeedsCaching = function () { return true; };
+    w.isOfflineSupportAllowed = function () { return true; };
+    w.tdCacheEverything = function (canvasArg, opts) {
+      seen = opts || {};
+      return Promise.resolve({ stored: 1 });
+    };
+    try {
+      const btn = sb.canvas.querySelector('#td-btn-deploy-sticky');
+      (btn._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+      await new Promise(function (r) { setTimeout(r, 20); });
+    } finally {
+      if (typeof prev.needs === 'undefined') delete w.tdCreateNeedsCaching; else w.tdCreateNeedsCaching = prev.needs;
+      if (typeof prev.cache === 'undefined') delete w.tdCacheEverything; else w.tdCacheEverything = prev.cache;
+      if (typeof prev.allowed === 'undefined') delete w.isOfflineSupportAllowed; else w.isOfflineSupportAllowed = prev.allowed;
+    }
+    t.assert(seen && seen.forceRefresh === true && seen.manageButton === false,
+      'CREATE TRIP asks the card whether the cache is stale, then caches with a forced refresh (got '
+        + JSON.stringify(seen) + ')');
+  });
+
   // Group 3c — Post-create handoff: the toast must tell the user the trip
   // is opening (the deployed-mode ActiveTripView mounts on the mode flip),
   // resolved through the i18n dict so the copy is localizable (not hardcoded).
