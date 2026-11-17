@@ -14388,6 +14388,64 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   var campRows = w.atBuildTripTimelineRows(CAMP_DRAFT, CS).filter(function (r) { return r.kind === 'camp'; });
   tester.assert(campRows.length === 1,
     'one planned camp night → one camp row (got ' + campRows.length + ')');
+  // A camp stamped before the trip starts is not this trip's night.
+  var EARLY_CAMP = Object.assign({}, DRAFT, {
+    itinerarySchedule: { overnightCamps: [
+      { nightIndex: 0, name: 'Early', plannedArriveBy: '2026-11-16T06:00:00' }
+    ] }
+  });
+  tester.assert(!w.atBuildTripTimelineRows(EARLY_CAMP, CS).some(function (r) { return r.kind === 'camp'; }),
+    'a camp stamped before the planned start is not listed');
+  // Leave camp is dated against the camp ROW's clock (the weather timeline's
+  // recommended time), never an earlier plan departure that would put the end
+  // of the night above its start.
+  var prevCampAdv = w.TripTimeAdvisor;
+  w.TripTimeAdvisor = {
+    computeSunTimes: function () { return { sunrise: 8 * 60, sunset: 18 * 60 }; },
+    recommendedCamp: function () { return '07:00 PM'; },
+    parseTimeToMinutes: function (txt) {
+      var m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec(String(txt || '').trim());
+      if (!m) return null;
+      var h = Number(m[1]) % 12;
+      if (/PM/i.test(m[3] || '')) h += 12;
+      return h * 60 + Number(m[2]);
+    }
+  };
+  var CAMP_ORDER = Object.assign({}, DRAFT, {
+    itinerarySchedule: { overnightCamps: [
+      { nightIndex: 0, name: 'Refugio', plannedArriveBy: '2026-11-16T18:40:00', plannedDepartAt: '2026-11-16T18:45:00' }
+    ] }
+  });
+  tester.assert(!w.atBuildTripTimelineRows(CAMP_ORDER, CS).some(function (r) { return r.kind === 'campOut'; }),
+    'a leave-camp row is never placed before the camp row it ends');
+  w.TripTimeAdvisor = prevCampAdv;
+  // Sun rows are the TRIP's light: an evening plan does not list the morning's
+  // sunrise, while a sunrise inside the window is kept.
+  var EVE = Object.assign({}, DRAFT, {
+    startDate: '2026-11-16T19:19:00',
+    durationDays: 1 / 24,
+    destinationName: 'Pozuelo de Calatrava, ES'
+  });
+  var EVE_CS = { startedAt: undefined };
+  var prevTimelineWx = w.__tdLastWeatherData;
+  w.__tdLastWeatherData = { sunrise: '08:00', sunset: '18:00' };
+  tester.assert(!w.atBuildTripTimelineRows(EVE, EVE_CS, Date.parse('2026-11-16T19:10:00'))
+    .some(function (r) { return r.kind === 'sunrise'; }),
+    'a sunrise before the trip starts is not part of its log');
+  var DAY_SUN = Object.assign({}, DRAFT, { startDate: '2026-11-16T07:00', durationDays: 1 });
+  tester.assert(w.atBuildTripTimelineRows(DAY_SUN, { startedAt: undefined }, Date.parse('2026-11-16T06:00:00'))
+    .some(function (r) { return r.kind === 'sunrise'; }),
+    'and a sunrise inside the trip window is still stated');
+  // The printed summary reads the same label builder as the log: Dusk was the
+  // one kind the builder did not name, so the PDF/summary silently lost it.
+  var prevDuskSum = w.TripTimeAdvisor;
+  w.TripTimeAdvisor = { civilTwilightWindow: function () { return { duskMinutes: 17 * 60 + 45 }; } };
+  var duskSummary = w.atTimelineSummaryRows(EVE, EVE_CS, {});
+  tester.assert(duskSummary.some(function (r) { return r.label === 'Dusk'; }),
+    'the printed summary keeps the Dusk row (got '
+      + JSON.stringify(duskSummary.map(function (r) { return r.kind + ':' + r.label; })) + ')');
+  w.TripTimeAdvisor = prevDuskSum;
+  w.__tdLastWeatherData = prevTimelineWx;
 
   // A created trip whose draft carries no schedule still states where it goes,
   // the light it will not have, and the weather timeline's recommended times

@@ -8122,6 +8122,10 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
         }
       }
     } catch (_) { campRowAt = campAt; }
+    // A night cannot be spent before the trip exists: a schedule that stamps a
+    // camp ahead of the planned start is not this log's camp — the same rule
+    // the Best camp advice follows.
+    if (startMs > 0 && campRowAt < startMs) continue;
     add(campRowAt, 'camp', {
       n: isFinite(night) ? (night + 1) : '',
       name: campName,
@@ -8131,7 +8135,11 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
     // morning's recommended departure, instead of a return row at the window's
     // end). The time is the plan's own depart time — the suggested departure
     // the card already states — never a new "until" suffix on the camp row.
-    if (isFinite(campDepartAt) && campDepartAt > campAt) {
+    // Against the row's OWN clock: the camp row is dated at the weather
+    // timeline's recommended camp time, so a plan whose departure is earlier
+    // than that recommendation would put "Leave camp" above its camp. Only a
+    // departure that really follows the row closes the night.
+    if (isFinite(campDepartAt) && campDepartAt > campRowAt) {
       // On a round trip the night ends walking home, so the row names where
       // the day is heading (user report 2026-11-17).
       add(campDepartAt, 'campOut', { name: (d.roundTrip && originName) ? originName : '' });
@@ -8391,6 +8399,11 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
         var sdt = new Date(dayMs);
         sdt.setHours(Number(sm[1]), Number(sm[2]), 0, 0);
         var sat = sdt.getTime();
+        // Window-only, BOTH ends: the block states the trip's own light, so a
+        // sun event before the trip starts (an evening plan's 08:00 sunrise, or
+        // a quick trip that begins after sunset) is not its log. The end was
+        // already checked; the start was not (audit 2026-11-17).
+        if (startMs > 0 && sat < startMs) return;
         if (sunEnd > 0 && sat > sunEnd) return;
         add(sat, kind, {});
       };
@@ -9265,6 +9278,11 @@ function atTimelineRowLabel(row) {
     label = _atT('at.timeline.journal', 'Journal · {text}', { text: String((row.vars && row.vars.text) || '') });
   } else if (row.kind === 'hazard') {
     label = String((row.vars && row.vars.text) || '');
+  } else if (row.kind === 'dusk') {
+    // Dusk is a row the log renders; without its own branch the summary/PDF
+    // label fell through to a copy map that has no `dusk`, so the printed row
+    // was silently dropped (audit 2026-11-17).
+    label = _atT('at.timeline.dusk', 'Dusk');
   } else if (row.kind === 'sunrise' || row.kind === 'sunset') {
     label = row.kind === 'sunrise' ? _atT('at.timeline.sunrise', 'Sunrise')
       : _atT('at.timeline.sunset', 'Sunset');
