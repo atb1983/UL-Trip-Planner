@@ -14292,6 +14292,16 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(ct.indexOf('data-i18n="widget.activeTrip.tab.route"') !== -1,
     'the merged tab reuses the translated route label');
 
+  // The category menu is anchored under its trigger, so a SHORT log must not
+  // clip it: the scroll box releases overflow while the menu is open, and the
+  // menu paints above the rows/cards below (user report 2026-11-17: pills
+  // appeared behind other components when the timeline was short).
+  var timelineCss = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  tester.assert(/\.at-side-timeline:has\(\.at-tl-filters-pop:not\(\[hidden\]\)\) \{\s*overflow: visible;/.test(timelineCss),
+    'an open category menu escapes the log scroll box');
+  tester.assert(/\.at-tl-filters-pop \{[^}]*z-index: 60;[^}]*max-height: min\(60vh, 320px\);[^}]*overflow-y: auto;/.test(timelineCss),
+    'and stays above the cards below while fitting the viewport');
+
   var DRAFT = { createdAt: '2026-11-15T09:00:00.000Z', startDate: '2026-11-16T08:00', durationDays: 2 };
   var CS = {
     weatherConfirmed: true,
