@@ -210,3 +210,34 @@ test('a stale trip cannot be repainted "Ready offline" by the map probe', async 
   delete globalThis.tdTripCacheBbox;
   delete globalThis.window.mapLeaflet;
 });
+
+test('cache everything copies the anchor forecast to nearby trip places', async () => {
+  // User report 2026-11-17: CREATE TRIP downloaded the map but the destination
+  // chip still said "No forecast cached". The fetch loop stores one entry per
+  // target, and places within the 50 km reuse radius are deliberately deduped
+  // to that one fetch — so the deduped place's OWN key has to be written from
+  // the anchor, or every chip reads the miss that reuse was meant to prevent.
+  const { canvas } = installBrowser();
+  await import('./offline.mjs');
+  globalThis.tdResolveForecastLocation = () => ({ lat: 40.4, lon: -3.7, name: 'A' });
+  const trip = {
+    origin: 'A', destination: 'B', destinationLat: 40.5, destinationLon: -3.7,
+    startDate: '2026-11-20', durationDays: 1
+  };
+  globalThis.tdGetState = () => trip;
+  let aliased = 0;
+  globalThis.tdEnvAliasNearbyTripForecasts = () => { aliased += 1; return 1; };
+  globalThis.window.AppCache = { peek: () => null, put: () => {} };
+  globalThis.window.cachedRpc = () => Promise.resolve({ days: [] });
+  globalThis.tdTripCacheBbox = () => null;
+
+  await globalThis.tdCacheEverything(canvas, {
+    manageButton: false, silentToast: true, forceRefresh: true
+  });
+
+  assert.equal(aliased, 1,
+    'the cache pass runs the 50 km reuse copy after fetching the anchor');
+  delete globalThis.tdGetState;
+  delete globalThis.tdTripCacheBbox;
+  delete globalThis.tdEnvAliasNearbyTripForecasts;
+});

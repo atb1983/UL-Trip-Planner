@@ -464,6 +464,37 @@ function _tdEnvAliasForecastToNearbyTripPlaces(state, sourceKey) {
 }
 
 /**
+ * Give every trip place its OWN device copy when a nearby place's forecast
+ * already covers it (the 50 km reuse rule).
+ *
+ * The fetch paths store one entry per CLUSTER anchor, which is the right cost
+ * — but a chip/badge reads the place's own key, and a place that merely shares
+ * the anchor's weather must still be able to resolve an entry of its own or it
+ * reports "No forecast cached" over data the device holds. The per-place
+ * missing check already aliases lazily when it paints; this runs the same rule
+ * once after a cache pass so the copies exist for every surface, not only the
+ * one that happened to repaint. Reuse is anchored on trip order (the first
+ * place in a cluster wins), and a place with its own copy is left alone.
+ */
+globalThis.tdEnvAliasNearbyTripForecasts = function tdEnvAliasNearbyTripForecasts(state) {
+  if (!state || typeof tdEnvLocOptions !== 'function' || typeof tdEnvLocCacheParams !== 'function') return 0;
+  var opts = [];
+  try { opts = tdEnvLocOptions(state) || []; } catch (_) { return 0; }
+  var n = 0;
+  for (var i = 0; i < opts.length; i++) {
+    var key = opts[i] && opts[i].key;
+    if (!key) continue;
+    var params = null;
+    try { params = tdEnvLocCacheParams(state, key); } catch (_) { params = null; }
+    if (!params) continue;
+    var src = _tdEnvForecastSharedFrom(state, key, params);
+    if (!src) continue;
+    try { if (_tdEnvAliasNearbyForecast(state, key, params, src)) n++; } catch (_) { /* best-effort */ }
+  }
+  return n;
+};
+
+/**
  * Is THIS trip location missing a device-cached forecast?
  *
  * Badge gate for the Conditions bar (user request: no cache + not stale →

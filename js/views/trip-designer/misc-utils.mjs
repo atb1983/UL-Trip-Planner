@@ -688,11 +688,20 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
   // One settle path for every outcome, so the loading state can never outlive
   // the fetch that set it: a FAILED fetch used to skip the repaint entirely,
   // which would have left a newly added loading state on screen for good.
+  // Every settle also ANNOUNCES itself: this fetch can only resolve the one
+  // card it finds by id (#td-canvas-env), while the same template is mounted
+  // under surface-unique ids — the Briefing mounts #td-briefing-env. A settle
+  // that was not announced left that instance on the "Fetching conditions…"
+  // frame painted when the fetch started, permanently on the failure paths
+  // (they emitted nothing) — user report 2026-11-17. The success and failure
+  // paths now both announce, so every mounted Conditions surface repaints
+  // through its own listener and the strip reports the real outcome.
   var settleForecast = function () {
     window.__tdForecastFetched = true;
     try {
       if (typeof tdRefreshEnvironmentPreview === 'function') tdRefreshEnvironmentPreview(null, state, envCard);
     } catch (_) { /* best-effort repaint */ }
+    emitWeatherUpdated();
   };
   // Record a fetch that did NOT produce a forecast for the selected place.
   // `reason` is for diagnostics/console forensics, never for copy: the card
@@ -894,7 +903,8 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
             tdRefreshEnvironmentPreview(null, state, envCard);
             // Keep the 🛡️ Recommended departure in step with the fresh forecast.
             if (typeof tdRefreshRecommendedWithWeather === 'function') tdRefreshRecommendedWithWeather(state);
-            if (typeof emitWeatherUpdated === 'function') emitWeatherUpdated();
+            // The settle below announces the outcome once; emitting here too
+            // would repaint every Conditions surface twice per success.
           }
           settleForecast();
         })
