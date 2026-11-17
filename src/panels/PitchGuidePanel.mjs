@@ -451,6 +451,51 @@ function _pgActiveLocation(draft, listHint) {
   return list[0] || { label: '', query: 'Current Location' };
 }
 
+// The location picker: the place the guide (and its forecast) describes. Only
+// drawn when the trip names more than one place; the active one is selected.
+function _pgLocationPickerHtml(locChoices) {
+  var list = Array.isArray(locChoices) ? locChoices : [];
+  if (list.length < 2) return '';
+  var activeLoc = _pgActiveLocation(null, list);
+  var opts = '';
+  for (var i = 0; i < list.length; i++) {
+    opts += '<option value="' + _pgEsc(list[i].label) + '"' +
+      (list[i].label === activeLoc.label ? ' selected' : '') + '>' +
+      _pgEsc(list[i].label) + '</option>';
+  }
+  return '<div class="pg-picker">' +
+    '<span class="pg-picker-label">' + _pgIconSpan('svgPin', '') + ' ' + _pgT('widget.pitch.location', 'Location') + '</span>' +
+    '<select id="pgLocationSelect" aria-label="' + _pgT('widget.pitch.locationAria', 'Trip location the guide describes') + '">' +
+      opts +
+    '</select>' +
+  '</div>';
+}
+
+// The no-forecast state. The location picker STAYS when the trip names more
+// than one place: without it a location that cannot be forecast left the
+// panel with no way back to one that can.
+function _pgEmptyStateHtml(locChoices) {
+  return '<div class="pg-panel-wrap pg-no-data" role="status" aria-live="polite">' +
+    _pgLocationPickerHtml(locChoices) +
+    '<div class="pg-empty-title">' + _pgEsc(_pgT('widget.pitch.noData.title', 'Live pitch conditions unavailable')) + '</div>' +
+    '<div class="pg-empty-body">' + _pgEsc(_pgT('widget.pitch.noData.body', 'Connect live weather data to evaluate wind, rain, and temperature at camp.')) + '</div>' +
+  '</div>';
+}
+
+// One owner for the picker's change wiring (the full guide and its empty state
+// both draw the control).
+function _pgBindLocationSelect(slotEl, props, locChoices) {
+  var sel = slotEl.querySelector('#pgLocationSelect');
+  if (!sel || typeof sel.addEventListener !== 'function') return;
+  sel.addEventListener('change', function (e) {
+    var val = (e && e.target) ? e.target.value : '';
+    var chosen = (locChoices || []).filter(function (l) { return l.label === val; })[0];
+    _activeLocationId = chosen ? chosen.label : '';
+    _pgWritePrefs();
+    pitchGuidePanelMount(slotEl, props);
+  });
+}
+
 // ── Weather severity grading (canonical WeatherGrades palette) ─────
 // This module is include-pipeline (no ESM imports), so it reads the shared
 // window.WeatherGrades bridge with an inline mirror of its thresholds as the
@@ -1293,6 +1338,12 @@ var _showSimulator = true; // blueprint body expanded (persisted)
 // set by mount so a drag never re-queries the weather service per input event.
 // `_pgBuildHtml()` (and `getContent()` without a mount) still reads fresh.
 var _pgMountDays = null;
+// The trip those rows belong to: a location fallback must never show a
+// DIFFERENT trip's camps.
+var _pgMountTrip = '';
+// Inline notice shown when a picked location has no forecast yet (the guide
+// keeps the last good one instead of blanking).
+var _pgLocationNotice = '';
 function _pgLiveDays() {
   return (_pgMountDays && _pgMountDays.length) ? _pgMountDays : _pgGetItineraryDays();
 }
@@ -2447,22 +2498,7 @@ function _pgBuildHtml(dayRows) {
   // (start point + placed stops). The chosen location is the one the forecast
   // is fetched for, so the guide describes the place the user picked.
   var locChoices = days._locations || _pgTripLocations();
-  var activeLoc = _pgActiveLocation(null, locChoices);
-  var locationPicker = '';
-  if (locChoices.length > 1) {
-    var locOpts = '';
-    for (var li = 0; li < locChoices.length; li++) {
-      locOpts += '<option value="' + _pgEsc(locChoices[li].label) + '"' +
-        (locChoices[li].label === activeLoc.label ? ' selected' : '') + '>' +
-        _pgEsc(locChoices[li].label) + '</option>';
-    }
-    locationPicker = '<div class="pg-picker">' +
-      '<span class="pg-picker-label"><span aria-hidden="true">📍</span> ' + _pgT('widget.pitch.location', 'Location') + '</span>' +
-      '<select id="pgLocationSelect" aria-label="' + _pgT('widget.pitch.locationAria', 'Trip location the guide describes') + '">' +
-        locOpts +
-      '</select>' +
-    '</div>';
-  }
+  var locationPicker = _pgLocationPickerHtml(locChoices);
 
   // Shelter picker — the user's OWN closet shelters first (badged), then the
   // four generic models. The selection is a SHELTER_KITS model id or
@@ -2576,6 +2612,7 @@ function _pgBuildHtml(dayRows) {
 
   return '' +
     '<div class="pg-panel-wrap">' +
+      _pgLocationNotice +
       ribbonHead +
       '<div class="pg-timeline-ribbon">' + timelineHtml + '</div>' +
 
@@ -2938,16 +2975,51 @@ function pitchGuidePanelMount(slotEl, props) {
     }
   } catch (_) { /* best-effort */ }
 
+  // ── Location switch must not blank the guide ───────────────────────────────
+  // A picked location the weather bridge has no forecast for made
+  // `_pgGetItineraryDays()` return no live days, and this mount replaced the
+  // WHOLE panel with the empty state — which also removed the picker, so there
+  // was no way back to a place that does have a forecast (user report).
+  // Instead: keep the last good forecast for the SAME trip, put the selection
+  // back on the location that forecast belongs to, and say what happened.
+  var tripDraft = _pgReadDraft();
+  var tripKey = _pgTripKey(tripDraft);
+  var sameTrip = !!tripKey && tripKey === _pgPrefsTripKey;
+  // The persisted LOCATION is applied BEFORE the forecast is read, or a
+  // reloaded panel fetches the origin's weather while its picker (and its
+  // prefs) claim a different place. The rest of the restore block still runs
+  // after the rows exist, because it seeds from `days[0]`.
+  if (sameTrip && _pgRestored.location) _activeLocationId = _pgRestored.location;
+  var prevDays = _pgMountDays;
+  var prevTrip = _pgMountTrip;
+  var prevLocLabel = (prevDays && prevDays._location) || '';
   var days = _pgGetItineraryDays();
+  var attemptedLoc = _pgActiveLocation(tripDraft).label;
   if (!days.hasLive || !days.length) {
-    _pgMountDays = null;
-    slotEl.innerHTML = '<div class="pg-panel-wrap pg-no-data" role="status" aria-live="polite">' +
-      '<div class="pg-empty-title">' + _pgEsc(_pgT('widget.pitch.noData.title', 'Live pitch conditions unavailable')) + '</div>' +
-      '<div class="pg-empty-body">' + _pgEsc(_pgT('widget.pitch.noData.body', 'Connect live weather data to evaluate wind, rain, and temperature at camp.')) + '</div>' +
-    '</div>';
-    return;
+    if (prevDays && prevDays.hasLive && prevDays.length && prevTrip && prevTrip === tripKey) {
+      days = prevDays;
+      // The rendered rows' own location, NOT the value the handler just set:
+      // reverting to `_activeLocationId` would keep the unusable pick.
+      _activeLocationId = prevLocLabel;
+      var shownLoc = prevLocLabel || _pgActiveLocation(tripDraft).label;
+      _pgLocationNotice = '<div class="pg-location-notice" role="status">' + _pgIconSpan('svgAlert', '') + ' ' +
+        _pgEsc(_pgT('widget.pitch.locationNoData', 'No live forecast for {loc} yet — still showing {shown}.', {
+          loc: attemptedLoc || '—', shown: shownLoc || '—'
+        })) + '</div>';
+    } else {
+      _pgMountDays = null;
+      _pgMountTrip = '';
+      _pgLocationNotice = '';
+      var emptyLocs = _pgTripLocations(tripDraft);
+      slotEl.innerHTML = _pgEmptyStateHtml(emptyLocs);
+      _pgBindLocationSelect(slotEl, props, emptyLocs);
+      return;
+    }
+  } else {
+    _pgLocationNotice = '';
   }
   _pgMountDays = days;
+  _pgMountTrip = tripKey;
 
   // ── Selection restore (user request: "all the selections in the pitch guide
   // should be preserved") ───────────────────────────────────────────────
@@ -2956,8 +3028,6 @@ function pitchGuidePanelMount(slotEl, props) {
   // while the same trip is open and re-seeded from the trip when it changes.
   // Surface / shelter / layers / collapsed state are preferences and survive
   // every trip. Runs once per mount; `_pgRestored` is consumed either way.
-  var tripKey = _pgTripKey(_pgReadDraft());
-  var sameTrip = !!tripKey && tripKey === _pgPrefsTripKey;
   _pgPrefsTripKey = tripKey;
   if (sameTrip) {
     if (typeof _pgRestored.day === 'number') _activeDayIndex = _pgRestored.day;
@@ -2969,7 +3039,6 @@ function pitchGuidePanelMount(slotEl, props) {
       _activeRotation = _pgRestored.rotation;
       _pgRotationUserTouched = true;
     }
-    if (_pgRestored.location) _activeLocationId = _pgRestored.location;
   } else {
     _activeDayIndex = 0;
     _activeRotation = days[0].optimalHeading;
@@ -3040,15 +3109,7 @@ function pitchGuidePanelMount(slotEl, props) {
   }
 
   // Location picker — the place the guide (and its forecast) describes.
-  var locationSelect = slotEl.querySelector('#pgLocationSelect');
-  if (locationSelect) {
-    locationSelect.addEventListener('change', function (e) {
-      var chosen = (days._locations || []).filter(function (l) { return l.label === e.target.value; })[0];
-      _activeLocationId = chosen ? chosen.label : '';
-      _pgWritePrefs();
-      pitchGuidePanelMount(slotEl, props);
-    });
-  }
+  _pgBindLocationSelect(slotEl, props, days._locations || []);
 
   // Surface scenario picker
   var surfaceSelect = slotEl.querySelector('#pgSurfaceSelect');

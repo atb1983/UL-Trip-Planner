@@ -1762,4 +1762,105 @@ assert.equal(d7.selected, 'own:Zpacks Duplex',
   assert.equal(bareCtx.__bare(null), '', 'no draft at all is empty');
 })();
 
+// ── A location the provider cannot forecast must not blank the guide ─────
+// User report: picking a second trip location replaced the whole panel with
+// "Live pitch conditions unavailable" — and took the location picker with it,
+// so there was no way back to a place that does have a forecast.
+function locationSwitchSandbox(prefs) {
+  var store = {
+    'td_pitch_guide_prefs': JSON.stringify(prefs || { trip: '2026-08-22T12:00|Malagon|2' })
+  };
+  var svc = {
+    getWeatherData: function (loc) {
+      // The second location has no forecast (not fetched / fetch failed).
+      if (String(loc).indexOf('Madrid') !== -1) return null;
+      return {
+        current: { wind: 10, windDeg: 200, gust: 14, temp: 12, rain: 0 },
+        days: [
+          { current: { wind: 10, windDeg: 200, gust: 14, temp: 12, rain: 0 }, sunrise: '06:00', sunset: '20:00' },
+          { current: { wind: 12, windDeg: 210, gust: 16, temp: 8, rain: 5 }, sunrise: '06:01', sunset: '19:59' }
+        ]
+      };
+    }
+  };
+  var sb = {
+    window: {
+      // TWO days: the guide is overnight-only and refuses a day trip.
+      atReadTripDraft: function () {
+        return { origin: 'Malagon', originName: 'Malagon', startDate: '2026-08-22T12:00', durationDays: 2 };
+      },
+      atWxService: function () { return svc; },
+      // The canonical trip-point enumeration (stubbed — its own contract is
+      // pinned by js/route-ui-helpers.tests.js).
+      RouteUiHelpers: {
+        orderedTripPoints: function () { return [{ lat: 40.4, lon: -3.7, name: 'Madrid' }]; }
+      },
+      localStorage: {
+        getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+        setItem: function (k, v) { store[k] = String(v); },
+        removeItem: function (k) { delete store[k]; }
+      },
+      globalRightInspector: { registerPanel: function () {} }
+    },
+    console: console, document: {}, Date: Date
+  };
+  vm.createContext(sb);
+  vm.runInContext(stripEsm(panelSrc), sb);
+  return { sb: sb, store: store };
+}
+
+function slotWithLocationPicker() {
+  var onChange = null;
+  var select = {
+    value: '',
+    addEventListener: function (type, fn) { if (type === 'change') onChange = fn; },
+    setAttribute: function () {},
+    getAttribute: function () { return ''; }
+  };
+  var slot = {
+    _html: '',
+    get innerHTML() { return this._html; },
+    set innerHTML(v) { this._html = v; },
+    querySelector: function (q) { return q === '#pgLocationSelect' ? select : null; },
+    querySelectorAll: function () { return []; }
+  };
+  return {
+    slot: slot,
+    change: function (val) { if (onChange) onChange({ target: { value: val } }); }
+  };
+}
+
+// A) The reported case: switching to a location the bridge has no data for.
+const switchSandbox = locationSwitchSandbox();
+const switchDom = slotWithLocationPicker();
+switchSandbox.sb.window.PitchGuidePanel.mount(switchDom.slot);
+assert.ok(switchDom.slot.innerHTML.includes('pg-day-card'),
+  'precondition: the initial location renders the guide');
+switchDom.change('Madrid');
+const afterSwitch = switchDom.slot.innerHTML;
+assert.ok(afterSwitch.includes('pg-day-card') && !afterSwitch.includes('Live pitch conditions unavailable'),
+  'a location with no forecast keeps the last good guide instead of blanking the panel');
+assert.ok(afterSwitch.includes('pg-location-notice') && afterSwitch.includes('Madrid'),
+  'and says which location has no forecast (got: '
+  + ((afterSwitch.match(/pg-location-notice[\s\S]{0,140}/) || ['(none)'])[0]) + ')');
+assert.ok(afterSwitch.includes('value="Malagon" selected'),
+  'the picker goes back to the location the shown forecast belongs to');
+assert.equal(JSON.parse(switchSandbox.store['td_pitch_guide_prefs']).location, 'Malagon',
+  'and only the usable location is persisted (never the unusable pick)');
+
+// B) With no forecast at all, the empty state still carries the picker — a
+// persisted location that cannot be forecast is not a dead end.
+const emptySandbox = locationSwitchSandbox({
+  trip: '2026-08-22T12:00|Malagon|2', location: 'Madrid'
+});
+emptySandbox.sb.window.__tdWeatherService = { getWeatherData: function () { return null; } };
+const emptyDom = slotWithLocationPicker();
+emptySandbox.sb.window.PitchGuidePanel.mount(emptyDom.slot);
+assert.ok(emptyDom.slot.innerHTML.includes('Live pitch conditions unavailable'),
+  'no forecast anywhere still shows the honest empty state');
+assert.ok(emptyDom.slot.innerHTML.includes('id="pgLocationSelect"'),
+  'the empty state keeps the location picker (a way back to a place with a forecast)');
+assert.ok(emptyDom.slot.innerHTML.includes('value="Malagon"'),
+  'and offers the other trip locations');
+
 console.log('PitchGuidePanel.tests.js: All tests passed successfully.');
