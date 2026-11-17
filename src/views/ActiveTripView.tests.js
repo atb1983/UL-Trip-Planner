@@ -3302,12 +3302,19 @@ tester.group('Group 13-C2 — atHeroDistanceLabel rounds the hero distance chip'
   // Both hero writers go through it (never a second local rounding).
   const atSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
   const dashSrc = fs.readFileSync(__dirname + '/DashboardView.mjs', 'utf8');
-  tester.assert(/atHydrateHeroStat\(canvas, 'distance', atHeroDistanceLabel\(draft && draft\.distance\)\)/.test(atSrc),
+  tester.assert(/atHydrateHeroStat\(canvas, 'distance', atHeroDistanceLabel\(atTripDistanceKm\(draft\)\)\)/.test(atSrc),
     'the Active Trip hero hydrates the badge from the shared label');
+  // A measured trip stores no draft.distance, so the chip reads the canonical
+  // trip reading (chain + return leg) with the stored field as fallback.
+  tester.assert(/typeof tdTripDistanceLabel === 'function'/.test(atSrc)
+    && /tdTripDistanceLabel\.km\(draft\)/.test(atSrc)
+    && /Number\(draft && draft\.distance\)/.test(atSrc),
+    'the distance value comes from tdTripDistanceLabel.km, with the stored field as fallback');
   tester.assert(!/String\(draft\.distance\) \+ ' km'/.test(atSrc),
     '...and no longer prints the stored number raw');
-  tester.assert(/window\.atHeroDistanceLabel\(atDraft && atDraft\.distance\)/.test(dashSrc),
-    'the dashboard hero reads the same label');
+  tester.assert(/window\.atHeroDistanceLabel\(_distKm\)/.test(dashSrc)
+    && /window\.tdTripDistanceLabel\.km\(atDraft\)/.test(dashSrc),
+    'the dashboard hero reads the same canonical distance value and label');
   tester.assert(!/String\(atDraft\.distance\) \+ ' km'/.test(dashSrc),
     '...and no longer prints the stored number raw either');
 });
