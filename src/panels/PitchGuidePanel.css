@@ -470,14 +470,15 @@
 }
 
 .pg-sim-ico {
+  display: inline-flex;
+  align-items: center;
   font-size: 20px;
   line-height: 1;
 }
 
-.pg-sim-sub {
-  font-size: 11px;
-  color: var(--text-secondary, #94a3b8);
-  margin-top: 1px;
+.pg-sim-ico .ul-ico-svg {
+  width: 20px;
+  height: 20px;
 }
 
 /* ── Sim header controls: sync badge + pickers + overflow ── */
@@ -584,6 +585,11 @@
   letter-spacing: 0.04em;
   color: var(--text-muted, #64748b);
   white-space: nowrap;
+  /* The control's stroke mark leads the word (the native <select> beside it
+     can only carry text). */
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .pg-picker select {
@@ -1288,25 +1294,17 @@
   color: var(--text-primary, #f8fafc);
 }
 
-/* Honesty notes — the derived metrics & scenario detail are estimates. */
-.pg-factors-note,
-.pg-sim-note {
+/* The ONE honesty note (the derived metrics are estimates). It closes the
+   panel; it used to be stated twice, once here and once under the env cards. */
+.pg-factors-note {
   font-size: 10px;
   color: var(--text-muted, #64748b);
   line-height: 1.45;
-}
-
-.pg-factors-note {
-  margin-top: 6px;
+  margin: 8px 2px 0;
   padding: 6px 10px;
   border-left: 2px solid rgba(6, 182, 212, 0.4);
   background: rgba(6, 182, 212, 0.06);
   border-radius: 0 var(--radius-sm, 8px) var(--radius-sm, 8px) 0;
-}
-
-.pg-sim-note {
-  margin: 4px 2px 0;
-  text-align: center;
 }
 
 /* ── Environmental context footer ── */
@@ -1472,11 +1470,17 @@
 .pg-hud-cel-sun {
   color: #fbbf24;
   font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .pg-hud-cel-moon {
   color: #93c5fd;
   font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .pg-hud-cel-sep {
@@ -1552,7 +1556,14 @@
 }
 
 .pg-full-modal-ico {
+  display: inline-flex;
+  align-items: center;
   font-size: 18px;
+}
+
+.pg-full-modal-ico .ul-ico-svg {
+  width: 18px;
+  height: 18px;
 }
 
 .pg-full-modal-close {

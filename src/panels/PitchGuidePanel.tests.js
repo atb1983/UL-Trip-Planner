@@ -287,10 +287,27 @@ assert.ok(html.includes('pgPresetDropdown'), 'HTML includes Presets overflow men
 assert.ok(html.includes('pgBtnTimeOverflow'), 'time presets collapse behind an overflow trigger');
 assert.ok(html.includes('pgTimeDropdown'), 'HTML includes the time-of-day overflow menu');
 assert.ok(!html.includes('class="pg-time-preset"'), 'time preset chips replaced by the overflow menu');
-assert.ok(html.includes('🪨 Rocky Terrain'), 'surface options carry icons (e.g. rocky)');
-assert.ok(html.includes('⛺ Normal Tent'), 'shelter options carry icons (e.g. tent)');
+// A native <option> can carry text only, so the labels are plain and the one
+// stroke mark for each control sits on its LABEL instead. (The emoji that
+// used to prefix every option rendered as a font glyph and was not an icon.)
+assert.ok(html.includes('>Rocky Terrain</option>'), 'surface options are plain labels');
+assert.ok(html.includes('>Normal Tent (Lanshan 1 Pro) · 740g</option>'), 'shelter options are plain labels too');
+assert.ok(!html.includes('🪨 ') && !html.includes('⛺ Normal Tent'), 'no emoji marker is left in an option label');
+// Source-level: the sandbox runs without the UiKit registry, so the rendered
+// HTML legitimately has no SVG there. The contract is that each picker label
+// goes through the shared helper with a stroke mark.
+assert.match(panelSrc, /class="pg-picker-label">' \+ _pgIconSpan\('svg(?:Pin|Camp|Mountain)', ''\)/,
+  'the picker LABEL carries the stroke icon (a native option cannot hold one)');
 assert.ok(html.includes('pgStakingHud'), 'HTML includes staking HUD');
 assert.ok(html.includes('pg-env-grid'), 'HTML includes env grid');
+// The site/sky cards are reference, not the headline: they live behind a
+// third accordion that starts collapsed, and the simulator's mockup subtitle
+// ("vector map · clean labels · lighting") is gone.
+assert.ok(html.includes('id="pgAccContext"') && html.includes('aria-controls="pgAccContext"'),
+  'site & sky context is its own collapsible section');
+assert.ok(/id="pgHeadContext"[^>]*aria-expanded="false"/.test(html),
+  'the context section starts collapsed');
+assert.ok(!html.includes('pg-sim-sub'), 'the simulator subtitle copy is gone');
 
 // Canonical components in the HTML:
 // - day cards are native <button>s (keyboard a11y, AGENTS.md §5.2)
@@ -409,8 +426,12 @@ assert.ok(regHtml.includes('Real Origin'), 'day rows carry the real camp origin'
 // honesty notes render, and the blueprint no longer asserts fabricated
 // elevation or moon data.
 assert.ok(regHtml.includes('pg-factor-row'), 'live panel derives the 6 quality factors');
-assert.ok(regHtml.includes('pg-factors-note'), 'factors section carries the estimates note');
-assert.ok(regHtml.includes('pg-sim-note'), 'scenario-honesty note rendered');
+assert.ok(regHtml.includes('pg-factors-note'), 'the panel carries the estimates note');
+// ONE honesty note, not two: the scenario paragraph at the foot of the panel
+// restated the same claim the factors note already makes.
+assert.ok(!regHtml.includes('pg-sim-note'), 'the duplicated scenario-honesty paragraph is gone');
+assert.strictEqual((regHtml.match(/planning guidance, not a site survey/g) || []).length, 1,
+  'the "not a site survey" claim is stated once');
 assert.ok(regHtml.includes('role="img"') && regHtml.includes('aria-label="Campsite blueprint'),
   'blueprint svg exposes an accessible summary');
 assert.ok(!regHtml.includes('2,420m') && !regHtml.includes('2,430m') && !regHtml.includes('2,410m'),
@@ -502,7 +523,7 @@ const esSandbox = {
 vm.createContext(esSandbox);
 vm.runInContext(stripEsm(panelSrc), esSandbox);
 const esHtml = esSandbox.window.PitchGuidePanel.getContent();
-assert.ok(esHtml.includes('🪨 Terreno rocoso'), 'surface option label localized (Terreno rocoso)');
+assert.ok(esHtml.includes('>Terreno rocoso</option>'), 'surface option label localized (Terreno rocoso)');
 assert.ok(esHtml.includes('Día 1'), 'itinerary day label localized (Día 1)');
 assert.ok(esHtml.includes('Arroyo estacional cerca'), 'env water value localized');
 // Water recommendation RETIRED (user request): the card states proximity only.
@@ -569,7 +590,9 @@ const tickOn = runTickSandbox('2026-08-22T12:00', 18, tickEs);
 assert.ok(tickOn.includes('pg-env-sub--tick'), 'warm August night renders the tick-season sub-line');
 assert.ok(tickOn.includes('La temporada de garrapatas está activa'), 'tick title reuses the trip insight copy (Spanish)');
 assert.ok(tickOn.includes('Haz revisiones corporales periódicas'), 'tick advice localized (Spanish)');
-assert.ok(tickOn.includes('🦟'), 'mosquito label still rendered above the tick line');
+const bugRow = (tickOn.match(/id="pgEnvBugs"[^>]*>([\s\S]*?)<\/div>/) || ['', ''])[1];
+assert.ok(bugRow.includes('<svg') && !/[\u{1F300}-\u{1FAFF}]/u.test(bugRow),
+  'the bug row draws a stroke mark, not an emoji (got ' + bugRow.slice(0, 90) + ')');
 assert.ok(!runTickSandbox('2026-01-15T12:00', 18, tickEs).includes('pg-env-sub--tick'),
   'January trip never claims tick season');
 assert.ok(!runTickSandbox('2026-08-22T12:00', 2, tickEs).includes('pg-env-sub--tick'),

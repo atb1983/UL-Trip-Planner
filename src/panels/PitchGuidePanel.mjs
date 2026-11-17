@@ -68,6 +68,33 @@ function _pgIconSpan(name, fallbackEmoji, cls, style) {
   return '<span class="' + (cls || 'pg-ui-ico') + '" aria-hidden="true"' + (style ? ' style="' + style + '"' : '') + '>' + svg + '</span>';
 }
 
+// A bug mark for the night-pressure row. The registry has no insect, and this
+// row is the one place it is needed, so the geometry lives here as a stroke
+// path (a font glyph is not guaranteed and rendered as a boxed hex code on a
+// machine without an emoji font).
+var _PG_BUG_SVG = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+  + '<ellipse cx="12" cy="13" rx="3.5" ry="5"></ellipse><path d="M12 8V5"></path>'
+  + '<path d="M8.5 11 5 8"></path><path d="M15.5 11 19 8"></path>'
+  + '<path d="M8.5 15 5 17"></path><path d="M15.5 15 19 17"></path>'
+  + '<path d="M9 18l-1 3"></path><path d="M15 18l1 3"></path></svg>';
+
+// Derived advice records store an emoji token (other surfaces read the same
+// records), so the panel maps the token to the shared stroke mark here and
+// falls back to the token as plain text when the registry has not loaded.
+var _PG_ADVICE_ICONS = {
+  '✨': 'svgSparkle', '🪨': 'svgMountain', '⛏️': 'svgRuler', '🌱': 'svgMountain',
+  '🌲': 'svgCamp', '🏞️': 'svgDroplet', '🪱': 'svgRuler', '🗻': 'svgMountain',
+  '⚠️': 'svgAlert', '🪵': 'svgRuler', '❄️': 'svgSnowflake', '🧊': 'svgSnowflake',
+  '🌬️': 'svgWind', '💨': 'svgWind', '⚡': 'svgAlert', '🥶': 'svgSnowflake',
+  '🌧️': 'svgCloudRain', '💧': 'svgDroplet', '🌕': 'svgMoon'
+};
+function _pgAdviceIco(ico) {
+  var name = _PG_ADVICE_ICONS[String(ico || '')];
+  var svg = name ? _pgIcon(name, '') : '';
+  if (svg) return '<span class="pg-ui-ico" aria-hidden="true">' + svg + '</span>';
+  return _pgEsc(ico || '•');
+}
+
 function _pgCampDaySet(draft) {
   var camps = (draft && draft.itinerarySchedule && Array.isArray(draft.itinerarySchedule.overnightCamps))
     ? draft.itinerarySchedule.overnightCamps : null;
@@ -1524,7 +1551,7 @@ function _pgRenderSvg(cur, tentAnchor) {
         '<path d="M -20 410 Q 90 380 150 470" fill="none" stroke="#0284c7" stroke-width="12" stroke-linecap="round"/>' +
         '<text x="35" y="435" fill="#e0f2fe" font-size="11" font-weight="800">' + _pgT('widget.pitch.cv.creek', 'Alpine Creek') + '</text>' +
         '<path d="M 0 330 Q 150 320 260 460" fill="none" stroke="rgba(245,158,11,0.45)" stroke-width="2" stroke-dasharray="6 4"/>' +
-        '<text x="80" y="350" fill="#fbbf24" font-size="10" font-weight="700">' + _pgT('widget.pitch.cv.lnt', '🛡️ 200ft / 60m LNT Water Buffer (No Pitch Zone)') + '</text>' +
+        '<text x="80" y="350" fill="#fbbf24" font-size="10" font-weight="700">' + _pgT('widget.pitch.cv.lnt', '200ft / 60m LNT Water Buffer (No Pitch Zone)') + '</text>' +
       '</g>' +
 
       // 3. Wind shelter shadows (lee area created by granite shield)
@@ -1570,7 +1597,7 @@ function _pgRenderSvg(cur, tentAnchor) {
           '<path d="M -25 10 Q 30 40 90 20 Q 115 -5 85 -35 Q 25 -45 -25 -15 Z" fill="#475569" stroke="#94a3b8" stroke-width="2.5"/>' +
           '<path d="M -20 5 Q 25 30 75 15 L 55 -25 Q 15 -30 -20 5 Z" fill="#64748b"/>' +
           '<path d="M 55 -25 L 85 -35 Q 65 -40 30 -38 Z" fill="#94a3b8"/>' +
-          '<text x="35" y="-5" fill="#f8fafc" font-size="11" font-weight="900" text-anchor="middle">' + _pgT('widget.pitch.cv.boulder', '🪨 BOULDER WINDBREAK') + '</text>' +
+          '<text x="35" y="-5" fill="#f8fafc" font-size="11" font-weight="900" text-anchor="middle">' + _pgT('widget.pitch.cv.boulder', 'BOULDER WINDBREAK') + '</text>' +
           '<text x="35" y="10" fill="#cbd5e1" font-size="9" font-weight="700" text-anchor="middle">' + _pgT('widget.pitch.cv.leeNote', 'Illustrative lee — scenario detail') + '</text>' +
         '</g>' +
       '</g>' +
@@ -1584,7 +1611,7 @@ function _pgRenderSvg(cur, tentAnchor) {
           '<circle cx="30" cy="24" r="20" fill="rgba(6,78,59,0.85)" stroke="#10b981" stroke-width="2"/>' +
           '<circle cx="30" cy="24" r="12" fill="#047857"/>' +
           '<circle cx="0" cy="0" r="42" fill="none" stroke="rgba(239,68,68,0.4)" stroke-width="1.5" stroke-dasharray="3 3"/>' +
-          '<text x="0" y="-30" fill="#fca5a5" font-size="8" font-weight="700" text-anchor="middle">' + _pgT('widget.pitch.cv.branchDrop', '⚠️ Branch Drop Radius') + '</text>' +
+          '<text x="0" y="-30" fill="#fca5a5" font-size="8" font-weight="700" text-anchor="middle">' + _pgT('widget.pitch.cv.branchDrop', 'Branch Drop Radius') + '</text>' +
         '</g>' +
       '</g>' +
 
@@ -1596,11 +1623,11 @@ function _pgRenderSvg(cur, tentAnchor) {
       // Upright annotations (orbit the anchor as the tent rotates)
       '<g id="pgAnnotDoor" transform="translate(' + tentAnchor.x + ', ' + (tentAnchor.y - 85) + ')">' +
         '<rect x="-42" y="-12" width="84" height="22" rx="4" fill="rgba(14,116,144,0.95)" stroke="#22d3ee" stroke-width="1.5"/>' +
-        '<text x="0" y="3" fill="#ffffff" font-size="9" font-weight="800" text-anchor="middle">' + _pgT('widget.pitch.cv.door', '🚪 SHELTERED DOOR') + '</text>' +
+        '<text x="0" y="3" fill="#ffffff" font-size="9" font-weight="800" text-anchor="middle">' + _pgT('widget.pitch.cv.door', 'SHELTERED DOOR') + '</text>' +
       '</g>' +
       '<g id="pgAnnotWindward" transform="translate(' + tentAnchor.x + ', ' + (tentAnchor.y + 85) + ')">' +
         '<rect x="-48" y="-10" width="96" height="20" rx="4" fill="rgba(153,27,27,0.95)" stroke="#f87171" stroke-width="1.5"/>' +
-        '<text x="0" y="4" fill="#fca5a5" font-size="8" font-weight="800" text-anchor="middle">' + _pgT('widget.pitch.cv.windward', '🛡️ WINDWARD BEVEL') + '</text>' +
+        '<text x="0" y="4" fill="#fca5a5" font-size="8" font-weight="800" text-anchor="middle">' + _pgT('widget.pitch.cv.windward', 'WINDWARD BEVEL') + '</text>' +
       '</g>' +
 
       // 8. Compass rose with live wind arrow
@@ -2004,7 +2031,7 @@ function _pgTickLine(days, day) {
   if (!_pgTickSeasonActive(days, day)) return '';
   var title = _pgT('widget.insights.adv.tickSeason', 'Tick season is active');
   var sub = _pgT('widget.insights.adv.tickSeasonSub', 'Perform regular body checks. Treat clothing with Permethrin if passing through brush or tall grass.');
-  return '<div class="pg-env-sub pg-env-sub--tick"><span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="4"></circle><path d="M12 9V6"></path><path d="M8 11L5 8"></path><path d="M16 11l3-3"></path><path d="M8 15l-3 2"></path><path d="M16 15l3 2"></path><path d="M9 17l-1 3"></path><path d="M15 17l1 3"></path></svg></span> ' + _pgEsc(title + '. ' + sub) + '</div>';
+  return '<div class="pg-env-sub pg-env-sub--tick"><span aria-hidden="true">' + _PG_BUG_SVG + '</span> ' + _pgEsc(title + '. ' + sub) + '</div>';
 }
 
 // ── Time presets / camp-hour helpers (real sun) ───────────────────
@@ -2026,10 +2053,10 @@ function _pgPresetSpecs(day) {
   var night = Math.min(23.5, set + 4);
   var golden = Math.max(1, set - 2.5);
   return [
-    { hour: _pgRoundHalf(rise), ico: '🌅', key: 'widget.pitch.time.dawn', fallback: 'Dawn' },
-    { hour: _pgRoundHalf(golden), ico: '🌇', key: 'widget.pitch.time.golden', fallback: 'Golden' },
-    { hour: _pgRoundHalf(set + 0.5), ico: '🏕️', key: 'widget.pitch.time.camp', fallback: 'Camp' },
-    { hour: _pgRoundHalf(Math.max(night, set + 1.5)), ico: '🌙', key: 'widget.pitch.time.night', fallback: 'Night' }
+    { hour: _pgRoundHalf(rise), ico: 'svgSunrise', key: 'widget.pitch.time.dawn', fallback: 'Dawn' },
+    { hour: _pgRoundHalf(golden), ico: 'svgSunset', key: 'widget.pitch.time.golden', fallback: 'Golden' },
+    { hour: _pgRoundHalf(set + 0.5), ico: 'svgCamp', key: 'widget.pitch.time.camp', fallback: 'Camp' },
+    { hour: _pgRoundHalf(Math.max(night, set + 1.5)), ico: 'svgMoon', key: 'widget.pitch.time.night', fallback: 'Night' }
   ];
 }
 
@@ -2341,7 +2368,7 @@ function _pgBuildHtml(dayRows) {
     var atint = _pgAdviceTint(a);
     adviceHtml += '' +
       '<div class="pg-advice-item" style="border-left:3px solid ' + atint.fg + ';background:' + atint.bg + ';border-color:' + atint.bd + ';">' +
-        '<span class="pg-advice-ico pg-adv-' + _pgEsc(a.type || 'blue') + '" aria-hidden="true" style="color:' + atint.fg + ';">' + (a.ico || '•') + '</span>' +
+        '<span class="pg-advice-ico pg-adv-' + _pgEsc(a.type || 'blue') + '" aria-hidden="true" style="color:' + atint.fg + ';">' + _pgAdviceIco(a.ico) + '</span>' +
         '<div class="pg-advice-body">' +
           '<strong class="pg-advice-title">' + _pgEsc(a.title) + ':</strong> ' +
           '<span class="pg-advice-desc">' + _pgEsc(a.desc) + '</span>' +
@@ -2407,20 +2434,14 @@ function _pgBuildHtml(dayRows) {
       '<div id="pgEnvMoon" class="pg-env-val" style="color:' + envTintMoon.fg + ';">' + _pgIconSpan('svgMoon','') + ' ' + _pgEsc(cur.moon || '—') + '</div>' +
       '<div class="pg-env-sub">' + moonSub + '</div></div>' +
     '<div class="pg-env-card" style="border-left:3px solid ' + envTintBug.fg + ';background:' + envTintBug.bg + ';border-color:' + envTintBug.bd + ';"><div class="pg-env-label">' + _pgT('widget.pitch.env.bugs', 'Bug Activity') + '</div>' +
-      '<div id="pgEnvBugs" class="pg-env-val" style="color:' + envTintBug.fg + ';"><span aria-hidden="true">🦟</span> ' + _pgEsc(bug.label) + '</div>' +
+      '<div id="pgEnvBugs" class="pg-env-val" style="color:' + envTintBug.fg + ';"><span aria-hidden="true">' + _PG_BUG_SVG + '</span> ' + _pgEsc(bug.label) + '</div>' +
       '<div id="pgEnvBugsSub" class="pg-env-sub">' + _pgEsc(bug.sub) + '</div>' + tickLineHtml + '</div>';
 
-  // Live/sample sync badge — honest label (implementation win over mockup)
-  var syncBadge = hasLive
-    ? '<div class="pg-live-badge pg-live-on"><span class="pg-pulse-dot"></span><span>' + _pgT('widget.pitch.live', 'LIVE WEATHER SYNC') + '</span></div>'
-    : '<div class="pg-live-badge pg-live-sample"><span>🧪</span><span>' + _pgT('widget.pitch.sample', 'SAMPLE DATA') + '</span></div>';
-
-  var demoBanner = '';
-  if (!hasLive) {
-    demoBanner = '<div class="pg-demo-banner">' +
-      '<span>🎭 ' + _pgT('widget.pitch.demo.unavailable', 'Live weather is unavailable right now. Sample conditions are shown.') + '</span>' +
-      '</div>';
-  }
+  // Live sync badge. The sample/demo variants that used to sit here were
+  // unreachable: this builder returns the no-data state above whenever the
+  // forecast is not live, so those branches could only produce markup that
+  // nothing had a path to show.
+  var syncBadge = '<div class="pg-live-badge pg-live-on"><span class="pg-pulse-dot"></span><span>' + _pgT('widget.pitch.live', 'LIVE WEATHER SYNC') + '</span></div>';
 
   // Location picker — only when the trip actually names more than one place
   // (start point + placed stops). The chosen location is the one the forecast
@@ -2459,7 +2480,7 @@ function _pgBuildHtml(dayRows) {
   for (var oi = 0; oi < ownedShelters.length; oi++) {
     var os = ownedShelters[oi];
     shelterOpts += '<option value="' + _pgEsc(os.key) + '"' + (_activeShelter === os.key ? ' selected' : '') + '>' +
-      '⛺ ' + _pgEsc(os.name) + ' · ' + _pgEsc(shelterStatusLabel(os.packed)) + '</option>';
+      _pgEsc(os.name) + ' · ' + _pgEsc(shelterStatusLabel(os.packed)) + '</option>';
   }
   // Two OPTGROUPs, so the native control draws the separation itself: the
   // user's own shelters above, the trip-ready models below (user request: "add
@@ -2472,17 +2493,19 @@ function _pgBuildHtml(dayRows) {
   }
   shelterOpts += '<optgroup label="' +
     _pgEsc(_pgT('widget.pitch.shelterGroupModels', 'Trip-ready models')) + '">' +
-    '<option value="bivy"' + (_activeShelter === 'bivy' ? ' selected' : '') + '>🛌 ' + _pgT('widget.pitch.optShelter.bivy', 'Bivy · 420g') + '</option>' +
-    '<option value="tarp"' + (_activeShelter === 'tarp' ? ' selected' : '') + '>🌲 ' + _pgT('widget.pitch.optShelter.tarp', 'Tarp · 280g') + '</option>' +
-    '<option value="normal"' + (_activeShelter === 'normal' ? ' selected' : '') + '>⛺ ' + _pgT('widget.pitch.optShelter.normal', 'Normal Tent (Lanshan 1 Pro) · 740g') + '</option>' +
-    '<option value="big"' + (_activeShelter === 'big' ? ' selected' : '') + '>🏕️ ' + _pgT('widget.pitch.optShelter.big', 'Big Dome · 2,400g') + '</option>' +
+    // Native <option> carries plain text only, so the marks are gone here:
+    // the picker's LABEL carries the one stroke icon for the control.
+    '<option value="bivy"' + (_activeShelter === 'bivy' ? ' selected' : '') + '>' + _pgT('widget.pitch.optShelter.bivy', 'Bivy · 420g') + '</option>' +
+    '<option value="tarp"' + (_activeShelter === 'tarp' ? ' selected' : '') + '>' + _pgT('widget.pitch.optShelter.tarp', 'Tarp · 280g') + '</option>' +
+    '<option value="normal"' + (_activeShelter === 'normal' ? ' selected' : '') + '>' + _pgT('widget.pitch.optShelter.normal', 'Normal Tent (Lanshan 1 Pro) · 740g') + '</option>' +
+    '<option value="big"' + (_activeShelter === 'big' ? ' selected' : '') + '>' + _pgT('widget.pitch.optShelter.big', 'Big Dome · 2,400g') + '</option>' +
   '</optgroup>';
   // A native <select> can only carry text, so the badge for the ACTIVE
   // selection rides beside the control (the closet's own status, stated).
   var shelterBadge = ownActive
     ? '<span class="pg-shelter-badge' + (ownActive.packed ? ' pg-shelter-badge--packed' : '') + '" title="' +
         _pgEsc(_pgT('widget.pitch.shelterBadgeTitle', 'From your gear closet')) + '">' +
-        '<span aria-hidden="true">' + (ownActive.packed ? '✓' : '🎒') + '</span> ' +
+        '<span aria-hidden="true">' + _pgIcon(ownActive.packed ? 'svgCheck' : 'svgBox', '') + '</span> ' +
         _pgEsc(shelterStatusLabel(ownActive.packed)) +
       '</span>'
     : '';
@@ -2492,20 +2515,20 @@ function _pgBuildHtml(dayRows) {
       syncBadge +
       locationPicker +
       '<div class="pg-picker pg-picker--shelter">' +
-        '<span class="pg-picker-label">⛺ ' + _pgT('widget.pitch.shelter', 'Shelter') + '</span>' +
+        '<span class="pg-picker-label">' + _pgIconSpan('svgCamp', '') + ' ' + _pgT('widget.pitch.shelter', 'Shelter') + '</span>' +
         '<select id="pgShelterSelect" aria-label="' + _pgT('widget.pitch.shelterAria', 'Shelter model') + '">' +
           shelterOpts +
         '</select>' +
         shelterBadge +
       '</div>' +
       '<div class="pg-picker">' +
-        '<span class="pg-picker-label">🏔️ ' + _pgT('widget.pitch.surface', 'Surface') + '</span>' +
+        '<span class="pg-picker-label">' + _pgIconSpan('svgMountain', '') + ' ' + _pgT('widget.pitch.surface', 'Surface') + '</span>' +
         '<select id="pgSurfaceSelect" aria-label="' + _pgT('widget.pitch.surfaceAria', 'Campsite surface scenario') + '">' +
-          '<option value="rocky"' + (_activeSurface === 'rocky' ? ' selected' : '') + '>🪨 ' + _pgSurfT('rocky', 'label', 'Rocky Terrain') + '</option>' +
-          '<option value="grass"' + (_activeSurface === 'grass' ? ' selected' : '') + '>🌿 ' + _pgSurfT('grass', 'label', 'Alpine Grass') + '</option>' +
-          '<option value="river"' + (_activeSurface === 'river' ? ' selected' : '') + '>🏞️ ' + _pgSurfT('river', 'label', 'Riverbank Gravel') + '</option>' +
-          '<option value="shale"' + (_activeSurface === 'shale' ? ' selected' : '') + '>⛰️ ' + _pgSurfT('shale', 'label', 'Shale Slope') + '</option>' +
-          '<option value="dirt"' + (_activeSurface === 'dirt' ? ' selected' : '') + '>🏜️ ' + _pgSurfT('dirt', 'label', 'Exposed Dirt') + '</option>' +
+          '<option value="rocky"' + (_activeSurface === 'rocky' ? ' selected' : '') + '>' + _pgSurfT('rocky', 'label', 'Rocky Terrain') + '</option>' +
+          '<option value="grass"' + (_activeSurface === 'grass' ? ' selected' : '') + '>' + _pgSurfT('grass', 'label', 'Alpine Grass') + '</option>' +
+          '<option value="river"' + (_activeSurface === 'river' ? ' selected' : '') + '>' + _pgSurfT('river', 'label', 'Riverbank Gravel') + '</option>' +
+          '<option value="shale"' + (_activeSurface === 'shale' ? ' selected' : '') + '>' + _pgSurfT('shale', 'label', 'Shale Slope') + '</option>' +
+          '<option value="dirt"' + (_activeSurface === 'dirt' ? ' selected' : '') + '>' + _pgSurfT('dirt', 'label', 'Exposed Dirt') + '</option>' +
         '</select>' +
       '</div>' +
       '<div class="pg-overflow">' +
@@ -2513,9 +2536,9 @@ function _pgBuildHtml(dayRows) {
           '<span aria-hidden="true">' + ((window.UL_ICONS || {}).svgMap || '') + '</span> ' + _pgT('widget.pitch.layers', 'Layers') + ' ▾' +
         '</button>' +
         '<div class="pg-overflow-dropdown pg-overflow-down" id="pgLayersDropdown">' +
-          '<button type="button" class="pg-overflow-item' + (_showWindlines ? ' active' : '') + '" id="pgToggleWind"><span>💨</span> ' + _pgT('widget.pitch.layer.wind', 'Windlines') + '</button>' +
-          '<button type="button" class="pg-overflow-item' + (_showCelestial ? ' active' : '') + '" id="pgToggleSun"><span>☀️/🌙</span> ' + _pgT('widget.pitch.layer.sun', 'Sun & Moon') + '</button>' +
-          '<button type="button" class="pg-overflow-item' + (_showHazards ? ' active' : '') + '" id="pgToggleHazards"><span>⚠️</span> ' + _pgT('widget.pitch.layer.lnt', 'LNT Buffers') + '</button>' +
+          '<button type="button" class="pg-overflow-item' + (_showWindlines ? ' active' : '') + '" id="pgToggleWind">' + _pgIconSpan('svgWind', '') + ' ' + _pgT('widget.pitch.layer.wind', 'Windlines') + '</button>' +
+          '<button type="button" class="pg-overflow-item' + (_showCelestial ? ' active' : '') + '" id="pgToggleSun">' + _pgIconSpan('svgMoon', '') + ' ' + _pgT('widget.pitch.layer.sun', 'Sun & Moon') + '</button>' +
+          '<button type="button" class="pg-overflow-item' + (_showHazards ? ' active' : '') + '" id="pgToggleHazards">' + _pgIconSpan('svgAlert', '') + ' ' + _pgT('widget.pitch.layer.lnt', 'LNT Buffers') + '</button>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -2527,12 +2550,12 @@ function _pgBuildHtml(dayRows) {
   var timeSpecs = _pgPresetSpecs(cur);
   function timePresetItem(spec) {
     var near = Math.abs(_activeTimeOfDay - spec.hour) < 0.3;
-    return '<button type="button" class="pg-overflow-item' + (near ? ' active' : '') + '" data-pg-time="' + spec.hour + '" aria-pressed="' + (near ? 'true' : 'false') + '"><span aria-hidden="true">' + spec.ico + '</span> ' + _pgT(spec.key, spec.fallback) + '</button>';
+    return '<button type="button" class="pg-overflow-item' + (near ? ' active' : '') + '" data-pg-time="' + spec.hour + '" aria-pressed="' + (near ? 'true' : 'false') + '">' + _pgIconSpan(spec.ico, '') + ' ' + _pgT(spec.key, spec.fallback) + '</button>';
   }
   var timeMenu = '' +
     '<div class="pg-overflow pg-time-overflow">' +
       '<button type="button" class="ul-cta ul-cta--sm pg-tool-btn" id="pgBtnTimeOverflow" aria-haspopup="true" aria-expanded="false">' +
-        '<span aria-hidden="true" id="pgTimeMenuIco">' + ((window.UL_ICONS || {}).svgCamp || '') + '</span> ' + _pgT('widget.pitch.timeMenu', 'Time of day') + ' ▾' +
+        '<span aria-hidden="true" id="pgTimeMenuIco">' + _pgIcon('svgCamp', '') + '</span> ' + _pgT('widget.pitch.timeMenu', 'Time of day') + ' ▾' +
       '</button>' +
       '<div class="pg-overflow-dropdown pg-overflow-down" id="pgTimeDropdown">' +
         timeSpecs.map(timePresetItem).join('') +
@@ -2540,31 +2563,31 @@ function _pgBuildHtml(dayRows) {
     '</div>';
 
   var presetsMenu = '' +
-    '<button type="button" class="pg-overflow-item" id="pgAimSunrise"><span>🌅</span> ' + _pgT('widget.pitch.aimSunrise', 'Aim Door at Sunrise') + '</button>' +
-    '<button type="button" class="pg-overflow-item" id="pgAimSunset"><span>🌇</span> ' + _pgT('widget.pitch.aimSunset', 'Aim Door at Sunset') + '</button>' +
+    '<button type="button" class="pg-overflow-item" id="pgAimSunrise">' + _pgIconSpan('svgSunrise', '') + ' ' + _pgT('widget.pitch.aimSunrise', 'Aim Door at Sunrise') + '</button>' +
+    '<button type="button" class="pg-overflow-item" id="pgAimSunset">' + _pgIconSpan('svgSunset', '') + ' ' + _pgT('widget.pitch.aimSunset', 'Aim Door at Sunset') + '</button>' +
     '<div class="pg-overflow-sep"></div>' +
-    '<button type="button" class="pg-overflow-item" data-pg-preset="storm"><span>⛈️</span> ' + _pgT('widget.pitch.preset.storm', 'Storm Pitch (Low Taper)') + '</button>' +
-    '<button type="button" class="pg-overflow-item" data-pg-preset="vent"><span>' + ((window.UL_ICONS || {}).svgWind || '') + '</span> ' + _pgT('widget.pitch.preset.vent', 'High Airflow Breezeway') + '</button>' +
-    '<button type="button" class="pg-overflow-item" data-pg-preset="scenic"><span>' + ((window.UL_ICONS || {}).svgMountain || '') + '</span> ' + _pgT('widget.pitch.preset.scenic', 'Scenic Valley View') + '</button>' +
-    '<button type="button" class="pg-overflow-item" data-pg-preset="perpendicular"><span>⚠️</span> ' + _pgT('widget.pitch.preset.perp', 'Crosswind Warning Check') + '</button>';
+    '<button type="button" class="pg-overflow-item" data-pg-preset="storm">' + _pgIconSpan('svgCloudRain', '') + ' ' + _pgT('widget.pitch.preset.storm', 'Storm Pitch (Low Taper)') + '</button>' +
+    '<button type="button" class="pg-overflow-item" data-pg-preset="vent">' + _pgIconSpan('svgWind', '') + ' ' + _pgT('widget.pitch.preset.vent', 'High Airflow Breezeway') + '</button>' +
+    '<button type="button" class="pg-overflow-item" data-pg-preset="scenic">' + _pgIconSpan('svgMountain', '') + ' ' + _pgT('widget.pitch.preset.scenic', 'Scenic Valley View') + '</button>' +
+    '<button type="button" class="pg-overflow-item" data-pg-preset="perpendicular">' + _pgIconSpan('svgAlert', '') + ' ' + _pgT('widget.pitch.preset.perp', 'Crosswind Warning Check') + '</button>';
 
   // The wind read-out the canvas HUD starts with (live updates repaint it).
   var windHud = _pgWindHudContent(cur) || { value: '', sub: '', color: null };
 
   return '' +
     '<div class="pg-panel-wrap">' +
-      demoBanner +
       ribbonHead +
       '<div class="pg-timeline-ribbon">' + timelineHtml + '</div>' +
 
       '<div class="pg-sim-container' + (_showSimulator ? '' : ' pg-sim-collapsed') + '" id="pgSimContainer">' +
         '<div class="pg-sim-head">' +
+          // The subtitle that used to sit under this title described the
+          // mockup ("vector map · clean labels · lighting") rather than the
+          // camp, so it is gone: the title names the surface, the pickers
+          // beside it name the inputs.
           '<div class="pg-sim-title-group">' +
-            '<span class="pg-sim-ico" aria-hidden="true">🧭</span>' +
-            '<div>' +
-              '<div class="pg-sim-title">' + _pgT('widget.pitch.sim.title', 'Interactive Campsite Blueprint & Aerodynamic Field') + '</div>' +
-              '<div class="pg-sim-sub">' + _pgT('widget.pitch.sim.subtitle', 'Top-down campsite vector map · Upright clean labels · Sun & Moon lighting') + '</div>' +
-            '</div>' +
+            '<span class="pg-sim-ico" aria-hidden="true">' + _pgIcon('svgCompass', '') + '</span>' +
+            '<div class="pg-sim-title">' + _pgT('widget.pitch.sim.title', 'Interactive Campsite Blueprint & Aerodynamic Field') + '</div>' +
           '</div>' +
           simControls +
           // Collapsible blueprint (user request) — the view's other sections
@@ -2581,7 +2604,7 @@ function _pgBuildHtml(dayRows) {
 
         // Time of day bar
         '<div class="pg-time-bar">' +
-          '<div class="pg-time-badge"><span id="pgTimeIcon">' + ((window.UL_ICONS || {}).svgCamp || '') + '</span><span id="pgTimeText">20:00 (Camp Pitch)</span></div>' +
+          '<div class="pg-time-badge"><span id="pgTimeIcon">' + _pgIcon('svgCamp', '') + '</span><span id="pgTimeText">20:00 (Camp Pitch)</span></div>' +
           '<input type="range" id="pgTimeSlider" class="time-slider" min="0" max="24" step="0.5" value="' + _activeTimeOfDay + '" aria-label="' + _pgT('widget.pitch.timeAria', 'Time of day') + '">' +
           timeMenu +
         '</div>' +
@@ -2610,15 +2633,18 @@ function _pgBuildHtml(dayRows) {
             '</div>' +
           '</div>' +
 
+          // The marks are siblings of the live text (not inside it): the
+          // time engine rewrites #pgHudSun / #pgHudMoon on every slider move,
+          // and a textContent write would take an inline icon with it.
           '<div class="pg-hud-bl" id="pgCelestialHud">' +
-            '<span class="pg-hud-cel-sun" id="pgHudSun">☀️ Sun: —</span>' +
+            '<span class="pg-hud-cel-sun">' + _pgIconSpan('svgSunrise', '') + '<span id="pgHudSun">Sun: —</span></span>' +
             '<span class="pg-hud-cel-sep" aria-hidden="true">|</span>' +
-            '<span class="pg-hud-cel-moon" id="pgHudMoon">🌙 Moon: ' + _pgEsc(cur.moon || '—') + '</span>' +
+            '<span class="pg-hud-cel-moon">' + _pgIconSpan('svgMoon', '') + '<span id="pgHudMoon">Moon: ' + _pgEsc(cur.moon || '—') + '</span></span>' +
           '</div>' +
 
           '<div class="pg-hud-br" id="pgStakingHud">' +
             '<button type="button" class="pg-staking-head" id="pgStakingHudHead" aria-expanded="false">' +
-              '<span aria-hidden="true">📌</span><span>' + _pgT('widget.pitch.stakingKit', 'Staking & Guyline Kit') + '</span>' +
+              _pgIconSpan('svgPin', '') + '<span>' + _pgT('widget.pitch.stakingKit', 'Staking & Guyline Kit') + '</span>' +
               '<span class="pg-ground-pill" id="pgStakingGroundType">' + _pgEsc(_pgSurfT(surfKey, 'ground', surface.groundType)) + '</span>' +
               '<span class="pg-caret" aria-hidden="true">▼</span>' +
             '</button>' +
@@ -2632,9 +2658,9 @@ function _pgBuildHtml(dayRows) {
         '<div class="pg-slider-strip">' +
           '<span class="pg-slider-label">' + _pgT('widget.pitch.manual', 'Manual Heading:') + ' <strong id="pgSliderDegText" class="pg-slider-deg">' + _activeRotation + '°</strong></span>' +
           '<input type="range" id="pgAngleSlider" class="orient-range" min="0" max="359" value="' + _activeRotation + '" aria-label="' + _pgT('widget.pitch.angleAria', 'Manual tent heading') + '">' +
-          '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm pg-tool-btn" id="pgBtnAutoAlign"><span aria-hidden="true">⚡</span> ' + _pgT('widget.pitch.autoAlign', 'Auto-Align Wind') + ' (' + cur.optimalHeading + '° ' + _pgWindDirName(cur.optimalHeading) + ')</button>' +
+          '<button type="button" class="ul-cta ul-cta--primary ul-cta--sm pg-tool-btn" id="pgBtnAutoAlign">' + _pgIconSpan('svgSparkle', '') + ' ' + _pgT('widget.pitch.autoAlign', 'Auto-Align Wind') + ' (' + cur.optimalHeading + '° ' + _pgWindDirName(cur.optimalHeading) + ')</button>' +
           '<div class="pg-overflow">' +
-            '<button type="button" class="ul-cta ul-cta--sm pg-tool-btn" id="pgBtnPresetOverflow" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⚙️</span> ' + _pgT('widget.pitch.presets', 'Presets') + ' ▾</button>' +
+            '<button type="button" class="ul-cta ul-cta--sm pg-tool-btn" id="pgBtnPresetOverflow" aria-haspopup="true" aria-expanded="false">' + _pgIconSpan('svgSettings', '') + ' ' + _pgT('widget.pitch.presets', 'Presets') + ' ▾</button>' +
             '<div class="pg-overflow-dropdown" id="pgPresetDropdown">' + presetsMenu + '</div>' +
           '</div>' +
         '</div>' + // .pg-sim-body
@@ -2661,13 +2687,25 @@ function _pgBuildHtml(dayRows) {
         '</button>' +
         '<div class="pg-accordion-body">' +
           '<div class="pg-factors-list">' + factorHtml + '</div>' +
-          '<div class="pg-factors-note">' + _pgT('widget.pitch.factorNote', 'Estimated from the forecast plus your chosen surface — planning guidance, not a site survey.') + '</div>' +
         '</div>' +
       '</div>' +
 
-      // Env context footer + scenario-honesty note
-      '<div class="pg-env-grid">' + envHtml + '</div>' +
-      '<p class="pg-sim-note">' + _pgT('widget.pitch.siteNote', 'Terrain, water and surface detail model the surface scenario you chose — combined with the live forecast, not a site survey.') + '</p>' +
+      // Site & sky context — collapsed by default. Two of these four cards
+      // restate a selection made above (the surface scenario, the moon), so
+      // this is reference material, not the headline. ONE honesty note sits
+      // below the whole panel; it used to be stated twice (here and inside
+      // the quality breakdown).
+      '<div class="pg-accordion" id="pgAccContext">' +
+        '<button type="button" class="pg-accordion-head" id="pgHeadContext" aria-expanded="false" aria-controls="pgAccContext">' +
+          '<span class="pg-accordion-title"><span class="pg-ui-ico" aria-hidden="true">' + _pgIcon('svgMountain', '') + '</span> ' + _pgT('widget.pitch.context', 'Site & Sky Context') + '</span>' +
+          '<span class="pg-caret" aria-hidden="true">▼</span>' +
+        '</button>' +
+        '<div class="pg-accordion-body">' +
+          '<div class="pg-env-grid">' + envHtml + '</div>' +
+        '</div>' +
+      '</div>' +
+
+      '<p class="pg-factors-note">' + _pgT('widget.pitch.factorNote', 'Estimated from the forecast plus your chosen surface — planning guidance, not a site survey.') + '</p>' +
     '</div>';
 }
 
@@ -2754,33 +2792,33 @@ function _pgSetTimeOfDay(slotEl, hour) {
   var canvasBg = '#14223d';
   var bandKey = 'camp';
   var bandFallback = 'Camp Pitch';
-  var icon = '🏕️';
+  var icon = 'svgCamp';
 
   if (minsOfDay < dawnStart || minsOfDay >= campEnd) {
-    bandKey = 'night'; bandFallback = 'Night Sky'; icon = '🌙';
+    bandKey = 'night'; bandFallback = 'Night Sky'; icon = 'svgMoon';
     ambient1 = 'rgba(4, 8, 18, 0.65)'; ambient2 = 'rgba(2, 4, 10, 0.75)'; canvasBg = '#0a1324';
   } else if (minsOfDay < morningEnd) {
-    bandKey = 'dawn'; bandFallback = 'Dawn Sunrise'; icon = '🌅';
+    bandKey = 'dawn'; bandFallback = 'Dawn Sunrise'; icon = 'svgSunrise';
     ambient1 = 'rgba(251, 146, 60, 0.25)'; ambient2 = 'rgba(56, 189, 248, 0.15)'; canvasBg = '#1c2e4a';
   } else if (minsOfDay < goldenStart) {
-    bandKey = 'midday'; bandFallback = 'Midday Sun'; icon = '☀️';
+    bandKey = 'midday'; bandFallback = 'Midday Sun'; icon = 'svgSunrise';
     ambient1 = 'rgba(255, 255, 255, 0.08)'; ambient2 = 'rgba(56, 189, 248, 0.05)'; canvasBg = '#22385c';
   } else if (minsOfDay < setMin) {
-    bandKey = 'golden'; bandFallback = 'Golden Hour'; icon = '🌇';
+    bandKey = 'golden'; bandFallback = 'Golden Hour'; icon = 'svgSunset';
     ambient1 = 'rgba(249, 115, 22, 0.35)'; ambient2 = 'rgba(168, 85, 247, 0.2)'; canvasBg = '#1f2a45';
   } else {
-    bandKey = 'camp'; bandFallback = 'Camp Pitch'; icon = '🏕️';
+    bandKey = 'camp'; bandFallback = 'Camp Pitch'; icon = 'svgCamp';
     ambient1 = 'rgba(14, 25, 48, 0.35)'; ambient2 = 'rgba(7, 12, 24, 0.45)'; canvasBg = '#121f36';
   }
   var label = timeStr + ' (' + _pgT('widget.pitch.band.' + bandKey, bandFallback) + ')';
 
   var iconEl = slotEl.querySelector('#pgTimeIcon');
   var textEl = slotEl.querySelector('#pgTimeText');
-  if (iconEl) iconEl.textContent = icon;
+  if (iconEl) iconEl.innerHTML = _pgIcon(icon, '');
   if (textEl) textEl.textContent = label;
   // The collapsed time-menu trigger mirrors the current time band's icon.
   var menuIco = slotEl.querySelector('#pgTimeMenuIco');
-  if (menuIco) menuIco.textContent = icon;
+  if (menuIco) menuIco.innerHTML = _pgIcon(icon, '');
   var wrap = slotEl.querySelector('#pgCanvasWrap');
   if (wrap) wrap.style.background = canvasBg;
   var stop1 = slotEl.querySelector('#pgAmbientStop1');
@@ -2793,18 +2831,18 @@ function _pgSetTimeOfDay(slotEl, hour) {
   var sunStatus;
   if (isDay) {
     var side = (sunFrac < 0.5) ? _pgT('widget.pitch.sunRise', 'Rising East') : _pgT('widget.pitch.sunSet', 'Setting West');
-    sunStatus = _pgT('widget.pitch.sunAltitude', '☀️ Sun: Altitude {n}° ({side})', { n: Math.round(Math.sin(sunFrac * Math.PI) * 65), side: side });
+    sunStatus = _pgT('widget.pitch.sunAltitude', 'Sun: Altitude {n}° ({side})', { n: Math.round(Math.sin(sunFrac * Math.PI) * 65), side: side });
   } else {
-    sunStatus = _pgT('widget.pitch.sunBelow', '☀️ Sun: Below Horizon (Night)');
+    sunStatus = _pgT('widget.pitch.sunBelow', 'Sun: Below Horizon (Night)');
   }
   var moonText = (cur && cur.moon) ? cur.moon : (cur && cur.moonEmoji ? cur.moonEmoji : '—');
   var moonStatus;
   if (isMoonVisible) {
-    moonStatus = _pgT('widget.pitch.moonVisible', '🌙 Moon: {m}', { m: moonText });
+    moonStatus = _pgT('widget.pitch.moonVisible', 'Moon: {m}', { m: moonText });
   } else if (moonText && moonText !== '—' && cur && cur.moon) {
-    moonStatus = _pgT('widget.pitch.moonHidden', '🌙 Moon: {m} — below horizon', { m: moonText });
+    moonStatus = _pgT('widget.pitch.moonHidden', 'Moon: {m} — below horizon', { m: moonText });
   } else {
-    moonStatus = _pgT('widget.pitch.moonVisible', '🌙 Moon: {m}', { m: '—' });
+    moonStatus = _pgT('widget.pitch.moonVisible', 'Moon: {m}', { m: '—' });
   }
   var hudSun = slotEl.querySelector('#pgHudSun');
   var hudMoon = slotEl.querySelector('#pgHudMoon');
@@ -3165,6 +3203,7 @@ function pitchGuidePanelMount(slotEl, props) {
   }
   bindAcc('pgHeadTactical', 'pgAccTactical');
   bindAcc('pgHeadQuality', 'pgAccQuality');
+  bindAcc('pgHeadContext', 'pgAccContext');
 
   // Close overflow menus on outside click
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
@@ -3240,7 +3279,7 @@ function pitchGuideOpenFullPanel(slotEl, props) {
   ov.setAttribute('aria-label', title);
   ov.innerHTML =
     '<div class="pg-full-modal-head">' +
-      '<div class="pg-full-modal-title"><span class="pg-full-modal-ico" aria-hidden="true">⛺</span> ' + _pgEsc(title) + '</div>' +
+      '<div class="pg-full-modal-title"><span class="pg-full-modal-ico" aria-hidden="true">' + _pgIcon('svgCamp', '') + '</span> ' + _pgEsc(title) + '</div>' +
       '<button type="button" class="pg-full-modal-close" data-pg-full-close aria-label="' + _pgEsc(closeAria) + '"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg></button>' +
     '</div>' +
     '<div class="pg-full-modal-body" data-pg-full-body></div>';
