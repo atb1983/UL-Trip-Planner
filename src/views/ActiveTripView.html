@@ -9027,6 +9027,14 @@
     --at-cat-bg: rgba(52, 211, 153, 0.10);
     --at-cat-bd: rgba(52, 211, 153, 0.28);
   }
+  /* The weather timeline's recommended start / camp / return times have their
+     own switch (user request 2026-11-17): advice, not plan. */
+  .at-tl-row[data-at-tl-cat="advice"],
+  .at-tl-filter-pill[data-at-tl-filter="advice"] {
+    --at-cat: #a78bfa;
+    --at-cat-bg: rgba(167, 139, 250, 0.10);
+    --at-cat-bd: rgba(167, 139, 250, 0.28);
+  }
   .at-tl-row[data-at-tl-cat="weather"],
   .at-tl-filter-pill[data-at-tl-filter="weather"] {
     --at-cat: #ef4444;
