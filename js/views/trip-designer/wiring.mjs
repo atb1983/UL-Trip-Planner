@@ -156,10 +156,24 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
             pendingHint = String(window.tdGetPendingOfflineCacheHint(state, canvasEl) || '');
           }
         } catch (_) { pendingHint = ''; }
-        var sum = (typeof window.tdOfflineCacheSummary === 'function') ? (window.tdOfflineCacheSummary(state, canvasEl) || {}) : {};
-        var fcNeeded = (sum.forecast && sum.forecast !== 'off' && sum.forecast !== 'saved');
-        var mapNeeded = (sum.map && sum.map !== 'off' && sum.map !== 'ready' && sum.map !== 'empty');
-        var shouldCache = !tdEditModeActive && (!!pendingHint || fcNeeded || mapNeeded);
+        // The card's own verdict decides, through its ONE helper: a cache that
+        // no longer covers the trip is "Needs re-cache" even when every row
+        // still reads Saved, and checking only the row states (forecast
+        // 'saved' + map 'off') missed exactly that case — CREATE TRIP left a
+        // stale trip uncached (user report 2026-11-17: press CREATE TRIP on a
+        // card that says Needs re-cache and nothing is re-cached).
+        var needsCache = false;
+        try {
+          needsCache = (typeof window.tdCreateNeedsCaching === 'function')
+            ? !!window.tdCreateNeedsCaching(state, canvasEl)
+            : false;
+        } catch (_) { needsCache = false; }
+        if (!needsCache && typeof window.tdOfflineCacheSummary === 'function') {
+          var sum = window.tdOfflineCacheSummary(state, canvasEl) || {};
+          needsCache = !!((sum.forecast && sum.forecast !== 'off' && sum.forecast !== 'saved')
+            || (sum.map && sum.map !== 'off' && sum.map !== 'ready' && sum.map !== 'empty'));
+        }
+        var shouldCache = !tdEditModeActive && (!!pendingHint || needsCache);
         if (shouldCache) {
           var cacheStartLabel = (typeof tdResolveBadgeText === 'function')
             ? tdResolveBadgeText('designer.offline.cachingBeforeCreate', 'Caching for offline…')
