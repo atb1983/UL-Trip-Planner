@@ -1040,6 +1040,29 @@ async function runTests() {
     t.assert(resolved.source === 'inline' && resolved.waypoints.length === 3,
       'the record resolves as the trip route (source inline)');
 
+    // A ROUND TRIP comes home (user report 2026-11-17): the chain closes at the
+    // origin once, and the synthesized Active Trip route does too.
+    const loop = h.buildTripRoute({
+      originLat: 40.4, originLon: -3.7, originName: 'Home',
+      destinationLat: 41.5, destinationLon: -3.2, destinationName: 'Summit',
+      roundTrip: true, activity: 'walk',
+    });
+    t.assert(loop.waypoints.length === 3 && loop.waypoints[2].name === 'Home'
+      && loop.waypoints[2].lat === 40.4,
+      'a round trip closes its route record back at the origin (got '
+        + loop.waypoints.length + ' waypoints)');
+    const loopSynth = h.resolveActiveRoute({
+      originLat: 40, originLon: -3, destinationLat: 41, destinationLon: -4, roundTrip: true,
+    }, { synthesize: true, coordsOnly: true });
+    t.assert(loopSynth.waypoints.length === 3 && loopSynth.waypoints[2].lat === 40,
+      'and the synthesized active-trip route comes home too (got '
+        + loopSynth.waypoints.length + ')');
+    const oneWay = h.buildTripRoute({
+      originLat: 40.4, originLon: -3.7, destinationLat: 41.5, destinationLon: -3.2,
+    });
+    t.assert(oneWay.waypoints.length === 2,
+      'a one-way trip keeps a one-way route (no invented return)');
+
     t.assert(typeof loadHelpers().win.RouteUiHelpers.buildTripRoute === 'function',
       'the window bridge carries buildTripRoute for the classic designer');
   });

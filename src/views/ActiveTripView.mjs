@@ -23875,6 +23875,30 @@ function atTransportForActivity(act) {
   return AT_ACTIVITY_TRANSPORT[key] || 'walk';
 }
 
+// A deployed draft saved before the chain learned the return still carries a
+// one-way route, so the READER closes the loop from the origin (user report
+// 2026-11-17: roundTrip was in the draft, the route was not). A route that
+// already ends at the origin is left alone: this compares the stored points,
+// it does not re-geocode.
+var AT_ROUTE_SAME_POINT_DEG = 0.01;
+function atRoundTripRouteWaypoints(draft, waypoints) {
+  var list = Array.isArray(waypoints) ? waypoints.slice() : [];
+  if (!draft || !draft.roundTrip || list.length < 2) return list;
+  var first = list[0] || null;
+  var last = list[list.length - 1] || null;
+  var firstLat = Number(first && first.lat), firstLon = Number(first && first.lon);
+  var lastLat = Number(last && last.lat), lastLon = Number(last && last.lon);
+  if (!isFinite(firstLat) || !isFinite(firstLon)) return list;
+  if (isFinite(lastLat) && isFinite(lastLon)
+      && Math.abs(lastLat - firstLat) <= AT_ROUTE_SAME_POINT_DEG
+      && Math.abs(lastLon - firstLon) <= AT_ROUTE_SAME_POINT_DEG) return list;
+  list.push({
+    lat: firstLat, lon: firstLon,
+    name: first.name || draft.originName || draft.origin || 'Start'
+  });
+  return list;
+}
+
 function globalGetActiveTripRoute() {
   var draft = {};
   try { draft = atReadRawTripDraft() || {}; } catch (_) { /* best-effort */ }
@@ -23891,7 +23915,8 @@ function globalGetActiveTripRoute() {
       return {
         routeId: resolved.routeId, routeName: resolved.routeName,
         routeFeature: resolved.routeFeature, transportMode: resolved.transportMode,
-        waypoints: resolved.waypoints, pendingNames: resolved.pendingNames
+        waypoints: atRoundTripRouteWaypoints(draft, resolved.waypoints),
+        pendingNames: resolved.pendingNames
       };
     }
   } catch (_) { /* best-effort — fall through to the pre-boot shape */ }

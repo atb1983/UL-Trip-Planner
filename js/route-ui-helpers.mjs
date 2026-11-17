@@ -943,6 +943,21 @@ function _tripChain(d, opts) {
     var unplacedDest = String(d.destinationName || d.destination).trim();
     if (unplacedDest) points.push({ name: unplacedDest });
   }
+  // A ROUND TRIP COMES HOME (user report 2026-11-17). The chain ended at the
+  // far point, so every route reader built from it — the deployed draft's own
+  // route record, the Active Trip's synthesized route, the MAP button and the
+  // Trip Route widget — drew a one-way line while the designer's band listed
+  // the return. The chain is the ONE place both the writer and the synthesizer
+  // read, so the loop closes here, exactly once.
+  if (d.roundTrip && points.length >= 2 && waypoints.length >= 2) {
+    var home = waypoints[0];
+    if (home && typeof home.lat === 'number' && typeof home.lon === 'number') {
+      var homeBack = { lat: home.lat, lon: home.lon,
+        name: home.name || d.originName || d.origin || 'Start' };
+      waypoints.push(homeBack);
+      points.push(homeBack);
+    }
+  }
   return { waypoints: waypoints, points: points, pendingNames: pendingNames };
 }
 
