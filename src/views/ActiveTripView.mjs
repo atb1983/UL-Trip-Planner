@@ -4888,6 +4888,47 @@ function atFormatOverdueLabel(totalMins) {
 // yet past it, and overdue carries { plannedEndMs, overdueAtMs, minsPast,
 // label } once now > planned end + the fixed 60-minute grace. Informational
 // ONLY: we never auto-complete, never extend, never block.
+/**
+ * The trip's planned END, in epoch ms — ONE rule for every Active Trip surface.
+ *
+ * The designer's `tdTripEndDate` owns the shape rules: a sub-day plan ends at
+ * start + its hours, a day trip ends half an hour inside its own start day's
+ * daylight (not 24 h later), an overnight plan ends at the next sunrise, and a
+ * multi-day trip ends the same way on its last day. Every surface here used to
+ * do its own `start + durationDays * 24h`, which painted a day trip's window as
+ * ending the NEXT morning: the env band, the conditions dialog, the timeline's
+ * planned return and the Trip Route widget's timing line all disagreed with the
+ * designer's range for the same trip (user report 2026-11-17: start Nov 17
+ * 08:30, "planned return: 18 Nov, 08:30" beside the designer's 17:38).
+ *
+ * The duration arithmetic is the fallback for a shell without the designer
+ * includes (partial boots, isolated tests), never the rule when the canonical
+ * owner is present. `fallbackStartMs` lets a caller that derived the departure
+ * from the plan's schedule (a draft with no `startDate`) still size the window.
+ * Returns 0 when the plan is not sized.
+ */
+function atTripEndMs(draft, fallbackStartMs) {
+  var d = draft || {};
+  var parsedStart = Date.parse(d.startDate);
+  var hasOwnStart = isFinite(parsedStart) && parsedStart > 0;
+  var startMs = hasOwnStart ? parsedStart : (Number(fallbackStartMs) || 0);
+  if (!startMs) return 0;
+  var dur = Number(d.durationDays);
+  if (!isFinite(dur) || dur <= 0) return 0;
+  try {
+    // The canonical rule needs the draft's own start (it reads the sun for
+    // THAT day), so a schedule-derived fallback start uses the arithmetic.
+    if (hasOwnStart && typeof globalThis.tdTripEndDate === 'function') {
+      var end = globalThis.tdTripEndDate(d);
+      // Duck-typed, not `instanceof Date`: a seam crossing a realm boundary
+      // (vm sandbox, iframe) hands back a Date whose constructor is not this
+      // realm's, and `instanceof` would reject a perfectly good answer.
+      if (end && typeof end.getTime === 'function' && !isNaN(end.getTime())) return end.getTime();
+    }
+  } catch (_) { /* fall through to the duration arithmetic */ }
+  return startMs + dur * 86400000;
+}
+
 var AT_ENDING_SOON_MIN = 30;
 function atTripWindowEndInfo() {
   try {
@@ -4896,9 +4937,10 @@ function atTripWindowEndInfo() {
     if (!draft || !draft.startDate) return null;
     var startMs = new Date(draft.startDate).getTime();
     if (isNaN(startMs)) return null;
-    var durDays = (typeof draft.durationDays === 'number' && isFinite(draft.durationDays) && draft.durationDays > 0)
-      ? draft.durationDays : 1;
-    var plannedEndMs = startMs + durDays * 86400000;
+    // The SAME end the card prints (atTripEndMs), so ending-soon/overdue fire
+    // on the window the user was shown rather than 24 h after a day trip.
+    var plannedEndMs = atTripEndMs(draft);
+    if (!plannedEndMs) return null;
     var now = Date.now();
     var minsLeft = Math.floor((plannedEndMs - now) / 60000);
     var graceMs = 60 * 60 * 1000;
@@ -7941,8 +7983,10 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
   if (/^(start|destination)$/i.test(originName)) originName = '';
   add(startMs, 'plannedStart', { name: originName });
   var tripDays = Number(d.durationDays);
-  var tripEndMs = (isFinite(startMs) && startMs > 0 && isFinite(tripDays) && tripDays > 0)
-    ? startMs + tripDays * 86400000 : 0;
+  // The plan's own end (atTripEndMs), not start + 24 h: this feeds the return
+  // row every surface reads, including the Trip Route widget's timing line.
+  // A draft with no startDate takes the schedule's own departure as its start.
+  var tripEndMs = atTripEndMs(d, startMs);
   // The HOMECOMING stop: the schedule may state the return as a plain stop at
   // the origin (an ETA) rather than a `kind: 'return'` entry. That stop is the
   // leg home; a second return row would be the same place at a different
@@ -8499,7 +8543,9 @@ function atComposeTripConditions(draft, cs) {
   var windowTxt = '';
   if (isFinite(startMs) && startMs > 0) {
     windowTxt = atTimelineWhen(startMs);
-    if (isFinite(days) && days >= 1) windowTxt += ' → ' + atTimelineWhen(startMs + days * 86400000);
+    // The SAME planned end the rest of the view states (atTripEndMs).
+    var condEndMs = atTripEndMs(d);
+    if (condEndMs) windowTxt += ' → ' + atTimelineWhen(condEndMs);
   }
   var parts = [duration];
   if (isOvernight) parts.push(_atT('at.timeline.condOvernight', 'Overnight'));
@@ -8728,7 +8774,10 @@ function atTimelineTripWindowHtml(draft) {
   var startMs = Date.parse(d.startDate);
   var days = Number(d.durationDays);
   if (!isFinite(startMs) || startMs <= 0 || !isFinite(days) || days <= 0) return '';
-  var endMs = startMs + days * 86400000;
+  // The SAME planned end the designer's range states (atTripEndMs) — a day
+  // trip ends inside its own daylight, not at the same clock time tomorrow.
+  var endMs = atTripEndMs(d);
+  if (!endMs) return '';
   var sDay = _atTlDayLabel(startMs);
   var eDay = _atTlDayLabel(endMs);
   var sTime = atTimelineClock(startMs);
