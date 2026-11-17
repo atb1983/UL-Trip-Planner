@@ -579,6 +579,10 @@ globalThis.tdRefreshHeroChips = function tdRefreshHeroChips(canvasEl, state) {
       // trip that camps (user report).
       durationSource: state.durationSource === 'overnight' ? 'overnight' : '',
       durationType: true,
+      // The plan's SHAPE rides the duration chip too (user request): a round
+      // trip's length is a there-and-back length, so the chip says so instead
+      // of leaving 'Quick Trip · 2h' to imply a one-way plan.
+      roundTrip: !!state.roundTrip,
       rel: relLabel || undefined
     });
     return;

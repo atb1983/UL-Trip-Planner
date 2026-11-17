@@ -16464,7 +16464,10 @@ function atSyncTripChips(canvas, draft, activityEmoji) {
         // ('⛺ 2-Day Trip · 2d') with the designer's td-rng-type green
         // treatment instead of the plain '⏱ 2d' pill — one glance tells
         // both the type and the length.
-        durationType: true
+        durationType: true,
+        // The deployed draft carries the plan's shape; the duration chip states
+        // it beside the length, the same way the designer hero does.
+        roundTrip: !!draft.roundTrip
       });
       // No colour tint on the activity chip (user request: the tint had no
       // meaning a reader could act on, and it was the row's loudest colour).
