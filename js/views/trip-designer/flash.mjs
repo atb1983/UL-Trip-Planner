@@ -862,7 +862,13 @@ globalThis.tdWireEnvRefresh = function tdWireEnvRefresh(card) {
      state: a perfectly fresh payload with nothing to report is exactly when a
      user decides to re-fetch anyway. */
   function _tdEnvDoRefresh() {
-    var state = tdGetState();
+    // The state THIS card was rendered from, not the designer's store.
+    // `tdRefreshEnvironmentPreview` stamps it on the card, and the SAME card is
+    // mounted by the Briefing and the Active Trip, where tdGetState() is the
+    // designer's (often empty) store — reading it here made the ↻ and the
+    // empty-strip Refresh a silent no-op on those surfaces (user report
+    // 2026-11-17: "refresh here doesn't work … cta doesn't seem to work").
+    var state = card.__tdEnvState || ((typeof tdGetState === 'function') ? tdGetState() : null);
     // Every refresh refreshes the WHOLE trip: the route cells that are missing
     // or stale (never the fresh ones — which is what makes a second press free)
     // plus the place the card is showing. A null return means the trip-wide seam
