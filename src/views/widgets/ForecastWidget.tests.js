@@ -2981,6 +2981,12 @@ async function runTests() {
     t.assert(slot.querySelector('[data-bind="fc-mp-low"]').textContent === '11°',
       'mini low resolves today from current (got '
         + slot.querySelector('[data-bind="fc-mp-low"]').textContent + ')');
+    // The mock slot resolves [data-bind] only; the label contract is read from
+    // the template it renders (label immediately before the reading it names).
+    var mpHtml = slot.innerHTML;
+    t.assert(/data-fc-mini-max="1"[^>]*>Max<\/span><span class="fc-mp-high"/.test(mpHtml)
+      && /data-fc-mini-min="1"[^>]*>Min<\/span><span class="fc-mp-low"/.test(mpHtml),
+      'mini range names which degree is the max and which is the min, each label against its reading');
     t.assert(slot.querySelector('[data-bind="fc-high-0"]').textContent === '11°',
       'today card high uses the same range rule as the hero');
     t.assert(slot.querySelector('[data-bind="fc-high-1"]').textContent === '16°',
