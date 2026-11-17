@@ -1221,7 +1221,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       : { carryWt: 0, carryCount: 0, packedCount: 0 };
     var out = { chip: '', carryG: s.carryWt || 0, targetG: targetG };
     if (!s.packedCount) {
-      out.chip = '<div class="gp-bp-chip gp-bp-chip--warn"><span class="ic">&#9888;&#65039;</span>' +
+      out.chip = '<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#128161;</span>' +
         '<span>' + _esc(_tR('widget.gearPack.advisory.selectToCalculate',
           'Select items in the checklist to calculate your Base Pack Weight against the ' + targetKg + ' kg target.')) + '</span></div>';
       return out;
@@ -1233,7 +1233,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       // placeholders, which is exactly the case this branch separates (user
       // report: "but I did add carry elements").
       out.chip = s.carryCount > 0
-        ? '<div class="gp-bp-chip gp-bp-chip--warn"><span class="ic">&#9888;&#65039;</span>' +
+        ? '<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#128161;</span>' +
           '<span><b>' + _esc(_tR('widget.gearPack.advisory.carryNoWeight',
             'Carry items packed, none with a weight yet.')) + '</b> ' +
           _esc(_tR('widget.gearPack.advisory.carryNoWeightHint',
