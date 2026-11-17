@@ -8950,7 +8950,11 @@ function atTimelineHostClick(ev) {
       if (fid && Object.prototype.hasOwnProperty.call(atTimelineFilters, fid)) {
         atTimelineFilters[fid] = !atTimelineFilters[fid];
         var panel = (host && host.closest) ? host.closest('.at-side-panel') : null;
-        atRenderBriefingTimeline(panel);
+        // Re-render the SAME host that received the click: briefing and
+        // active-trip timelines use different host IDs, so rendering without
+        // opts can target the wrong/default host and make pills appear inert.
+        var tlOpts = (host && host.id) ? { host: host, hostId: host.id } : { host: host };
+        atRenderBriefingTimeline(panel, null, null, tlOpts);
       }
       return;
     }
