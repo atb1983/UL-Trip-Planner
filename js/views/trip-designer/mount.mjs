@@ -580,46 +580,28 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
       tdRefreshWhenSummary(canvasEl);
     }
 
-    // Restore in-progress (uncreated) selections unless an explicit
-    // restore/edit/prefill flow already owns the mount. Persisted until Reset.
-    var _scratchRestored = false;
+    // A DRAFT IS A TRIP ONLY WHEN THE USER PRESSED CREATE TRIP (user rule
+    // 2026-11: "if the user didn't press the create trip CTA, that trip is
+    // considered a discarded trip. we cannot resume a trip that hasn't been
+    // confirmed as created trip").
+    //
+    // This mount used to HYDRATE the un-created "scratch" blob back into the
+    // form — origin, stops, route, distance, crew — so a form the reader had
+    // merely typed into came back as a trip on the next visit. There is no
+    // resume door for it now: an explicit resume / edit / prefill still owns
+    // its own (created-gated) path, and everything else is discarded here, on
+    // the same terms as leaving the designer.
     if (!resumeWork && !routePending && state) {
       try {
-        var _hasCreatedTrip = (typeof window !== 'undefined' && typeof window.tdReadCreatedDraft === 'function')
-          ? !!window.tdReadCreatedDraft() : false;
-        var _rawScratch = (!_hasCreatedTrip && typeof window !== 'undefined' && window.localStorage)
-          ? window.localStorage.getItem(DESIGNER_DRAFT_KEY) : null;
-        if (_rawScratch) {
-          var _scratch = JSON.parse(_rawScratch);
-          var _isCreatedScratch = (typeof window.tdDraftIsCreated === 'function')
-            ? window.tdDraftIsCreated(_scratch) : !!(_scratch && _scratch.created === true);
-          if (_scratch && !_isCreatedScratch && tdHasFormContent(_scratch)) {
-            // Reuse the edit/inspiration hydration shape for form fields.
-            // Clear route-applied canvas handle first; hydration will reapply if needed.
-            try { canvasEl._tdRoute = null; } catch (_) {}
-            if (typeof tdHydrateInspirationDraft === 'function') {
-              tdHydrateInspirationDraft(canvasEl, _scratch);
-            }
-            // Restore fields not covered by inspiration hydration.
-            if (_scratch.routeId) state.routeId = String(_scratch.routeId);
-            if (_scratch.routeName) state.routeName = String(_scratch.routeName);
-            if (_scratch.route && typeof _scratch.route === 'object') state.route = _scratch.route;
-            state.roundTrip = !!_scratch.roundTrip;
-            if (typeof _scratch.distance === 'number' && _scratch.distance >= 0) state.distance = _scratch.distance;
-            state.distanceSource = _scratch.distanceSource || state.distanceSource || '';
-            if (_scratch.tripName) state.tripName = String(_scratch.tripName);
-            state.tripNameAuto = _scratch.tripNameAuto === true;
-            if (_scratch.notes) state.notes = String(_scratch.notes);
-            state.crew = _scratch.crew || state.crew || '';
-            tdRenderCrewMembers(canvasEl);
-            if (typeof tdSyncRouteShapeUi === 'function') tdSyncRouteShapeUi(canvasEl, state);
-            if (typeof tdRenderLocationPills === 'function') tdRenderLocationPills(canvasEl, state);
-            if (typeof tdRefreshRouteDistance === 'function') tdRefreshRouteDistance(canvasEl, state);
-            if (typeof tdRefreshCompletion === 'function') tdRefreshCompletion(canvasEl, state);
-            _scratchRestored = true;
-          }
-        }
-      } catch (_) { /* corrupt scratch — ignore */ }
+        // The seam is a global (draft.mjs publishes it on globalThis), so it is
+        // resolved from ANY host — the `window.`-only guard skipped it in a
+        // context whose global is not the window object.
+        var _discardScratch = (typeof tdDiscardUncreatedDraft === 'function')
+          ? tdDiscardUncreatedDraft
+          : ((typeof window !== 'undefined' && typeof window.tdDiscardUncreatedDraft === 'function')
+            ? window.tdDiscardUncreatedDraft : null);
+        if (_discardScratch) _discardScratch();
+      } catch (_) { /* best-effort discard */ }
     }
 
     // Recreate extra destination pills from a restored draft.
@@ -686,9 +668,9 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
 
     // The banner: a persisted collapsed preference is a RESTORE, so only a
     // mount with work behind it may read it. "Work" here is the explicit
-    // restore OR a stored draft — a draft means the form has contents to come
-    // back to, so the banner is not the thing asking for input and must not
-    // pulse. It is NOT a reason to OPEN the sections (that stays `resumeWork`,
+    // restore OR a CREATED trip draft — an un-created blob is discarded scratch
+    // (see the discard above), so it is not work and must not suppress the
+    // banner's entry pulse. It is NOT a reason to OPEN the sections (that stays `resumeWork`,
     // pinned in the progressive-disclosure group). A new trip has neither and
     // expands the gate, overwriting the preference so the previous trip's
     // collapsed banner cannot greet the next one (user report: "when creating
@@ -696,13 +678,14 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     // are expanded. it should be the other way around").
     var draftContent = false;
     try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        var rawDraft = window.localStorage.getItem(DESIGNER_DRAFT_KEY);
-        if (rawDraft) {
-          var parsedDraft = JSON.parse(rawDraft);
-          draftContent = !!(parsedDraft && typeof parsedDraft === 'object' && tdHasFormContent(parsedDraft));
-        }
-      }
+      // Created only: ask the ONE seam, never storage directly — an un-created
+      // blob has just been discarded and must not count as work behind the
+      // mount (that is what restored the previous trip's collapsed banner).
+      var _readCreated = (typeof tdReadCreatedDraft === 'function')
+        ? tdReadCreatedDraft
+        : ((typeof window !== 'undefined' && typeof window.tdReadCreatedDraft === 'function')
+          ? window.tdReadCreatedDraft : null);
+      draftContent = _readCreated ? !!_readCreated() : false;
     } catch (_) {}
     if (resumeWork || draftContent) {
       tdRestorePresetsBannerState(canvasEl);
@@ -1243,14 +1226,16 @@ function _wireDesignerModeMount() {
       // is disabled, so nothing is lost by this reset. Runs on EVERY
       // non-designing transition, including 'deployed' (Create Trip).
       try { tdStateStore.reset(); } catch (_) { /* best-effort */ }
-      // Persist in-progress selections across designer exits (until Reset), but
-      // never treat an uncreated draft as a deployed trip. Created/deployed
-      // drafts are left untouched; Reset is the explicit way to clear scratch.
+      // Leaving DISCARDS an un-created trip (user rule: no CREATE TRIP, no
+      // trip). This used to persist the form as scratch so it could be resumed
+      // — that is exactly the door the rule closes. A created/deployed draft is
+      // never touched here (tdDiscardUncreatedDraft refuses it).
       try {
-        var stLeave = (typeof tdGetState === 'function') ? tdGetState() : null;
-        var hasCreatedTripLeave = (typeof window !== 'undefined' && typeof window.tdReadCreatedDraft === 'function')
-          ? !!window.tdReadCreatedDraft() : false;
-        if (!hasCreatedTripLeave && stLeave && typeof tdSaveDraft === 'function') tdSaveDraft(stLeave);
+        var _discardLeave = (typeof tdDiscardUncreatedDraft === 'function')
+          ? tdDiscardUncreatedDraft
+          : ((typeof window !== 'undefined' && typeof window.tdDiscardUncreatedDraft === 'function')
+            ? window.tdDiscardUncreatedDraft : null);
+        if (_discardLeave) _discardLeave();
       } catch (_) { /* best-effort */ }
       // 'deployed' is OWNED by ActiveTripView — the designer must never
       // touch the canvas on that transition. This subscriber is registered

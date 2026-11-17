@@ -4446,6 +4446,21 @@ async function runTests() {
       'draft ignored: destination NOT loaded into state');
     t.assert(st && !st.activity,
       'draft ignored: What activity NOT loaded from draft (blank default, got: ' + (st && st.activity) + ')');
+    // …and it is NOT RESUMED (user rule 2026-11: "if the user didn't press the
+    // create trip CTA, that trip is considered a discarded trip. we cannot
+    // resume a trip that hasn't been confirmed as created trip"). The mount's
+    // deferred pass discards the prior session's blob before the new session
+    // seeds its own; either way the OLD values must never come back. Flush a
+    // macrotask so that pass has run.
+    await new Promise(function (r) { setTimeout(r, 10); });
+    var scratchAfter = sb.sandbox.window.localStorage.getItem('td_shell_designer_draft');
+    t.assert(!scratchAfter
+      || (scratchAfter.indexOf('Lakeside Trail') === -1 && scratchAfter.indexOf('Peak Trip') === -1),
+      'the un-created draft is not resumed (stored blob after mount: '
+        + String(scratchAfter === null ? '(removed)' : scratchAfter) + ')');
+    t.assert(st && st.destination !== 'Lakeside Trail' && st.tripName !== 'Peak Trip',
+      'no draft value survived in state (destination="' + (st && st.destination)
+        + '", tripName="' + (st && st.tripName) + '")');
 
     // (b) Suggested chip fill. Chips render in the mount's deferred
     //     init — flush a macrotask, then click the first rendered chip.
@@ -4585,6 +4600,56 @@ async function runTests() {
     const when2 = sb2.canvas.querySelector('#td-sec-when');
     t.assert(when2 && !when2.classList.contains('collapsed'),
       'relax chip: When EXPANDS (all sections open after a trip-idea pick)');
+  });
+
+  // User report: after picking a suggestion the destination became "non
+  // editable" and the estimated distance disappeared. Both had one cause — a
+  // suggestion names its destination, and a name-only point has no coordinates,
+  // so the chain had nothing to MEASURE. The pill also never went through its
+  // renderer: `.filled` (which reveals the pencil/clear) stayed off while the
+  // empty-state i18n hook stayed on. The chain now reports the trip's PLANNED
+  // distance until coordinates arrive, and the pill renders as a real value.
+  await tester.group('WHERE chain: a named-only destination keeps its distance and edit affordances', (t) => {
+    const i18n = minimalI18nDict();
+    const sb = buildSandbox({ overrides: { i18nDict: i18n } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const st = sb.sandbox.window.__tripDesignerState;
+    st.origin = 'ciudad real, es';
+    st.originName = 'ciudad real, es';
+    st.originLat = 38.9862; st.originLon = -3.9291;
+    st.destination = 'Ermita-convento de Nuestra Señora de la Estrella';
+    st.destinationName = '';
+    st.destinationLat = null; st.destinationLon = null;
+    st.destinations = [];
+    st.distance = 26;
+    st.roundTrip = false;
+    sb.sandbox.tdRenderLocationPills(sb.canvas, st);
+
+    const pill = sb.canvas.querySelector('#td-pill-dest');
+    const txt = sb.canvas.querySelector('#td-pill-dest-text');
+    t.assert(pill && pill.classList.contains('filled'),
+      'a named destination FILLS the pill (the pencil/clear depend on .filled)');
+    t.assert(txt && txt.textContent.indexOf('Ermita') === 0,
+      'the pill states the place, not the empty placeholder (got "' + (txt && txt.textContent) + '")');
+    t.assert(txt && txt.getAttribute('data-i18n') === null,
+      'a filled pill drops the empty-state i18n hook (a locale pass cannot overwrite it)');
+
+    const dist = sb.canvas.querySelector('#td-route-dist');
+    const total = sb.canvas.querySelector('[data-bind="td-route-dist-total"]');
+    t.assert(dist && dist.hidden === false,
+      'the chain states a distance even when the destination has no coordinates');
+    t.assert(total && total.textContent.indexOf('26') !== -1
+      && /planned|previst/.test(total.textContent),
+      'the planned figure is named as planned (got "' + (total && total.textContent) + '")');
+
+    // A placeable chain still wins: with coordinates the strip reads the
+    // straight-line measurement, never the plan's own figure.
+    st.destinationLat = 39.06; st.destinationLon = -3.88;
+    sb.sandbox.tdRefreshRouteDistance(sb.canvas, st);
+    t.assert(dist && dist.hidden === false && total
+      && !/planned|previst/.test(total.textContent),
+      'a measured total replaces the planned one (got "' + (total && total.textContent) + '")');
   });
 
   // Preset trips carry a REAL effort grade (user report: the hero's ⚡ badge
@@ -9779,12 +9844,15 @@ async function runTests() {
       if (from === -1) return '';
       return h.slice(from, h.indexOf('</div>', from));
     })();
+    // Rows, not emoji chips: the mountain glyph is mapped to stroke SVG by the
+    // renderer, so the assertions read the LABEL (the icon's own contract is
+    // pinned by the icon test).
     t.assert(wpList && stripHtml.indexOf('class="td-env-wp td-env-wp-primary"') !== -1
-      && stripHtml.indexOf('🏔️ Yosemite') !== -1,
-      'destination chip carries the primary class (got "' + stripHtml + '")');
-    t.assert(stripHtml.indexOf('⛰️ Camp 2') !== -1
-      && stripHtml.indexOf('⛰️ Camp 2') < stripHtml.indexOf('🏔️ Yosemite'),
-      'waypoint strip renders stops before the destination (got "' + stripHtml + '")');
+      && stripHtml.indexOf('Yosemite') !== -1,
+      'destination row carries the primary class (got "' + stripHtml + '")');
+    t.assert(stripHtml.indexOf('Camp 2') !== -1
+      && stripHtml.indexOf('Camp 2') < stripHtml.lastIndexOf('Yosemite'),
+      'waypoint rows render stops before the destination (got "' + stripHtml + '")');
 
     // (a2) The strip is a VERTICAL list, a round trip closes with the START
     //      again, and the estimated time per row comes from the trail timeline

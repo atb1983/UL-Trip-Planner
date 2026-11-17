@@ -1456,10 +1456,23 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
         if (realDest && typeof tdPlaceNamedTripPoints === 'function') {
           try { tdPlaceNamedTripPoints(canvasEl, state); } catch (_) { /* best-effort */ }
         }
-        // The shape control only renders with a destination, so it is synced
-        // AFTER the pill lands — otherwise the chip's round-trip decision is
-        // stored on state but the Where section still shows "One way".
-        if (typeof suggest.roundTrip === 'boolean' && typeof tdSyncRouteShapeUi === 'function') {
+        // Repaint the WHERE chain through its ONE renderer (user report: after
+        // picking a suggestion the destination pill "becomes non editable",
+        // and the estimated distance is missing). Writing the pill's TEXT by
+        // hand below was not enough: `.filled` is what reveals the pencil and
+        // the clear control, only the renderer drops the empty-state i18n
+        // hook, and only the renderer refreshes the straight-line distance +
+        // the route actions. When the name could not be placed synchronously
+        // (tdPlaceNamedTripPoints answers later, or never for an unresolvable
+        // name) nothing repainted, so the pill kept the empty-state class on
+        // top of a real place name and the distance stayed hidden.
+        if (typeof tdRenderLocationPills === 'function') {
+          try { tdRenderLocationPills(canvasEl, state); } catch (_) { /* best-effort */ }
+        } else if (typeof suggest.roundTrip === 'boolean' && typeof tdSyncRouteShapeUi === 'function') {
+          // Fallback for a partial mount without the pills renderer: the shape
+          // control only renders with a destination, so it is synced AFTER the
+          // pill lands — otherwise the chip's round-trip decision would be
+          // stored on state while the Where section still shows "One way".
           try { tdSyncRouteShapeUi(canvasEl, state); } catch (_) { /* best-effort */ }
         }
 
