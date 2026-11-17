@@ -180,6 +180,11 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fc-mp-now-lbl{font:800 9px/1 Inter,system-ui,sans-serif;letter-spacing:.6px;text-transform:uppercase;color:var(--text-tertiary,#64748b)}'
     + '.fc-mp-high{font-family:Sora,sans-serif;font-weight:850;font-size:15px;color:var(--text-primary,#f8fafc)}'
     + '.fc-mp-low{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:700}'
+    // The two degrees are a MAX and a MIN, not two more readings: name each
+    // (user request: "after Today we can say that the first number is the max
+    // temp and the second one is the min temp").
+    + '.fc-mp-range{display:inline-flex;align-items:baseline;gap:2px}'
+    + '.fc-mp-hl{font:800 8px/1 Inter,system-ui,sans-serif;letter-spacing:.5px;text-transform:uppercase;color:var(--text-tertiary,#64748b)}'
     + '[data-widget-state="mini"] .fc-card-strip{display:none!important}'
     + '[data-widget-state="mini"] .fc-hero{display:none!important}'
     + '[data-widget-state="mini"] .fc-meta-line{display:none!important}'
@@ -634,8 +639,14 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       // The label of the PAIR below it: two bare degrees beside "Now 19°" read as
       // three temperatures until this says whose they are.
       '<span class="fc-mp-txt">' + _esc(_t('widget.forecast.today', 'Today')) + '</span>' +
-      '<span class="fc-mp-high" data-bind="fc-mp-high">--</span>' +
-      '<span class="fc-mp-low" data-bind="fc-mp-low">--</span>' +
+      '<span class="fc-mp-range">' +
+        '<span class="fc-mp-hl" data-fc-mini-max="1">' + _esc(_t('widget.forecast.mini.max', 'Max')) + '</span>' +
+        '<span class="fc-mp-high" data-bind="fc-mp-high">--</span>' +
+      '</span>' +
+      '<span class="fc-mp-range">' +
+        '<span class="fc-mp-hl" data-fc-mini-min="1">' + _esc(_t('widget.forecast.mini.min', 'Min')) + '</span>' +
+        '<span class="fc-mp-low" data-bind="fc-mp-low">--</span>' +
+      '</span>' +
     '</div>';
 
     // Today hero strip (aligned with Forecast Detail hierarchy; keeps hourly
