@@ -8936,6 +8936,15 @@
     color: var(--text-tertiary, #94a3b8);
   }
   .at-tl-filters { position: relative; }
+  /* THE MENU MUST ESCAPE THE LOG'S SCROLL BOX. `.at-side-timeline` is a
+     max-height scroller, and when the log is short that box ends only a few
+     rows below the tools row: the open category menu was clipped there, so
+     its lower pills sat behind the panel's following cards (user report
+     2026-11-17). Releasing the overflow only while the menu is open leaves
+     the scrolling behaviour untouched the rest of the time. */
+  .at-side-timeline:has(.at-tl-filters-pop:not([hidden])) {
+    overflow: visible;
+  }
   .at-tl-filters-trigger {
     display: inline-flex;
     align-items: center;
@@ -8964,11 +8973,17 @@
     position: absolute;
     top: calc(100% + 4px);
     right: 0;
-    z-index: 12;
+    /* Above the rows and cards the menu overlaps — it is a menu, not part of
+       the log flow. The viewport cap keeps every pill reachable on a short
+       screen, with its own scroll if the list outgrows the cap. */
+    z-index: 60;
     display: flex;
     flex-direction: column;
     gap: 4px;
     min-width: 172px;
+    max-height: min(60vh, 320px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 6px;
     border: 1px solid rgba(6, 182, 212, 0.35);
     border-radius: 10px;
