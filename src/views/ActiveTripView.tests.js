@@ -14331,6 +14331,8 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'the route press reuses the mounted widget instead of remounting it');
   tester.assert(/Number\(cs\.startedAt\) > 0 \|\| cs\.tripState === 'active'/.test(atSrc),
     'and the route view is revealed only by a real start stamp');
+  tester.assert(atSrc.indexOf("inspector.__atfActivateTab('briefing')") !== -1,
+    'pressing Status switches the embedded widget back to its briefing pane');
 
   // The category menu is anchored under its trigger, so a SHORT log must not
   // clip it: the scroll box releases overflow while the menu is open, and the
@@ -14339,6 +14341,13 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   var timelineCss = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
   tester.assert(/\.at-side-tab\[hidden\]\s*\{\s*display:\s*none/.test(timelineCss),
     'hidden wins over the pill display, so the tab cannot leak before departure');
+  // The LIVE strip's first view is Status, not the planning Briefing (user
+  // request 2026-11-17), and its own pane?the timeline pane?states the inset
+  // the zero-padded live panel no longer provides.
+  tester.assert(/id="at-side-tab-briefing-activetrip"[^>]*data-i18n="widget\.activeTrip\.tab\.status"[^>]*>Status</.test(ct),
+    'the live strip names its first view Status, not the planning Briefing');
+  tester.assert(/#at-side-activetrip-panel #at-side-timeline-pane-activetrip\s*\{[^}]*padding:\s*0 12px 12px/.test(timelineCss),
+    'and the on-trail timeline keeps the panel inset the planning one gets from its padding');
   tester.assert(/\.at-side-timeline:has\(\.at-tl-filters-pop:not\(\[hidden\]\)\) \{\s*overflow: visible;/.test(timelineCss),
     'an open category menu escapes the log scroll box');
   tester.assert(/\.at-tl-filters-pop \{[^}]*z-index: 60;[^}]*max-height: min\(60vh, 320px\);[^}]*overflow-y: auto;/.test(timelineCss),
