@@ -1367,9 +1367,9 @@ async function runTests() {
     t.assert(empty.indexOf('data-gp-bp-advisory="1"') !== -1,
       'an empty checklist still renders the advisory (the warning used to have nowhere to live)');
     t.assert(empty.indexOf('Select items in the checklist to calculate your Base Pack Weight') !== -1,
-      'the popover\'s empty-state warning is now a chip on this card');
-    t.assert(empty.indexOf('gp-bp-chip--warn') !== -1,
-      'and it carries the warn treatment (its own CSS variant, not a borrowed one)');
+      'the popover\'s empty-state prompt is now a chip on this card');
+    t.assert(empty.indexOf('gp-bp-chip--info') !== -1,
+      'and it carries the info treatment (instructional, not a warning)');
     t.assert(empty.indexOf('Base Pack Weight') !== -1 && empty.indexOf('4.5 kg UL target') !== -1,
       'the caption states the load the advice is about when no pack is packed');
     t.assert(empty.indexOf('30 L') === -1,
@@ -1516,8 +1516,8 @@ async function runTests() {
       'a weightless carry pack states the weight as the missing thing');
     t.assert(weightless.indexOf('Only worn / consumable gear packed') === -1,
       'and does not claim the rows were worn or consumable');
-    t.assert(weightless.indexOf('gp-bp-chip--warn') !== -1,
-      'it is the warn tone — there IS work to do');
+    t.assert(weightless.indexOf('gp-bp-chip--info') !== -1,
+      'it is the info tone — instructional, not alarming');
   });
 
   await tester.group('mount renders the weather-driven card markup', (t) => {
