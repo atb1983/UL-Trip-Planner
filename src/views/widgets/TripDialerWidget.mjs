@@ -5398,6 +5398,23 @@ function mountTripDialerWidget(slotEl, props) {
         if (!_sLabel) { for (var _sj = 0; _sj < _stops.length; _sj++) { var _ss2 = _stops[_sj]; if (_ss2 && _ss2.plannedDepartureAt) { _sLabel = _fmtSched(_ss2.plannedDepartureAt); break; } } }
         if (!_eLabel) { for (var _sk = _stops.length - 1; _sk >= 0; _sk--) { var _ss3 = _stops[_sk]; if (_ss3 && (_ss3.plannedArrivalAt || _ss3.plannedDepartureAt)) { _eLabel = _fmtSched(_ss3.plannedArrivalAt || _ss3.plannedDepartureAt); break; } } }
       } catch (_) {}
+      // ONE planned return (user report 2026-11-17): the trip's end is the
+      // designer's `tdTripEndDate` — the SAME owner the Active Trip window and
+      // timeline state. The itinerary schedule is a DERIVED cache and can be
+      // stale: the reported trip's overnight plan read "Return: 17 Nov, 14:48"
+      // (the schedule's destination arrival) beside a window ending 18 Nov
+      // 08:23. The canonical end wins whenever the plan is sized; the schedule
+      // stays the fallback for a draft that cannot size one.
+      try {
+        if (typeof window !== 'undefined' && typeof window.tdTripEndDate === 'function') {
+          var _canonEnd = window.tdTripEndDate(draft);
+          // Duck-typed, not `instanceof Date`: a seam crossing a realm
+          // boundary hands back a Date from another realm.
+          if (_canonEnd && typeof _canonEnd.getTime === 'function' && !isNaN(_canonEnd.getTime())) {
+            _eLabel = _fmtT(_canonEnd.getTime());
+          }
+        }
+      } catch (_) { /* canonical unavailable — keep the schedule's answer */ }
       if (!_sLabel && _sMs) _sLabel = _fmtT(_sMs);
       if (!_eLabel && _eMs) _eLabel = _fmtT(_eMs);
       if (_sLabel || _eLabel) {
