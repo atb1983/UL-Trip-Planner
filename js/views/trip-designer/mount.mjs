@@ -1011,8 +1011,14 @@ if (typeof window !== 'undefined') {
         // Destination labels drive tdEnvSelectedLocLabel for a
         // destination-<n> forecast selection (same as the live state).
         destinations: Array.isArray(d.destinations) ? d.destinations.slice() : [],
+        // The plan's SHAPE is part of the trip this card describes. Without it
+        // the briefing's Conditions card (which renders from this DERIVED state,
+        // not the designer's live store) listed the route without its return leg
+        // and named the far point "Destination" — the route list changed the
+        // moment the trip started (user report 2026-11-17).
         forecastSource: d.forecastSource || 'live',
         envForecastLoc: d.envForecastLoc || null,
+        roundTrip: !!d.roundTrip,
       };
       // Fall back to stored home coords when the draft has no origin coords.
       if ((st.originLat == null || st.originLon == null) && typeof window !== 'undefined' && window.localStorage) {
