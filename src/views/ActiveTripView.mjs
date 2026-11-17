@@ -8553,7 +8553,8 @@ function atHasCompanionPets(draft) {
 // the summary and its detail cannot drift.
 function atComposeTripConditions(draft, cs) {
   var d = draft || {};
-  var checks = atBuildTripChecks(cs || {});
+  var c = cs || {};
+  var checks = atBuildTripChecks(c);
   var done = 0, owed = 0;
   for (var i = 0; i < checks.length; i++) {
     var chk = checks[i];
@@ -8563,7 +8564,14 @@ function atComposeTripConditions(draft, cs) {
   }
   var days = Number(d.durationDays);
   var startMs = Date.parse(d.startDate);
-  var isOvernight = (isFinite(days) && days > 1)
+  // The trip's SHAPE is the canonical predicate (durationSource / tripType /
+  // camps), never the day count: an overnight plan stores a frictional sub-day
+  // length (~0.97 d), so "days > 1" read a real overnight as a day trip beside
+  // a hero chip that correctly said Overnight (user report 2026-11-17).
+  var overnightPlan = false;
+  try { overnightPlan = atIsOvernightPlan(d); } catch (_) { overnightPlan = false; }
+  var isOvernight = overnightPlan
+    || (isFinite(days) && days > 1)
     || !!(d.itinerarySchedule && Array.isArray(d.itinerarySchedule.overnightCamps)
       && d.itinerarySchedule.overnightCamps.length);
   var pitch = false;
@@ -8579,9 +8587,36 @@ function atComposeTripConditions(draft, cs) {
     }
   } catch (_) { offline = true; }
   var pets = atHasCompanionPets(d);
-  var duration = (isFinite(days) && days > 1)
-    ? _atT('at.timeline.condDays', '{n} days', { n: Math.round(days) })
-    : _atT('at.timeline.condDayTrip', 'Day trip');
+  // ONE trip-shape vocabulary (user report 2026-11-17): the dialog states the
+  // same label the hero's duration chip does (tdDurationTypeInfo), and appends
+  // the length only when that label does not already count the trip — so the
+  // two surfaces read "Overnight · 23h" and "Day Trip", never "Day trip" vs
+  // "Overnight". The local ladder is the partial-boot fallback.
+  var duration = '';
+  try {
+    if (typeof window !== 'undefined' && typeof window.tdDurationTypeInfo === 'function'
+        && isFinite(days) && days > 0) {
+      var typeInfo = window.tdDurationTypeInfo(days, d.durationSource);
+      if (typeInfo && typeInfo.label) {
+        duration = String(typeInfo.label);
+        if (typeInfo.statesLength !== true && typeof window.tdFormatDuration === 'function') {
+          var lengthTxt = String(window.tdFormatDuration(days) || '');
+          if (lengthTxt) duration += ' · ' + lengthTxt;
+        }
+      }
+    }
+  } catch (_) { duration = ''; }
+  if (!duration) {
+    duration = overnightPlan
+      ? _atT('at.timeline.condOvernight', 'Overnight')
+      : (!isFinite(days) || days <= 0)
+        ? '—'
+        : days < 1
+          ? _atT('at.timeline.condQuickTrip', 'Quick trip')
+          : days <= 1
+            ? _atT('at.timeline.condDayTrip', 'Day trip')
+            : _atT('at.timeline.condDays', '{n} days', { n: Math.round(days) });
+  }
   var offlineTxt = offline
     ? _atT('at.timeline.condOffline', 'Offline ready')
     : _atT('at.timeline.condOnline', 'Online only');
@@ -8597,22 +8632,67 @@ function atComposeTripConditions(draft, cs) {
     var condEndMs = atTripEndMs(d);
     if (condEndMs) windowTxt += ' → ' + atTimelineWhen(condEndMs);
   }
+  // What the trip IS, not only how long it runs (user report 2026-11-17): the
+  // activity and the places come from the same draft fields the hero chips
+  // read, and the two counters state the plan only when a plan exists — a
+  // plugin that is off, or a pack nobody has started, is not a "0".
+  var activity = String(d.activity || d.activityType || '').trim();
+  var places = [];
+  var pushPlace = function (name) {
+    var n = String(name || '').trim();
+    if (n && places.indexOf(n) === -1) places.push(n);
+  };
+  pushPlace(d.origin || d.originName);
+  var midStops = Array.isArray(d.destinations) ? d.destinations : [];
+  for (var ms = 0; ms < midStops.length; ms++) {
+    var msItem = midStops[ms];
+    pushPlace(msItem && typeof msItem === 'object' ? msItem.name : msItem);
+  }
+  pushPlace(d.destination);
+  var confirmedTxt = _atT('at.timeline.condConfirmed', 'confirmed');
+  var mealsTxt = '';
+  try {
+    if (atIsPluginEnabled('hydrationNutrition')) {
+      var mealsPlanned = Number(atMealPlanPickedCount()) || 0;
+      var mealsConfirmed = Number(c.mealsConfirmedCount) || 0;
+      var mealN = mealsConfirmed > 0 ? mealsConfirmed : mealsPlanned;
+      if (mealN > 0) {
+        mealsTxt = (mealN === 1)
+          ? _atT('at.hero.meals.one', '1 meal')
+          : _atT('at.hero.meals.many', '{n} meals', { n: mealN });
+        if (mealsConfirmed > 0) mealsTxt += ' · ' + confirmedTxt;
+      }
+    }
+  } catch (_) { mealsTxt = ''; }
+  var gearTxt = '';
+  try {
+    if (atIsPluginEnabled('gearManager')) {
+      var gearProgress = atGearChecklistProgress();
+      if (gearProgress && gearProgress.total > 0) {
+        gearTxt = _atT('at.timeline.condGearPacked', '{packed}/{total} packed',
+          { packed: gearProgress.packed, total: gearProgress.total });
+        if (c.packedComplete || c.packedConfirmedAt) gearTxt += ' · ' + confirmedTxt;
+      }
+    }
+  } catch (_) { gearTxt = ''; }
   var parts = [duration];
   if (isOvernight) parts.push(_atT('at.timeline.condOvernight', 'Overnight'));
   if (pets) parts.push(_atT('at.timeline.condPets', 'Pet companion'));
   if (pitch) parts.push(_atT('at.timeline.condPitch', 'Pitch guide on'));
   parts.push(offlineTxt);
   parts.push(checksTxt);
-  return {
-    parts: parts,
-    rows: [
-      { label: _atT('at.timeline.condDurationLbl', 'Duration'), value: duration },
-      { label: _atT('at.timeline.condWindowLbl', 'Trip window'), value: windowTxt || '—' },
-      { label: _atT('at.timeline.condTriggersLbl', 'Triggers'), value: triggers.length ? triggers.join(' · ') : '—' },
-      { label: _atT('at.timeline.condOfflineLbl', 'Offline'), value: offlineTxt },
-      { label: _atT('at.timeline.condChecksLbl', 'Pre-departure checks'), value: checksTxt }
-    ]
-  };
+  var rows = [
+    { label: _atT('at.timeline.condDurationLbl', 'Duration'), value: duration },
+    { label: _atT('at.timeline.condActivityLbl', 'Activity'), value: activity || '—' },
+    { label: _atT('at.timeline.condLocationsLbl', 'Locations'), value: places.length ? places.join(' → ') : '—' },
+    { label: _atT('at.timeline.condWindowLbl', 'Trip window'), value: windowTxt || '—' }
+  ];
+  if (mealsTxt) rows.push({ label: _atT('at.timeline.condMealsLbl', 'Meals'), value: mealsTxt });
+  if (gearTxt) rows.push({ label: _atT('at.timeline.condGearLbl', 'Gear packed'), value: gearTxt });
+  rows.push({ label: _atT('at.timeline.condTriggersLbl', 'Triggers'), value: triggers.length ? triggers.join(' · ') : '—' });
+  rows.push({ label: _atT('at.timeline.condOfflineLbl', 'Offline'), value: offlineTxt });
+  rows.push({ label: _atT('at.timeline.condChecksLbl', 'Pre-departure checks'), value: checksTxt });
+  return { parts: parts, rows: rows };
 }
 
 // The door is a DOOR, not a summary (user request 2026-11-11: "simplify this as

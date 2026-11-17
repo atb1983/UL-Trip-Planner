@@ -9147,9 +9147,14 @@
   .at-tl-dot {
     width: 8px;
     height: 8px;
+    min-width: 8px;
+    min-height: 8px;
+    box-sizing: border-box;
+    flex: 0 0 auto;
     border-radius: 50%;
     background: var(--shell-chroma, #06b6d4);
     justify-self: center;
+    align-self: center;
   }
   .at-tl-row[data-at-tl-kind="plannedStart"] .at-tl-dot,
   .at-tl-row[data-at-tl-kind="plannedReturn"] .at-tl-dot {
@@ -9183,31 +9188,32 @@
   }
   .at-tl-row.is-late .at-tl-time { color: var(--warning, #f59e0b); }
   .at-tl-row.is-late .at-tl-dot {
-    width: 14px;
-    height: 6px;
-    border-radius: 999px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
     background: var(--warning, #f59e0b);
     box-shadow: none;
   }
   .at-tl-row.is-done .at-tl-text { text-decoration: line-through; color: var(--text-tertiary, #94a3b8); }
-  /* DONE = a FILLED pill (user request 2026-11), the same shape the pending
-     dot outline uses, so "happened" and "not yet" are one vocabulary instead
-     of a round event dot versus a pill. */
+  /* DONE = a FILLED CIRCLE (user request 2026-11-17: "make sure the pill is
+     circular and not stretch out"), the same shape the pending outline uses,
+     so "happened" and "not yet" stay one vocabulary. It is a dot, not a bar:
+     the fixed square keeps it round in the grid's 10px column. */
   .at-tl-row.is-done .at-tl-dot {
     width: 10px;
-    height: 6px;
-    border-radius: 999px;
+    height: 10px;
+    border-radius: 50%;
     background: var(--success, #34d399);
     box-shadow: none;
   }
-  /* NOT YET = the SAME pill, empty: an outline with no fill. This outranks the
-     per-kind dot colours above (camp violet, ETA ring, start ring) because a
-     future row states one thing — it has not happened — and only then does the
-     kind's own colour matter. Placed after the kind rules on purpose. */
+  /* NOT YET = the SAME circle, empty: an outline with no fill. This outranks
+     the per-kind dot colours above (camp violet, ETA ring, start ring) because
+     a future row states one thing — it has not happened — and only then does
+     the kind's own colour matter. Placed after the kind rules on purpose. */
   .at-tl-row.is-pending .at-tl-dot {
     width: 10px;
-    height: 6px;
-    border-radius: 999px;
+    height: 10px;
+    border-radius: 50%;
     background: transparent;
     box-shadow: inset 0 0 0 2px var(--text-tertiary, #94a3b8);
   }
@@ -9228,8 +9234,8 @@
   }
   .at-tl-checks .at-tl-row:not(.is-done):not(.is-na) .at-tl-dot {
     width: 10px;
-    height: 6px;
-    border-radius: 999px;
+    height: 10px;
+    border-radius: 50%;
     background: transparent;
     box-shadow: inset 0 0 0 2px var(--warning, #f59e0b);
   }
