@@ -8265,17 +8265,23 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
   } catch (_) { /* no weather bridge → no hazard rows */ }
   // Sun rows come from the payload the conditions card already paints. The
   // top-level sunrise/sunset is day 1; later days are read from `days`. The
-  // clock string is the provider's own, never a fixed 06:00/20:00 guess.
+  // clock string is the provider's own, never a fixed 06:00/20:00 guess. Only
+  // emit rows that fall within the trip window so a short/quick trip does not
+  // list sun events for days after it ends.
   try {
     var wx = (typeof window !== 'undefined') ? window.__tdLastWeatherData : null;
     var sunBase = Date.parse(d.startDate) || startMs;
     if (wx && isFinite(sunBase) && sunBase > 0) {
+      var sunEnd = tripEndMs > 0 ? tripEndMs : 0;
+      if (!sunEnd && isFinite(tripDays) && tripDays > 0) sunEnd = sunBase + tripDays * 86400000;
       var addSun = function (clock, kind, dayMs) {
         var sm = /^(\d{1,2}):(\d{2})/.exec(String(clock || ''));
         if (!sm) return;
         var sdt = new Date(dayMs);
         sdt.setHours(Number(sm[1]), Number(sm[2]), 0, 0);
-        add(sdt.getTime(), kind, {});
+        var sat = sdt.getTime();
+        if (sunEnd > 0 && sat > sunEnd) return;
+        add(sat, kind, {});
       };
       addSun(wx.sunrise, 'sunrise', sunBase);
       addSun(wx.sunset, 'sunset', sunBase);
@@ -8283,12 +8289,21 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
       for (var sdi = 1; sdi < wdays.length && sdi <= 4; sdi++) {
         var sd = wdays[sdi];
         if (!sd) continue;
-        addSun(sd.sunrise, 'sunrise', sunBase + sdi * 86400000);
-        addSun(sd.sunset, 'sunset', sunBase + sdi * 86400000);
+        var dayMs = sunBase + sdi * 86400000;
+        if (sunEnd > 0 && dayMs > sunEnd + 86400000) break;
+        addSun(sd.sunrise, 'sunrise', dayMs);
+        addSun(sd.sunset, 'sunset', dayMs);
       }
     }
   } catch (_) { /* no payload → no sun rows */ }
   out.sort(function (a, b) { return a.at - b.at; });
+  // A quick trip must not show planned ETA rows beyond its actual trip window.
+  if (tripEndMs > 0) {
+    out = out.filter(function (r) {
+      if ((r.kind === 'eta' || r.kind === 'destination' || r.kind === 'return') && r.at > tripEndMs) return false;
+      return true;
+    });
+  }
   return out;
 }
 
@@ -8699,6 +8714,47 @@ function atTimelineFiltersHtml() {
     + pills + '</div></div></div>';
 }
 
+function _atTlDayLabel(ms) {
+  try {
+    var dt = new Date(ms);
+    if (isNaN(dt.getTime())) return '';
+    var mo = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return mo[dt.getMonth()] + ' ' + dt.getDate();
+  } catch (_) { return ''; }
+}
+
+function atTimelineTripWindowHtml(draft) {
+  var d = draft || {};
+  var startMs = Date.parse(d.startDate);
+  var days = Number(d.durationDays);
+  if (!isFinite(startMs) || startMs <= 0 || !isFinite(days) || days <= 0) return '';
+  var endMs = startMs + days * 86400000;
+  var sDay = _atTlDayLabel(startMs);
+  var eDay = _atTlDayLabel(endMs);
+  var sTime = atTimelineClock(startMs);
+  var eTime = atTimelineClock(endMs);
+  if (!sDay || !eDay) return '';
+  var aria = 'Trip range: ' + sDay + (sTime ? ' ' + sTime : '') + ' to ' + eDay + (eTime ? ' ' + eTime : '');
+  var icons = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+  return '<div class="td-env-band-more at-tl-trip-window">'
+    + '<div class="td-env-band-cap td-env-range-cap">'
+    + '<span class="td-env-band-lbl">' + escapeHtml(_atT('designer.env.tripWindow', 'Trip window')) + '</span>'
+    + '</div>'
+    + '<div class="td-env-range at-tl-trip-range" aria-label="' + escapeHtml(aria) + '">'
+    + '<span class="td-env-range-seg td-env-range-start">'
+    + '<span class="td-env-range-ico" aria-hidden="true">' + (icons.svgCalendar || '📅') + '</span>'
+    + '<span class="td-env-range-day">' + escapeHtml(sDay) + '</span>'
+    + (sTime ? '<span class="td-env-range-time">' + escapeHtml(sTime) + '</span>' : '')
+    + '</span>'
+    + '<span class="td-env-range-arrow" aria-hidden="true">→</span>'
+    + '<span class="td-env-range-seg td-env-range-end">'
+    + '<span class="td-env-range-ico" aria-hidden="true">' + (icons.svgFlag || '🏁') + '</span>'
+    + '<span class="td-env-range-day">' + escapeHtml(eDay) + '</span>'
+    + (eTime ? '<span class="td-env-range-time">' + escapeHtml(eTime) + '</span>' : '')
+    + '</span>'
+    + '</div></div>';
+}
+
 // The text a log row states. Shared by the live timeline renderer and the
 // summary/PDF row builder so a printed line and a rendered line cannot drift.
 function atTimelineRowLabel(row) {
@@ -8912,7 +8968,8 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       bodyHtml = '<p class="at-tl-empty">'
         + escapeHtml(_atT('at.timeline.filtersEmpty', 'All categories are hidden — use ⋯ to show rows.')) + '</p>';
     }
-    host.innerHTML = toolsHtml + (bodyHtml
+    var tripWindowHtml = atTimelineTripWindowHtml(draftNow);
+    host.innerHTML = toolsHtml + tripWindowHtml + (bodyHtml
       || ('<p class="at-tl-empty">' + escapeHtml(_atT('at.timeline.empty', 'Nothing logged yet — this fills as you plan, confirm and start.')) + '</p>'));
     // A check row can be a DOOR (the pending gear check opens its pack). The
     // rows are re-rendered wholesale, so exactly one delegated listener per
