@@ -8002,6 +8002,10 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
       if (!homeStop || homeStop === startStop || homeStop.kind === 'start' || homeStop.kind === 'return') continue;
       var homeName = String(homeStop.name || '').trim();
       if (!homeName || homeName.toLowerCase() !== originName.toLowerCase()) continue;
+      // A stop that is the plan's DESTINATION at the origin is the return leg
+      // itself (a route that stores home as its last waypoint), not a second
+      // homecoming ETA — counting it here suppressed that return row.
+      if (homeStop.kind === 'destination') continue;
       var homeAt = Date.parse(homeStop.plannedArrivalAt || homeStop.plannedDepartureAt || '');
       if (isFinite(homeAt) && homeAt > homeArrivalAt) homeArrivalAt = homeAt;
     }
@@ -8104,6 +8108,13 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
     if (stopKind === 'eta' && stopAt < nowRef) continue;
     var stopName = String(sp.name || '').trim();
     if (/^(start|destination)$/i.test(stopName)) stopName = '';
+    // A "destination" that names the ORIGIN is the leg home. Deployments that
+    // store the return as the route's last waypoint carry no round-trip flag,
+    // and labelling that stop Destination hid the return from the log.
+    if (stopKind === 'destination' && originName && stopName
+        && stopName.toLowerCase() === originName.toLowerCase()) {
+      stopKind = 'return';
+    }
     var stopNameLc = stopName.toLowerCase();
     // One statement per place/time: the homecoming ETA replaces the return row,
     // and the camp row already says where the night is spent.
@@ -8342,9 +8353,16 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
   } catch (_) { /* no payload → no sun rows */ }
   out.sort(function (a, b) { return a.at - b.at; });
   // A quick trip must not show planned ETA rows beyond its actual trip window.
+  // A row dated at the window's OWN minute is not beyond it: the schedule
+  // serialises end stops to whole minutes, while the window keeps seconds, so
+  // an exact return could read a few seconds after the end and be dropped —
+  // the window then showed 08:23 with no returning row anywhere (user report
+  // 2026-11-17). Only a real overrun (a later minute) is filtered.
   if (tripEndMs > 0) {
+    var endSlackMs = 60 * 1000;
     out = out.filter(function (r) {
-      if ((r.kind === 'eta' || r.kind === 'destination' || r.kind === 'return') && r.at > tripEndMs) return false;
+      if ((r.kind === 'eta' || r.kind === 'destination' || r.kind === 'return')
+          && r.at > tripEndMs + endSlackMs) return false;
       return true;
     });
   }

@@ -15006,6 +15006,60 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     && dupeHost.innerHTML.indexOf('Return to ' + HOME) === -1,
     'the rendered log leaves camp instead of returning at the window end (got '
       + dupeHost.innerHTML.slice(0, 1200) + ')');
+
+  // Overnight ROUND TRIP (user report 2026-11-17): the log ended at sunrise
+  // with no returning rows. The window's canonical end carries seconds, while
+  // the schedule serialises its end stop to whole minutes — the return landed
+  // a few seconds past the window and the boundary filter dropped it. A row
+  // dated at the window's own minute is the window's end, not beyond it.
+  var prevTdEnd = sb.tdTripEndDate;
+  var prevTdWinEnd = w.tdTripEndDate;
+  var CANON_END = new Date('2099-01-02T08:22:40');
+  sb.tdTripEndDate = function () { return CANON_END; };
+  w.tdTripEndDate = function () { return CANON_END; };
+  var ROUND_END = Object.assign({}, START_2099, {
+    startDate: '2099-01-01T09:02:00',
+    durationDays: 1,
+    roundTrip: true,
+    origin: 'Ciudad Real, ES',
+    destination: 'Ermita',
+    itinerarySchedule: {
+      stops: [
+        { kind: 'start', name: 'Ciudad Real, ES', plannedDepartureAt: '2099-01-01T09:02:00' },
+        { kind: 'destination', name: 'Ermita', plannedArrivalAt: '2099-01-01T18:00:00' },
+        { kind: 'return', name: 'Ciudad Real, ES', plannedArrivalAt: '2099-01-02T08:23:00' }
+      ],
+      overnightCamps: [
+        { nightIndex: 0, name: 'Ermita', plannedArriveBy: '2099-01-01T18:00:00', plannedDepartAt: '2099-01-02T03:15:00' }
+      ]
+    }
+  });
+  var roundEndRows = w.atBuildTripTimelineRows(ROUND_END, CS);
+  tester.assert(roundEndRows.some(function (r) {
+    return r.kind === 'return' && r.vars && r.vars.name === 'Ciudad Real, ES';
+  }), 'an overnight round trip keeps its return row at the window end (got '
+    + JSON.stringify(roundEndRows.map(function (r) { return r.kind; })) + ')');
+
+  // A plan that stores homecoming as its last DESTINATION carries no
+  // round-trip flag; it is still the return leg, not a far destination.
+  var LOOP_DEST = Object.assign({}, ROUND_END, {
+    roundTrip: false,
+    itinerarySchedule: {
+      stops: [
+        { kind: 'start', name: 'Ciudad Real, ES', plannedDepartureAt: '2099-01-01T09:02:00' },
+        { kind: 'stop', name: 'Ermita', plannedArrivalAt: '2099-01-01T18:00:00' },
+        { kind: 'destination', name: 'Ciudad Real, ES', plannedArrivalAt: '2099-01-02T08:23:00' }
+      ],
+      overnightCamps: ROUND_END.itinerarySchedule.overnightCamps
+    }
+  });
+  var loopRows = w.atBuildTripTimelineRows(LOOP_DEST, CS);
+  tester.assert(loopRows.some(function (r) {
+    return r.kind === 'return' && r.vars && r.vars.name === 'Ciudad Real, ES';
+  }), 'a destination at the origin is the return leg, not a destination (got '
+    + JSON.stringify(loopRows.map(function (r) { return r.kind; })) + ')');
+  if (typeof prevTdEnd === 'undefined') delete sb.tdTripEndDate; else sb.tdTripEndDate = prevTdEnd;
+  if (typeof prevTdWinEnd === 'undefined') delete w.tdTripEndDate; else w.tdTripEndDate = prevTdWinEnd;
   w.TripItinerarySchedule = undefined;
 
   // Tab switch: the briefing-only nodes stand down, the pane shows.

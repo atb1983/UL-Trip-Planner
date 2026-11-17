@@ -232,6 +232,20 @@ function _isOvernightDraft(draft) {
 
 function _tripEndMs(draft, startMs) {
   if (!(startMs > 0)) return 0;
+  // The designer's tdTripEndDate owns the window's SHAPE (overnight ends at
+  // the next sunrise, a day trip inside its own daylight). Deriving the
+  // schedule's own end with `start + durationDays` made the return stop land
+  // an hour or so AFTER the window the Conditions card and the timeline state,
+  // and the timeline drops end stops past its window — so an overnight round
+  // trip's log ended at sunrise with no returning row (user report 2026-11-17).
+  // Duck-typed, because this seam also runs in a vm without the designer.
+  try {
+    var w = (typeof window !== 'undefined') ? window : null;
+    if (w && typeof w.tdTripEndDate === 'function') {
+      var canon = w.tdTripEndDate(draft);
+      if (canon && typeof canon.getTime === 'function' && !isNaN(canon.getTime())) return canon.getTime();
+    }
+  } catch (_) { /* fall back to the duration arithmetic */ }
   var dur = Number(draft && draft.durationDays);
   if (!(dur > 0)) dur = 1;
   // A sub-day window keeps its FRACTIONAL length: a trip that leaves 11:23 and
