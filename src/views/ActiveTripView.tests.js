@@ -14555,12 +14555,16 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'the timeline carries the tappable trip-conditions line');
   tester.assert(host.innerHTML.indexOf('data-at-tl-conditions') < host.innerHTML.indexOf('Trip created'),
     'and the conditions door stands above the trip\u2019s first row');
-  tester.assert(host.innerHTML.indexOf('Trip created') < host.innerHTML.indexOf('at-tl-checks'),
-    'with the pre-departure checks below the created row');
+  tester.assert(host.innerHTML.indexOf('data-at-tl-conditions') < host.innerHTML.indexOf('at-tl-checks')
+    && host.innerHTML.indexOf('at-tl-checks') < host.innerHTML.indexOf('Trip created'),
+    'with the pre-departure checks directly below the conditions door (got '
+      + JSON.stringify([host.innerHTML.indexOf('data-at-tl-conditions'),
+        host.innerHTML.indexOf('at-tl-checks'), host.innerHTML.indexOf('Trip created')]) + ')');
   tester.assert(host.innerHTML.indexOf('Pre-departure checks · 3 of 3 done') !== -1,
     'the checklist says how far it got');
   tester.assert((host.innerHTML.match(/at-tl-row is-done[^>]*data-at-tl-kind="check-/g) || []).length === 3,
-    'every completed check is struck through');
+    'every completed check is struck through (got '
+      + host.innerHTML.slice(host.innerHTML.indexOf('at-tl-checks'), host.innerHTML.indexOf('at-tl-checks') + 900) + ')');
   tester.assert(host.innerHTML.indexOf('Pending') === -1,
     'a fully confirmed trip has nothing pending');
 
@@ -15012,8 +15016,8 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(/at-tl-row is-done[^>]*data-at-tl-kind="created"/.test(intervalHost.innerHTML)
     && /Trip created <span class="at-tl-check"/.test(intervalHost.innerHTML),
     'the created row is done: struck through, check-marked, filled pill');
-  tester.assert(intervalHost.innerHTML.indexOf('Trip created') < intervalHost.innerHTML.indexOf('at-tl-checks'),
-    'and it is the first row in the log, above the pre-departure checks');
+  tester.assert(intervalHost.innerHTML.indexOf('at-tl-checks') < intervalHost.innerHTML.indexOf('Trip created'),
+    'and the pre-departure checklist sits above the created row, under the conditions door');
   tester.assert(intervalHost.innerHTML.indexOf('at-tl-dot') === -1
     && intervalHost.innerHTML.indexOf('at-tl-ico') !== -1,
     'a rendered row states its category with the stroke icon only \u2014 no state pill');
@@ -15040,11 +15044,30 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? orderHost : null; } },
     ORDER_DRAFT, ORDER_CS);
   var orderHtml = orderHost.innerHTML;
-  tester.assert(orderHtml.indexOf('Started at Ciudad Real, ES') < orderHtml.indexOf('at-tl-checks')
-    && orderHtml.indexOf('at-tl-checks') < orderHtml.indexOf('Meals confirmed')
-    && orderHtml.indexOf('Meals confirmed') < orderHtml.indexOf('Weather reviewed'),
-    'the log reads started 09:04 → meals 09:30 → weather 09:38, in clock order (got '
-      + orderHtml.slice(orderHtml.indexOf('Started at'), orderHtml.indexOf('Weather reviewed') + 40) + ')');
+  tester.assert(orderHtml.indexOf('at-tl-cond') !== -1
+    && orderHtml.indexOf('at-tl-cond') < orderHtml.indexOf('at-tl-checks')
+    && orderHtml.indexOf('at-tl-checks') < orderHtml.indexOf('Trip created'),
+    'the checklist renders under the trip conditions, above the dated rows (got '
+      + JSON.stringify([orderHtml.indexOf('at-tl-cond'), orderHtml.indexOf('at-tl-checks'),
+        orderHtml.indexOf('Trip created')]) + ')');
+  tester.assert(orderHtml.indexOf('Meals confirmed') < orderHtml.indexOf('Weather reviewed'),
+    'and its own rows still read in clock order (meals 09:30 before weather 09:38) (got '
+      + orderHtml.slice(orderHtml.indexOf('at-tl-checks'), orderHtml.indexOf('at-tl-checks') + 900) + ')');
+
+  // An UNTIMED checklist (nothing confirmed yet) sits directly under the
+  // conditions door that raised it (user request 2026-11-17), not at the tail
+  // of the log where a pending check reads as an afterthought.
+  var untimedHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline(
+    { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? untimedHost : null; } },
+    ORDER_DRAFT, { weatherConfirmed: true, mealsConfirmedCount: 1 });
+  tester.assert(untimedHost.innerHTML.indexOf('at-tl-cond') !== -1
+    && untimedHost.innerHTML.indexOf('at-tl-cond') < untimedHost.innerHTML.indexOf('at-tl-checks')
+    && untimedHost.innerHTML.indexOf('at-tl-checks') < untimedHost.innerHTML.indexOf('Trip created'),
+    'an untimed checklist renders directly below the trip conditions (got '
+      + JSON.stringify([untimedHost.innerHTML.indexOf('at-tl-cond'),
+        untimedHost.innerHTML.indexOf('at-tl-checks'),
+        untimedHost.innerHTML.indexOf('Trip created')]) + ')');
 
   // A homecoming the window dropped: the plan states the home arrival after the
   // canonical trip end, so the boundary filter removed the only row naming home
