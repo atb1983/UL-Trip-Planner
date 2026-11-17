@@ -14436,6 +14436,27 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(w.atBuildTripTimelineRows(DAY_SUN, { startedAt: undefined }, Date.parse('2026-11-16T06:00:00'))
     .some(function (r) { return r.kind === 'sunrise'; }),
     'and a sunrise inside the trip window is still stated');
+  // A ROUND-TRIP DAY TRIP states both legs: out to the far point and home
+  // (user report 2026-11-17: a Ciudad Real → Pozuelo day trip never named
+  // Pozuelo in its log).
+  var RT_DAY = {
+    createdAt: '2026-11-17T19:49:00',
+    startDate: '2026-11-17T19:58:00',
+    durationDays: 0.1,
+    roundTrip: true,
+    origin: 'Ciudad Real, ES', originName: 'Ciudad Real, ES',
+    destination: 'Pozuelo de Calatrava, ES', destinationName: 'Pozuelo de Calatrava, ES'
+  };
+  var rtDayRows = w.atBuildTripTimelineRows(RT_DAY, { startedAt: undefined }, Date.parse('2026-11-17T19:50:00'));
+  var farRow = rtDayRows.filter(function (r) { return r.kind === 'destination' && r.vars.name === 'Pozuelo de Calatrava, ES'; })[0];
+  tester.assert(!!farRow, 'a round-trip day trip names its turnaround (got '
+    + JSON.stringify(rtDayRows.map(function (r) { return r.kind + ':' + (r.vars && r.vars.name || ''); })) + ')');
+  tester.assert(!!farRow && farRow.at > Date.parse('2026-11-17T19:58:00')
+    && farRow.at < rtDayRows[rtDayRows.length - 1].at,
+    'and places it between the start and the homecoming');
+  tester.assert(rtDayRows[rtDayRows.length - 1].vars.name === 'Ciudad Real, ES',
+    'with the trip ending back home (got '
+      + JSON.stringify(rtDayRows[rtDayRows.length - 1]) + ')');
   // The printed summary reads the same label builder as the log: Dusk was the
   // one kind the builder did not name, so the PDF/summary silently lost it.
   var prevDuskSum = w.TripTimeAdvisor;

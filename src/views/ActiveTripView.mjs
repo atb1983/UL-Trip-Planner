@@ -8534,6 +8534,30 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
       return !((r.kind === 'sunrise' || r.kind === 'sunset') && r.at < createdMs);
     });
   }
+  // A ROUND TRIP NAMES ITS TURNAROUND. The schedule may carry no far point (a
+  // route-only draft, or a stop with no authored clock), and the log then
+  // stated the start and the homecoming while never naming the place the day
+  // turns around at (user report 2026-11-17: a Ciudad Real → Pozuelo day trip
+  // had no Pozuelo in its log). The DRAFT names it; an out-and-back has one
+  // honest clock for it — the window's own midpoint — so state it as the
+  // destination unless a row already names that place.
+  if (d.roundTrip && startMs > 0 && tripEndMs > startMs) {
+    var farName = String(d.destinationName || '').trim();
+    if (!farName) {
+      var farRaw = String(d.destination || '').trim();
+      if (farRaw && !/^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$/.test(farRaw)) farName = farRaw;
+    }
+    if (farName) {
+      var farLc = farName.toLowerCase();
+      var hasFarRow = out.some(function (r) {
+        var nm = (r.vars && r.vars.name) ? String(r.vars.name).trim().toLowerCase() : '';
+        return !!nm && nm === farLc && r.kind !== 'return';
+      });
+      if (!hasFarRow) {
+        add(startMs + Math.round((tripEndMs - startMs) / 2), 'destination', { name: farName });
+      }
+    }
+  }
   out.sort(function (a, b) { return a.at - b.at; });
   // A quick trip must not show planned ETA rows beyond its actual trip window.
   // A row dated at the window's OWN minute is not beyond it: the schedule
