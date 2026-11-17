@@ -14713,6 +14713,37 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     }
   })();
 
+  // A SOLO TRIP IS NOT A PET TRIP (user report 2026-11-17): the pet trigger
+  // scanned the whole crew roster instead of the crew selected on this trip,
+  // and ignored the crew plugin being disabled.
+  (function () {
+    var prevPlugin = w.globalIsPluginEnabled;
+    var triggersOf = function (draft) {
+      return w.atComposeTripConditions(draft, {}).rows.filter(function (r) {
+        return r.label === 'Triggers';
+      })[0];
+    };
+    try {
+      w.localStorage.setItem('crew_partners_list', JSON.stringify([
+        { id: 'pet-1', name: 'Nala', type: 'pet' }
+      ]));
+      w.globalIsPluginEnabled = function () { return true; };
+      var solo = triggersOf(Object.assign({}, DRAFT, { crew: '' }));
+      tester.assert(!!solo && solo.value.indexOf('Pet companion') === -1,
+        'a solo trip names no pet companion (got ' + (solo && solo.value) + ')');
+      var withPet = triggersOf(Object.assign({}, DRAFT, { crew: 'pet-1' }));
+      tester.assert(!!withPet && withPet.value.indexOf('Pet companion') !== -1,
+        'the pet the trip selected is named as a trigger (got ' + (withPet && withPet.value) + ')');
+      w.globalIsPluginEnabled = function (id) { return id !== 'adventureTeam'; };
+      var crewOff = triggersOf(Object.assign({}, DRAFT, { crew: 'pet-1' }));
+      tester.assert(!!crewOff && crewOff.value.indexOf('Pet companion') === -1,
+        'with the crew plugin off there is no pet companion to name');
+    } finally {
+      w.globalIsPluginEnabled = prevPlugin;
+      w.localStorage.removeItem('crew_partners_list');
+    }
+  })();
+
   // Clear conditions: the review is NOT owed, so the weather row is satisfied
   // WITHOUT a stamp and leaves the denominator (user request 2026-11: "sometimes
   // we don't need to review the weather due to good conditions").
