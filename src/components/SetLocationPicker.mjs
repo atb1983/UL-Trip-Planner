@@ -69,8 +69,8 @@
 
   /** A shared stroke icon from the UL_ICONS registry, with a text fallback.
    *  An ICON position must not ask a platform emoji font for a glyph (AGENTS
-   *  §5.1), so the pencil / search / check marks on this surface are SVG; the
-   *  old glyph stays only as the last resort when the registry has not landed. */
+   *  §5.1), so icon positions on this surface are SVGs; the old glyph stays
+   *  only as the last resort when the registry has not landed. */
   function _svgMark(name, fallback) {
     try {
       if (typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS[name]) {
@@ -79,6 +79,20 @@
     } catch (_) { /* registry unavailable — use the fallback */ }
     return fallback == null ? '' : String(fallback);
   }
+  var _SL_FALLBACK_SVG = {
+    svgX: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg>',
+    svgCheck: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>',
+    svgPin: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s-6-4.7-6-10a6 6 0 1 1 12 0c0 5.3-6 10-6 10z"></path><circle cx="12" cy="11" r="2.2"></circle></svg>',
+    svgGlobe: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path></svg>',
+    svgClock: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>',
+    svgStar: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.5z"></path></svg>',
+    svgTelescope: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 11 8.5 3.5"></path><path d="m6 6 12 5"></path><path d="M14 13l-3 7"></path><path d="M14 13l4 7"></path><path d="m9 9 2-4"></path><circle cx="18.5" cy="10.5" r="2.5"></circle></svg>',
+    svgExpand: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 3h6v6"></path><path d="M9 21H3v-6"></path><path d="M21 3l-7 7"></path><path d="M3 21l7-7"></path></svg>',
+    svgArrowRight: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg>',
+    svgExternalLink: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 3h7v7"></path><path d="M10 14 21 3"></path><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"></path></svg>',
+    svgAlert: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 2.5 20h19L12 3z"></path><path d="M12 9v5"></path><path d="M12 17h.01"></path></svg>'
+  };
+  function _slIco(name) { return _svgMark(name, _SL_FALLBACK_SVG[name] || ''); }
 
   /** The canonical compact preview host (mapLeaflet.mapPreviewHtml). The host
    *  id + marker classes it carries ARE the contract MapView.html /
@@ -433,9 +447,9 @@
     var title = opts.title || _t('setlocation.title', 'Set Location');
     var statusHint = opts.statusHint || '';
     var sub = opts.sub || _t('setlocation.sub', 'Home base configuration');
-    var icon = opts.icon || '📍';
+    var icon = opts.icon || _slIco('svgPin');
     var applyLabel = opts.applyLabel || _t(hasLocation ? 'setlocation.update' : 'setlocation.save', hasLocation ? 'Update Location' : 'Save Location');
-    var hint = opts.hint || _t('setlocation.hint', 'Type a place name or coordinates. Tap 📍 to use your current location.');
+    var hint = opts.hint || _t('setlocation.hint', 'Type a place name or coordinates, or use your current location.');
     // Auto-detect the In-App Map plugin gate unless the caller pins it
     // explicitly (SetLocationPanel passes nothing → same gate as before;
     // tests can force mapEnabled true/false).
@@ -482,7 +496,7 @@
         html += headerHtml;
       } else {
         html += '<div class="' + headerClass + '">'
-          + '<div class="sl-icon">' + icon + '</div>'
+          + '<div class="sl-icon" aria-hidden="true">' + icon + '</div>'
           + '<div><div class="sl-title">' + _esc(title) + '</div><div class="sl-sub">' + _esc(sub) + '</div></div>'
           + '</div>';
       }
@@ -499,7 +513,7 @@
         + '<div class="sl-status-coords">' + _statusLine(home.name, home.lat, home.lon) + '</div>'
         + '</div>'
         + '<div class="sl-status-actions">'
-        + '<button class="sl-status-clear" id="' + id('clear-loc') + '" type="button" aria-label="' + _esc(_t('setlocation.clearLocAria', 'Clear location')) + '" title="' + _esc(_t('setlocation.clearLocAria', 'Clear location')) + '">✕</button>'
+        + '<button class="sl-status-clear" id="' + id('clear-loc') + '" type="button" aria-label="' + _esc(_t('setlocation.clearLocAria', 'Clear location')) + '" title="' + _esc(_t('setlocation.clearLocAria', 'Clear location')) + '">' + _slIco('svgX') + '</button>'
         + '<button class="sl-status-edit" id="' + id('edit') + '" type="button" aria-label="' + _esc(_t('setlocation.editAria', 'Edit location')) + '" title="' + _esc(_t('setlocation.editAria', 'Edit location')) + '">' + _svgMark('svgPencil') + '</button>'
         + '</div>'
         + '</div>'
@@ -512,7 +526,7 @@
     // either is missing the badge warns (hidden until render) and
     // deep-links to Preferences so the user can enable it.
     html += '<div class="sl-revgeo-badge" id="' + id('revgeo-badge') + '" hidden>'
-      + '<span class="sl-revgeo-badge-ico" aria-hidden="true">⚠️</span>'
+      + '<span class="sl-revgeo-badge-ico" aria-hidden="true">' + _slIco('svgAlert') + '</span>'
       + '<span class="sl-revgeo-badge-txt" id="' + id('revgeo-badge-txt') + '"></span>'
       + '<button type="button" class="sl-revgeo-badge-link" id="' + id('revgeo-badge-link') + '"></button>'
       + '</div>'
@@ -532,9 +546,9 @@
       + '<span class="sl-loc-icon" id="' + id('type-icon') + '" aria-hidden="true">' + _svgMark('svgSearch', '🔍') + '</span>'
       + '<div class="sl-input-wrap">'
       + '<input type="text" class="sl-loc-input" id="' + id('input') + '" placeholder="' + _esc(_t('setlocation.inputPlaceholder', 'City, trail, or lat, lon…')) + '" autocomplete="off"/>'
-      + '<button class="sl-clear-btn" id="' + id('clear') + '" type="button" aria-label="' + _esc(_t('setlocation.clearInputAria', 'Clear')) + '" hidden>✕</button>'
+      + '<button class="sl-clear-btn" id="' + id('clear') + '" type="button" aria-label="' + _esc(_t('setlocation.clearInputAria', 'Clear')) + '" hidden>' + _slIco('svgX') + '</button>'
       + '</div>'
-      + '<button class="sl-verify-btn" id="' + id('verify') + '" type="button" aria-label="' + _esc(_t('setlocation.verifyAria', 'Verify location')) + '" disabled>✓</button>'
+      + '<button class="sl-verify-btn" id="' + id('verify') + '" type="button" aria-label="' + _esc(_t('setlocation.verifyAria', 'Verify location')) + '" disabled>' + _slIco('svgCheck') + '</button>'
       + '</div>'
       + '<div class="sl-validation-row" id="' + id('validation') + '" role="status" aria-live="polite">'
       + '<span class="sl-validation-icon" id="' + id('validation-icon') + '"></span>'
@@ -553,9 +567,9 @@
       // string in the app that named the device rather than the saved place, and
       // the home-base rename made that ambiguity worth removing — the label now
       // says what the button reads, and the aria-label says what it does.
-      + '<button class="sl-gps-btn" id="' + id('gps') + '" type="button" aria-label="' + _esc(_t('setlocation.gpsAria', 'Use my current location')) + '">📍 ' + _esc(_t('setlocation.gps', 'Current location')) + '</button>'
+      + '<button class="sl-gps-btn" id="' + id('gps') + '" type="button" aria-label="' + _esc(_t('setlocation.gpsAria', 'Use my current location')) + '"><span aria-hidden="true">' + _slIco('svgPin') + '</span> ' + _esc(_t('setlocation.gps', 'Current location')) + '</button>'
       + (mapEnabled
-        ? '<button class="sl-map-btn" id="' + id('map') + '" type="button" aria-label="' + _esc(_t('setlocation.mapAria', 'Pick on map')) + '">🌍 ' + _esc(_t('setlocation.map', 'Pick on map')) + '</button>'
+        ? '<button class="sl-map-btn" id="' + id('map') + '" type="button" aria-label="' + _esc(_t('setlocation.mapAria', 'Pick on map')) + '"><span aria-hidden="true">' + _slIco('svgGlobe') + '</span> ' + _esc(_t('setlocation.map', 'Pick on map')) + '</button>'
         : '')
       + '</div>'
       + '<div class="sl-results" id="' + id('recent') + '" style="display:none"></div>'
@@ -567,17 +581,17 @@
     html += '<div class="sl-chips-section" id="' + id('chips') + '">'
       + '<div class="sl-chip-group" id="' + id('chipgroup-recent') + '">'
       + '<div class="sl-chip-group-header">'
-      + '<span class="sl-chip-group-icon" aria-hidden="true">🕐</span>'
+      + '<span class="sl-chip-group-icon" aria-hidden="true">' + _slIco('svgClock') + '</span>'
       + '<span class="sl-history-label">' + _esc(_t('setlocation.recent', 'Recent')) + '</span>'
-      + '<button class="sl-chip-group-all" id="' + id('recent-all') + '" type="button" aria-expanded="false" data-all-label="' + _esc(_t('setlocation.seeAllRecent', 'See all recent locations')) + '" data-less-label="' + _esc(_t('setlocation.lessRecent', 'Show fewer recent locations')) + '">' + _esc(_t('setlocation.all', 'All')) + ' <span aria-hidden="true">→</span></button>'
+      + '<button class="sl-chip-group-all" id="' + id('recent-all') + '" type="button" aria-expanded="false" data-all-label="' + _esc(_t('setlocation.seeAllRecent', 'See all recent locations')) + '" data-less-label="' + _esc(_t('setlocation.lessRecent', 'Show fewer recent locations')) + '">' + _esc(_t('setlocation.all', 'All')) + ' <span aria-hidden="true">' + _slIco('svgArrowRight') + '</span></button>'
       + '</div>'
       + '<div class="sl-history" id="' + id('history-recent') + '"></div>'
       + '</div>'
       + '<div class="sl-chip-group" id="' + id('chipgroup-suggested') + '">'
       + '<div class="sl-chip-group-header">'
-      + '<span class="sl-chip-group-icon" aria-hidden="true">⭐</span>'
+      + '<span class="sl-chip-group-icon" aria-hidden="true">' + _slIco('svgStar') + '</span>'
       + '<span class="sl-history-label">' + _esc(_t('setlocation.favsDiscovery', 'Favourites & Discovery')) + '</span>'
-      + '<button class="sl-chip-group-all" id="' + id('suggested-all') + '" type="button" aria-expanded="false" data-all-label="' + _esc(_t('setlocation.seeAllFavs', 'See all favourites and discovery places')) + '" data-less-label="' + _esc(_t('setlocation.lessFavs', 'Show fewer favourites and discovery places')) + '">' + _esc(_t('setlocation.all', 'All')) + ' <span aria-hidden="true">→</span></button>'
+      + '<button class="sl-chip-group-all" id="' + id('suggested-all') + '" type="button" aria-expanded="false" data-all-label="' + _esc(_t('setlocation.seeAllFavs', 'See all favourites and discovery places')) + '" data-less-label="' + _esc(_t('setlocation.lessFavs', 'Show fewer favourites and discovery places')) + '">' + _esc(_t('setlocation.all', 'All')) + ' <span aria-hidden="true">' + _slIco('svgArrowRight') + '</span></button>'
       + '</div>'
       + '<div class="sl-history" id="' + id('history-suggested') + '"></div>'
       + '</div>'
@@ -593,7 +607,7 @@
       + '<div class="sl-location-info-body">'
       + '<div class="sl-location-info-title" id="' + id('location-info-title') + '"></div>'
       + '<div class="sl-location-info-summary" id="' + id('location-info-summary') + '"></div>'
-      + '<a class="sl-location-info-link" id="' + id('location-info-link') + '" href="#" target="_blank" rel="noopener noreferrer">' + _esc(_t('setlocation.wikipedia', 'Wikipedia')) + ' ↗</a>'
+      + '<a class="sl-location-info-link" id="' + id('location-info-link') + '" href="#" target="_blank" rel="noopener noreferrer">' + _esc(_t('setlocation.wikipedia', 'Wikipedia')) + ' <span aria-hidden="true">' + _slIco('svgExternalLink') + '</span></a>'
       + '</div>'
       + '</div>'
       + '</div>';
@@ -608,14 +622,14 @@
     html += '<div class="sl-map-preview' + (mapEnabled ? ' sl-map-preview-expandable' : '') + '" id="' + id('map-preview') + '"' + (mapEnabled ? '' : ' style="display:none!important;"') + '>'
       + (mapEnabled
         ? '<div class="sl-map-preview-inner" id="' + id('map-preview-inner') + '">'
-          + '<div class="sl-map-preview-pin">📍</div>'
+          + '<div class="sl-map-preview-pin" aria-hidden="true">' + _slIco('svgPin') + '</div>'
           + '</div>'
         : '')
       + '<div class="sl-map-preview-label" id="' + id('map-label') + '">&mdash;</div>'
       + '<div class="sl-map-preview-coords" id="' + id('map-coords') + '">&mdash;</div>'
       + (mapEnabled ? _mapPreviewHostHtml() : '')
       + (mapEnabled
-        ? '<button type="button" class="sl-map-expand-btn" id="' + id('map-expand') + '" aria-label="Expand map preview" title="Expand map">⛶</button>'
+        ? '<button type="button" class="sl-map-expand-btn" id="' + id('map-expand') + '" aria-label="Expand map preview" title="Expand map">' + _slIco('svgExpand') + '</button>'
         : '')
       + '</div>';
 
@@ -928,7 +942,7 @@
       }
       updateIcon();
       updateVerifyBtn();
-      updateValidationRow('⚠️', msg || _t('setlocation.lookupFailed', 'Could not resolve that place'), 'error');
+      updateValidationRow(_slIco('svgAlert'), msg || _t('setlocation.lookupFailed', 'Could not resolve that place'), 'error');
       if (applyBtn) applyBtn.disabled = true;
       if (extraEl && revealExtra) extraEl.classList.remove('revealed');
       // No valid location → bring the search affordances back.
@@ -952,7 +966,7 @@
       updateIcon();
       updateClearBtn();
       updateVerifyBtn();
-      updateValidationRow('📌', _t('setlocation.coordsAccepted', 'Coordinates accepted'), 'warning', '');
+      updateValidationRow(_slIco('svgPin'), _t('setlocation.coordsAccepted', 'Coordinates accepted'), 'warning', '');
       if (applyBtn) applyBtn.disabled = false;
       if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
       _saveHistory(label, lat, lon);
@@ -1460,10 +1474,10 @@
       visible.forEach(function (item) {
         var cls = item.kind === 'recent' ? 'sl-chip history' : 'sl-chip';
         var iconHtml = item.kind === 'fav'
-          ? '<span class="sl-chip-icon fav" aria-hidden="true">⭐</span>'
+          ? '<span class="sl-chip-icon fav" aria-hidden="true">' + _slIco('svgStar') + '</span>'
           : (item.kind === 'disc'
-            ? '<span class="sl-chip-icon disc" aria-hidden="true">🔭</span>'
-            : '<span class="sl-chip-icon" aria-hidden="true">🕐</span>');
+            ? '<span class="sl-chip-icon disc" aria-hidden="true">' + _slIco('svgTelescope') + '</span>'
+            : '<span class="sl-chip-icon" aria-hidden="true">' + _slIco('svgClock') + '</span>');
         var title = item.kind === 'recent'
           ? _t('setlocation.recentlyUsed', 'Recently used')
           : (item.kind === 'fav' ? _t('setlocation.favourite', 'Favourite') : _t('setlocation.discovery', 'Discovery'));

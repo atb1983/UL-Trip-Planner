@@ -96,6 +96,23 @@
 .sl-status-clear:focus-visible {
   outline: 2px solid var(--critical, #ef4444); outline-offset: 2px;
 }
+.sl-status-clear .ul-ico-svg, .sl-status-clear svg,
+.sl-status-edit .ul-ico-svg, .sl-status-edit svg,
+.sl-clear-btn .ul-ico-svg, .sl-clear-btn svg,
+.sl-verify-btn .ul-ico-svg, .sl-verify-btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; }
+.sl-gps-btn .ul-ico-svg, .sl-gps-btn svg,
+.sl-map-btn .ul-ico-svg, .sl-map-btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; flex-shrink: 0; }
+.sl-icon .ul-ico-svg, .sl-icon svg { width: 20px; height: 20px; stroke: currentColor; fill: none; }
+.sl-validation-icon .ul-ico-svg, .sl-validation-icon svg { width: 12px; height: 12px; stroke: currentColor; fill: none; }
+.sl-revgeo-badge-ico { display: inline-flex; align-items: center; justify-content: center; color: var(--warning, #f59e0b); }
+.sl-revgeo-badge-ico .ul-ico-svg, .sl-revgeo-badge-ico svg { width: 14px; height: 14px; stroke: currentColor; fill: none; }
+.sl-map-preview-pin { display: inline-flex; align-items: center; justify-content: center; color: var(--accent, #06b6d4); }
+.sl-map-preview-pin .ul-ico-svg, .sl-map-preview-pin svg { width: 22px; height: 22px; stroke: currentColor; fill: none; }
+.sl-map-expand-btn { display: inline-flex; align-items: center; justify-content: center; }
+.sl-map-expand-btn .ul-ico-svg, .sl-map-expand-btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; }
+.sl-location-info-link { display: inline-flex; align-items: center; gap: 4px; }
+.sl-location-info-link .ul-ico-svg, .sl-location-info-link svg { width: 12px; height: 12px; stroke: currentColor; fill: none; }
+.sl-loc-icon .ul-ico-svg, .sl-loc-icon svg { width: 16px; height: 16px; stroke: currentColor; fill: none; }
 
 /* ── Unified location input ─────────────────────────────────────── */
 .sl-input-card {
@@ -333,7 +350,9 @@
   display: flex; align-items: center; gap: 6px;
   margin-bottom: 6px;
 }
-.sl-chip-group-icon { font-size: 12px; flex-shrink: 0; opacity: 0.9; }
+.sl-chip-group-icon { display: inline-flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; opacity: 0.9; color: var(--text-secondary, #94a3b8); }
+.sl-chip-group-icon .ul-ico-svg, .sl-chip-group-icon svg { width: 12px; height: 12px; }
+.sl-chip-group-all .ul-ico-svg, .sl-chip-group-all svg { width: 10px; height: 10px; }
 .sl-history-label {
   font-size: 9px; color: var(--text-tertiary, #64748b);
   text-transform: uppercase; letter-spacing: 0.5px;
@@ -342,22 +361,14 @@
 /* "All →" / "Less ↑" — reveals the full group list (mockup v2). */
 .sl-chip-group-all {
   margin-left: auto; /* right-justified at the end of the group header row */
-  /* margin-top: 0 — neutralize the legacy unscoped `button { margin-top:
-     25px }` leak from _forms.css, which pushed the All button 25px below
-     the icon/label so the header no longer sat on one row (same fix as
-     the presets / env-action / pill-edit buttons). */
   margin-top: 0;
-  /* width: auto + min-width: 0 — fit the button to its content and
-     override the legacy unscoped `button { width: 100% }` leak from
-     _forms.css, which stretched the All button across the whole group
-     header row (same fix as the chips / status-edit / gps / map
-     buttons). */
   width: auto; min-width: 0;
   font-size: 9px; color: var(--text-tertiary, #64748b);
   text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700;
   cursor: pointer; transition: color .15s;
   background: none; border: none; padding: 0;
   font-family: inherit;
+  display: inline-flex; align-items: center; gap: 4px; line-height: 1;
   display: inline-flex; align-items: center; gap: 2px;
   flex-shrink: 0;
   line-height: 1;
@@ -408,8 +419,9 @@
 }
 .sl-chip:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
 .sl-chip.history { border-style: dashed; }
-/* Per-kind chip icons (mockup v2): favourite ⭐ amber, discovery 🔭 cyan. */
-.sl-chip-icon { font-size: 11px; flex-shrink: 0; line-height: 1; }
+/* Per-kind chip icons: recent/favourite/discovery stroke SVGs. */
+.sl-chip-icon { display: inline-flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0; line-height: 1; color: var(--text-tertiary, #64748b); }
+.sl-chip-icon .ul-ico-svg, .sl-chip-icon svg { width: 13px; height: 13px; stroke: currentColor; fill: none; }
 .sl-chip-icon.fav { color: var(--warning, #f59e0b); }
 .sl-chip-icon.disc { color: var(--accent, #06b6d4); }
 
