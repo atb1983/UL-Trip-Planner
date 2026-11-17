@@ -1309,6 +1309,11 @@ function _scheduleSeamRetry(canvasEl, state) {
 }
 
 function _paintVerdict(card, forecastRead, mapState, stale) {
+  // Stamp the card as PAINTED (user report 2026-11-17): the Active Trip ships a
+  // hidden copy of this card with the template's placeholder copy ("No trip
+  // set"), and a footer that mirrors any chip it finds repeated the placeholder
+  // as this trip's verdict. Only a measured card may be quoted.
+  try { if (card && card.setAttribute) card.setAttribute('data-td-off-painted', '1'); } catch (_) {}
   var v = verdict({ forecast: { state: forecastRead.state }, map: { state: mapState } });
   // A trip whose inputs changed since the cache that covers it can never read
   // "Ready offline": those bytes are real, but they are not THIS trip. The flag

@@ -18776,17 +18776,58 @@ function atOpenCanvasMapReadOnly(canvas, fallback, inlineRoute) {
 // host is actually showing. It used to hide the card unconditionally, which
 // meant the offline-support state was never available on the surface that needs
 // it most (a walker already on the trail).
+// The Designer's offline card measures a DESIGNER canvas state. This canvas is
+// not that: `_canvasTripState` would fall back to the Designer's store, which is
+// empty once the trip is deployed, and the hidden card painted "No trip set"
+// over a trip that exists (user report 2026-11-17). Map the deployed draft into
+// the fields the card measures, so its ONE owner answers for THIS trip.
+function atOfflineStateFromDraft(d) {
+  d = d || {};
+  var num = function (v) { return (typeof v === 'number' && isFinite(v)) ? v : null; };
+  return {
+    origin: d.origin || d.originName || '',
+    originName: d.originName || d.origin || '',
+    originLat: num(d.originLat),
+    originLon: num(d.originLon),
+    destination: d.destination || d.destinationName || '',
+    destinationName: d.destinationName || '',
+    destinationLat: num(d.destinationLat),
+    destinationLon: num(d.destinationLon),
+    destinations: Array.isArray(d.destinations) ? d.destinations : [],
+    startDate: d.startDate || '',
+    durationDays: d.durationDays,
+    routeId: d.routeId || '',
+    forecastSource: d.forecastSource || ''
+  };
+}
+
 function atHydrateOfflineCard(canvas) {
   try {
-    if (canvas && typeof canvas.querySelector === 'function') {
-      var card = canvas.querySelector('#td-canvas-offline');
-      if (card) {
-        // The Designer's card is not the Active Trip's surface any more: it is
-        // hidden on every step and its verdict is restated in the briefing
-        // footer (user request 2026-11). The card keeps its own owner and keys
-        // for the Designer canvas, which still renders it.
-        card.hidden = true;
-        try { if (card.setAttribute) card.setAttribute('data-at-offline-read', '1'); } catch (_) {}
+    if (canvas) {
+      var state = null;
+      try {
+        var d = (typeof atReadRawTripDraft === 'function') ? atReadRawTripDraft() : null;
+        if (d && (d.created || d.origin || d.startDate)) state = atOfflineStateFromDraft(d);
+      } catch (_) { state = null; }
+      if (state) {
+        try { canvas.__tdTripState = state; } catch (_) {}
+        try {
+          if (typeof window !== 'undefined' && typeof window.tdRenderOfflineReadiness === 'function') {
+            window.tdRenderOfflineReadiness(canvas, state);
+          }
+        } catch (_) { /* unpainted is handled by the footer's no-claim rule */ }
+      }
+      if (typeof canvas.querySelector === 'function') {
+        var card = canvas.querySelector('#td-canvas-offline');
+        if (card) {
+          // The Designer's card is not the Active Trip's surface any more: it is
+          // hidden on every step and its verdict is restated in the briefing
+          // footer (user request 2026-11). The card keeps its own owner and keys
+          // for the Designer canvas, which still renders it. Hide AFTER the paint
+          // (the owner un-hides the card it renders).
+          card.hidden = true;
+          try { if (card.setAttribute) card.setAttribute('data-at-offline-read', '1'); } catch (_) {}
+        }
       }
     }
   } catch (_) { /* never break the view */ }
@@ -18807,6 +18848,13 @@ function atSyncOfflineReadyVerdict(canvas) {
     if (!doc || typeof doc.getElementById !== 'function') return;
     var node = doc.getElementById('at-side-offline-ready');
     if (!node) return;
+    // No painted verdict → no claim. The template's default chip says "No trip
+    // set"; quoting it over a deployed trip was the "No trip set after CREATE
+    // TRIP" report (2026-11-17).
+    var cardNode = doc.getElementById('td-canvas-offline');
+    var painted = !!(cardNode && typeof cardNode.getAttribute === 'function'
+      && cardNode.getAttribute('data-td-off-painted') === '1');
+    if (!painted) { node.hidden = true; return; }
     var allowed = true;
     try {
       if (typeof window !== 'undefined' && typeof window.isOfflineSupportAllowed === 'function') {
