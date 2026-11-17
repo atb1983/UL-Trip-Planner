@@ -7954,7 +7954,10 @@ function atTimelineSchedule(d) {
 var AT_TIMELINE_CAT = {
   created: 'plan', plannedStart: 'plan', plannedReturn: 'plan',
   camp: 'plan', campOut: 'plan', eta: 'plan', destination: 'plan', return: 'plan',
-  bestStart: 'plan', bestCamp: 'plan', bestReturn: 'plan',
+  // The weather timeline's recommended times are their OWN category (user
+  // request 2026-11-17): a reader can keep the plan and hide the advice, or
+  // hide the plan and keep only the recommended start / camp / return.
+  bestStart: 'advice', bestCamp: 'advice', bestReturn: 'advice',
   started: 'live', pace: 'live', checkin: 'live', break: 'live',
   note: 'notes', journal: 'notes',
   hazard: 'weather', sunrise: 'sun', sunset: 'sun'
@@ -9005,13 +9008,14 @@ var AT_TIMELINE_CAT_ICON = {
   weather: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 15a4 4 0 0 0-.5-8 5.5 5.5 0 0 0-10.4 1.6A3.2 3.2 0 0 0 7 15h10z"></path></svg>',
   sun: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="M4.9 4.9l1.4 1.4"></path><path d="M17.7 17.7l1.4 1.4"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="M4.9 19.1l1.4-1.4"></path><path d="M17.7 6.3l1.4-1.4"></path></svg>',
   notes: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 4h11l3 3v13H5z"></path><path d="M8 10h8"></path><path d="M8 14h5"></path></svg>',
+  advice: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>',
   check: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>'
 };
 
 // The log's category switches. State is per page session: it is a reading
 // preference, not trip data, so it is deliberately not a persisted key.
-var AT_TIMELINE_CATS = ['plan', 'live', 'weather', 'sun', 'notes'];
-var atTimelineFilters = { plan: true, live: true, weather: true, sun: true, notes: true };
+var AT_TIMELINE_CATS = ['plan', 'live', 'advice', 'weather', 'sun', 'notes'];
+var atTimelineFilters = { plan: true, live: true, advice: true, weather: true, sun: true, notes: true };
 // Rows a started trip may fold away: history that is CONTEXT, never the record
 // itself. Check-ins, breaks, notes, journals and the pace delta stay visible —
 // collapsing those would hide the trip.
@@ -9029,15 +9033,31 @@ function atTimelineAnyFilterOn() {
   return false;
 }
 
+// Is the journal feature part of this build? The app's own plugin switch is the
+// authority; the local plugin seam is the partial-boot fallback.
+function atJournalFeatureOn() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.isPluginEnabled === 'function') {
+      return !!window.isPluginEnabled('journal');
+    }
+  } catch (_) { /* fall through to the plugin seam */ }
+  return atIsPluginEnabled('journal');
+}
+
 function atTimelineFiltersHtml() {
   var aria = _atT('at.timeline.filtersAria', 'Show or hide timeline categories');
   var defs = [
     { id: 'plan', key: 'at.timeline.filterPlan', fb: 'Plan' },
     { id: 'live', key: 'at.timeline.filterLive', fb: 'Live' },
+    { id: 'advice', key: 'at.timeline.filterAdvice', fb: 'Advice' },
     { id: 'weather', key: 'at.timeline.filterWeather', fb: 'Weather' },
-    { id: 'sun', key: 'at.timeline.filterSun', fb: 'Sun' },
-    { id: 'notes', key: 'at.timeline.filterNotes', fb: 'Notes' }
+    { id: 'sun', key: 'at.timeline.filterSun', fb: 'Sun' }
   ];
+  // Journal logs only exist with the journal feature (user request 2026-11-17),
+  // so the pill that hides them is not offered without it.
+  if (atJournalFeatureOn()) {
+    defs.push({ id: 'notes', key: 'at.timeline.filterNotes', fb: 'Journal logs' });
+  }
   var pills = '';
   for (var i = 0; i < defs.length; i++) {
     var f = defs[i];

@@ -14381,15 +14381,39 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'every row states the category that can hide it');
   tester.assert(host.innerHTML.indexOf('at-tl-filters-trigger') !== -1,
     'the log carries the ⋯ category menu');
-  tester.assert((host.innerHTML.match(/data-at-tl-filter="/g) || []).length === 5,
-    'all five categories are togglable');
+  tester.assert((host.innerHTML.match(/data-at-tl-filter="/g) || []).length === 6,
+    'all six categories are togglable');
   tester.assert(/data-at-tl-cat="plan"/.test(host.innerHTML),
     'rendered rows carry their category');
   tester.assert((host.innerHTML.match(/class="at-tl-ico"/g) || []).length >= 3
     && host.innerHTML.indexOf('ul-ico-svg') !== -1,
     'every rendered row wears its category stroke icon');
-  tester.assert((host.innerHTML.match(/class="at-tl-filter-ico"/g) || []).length === 5,
+  tester.assert((host.innerHTML.match(/class="at-tl-filter-ico"/g) || []).length === 6,
     'and each filter pill wears the mark of the category it hides');
+
+  // Advice is its own switch (user request 2026-11-17): the weather timeline's
+  // recommended times can be hidden without hiding the plan. The journal pill
+  // is named for the log it shows and only exists with the journal feature.
+  tester.assert(/data-at-tl-filter="advice"/.test(host.innerHTML)
+    && host.innerHTML.indexOf('>Advice<') !== -1,
+    'the recommended start / camp / return times have their own category switch');
+  tester.assert(host.innerHTML.indexOf('Journal logs') !== -1
+    && host.innerHTML.indexOf('>Notes<') === -1,
+    'the notes switch is named for the journal log it actually shows');
+  var prevPluginOn = w.isPluginEnabled;
+  var prevPluginProbe = w.globalIsPluginEnabled;
+  try {
+    w.globalIsPluginEnabled = function (id) { return id !== 'journal'; };
+    w.isPluginEnabled = function (id) { return id !== 'journal'; };
+    var noJournalHost = { innerHTML: '' };
+    w.atRenderBriefingTimeline({ querySelector: function (sel) { return sel === '#at-briefing-timeline' ? noJournalHost : null; } }, DRAFT, CS);
+    tester.assert(noJournalHost.innerHTML.indexOf('data-at-tl-filter="notes"') === -1
+      && (noJournalHost.innerHTML.match(/data-at-tl-filter="/g) || []).length === 5,
+      'without the journal feature the journal-log switch is not offered');
+  } finally {
+    if (typeof prevPluginOn === 'undefined') delete w.isPluginEnabled; else w.isPluginEnabled = prevPluginOn;
+    if (typeof prevPluginProbe === 'undefined') delete w.globalIsPluginEnabled; else w.globalIsPluginEnabled = prevPluginProbe;
+  }
 
   // Live rows come from the stores that own them: a check-in and a finished
   // break are both on the clock, so neither is dated with "now".
@@ -14453,6 +14477,9 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'a sub-day trip pairs the start with a best RETURN, as the forecast timeline does');
   var roundAdviceRows = w.atBuildTripTimelineRows(Object.assign({}, DRAFT, { roundTrip: true }), CS,
     Date.parse('2026-11-16T07:00:00'));
+  tester.assert(adviceRows.filter(function (r) { return /^best/.test(r.kind); })
+    .every(function (r) { return r.cat === 'advice'; }),
+    'the recommended times carry the advice category, not the plan category');
   tester.assert(roundAdviceRows.some(function (r) { return r.kind === 'bestCamp'; })
     && roundAdviceRows.some(function (r) { return r.kind === 'bestReturn'; }),
     'a round trip states both the camp and the return advice (got '
