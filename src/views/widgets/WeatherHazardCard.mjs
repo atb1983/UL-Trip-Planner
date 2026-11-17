@@ -60,7 +60,8 @@
     // event rows) get the same tap-to-reveal behavior — the actions div is
     // always the adjacent sibling of its toggle item.
     + '.fcf-haz-item[aria-expanded="true"] + .fcf-haz-actions{display:flex;flex-wrap:wrap;}'
-    + '.fcf-haz-act{flex-shrink:0;margin:0;padding:4px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.18);background:rgba(0,0,0,0.25);color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:800;cursor:pointer;width:auto;box-sizing:border-box;transition:all 0.15s ease;}'
+    + '.fcf-haz-act{display:inline-flex;align-items:center;gap:5px;flex-shrink:0;margin:0;padding:4px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.18);background:rgba(0,0,0,0.25);color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:800;cursor:pointer;width:auto;box-sizing:border-box;transition:all 0.15s ease;}'
+    + '.fcf-haz-act .ul-ico-svg,.fcf-haz-act svg{width:12px;height:12px;stroke:currentColor;fill:none;flex-shrink:0;}'
     + '.fcf-haz-act:hover{background:rgba(255,255,255,0.1);color:var(--text-primary,#f8fafc);}'
     + '.fcf-haz-act.scheduled{color:var(--success,#10b981);border-color:rgba(16,185,129,0.4);}';
 
@@ -237,9 +238,9 @@
         '</button>' +
         '<div class="fcf-haz-actions" role="group" aria-label="' + _esc(txt + ' actions') + '">' +
         (ctx.showRemind
-          ? '<button type="button" class="fcf-haz-act" data-fcf-haz-remind="1">🔔 ' + _esc(labels.remind || 'Remind me') + '</button>'
+          ? '<button type="button" class="fcf-haz-act" data-fcf-haz-remind="1"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 7h18s-3 0-3-7"></path><path d="M13.7 21a2 2 0 0 1-3.4 0"></path></svg><span>' + _esc(labels.remind || 'Remind me') + '</span></button>'
           : '') +
-        '<button type="button" class="fcf-haz-act" data-fcf-haz-cal="1">📅 ' + _esc(labels.cal || 'Add to calendar') + '</button>' +
+        '<button type="button" class="fcf-haz-act" data-fcf-haz-cal="1"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2"></rect><path d="M3.5 10h17"></path><path d="M8 3v4"></path><path d="M16 3v4"></path></svg><span>' + _esc(labels.cal || 'Add to calendar') + '</span></button>' +
         '</div></div>';
     }
     return html;
