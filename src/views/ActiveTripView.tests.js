@@ -14382,6 +14382,56 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(campRows.length === 1,
     'one planned camp night → one camp row (got ' + campRows.length + ')');
 
+  // A created trip whose draft carries no schedule still states where it goes,
+  // the light it will not have, and the weather timeline's recommended times
+  // (user report 2026-11-17: a Ciudad Real → Pozuelo evening walk showed only
+  // created / planned start / planned return).
+  var EVENING_DRAFT = Object.assign({}, DRAFT, {
+    startDate: '2026-11-16T19:19:00',
+    durationDays: 1 / 24,
+    destinationName: 'Pozuelo de Calatrava, ES'
+  });
+  var EVENING_CS = { startedAt: undefined };
+  var eveningRows = w.atBuildTripTimelineRows(EVENING_DRAFT, EVENING_CS, Date.parse('2026-11-16T19:10:00'));
+  tester.assert(eveningRows.some(function (r) {
+    return r.kind === 'destination' && r.vars.name === 'Pozuelo de Calatrava, ES';
+  }), 'a plan with no schedule names its destination at the window end (got '
+    + JSON.stringify(eveningRows.map(function (r) { return r.kind; })) + ')');
+
+  var prevDuskTa = w.TripTimeAdvisor;
+  w.TripTimeAdvisor = {
+    computeSunTimes: function () { return { sunrise: 8 * 60, sunset: 17 * 60 + 45 }; },
+    civilTwilightWindow: function () { return { duskMinutes: 17 * 60 + 45 }; },
+    recommendedDepart: function () { return { iso: '09:22', time: '9:22 AM' }; },
+    recommendedReturn: function () { return '05:45 PM'; }
+  };
+  var eveningText = w.atBuildTripTimelineRows(EVENING_DRAFT, EVENING_CS, Date.parse('2026-11-16T19:10:00'));
+  tester.assert(eveningText.some(function (r) { return r.kind === 'dusk'; }),
+    'a trip still out at dusk states the dusk row (got '
+      + JSON.stringify(eveningText.map(function (r) { return r.kind; })) + ')');
+  tester.assert(eveningText.some(function (r) { return r.kind === 'bestStart'; })
+    && eveningText.some(function (r) { return r.kind === 'bestReturn'; }),
+    'and the recommended depart / return survive an advisor without parseTimeToMinutes (got '
+      + JSON.stringify(eveningText.map(function (r) { return r.kind; })) + ')');
+  w.TripTimeAdvisor = prevDuskTa;
+  tester.assert((function () {
+    var host = { innerHTML: '' };
+    w.TripTimeAdvisor = {
+      computeSunTimes: function () { return { sunrise: 8 * 60, sunset: 17 * 60 + 45 }; },
+      civilTwilightWindow: function () { return { duskMinutes: 17 * 60 + 45 }; },
+      recommendedDepart: function () { return { iso: '09:22', time: '9:22 AM' }; },
+      recommendedReturn: function () { return '05:45 PM'; }
+    };
+    w.atRenderBriefingTimeline(
+      { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? host : null; } },
+      EVENING_DRAFT, EVENING_CS);
+    w.TripTimeAdvisor = prevDuskTa;
+    return host.innerHTML.indexOf('Destination · Pozuelo de Calatrava, ES') !== -1
+      && host.innerHTML.indexOf('>Dusk<') !== -1
+      && host.innerHTML.indexOf('Best start') !== -1
+      && host.innerHTML.indexOf('Best return') !== -1;
+  })(), 'the rendered log states destination, dusk, best start and best return');
+
   var host = { innerHTML: '' };
   var panel = { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? host : null; } };
   tester.assert(w.atRenderBriefingTimeline(panel, DRAFT, CS) === true, 'the panel renders the log');
