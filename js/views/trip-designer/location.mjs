@@ -1475,8 +1475,14 @@ globalThis.tdEnvRenderLocationSelector = function tdEnvRenderLocationSelector(ca
           // frame, no waiting), and otherwise states that the fetch is
           // running. The canvas arg is unused by that seam — it resolves the
           // inspector root itself, the same way mount/flash call it.
+          // A TAP is an explicit request, so it FORCES the fetch: the 5h
+          // throttle exists for a typed location settling, and letting it skip
+          // the tap left the new place on "No forecast for this location yet"
+          // with no fetch travelling (user report 2026-11-17: switching
+          // location always landed on that guidance). With force, the swap
+          // either paints the device copy or states that a fetch is running.
           if (typeof tdRefreshForecastForLocation === 'function') {
-            tdRefreshForecastForLocation(null, st);
+            tdRefreshForecastForLocation(null, st, true);
           }
           // Then paint the selection itself, so the paths that fetch nothing
           // (demo forecast source, no start point, no RPC bridge) still move

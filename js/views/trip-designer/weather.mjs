@@ -92,6 +92,16 @@ globalThis.tdPrefillForecastForLocation = function tdPrefillForecastForLocation(
   if (!cacheArgs) return null;
 
   var selKey = (typeof tdEnvSelectedLocKey === 'function') ? tdEnvSelectedLocKey(state) : 'origin';
+  // The cache key this read answers for. Stamped on the payload so the card's
+  // coverage check can tell a device copy of THIS place from the session's
+  // last-fetch marker, which still names the place fetched before the swap
+  // (user report 2026-11-17: switching location always showed "No forecast for
+  // this location yet" over a forecast the device held).
+  var selLocKey = '';
+  if (typeof locPayload === 'string') selLocKey = locPayload.trim().toLowerCase();
+  else if (locPayload && typeof locPayload.lat === 'number' && typeof locPayload.lon === 'number') {
+    selLocKey = (locPayload.lat + ',' + locPayload.lon).toLowerCase();
+  }
 
   // 1) Shared AppCache FIRST — a previous getCurrentWeather RPC for this exact
   //    place (earlier designer session, or a swap back to a place fetched
@@ -137,6 +147,7 @@ globalThis.tdPrefillForecastForLocation = function tdPrefillForecastForLocation(
               cached._storeTs = entry.ts;
             }
           } catch (_) { /* age enrichment is best-effort */ }
+          if (selLocKey) cached._locKey = selLocKey;
           return cached;
         }
       }
@@ -166,6 +177,7 @@ globalThis.tdPrefillForecastForLocation = function tdPrefillForecastForLocation(
             && reused.entry.ts < Date.now() - 1000) {
           sharedCopy._storeTs = reused.entry.ts;
         }
+        if (selLocKey) sharedCopy._locKey = selLocKey;
         return sharedCopy;
       }
     }

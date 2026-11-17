@@ -52,6 +52,21 @@ globalThis.tdEnvHasForecastFor = function tdEnvHasForecastFor(state, wx) {
   var fetchedKey = (typeof window !== 'undefined') ? String(window.__tdForecastOrigin || '').trim().toLowerCase() : '';
   if (!fetchedKey) return true;
   var locPayload = tdResolveForecastLocation(state);
+  // A DEVICE COPY read for the selected place is evidence about that place.
+  // tdPrefillForecastForLocation stamps the key it answered for; without this,
+  // swapping to a place whose cached copy exists still failed the marker/name
+  // checks (the marker names the place fetched BEFORE the swap), and the card
+  // showed "No forecast for this location yet" over data it had just read
+  // (user report 2026-11-17: switching location always shows it).
+  var payloadLocKey = (typeof wx._locKey === 'string') ? wx._locKey.trim().toLowerCase() : '';
+  if (payloadLocKey) {
+    try {
+      var selKeyNow = (typeof locPayload === 'string')
+        ? String(locPayload).trim().toLowerCase()
+        : (locPayload ? (String(locPayload.lat) + ',' + String(locPayload.lon)).toLowerCase() : '');
+      if (selKeyNow && payloadLocKey === selKeyNow) return true;
+    } catch (_) { /* fall through to the marker/name rules */ }
+  }
   var locKey = (typeof locPayload === 'string')
     ? String(locPayload).trim().toLowerCase()
     : (locPayload ? (String(locPayload.lat) + ',' + String(locPayload.lon)).toLowerCase() : '');
