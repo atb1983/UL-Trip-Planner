@@ -25,15 +25,22 @@ import assert from 'node:assert/strict';
 function stubEl() {
   return {
     _kids: {},
+    _listeners: {},
     attrs: {},
     textContent: '',
     hidden: false,
     className: '',
-    classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } },
+    classList: {
+      _cls: {},
+      toggle(cls, on) { this._cls[cls] = !!on; },
+      add() {},
+      remove() {},
+      contains(cls) { return !!this._cls[cls]; }
+    },
     setAttribute(k, v) { this.attrs[k] = String(v); },
     getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
     removeAttribute(k) { delete this.attrs[k]; },
-    addEventListener() {},
+    addEventListener(type, fn) { (this._listeners[type] = this._listeners[type] || []).push(fn); },
     querySelectorAll() { return []; },
     closest() { return null; },
     querySelector(sel) { return (this._kids[sel] || (this._kids[sel] = stubEl())); }
@@ -53,7 +60,9 @@ function installBrowser() {
   globalThis.localStorage = storage;
   globalThis.window = { localStorage: storage, AppCache: { peek: () => null } };
   const card = stubEl();
-  const canvas = { querySelector: (sel) => (sel === '#td-canvas-offline' ? card : null) };
+  const canvas = {
+    querySelector: (sel) => (sel === '#td-canvas-offline' ? card : card.querySelector(sel))
+  };
   return { card, canvas, map };
 }
 
@@ -78,6 +87,33 @@ test('the card paints measured state instead of staying on its placeholder', asy
     'the forecast row reports the measured (empty) store state');
   assert.ok(lead.textContent.length > 0, 'the verdict lead is painted');
   assert.equal(card.hidden, false, 'offline support on → the card is shown');
+});
+
+test('the card can be expanded on a surface that never ran the designer mount', async () => {
+  // User report 2026-11-17: the Offline & freshness card was stuck collapsed in
+  // the Active Trip — its header had no click listener at all, because only the
+  // designer's mount wired it. The card's own render now wires the disclosure,
+  // and a repaint no longer fights the user's expansion.
+  const { card, canvas, map } = installBrowser();
+  await import('./offline.mjs');
+  globalThis.tdResolveForecastLocation = LOCATION;
+
+  globalThis.tdRenderOfflineReadiness(canvas, TRIP_A);
+  const head = card.querySelector('#td-off-head-toggle');
+  assert.equal(head.getAttribute('data-wired'), '',
+    'the card render wires its own disclosure (no designer mount required)');
+  assert.ok(Array.isArray(head._listeners.click) && head._listeners.click.length === 1,
+    'exactly one click listener is attached');
+
+  globalThis.tdSetOfflineCard(canvas, true);
+  assert.equal(head.getAttribute('aria-expanded'), 'false', 'precondition: the card is collapsed');
+  head._listeners.click[0]();
+  assert.equal(head.getAttribute('aria-expanded'), 'true', 'pressing the header expands the card');
+  assert.equal(map.get('td_offline_collapsed'), '', 'the manual expansion is remembered as the user\u2019s choice');
+
+  globalThis.tdRenderOfflineReadiness(canvas, TRIP_A);
+  assert.equal(head.getAttribute('aria-expanded'), 'true', 'a repaint leaves the expanded card open');
+  assert.equal(head._listeners.click.length, 1, 'a repaint does not stack a second listener');
 });
 
 test('a no-location job does not outlive the location it complained about', async () => {
