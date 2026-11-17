@@ -1492,6 +1492,26 @@ async function runTests() {
       'the condensed header keeps its controls on the title row, summary beneath');
   });
 
+  // Group — the Offline & freshness card condenses itself when the trip
+  // BECOMES ready (user request 2026-11-17: "if ready offline, collapse this
+  // automatically"). Ready is a transition, not a standing rule: a user who
+  // expands a ready card keeps it open through repaints, and the next return
+  // to ready condenses it again. The stale downgrade runs first, so a trip
+  // whose cache no longer covers it can never auto-collapse.
+  await tester.group('Offline & freshness: becoming ready collapses the card', (t) => {
+    const offlineSrc = fs.readFileSync(
+      path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'offline.mjs'), 'utf8');
+    t.assert(/var wasReady = card\._tdOffLastVerdictLevel === 'ready';/.test(offlineSrc)
+      && /card\._tdOffLastVerdictLevel = v\.level;/.test(offlineSrc),
+      'the auto-collapse reads the card\u2019s last painted verdict (a transition, not every paint)');
+    t.assert(/if \(v\.level === 'ready' && !wasReady\) \{\s*globalThis\.tdSetOfflineCard\(card, true\);\s*\}\s*else if \(!_tdOfflineHasStoredPref\(\)\) \{/.test(offlineSrc),
+      'ready collapses through the one disclosure owner, before the no-preference default');
+    const staleIdx = offlineSrc.indexOf("staleTrip && v.level === 'ready'");
+    const autoIdx = offlineSrc.indexOf('var wasReady =');
+    t.assert(staleIdx !== -1 && autoIdx !== -1 && staleIdx < autoIdx,
+      'a stale trip is downgraded to Needs re-cache BEFORE the auto-collapse decides');
+  });
+
   // Group 3c — Post-create handoff: the toast must tell the user the trip
   // is opening (the deployed-mode ActiveTripView mounts on the mode flip),
   // resolved through the i18n dict so the copy is localizable (not hardcoded).
