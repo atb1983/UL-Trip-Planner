@@ -2583,8 +2583,9 @@ async function runTests() {
     // picker — tap drops the pin, ✓ Confirm accepts it, ✕/Escape cancels,
     // and the map tries the user's live GPS position when no coords exist.
     t.assert(/pick: true,/.test(pickerSrc)
-      && /lat: \(typeof state\.lat === 'number' && !isNaN\(state\.lat\)\) \? state\.lat : undefined,/.test(pickerSrc),
-      'doMap opens the fullscreen map in pick mode, centering on the validated location when present');
+      && /forceModal: true/.test(pickerSrc)
+      && /window\.MapService\.open\(\{[\s\S]*?mode: 'single'[\s\S]*?pick: true/.test(pickerSrc),
+      'doMap opens the fullscreen map in pick mode (forced modal)');
     t.assert(/var pick = !!\(arg1 && typeof arg1 === 'object' && arg1\.pick === true\);/.test(leafletSrc)
       && /_pickMode = !!\(pick === true\);/.test(mapViewSrc),
       'mapLeaflet.openMap recognizes the { pick: true } option');
@@ -2661,10 +2662,13 @@ async function runTests() {
       && /id\('recent-all'\)/.test(pickerSrc)
       && /id\('suggested-all'\)/.test(pickerSrc),
       'picker renders two chip groups with per-group headers, containers, and All links');
-    t.assert(/<span class="sl-chip-icon fav"/.test(pickerSrc)
-      && /<span class="sl-chip-icon disc"/.test(pickerSrc)
-      && /<span class="sl-chip-icon" aria-hidden="true">🕐<\/span>/.test(pickerSrc),
-      'chip icons are per-kind: ⭐ favourite / 🔭 discovery / 🕐 recent');
+    t.assert(/<span class="sl-chip-icon fav" aria-hidden="true">/.test(pickerSrc)
+      && /<span class="sl-chip-icon disc" aria-hidden="true">/.test(pickerSrc)
+      && /<span class="sl-chip-icon" aria-hidden="true">/.test(pickerSrc)
+      && /item\.kind === 'fav'[\s\S]*?_slIco\('svgStar'\)/.test(pickerSrc)
+      && /item\.kind === 'disc'[\s\S]*?_slIco\('svgTelescope'\)/.test(pickerSrc)
+      && /:\s*'<span class="sl-chip-icon" aria-hidden="true">' \+ _slIco\('svgClock'\)/.test(pickerSrc),
+      'chip icons are per-kind: favourite / discovery / recent (stroke SVGs)');
     t.assert(/toggleChipsExpanded\(key\)/.test(pickerSrc)
       && /chipsExpanded\[key\] = !chipsExpanded\[key\];/.test(pickerSrc)
       && /_t\('setlocation\.less'/.test(pickerSrc),
@@ -2675,10 +2679,10 @@ async function runTests() {
     // validation (mockup's "valid" state), fires validateValue on click.
     t.assert(/id\('verify'\)/.test(pickerSrc)
       && /setlocation\.verifyAria/.test(pickerSrc)
-      && /verifyBtn\.disabled = !\(input\.value \|\| ''\)\.trim\(\);/.test(pickerSrc)
+      && /verifyBtn\.disabled = !val;/.test(pickerSrc)
       && /verifyBtn\.classList\.toggle\('verified', !!state\.validated\);/.test(pickerSrc)
       && /if \(verifyBtn\) verifyBtn\.addEventListener\('click'/.test(pickerSrc)
-      && /if \(val\) validateValue\(val\);/.test(pickerSrc),
+      && /validateValue\(val\);/.test(pickerSrc),
       'input row has a ✓ Verify button that validates the typed value and shows the green verified state');
     t.assert(/allBtn\.style\.display = items\.length >= MAX_CHIPS \? '' : 'none';/.test(pickerSrc)
       && /allBtn\.setAttribute\('aria-expanded', expanded \? 'true' : 'false'\);/.test(pickerSrc),
