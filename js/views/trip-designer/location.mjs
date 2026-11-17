@@ -477,9 +477,15 @@ globalThis.tdRenderLocationPills = function tdRenderLocationPills(canvasEl, stat
     if (display && display.length > 0) {
       originText.textContent = display.length > 28 ? display.substring(0, 27) + '…' : display;
       pillOrigin.classList.add('filled');
+      // A FILLED pill must not keep the empty-state i18n hook: the locale
+      // walker resolves `data-i18n` into the placeholder and would overwrite
+      // the real place name on the next language pass. The renderer is the one
+      // owner of both directions (filled → text + no hook, empty → hook back).
+      if (originText.removeAttribute) originText.removeAttribute('data-i18n');
     } else {
       originText.textContent = tdResolveBadgeText('designer.where.origin.empty', 'Set start point');
       pillOrigin.classList.remove('filled');
+      if (originText.setAttribute) originText.setAttribute('data-i18n', 'designer.where.origin.empty');
     }
   }
 
@@ -493,9 +499,13 @@ globalThis.tdRenderLocationPills = function tdRenderLocationPills(canvasEl, stat
     if (dDisplay && dDisplay.length > 0) {
       destText.textContent = dDisplay.length > 28 ? dDisplay.substring(0, 27) + '…' : dDisplay;
       pillDest.classList.add('filled');
+      // Same rule as the start pill: `.filled` reveals the pencil/clear, and
+      // the empty-state hook must go with the empty state it describes.
+      if (destText.removeAttribute) destText.removeAttribute('data-i18n');
     } else {
       destText.textContent = tdResolveBadgeText('designer.where.dest.empty', 'Add end point (optional)');
       pillDest.classList.remove('filled');
+      if (destText.setAttribute) destText.setAttribute('data-i18n', 'designer.where.dest.empty');
     }
   }
 
@@ -708,7 +718,44 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
   // no "bridge absent" fallback to keep in sync.
   var pts = orderedTripPoints(state);
 
-  if (pts.length < 2) { _hideConn(); return; }
+  // PLANNED fallback (user report: picking a suggestion left the chain with no
+  // distance). A suggestion names its destination, so until the placement seam
+  // resolves coordinates there is nothing to MEASURE — but the trip does carry
+  // a planned distance (the Details value the chip also set). When the chain
+  // has two or more SELECTED points, state that planned figure and label it as
+  // planned: a measured total always wins below, so this never overrides a
+  // straight-line reading of a placeable chain.
+  var _plannedKm = (typeof state.distance === 'number' && isFinite(state.distance) && state.distance > 0)
+    ? state.distance : 0;
+  var _chainPoints = 0;
+  try {
+    var _originSet = (typeof tdOriginLabel === 'function') ? !!tdOriginLabel(state) : !!state.origin;
+    if (_originSet) _chainPoints++;
+    if (state.destinations && state.destinations.length) _chainPoints += state.destinations.length;
+    if (state.destination || typeof state.destinationLat === 'number') _chainPoints++;
+  } catch (_) { _chainPoints = 0; }
+  var _showPlanned = function () {
+    if (_chainPoints < 2 || !_plannedKm) return false;
+    var _roundPlanned = !!(state && state.roundTrip);
+    var _plannedText = tdResolveBadgeText(
+      _roundPlanned ? 'designer.where.distPlannedRoundTrip' : 'designer.where.distPlanned',
+      _roundPlanned ? '≈ {km} km planned round trip' : '≈ {km} km planned')
+      .replace('{km}', _tdDistFmt(_plannedKm));
+    totalEl.textContent = _plannedText;
+    if (legsEl) legsEl.textContent = '';
+    strip.hidden = false;
+    if (conn) { conn.hidden = false; conn.removeAttribute('aria-hidden'); }
+    // The straight-line marker describes a MEASURED estimate, so it is not
+    // shown over a planned figure — the line's own title says what this is.
+    var _estPlanned = canvasEl.querySelector('#td-route-dist-est');
+    if (_estPlanned) _estPlanned.hidden = true;
+    strip.title = tdResolveBadgeText('designer.where.distPlannedHint',
+      'Planned distance — these points have no coordinates to measure yet');
+    if (strip.setAttribute) strip.setAttribute('aria-label', strip.title + ' — ' + _plannedText);
+    return true;
+  };
+
+  if (pts.length < 2) { if (!_showPlanned()) _hideConn(); return; }
 
   var legs = [];
   var prev = pts[0];
@@ -718,7 +765,7 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
     legs.push(km);
     prev = pts[pi];
   }
-  if (!legs.length) { _hideConn(); return; }
+  if (!legs.length) { if (!_showPlanned()) _hideConn(); return; }
   var total = 0;
   for (var li = 0; li < legs.length; li++) total += legs[li];
 

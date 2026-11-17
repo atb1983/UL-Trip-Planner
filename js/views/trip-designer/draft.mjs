@@ -738,6 +738,11 @@ globalThis.tdHydrateInspirationDraft = function tdHydrateInspirationDraft(canvas
       _tdHandleCorruptDraft(canvasEl, 'Failed to load inspiration draft');
       return;
     }
+    // The legacy boolean form reads STORAGE, so it obeys the marker contract:
+    // only a CREATED trip can be adopted. An un-created blob is discarded
+    // state — hydrating it would resume a trip nobody confirmed (user rule
+    // 2026-11: no CREATE TRIP, no trip).
+    if (typeof tdDraftIsCreated === 'function' && !tdDraftIsCreated(draft)) return;
   } else {
     return;
   }
