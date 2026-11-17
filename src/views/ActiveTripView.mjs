@@ -8441,13 +8441,18 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
       }
     }
   } catch (_) { /* partial boot: no advice rows, never a crash */ }
-  // Advice is only useful AHEAD of its moment (user suggestion): a "Best start"
-  // at 09:22 means nothing at 09:45, and "Best camp" is noise after you have
-  // camped. Expired advice is dropped rather than dimmed — the plan row still
-  // states what was planned.
+  // Expired advice is noise ON THE TRAIL (user suggestion): a "Best start" at
+  // 09:22 means nothing at 09:45, and "Best camp" is noise after you have
+  // camped. But a plan still under review keeps the weather timeline's
+  // recommendations even after their clock (user report 2026-11-17: an evening
+  // trip showed no advice at all because the day's best start and best return
+  // had already passed) — the forecast surface still states them, and the log
+  // must agree with it rather than silently emptying the category.
   var adviceNow = (typeof nowIn === 'number' && isFinite(nowIn) && nowIn > 0) ? nowIn : Date.now();
+  var adviceStarted = out.some(function (r) { return r.kind === 'started'; });
   out = out.filter(function (r) {
-    if ((r.kind === 'bestStart' || r.kind === 'bestCamp' || r.kind === 'bestReturn') && r.at < adviceNow) return false;
+    if ((r.kind === 'bestStart' || r.kind === 'bestCamp' || r.kind === 'bestReturn')
+        && adviceStarted && r.at < adviceNow) return false;
     return true;
   });
   // A sun event that predates the trip's own creation is not this trip's log
