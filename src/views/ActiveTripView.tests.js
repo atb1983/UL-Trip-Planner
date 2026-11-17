@@ -15179,7 +15179,12 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   // Expected arrivals + pace come from the two seams that own them: the
   // schedule contract's planned times and the check-in pace summary. Neither
   // is derived here, and a plan with no time produces no row.
+  // The window is part of the fixture: a plan stop outside the trip's own
+  // window is correctly dropped by the end-of-window filter, so this stop gets
+  // a trip that contains it instead of borrowing DRAFT's 2026 window.
   var SCHED_DRAFT = Object.assign({}, DRAFT, {
+    startDate: '2099-01-01T07:00:00',
+    durationDays: 2,
     itinerarySchedule: {
       stops: [{ waypointId: 'wp-2', name: 'Puerto', plannedArrivalAt: '2099-01-01T12:00:00' }]
     }
@@ -15353,6 +15358,9 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   var HOME = 'ciudad real, es';
   var FAR = 'pozuelo de calatrava, es';
   var DUPE_DRAFT = Object.assign({}, START_2099, {
+    // Same coherence rule: the schedule leaves at 11:58, so the trip window
+    // must too, or its 11:58 homecoming is a real overrun and is dropped.
+    startDate: '2099-01-01T11:58:00',
     roundTrip: true,
     durationDays: 1,
     origin: HOME,
