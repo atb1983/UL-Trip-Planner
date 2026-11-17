@@ -15078,6 +15078,12 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       + JSON.stringify([untimedHost.innerHTML.indexOf('at-tl-cond'),
         untimedHost.innerHTML.indexOf('at-tl-checks'),
         untimedHost.innerHTML.indexOf('Trip created')]) + ')');
+  tester.assert(untimedHost.innerHTML.indexOf('at-tl-checks')
+    < untimedHost.innerHTML.indexOf('data-at-tl-kind="plannedStart"'),
+    'and above the planned-start strip, so nothing separates it from the conditions door (got '
+      + JSON.stringify([untimedHost.innerHTML.indexOf('at-tl-cond'),
+        untimedHost.innerHTML.indexOf('at-tl-checks'),
+        untimedHost.innerHTML.indexOf('data-at-tl-kind="plannedStart"')]) + ')');
 
   // A homecoming the window dropped: the plan states the home arrival after the
   // canonical trip end, so the boundary filter removed the only row naming home
