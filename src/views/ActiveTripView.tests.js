@@ -15953,6 +15953,39 @@ tester.group('globalOpenActiveTripMap opens the full MapPanel read-only with the
     && mountCalls2.flags && mountCalls2.flags.fullscreen === true,
     'no-route trip seeds start → waypoint → destination from the draft coords');
 
+  // (b2) A ROUND TRIP comes home on the Active Trip's route too (user report
+  // 2026-11-17): the deployed draft carried roundTrip, but a one-way inline
+  // route saved before the chain learned the return left the MAP button and
+  // Trip Route widget without the home leg.
+  const win2b = makeDefaultSandboxWindow();
+  win2b.__lsStore['td_shell_designer_draft'] = JSON.stringify({
+    created: true, roundTrip: true, activity: 'walk',
+    origin: 'Home', originName: 'Home', originLat: 40, originLon: -3,
+    destination: 'Far', destinationName: 'Far', destinationLat: 41, destinationLon: -4,
+    route: { inline: true, waypoints: [
+      { lat: 40, lon: -3, name: 'Home' }, { lat: 41, lon: -4, name: 'Far' }
+    ] }
+  });
+  const sb2b = runOrchestratorInSandbox(win2b);
+  const loopRoute = sb2b.window.globalGetActiveTripRoute();
+  tester.assert(loopRoute.waypoints.length === 3
+    && loopRoute.waypoints[2].name === 'Home' && loopRoute.waypoints[2].lat === 40,
+    'a round trip\u2019s active route closes back at its origin (got '
+      + JSON.stringify(loopRoute.waypoints.map(function (wp) { return wp.name; })) + ')');
+  const win2c = makeDefaultSandboxWindow();
+  win2c.__lsStore['td_shell_designer_draft'] = JSON.stringify({
+    created: true, roundTrip: true, activity: 'walk',
+    origin: 'Home', originName: 'Home', originLat: 40, originLon: -3,
+    destination: 'Far', destinationName: 'Far', destinationLat: 41, destinationLon: -4,
+    route: { inline: true, waypoints: [
+      { lat: 40, lon: -3, name: 'Home' }, { lat: 41, lon: -4, name: 'Far' },
+      { lat: 40, lon: -3, name: 'Home' }
+    ] }
+  });
+  const sb2c = runOrchestratorInSandbox(win2c);
+  tester.assert(sb2c.window.globalGetActiveTripRoute().waypoints.length === 3,
+    'and a route that already ends home is not doubled');
+
   // (c) Name-only extra stops carry no coordinates in the draft — they are
   //     forwarded to the shared geocoder (LocationCoordinator) in the
   //     background while origin + destination mark the map immediately.
