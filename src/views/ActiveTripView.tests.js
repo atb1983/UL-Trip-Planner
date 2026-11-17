@@ -14277,13 +14277,17 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     && ct.indexOf('role="tablist"') < ct.indexOf('data-at-briefing-tab="timeline"'),
     'inside a real tablist');
   // The Active Trip side panel (the live trip's default view) offers the same
-  // Briefing/Timeline switch (user request 2026-11): the timeline must not be
-  // one rail tab away from the trip it logs.
-  tester.assert(/id="at-side-activetrip-panel"[\s\S]{0,900}data-at-briefing-remote="1"/.test(ct)
-    && /data-at-briefing-remote="1"[\s\S]{0,300}data-at-briefing-tab="timeline"/.test(ct),
-    'the Active Trip side panel also offers the Briefing/Timeline views');
-  tester.assert(ct.indexOf('id="at-side-timeline-pane"') !== -1 && ct.indexOf('id="at-briefing-timeline"') !== -1,
+  // Briefing/Timeline switch — INSIDE itself (user report 2026-11-17: pressing
+  // Timeline on the trail used to reveal the planning briefing sidebar).
+  tester.assert(/id="at-side-activetrip-panel"[\s\S]{0,1200}data-atf-briefing-local="1"/.test(ct)
+    && /data-atf-briefing-local="1"[\s\S]{0,400}data-at-briefing-tab="timeline"/.test(ct)
+    && ct.indexOf('data-at-briefing-remote') === -1,
+    'the Active Trip panel switches Briefing/Timeline inside itself, not by revealing the planning sidebar');
+  tester.assert(ct.indexOf('id="at-side-timeline-pane-activetrip"') !== -1
+    && ct.indexOf('id="at-briefing-timeline-activetrip"') !== -1,
     'with its own tabpanel and log host');
+  tester.assert(ct.indexOf('id="at-side-timeline-pane"') !== -1 && ct.indexOf('id="at-briefing-timeline"') !== -1,
+    'while the planning briefing keeps its own pane and host');
   // Route & Stops merged into the side strip (user request 2026-11): the
   // Active Trip panel's own tab bar is gone, so both side strips carry the
   // third view — Briefing, Timeline, Route & Stops.

@@ -2566,11 +2566,18 @@ var AT_CANVAS_TEMPLATE =
         // buttons reveal the briefing panel and select its pane — one tablist
         // state, never a second copy of the timeline.
         '<div class="at-side-tabs at-side-tabs--nav">' +
-          '<button type="button" class="at-side-tab" data-at-briefing-tab="briefing" data-at-briefing-remote="1" data-i18n="at.timeline.tabBriefing">Briefing</button>' +
-          '<button type="button" class="at-side-tab" data-at-briefing-tab="timeline" data-at-briefing-remote="1" data-i18n="at.timeline.tab">Timeline</button>' +
+          '<button type="button" class="at-side-tab is-active" id="at-side-tab-briefing-activetrip" role="tab" aria-selected="true" aria-controls="at-canvas-inspector-activetrip" data-at-briefing-tab="briefing" data-atf-briefing-local="1" data-i18n="at.timeline.tabBriefing">Briefing</button>' +
+          '<button type="button" class="at-side-tab" id="at-side-tab-timeline-activetrip" role="tab" aria-selected="false" aria-controls="at-side-timeline-pane-activetrip" data-at-briefing-tab="timeline" data-atf-briefing-local="1" data-i18n="at.timeline.tab">Timeline</button>' +
           (atMapPluginEnabled() ? '<button type="button" class="at-side-tab" data-atf-side-tab="route" data-i18n="widget.activeTrip.tab.route">Route &amp; Stops</button>' : '') +
         '</div>' +
         '<div id="at-canvas-inspector-activetrip"></div>' +
+        // The timeline this panel switches to (user report 2026-11-17: pressing
+        // Timeline here dropped the on-trail panel and showed the PLANNING
+        // sidebar). It is the same renderer and the same facts, mounted into
+        // this panel's own pane — never a second composer and never a mode jump.
+        '<div class="at-side-briefing-pane" id="at-side-timeline-pane-activetrip" role="tabpanel" aria-labelledby="at-side-tab-timeline-activetrip" hidden>' +
+          '<div class="at-side-timeline" id="at-briefing-timeline-activetrip"></div>' +
+        '</div>' +
       '</div>' +
       // Journal side panel — mounts the mockup-matched JournalFullWidget
       '<div class="at-side-panel at-side-journal" id="at-side-journal-panel" style="display:none;">' +
@@ -9140,10 +9147,11 @@ function atTimelineSummaryRows(draft, cs, sources) {
 
 function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
   try {
-    var host = (panel && typeof panel.querySelector === 'function')
-      ? panel.querySelector('#at-briefing-timeline') : null;
+    var host = (optsIn && optsIn.host) ? optsIn.host
+      : ((panel && typeof panel.querySelector === 'function')
+        ? panel.querySelector('#at-briefing-timeline') : null);
     if (!host && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
-      host = document.getElementById('at-briefing-timeline');
+      host = document.getElementById((optsIn && optsIn.hostId) || 'at-briefing-timeline');
     }
     if (!host) return false;
     var draftNow = draftIn || atReadRawTripDraft() || {};
@@ -9688,6 +9696,48 @@ function atRevealSideBriefingPanel() {
     if (mapCard && mapCard.style) mapCard.style.display = '';
     return panel;
   } catch (_) { return null; }
+}
+
+// The ACTIVE TRIP panel's own Briefing ⇄ Timeline switch (user report
+// 2026-11-17): the on-trail panel is a different view from the planning
+// briefing, so its Timeline must not reveal that sidebar and drop the live
+// trip. One panel, two panes, one renderer and one log host.
+function atSetActiveTripSideTab(tab) {
+  try {
+    var doc = (typeof document !== 'undefined') ? document : null;
+    if (!doc || typeof doc.getElementById !== 'function') return false;
+    var panel = doc.getElementById('at-side-activetrip-panel');
+    var inspector = doc.getElementById('at-canvas-inspector-activetrip');
+    var pane = doc.getElementById('at-side-timeline-pane-activetrip');
+    if (!panel || !inspector || !pane) return false;
+    var timeline = tab === 'timeline';
+    if (panel.style) panel.style.display = '';
+    var aside = doc.getElementById('at-canvas-side');
+    var brief = (aside && aside.querySelector) ? aside.querySelector('.at-side-briefing') : null;
+    if (brief && brief.style) brief.style.display = 'none';
+    var hideIds = ['at-side-journal-panel', 'at-side-gear-panel'];
+    for (var i = 0; i < hideIds.length; i++) {
+      var el = doc.getElementById(hideIds[i]);
+      if (el && el.style) el.style.display = 'none';
+    }
+    var tabs = (typeof panel.querySelectorAll === 'function') ? panel.querySelectorAll('[data-at-briefing-tab]') : [];
+    for (var t = 0; t < tabs.length; t++) {
+      var on = tabs[t].getAttribute && tabs[t].getAttribute('data-at-briefing-tab') === tab;
+      if (tabs[t].setAttribute) tabs[t].setAttribute('aria-selected', on ? 'true' : 'false');
+      if (tabs[t].classList) {
+        if (on) tabs[t].classList.add('is-active'); else tabs[t].classList.remove('is-active');
+      }
+    }
+    atSyncSideRouteTab(false);
+    inspector.hidden = timeline;
+    pane.hidden = !timeline;
+    if (timeline) {
+      var host = (typeof pane.querySelector === 'function')
+        ? pane.querySelector('#at-briefing-timeline-activetrip') : null;
+      if (host) atRenderBriefingTimeline(panel, null, null, { host: host });
+    }
+    return true;
+  } catch (_) { return false; }
 }
 
 function atSetBriefingTab(panel, tab) {
@@ -18733,6 +18783,11 @@ function atShowActiveTripRouteTab() {
     var host = doc.getElementById('at-canvas-inspector-activetrip');
     if (!panel || !host) return false;
     if (panel.style) panel.style.display = '';
+    // The panel's own timeline pane belongs to Briefing/Timeline; a Route press
+    // shows the widget again.
+    var localPane = doc.getElementById('at-side-timeline-pane-activetrip');
+    if (localPane) localPane.hidden = true;
+    if (host) host.hidden = false;
     var aside = doc.getElementById('at-canvas-side');
     var briefPanel = (aside && aside.querySelector) ? aside.querySelector('.at-side-briefing') : null;
     if (briefPanel && briefPanel.style) briefPanel.style.display = 'none';
@@ -18776,10 +18831,14 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     var btn = (target && target.closest) ? target.closest('[data-at-briefing-tab]') : null;
     if (!btn) return;
     var panel = (btn.closest && btn.closest('.at-side-briefing')) || null;
-    // The strip inside the ACTIVE TRIP panel names the briefing views but
-    // lives in another panel; reveal the briefing panel it switches to.
-    if (!panel && btn.getAttribute && btn.getAttribute('data-at-briefing-remote') === '1') {
-      panel = atRevealSideBriefingPanel();
+    // The ACTIVE TRIP panel owns its own Briefing ⇄ Timeline switch (user
+    // report 2026-11-17): pressing Timeline there used to reveal the PLANNING
+    // briefing sidebar, dropping the on-trail panel. The switch stays inside
+    // the panel now, rendering the same log into its own host.
+    if (!panel && btn.closest && btn.closest('#at-side-activetrip-panel')) {
+      if (typeof ev.preventDefault === 'function') ev.preventDefault();
+      atSetActiveTripSideTab(btn.getAttribute('data-at-briefing-tab') === 'timeline' ? 'timeline' : 'briefing');
+      return;
     }
     if (!panel) return;
     if (typeof ev.preventDefault === 'function') ev.preventDefault();
@@ -18840,6 +18899,7 @@ if (typeof window !== 'undefined') {
   window.atRenderBriefingTimeline = atRenderBriefingTimeline;
   window.atTimelineSummaryRows = atTimelineSummaryRows;
   window.atSetBriefingTab = atSetBriefingTab;
+  window.atSetActiveTripSideTab = atSetActiveTripSideTab;
   window.atBuildTripTimelineRows = atBuildTripTimelineRows;
   window.atBuildTripChecks = atBuildTripChecks;
   window.atComposeTripConditions = atComposeTripConditions;
