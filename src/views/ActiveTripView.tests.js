@@ -15094,6 +15094,9 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       + JSON.stringify([untimedHost.innerHTML.indexOf('at-tl-cond'),
         untimedHost.innerHTML.indexOf('at-tl-checks'),
         untimedHost.innerHTML.indexOf('Trip created')]) + ')');
+  tester.assert(untimedHost.innerHTML.indexOf('Trip created')
+    < untimedHost.innerHTML.indexOf('data-at-tl-kind="plannedStart"'),
+    'trip creation reads before a planned start that comes later (created 08:59, start 09:02)');
   tester.assert(untimedHost.innerHTML.indexOf('at-tl-checks')
     < untimedHost.innerHTML.indexOf('data-at-tl-kind="plannedStart"'),
     'and above the planned-start strip, so nothing separates it from the conditions door (got '

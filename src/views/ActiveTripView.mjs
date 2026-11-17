@@ -9264,10 +9264,6 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     // Its own rows stay sorted by their stamps; the block itself is not a dated
     // event in the clock stream.
     var checksAt = atTimelineChecksEarliest(csNow);
-    // Trip conditions leads the log; departure (planned start) sits directly
-    // below it, then trip creation and the rest of the timeline.
-    var departureHtml = '';
-    var createdHtml = '';
     var html = '';
     var nowMs = Date.now();
     // "You are here" (user request 2026-11-17): a red rule carrying the current
@@ -9433,8 +9429,6 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         '<span class="at-tl-text">' + escapeHtml(label)
           + (rowDone ? ' <span class="at-tl-check" aria-hidden="true">✓</span>' : '') + '</span>' +
       '</div>';
-      if (row.kind === 'plannedStart') { departureHtml += rowHtml; continue; }
-      if (row.kind === 'created') { createdHtml += rowHtml; continue; }
       if (tripHasStarted && row.at < earlierCut && !AT_TIMELINE_EARLIER_SKIP[row.kind]) {
         if (!earlierPlaced) { earlierPlaced = true; html += '__AT_TL_EARLIER__'; }
         earlierRows += rowHtml;
@@ -9451,13 +9445,11 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         + escapeHtml(earlierLabel) + '</button>'
         + '<div class="at-tl-earlier-body"' + (atTimelineEarlierOpen ? '' : ' hidden') + '>' + earlierRows + '</div>');
     }
-    // The conditions door leads the log; departure is shown directly below it,
-    // then trip creation and the remaining timeline rows.
-    // Directly under the conditions door (user request 2026-11-17), ahead of
-    // the planned-start strip: the checklist is what the conditions card asks
-    // the reader to resolve before departure.
-    var bodyHtml = (structureOn ? condHtml + checksHtml + departureHtml : '')
-      + createdHtml + html;
+    // The conditions door and its checklist lead the log; every DATED row — the
+    // planned start and trip creation included — then reads in clock order
+    // (user report 2026-11-17: created 19:04 rendered below a 19:13 planned
+    // start because departure and creation were hoisted out of the stream).
+    var bodyHtml = (structureOn ? condHtml + checksHtml : '') + html;
     if (!atTimelineAnyFilterOn()) {
       bodyHtml = '<p class="at-tl-empty">'
         + escapeHtml(_atT('at.timeline.filtersEmpty', 'All categories are hidden — use ⋯ to show rows.')) + '</p>';
