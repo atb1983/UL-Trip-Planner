@@ -1499,32 +1499,59 @@
     padding-top: 10px;
     border-top: 1px solid rgba(255,255,255,0.08);
   }
+  /* The route readout is a VERTICAL list (user request: "place the route
+     destinations and waypoints in vertical"): one row per stop in travel
+     order, the schedule time on the trailing edge. The horizontal → connector
+     glyphs are gone with the inline pills — travel order is the list order, so
+     an arrow between rows said nothing a second line did not. */
   .td-env-waypoints {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 5px;
+    display: block;
     margin-top: 6px;
   }
   .td-env-waypoints[hidden] { display: none; }
   .td-env-waypoints-list {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 5px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    width: 100%;
     min-width: 0;
   }
   .td-env-wp {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
+    width: 100%;
+    box-sizing: border-box;
     font-size: 9.5px;
     font-weight: 700;
-    padding: 3px 8px;
+    padding: 4px 8px;
     border-radius: 6px;
     background: rgba(255, 255, 255, 0.035);
     border: 1px solid rgba(255, 255, 255, 0.08);
     color: var(--td-text-secondary, #cbd5e1);
+  }
+  .td-env-wp-lbl {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .td-env-wp-time {
+    flex-shrink: 0;
+    margin-left: auto;
+    font-size: 9px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: var(--td-text-tertiary, #64748b);
+  }
+  .td-env-wp-primary .td-env-wp-time { color: var(--td-accent, #06b6d4); }
+  /* The return leg is the start AGAIN — dashed, so it reads as the trip
+     closing rather than as a second destination. */
+  .td-env-wp-return {
+    border-style: dashed;
+    color: var(--td-text-tertiary, #94a3b8);
   }
   .td-env-wp-ico {
     display: inline-flex;
@@ -1545,18 +1572,6 @@
   }
   .td-env-wp-primary .td-env-wp-ico {
     color: var(--td-accent, #06b6d4);
-  }
-  .td-env-wp-conn {
-    color: var(--td-text-tertiary, #64748b);
-    font-size: 9px;
-    opacity: 0.7;
-    display: inline-flex;
-    align-items: center;
-  }
-  .td-env-wp-conn .td-env-wp-svg {
-    display: block;
-    width: 11px;
-    height: 11px;
   }
   /* The pair SHARES the row it is given (user request: "use the full width
      available instead of making the cells with more rows"). Sized to content,
