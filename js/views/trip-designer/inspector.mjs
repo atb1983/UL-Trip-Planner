@@ -1885,7 +1885,15 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     // is a ROLE, never a second destination — it closes the list, it does not
     // compete with the highlighted end point.
     if (state.roundTrip && wps.length >= 2) {
-      wps.push({ label: _envOriginName || state.origin || 'Start', primary: false, ico: '🏁', time: _schedTime(_schedReturn, false), kind: 'return' });
+      // The row SAYS it is the return (user request 2026-11-17: "if round trip
+      // it should mention the return destination"): repeating the start's name
+      // alone read as a second destination. The place stays named, so the
+      // return leg's destination is explicit.
+      var _returnPlace = _envOriginName || state.origin || 'Start';
+      wps.push({
+        label: _t('designer.env.wp.returnTo', 'Return to {place}').replace('{place}', _returnPlace),
+        primary: false, ico: '🏁', time: _schedTime(_schedReturn, false), kind: 'return'
+      });
     }
     if (wps.length >= 2) {
       var _wpSvgOpen = '<svg class="ul-ico-svg td-env-wp-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
@@ -2433,8 +2441,18 @@ globalThis.tdRefreshTripSummary = function tdRefreshTripSummary(rootEl, state) {
     // twice.
     var info = tdDurationTypeInfo(days, state.durationSource);
     var length = tdFormatDuration(days);
-    if (info.statesLength) return info.label;
-    return length ? (length + ' · ' + info.label) : info.label;
+    // The plan's SHAPE rides this row too (user request 2026-11-17): a round
+    // trip's length is a there-and-back length, and the row read exactly like a
+    // one-way plan's. Same key the Where shape chip uses, so the three surfaces
+    // cannot disagree about the shape.
+    var roundTail = state.roundTrip
+      ? tdResolveBadgeText('designer.where.shape.roundTrip', 'Round trip')
+      : '';
+    var withShape = function (label) {
+      return (roundTail && label) ? label + ' · ' + roundTail : label;
+    };
+    if (info.statesLength) return withShape(info.label);
+    return withShape(length ? (length + ' · ' + info.label) : info.label);
   }
   function fmtForecast() {
     if (!state.forecastSource) return '';

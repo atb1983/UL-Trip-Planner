@@ -58,12 +58,28 @@ function installBrowser() {
     get length() { return map.size; }
   };
   globalThis.localStorage = storage;
-  globalThis.window = { localStorage: storage, AppCache: { peek: () => null } };
+  // AppCache's real key contract: method + params (JSON, sorted keys). Seedable
+  // so a test can say WHICH places have a stored copy — the per-place note is a
+  // measurement, not a placeholder.
+  const cache = new Map();
+  const keyOf = (method, params) => method + '::' + JSON.stringify(params || {}, Object.keys(params || {}).sort());
+  const AppCache = {
+    put(method, params, data, ttl) { cache.set(keyOf(method, params), { data, ts: Date.now(), ttl: ttl || 21600 }); },
+    peek(method, params) {
+      const e = cache.get(keyOf(method, params));
+      return e ? { data: e.data, ts: e.ts, ttl: e.ttl } : null;
+    },
+    get(method, params) {
+      const e = cache.get(keyOf(method, params));
+      return e ? e.data : null;
+    }
+  };
+  globalThis.window = { localStorage: storage, AppCache };
   const card = stubEl();
   const canvas = {
     querySelector: (sel) => (sel === '#td-canvas-offline' ? card : card.querySelector(sel))
   };
-  return { card, canvas, map };
+  return { card, canvas, map, AppCache };
 }
 
 const LOCATION = (s) => (s && typeof s.lat === 'number' ? { lat: s.lat, lon: s.lon, name: 'P' } : null);
@@ -114,6 +130,41 @@ test('the card can be expanded on a surface that never ran the designer mount', 
   globalThis.tdRenderOfflineReadiness(canvas, TRIP_A);
   assert.equal(head.getAttribute('aria-expanded'), 'true', 'a repaint leaves the expanded card open');
   assert.equal(head._listeners.click.length, 1, 'a repaint does not stack a second listener');
+});
+
+test('the forecast row says whether both places are saved or one is reused', async () => {
+  // User request 2026-11-17: "tell me if we have the forecast for the 2
+  // locations or if we are reusing but mention this to the user". The row's
+  // count measured cache TARGETS, which collapse within the 50 km reuse radius,
+  // so a two-place trip covered by one copy read "1/1 forecasts cached" and
+  // never said which place was living on the other's weather.
+  const { card, canvas, AppCache } = installBrowser();
+  await import('./offline.mjs');
+  const HOME = { lat: 38.9861, lon: -3.9291, name: 'Ciudad Real, ES' };
+  const NEAR = { lat: 38.9098, lon: -3.8046, name: 'Pozuelo de Calatrava, ES' };
+  globalThis.tdResolveForecastLocation = (st) => (st && st.origin ? HOME : null);
+  const trip = {
+    origin: 'Ciudad Real, ES', originLat: HOME.lat, originLon: HOME.lon,
+    destination: 'Pozuelo de Calatrava, ES', destinationLat: NEAR.lat, destinationLon: NEAR.lon,
+    startDate: '2026-12-01T08:00', durationDays: 1
+  };
+  AppCache.put('getCurrentWeather', HOME, { temp: 19 });
+  AppCache.put('getWeatherForecast', HOME, { temp: 19 });
+
+  globalThis.tdRenderOfflineReadiness(canvas, trip);
+  const sub = card.querySelector('[data-bind="td-off-forecast-sub"]');
+  assert.match(sub.textContent, /reuses/,
+    'the row states that the destination reuses the nearby copy (got ' + sub.textContent + ')');
+  assert.match(sub.textContent, /Pozuelo de Calatrava, ES/,
+    'and names the place that is relying on it');
+  assert.match(sub.textContent, /Ciudad Real, ES/,
+    'and names the place the copy came from');
+
+  AppCache.put('getCurrentWeather', NEAR, { temp: 20 });
+  AppCache.put('getWeatherForecast', NEAR, { temp: 20 });
+  globalThis.tdRenderOfflineReadiness(canvas, trip);
+  assert.match(sub.textContent, /both places/,
+    'with a copy for each place the row says both are saved (got ' + sub.textContent + ')');
 });
 
 test('a no-location job does not outlive the location it complained about', async () => {
