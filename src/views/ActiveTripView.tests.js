@@ -14507,8 +14507,10 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   w.TripItinerarySchedule = prevSchedSeam;
   // The printed summary reads the same label builder as the log: Dusk was the
   // one kind the builder did not name, so the PDF/summary silently lost it.
+  // Dusk sits INSIDE this plan's own window (19:19–20:19): light before the
+  // start is no longer logged at all (user request 2026-11-17).
   var prevDuskSum = w.TripTimeAdvisor;
-  w.TripTimeAdvisor = { civilTwilightWindow: function () { return { duskMinutes: 17 * 60 + 45 }; } };
+  w.TripTimeAdvisor = { civilTwilightWindow: function () { return { duskMinutes: 19 * 60 + 40 }; } };
   var duskSummary = w.atTimelineSummaryRows(EVE, EVE_CS, {});
   tester.assert(duskSummary.some(function (r) { return r.label === 'Dusk'; }),
     'the printed summary keeps the Dusk row (got '
@@ -14532,12 +14534,14 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   }), 'a plan with no schedule names its destination at the window end (got '
     + JSON.stringify(eveningRows.map(function (r) { return r.kind; })) + ')');
 
+  // The plan starts 19:19, so its advice and dusk must fall INSIDE that window
+  // to be logged at all (user request 2026-11-17: no rows before the start).
   var prevDuskTa = w.TripTimeAdvisor;
   w.TripTimeAdvisor = {
     computeSunTimes: function () { return { sunrise: 8 * 60, sunset: 17 * 60 + 45 }; },
-    civilTwilightWindow: function () { return { duskMinutes: 17 * 60 + 45 }; },
-    recommendedDepart: function () { return { iso: '09:22', time: '9:22 AM' }; },
-    recommendedReturn: function () { return '05:45 PM'; }
+    civilTwilightWindow: function () { return { duskMinutes: 19 * 60 + 40 }; },
+    recommendedDepart: function () { return { iso: '19:30', time: '7:30 PM' }; },
+    recommendedReturn: function () { return '08:05 PM'; }
   };
   var eveningText = w.atBuildTripTimelineRows(EVENING_DRAFT, EVENING_CS, Date.parse('2026-11-16T19:10:00'));
   tester.assert(eveningText.some(function (r) { return r.kind === 'dusk'; }),
@@ -14552,9 +14556,9 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     var host = { innerHTML: '' };
     w.TripTimeAdvisor = {
       computeSunTimes: function () { return { sunrise: 8 * 60, sunset: 17 * 60 + 45 }; },
-      civilTwilightWindow: function () { return { duskMinutes: 17 * 60 + 45 }; },
-      recommendedDepart: function () { return { iso: '09:22', time: '9:22 AM' }; },
-      recommendedReturn: function () { return '05:45 PM'; }
+      civilTwilightWindow: function () { return { duskMinutes: 19 * 60 + 40 }; },
+      recommendedDepart: function () { return { iso: '19:30', time: '7:30 PM' }; },
+      recommendedReturn: function () { return '08:05 PM'; }
     };
     w.atRenderBriefingTimeline(
       { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? host : null; } },
@@ -14565,6 +14569,30 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       && host.innerHTML.indexOf('Best start') !== -1
       && host.innerHTML.indexOf('Best return') !== -1;
   })(), 'the rendered log states destination, dusk, best start and best return');
+  // NO ADVICE BEFORE THE TRIP'S OWN START (user request 2026-11-17): a 20:06
+  // evening plan showed Best start 08:33, Best return 08:38 and Dusk 18:47
+  // above its own start — recommendations for a dawn departure, not this trip.
+  var prevEarly = w.TripTimeAdvisor;
+  w.TripTimeAdvisor = {
+    computeSunTimes: function () { return { sunrise: 8 * 60, sunset: 18 * 60 }; },
+    civilTwilightWindow: function () { return { duskMinutes: 18 * 60 + 47 }; },
+    recommendedDepart: function () { return { iso: '08:33', time: '8:33 AM' }; },
+    recommendedReturn: function () { return '08:38 AM'; }
+  };
+  var LATE_DAY = Object.assign({}, DRAFT, {
+    startDate: '2026-11-17T20:06:00',
+    durationDays: 1 / 24,
+    destinationName: 'Pozuelo de Calatrava, ES'
+  });
+  var lateRows = w.atBuildTripTimelineRows(LATE_DAY, { startedAt: undefined }, Date.parse('2026-11-17T19:57:00'));
+  tester.assert(!lateRows.some(function (r) {
+    return (r.kind === 'bestStart' || r.kind === 'bestReturn' || r.kind === 'dusk')
+      && r.at < Date.parse('2026-11-17T20:06:00');
+  }), 'no best start, best return or dusk before the trip start (got '
+    + JSON.stringify(lateRows.map(function (r) { return r.kind + '@' + new Date(r.at).toISOString(); })) + ')');
+  tester.assert(lateRows.some(function (r) { return r.kind === 'destination'; }),
+    'and the trip still names where it goes');
+  w.TripTimeAdvisor = prevEarly;
 
   var host = { innerHTML: '' };
   var panel = { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? host : null; } };
