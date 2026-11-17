@@ -3083,10 +3083,24 @@ function globalMountDashboardView(canvasEl, props) {
         // "209.32070000000002 km") and applies the user's distance unit. The
         // inline fallback keeps the badge honest if the AT module loaded
         // without the helper.
+        // Same reading as the Active Trip hero: the canonical trip-distance
+        // value (manual/route number, else the measured chain) rather than the
+        // deployed draft's field alone — a measured trip stores 0 there, which
+        // hid this chip on both heroes (user report 2026-11-17).
+        const _distKm = (function () {
+          try {
+            if (typeof window.tdTripDistanceLabel === 'function'
+                && typeof window.tdTripDistanceLabel.km === 'function') {
+              const km = Number(window.tdTripDistanceLabel.km(atDraft));
+              if (isFinite(km) && km > 0) return km;
+            }
+          } catch (_) { /* fall through to the stored field */ }
+          return (atDraft && typeof atDraft.distance === 'number' && atDraft.distance > 0)
+            ? atDraft.distance : 0;
+        })();
         const _distLabel = (typeof window.atHeroDistanceLabel === 'function')
-          ? window.atHeroDistanceLabel(atDraft && atDraft.distance)
-          : ((atDraft && typeof atDraft.distance === 'number' && atDraft.distance > 0)
-              ? String(Math.round(atDraft.distance)) + ' km' : '');
+          ? window.atHeroDistanceLabel(_distKm)
+          : (_distKm > 0 ? String(Math.round(_distKm)) + ' km' : '');
         window.atHydrateHeroStat(heroRoot, 'distance', _distLabel);
         window.atHydrateHeroStat(heroRoot, 'elevation', '');
       }

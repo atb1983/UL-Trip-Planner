@@ -16313,7 +16313,7 @@ function atHydrateHeaderFromDraft(canvas) {
   // Hero row-2 extra badges: distance · elevation. Shown ONLY when the
   // draft carries a real value (no empty "--" pills). Duration lives in the
   // canonical chip row (TripSummaryChips) — never duplicated here.
-  atHydrateHeroStat(canvas, 'distance', atHeroDistanceLabel(draft && draft.distance));
+  atHydrateHeroStat(canvas, 'distance', atHeroDistanceLabel(atTripDistanceKm(draft)));
   // Elevation: the designer now stores the loaded route's ascent as
   // draft.ascent, so the badge renders instead of staying permanently hidden.
   atHydrateHeroStat(canvas, 'elevation', draft && typeof draft.ascent === 'number' && draft.ascent > 0
@@ -17853,6 +17853,29 @@ function atHeroDistanceLabel(km) {
     }
   } catch (_) { /* unit seam unavailable — format below */ }
   return (decimals ? rounded.toFixed(1) : String(rounded)) + ' km';
+}
+
+/**
+ * The kilometre value the hero distance chip states, from the SAME reading
+ * every other distance surface uses.
+ *
+ * A planned trip's distance is usually MEASURED from its chain, not typed: the
+ * deployed draft's `distance` field is 0 unless the user or a route wrote it,
+ * so reading that field alone left the chip hidden on a trip whose designer
+ * summary and map both stated a distance (user report 2026-11-17).
+ * `tdTripDistanceLabel.km` is that canonical reading — manual/route number
+ * first, else the measured chain with the return leg included — and the stored
+ * field stays the fallback for a surface mounted without the seam.
+ */
+function atTripDistanceKm(draft) {
+  try {
+    if (typeof tdTripDistanceLabel === 'function' && typeof tdTripDistanceLabel.km === 'function') {
+      var km = Number(tdTripDistanceLabel.km(draft));
+      if (isFinite(km) && km > 0) return km;
+    }
+  } catch (_) { /* fall through to the stored field */ }
+  var own = Number(draft && draft.distance);
+  return (isFinite(own) && own > 0) ? own : 0;
 }
 
 function atHydrateHeroStat(canvas, stat, value) {
