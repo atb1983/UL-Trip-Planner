@@ -14991,6 +14991,68 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     && intervalHost.innerHTML.indexOf('at-tl-ico') !== -1,
     'a rendered row states its category with the stroke icon only \u2014 no state pill');
 
+  // Order by date and time (user report 2026-11-17): a 09:38 weather review
+  // used to render above a 09:04 start because the checklist always sat
+  // between created and started. The checklist now takes its chronological
+  // place and its own rows sort by their stamps.
+  var ORDER_DRAFT = Object.assign({}, DRAFT, {
+    createdAt: '2026-11-17T08:59:00',
+    startDate: '2026-11-17T09:02:00',
+    durationDays: 1,
+    originName: 'Ciudad Real, ES'
+  });
+  var ORDER_CS = {
+    startedAt: Date.parse('2026-11-17T09:04:00'),
+    weatherConfirmed: true,
+    weatherConfirmedAt: Date.parse('2026-11-17T09:38:00'),
+    mealsConfirmedCount: 1,
+    mealsConfirmedAt: Date.parse('2026-11-17T09:30:00')
+  };
+  var orderHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline(
+    { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? orderHost : null; } },
+    ORDER_DRAFT, ORDER_CS);
+  var orderHtml = orderHost.innerHTML;
+  tester.assert(orderHtml.indexOf('Started at Ciudad Real, ES') < orderHtml.indexOf('at-tl-checks')
+    && orderHtml.indexOf('at-tl-checks') < orderHtml.indexOf('Meals confirmed')
+    && orderHtml.indexOf('Meals confirmed') < orderHtml.indexOf('Weather reviewed'),
+    'the log reads started 09:04 → meals 09:30 → weather 09:38, in clock order (got '
+      + orderHtml.slice(orderHtml.indexOf('Started at'), orderHtml.indexOf('Weather reviewed') + 40) + ')');
+
+  // A homecoming the window dropped: the plan states the home arrival after the
+  // canonical trip end, so the boundary filter removed the only row naming home
+  // and the log ended at sunrise (user report 2026-11-17).
+  var prevHomeEnd = sb.tdTripEndDate;
+  var prevHomeEndWin = w.tdTripEndDate;
+  var HOME_END = new Date('2099-01-02T08:23:00');
+  try {
+    sb.tdTripEndDate = function () { return HOME_END; };
+    w.tdTripEndDate = function () { return HOME_END; };
+    var LATE_HOME = Object.assign({}, DRAFT, {
+      startDate: '2099-01-01T09:02:00',
+      durationDays: 1,
+      roundTrip: true,
+      origin: 'Ciudad Real, ES',
+      itinerarySchedule: {
+        stops: [
+          { kind: 'start', name: 'Ciudad Real, ES', plannedDepartureAt: '2099-01-01T09:02:00' },
+          { kind: 'destination', name: 'Ermita', plannedArrivalAt: '2099-01-01T18:00:00' },
+          { kind: 'stop', name: 'Ciudad Real, ES', plannedArrivalAt: '2099-01-02T11:58:00' }
+        ],
+        overnightCamps: []
+      }
+    });
+    var lateHomeRows = w.atBuildTripTimelineRows(LATE_HOME, CS);
+    tester.assert(lateHomeRows.some(function (r) {
+      return r.kind === 'eta' && r.vars && r.vars.name === 'Ciudad Real, ES'
+        && r.at === Date.parse('2099-01-02T08:23:00');
+    }), 'a round trip whose home arrival falls past the window still states the expected arrival at the window end (got '
+      + JSON.stringify(lateHomeRows.map(function (r) { return r.kind + ':' + r.at; })) + ')');
+  } finally {
+    if (typeof prevHomeEnd === 'undefined') delete sb.tdTripEndDate; else sb.tdTripEndDate = prevHomeEnd;
+    if (typeof prevHomeEndWin === 'undefined') delete w.tdTripEndDate; else w.tdTripEndDate = prevHomeEndWin;
+  }
+
   // Earlier history folds away on a started trip (user suggestion), and a past
   // sun row dims instead of being struck like a completed task.
   var PAST_CAMP = Object.assign({}, DRAFT, {

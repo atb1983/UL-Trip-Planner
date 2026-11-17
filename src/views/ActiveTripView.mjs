@@ -8470,6 +8470,20 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
       return true;
     });
   }
+  // A HOMECOMING THE WINDOW DROPPED (user report 2026-11-17: no "Expected at
+  // Ciudad Real" at all). The plan can state the home arrival later than the
+  // canonical trip end; the boundary filter then removes the only row that
+  // named home, and the log ends at sunrise. The window's own end is when this
+  // trip gets home, so state it once at that minute — after the filter and
+  // after the dedupe, so an authored homecoming still wins.
+  if (d.roundTrip && originName && tripEndMs > 0) {
+    var homeLc = originName.toLowerCase();
+    var hasHomeRow = out.some(function (r) {
+      var n = (r.vars && r.vars.name) ? String(r.vars.name).trim().toLowerCase() : '';
+      return n === homeLc && (r.kind === 'return' || r.kind === 'eta' || r.kind === 'destination');
+    });
+    if (!hasHomeRow) add(tripEndMs, 'eta', { name: originName });
+  }
   return out;
 }
 
@@ -8806,10 +8820,26 @@ function atTimelineConditionsHtml() {
     + '</button>';
 }
 
+// The earliest stamped check, so the checklist can take its chronological place
+// among the log's rows instead of always sitting between created and started
+// (user report 2026-11-17: "order the timeline by date and time" — a 09:38
+// weather review rendered above a 09:04 start).
+function atTimelineChecksEarliest(cs) {
+  var checks = atBuildTripChecks(cs || {});
+  var earliest = 0;
+  for (var i = 0; i < checks.length; i++) {
+    var c = checks[i];
+    if (!c || c.applicable === false) continue;
+    var t = Number(c.at);
+    if (isFinite(t) && t > 0 && (!earliest || t < earliest)) earliest = t;
+  }
+  return earliest;
+}
+
 function atTimelineChecksHtml(cs) {
   var checks = atBuildTripChecks(cs || {});
   var done = 0, owed = 0;
-  var rows = '';
+  var items = [];
   for (var i = 0; i < checks.length; i++) {
     var c = checks[i];
     if (c.applicable === false) continue;
@@ -8833,16 +8863,24 @@ function atTimelineChecksHtml(cs) {
     // real <button>, so keyboard operation, focus and the 44px target come from
     // the platform; every other row stays a plain div (nothing is behind it).
     var door = (c.kind === 'packed' && !c.done && !c.na && c.applicable !== false);
+    var itemHtml = '';
     if (door) {
-      rows += '<button type="button" class="at-tl-row at-tl-row-action"'
+      itemHtml = '<button type="button" class="at-tl-row at-tl-row-action"'
         + ' data-at-tl-kind="check-' + c.kind + '" data-at-tl-open="gear-pack"'
         + ' aria-label="' + escapeHtml(label + ' — ' + _atT('at.timeline.openPackHint', 'Open gear pack')) + '">'
         + inner + '</button>';
     } else {
-      rows += '<div class="at-tl-row' + (c.done && !c.na ? ' is-done' : '') + (c.na ? ' is-na' : '') + '" data-at-tl-kind="check-' + c.kind + '">'
+      itemHtml = '<div class="at-tl-row' + (c.done && !c.na ? ' is-done' : '') + (c.na ? ' is-na' : '') + '" data-at-tl-kind="check-' + c.kind + '">'
         + inner + '</div>';
     }
+    // A check is DATED, so it sorts: stamped checks first in clock order, an
+    // owed one (no stamp yet) after them. A group header is not a dated row.
+    var stamp = Number(c.at);
+    items.push({ at: (isFinite(stamp) && stamp > 0) ? stamp : Infinity, html: itemHtml });
   }
+  items.sort(function (a, b) { return a.at - b.at; });
+  var rows = '';
+  for (var r = 0; r < items.length; r++) rows += items[r].html;
   return '<div class="at-tl-checks" role="group" aria-label="' + escapeHtml(_atT('at.timeline.condChecksLbl', 'Pre-departure checks')) + '">'
     + '<div class="at-tl-checks-head">' + escapeHtml(_atT('at.timeline.checksHead', 'Pre-departure checks · {n} of {total} done', { n: done, total: owed })) + '</div>'
     + rows + '</div>';
@@ -9166,6 +9204,13 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     for (var hs = 0; hs < rows.length; hs++) {
       if (rows[hs].kind === 'started' && rows[hs].at) { tripHasStarted = true; break; }
     }
+    var structureOn = showStructure && atTimelineFilterOn('plan');
+    var condHtml = atTimelineConditionsHtml(draftNow, csNow);
+    var checksHtml = atTimelineChecksHtml(csNow);
+    // The checklist takes its own place in the clock order: before the first
+    // row that happens after its earliest stamp (user report 2026-11-17).
+    var checksAt = atTimelineChecksEarliest(csNow);
+    var checksPlaced = false;
     // Trip created is the FIRST thing in the log (user report 2026-11): it is
     // what the user did before reviewing, planning or starting anything, so it
     // stands above the conditions door and the checks rather than being pushed
@@ -9297,6 +9342,10 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       }
       var when = atTimelineWhen(row.at);
       if (!when) continue;
+      if (structureOn && !checksPlaced && checksAt > 0 && row.at > checksAt) {
+        html += checksHtml;
+        checksPlaced = true;
+      }
       if (nowHtml && !nowInserted && row.kind !== 'created' && row.at > nowShowMs) {
         html += nowHtml;
         nowInserted = true;
@@ -9345,6 +9394,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       }
       html += rowHtml;
     }
+    if (structureOn && !checksPlaced) html += checksHtml;
     if (nowHtml && !nowInserted) html += nowHtml;
     if (earlierPlaced) {
       var earlierLabel = _atT('at.timeline.earlier', 'Earlier · {n} entries', { n: earlierCount });
@@ -9357,12 +9407,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     // "what is this trip" — duration, activity, places, counters — before the
     // first timestamp, so it sits ABOVE the Trip created row rather than
     // between that row and the pre-departure checklist.
-    var condHtml = atTimelineConditionsHtml(draftNow, csNow);
-    var checksHtml = atTimelineChecksHtml(csNow);
-    var structureOn = showStructure && atTimelineFilterOn('plan');
-    var bodyHtml = (structureOn ? condHtml : '') + createdHtml
-      + (structureOn ? checksHtml : '');
-    bodyHtml += html;
+    var bodyHtml = (structureOn ? condHtml : '') + createdHtml + html;
     if (!atTimelineAnyFilterOn()) {
       bodyHtml = '<p class="at-tl-empty">'
         + escapeHtml(_atT('at.timeline.filtersEmpty', 'All categories are hidden — use ⋯ to show rows.')) + '</p>';
