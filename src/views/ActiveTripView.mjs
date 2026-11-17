@@ -8459,19 +8459,25 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
       var adviceStart = TA.recommendedDepart(d, adviceSun);
       var adviceStartAt = (adviceStart && adviceStart.iso) ? adviceAt(adviceStart.iso) : 0;
       if (adviceStartAt) add(adviceStartAt, 'bestStart');
-      var adviceQuick = !atIsOvernightPlan(d) && tripDays < 1;
+      // A camp is advice only for a trip that HAS a night. The old branch asked
+      // "is this shorter than a day?" — so a Day Trip (durationDays 1, no
+      // overnight) took the camp branch and the log advertised "Best camp" for
+      // a trip that ends the same afternoon (user report 2026-11-17: Best camp
+      // at 06:13 on a 08:00–17:38 day trip). Everything without a night is
+      // advised a RETURN, the same pair the forecast timeline states.
+      var adviceNights = (typeof atIsOvernightPlan === 'function' && atIsOvernightPlan(d)) || tripDays > 1;
       var adviceEndAt = 0;
-      if (adviceQuick && typeof TA.recommendedReturn === 'function') {
+      if (!adviceNights && typeof TA.recommendedReturn === 'function') {
         adviceEndAt = adviceAt(TA.recommendedReturn(d, adviceBase, adviceSun));
-      } else if (typeof TA.recommendedCamp === 'function') {
+      } else if (adviceNights && typeof TA.recommendedCamp === 'function') {
         adviceEndAt = adviceAt(TA.recommendedCamp(adviceBase, adviceSun));
       }
-      if (adviceEndAt) add(adviceEndAt, adviceQuick ? 'bestReturn' : 'bestCamp');
+      if (adviceEndAt) add(adviceEndAt, adviceNights ? 'bestCamp' : 'bestReturn');
       // A ROUND TRIP returns home too (user report 2026-11-17: the forecast
       // timeline's "Recommended return" was missing from the log). The last
       // day's own sunset is the advice — the same `recommendedCamp` engine,
       // evaluated on the day the trip ends, so the two surfaces agree.
-      if (!adviceQuick && d.roundTrip && tripEndMs > 0 && typeof TA.recommendedCamp === 'function') {
+      if (adviceNights && d.roundTrip && tripEndMs > 0 && typeof TA.recommendedCamp === 'function') {
         var endDayDate = new Date(tripEndMs);
         var endSun = (typeof TA.computeSunTimes === 'function') ? TA.computeSunTimes(endDayDate) : null;
         var retTxt = TA.recommendedCamp(endDayDate, endSun);
@@ -8497,6 +8503,16 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
         && adviceStarted && r.at < adviceNow) return false;
     return true;
   });
+  // A CAMP before the trip starts is never this trip's clock (user report
+  // 2026-11-17: a day trip listed Best camp at 06:13 above its own 08:00 start
+  // and 08:34 best start). Best start keeps its freedom to advise an earlier
+  // departure, and a return may legitimately have passed before an evening
+  // start — the log states it as the day's advice rather than inventing one.
+  if (startMs > 0) {
+    out = out.filter(function (r) {
+      return !(r.kind === 'bestCamp' && r.at < startMs);
+    });
+  }
   // A sun event that predates the trip's own creation is not this trip's log
   // (user report 2026-11-17: an 08:00 sunrise above an 08:59 creation).
   var createdMs = Date.parse(d.createdAt);
