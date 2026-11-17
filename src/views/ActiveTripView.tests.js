@@ -21266,75 +21266,24 @@ tester.group('Group 43-B — gear-pack soft caution: review dialog omits gear/me
   tester.assert(revStarted && revStarted.packedComplete === true,
     'and records the same pack acknowledgement the gear caution would');
 
-  // globalDeployMission with a pending pack asks once (soft caution), without
-  // listing a "Gear pack not confirmed" item row.
+  // Gear-pack soft caution: starting with an unconfirmed pack no longer raises
+  // a dialog — it records the pack acknowledgement and starts immediately.
   const dep = makeSandboxWithGear('low');
   dep.win.globalDeployMission();
-  tester.assert(dep.dialogs.length === 1 && dep.dialogs[0].title === 'Start with an unconfirmed gear pack?',
-    'deploy with gear pending asks through the soft-caution dialog (never silently starts)');
-  const depItems = (dep.dialogs[0] && dep.dialogs[0].items) || [];
-  tester.assert(!depItems.some(function (it) { return String(it && (it.name || it.title) || '').indexOf('Gear pack not confirmed') !== -1; }),
-    'deploy dialog no longer includes the gear pack not confirmed item row');
-  // Leaving is chrome, not a third peer action (user request: "in this case
-  // remove the Cancel"): the dialog opts out of the Cancel button, so the ✕ /
-  // Esc is the one dismissal and the row holds only the two decisions.
-  tester.assertEq(dep.dialogs[0].closeOnly, true,
-    'the soft-caution dialog drops the Cancel button (the ✕ is the dismissal)');
-  dep.dialogs[0].onConfirm();
+  tester.assertEq(dep.dialogs.length, 0,
+    'deploy with gear pending starts without the unconfirmed-gear-pack dialog (got ' + dep.dialogs.length + ')');
   const saved = JSON.parse(dep.ls.getItem('td_active_trip_confirm_state'));
   tester.assert(saved && saved.packedComplete === true && saved.tripState === 'active',
-    'accepting the soft caution confirms the pack + starts the trip (confirm-or-ignore in one step)');
+    'deploy with gear pending records the pack acknowledgement and starts the trip');
 
-  // …but a deploy whose caller already stated the pack in its own card must not
-  // ask a second time. `{ gearAcknowledged: true }` is that handshake: no dialog,
-  // acknowledgement recorded, and start continues.
+  // A deploy whose caller already acknowledged the pack also starts with no dialog.
   const depAck = makeSandboxWithGear('low');
   depAck.win.globalDeployMission({ gearAcknowledged: true });
-  tester.assert(depAck.dialogs.length === 0,
-    'a deploy whose card already listed the pack raises no second dialog (got '
-      + depAck.dialogs.length + ')');
+  tester.assertEq(depAck.dialogs.length, 0,
+    'a deploy with gearAcknowledged raises no dialog (got ' + depAck.dialogs.length + ')');
   const savedAck = JSON.parse(depAck.ls.getItem('td_active_trip_confirm_state'));
   tester.assert(savedAck && savedAck.packedComplete === true && savedAck.tripState === 'active',
     'it records the pack acknowledgement and starts the trip');
-
-  // User request: a THIRD action, "Confirm Pack & Continue", which confirms
-  // the pack through the app's OWN confirm gesture and then continues. "Start
-  // anyway" is deliberately left alone (pinned immediately above) — it stays
-  // the one-step confirm-or-ignore path; this button is the path that also
-  // ACKNOWLEDGES the confirmation.
-  const depExtra = makeSandboxWithGear('low');
-  const finishCalls = [];
-  // Stubbed AFTER the sandbox ran, because the module reads the seam off
-  // `window` at click time — so a call reaching this spy proves the extra
-  // action routes through `globalFinishPacking` rather than writing the flag
-  // itself. The real gesture owns the packedComplete write, so the spy mirrors
-  // that: without it the assertion could not tell "confirmed" from "deployed".
-  depExtra.win.globalFinishPacking = function () {
-    finishCalls.push(true);
-    const cs = JSON.parse(depExtra.ls.getItem('td_active_trip_confirm_state') || '{}');
-    cs.packedComplete = true;
-    depExtra.ls.setItem('td_active_trip_confirm_state', JSON.stringify(cs));
-  };
-  depExtra.win.globalDeployMission();
-  tester.assert(depExtra.dialogs.length === 1 && depExtra.dialogs[0].title === 'Start with an unconfirmed gear pack?',
-    'deploy with gear pending still asks through the soft-caution dialog');
-  tester.assertEq(depExtra.dialogs[0].extraLabel, 'Confirm Pack & Continue',
-    'the soft-caution dialog offers Confirm Pack & Continue as its extra action');
-  tester.assertEq(depExtra.dialogs[0].confirmLabel, 'Start anyway',
-    'and Start anyway keeps its place as the primary confirm action');
-  // Row ORDER (user request: "place the start anyway first and then confirm
-  // pack & continue"): the extra takes the right-hand slot here, so the plain
-  // decision reads first and the pack action sits beside it.
-  tester.assertEq(depExtra.dialogs[0].extraAfterConfirm, true,
-    'and asks the shared dialog to place the extra AFTER Confirm (Start anyway leads the row)');
-  tester.assertEq(depExtra.dialogs[0].closeOnly, true,
-    'with no Cancel beside them — the ✕ stays the way out');
-  depExtra.dialogs[0].onExtra();
-  tester.assert(finishCalls.length === 1,
-    'Confirm Pack & Continue confirms through globalFinishPacking (got ' + finishCalls.length + ' call(s))');
-  const savedExtra = JSON.parse(depExtra.ls.getItem('td_active_trip_confirm_state'));
-  tester.assert(savedExtra && savedExtra.packedComplete === true && savedExtra.tripState === 'active',
-    'Confirm Pack & Continue confirms the pack AND starts the trip');
 
   // Keyboard/UX contract of the third action belongs to the shared dialog, and
   // is covered by ModalsController.tests.js (group 5b) — this only pins that
