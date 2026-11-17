@@ -80,7 +80,7 @@ const crewMemberStature = {
   // submits '' for an untouched select, and rejecting it failed the save with
   // "expected one of male|female" while the user had simply left it blank.
   sex: z.preprocess((v) => (v === '' || v == null ? undefined : v), z.enum(['male', 'female']).optional()),
-  lifeStage: z.enum(['puppy', 'adult', 'senior']).optional(),
+  lifeStage: z.preprocess((v) => (v === '' || v == null ? undefined : v), z.enum(['puppy', 'adult', 'senior']).optional()),
 };
 const crewMemberProfile = z.object(Object.assign({
   memberId: crewMemberId,

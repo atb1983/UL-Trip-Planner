@@ -1788,16 +1788,20 @@
             return _readCrewWeightKg();
           })(),
           petSize: currentType === 'partner' ? _derivePetSize(_readCrewPetWeightKg()) : '',
-          // OPTIONAL hydration-refinement fields; '' = not stated, which keeps
-          // this member on the standard resting rate.
+          // OPTIONAL hydration-refinement fields; ''/unset = not stated, which
+          // keeps this member on the standard resting rate.
           height: stature.height,
           age: stature.age,
           sex: stature.sex,
-          lifeStage: stature.lifeStage,
           notes: notesEl ? notesEl.value.trim() : '',
           isActive: (document.getElementById('edit-active-toggle') || {}).getAttribute === 'function' ? (document.getElementById('edit-active-toggle').getAttribute('aria-checked') === 'true') : (member ? member.isActive !== false : true),
           sortOrder: editSortOrder != null ? editSortOrder : _allMembers.length
         };
+        // Omit lifeStage when not stated/invalid so saveCrewMember schema
+        // (enum puppy|adult|senior) is not sent an empty string.
+        if (stature.lifeStage === 'puppy' || stature.lifeStage === 'adult' || stature.lifeStage === 'senior') {
+          saved.lifeStage = stature.lifeStage;
+        }
 
         if (isNew) {
           _allMembers.push(saved);
