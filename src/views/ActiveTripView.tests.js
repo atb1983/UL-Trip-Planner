@@ -14333,8 +14333,9 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     startedAt: Date.parse('2026-11-16T08:05:00.000Z')
   };
   var rows = w.atBuildTripTimelineRows(DRAFT, CS);
-  tester.assert(rows.length === 4,
-    'created + planned start/return + start; the three confirmations live in the checklist (got ' + rows.length + ')');
+  tester.assert(rows.length === 3,
+    'a STARTED trip is created + started + planned return; its planned start is history now'
+      + ' (the three confirmations live in the checklist) (got ' + rows.length + ')');
   tester.assert(rows[0].kind === 'created' && rows[rows.length - 1].kind === 'plannedReturn',
     'rows come out in clock order (the planned return is the latest, being in the future)');
   tester.assert(rows.every(function (r, i) { return i === 0 || rows[i - 1].at <= r.at; }),
@@ -14405,7 +14406,7 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   // The summary/PDF bridge reads the SAME builder and states a label per row —
   // no relative countdown (a finished trip is history, not a countdown).
   var summaryRows = w.atTimelineSummaryRows(DRAFT, CS);
-  tester.assert(summaryRows.length === 4 && summaryRows[0].label === 'Trip created',
+  tester.assert(summaryRows.length === 3 && summaryRows[0].label === 'Trip created',
     'the summary bridge returns labelled rows in clock order');
   tester.assert(summaryRows.every(function (r) { return r.cat && r.label && !/Starts in/.test(r.label); }),
     'every summary row has a category and a static label');
@@ -14451,11 +14452,52 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   w.atRenderBriefingTimeline(
     { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? scrollHost : null; } },
     Object.assign({}, DRAFT, { startDate: '2026-11-16T08:00', durationDays: 2 }), CS);
-  tester.assert(/id="at-tl-now"[^>]*role="separator"/.test(scrollHost.innerHTML)
+  tester.assert(/id="at-tl-now"[^>]*role="button"/.test(scrollHost.innerHTML)
     && scrollHost.innerHTML.indexOf('You are here') !== -1,
-    'a started trip marks where the log is now');
+    'a started trip marks where the log is now, as a tappable button');
   tester.assert(scrollHost.scrollTop === 220,
     'and the log auto-scrolls to it (got ' + scrollHost.scrollTop + ')');
+
+  // The cursor is a PACE STATUS (user request 2026-11-17): the same pace row the
+  // builder states tints it green / amber / red, and its sheet explains the
+  // numbers rather than restating them.
+  var prevPaceWC = w.WaypointCheckins;
+  var paceHostHtml = function (minutes) {
+    w.WaypointCheckins = {
+      loadCheckins: function () {
+        return [
+          { timestamp: '2026-11-16T09:00:00Z', lat: 1, lon: 1 },
+          { timestamp: '2026-11-16T10:00:00Z', lat: 1.1, lon: 1.1 }
+        ];
+      },
+      paceSummary: function () { return { ok: true, minutesAhead: minutes }; },
+      tripStartMs: function () { return Date.parse('2026-11-16T08:00:00Z'); },
+      waypointId: function (wp, i) { return (wp && wp.id) || ('wp-' + i); }
+    };
+    var h = { innerHTML: '', scrollTop: 0, clientHeight: 200, querySelector: function () { return null; } };
+    w.atRenderBriefingTimeline(
+      { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? h : null; } },
+      Object.assign({}, DRAFT, { startDate: '2026-11-16T08:00', durationDays: 2 }), CS);
+    return h.innerHTML;
+  };
+  try {
+    tester.assert(/at-tl-now is-on/.test(paceHostHtml(7)),
+      'a trip on schedule wears a green now cursor');
+    tester.assert(/at-tl-now is-late/.test(paceHostHtml(-20)),
+      'a little behind turns the cursor amber');
+    tester.assert(/at-tl-now is-behind/.test(paceHostHtml(-45)),
+      'well behind turns the cursor red');
+    w.WaypointCheckins.paceSummary = function () {
+      return { ok: true, minutesAhead: -20, realKph: 3.8, plannedKph: 4.2 };
+    };
+    var advice = w.atComposePaceAdvice(Object.assign({}, DRAFT, { startDate: '2026-11-16T08:00' }));
+    var adviceByLabel = {};
+    advice.rows.forEach(function (r) { adviceByLabel[r.label] = r.value; });
+    tester.assert(adviceByLabel.Status === 'Behind by 20 min'
+      && adviceByLabel['Your pace'] !== undefined
+      && adviceByLabel.Breaks === 'No spare time for a break right now',
+      'the pace sheet states status, measured pitch and break budget (got ' + JSON.stringify(advice.rows) + ')');
+  } finally { w.WaypointCheckins = prevPaceWC; }
 
   // The conditions door LEADS (user request 2026-11-17: "place the trip
   // conditions above the trip created row"); the checklist follows the created
@@ -14939,6 +14981,67 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(/Jan 2 · 05:23[\s\S]{0,900}Leave camp/.test(intervalHost.innerHTML),
     'and that row uses the plan\u2019s recommended departure time');
 
+  // The camp clock is the WEATHER TIMELINE's own recommended time (user report
+  // 2026-11-17: the log said 18:00 while the forecast said 18:08).
+  var prevCampAdvisor = w.TripTimeAdvisor;
+  w.TripTimeAdvisor = {
+    computeSunTimes: function () { return { sunrise: 8 * 60, sunset: 18 * 60 }; },
+    recommendedCamp: function () { return '06:30 PM'; },
+    parseTimeToMinutes: function (txt) {
+      var m = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(String(txt || '').trim());
+      if (!m) return null;
+      var h = Number(m[1]) % 12;
+      if (/PM/i.test(m[3])) h += 12;
+      return h * 60 + Number(m[2]);
+    }
+  };
+  var adviceCampHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline(
+    { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? adviceCampHost : null; } },
+    CAMP_INTERVAL, CS);
+  tester.assert(adviceCampHost.innerHTML.indexOf('Jan 1 · 18:30') !== -1,
+    'the camp row states the weather timeline\u2019s recommended camp time (got '
+      + adviceCampHost.innerHTML.slice(0, 700) + ')');
+  w.TripTimeAdvisor = prevCampAdvisor;
+
+  // A started trip states WHERE it started and drops the planned start, which
+  // is now history (user report 2026-11-17).
+  var STARTED_AT = Object.assign({}, DRAFT, { originName: 'Ciudad Real, ES' });
+  var startedAtHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline(
+    { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? startedAtHost : null; } },
+    STARTED_AT, Object.assign({}, CS, { startedAt: Date.parse('2026-11-17T09:04:00') }));
+  tester.assert(startedAtHost.innerHTML.indexOf('Started at Ciudad Real, ES') !== -1
+    && startedAtHost.innerHTML.indexOf('Planned start') === -1,
+    'a started trip names where it started instead of a stale planned start (got '
+      + startedAtHost.innerHTML.slice(0, 900) + ')');
+
+  // A round trip whose return stop carries no clock still comes home at the
+  // window's end (user report 2026-11-17: no homecoming row at all).
+  var prevEndFn = w.tdTripEndDate;
+  try {
+    w.tdTripEndDate = function () { return new Date('2099-01-02T08:23:00'); };
+    var UNTIMED_RETURN = Object.assign({}, CAMP_INTERVAL, {
+      roundTrip: true,
+      durationDays: 1,
+      origin: 'Ciudad Real, ES',
+      itinerarySchedule: {
+        stops: [
+          { kind: 'start', name: 'Ciudad Real, ES', plannedDepartureAt: '2099-01-01T09:02:00' },
+          { kind: 'return', name: 'Ciudad Real, ES' }
+        ],
+        overnightCamps: CAMP_INTERVAL.itinerarySchedule.overnightCamps
+      }
+    });
+    var untimedRows = w.atBuildTripTimelineRows(UNTIMED_RETURN, CS);
+    tester.assert(untimedRows.some(function (r) {
+      return r.kind === 'return' && r.vars && r.vars.name === 'Ciudad Real, ES';
+    }), 'an untimed return stop still comes home at the trip window end (got '
+      + JSON.stringify(untimedRows.map(function (r) { return r.kind; })) + ')');
+  } finally {
+    if (typeof prevEndFn === 'undefined') delete w.tdTripEndDate; else w.tdTripEndDate = prevEndFn;
+  }
+
   // Expected arrivals + pace come from the two seams that own them: the
   // schedule contract's planned times and the check-in pace summary. Neither
   // is derived here, and a plan with no time produces no row.
@@ -14995,7 +15098,11 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       };
     }
   };
-  var routeRows = w.atBuildTripTimelineRows(START_2099, CS);
+  // A planned start only exists BEFORE the trip starts: once a started row is
+  // recorded the plan row is dropped (user report 2026-11-17), so these groups
+  // read the trip while it is still unstarted.
+  var UNSTARTED = Object.assign({}, CS, { startedAt: undefined });
+  var routeRows = w.atBuildTripTimelineRows(START_2099, UNSTARTED);
   var routeStart = routeRows.filter(function (r) { return r.kind === 'plannedStart'; })[0];
   tester.assert(!!routeStart && routeStart.vars.name === 'Trailhead',
     'the planned start names the origin the route leaves from');
@@ -15008,7 +15115,7 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   var routeHost = { innerHTML: '' };
   w.atRenderBriefingTimeline(
     { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? routeHost : null; } },
-    START_2099, CS);
+    START_2099, UNSTARTED);
   tester.assert(routeHost.innerHTML.indexOf('Planned start · Trailhead') !== -1
     && routeHost.innerHTML.indexOf('Expected at Ridge') !== -1
     && routeHost.innerHTML.indexOf('Destination · Summit') !== -1,
@@ -15026,7 +15133,7 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   var futureHost = { innerHTML: '' };
   w.atRenderBriefingTimeline(
     { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? futureHost : null; } },
-    FUTURE_START, CS);
+    FUTURE_START, UNSTARTED);
   tester.assert(futureHost.innerHTML.indexOf('Starts in') !== -1,
     'a planned start still ahead states the remaining time (got ' +
       futureHost.innerHTML.slice(0, 400) + ')');

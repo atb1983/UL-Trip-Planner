@@ -7982,7 +7982,13 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
   var originName = String((startStop && startStop.name) || '').trim()
     || String(d.originName || d.origin || '').trim();
   if (/^(start|destination)$/i.test(originName)) originName = '';
-  add(startMs, 'plannedStart', { name: originName });
+  // A STARTED trip states where it left from on its own started row; the
+  // planned start is then history and is dropped (user report 2026-11-17:
+  // "this is also in the past as the trip is now started").
+  var startedAtMs = Number(s.startedAt);
+  if (!(isFinite(startedAtMs) && startedAtMs > 0)) {
+    add(startMs, 'plannedStart', { name: originName });
+  }
   var tripDays = Number(d.durationDays);
   // The plan's own end (atTripEndMs), not start + 24 h: this feeds the return
   // row every surface reads, including the Trip Route widget's timing line.
@@ -8053,7 +8059,7 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
   // The three pre-departure confirmations are NOT log rows: the briefing's
   // checklist states them with done/pending and the time they were completed
   // (atBuildTripChecks), so a stamp would print the same fact twice on one tab.
-  add(s.startedAt, 'started');
+  add(s.startedAt, 'started', { name: originName });
   // Explicit overnight camps (docs/trip-itinerary-schedule-contract.md): a
   // night the plan says is spent on trail is a row with its own time. A trip
   // that camps on night 1 and not on night 2 simply has no second row — the
@@ -8077,7 +8083,25 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
     if (!isFinite(campAt)) continue;
     var night = Number(camp.nightIndex);
     if (!isFinite(night)) night = Number(camp.dayIndex);    var campName = String(camp.name || '').trim();
-    add(campAt, 'camp', {
+    // The camp clock is the WEATHER TIMELINE's own recommended camp time
+    // (user report 2026-11-17: the log said 18:00 while the forecast timeline
+    // said 18:08). Same engine, so the two surfaces cannot disagree; with the
+    // seam absent the plan's own time stays.
+    var campRowAt = campAt;
+    try {
+      var TAc = (typeof window !== 'undefined') ? window.TripTimeAdvisor : null;
+      if (TAc && typeof TAc.recommendedCamp === 'function') {
+        var campDay = new Date(campAt);
+        var campSun = (typeof TAc.computeSunTimes === 'function') ? TAc.computeSunTimes(campDay) : null;
+        var campTxt = TAc.recommendedCamp(campDay, campSun);
+        var campMin = (typeof TAc.parseTimeToMinutes === 'function') ? TAc.parseTimeToMinutes(campTxt) : null;
+        if (campMin != null && isFinite(campMin)) {
+          campRowAt = new Date(campDay.getFullYear(), campDay.getMonth(), campDay.getDate()).getTime()
+            + Number(campMin) * 60000;
+        }
+      }
+    } catch (_) { campRowAt = campAt; }
+    add(campRowAt, 'camp', {
       n: isFinite(night) ? (night + 1) : '',
       name: campName,
       departAt: isFinite(campDepartAt) ? campDepartAt : 0
@@ -8087,7 +8111,9 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
     // end). The time is the plan's own depart time — the suggested departure
     // the card already states — never a new "until" suffix on the camp row.
     if (isFinite(campDepartAt) && campDepartAt > campAt) {
-      add(campDepartAt, 'campOut', { name: campName });
+      // On a round trip the night ends walking home, so the row names where
+      // the day is heading (user report 2026-11-17).
+      add(campDepartAt, 'campOut', { name: (d.roundTrip && originName) ? originName : '' });
     }
   }
   // Expected arrivals: the plan's own times for stops that have not happened
@@ -8101,7 +8127,15 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
     var sp = schedStops[si];
     if (!sp || sp === startStop || sp.kind === 'start') continue;
     var stopAt = Date.parse(sp.plannedArrivalAt || sp.plannedDepartureAt || sp.plannedArriveAt || '');
-    if (!isFinite(stopAt)) continue;
+    if (!isFinite(stopAt)) {
+      // A return stop the schedule could not time still ends the trip at the
+      // window's own end (user report 2026-11-17: a round trip listed no
+      // homecoming at all). The plan's stop carries no clock; the window does.
+      if (sp.kind === 'return' && d.roundTrip && tripEndMs > 0) {
+        add(tripEndMs, 'return', { name: originName || String(sp.name || '').trim() });
+      }
+      continue;
+    }
     var stopKind = sp.kind === 'return' ? 'return'
       : (sp.kind === 'destination' ? 'destination' : 'eta');
     // A waypoint whose planned arrival already passed is progress, not a
@@ -8383,6 +8417,14 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
       if (adviceEndAt) add(adviceEndAt, adviceQuick ? 'bestReturn' : 'bestCamp');
     }
   } catch (_) { /* partial boot: no advice rows, never a crash */ }
+  // A sun event that predates the trip's own creation is not this trip's log
+  // (user report 2026-11-17: an 08:00 sunrise above an 08:59 creation).
+  var createdMs = Date.parse(d.createdAt);
+  if (isFinite(createdMs) && createdMs > 0) {
+    out = out.filter(function (r) {
+      return !((r.kind === 'sunrise' || r.kind === 'sunset') && r.at < createdMs);
+    });
+  }
   out.sort(function (a, b) { return a.at - b.at; });
   // A quick trip must not show planned ETA rows beyond its actual trip window.
   // A row dated at the window's OWN minute is not beyond it: the schedule
@@ -8999,7 +9041,10 @@ function atTimelineRowLabel(row) {
     else if (night) label = _atT('at.timeline.camp', 'Camp · night {n}', row.vars);
     else label = _atT('at.timeline.campShort', 'Camp');
   } else if (row.kind === 'campOut') {
-    label = _atT('at.timeline.leaveCamp', 'Leave camp');
+    var coName = String((row.vars && row.vars.name) || '').trim();
+    label = coName
+      ? _atT('at.timeline.leaveCampTowards', 'Leave camp · towards {name}', { name: coName })
+      : _atT('at.timeline.leaveCamp', 'Leave camp');
   } else if (row.kind === 'plannedStart') {
     var psName = String((row.vars && row.vars.name) || '').trim();
     label = psName ? _atT('at.timeline.plannedStartNamed', 'Planned start · {name}', row.vars)
@@ -9030,6 +9075,10 @@ function atTimelineRowLabel(row) {
   } else if (row.kind === 'sunrise' || row.kind === 'sunset') {
     label = row.kind === 'sunrise' ? _atT('at.timeline.sunrise', 'Sunrise')
       : _atT('at.timeline.sunset', 'Sunset');
+  } else if (row.kind === 'started') {
+    var stName = String((row.vars && row.vars.name) || '').trim();
+    label = stName ? _atT('at.timeline.startedAt', 'Started at {name}', { name: stName })
+      : _atT('at.timeline.started', 'Trip started');
   } else {
     var copy = AT_TIMELINE_COPY[row.kind];
     if (copy) label = _atT(copy[0], copy[1], row.vars);
@@ -9082,6 +9131,21 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     // clock stamp, placed between the rows it falls between. A plan still under
     // review has no live cursor, so the marker appears only once the trip has
     // started or the clock is inside its own window.
+    // Pace state for the live cursor (user request 2026-11-17): the ONE pace
+    // row the builder already states decides the marker's tint — on schedule
+    // green, a little behind amber, well behind red. No measurement, no claim.
+    var nowPaceMin = null;
+    for (var pn = 0; pn < rows.length; pn++) {
+      if (rows[pn].kind === 'pace' && rows[pn].vars) {
+        var pm = Number(rows[pn].vars.n) || 0;
+        nowPaceMin = rows[pn].vars.ahead ? pm : -pm;
+        break;
+      }
+    }
+    var nowPaceCls = '';
+    if (nowPaceMin != null) {
+      nowPaceCls = nowPaceMin >= -10 ? ' is-on' : (nowPaceMin <= -30 ? ' is-behind' : ' is-late');
+    }
     var nowShowMs = 0;
     try {
       var nowStartMs = Date.parse(draftNow.startDate);
@@ -9097,8 +9161,9 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     if (nowShowMs) {
       var nowStamp = atTimelineWhen(nowShowMs);
       if (nowStamp) {
-        nowHtml = '<div class="at-tl-now" id="at-tl-now" role="separator" aria-label="'
-          + escapeHtml(_atT('at.timeline.nowAria', 'Now · {when}', { when: nowStamp })) + '">'
+        nowHtml = '<div class="at-tl-now' + nowPaceCls + '" id="at-tl-now" role="button" tabindex="0"'
+          + ' data-at-tl-now="1" aria-haspopup="dialog" aria-label="'
+          + escapeHtml(_atT('at.timeline.paceAria', 'Now · {when} — pace check', { when: nowStamp })) + '">'
           + '<span class="at-tl-now-time">' + escapeHtml(nowStamp) + '</span>'
           + '<span class="at-tl-now-rule" aria-hidden="true"></span>'
           + '<span class="at-tl-now-lbl">' + escapeHtml(_atT('at.timeline.now', 'You are here')) + '</span>'
@@ -9129,8 +9194,12 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       } else if (row.kind === 'campOut') {
         // The night's end is its own row at the recommended departure time
         // (user report 2026-11), so the camp row states the place and when it
-        // starts, and this one states when the day starts moving again.
-        label = _atT('at.timeline.leaveCamp', 'Leave camp');
+        // starts, and this one states when the day starts moving again — and,
+        // on a round trip, which way it walks (user report 2026-11-17).
+        var coName = String((row.vars && row.vars.name) || '').trim();
+        label = coName
+          ? _atT('at.timeline.leaveCampTowards', 'Leave camp · towards {name}', { name: coName })
+          : _atT('at.timeline.leaveCamp', 'Leave camp');
       } else if (row.kind === 'plannedStart') {
         var psName = String((row.vars && row.vars.name) || '').trim();
         label = psName
@@ -9164,6 +9233,10 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         label = row.kind === 'sunrise'
           ? _atT('at.timeline.sunrise', 'Sunrise')
           : _atT('at.timeline.sunset', 'Sunset');
+      } else if (row.kind === 'started') {
+        var stName = String((row.vars && row.vars.name) || '').trim();
+        label = stName ? _atT('at.timeline.startedAt', 'Started at {name}', { name: stName })
+          : _atT('at.timeline.started', 'Trip started');
       } else {
         var copy = AT_TIMELINE_COPY[row.kind];
         if (!copy) continue;
@@ -9285,6 +9358,166 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
   } catch (_) { return false; }
 }
 
+// The live cursor's own sheet (user request 2026-11-17): the log states a pace
+// delta, and this explains it — measured pace, the plan's pace, the next stop,
+// the pace needed to make it, whether there is room for a break, and the
+// outlook. Every number comes from the seams that own it
+// (`WaypointCheckins.paceSummary` → `PaceEngine`, the schedule stop's own
+// arrival, the route's own geometry); a missing seam drops its row rather than
+// guessing.
+function atComposePaceAdvice(draftIn) {
+  var d = draftIn || {};
+  var out = [];
+  function add(label, value) {
+    if (label && value) out.push({ label: label, value: String(value) });
+  }
+  var summary = { ok: false };
+  var checkins = [];
+  var next = null;
+  var lastPos = null;
+  try {
+    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    if (WC && typeof WC.loadCheckins === 'function' && window.localStorage) {
+      var routeKey = 'default';
+      try { routeKey = atRouteKey(d) || 'default'; } catch (_) { routeKey = 'default'; }
+      checkins = WC.loadCheckins(window.localStorage, routeKey) || [];
+      var since = 0;
+      try { since = (typeof WC.tripStartMs === 'function') ? Number(WC.tripStartMs(d)) : 0; } catch (_) { since = 0; }
+      if (WC.sinceFilter && since) { try { checkins = WC.sinceFilter(checkins, since) || checkins; } catch (_) {} }
+      if (typeof WC.paceSummary === 'function') summary = WC.paceSummary(checkins, {}) || { ok: false };
+      for (var ci = checkins.length - 1; ci >= 0; ci--) {
+        var c = checkins[ci];
+        if (c && typeof c.lat === 'number' && typeof c.lon === 'number') { lastPos = c; break; }
+      }
+      var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+      var route = (RH && typeof RH.resolveActiveRoute === 'function') ? RH.resolveActiveRoute(d) : null;
+      var wps = (route && Array.isArray(route.waypoints)) ? route.waypoints : [];
+      if (typeof WC.currentWaypoint === 'function' && wps.length) {
+        try { next = WC.currentWaypoint(wps, checkins); } catch (_) { next = null; }
+      }
+    }
+  } catch (_) { /* no store, no live numbers */ }
+  var minutes = (summary && summary.ok && isFinite(Number(summary.minutesAhead)))
+    ? Number(summary.minutesAhead) : null;
+  var status = minutes == null
+    ? _atT('at.timeline.paceNoData', 'Check in at two waypoints to measure your pace')
+    : (minutes >= 10
+      ? _atT('at.timeline.paceAheadOf', 'Ahead by {n} min', { n: Math.round(minutes) })
+      : (minutes <= -10
+        ? _atT('at.timeline.paceBehindBy', 'Behind by {n} min', { n: Math.abs(Math.round(minutes)) })
+        : _atT('at.timeline.paceOnSchedule', 'On schedule')));
+  add(_atT('at.timeline.paceStatusLbl', 'Status'), status);
+  if (summary && summary.ok) {
+    if (isFinite(Number(summary.realKph))) {
+      add(_atT('at.timeline.paceActualLbl', 'Your pace'),
+        _atT('at.timeline.paceKph', '{kph} km/h', { kph: Number(summary.realKph) }));
+    }
+    if (isFinite(Number(summary.plannedKph))) {
+      add(_atT('at.timeline.pacePlannedLbl', 'Planned pace'),
+        _atT('at.timeline.paceKph', '{kph} km/h', { kph: Number(summary.plannedKph) }));
+    }
+  }
+  var nextName = next ? String(next.name || '').trim() : '';
+  var remKm = 0;
+  if (next && lastPos && typeof next.lat === 'number' && typeof next.lon === 'number') {
+    try {
+      var RHk = window.RouteUiHelpers;
+      if (RHk && typeof RHk.haversineKm === 'function') {
+        remKm = Number(RHk.haversineKm(lastPos.lat, lastPos.lon, next.lat, next.lon)) || 0;
+      }
+    } catch (_) { remKm = 0; }
+  }
+  if (nextName) {
+    add(_atT('at.timeline.paceNextLbl', 'Next stop'),
+      remKm > 0 ? _atT('at.timeline.paceNextKm', '{name} · {km} km',
+        { name: nextName, km: (Math.round(remKm * 10) / 10) }) : nextName);
+  }
+  var plannedAt = 0;
+  try {
+    var sched = atTimelineSchedule(d);
+    var stops = (sched && Array.isArray(sched.stops)) ? sched.stops : [];
+    for (var si = 0; si < stops.length && nextName; si++) {
+      var st = stops[si];
+      if (!st) continue;
+      if (String(st.name || '').trim().toLowerCase() !== nextName.toLowerCase()) continue;
+      var at = Date.parse(st.plannedArrivalAt || st.plannedDepartureAt || '');
+      if (isFinite(at) && at > 0) { plannedAt = at; break; }
+    }
+  } catch (_) { plannedAt = 0; }
+  var nowMs = Date.now();
+  if (remKm > 0 && plannedAt > nowMs) {
+    var needKph = remKm / ((plannedAt - nowMs) / 3600000);
+    if (isFinite(needKph) && needKph > 0) {
+      add(_atT('at.timeline.paceRequiredLbl', 'Pace needed'),
+        _atT('at.timeline.paceKph', '{kph} km/h', { kph: Math.round(needKph * 10) / 10 }));
+    }
+  }
+  var curKph = (summary && summary.ok) ? Number(summary.realKph) : 0;
+  if (curKph > 0 && remKm > 0 && plannedAt > 0) {
+    var arriveMs = nowMs + (remKm / curKph) * 3600000;
+    var lateMin = Math.round((arriveMs - plannedAt) / 60000);
+    add(_atT('at.timeline.paceOutlookLbl', 'Outlook'),
+      lateMin > 5
+        ? _atT('at.timeline.paceWillMiss', '{name} around {time} — {n} min late',
+          { name: nextName, time: atTimelineClock(arriveMs), n: lateMin })
+        : _atT('at.timeline.paceWillMake', '{name} by {time} at this pace',
+          { name: nextName, time: atTimelineClock(arriveMs) }));
+  }
+  if (minutes != null) {
+    add(_atT('at.timeline.paceBreaksLbl', 'Breaks'),
+      minutes >= 10
+        ? _atT('at.timeline.paceBreakBudget', 'About {n} min spare for a break', { n: Math.round(minutes) })
+        : _atT('at.timeline.paceNoBreak', 'No spare time for a break right now'));
+  }
+  return { rows: out };
+}
+
+function atShowPaceDialog(draftIn) {
+  try {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return false;
+    var doc = document;
+    var advice = atComposePaceAdvice(draftIn || atReadRawTripDraft() || {});
+    var overlay = doc.createElement('div');
+    var card = doc.createElement('div');
+    overlay.className = 'at-fp-overlay';
+    card.className = 'at-fp-card at-tl-cond-card';
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    card.setAttribute('aria-labelledby', 'at-tl-pace-title');
+    var body = '';
+    for (var i = 0; i < advice.rows.length; i++) {
+      body += '<div class="at-tl-cond-drow"><span class="at-tl-cond-dlbl">'
+        + escapeHtml(advice.rows[i].label) + '</span><span class="at-tl-cond-dval">'
+        + escapeHtml(advice.rows[i].value) + '</span></div>';
+    }
+    card.innerHTML = '<div class="at-fp-head"><div class="at-fp-head-t">'
+      + '<h3 id="at-tl-pace-title">' + escapeHtml(_atT('at.timeline.paceTitle', 'Pace check')) + '</h3>'
+      + '</div></div><div class="at-fp-body"><div class="at-tl-cond-dlist">' + body + '</div></div>'
+      + '<div class="at-fp-foot"><button type="button" class="at-fp-btn at-fp-cancel" id="at-tl-pace-close">'
+      + escapeHtml(_atT('at.timeline.condClose', 'Close')) + '</button></div>';
+    overlay.appendChild(card);
+    var prevFocus = null;
+    try { prevFocus = doc.activeElement; } catch (_) { prevFocus = null; }
+    var close = function () {
+      try { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); } catch (_) {}
+      try { if (prevFocus && typeof prevFocus.focus === 'function') prevFocus.focus(); } catch (_) {}
+    };
+    overlay.addEventListener('click', function (ev) {
+      var t = ev && ev.target;
+      if (t === overlay || (t && t.closest && t.closest('#at-tl-pace-close'))) close();
+    });
+    overlay.addEventListener('keydown', function (ev) {
+      if (ev && ev.key === 'Escape') close();
+    });
+    doc.body.appendChild(overlay);
+    try {
+      var closeBtn = card.querySelector ? card.querySelector('#at-tl-pace-close') : null;
+      if (closeBtn && typeof closeBtn.focus === 'function') closeBtn.focus();
+    } catch (_) {}
+    return true;
+  } catch (_) { return false; }
+}
+
 // The conditions door's dialog: read-only, because every fact it states is
 // owned by the surface that produces it (schedule, crew roster, offline gate).
 // Reuses the finish-preview overlay styles, so the dialog a user sees here is
@@ -9343,10 +9576,25 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   document.__atTimelineCondWired = true;
   document.addEventListener('click', function (ev) {
     var t = ev && ev.target;
+    var nowBtn = (t && t.closest) ? t.closest('[data-at-tl-now]') : null;
+    if (nowBtn) {
+      if (typeof ev.preventDefault === 'function') ev.preventDefault();
+      atShowPaceDialog();
+      return;
+    }
     var btn = (t && t.closest) ? t.closest('[data-at-tl-conditions]') : null;
     if (!btn) return;
     if (typeof ev.preventDefault === 'function') ev.preventDefault();
     atShowTripConditionsDialog();
+  });
+  // The live cursor is a keyboard target too (it is a button, not decoration).
+  document.addEventListener('keydown', function (ev) {
+    var t = ev && ev.target;
+    var node = (t && t.closest) ? t.closest('[data-at-tl-now]') : null;
+    if (!node) return;
+    if (ev.key !== 'Enter' && ev.key !== ' ' && ev.key !== 'Spacebar') return;
+    if (typeof ev.preventDefault === 'function') ev.preventDefault();
+    atShowPaceDialog();
   });
 }
 
@@ -18535,6 +18783,7 @@ if (typeof window !== 'undefined') {
   window.atBuildTripTimelineRows = atBuildTripTimelineRows;
   window.atBuildTripChecks = atBuildTripChecks;
   window.atComposeTripConditions = atComposeTripConditions;
+  window.atComposePaceAdvice = atComposePaceAdvice;
 }
 
 function atRefreshTripMapPreview(canvas) {
