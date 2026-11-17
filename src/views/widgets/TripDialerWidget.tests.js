@@ -2442,6 +2442,50 @@ async function runTests() {
       'a logged trailhead + Return completes the one-leg chain at 100%');
   });
 
+  // User report 2026-11-17: the tracker's timing line read "planned return:
+  // 17 Nov, 14:48" (the itinerary schedule's destination arrival) while the
+  // Active Trip window and timeline ended 18 Nov 08:23 — the schedule is a
+  // derived cache, and the designer's tdTripEndDate owns the trip's end.
+  await tester.group('active phase: planned return follows the canonical trip end', (t) => {
+    const i18n = minimalI18nDict();
+    const canonEndMs = new Date(2026, 10, 18, 8, 23, 0, 0).getTime();
+    const staleArrivalMs = new Date(2026, 10, 17, 14, 48, 0, 0).getTime();
+    const fmt = (ms) => new Date(ms).toLocaleString([], {
+      month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
+    const lsMock = {
+      _store: { mission_deployed_at: new Date().toISOString() },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
+    sb.sandbox.window.isMissionLocked = true;
+    // The canonical owner (js/views/trip-designer/when.mjs in the app).
+    sb.sandbox.window.tdTripEndDate = function () { return new Date(canonEndMs); };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot('slot-trip-dialer-at');
+    sb.sandbox.window.mountTripDialerWidget(slot, {
+      draft: {
+        origin: 'Ciudad Real, ES',
+        destination: 'Ermita-convento de Nuestra Señora de la Estrella',
+        startDate: '2026-11-17T09:02',
+        durationDays: 0.97,
+        durationSource: 'overnight',
+        itinerarySchedule: { stops: [
+          { kind: 'start', index: 0, plannedDepartureAt: '2026-11-17T09:02' },
+          { kind: 'destination', plannedArrivalAt: '2026-11-17T14:48' }
+        ] }
+      }, span: 2,
+    });
+    t.assert(slot._innerHTML.indexOf('tp-trail-timing') !== -1,
+      'the tracker timing line renders');
+    t.assert(slot._innerHTML.indexOf(fmt(canonEndMs)) !== -1,
+      'the planned return states the canonical end (want ' + fmt(canonEndMs) + ')');
+    t.assert(slot._innerHTML.indexOf(fmt(staleArrivalMs)) === -1,
+      'and not the stale schedule arrival (got ' + fmt(staleArrivalMs) + ')');
+  });
+
   await tester.group('active phase: live metrics (sunset)', (t) => {
     const i18n = minimalI18nDict();
     // sunset at 20:15.

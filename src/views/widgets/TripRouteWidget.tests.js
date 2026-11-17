@@ -802,6 +802,43 @@ const tester = new SimpleTester();
       'and not the legacy start + 24 h value');
   });
 
+  // The same ONE-owner rule for a schedule that is stale for a reason other
+  // than legacy arithmetic: this overnight plan's destination arrival was
+  // 17 Nov 14:48 while the trip window ended 18 Nov 08:23 — the canonical end
+  // wins there too, or the card and the Active Trip timeline disagree again.
+  await tester.group('16e. Planned return owns the trip window, not a stale schedule', (t) => {
+    const store = {};
+    const ls = {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+      removeItem: (k) => { delete store[k]; }
+    };
+    store['td_shell_designer_draft'] = JSON.stringify({
+      startDate: '2026-11-17T09:02',
+      durationDays: 0.97,
+      durationSource: 'overnight',
+      itinerarySchedule: {
+        stops: [
+          { kind: 'start', plannedDepartureAt: '2026-11-17T09:02' },
+          { kind: 'destination', plannedArrivalAt: '2026-11-17T14:48' }
+        ]
+      }
+    });
+    const s = runSandbox({ localStorage: ls });
+    const canonicalMs = new Date(2026, 10, 18, 8, 23, 0, 0).getTime();
+    s.sandbox.window.tdTripEndDate = function () { return new Date(canonicalMs); };
+    const slot = createMockElement('div');
+    s.sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
+    const fmt = (ms) => new Date(ms).toLocaleString([], {
+      month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
+    t.assert(slot.innerHTML.indexOf('tr-timing') !== -1, 'the timing line renders');
+    t.assert(slot.innerHTML.indexOf(fmt(canonicalMs)) !== -1,
+      'the return states the canonical end (want ' + fmt(canonicalMs) + ')');
+    t.assert(slot.innerHTML.indexOf(fmt(Date.parse('2026-11-17T14:48'))) === -1,
+      'and not the stale destination arrival');
+  });
+
   // User report: the widget "loads the route but does not display the
   // calculated route". The preview drew the polyline from the waypoint list
   // alone, so a calculated route collapsed back into straight hops between
