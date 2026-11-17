@@ -2569,7 +2569,12 @@ var AT_CANVAS_TEMPLATE =
         // buttons reveal the briefing panel and select its pane — one tablist
         // state, never a second copy of the timeline.
         '<div class="at-side-tabs at-side-tabs--nav">' +
-          '<button type="button" class="at-side-tab is-active" id="at-side-tab-briefing-activetrip" role="tab" aria-selected="true" aria-controls="at-canvas-inspector-activetrip" data-at-briefing-tab="briefing" data-atf-briefing-local="1" data-i18n="at.timeline.tabBriefing">Briefing</button>' +
+          // The live panel's first view is the trip's STATUS, not the pre-trip
+          // Briefing: "Briefing" named a planning surface on a panel that only
+          // exists once the trip is on trail (user request 2026-11-17). The
+          // pane key stays `briefing` (the widget's own pane id); only the
+          // label moves to the widget's on-trail word.
+          '<button type="button" class="at-side-tab is-active" id="at-side-tab-briefing-activetrip" role="tab" aria-selected="true" aria-controls="at-canvas-inspector-activetrip" data-at-briefing-tab="briefing" data-atf-briefing-local="1" data-i18n="widget.activeTrip.tab.status">Status</button>' +
           '<button type="button" class="at-side-tab" id="at-side-tab-timeline-activetrip" role="tab" aria-selected="false" aria-controls="at-side-timeline-pane-activetrip" data-at-briefing-tab="timeline" data-atf-briefing-local="1" data-i18n="at.timeline.tab">Timeline</button>' +
           // Same third view on the live panel: the route is the trip's own
           // data, not a map-plugin surface (user report 2026-11-17: on trail
@@ -9972,6 +9977,20 @@ function atSetActiveTripSideTab(tab) {
     atSyncSideRouteTab(false);
     inspector.hidden = timeline;
     pane.hidden = !timeline;
+    // Pressing Status must always CHANGE the view, even when the embedded
+    // widget was left on Route & Stops: without this the press only unhid a
+    // pane already showing route content and looked dead (user report
+    // 2026-11-17). One activator, the widget's own.
+    if (!timeline) {
+      try {
+        if (typeof inspector.__atfActivateTab === 'function') inspector.__atfActivateTab('briefing');
+        else {
+          var bBtn = (typeof inspector.querySelector === 'function')
+            ? inspector.querySelector('[data-atf-tab="briefing"]') : null;
+          if (bBtn && typeof bBtn.click === 'function') bBtn.click();
+        }
+      } catch (_) { /* a pane switch never breaks the tab */ }
+    }
     if (timeline) {
       var host = (typeof pane.querySelector === 'function')
         ? pane.querySelector('#at-briefing-timeline-activetrip') : null;

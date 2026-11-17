@@ -9396,6 +9396,13 @@
   #at-side-activetrip-panel .at-side-tabs--nav {
     margin: 10px 12px 8px;
   }
+  /* The live panel is zero-padded (its tab strip carries the inset), so the
+     timeline pane must state its own: the same log in the planning panel sat
+     inside .at-side-panel's 14px 16px, and here it ran flush to the edge
+     (user report 2026-11-17: the on-trail timeline lacked the outer gap). */
+  #at-side-activetrip-panel #at-side-timeline-pane-activetrip {
+    padding: 0 12px 12px;
+  }
   #at-side-activetrip-panel .atf-widget {
     background: transparent;
   }
