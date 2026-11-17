@@ -8377,7 +8377,8 @@ tester.group('Group 24-D5f — Active Trip states the offline verdict, not the c
   var card = {
     attrs: {},
     hidden: false,
-    setAttribute: function (k, v) { this.attrs[k] = String(v); }
+    setAttribute: function (k, v) { this.attrs[k] = String(v); },
+    getAttribute: function (k) { return this.attrs[k] == null ? null : String(this.attrs[k]); }
   };
   // The footer MIRRORS the card's painted verdict — the bug was a static
   // "Ready offline" line over a card that said "No trip set".
@@ -8396,6 +8397,7 @@ tester.group('Group 24-D5f — Active Trip states the offline verdict, not the c
       getElementById: function (id) {
         if (id === 'at-side-offline-ready') return verdict;
         if (id === 'td-off-verdict') return chip;
+        if (id === 'td-canvas-offline') return card;
         return null;
       }
     },
@@ -8406,15 +8408,29 @@ tester.group('Group 24-D5f — Active Trip states the offline verdict, not the c
   tester.assert(typeof hydrate === 'function', 'the Active Trip exposes the offline verdict hydrator');
   if (typeof hydrate !== 'function') return;
 
+  var paintedState = null;
+  sb.window.tdRenderOfflineReadiness = function (c, st) { paintedState = st; };
+  sb.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    created: true, origin: 'Ciudad Real, ES', originName: 'Ciudad Real, ES',
+    destination: 'Ermita', destinationName: 'Ermita',
+    startDate: '2099-01-01T08:00', durationDays: 1
+  }));
   hydrate(canvas);
   tester.assert(card.hidden === true,
     'the Designer offline card stands down in the Active Trip');
   tester.assert(card.attrs['data-at-offline-read'] === '1',
     'the stand-down is recorded on the card, not on a second module-level mirror');
+  tester.assert(paintedState && paintedState.origin === 'Ciudad Real, ES',
+    'and the card is handed the DEPLOYED trip state, not the empty Designer store (got '
+      + JSON.stringify(paintedState) + ')');
+  tester.assert(verdict.hidden === true,
+    'an UNPAINTED card (the template default "No trip set") is never quoted');
+  card.attrs['data-td-off-painted'] = '1';
+  hydrate(canvas);
   tester.assert(verdict.hidden === false,
-    'the briefing footer states the verdict the card used to carry');
+    'a painted card\'s verdict is what the briefing footer states');
   tester.assert(verdict.textContent !== 'Ready offline' && verdict.attrs['data-level'] === 'empty',
-    'and it repeats the card\'s verdict ("No trip set"), not a hopeful default');
+    'even when that verdict is "No trip set", not a hopeful default');
 
   // The gate is the truth: no offline support → no claim.
   sb.window.isOfflineSupportAllowed = function () { return false; };
