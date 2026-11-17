@@ -8530,22 +8530,46 @@ function atBuildTripChecks(cs) {
 }
 
 // A pet on the trip changes packing, water and heat advice, so it is a
-// trigger the conditions door names. Crew partners are the one store that
-// holds them; the draft fallbacks cover a hand-built trip that has not written
-// the roster yet.
+// trigger the conditions door names. Only the crew SELECTED on THIS trip
+// counts: the roster holds everyone the user has ever added, so scanning the
+// whole list made a solo trip read "Pet companion" beside a hero chip that
+// says Solo (user report 2026-11-17, crew plugin disabled). The crew plugin
+// owns the concept, so a disabled plugin has no companion to name either.
 function atHasCompanionPets(draft) {
+  try { if (!atIsPluginEnabled('adventureTeam')) return false; } catch (_) { /* seam unavailable */ }
+  var d = draft || {};
+  var rawSel = Array.isArray(d.crew) ? d.crew : String(d.crew || '').split(',');
+  var selected = [];
+  for (var si = 0; si < rawSel.length; si++) {
+    var sid = rawSel[si] && typeof rawSel[si] === 'object' ? rawSel[si].id : rawSel[si];
+    sid = String(sid || '').trim();
+    if (sid) selected.push(sid);
+  }
+  // No crew selected → solo. The draft's own flags cannot override that, or
+  // the dialog would claim a companion the chip row calls Solo.
+  if (!selected.length) return false;
   try {
-    var raw = (typeof window !== 'undefined' && window.localStorage)
-      ? window.localStorage.getItem('crew_partners_list') : null;
-    var list = raw ? JSON.parse(raw) : null;
-    if (Array.isArray(list) && list.length) {
-      for (var i = 0; i < list.length; i++) {
-        var m = list[i];
-        if (m && (m.type === 'pet' || m.petSize || m.pet_size)) return true;
+    var lists = ['crew_explorers_list', 'crew_partners_list'];
+    var byId = {};
+    for (var li = 0; li < lists.length; li++) {
+      if (typeof window === 'undefined' || !window.localStorage) break;
+      var raw = window.localStorage.getItem(lists[li]);
+      var list = raw ? JSON.parse(raw) : null;
+      if (!Array.isArray(list)) continue;
+      for (var mi = 0; mi < list.length; mi++) {
+        var m = list[mi];
+        if (!m || m.isActive === false) continue;
+        var key = String(m.id || m.name || '').trim();
+        if (key) byId[key] = m;
       }
     }
-  } catch (_) { /* unreadable roster is not a pet */ }
-  var d = draft || {};
+    for (var pi = 0; pi < selected.length; pi++) {
+      var sel = byId[selected[pi]];
+      if (sel && (sel.type === 'pet' || sel.petSize || sel.pet_size)) return true;
+    }
+  } catch (_) { /* unreadable roster falls through to the flags */ }
+  // Roster unavailable (partial boot): the draft's own flags are the only
+  // statement left, and only a trip that actually selected crew can carry one.
   return !!(d.crewPets || d.hasPets);
 }
 
