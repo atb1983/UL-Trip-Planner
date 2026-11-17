@@ -8431,6 +8431,15 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
       }
     }
   } catch (_) { /* partial boot: no advice rows, never a crash */ }
+  // Advice is only useful AHEAD of its moment (user suggestion): a "Best start"
+  // at 09:22 means nothing at 09:45, and "Best camp" is noise after you have
+  // camped. Expired advice is dropped rather than dimmed — the plan row still
+  // states what was planned.
+  var adviceNow = (typeof nowIn === 'number' && isFinite(nowIn) && nowIn > 0) ? nowIn : Date.now();
+  out = out.filter(function (r) {
+    if ((r.kind === 'bestStart' || r.kind === 'bestCamp' || r.kind === 'bestReturn') && r.at < adviceNow) return false;
+    return true;
+  });
   // A sun event that predates the trip's own creation is not this trip's log
   // (user report 2026-11-17: an 08:00 sunrise above an 08:59 creation).
   var createdMs = Date.parse(d.createdAt);
@@ -8808,7 +8817,7 @@ function atTimelineChecksHtml(cs) {
         : _atT('at.timeline.checkPending', 'Pending'));
     var label = _atT(c.key, c.fb, c.vars || {});
     var inner = '<span class="at-tl-time">' + escapeHtml(when) + '</span>'
-      + '<span class="at-tl-dot" aria-hidden="true"></span>'
+      + '<span class="at-tl-ico" aria-hidden="true">' + AT_TIMELINE_CAT_ICON.check + '</span>'
       + '<span class="at-tl-text">' + escapeHtml(label)
       + (c.done && !c.na ? ' <span class="at-tl-check" aria-hidden="true">✓</span>' : '') + '</span>';
     // A PENDING GEAR CHECK IS A DOOR (user request 2026-11): the row names the
@@ -8866,6 +8875,15 @@ function atTimelineHostClick(ev) {
     var target = ev && ev.target;
     var host = ev && ev.currentTarget;
     if (!target || typeof target.closest !== 'function') return;
+    // The earlier disclosure: one delegated toggle, same reason as the menu.
+    var earlierBtn = target.closest('.at-tl-earlier');
+    if (earlierBtn) {
+      atTimelineEarlierOpen = earlierBtn.getAttribute('aria-expanded') !== 'true';
+      if (earlierBtn.setAttribute) earlierBtn.setAttribute('aria-expanded', atTimelineEarlierOpen ? 'true' : 'false');
+      var earlierBody = (host && host.querySelector) ? host.querySelector('.at-tl-earlier-body') : null;
+      if (earlierBody) earlierBody.hidden = !atTimelineEarlierOpen;
+      return;
+    }
     // Category menu: ⋯ toggles the popover; a pill flips one category and
     // re-renders the host from the same builder. The host is re-rendered
     // wholesale, so this stays one delegated listener.
@@ -8941,13 +8959,19 @@ var AT_TIMELINE_CAT_ICON = {
   live: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12h4l2.5-6 4 12 2.5-6h5"></path></svg>',
   weather: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 15a4 4 0 0 0-.5-8 5.5 5.5 0 0 0-10.4 1.6A3.2 3.2 0 0 0 7 15h10z"></path></svg>',
   sun: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="M4.9 4.9l1.4 1.4"></path><path d="M17.7 17.7l1.4 1.4"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="M4.9 19.1l1.4-1.4"></path><path d="M17.7 6.3l1.4-1.4"></path></svg>',
-  notes: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 4h11l3 3v13H5z"></path><path d="M8 10h8"></path><path d="M8 14h5"></path></svg>'
+  notes: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 4h11l3 3v13H5z"></path><path d="M8 10h8"></path><path d="M8 14h5"></path></svg>',
+  check: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>'
 };
 
 // The log's category switches. State is per page session: it is a reading
 // preference, not trip data, so it is deliberately not a persisted key.
 var AT_TIMELINE_CATS = ['plan', 'live', 'weather', 'sun', 'notes'];
 var atTimelineFilters = { plan: true, live: true, weather: true, sun: true, notes: true };
+// Rows a started trip may fold away: history that is CONTEXT, never the record
+// itself. Check-ins, breaks, notes, journals and the pace delta stay visible —
+// collapsing those would hide the trip.
+var AT_TIMELINE_EARLIER_SKIP = { checkin: 1, break: 1, note: 1, journal: 1, pace: 1, created: 1, started: 1 };
+var atTimelineEarlierOpen = false;
 
 function atTimelineFilterOn(cat) {
   return atTimelineFilters[cat] !== false;
@@ -9184,6 +9208,13 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
           + '</div>';
       }
     }
+    // Earlier history folds into one disclosure (user suggestion): rows older
+    // than two hours of a started trip are context, not the current day, while
+    // every record row (check-in, break, note, journal, pace) stays visible.
+    var earlierCut = nowMs - 2 * 3600000;
+    var earlierRows = '';
+    var earlierCount = 0;
+    var earlierPlaced = false;
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
       if (!atTimelineFilterOn(row.cat)) continue;
@@ -9287,18 +9318,33 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       // state instead, and checks keep their done/not-needed states.
       var rowDone = (row.kind === 'created' || row.kind === 'started');
       var rowPending = !rowDone && !rowLate && row.at > nowMs;
-      var rowCls = 'at-tl-row' + (rowLate ? ' is-late' : (rowDone ? ' is-done' : (rowPending ? ' is-pending' : '')));
+      var rowPast = !rowDone && !rowLate && !rowPending && row.at < nowMs;
+      var rowCls = 'at-tl-row' + (rowLate ? ' is-late' : (rowDone ? ' is-done' : (rowPending ? ' is-pending' : '')))
+        + (rowPast ? ' is-past' : '');
       var catIco = AT_TIMELINE_CAT_ICON[row.cat || 'plan'] || '';
       var rowHtml = '<div class="' + rowCls + '" data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '">' +
         '<span class="at-tl-time">' + escapeHtml(when) + '</span>' +
-        '<span class="at-tl-dot" aria-hidden="true"></span>' +
-        '<span class="at-tl-text"><span class="at-tl-ico" aria-hidden="true">' + catIco + '</span>' + escapeHtml(label)
+        '<span class="at-tl-ico" aria-hidden="true">' + catIco + '</span>' +
+        '<span class="at-tl-text">' + escapeHtml(label)
           + (rowDone ? ' <span class="at-tl-check" aria-hidden="true">✓</span>' : '') + '</span>' +
       '</div>';
-      if (row.kind === 'created') createdHtml += rowHtml;
-      else html += rowHtml;
+      if (row.kind === 'created') { createdHtml += rowHtml; continue; }
+      if (tripHasStarted && row.at < earlierCut && !AT_TIMELINE_EARLIER_SKIP[row.kind]) {
+        if (!earlierPlaced) { earlierPlaced = true; html += '__AT_TL_EARLIER__'; }
+        earlierRows += rowHtml;
+        earlierCount++;
+        continue;
+      }
+      html += rowHtml;
     }
     if (nowHtml && !nowInserted) html += nowHtml;
+    if (earlierPlaced) {
+      var earlierLabel = _atT('at.timeline.earlier', 'Earlier · {n} entries', { n: earlierCount });
+      html = html.split('__AT_TL_EARLIER__').join(
+        '<button type="button" class="at-tl-earlier" aria-expanded="' + (atTimelineEarlierOpen ? 'true' : 'false') + '">'
+        + escapeHtml(earlierLabel) + '</button>'
+        + '<div class="at-tl-earlier-body"' + (atTimelineEarlierOpen ? '' : ' hidden') + '>' + earlierRows + '</div>');
+    }
     // The conditions door LEADS the log (user request 2026-11-17): it answers
     // "what is this trip" — duration, activity, places, counters — before the
     // first timestamp, so it sits ABOVE the Trip created row rather than

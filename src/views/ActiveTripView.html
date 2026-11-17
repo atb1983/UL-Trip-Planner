@@ -9086,18 +9086,12 @@
     color: var(--accent, #06b6d4);
   }
   .at-tl-filter-pill.on .at-tl-filter-check::before { content: '✓'; }
-  .at-tl-row[data-at-tl-kind="checkin"] .at-tl-dot { background: var(--success, #34d399); }
-  .at-tl-row[data-at-tl-kind="break"] .at-tl-dot { background: var(--warning, #f59e0b); }
-  .at-tl-row[data-at-tl-cat="notes"] .at-tl-dot { background: #f472b6; }
-  .at-tl-row[data-at-tl-cat="weather"] .at-tl-dot { background: var(--critical, #ef4444); }
-  .at-tl-row[data-at-tl-kind="sunrise"] .at-tl-dot,
-  .at-tl-row[data-at-tl-kind="sunset"] .at-tl-dot { background: #fbbf24; }
   .at-tl-row {
     display: grid;
     /* The stamp is 13 characters ("Nov 16 · 13:36"); 78px was narrower than
        the text, so it overflowed into the gap and the pending pill sat flush
        against the clock (user report 2026-11: "the cells don't have gap"). */
-    grid-template-columns: 92px 10px 1fr;
+    grid-template-columns: 92px 14px 1fr;
     align-items: center;
     column-gap: 10px;
     padding: 6px 0;
@@ -9118,7 +9112,7 @@
     scroll-margin: 24px;
   }
   .at-tl-now-time {
-    color: var(--critical, #ef4444);
+    color: var(--text-tertiary, #94a3b8);
     font-size: 11px;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
@@ -9128,12 +9122,13 @@
     flex: 1;
     height: 2px;
     border-radius: 999px;
-    background: var(--critical, #ef4444);
-    box-shadow: 0 0 6px rgba(239, 68, 68, 0.55);
+    background: var(--text-tertiary, #94a3b8);
+    box-shadow: none;
   }
   /* The cursor is a pace STATUS and a door (user request 2026-11-17): green on
      schedule, amber a little behind, red well behind, and tappable. The base
-     red above is the unmeasured state. */
+     grey above is the UNMEASURED state — red would read as "very behind" when
+     nothing has been measured at all. */
   .at-tl-now { cursor: pointer; }
   .at-tl-now:focus-visible {
     outline: 2px solid var(--accent, #06b6d4);
@@ -9152,8 +9147,14 @@
     background: var(--warning, #f59e0b);
     box-shadow: 0 0 6px rgba(245, 158, 11, 0.55);
   }
+  .at-tl-now.is-behind .at-tl-now-time,
+  .at-tl-now.is-behind .at-tl-now-lbl { color: var(--critical, #ef4444); }
+  .at-tl-now.is-behind .at-tl-now-rule {
+    background: var(--critical, #ef4444);
+    box-shadow: 0 0 6px rgba(239, 68, 68, 0.55);
+  }
   .at-tl-now-lbl {
-    color: var(--critical, #ef4444);
+    color: var(--text-tertiary, #94a3b8);
     font-size: 9.5px;
     font-weight: 800;
     letter-spacing: 0.05em;
@@ -9165,39 +9166,25 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  .at-tl-dot {
-    width: 8px;
-    height: 8px;
-    min-width: 8px;
-    min-height: 8px;
-    box-sizing: border-box;
-    flex: 0 0 auto;
-    border-radius: 50%;
-    background: var(--shell-chroma, #06b6d4);
-    justify-self: center;
-    align-self: center;
-  }
-  .at-tl-row[data-at-tl-kind="plannedStart"] .at-tl-dot,
-  .at-tl-row[data-at-tl-kind="plannedReturn"] .at-tl-dot {
-    background: transparent;
-    box-shadow: inset 0 0 0 2px var(--text-tertiary, #94a3b8);
-  }
   .at-tl-text { color: var(--text-primary, #e2e8f0); }
-  /* The row's category mark: one stroke SVG, tinted by --at-cat (set per
-     category above), so scanning the log by colour and by glyph agree. */
+  /* ONE marker per row (user request 2026-11-17: "remove the pills and use the
+     stroke svg only"): the category's own stroke icon sits in its own column —
+     no filled/outlined dot beside it. State is told by colour and weight, not
+     by a second shape: done = full-strength success, pending = muted, late =
+     warning, past = dimmed. */
   .at-tl-ico {
     display: inline-flex;
-    margin-right: 5px;
-    vertical-align: -1px;
+    align-items: center;
+    justify-content: center;
+    justify-self: center;
     color: var(--at-cat, var(--accent, #06b6d4));
   }
-  .at-tl-ico svg { width: 11px; height: 11px; }
-  .at-tl-row[data-at-tl-kind="camp"] .at-tl-dot { background: #a78bfa; }
-  .at-tl-row[data-at-tl-kind="eta"] .at-tl-dot {
-    background: transparent;
-    box-shadow: inset 0 0 0 2px var(--accent, #06b6d4);
-  }
-  .at-tl-row[data-at-tl-kind="pace"] .at-tl-dot { background: var(--success, #34d399); }
+  .at-tl-ico svg { width: 13px; height: 13px; }
+  .at-tl-row.is-done .at-tl-ico { color: var(--success, #34d399); }
+  .at-tl-row.is-pending .at-tl-ico { opacity: 0.55; }
+  .at-tl-row.is-late .at-tl-ico { color: var(--warning, #f59e0b); }
+  .at-tl-row.is-past .at-tl-ico { opacity: 0.5; }
+  .at-tl-row.is-past .at-tl-text { color: var(--text-tertiary, #94a3b8); }
   /* A PLANNED START IS DYNAMIC (user request 2026-11): once its time has
      passed and no start is recorded, the row reads amber. This is a late plan,
      not an owed check, so it is keyed on the event kind and never inside
@@ -9208,37 +9195,30 @@
     border-radius: 8px;
   }
   .at-tl-row.is-late .at-tl-time { color: var(--warning, #f59e0b); }
-  .at-tl-row.is-late .at-tl-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--warning, #f59e0b);
-    box-shadow: none;
-  }
+  .at-tl-row.is-late .at-tl-text { color: var(--warning, #f59e0b); }
   .at-tl-row.is-done .at-tl-text { text-decoration: line-through; color: var(--text-tertiary, #94a3b8); }
-  /* DONE = a FILLED CIRCLE (user request 2026-11-17: "make sure the pill is
-     circular and not stretch out"), the same shape the pending outline uses,
-     so "happened" and "not yet" stay one vocabulary. It is a dot, not a bar:
-     the fixed square keeps it round in the grid's 10px column. */
-  .at-tl-row.is-done .at-tl-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--success, #34d399);
-    box-shadow: none;
-  }
-  /* NOT YET = the SAME circle, empty: an outline with no fill. This outranks
-     the per-kind dot colours above (camp violet, ETA ring, start ring) because
-     a future row states one thing — it has not happened — and only then does
-     the kind's own colour matter. Placed after the kind rules on purpose. */
-  .at-tl-row.is-pending .at-tl-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: transparent;
-    box-shadow: inset 0 0 0 2px var(--text-tertiary, #94a3b8);
-  }
   .at-tl-check { color: var(--success, #34d399); font-weight: 800; }
+  /* Earlier history (user suggestion): one disclosure, then the rows it hides.
+     The record rows never fold in — only context (plan, sun, advice). */
+  .at-tl-earlier {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 32px;
+    padding: 4px 0;
+    border: 0;
+    border-bottom: 1px dashed var(--border-subtle, rgba(148, 163, 184, 0.2));
+    background: none;
+    color: var(--text-tertiary, #94a3b8);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+  }
+  .at-tl-earlier:hover { color: var(--text-secondary, #cbd5e1); }
+  .at-tl-earlier:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+  .at-tl-earlier-body .at-tl-row { opacity: 0.7; }
   /* A CHECK STILL OWED reads amber (user request 2026-11) — amber time cell and
      a PILL-shaped dot instead of the round event dot — but it is a ROW, not a
      card. Two tinted, rounded rows sat above the log at two different heights
@@ -9253,13 +9233,8 @@
   .at-tl-checks .at-tl-row:not(.is-done):not(.is-na) .at-tl-time {
     color: var(--warning, #f59e0b);
   }
-  .at-tl-checks .at-tl-row:not(.is-done):not(.is-na) .at-tl-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: transparent;
-    box-shadow: inset 0 0 0 2px var(--warning, #f59e0b);
-  }
+  .at-tl-checks .at-tl-row:not(.is-done):not(.is-na) .at-tl-ico { color: var(--warning, #f59e0b); }
+  .at-tl-checks .at-tl-row.is-done .at-tl-ico { color: var(--success, #34d399); }
   /* A pending check that IS a door (the gear row). It is a real <button>, so
      focus/keyboard and the 44px target come from the platform — which also
      means every piece of native button chrome must be turned off HERE rather
@@ -9273,7 +9248,7 @@
     -webkit-appearance: none;
     appearance: none;
     display: grid;
-    grid-template-columns: 92px 10px 1fr;
+    grid-template-columns: 92px 14px 1fr;
     align-items: center;
     justify-content: normal;
     column-gap: 10px;
@@ -9311,10 +9286,7 @@
   /* "Nothing to review" is a real state: muted, never struck through, because
      it is not work the reader completed. */
   .at-tl-row.is-na .at-tl-text { color: var(--text-tertiary, #94a3b8); font-style: italic; }
-  .at-tl-row.is-na .at-tl-dot {
-    background: transparent;
-    box-shadow: inset 0 0 0 2px var(--text-tertiary, #94a3b8);
-  }
+  .at-tl-row.is-na .at-tl-ico { opacity: 0.5; }
   .at-tl-cond {
     display: flex;
     align-items: center;

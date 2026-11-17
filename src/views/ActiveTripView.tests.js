@@ -14312,15 +14312,20 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     && /\.at-tl-filter-ico\s*\{[^}]*color: var\(--at-cat/.test(timelineCss),
     'and the mark in a row and in its pill is tinted by it');
   tester.assert(/\.at-tl-now\s*\{[^}]*display: flex/.test(timelineCss)
-    && /\.at-tl-now-rule\s*\{[^}]*var\(--critical/.test(timelineCss),
-    'the now marker draws a red rule across the log');
-  // State dots are CIRCLES, not bars (user report 2026-11-17: "make sure the
-  // pill is circular and not stretch out"): every state keeps a square box and
-  // a 50% radius, centred in the dot column.
-  tester.assert(/\.at-tl-dot\s*\{[^}]*min-width: 8px;[^}]*justify-self: center/.test(timelineCss)
-    && /\.at-tl-row\.is-done \.at-tl-dot\s*\{[^}]*width: 10px;[^}]*height: 10px;[^}]*border-radius: 50%/.test(timelineCss)
-    && /\.at-tl-row\.is-pending \.at-tl-dot\s*\{[^}]*width: 10px;[^}]*height: 10px;[^}]*border-radius: 50%/.test(timelineCss),
-    'the log\u2019s state dots stay circular and cannot stretch');
+    && /\.at-tl-now-rule\s*\{[^}]*text-tertiary/.test(timelineCss)
+    && /\.at-tl-now\.is-behind \.at-tl-now-rule\s*\{[^}]*var\(--critical/.test(timelineCss),
+    'the now marker is neutral until it measures a state, then red when well behind');
+  // ONE marker per row (user request 2026-11-17: "remove the pills and use the
+  // stroke svg only"): the dot column and every dot rule are gone; the stroke
+  // icon occupies its own column and states done / pending / past by colour.
+  tester.assert(!/\.at-tl-dot\s*\{/.test(timelineCss)
+    && /\.at-tl-row\s*\{[^}]*grid-template-columns: 92px 14px 1fr/.test(timelineCss),
+    'rows carry no state pill \u2014 the stroke icon is the only marker');
+  tester.assert(/\.at-tl-ico\s*\{[^}]*justify-self: center/.test(timelineCss)
+    && /\.at-tl-row\.is-past \.at-tl-text\s*\{[^}]*text-tertiary/.test(timelineCss),
+    'a past row dims instead of being struck, and the icon sits in its own column');
+  tester.assert(/\.at-tl-earlier\s*\{[^}]*min-height: 32px/.test(timelineCss),
+    'past history has one tappable Earlier disclosure');
 
   var DRAFT = { createdAt: '2026-11-15T09:00:00.000Z', startDate: '2026-11-16T08:00', durationDays: 2 };
   var CS = {
@@ -14428,7 +14433,7 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       return h * 60 + Number(m[2]);
     }
   };
-  var adviceRows = w.atBuildTripTimelineRows(DRAFT, CS);
+  var adviceRows = w.atBuildTripTimelineRows(DRAFT, CS, Date.parse('2026-11-16T07:00:00'));
   var bestStartRows = adviceRows.filter(function (r) { return r.kind === 'bestStart'; });
   var bestCampRows = adviceRows.filter(function (r) { return r.kind === 'bestCamp'; });
   tester.assert(bestStartRows.length === 1
@@ -14437,15 +14442,21 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'the log states the weather timeline\'s recommended start (09:22)');
   tester.assert(bestCampRows.length === 1 && new Date(bestCampRows[0].at).getHours() === 18,
     'and the camp it recommends (18:00)');
-  var quickAdviceRows = w.atBuildTripTimelineRows(Object.assign({}, DRAFT, { durationDays: 0.2 }), CS);
+  var quickAdviceRows = w.atBuildTripTimelineRows(Object.assign({}, DRAFT, { durationDays: 0.2 }), CS,
+    Date.parse('2026-11-16T07:00:00'));
   tester.assert(quickAdviceRows.some(function (r) { return r.kind === 'bestReturn'; })
     && !quickAdviceRows.some(function (r) { return r.kind === 'bestCamp'; }),
     'a sub-day trip pairs the start with a best RETURN, as the forecast timeline does');
-  var roundAdviceRows = w.atBuildTripTimelineRows(Object.assign({}, DRAFT, { roundTrip: true }), CS);
+  var roundAdviceRows = w.atBuildTripTimelineRows(Object.assign({}, DRAFT, { roundTrip: true }), CS,
+    Date.parse('2026-11-16T07:00:00'));
   tester.assert(roundAdviceRows.some(function (r) { return r.kind === 'bestCamp'; })
     && roundAdviceRows.some(function (r) { return r.kind === 'bestReturn'; }),
     'a round trip states both the camp and the return advice (got '
       + JSON.stringify(roundAdviceRows.map(function (r) { return r.kind; })) + ')');
+  var staleAdviceRows = w.atBuildTripTimelineRows(DRAFT, CS, Date.parse('2026-11-16T20:00:00'));
+  tester.assert(!staleAdviceRows.some(function (r) { return r.kind === 'bestStart' || r.kind === 'bestCamp'; }),
+    'advice whose moment has passed is no longer listed (got '
+      + JSON.stringify(staleAdviceRows.map(function (r) { return r.kind; })) + ')');
   w.TripTimeAdvisor = prevAdvisor;
 
   // "You are here": a started trip marks the current clock inside the log and
@@ -14574,7 +14585,7 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     // host/legacy button rule that slips in wins a property nobody declared
     // (user report 2026-11: the gear row still looked like a native button).
     tester.assert(/display:\s*grid/.test(doorRule)
-      && /grid-template-columns:\s*92px 10px 1fr/.test(doorRule),
+      && /grid-template-columns:\s*92px 14px 1fr/.test(doorRule),
       'the door is laid out as the checklist grid row, not a button');
     tester.assert(/border-radius:\s*0/.test(doorRule) && /box-shadow:\s*none/.test(doorRule),
       'and declares the corner/shadow a native button would otherwise keep');
@@ -14972,6 +14983,31 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'the created row is done: struck through, check-marked, filled pill');
   tester.assert(intervalHost.innerHTML.indexOf('Trip created') < intervalHost.innerHTML.indexOf('at-tl-checks'),
     'and it is the first row in the log, above the pre-departure checks');
+  tester.assert(intervalHost.innerHTML.indexOf('at-tl-dot') === -1
+    && intervalHost.innerHTML.indexOf('at-tl-ico') !== -1,
+    'a rendered row states its category with the stroke icon only \u2014 no state pill');
+
+  // Earlier history folds away on a started trip (user suggestion), and a past
+  // sun row dims instead of being struck like a completed task.
+  var PAST_CAMP = Object.assign({}, DRAFT, {
+    itinerarySchedule: {
+      overnightCamps: [
+        { nightIndex: 0, name: 'Refugio', plannedArriveBy: '2026-11-16T18:00:00', plannedDepartAt: '2026-11-17T05:00:00' }
+      ]
+    }
+  });
+  var earlierHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline(
+    { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? earlierHost : null; } },
+    PAST_CAMP, CS);
+  tester.assert(earlierHost.innerHTML.indexOf('at-tl-earlier') !== -1
+    && earlierHost.innerHTML.indexOf('Earlier · 2 entries') !== -1
+    && earlierHost.innerHTML.indexOf('Trip started') !== -1,
+    'past plan history folds under one Earlier disclosure while the start stays visible (got '
+      + ((earlierHost.innerHTML.match(/at-tl-earlier[^>]*>[^<]*/) || [''])[0]) + ')');
+  tester.assert(/at-tl-row is-past[^>]*data-at-tl-kind="sunrise"|is-past[^>]*data-at-tl-kind="sunset"/.test(earlierHost.innerHTML)
+    || earlierHost.innerHTML.indexOf('is-past') !== -1,
+    'a past context row is dimmed rather than struck');
   tester.assert(/at-tl-row is-pending[^>]*data-at-tl-kind="camp"/.test(intervalHost.innerHTML),
     'a camp still ahead is an empty pill (got ' + intervalHost.innerHTML.slice(0, 900) + ')');
   tester.assert(intervalHost.innerHTML.indexOf('Jan 1 · 18:40') !== -1,
