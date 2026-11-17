@@ -394,6 +394,7 @@
       <span class="emoji" aria-hidden="true">${_svgPin}</span>
       <span class="title" data-i18n="designer.canvas.map.title">Trip Map Preview</span>
     </div>
+    <span class="td-map-collapsed-summary" data-bind="canvas-map-summary" hidden></span>
     <span class="td-sec-chevron" aria-hidden="true">▾</span>
   </div>
   <div class="td-canvas-map-body" id="td-canvas-map-body">
@@ -703,6 +704,20 @@
       statsEl.setAttribute('aria-label', resolveText('designer.canvas.map.summaryAria', 'Route summary'));
     }
     if (actionsEl) actionsEl.hidden = routePts.length < 2;
+    // COLLAPSED mode states the ONE line its body describes (user request):
+    // the same summary the action bar reads, or the place the preview is
+    // pinned to, so a collapsed card is never just a title. The span ships
+    // hidden and only CSS reveals it under `.collapsed` — an empty render
+    // (nothing to describe) leaves it hidden rather than blank.
+    var summaryEl = mapCard.querySelector('[data-bind="canvas-map-summary"]');
+    if (summaryEl) {
+      var mapSummary = summary || originName(state) || '';
+      if (!mapSummary && empty && !empty.hidden) {
+        mapSummary = resolveText('designer.canvas.map.empty.title', 'No trip map yet');
+      }
+      summaryEl.textContent = mapSummary;
+      summaryEl.hidden = !mapSummary;
+    }
     // Action visibility. Calculate: the trip has a drawable chain and no
     // route applied yet (a loaded route needs no calculation). Save: an
     // inline route is applied that is not yet in the library AND describes
