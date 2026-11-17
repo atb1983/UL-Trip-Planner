@@ -71,7 +71,8 @@
     + '.sr-mp-sub{font-size:8.5px;line-height:1.2;color:var(--text-tertiary,#64748b);font-weight:700;margin-top:0}'
     // ── Empty state ──
     + '.sr-empty-body{padding:8px 0 4px;text-align:center}'
-    + '.sr-empty-ico{font-size:30px;margin-bottom:6px;opacity:0.9}'
+    + '.sr-empty-ico{display:inline-flex;align-items:center;justify-content:center;font-size:30px;margin-bottom:6px;opacity:0.9;color:var(--text-secondary,#94a3b8)}'
+    + '.sr-empty-ico .ul-ico-svg,.sr-empty-ico svg{width:30px;height:30px;stroke:currentColor;fill:none}'
     + '.sr-empty-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.45;margin:0 0 10px}'
     + '.sr-cta{height:34px;padding:0 14px;border-radius:8px;border:1px solid rgba(6,182,212,0.3);background:linear-gradient(135deg,rgba(6,182,212,0.16),rgba(6,182,212,0.08));color:var(--accent,#06b6d4);font-weight:800;font-size:10px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all 0.15s;font-family:inherit;text-transform:uppercase;letter-spacing:0.3px}'
     + '.sr-cta:hover{background:rgba(6,182,212,0.22);border-color:rgba(6,182,212,0.5);transform:translateY(-1px);box-shadow:0 4px 14px rgba(6,182,212,0.25)}'
@@ -188,8 +189,11 @@
     // Collapse preview must be a DIRECT child of the .widget wrapper (the
     // registry hides every other direct child in mini mode — the empty
     // state was blank when collapsed because it shipped no preview at all).
+    var _icons = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+    var _globeSvg = _icons.svgGlobe || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path></svg>';
+    var _plusSvg = _icons.svgPlus || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>';
     var miniPreview = '<div class="widget-mini-preview sr-mini-preview">' +
-      '<div class="sr-mp-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgMap || '') + '</div>' +
+      '<div class="sr-mp-ico" aria-hidden="true">' + (_icons.svgMap || '') + '</div>' +
       '<div><div class="sr-mp-count">0 routes</div>' +
       '<div class="sr-mp-sub">Create your first route</div></div>' +
     '</div>';
@@ -197,9 +201,9 @@
       h + miniPreview +
       '<div class="sr-widget-root">' +
         '<div class="sr-empty-body">' +
-          '<div class="sr-empty-ico" aria-hidden="true">🌍</div>' +
+          '<div class="sr-empty-ico" aria-hidden="true">' + _globeSvg + '</div>' +
           '<p class="sr-empty-text" data-i18n="widget.savedRoutes.emptyText">No routes yet. Create your first route to see it here.</p>' +
-          '<button type="button" class="ul-cta ul-cta--primary" id="sr-widget-cta" data-i18n="widget.savedRoutes.createRoute"><span aria-hidden="true">＋</span> Create Route</button>' +
+          '<button type="button" class="ul-cta ul-cta--primary" id="sr-widget-cta" data-i18n="widget.savedRoutes.createRoute"><span aria-hidden="true">' + _plusSvg + '</span> Create Route</button>' +
         '</div>' +
       '</div>',
       null,
