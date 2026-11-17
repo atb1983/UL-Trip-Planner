@@ -91,6 +91,8 @@ globalThis.tdPrefillForecastForLocation = function tdPrefillForecastForLocation(
   }
   if (!cacheArgs) return null;
 
+  var selKey = (typeof tdEnvSelectedLocKey === 'function') ? tdEnvSelectedLocKey(state) : 'origin';
+
   // 1) Shared AppCache FIRST — a previous getCurrentWeather RPC for this exact
   //    place (earlier designer session, or a swap back to a place fetched
   //    today). Pure synchronous localStorage read: zero network, never blocks.
@@ -112,7 +114,6 @@ globalThis.tdPrefillForecastForLocation = function tdPrefillForecastForLocation(
       };
       pushCand(cacheArgs);
       try {
-        var selKey = (typeof tdEnvSelectedLocKey === 'function') ? tdEnvSelectedLocKey(state) : 'origin';
         if (typeof tdEnvLocCacheParams === 'function') {
           var selParams = tdEnvLocCacheParams(state, selKey);
           if (selParams) pushCand(selParams);
@@ -141,6 +142,34 @@ globalThis.tdPrefillForecastForLocation = function tdPrefillForecastForLocation(
       }
     }
   } catch (_) { /* cache unavailable — continue */ }
+
+  // 1b) A NEARBY trip place's copy — the 50 km reuse rule, for DISPLAY.
+  //     Two places in one weather cell (the common 12 km start → destination
+  //     case) need one forecast, not two. The selected place has no entry of
+  //     its own until it is fetched, so the swap used to show "No forecast for
+  //     this location yet" over data the device held (user report
+  //     2026-11-17). The seam writes the shared copy under this place's key
+  //     and answers it, so every caller of this reader — the chip tap's
+  //     prefill and the card's own empty-state adoption — reuses it.
+  try {
+    if (typeof tdEnvReuseNearbyForecast === 'function') {
+      var reused = tdEnvReuseNearbyForecast(state, selKey);
+      if (reused && reused.payload && typeof reused.payload.temp === 'number') {
+        // A copy, not the stored object: the caller stamps `_fetchedAt` on what
+        // it receives, and that must never become a fact about the store entry
+        // every other place shares.
+        var sharedCopy = {};
+        for (var sk in reused.payload) {
+          if (Object.prototype.hasOwnProperty.call(reused.payload, sk)) sharedCopy[sk] = reused.payload[sk];
+        }
+        if (reused.entry && typeof reused.entry.ts === 'number'
+            && reused.entry.ts < Date.now() - 1000) {
+          sharedCopy._storeTs = reused.entry.ts;
+        }
+        return sharedCopy;
+      }
+    }
+  } catch (_) { /* reuse is best-effort — the fetch below still runs */ }
 
   // 2) Warm client WeatherService cache (sync; same service the dashboard
   //    widgets use). forceRefresh=false so it only reads cached data — on a

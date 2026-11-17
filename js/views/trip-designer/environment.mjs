@@ -436,6 +436,36 @@ function _tdEnvAliasNearbyForecast(state, key, params, src) {
   return changed;
 }
 
+/**
+ * The 50 km reuse rule, made READABLE by the card.
+ *
+ * `tdEnvLocForecastMissing` already declares a nearby trip place "covered"
+ * when another place within the reuse radius holds the forecast — but a
+ * covered place only DISPLAYS that forecast if the shared copy exists under
+ * its OWN key, and the card's reader (`tdPrefillForecastForLocation`) only
+ * asks AppCache for the selected place's exact args. So switching to a
+ * destination 12 km from the start showed "No forecast for this location
+ * yet" over a forecast the device had (user report 2026-11-17).
+ *
+ * This seam is that missing half: find a sharing place, write the copy under
+ * `key`'s own params (the same write the chip badge and the offline card
+ * describe), and answer the payload plus the source entry so a reader can
+ * stamp its honest age. Null means "nothing nearby either" — never a guess.
+ */
+globalThis.tdEnvReuseNearbyForecast = function tdEnvReuseNearbyForecast(state, key) {
+  if (!state || typeof tdEnvLocCacheParams !== 'function') return null;
+  key = key || tdEnvSelectedLocKey(state);
+  var params = null;
+  try { params = tdEnvLocCacheParams(state, key); } catch (_) { params = null; }
+  if (!params) return null;
+  var src = _tdEnvForecastSharedFrom(state, key, params);
+  if (!src) return null;
+  try { _tdEnvAliasNearbyForecast(state, key, params, src); } catch (_) { /* read-back still decides */ }
+  var entry = _tdEnvForecastSourceEntryForParams(params);
+  if (!entry || !entry.data) return null;
+  return { payload: entry.data, entry: entry, from: src.key, params: params };
+};;
+
 function _tdEnvAliasForecastToNearbyTripPlaces(state, sourceKey) {
   if (!state || !sourceKey || typeof tdEnvLocCacheParams !== 'function' || typeof tdEnvLocOptions !== 'function') return 0;
   var srcParams = null;
@@ -763,6 +793,18 @@ globalThis.tdEnvRefreshTripForecast = function tdEnvRefreshTripForecast(canvasEl
   if (state.forecastSource !== 'live') return null;
   if (typeof window === 'undefined' || !window.API || typeof window.API.rpc !== 'function'
       || typeof window.cachedRpc !== 'function') return null;
+  // A CREATE TRIP must leave every trip place READABLE, not merely covered.
+  // The route-cell fetch is deliberately one call per <=50 km cell, but the
+  // card, the chips and the offline card all read a place's OWN cache key —
+  // so the shared copy is written here, once, before the gap list is
+  // measured. Without it the destination chip had no forecast after CREATE
+  // TRIP even though the start point's forecast covered it (user report
+  // 2026-11-17).
+  try {
+    if (typeof globalThis.tdEnvAliasNearbyTripForecasts === 'function') {
+      globalThis.tdEnvAliasNearbyTripForecasts(state);
+    }
+  } catch (_) { /* the gap fetch below still runs */ }
   var cov = globalThis.tdEnvTripForecastCoverage(state);
   // The shown place first: it is what the card's body describes, and that path
   // owns the mirror write, the ↻ bookkeeping and the repaint.
