@@ -377,11 +377,21 @@
     : '<div class="td-canvas-origin-host" id="td-canvas-origin-host" hidden></div>';
 
   // ─── Card template — exact ids shared with the Trip Designer ─────────────
+  var _ui = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+  var _svg = function (name, fallback) {
+    return _ui[name] || fallback || '';
+  };
+  var _svgPin = _svg('svgPin', '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s-6-4.7-6-10a6 6 0 1 1 12 0c0 5.3-6 10-6 10z"></path><circle cx="12" cy="11" r="2.2"></circle></svg>');
+  var _svgMap = _svg('svgMap', '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 3 3 5.5v15L9 18l6 3 6-2.5v-15L15 6 9 3z"></path><path d="M9 3v15"></path><path d="M15 6v15"></path></svg>');
+  var _svgExpand = _svg('svgExpand', '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 3h6v6"></path><path d="M9 21H3v-6"></path><path d="M21 3l-7 7"></path><path d="M3 21l7-7"></path></svg>');
+  var _svgCompass = _svg('svgCompass', '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M16 8l-2.5 5.5L8 16l2.5-5.5L16 8z"></path></svg>');
+  var _svgSave = _svg('svgSave', '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8"></path><path d="M7 3v5h8"></path></svg>');
+
   var TEMPLATE = `
 <div class="td-insp-card td-canvas-map-card collapsed" id="td-canvas-map-card">
   <div class="td-insp-head td-canvas-map-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="td-canvas-map-body">
     <div class="h">
-      <span class="emoji" aria-hidden="true">📍</span>
+      <span class="emoji" aria-hidden="true">${_svgPin}</span>
       <span class="title" data-i18n="designer.canvas.map.title">Trip Map Preview</span>
     </div>
     <span class="td-sec-chevron" aria-hidden="true">▾</span>
@@ -401,7 +411,7 @@
          to mount into. -->
     ${ORIGIN_PREVIEW_HOST_HTML}
     ${PREVIEW_HOST_HTML}
-    <div class="map-pin" data-bind="canvas-map-pin" style="display: none;">📍</div>
+    <div class="map-pin" data-bind="canvas-map-pin" style="display: none;" aria-hidden="true">${_svgPin}</div>
     <!-- Loaded-route layer: a normalized SVG polyline + start/end dots
          drawn from the applied route's waypoints (viewBox 0 0 100 100,
          preserveAspectRatio="none" so it stretches to the card). Hidden
@@ -412,26 +422,11 @@
       <circle class="td-map-route-dot td-map-route-start" id="td-canvas-map-route-start" cx="0" cy="0" r="3" />
       <circle class="td-map-route-dot td-map-route-end" id="td-canvas-map-route-end" cx="0" cy="0" r="3" />
     </svg>
-    <!-- Empty-state guidance: shown until an origin is set, then hidden.
-         Explains what appears (route line, origin/destination pins) so the
-         placeholder reads as a live preview waiting for input, not a
-         broken tile. refresh toggles it — and it ships HIDDEN so that
-         "refresh is the only thing that reveals it" is true from the first
-         paint: shipped visible, the layer stood over a card that already had
-         a chain whenever the first state read hadn't reached it yet (a mount
-         with a saved start + destination did exactly that, user report). The
-         fail-closed default is cheap — a preview with no guidance for one
-         frame is a missing hint, while guidance over a drawn map is a wrong
-         statement. -->
+    <!-- Empty-state guidance: shown until an origin is set, then hidden. -->
     <div class="td-map-empty" id="td-canvas-map-empty" data-bind="canvas-map-empty" hidden>
-      <span class="td-map-empty-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMap || ''}</span>
+      <span class="td-map-empty-ico" aria-hidden="true">${_svgMap}</span>
       <span class="td-map-empty-title" data-i18n="designer.canvas.map.empty.title">No trip map yet</span>
       <span class="td-map-empty-desc" data-i18n="designer.canvas.map.empty.desc">Set an origin to watch your route take shape.</span>
-      <span class="td-map-empty-list" aria-hidden="true">
-        <span>📍 <span data-i18n="designer.canvas.map.empty.origin">Start point</span></span>
-        <span>➖ <span data-i18n="designer.canvas.map.empty.route">Route line</span></span>
-        <span>🏁 <span data-i18n="designer.canvas.map.empty.dest">End point</span></span>
-      </span>
     </div>
     <div class="map-overlay">
       <span class="mo-l" data-bind="canvas-map-hint" data-i18n="designer.canvas.map.hint">Set your origin to see your trip on the map.</span>
@@ -439,66 +434,29 @@
         <span data-bind="canvas-map-coords">—</span>
       </span>
     </div>
-    <!-- Visible expand affordance (user request — supersedes the earlier
-         "no ⛶ button" decision). This preview is a READ-ONLY thumbnail: its
-         private Leaflet instance is deliberately non-interactive (a clean
-         thumbnail, not a second map to fight the panel over), so expanding is
-         the ONLY way to pan/zoom/inspect the route. The whole map stays
-         tappable, but an invisible tap is not a discoverable affordance — this
-         gives the drill-in a visible control, a focus stop and an accessible
-         name. refresh() shows it only when the read-only map has something to
-         open AND the host supplied an onExpand handler: same contract as
-         calculate/save, because a button that cannot do anything is worse
-         than none. Click stops propagation so one press opens ONE map (the
-         surface tap would otherwise fire the same drill-in a second time). -->
     <button type="button" class="td-map-expand" data-bind="canvas-map-expand" hidden
       aria-label="Open map fullscreen" title="Open map fullscreen"
       data-i18n-aria-label="designer.canvas.map.expand"
-      data-i18n-title="designer.canvas.map.expand"><span aria-hidden="true">⛶</span></button>
+      data-i18n-title="designer.canvas.map.expand"><span aria-hidden="true">${_svgExpand}</span></button>
   </div>
   <button type="button" class="td-env-lunar-open td-map-open-full" data-bind="canvas-map-open" hidden
     data-i18n="designer.canvas.map.openFull" data-i18n-aria-label="designer.canvas.map.expand"
     aria-label="Open map fullscreen" title="Open map fullscreen">Open map</button>
   </div><!-- /.td-canvas-map-body -->
-  <!-- Route action bar — BELOW the map (user request): what the route is
-       (distance · duration, straight-line for a manual trip's own chain),
-       then the actions. The map overlay holds only the hint + the
-       coordinates readout; the buttons live here so they never cover the
-       tiles and stay reachable on a narrow card.
-
-       Calculate: routes the trip's own chain through the shared MapRouter
-       seam (the same one MapView/MapPanel use) and applies the result inline
-       (no library write). Save: the explicit opt-in to the Saved Routes
-       library. Both toggle in refresh() and both need the host's handlers
-       (4th refresh arg) — a button that cannot do anything stays hidden.
-
-       There is deliberately NO download/Cached button here any more (user
-       request): the Trip Designer's Offline & freshness card owns the trip's
-       offline map area, and two surfaces pricing the same cache disagreed
-       (this one measured the route's bbox, that one the trip's). -->
+  <!-- Route action bar -->
   <div class="td-canvas-map-actions" id="td-canvas-map-actions">
     <span class="td-cma-stats" data-bind="canvas-map-stats" role="status"
       aria-label="Route summary">—</span>
     <span class="td-cma-btns">
-      <button type="button" class="td-cma-btn td-cma-btn--calc" data-bind="canvas-map-calc" hidden><span aria-hidden="true">🧭</span> <span data-i18n="designer.canvas.map.calculate">Calculate route</span></button>
-      <button type="button" class="td-cma-btn td-cma-btn--save" data-bind="canvas-map-save" hidden><span aria-hidden="true">💾</span> <span data-i18n="designer.canvas.map.saveRoute">Save to Routes</span></button>
+      <button type="button" class="td-cma-btn td-cma-btn--calc" data-bind="canvas-map-calc" hidden><span aria-hidden="true">${_svgCompass}</span> <span data-i18n="designer.canvas.map.calculate">Calculate route</span></button>
+      <button type="button" class="td-cma-btn td-cma-btn--save" data-bind="canvas-map-save" hidden><span aria-hidden="true">${_svgSave}</span> <span data-i18n="designer.canvas.map.saveRoute">Save to Routes</span></button>
     </span>
   </div>
-  <!-- Saved-route mode: when a route is applied, this card ALSO shows the
-       route's identity + stats under the map (name, activity, start → end
-       path, distance · duration · ascent · stops) — ONE card for both
-       surfaces instead of a separate Route details card (user request).
-       Filled by refreshRouteDetails; hidden until a route applies. -->
+  <!-- Saved-route details -->
   <div class="td-canvas-route-details" id="td-canvas-route-details" hidden>
     <div class="td-route-details-name" id="td-route-details-name"></div>
     <div class="td-route-details-act" id="td-route-details-act"></div>
     <div class="td-route-details-path" id="td-route-details-path"></div>
-    <!-- Two cells — elevation only. Distance, duration and stops are the
-         trip's own fields and already carry their own readouts (the route
-         meta line above this strip names distance · duration, the waypoint
-         counter names the stops), so repeating them here said the same
-         thing twice in a narrower place (user request). The strip's job is
-         the one pair nothing else prints: the vertical profile. -->
     <div class="td-route-details-grid">
       <div class="td-route-detail"><span class="rd-label" data-i18n="designer.route.details.ascent">Ascent</span><span class="rd-val" data-bind="rd-ascent"></span></div>
       <div class="td-route-detail"><span class="rd-label" data-i18n="designer.route.details.descent">Descent</span><span class="rd-val" data-bind="rd-descent"></span></div>
