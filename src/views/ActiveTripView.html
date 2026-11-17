@@ -9131,6 +9131,27 @@
     background: var(--critical, #ef4444);
     box-shadow: 0 0 6px rgba(239, 68, 68, 0.55);
   }
+  /* The cursor is a pace STATUS and a door (user request 2026-11-17): green on
+     schedule, amber a little behind, red well behind, and tappable. The base
+     red above is the unmeasured state. */
+  .at-tl-now { cursor: pointer; }
+  .at-tl-now:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  .at-tl-now.is-on .at-tl-now-time,
+  .at-tl-now.is-on .at-tl-now-lbl { color: var(--success, #34d399); }
+  .at-tl-now.is-on .at-tl-now-rule {
+    background: var(--success, #34d399);
+    box-shadow: 0 0 6px rgba(52, 211, 153, 0.55);
+  }
+  .at-tl-now.is-late .at-tl-now-time,
+  .at-tl-now.is-late .at-tl-now-lbl { color: var(--warning, #f59e0b); }
+  .at-tl-now.is-late .at-tl-now-rule {
+    background: var(--warning, #f59e0b);
+    box-shadow: 0 0 6px rgba(245, 158, 11, 0.55);
+  }
   .at-tl-now-lbl {
     color: var(--critical, #ef4444);
     font-size: 9.5px;

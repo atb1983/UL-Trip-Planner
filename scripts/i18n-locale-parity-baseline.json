@@ -3,6 +3,8 @@
  "identical": [
   "at.hero.timer.total",
   "at.timeline.filterPlan",
+  "at.timeline.paceKph",
+  "at.timeline.paceNextKm",
   "auth.name.placeholder",
   "auth.password.placeholder",
   "brand.copyright",
