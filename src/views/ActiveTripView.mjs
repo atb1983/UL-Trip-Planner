@@ -8735,6 +8735,7 @@ function atComposeTripConditions(draft, cs) {
     : _atT('at.timeline.condOnline', 'Online only');
   var checksTxt = _atT('at.timeline.condChecks', '{n} of {total} checks', { n: done, total: owed });
   var triggers = [];
+  if (isRoundTrip) triggers.push(_atT('at.timeline.condRoundTrip', 'Round trip'));
   if (isOvernight) triggers.push(_atT('at.timeline.condOvernight', 'Overnight'));
   if (pets) triggers.push(_atT('at.timeline.condPets', 'Pet companion'));
   if (pitch) triggers.push(_atT('at.timeline.condPitch', 'Pitch guide on'));
@@ -8745,23 +8746,43 @@ function atComposeTripConditions(draft, cs) {
     var condEndMs = atTripEndMs(d);
     if (condEndMs) windowTxt += ' → ' + atTimelineWhen(condEndMs);
   }
+  var distKm = Number(d.distance);
+  if (!(isFinite(distKm) && distKm > 0)) {
+    if (typeof window !== 'undefined' && window.TripDistance && typeof window.TripDistance.km === 'function') {
+      try { distKm = Number(window.TripDistance.km(d)); } catch (_) { distKm = NaN; }
+    }
+  }
+  var distTxt = (typeof atHeroDistanceLabel === 'function') ? atHeroDistanceLabel(distKm) : '';
+  if (!distTxt) distTxt = _atT('at.timeline.condDistanceMissing', 'Not set');
   // What the trip IS, not only how long it runs (user report 2026-11-17): the
   // activity and the places come from the same draft fields the hero chips
   // read, and the two counters state the plan only when a plan exists — a
   // plugin that is off, or a pack nobody has started, is not a "0".
   var activity = String(d.activity || d.activityType || '').trim();
+  var isRoundTrip = !!d.roundTrip;
+  var originName = String(d.origin || d.originName || '').trim();
   var places = [];
   var pushPlace = function (name) {
     var n = String(name || '').trim();
-    if (n && places.indexOf(n) === -1) places.push(n);
+    if (!n) return;
+    // For a round trip the route returns to the origin, so allow the origin
+    // to appear again as the final stop (dedupe would otherwise drop it).
+    if (isRoundTrip && originName && n === originName && places.length > 0) {
+      if (places[places.length - 1] !== n) places.push(n);
+      return;
+    }
+    if (places.indexOf(n) === -1) places.push(n);
   };
-  pushPlace(d.origin || d.originName);
+  pushPlace(originName);
   var midStops = Array.isArray(d.destinations) ? d.destinations : [];
   for (var ms = 0; ms < midStops.length; ms++) {
     var msItem = midStops[ms];
     pushPlace(msItem && typeof msItem === 'object' ? msItem.name : msItem);
   }
   pushPlace(d.destination);
+  if (isRoundTrip && originName && places.length > 0 && places[places.length - 1] !== originName) {
+    places.push(originName);
+  }
   var confirmedTxt = _atT('at.timeline.condConfirmed', 'confirmed');
   var mealsTxt = '';
   try {
@@ -8789,6 +8810,7 @@ function atComposeTripConditions(draft, cs) {
     }
   } catch (_) { gearTxt = ''; }
   var parts = [duration];
+  if (isRoundTrip) parts.push(_atT('at.timeline.condRoundTrip', 'Round trip'));
   if (isOvernight) parts.push(_atT('at.timeline.condOvernight', 'Overnight'));
   if (pets) parts.push(_atT('at.timeline.condPets', 'Pet companion'));
   if (pitch) parts.push(_atT('at.timeline.condPitch', 'Pitch guide on'));
@@ -8797,6 +8819,7 @@ function atComposeTripConditions(draft, cs) {
   var rows = [
     { label: _atT('at.timeline.condDurationLbl', 'Duration'), value: duration },
     { label: _atT('at.timeline.condActivityLbl', 'Activity'), value: activity || '—' },
+    { label: _atT('at.timeline.condDistanceLbl', 'Distance'), value: distTxt },
     { label: _atT('at.timeline.condLocationsLbl', 'Locations'), value: places.length ? places.join(' → ') : '—' },
     { label: _atT('at.timeline.condWindowLbl', 'Trip window'), value: windowTxt || '—' }
   ];
@@ -9235,10 +9258,9 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     // row that happens after its earliest stamp (user report 2026-11-17).
     var checksAt = atTimelineChecksEarliest(csNow);
     var checksPlaced = false;
-    // Trip created is the FIRST thing in the log (user report 2026-11): it is
-    // what the user did before reviewing, planning or starting anything, so it
-    // stands above the conditions door and the checks rather than being pushed
-    // down by them.
+    // Trip conditions leads the log; departure (planned start) sits directly
+    // below it, then trip creation and the rest of the timeline.
+    var departureHtml = '';
     var createdHtml = '';
     var html = '';
     var nowMs = Date.now();
@@ -9409,6 +9431,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         '<span class="at-tl-text">' + escapeHtml(label)
           + (rowDone ? ' <span class="at-tl-check" aria-hidden="true">✓</span>' : '') + '</span>' +
       '</div>';
+      if (row.kind === 'plannedStart') { departureHtml += rowHtml; continue; }
       if (row.kind === 'created') { createdHtml += rowHtml; continue; }
       if (tripHasStarted && row.at < earlierCut && !AT_TIMELINE_EARLIER_SKIP[row.kind]) {
         if (!earlierPlaced) { earlierPlaced = true; html += '__AT_TL_EARLIER__'; }
@@ -9427,11 +9450,9 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         + escapeHtml(earlierLabel) + '</button>'
         + '<div class="at-tl-earlier-body"' + (atTimelineEarlierOpen ? '' : ' hidden') + '>' + earlierRows + '</div>');
     }
-    // The conditions door LEADS the log (user request 2026-11-17): it answers
-    // "what is this trip" — duration, activity, places, counters — before the
-    // first timestamp, so it sits ABOVE the Trip created row rather than
-    // between that row and the pre-departure checklist.
-    var bodyHtml = (structureOn ? condHtml : '') + createdHtml + html;
+    // The conditions door leads the log; departure is shown directly below it,
+    // then trip creation and the remaining timeline rows.
+    var bodyHtml = (structureOn ? condHtml : '') + departureHtml + createdHtml + html;
     if (!atTimelineAnyFilterOn()) {
       bodyHtml = '<p class="at-tl-empty">'
         + escapeHtml(_atT('at.timeline.filtersEmpty', 'All categories are hidden — use ⋯ to show rows.')) + '</p>';
