@@ -76,6 +76,29 @@
   .td-canvas-map-card.collapsed .td-canvas-map-body {
     display: none;
   }
+  /* Collapsed mode states its content in ONE line (user request): the same
+     route summary the action bar reads, or the place the preview is pinned to.
+     Hidden while expanded — the body already says it — and kept to one line
+     with an ellipsis so a long route name cannot wrap the head. The span ships
+     `hidden` and is only filled by refresh(); CSS reveals it under .collapsed
+     so no second visibility rule lives in JS. */
+  .td-map-collapsed-summary {
+    display: none;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-left: auto;
+    padding-left: 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: right;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--td-text-tertiary, #94a3b8);
+  }
+  .td-canvas-map-card.collapsed .td-map-collapsed-summary:not([hidden]) {
+    display: block;
+  }
 
   /* The map card host's failure state, swapped in by tdResolveCanvasMapCard
      when the shared TripMapPreviewCard module never loaded — without it the

@@ -143,6 +143,7 @@ function buildCardTree() {
     '[data-bind="canvas-map-save"]': makeEl('canvas-map-save'),
     '#td-canvas-map-actions': makeEl('#td-canvas-map-actions'),
     '[data-bind="canvas-map-stats"]': makeEl('canvas-map-stats'),
+    '[data-bind="canvas-map-summary"]': makeEl('canvas-map-summary'),
     '[data-bind="canvas-map-cache"]': makeEl('canvas-map-cache'),
     '[data-bind="canvas-map-expand"]': makeEl('canvas-map-expand'),
     '[data-bind="canvas-map-cache-label"]': makeEl('canvas-map-cache-label'),
@@ -290,6 +291,12 @@ tester.group('TEMPLATE structure — shared card markup', (t) => {
     'the bar renders after (below) the map');
   t.assert(/data-bind="canvas-map-stats"[^>]*role="status"/.test(T),
     'summary line is a live status region');
+  // Collapsed mode states its content in one line (user request: "in collapsed
+  // mode we need a 1 line brief summary of the expanded content").
+  t.assert(/<span class="td-map-collapsed-summary" data-bind="canvas-map-summary" hidden><\/span>/.test(T),
+    'collapsed head carries a one-line summary slot (hidden until refresh fills it)');
+  t.assert(T.indexOf('canvas-map-summary') < T.indexOf('td-sec-chevron'),
+    'the summary sits before the chevron in the head');
   t.assert(T.indexOf('canvas-map-cache') === -1,
     'no download / Cached action in the bar (owned by the Offline & freshness card)');
 });
@@ -323,6 +330,11 @@ tester.group('action bar — summary describes what the preview draws', (t) => {
   });
   t.assert(b2['[data-bind="canvas-map-stats"]'].textContent === '12.5 km \u00B7 1h 30m',
     'route summary: distance + duration in seconds (no stop line for 0 stops)');
+  // The collapsed head repeats that SAME line — one fact, read either way.
+  t.assert(b2['[data-bind="canvas-map-summary"]'].textContent === '12.5 km \u00B7 1h 30m'
+    && b2['[data-bind="canvas-map-summary"]'].hidden === false,
+    'collapsed summary repeats the route summary (got "'
+      + b2['[data-bind="canvas-map-summary"]'].textContent + '")');
 
   // Nothing to describe (origin only) → the bar is gone, not an empty strip.
   const { win: win3 } = runModule({
@@ -332,6 +344,18 @@ tester.group('action bar — summary describes what the preview draws', (t) => {
   win3.TripMapPreviewCard.refresh(c3, { origin: 'Home' }, null);
   t.assert(b3['#td-canvas-map-actions'].hidden === true,
     'no drawable points → no action bar');
+  t.assert(b3['[data-bind="canvas-map-summary"]'].textContent === 'Home',
+    'collapsed summary falls back to the place the preview is pinned to (got "'
+      + b3['[data-bind="canvas-map-summary"]'].textContent + '")');
+
+  // Nothing at all to describe → the empty state's own title, never a blank
+  // line and never a fabricated reading.
+  const { win: win4 } = runModule({ RouteUiHelpers: { orderedTripPoints: () => [] } });
+  const { canvas: c4, bySel: b4 } = buildCardTree();
+  win4.TripMapPreviewCard.refresh(c4, {}, null);
+  t.assert(b4['[data-bind="canvas-map-summary"]'].textContent === 'No trip map yet',
+    'collapsed summary states the empty state (got "'
+      + b4['[data-bind="canvas-map-summary"]'].textContent + '")');
 });
 
 tester.group('refresh — a FINISHED trip shows no map card', (t) => {
