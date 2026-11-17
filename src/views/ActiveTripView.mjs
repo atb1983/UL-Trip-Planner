@@ -2532,8 +2532,11 @@ var AT_CANVAS_TEMPLATE =
           '<button type="button" class="at-side-tab" id="at-side-tab-timeline" role="tab" aria-selected="false" aria-controls="at-side-timeline-pane" data-at-briefing-tab="timeline" data-i18n="at.timeline.tab">Timeline</button>' +
           // Route & Stops is the Active Trip panel's third view (user request
           // 2026-11): its widget tab bar merged into this strip, so the strip
-          // offers the three views a live trip has.
-          (atMapPluginEnabled() ? '<button type="button" class="at-side-tab" role="tab" aria-selected="false" data-atf-side-tab="route" data-i18n="widget.activeTrip.tab.route">Route &amp; Stops</button>' : '') +
+          // offers the three views a live trip has. The view is the TRIP's own
+          // route data — the map plugin owns the map card, not the stop list —
+          // so withholding the tab with the plugin left a deployed trip with no
+          // way to reach its stops (user report 2026-11-17).
+          '<button type="button" class="at-side-tab" role="tab" aria-selected="false" data-atf-side-tab="route" data-i18n="widget.activeTrip.tab.route">Route &amp; Stops</button>' +
         '</div>' +
         // User request: the overview cards (Route/Sun/Conditions/Lunar/
         // Quick Risks) render first — the My Notes section sits BELOW the
@@ -2568,7 +2571,10 @@ var AT_CANVAS_TEMPLATE =
         '<div class="at-side-tabs at-side-tabs--nav">' +
           '<button type="button" class="at-side-tab is-active" id="at-side-tab-briefing-activetrip" role="tab" aria-selected="true" aria-controls="at-canvas-inspector-activetrip" data-at-briefing-tab="briefing" data-atf-briefing-local="1" data-i18n="at.timeline.tabBriefing">Briefing</button>' +
           '<button type="button" class="at-side-tab" id="at-side-tab-timeline-activetrip" role="tab" aria-selected="false" aria-controls="at-side-timeline-pane-activetrip" data-at-briefing-tab="timeline" data-atf-briefing-local="1" data-i18n="at.timeline.tab">Timeline</button>' +
-          (atMapPluginEnabled() ? '<button type="button" class="at-side-tab" data-atf-side-tab="route" data-i18n="widget.activeTrip.tab.route">Route &amp; Stops</button>' : '') +
+          // Same third view on the live panel: the route is the trip's own
+          // data, not a map-plugin surface (user report 2026-11-17: on trail
+          // the strip offered only Briefing and Timeline).
+          '<button type="button" class="at-side-tab" data-atf-side-tab="route" data-i18n="widget.activeTrip.tab.route">Route &amp; Stops</button>' +
         '</div>' +
         '<div id="at-canvas-inspector-activetrip"></div>' +
         // The timeline this panel switches to (user report 2026-11-17: pressing
@@ -19096,7 +19102,11 @@ function atShowActiveTripRouteTab() {
     }
     var mapCard = doc.getElementById('td-canvas-map-card');
     if (mapCard && mapCard.style) mapCard.style.display = 'none';
-    if (!host.querySelector('[data-atf-tab="route"]') && typeof window !== 'undefined'
+    // Re-mount only when no widget lives here yet. The old probe asked for a
+    // `.atf-tab` route BUTTON — which the embedded widget never renders (the
+    // side strip owns the tabs), so every press tore the panel down and rebuilt
+    // it just to switch one pane.
+    if (!host.querySelector('.atf-widget') && typeof window !== 'undefined'
         && typeof window.mountActiveTripFull === 'function') {
       host.innerHTML = '';
       window.mountActiveTripFull(host, { embedded: true });

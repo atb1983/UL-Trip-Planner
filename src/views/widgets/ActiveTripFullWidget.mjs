@@ -6029,7 +6029,17 @@ function mountActiveTripFull(slotEl, props) {
   if (jumpTab) {
     jumpTab.addEventListener('click', function () {
       var t = slotEl.querySelector('[data-atf-tab="route"]');
-      if (t) t.click();
+      if (t && typeof t.click === 'function') { t.click(); return; }
+      // On trail the widget is EMBEDDED: the side strip owns the Route & Stops
+      // tab and this widget renders no tab bar, so there is no button to click
+      // (user report 2026-11-17: "All Stops" did nothing). Hand the press to the
+      // side strip's one activator; use this widget's own pane switch only when
+      // that seam is absent.
+      if (typeof window !== 'undefined' && typeof window.atShowActiveTripRouteTab === 'function') {
+        window.atShowActiveTripRouteTab();
+        return;
+      }
+      if (slotEl && typeof slotEl.__atfActivateTab === 'function') slotEl.__atfActivateTab('route');
     });
   }
 

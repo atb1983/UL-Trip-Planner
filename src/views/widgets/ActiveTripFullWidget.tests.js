@@ -1462,6 +1462,20 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     t.assert(fired.length === 1, 'the row\u2019s door is wired exactly once');
     fired[0]();
     t.assert(routeTab.clicks === 1, 'tapping it activates the Route tab through the canonical tab switch');
+    // Embedded on trail: the widget renders no tab bar (the side strip owns
+    // Route & Stops), so there is no .atf-tab button to click. The door has to
+    // hand the press to the side strip's activator (user report 2026-11-17:
+    // "All Stops" did nothing on a live trip).
+    const firedE = [];
+    let sideRouteCalls = 0;
+    const slotE = buildMockSlot();
+    slotE._els['[data-jump-tab]'] = { addEventListener(type, fn) { if (type === 'click') firedE.push(fn); } };
+    slotE.querySelectorAll = function () { return []; };
+    wiredSb.sandbox.window.atShowActiveTripRouteTab = function () { sideRouteCalls++; };
+    wiredSb.sandbox.window.mountActiveTripFull(slotE, { embedded: true });
+    t.assert(firedE.length === 1, 'the embedded door is wired exactly once');
+    firedE[0]();
+    t.assert(sideRouteCalls === 1, 'and hands off to the side Route & Stops tab');
 
     // Source contract: one owner for the row, and the retired card is gone for
     // good (a later edit must not reintroduce a second card by accident).
