@@ -1522,36 +1522,54 @@
     padding-top: 10px;
     border-top: 1px solid rgba(255,255,255,0.08);
   }
-  /* The route readout is a VERTICAL list (user request: "place the route
-     destinations and waypoints in vertical"): one row per stop in travel
-     order, the schedule time on the trailing edge. The horizontal → connector
-     glyphs are gone with the inline pills — travel order is the list order, so
-     an arrow between rows said nothing a second line did not. */
+  /* The route readout is a ROADMAP (user request 2026-11-17: "show like a
+     roadmap with this"): ONE continuous rail down the card, every stop a node
+     ON it — the destination ringed in the accent, the return leg dashed — so
+     the trip's shape reads at a glance instead of as a stack of boxes. Row
+     order is still the contract (start → stops → destination → return), and
+     each row keeps its schedule time on the trailing edge. */
   .td-env-waypoints {
     display: block;
     margin-top: 6px;
   }
   .td-env-waypoints[hidden] { display: none; }
   .td-env-waypoints-list {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 4px;
+    gap: 0;
     width: 100%;
     min-width: 0;
   }
+  /* The rail: one line behind every node, fading from the trip's accent at
+     the start. It spans the first node's centre to the last node's centre. */
+  .td-env-waypoints-list::before {
+    content: "";
+    position: absolute;
+    left: 11px;
+    top: 15px;
+    bottom: 15px;
+    width: 2px;
+    border-radius: 2px;
+    background: linear-gradient(180deg,
+      color-mix(in srgb, var(--td-accent, #06b6d4) 55%, transparent),
+      rgba(255, 255, 255, 0.16) 24%,
+      rgba(255, 255, 255, 0.10));
+    z-index: 0;
+  }
   .td-env-wp {
+    position: relative;
+    z-index: 1;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     width: 100%;
     box-sizing: border-box;
+    min-height: 30px;
+    padding: 4px 4px 4px 32px;
     font-size: 9.5px;
-    font-weight: 700;
-    padding: 4px 8px;
-    border-radius: 6px;
-    background: rgba(255, 255, 255, 0.035);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-weight: 650;
     color: var(--td-text-secondary, #cbd5e1);
   }
   .td-env-wp-lbl {
@@ -1569,18 +1587,21 @@
     font-variant-numeric: tabular-nums;
     color: var(--td-text-tertiary, #64748b);
   }
-  .td-env-wp-primary .td-env-wp-time { color: var(--td-accent, #06b6d4); }
-  /* The return leg is the start AGAIN — dashed, so it reads as the trip
-     closing rather than as a second destination. */
-  .td-env-wp-return {
-    border-style: dashed;
-    color: var(--td-text-tertiary, #94a3b8);
-  }
+  /* The node: the stop's icon in a small disc that masks the rail behind it. */
   .td-env-wp-ico {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    background: var(--td-bg-elevated, #111a22);
+    border: 2px solid rgba(255, 255, 255, 0.20);
     color: var(--td-text-tertiary, #64748b);
   }
   .td-env-wp .td-env-wp-svg {
@@ -1588,13 +1609,24 @@
     width: 12px;
     height: 12px;
   }
+  /* The destination is the RINGED node, not a filled row: a halo marks the
+     place the trip is about without turning the roadmap into a card. */
   .td-env-wp-primary {
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
-    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 38%, transparent);
     color: var(--td-accent, #06b6d4);
   }
   .td-env-wp-primary .td-env-wp-ico {
+    border-color: var(--td-accent, #06b6d4);
     color: var(--td-accent, #06b6d4);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--td-accent, #06b6d4) 20%, transparent);
+  }
+  .td-env-wp-primary .td-env-wp-time { color: var(--td-accent, #06b6d4); }
+  /* The return leg is the start AGAIN — a dashed node, muted, so it reads as
+     the trip closing rather than as a second destination. */
+  .td-env-wp-return {
+    color: var(--td-text-tertiary, #94a3b8);
+  }
+  .td-env-wp-return .td-env-wp-ico {
+    border-style: dashed;
   }
   /* The pair SHARES the row it is given (user request: "use the full width
      available instead of making the cells with more rows"). Sized to content,
