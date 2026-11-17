@@ -1649,6 +1649,60 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     t.assert(marks.camp.some((e) => e.wpId === 'wp-1'), 'the mark is persisted through the store');
     t.assert(flagBox.innerHTML.indexOf('atf-wp-flag--camp') !== -1,
       'and the row chip is re-derived from the same classifier');
+
+    // The map plugin owns the MAP, not the route's actions (user request
+    // 2026-11-17): with the plugin off the side strip still offers Route &
+    // Stops, so the pane must still wire its marks and its check-in rather
+    // than render buttons that do nothing.
+    const sbOff = buildSandbox({
+      storage: {
+        plugin_map: 'false',
+        'td_shell_designer_draft': JSON.stringify({
+          name: 'Sierra Loop', origin: 'Yosemite', activity: 'hike',
+          durationDays: 1, distance: 24, routeId: 'r1',
+        }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+      },
+    });
+    sbOff.sandbox.window.SavedRoutesPanel = {
+      getRoutes: function () {
+        return [{ id: 'r1', distance: 24, waypoints: [
+          { name: 'Trailhead', distance: 0 }, { name: 'Saddle', distance: 4 },
+        ] }];
+      },
+    };
+    sbOff.sandbox.window.WaypointCheckins = {
+      waypointId: function (wp, i) { return 'wp-' + i; },
+      loadCheckins: function () { return []; },
+      recordCheckin: function (l, r) { return (l || []).concat([r]); },
+      saveCheckins: function () {},
+      loadCampStops: function () { return []; },
+      saveCampStops: function () {},
+      toggleCampStop: function (l) { return (l || []); },
+      isCampStop: function () { return false; },
+      loadResupplyStops: function () { return []; },
+      saveResupplyStops: function () {},
+      toggleResupplyStop: function (l) { return (l || []); },
+      isResupplyStop: function () { return false; },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sbOff.sandbox);
+    const slotOff = buildMockSlot();
+    const offPaneListeners = [];
+    let offCheckinWired = 0;
+    slotOff._els['#atf-pane-route'] = {
+      addEventListener: function (type, fn) { if (type === 'click') offPaneListeners.push(fn); },
+    };
+    slotOff._els['#atf-route-checkin'] = {
+      addEventListener: function (type) { if (type === 'click') offCheckinWired++; },
+      getAttribute: function () { return '0'; },
+    };
+    sbOff.sandbox.window.mountActiveTripFull(slotOff, { state: 'active' });
+    t.assert(slotOff.innerHTML.indexOf('data-atf-tab="route"') === -1,
+      'the map plugin is off for this mount (no Route tab in the widget bar)');
+    t.assert(offPaneListeners.length === 1,
+      'map plugin off: the route pane still wires its mark controls');
+    t.assert(offCheckinWired === 1,
+      'map plugin off: the check-in button is wired');
   });
 
   // User request (flagged waypoints): a camp or a resupply stop is not just
