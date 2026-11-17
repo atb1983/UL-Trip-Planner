@@ -647,40 +647,30 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
   // state; the map state arrives async, so the verdict starts from the
   // last-known coverage and is re-rendered when the probe settles.
   var mapState = known || (bbox && mapOn ? 'checking' : (!bbox ? 'empty' : (mapOn ? 'none' : 'off')));
-  _paintVerdict(card, fc, mapState);
+  // ONE staleness read, taken BEFORE the badge is painted and handed to both
+  // paint paths (here and the probe settle in _paintMapState). Painting it as
+  // a patch afterwards is what let the probe settle contradict it.
+  var staleCache = false;
+  try { staleCache = _offlinePaintStale(canvasEl, state); } catch (_) { staleCache = false; }
+  // Recorded on the canvas so the probe THIS render starts can repaint with
+  // the same answer — the probe carries no trip state of its own.
+  try { canvasEl._tdOfflineStale = staleCache; } catch (_) {}
+  _paintVerdict(card, fc, mapState, staleCache);
 
   // Explicit freshness: trip inputs changed since the last successful cache-all
   // for this trip context. The per-row measurements still reflect current keys,
-  // but a prior cache may not cover the new route/forecast targets.
+  // but a prior cache may not cover the new route/forecast targets. The job
+  // object carries a stable code ('stale') instead of being identified by its
+  // copy: clearing by message text stopped matching across a locale switch and
+  // left this warning standing over a trip that had just been cached again.
   try {
-    var staleCache = _offlineCacheStale(canvasEl, state);
+    var job = canvasEl._tdOfflineCacheJob;
     if (staleCache) {
-      var leadEl = card.querySelector('[data-bind="td-off-lead"]');
-      if (leadEl) {
-        leadEl.textContent = _t('designer.offline.cacheStale',
-          'Trip changed since last cache. Cache everything again so the latest forecasts and map are available offline.');
-      }
-      var verdictChip = card.querySelector('[data-bind="td-off-verdict"]');
-      if (verdictChip && verdictChip.getAttribute('data-level') === 'ready') {
-        verdictChip.setAttribute('data-level', 'partial');
-        verdictChip.textContent = _t('designer.offline.verdict.needsRecache', 'Needs re-cache');
-      }
-      var cacheAllBtn2 = card.querySelector('#td-off-cache-all');
-      if (cacheAllBtn2) cacheAllBtn2.hidden = false;
-      var job = canvasEl._tdOfflineCacheJob;
       if (!job || (job.status !== 'running' && job.status !== 'error')) {
-        _setJobStatus(canvasEl, 'warning', _t('designer.offline.cacheStaleShort', 'Trip changed since last cache — cache again for offline use.'));
+        _setJobStatus(canvasEl, 'warning', _t('designer.offline.cacheStaleShort', 'Trip changed since last cache — cache again for offline use.'), 'stale');
       }
-    } else {
-      // Clear stale-only job status once inputs are back in sync / no longer stale.
-      var job2 = canvasEl._tdOfflineCacheJob;
-      if (job2 && job2.status === 'warning' && typeof job2.message === 'string' && job2.message.indexOf('cache') !== -1) {
-        // Keep explicit success/error from real operations? staleShort is our warning; clear if it matches.
-        try {
-          var staleMsg = _t('designer.offline.cacheStaleShort', 'Trip changed since last cache — cache again for offline use.');
-          if (job2.message === staleMsg) _setJobStatus(canvasEl, 'idle', '');
-        } catch (_) {}
-      }
+    } else if (job && job.code === 'stale') {
+      _setJobStatus(canvasEl, 'idle', '');
     }
   } catch (_) {}
 
@@ -845,7 +835,10 @@ function _renderJobStatus(canvasEl) {
     if (!canvasEl) return;
     var job = canvasEl._tdOfflineCacheJob;
     if (!job || !job.message) { _setJobStatus(canvasEl, 'idle', ''); return; }
-    _setJobStatus(canvasEl, job.status || 'idle', job.message || '');
+    // The code must survive a repaint: it is what marks a STALE warning as
+    // ours to clear. Dropping it here made every later render fall back to
+    // comparing localized copy, which stops matching across a locale switch.
+    _setJobStatus(canvasEl, job.status || 'idle', job.message || '', job.code || '');
   } catch (_) {}
 }
 
@@ -919,6 +912,20 @@ function _offlineCacheStale(canvasEl, st) {
   var map = _readOfflineSigMap();
   var stored = map[_offlineDraftBucket(canvasEl)];
   return !!stored && stored !== sig;
+}
+
+/**
+ * The card's ONE staleness answer for PAINTING: this trip's stored cache
+ * signature no longer matches its inputs. Read by every paint path (the
+ * render and the async map-probe settle) so the badge, the lead, the CTA and
+ * the job line state the same fact. The probe used to repaint with no
+ * staleness input at all, so a settled read put "Ready offline" back over
+ * "Needs re-cache" and re-hid the CTA while the job line still said the trip
+ * had changed (user report 2026-11-17: "why it says ready offline if trip
+ * changed since last cache … I don't see the cache or download").
+ */
+function _offlinePaintStale(canvasEl, st) {
+  try { return !!_offlineCacheStale(canvasEl, st || _canvasTripState(canvasEl)); } catch (_) { return false; }
 }
 
 /** Record the current inputs as cached (called by every successful cache run). */
@@ -1173,7 +1180,10 @@ function _paintMapState(canvasEl, card, forecastRead, stateKey, bboxKey, area) {
     var areaBox = (typeof tdTripCacheBbox === 'function') ? tdTripCacheBbox(canvasEl) : null;
     _setSub(card, 'td-off-map-sub', _mapSubText(area), _mapSubTitle(area, areaBox));
   }
-  _paintVerdict(card, forecastRead, stateKey);
+  // The settle repaints the badge LATER than the render, so it reuses the
+  // staleness answer that render recorded. Reading it fresh here would have no
+  // trip state to read and would silently overwrite the render's verdict.
+  _paintVerdict(card, forecastRead, stateKey, canvasEl._tdOfflineStale === true);
   if (typeof tdRefreshCacheReadiness === 'function') {
     // The notice takes `null` to mean "there is nothing to cache", and an
     // unmeasurable area is NOT that: passing the probe's `null` through for an
@@ -1277,18 +1287,26 @@ function _scheduleSeamRetry(canvasEl, state) {
   }, SEAM_RETRY_MS);
 }
 
-function _paintVerdict(card, forecastRead, mapState) {
+function _paintVerdict(card, forecastRead, mapState, stale) {
   var v = verdict({ forecast: { state: forecastRead.state }, map: { state: mapState } });
+  // A trip whose inputs changed since the cache that covers it can never read
+  // "Ready offline": those bytes are real, but they are not THIS trip. The flag
+  // is a parameter rather than a post-paint patch because the async map probe
+  // settles after the render and repaints the badge.
+  var staleTrip = !!stale && v.level !== 'empty';
+  if (staleTrip && v.level === 'ready') v = { level: 'partial', missing: [] };
   var chip = card.querySelector('[data-bind="td-off-verdict"]');
   if (chip) {
     chip.setAttribute('data-level', v.level);
-    chip.textContent = v.level === 'ready'
-      ? _t('designer.offline.verdict.ready', 'Ready offline')
-      : v.level === 'empty'
-        ? _t('designer.offline.verdict.empty', 'No trip set')
-        : v.level === 'partial'
-          ? _t('designer.offline.verdict.partial', 'Partly ready')
-          : _t('designer.offline.verdict.none', 'Needs connection');
+    chip.textContent = staleTrip
+      ? _t('designer.offline.verdict.needsRecache', 'Needs re-cache')
+      : v.level === 'ready'
+        ? _t('designer.offline.verdict.ready', 'Ready offline')
+        : v.level === 'empty'
+          ? _t('designer.offline.verdict.empty', 'No trip set')
+          : v.level === 'partial'
+            ? _t('designer.offline.verdict.partial', 'Partly ready')
+            : _t('designer.offline.verdict.none', 'Needs connection');
   }
   // The collapsed header states WHAT the verdict covers: the same two chip
   // labels the rows carry, so a collapsed card cannot drift from its body.
@@ -1301,9 +1319,11 @@ function _paintVerdict(card, forecastRead, mapState) {
   }
   var lead = card.querySelector('[data-bind="td-off-lead"]');
   if (lead) {
-    lead.textContent = v.level === 'ready'
-      ? _t('designer.offline.lead.ready', 'Everything this trip needs is on this device — you can leave the signal behind.')
-      : v.level === 'empty'
+    lead.textContent = staleTrip
+      ? _t('designer.offline.cacheStale', 'Trip changed since last cache. Cache everything again so the latest forecasts and map are available offline.')
+      : v.level === 'ready'
+        ? _t('designer.offline.lead.ready', 'Everything this trip needs is on this device — you can leave the signal behind.')
+        : v.level === 'empty'
         ? _t('designer.offline.lead.empty', 'Add a start point and destination to check offline readiness.')
         : (v.level === 'partial'
             ? _t('designer.offline.lead.partial', 'Saved on this device except: {missing}.', { missing: _missingLabel(v.missing) })
@@ -1317,8 +1337,10 @@ function _paintVerdict(card, forecastRead, mapState) {
   // and it returns by itself the moment the verdict drops below ready, because
   // this runs on every render AND on every probe settle. On "No trip set" it
   // stays, since that verdict is about the trip, not about storage.
+  // A STALE trip keeps the CTA visible: re-caching is exactly the action its
+  // verdict asks for, and this is the only control that can satisfy it.
   var cacheAllBtn = card.querySelector('#td-off-cache-all');
-  if (cacheAllBtn) cacheAllBtn.hidden = (v.level === 'ready');
+  if (cacheAllBtn) cacheAllBtn.hidden = (v.level === 'ready' && !staleTrip);
   // Default state follows readiness when the user has not made an explicit
   // choice: collapse when everything is ready/offline, expand otherwise so
   // missing pieces stay visible. Never override a persisted preference.

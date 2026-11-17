@@ -133,6 +133,11 @@ test('a changed trip reads stale only after a cache run recorded its inputs', as
   const { card, canvas, map } = installBrowser();
   await import('./offline.mjs');
   globalThis.tdResolveForecastLocation = LOCATION;
+  // The map row needs an area to measure: with no bbox seam the verdict is
+  // 'empty' ("No trip set"), and an EMPTY trip deliberately outranks staleness
+  // — there is nothing to re-cache. This test is about a real trip, so give it
+  // the seam every real canvas has.
+  globalThis.tdTripCacheBbox = () => [40, -4, 41, -3];
   const lead = card.querySelector('[data-bind="td-off-lead"]');
 
   assert.ok(globalThis.tdOfflineCacheSignature(TRIP_A).length > 0,
@@ -151,4 +156,57 @@ test('a changed trip reads stale only after a cache run recorded its inputs', as
   globalThis.tdRenderOfflineReadiness(canvas, TRIP_A);
   assert.doesNotMatch(lead.textContent, /Trip changed since last cache/,
     'returning to the cached inputs clears the warning');
+  delete globalThis.tdTripCacheBbox;
+});
+
+test('a stale trip cannot be repainted "Ready offline" by the map probe', async () => {
+  // User report 2026-11-17: the card read "Ready offline" while its own job
+  // line said "Trip changed since last cache", and no cache or download
+  // control was visible. The async coverage probe settles AFTER the render and
+  // repaints the badge from the two row states alone; with no staleness input
+  // it wiped the render's "Needs re-cache" and re-hid the one-press CTA.
+  const { card, canvas } = installBrowser();
+  await import('./offline.mjs');
+  globalThis.tdResolveForecastLocation = LOCATION;
+  globalThis.tdTripCacheBbox = () => [40, -4, 41, -3];
+  globalThis.window.AppCache = { peek: () => ({ ts: Date.now(), ttl: 21600, data: { temp: 18 } }) };
+  globalThis.window.mapLeaflet = { checkCacheCoverage: () => Promise.resolve({ state: 'cached' }) };
+
+  const settle = async () => {
+    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 0));
+  };
+  const verdict = card.querySelector('[data-bind="td-off-verdict"]');
+  const cta = card.querySelector('#td-off-cache-all');
+  const job = card.querySelector('[data-bind="td-off-job"]');
+
+  globalThis.tdRenderOfflineReadiness(canvas, TRIP_A);
+  await settle();
+  assert.equal(verdict.textContent, 'Ready offline',
+    'baseline: a fully cached, unchanged trip is ready');
+  assert.equal(cta.hidden, true, 'and nothing is offered to cache');
+
+  globalThis.tdMarkOfflineCacheCurrent(canvas, TRIP_A);
+  globalThis.tdRenderOfflineReadiness(canvas, TRIP_B);
+  await settle();
+  assert.equal(verdict.textContent, 'Needs re-cache',
+    'the probe settle keeps the stale verdict the render painted');
+  assert.notEqual(verdict.getAttribute('data-level'), 'ready',
+    'and never parks a ready level under that copy');
+  assert.equal(cta.hidden, false,
+    'the card that asks to re-cache offers the action that does it');
+  assert.equal(job.hidden, false,
+    'the job line and the badge state the same fact');
+
+  globalThis.tdMarkOfflineCacheCurrent(canvas, TRIP_B);
+  globalThis.tdRenderOfflineReadiness(canvas, TRIP_B);
+  await settle();
+  assert.equal(verdict.textContent, 'Ready offline',
+    're-caching the edited trip clears the stale verdict');
+  assert.equal(cta.hidden, true,
+    'and the one-press CTA returns to hidden once nothing is left to store');
+  assert.equal(job.hidden, true, 'the stale job warning is cleared by its code, not its copy');
+
+  delete globalThis.tdTripCacheBbox;
+  delete globalThis.window.mapLeaflet;
 });
