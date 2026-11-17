@@ -7947,6 +7947,7 @@ function atTimelineSchedule(d) {
 var AT_TIMELINE_CAT = {
   created: 'plan', plannedStart: 'plan', plannedReturn: 'plan',
   camp: 'plan', campOut: 'plan', eta: 'plan', destination: 'plan', return: 'plan',
+  bestStart: 'plan', bestCamp: 'plan', bestReturn: 'plan',
   started: 'live', pace: 'live', checkin: 'live', break: 'live',
   note: 'notes', journal: 'notes',
   hazard: 'weather', sunrise: 'sun', sunset: 'sun'
@@ -8351,6 +8352,37 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
       }
     }
   } catch (_) { /* no payload → no sun rows */ }
+  // Weather-timeline advice, from the SAME engine (user request 2026-11-17):
+  // `TripTimeAdvisor` is what WeatherTimelineWidget's "Recommended depart" and
+  // camp cells read, so the log's Best start / Best camp (or Best return) rows
+  // are the weather timeline's own numbers, never a second opinion computed
+  // here. The tip's shape picks the pair: a sub-day trip is advised a return,
+  // every longer plan a camp — the same branch those cells take.
+  try {
+    var TA = (typeof window !== 'undefined') ? window.TripTimeAdvisor : null;
+    if (TA && typeof TA.recommendedDepart === 'function' && startMs > 0
+        && isFinite(tripDays) && tripDays > 0) {
+      var adviceBase = new Date(startMs);
+      var adviceSun = (typeof TA.computeSunTimes === 'function') ? TA.computeSunTimes(adviceBase) : null;
+      var adviceDay = new Date(adviceBase.getFullYear(), adviceBase.getMonth(), adviceBase.getDate());
+      var adviceAt = function (txt) {
+        var mins = (typeof TA.parseTimeToMinutes === 'function') ? TA.parseTimeToMinutes(txt) : null;
+        if (mins == null || !isFinite(mins)) return 0;
+        return adviceDay.getTime() + Number(mins) * 60000;
+      };
+      var adviceStart = TA.recommendedDepart(d, adviceSun);
+      var adviceStartAt = (adviceStart && adviceStart.iso) ? adviceAt(adviceStart.iso) : 0;
+      if (adviceStartAt) add(adviceStartAt, 'bestStart');
+      var adviceQuick = !atIsOvernightPlan(d) && tripDays < 1;
+      var adviceEndAt = 0;
+      if (adviceQuick && typeof TA.recommendedReturn === 'function') {
+        adviceEndAt = adviceAt(TA.recommendedReturn(d, adviceBase, adviceSun));
+      } else if (typeof TA.recommendedCamp === 'function') {
+        adviceEndAt = adviceAt(TA.recommendedCamp(adviceBase, adviceSun));
+      }
+      if (adviceEndAt) add(adviceEndAt, adviceQuick ? 'bestReturn' : 'bestCamp');
+    }
+  } catch (_) { /* partial boot: no advice rows, never a crash */ }
   out.sort(function (a, b) { return a.at - b.at; });
   // A quick trip must not show planned ETA rows beyond its actual trip window.
   // A row dated at the window's OWN minute is not beyond it: the schedule
@@ -8731,8 +8763,25 @@ var AT_TIMELINE_COPY = {
   created: ['at.timeline.created', 'Trip created'],
   plannedStart: ['at.timeline.plannedStart', 'Planned start'],
   plannedReturn: ['at.timeline.plannedReturn', 'Planned return'],
+  // The weather timeline's advice, stated as log rows.
+  bestStart: ['at.timeline.bestStart', 'Best start'],
+  bestCamp: ['at.timeline.bestCamp', 'Best camp'],
+  bestReturn: ['at.timeline.bestReturn', 'Best return'],
 
   started: ['at.timeline.started', 'Trip started']
+};
+
+// ONE stroke icon per category (user request 2026-11-17), so a row's glyph and
+// the filter pill that hides it are drawn from the same mark and tinted from
+// the same `--at-cat` value in ActiveTripView.html. Hand-written paths rather
+// than UL_ICONS: these are timeline-local marks, and a category must survive a
+// partial boot where the icon registry has not published yet.
+var AT_TIMELINE_CAT_ICON = {
+  plan: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 21V4"></path><path d="M5 4h14l-3 4.5 3 4.5H5z"></path></svg>',
+  live: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12h4l2.5-6 4 12 2.5-6h5"></path></svg>',
+  weather: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 15a4 4 0 0 0-.5-8 5.5 5.5 0 0 0-10.4 1.6A3.2 3.2 0 0 0 7 15h10z"></path></svg>',
+  sun: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="M4.9 4.9l1.4 1.4"></path><path d="M17.7 17.7l1.4 1.4"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="M4.9 19.1l1.4-1.4"></path><path d="M17.7 6.3l1.4-1.4"></path></svg>',
+  notes: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 4h11l3 3v13H5z"></path><path d="M8 10h8"></path><path d="M8 14h5"></path></svg>'
 };
 
 // The log's category switches. State is per page session: it is a reading
@@ -8767,6 +8816,9 @@ function atTimelineFiltersHtml() {
     pills += '<button type="button" class="at-tl-filter-pill' + (on ? ' on' : '') + '"'
       + ' data-at-tl-filter="' + f.id + '" aria-pressed="' + (on ? 'true' : 'false') + '">'
       + '<span class="at-tl-filter-check" aria-hidden="true"></span>'
+      // The pill wears the same mark and tint as the rows it governs (user
+      // request 2026-11-17), so the switch and its category read as one.
+      + '<span class="at-tl-filter-ico" aria-hidden="true">' + (AT_TIMELINE_CAT_ICON[f.id] || '') + '</span>'
       + '<span>' + escapeHtml(_atT(f.key, f.fb)) + '</span></button>';
   }
   return '<div class="at-tl-tools">'
@@ -8922,6 +8974,33 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     var createdHtml = '';
     var html = '';
     var nowMs = Date.now();
+    // "You are here" (user request 2026-11-17): a red rule carrying the current
+    // clock stamp, placed between the rows it falls between. A plan still under
+    // review has no live cursor, so the marker appears only once the trip has
+    // started or the clock is inside its own window.
+    var nowShowMs = 0;
+    try {
+      var nowStartMs = Date.parse(draftNow.startDate);
+      var nowEndMs = atTripEndMs(draftNow);
+      if (tripHasStarted
+          || (isFinite(nowStartMs) && nowStartMs > 0 && nowEndMs > nowStartMs
+            && nowMs >= nowStartMs && nowMs <= nowEndMs)) {
+        nowShowMs = nowMs;
+      }
+    } catch (_) { nowShowMs = 0; }
+    var nowInserted = false;
+    var nowHtml = '';
+    if (nowShowMs) {
+      var nowStamp = atTimelineWhen(nowShowMs);
+      if (nowStamp) {
+        nowHtml = '<div class="at-tl-now" id="at-tl-now" role="separator" aria-label="'
+          + escapeHtml(_atT('at.timeline.nowAria', 'Now · {when}', { when: nowStamp })) + '">'
+          + '<span class="at-tl-now-time">' + escapeHtml(nowStamp) + '</span>'
+          + '<span class="at-tl-now-rule" aria-hidden="true"></span>'
+          + '<span class="at-tl-now-lbl">' + escapeHtml(_atT('at.timeline.now', 'You are here')) + '</span>'
+          + '</div>';
+      }
+    }
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
       if (!atTimelineFilterOn(row.cat)) continue;
@@ -8988,6 +9067,10 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       }
       var when = atTimelineWhen(row.at);
       if (!when) continue;
+      if (nowHtml && !nowInserted && row.kind !== 'created' && row.at > nowShowMs) {
+        html += nowHtml;
+        nowInserted = true;
+      }
       // A PLANNED START IS DYNAMIC (user request 2026-11): while it is still
       // ahead the row says how long is left; once the clock passes it and the
       // trip has not started, the row turns amber. The absolute stamp stays in
@@ -9014,15 +9097,17 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       var rowDone = (row.kind === 'created' || row.kind === 'started');
       var rowPending = !rowDone && !rowLate && row.at > nowMs;
       var rowCls = 'at-tl-row' + (rowLate ? ' is-late' : (rowDone ? ' is-done' : (rowPending ? ' is-pending' : '')));
+      var catIco = AT_TIMELINE_CAT_ICON[row.cat || 'plan'] || '';
       var rowHtml = '<div class="' + rowCls + '" data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '">' +
         '<span class="at-tl-time">' + escapeHtml(when) + '</span>' +
         '<span class="at-tl-dot" aria-hidden="true"></span>' +
-        '<span class="at-tl-text">' + escapeHtml(label)
+        '<span class="at-tl-text"><span class="at-tl-ico" aria-hidden="true">' + catIco + '</span>' + escapeHtml(label)
           + (rowDone ? ' <span class="at-tl-check" aria-hidden="true">✓</span>' : '') + '</span>' +
       '</div>';
       if (row.kind === 'created') createdHtml += rowHtml;
       else html += rowHtml;
     }
+    if (nowHtml && !nowInserted) html += nowHtml;
     // The conditions door and the pre-departure checklist follow Trip created
     // (user request 2026-11): a reader opening the tab sees what trip this log
     // belongs to, and which checks are still owed, before any later timestamp.
@@ -9038,6 +9123,21 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     var tripWindowHtml = atTimelineTripWindowHtml(draftNow);
     host.innerHTML = toolsHtml + tripWindowHtml + (bodyHtml
       || ('<p class="at-tl-empty">' + escapeHtml(_atT('at.timeline.empty', 'Nothing logged yet — this fills as you plan, confirm and start.')) + '</p>'));
+    // SCROLL TO NOW (user request 2026-11-17): a started trip otherwise opens
+    // the log at its first day of history. Center the now-rule when it is off
+    // screen and leave the reader's position alone when it already shows, so a
+    // live re-render cannot yank the log out from under them.
+    try {
+      var nowNode = (typeof host.querySelector === 'function') ? host.querySelector('#at-tl-now') : null;
+      if (nowNode && typeof host.scrollTop === 'number' && typeof nowNode.offsetTop === 'number'
+          && host.clientHeight > 0) {
+        var viewTop = host.scrollTop;
+        var viewBottom = viewTop + host.clientHeight;
+        if (nowNode.offsetTop < viewTop + 8 || nowNode.offsetTop > viewBottom - 32) {
+          host.scrollTop = Math.max(0, nowNode.offsetTop - Math.round(host.clientHeight / 2));
+        }
+      }
+    } catch (_) { /* an unmeasurable host still renders the log */ }
     // A check row can be a DOOR (the pending gear check opens its pack). The
     // rows are re-rendered wholesale, so exactly one delegated listener per
     // host — attaching per row would be lost on the next render.
