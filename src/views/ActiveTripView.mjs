@@ -9453,7 +9453,10 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     }
     // The conditions door leads the log; departure is shown directly below it,
     // then trip creation and the remaining timeline rows.
-    var bodyHtml = (structureOn ? condHtml + departureHtml + checksHtml : '')
+    // Directly under the conditions door (user request 2026-11-17), ahead of
+    // the planned-start strip: the checklist is what the conditions card asks
+    // the reader to resolve before departure.
+    var bodyHtml = (structureOn ? condHtml + checksHtml + departureHtml : '')
       + createdHtml + html;
     if (!atTimelineAnyFilterOn()) {
       bodyHtml = '<p class="at-tl-empty">'
