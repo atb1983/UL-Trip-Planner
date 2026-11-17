@@ -520,6 +520,12 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
     return;
   }
   card.hidden = false;
+  // The disclosure belongs to the CARD, so it is wired by the card's own
+  // render — not only by the designer's mount. The Active Trip mounts this
+  // same card without running that mount, which left the header with no
+  // listener at all: clicking it did nothing (user report 2026-11-17: "I
+  // cannot expand this manually"). Idempotent, so a repaint cannot stack.
+  _wireOfflineCardHead(canvasEl);
   state = state || _canvasTripState(canvasEl);
 
   // ONE press for the whole card (user request 2026-11). Wired once per pill:
@@ -1376,11 +1382,14 @@ function _paintVerdict(card, forecastRead, mapState, stale) {
   // the next return to ready condenses it again. Any other verdict keeps the
   // older default when no preference is stored — expand, so missing pieces
   // stay visible.
-  var wasReady = card._tdOffLastVerdictLevel === 'ready';
-  card._tdOffLastVerdictLevel = v.level;
-  if (v.level === 'ready' && !wasReady) {
-    globalThis.tdSetOfflineCard(card, true);
-  } else if (!_tdOfflineHasStoredPref()) {
+  // An EXPLICIT choice always wins, and this pass never writes the preference.
+  // The automatic condense used to call tdSetOfflineCard — which PERSISTS — so
+  // a user who expanded a ready card had that expansion overwritten by the
+  // next ready paint and re-collapsed on the next mount; the card could not be
+  // opened (user report 2026-11-17: "I cannot expand this manually"). The
+  // default now applies only while the user has never chosen ('true' collapsed
+  // / '' expanded is their answer, and the stored state stands).
+  if (!_tdOfflineHasStoredPref()) {
     _applyOfflineCardState(card, v.level === 'ready');
   }
   var checked = card.querySelector('[data-bind="td-off-checked"]');
@@ -1480,23 +1489,35 @@ globalThis.tdRestoreOfflineCardState = function tdRestoreOfflineCardState(canvas
  * (a new forecast, a reconnect, a reconnect from the OS). Idempotent — mount
  * runs per canvas, and a re-mount replaces the listeners it owns.
  */
+/**
+ * Attach the header disclosure, once per header element.
+ *
+ * Click AND Enter/Space, because the header is a div with role=button, not a
+ * native control. Called from the card's own RENDER as well as from the
+ * designer's wiring pass: the same card is mounted by the Active Trip, which
+ * never runs that pass, and an unwired header is a control that cannot act.
+ */
+function _wireOfflineCardHead(canvasEl) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var head = canvasEl.querySelector('#td-off-head-toggle');
+  if (!head || typeof head.getAttribute !== 'function') return;
+  if (head.getAttribute('data-wired') !== null) return;
+  head.setAttribute('data-wired', '');
+  head.addEventListener('click', function () { tdToggleOfflineCard(canvasEl); });
+  head.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      tdToggleOfflineCard(canvasEl);
+    }
+  });
+}
+
 globalThis.tdWireOfflineReadiness = function tdWireOfflineReadiness(canvasEl) {
   if (!canvasEl) return;
   // The header disclosure: wired here with the card's other controls (this is
   // the function mount calls), guarded per element so a re-wire cannot stack
-  // listeners. Click AND Enter/Space, because the header is a div with
-  // role=button, not a native control.
-  var head = canvasEl.querySelector('#td-off-head-toggle');
-  if (head && head.getAttribute('data-wired') === null) {
-    head.setAttribute('data-wired', '');
-    head.addEventListener('click', function () { tdToggleOfflineCard(canvasEl); });
-    head.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        tdToggleOfflineCard(canvasEl);
-      }
-    });
-  }
+  // listeners.
+  _wireOfflineCardHead(canvasEl);
   // A fresh mount measures for real; never inherit the previous canvas's read.
   _lastMapState = null;
   _lastBboxKey = '';
