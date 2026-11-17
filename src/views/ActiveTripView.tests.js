@@ -14484,6 +14484,16 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     && roundAdviceRows.some(function (r) { return r.kind === 'bestReturn'; }),
     'a round trip states both the camp and the return advice (got '
       + JSON.stringify(roundAdviceRows.map(function (r) { return r.kind; })) + ')');
+  // A plan still under review keeps the recommendations the weather timeline
+  // states, even when their clock has passed (user report 2026-11-17: an
+  // evening trip lost every advice row because the day's best start/return had
+  // already gone by). Only a STARTED trip drops expired advice.
+  var reviewAdviceRows = w.atBuildTripTimelineRows(DRAFT,
+    Object.assign({}, CS, { startedAt: undefined }), Date.parse('2026-11-16T20:00:00'));
+  tester.assert(reviewAdviceRows.some(function (r) { return r.kind === 'bestStart'; })
+    && reviewAdviceRows.some(function (r) { return r.kind === 'bestCamp'; }),
+    'an unstarted plan keeps the recommended start and camp after their clock (got '
+      + JSON.stringify(reviewAdviceRows.map(function (r) { return r.kind; })) + ')');
   var staleAdviceRows = w.atBuildTripTimelineRows(DRAFT, CS, Date.parse('2026-11-16T20:00:00'));
   tester.assert(!staleAdviceRows.some(function (r) { return r.kind === 'bestStart' || r.kind === 'bestCamp'; }),
     'advice whose moment has passed is no longer listed (got '
