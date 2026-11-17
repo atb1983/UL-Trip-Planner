@@ -1818,6 +1818,42 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       return (w ? _RUwp.pointTypeIcon(w) : null) || fallback;
     };
     var wps = [];
+    // Times come from the TRAIL TIMELINE's own schedule (user request: the
+    // estimated time "should come from the trail timeline feature") — the
+    // authored draft.itinerarySchedule when there is one, else the seam's
+    // derived schedule. That schedule also knows the RETURN leg of a round
+    // trip, so this band and the Trail chronology cannot disagree about which
+    // stops exist or when the day ends.
+    var _TIS = (typeof window !== 'undefined') ? window.TripItinerarySchedule : null;
+    var _sched = null;
+    var _schedDerived = false;
+    if (_TIS) {
+      try {
+        if (typeof _TIS.readTripItinerarySchedule === 'function') _sched = _TIS.readTripItinerarySchedule(state);
+      } catch (_) { _sched = null; }
+      if (!_sched || !Array.isArray(_sched.stops) || !_sched.stops.length) {
+        try {
+          _sched = (typeof _TIS.deriveItinerarySchedule === 'function') ? _TIS.deriveItinerarySchedule(state) : null;
+          _schedDerived = !!(_sched && Array.isArray(_sched.stops) && _sched.stops.length);
+        } catch (_) { _sched = null; }
+      }
+      if (!_sched || !Array.isArray(_sched.stops)) _sched = null;
+    }
+    var _schedStops = (_sched && Array.isArray(_sched.stops)) ? _sched.stops : [];
+    var _schedReturn = null;
+    for (var _ri = 0; _ri < _schedStops.length; _ri++) {
+      if (_schedStops[_ri] && String(_schedStops[_ri].kind) === 'return') { _schedReturn = _schedStops[_ri]; break; }
+    }
+    var _schedTime = function (entry, preferDeparture) {
+      if (!entry) return '';
+      var iso = preferDeparture
+        ? (entry.plannedDepartureAt || entry.plannedArrivalAt)
+        : (entry.plannedArrivalAt || entry.plannedDepartureAt);
+      if (!iso || !_TIS || typeof _TIS.formatScheduleTime !== 'function') return '';
+      var out = '';
+      try { out = _TIS.formatScheduleTime(iso) || ''; } catch (_) { out = ''; }
+      return String(out);
+    };
     // The START leads the chain. Listing stops from the first STOP onwards
     // made the trip read as origin-less, so the card disagreed with the Where
     // section it describes — the reader had picked ciudad real → stop →
@@ -1828,24 +1864,31 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       ? (tdEnvSelectedLocLabel(state, 'origin') || state.origin)
       : state.origin;
     if (_envOriginName) {
-      wps.push({ label: _envOriginName, primary: false, ico: wpIcoFor(0, '📍') });
+      wps.push({ label: _envOriginName, primary: false, ico: wpIcoFor(0, '📍'), time: _schedTime(_schedStops[0], true), kind: 'start' });
     }
     if (state.destinations && state.destinations.length) {
       for (var wi = 0; wi < state.destinations.length; wi++) {
         var wName = state.destinations[wi];
         if (!wName) continue;
-        wps.push({ label: wName, primary: false, ico: wpIcoFor(wi + 1, '⛰️') });
+        wps.push({ label: wName, primary: false, ico: wpIcoFor(wi + 1, '⛰️'), time: _schedTime(_schedStops[wi + 1], false), kind: 'stop' });
       }
     }
     if (state.destination) {
       // The end point sits at the last route waypoint index; a destination
       // typed by hand is a single-waypoint route in the same indexing.
       var lastIdx = wpRouteWps && wpRouteWps.length >= 2 ? wpRouteWps.length - 1 : 1;
-      wps.push({ label: tdEnvSelectedLocLabel(state, 'destination') || state.destination, primary: true, ico: wpIcoFor(lastIdx, '🏔️') });
+      var _endRowIdx = wps.length;
+      wps.push({ label: tdEnvSelectedLocLabel(state, 'destination') || state.destination, primary: true, ico: wpIcoFor(lastIdx, '🏔️'), time: _schedTime(_schedStops[_endRowIdx], false), kind: 'destination' });
+    }
+    // A ROUND TRIP comes home (user request): the start is stated AGAIN as the
+    // last row, with the schedule's return ETA. The synthetic `wp-return` stop
+    // is a ROLE, never a second destination — it closes the list, it does not
+    // compete with the highlighted end point.
+    if (state.roundTrip && wps.length >= 2) {
+      wps.push({ label: _envOriginName || state.origin || 'Start', primary: false, ico: '🏁', time: _schedTime(_schedReturn, false), kind: 'return' });
     }
     if (wps.length >= 2) {
       var _wpSvgOpen = '<svg class="ul-ico-svg td-env-wp-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
-      var _wpConnSvg = _wpSvgOpen + '<path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg>';
       var _wpIcoHtml = function (ico, primary) {
         var raw = String(ico == null ? '' : ico);
         if (raw.indexOf('<svg') !== -1) return '<span class="td-env-wp-ico" aria-hidden="true">' + raw + '</span>';
@@ -1860,11 +1903,23 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
         if (svg) return '<span class="td-env-wp-ico" aria-hidden="true">' + svg + '</span>';
         return '<span class="td-env-wp-ico" aria-hidden="true">' + esc(raw) + '</span>';
       };
+      // ONE ROW PER STOP, stacked (user request: "place the route destinations
+      // and waypoints in vertical"). A row carries place + its schedule time;
+      // there is no arrow glyph because travel order is the list order.
       var wpHtml = '';
       for (var wj = 0; wj < wps.length; wj++) {
-        if (wj > 0) wpHtml += '<span class="td-env-wp-conn" aria-hidden="true">' + _wpConnSvg + '</span>';
-        wpHtml += '<span class="td-env-wp' + (wps[wj].primary ? ' td-env-wp-primary' : '') + '">'
-          + _wpIcoHtml(wps[wj].ico, wps[wj].primary) + '<span class="td-env-wp-lbl">' + esc(wps[wj].label) + '</span></span>';
+        var _row = wps[wj];
+        var _rowCls = 'td-env-wp' + (_row.primary ? ' td-env-wp-primary' : '') + (_row.kind === 'return' ? ' td-env-wp-return' : '');
+        var _rowTitle = _row.kind === 'return'
+          ? ' title="' + esc(_t('designer.env.wp.return', 'Return to start')) + '"' : '';
+        var _timeHtml = '';
+        if (_row.time) {
+          var _timeTitle = _schedDerived
+            ? ' title="' + esc(_t('designer.env.wp.estTitle', 'Estimated from your plan (trail timeline)')) + '"' : '';
+          _timeHtml = '<span class="td-env-wp-time"' + _timeTitle + '>' + (_schedDerived ? '~' : '') + esc(_row.time) + '</span>';
+        }
+        wpHtml += '<span class="' + _rowCls + '"' + _rowTitle + '>'
+          + _wpIcoHtml(_row.ico, _row.primary) + '<span class="td-env-wp-lbl">' + esc(_row.label) + '</span>' + _timeHtml + '</span>';
       }
       wpList.innerHTML = wpHtml;
       wpStrip.hidden = false;

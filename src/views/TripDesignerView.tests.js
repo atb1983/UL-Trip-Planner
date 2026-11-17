@@ -9786,6 +9786,42 @@ async function runTests() {
       && stripHtml.indexOf('⛰️ Camp 2') < stripHtml.indexOf('🏔️ Yosemite'),
       'waypoint strip renders stops before the destination (got "' + stripHtml + '")');
 
+    // (a2) The strip is a VERTICAL list, a round trip closes with the START
+    //      again, and the estimated time per row comes from the trail timeline
+    //      (TripItinerarySchedule) — the user request behind this pass.
+    st.roundTrip = true;
+    sb.sandbox.window.TripItinerarySchedule = {
+      readTripItinerarySchedule: function () {
+        return { version: 1, stops: [
+          { waypointId: 'wp-0', index: 0, name: 'Mock City', kind: 'start', plannedDepartureAt: '2026-08-14T06:00:00' },
+          { waypointId: 'wp-1', index: 1, name: 'Camp 2', kind: 'stop', plannedArrivalAt: '2026-08-14T08:30:00' },
+          { waypointId: 'wp-2', index: 2, name: 'Summit', kind: 'stop', plannedArrivalAt: '2026-08-14T11:00:00' },
+          { waypointId: 'wp-3', index: 3, name: 'Yosemite', kind: 'destination', plannedArrivalAt: '2026-08-14T14:15:00' },
+          { waypointId: 'wp-return', index: 4, name: 'Mock City', kind: 'return', plannedArrivalAt: '2026-08-16T17:45:00' },
+        ], overnightCamps: [] };
+      },
+      formatScheduleTime: function (iso) {
+        const m = /T(\d{2}):(\d{2})/.exec(String(iso || ''));
+        return m ? m[1] + ':' + m[2] : '';
+      },
+    };
+    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
+    const roundHtml = (() => {
+      const h = sb.canvas._innerHTML;
+      const from = h.indexOf('id="td-env-waypoints-list"');
+      return from === -1 ? '' : h.slice(from, h.indexOf('</div>', from));
+    })();
+    t.assert(roundHtml.indexOf('td-env-wp-conn') === -1,
+      'rows stack vertically — no → connectors (got "' + roundHtml + '")');
+    t.assert(roundHtml.indexOf('06:00') !== -1 && roundHtml.indexOf('14:15') !== -1,
+      'each row carries the trail timeline\u2019s estimated time (got "' + roundHtml + '")');
+    t.assert(roundHtml.lastIndexOf('Mock City') > roundHtml.indexOf('Yosemite'),
+      'a round trip closes with the START again, after the destination (got "' + roundHtml + '")');
+    t.assert(roundHtml.indexOf('17:45') !== -1, 'the return row carries the return ETA');
+    t.assert(roundHtml.indexOf('td-env-wp-return') !== -1, 'the return row is marked as such');
+    st.roundTrip = false;
+    sb.sandbox.window.TripItinerarySchedule = undefined;
+
     // (c) Start + end, no stops → the strip states the PAIR. It used to be
     // hidden for exactly this case, which is the one that must show: the card
     // began the chain at the first STOP, so a picked start vanished (user
