@@ -14548,6 +14548,27 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(quickAdviceRows.some(function (r) { return r.kind === 'bestReturn'; })
     && !quickAdviceRows.some(function (r) { return r.kind === 'bestCamp'; }),
     'a sub-day trip pairs the start with a best RETURN, as the forecast timeline does');
+  // A DAY TRIP has no night, so it is never advised a camp (user report
+  // 2026-11-17: a 08:00–17:38 day trip advertised "Best camp" at 06:13, before
+  // it had even started, and a "Best return" at the same pre-dawn minute).
+  var dayAdviceRows = w.atBuildTripTimelineRows(Object.assign({}, DRAFT, { durationDays: 1 }), CS,
+    Date.parse('2026-11-16T07:00:00'));
+  tester.assert(!dayAdviceRows.some(function (r) { return r.kind === 'bestCamp'; }),
+    'a day trip states no camp advice (got '
+      + JSON.stringify(dayAdviceRows.map(function (r) { return r.kind; })) + ')');
+  tester.assert(dayAdviceRows.filter(function (r) { return r.kind === 'bestReturn'; }).length === 1,
+    'and is advised its return instead (got '
+      + JSON.stringify(dayAdviceRows.map(function (r) { return r.kind; })) + ')');
+  // Camp advice stamped before the planned start is another day's clock.
+  var prevEarlyTa = w.TripTimeAdvisor;
+  w.TripTimeAdvisor = Object.assign({}, prevEarlyTa, {
+    recommendedCamp: function () { return '06:13 AM'; }
+  });
+  var earlyCampRows = w.atBuildTripTimelineRows(DRAFT, CS, Date.parse('2026-11-16T07:00:00'));
+  tester.assert(!earlyCampRows.some(function (r) { return r.kind === 'bestCamp'; }),
+    'camp advice before the planned start is not listed (got '
+      + JSON.stringify(earlyCampRows.map(function (r) { return r.kind; })) + ')');
+  w.TripTimeAdvisor = prevEarlyTa;
   var roundAdviceRows = w.atBuildTripTimelineRows(Object.assign({}, DRAFT, { roundTrip: true }), CS,
     Date.parse('2026-11-16T07:00:00'));
   tester.assert(adviceRows.filter(function (r) { return /^best/.test(r.kind); })
