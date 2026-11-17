@@ -14314,6 +14314,13 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(/\.at-tl-now\s*\{[^}]*display: flex/.test(timelineCss)
     && /\.at-tl-now-rule\s*\{[^}]*var\(--critical/.test(timelineCss),
     'the now marker draws a red rule across the log');
+  // State dots are CIRCLES, not bars (user report 2026-11-17: "make sure the
+  // pill is circular and not stretch out"): every state keeps a square box and
+  // a 50% radius, centred in the dot column.
+  tester.assert(/\.at-tl-dot\s*\{[^}]*min-width: 8px;[^}]*justify-self: center/.test(timelineCss)
+    && /\.at-tl-row\.is-done \.at-tl-dot\s*\{[^}]*width: 10px;[^}]*height: 10px;[^}]*border-radius: 50%/.test(timelineCss)
+    && /\.at-tl-row\.is-pending \.at-tl-dot\s*\{[^}]*width: 10px;[^}]*height: 10px;[^}]*border-radius: 50%/.test(timelineCss),
+    'the log\u2019s state dots stay circular and cannot stretch');
 
   var DRAFT = { createdAt: '2026-11-15T09:00:00.000Z', startDate: '2026-11-16T08:00', durationDays: 2 };
   var CS = {
@@ -14622,8 +14629,15 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   var cond = w.atComposeTripConditions(DRAFT, CS);
   tester.assert(cond.parts.indexOf('Overnight') !== -1 && cond.parts.indexOf('Offline ready') !== -1,
     'the conditions summary names the overnight trigger and offline readiness');
-  tester.assert(cond.rows.length === 5 && cond.rows[2].value === 'Overnight',
-    'the dialog details duration, window, triggers, offline and checks');
+  var condRow = function (label) {
+    return cond.rows.filter(function (r) { return r.label === label; })[0];
+  };
+  tester.assert(!!condRow('Duration') && !!condRow('Activity') && !!condRow('Locations')
+    && !!condRow('Trip window') && !!condRow('Triggers') && !!condRow('Offline')
+    && !!condRow('Pre-departure checks'),
+    'the dialog details the trip itself: duration, activity, locations, window, triggers, offline and checks');
+  tester.assert(condRow('Triggers').value === 'Overnight',
+    'and the overnight trigger states the shape');
   // The door itself states only its subject (user request 2026-11-11): the
   // dialog carries duration, triggers, offline and checks, and the checks
   // cluster is repeated directly below the row, so restating them here only
@@ -14634,6 +14648,70 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     && !/Day trip|Overnight|Offline ready| of \d+ checks/.test(condDoor),
     'the conditions door is a label + chevron, not a second copy of the dialog (got '
       + condDoor + ')');
+
+  // User report 2026-11-17: an overnight plan's dialog said "Day trip" while the
+  // hero chip said "Overnight · 23h", and it never stated the activity, the meal
+  // or packed-gear counters, or the places. The dialog now reads the same
+  // vocabulary and the same stores the hero does.
+  (function () {
+    // The view reads these seams off the page `window`, which the harness
+    // exposes as BOTH the context global (`sb`) and `sb.window` depending on
+    // the call site — stub both so the test exercises the code the app runs.
+    var seamKeys = ['MealLibrary', 'tdReadCreatedDraft', 'gearPackChecklistProgress',
+      'globalIsPluginEnabled', 'tdDurationTypeInfo', 'tdFormatDuration'];
+    var prevSb = {}, prevW = {};
+    for (var sk = 0; sk < seamKeys.length; sk++) {
+      prevSb[seamKeys[sk]] = sb[seamKeys[sk]];
+      prevW[seamKeys[sk]] = w[seamKeys[sk]];
+    }
+    var setBoth = function (key, val) { sb[key] = val; w[key] = val; };
+    var restoreOn = function (target, key, prev) {
+      if (typeof prev === 'undefined') { try { delete target[key]; } catch (_) { target[key] = undefined; } }
+      else target[key] = prev;
+    };
+    try {
+      setBoth('tdDurationTypeInfo', function () { return { label: 'Overnight', statesLength: false }; });
+      setBoth('tdFormatDuration', function () { return '23h'; });
+      setBoth('MealLibrary', {
+        surfaceTripKey: function () { return 'trip-1'; },
+        getSelection: function () { return { oatmeal: 1 }; }
+      });
+      setBoth('tdReadCreatedDraft', function () { return {}; });
+      setBoth('gearPackChecklistProgress', function () { return { packed: 3, total: 7 }; });
+      setBoth('globalIsPluginEnabled', function () { return true; });
+      var overnightDraft = Object.assign({}, DRAFT, {
+        durationSource: 'overnight',
+        durationDays: 0.97,
+        activity: 'walk',
+        origin: 'Ciudad Real, ES',
+        destination: 'Ermita-convento de Nuestra Señora de la Estrella'
+      });
+      var oCond = w.atComposeTripConditions(overnightDraft, {
+        mealsConfirmedCount: 1, mealsConfirmedAt: 1,
+        packedComplete: true, packedConfirmedAt: 1
+      });
+      var oRow = function (label) {
+        return oCond.rows.filter(function (r) { return r.label === label; })[0];
+      };
+      tester.assert(!!oRow('Duration') && oRow('Duration').value === 'Overnight · 23h',
+        'an overnight plan states Overnight (with its length), not Day trip (got '
+          + (oRow('Duration') || {}).value + ')');
+      tester.assert(!!oRow('Activity') && oRow('Activity').value === 'walk',
+        'the dialog states the activity');
+      tester.assert(!!oRow('Locations')
+        && oRow('Locations').value === 'Ciudad Real, ES → Ermita-convento de Nuestra Señora de la Estrella',
+        'and where the trip goes (got ' + (oRow('Locations') || {}).value + ')');
+      tester.assert(!!oRow('Meals') && oRow('Meals').value === '1 meal · confirmed',
+        'the confirmed meal counter (got ' + (oRow('Meals') || {}).value + ')');
+      tester.assert(!!oRow('Gear packed') && oRow('Gear packed').value === '3/7 packed · confirmed',
+        'and the packed-gear counter (got ' + (oRow('Gear packed') || {}).value + ')');
+    } finally {
+      for (var rk = 0; rk < seamKeys.length; rk++) {
+        restoreOn(sb, seamKeys[rk], prevSb[seamKeys[rk]]);
+        restoreOn(w, seamKeys[rk], prevW[seamKeys[rk]]);
+      }
+    }
+  })();
 
   // Clear conditions: the review is NOT owed, so the weather row is satisfied
   // WITHOUT a stamp and leaves the denominator (user request 2026-11: "sometimes
