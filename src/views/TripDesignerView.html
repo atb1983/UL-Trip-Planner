@@ -2562,11 +2562,22 @@
   .td-env-collapsed-summary {
     display: none;
   }
+  /* The CONDENSED header keeps the card's controls where they were: title +
+     demo badge / stale chip / refresh / full view / chevron on the header's
+     own line, the one-line summary BENEATH them (user report 2026-11-17:
+     "in the condensed version … keep them as part of the header as they were
+     originally"). The summary is a full-width item, so DOM order alone put it
+     between the title and the controls and dropped the whole control group
+     onto a row of its own — the controls read as leaving the header. Order
+     pins the controls to the title row; only the summary wraps. */
   .td-canvas-env-card.collapsed .td-env-head-toggle {
     flex-wrap: wrap;
     row-gap: 2px;
   }
+  .td-canvas-env-card.collapsed .td-env-head-toggle .h { order: 1; }
+  .td-canvas-env-card.collapsed .td-env-head-right { order: 2; margin-left: auto; }
   .td-canvas-env-card.collapsed .td-env-collapsed-summary {
+    order: 3;
     display: block;
     flex: 1 0 100%;
     font-size: 9px;

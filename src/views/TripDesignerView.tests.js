@@ -1482,6 +1482,14 @@ async function runTests() {
     // markup without the class.
     t.assert(/\.td-env-compact #td-env-day-row,\s*\.td-env-compact \.td-env-loc-row-inner \{ display: none; \}/.test(htmlSrc),
       'the compact conditions card hides the day and location switchers');
+    // The CONDENSED header keeps the card's controls (demo badge, stale chip,
+    // refresh, full view, chevron) on the title's row (user report
+    // 2026-11-17). The summary is a full-width item, so DOM order alone put it
+    // between title and controls and wrapped the whole control group onto a
+    // row of its own — the controls read as having left the header.
+    t.assert(/\.td-canvas-env-card\.collapsed \.td-env-head-right \{ order: 2;[^}]*\}/.test(htmlSrc)
+      && /\.td-canvas-env-card\.collapsed \.td-env-collapsed-summary \{\s*order: 3;/.test(htmlSrc),
+      'the condensed header keeps its controls on the title row, summary beneath');
   });
 
   // Group 3c — Post-create handoff: the toast must tell the user the trip
@@ -22777,6 +22785,7 @@ async function runTests() {
       'the designer conditions card is the compact one');
     t.assert(/classList\.add\('td-env-compact'\)/.test(mjsSrc),
       'and the mount is what applies it (never the shared template)');
+
 
     // Labels alone cannot be routed: the reveal is gated on LOCATED points,
     // which is the shared card's rule (actionState), not a second copy.
