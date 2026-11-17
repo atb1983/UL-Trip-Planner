@@ -13,13 +13,13 @@ class T {
   report(){ console.log(`\n${this.passed} passed, ${this.failed} failed`); this.failures.forEach(f=>console.log('  - '+f)); return this.failed===0; }
 }
 
-function loadModule() {
+function loadModule(win) {
   const src = fs.readFileSync(path.join(ROOT, 'js/trip-itinerary-schedule.mjs'), 'utf8');
   // strip ESM exports for vm eval
   const stripped = src.replace(/^export\s+(function|const|let|var)\s+/gm, '$1 ')
                       .replace(/^export\s+default\s+api;\s*$/m, '')
                       .replace(/^export\s+\{[^}]+\};?\s*$/gm, '');
-  const sandbox = { window: {}, console, Date, Number, String, Array, Object, Math, isNaN, isFinite };
+  const sandbox = { window: win || {}, console, Date, Number, String, Array, Object, Math, isNaN, isFinite };
   vm.createContext(sandbox);
   vm.runInContext(stripped + '\nthis.__api = { readTripItinerarySchedule, scheduleStopForWaypoint, scheduleCampForWaypoint, formatScheduleTime, formatScheduleDateTime, deriveItinerarySchedule };', sandbox);
   return sandbox.__api;
@@ -112,6 +112,34 @@ function loadModule() {
         + camp.plannedDepartAt + ')');
     t.assert(camp.name === 'B' && Date.parse(camp.plannedArriveBy) < Date.parse(camp.plannedDepartAt),
       'a single overnight camps at the far point, as an interval (got ' + JSON.stringify(camp) + ')');
+  });
+
+  await t.group('deriveItinerarySchedule: the canonical window end owns the return instant', () => {
+    // The window is the one the designer states (overnight ends at the next
+    // sunrise, 08:22:40 here), not start + durationDays. The derived return
+    // must land on THAT instant, or the timeline's end-of-window filter drops
+    // the only row that says the trip comes home.
+    const canonical = new Date('2026-11-18T08:22:40');
+    const apiEnd = loadModule({ tdTripEndDate: function () { return canonical; } });
+    const draft = {
+      startDate: '2026-11-17T09:02:00',
+      durationDays: 1,
+      roundTrip: true,
+      originName: 'Ciudad Real, ES',
+      destinationName: 'Ermita',
+      route: {
+        duration: 18480,
+        waypoints: [
+          { id: 'wp-0', name: 'Ciudad Real, ES' },
+          { id: 'wp-1', name: 'Ermita' }
+        ]
+      }
+    };
+    const sched = apiEnd.deriveItinerarySchedule(draft);
+    const ret = sched.stops.filter(function (s) { return s.kind === 'return'; })[0];
+    t.assert(!!ret, 'the round trip still closes with a return stop');
+    t.assert(!!ret && Math.abs(Date.parse(ret.plannedArrivalAt) - canonical.getTime()) < 60000,
+      'and arrives at the canonical window end (got ' + (ret && ret.plannedArrivalAt) + ')');
   });
 
   await t.group('readTripItinerarySchedule: normalizes stop fields', () => {
