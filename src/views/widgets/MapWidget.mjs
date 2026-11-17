@@ -507,7 +507,10 @@ import { resolveText } from '/js/i18n-bridge.mjs';
       });
     }
     if (typeof slotEl.setAttribute === 'function') {
-      if (!slotEl.hasAttribute('tabindex')) slotEl.setAttribute('tabindex', '0');
+      var hasTabIndex = typeof slotEl.hasAttribute === 'function'
+        ? slotEl.hasAttribute('tabindex')
+        : (typeof slotEl.getAttribute === 'function' && slotEl.getAttribute('tabindex') != null);
+      if (!hasTabIndex) slotEl.setAttribute('tabindex', '0');
       slotEl.setAttribute('role', 'button');
       slotEl.setAttribute('aria-label', isActive
         ? _wtext('widget.map.openFullAriaActive', 'Open full map canvas for current trip location')
@@ -634,6 +637,25 @@ import { resolveText } from '/js/i18n-bridge.mjs';
     // home base, and a trip with no route geometry falls back to it too.
     var source = (props.activeTripSummary === true) ? _readActiveLocation() : null;
     var usingActive = !!source;
+
+    // Home-base view must react to location changes (pick map / set location)
+    // without requiring an app restart. Active-trip view tracks the trip, not home.
+    if (typeof slotEl._dashMapLocUnsub === 'function') {
+      try { slotEl._dashMapLocUnsub(); } catch (_) {}
+      slotEl._dashMapLocUnsub = null;
+    }
+    if (!usingActive && typeof window !== 'undefined' && window.globalAppEventBus
+        && typeof window.globalAppEventBus.on === 'function') {
+      slotEl._dashMapLocUnsub = window.globalAppEventBus.on('location:changed', function () {
+        try {
+          if (!slotEl || !slotEl.parentNode) return;
+          // If this instance became an active-trip view, don't clobber it with home.
+          if (slotEl._dashMapPlace && slotEl._dashMapPlace.active === true) return;
+          refreshMapWidget(slotEl, props);
+        } catch (_) {}
+      });
+    }
+
     var home = usingActive ? null : _readHomeCoords();
     var coords = usingActive
       ? { lat: source.lat, lon: source.lon }
@@ -727,6 +749,10 @@ import { resolveText } from '/js/i18n-bridge.mjs';
   function unmountMapWidget(slotEl) {
     if (!slotEl) return;
     _stopGpsWatch(slotEl);
+    if (typeof slotEl._dashMapLocUnsub === 'function') {
+      try { slotEl._dashMapLocUnsub(); } catch (_) {}
+      slotEl._dashMapLocUnsub = null;
+    }
     // The slot is going away: the next mount must rebuild the markup.
     slotEl._dashMapVariant = null;
     try {
