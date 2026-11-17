@@ -8420,10 +8420,10 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
       }
     }
   } catch (_) { /* no payload → no sun rows */ }
-  // DUSK is the last light of the trip's first day, and an evening plan lives
-  // after it (user report 2026-11-17: a 19:19 walk listed no sun context at
-  // all). It is stated whenever the trip is still out at civil dusk — unlike a
-  // sunrise before the trip, dusk is the light this trip will NOT have.
+  // DUSK is the last light of the trip's first day: stated only when the trip
+  // is actually out at civil dusk, i.e. inside its own window (user report
+  // 2026-11-17: a 20:06 evening plan listed Dusk 18:47 above its own start,
+  // beside the morning's advice — light the trip never sees is not its log).
   try {
     var TAd = (typeof window !== 'undefined') ? window.TripTimeAdvisor : null;
     if (TAd && typeof TAd.civilTwilightWindow === 'function' && startMs > 0 && tripEndMs > 0) {
@@ -8433,7 +8433,7 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
       if (isFinite(duskMin)) {
         var duskDayStart = new Date(duskDay.getFullYear(), duskDay.getMonth(), duskDay.getDate()).getTime();
         var duskAt = duskDayStart + duskMin * 60000;
-        if (tripEndMs > duskAt) add(duskAt, 'dusk');
+        if (duskAt >= startMs && tripEndMs > duskAt) add(duskAt, 'dusk');
       }
     }
   } catch (_) { /* no advisor → no dusk row, never a guess */ }
@@ -8460,8 +8460,14 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
         }
         var m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec(String(txt || '').trim());
         if (!m) return null;
-        var h = Number(m[1]) % 12;
-        if (/PM/i.test(m[3] || '')) h += 12;
+        var h = Number(m[1]);
+        // 12-hour conversion applies only when the string SAYS am/pm: the
+        // advisor's iso is 24-hour ("19:30"), and `% 12` turned it into 07:30
+        // so every in-window recommendation was filtered as pre-start advice.
+        if (m[3]) {
+          h = h % 12;
+          if (/PM/i.test(m[3])) h += 12;
+        }
         return h * 60 + Number(m[2]);
       };
       var adviceAt = function (txt) {
@@ -8516,14 +8522,16 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
         && adviceStarted && r.at < adviceNow) return false;
     return true;
   });
-  // A CAMP before the trip starts is never this trip's clock (user report
-  // 2026-11-17: a day trip listed Best camp at 06:13 above its own 08:00 start
-  // and 08:34 best start). Best start keeps its freedom to advise an earlier
-  // departure, and a return may legitimately have passed before an evening
-  // start — the log states it as the day's advice rather than inventing one.
+  // NO ADVICE BEFORE THE TRIP'S OWN START (user request 2026-11-17): those
+  // rows are the day's recommendation for someone leaving at dawn, and above a
+  // 20:06 plan they read as a contradiction — Best start 08:33, Best return
+  // 08:38, Dusk 18:47, all before the trip begins. The log states advice only
+  // for a trip that has begun; with no start clock there is nothing to hold it
+  // against, so none is dropped.
   if (startMs > 0) {
     out = out.filter(function (r) {
-      return !(r.kind === 'bestCamp' && r.at < startMs);
+      if (r.kind !== 'bestStart' && r.kind !== 'bestCamp' && r.kind !== 'bestReturn') return true;
+      return r.at >= startMs;
     });
   }
   // A sun event that predates the trip's own creation is not this trip's log
