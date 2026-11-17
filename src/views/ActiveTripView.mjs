@@ -8599,7 +8599,6 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
       }
     }
   }
-  out.sort(function (a, b) { return a.at - b.at; });
   // A quick trip must not show planned ETA rows beyond its actual trip window.
   // A row dated at the window's OWN minute is not beyond it: the schedule
   // serialises end stops to whole minutes, while the window keeps seconds, so
@@ -8628,6 +8627,14 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
     });
     if (!hasHomeRow) add(tripEndMs, 'eta', { name: originName });
   }
+  // ONE ordering pass, at the END (user request 2026-11-17: after the departure
+  // row the rest must read by date and time). Rows are added by several owners
+  // — schedule, advice, sun, camps, the far-point fallback — and the homecoming
+  // above is added AFTER the old sort, so it could print below a later row
+  // (e.g. an advice clock past the window end) and the day read out of order.
+  // Stable sort keeps same-minute rows in the order their owners stated them
+  // (Planned start before the sunrise it names).
+  out.sort(function (a, b) { return a.at - b.at; });
   return out;
 }
 

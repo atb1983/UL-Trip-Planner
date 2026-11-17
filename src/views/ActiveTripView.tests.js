@@ -14602,6 +14602,43 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(lateRows.some(function (r) { return r.kind === 'destination'; }),
     'and the trip still names where it goes');
   w.TripTimeAdvisor = prevEarly;
+  // EVERY ROW AFTER THE DEPARTURE READS BY DATE AND TIME (user request
+  // 2026-11-17). The homecoming fallback is added after the boundary filter, so
+  // it used to be appended below rows with a later clock (an advice time past
+  // the window end sat above the return). The sort now runs once, at the exit.
+  var prevOrderTa = w.TripTimeAdvisor;
+  var prevOrderSched = w.TripItinerarySchedule;
+  w.TripTimeAdvisor = {
+    computeSunTimes: function () { return { sunrise: 8 * 60, sunset: 20 * 60 }; },
+    recommendedDepart: function () { return { iso: '10:15', time: '10:15 AM' }; },
+    recommendedReturn: function () { return '11:00 PM'; }
+  };
+  w.TripItinerarySchedule = {
+    readTripItinerarySchedule: function () { return { stops: [
+      { kind: 'start', name: 'Ciudad Real, ES', plannedDepartureAt: '2026-11-18T10:00:00' },
+      { kind: 'return', name: 'Ciudad Real, ES', plannedArrivalAt: '2026-11-18T23:00:00' }
+    ] }; },
+    deriveItinerarySchedule: function () { return null; }
+  };
+  var ORDER_DRAFT = Object.assign({}, DRAFT, {
+    startDate: '2026-11-18T10:00:00',
+    durationDays: 1 / 24,
+    roundTrip: true,
+    destinationName: 'Pozuelo de Calatrava, ES'
+  });
+  var orderRows = w.atBuildTripTimelineRows(ORDER_DRAFT,
+    { startedAt: undefined }, Date.parse('2026-11-18T09:00:00'));
+  var orderOk = true;
+  for (var oi = 1; oi < orderRows.length; oi++) {
+    if (orderRows[oi].at < orderRows[oi - 1].at) { orderOk = false; break; }
+  }
+  tester.assert(orderOk, 'every row reads in date/time order after the departure (got '
+    + JSON.stringify(orderRows.map(function (r) { return r.kind + '@' + new Date(r.at).toISOString(); })) + ')');
+  tester.assert(orderRows.some(function (r) { return r.kind === 'eta'; })
+    && orderRows[orderRows.length - 1].kind !== 'eta',
+    'with the homecoming placed by its clock, not appended last');
+  w.TripTimeAdvisor = prevOrderTa;
+  w.TripItinerarySchedule = prevOrderSched;
 
   var host = { innerHTML: '' };
   var panel = { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? host : null; } };
