@@ -863,7 +863,7 @@
         var _sMs = 0, _eMs = 0;
         if (_td && _td.startDate) { var _sd2 = new Date(_td.startDate); if (!isNaN(_sd2.getTime())) _sMs = _sd2.getTime(); }
         if (_td && (_td.endDate || _td.end)) { var _ed2 = new Date(_td.endDate || _td.end); if (!isNaN(_ed2.getTime())) _eMs = _ed2.getTime(); }
-        var _sLabel = '', _eLabel = '';
+        var _sLabel = '', _eLabel = '', _eStopMs = 0;
         var _fmtT = function(ms){ try { return new Date(ms).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}); } catch(_){ return ''; } };
         var _fmtSched = function(v){ var _sv=(v==null)?'':String(v).trim(); if(!_sv) return ''; var _d=new Date(_sv); if(!isNaN(_d.getTime())){ try { return _d.toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}); } catch(_){} } var _m=/^(\d{1,2}):(\d{2})/.exec(_sv); return _m?((_m[1].length===1?'0':'')+_m[1]+':'+_m[2]):''; };
         try {
@@ -872,7 +872,10 @@
           for (var _si = 0; _si < _stops.length; _si++) {
             var _ss = _stops[_si]; if (!_ss) continue;
             if (!_sLabel && _ss.plannedDepartureAt && (_ss.kind === 'start' || _ss.index === 0 || String(_ss.waypointId||'') === 'wp-0')) _sLabel = _fmtSched(_ss.plannedDepartureAt);
-            if (!_eLabel && (_ss.kind === 'return' || _ss.kind === 'destination') && (_ss.plannedArrivalAt || _ss.plannedDepartureAt)) _eLabel = _fmtSched(_ss.plannedArrivalAt || _ss.plannedDepartureAt);
+            if (!_eLabel && (_ss.kind === 'return' || _ss.kind === 'destination') && (_ss.plannedArrivalAt || _ss.plannedDepartureAt)) {
+              _eLabel = _fmtSched(_ss.plannedArrivalAt || _ss.plannedDepartureAt);
+              _eStopMs = Date.parse(_ss.plannedArrivalAt || _ss.plannedDepartureAt) || 0;
+            }
           }
           if (!_sLabel) { for (var _sj = 0; _sj < _stops.length; _sj++) { var _ss2 = _stops[_sj]; if (_ss2 && _ss2.plannedDepartureAt) { _sLabel = _fmtSched(_ss2.plannedDepartureAt); break; } } }
           // The reverse fallback must not hand back the START stop: an
@@ -881,6 +884,29 @@
           // is the same instant as departure is the same event, not a plan.
           if (!_eLabel) { for (var _sk = _stops.length - 1; _sk >= 0; _sk--) { var _ss3 = _stops[_sk]; if (!_ss3 || _ss3.kind === 'start' || _ss3.index === 0) continue; if (_ss3.plannedArrivalAt || _ss3.plannedDepartureAt) { _eLabel = _fmtSched(_ss3.plannedArrivalAt || _ss3.plannedDepartureAt); break; } } }
         } catch (_) {}
+        // A schedule written before the canonical end existed carries
+        // `start + durationDays * 24h` as its return, which put a day trip's
+        // planned return on the NEXT morning (user report 2026-11-17: start
+        // Nov 17 08:30, "Return: 18 Nov, 08:30" beside the designer's 17:38).
+        // When the schedule's return IS that legacy arithmetic, state the
+        // draft's own planned end (the designer's tdTripEndDate) instead; a
+        // stop that names any other time is a real plan and is left alone.
+        try {
+          var _durDays2 = _td ? Number(_td.durationDays) : 0;
+          var _legacyEndMs = (_sMs && isFinite(_durDays2) && _durDays2 > 0)
+            ? _sMs + _durDays2 * 86400000 : 0;
+          var _canonEndMs = 0;
+          if (typeof window !== 'undefined' && typeof window.tdTripEndDate === 'function') {
+            var _ce = window.tdTripEndDate(_td);
+            // Duck-typed for the same reason as ActiveTripView's atTripEndMs:
+            // a Date from another realm fails `instanceof Date`.
+            if (_ce && typeof _ce.getTime === 'function' && !isNaN(_ce.getTime())) _canonEndMs = _ce.getTime();
+          }
+          if (_canonEndMs && _eStopMs && _legacyEndMs
+              && Math.abs(_eStopMs - _legacyEndMs) < 60000) {
+            _eLabel = _fmtT(_canonEndMs);
+          }
+        } catch (_) { /* a legacy read never blocks the card */ }
         if (!_sLabel && _sMs) _sLabel = _fmtT(_sMs);
         if (!_eLabel && _eMs) _eLabel = _fmtT(_eMs);
         // A "return" that reads exactly like the start is not a separate plan.

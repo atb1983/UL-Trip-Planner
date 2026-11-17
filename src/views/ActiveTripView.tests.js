@@ -18043,6 +18043,51 @@ tester.group('Group 41-D — active trip past planned end surfaces overdue banne
   var endD = sb.window.atTripWindowEndInfo();
   tester.assert(endD && endD.endingSoon === false && endD.overdue === null && endD.minsLeft > 30,
     'atTripWindowEndInfo is neutral with plenty of window left');
+
+  // ── ONE planned end: the designer's tdTripEndDate (user report 2026-11-17) ──
+  // A day trip starting Nov 17 08:30 printed "planned return: 18 Nov, 08:30" —
+  // its window, the conditions dialog and the Trip Route widget's timing line
+  // each did their own `start + durationDays * 24h`, while the designer's range
+  // correctly ended the same day at 17:38. Every Active Trip surface now reads
+  // the canonical seam; the duration arithmetic is only the no-seam fallback.
+  (function () {
+    var planned = makeActiveDraft(-3600000, 1);
+    setActiveState(planned);
+    var sd = new Date(planned.startDate);
+    var canonicalEnd = new Date(sd.getFullYear(), sd.getMonth(), sd.getDate(), 17, 38, 0, 0);
+    var stubEnd = function () { return canonicalEnd; };
+    // The seam is read as a BARE `globalThis` name inside the VM, so the stub
+    // belongs on the sandbox CONTEXT (`sb`), not only on `window`.
+    var prevGlobalEnd = sb.tdTripEndDate;
+    var prevWindowEnd = sb.window.tdTripEndDate;
+    try {
+      sb.tdTripEndDate = stubEnd;
+      sb.window.tdTripEndDate = stubEnd;
+      var cond = sb.window.atComposeTripConditions(planned, {});
+      var windowRow = cond.rows.filter(function (r) {
+        return r.label === 'Trip window';
+      })[0];
+      tester.assert(!!windowRow && windowRow.value.indexOf('17:38') !== -1,
+        'the conditions dialog states the canonical end (got ' + (windowRow && windowRow.value) + ')');
+      var bandHost = { innerHTML: '' };
+      sb.window.atRenderBriefingTimeline({
+        querySelector: function (sel) { return sel === '#at-briefing-timeline' ? bandHost : null; }
+      }, planned, {});
+      tester.assert(bandHost.innerHTML.indexOf('at-tl-trip-range') !== -1,
+        'the env band rendered its trip range');
+      tester.assert(bandHost.innerHTML.indexOf('17:38') !== -1,
+        'the env band states the same canonical end (got '
+          + bandHost.innerHTML.slice(bandHost.innerHTML.indexOf('at-tl-trip-range'), bandHost.innerHTML.indexOf('at-tl-trip-range') + 400) + ')');
+      var endInfo = sb.window.atTripWindowEndInfo();
+      tester.assert(endInfo && endInfo.plannedEndMs === canonicalEnd.getTime(),
+        'the ending-soon/overdue math uses the same planned end');
+    } finally {
+      if (typeof prevGlobalEnd === 'undefined') delete sb.tdTripEndDate;
+      else sb.tdTripEndDate = prevGlobalEnd;
+      if (typeof prevWindowEnd === 'undefined') delete sb.window.tdTripEndDate;
+      else sb.window.tdTripEndDate = prevWindowEnd;
+    }
+  })();
   const futWarn = {
     style: {}, setAttribute: function () {}, removeAttribute: function () {},
   };

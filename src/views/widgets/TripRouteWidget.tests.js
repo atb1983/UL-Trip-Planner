@@ -762,6 +762,46 @@ const tester = new SimpleTester();
       'and no fabricated 0 km / -- tile stands in its place');
   });
 
+  // User report 2026-11-17: a day trip's timing line read "Return: 18 Nov,
+  // 08:30" — the stored schedule had been written with start + durationDays *
+  // 24 h as the return. When the schedule's return IS that legacy arithmetic,
+  // the card states the draft's canonical planned end (tdTripEndDate) instead
+  // of repeating a value the designer's own range contradicts.
+  await tester.group('16d. Planned return follows the canonical trip end', (t) => {
+    const store = {};
+    const ls = {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+      removeItem: (k) => { delete store[k]; }
+    };
+    const startIso = '2026-11-17T08:30';
+    store['td_shell_designer_draft'] = JSON.stringify({
+      startDate: startIso,
+      durationDays: 1,
+      itinerarySchedule: {
+        // The user's case: a one-way day trip whose DESTINATION arrival was
+        // written as start + 24 h — the card prints it as the planned return.
+        stops: [
+          { kind: 'start', plannedDepartureAt: startIso },
+          { kind: 'destination', plannedArrivalAt: '2026-11-18T08:30' }
+        ]
+      }
+    });
+    const s = runSandbox({ localStorage: ls });
+    const canonicalMs = new Date(2026, 10, 17, 17, 38, 0, 0).getTime();
+    s.sandbox.window.tdTripEndDate = function () { return new Date(canonicalMs); };
+    const slot = createMockElement('div');
+    s.sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
+    const fmt = (ms) => new Date(ms).toLocaleString([], {
+      month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
+    t.assert(slot.innerHTML.indexOf('tr-timing') !== -1, 'the timing line renders');
+    t.assert(slot.innerHTML.indexOf(fmt(canonicalMs)) !== -1,
+      'the return states the canonical end (want ' + fmt(canonicalMs) + ')');
+    t.assert(slot.innerHTML.indexOf(fmt(Date.parse('2026-11-18T08:30'))) === -1,
+      'and not the legacy start + 24 h value');
+  });
+
   // User report: the widget "loads the route but does not display the
   // calculated route". The preview drew the polyline from the waypoint list
   // alone, so a calculated route collapsed back into straight hops between
