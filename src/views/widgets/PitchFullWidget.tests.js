@@ -232,7 +232,11 @@ async function runTests() {
     t.assert(body.indexOf('data-pg-rotate') !== -1, 'rotation slider emitted');
     t.assert(body.indexOf('data-pg-align') !== -1, 'auto-align button emitted');
     t.assert(body.indexOf('data-pg-shelter="normal"') !== -1, 'shelter quick-selector emitted');
-    t.assert(body.indexOf('data-pg-collapse') !== -1, 'tactical advice + staking collapsibles emitted');
+    // The staking kit lives in the shelter card now (no second accordion), and
+    // a settled night renders no advice section at all — so the kit line is
+    // what every live render must carry.
+    t.assert(body.indexOf('pg-drawer-kit') !== -1 && body.indexOf('data-pg-staking') !== -1,
+      'the shelter kit line is emitted beside the shelter picker');
     t.assert(body.indexOf('data-wt-day="1"') !== -1, 'day scrubber tabs emitted');
   });
 
@@ -627,12 +631,12 @@ async function runTests() {
 
   await tester.group('Spanish locale reaches the drawer markup', (t) => {
     const esDict = {
-      'widget.pitch.manual': 'Rumbo manual:',
+      'widget.pitch.full.heading': 'Rumbo',
       'widget.pitch.full.title': 'Inspector de guía de campamento',
       'widget.pitch.full.gustsTemp': 'Ráfagas {g} km/h · 🌡️ {t}°C',
       'widget.pitch.full.shelter.tarp': 'Lona',
       'widget.pitch.full.canvasAria': 'Plano del campamento: simulador de orientación de tienda',
-      'widget.pitch.stakingSpec': 'Especificaciones de estacas',
+      'widget.pitch.full.activeShelter': 'Refugio',
     };
     const sb = buildSandbox({
       atReadTripDraft: function() { return { origin: 'Yosemite', durationDays: 2 }; },
@@ -645,10 +649,10 @@ async function runTests() {
     sb.sandbox.window.mountPitchFull(slot);
     const body = slot._textByFingerprint['#at-insp-pitch-body'] || '';
     t.assert(body.indexOf('Inspector de guía de campamento') !== -1, 'status title localized');
-    t.assert(body.indexOf('Rumbo manual') !== -1 || body.indexOf('Rumbo manual:') !== -1, 'manual heading label localized');
+    t.assert(body.indexOf('Rumbo') !== -1, 'heading label localized');
     t.assert(body.indexOf('Ráfagas 12 km/h') !== -1, 'wind-bar gust line localized');
     t.assert(body.indexOf('Lona') !== -1, 'shelter quick-selector option localized');
-    t.assert(body.indexOf('Especificaciones de estacas') !== -1, 'staking accordion head localized');
+    t.assert(body.indexOf('Refugio') !== -1, 'shelter label localized');
     t.assert(body.indexOf('simulador de orientación de tienda') !== -1, 'blueprint aria-label localized');
   });
 
@@ -673,9 +677,14 @@ async function runTests() {
     slotCalm.innerHTML = sbCalm.sandbox.window.PitchFullTemplate;
     sbCalm.sandbox.window.mountPitchFull(slotCalm);
     const calmBody = slotCalm._textByFingerprint['#at-insp-pitch-body'] || '';
-    t.assert(calmBody.indexOf('pg-advice-item') !== -1, 'calm night renders advice items (not an empty body)');
-    t.assert(calmBody.indexOf('Calm night') !== -1, 'calm fallback uses the modal\u2019s calm copy');
-    t.assert(calmBody.indexOf('Settled conditions') !== -1, 'calm description present (EN fallback)');
+    // Calm-only advice is not content in a compact drawer: it restates the
+    // score badge, so the whole section is omitted instead of offering a tap
+    // to read "settled conditions".
+    t.assert(calmBody.indexOf('pg-advice-item') === -1, 'calm night renders no advice section');
+    t.assert(calmBody.indexOf('Calm night') === -1 && calmBody.indexOf('Settled conditions') === -1,
+      'the calm reassurance is not shipped (it only repeated the score badge)');
+    t.assert(calmBody.indexOf('data-pg-collapse') === -1,
+      'and no empty accordion is left behind');
 
     // (b) High-wind day → the modal's windHigh advice (severity first).
     const windy = {
@@ -719,14 +728,14 @@ async function runTests() {
   await tester.group('Spanish locale: derived advice + align label reach the drawer', (t) => {
     const esDict = {
       'widget.pitch.autoAlign': 'Alinear con el viento',
-      'widget.pitch.adv.calm.title': 'Noche tranquila',
-      'widget.pitch.adv.calm.desc': 'Condiciones estables: un montaje estándar con toda la altura es suficiente.',
+      'widget.pitch.adv.windHigh.title': 'Viento fuerte',
+      'widget.pitch.adv.windHigh.desc': 'Usa el montaje de tormenta: poca altura contra el viento.',
     };
     const sb = buildSandbox({
       atReadTripDraft: function() { return { origin: 'Yosemite', startDate: '2026-08-20T08:00', durationDays: 2 }; },
       weatherService: { getWeatherData: function() {
-        return { current: { wind: 8, windDeg: 90, gust: 10, temp: 20, rain: 5 },
-                 days: [{ current: { wind: 8, windDeg: 90, gust: 10, temp: 20, rain: 5 } }] };
+        return { current: { wind: 30, windDeg: 90, gust: 48, temp: 2, rain: 0 },
+                 days: [{ current: { wind: 30, windDeg: 90, gust: 48, temp: 2, rain: 0 } }] };
       } }
     });
     sb.sandbox.window.globalT = function (k) { return esDict[k]; };
@@ -736,9 +745,9 @@ async function runTests() {
     sb.sandbox.window.mountPitchFull(slot);
     const body = slot._textByFingerprint['#at-insp-pitch-body'] || '';
     t.assert(body.indexOf('Alinear con el viento') !== -1, 'Auto-Align label localized in the orient strip');
-    t.assert(body.indexOf('Noche tranquila') !== -1, 'derived calm advice localized (Noche tranquila)');
-    t.assert(body.indexOf('Condiciones estables') !== -1, 'derived calm description localized');
-    t.assert(body.indexOf('Calm night') === -1, 'English calm copy does not leak when ES dict wired');
+    t.assert(body.indexOf('Viento fuerte') !== -1, 'derived wind advice localized (Viento fuerte)');
+    t.assert(body.indexOf('Usa el montaje de tormenta') !== -1, 'derived wind description localized');
+    t.assert(body.indexOf('High wind') === -1, 'English wind copy does not leak when ES dict wired');
   });
 
   await tester.group('drawer honors each day\u2019s own moon and drops fabricated canvas labels', (t) => {
@@ -810,7 +819,7 @@ async function runTests() {
       'cool 20:00 camp slot (18°) scores in the strong band (got ' + JSON.stringify(scores) + ')');
   });
 
-  await tester.group('shelter quick-selector: persisted state + staking accordion auto-opens', (t) => {
+  await tester.group('shelter quick-selector: persisted state + always-visible staking kit', (t) => {
     // User report: "the shelter grid doesn't seem to work". The click now
     // (a) persists the selection so re-renders (day scrubber, rotation)
     // keep it instead of resetting to Normal, and (b) auto-opens the
@@ -822,10 +831,10 @@ async function runTests() {
       'shelter picker keys the active class on _activeShelter (persisted)');
     t.assert(/_activeShelter = btn\.getAttribute\('data-pg-shelter'\)/.test(mjsSrc),
       'click handler writes _activeShelter from the clicked button');
-    t.assert(/accordion\.classList\.add\('open'\);/.test(mjsSrc),
-      'click auto-opens the staking accordion so the change is visible');
-    t.assert(/head\.setAttribute\('aria-expanded', 'true'\);/.test(mjsSrc),
-      'auto-open keeps aria-expanded in sync');
+    t.assert(mjsSrc.indexOf('data-pg-staking') !== -1 && mjsSrc.indexOf('pg-drawer-kit') !== -1,
+      'the kit line is rendered inside the shelter card');
+    t.assert(!/accordion\.classList\.add\('open'\);/.test(mjsSrc),
+      'no auto-open hack is needed — the kit is always visible');
   });
 
   await tester.group('rotation slider updates the canvas via SVG-native attributes', (t) => {
@@ -893,7 +902,9 @@ async function runTests() {
       const slot = buildMockSlot();
       sb.sandbox.window.mountPitchFull(slot);
       const body = slot.innerHTML || '';
-      const m = /<div class="pg-drawer-status-sub">([^<]*)/.exec(body);
+      // The place is the TITLE; the sub-line carries only extras (elevation /
+      // exposure) and is omitted when there are none.
+      const m = /<div class="pg-drawer-status-title">[\s\S]*?<span>([^<]*)<\/span>/.exec(body);
       return m ? m[1] : '(no header)';
     };
 
@@ -920,8 +931,11 @@ async function runTests() {
     const bareSlot = buildMockSlot();
     bare.sandbox.window.mountPitchFull(bareSlot);
     const bareBody = bareSlot.innerHTML || '';
-    t.assert(/<div class="pg-drawer-status-sub">Sierra/.test(bareBody),
-      'and without the seam the name still wins (got: ' + (/pg-drawer-status-sub">([^<]*)/.exec(bareBody) || [])[1] + ')');
+    const bareTitle = /<div class="pg-drawer-status-title">[\s\S]*?<span>([^<]*)<\/span>/.exec(bareBody);
+    t.assert(bareTitle && bareTitle[1].indexOf('Sierra') === 0,
+      'and without the seam the name still wins (got: ' + (bareTitle ? bareTitle[1] : '(none)') + ')');
+    t.assert(bareBody.indexOf('pg-drawer-status-sub') === -1,
+      'the place is not repeated under itself (the sub-line is omitted when it has no extras)');
   });
 
   await tester.group('unmount clears the slot', (t) => {

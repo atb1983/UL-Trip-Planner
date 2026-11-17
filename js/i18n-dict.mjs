@@ -3542,7 +3542,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.pitch.tip.clear.desc': 'Excellent stargazing — pitch with unobstructed sky view.',
     // ── Full drawer ────────────────────────────────────────────────
     'widget.pitch.full.title': 'Pitch Guide Inspector',
-    'widget.pitch.full.activeShelter': 'Active Shelter Model',
+    'widget.pitch.full.activeShelter': 'Shelter',
+    'widget.pitch.full.heading': 'Heading',
     'widget.pitch.full.canvasAria': 'Campsite blueprint — tent orientation simulator',
     'widget.pitch.full.gustsTemp': 'Gusts {g} km/h · 🌡️ {t}°C',
     'widget.pitch.full.shelter.bivy': 'Bivy',
@@ -3562,7 +3563,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.pitch.full.adv.mod.desc': 'Face the shelter opening downwind and use the available guylines.',
     'widget.pitch.full.adv.rain.title': 'Rain protection',
     'widget.pitch.full.adv.rain.desc': 'Avoid low ground and keep the rainfly deployed and sealed.',
-    'widget.pitch.full.creek': '💧 Creek',
+    'widget.pitch.full.creek': 'Creek',
     // ── Panel: canvas captions + decorative annotations ───────────
     'widget.pitch.canvasAria': 'Campsite blueprint: {surface} scenario. {wind}Tent heading {deg} degrees.',
     'widget.pitch.canvasAriaWind': 'Wind {dir} {speed}, gusts {gust}. ',
@@ -14674,7 +14675,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.pitch.tip.clear.desc': 'Excelente para observar estrellas: monta con el cielo a la vista.',
     // ── Panel completo ─────────────────────────────────────────────
     'widget.pitch.full.title': 'Inspector de guía de campamento',
-    'widget.pitch.full.activeShelter': 'Modelo de tienda activo',
+    'widget.pitch.full.activeShelter': 'Refugio',
+    'widget.pitch.full.heading': 'Rumbo',
     'widget.pitch.full.canvasAria': 'Plano del campamento: simulador de orientación de tienda',
     'widget.pitch.full.gustsTemp': 'Ráfagas {g} km/h · 🌡️ {t}°C',
     'widget.pitch.full.shelter.bivy': 'Bivy',
@@ -14697,7 +14699,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.pitch.full.adv.mod.desc': 'Orienta la abertura de la tienda a sotavento y usa los vientos disponibles.',
     'widget.pitch.full.adv.rain.title': 'Protección contra la lluvia',
     'widget.pitch.full.adv.rain.desc': 'Evita el terreno bajo y mantén el doble techo extendido y sellado.',
-    'widget.pitch.full.creek': '💧 Arroyo',
+    'widget.pitch.full.creek': 'Arroyo',
     // ── Panel: anotaciones y subtítulos del lienzo ─────────────────
     'widget.pitch.canvasAria': 'Plano del campamento: escenario {surface}. {wind}Rumbo de la tienda: {deg} grados.',
     'widget.pitch.canvasAriaWind': 'Viento {dir} {speed}, ráfagas {gust}. ',

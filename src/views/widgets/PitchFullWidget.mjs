@@ -615,16 +615,20 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
   function _renderDrawerStatus(d, score) {
     var badgeIcon = score >= 80 ? _pgIco('svgSparkle', 'svgCheck') : _pgIco('svgAlert', 'svgAlert');
     var badgeColor = score >= 80 ? 'var(--success,#34d399)' : (score >= 60 ? 'var(--warning,#f59e0b)' : 'var(--critical,#f87171)');
+    // The title already names the place, so the sub-line carries only facts
+    // the title does not (elevation / exposure) and is omitted entirely when
+    // there are none. It used to repeat the location under itself, which is
+    // what the drawer showed on every ordinary trip.
     var subParts = [];
     if (d.elev) subParts.push(_esc(_t('widget.pitch.full.elev', 'Elev {e}', { e: d.elev })));
     if (d.exposure) subParts.push(_esc(d.exposure));
-    var sub = _esc(d.locName) + (subParts.length ? ' · ' + subParts.join(' · ') : '');
+    var sub = subParts.join(' · ');
     var statusTitleText = _t('widget.pitch.full.title', 'Pitch Guide');
     return '' +
       '<div class="pg-drawer-status">' +
         '<div class="pg-drawer-status-txt">' +
           '<div class="pg-drawer-status-title">' + _pgIcoSpan(_pgIco('svgPin', 'svgCamp'), 'pg-title-ico', 'margin-right:6px;font-size:14px;', 'var(--accent,#06b6d4)') + '<span>' + _esc(d.locName || statusTitleText) + '</span><span style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;">' + _esc(statusTitleText) + '</span></div>' +
-          '<div class="pg-drawer-status-sub">' + sub + '</div>' +
+          (sub ? '<div class="pg-drawer-status-sub">' + sub + '</div>' : '') +
         '</div>' +
         '<span class="pg-drawer-badge ' + _drawerBadgeClass(score) + '">' + _pgIcoSpan(badgeIcon, 'pg-badge-ico', 'margin-right:4px;font-size:12px;', badgeColor) + score + '/100</span>' +
       '</div>';
@@ -739,19 +743,16 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
           '<g transform="translate(180, 65)">' +
             '<ellipse cx="10" cy="20" rx="35" ry="14" fill="rgba(0,0,0,0.5)"/>' +
             '<path d="M -15 5 Q 15 25 50 12 Q 65 -5 45 -22 Q 10 -25 -15 -8 Z" fill="#475569" stroke="#94a3b8" stroke-width="1.5"/>' +
-            '<text x="18" y="-3" fill="#ffffff" font-size="8" font-weight="800" text-anchor="middle">' + _esc(_t('widget.pitch.full.windbreak', 'Windbreak')) + '</text>' +
           '</g>' +
 
           // Tree cluster
           '<g transform="translate(70, 80)">' +
             '<circle cx="0" cy="0" r="16" fill="rgba(6, 78, 59, 0.85)" stroke="#10b981" stroke-width="1.5"/>' +
             '<circle cx="16" cy="12" r="12" fill="rgba(6, 78, 59, 0.85)" stroke="#10b981" stroke-width="1.5"/>' +
-            '<text x="8" y="4" fill="#a7f3d0" font-size="9" font-weight="800" text-anchor="middle">' + _esc(_t('widget.pitch.full.trees', 'Trees')) + '</text>' +
           '</g>' +
 
           // Creek + LNT buffer line
           '<path d="M 0 200 Q 60 190 100 260" fill="none" stroke="rgba(56, 189, 248, 0.35)" stroke-width="1.5" stroke-dasharray="4 3"/>' +
-          '<text x="10" y="245" fill="#38bdf8" font-size="9" font-weight="800">' + _esc(_t('widget.pitch.full.creek', 'Creek')) + '</text>' +
 
           // Dynamic shelter unit (rotates with the heading)
           '<g class="pg-drawer-tent" data-pg-tent transform="translate(200, 155) rotate(' + rot + ')">' +
@@ -876,10 +877,17 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
       var s = _SHELTERS[i];
       var on = s.key === _activeShelter;
       var tint = _pgShelterTint(s.key);
-      html += '<button type="button" class="pg-drawer-shelter-btn' + (on ? ' active' : '') + '" data-pg-shelter="' + s.key + '" aria-pressed="' + (on ? 'true' : 'false') + '" style="' + (on ? 'border-color:' + tint + '66;background:' + tint + '1f;color:var(--text-primary,#f8fafc);' : '') + '">' +
+      // Selection is stated by the shared .active class, not by a per-button
+      // inline style (the icon already carries the shelter's own tint).
+      html += '<button type="button" class="pg-drawer-shelter-btn' + (on ? ' active' : '') + '" data-pg-shelter="' + s.key + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
         _pgIcoSpan(_pgShelterIcon(s.key), 'pg-shelter-ico', 'margin-right:5px;font-size:12px;', tint) + _esc(_t(s.tkey, s.fb)) + '</button>';
     }
-    return html + '</div></div>';
+    return html + '</div>' +
+      // The kit belongs to the shelter that just chose it, so it sits in the
+      // same card and is always visible — instead of a second accordion the
+      // user had to open to see the effect of picking a shelter.
+      '<div class="pg-drawer-kit" data-pg-staking>' + _esc(_shelterSummary(_activeShelter)) + '</div>' +
+    '</div>';
   }
 
   function _pgAdviceTint(a) {
@@ -902,7 +910,13 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
 
   // ─── Tactical advice (full-panel parity: derived day advice) ────
   function _renderDrawerAdvice(d) {
-    var list = (d.advice || []).slice(0, 4);
+    // Only ACTIONABLE advice belongs in the compact drawer. A calm-night
+    // reassurance (type 'green') restates the score badge, so it is dropped
+    // here and the whole section is omitted when nothing is left (see
+    // _buildPanelHtml). Risky nights still list every warning, in order.
+    var list = (d.advice || []).filter(function (a) {
+      return a && String(a.type || '').toLowerCase() !== 'green';
+    }).slice(0, 4);
     var html = '';
     for (var i = 0; i < list.length; i++) {
       var a = list[i];
@@ -923,6 +937,7 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
   function _buildPanelHtml(d, demoReason) {
     var score = _computePitchScore(d);
     var rot = ((Math.round(d.optimalHeading || 0) % 360) + 360) % 360;
+    var adviceHtml = _renderDrawerAdvice(d);
 
     return '<div class="pg-drawer">' +
       // Status row (location + score badge)
@@ -939,7 +954,7 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
 
       // Manual heading slider (orientation dial) + Auto-Align
       '<div class="pg-slider-strip pg-drawer-orient">' +
-        '<span class="pg-slider-label">' + _pgIcoSpan(_pgIco('svgRefresh', 'svgCompass'), 'pg-inline-ico', 'margin-right:4px;font-size:12px;', '#94a3b8') + _esc(_t('widget.pitch.manual', 'Heading')) + '</span>' +
+        '<span class="pg-slider-label">' + _pgIcoSpan(_pgIco('svgRefresh', 'svgCompass'), 'pg-inline-ico', 'margin-right:4px;font-size:12px;', '#94a3b8') + _esc(_t('widget.pitch.full.heading', 'Heading')) + '</span>' +
         '<input type="range" class="pg-drawer-range" data-pg-rotate min="0" max="359" step="1" value="' + rot + '" aria-label="' + _esc(_t('widget.pitch.angleAria', 'Manual tent heading')) + '">' +
         '<strong class="pg-slider-deg pg-drawer-angle" data-pg-angle>' + rot + '° (' + _windDirName(rot) + ')</strong>' +
         '<button type="button" class="ul-cta ul-cta--sm pg-tool-btn pg-drawer-align" data-pg-align>' + _pgIcoSpan(_pgIco('svgBolt', 'svgSparkle'), 'pg-inline-ico', 'margin-right:4px;font-size:12px;', '#f59e0b') + _esc(_t('widget.pitch.autoAlign', 'Auto-Align')) + '</button>' +
@@ -948,23 +963,18 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
       // Shelter quick-selector
       _renderShelterPicker() +
 
-      // Tactical advice (open)
-      '<div class="pg-accordion open">' +
-        '<button type="button" class="pg-accordion-head" data-pg-collapse aria-expanded="true">' +
-          '<span class="pg-accordion-title">' + _pgIcoSpan(_pgIco('svgTarget', 'svgSparkle'), 'pg-inline-ico', 'margin-right:6px;font-size:13px;', '#34d399') + _esc(_t('widget.pitch.tactical', 'Recommendations')) + '</span>' +
-          '<span class="pg-caret">▼</span>' +
-        '</button>' +
-        '<div class="pg-accordion-body">' + _renderDrawerAdvice(d) + '</div>' +
-      '</div>' +
-
-      // Staking kit summary (closed)
-      '<div class="pg-accordion">' +
-        '<button type="button" class="pg-accordion-head" data-pg-collapse aria-expanded="false">' +
-          '<span class="pg-accordion-title">' + _pgIcoSpan(_pgIco('svgPin', 'svgBox'), 'pg-inline-ico', 'margin-right:6px;font-size:13px;', '#94a3b8') + _esc(_t('widget.pitch.stakingSpec', 'Staking')) + '</span>' +
-          '<span class="pg-caret">▼</span>' +
-        '</button>' +
-        '<div class="pg-accordion-body"><div class="pg-drawer-staking" data-pg-staking>' + _esc(_shelterSummary(_activeShelter)) + '</div></div>' +
-      '</div>' +
+      // Actionable advice only. On a settled night nothing is rendered here:
+      // the score badge already says the pitch is fine, and a collapsed
+      // section the user has to open to read "calm night" is not content.
+      (adviceHtml
+        ? '<div class="pg-accordion open">' +
+            '<button type="button" class="pg-accordion-head" data-pg-collapse aria-expanded="true">' +
+              '<span class="pg-accordion-title">' + _pgIcoSpan(_pgIco('svgTarget', 'svgSparkle'), 'pg-inline-ico', 'margin-right:6px;font-size:13px;', '#34d399') + _esc(_t('widget.pitch.tactical', 'Recommendations')) + '</span>' +
+              '<span class="pg-caret">▼</span>' +
+            '</button>' +
+            '<div class="pg-accordion-body">' + adviceHtml + '</div>' +
+          '</div>'
+        : '') +
     '</div>';
   }
 
@@ -1069,14 +1079,10 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
             shelters[j].setAttribute('aria-pressed', on ? 'true' : 'false');
           }
           _updateCanvasShelter(body);
-          var staking = body.querySelector('[data-pg-staking]');
-          if (staking) staking.innerHTML = _esc(_shelterSummary(_activeShelter));
-          var accordion = staking ? staking.closest('.pg-accordion') : null;
-          if (accordion && accordion.classList) {
-            accordion.classList.add('open');
-            var head = accordion.querySelector('[data-pg-collapse]');
-            if (head) head.setAttribute('aria-expanded', 'true');
-          }
+          // The kit line is already visible in the shelter card — it just
+          // follows the new pick.
+          var kit = body.querySelector('[data-pg-staking]');
+          if (kit) kit.textContent = _shelterSummary(_activeShelter);
         });
       })(shelters[i]);
     }
