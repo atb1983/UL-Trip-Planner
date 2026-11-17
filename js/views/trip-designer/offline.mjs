@@ -1017,6 +1017,17 @@ globalThis.tdCacheEverything = function tdCacheEverything(canvasEl, opts) {
   var mapBtn = card ? card.querySelector('#td-cache-readiness-action') : null;
   var mapBtnHidden = !!(mapBtn && mapBtn.hidden);
   return chain.then(function () {
+    // NEARBY REUSE IS WRITTEN, not merely implied: the fetch loop stores one
+    // entry per target (the first place in a <=50 km group), so every other
+    // place in that group now gets the SAME payload copied to its own key.
+    // Without this, creating a trip cached the anchor's weather while the
+    // destination chip still read "No forecast cached" — the reuse rule only
+    // ran when that chip happened to repaint (user report 2026-11-17).
+    try {
+      if (typeof globalThis.tdEnvAliasNearbyTripForecasts === 'function') {
+        globalThis.tdEnvAliasNearbyTripForecasts(state);
+      }
+    } catch (_) { /* the stored count below already reflects the anchor copies */ }
     var ok = 0;
     for (var j = 0; j < locations.length; j++) {
       try { if (_readTripForecast(locations[j]).state !== 'none') ok++; } catch (_) {}
@@ -1079,6 +1090,16 @@ globalThis.tdCacheEverything = function tdCacheEverything(canvasEl, opts) {
     try {
       if (typeof tdEnvFetchTripEnvelope === 'function') {
         tdEnvFetchTripEnvelope(state || _canvasTripState(canvasEl));
+      }
+    } catch (_) {}
+    // Announce the pass: the designer and the Briefing mount the same card
+    // under different ids, so an event is the only repaint path that reaches
+    // every instance after the cache writes. Each surface then adopts the
+    // cached copy it now has instead of waiting for another fetch.
+    try {
+      if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function') {
+        window.dispatchEvent(new window.CustomEvent('weather:updated'));
+        window.dispatchEvent(new window.CustomEvent('td:weather-updated'));
       }
     } catch (_) {}
     try {

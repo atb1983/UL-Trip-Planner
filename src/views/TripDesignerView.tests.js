@@ -1512,6 +1512,29 @@ async function runTests() {
       'a stale trip is downgraded to Needs re-cache BEFORE the auto-collapse decides');
   });
 
+  // Group — a forecast fetch settles EVERY mounted Conditions card, and CREATE
+  // TRIP caches every trip place, reusing one forecast within the 50 km radius
+  // (user reports 2026-11-17: the Briefing card stuck on "Fetching conditions…",
+  // and the destination forecast not cached when the trip was created).
+  await tester.group('Forecast fetch settles every card; Create trip caches each place', (t) => {
+    const miscSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'misc-utils.mjs'), 'utf8');
+    const envSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'environment.mjs'), 'utf8');
+    const offSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'offline.mjs'), 'utf8');
+    const wiringSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'wiring.mjs'), 'utf8');
+    const settleSrc = miscSrc.slice(miscSrc.indexOf('var settleForecast = function'),
+      miscSrc.indexOf('var failForecast'));
+    t.assert(/window\.__tdForecastFetched = true;[\s\S]*emitWeatherUpdated\(\);/.test(settleSrc),
+      'every forecast settle announces the outcome (the Briefing mounts its card under another id)');
+    t.assert(/globalThis\.tdEnvAliasNearbyTripForecasts = function/.test(envSrc)
+      && /_tdEnvForecastSharedFrom\(state, key, params\)/.test(envSrc),
+      'the 50 km reuse copy is one owned rule, not a second radius');
+    t.assert(/tdEnvAliasNearbyTripForecasts\(state\)/.test(offSrc)
+      && offSrc.indexOf('tdEnvAliasNearbyTripForecasts') > offSrc.indexOf('return chain.then'),
+      'the cache pass writes the anchor payload to nearby places after its fetches');
+    t.assert(/tdCacheEverything\(canvasEl, \{[\s\S]*?forceRefresh: true/.test(wiringSrc),
+      'CREATE TRIP restores the forecasts rather than trusting whatever is still inside its TTL');
+  });
+
   // Group 3c — Post-create handoff: the toast must tell the user the trip
   // is opening (the deployed-mode ActiveTripView mounts on the mode flip),
   // resolved through the i18n dict so the copy is localizable (not hardcoded).

@@ -173,6 +173,11 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
             var cacheP = window.tdCacheEverything(canvasEl, {
               manageButton: false,
               silentToast: true,
+              // CREATE TRIP stores the weather the trip will actually meet, not
+              // whatever happened to still be inside its TTL. The map download
+              // already starts here; the forecasts are the other half of the
+              // same promise ("forecast refreshes, then it & the map cache").
+              forceRefresh: true,
               onProgress: function (info) {
                 try {
                   if (!info || !window.DiscoveryPanel || typeof window.DiscoveryPanel.showBackgroundProgress !== 'function') return;
