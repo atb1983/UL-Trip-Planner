@@ -14360,6 +14360,16 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(/\.at-tl-ico\s*\{[^}]*justify-self: center/.test(timelineCss)
     && /\.at-tl-row\.is-past \.at-tl-text\s*\{[^}]*text-tertiary/.test(timelineCss),
     'a past row dims instead of being struck, and the icon sits in its own column');
+  // The checklist is three one-line facts, not three 44px targets (user
+  // request 2026-11-17: reduce the height wasted gaps). Only the gear row is a
+  // real DOOR and keeps the touch box.
+  var checksRowRule = (timelineCss.match(/\.at-tl-checks \.at-tl-row\s*\{[^}]*\}/) || [''])[0];
+  tester.assert(/min-height:\s*0/.test(checksRowRule) && /padding:\s*3px 0/.test(checksRowRule),
+    'a static check row sizes to its line instead of a 44px box');
+  tester.assert(/\.at-tl-checks\s*\{[^}]*margin:\s*0 0 4px/.test(timelineCss),
+    'and the checklist hands over to the log with a 4px gap');
+  tester.assert(/\.at-tl-checks \.at-tl-row-action\.at-tl-row\s*\{[^}]*min-height:\s*44px/.test(timelineCss),
+    'while the gear door keeps its 44px target');
   tester.assert(/\.at-tl-earlier\s*\{[^}]*min-height: 32px/.test(timelineCss),
     'past history has one tappable Earlier disclosure');
 
