@@ -14457,6 +14457,54 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(rtDayRows[rtDayRows.length - 1].vars.name === 'Ciudad Real, ES',
     'with the trip ending back home (got '
       + JSON.stringify(rtDayRows[rtDayRows.length - 1]) + ')');
+  // The on-trail shape (user report 2026-11-17): the deployed draft carries no
+  // round-trip flag and the schedule states the homecoming as a return stop, so
+  // the Timeline tab listed start → homecoming and lost Pozuelo entirely while
+  // the Briefing tab's route card still showed all three stops.
+  var NO_FLAG = {
+    createdAt: '2026-11-17T19:49:00',
+    startDate: '2026-11-17T19:58:00',
+    durationDays: 0.1,
+    origin: 'Ciudad Real, ES', originName: 'Ciudad Real, ES',
+    destinationName: 'Pozuelo de Calatrava, ES',
+    itinerarySchedule: { stops: [
+      { kind: 'start', name: 'Ciudad Real, ES', plannedDepartureAt: '2026-11-17T19:58:00' },
+      { kind: 'return', name: 'Ciudad Real, ES', plannedArrivalAt: '2026-11-17T22:22:00' }
+    ] }
+  };
+  var prevSchedSeam = w.TripItinerarySchedule;
+  w.TripItinerarySchedule = {
+    readTripItinerarySchedule: function (draft) { return draft.itinerarySchedule; },
+    deriveItinerarySchedule: function () { return null; }
+  };
+  var noFlagRows = w.atBuildTripTimelineRows(NO_FLAG,
+    { startedAt: Date.parse('2026-11-17T19:50:00') }, Date.parse('2026-11-17T19:53:00'));
+  var noFlagFar = noFlagRows.filter(function (r) {
+    return r.kind === 'destination' && r.vars.name === 'Pozuelo de Calatrava, ES';
+  })[0];
+  tester.assert(!!noFlagFar, 'a flag-less round trip still names its turnaround (got '
+    + JSON.stringify(noFlagRows.map(function (r) { return r.kind + ':' + (r.vars && r.vars.name || ''); })) + ')');
+  tester.assert(!!noFlagFar && noFlagFar.at > Date.parse('2026-11-17T19:58:00')
+    && noFlagFar.at < Date.parse('2026-11-17T22:22:00'),
+    'and places it between the start and the homecoming');
+  tester.assert(noFlagRows[noFlagRows.length - 1].kind === 'return'
+    && noFlagRows[noFlagRows.length - 1].vars.name === 'Ciudad Real, ES',
+    'with the homecoming still closing the log');
+  // With NO draft label (coordinates only) the ACTIVE ROUTE names the far
+  // point — the same names the Briefing route card draws.
+  var COORD_DRAFT = Object.assign({}, NO_FLAG, { destinationName: '', destination: '38.924,-3.819' });
+  var prevRU = w.RouteUiHelpers;
+  w.RouteUiHelpers = { resolveActiveRoute: function () { return { waypoints: [
+    { name: 'Ciudad Real, ES' },
+    { name: 'Pozuelo de Calatrava, ES' },
+    { name: 'Ciudad Real, ES', role: 'return' }
+  ] }; } };
+  tester.assert(w.atBuildTripTimelineRows(COORD_DRAFT,
+    { startedAt: Date.parse('2026-11-17T19:50:00') }, Date.parse('2026-11-17T19:53:00'))
+    .some(function (r) { return r.kind === 'destination' && r.vars.name === 'Pozuelo de Calatrava, ES'; }),
+    'a coordinate-only draft takes the far point name from its route');
+  w.RouteUiHelpers = prevRU;
+  w.TripItinerarySchedule = prevSchedSeam;
   // The printed summary reads the same label builder as the log: Dusk was the
   // one kind the builder did not name, so the PDF/summary silently lost it.
   var prevDuskSum = w.TripTimeAdvisor;

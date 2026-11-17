@@ -8534,27 +8534,54 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
       return !((r.kind === 'sunrise' || r.kind === 'sunset') && r.at < createdMs);
     });
   }
-  // A ROUND TRIP NAMES ITS TURNAROUND. The schedule may carry no far point (a
-  // route-only draft, or a stop with no authored clock), and the log then
-  // stated the start and the homecoming while never naming the place the day
-  // turns around at (user report 2026-11-17: a Ciudad Real → Pozuelo day trip
-  // had no Pozuelo in its log). The DRAFT names it; an out-and-back has one
-  // honest clock for it — the window's own midpoint — so state it as the
-  // destination unless a row already names that place.
-  if (d.roundTrip && startMs > 0 && tripEndMs > startMs) {
+  // THE LOG NAMES THE FAR POINT. A route-only draft, an untimed stop, or a
+  // deployed draft that lost its round-trip flag could state the start and the
+  // homecoming while never naming the place the day turns around at (user
+  // report 2026-11-17: the on-trail Timeline tab showed the Ciudad Real start
+  // and "Expected at Ciudad Real" at the window end with no Pozuelo between
+  // them, while the Briefing tab's route card listed all three). The draft — or
+  // the ACTIVE ROUTE when the draft carries coordinates only — names it, and
+  // whether the plan comes home is read from the ROWS, not from a flag a
+  // deployed draft may have lost. An out-and-back turns at the window's
+  // midpoint; a one-way plan's far point is the window's end.
+  if (startMs > 0 && tripEndMs > startMs) {
     var farName = String(d.destinationName || '').trim();
-    if (!farName) {
-      var farRaw = String(d.destination || '').trim();
-      if (farRaw && !/^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$/.test(farRaw)) farName = farRaw;
+    var farRaw = String(d.destination || '').trim();
+    if (!farName && farRaw && !/^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$/.test(farRaw)) farName = farRaw;
+    if (!farName && typeof window !== 'undefined') {
+      try {
+        var _RU = window.RouteUiHelpers;
+        var _route = (_RU && typeof _RU.resolveActiveRoute === 'function')
+          ? _RU.resolveActiveRoute(d) : null;
+        var _wps = (_route && Array.isArray(_route.waypoints)) ? _route.waypoints : [];
+        for (var _wi = 0; _wi < _wps.length; _wi++) {
+          var _w = _wps[_wi];
+          if (!_w) continue;
+          var _wn = String(_w.name || '').trim();
+          if (!_wn) continue;
+          if (originName && _wn.toLowerCase() === originName.toLowerCase()) continue;
+          if (_w.kind === 'return' || _w.role === 'return') continue;
+          farName = _wn;
+          break;
+        }
+      } catch (_) { /* no route seam — the draft name was all we had */ }
     }
-    if (farName) {
-      var farLc = farName.toLowerCase();
+    var farLc = farName.toLowerCase();
+    if (farName && !(originName && farLc === originName.toLowerCase())) {
       var hasFarRow = out.some(function (r) {
         var nm = (r.vars && r.vars.name) ? String(r.vars.name).trim().toLowerCase() : '';
         return !!nm && nm === farLc && r.kind !== 'return';
       });
       if (!hasFarRow) {
-        add(startMs + Math.round((tripEndMs - startMs) / 2), 'destination', { name: farName });
+        var _farHomeLc = originName.toLowerCase();
+        var endsAtHome = !!originName && out.some(function (r) {
+          if (r.kind !== 'eta' && r.kind !== 'destination' && r.kind !== 'return') return false;
+          var nm = (r.vars && r.vars.name) ? String(r.vars.name).trim().toLowerCase() : '';
+          return !!nm && nm === _farHomeLc;
+        });
+        add((d.roundTrip || endsAtHome)
+          ? startMs + Math.round((tripEndMs - startMs) / 2)
+          : tripEndMs, 'destination', { name: farName });
       }
     }
   }
