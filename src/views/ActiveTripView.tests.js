@@ -14302,6 +14302,19 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(/\.at-tl-filters-pop \{[^}]*z-index: 60;[^}]*max-height: min\(60vh, 320px\);[^}]*overflow-y: auto;/.test(timelineCss),
     'and stays above the cards below while fitting the viewport');
 
+  // Category marks + tints (user request 2026-11-17): ONE --at-cat value per
+  // category feeds both the row's stroke icon and the filter pill that hides
+  // it, so the legend and the log cannot show two colours for one category.
+  tester.assert(/\.at-tl-row\[data-at-tl-cat="live"\][\s\S]{0,140}--at-cat:/.test(timelineCss)
+    && /\.at-tl-filter-pill\[data-at-tl-filter="live"\][\s\S]{0,140}--at-cat:/.test(timelineCss),
+    'each category owns ONE tint that both its rows and its filter pill read');
+  tester.assert(/\.at-tl-ico\s*\{[^}]*color: var\(--at-cat/.test(timelineCss)
+    && /\.at-tl-filter-ico\s*\{[^}]*color: var\(--at-cat/.test(timelineCss),
+    'and the mark in a row and in its pill is tinted by it');
+  tester.assert(/\.at-tl-now\s*\{[^}]*display: flex/.test(timelineCss)
+    && /\.at-tl-now-rule\s*\{[^}]*var\(--critical/.test(timelineCss),
+    'the now marker draws a red rule across the log');
+
   var DRAFT = { createdAt: '2026-11-15T09:00:00.000Z', startDate: '2026-11-16T08:00', durationDays: 2 };
   var CS = {
     weatherConfirmed: true,
@@ -14355,6 +14368,11 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'all five categories are togglable');
   tester.assert(/data-at-tl-cat="plan"/.test(host.innerHTML),
     'rendered rows carry their category');
+  tester.assert((host.innerHTML.match(/class="at-tl-ico"/g) || []).length >= 3
+    && host.innerHTML.indexOf('ul-ico-svg') !== -1,
+    'every rendered row wears its category stroke icon');
+  tester.assert((host.innerHTML.match(/class="at-tl-filter-ico"/g) || []).length === 5,
+    'and each filter pill wears the mark of the category it hides');
 
   // Live rows come from the stores that own them: a check-in and a finished
   // break are both on the clock, so neither is dated with "now".
@@ -14384,6 +14402,53 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'the summary bridge returns labelled rows in clock order');
   tester.assert(summaryRows.every(function (r) { return r.cat && r.label && !/Starts in/.test(r.label); }),
     'every summary row has a category and a static label');
+
+  // Best start + best camp/return come from the WEATHER TIMELINE's own engine
+  // (TripTimeAdvisor), not a second opinion computed here (user request
+  // 2026-11-17): the same advice the forecast timeline states.
+  var prevAdvisor = w.TripTimeAdvisor;
+  w.TripTimeAdvisor = {
+    computeSunTimes: function () { return { sunrise: 8 * 60, sunset: 18 * 60 }; },
+    recommendedDepart: function () { return { time: '9:22 AM', iso: '09:22' }; },
+    recommendedCamp: function () { return '06:00 PM'; },
+    recommendedReturn: function () { return '02:00 PM'; },
+    parseTimeToMinutes: function (txt) {
+      var m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec(String(txt || '').trim());
+      if (!m) return null;
+      var h = Number(m[1]) % 12;
+      if (/PM/i.test(m[3] || '')) h += 12;
+      return h * 60 + Number(m[2]);
+    }
+  };
+  var adviceRows = w.atBuildTripTimelineRows(DRAFT, CS);
+  var bestStartRows = adviceRows.filter(function (r) { return r.kind === 'bestStart'; });
+  var bestCampRows = adviceRows.filter(function (r) { return r.kind === 'bestCamp'; });
+  tester.assert(bestStartRows.length === 1
+    && new Date(bestStartRows[0].at).getHours() === 9
+    && new Date(bestStartRows[0].at).getMinutes() === 22,
+    'the log states the weather timeline\'s recommended start (09:22)');
+  tester.assert(bestCampRows.length === 1 && new Date(bestCampRows[0].at).getHours() === 18,
+    'and the camp it recommends (18:00)');
+  var quickAdviceRows = w.atBuildTripTimelineRows(Object.assign({}, DRAFT, { durationDays: 0.2 }), CS);
+  tester.assert(quickAdviceRows.some(function (r) { return r.kind === 'bestReturn'; })
+    && !quickAdviceRows.some(function (r) { return r.kind === 'bestCamp'; }),
+    'a sub-day trip pairs the start with a best RETURN, as the forecast timeline does');
+  w.TripTimeAdvisor = prevAdvisor;
+
+  // "You are here": a started trip marks the current clock inside the log and
+  // the log scrolls to it (user request 2026-11-17).
+  var scrollHost = {
+    innerHTML: '', scrollTop: 0, clientHeight: 200,
+    querySelector: function (sel) { return sel === '#at-tl-now' ? { offsetTop: 320 } : null; }
+  };
+  w.atRenderBriefingTimeline(
+    { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? scrollHost : null; } },
+    Object.assign({}, DRAFT, { startDate: '2026-11-16T08:00', durationDays: 2 }), CS);
+  tester.assert(/id="at-tl-now"[^>]*role="separator"/.test(scrollHost.innerHTML)
+    && scrollHost.innerHTML.indexOf('You are here') !== -1,
+    'a started trip marks where the log is now');
+  tester.assert(scrollHost.scrollTop === 220,
+    'and the log auto-scrolls to it (got ' + scrollHost.scrollTop + ')');
 
   // Trip created leads (user request 2026-11); the conditions door follows it,
   // and the checklist states each pre-departure check with its time, struck
@@ -14754,9 +14819,12 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'a camp row starts on the evening it is pitched (got ' + intervalHost.innerHTML.slice(0, 500) + ')');
   tester.assert(intervalHost.innerHTML.indexOf('until 05:23') === -1,
     'the camp row does not fold the morning into an until-suffix');
-  tester.assert(/data-at-tl-kind="campOut"[\s\S]{0,240}Leave camp/.test(intervalHost.innerHTML),
+  // The row now carries its category stroke icon between the stamp and the
+  // label (user request 2026-11-17), so the window must span one row's markup
+  // rather than a fixed 240 characters of label-adjacent text.
+  tester.assert(/data-at-tl-kind="campOut"[\s\S]{0,900}Leave camp/.test(intervalHost.innerHTML),
     'the night ends on its own Leave camp row (got ' + intervalHost.innerHTML.slice(0, 900) + ')');
-  tester.assert(/Jan 2 · 05:23[\s\S]{0,200}Leave camp/.test(intervalHost.innerHTML),
+  tester.assert(/Jan 2 · 05:23[\s\S]{0,900}Leave camp/.test(intervalHost.innerHTML),
     'and that row uses the plan\u2019s recommended departure time');
 
   // Expected arrivals + pace come from the two seams that own them: the
