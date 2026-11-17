@@ -9212,13 +9212,15 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       else html += rowHtml;
     }
     if (nowHtml && !nowInserted) html += nowHtml;
-    // The conditions door and the pre-departure checklist follow Trip created
-    // (user request 2026-11): a reader opening the tab sees what trip this log
-    // belongs to, and which checks are still owed, before any later timestamp.
+    // The conditions door LEADS the log (user request 2026-11-17): it answers
+    // "what is this trip" — duration, activity, places, counters — before the
+    // first timestamp, so it sits ABOVE the Trip created row rather than
+    // between that row and the pre-departure checklist.
     var condHtml = atTimelineConditionsHtml(draftNow, csNow);
     var checksHtml = atTimelineChecksHtml(csNow);
-    var bodyHtml = createdHtml;
-    if (showStructure && atTimelineFilterOn('plan')) bodyHtml += condHtml + checksHtml;
+    var structureOn = showStructure && atTimelineFilterOn('plan');
+    var bodyHtml = (structureOn ? condHtml : '') + createdHtml
+      + (structureOn ? checksHtml : '');
     bodyHtml += html;
     if (!atTimelineAnyFilterOn()) {
       bodyHtml = '<p class="at-tl-empty">'

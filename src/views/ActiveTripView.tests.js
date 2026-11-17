@@ -14457,14 +14457,17 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(scrollHost.scrollTop === 220,
     'and the log auto-scrolls to it (got ' + scrollHost.scrollTop + ')');
 
-  // Trip created leads (user request 2026-11); the conditions door follows it,
-  // and the checklist states each pre-departure check with its time, struck
-  // through once done. The count is scoped to CHECK rows: the created row is
-  // done too and wears the same pill, so a bare is-done count is ambiguous.
+  // The conditions door LEADS (user request 2026-11-17: "place the trip
+  // conditions above the trip created row"); the checklist follows the created
+  // row and states each pre-departure check with its time, struck through once
+  // done. The count is scoped to CHECK rows: the created row is done too and
+  // wears the same pill, so a bare is-done count is ambiguous.
   tester.assert(host.innerHTML.indexOf('data-at-tl-conditions') !== -1,
     'the timeline carries the tappable trip-conditions line');
-  tester.assert(host.innerHTML.indexOf('Trip created') < host.innerHTML.indexOf('data-at-tl-conditions'),
-    'and the created trip stands above it');
+  tester.assert(host.innerHTML.indexOf('data-at-tl-conditions') < host.innerHTML.indexOf('Trip created'),
+    'and the conditions door stands above the trip\u2019s first row');
+  tester.assert(host.innerHTML.indexOf('Trip created') < host.innerHTML.indexOf('at-tl-checks'),
+    'with the pre-departure checks below the created row');
   tester.assert(host.innerHTML.indexOf('Pre-departure checks · 3 of 3 done') !== -1,
     'the checklist says how far it got');
   tester.assert((host.innerHTML.match(/at-tl-row is-done[^>]*data-at-tl-kind="check-/g) || []).length === 3,
