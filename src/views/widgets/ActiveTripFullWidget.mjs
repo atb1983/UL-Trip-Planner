@@ -6054,7 +6054,14 @@ function mountActiveTripFull(slotEl, props) {
   // The press persists through the store's own toggle + save, then the row's
   // chips are re-derived from the same classifier the timeline rendered with,
   // so the button and the chip can never disagree.
-  if (tabRouteOn) {
+  //
+  // These are ROUTE actions, not map-plugin actions (user request 2026-11-17):
+  // the side strip now always offers Route & Stops, so with the map plugin off
+  // the pane was readable but its buttons were inert — a check-in nobody had
+  // wired. They run whenever the route HAS stops; the map plugin still owns
+  // only the map surfaces (preview card, status map links).
+  var atfRouteViewOn = routeWps.length > 0;
+  if (atfRouteViewOn) {
     var routePaneEl = slotEl.querySelector ? slotEl.querySelector('#atf-pane-route') : null;
     if (routePaneEl && routePaneEl.addEventListener) {
       routePaneEl.addEventListener('click', function (ev) {
@@ -6100,7 +6107,7 @@ function mountActiveTripFull(slotEl, props) {
   }
 
   // ── Route tab: check-in button ─────────────────────────────────────
-  if (tabRouteOn) {
+  if (atfRouteViewOn) {
     var checkinBtn = slotEl.querySelector('#atf-route-checkin');
     if (checkinBtn && checkinBtn.addEventListener) {
       checkinBtn.addEventListener('click', function () {
