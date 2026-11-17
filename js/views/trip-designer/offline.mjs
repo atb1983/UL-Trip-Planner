@@ -1341,10 +1341,20 @@ function _paintVerdict(card, forecastRead, mapState, stale) {
   // verdict asks for, and this is the only control that can satisfy it.
   var cacheAllBtn = card.querySelector('#td-off-cache-all');
   if (cacheAllBtn) cacheAllBtn.hidden = (v.level === 'ready' && !staleTrip);
-  // Default state follows readiness when the user has not made an explicit
-  // choice: collapse when everything is ready/offline, expand otherwise so
-  // missing pieces stay visible. Never override a persisted preference.
-  if (!_tdOfflineHasStoredPref()) {
+  // The card condenses itself when it BECOMES "Ready offline" (user request
+  // 2026-11-17: "if ready offline, collapse this automatically"). Ready is the
+  // one verdict whose body only restates the header, so leaving it expanded
+  // spends three rows confirming one sentence. This is a TRANSITION, not a
+  // standing rule: a user can expand a ready card to read it and repaints
+  // leave it open (the explicit choice is persisted and not fought), while
+  // the next return to ready condenses it again. Any other verdict keeps the
+  // older default when no preference is stored — expand, so missing pieces
+  // stay visible.
+  var wasReady = card._tdOffLastVerdictLevel === 'ready';
+  card._tdOffLastVerdictLevel = v.level;
+  if (v.level === 'ready' && !wasReady) {
+    globalThis.tdSetOfflineCard(card, true);
+  } else if (!_tdOfflineHasStoredPref()) {
     _applyOfflineCardState(card, v.level === 'ready');
   }
   var checked = card.querySelector('[data-bind="td-off-checked"]');
