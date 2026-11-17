@@ -452,7 +452,8 @@
 
   /** Build the ordered chip list for the present values.
    *  values: { location, activity, customActivityName, crew, startDate,
-   *            durationDays, activityIcon?, durationType?, durationSource? }
+   *            durationDays, activityIcon?, durationType?, durationSource?,
+   *            roundTrip? }
    *  `durationSource` is the trip's SHAPE ('overnight' crosses the night);
    *  it wins over the numeric ladder, which cannot express it.
    *  When values.durationType is truthy the duration chip becomes the
@@ -509,6 +510,14 @@
         if (start) item = { key: key, icon: '📅', label: start };
       } else if (key === 'duration') {
         var dur = formatDuration(values.durationDays);
+        // A ROUND TRIP IS A FACT ABOUT THE PLAN, not just a route detail: the
+        // chip states it beside the length, because 'Quick Trip · 2h' otherwise
+        // reads as a there-and-back two hours (user request 2026-11-17). The
+        // word is the SAME key the Where shape chip uses, so the trip summary
+        // and the shape control can never translate it differently.
+        var roundTripTail = values.roundTrip
+          ? ' \u00B7 ' + _chipT('designer.where.shape.roundTrip', 'Round trip')
+          : '';
         if (dur && values.durationType) {
           var type = formatDurationType(values.durationDays, resolveDurationSource(values));
           // The combined chip is type + length, but the type LABEL sometimes
@@ -523,11 +532,11 @@
           item = {
             key: key,
             icon: type ? type.icon : '⏱',
-            label: type ? (labelAlreadyCounts ? type.label : type.label + ' · ' + dur) : dur,
+            label: (type ? (labelAlreadyCounts ? type.label : type.label + ' · ' + dur) : dur) + roundTripTail,
             typeClass: true
           };
         } else if (dur) {
-          item = { key: key, icon: '⏱', label: dur };
+          item = { key: key, icon: '⏱', label: dur + roundTripTail };
         }
       }
       if (item) out.push(item);

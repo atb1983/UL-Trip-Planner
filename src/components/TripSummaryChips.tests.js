@@ -368,6 +368,19 @@ tester.group('Group 4-B — duration chip combines the trip type (td-rng-type)',
   TSC.syncChips(c2.container, { durationDays: 0.5, durationType: true });
   tester.assertEq(c2.chips['duration']._txt, 'Quick Trip · 12h', 'sub-day combined chip (got "' + c2.chips['duration']._txt + '")');
   tester.assertEq(c2.chips['duration']._ico, '⚡', 'sub-day type icon');
+  // A round trip states its shape beside the length (user request 2026-11-17):
+  // 'Quick Trip · 2h' alone reads as a one-way two hours.
+  const round = makeContainer();
+  TSC.syncChips(round.container, { durationDays: 0.5, durationType: true, roundTrip: true });
+  tester.assertEq(round.chips['duration']._txt, 'Quick Trip · 12h · Round trip',
+    'a round trip is named on the duration chip (got "' + round.chips['duration']._txt + '")');
+  tester.assertEq(round.chips['duration']._ico, '⚡', 'round trip keeps the type icon');
+  TSC.syncChips(round.container, { durationDays: 2, durationType: true, roundTrip: true });
+  tester.assertEq(round.chips['duration']._txt, '2-Day Trip · Round trip',
+    'a type label that already counts days still states the shape (got "' + round.chips['duration']._txt + '")');
+  TSC.syncChips(round.container, { durationDays: 0.5, durationType: true });
+  tester.assertEq(round.chips['duration']._txt, 'Quick Trip · 12h',
+    'a one-way trip says nothing about a round trip (got "' + round.chips['duration']._txt + '")');
   // Without durationType the chip stays the plain duration pill.
   const c3 = makeContainer();
   TSC.syncChips(c3.container, { durationDays: 2 });

@@ -3021,7 +3021,10 @@ function globalMountDashboardView(canvasEl, props) {
           tripType: atDraft ? atDraft.tripType : '',
           duration: atDraft ? atDraft.duration : '',
           activityIcon: atDraft ? (atDraft.activityIcon || '') : '',
-          durationType: atDraft ? (atDraft.durationType || '') : ''
+          durationType: atDraft ? (atDraft.durationType || '') : '',
+          // The same shape fact the Active Trip hero states, from the same
+          // draft, so the two hero rows cannot disagree about a round trip.
+          roundTrip: atDraft ? !!atDraft.roundTrip : false
         };
         window.TripSummaryChips.syncChips(tripChipsEl, tripChipValues);
         // Reveal the row only if at least one chip was hydrated (syncChips
