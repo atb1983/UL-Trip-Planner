@@ -1814,6 +1814,14 @@
   <script src="/js/utils/TimeFormat.mjs"></script>
   <script type="module" src="/js/utils/GlobalLocationStore.mjs"></script>
   <script type="module" src="/js/utils/LunarUtils.mjs"></script>
+  <!-- TripTimeAdvisor (src/utils/TripTimeAdvisor.mjs) — the ONE sun + recommended
+       depart/camp/return engine. Its consumers (ActiveTripView's trip log, the
+       weather timeline's recommended cells, Skytime) read window.TripTimeAdvisor,
+       and the shell loaded none of them before: the global never existed, so the
+       log had no advice or dusk rows and the timeline had no recommendations
+       (user report 2026-11-17). Module script on purpose: it reads
+       window.EffortGrade (loaded above) and must not add a classic script. -->
+  <script type="module" src="/js/utils/TripTimeAdvisor.mjs"></script>
 
   <script type="module">
   /* Services loaded as real ESM imports (single instances, no window

@@ -7960,7 +7960,7 @@ var AT_TIMELINE_CAT = {
   bestStart: 'advice', bestCamp: 'advice', bestReturn: 'advice',
   started: 'live', pace: 'live', checkin: 'live', break: 'live',
   note: 'notes', journal: 'notes',
-  hazard: 'weather', sunrise: 'sun', sunset: 'sun'
+  hazard: 'weather', sunrise: 'sun', sunset: 'sun', dusk: 'sun'
 };
 
 function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
@@ -8058,7 +8058,18 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
     if (d.roundTrip) {
       if (!homeArrivalAt) add(tripEndMs, 'return', { name: originName });
     } else {
-      add(tripEndMs, 'plannedReturn');
+      // A plan with no schedule still NAMES where it goes (user report
+      // 2026-11-17: a created Ciudad Real → Pozuelo trip listed only "Planned
+      // return"). The draft's destination is the end of the route, so state it
+      // at the window's end; the generic "planned return" is only for a plan
+      // that names no destination at all.
+      var destName = String(d.destinationName || '').trim();
+      if (!destName) {
+        var destRaw = String(d.destination || '').trim();
+        if (destRaw && !/^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$/.test(destRaw)) destName = destRaw;
+      }
+      if (destName) add(tripEndMs, 'destination', { name: destName });
+      else add(tripEndMs, 'plannedReturn');
     }
   } else if (d.roundTrip && !hasReturnStop && !homeArrivalAt && tripEndMs > 0 && tripEndMs > lastEndAt) {
     // A ROUND TRIP ENDS AT ITS START (user report 2026-11): a plan that only
@@ -8396,6 +8407,23 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
       }
     }
   } catch (_) { /* no payload → no sun rows */ }
+  // DUSK is the last light of the trip's first day, and an evening plan lives
+  // after it (user report 2026-11-17: a 19:19 walk listed no sun context at
+  // all). It is stated whenever the trip is still out at civil dusk — unlike a
+  // sunrise before the trip, dusk is the light this trip will NOT have.
+  try {
+    var TAd = (typeof window !== 'undefined') ? window.TripTimeAdvisor : null;
+    if (TAd && typeof TAd.civilTwilightWindow === 'function' && startMs > 0 && tripEndMs > 0) {
+      var duskDay = new Date(startMs);
+      var tw = TAd.civilTwilightWindow(duskDay);
+      var duskMin = (tw && tw.duskMinutes != null) ? Number(tw.duskMinutes) : NaN;
+      if (isFinite(duskMin)) {
+        var duskDayStart = new Date(duskDay.getFullYear(), duskDay.getMonth(), duskDay.getDate()).getTime();
+        var duskAt = duskDayStart + duskMin * 60000;
+        if (tripEndMs > duskAt) add(duskAt, 'dusk');
+      }
+    }
+  } catch (_) { /* no advisor → no dusk row, never a guess */ }
   // Weather-timeline advice, from the SAME engine (user request 2026-11-17):
   // `TripTimeAdvisor` is what WeatherTimelineWidget's "Recommended depart" and
   // camp cells read, so the log's Best start / Best camp (or Best return) rows
@@ -8409,8 +8437,22 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
       var adviceBase = new Date(startMs);
       var adviceSun = (typeof TA.computeSunTimes === 'function') ? TA.computeSunTimes(adviceBase) : null;
       var adviceDay = new Date(adviceBase.getFullYear(), adviceBase.getMonth(), adviceBase.getDate());
+      // The advisor's own parser is preferred; a caller stub (or a build where
+      // it is not published) must not silently erase the whole advice block
+      // (user report 2026-11-17: no recommended depart/return rows at all).
+      var adviceMinutes = function (txt) {
+        if (typeof TA.parseTimeToMinutes === 'function') {
+          var m0 = TA.parseTimeToMinutes(txt);
+          if (m0 != null && isFinite(m0)) return Number(m0);
+        }
+        var m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec(String(txt || '').trim());
+        if (!m) return null;
+        var h = Number(m[1]) % 12;
+        if (/PM/i.test(m[3] || '')) h += 12;
+        return h * 60 + Number(m[2]);
+      };
       var adviceAt = function (txt) {
-        var mins = (typeof TA.parseTimeToMinutes === 'function') ? TA.parseTimeToMinutes(txt) : null;
+        var mins = adviceMinutes(txt);
         if (mins == null || !isFinite(mins)) return 0;
         return adviceDay.getTime() + Number(mins) * 60000;
       };
@@ -8433,7 +8475,7 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
         var endDayDate = new Date(tripEndMs);
         var endSun = (typeof TA.computeSunTimes === 'function') ? TA.computeSunTimes(endDayDate) : null;
         var retTxt = TA.recommendedCamp(endDayDate, endSun);
-        var retMin = (typeof TA.parseTimeToMinutes === 'function') ? TA.parseTimeToMinutes(retTxt) : null;
+        var retMin = adviceMinutes(retTxt);
         if (retMin != null && isFinite(retMin)) {
           var endDayStart = new Date(endDayDate.getFullYear(), endDayDate.getMonth(), endDayDate.getDate()).getTime();
           add(endDayStart + Number(retMin) * 60000, 'bestReturn');
@@ -9375,10 +9417,12 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         label = _atT('at.timeline.journal', 'Journal · {text}', { text: String((row.vars && row.vars.text) || '') });
       } else if (row.kind === 'hazard') {
         label = String((row.vars && row.vars.text) || '');
-      } else if (row.kind === 'sunrise' || row.kind === 'sunset') {
+      } else if (row.kind === 'sunrise' || row.kind === 'sunset' || row.kind === 'dusk') {
         label = row.kind === 'sunrise'
           ? _atT('at.timeline.sunrise', 'Sunrise')
-          : _atT('at.timeline.sunset', 'Sunset');
+          : (row.kind === 'dusk'
+            ? _atT('at.timeline.dusk', 'Dusk')
+            : _atT('at.timeline.sunset', 'Sunset'));
       } else if (row.kind === 'started') {
         var stName = String((row.vars && row.vars.name) || '').trim();
         label = stName ? _atT('at.timeline.startedAt', 'Started at {name}', { name: stName })

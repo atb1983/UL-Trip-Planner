@@ -210,4 +210,18 @@ const assert = (cond, label) => {
     'the guard is released when the pass throws (i18n is not permanently disabled)');
 }
 
+// 8. The shell loads the canonical sun/advice engine (user report 2026-11-17:
+//    the trip log had no Dusk or recommended depart/return rows). Its consumers
+//    read window.TripTimeAdvisor, which no include ever loaded — the global was
+//    simply absent. It must load as a MODULE (no new classic executable) and
+//    after EffortGrade, whose effort grade sizes the depart buffer.
+{
+  const eff = shell.indexOf('<script type="module" src="/js/services/EffortGrade.mjs"></script>');
+  const ta = shell.indexOf('<script type="module" src="/js/utils/TripTimeAdvisor.mjs"></script>');
+  assert(eff !== -1 && ta !== -1 && ta > eff,
+    'the shell loads TripTimeAdvisor as a module after EffortGrade');
+  assert(shell.indexOf('<script src="/js/utils/TripTimeAdvisor.mjs">') === -1,
+    'and not as a classic script (no new GAS-style executable)');
+}
+
 console.log('index-shell-i18n.tests.js: locale-flip widget re-render contract passed');
