@@ -19324,71 +19324,13 @@ function globalDeployMission(opts) {
       try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) {}
     }
   };
-  // Gear-pack soft caution (user request): with the pack still unconfirmed
-  // the start confirms once — the dialog's copy makes the un-packed state
-  // explicit, and accepting marks the pack confirmed + starts
-  // (confirm-or-ignore in one step). Declined → nothing changes.
+  // Gear-pack soft caution: if the pack is still unconfirmed, record the same
+  // acknowledgement "Start anyway" used to perform and proceed without an extra
+  // prompt (this scenario is intentionally not surfaced as a dialog).
   var _gearCaution = atGearPackCautionText();
-  // One decision, one prompt: when the caller's card already listed the
-  // unconfirmed pack, record the acknowledgement (exactly the write this
-  // caution's own "Start anyway" performs) and start — never ask twice.
-  if (_gearCaution && _gearAcknowledged) {
+  if (_gearCaution && !tdTripConfirmState.packedComplete) {
     tdTripConfirmState.packedComplete = true;
     atSaveConfirmState();
-  }
-  if (_gearCaution && !_gearAcknowledged && atShowConfirmDialog({
-    title: _atT('at.dialog.gearPackConfirm.title', 'Start with an unconfirmed gear pack?'),
-    message: _gearCaution.detail + _atT('at.dialog.gearPackConfirm.bodySuffix', '. You can review and confirm the pack from the gear checklist.'),
-    confirmLabel: _atT('at.dialog.gearPackConfirm.confirm', 'Start anyway'),
-    // Row order (user request: "place the start anyway first and then confirm
-    // pack & continue"): the extra normally sits left of Confirm, but here the
-    // confirm IS the plain decision and the extra is the one that carries on
-    // with the pack — so the extra takes the right-hand slot and the row reads
-    // in the order the choice reads.
-    extraAfterConfirm: true,
-    // Optional third action (user request): confirm the pack FIRST, then start.
-    // "Start anyway" already records the confirmation in one step, but it does
-    // so SILENTLY — it is the ignore-the-caution path. This button instead
-    // takes the app's OWN confirm gesture (`globalFinishPacking` — the seam the
-    // gear widgets' "Confirm Gear Packed" bar and the pre-deploy hero CTA both
-    // call), so the pack is confirmed through the path that also acknowledges
-    // it (✓ gear-packed toast, gear-checklist panel dismissal, repaint) and
-    // THEN deploys, which is what "& Continue" promises. The shared dialog
-    // renders it beside Confirm and fires `onExtra` (never `onConfirm`); when
-    // only the legacy `globalShowDeleteConfirmModal` fallback is present the
-    // extra button is simply not drawn, leaving the row to the other actions.
-    extraLabel: _atT('at.dialog.gearPackConfirm.extra', 'Confirm Pack & Continue'),
-    // Visual emphasis (user request): "Confirm Pack & Continue" is the primary,
-    // solid-green action, while "Start anyway" is the de-emphasized secondary
-    // choice.
-    confirmTone: 'secondary',
-    extraTone: 'positive-solid',
-    // The row is the CHOICE and leaving is chrome (user request: "in this case
-    // remove the Cancel"). Same shape the hazards review already uses: the ✕
-    // (and Esc / the overlay) dismisses, the two named actions decide. A third
-    // dismissal button beside them made the safe path look like a third
-    // equivalent option instead of the way out of a question.
-    closeOnly: true,
-    type: 'warning',
-    onConfirm: function () {
-      tdTripConfirmState.packedComplete = true;
-      atSaveConfirmState();
-      _deployActive();
-    },
-    onExtra: function () {
-      if (typeof window.globalFinishPacking === 'function') {
-        try { window.globalFinishPacking(); } catch (_) {}
-      }
-      // The write is repeated after the gesture so the button keeps its promise
-      // even when the seam is absent or threw: confirming is idempotent, and
-      // "Confirm Pack & Continue" must never continue with the pack
-      // unconfirmed. (Same single write "Start anyway" uses.)
-      tdTripConfirmState.packedComplete = true;
-      atSaveConfirmState();
-      _deployActive();
-    }
-  })) {
-    return;
   }
   _deployActive();
 }
