@@ -8415,6 +8415,20 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
         adviceEndAt = adviceAt(TA.recommendedCamp(adviceBase, adviceSun));
       }
       if (adviceEndAt) add(adviceEndAt, adviceQuick ? 'bestReturn' : 'bestCamp');
+      // A ROUND TRIP returns home too (user report 2026-11-17: the forecast
+      // timeline's "Recommended return" was missing from the log). The last
+      // day's own sunset is the advice — the same `recommendedCamp` engine,
+      // evaluated on the day the trip ends, so the two surfaces agree.
+      if (!adviceQuick && d.roundTrip && tripEndMs > 0 && typeof TA.recommendedCamp === 'function') {
+        var endDayDate = new Date(tripEndMs);
+        var endSun = (typeof TA.computeSunTimes === 'function') ? TA.computeSunTimes(endDayDate) : null;
+        var retTxt = TA.recommendedCamp(endDayDate, endSun);
+        var retMin = (typeof TA.parseTimeToMinutes === 'function') ? TA.parseTimeToMinutes(retTxt) : null;
+        if (retMin != null && isFinite(retMin)) {
+          var endDayStart = new Date(endDayDate.getFullYear(), endDayDate.getMonth(), endDayDate.getDate()).getTime();
+          add(endDayStart + Number(retMin) * 60000, 'bestReturn');
+        }
+      }
     }
   } catch (_) { /* partial boot: no advice rows, never a crash */ }
   // A sun event that predates the trip's own creation is not this trip's log
