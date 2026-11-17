@@ -14318,6 +14318,15 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'both side strips offer Route & Stops');
   tester.assert(ct.indexOf('data-i18n="widget.activeTrip.tab.route"') !== -1,
     'the merged tab reuses the translated route label');
+  // The route view is the trip's own data, not a map-plugin surface: the tab
+  // must not disappear with the map plugin (user report 2026-11-17: on trail
+  // only Briefing and Timeline were offered), and pressing it must reuse the
+  // mounted widget instead of rebuilding the panel.
+  var atSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(atSrc.indexOf("atMapPluginEnabled() ? '<button") === -1,
+    'neither side strip withholds Route & Stops with the map plugin');
+  tester.assert(atSrc.indexOf("if (!host.querySelector('.atf-widget')") !== -1,
+    'the route press reuses the mounted widget instead of remounting it');
 
   // The category menu is anchored under its trigger, so a SHORT log must not
   // clip it: the scroll box releases overflow while the menu is open, and the
