@@ -14441,6 +14441,11 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(quickAdviceRows.some(function (r) { return r.kind === 'bestReturn'; })
     && !quickAdviceRows.some(function (r) { return r.kind === 'bestCamp'; }),
     'a sub-day trip pairs the start with a best RETURN, as the forecast timeline does');
+  var roundAdviceRows = w.atBuildTripTimelineRows(Object.assign({}, DRAFT, { roundTrip: true }), CS);
+  tester.assert(roundAdviceRows.some(function (r) { return r.kind === 'bestCamp'; })
+    && roundAdviceRows.some(function (r) { return r.kind === 'bestReturn'; }),
+    'a round trip states both the camp and the return advice (got '
+      + JSON.stringify(roundAdviceRows.map(function (r) { return r.kind; })) + ')');
   w.TripTimeAdvisor = prevAdvisor;
 
   // "You are here": a started trip marks the current clock inside the log and
