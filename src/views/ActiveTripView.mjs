@@ -2532,11 +2532,11 @@ var AT_CANVAS_TEMPLATE =
           '<button type="button" class="at-side-tab" id="at-side-tab-timeline" role="tab" aria-selected="false" aria-controls="at-side-timeline-pane" data-at-briefing-tab="timeline" data-i18n="at.timeline.tab">Timeline</button>' +
           // Route & Stops is the Active Trip panel's third view (user request
           // 2026-11): its widget tab bar merged into this strip, so the strip
-          // offers the three views a live trip has. The view is the TRIP's own
-          // route data — the map plugin owns the map card, not the stop list —
-          // so withholding the tab with the plugin left a deployed trip with no
-          // way to reach its stops (user report 2026-11-17).
-          '<button type="button" class="at-side-tab" role="tab" aria-selected="false" data-atf-side-tab="route" data-i18n="widget.activeTrip.tab.route">Route &amp; Stops</button>' +
+          // offers the three views a live trip has. It is a LIVE view: before
+          // the trip starts its stops are the plan the Briefing route card
+          // already states, so the tab ships hidden and is revealed once the
+          // confirm state has a start stamp (user request 2026-11-17).
+          '<button type="button" class="at-side-tab" role="tab" aria-selected="false" hidden data-atf-route-link data-atf-side-tab="route" data-i18n="widget.activeTrip.tab.route">Route &amp; Stops</button>' +
         '</div>' +
         // User request: the overview cards (Route/Sun/Conditions/Lunar/
         // Quick Risks) render first — the My Notes section sits BELOW the
@@ -5404,6 +5404,10 @@ function atWireDeprecatedBanner(canvas) {
 
 function atHydrateBriefingCards(canvas) {
   if (!canvas) return;
+  // The planning strip's Route & Stops tab exists only once the trip is live
+  // (user request 2026-11-17). The mount is the one pass guaranteed to run on
+  // a page load of an already-started trip.
+  try { atSyncRouteLinkAvailability(); } catch (_) {}
   const draft = atReadTripDraft();
   try { atHydrateOverview(canvas, draft); } catch (_) {}
   // User request: the Briefing side panel carries a My Notes section — the
@@ -9996,6 +10000,9 @@ function atSetBriefingTab(panel, tab) {
     var pane = panel.querySelector('#at-side-timeline-pane');
     if (pane) pane.hidden = !timeline;
     if (timeline) atRenderBriefingTimeline(panel);
+    // A tab switch is also the moment the trip's state is re-read: reveal the
+    // live Route & Stops view only when the trip has actually started.
+    try { atSyncRouteLinkAvailability(); } catch (_) {}
     return true;
   } catch (_) { return false; }
 }
@@ -19063,6 +19070,30 @@ function atSyncOfflineReadyVerdict(canvas) {
 // Timeline strip, so this one function owns the press — reveal the Active Trip
 // panel, make sure its widget is mounted, and activate the route pane through
 // the widget's own activator. No second copy of the tab state.
+// Route & Stops is a LIVE view (user request 2026-11-17): before the trip
+// starts, its stops are still the plan the Briefing route card already states,
+// so the planning strip does not offer the tab. The tab ships `hidden`; this
+// sync reveals it once the confirm state carries a start stamp (or a live
+// state), and hides it again if that state is cleared.
+function atSyncRouteLinkAvailability() {
+  try {
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return false;
+    var cs = (typeof atLoadConfirmState === 'function') ? (atLoadConfirmState() || {}) : {};
+    var started = Number(cs.startedAt) > 0 || cs.tripState === 'active';
+    var links = document.querySelectorAll('[data-atf-route-link]');
+    for (var i = 0; i < links.length; i++) {
+      var link = links[i];
+      if (!link) continue;
+      if (started) {
+        if (typeof link.removeAttribute === 'function') link.removeAttribute('hidden');
+      } else if (typeof link.setAttribute === 'function') {
+        link.setAttribute('hidden', '');
+      }
+    }
+    return started;
+  } catch (_) { return false; }
+}
+
 function atSyncSideRouteTab(on) {
   try {
     if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return false;
@@ -19214,6 +19245,7 @@ if (typeof window !== 'undefined') {
   window.atRenderBriefingTimeline = atRenderBriefingTimeline;
   window.atTimelineSummaryRows = atTimelineSummaryRows;
   window.atSetBriefingTab = atSetBriefingTab;
+  window.atSyncRouteLinkAvailability = atSyncRouteLinkAvailability;
   window.atSetActiveTripSideTab = atSetActiveTripSideTab;
   window.atBuildTripTimelineRows = atBuildTripTimelineRows;
   window.atBuildTripChecks = atBuildTripChecks;

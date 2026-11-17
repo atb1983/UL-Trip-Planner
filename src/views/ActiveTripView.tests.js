@@ -14318,6 +14318,8 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'both side strips offer Route & Stops');
   tester.assert(ct.indexOf('data-i18n="widget.activeTrip.tab.route"') !== -1,
     'the merged tab reuses the translated route label');
+  tester.assert(/hidden\s+data-atf-route-link[^>]*data-atf-side-tab="route"/.test(ct),
+    'the planning strip ships Route & Stops hidden until the trip starts');
   // The route view is the trip's own data, not a map-plugin surface: the tab
   // must not disappear with the map plugin (user report 2026-11-17: on trail
   // only Briefing and Timeline were offered), and pressing it must reuse the
@@ -14327,12 +14329,16 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'neither side strip withholds Route & Stops with the map plugin');
   tester.assert(atSrc.indexOf("if (!host.querySelector('.atf-widget')") !== -1,
     'the route press reuses the mounted widget instead of remounting it');
+  tester.assert(/Number\(cs\.startedAt\) > 0 \|\| cs\.tripState === 'active'/.test(atSrc),
+    'and the route view is revealed only by a real start stamp');
 
   // The category menu is anchored under its trigger, so a SHORT log must not
   // clip it: the scroll box releases overflow while the menu is open, and the
   // menu paints above the rows/cards below (user report 2026-11-17: pills
   // appeared behind other components when the timeline was short).
   var timelineCss = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  tester.assert(/\.at-side-tab\[hidden\]\s*\{\s*display:\s*none/.test(timelineCss),
+    'hidden wins over the pill display, so the tab cannot leak before departure');
   tester.assert(/\.at-side-timeline:has\(\.at-tl-filters-pop:not\(\[hidden\]\)\) \{\s*overflow: visible;/.test(timelineCss),
     'an open category menu escapes the log scroll box');
   tester.assert(/\.at-tl-filters-pop \{[^}]*z-index: 60;[^}]*max-height: min\(60vh, 320px\);[^}]*overflow-y: auto;/.test(timelineCss),

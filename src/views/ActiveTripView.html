@@ -9094,6 +9094,10 @@
     color: var(--accent, #06b6d4);
   }
   .at-tl-filter-pill.on .at-tl-filter-check::before { content: '✓'; }
+  /* A view that does not exist yet stays out of the strip (user request
+     2026-11-17): Route & Stops is a live view and ships `hidden`, which must
+     win over the pill's own display. */
+  .at-side-tab[hidden] { display: none !important; }
   .at-tl-row {
     display: grid;
     /* The stamp is 13 characters ("Nov 16 · 13:36"); 78px was narrower than
