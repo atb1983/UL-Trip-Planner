@@ -506,6 +506,109 @@ function _missingLabel(list) {
 }
 
 /**
+ * The trip's NAMED places (home, destination, extra stops) in trip order,
+ * deduped by the same ~½ km cell the store uses.
+ *
+ * Separate from `_tripLocations`: that list feeds the cache TARGETS, which are
+ * deliberately collapsed within the 50 km reuse radius (one fetch covers the
+ * group). This list is what the user thinks of as "the places of this trip" and
+ * must stay one-per-place, or the row could never say that a place is being
+ * covered by a neighbour's copy.
+ */
+function _namedTripPlaces(state) {
+  var out = [];
+  var seen = {};
+  function add(key) {
+    var p = _locParams(state, key);
+    if (!_payloadHasCoords(p)) return;
+    var cell = Number(p.lat).toFixed(3) + ',' + Number(p.lon).toFixed(3);
+    if (seen[cell]) return;
+    seen[cell] = true;
+    var name = '';
+    try {
+      if (typeof tdEnvSelectedLocLabel === 'function') name = String(tdEnvSelectedLocLabel(state, key) || '');
+    } catch (_) { name = ''; }
+    if (!name) name = String(p.name || '').trim();
+    if (!name) name = (key === 'origin')
+      ? _t('designer.offline.places.home', 'Home')
+      : _t('designer.offline.places.destination', 'Destination');
+    out.push({ key: key, params: p, name: name });
+  }
+  if (!state) return out;
+  if (state.origin) add('origin');
+  if (state.destination) add('destination');
+  if (state.destinations && state.destinations.length) {
+    for (var i = 0; i < state.destinations.length; i++) add('destination-' + (i + 1));
+  }
+  return out;
+}
+
+/**
+ * One sentence about the trip's PLACES, not the cache entries.
+ *
+ * The forecast row counted TARGETS, and targets collapse within the 50 km reuse
+ * radius — so a two-place trip whose destination was covered by the home copy
+ * read "1/1 forecasts cached", which answers "did the trip get its weather?"
+ * but never tells the user WHICH place is relying on a reused copy (user
+ * request 2026-11-17: "tell me if we have the forecast for the 2 locations or
+ * if we are reusing but mention this to the user"). This states it plainly:
+ * both saved, one reused (and from where), or which place has none.
+ *
+ * Empty for a trip with fewer than two distinct places — there is nothing to
+ * compare, and the row's own count still explains that case.
+ */
+function _placesNote(state) {
+  var places = _namedTripPlaces(state);
+  if (places.length < 2) return '';
+  var items = [];
+  for (var i = 0; i < places.length; i++) {
+    var own = _readTripForecast(places[i].params);
+    var has = !!(own && own.state !== 'none');
+    var source = '';
+    if (!has) {
+      for (var j = 0; j < places.length; j++) {
+        if (j === i) continue;
+        var rj = _readTripForecast(places[j].params);
+        if (rj && rj.state !== 'none' && _sameCell(places[i].params, places[j].params)) {
+          source = places[j].name;
+          break;
+        }
+      }
+    }
+    items.push({ name: places[i].name, own: has, source: source });
+  }
+  var missing = [];
+  var reused = [];
+  for (var k = 0; k < items.length; k++) {
+    if (items[k].own) continue;
+    if (items[k].source) reused.push(items[k]);
+    else missing.push(items[k]);
+  }
+  var and = _t('designer.offline.places.and', '&');
+  function joinNames(list) {
+    var names = list.map(function (it) { return it.name; });
+    if (names.length <= 1) return names[0] || '';
+    if (names.length === 2) return names[0] + ' ' + and + ' ' + names[1];
+    return names.slice(0, -1).join(', ') + ' ' + and + ' ' + names[names.length - 1];
+  }
+  if (missing.length) {
+    return _t('designer.offline.places.missing', 'No forecast for {places}',
+      { places: joinNames(missing) });
+  }
+  if (reused.length === 1) {
+    return _t('designer.offline.places.reuse', '{place} reuses {source}’s forecast (same weather area)',
+      { place: reused[0].name, source: reused[0].source });
+  }
+  if (reused.length > 1) {
+    return _t('designer.offline.places.reuseMany', '{n} places reuse a nearby forecast',
+      { n: reused.length });
+  }
+  return places.length === 2
+    ? _t('designer.offline.places.savedBoth', 'Forecast saved for both places')
+    : _t('designer.offline.places.savedAll', 'Forecast saved for all {n} places', { n: places.length });
+}
+
+/**
  * Render the whole card. `state` is the designer draft state (the same object
  * tdResolveForecastLocation reads), so the forecast row describes the location
  * the trip's Conditions card is showing — not the home base.
@@ -546,6 +649,10 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
   // Measure ALL whole-trip forecast targets (named points + envelope clusters),
   // so readiness matches what cache-all stores and what the trip envelope uses.
   var fcSum = _forecastTargetsSummary(state);
+  // Per-PLACE coverage (own copy vs reused from a neighbour), computed from the
+  // same store reads; the row states it so "1/1 cached" can never hide that
+  // one of the two places only has the other's weather.
+  var placeNote = _placesNote(state);
   var fc = { state: fcSum.state, ageMs: 0, ts: null };
   var fcChip, fcSub;
   if (fcSum.total === 0) {
@@ -555,7 +662,9 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
   } else if (fcSum.state === 'none') {
     fcChip = { state: 'none', label: _t('designer.offline.state.none', 'Needs signal') };
     fcSub = (fcSum.saved > 0)
-      ? _t('designer.offline.forecast.partialCount', '{saved}/{total} forecasts cached — cache everything for full offline coverage', { saved: fcSum.saved, total: fcSum.total })
+      ? (placeNote
+          ? placeNote + ' — ' + _t('designer.offline.forecast.cacheHint', 'cache everything for full offline coverage')
+          : _t('designer.offline.forecast.partialCount', '{saved}/{total} forecasts cached — cache everything for full offline coverage', { saved: fcSum.saved, total: fcSum.total }))
       : _t('designer.offline.forecast.none', 'Not saved yet — needs a connection');
   } else {
     // Use newest age among saved targets for display.
@@ -583,13 +692,19 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
       : (_recentlyFetched()
           ? _t('designer.offline.forecast.live', 'Live')
           : _t('designer.offline.forecast.saved', 'On this device'));
-    fcSub = fcSum.total > 1
-      ? _t('designer.offline.forecast.countTotal', '{saved}/{total} forecasts cached', { saved: fcSum.saved, total: fcSum.total }) + ' · ' + lead + ' · ' + when
-      : lead + ' · ' + when;
+    fcSub = placeNote
+      ? placeNote + ' · ' + lead + ' · ' + when
+      : (fcSum.total > 1
+          ? _t('designer.offline.forecast.countTotal', '{saved}/{total} forecasts cached', { saved: fcSum.saved, total: fcSum.total }) + ' · ' + lead + ' · ' + when
+          : lead + ' · ' + when);
   }
   _setState(card.querySelector('[data-bind="td-off-forecast-state"]'), fcChip.state, fcChip.label);
   _setSub(card, 'td-off-forecast-sub', fcSub);
-  _setRowTip(card, 'forecast', _forecastSubTitle(state, fcSum.tipParams));
+  // The places clause rides the row's tooltip too: the row states which weather
+  // is stored, and "reused from X" is part of that answer.
+  var fcTip = _forecastSubTitle(state, fcSum.tipParams);
+  if (placeNote) fcTip = fcTip ? fcTip + ' · ' + placeNote : placeNote;
+  _setRowTip(card, 'forecast', fcTip);
 
   // ── Map row ─────────────────────────────────────────────────────────
   // A reading already taken for THIS area is reused, so a re-render (a state
