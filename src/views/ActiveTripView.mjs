@@ -9254,10 +9254,11 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     var structureOn = showStructure && atTimelineFilterOn('plan');
     var condHtml = atTimelineConditionsHtml(draftNow, csNow);
     var checksHtml = atTimelineChecksHtml(csNow);
-    // The checklist takes its own place in the clock order: before the first
-    // row that happens after its earliest stamp (user report 2026-11-17).
+    // The checklist belongs to the pre-departure card that raises it, so it
+    // renders directly under the conditions door (user request 2026-11-17).
+    // Its own rows stay sorted by their stamps; the block itself is not a dated
+    // event in the clock stream.
     var checksAt = atTimelineChecksEarliest(csNow);
-    var checksPlaced = false;
     // Trip conditions leads the log; departure (planned start) sits directly
     // below it, then trip creation and the rest of the timeline.
     var departureHtml = '';
@@ -9388,10 +9389,6 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       }
       var when = atTimelineWhen(row.at);
       if (!when) continue;
-      if (structureOn && !checksPlaced && checksAt > 0 && row.at > checksAt) {
-        html += checksHtml;
-        checksPlaced = true;
-      }
       if (nowHtml && !nowInserted && row.kind !== 'created' && row.at > nowShowMs) {
         html += nowHtml;
         nowInserted = true;
@@ -9441,7 +9438,6 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       }
       html += rowHtml;
     }
-    if (structureOn && !checksPlaced) html += checksHtml;
     if (nowHtml && !nowInserted) html += nowHtml;
     if (earlierPlaced) {
       var earlierLabel = _atT('at.timeline.earlier', 'Earlier · {n} entries', { n: earlierCount });
@@ -9452,7 +9448,8 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     }
     // The conditions door leads the log; departure is shown directly below it,
     // then trip creation and the remaining timeline rows.
-    var bodyHtml = (structureOn ? condHtml : '') + departureHtml + createdHtml + html;
+    var bodyHtml = (structureOn ? condHtml + departureHtml + checksHtml : '')
+      + createdHtml + html;
     if (!atTimelineAnyFilterOn()) {
       bodyHtml = '<p class="at-tl-empty">'
         + escapeHtml(_atT('at.timeline.filtersEmpty', 'All categories are hidden — use ⋯ to show rows.')) + '</p>';
