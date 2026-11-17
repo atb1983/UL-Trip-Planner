@@ -1115,6 +1115,14 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'active: the Trip Status card is gone — its facts render as a strip in the companion host');
     t.assert(fullHtml.indexOf('atf-companion-host') !== -1,
       'active: the status strip renders inside the companion host');
+    // Removing the Trip Status card also removed its surface, leaving the
+    // strip as loose text inside the host (user report 2026-11-17: "missing the
+    // outer card. we used to have it"). The strip owns the card chrome now.
+    t.assert(fullHtml.indexOf('atf-status-strip atf-status-card') !== -1,
+      'active: the strip carries the outer card surface again');
+    const stripCardRule = (mjsSrc.match(/\.atf-status-card \{[^}]*\}/) || [''])[0];
+    t.assert(/border-radius:16px/.test(stripCardRule) && /background:linear-gradient/.test(stripCardRule),
+      'active: the card surface is real chrome, not just layout');
     t.assert(fullHtml.indexOf('📍 3 stops') !== -1 && fullHtml.indexOf('📍 24.0 km') === -1,
       'active: the chip counts stops and never repeats the route distance');
     t.assert(fullHtml.indexOf('💧 3.4L') !== -1 && fullHtml.indexOf('🍎 1,850 kcal') !== -1

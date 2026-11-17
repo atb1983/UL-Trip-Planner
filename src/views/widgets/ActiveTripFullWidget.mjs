@@ -1252,8 +1252,12 @@ function _injectActiveTripStyles() {
     '.atf-status-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }' +
     '.atf-status-window { margin-left:auto; display:flex; flex-direction:column; align-items:flex-end; gap:4px; min-width:138px; max-width:208px; }' +
     // Active trips: the status facts live in a strip inside the Trip Dialer
-    // companion host (see statusCardHtml), so this row is a band, not a card.
+    // companion host (see statusCardHtml). The strip lost its surface when the
+    // old Trip Status card was removed and read as loose text inside the host
+    // (user report 2026-11-17: "missing the outer card. we used to have it"),
+    // so it carries the card chrome itself — one surface, not a second card.
     '.atf-status-strip { display:flex; flex-direction:column; gap:8px; }' +
+    '.atf-status-card { padding:12px; border:1px solid rgba(255, 255, 255, 0.1); border-radius:16px; background:linear-gradient(165deg, rgba(15, 23, 42, 0.85) 0%, rgba(8, 14, 28, 0.92) 100%); box-shadow:0 10px 28px rgba(0, 0, 0, 0.38), inset 0 1px 1px rgba(255, 255, 255, 0.07); }' +
     '.atf-status-strip .atf-status-window { margin-left:0; align-items:stretch; max-width:none; }' +
     '.atf-status-hero--strip { flex-wrap:wrap; gap:8px 12px; }' +
     '.atf-status-doors { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }' +
@@ -4484,7 +4488,7 @@ function mountActiveTripFull(slotEl, props) {
   // second card. Pre-deploy and complete keep the full card (countdown, chips,
   // Open map).
   var activeStatusHtml = (state === 'active')
-    ? '<div class="atf-status-strip">' +
+    ? '<div class="atf-status-strip atf-status-card">' +
         // The live clock and its phase line keep their ids: the ticker in this
         // widget rewrites them every second, and a merged status surface still
         // owes the user the running mission clock.
