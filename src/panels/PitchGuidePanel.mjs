@@ -451,6 +451,87 @@ function _pgActiveLocation(draft, listHint) {
   return list[0] || { label: '', query: 'Current Location' };
 }
 
+// Does this payload carry live daily rows? The ONE gate the guide's location
+// read and its nearby-reuse fallback both use, so they cannot disagree about
+// what "we have a forecast" means.
+function _pgPayloadHasLive(wx) {
+  return !!(wx && wx.current && Array.isArray(wx.days) && wx.days.length);
+}
+
+// The weather the guide should describe for `loc`.
+//
+// The trip's forecast is fetched per weather CLUSTER, not per label: two trip
+// places within the owner's reuse radius (50 km, `tdTripEnvelopeClusters`)
+// share ONE reading, so the second place has no payload under its own name
+// even though the forecast for it exists. Asking the service for the picked
+// label alone therefore declared a nearby place unforecastable (user report
+// 2026-11-17: "we did have the forecast for that location — both locations
+// were close enough to reuse the forecast from the first location"). Read the
+// picked place first; only when that is empty, read a trip place in the SAME
+// reuse cluster. The cluster seam owns the radius — this code keeps no copy
+// of it. Returns { wx, sharedFrom }; `sharedFrom` is '' when the pick's own
+// payload answered.
+function _pgReadLocationWeather(ws, draft, loc, locList) {
+  var read = function (query) {
+    try { return ws.getWeatherData(query || 'Current Location', false, 'live'); } catch (_) { return null; }
+  };
+  var own = read(loc && loc.query);
+  if (_pgPayloadHasLive(own)) return { wx: own, sharedFrom: '' };
+  var w = (typeof window !== 'undefined') ? window : null;
+  var RU = w && w.RouteUiHelpers;
+  var cluster = (w && typeof w.tdTripEnvelopeClusters === 'function') ? w.tdTripEnvelopeClusters : null;
+  if (!w || !cluster || !RU || typeof RU.orderedTripPoints !== 'function') {
+    return { wx: own, sharedFrom: '' };
+  }
+  var pts = [];
+  try { pts = RU.orderedTripPoints(draft || {}) || []; } catch (_) { pts = []; }
+  var findPt = function (label) {
+    var want = String(label || '').trim().toLowerCase();
+    if (!want) return null;
+    for (var i = 0; i < pts.length; i++) {
+      var p = pts[i];
+      if (!p || typeof p.lat !== 'number' || typeof p.lon !== 'number') continue;
+      if (String(p.name || '').trim().toLowerCase() === want) return p;
+    }
+    return null;
+  };
+  var activePt = findPt(loc && loc.label);
+  if (!activePt) {
+    // The default location IS the trip's start, which orderedTripPoints names
+    // first; a label the picker cannot match still describes that point.
+    activePt = (pts[0] && typeof pts[0].lat === 'number' && typeof pts[0].lon === 'number') ? pts[0] : null;
+  }
+  if (!activePt) return { wx: own, sharedFrom: '' };
+  var candidates = Array.isArray(locList) ? locList : [];
+  for (var c = 0; c < candidates.length; c++) {
+    var cand = candidates[c];
+    if (!cand || cand.label === (loc && loc.label)) continue;
+    var candPt = findPt(cand.label);
+    if (!candPt) continue;
+    var sameCell = false;
+    try {
+      var groups = cluster([
+        { lat: activePt.lat, lon: activePt.lon },
+        { lat: candPt.lat, lon: candPt.lon }
+      ]) || [];
+      sameCell = groups.length === 1;
+    } catch (_) { sameCell = false; }
+    if (!sameCell) continue;
+    var shared = read(cand.query);
+    if (_pgPayloadHasLive(shared)) return { wx: shared, sharedFrom: cand.label };
+  }
+  return { wx: own, sharedFrom: '' };
+}
+
+// What the guide says when the reading came from a nearby trip place instead
+// of the picked place's own forecast.
+function _pgSharedForecastNoticeHtml(loc, from) {
+  return '<div class="pg-location-notice" role="status">' + _pgIconSpan('svgAlert', '') + ' ' +
+    _pgEsc(_pgT('widget.pitch.locationShared',
+      'No separate forecast for {loc} — using {from}, the same weather within 50 km.',
+      { loc: loc || '—', from: from || '—' })) + '</div>';
+}
+
 // The location picker: the place the guide (and its forecast) describes. Only
 // drawn when the trip names more than one place; the active one is selected.
 function _pgLocationPickerHtml(locChoices) {
@@ -1034,6 +1115,7 @@ function _pgGetItineraryDays() {
   var loc = _pgActiveLocation(draft, locList);
 
   var wx = null;
+  var sharedFrom = '';
   if (typeof window !== 'undefined') {
     // Route through the canonical AT weather accessor when loaded (same as
     // every AT surface + tdSetWeatherService('live')): it installs or
@@ -1046,13 +1128,13 @@ function _pgGetItineraryDays() {
     } catch (_) { /* fall through to the legacy chain */ }
     if (!ws) ws = window.__tdWeatherService || window.WeatherInteractor || (typeof window.WeatherService === 'function' ? new window.WeatherService(new window.MockWeatherProvider()) : null);
     if (ws && typeof ws.getWeatherData === 'function') {
-      try {
-        wx = ws.getWeatherData(loc.query || 'Current Location', false, 'live');
-      } catch (_) {}
+      var wxRead = _pgReadLocationWeather(ws, draft, loc, locList);
+      wx = wxRead.wx;
+      sharedFrom = wxRead.sharedFrom;
     }
   }
 
-  if (!wx || !wx.current || !Array.isArray(wx.days) || !wx.days.length) {
+  if (!_pgPayloadHasLive(wx)) {
     var noWeather = [];
     noWeather.hasLive = false;
     return noWeather;
@@ -1302,6 +1384,9 @@ function _pgGetItineraryDays() {
   // location these rows describe (the ribbon states it ONCE).
   days._tripStartIso = startIso || null;
   days._location = loc.label || '';
+  // Which trip place supplied the reading, when it was not the pick's own
+  // forecast ('' = the picked place answered for itself).
+  days._sharedFrom = sharedFrom || '';
   days._locations = locList;
   days._campSet = campSet;
   days.hasLive = true;
@@ -3016,7 +3101,12 @@ function pitchGuidePanelMount(slotEl, props) {
       return;
     }
   } else {
-    _pgLocationNotice = '';
+    // A reading shared from a nearby trip place is a USABLE forecast, so the
+    // pick stays — but the guide says which place it came from rather than
+    // presenting one place's weather as another's own.
+    _pgLocationNotice = (days && days._sharedFrom)
+      ? _pgSharedForecastNoticeHtml(attemptedLoc, days._sharedFrom)
+      : '';
   }
   _pgMountDays = days;
   _pgMountTrip = tripKey;
