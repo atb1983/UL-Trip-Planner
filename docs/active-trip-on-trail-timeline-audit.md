@@ -1088,3 +1088,47 @@ one evening row, of kind `camp`, with `pitchBreak` still present. Verified with
 `audit:i18n-parity` (9760 + 9760 keys, both locales covering the new six),
 `npm run sync:esm`, `npm run build` and `check:public-freshness`.
 `en`/`es` of the new copy: "Heavy rain up to {n}%" / "Lluvia intensa de hasta {n}%".
+
+### Revision 17 (2026-11-18) — route feasibility, and the arrival it moves
+
+The score's Route row compared km/day against one capacity number per activity
+(`ROUTE_CAPACITY_KM_DAY`), which can tell a long day from a short one but not a
+long day from a day with three usable hours — and it charged nothing for
+breaks, nor for the night a multi-day plan spends in a tent. User request:
+grade the route from the plan itself, with no new question for the user.
+
+`atRouteFeasibility(draft)` is now the one derivation:
+
+- **Pace bands, not a capacity table.** `walk` is city/paved (4.0–5.0 km/h) and
+  `hike` is offroad (3.0–4.5); run 8–12, cycle 15–25. The activity is the
+  terrain assumption, so nothing is asked; `ROUTE_CAPACITY_KM_DAY` survives
+  only as the fallback band for a custom/legacy activity.
+- **The plan's own clock.** A normal trail day is 10 usable hours, and the
+  window must still hold the nights: 8 h sleep and 45 min of pitching per night
+  are subtracted before anything is compared. A day trip has no night; the camps
+  the plan states (`itinerarySchedule.overnightCamps`) win over the day count.
+- **Breaks are paid for before the comparison** (10 min per moving hour), and
+  the plan's own `ascent` costs Naismith minutes (1 per 10 m) — read from keys
+  the designer already writes (`ascent`, `ascentM`, saved-route stats), never
+  from a new input.
+- **Two tiers.** `tight` above 85 % of the usable time (amber, `sev: 'med'`,
+  1–8 points) and `infeasible` above 100 % (severe, `sev: 'high'`, 18–28,
+  capped at `ROUTE_PENALTY_CAP`). Missing distance or duration is still
+  unscorable — no row, `n/a`, no fabricated 100/100.
+
+The verdict is read, not re-derived, by every surface: the hero row and the
+full score card (number, tier and the `why` sentence with its arithmetic), the
+trip log's **pace hazard** (`at.timeline.hazPaceTight` / `…Severe`, EN + ES,
+raised at the instant the day's usable walking runs out, `med`/`high`), and the
+**arrival extension** — a *derived* `destination`/`plannedReturn` is moved by
+exactly `overrunMin`, never further, while a stop that carries its own planned
+time is the user's and is never touched.
+
+Tests (`ActiveTripView.tests.js`): 50 km in one day is infeasible/severe with
+breaks counted and arithmetic in the reason line; 30 km over three days fits
+and pays for its two nights; a day trip has no night; a stated 600 m ascent adds
+60 min; the city band is faster than the offroad one; and a 50 km day-trip draft
+raises one severe pace hazard in the log and extends its derived arrival past
+the window end. `ScoreFullWidget` and the three-phase suite stay green;
+`audit:i18n-parity`, `npm run sync:esm`, `npm run build` and
+`check:public-freshness` pass.
