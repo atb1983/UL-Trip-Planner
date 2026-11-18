@@ -9580,11 +9580,24 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     }
     // Earlier history folds into one disclosure (user suggestion): rows older
     // than two hours of a started trip are context, not the current day, while
-    // every record row (check-in, break, note, journal, pace) stays visible.
+    // every record row (check-in, break, note, journal, intake, pace) stays
+    // visible. Once the trip has started, pre-departure checks and the
+    // created/started milestones are trip-start history and fold into Earlier.
     var earlierCut = nowMs - 2 * 3600000;
+    var foldStartHistory = !!tripHasStarted;
     var earlierRows = '';
     var earlierCount = 0;
     var earlierPlaced = false;
+    // Pre-departure checks lead the log before departure; once started they
+    // belong in Earlier (before created/started) in their original order.
+    var checksFolded = false;
+    if (foldStartHistory && structureOn && checksHtml) {
+      earlierPlaced = true;
+      earlierRows += checksHtml;
+      earlierCount += 1;
+      checksFolded = true;
+      html += '__AT_TL_EARLIER__';
+    }
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
       if (!atTimelineFilterOn(row.cat)) continue;
@@ -9702,7 +9715,10 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         '<span class="at-tl-text">' + escapeHtml(label)
           + (rowDone ? ' <span class="at-tl-check" aria-hidden="true">✓</span>' : '') + '</span>' +
       '</div>';
-      if (tripHasStarted && row.at < earlierCut && !AT_TIMELINE_EARLIER_SKIP[row.kind]) {
+      var isStartHistoryRow = foldStartHistory && (row.kind === 'created' || row.kind === 'started');
+      var skipEarlier = !!AT_TIMELINE_EARLIER_SKIP[row.kind];
+      if (isStartHistoryRow) skipEarlier = false;
+      if (tripHasStarted && !skipEarlier && (isStartHistoryRow || row.at < earlierCut)) {
         if (!earlierPlaced) { earlierPlaced = true; html += '__AT_TL_EARLIER__'; }
         earlierRows += rowHtml;
         earlierCount++;
@@ -9718,11 +9734,10 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         + escapeHtml(earlierLabel) + '</button>'
         + '<div class="at-tl-earlier-body"' + (atTimelineEarlierOpen ? '' : ' hidden') + '>' + earlierRows + '</div>');
     }
-    // The conditions door and its checklist lead the log; every DATED row — the
-    // planned start and trip creation included — then reads in clock order
-    // (user report 2026-11-17: created 19:04 rendered below a 19:13 planned
-    // start because departure and creation were hoisted out of the stream).
-    var bodyHtml = (structureOn ? condHtml + checksHtml : '') + html;
+    // The conditions door leads the log. Before departure the checklist sits
+    // under it; once started, pre-departure checks and created/started move
+    // into Earlier so the active trip log stays focused.
+    var bodyHtml = (structureOn ? (condHtml + (checksFolded ? '' : checksHtml)) : '') + html;
     if (!atTimelineAnyFilterOn()) {
       bodyHtml = '<p class="at-tl-empty">'
         + escapeHtml(_atT('at.timeline.filtersEmpty', 'All categories are hidden — use ⋯ to show rows.')) + '</p>';

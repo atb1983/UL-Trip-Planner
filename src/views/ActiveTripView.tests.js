@@ -15501,9 +15501,11 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? earlierHost : null; } },
     PAST_CAMP, CS);
   tester.assert(earlierHost.innerHTML.indexOf('at-tl-earlier') !== -1
-    && earlierHost.innerHTML.indexOf('Earlier · 2 entries') !== -1
-    && earlierHost.innerHTML.indexOf('Trip started') !== -1,
-    'past plan history folds under one Earlier disclosure while the start stays visible (got '
+    && earlierHost.innerHTML.indexOf('Earlier · 5 entries') !== -1
+    && earlierHost.innerHTML.indexOf('Trip started') !== -1
+    && earlierHost.innerHTML.indexOf('Trip created') !== -1
+    && earlierHost.innerHTML.indexOf('at-tl-checks') !== -1,
+    'past plan history folds under one Earlier disclosure, including pre-departure checks and trip start (got '
       + ((earlierHost.innerHTML.match(/at-tl-earlier[^>]*>[^<]*/) || [''])[0]) + ')');
   tester.assert(/at-tl-row is-past[^>]*data-at-tl-kind="sunrise"|is-past[^>]*data-at-tl-kind="sunset"/.test(earlierHost.innerHTML)
     || earlierHost.innerHTML.indexOf('is-past') !== -1,
