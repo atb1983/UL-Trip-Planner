@@ -704,7 +704,7 @@ globalThis._tdDistFmt = function _tdDistFmt(km) {
 // travel order, joined by a dashed road; each node focuses and reveals the pill
 // it stands for, so the picture and the form stay one thing. It reads the
 // PILLS, not the state: whatever the chain shows is what the road shows.
-globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl) {
+globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmByPoint) {
   var root = (canvasEl && typeof canvasEl.querySelector === 'function')
     ? canvasEl.querySelector('#td-route-roadmap') : null;
   if (!root) return;
@@ -750,6 +750,20 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl) {
     name.className = 'td-roadmap-name';
     name.textContent = step.label;
     btn.appendChild(name);
+    // The distance FROM THE POINT ABOVE (user request 2026-11-18): the same
+    // numbers the total sums, so the parts always add up to the whole. It rides
+    // the node, not the pill, because the pill row is one line of controls and
+    // a second line there would fight the name's ellipsis.
+    var legKm = (legKmByPoint && Number(legKmByPoint[idx]) > 0) ? Number(legKmByPoint[idx]) : 0;
+    if (legKm > 0) {
+      var leg = doc.createElement('span');
+      leg.className = 'td-roadmap-leg';
+      leg.setAttribute('aria-hidden', 'true');
+      leg.textContent = _tdDistFmt(legKm) + ' km';
+      var prevName = steps[idx - 1] ? steps[idx - 1].label : '';
+      leg.setAttribute('title', _tdDistFmt(legKm) + ' km from ' + prevName);
+      btn.appendChild(leg);
+    }
     btn.addEventListener('click', function () {
       var target = step.target;
       if (!target) return;
@@ -837,16 +851,25 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
   if (pts.length < 2) { if (!_showPlanned()) _hideConn(); return; }
 
   var legs = [];
+  var legEnds = [];
   var prev = pts[0];
   for (var pi = 1; pi < pts.length; pi++) {
     var km = tdComputeHaversineDistance(prev.lat, prev.lon, pts[pi].lat, pts[pi].lon);
     if (km < 0.05) continue; // duplicate/zero-length pick — skip the gap
     legs.push(km);
+    legEnds.push(pi);
     prev = pts[pi];
   }
   if (!legs.length) { if (!_showPlanned()) _hideConn(); return; }
   var total = 0;
   for (var li = 0; li < legs.length; li++) total += legs[li];
+  // Every node after the first now states the leg that reaches it.
+  if (typeof tdRenderRouteRoadmap === 'function') {
+    try {
+      tdRenderRouteRoadmap(canvasEl,
+        (typeof tdLegByPoint === 'function') ? tdLegByPoint(pts.length, legs, legEnds) : null);
+    } catch (_) { /* the labels are additive */ }
+  }
 
   strip.hidden = false;
   if (conn) { conn.hidden = false; conn.removeAttribute('aria-hidden'); }
