@@ -19496,6 +19496,57 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the arrow is a style on the replacement line, not text inside the name');
   });
 
+  await tester.group('a risky swap is marked on its own row, with its reason under it', (t) => {
+    // User request (2026-11-18): "instead of having a separated component …
+    // highlight that specific item and then show expanded the explanation".
+    // The block used to carry ONE summary toggle above the list ("3 of these
+    // swaps may not suit this trip") and the reader had to match a reason back
+    // to a row by name; the warning is now the row itself.
+    const sb = buildSandbox();
+    try { vm.runInContext(stripEsm(routeHelpersSrc), sb.sandbox); } catch (e) { /* activity labels */ }
+    vm.runInContext(stripEsm(adviceSrc), sb.sandbox);
+    const html = sb.sandbox.buildGearPackAdviceHtml({
+      mode: 'recommended',
+      progress: { packed: 0, total: 5 },
+      delta: { dropped: [], added: [], dwG: 0, identical: true },
+      canUndo: false,
+      starters: [],
+      needsForecast: false,
+      canSwitchMode: true,
+      swaps: [
+        { name: 'Dog Pack / Carry', wt: 280, to: 'Dog Collapsible Bowl', toWt: 35, savesG: 245 },
+        { name: 'Fleece / Grid Jacket', wt: 250, to: 'Light Fleece / Grid Layer', toWt: 130, savesG: 120,
+          risk: { temp: true, act: false, tripTemp: '2–5°C', itemTemp: '12–15°C · 15–18°C · >20°C' } }
+      ]
+    });
+
+    t.assert(html.indexOf('gpa-swap-warn') === -1,
+      'the separate "may not suit this trip" summary is gone');
+    const fleeceAt = html.indexOf('Fleece / Grid Jacket');
+    const dogAt = html.indexOf('Dog Pack / Carry');
+    const fleeceRow = html.slice(html.lastIndexOf('<li', fleeceAt), html.indexOf('</li>', fleeceAt));
+    const dogRow = html.slice(html.lastIndexOf('<li', dogAt), html.indexOf('</li>', dogAt));
+    t.assert(/class="gpa-row gpa-row--swap gpa-row--warn"/.test(fleeceRow),
+      'the risky swap row is the one marked (got ' + fleeceRow.slice(0, 140) + ')');
+    t.assert(dogRow.indexOf('gpa-row--warn') === -1 && dogRow.indexOf('data-gpa-swap-why') === -1,
+      'a swap with no risk carries no warning control');
+
+    const toggle = /<button[^>]*data-gpa-swap-why="1"[^>]*>/.exec(fleeceRow);
+    t.assert(!!toggle, 'the row has its own warning disclosure');
+    t.assert(!!toggle && /aria-expanded="false"/.test(toggle[0])
+      && /aria-controls="gpa-swap-why-1"/.test(toggle[0]),
+      'collapsed by default, and pointed at the explanation it opens (got ' + (toggle ? toggle[0] : '') + ')');
+    t.assert(!!toggle && /aria-label="Why this swap may not suit this trip"/.test(toggle[0]),
+      'with an accessible name that says what it opens');
+
+    const body = /<div class="gpa-swap-why" id="gpa-swap-why-1"[^>]*>([\s\S]*?)<\/div>/.exec(fleeceRow);
+    t.assert(!!body && /hidden/.test(body[0]), 'the explanation is present but collapsed');
+    t.assert(!!body && body[1].indexOf('not rated for the temperature this trip needs (2–5°C)') !== -1,
+      'and it names the trip temperature it fails (got ' + (body ? body[1] : '') + ')');
+    t.assert(!!body && body[1].indexOf('12–15°C') !== -1,
+      'together with the range the replacement actually covers');
+  });
+
   await tester.group('the mode trade states only what it would change', (t) => {
     // User report: "this is showing elements that are already in the checklist.
     // it says Add windshirt for instance, with the same weight as the one already

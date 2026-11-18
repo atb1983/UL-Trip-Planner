@@ -108,7 +108,10 @@ var _starterSelKey = null;
  * slam shut the moment the user ticked something. It is a disclosure, not a
  * write — nothing here is persisted.
  */
-var _swapWarnOpen = false;
+// Which swap rows have their "why this may not suit the trip" detail open.
+// Keyed by the swap's index in the rendered list, so a repaint keeps the
+// explanation the user opened beside the swap it belongs to.
+var _swapWhyOpen = {};
 
 /** The items list's element id, the one every chip points `aria-controls` at. */
 function _itemsId() {
@@ -829,55 +832,12 @@ function _swapWhyText(risk) {
 }
 
 /**
- * THE WARNING ABOVE THE LIGHTER SWAPS — which of these savings costs fit.
- *
- * The rows below are chosen on layer and weight alone, so some of them are
- * lighter AND worse: an off-band replacement, or one rated for another
- * activity. That was invisible while the block only stated the saving (user
- * request: "add a warning if the elements shown may not fit the trip or if they
- * are risky").
- *
- * It is a DISCLOSURE, not a write: the summary line names the count and opens
- * the detail list — one row per risky swap, each with its own reason — so the
- * user decides with the trade in front of them. Absent when no swap carries a
- * risk, because a permanent "everything is fine" banner is noise.
+ * Does THIS swap carry a fit risk worth stating? `swap.risk` is Core's
+ * `GearKit.matchAxes` verdict against the trip's band × activity.
  */
-function _swapWarnHtml(list) {
-  var risky = [];
-  for (var i = 0; i < list.length; i++) {
-    var s = list[i] || {};
-    if (!s.name || !s.to) continue;
-    if (!s.risk || (!s.risk.temp && !s.risk.act)) continue;
-    risky.push(s);
-  }
-  if (!risky.length) return '';
-  var open = !!_swapWarnOpen;
-  var title = risky.length === 1
-    ? _t('widget.gearPack.advice.swapWarnOne', 'One of these swaps may not suit this trip')
-    : _t('widget.gearPack.advice.swapWarn', '{n} of these swaps may not suit this trip', { n: risky.length });
-  var bodyId = 'gpa-swap-warn-body';
-  var rows = '';
-  for (var r = 0; r < risky.length; r++) {
-    var sw = risky[r];
-    rows += '<li class="gpa-warn-row">'
-      + '<span class="gpa-warn-pair">'
-      + '<span class="gpa-name">' + _esc(sw.name) + '</span>'
-      + '<span class="gpa-warn-arrow" aria-hidden="true">\u2192</span>'
-      + '<span class="gpa-to">' + _esc(sw.to) + '</span>'
-      + '</span>'
-      + '<span class="gpa-warn-why">' + _esc(_swapWhyText(sw.risk)) + '</span>'
-      + '</li>';
-  }
-  return '<button type="button" class="gpa-swap-warn" data-gpa-swap-warn'
-    + ' aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="' + bodyId + '">'
-    + '<span class="gpa-swap-warn-ico" aria-hidden="true">\u26A0\uFE0F</span>'
-    + '<span class="gpa-swap-warn-txt">' + _esc(title) + '</span>'
-    + '<span class="gpa-swap-warn-chev" aria-hidden="true">\u25BE</span>'
-    + '</button>'
-    + '<div class="gpa-swap-warn-body" id="' + bodyId + '" role="region"'
-    + ' aria-label="' + _esc(title) + '"' + (open ? '' : ' hidden') + '>'
-    + '<ul class="gpa-warn-rows">' + rows + '</ul>'
-    + '</div>';
+function _swapRiskOf(s) {
+  if (!s || !s.risk) return null;
+  return (s.risk.temp || s.risk.act) ? s.risk : null;
 }
 
 function _swapsHtml(m) {
@@ -898,7 +858,17 @@ function _swapsHtml(m) {
     // parsed left to right. Each line carries its OWN weight at its right edge —
     // the pair is no longer two numbers crammed across a shared cell — and the
     // saving plus the press sit in their own columns to the right of both.
-    rows += '<li class="gpa-row gpa-row--swap">'
+    // A swap that may not suit the trip is MARKED ON ITS OWN ROW, with its
+    // reason behind a disclosure beside it (user request 2026-11-18: "instead
+    // of having a separated component … highlight that specific item and then
+    // show in a dialog or expanded the explanation"). The old separate summary
+    // made the reader match a reason back to a row by name; here the warning is
+    // the row — a tinted left edge, a ⚠ toggle, and the sentence underneath.
+    var risk = _swapRiskOf(s);
+    var whyOpen = !!_swapWhyOpen[i];
+    var whyId = 'gpa-swap-why-' + i;
+    var whyLabel = _t('widget.gearPack.advice.swapWhyAria', 'Why this swap may not suit this trip');
+    rows += '<li class="gpa-row gpa-row--swap' + (risk ? ' gpa-row--warn' : '') + '">'
       + '<span class="gpa-swap-lines" data-gpa-open-swap="' + i + '" role="button" tabindex="0" title="' + _esc(_t('widget.gearPack.advice.openSwapPicker', 'Open swap picker')) + '" aria-label="' + _esc(_t('widget.gearPack.advice.openSwapPickerAria', 'Open swap picker for {from}', { from: s.name })) + '">'
       + '<span class="gpa-swap-line gpa-swap-old">'
       + '<span class="gpa-name">' + _esc(s.name) + '</span>'
@@ -910,18 +880,30 @@ function _swapsHtml(m) {
       + '</span>'
       + '</span>'
       + (save > 0 ? '<span class="gpa-save">\u2212' + _esc(_fmtWt(save)) + '</span>' : '')
+      // The row's own warning, ICON-ONLY at the 44px target: the accessible
+      // name states what it opens, and the body is expanded in place so the
+      // reason sits under the item it is about.
+      + (risk
+        ? '<button type="button" class="gpa-swap-why-ico" data-gpa-swap-why="' + i + '"'
+          + ' aria-expanded="' + (whyOpen ? 'true' : 'false') + '" aria-controls="' + whyId + '"'
+          + ' title="' + _esc(whyLabel) + '" aria-label="' + _esc(whyLabel) + '">'
+          + '\u26A0\uFE0F</button>'
+        : '')
       // An ICON-ONLY press: the row already says what it swaps, so a word would
       // only repeat it. The pair it acts on is in the accessible name, and the
       // glyph is pinned to the 44px target the rest of the card uses.
       + '<button type="button" class="gpa-btn gpa-btn--ghost gpa-btn--mini gpa-swap-ico" data-gpa-swap="' + i
       + '" title="' + _esc(aria) + '" aria-label="' + _esc(aria) + '">'
       + '\u21C4</button>'
+      + (risk
+        ? '<div class="gpa-swap-why" id="' + whyId + '" role="note"' + (whyOpen ? '' : ' hidden') + '>'
+          + '<span class="gpa-swap-why-txt">' + _esc(_swapWhyText(risk)) + '</span></div>'
+        : '')
       + '</li>';
   }
   if (!rows) return '';
   return '<div class="gpa-block gpa-swaps">'
     + '<div class="gpa-headline">' + _esc(_t('widget.gearPack.advice.swapTitle', 'Lighter swaps')) + '</div>'
-    + _swapWarnHtml(list)
     + '<ul class="gpa-rows">' + rows + '</ul>'
     + '<p class="gpa-note gpa-note--total">' + _esc(_t('widget.gearPack.advice.swapTotal',
       'Save {wt} by swapping {n}', {
@@ -2315,24 +2297,30 @@ function _gpaWireControls(rootEl, model, selfRepaint, repaint, ctx) {
       });
     }(swapBtns[swi]));
   }
-  // The FIT warning is a disclosure: toggling it in place (not a repaint) keeps
-  // focus on the press, and `_swapWarnOpen` survives the next repaint so the
-  // list the user opened does not slam shut on their next tick.
-  var warnTgls = rootEl.querySelectorAll ? rootEl.querySelectorAll('[data-gpa-swap-warn]') : [];
-  for (var wti = 0; wti < warnTgls.length; wti++) {
+  // A risky swap's reason is a disclosure ON ITS OWN ROW: toggling it in place
+  // (not a repaint) keeps focus on the press, and `_swapWhyOpen` survives the
+  // next repaint so the sentence the user opened does not slam shut on their
+  // next tick.
+  var whyTgls = rootEl.querySelectorAll ? rootEl.querySelectorAll('[data-gpa-swap-why]') : [];
+  for (var wti = 0; wti < whyTgls.length; wti++) {
     (function (btn) {
       btn.addEventListener('click', function (ev) {
         if (ev && ev.stopPropagation) ev.stopPropagation();
-        _swapWarnOpen = !_swapWarnOpen;
-        btn.setAttribute('aria-expanded', _swapWarnOpen ? 'true' : 'false');
-        // The card paints exactly one warning body, so the class is the stable
-        // handle; `aria-controls` still points assistive tech at its id.
-        var body = rootEl.querySelector ? rootEl.querySelector('.gpa-swap-warn-body') : null;
+        var idx = String(btn.getAttribute('data-gpa-swap-why') || '');
+        var body = null;
+        try {
+          body = (btn.parentNode && typeof btn.parentNode.querySelector === 'function')
+            ? btn.parentNode.querySelector('.gpa-swap-why') : null;
+        } catch (_) { body = null; }
+        if (!body && rootEl.querySelector) body = rootEl.querySelector('#gpa-swap-why-' + idx);
+        var open = !_swapWhyOpen[idx];
+        _swapWhyOpen[idx] = open;
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
         if (!body) return;
-        if (_swapWarnOpen) body.removeAttribute('hidden');
+        if (open) body.removeAttribute('hidden');
         else body.setAttribute('hidden', '');
       });
-    }(warnTgls[wti]));
+    }(whyTgls[wti]));
   }
   // Tapping the swap suggestion (the before/after lines) opens the swap picker
   // for the item being replaced, so the user can choose an alternative. This is
