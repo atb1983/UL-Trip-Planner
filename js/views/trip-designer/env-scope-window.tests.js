@@ -227,5 +227,24 @@ check('the score draft measures the same distance the Plan Review row prints', f
   assert.strictEqual(d2.distance, 42, 'the alias family answers when no chain can be measured');
 });
 
+check('the score draft carries the departure day, so the score and the note grade one window', function () {
+  // User request 2026-11-18: "align score and note". The note judges a late
+  // start against the light day one has; the score has to see the same fields
+  // or the Route row would call the trip fine while the note beside it calls
+  // the same departure impossible.
+  const sb = buildSandbox();
+  vm.runInContext(stripEsm(fs.readFileSync(path.join(__dirname, 'renderers.mjs'), 'utf8')), sb);
+  sb.tdDepartureDayFields = function () { return { startMin: 960, sunsetMin: 1020 }; };
+  const late = sb.tdEnvScoreDraft({ origin: 'Sierra', startDate: '2026-11-19T16:00', durationDays: 2 });
+  assert.strictEqual(late.startMin, 960, 'the score knows when the trip leaves');
+  assert.strictEqual(late.sunsetMin, 1020, 'and where its first day ends');
+
+  const sb2 = buildSandbox();
+  vm.runInContext(stripEsm(fs.readFileSync(path.join(__dirname, 'renderers.mjs'), 'utf8')), sb2);
+  const plain = sb2.tdEnvScoreDraft({ origin: 'Sierra', startDate: '2026-11-19T16:00', durationDays: 2 });
+  assert.ok(!('startMin' in plain) && !('sunsetMin' in plain),
+    'with no sun seam the draft stays departure-independent, as it always was');
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 if (failed) process.exit(1);

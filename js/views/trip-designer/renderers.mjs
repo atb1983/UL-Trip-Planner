@@ -1859,7 +1859,7 @@ globalThis.tdEnvScoreDraft = function tdEnvScoreDraft(state) {
       if (typeof tdResolveOriginCoords === 'function') scoreCoords = tdResolveOriginCoords(state);
     } catch (_) { scoreCoords = null; }
   }
-  return {
+  var _draft = {
     origin: origin,
     originName: state.originName || state.origin || '',
     originLat: (scoreCoords && typeof scoreCoords.lat === 'number') ? scoreCoords.lat : null,
@@ -1889,6 +1889,19 @@ globalThis.tdEnvScoreDraft = function tdEnvScoreDraft(state) {
     // scorer grades only the selected location's window.
     tripEnvelope: (typeof window !== 'undefined' && window.__tdTripEnvelope) ? window.__tdTripEnvelope : null
   };
+  // The departure day is part of the trip being graded (user request
+  // 2026-11-18: "align score and note"). The WHEN note judges a 16:00 start
+  // against the light it actually has; if the score kept assuming a full first
+  // day, the Route row and the note beside it would disagree about the same
+  // trip. The fields are the ones the route derivation already accepts, read
+  // from the same helper the note uses — and when that helper is absent the
+  // draft stays departure-independent, exactly as before.
+  var _dep = (typeof tdDepartureDayFields === 'function') ? tdDepartureDayFields(state) : null;
+  if (_dep) {
+    _draft.startMin = _dep.startMin;
+    _draft.sunsetMin = _dep.sunsetMin;
+  }
+  return _draft;
 };
 
 /**
