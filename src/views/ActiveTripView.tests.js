@@ -15032,6 +15032,24 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       tester.assert(earlyArrivals.length === 0,
         'and no arrival is promised before the camp it has to leave (early '
           + JSON.stringify(earlyArrivals.map(function (r) { return r.kind + '@' + new Date(r.at).toISOString(); })) + ')');
+
+      // The window can itself be extended to the plan's own departure
+      // (`tdClampEndToStatedPlan`), which moves the invented arrival onto the
+      // camp-out's minute instead of before it — "arrive as you leave" is the
+      // same false claim, so it goes too.
+      var prevEndWin = w.tdTripEndDate;
+      try {
+        w.tdTripEndDate = function () { return new Date(2026, 10, 17, 9, 50, 0); };
+        var sameMinuteRows = w.atBuildTripTimelineRows(overnightDraft, {});
+        tester.assert(!sameMinuteRows.some(function (r) {
+          return (r.kind === 'eta' || r.kind === 'return') && r.vars
+            && /Ciudad Real/.test(String(r.vars.name || ''));
+        }), 'and the homecoming is not restated at the camp-out minute itself (got '
+          + JSON.stringify(sameMinuteRows.filter(function (r) { return r.kind === 'eta'; })
+            .map(function (r) { return new Date(r.at).toISOString(); })) + ')');
+      } finally {
+        if (typeof prevEndWin === 'undefined') delete w.tdTripEndDate; else w.tdTripEndDate = prevEndWin;
+      }
     } finally {
       if (typeof prevSleepTa === 'undefined') delete w.TripTimeAdvisor; else w.TripTimeAdvisor = prevSleepTa;
     }
