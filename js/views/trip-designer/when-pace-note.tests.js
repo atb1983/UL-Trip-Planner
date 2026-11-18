@@ -497,5 +497,14 @@ check('an idea that already fits is left exactly as it was authored', function (
   eq(idea.desc, 'Walk · 2d · 8km', 'caption untouched');
 });
 
+check('a departure change has its own stamp, so the ideas row knows to re-fit', function () {
+  const ctx = load({});
+  const early = ctx.tdIdeasRefitStamp({ startDate: '2026-11-19T08:00' });
+  const late = ctx.tdIdeasRefitStamp({ startDate: '2026-11-19T16:00' });
+  const same = ctx.tdIdeasRefitStamp({ startDate: '2026-11-19T08:00', distance: 99 });
+  if (early === late) throw new Error('a moved departure must change the stamp');
+  eq(early, same, 'an unrelated edit does not re-fit the row');
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed\n');
 process.exit(failed ? 1 : 0);
