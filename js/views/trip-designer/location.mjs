@@ -710,10 +710,12 @@ globalThis._tdDistFmt = function _tdDistFmt(km) {
 // travel order, joined by a dashed road; each node focuses and reveals the pill
 // it stands for, so the picture and the form stay one thing. It reads the
 // PILLS, not the state: whatever the chain shows is what the road shows.
-// The roadmap's three role icons — 24px stroke art, `currentColor` so the CSS
-// role tint decides the colour. Static strings on purpose: the renderer must
-// never build one of these from a place name.
-var TD_ROADMAP_ICON_BOX = 'class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
+// The roadmap's three role icons — SOLID art (user request 2026-11-18: "make
+// the stroke svgs solid (or filled)"), `currentColor` so the CSS role tint
+// decides the colour. Filled shape + hairline stroke keeps the outline crisp
+// where a shape has no area of its own (the flag's pole). Static strings on
+// purpose: the renderer must never build one of these from a place name.
+var TD_ROADMAP_ICON_BOX = 'class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
 var TD_ROADMAP_ICON_START = '<svg ' + TD_ROADMAP_ICON_BOX + '><circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="3"></circle></svg>';
 var TD_ROADMAP_ICON_STOP = '<svg ' + TD_ROADMAP_ICON_BOX + '><rect x="7.5" y="7.5" width="9" height="9" rx="1.5" transform="rotate(45 12 12)"></rect></svg>';
 var TD_ROADMAP_ICON_END = '<svg ' + TD_ROADMAP_ICON_BOX + '><path d="M5 21V4"></path><path d="M5 4h14l-3 4.5 3 4.5H5z"></path></svg>';
