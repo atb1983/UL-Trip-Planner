@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import {
   onTrailBodyHtml, onTrailGuideHtml, onTrailGroups, onTrailTotals, onTrailLitres,
   onTrailCategory, onTrailCss, todayISO, onTrailPartAmounts, sumRowLitres,
+  onTrailUnits, onTrailUnitAmounts, sumRowUnits,
 } from './HydrationOnTrailDialog.mjs';
 
 const ITEMS = [
@@ -140,6 +141,51 @@ test('the controls keep a 44px target and a visible focus ring', () => {
     'and so is the guide door');
   assert.ok(/:focus-visible/.test(css), 'keyboard focus is visible');
   assert.ok(/prefers-reduced-motion:reduce/.test(css), 'the bar transition respects reduced motion');
+});
+
+test('a row that states a count is taken one unit at a time', () => {
+  // User report 2026-11-18: the trip carries four electrolyte tabs, and the row
+  // offered one press for the lot — unlike the water rows, which can be part
+  // logged. A counted row now states what is inside it and offers its units.
+  assert.equal(onTrailUnits('Electrolyte Tabs x4'), 4);
+  assert.equal(onTrailUnits('Electrolyte Tabs ×2'), 2);
+  assert.equal(onTrailUnits('Electrolyte Tabs x1'), 0, 'one unit is not a part');
+  assert.equal(onTrailUnits('Water Carry 2.1L'), 0, 'a volume is not a count');
+  assert.deepEqual(onTrailUnitAmounts(4), [1, 2]);
+  assert.deepEqual(onTrailUnitAmounts(2), [1]);
+
+  const row = { name: 'Electrolyte Tabs x4', category: 'electrolytes' };
+  const closed = onTrailBodyHtml([row], {}, { units: { 'Electrolyte Tabs x4': 2 } });
+  assert.ok(/class="htot-prog"[^>]*>2 \/ 4</.test(closed), 'the row states two of four taken');
+  assert.ok(/data-htot-log="Electrolyte Tabs x4"[^>]*aria-pressed="false"/.test(closed),
+    'two of four is not a whole row');
+  assert.ok(/data-htot-part="Electrolyte Tabs x4"[^>]*aria-expanded="false"/.test(closed),
+    'and the row offers the part that can be taken');
+  assert.equal(closed.indexOf('data-htot-units='), -1, 'the parts stay closed until asked for');
+
+  const open = onTrailBodyHtml([row], {}, {
+    units: { 'Electrolyte Tabs x4': 2 }, openPart: 'Electrolyte Tabs x4'
+  });
+  assert.ok(/data-htot-units="1"/.test(open) && /data-htot-units="2"/.test(open),
+    'one and two tabs are the parts on offer');
+  assert.ok(/aria-label="Log 1 of Electrolyte Tabs x4"/.test(open), 'each part says what it logs');
+
+  const done = onTrailBodyHtml([row], {}, { units: { 'Electrolyte Tabs x4': 4 } });
+  assert.ok(/data-htot-log="Electrolyte Tabs x4"[^>]*aria-pressed="true"/.test(done),
+    'four of four is the whole row');
+  assert.equal(done.indexOf('data-htot-part='), -1, 'and there is nothing left to take');
+
+  const plain = onTrailBodyHtml([{ name: 'Electrolyte Tabs', category: 'electrolytes' }], {});
+  assert.equal(plain.indexOf('data-htot-part='), -1, 'a row without a count keeps the plain press');
+
+  const entries = [
+    { kind: 'electrolytes', units: 1, source: 'onTrail', label: 'Electrolyte Tabs x4' },
+    { kind: 'electrolytes', units: 2, source: 'onTrail', label: 'Electrolyte Tabs x4' },
+    { kind: 'electrolytes', units: 1, source: 'nearbyTrails', label: 'Electrolyte Tabs x4' },
+    { kind: 'electrolytes', units: 3, source: 'onTrail', label: 'Electrolyte Tabs x2' },
+  ];
+  assert.equal(sumRowUnits(entries, 'Electrolyte Tabs x4'), 3,
+    'only this row and only its own tabs are counted');
 });
 
 test('the step-by-step opens IN the dialog, with one way back to the list', () => {
