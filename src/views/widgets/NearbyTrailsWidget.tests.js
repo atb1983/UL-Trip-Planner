@@ -136,6 +136,23 @@ function createMockElement(tag) {
         }
         return this._intakeBtns;
       }
+      if (selector === '[data-wr-plan-log]') {
+        // CACHED per markup: the wiring binds listeners to the objects returned
+        // at mount, so a fresh parse per query would hand the test a button with
+        // no handler (the same reason the intake buttons are cached below).
+        if (this._planBtns && this._planSig === this._innerHTML) return this._planBtns;
+        const btns = [];
+        const rePlan = /data-wr-plan-log="([^"]+)"/g;
+        let mPlan;
+        while ((mPlan = rePlan.exec(this._innerHTML)) !== null) {
+          const b = createMockElement('button');
+          b.setAttribute('data-wr-plan-log', mPlan[1].replace(/&amp;/g, '&'));
+          btns.push(b);
+        }
+        this._planBtns = btns;
+        this._planSig = this._innerHTML;
+        return btns;
+      }
       if (selector === '[data-wr-intake-clear]') {
         if (!this._clearBtn) {
           const b = createMockElement('button');
@@ -677,6 +694,53 @@ const tester = new SimpleTester();
     t.assert(slot2.innerHTML.includes('/ 1.0 L rec'),
       'a confirmed Water Carry wins over the engine figure (got '
         + ((slot2.innerHTML.match(/\/ [\d.]+ L rec/g) || ['none']).join(' | ')) + ')');
+  });
+
+  // THE PLAN'S OWN ROWS ARE LOGGABLE HERE (user requests 2026-11: "show the
+  // plugin's plan rows inside the Nearby Trails widget so logging and meals
+  // happen in one place" and "let the widget log a specific picked meal instead
+  // of grams that cover meals smallest-first"). Each row is ONE button that
+  // writes THAT item's consumed flag — a specific meal, never a grams budget.
+  await tester.group('12. the widget lists the plan rows and logs the row you press', (t) => {
+    const hsc = {
+      tripDraftScenario: () => ({}),
+      calculate: () => ({ humanWater: 0.4, totalWater: 0.4 }),
+      deriveHydrationRows: () => ([
+        { name: 'Water Carry 0.4L', item: 'Water Carry', weight: 400, _hydKey: 'water' },
+      ]),
+    };
+    const mealLib = {
+      surfaceTripKey: () => 'trip:1',
+      getSelection: () => ({ oat: 1 }),
+      listLibrary: () => ([{ id: 'oat', name: 'Oats & nuts', grams: 120 }]),
+    };
+    const { sandbox } = runSandbox({
+      HydrationScenarioCalculator: hsc,
+      MealLibrary: mealLib,
+      mission_deployed_at: Date.now() - (30 * 60 * 1000),
+    });
+    sandbox.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      origin: 'Boulder', destination: 'Flatiron', startDate: '2026-11-18T13:48', durationDays: 1, activity: 'hike',
+    }));
+    const slot = createMockElement('div');
+    sandbox.mountNearbyTrailsWidget(slot);
+    t.assert(slot.innerHTML.indexOf('From your plan') !== -1, 'the card states the plan section');
+    t.assert(slot.innerHTML.indexOf('data-wr-plan-log="Water Carry 0.4L"') !== -1,
+      'the water carry is a loggable row');
+    t.assert(slot.innerHTML.indexOf('data-wr-plan-log="Oats &amp; nuts"') !== -1,
+      'and so is the picked meal (attribute-escaped)');
+
+    const d = new Date();
+    const isoDay = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+      + '-' + String(d.getDate()).padStart(2, '0');
+    const mealBtn = slot.querySelectorAll('[data-wr-plan-log]')
+      .find((b) => b.getAttribute('data-wr-plan-log') === 'Oats & nuts');
+    mealBtn.trigger('click');
+    const state = JSON.parse(sandbox.localStorage.getItem('td_hnp_consumption_state') || '{}');
+    t.assert(state[isoDay] && state[isoDay]['Oats & nuts'] === true,
+      'pressing the meal marks THAT meal consumed (got ' + JSON.stringify(state) + ')');
+    t.assert(!state[isoDay]['Water Carry 0.4L'],
+      'and nothing else — a specific row, not a grams budget');
   });
 
   const success = tester.report();
