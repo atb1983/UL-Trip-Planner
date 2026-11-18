@@ -1254,6 +1254,48 @@ tester.group('Group 4-F3 — official name shown without destination duplication
     'location fallback not used when a name exists');
 });
 
+// ─── Group 4-F4: the hero title states the trip LENGTH ──────────────────────
+// User request 2026-11-18: the started/pre-deploy hero read "TODAY · NAME"
+// while the Dashboard hero states "TODAY · NAME (2h)". The length now rides the
+// title through TripSummaryChips.formatDuration — the same formatter the chip
+// row uses — and is omitted only when the plan has no length (never invented).
+
+tester.group('Group 4-F4 — the hero title states the trip length (TODAY · NAME (2h))', function () {
+  const startedAnHourAgo = new Date(Date.now() - 3600000).toISOString();
+
+  const short = makeHydrationTrackerSandbox({
+    tripName: 'Leisurely Walk in Ciudad Real',
+    startDate: startedAnHourAgo,
+    durationDays: 2 / 24,
+  });
+  short.sandbox.window.atDeriveTripState = function () { return 'pre-deploy'; };
+  short.sandbox.window.atHydrateHeaderFromDraft(short.canvas);
+  let title = short.writesByBinding['[data-bind="at-trip-title"]'] || '';
+  tester.assert(/TODAY · LEISURELY WALK IN CIUDAD REAL \(2h\)/i.test(title),
+    'a two-hour plan reads TODAY · NAME (2h) (got "' + title + '")');
+
+  const multi = makeHydrationTrackerSandbox({
+    tripName: 'Sierra Loop',
+    startDate: startedAnHourAgo,
+    durationDays: 3,
+  });
+  multi.sandbox.window.atDeriveTripState = function () { return 'pre-deploy'; };
+  multi.sandbox.window.atHydrateHeaderFromDraft(multi.canvas);
+  title = multi.writesByBinding['[data-bind="at-trip-title"]'] || '';
+  tester.assert(/\(3 (days|días)\)/i.test(title),
+    'a three-day plan states its length in the same parentheses (got "' + title + '")');
+
+  const unknown = makeHydrationTrackerSandbox({
+    tripName: 'Sierra Loop',
+    startDate: startedAnHourAgo,
+  });
+  unknown.sandbox.window.atDeriveTripState = function () { return 'pre-deploy'; };
+  unknown.sandbox.window.atHydrateHeaderFromDraft(unknown.canvas);
+  title = unknown.writesByBinding['[data-bind="at-trip-title"]'] || '';
+  tester.assert(title.indexOf('(') === -1,
+    'a plan with no length gets no invented parentheses (got "' + title + '")');
+});
+
 // ─── Group 4-G: hero Day + Time badge (Trip Designer hero reuse) ────────────
 // The badge beside the trip name shows the trip start as a friendly day +
 // time (same TripSummaryChips.formatStartBadge surface the designer uses).
