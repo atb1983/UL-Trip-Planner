@@ -200,13 +200,21 @@ var FOG_THRESH = { M: 1000 };
 // and 70 km/h gusts is a 70 km/h problem. The score prefers the gust whenever
 // it exceeds the sustained speed, and the hero chip names it.
 
-// ── Route pacing feasibility (distance ÷ trip-days vs activity capacity) ──
-// The Trip Score's Route category is derived from the draft's planned
-// distance + duration against a per-activity daily capacity (MODERATE
-// intensity). Intensity scales capacity (low = gentler days, high = bigger
-// days). Missing distance OR duration ⇒ the route cannot be paced — no
-// deduction is emitted and the UI shows the Route row as n/a instead of a
-// fabricated 100/100.
+// ── Route feasibility (can this ground be covered in the time the plan
+// actually lends the walking?) (user request 2026-11-18) ──────────────────
+// The old model compared km/day against ONE capacity number per activity. That
+// cannot tell a long day from a day with three usable hours, and it charged
+// nothing for the two things every real trip has: breaks, and — on a multi-day
+// plan — the night. Feasibility now comes from the plan's own clock: a normal
+// trail day of usable hours, less a break allowance per moving hour, and the
+// window must still hold the nights (sleep + pitch are not walking time).
+// No new input is asked for: the designer's activities are the assumption —
+// `walk` is paved/city and `hike` is offroad, so each has its own normal pace
+// band — and elevation uses the `ascent` metres the plan already states when
+// it states them (Naismith: 1 min per 10 m). Missing distance or duration
+// still means unscorable: no row, the UI shows n/a.
+// ROUTE_CAPACITY_KM_DAY survives only as the band a custom/legacy activity
+// falls back to; nothing grades against it directly any more.
 var ROUTE_CAPACITY_KM_DAY = { walk: 15, hike: 18, run: 30, cycle: 60, custom: 15 };
 // Activity → ORS transport profile. Mirrors RouteUiHelpers.ACTIVITY_TRANSPORT
 // (the canonical mapping) and covers BOTH vocabularies: saved routes carry the
@@ -217,8 +225,27 @@ var AT_ACTIVITY_TRANSPORT = {
   hike: 'walk', walk: 'walk', run: 'walk', cycle: 'cycle'
 };
 var ROUTE_INTENSITY_MULT  = { low: 0.7, mod: 1, high: 1.3 };
-var ROUTE_PENALTY_FACTOR  = 15;   // score points per +100% over capacity
 var ROUTE_PENALTY_CAP     = 30;   // max route-pacing deduction
+// Normal PACE bands, km/h. `walk` is city/paved and `hike` is offroad — the
+// designer's own meaning for the two, so terrain is an assumption of the
+// activity rather than a question for the user.
+var ROUTE_PACE_BAND = {
+  walk:   { min: 4.0, max: 5.0 },
+  hike:   { min: 3.0, max: 4.5 },
+  run:    { min: 8.0, max: 12.0 },
+  cycle:  { min: 15.0, max: 25.0 },
+  custom: { min: 3.0, max: 4.5 }
+};
+// Route ids saved with a route use the other vocabulary (hiking/walking/…).
+var ROUTE_ACTIVITY_ALIAS = { hiking: 'hike', walking: 'walk', running: 'run', cycling: 'cycle' };
+var AT_ROUTE_DAY_MOVING_HOURS  = 10;  // a normal trail day's usable hours
+var AT_ROUTE_BREAK_MIN_PER_HOUR = 10; // rest / water / food, per moving hour
+var AT_ROUTE_PITCH_MIN          = 45; // pitch up + strike, once per night
+var AT_ROUTE_SLEEP_MIN          = 8 * 60; // a night is not walking time
+var AT_ROUTE_NAISMITH_MIN_PER_10M = 1; // ascent cost, plan's own `ascent`
+var AT_ROUTE_TIGHT_RATIO        = 0.85; // of the usable time, before it is amber
+var AT_ROUTE_TIGHT_PENALTY      = 8;    // amber ceiling
+var AT_ROUTE_INFEASIBLE_PENALTY = 18;   // severe floor
 
 // ── Safety: dark-hours + overnight scoring ─────────────────────────────
 // The Safety category is real darkness math (user request): a trip that
@@ -456,23 +483,148 @@ function atRoutePacingDays(draft) {
   return Math.max(1, days);
 }
 
-function atComputeRoutePenalty(draft) {
+// `walk` is city and `hike` is offroad — the designer's own distinction, so the
+// band needs no terrain input from the user.
+function atRoutePaceBand(draft) {
+  var act = String((draft && draft.activity) || 'hike').toLowerCase();
+  var key = ROUTE_PACE_BAND[act] ? act : ROUTE_ACTIVITY_ALIAS[act];
+  if (key && ROUTE_PACE_BAND[key]) return ROUTE_PACE_BAND[key];
+  // A custom/legacy activity keeps the old per-day capacity's own order of
+  // magnitude, spread over the day's usable hours.
+  var cap = ROUTE_CAPACITY_KM_DAY[act] || ROUTE_CAPACITY_KM_DAY.custom;
+  return {
+    min: Math.round(cap / AT_ROUTE_DAY_MOVING_HOURS * 10) / 10,
+    max: Math.round(cap / (AT_ROUTE_DAY_MOVING_HOURS - 2) * 10) / 10
+  };
+}
+
+// Elevation the plan already holds: the designer's `ascent` key (metres, the
+// same one a typed or routed gain writes — `ascentSet` marks provenance), with
+// the saved-route stats and a few aliases read too. No new question is asked.
+function atRouteElevationM(draft) {
+  try {
+    draft = draft || {};
+    var keys = ['ascent', 'ascentM', 'elevationGain', 'elevGain', 'totalAscent'];
+    for (var i = 0; i < keys.length; i++) {
+      var v = Number(draft[keys[i]]);
+      if (isFinite(v) && v > 0) return v;
+    }
+    var nested = [draft.routeStats, draft.route, draft.stats];
+    for (var j = 0; j < nested.length; j++) {
+      var n = nested[j];
+      if (!n || typeof n !== 'object') continue;
+      var m = Number(n.ascent != null ? n.ascent : (n.ascentM != null ? n.ascentM : n.elevationGain));
+      if (isFinite(m) && m > 0) return m;
+    }
+  } catch (_) { /* no elevation is not an error — the trip just paces flat */ }
+  return 0;
+}
+
+// Nights the plan pays for: the camps it states, else one per night between
+// its days (2 days → 1 night; a day trip → none; a 1.5-day overnighter → 1).
+function atRouteNightCount(draft) {
+  var days = atRoutePacingDays(draft);
+  if (!days) return 0;
+  try {
+    var camps = draft && draft.itinerarySchedule && Array.isArray(draft.itinerarySchedule.overnightCamps)
+      ? draft.itinerarySchedule.overnightCamps.length : 0;
+    if (camps > 0) return camps;
+  } catch (_) { /* malformed schedule — fall through to the day count */ }
+  if (days <= 1) return 0;
+  return Math.max(1, Math.ceil(days) - 1);
+}
+
+function atRouteDurLabel(min) {
+  var m = Math.max(0, Math.round(Number(min) || 0));
+  var h = Math.floor(m / 60);
+  var r = m % 60;
+  return h + ' h ' + (r < 10 ? '0' : '') + r + ' m';
+}
+
+// ONE derivation for the whole app: the score's Route row, the warnings it
+// carries (`sev`: med = amber / high = severe), the trip log's pace hazard and
+// the arrival extension all read this. Returns a verdict even when it cannot
+// be scored (`canScore: false`) so callers never fabricate a 100/100.
+function atRouteFeasibility(draft) {
+  var out = {
+    canScore: false, verdict: 'ok', sev: '', penalty: 0, why: '',
+    days: 0, kmPerDay: 0, distanceKm: 0, paceKph: 0, bandMin: 0, bandMax: 0,
+    movingMin: 0, breakMin: 0, ascentMin: 0, pitchMin: 0, sleepMin: 0,
+    nights: 0, availableMin: 0, neededMin: 0, overrunMin: 0
+  };
   try {
     draft = draft || {};
     var dist = Number(draft.distance);
     var days = atRoutePacingDays(draft);
-    if (!isFinite(dist) || dist <= 0 || !days) return 0;
-    var act = String(draft.activity || 'hike').toLowerCase();
-    var cap = ROUTE_CAPACITY_KM_DAY[act] || ROUTE_CAPACITY_KM_DAY.hike;
-    // Pacing capacity scales with the trip's GRADE (see effortGradeOf) — the
-    // stored mirror used to decide how far a day could go.
-    var mult = ROUTE_INTENSITY_MULT[effortGradeOf(draft)] || ROUTE_INTENSITY_MULT.mod;
-    var capacity = cap * mult;
-    var needed = dist / days;
-    if (needed <= capacity) return 0;
-    var over = (needed - capacity) / capacity;
-    return Math.min(ROUTE_PENALTY_CAP, Math.round(over * ROUTE_PENALTY_FACTOR));
-  } catch (_) { return 0; }
+    if (!isFinite(dist) || dist <= 0 || !days) return out;
+    var band = atRoutePaceBand(draft);
+    var grade = effortGradeOf(draft);
+    // The band stays the ACTIVITY's normal pace; the trip's grade decides where
+    // inside it this party sits (a low-effort day holds the slow end).
+    var pos = grade === 'high' ? 0.75 : (grade === 'low' ? 0.25 : 0.5);
+    var paceKph = band.min + (band.max - band.min) * pos;
+    var ascentM = atRouteElevationM(draft);
+    var ascentMin = Math.round(ascentM / 10 * AT_ROUTE_NAISMITH_MIN_PER_10M);
+    var movingMin = Math.round(dist / paceKph * 60) + ascentMin;
+    var breakMin = Math.round(movingMin * AT_ROUTE_BREAK_MIN_PER_HOUR / 60);
+    var nights = atRouteNightCount(draft);
+    var sleepMin = nights * AT_ROUTE_SLEEP_MIN;
+    var pitchMin = nights * AT_ROUTE_PITCH_MIN;
+    // A normal day of usable hours, and the window must still hold them once
+    // the nights are paid for. Whichever is smaller is what the plan lends.
+    var daylightMin = days * AT_ROUTE_DAY_MOVING_HOURS * 60;
+    var windowMin = Math.max(0, days * 24 * 60 - sleepMin - pitchMin);
+    var availableMin = Math.round(Math.min(daylightMin, windowMin));
+    var neededMin = movingMin + breakMin;
+    if (availableMin <= 0) return out;
+    var ratio = neededMin / availableMin;
+    var verdict = ratio > 1 ? 'infeasible' : (ratio > AT_ROUTE_TIGHT_RATIO ? 'tight' : 'ok');
+    var overrunMin = Math.max(0, Math.round(neededMin - availableMin));
+    var penalty = 0;
+    var sev = '';
+    if (verdict === 'infeasible') {
+      sev = 'high';
+      penalty = Math.min(ROUTE_PENALTY_CAP,
+        Math.round(AT_ROUTE_INFEASIBLE_PENALTY + 10 * Math.min(1, (ratio - 1) / 0.5)));
+    } else if (verdict === 'tight') {
+      sev = 'med';
+      penalty = Math.max(1, Math.round(AT_ROUTE_TIGHT_PENALTY * ((ratio - AT_ROUTE_TIGHT_RATIO) / (1 - AT_ROUTE_TIGHT_RATIO))));
+    }
+    out.canScore = true;
+    out.verdict = verdict;
+    out.sev = sev;
+    out.penalty = penalty;
+    out.days = days;
+    out.kmPerDay = Math.round(dist / days * 10) / 10;
+    out.distanceKm = dist;
+    out.paceKph = Math.round(paceKph * 10) / 10;
+    out.bandMin = band.min;
+    out.bandMax = band.max;
+    out.movingMin = movingMin;
+    out.breakMin = breakMin;
+    out.ascentMin = ascentMin;
+    out.pitchMin = pitchMin;
+    out.sleepMin = sleepMin;
+    out.nights = nights;
+    out.availableMin = availableMin;
+    out.neededMin = neededMin;
+    out.overrunMin = overrunMin;
+    out.why = dist + ' km over ' + days + ' day' + (days > 1 ? 's' : '')
+      + ' = ' + out.kmPerDay.toFixed(1) + ' km/day — ' + String(draft.activity || 'hike')
+      + ' comfort ' + band.min.toFixed(1) + '–' + band.max.toFixed(1) + ' km/h'
+      + (ascentM > 0 ? ' + ' + Math.round(ascentM) + ' m ascent' : '')
+      + ': ' + atRouteDurLabel(neededMin) + ' walking + ' + atRouteDurLabel(breakMin) + ' breaks'
+      + ' vs ' + atRouteDurLabel(availableMin) + ' usable'
+      + (nights > 0 ? ' (after ' + nights + ' night' + (nights > 1 ? 's' : '') + ')' : '')
+      + ' −' + penalty;
+  } catch (_) { return out; }
+  return out;
+}
+
+// The score's Route row is this function's number, and the number is the one
+// feasibility derivation's — never a second arithmetic with its own opinion.
+function atComputeRoutePenalty(draft) {
+  try { return atRouteFeasibility(draft).penalty || 0; } catch (_) { return 0; }
 }
 
 // ── Seasonal hazards: tick / hunting season scoring ─────────────────────
@@ -4659,22 +4811,19 @@ function atComputeTripScore(draft, wxOverride) {
   // Feasibility of distance ÷ duration for the activity (user request:
   // the Route category must be real math, not a hardcoded 100/100).
   // Missing distance OR duration ⇒ no deduction; the UI shows n/a.
-  var routePenalty = atComputeRoutePenalty(draft);
+  // ONE derivation (atRouteFeasibility) decides the number, the tier and the
+  // reason line, so the hero, the full score card and the trip log's pace
+  // hazard cannot disagree about a trip (user request 2026-11-18).
+  var _routeCheck = atRouteFeasibility(draft);
+  var routePenalty = (_routeCheck && _routeCheck.canScore) ? _routeCheck.penalty : 0;
   if (routePenalty > 0) {
-    var _rDist = Number(draft.distance);
-    // The SAME divisor the penalty used — the reason line must not re-derive
-    // the rate from the raw fractional `durationDays`, or it prints the
-    // "over 0.1 day = 100.0 km/day" arithmetic the fix just removed.
-    var _rDays = atRoutePacingDays(draft);
-    var _rAct = String(draft.activity || 'hike');
-    var _rCap = (ROUTE_CAPACITY_KM_DAY[_rAct.toLowerCase()] || ROUTE_CAPACITY_KM_DAY.hike)
-      * (ROUTE_INTENSITY_MULT[effortGradeOf(draft)] || ROUTE_INTENSITY_MULT.mod);
     deductions.push({
       icon: '🗺️',
       label: 'Route pacing',
       val: routePenalty,
       pct: Math.min(100, routePenalty * 5),
-      why: _rDist + ' km over ' + _rDays + ' day' + (_rDays > 1 ? 's' : '') + ' = ' + (_rDist / _rDays).toFixed(1) + ' km/day — ' + _rAct + ' capacity ~' + Math.round(_rCap) + ' km/day −' + routePenalty
+      why: _routeCheck.why,
+      sev: _routeCheck.sev
     });
     weatherScore = Math.max(0, weatherScore - routePenalty);
   }
@@ -8153,6 +8302,15 @@ function atTimelineDayHazards(draft) {
 }
 
 function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
+  // Route feasibility, derived ONCE (user request 2026-11-18): the pace
+  // hazard below and the arrival extension read the same verdict the score
+  // charges, so the log can never say a trip fits while its arrival time does
+  // not. `overrunMin` is how much walking the plan does not lend — the
+  // arrival is moved by exactly that, never further.
+  var _routeFeas = null;
+  try { _routeFeas = atRouteFeasibility(draft || atReadTripDraft() || {}); }
+  catch (_rf) { _routeFeas = null; }
+  var _paceShiftMs = (_routeFeas && _routeFeas.canScore) ? _routeFeas.overrunMin * 60000 : 0;
   var d = draft || {};
   var s = cs || {};
   var opt = opts || {};
@@ -8257,8 +8415,13 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
         var destRaw = String(d.destination || '').trim();
         if (destRaw && !/^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$/.test(destRaw)) destName = destRaw;
       }
-      if (destName) add(tripEndMs, 'destination', { name: destName });
-      else add(tripEndMs, 'plannedReturn');
+      // A DERIVED arrival (the plan states no stop of its own) is extended by
+      // the walking the plan does not lend it, so the log's arrival agrees with
+      // the Route row that charged the overrun. A stop that carries its own
+      // planned time is the user's, and is never moved.
+      var etaAt = tripEndMs + _paceShiftMs;
+      if (destName) add(etaAt, 'destination', { name: destName });
+      else add(etaAt, 'plannedReturn');
     }
   } else if (d.roundTrip && !hasReturnStop && !homeArrivalAt && tripEndMs > 0 && tripEndMs > lastEndAt) {
     // A ROUND TRIP ENDS AT ITS START (user report 2026-11): a plan that only
@@ -8745,6 +8908,27 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
       if (startMs > 0 && hz.at < startMs) continue;
       if (tripEndMs > 0 && hz.at > tripEndMs + 60 * 1000) continue;
       add(hz.at, 'hazard', { text: hz.text, sev: hz.sev });
+    }
+    // ROUTE FEASIBILITY as a hazard of the day (user request 2026-11-18): a
+    // plan that needs more walking than its own day lends is not only a score
+    // row — it is the hour the trip runs out of daylight to spend. Stated at
+    // that instant, with the severity tier the row carries (med/high).
+    if (_routeFeas && _routeFeas.canScore && _routeFeas.penalty > 0) {
+      var runOutAt = startMs > 0 ? startMs + _routeFeas.availableMin * 60000 : 0;
+      if (runOutAt > 0) {
+        var paceTxt = _routeFeas.verdict === 'infeasible'
+          ? _atT('at.timeline.hazPaceSevere', 'Pace check — {n} km/day needs {h}; {o} more than the plan leaves', {
+            n: _routeFeas.kmPerDay.toFixed(1),
+            h: atRouteDurLabel(_routeFeas.neededMin),
+            o: atRouteDurLabel(_routeFeas.overrunMin)
+          })
+          : _atT('at.timeline.hazPaceTight', 'Pace check — {n} km/day needs {h}; the plan leaves {a}', {
+            n: _routeFeas.kmPerDay.toFixed(1),
+            h: atRouteDurLabel(_routeFeas.neededMin),
+            a: atRouteDurLabel(_routeFeas.availableMin)
+          });
+        add(runOutAt, 'hazard', { text: paceTxt, sev: _routeFeas.sev });
+      }
     }
   } catch (_) { /* no weather bridge → no hazard rows */ }
   // Sun rows come from the payload the conditions card already paints. The
@@ -15460,7 +15644,15 @@ function atHydrateScoreCard(canvas, draft) {
   // ── Route pacing deduction (mirrors atComputeTripScore) ────────
   var _scRoutePen = atComputeRoutePenalty(draft);
   if (_scRoutePen > 0) {
-    deductions.push({ icon: '🗺️', label: 'Route pacing', val: _scRoutePen, pct: Math.min(100, _scRoutePen * 5) });
+    // The same feasibility the hero row reads — including WHY it is charged and
+    // which tier it is (med = amber, high = severe), so this surface can warn
+    // instead of only subtracting a number (user request 2026-11-18).
+    var _scRouteWhy = atRouteFeasibility(draft);
+    deductions.push({
+      icon: '🗺️', label: 'Route pacing', val: _scRoutePen,
+      pct: Math.min(100, _scRoutePen * 5),
+      sev: _scRouteWhy.sev, why: _scRouteWhy.why
+    });
     totalDed += _scRoutePen;
   }
   // ── Night/timing safety deduction (mirrors atTripScore) ──
@@ -25425,6 +25617,9 @@ if (typeof window !== 'undefined') {
   // `durationDays` — a private copy of that rule is how the score and its own
   // reason line came to print 100.0 km/day for a 10 km day walk.
   window.atRoutePacingDays = atRoutePacingDays;
+  // The ONE route-feasibility derivation (score row, tier/severity, trip log's
+  // pace hazard and the arrival extension all read it).
+  window.atRouteFeasibility = atRouteFeasibility;
   window.atComputeSafetyPenalty = atComputeSafetyPenalty;
   window.atComputeHydrationPenalty = atComputeHydrationPenalty;
   window.atComputeSeasonPenalty = atComputeSeasonPenalty;

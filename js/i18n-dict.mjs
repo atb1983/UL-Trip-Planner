@@ -4378,6 +4378,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.timeline.hazFreeze': 'Freezing low of {n}°C',
     'at.timeline.hazHot': 'Hot day — up to {n}°C',
     'at.timeline.hazHeatwave': 'Heatwave — up to {n}°C',
+    // Route feasibility (user request 2026-11-18): the plan's own pace check,
+    // stated where the day's usable walking time runs out.
+    'at.timeline.hazPaceTight': 'Pace check — {n} km/day needs {h}; the plan leaves {a}',
+    'at.timeline.hazPaceSevere': 'Pace check — {n} km/day needs {h}; {o} more than the plan leaves',
     'at.hazard.uvTitle': 'High UV at altitude — use SPF 50+',
     'at.hazard.uvSub': 'UV index {n} is at or above the {t} exposure threshold.',
     // Precipitation AMOUNT rows — the half the probability rows cannot state.
@@ -15644,6 +15648,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.timeline.hazFreeze': 'Mínima de {n}°C bajo cero',
     'at.timeline.hazHot': 'Día caluroso — hasta {n}°C',
     'at.timeline.hazHeatwave': 'Ola de calor — hasta {n}°C',
+    'at.timeline.hazPaceTight': 'Aviso de ritmo — {n} km/día requieren {h}; el plan deja {a}',
+    'at.timeline.hazPaceSevere': 'Aviso de ritmo — {n} km/día requieren {h}; {o} más de lo que deja el plan',
     'at.hazard.uvTitle': 'UV alto en altitud — usa SPF 50+',
     'at.hazard.uvSub': 'El índice UV de {n} está en o por encima del umbral de exposición de {t}.',
     'at.hazard.heavyRainTitle': 'Lluvia intensa — lleva la capa impermeable y un forro para la mochila',
