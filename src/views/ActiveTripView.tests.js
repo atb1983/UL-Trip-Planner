@@ -15112,6 +15112,58 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
           + JSON.stringify(campEveningRows.map(function (r) { return r.kind; })) + ')');
       tester.assert(pitchDup.some(function (r) { return r.kind === 'pitchBreak'; }),
         'and the morning break-camp advice still has its row');
+
+      // ROUTE FEASIBILITY (user request 2026-11-18): the plan's own clock, not a
+      // km/day capacity. Fifty km cannot fit one day's usable hours once breaks
+      // are paid for; the same ground over three days can, and its nights are
+      // not walking time.
+      var harsh = w.atRouteFeasibility({ activity: 'hike', distance: 50, durationDays: 1 });
+      tester.assert(harsh.canScore && harsh.verdict === 'infeasible' && harsh.sev === 'high'
+        && harsh.penalty >= 15,
+        'a 50 km single-day hike is infeasible and severe (got ' + harsh.verdict + ' / '
+          + harsh.sev + ' / ' + harsh.penalty + ')');
+      tester.assert(harsh.breakMin > 0 && harsh.neededMin > harsh.movingMin,
+        'the verdict pays for breaks before it compares anything (moving ' + harsh.movingMin
+          + ' + breaks ' + harsh.breakMin + ')');
+      tester.assert(/km\/day/.test(harsh.why) && /walking/.test(harsh.why),
+        'and the row explains the arithmetic it charged (got: ' + harsh.why + ')');
+      var spread = w.atRouteFeasibility({ activity: 'hike', distance: 30, durationDays: 3 });
+      tester.assert(spread.canScore && spread.verdict === 'ok' && spread.penalty === 0,
+        'the same distance over three days fits (got ' + spread.verdict + ')');
+      tester.assert(spread.nights === 2 && spread.sleepMin === 2 * 8 * 60 && spread.pitchMin > 0,
+        'a three-day plan pays for its two nights before any walking is budgeted');
+      tester.assert(w.atRouteFeasibility({ activity: 'hike', distance: 10, durationDays: 1 }).nights === 0,
+        'a day trip has no night in its budget');
+      // Elevation the plan already states is taken into account (Naismith).
+      var flat = w.atRouteFeasibility({ activity: 'hike', distance: 12, durationDays: 2 });
+      var climb = w.atRouteFeasibility({ activity: 'hike', distance: 12, durationDays: 2, ascent: 600 });
+      tester.assert(climb.ascentMin === 60 && climb.neededMin > flat.neededMin,
+        'a stated 600 m ascent costs 60 min on top of distance (got ' + climb.ascentMin + ')');
+      tester.assert(w.atRouteFeasibility({ activity: 'walk', distance: 10, durationDays: 1 }).bandMax
+        > w.atRouteFeasibility({ activity: 'hike', distance: 10, durationDays: 1 }).bandMax,
+        'city walking keeps a faster normal band than offroad hiking, with no terrain question');
+      // The log states the check where the day's usable walking runs out, and
+      // moves a DERIVED arrival by exactly the walking the plan does not lend.
+      var paceDraft = {
+        startDate: '2026-11-18T09:00:00', durationDays: 1,
+        distance: 50, activity: 'hike', origin: 'Ciudad Real',
+        createdAt: '2026-11-15T10:00:00Z'
+      };
+      var paceRows = w.atBuildTripTimelineRows(paceDraft, {});
+      var paceHaz = paceRows.filter(function (r) { return r.kind === 'hazard'; });
+      tester.assert(paceHaz.length === 1 && paceHaz[0].vars.sev === 'high',
+        'an infeasible plan raises one severe pace hazard in the log (got '
+          + JSON.stringify(paceHaz.map(function (r) { return r.vars.text; })) + ')');
+      tester.assert(paceHaz[0] && /Pace check/.test(paceHaz[0].vars.text),
+        'and the row names the check rather than the weather');
+      var arrivalRow = paceRows.filter(function (r) {
+        return r.kind === 'destination' || r.kind === 'plannedReturn';
+      })[0];
+      var windowEnd = Date.parse('2026-11-18T09:00:00') + 24 * 60 * 60 * 1000;
+      tester.assert(arrivalRow && arrivalRow.at > windowEnd,
+        'the derived arrival is extended by the walking the plan does not lend (got '
+          + (arrivalRow && new Date(arrivalRow.at).toISOString()) + ', window end '
+          + new Date(windowEnd).toISOString() + ')');
       } finally {
         if (typeof prevEndWin === 'undefined') delete w.tdTripEndDate; else w.tdTripEndDate = prevEndWin;
       }
