@@ -8548,6 +8548,44 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(/<b>0<\/b>\/2/.test(unlogged)
       && !/is-done" data-hnp-consume-item="Water Carry 0.4L"/.test(unlogged),
       'an explicit un-logged row stays un-logged even while the water would cover it');
+
+    // LIVE: a quick-add on another surface (the Nearby Trails widget) writes the
+    // ONE intake log and JournalService announces it. A card that is already
+    // open must re-read — without the announcement it kept stating the old
+    // count until some unrelated repaint.
+    let liveIntake = [{ kind: 'water', amountMl: 200 }];
+    const docListeners = {};
+    const doc = {
+      addEventListener(type, fn) { (docListeners[type] = docListeners[type] || []).push(fn); },
+      removeEventListener() {},
+      dispatchEvent() { return true; },
+    };
+    const live = loadPanel({
+      storage: {
+        [DRAFT_KEY]: JSON.stringify({ startDate: todayISO + 'T06:00', durationDays: 1, originName: 'Boulder', activity: 'hike' }),
+      },
+      globals: { document: doc },
+      bridges: {
+        MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS; } }),
+        globalIsPluginEnabled() { return true; },
+        JournalService: { readIntake() { return liveIntake; } },
+      },
+    });
+    // A repaint targets the panel's own root (`[data-hnp]`), so this slot has
+    // to have one — `mkSlot` alone would let `refresh()` bail and the test would
+    // pass on the MOUNT's markup instead of the event's repaint.
+    const liveSlot = mkRenderSlot();
+    live.api.mount(liveSlot);
+    t.assert(/<b>0<\/b>\/2/.test(liveSlot._html), 'precondition: 0.2 L covers no carry');
+    liveIntake = [{ kind: 'water', amountMl: 500 }];
+    (docListeners['td:intake-changed'] || []).forEach((fn) => fn({ type: 'td:intake-changed' }));
+    const repainted = liveSlot.root.innerHTML;
+    t.assert(/<b>1<\/b>\/2/.test(repainted),
+      'the open card re-reads the log on td:intake-changed (got '
+        + ((repainted.match(/<b>\d+<\/b>\/\d+/g) || ['none']).join(' | ')) + ')');
+    t.assert(/is-done" data-hnp-consume-item="Water Carry 0.4L"/.test(repainted),
+      'and the carry the logged litres now cover reads consumed');
   });
 
   process.exit(tester.report() ? 0 : 1);

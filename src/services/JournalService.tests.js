@@ -562,7 +562,11 @@ test('JournalService — intake log: append, read, and the merge that keeps it',
   var prevWindow = global.window;
   try {
     var store = {};
+    // The announcement other surfaces listen for (`td:intake-changed`).
+    var events = [];
     global.window = {
+      CustomEvent: function (type, init) { this.type = type; this.detail = (init || {}).detail; },
+      dispatchEvent: function (ev) { events.push(ev); return true; },
       localStorage: {
         getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
         setItem: function (k, v) { store[k] = String(v); },
@@ -578,6 +582,8 @@ test('JournalService — intake log: append, read, and the merge that keeps it',
       assert.strictEqual(list[0].time, '09:30');
       var day = readJournalState().days.D0;
       assert.strictEqual(day.waterConsumed, '0.5', 'the journal\u2019s hydration figure counts the log');
+      assert.ok(events.some(function (e) { return e.type === 'td:intake-changed'; }),
+        'the write announces itself so an open surface re-reads the log');
     });
 
     await t.test('a food check-in carries a label and never invents calories', function () {
