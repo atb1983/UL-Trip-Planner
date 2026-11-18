@@ -4368,6 +4368,16 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.hazard.coldSub': 'Temperature {n}°C is at or below the {t}°C cold threshold.',
     'at.hazard.rainLikelyTitle': 'Rain likely — pack the shell',
     'at.hazard.rainLikelySub': 'Rain probability {n}% exceeds the {t}% threshold.',
+    // Per-day weather hazards (the same ones the Weather Timeline states, one
+    // row per day). The row's own time cell carries the clock, so the copy
+    // does not repeat it, and it is plain text (the timeline's strings carry
+    // <b> markup, which a log row would escape).
+    'at.timeline.hazRain': 'Heavy rain up to {n}%',
+    'at.timeline.hazRainMm': 'Heavy rain up to {n}% ({mm} mm)',
+    'at.timeline.hazWind': 'High gusts to {n} km/h',
+    'at.timeline.hazFreeze': 'Freezing low of {n}°C',
+    'at.timeline.hazHot': 'Hot day — up to {n}°C',
+    'at.timeline.hazHeatwave': 'Heatwave — up to {n}°C',
     'at.hazard.uvTitle': 'High UV at altitude — use SPF 50+',
     'at.hazard.uvSub': 'UV index {n} is at or above the {t} exposure threshold.',
     // Precipitation AMOUNT rows — the half the probability rows cannot state.
@@ -15628,6 +15638,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.hazard.coldSub': 'La temperatura de {n}°C está en o por debajo del umbral de frío de {t}°C.',
     'at.hazard.rainLikelyTitle': 'Lluvia probable — lleva la capa impermeable',
     'at.hazard.rainLikelySub': 'La probabilidad de lluvia del {n}% supera el umbral del {t}%.',
+    'at.timeline.hazRain': 'Lluvia intensa de hasta {n}%',
+    'at.timeline.hazRainMm': 'Lluvia intensa de hasta {n}% ({mm} mm)',
+    'at.timeline.hazWind': 'Rachas fuertes de hasta {n} km/h',
+    'at.timeline.hazFreeze': 'Mínima de {n}°C bajo cero',
+    'at.timeline.hazHot': 'Día caluroso — hasta {n}°C',
+    'at.timeline.hazHeatwave': 'Ola de calor — hasta {n}°C',
     'at.hazard.uvTitle': 'UV alto en altitud — usa SPF 50+',
     'at.hazard.uvSub': 'El índice UV de {n} está en o por encima del umbral de exposición de {t}.',
     'at.hazard.heavyRainTitle': 'Lluvia intensa — lleva la capa impermeable y un forro para la mochila',
