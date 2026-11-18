@@ -63,9 +63,9 @@ export function computeCompanionReadiness(draft, gear, env) {
   // renders below. Diverging here is what made the card name a different
   // blocker than the Trip Dialer widget for the same trip (audit 2026-09).
   var pillars = [
-    // Route keeps the 🗺️ icon the compact widget and the Full panel's rows
-    // render for this pillar (the card's 🚀 is the Trip Dialer brand chip).
-    { key: 'route', icon: '🗺️', label: _tdccT('dashboard.widget.tripDialerCompanion.pillarRoute', 'Start date passed — update it'), done: hasRoute && !startPassed, na: onTrail },
+    // Route keeps the same pillar icon as the compact widget and the Full
+    // panel's rows. Use a stroke SVG (not an emoji) for consistent rendering.
+    { key: 'route', icon: (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgRoute || ((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgMap || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 3 3 5.5v15L9 18l6 3 6-2.5v-15L15 6 9 3z"></path><path d="M9 3v15"></path><path d="M15 6v15"></path></svg>'), label: _tdccT('dashboard.widget.tripDialerCompanion.pillarRoute', 'Start date passed — update it'), done: hasRoute && !startPassed, na: onTrail },
     { key: 'weather', icon: (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgCloudSun || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="M3 12h2"></path><path d="m4.93 19.07 1.41-1.41"></path><path d="M17 17a4 4 0 0 0 0-8 5 5 0 0 0-9.7 1.5A3.5 3.5 0 0 0 8 17z"></path></svg>'), label: hazNeedAck
         ? _tdccT('dashboard.widget.tripDialerCompanion.pillarHazards', 'Review serious hazards')
         : (weatherNeedsReview
