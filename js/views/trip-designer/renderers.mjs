@@ -6,6 +6,72 @@
 // store stamp — the Offline & freshness card owns that measurement now (see
 // tdEnvRenderFreshness), so this module imports nothing from
 // offline-readiness.mjs.
+/**
+ * The crew roster, with the SAME person stated once.
+ *
+ * The roster has two writers: the app seeds it (`crew_explorers_list`) and the
+ * crew editor writes it (`crew_partners_list`), so one companion can arrive
+ * as two records under two ids. The self placeholder (ModalsController's real
+ * per-user seed beside CrewPanel's `__self__`) is the known case, but ANY
+ * repeated name is the same person on screen.
+ *
+ * Returns the dropped ids beside the kept records: a caller that owns a
+ * SELECTION has to remove them from it, or the invisible copy keeps counting —
+ * which is how the Trip Summary drew "Sora, Alejandro, Sora" for two members
+ * (user report 2026-11-18).
+ */
+function _tdDedupeCrewMembers(raw) {
+  var members = Array.isArray(raw) ? raw.slice() : [];
+  var realByName = {};  // name → first real entry (wins over placeholders)
+  var keepIdx = {};     // name → index of the single entry to keep
+  var keepIsPh = {};    // name → true when the kept entry is a placeholder
+  var drop = {};        // index → true for entries to remove
+  for (var di = 0; di < members.length; di++) {
+    var dm = members[di] || {};
+    var dnm = (dm.name || '').trim();
+    if (!dnm) continue;
+    var isPh = dm.id === 'explorer_0' || dm.memberId === 'explorer_0' || dm.id === '__self__' || dm.memberId === '__self__';
+    if (isPh) {
+      if (realByName[dnm] || keepIsPh[dnm]) { drop[di] = true; continue; }
+      keepIdx[dnm] = di;
+      keepIsPh[dnm] = true;
+      continue;
+    }
+    // Real entry: wins over any placeholder with the same name.
+    if (realByName[dnm]) { drop[di] = true; continue; }
+    if (keepIsPh[dnm]) drop[keepIdx[dnm]] = true; // replace the placeholder
+    realByName[dnm] = dm;
+    keepIdx[dnm] = di;
+    keepIsPh[dnm] = false;
+  }
+  var kept = [];
+  var droppedIds = {};
+  for (var i = 0; i < members.length; i++) {
+    if (drop[i]) {
+      var did = _tdMemberId(members[i]);
+      if (did) droppedIds[String(did)] = true;
+      continue;
+    }
+    kept.push(members[i]);
+  }
+  // Never drop an id a kept record also carries: a hand-edited roster can
+  // repeat an id, and the kept record is the one the grid renders.
+  for (var ki = 0; ki < kept.length; ki++) {
+    var kid = _tdMemberId(kept[ki]);
+    if (kid) delete droppedIds[String(kid)];
+  }
+  return { members: kept, droppedIds: droppedIds };
+}
+
+// The reader THIS view resolves crew ids through, so the Who grid, the summary
+// stack and a prefill all see one record per person. The peek label next door
+// already collapses repeated names for its text. `tdReadCrewMembers` stays the
+// raw persisted read, and nothing new is published on window for this.
+function _tdCrewRosterMembers() {
+  var raw = (typeof tdReadCrewMembers === 'function') ? (tdReadCrewMembers() || []) : [];
+  return _tdDedupeCrewMembers(raw).members;
+}
+
 globalThis.tdCrewAvatarStackHtml = function tdCrewAvatarStackHtml(state) {
   if (!state || !state.crew) return '';
   var selected = [];
@@ -13,21 +79,34 @@ globalThis.tdCrewAvatarStackHtml = function tdCrewAvatarStackHtml(state) {
     if (id && id.trim()) selected.push(id.trim());
   });
   if (!selected.length) return '';
-  var members = tdReadCrewMembers();
+  // Resolve against the RAW roster: the shadow copy has to resolve to its
+  // member for the name below to collapse it. A deduped lookup would answer
+  // the raw id instead and draw the duplicate as a third, unknown tile.
+  var members = (typeof tdReadCrewMembers === 'function') ? (tdReadCrewMembers() || []) : [];
   var byId = {};
   for (var i = 0; i < members.length; i++) byId[_tdMemberId(members[i])] = members[i];
-  var MAX_SHOWN = 5;
-  var shown = selected.slice(0, MAX_SHOWN);
-  var extra = selected.length - shown.length;
-  var labelNames = [];
+  // ONE TILE PER NAME: the id list alone drew the roster's duplicate copy as
+  // an extra avatar, so two members read as three on the same row.
+  var seenNames = {};
+  var entries = [];
   for (var k = 0; k < selected.length; k++) {
     var mk = byId[selected[k]] || {};
-    labelNames.push(mk.name || selected[k]);
+    var nm = (mk.name != null && mk.name !== '') ? String(mk.name) : String(selected[k]);
+    var nameKey = nm.trim().toLowerCase();
+    if (!nameKey || seenNames[nameKey]) continue;
+    seenNames[nameKey] = true;
+    entries.push({ m: mk, name: nm });
   }
+  if (!entries.length) return '';
+  var MAX_SHOWN = 5;
+  var shown = entries.slice(0, MAX_SHOWN);
+  var extra = entries.length - shown.length;
+  var labelNames = [];
+  for (var ki2 = 0; ki2 < entries.length; ki2++) labelNames.push(entries[ki2].name);
   var html = '<span class="td-crew-stack" role="img" aria-label="' + _tdEsc(labelNames.join(', ')) + '">';
   for (var j = 0; j < shown.length; j++) {
-    var m = byId[shown[j]] || {};
-    var name = m.name || shown[j];
+    var m = shown[j].m;
+    var name = shown[j].name;
     var emoji = m.emoji || (m.name ? String(m.name).charAt(0).toUpperCase() : '?');
     var bg = _tdSafeBg(m.bg);
     var img = (m.imgUrl && typeof m.imgUrl === 'string' && m.imgUrl.trim()) ? m.imgUrl.trim() : '';
@@ -48,7 +127,7 @@ globalThis.tdCrewAvatarStackHtml = function tdCrewAvatarStackHtml(state) {
     html += '<span class="td-crew-mini" style="' + style + '" title="' + _tdEsc(name) + '">' + content + '</span>';
   }
   if (extra > 0) {
-    html += '<span class="td-crew-mini td-crew-more" title="' + selected.length + ' ' + _tdEsc(tdResolveBadgeText('designer.insp.summary.crew', 'Crew')) + '">+' + extra + '</span>';
+    html += '<span class="td-crew-mini td-crew-more" title="' + entries.length + ' ' + _tdEsc(tdResolveBadgeText('designer.insp.summary.crew', 'Crew')) + '">+' + extra + '</span>';
   }
   html += '</span>';
   return html;
@@ -101,7 +180,9 @@ globalThis._tdClearPersistedCrew = function _tdClearPersistedCrew() {
 // re-asserts the leader, so this and the invariant cannot disagree.
 globalThis.tdResolveCrewForPrefill = function tdResolveCrewForPrefill(preferredCsv) {
   var teamOn = (typeof tdIsPluginEnabled !== 'function') || tdIsPluginEnabled('adventureTeam');
-  var members = (typeof tdReadCrewMembers === 'function') ? (tdReadCrewMembers() || []) : [];
+  // The deduped roster: a prefill must never seed the shadow copy of a
+  // companion the grid shows once.
+  var members = _tdCrewRosterMembers();
   // No roster (or the adventure team is off) → the mode, exactly as before:
   // there is no member to select, and inventing one is the retired fallback.
   if (!teamOn || !members.length) return 'solo';
@@ -138,39 +219,11 @@ globalThis.tdRenderCrewMembers = function tdRenderCrewMembers(canvasEl, opts) {
   // contract must not quietly re-select the first explorer on reset.
   var noAutoSeed = !!(opts && opts.noAutoSeed);
 
-  var members = tdReadCrewMembers();
-
-  // Dedupe the self-entry: ModalsController seeds crew_explorers_list with
-  // the user under the real per-user id, while CrewPanel also inserts the
-  // user as memberId '__self__'. Both are the same person (same name), so
-  // the list would show them twice. Prefer the real entry over the
-  // placeholder regardless of order — a placeholder is only kept when no
-  // real entry shares its name.
-  var realByName = {};  // name → first real entry (wins over placeholders)
-  var keepIdx = {};     // name → index of the single entry to keep
-  var keepIsPh = {};    // name → true when the kept entry is a placeholder
-  var drop = {};        // index → true for entries to remove
-  for (var di = 0; di < members.length; di++) {
-    var dm = members[di];
-    var dnm = (dm.name || '').trim();
-    if (!dnm) continue;
-    var isPh = dm.id === 'explorer_0' || dm.memberId === 'explorer_0' || dm.id === '__self__' || dm.memberId === '__self__';
-    if (isPh) {
-      if (realByName[dnm] || keepIsPh[dnm]) { drop[di] = true; continue; }
-      keepIdx[dnm] = di;
-      keepIsPh[dnm] = true;
-      continue;
-    }
-    // Real entry: wins over any placeholder with the same name.
-    if (realByName[dnm]) { drop[di] = true; continue; }
-    if (keepIsPh[dnm]) drop[keepIdx[dnm]] = true; // replace the placeholder
-    realByName[dnm] = dm;
-    keepIdx[dnm] = di;
-    keepIsPh[dnm] = false;
-  }
-  members = members.filter(function (m, i) {
-    return !drop[i];
-  });
+  // One record per person (see _tdDedupeCrewMembers), plus the ids that were
+  // dropped so the SELECTION can drop them too.
+  var dedupedRoster = _tdDedupeCrewMembers(tdReadCrewMembers());
+  var members = dedupedRoster.members;
+  var shadowIds = dedupedRoster.droppedIds || {};
 
   const state = tdGetState();
   const selectedIds = new Set();
@@ -237,6 +290,19 @@ globalThis.tdRenderCrewMembers = function tdRenderCrewMembers(canvasEl, opts) {
   // lost its own hydration factor and its tips. The solo default is written by
   // misc-utils when the adventure-team toggle is off, and that is a statement
   // about the trip, not a member selection, so nothing is forced into it.
+  // A ROSTER'S SHADOW COPY LEAVES THE SELECTION WITH IT. The grid shows one row
+  // per name (see _tdDedupeCrewMembers), so `state.crew` names that row; left
+  // in, the invisible duplicate still reached the Trip Summary stack, the
+  // deploy gate's headcount and the hydration participants (user report
+  // 2026-11-18: two members, the summary read "Sora, Alejandro, Sora"). This
+  // runs after every way of arriving at a selection and before the leader
+  // invariant, so the invariant still forces the leader back in.
+  if (Object.keys(shadowIds).length) {
+    var shadowBefore = selectedIds.size;
+    Object.keys(shadowIds).forEach(function (sid) { selectedIds.delete(sid); });
+    if (selectedIds.size !== shadowBefore) state.crew = Array.from(selectedIds).join(',');
+  }
+
   var crewIsSoloMode = String(state.crew || '').trim().toLowerCase() === 'solo';
   var leaderId = members.length ? _tdMemberId(members[0]) : null;
   if (leaderId && !crewIsSoloMode && !selectedIds.has(leaderId)) {

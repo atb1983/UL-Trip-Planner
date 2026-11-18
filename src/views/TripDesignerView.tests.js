@@ -10569,6 +10569,42 @@ async function runTests() {
       'dismissal: outside click closes the portaled distance popover');
   });
 
+  // A roster that states the SAME companion twice is ONE member everywhere
+  // (user report 2026-11-18: the Who grid showed two members while the summary
+  // stack read "Sora, Alejandro Franko Núñez, Sora" — three tiles for two
+  // people). The app seeds `crew_explorers_list` while the crew editor writes
+  // `crew_partners_list`, so one pet can arrive under two ids; the grid already
+  // collapsed the pair by name, the selection did not.
+  await tester.group('Trip Summary: a roster duplicate is one crew member', (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    sb.canvas.innerHTML = '<div class="crew-members" id="td-crew-members-list"></div>';
+    sb.sandbox.window.localStorage.setItem('crew_explorers_list', JSON.stringify([
+      { memberId: '__self__', name: 'Alejandro', emoji: '👤', weight: 75 },
+      { memberId: 'prt-6', name: 'Sora', type: 'partner', emoji: '🐕', weight: 10, imgUrl: '/assets/pet6.svg' }
+    ]));
+    sb.sandbox.window.localStorage.setItem('crew_partners_list', JSON.stringify([
+      { memberId: 'prt-2', name: 'Sora', type: 'partner', emoji: '🐕', weight: 10, imgUrl: '/assets/pet2.svg' }
+    ]));
+
+    // (a) The summary resolves ids through the deduped roster: one tile per name.
+    const stack = sb.sandbox.tdCrewAvatarStackHtml({ crew: '__self__,prt-6,prt-2' });
+    const tiles = (stack.match(/class="td-crew-mini/g) || []).length;
+    t.assert(tiles === 2, 'two members draw two avatars, not three (got ' + tiles + ')');
+    t.assert(stack.indexOf('aria-label="Alejandro, Sora"') !== -1,
+      'and the stack names each person once (got ' + stack + ')');
+
+    // (b) The grid prunes the shadow id out of the SELECTION, so every
+    //     downstream headcount (deploy gate, hydration participants) agrees.
+    const st = sb.sandbox.tdGetState();
+    st.crew = '__self__,prt-6,prt-2';
+    sb.sandbox.tdRenderCrewMembers(sb.canvas, {});
+    const rows = (sb.canvas.innerHTML.match(/data-id="/g) || []).length;
+    t.assert(rows === 2, 'the Who grid shows two member rows (got ' + rows + ')');
+    t.assert(st.crew === '__self__,prt-6',
+      'and the shadow id leaves state.crew (got "' + st.crew + '")');
+  });
+
   // Group 16a3 — The 📏 Distance picker is ACTIVITY-AWARE: cycle, run presets
   // swap in via the canonical TripDistancePicker (activity threaded at mount),
   // and changing the What-section activity re-mounts the picker so the chips
@@ -14809,6 +14845,7 @@ async function runTests() {
     t.assert(soloNode && soloNode.textContent === 'Solo',
       'solo trip mode keeps the text label (not an avatar stack)');
   });
+
 
   await tester.group('Completion model stays plugin-truthful (ring/counter totals + section visibility on Adventure Team toggle)', async (t) => {
     // (a) Mount with adventureTeam OFF → Who hidden, required count 4,
