@@ -2437,6 +2437,193 @@
     return h + '</div>';
   }
 
+  // ── The guide on ANOTHER surface (the On-trail dialog's 👣) ───────────────
+  // The compact card's guide door used to leave the dialog: close it, switch to
+  // this panel, then open the inspector's cook pane, so the reader lost the list
+  // they were logging from (user request 2026-11-18: "when the user taps … let us
+  // embed it here … and the user can cancel or go back then I will see the normal
+  // dialog again").
+  //
+  // `mountCookGuide` renders the SAME `_cookGuideHtml` into a host it is given and
+  // wires the same actions against the same progress map and the same consumption
+  // log, so the two doors cannot disagree about a step or about what "eaten
+  // today" means. It owns no state of its own: the host belongs to the surface,
+  // and `destroy()` hands it back empty.
+  function cookGuideMeal(name) {
+    try {
+      var M = _meals();
+      if (M && typeof M.listLibrary === 'function') {
+        var lib = M.listLibrary() || [];
+        for (var i = 0; i < lib.length; i++) {
+          if (lib[i] && String(_mealDisplayName(lib[i])) === String(name)) return lib[i];
+        }
+      }
+      var byId = _mealById(String(name || ''));
+      if (byId) return byId;
+    } catch (_) { /* no library → no guide */ }
+    return null;
+  }
+
+  /** The mode's brief, the same words the pane hands its own guide. */
+  function _cookBriefFor(meal) {
+    if (!meal || meal.kind === 'nocook') return null;
+    var cookOn = _cookOn(meal);
+    // The meal's OWN notes first, through the same planner seam and cleanup
+    // helper the pane reads, so the embedded guide cannot print generic copy
+    // under a meal that has written its own.
+    var prepText = '';
+    try {
+      var P = _planner();
+      if (P && typeof P.mealText === 'function') {
+        var p = P.mealText(meal, _locale(), 'prep');
+        if (Array.isArray(p)) prepText = p.filter(Boolean).join('\n');
+        else if (typeof p === 'string') prepText = p.trim();
+      }
+    } catch (_) { prepText = ''; }
+    var cleanupText = '';
+    try { cleanupText = _cleanupTextFor(meal) || ''; } catch (_) { cleanupText = ''; }
+    return {
+      label: cookOn
+        ? _t('panel.hydrationNutrition.prepCook', 'Cooking · prep')
+        : _t('panel.hydrationNutrition.cleanCold', 'Cold soak · clean-up'),
+      text: cookOn
+        ? (prepText || _t('panel.hydrationNutrition.prepFallbackCook', 'Stove, fuel for every boil, and a sheltered spot out of the wind. Let the pot cool before it goes back in the pack.'))
+        : (cleanupText || _t('panel.hydrationNutrition.prepFallbackCold', 'No stove, no fuel: soak it in a leak-proof jar with drinking water 4–6 hours ahead, keep it upright in the pack, and rinse the jar before it goes back in.'))
+    };
+  }
+
+  function mountCookGuide(host, name) {
+    if (!host || typeof host !== 'object') return null;
+    var meal = cookGuideMeal(name);
+    if (!meal) return null;
+    var ingredients = _mealIngredients(meal);
+    var method = _mealMethod(meal);
+    var steps = _cookStepsFor(ingredients, method);
+    if (!steps.length) return null;
+    var count = steps.length;
+    var cookOn = _cookOn(meal);
+    var brief = _cookBriefFor(meal);
+    var alive = true;
+    var ticker = null;
+
+    var timerNow = function () {
+      var s = _cookProgressFor(meal.id, count);
+      var st = steps[s.at] || null;
+      return (st && st.timer) ? _cookTimerFor(meal.id, s.at, st.timer) : null;
+    };
+    var stopTicker = function () {
+      if (ticker) { try { clearInterval(ticker); } catch (_) {} ticker = null; }
+    };
+    var paintClock = function () {
+      if (!alive || typeof host.querySelector !== 'function') return;
+      var t = timerNow();
+      if (!t) return;
+      var txt = host.querySelector('[data-hnp-cook-clock]');
+      if (txt) txt.textContent = _fmtClock(t.left);
+      var fg = host.querySelector('[data-hnp-cook-t-fg]');
+      if (fg && fg.style && typeof fg.style.setProperty === 'function' && t.total > 0) {
+        fg.style.setProperty('--hnp-cook-t', String(Math.round((t.left / t.total) * 100)));
+      }
+    };
+    var draw = function () {
+      if (!alive) return;
+      host.innerHTML = _cookGuideHtml(meal, ingredients, method, cookOn, brief);
+      var t = timerNow();
+      if (t && t.running && !ticker && typeof setInterval === 'function') {
+        ticker = setInterval(function () {
+          if (!alive) { stopTicker(); return; }
+          var cur = timerNow();
+          if (!cur || !cur.running) { stopTicker(); draw(); return; }
+          paintClock();
+        }, 1000);
+      } else if ((!t || !t.running) && ticker) {
+        stopTicker();
+      }
+    };
+    var apply = function (fn) {
+      var state = _cookProgressFor(meal.id, count);
+      if (fn(state) === false) return false;
+      _cookProgressSave(meal.id, state);
+      _cookTimerStop();
+      draw();
+      return true;
+    };
+
+    var onClick = function (event) {
+      var target = event && event.target;
+      if (!target || typeof target.closest !== 'function') return;
+      var btn;
+      if ((btn = target.closest('[data-hnp-cook-step]'))) {
+        return apply(function (s) {
+          s.at = Math.max(0, Math.min(count - 1, Math.round(Number(btn.getAttribute('data-hnp-cook-step')) || 0)));
+        });
+      }
+      if ((btn = target.closest('[data-hnp-cook-nav]'))) {
+        var dir = btn.getAttribute('data-hnp-cook-nav');
+        return apply(function (s) {
+          if (dir === 'next') { s.done[s.at] = true; s.at = Math.min(count - 1, s.at + 1); }
+          else s.at = Math.max(0, s.at - 1);
+        });
+      }
+      if ((btn = target.closest('[data-hnp-cook-gather]'))) {
+        var key = btn.getAttribute('data-hnp-cook-gather');
+        if (!key) return;
+        return apply(function (s) { if (s.gather[key]) delete s.gather[key]; else s.gather[key] = true; });
+      }
+      if (target.closest('[data-hnp-cook-reset]')) {
+        return apply(function (s) { s.at = 0; s.done = {}; s.gather = {}; });
+      }
+      if ((btn = target.closest('[data-hnp-cook-timer]'))) {
+        var act = btn.getAttribute('data-hnp-cook-timer');
+        return apply(function () {
+          var clock = timerNow();
+          if (!clock) return false;
+          if (act === 'toggle') {
+            clock.running = !clock.running;
+            if (clock.running) {
+              if (clock.left === 0) clock.left = clock.total;
+              _cookTimerSchedule(clock);
+            }
+          } else if (act === 'more') {
+            clock.total += 120;
+            clock.left += 120;
+          } else {
+            var st = steps[_cookProgressFor(meal.id, count).at] || null;
+            clock.total = Math.max(1, Math.round(Number(st && st.timer && st.timer.low) || clock.total));
+            clock.left = clock.total;
+            clock.running = false;
+          }
+        });
+      }
+      if (target.closest('[data-hnp-cook-finish]')) {
+        apply(function (s) { s.done[s.at] = true; });
+        var nm = _mealDisplayName(meal);
+        var nowEaten = _consumeToggleItem(nm);
+        if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+          try {
+            window.globalShowToast(nowEaten
+              ? '✓ ' + _t('panel.hydrationNutrition.cookLoggedToast', '{name} logged as eaten today.').replace('{name}', nm)
+              : _t('panel.hydrationNutrition.cookUnloggedToast', '{name} removed from today’s log.').replace('{name}', nm), 'success');
+          } catch (_) { /* no toast on this surface */ }
+        }
+        draw();
+        return;
+      }
+    };
+
+    draw();
+    if (typeof host.addEventListener === 'function') host.addEventListener('click', onClick);
+    return {
+      name: _mealDisplayName(meal),
+      destroy: function () {
+        alive = false;
+        stopTicker();
+        try { if (typeof host.removeEventListener === 'function') host.removeEventListener('click', onClick); } catch (_) { /* detached */ }
+        try { host.innerHTML = ''; } catch (_) { /* detached */ }
+      }
+    };
+  }
+
   // The open pane's own repaint, published by `mount` — the countdown's ticks
   // touch only the clock, but the moment it RUNS OUT the pane has to be repainted
   // (the button becomes "start again", the ring reports zero), and a countdown
@@ -11504,7 +11691,11 @@ function _packOpenHtml() {
       // panel must not print a "loading" line that nothing is going to resolve.
       _ensureBridges();
       return '<div class="hnp">' + _bodyHtml(null) + '</div>';
-    }
+    },
+    // The guide embedded on another surface (the compact card's On-trail
+    // dialog) — the same markup, steps and log as the pane above.
+    mountCookGuide: mountCookGuide,
+    cookGuideMeal: cookGuideMeal
   };
 
   if (typeof window !== 'undefined') {
