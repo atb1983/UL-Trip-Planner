@@ -1260,7 +1260,7 @@ test('TripDialerCompanionCard: a close sunrise states when, the temps and the wi
   const { html } = sunWindowHtml(SUN_DAY, BEFORE_RISE, { weatherData: caseWeather({}) });
 
   assert.match(html, /br-ot-sunrise/,
-    'the sunrise window is its own row — the daylight row still answers the deadline');
+    'the sunrise window is its own row while the sun is still down');
   assert.match(html, /Sunrise 06:14 — in 42m/,
     'it states WHEN the sun comes up and how far off it is, in the user\'s clock');
   assert.match(html, /6° now, 24° high/,
@@ -1269,8 +1269,8 @@ test('TripDialerCompanionCard: a close sunrise states when, the temps and the wi
     'with what to do about it — the departure advice, stated as the window it belongs to');
   assert.doesNotMatch(html, /stop and make camp/,
     'a sunrise is not a camp alarm');
-  assert.match(html, /Sunset 20:40 — 15h 8m of light left/,
-    'the daylight row keeps its own countdown beside it');
+  assert.doesNotMatch(html, /Sunset 20:40 — 15h 8m of light left/,
+    'before sunrise the sunset/daylight-left row is suppressed (not useful until the sun is up)');
 });
 
 test('TripDialerCompanionCard: a hot day turns the sunrise line into an order to move', () => {
