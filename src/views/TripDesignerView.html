@@ -10017,6 +10017,9 @@
     flex-direction: column;
     align-items: center;
     gap: 4px;
+    /* A real touch target (44px, the baseline rule): the node opens its
+       location's picker now, so it is an ACTION, not a caption. */
+    min-height: 44px;
     max-width: 32%;
     padding: 0 2px;
     border: 0;
