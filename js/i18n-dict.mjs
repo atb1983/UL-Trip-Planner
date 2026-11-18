@@ -9412,6 +9412,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // left, a passed one (with no start recorded) turns amber and says so.
     'at.timeline.startsIn': 'Starts in {when}',
     'at.timeline.startPassed': 'Start time passed',
+    'at.timeline.waitingForStart': 'Waiting for you to start',
     'at.timeline.destinationNamed': 'Destination · {name}',
     'at.timeline.destination': 'Destination',
     'at.timeline.returnNamed': 'Return to {name}',
@@ -19855,6 +19856,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.timeline.plannedStartNamed': 'Inicio previsto · {name}',
     'at.timeline.startsIn': 'Empieza en {when}',
     'at.timeline.startPassed': 'La hora de inicio ya pasó',
+    'at.timeline.waitingForStart': 'Esperando a que empieces',
     'at.timeline.destinationNamed': 'Destino · {name}',
     'at.timeline.destination': 'Destino',
     'at.timeline.returnNamed': 'Vuelta a {name}',

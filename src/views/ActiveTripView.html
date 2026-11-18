@@ -9342,6 +9342,20 @@
      it is not work the reader completed. */
   .at-tl-row.is-na .at-tl-text { color: var(--text-tertiary, #94a3b8); font-style: italic; }
   .at-tl-row.is-na .at-tl-ico { opacity: 0.5; }
+  /* The ONE "do this next" highlight (user request 2026-11-18): while the trip
+     waits for its start, the next action is the first outstanding pre-departure
+     check, or the planned-start row once every check is done. An accent edge,
+     not a second alarm — `.is-late` still states the lateness on its own. */
+  .at-tl-row.is-next {
+    background: rgba(56, 189, 248, 0.10);
+    border-radius: 8px;
+    box-shadow: inset 2px 0 0 var(--accent, #06b6d4);
+  }
+  .at-tl-checks .at-tl-row.is-next,
+  .at-tl-checks .at-tl-row-action.at-tl-row.is-next {
+    background: rgba(56, 189, 248, 0.10);
+    box-shadow: inset 2px 0 0 var(--accent, #06b6d4);
+  }
   .at-tl-cond {
     display: flex;
     align-items: center;
