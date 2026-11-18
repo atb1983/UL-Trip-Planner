@@ -8028,7 +8028,7 @@ var AT_TIMELINE_CAT = {
   // hide the plan and keep only the recommended start / camp / return.
   bestStart: 'advice', bestCamp: 'advice', bestReturn: 'advice',
   started: 'live', pace: 'live', checkin: 'live', break: 'live',
-  note: 'notes', journal: 'notes',
+  note: 'notes', journal: 'notes', intake: 'intake',
   hazard: 'weather', sunrise: 'sun', sunset: 'sun', dusk: 'sun'
 };
 
@@ -8402,8 +8402,10 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
   try {
     var journalOn = true;
     try { if (typeof window.isPluginEnabled === 'function') journalOn = !!window.isPluginEnabled('journal'); } catch (_) {}
+    var intakeOn = false;
+    try { intakeOn = atIsPluginEnabled('hydrationNutrition'); } catch (_) { intakeOn = false; }
     var jstate = (opt.journal && typeof opt.journal === 'object') ? opt.journal : null;
-    if ((journalOn || jstate) && typeof window !== 'undefined' && (jstate || window.localStorage)) {
+    if ((journalOn || intakeOn || jstate) && typeof window !== 'undefined' && (jstate || window.localStorage)) {
       if (!jstate) {
         try { jstate = JSON.parse(window.localStorage.getItem('td_active_trip_journal') || 'null'); } catch (_) {}
       }
@@ -8413,7 +8415,7 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
         var jkeys = Object.keys(jdays);
         for (var ji = 0; ji < jkeys.length; ji++) {
           var jd = jdays[jkeys[ji]];
-          var jmoms = (jd && Array.isArray(jd.moments)) ? jd.moments : [];
+          var jmoms = (journalOn && jd && Array.isArray(jd.moments)) ? jd.moments : [];
           var dm = /^D(\d+)$/.exec(jkeys[ji]);
           var dayBase = dm ? jbase + Number(dm[1]) * 86400000 : Date.parse(jkeys[ji]);
           if (!isFinite(dayBase)) continue;
@@ -8428,6 +8430,22 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
             var jtxt = String((mom && mom.text) || '').trim();
             if (!jtxt) continue;
             add(jdt.getTime(), 'journal', { text: jtxt.length > 80 ? jtxt.slice(0, 77) + '…' : jtxt });
+          }
+          var jintake = (intakeOn && jd && Array.isArray(jd.intake)) ? jd.intake : [];
+          for (var jii = 0; jii < jintake.length && jii < 60; jii++) {
+            var inc = jintake[jii];
+            if (!inc || typeof inc !== 'object') continue;
+            var iclock = String(inc.time || '');
+            var imm = /^(\d{1,2}):(\d{2})/.exec(iclock);
+            if (!imm) continue;
+            var idt = new Date(dayBase);
+            idt.setHours(Number(imm[1]), Number(imm[2]), 0, 0);
+            if (liveSince && idt.getTime() < liveSince) continue;
+            add(idt.getTime(), 'intake', {
+              kind: String(inc.kind || ''),
+              amountMl: inc.amountMl,
+              label: String(inc.label || '').trim()
+            });
           }
         }
       }
@@ -9247,17 +9265,18 @@ var AT_TIMELINE_CAT_ICON = {
   sun: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="M4.9 4.9l1.4 1.4"></path><path d="M17.7 17.7l1.4 1.4"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="M4.9 19.1l1.4-1.4"></path><path d="M17.7 6.3l1.4-1.4"></path></svg>',
   notes: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 4h11l3 3v13H5z"></path><path d="M8 10h8"></path><path d="M8 14h5"></path></svg>',
   advice: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>',
-  check: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>'
+  check: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>',
+  intake: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2C12 2 6 9 6 13.5a6 6 0 0 0 12 0C18 9 12 2 12 2z"></path></svg>'
 };
 
 // The log's category switches. State is per page session: it is a reading
 // preference, not trip data, so it is deliberately not a persisted key.
-var AT_TIMELINE_CATS = ['plan', 'live', 'advice', 'weather', 'sun', 'notes'];
-var atTimelineFilters = { plan: true, live: true, advice: true, weather: true, sun: true, notes: true };
+var AT_TIMELINE_CATS = ['plan', 'live', 'advice', 'weather', 'sun', 'notes', 'intake'];
+var atTimelineFilters = { plan: true, live: true, advice: true, weather: true, sun: true, notes: true, intake: true };
 // Rows a started trip may fold away: history that is CONTEXT, never the record
-// itself. Check-ins, breaks, notes, journals and the pace delta stay visible —
-// collapsing those would hide the trip.
-var AT_TIMELINE_EARLIER_SKIP = { checkin: 1, break: 1, note: 1, journal: 1, pace: 1, created: 1, started: 1 };
+// itself. Check-ins, breaks, notes, journals, intake and the pace delta stay
+// visible — collapsing those would hide the trip.
+var AT_TIMELINE_EARLIER_SKIP = { checkin: 1, break: 1, note: 1, journal: 1, intake: 1, pace: 1, created: 1, started: 1 };
 var atTimelineEarlierOpen = false;
 
 function atTimelineFilterOn(cat) {
@@ -9296,6 +9315,12 @@ function atTimelineFiltersHtml() {
   if (atJournalFeatureOn()) {
     defs.push({ id: 'notes', key: 'at.timeline.filterNotes', fb: 'Journal logs' });
   }
+  // Hydration & nutrition logs only exist with the hydration/nutrition plugin.
+  try {
+    if (atIsPluginEnabled('hydrationNutrition')) {
+      defs.push({ id: 'intake', key: 'at.timeline.filterIntake', fb: 'Hydration & nutrition' });
+    }
+  } catch (_) { /* no plugin seam — no intake filter */ }
   var pills = '';
   for (var i = 0; i < defs.length; i++) {
     var f = defs[i];
@@ -9361,6 +9386,37 @@ function atTimelineTripWindowHtml(draft) {
     + '</div></div>';
 }
 
+function atTimelineIntakeAmountLabel(ml) {
+  var n = Number(ml);
+  if (!isFinite(n) || n <= 0) return '';
+  if (n >= 1000) {
+    var l = Math.round(n / 100) / 10;
+    var txt = String(l);
+    if (/\.0$/.test(txt)) txt = txt.slice(0, -2);
+    return txt + ' L';
+  }
+  return String(Math.round(n)) + ' ml';
+}
+
+function atTimelineIntakeLabel(vars) {
+  vars = vars || {};
+  var kind = String(vars.kind || '');
+  var label = String(vars.label || '').trim();
+  var amt = atTimelineIntakeAmountLabel(vars.amountMl);
+  if (kind === 'water') {
+    if (amt) return _atT('at.timeline.intakeWater', 'Water · {amount}', { amount: amt });
+    return _atT('at.timeline.intake', 'Intake logged');
+  }
+  if (kind === 'food') {
+    if (label) return _atT('at.timeline.intakeFood', 'Food · {label}', { label: label });
+    if (amt) return _atT('at.timeline.intakeFood', 'Food · {label}', { label: amt });
+    return _atT('at.timeline.intake', 'Intake logged');
+  }
+  if (label) return _atT('at.timeline.intakeFood', 'Food · {label}', { label: label });
+  if (amt) return _atT('at.timeline.intakeWater', 'Water · {amount}', { amount: amt });
+  return _atT('at.timeline.intake', 'Intake logged');
+}
+
 // The text a log row states. Shared by the live timeline renderer and the
 // summary/PDF row builder so a printed line and a rendered line cannot drift.
 function atTimelineRowLabel(row) {
@@ -9411,6 +9467,8 @@ function atTimelineRowLabel(row) {
     label = _atT('at.timeline.note', 'Note · {text}', { text: String((row.vars && row.vars.text) || '') });
   } else if (row.kind === 'journal') {
     label = _atT('at.timeline.journal', 'Journal · {text}', { text: String((row.vars && row.vars.text) || '') });
+  } else if (row.kind === 'intake') {
+    label = atTimelineIntakeLabel(row.vars || {});
   } else if (row.kind === 'hazard') {
     label = String((row.vars && row.vars.text) || '');
   } else if (row.kind === 'dusk') {
@@ -9584,6 +9642,8 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         label = _atT('at.timeline.note', 'Note · {text}', { text: String((row.vars && row.vars.text) || '') });
       } else if (row.kind === 'journal') {
         label = _atT('at.timeline.journal', 'Journal · {text}', { text: String((row.vars && row.vars.text) || '') });
+      } else if (row.kind === 'intake') {
+        label = atTimelineIntakeLabel(row.vars || {});
       } else if (row.kind === 'hazard') {
         label = String((row.vars && row.vars.text) || '');
       } else if (row.kind === 'sunrise' || row.kind === 'sunset' || row.kind === 'dusk') {

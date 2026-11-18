@@ -14680,14 +14680,14 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'every row states the category that can hide it');
   tester.assert(host.innerHTML.indexOf('at-tl-filters-trigger') !== -1,
     'the log carries the ⋯ category menu');
-  tester.assert((host.innerHTML.match(/data-at-tl-filter="/g) || []).length === 6,
-    'all six categories are togglable');
+  tester.assert((host.innerHTML.match(/data-at-tl-filter="/g) || []).length === 7,
+    'all seven categories are togglable');
   tester.assert(/data-at-tl-cat="plan"/.test(host.innerHTML),
     'rendered rows carry their category');
   tester.assert((host.innerHTML.match(/class="at-tl-ico"/g) || []).length >= 3
     && host.innerHTML.indexOf('ul-ico-svg') !== -1,
     'every rendered row wears its category stroke icon');
-  tester.assert((host.innerHTML.match(/class="at-tl-filter-ico"/g) || []).length === 6,
+  tester.assert((host.innerHTML.match(/class="at-tl-filter-ico"/g) || []).length === 7,
     'and each filter pill wears the mark of the category it hides');
 
   // Advice is its own switch (user request 2026-11-17): the weather timeline's
@@ -14699,6 +14699,9 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(host.innerHTML.indexOf('Journal logs') !== -1
     && host.innerHTML.indexOf('>Notes<') === -1,
     'the notes switch is named for the journal log it actually shows');
+  tester.assert(/data-at-tl-filter="intake"/.test(host.innerHTML)
+    && host.innerHTML.indexOf('Hydration &amp; nutrition') !== -1,
+    'hydration & nutrition logs have their own category switch');
   var prevPluginOn = w.isPluginEnabled;
   var prevPluginProbe = w.globalIsPluginEnabled;
   try {
@@ -14707,11 +14710,53 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     var noJournalHost = { innerHTML: '' };
     w.atRenderBriefingTimeline({ querySelector: function (sel) { return sel === '#at-briefing-timeline' ? noJournalHost : null; } }, DRAFT, CS);
     tester.assert(noJournalHost.innerHTML.indexOf('data-at-tl-filter="notes"') === -1
-      && (noJournalHost.innerHTML.match(/data-at-tl-filter="/g) || []).length === 5,
+      && (noJournalHost.innerHTML.match(/data-at-tl-filter="/g) || []).length === 6,
       'without the journal feature the journal-log switch is not offered');
   } finally {
     if (typeof prevPluginOn === 'undefined') delete w.isPluginEnabled; else w.isPluginEnabled = prevPluginOn;
     if (typeof prevPluginProbe === 'undefined') delete w.globalIsPluginEnabled; else w.globalIsPluginEnabled = prevPluginProbe;
+  }
+  try {
+    w.globalIsPluginEnabled = function (id) { return id !== 'hydrationNutrition'; };
+    w.isPluginEnabled = function (id) { return id !== 'hydrationNutrition'; };
+    var noIntakeHost = { innerHTML: '' };
+    w.atRenderBriefingTimeline({ querySelector: function (sel) { return sel === '#at-briefing-timeline' ? noIntakeHost : null; } }, DRAFT, CS);
+    tester.assert(noIntakeHost.innerHTML.indexOf('data-at-tl-filter="intake"') === -1
+      && (noIntakeHost.innerHTML.match(/data-at-tl-filter="/g) || []).length === 6,
+      'without the hydration & nutrition plugin the intake-log switch is not offered');
+  } finally {
+    if (typeof prevPluginOn === 'undefined') delete w.isPluginEnabled; else w.isPluginEnabled = prevPluginOn;
+    if (typeof prevPluginProbe === 'undefined') delete w.globalIsPluginEnabled; else w.globalIsPluginEnabled = prevPluginProbe;
+  }
+
+  // Intake rows come from the journal's hydration/nutrition log.
+  try {
+    w.localStorage.setItem('plugin_hydrationNutrition', 'true');
+    var intakeDraft = { startDate: '2026-11-16T06:00:00', durationDays: 1, createdAt: '2026-11-15T10:00:00Z' };
+    var intakeJournal = {
+      activeDay: 'D0',
+      days: {
+        D0: {
+          moments: [],
+          intake: [
+            { id: 'i1', time: '07:30', kind: 'water', amountMl: 250 },
+            { id: 'i2', time: '08:15', kind: 'food', label: 'Trail snack' }
+          ]
+        }
+      }
+    };
+    w.localStorage.setItem('td_active_trip_journal', JSON.stringify(intakeJournal));
+    var intakeRows = w.atBuildTripTimelineRows(intakeDraft, {}, Date.parse('2026-11-16T06:00:00'));
+    var intakeOnly = intakeRows.filter(function (r) { return r.kind === 'intake'; });
+    tester.assert(intakeOnly.length === 2, 'intake entries become timeline rows');
+    tester.assert(intakeOnly.every(function (r) { return r.cat === 'intake'; }), 'intake rows use the intake category');
+    var intakeHost = { innerHTML: '' };
+    w.atRenderBriefingTimeline({ querySelector: function (sel) { return sel === '#at-briefing-timeline' ? intakeHost : null; } }, intakeDraft, {});
+    tester.assert(intakeHost.innerHTML.indexOf('Water · 250 ml') !== -1, 'water intake renders its amount');
+    tester.assert(intakeHost.innerHTML.indexOf('Food · Trail snack') !== -1, 'food intake renders its label');
+    tester.assert(/data-at-tl-cat="intake"/.test(intakeHost.innerHTML), 'rendered intake rows carry intake category');
+  } finally {
+    try { w.localStorage.removeItem('td_active_trip_journal'); } catch (_) {}
   }
 
   // Live rows come from the stores that own them: a check-in and a finished
