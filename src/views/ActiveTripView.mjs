@@ -9321,9 +9321,18 @@ function atTimelineFiltersHtml() {
       defs.push({ id: 'intake', key: 'at.timeline.filterIntake', fb: 'Hydration & nutrition' });
     }
   } catch (_) { /* no plugin seam — no intake filter */ }
+  // Resolve labels once and present pills ordered by name (user request).
+  var labeled = [];
+  for (var di = 0; di < defs.length; di++) {
+    labeled.push({ def: defs[di], label: _atT(defs[di].key, defs[di].fb) });
+  }
+  labeled.sort(function (a, b) {
+    return String(a.label || '').localeCompare(String(b.label || ''), undefined, { sensitivity: 'base' });
+  });
   var pills = '';
-  for (var i = 0; i < defs.length; i++) {
-    var f = defs[i];
+  for (var i = 0; i < labeled.length; i++) {
+    var f = labeled[i].def;
+    var label = labeled[i].label;
     var on = atTimelineFilterOn(f.id);
     pills += '<button type="button" class="at-tl-filter-pill' + (on ? ' on' : '') + '"'
       + ' data-at-tl-filter="' + f.id + '" aria-pressed="' + (on ? 'true' : 'false') + '">'
@@ -9331,7 +9340,7 @@ function atTimelineFiltersHtml() {
       // The pill wears the same mark and tint as the rows it governs (user
       // request 2026-11-17), so the switch and its category read as one.
       + '<span class="at-tl-filter-ico" aria-hidden="true">' + (AT_TIMELINE_CAT_ICON[f.id] || '') + '</span>'
-      + '<span>' + escapeHtml(_atT(f.key, f.fb)) + '</span></button>';
+      + '<span>' + escapeHtml(label) + '</span></button>';
   }
   return '<div class="at-tl-tools">'
     + '<span class="at-tl-tools-lbl">' + escapeHtml(_atT('at.timeline.tools', 'Trip log')) + '</span>'
