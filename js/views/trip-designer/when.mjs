@@ -174,6 +174,15 @@ globalThis.tdRefreshWhenPaceNote = function tdRefreshWhenPaceNote(canvasEl) {
   // repaint and leave the old numbers on screen.
   var host = (canvasEl && typeof canvasEl.querySelector === 'function')
     ? canvasEl.querySelector('#td-when-pace-note') : null;
+  var applyBtn = (canvasEl && typeof canvasEl.querySelector === 'function')
+    ? canvasEl.querySelector('#td-when-pace-apply') : null;
+  // Same resolution as the note: the pass arrives with the canvas, the
+  // inspector root or the document, and the action must be reachable from all
+  // three (otherwise the offer appears with no button beside it).
+  if (!applyBtn && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+    applyBtn = document.getElementById('td-when-pace-apply');
+  }
+  if (applyBtn && typeof applyBtn.hidden !== 'boolean') applyBtn.hidden = true;
   // The detail-label pass is ALSO called with the inspector root, which hosts
   // no note — resolve the element by id the way the distance pill does, or a
   // distance edit would never refresh what is on the canvas.
@@ -190,6 +199,7 @@ globalThis.tdRefreshWhenPaceNote = function tdRefreshWhenPaceNote(canvasEl) {
       host.classList.remove('is-ok');
     }
     if (typeof host.removeAttribute === 'function') host.removeAttribute('data-tier');
+    if (applyBtn) applyBtn.hidden = true;
   };
   var state = (typeof tdGetState === 'function') ? tdGetState() : null;
   // Only a CHOSEN window can be unrealistic; an empty WHEN has nothing to say.
@@ -236,15 +246,72 @@ globalThis.tdRefreshWhenPaceNote = function tdRefreshWhenPaceNote(canvasEl) {
       : tdI18nFmt('designer.when.paceOk',
         'This window fits — {n} km/day needs {h} of walking; the window leaves {a}.',
         { n: n, h: h, a: tdPaceDurLabel(check.availableMin) });
-  // Nights are PAID in that budget (8 h sleep + 45 min pitch each), so an
-  // overnight plan says so — otherwise "the window leaves 9 h 15 m" reads as a
-  // full day with no explanation of where the rest went (user request
-  // 2026-11-18). One sentence, appended: the tier copy keeps its own word order.
+  // WHAT the verdict counted, in the same sentence the reader is looking at
+  // (user request 2026-11-18: "shall we mention that we are taking into account
+  // breaks and in this case that you will be resting or not walking during
+  // night hours?"). Breaks belong to a day plan and are deliberately NOT in a
+  // sub-day budget, so the copy has to say which of the two applies — the same
+  // arithmetic the verdict just used.
+  var breaksCounted = Number(check.breakMin) > 0
+    && Number(check.neededMin) > Number(check.movingMin);
+  txt += ' ' + (breaksCounted
+    ? tdI18nFmt('designer.when.paceBreaks', 'Breaks are already included in that time.', {})
+    : tdI18nFmt('designer.when.paceWalkOnly', 'That is walking time \u2014 breaks are not counted.', {}));
   var nights = Number(check.nights) || 0;
   if (nights > 0) {
     txt += ' ' + (nights === 1
-      ? tdI18nFmt('designer.when.paceNightOne', 'One night\u2019s sleep and pitch are already taken out.', {})
-      : tdI18nFmt('designer.when.paceNightMany', '{k} nights\u2019 sleep and pitch are already taken out.', { k: nights }));
+      ? tdI18nFmt('designer.when.paceNightOne',
+        'Night hours are for sleeping, not walking \u2014 one night\u2019s sleep and pitch are already taken out.', {})
+      : tdI18nFmt('designer.when.paceNightMany',
+        'Night hours are for sleeping, not walking \u2014 {k} nights\u2019 sleep and pitch are already taken out.',
+        { k: nights }));
+  }
+  // Offer the FIX when the route is impossible and the designer's own
+  // recommendation lands a window that holds it — never a button that promises
+  // something the derivation would still reject (user request 2026-11-18).
+  if (applyBtn) {
+    var recDays = 0;
+    // Resolve the recommendation the same way as the verdict: through the
+    // global seam, so a host that only publishes window.* is still offered it.
+    var _recInfo = (typeof tdRecommendedDurationInfo === 'function')
+      ? tdRecommendedDurationInfo
+      : ((typeof window !== 'undefined' && typeof window.tdRecommendedDurationInfo === 'function')
+        ? window.tdRecommendedDurationInfo : null);
+    if (tier === 'severe' && _recInfo
+        && typeof window !== 'undefined' && typeof window.atRouteFeasibility === 'function') {
+      try {
+        var rec = _recInfo(state);
+        var rd = rec && Number(rec.days);
+        if (rd > 0) {
+          var probe = window.atRouteFeasibility(Object.assign({}, draft, { durationDays: rd }));
+          if (probe && probe.canScore && probe.verdict === 'ok') recDays = rd;
+        }
+      } catch (_) { recDays = 0; }
+    }
+    applyBtn.hidden = !(recDays > 0);
+    if (recDays > 0) {
+      txt += ' ' + (recDays === 1
+        ? tdI18nFmt('designer.when.paceSuggestOne', 'Best return fits this route in one day.', {})
+        : tdI18nFmt('designer.when.paceSuggestMany', 'Best return fits this route in {d} days.', { d: recDays }));
+      if (!applyBtn.__tdPaceWired && typeof applyBtn.addEventListener === 'function') {
+        applyBtn.__tdPaceWired = true;
+        applyBtn.addEventListener('click', function () {
+          // The chip is the owner of "choose Best return" (it stores the
+          // duration AND the intent flag), so the action presses it rather than
+          // repeating what it does.
+          var chip = null;
+          try {
+            chip = (typeof document !== 'undefined' && document.querySelector)
+              ? document.querySelector('.td-when-chip[data-duration-days="recommended"]') : null;
+          } catch (_) { chip = null; }
+          if (chip && typeof chip.click === 'function') { chip.click(); return; }
+          try {
+            var st = (typeof tdGetState === 'function') ? tdGetState() : null;
+            if (st && typeof tdSetDuration === 'function') tdSetDuration(canvasEl, recDays, 'recommended');
+          } catch (_) { /* best-effort */ }
+        });
+      }
+    }
   }
   host.textContent = txt;
   host.hidden = false;
@@ -1022,6 +1089,46 @@ globalThis.tdRecommendedDurationInfo = function tdRecommendedDurationInfo(state)
   } else {
     days = 0.1; // Quick (2-3h) — matches the ⚡ chip value, not 6h
     reason = tdI18nFmt('designer.when.rec.durShort', 'Keep it to a quick outing', { hours: String(hours) });
+  }
+  // DISTANCE FLOOR (user request 2026-11-18: "suggest to use the BEST RETURN
+  // option. should make the trip realistic"): the window above is chosen from
+  // the activity and the daylight alone, so a 52 km hike was recommended as a
+  // DAY TRIP it cannot hold — and pressing it made the plan look fine while the
+  // route was still impossible. Ask the ONE feasibility derivation how much
+  // time the route needs and never recommend less. The current answer stands
+  // when the route already fits (or cannot be scored); only an impossible one
+  // is widened, one day at a time, up to a two-week ceiling.
+  var _km = 0;
+  try {
+    if (typeof tdTripDistanceLabel === 'function' && typeof tdTripDistanceLabel.km === 'function') {
+      _km = Number(tdTripDistanceLabel.km(state)) || 0;
+    } else if (state) {
+      _km = Number(state.distance) || 0;
+    }
+  } catch (_) { _km = 0; }
+  if (_km > 0 && typeof window !== 'undefined' && typeof window.atRouteFeasibility === 'function') {
+    try {
+      var _draft = {
+        distance: _km,
+        activity: activity,
+        ascent: state && state.ascent,
+        intensity: state && state.intensity,
+        roundTrip: !!(state && state.roundTrip),
+        durationDays: days
+      };
+      var _initial = window.atRouteFeasibility(_draft);
+      if (_initial && _initial.canScore && _initial.verdict === 'infeasible') {
+        for (var _n = Math.max(1, Math.ceil(Number(days) || 1)); _n <= 14; _n++) {
+          var _probe = window.atRouteFeasibility(Object.assign({}, _draft, { durationDays: _n }));
+          if (_probe && _probe.canScore && _probe.verdict === 'ok') {
+            days = _n;
+            reason = tdI18nFmt('designer.when.rec.durRoute', 'Sized to the route \u2014 {label} of walking',
+              { label: tdDurationLabel(days) });
+            break;
+          }
+        }
+      }
+    } catch (_) { /* the daylight answer stands */ }
   }
   return { days: days, label: tdDurationLabel(days), reason: reason };
 };
