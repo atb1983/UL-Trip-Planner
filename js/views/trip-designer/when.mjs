@@ -1084,6 +1084,66 @@ globalThis.tdDepartureDayFields = function tdDepartureDayFields(state) {
   } catch (_) { return null; }
 };
 
+// SUGGESTED IDEAS MUST BE TAKEABLE TRIPS (user request 2026-11-18: "make sure
+// all the suggested ideas and its parametres won't make the trip unfeseable").
+// Every chip states activity · duration · distance, and the row applies those
+// numbers verbatim — so an idea whose distance cannot fit its own window became
+// an impossible plan the moment it was picked. The ONE route derivation already
+// answers "does this window hold this route": this caps the idea's DISTANCE at
+// the largest whole kilometre it holds, keeping the duration the idea is about.
+// A fitting idea is returned untouched, and an unusable departure (already past
+// sunset) is ignored rather than shrinking every idea to nothing.
+globalThis.tdFitSuggestedIdea = function tdFitSuggestedIdea(idea) {
+  if (!idea) return idea;
+  var km = Number(idea.distance);
+  var days = Number(idea.durationDays);
+  if (!(km > 0) || !(days > 0)) return idea;
+  if (typeof window === 'undefined' || typeof window.atRouteFeasibility !== 'function') return idea;
+  var _st = (typeof tdGetState === 'function') ? tdGetState() : null;
+  var dep = (typeof tdDepartureDayFields === 'function') ? tdDepartureDayFields(_st) : null;
+  var base = {
+    activity: idea.activity,
+    durationDays: days,
+    ascent: idea.ascent,
+    intensity: idea.intensity,
+    roundTrip: !!idea.roundTrip
+  };
+  var probe = function (distance) {
+    return window.atRouteFeasibility(Object.assign({}, base, { distance: distance }, dep || {}));
+  };
+  var check = probe(km);
+  if (!check || !check.canScore || check.verdict !== 'infeasible') return idea;
+  if (dep) {
+    var dayOne = probe(1);
+    if (!dayOne || !dayOne.canScore || !(Number(dayOne.availableMin) > 0)) {
+      dep = null;
+      check = probe(km);
+      if (!check || !check.canScore || check.verdict !== 'infeasible') return idea;
+    }
+  }
+  // Feasibility is monotone in distance, so the largest fitting kilometre is a
+  // binary search rather than a walk down from the stated number.
+  var lo = 1;
+  var hi = Math.floor(km);
+  var best = 0;
+  while (lo <= hi) {
+    var mid = Math.floor((lo + hi) / 2);
+    var c = probe(mid);
+    if (c && c.canScore && c.verdict !== 'infeasible') { best = mid; lo = mid + 1; }
+    else hi = mid - 1;
+  }
+  if (!(best > 0)) return idea;
+  idea.distance = best;
+  // The chip's caption is generated from the shape, so it has to STATE the
+  // capped number — otherwise the chip says 40 km and applies 20.
+  if (typeof tdSuggestedChipDesc === 'function') {
+    try {
+      idea.desc = tdSuggestedChipDesc(idea.activity, days, best, idea.roundTrip);
+    } catch (_) { /* the archetype caption stands */ }
+  }
+  return idea;
+};
+
 globalThis.tdRecommendedDurationInfo = function tdRecommendedDurationInfo(state) {
   var now = new Date();
   var base = (state && state.startDate) ? new Date(state.startDate) : now;

@@ -469,5 +469,33 @@ check('an early departure is still judged by the day it does have', function () 
   }
 });
 
+check('a suggested idea is capped to what its own window can hold', function () {
+  const ctx = load({
+    atRouteFeasibility: function (d) {
+      const km = Number(d.distance) || 0;
+      return { canScore: true, verdict: km > 20 ? 'infeasible' : 'ok', sev: '', penalty: 0,
+        kmPerDay: km, neededMin: km * 15, availableMin: 600, overrunMin: 0, nights: 0 };
+    },
+    tdSuggestedChipDesc: function (a, d, km) { return a + ' · ' + d + 'd · ' + km + 'km'; }
+  });
+  ctx.__state = { startDate: '2026-11-19T08:00', activity: 'walk' };
+  const idea = ctx.tdFitSuggestedIdea({ id: 'x', activity: 'walk', durationDays: 1, distance: 40, desc: 'stale' });
+  eq(idea.distance, 20, 'the largest distance that still fits');
+  eq(idea.desc, 'walk · 1d · 20km', 'and the caption states the capped distance');
+});
+
+check('an idea that already fits is left exactly as it was authored', function () {
+  const ctx = load({
+    atRouteFeasibility: function () {
+      return { canScore: true, verdict: 'ok', sev: '', penalty: 0, kmPerDay: 8,
+        neededMin: 120, availableMin: 600, overrunMin: 0, nights: 0 };
+    }
+  });
+  ctx.__state = { startDate: '2026-11-19T08:00', activity: 'walk' };
+  const idea = ctx.tdFitSuggestedIdea({ id: 'y', activity: 'walk', durationDays: 2, distance: 8, desc: 'Walk · 2d · 8km' });
+  eq(idea.distance, 8, 'distance untouched');
+  eq(idea.desc, 'Walk · 2d · 8km', 'caption untouched');
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed\n');
 process.exit(failed ? 1 : 0);
