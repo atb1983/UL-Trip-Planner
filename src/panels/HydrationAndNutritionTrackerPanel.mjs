@@ -11679,6 +11679,29 @@ function _packOpenHtml() {
     slotEl.innerHTML = '';
   }
 
+  /**
+   * The trip's plan days as ISO dates, in order. The On-trail dialog aggregates
+   * them so a multi-day trip states its whole-trip progress beside the day being
+   * logged (user request 2026-11-18) — one day (today) when no dated trip exists.
+   */
+  function planDays() {
+    var out = [];
+    try {
+      var d = _draft();
+      var start = Date.parse((d && d.startDate) || '');
+      var n = Math.max(1, Math.round(Number(d && d.durationDays) || 1));
+      if (isFinite(start) && start > 0) {
+        for (var i = 0; i < n && i < 60; i++) {
+          var dt = new Date(start + i * 86400000);
+          out.push(dt.getFullYear() + '-' + ('0' + (dt.getMonth() + 1)).slice(-2)
+            + '-' + ('0' + dt.getDate()).slice(-2));
+        }
+      }
+    } catch (_) { out = []; }
+    if (!out.length) out = [_consumeDateIso()];
+    return out;
+  }
+
   var HydrationAndNutritionTrackerPanel = {
     id: 'hydration-and-nutrition',
     mount: mount,
@@ -11695,7 +11718,9 @@ function _packOpenHtml() {
     // The guide embedded on another surface (the compact card's On-trail
     // dialog) — the same markup, steps and log as the pane above.
     mountCookGuide: mountCookGuide,
-    cookGuideMeal: cookGuideMeal
+    cookGuideMeal: cookGuideMeal,
+    // The trip's plan days, so the On-trail dialog can state whole-trip progress.
+    planDays: planDays
   };
 
   if (typeof window !== 'undefined') {
