@@ -855,7 +855,6 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
     ? canvasEl.querySelector('#td-route-roadmap') : null;
   if (!root) return;
   var track = canvasEl.querySelector('#td-roadmap-track');
-  var addBtn = canvasEl.querySelector('#td-roadmap-add');
   // The road's facts follow every redraw of the road itself: the chips read
   // the same handles the other route surfaces read, so they are refreshed
   // exactly where the places are.
@@ -913,9 +912,9 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
   // The road is the route's CONTROL surface now (user request 2026-11-18):
   // Add stop is its last node, so the strip has to exist as soon as a stop
   // could be added — one named point plus an end point is enough.
-  var cap = (typeof tdStopCapState === 'function') ? tdStopCapState() : null;
-  var destSet = !!(cap && cap.destSet);
-  if (addBtn) addBtn.hidden = !destSet;
+  // The tail's visibility belongs to tdRefreshAddStopCap: it is the END setter
+  // while there is no destination, and it leaves once the end exists (a stop
+  // after the end makes no sense — the gap + before it adds stops).
   // ALWAYS on screen: an empty road is where the start and end get set, so
   // hiding it until "enough" points exist would hide the only way in.
   root.hidden = false;
