@@ -43,7 +43,7 @@ replayed save is an upsert, not a duplicate.
 | Saved Routes panel | `src/panels/SavedRoutesPanel.mjs` (2 627 ln) |
 | Map panel | `src/panels/MapPanel.mjs` (4 164 ln) |
 | My Location widget (registry id `DashboardMap`) | `src/views/widgets/MapWidget.mjs` |
-| Trip Map Preview card (shared Designer + Active Trip) | `src/components/TripMapPreviewCard.mjs` |
+| Trip Map Preview card (Trip Designer canvas only) | `src/components/TripMapPreviewCard.mjs` |
 | Active Trip Trip Route widget | `src/views/widgets/TripRouteWidget.mjs` |
 
 ### Shared engines traced

@@ -32,7 +32,7 @@ Ten live surfaces plus one retired (row 9).
 |---|---|---|---|---|
 | 1 | `src/panels/MapPanel.mjs` | the canonical canvas — condensed card (one place) or full (route editor **or** read-only viewer) | `mapLeaflet.mapPreviewHtml` + `bootInlineMap` → the shared singleton map | itself |
 | 2 | `src/panels/SavedRoutesPanel.mjs` | list-row preview + the map editor as its own full view | `mapPreviewHtml` (+ `newRoute: true` to give the panel the drawing canvas) | `MapPanel` |
-| 3 | `src/components/TripMapPreviewCard.mjs` | designer/Briefing **and** the AT canvas card (Leaflet up, SVG fallback) | `mapPreviewHtml` + `renderMiniRouteMap` (private instance) | read-only `MapPanel` (`tdOpenCanvasMapReadOnly`) |
+| 3 | `src/components/TripMapPreviewCard.mjs` | designer/Briefing canvas card (Leaflet up, SVG fallback) | `mapPreviewHtml` + `renderMiniRouteMap` (private instance) | read-only `MapPanel` (`tdOpenCanvasMapReadOnly`) |
 | 4 | `src/views/widgets/TripRouteWidget.mjs` + `TripRouteFullWidget.mjs` | the trip's route line in the AT Focus grid card and its full panel | `mapPreviewHtml` + `renderMiniRouteMap` (private) | its own full widget |
 | 5 | `src/views/widgets/MapWidget.mjs` ("My Location") | one place: home base (dashboard) or the trip's current location (AT) | `mapLeaflet.renderLocationPreview` (private instance, passive pin) — *see 5.5* | generic `map` panel — *see 6.2* |
 | 6 | `src/components/SetLocationPicker.mjs` / `src/panels/SetLocationPanel.mjs` | the canonical location picker preview | `mapPreviewHtml` + `bootMapPreview`; ⛶ = `mapLeaflet.expandMapPreview` (legacy `#map-view-modal`, in place) | itself (a picker is an edit surface by definition) |

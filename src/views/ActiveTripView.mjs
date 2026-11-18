@@ -2602,19 +2602,13 @@ var AT_CANVAS_TEMPLATE =
       '<div class="at-side-panel at-side-journal" id="at-side-journal-panel" style="display:none;">' +
         '<div id="at-canvas-inspector-journal"></div>' +
       '</div>' +
-      // Shared Trip Map Preview card (window.TripMapPreviewCard — loaded
-      // before this module in index-shell.html). Same surface as the Trip
-      // Designer's canvas-side card; atRefreshTripMapPreview hydrates it
-      // from the draft + the route referenced by draft.routeId. Its CSS
-      // (.td-canvas-map-card & friends) lives in TripDesignerView.html,
-      // which is always included in index-shell.html, so both hosts get
-      // identical styling without a second copy. Renders BELOW the Briefing
-      // panel (user request).
-      // User request: gated on the In-App Map plugin — with the plugin off,
-      // the card never enters the DOM (atRefreshTripMapPreview re-checks at
-      // hydration time so a runtime toggle also hides it).
-      (atMapPluginEnabled() && typeof window !== 'undefined' && window.TripMapPreviewCard && window.TripMapPreviewCard.TEMPLATE
-        ? window.TripMapPreviewCard.TEMPLATE : '') +
+      // User request 2026-11-18: the Active Trip canvas mounts NO Trip Map
+      // Preview card. The map is a planning surface — the card stays in the
+      // Trip Designer's side column — and on trail the full read-only Map
+      // panel (MAP rail tab / globalOpenActiveTripMap) is the viewer. The
+      // template used to splice window.TripMapPreviewCard.TEMPLATE here;
+      // removing the slot also stops the private Leaflet instance from
+      // mounting on this canvas (atRefreshTripMapPreview bails without a card).
       // Gear Pack right panel — the Gear checklist's side surface (user
       // request): wraps the weight breakdown and category breakdown into ONE
       // chrome panel with its own head. Hidden by default; shown when the
@@ -19512,6 +19506,11 @@ if (typeof window !== 'undefined') {
 
 function atRefreshTripMapPreview(canvas) {
   if (!canvas || typeof window === 'undefined') return;
+  // User request 2026-11-18: this canvas no longer hosts the Trip Map Preview
+  // card. Nothing to hydrate, and no tiles to load — the Designer mount keeps
+  // its own card. A canvas that still carries one (an older mount, or a host
+  // that opts in) keeps the full hydration path below.
+  if (typeof canvas.querySelector !== 'function' || !canvas.querySelector('#td-canvas-map-card')) return;
   // User request: with the In-App Map plugin disabled the Trip Map Preview
   // card must not render. Guard both the template include (above) and here
   // so a runtime plugin toggle while the trip is mounted also hides it.
