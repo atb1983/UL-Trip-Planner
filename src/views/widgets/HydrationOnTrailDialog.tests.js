@@ -223,6 +223,36 @@ test('a multi-day trip states its whole-trip progress beside the day', () => {
     'and a single-day body does not');
 });
 
+test('a multi-day dialog switches the day it logs', () => {
+  // User request 2026-11-18: "let the On-trail dialog switch to another day of
+  // the trip". One press per day; the chosen day is stated, today is marked.
+  const days = [
+    { iso: '2026-11-18', label: 'Wed, Nov 18', today: true, selected: false },
+    { iso: '2026-11-19', label: 'Thu, Nov 19', today: false, selected: true },
+  ];
+  const html = onTrailBodyHtml([{ name: 'Oats', category: 'meals' }], {}, {
+    days: days, dayLabel: 'Thu, Nov 19', parts: false
+  });
+  assert.ok(/class="htot-days"[^>]*role="group"/.test(html), 'the days are one group');
+  assert.ok(/data-htot-day="2026-11-19"[^>]*aria-current="true"/.test(html),
+    'the chosen day says so');
+  assert.ok(/data-htot-day="2026-11-18"/.test(html) && /htot-day-now/.test(html),
+    'today is marked without being chosen');
+  assert.ok(/aria-label="Log for Thu, Nov 19"/.test(html), 'each day says what it logs');
+  assert.ok(html.indexOf('<span class="htot-day">Thu, Nov 19</span>') !== -1,
+    'the head names the chosen day');
+  assert.equal(onTrailBodyHtml([], {}, { days: [days[0]] }).indexOf('htot-days'), -1,
+    'one day needs no switcher');
+
+  // Parts belong to today: another day can only be marked done or not.
+  const counted = onTrailBodyHtml(
+    [{ name: 'Electrolyte Tabs x4', category: 'electrolytes' }], {},
+    { days: days, dayLabel: 'Thu, Nov 19', parts: false, units: { 'Electrolyte Tabs x4': 2 } });
+  assert.equal(counted.indexOf('data-htot-part='), -1, 'no part control on another day');
+  assert.ok(/data-htot-log="Electrolyte Tabs x4"[^>]*aria-pressed="false"/.test(counted),
+    'and the row is a plain press there');
+});
+
 test('the step-by-step opens IN the dialog, with one way back to the list', () => {
   // User request 2026-11-18: "when the user taps … instead of showing the meal
   // panel and then the right panel with the step by step, let us embed it here …

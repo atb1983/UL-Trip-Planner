@@ -315,6 +315,11 @@
     var progress = options.progress && typeof options.progress === 'object' ? options.progress : {};
     var unitsMap = options.units && typeof options.units === 'object' ? options.units : {};
     var trip = options.trip && typeof options.trip === 'object' ? options.trip : null;
+    var days = Array.isArray(options.days) ? options.days : [];
+    var dayLabel = String(options.dayLabel || '') || _t('widget.hydration.onTrailToday', 'Today');
+    // Parts (millilitres, units) belong to the day the intake log can attribute:
+    // TODAY. Another day of the trip can be marked done or not done.
+    var partsOn = options.parts !== false;
     var openPart = String(options.openPart || '');
     var groups = onTrailGroups(items);
     var totals = onTrailTotals(items, state, progress);
@@ -322,11 +327,30 @@
     var h = '<div class="htot" data-htot-body="1">';
 
     h += '<div class="htot-head">'
-      + '<span class="htot-day">' + _esc(_t('widget.hydration.onTrailToday', 'Today')) + '</span>'
+      + '<span class="htot-day">' + _esc(dayLabel) + '</span>'
       + '<span class="htot-count" data-htot-count="1">'
         + _esc(_t('widget.hydration.onTrailLogged', '{done} of {total} logged')
           .replace('{done}', String(totals.logged)).replace('{total}', String(totals.total)))
       + '</span></div>';
+    // A multi-day trip switches the day it logs here (user request 2026-11-18):
+    // one press per day, the chosen one stated, today marked as today.
+    if (days.length > 1) {
+      h += '<div class="htot-days" role="group" data-htot-days="1" aria-label="'
+        + _esc(_t('widget.hydration.onTrailDaysAria', 'Trip days')) + '">';
+      for (var di = 0; di < days.length; di++) {
+        var dd = days[di] || {};
+        var dLabel = String(dd.label || dd.iso || '');
+        h += '<button type="button" class="htot-day-btn' + (dd.selected ? ' is-on' : '') + '"'
+          + ' data-htot-day="' + _esc(dd.iso) + '"'
+          + (dd.selected ? ' aria-current="true"' : '')
+          + ' aria-label="' + _esc(_t('widget.hydration.onTrailDayAria', 'Log for {day}')
+            .replace('{day}', dLabel)) + '">'
+          + _esc(dLabel)
+          + (dd.today ? '<span class="htot-day-now" aria-hidden="true">•</span>' : '')
+        + '</button>';
+      }
+      h += '</div>';
+    }
 
     if (totals.waterTotalL > 0 || totals.mealsTotal > 0) {
       h += '<div class="htot-limits" role="group" aria-label="'
@@ -381,14 +405,14 @@
         var complete = day[it.name] === true
           || (totalL > 0 && drunkL >= totalL - 1e-9)
           || (countable && unitsDone >= unitsTotal);
-        var partOpen = !!openPart && openPart === it.name
+        var partOpen = partsOn && !!openPart && openPart === it.name
           && ((totalL > 0 && !complete) || (countable && !complete));
         var aria = _t('widget.hydration.onTrailLogAria', 'Log {name} as consumed today')
           .replace('{name}', it.name);
         var progressTxt = (isWater && totalL > 0 && drunkL > 0)
           ? '<span class="htot-prog" data-htot-prog="' + _esc(it.name) + '">'
               + _esc(_fmt(drunkL) + ' / ' + _fmt(totalL) + ' L') + '</span>'
-          : (countable && unitsDone > 0
+          : (partsOn && countable && unitsDone > 0
             ? '<span class="htot-prog" data-htot-prog="' + _esc(it.name) + '">'
                 + _esc(String(unitsDone) + ' / ' + String(unitsTotal)) + '</span>'
             : '');
@@ -407,7 +431,7 @@
               + ' title="' + _esc(_t('widget.hydration.onTrailCook', 'Step by step')) + '">'
               + '<span aria-hidden="true">👣</span></button>'
             : '')
-          + ((isWater && totalL > 0 && !complete) || (countable && !complete)
+          + (partsOn && ((isWater && totalL > 0 && !complete) || (countable && !complete))
             ? '<button type="button" class="htot-part" data-htot-part="' + _esc(it.name) + '"'
               + ' aria-expanded="' + (partOpen ? 'true' : 'false') + '"'
               + ' aria-label="' + _esc(_t('widget.hydration.onTrailPartAria', 'Log part of {name}')
@@ -514,6 +538,12 @@
       + '.htot-trip-val{color:#fde68a;font:800 10px/1.2 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}'
       + '.htot-trip .htot-track{grid-column:1/-1}'
       + '.htot-fill--trip{background:linear-gradient(90deg,#fbbf24,#f97316)}'
+      + '.htot-days{display:flex;gap:6px;overflow-x:auto;padding:2px 0;scrollbar-width:thin}'
+      + '.htot-day-btn{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:8px 12px;border-radius:9px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:var(--text-secondary,#94a3b8);font:800 10.5px/1.2 Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer}'
+      + '.htot-day-btn:hover{background:rgba(255,255,255,.08);color:#e2e8f0}'
+      + '.htot-day-btn[aria-current="true"]{background:rgba(6,182,212,.16);border-color:rgba(6,182,212,.5);color:#a5f3fc}'
+      + '.htot-day-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+      + '.htot-day-now{width:5px;height:5px;border-radius:50%;background:#6ee7b7}'
       + '.htot-reply{margin:2px 0 0;color:#6ee7b7;font:800 10.5px/1.35 Inter,system-ui,sans-serif;text-align:left}'
       + '.htot-reply:empty{display:none}'
       + '@media (prefers-reduced-motion:reduce){.htot-fill{transition:none}}';
@@ -553,6 +583,30 @@
       }
     } catch (_) { /* no trip → today alone */ }
     return [todayISO()];
+  }
+
+  /** A day of the strip, the way the user reads a date (short weekday + date). */
+  function _dayLabel(iso) {
+    try {
+      var d = new Date(String(iso) + 'T00:00:00');
+      if (!isNaN(d.getTime()) && typeof d.toLocaleDateString === 'function') {
+        return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+      }
+    } catch (_) { /* fall through to the ISO */ }
+    return String(iso || '');
+  }
+
+  /** The trip's days as the strip draws them, with `selected` on one. */
+  function _dayStrip(selected) {
+    var days = _tripDays();
+    var today = todayISO();
+    var out = [];
+    for (var i = 0; i < days.length; i++) {
+      var iso = String(days[i] || '');
+      if (!iso) continue;
+      out.push({ iso: iso, label: _dayLabel(iso), today: iso === today, selected: iso === selected });
+    }
+    return out;
   }
 
   /**
@@ -696,14 +750,18 @@
   function toggleOnTrailItem(name, day) {
     if (!name) return false;
     var key = day || todayISO();
-    // A row that states a count is logged by the unit, exactly like a bottle.
-    if (onTrailUnits(name) > 0) return toggleOnTrailUnitsRow(name, key);
-    if (onTrailCategory({ name: name }) === 'water' && onTrailLitres(name) > 0) {
-      return toggleOnTrailWaterRow(name, key);
+    // Parts (a bottle's millilitres, a counted row's tabs) belong to TODAY: the
+    // intake log cannot attribute one to another day of the trip, so on another
+    // day only the day flag moves.
+    if (key === todayISO()) {
+      if (onTrailUnits(name) > 0) return toggleOnTrailUnitsRow(name, key);
+      if (onTrailCategory({ name: name }) === 'water' && onTrailLitres(name) > 0) {
+        return toggleOnTrailWaterRow(name, key);
+      }
     }
     var wasOn = _dayState(key)[name] === true;
     var nowOn = _toggleFlag(name, key);
-    if (nowOn !== wasOn && onTrailCategory({ name: name }) === 'water') {
+    if (nowOn !== wasOn && key === todayISO() && onTrailCategory({ name: name }) === 'water') {
       _mirrorWater(name, nowOn);
     }
     return nowOn;
@@ -830,6 +888,11 @@
   function onTrailReplyText(name, day) {
     if (!name) return '';
     var key = day || todayISO();
+    if (key !== todayISO()) {
+      return _dayState(key)[name] === true
+        ? _t('widget.hydration.onTrailReplyLogged', 'Logged {name}').replace('{name}', name)
+        : _t('widget.hydration.onTrailReplyRemoved', 'Removed {name}').replace('{name}', name);
+    }
     var total = onTrailUnits(name);
     if (total > 1) {
       var got = sumRowUnits(_readIntake(), name);
@@ -894,6 +957,9 @@
         title: _t('widget.hydration.onTrailTitle', 'On trail'),
         messageHtml: onTrailBodyHtml(items, _dayState(day), {
           progress: _progress(items), units: _unitsProgress(items), trip: _tripTotals(),
+          days: _dayStrip(day),
+          dayLabel: day === todayISO() ? _t('widget.hydration.onTrailToday', 'Today') : _dayLabel(day),
+          parts: day === todayISO(),
           openPart: openPart
         }),
         closeOnly: true,
@@ -910,9 +976,12 @@
             var holder = body.parentNode;
             var tmp = document.createElement('div');
             tmp.innerHTML = onTrailBodyHtml(list, _dayState(day), {
-              progress: _progress(list),
-              units: _unitsProgress(list),
+              progress: day === todayISO() ? _progress(list) : {},
+              units: day === todayISO() ? _unitsProgress(list) : {},
               trip: _tripTotals(),
+              days: _dayStrip(day),
+              dayLabel: day === todayISO() ? _t('widget.hydration.onTrailToday', 'Today') : _dayLabel(day),
+              parts: day === todayISO(),
               openPart: openPart
             });
             if (tmp.firstChild && typeof holder.replaceChild === 'function') {
@@ -986,6 +1055,22 @@
           overlay.addEventListener('click', function (event) {
             var target = event && event.target;
             if (!target || typeof target.closest !== 'function') return;
+            var dayBtn = target.closest('[data-htot-day]');
+            if (dayBtn) {
+              var pickedDay = dayBtn.getAttribute('data-htot-day');
+              if (pickedDay) {
+                day = pickedDay;
+                openPart = '';
+                if (event.preventDefault) event.preventDefault();
+                if (event.stopPropagation) event.stopPropagation();
+                reply(_t('widget.hydration.onTrailDayReply', 'Logging {day}')
+                  .replace('{day}', day === todayISO()
+                    ? _t('widget.hydration.onTrailToday', 'Today')
+                    : _dayLabel(day)));
+                repaint();
+              }
+              return;
+            }
             if (target.closest('[data-htot-guide-back]')) {
               if (event.preventDefault) event.preventDefault();
               if (event.stopPropagation) event.stopPropagation();
