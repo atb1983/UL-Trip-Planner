@@ -479,6 +479,28 @@ async function runTests() {
       'and it opens the Trip Route card (got ' + JSON.stringify(opened) + ')');
   });
 
+  await tester.group('a 17h overnight card states its own window, not a 3h outing', (t) => {
+    const sb = buildSandbox({ storage: { 'td_shell_mode': 'deployed' } });
+    sb.sandbox.window.NUTRITION_CONFIG = NUTRITION_CONFIG_STUB;
+    sb.sandbox.window.HydrationScenarioCalculator = {
+      tripDraftScenario: sb.sandbox.tripDraftScenario,
+      calculate: sb.sandbox.calculateScenario
+    };
+    loadWidget(sb.sandbox);
+    const slot = buildMockSlot();
+    // The designer stores an overnight window as the fractional distance to the
+    // next sunrise, so a 17h trip is 17/24 ≈ 0.71 day. The card used to read
+    // "Walk · 3h" and plan 0.5 L for it (user report 2026-11-18).
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, {
+      draft: { origin: 'Sierra', activity: 'walk', durationDays: 17 / 24, durationSource: 'overnight' }
+    });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('Walk \u00b7 17h') !== -1,
+      'the card states the trip\u2019s own 17h window (got '
+        + (html.match(/Walk \u00b7 [^<]*/) || ['none'])[0] + ')');
+    t.assert(html.indexOf('Walk \u00b7 3h') === -1, 'and no longer a 3h outing');
+  });
+
   await tester.group('collapsed mini preview dedupes the pace in scenario mode', (t) => {
     // Scenario mode: the activity label embeds the pace ("· 0.20 L/h") and the
     // headline also shows it — the mini must not repeat it in the sub line.

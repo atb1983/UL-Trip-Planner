@@ -176,13 +176,16 @@ function tripDayCount(draft) {
 
 /**
  * Bound the plan's own day count. An explicit `resupplyDays` on the input wins;
- * otherwise the scenario's hours at the SAME 8 h/day divisor `tripDraftScenario`
- * uses to build them, so an hours-built scenario keeps the leg count it had.
+ * otherwise the hours describe ONE day's window (a 17h overnight is 10 active +
+ * 7 rest of the same day), so they count as the day they span. The old 8h
+ * divisor counted a 24h window as three trail days and split a single outing
+ * into legs it never had — the divisor only agreed while hours were clamped at
+ * 12.
  */
 function _resupplyDayCount(input, scenario) {
   var explicit = toNumber(input && input.resupplyDays, 0);
   if (explicit > 0) return clamp(Math.round(explicit), 1, 60);
-  return clamp(Math.max(1, Math.round(scenario.duration / 8)), 1, 60);
+  return clamp(Math.max(1, Math.ceil(toNumber(scenario.duration, 0) / 24)), 1, 60);
 }
 
 /**
@@ -276,7 +279,11 @@ function _environmentMultiplier(tempC, config) {
 function normalizeScenario(draft) {
   draft = draft || {};
   return {
-    duration: clamp(Math.round(toNumber(draft.duration, DEFAULTS.duration)), 1, 12),
+    // The window an outing spans, up to a day. The ACTIVE hours inside it are
+    // a separate, smaller bound (`_durationSplit` → dayWindowActiveMaxHrs), so
+    // a 17h overnight walks the config's 10h and rests the other 7 instead of
+    // being flattened into an outing that never happened.
+    duration: clamp(Math.round(toNumber(draft.duration, DEFAULTS.duration)), 1, 24),
     activity: ACTIVITIES[draft.activity] ? draft.activity : DEFAULTS.activity,
     intensity: _scenarioIntensityOf(draft.intensity),
     temperature: TEMPERATURES[draft.temperature] ? draft.temperature : DEFAULTS.temperature,
@@ -440,9 +447,11 @@ function _dogRestRate(source, dog) {
 
 /**
  * Calculate a realistic outing, not a 24-hour hiking day.
- * Rates are ml/kg/hour and kcal/kg/hour. The output is deliberately bounded
- * at 12 hours and flags unusually high per-hour water requests instead of
- * presenting them as a normal daily target. Output shape is identical to the
+ * Rates are ml/kg/hour and kcal/kg/hour. The window is bounded to a day (24h)
+ * while the WALKING hours inside it are capped separately by the config
+ * (dayWindowActiveMaxHrs, 10 by default), so a long window carries its rest
+ * rather than becoming a long hike; unusually high per-hour water requests are
+ * flagged instead of presented as a normal daily target. Output shape is identical to the
  * historical HydrationTrackerFullWidget.calculateScenario (the planner, the
  * pack rows, and the AT companion all consume this one implementation).
  */
@@ -1058,10 +1067,19 @@ function tripDraftScenario(draft, opts) {
   }
   if (durationHrs === null) {
     if (draft.durationDays === undefined || draft.durationDays === null || draft.durationDays === '') {
-      durationHrs = DEFAULTS.duration;
+      // The designer keeps a sub-day trip as HOURS (`durationHours`), so a
+      // draft with no day count can still state its window.
+      var statedHrs = toNumber(draft.durationHours, 0);
+      durationHrs = statedHrs > 0 ? clamp(Math.round(statedHrs), 1, 24) : DEFAULTS.duration;
     } else {
       var days = toNumber(draft.durationDays, DEFAULTS.duration / 8);
-      durationHrs = days < 1 ? 3 : clamp(Math.round(days * 8), 1, 12);
+      // A SUB-DAY DRAFT'S OWN LENGTH IS ITS HOURS. `durationDays` is fractional
+      // for every trip shorter than a day — an overnight window is the distance
+      // to tomorrow morning's sunrise (17h ≈ 0.71) — and this used to answer a
+      // flat 3 for all of them, so a 17h overnight was planned as a 3h walk and
+      // the card read "Walk · 3h" beside the Overnight · 17h pill (user report
+      // 2026-11-18). A day or longer keeps the 8h/day active estimate.
+      durationHrs = days < 1 ? clamp(Math.round(days * 24), 1, 24) : clamp(Math.round(days * 8), 1, 12);
     }
   }
   var activityRaw = String(draft.activity || '').toLowerCase();

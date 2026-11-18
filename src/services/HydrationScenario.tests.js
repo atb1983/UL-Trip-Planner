@@ -145,10 +145,15 @@ function assert(condition, message) {
   assert(trip.temperature === 'warm', '30°C live weather maps to the warm band');
   assert(trip.userWeight === 82, 'profile weight is used when present');
 
-  // Sub-day quick trip (designer 0.1 = "Quick 2-3h") floors at a 3h outing.
+  // Sub-day trip: its OWN hours, not a flat 3h outing (user report 2026-11-18:
+  // a 17h overnight was planned as a 3h walk). 0.1 day ≈ 2h; 17/24 ≈ 17h.
   const quick = sandbox.tripDraftScenario({ activity: 'walk', intensity: 'low', durationDays: 0.1 });
-  assert(quick.duration === 3, 'sub-day quick trip floors at 3h');
+  assert(quick.duration === 2, 'a sub-day draft keeps its own hours (0.1 day ≈ 2h, got ' + quick.duration + ')');
   assert(quick.intensity === 'easy', 'designer low intensity maps to easy');
+  const overnight17 = sandbox.tripDraftScenario({ activity: 'walk', durationDays: 17 / 24, durationSource: 'overnight' });
+  assert(overnight17.duration === 17, 'a 17h overnight window maps to 17h (got ' + overnight17.duration + ')');
+  const quickHours = sandbox.tripDraftScenario({ activity: 'walk', durationHours: 2.4 });
+  assert(quickHours.duration === 2, 'a draft stating only hours uses them (got ' + quickHours.duration + ')');
 
   // Designer hard intensity, cold weather, and no profile weight → 68 default.
   const coldWindow = {
@@ -473,12 +478,14 @@ function assert(condition, message) {
     && typeof shortTrip.resupply.legs[0].foodNeededKg === 'number',
     'each leg states what it needs of both resources');
 
-  // A long hard hot outing (12h capped) with high water need per leg.
+  // A long hard hot outing with high water need per leg. The window is capped
+  // at a DAY (the walking hours inside it are capped separately at 10), so a
+  // 56h input still carries its rest instead of becoming a 56h hike.
   const longTrip = sandbox.calculateScenario({ duration: 56, activity: 'hike', intensity: 'hard', temperature: 'hot', userWeight: 80 });
-  assert(longTrip.scenario.duration === 12,
-    'a 56h input clamps to the 12h outing cap');
+  assert(longTrip.scenario.duration === 24,
+    'a 56h input clamps to the 24h window (got ' + longTrip.scenario.duration + ')');
   assert(longTrip.resupply.numLegs === 1,
-    'a single outing is one leg');
+    'a single outing is one leg (got ' + longTrip.resupply.numLegs + ' over ' + longTrip.scenario.duration + 'h)');
   assert(longTrip.resupply.totalResupplyPoints >= 1,
     'a long hard hot outing needs at least one resupply stop (water need exceeds carry capacity)');
   assert(longTrip.resupply.legs.some(function (leg) { return leg.overCap; }),
@@ -744,10 +751,11 @@ function assert(condition, message) {
   assert(numeric.resupply.numLegs === 2 && numeric.resupply.source === 'user',
     'raw fractions are accepted as stops');
 
-  // Without an explicit day count the plan falls back to the mapped hours at the
-  // same 8 h/day divisor tripDraftScenario inverts (12 h → 2 days → one leg).
-  assert(empty.calculateScenario(Object.assign({}, TRIP)).resupply.days === 2,
-    'an hours-only input still yields a day count');
+  // Without an explicit day count the plan counts the DAY the hours span: a 12h
+  // window is one day on the trail (it used to divide by 8 and answer 2).
+  assert(empty.calculateScenario(Object.assign({}, TRIP)).resupply.days === 1,
+    'an hours-only input counts the day it spans (got '
+      + empty.calculateScenario(Object.assign({}, TRIP)).resupply.days + ')');
 })();
 
 // tripDraftScenario hands the resupply plan its two inputs (the trip's real day
