@@ -640,6 +640,45 @@ const tester = new SimpleTester();
     t.assert(!!adopted.trip, 'reading it adopts the legacy entry onto the current trip');
   });
 
+  // THE INTAKE TARGET IS THE PLAN'S NUMBER, NOT A DEFAULT OUTING (user report
+  // 2026-11: "the recommendation is different than what the meal and hydration
+  // water cell is saying ... it should match"). The row built its scenario from
+  // an EMPTY draft, so a 2 h 24 trip was judged as the engine's 8 h default and
+  // the wrap said 1.6 L rec while the Water Carry cell said 0.4 L. Both now read
+  // the same trip plan, and a confirmed step wins on both.
+  await tester.group('11. the intake target matches the plan\u2019s Water Carry', (t) => {
+    const seen = [];
+    const hsc = {
+      tripDraftScenario: (draft) => { seen.push(draft); return { duration: 2.4, activity: (draft && draft.activity) || 'walk' }; },
+      calculate: () => ({ humanWater: 0.4, totalWater: 0.4, foodKg: 0.2, scenario: { duration: 2.4 } }),
+    };
+    const TRIP = { origin: 'Boulder', destination: 'Flatiron', startDate: '2026-11-18T13:48', durationDays: 1, activity: 'hike' };
+    const { sandbox } = runSandbox({
+      HydrationScenarioCalculator: hsc,
+      mission_deployed_at: Date.now() - (30 * 60 * 1000),
+    });
+    sandbox.localStorage.setItem('td_shell_designer_draft', JSON.stringify(TRIP));
+    const slot = createMockElement('div');
+    sandbox.mountNearbyTrailsWidget(slot);
+    t.assert(slot.innerHTML.includes('/ 0.4 L rec'),
+      'the water target states the plan\u2019s 0.4 L (got '
+        + ((slot.innerHTML.match(/\/ [\d.]+ L rec/g) || ['none']).join(' | ')) + ')');
+    t.assert(!slot.innerHTML.includes('/ 1.6 L rec'),
+      'and not the default 8 h outing\u2019s figure');
+    t.assert(seen.some((d) => d && d.activity === 'hike' && d.startDate === '2026-11-18T13:48'),
+      'the scenario is built from THIS trip\u2019s draft (got ' + JSON.stringify(seen) + ')');
+
+    // A stepped Water Carry is the amount the person CONFIRMED — the planner is
+    // its only writer and the Water Carry cell states it, so this row must too.
+    sandbox.localStorage.setItem('td_hnp_plan_adjust', JSON.stringify({ 'trip:1': { water: 1 } }));
+    sandbox.MealLibrary = { surfaceTripKey: () => 'trip:1' };
+    const slot2 = createMockElement('div');
+    sandbox.mountNearbyTrailsWidget(slot2);
+    t.assert(slot2.innerHTML.includes('/ 1.0 L rec'),
+      'a confirmed Water Carry wins over the engine figure (got '
+        + ((slot2.innerHTML.match(/\/ [\d.]+ L rec/g) || ['none']).join(' | ')) + ')');
+  });
+
   const success = tester.report();
   process.exit(success ? 0 : 1);
 })();
