@@ -319,6 +319,28 @@
     return h + '</div>';
   }
 
+  /**
+   * The shell the dialog swaps its list for when a meal's 👣 is pressed (user
+   * request 2026-11-18: "when the user taps … let us embed it here … and the user
+   * can cancel or go back then I will see the normal dialog again"). The steps
+   * themselves are the PANEL's (`mountCookGuide`), rendered into the host, so the
+   * dialog never carries a second copy of the recipe reading.
+   */
+  function onTrailGuideHtml(name) {
+    var nm = String(name || '');
+    var back = _t('widget.hydration.onTrailBack', 'Back to the list');
+    return '<div class="htot-guide" data-htot-guide="1">'
+      + '<div class="htot-guide-head">'
+        + '<button type="button" class="htot-guide-back" data-htot-guide-back="1"'
+          + ' aria-label="' + _esc(back) + '">'
+          + '<span aria-hidden="true">‹</span> ' + _esc(back)
+        + '</button>'
+        + '<span class="htot-guide-name" title="' + _esc(nm) + '">' + _esc(nm) + '</span>'
+      + '</div>'
+      + '<div class="htot-guide-host" data-htot-guide-host="1"></div>'
+    + '</div>';
+  }
+
   function onTrailCss() {
     return ''
       + '.gconfirm-message .htot{text-align:left}'
@@ -350,6 +372,13 @@
       + '.htot-part-chip{flex:1 1 auto;min-height:40px;padding:6px 10px;border-radius:8px;border:1px solid rgba(56,189,248,.28);background:rgba(56,189,248,.07);color:#bae6fd;font:800 10.5px/1.2 Inter,system-ui,sans-serif;cursor:pointer}'
       + '.htot-part-chip:hover{background:rgba(56,189,248,.18);border-color:rgba(56,189,248,.5)}'
       + '.htot-empty{padding:14px;border:1px dashed rgba(255,255,255,.14);border-radius:10px;color:var(--text-secondary,#94a3b8);font:600 11px/1.45 Inter,system-ui,sans-serif}'
+      + '.htot-guide{display:flex;flex-direction:column;gap:10px;max-height:min(60vh,520px);overflow:auto;text-align:left}'
+      + '.htot-guide-head{display:flex;align-items:center;gap:8px}'
+      + '.htot-guide-back{flex:0 0 auto;min-height:44px;min-width:44px;padding:8px 12px;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:var(--text-secondary,#94a3b8);font:800 11px/1.2 Inter,system-ui,sans-serif;cursor:pointer}'
+      + '.htot-guide-back:hover{background:rgba(255,255,255,.09);color:#e2e8f0}'
+      + '.htot-guide-back:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+      + '.htot-guide-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e2e8f0;font:800 11.5px/1.3 Inter,system-ui,sans-serif}'
+      + '.htot-guide .hnp-cook{text-align:left}'
       + '@media (prefers-reduced-motion:reduce){.htot-fill{transition:none}}';
   }
 
@@ -615,15 +644,61 @@
               holder.replaceChild(tmp.firstChild, body);
             }
           };
+          // The embedded guide: the list is replaced IN PLACE (the dialog stays
+          // open), and Back rebuilds the list it came from.
+          var guide = null;
+          var lastCook = null;
+          var removeGuideEl = function () {
+            var el = null;
+            try { el = overlay.querySelector('[data-htot-guide]'); } catch (_) { el = null; }
+            if (el && el.parentNode && typeof el.parentNode.removeChild === 'function') el.parentNode.removeChild(el);
+          };
+          var closeGuide = function (refocus) {
+            if (guide && typeof guide.destroy === 'function') { try { guide.destroy(); } catch (_) {} }
+            guide = null;
+            removeGuideEl();
+            var list = null;
+            try { list = overlay.querySelector('[data-htot-body]'); } catch (_) { list = null; }
+            if (!list) repaint();
+            if (refocus && lastCook && typeof lastCook.focus === 'function') { try { lastCook.focus(); } catch (_) {} }
+          };
+          var openGuide = function (name, opener) {
+            var panel = (typeof window !== 'undefined') ? window.HydrationAndNutritionTrackerPanel : null;
+            if (!panel || typeof panel.mountCookGuide !== 'function') { _openCook(name); return; }
+            var body = null;
+            try { body = overlay.querySelector('[data-htot-body]'); } catch (_) { body = null; }
+            if (!body || !body.parentNode || typeof document === 'undefined') { _openCook(name); return; }
+            lastCook = opener || null;
+            var tmp = document.createElement('div');
+            tmp.innerHTML = onTrailGuideHtml(name);
+            var node = tmp.firstChild;
+            body.parentNode.replaceChild(node, body);
+            var host = null;
+            try { host = node.querySelector('[data-htot-guide-host]'); } catch (_) { host = null; }
+            guide = host ? panel.mountCookGuide(host, name) : null;
+            if (!guide) {
+              // No steps to walk: the panel's own pane is still the door.
+              if (node.parentNode && typeof node.parentNode.removeChild === 'function') node.parentNode.removeChild(node);
+              repaint();
+              _openCook(name);
+            }
+          };
           overlay.addEventListener('click', function (event) {
             var target = event && event.target;
             if (!target || typeof target.closest !== 'function') return;
+            if (target.closest('[data-htot-guide-back]')) {
+              if (event.preventDefault) event.preventDefault();
+              if (event.stopPropagation) event.stopPropagation();
+              closeGuide(true);
+              return;
+            }
             var cook = target.closest('[data-htot-cook]');
             if (cook) {
               var cookName = cook.getAttribute('data-htot-cook');
               if (cookName) {
-                try { if (api && typeof api.close === 'function') api.close(); } catch (_) {}
-                _openCook(cookName);
+                if (event.preventDefault) event.preventDefault();
+                if (event.stopPropagation) event.stopPropagation();
+                openGuide(cookName, cook);
               }
               return;
             }
@@ -664,7 +739,7 @@
   }
 
 export {
-  openOnTrailDialog, onTrailBodyHtml, onTrailGroups, onTrailTotals, onTrailLitres,
+  openOnTrailDialog, onTrailBodyHtml, onTrailGuideHtml, onTrailGroups, onTrailTotals, onTrailLitres,
   onTrailCategory, onTrailCss, todayISO, toggleOnTrailItem, toggleOnTrailWaterRow,
   logOnTrailPart, onTrailPartAmounts, sumRowLitres
 };

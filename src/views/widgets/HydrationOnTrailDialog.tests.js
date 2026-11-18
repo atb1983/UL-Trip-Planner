@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  onTrailBodyHtml, onTrailGroups, onTrailTotals, onTrailLitres,
+  onTrailBodyHtml, onTrailGuideHtml, onTrailGroups, onTrailTotals, onTrailLitres,
   onTrailCategory, onTrailCss, todayISO, onTrailPartAmounts, sumRowLitres,
 } from './HydrationOnTrailDialog.mjs';
 
@@ -140,6 +140,22 @@ test('the controls keep a 44px target and a visible focus ring', () => {
     'and so is the guide door');
   assert.ok(/:focus-visible/.test(css), 'keyboard focus is visible');
   assert.ok(/prefers-reduced-motion:reduce/.test(css), 'the bar transition respects reduced motion');
+});
+
+test('the step-by-step opens IN the dialog, with one way back to the list', () => {
+  // User request 2026-11-18: "when the user taps … instead of showing the meal
+  // panel and then the right panel with the step by step, let us embed it here …
+  // and the user can cancel or go back then I will see the normal dialog again".
+  const html = onTrailGuideHtml('Oats & nuts <b>bold</b>');
+  assert.ok(/data-htot-guide="1"/.test(html), 'the guide shell replaces the list in place');
+  assert.ok(/data-htot-guide-back="1"/.test(html), 'a Back control returns to the list');
+  assert.ok(/data-htot-guide-host="1"/.test(html), 'and the panel renders its steps into the host');
+  assert.ok(/Oats &amp; nuts &lt;b&gt;bold&lt;\/b&gt;/.test(html), 'the meal name is stated, escaped');
+  assert.equal(html.indexOf('<b>bold</b>'), -1, 'a meal name is text, never markup');
+  assert.equal((html.match(/data-htot-log="/g) || []).length, 0, 'the guide is not a second list');
+  const css = onTrailCss();
+  assert.ok(/\.htot-guide-back\{[^}]*min-height:44px/.test(css), 'Back keeps a 44px target');
+  assert.ok(/\.htot-guide-back:focus-visible/.test(css), 'and shows keyboard focus');
 });
 
 test('today is the reader own date, not UTC', () => {
