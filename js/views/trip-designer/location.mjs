@@ -542,6 +542,12 @@ globalThis.tdRenderLocationPills = function tdRenderLocationPills(canvasEl, stat
   if (typeof tdSyncStopMoveButtons === 'function') {
     try { tdSyncStopMoveButtons(canvasEl); } catch (_) { /* best-effort */ }
   }
+  // A stop added THROUGH a gap lands at the end of the chain first (the picker
+  // creates the next slot); move it into the gap the user chose before the road
+  // redraws, so the road never shows it in the wrong place.
+  if (canvasEl._tdInsertStopAt > 0 && typeof tdApplyPendingStopInsert === 'function') {
+    try { tdApplyPendingStopInsert(canvasEl); } catch (_) { /* the stop stays appended */ }
+  }
 
   // Keep the straight-line route-distance readout in sync with the pills.
   if (typeof tdSyncRouteShapeUi === 'function') {
@@ -864,44 +870,87 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
   }
   var doc = (typeof document !== 'undefined') ? document : null;
   if (!doc || typeof doc.createElement !== 'function') return;
-  var pills = [];
-  var origin = canvasEl.querySelector('#td-pill-origin');
-  if (origin) pills.push(origin);
+  // The road renders EVERY position, including an empty start/end (user
+  // request 2026-11-18: "only show the roadmap component") — there is no pill
+  // row left to set them from, so an empty node IS the control that sets it.
+  var slots = [];
+  var filledIndex = 0;
+  function _pushSlot(target, role, field, emptyKey, emptyText) {
+    var filled = !!(target && target.classList && typeof target.classList.contains === 'function'
+      && target.classList.contains('filled'));
+    var textEl = (target && typeof target.querySelector === 'function') ? target.querySelector('.td-pill-text') : null;
+    var label = (textEl && textEl.textContent) ? String(textEl.textContent).trim() : '';
+    if (!filled || !label) {
+      filled = false;
+      label = (typeof tdResolveBadgeText === 'function')
+        ? tdResolveBadgeText(emptyKey, emptyText) : emptyText;
+    }
+    slots.push({
+      target: target, role: role, field: field, filled: filled, label: label,
+      filledIndex: filled ? filledIndex++ : -1
+    });
+  }
+  _pushSlot(canvasEl.querySelector('#td-pill-origin'), 'start', 'origin',
+    'designer.where.origin.empty', 'Set start point');
   var stopsHost = canvasEl.querySelector('#td-extra-dests');
   if (stopsHost && typeof stopsHost.querySelectorAll === 'function') {
-    var stops = stopsHost.querySelectorAll('.td-location-pill');
-    for (var s = 0; s < stops.length; s++) pills.push(stops[s]);
+    var stopPills = stopsHost.querySelectorAll('.td-location-pill');
+    for (var s = 0; s < stopPills.length; s++) {
+      var sp = stopPills[s];
+      var sField = (sp && typeof sp.getAttribute === 'function') ? (sp.getAttribute('data-field') || '') : '';
+      _pushSlot(sp, 'stop', sField, 'designer.where.stop.empty', 'Stop ' + (s + 1));
+    }
   }
-  var dest = canvasEl.querySelector('#td-pill-dest');
-  if (dest) pills.push(dest);
-  var steps = (typeof tdRoadmapSteps === 'function') ? tdRoadmapSteps(pills) : [];
+  _pushSlot(canvasEl.querySelector('#td-pill-dest'), 'end', 'destination',
+    'designer.where.dest.empty', 'Add end point');
   // The road is the route's CONTROL surface now (user request 2026-11-18):
   // Add stop is its last node, so the strip has to exist as soon as a stop
   // could be added — one named point plus an end point is enough.
   var cap = (typeof tdStopCapState === 'function') ? tdStopCapState() : null;
   var destSet = !!(cap && cap.destSet);
   if (addBtn) addBtn.hidden = !destSet;
-  if (steps.length < 2 && !(destSet && steps.length >= 1)) {
-    root.hidden = true;
-    if (track) { while (track.firstChild) track.removeChild(track.firstChild); }
-    if (typeof tdRefreshAddStopCap === 'function') {
-      try { tdRefreshAddStopCap(canvasEl); } catch (_) { /* the gate still holds */ }
-    }
-    return;
-  }
+  // ALWAYS on screen: an empty road is where the start and end get set, so
+  // hiding it until "enough" points exist would hide the only way in.
   root.hidden = false;
   if (!track) return;
   // Only the TRACK is rebuilt: the road's line and its Add-stop node are static
   // markup, so a re-render can neither drop the control nor duplicate it.
   while (track.firstChild) track.removeChild(track.firstChild);
-  steps.forEach(function (step, idx) {
+  slots.forEach(function (slot, idx) {
+    // INSERT A STOP HERE (user request 2026-11-18: "allow me to add stops in
+    // between start and destination as well"): every gap between two placed
+    // points gets its own +, so a waypoint can be added where it belongs
+    // instead of only at the end of the road.
+    if (idx > 0) {
+      var ins = doc.createElement('button');
+      ins.type = 'button';
+      ins.className = 'td-roadmap-insert';
+      var insAria = (typeof tdI18nFmt === 'function')
+        ? tdI18nFmt('designer.where.roadmap.insertAfter', 'Add a stop after {name}', { name: slots[idx - 1].label })
+        : ('Add a stop after ' + slots[idx - 1].label);
+      ins.setAttribute('aria-label', insAria);
+      ins.setAttribute('title', insAria);
+      ins.setAttribute('data-insert-at', String(idx));
+      var plus = doc.createElement('span');
+      plus.setAttribute('aria-hidden', 'true');
+      plus.textContent = '＋';
+      ins.appendChild(plus);
+      ins.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        if (typeof tdInsertRouteStop === 'function') tdInsertRouteStop(canvasEl, idx);
+      });
+      track.appendChild(ins);
+    }
     var btn = doc.createElement('button');
     btn.type = 'button';
     btn.className = 'td-roadmap-node'
-      + (idx === 0 ? ' is-start' : (idx === steps.length - 1 ? ' is-end' : ''));
-    var aria = (typeof tdI18nFmt === 'function')
-      ? tdI18nFmt('designer.where.roadmap.goto', 'Show {name}', { name: step.label })
-      : ('Show ' + step.label);
+      + (slot.role === 'start' ? ' is-start' : (slot.role === 'end' ? ' is-end' : ' is-stop'))
+      + (slot.filled ? '' : ' is-empty');
+    var aria = slot.filled
+      ? ((typeof tdI18nFmt === 'function')
+          ? tdI18nFmt('designer.where.roadmap.goto', 'Actions for {name}', { name: slot.label })
+          : ('Actions for ' + slot.label))
+      : slot.label;
     btn.setAttribute('aria-label', aria);
     btn.setAttribute('title', aria);
     // A DIFFERENT STROKE ICON PER ROLE (user request 2026-11-18: "lets add
@@ -911,42 +960,61 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
     // only: no interpolation reaches innerHTML here.
     var dot = doc.createElement('span');
     dot.className = 'td-roadmap-dot'
-      + (idx === 0 ? ' is-start' : (idx === steps.length - 1 ? ' is-end' : ' is-stop'));
+      + (slot.role === 'start' ? ' is-start' : (slot.role === 'end' ? ' is-end' : ' is-stop'));
     dot.setAttribute('aria-hidden', 'true');
-    dot.innerHTML = idx === 0 ? TD_ROADMAP_ICON_START
-      : (idx === steps.length - 1 ? TD_ROADMAP_ICON_END : TD_ROADMAP_ICON_STOP);
+    dot.innerHTML = slot.role === 'start' ? TD_ROADMAP_ICON_START
+      : (slot.role === 'end' ? TD_ROADMAP_ICON_END : TD_ROADMAP_ICON_STOP);
     btn.appendChild(dot);
     var name = doc.createElement('span');
     name.className = 'td-roadmap-name';
-    name.textContent = step.label;
+    name.textContent = slot.label;
     btn.appendChild(name);
     // The distance FROM THE POINT ABOVE (user request 2026-11-18): the same
     // numbers the total sums, so the parts always add up to the whole. It rides
     // the node, not the pill, because the pill row is one line of controls and
     // a second line there would fight the name's ellipsis.
-    var legKm = (legKmByPoint && Number(legKmByPoint[idx]) > 0) ? Number(legKmByPoint[idx]) : 0;
+    var legIndex = slot.filledIndex;
+    var legKm = (slot.filled && legKmByPoint && legIndex > 0 && Number(legKmByPoint[legIndex]) > 0)
+      ? Number(legKmByPoint[legIndex]) : 0;
     if (legKm > 0) {
       var leg = doc.createElement('span');
       leg.className = 'td-roadmap-leg';
       leg.setAttribute('aria-hidden', 'true');
       leg.textContent = _tdDistFmt(legKm) + ' km';
-      var prevName = steps[idx - 1] ? steps[idx - 1].label : '';
+      var prevName = '';
+      for (var pk = idx - 1; pk >= 0; pk--) {
+        if (slots[pk].filled) { prevName = slots[pk].label; break; }
+      }
       leg.setAttribute('title', _tdDistFmt(legKm) + ' km from ' + prevName);
       btn.appendChild(leg);
     }
-    btn.setAttribute('aria-haspopup', 'menu');
-    btn.setAttribute('aria-expanded', 'false');
+    if (slot.filled) {
+      btn.setAttribute('aria-haspopup', 'menu');
+      btn.setAttribute('aria-expanded', 'false');
+    }
     btn.addEventListener('click', function () {
+      // An EMPTY slot IS the way to set that place: the pill owns the gate and
+      // the picker call, so the road invokes the SAME control instead of
+      // duplicating the rule.
+      if (!slot.filled) {
+        if (slot.target && typeof slot.target.click === 'function') {
+          try { slot.target.click(); return; } catch (_) { /* fall through */ }
+        }
+        if (typeof tdOpenLocationPicker === 'function') tdOpenLocationPicker(canvasEl, slot.field);
+        return;
+      }
       // A TAP OPENS THE NODE'S ACTIONS (user request 2026-11-18: "maybe the user
       // can click and we show the options of edit, remove, or move to the left
       // or right"). The menu only CLICKS the controls the pill already owns, so
       // there is still one implementation of every action.
       if (typeof tdOpenRoadmapMenu === 'function') {
-        try { tdOpenRoadmapMenu(canvasEl, btn, step); return; } catch (_) { /* fall through */ }
+        try {
+          tdOpenRoadmapMenu(canvasEl, btn, { target: slot.target, label: slot.label });
+          return;
+        } catch (_) { /* fall through */ }
       }
-      var target = step.target;
-      if (!target) return;
-      if (typeof target.focus === 'function') { try { target.focus(); } catch (_) { /* no focus */ } }
+      var target = slot.target;
+      if (target && typeof target.focus === 'function') { try { target.focus(); } catch (_) { /* no focus */ } }
     });
     track.appendChild(btn);
   });

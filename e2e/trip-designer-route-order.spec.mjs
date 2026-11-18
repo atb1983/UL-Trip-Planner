@@ -61,7 +61,7 @@ test.describe('Trip Designer route chain reads in travel order', () => {
       });
       window.tdRenderLocationPills(canvas, st);
 
-      const chain = canvas.querySelector('#td-route-chain');
+      const inputs = canvas.querySelector('#td-route-inputs');
       // The road and the distance live on the route PANEL (one route surface),
       // the pills on the chain above it — so the sequence is read canvas-wide.
       const seq = Array.from(canvas.querySelectorAll(
@@ -77,6 +77,8 @@ test.describe('Trip Designer route chain reads in travel order', () => {
         connAt: seq.findIndex((n) => String(n.className || '').indexOf('td-route-conn') > -1),
         shapeInFoot: !!canvas.querySelector('#td-route-panel .td-route-foot #td-route-shape'),
         factsAt: seq.findIndex((n) => String(n.className || '').indexOf('td-route-facts') > -1),
+        inputsHidden: !!(inputs && inputs.hidden),
+        chainGone: !canvas.querySelector('#td-route-chain'),
         shapeHidden: !!(chain.querySelector('#td-route-shape') || {}).hidden,
         stops: Array.from(canvas.querySelectorAll('#td-extra-dests .td-pill-text')).map((n) => n.textContent),
         legs: (canvas.querySelector('[data-bind="td-route-dist-legs"]') || {}).textContent || '',

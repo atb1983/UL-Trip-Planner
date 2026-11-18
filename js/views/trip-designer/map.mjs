@@ -1253,16 +1253,10 @@ globalThis.tdApplyRoute = function tdApplyRoute(canvasEl, route) {
       state['destination-' + i + 'Lon'] = wps[i].lon;
     }
   }
-  // Hide the pills chain — the applied chip + the map card's saved-route mode
-  // carry the info. ONLY while that chip can actually be seen: with the In-App
-  // Map plugin off the bar holding it is display:none, and standing the chain
-  // down as well left WHERE with no controls at all (user report: "I cannot
-  // expand this" over an empty Where body). The chain is the section's editable
-  // form, so it stands in whenever the chip cannot.
-  var chain = canvasEl.querySelector('#td-route-chain');
-  var barEl = canvasEl.querySelector('#td-route-bar');
-  var barShowsChip = !!(barEl && barEl.style && barEl.style.display !== 'none');
-  if (chain) chain.hidden = barShowsChip;
+  // There is no separate chain surface to stand down (user request 2026-11-18):
+  // the road is always on screen and renders whatever the pills hold, so an
+  // applied route keeps showing its path instead of swapping surfaces. The bar
+  // merely stops offering its "load a route" trigger.
   var trigger = canvasEl.querySelector('#td-route-open');
   if (trigger) trigger.hidden = true;
   var applied = canvasEl.querySelector('#td-route-applied');
@@ -1343,8 +1337,6 @@ globalThis.tdClearRoute = function tdClearRoute(canvasEl) {
     } // !tripLocal — a trip-local record never took the places over
   }
   canvasEl._tdRouteFieldBackup = null;
-  var chain = canvasEl.querySelector('#td-route-chain');
-  if (chain) chain.hidden = false;
   var trigger = canvasEl.querySelector('#td-route-open');
   if (trigger) trigger.hidden = false;
   // The chip goes away FIRST: tdRefreshAddStopCap reads it (the stops hint now
@@ -2035,8 +2027,6 @@ globalThis.tdInvalidateInlineRoute = function tdInvalidateInlineRoute(canvasEl) 
   var chip = canvasEl.querySelector('#td-route-applied');
   if (chip && chip.hidden === false) {
     chip.hidden = true;
-    var chain = canvasEl.querySelector('#td-route-chain');
-    if (chain) chain.hidden = false;
     var trigger = canvasEl.querySelector('#td-route-open');
     if (trigger) trigger.hidden = false;
     if (typeof tdRefreshAddStopCap === 'function') tdRefreshAddStopCap(canvasEl);
