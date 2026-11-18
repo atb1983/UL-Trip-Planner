@@ -547,6 +547,13 @@ globalThis.WHEN_TEMPLATE = `
            hidden when there is nothing to grade. role=status: it is announced
            when it appears, without stealing focus from the chips. -->
       <p class="td-when-pace-note" id="td-when-pace-note" role="status" hidden></p>
+      <!-- The FIX, not just the finding (user request 2026-11-18: "suggest to
+           use the BEST RETURN option. should make the trip realistic"): one
+           click applies the designer's own recommendation, so an unrealistic
+           window has an answer on the spot. Shown only when that recommendation
+           actually lands a feasible window (todRefreshWhenPaceNote decides). -->
+      <button type="button" class="td-when-pace-apply" id="td-when-pace-apply" hidden
+        data-i18n="designer.when.paceApply">Use Best return</button>
       <!-- Recommended-start/duration tooltip: explains the safest-departure
            reasoning (sunrise/sunset + weather) for the 🛡️ chips. Positioned
            via JS near the hovered/focused chip (position: fixed). -->

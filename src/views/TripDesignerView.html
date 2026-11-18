@@ -9064,6 +9064,23 @@
     .td-when-pace-note[hidden] { display: none; }
     /* The check RAN and the window fits: still a line, quiet — otherwise the
        feature is invisible until it fails, which reads as not implemented. */
+    /* The note's action: one click applies Best return. Dense desktop rail, so
+       the 44px touch-target exception documented for .td-when-fix-btn applies
+       here too; keyboard focus stays visible. */
+    .td-when-pace-apply {
+      margin-top: 6px;
+      padding: 6px 10px;
+      border: 1px solid var(--warning);
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .td-when-pace-apply[hidden] { display: none; }
+    .td-when-pace-apply:hover { background: rgba(184, 134, 11, 0.12); }
+    .td-when-pace-apply:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .td-when-pace-note.is-ok {
       border-color: rgba(127, 127, 127, 0.28);
       background: transparent;

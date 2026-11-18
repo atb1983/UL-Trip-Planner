@@ -263,13 +263,94 @@ check('an overnight plan says the nights are already paid for', function () {
     return { canScore: true, verdict: 'ok', sev: '', penalty: 0, kmPerDay: 8,
       neededMin: 240, availableMin: 600, overrunMin: 0, nights: 1 };
   });
-  if (!/One night/.test(one.textContent)) throw new Error('singular night missing: ' + one.textContent);
+  if (!/one night/i.test(one.textContent)) throw new Error('singular night missing: ' + one.textContent);
 
   const day = noteCtx(chosen, function () {
     return { canScore: true, verdict: 'ok', sev: '', penalty: 0, kmPerDay: 8,
       neededMin: 240, availableMin: 600, overrunMin: 0, nights: 0 };
   });
   if (/night/i.test(day.textContent)) throw new Error('a day trip has no nights to state: ' + day.textContent);
+});
+
+check('the copy says what it counted: breaks, and that nights are for rest', function () {
+  const host = noteCtx(chosen, function () {
+    return { canScore: true, verdict: 'tight', sev: 'med', penalty: 6, kmPerDay: 51,
+      neededMin: 856, availableMin: 610, overrunMin: 0, movingMin: 796, breakMin: 60, nights: 1 };
+  });
+  if (!/Breaks are already included/.test(host.textContent)) throw new Error('breaks clause missing: ' + host.textContent);
+  if (!/Night hours are for sleeping, not walking/.test(host.textContent)) throw new Error('night clause missing: ' + host.textContent);
+});
+
+check('a sub-day budget says breaks are not counted (because they are not)', function () {
+  const host = noteCtx(chosen, function () {
+    return { canScore: true, verdict: 'tight', sev: 'med', penalty: 4, kmPerDay: 10,
+      neededMin: 141, availableMin: 144, overrunMin: 0, movingMin: 141, breakMin: 24, nights: 0 };
+  });
+  if (!/breaks are not counted/.test(host.textContent)) throw new Error('sub-day clause missing: ' + host.textContent);
+  if (/Breaks are already included/.test(host.textContent)) throw new Error('wrong break clause: ' + host.textContent);
+});
+
+check('an unrealistic window offers Best return, only when it fixes the trip', function () {
+  const noteHost = makeHost();
+  const apply = makeHost();
+  const ctx = load({
+    atRouteFeasibility: function (d) {
+      const days = Number(d.durationDays) || 0;
+      return days >= 2
+        ? { canScore: true, verdict: 'ok', sev: '', penalty: 0, kmPerDay: 26, neededMin: 600,
+          availableMin: 1200, overrunMin: 0, nights: 1, movingMin: 540, breakMin: 60 }
+        : { canScore: true, verdict: 'infeasible', sev: 'high', penalty: 28, kmPerDay: 51, neededMin: 856,
+          availableMin: 610, overrunMin: 246, nights: 1, movingMin: 796, breakMin: 60 };
+    },
+  });
+  ctx.tdRecommendedDurationInfo = function () { return { days: 2, label: '2d' }; };
+  ctx.__state = { startDate: '2026-11-19T08:00', durationDays: 1.0167, distance: 52, activity: 'hike' };
+  ctx.__canvas = {
+    querySelector: function (sel) {
+      if (sel === '#td-when-pace-note') return noteHost;
+      if (sel === '#td-when-pace-apply') return apply;
+      return null;
+    }
+  };
+  ctx.document = { querySelector: function () { return null; } };
+  ctx.tdRefreshWhenPaceNote(ctx.__canvas);
+  eq(noteHost.classes['is-severe'], true, 'severe verdict');
+  eq(apply.hidden, false, 'the fix is offered');
+  if (!/2 days/.test(noteHost.textContent)) throw new Error('suggestion missing: ' + noteHost.textContent);
+});
+
+check('a route that fits hides the action instead of offering it', function () {
+  const noteHost = makeHost();
+  const apply = makeHost();
+  const ctx = load({ atRouteFeasibility: fits });
+  ctx.__state = { startDate: '2026-11-19T08:00', durationDays: 1, distance: 20, activity: 'walk' };
+  ctx.__canvas = {
+    querySelector: function (sel) {
+      if (sel === '#td-when-pace-note') return noteHost;
+      if (sel === '#td-when-pace-apply') return apply;
+      return null;
+    }
+  };
+  ctx.tdRefreshWhenPaceNote(ctx.__canvas);
+  eq(apply.hidden, true, 'no action when nothing needs fixing');
+});
+
+check('Best return is sized to the route, not just to the daylight', function () {
+  const ctx = load({
+    atRouteFeasibility: function (d) {
+      const days = Number(d.durationDays) || 0;
+      return { canScore: true, verdict: days >= 3 ? 'ok' : 'infeasible', sev: '', penalty: 0,
+        kmPerDay: 20, neededMin: 1800, availableMin: days * 600, overrunMin: 0, nights: 0 };
+    },
+    tdComputeSunTimes: function () { return { sunrise: 480, sunset: 1020 }; },
+    tdClock: function (m) { return String(m); },
+    tdResolveBadgeText: function (k, f) { return f; },
+    tdDurationLabel: function (d) { return d + 'd'; },
+    tdTripDistanceLabel: function () { return '60 km'; }
+  });
+  ctx.tdTripDistanceLabel.km = function () { return 60; };
+  const rec = ctx.tdRecommendedDurationInfo({ startDate: '2026-11-19T08:00', activity: 'hike', distance: 60 });
+  eq(rec.days, 3, 'a 60 km hike is not recommended as a one-day trip');
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed\n');
