@@ -14962,6 +14962,79 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       .filter(function (r) { return r.kind === 'intakeAdvice'; }).length === 0,
       'with the hydration & nutrition plugin off the log states no recommended times');
     w.localStorage.removeItem('plugin_hydrationNutrition');
+
+    // A NIGHT IS NOT A DRINKING HOUR (user report 2026-11-18): the recommended
+    // times ran straight through the night the same log says was spent in a
+    // tent (01:41, 05:02), and the homecoming ETA printed above the camp-out it
+    // depends on ("Expected at Ciudad Real" 08:24 above "Leave camp" 09:50).
+    var prevSleepTa = w.TripTimeAdvisor;
+    // The plugin-off check above left hydration disabled; this fixture is about
+    // an ENABLED plan, so both gates say yes here (the outer finally restores).
+    w.globalIsPluginEnabled = function () { return true; };
+    w.isPluginEnabled = function () { return true; };
+    try {
+      w.TripTimeAdvisor = {
+        parseTimeToMinutes: function (txt) {
+          var m = /^(\d{1,2}):(\d{2})/.exec(String(txt == null ? '' : txt));
+          return m ? (Number(m[1]) * 60 + Number(m[2])) : null;
+        },
+        computeSunTimes: function () { return { sunrise: 8 * 60, sunset: 18 * 60 }; },
+        recommendedCamp: function () { return '18:15'; },
+        recommendedDepart: function () { return { iso: '09:50', time: '9:50 AM' }; }
+      };
+      var overnightDraft = {
+        startDate: '2026-11-16T15:37:00',
+        durationDays: 0.7,
+        origin: 'Ciudad Real, ES',
+        destination: 'Ciudad Real, ES',
+        roundTrip: true,
+        createdAt: '2026-11-15T10:00:00Z',
+        itinerarySchedule: {
+          overnightCamps: [
+            { nightIndex: 0, name: 'Refugio', plannedArriveBy: '2026-11-16T18:13:00', plannedDepartAt: '2026-11-17T09:50:00' }
+          ]
+        }
+      };
+      var nightRows = w.atBuildTripTimelineRows(overnightDraft, {});
+      var quietFrom = new Date(2026, 10, 16, 18, 15, 0).getTime();
+      var quietTo = new Date(2026, 10, 17, 9, 50, 0).getTime();
+      var asleepAdvice = nightRows.filter(function (r) {
+        return r.kind === 'intakeAdvice' && r.at >= quietFrom && r.at < quietTo;
+      });
+      tester.assert(asleepAdvice.length === 0,
+        'no recommended drink or meal lands inside the night the log camps (got '
+          + JSON.stringify(asleepAdvice.map(function (r) { return new Date(r.at).toISOString(); })) + ')');
+      tester.assert(nightRows.filter(function (r) { return r.kind === 'intakeAdvice'; }).length > 0,
+        'and the awake hours still carry their advice');
+
+      // The advisor's camp-out (09:50) is later than the trip's own window end
+      // (08:24) because that window was planned without the night. The
+      // departure is real advice and stays; the invented arrival that would
+      // have printed above it is what goes.
+      var windowEndMs = new Date(2026, 10, 17, 8, 24, 0).getTime();
+      var lateLeave = nightRows.filter(function (r) {
+        return (r.kind === 'campOut' || r.kind === 'pitchBreak') && r.at > windowEndMs;
+      });
+      tester.assert(lateLeave.length > 0,
+        'the plan\u2019s own morning is still stated when the window ends early (got '
+          + JSON.stringify(lateLeave.map(function (r) { return r.kind + '@' + new Date(r.at).toISOString(); })) + ')');
+      tester.assert(!nightRows.some(function (r) {
+        return (r.kind === 'eta' || r.kind === 'return') && r.vars
+          && /Ciudad Real/.test(String(r.vars.name || '')) && r.at < windowEndMs;
+      }), 'and the homecoming is not restated at that stale window end');
+      var lastLeave = nightRows.reduce(function (m, r) {
+        return (r.kind === 'campOut' || r.kind === 'pitchBreak') ? Math.max(m, r.at) : m;
+      }, 0);
+      var earlyArrivals = nightRows.filter(function (r) {
+        if (r.kind !== 'eta' && r.kind !== 'destination' && r.kind !== 'return') return false;
+        return lastLeave > 0 && r.at < lastLeave;
+      });
+      tester.assert(earlyArrivals.length === 0,
+        'and no arrival is promised before the camp it has to leave (early '
+          + JSON.stringify(earlyArrivals.map(function (r) { return r.kind + '@' + new Date(r.at).toISOString(); })) + ')');
+    } finally {
+      if (typeof prevSleepTa === 'undefined') delete w.TripTimeAdvisor; else w.TripTimeAdvisor = prevSleepTa;
+    }
   } finally {
     if (typeof prevGateGlobal === 'undefined') delete w.globalIsPluginEnabled; else w.globalIsPluginEnabled = prevGateGlobal;
     if (typeof prevGateLocal === 'undefined') delete w.isPluginEnabled; else w.isPluginEnabled = prevGateLocal;

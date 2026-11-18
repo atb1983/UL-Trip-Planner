@@ -8478,6 +8478,16 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
         : startMs + (isFinite(tripDays) && tripDays > 0 ? tripDays : 1) * 86400000;
       var advWindow = advEnd - startMs;
       if (advWindow > 0) {
+        // Advice is for the hours the walker is awake (user report 2026-11-18:
+        // drink rows through a night the same log says was spent in a tent).
+        var quietWindows = [];
+        try { quietWindows = atTimelineQuietWindows(d, startMs, tripDays); } catch (_) { quietWindows = []; }
+        var duringSleep = function (ms) {
+          for (var qw = 0; qw < quietWindows.length; qw++) {
+            if (ms >= quietWindows[qw][0] && ms < quietWindows[qw][1]) return true;
+          }
+          return false;
+        };
         var hscAdv = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
         if (hscAdv && typeof hscAdv.tripDraftScenario === 'function' && typeof hscAdv.calculate === 'function') {
           var planAdv = null;
@@ -8494,6 +8504,7 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
             for (var ahi = 0; ahi < advDrinks; ahi++) {
               var drinkAt = startMs + (ahi + 1) * 3600000;
               if (drinkAt >= advEnd) break;
+              if (duringSleep(drinkAt)) continue;
               var sipMl = Math.min(rateMl, totalMl - advSpent);
               if (sipMl <= 0) break;
               advSpent += sipMl;
@@ -8527,6 +8538,7 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
             for (var ami = 0; ami < advMeals.length; ami++) {
               var mealAt = startMs + Math.round(advWindow * (ami + 1) / (advMeals.length + 1));
               if (mealAt >= advEnd) continue;
+              if (duringSleep(mealAt)) continue;
               add(mealAt, 'intakeAdvice', { kind: 'food', label: advMeals[ami] });
             }
           }
@@ -8838,7 +8850,44 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
       var n = (r.vars && r.vars.name) ? String(r.vars.name).trim().toLowerCase() : '';
       return n === homeLc && (r.kind === 'return' || r.kind === 'eta' || r.kind === 'destination');
     });
-    if (!hasHomeRow) add(tripEndMs, 'eta', { name: originName });
+    if (!hasHomeRow) {
+      // A plan that sleeps out does not get home at a window planned WITHOUT
+      // the night: when the day it walks starts after that window, the arrival
+      // printed above the very camp-out it depends on (user report 2026-11-18:
+      // "Expected at Ciudad Real" 08:24 above "Leave camp" 09:50). State
+      // nothing rather than an arrival the plan's own morning contradicts; the
+      // Best return row still names when to be back.
+      var campAfterEnd = out.some(function (r) {
+        return (r.kind === 'campOut' || r.kind === 'pitchBreak') && r.at > tripEndMs;
+      });
+      if (!campAfterEnd) add(tripEndMs, 'eta', { name: originName });
+    }
+  }
+  // A DAY IS WALKED AFTER IT IS LEFT (user report 2026-11-18). A plan's window
+  // can end BEFORE the morning it breaks camp — the window was planned without
+  // the night — and the log then promised the homecoming above the camp-out it
+  // depends on ("Expected at Ciudad Real" 08:24 above "Leave camp" 09:50). An
+  // arrival earlier than that departure is not a plan; drop it rather than
+  // state it. The leave-camp row and Best return still state the day.
+  var lastLeaveMs = 0;
+  for (var lci = 0; lci < out.length; lci++) {
+    var lcr = out[lci];
+    if (lcr && (lcr.kind === 'campOut' || lcr.kind === 'pitchBreak') && lcr.at > lastLeaveMs) {
+      lastLeaveMs = lcr.at;
+    }
+  }
+  // …but only when the log has something better to say. With a Best return row
+  // already telling the day, the invented minute is the only false statement and
+  // goes; with no such advice the homecoming is all the log has and stays, even
+  // if the window it borrowed is the stale one.
+  var hasReturnAdvice = lastLeaveMs > 0 && out.some(function (r) {
+    return r.kind === 'bestReturn' && r.at >= lastLeaveMs;
+  });
+  if (hasReturnAdvice) {
+    out = out.filter(function (r) {
+      if (r.kind !== 'eta' && r.kind !== 'destination' && r.kind !== 'return') return true;
+      return r.at >= lastLeaveMs;
+    });
   }
   // ONE ordering pass, at the END (user request 2026-11-17: after the departure
   // row the rest must read by date and time). Rows are added by several owners
@@ -9473,6 +9522,68 @@ function atTimelinePitchNights(d, startMs, tripDays) {
   var days = Number(tripDays);
   var count = (isFinite(days) && days > 1) ? Math.min(6, Math.max(1, Math.ceil(days) - 1)) : 0;
   for (var n = 0; n < count; n++) out.push({ at: startMs + n * 86400000, name: '' });
+  return out;
+}
+
+/**
+ * The hours the plan is ASLEEP: one window per night, from the camp it pitches
+ * to the morning it leaves. Both clocks are the advisor's own (the same calls
+ * the Pitch rows make), so a recommended drink can never land inside a night
+ * this log says is spent in a tent — the reported 01:41 and 05:02 rows on a
+ * trip that camped at 18:13 (user report 2026-11-18).
+ *
+ * A day trip (no night) has no quiet window: advice then covers the whole
+ * window, because the walker is awake for it.
+ */
+function atTimelineQuietWindows(d, startMs, tripDays) {
+  var out = [];
+  if (!(startMs > 0)) return out;
+  try { if (!atTimelineHasOvernights(d)) return out; } catch (_) { return out; }
+  var T = (typeof window !== 'undefined') ? window.TripTimeAdvisor : null;
+  if (!T || typeof T.parseTimeToMinutes !== 'function') return out;
+  var nights = [];
+  try { nights = atTimelinePitchNights(d, startMs, tripDays); } catch (_) { nights = []; }
+  var camps = (d && d.itinerarySchedule && Array.isArray(d.itinerarySchedule.overnightCamps))
+    ? d.itinerarySchedule.overnightCamps : [];
+  var toMin = function (txt) {
+    var m = (txt == null) ? null : T.parseTimeToMinutes(txt);
+    return (m != null && isFinite(m)) ? Number(m) : null;
+  };
+  var localAt = function (day, hh, mm) {
+    return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hh, mm, 0, 0).getTime();
+  };
+  for (var i = 0; i < nights.length && i < 6; i++) {
+    var night = nights[i] || {};
+    var campDay = new Date(night.at);
+    if (isNaN(campDay.getTime())) continue;
+    var campAt = 0;
+    var leaveAt = 0;
+    if (typeof T.recommendedCamp === 'function') {
+      var sun = (typeof T.computeSunTimes === 'function') ? T.computeSunTimes(campDay) : null;
+      var cMin = toMin(T.recommendedCamp(campDay, sun));
+      if (cMin != null) campAt = localAt(campDay, Math.floor(cMin / 60), cMin % 60);
+    }
+    if (!(campAt > 0)) {
+      // No advisor clock: the plan's own camp time, else 21:00 local. Never
+      // midnight — that would leave the evening's advice outside the window.
+      var c = camps[i] || {};
+      var campIso = Date.parse(c.plannedArriveBy || c.plannedArrive || c.plannedCampAt || '');
+      campAt = isFinite(campIso) ? campIso : localAt(campDay, 21, 0);
+    }
+    var leaveDay = new Date(night.at + 86400000);
+    if (typeof T.recommendedDepart === 'function') {
+      var sun2 = (typeof T.computeSunTimes === 'function') ? T.computeSunTimes(leaveDay) : null;
+      var dep = T.recommendedDepart(d, sun2);
+      var dMin = toMin(dep && dep.iso);
+      if (dMin != null) leaveAt = localAt(leaveDay, Math.floor(dMin / 60), dMin % 60);
+    }
+    if (!(leaveAt > campAt)) {
+      var c2 = camps[i] || {};
+      var departIso = Date.parse(c2.plannedDepartAt || c2.plannedDepart || c2.plannedBreakAt || '');
+      leaveAt = (isFinite(departIso) && departIso > campAt) ? departIso : campAt + 10 * 3600000;
+    }
+    if (leaveAt > campAt) out.push([campAt, leaveAt]);
+  }
   return out;
 }
 
