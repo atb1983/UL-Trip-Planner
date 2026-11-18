@@ -938,6 +938,50 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'the catalog copy itself fills {ago} through globalT → _sharedPanel.t');
   });
 
+  // Regression: an in-progress trip whose start day has fallen off the front of
+  // the forecast window (provider serves today onward) must still show current
+  // conditions — not "beyond the 5-day forecast" — when the trip window still
+  // overlaps available forecast days.
+  await tester.group('active trip keeps conditions when trip start dropped from forecast horizon', (t) => {
+    const dayMs = 86400000;
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const yesterday = new Date(todayStart - dayMs);
+    yesterday.setHours(20, 12, 0, 0);
+    const todayEnd = new Date(todayStart);
+    todayEnd.setHours(8, 23, 0, 0);
+    const durationDays = (todayEnd.getTime() - yesterday.getTime()) / dayMs; // overnight, < 1
+    const wData = {
+      current: { temp: 17, condition: 'Clouds', rain: 0, wind: 14, feel: 17 },
+      days: [0, 1, 2, 3, 4].map(function (i) {
+        return {
+          dt: Math.floor((todayStart + i * dayMs) / 1000),
+          actualHigh: 18,
+          actualLow: 10,
+          hourly: [],
+        };
+      }),
+    };
+    const draft = {
+      name: 'Overnight Loop',
+      origin: 'Trailhead',
+      activity: 'hike',
+      durationDays: durationDays,
+      startDate: yesterday.toISOString(),
+    };
+    const sb = buildSandbox({ storage: { td_shell_designer_draft: JSON.stringify(draft) } });
+    sb.sandbox.window.__tdWeatherService = { getWeatherData: function () { return wData; } };
+    sb.sandbox.window.atDeriveTripOverdue = function () { return null; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('beyond the') === -1 && html.indexOf('5-day forecast') === -1,
+      'in-progress trip does not show a false "beyond the forecast" note');
+    t.assert(html.indexOf('atf-cond-now') !== -1 || html.indexOf('atf-cond-grid') !== -1,
+      'conditions content still renders for the covered part of the trip');
+  });
+
   // User request: the widget shows real trip-summary info — pre-deploy it
   // reads as a countdown + itinerary meta (destination, activity, duration,
   // distance, packed %); once LIVE it shows elapsed time, next waypoint,
