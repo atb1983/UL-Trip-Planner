@@ -14488,8 +14488,15 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'the live strip names its first view Status, not the planning Briefing');
   tester.assert(/#at-side-activetrip-panel #at-side-timeline-pane-activetrip\s*\{[^}]*padding:\s*0 12px 12px/.test(timelineCss),
     'and the on-trail timeline keeps the panel inset the planning one gets from its padding');
-  tester.assert(/\.at-side-timeline:has\(\.at-tl-filters-pop:not\(\[hidden\]\)\) \{\s*overflow: visible;/.test(timelineCss),
-    'an open category menu escapes the log scroll box');
+  // THE LOG GROWS (user request 2026-11-18): it used to be a capped box that
+  // scrolled inside itself, which hid the chronology behind a second scrollbar
+  // and clipped the category menu. The panel is the one scroller now.
+  var sideTimelineRule = (timelineCss.match(/\.at-side-timeline\s*\{[^}]*\}/) || [''])[0];
+  tester.assert(sideTimelineRule.indexOf('max-height') === -1 && sideTimelineRule.indexOf('overflow') === -1,
+    'the log grows with the panel instead of scrolling inside itself');
+  tester.assert(/\.at-tl-day\s*\{[^}]*display:\s*flex/.test(timelineCss)
+    && /\.at-tl-day::before,\s*\n?\s*\.at-tl-day::after\s*\{[^}]*height:\s*1px/.test(timelineCss),
+    'a day change is drawn as a hairline rule either side of the day name');
   tester.assert(/\.at-tl-filters-pop \{[^}]*z-index: 60;[^}]*max-height: min\(60vh, 320px\);[^}]*overflow-y: auto;/.test(timelineCss),
     'and stays above the cards below while fitting the viewport');
 
@@ -15159,8 +15166,21 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       + JSON.stringify(staleAdviceRows.map(function (r) { return r.kind; })) + ')');
   w.TripTimeAdvisor = prevAdvisor;
 
-  // "You are here": a started trip marks the current clock inside the log and
-  // the log scrolls to it (user request 2026-11-17).
+  // A MULTI-DAY LOG MARKS THE DAY CHANGE (user request 2026-11-18): now that
+  // the log grows with the panel, a boundary is a hairline rule carrying the
+  // day it opens — the reader is not asked to infer it from timestamps.
+  var dayHost = { innerHTML: '', scrollTop: 0, clientHeight: 200, querySelector: function () { return null; } };
+  w.atRenderBriefingTimeline(
+    { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? dayHost : null; } },
+    Object.assign({}, DRAFT, { startDate: '2026-11-16T08:00', durationDays: 2 }),
+    Object.assign({}, CS, { startedAt: undefined }));
+  tester.assert((dayHost.innerHTML.match(/class="at-tl-day"/g) || []).length >= 1,
+    'a multi-day log states where the day changes (got '
+      + ((dayHost.innerHTML.match(/class="at-tl-day"[^>]*>[^<]*/g) || []).join(' | ')) + ')');
+  tester.assert(dayHost.scrollTop === 0,
+    'and nothing scrolls the log on the reader\u2019s behalf (got ' + dayHost.scrollTop + ')');
+
+  // "You are here": a started trip still marks the current clock inside the log.
   var scrollHost = {
     innerHTML: '', scrollTop: 0, clientHeight: 200,
     querySelector: function (sel) { return sel === '#at-tl-now' ? { offsetTop: 320 } : null; }
@@ -15171,8 +15191,8 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(/id="at-tl-now"[^>]*role="button"/.test(scrollHost.innerHTML)
     && scrollHost.innerHTML.indexOf('You are here') !== -1,
     'a started trip marks where the log is now, as a tappable button');
-  tester.assert(scrollHost.scrollTop === 220,
-    'and the log auto-scrolls to it (got ' + scrollHost.scrollTop + ')');
+  tester.assert(scrollHost.scrollTop === 0,
+    'and the growing log is never scrolled programmatically (got ' + scrollHost.scrollTop + ')');
 
   // The cursor is a PACE STATUS (user request 2026-11-17): the same pace row the
   // builder states tints it green / amber / red, and its sheet explains the

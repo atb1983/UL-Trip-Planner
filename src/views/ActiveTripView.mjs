@@ -9812,6 +9812,10 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       }
     } catch (_) { nowShowMs = 0; }
     var nowInserted = false;
+    // The local day of the last row the reader has seen IN ORDER. The log grows
+    // with the panel now (user request 2026-11-18), so a boundary is drawn
+    // where that day changes rather than left to be inferred from timestamps.
+    var tlDayKey = '';
     var nowHtml = '';
     if (nowShowMs) {
       var nowStamp = atTimelineWhen(nowShowMs);
@@ -9980,6 +9984,26 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         earlierCount++;
         continue;
       }
+      // ONE HAIRLINE RULE PER DAY CHANGE. The key is the local calendar day the
+      // row's own time cell prints, and the rule carries the name of the day it
+      // opens. The Earlier fold is a summary of what came before, not the day's
+      // chronology, so it never opens one.
+      var rowDayKey = '';
+      try { rowDayKey = new Date(row.at).toDateString(); } catch (_) { rowDayKey = ''; }
+      if (rowDayKey && tlDayKey && rowDayKey !== tlDayKey) {
+        var dayLbl = '';
+        var dayFull = '';
+        try {
+          var dayDate = new Date(row.at);
+          dayLbl = dayDate.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+          dayFull = dayDate.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+        } catch (_) { dayLbl = ''; }
+        if (dayLbl) {
+          html += '<div class="at-tl-day" role="separator" aria-label="' + escapeHtml(dayFull || dayLbl) + '">' +
+            escapeHtml(dayLbl) + '</div>';
+        }
+      }
+      if (rowDayKey) tlDayKey = rowDayKey;
       html += rowHtml;
     }
     if (nowHtml && !nowInserted) html += nowHtml;
@@ -10001,21 +10025,10 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     var tripWindowHtml = atTimelineTripWindowHtml(draftNow);
     host.innerHTML = toolsHtml + tripWindowHtml + (bodyHtml
       || ('<p class="at-tl-empty">' + escapeHtml(_atT('at.timeline.empty', 'Nothing logged yet — this fills as you plan, confirm and start.')) + '</p>'));
-    // SCROLL TO NOW (user request 2026-11-17): a started trip otherwise opens
-    // the log at its first day of history. Center the now-rule when it is off
-    // screen and leave the reader's position alone when it already shows, so a
-    // live re-render cannot yank the log out from under them.
-    try {
-      var nowNode = (typeof host.querySelector === 'function') ? host.querySelector('#at-tl-now') : null;
-      if (nowNode && typeof host.scrollTop === 'number' && typeof nowNode.offsetTop === 'number'
-          && host.clientHeight > 0) {
-        var viewTop = host.scrollTop;
-        var viewBottom = viewTop + host.clientHeight;
-        if (nowNode.offsetTop < viewTop + 8 || nowNode.offsetTop > viewBottom - 32) {
-          host.scrollTop = Math.max(0, nowNode.offsetTop - Math.round(host.clientHeight / 2));
-        }
-      }
-    } catch (_) { /* an unmeasurable host still renders the log */ }
+    // NO SCROLL-TO-NOW (user request 2026-11-18). The log used to be a capped
+    // box whose position could be moved to centre the current clock; it GROWS
+    // with the panel now, so there is no inner viewport to move and the reader's
+    // own scroll position is never touched by a re-render.
     // A check row can be a DOOR (the pending gear check opens its pack). The
     // rows are re-rendered wholesale, so exactly one delegated listener per
     // host — attaching per row would be lost on the next render.
