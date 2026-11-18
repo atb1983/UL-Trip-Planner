@@ -623,11 +623,15 @@ User request: remove `<div class="ha-dest" id="at-hero-dest">` from the hero.
 
 ### Why it was redundant
 
-The hero title already carries the destination: `atHydrateHeaderFromDraft` builds
-`heroTitle = tripName + ' → ' + toLoc` whenever the name does not already contain the destination
-(`src/views/ActiveTripView.mjs`), and `toLoc` is `draft.destinationName || draft.destination`. The
-removed sub-line rendered `atFormatLocation()` of **the same value**, so the hero printed the place
-twice — `"Scenic Hike → Waypoint 4"` above a second `📍 Waypoint 4`.
+At the time, the hero title carried the destination: `atHydrateHeaderFromDraft` built
+`heroTitle = tripName + ' → ' + toLoc` whenever the name did not already contain the destination,
+and `toLoc` was `draft.destinationName || draft.destination`. The removed sub-line rendered
+`atFormatLocation()` of **the same value**, so the hero printed the place twice —
+`"Scenic Hike → Waypoint 4"` above a second `📍 Waypoint 4`.
+
+The suffix is gone too (2026-11-18): both heroes now resolve the name through
+`TripSummaryChips.resolveHeroTripName`, which names the trip only, and the shared status line states
+the route.
 
 Route-created trips make this the common case rather than an edge case:
 `js/views/trip-designer/map.mjs:642` seeds `destination` from the **last waypoint label**

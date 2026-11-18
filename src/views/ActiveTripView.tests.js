@@ -701,7 +701,8 @@ tester.group('Group 4 — atHydrateHeaderFromDraft reads localStorage draft and 
   const _titleTxt = w['[data-bind="at-trip-title"]'] || '';
   tester.assert(/MT\. WHITNEY, CA/i.test(_titleTxt),
     'trip title written from draft origin (got "' + _titleTxt + '")');
-  tester.assertContains(w['[data-bind="at-trip-title"]'] || '', '→', 'trip title includes destination arrow when destination present');
+  tester.assert(_titleTxt.indexOf('→') === -1,
+    'trip title follows the dashboard naming rule: no destination arrow suffix (got "' + _titleTxt + '")');
   // Row-2 canonical chips (PR-N): the five shared TripSummaryChips pills
   // (location · activity · crew · start · duration) hydrate from the draft;
   // the AT-only extras (intensity · distance · elevation) keep the legacy
@@ -1026,7 +1027,8 @@ tester.group('Group 4-D — hero title uses the trip name when provided', functi
   h.sandbox.window.atHydrateHeaderFromDraft(h.canvas);
   const title = h.writesByBinding['[data-bind="at-trip-title"]'] || '';
   tester.assertContains(title, 'Summer Sierra Trek', 'trip name is the hero title');
-  tester.assertContains(title, 'Summit Ridge', 'destination rides along after the name');
+  tester.assert(title.indexOf('Summit Ridge') === -1,
+    'the dashboard naming rule names the trip, not the destination (got "' + title + '")');
   tester.assert(title.indexOf('38.9840') === -1, 'raw origin coords never leak into the title');
 });
 
@@ -1038,8 +1040,10 @@ tester.group('Group 4-D — hero title uses the trip name when provided', functi
 // (js/views/trip-designer/map.mjs:642), so the hero showed "... → Waypoint 4"
 // above a second line reading "Waypoint 4". The element, its .ha-dest CSS and
 // its hydration block are gone together; these assertions pin that the removal
-// did not also drop the destination (the title is now its only readout) or the
-// sibling description line.
+// did not also drop the sibling description line. The title no longer repeats
+// the destination either — both heroes name the trip through
+// TripSummaryChips.resolveHeroTripName (2026-11-18), and the shared status line
+// states the route.
 
 tester.group('Group 4-D3 — destination is not repeated as a hero subtitle', function () {
   const h = makeHydrationTrackerSandbox({
@@ -1055,8 +1059,8 @@ tester.group('Group 4-D3 — destination is not repeated as a hero subtitle', fu
   h.sandbox.window.atHydrateHeaderFromDraft(h.canvas);
 
   const title = h.writesByBinding['[data-bind="at-trip-title"]'] || '';
-  tester.assertContains(title, 'Waypoint 4',
-    'the destination still reaches the user through the hero title');
+  tester.assert(title.indexOf('Waypoint 4') === -1,
+    'the hero title is the trip name, not a destination echo (got "' + title + '")');
   tester.assert(!h.writesByBinding['[data-bind="at-hero-dest"]'],
     'the removed destination subtitle is not hydrated any more');
   tester.assertContains(h.writesByBinding['[data-bind="at-hero-desc"]'] || '',
@@ -1162,7 +1166,8 @@ tester.group('Group 4-F2 — trip name shows at at-trip-title even without origi
   h.sandbox.window.atHydrateHeaderFromDraft(h.canvas);
   const title = h.writesByBinding['[data-bind="at-trip-title"]'] || '';
   tester.assertContains(title, 'Sierra Loop', 'named trip shows its name at at-trip-title even with no origin');
-  tester.assertContains(title, 'Summit Ridge', 'destination still rides along after the name');
+  tester.assert(title.indexOf('Summit Ridge') === -1,
+    'the name alone is the title, no destination suffix (dashboard rule)');
   tester.assert(title.indexOf('Trip Active') === -1, 'no fallback placeholder when a real name exists');
 });
 
@@ -1193,8 +1198,9 @@ tester.group('Group 4-F3 — official name shown without destination duplication
   });
   h2.sandbox.window.atHydrateHeaderFromDraft(h2.canvas);
   const title2 = h2.writesByBinding['[data-bind="at-trip-title"]'] || '';
-  tester.assertContains(title2, 'Summer Sierra Trek → Lone Pine',
-    'destination suffix kept when the name does not name it');
+  tester.assertContains(title2, 'Summer Sierra Trek', 'the stored name is the title');
+  tester.assert(title2.indexOf('→') === -1,
+    'no destination suffix: the dashboard rule names the trip only (got: ' + title2 + ')');
 
   // The 'My Adventure' auto-seed is a stored name too — it wins over the
   // location fallback (same rule as 'Outing').

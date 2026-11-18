@@ -16449,23 +16449,20 @@ function atRefreshHeroTitle(canvas, draft) {
   if (!titleEl) return;
   if (!draft) draft = atReadTripDraft() || atReadRawTripDraft() || {};
 
-  // Hero title: base name/route (trip name preferred, then origin→destination).
-  var tripName = String(draft.tripName || '').trim();
-  var toLoc = (draft.destinationName || draft.destination || '');
-  if (toLoc) toLoc = atFormatLocation(toLoc, toLoc);
+  // Hero title: the SAME trip-name rule the Dashboard hero runs (user request
+  // 2026-11-18) — TripSummaryChips.resolveHeroTripName is the one owner, so the
+  // two heroes cannot name one trip differently. This surface used to append
+  // "→ destination" locally, which is why a named trip read with a suffix here
+  // and without it on the dashboard; the route is stated by the shared status
+  // line below, not by a second copy of the destination.
   var heroTitle = '';
-  if (tripName) {
-    var toSeg = toLoc ? String(toLoc).split(/[,:;–—]/)[0].trim().toLowerCase() : '';
-    var nameHasDest = !!toSeg && tripName.toLowerCase().indexOf(toSeg) !== -1;
-    heroTitle = (toLoc && !nameHasDest) ? (tripName + ' → ' + toLoc) : tripName;
-  } else if (draft.origin) {
-    var fromLoc = atFormatLocation(draft.originName || draft.origin, '');
-    heroTitle = toLoc
-      ? (fromLoc + ' → ' + toLoc)
-      : (fromLoc + ' · ' + _atT('at.hero.activeSuffix', 'Active Trip'));
-  } else {
-    heroTitle = _atT('at.hero.titleFallback', 'Trip Active');
-  }
+  try {
+    if (typeof window !== 'undefined' && window.TripSummaryChips
+        && typeof window.TripSummaryChips.resolveHeroTripName === 'function') {
+      heroTitle = window.TripSummaryChips.resolveHeroTripName(draft) || '';
+    }
+  } catch (_) { heroTitle = ''; }
+  if (!heroTitle) heroTitle = _atT('at.hero.titleFallback', 'Trip Active');
 
   // Match dashboard hero for upcoming trips: DAY · NAME (countdown until start).
   // Countdown shows hours when >= 1h, minutes when < 1h. Recomputed on each tick.

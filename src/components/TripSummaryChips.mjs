@@ -428,6 +428,68 @@
       + (tint ? ' style="color:' + tint + '"' : '') + '>' + svg + '</span>';
   }
 
+  // ── Trip NAME ───────────────────────────────────────────────────────────
+  // ONE naming rule for BOTH heroes (user request 2026-11-18): the Dashboard
+  // hero and the Active Trip hero must name one trip the same way. It lives
+  // here, beside the other hero formatters, so neither view can grow a second
+  // rule (the Active Trip used to append "→ destination" locally).
+  //
+  // The no-server-geocoder marker is storage noise, not part of a name.
+  function _heroFriendlyName(value) {
+    return String(value == null ? '' : value)
+      .replace(/\(\s*no-server-geocoder\s*\)/gi, '')
+      .replace(/\s{2,}/g, ' ')
+      .replace(/\(\s*\)/g, '')
+      .trim();
+  }
+
+  // Bare coordinates are a location, not a name — but a hero may have to show
+  // one, so round it through the SAME parser every other surface reads.
+  function _heroLocationText(value) {
+    if (!value || typeof value !== 'string') return value;
+    var s = String(value).trim();
+    if (!s) return s;
+    var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+    var pair = (RU && typeof RU.coordinatePair === 'function') ? RU.coordinatePair(s) : null;
+    return pair ? (pair.lat.toFixed(2) + ', ' + pair.lon.toFixed(2)) : s;
+  }
+
+  function _heroLocaleIsEs(locale) {
+    if (locale === 'es') return true;
+    if (locale === 'en') return false;
+    try {
+      var l = (typeof window !== 'undefined' && window.localStorage)
+        ? (window.localStorage.getItem('td_locale') || 'en') : 'en';
+      return String(l).toLowerCase().indexOf('es') === 0;
+    } catch (_) { return false; }
+  }
+
+  /** The trip's display name: the name set on the trip, else the friendly
+   *  origin, else the destination, else the activity, else a generic
+   *  "Your trip". A value with no letters at all (bare coordinates, an emoji)
+   *  is not a name — the user's home label answers, the dashboard's long-
+   *  standing behaviour. Both heroes call this; nothing else may compose a
+   *  trip name for a hero. */
+  function resolveHeroTripName(draft, locale) {
+    var d = (draft && typeof draft === 'object') ? draft : {};
+    var es = _heroLocaleIsEs(locale);
+    var generic = es ? 'Tu viaje' : 'Your trip';
+    var name = _heroFriendlyName(
+      d.tripName || d.originName || _heroLocationText(d.origin) || d.destinationName
+      || _heroLocationText(d.destination) || d.activity || generic
+    ) || generic;
+    if (!/[A-Za-z\u00C0-\u024F]/.test(name)) {
+      try {
+        var store = (typeof window !== 'undefined') ? window.globalLocationStore : null;
+        if (store && typeof store.homeLabel === 'function') {
+          var home = store.homeLabel({ fallback: 'Home' });
+          if (home) name = String(home);
+        }
+      } catch (_) { /* no store — the resolved text stands */ }
+    }
+    return name;
+  }
+
   function formatDurationType(days, durationSource) {
     // An OVERNIGHT plan is a SHAPE, not a length. Its stored fraction is the
     // distance to tomorrow's sunrise, so it is < 1 by definition — read as a
@@ -890,6 +952,8 @@
     // round trip, countdown before the start).
     formatHeroRoute: formatHeroRoute,
     daylightFor: daylightFor,
-    buildHeroSubline: buildHeroSubline
+    buildHeroSubline: buildHeroSubline,
+    // The trip's display NAME for BOTH heroes (dashboard + Active Trip).
+    resolveHeroTripName: resolveHeroTripName
   };
 })();
