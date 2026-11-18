@@ -224,12 +224,17 @@ function migrateJournalState(raw) {
       for (var m = 0; m < src.moments.length; m++) {
         var mom = src.moments[m];
         if (mom && typeof mom === 'object') {
-          empty.moments.push({
+          var mm = {
             id: mom.id || generateId('mom'),
             icon: mom.icon || '📍',
             text: mom.text || '',
             time: mom.time || ''
-          });
+          };
+          var mts = Number(mom.ts);
+          if (isFinite(mts) && mts > 0) mm.ts = mts;
+          var mca = Number(mom.createdAt);
+          if (isFinite(mca) && mca > 0) mm.createdAt = mca;
+          empty.moments.push(mm);
         }
       }
     }
@@ -838,6 +843,54 @@ function hydrateJournalFromTrip(state) {
       days[key] = day;
     }
     state.days = days;
+
+    // Re-bucket moments to the calendar day they happened (trip start = D0).
+    // Quick-log moments carry their timestamp in id "ql-<ms>" (and may carry
+    // ts/createdAt); if one was saved to the wrong day (e.g. active day stayed
+    // D0 past midnight), move it so the journal shows it on the correct day.
+    if (hasStart) {
+      var _startBase = new Date(startMs);
+      _startBase = new Date(_startBase.getFullYear(), _startBase.getMonth(), _startBase.getDate()).getTime();
+      var _momentMs = function (mom) {
+        if (!mom || typeof mom !== 'object') return NaN;
+        var ms = Number(mom.ts);
+        if (isFinite(ms) && ms > 0) return ms;
+        ms = Number(mom.createdAt);
+        if (isFinite(ms) && ms > 0) return ms;
+        var id = String(mom.id || '');
+        var m = /^ql-(\d{10,})$/.exec(id);
+        return m ? Number(m[1]) : NaN;
+      };
+      var _dayKeys = Object.keys(state.days || {});
+      for (var ki = 0; ki < _dayKeys.length; ki++) {
+        var sk = _dayKeys[ki];
+        var sday = state.days[sk];
+        if (!sday || !Array.isArray(sday.moments) || !sday.moments.length) continue;
+        var keep = [];
+        for (var mi = 0; mi < sday.moments.length; mi++) {
+          var mom = sday.moments[mi];
+          var ms = _momentMs(mom);
+          if (!isFinite(ms)) { keep.push(mom); continue; }
+          var mdt = new Date(ms);
+          var dayMs = new Date(mdt.getFullYear(), mdt.getMonth(), mdt.getDate()).getTime();
+          var idx = Math.floor((dayMs - _startBase) / 86400000);
+          if (!isFinite(idx) || idx < 0) idx = 0;
+          if (idx > 13) idx = 13;
+          var target = 'D' + idx;
+          if (target === sk) { keep.push(mom); continue; }
+          if (!state.days[target] || typeof state.days[target] !== 'object') {
+            state.days[target] = createEmptyDay(target);
+            var tl = 'Day ' + (idx + 1);
+            var tdd = new Date(_startBase + idx * 86400000);
+            tl += ' · ' + (tdd.getMonth() + 1) + '/' + tdd.getDate();
+            state.days[target].title = tl;
+          }
+          if (!Array.isArray(state.days[target].moments)) state.days[target].moments = [];
+          state.days[target].moments.push(mom);
+        }
+        sday.moments = keep;
+      }
+    }
 
     // Hydration plan summary on day 1 (visible in the Hydration section).
     if (draft.hydrationTarget || draft.waterSources || draft.electrolytes) {

@@ -6319,13 +6319,30 @@ function mountActiveTripFull(slotEl, props) {
         }
       } catch (_) {}
       if (!freshState || !freshState.days) return;
+      var now = new Date();
+      var nowTs = now.getTime();
       var dayKey = freshState.activeDay || 'D0';
+      // Place the moment on the calendar day it happened (trip start = D0),
+      // so a quick log added after midnight lands on D1, not the active day.
+      try {
+        var _qlDraft = _getDraft();
+        var _startMs = Date.parse(_qlDraft && _qlDraft.startDate || '');
+        if (isFinite(_startMs)) {
+          var _start = new Date(_startMs);
+          var _base = new Date(_start.getFullYear(), _start.getMonth(), _start.getDate()).getTime();
+          var _dayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+          var _idx = Math.floor((_dayMs - _base) / 86400000);
+          if (isFinite(_idx) && _idx >= 0) {
+            if (_idx > 13) _idx = 13;
+            dayKey = 'D' + _idx;
+          }
+        }
+      } catch (_) { /* keep active day fallback */ }
       if (!freshState.days[dayKey]) freshState.days[dayKey] = {};
       var dd = freshState.days[dayKey];
       if (!Array.isArray(dd.moments)) dd.moments = [];
-      var now = new Date();
       var timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-      var newMoment = { id: 'ql-' + Date.now(), ts: Date.now(), time: timeStr, icon: '📍', text: text };
+      var newMoment = { id: 'ql-' + nowTs, ts: nowTs, time: timeStr, icon: '📍', text: text };
       dd.moments.push(newMoment);
       // Persist
       try {
@@ -6339,6 +6356,9 @@ function mountActiveTripFull(slotEl, props) {
       // Dispatch event so the companion updates
       try { window.dispatchEvent(new CustomEvent('journal:saved', { detail: { day: dayKey, data: dd } })); } catch (_) {}
       qlInput.value = '';
+      // In-place update only when the saved moment belongs to the day this
+      // quick-log is showing; a moment logged after midnight lands on D1.
+      if (dayKey !== _jDayKey) return;
       // In-place update: add the new moment to the list without full re-mount
       try {
         var momentsEl = slotEl.querySelector('#atf-ql-moments');
