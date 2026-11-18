@@ -308,11 +308,6 @@ globalThis.tdFlashCrewKeepOneNote = function tdFlashCrewKeepOneNote(canvasEl) {
 };
 
 globalThis.tdRefreshDetailPillLabels = function tdRefreshDetailPillLabels(canvasEl) {
-  // A distance/ascent/activity edit changes what the chosen window must
-  // hold, so the WHEN pace note is re-read with this label pass (user
-  // request 2026-11-18). It reads the feasibility seam — it never
-  // derives a pace of its own.
-  try { tdRefreshWhenPaceNote(canvasEl); } catch (_) { /* best-effort */ }
   // The pill lives in the CANVAS forms while the summary row lives in the
   // inspector, and the two are refreshed by one pass (tdRefreshTripSummary) —
   // which is handed the inspector root on one of its call paths. Resolve the
@@ -326,6 +321,12 @@ globalThis.tdRefreshDetailPillLabels = function tdRefreshDetailPillLabels(canvas
     }
   }
   if (!root || typeof root.querySelector !== 'function') return;
+  // A distance/ascent/activity edit changes what the chosen window must hold,
+  // so the WHEN pace note is re-read with this label pass — using the RESOLVED
+  // root, because this pass is also called with the inspector, which hosts no
+  // note (user request 2026-11-18). It reads the feasibility seam; it never
+  // derives a pace of its own.
+  try { tdRefreshWhenPaceNote(root); } catch (_) { /* best-effort */ }
   var state = tdGetState();
   // ONE distance reading for this pill AND the Trip Summary row
   // (tdTripDistanceLabel, form.mjs): the trip's own distance first, then the
