@@ -1136,3 +1136,24 @@ globalThis.tdHydrateCustomPack = function tdHydrateCustomPack(canvasEl, state) {
     }
   }
 };;
+
+// The roadmap's steps, read from the chain's own pills in travel order: a
+// filled pill contributes its label, an empty one contributes nothing. Pure on
+// purpose — the strip is drawn from it, and its shape is assertable without a
+// browser (see preset-theme.tests.js).
+globalThis.tdRoadmapSteps = function tdRoadmapSteps(pills) {
+  var out = [];
+  for (var i = 0; i < (pills || []).length; i++) {
+    var pill = pills[i];
+    if (!pill) continue;
+    var filled = true;
+    if (pill.classList && typeof pill.classList.contains === 'function') {
+      filled = pill.classList.contains('filled');
+    }
+    var textEl = (typeof pill.querySelector === 'function') ? pill.querySelector('.td-pill-text') : null;
+    var label = (textEl && textEl.textContent) ? String(textEl.textContent).trim() : '';
+    if (!filled || !label) continue;
+    out.push({ label: label, target: pill });
+  }
+  return out;
+};

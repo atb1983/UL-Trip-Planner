@@ -102,5 +102,24 @@ check('the generic test is exact, not a substring match', () => {
   assert.strictEqual(sb.tdPlaceThemeIsGeneric('Rural awareness'), false);
 });
 
+check('the roadmap lists only filled pills, in chain order', () => {
+  const sb = buildSandbox({});
+  const pill = (label, filled) => ({
+    classList: { contains: (c) => (c === 'filled' ? filled : false) },
+    querySelector: () => ({ textContent: label })
+  });
+  const steps = sb.tdRoadmapSteps([
+    pill('Ciudad Real', true),
+    pill('', true),
+    pill('Toledo', false),
+    pill('Miguelturra', true)
+  ]);
+  // JSON, not deepStrictEqual: the steps are built inside the vm realm, and a
+  // cross-realm array never compares reference-equal to a literal in this one.
+  assert.strictEqual(JSON.stringify(steps.map((s) => s.label)),
+    JSON.stringify(['Ciudad Real', 'Miguelturra']));
+  assert.strictEqual(steps.length, 2, 'an unfilled or empty pill is not a stop');
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed === 0 ? 0 : 1);

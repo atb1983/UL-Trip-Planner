@@ -235,6 +235,15 @@ globalThis.WHERE_TEMPLATE = `
         </span>
       </div>
 
+      <!-- A LITTLE ROADMAP (user request 2026-11-18): the pills name the
+           places, but nothing shows them as one road. This strip draws the trip
+           as linked stops in travel order, and each stop is a button that jumps
+           to its pill — so the two views point at each other. Built by
+           tdRenderRouteRoadmap (location.mjs) FROM THE PILLS, so it can never
+           list a place the chain does not hold; hidden until the trip has two
+           of them. -->
+      <div class="td-route-roadmap" id="td-route-roadmap" role="group"
+        aria-label="Route map" data-i18n-aria-label="designer.where.roadmap.label" hidden></div>
       <!-- Route actions MOVED INTO #td-route-bar (user request: "integrate it
            with #td-route-bar") — they are the bar's second half now, so this
            chain holds only the input that feeds them: pills and stops (the
