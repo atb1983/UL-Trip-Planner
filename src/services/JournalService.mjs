@@ -47,6 +47,8 @@ function _normalizeIntake(list) {
     if (isFinite(ml) && ml > 0) entry.amountMl = Math.min(5000, Math.round(ml));
     var label = String(raw.label == null ? '' : raw.label).replace(/\s+/g, ' ').trim();
     if (label) entry.label = label.slice(0, 120);
+    var source = String(raw.source == null ? '' : raw.source).replace(/\s+/g, ' ').trim();
+    if (source) entry.source = source.slice(0, 40);
     out.push(entry);
   }
   return out;
@@ -1133,6 +1135,27 @@ function _mergeIntakeFromStored(state, stored) {
   }
 }
 
+/** Resolve the journal day key for "now" (trip start = D0), falling back to
+ * the state's active day when the trip start is unavailable. */
+function _inferIntakeDayKey(state) {
+  try {
+    var draft = _readTripDraftForJournal();
+    var startMs = Date.parse(draft && draft.startDate || '');
+    if (isFinite(startMs)) {
+      var now = new Date();
+      var startD = new Date(startMs);
+      var base = new Date(startD.getFullYear(), startD.getMonth(), startD.getDate()).getTime();
+      var dayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      var idx = Math.floor((dayMs - base) / 86400000);
+      if (isFinite(idx) && idx >= 0) {
+        if (idx > 13) idx = 13;
+        return 'D' + idx;
+      }
+    }
+  } catch (_) { /* fall back to active day */ }
+  return String((state && state.activeDay) || 'D0');
+}
+
 /**
  * Append one water/food check-in to a day's log and save it.
  *
@@ -1142,7 +1165,7 @@ function _mergeIntakeFromStored(state, stored) {
  * tile reflects the check-ins — but the dialer always reads the EVENTS, never
  * the editable slider, so a hand-edited figure can never fabricate a reminder.
  *
- * @param {{kind?: 'water'|'food', amountMl?: number, label?: string, time?: string, dayKey?: string}} entry
+ * @param {{kind?: 'water'|'food', amountMl?: number, label?: string, time?: string, dayKey?: string, source?: string}} entry
  * @returns {?object} the stored entry
  */
 function appendIntake(entry) {
@@ -1154,30 +1177,12 @@ function appendIntake(entry) {
   if (kind === 'water' && isFinite(ml) && ml > 0) saved.amountMl = Math.min(5000, Math.round(ml));
   var label = String(raw.label == null ? '' : raw.label).replace(/\s+/g, ' ').trim();
   if (label) saved.label = label.slice(0, 120);
+  var source = String(raw.source == null ? '' : raw.source).replace(/\s+/g, ' ').trim();
+  if (source) saved.source = source.slice(0, 40);
 
   var state = readJournalState();
   if (!state || !state.days) return null;
-  var dayKey = String(raw.dayKey || '');
-  if (!dayKey) {
-    // Place the log on the calendar day it happened (trip start = D0), so a
-    // check-in after midnight lands on D1, not a stale active day.
-    try {
-      var draft = _readTripDraftForJournal();
-      var startMs = Date.parse(draft && draft.startDate || '');
-      if (isFinite(startMs)) {
-        var now = new Date();
-        var startD = new Date(startMs);
-        var base = new Date(startD.getFullYear(), startD.getMonth(), startD.getDate()).getTime();
-        var dayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-        var idx = Math.floor((dayMs - base) / 86400000);
-        if (isFinite(idx) && idx >= 0) {
-          if (idx > 13) idx = 13;
-          dayKey = 'D' + idx;
-        }
-      }
-    } catch (_) { /* fall back to active day */ }
-  }
-  if (!dayKey) dayKey = String(state.activeDay || 'D0');
+  var dayKey = String(raw.dayKey || '') || _inferIntakeDayKey(state);
   var day = state.days[dayKey];
   if (!day) {
     state.days[dayKey] = createEmptyDay(dayKey);
@@ -1192,6 +1197,54 @@ function appendIntake(entry) {
   }
   saveJournalState(state);
   return saved;
+}
+
+/**
+ * Remove intake entries from a day's log and save it.
+ * When dayKey is omitted, resolves to the current trip day (same as append).
+ * Criteria (all optional): kind ('water'|'food'), source (string), id.
+ * Matching entries are removed; removed water amounts are subtracted from
+ * waterConsumed. Returns the number of entries removed.
+ */
+function removeIntake(criteria) {
+  var raw = criteria && typeof criteria === 'object' ? criteria : {};
+  var state = readJournalState();
+  if (!state || !state.days) return 0;
+  var dayKey = String(raw.dayKey || '') || _inferIntakeDayKey(state);
+  var day = state.days[dayKey];
+  if (!day || !Array.isArray(day.intake) || !day.intake.length) return 0;
+  var wantKind = (raw.kind === 'water' || raw.kind === 'food') ? raw.kind : '';
+  var wantSource = String(raw.source == null ? '' : raw.source).trim();
+  var wantId = String(raw.id == null ? '' : raw.id).trim();
+  var kept = [];
+  var removedWaterMl = 0;
+  var removed = 0;
+  for (var i = 0; i < day.intake.length; i++) {
+    var it = day.intake[i];
+    if (!it || typeof it !== 'object') { kept.push(it); continue; }
+    var match = true;
+    if (wantKind && String(it.kind || '') !== wantKind) match = false;
+    if (wantSource && String(it.source || '') !== wantSource) match = false;
+    if (wantId && String(it.id || '') !== wantId) match = false;
+    if (match) {
+      removed++;
+      if (String(it.kind || '') === 'water') {
+        var ml = Number(it.amountMl);
+        if (isFinite(ml) && ml > 0) removedWaterMl += ml;
+      }
+    } else {
+      kept.push(it);
+    }
+  }
+  if (!removed) return 0;
+  day.intake = kept;
+  if (removedWaterMl > 0) {
+    var litres = Number(String(day.waterConsumed == null ? '' : day.waterConsumed).replace(/[^0-9.]/g, ''));
+    var total = Math.max(0, (isFinite(litres) ? litres : 0) - removedWaterMl / 1000);
+    day.waterConsumed = String(Math.round(total * 10) / 10);
+  }
+  saveJournalState(state);
+  return removed;
 }
 
 /**
@@ -1662,6 +1715,9 @@ if (typeof window !== 'undefined') {
     hydrateJournalFromTrip: hydrateJournalFromTrip,
     readJournalState: readJournalState,
     saveJournalState: saveJournalState,
+    appendIntake: appendIntake,
+    readIntake: readIntake,
+    removeIntake: removeIntake,
     calculateGearDelta: calculateGearDelta,
     countSectionsNeedingAttention: countSectionsNeedingAttention,
     // Canonical completeness model (audit 2026-09 J3) — every surface that
@@ -1698,6 +1754,7 @@ export {
   saveJournalState,
   appendIntake,
   readIntake,
+  removeIntake,
   calculateGearDelta,
   countSectionsNeedingAttention,
   JOURNAL_SECTIONS,
