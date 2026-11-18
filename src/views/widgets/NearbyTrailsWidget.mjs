@@ -454,8 +454,11 @@ function _addIntake(amountL, amountG, props) {
   // own litres again.
   var entry = _scopedTodayEntry(map, props) || { waterL: 0, foodG: 0, trip: scope };
   entry.trip = scope;
-  entry.waterL = Math.round(((entry.waterL || 0) + (amountL || 0)) * 100) / 100;
-  entry.foodG = Math.round((entry.foodG || 0) + (amountG || 0));
+  // Clamped at zero: a plan row takes its litres back when it is unticked, and
+  // the day's log may have been cleared in between — the total never goes below
+  // nothing drunk.
+  entry.waterL = Math.max(0, Math.round(((entry.waterL || 0) + (amountL || 0)) * 100) / 100);
+  entry.foodG = Math.max(0, Math.round((entry.foodG || 0) + (amountG || 0)));
   map[key] = entry;
   _writeIntakeLog(map);
 }
@@ -740,7 +743,7 @@ function _planLogItems(props) {
       for (var i = 0; i < rows.length; i++) {
         var r = rows[i] || {};
         if (r._hydKey !== 'water' || !r.name) continue;
-        out.push({ name: String(r.name), meta: '' });
+        out.push({ name: String(r.name), meta: '', isWater: true });
       }
     }
   } catch (_) { /* no engine → no water rows */ }
@@ -767,6 +770,17 @@ function _planLogItems(props) {
     }
   } catch (_) { /* no picks → the water rows alone */ }
   return out;
+}
+
+/** Is this plan row already logged for today, in the planner's day map? */
+/** The litres a plan row's own name states ("Water Carry 0.4L" -> 0.4,
+ *  "500ml" -> 0.5). 0 when it states none — nothing is invented. */
+function _planLitres(name) {
+  var m = /(\d+(?:[.,]\d+)?)\s*(ml|l)\b/i.exec(String(name || ''));
+  if (!m) return 0;
+  var n = Number(String(m[1]).replace(',', '.'));
+  if (!(isFinite(n) && n > 0)) return 0;
+  return /^ml$/i.test(m[2]) ? n / 1000 : n;
 }
 
 /** Is this plan row already logged for today, in the planner's day map? */
@@ -818,7 +832,7 @@ function _renderPlanLog(props) {
     var done = _planConsumed(it.name);
     var aria = _t('widget.nearbyTrails.planLogAria', 'Log {name} as consumed today').replace('{name}', it.name);
     lis += '<li class="wr-plan-item' + (done ? ' is-done' : '') + '">'
-      + '<button type="button" class="wr-plan-btn" data-wr-plan-log="' + _esc(it.name) + '" aria-pressed="' + (done ? 'true' : 'false') + '" aria-label="' + _esc(aria) + '">'
+      + '<button type="button" class="wr-plan-btn" data-wr-plan-log="' + _esc(it.name) + '"' + (it.isWater ? ' data-wr-plan-water="1"' : '') + ' aria-pressed="' + (done ? 'true' : 'false') + '" aria-label="' + _esc(aria) + '">'
       + '<span class="wr-plan-check" aria-hidden="true">' + (done ? '✓' : '·') + '</span>'
       + '<span class="wr-plan-name">' + _esc(it.name) + '</span>'
       + (it.meta ? '<span class="wr-plan-meta">' + _esc(it.meta) + '</span>' : '')
@@ -940,11 +954,38 @@ function _wireBodyControls(slotEl, props, cat) {
     });
   });
   // Plan rows: one button per item, each writing THAT item's consumed flag.
+  // A WATER row also states its litres in today's log (user request 2026-11:
+  // "make pressing the widget's water plan row also add its litres to today's
+  // logged intake"), and takes them back when it is unticked — the tick and the
+  // total are one gesture, so they can never disagree.
   slotEl.querySelectorAll('[data-wr-plan-log]').forEach(function (btn) {
+    // A repaint binds these again; the real DOM hands back NEW nodes each time,
+    // but a host that reuses them would stack a second toggle on one press.
+    if (btn.__wrPlanBound) return;
+    btn.__wrPlanBound = true;
     btn.addEventListener('click', function () {
       var name = btn.getAttribute('data-wr-plan-log');
       if (!name) return;
+      var wasOn = _planConsumed(name);
       _togglePlanConsumed(name);
+      var nowOn = _planConsumed(name);
+      var litres = btn.getAttribute('data-wr-plan-water') === '1' ? _planLitres(name) : 0;
+      if (litres > 0 && nowOn !== wasOn) {
+        _addIntake(nowOn ? litres : -litres, 0, props);
+        // Mirror it to the ONE intake event log (the timeline reads it, and the
+        // planner derives its coverage from it) — scoped to the amount this row
+        // states, so the user's other drinks are never swept up.
+        try {
+          if (typeof window !== 'undefined' && window.JournalService) {
+            var ml = Math.round(litres * 1000);
+            if (nowOn && typeof window.JournalService.appendIntake === 'function') {
+              window.JournalService.appendIntake({ kind: 'water', amountMl: ml, source: 'nearbyTrails' });
+            } else if (!nowOn && typeof window.JournalService.removeIntake === 'function') {
+              window.JournalService.removeIntake({ kind: 'water', amountMl: ml, source: 'nearbyTrails', limit: 1 });
+            }
+          }
+        } catch (_) { /* the cumulative log still moved */ }
+      }
       _reRender(slotEl, props, cat);
       try {
         if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {

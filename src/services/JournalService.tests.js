@@ -602,6 +602,21 @@ test('JournalService — intake log: append, read, and the merge that keeps it',
       assert.strictEqual(readIntake().length, 3);
     });
 
+    await t.test('removal can be scoped to one amount, leaving other drinks', function () {
+      var before = readIntake().length;
+      appendIntake({ kind: 'water', amountMl: 250, source: 'nearbyTrails' });
+      appendIntake({ kind: 'water', amountMl: 250, source: 'nearbyTrails' });
+      appendIntake({ kind: 'water', amountMl: 500, source: 'nearbyTrails' });
+      var removed = mod.removeIntake({ kind: 'water', amountMl: 250, source: 'nearbyTrails', limit: 1 });
+      assert.strictEqual(removed, 1, 'one matching statement is removed');
+      var left = readIntake();
+      assert.strictEqual(left.length, before + 2, 'the other drinks stay (got ' + left.length + ')');
+      assert.ok(left.some(function (e) { return e.amountMl === 500; }),
+        'including the one of a different amount');
+      assert.strictEqual(mod.removeIntake({ source: 'nearbyTrails' }), 2,
+        'and the same criterion without a limit still sweeps the rest');
+    });
+
     await t.test('a save from a STALE editor does not drop the check-ins it never saw', function () {
       // The editor holds the whole state in memory and writes it whole. Take a
       // copy, log a drink behind its back, then let it save its old copy.
