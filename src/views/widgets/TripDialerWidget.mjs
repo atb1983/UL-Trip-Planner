@@ -6235,6 +6235,12 @@ function mountTripDialerWidget(slotEl, props) {
         window.globalShowPanel('hydration-and-nutrition');
       }
     } catch (_) { /* best-effort, like every other card action */ }
+    // The ✕ is not the only way out of a suggestion: pressing the card's own
+    // action settles it too (user report 2026-11: the Shopping List card stayed
+    // in the carousel after its button opened the panel). The engine reads the
+    // dismissal on its next paint, so this repaint is what makes it visible —
+    // the same remount the neighbouring actions already do after theirs.
+    mountTripDialerWidget(slotEl, props);
   });
 
   // The kit is Travel Helper's modal (its only surface): call that panel's

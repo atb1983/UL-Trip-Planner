@@ -416,6 +416,18 @@ function weatherDataWithWindyCamp() {
 async function runTests() {
   const tester = new SimpleTester();
 
+  await tester.group('the Shopping List action settles its own suggestion', (t) => {
+    // User report 2026-11: pressing "Shopping list" opened the panel but left
+    // the card in the carousel — the action dismissed the rule and never
+    // repainted, so the engine only dropped it on some later render.
+    const block = /wireById\('tp-act-shopping', function \(\) \{[\s\S]*?\n  \}\);/.exec(mjsSrc);
+    t.assert(!!block, 'the shopping action is wired');
+    t.assert(/dismissSuggestionId\('meal_shopping'\)/.test(block[0]),
+      'it dismisses its own rule');
+    t.assert(/mountTripDialerWidget\(slotEl, props\)/.test(block[0]),
+      'and repaints, so the card leaves the carousel on this press');
+  });
+
   await tester.group('TripDialerWidget.mjs: static source check (window-attached)', (t) => {
     // D13 replaced "no imports" with "imports ONLY the one owner". The widget is
     // window-attached (its contract), but index-shell.html loads it as an ES
