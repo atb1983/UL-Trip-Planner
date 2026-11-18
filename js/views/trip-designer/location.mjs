@@ -737,10 +737,21 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
   var _showPlanned = function () {
     if (_chainPoints < 2 || !_plannedKm) return false;
     var _roundPlanned = !!(state && state.roundTrip);
+    // The strip prints the trip's distance as the ONE resolver reads it: a
+    // planned figure is one-way, and the shape adds the way back. Printing
+    // `state.distance` raw left a round trip labelled "round trip" at the
+    // one-way 26 km (user report 2026-11-18).
+    var _plannedTotal = _plannedKm;
+    try {
+      if (typeof tdTripDistanceLabel === 'function' && typeof tdTripDistanceLabel.km === 'function') {
+        var _shapeKm = Number(tdTripDistanceLabel.km(state));
+        if (isFinite(_shapeKm) && _shapeKm > 0) _plannedTotal = _shapeKm;
+      }
+    } catch (_) { _plannedTotal = _plannedKm; }
     var _plannedText = tdResolveBadgeText(
       _roundPlanned ? 'designer.where.distPlannedRoundTrip' : 'designer.where.distPlanned',
       _roundPlanned ? '≈ {km} km planned round trip' : '≈ {km} km planned')
-      .replace('{km}', _tdDistFmt(_plannedKm));
+      .replace('{km}', _tdDistFmt(_plannedTotal));
     totalEl.textContent = _plannedText;
     if (legsEl) legsEl.textContent = '';
     strip.hidden = false;

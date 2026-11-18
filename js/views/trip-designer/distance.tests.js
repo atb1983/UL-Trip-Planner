@@ -148,5 +148,23 @@ check('an empty chain leaves the field empty, not "0"', () => {
   assert.strictEqual(r.pill.textContent, 'No distance set');
 });
 
+check('a planned distance is one-way, so Round trip states twice it', function () {
+  // No coordinates to measure yet (a picked idea names a place before it can be
+  // placed), so the planned figure is what the strip and the row state.
+  const st = {
+    origin: 'Ciudad Real, ES', destination: 'Ermita de la Estrella',
+    distance: 26, __points: []
+  };
+  const one = makeSandbox(st);
+  assert.strictEqual(one.tdTripDistanceLabel.km(one.tdGetState()), 26,
+    'one way: the planned 26 km');
+  assert.strictEqual(one.tdTripDistanceLabel(one.tdGetState()), '26.0 km');
+
+  const round = makeSandbox(Object.assign({}, st, { roundTrip: true }));
+  assert.strictEqual(round.tdTripDistanceLabel.km(round.tdGetState()), 52,
+    'round trip: 26 km each way is 52 km');
+  assert.strictEqual(round.tdTripDistanceLabel(round.tdGetState()), '52.0 km');
+});
+
 console.log((failed ? '\n' : '\n') + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

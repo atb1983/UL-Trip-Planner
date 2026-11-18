@@ -176,7 +176,16 @@ function _tdTripDistanceKm(state) {
       if (totalKm > 0) return totalKm;
     }
   }
-  return own > 0 ? own : 0;
+  // A PLANNED distance nobody measured is the ONE-WAY length the preset / idea
+  // wrote, so the shape decides whether the way back is included — the same way
+  // the measured chain above adds its closing leg. Without this, picking Round
+  // trip relabelled the strip ("≈ 26 km planned round trip") while leaving the
+  // number at 26, so the row and the shape contradicted each other (user report
+  // 2026-11-18: "26km 1 way. and round trip says the same 26km"). A manual or
+  // route-owned figure already IS the trip's distance and is returned above
+  // untouched.
+  if (!(own > 0)) return 0;
+  return (state && state.roundTrip) ? own * 2 : own;
 }
 
 globalThis.tdTripDistanceLabel = function tdTripDistanceLabel(state) {
