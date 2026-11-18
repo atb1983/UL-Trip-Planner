@@ -10057,6 +10057,13 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
+
+  /* The leg states the distance TO the node it reaches, so it wears that
+     node's role colour (user request 2026-11-18): amber under a waypoint, green
+     under the end. The start has no leg above it, so the neutral base rule
+     above is what a leg would fall back to. */
+  .td-roadmap-node.is-stop .td-roadmap-leg { color: var(--warning, #f59e0b); }
+  .td-roadmap-node.is-end .td-roadmap-leg { color: var(--success, #22c55e); }
   .td-roadmap-name {
     max-width: 100%;
     overflow: hidden;
