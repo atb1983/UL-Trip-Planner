@@ -1014,6 +1014,35 @@ async function runTests() {
       "but the weight the CALLER declared on the row still applies");
   });
 
+  // A PLAN ROW'S FILING IS RE-STATED, NOT FROZEN AT CREATION (user report
+  // 2026-11: a confirmed pack drew the picked meal under Essentials ·
+  // Accessory · Detail; "it should be under cook and hydration's from your meal
+  // plan's section"). The meal writer stated no category, so the first guess
+  // stuck for ever — an existing entry never took a new one.
+  await tester.group('a plan row re-states its filing when the plan names one', (t) => {
+    const sb = buildCore({
+      storage: {
+        td_gear_checklist: JSON.stringify({ 'Cheese, crackers & olives': true }),
+      },
+      lastApiResult: { totalList: [
+        { name: 'Cheese, crackers & olives', category: 'Essentials', weight: 60, packed: true },
+      ] },
+    });
+    sb.api.gearPackChecklistMutation('add', {
+      name: 'Cheese, crackers & olives', category: 'Cook & Hydration', sub: 'Food',
+      weight: 60, src: 'plan', ghost: true,
+    });
+    const row = sb.api._getGearItems().find(function (r) {
+      return String(r && (r.name || r.item)) === 'Cheese, crackers & olives';
+    });
+    t.assert(row && row.category === 'Cook & Hydration',
+      'the row is re-filed under Cook & Hydration (got '
+        + JSON.stringify(row && row.category) + ')');
+    const ghost = JSON.parse(sb.storage.td_gear_packed_missing || '{}')['Cheese, crackers & olives'] || {};
+    t.assert(ghost.cat === 'Cook & Hydration' && ghost.sub === 'Food',
+      'and its placeholder states the same pair (got ' + JSON.stringify(ghost) + ')');
+  });
+
   await tester.group('a mode switch unpacks the pack but keeps the meal plan rows', (t) => {
     // User report 2026-11: "I have the cheese meal … but if I switch to
     // ultralight mode, that meal disappears." The switch unpacks the pack (its

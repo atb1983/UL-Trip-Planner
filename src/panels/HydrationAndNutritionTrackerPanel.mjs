@@ -8584,6 +8584,19 @@ function _packOpenHtml() {
   // ever touching a row of theirs (we only know about the names we wrote).
   var _syncedPackNames = [];
 
+  // THE PLAN'S FOOD IS FILED UNDER COOK & HYDRATION > FOOD.
+  //
+  // A meal states no category of its own, so `addMealRow` used to hand the pack
+  // a row with nothing to file it by and the pack fell back to its unclassified
+  // bucket — a confirmed pack drew "Cheese, crackers & olives" under
+  // Essentials · Accessory · Detail beside the water/tabs rows that HAD stated
+  // their filing (user report 2026-11: "it should be under cook and hydration's
+  // from your meal plan's section"). The taxonomy declares Food under Cook &
+  // Hydration (GearTaxonomy's own test), and a hand-added ration files there, so
+  // the planner states the same pair instead of leaving the pack to guess.
+  var _PLAN_MEAL_CATEGORY = 'Cook & Hydration';
+  var _PLAN_MEAL_SUB = 'Food';
+
   /**
    * Take back the rows this planner wrote for picks that are gone (user report:
    * "if user removes a meal it is still showing in the gear pack. we need to
@@ -8715,11 +8728,13 @@ function _packOpenHtml() {
       seen[name] = true;
       if (_packHasMeal(name)) continue;
       try {
+        // A derived row states its own filing; a picked MEAL has none, so it
+        // takes the plan's pair rather than the pack's unclassified fallback.
         if (bridge.addMealRow({
           name: name,
           grams: Number(row.weight != null ? row.weight : row.wt) || 0,
-          category: row.category,
-          sub: row.sub,
+          category: row.category || _PLAN_MEAL_CATEGORY,
+          sub: row.sub || _PLAN_MEAL_SUB,
           packed: alsoPack,
         })) added++;
       } catch (_) { /* the pack owns the write */ }
@@ -8893,6 +8908,9 @@ function _packOpenHtml() {
         // both lists match on.
         servings: n,
         icon: String((meal && meal.icon) || '').trim() || undefined,
+        // The pair the pack files it by (see _PLAN_MEAL_CATEGORY).
+        category: _PLAN_MEAL_CATEGORY,
+        sub: _PLAN_MEAL_SUB,
         packed: alsoPack
       });
     } catch (_) { return false; }
@@ -8928,6 +8946,10 @@ function _packOpenHtml() {
         // The same count the weight was computed from, so a servings change moves
         // the row's weight AND its × n together.
         servings: Math.round(servings),
+        // The filing too: a servings change must not move the row back to the
+        // pack's unclassified bucket (see _PLAN_MEAL_CATEGORY).
+        category: _PLAN_MEAL_CATEGORY,
+        sub: _PLAN_MEAL_SUB,
         // Presence only: a row this sync creates arrives UNPACKED — ticking it
         // is the checklist's gesture, not the plan's.
         packed: false
