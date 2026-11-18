@@ -900,7 +900,7 @@ function _injectActiveTripStyles() {
     '.atf-ql-moment { display:flex; align-items:center; gap:8px; font-size:11px; color:var(--text-primary, #f8fafc); background:rgba(255,255,255,0.04); border-radius:6px; padding:6px 8px; }' +
     '.atf-ql-moment-ico { flex-shrink:0; }' +
     '.atf-ql-moment-text { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }' +
-    '.atf-ql-moment-time { flex-shrink:0; font-size:9px; color:var(--text-tertiary, #64748b); font-family:monospace; }' +
+    '.atf-ql-moment-time { flex-shrink:0; font-size:9px; color:var(--text-tertiary, #64748b); font-family:monospace; white-space:nowrap; }' +
     '.atf-ql-addrow { display:flex; align-items:center; gap:6px; margin-top:8px; }' +
     '.atf-ql-input { flex:1; min-width:0; padding:7px 10px; border-radius:8px; box-sizing:border-box; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); color:var(--text-primary, #f8fafc); font-size:11px; font-family:inherit; }' +
     '.atf-ql-input::placeholder { color:var(--text-tertiary, #64748b); }' +
@@ -1703,6 +1703,33 @@ function _atfDayLabel(ms) {
     }
     return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ' + d.getDate();
   } catch (_) { return ''; }
+}
+
+// Display label for a quick-log moment: includes the calendar day when a
+// timestamp is available (id "ql-<ms>", ts/createdAt) so moments from
+// different days are distinguishable; falls back to the stored time.
+function _atfMomentWhen(qm) {
+  try {
+    if (!qm || typeof qm !== 'object') return '';
+    var ms = null;
+    if (typeof qm.ts === 'number' && isFinite(qm.ts)) ms = qm.ts;
+    else if (typeof qm.createdAt === 'number' && isFinite(qm.createdAt)) ms = qm.createdAt;
+    else if (typeof qm.id === 'string') {
+      var m = qm.id.match(/^ql-(\d{10,})$/);
+      if (m) ms = Number(m[1]);
+    }
+    var time = (qm.time != null) ? String(qm.time) : '';
+    if (ms != null && isFinite(ms)) {
+      var d = new Date(ms);
+      if (!isNaN(d.getTime())) {
+        var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        var dayStr = months[d.getMonth()] + ' ' + d.getDate();
+        var clock = time || _atfClockOf(ms);
+        return clock ? (dayStr + ' ' + clock) : dayStr;
+      }
+    }
+    return time;
+  } catch (_) { return (qm && qm.time) ? String(qm.time) : ''; }
 }
 
 // The forecast day that covers the trip's start (calendar-day match against
@@ -5122,7 +5149,7 @@ function mountActiveTripFull(slotEl, props) {
                         h += '<div class="atf-ql-moment">' +
                           '<span class="atf-ql-moment-ico">' + _esc(qm.icon || '📍') + '</span>' +
                           '<span class="atf-ql-moment-text">' + _esc(qm.text || '') + '</span>' +
-                          '<span class="atf-ql-moment-time">' + _esc(qm.time || '') + '</span>' +
+                          '<span class="atf-ql-moment-time">' + _esc(_atfMomentWhen(qm)) + '</span>' +
                         '</div>';
                       }
                       return h;
@@ -6298,7 +6325,8 @@ function mountActiveTripFull(slotEl, props) {
       if (!Array.isArray(dd.moments)) dd.moments = [];
       var now = new Date();
       var timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-      dd.moments.push({ id: 'ql-' + Date.now(), time: timeStr, icon: '📍', text: text });
+      var newMoment = { id: 'ql-' + Date.now(), ts: Date.now(), time: timeStr, icon: '📍', text: text };
+      dd.moments.push(newMoment);
       // Persist
       try {
         if (window.JournalService && typeof window.JournalService.saveJournalState === 'function') {
@@ -6321,7 +6349,10 @@ function mountActiveTripFull(slotEl, props) {
           // Add the new moment row
           var momentDiv = document.createElement('div');
           momentDiv.className = 'atf-ql-moment';
-          momentDiv.textContent = timeStr + ' ' + text;
+          momentDiv.innerHTML =
+            '<span class="atf-ql-moment-ico">' + _esc(newMoment.icon || '📍') + '</span>' +
+            '<span class="atf-ql-moment-text">' + _esc(newMoment.text || '') + '</span>' +
+            '<span class="atf-ql-moment-time">' + _esc(_atfMomentWhen(newMoment)) + '</span>';
           momentsEl.appendChild(momentDiv);
           // Update MOMENTS' OWN label count. Resolved from the moments list's
           // own group, never as "the card's first .atf-ql-glabel": the card now
