@@ -593,6 +593,45 @@ tester.group('Group 4-E — overnight durationSource beats the sub-day length la
     '\u{1F319}', 'and its icon still wears the moon');
 });
 
+// ─── Group 4-E2: resolveHeroTripName — the ONE naming rule for both heroes ───
+
+tester.group('Group 4-E2 — resolveHeroTripName names a trip the same way on both heroes', function () {
+  // User request 2026-11-18: the Active Trip hero must name the trip exactly
+  // like the Dashboard hero. ONE resolver, so a destination suffix or a
+  // coordinate format cannot exist on one surface only.
+  tester.assertEq(TSC.resolveHeroTripName({ tripName: 'Summer Sierra Trek', destination: 'Lone Pine' }),
+    'Summer Sierra Trek', 'the stored name wins, with no destination suffix added');
+  tester.assertEq(TSC.resolveHeroTripName({ origin: 'Yosemite', destination: 'Lone Pine' }),
+    'Yosemite', 'no name → the origin names the trip');
+  tester.assertEq(TSC.resolveHeroTripName({ destination: 'Lone Pine', activity: 'hike' }),
+    'Lone Pine', 'no name or origin → the destination');
+  tester.assertEq(TSC.resolveHeroTripName({ activity: 'hike' }), 'hike', 'then the activity');
+  tester.assertEq(TSC.resolveHeroTripName({}), 'Your trip', 'and a generic last resort (EN)');
+  tester.assertEq(TSC.resolveHeroTripName({ tripName: 'Sierra (no-server-geocoder)' }),
+    'Sierra', 'the geocoder marker is storage noise, never part of the name');
+
+  // Bare coordinates are rounded by the shared parser the rest of the app uses.
+  const prevRU = sandbox.window.RouteUiHelpers;
+  sandbox.window.RouteUiHelpers = {
+    coordinatePair: function () { return { lat: 40.4168, lon: -3.7038 }; },
+  };
+  tester.assertEq(TSC.resolveHeroTripName({ origin: '40.4168,-3.7038' }),
+    '40.42, -3.70', 'bare coordinates render through the shared coordinate parser');
+  if (prevRU === undefined) delete sandbox.window.RouteUiHelpers;
+  else sandbox.window.RouteUiHelpers = prevRU;
+
+  // A value with no letters is not a name: the home label answers — the
+  // dashboard has always done this, and now the rule is shared.
+  const prevStore = sandbox.window.globalLocationStore;
+  sandbox.window.globalLocationStore = { homeLabel: function () { return 'Basecamp'; } };
+  tester.assertEq(TSC.resolveHeroTripName({ origin: '40.4168,-3.7038' }), 'Basecamp',
+    'a letterless name falls back to the home label');
+  tester.assertEq(TSC.resolveHeroTripName({ tripName: 'Sierra Loop' }), 'Sierra Loop',
+    'a real name is never replaced by the home label');
+  if (prevStore === undefined) delete sandbox.window.globalLocationStore;
+  else sandbox.window.globalLocationStore = prevStore;
+});
+
 // ─── Group 4-F: resolveDurationSource — the ONE shape reader ────────────────
 tester.group('Group 4-F — resolveDurationSource accepts every spelling a draft may carry', function () {
   const spellings = ['durationSource', 'tripType', 'duration', 'isOvernight', 'stayOvernight', 'overnight'];
