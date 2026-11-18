@@ -8574,6 +8574,10 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
               + breakMins * 60000;
           }
         }
+        // A night cannot be spent before the trip exists: a camp the advisor
+        // dates ahead of the start is not this log's camp — the same rule the
+        // weather timeline's own camp row follows.
+        if (campAt && startMs > 0 && campAt < startMs) campAt = 0;
         if (campAt) add(campAt, 'pitchCamp', { name: night.name });
         if (breakAt && (!campAt || breakAt > campAt)) add(breakAt, 'pitchBreak', { name: night.name });
       }

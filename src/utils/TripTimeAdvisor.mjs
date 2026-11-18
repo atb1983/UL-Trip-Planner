@@ -109,14 +109,24 @@ var TripTimeAdvisor = (function () {
 
   // ── End TimeFormat ──────────────────────────────────────────────────
 
+  // Reads BOTH clocks this engine hands out: the 24-hour `iso` string
+  // ("18:13") and the 12-hour label `recommendedCamp`/`recommendedReturn`
+  // return ("6:13 PM"). The meridiem used to be dropped — `parseInt('13 PM')`
+  // is 13, so an evening camp read as 06:13, a morning (user report 2026-11-18:
+  // the pitch row for the first night was nowhere in the log because its clock
+  // landed before the trip started and was folded into "Earlier").
   function _parseTimeToMinutes(t) {
     if (!t || typeof t !== 'string') return null;
-    var parts = t.split(':');
-    if (parts.length < 2) return null;
-    var h = parseInt(parts[0], 10);
-    var m = parseInt(parts[1], 10);
-    if (isNaN(h) || isNaN(m)) return null;
-    return (h * 60 + m) % 1440;
+    var m = /^(\d{1,2}):(\d{2})/.exec(t.trim());
+    if (!m) return null;
+    var h = parseInt(m[1], 10);
+    var mins = parseInt(m[2], 10);
+    if (isNaN(h) || isNaN(mins)) return null;
+    var pm = /p\.?m\.?/i.test(t);
+    var am = /a\.?m\.?/i.test(t);
+    if (pm && h < 12) h += 12;
+    if (am && h === 12) h = 0;
+    return (h * 60 + mins) % 1440;
   }
 
   // Convert weather-service sunriseRaw (Unix seconds) to minutes-from-midnight.

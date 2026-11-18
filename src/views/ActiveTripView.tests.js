@@ -14963,6 +14963,22 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     try { w.localStorage.removeItem('plugin_hydrationNutrition'); } catch (_) {}
   }
 
+  // The advisor's REAL clock parser, read from source. The harness never mounts
+  // TripTimeAdvisor, and a test-local parser would hide exactly the defect the
+  // pitch rows are about: `recommendedCamp` hands out a 12-hour label, and a
+  // copy that understands the meridiem cannot prove the real one does.
+  var REAL_PITCH_PARSER = (function () {
+    try {
+      var advWin = { TripTimeAdvisor: undefined, console: console, module: { exports: {} } };
+      advWin.window = advWin;
+      advWin.globalThis = advWin;
+      vm.runInNewContext(require('fs').readFileSync(
+        require('path').join(__dirname, '..', 'utils', 'TripTimeAdvisor.mjs'), 'utf8'), advWin);
+      var adv = advWin.TripTimeAdvisor;
+      return (adv && typeof adv.parseTimeToMinutes === 'function') ? adv.parseTimeToMinutes : null;
+    } catch (_) { return null; }
+  })();
+
   // Pitch advice (user request 2026-11-18): with the Pitch Guide plugin on and
   // a night to speak about, the log states when to camp and when to break camp
   // — from the same advisor the weather timeline reads — and a day trip or the
@@ -14973,17 +14989,17 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     var prevPitchTa = w.TripTimeAdvisor;
     w.globalIsPluginEnabled = function () { return true; };
     w.isPluginEnabled = function () { return true; };
+    // The advisor's REAL parser, not a test copy: `recommendedCamp` hands out a
+    // 12-hour label, and a stub parser that understands it would hide exactly the
+    // defect this group exists to catch (user report 2026-11-18: "we are missing
+    // the pitch row november 18 … we do have the Pitch break but not the setting
+    // up the pitch one" — 6:13 PM read as 06:13, landed before the start, and
+    // folded into "Earlier").
     w.TripTimeAdvisor = {
       computeSunTimes: function () { return { sunrise: 8 * 60, sunset: 18 * 60 }; },
-      recommendedCamp: function () { return '07:00 PM'; },
-      recommendedDepart: function () { return { iso: '07:00', time: '7:00 AM' }; },
-      parseTimeToMinutes: function (txt) {
-        var m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec(String(txt || '').trim());
-        if (!m) return null;
-        var h = Number(m[1]) % 12;
-        if (/PM/i.test(m[3] || '')) h += 12;
-        return h * 60 + Number(m[2]);
-      }
+      recommendedCamp: function () { return '6:13 PM'; },
+      recommendedDepart: function () { return { iso: '06:13', time: '6:13 AM' }; },
+      parseTimeToMinutes: function (txt) { return REAL_PITCH_PARSER ? REAL_PITCH_PARSER(txt) : null; }
     };
     var pitchDraft = {
       startDate: '2026-11-16T08:00:00', durationDays: 2,
@@ -14998,9 +15014,10 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       'an overnight trip with the pitch plugin on states one camp and one break camp (got '
         + pitchCamps.length + '/' + pitchBreaks.length + ')');
     tester.assert(pitchCamps.length === 1
-      && new Date(pitchCamps[0].at).getHours() === 19 && new Date(pitchCamps[0].at).getMinutes() === 0,
-      'the camp row sits at the advisor\u2019s own best-camp time (19:00)');
-    tester.assert(pitchBreaks.length === 1 && new Date(pitchBreaks[0].at).getHours() === 7
+      && new Date(pitchCamps[0].at).getHours() === 18 && new Date(pitchCamps[0].at).getMinutes() === 13,
+      'the camp row sits at the advisor\u2019s own best-camp time (18:13, its 6:13 PM label), not 06:13');
+    tester.assert(pitchBreaks.length === 1 && new Date(pitchBreaks[0].at).getHours() === 6
+      && new Date(pitchBreaks[0].at).getMinutes() === 13
       && pitchCamps.length === 1 && pitchBreaks[0].at > pitchCamps[0].at,
       'and break camp sits the next morning, after the night it ends');
     tester.assert(pitchCamps[0] && pitchCamps[0].vars.name === 'Campo de Calatrava'

@@ -225,6 +225,20 @@ group('recommendedDepart: the ONE effort grade decides the buffer', (t) => {
   }
 });
 
+// ── Clock parsing (user report 2026-11-18) ────────────────────────
+// The 12-hour label lost its meridiem: `parseInt('13 PM')` is 13, so an
+// evening camp read as 06:13 and the log folded its row into "Earlier".
+group('parseTimeToMinutes reads both clocks the advisor hands out', (t) => {
+  const p = TripTimeAdvisor.parseTimeToMinutes;
+  assert(t, p('6:13 PM') === 18 * 60 + 13, 'a 12-hour evening label is 18:13 — got ' + p('6:13 PM'));
+  assert(t, p('6:13 AM') === 6 * 60 + 13, 'a morning label stays 06:13 — got ' + p('6:13 AM'));
+  assert(t, p('12:05 AM') === 5, 'the midnight hour reads 00:05 — got ' + p('12:05 AM'));
+  assert(t, p('12:30 PM') === 12 * 60 + 30, 'the noon hour stays 12:30 — got ' + p('12:30 PM'));
+  assert(t, p('18:13') === 18 * 60 + 13, 'the 24-hour iso string is unchanged — got ' + p('18:13'));
+  assert(t, p('') === null && p(null) === null && p(undefined) === null, 'nothing to read is null');
+  assert(t, p('pm') === null, 'a meridiem alone is not a clock');
+});
+
 // ── Public API exposure ───────────────────────────────────────────
 group('public API exposure', (t) => {
   assert(t, typeof TripTimeAdvisor.civilTwilightWindow === 'function', 'civilTwilightWindow exported');
