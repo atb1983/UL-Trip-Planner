@@ -98,7 +98,7 @@ function _tierWord(which) {
 // on the bridge below: a name the SANDBOX resolves as a global (this suite
 // injects the Core source) but the module forgot to import fails only in the
 // browser, where the ReferenceError was swallowed by the bridge's own catch.
-import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackPlanSyncState, gearPackIsPlanRow, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, _satisfiesLayer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackChecklistSignature, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackPlanSyncState, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackIsPlanRow, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, _satisfiesLayer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackChecklistSignature, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
 import { _recBadge, _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _packSummaryModel, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
@@ -5818,6 +5818,13 @@ function _gpRunPackAll(names, opts) {
 
     var draft = _readDraft();
     var wxCtx = _getWeather(draft);
+    // A CONFIRMED PACK IS FROZEN (user request 2026-11-18): the recommendations
+    // and the advisory read the conditions the pack was CONFIRMED against, not
+    // today's forecast — a reading that moved while the user was away must not
+    // re-plan, re-suggest or re-row what they already packed.
+    var _recLock = null;
+    try { _recLock = gearPackRecommendationLock(); } catch (_) { _recLock = null; }
+    if (_recLock && _recLock.locked && _recLock.wx) wxCtx = _recLock.wx;
     // The gate's inputs come from the ONE owner (`_gpWeatherState`), so the
     // mount's forced-manual decision and the side column's explanation of it
     // cannot disagree about whether a forecast is available.
@@ -5849,6 +5856,13 @@ function _gpRunPackAll(names, opts) {
     if (!hasWeather) {
       currentStrategy = 'manual';
     }
+    // …and the confirmed pack keeps the strategy it was confirmed with: the
+    // mode key is device-wide and can be re-written elsewhere, which used to
+    // flip a confirmed pack's list underneath it on the next mount.
+    if (_recLock && _recLock.locked && _recLock.strategy) currentStrategy = _recLock.strategy;
+    // Unlocked: remember what this render is planning against, so the NEXT
+    // confirmation freezes exactly what the user is looking at.
+    try { gearPackRememberRecommendationInputs(wxCtx, currentStrategy); } catch (_) {}
     // Closet ∪ trip ∪ packed placeholders, overrides applied, ghosts merged —
     // the SAME builder (`_gpPackRows`) the Base Pack Weight advisory weighs, so
     // the list's rows and the summary above it cannot describe two packs. The
@@ -7238,7 +7252,12 @@ function _gpRunPackAll(names, opts) {
         '<div class="gp-confirm-hint">Locks in your checklist and unlocks &#128640; Start Trip.</div>' +
       '</div>';
     } else if (showConfirm && confirmState.packedComplete) {
-      body += '<div class="gp-confirm-done">&#10003; Gear checklist confirmed</div>';
+      var lockTxt = _tGp('widget.gearpack.lockedNotice',
+        'Packed and confirmed — the forecast no longer changes this list.');
+      body += '<div class="gp-confirm-done">&#10003; Gear checklist confirmed'
+        + '<span class="gp-confirm-lock" role="status" aria-label="' + _esc(lockTxt) + '" title="' + _esc(lockTxt) + '">&#128274; '
+        + _esc(_tGp('widget.gearpack.lockedShort', 'Locked')) + '</span></div>'
+        + '<div class="gp-confirm-hint">' + _esc(lockTxt) + '</div>';
     }
 
     // Card wrapper (gp-card = widget-scoped hook so injected position:relative
@@ -11516,6 +11535,15 @@ function _gpRunPackAll(names, opts) {
     // through the ONE checklist mutation, so every gear surface re-reads the pack.
     window.gearPackChecklistProgress.syncPlanRows = function (rows) {
       try {
+        // A CONFIRMED PACK IS FROZEN: the plan's rows are already on the
+        // checklist and the user has confirmed that list, so a later forecast
+        // (or a re-rendered plan) does not rewrite them behind their back.
+        // Editing the pack reopens the confirmation, which releases this.
+        try {
+          if (gearPackRecommendationLock().locked) {
+            return { added: 0, renamed: 0, removed: 0, changed: false, locked: true };
+          }
+        } catch (_) { /* no lock seam — the live plan stands */ }
         var list = Array.isArray(rows) ? rows : [];
         var desired = {};
         var wantBases = [];

@@ -209,6 +209,9 @@
   // either widget is how the two surfaces would come to disagree about the
   // same list.
   var HYDRATION_PACK_MODE_KEY = 'htfp_pack_mode';
+  // The conditions a CONFIRMED pack was planned against. Trip-scoped, written
+  // only while the pack is unconfirmed, and the basis the recommendation reads
+  // once it is (see gearPackRecommendationLock).
 
   // Per-surface: AUTO means "the plan keeps THIS pack in step", so the
   // simulator's chip must not put the plan's rows on the trip's list (nor the
@@ -1530,6 +1533,75 @@ function _ghostRow(name, entry) {
     } catch (_) {}
   }
 
+  // ── A confirmed pack is FROZEN ──────────────────────────────────────────
+  //
+  // The recommendations are weather-driven: a forecast that refreshes while the
+  // user is away re-plans the trip, so returning to it re-suggests rows the
+  // user already packed (or excludes rows they confirmed) without anything
+  // having changed on their side. That is the pack quietly disagreeing with the
+  // person who confirmed it (user request 2026-11-18: "if the gear pack is
+  // confirmed … lock the gear recommendations regardless of the change of
+  // conditions").
+  //
+  // So the LAST conditions the pack was rendered with while the pack was still
+  // unconfirmed are recorded here, and a confirmed pack reads THOSE instead of
+  // the live forecast. Recording on render (not on the confirm press) is
+  // deliberate: the confirmation has more than one writer (this module, the
+  // Active Trip's `globalFinishPacking`), and what the user confirmed is what
+  // was on screen when they pressed — whichever path wrote the flag.
+  //
+  // The record is released by the SAME rule that releases the confirmation: a
+  // pack change reopens the review (see `_invalidateGearConfirmation`), so the
+  // next render records fresh conditions and the trip plans live again.
+  var REC_LOCK_KEY = 'td_gear_rec_locked';
+
+  /** The conditions a confirmed pack was planned against: frozen, or none. */
+  function gearPackRecommendationLock() {
+    var cs = null;
+    try { cs = _readConfirmState(); } catch (_) { cs = null; }
+    if (!cs || cs.packedComplete !== true) return { locked: false };
+    var rec = null;
+    try {
+      var raw = _gearGet(REC_LOCK_KEY, 'trip');
+      var parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && typeof parsed === 'object') rec = parsed;
+    } catch (_) { rec = null; }
+    // A pack confirmed by a build that had no record: still LOCKED (the plan
+    // rows must not be rewritten) — it just has no frozen conditions to read.
+    return {
+      locked: true,
+      strategy: (rec && typeof rec.strategy === 'string') ? rec.strategy : '',
+      wx: (rec && rec.wx && typeof rec.wx === 'object') ? rec.wx : null
+    };
+  }
+
+  /** Record the conditions the pack is being rendered against, while unlocked. */
+  function gearPackRememberRecommendationInputs(wxCtx, strategy) {
+    try {
+      if (!_confirmationIsTripOwned()) return;
+      if (gearPackRecommendationLock().locked) return;
+      if (!wxCtx || typeof wxCtx !== 'object') return;
+      // Bounded to the readings the recommendation and its advisory read, all
+      // primitives: a stored copy of the whole context would carry live
+      // service objects that mean nothing on the next boot.
+      var keys = ['dayTemp', 'nightTemp', 'wind', 'precip', 'sky', 'tempHigh', 'tempLow',
+        'rain', 'windKmh', 'uvi', 'activeLow', 'activeHigh', 'activeLowMeta',
+        'activeLowAir', 'activeLowFeel', 'rawTempLow', 'rawTempHigh',
+        'providerFeelLow', 'providerFeelHigh', 'selectedFeelLow', 'selectedFeelHigh',
+        'weatherFeelMode', 'precipMm', 'snowMm', 'hasLive', 'tripTempKnown'];
+      var wx = {};
+      for (var i = 0; i < keys.length; i++) {
+        var v = wxCtx[keys[i]];
+        if (v === undefined) continue;
+        if (v === null || typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') wx[keys[i]] = v;
+      }
+      _gearSet(REC_LOCK_KEY, JSON.stringify({
+        strategy: String(strategy || ''),
+        wx: wx
+      }), 'trip');
+    } catch (_) { /* storage unavailable — live conditions stand */ }
+  }
+
   function _isPluginEnabled(id) {
     try {
       if (typeof window !== 'undefined') {
@@ -2482,6 +2554,9 @@ function _ghostRow(name, entry) {
     // The plan's authorship list is trip-scoped for the same reason the ghost
     // map is: the rows it names belong to the trip that packed them.
     _setPlanRows([], 'trip');
+    // The frozen recommendation conditions belong to the trip that confirmed
+    // them: a new trip plans live from its own forecast.
+    _gearRemove(REC_LOCK_KEY, 'trip');
     _writeGearMap('td_gear_worn_state', {}, 'trip');
     // The Undo SNAPSHOT is trip-scoped too: it lives in one device-local key
     // (`td_gear_pack_snapshot`), so without this it survived the trip that wrote
@@ -9376,4 +9451,4 @@ try {
     window.__tdTripShapeFacts = function (draft) { return _tripShapeFacts(draft); };
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
-export { gearPackIsSimulatorSurface, gearPackStorageKey, _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, _itemVisual, _derivedHydrationGlyph, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _strategyModeWeights, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistSignature, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _planBaseKeyOf, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackPackedKeySet, gearPackIsPlanRow, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackRowFit, gearPackLighterSwaps, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _roleCaption, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate, gearItemNote, gearSetItemNote };
+export { gearPackIsSimulatorSurface, gearPackStorageKey, _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, _itemVisual, _derivedHydrationGlyph, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _strategyModeWeights, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode, gearPackPlanSyncState, gearPackChecklistProgress, gearPackChecklistSignature, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _planBaseKeyOf, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackPackedKeySet, gearPackIsPlanRow, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackRowFit, gearPackLighterSwaps, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _roleCaption, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate, gearItemNote, gearSetItemNote, gearPackRecommendationLock, gearPackRememberRecommendationInputs };

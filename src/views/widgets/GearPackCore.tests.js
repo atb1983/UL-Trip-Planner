@@ -172,6 +172,48 @@ async function runTests() {
       'unpacking a row still revokes the confirmation');
   });
 
+  // A CONFIRMED PACK IS FROZEN (user request 2026-11-18): recommendations are
+  // weather-driven, so returning to a confirmed trip must plan against the
+  // conditions the user confirmed, not whatever the forecast says by then.
+  await tester.group('a confirmed pack freezes the conditions its recommendations were made for', (t) => {
+    const storage = { 'td_gear_checklist': JSON.stringify({ Tent: true }) };
+    const first = buildCore({ storage });
+    t.assert(first.api.gearPackRecommendationLock().locked === false,
+      'an unconfirmed pack is not locked');
+    first.api.gearPackRememberRecommendationInputs(
+      { tempLow: 3, tempHigh: 18, rain: 40, windKmh: 22, precip: '40%' }, 'ultralight');
+    const rec = JSON.parse(storage['td_gear_rec_locked']);
+    t.assert(rec.strategy === 'ultralight' && rec.wx.tempLow === 3 && rec.wx.precip === '40%',
+      'the conditions this render planned against are recorded (got ' + JSON.stringify(rec) + ')');
+
+    first.api._persistConfirm({ packedComplete: true });
+    const locked = first.api.gearPackRecommendationLock();
+    t.assert(locked.locked === true, 'confirming locks the recommendation basis');
+    t.assert(locked.strategy === 'ultralight' && locked.wx && locked.wx.tempLow === 3 && locked.wx.rain === 40,
+      'and the frozen conditions come back for the next render (got ' + JSON.stringify(locked.wx) + ')');
+
+    // A later forecast, or a strategy key changed elsewhere on the device, must
+    // not rewrite the basis of a pack the user already confirmed.
+    first.api.gearPackRememberRecommendationInputs({ tempLow: -9, tempHigh: 4, rain: 90 }, 'manual');
+    const stillLocked = first.api.gearPackRecommendationLock();
+    t.assert(stillLocked.wx.tempLow === 3 && stillLocked.strategy === 'ultralight',
+      'a changed forecast or strategy cannot rewrite a confirmed pack basis');
+
+    // Editing the pack reopens the review, and the next render plans live.
+    first.api._writeChecklist({ Tent: false });
+    t.assert(first.api.gearPackRecommendationLock().locked === false,
+      'editing the pack releases the lock with the confirmation');
+    first.api.gearPackRememberRecommendationInputs({ tempLow: -9, tempHigh: 4 }, 'recommended');
+    t.assert(JSON.parse(storage['td_gear_rec_locked']).wx.tempLow === -9,
+      'and the next render records the live conditions again');
+
+    // A fresh trip must not inherit the frozen conditions of the last one.
+    first.api._persistConfirm({ packedComplete: true });
+    first.api._clearTripScopedPackState();
+    t.assert(storage['td_gear_rec_locked'] === undefined,
+      'a fresh trip clears the frozen recommendation basis');
+  });
+
   // A switched-OFF Hydration & Nutrition plugin owns nothing in the pack: its
   // Cook & Hydration category, its plan rows and their count all leave with it
   // (user request 2026-11-13: the pack still said "0 of 20" over 18 rows and
