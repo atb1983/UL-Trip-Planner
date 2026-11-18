@@ -87,6 +87,11 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fcf-hero-now-tag,.fc-hero-now-tag{font-family:var(--font-mono,monospace);font-size:8.5px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-secondary,#94a3b8);white-space:nowrap;}'
     + '.fcf-hero-now-ico{font-size:15px;line-height:1;}'
     + '.fcf-hero-now-ico:empty{display:none;}'
+    // The condition glyph is not self-explanatory (a 🌫️ in the Now row said
+    // nothing about what it meant — user report 2026-11-18), so the row states
+    // the word beside it. Same muted mono vocabulary as the feels/humidity cells.
+    + '.fcf-hero-now-cond{font:700 9.5px var(--font-mono,monospace);letter-spacing:0.04em;text-transform:uppercase;color:var(--text-secondary,#94a3b8);white-space:nowrap;}'
+    + '.fcf-hero-now-cond:empty{display:none;}'
     + '.fc-hero-temp,.fcf-hero-now-temp{font-family:var(--font-heading,Sora);font-weight:850;font-size:15px;line-height:1;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums;font-feature-settings:\'tnum\' on;}'
     + '.fcf-hero-now-feel{font:600 10px var(--font-mono,monospace);color:var(--text-secondary,#94a3b8);white-space:nowrap;}'
     + '.fcf-hero-now-feel:empty{display:none;}'
@@ -678,6 +683,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
               '</span>' +
               '<span class="fc-hero-nowhint">' + _esc(_t('widget.forecastFull.nowLabel', 'Now')) + '</span>' +
               '<span class="fcf-hero-now-ico" aria-hidden="true" data-bind="fc-hero-now-ico"></span>' +
+              // The condition WORD the glyph stands for ("Fog"), so the icon is
+              // never the only statement of the current condition.
+              '<span class="fcf-hero-now-cond" data-bind="fc-hero-now-cond"></span>' +
               '<span class="fc-hero-temp fcf-hero-now-temp" data-bind="fc-hero-temp">--</span>' +
               '<span class="fcf-hero-now-feel" data-bind="fc-hero-now-feel"></span>' +
             '</span>' +
@@ -1264,6 +1272,8 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
         var nowMm = precipMmText(typeof curNow.precipMm === 'number' ? curNow.precipMm : dayPrecipPeak(hero));
         var nowCond = (curNow && typeof curNow.condition === 'string' && curNow.condition) ? curNow.condition : hCond;
         setHtml('fc-hero-now-ico', nowCond ? _conditionEmoji(nowCond) : '');
+        // The glyph never stands alone: the same reading names itself in words.
+        setText('fc-hero-now-cond', nowCond ? _shortCondition(nowCond) : '');
         if (nowFeel != null) {
           var _feelKind = _useActiveFeel ? 'active' : 'feels';
           var _feelTempTxt = Math.round(nowFeel) + '°';

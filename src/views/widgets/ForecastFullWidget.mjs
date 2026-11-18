@@ -146,6 +146,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fcf-hero-now-live{width:6px;height:6px;border-radius:50%;background:var(--accent,#22d3ee);box-shadow:0 0 6px rgba(6,182,212,0.55);flex-shrink:0;animation:fcfHeroNowPulse 2.2s ease-in-out infinite;}'
     + '.fcf-hero-now-tag{font-family:var(--font-mono,monospace);font-size:8.5px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-secondary,#94a3b8);white-space:nowrap;}'
     + '.fcf-hero-now-ico{font-size:15px;line-height:1;}'
+    // The Now condition glyph states its meaning in words beside it (user
+    // report 2026-11-18: a 🌫️ with no label said nothing).
+    + '.fcf-hero-now-cond{font:700 9.5px var(--font-mono,monospace);letter-spacing:0.04em;text-transform:uppercase;color:var(--text-secondary,#94a3b8);white-space:nowrap;}'
+    + '.fcf-hero-now-cond:empty{display:none;}'
     + '.fcf-hero-now-temp{font-family:var(--font-heading,Sora);font-weight:850;font-size:15px;line-height:1;font-variant-numeric:tabular-nums;}'
     + '.fcf-hero-now-feel{font:600 10px var(--font-mono,monospace);color:var(--text-secondary,#94a3b8);white-space:nowrap;}'
     + '.fcf-hero-now-active{display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:999px;border:1px solid rgba(6,182,212,0.32);background:rgba(6,182,212,0.10);color:var(--accent,#22d3ee);font:700 9.5px var(--font-mono,monospace);white-space:nowrap;cursor:pointer;appearance:none;-webkit-appearance:none;line-height:1.2;}'
@@ -839,6 +843,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     var main = '<span class="fcf-hero-now-live" aria-hidden="true"></span>' +
       '<span class="fcf-hero-now-tag">' + _esc(_t('widget.forecastFull.nowLabel', 'Now')) + '</span>' +
       (cond ? '<span class="fcf-hero-now-ico" aria-hidden="true">' + _condEmoji(cond) + '</span>' : '') +
+      (cond ? '<span class="fcf-hero-now-cond">' + _esc(_shortCond(cond)) + '</span>' : '') +
       (temp != null ? '<span class="fcf-hero-now-temp fcf-grade-' + _tempGrade(temp) + '">' + _esc(Math.round(temp) + '°') + '</span>' : '') +
       (showFeels ? '<span class="fcf-hero-now-feel fcf-grade-' + _tempGrade(feel) + '">' + _esc(_t('widget.forecastFull.feels', 'Feels')) + ' ' + _esc(Math.round(feel) + '°') + '</span>' : '') +
       (showActive ? '<button type="button" class="fcf-hero-now-active" data-fcf-active-explain="1" aria-label="' + _esc(_t('widget.forecast.activeExplainAria', 'Trip Dialer Real Feel: {temp}°. Tap to learn why.').replace('{temp}', String(Math.round(active)))) + '" title="' + _esc(_t('widget.forecast.activeExplainTitle', 'Tap to learn why this is the Trip Dialer Real Feel temperature')) + '">'
