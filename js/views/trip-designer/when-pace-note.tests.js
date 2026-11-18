@@ -353,5 +353,64 @@ check('Best return is sized to the route, not just to the daylight', function ()
   eq(rec.days, 3, 'a 60 km hike is not recommended as a one-day trip');
 });
 
+check('a 3-day trip with two nights says both nights are rest, and budgets breaks', function () {
+  const host = noteCtx({ startDate: '2026-11-19T08:00', durationDays: 3, distance: 90, activity: 'hike' },
+    function () {
+      return { canScore: true, verdict: 'ok', sev: '', penalty: 0, kmPerDay: 30, neededMin: 1200,
+        availableMin: 1800, overrunMin: 0, movingMin: 1110, breakMin: 90, nights: 2 };
+    });
+  if (!/2 nights/.test(host.textContent)) throw new Error('plural nights missing: ' + host.textContent);
+  if (!/Night hours are for sleeping/.test(host.textContent)) throw new Error('night clause missing: ' + host.textContent);
+  if (!/Breaks are already included/.test(host.textContent)) throw new Error('breaks clause missing: ' + host.textContent);
+});
+
+check('a route that needs three days is recommended as three, not as its daylight day', function () {
+  const ctx = load({
+    atRouteFeasibility: function (d) {
+      const days = Number(d.durationDays) || 0;
+      return { canScore: true, verdict: days >= 3 ? 'ok' : 'infeasible', sev: '', penalty: 0,
+        kmPerDay: 30, neededMin: 1800, availableMin: days * 600, overrunMin: 0, nights: 0 };
+    },
+    tdComputeSunTimes: function () { return { sunrise: 480, sunset: 1020 }; },
+    tdClock: function (m) { return String(m); },
+    tdResolveBadgeText: function (k, f) { return f; },
+    tdDurationLabel: function (d) { return d + 'd'; },
+    tdTripDistanceLabel: function () { return '90 km'; }
+  });
+  ctx.tdTripDistanceLabel.km = function () { return 90; };
+  const rec = ctx.tdRecommendedDurationInfo({ startDate: '2026-11-19T08:00', activity: 'hike', distance: 90 });
+  eq(rec.days, 3, 'a 90 km hike over three days');
+});
+
+check('Best return respects a late departure when it widens the window', function () {
+  let lastDraft = null;
+  const ctx = load({
+    atRouteFeasibility: function (d) {
+      lastDraft = d;
+      const days = Number(d.durationDays) || 0;
+      // The departure-day model: day one lends only what is left before sunset.
+      const first = (isFinite(d.sunsetMin) && isFinite(d.startMin))
+        ? Math.max(0, Math.min(600, d.sunsetMin - d.startMin)) : 600;
+      const available = days <= 1 ? first : first + (days - 1) * 600;
+      return { canScore: true, verdict: available >= 900 ? 'ok' : 'infeasible', sev: '', penalty: 0,
+        kmPerDay: 30, neededMin: 900, availableMin: available, overrunMin: 0, nights: 0 };
+    },
+    tdComputeSunTimes: function () { return { sunrise: 480, sunset: 1020 }; },
+    tdClock: function (m) { return String(m); },
+    tdResolveBadgeText: function (k, f) { return f; },
+    tdDurationLabel: function (d) { return d + 'd'; },
+    tdTripDistanceLabel: function () { return '45 km'; }
+  });
+  ctx.tdTripDistanceLabel.km = function () { return 45; };
+  const rec = ctx.tdRecommendedDurationInfo({ startDate: '2026-11-19T16:00', activity: 'hike', distance: 45 });
+  eq(rec.days, 3, 'a 16:00 departure cannot hold the first day, so it needs a third');
+  if (!lastDraft || Number(lastDraft.startMin) !== 960) {
+    throw new Error('probe did not see the chosen departure: ' + JSON.stringify(lastDraft));
+  }
+  if (Number(lastDraft.sunsetMin) !== 1020) {
+    throw new Error('probe did not see the departure day end: ' + JSON.stringify(lastDraft));
+  }
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed\n');
 process.exit(failed ? 1 : 0);

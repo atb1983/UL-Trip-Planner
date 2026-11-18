@@ -572,7 +572,21 @@ function atRouteFeasibility(draft) {
     var pitchMin = nights * AT_ROUTE_PITCH_MIN;
     // A normal day of usable hours, and the window must still hold them once
     // the nights are paid for. Whichever is smaller is what the plan lends.
-    var daylightMin = days * AT_ROUTE_DAY_MOVING_HOURS * 60;
+    // A CALLER THAT KNOWS THE DEPARTURE can say how much of the FIRST day is
+    // actually left (user request 2026-11-18: Best return must respect a chosen
+    // departure time when it widens the window). The fields are optional and
+    // the score never sets them, so scoring stays departure-independent — but a
+    // recommendation that widens a 16:00 start to "2 days" is otherwise
+    // counting a full walking day where the plan only has an evening left.
+    var firstDayMin = AT_ROUTE_DAY_MOVING_HOURS * 60;
+    var startMin = Number(draft.startMin);
+    var sunsetMin = Number(draft.sunsetMin);
+    if (isFinite(startMin) && isFinite(sunsetMin)) {
+      firstDayMin = Math.max(0, Math.min(firstDayMin, sunsetMin - startMin));
+    }
+    var daylightMin = days <= 1
+      ? firstDayMin
+      : firstDayMin + (days - 1) * AT_ROUTE_DAY_MOVING_HOURS * 60;
     // The ELAPSED window is the trip's OWN. `days` is the PACING-DAY divisor
     // that makes a sub-day trip's rate printable (26 km over one walking day),
     // not the time the plan lends: a 2–4 h outing was being graded against a

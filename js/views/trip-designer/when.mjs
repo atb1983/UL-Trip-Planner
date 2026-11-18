@@ -283,7 +283,11 @@ globalThis.tdRefreshWhenPaceNote = function tdRefreshWhenPaceNote(canvasEl) {
         var rec = _recInfo(state);
         var rd = rec && Number(rec.days);
         if (rd > 0) {
-          var probe = window.atRouteFeasibility(Object.assign({}, draft, { durationDays: rd }));
+          // Same departure-day input as the recommendation itself: the offer is
+          // only honest about the chosen start if the probe sees it too.
+          var _depFields = tdDepartureDayFields(state);
+          var probe = window.atRouteFeasibility(Object.assign({}, draft,
+            { durationDays: rd }, _depFields || {}));
           if (probe && probe.canScore && probe.verdict === 'ok') recDays = rd;
         }
       } catch (_) { recDays = 0; }
@@ -1054,6 +1058,24 @@ globalThis.tdDurationLabel = function tdDurationLabel(days, source) {
   return tdDurationTypeInfo(days, source).label;
 };
 
+// The departure-day fields the route derivation accepts (startMin/sunsetMin):
+// its own sun seam decides where the day ends, so the designer never repeats
+// the pacing model — it only says WHEN the plan leaves (user request
+// 2026-11-18: Best return must respect the chosen departure time).
+globalThis.tdDepartureDayFields = function tdDepartureDayFields(state) {
+  try {
+    if (!state || !state.startDate || typeof tdComputeSunTimes !== 'function') return null;
+    var d = new Date(state.startDate);
+    if (isNaN(d.getTime())) return null;
+    var sun = tdComputeSunTimes(d);
+    if (!sun || !isFinite(sun.sunset)) return null;
+    return {
+      startMin: d.getHours() * 60 + d.getMinutes(),
+      sunsetMin: Number(sun.sunset)
+    };
+  } catch (_) { return null; }
+};
+
 globalThis.tdRecommendedDurationInfo = function tdRecommendedDurationInfo(state) {
   var now = new Date();
   var base = (state && state.startDate) ? new Date(state.startDate) : now;
@@ -1116,6 +1138,12 @@ globalThis.tdRecommendedDurationInfo = function tdRecommendedDurationInfo(state)
         roundTrip: !!(state && state.roundTrip),
         durationDays: days
       };
+      // The chosen departure decides how much of the first day is walkable, so
+      // a widening that assumes a full first day is not a recommendation the
+      // plan can hold (user request 2026-11-18). The derivation owns the
+      // arithmetic; this only tells it when the trip leaves.
+      var _dep = tdDepartureDayFields(state);
+      if (_dep) Object.assign(_draft, _dep);
       var _initial = window.atRouteFeasibility(_draft);
       if (_initial && _initial.canScore && _initial.verdict === 'infeasible') {
         for (var _n = Math.max(1, Math.ceil(Number(days) || 1)); _n <= 14; _n++) {
