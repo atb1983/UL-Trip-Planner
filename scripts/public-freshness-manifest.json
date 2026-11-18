@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "4f1050f19f6f2658",
+      "dest": "1dafd1b6eb2392e7",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -60,7 +60,7 @@
         "src/components/TripCombinedPicker.mjs": "7548ab0cbf442bea",
         "src/components/TripCommonCard.html": "b7f942bc65118bd9",
         "src/components/TripDatePicker.mjs": "82afa29dfd7e8195",
-        "src/components/TripDialerCompanionCard.mjs": "5f03dea011c7f8b3",
+        "src/components/TripDialerCompanionCard.mjs": "3ad3c4a67158559b",
         "src/components/TripDistancePicker.mjs": "87afdc7884e0fe3b",
         "src/components/TripDurationPicker.mjs": "eac8df229fc96ed7",
         "src/components/TripElevationPicker.mjs": "32971e6b710f0a89",
@@ -96,7 +96,7 @@
         "src/panels/ApiKeysPanel.css": "d0beaf941ec3c518",
         "src/panels/ApiKeysPanel.mjs": "44dd08e3d47b7f61",
         "src/panels/BriefingPanel.css": "00a0807498ad26f1",
-        "src/panels/BriefingPanel.mjs": "34b97016b2ac190b",
+        "src/panels/BriefingPanel.mjs": "e3fd58d78e083621",
         "src/panels/CalendarPanel.css": "d59d796e50cb3301",
         "src/panels/CalendarPanel.mjs": "c727216bdb934605",
         "src/panels/CelestialOutlookConfigPanel.css": "a2c66704e00f5366",
@@ -235,11 +235,11 @@
         "src/utils/UiKit.html": "acd8db7056ecce07",
         "src/utils/UiRenderers.html": "7a4c1333619e7082",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "5fa56d9a123f3f32",
+        "src/utils/ver.html": "2e9f8955b8a6e4c9",
         "src/views/ActiveTripView.html": "e29ef87a9c650449",
         "src/views/ActiveTripView.mjs": "52b725e7d7e60bdf",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
-        "src/views/DashboardView.html": "c4c492ab53d952ac",
+        "src/views/DashboardView.html": "da6eb71c92565169",
         "src/views/DashboardView.mjs": "a91ebf69aeef6bbf",
         "src/views/EnvironmentView.html": "dbb643fa5ac1012a",
         "src/views/JournalView.html": "e048e7127aa545bd",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "888dc7d83113802f",
+      "dest": "b24453074b8d6451",
       "inputs": {
         "src/views/Landing.html": "c5592d9e4e7c5e73"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "2f0fd4462739405a",
+      "dest": "abc046d48e6ddbe4",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"
