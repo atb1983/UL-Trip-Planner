@@ -25099,6 +25099,30 @@ tester.group('weather badge opens the hazards review; a confirmed pack settles t
     'and reads the pack confirm flag, not the tick count');
 });
 
+// The Active Trip shares the dashboard's widget-grid contract: a widget's
+// content may be wider than its slot (Skyline's hourly card deck), and the
+// deck is what scrolls — never the grid track. The dashboard carried the
+// min-width guard; the AT grid did not, so switching Skyline to Cards widened
+// its column into the neighbouring slot.
+tester.group('Active Trip widget grid keeps every widget inside ONE slot', function () {
+  const htmlSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  tester.assert(/\.ov-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(0,\s*1fr\)/.test(htmlSrc),
+    'focus/secondary tracks are minmax(0, 1fr) — wide content cannot size them');
+  tester.assert(/\.ov-grid > \[data-widget\]\s*\{[^}]*min-width:\s*0/.test(htmlSrc),
+    'every AT widget slot can shrink below its content min-content width');
+  tester.assert(/\.at-canvas-grid\.side-collapsed \.ov-grid\s*\{\s*grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\)/.test(htmlSrc),
+    'the 3-column side-collapsed layout uses minmax(0, 1fr) too');
+  tester.assert(!/\.ov-grid\s*\{[^}]*grid-template-columns:\s*1fr 1fr/.test(htmlSrc),
+    'no plain 1fr track is left in the AT grid');
+
+  // …and the deck itself is the scroller, so ONE slot is enough.
+  const skySrc = fs.readFileSync(__dirname + '/widgets/SkylineWidget.mjs', 'utf8');
+  const decks = skySrc.match(/\.sky-wcards\{[^}]*\}/g) || [];
+  const deck = decks.filter(function (rule) { return /overflow-x:auto/.test(rule); })[0] || '';
+  tester.assert(/min-width:0/.test(deck) && /max-width:100%/.test(deck) && /flex-wrap:nowrap/.test(deck),
+    'Skyline Cards view scrolls its hourly deck inside the card');
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {
