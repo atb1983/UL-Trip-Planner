@@ -716,9 +716,9 @@ function _wireBodyControls(slotEl, props, cat) {
         if (typeof window !== 'undefined' && window.JournalService
             && typeof window.JournalService.appendIntake === 'function') {
           if (isWater) {
-            window.JournalService.appendIntake({ kind: 'water', amountMl: Math.round(amount * 1000) });
+            window.JournalService.appendIntake({ kind: 'water', amountMl: Math.round(amount * 1000), source: 'nearbyTrails' });
           } else {
-            window.JournalService.appendIntake({ kind: 'food', label: Math.round(amount) + ' g' });
+            window.JournalService.appendIntake({ kind: 'food', label: Math.round(amount) + ' g', source: 'nearbyTrails' });
           }
         }
       } catch (_) { /* intake total still logged above */ }
@@ -747,6 +747,14 @@ function _wireBodyControls(slotEl, props, cat) {
   slotEl.querySelectorAll('[data-wr-intake-clear]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       _clearToday(props);
+      // Keep the Active Trip timeline in sync: remove this widget's mirrored
+      // intake events for the cleared (today's) log.
+      try {
+        if (typeof window !== 'undefined' && window.JournalService
+            && typeof window.JournalService.removeIntake === 'function') {
+          window.JournalService.removeIntake({ source: 'nearbyTrails' });
+        }
+      } catch (_) { /* cumulative log still cleared */ }
       _reRender(slotEl, props, cat);
     });
   });
