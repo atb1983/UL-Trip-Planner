@@ -16540,6 +16540,21 @@ function atRefreshHeroTitle(canvas, draft) {
   } catch (_) { heroTitle = ''; }
   if (!heroTitle) heroTitle = _atT('at.hero.titleFallback', 'Trip Active');
 
+  // Trip LENGTH rides the title exactly as the Dashboard hero states it
+  // ("TODAY · NAME (2h)", user request 2026-11-18). ONE formatter — the same
+  // TripSummaryChips.formatDuration the hero chip row uses — so the heading and
+  // the chips cannot disagree about how long the trip is. Omitted when the
+  // length is unknown: the title never invents one.
+  var _durSuffix = '';
+  try {
+    if (draft && typeof draft.durationDays === 'number' && draft.durationDays > 0
+        && typeof window !== 'undefined' && window.TripSummaryChips
+        && typeof window.TripSummaryChips.formatDuration === 'function') {
+      var _durLabel = window.TripSummaryChips.formatDuration(draft.durationDays) || '';
+      if (_durLabel) _durSuffix = ' (' + _durLabel + ')';
+    }
+  } catch (_) { _durSuffix = ''; }
+
   // Match dashboard hero for upcoming trips: DAY · NAME (countdown until start).
   // Countdown shows hours when >= 1h, minutes when < 1h. Recomputed on each tick.
   var _displayTitle = heroTitle || _atT('at.hero.titleFallback', 'Trip Active');
@@ -16576,8 +16591,10 @@ function atRefreshHeroTitle(canvas, draft) {
         _displayTitle = _dayLabel + ' · ' + String(heroTitle || '').toUpperCase() + ' (' + _countLabel + ')';
       } else if (_tripState === 'pre-deploy') {
         // Start time passed but still pre-deploy: show TODAY label without countdown.
+        // The trip length rides in parentheses, matching the Dashboard hero's
+        // "TODAY · NAME (2h)" (user request 2026-11-18).
         var _todayLabel = 'TODAY';
-        _displayTitle = _todayLabel + ' · ' + String(heroTitle || '').toUpperCase();
+        _displayTitle = _todayLabel + ' · ' + String(heroTitle || '').toUpperCase() + _durSuffix;
       }
     }
   } catch (_) { /* keep base title */ }
