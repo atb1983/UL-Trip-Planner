@@ -8493,5 +8493,62 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         + JSON.stringify(added.map((r) => r.name)) + ')');
   });
 
+  // WATER LOGGED ELSEWHERE COUNTS HERE (user request 2026-11-18): the wrap /
+  // Nearby Trails quick-add logs litres into the ONE intake event log
+  // (JournalService.readIntake — the timeline's own source). The day's water
+  // carries now fill from it, smallest first, without a second toggle: 0.5 L
+  // covers the 0.4 L carry and leaves the 0.6 L one open. An explicit un-log
+  // still wins, and a day with no logged water is unchanged.
+  await tester.group('water logged in the intake log fills the day\u2019s water carries', (t) => {
+    const d = new Date();
+    const todayISO = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+      + '-' + String(d.getDate()).padStart(2, '0');
+    const ROWS = [
+      { name: 'Water Carry 0.4L', item: 'Water Carry', weight: 400, _hydKey: 'water', weightType: 'consumable' },
+      { name: 'Pet Water 0.6L', item: 'Pet Water', weight: 600, _hydKey: 'petWater', weightType: 'consumable' },
+    ];
+    const mountWith = (intake, seed) => {
+      const storage = {
+        [DRAFT_KEY]: JSON.stringify({ startDate: todayISO + 'T06:00', durationDays: 1, originName: 'Boulder', activity: 'hike' }),
+      };
+      if (seed) storage['td_hnp_consumption_state'] = JSON.stringify(seed);
+      const { api } = loadPanel({
+        storage,
+        bridges: {
+          MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(),
+          HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS; } }),
+          globalIsPluginEnabled() { return true; },
+          JournalService: { readIntake() { return intake; } },
+        },
+      });
+      const slot = mkSlot();
+      api.mount(slot);
+      const html = slot._html;
+      const at = html.indexOf('data-hnp-consume-group="water"');
+      const tail = at === -1 ? '' : html.slice(at);
+      const next = tail.indexOf('data-hnp-consume-group="', 1);
+      return next === -1 ? tail : tail.slice(0, next);
+    };
+
+    const half = mountWith([{ kind: 'water', amountMl: 500 }], null);
+    t.assert(/<b>1<\/b>\/2/.test(half),
+      '0.5 L logged covers the 0.4 L carry (got ' + half.slice(0, 240) + ')');
+    t.assert(/class="hnp-consumption-item is-done" data-hnp-consume-item="Water Carry 0.4L"/.test(half),
+      'and that row reads consumed');
+    t.assert(half.indexOf('data-hnp-consume-item="Pet Water 0.6L"') !== -1
+      && !/class="hnp-consumption-item is-done" data-hnp-consume-item="Pet Water 0.6L"/.test(half),
+      'while the 0.6 L carry stays open');
+
+    const full = mountWith([{ kind: 'water', amountMl: 1100 }], null);
+    t.assert(/<b>2<\/b>\/2/.test(full),
+      '1.1 L covers both carries (got ' + full.slice(0, 240) + ')');
+
+    const unlogged = mountWith([{ kind: 'water', amountMl: 500 }],
+      { [todayISO]: { 'Water Carry 0.4L': false } });
+    t.assert(/<b>0<\/b>\/2/.test(unlogged)
+      && !/is-done" data-hnp-consume-item="Water Carry 0.4L"/.test(unlogged),
+      'an explicit un-logged row stays un-logged even while the water would cover it');
+  });
+
   process.exit(tester.report() ? 0 : 1);
 })();

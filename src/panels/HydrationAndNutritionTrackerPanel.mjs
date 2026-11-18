@@ -3590,6 +3590,63 @@
       '</section>';
   }
 
+  /** Litres the user has logged TODAY, read from the ONE intake event log
+   *  (`JournalService.readIntake` — the entries Nearby Trails mirrors and the
+   *  Active Trip timeline renders). 0 when the seam is absent or empty: the
+   *  panel never invents a drink. */
+  function _loggedWaterLitersToday() {
+    try {
+      if (typeof window === 'undefined' || !window.JournalService
+          || typeof window.JournalService.readIntake !== 'function') return 0;
+      var entries = window.JournalService.readIntake() || [];
+      var ml = 0;
+      for (var i = 0; i < entries.length; i++) {
+        var e = entries[i] || {};
+        if (e.kind !== 'water') continue;
+        var n = Number(e.amountMl);
+        if (isFinite(n) && n > 0) ml += n;
+      }
+      return ml / 1000;
+    } catch (_) { return 0; }
+  }
+
+  /** The litres a pack row states in its own name ("Water Carry 0.4L" -> 0.4,
+   *  "500ml" -> 0.5). 0 when the name carries no volume. */
+  function _itemWaterLiters(name) {
+    var m = /(\d+(?:[.,]\d+)?)\s*(ml|l)\b/i.exec(String(name || ''));
+    if (!m) return 0;
+    var n = Number(String(m[1]).replace(',', '.'));
+    if (!isFinite(n) || n <= 0) return 0;
+    return /^ml$/i.test(m[2]) ? n / 1000 : n;
+  }
+
+  /** Merge the day's logged water into its water rows: a carry whose volume the
+   *  logged litres already cover reads consumed, smallest first (0.6 L of
+   *  intake covers the 0.4 L carry, not the 2.8 L one). Stored flags win, so a
+   *  row the user un-logged stays un-logged. Today only — a past day has no
+   *  intake log to read. */
+  function _withAutoWaterConsumption(state, items, dateISO) {
+    var base = state || {};
+    var logged = _loggedWaterLitersToday();
+    if (!(logged > 0) || dateISO !== _consumeToday()) return base;
+    var out = {};
+    for (var k in base) { if (Object.prototype.hasOwnProperty.call(base, k)) out[k] = base[k]; }
+    var ranked = [];
+    for (var i = 0; i < (items || []).length; i++) {
+      var it = items[i] || {};
+      var l = _itemWaterLiters(it.name);
+      if (l > 0) ranked.push({ name: it.name, l: l });
+    }
+    ranked.sort(function (a, b) { return a.l - b.l; });
+    var covered = 0;
+    for (var r = 0; r < ranked.length; r++) {
+      covered += ranked[r].l;
+      if (covered > logged + 0.000001) break;
+      if (out[ranked[r].name] === undefined) out[ranked[r].name] = true;
+    }
+    return out;
+  }
+
   /** The "Today's consumption" card: which day, how the day is going, then one
    *  section per category with its own count and progress rule, then the
    *  export. The order is the reading order the card is used in — pick the day,
@@ -3604,6 +3661,11 @@
     var store = _consumeStore();
     var state = store ? store.getConsumption(dateISO) : {};
     var grouped = _consumeGroupedItems(dateISO);
+    // Logging water IS consuming it (user request 2026-11-18): the day's water
+    // rows fill from the ONE intake event log (JournalService.readIntake — the
+    // entries Nearby Trails quick-add mirrors and the timeline renders),
+    // smallest carry first. An explicit row toggle always wins.
+    try { state = _withAutoWaterConsumption(state, grouped.water, dateISO); } catch (_) {}
     var done = 0;
     var total = 0;
     var groupsHtml = '';
