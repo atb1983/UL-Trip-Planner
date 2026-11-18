@@ -15169,6 +15169,13 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       tester.assert(sameDay.verdict === 'ok' && lateDay.verdict === 'infeasible',
         'so the same route fits a full day and not an evening start (got '
           + sameDay.verdict + ' vs ' + lateDay.verdict + ')');
+      // A departure AFTER sunset has no day-one light to lose, so the check
+      // must still score the plan's own window instead of going silent.
+      var nightStart = w.atRouteFeasibility({ activity: 'walk', distance: 26, durationDays: 0.1,
+        startMin: 22 * 60, sunsetMin: 22 * 60 + 30 });
+      tester.assert(nightStart.canScore && nightStart.verdict === 'infeasible',
+        'a 2 h night window is still graded (scored ' + nightStart.canScore
+          + ', verdict ' + nightStart.verdict + ', available ' + nightStart.availableMin + ')');
       var harsh = w.atRouteFeasibility({ activity: 'hike', distance: 50, durationDays: 1 });
       tester.assert(harsh.canScore && harsh.verdict === 'infeasible' && harsh.sev === 'high'
         && harsh.penalty >= 15,
