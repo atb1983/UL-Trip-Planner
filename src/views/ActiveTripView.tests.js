@@ -15156,6 +15156,19 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       var dayBreaks = w.atRouteFeasibility({ activity: 'walk', distance: 12, durationDays: 1 });
       tester.assert(dayBreaks.neededMin > dayBreaks.movingMin,
         'a full-day plan still budgets its breaks (got ' + dayBreaks.neededMin + ' vs ' + dayBreaks.movingMin + ')');
+      // A CALLER that knows the departure can say how much of day one is left
+      // (user request 2026-11-18: Best return must respect a chosen departure
+      // time when it widens the window). The score passes neither field, so
+      // scoring stays departure-independent.
+      var lateDay = w.atRouteFeasibility({ activity: 'hike', distance: 48, durationDays: 2,
+        startMin: 16 * 60, sunsetMin: 17 * 60 });
+      var sameDay = w.atRouteFeasibility({ activity: 'hike', distance: 48, durationDays: 2 });
+      tester.assert(lateDay.availableMin === 660 && sameDay.availableMin === 1200,
+        'a 16:00 departure lends only its hour of daylight on day one (got '
+          + lateDay.availableMin + ' vs ' + sameDay.availableMin + ')');
+      tester.assert(sameDay.verdict === 'ok' && lateDay.verdict === 'infeasible',
+        'so the same route fits a full day and not an evening start (got '
+          + sameDay.verdict + ' vs ' + lateDay.verdict + ')');
       var harsh = w.atRouteFeasibility({ activity: 'hike', distance: 50, durationDays: 1 });
       tester.assert(harsh.canScore && harsh.verdict === 'infeasible' && harsh.sev === 'high'
         && harsh.penalty >= 15,
