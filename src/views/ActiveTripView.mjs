@@ -9549,6 +9549,17 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     for (var hs = 0; hs < rows.length; hs++) {
       if (rows[hs].kind === 'started' && rows[hs].at) { tripHasStarted = true; break; }
     }
+    // Pre-start mode (user request 2026-11-18): the SAME composer the Trip
+    // Route card renders. Before departure the log states the PLAN, not
+    // progress, so the live "You are here" cursor and the ahead/behind pace
+    // rows wait for a start to measure from. The log's own started row is the
+    // authority on "has started" (a recorded fact); the briefing can only
+    // suppress while no such row exists.
+    var preStart = false;
+    try {
+      var briefingNow = atComposePreStartBriefing(draftNow);
+      preStart = !tripHasStarted && !!(briefingNow && briefingNow.beforeStart);
+    } catch (_) { preStart = !tripHasStarted; }
     var structureOn = showStructure && atTimelineFilterOn('plan');
     var condHtml = atTimelineConditionsHtml(draftNow, csNow);
     var html = '';
@@ -9583,7 +9594,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     // row the builder already states decides the marker's tint — on schedule
     // green, a little behind amber, well behind red. No measurement, no claim.
     var nowPaceMin = null;
-    for (var pn = 0; pn < rows.length; pn++) {
+    for (var pn = 0; !preStart && pn < rows.length; pn++) {
       if (rows[pn].kind === 'pace' && rows[pn].vars) {
         var pm = Number(rows[pn].vars.n) || 0;
         nowPaceMin = rows[pn].vars.ahead ? pm : -pm;
@@ -9598,9 +9609,9 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     try {
       var nowStartMs = Date.parse(draftNow.startDate);
       var nowEndMs = atTripEndMs(draftNow);
-      if (tripHasStarted
+      if (!preStart && (tripHasStarted
           || (isFinite(nowStartMs) && nowStartMs > 0 && nowEndMs > nowStartMs
-            && nowMs >= nowStartMs && nowMs <= nowEndMs)) {
+            && nowMs >= nowStartMs && nowMs <= nowEndMs))) {
         nowShowMs = nowMs;
       }
     } catch (_) { nowShowMs = 0; }
@@ -9641,6 +9652,8 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
       if (!atTimelineFilterOn(row.cat)) continue;
+      // Ahead/behind is measured progress: nothing to measure before a start.
+      if (preStart && row.kind === 'pace') continue;
       var label = '';
       if (row.kind === 'eta') {
         var etaName = String((row.vars && row.vars.name) || '').trim();

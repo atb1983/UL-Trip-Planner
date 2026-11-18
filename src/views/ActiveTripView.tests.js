@@ -15068,6 +15068,64 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       'the pace sheet states status, measured pitch and break budget (got ' + JSON.stringify(advice.rows) + ')');
   } finally { w.WaypointCheckins = prevPaceWC; }
 
+  // PRE-START (user request 2026-11-18): before departure the log states the
+  // PLAN, not progress. The SAME briefing the Trip Route card renders gates the
+  // live cursor and the ahead/behind row, so a plan whose clock has passed but
+  // which has not been started shows neither — while a recorded start (the
+  // log's own authority) brings both back.
+  (function () {
+    var prevWC = w.WaypointCheckins;
+    var prevDerive = w.atDeriveTripState;
+    var prevDeployed = w.mission_deployed_at;
+    try {
+      var startedMs = Date.now() - 3600000;
+      w.WaypointCheckins = {
+        loadCheckins: function () {
+          return [
+            { timestamp: new Date(startedMs + 10 * 60000).toISOString(), lat: 1, lon: 1 },
+            { timestamp: new Date(startedMs + 20 * 60000).toISOString(), lat: 1.1, lon: 1.1 }
+          ];
+        },
+        paceSummary: function () { return { ok: true, minutesAhead: 7 }; },
+        tripStartMs: function () { return startedMs; },
+        waypointId: function (wp, i) { return (wp && wp.id) || ('wp-' + i); }
+      };
+      w.atDeriveTripState = function () { return 'pre-deploy'; };
+      try { delete w.mission_deployed_at; } catch (_) { w.mission_deployed_at = undefined; }
+      try { w.localStorage.removeItem('mission_deployed_at'); } catch (_) {}
+      var pastPlan = Object.assign({}, DRAFT, {
+        startDate: new Date(startedMs).toISOString(),
+        durationDays: 2 / 24
+      });
+      var unstarted = Object.assign({}, CS, { startedAt: undefined });
+
+      var startedHost = { innerHTML: '', querySelector: function () { return null; } };
+      w.atRenderBriefingTimeline(
+        { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? startedHost : null; } },
+        pastPlan, CS);
+      tester.assert(startedHost.innerHTML.indexOf('data-at-tl-kind="pace"') !== -1,
+        'precondition: a started trip with a pace measurement states the ahead/behind row');
+      tester.assert(startedHost.innerHTML.indexOf('id="at-tl-now"') !== -1,
+        'precondition: and it carries the live cursor');
+
+      var preHost = { innerHTML: '', querySelector: function () { return null; } };
+      w.atRenderBriefingTimeline(
+        { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? preHost : null; } },
+        pastPlan, unstarted);
+      tester.assert(preHost.innerHTML.indexOf('at-tl-now') === -1
+        && preHost.innerHTML.indexOf('You are here') === -1,
+        'before start the log has no live cursor even with the planned clock passed (got '
+          + preHost.innerHTML.slice(0, 300) + ')');
+      tester.assert(preHost.innerHTML.indexOf('data-at-tl-kind="pace"') === -1,
+        'and no ahead/behind pace row');
+    } finally {
+      w.WaypointCheckins = prevWC;
+      w.atDeriveTripState = prevDerive;
+      if (prevDeployed === undefined) { try { delete w.mission_deployed_at; } catch (_) {} }
+      else w.mission_deployed_at = prevDeployed;
+    }
+  })();
+
   // The conditions door LEADS (user request 2026-11-17: "place the trip
   // conditions above the trip created row"); the checklist follows the created
   // row and states each pre-departure check with its time, struck through once
