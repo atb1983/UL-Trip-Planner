@@ -9700,7 +9700,7 @@
     margin-left: 2px;
   }
   .td-stop-dist {
-    margin-left: 6px;
+    margin: 0 2px 0 8px;
     font-size: 10.5px;
     font-weight: 600;
     color: var(--text-tertiary);
@@ -9823,11 +9823,18 @@
     display: none;
   }
 
-  /* The move pair LEADS the action cluster, so it carries the auto margin that
-     parks the controls at the right end of the pill; the ✕ follows it instead
-     of grabbing the same auto margin for itself. */
+  /* JUSTIFY THE TRAILING CLUSTER RIGHT (user request 2026-11-18): the distance,
+     the pencil and the ✕ end the row together, so the TEXT CELL takes the slack
+     and everything after it sits on the right edge — one alignment for all
+     three, instead of the distance hugging the name while the controls parked
+     themselves. The move pair no longer owns the auto margin; it rides with the
+     cluster it belongs to. */
+  .td-location-pill-extra .td-pill-text {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
   .td-location-pill-extra .td-pill-move--up {
-    margin-left: auto;
+    margin-left: 0;
   }
 
   .td-location-pill-extra .td-pill-remove {
