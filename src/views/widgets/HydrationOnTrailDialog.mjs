@@ -514,6 +514,8 @@
       + '.htot-trip-val{color:#fde68a;font:800 10px/1.2 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}'
       + '.htot-trip .htot-track{grid-column:1/-1}'
       + '.htot-fill--trip{background:linear-gradient(90deg,#fbbf24,#f97316)}'
+      + '.htot-reply{margin:2px 0 0;color:#6ee7b7;font:800 10.5px/1.35 Inter,system-ui,sans-serif;text-align:left}'
+      + '.htot-reply:empty{display:none}'
       + '@media (prefers-reduced-motion:reduce){.htot-fill{transition:none}}';
   }
 
@@ -817,6 +819,38 @@
   }
 
   /**
+   * What the last press DID, in words — the dialog's reply to an action.
+   *
+   * The list repaints silently otherwise: the tick moves and nothing says so,
+   * and on a counted row or a bottle the reader cannot tell whether the press
+   * logged one, four, or took it back (user request 2026-11-18: "we should
+   * support reply"). The text is derived from the same state the paint reads, so
+   * the sentence and the row can never disagree.
+   */
+  function onTrailReplyText(name, day) {
+    if (!name) return '';
+    var key = day || todayISO();
+    var total = onTrailUnits(name);
+    if (total > 1) {
+      var got = sumRowUnits(_readIntake(), name);
+      if (!(got > 0)) return _t('widget.hydration.onTrailReplyRemoved', 'Removed {name}').replace('{name}', name);
+      if (got >= total) return _t('widget.hydration.onTrailReplyLogged', 'Logged {name}').replace('{name}', name);
+      return _t('widget.hydration.onTrailReplyPart', 'Logged {n} of {name} — {left} left')
+        .replace('{n}', String(got)).replace('{name}', name).replace('{left}', String(total - got));
+    }
+    var litres = onTrailLitres(name);
+    if (onTrailCategory({ name: name }) === 'water' && litres > 0) {
+      var drunk = _rowProgress(name);
+      if (!(drunk > 0)) return _t('widget.hydration.onTrailReplyRemoved', 'Removed {name}').replace('{name}', name);
+      return _t('widget.hydration.onTrailReplyMl', 'Logged {n} ml of {name}')
+        .replace('{n}', String(Math.round(drunk * 1000))).replace('{name}', name);
+    }
+    return _dayState(key)[name] === true
+      ? _t('widget.hydration.onTrailReplyLogged', 'Logged {name}').replace('{name}', name)
+      : _t('widget.hydration.onTrailReplyRemoved', 'Removed {name}').replace('{name}', name);
+  }
+
+  /**
    * Open a meal's step-by-step guide. The guide belongs to the HNP panel: its
    * mount publishes `openMealGuide`, so this door lands on the same pane, steps
    * and timers the panel's own 👣 does. The panel is opened first for a reader
@@ -887,6 +921,30 @@
           };
           // The embedded guide: the list is replaced IN PLACE (the dialog stays
           // open), and Back rebuilds the list it came from.
+          // The reply is its own live region, OUTSIDE the repainted list: a
+          // status region that is re-inserted with the body is not announced.
+          var replyEl = null;
+          var ensureReply = function () {
+            try {
+              var body = overlay.querySelector('[data-htot-body]');
+              if (!body || !body.parentNode || typeof document === 'undefined') return null;
+              var found = overlay.querySelector('[data-htot-reply]');
+              if (found) return found;
+              var p = document.createElement('p');
+              p.className = 'htot-reply';
+              p.setAttribute('data-htot-reply', '1');
+              p.setAttribute('role', 'status');
+              p.setAttribute('aria-live', 'polite');
+              body.parentNode.insertBefore(p, body.nextSibling);
+              return p;
+            } catch (_) { return null; }
+          };
+          var reply = function (txt) {
+            var el = replyEl || ensureReply();
+            replyEl = el;
+            if (!el) return;
+            try { el.textContent = String(txt || ''); } catch (_) { /* detached */ }
+          };
           var guide = null;
           var lastCook = null;
           var removeGuideEl = function () {
@@ -910,6 +968,7 @@
             try { body = overlay.querySelector('[data-htot-body]'); } catch (_) { body = null; }
             if (!body || !body.parentNode || typeof document === 'undefined') { _openCook(name); return; }
             lastCook = opener || null;
+            reply('');
             var tmp = document.createElement('div');
             tmp.innerHTML = onTrailGuideHtml(name);
             var node = tmp.firstChild;
@@ -957,6 +1016,7 @@
               var unitName = unitChip.getAttribute('data-htot-part-log');
               var unitN = Number(unitChip.getAttribute('data-htot-units'));
               if (unitName && unitN > 0) logOnTrailUnits(unitName, unitN, day);
+              reply(onTrailReplyText(unitName, day));
               openPart = '';
               if (event.preventDefault) event.preventDefault();
               if (event.stopPropagation) event.stopPropagation();
@@ -968,6 +1028,7 @@
               var chipName = partChip.getAttribute('data-htot-part-log');
               var chipMl = Number(partChip.getAttribute('data-htot-ml'));
               if (chipName && chipMl > 0) logOnTrailPart(chipName, chipMl, day);
+              reply(chipName ? onTrailReplyText(chipName, day) : '');
               openPart = '';
               if (event.preventDefault) event.preventDefault();
               if (event.stopPropagation) event.stopPropagation();
@@ -982,6 +1043,7 @@
             if (event.stopPropagation) event.stopPropagation();
             openPart = '';
             toggleOnTrailItem(name, day);
+            reply(onTrailReplyText(name, day));
             repaint();
           });
         }
@@ -995,5 +1057,5 @@ export {
   onTrailCategory, onTrailCss, todayISO, toggleOnTrailItem, toggleOnTrailWaterRow,
   logOnTrailPart, onTrailPartAmounts, sumRowLitres,
   onTrailUnits, onTrailUnitAmounts, sumRowUnits, logOnTrailUnits, toggleOnTrailUnitsRow,
-  onTrailTripTotals, onTrailTripHtml
+  onTrailTripTotals, onTrailTripHtml, onTrailReplyText
 };
