@@ -1002,7 +1002,66 @@ function _tdGenerateActivityIdeas(activity, deal, inspirationIdeas, archetypes, 
   return out.slice(0, 6);
 }
 
+// The row's numbers depend on WHEN the trip leaves — a 16:00 start caps a day
+// idea harder than an 08:00 one — so a departure edit re-fits them (user
+// request 2026-11-18: "re-fit the suggested ideas when the departure time
+// changes, so a late start re-caps them live"). ONE store subscription for the
+// whole app; the row is resolved by id when it fires, because the designer can
+// remount and the canvas node captured at render time would be gone.
+var _tdIdeasRefitBound = false;
+var _tdIdeasRefitTimer = null;
+var _tdIdeasRefitSeen = null;
+
+function _tdIdeasDepartureStamp() {
+  var state = (typeof tdGetState === 'function') ? tdGetState() : null;
+  if (typeof tdIdeasRefitStamp === 'function') {
+    try { return tdIdeasRefitStamp(state); } catch (_) { /* fall through */ }
+  }
+  return state ? String(state.startDate || '') : '';
+}
+
+function _tdRefitSuggestedIdeasNow() {
+  var doc = (typeof document !== 'undefined') ? document : null;
+  if (!doc || typeof doc.querySelector !== 'function') return;
+  if (!doc.querySelector('#td-suggested-presets')) return;
+  if (typeof tdRenderSuggestedPresets !== 'function') return;
+  // A re-render is about the numbers, not the row's shape: keep the chip the
+  // reader picked and where they left the strip.
+  var picked = doc.querySelector('#td-suggested-presets .td-preset[aria-pressed="true"]');
+  var pickedId = picked ? picked.getAttribute('data-suggested') : null;
+  var strip = doc.querySelector('#td-presets');
+  var left = strip ? strip.scrollLeft : 0;
+  tdRenderSuggestedPresets(doc);
+  if (pickedId) {
+    var again = doc.querySelector('#td-suggested-presets .td-preset[data-suggested="' + pickedId + '"]');
+    if (again && typeof tdSetActive === 'function') tdSetActive(again, true);
+  }
+  var strip2 = doc.querySelector('#td-presets');
+  if (strip2) { try { strip2.scrollLeft = left; } catch (_) { /* not scrollable */ } }
+}
+
+function _tdBindIdeasRefit() {
+  if (_tdIdeasRefitBound) return;
+  var store = (typeof tdStateStore !== 'undefined') ? tdStateStore : null;
+  if (!store || typeof store.onChange !== 'function') return;
+  _tdIdeasRefitBound = true;
+  _tdIdeasRefitSeen = _tdIdeasDepartureStamp();
+  store.onChange(function () {
+    var stamp = _tdIdeasDepartureStamp();
+    if (stamp === _tdIdeasRefitSeen) return;
+    _tdIdeasRefitSeen = stamp;
+    if (_tdIdeasRefitTimer) clearTimeout(_tdIdeasRefitTimer);
+    // Debounced like the WHEN note: one re-render for a burst of edits, and the
+    // row never rebuilds mid-keystroke.
+    _tdIdeasRefitTimer = setTimeout(function () {
+      _tdIdeasRefitTimer = null;
+      _tdRefitSuggestedIdeasNow();
+    }, 120);
+  });
+}
+
 globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl) {
+  _tdBindIdeasRefit();
   if (!canvasEl) return;
   if (globalThis.tdApplyIdeasGate(canvasEl) === 'off') return;
   var container = canvasEl.querySelector('#td-suggested-presets');

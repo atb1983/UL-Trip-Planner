@@ -1084,6 +1084,16 @@ globalThis.tdDepartureDayFields = function tdDepartureDayFields(state) {
   } catch (_) { return null; }
 };
 
+// WHAT A SUGGESTED CHIP'S NUMBERS DEPEND ON (user request 2026-11-18: "re-fit
+// the suggested ideas when the departure time changes, so a late start re-caps
+// them live"). Only the departure matters to the fit: it decides how much of
+// day one is walkable. The row compares this stamp on every state change and
+// re-renders only when it actually moved.
+globalThis.tdIdeasRefitStamp = function tdIdeasRefitStamp(state) {
+  if (!state) return '';
+  return String(state.startDate || '');
+};
+
 // SUGGESTED IDEAS MUST BE TAKEABLE TRIPS (user request 2026-11-18: "make sure
 // all the suggested ideas and its parametres won't make the trip unfeseable").
 // Every chip states activity · duration · distance, and the row applies those
