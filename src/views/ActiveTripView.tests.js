@@ -14827,14 +14827,14 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'every row states the category that can hide it');
   tester.assert(host.innerHTML.indexOf('at-tl-filters-trigger') !== -1,
     'the log carries the ⋯ category menu');
-  tester.assert((host.innerHTML.match(/data-at-tl-filter="/g) || []).length === 7,
-    'all seven categories are togglable');
+  tester.assert((host.innerHTML.match(/data-at-tl-filter="/g) || []).length === 8,
+    'all eight categories are togglable');
   tester.assert(/data-at-tl-cat="plan"/.test(host.innerHTML),
     'rendered rows carry their category');
   tester.assert((host.innerHTML.match(/class="at-tl-ico"/g) || []).length >= 3
     && host.innerHTML.indexOf('ul-ico-svg') !== -1,
     'every rendered row wears its category stroke icon');
-  tester.assert((host.innerHTML.match(/class="at-tl-filter-ico"/g) || []).length === 7,
+  tester.assert((host.innerHTML.match(/class="at-tl-filter-ico"/g) || []).length === 8,
     'and each filter pill wears the mark of the category it hides');
 
   // Advice is its own switch (user request 2026-11-17): the weather timeline's
@@ -14857,7 +14857,7 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     var noJournalHost = { innerHTML: '' };
     w.atRenderBriefingTimeline({ querySelector: function (sel) { return sel === '#at-briefing-timeline' ? noJournalHost : null; } }, DRAFT, CS);
     tester.assert(noJournalHost.innerHTML.indexOf('data-at-tl-filter="notes"') === -1
-      && (noJournalHost.innerHTML.match(/data-at-tl-filter="/g) || []).length === 6,
+      && (noJournalHost.innerHTML.match(/data-at-tl-filter="/g) || []).length === 7,
       'without the journal feature the journal-log switch is not offered');
   } finally {
     if (typeof prevPluginOn === 'undefined') delete w.isPluginEnabled; else w.isPluginEnabled = prevPluginOn;
@@ -14869,7 +14869,7 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     var noIntakeHost = { innerHTML: '' };
     w.atRenderBriefingTimeline({ querySelector: function (sel) { return sel === '#at-briefing-timeline' ? noIntakeHost : null; } }, DRAFT, CS);
     tester.assert(noIntakeHost.innerHTML.indexOf('data-at-tl-filter="intake"') === -1
-      && (noIntakeHost.innerHTML.match(/data-at-tl-filter="/g) || []).length === 6,
+      && (noIntakeHost.innerHTML.match(/data-at-tl-filter="/g) || []).length === 7,
       'without the hydration & nutrition plugin the intake-log switch is not offered');
   } finally {
     if (typeof prevPluginOn === 'undefined') delete w.isPluginEnabled; else w.isPluginEnabled = prevPluginOn;
@@ -14961,6 +14961,79 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     if (typeof prevHsc === 'undefined') delete w.HydrationScenarioCalculator; else w.HydrationScenarioCalculator = prevHsc;
     if (typeof prevMealForAdvice === 'undefined') delete w.MealLibrary; else w.MealLibrary = prevMealForAdvice;
     try { w.localStorage.removeItem('plugin_hydrationNutrition'); } catch (_) {}
+  }
+
+  // Pitch advice (user request 2026-11-18): with the Pitch Guide plugin on and
+  // a night to speak about, the log states when to camp and when to break camp
+  // — from the same advisor the weather timeline reads — and a day trip or the
+  // plugin off states neither.
+  try {
+    var prevPitchGateGlobal = w.globalIsPluginEnabled;
+    var prevPitchGateLocal = w.isPluginEnabled;
+    var prevPitchTa = w.TripTimeAdvisor;
+    w.globalIsPluginEnabled = function () { return true; };
+    w.isPluginEnabled = function () { return true; };
+    w.TripTimeAdvisor = {
+      computeSunTimes: function () { return { sunrise: 8 * 60, sunset: 18 * 60 }; },
+      recommendedCamp: function () { return '07:00 PM'; },
+      recommendedDepart: function () { return { iso: '07:00', time: '7:00 AM' }; },
+      parseTimeToMinutes: function (txt) {
+        var m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec(String(txt || '').trim());
+        if (!m) return null;
+        var h = Number(m[1]) % 12;
+        if (/PM/i.test(m[3] || '')) h += 12;
+        return h * 60 + Number(m[2]);
+      }
+    };
+    var pitchDraft = {
+      startDate: '2026-11-16T08:00:00', durationDays: 2,
+      itinerarySchedule: { overnightCamps: [{ nightIndex: 0, name: 'Campo de Calatrava' }] },
+      createdAt: '2026-11-15T10:00:00Z'
+    };
+    var pitchRowsAll = w.atBuildTripTimelineRows(pitchDraft, {})
+      .filter(function (r) { return r.cat === 'pitch'; });
+    var pitchCamps = pitchRowsAll.filter(function (r) { return r.kind === 'pitchCamp'; });
+    var pitchBreaks = pitchRowsAll.filter(function (r) { return r.kind === 'pitchBreak'; });
+    tester.assert(pitchCamps.length === 1 && pitchBreaks.length === 1,
+      'an overnight trip with the pitch plugin on states one camp and one break camp (got '
+        + pitchCamps.length + '/' + pitchBreaks.length + ')');
+    tester.assert(pitchCamps.length === 1
+      && new Date(pitchCamps[0].at).getHours() === 19 && new Date(pitchCamps[0].at).getMinutes() === 0,
+      'the camp row sits at the advisor\u2019s own best-camp time (19:00)');
+    tester.assert(pitchBreaks.length === 1 && new Date(pitchBreaks[0].at).getHours() === 7
+      && pitchCamps.length === 1 && pitchBreaks[0].at > pitchCamps[0].at,
+      'and break camp sits the next morning, after the night it ends');
+    tester.assert(pitchCamps[0] && pitchCamps[0].vars.name === 'Campo de Calatrava'
+      && pitchBreaks[0] && pitchBreaks[0].vars.name === 'Campo de Calatrava',
+      'both rows carry the camp the plan names');
+    var pitchHost = { innerHTML: '' };
+    w.atRenderBriefingTimeline({ querySelector: function (sel) { return sel === '#at-briefing-timeline' ? pitchHost : null; } }, pitchDraft, {});
+    tester.assert(/data-at-tl-filter="pitch"/.test(pitchHost.innerHTML) && pitchHost.innerHTML.indexOf('>Pitch<') !== -1,
+      'the log offers a Pitch switch on an overnight trip');
+    tester.assert(pitchHost.innerHTML.indexOf('Pitch \u00b7 best camp \u00b7 Campo de Calatrava') !== -1
+      && pitchHost.innerHTML.indexOf('Pitch \u00b7 break camp \u00b7 Campo de Calatrava') !== -1,
+      'and its rows state both times, named for the camp');
+    tester.assert(/data-at-tl-cat="pitch"/.test(pitchHost.innerHTML),
+      'rendered pitch rows carry the pitch category');
+    // A day trip has no night to give the advice a subject.
+    var dayPitchDraft = Object.assign({}, pitchDraft, { durationDays: 1, itinerarySchedule: null });
+    tester.assert(w.atBuildTripTimelineRows(dayPitchDraft, {})
+      .filter(function (r) { return r.cat === 'pitch'; }).length === 0,
+      'a day trip states no pitch advice');
+    var dayPitchHost = { innerHTML: '' };
+    w.atRenderBriefingTimeline({ querySelector: function (sel) { return sel === '#at-briefing-timeline' ? dayPitchHost : null; } }, dayPitchDraft, {});
+    tester.assert(dayPitchHost.innerHTML.indexOf('data-at-tl-filter="pitch"') === -1,
+      'and is not offered the Pitch switch');
+    // Plugin off: the advice has no owner on the page.
+    w.globalIsPluginEnabled = function (id) { return id !== 'pitch'; };
+    w.isPluginEnabled = function (id) { return id !== 'pitch'; };
+    tester.assert(w.atBuildTripTimelineRows(pitchDraft, {})
+      .filter(function (r) { return r.cat === 'pitch'; }).length === 0,
+      'with the pitch plugin off the log states no camp advice');
+  } finally {
+    if (typeof prevPitchGateGlobal === 'undefined') delete w.globalIsPluginEnabled; else w.globalIsPluginEnabled = prevPitchGateGlobal;
+    if (typeof prevPitchGateLocal === 'undefined') delete w.isPluginEnabled; else w.isPluginEnabled = prevPitchGateLocal;
+    if (typeof prevPitchTa === 'undefined') delete w.TripTimeAdvisor; else w.TripTimeAdvisor = prevPitchTa;
   }
 
   // Live rows come from the stores that own them: a check-in and a finished
