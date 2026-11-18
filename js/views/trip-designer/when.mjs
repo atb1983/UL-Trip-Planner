@@ -135,9 +135,45 @@ function tdPaceDurLabel(min) {
  * muted line when it DOES fit — a check the user can only see when it fails is
  * indistinguishable from one that never ran (user report: "I don't see it").
  */
+// The note states a fact about the WHOLE trip, so it re-reads on EVERY state
+// change — distance, activity, ascent, round trip, duration, start (user report
+// 2026-11-18: the line kept the old numbers after the trip changed). Every
+// writer of those values goes through tdStateStore, so one subscription here
+// covers them all; asking each writer to remember this module is how it went
+// stale in the first place. Debounced, because one chip click writes several
+// keys and one repaint is enough.
+var _tdPaceNoteStoreBound = false;
+function _tdBindPaceNoteStore() {
+  if (_tdPaceNoteStoreBound) return;
+  var store = null;
+  try { store = (typeof tdStateStore !== 'undefined' && tdStateStore) ? tdStateStore : null; } catch (_) { store = null; }
+  if (!store && typeof globalThis !== 'undefined') store = globalThis.tdStateStore || null;
+  if (!store || typeof store.onChange !== 'function') return;
+  _tdPaceNoteStoreBound = true;
+  var timer = null;
+  store.onChange(function () {
+    if (timer !== null || typeof setTimeout !== 'function') return;
+    timer = setTimeout(function () {
+      timer = null;
+      var root = null;
+      try {
+        root = (typeof document !== 'undefined') ? (document.getElementById('shell-canvas')
+          || document.getElementById('td-canvas') || document) : null;
+      } catch (_) { root = null; }
+      if (!root) return;
+      try { tdRefreshWhenPaceNote(root); } catch (_) { /* best-effort */ }
+    }, 60);
+  });
+}
+
 globalThis.tdRefreshWhenPaceNote = function tdRefreshWhenPaceNote(canvasEl) {
-  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
-  var host = canvasEl.querySelector('#td-when-pace-note');
+  _tdBindPaceNoteStore();
+  // The pass can arrive with the canvas, with the inspector root, with the
+  // document, or with nothing at all (a store-driven repaint) — resolve the
+  // element by id, so a root that cannot query is not a reason to skip the
+  // repaint and leave the old numbers on screen.
+  var host = (canvasEl && typeof canvasEl.querySelector === 'function')
+    ? canvasEl.querySelector('#td-when-pace-note') : null;
   // The detail-label pass is ALSO called with the inspector root, which hosts
   // no note — resolve the element by id the way the distance pill does, or a
   // distance edit would never refresh what is on the canvas.

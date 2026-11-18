@@ -212,5 +212,44 @@ check('grades the score draft, so a routed distance is not read as 0', function 
   eq(ctx.__canvasHost.classes['is-severe'], true, 'severe class');
 });
 
+check('re-reads when any trip value changes, not only the WHEN chips', function () {
+  let listener = null;
+  const ctx = load({
+    atRouteFeasibility: function (d) {
+      const km = Number(d.distance) || 0;
+      return {
+        canScore: true,
+        verdict: km > 30 ? 'infeasible' : 'ok',
+        sev: km > 30 ? 'high' : '',
+        penalty: km > 30 ? 24 : 0,
+        kmPerDay: km, neededMin: km * 20, availableMin: 600,
+        overrunMin: Math.max(0, km * 20 - 600)
+      };
+    },
+    tdStateStore: { onChange: function (fn) { listener = fn; } }
+  });
+  // The debounce is one repaint; this stub runs it immediately and leaves no
+  // pending timer, so a second change is not swallowed.
+  ctx.setTimeout = function (fn) { fn(); return null; };
+  ctx.document = {
+    getElementById: function (id) { return id === 'td-when-pace-note' ? ctx.__canvasHost : null; }
+  };
+  ctx.__state = { startDate: '2026-11-18T21:04', durationDays: 0.0833, distance: 26, activity: 'hike' };
+  ctx.__canvasHost = makeHost();
+  ctx.tdRefreshWhenPaceNote(ctx.__canvas);
+  eq(ctx.__canvasHost.classes['is-ok'], true, 'fits at the one-way 26 km');
+  eq(typeof listener, 'function', 'the store subscription is armed');
+
+  // Round trip doubles the trip's distance — a writer that knows nothing about
+  // this note. The line must follow it anyway.
+  ctx.__state.distance = 52;
+  listener(ctx.__state);
+  eq(ctx.__canvasHost.classes['is-severe'], true, 're-read as the distance doubled');
+  eq(ctx.__canvasHost.classes['is-ok'], undefined, 'the old verdict is cleared');
+  if (!/52\.0 km\/day/.test(ctx.__canvasHost.textContent)) {
+    throw new Error('stale text: ' + ctx.__canvasHost.textContent);
+  }
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed\n');
 process.exit(failed ? 1 : 0);
