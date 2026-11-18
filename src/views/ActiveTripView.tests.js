@@ -25115,6 +25115,18 @@ tester.group('Active Trip widget grid keeps every widget inside ONE slot', funct
   tester.assert(!/\.ov-grid\s*\{[^}]*grid-template-columns:\s*1fr 1fr/.test(htmlSrc),
     'no plain 1fr track is left in the AT grid');
 
+  // The canvas itself: a plain 1fr main track let widget min-content push the
+  // canvas under the 420px side panel.
+  tester.assert(/\.at-canvas-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+420px/.test(htmlSrc),
+    'the canvas main track is minmax(0, 1fr) so it cannot run under the side panel');
+
+  // Small canvas + open side panel: one widget slot per row (user request).
+  const narrowAt = htmlSrc.indexOf('@media (min-width: 1081px) and (max-width: 1600px)');
+  const narrowBlock = narrowAt === -1 ? '' : htmlSrc.slice(narrowAt, narrowAt + 420);
+  tester.assert(narrowBlock.indexOf('.at-canvas-grid:not(.side-collapsed) .ov-grid') !== -1 &&
+    /grid-template-columns:\s*minmax\(0,\s*1fr\)/.test(narrowBlock),
+    'the narrow-canvas band drops to ONE widget slot while the side panel is open');
+
   // …and the deck itself is the scroller, so ONE slot is enough.
   const skySrc = fs.readFileSync(__dirname + '/widgets/SkylineWidget.mjs', 'utf8');
   const decks = skySrc.match(/\.sky-wcards\{[^}]*\}/g) || [];

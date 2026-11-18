@@ -1717,6 +1717,18 @@
     .at-canvas-grid.side-collapsed .ov-grid .span-2 { grid-column: 1; }
   }
 
+  /* ONE widget slot per row while the 420px Briefing side panel is open and
+     the canvas main column is narrow (user request: two slots plus the panel
+     competed for the same pixels and the panel painted over the widgets).
+     Scoped to :not(.side-collapsed) so collapsing the panel still restores
+     2/3-column density, and floored at 1081px for the stacked layout below
+     1080px where the panel sits under the canvas and the full width is free. */
+  @media (min-width: 1081px) and (max-width: 1600px) {
+    .at-canvas-grid:not(.side-collapsed) .ov-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
   .ov-section-head {
     display: flex;
     align-items: center;
@@ -8453,7 +8465,11 @@
      ═══════════════════════════════════════════════════════════════ */
   .at-canvas-grid {
     display: grid;
-    grid-template-columns: 1fr 420px;
+    /* minmax(0, 1fr) — not 1fr: the main column holds widget cards whose
+       content has a min-content width (Trip Dialer, Forecast). A plain 1fr
+       track lets that width win the track, so the canvas runs under the
+       420px side panel instead of staying inside its own column. */
+    grid-template-columns: minmax(0, 1fr) 420px;
     gap: 16px;
     /* Top-align both columns so the focus section and the briefing panel
        start at the same Y (user request) — no vertical centering that
