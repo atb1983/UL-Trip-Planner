@@ -1277,6 +1277,14 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
   for (var i = 0; i < suggestions.length; i++) {
     var s = suggestions[i];
     // Chip copy is a starting-point NAME, not data: translate the archetype
+    // A chip's numbers are what the click applies, so the chip itself must be a
+    // trip the route check can hold (user request 2026-11-18: "make sure all the
+    // suggested ideas and its parametres won't make the trip unfeseable"). The
+    // fit keeps the idea's duration and caps its distance; a fitting idea comes
+    // back untouched.
+    if (typeof tdFitSuggestedIdea === 'function') {
+      try { s = tdFitSuggestedIdea(s); } catch (_) { /* the idea stands as authored */ }
+    }
     // title (a Spanish row used to render six English trip titles). The trip
     // name is NOT pinned to it any more — the trip's own naming rule below
     // generates it from activity + destination.
