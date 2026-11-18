@@ -1365,6 +1365,9 @@ globalThis.tdWireAddStop = function tdWireAddStop(canvasEl) {
         _tdStopCapToast('designer.where.stopCapSoft',
           'Many stops — consider splitting this into two days.');
       }
+      // A direct Add stop appends: any gap the user tapped earlier is no
+      // longer the target, so the pending insert is dropped here.
+      canvasEl._tdInsertStopAt = 0;
       // Add-stop flow (user request): the trigger opens the Set-stop
       // location picker for the NEXT stop slot instead of appending an
       // empty pill. The pill only materializes once a valid location is
@@ -1385,6 +1388,63 @@ globalThis.tdWireAddStop = function tdWireAddStop(canvasEl) {
     });
   }
 };;
+
+// ADD A STOP IN A GAP (user request 2026-11-18: "allow me to add stops in
+// between start and destination as well"). The picker only creates the NEXT
+// slot, so the request records where the stop belongs and the pill row moves
+// the newcomer into place once it materializes — the move button is the ONE
+// reorder implementation, so this clicks it like the node menu does.
+globalThis.tdInsertRouteStop = function tdInsertRouteStop(canvasEl, at) {
+  if (!canvasEl) return;
+  var cap = globalThis.tdStopCapState();
+  if (!cap.destSet) {
+    globalThis.tdRefreshAddStopCap(canvasEl);
+    return;
+  }
+  if (!cap.canAdd) {
+    _tdStopCapToast('designer.where.stopCapHardToast',
+      'Maximum 15 route stops. Remove one or split the route.');
+    globalThis.tdRefreshAddStopCap(canvasEl);
+    return;
+  }
+  var container = canvasEl.querySelector('#td-extra-dests');
+  var childCount = (container && ((container.children && container.children.length)
+    || (container._children && container._children.length) || 0)) || 0;
+  // The index is a FILLED-sequence position: 0 is the start, so a stop inserted
+  // at `at` becomes stop #(at-1) (0-based) once it exists.
+  canvasEl._tdInsertStopAt = Number(at) || 0;
+  canvasEl._tdInsertStopBase = childCount;
+  tdOpenLocationPicker(canvasEl, 'destination-' + (childCount + 1));
+};
+
+globalThis.tdApplyPendingStopInsert = function tdApplyPendingStopInsert(canvasEl) {
+  if (!canvasEl) return;
+  var at = Number(canvasEl._tdInsertStopAt) || 0;
+  if (at <= 0) return;
+  var container = canvasEl.querySelector('#td-extra-dests');
+  if (!container || typeof container.querySelectorAll !== 'function') return;
+  var pills = container.querySelectorAll('.td-location-pill');
+  var base = Number(canvasEl._tdInsertStopBase) || 0;
+  // Nothing new yet (the picker is still open) — keep waiting.
+  if (pills.length <= base) return;
+  var targetStop = Math.max(0, at - 1);
+  var guard = 0;
+  while (pills.length - 1 > targetStop && guard++ < 32) {
+    var from = pills.length - 1;
+    var up = (pills[from] && typeof pills[from].querySelector === 'function')
+      ? pills[from].querySelector('.td-pill-move--up') : null;
+    if (!up) break;
+    if (typeof up.click === 'function') {
+      up.click();
+    } else if (up._clickHandlers && up._clickHandlers.click) {
+      up._clickHandlers.click.forEach(function (fn) { fn({}); });
+    }
+    // A move renumbers + re-renders the row, so re-read it before the next step.
+    pills = container.querySelectorAll('.td-location-pill');
+  }
+  canvasEl._tdInsertStopAt = 0;
+  canvasEl._tdInsertStopBase = 0;
+};
 
 globalThis.tdWireWhere = function tdWireWhere(canvasEl) {
   if (!canvasEl) return;

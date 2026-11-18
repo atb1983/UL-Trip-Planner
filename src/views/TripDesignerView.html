@@ -6327,15 +6327,10 @@
     box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
   }
 
-  /* ── The route chain — one ordered list, top-down = travel order ── */
-  /* The pills and the road are DIRECT children of the chain (user request
-     2026-11-18: "get rid of class=\"td-route-head\" / id=\"td-route-end\"").
-     Those wrappers existed only to place the START beside the shape toggle, and
-     the shape now rides the route foot with the distance it changes — so the
-     chain has no chrome of its own to style. */
-  .td-route-chain > .td-route-dest {
-    margin-top: 10px;
-  }
+  /* ── The route surface IS the road (user request 2026-11-18: "get rid of
+     id=\"td-route-chain\" and only show the roadmap component") ── */
+  /* The pills are the INPUT LAYER now: hidden markup the road renders and
+     drives, so there is no pill row left to lay out or space. */
 
   /* The shape toggle is display:inline-flex, which out-ranks the UA's
      [hidden] rule — without this an "if applicable" control would render
@@ -9845,6 +9840,54 @@
     border-style: solid;
     background: color-mix(in srgb, var(--accent, #06b6d4) 18%, transparent);
   }
+
+  /* A GAP'S + (user request 2026-11-18: "allow me to add stops in between start
+     and destination as well"): one insert slot between two placed points,
+     revealed by the same hover / focus / tap rule as the end-of-road add. */
+  .td-roadmap-insert {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: flex-start;
+    width: 24px;
+    height: 24px;
+    margin-top: -2px;
+    padding: 0;
+    border: 1px dashed rgba(255, 255, 255, 0.18);
+    border-radius: 50%;
+    background: var(--surface, transparent);
+    color: var(--accent, #06b6d4);
+    font: inherit;
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+  }
+
+  .td-route-roadmap:hover .td-roadmap-insert,
+  .td-route-roadmap:focus-within .td-roadmap-insert,
+  .td-route-roadmap.is-add-open .td-roadmap-insert {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .td-roadmap-insert:hover,
+  .td-roadmap-insert:focus-visible {
+    border-style: solid;
+    border-color: var(--accent, #06b6d4);
+    background: color-mix(in srgb, var(--accent, #06b6d4) 14%, transparent);
+    outline: none;
+  }
+
+  /* An EMPTY position says what it would become, quietly. */
+  .td-roadmap-node.is-empty .td-roadmap-name {
+    color: var(--text-tertiary, #94a3b8);
+    font-style: italic;
+  }
+
+  .td-roadmap-node.is-empty .td-roadmap-dot { opacity: 0.55; }
 
   /* .td-roadmap-node is display:flex, which out-ranks the UA's [hidden] rule. */
   .td-roadmap-add[hidden] { display: none; }

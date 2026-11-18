@@ -139,8 +139,13 @@ globalThis.WHERE_TEMPLATE = `
       <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </div>
     <div class="td-section-body">
-      <!-- Pills chain — hidden while a route is loaded (the chip carries it) -->
-      <div class="td-route-chain" id="td-route-chain">
+      <!-- THE INPUT LAYER (user request 2026-11-18: "get rid of id=\"td-route-chain\"
+           and only show the roadmap component"). The pills are no longer a visible
+           surface: they are the data the road renders, and the road's nodes call
+           their controls (the location pickers, the clear/remove and move
+           buttons). The hidden attribute keeps them out of layout AND out of
+           the tab order, so the ONE visible route control is the road below. -->
+      <div class="td-route-inputs" id="td-route-inputs" hidden>
 
       <div class="td-location-pill" id="td-pill-origin" data-field="origin" tabindex="0" role="button" aria-label="Set origin location" data-i18n-aria-label="designer.where.originPillAria">
         <span class="td-pill-ico" aria-hidden="true">📍</span>
@@ -192,7 +197,7 @@ globalThis.WHERE_TEMPLATE = `
              pill itself stays the keyboard control). -->
         <button type="button" class="td-pill-clear" id="td-pill-dest-clear" aria-hidden="true" tabindex="-1" aria-label="Clear end point" title="Clear end point" data-i18n-aria-label="designer.where.clearEndAria" data-i18n-title="designer.where.clearEndAria">✕</button>
       </div>
-      </div><!-- /td-route-chain -->
+      </div><!-- /td-route-inputs -->
 
     <!-- ONE ROUTE SURFACE (user request 2026-11-18): the road, its facts and
          the route lifecycle share ONE card under the pills. A loaded or
@@ -205,9 +210,9 @@ globalThis.WHERE_TEMPLATE = `
            as linked stops in travel order, and each stop is a button that jumps
            to its pill — so the two views point at each other. Built by
            tdRenderRouteRoadmap (location.mjs) FROM THE PILLS, so it can never
-           list a place the chain does not hold; shown once the trip has two
-           of them, or one of them plus an end point — the Add-stop node needs
-           a road to stand on. -->
+           list a place the chain does not hold. It is ALWAYS on screen (user
+           request 2026-11-18: "only show the roadmap component"): a filled
+           place shows its name, an empty start/end is the way to set it. -->
       <div class="td-route-roadmap" id="td-route-roadmap" role="group"
         aria-label="Route map" data-i18n-aria-label="designer.where.roadmap.label" hidden>
         <span class="td-roadmap-line" aria-hidden="true"></span>
@@ -315,8 +320,8 @@ globalThis.WHERE_TEMPLATE = `
              TripMapPreviewCard.actionState() is the single owner and
              tdRefreshRouteActions mirrors it, so the two surfaces can never
              disagree about when an action is available. Note the bar is
-             OUTSIDE #td-route-chain, which is hidden while a route is
-             applied — the row stays reachable regardless: an applied
+             OUTSIDE the always-hidden input layer, so a route being applied
+             cannot take it away — the row stays reachable regardless: an applied
              LIBRARY route yields neither action (canCalculate needs no
              route; canSave needs an id-less one), while a trip's OWN
              restored record still offers Save when it describes a path

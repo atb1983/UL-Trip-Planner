@@ -2549,7 +2549,7 @@ async function runTests() {
     t.assert(st.destination === 'Camp' && st.origin === 'Lone Pine, CA',
       'the WHERE chain is still restored (the trip keeps its places)');
     const applied = sb.canvas.querySelector('#td-route-applied');
-    const chain = sb.canvas.querySelector('#td-route-chain');
+    const chain = sb.canvas.querySelector('#td-route-inputs');
     const trigger = sb.canvas.querySelector('#td-route-open');
     t.assert(applied && applied.hidden === false && chain && chain.hidden === true
       && trigger && trigger.hidden === true,
@@ -2568,8 +2568,8 @@ async function runTests() {
       'the chip\'s ✕ drops the trip-local route');
     t.assert(st.origin === 'Lone Pine, CA' && st.destination === 'Camp',
       'but keeps every place (dropping a derived route must not erase the trip)');
-    t.assert(chain.hidden === false && applied.hidden === true,
-      'and the manual chain returns to the section');
+    t.assert(chain.hidden === true && applied.hidden === true,
+      'and the section returns to the road alone (no chip, pill layer never shown)');
 
     // A record that NO LONGER describes the chain is refused by the staleness
     // verdict — never a WRONG route on screen.
@@ -2593,8 +2593,8 @@ async function runTests() {
     t.assert(sb.canvas._tdRoute === null,
       'a record that drifted from the chain is NOT applied (got '
         + JSON.stringify(sb.canvas._tdRoute && sb.canvas._tdRoute.name) + ')');
-    t.assert(applied.hidden === true && chain.hidden === false,
-      'the section stays on the manual chain — nothing wrong is published');
+    t.assert(applied.hidden === true && chain.hidden === true,
+      'the section stays on the manual places — nothing wrong is published');
     t.assert(st.route && st.route.name === 'Old Ridge',
       'the state slot still carries the record (fail-soft, not deleted)');
 
@@ -5675,7 +5675,7 @@ async function runTests() {
         JSON.stringify(sb.canvas._tdRoute && sb.canvas._tdRoute.id) + ')');
 
     const applied = sb.canvas.querySelector('#td-route-applied');
-    const chain = sb.canvas.querySelector('#td-route-chain');
+    const chain = sb.canvas.querySelector('#td-route-inputs');
     const trigger = sb.canvas.querySelector('#td-route-open');
     t.assert(applied && applied.hidden === false,
       'edit: the applied-route chip owns the section');
@@ -5706,9 +5706,9 @@ async function runTests() {
     t.assert(stGone && stGone.routeId === 'sr-lib-1' && !sbGone.canvas._tdRoute,
       'a deleted library route leaves the trip on its manual chain (routeId preserved, nothing fabricated)');
     const appliedGone = sbGone.canvas.querySelector('#td-route-applied');
-    const chainGone = sbGone.canvas.querySelector('#td-route-chain');
-    t.assert(appliedGone && appliedGone.hidden === true && chainGone && chainGone.hidden === false,
-      '…and WHERE stays on the manual chain (no chip for a route that is not there)');
+    const chainGone = sbGone.canvas.querySelector('#td-route-inputs');
+    t.assert(appliedGone && appliedGone.hidden === true && chainGone && chainGone.hidden === true,
+      '…and WHERE stays on the manual places (no chip for a route that is not there; the pill input layer is never shown)');
   });
 
   // Group 23b5 — Saved Routes → "Plan Trip" route handoff (user report:
@@ -14989,24 +14989,22 @@ async function runTests() {
     // expand this"). With the map off the bar that carries the applied chip is
     // hidden, so the pills chain — the section's editable form — has to stand
     // in; the chain may only stand down while the chip can be seen.
-    const chain = sb.canvas.querySelector('#td-route-chain');
+    const chain = sb.canvas.querySelector('#td-route-inputs');
     const applied = sb.canvas.querySelector('#td-route-applied');
     sb.win.localStorage.setItem('plugin_map', 'false');
     applied.hidden = false;
-    chain.hidden = true;
     sb.sandbox.tdSyncPluginSections(sb.canvas, sb.sandbox.window.__tripDesignerState);
-    t.assert(chain.hidden === false,
-      'map off + applied route: the pills chain stays visible (the hidden bar cannot carry the chip)');
+    t.assert(chain.hidden === true,
+      'map off: the pill input layer stays hidden — the road is the visible surface');
     sb.win.localStorage.setItem('plugin_map', 'true');
     sb.sandbox.tdSyncPluginSections(sb.canvas, sb.sandbox.window.__tripDesignerState);
     t.assert(chain.hidden === true,
-      'map back on: the applied chip is visible again, so the chain stands down');
+      'map back on: still no pill row — nothing toggles it');
 
     // …and the APPLY path applies the same rule, not a second opinion.
     const mapSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'map.mjs'), 'utf8');
-    t.assert(/var barShowsChip = !!\(barEl && barEl\.style && barEl\.style\.display !== 'none'\)/.test(mapSrc)
-      && /chain\.hidden = barShowsChip/.test(mapSrc),
-      'apply: the chain stands down only when the bar can show the applied chip');
+    t.assert(!/td-route-chain/.test(mapSrc) && !/chain\.hidden/.test(mapSrc),
+      'apply: map.mjs no longer knows a chain surface — the road renders the applied route as-is');
   });
 
   await tester.group('Canvas Trip Map Preview resolves at MOUNT when TripMapPreviewCard loads late (ESM hoisting)', async (t) => {
@@ -16845,8 +16843,8 @@ async function runTests() {
     // ── Static: markup ─────────────────────────────────────────────
     t.assert(/id="td-route-bar"[\s\S]*?id="td-route-open"[\s\S]*?id="td-route-applied"[\s\S]*?id="td-route-clear"/.test(mjsSrc),
       'WHERE template has the Route bar: idle Load trigger + applied chip with ✕ clear');
-    t.assert(/id="td-route-chain"[\s\S]*?id="td-pill-origin"[\s\S]*?id="td-pill-dest"/.test(mjsSrc),
-      'pills chain (origin → dest) wrapped in #td-route-chain for hide-on-apply');
+    t.assert(/id="td-route-inputs"[\s\S]*?id="td-pill-origin"[\s\S]*?id="td-pill-dest"/.test(mjsSrc),
+      'pills live in the always-hidden input layer; the road is the only route surface');
     t.assert(/>Add end point<\/span>/.test(mjsSrc),
       'destination pill renamed to "Add end point" (chain mental model)');
     t.assert(/id="td-route-picker"[\s\S]*?id="td-route-search"[\s\S]*?id="td-route-list"[\s\S]*?(id="td-route-create"[\s\S]*?id="td-route-use"|id="td-route-use"[\s\S]*?id="td-route-create")/.test(mjsSrc),
@@ -17335,7 +17333,7 @@ async function runTests() {
     stBefore.destinations = savedDests;
     stBefore['destination-1Lat'] = 37.76; stBefore['destination-1Lon'] = -119.51;
     stBefore['destination-2Lat'] = 37.79; stBefore['destination-2Lon'] = -119.48;
-    const chain = sb.canvas.querySelector('#td-route-chain');
+    const chain = sb.canvas.querySelector('#td-route-inputs');
     const trigger = sb.canvas.querySelector('#td-route-open');
     const applied = sb.canvas.querySelector('#td-route-applied');
     const details = sb.canvas.querySelector('#td-canvas-route-details');
@@ -20047,7 +20045,7 @@ async function runTests() {
     t.assert(/id="td-route-bar"[\s\S]*?id="td-route-open"[\s\S]*?td-route-lbl--quiet[\s\S]*?id="td-route-actions"[\s\S]*?id="td-route-calc"[\s\S]*?id="td-route-applied"/.test(mjsSrc)
       && /class="td-route-applied-detail"[\s\S]*?id="td-route-save"[\s\S]*?id="td-route-download"/.test(mjsSrc),
       'Calculate stays in the route-action strip; Save and Download are integrated into the applied route detail');
-    t.assert(/id="td-route-chain"[\s\S]*?id="td-route-actions"/.test(mjsSrc),
+    t.assert(/id="td-route-inputs"[\s\S]*?id="td-route-actions"/.test(mjsSrc),
       '...and AFTER the chain, so the bar sits below the pills form');
     t.assert(/\.td-route-bar\s*\{[^}]*flex-wrap:\s*wrap/.test(htmlSrc)
       && /\.td-route-actions\s*\{[^}]*flex:\s*0 0 auto/.test(htmlSrc),
