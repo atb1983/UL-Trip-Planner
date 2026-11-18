@@ -189,5 +189,28 @@ check('a note from a previous window is replaced, never left stale', function ()
   if (!/fits/.test(ctx.__canvasHost.textContent)) throw new Error('stale copy: ' + ctx.__canvasHost.textContent);
 });
 
+check('grades the score draft, so a routed distance is not read as 0', function () {
+  let seen = null;
+  const ctx = load({
+    atRouteFeasibility: function (d) {
+      seen = d;
+      return { canScore: true, verdict: 'infeasible', sev: 'high', penalty: 28,
+        kmPerDay: 160, neededMin: 2259, availableMin: 600, overrunMin: 1659 };
+    },
+    tdEnvScoreDraft: function () {
+      return { distance: 160, activity: 'walk', durationDays: 0.0833, intensity: 'low' };
+    }
+  });
+  // The live state holds no distance of its own — the 160 km are measured from
+  // the located points by the score draft's resolver (user report: "2h for
+  // doing a 160km trip. I still dont see any point deductions or warning").
+  ctx.__state = { startDate: '2026-11-18T20:55', durationDays: 0.0833, distance: 0, activity: 'walk' };
+  ctx.__canvasHost = makeHost();
+  ctx.tdRefreshWhenPaceNote(ctx.__canvas);
+  eq(ctx.__canvasHost.hidden, false, 'visible for the 160 km trip');
+  if (!seen || seen.distance !== 160) throw new Error('graded ' + JSON.stringify(seen));
+  eq(ctx.__canvasHost.classes['is-severe'], true, 'severe class');
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed\n');
 process.exit(failed ? 1 : 0);

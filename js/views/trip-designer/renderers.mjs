@@ -1809,11 +1809,25 @@ globalThis.tdEnvScoreDraft = function tdEnvScoreDraft(state) {
   // call reads them in the canonical precedence instead of re-declaring it.
   var dist = 0;
   try {
-    var _tdDist = (typeof window !== 'undefined' && window.TripDistance) ||
-      (typeof globalThis !== 'undefined' && globalThis.TripDistance) || null;
-    if (_tdDist && typeof _tdDist.km === 'function') {
-      var _km = _tdDist.km(state, { fallback: 0 });
-      if (typeof _km === 'number' && isFinite(_km)) dist = _km;
+    // The SAME answer the Details pill and the Trip Summary row print:
+    // `tdTripDistanceLabel.km` (form.mjs) resolves the trip's own distance and,
+    // when it has none, MEASURES the located points. Reading only the alias
+    // family graded a Ciudad Real → Madrid trip as 0 km while the Plan Review
+    // row beside it said 160 km, so the Route row charged nothing, the score
+    // read 100/100 and the WHEN pace note had no distance to grade (user report
+    // 2026-11-18: "2h for doing a 160km trip. I still dont see any point
+    // deductions or warning").
+    if (typeof tdTripDistanceLabel === 'function' && typeof tdTripDistanceLabel.km === 'function') {
+      var _ownKm = Number(tdTripDistanceLabel.km(state));
+      if (isFinite(_ownKm) && _ownKm > 0) dist = _ownKm;
+    }
+    if (!(dist > 0)) {
+      var _tdDist = (typeof window !== 'undefined' && window.TripDistance) ||
+        (typeof globalThis !== 'undefined' && globalThis.TripDistance) || null;
+      if (_tdDist && typeof _tdDist.km === 'function') {
+        var _km = _tdDist.km(state, { fallback: 0 });
+        if (typeof _km === 'number' && isFinite(_km) && _km > 0) dist = _km;
+      }
     }
   } catch (_) { /* distance is optional; the scorer then charges no pacing */ }
   var origin = (typeof tdEnvSelectedLocLabel === 'function') ? tdEnvSelectedLocLabel(state) : '';
