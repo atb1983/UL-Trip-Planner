@@ -8773,6 +8773,29 @@ function _scanTripTemps(dayArr, draft) {
               result.changed = true;
             }
           }
+          // A PLAN RE-STATES ITS ROW'S FILING. The category was written once, at
+          // creation — and a plan meal states no category of its own, so it was
+          // filed under the pack's unclassified fallback. Every later sync found
+          // the row and changed nothing, so the wrong filing was permanent (user
+          // report 2026-11: a confirmed pack drew a picked meal under
+          // Essentials · Accessory · Detail instead of the meal plan's Cook &
+          // Hydration section). Only a plan row is re-filed here: the row's
+          // filing belongs to the plan that writes it, and a hand-named row is
+          // never touched.
+          if (opts.category && (opts.src === 'plan' || gearPackIsPlanRow(name))) {
+            var restatedCat = _catOfItem({ name: name, category: String(opts.category) });
+            if (restatedCat && ax.category !== restatedCat) {
+              ax.category = restatedCat;
+              result.changed = true;
+            }
+            if (opts.sub) {
+              var restatedSub = _subFull(opts.category, opts.sub);
+              if (String(ax.subcategory || '') !== restatedSub) {
+                ax.subcategory = restatedSub;
+                result.changed = true;
+              }
+            }
+          }
           if (opts.ghost) ax._ghost = true;
           break;
         }

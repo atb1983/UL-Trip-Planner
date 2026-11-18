@@ -5331,6 +5331,68 @@ function _gpRunPackAll(names, opts) {
   }
 
   /**
+   * THE PLAN'S MEALS ARE FILED UNDER COOK & HYDRATION > FOOD.
+   *
+   * The writer that put a picked meal on the checklist stated no category, so
+   * the pack filed it by its unclassified fallback and drew a confirmed pack's
+   * meal under Essentials · Accessory · Detail beside the water/tabs rows that
+   * had stated their own (user report 2026-11: "it should be under cook and
+   * hydration's from your meal plan's section"). The writer states the pair now;
+   * this reaches the rows it already wrote.
+   *
+   * A meal is recognisable without a marker: it is a PLAN row with NO
+   * subcategory (every derived water/electrolyte row carries one). Re-filed
+   * through the ONE mutation, which owns the plan entry and its placeholder, and
+   * idempotent — a row already filed this way is skipped before the write.
+   */
+  function _refilePlanMeals() {
+    var changed = 0;
+    try {
+      var packedKeys = _packedKeySet(_getPackedState() || {});
+      var seen = {};
+      // A meal can be a plan entry (unpacked) or exist only as the packed
+      // placeholder it was ticked into, so BOTH lists are read. The placeholder
+      // is where a packed row keeps its filing, and it is the half the row's
+      // detail popover states.
+      var consider = function (rawName, category, sub, weight) {
+        var nm = String(rawName || '');
+        if (!nm || seen[nm]) return;
+        seen[nm] = true;
+        if (String(sub || '')) return;
+        if (category === 'Cook & Hydration') return;
+        try { if (!gearPackIsPlanRow(nm)) return; } catch (_) { return; }
+        var packed = _packedKeyHas(packedKeys, nm);
+        gearPackChecklistMutation('add', {
+          name: nm,
+          category: 'Cook & Hydration',
+          sub: 'Food',
+          weight: Number(weight) || 0,
+          src: 'plan',
+          ghost: true,
+          packed: packed,
+          unpacked: !packed,
+          syncWeight: true,
+        });
+        changed++;
+      };
+      var items = (typeof _getGearItems === 'function') ? (_getGearItems() || []) : [];
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i] || {};
+        consider(it._name || it.name || it.item, it.category, it.subcategory || it.sub, it.weight);
+      }
+      var ghosts = {};
+      try { ghosts = _getGhostPacked() || {}; } catch (_) { ghosts = {}; }
+      for (var gk in ghosts) {
+        if (!Object.prototype.hasOwnProperty.call(ghosts, gk)) continue;
+        var g = ghosts[gk] || {};
+        if (g.src !== 'plan') continue;
+        consider(gk, g.cat, g.sub, g.wt);
+      }
+    } catch (_) { changed = 0; }
+    return changed;
+  }
+
+  /**
    * ONE ROW PER PLAN BASE — the repair for checklists a previous build left with
    * two spellings of the same plan row ("Water Carry 0.4L" beside "Water Carry
    * 0.7L").
@@ -5656,6 +5718,10 @@ function _gpRunPackAll(names, opts) {
     // the paint cannot draw the stale amount beside the current one
     // (`_pruneStalePlanSpellings`).
     _pruneStalePlanSpellings();
+    // …and plan meals filed by the writer that stated no category, so a row the
+    // pack put in its unclassified bucket is moved to the meal plan's own
+    // section on the next mount (`_refilePlanMeals`).
+    _refilePlanMeals();
     // …and a packed row whose CLOSET item was deleted goes too, BEFORE the
     // paint reads the checklist: `gearPackPurgeRemovedClosetItems` only drops
     // rows the pack recorded as owned (a placeholder the user typed was never in

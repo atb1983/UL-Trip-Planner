@@ -15647,6 +15647,38 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'and its placeholder moved with it, at the new grams (got ' + JSON.stringify(ghosts) + ')');
   });
 
+  // A PLAN MEAL FILED BY THE OLD WRITER IS MOVED ON THE NEXT MOUNT (user report
+  // 2026-11: a confirmed pack drew the picked meal under Essentials ·
+  // Accessory · Detail; "it should be under cook and hydration's from your meal
+  // plan's section"). A plan row with NO subcategory is a meal — every derived
+  // water/electrolyte row carries one — so the repair can recognise it without a
+  // marker, and it re-files both the plan entry and the row's placeholder.
+  await tester.group('a mount re-files plan meals the old writer left unfiled', (t) => {
+    const storage = {
+      'td_gear_checklist': JSON.stringify({ 'Cheese, crackers & olives': true }),
+      'td_gear_packed_missing': JSON.stringify({
+        'Cheese, crackers & olives': { cat: 'Essentials', wt: 60, src: 'plan' },
+      }),
+      'td_gear_plan_rows': JSON.stringify(['cheese, crackers & olives']),
+    };
+    const sb = buildSandbox({ storage });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const moved = sb.sandbox._refilePlanMeals();
+    t.assert(moved >= 1, 'the repair re-files the meal (got ' + moved + ')');
+    const ghost = JSON.parse(storage.td_gear_packed_missing || '{}')['Cheese, crackers & olives'] || {};
+    t.assert(ghost.cat === 'Cook & Hydration' && ghost.sub === 'Food',
+      'its placeholder states Cook & Hydration > Food (got ' + JSON.stringify(ghost) + ')');
+    const plan = (sb.sandbox._getGearItems() || []).find(function (r) {
+      return String(r && (r._name || r.name || r.item)) === 'Cheese, crackers & olives';
+    });
+    t.assert(plan && plan.category === 'Cook & Hydration',
+      'and the row itself is filed there (got ' + JSON.stringify(plan && plan.category) + ')');
+
+    // A row that already states the filing is not rewritten on every mount.
+    const second = sb.sandbox._refilePlanMeals();
+    t.assert(second === 0, 'the repair is idempotent (got ' + second + ')');
+  });
+
   await tester.group('a mount collapses a stale plan spelling left by an older build', (t) => {
     // The ONE-TIME REPAIR: checklists an older build wrote with two spellings of
     // one plan row are collapsed on the next mount, so the stale amount stops

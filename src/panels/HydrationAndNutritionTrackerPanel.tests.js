@@ -8491,6 +8491,14 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(added.some((r) => String(r.name || '').indexOf('Oats & nuts') === 0),
       'the meal picked after the first paint reaches the checklist (got '
         + JSON.stringify(added.map((r) => r.name)) + ')');
+    // THE PLAN'S FILING TRAVELS WITH THE ROW (user report 2026-11: a confirmed
+    // pack drew the picked meal under Essentials · Accessory · Detail). A meal
+    // states no category of its own, so without this pair the pack falls back to
+    // its unclassified bucket.
+    const oatRow = added.find((r) => String(r.name || '').indexOf('Oats & nuts') === 0) || {};
+    t.assert(oatRow.category === 'Cook & Hydration' && oatRow.sub === 'Food',
+      'and it states Cook & Hydration > Food, the meal plan\u2019s own section (got '
+        + JSON.stringify({ category: oatRow.category, sub: oatRow.sub }) + ')');
   });
 
   // WATER LOGGED ELSEWHERE COUNTS HERE (user request 2026-11-18): the wrap /
