@@ -235,6 +235,44 @@ function _scenarioResult() {
     return hsc.calculate(hsc.tripDraftScenario({}, { weatherPrimary: true })) || null;
   } catch (_) { return null; }
 }
+// THE INTAKE ROW'S TARGET IS THE PLAN'S NUMBER (user report 2026-11: "the
+// recommendation is different than what the meal and hydration water cell is
+// saying ... it should match"). It used to read `totalWater` from a scenario
+// built out of an EMPTY draft, so it planned the engine's default outing beside
+// a planner that planned this trip's own hours — a 2 h 24 walk stated 1.6 L
+// here and 0.4 L in the Water Carry cell it is supposed to agree with.
+//
+// Same two sources as the Hydration & Nutrition card, in the same order:
+//  1. the amount the person CONFIRMED with the planner's steppers, which lives
+//     in `td_hnp_plan_adjust` (the planner is its only writer — the same record
+//     the Hydration Tracker card and the Trip Dialer's live cell read);
+//  2. the engine's human water for THIS trip's draft (`humanWater`, not
+//     `totalWater`: that one bundles the pets' share, and this row logs what a
+//     PERSON drank).
+function _planWaterLiters(props) {
+  var draft = _readDraft(props) || {};
+  try {
+    var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
+    var key = '';
+    if (M && typeof M.surfaceTripKey === 'function') key = M.surfaceTripKey(draft) || '';
+    if (!key && M && typeof M.mealTripKey === 'function') key = M.mealTripKey(draft) || '';
+    var ls = (typeof window !== 'undefined') ? window.localStorage : null;
+    if (key && ls) {
+      var all = JSON.parse(String(ls.getItem('td_hnp_plan_adjust') || '') || '{}');
+      var mine = (all && typeof all === 'object' && !Array.isArray(all)) ? all[key] : null;
+      var chosen = mine ? Number(mine.water) : NaN;
+      if (isFinite(chosen) && chosen > 0) return chosen;
+    }
+  } catch (_) { /* unreadable record — the engine answers */ }
+  try {
+    var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+    if (!hsc || typeof hsc.calculate !== 'function' || typeof hsc.tripDraftScenario !== 'function') return null;
+    var scen = hsc.calculate(hsc.tripDraftScenario(draft)) || {};
+    if (typeof scen.humanWater === 'number' && isFinite(scen.humanWater) && scen.humanWater > 0) return scen.humanWater;
+    return (typeof scen.totalWater === 'number' && isFinite(scen.totalWater)) ? scen.totalWater : null;
+  } catch (_) { return null; }
+}
+
 function _hydrationPacePerHour() {
   var scen = _scenarioResult();
   if (!scen) return null;
@@ -659,7 +697,7 @@ function _renderIntakeLog(cat, props) {
   var scen = _scenarioResult();
   var isWater = cat === 'water';
   var rec = isWater
-    ? (scen && typeof scen.totalWater === 'number' ? scen.totalWater : null)
+    ? _planWaterLiters(props)
     : (scen && typeof scen.foodKg === 'number' ? Math.round(scen.foodKg * 1000) : null);
   var cur = isWater ? waterL : foodG;
   var curTxt = isWater ? waterL.toFixed(1) + ' L' : foodG + ' g';
