@@ -251,5 +251,26 @@ check('re-reads when any trip value changes, not only the WHEN chips', function 
   }
 });
 
+check('an overnight plan says the nights are already paid for', function () {
+  const two = noteCtx(chosen, function () {
+    return { canScore: true, verdict: 'tight', sev: 'med', penalty: 6, kmPerDay: 13,
+      neededMin: 540, availableMin: 700, overrunMin: 0, nights: 2 };
+  });
+  if (!/2 nights/.test(two.textContent)) throw new Error('nights missing: ' + two.textContent);
+  if (!/tight/.test(two.textContent)) throw new Error('tier copy missing: ' + two.textContent);
+
+  const one = noteCtx(chosen, function () {
+    return { canScore: true, verdict: 'ok', sev: '', penalty: 0, kmPerDay: 8,
+      neededMin: 240, availableMin: 600, overrunMin: 0, nights: 1 };
+  });
+  if (!/One night/.test(one.textContent)) throw new Error('singular night missing: ' + one.textContent);
+
+  const day = noteCtx(chosen, function () {
+    return { canScore: true, verdict: 'ok', sev: '', penalty: 0, kmPerDay: 8,
+      neededMin: 240, availableMin: 600, overrunMin: 0, nights: 0 };
+  });
+  if (/night/i.test(day.textContent)) throw new Error('a day trip has no nights to state: ' + day.textContent);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed\n');
 process.exit(failed ? 1 : 0);

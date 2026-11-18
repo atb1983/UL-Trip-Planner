@@ -573,7 +573,16 @@ function atRouteFeasibility(draft) {
     // A normal day of usable hours, and the window must still hold them once
     // the nights are paid for. Whichever is smaller is what the plan lends.
     var daylightMin = days * AT_ROUTE_DAY_MOVING_HOURS * 60;
-    var windowMin = Math.max(0, days * 24 * 60 - sleepMin - pitchMin);
+    // The ELAPSED window is the trip's OWN. `days` is the PACING-DAY divisor
+    // that makes a sub-day trip's rate printable (26 km over one walking day),
+    // not the time the plan lends: a 2–4 h outing was being graded against a
+    // full 10 h day, so 26 km in two hours read as "fits" (user request
+    // 2026-11-18: "Grade a sub-day trip against its own elapsed window instead
+    // of a full pacing day"). A day or longer is unchanged — raw days ARE the
+    // pacing days there.
+    var rawDays = Number(draft.durationDays);
+    if (!isFinite(rawDays) || rawDays <= 0) rawDays = days;
+    var windowMin = Math.max(0, rawDays * 24 * 60 - sleepMin - pitchMin);
     var availableMin = Math.round(Math.min(daylightMin, windowMin));
     var neededMin = movingMin + breakMin;
     if (availableMin <= 0) return out;

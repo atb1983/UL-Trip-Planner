@@ -6256,8 +6256,22 @@ tester.group('Group 24-Z — pack weight reads the packed checklist, not the clo
     intensity: 'low', origin: 'Mock City', crew: 'solo',
     durationDays: 0.1, distance: 10, activity: 'walk'
   });
-  tester.assert(!hasDeduction(subDay.deductions, 'Route pacing'),
-    'a 10 km / 2-3 h walk paces as ONE day (10 km/day vs walk capacity) → no penalty');
+  // The RATE is per pacing day still (10.0 km/day, never 100.0), and the
+  // sub-day plan is now graded against its OWN 2.4 h window: 10 km at walk pace
+  // plus its breaks needs ~2 h 45 m, so being short is a real finding — while
+  // the fractional `durationDays` arithmetic must never come back into the copy
+  // (user request 2026-11-18: grade a sub-day trip against its elapsed window).
+  const subWhyNow = (subDay.deductions || []).filter(function (d) { return d.label === 'Route pacing'; })[0];
+  tester.assert(!subWhyNow || !/100\.0 km\/day|over 0\.1 day/.test(subWhyNow.why || ''),
+    'the sub-day rate stays per pacing day (10.0 km/day), never 100.0');
+  // 6 km needs ~1 h 39 m with its breaks, well inside the 2.4 h window, so a
+  // sub-day trip that genuinely fits is still uncharged.
+  const quickFits = sc.sb.window.atComputeTripScore({
+    intensity: 'low', origin: 'Mock City', crew: 'solo',
+    durationDays: 0.1, distance: 6, activity: 'walk'
+  });
+  tester.assert(!hasDeduction(quickFits.deductions, 'Route pacing'),
+    'a 6 km quick walk still fits its own 2-3 h window');
   // The reason line must not print the removed arithmetic either.
   const subWhy = (subDay.deductions || []).filter(function (d) { return d.label === 'Route pacing'; })[0];
   tester.assert(!subWhy || !/over 0\.1 day/.test(subWhy.why || ''),
@@ -15117,6 +15131,17 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       // km/day capacity. Fifty km cannot fit one day's usable hours once breaks
       // are paid for; the same ground over three days can, and its nights are
       // not walking time.
+      // A sub-day trip is graded against its OWN elapsed window, not a full
+      // pacing day: 26 km in a 2–4 h walk never fits two hours of daylight.
+      var quick = w.atRouteFeasibility({ activity: 'walk', distance: 26, durationDays: 0.1 });
+      tester.assert(quick.canScore && quick.verdict === 'infeasible' && quick.availableMin <= 150,
+        'a 2-4 h trip lends its own window, not a full day (got ' + quick.availableMin + ' min)');
+      var shortWalk = w.atRouteFeasibility({ activity: 'walk', distance: 4, durationDays: 0.1 });
+      tester.assert(shortWalk.verdict === 'ok',
+        'a 4 km quick walk still fits its own window (got ' + shortWalk.verdict + ')');
+      var longDay = w.atRouteFeasibility({ activity: 'walk', distance: 12, durationDays: 1 });
+      tester.assert(longDay.availableMin === 600,
+        'a full day still lends a 10-hour day (got ' + longDay.availableMin + ')');
       var harsh = w.atRouteFeasibility({ activity: 'hike', distance: 50, durationDays: 1 });
       tester.assert(harsh.canScore && harsh.verdict === 'infeasible' && harsh.sev === 'high'
         && harsh.penalty >= 15,

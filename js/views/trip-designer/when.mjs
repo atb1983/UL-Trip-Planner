@@ -236,6 +236,16 @@ globalThis.tdRefreshWhenPaceNote = function tdRefreshWhenPaceNote(canvasEl) {
       : tdI18nFmt('designer.when.paceOk',
         'This window fits — {n} km/day needs {h} of walking; the window leaves {a}.',
         { n: n, h: h, a: tdPaceDurLabel(check.availableMin) });
+  // Nights are PAID in that budget (8 h sleep + 45 min pitch each), so an
+  // overnight plan says so — otherwise "the window leaves 9 h 15 m" reads as a
+  // full day with no explanation of where the rest went (user request
+  // 2026-11-18). One sentence, appended: the tier copy keeps its own word order.
+  var nights = Number(check.nights) || 0;
+  if (nights > 0) {
+    txt += ' ' + (nights === 1
+      ? tdI18nFmt('designer.when.paceNightOne', 'One night\u2019s sleep and pitch are already taken out.', {})
+      : tdI18nFmt('designer.when.paceNightMany', '{k} nights\u2019 sleep and pitch are already taken out.', { k: nights }));
+  }
   host.textContent = txt;
   host.hidden = false;
   if (host.classList) {
