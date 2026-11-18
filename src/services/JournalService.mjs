@@ -1092,9 +1092,16 @@ function _noteSignature(note) {
  * own entry wins on an id collision — it is the copy the reader is looking at —
  * but an id it does not know about is brought forward, never discarded.
  *
+ * A REMOVAL is the one write that must not merge: `removeIntake` read the log,
+ * took an entry out and is saving exactly that, so bringing the stored copy
+ * forward would put the drink back (the clear-log path and the Nearby Trails
+ * plan row both depend on the removal sticking). `skipIntakeMerge` is set by
+ * that writer alone — every editor's whole-state save keeps the protection.
+ *
  * @param {object} state
+ * @param {{skipIntakeMerge?: boolean}=} opts
  */
-function saveJournalState(state) {
+function saveJournalState(state, opts) {
   if (!state || typeof state !== 'object') return;
   state.version = CURRENT_SCHEMA_VERSION;
   try {
@@ -1104,7 +1111,7 @@ function saveJournalState(state) {
         var raw = window.localStorage.getItem(STORAGE_KEY);
         stored = raw ? JSON.parse(raw) : null;
       } catch (_) { stored = null; }
-      _mergeIntakeFromStored(state, stored);
+      if (!(opts && opts.skipIntakeMerge)) _mergeIntakeFromStored(state, stored);
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     }
   } catch (_) {}
@@ -1246,6 +1253,12 @@ function removeIntake(criteria) {
   var wantKind = (raw.kind === 'water' || raw.kind === 'food') ? raw.kind : '';
   var wantSource = String(raw.source == null ? '' : raw.source).trim();
   var wantId = String(raw.id == null ? '' : raw.id).trim();
+  // AN AMOUNT, so a caller can take back ONE statement of it (the Nearby Trails
+  // plan row logs its litres when it is ticked and takes them back when it is
+  // unticked) without deleting the day's other drinks. `limit` bounds the sweep;
+  // absent, every match is removed, which is what the clear-all path wants.
+  var wantMl = Number(raw.amountMl);
+  var limit = Math.round(Number(raw.limit));
   var kept = [];
   var removedWaterMl = 0;
   var removed = 0;
@@ -1256,6 +1269,8 @@ function removeIntake(criteria) {
     if (wantKind && String(it.kind || '') !== wantKind) match = false;
     if (wantSource && String(it.source || '') !== wantSource) match = false;
     if (wantId && String(it.id || '') !== wantId) match = false;
+    if (isFinite(wantMl) && wantMl > 0 && Number(it.amountMl) !== wantMl) match = false;
+    if (match && limit > 0 && removed >= limit) { kept.push(it); continue; }
     if (match) {
       removed++;
       if (String(it.kind || '') === 'water') {
@@ -1273,7 +1288,7 @@ function removeIntake(criteria) {
     var total = Math.max(0, (isFinite(litres) ? litres : 0) - removedWaterMl / 1000);
     day.waterConsumed = String(Math.round(total * 10) / 10);
   }
-  saveJournalState(state);
+  saveJournalState(state, { skipIntakeMerge: true });
   _announceIntake(dayKey);
   return removed;
 }

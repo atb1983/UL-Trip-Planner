@@ -142,11 +142,12 @@ function createMockElement(tag) {
         // no handler (the same reason the intake buttons are cached below).
         if (this._planBtns && this._planSig === this._innerHTML) return this._planBtns;
         const btns = [];
-        const rePlan = /data-wr-plan-log="([^"]+)"/g;
+        const rePlan = /<button[^>]*data-wr-plan-log="([^"]+)"[^>]*>/g;
         let mPlan;
         while ((mPlan = rePlan.exec(this._innerHTML)) !== null) {
           const b = createMockElement('button');
           b.setAttribute('data-wr-plan-log', mPlan[1].replace(/&amp;/g, '&'));
+          if (/data-wr-plan-water="1"/.test(mPlan[0])) b.setAttribute('data-wr-plan-water', '1');
           btns.push(b);
         }
         this._planBtns = btns;
@@ -733,6 +734,31 @@ const tester = new SimpleTester();
     const d = new Date();
     const isoDay = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
       + '-' + String(d.getDate()).padStart(2, '0');
+
+    // A WATER ROW STATES ITS LITRES IN TODAY'S LOG (user request 2026-11: "make
+    // pressing the widget's water plan row also add its litres to today's logged
+    // intake"), and takes them back when it is unticked — one gesture, one total.
+    const dayWater = () => {
+      const map = JSON.parse(sandbox.localStorage.getItem('td_water_intake_log') || '{}');
+      const keys = Object.keys(map);
+      return keys.length ? Number(map[keys[0]].waterL) || 0 : 0;
+    };
+    slot.querySelectorAll('[data-wr-plan-log]')
+      .find((b) => b.getAttribute('data-wr-plan-log') === 'Water Carry 0.4L')
+      .trigger('click');
+    t.assert(dayWater() === 0.4, 'the water row adds the 0.4 L it states (got ' + dayWater() + ')');
+    // The card is re-mounted, so the assertion is about what a fresh paint reads
+    // from the log (the harness slot keeps its mount markup after a body repaint).
+    const afterWater = createMockElement('div');
+    sandbox.mountNearbyTrailsWidget(afterWater);
+    t.assert(/wr-intake-val">0\.4 L/.test(afterWater.innerHTML),
+      'and the card states the new total (got '
+        + (afterWater.innerHTML.match(/wr-intake-val">[^<]*/) || ['none'])[0] + ')');
+    slot.querySelectorAll('[data-wr-plan-log]')
+      .find((b) => b.getAttribute('data-wr-plan-log') === 'Water Carry 0.4L')
+      .trigger('click');
+    t.assert(dayWater() === 0, 'unticking takes the same litres back (got ' + dayWater() + ')');
+
     const mealBtn = slot.querySelectorAll('[data-wr-plan-log]')
       .find((b) => b.getAttribute('data-wr-plan-log') === 'Oats & nuts');
     mealBtn.trigger('click');
