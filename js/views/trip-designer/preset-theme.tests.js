@@ -121,5 +121,16 @@ check('the roadmap lists only filled pills, in chain order', () => {
   assert.strictEqual(steps.length, 2, 'an unfilled or empty pill is not a stop');
 });
 
+check('each point states the leg that reaches it, gaps included', () => {
+  const sb = buildSandbox({});
+  // 3 points measured (legs 10 and 6) → the middle and last carry a distance.
+  assert.strictEqual(JSON.stringify(sb.tdLegByPoint(3, [10, 6], [1, 2])), JSON.stringify([0, 10, 6]));
+  // A duplicate pick (zero gap) is skipped, so the leg lands on the point it
+  // actually reaches — 4 points, the second leg ending at index 3.
+  assert.strictEqual(JSON.stringify(sb.tdLegByPoint(4, [10, 6], [1, 3])), JSON.stringify([0, 10, 0, 6]));
+  // Nothing measured → every entry is zero, so no node invents a distance.
+  assert.strictEqual(JSON.stringify(sb.tdLegByPoint(2, [], [])), JSON.stringify([0, 0]));
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed === 0 ? 0 : 1);

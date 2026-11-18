@@ -1157,3 +1157,19 @@ globalThis.tdRoadmapSteps = function tdRoadmapSteps(pills) {
   }
   return out;
 };
+
+// Where each measured leg ENDS: legs[] skips zero-length gaps, so a leg index is
+// not a point index. Returns one entry per point — 0 for the start and for any
+// point a skipped gap left unlabelled — so the roadmap can state "distance from
+// the point above" without guessing an alignment (user request 2026-11-18).
+globalThis.tdLegByPoint = function tdLegByPoint(pointCount, legs, legEnds) {
+  var out = [];
+  var n = Math.max(0, Number(pointCount) || 0);
+  for (var i = 0; i < n; i++) out.push(0);
+  for (var li = 0; li < (legs || []).length; li++) {
+    var at = Number((legEnds || [])[li]);
+    var km = Number(legs[li]);
+    if (isFinite(at) && at > 0 && at < n && isFinite(km) && km > 0) out[at] = km;
+  }
+  return out;
+};
