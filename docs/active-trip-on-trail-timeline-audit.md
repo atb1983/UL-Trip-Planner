@@ -996,7 +996,7 @@ Verified against `ActiveTripView.tests.js`, `ActiveTripView.3phase.tests.js`,
 | `pace` | live | `WaypointCheckins.paceSummary` (needs ≥2 located check-ins) | past | 1 |
 | `note` | notes | `td_notes` since start | past | ≤40 |
 | `journal` | notes | `td_active_trip_journal` moments (timed only) | past | ≤40/day |
-| `hazard` | weather | `atDeriveWeatherOnlyAdvisories`, `high`/`med` with a real instant | pending, past | ≤30 |
+| `hazard` | weather | `atTimelineDayHazards` (each day's own peaks from `days[].hourly`, thresholds from `WeatherHazards.HAZARD_THRESHOLDS`); `atDeriveWeatherOnlyAdvisories` only for the metrics it does not state | pending, past | ≤30 |
 | `sunrise` / `sunset` | sun | `window.__tdLastWeatherData` payload | pending, past | ≤2/day, ≤4 extra days |
 | `dusk` | sun | `TripTimeAdvisor.civilTwilightWindow`, first day | pending, past | 1 |
 | `check-*` | plan (structure) | `atBuildTripChecks` — the same predicates the deploy gate reads | pending, done, na, `is-next`, door (gear) | 3 |
@@ -1013,13 +1013,13 @@ Row vocabulary: `is-done` (✓, struck), `is-pending` (empty pill), `is-past` (d
 | F2 | med | The trip-window band's `aria-label` is built as `'Trip range: …'` in English — the one remaining un-keyed string on this surface. | `atTimelineTripWindowHtml`; no `at.timeline.tripRangeAria` key |
 | F3 | med | Every row repeats the full date ("Nov 18 · 16:37") although the day rule above already states the day, and the stamp lives in a fixed `92px` column that a longer localized stamp would not fit. | row CSS `.at-tl-row`; `atTimelineWhen` |
 | F4 | low | The Earlier disclosure is spliced through a text sentinel: `html += '__AT_TL_EARLIER__'`, then `split/join` at the end. A note or journal line containing that literal is replaced by the button markup and the body loses its toggle. | `atRenderBriefingTimeline` (`__AT_TL_EARLIER__` + its `split/join`) |
-| F5 | med | Hazard rows carry only `high`/`med` advisories with a real instant, so the log can be silent while the Conditions card lists the same day's lower advisories — nothing states "see conditions" or "no timed hazards". | the hazard block in `atBuildTripTimelineRows` |
+| F5 | med | Hazard rows carry only threshold crossings with a real instant, so the log can be silent while the Conditions card lists the same day's lower advisories — nothing states "see conditions" or "no timed hazards". The per-day pass (Revision 16) removed the *missing* rows; the quiet-day gap remains. | the hazard block in `atBuildTripTimelineRows` |
 | F6 | low | Sun rows read only the weather payload, while Pitch, advice and the quiet windows read `TripTimeAdvisor`. With no payload the Sun category vanishes even though the same advisor could state the day's light. Two owners for one fact. | the sun block vs `atTimelinePitchNights` / `atTimelineQuietWindows` |
 | F7 | low | The caps are asymmetrical: notes, journal, intake, hazards and advice are capped, but check-ins, breaks and schedule stops are unbounded — and those are exactly what a 40-stop or multi-day trip produces most of. | builder caps above |
 | F8 | low | `atRenderBriefingTimeline` catches everything and returns `false` with no diagnostic, so a builder throw leaves the previous HTML (or nothing) and the panel has only "empty" and "all hidden" states — no error state, no retry. | the outer `try/catch` of `atRenderBriefingTimeline` |
 | F9 | low | Rows are `div`s with no list semantics (`role="list"`/`listitem`), and the day separators sit among them as peers. Done/pending is class + ✓ (a non-colour cue exists), but the structure is not announced. | the `at-tl-row` markup and `at-tl-day` separator in `atRenderBriefingTimeline` |
 | F10 | low | Category filters are per-session only (deliberate, documented). A reader who hides Weather on every trip re-hides it after each reload. | `AT_TIMELINE_CATS` / `atTimelineFilters` |
-| F11 | low | One stable sort by `at` means same-minute rows keep builder order, so `Camp · night 1`, `Pitch · best camp` and `Best camp` stack in the order they were pushed, not by importance. | the final `out.sort` of `atBuildTripTimelineRows` |
+| F11 | low | One stable sort by `at` means same-minute rows keep builder order, so `Camp · night 1` and `Best camp` stack in the order they were pushed, not by importance. (`Pitch · best camp` no longer joins them: Revision 16 stopped the Pitch pass restating a night the plan's camp row already states.) | the final `out.sort` of `atBuildTripTimelineRows` |
 | F12 | low | Drink advice is one per hour whatever the distance, elevation or heat; the plan supplies the total, the spacing is a rule of thumb that the row does not admit. | the `intakeAdvice` drink loop in `atBuildTripTimelineRows` |
 
 Verified deliberate (not findings): the pre-start log hides the live cursor and the pace
@@ -1038,9 +1038,53 @@ the window is now plan-aware (Revision 14).
 6. **Give the log an error state (F8).** Record the failure through the existing browser log seam and render a muted "Log unavailable — retry" row with a retry control instead of silently keeping stale HTML. Test: force the builder to throw and assert the retry row plus one logged line.
 7. **Cap and summarise the growing sources (F7).** Above N rows, fold the oldest check-ins/breaks into the Earlier body with a count (the panel grows now, so this is about a 40-stop trip, not a misplaced row). Test: 60 check-ins produce ≤N visible rows plus a counted remainder.
 8. **Announce the structure (F9).** `role="list"` on the stream, `role="listitem"` per row, separators as `role="presentation"` (the day's name stays in the visible rule and its `aria-label`). Test: ARIA assertions on a rendered stream.
-9. **Rank same-minute rows (F11).** Give kinds a documented rank (`camp` before `bestCamp` before `pitchCamp`) and sort by `(at, rank)`; assert the order in a fixture where all three land at one minute.
+9. **Rank same-minute rows (F11).** Give kinds a documented rank (`camp` before `bestCamp`, `pitchCamp` where no camp row exists) and sort by `(at, rank)`; assert the order in a fixture where both land at one minute.
 10. **Make the drink cadence honest (F12).** Derive spacing from the route's own remaining minutes when the pace seam has them, and label the row "about every hour" when it does not. Test: two trips with different distances produce different cadences, and the unmeasured one says "about".
 
 Not proposed: persisting the filter state (F10) — a reading preference that outlives the
 session needs its own key, owner and migration, which is more than the convenience is worth
 today.
+
+### Revision 16 (2026-11-18) — the log states the timeline's hazards, and a night is stated once
+
+Both reports came from the same overnight trip (start 2026-11-18 15:37, camp
+18:13, window end 08:24 next morning) and both were rows that disagreed with a
+surface beside them.
+
+1. **The Weather Timeline showed more hazards than the log.**
+   `atDeriveWeatherOnlyAdvisories` aggregates ONE advisory per metric across the
+   whole window — the window's maximum — so the trip's two rainy days collapsed
+   into the single row "Rain likely — pack the shell" at Nov 19 01:00. The
+   timeline, read off `buildEvents` (`src/views/widgets/WeatherTimelineWidget.mjs`,
+   `WT_HAZ`), showed D1 "Heavy rain up to 88% around 22:00" *and* D2 "1.3 mm ·
+   100% @01:00". `atTimelineDayHazards(d)` now derives the same per-day hazards
+   from the same payload: per day it takes the peaks (rain %, gust km/h, coldest,
+   hottest) from `days[].hourly` — reading the hour's clock from `slot.dt`, the
+   `{ dt, slot }` wrapper, or `WeatherHazards.resolveSlotWhen`, in that order —
+   and emits one row per crossing, timed at that day's own peak. Thresholds come
+   from their single owner `WeatherHazards.HAZARD_THRESHOLDS` (literals only as a
+   fallback when the module is not loaded), the payload passes the same
+   `_atWeatherCoversOrigin` check as the advisories, and a row is kept only when
+   its instant falls inside the trip's own hours.
+   Because the per-day pass now speaks for rain, gusts, freeze and heat, the
+   aggregated advisory for those metrics is skipped when it has
+   (`perDayIcons`), so one fact is not stated twice with the window's clock
+   instead of the day's. Copy is six new plain-text keys (`at.timeline.hazRain`,
+   `hazRainMm`, `hazWind`, `hazFreeze`, `hazHot`, `hazHeatwave`, EN + ES): the
+   timeline's `weatherTimeline.haz.*` strings carry `<b>`, which a log row would
+   escape and print literally, and the clock belongs to the row's own time cell.
+2. **`Camp · night 1 · Ermita` and `Pitch · best camp · Ermita` printed at the
+   same 18:13.** Not a sort accident (F11) but a duplicate: the plan's `camp`
+   row is dated at `TripTimeAdvisor.recommendedCamp` — the advisor's own time,
+   Revision 14's rule — and carries the night's place, so the Pitch pass was
+   restating the identical fact in a second category. The Pitch block now skips
+   `pitchCamp` when the log already has a `camp` row at that minute;
+   `pitchBreak` is untouched (it is the morning's advice, at its own hour).
+
+Tests in `ActiveTripView.tests.js`: a two-day payload (88% @22:00, then 100% +
+1.3 mm @01:00) produces exactly two `hazard` rows at those hours with those
+amounts — the old single window-maximum row is gone — and a camped night renders
+one evening row, of kind `camp`, with `pitchBreak` still present. Verified with
+`audit:i18n-parity` (9760 + 9760 keys, both locales covering the new six),
+`npm run sync:esm`, `npm run build` and `check:public-freshness`.
+`en`/`es` of the new copy: "Heavy rain up to {n}%" / "Lluvia intensa de hasta {n}%".
