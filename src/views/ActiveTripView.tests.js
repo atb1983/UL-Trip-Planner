@@ -11840,6 +11840,12 @@ tester.group('Group 33-E — every Focus slot of a step stays in the Focus grid'
   function focusIds() { return focusGrid._children.map(function (s) { return s.id; }); }
   function secIds() { return secGrid._children.map(function (s) { return s.id; }); }
 
+  // A deploy stamp makes this a STARTED trip: every Focus-table entry must land
+  // in the Focus grid. The Water Radar is a Focus entry only from deploy onward
+  // (user request 2026-11-18), and its pre-start demotion is pinned in Group
+  // 33-C3 — without this stamp this group would test that rule instead.
+  sbWindow.mission_deployed_at = String(Date.now());
+
   ['weather', 'ontrail', 'summary'].forEach(function (step) {
     sb.window.atApplyStepWidgetLayout(canvas, step);
     const inTemplate = FOCUS[step].filter(function (id) { return !!slotById[id]; });
@@ -11995,6 +12001,10 @@ tester.group('Group 33-F — the Focus grid leads with the step\u2019s most rele
     addEventListener: function () {}, body: {}, head: {},
   };
   const sb = runOrchestratorInSandbox(sbWindow);
+  // These rows describe a STARTED trip's on-trail layout (the Water Radar is a
+  // Focus entry only from deploy onward) — see Group 33-C3 for the pre-start
+  // rule.
+  sbWindow.mission_deployed_at = String(Date.now());
   function focusIds() { return focusGrid._children.map(function (s) { return s.id; }); }
 
   // The REACHABLE phase keys — atResolveActiveStep's vocabulary. The retired
@@ -12039,7 +12049,7 @@ tester.group('Group 33-F — the Focus grid leads with the step\u2019s most rele
   tester.assert(onto[0] !== onto[2], 'the on-trail order has distinguishable ends (so a reversal is detectable)');
 });
 
-tester.group('Group 33-C3 — Water Radar joins the pre-launch Focus grid', function () {
+tester.group('Group 33-C3 — Water Radar stays out of Focus until the trip starts', function () {
   function mkSlot(id, name) {
     return {
       id: id, name: name, parentNode: null,
@@ -12070,8 +12080,8 @@ tester.group('Group 33-C3 — Water Radar joins the pre-launch Focus grid', func
   }
   const focusGrid = mkGrid('ov-focus-grid');
   const secGrid = mkGrid('ov-secondary-grid');
-  // Pre-deploy Focus/widget set INCLUDING the radar slot (starts in the
-  // secondary template — the step layout must re-parent it into Focus).
+  // The pre-deploy slot set INCLUDING the radar slot (it starts in the
+  // secondary template; only a STARTED trip promotes it into Focus).
   const slotIds = ['slot-trip-dialer-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-water-radar-at'];
   const slots = {};
   slotIds.forEach(function (id) {
@@ -12103,26 +12113,35 @@ tester.group('Group 33-C3 — Water Radar joins the pre-launch Focus grid', func
   function focusIds() { return focusGrid._children.map(function (s) { return s.id; }); }
   function secIds() { return secGrid._children.map(function (s) { return s.id; }); }
 
-  // Pre-launch, weather NOT confirmed (Brief step): the radar leaves
-  // Everything Else and joins the Focus grid as the pre-trip briefing.
+  // Pre-launch, weather NOT confirmed (Brief step): the radar is a live-trail
+  // tool, so a trip that has NOT started keeps it in Everything Else (user
+  // request 2026-11-18).
   setConfirmState({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' });
   sandbox.window.atApplyStepWidgetLayout(canvas);
   let wf = focusIds();
   let ws = secIds();
-  tester.assert(wf.indexOf('slot-water-radar-at') !== -1,
-    'pre-launch Brief step: Water Radar joins the Focus grid (pre-trip briefing)');
-  tester.assert(ws.indexOf('slot-water-radar-at') === -1,
-    'pre-launch Brief step: Water Radar is NOT in Everything Else');
+  tester.assert(wf.indexOf('slot-water-radar-at') === -1,
+    'pre-launch Brief step: Water Radar is NOT in the Focus grid');
+  tester.assert(ws.indexOf('slot-water-radar-at') !== -1,
+    'pre-launch Brief step: Water Radar is in Everything Else');
   tester.assert(wf.indexOf('slot-trip-dialer-at') === 0,
     'pre-launch Brief step: Trip Prep still leads the Focus grid');
 
-  // Weather-confirmed pre-deploy also stays on the Brief step — radar stays.
+  // Weather-confirmed pre-deploy is still a trip that has NOT started.
   setConfirmState({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' });
   sandbox.window.atApplyStepWidgetLayout(canvas);
   wf = focusIds();
   ws = secIds();
+  tester.assert(wf.indexOf('slot-water-radar-at') === -1 && ws.indexOf('slot-water-radar-at') !== -1,
+    'weather-confirmed pre-deploy: Water Radar stays in Everything Else');
+
+  // STARTED: the trip is live, so the radar takes its on-trail home in Focus.
+  setConfirmState({ weatherConfirmed: true, packedComplete: true, tripState: 'active' });
+  sandbox.window.atApplyStepWidgetLayout(canvas, 'ontrail');
+  wf = focusIds();
+  ws = secIds();
   tester.assert(wf.indexOf('slot-water-radar-at') !== -1 && ws.indexOf('slot-water-radar-at') === -1,
-    'weather-confirmed pre-deploy: Water Radar stays in Focus');
+    'started trip: Water Radar joins the Focus grid');
 
   // Finished trip (Summary step): radar demotes back to Everything Else.
   setConfirmState({ tripState: 'complete', isComplete: true });

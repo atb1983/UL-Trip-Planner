@@ -7569,20 +7569,26 @@ var AT_SECONDARY_TEMPLATE_ORDER = [
 // hour-by-hour IS the decision (when to move, when the rain lands), so the live
 // steps promote it to Focus. Its template home moved with that: the Focus grid,
 // beside the weather window.
+// The Water Radar (Nearby Trails POIs) is a LIVE-TRAIL tool, not a planning
+// card: until the trip is actually STARTED it belongs to Everything Else
+// (user request 2026-11-18). That is a state fact, not a step fact — the
+// pre-launch step is an alias of the on-trail phase — so it is applied at
+// runtime by atApplyStepWidgetLayout, which demotes the slot from any focus
+// list while atDeriveTripState is not 'active'. Do not add it to a focus list
+// for a step that can render before departure.
 var AT_STEP_FOCUS_SLOTS = {
-  'weather': ['slot-trip-dialer-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at', 'slot-water-radar-at'],
+  'weather': ['slot-trip-dialer-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at'],
   // User request: on the gear step, the Hydration widget joins GearPack in
   // the Focus area — water capacity is important while packing.
-  'gear': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-hydration-at', 'slot-water-radar-at'],
-  // User request (2026-09): the On-Trail Water Radar is useful BEFORE the
-  // trip starts — the route's typed water sources + carry plan exist from
-  // the designer, so the pre-launch steps (gear / start) surface the card
-  // in Focus as a PRE-TRIP briefing (first fill from the trailhead + how
-  // much to carry). It also stays in Focus while on trail.
+  'gear': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-hydration-at'],
+  // User request (2026-11-18): the On-Trail Water Radar is NOT a pre-trip
+  // Focus card any more — a trip that has not started keeps it in Everything
+  // Else (see the runtime rule above). This table row is the pre-launch alias
+  // of the on-trail order; the slot is listed in that step's Secondary table.
   // User request (2026-09): the Waypoint Check-In card was merged into Trip
   // Route — one card owns the waypoint list AND the check-in action — so Trip
   // Route takes the Focus slot the check-in card held on the live steps.
-  'start': ['slot-trip-dialer-at', 'slot-trip-route-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at', 'slot-water-radar-at'],
+  'start': ['slot-trip-dialer-at', 'slot-trip-route-at', 'slot-score-at', 'slot-hydration-at', 'slot-pitch-at', 'slot-timer-at', 'slot-map-at', 'slot-elevation-at'],
   // User request: the Journal canvas widget (slot-summary-at) only shows
   // once the trip is FINISHED — on the Summary step it appears under
   // Everything Else as the read-only recap. During Brief / On Trail the
@@ -7658,17 +7664,17 @@ var AT_STEP_SECONDARY_SLOTS = {
     'slot-weather-timeline-at',
     'slot-gearpack-at', 'slot-lunar-at', 'slot-celestial-at', 'slot-mission-tips-at',
     'slot-pitch-at', 'slot-hydration-at', 'slot-elevation-at', 'slot-map-at',
-    'slot-trip-route-at', 'slot-briefing-notes-at'
+    'slot-trip-route-at', 'slot-water-radar-at', 'slot-briefing-notes-at'
   ],
   'gear': [
     'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at',
     'slot-pitch-at', 'slot-elevation-at', 'slot-mission-tips-at', 'slot-map-at',
     'slot-lunar-at', 'slot-celestial-at',
-    'slot-trip-route-at', 'slot-briefing-notes-at'
+    'slot-trip-route-at', 'slot-water-radar-at', 'slot-briefing-notes-at'
   ],
   'start': [
     'slot-gearpack-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-celestial-at',
-    'slot-lunar-at', 'slot-mission-tips-at',
+    'slot-lunar-at', 'slot-mission-tips-at', 'slot-water-radar-at',
     'slot-briefing-notes-at'
   ],
   'ontrail': [
@@ -10213,6 +10219,21 @@ function atSyncSummaryStepAsideCards(canvas, step) {
   if (offCard) offCard.hidden = true;
 }
 
+// Has the trip actually STARTED, as opposed to merely planned? ONE reader for
+// the layout rule below, so a card that moves on deploy cannot disagree with
+// the hero's own state readout. A deploy stamp counts even before the confirm
+// state catches up (the deploy write and the state save are separate steps).
+function atTripStartedForLayout() {
+  try {
+    if (typeof atDeriveTripState === 'function' && atDeriveTripState() === 'active') return true;
+  } catch (_) { /* fall through to the stamp */ }
+  try {
+    var raw = (typeof window !== 'undefined' && window.mission_deployed_at)
+      || (window.localStorage && window.localStorage.getItem('mission_deployed_at'));
+    return !!raw;
+  } catch (_) { return false; }
+}
+
 function atApplyStepWidgetLayout(canvas, step) {
   if (!canvas || typeof canvas.querySelector !== 'function') return;
   var focusGrid = canvas.querySelector('#ov-focus-grid');
@@ -10239,6 +10260,18 @@ function atApplyStepWidgetLayout(canvas, step) {
   var focusList = AT_STEP_FOCUS_SLOTS[activeStep] || [];
   var secondaryList = AT_STEP_SECONDARY_SLOTS[activeStep] || [];
   var hiddenList = AT_STEP_HIDDEN_SLOTS[activeStep] || [];
+  // Nearby Trails POIs is a live-trail tool (user request 2026-11-18): until
+  // the trip is actually started it belongs in Everything Else, not Focus.
+  // The pre-launch phase shares the on-trail step key, so the tables cannot
+  // express "only once started" — this is the one place the state decides.
+  // Copies, never the table arrays (a concat/filter on the constant would
+  // mutate the layout every other step reads).
+  if (!atTripStartedForLayout()) {
+    focusList = focusList.filter(function (id) { return id !== 'slot-water-radar-at'; });
+    if (secondaryList.indexOf('slot-water-radar-at') === -1) {
+      secondaryList = secondaryList.concat(['slot-water-radar-at']);
+    }
+  }
   var allMovable = atAllMovableSlots();
 
   // Read user visibility overrides
