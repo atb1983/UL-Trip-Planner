@@ -581,9 +581,17 @@ function atRouteFeasibility(draft) {
     var firstDayMin = AT_ROUTE_DAY_MOVING_HOURS * 60;
     var startMin = Number(draft.startMin);
     var sunsetMin = Number(draft.sunsetMin);
-    if (isFinite(startMin) && isFinite(sunsetMin)) {
+    if (isFinite(startMin) && isFinite(sunsetMin) && sunsetMin > startMin) {
       firstDayMin = Math.max(0, Math.min(firstDayMin, sunsetMin - startMin));
     }
+    // A departure AT OR AFTER sunset has no day-one light to lose, and it must
+    // not zero the whole budget: availableMin <= 0 returns an UNSCOREABLE
+    // verdict, which made the WHEN note fall silent exactly where it had the
+    // most to say - a 26 km quick trip from 21:35 read as no warning at all
+    // (user request 2026-11-18: the WHEN warning must always check the
+    // component). The plan's own elapsed window still holds a night outing, so
+    // the check scores that instead of conceding. dayFits already keeps a night
+    // start off a day-trip recommendation.
     var daylightMin = days <= 1
       ? firstDayMin
       : firstDayMin + (days - 1) * AT_ROUTE_DAY_MOVING_HOURS * 60;
