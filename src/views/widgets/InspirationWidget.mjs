@@ -492,6 +492,14 @@
         var proceed = function () {
           try {
             var draft = _buildDraft(data);
+            // The row's chips are fitted where they render; this panel's own
+            // Create-plan CTA hands its draft straight to the designer, so the
+            // seed is fitted here too (user request 2026-11-18: "check the
+            // Inspiration ideas panel's own chips for the same unfeseable-
+            // parameter risk"). One seam owns the arithmetic.
+            if (draft && typeof window.tdFitIdeaDraft === 'function') {
+              try { window.tdFitIdeaDraft(draft); } catch (_) { /* the seed stands */ }
+            }
             // Designer prefill seam: hand the SEED to the mount, which hydrates
             // it — INCLUDING activity/distance/trip name — instead of mounting
             // a fresh blank form. The mount consumes + clears the flag (same
