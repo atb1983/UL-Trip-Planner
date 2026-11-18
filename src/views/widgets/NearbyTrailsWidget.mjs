@@ -60,6 +60,17 @@ var WR_CSS = ''
   + '.wr-intake-btn{margin:0;width:auto;height:auto;padding:3px 7px;border-radius:5px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);color:#7dd3fc;font:750 8.5px/1 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}'
   + '.wr-intake-btn:hover{background:rgba(6,182,212,0.22);border-color:#38bdf8}'
   + '.wr-intake-btn.clear{background:transparent;border-color:rgba(255,255,255,0.12);color:var(--text-tertiary,#64748b);margin-left:auto}'
+  + '.wr-plan{margin-top:8px;padding:7px 9px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid var(--border-subtle,rgba(255,255,255,0.09));}'
+  + '.wr-plan-lbl{font-size:9px;font-weight:850;letter-spacing:0.6px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);}'
+  + '.wr-plan-list{list-style:none;margin:5px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;}'
+  + '.wr-plan-item{margin:0;}'
+  + '.wr-plan-btn{margin:0;width:100%;min-height:34px;padding:5px 8px;display:flex;align-items:center;gap:6px;border-radius:6px;background:rgba(255,255,255,0.04);border:1px solid var(--border-subtle,rgba(255,255,255,0.1));color:var(--text-primary,#f8fafc);font:750 10px/1.2 Inter,system-ui,sans-serif;text-align:left;cursor:pointer;}'
+  + '.wr-plan-btn:hover{background:rgba(255,255,255,0.08);}'
+  + '.wr-plan-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
+  + '.wr-plan-item.is-done .wr-plan-btn{border-color:rgba(52,211,153,0.4);background:rgba(52,211,153,0.1);}'
+  + '.wr-plan-check{width:14px;flex:0 0 14px;text-align:center;color:#34d399;font-weight:900;}'
+  + '.wr-plan-name{flex:1;min-width:0;}'
+  + '.wr-plan-meta{color:var(--text-tertiary,#64748b);font-size:9px;font-weight:700;}'
   + '.wr-intake-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
   + '.wr-sources-list{display:flex;flex-direction:column;gap:6px;}'
   + '.wr-source-card{background:rgba(15,23,42,0.5);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-sm,6px);padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;transition:all 0.15s ease;}'
@@ -86,6 +97,17 @@ var WR_CSS = ''
   + '.wr-intake-btn{margin:0;width:auto;height:auto;padding:3px 7px;border-radius:5px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);color:#7dd3fc;font:750 8.5px/1 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}'
   + '.wr-intake-btn:hover{background:rgba(6,182,212,0.22);border-color:#38bdf8}'
   + '.wr-intake-btn.clear{background:transparent;border-color:rgba(255,255,255,0.12);color:var(--text-tertiary,#64748b);margin-left:auto}'
+  + '.wr-plan{margin-top:8px;padding:7px 9px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid var(--border-subtle,rgba(255,255,255,0.09));}'
+  + '.wr-plan-lbl{font-size:9px;font-weight:850;letter-spacing:0.6px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);}'
+  + '.wr-plan-list{list-style:none;margin:5px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;}'
+  + '.wr-plan-item{margin:0;}'
+  + '.wr-plan-btn{margin:0;width:100%;min-height:34px;padding:5px 8px;display:flex;align-items:center;gap:6px;border-radius:6px;background:rgba(255,255,255,0.04);border:1px solid var(--border-subtle,rgba(255,255,255,0.1));color:var(--text-primary,#f8fafc);font:750 10px/1.2 Inter,system-ui,sans-serif;text-align:left;cursor:pointer;}'
+  + '.wr-plan-btn:hover{background:rgba(255,255,255,0.08);}'
+  + '.wr-plan-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
+  + '.wr-plan-item.is-done .wr-plan-btn{border-color:rgba(52,211,153,0.4);background:rgba(52,211,153,0.1);}'
+  + '.wr-plan-check{width:14px;flex:0 0 14px;text-align:center;color:#34d399;font-weight:900;}'
+  + '.wr-plan-name{flex:1;min-width:0;}'
+  + '.wr-plan-meta{color:var(--text-tertiary,#64748b);font-size:9px;font-weight:700;}'
   + '.wr-intake-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}';
 
 // PR-TF.4 — resource categories aligned with RouteUiHelpers.POINT_TYPES.
@@ -646,8 +668,10 @@ function _renderBody(catId, props) {
   }
 
   var intakeHtml = '';
+  var planHtml = '';
   if ((cat === 'water' || cat === 'food') && _tripStarted()) {
     intakeHtml = _renderIntakeLog(cat, props);
+    planHtml = _renderPlanLog(props);
   }
 
   // The hero states a source — its label ("Next Reliable Fill"), its value and
@@ -686,7 +710,124 @@ function _renderBody(catId, props) {
     + _renderCategoryTabs(cat, populated)
     + hero
     + intakeHtml
+    + planHtml
     + (next ? _renderPoiList(cat, sources) : '<div class="wr-empty-cat" role="status">' + emptyCopy + '</div>')
+    + '</div>';
+}
+
+// THE PLAN'S OWN ROWS, LOGGABLE FROM HERE (user request 2026-11: "show the
+// plugin's plan rows inside the Nearby Trails widget so logging and meals happen
+// in one place"). The card used to offer only a grams/ litres quick-add, so
+// eating the plan's bar and drinking its water were two different gestures on
+// two surfaces. Each row below is ONE button that marks THAT item consumed in
+// the Hydration & Nutrition day — a specific meal, never a grams budget
+// smallest-first guess.
+//
+// The rows are READ, never re-derived: the water carries come from the engine
+// the planner draws (`deriveHydrationRows`) and the meals from the pick store
+// (`MealLibrary.getSelection` + `listLibrary`), which is the same pair the cards
+// read. The consumed flags are the planner's own day map; `hnpConsumptionStore`
+// is the writer when the panel published it, with the same localStorage fallback
+// the panel itself uses, so a boot without the store still logs.
+function _planLogItems(props) {
+  var out = [];
+  var draft = _readDraft(props) || {};
+  try {
+    var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+    if (hsc && typeof hsc.tripDraftScenario === 'function' && typeof hsc.calculate === 'function'
+        && typeof hsc.deriveHydrationRows === 'function') {
+      var rows = hsc.deriveHydrationRows(hsc.calculate(hsc.tripDraftScenario(draft)), _t) || [];
+      for (var i = 0; i < rows.length; i++) {
+        var r = rows[i] || {};
+        if (r._hydKey !== 'water' || !r.name) continue;
+        out.push({ name: String(r.name), meta: '' });
+      }
+    }
+  } catch (_) { /* no engine → no water rows */ }
+  try {
+    var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
+    if (M && typeof M.getSelection === 'function' && typeof M.listLibrary === 'function') {
+      var key = '';
+      try { if (typeof M.surfaceTripKey === 'function') key = M.surfaceTripKey(draft) || ''; } catch (_) { key = ''; }
+      if (!key) { try { if (typeof M.mealTripKey === 'function') key = M.mealTripKey(draft) || ''; } catch (_) { key = ''; } }
+      var sel = M.getSelection(key) || {};
+      var lib = M.listLibrary() || [];
+      var byId = {};
+      for (var l = 0; l < lib.length; l++) { if (lib[l] && lib[l].id) byId[lib[l].id] = lib[l]; }
+      for (var id in sel) {
+        if (!Object.prototype.hasOwnProperty.call(sel, id)) continue;
+        var n = Number(sel[id]) || 0;
+        if (n <= 0 || !byId[id]) continue;
+        var meal = byId[id];
+        var name = String(meal.name || (meal.en && meal.en.name) || '').trim();
+        if (!name) continue;
+        var g = Math.round((Number(meal.grams) || 0) * n);
+        out.push({ name: name, meta: g > 0 ? g + ' g' : '' });
+      }
+    }
+  } catch (_) { /* no picks → the water rows alone */ }
+  return out;
+}
+
+/** Is this plan row already logged for today, in the planner's day map? */
+function _planConsumed(name) {
+  try {
+    var day = _todayKey();
+    var store = (typeof window !== 'undefined') ? window.hnpConsumptionStore : null;
+    if (store && typeof store.getConsumption === 'function') {
+      return (store.getConsumption(day) || {})[name] === true;
+    }
+    var ls = (typeof window !== 'undefined') ? window.localStorage : null;
+    var doc = ls ? JSON.parse(String(ls.getItem('td_hnp_consumption_state') || '') || '{}') : {};
+    return !!(doc && doc[day] && doc[day][name] === true);
+  } catch (_) { return false; }
+}
+
+/** Mark ONE plan row consumed / not consumed for today. The store is the
+ *  writer when it is published (it announces `td:hnp-consumption-changed`); the
+ *  fallback writes the same key and announces the same event, so a panel that
+ *  is open repaints either way. */
+function _togglePlanConsumed(name) {
+  try {
+    var day = _todayKey();
+    var store = (typeof window !== 'undefined') ? window.hnpConsumptionStore : null;
+    if (store && typeof store.toggleConsumption === 'function') {
+      store.toggleConsumption(day, name);
+      return true;
+    }
+    var ls = (typeof window !== 'undefined') ? window.localStorage : null;
+    if (!ls) return false;
+    var doc = JSON.parse(String(ls.getItem('td_hnp_consumption_state') || '') || '{}');
+    if (!doc || typeof doc !== 'object') doc = {};
+    if (!doc[day] || typeof doc[day] !== 'object') doc[day] = {};
+    doc[day][name] = !(doc[day][name] === true);
+    ls.setItem('td_hnp_consumption_state', JSON.stringify(doc));
+    if (typeof window.dispatchEvent === 'function' && typeof window.CustomEvent === 'function') {
+      window.dispatchEvent(new window.CustomEvent('td:hnp-consumption-changed'));
+    }
+    return true;
+  } catch (_) { return false; }
+}
+
+function _renderPlanLog(props) {
+  var items = _planLogItems(props);
+  if (!items.length) return '';
+  var lis = '';
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i];
+    var done = _planConsumed(it.name);
+    var aria = _t('widget.nearbyTrails.planLogAria', 'Log {name} as consumed today').replace('{name}', it.name);
+    lis += '<li class="wr-plan-item' + (done ? ' is-done' : '') + '">'
+      + '<button type="button" class="wr-plan-btn" data-wr-plan-log="' + _esc(it.name) + '" aria-pressed="' + (done ? 'true' : 'false') + '" aria-label="' + _esc(aria) + '">'
+      + '<span class="wr-plan-check" aria-hidden="true">' + (done ? '✓' : '·') + '</span>'
+      + '<span class="wr-plan-name">' + _esc(it.name) + '</span>'
+      + (it.meta ? '<span class="wr-plan-meta">' + _esc(it.meta) + '</span>' : '')
+      + '</button></li>';
+  }
+  var label = _t('widget.nearbyTrails.planSection', 'From your plan');
+  return '<div class="wr-plan" role="group" aria-label="' + _esc(label) + '">'
+    + '<div class="wr-plan-lbl">' + _esc(label) + '</div>'
+    + '<ul class="wr-plan-list">' + lis + '</ul>'
     + '</div>';
 }
 
@@ -796,6 +937,20 @@ function _wireBodyControls(slotEl, props, cat) {
         }
       } catch (_) { /* cumulative log still cleared */ }
       _reRender(slotEl, props, cat);
+    });
+  });
+  // Plan rows: one button per item, each writing THAT item's consumed flag.
+  slotEl.querySelectorAll('[data-wr-plan-log]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var name = btn.getAttribute('data-wr-plan-log');
+      if (!name) return;
+      _togglePlanConsumed(name);
+      _reRender(slotEl, props, cat);
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+          window.globalShowToast(_t('widget.nearbyTrails.planLogged', '✅ {name} logged').replace('{name}', name), 'success');
+        }
+      } catch (_) { /* the write landed; the receipt is best-effort */ }
     });
   });
 }
