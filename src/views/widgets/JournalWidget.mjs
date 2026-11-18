@@ -524,6 +524,32 @@ var JOURNAL_COVER_POOL = [
   'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=900&q=80'
 ];
 
+// Overnight plan: fractional duration (< 1 day) that crosses midnight and
+// ends early morning spans two calendar days (journal needs D0 and D1).
+function _isOvernightJournalDraft(draft) {
+  if (!draft || typeof draft !== 'object') return false;
+  if (draft.durationSource === 'overnight' || draft.tripType === 'overnight' ||
+      draft.duration === 'overnight' || draft.isOvernight || draft.stayOvernight) return true;
+  var days = draft.durationDays;
+  if (typeof days !== 'number' || !isFinite(days) || days <= 0 || days >= 1) return false;
+  if (!draft.startDate) return false;
+  var start = new Date(draft.startDate);
+  if (isNaN(start.getTime())) return false;
+  var end = new Date(start.getTime() + Math.round(days * 1440) * 60000);
+  var sameDay = end.getFullYear() === start.getFullYear() &&
+    end.getMonth() === start.getMonth() && end.getDate() === start.getDate();
+  return !sameDay && end.getHours() >= 4 && end.getHours() < 12;
+}
+
+function _plannedJournalDayCount(draft) {
+  var count = 1;
+  if (draft && typeof draft.durationDays === 'number' && isFinite(draft.durationDays)) {
+    count = Math.max(1, Math.min(14, Math.round(draft.durationDays)));
+  }
+  if (_isOvernightJournalDraft(draft)) count = Math.max(count, 2);
+  return count;
+}
+
 // Builds the 1-Tap Quick Log chips for the ACTIVE trip (user request): the
 // chips shown must be relevant to the trip's own properties instead of a
 // fixed five. Rules stay conservative — each chip only appears when the trip
@@ -541,7 +567,7 @@ function _journalQuickChips(draft, dayData) {
   var isSummit = /hike|trek|trail|backpack|walk|mountaineer|summit|climb|scrambl/i.test(act);
   var isCycle = /cycl|bike|mtb|gravel|spin/i.test(act);
   var isWater = /paddle|kayak|canoe|raft|packraft|swim|row/i.test(act);
-  var overnight = /camp|bivouac|bivy|overnight|shelter/i.test(act) || (dur !== null && dur >= 1 && isSummit);
+  var overnight = _isOvernightJournalDraft(draft) || /camp|bivouac|bivy|overnight|shelter/i.test(act) || (dur !== null && dur >= 1 && isSummit);
   var hasHydrationPlan = !!(draft.hydrationTarget || draft.waterSources || draft.electrolytes ||
     dayData.electrolytes || dayData.hydrationNotes || dayData.waterConsumed);
 
@@ -613,6 +639,7 @@ function _momentCtx(activeDayKey) {
 function _tripIsDayTrip(draft) {
   draft = draft || null;
   if (!draft || typeof draft !== 'object') return false;
+  if (_isOvernightJournalDraft(draft)) return false;
   var act = String(draft.activity || '').toLowerCase();
   if (/camp|bivouac|bivy|overnight|shelter/i.test(act)) return false;
   if (typeof draft.durationDays === 'number' && isFinite(draft.durationDays)) {
@@ -2956,7 +2983,7 @@ function mountJournalWidget(slotEl, props) {
     } else if (typeof draft.distance === 'number' && isFinite(draft.distance) && draft.distance > 0) {
       draftKm = draft.distance;
     }
-    var plannedDays = (typeof draft.durationDays === 'number' && isFinite(draft.durationDays)) ? Math.max(1, Math.round(draft.durationDays)) : 1;
+    var plannedDays = _plannedJournalDayCount(draft);
     if (draftKm != null && plannedDays > 1) draftKm = draftKm / plannedDays;
     var metricKey = 'default';
     var keys = Object.keys(ACTIVITY_METRICS);
