@@ -1749,6 +1749,111 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'map plugin off: the check-in button is wired');
   });
 
+  // A mis-tapped check-in used to move the pointer, the percentage, the pace
+  // sample and the ETA everywhere with no way back (§3.13). The store's
+  // removeCheckin is now reachable from every chronology row: the newest record
+  // undoes on one press, an older one arms and names the cost first.
+  await tester.group('trail chronology: a check-in can be undone from its row', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({
+          name: 'Sierra Loop', origin: 'Yosemite', activity: 'hike',
+          durationDays: 1, distance: 24, routeId: 'r1',
+        }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+      },
+    });
+    sb.sandbox.window.SavedRoutesPanel = {
+      getRoutes: function () {
+        return [{ id: 'r1', distance: 24, waypoints: [
+          { name: 'Trailhead', distance: 0 },
+          { name: 'Saddle', distance: 4 },
+        ] }];
+      },
+    };
+    const saved = [];
+    const toasts = [];
+    const checks = [
+      { wpId: 'wp-0', routeKey: 'r1', timestamp: 1000 },
+      { wpId: 'wp-1', routeKey: 'r1', timestamp: 2000 },
+    ];
+    sb.sandbox.window.globalShowToast = function (msg, kind) { toasts.push({ msg: msg, kind: kind }); };
+    sb.sandbox.window.WaypointCheckins = {
+      RETURN_WP_ID: 'wp-return',
+      waypointId: function (wp, i) { return 'wp-' + i; },
+      loadCheckins: function () { return checks.slice(); },
+      recordCheckin: function (l, r) { return (l || []).concat([r]); },
+      saveCheckins: function (list) { saved.push((list || []).map(function (r) { return r.wpId; })); },
+      removeCheckin: function (list, sel) {
+        return (list || []).filter(function (r) {
+          if (sel.wpId != null && String(r.wpId) !== String(sel.wpId)) return true;
+          if (sel.timestamp != null && Number(r.timestamp) !== Number(sel.timestamp)) return true;
+          return false;
+        });
+      },
+    };
+    // The chronology is the PROJECTION's output (TrailTimeline + TrailProgress
+    // are real ESM imports the sandbox cannot resolve), so the harness loads the
+    // real modules rather than letting the widget's guarded fallback hide them.
+    const stripDefault = (src) => stripEsm(src).replace(/^default\s*\{[\s\S]*$/m, '');
+    vm.runInContext(
+      stripDefault(fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'TrailProgress.mjs'), 'utf8')),
+      sb.sandbox, { filename: 'TrailProgress.mjs' });
+    vm.runInContext(
+      stripDefault(fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'TrailTimeline.mjs'), 'utf8')),
+      sb.sandbox, { filename: 'TrailTimeline.mjs' });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const paneListeners = [];
+    slot._els['#atf-pane-route'] = {
+      addEventListener: function (type, fn) { if (type === 'click') paneListeners.push(fn); },
+    };
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+    const undoButtons = slot.innerHTML.match(/data-atf-tl-undo="checkin"/g) || [];
+    t.assert(undoButtons.length === 2,
+      'every recorded arrival exposes its own undo (got ' + undoButtons.length + ')');
+    t.assert(slot.innerHTML.indexOf('data-atf-tl-undo-wp="wp-1"') !== -1
+      && slot.innerHTML.indexOf('data-atf-tl-undo-at="2000"') !== -1,
+      'the row names the record it came from, not a guessed id');
+    t.assert(paneListeners.length === 1, 'the route pane still wires ONE delegated listener');
+
+    function undoBtn(wp, at) {
+      const attrs = { 'data-atf-tl-undo': 'checkin', 'data-atf-tl-undo-wp': wp, 'data-atf-tl-undo-at': String(at) };
+      return {
+        _attrs: attrs,
+        textContent: '',
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+        setAttribute(k, v) { attrs[k] = String(v); },
+      };
+    }
+    function press(btn) {
+      paneListeners[0]({
+        target: { closest: (sel) => (sel === '[data-atf-tl-undo]' ? btn : null) },
+        preventDefault() {}, stopPropagation() {},
+      });
+    }
+
+    // The newest record is the common mis-tap: one press, no question.
+    const newest = undoBtn('wp-1', 2000);
+    press(newest);
+    t.assert(saved.length === 1 && saved[0].join(',') === 'wp-0',
+      'the newest check-in is removed on one press (saved ' + JSON.stringify(saved) + ')');
+    t.assert(toasts.some((x) => x.msg === 'Check-in removed'),
+      'the removal is announced in a toast');
+
+    // An older record rewrites the history every derived number reads, so the
+    // row arms and says so before it happens.
+    const older = undoBtn('wp-0', 1000);
+    press(older);
+    t.assert(saved.length === 1 && older._attrs['data-atf-tl-undo-armed'] === 'true',
+      'an older check-in asks first (no write on the first press)');
+    t.assert(older.textContent === 'Undo?',
+      'and the button itself states the pending action (got ' + JSON.stringify(older.textContent) + ')');
+    press(older);
+    t.assert(saved.length === 2 && saved[1].join(',') === 'wp-1',
+      'a second press removes it and leaves the other record (saved ' + JSON.stringify(saved) + ')');
+  });
+
   // User request (flagged waypoints): a camp or a resupply stop is not just
   // another pin — the route timeline and the next-stop card must say so, and
   // they must say it from ONE classifier so a stop cannot be flagged in one

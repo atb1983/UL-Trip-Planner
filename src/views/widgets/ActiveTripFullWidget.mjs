@@ -1005,6 +1005,14 @@ function _injectActiveTripStyles() {
     '.atf-tl-name { font-size:10.5px; font-weight:600; color:#94a3b8; }' +
     '.atf-tl-name--done { color:#10b981; }' +
     '.atf-tl-name--current { color:#fff; font-weight:800; }' +
+    // Per-row correction (§3.13). 32px rather than 44: this is a dense
+    // chronology row, and the same record is also reachable from the route
+    // pane's own controls; the target still clears the smallest touch floor
+    // the shell uses for inline row affordances.
+    '.atf-tl-undo { margin-left:auto; background:none; border:0; color:var(--text-tertiary,#64748b); font-size:10px; font-weight:700; padding:4px 8px; border-radius:6px; cursor:pointer; min-width:32px; min-height:32px; }' +
+    '.atf-tl-undo:hover { color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.06); }' +
+    '.atf-tl-undo:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:1px; }' +
+    '.atf-tl-undo[data-atf-tl-undo-armed="true"] { color:var(--warning,#f59e0b); background:rgba(245,158,11,0.14); }' +
     '.atf-tl-check { font-size:9px; color:#10b981; }' +
     '.atf-tl-meta { font-size:9px; color:#64748b; margin-top:1px; }' +
     '.atf-tl-breakname { font-size:10.5px; font-weight:800; color:#fde68a; }' +
@@ -5488,6 +5496,24 @@ function mountActiveTripFull(slotEl, props) {
                   } else {
                     _trLbl = _t('at.trail.arrived', 'Arrived {name}', { name: _tr.name || '' });
                   }
+                  // Every past row exposes its own undo, so the toast is never
+                  // the only way back from a mis-tap (§3.13). The selector is
+                  // the record's own, carried by the projection.
+                  var _trUndo = '';
+                  if (_tr.kind === 'break' && _tr.startedAt != null) {
+                    _trUndo = '<button type="button" class="atf-tl-undo" data-atf-tl-undo="break"' +
+                      ' data-atf-tl-undo-at="' + _esc(String(_tr.startedAt)) + '"' +
+                      ' aria-label="' + _esc(_t('at.trail.undoBreakAria', 'Undo this break')) + '"' +
+                      ' title="' + _esc(_t('at.trail.undoBreakAria', 'Undo this break')) + '">' +
+                      _esc(_t('at.trail.undo', 'Undo')) + '</button>';
+                  } else if (_tr.wpId != null && _tr.timestamp != null) {
+                    _trUndo = '<button type="button" class="atf-tl-undo" data-atf-tl-undo="checkin"' +
+                      ' data-atf-tl-undo-wp="' + _esc(String(_tr.wpId)) + '"' +
+                      ' data-atf-tl-undo-at="' + _esc(String(_tr.timestamp)) + '"' +
+                      ' aria-label="' + _esc(_t('at.trail.undoAria', 'Undo this check-in')) + '"' +
+                      ' title="' + _esc(_t('at.trail.undoAria', 'Undo this check-in')) + '">' +
+                      _esc(_t('at.trail.undo', 'Undo')) + '</button>';
+                  }
                   _tlRows += '<div class="atf-tl-row">' +
                     '<div class="atf-tl-rail"><div class="atf-tl-dot atf-tl-dot--done"></div>' +
                       ((_ti < _tl.past.length - 1 || _tl.next) ? '<div class="atf-tl-line atf-tl-line--done"></div>' : '') +
@@ -5495,6 +5521,7 @@ function mountActiveTripFull(slotEl, props) {
                     '<div class="atf-tl-body"><div class="atf-tl-head">' +
                       _trIco +
                       '<span class="atf-tl-name">' + _esc(_tlClock(_tr.at)) + ' · ' + _esc(_trLbl) + '</span>' +
+                      _trUndo +
                     '</div></div>' +
                   '</div>';
                 }
@@ -6099,11 +6126,107 @@ function mountActiveTripFull(slotEl, props) {
   // only the map surfaces (preview card, status map links).
   var atfRouteViewOn = routeWps.length > 0;
   if (atfRouteViewOn) {
+    // ── Route tab: undo one chronology record (§3.13) ─────────────────
+    // The store has owned `removeCheckin` / `removeBreak` since the correction
+    // API landed, but nothing called them, so a tap on the wrong stop was
+    // permanent. The store's own operations are the only writer here; this
+    // handler decides only HOW MUCH it asks first:
+    //   · the newest record is the common mis-tap, so it undoes on one press;
+    //   · an older record rewrites the history every derived number reads, so
+    //     the button arms and names the cost, and a second press performs it.
+    // After the write the widget re-renders from the stores, so progress, the
+    // next stop, pace and the chronology cannot keep a stale answer.
+    var atfUndoArmed = '';
+    var _atfUndoTrailRecord = function (btn, ev) {
+      try {
+        if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+        var store = (typeof window !== 'undefined') ? window.localStorage : null;
+        if (!WC || !store) return;
+        var uKind = String(btn.getAttribute('data-atf-tl-undo') || '');
+        var uAt = Number(btn.getAttribute('data-atf-tl-undo-at'));
+        var uWpId = String(btn.getAttribute('data-atf-tl-undo-wp') || '');
+        if (!isFinite(uAt) || uAt <= 0) return;
+        var uIsBreak = uKind === 'break';
+        if (uIsBreak) {
+          if (typeof WC.loadBreaks !== 'function' || typeof WC.saveBreaks !== 'function'
+              || typeof WC.removeBreak !== 'function') return;
+        } else if (typeof WC.loadCheckins !== 'function' || typeof WC.saveCheckins !== 'function'
+            || typeof WC.removeCheckin !== 'function' || !uWpId) return;
+        var uList = uIsBreak
+          ? (WC.loadBreaks(store) || [])
+          : (WC.loadCheckins(store, _routeKey) || []);
+        var uLatest = 0;
+        for (var ui = 0; ui < uList.length; ui++) {
+          var ur = uList[ui];
+          if (!ur) continue;
+          if (uIsBreak && String(ur.routeKey == null ? 'default' : ur.routeKey)
+              !== String(_routeKey == null ? 'default' : _routeKey)) continue;
+          var ut = Number(uIsBreak ? ur.startedAt : ur.timestamp);
+          if (isFinite(ut) && ut > uLatest) uLatest = ut;
+        }
+        var uKey = uKind + '|' + uAt + '|' + uWpId;
+        if (uAt < uLatest && atfUndoArmed !== uKey) {
+          atfUndoArmed = uKey;
+          var uWarn = _t('at.trail.undoConfirmAria', 'Press again to undo — progress and pace will be recalculated');
+          if (btn.setAttribute) {
+            btn.setAttribute('data-atf-tl-undo-armed', 'true');
+            btn.setAttribute('aria-label', uWarn);
+            btn.setAttribute('title', uWarn);
+          }
+          if (btn.textContent != null) btn.textContent = _t('at.trail.undoConfirm', 'Undo?');
+          return;
+        }
+        atfUndoArmed = '';
+        if (uIsBreak) {
+          var uRec = null;
+          for (var ubi = 0; ubi < uList.length; ubi++) {
+            if (uList[ubi] && Number(uList[ubi].startedAt) === uAt) { uRec = uList[ubi]; break; }
+          }
+          var uSel = { startedAt: uAt };
+          if (uRec && uRec.routeKey != null) uSel.routeKey = uRec.routeKey;
+          WC.saveBreaks(WC.removeBreak(uList, uSel), store);
+          try {
+            if (typeof window.globalShowToast === 'function') {
+              window.globalShowToast(_t('at.trail.undoBreakDone', 'Break removed'), 'success');
+            }
+          } catch (_) { /* the write stands even when the toast seam is absent */ }
+        } else {
+          WC.saveCheckins(WC.removeCheckin(uList, { wpId: uWpId, timestamp: uAt }), store);
+          // A finished trip whose return record just vanished must leave the
+          // lifecycle too, or "complete" outlives the fact that completed it.
+          try {
+            var uIsReturn = (WC.RETURN_WP_ID != null) && String(uWpId) === String(WC.RETURN_WP_ID);
+            var LC = (typeof window !== 'undefined') ? window.TripLifecycle : null;
+            if (uIsReturn && LC && typeof LC.state === 'function' && typeof LC.reopen === 'function') {
+              var lcState = LC.state();
+              if (lcState && (lcState.completed || lcState.aborted)) LC.reopen();
+            }
+          } catch (_) { /* the correction stands even if the lifecycle seam is absent */ }
+          try {
+            if (typeof window.globalShowToast === 'function') {
+              window.globalShowToast(_t('at.trail.undoDone', 'Check-in removed'), 'success');
+            }
+          } catch (_) { /* the write stands even when the toast seam is absent */ }
+        }
+        // Re-render from the stores, keeping the tab the user was reading.
+        var uTab = '';
+        try {
+          var uAct = slotEl.querySelector ? slotEl.querySelector('.atf-tab.active') : null;
+          if (uAct && uAct.getAttribute) uTab = String(uAct.getAttribute('data-atf-tab') || '');
+        } catch (_) { uTab = ''; }
+        mountActiveTripFull(slotEl, props);
+        if (uTab && typeof slotEl.__atfActivateTab === 'function') slotEl.__atfActivateTab(uTab);
+      } catch (_) { /* a correction press never breaks the panel */ }
+    };
     var routePaneEl = slotEl.querySelector ? slotEl.querySelector('#atf-pane-route') : null;
     if (routePaneEl && routePaneEl.addEventListener) {
       routePaneEl.addEventListener('click', function (ev) {
         try {
           var _mt = ev && (ev.target || ev.srcElement);
+          var _uBtn = _mt && _mt.closest ? _mt.closest('[data-atf-tl-undo]') : null;
+          if (_uBtn) { _atfUndoTrailRecord(_uBtn, ev); return; }
           var _mBtn = _mt && _mt.closest ? _mt.closest('[data-atf-mark]') : null;
           if (!_mBtn) return;
           if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();

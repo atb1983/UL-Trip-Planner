@@ -76,7 +76,11 @@ export function buildTrailTimeline(input) {
       // Only an arrival names a stop; a camp record names where it happened but
       // never ticks progress (the projection filters those kinds out).
       name: names[id] || null,
-      role: (progress && progress.next && String(progress.next.id) === id) ? progress.next.role : 'stop'
+      role: (progress && progress.next && String(progress.next.id) === id) ? progress.next.role : 'stop',
+      // The record's own selector, so a renderer can offer the correction the
+      // store already owns (removeCheckin -> { wpId, timestamp }, §3.13).
+      wpId: id,
+      timestamp: at
     });
   }
 
@@ -91,6 +95,8 @@ export function buildTrailTimeline(input) {
       at: started,
       kind: 'break',
       name: null,
+      // removeBreak matches by startedAt (its record has no id).
+      startedAt: started,
       endedAt: ended,
       // A running break has no length yet — the row says "on break" rather
       // than inventing a duration.
