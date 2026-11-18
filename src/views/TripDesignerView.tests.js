@@ -15395,8 +15395,8 @@ async function runTests() {
     // Destination gate (user request): stops live BETWEEN a start and an end
     // point, so with no end point the trigger is hidden rather than shown
     // and inert.
-    t.assert(addBtn.hidden === true,
-      'Add stop is hidden while the trip has no end point');
+    t.assert(addBtn.hidden === false,
+      'with no end point the tail node is the way to SET the end (user request)');
     // The "Stops go between start and end point." sentence is RETIRED (user
     // request: remove `.td-stops-hint`). The rule it stated IS the gate above:
     // the trigger is hidden without an end point and carries its own accessible
@@ -15409,8 +15409,8 @@ async function runTests() {
       'the retired stops sentence is gone from the template, its CSS and its i18n key');
     sb.sandbox.tdSetField(sb.canvas, 'destination', 'Ciudad Real');
     sb.sandbox.tdRefreshAddStopCap(sb.canvas);
-    t.assert(addBtn.hidden === false,
-      'setting an end point reveals the Add stop trigger');
+    t.assert(addBtn.hidden === true,
+      'setting an end point retires the tail node — no stop after the end');
     // Stop pills are visually distinct: ⚑ flag icon (not the 📍 origin pin)
     // + a dedicated padding rule so the row reads as its own card.
     t.assert(/td-pill-ico\" aria-hidden=\"true\">⚑<\/span>/.test(mjsSrc),
@@ -15671,12 +15671,12 @@ async function runTests() {
       'the Add-stop trigger + its cap hint are rendered');
     // The whole stop builder is gated on an end point: with none, the
     // trigger + its hint are hidden no matter how many stops are in state.
-    t.assert(addBtn.hidden === true && hint.hidden === true,
-      'no end point: the Add-stop trigger + cap hint stay hidden');
+    t.assert(addBtn.hidden === false && hint.hidden === true,
+      'no end point: the tail offers to set the END, and no cap hint is due yet');
     st.destination = 'Ciudad Real';
     sb.sandbox.tdRefreshAddStopCap(sb.canvas);
-    t.assert(addBtn.hidden === false,
-      'an end point reveals the trigger (the cap then owns its disabled state)');
+    t.assert(addBtn.hidden === true,
+      'with an end point the tail retires (the gaps own adding stops)');
     st.destinations = ['Named only'];
     t.assert(sb.sandbox.tdStopCapState().count === 0,
       'a named-only stop does not count toward the cap');
@@ -15739,8 +15739,8 @@ async function runTests() {
     // (e) Clearing the destination retires the whole builder.
     st.destination = '';
     sb.sandbox.tdRefreshAddStopCap(sb.canvas);
-    t.assert(addBtn.hidden === true,
-      'losing the end point hides the Add-stop trigger again');
+    t.assert(addBtn.hidden === false,
+      'losing the end point brings the tail back as the END setter');
   });
 
   await tester.group('Preset selection: Custom clears suggested picks + collapsed banner blocks preset clicks', async (t) => {

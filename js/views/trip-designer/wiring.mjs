@@ -1296,13 +1296,20 @@ globalThis.tdRefreshAddStopCap = function tdRefreshAddStopCap(canvasEl) {
   // Gate on the destination: without an end point a stop has nowhere to
   // belong, so the trigger is hidden outright rather than disabled (a
   // disabled button would imply "you could add one, but not yet").
+  // The tail node is how the END gets SET when there is none (user request
+  // 2026-11-18: a place picked there becomes the end, not a stop after it),
+  // and it is gone once the end exists — a "stop" after the destination made
+  // no sense; the gap + before the end is how a stop gets added.
   var destSet = _tdDestinationSet(cap.state);
   if (btn) {
-    btn.hidden = !destSet;
-    if (!destSet) {
-      btn.disabled = true;
-      btn.setAttribute('aria-disabled', 'true');
-    }
+    btn.hidden = destSet;
+    btn.disabled = destSet;
+    btn.setAttribute('aria-disabled', destSet ? 'true' : 'false');
+    var tailLabel = destSet
+      ? tdResolveBadgeText('designer.where.addStop', 'Add stop')
+      : tdResolveBadgeText('designer.where.dest.empty', 'Add end point');
+    btn.setAttribute('aria-label', tailLabel);
+    btn.setAttribute('title', tailLabel);
   }
   if (hint && !destSet) {
     hint.hidden = true;
@@ -1349,8 +1356,11 @@ globalThis.tdWireAddStop = function tdWireAddStop(canvasEl) {
       // Gate first: no destination, no stop slot (the button is hidden in
       // that state — this is the backstop for a stale render).
       var cap = globalThis.tdStopCapState();
+      // No end point yet: this tail IS the end of the road, so the place the
+      // user picks becomes the destination (user request 2026-11-18).
       if (!_tdDestinationSet(cap.state)) {
-        globalThis.tdRefreshAddStopCap(canvasEl);
+        canvasEl._tdInsertStopAt = 0;
+        if (typeof tdOpenLocationPicker === 'function') tdOpenLocationPicker(canvasEl, 'destination');
         return;
       }
       // Cap second: the picker must not open for a stop that cannot be added.
