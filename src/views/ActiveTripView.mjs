@@ -9099,10 +9099,14 @@ function atTimelineChecksEarliest(cs) {
   return earliest;
 }
 
-function atTimelineChecksHtml(cs) {
+function atTimelineChecksHtml(cs, opts) {
   var checks = atBuildTripChecks(cs || {});
   var done = 0, owed = 0;
   var items = [];
+  // The ONE "do this next" mark while the trip waits for its start: the first
+  // check still outstanding (user request 2026-11-18). The caller decides
+  // whether a highlight is owed at all, so a started trip never wears one.
+  var markNext = !!(opts && opts.markNext);
   for (var i = 0; i < checks.length; i++) {
     var c = checks[i];
     if (c.applicable === false) continue;
@@ -9126,14 +9130,17 @@ function atTimelineChecksHtml(cs) {
     // real <button>, so keyboard operation, focus and the 44px target come from
     // the platform; every other row stays a plain div (nothing is behind it).
     var door = (c.kind === 'packed' && !c.done && !c.na && c.applicable !== false);
+    // Only the FIRST outstanding check takes the mark, and only once.
+    var isNext = markNext && !c.done && !c.na;
+    if (isNext) markNext = false;
     var itemHtml = '';
     if (door) {
-      itemHtml = '<button type="button" class="at-tl-row at-tl-row-action"'
+      itemHtml = '<button type="button" class="at-tl-row at-tl-row-action' + (isNext ? ' is-next' : '') + '"'
         + ' data-at-tl-kind="check-' + c.kind + '" data-at-tl-open="gear-pack"'
         + ' aria-label="' + escapeHtml(label + ' — ' + _atT('at.timeline.openPackHint', 'Open gear pack')) + '">'
         + inner + '</button>';
     } else {
-      itemHtml = '<div class="at-tl-row' + (c.done && !c.na ? ' is-done' : '') + (c.na ? ' is-na' : '') + '" data-at-tl-kind="check-' + c.kind + '">'
+      itemHtml = '<div class="at-tl-row' + (c.done && !c.na ? ' is-done' : '') + (c.na ? ' is-na' : '') + (isNext ? ' is-next' : '') + '" data-at-tl-kind="check-' + c.kind + '">'
         + inner + '</div>';
     }
     // A check is DATED, so it sorts: stamped checks first in clock order, an
@@ -9544,14 +9551,30 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     }
     var structureOn = showStructure && atTimelineFilterOn('plan');
     var condHtml = atTimelineConditionsHtml(draftNow, csNow);
-    var checksHtml = atTimelineChecksHtml(csNow);
+    var html = '';
+    var nowMs = Date.now();
+    // Waiting for the user to start (user request 2026-11-18): once the planned
+    // start has arrived with no deploy recorded, the log stops counting down and
+    // states what it is waiting for. Exactly ONE thing is highlighted — the
+    // first outstanding pre-departure check, or the planned-start row itself
+    // when every check is done.
+    var waitingForStart = false;
+    var pendingChecks = 0;
+    try {
+      var waitStartMs = Date.parse(draftNow.startDate);
+      if (!tripHasStarted && isFinite(waitStartMs)) waitingForStart = waitStartMs <= nowMs;
+      var pendingList = atBuildTripChecks(csNow || {});
+      for (var pc = 0; pc < pendingList.length; pc++) {
+        var pchk = pendingList[pc];
+        if (pchk && pchk.applicable !== false && !pchk.na && !pchk.done) pendingChecks++;
+      }
+    } catch (_) { waitingForStart = false; pendingChecks = 0; }
     // The checklist belongs to the pre-departure card that raises it, so it
     // renders directly under the conditions door (user request 2026-11-17).
     // Its own rows stay sorted by their stamps; the block itself is not a dated
     // event in the clock stream.
+    var checksHtml = atTimelineChecksHtml(csNow, { markNext: waitingForStart && pendingChecks > 0 });
     var checksAt = atTimelineChecksEarliest(csNow);
-    var html = '';
-    var nowMs = Date.now();
     // "You are here" (user request 2026-11-17): a red rule carrying the current
     // clock stamp, placed between the rows it falls between. A plan still under
     // review has no live cursor, so the marker appears only once the trip has
@@ -9711,7 +9734,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
               { when: atFormatOverdueLabel(minsToStart) });
           } else if (!tripHasStarted) {
             rowLate = true;
-            label += ' · ' + _atT('at.timeline.startPassed', 'Start time passed');
+            label += ' · ' + _atT('at.timeline.waitingForStart', 'Waiting for you to start');
           }
         }
       }
@@ -9723,8 +9746,11 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       var rowDone = (row.kind === 'created' || row.kind === 'started');
       var rowPending = !rowDone && !rowLate && row.at > nowMs;
       var rowPast = !rowDone && !rowLate && !rowPending && row.at < nowMs;
+      // The start row is the highlighted next action only when the checklist
+      // is finished — otherwise the first outstanding check owns the mark.
+      var rowNext = waitingForStart && pendingChecks === 0 && !tripHasStarted && row.kind === 'plannedStart';
       var rowCls = 'at-tl-row' + (rowLate ? ' is-late' : (rowDone ? ' is-done' : (rowPending ? ' is-pending' : '')))
-        + (rowPast ? ' is-past' : '');
+        + (rowPast ? ' is-past' : '') + (rowNext ? ' is-next' : '');
       var catIco = AT_TIMELINE_CAT_ICON[row.cat || 'plan'] || '';
       var rowHtml = '<div class="' + rowCls + '" data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '">' +
         '<span class="at-tl-time">' + escapeHtml(when) + '</span>' +

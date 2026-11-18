@@ -15739,10 +15739,28 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   w.atRenderBriefingTimeline(
     { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? pastHost : null; } },
     PAST_START, PAST_UNSTARTED);
-  tester.assert(pastHost.innerHTML.indexOf('Start time passed') !== -1,
-    'a planned start whose time has passed says so');
+  tester.assert(pastHost.innerHTML.indexOf('Waiting for you to start') !== -1,
+    'a planned start whose time has passed says what it is waiting for');
   tester.assert(/at-tl-row is-late[^>]*data-at-tl-kind="plannedStart"/.test(pastHost.innerHTML),
     'and that row carries the amber late state');
+  // User request 2026-11-18: the ONE highlight points at the next action —
+  // the start row when every pre-departure check is done...
+  tester.assert(/at-tl-row is-late is-next[^>]*data-at-tl-kind="plannedStart"/.test(pastHost.innerHTML),
+    'with every check done, the start row itself is the highlighted next action');
+
+  // ...and the FIRST outstanding check when the checklist is unfinished.
+  var pastNoChecksHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline(
+    { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? pastNoChecksHost : null; } },
+    PAST_START, {});
+  var firstNext = pastNoChecksHost.innerHTML.indexOf('is-next');
+  tester.assert(firstNext !== -1
+      && firstNext > pastNoChecksHost.innerHTML.indexOf('at-tl-checks')
+      && firstNext < pastNoChecksHost.innerHTML.indexOf('data-at-tl-kind="created"'),
+    'an outstanding check takes the highlight while the trip waits to start (got '
+      + pastNoChecksHost.innerHTML.slice(0, 400) + ')');
+  tester.assert(!/is-next[^>]*data-at-tl-kind="plannedStart"/.test(pastNoChecksHost.innerHTML),
+    'and the start row is not highlighted while work remains');
 
   var pastStartedHost = { innerHTML: '' };
   w.atRenderBriefingTimeline(
