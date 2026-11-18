@@ -14906,6 +14906,63 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     try { w.localStorage.removeItem('td_active_trip_journal'); } catch (_) {}
   }
 
+  // Recommended times to eat and drink (user request 2026-11-18): with the
+  // hydration & nutrition plugin on, the plan's own pace and picks place a
+  // drink an hour and meals across the window — and with the plugin off, none.
+  try {
+    var prevGateGlobal = w.globalIsPluginEnabled;
+    var prevGateLocal = w.isPluginEnabled;
+    var prevHsc = w.HydrationScenarioCalculator;
+    var prevMealForAdvice = w.MealLibrary;
+    w.globalIsPluginEnabled = function (id) { return id !== 'journal'; };
+    w.isPluginEnabled = function (id) { return id !== 'journal'; };
+    w.HydrationScenarioCalculator = {
+      tripDraftScenario: function (d) { return d; },
+      calculate: function () { return { totalWater: 2, perPersonWaterRate: 0.5 }; }
+    };
+    w.MealLibrary = {
+      surfaceTripKey: function () { return 'trip'; },
+      getSelection: function () { return { m1: 2 }; },
+      listLibrary: function () { return [{ id: 'm1', name: 'Oats & nuts' }]; }
+    };
+    var adviceDraft = { startDate: '2026-11-16T08:00:00', durationDays: 1, createdAt: '2026-11-15T10:00:00Z' };
+    var adviceRows = w.atBuildTripTimelineRows(adviceDraft, {})
+      .filter(function (r) { return r.kind === 'intakeAdvice'; });
+    var adviceDrinks = adviceRows.filter(function (r) { return r.vars && r.vars.kind === 'water'; });
+    var adviceEats = adviceRows.filter(function (r) { return r.vars && r.vars.kind === 'food'; });
+    tester.assert(adviceDrinks.length === 4,
+      'the plan pace spends the 2 L in four 500 ml drinks (got ' + adviceDrinks.length + ')');
+    tester.assert(adviceDrinks.every(function (r) { return r.vars.amountMl === 500; }),
+      'each recommended drink is the plan\u2019s own hourly rate');
+    tester.assert(adviceEats.length === 2 && adviceEats[0].vars.label === 'Oats & nuts',
+      'the trip\u2019s two servings are placed as meals, named from the picks');
+    tester.assert(adviceRows.every(function (r) { return r.cat === 'intake'; }),
+      'recommended times belong to the intake switch, beside the logs');
+    tester.assert(adviceRows.every(function (r) { return r.at >= Date.parse('2026-11-16T08:00:00'); }),
+      'and never sit before the trip starts');
+    var adviceHost = { innerHTML: '' };
+    w.atRenderBriefingTimeline({ querySelector: function (sel) { return sel === '#at-briefing-timeline' ? adviceHost : null; } }, adviceDraft, {});
+    tester.assert(adviceHost.innerHTML.indexOf('Recommended \u00b7 Drink 500 ml') !== -1,
+      'a recommended drink renders with its amount');
+    tester.assert(adviceHost.innerHTML.indexOf('Recommended \u00b7 Eat Oats &amp; nuts') !== -1,
+      'and a recommended meal renders with its name');
+    // Plugin off: the log is about the trip log's own records, and the plan
+    // behind these recommendations has no owner on the page.
+    w.globalIsPluginEnabled = function (id) { return id !== 'hydrationNutrition'; };
+    w.isPluginEnabled = function (id) { return id !== 'hydrationNutrition'; };
+    w.localStorage.setItem('plugin_hydrationNutrition', 'false');
+    tester.assert(w.atBuildTripTimelineRows(adviceDraft, {})
+      .filter(function (r) { return r.kind === 'intakeAdvice'; }).length === 0,
+      'with the hydration & nutrition plugin off the log states no recommended times');
+    w.localStorage.removeItem('plugin_hydrationNutrition');
+  } finally {
+    if (typeof prevGateGlobal === 'undefined') delete w.globalIsPluginEnabled; else w.globalIsPluginEnabled = prevGateGlobal;
+    if (typeof prevGateLocal === 'undefined') delete w.isPluginEnabled; else w.isPluginEnabled = prevGateLocal;
+    if (typeof prevHsc === 'undefined') delete w.HydrationScenarioCalculator; else w.HydrationScenarioCalculator = prevHsc;
+    if (typeof prevMealForAdvice === 'undefined') delete w.MealLibrary; else w.MealLibrary = prevMealForAdvice;
+    try { w.localStorage.removeItem('plugin_hydrationNutrition'); } catch (_) {}
+  }
+
   // Live rows come from the stores that own them: a check-in and a finished
   // break are both on the clock, so neither is dated with "now".
   var prevWC = w.WaypointCheckins;
