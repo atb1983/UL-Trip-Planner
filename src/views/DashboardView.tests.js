@@ -2672,6 +2672,11 @@ async function runTests() {
   // time-of-day class/glyph; this drives it with a moving clock.
   await tester.group('Dashboard hero clock lines: greeting + sub re-derive on every tick', (t) => {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    // The sub line's ONE owner is TripSummaryChips.buildHeroSubline (shared with
+    // the Active Trip hero), so the sandbox loads the component exactly as the
+    // shell include does before DashboardView.
+    const chipsSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'TripSummaryChips.mjs'), 'utf8');
+    vm.runInContext(stripEsm(chipsSrc), sb.sandbox);
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const start = sb.sandbox.window._startHeroSubTicker || sb.sandbox._startHeroSubTicker;
     t.assert(typeof start === 'function', 'the live-sub ticker is reachable');
@@ -2783,6 +2788,9 @@ async function runTests() {
 
   await tester.group('buildActiveTripHero: sub-day trips show hours in TODAY greeting', (t) => {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    // The sub line is TripSummaryChips.buildHeroSubline (shared with the Active
+    // Trip hero) — load the component as the shell include does.
+    vm.runInContext(stripEsm(fs.readFileSync(path.join(__dirname, '..', 'components', 'TripSummaryChips.mjs'), 'utf8')), sb.sandbox);
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const heroFn = sb.sandbox.window.buildActiveTripHero || sb.sandbox.buildActiveTripHero;
     t.assert(typeof heroFn === 'function', 'buildActiveTripHero reachable from the vm sandbox');
@@ -2800,6 +2808,8 @@ async function runTests() {
   // fraction minus a day.
   await tester.group('buildActiveTripHero: a fractional trip length reads as days + hours', (t) => {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    // And the sub's remaining-length reading comes from the same component.
+    vm.runInContext(stripEsm(fs.readFileSync(path.join(__dirname, '..', 'components', 'TripSummaryChips.mjs'), 'utf8')), sb.sandbox);
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const heroFn = sb.sandbox.window.buildActiveTripHero || sb.sandbox.buildActiveTripHero;
     const lenFn = sb.sandbox.window._heroTripLength || sb.sandbox._heroTripLength;

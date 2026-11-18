@@ -190,63 +190,19 @@ function buildActiveTripHero(draft, locale, nowOverride) {
   }
 
   // ── Sub line ──
-  var coords = _readHomeCoords();
-  var sun = null;
-  if (coords && typeof coords.lat === 'number' && typeof coords.lon === 'number') {
-    sun = _computeDaylight(coords.lat, coords.lon, now);
-  }
-
-  if (sun) {
-    if (sun.phase === 'day') {
-      out.sub = '☀️ ' + sun.daylightLeft + ' ' + _t('dashboard.hero.daylightLeft', locale === 'es' ? 'de luz restante' : 'of daylight left');
-    } else if (sun.phase === 'pre-dawn') {
-      out.sub = '🌅 ' + _t('dashboard.hero.sunriseIn', locale === 'es' ? 'Amanece en' : 'Sunrise in') + ' ' + sun.until + ' — ' + _t('dashboard.hero.prepHint', locale === 'es' ? 'buen momento para preparar' : 'good time to prep');
-    } else {
-      out.sub = sun.until + ' ' + _t('dashboard.hero.untilSunrise', locale === 'es' ? 'hasta el amanecer' : 'until sunrise');
+  // ONE owner: TripSummaryChips.buildHeroSubline — the SAME builder the Active
+  // Trip hero renders in `.ha-sub`. Both heroes therefore state the daylight
+  // window, the remaining length and the route in the same words, and a round
+  // trip reads `A ↔ B` on both. The builder keeps the countdown branch for a
+  // trip that has not started yet.
+  out.sub = '';
+  try {
+    if (window.TripSummaryChips && typeof window.TripSummaryChips.buildHeroSubline === 'function') {
+      out.sub = window.TripSummaryChips.buildHeroSubline(draft, { now: now, locale: locale }) || '';
     }
-  } else if (!isNaN(startMs) && now.getTime() < startMs) {
-    var daysLeft = Math.ceil((startMs - now.getTime()) / 86400000);
-    out.sub = '📅 ' + _t('dashboard.hero.tripBeginsIn', locale === 'es' ? 'Tu viaje empieza en' : 'Your trip begins in') + ' ' + daysLeft + ' ' + (daysLeft === 1 ? _t('dashboard.hero.day', locale === 'es' ? 'día' : 'day') : _t('dashboard.hero.days', locale === 'es' ? 'días' : 'days'));
-  } else if (!isNaN(dayNum) && !isNaN(totalDays)) {
-    var remaining = Math.max(0, totalDays - dayNum);
-    if (shortTripHours) {
-      out.sub = '⏱️ ' + shortTripHours + 'h ' + _t('dashboard.hero.tripShort', locale === 'es' ? 'de viaje' : 'trip');
-    } else {
-      var remainingLabel = _heroTripLength(remaining, locale);
-      out.sub = remaining > 0
-        ? ('🏔️ ' + remainingLabel + ' ' + _t('dashboard.hero.remainingOnTrip', locale === 'es' ? 'restantes en este viaje' : 'remaining on this trip'))
-        : ('🏁 ' + _t('dashboard.hero.finalDay', locale === 'es' ? 'Último día — haz que cuente' : 'Final day — make it count'));
-    }
-  } else {
-    out.sub = '🔁 ' + _t('dashboard.hero.pickUp', locale === 'es' ? 'Continúa donde lo dejaste' : 'Pick up right where you left off');
-  }
-
-  if (draft.origin || draft.destination) {
-    var routeName = '';
-    if (draft.origin && draft.destination) {
-      routeName = (_friendlyTripName(draft.origin) || '') + ' → ' + (_friendlyTripName(draft.destination) || '');
-    } else if (draft.origin) {
-      routeName = _friendlyTripName(draft.origin);
-    } else if (draft.destination) {
-      routeName = _friendlyTripName(draft.destination);
-    }
-    if (routeName) {
-      out.sub = out.sub ? out.sub + ' · ' + routeName : routeName;
-    }
-  }
+  } catch (_) { /* no chip component loaded — the greeting still stands */ }
 
   return out;
-}
-
-// Thin wrapper around the canonical home-coords resolver.
-function _readHomeCoords() {
-  try {
-    var loc = window.globalLocationStore && typeof window.globalLocationStore.getHomeLocationFlat === 'function'
-      ? window.globalLocationStore.getHomeLocationFlat()
-      : null;
-    if (loc && typeof loc.lat === 'number') return { lat: loc.lat, lon: loc.lon };
-  } catch (_) {}
-  return null;
 }
 
 // Format raw coordinates ("38.983,-3.930") to 2-decimal display.
@@ -348,61 +304,6 @@ function _resolveHomeLocationName() {
     }
   } catch (_) {}
   return '';
-}
-
-// Sunrise/sunset minutes for `now`, then derive a daylight summary. Returns
-// { phase, daylightLeft, until } or null on failure.
-// phase: 'day' | 'pre-dawn' | 'night'. Times are human "Xh Ym" strings.
-//
-// The times come from the ONE canonical calculator (TripTimeAdvisor.sunTimesFor
-// — NOAA declination + hour angle, then the longitude and zone-offset
-// corrections). The inline math below is the same formula kept only as the
-// partial-boot fallback, exactly like the topbar pill: a solar-time answer here
-// would read ~2h early, which is the bug users reported across the sky surfaces.
-function _computeDaylight(lat, lon, now) {
-  try {
-    let sr, ss;
-    const shared = (typeof window !== 'undefined' && window.TripTimeAdvisor &&
-        typeof window.TripTimeAdvisor.sunTimesFor === 'function')
-      ? window.TripTimeAdvisor.sunTimesFor(lat, lon, now)
-      : null;
-    if (shared && shared.sunrise != null && shared.sunset != null) {
-      sr = shared.sunrise;
-      ss = shared.sunset;
-    } else {
-      const rad = Math.PI / 180;
-      const dayOfYear = (typeof window !== 'undefined' && window.TripTimeAdvisor &&
-          typeof window.TripTimeAdvisor.dayOfYear === 'function')
-        ? window.TripTimeAdvisor.dayOfYear(now)
-        : Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
-      const decl = -23.45 * Math.cos(rad * 360 / 365 * (dayOfYear + 10));
-      const latRad = lat * rad, declRad = decl * rad;
-      const cosHA = -Math.tan(latRad) * Math.tan(declRad);
-      let haHours;
-      if (cosHA < -1) haHours = 0;        // polar day
-      else if (cosHA > 1) haHours = 12;   // polar night
-      else haHours = Math.acos(cosHA) / rad / 15;
-      const tzOffset = -now.getTimezoneOffset() / 60;
-      const sunriseH = 12 - haHours + (tzOffset - lon / 15);
-      const sunsetH = 12 + haHours + (tzOffset - lon / 15);
-      const toMin = function (h) { let x = h; while (x < 0) x += 24; while (x >= 24) x -= 24; return Math.round(x * 60); };
-      sr = toMin(sunriseH); ss = toMin(sunsetH);
-    }
-    const nowMin = now.getHours() * 60 + now.getMinutes();
-    const fmt = function (m) {
-      m = Math.max(0, Math.round(m));
-      const h = Math.floor(m / 60), mm = m % 60;
-      return (h > 0 ? h + 'h ' : '') + mm + 'm';
-    };
-    if (nowMin >= sr && nowMin <= ss) {
-      return { phase: 'day', daylightLeft: fmt(ss - nowMin), until: fmt(ss - nowMin) };
-    } else if (nowMin < sr) {
-      // minutes until sunrise (wraps through midnight if needed)
-      var until = sr - nowMin;
-      return { phase: 'pre-dawn', daylightLeft: fmt(ss - sr), until: fmt(sr - nowMin) };
-    }
-    return { phase: 'night', daylightLeft: fmt(sr + 1440 - ss), until: fmt(sr + 1440 - nowMin) };
-  } catch (_) { return null; }
 }
 
 // ── Live hero clock lines ──────────────────────────────────────────────

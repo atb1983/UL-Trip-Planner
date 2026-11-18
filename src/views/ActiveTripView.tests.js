@@ -1072,6 +1072,42 @@ tester.group('Group 4-D3 — destination is not repeated as a hero subtitle', fu
     'the description line element survives in the hero template');
 });
 
+// ─── Group 4-D4: the shared hero status line ────────────────────────────────
+// User request 2026-11-18: the Active Trip hero was missing the Dashboard
+// hero's status line ("\u2600\uFE0F 4h 30m of daylight left \u00B7 Ciudad Real, ES \u2192 \u2026").
+// It now renders TripSummaryChips.buildHeroSubline \u2014 the SAME builder \u2014 so the
+// two heroes cannot state different daylight/route readings for one trip.
+
+tester.group('Group 4-D4 \u2014 the hero status line comes from the shared builder', function () {
+  const h = makeHydrationTrackerSandbox({
+    origin: 'Ciudad Real, ES',
+    originName: 'Ciudad Real, ES',
+    destinationName: 'Ermita de la Estrella',
+    roundTrip: true,
+    activity: 'walk',
+  });
+  let asked = null;
+  h.sandbox.window.TripSummaryChips = {
+    buildHeroSubline: function (values) {
+      asked = values;
+      return '\u2600\uFE0F 4h 30m of daylight left \u00B7 Ciudad Real, ES \u2194 Ermita de la Estrella';
+    }
+  };
+  h.sandbox.window.atHydrateHeaderFromDraft(h.canvas);
+  tester.assert(asked && asked.roundTrip === true,
+    'the header hands the whole draft (round trip included) to the shared builder');
+  tester.assertContains(h.writesByBinding['[data-bind="at-hero-sub"]'] || '',
+    'Ciudad Real, ES \u2194 Ermita de la Estrella',
+    'the shared status line reaches the hero');
+
+  const tpl = String(h.sandbox.window.AT_HERO_TEMPLATE || '');
+  tester.assert(tpl.indexOf('data-bind="at-hero-sub"') !== -1,
+    'the hero template carries the shared status line');
+  const css = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
+  tester.assert(/\.ha-sub\s*\{[^}]*text-overflow:\s*ellipsis/.test(css),
+    'and the line is a single ellipsised row');
+});
+
 // ─── Group 4-E: fallback to the friendly origin when no trip name ────────────
 
 tester.group('Group 4-E — hero title falls back to friendly origin without a trip name', function () {
@@ -14383,8 +14419,15 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'a static check row sizes to its line instead of a 44px box');
   tester.assert(/\.at-tl-checks\s*\{[^}]*margin:\s*0 0 4px/.test(timelineCss),
     'and the checklist hands over to the log with a 4px gap');
-  tester.assert(/\.at-tl-checks \.at-tl-row-action\.at-tl-row\s*\{[^}]*min-height:\s*44px/.test(timelineCss),
-    'while the gear door keeps its 44px target');
+  // The gear door used to be the one check row with a 44px LAYOUT box, so it
+  // stood ~20px taller than the two static checks beside it (user report
+  // 2026-11-18). It now uses the same box as its siblings and keeps the 44px
+  // TOUCH TARGET in an invisible, centred ::after band.
+  var doorBoxRule = (timelineCss.match(/\.at-tl-checks \.at-tl-row-action\.at-tl-row\s*\{[^}]*\}/) || [''])[0];
+  tester.assert(/min-height:\s*0/.test(doorBoxRule) && /padding:\s*3px 0/.test(doorBoxRule),
+    'the gear door uses the same box as every static check row');
+  tester.assert(/\.at-tl-checks \.at-tl-row-action\.at-tl-row::after\s*\{[^}]*height:\s*44px/.test(timelineCss),
+    'while its 44px touch target rides an invisible hit band');
   tester.assert(/\.at-tl-earlier\s*\{[^}]*min-height: 32px/.test(timelineCss),
     'past history has one tappable Earlier disclosure');
 
@@ -14999,8 +15042,8 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       'the door is laid out as the checklist grid row, not a button');
     tester.assert(/border-radius:\s*0/.test(doorRule) && /box-shadow:\s*none/.test(doorRule),
       'and declares the corner/shadow a native button would otherwise keep');
-    tester.assert(/appearance:\s*none/.test(doorRule) && /padding:\s*6px 0/.test(doorRule),
-      'with the native appearance and button padding turned off explicitly');
+    tester.assert(/appearance:\s*none/.test(doorRule) && /padding:\s*3px 0/.test(doorRule),
+      'with the native appearance and button padding turned off explicitly (same box as a static check row)');
     var openedPanels = [];
     var prevShowPanel = w.globalShowPanel;
     var prevSideRoute = w.atRoutePanelToSideInspector;
