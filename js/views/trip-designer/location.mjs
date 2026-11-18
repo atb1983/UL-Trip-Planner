@@ -827,12 +827,17 @@ globalThis.tdOpenRoadmapMenu = function tdOpenRoadmapMenu(canvasEl, node, step) 
 };
 
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-  document.addEventListener('click', function (ev) {
+  function _tdRoadmapMenuOutside(ev) {
     if (!_tdRoadmapMenuEl || _tdRoadmapMenuEl.hidden) return;
     if (ev && ev.target && _tdRoadmapMenuEl.contains && _tdRoadmapMenuEl.contains(ev.target)) return;
     if (ev && ev.target === _tdRoadmapMenuNode) return;
     _tdRoadmapMenuClose();
-  }, true);
+  }
+  // CLICK ANYWHERE OUTSIDE DISMISSES (user request 2026-11-18). Both events:
+  // a click alone can be swallowed by a surface that stops propagation, and a
+  // pointerdown alone misses keyboard-driven activations.
+  document.addEventListener('pointerdown', _tdRoadmapMenuOutside, true);
+  document.addEventListener('click', _tdRoadmapMenuOutside, true);
   document.addEventListener('keydown', function (ev) {
     if (!_tdRoadmapMenuEl || _tdRoadmapMenuEl.hidden) return;
     if (ev && ev.key === 'Escape') {
@@ -925,9 +930,13 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
       var ins = doc.createElement('button');
       ins.type = 'button';
       ins.className = 'td-roadmap-insert';
-      var insAria = (typeof tdI18nFmt === 'function')
-        ? tdI18nFmt('designer.where.roadmap.insertAfter', 'Add a stop after {name}', { name: slots[idx - 1].label })
-        : ('Add a stop after ' + slots[idx - 1].label);
+      // The gap before an EMPTY end point is the way to SET that end point, so
+      // its label says so instead of promising a stop (user request 2026-11-18).
+      var insAria = (slots[idx] && !slots[idx].filled && slots[idx].role === 'end')
+        ? slots[idx].label
+        : ((typeof tdI18nFmt === 'function')
+            ? tdI18nFmt('designer.where.roadmap.insertAfter', 'Add a stop after {name}', { name: slots[idx - 1].label })
+            : ('Add a stop after ' + slots[idx - 1].label));
       ins.setAttribute('aria-label', insAria);
       ins.setAttribute('title', insAria);
       ins.setAttribute('data-insert-at', String(idx));

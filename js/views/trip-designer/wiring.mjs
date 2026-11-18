@@ -1397,7 +1397,13 @@ globalThis.tdWireAddStop = function tdWireAddStop(canvasEl) {
 globalThis.tdInsertRouteStop = function tdInsertRouteStop(canvasEl, at) {
   if (!canvasEl) return;
   var cap = globalThis.tdStopCapState();
+  // No end point yet: the gap the user tapped IS the end of the road, so the
+  // tap sets the END location instead of refusing (user request 2026-11-18:
+  // "if no end point is set ... this would become the end location when set").
   if (!cap.destSet) {
+    canvasEl._tdInsertStopAt = 0;
+    canvasEl._tdInsertStopBase = 0;
+    if (typeof tdOpenLocationPicker === 'function') tdOpenLocationPicker(canvasEl, 'destination');
     globalThis.tdRefreshAddStopCap(canvasEl);
     return;
   }

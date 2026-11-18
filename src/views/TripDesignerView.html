@@ -10210,6 +10210,11 @@
     z-index: 100090;
     display: flex;
     flex-direction: column;
+    /* Solid and clickable while it is open (user report 2026-11-18: the sheet
+       must never read as invisible/ghosted). It is transient, not translucent. */
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
     gap: 2px;
     min-width: 176px;
     padding: 6px;
