@@ -158,16 +158,30 @@ globalThis.tdRefreshWhenPaceNote = function tdRefreshWhenPaceNote(canvasEl) {
   var state = (typeof tdGetState === 'function') ? tdGetState() : null;
   // Only a CHOSEN window can be unrealistic; an empty WHEN has nothing to say.
   if (!state || !state.startDate) return hide();
+  // Grade the SAME draft the Trip Score grades, not the raw state fields: the
+  // score's draft resolves the trip's distance through the one resolver
+  // (tdTripDistanceLabel.km — own distance first, then the located points), so
+  // building a private `{distance: state.distance}` here graded 0 km on the
+  // routed Ciudad Real → Madrid trip while the Plan Review row said 160 km
+  // (user report 2026-11-18). Falls back to the state fields only when the
+  // score builder is not loaded.
+  var draft = null;
+  if (typeof tdEnvScoreDraft === 'function') {
+    try { draft = tdEnvScoreDraft(state); } catch (_) { draft = null; }
+  }
+  if (!draft) {
+    draft = {
+      distance: state.distance,
+      activity: state.activity,
+      durationDays: state.durationDays,
+      ascent: state.ascent,
+      intensity: state.intensity
+    };
+  }
   var check = null;
   try {
     if (typeof window !== 'undefined' && typeof window.atRouteFeasibility === 'function') {
-      check = window.atRouteFeasibility({
-        distance: state.distance,
-        activity: state.activity,
-        durationDays: state.durationDays,
-        ascent: state.ascent,
-        intensity: state.intensity
-      });
+      check = window.atRouteFeasibility(draft);
     }
   } catch (_) { check = null; }
   if (!check || !check.canScore) return hide();

@@ -203,5 +203,29 @@ check('a sub-day trip stored in HOURS grades the same window as its draft', func
   assert.strictEqual(neither.durationDays, 1, 'no span at all keeps the documented one-day default');
 });
 
+check('the score draft measures the same distance the Plan Review row prints', function () {
+  // A routed trip carries no stored `distance`: its kilometres come from the
+  // located points, which only tdTripDistanceLabel.km resolves. Reading the
+  // alias family alone graded a Ciudad Real → Madrid trip as 0 km, so the Route
+  // row charged nothing (100/100) while the row above it said 160 km, and the
+  // WHEN pace note had no distance to grade (user report 2026-11-18).
+  const sb = buildSandbox();
+  vm.runInContext(stripEsm(fs.readFileSync(path.join(__dirname, 'renderers.mjs'), 'utf8')), sb);
+  sb.tdTripDistanceLabel = function () { return '160 km'; };
+  sb.tdTripDistanceLabel.km = function () { return 160; };
+  const d = sb.tdEnvScoreDraft({
+    origin: 'Ciudad Real, ES', destination: 'madrid',
+    startDate: '2026-11-18T20:55', durationHours: 2
+  });
+  assert.strictEqual(d.distance, 160, 'the score grades the measured 160 km, not 0');
+
+  // A record with no located points still resolves through the alias family.
+  const sb2 = buildSandbox();
+  vm.runInContext(stripEsm(fs.readFileSync(path.join(__dirname, 'renderers.mjs'), 'utf8')), sb2);
+  sb2.TripDistance = { km: function () { return 42; } };
+  const d2 = sb2.tdEnvScoreDraft({ origin: 'Madrid', startDate: '2026-11-18T20:55', km: 42 });
+  assert.strictEqual(d2.distance, 42, 'the alias family answers when no chain can be measured');
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 if (failed) process.exit(1);
