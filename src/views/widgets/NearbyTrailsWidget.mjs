@@ -710,6 +710,18 @@ function _wireBodyControls(slotEl, props, cat) {
       var amount = Number(btn.getAttribute('data-wr-intake-add')) || 0;
       var isWater = btn.getAttribute('data-wr-intake-cat') === 'water';
       _addIntake(isWater ? amount : 0, isWater ? 0 : amount, props);
+      // Mirror to the journal intake log so the Active Trip timeline can show
+      // timestamped hydration/nutrition entries (wr-intake has its own totals).
+      try {
+        if (typeof window !== 'undefined' && window.JournalService
+            && typeof window.JournalService.appendIntake === 'function') {
+          if (isWater) {
+            window.JournalService.appendIntake({ kind: 'water', amountMl: Math.round(amount * 1000) });
+          } else {
+            window.JournalService.appendIntake({ kind: 'food', label: Math.round(amount) + ' g' });
+          }
+        }
+      } catch (_) { /* intake total still logged above */ }
       // A logged amount gets the same audible receipt as a check-in (user
       // request). playSound IS the master switch: it returns false and makes no
       // sound when the user turned effects off, so no pref read happens here.

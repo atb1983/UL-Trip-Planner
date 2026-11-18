@@ -1157,9 +1157,32 @@ function appendIntake(entry) {
 
   var state = readJournalState();
   if (!state || !state.days) return null;
-  var dayKey = String(raw.dayKey || state.activeDay || 'D0');
+  var dayKey = String(raw.dayKey || '');
+  if (!dayKey) {
+    // Place the log on the calendar day it happened (trip start = D0), so a
+    // check-in after midnight lands on D1, not a stale active day.
+    try {
+      var draft = _readTripDraftForJournal();
+      var startMs = Date.parse(draft && draft.startDate || '');
+      if (isFinite(startMs)) {
+        var now = new Date();
+        var startD = new Date(startMs);
+        var base = new Date(startD.getFullYear(), startD.getMonth(), startD.getDate()).getTime();
+        var dayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        var idx = Math.floor((dayMs - base) / 86400000);
+        if (isFinite(idx) && idx >= 0) {
+          if (idx > 13) idx = 13;
+          dayKey = 'D' + idx;
+        }
+      }
+    } catch (_) { /* fall back to active day */ }
+  }
+  if (!dayKey) dayKey = String(state.activeDay || 'D0');
   var day = state.days[dayKey];
-  if (!day) return null;
+  if (!day) {
+    state.days[dayKey] = createEmptyDay(dayKey);
+    day = state.days[dayKey];
+  }
   day.intake = _normalizeIntake(day.intake);
   day.intake.push(saved);
   if (saved.kind === 'water' && saved.amountMl) {
