@@ -1455,15 +1455,19 @@ async function runTests() {
       'location pills keep 48px touch targets');
     t.assert(/\.td-detail-pill \{[\s\S]*?min-height: 44px/.test(htmlSrc),
       'distance detail pill keeps 44px touch target');
-    t.assert(/\.td-add-stop-btn \{[\s\S]*?min-height: 48px/.test(htmlSrc),
-      'add-stop button keeps 48px touch target');
-    // The Add-stop control is inset with the stops it adds to (user request
-    // 2026-11: "if this is a waypoint we can add some indentation or left
-    // padding"). The distance connector no longer carries an arrow glyph — the
-    // chain's top-to-bottom order states the direction on its own.
-    t.assert(/\.td-add-stop-btn \{[\s\S]*?margin: 8px 14px 0/.test(htmlSrc)
-      && /\.td-add-stop-btn \{[\s\S]*?width: auto/.test(htmlSrc),
-      'add-stop is inset under the stop list instead of spanning the section');
+    // Add stop is a node of the route road now (user request 2026-11-18: "use
+    // our new roadmap for all of the route handling"), so it inherits the road
+    // node's 44px touch target instead of owning a row of its own.
+    t.assert(/\.td-roadmap-node \{[\s\S]*?min-height: 44px/.test(htmlSrc),
+      'the road nodes — Add stop included — keep 44px touch targets');
+    // The old chain chrome is GONE: the head/end wrappers only placed the start
+    // beside the shape toggle, and the standalone Add-stop button is now the
+    // road's last node. No rule may reintroduce either.
+    t.assert(!/\.td-route-head\s*\{/.test(htmlSrc) && !/\.td-route-end\s*\{/.test(htmlSrc)
+      && !/\.td-add-stop-btn\s*\{/.test(htmlSrc),
+      'the retired route-chain chrome (head / end wrapper / Add-stop button) has no CSS');
+    t.assert(/\.td-roadmap-add\[hidden\] \{ display: none; \}/.test(htmlSrc),
+      'the Add-stop node can be hidden without a display:flex override winning');
     t.assert(htmlSrc.indexOf('td-route-arrow') === -1,
       'the route connector carries no arrow (the distance alone closes the chain)');
     var designerStateSrc = require('fs').readFileSync(
@@ -15377,9 +15381,9 @@ async function runTests() {
     // (a) Template + mount: the trigger and the extra-stops container are
     //     actually rendered (the wiring/CSS existed but the markup was
     //     missing, so the trigger was never visible).
-    t.assert(/id="td-add-stop"/.test(mjsSrc) && /id="td-extra-dests"/.test(mjsSrc),
-      'WHERE_TEMPLATE declares the Add stop trigger + extra-stops container');
-    const addBtn = sb.canvas.querySelector('#td-add-stop');
+    t.assert(/id="td-roadmap-add"/.test(mjsSrc) && /id="td-extra-dests"/.test(mjsSrc),
+      'WHERE_TEMPLATE declares the road\'s Add-stop node + extra-stops container');
+    const addBtn = sb.canvas.querySelector('#td-roadmap-add');
     const container = sb.canvas.querySelector('#td-extra-dests');
     t.assert(addBtn && addBtn.getAttribute('data-i18n-aria-label') === 'designer.where.addStop',
       'Add stop trigger rendered with an i18n accessible label');
@@ -15630,8 +15634,8 @@ async function runTests() {
       '...and every intermediate stop (nothing orphaned on the chain)');
     t.assert(invalidated >= 1,
       '...and drops the derived route (a calculated line cannot outlive its chain)');
-    t.assert(sb.canvas.querySelector('#td-add-stop').hidden === true,
-      '...which hides the Add stop trigger again (no end point to sit between)');
+    t.assert(sb.canvas.querySelector('#td-roadmap-add').hidden === true,
+      '...which hides the Add stop node again (no end point to sit between)');
     t.assert(toasts.length === 1 && toasts[0].msg === 'Start point cleared',
       'and reports it once (got ' + JSON.stringify(toasts.map(function (x) { return x.msg; })) + ')');
     t.assert(sb.canvas.querySelector('#td-pill-dest').getAttribute('aria-disabled') === 'true',
@@ -15643,7 +15647,7 @@ async function runTests() {
     runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
-    const addBtn = sb.canvas.querySelector('#td-add-stop');
+    const addBtn = sb.canvas.querySelector('#td-roadmap-add');
     const hint = sb.canvas.querySelector('#td-stop-cap-hint');
     const toasts = [];
     sb.sandbox.window.globalShowToast = function (msg, kind) { toasts.push({ msg: String(msg), kind: kind }); };
@@ -17282,11 +17286,15 @@ async function runTests() {
     const connAt = mjsSrc.indexOf('class="td-route-conn"');
     const distAt = mjsSrc.indexOf('id="td-route-dist"');
     const destAt = mjsSrc.indexOf('id="td-pill-dest"');
-    const addStopAt = mjsSrc.indexOf('id="td-add-stop"');
-    t.assert(destAt > -1 && connAt > -1 && distAt > -1 && addStopAt > -1
-      && addStopAt < destAt && destAt < connAt && connAt < distAt,
-      'distance: the km caption closes the chain under the end point (got positions '
-        + addStopAt + '/' + destAt + '/' + connAt + '/' + distAt + ')');
+    const roadmapAt = mjsSrc.indexOf('id="td-route-roadmap"');
+    t.assert(destAt > -1 && roadmapAt > -1 && connAt > -1 && distAt > -1
+      && destAt < roadmapAt && roadmapAt < connAt && connAt < distAt,
+      'distance: the road (Add stop included) sits under the end point and the km caption closes the chain (got positions '
+        + destAt + '/' + roadmapAt + '/' + connAt + '/' + distAt + ')');
+    t.assert(mjsSrc.indexOf('id="td-add-stop"') === -1
+      && mjsSrc.indexOf('class="td-route-head"') === -1
+      && mjsSrc.indexOf('id="td-route-end"') === -1,
+      'the old chain chrome is gone from the template, not merely hidden');
     t.assert(/td-route-dist-legs td-sr-only/.test(mjsSrc),
       'distance: the leg breakdown is the screen-reader line, not a second visible row');
 

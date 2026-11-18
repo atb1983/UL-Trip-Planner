@@ -841,6 +841,27 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
   var root = (canvasEl && typeof canvasEl.querySelector === 'function')
     ? canvasEl.querySelector('#td-route-roadmap') : null;
   if (!root) return;
+  var track = canvasEl.querySelector('#td-roadmap-track');
+  var addBtn = canvasEl.querySelector('#td-roadmap-add');
+  // The road's facts follow every redraw of the road itself: the chips read
+  // the same handles the other route surfaces read, so they are refreshed
+  // exactly where the places are.
+  if (typeof tdRefreshRouteFacts === 'function') {
+    try { tdRefreshRouteFacts(canvasEl); } catch (_) { /* the road stands */ }
+  }
+  // HOVER OR TAP THE ROAD TO REVEAL THE + (user request 2026-11-18). Bound on
+  // the static root, once: the nodes inside are rebuilt on every render, the
+  // road is not. A tap on a NODE belongs to that node's own menu.
+  if (!root._tdAddReveal && typeof root.addEventListener === 'function') {
+    root._tdAddReveal = true;
+    root.addEventListener('click', function (ev) {
+      var t = ev && ev.target;
+      if (t && typeof t.closest === 'function' && t.closest('.td-roadmap-node')) return;
+      if (root.classList && typeof root.classList.toggle === 'function') {
+        root.classList.toggle('is-add-open');
+      }
+    });
+  }
   var doc = (typeof document !== 'undefined') ? document : null;
   if (!doc || typeof doc.createElement !== 'function') return;
   var pills = [];
@@ -854,17 +875,25 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
   var dest = canvasEl.querySelector('#td-pill-dest');
   if (dest) pills.push(dest);
   var steps = (typeof tdRoadmapSteps === 'function') ? tdRoadmapSteps(pills) : [];
-  if (steps.length < 2) {
+  // The road is the route's CONTROL surface now (user request 2026-11-18):
+  // Add stop is its last node, so the strip has to exist as soon as a stop
+  // could be added — one named point plus an end point is enough.
+  var cap = (typeof tdStopCapState === 'function') ? tdStopCapState() : null;
+  var destSet = !!(cap && cap.destSet);
+  if (addBtn) addBtn.hidden = !destSet;
+  if (steps.length < 2 && !(destSet && steps.length >= 1)) {
     root.hidden = true;
-    root.textContent = '';
+    if (track) { while (track.firstChild) track.removeChild(track.firstChild); }
+    if (typeof tdRefreshAddStopCap === 'function') {
+      try { tdRefreshAddStopCap(canvasEl); } catch (_) { /* the gate still holds */ }
+    }
     return;
   }
   root.hidden = false;
-  while (root.firstChild) root.removeChild(root.firstChild);
-  var line = doc.createElement('span');
-  line.className = 'td-roadmap-line';
-  line.setAttribute('aria-hidden', 'true');
-  root.appendChild(line);
+  if (!track) return;
+  // Only the TRACK is rebuilt: the road's line and its Add-stop node are static
+  // markup, so a re-render can neither drop the control nor duplicate it.
+  while (track.firstChild) track.removeChild(track.firstChild);
   steps.forEach(function (step, idx) {
     var btn = doc.createElement('button');
     btn.type = 'button';
@@ -919,9 +948,171 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
       if (!target) return;
       if (typeof target.focus === 'function') { try { target.focus(); } catch (_) { /* no focus */ } }
     });
-    root.appendChild(btn);
+    track.appendChild(btn);
   });
+  // The cap follows the road it lives on: disabled state, name and hint are one
+  // owner (tdRefreshAddStopCap), so the node can never advertise an action it
+  // would refuse.
+  if (typeof tdRefreshAddStopCap === 'function') {
+    try { tdRefreshAddStopCap(canvasEl); } catch (_) { /* the road stands */ }
+  }
 };
+
+// ── Route facts ──────────────────────────────────────────────────────────
+// The chips under the road state what the path IS. Every value is read from a
+// handle another surface already owns — state.ascent / state.destinations, the
+// loaded route's typed waypoints (the shared POINT_TYPES icons) and the applied
+// card's own cache badges — so this row can never disagree with them.
+globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, routeOverride) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var box = canvasEl.querySelector('#td-route-facts');
+  if (!box) return;
+  var st = state || ((typeof tdGetState === 'function') ? tdGetState() : null);
+  var route = routeOverride || canvasEl._tdRoute || (st && st.route) || null;
+  function _txt(key, fallback) {
+    return (typeof tdResolveBadgeText === 'function') ? tdResolveBadgeText(key, fallback) : fallback;
+  }
+  function _set(el, text, title) {
+    if (!el) return;
+    el.hidden = !text;
+    el.textContent = text || '';
+    if (text && title && typeof el.setAttribute === 'function') el.setAttribute('title', title);
+    else if (!text && typeof el.removeAttribute === 'function') el.removeAttribute('title');
+  }
+  // Ascent — the same number the Details and Elevation surfaces read.
+  var ascent = Number(st && st.ascent);
+  if (!(isFinite(ascent) && ascent > 0) && route) ascent = Number(route.ascent);
+  var hasAscent = isFinite(ascent) && ascent > 0;
+  var elevEl = canvasEl.querySelector('#td-route-fact-ascent');
+  _set(elevEl, hasAscent ? ('\u26F0\uFE0F ' + Math.round(ascent) + ' m') : '',
+    hasAscent ? _txt('designer.where.facts.ascent', '{m} m ascent').replace('{m}', String(Math.round(ascent))) : '');
+  // Stops — the trip's own intermediate places.
+  var stopCount = (st && st.destinations && st.destinations.length) ? st.destinations.length : 0;
+  var stopsEl = canvasEl.querySelector('#td-route-fact-stops');
+  _set(stopsEl, stopCount > 0
+    ? ('\u2691 ' + _txt('designer.where.facts.stops', '{n} stops').replace('{n}', String(stopCount)))
+    : '');
+  // POIs — only a route that CARRIES typed waypoints can state them, and the
+  // type vocabulary is the shared catalog (Map panel tags read the same).
+  var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+  var wps = (route && route.waypoints && route.waypoints.length) ? route.waypoints : [];
+  var counts = {};
+  var order = [];
+  for (var wi = 0; wi < wps.length; wi++) {
+    var ico = (RU && typeof RU.pointTypeIcon === 'function') ? RU.pointTypeIcon(wps[wi] || {}) : null;
+    if (!ico) continue;
+    if (!counts[ico]) { counts[ico] = 0; order.push(ico); }
+    counts[ico]++;
+  }
+  var poiText = '';
+  for (var oi = 0; oi < order.length; oi++) poiText += order[oi] + counts[order[oi]] + ' ';
+  poiText = poiText.trim();
+  var poiEl = canvasEl.querySelector('#td-route-fact-pois');
+  _set(poiEl, poiText ? (poiText + ' ' + _txt('designer.where.facts.pois', 'POIs')) : '',
+    _txt('designer.where.facts.pois', 'Points of interest'));
+  // Offline state — MIRRORED from the applied card, which owns the measurement
+  // (isRouteCached + the shared badge reader). No second coverage read here.
+  var statusEl = canvasEl.querySelector('#td-route-detail-status');
+  var cacheItem = (statusEl && typeof statusEl.querySelector === 'function')
+    ? statusEl.querySelector('.td-route-status-item.is-cache') : null;
+  var partialItem = (statusEl && typeof statusEl.querySelector === 'function')
+    ? statusEl.querySelector('.td-route-status-item.is-partial') : null;
+  var cached = !!(cacheItem && !cacheItem.hidden);
+  var partial = !!(partialItem && !partialItem.hidden);
+  var cacheBtn = canvasEl.querySelector('[data-bind="td-route-cache"]');
+  var offersDownload = !!(cacheBtn && !cacheBtn.hidden);
+  var cacheText = '';
+  if (cached) cacheText = '\uD83D\uDCBE ' + _txt('designer.where.facts.cached', 'Map downloaded');
+  else if (partial) cacheText = '\u26A0\uFE0F ' + _txt('designer.where.facts.partial', 'Map partly offline');
+  // "Not downloaded" is stated only where the card OFFERS the download — the
+  // control's own visibility is the answer to "does this route have a map to
+  // download", so a manual chain never claims a cache state.
+  else if (offersDownload) cacheText = '\u26A0\uFE0F ' + _txt('designer.where.facts.notCached', 'Map not downloaded');
+  var cacheEl = canvasEl.querySelector('#td-route-fact-cache');
+  _set(cacheEl, cacheText, cacheText);
+  if (cacheEl && cacheEl.classList && typeof cacheEl.classList.toggle === 'function') {
+    cacheEl.classList.toggle('is-cached', cached);
+  }
+  // Directions — only a routed line carries steps.
+  var steps = (route && RU && typeof RU.routeSteps === 'function') ? RU.routeSteps(route) : [];
+  var dirs = canvasEl.querySelector('#td-route-dirs');
+  if (dirs) dirs.hidden = !(steps && steps.length);
+  var any = [elevEl, stopsEl, poiEl, cacheEl, dirs].some(function (el) {
+    return !!(el && !el.hidden);
+  });
+  box.hidden = !any;
+};
+
+// ── Step-by-step sheet ───────────────────────────────────────────────────
+// The road's Directions action opens the SAME step list the Saved Routes modal
+// shows (RouteUiHelpers.routeStepsHtml strips tags and escapes every
+// instruction at that boundary), anchored as a bottom sheet like the node menu.
+var _tdDirsEl = null;
+var _tdDirsReturnFocus = null;
+function _tdDirsClose() {
+  if (!_tdDirsEl) return;
+  _tdDirsEl.hidden = true;
+  var back = _tdDirsReturnFocus;
+  _tdDirsReturnFocus = null;
+  if (back && typeof back.focus === 'function') { try { back.focus(); } catch (_) { /* no focus */ } }
+}
+globalThis.tdCloseRouteDirections = _tdDirsClose;
+globalThis.tdOpenRouteDirections = function tdOpenRouteDirections(canvasEl) {
+  var route = canvasEl && canvasEl._tdRoute;
+  var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+  if (!route || !RU || typeof RU.routeStepsHtml !== 'function') return;
+  var html = RU.routeStepsHtml(route, { prefix: 'td-route-dirs-step' });
+  if (!html) return;
+  var doc = (typeof document !== 'undefined') ? document : null;
+  if (!doc || typeof doc.createElement !== 'function' || !doc.body) return;
+  if (!_tdDirsEl || !_tdDirsEl.parentNode) {
+    var el = doc.createElement('div');
+    el.className = 'td-route-dirs';
+    el.id = 'td-route-dirs-sheet';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    var head = doc.createElement('div');
+    head.className = 'td-route-dirs-head';
+    var title = doc.createElement('h2');
+    title.className = 'td-route-dirs-title';
+    title.textContent = (typeof tdI18nText === 'function')
+      ? tdI18nText('designer.where.dirsTitle', 'Step by step') : 'Step by step';
+    var close = doc.createElement('button');
+    close.type = 'button';
+    close.className = 'td-route-dirs-close';
+    close.textContent = '\u2715';
+    close.setAttribute('aria-label', (typeof tdI18nText === 'function')
+      ? tdI18nText('designer.where.dirsClose', 'Close directions') : 'Close directions');
+    close.addEventListener('click', _tdDirsClose);
+    head.appendChild(title);
+    head.appendChild(close);
+    var body = doc.createElement('div');
+    body.className = 'td-route-dirs-body';
+    el.appendChild(head);
+    el.appendChild(body);
+    doc.body.appendChild(el);
+    _tdDirsEl = el;
+  }
+  var bodyEl = (typeof _tdDirsEl.querySelector === 'function')
+    ? _tdDirsEl.querySelector('.td-route-dirs-body') : null;
+  // Reviewed output boundary: the shared renderer escapes every instruction and
+  // strips tags before it returns, so this innerHTML never carries provider markup.
+  if (bodyEl) bodyEl.innerHTML = html;
+  _tdDirsEl.hidden = false;
+  _tdDirsReturnFocus = doc.activeElement || null;
+  var btn = (typeof _tdDirsEl.querySelector === 'function')
+    ? _tdDirsEl.querySelector('.td-route-dirs-close') : null;
+  if (btn && typeof btn.focus === 'function') { try { btn.focus(); } catch (_) { /* no focus */ } }
+};
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('keydown', function (ev) {
+    if (!_tdDirsEl || _tdDirsEl.hidden) return;
+    if (ev && ev.key === 'Escape') {
+      if (typeof ev.preventDefault === 'function') ev.preventDefault();
+      _tdDirsClose();
+    }
+  });
+}
 
 // Each STOP row states how far it is from the start (user request 2026-11-18).
 // The chain's filled pills are the same list the roadmap numbers, so a stop's

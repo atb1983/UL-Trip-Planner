@@ -1405,6 +1405,12 @@ globalThis.tdClearRoute = function tdClearRoute(canvasEl) {
 
 globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvasEl, route) {
   if (!canvasEl || !route) return;
+  // The road's fact chips read the handle this function is handed, so they are
+  // refreshed here too — the apply path publishes `_tdRoute` around this call
+  // and the pills may not be redrawn again before the user looks.
+  if (typeof tdRefreshRouteFacts === 'function') {
+    try { tdRefreshRouteFacts(canvasEl, null, route); } catch (_) { /* additive */ }
+  }
   // Prefer the trip's current activity over the route's stored activity so
   // route details stay consistent with the designer/hero (e.g. trail run vs hike).
   var effectiveRoute = route;
@@ -1721,6 +1727,11 @@ function tdSyncRouteCacheChips(canvasEl, state) {
     && !window.isOfflineSupportAllowed()) st = '';
   if (cacheItem) cacheItem.hidden = (st !== 'cached');
   if (partialItem) partialItem.hidden = (st !== 'partial');
+  // The road's cache chip MIRRORS these two badges, so a coverage read that
+  // moves them moves it as well — one measurement, two surfaces.
+  if (typeof tdRefreshRouteFacts === 'function') {
+    try { tdRefreshRouteFacts(canvasEl); } catch (_) { /* additive */ }
+  }
 }
 
 var _tdRouteCacheActionState = null;

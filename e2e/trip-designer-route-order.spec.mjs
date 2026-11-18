@@ -27,7 +27,7 @@ test.describe('Trip Designer route chain reads in travel order', () => {
     await page.waitForSelector('#td-pill-origin', { timeout: 20_000 });
   });
 
-  test('start, stops, add stop, end — with distance closing the chain', async ({ page }) => {
+  test('start, stops, end, road with Add stop — with distance closing the chain', async ({ page }) => {
     const seeded = await page.evaluate(() => {
       const canvas = document.getElementById('shell-canvas');
       const st = window.__tripDesignerState;
@@ -62,31 +62,35 @@ test.describe('Trip Designer route chain reads in travel order', () => {
       window.tdRenderLocationPills(canvas, st);
 
       const chain = canvas.querySelector('#td-route-chain');
-      const seq = Array.from(chain.querySelectorAll(
-        '#td-pill-origin, #td-extra-dests .td-location-pill-extra, #td-add-stop, #td-pill-dest, .td-route-conn'
+      // The road and the distance live on the route PANEL (one route surface),
+      // the pills on the chain above it — so the sequence is read canvas-wide.
+      const seq = Array.from(canvas.querySelectorAll(
+        '#td-pill-origin, #td-extra-dests .td-location-pill-extra, #td-pill-dest, #td-roadmap-add, .td-route-conn'
       ));
       const stopAt = (cls) => seq.findIndex((n) => String(n.className || '').indexOf('td-location-pill-extra') > -1);
       return {
         seq: seq.map((n) => (n.id || String(n.className || ''))),
         originAt: seq.findIndex((n) => n.id === 'td-pill-origin'),
         firstStopAt: stopAt(),
-        addStopAt: seq.findIndex((n) => n.id === 'td-add-stop'),
+        addStopAt: seq.findIndex((n) => n.id === 'td-roadmap-add'),
         destAt: seq.findIndex((n) => n.id === 'td-pill-dest'),
         connAt: seq.findIndex((n) => String(n.className || '').indexOf('td-route-conn') > -1),
-        shapeInHead: !!chain.querySelector('.td-route-head #td-route-shape'),
+        shapeInFoot: !!canvas.querySelector('#td-route-panel .td-route-foot #td-route-shape'),
+        factsAt: seq.findIndex((n) => String(n.className || '').indexOf('td-route-facts') > -1),
         shapeHidden: !!(chain.querySelector('#td-route-shape') || {}).hidden,
         stops: Array.from(canvas.querySelectorAll('#td-extra-dests .td-pill-text')).map((n) => n.textContent),
         legs: (canvas.querySelector('[data-bind="td-route-dist-legs"]') || {}).textContent || '',
       };
     });
 
-    // Travel order, top-down: start → stops → Add stop → end → total.
+    // Travel order, top-down: start → stops → end → the road (whose last node is
+    // Add stop) → total.
     expect(seeded.originAt, 'the start opens the chain').toBe(0);
     expect(seeded.firstStopAt, 'stops sit below the start').toBeGreaterThan(seeded.originAt);
-    expect(seeded.addStopAt, 'Add stop adds below the last stop').toBeGreaterThan(seeded.firstStopAt);
-    expect(seeded.destAt, 'the end point is the LAST step, not a pill above the stops').toBeGreaterThan(seeded.addStopAt);
-    expect(seeded.connAt, 'the measured length closes the chain').toBeGreaterThan(seeded.destAt);
-    expect(seeded.shapeInHead, 'one way / round trip rides the start row').toBe(true);
+    expect(seeded.destAt, 'the end point closes the pill list').toBeGreaterThan(seeded.firstStopAt);
+    expect(seeded.addStopAt, 'the road — Add stop included — sits under the end point').toBeGreaterThan(seeded.destAt);
+    expect(seeded.connAt, 'the measured length closes the chain').toBeGreaterThan(seeded.addStopAt);
+    expect(seeded.shapeInFoot, 'one way / round trip rides the route foot with the distance').toBe(true);
     expect(seeded.shapeHidden, 'and it is offered once there is an end point').toBe(false);
     expect(seeded.stops).toEqual(['Pozuelo de Calatrava', 'Puertollano']);
     expect((seeded.legs.match(/\+/g) || []), 'origin → 2 stops → end is three legs').toHaveLength(2);
