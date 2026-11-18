@@ -587,9 +587,10 @@ test('JournalService — intake log: append, read, and the merge that keeps it',
     });
 
     await t.test('a food check-in carries a label and never invents calories', function () {
-      var saved = appendIntake({ kind: 'food', label: '  Half a   bag of nuts ', time: '11:00' });
+      var saved = appendIntake({ kind: 'food', label: '  Half a   bag of nuts ', grams: 90, time: '11:00' });
       assert.strictEqual(saved.kind, 'food');
       assert.strictEqual(saved.label, 'Half a bag of nuts', 'whitespace is normalised');
+      assert.strictEqual(saved.grams, 90, 'stated grams ride along — the plugin covers its meals with them');
       assert.strictEqual(saved.amountMl, undefined);
       assert.strictEqual(saved.kcal, undefined, 'no kcal is ever fabricated');
     });

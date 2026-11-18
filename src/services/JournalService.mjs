@@ -1189,7 +1189,7 @@ function _announceIntake(dayKey) {
  * tile reflects the check-ins — but the dialer always reads the EVENTS, never
  * the editable slider, so a hand-edited figure can never fabricate a reminder.
  *
- * @param {{kind?: 'water'|'food', amountMl?: number, label?: string, time?: string, dayKey?: string, source?: string}} entry
+ * @param {{kind?: 'water'|'food', amountMl?: number, grams?: number, label?: string, time?: string, dayKey?: string, source?: string}} entry
  * @returns {?object} the stored entry
  */
 function appendIntake(entry) {
@@ -1201,6 +1201,11 @@ function appendIntake(entry) {
   if (kind === 'water' && isFinite(ml) && ml > 0) saved.amountMl = Math.min(5000, Math.round(ml));
   var label = String(raw.label == null ? '' : raw.label).replace(/\s+/g, ' ').trim();
   if (label) saved.label = label.slice(0, 120);
+  // Food states its amount as a number too. A label is prose ("Half a bag of
+  // nuts") that no consumer can total; the grams are what the Hydration and
+  // Nutrition card covers the plan's meals with.
+  var grams = Number(raw.grams);
+  if (kind === 'food' && isFinite(grams) && grams > 0) saved.grams = Math.min(5000, Math.round(grams));
   var source = String(raw.source == null ? '' : raw.source).replace(/\s+/g, ' ').trim();
   if (source) saved.source = source.slice(0, 40);
 

@@ -3620,30 +3620,80 @@
     return /^ml$/i.test(m[2]) ? n / 1000 : n;
   }
 
-  /** Merge the day's logged water into its water rows: a carry whose volume the
-   *  logged litres already cover reads consumed, smallest first (0.6 L of
-   *  intake covers the 0.4 L carry, not the 2.8 L one). Stored flags win, so a
-   *  row the user un-logged stays un-logged. Today only — a past day has no
-   *  intake log to read. */
-  function _withAutoWaterConsumption(state, items, dateISO) {
-    var base = state || {};
-    var logged = _loggedWaterLitersToday();
-    if (!(logged > 0) || dateISO !== _consumeToday()) return base;
-    var out = {};
-    for (var k in base) { if (Object.prototype.hasOwnProperty.call(base, k)) out[k] = base[k]; }
+  /** The day's logged FOOD in grams, read from the same intake log. A food
+   *  entry states `grams`; one written before that field existed states its
+   *  amount in its label ("100 g"), which is parsed rather than guessed. */
+  function _loggedFoodGramsToday() {
+    try {
+      if (typeof window === 'undefined' || !window.JournalService
+          || typeof window.JournalService.readIntake !== 'function') return 0;
+      var entries = window.JournalService.readIntake() || [];
+      var grams = 0;
+      for (var i = 0; i < entries.length; i++) {
+        var e = entries[i] || {};
+        if (e.kind !== 'food') continue;
+        var n = Number(e.grams);
+        if (!(isFinite(n) && n > 0)) {
+          var m = /(\d+(?:[.,]\d+)?)\s*g\b/i.exec(String(e.label || ''));
+          n = m ? Number(String(m[1]).replace(',', '.')) : 0;
+        }
+        if (isFinite(n) && n > 0) grams += n;
+      }
+      return grams;
+    } catch (_) { return 0; }
+  }
+
+  /** What one picked meal weighs for the servings the trip holds. 0 when the
+   *  meal or its grams are unknown: an unknown amount is never counted. */
+  function _mealRowGrams(item) {
+    if (!item || !item.isMeal) return 0;
+    var meal = _mealById(String(item.id || ''));
+    var g = meal ? Number(meal.grams) : 0;
+    if (!(isFinite(g) && g > 0)) return 0;
+    try {
+      var M = _meals();
+      var chosen = M ? (M.getSelection(_tripKey()) || {}) : {};
+      var servings = Number(chosen[String(item.id)]) || 1;
+      return g * Math.max(1, servings);
+    } catch (_) { return g; }
+  }
+
+  /** Mark rows consumed while the logged amount covers their stated size,
+   *  smallest first: 0.6 L covers a 0.4 L carry, not a 2.8 L one; 100 g covers
+   *  a 60 g bar, not a 120 g meal. A row that does not state its size is never
+   *  guessed at, and an existing flag (true or false) is never overwritten. */
+  function _coverRows(rows, budget, weigh, out) {
     var ranked = [];
-    for (var i = 0; i < (items || []).length; i++) {
-      var it = items[i] || {};
-      var l = _itemWaterLiters(it.name);
-      if (l > 0) ranked.push({ name: it.name, l: l });
+    for (var i = 0; i < (rows || []).length; i++) {
+      var w = weigh(rows[i]);
+      if (w > 0) ranked.push({ name: rows[i].name, w: w });
     }
-    ranked.sort(function (a, b) { return a.l - b.l; });
+    ranked.sort(function (a, b) { return a.w - b.w; });
     var covered = 0;
     for (var r = 0; r < ranked.length; r++) {
-      covered += ranked[r].l;
-      if (covered > logged + 0.000001) break;
+      covered += ranked[r].w;
+      if (covered > budget + 0.000001) break;
       if (out[ranked[r].name] === undefined) out[ranked[r].name] = true;
     }
+  }
+
+  /** Merge the day's logged intake into its rows (user request 2026-11-18:
+   *  "the whole widget should work with the hydration and meals plugin"):
+   *  water covers the water carries, logged food covers the picked meals — the
+   *  plan's food IS its meals. Stored flags win, so a row the user un-logged
+   *  stays un-logged, and only today is derived: a past day has no log to read. */
+  function _withAutoLoggedConsumption(state, grouped, dateISO) {
+    var base = state || {};
+    if (dateISO !== _consumeToday()) return base;
+    var water = _loggedWaterLitersToday();
+    var food = _loggedFoodGramsToday();
+    if (!(water > 0) && !(food > 0)) return base;
+    var out = {};
+    for (var k in base) { if (Object.prototype.hasOwnProperty.call(base, k)) out[k] = base[k]; }
+    if (water > 0) {
+      _coverRows((grouped && grouped.water) || [], water, function (it) { return _itemWaterLiters(it && it.name); }, out);
+    }
+    if (food > 0) _coverRows((grouped && grouped.meals) || [], food, _mealRowGrams, out);
     return out;
   }
 
@@ -3661,11 +3711,11 @@
     var store = _consumeStore();
     var state = store ? store.getConsumption(dateISO) : {};
     var grouped = _consumeGroupedItems(dateISO);
-    // Logging water IS consuming it (user request 2026-11-18): the day's water
-    // rows fill from the ONE intake event log (JournalService.readIntake — the
-    // entries Nearby Trails quick-add mirrors and the timeline renders),
-    // smallest carry first. An explicit row toggle always wins.
-    try { state = _withAutoWaterConsumption(state, grouped.water, dateISO); } catch (_) {}
+    // Logging water or food IS consuming it (user request 2026-11-18): the
+    // day's rows fill from the ONE intake event log (JournalService.readIntake
+    // — the entries Nearby Trails quick-add mirrors and the timeline renders),
+    // smallest carry/meal first. An explicit row toggle always wins.
+    try { state = _withAutoLoggedConsumption(state, grouped, dateISO); } catch (_) {}
     var done = 0;
     var total = 0;
     var groupsHtml = '';
