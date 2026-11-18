@@ -1002,47 +1002,52 @@ async function runTests() {
     });
     const sandbox = buildSandbox(createDom(), EMPTY_PACK);
 
-    // ONE risky row: the summary is singular, the reason names the band the trip
+    // ONE risky row: the warning is ON THAT ROW (user request 2026-11-18: "instead
+    // of having a separated component … highlight that specific item and then
+    // show expanded the explanation"), and the reason names the band the trip
     // needs AND the band the item carries.
     const one = sandbox.sb.buildGearPackAdviceHtml(model([risky, safe]));
-    t.assert(one.indexOf('data-gpa-swap-warn') !== -1,
-      'a swap that costs fit renders the warning');
-    t.assert(one.indexOf('aria-expanded="false"') !== -1
-      && one.indexOf('aria-controls="gpa-swap-warn-body"') !== -1,
-      'it starts collapsed and controls the list it opens');
-    t.assert(one.indexOf('One of these swaps may not suit this trip') !== -1,
-      'the summary is singular for one row');
+    t.assert(one.indexOf('data-gpa-swap-warn') === -1,
+      'there is no separate summary above the list');
+    t.assert(/class="gpa-row gpa-row--swap gpa-row--warn"/.test(one),
+      'the row that costs fit is the one marked');
+    t.assert(one.indexOf('data-gpa-swap-why="0"') !== -1
+      && one.indexOf('aria-controls="gpa-swap-why-0"') !== -1
+      && one.indexOf('aria-expanded="false"') !== -1,
+      'its disclosure starts collapsed and controls the explanation it opens');
     t.assert(one.indexOf('not rated for the temperature this trip needs') !== -1
       && one.indexOf('(2–5°C)') !== -1 && one.indexOf('15–18°C') !== -1,
       'the reason names the trip\u2019s band and the item\u2019s own range');
-    t.assert(one.indexOf('gpa-swap-warn-body"') !== -1 && one.indexOf(' hidden>') !== -1,
-      'the detail list exists but is hidden until asked for');
+    t.assert(/<div class="gpa-swap-why" id="gpa-swap-why-0"[^>]*hidden>/.test(one),
+      'the explanation exists but is hidden until asked for');
+    t.assert(one.indexOf('data-gpa-swap-why="1"') === -1,
+      'the safe row beside it carries no warning');
 
-    // TWO risky rows, one on each axis: the count is plural and each row states
-    // its OWN reason (activity names the trip's activity, translated).
+    // TWO risky rows, one on each axis: each row states its OWN reason (the
+    // activity one names the trip's activity, translated).
     const two = sandbox.sb.buildGearPackAdviceHtml(model([risky, riskyAct, safe]));
-    t.assert(two.indexOf('2 of these swaps may not suit this trip') !== -1,
-      'the summary counts the risky rows (got '
-        + (two.match(/\d+ of these swaps[^<]*/) || ['none'])[0] + ')');
+    t.assert((two.match(/gpa-row--warn/g) || []).length === 2,
+      'only the risky rows are marked (got '
+        + (two.match(/gpa-row--warn/g) || []).length + ')');
     t.assert(two.indexOf('not rated for your activity (Hiking)') !== -1,
       'an off-activity swap says so, naming the trip\u2019s activity');
 
-    // NO RISK — no banner. A permanent "everything is fine" line over good
+    // NO RISK — no mark at all. A permanent "everything is fine" line over good
     // advice is noise, and the block must be exactly what it was before.
     const quiet = sandbox.sb.buildGearPackAdviceHtml(model([safe]));
-    t.assert(quiet.indexOf('gpa-swap-warn') === -1,
+    t.assert(quiet.indexOf('gpa-row--warn') === -1 && quiet.indexOf('data-gpa-swap-why') === -1,
       'a swap that fits the trip renders no warning at all');
 
-    // The disclosure TOGGLES: tapping it opens the reasons in place (no repaint,
-    // so the press keeps focus) and the button states the new state.
+    // The row's disclosure TOGGLES: tapping it opens the reason in place (no
+    // repaint, so the press keeps focus) and the button states the new state.
     const dom = createDom();
     const mounted = buildSandbox(dom, EMPTY_PACK);
     mounted.sb.gearPackLighterSwaps = function () { return [risky, safe]; };
     const host = dom.mkEl('div');
     t.assert(mounted.sb.mountGearPackAdvice(host, { starters: [] }) === true, 'the card mounts');
-    const btn = host.querySelector('[data-gpa-swap-warn]');
-    const body = host.querySelector('.gpa-swap-warn-body');
-    t.assert(!!btn && !!body, 'the mounted card carries the warning and its list');
+    const btn = host.querySelector('[data-gpa-swap-why]');
+    const body = host.querySelector('.gpa-swap-why');
+    t.assert(!!btn && !!body, 'the mounted card carries the warning and its explanation');
     t.assert(!!btn && btn.getAttribute('aria-expanded') === 'false'
       && !!body && body.hasAttribute('hidden'), 'closed on first paint');
     btn.dispatch('click');
