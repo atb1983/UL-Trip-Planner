@@ -117,7 +117,22 @@ const WPS = [
   check(done.complete === true && done.next === null, 'a completed trip has no next row');
 }
 
-// 6. Empty input is an empty chronology, never a fabricated row.
+// 6. Every row carries the selector its own correction needs (§3.13), so the
+//    renderer can call removeCheckin / removeBreak without re-reading storage
+//    and guessing which record the row came from.
+{
+  const out = buildTrailTimeline({
+    waypoints: WPS,
+    checkins: [{ wpId: 'b', timestamp: 2000 }],
+    breaks: [{ startedAt: 3000, endedAt: 3000 + 60000 }],
+  });
+  check(out.past[0].wpId === 'b' && out.past[0].timestamp === 2000,
+    'an arrival row names its record (wpId + timestamp)');
+  check(out.past[1].startedAt === 3000,
+    'a break row names its start, the only key removeBreak matches on');
+}
+
+// 7. Empty input is an empty chronology, never a fabricated row.
 {
   const out = buildTrailTimeline({});
   check(out.past.length === 0 && out.next === null && out.complete === false,
