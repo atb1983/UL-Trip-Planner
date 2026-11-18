@@ -11318,6 +11318,14 @@ function _packOpenHtml() {
       // The HNP Consumption Store announces every write; every surface re-reads
       // from one announcement rather than polling localStorage.
       window.addEventListener('td:hnp-consumption-changed', onConsumptionChanged);
+      // A quick-add on another surface (the Nearby Trails widget's intake row)
+      // writes the day's ONE intake log through JournalService. Its announcement
+      // is what keeps this card's consumed rows honest while it is open — the
+      // log itself was saved, but nothing here had asked to re-read it.
+      window.addEventListener('td:intake-changed', onConsumptionChanged);
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('td:intake-changed', onConsumptionChanged);
+      }
     }
 
     slotEl.__hnpCleanup = function () {
@@ -11342,8 +11350,10 @@ function _packOpenHtml() {
         window.removeEventListener('td:gear-closet-changed', onGearChanged);
         window.removeEventListener('td:hydration-changed', onScenarioChanged);
         window.removeEventListener('td:hnp-consumption-changed', onConsumptionChanged);
+        window.removeEventListener('td:intake-changed', onConsumptionChanged);
         if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
           document.removeEventListener('td:hydration-changed', onScenarioChanged);
+          document.removeEventListener('td:intake-changed', onConsumptionChanged);
         }
       }
       slotEl.__hnpCleanup = null;

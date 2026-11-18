@@ -1157,6 +1157,30 @@ function _inferIntakeDayKey(state) {
 }
 
 /**
+ * Announce an intake write.
+ *
+ * `appendIntake` / `removeIntake` are the ONE writers for the day's log, and a
+ * surface that shows it (the HNP consumption card's water rows, the Active Trip
+ * timeline) has no other way to learn that a DIFFERENT surface logged something
+ * — a quick-add in the Nearby Trails widget used to leave the panel's card
+ * stating yesterday's figures until the next unrelated repaint. The log is
+ * saved first; the announcement is best-effort.
+ */
+function _announceIntake(dayKey) {
+  try {
+    var detail = { dayKey: String(dayKey || '') };
+    if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function'
+        && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new window.CustomEvent('td:intake-changed', { detail: detail }));
+    }
+    if (typeof document !== 'undefined' && typeof document.dispatchEvent === 'function'
+        && typeof window !== 'undefined' && typeof window.CustomEvent === 'function') {
+      document.dispatchEvent(new window.CustomEvent('td:intake-changed', { detail: detail }));
+    }
+  } catch (_) { /* a host with no event seam still reads the log on its next render */ }
+}
+
+/**
  * Append one water/food check-in to a day's log and save it.
  *
  * The ONE writer for the log: the dialer's cards and any future surface call
@@ -1196,6 +1220,7 @@ function appendIntake(entry) {
     day.waterConsumed = String(Math.round(total * 10) / 10);
   }
   saveJournalState(state);
+  _announceIntake(dayKey);
   return saved;
 }
 
@@ -1244,6 +1269,7 @@ function removeIntake(criteria) {
     day.waterConsumed = String(Math.round(total * 10) / 10);
   }
   saveJournalState(state);
+  _announceIntake(dayKey);
   return removed;
 }
 
