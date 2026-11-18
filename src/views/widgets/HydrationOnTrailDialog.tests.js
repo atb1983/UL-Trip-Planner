@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import {
   onTrailBodyHtml, onTrailGuideHtml, onTrailGroups, onTrailTotals, onTrailLitres,
   onTrailCategory, onTrailCss, todayISO, onTrailPartAmounts, sumRowLitres,
-  onTrailUnits, onTrailUnitAmounts, sumRowUnits,
+  onTrailUnits, onTrailUnitAmounts, sumRowUnits, onTrailTripTotals, onTrailTripHtml,
 } from './HydrationOnTrailDialog.mjs';
 
 const ITEMS = [
@@ -186,6 +186,41 @@ test('a row that states a count is taken one unit at a time', () => {
   ];
   assert.equal(sumRowUnits(entries, 'Electrolyte Tabs x4'), 3,
     'only this row and only its own tabs are counted');
+});
+
+test('a multi-day trip states its whole-trip progress beside the day', () => {
+  // User request 2026-11-18: "we should also support multidays in that dialog …
+  // the user logs in food and water for that day but also has some indication …
+  // of the total". The day's bars stay the day's; the trip line is the whole plan.
+  const day1 = {
+    items: [{ name: 'Water Carry 2L', category: 'water' }, { name: 'Oats', category: 'meals' }],
+    state: { 'Water Carry 2L': true }
+  };
+  const day2 = {
+    items: [{ name: 'Water Carry 2L', category: 'water' }, { name: 'Oats', category: 'meals' }],
+    state: { Oats: true }
+  };
+  const totals = onTrailTripTotals([day1, day2]);
+  assert.equal(totals.days, 2);
+  assert.equal(totals.waterTotalL, 4);
+  assert.equal(totals.waterLoggedL, 2, 'only a carry marked done adds its litres');
+  assert.equal(totals.mealsTotal, 2);
+  assert.equal(totals.mealsLogged, 1);
+  assert.equal(onTrailTripTotals([day1]), null, 'one day has no trip total to state');
+
+  const html = onTrailTripHtml(totals);
+  assert.ok(/data-htot-trip="1"/.test(html), 'the trip line is its own block');
+  assert.ok(html.indexOf('2 / 4 L') !== -1, 'it states the trip water');
+  assert.ok(html.indexOf('1 / 2 meals') !== -1, 'and the trip meals');
+  assert.ok(/--htot-pct:50%/.test(html), 'the bar is the rows done over the whole plan');
+  assert.ok(/aria-label="Whole trip: Whole trip · 2 days — 2 \/ 4 L · 1 \/ 2 meals"/.test(html),
+    'and the same fact is in words');
+  assert.equal(onTrailTripHtml(null), '', 'no totals, no line');
+
+  const body = onTrailBodyHtml([{ name: 'Oats', category: 'meals' }], {}, { trip: totals });
+  assert.ok(body.indexOf('data-htot-trip') !== -1, 'the day body carries the trip line');
+  assert.equal(onTrailBodyHtml([{ name: 'Oats', category: 'meals' }], {}).indexOf('data-htot-trip'), -1,
+    'and a single-day body does not');
 });
 
 test('the step-by-step opens IN the dialog, with one way back to the list', () => {

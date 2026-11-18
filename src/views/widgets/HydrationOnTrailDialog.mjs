@@ -216,6 +216,66 @@
     return sum;
   }
 
+  /**
+   * The whole trip in one line: days, water and meals, counted from each day's
+   * own plan and its own log. Null for a single-day trip — a "trip total" that
+   * repeats today would be noise.
+   */
+  function onTrailTripTotals(dayPlans) {
+    var list = Array.isArray(dayPlans) ? dayPlans : [];
+    if (list.length < 2) return null;
+    var out = {
+      days: list.length, waterLoggedL: 0, waterTotalL: 0,
+      mealsLogged: 0, mealsTotal: 0, logged: 0, total: 0
+    };
+    for (var d = 0; d < list.length; d++) {
+      var items = (list[d] && Array.isArray(list[d].items)) ? list[d].items : [];
+      var state = (list[d] && list[d].state && typeof list[d].state === 'object') ? list[d].state : {};
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        if (!it || !it.name) continue;
+        var on = state[it.name] === true;
+        out.total++;
+        if (on) out.logged++;
+        if (onTrailCategory(it) === 'water') {
+          var l = onTrailLitres(it.name);
+          out.waterTotalL += l;
+          if (on) out.waterLoggedL += l;
+        } else if (onTrailCategory(it) === 'meals') {
+          out.mealsTotal++;
+          if (on) out.mealsLogged++;
+        }
+      }
+    }
+    return out;
+  }
+
+  /** The trip line, under the day's own bars. Empty for a single-day trip. */
+  function onTrailTripHtml(totals) {
+    if (!totals || !(Number(totals.days) > 1)) return '';
+    var parts = [];
+    if (totals.waterTotalL > 0) {
+      parts.push(_fmt(totals.waterLoggedL) + ' / ' + _fmt(totals.waterTotalL) + ' L');
+    }
+    if (totals.mealsTotal > 0) {
+      parts.push(String(totals.mealsLogged) + ' / ' + String(totals.mealsTotal) + ' '
+        + _t(GROUP_LABEL.meals[0], GROUP_LABEL.meals[1]).toLowerCase());
+    }
+    var value = parts.join(' · ');
+    var label = _t('widget.hydration.onTrailTrip', 'Whole trip · {n} days')
+      .replace('{n}', String(totals.days));
+    var pct = totals.total > 0 ? Math.round((totals.logged / totals.total) * 100) : 0;
+    return '<div class="htot-trip" data-htot-trip="1">'
+      + '<span class="htot-trip-lbl">' + _esc(label) + '</span>'
+      + '<span class="htot-trip-val">' + _esc(value) + '</span>'
+      + '<div class="htot-track" role="img" aria-label="'
+        + _esc(_t('widget.hydration.onTrailTripAria', 'Whole trip: {what}')
+          .replace('{what}', (label + ' — ' + value))) + '">'
+        + '<span class="htot-fill htot-fill--trip" style="--htot-pct:' + pct + '%"></span>'
+      + '</div>'
+    + '</div>';
+  }
+
   var GROUP_ICON = { water: '💧', meals: '🍱', food: '🥫', electrolytes: '⚡' };
   var GROUP_LABEL = {
     water: ['widget.hydration.onTrailWater', 'Water carry'],
@@ -254,6 +314,7 @@
     var options = opts && typeof opts === 'object' ? opts : {};
     var progress = options.progress && typeof options.progress === 'object' ? options.progress : {};
     var unitsMap = options.units && typeof options.units === 'object' ? options.units : {};
+    var trip = options.trip && typeof options.trip === 'object' ? options.trip : null;
     var openPart = String(options.openPart || '');
     var groups = onTrailGroups(items);
     var totals = onTrailTotals(items, state, progress);
@@ -287,6 +348,10 @@
       }
       h += '</div>';
     }
+
+    // The whole trip, under the day being logged: a multi-day plan states its
+    // total here instead of hiding it behind one day at a time.
+    h += onTrailTripHtml(trip);
 
     if (!totals.total) {
       h += '<div class="htot-empty" role="status">'
@@ -444,6 +509,11 @@
       + '.htot-guide-back:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
       + '.htot-guide-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e2e8f0;font:800 11.5px/1.3 Inter,system-ui,sans-serif}'
       + '.htot-guide .hnp-cook{text-align:left}'
+      + '.htot-trip{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px;margin-top:2px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)}'
+      + '.htot-trip-lbl{color:var(--text-tertiary,#64748b);font:850 9px/1.2 Inter,system-ui,sans-serif;letter-spacing:.6px;text-transform:uppercase}'
+      + '.htot-trip-val{color:#fde68a;font:800 10px/1.2 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}'
+      + '.htot-trip .htot-track{grid-column:1/-1}'
+      + '.htot-fill--trip{background:linear-gradient(90deg,#fbbf24,#f97316)}'
       + '@media (prefers-reduced-motion:reduce){.htot-fill{transition:none}}';
   }
 
@@ -469,6 +539,38 @@
       if (panel && typeof panel.itemsFor === 'function') return panel.itemsFor(todayISO()) || [];
     } catch (_) {}
     return [];
+  }
+
+  /** The trip's plan days, through the planner seam (today alone without one). */
+  function _tripDays() {
+    try {
+      var panel = (typeof window !== 'undefined') ? window.HydrationAndNutritionTrackerPanel : null;
+      if (panel && typeof panel.planDays === 'function') {
+        var days = panel.planDays();
+        if (Array.isArray(days) && days.length) return days;
+      }
+    } catch (_) { /* no trip → today alone */ }
+    return [todayISO()];
+  }
+
+  /**
+   * Whole-trip totals for a multi-day trip: the same rows, day by day, with a
+   * row counted only when that day marks it done — so a part-logged carry is
+   * never added to a day it was not drunk on (user request 2026-11-18: the
+   * limits state the day, and the dialog should also state the total).
+   */
+  function _tripTotals() {
+    var days = _tripDays();
+    if (!(days.length > 1)) return null;
+    var panel = (typeof window !== 'undefined') ? window.HydrationAndNutritionTrackerPanel : null;
+    if (!panel || typeof panel.itemsFor !== 'function') return null;
+    var plans = [];
+    for (var i = 0; i < days.length; i++) {
+      var list = [];
+      try { list = panel.itemsFor(days[i]) || []; } catch (_) { list = []; }
+      plans.push({ items: list, state: _dayState(days[i]) });
+    }
+    return onTrailTripTotals(plans);
   }
 
   function _journal() {
@@ -757,7 +859,8 @@
       var api = show({
         title: _t('widget.hydration.onTrailTitle', 'On trail'),
         messageHtml: onTrailBodyHtml(items, _dayState(day), {
-          progress: _progress(items), units: _unitsProgress(items), openPart: openPart
+          progress: _progress(items), units: _unitsProgress(items), trip: _tripTotals(),
+          openPart: openPart
         }),
         closeOnly: true,
         confirmLabel: _t('widget.hydration.onTrailDone', 'Done'),
@@ -775,6 +878,7 @@
             tmp.innerHTML = onTrailBodyHtml(list, _dayState(day), {
               progress: _progress(list),
               units: _unitsProgress(list),
+              trip: _tripTotals(),
               openPart: openPart
             });
             if (tmp.firstChild && typeof holder.replaceChild === 'function') {
@@ -890,5 +994,6 @@ export {
   openOnTrailDialog, onTrailBodyHtml, onTrailGuideHtml, onTrailGroups, onTrailTotals, onTrailLitres,
   onTrailCategory, onTrailCss, todayISO, toggleOnTrailItem, toggleOnTrailWaterRow,
   logOnTrailPart, onTrailPartAmounts, sumRowLitres,
-  onTrailUnits, onTrailUnitAmounts, sumRowUnits, logOnTrailUnits, toggleOnTrailUnitsRow
+  onTrailUnits, onTrailUnitAmounts, sumRowUnits, logOnTrailUnits, toggleOnTrailUnitsRow,
+  onTrailTripTotals, onTrailTripHtml
 };
