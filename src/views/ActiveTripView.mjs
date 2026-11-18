@@ -19485,10 +19485,12 @@ function atSyncMissionLockState(mode) {
       // elapsed after a restart (user report 2026-11).
       //
       // A stamp that already exists ANYWHERE — the key, the confirm state, the
-      // server's mission state mirrored on `lastApiResult.deployedAt` — is when
-      // the trip actually started and wins over "now", so a restart (or a
-      // cleared key) can never reset a running trip's clock to zero.
-      var existing = window.localStorage && window.localStorage.getItem('mission_deployed_at');
+      // server's mission state mirrored on `lastApiResult.deployedAt`, or the
+      // trip's recorded start time — is when the trip actually started and wins
+      // over "now", so a restart/resync (or a cleared/unparseable key) can
+      // never reset a running trip's clock to zero.
+      var existing = null;
+      try { existing = window.localStorage && window.localStorage.getItem('mission_deployed_at'); } catch (_) { existing = null; }
       var carried = existing;
       if (!carried) {
         try { carried = (tdTripConfirmState && tdTripConfirmState.mission_deployed_at) || null; } catch (_) {}
@@ -19496,8 +19498,15 @@ function atSyncMissionLockState(mode) {
       if (!carried) {
         try { carried = (window.lastApiResult && window.lastApiResult.deployedAt) || null; } catch (_) {}
       }
+      if (!carried) {
+        try {
+          var startedAtMs = tdTripConfirmState && Number(tdTripConfirmState.startedAt);
+          if (isFinite(startedAtMs) && startedAtMs > 0) carried = String(startedAtMs);
+        } catch (_) {}
+      }
       var carriedMs = (typeof atParseDeployStamp === 'function') ? atParseDeployStamp(carried) : null;
-      var timestamp = carriedMs != null ? String(carriedMs) : String(Date.now());
+      var timestamp = (carriedMs != null) ? String(carriedMs)
+        : (existing ? String(existing) : String(Date.now()));
       try { window.mission_deployed_at = timestamp; } catch (_) {}
       try { window.localStorage.setItem('mission_deployed_at', timestamp); } catch (_) {}
       // Phase 136 — persist mission state to MongoDB for cross-device sync.
