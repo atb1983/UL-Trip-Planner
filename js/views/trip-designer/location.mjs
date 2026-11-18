@@ -712,6 +712,131 @@ var TD_ROADMAP_ICON_START = '<svg ' + TD_ROADMAP_ICON_BOX + '><circle cx="12" cy
 var TD_ROADMAP_ICON_STOP = '<svg ' + TD_ROADMAP_ICON_BOX + '><rect x="7.5" y="7.5" width="9" height="9" rx="1.5" transform="rotate(45 12 12)"></rect></svg>';
 var TD_ROADMAP_ICON_END = '<svg ' + TD_ROADMAP_ICON_BOX + '><path d="M5 21V4"></path><path d="M5 4h14l-3 4.5 3 4.5H5z"></path></svg>';
 
+// THE ROADMAP NODE MENU (user request 2026-11-18: "maybe the user can click and
+// we show the options of edit, remove, or move to the left or right"). It is a
+// PRESENTATION of the pill's own controls: Edit opens the same picker the pill
+// opens, Remove clicks the pill's own clear/remove control, and the move items
+// click the pill's own ↑/↓ buttons. Nothing here writes state, so the chain and
+// the road can never disagree about what an action does.
+var _tdRoadmapMenuEl = null;
+var _tdRoadmapMenuNode = null;
+
+function _tdRoadmapMenuClose() {
+  if (_tdRoadmapMenuEl) {
+    _tdRoadmapMenuEl.hidden = true;
+    _tdRoadmapMenuEl.textContent = '';
+  }
+  if (_tdRoadmapMenuNode && typeof _tdRoadmapMenuNode.setAttribute === 'function') {
+    _tdRoadmapMenuNode.setAttribute('aria-expanded', 'false');
+  }
+  _tdRoadmapMenuNode = null;
+}
+
+function _tdRoadmapMenuEnsure() {
+  if (_tdRoadmapMenuEl && _tdRoadmapMenuEl.parentNode) return _tdRoadmapMenuEl;
+  var doc = (typeof document !== 'undefined') ? document : null;
+  if (!doc || typeof doc.createElement !== 'function' || !doc.body) return null;
+  var el = doc.createElement('div');
+  el.className = 'td-roadmap-menu';
+  el.id = 'td-roadmap-menu';
+  el.setAttribute('role', 'menu');
+  el.hidden = true;
+  doc.body.appendChild(el);
+  _tdRoadmapMenuEl = el;
+  return el;
+}
+
+function _tdRoadmapMenuItem(menu, key, fallback, icon, onPick) {
+  var doc = document;
+  var b = doc.createElement('button');
+  b.type = 'button';
+  b.className = 'td-roadmap-menu-item';
+  b.setAttribute('role', 'menuitem');
+  var ico = doc.createElement('span');
+  ico.className = 'td-roadmap-menu-ico';
+  ico.setAttribute('aria-hidden', 'true');
+  ico.textContent = icon;
+  b.appendChild(ico);
+  var label = doc.createElement('span');
+  label.textContent = (typeof tdI18nText === 'function') ? tdI18nText(key, fallback) : fallback;
+  b.appendChild(label);
+  b.addEventListener('click', function (ev) {
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    try { onPick(); } catch (_) { /* the pill's own control reports */ }
+    _tdRoadmapMenuClose();
+  });
+  menu.appendChild(b);
+  return b;
+}
+
+globalThis.tdOpenRoadmapMenu = function tdOpenRoadmapMenu(canvasEl, node, step) {
+  var menu = _tdRoadmapMenuEnsure();
+  if (!menu || !node || !step) return;
+  _tdRoadmapMenuClose();
+  _tdRoadmapMenuNode = node;
+  menu.textContent = '';
+  var target = step.target;
+  var stopsHost = (canvasEl && typeof canvasEl.querySelector === 'function')
+    ? canvasEl.querySelector('#td-extra-dests') : null;
+  var isStop = !!(stopsHost && target && typeof stopsHost.contains === 'function'
+    && stopsHost.contains(target));
+  var isOrigin = !!(target && target.id === 'td-pill-origin');
+  var isDest = !!(target && target.id === 'td-pill-dest');
+  var field = (target && typeof target.getAttribute === 'function')
+    ? target.getAttribute('data-field') : '';
+
+  _tdRoadmapMenuItem(menu, 'designer.where.roadmap.edit', 'Edit', '\u270E', function () {
+    if (field && typeof tdOpenLocationPicker === 'function') tdOpenLocationPicker(canvasEl, field);
+  });
+  if (isStop) {
+    var up = (typeof target.querySelector === 'function') ? target.querySelector('.td-pill-move--up') : null;
+    var down = (typeof target.querySelector === 'function') ? target.querySelector('.td-pill-move--down') : null;
+    if (up && !up.hidden) {
+      _tdRoadmapMenuItem(menu, 'designer.where.roadmap.moveLeft', 'Move left', '\u2190', function () { up.click(); });
+    }
+    if (down && !down.hidden) {
+      _tdRoadmapMenuItem(menu, 'designer.where.roadmap.moveRight', 'Move right', '\u2192', function () { down.click(); });
+    }
+  }
+  _tdRoadmapMenuItem(menu, 'designer.where.roadmap.remove', 'Remove', '\u2715', function () {
+    var btn = isOrigin ? canvasEl.querySelector('#td-pill-origin-clear')
+      : (isDest ? canvasEl.querySelector('#td-pill-dest-clear')
+        : ((target && typeof target.querySelector === 'function')
+          ? target.querySelector('.td-pill-remove') : null));
+    if (btn && typeof btn.click === 'function') btn.click();
+  });
+
+  menu.hidden = false;
+  node.setAttribute('aria-expanded', 'true');
+  var rect = (typeof node.getBoundingClientRect === 'function') ? node.getBoundingClientRect() : null;
+  if (rect) {
+    var vw = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 360;
+    var left = rect.left + rect.width / 2;
+    left = Math.max(96, Math.min(left, vw - 96));
+    menu.style.left = left + 'px';
+    menu.style.top = (rect.bottom + 6) + 'px';
+  }
+  var first = menu.querySelector('.td-roadmap-menu-item');
+  if (first && typeof first.focus === 'function') { try { first.focus(); } catch (_) { /* no focus */ } }
+};
+
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('click', function (ev) {
+    if (!_tdRoadmapMenuEl || _tdRoadmapMenuEl.hidden) return;
+    if (ev && ev.target && _tdRoadmapMenuEl.contains && _tdRoadmapMenuEl.contains(ev.target)) return;
+    if (ev && ev.target === _tdRoadmapMenuNode) return;
+    _tdRoadmapMenuClose();
+  }, true);
+  document.addEventListener('keydown', function (ev) {
+    if (!_tdRoadmapMenuEl || _tdRoadmapMenuEl.hidden) return;
+    if (ev && ev.key === 'Escape') {
+      var back = _tdRoadmapMenuNode;
+      _tdRoadmapMenuClose();
+      if (back && typeof back.focus === 'function') { try { back.focus(); } catch (_) { /* no focus */ } }
+    }
+  });
+}
+
 globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmByPoint) {
   var root = (canvasEl && typeof canvasEl.querySelector === 'function')
     ? canvasEl.querySelector('#td-route-roadmap') : null;
@@ -780,22 +905,19 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
       leg.setAttribute('title', _tdDistFmt(legKm) + ' km from ' + prevName);
       btn.appendChild(leg);
     }
+    btn.setAttribute('aria-haspopup', 'menu');
+    btn.setAttribute('aria-expanded', 'false');
     btn.addEventListener('click', function () {
+      // A TAP OPENS THE NODE'S ACTIONS (user request 2026-11-18: "maybe the user
+      // can click and we show the options of edit, remove, or move to the left
+      // or right"). The menu only CLICKS the controls the pill already owns, so
+      // there is still one implementation of every action.
+      if (typeof tdOpenRoadmapMenu === 'function') {
+        try { tdOpenRoadmapMenu(canvasEl, btn, step); return; } catch (_) { /* fall through */ }
+      }
       var target = step.target;
       if (!target) return;
-      // TAPPABLE, NOT JUST A LINK (user request 2026-11-18: "make it tappable
-      // so it shows" the picker). Reveal the pill first — the reader should see
-      // the field the picker is about — then open the SAME picker the pill
-      // opens, by field, so the roadmap never grows a second editing path.
       if (typeof target.focus === 'function') { try { target.focus(); } catch (_) { /* no focus */ } }
-      if (typeof target.scrollIntoView === 'function') {
-        try { target.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (_) { /* no scroll */ }
-      }
-      var field = (typeof target.getAttribute === 'function')
-        ? target.getAttribute('data-field') : '';
-      if (field && typeof tdOpenLocationPicker === 'function') {
-        try { tdOpenLocationPicker(canvasEl, field); } catch (_) { /* the pill stands */ }
-      }
     });
     root.appendChild(btn);
   });
