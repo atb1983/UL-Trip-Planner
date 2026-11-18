@@ -7824,10 +7824,12 @@ function atCanonicalizeDeployStamps() {
     // clears the top-level keys) — heal those copies too so the Trip Stats
     // timeline reads the same canonical numbers.
     var csRaw = window.localStorage.getItem(AT_CONFIRM_STATE_KEY);
+    var csParsed = null;
     if (csRaw) {
       try {
         var cs = JSON.parse(csRaw);
         if (cs && typeof cs === 'object') {
+          csParsed = cs;
           var csChanged = false;
           var csKeys = ['mission_deployed_at', 'mission_completed_at'];
           for (var ci = 0; ci < csKeys.length; ci++) {
@@ -7838,10 +7840,62 @@ function atCanonicalizeDeployStamps() {
             var canonical2 = String(ms2);
             if (cv !== canonical2) { cs[csKeys[ci]] = canonical2; csChanged = true; }
           }
-          if (csChanged) window.localStorage.setItem(AT_CONFIRM_STATE_KEY, JSON.stringify(cs));
+          if (csChanged) {
+            window.localStorage.setItem(AT_CONFIRM_STATE_KEY, JSON.stringify(cs));
+            csRaw = JSON.stringify(cs);
+          }
         }
       } catch (_) {}
     }
+
+    // Repair an active trip whose deploy stamp was overwritten/reset (e.g. to
+    // "now" on reopen) when a better original start is recoverable. Prefer the
+    // confirm state's startedAt (set at deploy), then its mission_deployed_at.
+    try {
+      var csState = csParsed || ((typeof tdTripConfirmState !== 'undefined' && tdTripConfirmState && typeof tdTripConfirmState === 'object') ? tdTripConfirmState : null);
+      var tripState = csState && csState.tripState;
+      var isActiveTrip = (tripState === 'active') || (tripState !== 'complete' && tripState !== 'pre-deploy' && !!(window.localStorage && window.localStorage.getItem('is_mission_locked') === 'true'));
+      var completed = !!(csState && (csState.isComplete || tripState === 'complete' || window.localStorage.getItem('mission_completed_at')));
+      if (isActiveTrip && !completed && csState) {
+        var trustedMs = null;
+        var startedAtNum = Number(csState.startedAt);
+        if (isFinite(startedAtNum) && startedAtNum > 0) trustedMs = startedAtNum;
+        if (trustedMs == null) trustedMs = atParseDeployStamp(csState.mission_deployed_at);
+        if (trustedMs != null) {
+          var curRaw = window.localStorage.getItem('mission_deployed_at');
+          var curMs = atParseDeployStamp(curRaw);
+          var shouldRepair = false;
+          if (curMs == null) {
+            shouldRepair = !!curRaw || !curRaw;
+          } else {
+            // Only correct forward-in-time resets: trusted (original) start
+            // must be meaningfully earlier than the current stamp.
+            shouldRepair = trustedMs + 60000 < curMs;
+          }
+          if (shouldRepair) {
+            var trustedStr = String(trustedMs);
+            if (curRaw !== trustedStr) {
+              window.localStorage.setItem('mission_deployed_at', trustedStr);
+              try { window.mission_deployed_at = trustedStr; } catch (_) {}
+              if (window.lastApiResult && typeof window.lastApiResult === 'object') {
+                window.lastApiResult.deployedAt = trustedStr;
+              }
+              healed = true;
+            }
+            if (csParsed && atParseDeployStamp(csParsed.mission_deployed_at) !== trustedMs) {
+              csParsed.mission_deployed_at = trustedStr;
+              try { window.localStorage.setItem(AT_CONFIRM_STATE_KEY, JSON.stringify(csParsed)); } catch (_) {}
+              if (typeof tdTripConfirmState !== 'undefined' && tdTripConfirmState && tdTripConfirmState === csParsed) {
+                tdTripConfirmState.mission_deployed_at = trustedStr;
+              }
+            } else if (typeof tdTripConfirmState !== 'undefined' && tdTripConfirmState && tdTripConfirmState !== csParsed && atParseDeployStamp(tdTripConfirmState.mission_deployed_at) !== trustedMs) {
+              tdTripConfirmState.mission_deployed_at = trustedStr;
+            }
+          }
+        }
+      }
+    } catch (_) {}
+
     return healed;
   } catch (_) { return false; }
 }
