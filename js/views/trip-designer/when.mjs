@@ -1094,6 +1094,41 @@ globalThis.tdIdeasRefitStamp = function tdIdeasRefitStamp(state) {
   return String(state.startDate || '');
 };
 
+// A DRAFT HANDED OVER BY AN IDEAS SURFACE gets the same fit as the row
+// (user request 2026-11-18: "check the Inspiration ideas panel's own chips for
+// the same unfeseable-parameter risk"). The panel's "Create plan" button builds
+// its own draft and hands it straight to the designer, bypassing the row's
+// render-time fit — so the seed arrives with whatever distance the idea states.
+// This resolves the draft's distance through the canonical alias family first
+// (a seed may carry km/distanceKm, not `distance`) and writes the capped value
+// back in the designer's own field.
+globalThis.tdFitIdeaDraft = function tdFitIdeaDraft(draft) {
+  if (!draft || typeof tdFitSuggestedIdea !== 'function') return draft;
+  var km = Number(draft.distance);
+  if (!(km > 0)) {
+    var tdDist = (typeof window !== 'undefined' && window.TripDistance) || null;
+    if (tdDist && typeof tdDist.km === 'function') {
+      try { km = Number(tdDist.km(draft, { fallback: 0 })) || 0; } catch (_) { km = 0; }
+    }
+  }
+  if (!(km > 0)) return draft;
+  var fitted = tdFitSuggestedIdea({
+    activity: draft.activity,
+    durationDays: draft.durationDays,
+    distance: km,
+    ascent: draft.ascent,
+    intensity: draft.intensity,
+    roundTrip: !!draft.roundTrip
+  });
+  var capped = fitted && Number(fitted.distance);
+  if (capped > 0 && capped < km) {
+    draft.distance = capped;
+    if (typeof draft.distanceKm === 'number') draft.distanceKm = capped;
+    if (typeof draft.km === 'number') draft.km = capped;
+  }
+  return draft;
+};
+
 // SUGGESTED IDEAS MUST BE TAKEABLE TRIPS (user request 2026-11-18: "make sure
 // all the suggested ideas and its parametres won't make the trip unfeseable").
 // Every chip states activity · duration · distance, and the row applies those

@@ -506,5 +506,36 @@ check('a departure change has its own stamp, so the ideas row knows to re-fit', 
   eq(early, same, 'an unrelated edit does not re-fit the row');
 });
 
+check('a draft handed over by an ideas surface is fitted too', function () {
+  const ctx = load({
+    atRouteFeasibility: function (d) {
+      const km = Number(d.distance) || 0;
+      return { canScore: true, verdict: km > 20 ? 'infeasible' : 'ok', sev: '', penalty: 0,
+        kmPerDay: km, neededMin: km * 15, availableMin: 600, overrunMin: 0, nights: 0 };
+    }
+  });
+  ctx.__state = { startDate: '2026-11-19T08:00', activity: 'walk' };
+  let aliasRead = 0;
+  ctx.TripDistance = { km: function (d, o) { aliasRead++; return 40; } };
+  const seed = { activity: 'walk', durationDays: 1, durationHours: 8, distanceKm: 40 };
+  ctx.tdFitIdeaDraft(seed);
+  eq(aliasRead, 1, 'the seed distance is resolved through the canonical alias family');
+  eq(seed.distance, 20, 'and the seed is capped like the chip would be');
+  eq(seed.distanceKm, 20, 'the alias the seed carried stays in step');
+});
+
+check('a seed that already fits is not rewritten', function () {
+  const ctx = load({
+    atRouteFeasibility: function () {
+      return { canScore: true, verdict: 'ok', sev: '', penalty: 0, kmPerDay: 6,
+        neededMin: 90, availableMin: 600, overrunMin: 0, nights: 0 };
+    }
+  });
+  ctx.__state = { startDate: '2026-11-19T08:00', activity: 'walk' };
+  const seed = { activity: 'walk', durationDays: 1, distance: 6 };
+  ctx.tdFitIdeaDraft(seed);
+  eq(seed.distance, 6, 'distance untouched');
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed\n');
 process.exit(failed ? 1 : 0);
