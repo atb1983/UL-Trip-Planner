@@ -10011,6 +10011,50 @@
     background: repeating-linear-gradient(to right, rgba(127, 127, 127, 0.45) 0 6px, transparent 6px 12px);
     pointer-events: none;
   }
+  /* The node menu: a small sheet of the pill's own actions, anchored under the
+     node. Fixed positioning keeps it out of the chain's overflow, and the
+     translate centres it on the node it belongs to. */
+  .td-roadmap-menu {
+    position: fixed;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 176px;
+    padding: 6px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: var(--surface, #0f172a);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    transform: translateX(-50%);
+  }
+  .td-roadmap-menu[hidden] { display: none; }
+  .td-roadmap-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--text-primary, #e2e8f0);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+  .td-roadmap-menu-item:hover { background: rgba(255, 255, 255, 0.06); }
+  .td-roadmap-menu-item:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 1px;
+  }
+  .td-roadmap-menu-ico {
+    width: 16px;
+    text-align: center;
+    color: var(--text-tertiary, #94a3b8);
+  }
   .td-roadmap-node {
     position: relative;
     display: flex;
