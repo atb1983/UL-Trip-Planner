@@ -9849,9 +9849,12 @@
     align-items: center;
     justify-content: center;
     align-self: flex-start;
-    width: 24px;
-    height: 24px;
-    margin-top: -2px;
+    /* The same chip box as the role icons, so its centre matches theirs and the
+       rule neither jumps nor needs an optical nudge. */
+    width: var(--td-roadmap-dot, 20px);
+    height: var(--td-roadmap-dot, 20px);
+    line-height: 0;
+    margin-top: 0;
     padding: 0;
     border: 1px dashed rgba(255, 255, 255, 0.18);
     border-radius: 50%;
@@ -10185,7 +10188,10 @@
     position: absolute;
     left: 10px;
     right: 10px;
-    top: 9px;
+    /* The rule runs through the CENTRE of the chips it links: this strip's own
+       padding-top (6px) + half a chip − half the 2px rule. At a flat 9px it sat
+       ~6px above the stroke icons' centres (user report 2026-11-18). */
+    top: calc(6px + (var(--td-roadmap-dot, 20px) / 2) - 1px);
     height: 2px;
     background: repeating-linear-gradient(to right, rgba(127, 127, 127, 0.45) 0 6px, transparent 6px 12px);
     pointer-events: none;
@@ -10266,8 +10272,11 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 20px;
-    height: 20px;
+    width: var(--td-roadmap-dot, 20px);
+    height: var(--td-roadmap-dot, 20px);
+    /* line-height:0 keeps a GLYPH dot (the ＋) from pushing its box off the
+       icon centre; the SVG dots already centre through the flex alignment. */
+    line-height: 0;
     border-radius: 50%;
     background: var(--surface, transparent);
     color: var(--accent, var(--td-accent, #06b6d4));

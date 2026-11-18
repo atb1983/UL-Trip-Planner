@@ -1460,6 +1460,11 @@ async function runTests() {
     // node's 44px touch target instead of owning a row of its own.
     t.assert(/\.td-roadmap-node \{[\s\S]*?min-height: 44px/.test(htmlSrc),
       'the road nodes — Add stop included — keep 44px touch targets');
+    // The dashed rule must run through the CENTRE of the role chips (user
+    // report 2026-11-18: it sat above the stroke icons). Derived from the one
+    // dot size, so a density change moves both together.
+    t.assert(/\.td-roadmap-line \{[\s\S]*?top: calc\(6px \+ \(var\(--td-roadmap-dot, 20px\) \/ 2\) - 1px\)/.test(htmlSrc),
+      'the road rule is centred on the icon chips, not nudged by a fixed offset');
     // The old chain chrome is GONE: the head/end wrappers only placed the start
     // beside the shape toggle, and the standalone Add-stop button is now the
     // road's last node. No rule may reintroduce either.
