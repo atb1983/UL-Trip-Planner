@@ -699,7 +699,75 @@ globalThis._tdDistFmt = function _tdDistFmt(km) {
 // the stored lat/lon pairs. Skips points without coordinates and duplicate
 // (≈0 km) picks, so the shown segments + total always represent real gaps
 // between known places (user request: segment + total, no API).
+// Draw the little roadmap from the chain's pills (user request 2026-11-18:
+// "add a litte road map and link the locations"). One node per filled pill, in
+// travel order, joined by a dashed road; each node focuses and reveals the pill
+// it stands for, so the picture and the form stay one thing. It reads the
+// PILLS, not the state: whatever the chain shows is what the road shows.
+globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl) {
+  var root = (canvasEl && typeof canvasEl.querySelector === 'function')
+    ? canvasEl.querySelector('#td-route-roadmap') : null;
+  if (!root) return;
+  var doc = (typeof document !== 'undefined') ? document : null;
+  if (!doc || typeof doc.createElement !== 'function') return;
+  var pills = [];
+  var origin = canvasEl.querySelector('#td-pill-origin');
+  if (origin) pills.push(origin);
+  var stopsHost = canvasEl.querySelector('#td-extra-dests');
+  if (stopsHost && typeof stopsHost.querySelectorAll === 'function') {
+    var stops = stopsHost.querySelectorAll('.td-location-pill');
+    for (var s = 0; s < stops.length; s++) pills.push(stops[s]);
+  }
+  var dest = canvasEl.querySelector('#td-pill-dest');
+  if (dest) pills.push(dest);
+  var steps = (typeof tdRoadmapSteps === 'function') ? tdRoadmapSteps(pills) : [];
+  if (steps.length < 2) {
+    root.hidden = true;
+    root.textContent = '';
+    return;
+  }
+  root.hidden = false;
+  while (root.firstChild) root.removeChild(root.firstChild);
+  var line = doc.createElement('span');
+  line.className = 'td-roadmap-line';
+  line.setAttribute('aria-hidden', 'true');
+  root.appendChild(line);
+  steps.forEach(function (step, idx) {
+    var btn = doc.createElement('button');
+    btn.type = 'button';
+    btn.className = 'td-roadmap-node'
+      + (idx === 0 ? ' is-start' : (idx === steps.length - 1 ? ' is-end' : ''));
+    var aria = (typeof tdI18nFmt === 'function')
+      ? tdI18nFmt('designer.where.roadmap.goto', 'Show {name}', { name: step.label })
+      : ('Show ' + step.label);
+    btn.setAttribute('aria-label', aria);
+    btn.setAttribute('title', aria);
+    var dot = doc.createElement('span');
+    dot.className = 'td-roadmap-dot';
+    dot.setAttribute('aria-hidden', 'true');
+    btn.appendChild(dot);
+    var name = doc.createElement('span');
+    name.className = 'td-roadmap-name';
+    name.textContent = step.label;
+    btn.appendChild(name);
+    btn.addEventListener('click', function () {
+      var target = step.target;
+      if (!target) return;
+      if (typeof target.focus === 'function') { try { target.focus(); } catch (_) { /* no focus */ } }
+      if (typeof target.scrollIntoView === 'function') {
+        try { target.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (_) { /* no scroll */ }
+      }
+    });
+    root.appendChild(btn);
+  });
+};
+
 globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, state) {
+  // The pills ARE the roadmap's input, so the pass that redraws them redraws
+  // the road — no second listener, and no state of its own.
+  if (typeof tdRenderRouteRoadmap === 'function') {
+    try { tdRenderRouteRoadmap(canvasEl); } catch (_) { /* the pills stand */ }
+  }
   if (!canvasEl || typeof canvasEl.querySelector !== 'function' || !state) return;
   var strip = canvasEl.querySelector('#td-route-dist');
   if (!strip) return;

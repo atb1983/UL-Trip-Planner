@@ -9949,6 +9949,62 @@
      different controls stacked. --td-route-row-h is the shared height —
      compact for a mouse, 44px (the touch minimum) where the pointer is a
      finger. */
+  /* The little roadmap: the route as one linked line. Nodes are real buttons
+     (keyboard + screen reader get the same jump the mouse does); the dashed
+     road behind them is decorative. */
+  .td-route-roadmap {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 8px 2px 2px;
+    padding: 6px 2px 2px;
+  }
+  .td-roadmap-line {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    top: 13px;
+    height: 2px;
+    background: repeating-linear-gradient(to right, rgba(127, 127, 127, 0.45) 0 6px, transparent 6px 12px);
+    pointer-events: none;
+  }
+  .td-roadmap-node {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    max-width: 32%;
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .td-roadmap-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 2px var(--surface);
+  }
+  .td-roadmap-node.is-end .td-roadmap-dot { border-radius: 2px; }
+  .td-roadmap-name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .td-roadmap-node:hover .td-roadmap-name { color: var(--text-primary); }
+  .td-roadmap-node:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
   .td-route-bar {
     display: flex;
     flex-wrap: wrap;
