@@ -1241,7 +1241,9 @@ globalThis.tdStopCapState = function tdStopCapState(state) {
     atSoft: count >= TD_STOP_SOFT_CAP,
     canAdd: count < TD_STOP_HARD_CAP,
     // The destination gate travels with the cap state so every caller
-    // (button refresh, click guard, tests) reads ONE condition.
+    // (road node refresh, click guard, the roadmap's own visibility, tests)
+    // reads ONE condition.
+    destSet: _tdDestinationSet(st),
     state: st
   };
 };
@@ -1274,7 +1276,7 @@ globalThis.tdClearExtraStops = function tdClearExtraStops(canvasEl) {
   if (typeof tdSyncStopMoveButtons === 'function') tdSyncStopMoveButtons(canvasEl);
 };
 
-// Reflect the cap on the Add-stop button + its own cap hint. Runs on wire,
+// Reflect the cap on the road's Add-stop node + its own cap hint. Runs on wire,
 // after every state change (removing a stop must re-enable the button), and
 // when a stop is refused — the rule is the button's disabled state, and the
 // click guard is the backstop.
@@ -1287,7 +1289,9 @@ globalThis.tdClearExtraStops = function tdClearExtraStops(canvasEl) {
 globalThis.tdRefreshAddStopCap = function tdRefreshAddStopCap(canvasEl) {
   if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
   var cap = globalThis.tdStopCapState();
-  var btn = canvasEl.querySelector('#td-add-stop');
+  // Add stop is the route road's last node now (user request 2026-11-18), so
+  // the cap is applied THERE — one control, one gate.
+  var btn = canvasEl.querySelector('#td-roadmap-add');
   var hint = canvasEl.querySelector('#td-stop-cap-hint');
   // Gate on the destination: without an end point a stop has nowhere to
   // belong, so the trigger is hidden outright rather than disabled (a
@@ -1337,7 +1341,9 @@ function _tdStopCapToast(key, fallback) {
 }
 
 globalThis.tdWireAddStop = function tdWireAddStop(canvasEl) {
-  var addStopBtn = canvasEl.querySelector('#td-add-stop');
+  // The trigger is a static node of #td-route-roadmap, so it survives every
+  // road re-render and is bound exactly once here.
+  var addStopBtn = canvasEl.querySelector('#td-roadmap-add');
   if (addStopBtn) {
     addStopBtn.addEventListener('click', function () {
       // Gate first: no destination, no stop slot (the button is hidden in
@@ -1367,6 +1373,15 @@ globalThis.tdWireAddStop = function tdWireAddStop(canvasEl) {
       var container = canvasEl.querySelector('#td-extra-dests');
       var childCount = (container && ((container.children && container.children.length) || (container._children && container._children.length) || 0)) || 0;
       tdOpenLocationPicker(canvasEl, 'destination-' + (childCount + 1));
+    });
+  }
+  // The road's Directions chip opens the step sheet (the button is static
+  // markup and only shows when the loaded route carries steps).
+  var dirsBtn = canvasEl.querySelector('#td-route-dirs');
+  if (dirsBtn && !dirsBtn._tdWired) {
+    dirsBtn._tdWired = true;
+    dirsBtn.addEventListener('click', function () {
+      if (typeof tdOpenRouteDirections === 'function') tdOpenRouteDirections(canvasEl);
     });
   }
 };;

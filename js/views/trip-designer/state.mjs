@@ -142,31 +142,24 @@ globalThis.WHERE_TEMPLATE = `
       <!-- Pills chain — hidden while a route is loaded (the chip carries it) -->
       <div class="td-route-chain" id="td-route-chain">
 
-      <div class="td-route-head">
-        <div class="td-location-pill" id="td-pill-origin" data-field="origin" tabindex="0" role="button" aria-label="Set origin location" data-i18n-aria-label="designer.where.originPillAria">
-          <span class="td-pill-ico" aria-hidden="true">📍</span>
-          <span class="td-pill-text" id="td-pill-origin-text" data-i18n="designer.where.origin.empty">Set start point</span>
-          <!-- Pencil edit affordance (mockup pattern): hidden until the
-               pill holds a valid starting point. Mouse/touch-only visual
-               hint — aria-hidden + tabindex=-1 so it never appears as a
-               nested interactive control (the pill itself is the keyboard
-               + screen-reader control for the same action, Enter/Space). -->
-          <button type="button" class="td-pill-edit" id="td-pill-origin-edit" aria-hidden="true" tabindex="-1" aria-label="Edit start point" data-i18n-aria-label="designer.where.editStartAria">${(window.UL_ICONS || {}).svgPencil || ''}</button>
-          <!-- Start-point clear affordance (user request): mirrors the end
-               point's ✕ — hidden until the pill holds a value, then a
-               right-aligned ✕ that REMOVES the start point. Removing it is
-               not a local edit: the end point and every stop sit after the
-               start, so the confirm + the discard both live in
-               tdRequestClearStartPoint / tdClearStartPoint (location.mjs).
-               Same aria-hidden + tabindex=-1 convention as the pencil (the
-               pill itself stays the keyboard control). -->
-          <button type="button" class="td-pill-clear" id="td-pill-origin-clear" aria-hidden="true" tabindex="-1" aria-label="Clear start point" title="Clear start point" data-i18n-aria-label="designer.where.clearStartAria" data-i18n-title="designer.where.clearStartAria">✕</button>
-        </div>
-        <!-- Trip shape: one-way vs round trip (return to start). It rides the
-             START row, at the right of the point the trip starts from: the shape
-             describes the whole trip, not the end point, and the end point is now
-             the chain's LAST step (below the stops). Hidden until there is an end
-             point to return from — tdSyncRouteShapeUi owns that. -->
+      <div class="td-location-pill" id="td-pill-origin" data-field="origin" tabindex="0" role="button" aria-label="Set origin location" data-i18n-aria-label="designer.where.originPillAria">
+        <span class="td-pill-ico" aria-hidden="true">📍</span>
+        <span class="td-pill-text" id="td-pill-origin-text" data-i18n="designer.where.origin.empty">Set start point</span>
+        <!-- Pencil edit affordance (mockup pattern): hidden until the
+             pill holds a valid starting point. Mouse/touch-only visual
+             hint — aria-hidden + tabindex=-1 so it never appears as a
+             nested interactive control (the pill itself is the keyboard
+             + screen-reader control for the same action, Enter/Space). -->
+        <button type="button" class="td-pill-edit" id="td-pill-origin-edit" aria-hidden="true" tabindex="-1" aria-label="Edit start point" data-i18n-aria-label="designer.where.editStartAria">${(window.UL_ICONS || {}).svgPencil || ''}</button>
+        <!-- Start-point clear affordance (user request): mirrors the end
+             point's ✕ — hidden until the pill holds a value, then a
+             right-aligned ✕ that REMOVES the start point. Removing it is
+             not a local edit: the end point and every stop sit after the
+             start, so the confirm + the discard both live in
+             tdRequestClearStartPoint / tdClearStartPoint (location.mjs).
+             Same aria-hidden + tabindex=-1 convention as the pencil (the
+             pill itself stays the keyboard control). -->
+        <button type="button" class="td-pill-clear" id="td-pill-origin-clear" aria-hidden="true" tabindex="-1" aria-label="Clear start point" title="Clear start point" data-i18n-aria-label="designer.where.clearStartAria" data-i18n-title="designer.where.clearStartAria">✕</button>
       </div>
       <!-- The route, top-down = travel order. A route is a sequence, and the
            end point is the sequence's LAST stop — it used to sit beside the
@@ -179,55 +172,82 @@ globalThis.WHERE_TEMPLATE = `
            materializes once a valid location is confirmed (tdSetField creates
            it on apply). -->
       <div class="td-extra-dests" id="td-extra-dests"></div>
-      <button type="button" class="td-add-stop-btn" id="td-add-stop" data-i18n-aria-label="designer.where.addStop">
-        <span class="td-add-stop-ico" aria-hidden="true">＋</span>
-        <span data-i18n="designer.where.addStop">Add stop</span>
-      </button>
-      <!-- Stop-cap hint (v13): discoverable BEFORE the limit is hit. Hidden
-           until the route reaches the soft cap, then it names the rule (and
-           at the ceiling the reason the button is disabled). role="status" so
-           a screen reader hears the change without a focus move. Filled by
-           tdRefreshAddStopCap — never by static copy, so the count and the
-           message can't disagree. -->
-      <div class="td-stop-cap-hint" id="td-stop-cap-hint" role="status" hidden></div>
       <!-- The chain's last step: the END point, where every stop above it
            leads. -->
-      <div class="td-route-end" id="td-route-end">
-        <div class="td-location-pill" id="td-pill-dest" data-field="destination" tabindex="0" role="button" aria-label="Set end point" data-i18n-aria-label="designer.where.destPillAria">
-          <span class="td-pill-ico" aria-hidden="true">🏁</span>
-          <span class="td-pill-text" id="td-pill-dest-text" data-i18n="designer.where.dest.empty">Add end point</span>
-          <!-- Destination pill pencil edit affordance (mirrors the origin
-               pill): hidden until the pill holds a value, then
-               right-aligned; tapping it re-opens the destination location
-               picker. aria-hidden + tabindex=-1 — mouse/touch-only, no
-               nested interactive control (the pill itself is the keyboard
-               + screen-reader control for the same action, Enter/Space). -->
-          <button type="button" class="td-pill-edit" id="td-pill-dest-edit" aria-hidden="true" tabindex="-1" aria-label="Edit end point" data-i18n-aria-label="designer.where.editEndAria">${(window.UL_ICONS || {}).svgPencil || ''}</button>
-          <!-- Destination clear affordance (user request): lets the user
-               remove the end point once set. Mirrors the extra-stop
-               .td-pill-remove pattern — hidden until the pill is filled,
-               then a right-aligned ✕ that clears the destination. Same
-               aria-hidden + tabindex=-1 convention as the pencil (the
-               pill itself stays the keyboard control). -->
-          <button type="button" class="td-pill-clear" id="td-pill-dest-clear" aria-hidden="true" tabindex="-1" aria-label="Clear end point" title="Clear end point" data-i18n-aria-label="designer.where.clearEndAria" data-i18n-title="designer.where.clearEndAria">✕</button>
-        </div>
+      <div class="td-location-pill td-route-dest" id="td-pill-dest" data-field="destination" tabindex="0" role="button" aria-label="Set end point" data-i18n-aria-label="designer.where.destPillAria">
+        <span class="td-pill-ico" aria-hidden="true">🏁</span>
+        <span class="td-pill-text" id="td-pill-dest-text" data-i18n="designer.where.dest.empty">Add end point</span>
+        <!-- Destination pill pencil edit affordance (mirrors the origin
+             pill): hidden until the pill holds a value, then
+             right-aligned; tapping it re-opens the destination location
+             picker. aria-hidden + tabindex=-1 — mouse/touch-only, no
+             nested interactive control (the pill itself is the keyboard
+             + screen-reader control for the same action, Enter/Space). -->
+        <button type="button" class="td-pill-edit" id="td-pill-dest-edit" aria-hidden="true" tabindex="-1" aria-label="Edit end point" data-i18n-aria-label="designer.where.editEndAria">${(window.UL_ICONS || {}).svgPencil || ''}</button>
+        <!-- Destination clear affordance (user request): lets the user
+             remove the end point once set. Mirrors the extra-stop
+             .td-pill-remove pattern — hidden until the pill is filled,
+             then a right-aligned ✕ that clears the destination. Same
+             aria-hidden + tabindex=-1 convention as the pencil (the
+             pill itself stays the keyboard control). -->
+        <button type="button" class="td-pill-clear" id="td-pill-dest-clear" aria-hidden="true" tabindex="-1" aria-label="Clear end point" title="Clear end point" data-i18n-aria-label="designer.where.clearEndAria" data-i18n-title="designer.where.clearEndAria">✕</button>
       </div>
-      <!-- The route's measured length closes the chain (user request: "we
-           still need the td-route-conn somewhere"). It states the TOTAL for
-           every leg above it, so it sits under the last of those legs rather
-           than between two pills that are no longer adjacent; the per-leg
-           breakdown is the title and the screen-reader line, never a second
-           visible row. Written by tdRefreshRouteDistance. -->
+      </div><!-- /td-route-chain -->
 
+    <!-- ONE ROUTE SURFACE (user request 2026-11-18): the road, its facts and
+         the route lifecycle share ONE card under the pills. A loaded or
+         calculated route is still this road — the pills above may stand down
+         while the panel keeps showing the path, its numbers and its actions,
+         so "load a route" never swaps in a different surface. -->
+    <div class="td-route-panel" id="td-route-panel">
       <!-- A LITTLE ROADMAP (user request 2026-11-18): the pills name the
            places, but nothing shows them as one road. This strip draws the trip
            as linked stops in travel order, and each stop is a button that jumps
            to its pill — so the two views point at each other. Built by
            tdRenderRouteRoadmap (location.mjs) FROM THE PILLS, so it can never
-           list a place the chain does not hold; hidden until the trip has two
-           of them. -->
+           list a place the chain does not hold; shown once the trip has two
+           of them, or one of them plus an end point — the Add-stop node needs
+           a road to stand on. -->
       <div class="td-route-roadmap" id="td-route-roadmap" role="group"
-        aria-label="Route map" data-i18n-aria-label="designer.where.roadmap.label" hidden></div>
+        aria-label="Route map" data-i18n-aria-label="designer.where.roadmap.label" hidden>
+        <span class="td-roadmap-line" aria-hidden="true"></span>
+        <div class="td-roadmap-track" id="td-roadmap-track"></div>
+        <!-- ADD STOP LIVES ON THE ROAD (user request 2026-11-18: "use our new
+             roadmap for all of the route handling"). It is the road's last
+             node, so the control that extends the route sits on the route
+             itself rather than in a row of its own under the chain. Static
+             markup, not renderer output: wiring binds it once (tdWireAddStop)
+             and tdRefreshAddStopCap owns its gate, disabled state and name. -->
+        <button type="button" class="td-roadmap-node td-roadmap-add" id="td-roadmap-add" aria-label="Add stop" data-i18n-aria-label="designer.where.addStop" hidden>
+          <span class="td-roadmap-dot" aria-hidden="true">＋</span>
+          <span class="td-roadmap-name" data-i18n="designer.where.addStop">Add stop</span>
+        </button>
+      </div>
+      <!-- Stop-cap hint (v13): discoverable BEFORE the limit is hit. Hidden
+           until the route reaches the soft cap, then it names the rule (and
+           at the ceiling the reason the road's Add-stop node is disabled).
+           role="status" so a screen reader hears the change without a focus
+           move. Filled by tdRefreshAddStopCap — never by static copy, so the
+           count and the message can't disagree. -->
+      <div class="td-stop-cap-hint" id="td-stop-cap-hint" role="status" hidden></div>
+      <!-- ROUTE FACTS (user request 2026-11-18): one compact row under the road
+           states what the path IS — ascent, stops, the tagged POIs, whether its
+           map area is downloaded — and offers Directions when the router
+           returned steps. Every chip is written by tdRefreshRouteFacts
+           (location.mjs), which reads the SAME handles the other route surfaces
+           read (state.ascent/destinations, the loaded route's waypoints, the
+           applied card's own cache badges), so the row can never invent a fact
+           the route does not carry. -->
+      <div class="td-route-facts" id="td-route-facts" role="group" aria-label="Route summary" data-i18n-aria-label="designer.where.facts.label" hidden>
+        <span class="td-route-fact" id="td-route-fact-ascent" hidden></span>
+        <span class="td-route-fact" id="td-route-fact-stops" hidden></span>
+        <span class="td-route-fact" id="td-route-fact-pois" hidden></span>
+        <span class="td-route-fact td-route-fact--cache" id="td-route-fact-cache" hidden></span>
+        <button type="button" class="td-route-fact td-route-fact--dirs" id="td-route-dirs" hidden
+          data-i18n-aria-label="designer.where.dirs" aria-label="Directions">
+          <span aria-hidden="true">🧭</span> <span data-i18n="designer.where.dirs">Directions</span>
+        </button>
+      </div>
       <!-- Shape and distance are ONE decision line (user request
            2026-11-18: "lets have a segmented control and then the total
            distance"): the segmented control says whether the way back is
@@ -253,13 +273,10 @@ globalThis.WHERE_TEMPLATE = `
           </span>
         </div>
       </div>
-      <!-- Route actions MOVED INTO #td-route-bar (user request: "integrate it
-           with #td-route-bar") — they are the bar's second half now, so this
-           chain holds only the input that feeds them: pills and stops (the
-           distance is stated on the pills row's connector, not in a strip of
-           its own). -->
-
-      </div><!-- /td-route-chain -->
+      <!-- Route actions live in #td-route-bar, which is the PANEL's footer
+           (user request 2026-11-18: one route surface) — the panel holds the
+           road, its facts and the lifecycle; the chain above holds only the
+           places that feed them. -->
 
       <!-- Route bar: loads a saved route (fills the pills chain above) or,
            once applied, becomes an informational chip with only a ✕ clear.
@@ -390,6 +407,7 @@ globalThis.WHERE_TEMPLATE = `
              (tdRefreshAddStopCap is that ONE writer), so no row pays a line for
              a sentence about a control that is not on screen. -->
       </div>
+    </div><!-- /td-route-panel -->
 
       <!-- The offline-map cache notice used to sit here, under the route bar.
            It MOVED into the Offline & freshness card's map row (user request:
