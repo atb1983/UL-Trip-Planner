@@ -8037,6 +8037,9 @@ var AT_TIMELINE_CAT = {
   bestStart: 'advice', bestCamp: 'advice', bestReturn: 'advice',
   started: 'live', pace: 'live', checkin: 'live', break: 'live',
   note: 'notes', journal: 'notes', intake: 'intake',
+  // The plan's recommended drink/meal times belong to the SAME category as the
+  // logs they advise: one pill governs what went in and what the plan asks next.
+  intakeAdvice: 'intake',
   hazard: 'weather', sunrise: 'sun', sunset: 'sun', dusk: 'sun'
 };
 
@@ -8459,6 +8462,74 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
       }
     }
   } catch (_) { /* a journal that cannot be read adds no rows */ }
+  // ── Recommended times to eat and drink (user request 2026-11-18) ──────────
+  // With the Hydration & nutrition plugin on, the log states not only what was
+  // logged but WHEN the plan wants the next drink and meal. The numbers are the
+  // plan's own — the scenario engine the planner and the Gear Pack read — and
+  // the meals are the trip's picks, so nothing here invents a pace or a recipe.
+  try {
+    if (intakeOn && startMs > 0) {
+      var advEnd = tripEndMs > 0
+        ? tripEndMs
+        : startMs + (isFinite(tripDays) && tripDays > 0 ? tripDays : 1) * 86400000;
+      var advWindow = advEnd - startMs;
+      if (advWindow > 0) {
+        var hscAdv = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+        if (hscAdv && typeof hscAdv.tripDraftScenario === 'function' && typeof hscAdv.calculate === 'function') {
+          var planAdv = null;
+          try { planAdv = hscAdv.calculate(hscAdv.tripDraftScenario(d)) || {}; } catch (_) { planAdv = null; }
+          var rateMl = Math.round((Number(planAdv && planAdv.perPersonWaterRate) || 0) * 1000);
+          var totalMl = Math.round((Number(planAdv && planAdv.totalWater) || 0) * 1000);
+          if (rateMl > 0 && totalMl > 0) {
+            // A drink an hour while walking, at the plan's own pace. Capped so
+            // a long trip cannot bury the log in identical rows, and stopped
+            // once the carries are spent.
+            var advHours = Math.floor(advWindow / 3600000);
+            var advDrinks = Math.min(advHours, 8, Math.ceil(totalMl / rateMl));
+            var advSpent = 0;
+            for (var ahi = 0; ahi < advDrinks; ahi++) {
+              var drinkAt = startMs + (ahi + 1) * 3600000;
+              if (drinkAt >= advEnd) break;
+              var sipMl = Math.min(rateMl, totalMl - advSpent);
+              if (sipMl <= 0) break;
+              advSpent += sipMl;
+              add(drinkAt, 'intakeAdvice', { kind: 'water', amountMl: sipMl });
+            }
+          }
+        }
+        // Meals: the trip's own picks, spread across the window. The row names
+        // what to eat — a time alone would leave the reader to guess which bag.
+        try {
+          var MAdv = (typeof window !== 'undefined') ? window.MealLibrary : null;
+          if (MAdv && typeof MAdv.getSelection === 'function' && typeof MAdv.listLibrary === 'function') {
+            var advKey = '';
+            try { if (typeof MAdv.surfaceTripKey === 'function') advKey = MAdv.surfaceTripKey(d) || ''; } catch (_) { advKey = ''; }
+            if (!advKey) { try { if (typeof MAdv.mealTripKey === 'function') advKey = MAdv.mealTripKey(d) || ''; } catch (_) { advKey = ''; } }
+            var advSel = MAdv.getSelection(advKey) || {};
+            var advLib = MAdv.listLibrary() || [];
+            var advById = {};
+            for (var ali = 0; ali < advLib.length; ali++) {
+              if (advLib[ali] && advLib[ali].id) advById[advLib[ali].id] = advLib[ali];
+            }
+            var advMeals = [];
+            for (var amid in advSel) {
+              if (!Object.prototype.hasOwnProperty.call(advSel, amid)) continue;
+              var advN = Number(advSel[amid]) || 0;
+              if (advN <= 0 || !advById[amid]) continue;
+              var advName = String(advById[amid].name || (advById[amid].en && advById[amid].en.name) || '').trim();
+              if (!advName) continue;
+              for (var an = 0; an < advN && advMeals.length < 4; an++) advMeals.push(advName);
+            }
+            for (var ami = 0; ami < advMeals.length; ami++) {
+              var mealAt = startMs + Math.round(advWindow * (ami + 1) / (advMeals.length + 1));
+              if (mealAt >= advEnd) continue;
+              add(mealAt, 'intakeAdvice', { kind: 'food', label: advMeals[ami] });
+            }
+          }
+        } catch (_) { /* no picks → the drink rows alone */ }
+      }
+    }
+  } catch (_) { /* no plan → no recommended times, never a guess */ }
   // Weather hazards reuse the canonical advisory builder, which already
   // applies the trip window and the weather-plugin gate. Only a hazard with a
   // real instant is logged; a day-wide advisory gets no invented clock time.
@@ -9422,6 +9493,17 @@ function atTimelineIntakeAmountLabel(ml) {
   return String(Math.round(n)) + ' ml';
 }
 
+/** The plan's own recommendation row: when to drink, and what to eat. */
+function atTimelineAdviceLabel(vars) {
+  vars = vars || {};
+  if (String(vars.kind || '') === 'food') {
+    return _atT('at.timeline.adviceEat', 'Recommended · Eat {name}',
+      { name: String(vars.label || '') });
+  }
+  var amt = atTimelineIntakeAmountLabel(vars.amountMl);
+  return _atT('at.timeline.adviceDrink', 'Recommended · Drink {amount}', { amount: amt });
+}
+
 function atTimelineIntakeLabel(vars) {
   vars = vars || {};
   var kind = String(vars.kind || '');
@@ -9493,6 +9575,8 @@ function atTimelineRowLabel(row) {
     label = _atT('at.timeline.journal', 'Journal · {text}', { text: String((row.vars && row.vars.text) || '') });
   } else if (row.kind === 'intake') {
     label = atTimelineIntakeLabel(row.vars || {});
+  } else if (row.kind === 'intakeAdvice') {
+    label = atTimelineAdviceLabel(row.vars || {});
   } else if (row.kind === 'hazard') {
     label = String((row.vars && row.vars.text) || '');
   } else if (row.kind === 'dusk') {
@@ -9710,6 +9794,8 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         label = _atT('at.timeline.journal', 'Journal · {text}', { text: String((row.vars && row.vars.text) || '') });
       } else if (row.kind === 'intake') {
         label = atTimelineIntakeLabel(row.vars || {});
+      } else if (row.kind === 'intakeAdvice') {
+        label = atTimelineAdviceLabel(row.vars || {});
       } else if (row.kind === 'hazard') {
         label = String((row.vars && row.vars.text) || '');
       } else if (row.kind === 'sunrise' || row.kind === 'sunset' || row.kind === 'dusk') {
