@@ -1799,6 +1799,27 @@ async function runTests() {
     t.assert(numeric.indexOf('Feels 17°') !== -1, 'a numeric feel renders too');
     const alias = render({ temp: 20, feelsLike: '14°C', condition: 'Clear' });
     t.assert(alias.indexOf('Feels 14°') !== -1, 'and the `feelsLike` spelling is accepted');
+
+    // The condition glyph is not self-explanatory (user report 2026-11-18: a
+    // 🌫️ in the Now row said nothing), so the row states the word beside it —
+    // on the full view AND on the dashboard card, from one shared vocabulary.
+    const foggy = render({ temp: 9, feel: 7, condition: 'Fog' });
+    t.assert(/class="fcf-hero-now-cond">Fog</.test(foggy),
+      'the full Now row names the condition the glyph stands for (got ' + foggy.slice(0, 400) + ')');
+
+    const dash = buildSandbox({ keyAvailable: true });
+    vm.runInContext(stripEsm(source), dash.sandbox);
+    const dashSlot = buildMockSlot();
+    dash.sandbox.window.mountForecastWidget(dashSlot, {
+      weather: {
+        current: { temp: 9, feel: 7, condition: 'Fog' },
+        days: [{ actualHigh: 13, actualLow: 4, weekday: 'Sat', start: { condition: 'Fog' }, hourly: [] }],
+      },
+      homeLocation: { lat: 40.4, lon: -3.7, name: 'Test' },
+    });
+    const dashHtml = dashSlot._innerHTML || dashSlot.innerHTML || '';
+    t.assert(/fcf-hero-now-cond[^>]*>Fog</.test(dashHtml) || /data-bind="fc-hero-now-cond"/.test(dashHtml),
+      'the dashboard card Now row carries the same condition word (got ' + dashHtml.slice(0, 400) + ')');
   });
 
   await tester.group('full widget: states the forecast\'s own time and drops today hours/hazards already past (user report)', (t) => {
