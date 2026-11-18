@@ -33,6 +33,11 @@ import { mealPlanBrief } from '/js/services/MealPlanBrief.mjs';
 // The line that states it and the door it opens — shared with the full widget
 // (one opener, one wiring contract, no second copy to fall behind).
 import { mealPlanLineHtml, wireMealPlanLine } from '/js/widgets/MealPlanDoorway.mjs';
+// The card's ON-TRAIL surface: one dialog that logs the day's water carries and
+// meals (and hands a meal to the planner's step-by-step). It reads the
+// planner's own row list and the consumption store, so the card's count and the
+// dialog's ticks are one log.
+import { openOnTrailDialog } from '/js/widgets/HydrationOnTrailDialog.mjs';
 // The verdict (AUTO owns the rows / MANUAL = checklist presence) and the
 // plugin gate are owned with the keys they read: GearPackCore.
 import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCore.mjs';
@@ -176,6 +181,15 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // The consumption line stays a FACT: same box as the doors, no chevron
     // and no hover, because there is nothing behind it to open.
     + '.htw-consumption-row{cursor:default}'
+    // …except the ACTIVE-TRIP count, which is the card's doorway into the
+    // On-trail dialog (user request 2026-11: a second, simpler surface to log
+    // water and meals). Same box as the fact it replaces; the affordance is the
+    // pointer, the hover and the › that every other door on the card carries.
+    + '.htw-consumption-row--log{cursor:pointer;transition:background .15s ease,border-color .15s ease}'
+    + '.htw-consumption-row--log:hover{background:rgba(56,189,248,0.1);border-color:rgba(56,189,248,0.35)}'
+    + '.htw-consumption-row--log:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.htw-consume-chev{flex:0 0 auto;font-size:13px;line-height:1;opacity:.7;transition:transform .15s ease,opacity .15s ease}'
+    + '.htw-consumption-row--log:hover .htw-consume-chev{transform:translateX(2px);opacity:1}'
     + '.htw-consumption-row--summary{background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.34);color:#6ee7b7}'
     + '.htw-consume-count{min-width:0;flex:1}'
     // The briefing targets pill closes the card in that phase (there are no
@@ -719,17 +733,25 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       + htmlParts.join(' · ') + '</span>';
   }
 
-  /** On-trip phase: chip row "X of Y items consumed today" for the given date. */
+  /** On-trip phase: the day's log count, as the door into the On-trail dialog.
+   *
+   *  It used to be a read-only fact — the card could say "2 of 5 consumed" and
+   *  offer no way to add the third from where the reader was standing. The count
+   *  is the same figure; the row is now a button that opens the dialog where the
+   *  logging happens, with a › like the card's other doors. */
   function _consumptionChipHtml(dateISO) {
     var c = _consumptionCountForToday(dateISO);
     var label = c.total > 0
       ? _t('hnp.totals.consumedToday', '{x} of {y} items consumed today')
         .replace('{x}', String(c.consumed)).replace('{y}', String(c.total))
       : _t('widget.hydration.nothingLoggedToday', 'Nothing logged today yet');
-    return '<div class="htw-consumption-row" role="status" aria-label="' + _esc(label) + '">'
+    var openLabel = _t('widget.hydration.onTrailOpenAria', 'Log what you eat and drink today');
+    return '<button type="button" class="htw-consumption-row htw-consumption-row--log" data-ht-on-trail="1"'
+      + ' title="' + _esc(openLabel) + '" aria-label="' + _esc(label + ' — ' + openLabel) + '">'
       + '<span class="htw-consume-ico" aria-hidden="true">' + _ico('svgChart') + '</span>'
       + '<span class="htw-consume-count" data-bind="htw-consumption-count">' + _esc(label) + '</span>'
-      + '</div>';
+      + '<span class="htw-consume-chev" aria-hidden="true">›</span>'
+      + '</button>';
   }
 
   /** Summary phase: read-only chip "Consumed X of Y days on plan" + PDF export. */
@@ -769,6 +791,19 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
         window.globalOpenWidgetFullPanel('HydrationTracker');
       }
     } catch (_) { /* no full panel surface */ }
+  }
+
+  /** The card's On-trail door: the consumption row opens the logging dialog. */
+  function _wireOnTrail(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var btn = null;
+    try { btn = slotEl.querySelector('[data-ht-on-trail]'); } catch (_) { btn = null; }
+    if (!btn || btn._wired || typeof btn.addEventListener !== 'function') return;
+    btn._wired = true;
+    btn.addEventListener('click', function (e) {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      openOnTrailDialog();
+    });
   }
 
   function _wireConsumePdf(slotEl) {
@@ -1078,6 +1113,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     _wirePackLink(slotEl);
     wireMealPlanLine(slotEl);
     _wireConsumePdf(slotEl);
+    _wireOnTrail(slotEl);
 
     // Resupply warning (user request: warn when a trip needs water/food
   // resupply stops because the carry capacity per leg is exceeded).

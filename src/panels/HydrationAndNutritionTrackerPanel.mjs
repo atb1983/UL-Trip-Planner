@@ -9885,6 +9885,24 @@ function _packOpenHtml() {
       } catch (_) { /* no inspector on this surface → the row still selects */ }
     };
 
+    // ANOTHER SURFACE'S DOOR TO THIS GUIDE (the compact card's On-trail dialog):
+    // its 👣 lands on the same pane, the same steps and the same timers, because
+    // it goes through this mount's own opener instead of a second copy of the
+    // recipe reading. Published on the panel's existing global — one contract,
+    // two doors — and replaced on each mount so it always targets a live pane.
+    if (typeof window !== 'undefined' && window.HydrationAndNutritionTrackerPanel) {
+      try {
+        window.HydrationAndNutritionTrackerPanel.openMealGuide = function (name) {
+          if (!name) return false;
+          try {
+            _detailView = 'cook';
+            _openMealDetailByName(String(name));
+            return true;
+          } catch (_) { return false; }
+        };
+      } catch (_) { /* a frozen global leaves the panel itself usable */ }
+    }
+
     /** Open a meal's detail by display name (used from consumption list taps). */
     var _openMealDetailByName = function (name) {
       var M = _meals();
@@ -11498,6 +11516,28 @@ function _packOpenHtml() {
     // states the plan's water reads it HERE instead of re-deriving it from the
     // estimate and disagreeing with the planner. Null when nobody has stepped
     // it, so the caller can fall back to the estimate deliberately.
+    // The rows the consumption card groups — water carries, the trip's picked
+    // meals, electrolytes — WITH the category each one is filed under. The
+    // On-trail dialog renders this list instead of deriving a second one, so the
+    // dialog and the panel can never disagree about what today contains.
+    HydrationAndNutritionTrackerPanel.itemsFor = function itemsFor(dateISO) {
+      try {
+        var date = String(dateISO || '') || _consumeDateIso();
+        var list = _consumeItems(date) || [];
+        var out = [];
+        for (var i = 0; i < list.length; i++) {
+          var it = list[i];
+          if (!it || !it.name) continue;
+          out.push({
+            name: String(it.name),
+            icon: String(it.icon || ''),
+            isMeal: !!it.isMeal,
+            category: _consumeCategoryOf(it)
+          });
+        }
+        return out;
+      } catch (_) { return []; }
+    };
     HydrationAndNutritionTrackerPanel.packWaterL = function packWaterL() {
       try {
         var stepped = Number(_packAdjust.water);
