@@ -3195,12 +3195,11 @@ tester.group('Group 13 — Canvas template composes hero + grids + side panel', 
   tester.assert(/\.at-canvas-title-group \{[\s\S]*?flex-direction: row;/.test(
     fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8')),
     'the identity group sits in the head row, not stacked');
-  // User request: the shared Trip Map Preview card renders BELOW the
-  // Briefing panel in the side column (briefing is the primary surface).
-  const briefIdx = ct.indexOf('at-side-briefing');
-  const mapIdx = ct.indexOf('td-canvas-map-card');
-  tester.assert(briefIdx !== -1 && mapIdx !== -1 && briefIdx < mapIdx,
-    'map preview card sits below the briefing panel in the side column');
+  // User request 2026-11-18: the Active Trip canvas does NOT carry the Trip
+  // Map Preview card. The card is a planning surface (designer side column);
+  // on trail the full read-only Map panel is the viewer.
+  tester.assert(ct.indexOf('td-canvas-map-card') === -1,
+    'the Active Trip canvas mounts no Trip Map Preview card');
 });
 
 tester.group('Group 13-D — canvas-head badges neutralize the legacy button margin leak', function () {
@@ -16123,13 +16122,15 @@ tester.group('Summary hides the Briefing / Timeline / Route & Stops strip', func
 // The reusable TripMapPreviewCard module (loaded before ActiveTripView.mjs
 // in the sandbox) mounts in the AT side column and is hydrated by the
 // module-scope atRefreshTripMapPreview from the trip draft + routeId.
-tester.group('Shared Trip Map Preview card mounts + hydrates from draft/route', () => {
-  // (a) Template + include contract: the card markup comes from
-  // window.TripMapPreviewCard.TEMPLATE at module-eval time.
+tester.group('Trip Map Preview card is designer-only; hydration serves a host that mounts it', () => {
+  // (a) Template contract: the card markup came from
+  // window.TripMapPreviewCard.TEMPLATE at module-eval time and is no longer
+  // spliced into the AT canvas (user request 2026-11-18: the map is a planning
+  // surface, and on trail the full read-only Map panel is the viewer).
   const win = makeDefaultSandboxWindow();
   const sb0 = runOrchestratorInSandbox(win);
-  tester.assert(/id="td-canvas-map-card"/.test(sb0.window.AT_CANVAS_TEMPLATE),
-    'AT canvas template mounts the shared Trip Map Preview card');
+  tester.assert(!/id="td-canvas-map-card"/.test(sb0.window.AT_CANVAS_TEMPLATE),
+    'AT canvas template mounts no Trip Map Preview card');
   tester.assert(typeof sb0.window.TripMapPreviewCard === 'object'
     && typeof sb0.window.TripMapPreviewCard.refresh === 'function',
     'shared module loaded before ActiveTripView (window.TripMapPreviewCard)');
@@ -16160,7 +16161,14 @@ tester.group('Shared Trip Map Preview card mounts + hydrates from draft/route', 
     setAttribute: function (n, v) { this._attrs[n] = v; if (n === 'data-wired-at-map-tap') this._wired++; },
     addEventListener: function (type, fn) { this._handlers.push({ type, fn }); },
   };
-  const canvas = { querySelector: function (sel) { return sel === '.td-insp-map' ? mapArea : null; } };
+  // The hydration helper serves any canvas that DOES carry the card (the
+  // designer's), so this mock provides one; the AT template no longer does.
+  const mapCard = { _tdRoute: null };
+  const canvas = { querySelector: function (sel) {
+    if (sel === '#td-canvas-map-card') return mapCard;
+    if (sel === '.td-insp-map') return mapArea;
+    return null;
+  } };
   sb.atRefreshTripMapPreview(canvas);
   tester.assert(refreshed && refreshed.state.origin === 'Yosemite Valley',
     'refresh receives the draft origin');
@@ -16240,7 +16248,11 @@ tester.group('Shared Trip Map Preview card mounts + hydrates from draft/route', 
   const sb3 = runOrchestratorInSandbox(win3);
   let refreshed3 = null;
   sb3.window.TripMapPreviewCard.refresh = function (root, state, route, handlers) { refreshed3 = { state, route, handlers }; };
-  const canvas3 = { querySelector: function () { return null; } };
+  // Same host contract as (b): the helper hydrates a canvas that carries the
+  // card; the AT template itself no longer mounts one.
+  const canvas3 = { querySelector: function (sel) {
+    return sel === '#td-canvas-map-card' ? { _tdRoute: null } : null;
+  } };
   sb3.atRefreshTripMapPreview(canvas3);  tester.assert(refreshed3 && refreshed3.route === null && refreshed3.state.origin === 'Barcelona',
     'no routeId → origin-only preview (route null)');
   tester.assert(refreshed3 && refreshed3.state.originLat === 41.3874
