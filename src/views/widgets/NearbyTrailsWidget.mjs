@@ -756,7 +756,9 @@ function _wireBodyControls(slotEl, props, cat) {
           if (isWater) {
             window.JournalService.appendIntake({ kind: 'water', amountMl: Math.round(amount * 1000), source: 'nearbyTrails' });
           } else {
-            window.JournalService.appendIntake({ kind: 'food', label: Math.round(amount) + ' g', source: 'nearbyTrails' });
+            // Grams as a NUMBER: the Hydration and Nutrition card covers the
+            // plan's meals with it, and a prose label cannot be totalled.
+            window.JournalService.appendIntake({ kind: 'food', label: Math.round(amount) + ' g', grams: Math.round(amount), source: 'nearbyTrails' });
           }
         }
       } catch (_) { /* intake total still logged above */ }

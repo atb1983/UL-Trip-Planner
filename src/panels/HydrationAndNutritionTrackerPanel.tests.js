@@ -8588,5 +8588,54 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and the carry the logged litres now cover reads consumed');
   });
 
+  // LOGGED FOOD COUNTS AS EATEN (same user request): the Nearby Trails widget's
+  // food quick-add writes grams into the ONE intake log, and the plan's food IS
+  // its picked meals — so the logged grams cover them smallest-first, exactly
+  // as logged water covers the carries. A meal whose weight is unknown is never
+  // guessed at, and an entry with no amount covers nothing.
+  await tester.group('food logged in the intake log marks the plan\u2019s meals eaten', (t) => {
+    const d = new Date();
+    const todayISO = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+      + '-' + String(d.getDate()).padStart(2, '0');
+    const ROWS = [
+      { name: 'Water Carry 2.0L', item: 'Water Carry', weight: 2000, _hydKey: 'water', weightType: 'consumable' },
+    ];
+    const mountWith = (intake) => {
+      const { api } = loadPanel({
+        storage: {
+          [DRAFT_KEY]: JSON.stringify({ startDate: todayISO + 'T06:00', durationDays: 1, originName: 'Boulder', activity: 'hike' }),
+        },
+        bridges: {
+          MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1, bar: 1 }; } }),
+          MealPlanner: mkMealPlanner(),
+          HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS; } }),
+          globalIsPluginEnabled() { return true; },
+          JournalService: { readIntake() { return intake; } },
+        },
+      });
+      const slot = mkSlot();
+      api.mount(slot);
+      const html = slot._html;
+      const at = html.indexOf('data-hnp-consume-group="meals"');
+      const tail = at === -1 ? '' : html.slice(at);
+      const next = tail.indexOf('data-hnp-consume-group="', 1);
+      return next === -1 ? tail : tail.slice(0, next);
+    };
+
+    const snack = mountWith([{ kind: 'food', grams: 100 }]);
+    t.assert(/<b>1<\/b>\/2/.test(snack),
+      '100 g covers the 60 g bar and leaves the 120 g meal open (got ' + snack.slice(0, 240) + ')');
+    t.assert(/is-done" data-hnp-consume-item="Trail bar"/.test(snack), 'and that bar reads eaten');
+
+    const full = mountWith([{ kind: 'food', grams: 200 }]);
+    t.assert(/<b>2<\/b>\/2/.test(full), '200 g covers both picked meals');
+
+    const legacy = mountWith([{ kind: 'food', label: '80 g' }]);
+    t.assert(/<b>1<\/b>\/2/.test(legacy), 'an entry written before grams existed is read from its label');
+
+    const unknown = mountWith([{ kind: 'food', label: 'Half a bag of nuts' }]);
+    t.assert(/<b>0<\/b>\/2/.test(unknown), 'an entry with no amount never marks a meal');
+  });
+
   process.exit(tester.report() ? 0 : 1);
 })();
