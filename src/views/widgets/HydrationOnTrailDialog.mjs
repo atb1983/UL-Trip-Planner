@@ -178,6 +178,44 @@
     return out;
   }
 
+  /**
+   * A row that states a COUNT ("Electrolyte Tabs x4") — the units one press of
+   * the whole row would swallow (user report 2026-11-18: a six-day trip carries
+   * four tabs, and the dialog offered one press for all of them). Zero for a row
+   * that states no count, so nothing else is treated as multi-unit by accident.
+   */
+  function onTrailUnits(name) {
+    var m = /\s*(?:x|×)\s*(\d+)\s*$/i.exec(String(name || ''));
+    if (!m) return 0;
+    var n = parseInt(m[1], 10);
+    return (isFinite(n) && n > 1) ? n : 0;
+  }
+
+  /** The parts a counted row offers: one, and half the count. */
+  function onTrailUnitAmounts(total) {
+    var n = Number(total);
+    if (!(isFinite(n) && n > 1)) return [];
+    var out = [1];
+    var half = Math.max(2, Math.ceil(n / 2));
+    if (half < n) out.push(half);
+    return out;
+  }
+
+  /** Units of ONE counted row logged today, from the intake log. */
+  function sumRowUnits(entries, name) {
+    var list = Array.isArray(entries) ? entries : [];
+    var want = String(name || '');
+    var sum = 0;
+    for (var i = 0; i < list.length; i++) {
+      var e = list[i];
+      if (!e || e.kind !== 'electrolytes' || e.source !== INTAKE_SOURCE) continue;
+      if (String(e.label || '') !== want) continue;
+      var n = Number(e.units);
+      if (isFinite(n) && n > 0) sum += n;
+    }
+    return sum;
+  }
+
   var GROUP_ICON = { water: '💧', meals: '🍱', food: '🥫', electrolytes: '⚡' };
   var GROUP_LABEL = {
     water: ['widget.hydration.onTrailWater', 'Water carry'],
@@ -215,6 +253,7 @@
   function onTrailBodyHtml(items, state, opts) {
     var options = opts && typeof opts === 'object' ? opts : {};
     var progress = options.progress && typeof options.progress === 'object' ? options.progress : {};
+    var unitsMap = options.units && typeof options.units === 'object' ? options.units : {};
     var openPart = String(options.openPart || '');
     var groups = onTrailGroups(items);
     var totals = onTrailTotals(items, state, progress);
@@ -266,16 +305,28 @@
       for (var i = 0; i < rows.length; i++) {
         var it = rows[i];
         var isWater = onTrailCategory(it) === 'water';
+        // A row that states a count (Electrolyte Tabs x4) is partly logged like
+        // a bottle: the row states what is inside it, and the units are taken
+        // one or two at a time (user report 2026-11-18).
+        var unitsTotal = isWater ? 0 : onTrailUnits(it.name);
+        var unitsDone = unitsTotal > 0 ? Math.min(Number(unitsMap[it.name]) || 0, unitsTotal) : 0;
+        var countable = unitsTotal > 0;
         var totalL = isWater ? onTrailLitres(it.name) : 0;
         var drunkL = isWater ? Math.min(Number(progress[it.name]) || 0, totalL) : 0;
-        var complete = day[it.name] === true || (totalL > 0 && drunkL >= totalL - 1e-9);
-        var partOpen = !!openPart && openPart === it.name && totalL > 0 && !complete;
+        var complete = day[it.name] === true
+          || (totalL > 0 && drunkL >= totalL - 1e-9)
+          || (countable && unitsDone >= unitsTotal);
+        var partOpen = !!openPart && openPart === it.name
+          && ((totalL > 0 && !complete) || (countable && !complete));
         var aria = _t('widget.hydration.onTrailLogAria', 'Log {name} as consumed today')
           .replace('{name}', it.name);
         var progressTxt = (isWater && totalL > 0 && drunkL > 0)
           ? '<span class="htot-prog" data-htot-prog="' + _esc(it.name) + '">'
               + _esc(_fmt(drunkL) + ' / ' + _fmt(totalL) + ' L') + '</span>'
-          : '';
+          : (countable && unitsDone > 0
+            ? '<span class="htot-prog" data-htot-prog="' + _esc(it.name) + '">'
+                + _esc(String(unitsDone) + ' / ' + String(unitsTotal)) + '</span>'
+            : '');
         h += '<div class="htot-row">'
           + '<button type="button" class="htot-log" data-htot-log="' + _esc(it.name) + '"'
             + ' aria-pressed="' + (complete ? 'true' : 'false') + '"'
@@ -291,7 +342,7 @@
               + ' title="' + _esc(_t('widget.hydration.onTrailCook', 'Step by step')) + '">'
               + '<span aria-hidden="true">👣</span></button>'
             : '')
-          + (isWater && totalL > 0 && !complete
+          + ((isWater && totalL > 0 && !complete) || (countable && !complete)
             ? '<button type="button" class="htot-part" data-htot-part="' + _esc(it.name) + '"'
               + ' aria-expanded="' + (partOpen ? 'true' : 'false') + '"'
               + ' aria-label="' + _esc(_t('widget.hydration.onTrailPartAria', 'Log part of {name}')
@@ -301,7 +352,21 @@
               + '<span aria-hidden="true">+</span></button>'
             : '')
         + '</div>';
-        if (partOpen) {
+        if (partOpen && countable) {
+          var unitAmounts = onTrailUnitAmounts(unitsTotal);
+          if (unitAmounts.length) {
+            h += '<div class="htot-partrow" data-htot-partrow="' + _esc(it.name) + '">';
+            for (var up = 0; up < unitAmounts.length; up++) {
+              var un = unitAmounts[up];
+              h += '<button type="button" class="htot-part-chip" data-htot-part-log="' + _esc(it.name) + '"'
+                + ' data-htot-units="' + un + '"'
+                + ' aria-label="' + _esc(_t('widget.hydration.onTrailUnitsAria', 'Log {n} of {name}')
+                  .replace('{n}', String(un)).replace('{name}', it.name)) + '">'
+                + _esc('×' + un) + '</button>';
+            }
+            h += '</div>';
+          }
+        } else if (partOpen) {
           var amounts = onTrailPartAmounts(totalL);
           if (amounts.length) {
             h += '<div class="htot-partrow" data-htot-partrow="' + _esc(it.name) + '">';
@@ -464,11 +529,30 @@
     return _dayState(key)[name] === true;
   }
 
+  /** The intake log, through the journal seam (empty without one). */
+  function _readIntake() {
+    var J = _journal();
+    if (!J || typeof J.readIntake !== 'function') return [];
+    try { return J.readIntake() || []; } catch (_) { return []; }
+  }
+
   /** The row's litres logged today, from the intake log. */
   function _rowProgress(name) {
-    var J = _journal();
-    if (!J || typeof J.readIntake !== 'function') return 0;
-    try { return sumRowLitres(J.readIntake() || [], name); } catch (_) { return 0; }
+    return sumRowLitres(_readIntake(), name);
+  }
+
+  /** Every counted row's units logged today, for the dialog's paint. */
+  function _unitsProgress(items) {
+    var out = {};
+    var list = Array.isArray(items) ? items : [];
+    var entries = _readIntake();
+    if (!entries.length) return out;
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      if (!it || !it.name || !(onTrailUnits(it.name) > 0)) continue;
+      out[it.name] = sumRowUnits(entries, it.name);
+    }
+    return out;
   }
 
   /** Every water row's litres logged today, for the dialog's paint. */
@@ -508,6 +592,8 @@
   function toggleOnTrailItem(name, day) {
     if (!name) return false;
     var key = day || todayISO();
+    // A row that states a count is logged by the unit, exactly like a bottle.
+    if (onTrailUnits(name) > 0) return toggleOnTrailUnitsRow(name, key);
     if (onTrailCategory({ name: name }) === 'water' && onTrailLitres(name) > 0) {
       return toggleOnTrailWaterRow(name, key);
     }
@@ -581,6 +667,54 @@
   }
 
   /**
+   * A counted row's press: log what is LEFT of the count, or take the whole row
+   * back. A second press never logs the count twice — the row reads `2 / 4`, so
+   * the press adds the remaining two, the same rule the water rows follow.
+   */
+  function toggleOnTrailUnitsRow(name, day) {
+    var key = day || todayISO();
+    var total = onTrailUnits(name);
+    if (!(total > 1)) return toggleOnTrailItem(name, key);
+    var J = _journal();
+    var pressed = _dayState(key)[name] === true || sumRowUnits(_readIntake(), name) >= total;
+    if (pressed) {
+      try {
+        if (J && typeof J.removeIntake === 'function') {
+          J.removeIntake({ kind: 'electrolytes', source: INTAKE_SOURCE, label: name });
+        }
+      } catch (_) { /* the flag still clears */ }
+      if (_dayState(key)[name] === true) _toggleFlag(name, key);
+      _announceConsumption();
+      return false;
+    }
+    logOnTrailUnits(name, total, key);
+    return true;
+  }
+
+  /**
+   * Log PART of a counted row (one tab of four). The units go to the intake log
+   * attributed to the row; the row's flag is set only when they add up to the
+   * count it states, so the plan's coverage still counts a whole row.
+   * Returns the units logged (0 when the row is full or the log is unavailable).
+   */
+  function logOnTrailUnits(name, n, day) {
+    var key = day || todayISO();
+    var total = onTrailUnits(name);
+    if (!(total > 1)) return 0;
+    var room = total - sumRowUnits(_readIntake(), name);
+    if (!(room > 0)) return 0;
+    var amount = Math.min(Math.round(Number(n)), room);
+    if (!(amount > 0)) return 0;
+    var J = _journal();
+    if (!J || typeof J.appendIntake !== 'function') return 0;
+    try {
+      J.appendIntake({ kind: 'electrolytes', units: amount, source: INTAKE_SOURCE, label: name });
+    } catch (_) { return 0; }
+    if (sumRowUnits(_readIntake(), name) >= total && _dayState(key)[name] !== true) _toggleFlag(name, key);
+    return amount;
+  }
+
+  /**
    * Open a meal's step-by-step guide. The guide belongs to the HNP panel: its
    * mount publishes `openMealGuide`, so this door lands on the same pane, steps
    * and timers the panel's own 👣 does. The panel is opened first for a reader
@@ -622,7 +756,9 @@
       var day = todayISO();
       var api = show({
         title: _t('widget.hydration.onTrailTitle', 'On trail'),
-        messageHtml: onTrailBodyHtml(items, _dayState(day), { progress: _progress(items), openPart: openPart }),
+        messageHtml: onTrailBodyHtml(items, _dayState(day), {
+          progress: _progress(items), units: _unitsProgress(items), openPart: openPart
+        }),
         closeOnly: true,
         confirmLabel: _t('widget.hydration.onTrailDone', 'Done'),
         confirmTone: 'positive',
@@ -638,6 +774,7 @@
             var tmp = document.createElement('div');
             tmp.innerHTML = onTrailBodyHtml(list, _dayState(day), {
               progress: _progress(list),
+              units: _unitsProgress(list),
               openPart: openPart
             });
             if (tmp.firstChild && typeof holder.replaceChild === 'function') {
@@ -711,6 +848,17 @@
               repaint();
               return;
             }
+            var unitChip = target.closest('[data-htot-units]');
+            if (unitChip) {
+              var unitName = unitChip.getAttribute('data-htot-part-log');
+              var unitN = Number(unitChip.getAttribute('data-htot-units'));
+              if (unitName && unitN > 0) logOnTrailUnits(unitName, unitN, day);
+              openPart = '';
+              if (event.preventDefault) event.preventDefault();
+              if (event.stopPropagation) event.stopPropagation();
+              repaint();
+              return;
+            }
             var partChip = target.closest('[data-htot-part-log]');
             if (partChip) {
               var chipName = partChip.getAttribute('data-htot-part-log');
@@ -741,5 +889,6 @@
 export {
   openOnTrailDialog, onTrailBodyHtml, onTrailGuideHtml, onTrailGroups, onTrailTotals, onTrailLitres,
   onTrailCategory, onTrailCss, todayISO, toggleOnTrailItem, toggleOnTrailWaterRow,
-  logOnTrailPart, onTrailPartAmounts, sumRowLitres
+  logOnTrailPart, onTrailPartAmounts, sumRowLitres,
+  onTrailUnits, onTrailUnitAmounts, sumRowUnits, logOnTrailUnits, toggleOnTrailUnitsRow
 };
