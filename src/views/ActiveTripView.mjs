@@ -8879,14 +8879,16 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
   // …but only when the log has something better to say. With a Best return row
   // already telling the day, the invented minute is the only false statement and
   // goes; with no such advice the homecoming is all the log has and stays, even
-  // if the window it borrowed is the stale one.
+  // if the window it borrowed is the stale one. The arrival at the camp-out's
+  // own minute is no better than one before it — "arrive as you leave" is the
+  // same claim — so the comparison is strict.
   var hasReturnAdvice = lastLeaveMs > 0 && out.some(function (r) {
     return r.kind === 'bestReturn' && r.at >= lastLeaveMs;
   });
   if (hasReturnAdvice) {
     out = out.filter(function (r) {
       if (r.kind !== 'eta' && r.kind !== 'destination' && r.kind !== 'return') return true;
-      return r.at >= lastLeaveMs;
+      return r.at > lastLeaveMs;
     });
   }
   // ONE ordering pass, at the END (user request 2026-11-17: after the departure

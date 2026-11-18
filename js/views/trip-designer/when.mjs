@@ -647,14 +647,51 @@ globalThis.tdWireWhen = function tdWireWhen(canvasEl) {
  *
  * Returns a Date, or null when the plan is not yet sized.
  */
+/**
+ * THE WINDOW DOES NOT END BEFORE THE PLAN LEAVES CAMP (user report 2026-11-18:
+ * a window that stopped at 08:24 on a plan whose own itinerary breaks camp at
+ * 09:50, so the Active Trip log promised the homecoming above the camp-out it
+ * depends on). Every camp departure is derived FROM this window
+ * (`deriveItinerarySchedule` leaves at end − travel and clamps to the end), so
+ * a stated departure LATER than the window is the plan disagreeing with the
+ * window — and the window is the stale half, because it was sized before the
+ * night.
+ */
+globalThis.tdPlanStatedCampDeparture = function tdPlanStatedCampDeparture(state) {
+  if (!state || typeof state !== 'object') return 0;
+  var sched = state.itinerarySchedule;
+  if (!sched || typeof sched !== 'object') return 0;
+  var camps = Array.isArray(sched.overnightCamps) ? sched.overnightCamps : [];
+  var latest = 0;
+  for (var i = 0; i < camps.length; i++) {
+    var c = camps[i];
+    var ms = (c && c.plannedDepartAt) ? Date.parse(c.plannedDepartAt) : NaN;
+    if (isFinite(ms) && ms > latest) latest = ms;
+  }
+  return latest;
+};
+
+/**
+ * ...and the clamp can only move an end OUT. A schedule whose arrival is
+ * EARLIER than the window (the stale-schedule case TripRoute/TripDialer guard
+ * against) never pulls the trip in; no schedule, no camps, or no stated
+ * departure leaves the shape's own end untouched.
+ */
+globalThis.tdClampEndToStatedPlan = function tdClampEndToStatedPlan(state, end) {
+  if (!end || typeof end.getTime !== 'function' || isNaN(end.getTime())) return end;
+  var stated = tdPlanStatedCampDeparture(state);
+  if (!(stated > 0) || stated <= end.getTime()) return end;
+  return new Date(stated);
+};
+
 globalThis.tdTripEndDate = function tdTripEndDate(state) {
   if (!state || !state.startDate) return null;
   if (typeof state.durationDays !== 'number' || !(state.durationDays > 0)) return null;
   var start = new Date(state.startDate);
   if (isNaN(start.getTime())) return null;
   var dur = Number(state.durationDays);
-  if (state.durationSource === 'overnight') return tdOvernightEndDate(start);
-  if (dur < 1) return new Date(start.getTime() + dur * 86400000);
+  if (state.durationSource === 'overnight') return tdClampEndToStatedPlan(state, tdOvernightEndDate(start));
+  if (dur < 1) return tdClampEndToStatedPlan(state, new Date(start.getTime() + dur * 86400000));
   var sun = function (d) {
     var s = (typeof tdComputeSunTimes === 'function') ? tdComputeSunTimes(d) : null;
     var sunset = (s && typeof s.sunset === 'number') ? s.sunset : 18 * 60 + 30;
@@ -668,13 +705,13 @@ globalThis.tdTripEndDate = function tdTripEndDate(state) {
       if (startMin < sunsetMin) endMin = sunsetMin;
       else endMin = Math.min(1439, startMin + 60);
     }
-    return new Date(start.getFullYear(), start.getMonth(), start.getDate(),
-      Math.floor(endMin / 60), endMin % 60, 0, 0);
+    return tdClampEndToStatedPlan(state, new Date(start.getFullYear(), start.getMonth(), start.getDate(),
+      Math.floor(endMin / 60), endMin % 60, 0, 0));
   }
   var lastDay = new Date(start.getFullYear(), start.getMonth(), start.getDate() + (Math.round(dur) - 1));
   var endLastMin = sun(lastDay);
-  return new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate(),
-    Math.floor(endLastMin / 60), endLastMin % 60, 0, 0);
+  return tdClampEndToStatedPlan(state, new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate(),
+    Math.floor(endLastMin / 60), endLastMin % 60, 0, 0));
 };
 
 /**
