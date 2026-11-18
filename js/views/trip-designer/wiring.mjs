@@ -1296,20 +1296,15 @@ globalThis.tdRefreshAddStopCap = function tdRefreshAddStopCap(canvasEl) {
   // Gate on the destination: without an end point a stop has nowhere to
   // belong, so the trigger is hidden outright rather than disabled (a
   // disabled button would imply "you could add one, but not yet").
-  // The tail node is how the END gets SET when there is none (user request
-  // 2026-11-18: a place picked there becomes the end, not a stop after it),
-  // and it is gone once the end exists — a "stop" after the destination made
-  // no sense; the gap + before the end is how a stop gets added.
+  // The tail add node is RETIRED (user request 2026-11-18): with an end point a
+  // stop after the destination makes no sense, and with NO end point the empty
+  // end node already sets it — so it has nothing left to do and must never
+  // appear on hover.
   var destSet = _tdDestinationSet(cap.state);
   if (btn) {
-    btn.hidden = destSet;
-    btn.disabled = destSet;
-    btn.setAttribute('aria-disabled', destSet ? 'true' : 'false');
-    var tailLabel = destSet
-      ? tdResolveBadgeText('designer.where.addStop', 'Add stop')
-      : tdResolveBadgeText('designer.where.dest.empty', 'Add end point');
-    btn.setAttribute('aria-label', tailLabel);
-    btn.setAttribute('title', tailLabel);
+    btn.hidden = true;
+    btn.disabled = true;
+    btn.setAttribute('aria-disabled', 'true');
   }
   if (hint && !destSet) {
     hint.hidden = true;

@@ -876,6 +876,12 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
   }
   var doc = (typeof document !== 'undefined') ? document : null;
   if (!doc || typeof doc.createElement !== 'function') return;
+  // GAP INSERTS ONLY EXIST ONCE THERE IS AN END POINT (user request
+  // 2026-11-18: with no end yet, do not offer the middle add at all). A gap's +
+  // adds a STOP, and a stop is only part of a route that ends somewhere — with
+  // no end, the empty end node IS how the end gets set.
+  var capState = (typeof tdStopCapState === 'function') ? tdStopCapState() : null;
+  var destSet = !!(capState && capState.destSet);
   // The road renders EVERY position, including an empty start/end (user
   // request 2026-11-18: "only show the roadmap component") — there is no pill
   // row left to set them from, so an empty node IS the control that sets it.
@@ -927,7 +933,7 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
     // between start and destination as well"): every gap between two placed
     // points gets its own +, so a waypoint can be added where it belongs
     // instead of only at the end of the road.
-    if (idx > 0) {
+    if (idx > 0 && destSet) {
       var ins = doc.createElement('button');
       ins.type = 'button';
       ins.className = 'td-roadmap-insert';
