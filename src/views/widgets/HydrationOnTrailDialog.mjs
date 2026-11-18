@@ -11,14 +11,23 @@
  * water carries and the picked meals, each one press to log, with a meal's
  * press also offering its step-by-step guide.
  *
+ * A WATER CARRY IS NOT ALL OR NOTHING
+ * -----------------------------------
+ * A bottle is finished over hours, so pressing a water row used to be a lie in
+ * one direction or the other: it logged the whole carry, or (unticked) nothing.
+ * The row now states its progress (`0.2 / 0.4 L`) and offers a part — a quarter
+ * or a half of what it holds — while a press on the row itself either finishes
+ * what is left or takes the whole row back. The AMOUNTS live in the one intake
+ * log (attributed to the row by its `label`), so the timeline sees each drink;
+ * the boolean in the consumption store marks the row COMPLETE, which is what
+ * the planner's coverage counts.
+ *
  * WHAT IT IS NOT
  * --------------
  * It keeps no second opinion about what today contains: the rows are the
  * planner's own (`HydrationAndNutritionTrackerPanel.itemsFor`), the consumed
  * flags are the consumption store's (`td_hnp_consumption_state`), and the
- * step-by-step is the panel's own guide (`openMealGuide`). A water row also
- * mirrors its litres into the ONE intake log, exactly as the Nearby Trails
- * plan row does, so the timeline and the planner's coverage see the drink.
+ * step-by-step is the panel's own guide (`openMealGuide`).
  *
  * Mount: none — `openOnTrailDialog()` is a call, not a slot.
  */
@@ -99,13 +108,14 @@
 
   /**
    * What the two limit bars state: the plan's water and meals against what has
-   * been logged today. Water is counted in the litres its rows name, so a row
-   * without a stated amount contributes to neither side (an unknown is not a
-   * zero).
+   * been logged today. A water row counts the litres it names; a PART of it
+   * counts as the part that was drunk, and the row's completed flag still wins
+   * when a surface logged the whole carry without an amount.
    */
-  function onTrailTotals(items, state) {
+  function onTrailTotals(items, state, progress) {
     var list = Array.isArray(items) ? items : [];
     var day = state && typeof state === 'object' ? state : {};
+    var part = progress && typeof progress === 'object' ? progress : {};
     var totals = {
       waterLoggedL: 0, waterTotalL: 0,
       mealsLogged: 0, mealsTotal: 0,
@@ -115,12 +125,13 @@
       var it = list[i];
       if (!it || !it.name) continue;
       var done = day[it.name] === true;
-      if (done) totals.logged++;
       var cat = onTrailCategory(it);
+      var litres = cat === 'water' ? onTrailLitres(it.name) : 0;
+      var partly = cat === 'water' ? Number(part[it.name]) || 0 : 0;
+      if (done || (litres > 0 && partly >= litres - 1e-9)) totals.logged++;
       if (cat === 'water') {
-        var litres = onTrailLitres(it.name);
         totals.waterTotalL += litres;
-        if (done) totals.waterLoggedL += litres;
+        totals.waterLoggedL += done ? litres : Math.min(partly, litres);
       } else if (cat === 'meals') {
         totals.mealsTotal++;
         if (done) totals.mealsLogged++;
@@ -129,6 +140,42 @@
     totals.waterLoggedL = Math.round(totals.waterLoggedL * 100) / 100;
     totals.waterTotalL = Math.round(totals.waterTotalL * 100) / 100;
     return totals;
+  }
+
+  /**
+   * Litres logged today against ONE row, from the intake log's own entries. An
+   * entry belongs to the row it names (`label`), so a drink is never attributed
+   * to a bottle the reader never touched.
+   */
+  function sumRowLitres(entries, name) {
+    var list = Array.isArray(entries) ? entries : [];
+    var want = String(name || '');
+    var ml = 0;
+    for (var i = 0; i < list.length; i++) {
+      var e = list[i];
+      if (!e || e.kind !== 'water') continue;
+      if (String(e.source || '') !== INTAKE_SOURCE) continue;
+      if (String(e.label || '') !== want) continue;
+      var n = Number(e.amountMl);
+      if (isFinite(n) && n > 0) ml += n;
+    }
+    return Math.round(ml / 10) / 100;
+  }
+
+  /**
+   * The parts a row offers: a quarter and a half of what it carries, in whole
+   * millilitres rounded to 10. A part that would be the whole row is dropped —
+   * finishing the bottle is what the row press is for.
+   */
+  function onTrailPartAmounts(litres) {
+    var total = Number(litres);
+    if (!(isFinite(total) && total > 0)) return [];
+    var totalMl = Math.round(total * 1000);
+    var quarter = Math.max(50, Math.round((totalMl / 4) / 10) * 10);
+    var out = [];
+    if (quarter < totalMl) out.push(quarter);
+    if (quarter * 2 < totalMl) out.push(quarter * 2);
+    return out;
   }
 
   var GROUP_ICON = { water: '💧', meals: '🍱', food: '🥫', electrolytes: '⚡' };
@@ -158,12 +205,19 @@
 
   /**
    * The dialog's body. One row per plan item; a meal's row carries the guide
-   * door. Every user-derived string is escaped here — the caller never builds
-   * row markup itself.
+   * door, and a water row states what it holds against what has been drunk and
+   * offers its parts. Every user-derived string is escaped here — the caller
+   * never builds row markup itself.
+   *
+   * opts.progress: { [row name]: litres logged today } (from the intake log)
+   * opts.openPart: the row whose part chips are open, if any
    */
-  function onTrailBodyHtml(items, state) {
+  function onTrailBodyHtml(items, state, opts) {
+    var options = opts && typeof opts === 'object' ? opts : {};
+    var progress = options.progress && typeof options.progress === 'object' ? options.progress : {};
+    var openPart = String(options.openPart || '');
     var groups = onTrailGroups(items);
-    var totals = onTrailTotals(items, state);
+    var totals = onTrailTotals(items, state, progress);
     var day = state && typeof state === 'object' ? state : {};
     var h = '<div class="htot" data-htot-body="1">';
 
@@ -211,15 +265,24 @@
           + _esc(_t(GROUP_LABEL[key][0], GROUP_LABEL[key][1])) + '</div>';
       for (var i = 0; i < rows.length; i++) {
         var it = rows[i];
-        var on = day[it.name] === true;
+        var isWater = onTrailCategory(it) === 'water';
+        var totalL = isWater ? onTrailLitres(it.name) : 0;
+        var drunkL = isWater ? Math.min(Number(progress[it.name]) || 0, totalL) : 0;
+        var complete = day[it.name] === true || (totalL > 0 && drunkL >= totalL - 1e-9);
+        var partOpen = !!openPart && openPart === it.name && totalL > 0 && !complete;
         var aria = _t('widget.hydration.onTrailLogAria', 'Log {name} as consumed today')
           .replace('{name}', it.name);
+        var progressTxt = (isWater && totalL > 0 && drunkL > 0)
+          ? '<span class="htot-prog" data-htot-prog="' + _esc(it.name) + '">'
+              + _esc(_fmt(drunkL) + ' / ' + _fmt(totalL) + ' L') + '</span>'
+          : '';
         h += '<div class="htot-row">'
           + '<button type="button" class="htot-log" data-htot-log="' + _esc(it.name) + '"'
-            + ' aria-pressed="' + (on ? 'true' : 'false') + '"'
-            + ' aria-label="' + _esc((on ? '✓ ' : '') + aria) + '">'
-            + '<span class="htot-tick" aria-hidden="true">' + (on ? '✓' : '') + '</span>'
+            + ' aria-pressed="' + (complete ? 'true' : 'false') + '"'
+            + ' aria-label="' + _esc((complete ? '✓ ' : '') + aria) + '">'
+            + '<span class="htot-tick" aria-hidden="true">' + (complete ? '✓' : '') + '</span>'
             + '<span class="htot-name">' + _esc(it.name) + '</span>'
+            + progressTxt
           + '</button>'
           + (it.isMeal
             ? '<button type="button" class="htot-cook" data-htot-cook="' + _esc(it.name) + '"'
@@ -228,7 +291,27 @@
               + ' title="' + _esc(_t('widget.hydration.onTrailCook', 'Step by step')) + '">'
               + '<span aria-hidden="true">👣</span></button>'
             : '')
+          + (isWater && totalL > 0 && !complete
+            ? '<button type="button" class="htot-part" data-htot-part="' + _esc(it.name) + '"'
+              + ' aria-expanded="' + (partOpen ? 'true' : 'false') + '"'
+              + ' aria-label="' + _esc(_t('widget.hydration.onTrailPartAria', 'Log part of {name}')
+                .replace('{name}', it.name)) + '"'
+              + ' title="' + _esc(_t('widget.hydration.onTrailPartAria', 'Log part of {name}')
+                .replace('{name}', it.name)) + '">'
+              + '<span aria-hidden="true">+</span></button>'
+            : '')
         + '</div>';
+        if (partOpen) {
+          var amounts = onTrailPartAmounts(totalL);
+          if (amounts.length) {
+            h += '<div class="htot-partrow" data-htot-partrow="' + _esc(it.name) + '">';
+            for (var p = 0; p < amounts.length; p++) {
+              h += '<button type="button" class="htot-part-chip" data-htot-part-log="' + _esc(it.name) + '"'
+                + ' data-htot-ml="' + amounts[p] + '">' + amounts[p] + ' ml</button>';
+            }
+            h += '</div>';
+          }
+        }
       }
       h += '</div>';
     }
@@ -253,13 +336,19 @@
       + '.htot-row{display:flex;align-items:stretch;gap:6px}'
       + '.htot-log{flex:1;display:flex;align-items:center;gap:8px;min-height:44px;min-width:0;padding:8px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);color:var(--text-secondary,#94a3b8);font:700 11px/1.3 Inter,system-ui,sans-serif;text-align:left;cursor:pointer;transition:background .15s ease,border-color .15s ease}'
       + '.htot-log:hover{background:rgba(255,255,255,.06)}'
-      + '.htot-log:focus-visible,.htot-cook:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+      + '.htot-log:focus-visible,.htot-cook:focus-visible,.htot-part:focus-visible,.htot-part-chip:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
       + '.htot-log[aria-pressed="true"]{background:rgba(16,185,129,.12);border-color:rgba(16,185,129,.42);color:#6ee7b7}'
       + '.htot-tick{flex:0 0 16px;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;border:1px solid rgba(255,255,255,.22);font-size:10px;line-height:1}'
       + '.htot-log[aria-pressed="true"] .htot-tick{background:rgba(16,185,129,.35);border-color:rgba(16,185,129,.7)}'
       + '.htot-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+      + '.htot-prog{flex:0 0 auto;color:#7dd3fc;font:800 10px/1.2 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}'
       + '.htot-cook{flex:0 0 auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:9px;border:1px solid rgba(251,146,60,.32);background:rgba(251,146,60,.09);color:#fdba74;font-size:15px;line-height:1;cursor:pointer}'
       + '.htot-cook:hover{background:rgba(251,146,60,.18);border-color:rgba(251,146,60,.55)}'
+      + '.htot-part{flex:0 0 auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:9px;border:1px solid rgba(56,189,248,.32);background:rgba(56,189,248,.08);color:#7dd3fc;font:800 16px/1 Inter,system-ui,sans-serif;cursor:pointer}'
+      + '.htot-part:hover,.htot-part[aria-expanded="true"]{background:rgba(56,189,248,.2);border-color:rgba(56,189,248,.6);color:#bae6fd}'
+      + '.htot-partrow{display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 2px 24px}'
+      + '.htot-part-chip{flex:1 1 auto;min-height:40px;padding:6px 10px;border-radius:8px;border:1px solid rgba(56,189,248,.28);background:rgba(56,189,248,.07);color:#bae6fd;font:800 10.5px/1.2 Inter,system-ui,sans-serif;cursor:pointer}'
+      + '.htot-part-chip:hover{background:rgba(56,189,248,.18);border-color:rgba(56,189,248,.5)}'
       + '.htot-empty{padding:14px;border:1px dashed rgba(255,255,255,.14);border-radius:10px;color:var(--text-secondary,#94a3b8);font:600 11px/1.45 Inter,system-ui,sans-serif}'
       + '@media (prefers-reduced-motion:reduce){.htot-fill{transition:none}}';
   }
@@ -276,7 +365,7 @@
     } catch (_) { /* a host without head styling still renders the list */ }
   }
 
-  // ── The two data seams ────────────────────────────────────────────────────
+  // ── The data seams ────────────────────────────────────────────────────────
   // Rows: the planner's own list (the consumption card groups them the same
   // way). A page without the panel has no plan to log, so the dialog says so
   // rather than inventing a list.
@@ -286,6 +375,12 @@
       if (panel && typeof panel.itemsFor === 'function') return panel.itemsFor(todayISO()) || [];
     } catch (_) {}
     return [];
+  }
+
+  function _journal() {
+    try {
+      return (typeof window !== 'undefined' && window.JournalService) || null;
+    } catch (_) { return null; }
   }
 
   function _publishedStore() {
@@ -318,13 +413,8 @@
     } catch (_) { /* the dialog repaints from its own read anyway */ }
   }
 
-  /**
-   * Toggle one row for today. Water rows also move their litres in the ONE
-   * intake log, so the timeline and the planner's coverage agree with the tick.
-   * Returns the resulting flag.
-   */
-  function toggleOnTrailItem(name, day) {
-    if (!name) return false;
+  /** Flip ONE row's completed flag (the planner's coverage truth). */
+  function _toggleFlag(name, day) {
     var key = day || todayISO();
     var wasOn = _dayState(key)[name] === true;
     var store = _publishedStore();
@@ -342,27 +432,123 @@
         _announceConsumption();
       } catch (_) { return wasOn; }
     }
-    var nowOn = _dayState(key)[name] === true;
-    if (nowOn !== wasOn && onTrailCategory({ name: name }) === 'water') {
-      _mirrorWater(name, nowOn);
+    return _dayState(key)[name] === true;
+  }
+
+  /** The row's litres logged today, from the intake log. */
+  function _rowProgress(name) {
+    var J = _journal();
+    if (!J || typeof J.readIntake !== 'function') return 0;
+    try { return sumRowLitres(J.readIntake() || [], name); } catch (_) { return 0; }
+  }
+
+  /** Every water row's litres logged today, for the dialog's paint. */
+  function _progress(items) {
+    var out = {};
+    var list = Array.isArray(items) ? items : [];
+    if (!_journal()) return out;
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      if (!it || !it.name || onTrailCategory(it) !== 'water' || !(onTrailLitres(it.name) > 0)) continue;
+      out[it.name] = _rowProgress(it.name);
     }
-    return nowOn;
+    return out;
   }
 
   /** Water in, water out — scoped to this row's amount, never the day's drinks. */
   function _mirrorWater(name, on) {
     var litres = onTrailLitres(name);
     if (!(litres > 0)) return;
+    var J = _journal();
+    if (!J) return;
     try {
-      var J = (typeof window !== 'undefined') ? window.JournalService : null;
-      if (!J) return;
       var ml = Math.round(litres * 1000);
       if (on && typeof J.appendIntake === 'function') {
-        J.appendIntake({ kind: 'water', amountMl: ml, source: INTAKE_SOURCE });
+        J.appendIntake({ kind: 'water', amountMl: ml, source: INTAKE_SOURCE, label: name });
       } else if (!on && typeof J.removeIntake === 'function') {
-        J.removeIntake({ kind: 'water', amountMl: ml, source: INTAKE_SOURCE, limit: 1 });
+        J.removeIntake({ kind: 'water', amountMl: ml, source: INTAKE_SOURCE, label: name, limit: 1 });
       }
     } catch (_) { /* the tick still stands */ }
+  }
+
+  /**
+   * Toggle one row for today. A water row that states its volume goes through
+   * the amount path instead (see `toggleOnTrailWaterRow`); everything else is
+   * the planner's boolean, which is what its coverage counts.
+   */
+  function toggleOnTrailItem(name, day) {
+    if (!name) return false;
+    var key = day || todayISO();
+    if (onTrailCategory({ name: name }) === 'water' && onTrailLitres(name) > 0) {
+      return toggleOnTrailWaterRow(name, key);
+    }
+    var wasOn = _dayState(key)[name] === true;
+    var nowOn = _toggleFlag(name, key);
+    if (nowOn !== wasOn && onTrailCategory({ name: name }) === 'water') {
+      _mirrorWater(name, nowOn);
+    }
+    return nowOn;
+  }
+
+  /**
+   * A water row's press: finish what is left, or take the whole row back.
+   *
+   * It never logs a second full bottle over a partial one — the row is
+   * `0.2 / 0.4 L`, so the press adds the remaining 0.2 L and completes the row.
+   * Unticking removes THIS row's entries from the intake log and clears the
+   * flag, leaving every other drink of the day alone.
+   */
+  function toggleOnTrailWaterRow(name, day) {
+    var key = day || todayISO();
+    var total = onTrailLitres(name);
+    if (!(total > 0)) return toggleOnTrailItem(name, key);
+    var J = _journal();
+    var pressed = _dayState(key)[name] === true || _rowProgress(name) >= total - 1e-9;
+    if (pressed) {
+      try {
+        if (J && typeof J.removeIntake === 'function') {
+          J.removeIntake({ kind: 'water', source: INTAKE_SOURCE, label: name });
+        }
+      } catch (_) { /* the flag still clears */ }
+      if (_dayState(key)[name] === true) _toggleFlag(name, key);
+      _announceConsumption();
+      return false;
+    }
+    var restMl = Math.round((total - _rowProgress(name)) * 1000);
+    if (restMl > 0) {
+      try {
+        if (J && typeof J.appendIntake === 'function') {
+          J.appendIntake({ kind: 'water', amountMl: restMl, source: INTAKE_SOURCE, label: name });
+        }
+      } catch (_) { /* the flag below still states the completion */ }
+    }
+    if (_dayState(key)[name] !== true) _toggleFlag(name, key);
+    return true;
+  }
+
+  /**
+   * Log a PART of a water row. The amount goes to the intake log attributed to
+   * the row; the row's flag is set only when the parts add up to what it holds.
+   * Returns the millilitres logged (0 when the row is already full or the log
+   * is unavailable).
+   */
+  function logOnTrailPart(name, ml, day) {
+    var key = day || todayISO();
+    var total = onTrailLitres(name);
+    if (!(total > 0)) return 0;
+    var amount = Math.round(Number(ml));
+    if (!(amount > 0)) return 0;
+    var room = Math.round((total - _rowProgress(name)) * 1000);
+    if (!(room > 0)) return 0;
+    var J = _journal();
+    if (!J || typeof J.appendIntake !== 'function') return 0;
+    var logged = Math.min(amount, room);
+    try {
+      J.appendIntake({ kind: 'water', amountMl: logged, source: INTAKE_SOURCE, label: name });
+    } catch (_) { return 0; }
+    var after = _rowProgress(name);
+    if (after >= total - 1e-9 && _dayState(key)[name] !== true) _toggleFlag(name, key);
+    return logged;
   }
 
   /**
@@ -402,16 +588,33 @@
         ? window.globalShowConfirmDialogV2 : null;
       if (!show) return null;
       _ensureCss();
-      var state = _dayState(todayISO());
+      var openPart = '';
+      var items = _items();
+      var day = todayISO();
       var api = show({
         title: _t('widget.hydration.onTrailTitle', 'On trail'),
-        messageHtml: onTrailBodyHtml(_items(), state),
+        messageHtml: onTrailBodyHtml(items, _dayState(day), { progress: _progress(items), openPart: openPart }),
         closeOnly: true,
         confirmLabel: _t('widget.hydration.onTrailDone', 'Done'),
         confirmTone: 'positive',
         type: 'primary',
         onOpen: function (overlay) {
           if (!overlay || typeof overlay.addEventListener !== 'function') return;
+          var repaint = function () {
+            var body = null;
+            try { body = overlay.querySelector('[data-htot-body]'); } catch (_) { body = null; }
+            if (!body || !body.parentNode || typeof document === 'undefined') return;
+            var list = _items();
+            var holder = body.parentNode;
+            var tmp = document.createElement('div');
+            tmp.innerHTML = onTrailBodyHtml(list, _dayState(day), {
+              progress: _progress(list),
+              openPart: openPart
+            });
+            if (tmp.firstChild && typeof holder.replaceChild === 'function') {
+              holder.replaceChild(tmp.firstChild, body);
+            }
+          };
           overlay.addEventListener('click', function (event) {
             var target = event && event.target;
             if (!target || typeof target.closest !== 'function') return;
@@ -424,30 +627,35 @@
               }
               return;
             }
+            var partBtn = target.closest('[data-htot-part]');
+            if (partBtn) {
+              var partName = partBtn.getAttribute('data-htot-part');
+              openPart = (partName && openPart !== partName) ? partName : '';
+              if (event.preventDefault) event.preventDefault();
+              if (event.stopPropagation) event.stopPropagation();
+              repaint();
+              return;
+            }
+            var partChip = target.closest('[data-htot-part-log]');
+            if (partChip) {
+              var chipName = partChip.getAttribute('data-htot-part-log');
+              var chipMl = Number(partChip.getAttribute('data-htot-ml'));
+              if (chipName && chipMl > 0) logOnTrailPart(chipName, chipMl, day);
+              openPart = '';
+              if (event.preventDefault) event.preventDefault();
+              if (event.stopPropagation) event.stopPropagation();
+              repaint();
+              return;
+            }
             var logBtn = target.closest('[data-htot-log]');
             if (!logBtn) return;
             var name = logBtn.getAttribute('data-htot-log');
             if (!name) return;
             if (event.preventDefault) event.preventDefault();
             if (event.stopPropagation) event.stopPropagation();
-            toggleOnTrailItem(name, todayISO());
-            var body = null;
-            try { body = overlay.querySelector('[data-htot-body]'); } catch (_) { body = null; }
-            if (body && typeof body.outerHTML === 'string' && body.parentNode) {
-              // Repaint the LIST in place, so the count and the bars move with
-              // the tick without the dialog closing under the reader's thumb.
-              var holder = body.parentNode;
-              var keep = body;
-              var next = null;
-              try {
-                var tmp = document.createElement('div');
-                tmp.innerHTML = onTrailBodyHtml(_items(), _dayState(todayISO()));
-                next = tmp.firstChild;
-              } catch (_) { next = null; }
-              if (next && holder && typeof holder.replaceChild === 'function') {
-                holder.replaceChild(next, keep);
-              }
-            }
+            openPart = '';
+            toggleOnTrailItem(name, day);
+            repaint();
           });
         }
       });
@@ -455,4 +663,8 @@
     } catch (_) { return null; }
   }
 
-export { openOnTrailDialog, onTrailBodyHtml, onTrailGroups, onTrailTotals, onTrailLitres, onTrailCategory, onTrailCss, todayISO, toggleOnTrailItem };
+export {
+  openOnTrailDialog, onTrailBodyHtml, onTrailGroups, onTrailTotals, onTrailLitres,
+  onTrailCategory, onTrailCss, todayISO, toggleOnTrailItem, toggleOnTrailWaterRow,
+  logOnTrailPart, onTrailPartAmounts, sumRowLitres
+};

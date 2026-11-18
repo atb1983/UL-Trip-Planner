@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 
 import {
   onTrailBodyHtml, onTrailGroups, onTrailTotals, onTrailLitres,
-  onTrailCategory, onTrailCss, todayISO,
+  onTrailCategory, onTrailCss, todayISO, onTrailPartAmounts, sumRowLitres,
 } from './HydrationOnTrailDialog.mjs';
 
 const ITEMS = [
@@ -78,6 +78,53 @@ test('the dialog states the log against the plan in words', () => {
   assert.ok(/aria-label="0\.4 of 1\.2 L of the water you carry \(33%\)"/.test(html),
     'and the same fact is in words for a screen reader');
   assert.ok(/data-htot-count="1"[^>]*>1 of 4 logged/.test(html), 'the count is stated');
+});
+
+test('a water row states what it has against what it holds, and offers its parts', () => {
+  const row = { name: 'Water Carry 0.4L', category: 'water' };
+  const html = onTrailBodyHtml([row], {}, { progress: { 'Water Carry 0.4L': 0.2 }, openPart: 'Water Carry 0.4L' });
+  assert.ok(/class="htot-prog"[^>]*>0\.2 \/ 0\.4 L</.test(html),
+    'the row states the part inside the whole');
+  assert.ok(/data-htot-log="Water Carry 0\.4L"[^>]*aria-pressed="false"/.test(html),
+    'a part does not tick the row — it is not finished');
+  assert.ok(/data-htot-part="Water Carry 0\.4L"[^>]*aria-expanded="true"/.test(html),
+    'the part control is open and says so');
+  assert.ok(/data-htot-ml="100"/.test(html) && /data-htot-ml="200"/.test(html),
+    'and it offers the quarter and the half of the row');
+});
+
+test('the parts are fractions of the row, never the whole row', () => {
+  assert.deepEqual(onTrailPartAmounts(0.4), [100, 200]);
+  assert.deepEqual(onTrailPartAmounts(1), [250, 500]);
+  assert.deepEqual(onTrailPartAmounts(0.1), [50], 'a small bottle still offers one usable part');
+  assert.deepEqual(onTrailPartAmounts(0), [], 'a row without a stated volume offers none');
+});
+
+test('a finished row is pressed and stops offering parts', () => {
+  const html = onTrailBodyHtml([{ name: 'Water Carry 0.4L', category: 'water' }], {},
+    { progress: { 'Water Carry 0.4L': 0.4 } });
+  assert.ok(/data-htot-log="Water Carry 0\.4L"[^>]*aria-pressed="true"/.test(html),
+    'the amounts add up to the row, so the row reads as done');
+  assert.ok(html.indexOf('data-htot-part=') === -1, 'and there is nothing left to part-log');
+});
+
+test('progress counts only the entries this row owns', () => {
+  const entries = [
+    { kind: 'water', amountMl: 200, source: 'onTrail', label: 'Water Carry 0.4L' },
+    { kind: 'water', amountMl: 500, source: 'onTrail', label: 'Water Carry 0.8L' },
+    { kind: 'water', amountMl: 250, source: 'nearbyTrails' },
+    { kind: 'food', grams: 90, source: 'onTrail', label: 'Water Carry 0.4L' },
+  ];
+  assert.equal(sumRowLitres(entries, 'Water Carry 0.4L'), 0.2);
+  assert.equal(sumRowLitres(entries, 'Water Carry 0.8L'), 0.5);
+  assert.equal(sumRowLitres(entries, 'Water Carry 1.5L'), 0, 'a row nobody drank from is zero');
+});
+
+test('the water bar counts a part as the part drunk', () => {
+  const totals = onTrailTotals([{ name: 'Water Carry 0.4L', category: 'water' }], {},
+    { 'Water Carry 0.4L': 0.2 });
+  assert.equal(totals.waterLoggedL, 0.2);
+  assert.equal(totals.logged, 0, 'the row is not counted as finished');
 });
 
 test('an empty plan says so instead of showing an empty list', () => {
