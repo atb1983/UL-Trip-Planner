@@ -850,8 +850,13 @@ function _renderOnTrailCard(params, phase) {
   // sun is CLOSE to setting the row also states what the light is going to cost
   // (the temperatures now / overnight) and what to do about it, so "50 min of
   // light left" arrives with the decision attached instead of only the number.
+  //
+  // Before sunrise, "light left" would count pre-dawn darkness and isn't useful
+  // (sunrise is the relevant event), so suppress the sunset/daylight row until
+  // the sun is up.
   var daylightHtml = '';
-  if (daylight && !daylight.polar && daylight.sunsetMins != null) {
+  var sunIsUp = !(daylight && !daylight.polar && daylight.sunriseMins != null && daylight.nowMins < daylight.sunriseMins);
+  if (daylight && !daylight.polar && daylight.sunsetMins != null && sunIsUp) {
     var tone = 'ok', leftTxt = _trailDuration(daylight.leftMins);
     if (daylight.leftMins != null && daylight.leftMins < 45) tone = 'crit';
     else if (daylight.leftMins != null && daylight.leftMins < 120) tone = 'warn';
