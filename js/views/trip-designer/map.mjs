@@ -1612,11 +1612,15 @@ globalThis.tdCreateNewRoute = function tdCreateNewRoute(canvasEl) {
   if (typeof window === 'undefined') return;
   if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
     try {
+      // Creating a route is a MAP-FIRST task (user request 2026-11-18: "open
+      // the route map creation in a full modal, not just in the right panel").
+      // The same 'map' panel in creation mode opens FULLSCREEN, exactly as the
+      // read-only drill-in does, so the canvas has the room to place waypoints.
       window.globalRightInspector.mountPanel('map', {
         newRoute: true,
         waypoints: [],
         transportMode: 'walk'
-      }, { push: true });
+      }, { push: true, fullscreen: true });
     } catch (_) {}
   }
 };
