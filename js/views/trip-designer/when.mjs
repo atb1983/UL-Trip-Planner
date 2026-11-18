@@ -131,11 +131,19 @@ function tdPaceDurLabel(min) {
  * `window.atRouteFeasibility` — the one derivation whose number the Trip Score's
  * Route row charges — so the note and the score can never disagree. Nothing
  * selected, nothing to grade, or no feasibility seam loaded ⇒ hidden. Amber
- * (`med`) when the window is tight, severe when the walking does not fit.
+ * (`med`) when the window is tight, severe when the walking does not fit, and a
+ * muted line when it DOES fit — a check the user can only see when it fails is
+ * indistinguishable from one that never ran (user report: "I don't see it").
  */
 globalThis.tdRefreshWhenPaceNote = function tdRefreshWhenPaceNote(canvasEl) {
   if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
   var host = canvasEl.querySelector('#td-when-pace-note');
+  // The detail-label pass is ALSO called with the inspector root, which hosts
+  // no note — resolve the element by id the way the distance pill does, or a
+  // distance edit would never refresh what is on the canvas.
+  if (!host && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+    host = document.getElementById('td-when-pace-note');
+  }
   if (!host) return;
   var hide = function () {
     host.hidden = true;
@@ -143,6 +151,7 @@ globalThis.tdRefreshWhenPaceNote = function tdRefreshWhenPaceNote(canvasEl) {
     if (host.classList) {
       host.classList.remove('is-tight');
       host.classList.remove('is-severe');
+      host.classList.remove('is-ok');
     }
     if (typeof host.removeAttribute === 'function') host.removeAttribute('data-tier');
   };
@@ -161,22 +170,33 @@ globalThis.tdRefreshWhenPaceNote = function tdRefreshWhenPaceNote(canvasEl) {
       });
     }
   } catch (_) { check = null; }
-  if (!check || !check.canScore || !(check.penalty > 0)) return hide();
-  var severe = check.verdict === 'infeasible';
-  var txt = severe
+  if (!check || !check.canScore) return hide();
+  var tier = check.verdict === 'infeasible' ? 'severe'
+    : (check.verdict === 'tight' ? 'tight' : 'ok');
+  var n = Number(check.kmPerDay).toFixed(1);
+  var h = tdPaceDurLabel(check.neededMin);
+  var txt = tier === 'severe'
     ? tdI18nFmt('designer.when.paceSevere',
       'This departure and return look unrealistic — {n} km/day needs {h} of walking; {o} more than the window leaves.',
-      { n: Number(check.kmPerDay).toFixed(1), h: tdPaceDurLabel(check.neededMin), o: tdPaceDurLabel(check.overrunMin) })
-    : tdI18nFmt('designer.when.paceTight',
-      'This departure and return are tight — {n} km/day needs {h} of walking; the window leaves {a}.',
-      { n: Number(check.kmPerDay).toFixed(1), h: tdPaceDurLabel(check.neededMin), a: tdPaceDurLabel(check.availableMin) });
+      { n: n, h: h, o: tdPaceDurLabel(check.overrunMin) })
+    : tier === 'tight'
+      ? tdI18nFmt('designer.when.paceTight',
+        'This departure and return are tight — {n} km/day needs {h} of walking; the window leaves {a}.',
+        { n: n, h: h, a: tdPaceDurLabel(check.availableMin) })
+      : tdI18nFmt('designer.when.paceOk',
+        'This window fits — {n} km/day needs {h} of walking; the window leaves {a}.',
+        { n: n, h: h, a: tdPaceDurLabel(check.availableMin) });
   host.textContent = txt;
   host.hidden = false;
   if (host.classList) {
-    host.classList.add(severe ? 'is-severe' : 'is-tight');
-    host.classList.remove(severe ? 'is-tight' : 'is-severe');
+    host.classList.remove('is-tight');
+    host.classList.remove('is-severe');
+    host.classList.remove('is-ok');
+    host.classList.add('is-' + tier);
   }
-  if (typeof host.setAttribute === 'function') host.setAttribute('data-tier', severe ? 'high' : 'med');
+  if (typeof host.setAttribute === 'function') {
+    host.setAttribute('data-tier', tier === 'severe' ? 'high' : (tier === 'tight' ? 'med' : 'ok'));
+  }
 };
 
 globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) {

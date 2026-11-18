@@ -9062,6 +9062,13 @@
       line-height: 1.45;
     }
     .td-when-pace-note[hidden] { display: none; }
+    /* The check RAN and the window fits: still a line, quiet — otherwise the
+       feature is invisible until it fails, which reads as not implemented. */
+    .td-when-pace-note.is-ok {
+      border-color: rgba(127, 127, 127, 0.28);
+      background: transparent;
+      color: var(--text-secondary);
+    }
     .td-when-pace-note.is-severe {
       border-color: var(--critical);
       background: rgba(192, 57, 43, 0.10);

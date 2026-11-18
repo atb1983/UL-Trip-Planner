@@ -8768,6 +8768,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // Pace sanity note under the WHEN chips: the chosen departure/return against
     // the route's own walking time. Plain text; the numbers are the feasibility
     // verdict's (ActiveTripView.atRouteFeasibility).
+    'designer.when.paceOk': 'This window fits — {n} km/day needs {h} of walking; the window leaves {a}.',
     'designer.when.paceTight': 'This departure and return are tight — {n} km/day needs {h} of walking; the window leaves {a}.',
     'designer.when.paceSevere': 'This departure and return look unrealistic — {n} km/day needs {h} of walking; {o} more than the window leaves.',
     'designer.where.addStop': 'Add stop',
@@ -19467,6 +19468,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.triggers.tagWind': 'Viento',
     'designer.when.rec.duration': 'Mejor regreso:',
     'designer.when.rec.start': 'Mejor inicio:',
+    'designer.when.paceOk': 'Esta ventana encaja — {n} km/día requieren {h} de marcha; la ventana deja {a}.',
     'designer.when.paceTight': 'Esta salida y regreso van justos — {n} km/día requieren {h} de marcha; la ventana deja {a}.',
     'designer.when.paceSevere': 'Esta salida y regreso parecen poco realistas — {n} km/día requieren {h} de marcha; {o} más de lo que deja la ventana.',
     'designer.where.addStop': 'Añadir parada',
