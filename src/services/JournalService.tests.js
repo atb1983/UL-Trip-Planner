@@ -602,6 +602,19 @@ test('JournalService — intake log: append, read, and the merge that keeps it',
       assert.strictEqual(readIntake().length, 3);
     });
 
+    await t.test('removal can be scoped to one row label', function () {
+      var before = readIntake().length;
+      appendIntake({ kind: 'water', amountMl: 200, source: 'onTrail', label: 'Water Carry 0.4L' });
+      appendIntake({ kind: 'water', amountMl: 200, source: 'onTrail', label: 'Water Carry 0.8L' });
+      var removed = mod.removeIntake({ kind: 'water', source: 'onTrail', label: 'Water Carry 0.4L' });
+      assert.strictEqual(removed, 1, 'only the row it names goes, even at the same amount');
+      var left = readIntake();
+      assert.strictEqual(left.length, before + 1);
+      assert.ok(left.some(function (e) { return e.label === 'Water Carry 0.8L'; }),
+        'the other row keeps its drink');
+      mod.removeIntake({ source: 'onTrail' });
+    });
+
     await t.test('removal can be scoped to one amount, leaving other drinks', function () {
       var before = readIntake().length;
       appendIntake({ kind: 'water', amountMl: 250, source: 'nearbyTrails' });

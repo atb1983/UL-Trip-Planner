@@ -1239,7 +1239,8 @@ function appendIntake(entry) {
 /**
  * Remove intake entries from a day's log and save it.
  * When dayKey is omitted, resolves to the current trip day (same as append).
- * Criteria (all optional): kind ('water'|'food'), source (string), id.
+ * Criteria (all optional): kind ('water'|'food'), source (string), label
+ * (exact), amountMl, id, and `limit` (how many matches to remove).
  * Matching entries are removed; removed water amounts are subtracted from
  * waterConsumed. Returns the number of entries removed.
  */
@@ -1253,6 +1254,10 @@ function removeIntake(criteria) {
   var wantKind = (raw.kind === 'water' || raw.kind === 'food') ? raw.kind : '';
   var wantSource = String(raw.source == null ? '' : raw.source).trim();
   var wantId = String(raw.id == null ? '' : raw.id).trim();
+  // A LABEL, so a row can take its own drinks back. The On-trail dialog logs a
+  // water carry's parts under the row's name; unticking the row removes those
+  // entries and nothing else, even when two rows hold the same amount.
+  var wantLabel = String(raw.label == null ? '' : raw.label).trim();
   // AN AMOUNT, so a caller can take back ONE statement of it (the Nearby Trails
   // plan row logs its litres when it is ticked and takes them back when it is
   // unticked) without deleting the day's other drinks. `limit` bounds the sweep;
@@ -1269,6 +1274,7 @@ function removeIntake(criteria) {
     if (wantKind && String(it.kind || '') !== wantKind) match = false;
     if (wantSource && String(it.source || '') !== wantSource) match = false;
     if (wantId && String(it.id || '') !== wantId) match = false;
+    if (wantLabel && String(it.label || '') !== wantLabel) match = false;
     if (isFinite(wantMl) && wantMl > 0 && Number(it.amountMl) !== wantMl) match = false;
     if (match && limit > 0 && removed >= limit) { kept.push(it); continue; }
     if (match) {
