@@ -589,6 +589,33 @@ function _draftDurationHours(draft) {
   return null;
 }
 
+// Overnight plan: fractional duration (< 1 day) that crosses midnight and
+// ends early morning spans two calendar days (e.g. 20:12 → 08:23 next day),
+// so the journal needs D0 and D1 even when durationDays rounds to 1.
+function _isOvernightJournalDraft(draft) {
+  if (!draft || typeof draft !== 'object') return false;
+  if (draft.durationSource === 'overnight' || draft.tripType === 'overnight' ||
+      draft.duration === 'overnight' || draft.isOvernight || draft.stayOvernight) return true;
+  var days = draft.durationDays;
+  if (typeof days !== 'number' || !isFinite(days) || days <= 0 || days >= 1) return false;
+  if (!draft.startDate) return false;
+  var start = new Date(draft.startDate);
+  if (isNaN(start.getTime())) return false;
+  var end = new Date(start.getTime() + Math.round(days * 1440) * 60000);
+  var sameDay = end.getFullYear() === start.getFullYear() &&
+    end.getMonth() === start.getMonth() && end.getDate() === start.getDate();
+  return !sameDay && end.getHours() >= 4 && end.getHours() < 12;
+}
+
+function _plannedJournalDayCount(draft) {
+  var count = 1;
+  if (draft && typeof draft.durationDays === 'number' && isFinite(draft.durationDays)) {
+    count = Math.max(1, Math.min(14, Math.round(draft.durationDays)));
+  }
+  if (_isOvernightJournalDraft(draft)) count = Math.max(count, 2);
+  return count;
+}
+
 /**
  * Seeds a journal from the current trip draft (user request): build the trip's
  * identity and plan into every field the user has NOT written — a pristine
@@ -660,10 +687,7 @@ function hydrateJournalFromTrip(state) {
 
     // Duration → one day entry per planned day (capped at 14 for sanity).
     var days = state.days || {};
-    var count = 1;
-    if (typeof draft.durationDays === 'number' && isFinite(draft.durationDays)) {
-      count = Math.max(1, Math.min(14, Math.round(draft.durationDays)));
-    }
+    var count = _plannedJournalDayCount(draft);
     var startMs = Date.parse(draft.startDate || '');
     var hasStart = !isNaN(startMs);
     // Fetch the forecast exactly ONCE and index into it per day — calling
