@@ -1173,3 +1173,19 @@ globalThis.tdLegByPoint = function tdLegByPoint(pointCount, legs, legEnds) {
   }
   return out;
 };
+
+// Distance FROM THE START at each point, for the stop rows (user request
+// 2026-11-18: "in that row we need to add the distance from starting point").
+// Cumulative, unlike tdLegByPoint's per-leg figure, and built from the same
+// measured legs the total sums.
+globalThis.tdDistanceByPoint = function tdDistanceByPoint(pointCount, legs, legEnds) {
+  var out = [];
+  var n = Math.max(0, Number(pointCount) || 0);
+  var run = 0;
+  var byPoint = (typeof tdLegByPoint === 'function') ? tdLegByPoint(n, legs, legEnds) : null;
+  for (var i = 0; i < n; i++) {
+    if (byPoint && i > 0) run += Number(byPoint[i]) || 0;
+    out.push(run);
+  }
+  return out;
+};
