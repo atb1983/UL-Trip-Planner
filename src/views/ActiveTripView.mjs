@@ -9845,7 +9845,11 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     if (foldStartHistory && structureOn && checksHtml) {
       earlierPlaced = true;
       earlierRows += checksHtml;
-      earlierCount += 1;
+      // The checklist is SEVERAL rows in the body, so the disclosure counts the
+      // rows it actually hides — not the block. Counting it as one entry made
+      // the badge read "Earlier · 3 entries" over a body of three checks plus
+      // the created/started milestones (user report 2026-11-18).
+      earlierCount += ((checksHtml.match(/class="at-tl-row/g) || []).length || 1);
       checksFolded = true;
       html += '__AT_TL_EARLIER__';
     }

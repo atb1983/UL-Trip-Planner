@@ -15872,13 +15872,21 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   w.atRenderBriefingTimeline(
     { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? earlierHost : null; } },
     PAST_CAMP, CS);
+  // The badge counts the ROWS the disclosure hides. The folded checklist is
+  // three rows of its own, so counting the block as one entry made the badge
+  // under-report the body it opens (user report 2026-11-18: "Earlier · 3
+  // entries" over three checks plus the created/started milestones).
+  var earlierBody = earlierHost.innerHTML.slice(earlierHost.innerHTML.indexOf('at-tl-earlier-body'));
+  var earlierRowCount = (earlierBody.match(/class="at-tl-row/g) || []).length;
   tester.assert(earlierHost.innerHTML.indexOf('at-tl-earlier') !== -1
-    && earlierHost.innerHTML.indexOf('Earlier · 5 entries') !== -1
+    && earlierRowCount > 0
+    && earlierHost.innerHTML.indexOf('Earlier · ' + earlierRowCount + ' entries') !== -1
     && earlierHost.innerHTML.indexOf('Trip started') !== -1
     && earlierHost.innerHTML.indexOf('Trip created') !== -1
     && earlierHost.innerHTML.indexOf('at-tl-checks') !== -1,
-    'past plan history folds under one Earlier disclosure, including pre-departure checks and trip start (got '
-      + ((earlierHost.innerHTML.match(/at-tl-earlier[^>]*>[^<]*/) || [''])[0]) + ')');
+    'past plan history folds under one Earlier disclosure, and the badge states the rows it hides (got '
+      + ((earlierHost.innerHTML.match(/at-tl-earlier[^>]*>[^<]*/) || [''])[0])
+      + ' over ' + earlierRowCount + ' body rows)');
   tester.assert(/at-tl-row is-past[^>]*data-at-tl-kind="sunrise"|is-past[^>]*data-at-tl-kind="sunset"/.test(earlierHost.innerHTML)
     || earlierHost.innerHTML.indexOf('is-past') !== -1,
     'a past context row is dimmed rather than struck');
