@@ -18,6 +18,10 @@ globalThis.tdRefreshWhenSummary = function tdRefreshWhenSummary(canvasEl) {
   tdRefreshRangePillLabel(canvasEl);
   tdRefreshDetailPillLabels(canvasEl);
   if (!canvasEl) return;
+  // The pace note describes the SAME window this pass just repainted, so it is
+  // refreshed with it — a note left over from the previous departure would be
+  // the contradiction it exists to prevent (user request 2026-11-18).
+  try { tdRefreshWhenPaceNote(canvasEl); } catch (_) { /* best-effort */ }
   var state = tdGetState();
   var heroStart = canvasEl.querySelector('#td-hero-start');
   var heroDay = canvasEl.querySelector('#td-hero-start-day');
@@ -105,6 +109,74 @@ globalThis.tdRefreshWhenSummary = function tdRefreshWhenSummary(canvasEl) {
       inspStart.textContent = tdResolveBadgeText('designer.insp.summary.pending', 'Pending');
     }
   }
+};
+
+// "13 h 20 m" — a duration label for the pace note. Formatting only: the pace
+// MODEL lives in one place (ActiveTripView's atRouteFeasibility), and this must
+// never grow a second opinion about what fits.
+function tdPaceDurLabel(min) {
+  var m = Math.max(0, Math.round(Number(min) || 0));
+  var h = Math.floor(m / 60);
+  var r = m % 60;
+  return h + ' h ' + (r < 10 ? '0' : '') + r + ' m';
+}
+
+/**
+ * The WHEN section's pace sanity note (user request 2026-11-18: "in the WHEN
+ * section we do have the BEST departure and the BEST return … show a little
+ * note if the user has already selected something and mention that perhaps it
+ * is too unrealistic").
+ *
+ * It is a READER, not a second owner: the verdict comes from
+ * `window.atRouteFeasibility` — the one derivation whose number the Trip Score's
+ * Route row charges — so the note and the score can never disagree. Nothing
+ * selected, nothing to grade, or no feasibility seam loaded ⇒ hidden. Amber
+ * (`med`) when the window is tight, severe when the walking does not fit.
+ */
+globalThis.tdRefreshWhenPaceNote = function tdRefreshWhenPaceNote(canvasEl) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var host = canvasEl.querySelector('#td-when-pace-note');
+  if (!host) return;
+  var hide = function () {
+    host.hidden = true;
+    host.textContent = '';
+    if (host.classList) {
+      host.classList.remove('is-tight');
+      host.classList.remove('is-severe');
+    }
+    if (typeof host.removeAttribute === 'function') host.removeAttribute('data-tier');
+  };
+  var state = (typeof tdGetState === 'function') ? tdGetState() : null;
+  // Only a CHOSEN window can be unrealistic; an empty WHEN has nothing to say.
+  if (!state || !state.startDate) return hide();
+  var check = null;
+  try {
+    if (typeof window !== 'undefined' && typeof window.atRouteFeasibility === 'function') {
+      check = window.atRouteFeasibility({
+        distance: state.distance,
+        activity: state.activity,
+        durationDays: state.durationDays,
+        ascent: state.ascent,
+        intensity: state.intensity
+      });
+    }
+  } catch (_) { check = null; }
+  if (!check || !check.canScore || !(check.penalty > 0)) return hide();
+  var severe = check.verdict === 'infeasible';
+  var txt = severe
+    ? tdI18nFmt('designer.when.paceSevere',
+      'This departure and return look unrealistic — {n} km/day needs {h} of walking; {o} more than the window leaves.',
+      { n: Number(check.kmPerDay).toFixed(1), h: tdPaceDurLabel(check.neededMin), o: tdPaceDurLabel(check.overrunMin) })
+    : tdI18nFmt('designer.when.paceTight',
+      'This departure and return are tight — {n} km/day needs {h} of walking; the window leaves {a}.',
+      { n: Number(check.kmPerDay).toFixed(1), h: tdPaceDurLabel(check.neededMin), a: tdPaceDurLabel(check.availableMin) });
+  host.textContent = txt;
+  host.hidden = false;
+  if (host.classList) {
+    host.classList.add(severe ? 'is-severe' : 'is-tight');
+    host.classList.remove(severe ? 'is-tight' : 'is-severe');
+  }
+  if (typeof host.setAttribute === 'function') host.setAttribute('data-tier', severe ? 'high' : 'med');
 };
 
 globalThis.tdRefreshRangePillLabel = function tdRefreshRangePillLabel(canvasEl) {
