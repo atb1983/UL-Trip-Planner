@@ -140,6 +140,13 @@
     + '.tr-progress-track{height:5px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden}'
     + '.tr-progress-fill{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,rgba(6,182,212,.9),rgba(16,185,129,.9))}'
     + '.tr-progress-next{font-size:9.5px;font-weight:700;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    // Before-start mode: the plan replaces the progress line. Same tile rhythm
+    // as the progress head, one row per fact, label left / value right.
+    + '.tr-plan{display:flex;flex-direction:column;gap:4px;padding:2px 1px 0}'
+    + '.tr-plan-head{font-size:8.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--accent,#06b6d4)}'
+    + '.tr-plan-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:9.5px;line-height:1.35}'
+    + '.tr-plan-lbl{color:var(--text-tertiary,#64748b);font-weight:700;flex:0 0 auto}'
+    + '.tr-plan-val{color:var(--text-primary,#f8fafc);font-weight:750;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
     + '.tr-mini-preview{display:none;gap:8px;align-items:center;min-width:0}'
     + '[data-widget-state="mini"] .tr-widget-root{display:none!important}'
     + '[data-widget-state="mini"] .tr-mini-preview{display:flex!important}'
@@ -821,8 +828,49 @@
       + '</div>';
   }
 
+  // One moment in the user's clock, the same shape the timing line uses.
+  function _fmtMoment(ms) {
+    try {
+      return new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch (_) { return ''; }
+  }
+
+  // BEFORE-START MODE (user request 2026-11-18): pre-departure the card states
+  // how the trip is PLANNED. Every value comes from the Active Trip's own
+  // briefing (atComposePreStartBriefing), which reads the trip log, the check
+  // list, TripSummaryChips and RouteUiHelpers — this function only formats.
+  function _preStartHtml(b) {
+    if (!b) return '';
+    var rows = [];
+    function row(label, val) {
+      if (!val) return;
+      rows.push('<div class="tr-plan-row"><span class="tr-plan-lbl">' + _esc(label)
+        + '</span><span class="tr-plan-val">' + _esc(val) + '</span></div>');
+    }
+    row(_t('widget.tripRoute.planStart', 'Planned departure'), b.plannedStartMs ? _fmtMoment(b.plannedStartMs) : '');
+    row(_t('widget.tripRoute.planReturn', 'Planned return'), b.plannedReturnMs ? _fmtMoment(b.plannedReturnMs) : '');
+    if (b.recommendedStartMs) row(_t('widget.tripRoute.planRecStart', 'Recommended start'), _fmtMoment(b.recommendedStartMs));
+    row(_t('widget.tripRoute.planDuration', 'Duration'), b.durationLabel);
+    row(_t('widget.tripRoute.planPace', 'Pace'), b.paceLabel);
+    row(_t('widget.tripRoute.planNext', 'Next'), b.nextLabel);
+    if (!rows.length) return '';
+    var title = _t('widget.tripRoute.planTitle', 'Before you go');
+    return '<div class="tr-plan" role="group" aria-label="' + _esc(title) + '">'
+      + '<div class="tr-plan-head">' + _esc(title) + '</div>'
+      + rows.join('') + '</div>';
+  }
+
   function _buildBody(slotEl, data, opts, state) {
     opts = opts || {};
+    // Before start there is no progress to report: the plan takes its place.
+    // A host without the briefing (dashboard-only boot) keeps the old card.
+    var briefing = null;
+    try {
+      if (typeof window !== 'undefined' && typeof window.atComposePreStartBriefing === 'function') {
+        briefing = window.atComposePreStartBriefing();
+      }
+    } catch (_) { briefing = null; }
+    var preStart = !!(briefing && briefing.beforeStart);
     var stats = _computeStats(data);
     var name = _routeName(data);
     var wps = data.waypoints || [];
@@ -920,7 +968,7 @@
       + mapPlaceholder
       + '</div>'
       + (opts.startOnly ? '' : _statsStripHtml(stats, modeHtml, data))
-      + (opts.startOnly ? '' : timingHtml)
+      + (opts.startOnly || preStart ? '' : timingHtml)
       + startOnlyHtml
       // READ-ONLY CARD (docs/active-trip-on-trail-timeline-audit.md §6.4).
       // The dashboard card states the route, its honest stats and ONE progress
@@ -930,7 +978,7 @@
       // reader can never complete the same trip in three places and see three
       // answers. The completion line went with them: completion is stated by
       // the card/chronology, from the same projection this line formats.
-      + (opts.startOnly ? '' : _progressRowHtml(data, stats, state))
+      + (opts.startOnly ? '' : (preStart ? _preStartHtml(briefing) : _progressRowHtml(data, stats, state)))
       + '</div>';
     return { body: body, name: name, stats: stats };
   }

@@ -410,6 +410,46 @@ const tester = new SimpleTester();
     t.assert(html.indexOf('widget.tripRoute.openFullMap') === -1, 'no dangling openFullMap i18n key reference');
   });
 
+  // User request 2026-11-18: before the trip starts the card states the PLAN
+  // (departure, recommended start, length, pace, next check) instead of a live
+  // progress bar. The briefing is the Active Trip's (one composer); the widget
+  // only formats it.
+  await tester.group('2a. Before start: the plan replaces the progress line', (t) => {
+    const g = checkinGlobals(null);
+    const { sandbox } = runSandbox({
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+      localStorage: g.localStorage, WaypointCheckins: g.WaypointCheckins
+    });
+    sandbox.atComposePreStartBriefing = function () {
+      return {
+        beforeStart: true,
+        plannedStartMs: Date.now() + 3600000,
+        plannedReturnMs: Date.now() + 10800000,
+        recommendedStartMs: Date.now() + 5400000,
+        durationLabel: '2 days',
+        paceKph: 4.5,
+        paceLabel: '4.5 km/h · Hike',
+        nextLabel: 'Gear pack confirmed',
+        checksDone: 0,
+        checksTotal: 3,
+      };
+    };
+    const slot = createMockElement('div');
+    slot.setAttribute('data-widget-state', 'expanded');
+    sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
+    const html = slot.innerHTML;
+    const body = bodyMarkup(html);
+    t.assert(body.indexOf('class="tr-plan"') !== -1, 'the pre-start card renders the plan block');
+    t.assert(body.indexOf('class="tr-progress"') === -1, 'and no progress line before the trip starts');
+    t.assert(body.indexOf('Planned departure') !== -1, 'planned departure is stated');
+    t.assert(body.indexOf('Planned return') !== -1, 'planned return is stated (the card no longer repeats its timing line)');
+    t.assert(body.indexOf('Recommended start') !== -1, 'the recommended start is stated when it differs');
+    t.assert(body.indexOf('2 days') !== -1 && body.indexOf('4.5 km/h') !== -1,
+      'duration and activity pace are stated');
+    t.assert(body.indexOf('Gear pack confirmed') !== -1, 'the next pre-departure check is named');
+    t.assert(body.indexOf('tr-timing') === -1, 'the old start/return line is not repeated beside the plan');
+  });
+
   // The preview host is the SHARED one — the same markup contract as the
   // location picker's preview and the Saved Routes route preview, so the app
   // has one preview box instead of a per-widget copy (user request).

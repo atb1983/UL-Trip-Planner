@@ -678,6 +678,44 @@ tester.group('Group 3 — non-designer mode clears canvas + closes inspector', f
 
 // ─── Group 4: atHydrateHeaderFromDraft reads draft and populates chrome ──────
 
+// ─── Pre-start briefing: the trip PLAN, read from its owners ────────────────
+// User request 2026-11-18: before departure the Active Trip surfaces inform
+// how the trip is planned (departure, recommended start, length, pace, next
+// check) instead of reporting live progress. ONE composer serves them.
+
+tester.group('Pre-start briefing — the plan comes from the trip log, checks and shared formatters', function () {
+  const win = makeDefaultSandboxWindow();
+  win.__lsStore['td_shell_designer_draft'] = JSON.stringify({
+    origin: 'Yosemite', originName: 'Yosemite', activity: 'hike',
+    startDate: '2030-08-14T06:30', durationDays: 2,
+  });
+  win.TripSummaryChips = { formatDuration: function () { return '2 days'; } };
+  win.RouteUiHelpers = {
+    baseKphForActivity: function () { return 4.5; },
+    activityLabel: function () { return 'Hike'; },
+  };
+  const sb = runOrchestratorInSandbox(win);
+  const b = sb.window.atComposePreStartBriefing();
+  tester.assert(b && b.beforeStart === true, 'no deploy stamp → before-start mode');
+  tester.assert(b.plannedStartMs > 0, 'planned departure is the trip log planned-start row');
+  tester.assert(b.plannedReturnMs > b.plannedStartMs, 'planned return is the trip log planned-return row');
+  tester.assert(b.recommendedStartMs === 0 || Math.abs(b.recommendedStartMs - b.plannedStartMs) >= 300000,
+    'a recommendation equal to the plan is dropped, never restated');
+  tester.assert(b.durationLabel === '2 days', 'duration is TripSummaryChips.formatDuration');
+  tester.assert(b.paceKph === 4.5 && b.paceLabel.indexOf('4.5 km/h') !== -1,
+    'pace is RouteUiHelpers.baseKphForActivity for the trip activity');
+  tester.assert(b.checksTotal > 0 && !!b.nextLabel, 'the next pending check is named from the checklist');
+
+  const started = makeDefaultSandboxWindow();
+  started.mission_deployed_at = String(Date.now());
+  started.__lsStore['td_shell_designer_draft'] = JSON.stringify({
+    origin: 'Yosemite', activity: 'hike', startDate: '2030-08-14T06:30', durationDays: 2,
+  });
+  const sb2 = runOrchestratorInSandbox(started);
+  tester.assert(sb2.window.atComposePreStartBriefing().beforeStart === false,
+    'a deployed trip leaves before-start mode (the stamp is the started reader)');
+});
+
 tester.group('Group 4 — atHydrateHeaderFromDraft reads localStorage draft and populates chrome', function () {
   const h = makeHydrationTrackerSandbox({
     origin: 'Mt. Whitney, CA',

@@ -9851,6 +9851,82 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
 // (`WaypointCheckins.paceSummary` → `PaceEngine`, the schedule stop's own
 // arrival, the route's own geometry); a missing seam drops its row rather than
 // guessing.
+// ── Before-start briefing (user request 2026-11-18) ─────────────────────
+// Before departure the canvas must INFORM, not report progress: planned
+// departure, the recommended start when the engine disagrees, the length, the
+// activity's pace, and the next pre-departure check. Every field is read from
+// its ONE owner — the trip log (atBuildTripTimelineRows), the check list
+// (atBuildTripChecks), TripSummaryChips.formatDuration and
+// RouteUiHelpers.baseKphForActivity — so the Trip Route card can never state a
+// second version of the plan. Times come back as ms and are formatted by the
+// surface; this function formats nothing.
+function atComposePreStartBriefing(draftIn) {
+  var d = draftIn || atReadRawTripDraft() || {};
+  var out = {
+    beforeStart: true,
+    plannedStartMs: 0,
+    plannedReturnMs: 0,
+    recommendedStartMs: 0,
+    durationLabel: '',
+    paceKph: 0,
+    paceLabel: '',
+    nextLabel: '',
+    checksDone: 0,
+    checksTotal: 0
+  };
+  // The ONE started reader (deploy stamp included) — the same rule the layout
+  // uses to promote live cards.
+  try { out.beforeStart = !atTripStartedForLayout(); } catch (_) { out.beforeStart = true; }
+  // Planned departure and the recommended start are both trip-log rows: the
+  // log owns the plan, so the card cannot disagree with the timeline.
+  try {
+    var rows = atBuildTripTimelineRows(d, {}, Date.now()) || [];
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i] || {};
+      if (row.kind === 'plannedStart' && !out.plannedStartMs) out.plannedStartMs = Number(row.at) || 0;
+      else if (row.kind === 'plannedReturn' && !out.plannedReturnMs) out.plannedReturnMs = Number(row.at) || 0;
+      else if (row.kind === 'bestStart' && !out.recommendedStartMs) out.recommendedStartMs = Number(row.at) || 0;
+    }
+  } catch (_) { /* no log rows → the card states what it has */ }
+  // A recommendation that IS the plan is not a recommendation.
+  if (out.recommendedStartMs && out.plannedStartMs
+      && Math.abs(out.recommendedStartMs - out.plannedStartMs) < 5 * 60000) {
+    out.recommendedStartMs = 0;
+  }
+  try {
+    if (typeof window !== 'undefined' && window.TripSummaryChips
+        && typeof window.TripSummaryChips.formatDuration === 'function') {
+      out.durationLabel = window.TripSummaryChips.formatDuration(d.durationDays) || '';
+    }
+  } catch (_) { /* no chip component → no length line */ }
+  // The activity's base speed is the canonical table, never a widget constant.
+  try {
+    var RU = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    if (RU && typeof RU.baseKphForActivity === 'function') {
+      out.paceKph = Number(RU.baseKphForActivity(d.activity, 0)) || 0;
+      if (out.paceKph) {
+        var actLabel = (typeof RU.activityLabel === 'function') ? RU.activityLabel(d.activity) : '';
+        out.paceLabel = out.paceKph + ' km/h' + (actLabel ? ' · ' + actLabel : '');
+      }
+    }
+  } catch (_) { /* no helpers → no pace line */ }
+  // The next thing to do is the first pending row of the SAME checklist the
+  // timeline renders — its label is the check's own copy.
+  try {
+    var checks = atBuildTripChecks({}) || [];
+    var first = null;
+    for (var c = 0; c < checks.length; c++) {
+      var ck = checks[c];
+      if (!ck || ck.applicable === false || ck.na) continue;
+      out.checksTotal++;
+      if (ck.done) out.checksDone++;
+      else if (!first) first = ck;
+    }
+    if (first) out.nextLabel = _atT(first.key, first.fb || '') || '';
+  } catch (_) { /* no checklist → no next line */ }
+  return out;
+}
+
 function atComposePaceAdvice(draftIn) {
   var d = draftIn || {};
   var out = [];
@@ -19499,6 +19575,7 @@ if (typeof window !== 'undefined') {
   window.atBuildTripChecks = atBuildTripChecks;
   window.atComposeTripConditions = atComposeTripConditions;
   window.atComposePaceAdvice = atComposePaceAdvice;
+  window.atComposePreStartBriefing = atComposePreStartBriefing;
 }
 
 function atRefreshTripMapPreview(canvas) {
