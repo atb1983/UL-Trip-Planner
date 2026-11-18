@@ -1707,6 +1707,13 @@ function _atfDayLabel(ms) {
 
 // The forecast day that covers the trip's start (calendar-day match against
 // draft.startDate). Null when the trip starts beyond the forecast horizon.
+//
+// If the trip's start day has already fallen off the front of the forecast
+// window (e.g. a trip that began yesterday and the provider now serves
+// today onward) but the trip is still in progress and overlaps available
+// forecast days, fall back to the first in-window forecast day so an
+// active/ongoing trip keeps showing its current conditions instead of a
+// false "beyond the forecast" warning.
 function _atfForecastStartDay(days, draft) {
   try {
     if (!Array.isArray(days) || !days.length) return null;
@@ -1720,6 +1727,9 @@ function _atfForecastStartDay(days, draft) {
       var t = new Date(d.dt * 1000);
       if (!isNaN(t.getTime()) && new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime() === startDay) return d;
     }
+    // Exact start day not in payload: try first forecast day inside the trip window.
+    var winDays = _atfTripWindowDays(days, draft);
+    if (winDays.length > 0) return winDays[0];
     return null;
   } catch (_) {
     return (Array.isArray(days) && days[0]) || null;
