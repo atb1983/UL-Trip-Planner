@@ -15047,6 +15047,71 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
         }), 'and the homecoming is not restated at the camp-out minute itself (got '
           + JSON.stringify(sameMinuteRows.filter(function (r) { return r.kind === 'eta'; })
             .map(function (r) { return new Date(r.at).toISOString(); })) + ')');
+
+      // THE WEATHER TIMELINE'S HAZARDS, PER DAY (user report 2026-11-18: "the
+      // weather timeline has and shows more weather hazards than here"). That
+      // surface states one card per day; the log stated only the window's
+      // single maximum, so D1's 88% evening rain hid behind D2's 100% night.
+      var prevWxSvc = w.__tdWeatherService;
+      try {
+        var rom = function (iso) { return Math.floor(Date.parse(iso) / 1000); };
+        w.__tdWeatherService = {
+          getWeatherData: function () {
+            return {
+              location: 'Ciudad Real, ES',
+              current: { temp: 16, wind: 30, rain: 88, uvi: 2 },
+              days: [
+                { dt: rom('2026-11-16T00:00:00'), hourly: [
+                  { dt: rom('2026-11-16T22:00:00'), slot: { temp: 16, wind: 30, rain: 88, precipMm: 0 } }
+                ] },
+                { dt: rom('2026-11-17T00:00:00'), hourly: [
+                  { dt: rom('2026-11-17T01:00:00'), slot: { temp: 9, wind: 34, rain: 100, precipMm: 1.3 } }
+                ] }
+              ]
+            };
+          }
+        };
+        var hazRows = w.atBuildTripTimelineRows(overnightDraft, {})
+          .filter(function (r) { return r.kind === 'hazard'; });
+        tester.assert(hazRows.length === 2,
+          'one weather hazard row per trip day, like the timeline card per day (got '
+            + JSON.stringify(hazRows.map(function (r) {
+              return r.vars.text + '@' + new Date(r.at).toISOString();
+            })) + ')');
+        tester.assert(hazRows[0] && /88%/.test(hazRows[0].vars.text)
+          && new Date(hazRows[0].at).getHours() === 22,
+          'the first day keeps its own evening hazard at its own hour (got '
+            + (hazRows[0] && hazRows[0].vars.text) + ')');
+        tester.assert(hazRows[1] && /100%/.test(hazRows[1].vars.text)
+          && /1\.3 mm/.test(hazRows[1].vars.text)
+          && new Date(hazRows[1].at).getHours() === 1,
+          'and the second day states its own night peak with the amount (got '
+            + (hazRows[1] && hazRows[1].vars.text) + ')');
+      } finally {
+        if (typeof prevWxSvc === 'undefined') delete w.__tdWeatherService; else w.__tdWeatherService = prevWxSvc;
+      }
+
+      // ONE STATEMENT PER NIGHT (user report 2026-11-18: "Camp · night 1 ·
+      // Ermita" and "Pitch · best camp · Ermita" printed at the same 18:13).
+      // The plan's camp row is dated at the advisor's own recommended time, so
+      // the Pitch pass does not restate the same night in another category; the
+      // morning's break-camp advice is still its own row.
+      var pitchDup = w.atBuildTripTimelineRows({
+        startDate: '2026-11-16T15:37:00',
+        durationDays: 2,
+        itinerarySchedule: { overnightCamps: [
+          { nightIndex: 0, name: 'Ermita', plannedArriveBy: '2026-11-16T18:13:00', plannedDepartAt: '2026-11-17T09:50:00' }
+        ] },
+        createdAt: '2026-11-15T10:00:00Z'
+      }, {});
+      var campEveningRows = pitchDup.filter(function (r) {
+        return (r.kind === 'camp' || r.kind === 'pitchCamp') && new Date(r.at).getHours() === 18;
+      });
+      tester.assert(campEveningRows.length === 1 && campEveningRows[0].kind === 'camp',
+        'a camped night is stated once, by the plan row that names it (got '
+          + JSON.stringify(campEveningRows.map(function (r) { return r.kind; })) + ')');
+      tester.assert(pitchDup.some(function (r) { return r.kind === 'pitchBreak'; }),
+        'and the morning break-camp advice still has its row');
       } finally {
         if (typeof prevEndWin === 'undefined') delete w.tdTripEndDate; else w.tdTripEndDate = prevEndWin;
       }

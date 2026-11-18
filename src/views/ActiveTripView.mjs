@@ -8047,6 +8047,111 @@ var AT_TIMELINE_CAT = {
   hazard: 'weather', sunrise: 'sun', sunset: 'sun', dusk: 'sun'
 };
 
+// ── PER-DAY WEATHER HAZARDS (user report 2026-11-18) ──────────────────────
+// The log stated ONE advisory per metric for the whole window — the window's
+// maximum — so a rainy second night hid a rainy first evening. The Weather
+// Timeline shows a hazard card for EACH day ("Heavy rain up to 88% around
+// 22:00" on D1, "... up to 100% (1.3 mm) around 01:00" on D2), and the log
+// showed a single row. This derives the same per-day hazards from the same
+// payload, with the thresholds from their one owner
+// (`WeatherHazards.HAZARD_THRESHOLDS`, the set the timeline re-exports as
+// WT_HAZ) and the log's own plain-text copy — the timeline's strings carry
+// <b> markup, which a log row would escape and print literally.
+function atTimelineDayHazards(draft) {
+  var out = [];
+  var d = draft || {};
+  try { if (!atIsPluginEnabled('weather')) return out; } catch (_) { return out; }
+  try {
+    var ws = atWxService();
+    if (!ws || typeof ws.getWeatherData !== 'function') return out;
+    var origin = String(d.origin || d.originName || '');
+    var wData = ws.getWeatherData(origin, false, d.forecastSource || 'live');
+    // Same origin check the advisory derivation uses: the warm service can
+    // answer with another place's cache.
+    if (wData && !_atWeatherCoversOrigin(wData, origin)) wData = null;
+    if (!wData) return out;
+    var days = atTripWindowDays(Array.isArray(wData.days) ? wData.days : [], d);
+    if (!days || !days.length) return out;
+    var WH = (typeof window !== 'undefined') ? window.WeatherHazards : null;
+    var T = (WH && WH.HAZARD_THRESHOLDS) || {
+      rainHeavy: 60, rainSevere: 80, windHigh: 40, windSevere: 45,
+      freeze: 0, freezeSevere: -3, heatHigh: 30, heatSevere: 36
+    };
+    var seen = {};
+    for (var di = 0; di < days.length; di++) {
+      var day = days[di];
+      if (!day || typeof day !== 'object') continue;
+      var dayKey = (WH && typeof WH.dateKeyOfDate === 'function' && typeof day.dt === 'number')
+        ? WH.dateKeyOfDate(new Date(day.dt * 1000))
+        : (String(day.dt) || '');
+      var slots = Array.isArray(day.hourly) ? day.hourly : [];
+      var peak = { rain: null, wind: null, cold: null, hot: null };
+      for (var si = 0; si < slots.length; si++) {
+        var entry = slots[si];
+        var slot = (entry && entry.slot && typeof entry.slot === 'object') ? entry.slot : entry;
+        if (!slot) continue;
+        // The hour's clock can sit on the slot or on the wrapper (`{ dt, slot }`
+        // is the payload's own shape) — read both before asking the shared
+        // resolver, or a payload that states it on the wrapper yields no row.
+        var whenMs = 0;
+        if (typeof slot.dt === 'number') whenMs = slot.dt * 1000;
+        else if (entry && typeof entry.dt === 'number') whenMs = entry.dt * 1000;
+        else if (WH && typeof WH.resolveSlotWhen === 'function') whenMs = Number(WH.resolveSlotWhen(entry, dayKey)) || 0;
+        var rain = Number(slot.rain != null ? slot.rain : slot.r);
+        var wind = Number(slot.wind != null ? slot.wind : slot.g);
+        var temp = Number(slot.temp != null ? slot.temp : slot.t);
+        var mm = Number(slot.precipMm != null ? slot.precipMm : slot.p);
+        if (isFinite(rain) && (!peak.rain || rain > peak.rain.v)) peak.rain = { v: rain, at: whenMs, mm: isFinite(mm) ? mm : 0 };
+        if (isFinite(wind) && (!peak.wind || wind > peak.wind.v)) peak.wind = { v: wind, at: whenMs };
+        if (isFinite(temp) && (!peak.cold || temp < peak.cold.v)) peak.cold = { v: temp, at: whenMs };
+        if (isFinite(temp) && (!peak.hot || temp > peak.hot.v)) peak.hot = { v: temp, at: whenMs };
+      }
+      var push = function (haz) {
+        // A hazard with no clock gets no row: the log's column IS the time.
+        if (!haz || !(haz.at > 0)) return;
+        var k = haz.at + '|' + haz.text;
+        if (seen[k]) return;
+        seen[k] = true;
+        out.push(haz);
+      };
+      if (peak.rain && peak.rain.v >= T.rainHeavy) {
+        push({
+          at: peak.rain.at,
+          sev: peak.rain.v >= T.rainSevere ? 'high' : 'med',
+          text: peak.rain.mm >= 1
+            ? _atT('at.timeline.hazRainMm', 'Heavy rain up to {n}% ({mm} mm)', { n: Math.round(peak.rain.v), mm: Math.round(peak.rain.mm * 10) / 10 })
+            : _atT('at.timeline.hazRain', 'Heavy rain up to {n}%', { n: Math.round(peak.rain.v) })
+        });
+      }
+      if (peak.wind && peak.wind.v >= T.windHigh) {
+        push({
+          at: peak.wind.at,
+          sev: peak.wind.v >= T.windSevere ? 'high' : 'med',
+          text: _atT('at.timeline.hazWind', 'High gusts to {n} km/h', { n: Math.round(peak.wind.v) })
+        });
+      }
+      if (peak.cold && peak.cold.v <= T.freeze) {
+        push({
+          at: peak.cold.at,
+          sev: peak.cold.v <= T.freezeSevere ? 'high' : 'med',
+          text: _atT('at.timeline.hazFreeze', 'Freezing low of {n}°C', { n: Math.round(peak.cold.v) })
+        });
+      }
+      if (peak.hot && peak.hot.v >= T.heatHigh) {
+        var boiling = peak.hot.v >= T.heatSevere;
+        push({
+          at: peak.hot.at,
+          sev: boiling ? 'high' : 'med',
+          text: boiling
+            ? _atT('at.timeline.hazHeatwave', 'Heatwave — up to {n}°C', { n: Math.round(peak.hot.v) })
+            : _atT('at.timeline.hazHot', 'Hot day — up to {n}°C', { n: Math.round(peak.hot.v) })
+        });
+      }
+    }
+  } catch (_) { return out; }
+  return out;
+}
+
 function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
   var d = draft || {};
   var s = cs || {};
@@ -8590,7 +8695,16 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
         // dates ahead of the start is not this log's camp — the same rule the
         // weather timeline's own camp row follows.
         if (campAt && startMs > 0 && campAt < startMs) campAt = 0;
-        if (campAt) add(campAt, 'pitchCamp', { name: night.name });
+        // ONE STATEMENT PER NIGHT (user report 2026-11-18: "Camp · night 1 ·
+        // Ermita" and "Pitch · best camp · Ermita" printed at the same 18:13).
+        // The plan's own camp row is dated at THIS advisor's recommended time
+        // and carries the night's place, so the Pitch pass would repeat the
+        // same fact in another category. It stays silent for a night the log
+        // already camps; the morning's break row is still its own advice.
+        var campAlreadyStated = campAt > 0 && out.some(function (r) {
+          return r.kind === 'camp' && Math.abs(r.at - campAt) < 60000;
+        });
+        if (campAt && !campAlreadyStated) add(campAt, 'pitchCamp', { name: night.name });
         if (breakAt && (!campAt || breakAt > campAt)) add(breakAt, 'pitchBreak', { name: night.name });
       }
     }
@@ -8599,6 +8713,16 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
   // applies the trip window and the weather-plugin gate. Only a hazard with a
   // real instant is logged; a day-wide advisory gets no invented clock time.
   try {
+    // THE SAME HAZARDS THE WEATHER TIMELINE SHOWS (user report 2026-11-18:
+    // "the weather timeline has and shows more weather hazards than here").
+    // Per-day first: a hazard belongs to the day whose peak raised it, and two
+    // rainy trip days are two hazards, not one window-wide maximum.
+    var dayHaz = [];
+    try { dayHaz = atTimelineDayHazards(d) || []; } catch (_) { dayHaz = []; }
+    // The hourly metrics this pass now states per day. When it has spoken, the
+    // aggregated advisory for the same metric would be the same fact twice
+    // (and worse: its one clock is the window's peak, not the day's).
+    var perDayIcons = dayHaz.length ? { '🌧️': 1, '🚩': 1, '❄️': 1, '🥵': 1 } : {};
     if (typeof atDeriveWeatherOnlyAdvisories === 'function') {
       var advs = atDeriveWeatherOnlyAdvisories(d) || [];
       for (var ai = 0; ai < advs.length && ai < 30; ai++) {
@@ -8609,8 +8733,18 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
         if (!isFinite(aat) || aat <= 0) continue;
         var atxt = String(adv.title || adv.text || '').trim();
         if (!atxt) continue;
+        if (perDayIcons[String(adv.icon || '')]) continue;
         add(aat, 'hazard', { text: atxt, sev: adv.severity });
       }
+    }
+    // A row's clock is the day's peak, so it is only this trip's log when that
+    // instant is inside the trip's own hours.
+    for (var dhi = 0; dhi < dayHaz.length && dhi < 30; dhi++) {
+      var hz = dayHaz[dhi];
+      if (!hz || !(hz.at > 0)) continue;
+      if (startMs > 0 && hz.at < startMs) continue;
+      if (tripEndMs > 0 && hz.at > tripEndMs + 60 * 1000) continue;
+      add(hz.at, 'hazard', { text: hz.text, sev: hz.sev });
     }
   } catch (_) { /* no weather bridge → no hazard rows */ }
   // Sun rows come from the payload the conditions card already paints. The
