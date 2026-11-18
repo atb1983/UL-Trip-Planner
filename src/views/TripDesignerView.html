@@ -9703,7 +9703,7 @@
     margin: 0 2px 0 8px;
     font-size: 10.5px;
     font-weight: 600;
-    color: var(--text-tertiary);
+    color: var(--text-tertiary, var(--td-text-secondary, #94a3b8));
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
@@ -10006,7 +10006,7 @@
     position: absolute;
     left: 10px;
     right: 10px;
-    top: 13px;
+    top: 9px;
     height: 2px;
     background: repeating-linear-gradient(to right, rgba(127, 127, 127, 0.45) 0 6px, transparent 6px 12px);
     pointer-events: none;
@@ -10026,18 +10026,34 @@
     font-size: 11px;
     cursor: pointer;
   }
+  /* The role icon rides a small chip: the chip's surface masks the dashed road
+     behind the stroke, so the line reads as passing BETWEEN the stops. The tint
+     is the role's, taken from the design tokens: the start is the trip's accent,
+     a waypoint is the caution colour, the end is the success colour. */
   .td-roadmap-dot {
-    width: 10px;
-    height: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
     border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 0 2px var(--surface);
+    background: var(--surface, transparent);
+    color: var(--accent, var(--td-accent, #06b6d4));
   }
-  .td-roadmap-node.is-end .td-roadmap-dot { border-radius: 2px; }
+  .td-roadmap-dot svg {
+    width: 14px;
+    height: 14px;
+    display: block;
+  }
+  .td-roadmap-node.is-stop .td-roadmap-dot { color: var(--warning, #f59e0b); }
+  .td-roadmap-node.is-end .td-roadmap-dot {
+    border-radius: 6px;
+    color: var(--success, #22c55e);
+  }
   .td-roadmap-leg {
     font-size: 10px;
     line-height: 1.2;
-    color: var(--text-tertiary);
+    color: var(--text-tertiary, var(--td-text-secondary, #94a3b8));
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }

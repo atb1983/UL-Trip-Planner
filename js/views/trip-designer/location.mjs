@@ -704,6 +704,14 @@ globalThis._tdDistFmt = function _tdDistFmt(km) {
 // travel order, joined by a dashed road; each node focuses and reveals the pill
 // it stands for, so the picture and the form stay one thing. It reads the
 // PILLS, not the state: whatever the chain shows is what the road shows.
+// The roadmap's three role icons — 24px stroke art, `currentColor` so the CSS
+// role tint decides the colour. Static strings on purpose: the renderer must
+// never build one of these from a place name.
+var TD_ROADMAP_ICON_BOX = 'class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
+var TD_ROADMAP_ICON_START = '<svg ' + TD_ROADMAP_ICON_BOX + '><circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="3"></circle></svg>';
+var TD_ROADMAP_ICON_STOP = '<svg ' + TD_ROADMAP_ICON_BOX + '><rect x="7.5" y="7.5" width="9" height="9" rx="1.5" transform="rotate(45 12 12)"></rect></svg>';
+var TD_ROADMAP_ICON_END = '<svg ' + TD_ROADMAP_ICON_BOX + '><path d="M5 21V4"></path><path d="M5 4h14l-3 4.5 3 4.5H5z"></path></svg>';
+
 globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmByPoint) {
   var root = (canvasEl && typeof canvasEl.querySelector === 'function')
     ? canvasEl.querySelector('#td-route-roadmap') : null;
@@ -742,9 +750,17 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
       : ('Show ' + step.label);
     btn.setAttribute('aria-label', aria);
     btn.setAttribute('title', aria);
+    // A DIFFERENT STROKE ICON PER ROLE (user request 2026-11-18: "lets add
+    // different stroke svgs and tint"): the start is a target, a waypoint is a
+    // diamond, the end is the flag the end-point pill already wears — so the
+    // road says what each stop IS, not just that it is a stop. Static markup
+    // only: no interpolation reaches innerHTML here.
     var dot = doc.createElement('span');
-    dot.className = 'td-roadmap-dot';
+    dot.className = 'td-roadmap-dot'
+      + (idx === 0 ? ' is-start' : (idx === steps.length - 1 ? ' is-end' : ' is-stop'));
     dot.setAttribute('aria-hidden', 'true');
+    dot.innerHTML = idx === 0 ? TD_ROADMAP_ICON_START
+      : (idx === steps.length - 1 ? TD_ROADMAP_ICON_END : TD_ROADMAP_ICON_STOP);
     btn.appendChild(dot);
     var name = doc.createElement('span');
     name.className = 'td-roadmap-name';
