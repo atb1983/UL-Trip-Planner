@@ -584,7 +584,11 @@ function atRouteFeasibility(draft) {
     if (!isFinite(rawDays) || rawDays <= 0) rawDays = days;
     var windowMin = Math.max(0, rawDays * 24 * 60 - sleepMin - pitchMin);
     var availableMin = Math.round(Math.min(daylightMin, windowMin));
-    var neededMin = movingMin + breakMin;
+    // Breaks belong to a DAY plan (10 min per moving hour). A sub-day outing's
+    // chip already names the block the reader has in mind, so it is compared
+    // with its WALKING time — charging rest stops a 2-3 h trip never budgeted
+    // made a comfortable 10 km walk read as short (user decision 2026-11-18).
+    var neededMin = (rawDays < 1) ? movingMin : (movingMin + breakMin);
     if (availableMin <= 0) return out;
     var ratio = neededMin / availableMin;
     var verdict = ratio > 1 ? 'infeasible' : (ratio > AT_ROUTE_TIGHT_RATIO ? 'tight' : 'ok');
@@ -622,7 +626,8 @@ function atRouteFeasibility(draft) {
       + ' = ' + out.kmPerDay.toFixed(1) + ' km/day — ' + String(draft.activity || 'hike')
       + ' comfort ' + band.min.toFixed(1) + '–' + band.max.toFixed(1) + ' km/h'
       + (ascentM > 0 ? ' + ' + Math.round(ascentM) + ' m ascent' : '')
-      + ': ' + atRouteDurLabel(neededMin) + ' walking + ' + atRouteDurLabel(breakMin) + ' breaks'
+      + ': ' + atRouteDurLabel(neededMin) + ' walking'
+      + (rawDays < 1 ? '' : ' + ' + atRouteDurLabel(breakMin) + ' breaks')
       + ' vs ' + atRouteDurLabel(availableMin) + ' usable'
       + (nights > 0 ? ' (after ' + nights + ' night' + (nights > 1 ? 's' : '') + ')' : '')
       + ' −' + penalty;

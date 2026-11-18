@@ -15142,6 +15142,20 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       var longDay = w.atRouteFeasibility({ activity: 'walk', distance: 12, durationDays: 1 });
       tester.assert(longDay.availableMin === 600,
         'a full day still lends a 10-hour day (got ' + longDay.availableMin + ')');
+      // Breaks stay a DAY-plan cost (user decision 2026-11-18): a sub-day plan
+      // is compared with its walking time, so 10 km in a 2-4 h chip is no
+      // longer called infeasible for rest stops it never budgeted.
+      var quickNoBreaks = w.atRouteFeasibility({ activity: 'walk', distance: 10, durationDays: 0.1 });
+      tester.assert(quickNoBreaks.neededMin === quickNoBreaks.movingMin,
+        'a sub-day plan needs its walking time, not walking + breaks (got '
+          + quickNoBreaks.neededMin + ' vs ' + quickNoBreaks.movingMin + ')');
+      tester.assert(quickNoBreaks.verdict !== 'infeasible',
+        '10 km in 2-4 h is not infeasible once breaks are excluded (got ' + quickNoBreaks.verdict + ')');
+      tester.assert(quickNoBreaks.breakMin > 0 && !/breaks/.test(quickNoBreaks.why || ''),
+        'and its reason line does not claim breaks it did not charge: ' + quickNoBreaks.why);
+      var dayBreaks = w.atRouteFeasibility({ activity: 'walk', distance: 12, durationDays: 1 });
+      tester.assert(dayBreaks.neededMin > dayBreaks.movingMin,
+        'a full-day plan still budgets its breaks (got ' + dayBreaks.neededMin + ' vs ' + dayBreaks.movingMin + ')');
       var harsh = w.atRouteFeasibility({ activity: 'hike', distance: 50, durationDays: 1 });
       tester.assert(harsh.canScore && harsh.verdict === 'infeasible' && harsh.sev === 'high'
         && harsh.penalty >= 15,
