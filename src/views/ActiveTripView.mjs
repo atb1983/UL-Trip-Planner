@@ -8040,6 +8040,10 @@ var AT_TIMELINE_CAT = {
   // The plan's recommended drink/meal times belong to the SAME category as the
   // logs they advise: one pill governs what went in and what the plan asks next.
   intakeAdvice: 'intake',
+  // Pitch advice is its own category (user request 2026-11-18): with the Pitch
+  // Guide plugin on, the log states when to camp and when to break camp, and a
+  // reader can keep that advice without the weather timeline's own times.
+  pitchCamp: 'pitch', pitchBreak: 'pitch',
   hazard: 'weather', sunrise: 'sun', sunset: 'sun', dusk: 'sun'
 };
 
@@ -8530,6 +8534,51 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
       }
     }
   } catch (_) { /* no plan → no recommended times, never a guess */ }
+  // ── Pitch: the best time to camp and to break camp (2026-11-18) ──────────
+  // With the Pitch Guide plugin on, an overnight trip's log states when to put
+  // the tent up and when to leave it, for every night the plan camps. Both
+  // clocks are the ONE advisor's (TripTimeAdvisor) — the same engine the
+  // weather timeline's recommended camp / depart cells read — so the two
+  // surfaces cannot disagree about a night.
+  try {
+    var pitchOn = false;
+    try { pitchOn = atIsPluginEnabled('pitch'); } catch (_) { pitchOn = false; }
+    if (pitchOn && startMs > 0 && atTimelineHasOvernights(d)) {
+      var TPitch = (typeof window !== 'undefined') ? window.TripTimeAdvisor : null;
+      var paceNights = atTimelinePitchNights(d, startMs, tripDays);
+      var pitchMin = function (txt) {
+        if (!TPitch || typeof TPitch.parseTimeToMinutes !== 'function') return null;
+        var m = TPitch.parseTimeToMinutes(txt);
+        return (m != null && isFinite(m)) ? Number(m) : null;
+      };
+      for (var pni = 0; pni < paceNights.length; pni++) {
+        var night = paceNights[pni];
+        var campAt = 0;
+        var breakAt = 0;
+        if (TPitch && typeof TPitch.recommendedCamp === 'function') {
+          var campDay = new Date(night.at);
+          var campSun = (typeof TPitch.computeSunTimes === 'function') ? TPitch.computeSunTimes(campDay) : null;
+          var campMin = pitchMin(TPitch.recommendedCamp(campDay, campSun));
+          if (campMin != null) {
+            campAt = new Date(campDay.getFullYear(), campDay.getMonth(), campDay.getDate()).getTime()
+              + campMin * 60000;
+          }
+        }
+        if (TPitch && typeof TPitch.recommendedDepart === 'function') {
+          var breakDay = new Date(night.at + 86400000);
+          var breakSun = (typeof TPitch.computeSunTimes === 'function') ? TPitch.computeSunTimes(breakDay) : null;
+          var departRes = TPitch.recommendedDepart(d, breakSun);
+          var breakMins = (departRes && departRes.iso) ? pitchMin(departRes.iso) : null;
+          if (breakMins != null) {
+            breakAt = new Date(breakDay.getFullYear(), breakDay.getMonth(), breakDay.getDate()).getTime()
+              + breakMins * 60000;
+          }
+        }
+        if (campAt) add(campAt, 'pitchCamp', { name: night.name });
+        if (breakAt && (!campAt || breakAt > campAt)) add(breakAt, 'pitchBreak', { name: night.name });
+      }
+    }
+  } catch (_) { /* no advisor → no pitch rows, never a guess */ }
   // Weather hazards reuse the canonical advisory builder, which already
   // applies the trip window and the weather-plugin gate. Only a hazard with a
   // real instant is logged; a day-wide advisory gets no invented clock time.
@@ -9352,13 +9401,15 @@ var AT_TIMELINE_CAT_ICON = {
   notes: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 4h11l3 3v13H5z"></path><path d="M8 10h8"></path><path d="M8 14h5"></path></svg>',
   advice: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>',
   check: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>',
-  intake: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2C12 2 6 9 6 13.5a6 6 0 0 0 12 0C18 9 12 2 12 2z"></path></svg>'
+  intake: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2C12 2 6 9 6 13.5a6 6 0 0 0 12 0C18 9 12 2 12 2z"></path></svg>',
+  // A tent: the Pitch category's camp / break-camp advice.
+  pitch: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4 3 20h18L12 4z"></path><path d="M12 11v9"></path><path d="M8 20l4-6 4 6"></path></svg>'
 };
 
 // The log's category switches. State is per page session: it is a reading
 // preference, not trip data, so it is deliberately not a persisted key.
-var AT_TIMELINE_CATS = ['plan', 'live', 'advice', 'weather', 'sun', 'notes', 'intake'];
-var atTimelineFilters = { plan: true, live: true, advice: true, weather: true, sun: true, notes: true, intake: true };
+var AT_TIMELINE_CATS = ['plan', 'live', 'advice', 'weather', 'sun', 'notes', 'intake', 'pitch'];
+var atTimelineFilters = { plan: true, live: true, advice: true, weather: true, sun: true, notes: true, intake: true, pitch: true };
 // Rows a started trip may fold away: history that is CONTEXT, never the record
 // itself. Check-ins, breaks, notes, journals, intake and the pace delta stay
 // visible — collapsing those would hide the trip.
@@ -9387,7 +9438,41 @@ function atJournalFeatureOn() {
   return atIsPluginEnabled('journal');
 }
 
-function atTimelineFiltersHtml() {
+/** Does this trip sleep out at all? Pitch advice has no subject without a night. */
+function atTimelineHasOvernights(d) {
+  d = d || {};
+  try { if (typeof atIsOvernightPlan === 'function' && atIsOvernightPlan(d)) return true; } catch (_) { /* fall through */ }
+  var days = Number(d.durationDays);
+  return isFinite(days) && days > 1;
+}
+
+/**
+ * The nights a Pitch row can speak about: the plan's own camps when it names
+ * them, otherwise one per night of the trip's length. Capped, and never a
+ * projected midnight — the row's clock comes from the advisor, not from here.
+ */
+function atTimelinePitchNights(d, startMs, tripDays) {
+  var out = [];
+  if (!(startMs > 0)) return out;
+  var camps = (d && d.itinerarySchedule && Array.isArray(d.itinerarySchedule.overnightCamps))
+    ? d.itinerarySchedule.overnightCamps : [];
+  if (camps.length) {
+    for (var i = 0; i < camps.length && i < 6; i++) {
+      var c = camps[i] || {};
+      var idx = Number(c.nightIndex);
+      if (!isFinite(idx)) idx = Number(c.dayIndex);
+      if (!isFinite(idx)) idx = i;
+      out.push({ at: startMs + idx * 86400000, name: String(c.name || '').trim() });
+    }
+    return out;
+  }
+  var days = Number(tripDays);
+  var count = (isFinite(days) && days > 1) ? Math.min(6, Math.max(1, Math.ceil(days) - 1)) : 0;
+  for (var n = 0; n < count; n++) out.push({ at: startMs + n * 86400000, name: '' });
+  return out;
+}
+
+function atTimelineFiltersHtml(draft) {
   var aria = _atT('at.timeline.filtersAria', 'Show or hide timeline categories');
   var defs = [
     { id: 'plan', key: 'at.timeline.filterPlan', fb: 'Plan' },
@@ -9407,6 +9492,13 @@ function atTimelineFiltersHtml() {
       defs.push({ id: 'intake', key: 'at.timeline.filterIntake', fb: 'Hydration & nutrition' });
     }
   } catch (_) { /* no plugin seam — no intake filter */ }
+  // Pitch advice only exists while its plugin owns it AND the trip has a night
+  // to give the advice a subject (user request 2026-11-18).
+  try {
+    if (atIsPluginEnabled('pitch') && atTimelineHasOvernights(draft)) {
+      defs.push({ id: 'pitch', key: 'at.timeline.filterPitch', fb: 'Pitch' });
+    }
+  } catch (_) { /* no plugin seam — no pitch filter */ }
   // Resolve labels once and present pills ordered by name (user request).
   var labeled = [];
   for (var di = 0; di < defs.length; di++) {
@@ -9493,6 +9585,20 @@ function atTimelineIntakeAmountLabel(ml) {
   return String(Math.round(n)) + ' ml';
 }
 
+/** The Pitch category's own two rows: when to camp, when to break camp. */
+function atTimelinePitchLabel(kind, vars) {
+  vars = vars || {};
+  var name = String(vars.name || '').trim();
+  if (kind === 'pitchBreak') {
+    return name
+      ? _atT('at.timeline.pitchBreakNamed', 'Pitch · break camp · {name}', { name: name })
+      : _atT('at.timeline.pitchBreak', 'Pitch · break camp');
+  }
+  return name
+    ? _atT('at.timeline.pitchCampNamed', 'Pitch · best camp · {name}', { name: name })
+    : _atT('at.timeline.pitchCamp', 'Pitch · best camp');
+}
+
 /** The plan's own recommendation row: when to drink, and what to eat. */
 function atTimelineAdviceLabel(vars) {
   vars = vars || {};
@@ -9577,6 +9683,8 @@ function atTimelineRowLabel(row) {
     label = atTimelineIntakeLabel(row.vars || {});
   } else if (row.kind === 'intakeAdvice') {
     label = atTimelineAdviceLabel(row.vars || {});
+  } else if (row.kind === 'pitchCamp' || row.kind === 'pitchBreak') {
+    label = atTimelinePitchLabel(row.kind, row.vars || {});
   } else if (row.kind === 'hazard') {
     label = String((row.vars && row.vars.text) || '');
   } else if (row.kind === 'dusk') {
@@ -9624,7 +9732,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     var draftNow = draftIn || atReadRawTripDraft() || {};
     var csNow = csIn || atLoadConfirmState() || {};
     var rows = atBuildTripTimelineRows(draftNow, csNow, 0, (optsIn && optsIn.sources) || null);
-    var toolsHtml = atTimelineFiltersHtml();
+    var toolsHtml = atTimelineFiltersHtml(draftNow);
     var showStructure = !(optsIn && optsIn.hideChecks === true);
     // Whether THIS trip has actually started decides if a passed start time is
     // late or merely history — answered once from the rows, so a started trip
@@ -9796,6 +9904,8 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         label = atTimelineIntakeLabel(row.vars || {});
       } else if (row.kind === 'intakeAdvice') {
         label = atTimelineAdviceLabel(row.vars || {});
+      } else if (row.kind === 'pitchCamp' || row.kind === 'pitchBreak') {
+        label = atTimelinePitchLabel(row.kind, row.vars || {});
       } else if (row.kind === 'hazard') {
         label = String((row.vars && row.vars.text) || '');
       } else if (row.kind === 'sunrise' || row.kind === 'sunset' || row.kind === 'dusk') {
