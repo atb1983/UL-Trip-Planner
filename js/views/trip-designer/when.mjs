@@ -227,7 +227,15 @@ globalThis.tdRefreshWhenPaceNote = function tdRefreshWhenPaceNote(canvasEl) {
   var check = null;
   try {
     if (typeof window !== 'undefined' && typeof window.atRouteFeasibility === 'function') {
-      check = window.atRouteFeasibility(draft);
+      // The note is about THIS departure and return (user request 2026-11-18:
+      // "make the WHEN note itself departure-aware, so a late start is judged
+      // against the light it has"). A 16:00 start is graded against the hour of
+      // daylight day one still has, not against a full day it will never see.
+      // The score's draft carries no departure, so scoring stays
+      // departure-independent and the note is deliberately the stricter of the
+      // two when the clock is late.
+      var _dep = (typeof tdDepartureDayFields === 'function') ? tdDepartureDayFields(state) : null;
+      check = window.atRouteFeasibility(_dep ? Object.assign({}, draft, _dep) : draft);
     }
   } catch (_) { check = null; }
   if (!check || !check.canScore) return hide();

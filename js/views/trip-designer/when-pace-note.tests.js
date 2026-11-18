@@ -412,5 +412,62 @@ check('Best return respects a late departure when it widens the window', functio
   }
 });
 
+check('the note judges a late departure against the light day one has', function () {
+  const host = makeHost();
+  const seen = [];
+  const ctx = load({
+    atRouteFeasibility: function (d) {
+      seen.push(d);
+      const days = Number(d.durationDays) || 0;
+      const first = (isFinite(d.sunsetMin) && isFinite(d.startMin))
+        ? Math.max(0, Math.min(600, d.sunsetMin - d.startMin)) : 600;
+      const available = days <= 1 ? first : first + (days - 1) * 600;
+      return available < 900
+        ? { canScore: true, verdict: 'infeasible', sev: 'high', penalty: 28, kmPerDay: 24,
+          neededMin: 900, availableMin: available, overrunMin: 900 - available, nights: 1,
+          movingMin: 820, breakMin: 80 }
+        : { canScore: true, verdict: 'ok', sev: '', penalty: 0, kmPerDay: 24, neededMin: 900,
+          availableMin: available, overrunMin: 0, nights: 1, movingMin: 820, breakMin: 80 };
+    },
+    tdComputeSunTimes: function () { return { sunrise: 480, sunset: 1020 }; }
+  });
+  ctx.__state = { startDate: '2026-11-19T16:00', durationDays: 2, distance: 48, activity: 'hike' };
+  ctx.__canvas = {
+    querySelector: function (sel) { return sel === '#td-when-pace-note' ? host : null; }
+  };
+  ctx.tdRefreshWhenPaceNote(ctx.__canvas);
+  eq(host.classes['is-severe'], true, 'a late start is judged severe');
+  const draft = seen[seen.length - 1];
+  if (Number(draft.startMin) !== 960 || Number(draft.sunsetMin) !== 1020) {
+    throw new Error('the note did not give the derivation its departure: ' + JSON.stringify(draft));
+  }
+  if (!/4 h 00 m more than the window leaves/.test(host.textContent)) {
+    throw new Error('day-one shortfall not quoted: ' + host.textContent);
+  }
+});
+
+check('an early departure is still judged by the day it does have', function () {
+  const host = makeHost();
+  const seen = [];
+  const ctx = load({
+    atRouteFeasibility: function (d) {
+      seen.push(d);
+      return { canScore: true, verdict: 'ok', sev: '', penalty: 0, kmPerDay: 24, neededMin: 300,
+        availableMin: 564, overrunMin: 0, nights: 0, movingMin: 280, breakMin: 20 };
+    },
+    tdComputeSunTimes: function () { return { sunrise: 480, sunset: 1020 }; }
+  });
+  ctx.__state = { startDate: '2026-11-19T08:00', durationDays: 1, distance: 20, activity: 'walk' };
+  ctx.__canvas = {
+    querySelector: function (sel) { return sel === '#td-when-pace-note' ? host : null; }
+  };
+  ctx.tdRefreshWhenPaceNote(ctx.__canvas);
+  eq(host.classes['is-ok'], true, 'still a comfortable window');
+  const draft = seen[seen.length - 1];
+  if (Number(draft.startMin) !== 480 || Number(draft.sunsetMin) !== 1020) {
+    throw new Error('08:00 departure not passed: ' + JSON.stringify(draft));
+  }
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed\n');
 process.exit(failed ? 1 : 0);
