@@ -1772,6 +1772,7 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       },
     };
     const saved = [];
+    const updated = [];
     const toasts = [];
     const checks = [
       { wpId: 'wp-0', routeKey: 'r1', timestamp: 1000 },
@@ -1791,6 +1792,16 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
           return false;
         });
       },
+      // The correction keeps the record and changes only its clock.
+      updateCheckin: function (list, sel, patch) {
+        updated.push({ wpId: sel.wpId, from: sel.timestamp, to: patch.timestamp });
+        return (list || []).map(function (r) {
+          if (String(r.wpId) === String(sel.wpId) && Number(r.timestamp) === Number(sel.timestamp)) {
+            return Object.assign({}, r, patch);
+          }
+          return r;
+        });
+      },
     };
     // The chronology is the PROJECTION's output (TrailTimeline + TrailProgress
     // are real ESM imports the sandbox cannot resolve), so the harness loads the
@@ -1805,8 +1816,12 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     const paneListeners = [];
+    const paneChanges = [];
     slot._els['#atf-pane-route'] = {
-      addEventListener: function (type, fn) { if (type === 'click') paneListeners.push(fn); },
+      addEventListener: function (type, fn) {
+        if (type === 'click') paneListeners.push(fn);
+        if (type === 'change') paneChanges.push(fn);
+      },
     };
     sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
     const undoButtons = slot.innerHTML.match(/data-atf-tl-undo="checkin"/g) || [];
@@ -1852,6 +1867,142 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     press(older);
     t.assert(saved.length === 2 && saved[1].join(',') === 'wp-1',
       'a second press removes it and leaves the other record (saved ' + JSON.stringify(saved) + ')');
+
+    // ── A wrong clock is CORRECTED in place, not deleted and re-recorded ──
+    t.assert((slot.innerHTML.match(/data-atf-tl-edit="checkin"/g) || []).length === 2,
+      'every arrival also offers its time for correction');
+    t.assert(slot.innerHTML.indexOf('data-atf-tl-time>') !== -1,
+      'the row time is its own element, so the input lands where the number is');
+
+    const host = { textContent: '00:00', child: null, appendChild(el) { this.child = el; } };
+    const row = { querySelector: (sel) => (sel === '[data-atf-tl-time]' ? host : null) };
+    const editAttrs = { 'data-atf-tl-edit': 'checkin', 'data-atf-tl-edit-wp': 'wp-1', 'data-atf-tl-edit-at': '2000' };
+    const editBtn = {
+      getAttribute: (k) => (Object.prototype.hasOwnProperty.call(editAttrs, k) ? editAttrs[k] : null),
+      closest: (sel) => (sel === '.atf-tl-row' ? row : null),
+    };
+    const created = [];
+    sb.sandbox.document = {
+      createElement() {
+        const el = {
+          _attrs: {}, value: '',
+          setAttribute(k, v) { this._attrs[k] = String(v); },
+          getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+          appendChild() {}, focus() {},
+        };
+        created.push(el);
+        return el;
+      },
+    };
+    paneListeners[0]({
+      target: { closest: (sel) => (sel === '[data-atf-tl-edit]' ? editBtn : null) },
+      preventDefault() {}, stopPropagation() {},
+    });
+    t.assert(created.length === 1 && host.child === created[0],
+      'pressing Fix time puts a time input in the row itself');
+    const timeInput = created[0];
+    t.assert(timeInput._attrs['data-atf-tl-edit-wp'] === 'wp-1'
+      && timeInput._attrs['data-atf-tl-edit-at'] === '2000',
+      'the input carries the record it is correcting');
+
+    timeInput.value = '09:30';
+    paneChanges[0]({ target: timeInput });
+    t.assert(updated.length === 1 && updated[0].wpId === 'wp-1' && updated[0].from === 2000,
+      'the commit corrects the SAME record (updateCheckin, not a new one)');
+    const fixedClock = new Date(updated[0].to);
+    t.assert(fixedClock.getHours() === 9 && fixedClock.getMinutes() === 30,
+      'the corrected clock is the one the user typed (got ' + fixedClock.getHours() + ':' + fixedClock.getMinutes() + ')');
+    t.assert(saved.length === 3 && saved[2].indexOf('wp-1') !== -1,
+      'and the corrected list is persisted through the store');
+    t.assert(mjsSrc.indexOf('at.trail.editTimeFuture') !== -1,
+      'a time in the future is refused rather than claiming an arrival nobody made');
+  });
+
+  // Two exits the app did not have (§3.12): stop where you are — records kept,
+  // progress frozen, reversible — and reopen a trip that was stopped.
+  await tester.group('trail chronology: the trip can be stopped and reopened', (t) => {
+    function buildAbortSandbox(lifecycleState, lifecycleCalls) {
+      const sb = buildSandbox({
+        storage: {
+          'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop', origin: 'Yosemite', activity: 'hike', durationDays: 1, distance: 24, routeId: 'r1' }),
+          'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+        },
+      });
+      sb.sandbox.window.SavedRoutesPanel = {
+        getRoutes: function () {
+          return [{ id: 'r1', distance: 24, waypoints: [
+            { name: 'Trailhead', distance: 0 }, { name: 'Saddle', distance: 4 },
+          ] }];
+        },
+      };
+      sb.sandbox.window.WaypointCheckins = {
+        RETURN_WP_ID: 'wp-return',
+        waypointId: function (wp, i) { return 'wp-' + i; },
+        loadCheckins: function () { return [{ wpId: 'wp-0', routeKey: 'r1', timestamp: 1000 }]; },
+        loadBreaks: function () { return []; },
+        recordCheckin: function (l, r) { return (l || []).concat([r]); },
+        saveCheckins: function () {},
+      };
+      sb.sandbox.window.TripLifecycle = {
+        state: function () { return lifecycleState; },
+        abort: function (at) { lifecycleCalls.push(['abort', at]); },
+        reopen: function () { lifecycleCalls.push(['reopen']); },
+      };
+      const dialogs = [];
+      sb.sandbox.window.globalShowConfirmDialogV2 = function (opts) { dialogs.push(opts); };
+      const stripDefault = (src) => stripEsm(src).replace(/^default\s*\{[\s\S]*$/m, '');
+      vm.runInContext(
+        stripDefault(fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'TrailProgress.mjs'), 'utf8')),
+        sb.sandbox, { filename: 'TrailProgress.mjs' });
+      vm.runInContext(
+        stripDefault(fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'TrailTimeline.mjs'), 'utf8')),
+        sb.sandbox, { filename: 'TrailTimeline.mjs' });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      const clicks = [];
+      slot._els['#atf-pane-route'] = {
+        addEventListener: function (type, fn) { if (type === 'click') clicks.push(fn); },
+      };
+      sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+      return { slot, clicks, dialogs };
+    }
+    function press(clicks, sel, btn) {
+      clicks[0]({
+        target: { closest: (s) => (s === sel ? btn : null) },
+        preventDefault() {}, stopPropagation() {},
+      });
+    }
+
+    // Active: the action is offered, but behind the shared confirm.
+    const calls = [];
+    const active = buildAbortSandbox('active', calls);
+    t.assert(active.slot.innerHTML.indexOf('data-atf-abort="1"') !== -1,
+      'an active trip offers Stop trip at the foot of the chronology');
+    press(active.clicks, '[data-atf-abort]', { getAttribute: () => null });
+    t.assert(active.dialogs.length === 1 && active.dialogs[0].type === 'danger',
+      'stopping asks first through the shared confirmation dialog');
+    t.assert(calls.length === 0, 'nothing is written until the user confirms');
+    t.assert(/Every check-in, break and mark is kept/i.test(active.dialogs[0].message),
+      'the dialog states that the records survive');
+    active.dialogs[0].onConfirm();
+    t.assert(calls.length === 1 && calls[0][0] === 'abort' && calls[0][1] > 0,
+      'confirming records the abort in the lifecycle store (got ' + JSON.stringify(calls) + ')');
+
+    // Aborted: the chronology ends there, no check-in is offered, and the trip
+    // can be reopened with the same records.
+    const reopened = [];
+    const aborted = buildAbortSandbox('aborted', reopened);
+    t.assert(aborted.slot.innerHTML.indexOf('data-atf-reopen="1"') !== -1,
+      'an aborted trip offers Reopen trip');
+    t.assert(aborted.slot.innerHTML.indexOf('Trip aborted') !== -1,
+      'the chronology states the trip ended early');
+    t.assert(aborted.slot.innerHTML.indexOf('data-atf-abort="1"') === -1,
+      'and stops offering the action it already took');
+    t.assert(aborted.slot.innerHTML.indexOf('id="atf-route-checkin"') === -1,
+      'an aborted trip offers no check-in (§3.12)');
+    press(aborted.clicks, '[data-atf-reopen]', { getAttribute: () => null });
+    t.assert(reopened.length === 1 && reopened[0][0] === 'reopen',
+      'reopening goes through the lifecycle store, keeping every record');
   });
 
   // User request (flagged waypoints): a camp or a resupply stop is not just
