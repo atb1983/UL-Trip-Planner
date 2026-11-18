@@ -314,6 +314,45 @@ tester.group('Group 3-B — start chip shows the trip range when a duration is s
 
 // ─── Group 4: syncChips hydration ────────────────────────────────────────────
 
+// ─── Group 3-C: the shared hero subline ──────────────────────────────────
+// ONE builder feeds both trip heroes (Dashboard hero-sub + Active Trip
+// .ha-sub). The route states the plan's SHAPE — one-way →, round trip ↔ — and
+// a trip that has not started yet falls back to a countdown.
+
+tester.group('Group 3-C — buildHeroSubline: daylight · route, round trips, countdown', function () {
+  tester.assertEq(
+    TSC.formatHeroRoute({ originName: 'Ciudad Real, ES', destinationName: 'Ermita de la Estrella' }),
+    'Ciudad Real, ES → Ermita de la Estrella',
+    'a one-way route reads origin → destination');
+  tester.assertEq(
+    TSC.formatHeroRoute({ originName: 'Ciudad Real, ES', destinationName: 'Ermita de la Estrella', roundTrip: true }),
+    'Ciudad Real, ES ↔ Ermita de la Estrella',
+    'a round trip reads origin ↔ destination');
+
+  const NOON = new Date(2026, 10, 18, 12, 0, 0);
+  const sub = TSC.buildHeroSubline({
+    originName: 'Ciudad Real, ES',
+    destinationName: 'Ermita de la Estrella'
+  }, { now: NOON, lat: 0, lon: 0 });
+  // The runner's timezone decides day vs pre-dawn, so assert the READING, not
+  // an hour: the line must state the daylight window when coordinates exist.
+  tester.assert(/☀️ .*of daylight left|🌅 Sunrise in|until sunrise/.test(sub),
+    'the sub states the daylight window when coordinates are known (got: ' + sub + ')');
+  tester.assert(sub.indexOf(' · Ciudad Real, ES → Ermita de la Estrella') !== -1,
+    'and the route rides the same line (got: ' + sub + ')');
+
+  const startDate = new Date(2026, 10, 18, 14, 15, 0).toISOString();
+  const countdown = TSC.buildHeroSubline({
+    originName: 'Ciudad Real, ES',
+    destinationName: 'Ermita de la Estrella',
+    startDate: startDate
+  }, { now: NOON });
+  tester.assert(countdown.indexOf('Starts in 2h 15m') !== -1,
+    'before the start with no coordinates the sub counts down (got: ' + countdown + ')');
+  tester.assert(countdown.indexOf('Ciudad Real, ES → Ermita de la Estrella') !== -1,
+    'and still names the route (got: ' + countdown + ')');
+});
+
 tester.group('Group 4 — syncChips hydrates chips in place + hides empty ones', function () {
   const { container, chips } = makeContainer();
   TSC.syncChips(container, {

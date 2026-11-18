@@ -1582,6 +1582,14 @@ var AT_HERO_TEMPLATE = `
        <div class="ha-desc" id="at-hero-desc" hidden>
          <span data-bind="at-hero-desc">Trip description</span>
        </div>
+       <!-- Shared hero status line — the SAME TripSummaryChips.buildHeroSubline
+            reading the Dashboard hero's [data-bind="hero-sub"] renders
+            (daylight window · route, ↔ for a round trip, a countdown before
+            the start). One builder, so the two heroes cannot disagree about
+            one trip (user request 2026-11-18). -->
+       <div class="ha-sub" id="at-hero-sub" hidden>
+         <span data-bind="at-hero-sub"></span>
+       </div>
      </div>
     <div class="ha-spacer"></div>
   </div>
@@ -15347,6 +15355,9 @@ function atHydrateHeroTimer(canvas) {
       _startCountEl.hidden = !_showStartCount;
     }
   } catch (_) {}
+  // The shared status line is a clock reading too (daylight left / countdown),
+  // so the same hero tick keeps it current.
+  try { atHydrateHeroSubline(canvas); } catch (_) {}
   // Past-planned-end warning (user request): a deployed trip whose planned
   // end (startDate + durationDays) has passed + 60 min grace reads
   // "Past planned end · 1h 20m". Informational only — the count-up keeps
@@ -16448,6 +16459,33 @@ function atRefreshHeroTitle(canvas, draft) {
   titleEl.textContent = _displayTitle || _atT('at.hero.titleFallback', 'Trip Active');
 }
 
+// Shared hero status line (ONE source of truth, user request 2026-11-18): the
+// same TripSummaryChips.buildHeroSubline the Dashboard hero renders in
+// [data-bind="hero-sub"] — daylight window · route (↔ for a round trip),
+// falling back to a countdown before the planned start. The builder owns the
+// wording; this surface only places it.
+function atHydrateHeroSubline(canvas) {
+  if (!canvas || typeof canvas.querySelector !== 'function') return;
+  var wrap = canvas.querySelector('#at-hero-sub');
+  var textEl = canvas.querySelector('[data-bind="at-hero-sub"]');
+  if (!textEl) return;
+  var draft = atReadTripDraft() || atReadRawTripDraft() || {};
+  // No trip to describe: the shared builder's generic fallback ("Pick up right
+  // where you left off") is a Dashboard welcome line, not an Active Trip one.
+  var hasTrip = !!(draft && typeof draft === 'object'
+    && (draft.origin || draft.originName || draft.destination || draft.destinationName
+      || draft.startDate || draft.durationDays));
+  var line = '';
+  try {
+    var tsc = (typeof window !== 'undefined') ? window.TripSummaryChips : null;
+    if (hasTrip && tsc && typeof tsc.buildHeroSubline === 'function') {
+      line = tsc.buildHeroSubline(draft, {}) || '';
+    }
+  } catch (_) { line = ''; }
+  if (textEl.textContent !== undefined) textEl.textContent = line;
+  if (wrap) wrap.hidden = !line;
+}
+
 function atHydrateHeaderFromDraft(canvas) {
   if (!canvas) return;
   // Raw (ungated) read — the hero shows whatever the draft carries, so it uses
@@ -16512,6 +16550,9 @@ function atHydrateHeaderFromDraft(canvas) {
       }
     }
   }
+  // The shared status line under the title (same builder as the Dashboard
+  // hero): daylight left · route, ↔ for a round trip, countdown before start.
+  atHydrateHeroSubline(canvas);
   // Row-2 CANONICAL trip-summary chips (user request): location · activity ·
   // crew · start · duration, hydrated via the shared TripSummaryChips
   // component — the SAME ordering + formatters as the Trip Designer hero, so

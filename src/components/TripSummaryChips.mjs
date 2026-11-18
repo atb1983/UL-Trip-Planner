@@ -668,6 +668,204 @@
     if (container.style) container.style.display = visible ? '' : 'none';
   }
 
+  // ─── Shared hero subline (one source of truth) ─────────────────────────
+  // The one-line status under BOTH trip heroes: the Dashboard hero's
+  // `[data-bind="hero-sub"]` and the Active Trip hero's `.ha-sub`. It reads
+  // the daylight window at the trip's coordinates, the remaining length, and
+  // the route — so the two heroes cannot state different numbers for one trip
+  // (user report 2026-11-18: the Active Trip hero was missing
+  // "☀️ 4h 30m of daylight left · Ciudad Real, ES → Ermita…").
+  //
+  // The route states the trip's SHAPE: a one-way plan reads `A → B`, a round
+  // trip `A ↔ B` (out and back is one leg, not two different destinations).
+  // Before the planned start it falls back to a countdown.
+
+  /** Strip the internal no-server-geocoder marker from a displayed name. */
+  function _stripMarker(value) {
+    return String(value == null ? '' : value)
+      .replace(/\(\s*no-server-geocoder\s*\)/gi, '')
+      .replace(/\s{2,}/g, ' ').replace(/\(\s*\)/g, '').trim();
+  }
+
+  /** The plan's route as TEXT: "A → B", or "A ↔ B" for a round trip. */
+  function formatHeroRoute(values) {
+    values = values || {};
+    var from = formatLocation(_stripMarker(values.originName || values.origin));
+    var to = formatLocation(_stripMarker(values.destinationName || values.destination));
+    if (from && to) return from + (values.roundTrip ? ' \u2194 ' : ' \u2192 ') + to;
+    return from || to;
+  }
+
+  /** "Xh Ym" — the daylight window's unit vocabulary. */
+  function _fmtSpan(mins) {
+    mins = Math.max(0, Math.round(mins));
+    var h = Math.floor(mins / 60), m = mins % 60;
+    return (h > 0 ? h + 'h ' : '') + m + 'm';
+  }
+
+  /** Sunrise/sunset minutes for `now`, then the daylight summary.
+   *  Returns { phase, daylightLeft, until } or null. The canonical solar
+   *  calculator is TripTimeAdvisor.sunTimesFor; the inline formula is the
+   *  partial-boot fallback (a solar-time answer reads ~2h early). */
+  function daylightFor(lat, lon, now) {
+    if (typeof lat !== 'number' || typeof lon !== 'number' || !isFinite(lat) || !isFinite(lon)) return null;
+    // Duck-typed, not `instanceof`: the vm test sandbox and the page can hold
+    // different Date realms, and an `instanceof` check silently replaced the
+    // caller's clock with the wall clock.
+    now = (now && typeof now.getTime === 'function') ? new Date(now.getTime()) : new Date();
+    try {
+      var sr, ss;
+      var advisor = (typeof window !== 'undefined' && window.TripTimeAdvisor) || null;
+      var shared = (advisor && typeof advisor.sunTimesFor === 'function')
+        ? advisor.sunTimesFor(lat, lon, now) : null;
+      if (shared && shared.sunrise != null && shared.sunset != null) {
+        sr = shared.sunrise; ss = shared.sunset;
+      } else {
+        var rad = Math.PI / 180;
+        var dayOfYear = (advisor && typeof advisor.dayOfYear === 'function')
+          ? advisor.dayOfYear(now)
+          : Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
+        var decl = -23.45 * Math.cos(rad * 360 / 365 * (dayOfYear + 10));
+        var cosHA = -Math.tan(lat * rad) * Math.tan(decl * rad);
+        var haHours = cosHA < -1 ? 0 : (cosHA > 1 ? 12 : Math.acos(cosHA) / rad / 15);
+        var tzOffset = -now.getTimezoneOffset() / 60;
+        var sunriseH = 12 - haHours + (tzOffset - lon / 15);
+        var sunsetH = 12 + haHours + (tzOffset - lon / 15);
+        var toMin = function (h) {
+          var x = h; while (x < 0) x += 24; while (x >= 24) x -= 24;
+          return Math.round(x * 60);
+        };
+        sr = toMin(sunriseH); ss = toMin(sunsetH);
+      }
+      var nowMin = now.getHours() * 60 + now.getMinutes();
+      if (nowMin >= sr && nowMin <= ss) {
+        return { phase: 'day', daylightLeft: _fmtSpan(ss - nowMin), until: _fmtSpan(ss - nowMin) };
+      }
+      if (nowMin < sr) {
+        return { phase: 'pre-dawn', daylightLeft: _fmtSpan(ss - sr), until: _fmtSpan(sr - nowMin) };
+      }
+      return { phase: 'night', daylightLeft: _fmtSpan(sr + 1440 - ss), until: _fmtSpan(sr + 1440 - nowMin) };
+    } catch (_) { return null; }
+  }
+
+  /** Where the daylight line is measured: explicit coords, else the trip's
+   *  own end coordinates, else the home base. The PARSE stays with
+   *  RouteUiHelpers.coordinatePair (audit:coordinate-pair-ownership) — this
+   *  builder adds no second parser. */
+  function _sublineCoords(values, opts) {
+    if (opts && typeof opts.lat === 'number' && typeof opts.lon === 'number'
+        && isFinite(opts.lat) && isFinite(opts.lon)) {
+      return { lat: opts.lat, lon: opts.lon };
+    }
+    var raw = [values && values.origin, values && values.destination];
+    try {
+      var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+      if (RU && typeof RU.coordinatePair === 'function') {
+        for (var i = 0; i < raw.length; i++) {
+          var pair = raw[i] ? RU.coordinatePair(String(raw[i])) : null;
+          if (pair && isFinite(pair.lat) && isFinite(pair.lon)) return { lat: pair.lat, lon: pair.lon };
+        }
+      }
+    } catch (_) { /* no resolver — fall through to the home base */ }
+    try {
+      var store = (typeof window !== 'undefined' && window.globalLocationStore) || null;
+      if (store && typeof store.getHomeLocationFlat === 'function') {
+        var home = store.getHomeLocationFlat();
+        if (home && typeof home.lat === 'number' && typeof home.lon === 'number') {
+          return { lat: home.lat, lon: home.lon };
+        }
+      }
+    } catch (_) { /* no home location — no daylight line */ }
+    return null;
+  }
+
+  /** A trip LENGTH as copy — days plus the hours a fraction carries (an
+   *  overnight plan stores a fraction, and printing it raw reads "6.59"). */
+  function _lengthLabel(days) {
+    if (typeof days !== 'number' || !isFinite(days) || days <= 0) return '';
+    var whole = Math.floor(days);
+    var hours = Math.round((days - whole) * 24);
+    if (hours >= 24) { whole += 1; hours -= 24; }
+    if (whole <= 0) return Math.round(days * 24) + 'h';
+    var dayWord = (whole === 1)
+      ? ('1 ' + _chipT('dashboard.hero.day', 'day'))
+      : (whole + ' ' + _chipT('dashboard.hero.days', 'days'));
+    return hours > 0 ? dayWord + ' ' + hours + 'h' : dayWord;
+  }
+
+  /** Countdown copy for a trip that has not started: 3d 5h / 2h 15m / 4m. */
+  function _heroCountdown(secs) {
+    secs = Math.max(0, Math.floor(secs));
+    var d = Math.floor(secs / 86400);
+    var h = Math.floor((secs % 86400) / 3600);
+    var m = Math.floor((secs % 3600) / 60);
+    if (d > 0) return d + 'd ' + h + 'h';
+    if (h > 0) return h + 'h ' + m + 'm';
+    if (m > 0) return m + 'm';
+    return '<1m';
+  }
+
+  /** The hero status line: daylight (or countdown / remaining length) + route.
+   *  values: the draft the hero already holds (origin, originName,
+   *  destination, destinationName, roundTrip, startDate, durationDays,
+   *  todayDay). opts: { now, lat, lon, locale }. */
+  function buildHeroSubline(values, opts) {
+    values = values || {};
+    opts = opts || {};
+    var now = (opts.now && typeof opts.now.getTime === 'function') ? new Date(opts.now.getTime()) : new Date();
+    var coords = _sublineCoords(values, opts);
+    var sun = coords ? daylightFor(coords.lat, coords.lon, now) : null;
+    var startMs = NaN;
+    try {
+      if (values.startDate) {
+        var parsed = new Date(values.startDate);
+        if (!isNaN(parsed.getTime())) startMs = parsed.getTime();
+      }
+    } catch (_) { /* unparseable start — no countdown */ }
+    var dur = (typeof values.durationDays === 'number' && values.durationDays > 0) ? values.durationDays : NaN;
+    var shortHours = (!isNaN(dur) && dur < 1) ? Math.max(1, Math.round(dur * 24)) : null;
+    var dayNum = NaN;
+    if (typeof values.todayDay === 'number' && values.todayDay > 0) {
+      dayNum = values.todayDay;
+    } else if (!isNaN(startMs)) {
+      var startDay = new Date(startMs); startDay.setHours(0, 0, 0, 0);
+      var today = new Date(now); today.setHours(0, 0, 0, 0);
+      var diffDays = Math.round((today.getTime() - startDay.getTime()) / 86400000);
+      if (diffDays >= 0) dayNum = Math.min(diffDays + 1, isNaN(dur) ? diffDays + 1 : dur);
+    }
+
+    var line = '';
+    if (sun) {
+      if (sun.phase === 'day') {
+        line = '\u2600\uFE0F ' + sun.daylightLeft + ' ' + _chipT('dashboard.hero.daylightLeft', 'of daylight left');
+      } else if (sun.phase === 'pre-dawn') {
+        line = '\uD83C\uDF05 ' + _chipT('dashboard.hero.sunriseIn', 'Sunrise in') + ' ' + sun.until
+          + ' \u2014 ' + _chipT('dashboard.hero.prepHint', 'good time to prep');
+      } else {
+        line = sun.until + ' ' + _chipT('dashboard.hero.untilSunrise', 'until sunrise');
+      }
+    } else if (!isNaN(startMs) && now.getTime() < startMs) {
+      line = '\u23F3 ' + _chipT('at.hero.timer.startsIn', 'Starts in') + ' '
+        + _heroCountdown((startMs - now.getTime()) / 1000);
+    } else if (!isNaN(dayNum) && !isNaN(dur)) {
+      var remaining = Math.max(0, dur - dayNum);
+      if (shortHours) {
+        line = '\u23F1\uFE0F ' + shortHours + 'h ' + _chipT('dashboard.hero.tripShort', 'trip');
+      } else if (remaining > 0) {
+        line = '\uD83C\uDFD4\uFE0F ' + _lengthLabel(remaining) + ' '
+          + _chipT('dashboard.hero.remainingOnTrip', 'remaining on this trip');
+      } else {
+        line = '\uD83C\uDFC1 ' + _chipT('dashboard.hero.finalDay', 'Final day \u2014 make it count');
+      }
+    } else {
+      line = '\uD83D\uDD01 ' + _chipT('dashboard.hero.pickUp', 'Pick up right where you left off');
+    }
+
+    var route = formatHeroRoute(values);
+    if (route) line = line ? line + ' \u00B7 ' + route : route;
+    return line;
+  }
+
   window.TripSummaryChips = {
     CHIP_ORDER: CHIP_ORDER.slice(),
     ACTIVITY_DISPLAY: Object.assign({}, ACTIVITY_DISPLAY),
@@ -687,6 +885,11 @@
     formatStartRange: formatStartRange,
     formatDuration: formatDuration,
     formatDurationType: formatDurationType,
-    formatStartBadge: formatStartBadge
+    formatStartBadge: formatStartBadge,
+    // One hero status line for BOTH trip heroes (daylight · route, ↔ for a
+    // round trip, countdown before the start).
+    formatHeroRoute: formatHeroRoute,
+    daylightFor: daylightFor,
+    buildHeroSubline: buildHeroSubline
   };
 })();

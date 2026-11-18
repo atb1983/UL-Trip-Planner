@@ -4956,6 +4956,20 @@
   }
   .ha-desc[hidden] { display: none; }
 
+  /* The hero's shared status line (TripSummaryChips.buildHeroSubline) — the
+     SAME reading as the Dashboard hero's sub, so both heroes state the daylight
+     window and the route identically. One line, ellipsised. */
+  .ha-sub {
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--text-secondary, #94a3b8);
+    margin-top: 1px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ha-sub[hidden] { display: none; }
+
   /* Smooth value transitions for hero live data. */
   .ha-title,
   .ha-desc,
@@ -9278,9 +9292,13 @@
     column-gap: 10px;
     box-sizing: border-box;
     width: 100%;
-    min-height: 44px;
+    /* The row sizes to its line like every static check beside it (user report
+       2026-11-18: the gear row stood ~20px taller than the other two). The
+       44px TOUCH TARGET rides the invisible hit band below, not the layout. */
+    min-height: 0;
     margin: 0;
     padding: 3px 0;
+    position: relative;
     border: 0;
     border-bottom: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.12));
     border-radius: 0;
@@ -9298,6 +9316,19 @@
     text-transform: none;
     cursor: pointer;
     transition: none;
+  }
+  /* The 44px target stays even though the row is line-height again: the band
+     belongs to the button, so a press anywhere in it activates the row. It is
+     centred on the row and invisible — the complaint was the extra HEIGHT, not
+     the reach. */
+  .at-tl-checks .at-tl-row-action.at-tl-row::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 44px;
+    transform: translateY(-50%);
   }
   .at-tl-checks .at-tl-row-action.at-tl-row:last-child { border-bottom: 0; }
   .at-tl-checks .at-tl-row-action:not(.is-done):not(.is-na):hover {
