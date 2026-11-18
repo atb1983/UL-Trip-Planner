@@ -268,12 +268,15 @@ async function runTests() {
     const imports = (mjsSrc.match(/^\s*import\s+[^;]+;/gm) || []).map(function (s) {
       return s.replace(/\s+/g, ' ').trim();
     });
-    t.assert(imports.length === 6
+    t.assert(imports.length === 7
       && imports.some(function (i) { return /from '\/js\/services\/EffortGrade\.mjs';$/.test(i); })
       && imports.some(function (i) { return /from '\/js\/services\/HydrationScenario\.mjs';$/.test(i) && /deriveHydrationRows/.test(i); })
       && imports.some(function (i) { return /from '\/js\/services\/MealPlanBrief\.mjs';$/.test(i) && /mealPlanBrief/.test(i); })
       && imports.some(function (i) { return /from '\/js\/widgets\/MealPlanDoorway\.mjs';$/.test(i) && /mealPlanLineHtml/.test(i) && /wireMealPlanLine/.test(i); })
       && imports.some(function (i) { return /from '\/js\/widgets\/GearPackCore\.mjs';$/.test(i) && /gearPackPlanSyncState/.test(i) && /_isPluginEnabled/.test(i); })
+      // The On-trail dialog is the card's own logging surface: a module in the
+      // same shared tree, not a private copy of the planner's list.
+      && imports.some(function (i) { return /from '\/js\/widgets\/HydrationOnTrailDialog\.mjs';$/.test(i) && /openOnTrailDialog/.test(i); })
       && imports.some(function (i) { return /from '\/js\/stores\/hnpConsumptionStore\.mjs';$/.test(i) && /getConsumptionCount/.test(i); }),
       'imports are the sanctioned shared seams only (' + imports.join(' | ') + ')');
     // The verdict has exactly ONE owner: this card reads it, never re-derives
@@ -803,9 +806,14 @@ async function runTests() {
       t.assert(html.slice(html.indexOf('data-ht-pack-link')).indexOf('ht-pack-chev') !== -1,
         'the rendered pack doorway carries its chevron');
     }
-    t.assert(mjsSrc.indexOf('htw-consume-chev') === -1
-      && /\.htw-consumption-row\{cursor:default\}/.test(mjsSrc),
-      'and the consumption fact has no chevron and no pointer cursor');
+    // The SUMMARY chip stays a fact (no chevron, no pointer). The ACTIVE-TRIP
+    // count is the card's On-trail door (user request 2026-11: a simpler second
+    // surface to log water and meals), so it carries both — and only it.
+    t.assert(/\.htw-consumption-row\{cursor:default\}/.test(mjsSrc)
+      && /\.htw-consumption-row--log\{cursor:pointer/.test(mjsSrc)
+      && /data-ht-on-trail="1"/.test(mjsSrc)
+      && /htw-consume-chev/.test(mjsSrc),
+      'the summary row is a fact; the on-trip count is the On-trail door');
     // One geometry for the three rows, and the scenario line is a caption: it
     // is not a control, so it has no hover and no pill chrome.
     t.assert(mjsSrc.indexOf('.ht-meals,.ht-pack-status,.htw-consumption-row{display:flex') !== -1,
