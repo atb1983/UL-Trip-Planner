@@ -167,15 +167,6 @@ globalThis.WHERE_TEMPLATE = `
              describes the whole trip, not the end point, and the end point is now
              the chain's LAST step (below the stops). Hidden until there is an end
              point to return from — tdSyncRouteShapeUi owns that. -->
-        <div class="td-route-shape" id="td-route-shape" role="radiogroup" aria-label="Trip shape" data-i18n-aria-label="designer.where.tripShapeAria">
-          <button type="button" class="td-route-shape-opt is-active" id="td-route-shape-oneway" data-shape="oneway" role="radio" aria-checked="true">
-            <span aria-hidden="true">→</span> <span data-i18n="designer.where.shape.oneWay">One way</span>
-          </button>
-          <button type="button" class="td-route-shape-opt" id="td-route-shape-roundtrip" data-shape="roundtrip" role="radio" aria-checked="false">
-            <span aria-hidden="true">↺</span> <span data-i18n="designer.where.shape.roundTrip">Round trip</span>
-          </button>
-          <span class="td-route-shape-hint" id="td-route-shape-hint" data-i18n="designer.where.shape.hint" hidden>Returns to start</span>
-        </div>
       </div>
       <!-- The route, top-down = travel order. A route is a sequence, and the
            end point is the sequence's LAST stop — it used to sit beside the
@@ -227,13 +218,6 @@ globalThis.WHERE_TEMPLATE = `
            than between two pills that are no longer adjacent; the per-leg
            breakdown is the title and the screen-reader line, never a second
            visible row. Written by tdRefreshRouteDistance. -->
-      <div class="td-route-conn" hidden>
-        <span class="td-route-dist" id="td-route-dist" hidden>
-          <span class="td-route-dist-total" data-bind="td-route-dist-total"></span>
-          <span class="td-route-dist-est" id="td-route-dist-est" data-i18n="designer.where.distEstimated" hidden>Estimated (straight line)</span>
-          <span class="td-route-dist-legs td-sr-only" data-bind="td-route-dist-legs"></span>
-        </span>
-      </div>
 
       <!-- A LITTLE ROADMAP (user request 2026-11-18): the pills name the
            places, but nothing shows them as one road. This strip draws the trip
@@ -244,6 +228,31 @@ globalThis.WHERE_TEMPLATE = `
            of them. -->
       <div class="td-route-roadmap" id="td-route-roadmap" role="group"
         aria-label="Route map" data-i18n-aria-label="designer.where.roadmap.label" hidden></div>
+      <!-- Shape and distance are ONE decision line (user request
+           2026-11-18: "lets have a segmented control and then the total
+           distance"): the segmented control says whether the way back is
+           included, and the total sitting right beside it is the number
+           that choice changes — two halves of one answer, so they share a
+           row. Both keep their own ids and hidden rules; the row collapses
+           when neither has anything to say. -->
+      <div class="td-route-foot" id="td-route-foot">
+          <div class="td-route-shape" id="td-route-shape" role="radiogroup" aria-label="Trip shape" data-i18n-aria-label="designer.where.tripShapeAria">
+            <button type="button" class="td-route-shape-opt is-active" id="td-route-shape-oneway" data-shape="oneway" role="radio" aria-checked="true">
+              <span aria-hidden="true">→</span> <span data-i18n="designer.where.shape.oneWay">One way</span>
+            </button>
+            <button type="button" class="td-route-shape-opt" id="td-route-shape-roundtrip" data-shape="roundtrip" role="radio" aria-checked="false">
+              <span aria-hidden="true">↺</span> <span data-i18n="designer.where.shape.roundTrip">Round trip</span>
+            </button>
+            <span class="td-route-shape-hint" id="td-route-shape-hint" data-i18n="designer.where.shape.hint" hidden>Returns to start</span>
+          </div>
+        <div class="td-route-conn" hidden>
+          <span class="td-route-dist" id="td-route-dist" hidden>
+            <span class="td-route-dist-total" data-bind="td-route-dist-total"></span>
+            <span class="td-route-dist-est" id="td-route-dist-est" data-i18n="designer.where.distEstimated" hidden>Estimated (straight line)</span>
+            <span class="td-route-dist-legs td-sr-only" data-bind="td-route-dist-legs"></span>
+          </span>
+        </div>
+      </div>
       <!-- Route actions MOVED INTO #td-route-bar (user request: "integrate it
            with #td-route-bar") — they are the bar's second half now, so this
            chain holds only the input that feeds them: pills and stops (the

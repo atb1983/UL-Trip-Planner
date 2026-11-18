@@ -9952,6 +9952,20 @@
   /* The little roadmap: the route as one linked line. Nodes are real buttons
      (keyboard + screen reader get the same jump the mouse does); the dashed
      road behind them is decorative. */
+  /* Shape + distance, one decision line: the segmented control says whether the
+     way back is included and the total beside it is what that choice changes.
+     The row is a wrapping flex so a narrow rail puts the total under the control
+     instead of squeezing either; the children keep their own margins out of the
+     old head/chain slots. */
+  .td-route-foot {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    margin: 6px 0 2px;
+  }
+  .td-route-foot .td-route-shape { margin: 0; }
+  .td-route-foot .td-route-conn { margin: 0 0 0 auto; }
   .td-route-roadmap {
     position: relative;
     display: flex;
