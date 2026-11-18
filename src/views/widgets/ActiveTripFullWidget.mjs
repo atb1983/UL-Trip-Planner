@@ -1009,7 +1009,13 @@ function _injectActiveTripStyles() {
     // chronology row, and the same record is also reachable from the route
     // pane's own controls; the target still clears the smallest touch floor
     // the shell uses for inline row affordances.
-    '.atf-tl-undo { margin-left:auto; background:none; border:0; color:var(--text-tertiary,#64748b); font-size:10px; font-weight:700; padding:4px 8px; border-radius:6px; cursor:pointer; min-width:32px; min-height:32px; }' +
+    '.atf-tl-acts { margin-left:auto; display:flex; align-items:center; gap:2px; }' +
+    '.atf-tl-undo { background:none; border:0; color:var(--text-tertiary,#64748b); font-size:10px; font-weight:700; padding:4px 8px; border-radius:6px; cursor:pointer; min-width:32px; min-height:32px; }' +
+    '.atf-tl-time-input { width:74px; background:rgba(255,255,255,0.06); border:1px solid var(--border-medium,rgba(255,255,255,0.18)); border-radius:6px; color:var(--text-primary,#f8fafc); font:inherit; font-size:10.5px; padding:3px 4px; margin:0; }' +
+    '.atf-tl-time-input:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:1px; }' +
+    '.atf-tl-foot { display:flex; justify-content:flex-end; gap:6px; padding-top:5px; margin-top:5px; border-top:1px solid rgba(255,255,255,0.06); }' +
+    '.atf-tl-stop { color:var(--text-secondary,#94a3b8); }' +
+    '.atf-tl-stop:hover { color:var(--critical,#ef4444); background:rgba(239,68,68,0.12); }' +
     '.atf-tl-undo:hover { color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.06); }' +
     '.atf-tl-undo:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:1px; }' +
     '.atf-tl-undo[data-atf-tl-undo-armed="true"] { color:var(--warning,#f59e0b); background:rgba(245,158,11,0.14); }' +
@@ -4137,6 +4143,17 @@ function mountActiveTripFull(slotEl, props) {
   // forms a surface has used for the same stop (`<routeKey>-<i>`, `wp-<i>`, or
   // the waypoint's own id), so counting RECORDS counted a stop twice — the
   // route tab read "2/3 stops" with a single ✓ in its timeline (user report
+  // The lifecycle is READ here, never inferred: an aborted trip keeps every
+  // record and every row, but it may not offer a check-in, project a return or
+  // pretend it is still running (§3.12).
+  var _atfLifecycle = 'none';
+  try {
+    if (typeof window !== 'undefined' && window.TripLifecycle
+        && typeof window.TripLifecycle.state === 'function') {
+      _atfLifecycle = String(window.TripLifecycle.state() || 'none');
+    }
+  } catch (_) { _atfLifecycle = 'none'; }
+  var _atfAborted = _atfLifecycle === 'aborted';
   // 2026-11). Resolve every stop against all three forms and count STOPS.
   var _totalWps = routeWps.length;
   var _stopChecked = [];
@@ -5410,9 +5427,9 @@ function mountActiveTripFull(slotEl, props) {
                     (!_isRound && _currentWpIdx === 0 && _plannedStartLbl ? '<div class="atf-rt-metric"><span class="atf-rt-metricval">' + _esc(_plannedStartLbl) + '</span> ' + _esc(_t('widget.activeTrip.route.plannedStartShort', 'planned start')) + '</div>' : '') +
                     (!_isRound && _currentWpIdx > 0 && _nextEtaLbl ? '<div class="atf-rt-metric"><span class="atf-rt-metricval">~ ' + _esc(_nextEtaLbl) + '</span> ETA</div>' : '') +
                   '</div>' +
-                  '<button type="button" id="atf-route-checkin" class="atf-rt-checkin" data-atf-wp-idx="' + _currentWpIdx + '">' +
+                  (_atfAborted ? '' : ('<button type="button" id="atf-route-checkin" class="atf-rt-checkin" data-atf-wp-idx="' + _currentWpIdx + '">' +
                     '✅ ' + _esc(_btnLabel) + (_isRound ? '' : (': ' + _esc(routeWps[_currentWpIdx].name))) +
-                  '</button>' +
+                  '</button>')) +
                 '</div>';
               } else if (_isRound && _rtDeparted) {
                 _nextCard = '<div class="atf-rt-card atf-rt-card--next">' +
@@ -5496,9 +5513,14 @@ function mountActiveTripFull(slotEl, props) {
                   } else {
                     _trLbl = _t('at.trail.arrived', 'Arrived {name}', { name: _tr.name || '' });
                   }
-                  // Every past row exposes its own undo, so the toast is never
-                  // the only way back from a mis-tap (§3.13). The selector is
-                  // the record's own, carried by the projection.
+                  // Every past row exposes its own correction, so a toast is
+                  // never the only way back from a mis-tap (§3.13). The
+                  // selectors are the record's own, carried by the projection.
+                  // A check-in also offers its TIME: a clock that drifted or a
+                  // stop logged from the car park is corrected in place
+                  // (updateCheckin keeps the record), never deleted and
+                  // re-recorded into a different arrival.
+                  var _trActs = '';
                   var _trUndo = '';
                   if (_tr.kind === 'break' && _tr.startedAt != null) {
                     _trUndo = '<button type="button" class="atf-tl-undo" data-atf-tl-undo="break"' +
@@ -5507,6 +5529,12 @@ function mountActiveTripFull(slotEl, props) {
                       ' title="' + _esc(_t('at.trail.undoBreakAria', 'Undo this break')) + '">' +
                       _esc(_t('at.trail.undo', 'Undo')) + '</button>';
                   } else if (_tr.wpId != null && _tr.timestamp != null) {
+                    _trActs = '<button type="button" class="atf-tl-undo" data-atf-tl-edit="checkin"' +
+                      ' data-atf-tl-edit-wp="' + _esc(String(_tr.wpId)) + '"' +
+                      ' data-atf-tl-edit-at="' + _esc(String(_tr.timestamp)) + '"' +
+                      ' aria-label="' + _esc(_t('at.trail.editTimeAria', 'Fix the time of this check-in')) + '"' +
+                      ' title="' + _esc(_t('at.trail.editTimeAria', 'Fix the time of this check-in')) + '">' +
+                      _esc(_t('at.trail.editTime', 'Fix time')) + '</button>';
                     _trUndo = '<button type="button" class="atf-tl-undo" data-atf-tl-undo="checkin"' +
                       ' data-atf-tl-undo-wp="' + _esc(String(_tr.wpId)) + '"' +
                       ' data-atf-tl-undo-at="' + _esc(String(_tr.timestamp)) + '"' +
@@ -5520,8 +5548,11 @@ function mountActiveTripFull(slotEl, props) {
                     '</div>' +
                     '<div class="atf-tl-body"><div class="atf-tl-head">' +
                       _trIco +
-                      '<span class="atf-tl-name">' + _esc(_tlClock(_tr.at)) + ' · ' + _esc(_trLbl) + '</span>' +
-                      _trUndo +
+                      // The time is its own element so the correction can put
+                      // the input where the number is, without re-rendering a
+                      // list the user is reading.
+                      '<span class="atf-tl-name"><span data-atf-tl-time>' + _esc(_tlClock(_tr.at)) + '</span> · ' + _esc(_trLbl) + '</span>' +
+                      ((_trActs || _trUndo) ? '<span class="atf-tl-acts">' + _trActs + _trUndo + '</span>' : '') +
                     '</div></div>' +
                   '</div>';
                 }
@@ -5537,7 +5568,7 @@ function mountActiveTripFull(slotEl, props) {
                 // The projected return, on the chronology's AHEAD side: the
                 // plan's promise and the number that says whether it still
                 // holds, stated once, above the rows that explain it.
-                if (_trailProj && _trailProj.label && !_tl.complete) {
+                if (_trailProj && _trailProj.label && !_tl.complete && !_atfAborted) {
                   _tlRows += '<div class="atf-tl-row">' +
                     '<div class="atf-tl-rail"><div class="atf-tl-dot atf-tl-dot--ahead"></div></div>' +
                     '<div class="atf-tl-body"><div class="atf-tl-head">' +
@@ -5547,7 +5578,18 @@ function mountActiveTripFull(slotEl, props) {
                     '</div></div>' +
                   '</div>';
                 }
-                if (_tl.complete) {
+                // An abort ends the chronology where it happened and keeps
+                // every earlier row: nothing is rolled back, nothing is rounded
+                // up to a completion the walker did not make.
+                if (_atfAborted) {
+                  _tlRows += '<div class="atf-tl-row">' +
+                    '<div class="atf-tl-rail"><div class="atf-tl-dot atf-tl-dot--ahead"></div></div>' +
+                    '<div class="atf-tl-body"><div class="atf-tl-head">' +
+                      _atfTlIco('svgFlag', '#ef4444') +
+                      '<span class="atf-tl-name">' + _esc(_t('at.trail.aborted', 'Trip aborted · finished early')) + '</span>' +
+                    '</div></div>' +
+                  '</div>';
+                } else if (_tl.complete) {
                   _tlRows += '<div class="atf-tl-row">' +
                     '<div class="atf-tl-rail"><div class="atf-tl-dot atf-tl-dot--done"></div></div>' +
                     '<div class="atf-tl-body"><div class="atf-tl-head">' +
@@ -5556,10 +5598,30 @@ function mountActiveTripFull(slotEl, props) {
                     '</div></div>' +
                   '</div>';
                 }
-                if (_tlRows) {
+                // Two exits, neither of them a primary CTA: stop where you are
+                // (behind the shared confirm, reversible) or reopen a trip you
+                // already stopped. Both live at the foot of the chronology,
+                // below the facts they would end.
+                var _tlFoot = '';
+                if (_atfAborted) {
+                  _tlFoot = '<div class="atf-tl-foot">' +
+                    '<button type="button" class="atf-tl-undo" data-atf-reopen="1"' +
+                      ' aria-label="' + _esc(_t('at.trail.reopenAria', 'Reopen this trip with the same records')) + '"' +
+                      ' title="' + _esc(_t('at.trail.reopenAria', 'Reopen this trip with the same records')) + '">' +
+                      _esc(_t('at.trail.reopen', 'Reopen trip')) + '</button>' +
+                  '</div>';
+                } else if (_tlCheckins.length) {
+                  _tlFoot = '<div class="atf-tl-foot">' +
+                    '<button type="button" class="atf-tl-undo atf-tl-stop" data-atf-abort="1"' +
+                      ' aria-label="' + _esc(_t('at.trail.abortAria', 'Stop the trip here — every record is kept')) + '"' +
+                      ' title="' + _esc(_t('at.trail.abortAria', 'Stop the trip here — every record is kept')) + '">' +
+                      _esc(_t('at.trail.abort', 'Stop trip')) + '</button>' +
+                  '</div>';
+                }
+                if (_tlRows || _tlFoot) {
                   _trailHtml = '<div class="atf-rt-card atf-rt-card--trail">' +
                     '<div class="atf-rt-head"><span class="atf-rt-title">' + _esc(_t('at.trail.title', 'Trail')) + '</span></div>' +
-                    '<div class="atf-tl">' + _tlRows + '</div>' +
+                    '<div class="atf-tl">' + _tlRows + '</div>' + _tlFoot +
                   '</div>';
                 }
               } catch (_) { _trailHtml = ''; }
@@ -6137,6 +6199,17 @@ function mountActiveTripFull(slotEl, props) {
     // After the write the widget re-renders from the stores, so progress, the
     // next stop, pace and the chronology cannot keep a stale answer.
     var atfUndoArmed = '';
+    // Re-render from the stores so every derived number recomputes; the tab the
+    // user was reading is put back, because a correction is not a navigation.
+    var _atfRerenderKeepingTab = function () {
+      var tab = '';
+      try {
+        var act = slotEl.querySelector ? slotEl.querySelector('.atf-tab.active') : null;
+        if (act && act.getAttribute) tab = String(act.getAttribute('data-atf-tab') || '');
+      } catch (_) { tab = ''; }
+      mountActiveTripFull(slotEl, props);
+      if (tab && typeof slotEl.__atfActivateTab === 'function') slotEl.__atfActivateTab(tab);
+    };
     var _atfUndoTrailRecord = function (btn, ev) {
       try {
         if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
@@ -6210,21 +6283,149 @@ function mountActiveTripFull(slotEl, props) {
             }
           } catch (_) { /* the write stands even when the toast seam is absent */ }
         }
-        // Re-render from the stores, keeping the tab the user was reading.
-        var uTab = '';
+        _atfRerenderKeepingTab();
+      } catch (_) { /* a correction press never breaks the panel */ }
+    };
+
+    // ── Route tab: correct a check-in's time in place (§3.13) ──────────
+    // A wrong clock is an ordinary event (a record logged from the car park, a
+    // device clock that drifted). The row's own time becomes the input, so the
+    // user edits the number they are looking at; the write goes through
+    // updateCheckin, which keeps the record's identity — the chronology shows
+    // a corrected arrival, not a gap where a real one happened.
+    var _atfEditTrailTime = function (btn, ev) {
+      try {
+        if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        var wpId = String(btn.getAttribute('data-atf-tl-edit-wp') || '');
+        var at = Number(btn.getAttribute('data-atf-tl-edit-at'));
+        if (!wpId || !isFinite(at) || at <= 0) return;
+        var row = (btn.closest && btn.closest('.atf-tl-row')) || null;
+        var host = (row && row.querySelector) ? row.querySelector('[data-atf-tl-time]') : null;
+        if (!host || typeof document === 'undefined' || typeof document.createElement !== 'function') return;
+        var d = new Date(at);
+        var hh = ('0' + d.getHours()).slice(-2);
+        var mm = ('0' + d.getMinutes()).slice(-2);
+        var inp = document.createElement('input');
+        inp.type = 'time';
+        inp.className = 'atf-tl-time-input';
+        inp.value = hh + ':' + mm;
+        if (inp.setAttribute) {
+          inp.setAttribute('data-atf-tl-edit-wp', wpId);
+          inp.setAttribute('data-atf-tl-edit-at', String(at));
+          inp.setAttribute('aria-label', _t('at.trail.editTimeAria', 'Fix the time of this check-in'));
+        }
+        if (host.textContent != null) host.textContent = '';
+        host.appendChild(inp);
+        if (typeof inp.focus === 'function') { try { inp.focus(); } catch (_) { /* focus is a nicety */ } }
+      } catch (_) { /* the row keeps its time if the editor cannot open */ }
+    };
+    // ── Route tab: stop the trip, or reopen it (§3.12) ────────────────
+    // An abort is a lifecycle transition, not a delete: the store keeps every
+    // check-in, break and mark, the percentage stays at what was actually
+    // reached, and the trip is stamped `finished early`. It is never inferred
+    // from lateness, darkness or a hazard, and it asks first through the app's
+    // shared confirmation dialog.
+    var _atfAbortTrip = function () {
+      var LC = (typeof window !== 'undefined') ? window.TripLifecycle : null;
+      if (!LC || typeof LC.abort !== 'function') return;
+      var doAbort = function () {
+        try { LC.abort(Date.now()); } catch (_) { return; }
         try {
-          var uAct = slotEl.querySelector ? slotEl.querySelector('.atf-tab.active') : null;
-          if (uAct && uAct.getAttribute) uTab = String(uAct.getAttribute('data-atf-tab') || '');
-        } catch (_) { uTab = ''; }
-        mountActiveTripFull(slotEl, props);
-        if (uTab && typeof slotEl.__atfActivateTab === 'function') slotEl.__atfActivateTab(uTab);
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast(_t('at.trail.abortDone', 'Trip stopped — every record is kept'), 'success');
+          }
+        } catch (_) {}
+        _atfRerenderKeepingTab();
+      };
+      if (typeof window.globalShowConfirmDialogV2 === 'function') {
+        window.globalShowConfirmDialogV2({
+          title: _t('at.trail.abortTitle', 'Stop this trip?'),
+          message: _t('at.trail.abortBody', 'The trip ends where you are. Every check-in, break and mark is kept, progress stays at what you actually reached, and you can reopen it.'),
+          confirmLabel: _t('at.trail.abortConfirm', 'Stop trip'),
+          cancelLabel: _t('at.trail.abortCancel', 'Keep going'),
+          icon: '⛔',
+          type: 'danger',
+          onConfirm: doAbort
+        });
+        return;
+      }
+      // No dialog seam (headless host): still one explicit press, never a
+      // guess from the clock or the weather.
+      doAbort();
+    };
+    var _atfReopenTrip = function () {
+      var LC = (typeof window !== 'undefined') ? window.TripLifecycle : null;
+      if (!LC || typeof LC.reopen !== 'function') return;
+      try { LC.reopen(); } catch (_) { return; }
+      try {
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast(_t('at.trail.reopenDone', 'Trip reopened'), 'success');
+        }
+      } catch (_) {}
+      _atfRerenderKeepingTab();
+    };
+    var _atfCommitTrailTime = function (input) {
+      try {
+        var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+        var store = (typeof window !== 'undefined') ? window.localStorage : null;
+        if (!WC || !store || typeof WC.updateCheckin !== 'function'
+            || typeof WC.saveCheckins !== 'function' || typeof WC.loadCheckins !== 'function') return;
+        var wpId = String(input.getAttribute('data-atf-tl-edit-wp') || '');
+        var oldAt = Number(input.getAttribute('data-atf-tl-edit-at'));
+        var m = /^(\d{1,2}):(\d{2})$/.exec(String(input.value == null ? '' : input.value));
+        if (!wpId || !isFinite(oldAt) || !m) return;
+        // The corrected clock is the same LOCAL day the record was made on.
+        var d = new Date(oldAt);
+        d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+        var nextAt = d.getTime();
+        if (!isFinite(nextAt)) return;
+        // An arrival cannot be moved into the future: that is not a
+        // correction, and every derived number would claim a walk nobody made.
+        if (nextAt > Date.now()) {
+          try {
+            if (typeof window.globalShowToast === 'function') {
+              window.globalShowToast(_t('at.trail.editTimeFuture', 'That time is in the future — an arrival cannot be moved ahead'), 'error');
+            }
+          } catch (_) {}
+          _atfRerenderKeepingTab();
+          return;
+        }
+        var list = WC.loadCheckins(store, _routeKey) || [];
+        WC.saveCheckins(WC.updateCheckin(list, { wpId: wpId, timestamp: oldAt }, { timestamp: nextAt }), store);
+        try {
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast(_t('at.trail.editTimeDone', 'Time corrected'), 'success');
+          }
+        } catch (_) {}
+        _atfRerenderKeepingTab();
       } catch (_) { /* a correction press never breaks the panel */ }
     };
     var routePaneEl = slotEl.querySelector ? slotEl.querySelector('#atf-pane-route') : null;
     if (routePaneEl && routePaneEl.addEventListener) {
+      // The inline time editor commits on change and abandons on Escape — the
+      // same two keys any time field uses, and neither needs a dialog.
+      routePaneEl.addEventListener('change', function (ev) {
+        var ct = ev && (ev.target || ev.srcElement);
+        if (!ct || !ct.getAttribute || !ct.getAttribute('data-atf-tl-edit-wp')) return;
+        _atfCommitTrailTime(ct);
+      });
+      routePaneEl.addEventListener('keydown', function (ev) {
+        if (!ev || ev.key !== 'Escape') return;
+        var kt = ev.target || ev.srcElement;
+        if (!kt || !kt.getAttribute || !kt.getAttribute('data-atf-tl-edit-wp')) return;
+        if (typeof ev.preventDefault === 'function') ev.preventDefault();
+        _atfRerenderKeepingTab();
+      });
       routePaneEl.addEventListener('click', function (ev) {
         try {
           var _mt = ev && (ev.target || ev.srcElement);
+          var _abBtn = _mt && _mt.closest ? _mt.closest('[data-atf-abort]') : null;
+          if (_abBtn) { _atfAbortTrip(); return; }
+          var _reBtn = _mt && _mt.closest ? _mt.closest('[data-atf-reopen]') : null;
+          if (_reBtn) { _atfReopenTrip(); return; }
+          var _eBtn = _mt && _mt.closest ? _mt.closest('[data-atf-tl-edit]') : null;
+          if (_eBtn) { _atfEditTrailTime(_eBtn, ev); return; }
           var _uBtn = _mt && _mt.closest ? _mt.closest('[data-atf-tl-undo]') : null;
           if (_uBtn) { _atfUndoTrailRecord(_uBtn, ev); return; }
           var _mBtn = _mt && _mt.closest ? _mt.closest('[data-atf-mark]') : null;
