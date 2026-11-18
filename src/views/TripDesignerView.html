@@ -9048,6 +9048,25 @@
        departure/duration is safest (sunrise/sunset + weather). Positioned
        by JS (position: fixed) near the hovered/focused chip so the
        overflow-x:auto chip row never clips it. */
+    /* Pace sanity note under the WHEN chips (user request 2026-11-18): shown
+       only when the chosen departure/return cannot hold the route at the
+       activity's own pace. Amber = tight, red = unrealistic; text only. */
+    .td-when-pace-note {
+      margin: 10px 0 0;
+      padding: 8px 10px;
+      border: 1px solid var(--warning);
+      border-radius: 10px;
+      background: rgba(184, 134, 11, 0.10);
+      color: var(--text-primary);
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+    .td-when-pace-note[hidden] { display: none; }
+    .td-when-pace-note.is-severe {
+      border-color: var(--critical);
+      background: rgba(192, 57, 43, 0.10);
+    }
+
     .td-when-rec-tip {
       position: fixed;
       z-index: 120;

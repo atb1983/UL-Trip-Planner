@@ -539,6 +539,14 @@ globalThis.WHEN_TEMPLATE = `
       <div class="td-inline-picker" id="td-inline-range-picker" role="dialog" aria-label="Start & End" data-i18n-aria-label="designer.when.startEnd" hidden>
         <div id="td-inline-range-host"></div>
       </div>
+      <!-- Pace sanity note (user request 2026-11-18): the WHEN section is where
+           the departure and the return are chosen, so it is where "this window
+           may be unrealistic for this route" belongs — stated beside the Best
+           start / Best return chips the user is comparing against. Reads the
+           ONE feasibility verdict the Trip Score charges (atRouteFeasibility);
+           hidden when there is nothing to grade. role=status: it is announced
+           when it appears, without stealing focus from the chips. -->
+      <p class="td-when-pace-note" id="td-when-pace-note" role="status" hidden></p>
       <!-- Recommended-start/duration tooltip: explains the safest-departure
            reasoning (sunrise/sunset + weather) for the 🛡️ chips. Positioned
            via JS near the hovered/focused chip (position: fixed). -->
