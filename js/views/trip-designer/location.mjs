@@ -783,9 +783,18 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
     btn.addEventListener('click', function () {
       var target = step.target;
       if (!target) return;
+      // TAPPABLE, NOT JUST A LINK (user request 2026-11-18: "make it tappable
+      // so it shows" the picker). Reveal the pill first — the reader should see
+      // the field the picker is about — then open the SAME picker the pill
+      // opens, by field, so the roadmap never grows a second editing path.
       if (typeof target.focus === 'function') { try { target.focus(); } catch (_) { /* no focus */ } }
       if (typeof target.scrollIntoView === 'function') {
         try { target.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (_) { /* no scroll */ }
+      }
+      var field = (typeof target.getAttribute === 'function')
+        ? target.getAttribute('data-field') : '';
+      if (field && typeof tdOpenLocationPicker === 'function') {
+        try { tdOpenLocationPicker(canvasEl, field); } catch (_) { /* the pill stands */ }
       }
     });
     root.appendChild(btn);
