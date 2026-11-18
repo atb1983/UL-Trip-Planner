@@ -1355,13 +1355,22 @@ if (typeof window !== 'undefined') {
 
   const mockScenario = (window.localStorage && window.localStorage.getItem('mock_scenario')) || 'none';
 
+  // Only a CREATED trip is a trip (created-trip marker contract,
+  // js/views/trip-designer/draft.mjs): an un-created draft is scratch state the
+  // designer discards, and reading it here put trip banners on a trip nobody
+  // had created.
   const _getDesignerDraft = function () {
     if (typeof window === 'undefined' || !window.localStorage) return null;
     try {
+      if (typeof window.tdReadCreatedDraft === 'function') return window.tdReadCreatedDraft();
       const raw = window.localStorage.getItem('td_shell_designer_draft');
       if (!raw) return null;
       const draft = JSON.parse(raw);
-      return (draft && typeof draft === 'object' && (draft.origin || draft.activity)) ? draft : null;
+      if (!draft || typeof draft !== 'object') return null;
+      const created = (typeof window.tdDraftIsCreated === 'function')
+        ? window.tdDraftIsCreated(draft)
+        : (draft.created === true || (draft.created === undefined && typeof draft.savedAt === 'string'));
+      return (created && (draft.origin || draft.activity)) ? draft : null;
     } catch (_) { return null; }
   };
 
@@ -3090,11 +3099,22 @@ function globalMountFooter(container) {
       var d = (now && typeof now.getTime === 'function' && !isNaN(now.getTime())) ? now : new Date();
       // Read the designer draft inline: the topbar's _getDesignerDraft lives
       // inside globalMountTopbar, outside this function's scope.
+      // A countdown is for a TRIP: the created-trip marker decides, not the
+      // presence of scratch state (same contract as _getDesignerDraft).
       var draft = null;
       try {
         if (typeof window !== 'undefined' && window.localStorage) {
-          var draw = window.localStorage.getItem('td_shell_designer_draft');
-          if (draw) draft = JSON.parse(draw);
+          if (typeof window.tdReadCreatedDraft === 'function') {
+            draft = window.tdReadCreatedDraft();
+          } else {
+            var draw = window.localStorage.getItem('td_shell_designer_draft');
+            if (draw) draft = JSON.parse(draw);
+            if (draft && typeof draft === 'object'
+                && !(draft.created === true
+                  || (draft.created === undefined && typeof draft.savedAt === 'string'))) {
+              draft = null;
+            }
+          }
         }
       } catch (_) { draft = null; }
       if (!draft || typeof draft !== 'object' || !(draft.origin || draft.activity)) return null;

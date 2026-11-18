@@ -55,6 +55,20 @@ function globalGetDesignerDraft() {
     if (!raw) return null;
     const draft = JSON.parse(raw);
     if (!draft || typeof draft !== 'object') return null;
+    // A DRAFT IS A TRIP ONLY WHEN THE USER PRESSED CREATE TRIP (user rule
+    // 2026-11: "if the user didn't press the create trip CTA, that trip is
+    // considered a discarded trip. we cannot resume a trip that hasn't been
+    // confirmed as created trip"). This reader answered "is there a trip?" from
+    // its own keys, so restarting the app offered Resume for a form that had
+    // merely been typed into (user report 2026-11-18). The predicate lives with
+    // the marker — the created-trip contract in js/views/trip-designer/draft.mjs
+    // — and the inline branch is the same rule for the case where the dashboard
+    // is the first surface evaluated.
+    if (typeof window.tdDraftIsCreated === 'function') {
+      try { if (!window.tdDraftIsCreated(draft)) return null; } catch (_) { /* fall through to the local rule */ }
+    } else if (draft.created !== true && !(draft.created === undefined && typeof draft.savedAt === 'string')) {
+      return null;
+    }
     if (!(draft.origin || draft.activity || draft.destination || draft.durationDays)) return null;
     // B9 — Draft staleness: reject drafts whose trip ended more than 30 days ago.
     // A draft with no startDate/durationDays is kept (can't determine staleness).
