@@ -963,3 +963,84 @@ Two rows contradicted the plan they were drawn from, both reported from one over
 3. **The window was the stale half, so it now follows the plan.** Every camp departure is derived FROM the window (`deriveItinerarySchedule` leaves at `end − travel` and clamps to the end), which makes a stated departure LATER than the window the plan disagreeing with the window — and the window is the one that was sized before the night. `tdTripEndDate` now clamps its end to `tdPlanStatedCampDeparture(state)` (the latest `itinerarySchedule.overnightCamps[].plannedDepartAt`). The clamp only moves an end OUT: a schedule arrival earlier than the window never pulls the trip in, and no schedule leaves every shape exactly as it was. Because a clamped window ends at the departure itself, the log treats "arrive at the minute you leave" as the same false claim and drops it too.
 
 Both log rules are asserted in `ActiveTripView.tests.js`: an overnight fixture proves no `intakeAdvice` row lands inside the camp-to-departure window while the day still carries advice, and proves the departure survives while no homecoming is restated at the stale window end — or at the camp-out minute. The clamp itself is asserted in `js/views/trip-designer/when-window.tests.js` (later departure moves out, latest night wins, stale schedule never pulls in, day trips untouched, malformed schedule ignored).
+
+### Revision 15 (2026-11-18) — the whole log, audited row by row
+
+Scope: every row the trip log can state, from `atBuildTripTimelineRows`
+(`src/views/ActiveTripView.mjs:8050–8926`) through the renderer
+(`atRenderBriefingTimeline`, `:9840`), its CSS (`src/views/ActiveTripView.html:8910–9420`),
+and its three consumers — the live log, `TripSummaryWidget` (`:727`) and the
+printed report (`js/print-export.mjs:542` via `atTimelineSummaryRows`).
+Verified against `ActiveTripView.tests.js`, `ActiveTripView.3phase.tests.js`,
+`audit:i18n-parity` (9754/9754 keys) and `audit:doc-inventory`.
+
+#### 15.1 Row inventory
+
+| Row | Cat | Reads (one owner per fact) | States | Cap |
+|---|---|---|---|---|
+| `created` | plan | `draft.createdAt` | done ✓ | 1 |
+| `plannedStart` | plan | `draft.startDate` / schedule start stop | pending, done, `is-late` (+ waiting copy), `is-next` | 1 |
+| `started` | live | confirm state `startedAt` | done ✓ | 1 |
+| `camp` | plan | `itinerarySchedule.overnightCamps[].plannedArriveBy`, clock via `TripTimeAdvisor.recommendedCamp` | pending, past, done | 1/night |
+| `campOut` | plan | the same camp's `plannedDepartAt` | pending, past | 1/night |
+| `eta` | plan | schedule stops' `plannedArrivalAt` (future only) | pending, past | uncapped |
+| `destination` | plan | schedule destination stop; else midpoint (round trip) or window end | pending, past | 1 |
+| `return` | plan | schedule return stop; else the window end | pending, past | 1 |
+| `plannedReturn` | plan | window end when the plan names no destination | pending, past | 1 |
+| `bestStart` / `bestCamp` / `bestReturn` | advice | `TripTimeAdvisor.recommendedDepart` / `recommendedCamp` / `recommendedReturn` | dropped once started and in the past | 2–3 |
+| `pitchCamp` / `pitchBreak` | pitch | `TripTimeAdvisor` per night | pending, past | ≤6/night set |
+| `intakeAdvice` | intake | `HydrationScenarioCalculator` + `MealLibrary` picks, spread over the awake window | pending | ≤8 drinks, ≤4 meals |
+| `intake` | intake | journal day `intake[]` entries (timed only) | past | ≤60/day |
+| `checkin` | live | `WaypointCheckins.loadCheckins` since trip start | past | uncapped |
+| `break` | live | `WaypointCheckins.loadBreaks` | past | uncapped |
+| `pace` | live | `WaypointCheckins.paceSummary` (needs ≥2 located check-ins) | past | 1 |
+| `note` | notes | `td_notes` since start | past | ≤40 |
+| `journal` | notes | `td_active_trip_journal` moments (timed only) | past | ≤40/day |
+| `hazard` | weather | `atDeriveWeatherOnlyAdvisories`, `high`/`med` with a real instant | pending, past | ≤30 |
+| `sunrise` / `sunset` | sun | `window.__tdLastWeatherData` payload | pending, past | ≤2/day, ≤4 extra days |
+| `dusk` | sun | `TripTimeAdvisor.civilTwilightWindow`, first day | pending, past | 1 |
+| `check-*` | plan (structure) | `atBuildTripChecks` — the same predicates the deploy gate reads | pending, done, na, `is-next`, door (gear) | 3 |
+
+Row vocabulary: `is-done` (✓, struck), `is-pending` (empty pill), `is-past` (dimmed),
+`is-late` (amber, planned start passed), `is-next` (accent wash, exactly one at a time),
+`is-na` (muted italic — "nothing to review" is not work done).
+
+#### 15.2 Findings
+
+| # | Sev | Finding | Evidence |
+|---|---|---|---|
+| F1 | med | Timestamps are English-only and 24-hour. `atTimelineWhen`/`_atTlDayLabel` carry a hardcoded `['Jan','Feb',…]`; the day separator beside them uses `toLocaleDateString`, so the two disagree in ES and every clock ignores the locale's 12/24-hour choice. | `atTimelineWhen`, `_atTlDayLabel`, separator in `atRenderBriefingTimeline` |
+| F2 | med | The trip-window band's `aria-label` is built as `'Trip range: …'` in English — the one remaining un-keyed string on this surface. | `atTimelineTripWindowHtml`; no `at.timeline.tripRangeAria` key |
+| F3 | med | Every row repeats the full date ("Nov 18 · 16:37") although the day rule above already states the day, and the stamp lives in a fixed `92px` column that a longer localized stamp would not fit. | row CSS `.at-tl-row`; `atTimelineWhen` |
+| F4 | low | The Earlier disclosure is spliced through a text sentinel: `html += '__AT_TL_EARLIER__'`, then `split/join` at the end. A note or journal line containing that literal is replaced by the button markup and the body loses its toggle. | `atRenderBriefingTimeline` (`__AT_TL_EARLIER__` + its `split/join`) |
+| F5 | med | Hazard rows carry only `high`/`med` advisories with a real instant, so the log can be silent while the Conditions card lists the same day's lower advisories — nothing states "see conditions" or "no timed hazards". | the hazard block in `atBuildTripTimelineRows` |
+| F6 | low | Sun rows read only the weather payload, while Pitch, advice and the quiet windows read `TripTimeAdvisor`. With no payload the Sun category vanishes even though the same advisor could state the day's light. Two owners for one fact. | the sun block vs `atTimelinePitchNights` / `atTimelineQuietWindows` |
+| F7 | low | The caps are asymmetrical: notes, journal, intake, hazards and advice are capped, but check-ins, breaks and schedule stops are unbounded — and those are exactly what a 40-stop or multi-day trip produces most of. | builder caps above |
+| F8 | low | `atRenderBriefingTimeline` catches everything and returns `false` with no diagnostic, so a builder throw leaves the previous HTML (or nothing) and the panel has only "empty" and "all hidden" states — no error state, no retry. | the outer `try/catch` of `atRenderBriefingTimeline` |
+| F9 | low | Rows are `div`s with no list semantics (`role="list"`/`listitem`), and the day separators sit among them as peers. Done/pending is class + ✓ (a non-colour cue exists), but the structure is not announced. | the `at-tl-row` markup and `at-tl-day` separator in `atRenderBriefingTimeline` |
+| F10 | low | Category filters are per-session only (deliberate, documented). A reader who hides Weather on every trip re-hides it after each reload. | `AT_TIMELINE_CATS` / `atTimelineFilters` |
+| F11 | low | One stable sort by `at` means same-minute rows keep builder order, so `Camp · night 1`, `Pitch · best camp` and `Best camp` stack in the order they were pushed, not by importance. | the final `out.sort` of `atBuildTripTimelineRows` |
+| F12 | low | Drink advice is one per hour whatever the distance, elevation or heat; the plan supplies the total, the spacing is a rule of thumb that the row does not admit. | the `intakeAdvice` drink loop in `atBuildTripTimelineRows` |
+
+Verified deliberate (not findings): the pre-start log hides the live cursor and the pace
+row; checks are not log rows; there is no scroll-to-now; the Earlier fold never hides a
+record (check-in, break, note, journal, intake, pace); day rules never appear inside the
+Earlier body; advice is dropped after a start; a camp earlier than the trip is dropped;
+the window is now plan-aware (Revision 14).
+
+#### 15.3 Suggestions, in value order
+
+1. **Localize the stamp and stop repeating the date (F1, F3).** Format through `toLocaleString` with explicit month/day/time options, and let a row under a day rule print clock-only. Why: two rows of the same day currently spend 92px each on a date the rule above already states, and ES users get English months beside a Spanish day rule. Where: `atTimelineWhen`/`_atTlDayLabel` + the row renderer. Test: an ES-locale render asserts no `Jan`–`Dec` literal and one localized time format; a same-day stream asserts the clock-only form.
+2. **Key the trip-window aria label (F2).** Add `at.timeline.tripRangeAria` (EN + ES) and pass the already-computed parts as variables. Test: i18n parity plus an assertion that the ES render has no `Trip range:`.
+3. **One owner for the day's light (F6).** When `__tdLastWeatherData` is absent, fall back to `TripTimeAdvisor.computeSunTimes` for the trip's own days — the same seam Pitch and the quiet windows already use. Test: a sandbox with the advisor but no payload still renders `sunrise`/`sunset` for the window's days.
+4. **State hazard silence honestly (F5).** Either drop the severity floor and render `low` rows muted, or add one quiet row when advisories were filtered: "Trip conditions · N advisories". Test: a fixture with only a low advisory states something rather than nothing, and does not claim a hazard time the advisory lacks.
+5. **Kill the sentinel (F4).** Replace `__AT_TL_EARLIER__` with an index into a pending-parts array (or a token row text is escaped against). Test: a note whose text is exactly `__AT_TL_EARLIER__` renders as text and the disclosure still toggles.
+6. **Give the log an error state (F8).** Record the failure through the existing browser log seam and render a muted "Log unavailable — retry" row with a retry control instead of silently keeping stale HTML. Test: force the builder to throw and assert the retry row plus one logged line.
+7. **Cap and summarise the growing sources (F7).** Above N rows, fold the oldest check-ins/breaks into the Earlier body with a count (the panel grows now, so this is about a 40-stop trip, not a misplaced row). Test: 60 check-ins produce ≤N visible rows plus a counted remainder.
+8. **Announce the structure (F9).** `role="list"` on the stream, `role="listitem"` per row, separators as `role="presentation"` (the day's name stays in the visible rule and its `aria-label`). Test: ARIA assertions on a rendered stream.
+9. **Rank same-minute rows (F11).** Give kinds a documented rank (`camp` before `bestCamp` before `pitchCamp`) and sort by `(at, rank)`; assert the order in a fixture where all three land at one minute.
+10. **Make the drink cadence honest (F12).** Derive spacing from the route's own remaining minutes when the pace seam has them, and label the row "about every hour" when it does not. Test: two trips with different distances produce different cadences, and the unmeasured one says "about".
+
+Not proposed: persisting the filter state (F10) — a reading preference that outlives the
+session needs its own key, owner and migration, which is more than the convenience is worth
+today.
