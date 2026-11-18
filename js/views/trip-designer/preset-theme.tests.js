@@ -132,5 +132,16 @@ check('each point states the leg that reaches it, gaps included', () => {
   assert.strictEqual(JSON.stringify(sb.tdLegByPoint(2, [], [])), JSON.stringify([0, 0]));
 });
 
+check('a stop states its distance from the start, not from the previous stop', () => {
+  const sb = buildSandbox({});
+  // 3 points, legs 10 and 6 → the middle point is 10 km out, the last 16 km.
+  assert.strictEqual(JSON.stringify(sb.tdDistanceByPoint(3, [10, 6], [1, 2])),
+    JSON.stringify([0, 10, 16]));
+  // A skipped duplicate gap must not carry its distance forward twice.
+  assert.strictEqual(JSON.stringify(sb.tdDistanceByPoint(4, [10, 6], [1, 3])),
+    JSON.stringify([0, 10, 10, 16]));
+  assert.strictEqual(JSON.stringify(sb.tdDistanceByPoint(2, [], [])), JSON.stringify([0, 0]));
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed === 0 ? 0 : 1);

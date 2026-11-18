@@ -776,6 +776,48 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
   });
 };
 
+// Each STOP row states how far it is from the start (user request 2026-11-18).
+// The chain's filled pills are the same list the roadmap numbers, so a stop's
+// figure here and its node's place there cannot disagree; when the pill list and
+// the measured points cannot be aligned, the row states nothing rather than a
+// number attached to the wrong place.
+globalThis.tdRenderStopDistances = function tdRenderStopDistances(canvasEl, kmByPoint) {
+  var stopsHost = (canvasEl && typeof canvasEl.querySelector === 'function')
+    ? canvasEl.querySelector('#td-extra-dests') : null;
+  if (!stopsHost || typeof stopsHost.querySelectorAll !== 'function') return;
+  var stops = stopsHost.querySelectorAll('.td-location-pill');
+  var chain = [];
+  var origin = canvasEl.querySelector('#td-pill-origin');
+  if (origin) chain.push(origin);
+  for (var c = 0; c < stops.length; c++) chain.push(stops[c]);
+  var dest = canvasEl.querySelector('#td-pill-dest');
+  if (dest) chain.push(dest);
+  var steps = (typeof tdRoadmapSteps === 'function') ? tdRoadmapSteps(chain) : [];
+  var aligned = !!kmByPoint && steps.length === kmByPoint.length;
+  var startLabel = steps.length ? steps[0].label : '';
+  for (var i = 0; i < stops.length; i++) {
+    var pill = stops[i];
+    var el = (pill && typeof pill.querySelector === 'function')
+      ? pill.querySelector('[data-bind="td-stop-dist"]') : null;
+    if (!el) continue;
+    var km = 0;
+    if (aligned) {
+      for (var j = 0; j < steps.length; j++) {
+        if (steps[j].target === pill) { km = Number(kmByPoint[j]) || 0; break; }
+      }
+    }
+    if (km > 0) {
+      el.hidden = false;
+      el.textContent = _tdDistFmt(km) + ' km';
+      el.setAttribute('title', _tdDistFmt(km) + ' km from ' + startLabel);
+    } else {
+      el.hidden = true;
+      el.textContent = '';
+      el.removeAttribute('title');
+    }
+  }
+};
+
 globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, state) {
   // The pills ARE the roadmap's input, so the pass that redraws them redraws
   // the road — no second listener, and no state of its own.
@@ -787,6 +829,10 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
   if (!strip) return;
   var conn = canvasEl.querySelector('.td-route-conn');
   function _hideConn() {
+    // Nothing measured: the stop rows must not keep a stale figure.
+    if (typeof tdRenderStopDistances === 'function') {
+      try { tdRenderStopDistances(canvasEl, null); } catch (_) { /* best-effort */ }
+    }
     strip.hidden = true;
     if (conn) { conn.hidden = true; conn.setAttribute('aria-hidden', 'true'); }
   }
@@ -864,11 +910,14 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
   var total = 0;
   for (var li = 0; li < legs.length; li++) total += legs[li];
   // Every node after the first now states the leg that reaches it.
+  var _byPoint = (typeof tdLegByPoint === 'function') ? tdLegByPoint(pts.length, legs, legEnds) : null;
+  var _fromStart = (typeof tdDistanceByPoint === 'function')
+    ? tdDistanceByPoint(pts.length, legs, legEnds) : null;
   if (typeof tdRenderRouteRoadmap === 'function') {
-    try {
-      tdRenderRouteRoadmap(canvasEl,
-        (typeof tdLegByPoint === 'function') ? tdLegByPoint(pts.length, legs, legEnds) : null);
-    } catch (_) { /* the labels are additive */ }
+    try { tdRenderRouteRoadmap(canvasEl, _byPoint); } catch (_) { /* the labels are additive */ }
+  }
+  if (typeof tdRenderStopDistances === 'function') {
+    try { tdRenderStopDistances(canvasEl, _fromStart); } catch (_) { /* additive too */ }
   }
 
   strip.hidden = false;

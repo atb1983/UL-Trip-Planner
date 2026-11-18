@@ -955,6 +955,7 @@ globalThis.tdAddExtraDestination = function tdAddExtraDestination(canvasEl) {
   pill.setAttribute('role', 'button');
   var stopLabel = tdResolveBadgeText('designer.where.stop.empty', 'Stop {n}').replace('{n}', String(idx));
   var removeStopLabel = tdResolveBadgeText('designer.where.stop.remove', 'Remove stop');
+  var editStopLabel = tdResolveBadgeText('designer.where.editStopAria', 'Edit stop');
   // WAYPOINT #N kicker (user request): a permanent index label at the
   // LEFT of each stop pill, ahead of the place name, so route order is
   // readable at a glance. {n} is substituted per pill + kept in sync by
@@ -969,6 +970,7 @@ globalThis.tdAddExtraDestination = function tdAddExtraDestination(canvasEl) {
   // These two labels land in ATTRIBUTES, so they are escaped at the boundary
   // (a translated string is untrusted input like any other).
   var escAttr = (typeof tdEscapeHtml === 'function') ? tdEscapeHtml : function (s) { return String(s == null ? '' : s); };
+  var editSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m4 16-.8 4.8L8 20l11-11a2.1 2.1 0 0 0-3-3L5 17"></path><path d="m14.5 7.5 2 2"></path></svg>';
   var moveSvg = function (d) {
     return '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + d + '"></path></svg>';
   };
@@ -976,10 +978,15 @@ globalThis.tdAddExtraDestination = function tdAddExtraDestination(canvasEl) {
     '<span class="td-pill-ico" aria-hidden="true">⚑</span>' +
     '<span class="td-pill-wp">' + wpLabel + '</span>' +
     '<span class="td-pill-text">' + stopLabel + '</span>' +
+    '<span class="td-stop-dist" data-bind="td-stop-dist" hidden></span>' +
     '<button type="button" class="td-pill-move td-pill-move--up" aria-label="' + escAttr(moveUpLabel) + '" title="' + escAttr(moveUpLabel) + '" data-move="up">' + moveSvg('m6 15 6-6 6 6') + '</button>' +
     '<button type="button" class="td-pill-move td-pill-move--down" aria-label="' + escAttr(moveDownLabel) + '" title="' + escAttr(moveDownLabel) + '" data-move="down">' + moveSvg('m6 9 6 6 6-6') + '</button>' +
+    // The row ENDS in edit → remove, both parked at the right (user request
+    // 2026-11-18: the ▸ marker was decoration where an action belonged). The
+    // pencil needs no handler of its own: the pill's click opens the picker,
+    // exactly like the start/end pencils, and only ✕ stops propagation.
+    '<button type="button" class="td-pill-edit" aria-hidden="true" tabindex="-1" aria-label="' + escAttr(editStopLabel) + '">' + editSvg + '</button>' +
     '<button type="button" class="td-pill-remove" aria-label="' + removeStopLabel + '" data-remove="' + destId + '">✕</button>' +
-    '<span class="td-pill-arrow" aria-hidden="true">▸</span>' +
     '<input type="hidden" id="' + destId + '" />';
   container.appendChild(pill);
 
