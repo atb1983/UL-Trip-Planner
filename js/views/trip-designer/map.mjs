@@ -38,6 +38,34 @@ globalThis.tdReadSavedRoutes = function tdReadSavedRoutes() {
   return [];
 };
 
+// The picker's list must never be older than the store (user report
+// 2026-11-18: "I added a new route but this wasn't updated"). The panel keeps
+// its own route list in memory, and a route created in the fullscreen map — or
+// in another tab — lands in `td_saved_routes` without that list necessarily
+// seeing it. Storage is the source of truth; the panel is only the fallback for
+// a host that has no flat key at all.
+globalThis.tdReadSavedRoutesFresh = function tdReadSavedRoutesFresh() {
+  var stored = null;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      var raw = localStorage.getItem('td_saved_routes');
+      if (raw) {
+        var arr = JSON.parse(raw);
+        if (Array.isArray(arr)) stored = arr;
+      }
+    }
+  } catch (_) { stored = null; }
+  if (stored && stored.length) return stored;
+  var fromPanel = [];
+  try {
+    if (typeof window !== 'undefined' && window.SavedRoutesPanel
+        && typeof window.SavedRoutesPanel.getRoutes === 'function') {
+      fromPanel = window.SavedRoutesPanel.getRoutes() || [];
+    }
+  } catch (_) { fromPanel = []; }
+  return (fromPanel && fromPanel.length) ? fromPanel : (stored || fromPanel || []);
+};
+
 globalThis.tdRouteWaypointLabel = function tdRouteWaypointLabel(wp) {
   if (!wp) return '';
   if (wp.name && String(wp.name).trim() && !tdLooksLikeCoords(String(wp.name))) return String(wp.name).trim();
@@ -195,7 +223,8 @@ globalThis.tdRenderRouteList = function tdRenderRouteList(canvasEl, query) {
   var list = canvasEl.querySelector('#td-route-list');
   var empty = canvasEl.querySelector('#td-route-picker-empty');
   if (!list) return;
-  var routes = tdReadSavedRoutes();
+  var routes = (typeof tdReadSavedRoutesFresh === 'function')
+    ? tdReadSavedRoutesFresh() : tdReadSavedRoutes();
   query = (query || '').trim().toLowerCase();
   var filtered = [];
   for (var i = 0; i < routes.length; i++) {
@@ -1063,6 +1092,27 @@ globalThis.tdOpenRoutePicker = function tdOpenRoutePicker(canvasEl) {
   picker.hidden = false;
   void picker.offsetWidth;
   picker.classList.add('open');
+  // Keep the list live while the drawer is open: a route saved from the
+  // fullscreen map returns focus to the page, and another tab changes the
+  // store — both must repaint the rows instead of leaving the stale list (user
+  // report 2026-11-18). Bound once; the closure holds the shell canvas node,
+  // which persists across designer remounts (same pattern as the Escape
+  // listener below).
+  if (!globalThis._tdRouteListSyncBound) {
+    globalThis._tdRouteListSyncBound = true;
+    var _tdRefreshOpenList = function () {
+      var p = canvasEl && canvasEl.querySelector ? canvasEl.querySelector('#td-route-picker') : null;
+      if (!p || p.hidden) return;
+      var s = canvasEl.querySelector('#td-route-search');
+      try { tdRenderRouteList(canvasEl, s ? s.value : ''); } catch (_) { /* the rows stand */ }
+    };
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('focus', _tdRefreshOpenList);
+      window.addEventListener('storage', function (ev) {
+        if (!ev || !ev.key || ev.key === 'td_saved_routes') _tdRefreshOpenList();
+      });
+    }
+  }
   var search = canvasEl.querySelector('#td-route-search');
   if (search) {
     search.value = '';
