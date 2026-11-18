@@ -396,6 +396,7 @@ var TP_CSS = ''
   + '.tp-ribbon-slots{display:flex;align-items:flex-end;gap:3px;padding-top:3px}'
   + '.tp-rslot{display:flex;flex-direction:column;align-items:center;gap:3px;flex:1;min-width:0;padding:0;border:none;background:transparent;cursor:pointer;font-family:inherit}'
   + '.tp-rslot:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px;border-radius:4px}'
+  + '.tp-rslot.is-past{opacity:0.35;cursor:not-allowed}'
   + '.tp-rslot-bar-wrap{width:100%;height:34px;display:flex;align-items:flex-end;justify-content:center;border-radius:4px;background:rgba(255,255,255,0.04);overflow:hidden}'
   + '.tp-rslot-bar{width:100%;min-height:4px;border-radius:3px 3px 0 0;background:rgba(6,182,212,0.55);transition:all 0.2s}'
   + '.tp-rslot-bar.rain-mid{background:rgba(245,158,11,0.7)}'
@@ -1909,13 +1910,28 @@ function _buildDepartureRibbon(wData, locale, cmp) {
   }
   hours.sort(function (a, b) { return a - b; });
   var slots = '';
+  var nowMs = Date.now();
+  var midnightMs = _tripDayMidnightMs(cmp && cmp.startMs);
   for (var i = 0; i < hours.length; i++) {
     var hr = hours[i];
     var rain = rainAtStart(wData, hr, tripDay);
     var hgt = rain == null ? 4 : Math.max(5, Math.min(100, Math.round(rain)));
     var cls = (rain == null || rain <= 30) ? 'rain-low' : (rain <= 60 ? 'rain-mid' : 'rain-high');
-    var marks = (hr === cmp.origHour ? ' is-orig' : '') + (hr === cmp.recHour ? ' is-rec' : '');
-    slots += '<button type="button" class="tp-rslot' + marks + '" data-tp-hour="' + hr + '" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.ribbon.slotTitle', '{time} · {rain}% rain', { time: padHour(hr), rain: rain == null ? '—' : Math.round(rain) })) + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.ribbon.selectAria', 'Select {time} as the departure hour', { time: padHour(hr) })) + '">'
+    // Hours already behind the clock stay visible (the window is a span the
+    // user reads) but are not selectable: locking one would apply a start in
+    // the past — the same mistake as recommending it.
+    var past = midnightMs != null && (midnightMs + hr * 3600000) <= nowMs;
+    var marks = (hr === cmp.origHour ? ' is-orig' : '') + (hr === cmp.recHour ? ' is-rec' : '')
+      + (past ? ' is-past' : '');
+    var slotTitle = past
+      ? _t(locale, 'dashboard.widget.tripDialer.ribbon.pastSlot', '{time} has already passed', { time: padHour(hr) })
+      : _t(locale, 'dashboard.widget.tripDialer.ribbon.slotTitle', '{time} · {rain}% rain', { time: padHour(hr), rain: rain == null ? '—' : Math.round(rain) });
+    var slotAria = past
+      ? slotTitle
+      : _t(locale, 'dashboard.widget.tripDialer.ribbon.selectAria', 'Select {time} as the departure hour', { time: padHour(hr) });
+    slots += '<button type="button" class="tp-rslot' + marks + '"'
+      + (past ? ' disabled aria-disabled="true"' : ' data-tp-hour="' + hr + '"')
+      + ' title="' + _esc(slotTitle) + '" aria-label="' + _esc(slotAria) + '">'
       + '<span class="tp-rslot-bar-wrap"><span class="tp-rslot-bar ' + cls + '" style="height:' + hgt + '%;"></span></span>'
       + '<span class="tp-rslot-hour">' + padHour(hr).slice(0, 2) + '</span>'
       + '</button>';
@@ -1928,6 +1944,16 @@ function _buildDepartureRibbon(wData, locale, cmp) {
     + '<span class="tp-ribbon-delta">' + _esc(_t(locale, 'dashboard.widget.tripDialer.ribbon.delta', 'Clear window: {time}', { time: padHour(cmp.recHour) })) + ' · ' + _esc(recRainTxt) + '</span></div>'
     + '<div class="tp-ribbon-slots">' + slots + '</div>'
     + '</div>';
+}
+
+// Local midnight of the trip day, from the trip start instant. Used to tell
+// whether a whole-hour departure option on that day is still ahead of the
+// clock.
+function _tripDayMidnightMs(startMs) {
+  if (typeof startMs !== 'number' || !isFinite(startMs)) return null;
+  var d = new Date(startMs);
+  var ms = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  return isFinite(ms) ? ms : null;
 }
 
 // Rain probability at a given hour (0-23) from the requested trip day (or
@@ -1963,16 +1989,32 @@ function _elevationContourPath(stops) {
 // Nearest clear departure hour (rain up to 40% or no data at that hour) to
 // the original start hour — the departure-window comparison dialog AND the
 // shift action both resolve the recommendation through this single helper.
-function findClearHour(wData, startHour, fallback, day) {
+//
+// `startMs` (the trip start instant) bounds the candidates to hours the user
+// can still depart on. The trip day's hourly payload covers the whole day,
+// including the hours that are already behind the clock, so without the bound
+// the nearest clear hour was frequently the morning's — the card said "Shift
+// earlier to 06:00" at 13:45 (user report 2026-11). A past hour is not a
+// departure option. When nothing is left ahead of the clock, `fallback` wins;
+// the weather card passes null there and states the hazard without naming a
+// shift hour.
+function findClearHour(wData, startHour, fallback, day, startMs) {
   var tripDay = day || ((wData && wData.days) ? wData.days[0] : null);
   if (!tripDay || !Array.isArray(tripDay.hourly)) {
     return { hour: fallback, rain: null };
   }
+  // A candidate is a wall-clock hour ON THE TRIP DAY, so "already passed" is
+  // judged against that day's local midnight — not against the slot's raw
+  // timestamp, which payloads and fixtures do not always align with the trip
+  // date. No start instant means no date to judge, so nothing is dropped.
+  var midnightMs = _tripDayMidnightMs(startMs);
+  var nowMs = Date.now();
   var best = null;
   var bestDist = Infinity;
   var hourly = tripDay.hourly;
   for (var i = 0; i < hourly.length; i++) {
     var hh = new Date((hourly[i].dt || 0) * 1000).getHours();
+    if (midnightMs != null && (midnightMs + hh * 3600000) <= nowMs) continue;
     var rr = rainAtStart(wData, hh, tripDay);
     if (rr == null || rr <= 40) {
       var dist = Math.abs(hh - startHour);
@@ -3907,16 +3949,24 @@ function mountTripDialerWidget(slotEl, props) {
         // The recommendation (nearest clear hour) is resolved ONCE here and
         // carried on the suggestion, so the comparison dialog and the apply
         // action can never disagree about the recommended start.
-        var _recH = findClearHour(wData, startHour, 6, _startDay);
-        var _shiftLater = _recH.hour > startHour;
-        var _shiftEarlier = _recH.hour < startHour;
-        var _sugKey = _shiftLater ? 'dashboard.widget.tripDialer.sugWeatherLater'
-          : (_shiftEarlier ? 'dashboard.widget.tripDialer.sugWeatherEarlier' : 'dashboard.widget.tripDialer.sugWeather');
-        var _sugFallback = _shiftLater
-          ? 'Rain at {time} ({pct}%). Shift later to {rec} to avoid it.'
-          : (_shiftEarlier
-            ? 'Rain at {time} ({pct}%). Shift earlier to {rec} to avoid it.'
-            : 'Rain at {time} ({pct}%). Shift start to avoid it.');
+        // The recommendation is bounded by the CLOCK, not just by the start
+        // hour: a clear 06:00 is not an option at 13:45. With no clear hour
+        // left ahead, the card states the hazard and offers Review Hazard —
+        // never a time the user cannot travel at.
+        // An undated legacy draft has no day to judge the clock against, so it
+        // keeps the unbounded scan; a dated trip gets the floor.
+        var _recH = findClearHour(wData, startHour, null, _startDay, _startMs);
+        var _hasRec = _recH.hour != null && _recH.hour !== startHour;
+        var _shiftLater = _hasRec && _recH.hour > startHour;
+        var _shiftEarlier = _hasRec && _recH.hour < startHour;
+        var _sugKey = !_hasRec ? 'dashboard.widget.tripDialer.sugWeatherNoWindow'
+          : (_shiftLater ? 'dashboard.widget.tripDialer.sugWeatherLater'
+            : 'dashboard.widget.tripDialer.sugWeatherEarlier');
+        var _sugFallback = !_hasRec
+          ? 'Rain at {time} ({pct}%). No clear window left — shift the start instead.'
+          : (_shiftLater
+            ? 'Rain at {time} ({pct}%). Shift later to {rec} to avoid it.'
+            : 'Rain at {time} ({pct}%). Shift earlier to {rec} to avoid it.');
         // Rain ≥ 30% is a HIGH red hazard on the Active Trip (WX_THRESH.RAIN),
         // so the card must match that severity (red tint + Review Hazard
         // primary, same as the freeze card) instead of a muted amber. The
@@ -3926,21 +3976,34 @@ function mountTripDialerWidget(slotEl, props) {
           cls: rainSevere ? 'tp-sug-red' : 'tp-sug-warn', icon: _tpI('svgCloudSun', '🌤️'), id: 'tp-sug-weather',
           title: _t(locale, 'dashboard.widget.tripDialer.titleWeatherShift', 'Weather Window Shift'),
           html: _t(locale, _sugKey, _sugFallback,
-            { time: padHour(startHour), pct: Math.round(rain), rec: padHour(_recH.hour) }),
+            _hasRec
+              ? { time: padHour(startHour), pct: Math.round(rain), rec: padHour(_recH.hour) }
+              : { time: padHour(startHour), pct: Math.round(rain) }),
           dismissId: 'tp-dsm-weather', rule: 'weather_shift',
-          compare: { origHour: startHour, origRain: rain, recHour: _recH.hour, recRain: _recH.rain, startMs: _startMs }
+          // No comparison (and so no Shift action) without a real future
+          // recommendation — a diff built on a fallback hour is how a past
+          // start used to reach the Apply button.
+          compare: _hasRec
+            ? { origHour: startHour, origRain: rain, recHour: _recH.hour, recRain: _recH.rain, startMs: _startMs }
+            : null
         };
         if (rainSevere) {
           rainSug.actionCls = 'tp-btn-action tp-btn-red';
           rainSug.actionLabel = _t(locale, 'dashboard.widget.tripDialer.actReviewHazard', 'Review Hazard');
           rainSug.actionId = 'tp-act-rain-review';
-          rainSug.action2Cls = 'tp-btn-action tp-btn-warn';
-          rainSug.action2Label = _t(locale, 'dashboard.widget.tripDialer.actShift', 'Shift');
-          rainSug.action2Id = 'tp-act-shift';
-        } else {
+          if (_hasRec) {
+            rainSug.action2Cls = 'tp-btn-action tp-btn-warn';
+            rainSug.action2Label = _t(locale, 'dashboard.widget.tripDialer.actShift', 'Shift');
+            rainSug.action2Id = 'tp-act-shift';
+          }
+        } else if (_hasRec) {
           rainSug.actionCls = 'tp-btn-action tp-btn-warn';
           rainSug.actionLabel = _t(locale, 'dashboard.widget.tripDialer.actShift', 'Shift');
           rainSug.actionId = 'tp-act-shift';
+        } else {
+          rainSug.actionCls = 'tp-btn-action tp-btn-warn';
+          rainSug.actionLabel = _t(locale, 'dashboard.widget.tripDialer.actReviewHazard', 'Review Hazard');
+          rainSug.actionId = 'tp-act-rain-review';
         }
         sugs.push(rainSug);
       }
@@ -5697,7 +5760,9 @@ function mountTripDialerWidget(slotEl, props) {
   });
   wireById('tp-act-compare-apply', function () {
     var cmp = slotEl._tpCompare;
-    applyWeatherShift(slotEl, props, cmp ? cmp.recHour : 6);
+    // Only an actually resolved recommendation applies — never the old 06:00
+    // fallback, which could be behind the clock.
+    if (cmp && typeof cmp.recHour === 'number') applyWeatherShift(slotEl, props, cmp.recHour);
   });
   wireById('tp-act-compare-keep', function () {
     slotEl._tpCompare = null;

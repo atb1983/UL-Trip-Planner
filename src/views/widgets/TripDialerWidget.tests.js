@@ -376,11 +376,16 @@ function minimalI18nDict() {
 // which the engine never produces — so the Camp Wind cell could render an em
 // dash on every real payload while its test still passed, because the test was
 // feeding it a field that only exists in the test.
+// Rain at the 08:00 start hour with a clear 06:00 before it. The shift and
+// comparison groups need a real recommendation to exercise, and the card no
+// longer invents a 06:00 fallback when the payload has no clear hour at all.
 function weatherDataWithRainAt8() {
+  const hour6 = Math.floor(new Date(new Date().setHours(6, 0, 0, 0)).getTime() / 1000);
   const hour8 = Math.floor(new Date(new Date().setHours(8, 0, 0, 0)).getTime() / 1000);
   return {
     days: [{
       hourly: [
+        { dt: hour6, slot: { rain: 0, wind: 10, temp: 16, condition: 'Clear' } },
         { dt: hour8, slot: { rain: 60, wind: 12, temp: 18, condition: 'Partly cloudy' } },
       ],
     }],
@@ -1300,6 +1305,56 @@ async function runTests() {
       'no rain-shift card is offered when the start hour is already behind the trip clock');
     t.assert(union.indexOf('tp-act-shift') === -1,
       'nor its impossible Shift action');
+  });
+
+  await tester.group('the shift recommendation never names an hour that has already passed', (t) => {
+    // User report: at 13:45 the card read "Rain at 13:00 (100%). Shift earlier
+    // to 06:00 to avoid it." — 06:00 was seven hours behind the user. The
+    // forecast day still carries the morning slots, so the recommendation has
+    // to be bounded by the clock, not only by the planned start hour.
+    const i18n = minimalI18nDict();
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const stamp = (d, h) => Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, 0, 0, 0).getTime() / 1000);
+    const weatherData = {
+      days: [{ dt: stamp(today, 12), hourly: [
+        { dt: stamp(today, 0), slot: { rain: 0, wind: 8, temp: 15 } },
+        { dt: stamp(today, 23), slot: { rain: 95, wind: 8, temp: 15 } }
+      ] }],
+      current: { rain: 95, wind: 8, temp: 15 }
+    };
+    const draft = { origin: 'Yosemite', destination: 'Half Dome', startDate: localIso(today, 23, 59), startTime: '23:00', durationDays: 1 };
+    const lsMock = {
+      _store: { td_shell_designer_draft: JSON.stringify(draft) },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; }
+    };
+    const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: weatherData } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const props = { draft: draft, span: 2 };
+    sb.sandbox.window.mountTripDialerWidget(slot, props);
+    const counter = /tp-sug-counter[^>]*>\s*1 of (\d+)</.exec(slot._innerHTML);
+    const total = counter ? parseInt(counter[1], 10) : 1;
+    let union = slot._innerHTML;
+    for (let i = 1; i < total; i++) {
+      slot._tpSugIndex = i;
+      sb.sandbox.window.mountTripDialerWidget(slot, props);
+      union += slot._innerHTML;
+    }
+    const text = (union.match(/tp-sug-text\">[^<]*/) || ['?'])[0];
+    t.assert(union.indexOf('tp-sug-weather') !== -1,
+      'precondition: rain at the planned start still raises the weather card');
+    t.assert(union.indexOf('Rain at 23:00 (95%)') !== -1,
+      'the card cites the planned start hour (got: ' + text + ')');
+    t.assert(union.indexOf('06:00') === -1,
+      'the only clear slot of the day is behind the clock, so no past hour is named (got: ' + text + ')');
+    t.assert(union.indexOf('Shift earlier') === -1, 'no earlier shift is claimed');
+    t.assert(union.indexOf('tp-act-shift') === -1,
+      'no Shift action when no clear hour is left ahead');
+    t.assert(union.indexOf('tp-act-rain-review') !== -1,
+      'the hazard stays reviewable');
   });
 
   await tester.group('weather shift reads the trip day, not today’s forecast', (t) => {
@@ -3118,18 +3173,23 @@ async function runTests() {
     t.assert(slot._innerHTML.includes('tp-act-compare-apply') && slot._innerHTML.includes('tp-act-compare-keep'),
       'comparison offers Apply Recommended and Keep Original');
 
-    // (a2) Fallback: without hourly data the ribbon stays silent and the
-    // text diff panel renders instead (data-gated, never a fake ribbon).
+    // (a2) No hourly data → no recommended hour is invented. The card states
+    // the hazard and stays reviewable; there is no Shift action and no diff
+    // built on a hardcoded fallback hour (that 06:00 default could itself be
+    // behind the clock — the same complaint as a past recommendation).
     const sbFallback = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock, weatherData: { current: { rain: 60, temp: 18 } } } });
     vm.runInContext(stripEsm(mjsSrc), sbFallback.sandbox);
     const slotFb = buildMockSlot();
     sbFallback.sandbox.window.mountTripDialerWidget(slotFb, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00', nights: 1 }, span: 2 });
-    const shiftFb = slotFb.querySelector('#tp-act-shift');
-    (shiftFb._handlers.click || []).forEach(function (fn) { fn({ stopPropagation: function () {} }); });
-    t.assert(slotFb._innerHTML.includes('Departure Window Diff') && slotFb._innerHTML.includes('Original Start'),
-      'no hourly data: comparison falls back to the text diff panel');
-    t.assert(slotFb._innerHTML.indexOf('class="tp-ribbon"') === -1,
-      'no hourly data: ribbon is not rendered (no fabricated bars)');
+    t.assert(slotFb._innerHTML.includes('tp-sug-weather'),
+      'no hourly data: the rain card still renders (the current reading is known)');
+    t.assert(slotFb._innerHTML.indexOf('tp-act-shift') === -1,
+      'no hourly data: no Shift action — the card cannot name a clear hour');
+    t.assert(slotFb._innerHTML.indexOf('06:00') === -1,
+      'no fabricated 06:00 recommendation (got: '
+        + (slotFb._innerHTML.match(/tp-sug-text\">[^<]*/) || ['?'])[0] + ')');
+    t.assert(slotFb._innerHTML.indexOf('tp-act-rain-review') !== -1,
+      'no hourly data: the hazard keeps its Review Hazard action');
 
     // (b) Keep Original → comparison closes, suggestion stays, draft untouched.
     //     (Fingerprint on the rendered panel `class="tp-compare"`, not the
