@@ -932,7 +932,7 @@ async function runTests() {
   await tester.group('Plan New Trip CTA: attention glow skipped while an active trip is in progress', (t) => {
     const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: minimalI18nDict() } });
     sb.sandbox.window.localStorage.setItem('td_shell_designer_draft',
-      JSON.stringify({ origin: 'PCT', activity: 'Hike' }));
+      JSON.stringify({ created: true, origin: 'PCT', activity: 'Hike' }));
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountDashboardView(sb.canvas);
     const planCta = sb.canvas.querySelector('#dashboard-btn-plan-new');
@@ -981,7 +981,7 @@ async function runTests() {
       sb.sandbox.window.atHydrateHeroTimer = function () { calls.timer++; };
       sb.sandbox.window.atWireHeroWeather = function () { calls.wire++; };
       if (opts.draft) {
-        sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(opts.draft));
+        sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(Object.assign({ created: true }, opts.draft)));
       }
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
       sb.sandbox.window.globalMountDashboardView(sb.canvas);
@@ -1010,7 +1010,7 @@ async function runTests() {
       const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: minimalI18nDict() } });
       sb.sandbox.window.TripSummaryChips = { syncChips: function () {} };
       if (opts && opts.draft) {
-        sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(opts.draft));
+        sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(Object.assign({ created: true }, opts.draft)));
       }
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
       sb.sandbox.window.globalMountDashboardView(sb.canvas, opts && opts.stats ? { stats: opts.stats } : undefined);
@@ -1045,7 +1045,7 @@ async function runTests() {
         resolveDurationSource: function () { return ''; },
         syncChips: function (_el, values) { payloads.push(values || {}); }
       };
-      if (draft) sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+      if (draft) sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify(Object.assign({ created: true }, draft)));
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
       sb.sandbox.window.globalMountDashboardView(sb.canvas);
       return payloads;
@@ -1081,7 +1081,7 @@ async function runTests() {
     sb.sandbox.window.atHydrateHeroWeather = function () {};
     sb.sandbox.window.atWireHeroWeather = function () {};
     sb.sandbox.window.localStorage.setItem('td_shell_designer_draft',
-      JSON.stringify({ origin: 'PCT', activity: 'Hike', startDate: startAt(0, '06:00') }));
+      JSON.stringify({ created: true, origin: 'PCT', activity: 'Hike', startDate: startAt(0, '06:00') }));
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     sb.sandbox.window.globalMountDashboardView(sb.canvas);
     t.assert(timerCalls === 0, 'dashboard does not hydrate the capsule timer');
@@ -1097,7 +1097,7 @@ async function runTests() {
     const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: minimalI18nDict() } });
     const ls = sb.sandbox.window.localStorage;
     // Seed an in-flight trip exactly as the shell would.
-    ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Sierra', activity: 'Hike' }));
+    ls.setItem('td_shell_designer_draft', JSON.stringify({ created: true, origin: 'Sierra', activity: 'Hike' }));
     ls.setItem('td_active_trip_confirm_state', JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'active' }));
     ls.setItem('td_active_trip_journal', JSON.stringify([{ text: 'note', createdAt: 1 }]));
     ls.setItem('lastApiResult', JSON.stringify({ origin: 'Sierra' }));
@@ -1202,7 +1202,7 @@ async function runTests() {
   await tester.group('Plan New Trip discard: fallback iterates exported AT_ACTIVE_TRIP_KEYS', (t) => {
     const sb = buildSandbox({ dateHour: 10, overrides: { i18nDict: minimalI18nDict() } });
     const ls = sb.sandbox.window.localStorage;
-    ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Sierra', activity: 'Hike' }));
+    ls.setItem('td_shell_designer_draft', JSON.stringify({ created: true, origin: 'Sierra', activity: 'Hike' }));
     ls.setItem('td_active_trip_confirm_state', JSON.stringify({ tripState: 'active' }));
     ls.setItem('td_active_trip_journal', JSON.stringify([]));
     ls.setItem('lastApiResult', JSON.stringify({ origin: 'Sierra' }));
@@ -1244,7 +1244,7 @@ async function runTests() {
     });
     const sb = buildSandbox({ dateHour: 10, locale: 'es', overrides: { i18nDict: i18n } });
     const ls = sb.sandbox.window.localStorage;
-    ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Sierra', activity: 'Hike' }));
+    ls.setItem('td_shell_designer_draft', JSON.stringify({ created: true, origin: 'Sierra', activity: 'Hike' }));
     ls.setItem('td_active_trip_confirm_state', JSON.stringify({ tripState: 'active' }));
     let dialogArgs = null;
     sb.sandbox.window.globalShowConfirmDialogV2 = function (title, body, confirmLabel, cancelLabel) {
@@ -1268,7 +1268,7 @@ async function runTests() {
     // A draft with no origin/activity falls back to the localized generic label.
     const sb2 = buildSandbox({ dateHour: 10, locale: 'es', overrides: { i18nDict: i18n } });
     const ls2 = sb2.sandbox.window.localStorage;
-    ls2.setItem('td_shell_designer_draft', JSON.stringify({ destination: 'Peak' }));
+    ls2.setItem('td_shell_designer_draft', JSON.stringify({ created: true, destination: 'Peak' }));
     ls2.setItem('td_active_trip_confirm_state', JSON.stringify({ tripState: 'active' }));
     let dialogArgs2 = null;
     sb2.sandbox.window.globalShowConfirmDialogV2 = function (title, body, confirmLabel, cancelLabel) {
@@ -1425,7 +1425,7 @@ async function runTests() {
 
     // With an active trip draft, profile switches to at-dashboard-active.
     sb.sandbox.window.localStorage.setItem('td_shell_designer_draft',
-      JSON.stringify({ origin: 'PCT', activity: 'Hike' }));
+      JSON.stringify({ created: true, origin: 'PCT', activity: 'Hike' }));
     var profileActive = sb.sandbox.window.determineDashboardProfile();
     t.assert(profileActive === 'at-dashboard-active',
       'determineDashboardProfile with draft returns at-dashboard-active (got ' + profileActive + ')');
@@ -1912,7 +1912,7 @@ async function runTests() {
     // Case B: 1 designer draft — button should be enabled + title reflects count.
     const sb2 = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
-    sb2.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'PCT Section H', activity: 'Hike' }));
+    sb2.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({ created: true, origin: 'PCT Section H', activity: 'Hike' }));
     try {
       sb2.sandbox.window.globalMountDashboardView(sb2.canvas, { locale: 'en' });
       const btn = sb2.canvas._innerHTML && sb2.canvas.querySelector ? sb2.canvas.querySelector('#dashboard-btn-resume') : null;
@@ -1924,6 +1924,27 @@ async function runTests() {
         t.assert(true, 'with-drafts: innerHTML substring check skipped (mock canvas has no querySelector)');
       }
     } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
+
+    // Case C: a form the user typed into but never CREATED is not resumable
+    // (user rule 2026-11: only a created trip can be resumed). Restarting the
+    // app offered Resume for exactly this scratch blob (user report 2026-11-18).
+    const sb3 = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    vm.runInContext(stripEsm(mjsSrc), sb3.sandbox);
+    sb3.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      origin: 'Ciudad Real', destination: 'madrid', distance: 160, durationDays: 0.0833
+    }));
+    try {
+      sb3.sandbox.window.globalMountDashboardView(sb3.canvas, { locale: 'en' });
+      t.assert(sb3.sandbox.window.globalGetDesignerDraft() === null,
+        'an un-created draft is not a trip');
+      const btn3 = sb3.canvas._innerHTML && sb3.canvas.querySelector ? sb3.canvas.querySelector('#dashboard-btn-resume') : null;
+      if (btn3) {
+        t.assert(btn3.getAttribute('aria-disabled') === 'true',
+          'un-created draft: resume stays aria-disabled (got: ' + btn3.getAttribute('aria-disabled') + ')');
+      } else {
+        t.assert(true, 'un-created draft: mock canvas has no querySelector');
+      }
+    } finally { /* vm.runInContext sandbox is GC’d; no .close() on the mock window. */ }
   });
 
   await tester.group('Resume Draft click: flips to designing mode + fires globalShowToast with draft name', async (t) => {
@@ -1931,10 +1952,18 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const modeCalls = [];
     const toastCalls = [];
+    // A CREATED trip can raise its own mount notices (an upsell nudge, a start
+    // reminder), so this group asserts the RESUME toast specifically: "the page
+    // is silent" was only true while an un-created scratch blob was invisible.
+    const resumeToasts = function () {
+      return toastCalls.filter(function (c) {
+        return /PCT Section H/.test(c.msg || '') || /resume/i.test(c.msg || '');
+      });
+    };
     // Mount reads from localStorage 'td_shell_designer_draft' (the
     // canonical designer draft source). Seed with the trip name + activity
     // so globalGetDesignerDraft() returns a valid object.
-    sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'PCT Section H', activity: 'Hike' }));
+    sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({ created: true, origin: 'PCT Section H', activity: 'Hike' }));
     // P2.10: Resume now calls globalShellMode.set('designing') to open the
     // Trip Designer instead of the legacy globalSwitchMainTab('setup').
     sb.sandbox.window.globalShellMode = { set: function (m) { modeCalls.push(m); }, onChange: function () {} };
@@ -1942,7 +1971,7 @@ async function runTests() {
     try {
       sb.sandbox.window.globalMountDashboardView(sb.canvas, { locale: 'en' });
       t.assert(modeCalls.indexOf('designing') === -1, 'no clicks yet: designing mode not called (got: ' + JSON.stringify(modeCalls) + ')');
-      t.assert(toastCalls.length === 0, 'no clicks yet: toast not called (got ' + toastCalls.length + ')');
+      t.assert(resumeToasts().length === 0, 'no clicks yet: no resume toast (got ' + toastCalls.length + ' toasts total)');
       // If dispatchEvent works on the mock, fire it.
       const btn = sb.canvas._innerHTML && sb.canvas.querySelector ? sb.canvas.querySelector('#dashboard-btn-resume') : null;
       if (btn && typeof btn.dispatchEvent === 'function') {
@@ -1950,9 +1979,9 @@ async function runTests() {
           const click = new sb.sandbox.window.Event('click', { bubbles: true });
           btn.dispatchEvent(click);
           t.assert(modeCalls.indexOf('designing') !== -1, 'P2.10: click fires globalShellMode.set("designing") (got: ' + JSON.stringify(modeCalls) + ')');
-          t.assert(toastCalls.length >= 1, 'click fires globalShowToast (got ' + toastCalls.length + ')');
+          t.assert(resumeToasts().length >= 1, 'click fires the resume toast (got ' + toastCalls.length + ' toasts total)');
           if (toastCalls.length >= 1) {
-            t.assert((toastCalls[0].msg || '').indexOf('PCT Section H') !== -1, 'toast mentions most recent draft name (got: ' + toastCalls[0].msg + ')');
+            t.assert((resumeToasts()[0].msg || '').indexOf('PCT Section H') !== -1, 'resume toast mentions the draft name (got: ' + resumeToasts()[0].msg + ')');
           }
           // The What section is never pre-filled from the draft (user
           // request) — activity stays unset even though the draft had one.
@@ -2336,7 +2365,7 @@ async function runTests() {
 
       // 28c: Draft exists → active profile (draft overrides trip count)
       sb.sandbox.window.localStorage.setItem('td_shell_designer_draft',
-        JSON.stringify({ origin: 'Madrid', activity: 'Walk' }));
+        JSON.stringify({ created: true, origin: 'Madrid', activity: 'Walk' }));
       sb.sandbox.window.UserStatsRepository.get = function () {
         return { tripsCount: 10, totalKm: 500, level: 'Veteran' };
       };
@@ -2347,7 +2376,7 @@ async function runTests() {
       // 28d: Stale draft (>30 days) should be rejected → returning profile
       var oldStart = new Date(Date.now() - 45 * 86400000).toISOString().slice(0, 10);
       sb.sandbox.window.localStorage.setItem('td_shell_designer_draft',
-        JSON.stringify({ origin: 'Stale Trip', activity: 'Hike', startDate: oldStart, durationDays: 5 }));
+        JSON.stringify({ created: true, origin: 'Stale Trip', activity: 'Hike', startDate: oldStart, durationDays: 5 }));
       profile = sb.sandbox.window.determineDashboardProfile();
       t.assert(profile === 'at-dashboard-returning',
         '28d: stale draft rejected → falls back to returning profile (got: ' + profile + ')');

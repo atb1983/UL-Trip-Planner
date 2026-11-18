@@ -214,10 +214,17 @@ function _brT(key, fallback, vars) {
 function _brReadDraft() {
   if (typeof window === 'undefined' || !window.localStorage) return null;
   try {
+    // A briefing describes a TRIP, and a trip exists only once CREATE TRIP was
+    // pressed (created-trip marker contract, js/views/trip-designer/draft.mjs).
+    if (typeof window.tdReadCreatedDraft === 'function') return window.tdReadCreatedDraft();
     var raw = window.localStorage.getItem('td_shell_designer_draft');
     if (!raw) return null;
     var d = JSON.parse(raw);
-    if (d && typeof d === 'object' && d.origin) return d;
+    if (!d || typeof d !== 'object' || !d.origin) return null;
+    var created = (typeof window.tdDraftIsCreated === 'function')
+      ? window.tdDraftIsCreated(d)
+      : (d.created === true || (d.created === undefined && typeof d.savedAt === 'string'));
+    return created ? d : null;
   } catch (_) {}
   return null;
 }
