@@ -315,12 +315,6 @@ globalThis.WHERE_TEMPLATE = `
                moving it out of the card changes no writer. -->
           <span class="td-route-facts" id="td-route-facts" role="group" aria-label="Route summary" data-i18n-aria-label="designer.where.facts.label" hidden>
             <span class="td-route-fact" id="td-route-fact-pois" hidden></span>
-            <span class="td-route-applied-btn" id="td-route-applied-btn">
-              <button type="button" class="td-route-change-btn" id="td-route-change" aria-label="Change route" data-i18n-aria-label="designer.where.routeSwap" title="Change route" data-i18n-title="designer.where.routeSwap">
-                <span aria-hidden="true">${(window.UL_ICONS || {}).svgRefresh || '↺'}</span>
-                <span data-i18n="designer.where.routeSwapShort">Change</span>
-              </button>
-            </span>
             <span class="td-route-time" id="td-route-time" hidden aria-live="polite">
               <span class="td-route-time-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgClock || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>'}</span>
               <span class="td-route-time-val" data-bind="td-route-time-val"></span>
@@ -395,6 +389,10 @@ globalThis.WHERE_TEMPLATE = `
               <button type="button" class="td-cma-btn td-cma-btn--cache" data-bind="td-route-cache" hidden><span data-bind="td-route-cache-label">💾 Cached</span></button>
             </span>
 
+            <button type="button" class="td-route-change-btn" id="td-route-change" aria-label="Change Route" data-i18n-aria-label="designer.where.routeSwap" title="Change Route" data-i18n-title="designer.where.routeSwap">
+              <span aria-hidden="true">${(window.UL_ICONS || {}).svgRefresh || '↺'}</span>
+              <span data-i18n="designer.where.routeSwap">Change Route</span>
+            </button>
             <button type="button" class="td-route-action td-route-action--save" id="td-route-save" hidden>
               <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgSave || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8"></path><path d="M7 3v5h8"></path></svg>'}</span>
               <span id="td-route-save-label" data-i18n="designer.canvas.map.saveRoute">Save to My Routes</span>
