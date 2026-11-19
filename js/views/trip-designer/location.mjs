@@ -835,14 +835,27 @@ globalThis.tdOpenRoadmapMenu = function tdOpenRoadmapMenu(canvasEl, node, step) 
   // An endpoint has no controls of its own: moving it SWAPS it with the stop it
   // trades places with (tdMoveRouteEnd), which is what "the start is now this
   // place" means.
+  // THE OTHER END IS A NEIGHBOUR TOO (user request 2026-11-19: "in this case it
+  // should allow me to move left (it would swap the destination and the start
+  // points)"). With no stop between them, a destination's left neighbour IS the
+  // start, so that move swaps the two ends and reverses the route; the same goes
+  // for a start's right neighbour. Only a chain whose far end has no coordinates
+  // has nothing to trade with, and only then is the move legitimately blocked.
+  var menuState = (typeof tdGetState === 'function') ? tdGetState() : null;
+  var _hasCoord = function (v) {
+    return v !== undefined && v !== null && v !== '' && isFinite(Number(v));
+  };
+  var bothEnds = !!(menuState
+    && _hasCoord(menuState.originLat) && _hasCoord(menuState.originLon)
+    && _hasCoord(menuState.destLat) && _hasCoord(menuState.destLon));
   var canLeft, canRight, doLeft, doRight;
   if (isOrigin) {
     canLeft = false;                         // nothing before the start
-    canRight = extraCount > 0;               // swap with the first stop
+    canRight = extraCount > 0 || bothEnds;   // swap with the first stop, or the end
     doLeft = null;
     doRight = function () { if (typeof tdMoveRouteEnd === 'function') tdMoveRouteEnd(canvasEl, 'origin', 1); };
   } else if (isDest) {
-    canLeft = extraCount > 0;                // swap with the last stop
+    canLeft = extraCount > 0 || bothEnds;    // swap with the last stop, or the start
     canRight = false;                        // nothing after the end
     doLeft = function () { if (typeof tdMoveRouteEnd === 'function') tdMoveRouteEnd(canvasEl, 'destination', -1); };
     doRight = null;
