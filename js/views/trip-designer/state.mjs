@@ -357,7 +357,11 @@ globalThis.WHERE_TEMPLATE = `
             <button type="button" class="td-route-applied-btn" id="td-route-applied-btn" data-i18n-aria-label="designer.where.routeSwap" aria-label="Change route">
               <span class="td-route-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRoute || ''}</span>
               <span class="td-route-meta" id="td-route-meta"></span>
-              <span class="td-route-check">✓ Route</span>
+              <!-- The chip states what the button DOES (user request
+                   2026-11-19). It read "✓ Route" — a status chip inside a
+                   button — while the applied state already has its own badges
+                   below; the accessory chevron marks it as a control. -->
+              <span class="td-route-check"><span data-i18n="designer.where.routeSwapShort">Change</span> \u203A</span>
             </button>
             <!-- ONE band (user request 2026-11-18: "we could even get rid of
                  #td-route-applied … perhaps we could unify"). This card used to
@@ -405,29 +409,31 @@ globalThis.WHERE_TEMPLATE = `
               <span class="td-route-status-item is-cache" title="Cached offline" data-i18n-title="designer.route.cachedTitle" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="td-route-status-label" data-i18n="designer.route.cached">Cached</span></span>
               <span class="td-route-status-item is-partial" title="Partial offline coverage" data-i18n-title="designer.route.partialTitle" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="td-route-status-label" data-i18n="designer.route.partial">Partial</span></span>
             </span>
-            <!-- Directions rides with the route's other actions (user request
-                 2026-11-18: "move the Directions chip next to the applied
-                 route's badges so route actions sit together"): it describes
-                 THIS route's steps, exactly like the calculated/saved badges
-                 beside it, so it belongs on the applied line instead of in the
-                 facts row above it. tdRefreshRouteFacts still owns its
-                 visibility (only a routed line carries steps). -->
-            <button type="button" class="td-route-fact td-route-fact--dirs" id="td-route-dirs" hidden
-              data-i18n-aria-label="designer.where.dirs" aria-label="Directions">
-              <span aria-hidden="true">🧭</span> <span data-i18n="designer.where.dirs">Directions</span>
-            </button>
-            <!-- SEE IT ON THE MAP (user request 2026-11-19): the road is a
-                 diagram, not a map. This opens the applied route in the SAME
-                 fullscreen map modal the Map panel mounts (tdOpenRouteInMap),
-                 so the line, tiles and elevation can be read without leaving
-                 WHERE. Wired once in tdWireAddStop beside Directions. -->
-            <button type="button" class="td-route-fact td-route-fact--map" id="td-route-view-map"
-              data-i18n-aria-label="designer.where.viewOnMap" aria-label="View on map" title="View on map">
-              <span aria-hidden="true">🗺️</span> <span data-i18n="designer.where.viewOnMap">View on map</span>
-            </button>
-            <span class="td-cma-est" data-bind="td-route-cache-hint" hidden></span>
-            <button type="button" class="td-cma-btn td-cma-btn--cache" data-bind="td-route-cache" hidden><span data-bind="td-route-cache-label">💾 Cached</span></button>
+            <!-- EVERY route ACTION shares ONE row (user request 2026-11-19):
+                 Directions, View on map, the offline control, Save to Routes
+                 and Download map are the things you can DO with this route, so
+                 they sit together at one height instead of being sprinkled
+                 between the state badges above them. Reading order is the
+                 journey: read the steps → see it on the map → keep it offline
+                 → keep it in the library. -->
             <span class="td-route-applied-actions">
+              <!-- Directions describes THIS route's steps (tdRefreshRouteFacts
+                   owns its visibility: only a routed line carries steps). -->
+              <button type="button" class="td-route-fact td-route-fact--dirs" id="td-route-dirs" hidden
+                data-i18n-aria-label="designer.where.dirs" aria-label="Directions">
+                <span aria-hidden="true">🧭</span> <span data-i18n="designer.where.dirs">Directions</span>
+              </button>
+              <!-- SEE IT ON THE MAP (user request 2026-11-19): the road is a
+                   diagram, not a map. This opens the applied route in the SAME
+                   fullscreen map modal the Map panel mounts (tdOpenRouteInMap),
+                   so the line, tiles and elevation can be read without leaving
+                   WHERE. Wired once in tdWireAddStop beside Directions. -->
+              <button type="button" class="td-route-fact td-route-fact--map" id="td-route-view-map"
+                data-i18n-aria-label="designer.where.viewOnMap" aria-label="View on map" title="View on map">
+                <span aria-hidden="true">🗺️</span> <span data-i18n="designer.where.viewOnMap">View on map</span>
+              </button>
+              <span class="td-cma-est" data-bind="td-route-cache-hint" hidden></span>
+              <button type="button" class="td-cma-btn td-cma-btn--cache" data-bind="td-route-cache" hidden><span data-bind="td-route-cache-label">💾 Cached</span></button>
               <button type="button" class="td-route-action td-route-action--save" id="td-route-save" hidden>
                 <span aria-hidden="true">💾</span> <span data-i18n="designer.canvas.map.saveRoute">Save to Routes</span>
               </button>
