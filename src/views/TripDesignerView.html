@@ -10807,7 +10807,13 @@
   }
   .td-route-applied-detail {
     display: flex;
-    align-items: stretch;
+    align-items: center;
+    /* Chips WRAP on one state line, and the action row below them takes the
+       whole width through its own 100% basis — so the card is exactly two
+       lines, not one scattered flow (user report 2026-11-19). */
+    flex-wrap: wrap;
+    column-gap: 8px;
+    row-gap: 6px;
     /* THREE ZONES, not one wrapping flow (user request 2026-11-19): the state
        line (facts + badges) and the action line get a row each, so a card with
        six actions never wraps into a sentence of chips. */
@@ -10821,6 +10827,11 @@
     flex: 1 1 100%;
     width: 100%;
     min-width: 0;
+  }
+  /* The detail block's own line: the chips sit on it, the actions take the next
+     one in full. */
+  .td-route-applied-detail {
+    flex-direction: row;
   }
   /* The state line: read-only facts and badges, centred with each other and
      left-aligned as one run (ascent → calculated → saved → offline). */
@@ -10930,6 +10941,7 @@
        2026-11-19). */
     justify-content: flex-start;
     gap: 6px;
+    flex: 1 1 100%;
     width: 100%;
     order: 3;
   }
