@@ -776,8 +776,10 @@ export function routeStepsHtml(route, opts) {
       // A divider after the step that crossed the milestone (never after the
       // last step of a leg — the leg header already announces the next one).
       if (s < leg.steps.length - 1 && doneM >= nextMark) {
+        // Whole kilometres: the mark sits on a 10 km boundary by construction,
+        // and '10.0 km' would read as a measurement rather than a milestone.
         h += '<li class="' + pre + '-mark">'
-          + esc(t('panel.savedRoutes.stepMarkAt', 'At {dist}').replace('{dist}', routeStepDistanceLabel(nextMark)))
+          + esc(t('panel.savedRoutes.stepMarkAt', 'At {dist}').replace('{dist}', (nextMark / 1000).toFixed(0) + ' km'))
           + '</li>';
         while (doneM >= nextMark) nextMark += MARK_M;
       }

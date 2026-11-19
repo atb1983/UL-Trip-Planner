@@ -1260,6 +1260,54 @@ async function runTests() {
       'the line + step seams ride the window bridge');
   });
 
+  // Grouping (user request 2026-11-19: "group the step-by-step list by leg or
+  // distance"). A long route is a wall of rows otherwise; the router already
+  // states the legs, so the renderer heads each one and divides a long leg.
+  await tester.group('routeStepsHtml — legs and distance markers', (t) => {
+    const { exports: h } = loadHelpers();
+    const twoLegs = {
+      waypoints: [{ name: 'Start' }, { name: 'Middle' }, { name: 'End' }],
+      routeFeature: { properties: { segments: [
+        { distance: 12000, steps: [
+          { instruction: 'Go', distance: 6000 },
+          { instruction: 'Turn', distance: 6000 }
+        ] },
+        { distance: 3000, steps: [{ instruction: 'Arrive', distance: 3000 }] }
+      ] } }
+    };
+    const html = h.routeStepsHtml(twoLegs, { prefix: 'g-step' });
+    t.assert((html.match(/class="g-step-leg"/g) || []).length === 2,
+      'each router segment becomes a leg header');
+    t.assert(html.indexOf('Start \u2192 Middle') !== -1 && html.indexOf('Middle \u2192 End') !== -1,
+      'a leg names the two waypoints it joins');
+    t.assert(/g-step-num" aria-hidden="true">3</.test(html),
+      'step numbers keep counting across legs');
+
+    const oneLeg = {
+      routeFeature: { properties: { segments: [
+        { steps: [
+          { instruction: 'A', distance: 6000 },
+          { instruction: 'B', distance: 6000 },
+          { instruction: 'C', distance: 1000 }
+        ] }
+      ] } }
+    };
+    const flat = h.routeStepsHtml(oneLeg, { prefix: 'g-step' });
+    t.assert(flat.indexOf('g-step-leg') === -1, 'one leg needs no header');
+    t.assert(flat.indexOf('g-step-mark') !== -1 && flat.indexOf('At 10 km') !== -1,
+      'a long leg is divided at the 10 km mark');
+
+    const ragged = {
+      waypoints: [{ name: 'Start' }, { name: 'End' }],
+      routeFeature: { properties: { segments: [
+        { steps: [{ instruction: 'Only', distance: 10 }] },
+        { steps: [] }
+      ] } }
+    };
+    t.assert(h.routeStepsHtml(ragged, { prefix: 'g-step' }).indexOf('g-step-leg') === -1,
+      'a grouping that would drop steps falls back to the flat list');
+  });
+
   // Where a stop sits ON the line — ONE rule for every surface that pins stops
   // (user request: the Trip Route panel, the designer card and the Map panel
   // must mark the same points). The router's `properties.way_points` is the
