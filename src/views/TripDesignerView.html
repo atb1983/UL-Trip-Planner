@@ -10653,14 +10653,13 @@
   }
   .td-route-applied-row {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 8px;
     min-width: 0;
-    min-height: 34px;
-    /* ONE band: the name, the stats and the actions share a line and wrap
-       instead of stacking (user request 2026-11-18). */
-    flex-wrap: wrap;
-    row-gap: 6px;
+    /* The header line holds only the swap control and the clear (user request
+       2026-11-19: the card mixed state and actions in one wrapping flow, so the
+       ✕ drifted wherever the last chip ended). Everything else stacks under it. */
+    flex-wrap: nowrap;
   }
   .td-route-applied-btn {
     display: flex;
@@ -10703,17 +10702,23 @@
     white-space: nowrap;
     flex-shrink: 0;
   }
+  /* The swap affordance states what pressing it DOES (user request 2026-11-19).
+     It read "✓ Route", a status chip inside a button: the applied state already
+     has its own badges below, so the header says "Change" and the accessory
+     chevron marks it as a control rather than a fact. */
   .td-route-check {
     margin-left: auto;
     display: inline-flex;
     align-items: center;
+    gap: 4px;
     min-height: 24px;
     font-size: 9px;
     font-weight: 800;
     letter-spacing: 0.4px;
-    color: var(--td-success, #10b981);
-    background: color-mix(in srgb, var(--td-success, #10b981) 16%, transparent);
-    border: 1px solid color-mix(in srgb, var(--td-success, #10b981) 40%, transparent);
+    text-transform: uppercase;
+    color: var(--td-accent, #06b6d4);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 32%, transparent);
     border-radius: 999px;
     padding: 0 9px;
     white-space: nowrap;
@@ -10747,17 +10752,22 @@
   }
   .td-route-applied-detail {
     display: flex;
-    align-items: center;
+    align-items: stretch;
+    /* THREE ZONES, not one wrapping flow (user request 2026-11-19): the state
+       line (facts + badges) and the action line get a row each, so a card with
+       six actions never wraps into a sentence of chips. */
+    flex-direction: column;
     gap: 6px;
     font-size: 10px;
     font-weight: 600;
     color: var(--td-text-tertiary, #94a3b8);
-    /* It rides the name's line now, so it takes the leftover width and wraps
-       rather than pushing the actions out of the card. */
     flex: 1 1 auto;
     min-width: 0;
-    flex-wrap: wrap;
-    row-gap: 4px;
+  }
+  /* The state line: read-only facts and badges, centred with each other. */
+  .td-route-applied-detail > .td-route-facts,
+  .td-route-applied-detail > .td-route-detail-status {
+    align-items: center;
   }
   .td-route-applied-detail .td-route-stat {
     overflow: hidden;
@@ -10777,8 +10787,8 @@
      correct"): duration → state badges → path facts → actions. Only the first
      two are CSS-ordered, and neither is focusable, so the tab order still
      follows the DOM (swap → Directions → map → cache → Save → Download → ✕). */
-  .td-route-applied-detail .td-route-detail-status { order: 1; }
-  .td-route-applied-detail .td-route-facts { order: 2; }
+  .td-route-applied-detail .td-route-facts { order: 1; }
+  .td-route-applied-detail .td-route-detail-status { order: 2; }
   /* ONE centre line for every chip in the band (user request 2026-11-19: "some
      elements are not vertically centered"). Each chip carries an emoji or an
      SVG with its own line-height, so centring is asserted per item instead of
@@ -10847,6 +10857,22 @@
   }
   .td-route-detail-status[hidden] {
     display: none;
+  }
+  /* The action line: EVERY route action in one row, at ONE height, so a chip
+     that cannot show yet leaves a gap instead of moving its neighbours around
+     (user request 2026-11-19). 44px keeps the whole row a real touch target. */
+  .td-route-applied-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    order: 3;
+  }
+  .td-route-applied-actions > .td-route-action,
+  .td-route-applied-actions > .td-route-fact,
+  .td-route-applied-actions > .td-cma-btn {
+    min-height: 44px;
   }
 
   /* Offline-map cache readiness banner (offline-map §12.5) — a dismissible
