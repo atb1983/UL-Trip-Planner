@@ -9158,6 +9158,12 @@
     cursor: pointer;
   }
   .at-tl-row-action.at-tl-row:last-child { border-bottom: 0; }
+  /* A PLAN ROW DOOR (destination / planned start) reads its whole label as the
+     action: one underline under the sentence, no box (user request 2026-11-19). */
+  .at-tl-row-door .at-tl-text {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
   .at-tl-advice-tag {
     text-decoration: underline;
     text-underline-offset: 2px;
