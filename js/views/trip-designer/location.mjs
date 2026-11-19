@@ -1364,21 +1364,51 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
   var strip = canvasEl.querySelector('#td-route-dist');
   if (!strip) return;
   var conn = canvasEl.querySelector('.td-route-conn');
+  function _tdSetRouteTimeDisplay(root, text, opts) {
+    var el = root && typeof root.querySelector === 'function'
+      ? root.querySelector('#td-route-time') : null;
+    if (!el) return;
+    var txt = text == null ? '' : String(text).trim();
+    var show = !!(txt && txt !== '\u2014');
+    var val = (el && typeof el.querySelector === 'function')
+      ? (el.querySelector('.td-route-time-val') || el.querySelector('[data-bind="td-route-time-val"]'))
+      : null;
+    if (val) val.textContent = show ? txt : '';
+    else el.textContent = show ? txt : '';
+    el.hidden = !show;
+    if (!show) {
+      if (typeof el.removeAttribute === 'function') {
+        el.removeAttribute('title');
+        el.removeAttribute('aria-label');
+      }
+      return;
+    }
+    var estimated = !!(opts && opts.estimated) || txt.indexOf('\u2248') === 0;
+    var labelKey = estimated ? 'designer.where.facts.timeEstimated' : 'designer.where.facts.time';
+    var labelFallback = estimated ? 'Estimated travel time' : 'Travel time';
+    var label = (typeof tdResolveBadgeText === 'function')
+      ? tdResolveBadgeText(labelKey, labelFallback)
+      : labelFallback;
+    var full = label + ': ' + txt;
+    if (typeof el.setAttribute === 'function') {
+      el.setAttribute('title', full);
+      el.setAttribute('aria-label', full);
+    }
+  }
   // ONE writer for the estimate beside the distance it belongs to: the number
   // and the time that needs it are two halves of one fact, so both come from
   // this pass and neither can outlive the other.
   function _tdWriteRouteTime(root, km) {
-    var el = root.querySelector('#td-route-time');
-    if (!el) return;
     var txt = '';
     try {
       if (km > 0 && typeof tdEstimatedRouteTimeText === 'function') {
         txt = tdEstimatedRouteTimeText({ distance: km });
       }
     } catch (_) { txt = ''; }
-    el.textContent = txt;
-    el.hidden = !txt;
+    if (txt && txt.indexOf('\u2248 ') !== 0) txt = '\u2248 ' + txt;
+    _tdSetRouteTimeDisplay(root, txt, { estimated: true });
   }
+  globalThis.tdSetRouteTimeDisplay = _tdSetRouteTimeDisplay;
   function _hideConn() {
     // Nothing measured: the stop rows must not keep a stale figure.
     if (typeof tdRenderStopDistances === 'function') {
@@ -1446,8 +1476,7 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
         }
         if (_pDur) {
           if ((_pEst || _pRoute.manual) && _pDur.indexOf('\u2248 ') !== 0) _pDur = '\u2248 ' + _pDur;
-          var _pTimeEl = canvasEl.querySelector('#td-route-time');
-          if (_pTimeEl) { _pTimeEl.textContent = _pDur; _pTimeEl.hidden = false; }
+          _tdSetRouteTimeDisplay(canvasEl, _pDur, { estimated: !!(_pEst || (_pRoute && _pRoute.manual)) });
           _plannedRouteTimeSet = true;
         }
       }
@@ -1522,8 +1551,7 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
       }
       if (rDur) {
         if ((rEst || route.manual) && rDur.indexOf('\u2248 ') !== 0) rDur = '\u2248 ' + rDur;
-        var rTimeEl = canvasEl.querySelector('#td-route-time');
-        if (rTimeEl) { rTimeEl.textContent = rDur; rTimeEl.hidden = false; }
+        _tdSetRouteTimeDisplay(canvasEl, rDur, { estimated: !!(rEst || (route && route.manual)) });
         routeTimeSet = true;
       }
     }

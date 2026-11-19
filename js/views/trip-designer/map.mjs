@@ -1664,10 +1664,18 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
       if ((durEstimated || (effectiveRoute && effectiveRoute.manual)) && factsTime.indexOf('\u2248 ') !== 0) {
         factsTime = '\u2248 ' + factsTime;
       }
-      var factsTimeEl = canvasEl.querySelector('#td-route-time');
-      if (factsTimeEl) {
-        factsTimeEl.textContent = factsTime;
-        factsTimeEl.hidden = false;
+      var factsTimeEstimated = !!(durEstimated || (effectiveRoute && effectiveRoute.manual));
+      if (typeof globalThis.tdSetRouteTimeDisplay === 'function') {
+        globalThis.tdSetRouteTimeDisplay(canvasEl, factsTime, { estimated: factsTimeEstimated });
+      } else {
+        var factsTimeEl = canvasEl.querySelector('#td-route-time');
+        if (factsTimeEl) {
+          var factsTimeVal = (typeof factsTimeEl.querySelector === 'function')
+            ? (factsTimeEl.querySelector('.td-route-time-val') || factsTimeEl.querySelector('[data-bind="td-route-time-val"]'))
+            : null;
+          if (factsTimeVal) factsTimeVal.textContent = factsTime; else factsTimeEl.textContent = factsTime;
+          factsTimeEl.hidden = false;
+        }
       }
     }
     var actEl = chip.querySelector('#td-route-detail-act');

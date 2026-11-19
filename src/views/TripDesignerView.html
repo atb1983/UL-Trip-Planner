@@ -9820,8 +9820,12 @@
     border: 0;
   }
   .td-route-dist-est[hidden] { display: none; }
-  /* The estimated time of the total, beside it: one fact, two figures. */
+  /* Route travel time (estimated or calculated), shown with a clock icon so
+     the meaning is explicit even without surrounding labels. */
   .td-route-time {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     flex-basis: auto;
     padding-left: 8px;
     border-left: 1px solid rgba(255, 255, 255, 0.10);
@@ -9831,6 +9835,18 @@
     color: var(--td-text-secondary, #cbd5e1);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+  .td-route-time-ico {
+    display: inline-flex;
+    align-items: center;
+    color: var(--td-text-tertiary, #94a3b8);
+  }
+  .td-route-time-ico svg {
+    width: 12px;
+    height: 12px;
+  }
+  .td-route-time-val {
+    min-width: 0;
   }
   .td-route-time[hidden] { display: none; }
 
