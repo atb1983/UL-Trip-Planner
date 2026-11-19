@@ -1715,8 +1715,26 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
           isCalculatedRoute = (Array.isArray(_rfCoords) && _rfCoords.length >= 2) || (typeof (route && route.gpx) === 'string' && route.gpx.length > 0);
         }
       } catch (_) { isCalculatedRoute = false; }
+      // No "Calculated" badge while the Directions CTA is showing (user request
+      // 2026-11-19: the marker is "not needed if showing the directions cta").
+      // The two state the same fact — this line carries a step-by-step list — and
+      // the button is the useful half of the pair. The badge survives only for a
+      // routed route with no steps to open, which is the one case where it says
+      // something the button cannot.
       var calcItem = statusEl.querySelector('.td-route-status-item.is-calc');
-      if (calcItem) calcItem.hidden = !isCalculatedRoute;
+      var _stepCount = 0;
+      try {
+        var _calcRU = (typeof window !== 'undefined' && window.RouteUiHelpers)
+          || (typeof globalThis !== 'undefined' && globalThis.RouteUiHelpers) || null;
+        if (_calcRU && typeof _calcRU.routeSteps === 'function') {
+          _stepCount = (_calcRU.routeSteps(route) || []).length;
+        }
+      } catch (_) { _stepCount = 0; }
+      // The CTA's own gate is the second signal: tdRefreshRouteFacts owns its
+      // visibility, and a visible button means the steps exist.
+      var dirsBtn = chip.querySelector('#td-route-dirs');
+      var dirsForSteps = _stepCount > 0 || !!(dirsBtn && !dirsBtn.hidden);
+      if (calcItem) calcItem.hidden = dirsForSteps ? true : !isCalculatedRoute;
       // The estimate marker states the ONE thing the number cannot: this
       // row's distance is a straight line between the points, not a routed
       // measurement (user request). It reads the shared provenance seam, so
