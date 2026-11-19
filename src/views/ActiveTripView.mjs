@@ -1806,6 +1806,7 @@ var AT_HERO_TEMPLATE = `
         <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="social-share">${(window.UL_ICONS || {}).svgShare || '📲'} <span data-i18n="at.more.socialShare">Social Share Card</span></button>
         <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="add-to-calendar">${(window.UL_ICONS || {}).svgCalendar || '📅'} <span data-i18n="at.more.addToCalendar">Add to calendar</span></button>
         <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="export-pdf">${(window.UL_ICONS || {}).svgExport || '📄'} <span data-i18n="at.more.exportPdf">Export PDF</span></button>
+        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="export-gpx">${(window.UL_ICONS || {}).svgExport || '📍'} <span data-i18n="at.more.exportGpx">Export GPX (route)</span></button>
         <span class="at-more-sep" aria-hidden="true"></span>
         <button type="button" class="at-trip-more-item danger" role="menuitem" data-at-action="discard">${(window.UL_ICONS || {}).svgTrash || ''} <span data-i18n="at.more.discard">Discard Trip</span></button>
       </div>
@@ -11850,6 +11851,13 @@ function atWireHeaderMore(canvas) {
           // could export a different report than the card one click away.
           atExportTripPdf(ev, atReadTripDraft());
         } catch (_) {}
+      } else if (action === 'export-gpx') {
+        // The route as a GPX file (user request 2026-11-19). Same waypoints +
+        // builder as the wrap hub's "GPX Track" row, so the two entry points
+        // produce one document; the builder lives in mapLeaflet.
+        try {
+          atExportTripRouteGpx();
+        } catch (_) {}
       } else if (action === 'discard') {
         // Destructive: confirm through the shared dialog (ModalsController)
         // so an accidental tap can't wipe the trip. The canonical teardown
@@ -11896,6 +11904,52 @@ function atWireHeaderMore(canvas) {
       moreBtn.setAttribute('aria-expanded', 'false');
     });
   }
+}
+
+// Export the active trip's route as GPX. ONE implementation for the hero ⋯
+// menu (and any future caller): the waypoints come from the live trip, the XML
+// from the shared mapLeaflet builder, the download from the shared helper. No
+// local XML/Blob code, and an honest toast when there is no route to export
+// rather than an empty file.
+function atExportTripRouteGpx() {
+  var wps = [];
+  try { wps = atWrapTripRouteWaypoints() || []; } catch (_) { wps = []; }
+  if (!wps.length) {
+    try {
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast(_atT('toast.trip.noRouteExport', 'No route loaded to export.'), 'warn');
+      }
+    } catch (_) {}
+    return;
+  }
+  var mapL = (typeof window !== 'undefined') ? window.mapLeaflet : null;
+  if (!mapL || typeof mapL.buildGpx !== 'function' || typeof mapL.downloadTextFile !== 'function') {
+    try {
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast(_atT('toast.trip.gpxUnavailable', 'GPX export unavailable.'), 'warn');
+      }
+    } catch (_) {}
+    return;
+  }
+  var trip = {};
+  try { trip = atResolveTripSummaryDraft() || {}; } catch (_) { trip = {}; }
+  var name = trip.name || trip.title || trip.tripName || trip.origin || 'UL Trip Route';
+  var gpx = mapL.buildGpx({ name: name, waypoints: wps });
+  if (!gpx) {
+    try {
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast(_atT('toast.trip.gpxUnavailable', 'GPX export unavailable.'), 'warn');
+      }
+    } catch (_) {}
+    return;
+  }
+  var slug = String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'trip';
+  mapL.downloadTextFile({ filename: slug + '.gpx', text: gpx });
+  try {
+    if (typeof window.globalShowToast === 'function') {
+      window.globalShowToast(_atT('at.toast.gpxExported', '📍 GPX track exported.'), 'success');
+    }
+  } catch (_) {}
 }
 
 // ── Mission stepper (rm-step pattern): populate step states from trip data ──

@@ -2848,6 +2848,7 @@ tester.group('Group 4-C7 — the hero chrome is wired for translation', function
     ['data-i18n="at.more.socialShare"', 'Social Share Card item'],
     ['data-i18n="at.more.addToCalendar"', 'Add-to-calendar item'],
     ['data-i18n="at.more.exportPdf"', 'Export PDF item'],
+    ['data-i18n="at.more.exportGpx"', 'Export GPX item'],
     ['data-i18n="at.more.discard"', 'Discard Trip item'],
   ];
   for (const hook of hooks) {
@@ -2885,7 +2886,7 @@ tester.group('Group 4-C7 — the hero chrome is wired for translation', function
   const keys = ['at.hero.overview', 'at.hero.more.label', 'at.hero.wx.aria', 'at.hero.wx.now',
     'at.hero.chips.loading', 'at.hero.titleFallback',
     'at.hero.activeSuffix', 'at.more.socialShare', 'at.more.addToCalendar',
-    'at.more.exportPdf', 'at.more.discard'];
+    'at.more.exportPdf', 'at.more.exportGpx', 'at.more.discard'];
   for (const key of keys) {
     const values = [...dictSrc.matchAll(new RegExp("'" + key.replace(/\./g, '\\.') + "': '([^']*)'", 'g'))]
       .map((m) => m[1]);
