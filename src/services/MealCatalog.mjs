@@ -40,10 +40,14 @@
  *             (grams) and `no-cook` (kind === 'cold') are fields, not tags — a
  *             tag that duplicates a field goes stale the moment the field
  *             changes. Allowed: cold-soak, one-pot, high-carb, quick-energy,
- *             one-hand, freeze-dried, run, bike. The last two are ACTIVITY
- *             facts (a run and a ride do not want the same food), which no
- *             other field can express; `MealPlanner` reads them to rank the
- *             shelf for the trip's activity.
+ *             one-hand, freeze-dried. Activity suitability is NOT a tag:
+ *             see `bestFor` below, which is a real field the planner filters on.
+ *   bestFor   the ACTIVITIES this meal suits: a closed list drawn from
+ *             `MEAL_ACTIVITY_KINDS` (run, bike, hike, walk). Empty = no claim
+ *             (it suits anything). This is the parameter autofill and the idea
+ *             ranking read — a meal that does not name the trip's activity is
+ *             filtered out of the fill and sorted last in the list, instead of
+ *             each surface carrying its own guess about which meals suit what.
  *   temps     the weather bands it actually suits (GearKit temp keys), so a
  *             freezing morning does not get a cold-soak breakfast suggested for
  *             it. Empty = any.
@@ -65,6 +69,9 @@ export const MEAL_SLOTS = Object.freeze(['breakfast', 'trail', 'dinner']);
 // recommendation meals to reflect that and the filters").
 export const MEAL_KINDS = Object.freeze(['cold', 'hot', 'nocook']);
 
+/** The closed activity vocabulary `bestFor` is drawn from. */
+export const MEAL_ACTIVITY_KINDS = Object.freeze(['run', 'bike', 'hike', 'walk']);
+
 /**
  * The bundled library. Ordered within each slot cold-first, so a render that
  * takes the head of the list shows the option that needs nothing.
@@ -73,6 +80,7 @@ export const BUNDLED_MEALS = Object.freeze([
   // ── Breakfast ────────────────────────────────────────────────────────
   {
     id: 'b_oats_cold',
+    bestFor: ['run', 'bike', 'hike'],
     slot: 'breakfast',
     kind: 'cold',
     kcal: 520,
@@ -95,6 +103,7 @@ export const BUNDLED_MEALS = Object.freeze([
   },
   {
     id: 'b_chia_cold',
+    bestFor: ['hike', 'bike'],
     slot: 'breakfast',
     kind: 'cold',
     kcal: 380,
@@ -121,6 +130,7 @@ export const BUNDLED_MEALS = Object.freeze([
   },
   {
     id: 'b_oats_hot',
+    bestFor: ['hike', 'walk'],
     slot: 'breakfast',
     kind: 'hot',
     kcal: 560,
@@ -143,6 +153,7 @@ export const BUNDLED_MEALS = Object.freeze([
   },
   {
     id: 'b_noodle_hot',
+    bestFor: ['hike', 'walk'],
     slot: 'breakfast',
     kind: 'hot',
     kcal: 610,
@@ -165,6 +176,7 @@ export const BUNDLED_MEALS = Object.freeze([
   },
   {
     id: 'b_porridge_cup_hot',
+    bestFor: ['hike', 'walk'],
     slot: 'breakfast',
     kind: 'hot',
     kcal: 390,
@@ -189,6 +201,7 @@ export const BUNDLED_MEALS = Object.freeze([
   // ── Trail (eaten on the move, no cook) ───────────────────────────────
   {
     id: 't_bites_cold',
+    bestFor: ['run', 'bike', 'hike', 'walk'],
     slot: 'trail',
     kind: 'cold',
     kcal: 240,
@@ -197,7 +210,7 @@ export const BUNDLED_MEALS = Object.freeze([
     portions: 4,
     temps: [],
     icon: '🍪',
-    tags: ['quick-energy', 'run', 'bike'],
+    tags: ['quick-energy'],
     en: {
       name: 'Date & nut energy bites',
       desc: 'The trail snack that is also a meal. Roll them the night before.',
@@ -213,6 +226,7 @@ export const BUNDLED_MEALS = Object.freeze([
   },
   {
     id: 't_wrap_cold',
+    bestFor: ['bike', 'hike'],
     slot: 'trail',
     kind: 'cold',
     kcal: 430,
@@ -221,7 +235,7 @@ export const BUNDLED_MEALS = Object.freeze([
     portions: 2,
     temps: [],
     icon: '🌯',
-    tags: ['one-hand', 'bike'],
+    tags: ['one-hand'],
     en: {
       name: 'Tortilla wrap, nut butter & honey',
       desc: 'One hand, no utensils, and it survives being squashed in a pack.',
@@ -237,13 +251,14 @@ export const BUNDLED_MEALS = Object.freeze([
   },
   {
     id: 't_ricecake_cold',
+    bestFor: ['run', 'bike'],
     slot: 'trail',
     kind: 'cold',
     kcal: 260,
     grams: 45,
     temps: [],
     icon: '🍘',
-    tags: ['quick-energy', 'run'],
+    tags: ['quick-energy'],
     en: {
       name: 'Rice cakes & honey',
       desc: 'The 45 g option when the weight budget is the constraint, not appetite.',
@@ -259,6 +274,7 @@ export const BUNDLED_MEALS = Object.freeze([
   },
   {
     id: 't_trailmix_cold',
+    bestFor: ['run', 'bike', 'hike', 'walk'],
     slot: 'trail',
     kind: 'cold',
     kcal: 300,
@@ -267,7 +283,7 @@ export const BUNDLED_MEALS = Object.freeze([
     portions: 2,
     temps: [],
     icon: '🥜',
-    tags: ['quick-energy', 'run', 'bike'],
+    tags: ['quick-energy'],
     en: {
       name: 'Trail mix & jerky',
       desc: 'Not glamorous and reliably eaten when nothing else is.',
@@ -285,6 +301,7 @@ export const BUNDLED_MEALS = Object.freeze([
   // ── Dinner ──────────────────────────────────────────────────────────
   {
     id: 'd_curry_hot',
+    bestFor: ['hike', 'bike', 'walk'],
     slot: 'dinner',
     kind: 'hot',
     kcal: 700,
@@ -307,6 +324,7 @@ export const BUNDLED_MEALS = Object.freeze([
   },
   {
     id: 'd_pasta_hot',
+    bestFor: ['hike', 'bike', 'walk'],
     slot: 'dinner',
     kind: 'hot',
     kcal: 680,
@@ -329,6 +347,7 @@ export const BUNDLED_MEALS = Object.freeze([
   },
   {
     id: 'd_couscous_hot',
+    bestFor: ['hike', 'bike', 'walk'],
     slot: 'dinner',
     kind: 'hot',
     kcal: 480,
@@ -351,6 +370,7 @@ export const BUNDLED_MEALS = Object.freeze([
   },
   {
     id: 'd_bolognese_hot',
+    bestFor: ['hike', 'bike'],
     slot: 'dinner',
     kind: 'hot',
     kcal: 640,
@@ -373,6 +393,7 @@ export const BUNDLED_MEALS = Object.freeze([
   },
   {
     id: 'd_tortellini_cold',
+    bestFor: ['hike', 'bike', 'walk'],
     slot: 'dinner',
     kind: 'cold',
     kcal: 640,
@@ -398,6 +419,7 @@ export const BUNDLED_MEALS = Object.freeze([
   },
   {
     id: 'd_couscous_cold',
+    bestFor: ['hike', 'bike', 'walk'],
     slot: 'dinner',
     kind: 'cold',
     kcal: 520,
@@ -422,6 +444,7 @@ export const BUNDLED_MEALS = Object.freeze([
   },
   {
     id: 'd_noodles_cold',
+    bestFor: ['hike', 'bike', 'walk'],
     slot: 'dinner',
     kind: 'cold',
     kcal: 690,
@@ -447,13 +470,14 @@ export const BUNDLED_MEALS = Object.freeze([
   // ── No-cook (neither a stove nor a soak: open and eat) ────────────────
   {
     id: 't_mix_jerky',
+    bestFor: ['run', 'bike', 'hike'],
     slot: 'trail',
     kind: 'nocook',
     kcal: 430,
     grams: 140,
     temps: [],
     icon: '🥜',
-    tags: ['quick-energy', 'one-hand', 'run', 'bike'],
+    tags: ['quick-energy', 'one-hand'],
     en: {
       name: 'Trail mix & jerky',
       desc: 'The one that needs nothing at all: no stove, no soak, no water — open the bag and walk.',
@@ -469,13 +493,14 @@ export const BUNDLED_MEALS = Object.freeze([
   },
   {
     id: 'b_bar_nocook',
+    bestFor: ['run', 'bike'],
     slot: 'breakfast',
     kind: 'nocook',
     kcal: 420,
     grams: 95,
     temps: [],
     icon: '🍫',
-    tags: ['quick-energy', 'run', 'bike'],
+    tags: ['quick-energy'],
     en: {
       name: 'Granola bar & dried fruit',
       desc: 'The run-morning breakfast: nothing to cook, nothing to soak, and it goes down while you lace up.',
@@ -491,13 +516,14 @@ export const BUNDLED_MEALS = Object.freeze([
   },
   {
     id: 't_chews_nocook',
+    bestFor: ['run', 'bike'],
     slot: 'trail',
     kind: 'nocook',
     kcal: 220,
     grams: 60,
     temps: [],
     icon: '🍬',
-    tags: ['quick-energy', 'one-hand', 'run', 'bike'],
+    tags: ['quick-energy', 'one-hand'],
     en: {
       name: 'Energy chews',
       desc: 'The running snack: 60 g, one hand, eaten in a minute without breaking stride.',
@@ -513,13 +539,14 @@ export const BUNDLED_MEALS = Object.freeze([
   },
   {
     id: 't_dried_fruit',
+    bestFor: ['run', 'bike'],
     slot: 'trail',
     kind: 'nocook',
     kcal: 260,
     grams: 75,
     temps: [],
     icon: '🍑',
-    tags: ['quick-energy', 'one-hand', 'run', 'bike'],
+    tags: ['quick-energy', 'one-hand'],
     en: {
       name: 'Dried fruit & salted nuts',
       desc: 'Sugar and salt in one bag, and the salt is the part that keeps a long run honest.',
@@ -535,13 +562,14 @@ export const BUNDLED_MEALS = Object.freeze([
   },
   {
     id: 'd_couscous_cup_hot',
+    bestFor: ['bike', 'hike'],
     slot: 'dinner',
     kind: 'hot',
     kcal: 520,
     grams: 105,
     temps: [],
     icon: '🥣',
-    tags: ['one-pot', 'high-carb', 'bike'],
+    tags: ['one-pot', 'high-carb'],
     en: {
       name: 'Couscous cup, instant',
       desc: 'The one big stop of a riding day: boiling water in a mug, five minutes, no pot to clean.',
@@ -557,13 +585,14 @@ export const BUNDLED_MEALS = Object.freeze([
   },
   {
     id: 't_cheese_crackers',
+    bestFor: ['bike', 'hike'],
     slot: 'trail',
     kind: 'nocook',
     kcal: 380,
     grams: 150,
     temps: ['lt0', 'range0_2', 'range2_5'],
     icon: '🧀',
-    tags: ['one-hand', 'bike'],
+    tags: ['one-hand'],
     en: {
       name: 'Cheese, crackers & olives',
       desc: 'A cold plate that keeps in a pack: hard cheese, oat crackers and a small tin of olives.',
@@ -585,13 +614,14 @@ export const BUNDLED_MEALS = Object.freeze([
   // — running, cycling").
   {
     id: 'b_muesli_cold',
+    bestFor: ['run', 'bike'],
     slot: 'breakfast',
     kind: 'cold',
     kcal: 560,
     grams: 125,
     temps: [],
     icon: '🥣',
-    tags: ['cold-soak', 'high-carb', 'run', 'bike'],
+    tags: ['cold-soak', 'high-carb'],
     en: {
       name: 'Muesli, cold-soak',
       desc: 'The run-morning bowl you do not cook: muesli and milk powder soaked while you get dressed.',
@@ -607,13 +637,14 @@ export const BUNDLED_MEALS = Object.freeze([
   },
   {
     id: 't_gels_nocook',
+    bestFor: ['run', 'bike'],
     slot: 'trail',
     kind: 'nocook',
     kcal: 200,
     grams: 60,
     temps: [],
     icon: '🧃',
-    tags: ['quick-energy', 'one-hand', 'run', 'bike'],
+    tags: ['quick-energy', 'one-hand'],
     en: {
       name: 'Energy gels',
       desc: 'Two gels for a hard hour: 60 g, no chewing, and they fit a running vest.',
@@ -629,13 +660,14 @@ export const BUNDLED_MEALS = Object.freeze([
   },
   {
     id: 't_pretzels_nocook',
+    bestFor: ['run', 'bike'],
     slot: 'trail',
     kind: 'nocook',
     kcal: 300,
     grams: 80,
     temps: [],
     icon: '🥨',
-    tags: ['quick-energy', 'one-hand', 'run', 'bike'],
+    tags: ['quick-energy', 'one-hand'],
     en: {
       name: 'Salted pretzels & raisins',
       desc: 'Sugar for the legs and salt for the sweat, in one bag that costs almost no weight.',
@@ -651,13 +683,14 @@ export const BUNDLED_MEALS = Object.freeze([
   },
   {
     id: 't_pbj_nocook',
+    bestFor: ['bike'],
     slot: 'trail',
     kind: 'nocook',
     kcal: 440,
     grams: 120,
     temps: [],
     icon: '🥪',
-    tags: ['one-hand', 'high-carb', 'bike'],
+    tags: ['one-hand', 'high-carb'],
     en: {
       name: 'Peanut butter sandwich',
       desc: 'The ride lunch that needs no kitchen: bread, peanut butter, jam, eaten at a junction.',
@@ -673,13 +706,14 @@ export const BUNDLED_MEALS = Object.freeze([
   },
   {
     id: 't_fruitcake_nocook',
+    bestFor: ['run', 'bike'],
     slot: 'trail',
     kind: 'nocook',
     kcal: 380,
     grams: 100,
     temps: [],
     icon: '🍰',
-    tags: ['quick-energy', 'one-hand', 'run', 'bike'],
+    tags: ['quick-energy', 'one-hand'],
     en: {
       name: 'Dense fruit cake',
       desc: 'A 100 g slab that survives the pack and eats like a meal on a run.',
@@ -695,13 +729,14 @@ export const BUNDLED_MEALS = Object.freeze([
   },
   {
     id: 'd_mash_hot',
+    bestFor: ['bike', 'hike'],
     slot: 'dinner',
     kind: 'hot',
     kcal: 560,
     grams: 130,
     temps: [],
     icon: '🥔',
-    tags: ['one-pot', 'high-carb', 'bike'],
+    tags: ['one-pot', 'high-carb'],
     en: {
       name: 'Instant mash & cheese',
       desc: 'The ride\u2019s one hot stop: boil a mug of water, stir, and the stove goes away again.',
@@ -717,13 +752,14 @@ export const BUNDLED_MEALS = Object.freeze([
   },
   {
     id: 'd_recovery_nocook',
+    bestFor: ['run'],
     slot: 'dinner',
     kind: 'nocook',
     kcal: 420,
     grams: 110,
     temps: [],
     icon: '🥤',
-    tags: ['quick-energy', 'high-carb', 'run'],
+    tags: ['quick-energy', 'high-carb'],
     en: {
       name: 'Chocolate milk & dried banana',
       desc: 'What a run eats after it stops: a recovery drink and something to chew, no stove at all.',

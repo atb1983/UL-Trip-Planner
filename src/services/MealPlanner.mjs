@@ -61,19 +61,17 @@ export const ACTIVITY_SLOT_SHARE = Object.freeze({
 /**
  * The split this trip's day uses, and the activity that chose it.
  *
- * The classifier is the SAME `_activityTags` the meal ranking uses, so the
- * targets and the shelf cannot disagree about what kind of trip this is (a tag
- * boosting a snack into a slot whose target still says "thirty percent
+ * The classifier is the SAME `activityKind` the meal suitability uses, so the
+ * targets and the shelf cannot disagree about what kind of trip this is (a
+ * snack suited to a run in a slot whose target still says "thirty percent
  * breakfast" is how the two surfaces would argue).
  *
  * @returns {{key:string, shares:{breakfast:number, trail:number, dinner:number}}}
  */
 export function slotSharesFor(activity) {
-  const tags = _activityTags(activity);
-  for (let i = 0; i < tags.length; i++) {
-    const share = ACTIVITY_SLOT_SHARE[tags[i]];
-    if (share) return { key: tags[i], shares: Object.assign({}, share) };
-  }
+  const kind = activityKind(activity);
+  const share = kind ? ACTIVITY_SLOT_SHARE[kind] : null;
+  if (share) return { key: kind, shares: Object.assign({}, share) };
   return { key: 'default', shares: Object.assign({}, SLOT_SHARE) };
 }
 
@@ -175,105 +173,83 @@ export function dailyTargets(input) {
   };
 }
 
-function _mobilityStyle(activity) {
-  const a = String(activity == null ? '' : activity).toLowerCase();
-  if (!a) return 'default';
-  // High-mobility / on-the-move activities: favor no-cook, one-hand, quick carbs,
-  // small/light options. Cycling and running share this need.
-  if (/(run|trail\s*run|jog|cycl|bike|bik|mtb|gravel)/.test(a)) return 'mobile';
-  // Hiking/backpacking tolerates heavier/cooked meals, especially multi-day.
-  if (/(hik|trek|backpack|walk|mountain)/.test(a)) return 'hike';
-  return 'default';
-}
+/** The activity vocabulary a meal's `bestFor` list is drawn from. */
+export const ACTIVITY_KINDS = Object.freeze(['run', 'bike', 'hike', 'walk']);
 
 /**
- * The ACTIVITY tags a trip's label asks the shelf to carry.
+ * Normalise a trip's activity label to one of ACTIVITY_KINDS.
  *
- * Separate from `_mobilityStyle` on purpose: the style is a coarse penalty
- * (mobile vs hike), while a tag is a positive match — a run and a ride both
- * want "nothing heavy", and the trail mix that suits both is still a different
- * answer from the couscous cup only a rider stops for.
+ * The label is free text ("trail running", "gravel ride", the designer's own
+ * chips), and the comparison happens ONCE, here, so no surface has to keep its
+ * own regex list. An unlisted activity returns '' — no claim, which every
+ * caller reads as "no activity constraint".
  */
-function _activityTags(activity) {
-  const a = String(activity == null ? '' : activity).toLowerCase();
+export function activityKind(activity) {
+  const a = String(activity == null ? '' : activity).toLowerCase().trim();
+  if (!a) return '';
+  if (/(run|jog)/.test(a)) return 'run';
+  if (/(cycl|bike|mtb|gravel|bik)/.test(a)) return 'bike';
+  if (/(hik|trek|backpack|mountaineer)/.test(a)) return 'hike';
+  if (/(walk|ramble|stroll)/.test(a)) return 'walk';
+  return '';
+}
+
+/** A meal's declared activities, filtered to the vocabulary (so a typo is no claim). */
+export function mealBestFor(meal) {
+  const list = Array.isArray(meal && meal.bestFor) ? meal.bestFor : [];
   const out = [];
-  if (!a) return out;
-  if (/(run|trail\s*run|jog)/.test(a)) out.push('run');
-  if (/(cycl|bike|bik|mtb|gravel)/.test(a)) out.push('bike');
+  for (let i = 0; i < list.length; i++) {
+    const kind = String(list[i] || '').toLowerCase();
+    if (ACTIVITY_KINDS.indexOf(kind) !== -1 && out.indexOf(kind) === -1) out.push(kind);
+  }
   return out;
 }
 
 /**
- * Is this meal one the trip CANNOT cook at all — not merely one it ranks lower?
+ * Can this trip eat this meal? Derived from the meal's OWN fields, never from
+ * a rule about a particular recipe.
  *
- * User report 2026-11-19: a 15.1 km run was still handed "Noodle soup, miso
- * style" because a spot-on kcal fit outweighed the stove penalty. A run carries
- * no stove and no pot; a ride carries one but stops once (dinner). On those
- * trips a cook meal is not a worse fit, it is unmakeable, so it sorts below every
- * meal that can actually be eaten — still listed, never hidden (see the module
- * header), just never claimed as the answer.
+ * Three conditions, each declared by data:
+ *   • ACTIVITY — `bestFor` is non-empty and does not name the trip's kind. A
+ *     soup that suits a hike says so; a run is then not offered it by the fill.
+ *   • STOVE — a `hot` meal with no stove in the pack, or an outing too short to
+ *     cook on (≤ 4 h). `kind` already means "needs a stove"; there is no
+ *     per-meal exception.
+ *   • TEMPERATURE — `temps` named and the day's band not among them.
+ *
+ * Unsuitable meals are RANKED LAST, never filtered out of the list (the module
+ * header's guide-not-constraint rule); the autofill is the one caller that may
+ * drop them, and it drops exactly what this returns `ok: false` for.
+ *
+ * @returns {{ok:boolean, reasons:string[]}}
  */
-function _stoveOnTheMove(meal, slotKey, opts) {
-  if (!meal || meal.kind !== 'hot') return false;
-  const tags = _activityTags(opts && opts.activity);
-  if (tags.indexOf('run') !== -1) return true;
-  if (_isQuickTrip(opts || {})) return true;
-  // A ride stops ONCE: breakfast and the trail are eaten in the saddle.
-  if (tags.indexOf('bike') !== -1 && slotKey !== 'dinner') return true;
-  return false;
+export function suitabilityFor(meal, opts) {
+  const o = opts || {};
+  const reasons = [];
+  if (!meal) return { ok: false, reasons: ['missing'] };
+  const kind = activityKind(o.activity);
+  const best = mealBestFor(meal);
+  if (kind && best.length && best.indexOf(kind) === -1) reasons.push('activity');
+  if (meal.kind === 'hot') {
+    const hours = Number(o.durationHours);
+    const tooShort = isFinite(hours) && hours > 0 && hours <= 4;
+    if (o.hotAvailable !== true || tooShort) reasons.push('stove');
+  }
+  const temps = Array.isArray(meal.temps) ? meal.temps : [];
+  const tempKey = o.tempKey ? String(o.tempKey) : '';
+  if (temps.length && tempKey && temps.indexOf(tempKey) === -1) reasons.push('temp');
+  return { ok: reasons.length === 0, reasons: reasons };
 }
 
-function _isQuickTrip(opts) {
-  const days = Math.round(Number(opts && opts.tripDays) || 1);
-  const hours = Number(opts && opts.durationHours);
-  if (isFinite(hours) && hours > 0) return hours <= 4;
-  return days <= 1 && opts && opts.quickTrip === true;
-}
-
-function _activityRankPenalty(meal, slotKey, opts) {
-  const style = _mobilityStyle(opts && opts.activity);
-  const quick = _isQuickTrip(opts || {});
-  if (style === 'default' && !quick) return 0;
-
-  const tags = Array.isArray(meal && meal.tags) ? meal.tags : [];
-  const has = function (t) { return tags.indexOf(t) !== -1; };
-  const kind = meal && meal.kind;
-  const grams = _gramsOf(meal);
-  let penalty = 0;
-
-  // A meal TAGGED for this activity leads its fit band. The bonus is the one
-  // positive signal here; the rest are penalties that only ever reorder, and a
-  // tagged meal is still ranked rather than forced (see the note above).
-  const wanted = _activityTags(opts && opts.activity);
-  for (let wi = 0; wi < wanted.length; wi++) {
-    if (tags.indexOf(wanted[wi]) !== -1) { penalty -= 3; break; }
-  }
-
-  if (style === 'mobile' || quick) {
-    // Prefer no-cook / easy-to-eat / quick-energy / one-hand / compact items.
-    if (kind === 'nocook') penalty -= 2;
-    if (kind === 'cold') penalty -= 1;
-    if (kind === 'hot') penalty += 1;
-    if (has('quick-energy') || has('one-hand')) penalty -= 1;
-    if (has('high-carb')) penalty -= 1;
-    if (has('cold-soak') || has('one-pot') || has('freeze-dried')) penalty += 1;
-    if (grams > 0 && grams <= 90) penalty -= 1;
-    else if (grams >= 170) penalty += 1;
-    // During movement, trail slot especially benefits from grab-and-go food.
-    if (slotKey === 'trail') {
-      if (kind === 'nocook' || has('quick-energy') || has('one-hand')) penalty -= 1;
-      if (kind === 'hot') penalty += 1;
-    }
-    // Very quick outings: avoid anything that needs cooking/setup.
-    if (quick && (kind === 'hot' || has('cold-soak') || has('one-pot'))) penalty += 1;
-  } else if (style === 'hike') {
-    // Hiking is fine with heavier/cooked meals; gently prefer substantial options
-    // when appropriate without excluding light/no-cook choices.
-    if (kind === 'hot' || has('one-pot') || has('freeze-dried')) penalty -= 1;
-    if (grams >= 140) penalty -= 1;
-  }
-
-  return penalty;
+/**
+ * A tiebreak, not a filter: a meal that NAMES the trip's activity leads a
+ * generic one inside the same suitability and fit band.
+ */
+function _activityRank(meal, opts) {
+  const kind = activityKind(opts && opts.activity);
+  const best = mealBestFor(meal);
+  if (!kind || !best.length) return 2;
+  return best.indexOf(kind) !== -1 ? 0 : 1;
 }
 
 /**
@@ -319,10 +295,11 @@ export function rankIdeas(slotSpec, library, opts) {
     const fitRank = fit === FIT.spot ? 0 : (fit === FIT.close ? 1 : 2);
     const fuelRank = (isHot && !hotAvailable) ? 1 : 0;
     const tempRank = tempFit ? 0 : 1;
-    const activityRank = _activityRankPenalty(meal, spec.key, o);
-    // 12 outweighs any fit/fuel/temp combination: an unmakeable meal can never
-    // lead, however exactly its calories match the slot.
-    const stovePenalty = _stoveOnTheMove(meal, spec.key, o) ? 12 : 0;
+    const activityRank = _activityRank(meal, o);
+    const suitability = suitabilityFor(meal, o);
+    // 100 outweighs every fit/fuel/temp combination: a meal this trip cannot
+    // eat sorts below every meal it can, however exactly its kcal matches.
+    // Still listed (see the module header); only the autofill drops it.
     scored.push({
       meal: meal,
       fit: fit,
@@ -331,7 +308,9 @@ export function rankIdeas(slotSpec, library, opts) {
       kcalTotal: Math.round(kcal * servings),
       needsFuel: isHot && !hotAvailable,
       tempFit: tempFit,
-      _rank: (fitRank * 4) + (fuelRank * 2) + tempRank + stovePenalty,
+      suitable: suitability.ok,
+      reasons: suitability.reasons,
+      _rank: (suitability.ok ? 0 : 100) + (fitRank * 4) + (fuelRank * 2) + tempRank,
       _activityRank: activityRank,
     });
   }
@@ -354,6 +333,8 @@ export function rankIdeas(slotSpec, library, opts) {
       kcalTotal: entry.kcalTotal,
       needsFuel: entry.needsFuel,
       tempFit: entry.tempFit,
+      suitable: entry.suitable,
+      reasons: entry.reasons,
     };
   });
 }
@@ -445,8 +426,12 @@ export function slotTargetText(kcalTarget) {
 }
 
 export default {
+  ACTIVITY_KINDS,
   ACTIVITY_SLOT_SHARE,
   SLOT_SHARE,
+  activityKind,
+  mealBestFor,
+  suitabilityFor,
   FIT,
   dailyTargets,
   deriveMealPlan,

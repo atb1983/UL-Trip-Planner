@@ -4966,6 +4966,12 @@
         var m = idea && idea.meal;
         return !!(m && !off[m.id] && _modeAllows(m));
       });
+      // SUITABILITY is the plan's own verdict (`MealPlanner.suitabilityFor`:
+      // activity, stove, temperature), decided once in the engine rather than
+      // re-guessed here. The fill places only meals it says this trip can eat;
+      // the full list a person browses still shows the rest, sorted last.
+      var usable = ideas.filter(function (idea) { return idea.suitable !== false; });
+      if (usable.length) ideas = usable;
       ideas.sort(function (a, b) { return _fitRank(a.fit) - _fitRank(b.fit); });
       return ideas;
     }
