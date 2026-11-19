@@ -140,8 +140,14 @@
   // directions so if the user requests the directions for the same route we
   // save some bandwidth").
   var ROUTE_CACHE_MAX = 12;
+  var ROUTE_CACHE_STORE_KEY = 'map_router_route_cache';
+  // One route line is a few kilobytes. This ceiling keeps the STORED copy to a
+  // handful of routes and nowhere near the quota; past it the stored copy is
+  // dropped while the in-memory cache keeps working.
+  var ROUTE_CACHE_BYTES_MAX = 160 * 1024;
   var _routeCache = {};       // key → feature
   var _routeInflight = {};    // key → Promise<feature>
+  var _routeCacheHydrated = false;
 
   /**
    * Identity of a routing request: the resolved profile, the elevation flag and
@@ -165,12 +171,80 @@
     // cannot grow this without limit.
     if (keys.length >= ROUTE_CACHE_MAX && !_routeCache[key]) delete _routeCache[keys[0]];
     _routeCache[key] = feature;
+    _routeCacheWrite();
+  }
+
+  /**
+   * The route cache SURVIVES A RELOAD (user request 2026-11-19: "persist the
+   * route cache across reloads so a saved route never re-costs a request").
+   *
+   * It is written through the app's OWN storage adapter — TripDialedStorage, the
+   * version-prefixed namespace that `resetOwned()` clears — so this is not a
+   * second storage contract: a sign-out or reset drops it with everything else.
+   * With no adapter (Node harness, private mode) it degrades to the memory cache,
+   * never to a bare `localStorage` key.
+   */
+  function _storage() {
+    var s = (typeof window !== 'undefined' && window.TripDialedStorage) || null;
+    return (s && typeof s.get === 'function' && typeof s.set === 'function') ? s : null;
+  }
+
+  /** A feature the cache may serve: a real coordinate list, nothing else. */
+  function _routeCacheFeatureOk(feature) {
+    var c = feature && feature.geometry && feature.geometry.coordinates;
+    return !!feature && typeof feature === 'object' && Array.isArray(c) && c.length >= 2;
+  }
+
+  /** A key this module wrote: `profile|elevation|lon,lat;lon,lat` (5 dp). */
+  function _routeCacheKeyOk(key) {
+    return typeof key === 'string'
+      && /^[a-z-]+\|[en]\|-?\d+\.\d{5},-?\d+\.\d{5}(;-?\d+\.\d{5},-?\d+\.\d{5})+$/.test(key);
+  }
+
+  function _routeCacheWrite() {
+    var s = _storage();
+    if (!s) return;
+    var payload = { v: 1, at: Date.now(), entries: _routeCache };
+    var text = '';
+    try { text = JSON.stringify(payload); } catch (_) { return; }
+    if (!text || text.length > ROUTE_CACHE_BYTES_MAX) {
+      try { if (typeof s.remove === 'function') s.remove(ROUTE_CACHE_STORE_KEY); } catch (_) {}
+      return;
+    }
+    try { s.set(ROUTE_CACHE_STORE_KEY, payload); } catch (_) { /* quota: memory only */ }
+  }
+
+  function _routeCacheHydrate() {
+    if (_routeCacheHydrated) return;
+    _routeCacheHydrated = true;
+    var s = _storage();
+    if (!s) return;
+    var stored = null;
+    try { stored = s.get(ROUTE_CACHE_STORE_KEY, null); } catch (_) { return; }
+    if (!stored || stored.v !== 1 || !stored.entries || typeof stored.entries !== 'object') return;
+    var keys = Object.keys(stored.entries);
+    for (var i = 0; i < keys.length; i++) {
+      if (Object.keys(_routeCache).length >= ROUTE_CACHE_MAX) break;
+      var key = keys[i];
+      var feature = stored.entries[key];
+      // Validate BOTH halves: a payload written by a different build — or by
+      // anything else sharing storage — must never become a line on the map.
+      if (!_routeCacheKeyOk(key) || !_routeCacheFeatureOk(feature)) continue;
+      _routeCache[key] = feature;
+    }
   }
 
   /** Drop every cached/in-flight route request (Reset, account change, tests). */
   function clearRouteCache() {
     _routeCache = {};
     _routeInflight = {};
+    // Cleared ON PURPOSE: the next request must hit the network rather than
+    // re-hydrate the copy this call was asked to forget.
+    _routeCacheHydrated = true;
+    var s = _storage();
+    if (s && typeof s.remove === 'function') {
+      try { s.remove(ROUTE_CACHE_STORE_KEY); } catch (_) { /* private mode */ }
+    }
   }
 
   /**
@@ -197,6 +271,7 @@
     }
     var key = _routeCacheKey(o, coords);
     if (!o.fresh) {
+      _routeCacheHydrate();
       if (_routeCache[key]) return Promise.resolve(_routeCache[key]);
       // A second identical request while the first is still in the air joins
       // it instead of sending a duplicate POST.
