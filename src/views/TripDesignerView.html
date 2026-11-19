@@ -10984,26 +10984,7 @@
     flex: 1 1 100%;
     min-width: 0;
   }
-  /* The identity is ROW ONE's guest now (user request 2026-11-19: move it "to
-     the id=td-route-facts"), and row one exists even with no route applied —
-     so it is hidden with the card it describes, not with the facts group it
-     happens to sit next to (that one hides when there is no ascent/POI). */
-  .td-route-bar:has(#td-route-applied[hidden]) #td-route-applied-btn {
-    display: none;
-  }
-  .td-route-applied-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    min-width: 0;
-    flex: 0 0 auto;
-    padding: 0;
-    margin: 0;
-    background: none;
-    border: none;
-    font: inherit;
-    color: inherit;
-  }
+  /* (td-route-applied-btn removed; change route control now lives in applied card.) */
   /* Route card is a container for controls; "Change route" is an explicit button. */
   .td-route-applied {
     cursor: default;
@@ -11176,7 +11157,6 @@
   .td-route-applied-actions {
     align-items: center;
   }
-  .td-route-applied-btn,
   .td-route-clear,
   .td-route-fact,
   .td-route-cma-btn--cache,
@@ -12805,7 +12785,7 @@
     'designer.where.loadRouteAria': { en: 'Load a saved route into this trip', es: 'Cargar una ruta guardada en este viaje' },
     'designer.where.routeApplied': { en: '✓ Route', es: '✓ Ruta' },
     'designer.where.routeClear': { en: 'Clear route', es: 'Quitar ruta' },
-    'designer.where.routeSwap': { en: 'Change route', es: 'Cambiar ruta' },
+    'designer.where.routeSwap': { en: 'Change Route', es: 'Cambiar ruta' },
     'designer.where.appliedRouteAria': { en: 'Applied route', es: 'Ruta aplicada' },
     'designer.where.badge.route': { en: '✓ Route', es: '✓ Ruta' },
     // Offline-map cache readiness (offline-map §12.5).

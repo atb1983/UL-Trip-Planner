@@ -16899,9 +16899,11 @@ async function runTests() {
       && !/ROUTE_DETAILS_CANVAS_TEMPLATE/.test(mjsSrc)
       && !/td-canvas-route-card/.test(mjsSrc),
       'canvas-side mounts summary + env + map cards only (route picker is a drawer; no separate route card)');
-    t.assert(/id="td-route-applied-btn"/.test(mjsSrc)
+    t.assert(/id="td-route-change"/.test(mjsSrc)
+      && /id="td-route-save"/.test(mjsSrc)
+      && mjsSrc.indexOf('id="td-route-change"') < mjsSrc.indexOf('id="td-route-save"')
       && /class="td-route-clear" id="td-route-clear"/.test(mjsSrc),
-      'applied chip: swap button + sibling clear (no nested interactive controls)');
+      'applied route: change control sits before save, and clear is a separate control (no nested interactive controls)');
 
     // ── Static: [hidden] CSS guards (display:flex must not defeat hidden)
     t.assert(/\.td-route-trigger\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
@@ -19991,8 +19993,8 @@ async function runTests() {
     // The picker title keeps the route glyph; the applied-route chip no longer renders it.
     t.assert(/td-picker-title["'][^>]*>[\s\S]{0,120}svgRoute/.test(mjsSrc),
       'the saved-routes picker title wears the route glyph');
-    t.assert(!/id="td-route-applied-btn"[\s\S]{0,200}svgRoute/.test(mjsSrc),
-      'the applied-route chip does not render the route glyph');
+    t.assert(!/id="td-route-change"[\s\S]{0,200}svgRoute/.test(mjsSrc),
+      'the change-route control does not render the route glyph');
     // "It got too much bottom gap": the quiet link keeps its 44px target, so
     // ~15px of that box already sits empty under its 13px line — the bar's 10px
     // separator stacked on top of it (measured 25.5px from the link text to the
@@ -22029,11 +22031,11 @@ async function runTests() {
       const checkRule = htmlSrc.slice(checkStart, htmlSrc.indexOf('}', checkStart));
       t.assert(/margin-left:\s*auto/.test(checkRule),
         'the "Route" state chip still claims the free space with margin-left: auto');
-      // The applied-route chip no longer renders a leading route icon.
-      const chipAt = mjsSrc.indexOf('id="td-route-applied-btn"');
+      // The change-route control no longer renders a leading route icon.
+      const chipAt = mjsSrc.indexOf('id="td-route-change"');
       const chipMarkup = chipAt === -1 ? '' : mjsSrc.slice(chipAt, chipAt + 300);
       t.assert(chipAt !== -1 && chipMarkup.indexOf('class="td-route-ico"') === -1,
-        'the applied-route chip does not render a leading route icon');
+        'the change-route control does not render a leading route icon');
     });
 
   // ── PR-17: the sidebar disclosure is ONE named region with TWO labelled
