@@ -2084,6 +2084,28 @@ globalThis._tdResetRouteCacheAction = function _tdResetRouteCacheAction() {
 
 globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
   if (!canvasEl) return;
+  var routeBar = canvasEl.querySelector('#td-route-bar');
+  if (routeBar && !routeBar._tdBarTapWired) {
+    routeBar._tdBarTapWired = true;
+    routeBar.addEventListener('click', function (e) {
+      var node = e && e.target;
+      var control = (node && typeof node.closest === 'function')
+        ? node.closest('button, a, input, select, textarea, [role="button"]')
+        : null;
+      if (control) return;
+      var st = (typeof tdGetState === 'function') ? tdGetState() : null;
+      var appliedRouteId = (canvasEl._tdRoute && canvasEl._tdRoute.id) || '';
+      var hasSavedRecord = !!((st && st.routeId) || appliedRouteId);
+      if (hasSavedRecord) {
+        var sigNow = (typeof globalThis.tdRouteChainSignature === 'function')
+          ? globalThis.tdRouteChainSignature(st) : ((typeof tdRouteChainSignature === 'function') ? tdRouteChainSignature(st) : null);
+        var sigBase = canvasEl._tdRouteChainSig || null;
+        var savedInSync = !!(sigNow && sigBase && sigNow === sigBase);
+        if (!savedInSync) return;
+      }
+      tdOpenRoutePicker(canvasEl);
+    });
+  }
   var openBtn = canvasEl.querySelector('#td-route-open');
   if (openBtn) {
     openBtn.addEventListener('click', function () {
@@ -2184,6 +2206,15 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
         ? node.closest('button, a, input, select, textarea, [role="button"]')
         : null;
       if (control) return;
+      var st = (typeof tdGetState === 'function') ? tdGetState() : null;
+      var appliedRouteId = (canvasEl._tdRoute && canvasEl._tdRoute.id) || '';
+      var hasSavedRecord = !!((st && st.routeId) || appliedRouteId);
+      if (hasSavedRecord) {
+        var sigNow = (typeof globalThis.tdRouteChainSignature === 'function')
+          ? globalThis.tdRouteChainSignature(st) : ((typeof tdRouteChainSignature === 'function') ? tdRouteChainSignature(st) : null);
+        var sigBase = canvasEl._tdRouteChainSig || null;
+        if (!(sigNow && sigBase && sigNow === sigBase)) return;
+      }
       tdOpenRoutePicker(canvasEl);
     });
   }
