@@ -10701,20 +10701,25 @@
   }
   .td-route-applied-row {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 8px;
     min-width: 0;
-    /* The header line holds only the swap control and the clear (user request
-       2026-11-19: the card mixed state and actions in one wrapping flow, so the
-       ✕ drifted wherever the last chip ended). Everything else stacks under it. */
-    flex-wrap: nowrap;
+    /* Header line: the swap control, then the ✕ pinned right. The detail block
+       asks for a full-width basis below, so this row must be allowed to WRAP —
+       without it the two shared ONE line, the detail was squeezed into half the
+       card, and the actions started mid-band with the badges floating above
+       them (user report 2026-11-19). */
+    flex-wrap: wrap;
+    row-gap: 6px;
   }
   .td-route-applied-btn {
     display: flex;
     align-items: center;
     gap: 7px;
     min-width: 0;
-    flex: 1;
+    /* Grows into the free space beside the ✕ but never forces a share of the
+       line on the detail block — that is why this is `1 1 auto`, not `1`. */
+    flex: 1 1 auto;
     padding: 0;
     margin: 0;
     background: none;
@@ -10755,7 +10760,9 @@
      has its own badges below, so the header says "Change" and the accessory
      chevron marks it as a control rather than a fact. */
   .td-route-check {
-    margin-left: auto;
+    /* Sits WITH the duration it follows ("45m  CHANGE ›"), not pinned to the
+       far end of a half-empty line (user report 2026-11-19). */
+    margin-left: 2px;
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -10809,13 +10816,18 @@
     font-size: 10px;
     font-weight: 600;
     color: var(--td-text-tertiary, #94a3b8);
-    flex: 1 1 auto;
+    /* OWN LINE, full width (user report 2026-11-19: the state chips hung in the
+       top-right corner and the actions began half-way across the band). */
+    flex: 1 1 100%;
+    width: 100%;
     min-width: 0;
   }
-  /* The state line: read-only facts and badges, centred with each other. */
+  /* The state line: read-only facts and badges, centred with each other and
+     left-aligned as one run (ascent → calculated → saved → offline). */
   .td-route-applied-detail > .td-route-facts,
   .td-route-applied-detail > .td-route-detail-status {
     align-items: center;
+    justify-content: flex-start;
   }
   .td-route-applied-detail .td-route-stat {
     overflow: hidden;
@@ -10913,6 +10925,10 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    /* Left-aligned: the action row starts where the state line above it starts,
+       so the card reads as one column instead of drifting right (user report
+       2026-11-19). */
+    justify-content: flex-start;
     gap: 6px;
     width: 100%;
     order: 3;
