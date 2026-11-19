@@ -10624,15 +10624,16 @@
     border-radius: 6px;
   }
   .td-route-bar {
-    /* GRID, so the capsule and the applied card can share the identity line
-       while the card's action row stays underneath (user request 2026-11-19).
-       auto-fit + minmax is the whole responsive story: two tracks where there is
-       room, one track (the capsule above the card) when there is not — no media
-       query, no state of its own. */
+    /* TWO ROWS, never two columns (user correction 2026-11-19: "this shows in
+       2 columns instead of in 2 rows"). The capsule is the bar's first line —
+       shape, estimated time, estimated distance — and the applied card is the
+       second, with its own identity line and action line inside it. A single
+       full-width track does that at every width, so the two surfaces can never
+       end up side by side. */
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(236px, 100%), 1fr));
+    grid-template-columns: minmax(0, 1fr);
     align-items: start;
-    gap: 6px 8px;
+    gap: 6px;
     margin-bottom: 6px;
     --td-route-row-h: 36px;
   }
