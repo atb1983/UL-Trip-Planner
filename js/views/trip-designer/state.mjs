@@ -247,18 +247,6 @@ globalThis.WHERE_TEMPLATE = `
            move. Filled by tdRefreshAddStopCap — never by static copy, so the
            count and the message can't disagree. -->
       <div class="td-stop-cap-hint" id="td-stop-cap-hint" role="status" hidden></div>
-      <!-- ROUTE FACTS (user request 2026-11-18): one compact row under the road
-           states what the path IS — ascent, the tagged POIs — and offers
-           Directions when the router returned steps. ONE statement per fact
-           (user request 2026-11-18: "combine all the elements, remove
-           duplications"): the distance and its estimate live once, on the
-           shape line below; the waypoint count belongs to the applied card;
-           the cache state belongs to the offline control that states it on its
-           own label. Filled by tdRefreshRouteFacts (location.mjs). -->
-      <div class="td-route-facts" id="td-route-facts" role="group" aria-label="Route summary" data-i18n-aria-label="designer.where.facts.label" hidden>
-        <span class="td-route-fact" id="td-route-fact-ascent" hidden></span>
-        <span class="td-route-fact" id="td-route-fact-pois" hidden></span>
-      </div>
       <!-- Shape and distance are ONE decision line (user request
            2026-11-18: "lets have a segmented control and then the total
            distance"): the segmented control says whether the way back is
@@ -346,7 +334,6 @@ globalThis.WHERE_TEMPLATE = `
           <div class="td-route-applied-row">
             <button type="button" class="td-route-applied-btn" id="td-route-applied-btn" data-i18n-aria-label="designer.where.routeSwap" aria-label="Change route">
               <span class="td-route-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRoute || ''}</span>
-              <span class="td-route-name" id="td-route-name"></span>
               <span class="td-route-meta" id="td-route-meta"></span>
               <span class="td-route-check">✓ Route</span>
             </button>
@@ -361,27 +348,21 @@ globalThis.WHERE_TEMPLATE = `
                  this row knows WHICH SAVED ROUTE they came from, and carries
                  swap, clear, save, the offline control and the badges. -->
             <span class="td-route-applied-detail">
-            <!-- ONE statement per fact (user report: "we are repeating data").
-                 The row reads: activity · waypoints (+ the per-type breakdown
-                 only when a waypoint is actually TAGGED, so it never restates
-                 the total) · ascent · the calculated marker · the offline
-                 control. Facts this row deliberately does NOT state a second
-                 time: the start → end path (the route name already reads
-                 "Waypoint 1 → Waypoint 2" when auto-named, and the map card's
-                 saved-route mode carries the path), the STOP count (a second
-                 count of the same waypoint list — the counter below is its one
-                 owner), and the cache state when the shared offline control in
-                 this row states it on its own label. Stats are hidden when
-                 zero so the row stays compact; separators come from
-                 .td-route-stat + .td-route-stat::before, so a hidden stat
-                 never leaves a dangling dot. -->
-            <span class="td-route-stat" id="td-route-detail-act"></span>
-            <!-- Waypoint counter with the per-type breakdown (user request):
-                 "4 waypoints · 🥾1 💧1 ⛰️1". The type vocabulary is the
-                 shared RouteUiHelpers.POINT_TYPES catalog, so a waypoint
-                 tagged in the Map panel reads the same here. Filled by
-                 tdRefreshRouteDetailsCard. -->
-            <span class="td-route-stat" id="td-route-detail-waypoints"></span>
+            <!-- The applied route states only what the OTHER surfaces cannot
+                 (user request 2026-11-18: "here we don't need to show the name
+                 again, the waypoints are not needed as we have the roadmap
+                 component showing so. only the POIs is needed, the activity
+                 type is not needed either as we update the WHAT section based
+                 on the selected route"). Gone from this row: the route name
+                 (the road names every place), the waypoint/stop counter (the
+                 road IS the list) and the activity (WHAT owns it). What stays:
+                 the path facts the road cannot show — ascent and the tagged
+                 POIs — plus the calculated/saved/cache badges, Directions, the
+                 offline control and the lifecycle actions. -->
+            <span class="td-route-facts" id="td-route-facts" role="group" aria-label="Route summary" data-i18n-aria-label="designer.where.facts.label" hidden>
+              <span class="td-route-fact" id="td-route-fact-ascent" hidden></span>
+              <span class="td-route-fact" id="td-route-fact-pois" hidden></span>
+            </span>
             <!-- Distance and ascent are NOT repeated here (user request
                  2026-11-18: "combine all the elements, remove duplications"):
                  the trip's distance is stated once, on the shape/distance line
