@@ -2187,16 +2187,6 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
       tdOpenRoutePicker(canvasEl);
     });
   }
-  // The swap chip moved into the facts row with the identity it belongs to, so
-  // it is found from the canvas — the card no longer contains it.
-  var swapBtn = canvasEl.querySelector('#td-route-swap');
-  if (swapBtn && !swapBtn._tdWired) {
-    swapBtn._tdWired = true;
-    swapBtn.addEventListener('click', function (e) {
-      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-      tdOpenRoutePicker(canvasEl);
-    });
-  }
   var clearBtn = canvasEl.querySelector('#td-route-clear');
   if (clearBtn) {
     clearBtn.addEventListener('click', function (e) {
