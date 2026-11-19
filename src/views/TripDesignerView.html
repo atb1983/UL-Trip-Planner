@@ -109,21 +109,28 @@
     white-space: nowrap;
     text-align: right;
   }
-  /* The static title steps aside while a summary is showing: the pin glyph
-     already says this is the map, and keeping "Trip Map Preview" beside the
-     numbers is what pushed the head onto two lines. With NO summary (no route
-     yet) the title stays, so a collapsed card is never one lonely icon. */
-  .td-canvas-map-card.collapsed .td-insp-head:has(.td-map-collapsed-summary:not([hidden])) .h .title {
-    display: none;
-  }
+  /* The title KEEPS its place beside the summary (user request 2026-11-19):
+     the collapsed head is one line holding the pin + "Trip Map Preview" + the
+     route facts + chevron, so the card still names itself and the pin glyph is
+     not its only label. Both blocks may shrink, and both ellipsise, so a long
+     route name cannot wrap the head onto a second row. */
   .td-canvas-map-card.collapsed .td-insp-head {
     flex-wrap: nowrap;
     gap: 6px;
     min-width: 0;
   }
   .td-canvas-map-card.collapsed .td-insp-head .h {
-    flex: 0 0 auto;
+    flex: 0 1 auto;
     min-width: 0;
+  }
+  .td-canvas-map-card.collapsed .td-insp-head .h .title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .td-canvas-map-card.collapsed .td-map-collapsed-summary:not([hidden]) {
+    flex: 0 1 auto;
+    max-width: 58%;
   }
 
   /* The map card host's failure state, swapped in by tdResolveCanvasMapCard
