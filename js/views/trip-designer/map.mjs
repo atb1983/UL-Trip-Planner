@@ -115,6 +115,62 @@ globalThis.tdRouteDurationText = function tdRouteDurationText(route) {
   return rem ? hrs + 'h ' + rem + 'm' : hrs + 'h';
 };
 
+/**
+ * How long this route takes to COMPLETE when the route carries no duration of
+ * its own (a manual chain, or an imported line with no time data).
+ *
+ * A READER of the app's one pace derivation — `atRouteFeasibility`, the seam the
+ * Trip Score's Route row and the WHEN pace note both charge — so the card, that
+ * note and the score can never quote three different walking times. The draft is
+ * the score's own (`tdEnvScoreDraft`), which resolves distance through
+ * `tdTripDistanceLabel.km` rather than trusting `state.distance`; the ROUTE then
+ * wins on distance and ascent, because the card is about THIS line and a chain
+ * the state has not absorbed yet would be graded at the old length.
+ *
+ * Returns '' when nothing can be graded, so callers keep their own fallback
+ * instead of printing "0h 00m".
+ */
+globalThis.tdEstimatedRouteTimeText = function tdEstimatedRouteTimeText(route) {
+  var st = (typeof tdGetState === 'function') ? tdGetState() : null;
+  if (!st) return '';
+  var draft = null;
+  var buildDraft = (typeof tdEnvScoreDraft === 'function') ? tdEnvScoreDraft
+    : ((typeof window !== 'undefined' && typeof window.tdEnvScoreDraft === 'function')
+      ? window.tdEnvScoreDraft : null);
+  if (buildDraft) {
+    try { draft = buildDraft(st); } catch (_) { draft = null; }
+  }
+  if (!draft) {
+    draft = {
+      distance: st.distance,
+      activity: st.activity,
+      durationDays: st.durationDays,
+      ascent: st.ascent,
+      intensity: st.intensity
+    };
+  }
+  draft = Object.assign({}, draft);
+  var km = Number(route && route.distance);
+  if (isFinite(km) && km > 0) draft.distance = km;
+  var ascentM = Number(route && route.ascent);
+  if (isFinite(ascentM)) draft.ascent = ascentM;
+  var check = null;
+  try {
+    if (typeof window !== 'undefined' && typeof window.atRouteFeasibility === 'function') {
+      check = window.atRouteFeasibility(draft);
+    }
+  } catch (_) { check = null; }
+  if (!check || !check.canScore) return '';
+  // neededMin is the number the WHEN note quotes ("needs 37 h 41 m of walking");
+  // movingMin keeps a worked case from going blank.
+  var mins = Math.round(Number(check.neededMin) || Number(check.movingMin) || 0);
+  if (!(mins > 0)) return '';
+  // Formatted through the SAME route formatter as every other duration on this
+  // card, so a derived time and a routed one cannot disagree about shape.
+  var txt = tdRouteDurationText({ duration: mins * 60 });
+  return (txt && txt !== '\u2014') ? txt : '';
+};
+
 globalThis.tdRouteActivityMeta = function tdRouteActivityMeta(act) {
   var meta = TD_ROUTE_ACTIVITY_META[act] || TD_ROUTE_ACTIVITY_META.hiking;
   var dictKey = 'designer.what.activity.' + tdRouteActivityDesignerId(act);
@@ -1548,6 +1604,17 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
     ? tdFormatRouteDist(effectiveRoute.distance)
     : (((typeof effectiveRoute.distance === 'number' && !isNaN(effectiveRoute.distance)) ? effectiveRoute.distance : 0).toFixed(1) + ' km');
   var durTxt = tdRouteDurationText(effectiveRoute);
+  // A route that was never routed — a manual chain, or an imported line with no
+  // time data — carries no duration, so this read "—" and the chip showed
+  // "≈ —" while the WHEN note beside it already knew the walking time (user
+  // request 2026-11-19: "using 1 source of truth, can you update the route meta
+  // and show the estimated time to complete the route?"). READ the estimate from
+  // the one derivation; never grow a second pace model here.
+  var durEstimated = false;
+  if (!durTxt || durTxt === '\u2014') {
+    var estTxt = tdEstimatedRouteTimeText(effectiveRoute);
+    if (estTxt) { durTxt = estTxt; durEstimated = true; }
+  }
   var set = function (root, sel, txt) {
     var el = root.querySelector(sel);
     if (el) el.textContent = txt;
@@ -1580,7 +1647,12 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
     if (!metaText) metaText = distTxt || '';
     // A MANUAL chain's numbers are estimates (user request 2026-11-19), and the
     // same card now serves both sources — so say which one this is.
-    if (metaText && effectiveRoute && effectiveRoute.manual) metaText = '\u2248 ' + metaText;
+    // `≈` marks every ESTIMATE: a manual chain's own figures, or a duration this
+    // card had to derive because the route carried none. Neither may read as a
+    // measurement.
+    if (metaText && (durEstimated || (effectiveRoute && effectiveRoute.manual))) {
+      if (metaText.indexOf('\u2248 ') !== 0) metaText = '\u2248 ' + metaText;
+    }
     set(chip, '#td-route-meta', metaText);
     var actEl = chip.querySelector('#td-route-detail-act');
     if (actEl) actEl.textContent = meta.ico + ' ' + meta.label;
