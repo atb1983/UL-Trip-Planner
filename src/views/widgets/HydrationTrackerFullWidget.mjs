@@ -1055,13 +1055,22 @@
     var lengthPill = (result.tripDays >= 2)
       ? _t('widget.hydration.tripDaysPill', '{n} days').replace('{n}', String(result.tripDays))
       : result.scenario.duration + 'h';
+    // A ROUTE-PRICED estimate says where it came from (user request: the card
+    // must state that the effort is the route's moving time, not the window the
+    // trip sits in). Only present when the engine priced a route — a trip with
+    // no distance is planned from its window and claims nothing else.
+    var routeKm = Number(result.distanceKm) || 0;
+    var routePill = routeKm > 0
+      ? _t('widget.hydration.routeTimePill', 'Route time · {km} km').replace('{km}', routeKm.toFixed(1))
+      : '';
     var ctxPills = [
       result.activity.icon + ' ' + activityLabel,
       intensityLabel,
       lengthPill,
+      routePill,
       temperatureLabel,
       groupLabel
-    ].map(function (p) {
+    ].filter(function (p) { return !!p; }).map(function (p) {
       return '<span class="htfp-ctx-pill">' + _esc(p) + '</span>';
     }).join('');
     // This body only renders in a trip now; the dashboard states the meal plan

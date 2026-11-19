@@ -68,7 +68,13 @@ const NUTRITION_CONFIG = {
     }
   },
   dog: { restWater: 0.9, restCal: 1.6, stageFactors: { puppy: 1.5, adult: 1.0, senior: 0.85 } },
-  consumables: { kcalPerKg: 4000 }
+  consumables: { kcalPerKg: 4000 },
+  // The measured per-km energy costs the route branch prices with (see the
+  // fixture's block). Declared here so these tests exercise the shipped model.
+  distanceCalories: {
+    kcalPerKgKm: { run: 1.0, cycle: 0.35, hike: 0.6, walk: 0.5, fallback: 0.55 },
+    kcalPerKgPer100mAscent: 0.9,
+  },
 };
 
 let passed = 0;
@@ -98,7 +104,7 @@ function assert(condition, message) {
   vm.createContext(sandbox);
   loadScenario(sandbox);
   const s = sandbox.normalizeScenario({ duration: -3, activity: 'garbage', userWeight: 9999 });
-  assert(s.duration === 1, 'duration clamps to a one-hour minimum');
+  assert(s.duration === 0.5, 'duration clamps to a half-hour minimum');
   assert(s.activity === 'hike', 'unknown activity falls back to hike');
   assert(s.userWeight === 200, 'user weight clamps to 200 max');
   const d = sandbox.normalizeScenario(null);
@@ -129,13 +135,22 @@ function assert(condition, message) {
   };
 
   const run = load().tripDraftScenario({ activity: 'run', durationDays: 1, durationHours: 8, distance: 15.1 });
-  assert(run.duration === 2, 'a 15.1 km run is planned for its ~2h moving time, not the 8h window (got ' + run.duration + ')');
-  assert(Math.abs((run.activeHours || 0) - 1.68) < 0.05,
+  assert(run.duration === 1.5, 'a 15.1 km run is planned for its ~1.5h moving time, not the 8h window (got ' + run.duration + ')');
+  assert(Math.abs((run.activeHours || 0) - 1.5) < 0.05,
     'and the moving time is the ACTIVE time, not discounted again by the quick-outing offset (got ' + run.activeHours + ')');
+  assert(run.distanceKm === 15.1, 'and the route\u2019s own length rides along for the calorie model (got ' + run.distanceKm + ')');
 
   const res = load().calculateScenario(run);
   assert(res.totalWater < 2, 'so the water is the run\u2019s, not the window\u2019s 6.4 L (got ' + res.totalWater + ')');
-  assert(res.totalCalories < 3000, 'and the fuel is the run\u2019s, not 7,700 kcal (got ' + res.totalCalories + ')');
+  assert(res.caloriesSource === 'distance', 'and the fuel is priced from the DISTANCE (got ' + res.caloriesSource + ')');
+  assert(res.totalCalories >= 900 && res.totalCalories <= 1200,
+    'a 15.1 km run burns the measured ~900\u20131,200 kcal, not 7,700 (got ' + res.totalCalories + ')');
+
+  // The same run with 300 m of climb: the distance price plus the climb cost.
+  const climbed = load().tripDraftScenario({ activity: 'run', durationDays: 1, durationHours: 8, distance: 15.1, ascent: 300 });
+  const climbedRes = load().calculateScenario(climbed);
+  assert(climbedRes.totalCalories > res.totalCalories,
+    'climbing adds energy on top of the distance (got ' + climbedRes.totalCalories + ' vs ' + res.totalCalories + ')');
 
   // Climb is priced: 900 m adds 1.5 h of Naismith time to the same 15.1 km.
   const hilly = load().tripDraftScenario({ activity: 'hike', durationDays: 1, durationHours: 8, distance: 15.1, ascent: 900 });
@@ -145,6 +160,8 @@ function assert(condition, message) {
   const noRoute = load().tripDraftScenario({ activity: 'run', durationDays: 1, durationHours: 8 });
   assert(noRoute.duration === 8, 'a draft with no distance keeps its window (got ' + noRoute.duration + ')');
   assert(!noRoute.activeHours, 'and states no route-priced effort');
+  assert(load().calculateScenario(noRoute).caloriesSource === 'rate',
+    'a draft with no route keeps the hourly calorie model');
 
   // A multi-day trip keeps the day model; an explicit duration is honoured.
   const multi = load().tripDraftScenario({ activity: 'hike', durationDays: 2, distance: 30 });
@@ -196,12 +213,12 @@ function assert(condition, message) {
   // Sub-day trip: its OWN hours, not a flat 3h outing (user report 2026-11-18:
   // a 17h overnight was planned as a 3h walk). 0.1 day ≈ 2h; 17/24 ≈ 17h.
   const quick = sandbox.tripDraftScenario({ activity: 'walk', intensity: 'low', durationDays: 0.1 });
-  assert(quick.duration === 2, 'a sub-day draft keeps its own hours (0.1 day ≈ 2h, got ' + quick.duration + ')');
+  assert(quick.duration === 2.5, 'a sub-day draft keeps its own hours in half-hour steps (0.1 day ≈ 2.5h, got ' + quick.duration + ')');
   assert(quick.intensity === 'easy', 'designer low intensity maps to easy');
   const overnight17 = sandbox.tripDraftScenario({ activity: 'walk', durationDays: 17 / 24, durationSource: 'overnight' });
   assert(overnight17.duration === 17, 'a 17h overnight window maps to 17h (got ' + overnight17.duration + ')');
   const quickHours = sandbox.tripDraftScenario({ activity: 'walk', durationHours: 2.4 });
-  assert(quickHours.duration === 2, 'a draft stating only hours uses them (got ' + quickHours.duration + ')');
+  assert(quickHours.duration === 2.5, 'a draft stating only hours uses them, to the nearest half hour (got ' + quickHours.duration + ')');
 
   // Designer hard intensity, cold weather, and no profile weight → 68 default.
   const coldWindow = {
