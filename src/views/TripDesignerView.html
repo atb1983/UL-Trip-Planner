@@ -10262,9 +10262,13 @@
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: flex-start;
-    gap: 8px;
-    margin: 8px 2px 2px;
-    padding: 6px 2px 2px;
+    /* Tight (user request 2026-11-19: "reduce the height, too many empty and
+       wasted gaps"): the strip used 8px of margin, 6px of padding and 8px
+       between nodes on top of the 44px touch target, so it read as a section
+       with air above and below rather than a road. */
+    gap: 4px;
+    margin: 2px 2px 0;
+    padding: 2px 2px 0;
   }
   /* The return line is its OWN row under the road (user report 2026-11-19: it
      rendered beside the last node and collided with the flag). */
@@ -10279,7 +10283,7 @@
     flex: 1 1 auto;
     justify-content: space-between;
     align-items: flex-start;
-    gap: 8px;
+    gap: 4px;
     min-width: 0;
   }
   /* A gap between two nodes owns the leg distance (user request 2026-11-19):
@@ -10289,7 +10293,8 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 2px;
+    /* The + and its km are one stack, not two rows with a gutter. */
+    gap: 1px;
     align-self: flex-start;
     flex: 0 0 auto;
     min-width: 0;
@@ -10301,9 +10306,9 @@
     left: 10px;
     right: 10px;
     /* The rule runs through the CENTRE of the chips it links: this strip's own
-       padding-top (6px) + half a chip − half the 2px rule. At a flat 9px it sat
-       ~6px above the stroke icons' centres (user report 2026-11-18). */
-    top: calc(6px + (var(--td-roadmap-dot, 20px) / 2) - 1px);
+       padding-top (2px) + half a chip − half the 2px rule. Keep it in step with
+       the strip's padding, or the road drifts off the icons. */
+    top: calc(2px + (var(--td-roadmap-dot, 20px) / 2) - 1px);
     height: 2px;
     background: repeating-linear-gradient(to right, rgba(127, 127, 127, 0.45) 0 6px, transparent 6px 12px);
     pointer-events: none;
@@ -10317,7 +10322,8 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    margin-top: 8px;
+    /* The return row belongs to the road, not to a band under it. */
+    margin-top: 1px;
     padding-left: calc(var(--td-roadmap-dot, 20px) / 2);
     font-size: 10px;
     font-weight: 600;
@@ -10329,7 +10335,7 @@
     position: relative;
     flex: 0 1 var(--td-roadmap-spur, 40%);
     max-width: calc(100% - 96px);
-    height: 14px;
+    height: 10px;
   }
   .td-roadmap-return-arc {
     display: block;
@@ -10417,7 +10423,9 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
+    /* Icon tight against its name; the 44px target below still holds, so this
+       changes the LOOK, not the tap area. */
+    gap: 2px;
     /* A real touch target (44px, the baseline rule): the node opens its
        location's picker now, so it is an ACTION, not a caption. */
     min-height: 44px;
@@ -10459,7 +10467,7 @@
   }
   .td-roadmap-leg {
     font-size: 10px;
-    line-height: 1.2;
+    line-height: 1.1;
     color: var(--text-tertiary, var(--td-text-secondary, #94a3b8));
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
