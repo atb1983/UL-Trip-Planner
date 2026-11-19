@@ -65,10 +65,66 @@ import {
       external: '<path d="M18 13v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path>',
       globe: '<circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path>',
       broom: '<path d="M3 21h6"></path><path d="M6 21l6-10"></path><path d="m11 12 5 3 4-8-6 1-3 4z"></path>',
-      trail: '<circle cx="5" cy="18" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="6" r="2"></circle><path d="M6.7 16.7 10.3 13.3"></path><path d="M13.7 10.7 17.3 7.3"></path>'
+      trail: '<circle cx="5" cy="18" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="6" r="2"></circle><path d="M6.7 16.7 10.3 13.3"></path><path d="M13.7 10.7 17.3 7.3"></path>',
+      map: '<path d="M3 6.5 9 4l6 2.5 6-2.5v13L15 19.5 9 17 3 19.5z"></path><path d="M9 4v13"></path><path d="M15 6.5V19.5"></path>',
+      layers: '<path d="m12 3 9 5-9 5-9-5 9-5z"></path><path d="m3 12 9 5 9-5"></path><path d="m3 16 9 5 9-5"></path>',
+      satellite: '<path d="M13 7 9 3 3 9l4 4"></path><path d="m10 10 4 4"></path><path d="m14 6 4 4"></path><path d="M17 13a5 5 0 0 1-5 5"></path><path d="M20 13a8 8 0 0 1-8 8"></path>',
+      mountain: '<path d="M3 20h18"></path><path d="M5 20l7-12 7 12"></path><path d="M9.5 14.5 12 11l2.5 3.5"></path>',
+      walk: '<circle cx="13" cy="5" r="1.8"></circle><path d="M9.5 21l2.2-6.2 2.3-2.1"></path><path d="M11.7 14.8 14 12.2l2 1.3 2.5 1.8"></path><path d="M12 9.2 10 12l-2.8 1.6"></path><path d="M14 12.2l-.7 4.1L15 21"></path>',
+      run: '<circle cx="14" cy="5" r="1.8"></circle><path d="M6 17.5l3.2-2.6 2.3-3.4 3.2 1.5"></path><path d="M11.5 11.5 13 8.8l3.2.9 2.8 2.3"></path><path d="M14.7 13l1.1 3.4 3.2 2.6"></path><path d="M9.2 14.9 8 18.5"></path>',
+      cycle: '<circle cx="6.5" cy="17.5" r="3"></circle><circle cx="17.5" cy="17.5" r="3"></circle><path d="M6.5 17.5 10 11h4l2 3.5"></path><path d="M14 11l-1.8-4"></path><path d="M12.2 7H15"></path>',
+      moreV: '<circle cx="12" cy="5" r="1.5"></circle><circle cx="12" cy="12" r="1.5"></circle><circle cx="12" cy="19" r="1.5"></circle>',
+      plus: '<path d="M12 5v14"></path><path d="M5 12h14"></path>',
+      save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8"></path><path d="M7 3v5h8"></path>',
+      rocket: '<path d="M14 4c2.8.6 5 2.8 5.6 5.6L14 15l-5-5L14 4z"></path><path d="M9 15l-3 3"></path><path d="M7 12l-3 1 3 3 1-3"></path><path d="M14 4 9 9"></path>',
+      ruler: '<path d="M3 7.5 7.5 3 21 16.5 16.5 21 3 7.5z"></path><path d="m8 7 1.5 1.5"></path><path d="m10.5 9.5 1.5 1.5"></path><path d="m13 12 1.5 1.5"></path><path d="m15.5 14.5 1.5 1.5"></path>',
+      clock: '<circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path>',
+      ascent: '<path d="M3 20h18"></path><path d="M6 20l6-10 6 10"></path><path d="M12 10V4"></path><path d="m9 7 3-3 3 3"></path>',
+      descent: '<path d="M3 20h18"></path><path d="M6 10l6 10 6-10"></path><path d="M12 4v10"></path><path d="m9 11 3 3 3-3"></path>',
+      steps: '<path d="M8 7h12"></path><path d="M8 12h12"></path><path d="M8 17h12"></path><path d="M4 7h.01"></path><path d="M4 12h.01"></path><path d="M4 17h.01"></path>',
+      droplet: '<path d="M12 3s6 6.2 6 10.5a6 6 0 1 1-12 0C6 9.2 12 3 12 3z"></path>'
     };
     if (p[name]) return '<svg ' + b + '>' + p[name] + '</svg>';
     return fallback || '';
+  }
+
+  function _mpIconSpan(name, fallback, extraClass) {
+    return '<span aria-hidden="true" class="mp-ui-ico' + (extraClass ? ' ' + extraClass : '') + '">' + _mpSvg(name, fallback || '') + '</span>';
+  }
+
+  function _mpTileIconSvg(tileId) {
+    var id = String(tileId || '').toLowerCase();
+    if (id === 'satellite') return _mpSvg('satellite', '');
+    if (id === 'topo') return _mpSvg('layers', '');
+    if (id === 'terrain') return _mpSvg('mountain', '');
+    return _mpSvg('map', ''); // osm/street/default
+  }
+
+  function _mpActivityIconSvg(activity) {
+    var a = String(activity || '').toLowerCase();
+    if (a === 'walking' || a === 'walk') return _mpSvg('walk', '');
+    if (a === 'running' || a === 'run') return _mpSvg('run', '');
+    if (a === 'cycling' || a === 'cycle') return _mpSvg('cycle', '');
+    if (a === 'custom') return _mpSvg('edit', '');
+    return _mpSvg('mountain', ''); // hiking/default
+  }
+
+  function _mpPoiTypeIconSvg(wpOrInfo) {
+    var key = '';
+    if (wpOrInfo && typeof wpOrInfo === 'object') {
+      key = String(wpOrInfo.key || wpOrInfo.pointType || wpOrInfo.icon || wpOrInfo.label || '').toLowerCase();
+    } else {
+      key = String(wpOrInfo || '').toLowerCase();
+    }
+    var iconChar = (wpOrInfo && typeof wpOrInfo === 'object' && wpOrInfo.icon) ? String(wpOrInfo.icon) : key;
+    if (key.indexOf('water') !== -1 || iconChar === '💧') return _mpSvg('droplet', '');
+    if (key.indexOf('camp') !== -1 || iconChar === '⛺') return _mpSvg('route', '');
+    if (key.indexOf('summit') !== -1 || key.indexOf('peak') !== -1 || iconChar === '⛰️' || iconChar === '🏔️') return _mpSvg('mountain', '');
+    if (key.indexOf('shelter') !== -1 || iconChar === '🛖') return _mpSvg('globe', '');
+    if (key.indexOf('food') !== -1 || iconChar === '🍽️') return _mpSvg('compass', '');
+    if (key.indexOf('hazard') !== -1 || iconChar === '⚠️' || iconChar === '⚠') return _mpSvg('warning', '');
+    if (key.indexOf('photo') !== -1 || key.indexOf('view') !== -1 || iconChar === '📷') return _mpSvg('external', '');
+    return _mpSvg('pin', '');
   }
 
   function _escM(s) {
@@ -5278,8 +5334,11 @@ import {
       && window.RouteImporter.MAX_WAYPOINTS) || 1000;
 
     // Commit a parsed waypoint list into the panel (truncate, render, toast,
-    // recentre). Called by the shared RouteImporter's onConfirm.
-    function _ingestImportedWaypoints(wps) {
+    // recentre). Called by the shared RouteImporter's onConfirm with the WHOLE
+    // flow (`imported`), because a GPX/KML TRACK is a line plus its stops: the
+    // geometry is the route, and keeping only the stops drew a straight hop
+    // across an 18 km loop and dropped the file's own elevation profile.
+    function _ingestImportedWaypoints(wps, imported) {
       if (!wps || !wps.length) {
         _toast(_t('panel.map.gpxEmpty', 'No waypoints found in file'), 'warn');
         return;
@@ -5288,7 +5347,17 @@ import {
         _toast(_t('panel.map.gpxTruncated', 'Too many waypoints') + ' (' + wps.length + '). ' + _t('panel.map.truncatedTo', 'Truncated to') + ' ' + MAX_WP + '.', 'warn');
         wps = wps.slice(0, MAX_WP);
       }
+      var feature = (imported && imported.routeFeature
+        && imported.routeFeature.geometry
+        && Array.isArray(imported.routeFeature.geometry.coordinates)
+        && imported.routeFeature.geometry.coordinates.length >= 2)
+        ? imported.routeFeature : null;
       _panelState.waypoints = wps;
+      // The imported line REPLACES any previous route's geometry — otherwise a
+      // stale polyline/stats from the route this import replaced would linger.
+      _routeFeature = feature;
+      _routeElevCoords = null;
+      if (imported && imported.transportMode) _lastTransportMode = imported.transportMode;
       // GPX/KML semantics (first point is the origin, last the destination) are
       // satisfied by deriving the roles over the ROUTING subset: an imported
       // waypoint that carries a POI type or the legacy routing:false flag keeps
@@ -5297,10 +5366,47 @@ import {
       _clearPendingWaypoint();  // clear any pending draft
       _renderWaypointList();
       _updateStats();
-      // GPX/KML imports often carry real per-waypoint elevation — draw the
-      // profile from it (no ORS route call happens for imported routes).
+      if (feature) {
+        // Draw the real line and carry its profile into the waypoints/chart —
+        // the same two steps a saved-route edit drill-in runs on mount.
+        _drawRoutePolyline(feature);
+        _pushElevationData(feature);
+        _renderRouteDetails();
+        // The importer measured distance/ascent/descent over the FULL parsed
+        // file (pre-simplification), so its numbers are the honest ones — the
+        // simplified line can be a hair shorter. Keep them canonical (km / m /
+        // sec) so a later save stores what the review card showed.
+        if (imported && typeof imported.km === 'number' && isFinite(imported.km)) {
+          var impAscent = (typeof imported.ascent === 'number' && isFinite(imported.ascent))
+            ? Math.round(imported.ascent) : null;
+          var impDescent = (typeof imported.descent === 'number' && isFinite(imported.descent))
+            ? Math.round(imported.descent) : null;
+          var impDurSec = (typeof imported.durMin === 'number' && isFinite(imported.durMin))
+            ? Math.round(imported.durMin * 60) : null;
+          if (impDurSec == null || impDurSec <= 0) {
+            impDurSec = Math.round((imported.km / _transportSpeedKph(_currentTransport())) * 3600);
+          }
+          _lastNumericStats = {
+            distance: imported.km,
+            ascent: impAscent == null ? 0 : impAscent,
+            descent: impDescent == null ? 0 : impDescent,
+            duration: impDurSec
+          };
+          _paintStatsRow({
+            km: imported.km, durationSec: impDurSec,
+            ascentM: impAscent, descentM: impDescent
+          });
+        }
+      }
+      // A file with no track draws its profile from the stops' own elevation.
       _renderElevationChart();
-      _toast(wps.length + ' ' + _t('panel.map.gpxImported', 'waypoints imported'), 'success');
+      // A TRACK import brings stops and a line, not a pile of waypoints — the
+      // toast says exactly those two counts (mirrors the Saved Routes copy).
+      _toast(imported && imported.kind === 'track'
+        ? '📥 ' + wps.length + ' ' + _t('panel.savedRoutes.stopsLabel', 'Stops').toLowerCase()
+          + ' · ' + ((imported.trackPts || (feature ? feature.geometry.coordinates.length : wps.length)) + ' '
+            + _t('panel.savedRoutes.trackPoints', 'points'))
+        : (wps.length + ' ' + _t('panel.map.gpxImported', 'waypoints imported')), 'success');
       if (window.mapLeaflet && window.mapLeaflet.mapInstance
         && typeof window.mapLeaflet.mapInstance.flyTo === 'function') {
         window.mapLeaflet.mapInstance.flyTo([wps[0].lat, wps[0].lon], 12, { duration: 1 });
@@ -5366,7 +5472,7 @@ import {
         doneSub: _t('panel.map.importDoneSub', 'Your route is ready on the map:'),
         viewLabel: _t('panel.map.importDone', 'Done'),
         onConfirm: function (f) {
-          _ingestImportedWaypoints(f.wps);
+          _ingestImportedWaypoints(f.wps, f);
         },
         onView: function (f) {
           _importFlow = null;
