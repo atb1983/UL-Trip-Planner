@@ -262,7 +262,6 @@ globalThis.WHERE_TEMPLATE = `
             <button type="button" class="td-route-shape-opt" id="td-route-shape-roundtrip" data-shape="roundtrip" role="radio" aria-checked="false">
               <span aria-hidden="true">↺</span> <span data-i18n="designer.where.shape.roundTrip">Round trip</span>
             </button>
-            <span class="td-route-shape-hint" id="td-route-shape-hint" data-i18n="designer.where.shape.hint" hidden>Returns to start</span>
           </div>
         <div class="td-route-conn" hidden>
           <span class="td-route-dist" id="td-route-dist" hidden>

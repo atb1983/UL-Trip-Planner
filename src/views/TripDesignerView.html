@@ -9685,7 +9685,10 @@
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
+    /* Right-aligned against the toggle it answers (user report 2026-11-19: the
+       total floated in the middle of the row, disconnected from the control
+       that changes it). */
+    justify-content: flex-end;
     gap: 4px;
     font-family: 'Inter', system-ui, sans-serif;
     font-size: 9.5px;
@@ -9695,7 +9698,7 @@
     color: var(--td-accent, #06b6d4);
     font-variant-numeric: tabular-nums;
     white-space: normal;
-    text-align: center;
+    text-align: right;
   }
   .td-route-dist[hidden] {
     display: none;
@@ -10168,11 +10171,18 @@
   .td-route-roadmap {
     position: relative;
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: flex-start;
     gap: 8px;
     margin: 8px 2px 2px;
     padding: 6px 2px 2px;
+  }
+  /* The return line is its OWN row under the road (user report 2026-11-19: it
+     rendered beside the last node and collided with the flag). */
+  .td-route-roadmap .td-roadmap-return {
+    flex: 1 0 100%;
+    order: 3;
   }
   /* The road's nodes are rendered into the track; the dashed line and the
      Add-stop node are static markup, so the track is the part that redraws. */
@@ -10223,7 +10233,6 @@
   }
   .td-roadmap-return[data-mode="loop"] .td-roadmap-return-line {
     flex: 1 1 auto;
-    max-width: none;
   }
   /* Arrowhead pointing LEFT: the trip comes back to the start, which is this
      left-to-right road's first node. */
@@ -10572,11 +10581,13 @@
        detail line ellipsize instead of pushing the buttons out of the bar. */
     flex: 1 1 260px;
     min-width: 0;
-    padding: 8px 10px;
-    background: linear-gradient(135deg, color-mix(in srgb, var(--td-success, #10b981) 12%, transparent), color-mix(in srgb, var(--td-success, #10b981) 4%, transparent));
-    border: 1px solid color-mix(in srgb, var(--td-success, #10b981) 35%, transparent);
+    padding: 6px 10px;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--td-success, #10b981) 9%, transparent), color-mix(in srgb, var(--td-success, #10b981) 3%, transparent));
+    border: 1px solid color-mix(in srgb, var(--td-success, #10b981) 24%, transparent);
     border-radius: 10px;
-    box-shadow: 0 0 18px color-mix(in srgb, var(--td-success, #10b981) 12%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    /* Flat, not glowing (user report 2026-11-19: the card read as a third
+       panel competing with the road instead of a footer to it). */
+    box-shadow: none;
   }
   .td-route-applied[hidden] {
     display: none;
