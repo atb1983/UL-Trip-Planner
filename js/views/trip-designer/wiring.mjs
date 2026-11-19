@@ -1432,6 +1432,12 @@ globalThis.tdApplyPendingStopInsert = function tdApplyPendingStopInsert(canvasEl
   if (!canvasEl) return;
   var at = Number(canvasEl._tdInsertStopAt) || 0;
   if (at <= 0) return;
+  // A move renumbers the row and re-renders the pills, and that render calls
+  // this function again. Without a latch the moves re-enter each other and the
+  // chain is shuffled until the guard runs out (user report 2026-11-18: a stop
+  // added between Ciudad Real and ermita landed after ermita, and ermita's own
+  // place was lost — the road then showed "Stop {n}" where it should be).
+  if (canvasEl._tdInsertBusy) return;
   var container = canvasEl.querySelector('#td-extra-dests');
   if (!container || typeof container.querySelectorAll !== 'function') return;
   var pills = container.querySelectorAll('.td-location-pill');
@@ -1439,22 +1445,38 @@ globalThis.tdApplyPendingStopInsert = function tdApplyPendingStopInsert(canvasEl
   // Nothing new yet (the picker is still open) — keep waiting.
   if (pills.length <= base) return;
   var targetStop = Math.max(0, at - 1);
-  var guard = 0;
-  while (pills.length - 1 > targetStop && guard++ < 32) {
-    var from = pills.length - 1;
-    var up = (pills[from] && typeof pills[from].querySelector === 'function')
-      ? pills[from].querySelector('.td-pill-move--up') : null;
-    if (!up) break;
-    if (typeof up.click === 'function') {
-      up.click();
-    } else if (up._clickHandlers && up._clickHandlers.click) {
-      up._clickHandlers.click.forEach(function (fn) { fn({}); });
+  // The NEWCOMER is the pill the picker just appended, and it is the only node
+  // this function may move. The old loop compared the LIST LENGTH against the
+  // target, which never went false once the newcomer reached its gap — so it
+  // went on clicking move-up on whatever sat last and reordered stops the user
+  // had already placed.
+  var mover = pills[pills.length - 1] || null;
+  canvasEl._tdInsertBusy = true;
+  try {
+    var guard = 0;
+    while (mover && guard++ < 32) {
+      pills = container.querySelectorAll('.td-location-pill');
+      var idx = -1;
+      for (var i = 0; i < pills.length; i++) {
+        if (pills[i] === mover) { idx = i; break; }
+      }
+      // Already in the gap the user tapped (or the pill is gone) — stop here.
+      if (idx < 0 || idx <= targetStop) break;
+      var up = (typeof mover.querySelector === 'function') ? mover.querySelector('.td-pill-move--up') : null;
+      if (!up) break;
+      if (typeof up.click === 'function') {
+        up.click();
+      } else if (up._clickHandlers && up._clickHandlers.click) {
+        up._clickHandlers.click.forEach(function (fn) { fn({}); });
+      } else {
+        break;
+      }
     }
-    // A move renumbers + re-renders the row, so re-read it before the next step.
-    pills = container.querySelectorAll('.td-location-pill');
+  } finally {
+    canvasEl._tdInsertBusy = false;
+    canvasEl._tdInsertStopAt = 0;
+    canvasEl._tdInsertStopBase = 0;
   }
-  canvasEl._tdInsertStopAt = 0;
-  canvasEl._tdInsertStopBase = 0;
 };
 
 globalThis.tdWireWhere = function tdWireWhere(canvasEl) {

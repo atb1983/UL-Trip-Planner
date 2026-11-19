@@ -887,7 +887,7 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
   // row left to set them from, so an empty node IS the control that sets it.
   var slots = [];
   var filledIndex = 0;
-  function _pushSlot(target, role, field, emptyKey, emptyText) {
+  function _pushSlot(target, role, field, emptyKey, emptyText, n) {
     var filled = !!(target && target.classList && typeof target.classList.contains === 'function'
       && target.classList.contains('filled'));
     var textEl = (target && typeof target.querySelector === 'function') ? target.querySelector('.td-pill-text') : null;
@@ -896,6 +896,12 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
       filled = false;
       label = (typeof tdResolveBadgeText === 'function')
         ? tdResolveBadgeText(emptyKey, emptyText) : emptyText;
+      // A templated empty label carries {n} ("Stop {n}"), and the dictionary
+      // hands it back UNSUBSTITUTED — so an empty stop's node, its aria-label
+      // and the gap hints after it all read the literal placeholder (user
+      // report 2026-11-18: "it shows (stop (n))"). The number is the stop's
+      // position on the road, which is exactly the `s + 1` the caller passes.
+      if (n != null) label = String(label).replace('{n}', String(n));
     }
     slots.push({
       target: target, role: role, field: field, filled: filled, label: label,
@@ -910,7 +916,7 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
     for (var s = 0; s < stopPills.length; s++) {
       var sp = stopPills[s];
       var sField = (sp && typeof sp.getAttribute === 'function') ? (sp.getAttribute('data-field') || '') : '';
-      _pushSlot(sp, 'stop', sField, 'designer.where.stop.empty', 'Stop ' + (s + 1));
+      _pushSlot(sp, 'stop', sField, 'designer.where.stop.empty', 'Stop ' + (s + 1), s + 1);
     }
   }
   _pushSlot(canvasEl.querySelector('#td-pill-dest'), 'end', 'destination',
