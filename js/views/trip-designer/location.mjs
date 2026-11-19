@@ -982,6 +982,7 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
   }
   _pushSlot(canvasEl.querySelector('#td-pill-origin'), 'start', 'origin',
     'designer.where.origin.empty', 'Set start point');
+  var originSet = !!(slots[0] && slots[0].filled);
   var stopsHost = canvasEl.querySelector('#td-extra-dests');
   if (stopsHost && typeof stopsHost.querySelectorAll === 'function') {
     var stopPills = stopsHost.querySelectorAll('.td-location-pill');
@@ -991,8 +992,12 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
       _pushSlot(sp, 'stop', sField, 'designer.where.stop.empty', 'Stop ' + (s + 1), s + 1);
     }
   }
-  _pushSlot(canvasEl.querySelector('#td-pill-dest'), 'end', 'destination',
-    'designer.where.dest.empty', 'Add end point');
+  // The end point is a step after the start: don't offer "Add end point
+  // (optional)" on the roadmap until a start point is set.
+  if (originSet) {
+    _pushSlot(canvasEl.querySelector('#td-pill-dest'), 'end', 'destination',
+      'designer.where.dest.empty', 'Add end point');
+  }
   // The road is the route's CONTROL surface now (user request 2026-11-18):
   // Add stop is its last node, so the strip has to exist as soon as a stop
   // could be added — one named point plus an end point is enough.
