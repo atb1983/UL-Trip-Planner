@@ -1050,7 +1050,21 @@
       // it adds meaning (for example Hike · Bike). Compare against the
       // displayed metadata so legacy/malformed activities that fall back to
       // Hike cannot re-introduce the redundant Foot-hiking label.
-      var modeIsRedundant = mKey === 'walk' && meta === ACTIVITY_META.hiking;
+      // Compare TRAVEL FAMILIES, not just labels (user report 2026-11-19: "we
+      // are repeating cycle and bike"): the activity already names the way you
+      // move, so appending the transport that routed the line only restates it
+      // — Cycle · Bike, Hike · Foot-hiking. A transport the activity does NOT
+      // own still earns its place (Hike · Bike, anything · Bus).
+      var _family = (function (act) {
+        var a = String(act || '').trim().toLowerCase();
+        if (a === 'walk' || a === 'walking' || a === 'hike' || a === 'hiking'
+            || a === 'run' || a === 'running' || a === 'trail') return 'walk';
+        if (a === 'cycle' || a === 'cycling' || a === 'bike' || a === 'biking') return 'cycle';
+        if (a === 'car' || a === 'drive' || a === 'driving') return 'car';
+        return '';
+      })(route.activity);
+      var modeIsRedundant = (!!_family && _family === mKey)
+        || (mKey === 'walk' && meta === ACTIVITY_META.hiking);
       if (!modeIsRedundant && RU.TRANSPORT_EMOJI && RU.TRANSPORT_EMOJI[mKey]
           && RU.TRANSPORT_LABELS && RU.TRANSPORT_LABELS[mKey]) {
         modeLabel = ' · ' + RU.TRANSPORT_EMOJI[mKey] + ' ' + RU.TRANSPORT_LABELS[mKey];
@@ -1065,8 +1079,27 @@
     details.hidden = false;
     set(details, '#td-route-details-name', route.name || 'Untitled Route');
     set(details, '#td-route-details-act', meta.ico + ' ' + meta.label + modeLabel);
+    // A LOOP DOES NOT GO TO ITSELF (user report 2026-11-19: the round-trip shape
+    // "doesn't seem to support or update"). `orderedTripPoints` appends the home
+    // leg, so a round trip's last waypoint IS its first and the arrow form read
+    // "Home → Home". Compare COORDINATES rather than labels: a geocoded origin
+    // and the synthesized return point can carry different names for the same
+    // spot. ~100 m of tolerance, so a route that merely ends nearby keeps its
+    // arrow.
+    var samePlace = false;
+    if (wps.length >= 2) {
+      var firstPt = wps[0], lastPt = wps[wps.length - 1];
+      if (firstPt && lastPt && typeof firstPt.lat === 'number'
+          && typeof firstPt.lon === 'number' && typeof lastPt.lat === 'number'
+          && typeof lastPt.lon === 'number') {
+        samePlace = Math.abs(firstPt.lat - lastPt.lat) < 0.001
+          && Math.abs(firstPt.lon - lastPt.lon) < 0.001;
+      }
+    }
     set(details, '#td-route-details-path',
-      (startLabel && endLabel) ? (startLabel + ' → ' + endLabel) : (startLabel || endLabel));
+      (samePlace && startLabel)
+        ? (startLabel + ' ↺')
+        : ((startLabel && endLabel) ? (startLabel + ' → ' + endLabel) : (startLabel || endLabel)));
     set(details, '[data-bind="rd-ascent"]', ascentTxt);
     set(details, '[data-bind="rd-descent"]', descentTxt);
   }

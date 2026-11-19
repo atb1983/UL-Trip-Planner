@@ -1566,6 +1566,70 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
     set(chip, '#td-route-meta', metaText);
     var actEl = chip.querySelector('#td-route-detail-act');
     if (actEl) actEl.textContent = meta.ico + ' ' + meta.label;
+    // A small map + the elevation profile (user request 2026-11-19: "we are
+    // missing a small map or something of the route … we are missing the route
+    // elevation profile"). The road draws the ORDER of the places and the action
+    // row says what can be done with the line, but nothing showed the line's
+    // SHAPE or its climb. Both read the seams the other route surfaces already
+    // own — `RouteUiHelpers.projectRouteSvg` for the bounds maths and
+    // `tdBuildRouteSparkline` (ELEVATION sampling) for the bars — so the
+    // designer cannot grow a second projection or a second sampling.
+    var preview = chip.querySelector('#td-route-preview');
+    if (preview) {
+      var shapePts = [];
+      try {
+        var _coords = route.routeFeature && route.routeFeature.geometry
+          && route.routeFeature.geometry.coordinates;
+        if (Array.isArray(_coords)) {
+          for (var _ci = 0; _ci < _coords.length; _ci++) {
+            var _c = _coords[_ci];
+            if (_c && typeof _c[1] === 'number' && typeof _c[0] === 'number') {
+              shapePts.push({ lat: _c[1], lon: _c[0] });
+            }
+          }
+        }
+      } catch (_) { shapePts = []; }
+      if (!shapePts.length) {
+        var _wps = route.waypoints || [];
+        for (var _pw = 0; _pw < _wps.length; _pw++) {
+          var _wp = _wps[_pw];
+          if (_wp && typeof _wp.lat === 'number' && typeof _wp.lon === 'number') {
+            shapePts.push({ lat: _wp.lat, lon: _wp.lon });
+          }
+        }
+      }
+      var _pRU = (typeof window !== 'undefined' && window.RouteUiHelpers)
+        || (typeof globalThis !== 'undefined' && globalThis.RouteUiHelpers) || null;
+      var _proj = null;
+      if (_pRU && typeof _pRU.projectRouteSvg === 'function' && shapePts.length >= 2) {
+        try {
+          _proj = _pRU.projectRouteSvg(shapePts,
+            { width: 100, height: 100, pad: 10, aspect: 'stretch' });
+        } catch (_) { _proj = null; }
+      }
+      var _hasShape = !!(_proj && !_proj.empty && _proj.pathD);
+      var mapSvg = preview.querySelector('.td-route-preview-map');
+      var lineEl = preview.querySelector('#td-route-preview-line');
+      var dotEls = preview.querySelectorAll('.td-route-preview-dot');
+      if (lineEl) lineEl.setAttribute('d', _hasShape ? _proj.pathD : '');
+      if (_hasShape && dotEls.length >= 2) {
+        dotEls[0].setAttribute('cx', String(_proj.start.x));
+        dotEls[0].setAttribute('cy', String(_proj.start.y));
+        dotEls[1].setAttribute('cx', String(_proj.end.x));
+        dotEls[1].setAttribute('cy', String(_proj.end.y));
+      }
+      if (mapSvg) mapSvg.hidden = !_hasShape;
+      var sparkHost = preview.querySelector('#td-route-preview-spark');
+      if (sparkHost) {
+        // Markup from OUR builder (numbers and class names only, no user text),
+        // the same string the Saved Routes row appends.
+        sparkHost.innerHTML = (typeof tdBuildRouteSparkline === 'function')
+          ? tdBuildRouteSparkline(route) : '';
+        sparkHost.hidden = !sparkHost.firstChild;
+      }
+      var hasSpark = !!(sparkHost && !sparkHost.hidden);
+      preview.hidden = !_hasShape && !hasSpark;
+    }
     // The waypoint counter states BOTH counts in one badge (user request
     // 2026-11-18: "make the applied route card's waypoint counter also state
     // stops, so one number covers both"). It used to be two chips in this row

@@ -442,6 +442,20 @@ globalThis.WHERE_TEMPLATE = `
             </span>
             <button type="button" class="td-route-clear" id="td-route-clear" data-i18n-aria-label="designer.where.routeClear" aria-label="Clear route">✕</button>
           </div>
+          <!-- A small map + the elevation profile (user request 2026-11-19: "we
+               are missing a small map or something of the route … we are
+               missing the route elevation profile"). Painted by
+               tdRefreshRouteDetailsCard from the route's OWN geometry and
+               elevation samples, so it can never draw a shape the route does not
+               have; hidden until it has one. -->
+          <div class="td-route-preview" id="td-route-preview" hidden>
+            <svg class="td-route-preview-map" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+              <path class="td-route-preview-line" id="td-route-preview-line" d=""></path>
+              <circle class="td-route-preview-dot" cx="0" cy="0" r="4"></circle>
+              <circle class="td-route-preview-dot is-end" cx="0" cy="0" r="4"></circle>
+            </svg>
+            <span class="td-route-preview-spark" id="td-route-preview-spark" hidden></span>
+          </div>
         </div>
         <!-- The stops micro-hint used to sit here ("Stops go between start and
              end point.", #td-stops-hint, removed on user request). The rule it
