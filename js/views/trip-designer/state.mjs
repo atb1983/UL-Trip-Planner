@@ -318,7 +318,6 @@ globalThis.WHERE_TEMPLATE = `
             <span class="td-route-fact" id="td-route-fact-pois" hidden></span>
           <span class="td-route-applied-btn" id="td-route-applied-btn">
               <span class="td-route-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRoute || ''}</span>
-              <span class="td-route-meta" id="td-route-meta"></span>
               <!-- The swap is a REAL button now (user request 2026-11-19: "making
                    the visible Change chip the button and dropping the card's
                    tabindex"). A focusable non-interactive container was the old
@@ -497,7 +496,7 @@ globalThis.WHERE_TEMPLATE = `
                steps shows it; anything else hides it. -->
           <button type="button" class="td-route-fact td-route-fact--dirs" id="td-route-dirs" hidden
             data-i18n-aria-label="designer.where.dirs" aria-label="Directions">
-            <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgList || (window.UL_ICONS || {}).svgCopy || ''}</span> <span data-i18n="designer.where.dirs">Directions</span>
+            <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgList || (window.UL_ICONS || {}).svgCopy || ''}</span> <span class="td-route-meta" id="td-route-meta"></span> <span data-i18n="designer.where.dirs">Directions</span>
           </button>
           <!-- ✕ is the card's LAST control (user request 2026-11-19), not the row's:
                the applied card is ONE flex line and the preview is part of it, so
