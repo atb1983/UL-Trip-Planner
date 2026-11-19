@@ -1108,6 +1108,13 @@ if (typeof window !== 'undefined') {
       var canvasRoot = (typeof document !== 'undefined') ? (document.getElementById('shell-canvas') || document.getElementById('td-canvas') || null) : null;
       tdRefreshEnvironmentPreview(canvasRoot, state, card);
       tdWireEnvRefresh(card);
+      // ONE HEIGHT FOR THE SLOT (user report 2026-11): switching locations
+      // rebuilt the card at whatever height that location's readings needed, so
+      // the panel under the reader's cursor shrank and grew on every change.
+      // The card keeps the TALLEST height it has shown in this slot and never
+      // shrinks again; a location that needs more room still gets it, a shorter
+      // one simply leaves whitespace instead of moving everything below it.
+      lockEnvCardHeight(slotEl, card);
 
       // A restart can mount the briefing after ActiveTripView's eager bridge
       // request has already emitted its one-time update event. Re-enter the
@@ -1148,10 +1155,64 @@ if (typeof window !== 'undefined') {
       if (!state || !state.origin) return null;
       var canvasRoot = (typeof document !== 'undefined') ? (document.getElementById('shell-canvas') || document.getElementById('td-canvas') || null) : null;
       tdRefreshEnvironmentPreview(canvasRoot, state, card);
+      lockEnvCardHeight(slotEl, card);
       return card;
     },
   };
 
+}
+
+/**
+ * Keep a mounted Conditions card at a STABLE height.
+ *
+ * The card is rebuilt on every location change and its height follows the
+ * content: a location with one risk line renders shorter than one with three,
+ * and the whole column below it jumped (user report 2026-11: "when changing
+ * location the trip conditions' height reduced and increased, very annoying").
+ *
+ * The rule is GROW-ONLY and per slot: the floor is the tallest height this
+ * slot has rendered, so a new location may ask for more room but can never
+ * take it away — the card stops resizing downwards. Nothing is clipped: content
+ * taller than the floor still expands the card, and the floor is re-measured
+ * after the forecast arrives (`ResizeObserver`), not just on the first paint.
+ * A COLLAPSED card owns no floor: it must be free to shrink to its summary row.
+ */
+var _envCardHeights = (typeof WeakMap === 'function') ? new WeakMap() : null;
+
+function lockEnvCardHeight(slotEl, card) {
+  if (!slotEl || !card) return;
+  var floor = 0;
+  try { floor = (_envCardHeights && _envCardHeights.get(slotEl)) || 0; } catch (_) { floor = 0; }
+  var apply = function () {
+    try {
+      if (card.isConnected === false) return;              // this card was replaced
+      if (card.classList && card.classList.contains('collapsed')) {
+        // A collapsed card is one summary row by design; a floor here would
+        // hold open a box with nothing in it.
+        card.style.minHeight = '';
+        return;
+      }
+      var h = (card.getBoundingClientRect && card.getBoundingClientRect().height) || 0;
+      if (!(h > 0)) return;
+      if (h > floor + 0.5) {
+        floor = h;
+        if (_envCardHeights) _envCardHeights.set(slotEl, floor);
+      }
+      if (floor > 0 && card.style.minHeight !== floor + 'px') card.style.minHeight = floor + 'px';
+    } catch (_) { /* no layout to measure */ }
+  };
+  apply();
+  try {
+    if (typeof ResizeObserver === 'function') {
+      if (!card.__tdEnvHeightRO) {
+        card.__tdEnvHeightRO = new ResizeObserver(function () { apply(); });
+        card.__tdEnvHeightRO.observe(card);
+      }
+    } else if (typeof setTimeout === 'function') {
+      // No observer: re-measure once after the forecast has had a tick to land.
+      setTimeout(apply, 300);
+    }
+  } catch (_) { /* the first measurement stands */ }
 }
 
 // ── Shell-mode wiring (module load) ────────────────────────────────────────
