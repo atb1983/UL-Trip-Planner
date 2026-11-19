@@ -19951,6 +19951,11 @@ async function runTests() {
     t.assert(/id="td-route-bar"[\s\S]*?id="td-route-open"[\s\S]*?td-route-lbl--quiet[\s\S]*?id="td-route-applied"[\s\S]*?id="td-route-calc"[\s\S]*?id="td-route-clear"/.test(mjsSrc)
       && /class="td-route-applied-detail"[\s\S]*?id="td-route-save"[\s\S]*?id="td-route-download"/.test(mjsSrc),
       'Calculate lives in the applied row beside Save and Download');
+    // The ✕ closes the CARD, so it comes after the mini-map preview that shares
+    // the card's single flex line (user request 2026-11-19: "should be last (in
+    // terms of order)"). Inside the row it rendered before the map.
+    t.assert(/id="td-route-view-map"[\s\S]*?id="td-route-clear"[\s\S]*?<\/div>\s*<!-- The stops/.test(mjsSrc),
+      'the clear control is the card\u2019s last child, after the map preview and row');
     t.assert(/id="td-route-inputs"[\s\S]*?id="td-route-actions"/.test(mjsSrc),
       '...and AFTER the chain, so the bar sits below the pills form');
     t.assert(/\.td-route-bar\s*\{[^}]*flex-wrap:\s*wrap/.test(htmlSrc)
