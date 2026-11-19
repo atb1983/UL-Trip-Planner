@@ -1363,6 +1363,13 @@ globalThis.tdApplyRoute = function tdApplyRoute(canvasEl, route) {
   if (trigger) trigger.hidden = true;
   var applied = canvasEl.querySelector('#td-route-applied');
   if (applied) applied.hidden = false;
+  // The WHERE action row reads this card's visibility: while the card is up it
+  // stands its twin "View steps" CTA down (the card's Directions owns the
+  // entry). That read must happen AFTER the card is shown — a refresh that ran
+  // while it was still hidden would leave the redundant button on screen.
+  if (typeof tdRefreshRouteActions === 'function') {
+    try { tdRefreshRouteActions(canvasEl, (typeof state !== 'undefined') ? state : null); } catch (_) { /* best-effort */ }
+  }
   // This apply fills the destination from the route, so it is a destination
   // change like any other: repaint the stops gate (tdRefreshAddStopCap is the
   // ONE writer of the Add-stop trigger + the stops micro-hint) instead of
