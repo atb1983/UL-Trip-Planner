@@ -103,8 +103,50 @@ globalThis.tdResetCanvasRouteState = function tdResetCanvasRouteState(canvasEl) 
 // This is also why the designer no longer hands the card either action handler:
 // the actions moved to the surface that takes the input, so the card stops
 // rendering its own pair and exactly one Calculate and one Save are on screen.
+// The card's MODE (Save / Update / Saved) is derived from the CHAIN SIGNATURE,
+// and a round-trip toggle or a new waypoint reaches the store without going
+// through any route action — so without this subscription nothing re-asked and
+// the button kept claiming "Saved" for a chain that had moved on (user report
+// 2026-11-19: "if the route is saved but we changed some element … it should say
+// update route and allow me to save it again").
+//
+// ONE subscription per canvas, coalesced through setTimeout because a single
+// edit writes several keys and one repaint is enough.
+function _tdBindRouteActionsStore(canvasEl) {
+  if (!canvasEl || canvasEl._tdActionsStoreWired) return;
+  var store = null;
+  try {
+    store = (typeof tdStateStore !== 'undefined' && tdStateStore) ? tdStateStore : null;
+  } catch (_) { store = null; }
+  if (!store && typeof globalThis !== 'undefined') store = globalThis.tdStateStore || null;
+  if (!store || typeof store.onChange !== 'function') return;
+  canvasEl._tdActionsStoreWired = true;
+  store.onChange(function (next) { _tdScheduleRouteActionsRefresh(canvasEl, next); });
+}
+
+function _tdScheduleRouteActionsRefresh(canvasEl, state) {
+  if (!canvasEl) return;
+  var run = function () {
+    canvasEl._tdActionsTimer = null;
+    if (typeof tdRefreshRouteActions !== 'function') return;
+    try {
+      tdRefreshRouteActions(canvasEl,
+        state || ((typeof tdGetState === 'function') ? tdGetState() : null));
+    } catch (_) { /* best-effort */ }
+  };
+  if (canvasEl._tdActionsTimer && typeof clearTimeout === 'function') {
+    try { clearTimeout(canvasEl._tdActionsTimer); } catch (_) { /* already fired */ }
+  }
+  if (typeof setTimeout === 'function') {
+    canvasEl._tdActionsTimer = setTimeout(run, 0);
+  } else {
+    run();
+  }
+}
+
 globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, state) {
   if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  _tdBindRouteActionsStore(canvasEl);
   var box = canvasEl.querySelector('#td-route-actions');
   var calcBtn = canvasEl.querySelector('#td-route-calc');
   var saveBtn = canvasEl.querySelector('#td-route-save');
@@ -164,7 +206,13 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
       saveBtn.classList.toggle('is-saved', saveMode === 'saved');
     }
     if (showSave && typeof saveBtn.querySelector === 'function') {
-      var saveLabelEl = saveBtn.querySelector('[data-i18n]');
+      // By ID, not by `[data-i18n]`: the i18n pass owns that attribute, and a
+      // label whose attribute was rewritten then failed this lookup left the
+      // word "Save to My Routes" standing there while the button was DISABLED
+      // in its Saved state — control and caption disagreed.
+      var saveLabelEl = (typeof saveBtn.querySelector === 'function')
+        ? (saveBtn.querySelector('#td-route-save-label') || saveBtn.querySelector('[data-i18n]'))
+        : null;
       var saveKey = saveMode === 'saved' ? 'designer.route.savedLabel'
         : (saveMode === 'update' ? 'designer.where.updateRoute' : 'designer.canvas.map.saveRoute');
       var saveText = saveMode === 'saved' ? 'Saved'
