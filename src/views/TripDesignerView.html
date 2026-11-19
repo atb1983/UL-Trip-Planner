@@ -654,22 +654,41 @@
 
   /* Night start (after sunset): swap the day sun arc for the lunar arc +
      stars, deepen the path to a moonlit sky, and tint the marker lunar. */
-  #td-env-sun-card.td-env-night .td-env-sun-arc { display: none; }
-  #td-env-sun-card.td-env-night .td-env-stars { display: block; }
-  #td-env-sun-card.td-env-night .td-env-moon-arc { display: block; }
-  #td-env-sun-card.td-env-night .td-env-sun-path {
+  /* Night mode of the card (user request 2026-11-19): `html[data-night-mode]`
+     is the app's night theme, and a daylight card must not stay a bright noon
+     panel inside it. The night sky is the SAME one the after-sunset state
+     paints — one rule per layer, both selectors — so the theme flag and the
+     clock-driven state can never drift into two different night skies. */
+  #td-env-sun-card.td-env-night .td-env-sun-arc,
+  html[data-night-mode] #td-env-sun-card .td-env-sun-arc { display: none; }
+  #td-env-sun-card.td-env-night .td-env-stars,
+  html[data-night-mode] #td-env-sun-card .td-env-stars { display: block; }
+  #td-env-sun-card.td-env-night .td-env-moon-arc,
+  html[data-night-mode] #td-env-sun-card .td-env-moon-arc { display: block; }
+  #td-env-sun-card.td-env-night .td-env-sun-path,
+  html[data-night-mode] #td-env-sun-card .td-env-sun-path {
     background:
       radial-gradient(130% 95% at 50% 118%, rgba(168,85,247,0.20), transparent 60%),
       linear-gradient(180deg, rgba(2,6,23,0.72), rgba(30,27,75,0.38) 60%, rgba(245,158,11,0.14));
   }
-  #td-env-sun-card.td-env-night .td-env-sun-marker {
+  #td-env-sun-card.td-env-night .td-env-sun-marker,
+  html[data-night-mode] #td-env-sun-card .td-env-sun-marker {
     filter: drop-shadow(0 0 8px rgba(192,132,252,0.65));
   }
-  #td-env-sun-card.td-env-night .td-env-sun-val-col .td-env-val {
+  #td-env-sun-card.td-env-night .td-env-sun-val-col .td-env-val,
+  html[data-night-mode] #td-env-sun-card .td-env-sun-val-col .td-env-val {
     color: var(--td-warning, #f59e0b);
   }
-  #td-env-sun-card.td-env-night .td-env-sun-val-col .td-env-sub {
+  #td-env-sun-card.td-env-night .td-env-sun-val-col .td-env-sub,
+  html[data-night-mode] #td-env-sun-card .td-env-sun-val-col .td-env-sub {
     color: color-mix(in srgb, var(--td-warning, #f59e0b) 75%, var(--td-text-tertiary, #64748b));
+  }
+  /* The daylight/sunrise/sunset labels and times must stay readable on the
+     darkened card: night mode raises them from tertiary to secondary rather
+     than leaving 9.5px text at its daytime contrast. */
+  html[data-night-mode] #td-env-sun-card .td-env-sun-times,
+  html[data-night-mode] #td-env-sun-card .td-env-sun-time-val {
+    color: var(--td-text-secondary, #94a3b8);
   }
 
   .td-env-sun-times {
