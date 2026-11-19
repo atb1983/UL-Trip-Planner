@@ -9998,8 +9998,33 @@
     gap: 8px 10px;
     margin: 6px 0 2px;
   }
-  .td-route-foot .td-route-shape { margin: 0; }
-  .td-route-foot .td-route-conn { margin: 0 0 0 auto; }
+  /* ONE capsule for the shape choice AND the total it changes (user request
+     2026-11-19: "integrated into 1 single row and in a better component"). The
+     segmented options sit left, a divider separates them from the number, and
+     the whole thing reads as one control instead of two orphaned halves. */
+  .td-route-shapebar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 3px 4px;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.02);
+    min-width: 0;
+  }
+  .td-route-foot .td-route-shape { margin: 0; flex: 0 0 auto; }
+  .td-route-foot .td-route-conn {
+    margin: 0 0 0 auto;
+    padding-left: 10px;
+    border-left: 1px solid rgba(255, 255, 255, 0.10);
+    min-width: 0;
+  }
+  .td-route-shapebar .td-route-dist {
+    justify-content: flex-end;
+    gap: 6px;
+    font-size: 10px;
+  }
   /* ONE ROUTE SURFACE (user request 2026-11-18): the road, its facts and the
      route lifecycle share a card, so WHERE reads as one story instead of a
      strip plus a bar. The pills above stay the place inputs. */
