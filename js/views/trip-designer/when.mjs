@@ -166,6 +166,23 @@ function _tdBindPaceNoteStore() {
   });
 }
 
+// The verdict's pace is the ACTIVITY's own band (atRouteFeasibility reads
+// draft.activity), so the sentence must name the same mode. Reporting a run
+// paced at ~10 km/h as "1 h 26 m of walking" made the activity look ignored
+// (user report: "take into account activity. i.e. running, walking, cycling,
+// hiking. that affects the estimated time").
+function _tdPaceModeLabel(activity) {
+  var act = String(activity || 'hike').toLowerCase();
+  var alias = { hiking: 'hike', walking: 'walk', running: 'run', cycling: 'cycle' };
+  var known = { walk: 1, hike: 1, run: 1, cycle: 1 };
+  var key = known[act] ? act : alias[act];
+  if (!key) key = 'walk';
+  var fallback = { walk: 'walking', hike: 'hiking', run: 'running', cycle: 'cycling' }[key];
+  if (typeof tdI18nText === 'function') return tdI18nText('designer.when.paceMode.' + key, fallback);
+  if (typeof tdResolveBadgeText === 'function') return tdResolveBadgeText('designer.when.paceMode.' + key, fallback);
+  return fallback;
+}
+
 globalThis.tdRefreshWhenPaceNote = function tdRefreshWhenPaceNote(canvasEl) {
   _tdBindPaceNoteStore();
   // The pass can arrive with the canvas, with the inspector root, with the
@@ -293,17 +310,18 @@ globalThis.tdRefreshWhenPaceNote = function tdRefreshWhenPaceNote(canvasEl) {
     : (check.verdict === 'tight' ? 'tight' : 'ok');
   var n = Number(check.kmPerDay).toFixed(1);
   var h = tdPaceDurLabel(check.neededMin);
+  var paceMode = _tdPaceModeLabel(draft.activity);
   var txt = tier === 'severe'
     ? tdI18nFmt('designer.when.paceSevere',
-      'This departure and return look unrealistic — {n} km/day needs {h} of walking; {o} more than the window leaves.',
-      { n: n, h: h, o: tdPaceDurLabel(check.overrunMin) })
+      'This departure and return look unrealistic — {n} km/day needs {h} of {mode}; {o} more than the window leaves.',
+      { n: n, h: h, o: tdPaceDurLabel(check.overrunMin), mode: paceMode })
     : tier === 'tight'
       ? tdI18nFmt('designer.when.paceTight',
-        'This departure and return are tight — {n} km/day needs {h} of walking; the window leaves {a}.',
-        { n: n, h: h, a: tdPaceDurLabel(check.availableMin) })
+        'This departure and return are tight — {n} km/day needs {h} of {mode}; the window leaves {a}.',
+        { n: n, h: h, a: tdPaceDurLabel(check.availableMin), mode: paceMode })
       : tdI18nFmt('designer.when.paceOk',
-        'This window fits — {n} km/day needs {h} of walking; the window leaves {a}.',
-        { n: n, h: h, a: tdPaceDurLabel(check.availableMin) });
+        'This window fits — {n} km/day needs {h} of {mode}; the window leaves {a}.',
+        { n: n, h: h, a: tdPaceDurLabel(check.availableMin), mode: paceMode });
   // WHAT the verdict counted, in the same sentence the reader is looking at
   // (user request 2026-11-18: "shall we mention that we are taking into account
   // breaks and in this case that you will be resting or not walking during
@@ -314,7 +332,7 @@ globalThis.tdRefreshWhenPaceNote = function tdRefreshWhenPaceNote(canvasEl) {
     && Number(check.neededMin) > Number(check.movingMin);
   txt += ' ' + (breaksCounted
     ? tdI18nFmt('designer.when.paceBreaks', 'Breaks are already included in that time.', {})
-    : tdI18nFmt('designer.when.paceWalkOnly', 'That is walking time \u2014 breaks are not counted.', {}));
+    : tdI18nFmt('designer.when.paceWalkOnly', 'That is {mode} time \u2014 breaks are not counted.', { mode: paceMode }));
   var nights = Number(check.nights) || 0;
   if (nights > 0) {
     txt += ' ' + (nights === 1
@@ -373,8 +391,8 @@ globalThis.tdRefreshWhenPaceNote = function tdRefreshWhenPaceNote(canvasEl) {
     }
     if (warnText) {
       warnText.textContent = tdI18nFmt('designer.deploy.warnHigh',
-        '{n} km/day needs {h} of walking \u2014 this window can\u2019t hold it.',
-        { n: n, h: h });
+        '{n} km/day needs {h} of {mode} \u2014 this window can\u2019t hold it.',
+        { n: n, h: h, mode: paceMode });
     }
     if (warnHost) warnHost.hidden = false;
     if (warnFix) {
