@@ -10547,6 +10547,10 @@
     gap: 8px;
     min-width: 0;
     min-height: 34px;
+    /* ONE band: the name, the stats and the actions share a line and wrap
+       instead of stacking (user request 2026-11-18). */
+    flex-wrap: wrap;
+    row-gap: 6px;
   }
   .td-route-applied-btn {
     display: flex;
@@ -10638,8 +10642,12 @@
     font-size: 10px;
     font-weight: 600;
     color: var(--td-text-tertiary, #94a3b8);
-    overflow: hidden;
-    white-space: nowrap;
+    /* It rides the name's line now, so it takes the leftover width and wraps
+       rather than pushing the actions out of the card. */
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: wrap;
+    row-gap: 4px;
   }
   .td-route-applied-detail .td-route-stat {
     overflow: hidden;

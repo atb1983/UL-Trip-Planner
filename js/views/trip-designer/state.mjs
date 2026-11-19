@@ -342,9 +342,17 @@ globalThis.WHERE_TEMPLATE = `
               <span class="td-route-meta" id="td-route-meta"></span>
               <span class="td-route-check">✓ Route</span>
             </button>
-            <button type="button" class="td-route-clear" id="td-route-clear" data-i18n-aria-label="designer.where.routeClear" aria-label="Clear route">✕</button>
-          </div>
-          <div class="td-route-applied-detail">
+            <!-- ONE band (user request 2026-11-18: "we could even get rid of
+                 #td-route-applied … perhaps we could unify"). This card used to
+                 stack a name row over a detail row, repeating what the road
+                 already shows (the places) and what the distance line already
+                 shows (the km), and pushing the actions down a tier. The name
+                 IS the swap control and the stats are the few facts the road
+                 cannot show, so they share one wrapping line and the ✕ closes
+                 it. The card itself stays: the road knows the PLACES, but only
+                 this row knows WHICH SAVED ROUTE they came from, and carries
+                 swap, clear, save, the offline control and the badges. -->
+            <span class="td-route-applied-detail">
             <!-- ONE statement per fact (user report: "we are repeating data").
                  The row reads: activity · waypoints (+ the per-type breakdown
                  only when a waypoint is actually TAGGED, so it never restates
@@ -395,6 +403,8 @@ globalThis.WHERE_TEMPLATE = `
               <button type="button" class="td-route-action td-route-action--dl" id="td-route-download" hidden
                 data-i18n="designer.where.cacheDownload">Download map</button>
             </span>
+            </span>
+            <button type="button" class="td-route-clear" id="td-route-clear" data-i18n-aria-label="designer.where.routeClear" aria-label="Clear route">✕</button>
           </div>
         </div>
         <!-- The stops micro-hint used to sit here ("Stops go between start and
