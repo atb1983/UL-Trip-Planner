@@ -11072,6 +11072,14 @@
     background: color-mix(in srgb, var(--td-accent, #06b6d4) 9%, transparent);
   }
   .td-route-preview-map[hidden] { display: none; }
+  /* The thumbnail stands as tall as the row's actions (user request 2026-11-19):
+     Calculate and the rest sit at 44px inside the applied card, so a shorter
+     shape read as a smaller, unrelated object on the same line. Same floor, so
+     the thumbnail shares the row's baseline. */
+  .td-route-preview-map {
+    height: 44px;
+    min-height: 44px;
+  }
   .td-route-preview-line {
     fill: none;
     stroke: var(--td-accent, #06b6d4);
