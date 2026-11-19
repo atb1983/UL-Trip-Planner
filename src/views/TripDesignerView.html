@@ -8322,6 +8322,67 @@
       transform: translateY(-1px);
     }
 
+    /* Amber READY state (user request 2026-11-19): a window that cannot hold
+       the walking does NOT lock the CTA — the user decides — it tints the
+       button and puts the shortfall underneath. Amber, not red: the trip is
+       still creatable, the number is a caution, not a refusal. */
+    .td-sticky-deploy .td-deploy-btn[data-pace-warn="high"] {
+      background: linear-gradient(135deg, color-mix(in srgb, var(--warning, #b8860b) 74%, #0f172a) 0%, color-mix(in srgb, var(--warning, #b8860b) 62%, #0b1220) 100%);
+      border-color: color-mix(in srgb, var(--warning, #b8860b) 60%, rgba(255, 255, 255, 0.14));
+      color: #fffbeb;
+      box-shadow:
+        0 2px 10px color-mix(in srgb, var(--warning, #b8860b) 22%, transparent),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    .td-sticky-deploy .td-deploy-btn[data-pace-warn="high"]:hover:not(:disabled) {
+      background: linear-gradient(135deg, color-mix(in srgb, var(--warning, #b8860b) 82%, #0f172a) 0%, color-mix(in srgb, var(--warning, #b8860b) 70%, #0b1220) 100%);
+      box-shadow:
+        0 4px 14px color-mix(in srgb, var(--warning, #b8860b) 28%, transparent),
+        inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    }
+    .td-sticky-deploy .td-deploy-btn[data-pace-warn="high"]:focus-visible {
+      outline: 2px solid var(--warning, #b8860b);
+      outline-offset: 2px;
+    }
+
+    /* The warning line under the CTA: text on the left, the fix on the right.
+       Wraps rather than truncating, because the number IS the message. */
+    .td-deploy-warn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      padding: 6px 6px 6px 10px;
+      border: 1px solid color-mix(in srgb, var(--warning, #b8860b) 55%, transparent);
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--warning, #b8860b) 12%, transparent);
+      color: var(--text-primary, #e2e8f0);
+      font-size: 11.5px;
+      line-height: 1.4;
+    }
+    .td-deploy-warn[hidden] { display: none; }
+    .td-deploy-warn-text { flex: 1 1 auto; min-width: 0; }
+    .td-deploy-warn-fix {
+      flex: 0 0 auto;
+      /* 44px touch target even though the chip reads small: the padding does
+         the work, a 9px font does not shrink what a thumb has to hit. */
+      min-height: 44px;
+      min-width: 44px;
+      padding: 0 12px;
+      margin: 0;
+      border: 1px solid color-mix(in srgb, var(--warning, #b8860b) 70%, transparent);
+      border-radius: 8px;
+      background: color-mix(in srgb, var(--warning, #b8860b) 16%, transparent);
+      color: var(--text-primary, #e2e8f0);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .td-deploy-warn-fix[hidden] { display: none; }
+    .td-deploy-warn-fix:hover { background: color-mix(in srgb, var(--warning, #b8860b) 26%, transparent); }
+    .td-deploy-warn-fix:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+
     /* Disabled state — a muted green ghost keeps the "launch" promise
        visible, and the hint row below explains why the button is locked. */
     .td-sticky-deploy .td-deploy-btn:disabled {

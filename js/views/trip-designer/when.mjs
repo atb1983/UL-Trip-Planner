@@ -183,6 +183,55 @@ globalThis.tdRefreshWhenPaceNote = function tdRefreshWhenPaceNote(canvasEl) {
     applyBtn = document.getElementById('td-when-pace-apply');
   }
   if (applyBtn && typeof applyBtn.hidden !== 'boolean') applyBtn.hidden = true;
+  // The STICKY BAR mirrors the verdict beside the CTA (user request 2026-11-19:
+  // "the CREATE TRIP could become amber and show the simpler version of the
+  // pace note ... and a little cta to just fix it"). Same resolution rules as
+  // the note: the pass arrives with the canvas, the inspector root or the
+  // document, and the bar must be reachable from all three.
+  var warnHost = (canvasEl && typeof canvasEl.querySelector === 'function')
+    ? canvasEl.querySelector('#td-deploy-warn') : null;
+  var warnText = (canvasEl && typeof canvasEl.querySelector === 'function')
+    ? canvasEl.querySelector('#td-deploy-warn-text') : null;
+  var warnFix = (canvasEl && typeof canvasEl.querySelector === 'function')
+    ? canvasEl.querySelector('#td-deploy-warn-fix') : null;
+  var deployBtn = (canvasEl && typeof canvasEl.querySelector === 'function')
+    ? canvasEl.querySelector('#td-btn-deploy-sticky') : null;
+  if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+    if (!warnHost) warnHost = document.getElementById('td-deploy-warn');
+    if (!warnText) warnText = document.getElementById('td-deploy-warn-text');
+    if (!warnFix) warnFix = document.getElementById('td-deploy-warn-fix');
+    if (!deployBtn) deployBtn = document.getElementById('td-btn-deploy-sticky');
+  }
+  var clearStickyWarn = function () {
+    if (warnHost) warnHost.hidden = true;
+    if (warnText) warnText.textContent = '';
+    if (warnFix) warnFix.hidden = true;
+    if (deployBtn && typeof deployBtn.removeAttribute === 'function') {
+      deployBtn.removeAttribute('data-pace-warn');
+      // The description was only there for this warning; a stale one would make
+      // a screen reader read a shortfall the window no longer has.
+      deployBtn.removeAttribute('aria-describedby');
+    }
+  };
+  // One FIX, two buttons: the WHEN note's action and the sticky bar's press the
+  // same recommended-duration chip, so the two offers cannot drift apart. The
+  // days the probe approved live here, because the fix must apply exactly the
+  // window the verdict just called feasible.
+  var recDays = 0;
+  var _tdApplyPaceFix = function () {
+    // The chip is the owner of "choose Best return" (it stores the duration AND
+    // the intent flag), so the action presses it rather than repeating it.
+    var chip = null;
+    try {
+      chip = (typeof document !== 'undefined' && document.querySelector)
+        ? document.querySelector('.td-when-chip[data-duration-days="recommended"]') : null;
+    } catch (_) { chip = null; }
+    if (chip && typeof chip.click === 'function') { chip.click(); return; }
+    try {
+      var st = (typeof tdGetState === 'function') ? tdGetState() : null;
+      if (st && typeof tdSetDuration === 'function') tdSetDuration(canvasEl, recDays, 'recommended');
+    } catch (_) { /* best-effort */ }
+  };
   // The detail-label pass is ALSO called with the inspector root, which hosts
   // no note — resolve the element by id the way the distance pill does, or a
   // distance edit would never refresh what is on the canvas.
@@ -200,6 +249,7 @@ globalThis.tdRefreshWhenPaceNote = function tdRefreshWhenPaceNote(canvasEl) {
     }
     if (typeof host.removeAttribute === 'function') host.removeAttribute('data-tier');
     if (applyBtn) applyBtn.hidden = true;
+    clearStickyWarn();
   };
   var state = (typeof tdGetState === 'function') ? tdGetState() : null;
   // Only a CHOSEN window can be unrealistic; an empty WHEN has nothing to say.
@@ -278,7 +328,6 @@ globalThis.tdRefreshWhenPaceNote = function tdRefreshWhenPaceNote(canvasEl) {
   // recommendation lands a window that holds it — never a button that promises
   // something the derivation would still reject (user request 2026-11-18).
   if (applyBtn) {
-    var recDays = 0;
     // Resolve the recommendation the same way as the verdict: through the
     // global seam, so a host that only publishes window.* is still offered it.
     var _recInfo = (typeof tdRecommendedDurationInfo === 'function')
@@ -307,23 +356,38 @@ globalThis.tdRefreshWhenPaceNote = function tdRefreshWhenPaceNote(canvasEl) {
         : tdI18nFmt('designer.when.paceSuggestMany', 'Best return fits this route in {d} days.', { d: recDays }));
       if (!applyBtn.__tdPaceWired && typeof applyBtn.addEventListener === 'function') {
         applyBtn.__tdPaceWired = true;
-        applyBtn.addEventListener('click', function () {
-          // The chip is the owner of "choose Best return" (it stores the
-          // duration AND the intent flag), so the action presses it rather than
-          // repeating what it does.
-          var chip = null;
-          try {
-            chip = (typeof document !== 'undefined' && document.querySelector)
-              ? document.querySelector('.td-when-chip[data-duration-days="recommended"]') : null;
-          } catch (_) { chip = null; }
-          if (chip && typeof chip.click === 'function') { chip.click(); return; }
-          try {
-            var st = (typeof tdGetState === 'function') ? tdGetState() : null;
-            if (st && typeof tdSetDuration === 'function') tdSetDuration(canvasEl, recDays, 'recommended');
-          } catch (_) { /* best-effort */ }
-        });
+        applyBtn.addEventListener('click', _tdApplyPaceFix);
       }
     }
+  }
+  // Severe verdicts reach the CREATE TRIP bar too: amber CTA, the shortfall in
+  // one line under it, and the same fix. Deliberately NOT a block — the user
+  // asked to keep creating possible, with the warning stated where the decision
+  // is made ("so we allow the user to create the trip but there is that
+  // warning"). aria-describedby carries the line to a focused button, since the
+  // bar's text is otherwise only reachable by browsing.
+  if (tier === 'severe') {
+    if (deployBtn && typeof deployBtn.setAttribute === 'function') {
+      deployBtn.setAttribute('data-pace-warn', 'high');
+      if (warnText && warnText.id) deployBtn.setAttribute('aria-describedby', warnText.id);
+    }
+    if (warnText) {
+      warnText.textContent = tdI18nFmt('designer.deploy.warnHigh',
+        '{n} km/day needs {h} of walking \u2014 this window can\u2019t hold it.',
+        { n: n, h: h });
+    }
+    if (warnHost) warnHost.hidden = false;
+    if (warnFix) {
+      // Only offer the fix the probe approved: a button that promises a window
+      // the feasibility check would still reject is worse than no button.
+      warnFix.hidden = !(recDays > 0);
+      if (recDays > 0 && !warnFix.__tdPaceWired && typeof warnFix.addEventListener === 'function') {
+        warnFix.__tdPaceWired = true;
+        warnFix.addEventListener('click', _tdApplyPaceFix);
+      }
+    }
+  } else {
+    clearStickyWarn();
   }
   host.textContent = txt;
   host.hidden = false;

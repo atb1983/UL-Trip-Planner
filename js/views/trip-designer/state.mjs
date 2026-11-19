@@ -1634,6 +1634,18 @@ globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesig
              no "& START PREP" trailer (the next-step caption below already
              names what follows the click). */
           '<button type="button" class="td-deploy-btn" id="td-btn-deploy-sticky" data-i18n="designer.action.createAndPrep">Create trip</button>' +
+          /* The verdict that lives in WHEN also rides the CTA (user request
+             2026-11-19: "the CREATE TRIP could become amber and show the
+             simpler version of the pace note ... and a little cta to just fix
+             it, so we allow the user to create the trip but there is that
+             warning"). Subtext: the shortfall in one line, plus the same fix
+             the WHEN note offers. Nothing here blocks the button — the user
+             still owns the decision. */
+          '<div class="td-deploy-warn" id="td-deploy-warn" hidden>' +
+            '<span class="td-deploy-warn-text" id="td-deploy-warn-text"></span>' +
+            '<button type="button" class="td-deploy-warn-fix" id="td-deploy-warn-fix" hidden ' +
+              'data-i18n="designer.deploy.fixWarn" data-i18n-aria-label="designer.deploy.fixWarnAria">Fix it</button>' +
+          '</div>' +
           '<div class="td-sticky-next" id="td-sticky-next" data-i18n="designer.action.nextStepsHint">Next: check weather &amp; forecast</div>' +
           '<div class="td-sticky-hint" id="td-sticky-hint" aria-live="polite"></div>' +
         '</div>' +
