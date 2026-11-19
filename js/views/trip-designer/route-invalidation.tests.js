@@ -112,7 +112,13 @@ group('route invalidation: a changed roadmap makes the route manual', () => {
   //     exists: it is dropped, and the trip falls back to manual estimates.
   const edited = invalidate({ currentPoints: EDITED });
   check('an added waypoint drops the applied route', edited.canvasEl._tdRoute === null);
-  check('the trip stops claiming the library route', edited.state.routeId === '');
+  // The IDENTIFIER survives the drop (user request 2026-11-19: "if route is
+  // already saved, we should say update instead of save"): the library entry
+  // still exists, so the Save CTA must be able to offer Update and re-save into
+  // that same record rather than writing a duplicate. What the trip stops
+  // claiming is the route GEOMETRY, not the record's identity.
+  check('the trip keeps the record id so the CTA can offer Update',
+    edited.state.routeId === 'sr-1' && edited.state.route === null);
   check('the route name goes with it', edited.state.routeName === '');
   check('the route distance is cleared so the chain is measured instead',
     edited.state.distance === null);
