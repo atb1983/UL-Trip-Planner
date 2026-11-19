@@ -618,7 +618,7 @@ var TD_FORECAST_SETTLE_TIMEOUT_MS = 20000;
 // is bookkeeping private to the fetch, not a bridge any other surface reads.
 var _tdForecastFetchSeq = 0;
 
-globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, forceRefresh) {
+globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, forceRefresh, cacheOnly) {
   if (typeof window === 'undefined') return;
   if (!state.origin) return;
 
@@ -755,6 +755,17 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
       tdRefreshEnvironmentPreview(null, state, envCard);
       if (typeof tdRefreshRecommendedWithWeather === 'function') tdRefreshRecommendedWithWeather(state);
       if (typeof emitWeatherUpdated === 'function') emitWeatherUpdated();
+    }
+    // CACHE-ONLY (user request 2026-11-19): swapping the forecast location
+    // paints the trip places' cached copies — the ones Create trip wrote for
+    // every location — and stops here. It never reaches the RPC below; only
+    // the explicit Refresh control passes forceRefresh and refetches. A place
+    // with no device copy leaves the card's own "No forecast cached — tap
+    // Refresh" state untouched, which is the honest answer to a read.
+    if (cacheOnly) {
+      if (window.__tdLastWeatherData) window.__tdForecastFetched = true;
+      settleForecast();
+      return;
     }
     // Guard: API + cachedRpc must be available (not all envs have the RPC
     // bridge; without cachedRpc the call below would throw synchronously,

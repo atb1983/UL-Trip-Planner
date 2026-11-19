@@ -2353,25 +2353,32 @@ globalThis.tdEnvRenderLocationSelector = function tdEnvRenderLocationSelector(ca
           var st = state || ((typeof tdGetState === 'function') ? tdGetState() : null);
           if (!st) return;
           st.envForecastLoc = opt.key;
-          // The tap IS the request (user report: "when switching between
-          // forecast locations, there is a brief moment where it says 'Hit
-          // Refresh to fetch conditions for Waypoint 2' … we just need to show
-          // a loading indicator"). A chip tap fetches the place it selects,
-          // through the same throttled path the Where edit uses, and the order
-          // below is what keeps the swap from flashing the guidance: the fetch
-          // paints the device copy of that place when there is one (no empty
-          // frame, no waiting), and otherwise states that the fetch is
-          // running. The canvas arg is unused by that seam — it resolves the
-          // inspector root itself, the same way mount/flash call it.
-          // A TAP is an explicit request, so it FORCES the fetch: the 5h
-          // throttle exists for a typed location settling, and letting it skip
-          // the tap left the new place on "No forecast for this location yet"
-          // with no fetch travelling (user report 2026-11-17: switching
-          // location always landed on that guidance). With force, the swap
-          // either paints the device copy or states that a fetch is running.
+          // A SWAP IS A CACHE READ, NOT A FETCH (user request 2026-11-19:
+          // "when we change the locations switcher we seem to auto refresh. but
+          // it shouldn't be the case, we should load the forecast from the
+          // cache. as in the trip designer create trip CTA (or manually) we
+          // cache all the forecast for all the locations. the only time we
+          // refresh is if the user actually uses the refresh button").
+          // Create trip already cached every trip place, so the swap paints
+          // that place's device copy and stops: no RPC, no forced refresh. A
+          // place with no cached copy keeps the honest "No forecast cached —
+          // tap Refresh" state and waits for the explicit Refresh control.
           if (typeof tdRefreshForecastForLocation === 'function') {
-            tdRefreshForecastForLocation(null, st, true);
+            tdRefreshForecastForLocation(null, st, false, true);
           }
+          // The repaint below lands on tdScheduleForecastForLocation; mark the
+          // place as handled so the settle debounce cannot turn this read into
+          // a background fetch for the same swap.
+          try {
+            globalThis._tdForecastJustFetchedKey = (typeof _tdForecastLocKey === 'function')
+              ? _tdForecastLocKey(st) : '';
+            globalThis._tdForecastJustFetchedAt = Date.now();
+            if (_tdForecastStableTimer) {
+              clearTimeout(_tdForecastStableTimer);
+              globalThis._tdForecastStableTimer = null;
+            }
+            globalThis._tdForecastPendingKey = null;
+          } catch (_) { /* the scheduler skip is best-effort */ }
           // Then paint the selection itself, so the paths that fetch nothing
           // (demo forecast source, no start point, no RPC bridge) still move
           // the chips, the status line and the strip to the new place. The card
@@ -2432,13 +2439,16 @@ globalThis.tdScheduleForecastForLocation = function tdScheduleForecastForLocatio
   }
 };
 
-globalThis.tdRefreshForecastForLocation = function tdRefreshForecastForLocation(canvasEl, state, forceRefresh) {
+globalThis.tdRefreshForecastForLocation = function tdRefreshForecastForLocation(canvasEl, state, forceRefresh, cacheOnly) {
   if (!state || !state.origin) return;
   if (state.forecastSource !== 'live') return;
   var inspRoot = (typeof document !== 'undefined' && document.getElementById)
     ? document.getElementById('shell-inspector') : null;
   // forceRefresh: the Conditions card's manual Refresh button bypasses the
   // 5h throttle + the cachedRpc/AppCache TTL so it always hits the API.
+  // cacheOnly: a forecast-location SWAP is a read of the device copies Create
+  // trip cached for every place — it paints the cache and never fires an RPC
+  // (user request 2026-11-19); only the Refresh control sets forceRefresh.
   // The auto-fetch (location settle / cold-mount re-entry) passes nothing
   // and stays throttled.
   //
@@ -2457,7 +2467,7 @@ globalThis.tdRefreshForecastForLocation = function tdRefreshForecastForLocation(
     globalThis._tdForecastStableTimer = null;
   }
   globalThis._tdForecastPendingKey = null;
-  tdFetchRealForecast(inspRoot, state, forceRefresh);
+  tdFetchRealForecast(inspRoot, state, forceRefresh, cacheOnly);
 };
 
 globalThis._resolveDestCoords = function _resolveDestCoords(state) {
