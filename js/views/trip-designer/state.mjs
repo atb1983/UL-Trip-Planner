@@ -304,6 +304,10 @@ globalThis.WHERE_TEMPLATE = `
               <span class="td-route-dist-est" id="td-route-dist-est" data-i18n="designer.where.distEstimated" hidden>Estimated (straight line)</span>
               <span class="td-route-dist-legs td-sr-only" data-bind="td-route-dist-legs"></span>
             </span>
+            <!-- The estimated TIME of the same total (user request 2026-11-19):
+                 row 1 is the line's facts, so the duration belongs beside the
+                 distance it was derived from, not only on the applied card. -->
+            <span class="td-route-time" id="td-route-time" hidden></span>
           </div>
           </div>
         </div>
@@ -361,12 +365,19 @@ globalThis.WHERE_TEMPLATE = `
              controls inside a button role is invalid. Keyboard: the card is
              focusable and Enter/Space open the picker; pointer: any click that
              did not land on a control opens it. -->
-        <div class="td-route-applied" id="td-route-applied" role="group" tabindex="0"
+        <div class="td-route-applied" id="td-route-applied" role="group"
           data-i18n-aria-label="designer.where.routeSwap" aria-label="Change route" hidden>
           <div class="td-route-applied-row">
             <span class="td-route-applied-btn" id="td-route-applied-btn">
               <span class="td-route-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRoute || ''}</span>
               <span class="td-route-meta" id="td-route-meta"></span>
+              <!-- The swap is a REAL button now (user request 2026-11-19: "making
+                   the visible Change chip the button and dropping the card's
+                   tabindex"). A focusable non-interactive container was the old
+                   affordance; the chip that already said what pressing it does is
+                   the control, so the card needs no tab stop of its own. -->
+              <button type="button" class="td-route-check" id="td-route-swap"
+                data-i18n="designer.where.routeSwapShort" data-i18n-aria-label="designer.where.routeSwap">Change ›</button>
             </span>
             <!-- ONE band (user request 2026-11-18: "we could even get rid of
                  #td-route-applied … perhaps we could unify"). This card used to
@@ -405,7 +416,7 @@ globalThis.WHERE_TEMPLATE = `
                    marker the Saved Routes row draws, with the 💾/⚠️ offline
                    badges to its right. Hidden by default; shown only for a
                    routed/calculated route. -->
-              <span class="td-route-status-item is-calc" title="Step-by-step directions" data-i18n-title="designer.route.calcTitle" hidden><span aria-hidden="true">${(window.UL_ICONS || {}).svgCopy || '📋'}</span> <span class="td-route-status-label" data-i18n="designer.route.calcLabel">Directions</span></span>
+              <span class="td-route-status-item is-calc" title="Step-by-step directions" data-i18n-title="designer.route.calcTitle" hidden><span aria-hidden="true">${(window.UL_ICONS || {}).svgCopy || '📋'}</span> <span class="td-route-status-label" data-i18n="designer.route.calcBadge">Steps ready</span></span>
               <!-- No Saved badge (user request 2026-11-19): this row IS a saved
                    route being loaded, so "Saved" restated the surface the user
                    came from. A route calculated in place says Directions (the
@@ -439,14 +450,17 @@ globalThis.WHERE_TEMPLATE = `
                things you can DO with this route, so they ride their own row
                instead of competing with the identity line for width. -->
           <div class="td-route-applied-foot">
+            <!-- PRIMARY FIRST (user request 2026-11-19): the journey order of
+                 the action row is Calculate / View steps → Save → Download /
+                 offline → map → Directions → ✕. The thing most trips need is
+                 first, the keep-it actions follow, and the destructive ✕ stays
+                 last. -->
+            <div class="td-route-actions" id="td-route-actions" hidden>
+              <button type="button" class="td-route-action td-route-action--calc" id="td-route-calc" data-mode="calc" hidden>
+                <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCompass || ''}</span> <span id="td-route-calc-label" data-i18n="designer.where.calculateDirections">Calculate directions</span>
+              </button>
+            </div>
             <span class="td-route-applied-actions">
-              <!-- NO separate "View on map" chip (user request 2026-11-19: it and
-                   #td-route-preview "could be combined"). The preview thumbnail IS
-                   that control — the shape you tap is the shape you open — so the
-                   row carries one affordance instead of a text button and a picture
-                   of the same thing. -->
-              <span class="td-cma-est" data-bind="td-route-cache-hint" hidden></span>
-              <button type="button" class="td-cma-btn td-cma-btn--cache" data-bind="td-route-cache" hidden><span data-bind="td-route-cache-label">💾 Cached</span></button>
               <!-- STROKE glyph, not the 💾 emoji (user request 2026-11-19), and it
                    swaps to a CHECK when the record is saved: the button then states
                    the fact and stops being a control (see tdRefreshRouteActions). -->
@@ -455,19 +469,14 @@ globalThis.WHERE_TEMPLATE = `
               </button>
               <button type="button" class="td-route-action td-route-action--dl" id="td-route-download" hidden
                 data-i18n="designer.where.cacheDownload">Download map</button>
+              <!-- NO separate "View on map" chip (user request 2026-11-19: it and
+                   #td-route-preview "could be combined"). The preview thumbnail IS
+                   that control — the shape you tap is the shape you open — so the
+                   row carries one affordance instead of a text button and a picture
+                   of the same thing. The offline control closes the keep-it run. -->
+              <span class="td-cma-est" data-bind="td-route-cache-hint" hidden></span>
+              <button type="button" class="td-cma-btn td-cma-btn--cache" data-bind="td-route-cache" hidden><span data-bind="td-route-cache-label">💾 Cached</span></button>
             </span>
-            <!-- ONE CTA, TWO JOBS (user request 2026-11-19): while the chain can
-                 be calculated it reads "Calculate directions"; once the route IS
-                 the computed one the same control reads "View steps" and opens
-                 the step-by-step sheet, instead of the action vanishing and
-                 leaving no way to reach the steps. tdRefreshRouteActions owns the
-                 mode. It lives HERE, on the action row, so every route action
-                 shares one height. -->
-            <div class="td-route-actions" id="td-route-actions" hidden>
-              <button type="button" class="td-route-action td-route-action--calc" id="td-route-calc" data-mode="calc" hidden>
-                <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCompass || ''}</span> <span id="td-route-calc-label" data-i18n="designer.where.calculateDirections">Calculate directions</span>
-              </button>
-            </div>
           </div>
           <!-- A small map + the elevation profile (user request 2026-11-19: "we
                are missing a small map or something of the route … we are

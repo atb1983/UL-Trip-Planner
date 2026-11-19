@@ -269,7 +269,7 @@ globalThis.tdBuildRouteRow = function tdBuildRouteRow(route) {
         // the two surfaces answer one question about the route's data, so the
         // inline checkmark SVG (which read as "done") is retired here too. The
         // 💾 offline badge that follows it is the other half of that pair.
-        (hasCalc ? '<span class="td-route-status-item is-calc" title="' + tdEscapeHtml(tdResolveBadgeText('designer.route.calcTitle', 'Step-by-step directions')) + '"><span aria-hidden="true">' + ((typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS.svgCopy) || '\uD83D\uDCCB') + '</span> <span class="td-route-status-label" data-i18n="designer.route.calcLabel">' + tdEscapeHtml(tdResolveBadgeText('designer.route.calcLabel', 'Directions')) + '</span></span>' : '') +
+        (hasCalc ? '<span class="td-route-status-item is-calc" title="' + tdEscapeHtml(tdResolveBadgeText('designer.route.calcTitle', 'Step-by-step directions')) + '"><span aria-hidden="true">' + ((typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS.svgCopy) || '\uD83D\uDCCB') + '</span> <span class="td-route-status-label" data-i18n="designer.route.calcBadge">' + tdEscapeHtml(tdResolveBadgeText('designer.route.calcBadge', 'Steps ready')) + '</span></span>' : '') +
         '<span class="td-route-status-item is-cache" title="' + tdEscapeHtml(tdResolveBadgeText('designer.route.cachedTitle', 'Cached offline')) + '" data-i18n-title="designer.route.cachedTitle" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="td-route-status-label" data-i18n="designer.route.cached">' + tdEscapeHtml(tdResolveBadgeText('designer.route.cached', 'Cached')) + '</span></span>' +
         '<span class="td-route-status-item is-partial" title="' + tdEscapeHtml(tdResolveBadgeText('designer.route.partialTitle', 'Partial offline coverage')) + '" data-i18n-title="designer.route.partialTitle" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="td-route-status-label" data-i18n="designer.route.partial">' + tdEscapeHtml(tdResolveBadgeText('designer.route.partial', 'Partial')) + '</span></span>' +
       '</span>' +
@@ -2171,6 +2171,10 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
   var appliedCard = canvasEl.querySelector('#td-route-applied');
   if (appliedCard && !appliedCard._tdSwapWired) {
     appliedCard._tdSwapWired = true;
+    // The card body stays a large pointer target, but the AFFORDANCE is the
+    // visible Change button (user request 2026-11-19): the card no longer takes
+    // a tab stop or a keydown of its own, because a focusable non-interactive
+    // container is a hidden control. Controls inside guard the pointer click.
     appliedCard.addEventListener('click', function (e) {
       var node = e && e.target;
       var control = (node && typeof node.closest === 'function')
@@ -2179,13 +2183,12 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
       if (control) return;
       tdOpenRoutePicker(canvasEl);
     });
-    // Keyboard half of the same affordance: the card carries tabindex 0 and a
-    // role of group, and Enter/Space open the picker. Events that started on a
-    // child control are ignored, so activating Save never also swaps routes.
-    appliedCard.addEventListener('keydown', function (e) {
-      if (!e || e.target !== appliedCard) return;
-      if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
-      if (typeof e.preventDefault === 'function') e.preventDefault();
+  }
+  var swapBtn = appliedCard ? appliedCard.querySelector('#td-route-swap') : null;
+  if (swapBtn && !swapBtn._tdWired) {
+    swapBtn._tdWired = true;
+    swapBtn.addEventListener('click', function (e) {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
       tdOpenRoutePicker(canvasEl);
     });
   }

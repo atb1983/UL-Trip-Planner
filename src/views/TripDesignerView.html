@@ -5121,7 +5121,13 @@
     background: color-mix(in srgb, #6ee7b7 12%, transparent);
     border-color: color-mix(in srgb, #6ee7b7 34%, transparent);
     color: #a7f3d0;
+    /* The Fix belongs to the badge it repairs (user request 2026-11-19): the
+       shared badge rule carries margin-right:auto, which parked the button at
+       the far end of the header instead of beside the problem it fixes. The
+       chevron takes the free space instead. */
+    margin-right: 0;
   }
+  #td-sec-when .sec-h .td-sec-chevron { margin-left: auto; }
   #td-sec-details .sec-h .badge {
     background: color-mix(in srgb, #065f46 12%, transparent);
     border-color: color-mix(in srgb, #065f46 34%, transparent);
@@ -9796,15 +9802,35 @@
   .td-route-dist-total {
     white-space: nowrap;
   }
+  /* The caption is a QUALIFIER of the number, not a second number (user
+     request 2026-11-19): at 9px it competed with the total it describes, so it
+     is now screen-reader only and the visible line stays "≈ 160 km · 37 h 41 m".
+     The same words still reach the pointer through the strip's title. */
   .td-route-dist-est {
-    flex-basis: 100%;
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 0.01em;
-    color: var(--td-text-tertiary, #94a3b8);
-    line-height: 1.2;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
   .td-route-dist-est[hidden] { display: none; }
+  /* The estimated time of the total, beside it: one fact, two figures. */
+  .td-route-time {
+    flex-basis: auto;
+    padding-left: 8px;
+    border-left: 1px solid rgba(255, 255, 255, 0.10);
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    color: var(--td-text-secondary, #cbd5e1);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .td-route-time[hidden] { display: none; }
 
   /* WAYPOINT #N kicker inside each extra-stop pill (user request): a
      compact uppercase index chip at the LEFT of the pill, before the
@@ -10103,6 +10129,9 @@
   .td-route-shapebar {
     display: flex;
     align-items: center;
+    /* Wrap INSIDE the capsule (user request 2026-11-19): content-sized now, so
+       on a 320px rail its segments must fold instead of overflowing. */
+    flex-wrap: wrap;
     gap: 6px;
     /* Sized by its content, not the row (user request 2026-11-19: "drop the
        capsule to width: auto"): inside the bar it must be able to sit BESIDE
@@ -10809,6 +10838,9 @@
   @media (prefers-reduced-motion: reduce) { .td-route-action { transition: none; } }
   @media (max-width: 720px), (pointer: coarse) {
     .td-route-bar { --td-route-row-h: 44px; }
+    /* The one DESTRUCTIVE control in the row is also a full touch target
+       (user request 2026-11-19): 26px was a mouse-only size. */
+    .td-route-clear { width: 44px; height: 44px; }
     .td-route-action { padding: 0 14px; font-size: 11px; }
   }
 
@@ -10922,6 +10954,11 @@
      has its own badges below, so the header says "Change" and the accessory
      chevron marks it as a control rather than a fact. */
   .td-route-check {
+    /* A real BUTTON now (user request 2026-11-19): the chip that already said
+       what pressing it does is the swap control, so the card needs no tab stop
+       of its own. */
+    cursor: pointer;
+    font-family: inherit;
     /* Sits WITH the duration it follows ("45m  CHANGE ›"), not pinned to the
        far end of a half-empty line (user report 2026-11-19). */
     margin-left: 2px;
