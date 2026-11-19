@@ -8549,9 +8549,19 @@
     flex-direction: column;
     gap: 12px;
     min-width: 0;
-    position: sticky;
-    top: 14px;
+    /* ONE scroll surface (user request 2026-11): the canvas scrolls as a
+       single column. The side used to be a sticky column with its own
+       overflow, so the wheel over the briefing moved the cards while the
+       main column stood still — two scrollbars for one page. It is now a
+       plain grid child: it grows with the canvas, and the canvas scrolls
+       with the page. The margin keeps its top aligned with the main
+       column's first card. */
+    position: static;
+    top: auto;
     margin-top: 46px;
+    max-height: none;
+    overflow: visible;
+    overflow-y: visible;
     transition: margin-right 0.3s ease;
   }
   /* ── Sidebar collapse toggle ─────────────────────────────── */
