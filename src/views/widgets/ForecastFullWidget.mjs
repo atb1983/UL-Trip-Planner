@@ -1903,12 +1903,11 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
             // installed (`_render` replaced the busy one). Cleared by its own
             // timer, and dropped with the slot on unmount.
             if (props.forceRefresh) _fcfFlashRefreshed(slotEl);
-            // A cache HIT is painted without a request, so a stale payload
-            // must ask for its own replacement (the header now states the
-            // payload's age, see _fcfDataStamp).
-            if (!props.forceRefresh && _fcfStaleFetchNeeded(slotEl, data)) {
-              mountForecastFull(slotEl, { forceRefresh: true });
-            }
+            // A stale payload is NOT replaced automatically (user request
+            // 2026-11-19: "the only time we refresh is if the user actually
+            // uses the refresh button"). The header states the payload's age
+            // (see _fcfDataStamp) and the ⟳ control is the one way to force a
+            // new request; a mount or location swap only reads the cache.
           } else {
             // A key is present here (the demo pre-check returned early
             // otherwise), so a failed/empty/silently-mock live fetch shows

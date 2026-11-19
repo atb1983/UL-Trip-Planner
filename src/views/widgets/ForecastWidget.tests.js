@@ -1901,11 +1901,12 @@ async function runTests() {
       'a fresh payload stamps its own time');
   });
 
-  await tester.group('full widget: a stale cached payload asks for one fresh fetch, then stops', (t) => {
+  await tester.group('full widget: a stale cached payload is painted as-is and waits for Refresh', (t) => {
     // cachedRpc serves getWeatherForecast for up to six hours without telling
-    // the caller the entry's age. The panel therefore asks once for a fresh
-    // copy when the payload's own observation is over an hour old — and must
-    // not loop if the provider repeats the same observation.
+    // the caller the entry's age. The panel paints that cached payload and
+    // STATES its age — it never asks for a replacement on its own (user
+    // request 2026-11-19: "the only time we refresh is if the user actually
+    // uses the refresh button").
     const now = Date.now();
     const calls = [];
     const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
@@ -1927,11 +1928,12 @@ async function runTests() {
     const slot = buildMockSlot();
     context.sandbox.window.mountForecastFull(slot);
     return Promise.resolve().then(() => Promise.resolve()).then(() => Promise.resolve()).then(() => {
-      t.assert(calls.length === 2, 'stale payload triggers exactly one automatic refresh (got ' + calls.length + ')');
-      t.assert(calls[0] && calls[0].forceRefresh === false && calls[1] && calls[1].forceRefresh === true,
-        'the automatic retry is a forceRefresh (server cache bypassed too)');
+      t.assert(calls.length === 1,
+        'a stale cached payload triggers NO automatic refresh (got ' + calls.length + ' calls)');
+      t.assert(calls[0] && calls[0].forceRefresh === false,
+        'the one read is the cache-first call, not a forced refresh');
       t.assert(calls.every((call) => call.method === 'getWeatherForecast'),
-      'both the cached paint and the retry use the forecast RPC');
+        'the cached paint uses the forecast RPC');
     });
   });
 
