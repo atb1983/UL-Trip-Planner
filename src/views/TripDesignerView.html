@@ -10671,13 +10671,17 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
-    gap: 6px;
-    margin-bottom: 6px;
+    /* Tighter vertical rhythm (user request 2026-11-19: "reduce some extra
+       height gaps"): the capsule row and the applied row are one component,
+       so the bar's gap plus the card's own top padding were stacking into a
+       ~14px dead band between two lines that belong together. */
+    gap: 3px;
+    margin-bottom: 2px;
     /* ONE component (user request 2026-11-19): the bar is the card that holds
        row 1 (shape, distance, time, climb) and row 2 (the CTAs). The two halves
        used to be separate bordered surfaces floating on the panel; the chrome
        lives here now and the applied card inside it is flat. */
-    padding: 8px;
+    padding: 6px;
     border: 0;
     border-radius: 12px;
     background: rgba(255, 255, 255, 0.015);
@@ -10975,8 +10979,10 @@
     min-width: 0;
     /* FLAT inside the bar's card (user request 2026-11-19: one component). It
        supplies the second row; the border, radius and background belong to
-       .td-route-bar now, so there is no nested card chrome. */
-    padding: 8px 2px 0;
+       .td-route-bar now, so there is no nested card chrome. No top padding:
+       the bar's gap already separates the two rows (user request: reduce the
+       extra height gaps). */
+    padding: 2px 2px 0;
     background: none;
     border: 0;
     border-radius: 0;
@@ -11027,7 +11033,10 @@
     align-items: center;
     align-self: center;
     gap: 6px;
-    min-height: 44px;
+    /* Match the row's control height instead of standing 8px taller than the
+       buttons beside it (user request: reduce the extra height gaps); coarse
+       pointers still get the 44px target through the bar's token. */
+    min-height: var(--td-route-row-h, 36px);
     padding: 0 12px;
     border-radius: 10px;
     border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 32%, transparent);
