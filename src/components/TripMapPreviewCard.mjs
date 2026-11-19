@@ -601,6 +601,9 @@
     // start/end markers via initRouteMap); the SVG layer below is only the
     // no-tiles / no-coords fallback. Teardown for the no-route case happens
     // inside the same helper (route null → host hidden, map removed).
+    // What the map should be drawing, kept for the expand handler: a collapsed
+    // card draws nothing (see initRouteMap) and is built when it opens.
+    mapCard._tdLastRoute = chainRoute || null;
     var liveMap = initRouteMap(rootEl, chainRoute);
     var originMap = false;
     if (!liveMap && routePts.length < 2) {
@@ -1003,6 +1006,8 @@
       toggle.addEventListener('click', function () {
         var collapsed = mapCard.classList.toggle('collapsed');
         toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        // Opening is the moment the preview gets a real viewport.
+        if (!collapsed) _reviveMiniMap(rootEl, mapCard);
       });
       toggle.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -1137,11 +1142,47 @@
     }
   }
 
+  /**
+   * Draw the preview map for a card that was measurably HIDDEN when the route was
+   * set (user report 2026-11-19: "map shows blank"). initRouteMap refuses to
+   * build inside a collapsed card — Leaflet would fit the view to a 0×0
+   * container and never recover — so expanding is where the real draw happens,
+   * from the route refresh kept on the card. A map that is already live was
+   * measured at a real size and is left alone.
+   */
+  function _reviveMiniMap(rootEl, mapCard) {
+    if (!rootEl || !mapCard) return;
+    var host = rootEl.querySelector('#td-canvas-leaflet-host');
+    if (host && host._tdLeafletMap) return;
+    var route = mapCard._tdLastRoute || null;
+    if (!route) return;
+    var drew = false;
+    try { drew = initRouteMap(rootEl, route); } catch (_) { drew = false; }
+    if (!drew) return;
+    // The tile map carries its own 📍/🏁 markers, so the SVG fallback layer and
+    // the decorative pin stand down exactly as they do in a normal refresh.
+    var svg = rootEl.querySelector('#td-canvas-map-route');
+    if (svg) svg.hidden = true;
+    var pin = rootEl.querySelector('[data-bind="canvas-map-pin"]');
+    if (pin) pin.style.display = 'none';
+  }
+
   /** Best-effort Leaflet host init/teardown for the loaded-route polyline. */
   function initRouteMap(rootEl, route) {
     if (!rootEl || typeof window === 'undefined') return false;
     var cont = rootEl.querySelector('#td-canvas-map-card .td-insp-map');
     if (!cont) return false;
+    // A COLLAPSED card measures 0×0 (user report 2026-11-19: "map shows
+    // blank"). Leaflet fits its view to the container it is CREATED in, so a
+    // preview built while the body is hidden ends up with a zero-size map: one
+    // tile kilometres off-screen and an overlay pane of 0×0 — a blank panel even
+    // after the card is opened. Nothing is built here while collapsed; the
+    // expand handler draws it again at the real size from the route the card
+    // kept, so the two states can never disagree about the viewport.
+    var _cardNode = rootEl.querySelector('#td-canvas-map-card');
+    if (_cardNode && _cardNode.classList && _cardNode.classList.contains('collapsed')) {
+      return false;
+    }
     // Teardown — nothing to preview (no route, <2 coordinate waypoints).
     // A container-level origin/destination map created by a host (e.g. the
     // designer's tdTryInitLeafletMap on a coord origin) must SURVIVE here:
