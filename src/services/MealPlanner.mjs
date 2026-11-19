@@ -150,6 +150,23 @@ function _mobilityStyle(activity) {
   return 'default';
 }
 
+/**
+ * The ACTIVITY tags a trip's label asks the shelf to carry.
+ *
+ * Separate from `_mobilityStyle` on purpose: the style is a coarse penalty
+ * (mobile vs hike), while a tag is a positive match — a run and a ride both
+ * want "nothing heavy", and the trail mix that suits both is still a different
+ * answer from the couscous cup only a rider stops for.
+ */
+function _activityTags(activity) {
+  const a = String(activity == null ? '' : activity).toLowerCase();
+  const out = [];
+  if (!a) return out;
+  if (/(run|trail\s*run|jog)/.test(a)) out.push('run');
+  if (/(cycl|bike|bik|mtb|gravel)/.test(a)) out.push('bike');
+  return out;
+}
+
 function _isQuickTrip(opts) {
   const days = Math.round(Number(opts && opts.tripDays) || 1);
   const hours = Number(opts && opts.durationHours);
@@ -167,6 +184,14 @@ function _activityRankPenalty(meal, slotKey, opts) {
   const kind = meal && meal.kind;
   const grams = _gramsOf(meal);
   let penalty = 0;
+
+  // A meal TAGGED for this activity leads its fit band. The bonus is the one
+  // positive signal here; the rest are penalties that only ever reorder, and a
+  // tagged meal is still ranked rather than forced (see the note above).
+  const wanted = _activityTags(opts && opts.activity);
+  for (let wi = 0; wi < wanted.length; wi++) {
+    if (tags.indexOf(wanted[wi]) !== -1) { penalty -= 3; break; }
+  }
 
   if (style === 'mobile' || quick) {
     // Prefer no-cook / easy-to-eat / quick-energy / one-hand / compact items.

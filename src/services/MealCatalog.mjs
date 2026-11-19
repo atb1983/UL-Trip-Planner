@@ -40,7 +40,10 @@
  *             (grams) and `no-cook` (kind === 'cold') are fields, not tags — a
  *             tag that duplicates a field goes stale the moment the field
  *             changes. Allowed: cold-soak, one-pot, high-carb, quick-energy,
- *             one-hand, freeze-dried.
+ *             one-hand, freeze-dried, run, bike. The last two are ACTIVITY
+ *             facts (a run and a ride do not want the same food), which no
+ *             other field can express; `MealPlanner` reads them to rank the
+ *             shelf for the trip's activity.
  *   temps     the weather bands it actually suits (GearKit temp keys), so a
  *             freezing morning does not get a cold-soak breakfast suggested for
  *             it. Empty = any.
@@ -194,7 +197,7 @@ export const BUNDLED_MEALS = Object.freeze([
     portions: 4,
     temps: [],
     icon: '🍪',
-    tags: ['quick-energy'],
+    tags: ['quick-energy', 'run', 'bike'],
     en: {
       name: 'Date & nut energy bites',
       desc: 'The trail snack that is also a meal. Roll them the night before.',
@@ -218,7 +221,7 @@ export const BUNDLED_MEALS = Object.freeze([
     portions: 2,
     temps: [],
     icon: '🌯',
-    tags: ['one-hand'],
+    tags: ['one-hand', 'bike'],
     en: {
       name: 'Tortilla wrap, nut butter & honey',
       desc: 'One hand, no utensils, and it survives being squashed in a pack.',
@@ -240,7 +243,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 45,
     temps: [],
     icon: '🍘',
-    tags: [],
+    tags: ['quick-energy', 'run'],
     en: {
       name: 'Rice cakes & honey',
       desc: 'The 45 g option when the weight budget is the constraint, not appetite.',
@@ -264,7 +267,7 @@ export const BUNDLED_MEALS = Object.freeze([
     portions: 2,
     temps: [],
     icon: '🥜',
-    tags: ['quick-energy'],
+    tags: ['quick-energy', 'run', 'bike'],
     en: {
       name: 'Trail mix & jerky',
       desc: 'Not glamorous and reliably eaten when nothing else is.',
@@ -450,7 +453,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 140,
     temps: [],
     icon: '🥜',
-    tags: ['quick-energy', 'one-hand'],
+    tags: ['quick-energy', 'one-hand', 'run', 'bike'],
     en: {
       name: 'Trail mix & jerky',
       desc: 'The one that needs nothing at all: no stove, no soak, no water — open the bag and walk.',
@@ -465,6 +468,94 @@ export const BUNDLED_MEALS = Object.freeze([
     },
   },
   {
+    id: 'b_bar_nocook',
+    slot: 'breakfast',
+    kind: 'nocook',
+    kcal: 420,
+    grams: 95,
+    temps: [],
+    icon: '🍫',
+    tags: ['quick-energy', 'run', 'bike'],
+    en: {
+      name: 'Granola bar & dried fruit',
+      desc: 'The run-morning breakfast: nothing to cook, nothing to soak, and it goes down while you lace up.',
+      ingredients: ['70 g oat granola bar', '25 g dried fruit', 'Pinch of salt'],
+      steps: ['Pick bars with oats first on the label.', 'Eat it with a mouthful of water so it is not dry.', 'Keep one spare for the way back.'],
+    },
+    es: {
+      name: 'Barrita de avena y fruta seca',
+      desc: 'El desayuno de día de carrera: nada que cocer, nada que remojar, y se come mientras te atas las zapatillas.',
+      ingredients: ['70 g de barrita de avena', '25 g de fruta seca', 'Pizca de sal'],
+      steps: ['Elige barritas con avena como primer ingrediente.', 'Cómela con un trago de agua para que no reseque.', 'Guarda una de repuesto para la vuelta.'],
+    },
+  },
+  {
+    id: 't_chews_nocook',
+    slot: 'trail',
+    kind: 'nocook',
+    kcal: 220,
+    grams: 60,
+    temps: [],
+    icon: '🍬',
+    tags: ['quick-energy', 'one-hand', 'run', 'bike'],
+    en: {
+      name: 'Energy chews',
+      desc: 'The running snack: 60 g, one hand, eaten in a minute without breaking stride.',
+      ingredients: ['55 g energy chews', '5 g salt sachet'],
+      steps: ['Open the bag before you start moving.', 'Take a few at each climb rather than all at once.', 'Drink with them; they are sticky without water.'],
+    },
+    es: {
+      name: 'Gominolas energéticas',
+      desc: 'La tentación de carrera: 60 g, con una mano y se come en un minuto sin parar el paso.',
+      ingredients: ['55 g de gominolas energéticas', '5 g de sobre de sal'],
+      steps: ['Abre la bolsa antes de empezar a moverte.', 'Toma unas pocas en cada subida, no todas de golpe.', 'Bebe con ellas: sin agua se pegan.'],
+    },
+  },
+  {
+    id: 't_dried_fruit',
+    slot: 'trail',
+    kind: 'nocook',
+    kcal: 260,
+    grams: 75,
+    temps: [],
+    icon: '🍑',
+    tags: ['quick-energy', 'one-hand', 'run', 'bike'],
+    en: {
+      name: 'Dried fruit & salted nuts',
+      desc: 'Sugar and salt in one bag, and the salt is the part that keeps a long run honest.',
+      ingredients: ['50 g dried apricots', '25 g salted nuts'],
+      steps: ['Mix them in one bag so a handful is a balanced mouthful.', 'Eat the salty half as you sweat, not after.', 'Keep it in a pocket you can reach without stopping.'],
+    },
+    es: {
+      name: 'Fruta seca y frutos secos salados',
+      desc: 'Azúcar y sal en una bolsa, y la sal es lo que mantiene honesta una carrera larga.',
+      ingredients: ['50 g de orejones', '25 g de frutos secos salados'],
+      steps: ['Mézclalos en una bolsa para que el puñado sea equilibrado.', 'Come la parte salada mientras sudas, no después.', 'Llévalo en un bolsillo al que llegues sin parar.'],
+    },
+  },
+  {
+    id: 'd_couscous_cup_hot',
+    slot: 'dinner',
+    kind: 'hot',
+    kcal: 520,
+    grams: 105,
+    temps: [],
+    icon: '🥣',
+    tags: ['one-pot', 'high-carb', 'bike'],
+    en: {
+      name: 'Couscous cup, instant',
+      desc: 'The one big stop of a riding day: boiling water in a mug, five minutes, no pot to clean.',
+      ingredients: ['70 g couscous', '20 g milk powder', '15 g olive oil', '1 bouillon cube', '250 ml water'],
+      steps: ['Boil the water and dissolve the cube.', 'Pour over the couscous, cover, rest five minutes.', 'Stir the milk powder and oil through and eat it hot.'],
+    },
+    es: {
+      name: 'Vaso de cuscús instantáneo',
+      desc: 'La gran parada de un día de bici: agua hirviendo en un vaso, cinco minutos y ninguna olla que fregar.',
+      ingredients: ['70 g de cuscús', '20 g de leche en polvo', '15 g de aceite de oliva', '1 pastilla de caldo', '250 ml de agua'],
+      steps: ['Hierve el agua y disuelve la pastilla.', 'Vierte sobre el cuscús, tapa y reposa cinco minutos.', 'Mezcla la leche en polvo y el aceite y cómelo caliente.'],
+    },
+  },
+  {
     id: 't_cheese_crackers',
     slot: 'trail',
     kind: 'nocook',
@@ -472,7 +563,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 150,
     temps: ['lt0', 'range0_2', 'range2_5'],
     icon: '🧀',
-    tags: ['one-hand'],
+    tags: ['one-hand', 'bike'],
     en: {
       name: 'Cheese, crackers & olives',
       desc: 'A cold plate that keeps in a pack: hard cheese, oat crackers and a small tin of olives.',
