@@ -1684,7 +1684,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
                 && typeof window.ForecastPlace.readCached === 'function') {
               var draftNow = _fcfReadDraft();
               placeNow = _fcfPlaceFromId(id, homeLocation, draftNow);
-              if (placeNow && typeof placeNow.lat === 'number' && typeof placeNow.lon === 'number') {
+              // A coordinate-less stop (a typed "Summit" with no pin) cannot
+              // be matched to a cached cell — NaN must not reach the reader.
+              if (placeNow && isFinite(placeNow.lat) && isFinite(placeNow.lon)) {
                 cachedWx = window.ForecastPlace.readCached(placeNow, _fcfPlaces(homeLocation, draftNow));
               }
             }

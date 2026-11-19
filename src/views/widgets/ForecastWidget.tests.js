@@ -898,6 +898,86 @@ async function runTests() {
     slot.dispatchClick(refreshBtn);
   });
 
+  await tester.group('a waypoint pill paints ITS cached forecast, read through ForecastPlace (cache only)', (t) => {
+    // User report 2026-11-19: every waypoint pill said "No forecast for this
+    // location" even when the designer had cached that place's forecast. The
+    // pill now resolves its place and reads the device copy through the ONE
+    // shared place model — never a provider call on a switch.
+    const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
+    const calls = [];
+    const context = buildSandbox({
+      keyAvailable: true,
+      calls,
+      storage: {
+        user_location_coords: JSON.stringify({ lat: 40.4, lon: -3.7 }),
+        user_location_name: 'Sierra',
+        td_shell_designer_draft: JSON.stringify({
+          destinations: [{ name: 'Pass', lat: 40.6, lon: -3.5 }, { name: 'Summit' }],
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(source), context.sandbox);
+    vm.runInContext(stripEsm(fullSrc), context.sandbox);
+    const reads = [];
+    const waypointWx = {
+      lastUpdatedRaw: Date.now() - 5 * 60000,
+      current: { temp: 9, condition: 'Clouds' },
+      days: [{ actualHigh: 12, actualLow: 4, weekday: 'Wed', start: { condition: 'Clouds' }, hourly: [] }],
+    };
+    context.sandbox.window.ForecastPlace = {
+      readCached(place, places) {
+        reads.push({ place, places });
+        return place && place.key === 'wp_0' ? waypointWx : null;
+      },
+    };
+    context.sandbox.window.cachedRpc = function () {
+      calls.push({ type: 'rpc' });
+      return Promise.resolve({});
+    };
+    const slot = buildMockSlot();
+    const baseWx = {
+      lastUpdatedRaw: Date.now() - 20 * 60000,
+      current: { temp: 15, condition: 'Clear' },
+      days: [{ actualHigh: 20, actualLow: 10, weekday: 'Thu', start: { condition: 'Clear' }, hourly: [] }],
+    };
+    context.sandbox.window.mountForecastFull(slot, {
+      weather: baseWx,
+      homeLocation: { lat: 40.4, lon: -3.7, name: 'Sierra' },
+      surface: 'active',
+    });
+    const pills = slot.querySelectorAll('.fcf-loc-pill');
+    t.assert(pills.length === 3, 'base + two waypoint pills (got ' + pills.length + ')');
+    pills[1].click();
+    t.assert(reads.length === 1, 'selecting a waypoint reads the cache exactly once (got ' + reads.length + ')');
+    t.assert(reads[0] && reads[0].place && reads[0].place.key === 'wp_0',
+      'the read names the waypoint pill\'s own place');
+    t.assert(reads[0] && reads[0].place.lat === 40.6 && reads[0].place.lon === -3.5,
+      '...with that waypoint\'s coordinates');
+    t.assert(reads[0] && Array.isArray(reads[0].places) && reads[0].places.length >= 2
+      && reads[0].places[0].key === 'base',
+      'the place pool starts at the base place (the 50 km reuse pool)');
+    t.assert(!calls.some((call) => call.type === 'rpc'), 'a location switch never calls the provider');
+    t.assert(slot.__fcfLocHasData === true, 'the slot records that this place has a forecast');
+    t.assert(slot.__fcfSelectedLoc === 'wp_0', 'the waypoint pill stays selected through the re-render');
+    t.assert(slot._innerHTML.indexOf('No forecast for this location') === -1,
+      '...so the no-forecast note is gone');
+    // A coordinate-less stop cannot match a cache entry: honest note, no read,
+    // no request.
+    const after = slot.querySelectorAll('.fcf-loc-pill');
+    const readsBefore = reads.length;
+    after[2].click();
+    t.assert(reads.length === readsBefore, 'a waypoint without coordinates reads nothing');
+    // The note is built with createElement + appendChild (never innerHTML of
+    // the slot), so read it off the stack's own child.
+    const stack = slot.querySelector('.fcf-stack');
+    const note = stack && (stack._children || [])[0];
+    const noteHtml = (note && note.innerHTML) || '';
+    t.assert(/No forecast for this location/.test(noteHtml), 'and keeps the no-forecast note');
+    t.assert(/Open this trip in the Designer once/.test(noteHtml),
+      'the note explains how the copy gets cached');
+    t.assert(!calls.some((call) => call.type === 'rpc'), 'still no provider call');
+  });
+
   await tester.group('the ⟳ refresh button STATES the click (busy, then done)', async (t) => {
     // User report: "I don't see a refreshing indicator nor the Updated 22:47
     // seems updated". A forced refresh keeps the current forecast on screen on
