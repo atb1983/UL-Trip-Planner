@@ -118,6 +118,13 @@
     + '.trf-step-num{flex:0 0 auto;width:16px;font-family:Sora,sans-serif;font-size:9px;font-weight:850;color:var(--accent,#06b6d4);font-variant-numeric:tabular-nums}'
     + '.trf-step-instr{flex:1;min-width:0}'
     + '.trf-step-dist{flex:0 0 auto;font-size:9.5px;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums}'
+    // Leg headers + 10 km dividers (user request 2026-11-19): the shared step
+    // renderer groups a long route, so this card draws the same boundaries the
+    // Saved Routes modal and the designer sheet draw.
+    + '.trf-step-leg{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 8px;margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.10);font-size:10px;font-weight:800;letter-spacing:0.03em;text-transform:uppercase;color:var(--accent,#06b6d4)}'
+    + '.trf-step-leg:first-child{margin-top:0;padding-top:0;border-top:0}'
+    + '.trf-step-leg-meta{font-size:9px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--text-secondary,#94a3b8)}'
+    + '.trf-step-mark{align-self:flex-start;margin:4px 0 0;padding:2px 8px;border-radius:999px;border:1px dashed rgba(255,255,255,0.14);background:rgba(255,255,255,0.04);font-size:9px;font-weight:800;letter-spacing:0.03em;color:var(--text-secondary,#94a3b8)}'
     + '@media (prefers-reduced-motion:reduce){.trf-details-chevron{transition:none}}'
     + '.trf-empty{display:none;text-align:center;padding:22px 10px}'
     + '.trf-empty-ico{font-size:30px;margin-bottom:8px}'
