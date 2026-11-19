@@ -10895,6 +10895,18 @@
     flex-wrap: wrap;
     gap: 6px;
     margin: 0;
+    justify-content: flex-start;
+  }
+  /* The ascent fact justifies LEFT (user request 2026-11-19). The id beats the
+     generic `.td-route-fact` rule wherever that lands in this cascade, so the
+     chip's own content starts at its left edge and the group starts at the
+     row's left edge — no centring, no inherited auto margin. */
+  #td-route-fact-ascent,
+  #td-route-fact-pois {
+    justify-content: flex-start;
+    text-align: left;
+    margin-left: 0;
+    margin-right: 0;
   }
   /* SEGMENTS, not pills inside a pill (user request 2026-11-19): the capsule is
      the ONLY frame. Each option loses its own border and fill, and the chosen
