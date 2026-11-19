@@ -1592,7 +1592,9 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
     // own — `RouteUiHelpers.projectRouteSvg` for the bounds maths and
     // `tdBuildRouteSparkline` (ELEVATION sampling) for the bars — so the
     // designer cannot grow a second projection or a second sampling.
-    var preview = chip.querySelector('#td-route-preview');
+    // The preview is now the View-on-map BUTTON (user request 2026-11-19), so it
+    // is addressed by that id: one element to fill, show and make tappable.
+    var preview = chip.querySelector('#td-route-view-map');
     if (preview) {
       var shapePts = [];
       try {
