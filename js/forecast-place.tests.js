@@ -105,5 +105,46 @@ check('refresh is the only verb that forces a request', () => {
   assert.strictEqual(JSON.stringify(sb.__calls[0].args), JSON.stringify({ lat: 40, lon: -3, name: 'Home' }));
 });
 
+check('the modern forecast payload ({current, days}) is a cache hit', () => {
+  // The reader only accepted the legacy {temp} reading, so every real
+  // getWeatherForecast entry counted as a MISS and a place the device had data
+  // for read as "no forecast" (user report 2026-11-19: switching to the
+  // destination emptied the conditions card).
+  const home = { lat: 40.4, lon: -3.7, label: 'Home', key: 'origin' };
+  const args = { lat: 40.4, lon: -3.7, name: 'Home' };
+  const sb = makeSb({
+    ['getWeatherForecast|' + JSON.stringify(args)]: {
+      current: { temp: 17 }, days: [{ weekday: 'Thu' }],
+    },
+  });
+  const got = sb.ForecastPlace.readCached(home, [home]);
+  assert(got && Array.isArray(got.days) && got.days.length === 1, 'the days payload is returned');
+  assert.strictEqual(got._locKey, '40.4,-3.7', 'stamped for the asked place');
+});
+
+check('a name-only place reads its own name-keyed entry', () => {
+  // A typed destination has no pin yet, so its forecast is cached under its
+  // NAME. The read used to coerce null to (0,0) and return null instead.
+  const sb = makeSb({
+    ['getCurrentWeather|' + JSON.stringify('Poblete')]: { temp: 12, location: 'Poblete' },
+  });
+  const got = sb.ForecastPlace.readCached({ label: 'Poblete', lat: null, lon: null, key: 'dest' }, []);
+  assert(got && got.temp === 12, 'the name-keyed entry is returned');
+  assert.strictEqual(got._locKey, 'poblete');
+});
+
+check('a missing coordinate is missing, not (0,0)', () => {
+  // resolvePlaces used to give a string stop lat/lon 0, which looked like a
+  // real pin on the equator and hid the name-keyed path.
+  const sb = makeSb();
+  const places = sb.ForecastPlace.resolvePlaces({ origin: 'Home', destinations: ['Summit'], destination: 'Finish' });
+  const summit = places.filter((p) => p.label === 'Summit')[0];
+  assert(summit, 'the string stop is still a place');
+  assert.strictEqual(summit.lat, null, 'no invented latitude');
+  assert.strictEqual(summit.lon, null, 'no invented longitude');
+  const got = sb.ForecastPlace.readCached({ label: 'Summit', lat: null, lon: null }, []);
+  assert.strictEqual(got, null, 'and it matches no coordinate entry');
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
