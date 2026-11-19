@@ -10083,7 +10083,11 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 8px 10px;
-    margin: 6px 0 2px;
+    /* No margins of its own any more: it is the BAR's first child (user request
+       2026-11-19), so the bar's gap and grid tracks place it. */
+    margin: 0;
+    flex: 0 1 auto;
+    min-width: 0;
   }
   /* An EMPTY foot disappears (user request 2026-11-19: "hide this if empty"):
      with neither the shape control nor a distance to state, the capsule would
@@ -10100,7 +10104,11 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    width: 100%;
+    /* Sized by its content, not the row (user request 2026-11-19: "drop the
+       capsule to width: auto"): inside the bar it must be able to sit BESIDE
+       the card, and a 100% capsule could never do that. */
+    width: auto;
+    max-width: 100%;
     padding: 3px 4px;
     border: 1px solid rgba(255, 255, 255, 0.10);
     border-radius: 999px;
@@ -10587,10 +10595,15 @@
     border-radius: 6px;
   }
   .td-route-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
+    /* GRID, so the capsule and the applied card can share the identity line
+       while the card's action row stays underneath (user request 2026-11-19).
+       auto-fit + minmax is the whole responsive story: two tracks where there is
+       room, one track (the capsule above the card) when there is not — no media
+       query, no state of its own. */
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(236px, 100%), 1fr));
+    align-items: start;
+    gap: 6px 8px;
     margin-bottom: 6px;
     --td-route-row-h: 36px;
   }
@@ -10812,14 +10825,18 @@
        rail is too narrow for the line it SCROLLS instead of folding back into
        the column the user rejected. */
     flex-direction: row;
-    flex-wrap: nowrap;
+    /* TWO ROWS (user request 2026-11-19: "place the CTAs and map view in a
+       second row"): the identity + facts line takes the full width and the
+       action line flows under it. The old nowrap + horizontal scroll is gone —
+       it is what forced every control onto a single line at the cost of hiding
+       actions off the right edge. */
+    flex-wrap: wrap;
     align-items: center;
-    overflow-x: auto;
-    scrollbar-width: none;
-    gap: 8px;
-    /* Shares the bar row with the lifecycle actions; min-width:0 lets the long
-       detail line ellipsize instead of pushing the buttons out of the bar. */
-    flex: 1 1 260px;
+    gap: 6px 8px;
+    /* A grid ITEM now (the bar places the capsule beside it where there is
+       room); min-width:0 lets the detail line ellipsize instead of pushing the
+       controls out of their row. */
+    width: 100%;
     min-width: 0;
     padding: 6px 10px;
     background: linear-gradient(135deg, color-mix(in srgb, var(--td-success, #10b981) 9%, transparent), color-mix(in srgb, var(--td-success, #10b981) 3%, transparent));
@@ -10841,8 +10858,19 @@
        correction 2026-11-19). Nothing here asks for its own row any more, so
        the row must not wrap either — wrapping is what turned the card back into
        a column. */
-    flex: 1 1 auto;
+    flex: 1 1 100%;
     flex-wrap: nowrap;
+  }
+  /* The action line: CTAs and the map preview, on their own row under the
+     identity (user request 2026-11-19). Wraps rather than scrolls, so a narrow
+     rail stacks the controls instead of hiding them. */
+  .td-route-applied-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 100%;
+    min-width: 0;
   }
   .td-route-applied-btn {
     display: flex;

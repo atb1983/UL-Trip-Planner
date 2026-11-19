@@ -265,30 +265,6 @@ globalThis.WHERE_TEMPLATE = `
            that choice changes — two halves of one answer, so they share a
            row. Both keep their own ids and hidden rules; the row collapses
            when neither has anything to say. -->
-      <div class="td-route-foot" id="td-route-foot">
-        <!-- ONE CAPSULE (user request 2026-11-19: "this can be integrated into 1
-             single row and in a better component"). The shape choice and the
-             total it changes are two halves of one answer, so they are one
-             control: segmented options, a divider, then the number — instead of
-             a toggle on the left and a total floating on the right. -->
-        <div class="td-route-shapebar">
-          <div class="td-route-shape" id="td-route-shape" role="radiogroup" aria-label="Trip shape" data-i18n-aria-label="designer.where.tripShapeAria">
-            <button type="button" class="td-route-shape-opt is-active" id="td-route-shape-oneway" data-shape="oneway" role="radio" aria-checked="true">
-              <span aria-hidden="true">→</span> <span data-i18n="designer.where.shape.oneWay">One way</span>
-            </button>
-            <button type="button" class="td-route-shape-opt" id="td-route-shape-roundtrip" data-shape="roundtrip" role="radio" aria-checked="false">
-              <span aria-hidden="true">↺</span> <span data-i18n="designer.where.shape.roundTrip">Round trip</span>
-            </button>
-          </div>
-        <div class="td-route-conn" hidden>
-          <span class="td-route-dist" id="td-route-dist" hidden>
-            <span class="td-route-dist-total" data-bind="td-route-dist-total" aria-live="polite" aria-atomic="true"></span>
-            <span class="td-route-dist-est" id="td-route-dist-est" data-i18n="designer.where.distEstimated" hidden>Estimated (straight line)</span>
-            <span class="td-route-dist-legs td-sr-only" data-bind="td-route-dist-legs"></span>
-          </span>
-        </div>
-        </div>
-      </div>
       <!-- Route actions live in #td-route-bar, which is the PANEL's footer
            (user request 2026-11-18: one route surface) — the panel holds the
            road, its facts and the lifecycle; the chain above holds only the
@@ -300,6 +276,37 @@ globalThis.WHERE_TEMPLATE = `
            While a route is loaded the chain is hidden — the chip carries
            the details (start → end point · stops · km). -->
       <div class="td-route-bar" id="td-route-bar">
+        <!-- The shape capsule is the BAR's first child (user request 2026-11-19:
+             "move #td-route-foot inside #td-route-bar as its first child, drop
+             the capsule to width: auto, and let the bar's existing flex-wrap
+             decide"). On a wide rail it shares the identity line with the
+             card; on a narrow one the grid wraps it above. It stays a child of
+             the bar in BOTH route states, so the shape control never
+             disappears with the applied card. -->
+        <div class="td-route-foot" id="td-route-foot">
+          <!-- ONE CAPSULE (user request 2026-11-19: "this can be integrated into 1
+               single row and in a better component"). The shape choice and the
+               total it changes are two halves of one answer, so they are one
+               control: segmented options, a divider, then the number — instead
+               of a toggle on the left and a total floating on the right. -->
+          <div class="td-route-shapebar">
+            <div class="td-route-shape" id="td-route-shape" role="radiogroup" aria-label="Trip shape" data-i18n-aria-label="designer.where.tripShapeAria">
+              <button type="button" class="td-route-shape-opt is-active" id="td-route-shape-oneway" data-shape="oneway" role="radio" aria-checked="true">
+                <span aria-hidden="true">→</span> <span data-i18n="designer.where.shape.oneWay">One way</span>
+              </button>
+              <button type="button" class="td-route-shape-opt" id="td-route-shape-roundtrip" data-shape="roundtrip" role="radio" aria-checked="false">
+                <span aria-hidden="true">↺</span> <span data-i18n="designer.where.shape.roundTrip">Round trip</span>
+              </button>
+            </div>
+          <div class="td-route-conn" hidden>
+            <span class="td-route-dist" id="td-route-dist" hidden>
+              <span class="td-route-dist-total" data-bind="td-route-dist-total" aria-live="polite" aria-atomic="true"></span>
+              <span class="td-route-dist-est" id="td-route-dist-est" data-i18n="designer.where.distEstimated" hidden>Estimated (straight line)</span>
+              <span class="td-route-dist-legs td-sr-only" data-bind="td-route-dist-legs"></span>
+            </span>
+          </div>
+          </div>
+        </div>
         <button type="button" class="td-route-trigger" id="td-route-open" aria-haspopup="true" aria-expanded="false" data-i18n-aria-label="designer.where.loadRouteAria" aria-label="Load a saved route into this trip">
           <!-- The route glyph LEADS the control it belongs to (user report:
                "duplicated icon"). It used to be a bare <span> SIBLING of this
@@ -407,14 +414,6 @@ globalThis.WHERE_TEMPLATE = `
               <span class="td-route-status-item is-cache" title="Cached offline" data-i18n-title="designer.route.cachedTitle" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="td-route-status-label" data-i18n="designer.route.cached">Cached</span></span>
               <span class="td-route-status-item is-partial" title="Partial offline coverage" data-i18n-title="designer.route.partialTitle" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="td-route-status-label" data-i18n="designer.route.partial">Partial</span></span>
             </span>
-            <!-- EVERY route ACTION shares ONE row (user request 2026-11-19):
-                 the offline control, Save to My Routes and Download map are the
-                 things you can DO with this route, so they sit together at one
-                 height instead of being sprinkled between the state badges above
-                 them. Directions LEFT this group (2026-11-19) to stand beside the
-                 thumbnail it describes; the rest keeps the journey order — keep it
-                 offline → keep it in the library. -->
-            <span class="td-route-applied-actions">
               <!-- NO separate "View on map" chip (user request 2026-11-19: it and
                    #td-route-preview "could be combined"). The preview thumbnail at
                    the end of this row IS that control now — the shape you tap is
@@ -432,14 +431,38 @@ globalThis.WHERE_TEMPLATE = `
               <button type="button" class="td-route-action td-route-action--dl" id="td-route-download" hidden
                 data-i18n="designer.where.cacheDownload">Download map</button>
             </span>
+          </div>
+          <!-- The ACTION line (user request 2026-11-19: "place the CTAs and map
+               view in a second row and leave the first one for the segmented
+               control, estimated time and estimated distance"). The offline
+               control, Save, Download, Calculate and the map preview are the
+               things you can DO with this route, so they ride their own row
+               instead of competing with the identity line for width. -->
+          <div class="td-route-applied-foot">
+            <span class="td-route-applied-actions">
+              <!-- NO separate "View on map" chip (user request 2026-11-19: it and
+                   #td-route-preview "could be combined"). The preview thumbnail IS
+                   that control — the shape you tap is the shape you open — so the
+                   row carries one affordance instead of a text button and a picture
+                   of the same thing. -->
+              <span class="td-cma-est" data-bind="td-route-cache-hint" hidden></span>
+              <button type="button" class="td-cma-btn td-cma-btn--cache" data-bind="td-route-cache" hidden><span data-bind="td-route-cache-label">💾 Cached</span></button>
+              <!-- STROKE glyph, not the 💾 emoji (user request 2026-11-19), and it
+                   swaps to a CHECK when the record is saved: the button then states
+                   the fact and stops being a control (see tdRefreshRouteActions). -->
+              <button type="button" class="td-route-action td-route-action--save" id="td-route-save" hidden>
+                <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgSave || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8"></path><path d="M7 3v5h8"></path></svg>'}</span> <span id="td-route-save-label" data-i18n="designer.canvas.map.saveRoute">Save to My Routes</span>
+              </button>
+              <button type="button" class="td-route-action td-route-action--dl" id="td-route-download" hidden
+                data-i18n="designer.where.cacheDownload">Download map</button>
             </span>
             <!-- ONE CTA, TWO JOBS (user request 2026-11-19): while the chain can
                  be calculated it reads "Calculate directions"; once the route IS
                  the computed one the same control reads "View steps" and opens
                  the step-by-step sheet, instead of the action vanishing and
                  leaving no way to reach the steps. tdRefreshRouteActions owns the
-                 mode. It lives HERE, in the applied row (user request), so every
-                 route action shares one height. -->
+                 mode. It lives HERE, on the action row, so every route action
+                 shares one height. -->
             <div class="td-route-actions" id="td-route-actions" hidden>
               <button type="button" class="td-route-action td-route-action--calc" id="td-route-calc" data-mode="calc" hidden>
                 <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCompass || ''}</span> <span id="td-route-calc-label" data-i18n="designer.where.calculateDirections">Calculate directions</span>
