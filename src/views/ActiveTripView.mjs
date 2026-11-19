@@ -8820,6 +8820,35 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
           }
           return false;
         };
+        // The AWAKE timeline the recommendations are spread over: the trip
+        // window minus the tent. Spreading over the raw window pushed every
+        // slot of an overnight trip into the night, and dropping those left the
+        // daylight hours with no advice at all (caught by the "awake hours
+        // still carry their advice" assertion). Fractions of THIS timeline
+        // always land in an awake hour.
+        var awakeSpans = [];
+        var awakeCursor = startMs;
+        for (var aqi = 0; aqi < quietWindows.length; aqi++) {
+          var qFrom = Math.max(startMs, quietWindows[aqi][0]);
+          var qTo = Math.min(advEnd, quietWindows[aqi][1]);
+          if (qTo <= awakeCursor) continue;
+          if (qFrom > awakeCursor) awakeSpans.push([awakeCursor, Math.min(qFrom, advEnd)]);
+          awakeCursor = Math.max(awakeCursor, qTo);
+          if (awakeCursor >= advEnd) break;
+        }
+        if (awakeCursor < advEnd) awakeSpans.push([awakeCursor, advEnd]);
+        var awakeMs = 0;
+        for (var asi = 0; asi < awakeSpans.length; asi++) awakeMs += (awakeSpans[asi][1] - awakeSpans[asi][0]);
+        var atFraction = function (f) {
+          if (!(awakeMs > 0)) return advEnd;
+          var target = awakeMs * Math.max(0, Math.min(1, f));
+          for (var si = 0; si < awakeSpans.length; si++) {
+            var len = awakeSpans[si][1] - awakeSpans[si][0];
+            if (target <= len) return awakeSpans[si][0] + target;
+            target -= len;
+          }
+          return advEnd;
+        };
         var hscAdv = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
         if (hscAdv && typeof hscAdv.tripDraftScenario === 'function' && typeof hscAdv.calculate === 'function') {
           var planAdv = null;
@@ -8833,10 +8862,13 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
             var advHours = Math.floor(advWindow / 3600000);
             var advDrinks = Math.min(advHours, 8, Math.ceil(totalMl / rateMl));
             var advSpent = 0;
-            for (var ahi = 0; ahi < advDrinks; ahi++) {
-              var drinkAt = startMs + (ahi + 1) * 3600000;
-              if (drinkAt >= advEnd) break;
-              if (duringSleep(drinkAt)) continue;
+            for (var ahi = 0; ahi < advDrinks; ahi++) {                // SPREAD across the whole window, not the first N hours: hourly
+                // rows from the start bunched every drink into the morning and
+                // left the afternoon empty (user report 2026-11-19: "either we
+                // recommend too many water and meals or we don't add them into
+                // the timeline"). Same count, same volume, evenly spaced.
+                var drinkAt = atFraction((ahi + 1) / (advDrinks + 1));
+              if (drinkAt >= advEnd) continue;
               var sipMl = Math.min(rateMl, totalMl - advSpent);
               if (sipMl <= 0) break;
               advSpent += sipMl;
@@ -8890,9 +8922,8 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
               }
             }
             for (var ami = 0; ami < advMeals.length; ami++) {
-              var mealAt = startMs + Math.round(advWindow * (ami + 1) / (advMeals.length + 1));
+              var mealAt = atFraction((ami + 1) / (advMeals.length + 1));
               if (mealAt >= advEnd) continue;
-              if (duringSleep(mealAt)) continue;
               add(mealAt, 'intakeAdvice', { kind: 'food', label: advMeals[ami] });
             }
             // ELECTROLYTES (user report: never recommended): the plan's own tab
@@ -8900,8 +8931,8 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
             var advTabs = Math.round(Number(planAdv && planAdv.electrolytes) || 0);
             var advTabRows = Math.min(advTabs, 4);
             for (var ati = 0; ati < advTabRows; ati++) {
-              var tabAt = startMs + Math.round(advWindow * (ati + 1) / (advTabRows + 1));
-              if (tabAt >= advEnd || duringSleep(tabAt)) continue;
+              var tabAt = atFraction((ati + 1) / (advTabRows + 1));
+              if (tabAt >= advEnd) continue;
               add(tabAt, 'intakeAdvice', { kind: 'electrolyte' });
             }
             // THE ANIMALS drink and eat too, on their own quantities — the plan
@@ -8911,14 +8942,14 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
             if (advPetWaterMl > 0) {
               var advPetStops = 2;
               for (var pwi = 0; pwi < advPetStops; pwi++) {
-                var petAt = startMs + Math.round(advWindow * (pwi + 1) / (advPetStops + 1));
-                if (petAt >= advEnd || duringSleep(petAt)) continue;
+                var petAt = atFraction((pwi + 1) / (advPetStops + 1));
+                if (petAt >= advEnd) continue;
                 add(petAt, 'intakeAdvice', { kind: 'petWater', amountMl: Math.round(advPetWaterMl / advPetStops) });
               }
             }
             if ((Number(planAdv && planAdv.petCalories) || 0) > 0) {
-              var petFoodAt = startMs + Math.round(advWindow / 2);
-              if (petFoodAt < advEnd && !duringSleep(petFoodAt)) {
+              var petFoodAt = atFraction(0.5);
+              if (petFoodAt < advEnd) {
                 add(petFoodAt, 'intakeAdvice', { kind: 'petFood' });
               }
             }
@@ -8929,8 +8960,8 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
             var advRs = (planAdv && planAdv.resupply) || null;
             var advRsLegs = (advRs && Array.isArray(advRs.legsNeedingResupply)) ? advRs.legsNeedingResupply : [];
             for (var rri = 0; rri < advRsLegs.length && rri < 3; rri++) {
-              var rsAt = startMs + Math.round(advWindow * (rri + 1) / advRsLegs.length);
-              if (rsAt >= advEnd || duringSleep(rsAt)) continue;
+              var rsAt = atFraction((rri + 1) / advRsLegs.length);
+              if (rsAt >= advEnd) continue;
               add(rsAt, 'intakeAdvice', { kind: 'resupply' });
             }
           }
