@@ -6571,7 +6571,9 @@
       // A figure this session has NOT stepped is still the pack's if the user
       // stepped it in an earlier one: the amount persists as the checklist row's
       // name, and the plan's number is re-derived from a scenario a step never
-      // writes (see `_carriedFromPack`).
+      // writes (see `_carriedFromPack`). A pack row the PLAN wrote is the other
+      // case — it can be an older plan's figure — and `_planDriftedFromPack`
+      // reconciles it on mount instead of reporting it as a shortfall.
       if (key && value == null) value = _carriedFromPack(key, rows);
       // `item` is the row's base label — the name without its amount. Without it
       // the amount cannot be restated ("Water Carry 1.0L 1.3L") and no seam can
@@ -6644,8 +6646,37 @@
     } catch (_) { return null; }
   }
 
-  /** The stepper value: the user's own figure, the one the pack is carrying, or
-   *  the plan's (the human share). */
+  /**
+   * Has the PLAN moved on since the checklist was written?
+   *
+   * The card's unstepped rows are the plan's now (`_adjustedDerivedRows`), so a
+   * checklist still holding an older amount would state one figure here and
+   * another in the pack. This asks the pack which of the plan's rows it carries
+   * at a DIFFERENT amount — the case a new scenario, a new activity or a new
+   * duration creates — so `mount` can hand the current plan over instead of
+   * leaving the two surfaces disagreeing (user report: the card warned
+   * "Less than the plan recommends" about its own, stale, pack figure).
+   */
+  function _planDriftedFromPack() {
+    try {
+      var bridge = _packBridge();
+      if (!bridge || typeof bridge.carriedRowFor !== 'function') return false;
+      var rows = _derivedPackRows() || [];
+      for (var i = 0; i < rows.length; i++) {
+        var key = _adjustKeyForRow(rows[i]);
+        // A stepped row is the person's figure: it is handed over by the mount
+        // that has one, never "corrected" back to the plan.
+        if (!key || _packAdjust[key] != null) continue;
+        var want = _rowAmount(rows[i]);
+        if (!(want > 0)) continue;
+        var carried = _carriedFromPack(key, rows);
+        if (carried != null && Math.abs(carried - want) > 0.001) return true;
+      }
+      return false;
+    } catch (_) { return false; }
+  }
+
+  /** The stepper value: the user's own figure, or the plan's (the human share). */
   function _adjustValueFor(key, planRows) {
     if (_packAdjust[key] != null) return Number(_packAdjust[key]);
     var carried = _carriedFromPack(key, planRows);
@@ -6676,7 +6707,7 @@
    * sync auto and I change the amount of water … I shouldn't need to manually
    * click on add to pack").
    */
-  function _syncDerivedRowsToPack() {
+  function _syncDerivedRowsToPack(sourceRows) {
     // THE BRIDGE IS THE TEST, not `_packAvailable()`. That predicate answers
     // "does this panel DRAW the pack strip" — and it answers false on the
     // dashboard, where the gear checklist is a WIDGET beside the card rather
@@ -6687,7 +6718,10 @@
     // checklist is listening, so it is the honest guard.
     try {
       var bridge = _packBridge();
-      var rows = _adjustedDerivedRows() || [];
+      // `sourceRows` lets a drift reconcile push the PLAN's own figures (an
+      // unstepped row the checklist still carries at an older amount), while a
+      // step hands over the person's figure — the only two writers of an amount.
+      var rows = sourceRows || _adjustedDerivedRows() || [];
       if (!bridge || !rows.length) return;
       var payload = rows.map(function (r) {
         return {
@@ -7035,6 +7069,12 @@ function _packOpenHtml() {
         var row = rows[i];
         var key = _adjustKeyForRow(row);
         if (!key || planByKey[key] == null) continue;
+        // ONLY an amount the person set can be short of the plan. An unstepped
+        // row was written by the plan itself, so a difference here is a stale
+        // checklist row (reconciled on mount, `_planDriftedFromPack`) — warning
+        // the reader about a figure they never chose is a false alarm (user
+        // report: AUTO-fill then "Less than the plan recommends" for every row).
+        if (_packAdjust[key] == null) continue;
         var got = Number(_rowAmount(row));
         if (!(got >= 0)) continue;
         var label = String(row.item || row.name || '');
@@ -9512,6 +9552,33 @@ function _packOpenHtml() {
         '<input id="hnp-m-portions" type="number" min="1" max="50" inputmode="numeric" value="' + _esc(portionsVal) + '" aria-describedby="hnp-m-portions-hint" />' +
         '<div class="hnp-hint" id="hnp-m-portions-hint">' + _esc(_t('panel.hydrationNutrition.fieldPortionsHint', 'The weight above is for ONE of them.')) + '</div>' +
       '</div>' +
+      // WHICH TRIPS this meal suits — the same bubbles the gear editor uses: a
+      // chip per activity, an inline input and one-tap suggestions. The list is
+      // `bestFor`, the field `MealPlanner.suitabilityFor` filters autofill on,
+      // so a meal written for a run stops being offered on a ride (user request:
+      // "add something similar [to the gear tag bubbles] so we can [add] tags
+      // such as activity"). The vocabulary is CLOSED for that reason: a typo
+      // would silently make the meal unusable on every trip.
+      '<div class="hnp-field">' +
+        '<span id="hnp-m-bestfor-label">' + _esc(_t('panel.hydrationNutrition.fieldActivities', 'Activities it suits')) + '</span>' +
+        '<div class="hnp-bestfor" role="group" aria-labelledby="hnp-m-bestfor-label">' +
+          '<div class="hnp-bestfor-chips" id="hnp-m-bestfor-display"></div>' +
+          '<input type="text" class="hnp-bestfor-input" id="hnp-m-bestfor-input" autocomplete="off"' +
+            ' maxlength="12" aria-describedby="hnp-m-bestfor-hint"' +
+            ' placeholder="' + _esc(_t('panel.hydrationNutrition.fieldActivitiesPlaceholder', '+ Type an activity and press Enter')) + '" />' +
+          '<div class="hnp-bestfor-suggest" id="hnp-m-bestfor-suggest">' +
+            ['run', 'bike', 'hike', 'walk'].map(function (k) {
+              return '<button type="button" class="hnp-bestfor-suggest-btn" data-hnp-bestfor-suggest="' + k + '"' +
+                ' aria-pressed="false" aria-label="' +
+                _esc(_t('panel.hydrationNutrition.addActivityAria', 'Add {activity}').replace('{activity}', _activityLabel(k))) + '">' +
+                '+' + _esc(_activityLabel(k).toLowerCase()) + '</button>';
+            }).join('') +
+          '</div>' +
+        '</div>' +
+        '<div class="hnp-hint" id="hnp-m-bestfor-hint">' +
+          _esc(_t('panel.hydrationNutrition.fieldActivitiesHint', 'Leave it empty when the meal suits any trip.')) + '</div>' +
+      '</div>' +
+      '</div>' +
       '<div class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldIcon', 'Icon')) + '</span>' +
         // The CHOICE is two things: the six common glyphs, then a button that
         // opens the wall. Eight tiles in the form read as a wall of the same
@@ -9657,10 +9724,92 @@ function _packOpenHtml() {
         if (iconOpenBtn && typeof iconOpenBtn.focus === 'function') iconOpenBtn.focus();
       }
     });
+    // ── The activity bubbles' state and paint ────────────────────────────
+    // ONE owner for the list being edited: `bestFor` below. A chip, the inline
+    // input and a suggestion are three gestures on the same array, and the
+    // submit handler reads the array — never the DOM — so what is saved is what
+    // the reader sees.
+    var BEST_FOR_PICKS = ['run', 'bike', 'hike', 'walk'];
+    var bestFor = [];
+    (function seedBestFor() {
+      var list = (meal && Array.isArray(meal.bestFor)) ? meal.bestFor : [];
+      for (var bi = 0; bi < list.length; bi++) {
+        var k = String(list[bi] || '').toLowerCase();
+        if (BEST_FOR_PICKS.indexOf(k) !== -1 && bestFor.indexOf(k) === -1) bestFor.push(k);
+      }
+    })();
+    var paintBestFor = function () {
+      var chipsEl = overlay.querySelector('#hnp-m-bestfor-display');
+      if (chipsEl) {
+        var chips = '';
+        for (var i = 0; i < bestFor.length; i++) {
+          var key = bestFor[i];
+          chips += '<button type="button" class="hnp-bestfor-chip" data-hnp-bestfor-remove="' + key + '"'
+            + ' aria-label="' + _esc(_t('panel.hydrationNutrition.removeActivityAria', 'Remove {activity}')
+              .replace('{activity}', _activityLabel(key))) + '">' +
+            _esc(_activityLabel(key)) + '<span aria-hidden="true"> ×</span></button>';
+        }
+        chipsEl.innerHTML = chips;
+      }
+      var suggestEl = overlay.querySelector('#hnp-m-bestfor-suggest');
+      if (suggestEl) {
+        var buttons = suggestEl.querySelectorAll('[data-hnp-bestfor-suggest]');
+        for (var s = 0; s < buttons.length; s++) {
+          var on = bestFor.indexOf(buttons[s].getAttribute('data-hnp-bestfor-suggest')) !== -1;
+          buttons[s].setAttribute('aria-pressed', on ? 'true' : 'false');
+        }
+      }
+    };
+    var addBestFor = function (raw) {
+      var k = String(raw == null ? '' : raw).toLowerCase().trim();
+      if (BEST_FOR_PICKS.indexOf(k) === -1) return false;
+      if (bestFor.indexOf(k) === -1) bestFor.push(k);
+      paintBestFor();
+      return true;
+    };
+    paintBestFor();
+    var bestForInput = overlay.querySelector('#hnp-m-bestfor-input');
+    if (bestForInput && typeof bestForInput.addEventListener === 'function') {
+      bestForInput.addEventListener('keydown', function (event) {
+        if (!event || event.key !== 'Enter') return;
+        // Enter is the chip gesture here, not the form's submit: the reader is
+        // typing a tag, not finishing the meal.
+        event.preventDefault();
+        if (addBestFor(bestForInput.value)) {
+          bestForInput.value = '';
+          bestForInput.removeAttribute('aria-invalid');
+        } else {
+          // The vocabulary is closed, and the hint says so by naming it: a
+          // silently ignored word is how "running" becomes no filter at all.
+          bestForInput.setAttribute('aria-invalid', 'true');
+        }
+      });
+      bestForInput.addEventListener('input', function () {
+        if (typeof bestForInput.removeAttribute === 'function') bestForInput.removeAttribute('aria-invalid');
+      });
+    }
     overlay.addEventListener('click', function (event) {
       var t = event.target;
       if (!t || typeof t.closest !== 'function') return;
       if (t.closest('[data-hnp-form-cancel]')) { close(); return; }
+      var suggestPick = t.closest('[data-hnp-bestfor-suggest]');
+      if (suggestPick) {
+        var picked = suggestPick.getAttribute('data-hnp-bestfor-suggest');
+        var at = bestFor.indexOf(picked);
+        if (at === -1) bestFor.push(picked);
+        else bestFor.splice(at, 1);
+        paintBestFor();
+        return;
+      }
+      var chipPick = t.closest('[data-hnp-bestfor-remove]');
+      if (chipPick) {
+        var chipKey = chipPick.getAttribute('data-hnp-bestfor-remove');
+        var chipAt = bestFor.indexOf(chipKey);
+        if (chipAt !== -1) bestFor.splice(chipAt, 1);
+        paintBestFor();
+        if (bestForInput && typeof bestForInput.focus === 'function') bestForInput.focus();
+        return;
+      }
       if (t.closest('[data-hnp-icon-open]')) {
         setIconPop(!!(iconPop && iconPop.hidden));
         return;
@@ -9703,6 +9852,7 @@ function _packOpenHtml() {
         grams: grams,
         portions: portions,
         icon: val('hnp-m-icon').trim(),
+        bestFor: bestFor.slice(),
         en: { name: name, ingredients: _splitLines(val('hnp-m-ing')), steps: _splitLines(val('hnp-m-steps')) },
       };
       var saved = null;
@@ -9723,6 +9873,14 @@ function _packOpenHtml() {
       var f = overlay.querySelector('#hnp-m-name');
       if (f && typeof f.focus === 'function') { try { f.focus(); } catch (_) { /* focus trap owns it */ } }
     }, 60);
+  }
+
+  /** The reader-facing name of an activity kind (`run` → Running). */
+  function _activityLabel(kind) {
+    if (kind === 'run') return _t('panel.hydrationNutrition.activityRun', 'Running');
+    if (kind === 'bike') return _t('panel.hydrationNutrition.activityBike', 'Cycling');
+    if (kind === 'hike') return _t('panel.hydrationNutrition.activityHike', 'Hiking');
+    return _t('panel.hydrationNutrition.activityWalk', 'Walking');
   }
 
   // ═══ Mount / unmount ═════════════════════════════════════════════════════
@@ -9805,8 +9963,14 @@ function _packOpenHtml() {
     // must not rewrite the checklist, and a store that holds nothing is not a
     // reason to repaint the pack.
     var stepped = Object.keys(_ADJUST_KEYS).some(function (k) { return _packAdjust[k] != null; });
+    // A stepped amount is handed over; so is a plan that has moved on, or the
+    // checklist would keep an older figure and this card would then report it as
+    // a shortfall of the plan it just stopped matching. The drift path pushes the
+    // PLAN's rows: there is no step to hand over, only a stale auto row.
     if (stepped && _packBridge()) {
       try { _syncDerivedRowsToPack(); } catch (_) { /* the pack owns the write */ }
+    } else if (_planDriftedFromPack() && _packBridge()) {
+      try { _syncDerivedRowsToPack(_derivedPackRows()); } catch (_) { /* the pack owns the write */ }
     }
     // ONE listener per panel, re-armed on every mount and released by unmount:
     // the gear checklist's servings stepper announces a press, this panel owns
