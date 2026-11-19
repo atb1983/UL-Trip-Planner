@@ -257,7 +257,9 @@ function assert(condition, message) {
 (function durationIsBounded() {
   const short = calculate({ duration: -3, userWeight: 68 });
   const long = calculate({ duration: 99, userWeight: 68 });
-  assert(short.scenario.duration === 1, 'duration clamps to a one-hour minimum');
+  // Half-hour precision (2026-11-19): the floor is 30 minutes, not a whole
+  // hour, so a short run is not planned as an hour of effort.
+  assert(short.scenario.duration === 0.5, 'duration clamps to a half-hour minimum');
   assert(long.scenario.duration === 12, 'duration clamps to a twelve-hour maximum');
   assert(long.scenario.duration !== 24, 'planner never presents a 24-hour hiking default');
 })();
@@ -387,6 +389,34 @@ function assert(condition, message) {
     'active trip: duration comes from durationDays (1 day → 8h pill), not the 4h default');
   assert(realSlot.innerHTML.indexOf('Mild · 22°C') !== -1,
     'active trip: no live weather in sandbox → mild band fallback');
+
+  // A ROUTE-PRICED trip states both the effort and its source (user request
+  // 2026-11-19): 15.1 km at the run pace is 1.5h, and the chip says the
+  // estimate came from the route, not the 8h window it sits in.
+  const routeWindow = Object.assign({}, window, {
+    globalShellMode: { currentMode: 'deployed' },
+    RouteUiHelpers: {
+      resolveActiveRoute: () => null,
+      estimateRouteDurationSec: (route) => ({
+        sec: Math.round(((Number(route && route.distance) || 0) / 9) * 3600), source: 'pace',
+      }),
+    },
+    localStorage: {
+      getItem: (k) => (k === 'td_shell_designer_draft'
+        ? JSON.stringify({ origin: 'Sierra', activity: 'run', durationDays: 1, distance: 15.1 })
+        : null),
+    },
+  });
+  const routeSandbox = { window: routeWindow, console, isFinite, isNaN, Math, String, Number, Object, Array };
+  vm.createContext(routeSandbox);
+  vm.runInContext(source, routeSandbox);
+  const routeSlot = makeSlot();
+  routeSandbox.window.mountHydrationTrackerFull(routeSlot, {});
+  const routePills = (routeSlot.innerHTML.match(/htfp-ctx-pill">[^<]*</g) || []).join('|');
+  assert(routeSlot.innerHTML.indexOf('Route time · 15.1 km') !== -1,
+    'active trip: a route-priced estimate names the route it was priced from (pills: ' + routePills + ')');
+  assert(routeSlot.innerHTML.indexOf('htfp-ctx-pill">1.5h<') !== -1,
+    'active trip: and states the half-hour moving time, not the 8h window (pills: ' + routePills + ')');
 
   // Dashboard: the MEAL plan. No scenario, no crew editor, and no hydration
   // estimate — the panel's hero carries that, and a second copy here is how the

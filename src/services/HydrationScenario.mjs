@@ -150,6 +150,17 @@ function clamp(value, min, max) {
 }
 
 /**
+ * A duration in HALF hours (user request 2026-11-19: a 1.7h route was planned
+ * as a rounded-up 2h). The scenario's vocabulary is hours, so nearest 0.5 is
+ * the finest step a card can state without becoming a stopwatch.
+ */
+function halfHours(value) {
+  var n = Number(value);
+  if (!isFinite(n)) return 0;
+  return Math.round(n * 2) / 2;
+}
+
+/**
  * The trip's real DAY count, from the draft — the unit the resupply plan works
  * in. `durationSource: 'overnight'` is a single night (2 days); explicit
  * `nights` wins over `durationDays` (one more day than nights); an hours-only
@@ -191,10 +202,10 @@ function tripDayCount(draft) {
  *
  * Returns 0 when nothing can be priced — never a guessed duration.
  */
-function draftMovingHours(draft) {
+function draftRoutePricing(draft) {
   var d = draft || {};
   var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
-  if (!RH || typeof RH.estimateRouteDurationSec !== 'function') return 0;
+  if (!RH || typeof RH.estimateRouteDurationSec !== 'function') return null;
   var km = toNumber(d.distance, 0);
   var ascent = toNumber(d.ascent, 0);
   var route = null;
@@ -204,13 +215,22 @@ function draftMovingHours(draft) {
   // The draft's own measured distance wins over a resolved waypoint chain: the
   // chain's haversine length is the stops as the crow flies, not the route.
   if (km > 0) route = { activity: d.activity, distance: km, ascent: ascent > 0 ? ascent : null };
-  if (!route) return 0;
+  if (!route) return null;
   var est = null;
   try { est = RH.estimateRouteDurationSec(route, null); } catch (_) { est = null; }
-  if (!est || !(est.sec > 0)) return 0;
+  if (!est || !(est.sec > 0)) return null;
   var hours = est.sec / 3600;
   if (ascent > 0 && est.source !== 'profile') hours += ascent / 600;
-  return isFinite(hours) && hours > 0 ? hours : 0;
+  if (!isFinite(hours) || hours <= 0) return null;
+  // A resolved route without a stated distance still has a length; read it so
+  // the distance-priced calories can use it.
+  if (!(km > 0) && typeof RH.computeRouteStats === 'function') {
+    try {
+      var st = RH.computeRouteStats(route);
+      if (st && isFinite(st.dist) && st.dist > 0) km = st.dist;
+    } catch (_) { /* no stats → hours only */ }
+  }
+  return { hours: hours, km: km > 0 ? km : 0, ascent: ascent > 0 ? ascent : 0 };
 }
 
 /**
@@ -322,7 +342,7 @@ function normalizeScenario(draft) {
     // a separate, smaller bound (`_durationSplit` → dayWindowActiveMaxHrs), so
     // a 17h overnight walks the config's 10h and rests the other 7 instead of
     // being flattened into an outing that never happened.
-    duration: clamp(Math.round(toNumber(draft.duration, DEFAULTS.duration)), 1, 24),
+    duration: clamp(halfHours(toNumber(draft.duration, DEFAULTS.duration)), 0.5, 24),
     activity: ACTIVITIES[draft.activity] ? draft.activity : DEFAULTS.activity,
     intensity: _scenarioIntensityOf(draft.intensity),
     temperature: TEMPERATURES[draft.temperature] ? draft.temperature : DEFAULTS.temperature,
@@ -505,7 +525,7 @@ function calculateScenario(input) {
   var dog = config && config.dog || {};
   var durationConfig = (config && config.duration) || {};
   var consumables = config && config.consumables || {};
-  if (!rates) return { scenario: scenario, activity: activity, intensity: intensity, temperature: temperature, people: [], pets: [], humanWater: 0, petWater: 0, totalWater: 0, humanCalories: 0, petCalories: 0, totalCalories: 0, waterRate: 0, perPersonWaterRate: 0, electrolytes: 0, foodKg: 0, protein: 0, tripDays: 1, warning: 'Nutrition configuration is unavailable.' };
+  if (!rates) return { scenario: scenario, activity: activity, intensity: intensity, temperature: temperature, people: [], pets: [], humanWater: 0, petWater: 0, totalWater: 0, humanCalories: 0, petCalories: 0, totalCalories: 0, waterRate: 0, perPersonWaterRate: 0, electrolytes: 0, foodKg: 0, protein: 0, tripDays: 1, distanceKm: 0, caloriesSource: 'rate', warning: 'Nutrition configuration is unavailable.' };
   var temperatureMultiplier = _environmentMultiplier(temperature.tempC, config);
   // The trip's real shape: a single outing keys off its HOURS, an overnight or
   // multi-day trip off its DAYS (see _durationSplit).
@@ -518,6 +538,25 @@ function calculateScenario(input) {
     activeHours = statedActive;
     restHours = Math.max(0, scenario.duration - activeHours);
   }
+  // DISTANCE-PRICED CALORIES (user request 2026-11-19: "calibrate running and
+  // cycling against measured energy expenditure"). Running and riding have a
+  // well-measured NET cost per kilogram per kilometre, which is a better
+  // estimate than an intensity multiplier stacked on an hourly rate — the
+  // multiplier is what made a 15.1 km run read 7,700 kcal. Applied only when the
+  // route's length is known and the trip is a single outing; climbs are added
+  // per 100 m. Trips without a route keep the hourly model exactly.
+  var distCal = (config && config.distanceCalories) || null;
+  var distKm = (split.days < 2) ? toNumber(input && input.distanceKm, 0) : 0;
+  var climbM = distKm > 0 ? toNumber(input && input.ascentM, 0) : 0;
+  var perKgKm = 0;
+  var climbPerKg100m = 0;
+  if (distCal) {
+    var perKgTable = distCal.kcalPerKgKm || {};
+    perKgKm = Number(perKgTable[scenario.activity]);
+    if (!(perKgKm > 0)) perKgKm = Number(perKgTable.fallback) || 0;
+    climbPerKg100m = Number(distCal.kcalPerKgPer100mAscent) || 0;
+  }
+  var distancePriced = !!(distKm > 0 && perKgKm > 0);
   var people = [{
     id: '__self__', name: 'You', type: 'person', weight: scenario.userWeight, icon: '🧍',
     height: scenario.userHeight, age: scenario.userAge, sex: scenario.userSex
@@ -553,7 +592,11 @@ function calculateScenario(input) {
   people.forEach(function (member) {
     var rest = _humanRestRate(member.weight, member, human);
     var w = ((rates.hWR * intensity.multiplier * member.weight * activeHours) + (human.restWater * member.weight * restHours)) * temperatureMultiplier / 1000;
-    var c = (rates.hCR * intensity.multiplier * member.weight * activeHours) + (rest.perKgHr * member.weight * restHours);
+    var c = distancePriced
+      ? (perKgKm * member.weight * distKm)
+        + (climbPerKg100m > 0 ? climbPerKg100m * member.weight * (climbM / 100) : 0)
+        + (rest.perKgHr * member.weight * restHours)
+      : (rates.hCR * intensity.multiplier * member.weight * activeHours) + (rest.perKgHr * member.weight * restHours);
     // Which rate produced this member's figure, so a surface can say whether a
     // number is the flat estimate or the refined one without re-deriving it.
     member.restCalPerKgHr = Math.round(rest.perKgHr * 1000) / 1000;
@@ -727,6 +770,10 @@ function calculateScenario(input) {
     foodPerDay: Math.round(foodPerDay * 100) / 100,
     activeHours: Math.round(activeHours * 10) / 10,
     restHours: Math.round(restHours * 10) / 10,
+    // The route the estimate was priced from, and which model produced the
+    // calories — so a surface can state the source instead of implying one.
+    distanceKm: Math.round(distKm * 10) / 10,
+    caloriesSource: distancePriced ? 'distance' : 'rate',
     warning: warning,
     resupply: {
       numLegs: numLegs,
@@ -1116,7 +1163,7 @@ function tripDraftScenario(draft, opts) {
       // The designer keeps a sub-day trip as HOURS (`durationHours`), so a
       // draft with no day count can still state its window.
       var statedHrs = toNumber(draft.durationHours, 0);
-      durationHrs = statedHrs > 0 ? clamp(Math.round(statedHrs), 1, 24) : DEFAULTS.duration;
+      durationHrs = statedHrs > 0 ? clamp(halfHours(statedHrs), 0.5, 24) : DEFAULTS.duration;
     } else {
       var days = toNumber(draft.durationDays, DEFAULTS.duration / 8);
       // A SUB-DAY DRAFT'S OWN LENGTH IS ITS HOURS. `durationDays` is fractional
@@ -1125,7 +1172,7 @@ function tripDraftScenario(draft, opts) {
       // flat 3 for all of them, so a 17h overnight was planned as a 3h walk and
       // the card read "Walk · 3h" beside the Overnight · 17h pill (user report
       // 2026-11-18). A day or longer keeps the 8h/day active estimate.
-      durationHrs = days < 1 ? clamp(Math.round(days * 24), 1, 24) : clamp(Math.round(days * 8), 1, 12);
+      durationHrs = days < 1 ? clamp(halfHours(days * 24), 0.5, 24) : clamp(halfHours(days * 8), 0.5, 12);
     }
   }
   // THE ROUTE'S OWN TIME BEATS THE WINDOW (user report 2026-11-19): a 15.1 km
@@ -1133,11 +1180,15 @@ function tripDraftScenario(draft, opts) {
   // single outing — a multi-day trip keeps the day model, where the window IS
   // the trip's shape — and never over an explicitly stated duration.
   var routeActiveHours = 0;
+  var routeKm = 0;
+  var routeAscent = 0;
   if (!durationStated && !(tripDayCount(draft) >= 2)) {
-    var movingHrs = draftMovingHours(draft);
-    if (movingHrs > 0 && movingHrs < durationHrs) {
-      routeActiveHours = movingHrs;
-      durationHrs = clamp(Math.round(movingHrs), 1, 24);
+    var priced = draftRoutePricing(draft);
+    if (priced && priced.hours > 0 && priced.hours < durationHrs) {
+      routeActiveHours = clamp(halfHours(priced.hours), 0.5, 24);
+      durationHrs = routeActiveHours;
+      routeKm = priced.km;
+      routeAscent = priced.ascent;
     }
   }
   var activityRaw = String(draft.activity || '').toLowerCase();
@@ -1194,7 +1245,12 @@ function tripDraftScenario(draft, opts) {
   // fields do: it is not part of the normalized vocabulary, but the split must
   // not discount it again (the quick-outing offset subtracts an hour of prep
   // from a WINDOW, and that hour is already gone from a MOVING time).
-  if (routeActiveHours > 0) scenario.activeHours = routeActiveHours;
+  if (routeActiveHours > 0) {
+    scenario.activeHours = routeActiveHours;
+    // The route's own length and climb, so the calorie model can be priced per
+    // kilometre instead of per hour (see calculateScenario's distance branch).
+    if (routeKm > 0) { scenario.distanceKm = routeKm; scenario.ascentM = routeAscent; }
+  }
   return scenario;
 }
 

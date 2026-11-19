@@ -248,6 +248,27 @@
     },
   },
 
+  // ---- DISTANCE-PRICED CALORIES — measured cost per km -------------------
+  // Running and riding have a well-measured NET energy cost per kilogram per
+  // kilometre, and it is the honest estimate for a trip whose route is known:
+  // an hourly rate times an intensity multiplier stacked the effort twice (a
+  // 15.1 km run was planned at 7,700 kcal). These values are the classic
+  // exercise-physiology figures, not invented:
+  //   run   1.0   kcal/kg/km  (≈1 kcal per kg per km, the ACSM rule of thumb)
+  //   cycle 0.35  kcal/kg/km  (a ride costs roughly a third of a run per km)
+  //   hike  0.6   kcal/kg/km  (loaded walking, between flat walking and running)
+  //   walk  0.5   kcal/kg/km  (flat, unloaded)
+  // Climbing is added per 100 m of ascent at 0.9 kcal/kg — the Naismith-style
+  // energy cost of lifting body + pack.
+  //
+  // Applied ONLY when the scenario was priced from a route (distance known). A
+  // trip with no route keeps `intensity.rates` above and behaves exactly as it
+  // did; the two models are never mixed for one figure.
+  distanceCalories: {
+    kcalPerKgKm: { run: 1.0, cycle: 0.35, hike: 0.6, walk: 0.5, fallback: 0.55 },
+    kcalPerKgPer100mAscent: 0.9,
+  },
+
   // ---- CONSUMABLES — checklist weight conversions ----------------------
   consumables: {
     kcalPerKg:          4000,   // kcal per kg of packed food
