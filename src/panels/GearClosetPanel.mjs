@@ -2695,7 +2695,12 @@
       if (topCat) {
         var topCatMeta = _fmtWeight(topCatWeight) + ' · ' + topCatCount + ' ' + (topCatCount === 1 ? _t('panel.gearCloset.itemSingular', 'item') : _t('panel.gearCloset.items', 'items'));
         html += '<div class="gc-cond-summary-row">'
-          + '<span class="gc-cond-summary-k"><span class="gc-cond-summary-ico" aria-hidden="true">🏷</span>' + _t('panel.gearCloset.topCategory', 'Top category') + '</span>'
+          // The shared stroke tag, not a bare label emoji (emoji audit: an icon
+          // position needs a glyph every platform can draw — a bare U+1F3F7 asks
+          // for a TEXT tag no ordinary font carries, so some platforms answer
+          // with a boxed hex). The animated emoji stays as the last-resort
+          // fallback for a build without UiKit.
+          + '<span class="gc-cond-summary-k"><span class="gc-cond-summary-ico" aria-hidden="true">' + ((typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS.svgTag) || '\uD83C\uDFF7\uFE0F') + '</span>' + _t('panel.gearCloset.topCategory', 'Top category') + '</span>'
           + '<span class="gc-cond-summary-v">' + _esc(topCat) + ' <span style="opacity:.75;font-weight:500;">(' + _esc(topCatMeta) + ')</span></span>'
           + '</div>';
       }
