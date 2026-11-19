@@ -317,6 +317,17 @@ globalThis.WHERE_TEMPLATE = `
           <span class="td-route-facts" id="td-route-facts" role="group" aria-label="Route summary" data-i18n-aria-label="designer.where.facts.label" hidden>
             <span class="td-route-fact" id="td-route-fact-ascent" hidden></span>
             <span class="td-route-fact" id="td-route-fact-pois" hidden></span>
+          <span class="td-route-applied-btn" id="td-route-applied-btn">
+              <span class="td-route-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRoute || ''}</span>
+              <span class="td-route-meta" id="td-route-meta"></span>
+              <!-- The swap is a REAL button now (user request 2026-11-19: "making
+                   the visible Change chip the button and dropping the card's
+                   tabindex"). A focusable non-interactive container was the old
+                   affordance; the chip that already said what pressing it does is
+                   the control, so the card needs no tab stop of its own. -->
+              <button type="button" class="td-route-check" id="td-route-swap"
+                data-i18n="designer.where.routeSwapShort" data-i18n-aria-label="designer.where.routeSwap">Change ›</button>
+            </span>
           </span>
         </div>
         <button type="button" class="td-route-trigger" id="td-route-open" aria-haspopup="true" aria-expanded="false" data-i18n-aria-label="designer.where.loadRouteAria" aria-label="Load a saved route into this trip">
@@ -375,17 +386,6 @@ globalThis.WHERE_TEMPLATE = `
              did not land on a control opens it. -->
         <div class="td-route-applied" id="td-route-applied" role="group"
           data-i18n-aria-label="designer.where.routeSwap" aria-label="Change route" hidden>
-            <span class="td-route-applied-btn" id="td-route-applied-btn">
-              <span class="td-route-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRoute || ''}</span>
-              <span class="td-route-meta" id="td-route-meta"></span>
-              <!-- The swap is a REAL button now (user request 2026-11-19: "making
-                   the visible Change chip the button and dropping the card's
-                   tabindex"). A focusable non-interactive container was the old
-                   affordance; the chip that already said what pressing it does is
-                   the control, so the card needs no tab stop of its own. -->
-              <button type="button" class="td-route-check" id="td-route-swap"
-                data-i18n="designer.where.routeSwapShort" data-i18n-aria-label="designer.where.routeSwap">Change ›</button>
-            </span>
             <!-- ONE band (user request 2026-11-18: "we could even get rid of
                  #td-route-applied … perhaps we could unify"). This card used to
                  stack a name row over a detail row, repeating what the road

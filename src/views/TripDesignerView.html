@@ -9776,7 +9776,9 @@
      per-leg breakdown is the sr-only line beside it (and the tooltip). */
   .td-route-dist {
     display: inline-flex;
-    flex-wrap: wrap;
+    /* The total, the qualifier and the sr-only legs stay on ONE line (user
+       request 2026-11-19): the qualifier no longer takes a flex-basis row. */
+    flex-wrap: nowrap;
     align-items: center;
     /* Centred (user report 2026-11-19: the total read as shoved to one side of
        the row). The caption is the row's own measurement, so it sits centred
@@ -10133,9 +10135,11 @@
   .td-route-shapebar {
     display: flex;
     align-items: center;
-    /* Wrap INSIDE the capsule (user request 2026-11-19): content-sized now, so
-       on a 320px rail its segments must fold instead of overflowing. */
-    flex-wrap: wrap;
+    /* ONE ROW inside the capsule too (user request 2026-11-19: "should be in 1
+       row"): segments, distance and time share the line. The capsule scrolls
+       rather than folding, so the shape control never splits from the numbers
+       it changes. */
+    flex-wrap: nowrap;
     gap: 6px;
     /* Sized by its content, not the row (user request 2026-11-19: "drop the
        capsule to width: auto"): inside the bar it must be able to sit BESIDE
@@ -10162,6 +10166,13 @@
     margin: 0;
     padding-left: 10px;
     border-left: 1px solid rgba(255, 255, 255, 0.10);
+    /* The distance and the time are one flex line (they are inline elements by
+       default, which let them wrap at the first narrow break). */
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-width: 0;
   }
   .td-route-shapebar .td-route-dist {
     justify-content: center;
@@ -10933,6 +10944,13 @@
     gap: 6px;
     flex: 1 1 100%;
     min-width: 0;
+  }
+  /* The identity is ROW ONE's guest now (user request 2026-11-19: move it "to
+     the id=td-route-facts"), and row one exists even with no route applied —
+     so it is hidden with the card it describes, not with the facts group it
+     happens to sit next to (that one hides when there is no ascent/POI). */
+  .td-route-bar:has(#td-route-applied[hidden]) #td-route-applied-btn {
+    display: none;
   }
   .td-route-applied-btn {
     display: flex;

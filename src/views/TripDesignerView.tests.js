@@ -17268,9 +17268,9 @@ async function runTests() {
     t.assert(applied && applied.hidden === false, 'apply: applied chip shows');
     t.assert(applied && applied.querySelector('#td-route-name')
       && applied.querySelector('#td-route-name').textContent === 'Sierra Grand Loop'
-      && applied.querySelector('#td-route-meta').textContent.indexOf('55.2 km') !== -1
+      && sb.canvas.querySelector('#td-route-meta').textContent.indexOf('55.2 km') !== -1
       // F2: route.duration is seconds (5400 → 1h 30m) — never days.
-      && applied.querySelector('#td-route-meta').textContent.indexOf('1h 30m') !== -1
+      && sb.canvas.querySelector('#td-route-meta').textContent.indexOf('1h 30m') !== -1
       && applied.querySelector('#td-route-detail-act').textContent === '🥾 Hike'
       && applied.querySelector('#td-route-detail-waypoints').textContent.indexOf('4 waypoints') === 0
       // Ascent goes through the SHARED RouteUiHelpers.fmtRouteElev (the module
