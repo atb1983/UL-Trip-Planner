@@ -17330,7 +17330,10 @@ function atHydrateHeroSubline(canvas) {
       line = tsc.buildHeroSubline(draft, {}) || '';
     }
   } catch (_) { line = ''; }
-  if (textEl.textContent !== undefined) textEl.textContent = line;
+  if (textEl.innerHTML !== undefined) textEl.innerHTML = line;
+  else if (textEl.textContent !== undefined) textEl.textContent = line;
+  // Mirror to textContent for non-DOM test mocks that only capture text writes.
+  if (textEl && textEl.nodeType !== 1 && 'textContent' in textEl) textEl.textContent = line;
   if (wrap) wrap.hidden = !line;
 }
 
