@@ -146,7 +146,12 @@ function _tdTripDistanceKm(state) {
     ? state.distance : 0;
   // A number the user typed, or one a route actually measured, is an answer —
   // not an estimate — so it wins even when the chain could be measured too.
-  if (own > 0 && (state.distanceSource === 'manual' || state.routeId)) return own;
+  // A route-owned figure is the ONE-WAY line, so the shape adds the way back —
+  // the same doubling the strip prints. A typed manual figure is already the
+  // trip's total, so it is never doubled.
+  if (own > 0 && (state.distanceSource === 'manual' || state.routeId)) {
+    return (state.routeId && state.roundTrip) ? own * 2 : own;
+  }
   var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
   if (RU && typeof RU.orderedTripPoints === 'function'
       && typeof RU.haversineKm === 'function') {

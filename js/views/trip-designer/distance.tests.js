@@ -183,6 +183,8 @@ function makeDistanceCanvas() {
   const total = mk();
   const legs = mk();
   const est = mk();
+  const facts = mk();
+  const ascent = mk();
   const timeVal = mk();
   const timeLbl = mk();
   const time = mk();
@@ -195,11 +197,13 @@ function makeDistanceCanvas() {
       if (sel === '[data-bind="td-route-dist-total"]') return total;
       if (sel === '[data-bind="td-route-dist-legs"]') return legs;
       if (sel === '#td-route-dist-est') return est;
+      if (sel === '#td-route-facts') return facts;
+      if (sel === '#td-route-fact-ascent') return ascent;
       if (sel === '#td-route-time') return time;
       return null;
     },
   };
-  return { canvas, strip, conn, total, legs, est, time };
+  return { canvas, strip, conn, total, legs, est, facts, ascent, time };
 }
 
 function makeLocationSandbox(route) {
@@ -276,6 +280,31 @@ check('a manual chain keeps the straight-line reading and its caption', () => {
     'no route line → the chord measurement stands (got ' + text + ')');
   assert.strictEqual(sb.__canvas.est.hidden, false, 'and the estimate caption stays');
   assert.strictEqual(sb.__canvas.strip.title, 'Straight-line distance between your selected points');
+});
+
+check('a round trip doubles a loaded route\u2019s distance and time, not the line', () => {
+  const sb = makeLocationSandbox({ id: 'r1', distance: 19.6, duration: 11520, routeFeature: LINE, statsSource: 'measured' });
+  sb.tdRouteDurationText = (r) => (typeof r.duration === 'number' ? String(r.duration) : '\u2014');
+  sb.tdRefreshRouteDistance(sb.__canvas.canvas, { origin: 'Start', destination: 'Finish', roundTrip: true });
+  const lineKm = sb.__uh.haversineKm(40.0, -3.0, 40.0, -3.1)
+    + sb.__uh.haversineKm(40.0, -3.1, 40.1, -3.1);
+  const text = String(sb.__canvas.total.textContent);
+  assert.strictEqual(text, sb._tdDistFmt(lineKm * 2) + ' km round trip',
+    'the way home is the route\u2019s own length (got ' + text + ')');
+  const timeVal = sb.__canvas.time.querySelector('.td-route-time-val').textContent;
+  assert.strictEqual(String(timeVal), '23040',
+    'the recorded duration doubles too (got ' + timeVal + ')');
+  assert.strictEqual(sb.__canvas.est.hidden, true, 'still a measured figure');
+});
+
+check('a round trip doubles the climb on the route facts', () => {
+  const route = { id: 'r1', distance: 19.6, ascent: 187, routeFeature: LINE, statsSource: 'measured' };
+  const sb = makeLocationSandbox(route);
+  sb.tdRefreshRouteFacts(sb.__canvas.canvas,
+    { origin: 'Start', destination: 'Finish', roundTrip: true }, route);
+  assert.strictEqual(String(sb.__canvas.ascent.textContent), '\u26F0\uFE0F 374 m',
+    'the same profile climbed twice');
+  assert.strictEqual(sb.__canvas.ascent.attrs.title, '374 m ascent');
 });
 
 console.log((failed ? '\n' : '\n') + passed + ' passed, ' + failed + ' failed');

@@ -23,21 +23,32 @@ globalThis.tdLayoutSpine = function tdLayoutSpine(canvasEl) {
       typeof spine.style !== 'object') return;
   var first = null;
   var last = null;
-  var badges = canvasEl.querySelectorAll('.td-form-section .sec-h .num');
-  for (var i = 0; i < badges.length; i++) {
-    var badge = badges[i];
-    if (!badge || typeof badge.getBoundingClientRect !== 'function') continue;
-    var br = badge.getBoundingClientRect();
-    // Skip plugin-hidden sections (display:none reports a zero rect).
-    if (!br || (br.width === 0 && br.height === 0)) continue;
-    var center = br.top + br.height / 2;
+  var lastBottom = null;
+  // Measure the SECTIONS, not only their badges: a badge that reports a zero
+  // rect (hidden/collapsed plugin section, or a render where the number has
+  // not laid out yet) used to END the rail there, so the line stopped after
+  // the last badge it could read (user report 2026-11-19: "the left roadmap
+  // line only shows in the section 1 and 2"). A section rect is the card the
+  // rail must reach, so it is the fallback anchor.
+  var sections = canvasEl.querySelectorAll('.td-form-section');
+  for (var si = 0; si < sections.length; si++) {
+    var sec = sections[si];
+    if (!sec || typeof sec.getBoundingClientRect !== 'function') continue;
+    var sr = sec.getBoundingClientRect();
+    if (!sr || (sr.width === 0 && sr.height === 0)) continue;
+    var num = (typeof sec.querySelector === 'function') ? sec.querySelector('.sec-h .num') : null;
+    var nr = (num && typeof num.getBoundingClientRect === 'function') ? num.getBoundingClientRect() : null;
+    var center = (nr && nr.height > 0) ? (nr.top + nr.height / 2) : (sr.top + Math.min(20, sr.height / 2));
     if (first === null) first = center;
     last = center;
+    lastBottom = sr.bottom;
   }
   if (first === null || last === null) return;
   var fr = forms.getBoundingClientRect();
   var top = Math.max(0, first - fr.top);
-  var height = Math.max(0, last - first);
+  // Reach the LAST SECTION's bottom as well as its badge centre: a missed or
+  // zero-height badge can no longer truncate the rail before the last card.
+  var height = Math.max(0, Math.max(last, lastBottom || last) - first);
   spine.style.top = top + 'px';
   spine.style.height = height + 'px';
 };;

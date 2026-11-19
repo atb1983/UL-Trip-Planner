@@ -318,6 +318,9 @@ globalThis.tdRefreshRouteBarMode = function tdRefreshRouteBarMode(canvasEl, stat
   if (bar.classList && typeof bar.classList.toggle === 'function') {
     bar.classList.toggle('td-route-bar--manual', quiet);
   }
+  if (typeof globalThis.tdSyncRouteBarClickable === 'function') {
+    try { globalThis.tdSyncRouteBarClickable(canvasEl); } catch (_) { /* hover is additive */ }
+  }
 };
 
 // The WHERE section's Calculate button. Delegates the routing itself to the
