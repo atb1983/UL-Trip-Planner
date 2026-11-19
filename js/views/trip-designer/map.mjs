@@ -1492,10 +1492,14 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
     set(chip, '#td-route-meta', (distTxt + ' · ' + durTxt));
     var actEl = chip.querySelector('#td-route-detail-act');
     if (actEl) actEl.textContent = meta.ico + ' ' + meta.label;
-    // The STOP count (waypoints − 2) is GONE from this row (user report: "we
-    // are repeating data"): it counted the same waypoint list as the counter
-    // below with a different number, so the row read "2 stops 4 waypoints" for
-    // one route. The counter is the one owner of the count.
+    // The waypoint counter states BOTH counts in one badge (user request
+    // 2026-11-18: "make the applied route card's waypoint counter also state
+    // stops, so one number covers both"). It used to be two chips in this row
+    // — "2 stops 4 waypoints" for one route — and then briefly only the
+    // waypoint count. One badge now reads "4 waypoints · 2 stops · 💧1 ⛰️1":
+    // the stops (the places BETWEEN the ends) are the same list expressed the
+    // way the road names them, so the reader sees one count, not two that
+    // disagree about what they are counting.
     //
     // Waypoint counter + per-type breakdown (user request: a badge counter
     // with the waypoints and their type). Counts every waypoint, then groups
@@ -1526,10 +1530,18 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
       // bucket and the breakdown just repeated the total back ("2 waypoints ·
       // 📍2", user report). The types still travel in the accessible title.
       if (untyped && order.length) parts.push('📍' + untyped);
+      // Stops = the places BETWEEN the two ends; a single-point or
+      // start→end route has none, so the badge keeps saying just its
+      // waypoints rather than "0 stops".
+      var _stopCount = _allWps.length > 2 ? (_allWps.length - 2) : 0;
+      var _stopTxt = '';
+      if (_stopCount === 1) _stopTxt = tdI18nFmt('designer.route.stopsOne', '1 stop', { n: 1 });
+      else if (_stopCount > 1) _stopTxt = tdI18nFmt('designer.route.stopsMany', '{n} stops', { n: _stopCount });
       wpsEl.textContent = _allWps.length
         ? ((_allWps.length === 1
           ? tdI18nFmt('designer.route.waypointsOne', '{n} waypoint', { n: 1 })
           : tdI18nFmt('designer.route.waypointsMany', '{n} waypoints', { n: _allWps.length }))
+          + (_stopTxt ? ' · ' + _stopTxt : '')
           + (parts.length ? ' · ' + parts.join(' ') : ''))
         : '';
       wpsEl.hidden = _allWps.length === 0;
@@ -1538,7 +1550,9 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
         for (var _li = 0; _li < order.length; _li++) labelParts.push(order[_li] + ' ' + counts[order[_li]]);
         if (untyped) labelParts.push('📍 ' + untyped);
         wpsEl.setAttribute('title', tdResolveBadgeText('designer.route.waypointsMany', '{n} waypoints')
-          .replace('{n}', String(_allWps.length)) + ': ' + labelParts.join(', '));
+          .replace('{n}', String(_allWps.length))
+          + (_stopTxt ? ' · ' + _stopTxt : '')
+          + ': ' + labelParts.join(', '));
       }
     }
     // Distance and ascent are NOT restated in this row (user request

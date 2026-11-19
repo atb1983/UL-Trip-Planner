@@ -11766,6 +11766,8 @@ async function runTests() {
     const taggedTxt = txt('#td-route-detail-waypoints');
     t.assert(taggedTxt.indexOf('4 waypoints') === 0 && taggedTxt.indexOf('💧1') !== -1,
       'a tagged route keeps the per-type breakdown (got "' + taggedTxt + '")');
+    t.assert(taggedTxt.indexOf('2 stops') !== -1,
+      'the SAME counter states the stops too — one number for both (got "' + taggedTxt + '")');
 
     // The cache half of the rule (chips stand down while the shared
     // OfflineMapAction control states the state on its own label) is proven in
