@@ -137,7 +137,15 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
       stepCount = (routeHelpers.routeSteps(appliedRoute) || []).length;
     }
   } catch (_) { stepCount = 0; }
-  var showSteps = !decision.canCalculate && stepCount > 0;
+  // The applied card ALREADY carries Directions, so the twin "View steps" CTA is
+  // redundant while that row is on screen (user request 2026-11-19: "hide
+  // [td-route-calc] if we are showing .td-route-applied"). Read the card's OWN
+  // `hidden` flag rather than the route object: the row is the thing the user
+  // sees, so the two surfaces cannot disagree about which one owns the entry.
+  var appliedCard = (typeof canvasEl.querySelector === 'function')
+    ? canvasEl.querySelector('#td-route-applied') : null;
+  var cardShown = !!(appliedCard && appliedCard.hidden === false);
+  var showSteps = !decision.canCalculate && stepCount > 0 && !cardShown;
   if (calcBtn) {
     if (typeof calcBtn.setAttribute === 'function') {
       calcBtn.setAttribute('data-mode', showSteps ? 'steps' : 'calc');
