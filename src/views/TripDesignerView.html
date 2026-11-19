@@ -11044,6 +11044,46 @@
   @media (prefers-reduced-motion: reduce) {
     .td-route-applied-actions > .td-route-fact { transition: none; }
   }
+  /* The OFFLINE controls answer the pointer like the rest of the row (user
+     request 2026-11-19: "give the offline control buttons (Cached / Download
+     map) the same hover response as the rest of the row"). They borrow their
+     look from the map card's chip family (.td-cma-btn / .td-route-action), whose
+     hover rules live in another section of this stylesheet — restated HERE, on
+     the row they actually sit in, so every chip in the row responds as one
+     vocabulary whatever class it happens to carry, and a hidden/busy control
+     never pretends to be pressable. */
+  .td-route-applied-actions > .td-cma-btn,
+  .td-route-applied-actions > .td-route-action {
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease,
+      filter 120ms ease, transform 120ms ease;
+  }
+  .td-route-applied-actions > .td-cma-btn:hover,
+  .td-route-applied-actions > .td-route-action:hover {
+    filter: brightness(1.15);
+    transform: translateY(-1px);
+  }
+  .td-route-applied-actions > .td-cma-btn:active,
+  .td-route-applied-actions > .td-route-action:active {
+    filter: brightness(1.05);
+    transform: translateY(0);
+  }
+  .td-route-applied-actions > .td-cma-btn:focus-visible,
+  .td-route-applied-actions > .td-route-action:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  .td-route-applied-actions > .td-cma-btn:disabled,
+  .td-route-applied-actions > .td-cma-btn[aria-busy=\"true\"],
+  .td-route-applied-actions > .td-route-action[aria-busy=\"true\"] {
+    cursor: progress;
+    transform: none;
+    filter: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .td-route-applied-actions > .td-cma-btn,
+    .td-route-applied-actions > .td-route-action { transition: none; }
+  }
   /* The route actions draw STROKE SVGs, not emoji (user request 2026-11-19:
      "stroke svgs"): the glyph rides the button's own colour and weight, so the
      icons and the labels share one visual language instead of three emoji with
