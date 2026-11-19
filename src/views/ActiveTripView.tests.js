@@ -15258,6 +15258,17 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       tester.assert(nightStart.canScore && nightStart.verdict === 'infeasible',
         'a 2 h night window is still graded (scored ' + nightStart.canScore
           + ', verdict ' + nightStart.verdict + ', available ' + nightStart.availableMin + ')');
+      // A DAY TRIP'S OWN WINDOW bounds day one (user report 2026-11: a
+      // 23:25 -> 23:59 day trip said "the window leaves 10 h 00 m" and called
+      // a 15.1 km run feasible). endMin is the return the range pill prints.
+      var nightWindow = w.atRouteFeasibility({ activity: 'run', distance: 15.1, durationDays: 1,
+        startMin: 23 * 60 + 25, sunsetMin: 18 * 60, endMin: 23 * 60 + 59 });
+      tester.assert(nightWindow.canScore && nightWindow.availableMin === 34,
+        'a 34 m window is graded as 34 m, not a walking day (got available '
+          + nightWindow.availableMin + ')');
+      tester.assert(nightWindow.verdict === 'infeasible' && nightWindow.sev === 'high',
+        'and a run the window cannot hold is severe (got ' + nightWindow.verdict
+          + ' / ' + nightWindow.sev + ')');
       var harsh = w.atRouteFeasibility({ activity: 'hike', distance: 50, durationDays: 1 });
       tester.assert(harsh.canScore && harsh.verdict === 'infeasible' && harsh.sev === 'high'
         && harsh.penalty >= 15,
