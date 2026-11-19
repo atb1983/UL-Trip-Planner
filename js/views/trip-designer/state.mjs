@@ -226,7 +226,18 @@ globalThis.WHERE_TEMPLATE = `
              control states the choice — so it is never focusable and the
              renderer (tdRenderRouteRoadmap) owns hidden / data-mode / width. -->
         <div class="td-roadmap-return" id="td-roadmap-return" aria-hidden="true" hidden>
-          <span class="td-roadmap-return-line"></span>
+          <span class="td-roadmap-return-line">
+            <!-- A CURVE, not a bar (user request 2026-11-19): the line leaves the
+                 last node, drops below the road and comes back to the start,
+                 so the return reads as a U-turn. The arc stretches with the
+                 road's width (preserveAspectRatio none) while the stroke keeps
+                 its weight (non-scaling-stroke); the arrowhead is CSS so it
+                 never distorts. -->
+            <svg class="td-roadmap-return-arc" viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+              <path d="M99 1 C 99 12.5, 1 12.5, 3 3" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-dasharray="5 4" stroke-linecap="round" vector-effect="non-scaling-stroke"></path>
+            </svg>
+          </span>
           <span class="td-roadmap-return-lbl" id="td-roadmap-return-lbl" data-i18n="designer.where.shape.hint">Returns to start</span>
         </div>
         <!-- ADD STOP LIVES ON THE ROAD (user request 2026-11-18: "use our new
@@ -265,7 +276,7 @@ globalThis.WHERE_TEMPLATE = `
           </div>
         <div class="td-route-conn" hidden>
           <span class="td-route-dist" id="td-route-dist" hidden>
-            <span class="td-route-dist-total" data-bind="td-route-dist-total"></span>
+            <span class="td-route-dist-total" data-bind="td-route-dist-total" aria-live="polite" aria-atomic="true"></span>
             <span class="td-route-dist-est" id="td-route-dist-est" data-i18n="designer.where.distEstimated" hidden>Estimated (straight line)</span>
             <span class="td-route-dist-legs td-sr-only" data-bind="td-route-dist-legs"></span>
           </span>

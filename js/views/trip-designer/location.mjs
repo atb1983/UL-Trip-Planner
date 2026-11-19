@@ -982,7 +982,14 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
     // between start and destination as well"): every gap between two placed
     // points gets its own +, so a waypoint can be added where it belongs
     // instead of only at the end of the road.
-    if (idx > 0 && destSet) {
+    if (idx > 0) {
+      // THE LEG RIDES THE GAP (user request 2026-11-19): the km describes the
+      // TRAVEL between two nodes, so it sits between them, on its own row under
+      // the +. Stacked under a node's name it made every node a different
+      // height and read as that place's own size.
+      var gap = doc.createElement('span');
+      gap.className = 'td-roadmap-gap';
+      if (destSet) {
       var ins = doc.createElement('button');
       ins.type = 'button';
       ins.className = 'td-roadmap-insert';
@@ -1004,7 +1011,24 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
         if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
         if (typeof tdInsertRouteStop === 'function') tdInsertRouteStop(canvasEl, idx);
       });
-      track.appendChild(ins);
+      gap.appendChild(ins);
+      }
+      var legKm = (slot.filled && legKmByPoint && slot.filledIndex > 0
+        && Number(legKmByPoint[slot.filledIndex]) > 0)
+        ? Number(legKmByPoint[slot.filledIndex]) : 0;
+      if (legKm > 0) {
+        var leg = doc.createElement('span');
+        leg.className = 'td-roadmap-leg ' + (slot.role === 'end' ? 'is-end' : 'is-stop');
+        leg.setAttribute('aria-hidden', 'true');
+        leg.textContent = _tdDistFmt(legKm) + ' km';
+        var prevName = '';
+        for (var pk = idx - 1; pk >= 0; pk--) {
+          if (slots[pk].filled) { prevName = slots[pk].label; break; }
+        }
+        leg.setAttribute('title', _tdDistFmt(legKm) + ' km from ' + prevName);
+        gap.appendChild(leg);
+      }
+      if (gap.childNodes && gap.childNodes.length) track.appendChild(gap);
     }
     var btn = doc.createElement('button');
     btn.type = 'button';
@@ -1034,25 +1058,8 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
     name.className = 'td-roadmap-name';
     name.textContent = slot.label;
     btn.appendChild(name);
-    // The distance FROM THE POINT ABOVE (user request 2026-11-18): the same
-    // numbers the total sums, so the parts always add up to the whole. It rides
-    // the node, not the pill, because the pill row is one line of controls and
-    // a second line there would fight the name's ellipsis.
-    var legIndex = slot.filledIndex;
-    var legKm = (slot.filled && legKmByPoint && legIndex > 0 && Number(legKmByPoint[legIndex]) > 0)
-      ? Number(legKmByPoint[legIndex]) : 0;
-    if (legKm > 0) {
-      var leg = doc.createElement('span');
-      leg.className = 'td-roadmap-leg';
-      leg.setAttribute('aria-hidden', 'true');
-      leg.textContent = _tdDistFmt(legKm) + ' km';
-      var prevName = '';
-      for (var pk = idx - 1; pk >= 0; pk--) {
-        if (slots[pk].filled) { prevName = slots[pk].label; break; }
-      }
-      leg.setAttribute('title', _tdDistFmt(legKm) + ' km from ' + prevName);
-      btn.appendChild(leg);
-    }
+    // The node states WHO it is (icon + name) and nothing else: the leg distance
+    // lives in the gap above it, so every node is the same two lines high.
     if (slot.filled) {
       btn.setAttribute('aria-haspopup', 'menu');
       btn.setAttribute('aria-expanded', 'false');
