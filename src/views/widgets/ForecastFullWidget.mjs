@@ -616,6 +616,68 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   // the trip's available locations — the base location first, then the
   // draft's destinations (waypoints/camps). Only the base pill has a fetched
   // forecast; selecting a waypoint pill shows the no-weather header state.
+  // ── Trip places for the location pills ────────────────────────
+  // The pills are keyed by the SAME ids `_buildLocationBar` renders (base,
+  // wp_<i>, dest), so a pill resolves to the place it names and the shared
+  // ForecastPlace model can answer for it. Reads the designer draft the bar
+  // itself reads (td_shell_designer_draft) — one place shape, one key.
+  function _fcfReadDraft() {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem('td_shell_designer_draft');
+        if (raw) return JSON.parse(raw);
+      }
+    } catch (_) {}
+    return null;
+  }
+  function _fcfBasePlace(homeLocation) {
+    if (!homeLocation || typeof homeLocation.lat !== 'number') return null;
+    var lon = typeof homeLocation.lon === 'number' ? homeLocation.lon : homeLocation.lng;
+    if (typeof lon !== 'number') return null;
+    return { lat: homeLocation.lat, lon: lon, name: homeLocation.name || '', label: homeLocation.name || '', key: 'base' };
+  }
+  function _fcfPlaceFromId(id, homeLocation, draft) {
+    if (!id || id === 'base') return _fcfBasePlace(homeLocation);
+    if (!draft) return null;
+    if (id.indexOf('wp_') === 0) {
+      var i = Number(id.slice(3));
+      var d = Array.isArray(draft.destinations) ? draft.destinations[i] : null;
+      if (!d) return null;
+      if (typeof d === 'string') return { lat: null, lon: null, name: d, label: d, key: id };
+      var dName = d.name || d.title || ('Waypoint ' + (i + 1));
+      return { lat: Number(d.lat), lon: Number(d.lon), name: dName, label: dName, key: id };
+    }
+    if (id === 'dest') {
+      return {
+        lat: Number(draft.destinationLat),
+        lon: Number(draft.destinationLon),
+        name: draft.destination || '',
+        label: draft.destination || '',
+        key: 'dest'
+      };
+    }
+    return null;
+  }
+  // Every place the pills offer, base first — the pool the 50 km reuse rule
+  // searches when this pill has no copy of its own.
+  function _fcfPlaces(homeLocation, draft) {
+    var out = [];
+    var base = _fcfBasePlace(homeLocation);
+    if (base) out.push(base);
+    if (draft) {
+      if (Array.isArray(draft.destinations)) {
+        for (var i = 0; i < draft.destinations.length; i++) {
+          var p = _fcfPlaceFromId('wp_' + i, homeLocation, draft);
+          if (p) out.push(p);
+        }
+      } else if (draft.destination) {
+        var dp = _fcfPlaceFromId('dest', homeLocation, draft);
+        if (dp) out.push(dp);
+      }
+    }
+    return out;
+  }
+
   function _buildLocationBar(homeLocation, selectedLoc, tripAware) {
     var locName = (homeLocation && homeLocation.name) || 'Base Location';
     selectedLoc = selectedLoc || 'base';
@@ -1558,7 +1620,8 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     var headerHtml = window.BaseWidget.header('🌤️', 'Forecast Detail', null, {
       metaHtml: _fcfHeaderMeta({
         demo: opts.demo, locName: locName, hazInfo: hazInfo, updatedAt: updAt,
-        noWeather: !opts.demo && slotEl.__fcfSelectedLoc && slotEl.__fcfSelectedLoc !== 'base'
+        noWeather: !opts.demo && !!slotEl.__fcfSelectedLoc && slotEl.__fcfSelectedLoc !== 'base'
+          && !slotEl.__fcfLocHasData
       }),
       actionsHtml: opts.demo ? '' : _fcfHeaderActions(),
       i18nKey: 'widget.title.forecastFull'
@@ -1582,7 +1645,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     // One decision per render, read from the slot's own mount context.
     var tripAware = _resolveTripSurface(slotEl);
     var body = '<div class="fcf-stack">' +
-      _buildLocationBar(homeLocation, slotEl.__fcfSelectedLoc, tripAware) + _buildDayTabs(wx, tripAware) + _buildDayDetails(wx, tripAware) +
+      _buildLocationBar(opts.baseLocation || homeLocation, slotEl.__fcfSelectedLoc, tripAware) + _buildDayTabs(wx, tripAware) + _buildDayDetails(wx, tripAware) +
       owLinkHtml +
       '</div>';
 
@@ -1609,6 +1672,30 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
             allPills[qi].setAttribute('aria-pressed', active ? 'true' : 'false');
           }
           slotEl.__fcfSelectedLoc = id;
+          // A trip place may already have its forecast cached — the designer
+          // caches every route cluster. Read it through the ONE shared place
+          // model, CACHE ONLY: switching places must never call the provider
+          // (user request 2026-11-19). A place with no copy (and no neighbour
+          // within 50 km) keeps the honest no-forecast note below.
+          var cachedWx = null;
+          var placeNow = null;
+          try {
+            if (typeof window !== 'undefined' && window.ForecastPlace
+                && typeof window.ForecastPlace.readCached === 'function') {
+              var draftNow = _fcfReadDraft();
+              placeNow = _fcfPlaceFromId(id, homeLocation, draftNow);
+              if (placeNow && typeof placeNow.lat === 'number' && typeof placeNow.lon === 'number') {
+                cachedWx = window.ForecastPlace.readCached(placeNow, _fcfPlaces(homeLocation, draftNow));
+              }
+            }
+          } catch (_) { cachedWx = null; }
+          slotEl.__fcfLocHasData = !!(cachedWx && Array.isArray(cachedWx.days) && cachedWx.days.length);
+          if (slotEl.__fcfLocHasData) {
+            // Paint the place's own payload; `baseLocation` keeps the BASE
+            // pill labelled with the home place, not this waypoint's name.
+            _render(slotEl, cachedWx, placeNow, { baseLocation: homeLocation });
+            return;
+          }
           var metaEl = slotEl.querySelector('.w-meta');
           if (metaEl) {
             if (id === 'base') {
@@ -1634,7 +1721,7 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
                 noForecastMsg = document.createElement('div');
                 noForecastMsg.id = 'fcf-no-forecast-msg';
                 noForecastMsg.className = 'fcf-empty';
-                noForecastMsg.innerHTML = '<p class="fcf-empty-text">⚠ ' + _esc(_t('widget.forecastFull.noWeather', 'No forecast for this location')) + '</p><p class="fcf-empty-text" style="font-weight:400;font-size:11px;color:var(--text-secondary,#94a3b8);">Forecast data is only available for your home location.</p>';
+                noForecastMsg.innerHTML = '<p class="fcf-empty-text">⚠ ' + _esc(_t('widget.forecastFull.noWeather', 'No forecast for this location')) + '</p><p class="fcf-empty-text" style="font-weight:400;font-size:11px;color:var(--text-secondary,#94a3b8);">' + _esc(_t('widget.forecastFull.noWeatherSub', 'Open this trip in the Designer once to cache this place\'s forecast.')) + '</p>';
                 stack.appendChild(noForecastMsg);
               }
             }

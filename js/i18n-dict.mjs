@@ -9864,6 +9864,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.more.calendarFailed': 'Could not open your calendar',
     'at.more.exportPdf': 'Export PDF',
     'at.more.exportGpx': 'Export GPX (route)',
+    'widget.forecastFull.noWeatherSub': "Open this trip in the Designer once to cache this place's forecast.",
     'at.more.discard': 'Discard Trip',
     'at.sidebar.expand': 'Expand sidebar',
     'at.sidebar.collapse': 'Collapse sidebar',
@@ -20409,6 +20410,7 @@ const TD_ATTR_BRIDGE_DICT = {
 
     'at.more.exportPdf': 'Exportar PDF',
     'at.more.exportGpx': 'Exportar GPX (ruta)',
+    'widget.forecastFull.noWeatherSub': 'Abre este viaje en el Diseñador una vez para guardar el pronóstico de este lugar.',
     'at.more.discard': 'Descartar viaje',
     'at.sidebar.expand': 'Expandir barra lateral',
     'at.sidebar.collapse': 'Contraer barra lateral',
