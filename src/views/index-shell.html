@@ -406,6 +406,11 @@
   <script type="module" src="/js/trip-dialed-storage.mjs"></script>
   <script type="module" src="/js/plugin-event-bus.mjs"></script>
   <script type="module" src="/js/cached-rpc.mjs"></script>
+  <!-- Shared forecast place model (js/forecast-place.mjs) — the ONE owner of
+       place resolution, the cache-ONLY read, the explicit refresh, and the
+       50 km reuse rule (two places in one weather cell share one forecast).
+       Loaded after cached-rpc.mjs because refresh() is built on it. -->
+  <script type="module" src="/js/forecast-place.mjs"></script>
   <script type="module" src="/js/weather-feel-display.mjs"></script>
   <script type="module" src="/js/offline-outbox.mjs"></script>
   <!-- Cross-tab change relay (js/cross-tab-sync.mjs). A mutation this tab
