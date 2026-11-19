@@ -269,15 +269,25 @@
   /** The bar's summary line: distance · duration · stops for whatever the
    *  preview above is drawing (a loaded/calculated route, or the trip's own
    *  straight-line chain). Empty when there is nothing to describe. */
-  function routeSummaryText(route, pts, chainFromTrip) {
+  function routeSummaryText(route, pts, chainFromTrip, state) {
     var parts = [];
     var km = null;
     var durSec = 0;
+    // A ROUND TRIP INCLUDES THE WAY BACK (user report 2026-11-19: the preview
+    // read "Straight line · 7,5 km" beside a strip reading "15 km round trip").
+    // The distance and the time this card states are ONE-WAY figures — the
+    // chain's haversine, a route's own line — so the shape doubles both, the
+    // same rule the WHERE strip and tdTripDistanceKm apply.
+    var round = !!(state && state.roundTrip);
+    var shapeLabel = round
+      ? resolveText('designer.where.shape.roundTrip', 'Round trip')
+      : resolveText('designer.canvas.map.straightLine', 'Straight line');
     if (chainFromTrip) {
-      parts.push(resolveText('designer.canvas.map.straightLine', 'Straight line'));
+      parts.push(shapeLabel);
       var sl = straightLineKm(pts);
       if (sl) km = parseFloat(sl);
     } else if (route) {
+      if (round) parts.push(shapeLabel);
       var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
       var st = null;
       if (RU && typeof RU.computeRouteStats === 'function') {
@@ -288,6 +298,10 @@
       if (d != null && d > 0) km = d;
       durSec = (st && typeof st.duration === 'number' && st.duration > 0) ? st.duration
         : ((typeof route.duration === 'number' && route.duration > 0) ? route.duration : 0);
+    }
+    if (round) {
+      if (km != null) km = km * 2;
+      if (durSec > 0) durSec = durSec * 2;
     }
     if (km != null) parts.push(formatDistanceKm(km));
     if (durSec > 0) parts.push(formatRouteDuration(durSec));
@@ -647,9 +661,12 @@
       var routeName = chainFromTrip
         ? resolveText('designer.canvas.map.tripChain', 'Your trip')
         : String(route.name || 'Route');
+      // The position line quotes the same distance the bar does, so a round
+      // trip's way-back is counted here too (one number, two readings).
       var chainKm = chainFromTrip
         ? straightLineKm(routePts)
         : ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance.toFixed(1) : '0');
+      if (chainKm && state && state.roundTrip) chainKm = (parseFloat(chainKm) * 2).toFixed(1);
       if (pin) pin.style.display = 'none';
       if (coords) coords.textContent = routePts.length + ' waypoints' + (chainKm ? ' · ' + chainKm + ' km' : '');
       if (hint) hint.textContent = chainFromTrip
@@ -701,7 +718,7 @@
     // never renders an empty strip under the map.
     var actionsEl = mapCard.querySelector('#td-canvas-map-actions');
     var statsEl = mapCard.querySelector('[data-bind="canvas-map-stats"]');
-    var summary = routePts.length >= 2 ? routeSummaryText(route, routePts, chainFromTrip) : '';
+    var summary = routePts.length >= 2 ? routeSummaryText(route, routePts, chainFromTrip, state) : '';
     if (statsEl) {
       statsEl.textContent = summary || '—';
       statsEl.setAttribute('aria-label', resolveText('designer.canvas.map.summaryAria', 'Route summary'));

@@ -639,7 +639,10 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
     cacheAllBtn.__tdWired = true;
     cacheAllBtn.addEventListener('click', function (ev) {
       if (ev && ev.preventDefault) ev.preventDefault();
-      if (typeof globalThis.tdCacheEverything === 'function') globalThis.tdCacheEverything(canvasEl);
+      // forceRefresh, like the save CTA's pass (wiring.mjs): "Cache
+      // everything" is a user asking for a cache NOW, so a TTL-valid entry
+      // is not an answer. One cache behaviour, two entry points.
+      if (typeof globalThis.tdCacheEverything === 'function') globalThis.tdCacheEverything(canvasEl, { forceRefresh: true });
     });
   }
 
