@@ -287,7 +287,6 @@ globalThis.WHERE_TEMPLATE = `
             <span class="td-route-dist-legs td-sr-only" data-bind="td-route-dist-legs"></span>
           </span>
         </div>
-      </div>
         </div>
       </div>
       <!-- Route actions live in #td-route-bar, which is the PANEL's footer
