@@ -10789,6 +10789,42 @@
     gap: 6px;
     margin: 0;
   }
+  /* SEGMENTS, not pills inside a pill (user request 2026-11-19): the capsule is
+     the ONLY frame. Each option loses its own border and fill, and the chosen
+     one becomes the filled half of one switch with two positions. 44px tall so
+     the segment is a full touch target, not a 30px sliver. */
+  .td-route-shapebar .td-route-shape {
+    gap: 2px;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+  .td-route-shapebar .td-route-shape-opt {
+    min-height: 44px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-secondary, #cbd5e1);
+    font-size: 11px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .td-route-shapebar .td-route-shape-opt:hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .td-route-shapebar .td-route-shape-opt.is-active,
+  .td-route-shapebar .td-route-shape-opt[aria-checked="true"] {
+    background: color-mix(in srgb, var(--accent, #38bdf8) 18%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #38bdf8) 45%, transparent);
+    color: var(--text-primary, #e2e8f0);
+  }
+  .td-route-shapebar .td-route-shape-opt:focus-visible {
+    outline: 2px solid var(--accent, #38bdf8);
+    outline-offset: 2px;
+  }
   .td-route-detail-status {
     display: inline-flex;
     align-items: center;
