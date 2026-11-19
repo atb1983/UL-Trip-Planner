@@ -17342,11 +17342,15 @@ async function runTests() {
       'clear also resets start/destination pills + extra stops (got origin: ' +
       (st2 && st2.origin) + ')');
 
-    // Tapping the applied chip re-opens the saved-routes drawer (swap).
+    // Tapping anywhere on the applied CARD re-opens the saved-routes drawer
+    // (swap). Its icon/meta sliver stopped being a button of its own (user
+    // request 2026-11-19), so the listener lives on the card.
     sandbox.tdApplyRoute(sb.canvas, savedRoute);
-    const appliedBtn = sb.canvas.querySelector('#td-route-applied-btn');
-    if (appliedBtn && typeof appliedBtn._clickHandlers === 'object') {
-      (appliedBtn._clickHandlers.click || []).forEach(function (fn) { fn(); });
+    const appliedCardEl = sb.canvas.querySelector('#td-route-applied');
+    if (appliedCardEl && typeof appliedCardEl._clickHandlers === 'object') {
+      (appliedCardEl._clickHandlers.click || []).forEach(function (fn) {
+        fn({ target: appliedCardEl });
+      });
     }
     const picker2 = sb.canvas.querySelector('#td-route-picker');
     t.assert(picker2 && picker2.classList.contains('open'),

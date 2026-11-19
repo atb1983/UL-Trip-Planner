@@ -2073,11 +2073,31 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
       }
     });
   }
-  // Tapping the applied chip re-opens the saved-routes drawer (swap
-  // routes); the ✕ sibling stays the clear affordance.
-  var appliedBtn = canvasEl.querySelector('#td-route-applied-btn');
-  if (appliedBtn) {
-    appliedBtn.addEventListener('click', function () {
+  // The WHOLE applied card opens the saved-routes drawer (user request
+  // 2026-11-19: "remove the tappable feature here, we need to enable it for the
+  // whole id=td-route-applied"). The icon + duration sliver used to be a button
+  // and only that sliver answered; it is inert text now, so one delegated
+  // listener owns the surface. Controls inside keep their own click — the ✕,
+  // Directions, Save, Download, Calculate and the map preview all match the
+  // closest() guard, which is why the drawer never opens on top of them.
+  var appliedCard = canvasEl.querySelector('#td-route-applied');
+  if (appliedCard && !appliedCard._tdSwapWired) {
+    appliedCard._tdSwapWired = true;
+    appliedCard.addEventListener('click', function (e) {
+      var node = e && e.target;
+      var control = (node && typeof node.closest === 'function')
+        ? node.closest('button, a, input, select, textarea, [role="button"]')
+        : null;
+      if (control) return;
+      tdOpenRoutePicker(canvasEl);
+    });
+    // Keyboard half of the same affordance: the card carries tabindex 0 and a
+    // role of group, and Enter/Space open the picker. Events that started on a
+    // child control are ignored, so activating Save never also swaps routes.
+    appliedCard.addEventListener('keydown', function (e) {
+      if (!e || e.target !== appliedCard) return;
+      if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
+      if (typeof e.preventDefault === 'function') e.preventDefault();
       tdOpenRoutePicker(canvasEl);
     });
   }
