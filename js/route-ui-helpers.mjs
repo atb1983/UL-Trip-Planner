@@ -692,21 +692,96 @@ export function routeStepDistanceLabel(distM) {
  * Returns '' when the route carries no steps, so a caller can insert it
  * without re-checking.
  */
+/**
+ * The route's steps split into LEGS — one per router segment, labelled with the
+ * two waypoints it joins when the waypoint list lines up with the segments.
+ *
+ * A 350-step route is one undifferentiated list otherwise (user request
+ * 2026-11-19: "group the step-by-step list by leg or distance"). The router
+ * already answers "which leg" — it returns one `steps` array per segment — so
+ * this reads that structure instead of inventing boundaries.
+ *
+ * Returns ONE leg carrying every step whenever the segments do not account for
+ * all of them: a grouping that hid a step would be worse than a flat list.
+ */
+export function routeStepLegs(route, steps) {
+  var flat = Array.isArray(steps) ? steps : routeSteps(route);
+  var segs = (route && route.routeFeature && route.routeFeature.properties
+    && route.routeFeature.properties.segments) || [];
+  var wps = (route && Array.isArray(route.waypoints)) ? route.waypoints : [];
+  // Segment i joins waypoint i to waypoint i+1 — only trusted when the counts
+  // prove it, so a leg never wears another place's name.
+  var named = wps.length === segs.length + 1;
+  var legs = [];
+  var counted = 0;
+  for (var s = 0; s < segs.length; s++) {
+    var seg = segs[s] || {};
+    if (!seg.steps || !seg.steps.length) continue;
+    legs.push({
+      index: legs.length + 1,
+      from: named ? String((wps[s] && wps[s].name) || '') : '',
+      to: named ? String((wps[s + 1] && wps[s + 1].name) || '') : '',
+      distance: Number(seg.distance) || 0,
+      steps: seg.steps
+    });
+    counted += seg.steps.length;
+  }
+  if (!legs.length || counted !== flat.length) {
+    var total = 0;
+    for (var i = 0; i < flat.length; i++) total += Number(flat[i] && flat[i].distance) || 0;
+    return [{ index: 1, from: '', to: '', distance: total, steps: flat }];
+  }
+  return legs;
+}
+
 export function routeStepsHtml(route, opts) {
   opts = opts || {};
   var steps = routeSteps(route);
   if (!steps.length) return '';
   var pre = opts.prefix || 'rsh-step';
   var cont = opts.continueLabel || t('panel.savedRoutes.stepContinue', 'Continue');
+  var legs = routeStepLegs(route, steps);
+  // A header only earns its line when there is more than one leg to tell apart.
+  var multi = legs.length > 1;
+  // Inside a single leg, a divider every 10 km keeps a long list scannable
+  // without pretending to know where one stage of the trip ends.
+  var MARK_M = 10000;
   var h = '<ol class="' + pre + '-list">';
-  for (var i = 0; i < steps.length; i++) {
-    var step = steps[i] || {};
-    var instr = String(step.instruction || cont).replace(/<[^>]*>/g, '');
-    h += '<li class="' + pre + '-row">'
-      + '<span class="' + pre + '-num" aria-hidden="true">' + (i + 1) + '</span>'
-      + '<span class="' + pre + '-instr">' + esc(instr) + '</span>'
-      + '<span class="' + pre + '-dist">' + routeStepDistanceLabel(step.distance) + '</span>'
-      + '</li>';
+  var num = 0;
+  for (var g = 0; g < legs.length; g++) {
+    var leg = legs[g];
+    if (multi) {
+      var kicker = t('panel.savedRoutes.stepLeg', 'Leg {n}').replace('{n}', String(leg.index));
+      var meta = '';
+      if (leg.from && leg.to) meta = leg.from + ' \u2192 ' + leg.to + ' \u00b7 ';
+      meta += leg.steps.length + ' ' + t('panel.savedRoutes.stepsWord', 'steps');
+      if (leg.distance > 0) meta += ' \u00b7 ' + routeStepDistanceLabel(leg.distance);
+      h += '<li class="' + pre + '-leg">'
+        + '<span class="' + pre + '-leg-kicker">' + esc(kicker) + '</span>'
+        + '<span class="' + pre + '-leg-meta">' + esc(meta) + '</span>'
+        + '</li>';
+    }
+    var doneM = 0;
+    var nextMark = MARK_M;
+    for (var s = 0; s < leg.steps.length; s++) {
+      var step = leg.steps[s] || {};
+      var instr = String(step.instruction || cont).replace(/<[^>]*>/g, '');
+      num++;
+      h += '<li class="' + pre + '-row">'
+        + '<span class="' + pre + '-num" aria-hidden="true">' + num + '</span>'
+        + '<span class="' + pre + '-instr">' + esc(instr) + '</span>'
+        + '<span class="' + pre + '-dist">' + routeStepDistanceLabel(step.distance) + '</span>'
+        + '</li>';
+      doneM += Number(step.distance) || 0;
+      // A divider after the step that crossed the milestone (never after the
+      // last step of a leg — the leg header already announces the next one).
+      if (s < leg.steps.length - 1 && doneM >= nextMark) {
+        h += '<li class="' + pre + '-mark">'
+          + esc(t('panel.savedRoutes.stepMarkAt', 'At {dist}').replace('{dist}', routeStepDistanceLabel(nextMark)))
+          + '</li>';
+        while (doneM >= nextMark) nextMark += MARK_M;
+      }
+    }
   }
   return h + '</ol>';
 }
@@ -1839,6 +1914,7 @@ if (typeof window !== 'undefined') {
     routeSteps: routeSteps,
     routeStepDistanceLabel: routeStepDistanceLabel,
     routeStepsHtml: routeStepsHtml,
+    routeStepLegs: routeStepLegs,
     projectRouteSvg: projectRouteSvg,
     resolveActiveRoute: resolveActiveRoute,
     findSavedRoute: findSavedRoute,

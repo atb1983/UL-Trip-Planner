@@ -10213,6 +10213,48 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
+  /* The list is grouped by LEG (user request 2026-11-19): a 300-step route is
+     otherwise an undifferentiated wall. A leg header names the two places it
+     joins; a distance divider marks every 10 km inside a long leg. */
+  .td-route-dirs-step-leg {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 8px;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.10);
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--td-accent, #06b6d4);
+  }
+  .td-route-dirs-step-leg:first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+  .td-route-dirs-step-leg-meta {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--text-tertiary, #94a3b8);
+  }
+  .td-route-dirs-step-mark {
+    align-self: flex-start;
+    margin: 4px 0 0;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px dashed rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.05);
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    color: var(--text-secondary);
+  }
 
   .td-route-roadmap {
     position: relative;
