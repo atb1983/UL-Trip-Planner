@@ -9935,92 +9935,11 @@ async function runTests() {
     sb.sandbox.window.__tdForecastOrigin = undefined;
     sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
 
-    // (a) Waypoint strip: destination + waypoints render, primary highlighted.
-    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    const wpStrip = sb.canvas.querySelector('#td-env-waypoints');
-    const wpList = sb.canvas.querySelector('#td-env-waypoints-list');
-    t.assert(wpStrip && wpStrip.hidden === false, 'waypoint strip visible when route has stops');
-    // The mock node's innerHTML getter stops at the first nested </span>, so
-    // slice the strip out of the canvas markup instead — the order of the
-    // chips is the contract (stops first, destination last, in travel order).
-    const stripHtml = (() => {
-      const h = sb.canvas._innerHTML;
-      const from = h.indexOf('id="td-env-waypoints-list"');
-      if (from === -1) return '';
-      return h.slice(from, h.indexOf('</div>', from));
-    })();
-    // Rows, not emoji chips: the mountain glyph is mapped to stroke SVG by the
-    // renderer, so the assertions read the LABEL (the icon's own contract is
-    // pinned by the icon test).
-    t.assert(wpList && stripHtml.indexOf('class="td-env-wp td-env-wp-primary"') !== -1
-      && stripHtml.indexOf('Yosemite') !== -1,
-      'destination row carries the primary class (got "' + stripHtml + '")');
-    t.assert(stripHtml.indexOf('Camp 2') !== -1
-      && stripHtml.indexOf('Camp 2') < stripHtml.lastIndexOf('Yosemite'),
-      'waypoint rows render stops before the destination (got "' + stripHtml + '")');
-
-    // (a2) The strip is a VERTICAL list, a round trip closes with the START
-    //      again, and the estimated time per row comes from the trail timeline
-    //      (TripItinerarySchedule) — the user request behind this pass.
-    st.roundTrip = true;
-    sb.sandbox.window.TripItinerarySchedule = {
-      readTripItinerarySchedule: function () {
-        return { version: 1, stops: [
-          { waypointId: 'wp-0', index: 0, name: 'Mock City', kind: 'start', plannedDepartureAt: '2026-08-14T06:00:00' },
-          { waypointId: 'wp-1', index: 1, name: 'Camp 2', kind: 'stop', plannedArrivalAt: '2026-08-14T08:30:00' },
-          { waypointId: 'wp-2', index: 2, name: 'Summit', kind: 'stop', plannedArrivalAt: '2026-08-14T11:00:00' },
-          { waypointId: 'wp-3', index: 3, name: 'Yosemite', kind: 'destination', plannedArrivalAt: '2026-08-14T14:15:00' },
-          { waypointId: 'wp-return', index: 4, name: 'Mock City', kind: 'return', plannedArrivalAt: '2026-08-16T17:45:00' },
-        ], overnightCamps: [] };
-      },
-      formatScheduleTime: function (iso) {
-        const m = /T(\d{2}):(\d{2})/.exec(String(iso || ''));
-        return m ? m[1] + ':' + m[2] : '';
-      },
-    };
-    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    const roundHtml = (() => {
-      const h = sb.canvas._innerHTML;
-      const from = h.indexOf('id="td-env-waypoints-list"');
-      return from === -1 ? '' : h.slice(from, h.indexOf('</div>', from));
-    })();
-    t.assert(roundHtml.indexOf('td-env-wp-conn') === -1,
-      'rows stack vertically — no → connectors (got "' + roundHtml + '")');
-    t.assert(roundHtml.indexOf('06:00') !== -1 && roundHtml.indexOf('14:15') !== -1,
-      'each row carries the trail timeline\u2019s estimated time (got "' + roundHtml + '")');
-    t.assert(roundHtml.lastIndexOf('Mock City') > roundHtml.indexOf('Yosemite'),
-      'a round trip closes with the START again, after the destination (got "' + roundHtml + '")');
-    t.assert(roundHtml.indexOf('17:45') !== -1, 'the return row carries the return ETA');
-    t.assert(roundHtml.indexOf('td-env-wp-return') !== -1, 'the return row is marked as such');
-    st.roundTrip = false;
-    sb.sandbox.window.TripItinerarySchedule = undefined;
-
-    // (c) Start + end, no stops → the strip states the PAIR. It used to be
-    // hidden for exactly this case, which is the one that must show: the card
-    // began the chain at the first STOP, so a picked start vanished (user
-    // report 2026-11: the Where section had ciudad real → stop → destination
-    // and the card showed only stop → destination).
-    st.destinations = [];
-    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    const pairHtml = (() => {
-      const h = sb.canvas._innerHTML;
-      const from = h.indexOf('id="td-env-waypoints-list"');
-      if (from === -1) return '';
-      return h.slice(from, h.indexOf('</div>', from));
-    })();
-    t.assert(wpStrip && wpStrip.hidden === false, 'start + end → strip states the pair');
-    t.assert(pairHtml.indexOf('Mock City') !== -1
-      && pairHtml.indexOf('Mock City') < pairHtml.indexOf('Yosemite'),
-      'the START leads the chain (got "' + pairHtml + '")');
-
-    // (c2) Same trip with no start → nothing to chain.
-    st.origin = '';
-    st.originName = '';
-    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    t.assert(wpStrip && wpStrip.hidden === true, 'no start and no stops → strip hidden');
-    st.origin = 'Mock City';
-    st.originName = 'Mock City';
-
+    // The env card\u2019s Route band and its waypoint strip were REMOVED (user
+    // request 2026-11-19): the WHERE roadmap is the one surface that names the
+    // trip\u2019s places in travel order, so the assertions that pinned a second
+    // copy (rows, order, schedule times, start+end pairing, visibility) are
+    // gone with it.
     // (d) Multi-day window aggregate: banner cond swaps + the temp range
     //     now lives in env-temp-now (the #td-env-wx-range line was removed
     //     per user request).
@@ -10087,16 +10006,13 @@ async function runTests() {
     sbX.sandbox.window.__tdLastWeatherData = { temp: 10, wind: 25, humidity: 40, rain: 0, condition: 'Clear', days: [], _fetchedAt: Date.now() };
     sbX.sandbox.window.__tdForecastOrigin = undefined;
     sbX.sandbox.tdRefreshEnvironmentPreview(sbX.canvas, stX);
-    // Slice the strip out of the canvas markup: the mock node's innerHTML
-    // getter stops at the first nested </span>, and the destination (the
-    // user-controlled name under test) renders last.
-    const stripX = (() => {
-      const h = sbX.canvas._innerHTML;
-      const from = h.indexOf('id="td-env-waypoints-list"');
-      return from === -1 ? '' : h.slice(from, h.indexOf('</div>', from));
-    })();
-    t.assert(stripX.indexOf('&lt;img') !== -1 && stripX.indexOf('<img src=x') === -1,
-      'waypoint names are HTML-escaped (no raw markup in the strip)');
+    // The Route band's strip was REMOVED (user request 2026-11-19), so its
+    // escaping boundary is gone with it; the property that must survive is the
+    // card-wide one: a hostile place name NEVER reaches the card as markup. The
+    // assertion is now surface-agnostic instead of slicing one strip.
+    const htmlX = String(sbX.canvas._innerHTML || '');
+    t.assert(htmlX.indexOf('<img src=x') === -1,
+      'a hostile place name never reaches the card as markup');
   });
 
   // Group 15b5 — Freshness banner cached / stale (mockup contract: green
@@ -11569,9 +11485,6 @@ async function runTests() {
     t.assert(sel && sel._children && sel._children.length === 3,
       'route applied: chips list Home + Waypoint + Destination (got ' +
       (sel && sel._children && sel._children.length) + ')');
-    const wpStripBefore = sb.canvas.querySelector('#td-env-waypoints');
-    t.assert(wpStripBefore && wpStripBefore.hidden === false,
-      'route applied: waypoint strip visible');
 
     // Remove the loaded route, then the refresh the clear path triggers.
     sb.sandbox.tdClearRoute(sb.canvas);
@@ -11588,9 +11501,6 @@ async function runTests() {
     const locInner = sb.canvas.querySelector('.td-env-loc-row-inner');
     t.assert(locInner && locInner.hidden === true,
       'route cleared: location row inner hidden');
-    const wpStrip = sb.canvas.querySelector('#td-env-waypoints');
-    t.assert(wpStrip && wpStrip.hidden === true,
-      'route cleared: waypoint strip hidden');
   });
 
   // Group 23b3c — Loading a saved route fills the trip's OWN fields, not just
@@ -11671,18 +11581,9 @@ async function runTests() {
     t.assert(st.ascent === 640 && st.startElev === 120 && st.endElev === 340,
       'apply: route elevation lands on the trip (got ascent=' + st.ascent + ' start=' + st.startElev + ' end=' + st.endElev + ')');
 
-    // The conditions-card strip reads in travel order with the route's OWN
-    // point types — previously it listed the destination first, backwards.
-    sb.sandbox.tdRefreshEnvironmentPreview(sb.canvas, st);
-    const strip = (() => {
-      const h = sb.canvas._innerHTML;
-      const from = h.indexOf('id="td-env-waypoints-list"');
-      return from === -1 ? '' : h.slice(from, h.indexOf('</div>', from));
-    })();
-    t.assert(strip.indexOf('💧 Beck Head') !== -1
-      && strip.indexOf('💧 Beck Head') < strip.indexOf('🛖 Base Camp')
-      && strip.indexOf('⛰️ Summit Cairn') < strip.indexOf('🛖 Base Camp'),
-      'apply: waypoint strip runs in travel order with the route\u2019s point types (got "' + strip + '")');
+    // The conditions card's route strip was REMOVED (user request 2026-11-19):
+    // the WHERE roadmap owns the travel order now, so there is nothing to pin
+    // here about a second copy of the chain.
 
     // Clear → exactly the pre-load values return (no route data left behind).
     sb.sandbox.tdClearRoute(sb.canvas);
@@ -18835,7 +18736,9 @@ async function runTests() {
     const st = sb.sandbox.window.__tripDesignerState;
 
     // ── (a) Five bands, declared in order, each naming what it needs ──────
-    const order = ['forecast', 'conditions', 'plan', 'assessment', 'route'];
+    // 'route' is gone with the Route band (user request 2026-11-19): the WHERE
+    // roadmap is the surface that lists the trip's places now.
+    const order = ['forecast', 'conditions', 'plan', 'assessment'];
     const html = sb.canvas._innerHTML || '';
     let at = -1;
     order.forEach((id) => {
@@ -18846,8 +18749,6 @@ async function runTests() {
     });
     t.assert(/data-env-band="conditions"[^>]*data-env-band-needs="td-env-weather-grid td-env-envelope"/.test(html),
       'the Conditions band declares the ids it needs');
-    t.assert(/data-env-band="route"[^>]*data-env-band-needs="td-env-waypoints"/.test(html),
-      'the Route band declares the waypoint strip as its need');
 
     // ── (b) Each secondary line sits INSIDE the band that owns the fact ───
     // The exact trip times belong to the Forecast band, the whole-route
