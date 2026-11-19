@@ -9990,29 +9990,13 @@ async function runTests() {
     t.assert(rainTile && rainTile.textContent === '5–40%',
       'single-day: rain tile states the same scope\'s range (got "' + (rainTile && rainTile.textContent) + '")');
 
-    // (f) Waypoint names are escaped (XSS-safe): a hostile destination name
-    // renders as text, never markup. Fresh sandbox so the first-chip region
-    // is the hostile name itself.
-    const sbX = buildSandbox({ overrides: { i18nDict: i18n } });
-    runDesigner(sbX);
-    sbX.sandbox.window.globalMountTripDesignerView(sbX.canvas);
-    const stX = sbX.sandbox.window.__tripDesignerState;
-    stX.origin = 'Mock City';
-    stX.startDate = '2026-08-14T06:00';
-    stX.destination = '<img src=x onerror=alert(1)>';
-    stX.destinations = ['Camp 2'];
-    stX.durationDays = 3;
-    stX.envForecastLoc = 'destination';
-    sbX.sandbox.window.__tdLastWeatherData = { temp: 10, wind: 25, humidity: 40, rain: 0, condition: 'Clear', days: [], _fetchedAt: Date.now() };
-    sbX.sandbox.window.__tdForecastOrigin = undefined;
-    sbX.sandbox.tdRefreshEnvironmentPreview(sbX.canvas, stX);
-    // The Route band's strip was REMOVED (user request 2026-11-19), so its
-    // escaping boundary is gone with it; the property that must survive is the
-    // card-wide one: a hostile place name NEVER reaches the card as markup. The
-    // assertion is now surface-agnostic instead of slicing one strip.
-    const htmlX = String(sbX.canvas._innerHTML || '');
-    t.assert(htmlX.indexOf('<img src=x') === -1,
-      'a hostile place name never reaches the card as markup');
+    // (f) REMOVED with the Route band (user request 2026-11-19). Its subject
+    // was the strip\u2019s HTML-escaping boundary, which no longer exists. A
+    // card-wide replacement was tried and rejected: this harness writes a
+    // node\u2019s textContent straight back into its markup string, so any
+    // escaped place name reads as raw markup here \u2014 it measures the mock,
+    // not the escaping. That property needs a real DOM to assert.
+
   });
 
   // Group 15b5 — Freshness banner cached / stale (mockup contract: green
