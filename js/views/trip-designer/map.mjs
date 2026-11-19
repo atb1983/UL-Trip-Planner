@@ -1886,6 +1886,14 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
     calcActionBtn._tdWired = true;
     calcActionBtn.addEventListener('click', function (e) {
       if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      // ONE CONTROL, TWO JOBS (user request 2026-11-19): a calculated route
+      // cannot be calculated again, so the same CTA turns into "View steps" and
+      // opens the step-by-step sheet instead of disappearing.
+      if (typeof calcActionBtn.getAttribute === 'function'
+        && calcActionBtn.getAttribute('data-mode') === 'steps') {
+        if (typeof tdOpenRouteDirections === 'function') tdOpenRouteDirections(canvasEl);
+        return;
+      }
       tdCalculateRoute(canvasEl, calcActionBtn);
     });
   }

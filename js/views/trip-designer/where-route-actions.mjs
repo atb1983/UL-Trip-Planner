@@ -122,11 +122,42 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
         route: canvasEl._tdRoute || null
       })
     : { canCalculate: false, canSave: false };
-  if (calcBtn) calcBtn.hidden = !decision.canCalculate;
   if (saveBtn) saveBtn.hidden = !decision.canSave;
+  // A CALCULATED route cannot be calculated again, but its steps still need a
+  // way in. The same CTA becomes "View steps" and opens the step sheet the
+  // Directions chip opens (user request 2026-11-19: "once the route is
+  // calculated, the CTA goes but there is no indication of how to see the step
+  // by step"). One button, two jobs, so the row keeps its shape and the route
+  // lifecycle stays in one place.
+  var appliedRoute = canvasEl._tdRoute || null;
+  var stepCount = 0;
+  try {
+    var routeHelpers = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    if (appliedRoute && routeHelpers && typeof routeHelpers.routeSteps === 'function') {
+      stepCount = (routeHelpers.routeSteps(appliedRoute) || []).length;
+    }
+  } catch (_) { stepCount = 0; }
+  var showSteps = !decision.canCalculate && stepCount > 0;
+  if (calcBtn) {
+    if (typeof calcBtn.setAttribute === 'function') {
+      calcBtn.setAttribute('data-mode', showSteps ? 'steps' : 'calc');
+    }
+    var calcLabel = (typeof calcBtn.querySelector === 'function')
+      ? calcBtn.querySelector('#td-route-calc-label') : null;
+    if (calcLabel) {
+      var labelKey = showSteps ? 'designer.where.viewSteps' : 'designer.canvas.map.calculate';
+      var labelText = showSteps ? 'View steps' : 'Calculate route';
+      // The key moves WITH the text so the i18n walker and this write can never
+      // disagree about which sentence the control is showing.
+      if (typeof calcLabel.setAttribute === 'function') calcLabel.setAttribute('data-i18n', labelKey);
+      calcLabel.textContent = (typeof tdI18nText === 'function')
+        ? tdI18nText(labelKey, labelText) : labelText;
+    }
+    calcBtn.hidden = !(decision.canCalculate || showSteps);
+  }
   // The strip holds the Calculate action; Save/Download live in the applied
-  // route detail when a route is shown.
-  if (box) box.hidden = !decision.canCalculate;
+  // route detail when a route is shown. It stays while it has either job.
+  if (box) box.hidden = !(decision.canCalculate || showSteps);
   // Route calculation/apply state can change whether the connector distance
   // is "estimated (straight line)".
   if (typeof globalThis.tdRefreshRouteDistance === 'function' && st) {
