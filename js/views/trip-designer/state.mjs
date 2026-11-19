@@ -471,6 +471,16 @@ globalThis.WHERE_TEMPLATE = `
               <circle class="td-route-preview-dot is-end" cx="0" cy="0" r="4"></circle>
             </svg>
             <span class="td-route-preview-spark" id="td-route-preview-spark" hidden></span>
+            <!-- THE SHAPE SAYS WHAT IT DOES (user request 2026-11-19: "make it
+                 more obvious that this is tappable and it will open the map").
+                 A hint chip rides the shape with an expand glyph and the same
+                 words as the accessible name; aria-hidden keeps it from being
+                 announced twice, and pointer-events stay off it so the whole
+                 shape remains one hit area. -->
+            <span class="td-route-preview-hint" aria-hidden="true">
+              <span class="td-route-preview-hint-ico"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 3h6v6"></path><path d="M9 21H3v-6"></path><path d="M21 3l-7 7"></path><path d="M3 21l7-7"></path></svg></span>
+              <span data-i18n="designer.where.viewOnMap">View on map</span>
+            </span>
           </button>
           <!-- ✕ is the card's LAST control (user request 2026-11-19), not the row's:
                the applied card is ONE flex line and the preview is part of it, so
