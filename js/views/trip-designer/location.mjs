@@ -845,9 +845,12 @@ globalThis.tdOpenRoadmapMenu = function tdOpenRoadmapMenu(canvasEl, node, step) 
   var _hasCoord = function (v) {
     return v !== undefined && v !== null && v !== '' && isFinite(Number(v));
   };
+  // The destination's coordinate keys are `destinationLat` / `destinationLon`
+  // (the field list draft.mjs persists); there is no `destLat` on the state, so
+  // reading the short name made this check answer false for every real trip.
   var bothEnds = !!(menuState
     && _hasCoord(menuState.originLat) && _hasCoord(menuState.originLon)
-    && _hasCoord(menuState.destLat) && _hasCoord(menuState.destLon));
+    && _hasCoord(menuState.destinationLat) && _hasCoord(menuState.destinationLon));
   var canLeft, canRight, doLeft, doRight;
   if (isOrigin) {
     canLeft = false;                         // nothing before the start
