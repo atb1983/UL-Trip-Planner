@@ -9137,6 +9137,33 @@
      a second status, and state colour (done / late / next) still wins because
      those rules come later and are more specific. Colour is never the only
      signal — the category's icon and its filter pill state the same fact. */
+  /* AN ADVICE ROW IS A LOG LINE THAT HAPPENS TO BE A BUTTON (user request
+     2026-11-19: "remove the border make the recommended word with an underline
+     so we can click on it"). The native box is gone — no border, radius, fill
+     or native padding — and the row keeps the log's own bottom separator. The
+     affordance moves to the underlined lead word inside it, so the control is
+     visible without drawing a second card in the middle of the log. */
+  .at-tl-row-action.at-tl-row {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    margin: 0;
+    border: 0;
+    border-bottom: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.12));
+    border-radius: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .at-tl-row-action.at-tl-row:last-child { border-bottom: 0; }
+  .at-tl-advice-tag {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    -webkit-text-decoration-skip-ink: none;
+    text-decoration-skip-ink: none;
+  }
   .at-tl-row[data-at-tl-cat] {
     padding-left: 8px;
     box-shadow: inset 2px 0 0 var(--at-cat, transparent);
