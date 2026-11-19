@@ -4605,27 +4605,53 @@ function atComputeTripScore(draft, wxOverride) {
   // NOT already penalize that hazard (no double-counting the same weather).
   if (draft && draft.tripEnvelope && Array.isArray(draft.tripEnvelope.hazards)) {
     var _envDedIcon = { wind: '💨', rain: '🌧️', freeze: '🌡️', heat: '🌡️' };
-    var _envDedSeen = {};
+    // Points the SELECTED place's window already charged, per hazard family.
+    // The envelope block adds the INCREMENT over that — never the whole ladder
+    // twice (the same wind charged once for the origin and again for the
+    // destination is the double-count this seam exists to avoid).
+    var _envDedBase = {};
     for (var _edI = 0; _edI < deductions.length; _edI++) {
-      if (deductions[_edI] && deductions[_edI].icon) _envDedSeen[deductions[_edI].icon] = true;
+      var _edRow = deductions[_edI];
+      if (!_edRow || !_edRow.icon) continue;
+      _envDedBase[_edRow.icon] = (_envDedBase[_edRow.icon] || 0) + (Number(_edRow.val) || 0);
     }
+    var _envDedCharged = {};
     for (var _ehI = 0; _ehI < draft.tripEnvelope.hazards.length; _ehI++) {
       var _ehz = draft.tripEnvelope.hazards[_ehI];
       if (!_ehz || (_ehz.level !== 'severe' && _ehz.level !== 'high')) continue;
       var _edIco = _envDedIcon[_ehz.key] || '⚠️';
-      if (_envDedSeen[_edIco]) continue; // already penalized by the base branch
-      var _edPen = _ehz.level === 'severe' ? 8 : 4;
+      var _edVal = (typeof _ehz.value === 'number' && isFinite(_ehz.value)) ? _ehz.value : null;
+      // Grade the WORST reading on the route with the SAME ladder the base
+      // branch uses for the selected place. The flat −8/−4 stays as the floor
+      // (and as the only charge for hazards whose reading is not a number).
+      var _edLadder = 0;
+      if (_edVal !== null) {
+        if (_ehz.key === 'wind') {
+          _edLadder = Math.round((_edVal - 25) * 1.2);
+        } else if (_ehz.key === 'rain') {
+          _edLadder = Math.round(_edVal / 5);
+        } else if (_ehz.key === 'heat' && typeof atHeatPenalty === 'function') {
+          _edLadder = atHeatPenalty(_edVal, intensity);
+        } else if (_ehz.key === 'freeze' && typeof atColdPenalty === 'function') {
+          _edLadder = atColdPenalty(_edVal, intensity);
+        }
+      }
+      var _edWant = Math.max(_ehz.level === 'severe' ? 8 : 4, _edLadder > 0 ? _edLadder : 0);
+      var _edPen = _edWant - (_envDedBase[_edIco] || 0) - (_envDedCharged[_edIco] || 0);
+      if (_edPen <= 0) continue; // the base branch (or an earlier envelope row) already charged it
       deductions.push({
         icon: _edIco,
         label: 'Trip-wide ' + _ehz.key,
         val: _edPen,
         pct: Math.min(100, _edPen * 10),
         why: 'Trip envelope flags ' + _ehz.key
-          + (typeof _ehz.value === 'number' ? ' (' + _ehz.value + ')' : '')
-          + ' somewhere on the route — flat −' + _edPen
+          + (_edVal !== null ? ' (' + _edVal + ')' : '')
+          + ' somewhere on the route — severity ladder −' + _edWant
+          + ((_envDedBase[_edIco] || 0) > 0 ? ', minus the ' + _envDedBase[_edIco] + ' the selected place already charged' : '')
+          + ' = −' + _edPen
       });
       totalDed += _edPen;
-      _envDedSeen[_edIco] = true;
+      _envDedCharged[_edIco] = (_envDedCharged[_edIco] || 0) + _edPen;
     }
   }
 

@@ -4851,7 +4851,10 @@ tester.group('Group 17-E — trip weather envelope dents the canonical score wit
     intensity: 'mod', forecastSource: 'live',
     tripEnvelope: { hazards: [{ key: 'wind', level: 'severe', value: 52 }] },
   });
-  tester.assertEq(withEnv.score, 92, 'severe trip-wide wind deducts 8 (got ' + withEnv.score + ')');
+  // The destination's wind is graded by the SAME ladder as the base branch
+  // (52 − 25) × 1.2 = 32, not a flat −8 — the score has to analyse the worst
+  // conditions on the whole route, not just flag them.
+  tester.assertEq(withEnv.score, 68, 'severe trip-wide wind charges the wind ladder −32 (got ' + withEnv.score + ')');
   tester.assert(withEnv.deductions.some(function (d) { return d.label === 'Trip-wide wind'; }),
     'envelope deduction row is labelled Trip-wide wind');
 
@@ -4865,10 +4868,14 @@ tester.group('Group 17-E — trip weather envelope dents the canonical score wit
     intensity: 'mod', forecastSource: 'live',
     tripEnvelope: { hazards: [{ key: 'wind', level: 'severe', value: 52 }] },
   });
-  tester.assertEq(windyEnv.score, windyBase.score,
-    'envelope does not double-count a hazard the base branch already penalised');
-  tester.assert(!windyEnv.deductions.some(function (d) { return d.label === 'Trip-wide wind'; }),
-    'no duplicate Trip-wide wind row when the base branch already flagged wind');
+  // Base already charged (40 − 25) × 1.2 = 18; the envelope's 52 is worth 32,
+  // so only the 14-point difference is added — never the ladder twice.
+  tester.assertEq(windyEnv.score, windyBase.score - 14,
+    'envelope charges only the increment over the base wind charge (got ' + windyEnv.score + ' vs base ' + windyBase.score + ')');
+  tester.assert(windyEnv.deductions.some(function (d) { return d.label === 'Trip-wide wind'; }),
+    'a worse trip-wide wind still earns one Trip-wide wind row');
+  tester.assert(windyEnv.deductions.filter(function (d) { return d.icon === '💨'; }).length === 2,
+    'the base wind row survives beside the one Trip-wide wind increment');
 });
 
 tester.group('Group 17-C — string feels-like ("-8°C") feeds the cold penalty', function () {
