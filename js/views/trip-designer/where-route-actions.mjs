@@ -189,7 +189,12 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
   var sigNow = (typeof globalThis.tdRouteChainSignature === 'function')
     ? globalThis.tdRouteChainSignature(st) : null;
   var sigBase = canvasEl._tdRouteChainSig || null;
-  var hasSavedRecord = !!(st && st.routeId);
+  // The applied handle can carry the id before the state slot is written (a
+  // trip-local route published by tdApplyRoute), and the identifier now
+  // survives a chain edit on purpose — either one means the library already
+  // holds this trip, which is exactly what the word Update names.
+  var appliedRouteId = (canvasEl._tdRoute && canvasEl._tdRoute.id) || '';
+  var hasSavedRecord = !!((st && st.routeId) || appliedRouteId);
   var savedInSync = !!(hasSavedRecord && sigNow && sigBase && sigNow === sigBase);
   var saveMode = savedInSync ? 'saved' : (hasSavedRecord ? 'update' : 'save');
   var showSave = !!(decision.canSave || canSaveManual || hasSavedRecord);

@@ -2449,11 +2449,15 @@ globalThis.tdSaveManualRoute = function tdSaveManualRoute(canvasEl, route) {
   var savedRoutes = (typeof window !== 'undefined') ? window.SavedRoutesPanel : null;
   if (!savedRoutes || typeof savedRoutes.saveRoute !== 'function') return null;
   var st = (typeof tdGetState === 'function') ? tdGetState() : null;
-  var updating = !!(st && st.routeId);
+  // The applied handle can be the only carrier of the id (a trip-local route
+  // published by tdApplyRoute), so it is consulted too — otherwise Update would
+  // write a second copy of a record the library already holds.
+  var existingId = (st && st.routeId) || (canvasEl._tdRoute && canvasEl._tdRoute.id) || '';
+  var updating = !!existingId;
   var saved = null;
   try {
     saved = savedRoutes.saveRoute({
-      id: updating ? st.routeId : undefined,
+      id: updating ? existingId : undefined,
       name: r.name || (st && st.tripName) || undefined,
       activity: r.activity,
       distance: r.distance,
@@ -2530,7 +2534,12 @@ globalThis.tdInvalidateInlineRoute = function tdInvalidateInlineRoute(canvasEl) 
   var state = (typeof tdGetState === 'function') ? tdGetState() : null;
   if (state) {
     state.route = null;
-    state.routeId = '';
+    // The IDENTIFIER survives (user request 2026-11-19: "if route is already
+    // saved, we should say update instead of save"): the library entry still
+    // exists, it simply no longer describes this chain. Keeping its id is what
+    // lets the Save CTA say Update and re-save into the SAME record instead of
+    // writing a duplicate of the same trip. Only an explicit clear (✕)
+    // detaches the trip from the library.
     state.routeName = '';
     // The route-owned NUMBERS go with it: the trip is a manual chain now, so its
     // duration and elevation are ESTIMATES again. Only the values this route
