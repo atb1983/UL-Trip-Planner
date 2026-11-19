@@ -32,7 +32,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 (async () => {
-  const { BUNDLED_MEALS, MEAL_SLOTS, weightBand } = await import('./MealCatalog.mjs');
+  const { BUNDLED_MEALS, MEAL_SLOTS, MEAL_ACTIVITY_KINDS, weightBand } = await import('./MealCatalog.mjs');
 
   // ── The unit table ─────────────────────────────────────────────────────
   // Grams per unit. Liquids are 1 g/ml; the countable units are the ones the
@@ -112,9 +112,10 @@ const path = require('node:path');
   assert.strictEqual(byId('t_bites_cold').portions, 4, 'the bites list is a four-portion batch');
 
   // ── 2. The closed tag vocabulary ───────────────────────────────────────
-  const ALLOWED_TAGS = ['cold-soak', 'one-pot', 'high-carb', 'quick-energy', 'one-hand', 'freeze-dried',
-    // ACTIVITY facts: no other field says a ride stops for a hot cup while a run does not.
-    'run', 'bike'];
+  // Suitability for an activity is NOT a tag (user request 2026-11-19: a real
+  // parameter, not an ad-hoc rule per meal): it is the `bestFor` field asserted
+  // below. A tag that repeated it would be a second place for the same fact.
+  const ALLOWED_TAGS = ['cold-soak', 'one-pot', 'high-carb', 'quick-energy', 'one-hand', 'freeze-dried'];
   for (const meal of BUNDLED_MEALS) {
     for (const tag of meal.tags || []) {
       assert.ok(ALLOWED_TAGS.indexOf(tag) !== -1,
@@ -197,8 +198,8 @@ const path = require('node:path');
     assert.ok(meal, `${id} is in the bundled library`);
     assert.strictEqual(meal.slot, activitySlotMeals[id][0], `${id} is a ${activitySlotMeals[id][0]}`);
     assert.strictEqual(meal.kind, activitySlotMeals[id][1], `${id} is ${activitySlotMeals[id][1]}`);
-    assert.ok((meal.tags || []).indexOf(activitySlotMeals[id][2]) !== -1,
-      `${id} carries the ${activitySlotMeals[id][2]} tag`);
+    assert.ok((meal.bestFor || []).indexOf(activitySlotMeals[id][2]) !== -1,
+      `${id} states ${activitySlotMeals[id][2]} in its bestFor list`);
   }
   const activityMeals = {
     b_bar_nocook: ['breakfast', 'nocook', 'run'],
@@ -211,9 +212,26 @@ const path = require('node:path');
     assert.ok(meal, `${id} is in the bundled library`);
     assert.strictEqual(meal.slot, activityMeals[id][0], `${id} is a ${activityMeals[id][0]}`);
     assert.strictEqual(meal.kind, activityMeals[id][1], `${id} is ${activityMeals[id][1]}`);
-    assert.ok((meal.tags || []).indexOf(activityMeals[id][2]) !== -1,
-      `${id} carries the ${activityMeals[id][2]} activity tag the planner ranks on`);
+    assert.ok((meal.bestFor || []).indexOf(activityMeals[id][2]) !== -1,
+      `${id} states ${activityMeals[id][2]} in its bestFor list`);
   }
+
+  // ── 5b. `bestFor` is a closed, honest vocabulary ──────────────────────
+  // Every bundled meal states the activities it suits, and every value is one
+  // of MEAL_ACTIVITY_KINDS: `MealPlanner.suitabilityFor` filters autofill on
+  // this field, so a typo would quietly make a meal unusable on every trip.
+  for (const meal of BUNDLED_MEALS) {
+    assert.ok(Array.isArray(meal.bestFor), `${meal.id} states the activities it suits`);
+    for (const kind of meal.bestFor) {
+      assert.ok(MEAL_ACTIVITY_KINDS.indexOf(kind) !== -1,
+        `${meal.id}: "${kind}" is not an activity kind (${MEAL_ACTIVITY_KINDS.join(', ')})`);
+    }
+  }
+  // The soup that started this: a hot sit-down breakfast does not claim a run.
+  assert.deepStrictEqual(byId('b_noodle_hot').bestFor, ['hike', 'walk'],
+    'the noodle soup names the activities it suits (a sit-down hot breakfast, not a run)');
+  assert.ok(byId('t_gels_nocook').bestFor.indexOf('run') !== -1 && byId('t_gels_nocook').tags.indexOf('run') === -1,
+    'activity suitability lives in bestFor, never in a tag');
 
   // ── 6. The weight band is DERIVED, never stored ─────
   // A stored band (the retired `ultra` tag) goes stale the moment the weight

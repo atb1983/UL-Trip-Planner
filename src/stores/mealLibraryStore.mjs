@@ -25,7 +25,7 @@
  *
  *   {
  *     version: 1,
- *     meals:    [ { id:'u_…', slot, kind, kcal, grams, temps, tags, icon,
+ *     meals:    [ { id:'u_…', slot, kind, kcal, grams, temps, tags, bestFor, icon,
  *                  en:{name,desc,ingredients[],steps[]}, es:{…} } ],   // the user's own
  *     favorites: { [mealId]: true },                                     // bundled + user
  *     dismissed: { [mealId]: true },                                     // bundled, "don't offer this"
@@ -85,7 +85,7 @@
  * someone else's breakfast.
  */
 
-import { BUNDLED_MEALS, MEAL_SLOTS, MEAL_KINDS } from '../services/MealCatalog.mjs';
+import { BUNDLED_MEALS, MEAL_SLOTS, MEAL_KINDS, MEAL_ACTIVITY_KINDS } from '../services/MealCatalog.mjs';
 import { deriveShoppingItems, countToBuy } from '../services/MealShoppingList.mjs';
 import { mealText } from '../services/MealPlanner.mjs';
 
@@ -184,6 +184,14 @@ export function normalizeMeal(raw, idPrefix) {
     portions: Math.round(_positive(raw.portions, 1, 50) || 1),
     temps: _strList(raw.temps).slice(0, 8),
     tags: _strList(raw.tags).slice(0, 8),
+    // The activities a meal claims, from the catalogue's closed vocabulary. A
+    // user meal may state it too, and it has to SURVIVE an edit: `updateMeal`
+    // re-normalizes the whole document, so a field not listed here is silently
+    // dropped the first time the user changes a serving of their own recipe.
+    bestFor: _strList(raw.bestFor)
+      .map(function (k) { return String(k || '').toLowerCase(); })
+      .filter(function (k) { return MEAL_ACTIVITY_KINDS.indexOf(k) !== -1; })
+      .slice(0, 4),
     icon: _str(raw.icon, 8),
     en: en,
     es: side('es'),

@@ -3,9 +3,10 @@
  * ============================================================================
  *
  * The shelf is ranked, never filtered (see the module header): a hot dinner on
- * a run is still listed, lower. These assertions pin the one POSITIVE signal
- * the planner has — a meal tagged for the trip's activity leads its fit band —
- * without turning a tag into a hidden filter.
+ * a run is still listed, lower. These assertions pin the DECLARATIVE model —
+ * a meal states `bestFor` (activities), its kind states whether it needs a
+ * stove, its `temps` state the weather — and the planner derives suitability
+ * from those fields instead of special-casing a recipe.
  *
  * Run: node src/services/MealPlanner.tests.js
  */
@@ -16,23 +17,46 @@ const assert = require('node:assert');
 
 (async () => {
   const { BUNDLED_MEALS } = await import('./MealCatalog.mjs');
-  const { rankIdeas, deriveMealPlan, slotSharesFor } = await import('./MealPlanner.mjs');
+  const { rankIdeas, deriveMealPlan, slotSharesFor, activityKind, suitabilityFor } =
+    await import('./MealPlanner.mjs');
 
   const ids = (list) => list.map((r) => r.meal.id);
-  const tagsOf = (list, i) => (list[i] && list[i].meal && list[i].meal.tags) || [];
+  const bestForOf = (list, i) => (list[i] && list[i].meal && list[i].meal.bestFor) || [];
 
-  // A RUN: the trail shelf leads with a run-tagged snack.
+  // THE DECLARATIVE SEAM (user request 2026-11-19: "don't make ad hoc miso soup
+  // logic … have some tag or special param that allows the autofill to filter
+  // better meals depending on the activity and condition"). A free-text label
+  // normalises to one kind; suitability is then read from the meal's own fields.
+  assert.strictEqual(activityKind('Trail running'), 'run', 'a label normalises to its kind');
+  assert.strictEqual(activityKind('gravel ride'), 'bike');
+  assert.strictEqual(activityKind('swimming'), '', 'an unlisted activity has no kind');
+
+  const miso = BUNDLED_MEALS.filter((m) => m.id === 'b_noodle_hot')[0];
+  assert.deepStrictEqual(suitabilityFor(miso, { activity: 'run', hotAvailable: true }),
+    { ok: false, reasons: ['activity'] },
+    'a hot sit-down soup does not claim a run — no per-recipe rule, it is the meal\u2019s bestFor');
+  assert.deepStrictEqual(suitabilityFor(miso, { activity: 'hike', hotAvailable: false }),
+    { ok: false, reasons: ['stove'] },
+    'and without a stove it cannot be made, whatever the activity');
+  const chia = BUNDLED_MEALS.filter((m) => m.id === 'b_chia_cold')[0];
+  assert.deepStrictEqual(suitabilityFor(chia, { activity: 'hike', hotAvailable: true, tempKey: 'gt18' }).reasons,
+    ['temp'], 'a cold-weather breakfast is not offered for a hot day');
+  assert.deepStrictEqual(suitabilityFor(miso, { activity: 'hike', hotAvailable: true }).reasons,
+    [], 'the same soup on a hike, with a stove, is suitable');
+
+  // A RUN: the trail shelf leads with a snack that states `run`.
   const runTrail = rankIdeas({ key: 'trail', kcalTarget: 260 }, BUNDLED_MEALS,
     { activity: 'run', hotAvailable: false, limit: 4 });
   assert.ok(runTrail.length > 0, 'the trail slot has ideas');
-  assert.ok(tagsOf(runTrail, 0).indexOf('run') !== -1,
-    'running leads with a run-tagged snack (got ' + runTrail[0].meal.id + ': ' + tagsOf(runTrail, 0).join(',') + ')');
+  assert.strictEqual(runTrail[0].suitable, true, 'and the first is suitable');
+  assert.ok(bestForOf(runTrail, 0).indexOf('run') !== -1,
+    'running leads with a snack that states run (got ' + runTrail[0].meal.id + ': ' + bestForOf(runTrail, 0).join(',') + ')');
 
-  // A RIDE: the same trail shelf leads with a bike-tagged snack.
+  // A RIDE: the same trail shelf leads with a bike-stated snack.
   const rideTrail = rankIdeas({ key: 'trail', kcalTarget: 260 }, BUNDLED_MEALS,
     { activity: 'cycling', hotAvailable: false, limit: 4 });
-  assert.ok(tagsOf(rideTrail, 0).indexOf('bike') !== -1,
-    'a ride leads with a bike-tagged snack (got ' + rideTrail[0].meal.id + ')');
+  assert.ok(bestForOf(rideTrail, 0).indexOf('bike') !== -1,
+    'a ride leads with a snack that states bike (got ' + rideTrail[0].meal.id + ')');
 
   // A RUN carries no stove: a cook meal can never lead the slot, however well
   // its kcal fits (user report 2026-11-19: "you are still recommending me miso
@@ -110,7 +134,7 @@ const assert = require('node:assert');
   assert.strictEqual(slotSharesFor('swimming').key, 'default', 'an unlisted activity is the default split');
   assert.strictEqual(slotSharesFor('trail running').key, 'run', 'a labelled variant still resolves to its activity');
 
-  console.log('✓ MealPlanner: activity tags lead the ranking and the day\u2019s split follows the trip');
+  console.log('✓ MealPlanner: meal suitability is declarative and the day\u2019s split follows the trip');
 })().catch((err) => {
   console.error('✗ MealPlanner: ' + (err && err.message));
   process.exit(1);
