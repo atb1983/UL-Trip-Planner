@@ -106,12 +106,23 @@ var ForecastPlace = (function () {
     return { lat: c.lat, lon: c.lon, name: place && place.label ? place.label : '' };
   }
 
+  // A cached forecast arrives in TWO shapes: the modern `getWeatherForecast`
+  // payload (`current` + `days`) and the older `getCurrentWeather` reading
+  // (`temp`). Accepting only `temp` made every real forecast a cache MISS, so a
+  // place the device HAD data for read as "no forecast" (user report
+  // 2026-11-19: switching to the destination emptied the card).
+  function hasForecast(data) {
+    if (!data || typeof data !== 'object') return false;
+    if (typeof data.temp === 'number') return true;
+    if (Array.isArray(data.days) && data.days.length > 0) return true;
+    return !!(data.current && typeof data.current === 'object');
+  }
+
   function readEntry(method, args) {
     if (typeof window === 'undefined' || !window.AppCache) return null;
     var AppCache = window.AppCache;
     var data = (typeof AppCache.get === 'function') ? AppCache.get(method, args) : null;
-    if (!data || typeof data !== 'object' || typeof data.temp !== 'number') return null;
-    return data;
+    return hasForecast(data) ? data : null;
   }
 
   /**
@@ -124,9 +135,20 @@ var ForecastPlace = (function () {
   function readCached(place, places) {
     if (typeof window === 'undefined' || !window.AppCache) return null;
     var c = coordOf(place);
-    if (!c) return null;
-    var key = (c.lat + ',' + c.lon).toLowerCase();
     var methods = ['getWeatherForecast', 'getCurrentWeather'];
+    // A place typed by NAME (no pin yet) is cached under its own name by the
+    // fetch that geocoded it, so the name IS its key. No distance reuse is
+    // possible without coordinates, but an exact name hit is not a miss.
+    if (!c) {
+      var nm = String((place && (place.label || place.name || place.key)) || '').trim();
+      if (!nm) return null;
+      for (var ni = 0; ni < methods.length; ni++) {
+        var byName = readEntry(methods[ni], nm) || readEntry(methods[ni], { name: nm });
+        if (byName) { byName._locKey = nm.toLowerCase(); return byName; }
+      }
+      return null;
+    }
+    var key = (c.lat + ',' + c.lon).toLowerCase();
     for (var mi = 0; mi < methods.length; mi++) {
       var args = { lat: c.lat, lon: c.lon, name: (place && place.label) || '' };
       var direct = readEntry(methods[mi], args);
