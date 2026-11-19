@@ -9924,6 +9924,36 @@ function atTimelineHostClick(ev) {
       try { if (typeof ev.preventDefault === 'function') ev.preventDefault(); } catch (_) {}
       return;
     }
+    // A PLAN ROW'S DOOR. The planned-start row runs the SAME start transition the
+    // Start button runs (hazard/forecast gates included), and a destination row
+    // takes the reader to the trip's check-in instead of inventing a check-in:
+    // one owner per action, the row only points at it.
+    var startDoor = target.closest('[data-at-tl-start]');
+    if (startDoor) {
+      try { if (ev.preventDefault) ev.preventDefault(); } catch (_) {}
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalDeployMission === 'function') {
+          window.globalDeployMission();
+        }
+      } catch (_) { /* the start's own gates report */ }
+      return;
+    }
+    var checkDoor = target.closest('[data-at-tl-checkin]');
+    if (checkDoor) {
+      try { if (ev.preventDefault) ev.preventDefault(); } catch (_) {}
+      var checkOpened = false;
+      try {
+        checkOpened = (typeof globalScrollToCheckIn === 'function') ? !!globalScrollToCheckIn() : false;
+      } catch (_) { checkOpened = false; }
+      if (!checkOpened) {
+        try {
+          if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+            window.globalShowPanel('activetrip');
+          }
+        } catch (_) { /* nothing to open */ }
+      }
+      return;
+    }
     var el = target.closest('[data-at-tl-open]');
     if (!el || typeof el.getAttribute !== 'function') return;
     if (atOpenTimelineCheck(el.getAttribute('data-at-tl-open'))) {
@@ -10664,6 +10694,20 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       // buttons get the split, so a static line never looks pressable.
       var adviceLead = '';
       var adviceText = label;
+      // A PLAN ROW THAT ASKS FOR SOMETHING IS A DOOR (user request 2026-11-19:
+      // the destination row should "be clickable so we can check in"). Both
+      // doors route to the ONE owner — the trip's check-in surface for a
+      // destination, the trip's start seam for a planned start — instead of
+      // logging anything from this renderer.
+      var rowDoor = '';
+      var rowDoorHint = '';
+      if (row.kind === 'destination' || row.kind === 'return') {
+        rowDoor = ' data-at-tl-checkin="' + escapeHtml(String((row.vars && row.vars.name) || '')) + '"';
+        rowDoorHint = _atT('at.timeline.checkInHint', 'Check in here');
+      } else if (row.kind === 'plannedStart' && !tripHasStarted) {
+        rowDoor = ' data-at-tl-start="1"';
+        rowDoorHint = _atT('at.timeline.startHint', 'Start the trip');
+      }
       if (adviceLogKey) {
         var _leadSep = label.indexOf(' \u00B7 ');
         if (_leadSep > 0) {
@@ -10688,8 +10732,14 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
             ? _atT('at.timeline.undoIntake', 'Undo logging')
             : _atT('at.timeline.logIntake', 'Log as taken'))) + '">'
           + innerHtml + '</button>'
-        : '<div class="' + rowCls + '" data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '">'
-          + innerHtml + '</div>';
+        : (rowDoor
+          ? '<button type="button" class="' + rowCls + ' at-tl-row-action at-tl-row-door"'
+            + ' data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '"'
+            + rowDoor
+            + ' aria-label="' + escapeHtml(label + ' \u2014 ' + rowDoorHint) + '">'
+            + innerHtml + '</button>'
+          : '<div class="' + rowCls + '" data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '">'
+            + innerHtml + '</div>');
       var isStartHistoryRow = foldStartHistory && (row.kind === 'created' || row.kind === 'started');
       var skipEarlier = !!AT_TIMELINE_EARLIER_SKIP[row.kind];
       if (isStartHistoryRow) skipEarlier = false;
