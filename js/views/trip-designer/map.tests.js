@@ -284,12 +284,17 @@ await check('a routed route shows the Calculated marker', () => {
   assert.equal(h.items.calc.hidden, false, 'the Calculated marker is shown');
 });
 
-await check('a library route marks itself Saved in the applied row', () => {
+await check('a library route no longer restates itself as Saved', () => {
   const h = refreshDetails({
     id: 'sr-1', name: 'Saved', activity: 'hiking', distance: 10.3,
     waypoints: [{ lat: 40.1, lon: -3.1 }, { lat: 40.4, lon: -3.4 }],
   });
-  assert.equal(h.items.saved.hidden, false, 'the Saved marker follows the route id');
+  // User request 2026-11-19: the applied row IS a saved route being loaded, so a
+  // "Saved" badge only restated where the user came from. The marker is gone
+  // from the writer as well as the template, so nothing can paint it back.
+  assert.equal(h.items.saved.hidden, true, 'no Saved marker is painted for a library route');
+  assert.equal(/is-saved/.test(detailFnSrc), false,
+    'the row no longer owns a Saved marker at all');
 });
 
 await check('saving repaints the applied row from the library copy', () => {

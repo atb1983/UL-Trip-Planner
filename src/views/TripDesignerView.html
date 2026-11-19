@@ -10814,18 +10814,18 @@
     flex-wrap: wrap;
     column-gap: 8px;
     row-gap: 6px;
-    /* THREE ZONES, not one wrapping flow (user request 2026-11-19): the state
-       chips share ONE line and the action line takes the next one in full, so a
-       card with six actions never wraps into a sentence of chips. */
+    /* ONE LINE (user request 2026-11-19: "try to show this in 1 row"): the
+       facts, the badges and the actions ride the header's line beside the swap
+       control. It still wraps if a narrow rail genuinely cannot fit them, but
+       nothing asks for a full-width line any more. */
     flex-direction: row;
+    flex-wrap: nowrap;
     gap: 6px;
     font-size: 10px;
     font-weight: 600;
     color: var(--td-text-tertiary, #94a3b8);
-    /* OWN LINE, full width (user report 2026-11-19: the state chips hung in the
-       top-right corner and the actions began half-way across the band). */
-    flex: 1 1 100%;
-    width: 100%;
+    flex: 0 1 auto;
+    width: auto;
     min-width: 0;
   }
   /* The state line: read-only facts and badges, centred with each other and
@@ -10936,8 +10936,9 @@
        2026-11-19). */
     justify-content: flex-start;
     gap: 6px;
-    flex: 1 1 100%;
-    width: 100%;
+    flex: 0 1 auto;
+    width: auto;
+    flex-wrap: nowrap;
     order: 3;
   }
   .td-route-applied-actions > .td-route-action,
