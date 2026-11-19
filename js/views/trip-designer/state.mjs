@@ -421,16 +421,12 @@ globalThis.WHERE_TEMPLATE = `
               <button type="button" class="td-route-fact td-route-fact--dirs" id="td-route-dirs" hidden
                 data-i18n-aria-label="designer.where.dirs" aria-label="Directions">
                 <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgList || (window.UL_ICONS || {}).svgCopy || ''}</span> <span data-i18n="designer.where.dirs">Directions</span>
-              </button>
-              <!-- SEE IT ON THE MAP (user request 2026-11-19): the road is a
-                   diagram, not a map. This opens the applied route in the SAME
-                   fullscreen map modal the Map panel mounts (tdOpenRouteInMap),
-                   so the line, tiles and elevation can be read without leaving
-                   WHERE. Wired once in tdWireAddStop beside Directions. -->
-              <button type="button" class="td-route-fact td-route-fact--map" id="td-route-view-map"
-                data-i18n-aria-label="designer.where.viewOnMap" aria-label="View on map" title="View on map">
-                <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMap || ''}</span> <span data-i18n="designer.where.viewOnMap">View on map</span>
-              </button>
+              </button>              <!-- NO separate "View on map" chip (user request 2026-11-19: it and
+                   #td-route-preview "could be combined"). The preview thumbnail at
+                   the end of this row IS that control now — the shape you tap is
+                   the shape you open — so the row carries one affordance instead
+                   of a text button and a picture of the same thing. -->
+
               <span class="td-cma-est" data-bind="td-route-cache-hint" hidden></span>
               <button type="button" class="td-cma-btn td-cma-btn--cache" data-bind="td-route-cache" hidden><span data-bind="td-route-cache-label">💾 Cached</span></button>
               <button type="button" class="td-route-action td-route-action--save" id="td-route-save" hidden>
@@ -448,14 +444,21 @@ globalThis.WHERE_TEMPLATE = `
                tdRefreshRouteDetailsCard from the route's OWN geometry and
                elevation samples, so it can never draw a shape the route does not
                have; hidden until it has one. -->
-          <div class="td-route-preview" id="td-route-preview" hidden>
+          <!-- The preview IS the View-on-map control (user request 2026-11-19):
+               one button, so tapping the shape opens the full map in the same
+               modal the Map panel mounts (tdOpenRouteInMap). Wiring keeps its
+               id (td-route-view-map); the painter fills the shape and the
+               sparkline and hides the whole target when the route has neither. -->
+          <button type="button" class="td-route-preview" id="td-route-view-map"
+            data-i18n-aria-label="designer.where.viewOnMap" aria-label="View on map"
+            title="View on map" hidden>
             <svg class="td-route-preview-map" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
               <path class="td-route-preview-line" id="td-route-preview-line" d=""></path>
               <circle class="td-route-preview-dot" cx="0" cy="0" r="4"></circle>
               <circle class="td-route-preview-dot is-end" cx="0" cy="0" r="4"></circle>
             </svg>
             <span class="td-route-preview-spark" id="td-route-preview-spark" hidden></span>
-          </div>
+          </button>
         </div>
         <!-- The stops micro-hint used to sit here ("Stops go between start and
              end point.", #td-stops-hint, removed on user request). The rule it
