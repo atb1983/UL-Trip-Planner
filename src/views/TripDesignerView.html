@@ -11005,15 +11005,16 @@
     width: auto;
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    min-height: 28px;
-    padding: 0 10px;
-    border-radius: 999px;
+    align-self: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 10px;
     border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 32%, transparent);
     background: color-mix(in srgb, var(--td-accent, #06b6d4) 10%, transparent);
     color: var(--td-accent, #06b6d4);
     font: inherit;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
     white-space: nowrap;
   }
@@ -11267,37 +11268,32 @@
     order: 3;
   }
 
-  /* Route preview: a small map + the elevation profile (user request
-     2026-11-19: "we are missing a small map or something of the route … we are
-     missing the route elevation profile"). It sits UNDER the applied row, so the
-     row keeps its single line, and it draws only what the route really carries —
-     no shape and no samples means no block. */
+  /* Route preview: small route thumbnail + explicit "View on map" label. */
   .td-route-preview {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 6px;
-    /* Inline on the card's one line (user correction 2026-11-19: the card is a
-       ROW) — a thumbnail rather than a block of its own. */
+    align-self: center;
+    gap: 8px;
     flex: 0 0 auto;
     min-width: 0;
-    padding: 0;
-    /* It is the View-on-map CONTROL, not a picture beside one (user request
-       2026-11-19: the two "could be combined"). Reset the button chrome so the
-       shape is the target, and answer the pointer like the row's other chips. */
-    border: 0;
-    background: none;
+    min-height: 44px;
+    padding: 4px 10px 4px 4px;
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 28%, transparent);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 8%, transparent);
     color: inherit;
     font: inherit;
     cursor: pointer;
-    border-radius: 7px;
-    transition: filter 120ms ease, transform 120ms ease;
+    border-radius: 10px;
+    transition: background-color 120ms ease, border-color 120ms ease, filter 120ms ease, transform 120ms ease;
   }
   .td-route-preview:hover {
-    filter: brightness(1.15);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
+    filter: brightness(1.05);
     transform: translateY(-1px);
   }
   .td-route-preview:active {
-    filter: brightness(1.05);
+    filter: brightness(1.02);
     transform: translateY(0);
   }
   .td-route-preview:focus-visible {
@@ -11311,19 +11307,15 @@
   .td-route-preview-map {
     flex: 0 0 auto;
     width: 56px;
-    height: 32px;
+    height: 34px;
+    min-height: 34px;
     border-radius: 7px;
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 9%, transparent);
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--td-accent, #06b6d4) 10%, transparent), transparent),
+      color-mix(in srgb, var(--td-surface, #0b1220) 78%, transparent);
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 22%, transparent);
   }
   .td-route-preview-map[hidden] { display: none; }
-  /* The thumbnail stands as tall as the row's actions (user request 2026-11-19):
-     Calculate and the rest sit at 44px inside the applied card, so a shorter
-     shape read as a smaller, unrelated object on the same line. Same floor, so
-     the thumbnail shares the row's baseline. */
-  .td-route-preview-map {
-    height: 44px;
-    min-height: 44px;
-  }
   .td-route-preview-line {
     fill: none;
     stroke: var(--td-accent, #06b6d4);
@@ -11341,63 +11333,23 @@
   }
   .td-route-preview-spark { flex: 0 0 60px; width: 60px; min-width: 0; }
   .td-route-preview-spark[hidden] { display: none; }
-  /* THE THUMBNAIL SAYS WHAT IT DOES (user request 2026-11-19: "make it more
-     obvious that this is tappable and it will open the map"). It was a bare
-     shape answered only by a tooltip, so nothing on the surface said it was a
-     control. The frame is an INSET ring so it costs no layout, and a hint chip
-     carrying an expand glyph plus the accessible name's own words rides the
-     shape: always visible, brighter under the pointer and on keyboard focus. */
-  .td-route-preview {
-    position: relative;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--td-accent, #06b6d4) 38%, transparent);
-  }
-  .td-route-preview:hover,
-  .td-route-preview:focus-visible {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--td-accent, #06b6d4) 72%, transparent);
-  }
-  .td-route-preview-hint {
-    position: absolute;
-    left: 3px;
-    top: 3px;
+  .td-route-preview-label {
     display: inline-flex;
     align-items: center;
-    gap: 3px;
-    padding: 2px 5px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--td-surface, #0b1220) 78%, transparent);
-    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
-    color: var(--td-accent, #06b6d4);
-    font-size: 8.5px;
-    font-weight: 800;
-    letter-spacing: 0.2px;
-    line-height: 1;
+    gap: 6px;
+    color: var(--td-text-secondary, #cbd5e1);
+    font-size: 11px;
+    font-weight: 700;
     white-space: nowrap;
-    /* The chip is a LABEL, not a second hit area: the whole shape stays one
-       target, so the pointer lands on the button however it is approached. */
-    pointer-events: none;
-    /* HIDDEN AT REST (user request 2026-11-19: "show the view on map badge only
-       when hovering over"). The shape stays the affordance; the words appear
-       under the pointer, or on keyboard focus so the hint is never mouse-only.
-       `visibility` rides along so a faded chip cannot be read mid-transition. */
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity 120ms ease, background-color 120ms ease,
-      border-color 120ms ease, color 120ms ease, visibility 0s linear 120ms;
   }
-  .td-route-preview-hint-ico { display: inline-flex; }
-  .td-route-preview-hint-ico svg { width: 1em; height: 1em; }
-  .td-route-preview:hover .td-route-preview-hint,
-  .td-route-preview:focus-visible .td-route-preview-hint {
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 22%, var(--td-surface, #0b1220));
-    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 75%, transparent);
-    color: #fff;
-    opacity: 1;
-    visibility: visible;
-    transition: opacity 120ms ease, background-color 120ms ease,
-      border-color 120ms ease, color 120ms ease, visibility 0s;
+  .td-route-preview-label-ico {
+    display: inline-flex;
+    align-items: center;
+    color: var(--td-accent, #06b6d4);
   }
-  @media (prefers-reduced-motion: reduce) {
-    .td-route-preview-hint { transition: none; }
+  .td-route-preview-label-ico svg {
+    width: 1em;
+    height: 1em;
   }
   /* ONE height for every control in the applied card (user report 2026-11-19:
      Save stood taller than Calculate). Save and Download sat under this 44px
@@ -11407,6 +11359,8 @@
      dropped below it. */
   .td-route-applied-actions > .td-route-action,
   #td-route-save,
+  .td-route-change-btn,
+  .td-route-preview,
   .td-route-applied-actions > .td-route-fact,
   .td-route-applied-actions > .td-cma-btn,
   .td-route-actions > .td-route-action {
@@ -11451,33 +11405,38 @@
      never pretends to be pressable. */
   .td-route-applied-actions > .td-cma-btn,
   .td-route-applied-actions > .td-route-action,
+  .td-route-change-btn,
   #td-route-save {
     cursor: pointer;
     transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease,
       filter 120ms ease, transform 120ms ease;
   }
   .td-route-applied-actions > .td-cma-btn:hover,
-  .td-route-applied-actions > .td-route-action,
+  .td-route-applied-actions > .td-route-action:hover,
+  .td-route-change-btn:hover,
   #td-route-save:hover {
     filter: brightness(1.15);
     transform: translateY(-1px);
   }
   .td-route-applied-actions > .td-cma-btn:active,
-  .td-route-applied-actions > .td-route-action,
+  .td-route-applied-actions > .td-route-action:active,
+  .td-route-change-btn:active,
   #td-route-save:active {
     filter: brightness(1.05);
     transform: translateY(0);
   }
   .td-route-applied-actions > .td-cma-btn:focus-visible,
-  .td-route-applied-actions > .td-route-action,
+  .td-route-applied-actions > .td-route-action:focus-visible,
+  .td-route-change-btn:focus-visible,
   #td-route-save:focus-visible {
     outline: 2px solid var(--td-accent, #06b6d4);
     outline-offset: 2px;
   }
   .td-route-applied-actions > .td-cma-btn:disabled,
-  .td-route-applied-actions > .td-cma-btn[aria-busy=\"true\"],
-  .td-route-applied-actions > .td-route-action,
-  #td-route-save[aria-busy=\"true\"] {
+  .td-route-applied-actions > .td-cma-btn[aria-busy="true"],
+  .td-route-applied-actions > .td-route-action[aria-busy="true"],
+  .td-route-change-btn[aria-busy="true"],
+  #td-route-save[aria-busy="true"] {
     cursor: progress;
     transform: none;
     filter: none;
@@ -11485,7 +11444,8 @@
   @media (prefers-reduced-motion: reduce) {
     .td-route-applied-actions > .td-cma-btn,
     .td-route-applied-actions > .td-route-action,
-  #td-route-save { transition: none; }
+    .td-route-change-btn,
+    #td-route-save { transition: none; }
   }
   /* The route actions draw STROKE SVGs, not emoji (user request 2026-11-19:
      "stroke svgs"): the glyph rides the button's own colour and weight, so the

@@ -377,6 +377,11 @@ globalThis.WHERE_TEMPLATE = `
               </span>
             </span>
 
+            <button type="button" class="td-route-change-btn" id="td-route-change" aria-label="Change Route" data-i18n-aria-label="designer.where.routeSwap" title="Change Route" data-i18n-title="designer.where.routeSwap">
+              <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRefresh || '↺'}</span>
+              <span data-i18n="designer.where.routeSwap">Change Route</span>
+            </button>
+
             <div class="td-route-actions" id="td-route-actions" hidden>
               <button type="button" class="td-route-action td-route-action--calc" id="td-route-calc" data-mode="calc" hidden>
                 <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCompass || ''}</span>
@@ -389,25 +394,20 @@ globalThis.WHERE_TEMPLATE = `
               <span class="td-cma-est" data-bind="td-route-cache-hint" hidden></span>
               <button type="button" class="td-cma-btn td-cma-btn--cache" data-bind="td-route-cache" hidden><span data-bind="td-route-cache-label">💾 Cached</span></button>
             </span>
-
-            <button type="button" class="td-route-change-btn" id="td-route-change" aria-label="Change Route" data-i18n-aria-label="designer.where.routeSwap" title="Change Route" data-i18n-title="designer.where.routeSwap">
-              <span aria-hidden="true">${(window.UL_ICONS || {}).svgRefresh || '↺'}</span>
-              <span data-i18n="designer.where.routeSwap">Change Route</span>
-            </button>
             <button type="button" class="td-route-action td-route-action--save" id="td-route-save" hidden>
               <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgSave || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8"></path><path d="M7 3v5h8"></path></svg>'}</span>
               <span id="td-route-save-label" data-i18n="designer.canvas.map.saveRoute">Save to My Routes</span>
             </button>
 
             <button type="button" class="td-route-preview" id="td-route-view-map" data-i18n-aria-label="designer.where.viewOnMap" aria-label="View on map" title="View on map" hidden>
-              <svg class="td-route-preview-map" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+              <svg class="td-route-preview-map" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
                 <path class="td-route-preview-line" id="td-route-preview-line" d=""></path>
                 <circle class="td-route-preview-dot" cx="0" cy="0" r="4"></circle>
                 <circle class="td-route-preview-dot is-end" cx="0" cy="0" r="4"></circle>
               </svg>
               <span class="td-route-preview-spark" id="td-route-preview-spark" hidden></span>
-              <span class="td-route-preview-hint" aria-hidden="true">
-                <span class="td-route-preview-hint-ico"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 3h6v6"></path><path d="M9 21H3v-6"></path><path d="M21 3l-7 7"></path><path d="M3 21l7-7"></path></svg></span>
+              <span class="td-route-preview-label">
+                <span class="td-route-preview-label-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 3h6v6"></path><path d="M9 21H3v-6"></path><path d="M21 3l-7 7"></path><path d="M3 21l7-7"></path></svg></span>
                 <span data-i18n="designer.where.viewOnMap">View on map</span>
               </span>
             </button>
