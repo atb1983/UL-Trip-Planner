@@ -164,7 +164,7 @@ group('route invalidation: a changed roadmap makes the route manual', () => {
   const bus = sigCtx.globalThis.tdRouteChainSignature({ transportMode: 'bus', roundTrip: false });
   check('a different transport is a different chain', base !== bus);
   const round = sigCtx.globalThis.tdRouteChainSignature({ transportMode: 'cycle', roundTrip: true });
-  check('the trip shape is part of the signature', base !== round);
+  check('the trip shape is NOT a route change', base === round);
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

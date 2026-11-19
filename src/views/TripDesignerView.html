@@ -4682,7 +4682,10 @@
        carry the visual signal instead (user request). */
     opacity: 0.75;
     pointer-events: none;
-    z-index: 0;
+    /* Above the section cards (each of which creates a stacking context via
+       backdrop-filter) so the rail can never be painted out of the gaps
+       between them; the step badges still sit above it. */
+    z-index: 1;
   }
 
   .td-form-section {
@@ -10742,6 +10745,23 @@
      badge via that badge's own `margin-left: auto`) and no
      `.td-route-bar .td-route-ico` rule at all: with no bare icon in the bar
      there is nothing for it to position. */
+  /* A bare click on the bar opens the saved-routes panel when the record still
+     describes this chain (map.mjs owns the rule; tdSyncRouteBarClickable
+     publishes it). Without a pointer and a hover state the surface read as
+     static chrome (user request 2026-11-19: "show some kind of hover mouse
+     state ... so the user knows that he can click there"). */
+  .td-route-bar--clickable { cursor: pointer; }
+  .td-route-bar--clickable:hover {
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 30%, transparent);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 5%, transparent);
+  }
+  .td-route-bar--clickable:focus-within {
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 42%, transparent);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .td-route-bar--clickable { transition: none; }
+  }
+
   .td-route-ico {
     font-size: 14px;
     line-height: 1;

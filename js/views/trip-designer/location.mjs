@@ -1231,6 +1231,9 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
   // Ascent — the same number the Details and Elevation surfaces read.
   var ascent = Number(st && st.ascent);
   if (!(isFinite(ascent) && ascent > 0) && route) ascent = Number(route.ascent);
+  // A round trip climbs the same profile twice (user request 2026-11-19), so
+  // the chip doubles it while the elevation graphic stays one line.
+  if (route && st && st.roundTrip && isFinite(ascent) && ascent > 0) ascent = ascent * 2;
   var hasAscent = isFinite(ascent) && ascent > 0;
   var elevEl = canvasEl.querySelector('#td-route-fact-ascent');
   _set(elevEl, hasAscent ? ('\u26F0\uFE0F ' + Math.round(ascent) + ' m') : '',
@@ -1587,11 +1590,20 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
   var roundTrip = !!(state && state.roundTrip);
   var displayTotal = total;
   if (roundTrip) {
-    // Manual straight-line chain: return to start adds the start↔last-point leg.
-    // If only start+destination exist this is 2x; with stops it closes the loop.
-    var lastPt = pts[pts.length - 1];
-    var backKm = tdComputeHaversineDistance(lastPt.lat, lastPt.lon, pts[0].lat, pts[0].lon);
-    if (isFinite(backKm) && backKm >= 0.05) displayTotal += backKm;
+    if (measuredRoute) {
+      // A MEASURED route is the same line travelled back, so the way home adds
+      // the route's own length, not the straight hop between the last stop and
+      // the start (user request 2026-11-19: "we just doubled the estimation
+      // time and distance, and elevation etc.. but the route is still the
+      // same"). The line itself is untouched.
+      displayTotal = total * 2;
+    } else {
+      // Manual straight-line chain: return to start adds the start↔last-point leg.
+      // If only start+destination exist this is 2x; with stops it closes the loop.
+      var lastPt = pts[pts.length - 1];
+      var backKm = tdComputeHaversineDistance(lastPt.lat, lastPt.lon, pts[0].lat, pts[0].lon);
+      if (isFinite(backKm) && backKm >= 0.05) displayTotal += backKm;
+    }
   }
   var totalKey = roundTrip
     ? (measuredRoute ? 'designer.where.distTotalMeasuredRoundTrip' : 'designer.where.distTotalRoundTrip')
@@ -1607,16 +1619,26 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
   var routeTimeSet = false;
   try {
     var route = canvasEl._tdRoute || canvasEl._tdManualRoute || null;
-    if (route && typeof tdRouteDurationText === 'function') {
-      var rDur = tdRouteDurationText(route);
+    // Round trip doubles the TIME the same way it doubles the distance: the
+    // same line is covered twice, so a recorded duration and a derived
+    // estimate both scale by two — one pace model, no re-routing.
+    var shownRoute = route;
+    if (route && roundTrip) {
+      shownRoute = Object.assign({}, route);
+      if (typeof shownRoute.distance === 'number') shownRoute.distance = displayTotal;
+      if (typeof shownRoute.duration === 'number') shownRoute.duration = shownRoute.duration * 2;
+      if (typeof shownRoute.ascent === 'number') shownRoute.ascent = shownRoute.ascent * 2;
+    }
+    if (shownRoute && typeof tdRouteDurationText === 'function') {
+      var rDur = tdRouteDurationText(shownRoute);
       var rEst = false;
       if (!rDur || rDur === '\u2014') {
-        rDur = (typeof tdEstimatedRouteTimeText === 'function') ? tdEstimatedRouteTimeText(route) : '';
+        rDur = (typeof tdEstimatedRouteTimeText === 'function') ? tdEstimatedRouteTimeText(shownRoute) : '';
         rEst = !!rDur;
       }
       if (rDur) {
-        if ((rEst || route.manual) && rDur.indexOf('\u2248 ') !== 0) rDur = '\u2248 ' + rDur;
-        _tdSetRouteTimeDisplay(canvasEl, rDur, { estimated: !!(rEst || (route && route.manual)) });
+        if ((rEst || shownRoute.manual) && rDur.indexOf('\u2248 ') !== 0) rDur = '\u2248 ' + rDur;
+        _tdSetRouteTimeDisplay(canvasEl, rDur, { estimated: !!(rEst || (shownRoute && shownRoute.manual)) });
         routeTimeSet = true;
       }
     }
@@ -1849,14 +1871,23 @@ globalThis.tdWireLocationPills = function tdWireLocationPills(canvasEl) {
     } else {
       st.roundTrip = !!isRound;
     }
-    if (typeof tdInvalidateInlineRoute === 'function') {
-      try { tdInvalidateInlineRoute(canvasEl); } catch (_) {}
-    }
+    // The SHAPE is not a chain edit (user request 2026-11-19): a round trip is
+    // the same route travelled back, so the applied line (and its saved
+    // identity) survives the toggle. Only the numbers double.
     if (typeof tdSyncRouteShapeUi === 'function') {
       try { tdSyncRouteShapeUi(canvasEl, st); } catch (_) {}
     }
     if (typeof tdRefreshRouteDistance === 'function') {
       try { tdRefreshRouteDistance(canvasEl, st); } catch (_) {}
+    }
+    if (typeof tdRefreshRouteFacts === 'function') {
+      try { tdRefreshRouteFacts(canvasEl, st); } catch (_) {}
+    }
+    if (typeof tdRefreshRouteDetailsCard === 'function') {
+      var _shapeRoute = canvasEl._tdRoute || canvasEl._tdManualRoute || null;
+      if (_shapeRoute) {
+        try { tdRefreshRouteDetailsCard(canvasEl, _shapeRoute); } catch (_) {}
+      }
     }
     if (typeof tdRefreshRouteActions === 'function') {
       try { tdRefreshRouteActions(canvasEl, st); } catch (_) {}

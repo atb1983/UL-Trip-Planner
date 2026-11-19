@@ -1584,8 +1584,9 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
   // Prefer the trip's current activity over the route's stored activity so
   // route details stay consistent with the designer/hero (e.g. trail run vs hike).
   var effectiveRoute = route;
+  var shapeState = (typeof tdGetState === 'function') ? tdGetState() : null;
   try {
-    var st = (typeof tdGetState === 'function') ? tdGetState() : null;
+    var st = shapeState;
     if (st && st.activity) {
       var act = st.activity;
       var routeAct = act;
@@ -1599,6 +1600,13 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
       }
     }
   } catch (_) { effectiveRoute = route; }
+  if (shapeState && shapeState.roundTrip) {
+    // Same line, travelled back: the card states the doubled duration and
+    // climb so it cannot disagree with the strip's round-trip total.
+    effectiveRoute = Object.assign({}, effectiveRoute);
+    if (typeof effectiveRoute.duration === 'number') effectiveRoute.duration = effectiveRoute.duration * 2;
+    if (typeof effectiveRoute.ascent === 'number') effectiveRoute.ascent = effectiveRoute.ascent * 2;
+  }
   var meta = tdRouteActivityMeta(effectiveRoute.activity);
   var distTxt = (typeof tdFormatRouteDist === 'function')
     ? tdFormatRouteDist(effectiveRoute.distance)
@@ -2115,6 +2123,31 @@ globalThis._tdResetRouteCacheAction = function _tdResetRouteCacheAction() {
   _tdRouteCacheActionState = null;
 };
 
+// The BAR is a click target when a bare click opens the saved-routes panel.
+// Publish that as a class so the surface can show a pointer + hover state
+// (user request 2026-11-19: "when tapping here we show the right panel if we
+// have a saved route ... show some kind of hover mouse state ... so the user
+// knows that he can click there") instead of reading as static chrome.
+globalThis.tdSyncRouteBarClickable = function tdSyncRouteBarClickable(canvasEl) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var bar = canvasEl.querySelector('#td-route-bar');
+  if (!bar || !bar.classList || typeof bar.classList.toggle !== 'function') return;
+  var st = (typeof tdGetState === 'function') ? tdGetState() : null;
+  var appliedRouteId = (canvasEl._tdRoute && canvasEl._tdRoute.id) || '';
+  var hasSavedRecord = !!((st && st.routeId) || appliedRouteId);
+  var open = true;
+  if (hasSavedRecord) {
+    // The same rule the click handler applies: an out-of-sync record does not
+    // open the panel, so the bar must not promise a click that does nothing.
+    var sigNow = (typeof globalThis.tdRouteChainSignature === 'function')
+      ? globalThis.tdRouteChainSignature(st)
+      : ((typeof tdRouteChainSignature === 'function') ? tdRouteChainSignature(st) : null);
+    var sigBase = canvasEl._tdRouteChainSig || null;
+    open = !!(sigNow && sigBase && sigNow === sigBase);
+  }
+  bar.classList.toggle('td-route-bar--clickable', open);
+};
+
 globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
   if (!canvasEl) return;
   var routeBar = canvasEl.querySelector('#td-route-bar');
@@ -2138,6 +2171,9 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
       }
       tdOpenRoutePicker(canvasEl);
     });
+  }
+  if (typeof globalThis.tdSyncRouteBarClickable === 'function') {
+    try { globalThis.tdSyncRouteBarClickable(canvasEl); } catch (_) { /* hover is additive */ }
   }
   var openBtn = canvasEl.querySelector('#td-route-open');
   if (openBtn) {
@@ -2541,8 +2577,13 @@ globalThis.tdRouteChainSignature = function tdRouteChainSignature(state) {
     if (!isFinite(lat) || !isFinite(lon)) continue;
     parts.push(lat.toFixed(5) + ',' + lon.toFixed(5));
   }
-  return (st.transportMode || st.mode || '') + '|'
-    + (st.roundTrip ? 'r' : 'o') + '|' + parts.join(';');
+  // The trip SHAPE is deliberately NOT part of this identity (user request
+  // 2026-11-19: "if I have a saved route or loaded route and I do a round trip.
+  // don't consider this as a change. we just doubled the estimation time and
+  // distance, and elevation etc.. but the route is still the same"). A round
+  // trip travels the SAME line back, so the shape only doubles the trip's
+  // numbers — it must not read as a new chain and drop the applied route.
+  return (st.transportMode || st.mode || '') + '|' + parts.join(';');
 };
 
 globalThis.tdInvalidateInlineRoute = function tdInvalidateInlineRoute(canvasEl) {
