@@ -867,10 +867,56 @@
     return '<1m';
   }
 
+  function _heroEsc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  var HERO_SUB_ICON_FALLBACK = {
+    svgSun: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<circle cx="12" cy="12" r="4"></circle>'
+      + '<path d="M12 2.5v2.5"></path><path d="M12 19v2.5"></path>'
+      + '<path d="M4.93 4.93l1.77 1.77"></path><path d="M17.3 17.3l1.77 1.77"></path>'
+      + '<path d="M2.5 12h2.5"></path><path d="M19 12h2.5"></path>'
+      + '<path d="M4.93 19.07l1.77-1.77"></path><path d="M17.3 6.7l1.77-1.77"></path></svg>',
+    svgSunrise: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M3 19h18"></path><path d="M7 19a5 5 0 0 1 10 0"></path><path d="M12 8V3"></path><path d="M9.5 5.5 12 3l2.5 2.5"></path></svg>',
+    svgMoon: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"></path></svg>',
+    svgClock: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg>',
+    svgMountain: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M2 19h20"></path><path d="M9.5 18.5 14 9l4.5 9.5"></path><path d="M4.5 18.5 8 12l1.6 2.7"></path></svg>',
+    svgFlag: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M5 21V4"></path><path d="M5 4h14l-3 4.5 3 4.5H5z"></path></svg>',
+    svgRepeat: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M17 2l3 3-3 3"></path><path d="M20 5H8a4 4 0 0 0-4 4v1"></path>'
+      + '<path d="M7 22l-3-3 3-3"></path><path d="M4 19h12a4 4 0 0 0 4-4v-1"></path></svg>'
+  };
+
+  function _heroSubIcon(name, tint) {
+    var svg = '';
+    try {
+      svg = (typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS[name]) || HERO_SUB_ICON_FALLBACK[name] || '';
+    } catch (_) {
+      svg = HERO_SUB_ICON_FALLBACK[name] || '';
+    }
+    if (!svg) return '';
+    var wrap = '<span class="trip-chip-ico-tint" aria-hidden="true"'
+      + (tint ? ' style="color:' + tint + '"' : '') + '>' + svg + '</span>';
+    return wrap
+      .replace('class="trip-chip-ico-tint"', 'class="trip-chip-ico-tint at-hero-sub-ico"')
+      .replace(' style="color:', ' style="display:inline-flex;align-items:center;vertical-align:-0.125em;margin-right:0.3em;color:');
+  }
+
   /** The hero status line: daylight (or countdown / remaining length) + route.
    *  values: the draft the hero already holds (origin, originName,
    *  destination, destinationName, roundTrip, startDate, durationDays,
-   *  todayDay). opts: { now, lat, lon, locale }. */
+   *  todayDay). opts: { now, lat, lon, locale }.
+   *  Returns safe HTML (tinted stroke SVG icons + escaped text). */
   function buildHeroSubline(values, opts) {
     values = values || {};
     opts = opts || {};
@@ -899,32 +945,32 @@
     var line = '';
     if (sun) {
       if (sun.phase === 'day') {
-        line = '\u2600\uFE0F ' + sun.daylightLeft + ' ' + _chipT('dashboard.hero.daylightLeft', 'of daylight left');
+        line = _heroSubIcon('svgSun', '#fbbf24') + _heroEsc(sun.daylightLeft) + ' ' + _heroEsc(_chipT('dashboard.hero.daylightLeft', 'of daylight left'));
       } else if (sun.phase === 'pre-dawn') {
-        line = '\uD83C\uDF05 ' + _chipT('dashboard.hero.sunriseIn', 'Sunrise in') + ' ' + sun.until
-          + ' \u2014 ' + _chipT('dashboard.hero.prepHint', 'good time to prep');
+        line = _heroSubIcon('svgSunrise', '#f59e0b') + _heroEsc(_chipT('dashboard.hero.sunriseIn', 'Sunrise in')) + ' ' + _heroEsc(sun.until)
+          + ' \u2014 ' + _heroEsc(_chipT('dashboard.hero.prepHint', 'good time to prep'));
       } else {
-        line = sun.until + ' ' + _chipT('dashboard.hero.untilSunrise', 'until sunrise');
+        line = _heroSubIcon('svgMoon', '#94a3b8') + _heroEsc(sun.until) + ' ' + _heroEsc(_chipT('dashboard.hero.untilSunrise', 'until sunrise'));
       }
     } else if (!isNaN(startMs) && now.getTime() < startMs) {
-      line = '\u23F3 ' + _chipT('at.hero.timer.startsIn', 'Starts in') + ' '
-        + _heroCountdown((startMs - now.getTime()) / 1000);
+      line = _heroSubIcon('svgClock', '#38bdf8') + _heroEsc(_chipT('at.hero.timer.startsIn', 'Starts in')) + ' '
+        + _heroEsc(_heroCountdown((startMs - now.getTime()) / 1000));
     } else if (!isNaN(dayNum) && !isNaN(dur)) {
       var remaining = Math.max(0, dur - dayNum);
       if (shortHours) {
-        line = '\u23F1\uFE0F ' + shortHours + 'h ' + _chipT('dashboard.hero.tripShort', 'trip');
+        line = _heroSubIcon('svgClock', '#38bdf8') + _heroEsc(shortHours + 'h') + ' ' + _heroEsc(_chipT('dashboard.hero.tripShort', 'trip'));
       } else if (remaining > 0) {
-        line = '\uD83C\uDFD4\uFE0F ' + _lengthLabel(remaining) + ' '
-          + _chipT('dashboard.hero.remainingOnTrip', 'remaining on this trip');
+        line = _heroSubIcon('svgMountain', '#34d399') + _heroEsc(_lengthLabel(remaining)) + ' '
+          + _heroEsc(_chipT('dashboard.hero.remainingOnTrip', 'remaining on this trip'));
       } else {
-        line = '\uD83C\uDFC1 ' + _chipT('dashboard.hero.finalDay', 'Final day \u2014 make it count');
+        line = _heroSubIcon('svgFlag', '#f59e0b') + _heroEsc(_chipT('dashboard.hero.finalDay', 'Final day \u2014 make it count'));
       }
     } else {
-      line = '\uD83D\uDD01 ' + _chipT('dashboard.hero.pickUp', 'Pick up right where you left off');
+      line = _heroSubIcon('svgRepeat', '#94a3b8') + _heroEsc(_chipT('dashboard.hero.pickUp', 'Pick up right where you left off'));
     }
 
     var route = formatHeroRoute(values);
-    if (route) line = line ? line + ' \u00B7 ' + route : route;
+    if (route) line = line ? line + ' \u00B7 ' + _heroEsc(route) : _heroEsc(route);
     return line;
   }
 

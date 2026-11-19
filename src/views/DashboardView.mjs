@@ -365,7 +365,11 @@ function _startHeroSubTicker(heroRoot, draft, locale) {
       if (!wiring.root || wiring.root.isConnected === false) { _stopHeroSubTicker(); return; }
       var hero = buildActiveTripHero(wiring.draft, wiring.locale);
       var subEl = wiring.root.querySelector('[data-bind="hero-sub"]');
-      if (subEl && hero.sub && subEl.textContent !== hero.sub) subEl.textContent = hero.sub;
+      if (subEl && hero.sub) {
+        if (subEl.innerHTML !== undefined) subEl.innerHTML = hero.sub;
+        else if (subEl.textContent !== undefined) subEl.textContent = hero.sub;
+        if (subEl && subEl.nodeType !== 1 && 'textContent' in subEl) subEl.textContent = subEl.innerHTML != null ? subEl.innerHTML : hero.sub;
+      }
       // The greeting counts down too. Re-stamp it from the SAME builder the
       // mount used, so the two can never disagree about the trip.
       var greetEl = wiring.root.querySelector('[data-bind="hero-greeting"]');
@@ -2978,7 +2982,11 @@ function globalMountDashboardView(canvasEl, props) {
         // Preserve time-of-day gradient class set during initial greet.
       }
       const subEl = heroRoot.querySelector('[data-bind="hero-sub"]');
-      if (subEl && hero.sub) subEl.textContent = hero.sub;
+      if (subEl && hero.sub) {
+        if (subEl.innerHTML !== undefined) subEl.innerHTML = hero.sub;
+        else if (subEl.textContent !== undefined) subEl.textContent = hero.sub;
+        if (subEl && subEl.nodeType !== 1 && 'textContent' in subEl) subEl.textContent = subEl.innerHTML != null ? subEl.innerHTML : hero.sub;
+      }
       // Keep the countdown live while this hero is on screen.
       _startHeroSubTicker(heroRoot, atDraft, locale);
     } catch (_) { /* best-effort */ }

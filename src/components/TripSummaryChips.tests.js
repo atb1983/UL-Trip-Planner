@@ -336,8 +336,10 @@ tester.group('Group 3-C — buildHeroSubline: daylight · route, round trips, co
   }, { now: NOON, lat: 0, lon: 0 });
   // The runner's timezone decides day vs pre-dawn, so assert the READING, not
   // an hour: the line must state the daylight window when coordinates exist.
-  tester.assert(/☀️ .*of daylight left|🌅 Sunrise in|until sunrise/.test(sub),
+  tester.assert(/of daylight left|Sunrise in|until sunrise/.test(sub),
     'the sub states the daylight window when coordinates are known (got: ' + sub + ')');
+  tester.assert(/<svg[^>]*ul-ico-svg|at-hero-sub-ico/.test(sub),
+    'the sub uses a stroke SVG icon (got: ' + sub + ')');
   tester.assert(sub.indexOf(' · Ciudad Real, ES → Ermita de la Estrella') !== -1,
     'and the route rides the same line (got: ' + sub + ')');
 
@@ -349,6 +351,8 @@ tester.group('Group 3-C — buildHeroSubline: daylight · route, round trips, co
   }, { now: NOON });
   tester.assert(countdown.indexOf('Starts in 2h 15m') !== -1,
     'before the start with no coordinates the sub counts down (got: ' + countdown + ')');
+  tester.assert(/<svg[^>]*ul-ico-svg|at-hero-sub-ico/.test(countdown),
+    'the countdown sub uses a stroke SVG icon (got: ' + countdown + ')');
   tester.assert(countdown.indexOf('Ciudad Real, ES → Ermita de la Estrella') !== -1,
     'and still names the route (got: ' + countdown + ')');
 });
