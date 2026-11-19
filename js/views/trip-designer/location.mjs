@@ -5,7 +5,39 @@
 // The trip's point chain in route order — the ONE owner (js/route-ui-helpers.mjs)
 // shared with the Trip Map Preview card, so the distance strip and the preview
 // can never disagree about which points the trip has.
-import { orderedTripPoints } from '../../route-ui-helpers.mjs';
+import { orderedTripPoints, routeLinePoints, haversineKm } from '../../route-ui-helpers.mjs';
+
+// ── Distance ALONG an applied route's line ────────────────────────────────
+// A loaded/imported route carries its own geometry. Measuring the chain's pins
+// with chords states a distance nobody travels: the two end pins of a 14 km
+// loop sit 3.9 km apart (user report: "14.4 km but here: when I loaded the
+// route it says less"). Map each chain point to its nearest vertex and read the
+// cumulative distance there; no line keeps the chord fallback untouched.
+function _tdRoutePathKm(route) {
+  var line = [];
+  try { line = routeLinePoints(route) || []; } catch (_) { line = []; }
+  if (!Array.isArray(line) || line.length < 2) return null;
+  var cum = [0];
+  for (var i = 1; i < line.length; i++) {
+    cum.push(cum[i - 1] + haversineKm(line[i - 1].lat, line[i - 1].lon, line[i].lat, line[i].lon));
+  }
+  return { line: line, cum: cum };
+}
+function _tdRouteKmAt(path, pt) {
+  if (!path || !pt || typeof pt.lat !== 'number' || typeof pt.lon !== 'number') return null;
+  var best = -1;
+  var bestD2 = Infinity;
+  var latScale = 111320;
+  var lonScale = 111320 * Math.cos(pt.lat * Math.PI / 180);
+  for (var i = 0; i < path.line.length; i++) {
+    var c = path.line[i];
+    var dLat = (c.lat - pt.lat) * latScale;
+    var dLon = (c.lon - pt.lon) * lonScale;
+    var d2 = dLat * dLat + dLon * dLon;
+    if (d2 < bestD2) { bestD2 = d2; best = i; }
+  }
+  return best >= 0 ? path.cum[best] : null;
+}
 
 globalThis.tdLooksLikeCoords = function tdLooksLikeCoords(str) {
   if (!str) return false;
@@ -1508,19 +1540,37 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
 
   if (pts.length < 2) { if (!_showPlanned()) _hideConn(); return; }
 
+  // The route APPLIED to this trip (loaded from the library or a calculation)
+  // is the one source of its own length; the chain only locates the stops on
+  // it. `linePath` is null for a plain manual chain, which keeps the chord
+  // measurement below exactly as it was.
+  var appliedRoute = canvasEl._tdRoute || canvasEl._tdManualRoute || (state && state.route) || null;
+  var linePath = _tdRoutePathKm(appliedRoute);
+  var appliedKm = (appliedRoute && typeof appliedRoute.distance === 'number'
+    && isFinite(appliedRoute.distance) && appliedRoute.distance > 0) ? appliedRoute.distance : 0;
+  var measuredRoute = !!(linePath || appliedKm > 0);
   var legs = [];
   var legEnds = [];
   var prev = pts[0];
+  var prevLineKm = linePath ? _tdRouteKmAt(linePath, prev) : null;
   for (var pi = 1; pi < pts.length; pi++) {
     var km = tdComputeHaversineDistance(prev.lat, prev.lon, pts[pi].lat, pts[pi].lon);
+    var nextLineKm = linePath ? _tdRouteKmAt(linePath, pts[pi]) : null;
+    if (linePath && prevLineKm != null && nextLineKm != null && nextLineKm >= prevLineKm) {
+      km = nextLineKm - prevLineKm;
+    }
     if (km < 0.05) continue; // duplicate/zero-length pick — skip the gap
     legs.push(km);
     legEnds.push(pi);
     prev = pts[pi];
+    prevLineKm = nextLineKm;
   }
   if (!legs.length) { if (!_showPlanned()) _hideConn(); return; }
   var total = 0;
   for (var li = 0; li < legs.length; li++) total += legs[li];
+  // A record with a measured distance but no stored line: its own figure still
+  // outranks a chord sum between the stops.
+  if (!linePath && appliedKm > 0) total = appliedKm;
   // Every node after the first now states the leg that reaches it.
   var _byPoint = (typeof tdLegByPoint === 'function') ? tdLegByPoint(pts.length, legs, legEnds) : null;
   var _fromStart = (typeof tdDistanceByPoint === 'function')
@@ -1543,8 +1593,12 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
     var backKm = tdComputeHaversineDistance(lastPt.lat, lastPt.lon, pts[0].lat, pts[0].lon);
     if (isFinite(backKm) && backKm >= 0.05) displayTotal += backKm;
   }
-  var totalKey = roundTrip ? 'designer.where.distTotalRoundTrip' : 'designer.where.distTotal';
-  var totalFallback = roundTrip ? '≈ {km} km round trip' : '≈ {km} km total';
+  var totalKey = roundTrip
+    ? (measuredRoute ? 'designer.where.distTotalMeasuredRoundTrip' : 'designer.where.distTotalRoundTrip')
+    : (measuredRoute ? 'designer.where.distTotalMeasured' : 'designer.where.distTotal');
+  var totalFallback = roundTrip
+    ? (measuredRoute ? '{km} km round trip' : '≈ {km} km round trip')
+    : (measuredRoute ? '{km} km total' : '≈ {km} km total');
   var totalText = tdResolveBadgeText(totalKey, totalFallback)
     .replace('{km}', _tdDistFmt(displayTotal));
   totalEl.textContent = totalText;
@@ -1578,33 +1632,38 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
   // exists and the routing plugin/capability is enabled.
   var estEl = canvasEl.querySelector('#td-route-dist-est');
   if (estEl) {
-    var showEstimated = true;
+    // Measured along the loaded route? Then it is a real distance, not a
+    // straight-line estimate — the caption says so and comes off screen.
+    var showEstimated = !measuredRoute;
     try {
-      var route = canvasEl._tdRoute || null;
-      var calc = false;
-      var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
-      if (route && RU && typeof RU.routeStatsSource === 'function') {
-        calc = RU.routeStatsSource(route) === 'calculated';
-      } else if (route && RU && typeof RU.hasRouteLineGeometry === 'function') {
-        calc = !!RU.hasRouteLineGeometry(route);
-      } else if (route) {
-        var rf = route.route_features || route.routeFeatures || null;
-        var coords = rf && (rf.geometry || rf.coords || rf.coordinates || (rf.line && rf.line.coordinates));
-        calc = (Array.isArray(coords) && coords.length >= 2) || (typeof route.gpx === 'string' && route.gpx.length > 0);
+      if (showEstimated) {
+        var route = canvasEl._tdRoute || null;
+        var calc = false;
+        var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+        if (route && RU && typeof RU.routeStatsSource === 'function') {
+          calc = RU.routeStatsSource(route) === 'calculated';
+        } else if (route && RU && typeof RU.hasRouteLineGeometry === 'function') {
+          calc = !!RU.hasRouteLineGeometry(route);
+        } else if (route) {
+          var rf = route.route_features || route.routeFeatures || null;
+          var coords = rf && (rf.geometry || rf.coords || rf.coordinates || (rf.line && rf.line.coordinates));
+          calc = (Array.isArray(coords) && coords.length >= 2) || (typeof route.gpx === 'string' && route.gpx.length > 0);
+        }
+        var routingReady = false;
+        var rtr = (typeof window !== 'undefined' && window.MapRouter) || null;
+        if (rtr && typeof rtr.hasKey === 'function') routingReady = !!rtr.hasKey();
+        else {
+          var stApi = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
+          routingReady = !!(stApi.openrouteservice && stApi.openrouteservice.configured);
+        }
+        if (calc && routingReady) showEstimated = false;
       }
-      var routingReady = false;
-      var rtr = (typeof window !== 'undefined' && window.MapRouter) || null;
-      if (rtr && typeof rtr.hasKey === 'function') routingReady = !!rtr.hasKey();
-      else {
-        var stApi = (typeof window !== 'undefined' && window.__apiKeyStatus) || {};
-        routingReady = !!(stApi.openrouteservice && stApi.openrouteservice.configured);
-      }
-      if (calc && routingReady) showEstimated = false;
     } catch (_) { /* keep estimated visible on uncertainty */ }
     estEl.hidden = !showEstimated;
   }
-  var hint = tdResolveBadgeText('designer.where.distHint',
-    'Straight-line distance between your selected points');
+  var hint = measuredRoute
+    ? tdResolveBadgeText('designer.where.distHintMeasured', 'Distance along the loaded route')
+    : tdResolveBadgeText('designer.where.distHint', 'Straight-line distance between your selected points');
   if (roundTrip) hint += ' · ' + tdResolveBadgeText('designer.where.shape.roundTripHint', 'returns to start');
   strip.title = hint;
   if (strip.setAttribute) {
@@ -2216,7 +2275,21 @@ globalThis.tdEnvRenderLocationSelector = function tdEnvRenderLocationSelector(ca
         // No aria-label: it carried the chip's own text verbatim, i.e. the same
         // string stored twice — and it would silently WIN over a label that was
         // ever changed. A button with visible text is named by that text.
-        chip.textContent = opt.label;
+        var _tdLocChipIconSvg = function (kind) {
+          var a = 'class="td-env-loc-chip-ico ul-ico-svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
+          if (kind === 'home') {
+            return '<svg ' + a + '><path d="M3 10.5 12 3l9 7.5"></path><path d="M5.5 9.8V20h13V9.8"></path><path d="M10 20v-5.5h4V20"></path></svg>';
+          }
+          if (kind === 'destination') {
+            return '<svg ' + a + '><path d="M3 20h18"></path><path d="M5 20l7-12 7 12"></path><path d="M9.5 14.5 12 11l2.5 3.5"></path></svg>';
+          }
+          // waypoint
+          return '<svg ' + a + '><path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10z"></path><circle cx="12" cy="11" r="2"></circle></svg>';
+        };
+        if (opt && opt.icon) {
+          chip.insertAdjacentHTML('beforeend', _tdLocChipIconSvg(opt.icon));
+        }
+        chip.appendChild(document.createTextNode(opt ? (opt.label || '') : ''));
         // Missing-forecast warning on the PLACE itself (user request): live
         // mode + no device copy for this key → amber "!" on the chip, cleared
         // by the next paint after a successful Refresh (AppCache.put). The

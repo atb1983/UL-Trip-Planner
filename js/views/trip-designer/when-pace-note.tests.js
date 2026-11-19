@@ -131,6 +131,15 @@ check('a route that fits still says so, quietly — the check is visible when it
   eq(host.attrs['data-tier'], 'ok', 'tier');
 });
 
+check('the pace sentence names the ACTIVITY the verdict paced', function () {
+  const run = noteCtx({ startDate: chosen.startDate, durationDays: 1, distance: 14.4, activity: 'run' }, fits);
+  if (!/of running/.test(run.textContent)) throw new Error('activity missing: ' + run.textContent);
+  if (/of walking/.test(run.textContent)) throw new Error('still calls a run walking: ' + run.textContent);
+  if (!/running time/.test(run.textContent)) throw new Error('caveat still says walking: ' + run.textContent);
+  const ride = noteCtx({ startDate: chosen.startDate, durationDays: 1, distance: 60, activity: 'cycle' }, fits);
+  if (!/of cycling/.test(ride.textContent)) throw new Error('cycling missing: ' + ride.textContent);
+});
+
 check('an infeasible window is stated as unrealistic, severe, with its own numbers', function () {
   const host = noteCtx(chosen, infeasible);
   eq(host.hidden, false, 'visible');

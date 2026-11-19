@@ -166,5 +166,117 @@ check('a planned distance is one-way, so Round trip states twice it', function (
   assert.strictEqual(round.tdTripDistanceLabel(round.tdGetState()), '52.0 km');
 });
 
+// ── The strip measures ALONG an applied route's line ─────────────────────
+// A loaded/imported route carries its own geometry; the chain's pins of a
+// 14 km loop sit 3.9 km apart. The strip measured chords for BOTH, so a loaded
+// route read shorter than the library record (user report: "14.4 km but here:
+// when I loaded the route it says less").
+function makeDistanceCanvas() {
+  const mk = () => ({
+    textContent: '', hidden: true, title: '', attrs: {},
+    setAttribute(k, v) { this.attrs[k] = v; },
+    removeAttribute(k) { delete this.attrs[k]; },
+    getAttribute(k) { return this.attrs[k] || null; },
+  });
+  const strip = mk();
+  const conn = mk();
+  const total = mk();
+  const legs = mk();
+  const est = mk();
+  const timeVal = mk();
+  const timeLbl = mk();
+  const time = mk();
+  time.querySelector = (sel) => (sel === '.td-route-time-val' ? timeVal
+    : (sel === '.td-route-time-lbl' ? timeLbl : null));
+  const canvas = {
+    querySelector(sel) {
+      if (sel === '#td-route-dist') return strip;
+      if (sel === '.td-route-conn') return conn;
+      if (sel === '[data-bind="td-route-dist-total"]') return total;
+      if (sel === '[data-bind="td-route-dist-legs"]') return legs;
+      if (sel === '#td-route-dist-est') return est;
+      if (sel === '#td-route-time') return time;
+      return null;
+    },
+  };
+  return { canvas, strip, conn, total, legs, est, time };
+}
+
+function makeLocationSandbox(route) {
+  const sb = {
+    console, Date, Math, JSON, isFinite, isNaN, parseInt, parseFloat,
+    String, Number, Object, Array, Boolean, RegExp, setTimeout, clearTimeout,
+  };
+  sb.window = sb;
+  sb.globalThis = sb;
+  sb.document = {
+    activeElement: null,
+    getElementById() { return null; },
+    querySelector() { return null; },
+    addEventListener() {},
+    removeEventListener() {},
+    createElement() {
+      return { style: {}, classList: { add() {}, remove() {} }, setAttribute() {}, appendChild() {}, addEventListener() {} };
+    },
+  };
+  sb.localStorage = { getItem() { return null; }, setItem() {}, removeItem() {} };
+  sb.tdResolveBadgeText = (key, fallback) => fallback;
+  sb.tdRenderRouteRoadmap = function () {};
+  sb.tdRenderStopDistances = function () {};
+  vm.createContext(sb);
+  // The real shared helpers the module imports — so the arithmetic under test
+  // is the app's own, not a re-implementation.
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, '..', '..', 'route-ui-helpers.mjs'), 'utf8')
+      .replace(/^\s*export\s+/gm, ''),
+    sb);
+  sb.__uh = { routeLinePoints: sb.routeLinePoints, haversineKm: sb.haversineKm };
+  sb.tdComputeHaversineDistance = (a, b, c, d) => sb.__uh.haversineKm(a, b, c, d);
+  const shim = 'var orderedTripPoints = function () { return __points; }, '
+    + 'routeLinePoints = function (r) { return __uh.routeLinePoints(r); }, '
+    + 'haversineKm = function (a, b, c, d) { return __uh.haversineKm(a, b, c, d); };\n';
+  vm.runInContext(shim + stripImports(fs.readFileSync(path.join(__dirname, 'location.mjs'), 'utf8')), sb);
+  sb.__points = [{ lat: 40.0, lon: -3.0 }, { lat: 40.1, lon: -3.1 }];
+  const els = makeDistanceCanvas();
+  els.canvas._tdRoute = route || null;
+  sb.__canvas = els;
+  return sb;
+}
+
+const LINE = {
+  type: 'Feature',
+  geometry: { type: 'LineString', coordinates: [[-3.0, 40.0], [-3.1, 40.0], [-3.1, 40.1]] },
+  properties: { source: 'gpx-import' },
+};
+
+check('a loaded route states its OWN length, measured along the line', () => {
+  const sb = makeLocationSandbox({ id: 'r1', distance: 19.6, routeFeature: LINE, statsSource: 'measured' });
+  sb.tdRefreshRouteDistance(sb.__canvas.canvas, { origin: 'Start', destination: 'Finish' });
+  const lineKm = sb.__uh.haversineKm(40.0, -3.0, 40.0, -3.1)
+    + sb.__uh.haversineKm(40.0, -3.1, 40.1, -3.1);
+  const chordKm = sb.__uh.haversineKm(40.0, -3.0, 40.1, -3.1);
+  const text = String(sb.__canvas.total.textContent);
+  assert.strictEqual(text, sb._tdDistFmt(lineKm) + ' km total',
+    'total is the line length (got ' + text + ')');
+  assert.ok(text.indexOf(sb._tdDistFmt(chordKm)) === -1,
+    'the straight hop between the pins is not offered as the total (' + text + ')');
+  assert.strictEqual(text.indexOf('\u2248'), -1, 'a measured distance carries no "≈"');
+  assert.strictEqual(sb.__canvas.est.hidden, true,
+    'the "Estimated (straight line)" caption is off a measured route');
+  assert.strictEqual(sb.__canvas.strip.title, 'Distance along the loaded route',
+    'the tooltip names what was measured');
+});
+
+check('a manual chain keeps the straight-line reading and its caption', () => {
+  const sb = makeLocationSandbox(null);
+  sb.tdRefreshRouteDistance(sb.__canvas.canvas, { origin: 'Start', destination: 'Finish' });
+  const chordKm = sb.__uh.haversineKm(40.0, -3.0, 40.1, -3.1);
+  const text = String(sb.__canvas.total.textContent);
+  assert.strictEqual(text, '\u2248 ' + sb._tdDistFmt(chordKm) + ' km total',
+    'no route line → the chord measurement stands (got ' + text + ')');
+  assert.strictEqual(sb.__canvas.est.hidden, false, 'and the estimate caption stays');
+  assert.strictEqual(sb.__canvas.strip.title, 'Straight-line distance between your selected points');
+});
+
 console.log((failed ? '\n' : '\n') + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

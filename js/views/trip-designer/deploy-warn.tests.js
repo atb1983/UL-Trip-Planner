@@ -144,7 +144,7 @@ check('a severe window tints the CTA and states the shortfall in one line', func
   eq(els.deploy.attrs['data-pace-warn'], 'high', 'amber state');
   eq(els.deploy.attrs['aria-describedby'], 'td-deploy-warn-text', 'warning described to a focused button');
   eq(els.warn.hidden, false, 'warning strip shown');
-  eq(/160\.1 km\/day needs 37 h 41 m of walking/.test(els.warnText.textContent), true,
+  eq(/160\.1 km\/day needs 37 h 41 m of hiking/.test(els.warnText.textContent), true,
     'the short line names the same numbers as the WHEN note (got "' + els.warnText.textContent + '")');
   eq(els.deploy.disabled, false, 'the warning never locks the trip');
 });
