@@ -338,16 +338,12 @@ globalThis.WHERE_TEMPLATE = `
              restored record still offers Save when it describes a path
              (≥2 located waypoints — a single-start trip's one-point route
              yields nothing, so the empty row hides). -->
-        <div class="td-route-actions" id="td-route-actions" hidden>
-          <!-- ONE CTA, TWO JOBS (user request 2026-11-19): while a route can be
-               calculated it reads "Calculate route"; once the route IS the
-               calculated one the same control reads "View steps" and opens the
-               step-by-step sheet, instead of the action vanishing and leaving
-               no way to reach the steps. tdRefreshRouteActions owns the mode. -->
-          <button type="button" class="td-route-action td-route-action--calc" id="td-route-calc" data-mode="calc" hidden>
-            <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCompass || ''}</span> <span id="td-route-calc-label" data-i18n="designer.where.calculateDirections">Calculate directions</span>
-          </button>
-        </div>
+        <!-- NO action strip of its own any more (user request 2026-11-19: "move
+             [td-route-calc] inside the class td-route-applied-row"): Calculate is
+             one more route action, so it rides the applied row beside Save and
+             Download instead of sitting in a second row above the card. The
+             wrapper id below is kept because tdRefreshRouteActions owns its
+             hidden flag (and the empty-chain case hides it with the card). -->
         <div class="td-route-applied" id="td-route-applied" hidden>
           <!-- Tapping the chip re-opens the saved-routes drawer so the user
                can SWAP routes; the ✕ sibling clears the route. The info row
@@ -436,6 +432,18 @@ globalThis.WHERE_TEMPLATE = `
                 data-i18n="designer.where.cacheDownload">Download map</button>
             </span>
             </span>
+            <!-- ONE CTA, TWO JOBS (user request 2026-11-19): while the chain can
+                 be calculated it reads "Calculate directions"; once the route IS
+                 the computed one the same control reads "View steps" and opens
+                 the step-by-step sheet, instead of the action vanishing and
+                 leaving no way to reach the steps. tdRefreshRouteActions owns the
+                 mode. It lives HERE, in the applied row (user request), so every
+                 route action shares one height. -->
+            <div class="td-route-actions" id="td-route-actions" hidden>
+              <button type="button" class="td-route-action td-route-action--calc" id="td-route-calc" data-mode="calc" hidden>
+                <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCompass || ''}</span> <span id="td-route-calc-label" data-i18n="designer.where.calculateDirections">Calculate directions</span>
+              </button>
+            </div>
             <button type="button" class="td-route-clear" id="td-route-clear" data-i18n-aria-label="designer.where.routeClear" aria-label="Clear route">✕</button>
           </div>
           <!-- A small map + the elevation profile (user request 2026-11-19: "we
