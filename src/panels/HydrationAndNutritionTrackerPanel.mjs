@@ -1735,6 +1735,9 @@
     'quick-energy': ['tagQuickEnergy', 'Quick energy'],
     'one-hand': ['tagOneHand', 'One hand'],
     'freeze-dried': ['tagFreezeDried', 'Freeze-dried'],
+    // Activity tags: what the trip is, not what the meal is made of.
+    'run': ['tagRun', 'Running'],
+    'bike': ['tagBike', 'Cycling'],
   };
   var _BAND_KEYS = {
     ultra: ['bandUltra', 'Ultra light'],

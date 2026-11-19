@@ -112,7 +112,9 @@ const path = require('node:path');
   assert.strictEqual(byId('t_bites_cold').portions, 4, 'the bites list is a four-portion batch');
 
   // ── 2. The closed tag vocabulary ───────────────────────────────────────
-  const ALLOWED_TAGS = ['cold-soak', 'one-pot', 'high-carb', 'quick-energy', 'one-hand', 'freeze-dried'];
+  const ALLOWED_TAGS = ['cold-soak', 'one-pot', 'high-carb', 'quick-energy', 'one-hand', 'freeze-dried',
+    // ACTIVITY facts: no other field says a ride stops for a hot cup while a run does not.
+    'run', 'bike'];
   for (const meal of BUNDLED_MEALS) {
     for (const tag of meal.tags || []) {
       assert.ok(ALLOWED_TAGS.indexOf(tag) !== -1,
@@ -173,7 +175,24 @@ const path = require('node:path');
   }
   // 18: the two NO-COOK meals (trail mix & jerky, cheese & crackers) joined the
   // library so a trip that needs no stove and no soak has an honest option.
-  assert.strictEqual(BUNDLED_MEALS.length, 18, 'the bundled library holds 18 meals');
+  // 22: four ACTIVITY meals (user request 2026-11-19: "for running you don't want
+  // anything heavy or to cook … for cycling more or less the same, perhaps a big
+  // break meal") — a run breakfast, two trail snacks and one ride's hot stop.
+  assert.strictEqual(BUNDLED_MEALS.length, 22, 'the bundled library holds 22 meals');
+  const activityMeals = {
+    b_bar_nocook: ['breakfast', 'nocook', 'run'],
+    t_chews_nocook: ['trail', 'nocook', 'run'],
+    t_dried_fruit: ['trail', 'nocook', 'run'],
+    d_couscous_cup_hot: ['dinner', 'hot', 'bike'],
+  };
+  for (const id of Object.keys(activityMeals)) {
+    const meal = byId(id);
+    assert.ok(meal, `${id} is in the bundled library`);
+    assert.strictEqual(meal.slot, activityMeals[id][0], `${id} is a ${activityMeals[id][0]}`);
+    assert.strictEqual(meal.kind, activityMeals[id][1], `${id} is ${activityMeals[id][1]}`);
+    assert.ok((meal.tags || []).indexOf(activityMeals[id][2]) !== -1,
+      `${id} carries the ${activityMeals[id][2]} activity tag the planner ranks on`);
+  }
 
   // ── 6. The weight band is DERIVED, never stored ─────
   // A stored band (the retired `ultra` tag) goes stale the moment the weight
