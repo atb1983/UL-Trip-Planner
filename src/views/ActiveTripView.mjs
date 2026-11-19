@@ -10656,9 +10656,28 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
           }
         } catch (_) { adviceDone = false; }
       }
+      // THE CLICKABLE WORD: an advice row's label is "<lead> \u00B7 <what>", and
+      // the lead is the part that tells you the row is an action ("Recommended").
+      // Split it so it can be underlined while the rest stays plain log copy
+      // (user request 2026-11-19: "remove the border make the recommended word
+      // with an underline so we know we can click on it"). Only rows that ARE
+      // buttons get the split, so a static line never looks pressable.
+      var adviceLead = '';
+      var adviceText = label;
+      if (adviceLogKey) {
+        var _leadSep = label.indexOf(' \u00B7 ');
+        if (_leadSep > 0) {
+          adviceLead = label.slice(0, _leadSep);
+          adviceText = label.slice(_leadSep + 3);
+        }
+      }
       var innerHtml = '<span class="at-tl-time">' + escapeHtml(when) + '</span>' +
         '<span class="at-tl-ico" aria-hidden="true">' + catIco + '</span>' +
-        '<span class="at-tl-text">' + escapeHtml(label)
+        '<span class="at-tl-text">'
+          + (adviceLead
+            ? '<span class="at-tl-advice-tag">' + escapeHtml(adviceLead) + '</span> \u00B7 ' + escapeHtml(adviceText)
+            : escapeHtml(label))
+          + (rowDone || adviceDone ? ' <span class="at-tl-check" aria-hidden="true">\u2713</span>' : '') + '</span>';
           + (rowDone || adviceDone ? ' <span class="at-tl-check" aria-hidden="true">✓</span>' : '') + '</span>';
       var rowHtml = adviceLogKey
         ? '<button type="button" class="' + rowCls + ' at-tl-row-action' + (adviceDone ? ' is-done' : '') + '"'

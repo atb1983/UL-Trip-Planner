@@ -740,6 +740,52 @@ tester.group('refresh — the trip\u2019s own points draw a chain (no saved rout
     'saved-route distance still comes from the route itself');
 });
 
+tester.group('refresh \u2014 a round trip doubles the line and names the shape', (t) => {
+  // User report 2026-11-19: the preview read "Straight line \u00B7 7,5 km" beside a
+  // WHERE strip reading "15 km round trip". The card printed the ONE-WAY line.
+  const { win } = runModule({
+    RouteUiHelpers: {
+      orderedTripPoints: () => [
+        { lat: 40.0, lon: -3.0, name: 'Home' },
+        { lat: 40.05, lon: -3.0, name: 'Turn' },
+      ],
+      haversineKm: () => 7.5,
+    },
+  });
+  const { canvas, bySel } = buildCardTree();
+  win.TripMapPreviewCard.refresh(canvas, { origin: 'Home', destination: 'Turn', roundTrip: true }, null);
+  t.assert(bySel['[data-bind="canvas-map-stats"]'].textContent === 'Round trip \u00B7 15.0 km',
+    'the bar counts the way back and names the shape (got "'
+      + bySel['[data-bind="canvas-map-stats"]'].textContent + '")');
+  t.assert(bySel['[data-bind="canvas-map-summary"]'].textContent === 'Round trip \u00B7 15.0 km',
+    'the collapsed summary states the same total the strip does (got "'
+      + bySel['[data-bind="canvas-map-summary"]'].textContent + '")');
+  t.assert(bySel['[data-bind="canvas-map-coords"]'].textContent === '2 waypoints \u00B7 15.0 km',
+    'the position line quotes the same round-trip distance (got "'
+      + bySel['[data-bind="canvas-map-coords"]'].textContent + '")');
+
+  // A ONE-WAY plan is untouched: no doubled number, no shape claim.
+  const { canvas: c2, bySel: b2 } = buildCardTree();
+  win.TripMapPreviewCard.refresh(c2, { origin: 'Home', destination: 'Turn', roundTrip: false }, null);
+  t.assert(b2['[data-bind="canvas-map-stats"]'].textContent === 'Straight line \u00B7 7.5 km',
+    'one way still reads the straight-line leg (got "'
+      + b2['[data-bind="canvas-map-stats"]'].textContent + '")');
+
+  // An applied route's distance AND duration are one-way figures too.
+  const { win: win2 } = runModule({
+    RouteUiHelpers: { computeRouteStats: () => ({ dist: 7.5, duration: 2700 }) },
+  });
+  const { canvas: c3, bySel: b3 } = buildCardTree();
+  win2.TripMapPreviewCard.refresh(c3, { origin: 'Home', roundTrip: true }, {
+    name: 'Turn and back', distance: 7.5, duration: 2700,
+    waypoints: [{ name: 'Home', lat: 40.0, lon: -3.0 }, { name: 'Turn', lat: 40.05, lon: -3.0 }],
+  });
+  t.assert(b3['[data-bind="canvas-map-stats"]'].textContent === 'Round trip \u00B7 15.0 km \u00B7 1h 30m',
+    'a route round trip doubles distance and time (got "'
+      + b3['[data-bind="canvas-map-stats"]'].textContent + '")');
+});
+
+
 tester.group('refreshRouteDetails — saved-route details strip', (t) => {
   // No route-helpers bridge: this group isolates the strip's own activity
   // meta + field fallbacks. The bridge path (stats + transport mode) is the
