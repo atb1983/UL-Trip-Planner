@@ -127,6 +127,10 @@ const chosen = { startDate: '2026-11-18T09:00:00', durationDays: 1, distance: 16
 
 function run(state, feasibility, extra) {
   const ctx = load(Object.assign({ atRouteFeasibility: feasibility }, extra || {}));
+  // when.mjs publishes these seams itself, so an override has to land AFTER the
+  // module has run — otherwise the module's own global (which needs the real
+  // sun/duration seams of the page) wins and the probe never sees the stub.
+  Object.keys(extra || {}).forEach(function (k) { ctx[k] = extra[k]; });
   ctx.__state = state;
   ctx.tdRefreshWhenPaceNote(ctx.__canvas);
   return ctx;
