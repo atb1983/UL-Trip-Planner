@@ -1787,6 +1787,7 @@ globalThis._tdBuildLocationPickerHtml = function _tdBuildLocationPickerHtml(fiel
       : (isDest
         ? tdResolveBadgeText('designer.picker.dest.apply', 'Set as destination')
         : tdResolveBadgeText('designer.picker.stop.apply', 'Set stop')),
+    applyVariant: isDest ? 'success' : '',
     hint: tdResolveBadgeText('designer.picker.hint', 'Type a place name or coordinates. Tap 📍 to use your current location.'),
     rootClass: 'sl-root td-loc-root',
     headerHtml: headerHtml

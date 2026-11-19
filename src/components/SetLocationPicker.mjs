@@ -449,6 +449,8 @@
     var sub = opts.sub || _t('setlocation.sub', 'Home base configuration');
     var icon = opts.icon || _slIco('svgPin');
     var applyLabel = opts.applyLabel || _t(hasLocation ? 'setlocation.update' : 'setlocation.save', hasLocation ? 'Update Location' : 'Save Location');
+    var applyVariant = opts.applyVariant ? String(opts.applyVariant).trim() : '';
+    var applyVariantClass = applyVariant ? ' sl-apply--' + applyVariant.replace(/[^a-z0-9_-]/gi, '') : '';
     var hint = opts.hint || _t('setlocation.hint', 'Type a place name or coordinates, or use your current location.');
     // Auto-detect the In-App Map plugin gate unless the caller pins it
     // explicitly (SetLocationPanel passes nothing → same gate as before;
@@ -654,7 +656,7 @@
           + (showCancel ? '<button class="sl-cancel" id="' + id('cancel') + '" type="button"' + (applyHidden || !hasLocation ? ' hidden' : '') + '>'
             + _esc(_t('setlocation.cancel', 'Cancel'))
             + '</button>' : '')
-          + '<button class="sl-apply" id="' + id('apply') + '" type="button"'
+          + '<button class="sl-apply' + applyVariantClass + '" id="' + id('apply') + '" type="button"'
           + (applyHidden ? ' hidden' : '') + ' disabled>'
           + _esc(applyLabel)
           + '</button>'
