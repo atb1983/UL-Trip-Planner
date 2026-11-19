@@ -1461,10 +1461,14 @@ async function runTests() {
     t.assert(/\.td-roadmap-node \{[\s\S]*?min-height: 44px/.test(htmlSrc),
       'the road nodes — Add stop included — keep 44px touch targets');
     // The dashed rule must run through the CENTRE of the role chips (user
-    // report 2026-11-18: it sat above the stroke icons). Derived from the one
-    // dot size, so a density change moves both together.
-    t.assert(/\.td-roadmap-line \{[\s\S]*?top: calc\(6px \+ \(var\(--td-roadmap-dot, 20px\) \/ 2\) - 1px\)/.test(htmlSrc),
+    // report 2026-11-18: it sat above the stroke icons). Its offset is the
+    // strip's OWN padding-top plus half a chip, so the two move together —
+    // user request 2026-11-19 tightened that padding from 6px to 2px, and the
+    // assertion pins both halves so neither can drift away from the other.
+    t.assert(/\.td-roadmap-line \{[\s\S]*?top: calc\(2px \+ \(var\(--td-roadmap-dot, 20px\) \/ 2\) - 1px\)/.test(htmlSrc),
       'the road rule is centred on the icon chips, not nudged by a fixed offset');
+    t.assert(/\.td-route-roadmap \{[\s\S]*?padding: 2px 2px 0;/.test(htmlSrc),
+      'the rule offset and the strip padding stay in step (2px each)');
     // The old chain chrome is GONE: the head/end wrappers only placed the start
     // beside the shape toggle, and the standalone Add-stop button is now the
     // road's last node. No rule may reintroduce either.
