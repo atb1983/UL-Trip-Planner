@@ -10941,6 +10941,46 @@
     flex-wrap: nowrap;
     order: 3;
   }
+
+  /* Route preview: a small map + the elevation profile (user request
+     2026-11-19: "we are missing a small map or something of the route … we are
+     missing the route elevation profile"). It sits UNDER the applied row, so the
+     row keeps its single line, and it draws only what the route really carries —
+     no shape and no samples means no block. */
+  .td-route-preview {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+    padding: 2px 0 4px;
+  }
+  .td-route-preview[hidden] { display: none; }
+  .td-route-preview-map {
+    flex: 0 0 auto;
+    width: 78px;
+    height: 42px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 9%, transparent);
+  }
+  .td-route-preview-map[hidden] { display: none; }
+  .td-route-preview-line {
+    fill: none;
+    stroke: var(--td-accent, #06b6d4);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .td-route-preview-dot { fill: var(--td-accent, #06b6d4); }
+  .td-route-preview-dot.is-end {
+    fill: var(--td-surface, #0b1220);
+    stroke: var(--td-accent, #06b6d4);
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+  }
+  .td-route-preview-spark { flex: 1 1 auto; min-width: 0; }
+  .td-route-preview-spark[hidden] { display: none; }
   .td-route-applied-actions > .td-route-action,
   .td-route-applied-actions > .td-route-fact,
   .td-route-applied-actions > .td-cma-btn {
