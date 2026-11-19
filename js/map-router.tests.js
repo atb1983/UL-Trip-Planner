@@ -52,6 +52,23 @@ function coords(n) {
   return out;
 }
 
+/** A TripDialedStorage stand-in: same get/set/remove surface, plain object. */
+function fakeStorage(seed) {
+  const data = Object.assign({}, seed || {});
+  return {
+    get: (k, f) => (Object.prototype.hasOwnProperty.call(data, k)
+      ? JSON.parse(JSON.stringify(data[k])) : f),
+    set: (k, v) => { data[k] = JSON.parse(JSON.stringify(v)); },
+    remove: (k) => { delete data[k]; },
+    _data: data
+  };
+}
+
+/** A two-point feature — the shape the cache refuses to serve below. */
+function feat2() {
+  return { geometry: { coordinates: [[0, 0], [1, 1]] }, properties: {} };
+}
+
 // ── Key probe (F19) ──────────────────────────────────────────────
 group('hasKey: status-only DTO probe', (t) => {
   const on = loadRouter(winWithStatus(true));
@@ -335,6 +352,62 @@ function testRouteCache() {
         t(e2 && e2.code === 'ROUTE_NOT_FOUND', 'a retry reports it again');
         t(calls === 2, 'a failed request is retried, not replayed from a cache');
       }));
+    }))
+    .then(() => group('requestRoute: the cache survives a reload', (t) => {
+      let calls = 0;
+      const store = fakeStorage();
+      const win = winWithStatus(true);
+      win.TripDialedStorage = store;
+      win.API = {
+        apiRequest: () => { calls++; return Promise.resolve({ route: { features: [feat2()] } }); }
+      };
+      const req = (R) => R.requestRoute({ coordinates: coords(2), mode: 'cycle' });
+      return req(loadRouter(win)).then((first) => {
+        t(calls === 1, 'the first page load pays for the route');
+        t(first && first.geometry.coordinates.length === 2, 'the adapter answer came back');
+        // A RELOAD: a fresh module instance over the same storage. That is the
+        // page after a refresh — no memory, the stored copy is all it has.
+        const reloaded = loadRouter(win);
+        return req(reloaded).then((second) => {
+          t(calls === 1, 'a reload is served from the persisted cache');
+          t(second && second.geometry && second.geometry.coordinates.length === 2,
+            'the stored feature comes back intact');
+          return reloaded.requestRoute({ coordinates: coords(2), mode: 'cycle', fresh: true })
+            .then(() => {
+              t(calls === 2, 'opts.fresh still re-costs the request after a reload');
+              reloaded.clearRouteCache();
+              t(Object.keys(store._data).length === 0,
+                'clearRouteCache removes the persisted copy');
+              return req(loadRouter(win)).then(() => {
+                t(calls === 3, 'a cleared cache is not resurrected by the next load');
+              });
+            });
+        });
+      });
+    }))
+    .then(() => group('requestRoute: a tampered stored payload is ignored', (t) => {
+      let calls = 0;
+      // The key this request will compute, plus three entries that must not be
+      // served: a line with no coordinates, a key this module never writes, and
+      // a null. Validating both halves is what keeps foreign storage inert.
+      const goodKey = 'cycling-regular|e|-3.70000,40.40000;-3.69900,40.40000';
+      const store = fakeStorage({
+        map_router_route_cache: {
+          v: 1,
+          entries: {
+            [goodKey]: { geometry: { coordinates: [] } },
+            'not-a-cache-key': feat2(),
+            [goodKey + '-x']: null
+          }
+        }
+      });
+      const win = winWithStatus(true);
+      win.TripDialedStorage = store;
+      win.API = { apiRequest: () => { calls++; return Promise.resolve({ route: { features: [feat2()] } }); } };
+      return loadRouter(win).requestRoute({ coordinates: coords(2), mode: 'cycle' }).then((f) => {
+        t(calls === 1, 'no invalid entry is served as a route');
+        t(f && f.geometry.coordinates.length === 2, 'the real answer is returned instead');
+      });
     }));
 }
 
