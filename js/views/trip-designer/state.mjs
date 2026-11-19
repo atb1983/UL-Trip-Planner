@@ -316,7 +316,6 @@ globalThis.WHERE_TEMPLATE = `
           <span class="td-route-facts" id="td-route-facts" role="group" aria-label="Route summary" data-i18n-aria-label="designer.where.facts.label" hidden>
             <span class="td-route-fact" id="td-route-fact-pois" hidden></span>
           <span class="td-route-applied-btn" id="td-route-applied-btn">
-              <span class="td-route-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRoute || ''}</span>
               <!-- The swap is a REAL button now (user request 2026-11-19: "making
                    the visible Change chip the button and dropping the card's
                    tabindex"). A focusable non-interactive container was the old

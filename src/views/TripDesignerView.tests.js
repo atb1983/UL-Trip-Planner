@@ -19988,11 +19988,11 @@ async function runTests() {
       && /data-i18n="designer\.where\.loadRouteQuiet">Load a saved route instead</.test(mjsSrc)
       && !/data-i18n="designer\.where\.loadRouteQuiet">or build one manually</.test(mjsSrc),
       'both labels name the action; the quiet one says "instead" rather than the other choice');
-    // The applied-route chip + the picker it opens read the same family: a
-    // route name beside a map sheet was the same misunderstanding one level in.
-    t.assert(/id="td-route-applied-btn"[\s\S]{0,200}svgRoute/.test(mjsSrc)
-      && /td-picker-title["'][^>]*>[\s\S]{0,120}svgRoute/.test(mjsSrc),
-      'the applied-route chip and the saved-routes picker title wear the same route glyph');
+    // The picker title keeps the route glyph; the applied-route chip no longer renders it.
+    t.assert(/td-picker-title["'][^>]*>[\s\S]{0,120}svgRoute/.test(mjsSrc),
+      'the saved-routes picker title wears the route glyph');
+    t.assert(!/id="td-route-applied-btn"[\s\S]{0,200}svgRoute/.test(mjsSrc),
+      'the applied-route chip does not render the route glyph');
     // "It got too much bottom gap": the quiet link keeps its 44px target, so
     // ~15px of that box already sits empty under its 13px line — the bar's 10px
     // separator stacked on top of it (measured 25.5px from the link text to the
@@ -22029,12 +22029,11 @@ async function runTests() {
       const checkRule = htmlSrc.slice(checkStart, htmlSrc.indexOf('}', checkStart));
       t.assert(/margin-left:\s*auto/.test(checkRule),
         'the "Route" state chip still claims the free space with margin-left: auto');
-      // The icon still leads the chip (it is the first child of the button), so
-      // the fix did not reorder the markup to get its way.
+      // The applied-route chip no longer renders a leading route icon.
       const chipAt = mjsSrc.indexOf('id="td-route-applied-btn"');
-      t.assert(chipAt !== -1
-        && mjsSrc.indexOf('class="td-route-ico"', chipAt) < mjsSrc.indexOf('class="td-route-name"', chipAt),
-        'the icon is still the first child of the applied chip, ahead of the name');
+      const chipMarkup = chipAt === -1 ? '' : mjsSrc.slice(chipAt, chipAt + 300);
+      t.assert(chipAt !== -1 && chipMarkup.indexOf('class="td-route-ico"') === -1,
+        'the applied-route chip does not render a leading route icon');
     });
 
   // ── PR-17: the sidebar disclosure is ONE named region with TWO labelled
