@@ -1679,6 +1679,65 @@ async function runTests() {
     '...and its real elevation gain (+621 → 700 → 681 = +79 m) fills the ascent cell');
   geomWin.MapPanel.unmount();
 
+  // ── 5e. Map-panel import keeps the TRACK's line and measured stats ───
+  console.log('\n5e. Map-panel track import keeps geometry');
+  // A GPX track is a LINE plus its stops. The Map panel used to ingest only
+  // `f.wps`, so a 14 km loop collapsed to a straight hop between two pins and
+  // the file's own profile vanished. Drive the real ⋮ Import action with a
+  // track flow and assert the measured numbers + the line survive.
+  var importToasts = [];
+  var importOpts = null;
+  var importWin = loadMapPanel({
+    addEventListener: function () {}, removeEventListener: function () {},
+    globalShowToast: function (m) { importToasts.push(String(m)); },
+    RouteImporter: {
+      MAX_WAYPOINTS: 1000,
+      start: function (opts) { importOpts = opts; return { close: function () {} }; },
+    },
+  });
+  var importSlot = createElevSlotEl();
+  var importItem = {
+    _listeners: {},
+    getAttribute: function (k) { return k === 'data-action' ? 'import-route' : null; },
+    addEventListener: function (type, fn) { (this._listeners[type] = this._listeners[type] || []).push(fn); },
+    // A real DOM click invokes the listener with the ELEMENT as `this` — the
+    // panel's item handlers read the action off `this`, so preserve that.
+    fire: function (type) {
+      var self = this;
+      (this._listeners[type] || []).forEach(function (fn) { fn.call(self, { preventDefault: function () {} }); });
+    },
+  };
+  var importBaseQsa = importSlot.querySelectorAll;
+  importSlot.querySelectorAll = function (sel) {
+    return sel === '#mp-more-popover .mp-popover-item' ? [importItem] : importBaseQsa.call(importSlot, sel);
+  };
+  importWin.MapPanel.mount(importSlot, { newRoute: true, waypoints: [] });
+  importItem.fire('click');
+  t.assert(importOpts && typeof importOpts.onConfirm === 'function',
+    'the ⋮ Import action opens the shared importer');
+  importOpts.onConfirm({
+    kind: 'track', trackPts: 3, km: 19.6, ascent: 79, descent: 19, durMin: 240,
+    transportMode: 'walk',
+    wps: [
+      { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
+      { lat: 40.1, lon: -3.1, name: 'Finish', type: 'dest' },
+    ],
+    routeFeature: {
+      geometry: { coordinates: [[-3.0, 40.0, 621], [-3.1, 40.0, 700], [-3.1, 40.1, 681]] },
+      properties: { source: 'gpx-import', points: 3 },
+    },
+  });
+  t.equal(importWin.MapPanel.getWaypoints().length, 2, 'the track\'s own stops become the route stops');
+  t.assert(/^19[.,]6 km$/.test(String(importSlot._els['#mp-preview-dist'].textContent)),
+    'the distance cell carries the import\'s measured length, not the straight hop');
+  t.assert(/^\+79 m$/.test(String(importSlot._els['#mp-preview-elev'].textContent)),
+    '...the measured ascent from the file\'s elevation');
+  t.assert(/^~4h$/.test(String(importSlot._els['#mp-preview-dur'].textContent)),
+    '...and the duration at the import\'s own pace (240 min)');
+  t.assert(/2\s+stops\s+·\s+3\s+points/i.test(importToasts.join('|')),
+    'the toast reports a track as stops + points (not "waypoints imported")');
+  importWin.MapPanel.unmount();
+
   // ── 6. i18n attributes present in HTML ───────────────────────────────
   console.log('\n6. i18n attributes presence');
   var i18nWin = loadMapPanel();
@@ -2233,7 +2292,7 @@ async function runTests() {
   // Imported routes carry real per-waypoint elevation (GPX <ele> / KML
   // altitude) — the panel must draw the profile from it, since no ORS route
   // call happens at import time.
-  t.assert(/function _ingestImportedWaypoints\(wps\) \{[\s\S]*?_updateStats\(\);\s*\/\/ GPX\/KML imports often carry real per-waypoint elevation[\s\S]*?_renderElevationChart\(\);/.test(mpTypeSrc),
+  t.assert(/function _ingestImportedWaypoints\(wps, imported\) \{[\s\S]*?_routeFeature = feature;[\s\S]*?_syncRouteRoles\(\);[\s\S]*?_updateStats\(\);[\s\S]*?_drawRoutePolyline\(feature\);[\s\S]*?_pushElevationData\(feature\);[\s\S]*?_renderElevationChart\(\);/.test(mpTypeSrc),
     'imported waypoints trigger the elevation-chart render (real <ele>/altitude data)');
   t.assert(/if \(isFull\) \{[\s\S]*?_evaluateElevationVisibility\(\);\s*\/\/ Draw the profile from real per-waypoint elevation[\s\S]*?_renderElevationChart\(\);/.test(mpTypeSrc),
     'render draws the elevation profile from waypoint elevation without an ORS call');
@@ -2545,7 +2604,7 @@ async function runTests() {
   // GpxParser. MapPanel only supplies the ingest action via onConfirm.
   t.assert(/data-action="import-route"/.test(mpTypeSrc)
     && /_importRoute\(\)/.test(mpTypeSrc)
-    && /window\.RouteImporter\.start\(\{[\s\S]*?onConfirm: function \(f\) \{[\s\S]*?_ingestImportedWaypoints\(f\.wps\)/.test(mpTypeSrc)
+    && /window\.RouteImporter\.start\(\{[\s\S]*?onConfirm: function \(f\) \{[\s\S]*?_ingestImportedWaypoints\(f\.wps, f\)/.test(mpTypeSrc)
     && !/_importGpx\(\)/.test(mpTypeSrc) && !/_importKml\(\)/.test(mpTypeSrc),
     'MapPanel shows ONE "Import route" entry delegating to the shared RouteImporter (no separate GPX/KML items)');
   t.assert(routeImporterSrc.indexOf('.gpx,.xml,.kml,.kmz') !== -1
