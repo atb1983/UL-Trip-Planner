@@ -323,6 +323,49 @@ await check('saving repaints the applied row from the library copy', () => {
     'the row is repainted from the stored copy, not left saying nothing changed');
 });
 
+await check('an unrouted route states the walking time the ONE derivation knows', () => {
+  // User report 2026-11-19: a manual chain's chip read "≈ —" while the WHEN note
+  // beside it already quoted the walking time. The fix is a READER of
+  // atRouteFeasibility, so the two surfaces cannot grow separate pace models.
+  const estStart = mapSrc.indexOf('globalThis.tdEstimatedRouteTimeText = function');
+  assert.ok(estStart !== -1, 'the estimate reader exists');
+  const estSrc = mapSrc.slice(estStart, mapSrc.indexOf('\n};', estStart) + 3);
+  let seen = null;
+  const fmt = (r) => {
+    const m = Math.round(r.duration / 60);
+    const h = Math.floor(m / 60), rem = m % 60;
+    return rem ? h + 'h ' + rem + 'm' : h + 'h';
+  };
+  const ctx = {
+    globalThis: {},
+    window: {
+      atRouteFeasibility: (d) => {
+        seen = d;
+        return { canScore: true, neededMin: 2261, movingMin: 2261 };
+      },
+    },
+    // Called as BARE globals by the module, so they are context properties.
+    tdGetState: () => ({ distance: 0, activity: 'walk', durationDays: 6, ascent: 300, intensity: 'low' }),
+    tdEnvScoreDraft: (st) => ({
+      distance: 12, activity: st.activity, durationDays: st.durationDays, ascent: 300, intensity: 'low',
+    }),
+    tdRouteDurationText: fmt,
+    Object, Number, Math, String, isFinite,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(estSrc, ctx);
+  const txt = ctx.globalThis.tdEstimatedRouteTimeText({ distance: 160.1, ascent: 620, manual: true });
+  assert.equal(txt, '37h 41m', 'quotes the derivation, in the same shape as every other duration');
+  assert.equal(seen.distance, 160.1, 'the shown route wins on distance over the state copy');
+  assert.equal(seen.ascent, 620, 'and on ascent');
+  ctx.window.atRouteFeasibility = () => ({ canScore: false });
+  assert.equal(ctx.globalThis.tdEstimatedRouteTimeText({ distance: 10 }), '',
+    'an unscoreable draft yields no text, so the caller keeps its own fallback');
+  // The meta path actually uses it when the formatter reports nothing.
+  assert.ok(/durTxt === '\\u2014'[\s\S]{0,160}tdEstimatedRouteTimeText\(effectiveRoute\)/.test(detailFnSrc),
+    'the chip falls back to the estimate when the route has no duration');
+});
+
 process.stdout.write(`\n${passed} passed, ${failures.length} failed\n`);
 failures.forEach((f) => process.stdout.write('  - ' + f + '\n'));
 process.exit(failures.length ? 1 : 0);
