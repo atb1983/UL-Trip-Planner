@@ -9895,12 +9895,38 @@ function atTimelineHostClick(ev) {
       }
       return;
     }
+    // An intake recommendation logs itself on a tap and undoes on the next one.
+    // ONE store (`window.hnpConsumptionStore`) so the Log tab, the widgets and
+    // this row all count the same drink (user request 2026-11).
+    var intakeBtn = target.closest('[data-at-tl-intake]');
+    if (intakeBtn) {
+      var intakeKey = intakeBtn.getAttribute && intakeBtn.getAttribute('data-at-tl-intake');
+      var intakeStore = (typeof window !== 'undefined') ? window.hnpConsumptionStore : null;
+      if (intakeKey && intakeStore && typeof intakeStore.toggleConsumption === 'function') {
+        try { intakeStore.toggleConsumption(atTimelineTodayISO(), intakeKey); } catch (_) { /* nothing logged */ }
+        // The timeline is re-rendered from its own builder so the tick and the
+        // pressed state come from the store, not from this handler's guess.
+        var intakePanel = (host && host.closest) ? host.closest('.at-side-panel') : null;
+        var intakeOpts = (host && host.id) ? { host: host, hostId: host.id } : { host: host };
+        try { atRenderBriefingTimeline(intakePanel, null, null, intakeOpts); } catch (_) { /* the log stays as drawn */ }
+      }
+      try { if (typeof ev.preventDefault === 'function') ev.preventDefault(); } catch (_) {}
+      return;
+    }
     var el = target.closest('[data-at-tl-open]');
     if (!el || typeof el.getAttribute !== 'function') return;
     if (atOpenTimelineCheck(el.getAttribute('data-at-tl-open'))) {
       try { if (typeof ev.preventDefault === 'function') ev.preventDefault(); } catch (_) {}
     }
   } catch (_) { /* a failed open must not break the log */ }
+}
+
+/** Today's local calendar date (`YYYY-MM-DD`) — the consumption document's key. */
+function atTimelineTodayISO() {
+  try {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  } catch (_) { return ''; }
 }
 
 function atTimelineClock(ms) {
@@ -10599,12 +10625,41 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       var rowCls = 'at-tl-row' + (rowLate ? ' is-late' : (rowDone ? ' is-done' : (rowPending ? ' is-pending' : '')))
         + (rowPast ? ' is-past' : '') + (rowNext ? ' is-next' : '');
       var catIco = AT_TIMELINE_CAT_ICON[row.cat || 'plan'] || '';
-      var rowHtml = '<div class="' + rowCls + '" data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '">' +
-        '<span class="at-tl-time">' + escapeHtml(when) + '</span>' +
+      // AN INTAKE RECOMMENDATION IS A TAP TARGET (user request 2026-11: "make
+      // those clickable so we can log it when tapping (or undo if tapping
+      // again)"). The advice rows are the plan telling you to drink or eat at a
+      // time, so the log is the same store the panel and widgets write — one
+      // document, keyed by the row's own identity (kind + stamp + amount), which
+      // is stable across renders and unique per recommendation.
+      var adviceLogKey = '';
+      var adviceDone = false;
+      if (row.kind === 'intakeAdvice') {
+        var av = row.vars || {};
+        adviceLogKey = 'advice-' + String(av.kind || 'intake') + '-' + String(Number(row.at) || 0)
+          + '-' + String(Math.round(Number(av.amountMl) || 0));
+        try {
+          var adviceStore = (typeof window !== 'undefined') ? window.hnpConsumptionStore : null;
+          if (adviceStore && typeof adviceStore.getConsumption === 'function') {
+            var adviceDay = adviceStore.getConsumption(atTimelineTodayISO()) || {};
+            adviceDone = adviceDay[adviceLogKey] === true;
+          }
+        } catch (_) { adviceDone = false; }
+      }
+      var innerHtml = '<span class="at-tl-time">' + escapeHtml(when) + '</span>' +
         '<span class="at-tl-ico" aria-hidden="true">' + catIco + '</span>' +
         '<span class="at-tl-text">' + escapeHtml(label)
-          + (rowDone ? ' <span class="at-tl-check" aria-hidden="true">✓</span>' : '') + '</span>' +
-      '</div>';
+          + (rowDone || adviceDone ? ' <span class="at-tl-check" aria-hidden="true">✓</span>' : '') + '</span>';
+      var rowHtml = adviceLogKey
+        ? '<button type="button" class="' + rowCls + ' at-tl-row-action' + (adviceDone ? ' is-done' : '') + '"'
+          + ' data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '"'
+          + ' data-at-tl-intake="' + escapeHtml(adviceLogKey) + '"'
+          + ' aria-pressed="' + (adviceDone ? 'true' : 'false') + '"'
+          + ' aria-label="' + escapeHtml(label + ' — ' + (adviceDone
+            ? _atT('at.timeline.undoIntake', 'Undo logging')
+            : _atT('at.timeline.logIntake', 'Log as taken'))) + '">'
+          + innerHtml + '</button>'
+        : '<div class="' + rowCls + '" data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '">'
+          + innerHtml + '</div>';
       var isStartHistoryRow = foldStartHistory && (row.kind === 'created' || row.kind === 'started');
       var skipEarlier = !!AT_TIMELINE_EARLIER_SKIP[row.kind];
       if (isStartHistoryRow) skipEarlier = false;
