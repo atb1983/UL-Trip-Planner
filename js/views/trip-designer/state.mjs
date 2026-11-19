@@ -339,8 +339,13 @@ globalThis.WHERE_TEMPLATE = `
              (≥2 located waypoints — a single-start trip's one-point route
              yields nothing, so the empty row hides). -->
         <div class="td-route-actions" id="td-route-actions" hidden>
-          <button type="button" class="td-route-action td-route-action--calc" id="td-route-calc" hidden>
-            <span aria-hidden="true">🧭</span> <span data-i18n="designer.canvas.map.calculate">Calculate route</span>
+          <!-- ONE CTA, TWO JOBS (user request 2026-11-19): while a route can be
+               calculated it reads "Calculate route"; once the route IS the
+               calculated one the same control reads "View steps" and opens the
+               step-by-step sheet, instead of the action vanishing and leaving
+               no way to reach the steps. tdRefreshRouteActions owns the mode. -->
+          <button type="button" class="td-route-action td-route-action--calc" id="td-route-calc" data-mode="calc" hidden>
+            <span aria-hidden="true">🧭</span> <span id="td-route-calc-label" data-i18n="designer.canvas.map.calculate">Calculate route</span>
           </button>
         </div>
         <div class="td-route-applied" id="td-route-applied" hidden>
