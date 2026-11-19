@@ -10678,10 +10678,10 @@
        and its 36/44px height at any rail width. */
     flex-wrap: nowrap;
     gap: 8px;
-    /* flex, not width:100% (the bar is a row now): the CTA still fills the row
-       when it is the only visible child, but it leaves room for the lifecycle
-       actions beside it instead of forcing them onto the next line. */
+    /* Fill the available bar width so the trigger's outer border spans the row. */
     flex: 1 1 220px;
+    width: 100%;
+    box-sizing: border-box;
     min-width: 0;
     min-height: var(--td-route-row-h, 36px);
     padding: 5px 10px;
@@ -10767,7 +10767,7 @@
   .td-route-bar--manual .td-route-ico,
   .td-route-bar--manual .td-route-lbl--full,
   .td-route-bar--manual .td-route-hint { display: none; }
-  .td-route-bar--manual .td-route-trigger { margin-left: auto; }
+  .td-route-bar--manual .td-route-trigger { margin-left: 0; width: 100%; }
   .td-route-bar--manual .td-route-lbl--quiet {
     display: inline-flex;
     align-items: center;
