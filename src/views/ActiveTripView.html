@@ -9126,6 +9126,28 @@
     --at-cat-bg: rgba(163, 230, 53, 0.10);
     --at-cat-bd: rgba(163, 230, 53, 0.28);
   }
+  /* TINTED ROWS, not only tinted icons (user request 2026-11): a long log is
+     mostly identical-looking lines, and the 13px mark alone asked the reader to
+     scan every entry to find the drinks or the notes. Each categorised row now
+     carries its category's colour twice — a 2px rail on the leading edge and a
+     faint wash fading out across the first half of the row — so a run of intake
+     rows reads as a block, and the eye can jump between blocks instead of
+     reading line by line. The wash is deliberately weak (the category's own
+     `--at-cat-bg`, already used by the filter pill): this is a reading aid, not
+     a second status, and state colour (done / late / next) still wins because
+     those rules come later and are more specific. Colour is never the only
+     signal — the category's icon and its filter pill state the same fact. */
+  .at-tl-row[data-at-tl-cat] {
+    padding-left: 8px;
+    box-shadow: inset 2px 0 0 var(--at-cat, transparent);
+    background: linear-gradient(90deg, var(--at-cat-bg, transparent) 0, transparent 45%);
+  }
+  /* A tappable intake row still reads as a control on hover, without losing
+     its category wash before the state colour is applied. */
+  .at-tl-row-action[data-at-tl-cat]:hover {
+    background: linear-gradient(90deg, var(--at-cat-bg, transparent) 0, transparent 45%),
+      rgba(255, 255, 255, 0.03);
+  }
   .at-tl-filter-ico {
     display: inline-flex;
     flex: 0 0 auto;
