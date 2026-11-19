@@ -252,6 +252,28 @@ async function runTests() {
       'the panel only forwards trigger presses to the shared module');
   });
 
+  // The edit drill-in must carry the route's ACTIVITY, not just its transport
+  // profile: a run routes on foot, so a mount that only knew `transportMode`
+  // derived ⛰️ Hiking and could save that wrong value back over the record.
+  await tester.group('editing a route opens the map with the route activity', (t) => {
+    const opened = [];
+    const running = sampleRoute();
+    running.activity = 'running';
+    running.transportMode = 'walk';
+    const { actions } = loadRouteActions({
+      routes: [running],
+      win: { globalRightInspector: { mountPanel: (id, props) => { opened.push({ id, props }); return true; } } },
+    });
+    t.assert(typeof actions.edit === 'function', 'the shared API exposes edit');
+    actions.edit('sr-1');
+    t.assert(opened.length === 1, 'the map editor was opened');
+    t.assert(opened[0] && opened[0].id === 'map', '...as the map panel');
+    t.assert(opened[0] && opened[0].props.activity === 'running',
+      'the record\'s activity rides along (a run is not shown as Hiking)');
+    t.assert(opened[0] && opened[0].props.transportMode === 'walk',
+      'the transport profile still rides along');
+  });
+
   // User request: the PDF export of a CALCULATED route has to carry its route
   // details (the turn-by-turn steps) and an elevation profile. The profile was
   // plotted from stop elevations only, and a routed trip's stops carry none —
