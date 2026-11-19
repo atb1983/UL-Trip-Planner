@@ -1493,8 +1493,14 @@ globalThis.tdWireAddStop = function tdWireAddStop(canvasEl) {
     viewMapBtn._tdWired = true;
     viewMapBtn.addEventListener('click', function () {
       var st = (typeof tdGetState === 'function') ? tdGetState() : null;
-      var route = canvasEl._tdRoute || (st && st.route) || null;
-      if (route && typeof tdOpenRouteInMap === 'function') {
+      // A MANUAL chain publishes NO route handle — `_tdRoute` belongs to a
+      // calculated/applied line, and `st.route` is cleared on purpose — so
+      // requiring one made this control a dead tap for exactly the trips that
+      // draw their own chain (user report 2026-11-19: "I tap here and nothing
+      // happens"). The manual record is a route too; tdOpenRouteInMap resolves
+      // which source to show, so the handler just hands over what exists.
+      var route = canvasEl._tdRoute || (st && st.route) || canvasEl._tdManualRoute || null;
+      if (typeof tdOpenRouteInMap === 'function') {
         try { tdOpenRouteInMap(canvasEl, route); } catch (_) { /* stays here */ }
       }
     });
