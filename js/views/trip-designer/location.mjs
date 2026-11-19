@@ -2227,6 +2227,42 @@ globalThis.tdSeedInlineElevationPicker = function tdSeedInlineElevationPicker(ca
   api.setValue((typeof st.ascent === 'number' && isFinite(st.ascent)) ? st.ascent : 0);
 };
 
+// ── The forecast location follows the walker's CHECK-INS ────────────────
+// ONE conditions card now serves the designer and Active Trip, so it has to
+// know WHERE the walker is. A check-in at stop B is the strongest signal in the
+// app: from then on the card, the score, the risks and the daylight card should
+// describe B, not the home base (user request 2026-11-19: "if checkin location B
+// it should switch automatically to that forecast location").
+//
+// Pure: the caller applies `{ key, stamp }` to state. `stamp` is the check-in's
+// own timestamp, stored on the state so a manual chip tap for the SAME check-in
+// is not undone by the next repaint — only a NEWER check-in may move the card.
+// A check-in whose place this trip no longer has is ignored rather than
+// selecting a vanished stop.
+globalThis.tdEnvForecastLocFromCheckinList = function tdEnvForecastLocFromCheckinList(list, state) {
+  if (!Array.isArray(list) || !list.length || !state) return null;
+  var dests = Array.isArray(state.destinations) ? state.destinations : [];
+  var stamp = Number(state._tdForecastCheckinStamp) || 0;
+  var opts = (typeof tdEnvLocOptions === 'function') ? (tdEnvLocOptions(state) || []) : [];
+  for (var i = list.length - 1; i >= 0; i--) {
+    var rec = list[i];
+    if (!rec || typeof rec.timestamp !== 'number' || !(rec.timestamp > stamp)) continue;
+    var m = /^wp[-_]?(\d+)$/i.exec(String(rec.wpId || ''));
+    if (!m) continue;
+    var idx = Number(m[1]);
+    var key = null;
+    if (idx < dests.length) key = 'destination-' + (idx + 1);
+    else if (idx === dests.length && state.destination) key = 'destination';
+    if (!key) continue;
+    var ok = false;
+    for (var oi = 0; oi < opts.length; oi++) {
+      if (opts[oi] && opts[oi].key === key) { ok = true; break; }
+    }
+    if (ok) return { key: key, stamp: rec.timestamp };
+  }
+  return null;
+};
+
 globalThis.tdEnvRenderLocationSelector = function tdEnvRenderLocationSelector(card, state) {
   var row = card.querySelector('#td-env-loc-row');
   if (!row) return;
@@ -2251,6 +2287,20 @@ globalThis.tdEnvRenderLocationSelector = function tdEnvRenderLocationSelector(ca
   // + refresh inside it.
   var opts = tdEnvLocOptions(state);
   if (!opts.length) { clearChips(); return; }
+  // Follow the last check-in (before the selection is read, so the chips, the
+  // prefill and every downstream card use the place the walker reached).
+  // Cache-only: this moves the SELECTION; it never fetches.
+  try {
+    var _ckWc = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    if (_ckWc && typeof _ckWc.loadCheckins === 'function' && window.localStorage
+        && typeof tdEnvForecastLocFromCheckinList === 'function') {
+      var _ckHit = tdEnvForecastLocFromCheckinList(_ckWc.loadCheckins(window.localStorage), state);
+      if (_ckHit && state) {
+        state.envForecastLoc = _ckHit.key;
+        state._tdForecastCheckinStamp = _ckHit.stamp;
+      }
+    }
+  } catch (_) { /* check-ins are optional */ }
   var selected = tdEnvSelectedLocKey(state);
   // Self-heal a stale selection: the persisted key can point at a field
   // that was cleared since (destination removed in the Where section,
