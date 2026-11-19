@@ -267,6 +267,77 @@ group('applyMissingKeyPolicy: quiet + defensive variants', (t) => {
   t(R.drawStraightLineFallback(null, { lat: 1, lon: 1 }, { lat: 2, lon: 2 }) === null, 'no map → null');
 });
 
+// ── Request cache ────────────────────────────────────────────────
+// Directions are local (the steps ride on the applied route), so the bandwidth is
+// spent when a route is CALCULATED. Re-asking for the same route must not spend a
+// second request (user request 2026-11-19: "cache the directions ... save some
+// bandwidth").
+function testRouteCache() {
+  return group('requestRoute: the same route is paid for once', (t) => {
+    let calls = 0;
+    const win = winWithStatus(true);
+    win.API = {
+      apiRequest: () => {
+        calls++;
+        return Promise.resolve({ route: { features: [{ geometry: { coordinates: [[0, 0]] }, properties: {} }] } });
+      }
+    };
+    const R = loadRouter(win);
+    const req = () => R.requestRoute({ coordinates: coords(3), mode: 'cycle' });
+    return req().then((first) => {
+      t(calls === 1, 'the first request reaches the adapter');
+      return req().then((second) => {
+        t(calls === 1, 'the identical request is served from the cache');
+        t(second === first, 'the cached feature is the same object');
+        return R.requestRoute({ coordinates: coords(3), mode: 'car' }).then(() => {
+          t(calls === 2, 'a different profile is a different request');
+          return R.requestRoute({ coordinates: coords(4), mode: 'cycle' }).then(() => {
+            t(calls === 3, 'different coordinates are a different request');
+            return R.requestRoute({ coordinates: coords(3), mode: 'cycle', fresh: true }).then(() => {
+              t(calls === 4, 'opts.fresh bypasses the cache');
+              R.clearRouteCache();
+              return req().then(() => {
+                t(calls === 5, 'clearRouteCache drops the stored answer');
+              });
+            });
+          });
+        });
+      });
+    });
+  })
+    .then(() => group('requestRoute: dedupes in-flight requests', (t) => {
+      let calls = 0;
+      const win = winWithStatus(true);
+      win.API = {
+        apiRequest: () => new Promise((resolve) => {
+          calls++;
+          setTimeout(() => resolve({
+            route: { features: [{ geometry: { coordinates: [[0, 0]] }, properties: {} }] }
+          }), 5);
+        })
+      };
+      const R = loadRouter(win);
+      const a = R.requestRoute({ coordinates: coords(2), mode: 'walk' });
+      const b = R.requestRoute({ coordinates: coords(2), mode: 'walk' });
+      return Promise.all([a, b]).then(([f1, f2]) => {
+        t(calls === 1, 'two concurrent identical requests share one POST');
+        t(f1 === f2, 'both callers receive the same feature');
+      });
+    }))
+    .then(() => group('requestRoute: failures are never cached', (t) => {
+      let calls = 0;
+      const win = winWithStatus(true);
+      win.API = { apiRequest: () => { calls++; return Promise.resolve({ route: { features: [] } }); } };
+      const R = loadRouter(win);
+      const attempt = () => R.requestRoute({ coordinates: coords(2) }).then(() => null, (e) => e);
+      return attempt().then((e1) => attempt().then((e2) => {
+        t(e1 && e1.code === 'ROUTE_NOT_FOUND', 'the first attempt reports the failure');
+        t(e2 && e2.code === 'ROUTE_NOT_FOUND', 'a retry reports it again');
+        t(calls === 2, 'a failed request is retried, not replayed from a cache');
+      }));
+    }));
+}
+
 // ── Exposure contract ────────────────────────────────────────────
 group('exposure contract: window attach + GAS-include safe', (t) => {
   const src = fs.readFileSync(path.join(__dirname, 'map-router.mjs'), 'utf8');
@@ -280,6 +351,7 @@ group('exposure contract: window attach + GAS-include safe', (t) => {
 // ── Main (awaits the async groups in order) ──────────────────────
 Promise.resolve()
   .then(testRequestRoute)
+  .then(testRouteCache)
   .then(testElevations)
   .then(() => {
     console.log('\n' + passed + ' passed, ' + failed + ' failed');
