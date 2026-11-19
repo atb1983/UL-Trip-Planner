@@ -1489,7 +1489,11 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
   var chip = canvasEl.querySelector('#td-route-applied');
   if (chip) {
     set(chip, '#td-route-name', route.name || tdResolveBadgeText('designer.route.untitled', 'Untitled Route'));
-    set(chip, '#td-route-meta', (distTxt + ' · ' + durTxt));
+    // DURATION only (user report 2026-11-19): the trip's distance is stated
+    // once, on the shape/distance line — a second km down here read as a
+    // different number ("≈ 13 km round trip" above, "9,7 km" here) with
+    // nothing saying why they disagreed.
+    set(chip, '#td-route-meta', durTxt);
     var actEl = chip.querySelector('#td-route-detail-act');
     if (actEl) actEl.textContent = meta.ico + ' ' + meta.label;
     // The waypoint counter states BOTH counts in one badge (user request
