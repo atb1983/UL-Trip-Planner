@@ -1230,11 +1230,14 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
   var steps = (route && RU && typeof RU.routeSteps === 'function') ? RU.routeSteps(route) : [];
   var dirs = canvasEl.querySelector('#td-route-dirs');
   if (dirs) dirs.hidden = !(steps && steps.length);
-  // Directions is NOT part of this row any more (it moved to the applied
-  // route's badge line), so it must not keep the row visible on its own.
-  var any = [elevEl, poiEl].some(function (el) {
+  // Keep the facts row visible for ascent/POIs, travel time, or the applied
+  // route's explicit change control.
+  var timeEl = canvasEl.querySelector('#td-route-time');
+  var applied = canvasEl.querySelector('#td-route-applied');
+  var any = [elevEl, poiEl, timeEl].some(function (el) {
     return !!(el && !el.hidden);
   });
+  if (!any && applied && applied.hidden === false) any = true;
   box.hidden = !any;
 };
 
@@ -1430,9 +1433,26 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
       _roundPlanned ? '≈ {km} km planned round trip' : '≈ {km} km planned')
       .replace('{km}', _tdDistFmt(_plannedTotal));
     totalEl.textContent = _plannedText;
-    // The time of the SAME total, from the one derivation (user request
-    // 2026-11-19): row 1 states distance + estimated time together.
-    _tdWriteRouteTime(canvasEl, _plannedTotal);
+    // Prefer applied route duration when available; otherwise estimate from planned total.
+    var _plannedRouteTimeSet = false;
+    try {
+      var _pRoute = canvasEl._tdRoute || canvasEl._tdManualRoute || null;
+      if (_pRoute && typeof tdRouteDurationText === 'function') {
+        var _pDur = tdRouteDurationText(_pRoute);
+        var _pEst = false;
+        if (!_pDur || _pDur === '\u2014') {
+          _pDur = (typeof tdEstimatedRouteTimeText === 'function') ? tdEstimatedRouteTimeText(_pRoute) : '';
+          _pEst = !!_pDur;
+        }
+        if (_pDur) {
+          if ((_pEst || _pRoute.manual) && _pDur.indexOf('\u2248 ') !== 0) _pDur = '\u2248 ' + _pDur;
+          var _pTimeEl = canvasEl.querySelector('#td-route-time');
+          if (_pTimeEl) { _pTimeEl.textContent = _pDur; _pTimeEl.hidden = false; }
+          _plannedRouteTimeSet = true;
+        }
+      }
+    } catch (_) { _plannedRouteTimeSet = false; }
+    if (!_plannedRouteTimeSet) _tdWriteRouteTime(canvasEl, _plannedTotal);
     if (legsEl) legsEl.textContent = '';
     strip.hidden = false;
     if (conn) { conn.hidden = false; conn.removeAttribute('aria-hidden'); }
@@ -1488,7 +1508,27 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
   var totalText = tdResolveBadgeText(totalKey, totalFallback)
     .replace('{km}', _tdDistFmt(displayTotal));
   totalEl.textContent = totalText;
-  _tdWriteRouteTime(canvasEl, displayTotal);
+  // Prefer the applied route's own duration (single source of truth for travel
+  // time) over a straight-line/planned estimate when the route is known.
+  var routeTimeSet = false;
+  try {
+    var route = canvasEl._tdRoute || canvasEl._tdManualRoute || null;
+    if (route && typeof tdRouteDurationText === 'function') {
+      var rDur = tdRouteDurationText(route);
+      var rEst = false;
+      if (!rDur || rDur === '\u2014') {
+        rDur = (typeof tdEstimatedRouteTimeText === 'function') ? tdEstimatedRouteTimeText(route) : '';
+        rEst = !!rDur;
+      }
+      if (rDur) {
+        if ((rEst || route.manual) && rDur.indexOf('\u2248 ') !== 0) rDur = '\u2248 ' + rDur;
+        var rTimeEl = canvasEl.querySelector('#td-route-time');
+        if (rTimeEl) { rTimeEl.textContent = rDur; rTimeEl.hidden = false; }
+        routeTimeSet = true;
+      }
+    }
+  } catch (_) { routeTimeSet = false; }
+  if (!routeTimeSet) _tdWriteRouteTime(canvasEl, displayTotal);
   // The connector caption states the TOTAL; the leg breakdown is the sr-only
   // line inside it (and the tooltip), so extra stops widen the fact without
   // turning the connector into a wall of numbers.
