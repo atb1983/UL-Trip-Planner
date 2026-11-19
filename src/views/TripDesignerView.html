@@ -10648,12 +10648,14 @@
      wherever the host puts it. margin-top is the bar's (gap) business now. */
   .td-route-actions {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 6px;
     flex: 0 0 auto;
-    /* Matches the trigger's top gap, so the row stays level. */
-    margin-top: 4px;
+    /* No top gap any more: it sits INSIDE the applied row now (user request
+       2026-11-19), so the row's own alignment places it and a margin would
+       push the CTA off the row's centre line. */
+    margin-top: 0;
   }
   .td-route-actions[hidden] { display: none; }
   .td-route-action {
