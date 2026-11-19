@@ -10682,8 +10682,18 @@
      the section header height. */
   .td-route-applied {
     display: flex;
-    flex-direction: column;
-    gap: 4px;
+    /* ONE ROW (user correction 2026-11-19: "I didn't say 1 column, but 1 row!").
+       Every part of the card — the mini map, the swap control and its duration,
+       the facts, the state badges, the actions and the ✕ — rides this single
+       line. 4927b57d9 stacked it into a column; that is reverted here. Where the
+       rail is too narrow for the line it SCROLLS instead of folding back into
+       the column the user rejected. */
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 8px;
     /* Shares the bar row with the lifecycle actions; min-width:0 lets the long
        detail line ellipsize instead of pushing the buttons out of the bar. */
     flex: 1 1 260px;
@@ -10704,13 +10714,12 @@
     align-items: center;
     gap: 8px;
     min-width: 0;
-    /* Header line: the swap control, then the ✕ pinned right. The detail block
-       asks for a full-width basis below, so this row must be allowed to WRAP —
-       without it the two shared ONE line, the detail was squeezed into half the
-       card, and the actions started mid-band with the badges floating above
-       them (user report 2026-11-19). */
-    flex-wrap: wrap;
-    row-gap: 6px;
+    /* The swap control, the detail block and the actions are ONE line (user
+       correction 2026-11-19). Nothing here asks for its own row any more, so
+       the row must not wrap either — wrapping is what turned the card back into
+       a column. */
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
   }
   .td-route-applied-btn {
     display: flex;
@@ -10808,12 +10817,11 @@
   .td-route-applied-detail {
     display: flex;
     align-items: center;
-    /* Chips WRAP on one state line, and the action row below them takes the
-       whole width through its own 100% basis — so the card is exactly two
-       lines, not one scattered flow (user report 2026-11-19). */
-    flex-wrap: wrap;
+    /* Inline on the card's single line (user correction 2026-11-19): the facts
+       and the state badges sit beside the swap control, not on a line of their
+       own. */
+    flex-wrap: nowrap;
     column-gap: 8px;
-    row-gap: 6px;
     /* ONE LINE (user request 2026-11-19: "try to show this in 1 row"): the
        facts, the badges and the actions ride the header's line beside the swap
        control. It still wraps if a narrow rail genuinely cannot fit them, but
@@ -10931,8 +10939,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    /* Left-aligned: the action row starts where the state line above it starts,
-       so the card reads as one column instead of drifting right (user report
+    /* Flush with the facts it follows, not drifting right (user report
        2026-11-19). */
     justify-content: flex-start;
     gap: 6px;
@@ -10950,17 +10957,19 @@
   .td-route-preview {
     display: flex;
     align-items: center;
-    gap: 10px;
-    width: 100%;
+    gap: 6px;
+    /* Inline, at the START of the card's one line (user correction 2026-11-19:
+       the card is a ROW) — a thumbnail rather than a block of its own. */
+    flex: 0 0 auto;
     min-width: 0;
-    padding: 2px 0 4px;
+    padding: 0;
   }
   .td-route-preview[hidden] { display: none; }
   .td-route-preview-map {
     flex: 0 0 auto;
-    width: 78px;
-    height: 42px;
-    border-radius: 8px;
+    width: 56px;
+    height: 32px;
+    border-radius: 7px;
     background: color-mix(in srgb, var(--td-accent, #06b6d4) 9%, transparent);
   }
   .td-route-preview-map[hidden] { display: none; }
@@ -10979,7 +10988,7 @@
     stroke-width: 2;
     vector-effect: non-scaling-stroke;
   }
-  .td-route-preview-spark { flex: 1 1 auto; min-width: 0; }
+  .td-route-preview-spark { flex: 0 0 60px; width: 60px; min-width: 0; }
   .td-route-preview-spark[hidden] { display: none; }
   .td-route-applied-actions > .td-route-action,
   .td-route-applied-actions > .td-route-fact,
