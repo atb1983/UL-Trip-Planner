@@ -139,7 +139,7 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
   var canSaveManual = !!(manualRoute && savedRoutes && typeof savedRoutes.saveRoute === 'function');
   // THREE states, not two (user request 2026-11-19: "the cta should be grey if
   // saved succesfully it becomes non tappable and with a saved checked mark"):
-  //   save   — nothing saved yet (or the record was detached) → "Save to Routes"
+  //   save   — nothing saved yet (or the record was detached) → "Save to My Routes"
   //   update — a record exists but the chain moved on → "Update route"
   //   saved  — the record still describes THIS chain → greyed, CHECK, disabled
   // "In sync" is signature equality, not the mere presence of an id: a saved
@@ -168,7 +168,7 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
       var saveKey = saveMode === 'saved' ? 'designer.route.savedLabel'
         : (saveMode === 'update' ? 'designer.where.updateRoute' : 'designer.canvas.map.saveRoute');
       var saveText = saveMode === 'saved' ? 'Saved'
-        : (saveMode === 'update' ? 'Update route' : 'Save to Routes');
+        : (saveMode === 'update' ? 'Update route' : 'Save to My Routes');
       if (saveLabelEl) {
         if (typeof saveLabelEl.setAttribute === 'function') saveLabelEl.setAttribute('data-i18n', saveKey);
         saveLabelEl.textContent = (typeof tdI18nText === 'function')

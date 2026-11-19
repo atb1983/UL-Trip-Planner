@@ -450,7 +450,7 @@
       aria-label="Route summary">—</span>
     <span class="td-cma-btns">
       <button type="button" class="td-cma-btn td-cma-btn--calc" data-bind="canvas-map-calc" hidden><span aria-hidden="true">${_svgCompass}</span> <span data-i18n="designer.canvas.map.calculate">Calculate route</span></button>
-      <button type="button" class="td-cma-btn td-cma-btn--save" data-bind="canvas-map-save" hidden><span aria-hidden="true">${_svgSave}</span> <span data-i18n="designer.canvas.map.saveRoute">Save to Routes</span></button>
+      <button type="button" class="td-cma-btn td-cma-btn--save" data-bind="canvas-map-save" hidden><span aria-hidden="true">${_svgSave}</span> <span data-i18n="designer.canvas.map.saveRoute">Save to My Routes</span></button>
     </span>
   </div>
   <!-- Saved-route details -->
