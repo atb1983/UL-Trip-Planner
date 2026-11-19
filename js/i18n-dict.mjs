@@ -8787,6 +8787,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.when.paceSuggestOne': 'Best return fits this route in one day.',
     'designer.when.paceSuggestMany': 'Best return fits this route in {d} days.',
     'designer.when.paceApply': 'Use Best return',
+    // The sticky bar's short version of the severe pace note (user request
+    // 2026-11-19): the same finding, one line, beside the CTA it advises.
+    'designer.deploy.warnHigh': '{n} km/day needs {h} of walking — this window can’t hold it.',
+    'designer.deploy.fixWarn': 'Fix it',
+    'designer.deploy.fixWarnAria': 'Fix the window — use Best return',
     'designer.when.rec.durRoute': 'Sized to the route \u2014 {label} of walking',
     'designer.where.roadmap.label': 'Route map',
     'designer.where.roadmap.goto': 'Actions for {name}',
@@ -19538,6 +19543,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.when.paceSuggestOne': 'Mejor regreso ajusta este viaje a un día.',
     'designer.when.paceSuggestMany': 'Mejor regreso ajusta este viaje a {d} días.',
     'designer.when.paceApply': 'Usar mejor regreso',
+    'designer.deploy.warnHigh': '{n} km/día requiere {h} de marcha — esta ventana no alcanza.',
+    'designer.deploy.fixWarn': 'Arreglar',
+    'designer.deploy.fixWarnAria': 'Arreglar la ventana — usar mejor regreso',
     'designer.when.rec.durRoute': 'Ajustado a la ruta: {label} de marcha',
     'designer.where.roadmap.label': 'Mapa de la ruta',
     'designer.where.roadmap.goto': 'Acciones para {name}',
