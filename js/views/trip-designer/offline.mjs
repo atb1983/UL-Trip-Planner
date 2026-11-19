@@ -773,6 +773,12 @@ globalThis.tdRenderOfflineReadiness = function tdRenderOfflineReadiness(canvasEl
   // a patch afterwards is what let the probe settle contradict it.
   var staleCache = false;
   try { staleCache = _offlinePaintStale(canvasEl, state); } catch (_) { staleCache = false; }
+  // "Trip changed since last cache" only applies when there is something to
+  // cache for this trip (forecast targets or a map area). A cleared/empty trip
+  // must not show or keep a stale-cache warning — the card derives from current
+  // trip + measured cache state only.
+  var hasCacheableTrip = (fcSum.total > 0) || !!bbox;
+  if (!hasCacheableTrip) staleCache = false;
   // Recorded on the canvas so the probe THIS render starts can repaint with
   // the same answer — the probe carries no trip state of its own.
   try { canvasEl._tdOfflineStale = staleCache; } catch (_) {}
@@ -846,6 +852,15 @@ globalThis.tdCreateNeedsCaching = function tdCreateNeedsCaching(state, canvasEl)
     var mapNeeded = !!(sum.map && sum.map !== 'off' && sum.map !== 'ready' && sum.map !== 'empty');
     var stale = false;
     try { stale = !!(canvasEl && _offlineCacheStale(canvasEl, st)); } catch (_) {}
+    if (stale) {
+      var hasCacheableTrip = false;
+      try {
+        var targets = (typeof _collectForecastTargets === 'function') ? _collectForecastTargets(st) : [];
+        var bbox = (typeof tdTripCacheBbox === 'function') ? tdTripCacheBbox(canvasEl) : null;
+        hasCacheableTrip = !!((targets && targets.length) || bbox);
+      } catch (_) { hasCacheableTrip = !!(sum.bbox); }
+      if (!hasCacheableTrip) stale = false;
+    }
     return fcNeeded || mapNeeded || stale;
   } catch (_) { return false; }
 };
