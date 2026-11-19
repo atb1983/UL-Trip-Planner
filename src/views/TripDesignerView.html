@@ -10795,6 +10795,14 @@
      too much bottom gap"). The dashed CTA over an empty chain still owes that
      separator, so it is scoped off here rather than removed. */
   .td-route-bar--manual { margin-top: -8px; margin-bottom: 0; }
+  /* In manual/quiet mode with no applied route and no visible route foot content,
+     the bar is only showing the "Load a saved route instead" affordance — drop the
+     outer card chrome so it doesn't read as an empty bordered container. */
+  .td-route-bar--manual:has(#td-route-applied[hidden]):has(.td-route-shape[hidden]):has(.td-route-conn[hidden]):has(#td-route-facts[hidden]) {
+    border-color: transparent;
+    background: transparent;
+    padding: 0;
+  }
 
   /* Route lifecycle actions — Calculate + Save to My Routes. They live IN the
      route bar (user request), beside the library entry point, instead of a
