@@ -98,6 +98,32 @@
   }
   .td-canvas-map-card.collapsed .td-map-collapsed-summary:not([hidden]) {
     display: block;
+    /* ONE line, and it is the line that carries the facts (user request
+       2026-11-19: "collapsed mode should only show 1 line with the important
+       info … in just 1 line"). The summary takes the free space and ellipsises
+       instead of wrapping the head onto a second row. */
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: right;
+  }
+  /* The static title steps aside while a summary is showing: the pin glyph
+     already says this is the map, and keeping "Trip Map Preview" beside the
+     numbers is what pushed the head onto two lines. With NO summary (no route
+     yet) the title stays, so a collapsed card is never one lonely icon. */
+  .td-canvas-map-card.collapsed .td-insp-head:has(.td-map-collapsed-summary:not([hidden])) .h .title {
+    display: none;
+  }
+  .td-canvas-map-card.collapsed .td-insp-head {
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-width: 0;
+  }
+  .td-canvas-map-card.collapsed .td-insp-head .h {
+    flex: 0 0 auto;
+    min-width: 0;
   }
 
   /* The map card host's failure state, swapped in by tdResolveCanvasMapCard
