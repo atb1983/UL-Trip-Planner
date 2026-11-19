@@ -137,18 +137,52 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
   // chain the trip already saved says UPDATE (the writer upserts on the id),
   // anything else says SAVE.
   var canSaveManual = !!(manualRoute && savedRoutes && typeof savedRoutes.saveRoute === 'function');
-  var showSave = !!(decision.canSave || canSaveManual);
+  // THREE states, not two (user request 2026-11-19: "the cta should be grey if
+  // saved succesfully it becomes non tappable and with a saved checked mark"):
+  //   save   — nothing saved yet (or the record was detached) → "Save to Routes"
+  //   update — a record exists but the chain moved on → "Update route"
+  //   saved  — the record still describes THIS chain → greyed, CHECK, disabled
+  // "In sync" is signature equality, not the mere presence of an id: a saved
+  // route whose chain was edited must offer the write again, never claim Saved.
+  var sigNow = (typeof globalThis.tdRouteChainSignature === 'function')
+    ? globalThis.tdRouteChainSignature(st) : null;
+  var sigBase = canvasEl._tdRouteChainSig || null;
+  var hasSavedRecord = !!(st && st.routeId);
+  var savedInSync = !!(hasSavedRecord && sigNow && sigBase && sigNow === sigBase);
+  var saveMode = savedInSync ? 'saved' : (hasSavedRecord ? 'update' : 'save');
+  var showSave = !!(decision.canSave || canSaveManual || hasSavedRecord);
   if (saveBtn) {
     saveBtn.hidden = !showSave;
+    if (typeof saveBtn.setAttribute === 'function') {
+      saveBtn.setAttribute('data-save-mode', saveMode);
+      // A disabled control must SAY it is disabled to assistive tech, and the
+      // native attribute is also what stops the click that the handler guards.
+      saveBtn.setAttribute('aria-disabled', saveMode === 'saved' ? 'true' : 'false');
+    }
+    saveBtn.disabled = (saveMode === 'saved');
+    if (saveBtn.classList && typeof saveBtn.classList.toggle === 'function') {
+      saveBtn.classList.toggle('is-saved', saveMode === 'saved');
+    }
     if (showSave && typeof saveBtn.querySelector === 'function') {
       var saveLabelEl = saveBtn.querySelector('[data-i18n]');
+      var saveKey = saveMode === 'saved' ? 'designer.route.savedLabel'
+        : (saveMode === 'update' ? 'designer.where.updateRoute' : 'designer.canvas.map.saveRoute');
+      var saveText = saveMode === 'saved' ? 'Saved'
+        : (saveMode === 'update' ? 'Update route' : 'Save to Routes');
       if (saveLabelEl) {
-        var updating = !!(st && st.routeId);
-        var saveKey = updating ? 'designer.where.updateRoute' : 'designer.canvas.map.saveRoute';
         if (typeof saveLabelEl.setAttribute === 'function') saveLabelEl.setAttribute('data-i18n', saveKey);
         saveLabelEl.textContent = (typeof tdI18nText === 'function')
-          ? tdI18nText(saveKey, updating ? 'Update route' : 'Save to Routes')
-          : (updating ? 'Update route' : 'Save to Routes');
+          ? tdI18nText(saveKey, saveText) : saveText;
+      }
+      // The glyph carries the same state as the label: a CHECK once saved, the
+      // stroke save icon while there is something to write. The markup's own
+      // icon is remembered so switching back never depends on UiKit exposing it.
+      var saveIco = saveBtn.querySelector('.td-route-action-ico');
+      if (saveIco) {
+        if (!saveBtn._tdSaveIcoHtml) saveBtn._tdSaveIcoHtml = saveIco.innerHTML;
+        var icoSet = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+        saveIco.innerHTML = (saveMode === 'saved' && icoSet.svgCheck)
+          ? icoSet.svgCheck : saveBtn._tdSaveIcoHtml;
       }
     }
   }

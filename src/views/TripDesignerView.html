@@ -10695,6 +10695,24 @@
     background: color-mix(in srgb, var(--td-success, #10b981) 16%, transparent);
     border-color: color-mix(in srgb, var(--td-success, #10b981) 45%, transparent);
   }
+  /* SAVED: the CTA becomes a statement (user request 2026-11-19: "the cta should
+     be grey if saved succesfully it becomes non tappable and with a saved checked
+     mark"). Grey, flat, and it does not answer the pointer — the check and the
+     word carry the state, so colour is never the only signal. */
+  .td-route-action--save.is-saved,
+  .td-route-action--save:disabled {
+    color: var(--td-text-secondary, #94a3b8);
+    background: color-mix(in srgb, #94a3b8 12%, transparent);
+    border-color: color-mix(in srgb, #94a3b8 34%, transparent);
+    cursor: default;
+    filter: none;
+    transform: none;
+  }
+  .td-route-applied-actions > .td-route-action--save.is-saved:hover,
+  .td-route-applied-actions > .td-route-action--save:disabled:hover {
+    filter: none;
+    transform: none;
+  }
   /* Download map — the trip AREA's offline copy, riding the same row (user
      request). Deliberately NEUTRAL, not a third accent: it is not a step of the
      route's lifecycle (Calculate → Save), it stores what the route already is,
