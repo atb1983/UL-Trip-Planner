@@ -10661,6 +10661,11 @@
     margin-top: 4px;
     display: flex;
     align-items: center;
+    /* ONE ROW, always (user request 2026-11-19: "keep this in 1 row"): the
+       icon, the label and the hint never fold onto separate lines. The label and
+       the hint shrink and ellipsize instead, so the control keeps its single row
+       and its 36/44px height at any rail width. */
+    flex-wrap: nowrap;
     gap: 8px;
     /* flex, not width:100% (the bar is a row now): the CTA still fills the row
        when it is the only visible child, but it leaves room for the lifecycle
@@ -10711,12 +10716,27 @@
     line-height: 1;
     flex-shrink: 0;
   }
+  /* The trigger's two text halves shrink on one line rather than wrapping: the
+     LABEL keeps its words whole while there is room, the HINT gives way first
+     (it is the explanation, not the action), and both ellipsize instead of
+     forcing a second row. */
+  .td-route-lbl--full {
+    flex: 0 1 auto;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .td-route-hint {
     margin-left: auto;
     font-size: 9px;
     font-weight: 600;
     color: var(--td-text-tertiary, #64748b);
     white-space: nowrap;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   /* Two-way mode exclusion (see tdRefreshRouteBarMode): once a starting point
