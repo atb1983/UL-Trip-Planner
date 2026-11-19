@@ -178,7 +178,28 @@ const path = require('node:path');
   // 22: four ACTIVITY meals (user request 2026-11-19: "for running you don't want
   // anything heavy or to cook … for cycling more or less the same, perhaps a big
   // break meal") — a run breakfast, two trail snacks and one ride's hot stop.
-  assert.strictEqual(BUNDLED_MEALS.length, 22, 'the bundled library holds 22 meals');
+  // 29: seven ACTIVITY meals joined (user request 2026-11-19: "more special
+  // meals for other activities — running, cycling"): a run\u2019s cold-soak
+  // breakfast, four trail foods eaten on the move, a ride\u2019s one hot stop and a
+  // run\u2019s recovery dinner.
+  assert.strictEqual(BUNDLED_MEALS.length, 29, 'the bundled library holds 29 meals');
+  const activitySlotMeals = {
+    b_muesli_cold: ['breakfast', 'cold', 'run'],
+    t_gels_nocook: ['trail', 'nocook', 'run'],
+    t_pretzels_nocook: ['trail', 'nocook', 'bike'],
+    t_pbj_nocook: ['trail', 'nocook', 'bike'],
+    t_fruitcake_nocook: ['trail', 'nocook', 'run'],
+    d_mash_hot: ['dinner', 'hot', 'bike'],
+    d_recovery_nocook: ['dinner', 'nocook', 'run'],
+  };
+  for (const id of Object.keys(activitySlotMeals)) {
+    const meal = byId(id);
+    assert.ok(meal, `${id} is in the bundled library`);
+    assert.strictEqual(meal.slot, activitySlotMeals[id][0], `${id} is a ${activitySlotMeals[id][0]}`);
+    assert.strictEqual(meal.kind, activitySlotMeals[id][1], `${id} is ${activitySlotMeals[id][1]}`);
+    assert.ok((meal.tags || []).indexOf(activitySlotMeals[id][2]) !== -1,
+      `${id} carries the ${activitySlotMeals[id][2]} tag`);
+  }
   const activityMeals = {
     b_bar_nocook: ['breakfast', 'nocook', 'run'],
     t_chews_nocook: ['trail', 'nocook', 'run'],
