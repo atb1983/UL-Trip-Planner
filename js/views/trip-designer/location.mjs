@@ -786,12 +786,18 @@ globalThis.tdOpenRoadmapMenu = function tdOpenRoadmapMenu(canvasEl, node, step) 
   var target = step.target;
   var stopsHost = (canvasEl && typeof canvasEl.querySelector === 'function')
     ? canvasEl.querySelector('#td-extra-dests') : null;
-  var isStop = !!(stopsHost && target && typeof stopsHost.contains === 'function'
-    && stopsHost.contains(target));
   var isOrigin = !!(target && target.id === 'td-pill-origin');
   var isDest = !!(target && target.id === 'td-pill-dest');
   var field = (target && typeof target.getAttribute === 'function')
     ? target.getAttribute('data-field') : '';
+  // A STOP is a pill that feeds the intermediate list. The slot's own FIELD is
+  // the durable test: `contains()` answers false whenever the road was built
+  // from a snapshot taken before the pill row re-rendered, and the menu then
+  // offered no move at all (user report 2026-11-19).
+  var isStop = !isOrigin && !isDest
+    && ((!!field && /^destination-\d+$/.test(field))
+      || !!(stopsHost && target && typeof stopsHost.contains === 'function'
+        && stopsHost.contains(target)));
 
   _tdRoadmapMenuItem(menu, 'designer.where.roadmap.edit', 'Edit', '\u270E', function () {
     if (field && typeof tdOpenLocationPicker === 'function') tdOpenLocationPicker(canvasEl, field);
@@ -799,11 +805,23 @@ globalThis.tdOpenRoadmapMenu = function tdOpenRoadmapMenu(canvasEl, node, step) 
   if (isStop) {
     var up = (typeof target.querySelector === 'function') ? target.querySelector('.td-pill-move--up') : null;
     var down = (typeof target.querySelector === 'function') ? target.querySelector('.td-pill-move--down') : null;
-    if (up && !up.hidden) {
-      _tdRoadmapMenuItem(menu, 'designer.where.roadmap.moveLeft', 'Move left', '\u2190', function () { up.click(); });
+    // BOTH moves are always listed (user report 2026-11-19: the popover offered
+    // only Edit and Remove). A move that cannot happen — the stop is already
+    // first or last, or it is the only stop — is DISABLED rather than absent,
+    // so the capability stays visible and the rule is legible.
+    var leftItem = _tdRoadmapMenuItem(menu, 'designer.where.roadmap.moveLeft', 'Move left', '\u2190', function () {
+      if (up && !up.hidden && typeof up.click === 'function') up.click();
+    });
+    var rightItem = _tdRoadmapMenuItem(menu, 'designer.where.roadmap.moveRight', 'Move right', '\u2192', function () {
+      if (down && !down.hidden && typeof down.click === 'function') down.click();
+    });
+    if (leftItem && (!up || up.hidden) && typeof leftItem.setAttribute === 'function') {
+      leftItem.setAttribute('disabled', 'disabled');
+      leftItem.setAttribute('aria-disabled', 'true');
     }
-    if (down && !down.hidden) {
-      _tdRoadmapMenuItem(menu, 'designer.where.roadmap.moveRight', 'Move right', '\u2192', function () { down.click(); });
+    if (rightItem && (!down || down.hidden) && typeof rightItem.setAttribute === 'function') {
+      rightItem.setAttribute('disabled', 'disabled');
+      rightItem.setAttribute('aria-disabled', 'true');
     }
   }
   _tdRoadmapMenuItem(menu, 'designer.where.roadmap.remove', 'Remove', '\u2715', function () {
