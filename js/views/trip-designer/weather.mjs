@@ -103,6 +103,38 @@ globalThis.tdPrefillForecastForLocation = function tdPrefillForecastForLocation(
     selLocKey = (locPayload.lat + ',' + locPayload.lon).toLowerCase();
   }
 
+  // 0) The shared place model FIRST (js/forecast-place.mjs). It owns the cache
+  //    key, both payload shapes (`temp` and the modern `days`) and the 50 km
+  //    reuse rule — so the chip swap and the full widget cannot disagree about
+  //    whether the device holds a forecast for this place. A reader that only
+  //    accepted the legacy `temp` shape reported "No forecast for this
+  //    location yet" over a cached forecast (user report 2026-11-19:
+  //    switching to the destination emptied the conditions card).
+  try {
+    if (window.ForecastPlace && typeof window.ForecastPlace.readCached === 'function') {
+      var fpPlaces = [];
+      try { fpPlaces = window.ForecastPlace.resolvePlaces(state) || []; } catch (_) { fpPlaces = []; }
+      var fpPlace = {
+        lat: (cacheArgs && typeof cacheArgs === 'object') ? cacheArgs.lat : null,
+        lon: (cacheArgs && typeof cacheArgs === 'object') ? cacheArgs.lon : null,
+        label: locName,
+        name: locName,
+        key: selLocKey || selKey,
+      };
+      var fpHit = window.ForecastPlace.readCached(fpPlace, fpPlaces);
+      if (fpHit) {
+        var fpPreview = (typeof fpHit.temp === 'number')
+          ? fpHit
+          : ((typeof tdMapWeatherToPreviewShape === 'function')
+            ? tdMapWeatherToPreviewShape(fpHit, locName) : null);
+        if (fpPreview && typeof fpPreview.temp === 'number') {
+          if (selLocKey && !fpPreview._locKey) fpPreview._locKey = selLocKey;
+          return fpPreview;
+        }
+      }
+    }
+  } catch (_) { /* fall through to the legacy ladder */ }
+
   // 1) Shared AppCache FIRST — a previous getCurrentWeather RPC for this exact
   //    place (earlier designer session, or a swap back to a place fetched
   //    today). Pure synchronous localStorage read: zero network, never blocks.
