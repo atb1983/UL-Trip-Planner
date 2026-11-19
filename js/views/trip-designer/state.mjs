@@ -314,7 +314,6 @@ globalThis.WHERE_TEMPLATE = `
                share the shape capsule's line. The group is addressed by id, so
                moving it out of the card changes no writer. -->
           <span class="td-route-facts" id="td-route-facts" role="group" aria-label="Route summary" data-i18n-aria-label="designer.where.facts.label" hidden>
-            <span class="td-route-fact" id="td-route-fact-ascent" hidden></span>
             <span class="td-route-fact" id="td-route-fact-pois" hidden></span>
           <span class="td-route-applied-btn" id="td-route-applied-btn">
               <span class="td-route-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRoute || ''}</span>
@@ -325,18 +324,10 @@ globalThis.WHERE_TEMPLATE = `
                    the control, so the card needs no tab stop of its own. -->
             </span>
             <span class="td-route-time" id="td-route-time" hidden></span>
+            <span class="td-route-fact" id="td-route-fact-ascent" hidden></span>
           </span>
         </div>
         <button type="button" class="td-route-trigger" id="td-route-open" aria-haspopup="true" aria-expanded="false" data-i18n-aria-label="designer.where.loadRouteAria" aria-label="Load a saved route into this trip">
-          <!-- The route glyph LEADS the control it belongs to (user report:
-               "duplicated icon"). It used to be a bare <span> SIBLING of this
-               button, there only to carry an auto margin that parked the
-               lifecycle actions at the right end of the bar. Applying a route
-               hides the trigger (map.mjs) but not a sibling, so the bar kept a
-               glyph with nothing to press right above the applied chip's own
-               identical one. Inside the button it means "open saved routes",
-               so it leaves with the button. -->
-          <span class="td-route-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRoute || ''}</span>
           <span class="td-route-lbl td-route-lbl--full" data-i18n="designer.where.loadRoute">Load a saved route</span>
           <span class="td-route-hint" data-i18n="designer.where.loadRouteHint">Fills in the start, stops and end point</span>
           <!-- The QUIET state is the SAME control, not a second one. It used to be

@@ -19980,10 +19980,8 @@ async function runTests() {
     const triggerMarkup = mjsSrc.slice(triggerStart, mjsSrc.indexOf('</button>', triggerStart));
     t.assert(/data-i18n-aria-label="designer\.where\.loadRouteAria"/.test(triggerMarkup.slice(0, 200)),
       'the trigger states its action once');
-    const iconAt = mjsSrc.indexOf('class="td-route-ico"', triggerStart);
-    t.assert(iconAt !== -1 && iconAt < mjsSrc.indexOf('</button>', triggerStart),
-      'the route icon leads the trigger from INSIDE it (user report: "duplicated icon"'
-      + ' — as a sibling it outlived the trigger that applying a route hides)');
+    t.assert(triggerMarkup.indexOf('class="td-route-ico"') === -1,
+      'the load-route trigger has no route icon inside it');
     t.assert(!/<\/button>\s*<span class="td-route-ico"/.test(mjsSrc),
       'no bare .td-route-ico sibling follows a button in the route bar');
     t.assert(/data-i18n="designer\.where\.loadRoute">Load a saved route</.test(mjsSrc)
