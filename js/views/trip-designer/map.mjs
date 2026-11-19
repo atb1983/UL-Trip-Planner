@@ -1541,34 +1541,11 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
           .replace('{n}', String(_allWps.length)) + ': ' + labelParts.join(', '));
       }
     }
-    // Canonical distance + elevation (user request): the applied-route row
-    // states the trip's OWN distance and ascent — the same values the Details
-    // pills read and write — instead of a separate caveat about the route's
-    // straight-line numbers. The route figure is only the fallback while the
-    // trip state has not been seeded yet.
-    var _canonState = (typeof tdGetState === 'function') ? tdGetState() : null;
-    var canonAscent = (typeof tdTripAscentLabel === 'function')
-      ? tdTripAscentLabel(_canonState) : '';
-    var _ascentIsAnswer = !!(_canonState && _canonState.ascentSet === true);
-    var _routeAscent = (typeof route.ascent === 'number' && isFinite(route.ascent) && route.ascent > 0);
-    var hasAscent = _ascentIsAnswer || _routeAscent;
-    var ascentTxt = hasAscent
-      ? '+ ' + (_ascentIsAnswer && canonAscent
-        ? canonAscent
-        : ((typeof tdFormatRouteElev === 'function') ? tdFormatRouteElev(route.ascent) : (route.ascent + ' m')))
-      : '';
-    var ascentEl = chip.querySelector('#td-route-detail-ascent');
-    if (ascentEl) {
-      ascentEl.textContent = ascentTxt;
-      ascentEl.hidden = !hasAscent;
-    }
-    var distEl = chip.querySelector('#td-route-detail-distance');
-    if (distEl) {
-      var distTxt = (typeof tdTripDistanceLabel === 'function')
-        ? tdTripDistanceLabel(_canonState) : '';
-      distEl.textContent = distTxt || '';
-      distEl.hidden = !distTxt;
-    }
+    // Distance and ascent are NOT restated in this row (user request
+    // 2026-11-18: "combine all the elements, remove duplications"). The trip's
+    // distance is stated once on the shape/distance line, its ascent once in
+    // the facts row; a third copy here is what made one route read its own
+    // numbers twice.
     // Status badges — calculated route + cache state
     var statusEl = chip.querySelector('#td-route-detail-status');
     if (statusEl) {
@@ -1594,17 +1571,8 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
       // it can never disagree with the Calculated marker — both come from
       // routeStatsSource(), which also answers 'measured' for an imported
       // track (neither badge, because a track is neither routed nor an
-      // estimate).
-      var estItem = statusEl.querySelector('.td-route-status-item.is-est');
-      if (estItem) {
-        var isEstimatedRoute = !isCalculatedRoute;
-        try {
-          if (_srcRU && typeof _srcRU.routeStatsSource === 'function') {
-            isEstimatedRoute = _srcRU.routeStatsSource(route) === 'estimated';
-          }
-        } catch (_) { isEstimatedRoute = !isCalculatedRoute; }
-        estItem.hidden = !isEstimatedRoute;
-      }
+      // estimate). The straight-line ESTIMATE marker is not here: the distance
+      // line's own `#td-route-dist-est` states it, once.
       // Saved is the library's own fact: an inline route has no id until the
       // explicit Save action copies it into the collection (`saved.id` lands
       // on the applied route), so the marker follows the id, never the button.

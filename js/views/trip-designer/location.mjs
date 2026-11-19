@@ -1070,12 +1070,6 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
   var elevEl = canvasEl.querySelector('#td-route-fact-ascent');
   _set(elevEl, hasAscent ? ('\u26F0\uFE0F ' + Math.round(ascent) + ' m') : '',
     hasAscent ? _txt('designer.where.facts.ascent', '{m} m ascent').replace('{m}', String(Math.round(ascent))) : '');
-  // Stops — the trip's own intermediate places.
-  var stopCount = (st && st.destinations && st.destinations.length) ? st.destinations.length : 0;
-  var stopsEl = canvasEl.querySelector('#td-route-fact-stops');
-  _set(stopsEl, stopCount > 0
-    ? ('\u2691 ' + _txt('designer.where.facts.stops', '{n} stops').replace('{n}', String(stopCount)))
-    : '');
   // POIs — only a route that CARRIES typed waypoints can state them, and the
   // type vocabulary is the shared catalog (Map panel tags read the same).
   var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
@@ -1094,34 +1088,16 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
   var poiEl = canvasEl.querySelector('#td-route-fact-pois');
   _set(poiEl, poiText ? (poiText + ' ' + _txt('designer.where.facts.pois', 'POIs')) : '',
     _txt('designer.where.facts.pois', 'Points of interest'));
-  // Offline state — MIRRORED from the applied card, which owns the measurement
-  // (isRouteCached + the shared badge reader). No second coverage read here.
-  var statusEl = canvasEl.querySelector('#td-route-detail-status');
-  var cacheItem = (statusEl && typeof statusEl.querySelector === 'function')
-    ? statusEl.querySelector('.td-route-status-item.is-cache') : null;
-  var partialItem = (statusEl && typeof statusEl.querySelector === 'function')
-    ? statusEl.querySelector('.td-route-status-item.is-partial') : null;
-  var cached = !!(cacheItem && !cacheItem.hidden);
-  var partial = !!(partialItem && !partialItem.hidden);
-  var cacheBtn = canvasEl.querySelector('[data-bind="td-route-cache"]');
-  var offersDownload = !!(cacheBtn && !cacheBtn.hidden);
-  var cacheText = '';
-  if (cached) cacheText = '\uD83D\uDCBE ' + _txt('designer.where.facts.cached', 'Map downloaded');
-  else if (partial) cacheText = '\u26A0\uFE0F ' + _txt('designer.where.facts.partial', 'Map partly offline');
-  // "Not downloaded" is stated only where the card OFFERS the download — the
-  // control's own visibility is the answer to "does this route have a map to
-  // download", so a manual chain never claims a cache state.
-  else if (offersDownload) cacheText = '\u26A0\uFE0F ' + _txt('designer.where.facts.notCached', 'Map not downloaded');
-  var cacheEl = canvasEl.querySelector('#td-route-fact-cache');
-  _set(cacheEl, cacheText, cacheText);
-  if (cacheEl && cacheEl.classList && typeof cacheEl.classList.toggle === 'function') {
-    cacheEl.classList.toggle('is-cached', cached);
-  }
+  // Offline state and the stop count are NOT restated here (user request
+  // 2026-11-18: "combine all the elements, remove duplications"). The offline
+  // control in the applied row states the cache on its own label, and the
+  // applied row's waypoint counter owns the count — two copies of the same
+  // fact in one column is what this row used to be.
   // Directions — only a routed line carries steps.
   var steps = (route && RU && typeof RU.routeSteps === 'function') ? RU.routeSteps(route) : [];
   var dirs = canvasEl.querySelector('#td-route-dirs');
   if (dirs) dirs.hidden = !(steps && steps.length);
-  var any = [elevEl, stopsEl, poiEl, cacheEl, dirs].some(function (el) {
+  var any = [elevEl, poiEl, dirs].some(function (el) {
     return !!(el && !el.hidden);
   });
   box.hidden = !any;
