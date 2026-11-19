@@ -182,8 +182,13 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
     var calcLabel = (typeof calcBtn.querySelector === 'function')
       ? calcBtn.querySelector('#td-route-calc-label') : null;
     if (calcLabel) {
-      var labelKey = showSteps ? 'designer.where.viewSteps' : 'designer.canvas.map.calculate';
-      var labelText = showSteps ? 'View steps' : 'Calculate route';
+      // This button asks for the ROUTING that produces the step list, so it
+      // names its product rather than the mechanic (user request 2026-11-19:
+      // "should say calculate directions or something similar"). The map card's
+      // own button keeps "Calculate route": there it is drawing a line, here it
+      // is producing what Directions opens.
+      var labelKey = showSteps ? 'designer.where.viewSteps' : 'designer.where.calculateDirections';
+      var labelText = showSteps ? 'View steps' : 'Calculate directions';
       // The key moves WITH the text so the i18n walker and this write can never
       // disagree about which sentence the control is showing.
       if (typeof calcLabel.setAttribute === 'function') calcLabel.setAttribute('data-i18n', labelKey);

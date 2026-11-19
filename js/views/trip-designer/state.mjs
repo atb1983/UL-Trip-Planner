@@ -345,7 +345,7 @@ globalThis.WHERE_TEMPLATE = `
                step-by-step sheet, instead of the action vanishing and leaving
                no way to reach the steps. tdRefreshRouteActions owns the mode. -->
           <button type="button" class="td-route-action td-route-action--calc" id="td-route-calc" data-mode="calc" hidden>
-            <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCompass || ''}</span> <span id="td-route-calc-label" data-i18n="designer.canvas.map.calculate">Calculate route</span>
+            <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCompass || ''}</span> <span id="td-route-calc-label" data-i18n="designer.where.calculateDirections">Calculate directions</span>
           </button>
         </div>
         <div class="td-route-applied" id="td-route-applied" hidden>
