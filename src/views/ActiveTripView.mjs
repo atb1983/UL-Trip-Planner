@@ -8867,11 +8867,71 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
               if (!advName) continue;
               for (var an = 0; an < advN && advMeals.length < 4; an++) advMeals.push(advName);
             }
+            // VARIETY (user report 2026-11-19: "we have all those meals but we
+            // only use miso soup meals"): a trip whose picks are one meal
+            // repeated produced the same row four times while the library held
+            // dozens. The picks come first (they are what is in the pack), then
+            // the remaining slots fill from the library so the log reads as a
+            // menu rather than a chant.
+            var advDistinct = {};
+            var advDistinctN = 0;
+            for (var adi = 0; adi < advMeals.length; adi++) {
+              var adKey = String(advMeals[adi] || '').toLowerCase();
+              if (adKey && !advDistinct[adKey]) { advDistinct[adKey] = true; advDistinctN++; }
+            }
+            if (advDistinctN < 2) {
+              for (var ali2 = 0; ali2 < advLib.length && advMeals.length < 4; ali2++) {
+                var libMeal = advLib[ali2];
+                if (!libMeal || libMeal.isMeal === false) continue;
+                var libName = String(libMeal.name || (libMeal.en && libMeal.en.name) || '').trim();
+                if (!libName || advDistinct[libName.toLowerCase()]) continue;
+                advDistinct[libName.toLowerCase()] = true;
+                advMeals.push(libName);
+              }
+            }
             for (var ami = 0; ami < advMeals.length; ami++) {
               var mealAt = startMs + Math.round(advWindow * (ami + 1) / (advMeals.length + 1));
               if (mealAt >= advEnd) continue;
               if (duringSleep(mealAt)) continue;
               add(mealAt, 'intakeAdvice', { kind: 'food', label: advMeals[ami] });
+            }
+            // ELECTROLYTES (user report: never recommended): the plan's own tab
+            // count, spread over the window, capped so the log stays a log.
+            var advTabs = Math.round(Number(planAdv && planAdv.electrolytes) || 0);
+            var advTabRows = Math.min(advTabs, 4);
+            for (var ati = 0; ati < advTabRows; ati++) {
+              var tabAt = startMs + Math.round(advWindow * (ati + 1) / (advTabRows + 1));
+              if (tabAt >= advEnd || duringSleep(tabAt)) continue;
+              add(tabAt, 'intakeAdvice', { kind: 'electrolyte' });
+            }
+            // THE ANIMALS drink and eat too, on their own quantities — the plan
+            // already computes petWater / petCalories, and the log used to
+            // ignore both.
+            var advPetWaterMl = Math.round((Number(planAdv && planAdv.petWater) || 0) * 1000);
+            if (advPetWaterMl > 0) {
+              var advPetStops = 2;
+              for (var pwi = 0; pwi < advPetStops; pwi++) {
+                var petAt = startMs + Math.round(advWindow * (pwi + 1) / (advPetStops + 1));
+                if (petAt >= advEnd || duringSleep(petAt)) continue;
+                add(petAt, 'intakeAdvice', { kind: 'petWater', amountMl: Math.round(advPetWaterMl / advPetStops) });
+              }
+            }
+            if ((Number(planAdv && planAdv.petCalories) || 0) > 0) {
+              var petFoodAt = startMs + Math.round(advWindow / 2);
+              if (petFoodAt < advEnd && !duringSleep(petFoodAt)) {
+                add(petFoodAt, 'intakeAdvice', { kind: 'petFood' });
+              }
+            }
+            // RESUPPLY (user request: "we need to show when we need to
+            // resuply"): a leg whose need exceeds the carry capacity is a stop
+            // the log must announce, or the plan and the timeline disagree
+            // about where the trip is feasible.
+            var advRs = (planAdv && planAdv.resupply) || null;
+            var advRsLegs = (advRs && Array.isArray(advRs.legsNeedingResupply)) ? advRs.legsNeedingResupply : [];
+            for (var rri = 0; rri < advRsLegs.length && rri < 3; rri++) {
+              var rsAt = startMs + Math.round(advWindow * (rri + 1) / advRsLegs.length);
+              if (rsAt >= advEnd || duringSleep(rsAt)) continue;
+              add(rsAt, 'intakeAdvice', { kind: 'resupply' });
             }
           }
         } catch (_) { /* no picks → the drink rows alone */ }
@@ -10101,7 +10161,25 @@ function atTimelinePitchLabel(kind, vars) {
 /** The plan's own recommendation row: when to drink, and what to eat. */
 function atTimelineAdviceLabel(vars) {
   vars = vars || {};
-  if (String(vars.kind || '') === 'food') {
+  var _advKind = String(vars.kind || '');
+  // Electrolytes, the animals' water/food and a resupply stop are ADVICE rows
+  // too (user report 2026-11-19: the log only ever said drink/eat). Without
+  // their own branches they fell through to the drink copy and announced a
+  // sip that was never planned.
+  if (_advKind === 'electrolyte') {
+    return _atT('at.timeline.adviceElectrolyte', 'Recommended · Take an electrolyte tab');
+  }
+  if (_advKind === 'petWater') {
+    return _atT('at.timeline.advicePetWater', 'Recommended · Give your pet {amount} of water',
+      { amount: atTimelineIntakeAmountLabel(vars.amountMl) });
+  }
+  if (_advKind === 'petFood') {
+    return _atT('at.timeline.advicePetFood', 'Recommended · Feed your pet');
+  }
+  if (_advKind === 'resupply') {
+    return _atT('at.timeline.adviceResupply', 'Resupply · collect water and food');
+  }
+  if (_advKind === 'food') {
     return _atT('at.timeline.adviceEat', 'Recommended · Eat {name}',
       { name: String(vars.label || '') });
   }
