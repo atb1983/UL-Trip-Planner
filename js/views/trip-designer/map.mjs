@@ -1653,7 +1653,10 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
     if (metaText && (durEstimated || (effectiveRoute && effectiveRoute.manual))) {
       if (metaText.indexOf('\u2248 ') !== 0) metaText = '\u2248 ' + metaText;
     }
-    set(chip, '#td-route-meta', metaText);
+    // The identity now lives in ROW ONE beside the facts (user request
+    // 2026-11-19), outside the card, so it is resolved from the canvas rather
+    // than from the card subtree.
+    set(canvasEl, '#td-route-meta', metaText);
     var actEl = chip.querySelector('#td-route-detail-act');
     if (actEl) actEl.textContent = meta.ico + ' ' + meta.label;
     // A small map + the elevation profile (user request 2026-11-19: "we are
@@ -2184,7 +2187,9 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
       tdOpenRoutePicker(canvasEl);
     });
   }
-  var swapBtn = appliedCard ? appliedCard.querySelector('#td-route-swap') : null;
+  // The swap chip moved into the facts row with the identity it belongs to, so
+  // it is found from the canvas — the card no longer contains it.
+  var swapBtn = canvasEl.querySelector('#td-route-swap');
   if (swapBtn && !swapBtn._tdWired) {
     swapBtn._tdWired = true;
     swapBtn.addEventListener('click', function (e) {
