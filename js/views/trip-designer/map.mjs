@@ -1570,12 +1570,17 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
     // Distance stays out: the trip's distance is stated once, on the
     // shape/distance line — a second km down here read as a different number
     // ("≈ 13 km round trip" above, "9,7 km" here) with nothing saying why.
-    var metaText = durTxt;
     var routeMode = effectiveRoute && effectiveRoute.transportMode;
+    var modePhrase = '';
     if (routeMode) {
-      var modePhrase = tdResolveBadgeText('designer.route.modePhrase.' + routeMode, '');
-      if (modePhrase) metaText = durTxt + ' ' + modePhrase;
+      modePhrase = tdResolveBadgeText('designer.route.modePhrase.' + routeMode, '');
     }
+    var metaText = durTxt || '';
+    if (modePhrase) metaText = metaText ? (metaText + ' ' + modePhrase) : modePhrase;
+    if (!metaText) metaText = distTxt || '';
+    // A MANUAL chain's numbers are estimates (user request 2026-11-19), and the
+    // same card now serves both sources — so say which one this is.
+    if (metaText && effectiveRoute && effectiveRoute.manual) metaText = '\u2248 ' + metaText;
     set(chip, '#td-route-meta', metaText);
     var actEl = chip.querySelector('#td-route-detail-act');
     if (actEl) actEl.textContent = meta.ico + ' ' + meta.label;
@@ -1792,15 +1797,19 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
 };
 
 globalThis.tdOpenRouteInMap = function tdOpenRouteInMap(canvasEl, route) {
-  if (!route || typeof window === 'undefined') return;
+  // The card's View on map serves BOTH sources now: an applied route, or the
+  // manual chain's own record when the section is a manual trip (user request
+  // 2026-11-19). Resolved here, at CALL time, so both call sites stay dumb.
+  var r = route || (canvasEl && (canvasEl._tdRoute || canvasEl._tdManualRoute)) || null;
+  if (!r || typeof window === 'undefined') return;
   if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
     try {
       window.globalRightInspector.mountPanel('map', {
-        routeId: route.id,
-        routeName: route.name || '',
-        waypoints: route.waypoints || [],
-        transportMode: route.transportMode || 'walk',
-        routeFeature: route.routeFeature || null
+        routeId: r.id,
+        routeName: r.name || '',
+        waypoints: r.waypoints || [],
+        transportMode: r.transportMode || 'walk',
+        routeFeature: r.routeFeature || null
       }, { push: true, fullscreen: true });
     } catch (_) {}
   }
@@ -2016,6 +2025,12 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
       // calculation). A library route has nothing to promote — that is what
       // makes this button hide once the route has an id.
       if (canvasEl._tdRoute) tdSaveCalculatedRoute(canvasEl, canvasEl._tdRoute);
+      // A manual chain saves through the same upsert (user request 2026-11-19):
+      // "Save to Routes" the first time, "Update route" while the trip already
+      // carries the record's id.
+      else if (canvasEl._tdManualRoute && typeof tdSaveManualRoute === 'function') {
+        tdSaveManualRoute(canvasEl, canvasEl._tdManualRoute);
+      }
     });
   }
   // Trip Map Preview open-in-full-map: the whole preview map is tappable AND
@@ -2223,6 +2238,138 @@ globalThis.tdApplyCalculatedRoute = function tdApplyCalculatedRoute(canvasEl, ro
  * Used to answer "does this route still describe the roadmap?" — see
  * tdInvalidateInlineRoute.
  */
+/**
+ * The trip's chain AS A ROUTE — the record a MANUAL trip already deserves (user
+ * request 2026-11-19: "can we unify the look of a manual route and a loaded
+ * route? a manual route also needs the view on map. it should also have a save
+ * in route cta (or update if already saved)").
+ *
+ * Deliberately NOT published to `canvasEl._tdRoute`: that handle means "a route
+ * is applied", and a manual chain is not one. Its numbers are ESTIMATES —
+ * straight-line distance, pace duration, the user's own ascent — which the card
+ * states with a leading ≈.
+ */
+globalThis.tdBuildManualRoute = function tdBuildManualRoute(canvasEl, state) {
+  var st = state || ((typeof tdGetState === 'function') ? tdGetState() : null);
+  if (!st) return null;
+  var RU = (typeof window !== 'undefined' && window.RouteUiHelpers)
+    || (typeof globalThis !== 'undefined' && globalThis.RouteUiHelpers) || null;
+  var pts = [];
+  try {
+    if (RU && typeof RU.orderedTripPoints === 'function') pts = RU.orderedTripPoints(st) || [];
+  } catch (_) { pts = []; }
+  var placed = [];
+  for (var i = 0; i < pts.length; i++) {
+    var p = pts[i];
+    if (p && typeof p.lat === 'number' && isFinite(p.lat)
+        && typeof p.lon === 'number' && isFinite(p.lon)) placed.push(p);
+  }
+  if (placed.length < 2) return null;
+  var km = 0;
+  try {
+    if (RU && typeof RU.haversineKm === 'function') {
+      for (var j = 1; j < placed.length; j++) {
+        var leg = RU.haversineKm(placed[j - 1].lat, placed[j - 1].lon,
+          placed[j].lat, placed[j].lon);
+        if (isFinite(leg)) km += leg;
+      }
+    }
+  } catch (_) { km = 0; }
+  var actId = String(st.activity || '').trim();
+  var routeAct = actId === 'hike' ? 'hiking' : actId === 'walk' ? 'walking'
+    : actId === 'run' ? 'running' : actId === 'cycle' ? 'cycling' : (actId || 'hiking');
+  var secs = 0;
+  try {
+    if (RU && typeof RU.estimateRouteDurationSec === 'function') {
+      secs = Number(RU.estimateRouteDurationSec(km, routeAct)) || 0;
+    }
+  } catch (_) { secs = 0; }
+  return {
+    id: '',
+    name: String(st.tripName || '').trim(),
+    activity: routeAct,
+    transportMode: st.transportMode || st.mode || '',
+    waypoints: placed,
+    distance: km,
+    duration: secs > 0 ? secs : 0,
+    ascent: (typeof st.ascent === 'number' && isFinite(st.ascent)) ? st.ascent : 0,
+    statsSource: 'estimated',
+    manual: true
+  };
+};
+
+/**
+ * Paint the applied card for whatever this section is showing: the APPLIED route
+ * if there is one, else the manual chain's own record. ONE card, two sources —
+ * which is the unification the user asked for: a manual trip keeps View on map,
+ * Save/Update, the facts and the shape/elevation preview without a second
+ * surface being invented for it.
+ */
+globalThis.tdPaintRouteCard = function tdPaintRouteCard(canvasEl, state) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var st = state || ((typeof tdGetState === 'function') ? tdGetState() : null);
+  var applied = canvasEl._tdRoute || null;
+  var route = applied;
+  if (route) {
+    canvasEl._tdManualRoute = null;
+  } else if (typeof tdBuildManualRoute === 'function') {
+    route = tdBuildManualRoute(canvasEl, st) || null;
+    canvasEl._tdManualRoute = route;
+  }
+  var chip = canvasEl.querySelector('#td-route-applied');
+  var trigger = canvasEl.querySelector('#td-route-open');
+  if (!route) {
+    if (chip) chip.hidden = true;
+    if (trigger) trigger.hidden = false;
+    return;
+  }
+  if (chip) chip.hidden = false;
+  if (trigger) trigger.hidden = true;
+  if (typeof tdRefreshRouteDetailsCard === 'function') tdRefreshRouteDetailsCard(canvasEl, route);
+};
+
+/**
+ * Save (or UPDATE) the manual chain in the Saved Routes library. `saveRoute`
+ * upserts on the id it is handed, so "update if already saved" is the same call
+ * with the trip's existing `routeId` — one writer, no second code path.
+ */
+globalThis.tdSaveManualRoute = function tdSaveManualRoute(canvasEl, route) {
+  var r = route || (canvasEl && canvasEl._tdManualRoute) || null;
+  if (!canvasEl || !r) return null;
+  var savedRoutes = (typeof window !== 'undefined') ? window.SavedRoutesPanel : null;
+  if (!savedRoutes || typeof savedRoutes.saveRoute !== 'function') return null;
+  var st = (typeof tdGetState === 'function') ? tdGetState() : null;
+  var updating = !!(st && st.routeId);
+  var saved = null;
+  try {
+    saved = savedRoutes.saveRoute({
+      id: updating ? st.routeId : undefined,
+      name: r.name || (st && st.tripName) || undefined,
+      activity: r.activity,
+      distance: r.distance,
+      duration: r.duration,
+      ascent: r.ascent,
+      waypoints: r.waypoints,
+      transportMode: r.transportMode,
+      // Straight line + pace, declared so the library says so rather than
+      // presenting a manual chain as a routed measurement.
+      statsSource: 'estimated'
+    });
+  } catch (_) { saved = null; }
+  if (!saved) return null;
+  if (st) {
+    st.routeId = saved.id || st.routeId || '';
+    st.routeName = saved.name || st.routeName || '';
+    // The chain is still the record's SOURCE, so no route handle is published.
+    st.route = null;
+  }
+  canvasEl._tdRouteChainSig = (typeof tdRouteChainSignature === 'function')
+    ? tdRouteChainSignature(st) : null;
+  if (typeof tdPaintRouteCard === 'function') tdPaintRouteCard(canvasEl, st);
+  if (typeof tdRefreshRouteActions === 'function') tdRefreshRouteActions(canvasEl, st);
+  return saved;
+};
+
 globalThis.tdRouteChainSignature = function tdRouteChainSignature(state) {
   var st = state || ((typeof tdGetState === 'function') ? tdGetState() : null);
   if (!st) return '';

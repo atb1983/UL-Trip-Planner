@@ -110,6 +110,16 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
   var saveBtn = canvasEl.querySelector('#td-route-save');
   if (!box && !calcBtn && !saveBtn) return;
   var st = state || ((typeof tdGetState === 'function') ? tdGetState() : null);
+  // ONE card for both sources (user request 2026-11-19: "can we unify the look of
+  // a manual route and a loaded route? a manual route also needs the view on
+  // map. it should also have a save in route cta (or update if already saved)").
+  // Painted FIRST: the decision below reads the card's own hidden flag to stand
+  // its twin "View steps" CTA down, so the card must already be in its final
+  // state when that read happens.
+  if (typeof globalThis.tdPaintRouteCard === 'function') {
+    try { globalThis.tdPaintRouteCard(canvasEl, st); } catch (_) { /* best-effort */ }
+  }
+  var manualRoute = canvasEl._tdManualRoute || null;
   var api = (typeof window !== 'undefined') ? window.TripMapPreviewCard : null;
   var savedRoutes = (typeof window !== 'undefined') ? window.SavedRoutesPanel : null;
   var decision = (api && typeof api.actionState === 'function')
@@ -122,7 +132,26 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
         route: canvasEl._tdRoute || null
       })
     : { canCalculate: false, canSave: false };
-  if (saveBtn) saveBtn.hidden = !decision.canSave;
+  // Save is offered for a manual chain too, because the manual chain is now a
+  // first-class route here. Its label states which of the two jobs it does: a
+  // chain the trip already saved says UPDATE (the writer upserts on the id),
+  // anything else says SAVE.
+  var canSaveManual = !!(manualRoute && savedRoutes && typeof savedRoutes.saveRoute === 'function');
+  var showSave = !!(decision.canSave || canSaveManual);
+  if (saveBtn) {
+    saveBtn.hidden = !showSave;
+    if (showSave && typeof saveBtn.querySelector === 'function') {
+      var saveLabelEl = saveBtn.querySelector('[data-i18n]');
+      if (saveLabelEl) {
+        var updating = !!(st && st.routeId);
+        var saveKey = updating ? 'designer.where.updateRoute' : 'designer.canvas.map.saveRoute';
+        if (typeof saveLabelEl.setAttribute === 'function') saveLabelEl.setAttribute('data-i18n', saveKey);
+        saveLabelEl.textContent = (typeof tdI18nText === 'function')
+          ? tdI18nText(saveKey, updating ? 'Update route' : 'Save to Routes')
+          : (updating ? 'Update route' : 'Save to Routes');
+      }
+    }
+  }
   // A CALCULATED route cannot be calculated again, but its steps still need a
   // way in. The same CTA becomes "View steps" and opens the step sheet the
   // Directions chip opens (user request 2026-11-19: "once the route is
