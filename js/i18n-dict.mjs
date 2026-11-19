@@ -9863,6 +9863,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.more.calendarNoDate': 'Set a start date to add this trip to your calendar',
     'at.more.calendarFailed': 'Could not open your calendar',
     'at.more.exportPdf': 'Export PDF',
+    'at.more.exportGpx': 'Export GPX (route)',
     'at.more.discard': 'Discard Trip',
     'at.sidebar.expand': 'Expand sidebar',
     'at.sidebar.collapse': 'Collapse sidebar',
@@ -20407,6 +20408,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.more.calendarFailed': 'No se pudo abrir tu calendario',
 
     'at.more.exportPdf': 'Exportar PDF',
+    'at.more.exportGpx': 'Exportar GPX (ruta)',
     'at.more.discard': 'Descartar viaje',
     'at.sidebar.expand': 'Expandir barra lateral',
     'at.sidebar.collapse': 'Contraer barra lateral',
