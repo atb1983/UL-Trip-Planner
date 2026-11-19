@@ -203,6 +203,26 @@ function _activityTags(activity) {
   return out;
 }
 
+/**
+ * Is this meal one the trip CANNOT cook at all — not merely one it ranks lower?
+ *
+ * User report 2026-11-19: a 15.1 km run was still handed "Noodle soup, miso
+ * style" because a spot-on kcal fit outweighed the stove penalty. A run carries
+ * no stove and no pot; a ride carries one but stops once (dinner). On those
+ * trips a cook meal is not a worse fit, it is unmakeable, so it sorts below every
+ * meal that can actually be eaten — still listed, never hidden (see the module
+ * header), just never claimed as the answer.
+ */
+function _stoveOnTheMove(meal, slotKey, opts) {
+  if (!meal || meal.kind !== 'hot') return false;
+  const tags = _activityTags(opts && opts.activity);
+  if (tags.indexOf('run') !== -1) return true;
+  if (_isQuickTrip(opts || {})) return true;
+  // A ride stops ONCE: breakfast and the trail are eaten in the saddle.
+  if (tags.indexOf('bike') !== -1 && slotKey !== 'dinner') return true;
+  return false;
+}
+
 function _isQuickTrip(opts) {
   const days = Math.round(Number(opts && opts.tripDays) || 1);
   const hours = Number(opts && opts.durationHours);
@@ -300,6 +320,9 @@ export function rankIdeas(slotSpec, library, opts) {
     const fuelRank = (isHot && !hotAvailable) ? 1 : 0;
     const tempRank = tempFit ? 0 : 1;
     const activityRank = _activityRankPenalty(meal, spec.key, o);
+    // 12 outweighs any fit/fuel/temp combination: an unmakeable meal can never
+    // lead, however exactly its calories match the slot.
+    const stovePenalty = _stoveOnTheMove(meal, spec.key, o) ? 12 : 0;
     scored.push({
       meal: meal,
       fit: fit,
@@ -308,7 +331,7 @@ export function rankIdeas(slotSpec, library, opts) {
       kcalTotal: Math.round(kcal * servings),
       needsFuel: isHot && !hotAvailable,
       tempFit: tempFit,
-      _rank: (fitRank * 4) + (fuelRank * 2) + tempRank,
+      _rank: (fitRank * 4) + (fuelRank * 2) + tempRank + stovePenalty,
       _activityRank: activityRank,
     });
   }

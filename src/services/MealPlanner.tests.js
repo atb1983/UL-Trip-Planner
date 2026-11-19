@@ -34,17 +34,34 @@ const assert = require('node:assert');
   assert.ok(tagsOf(rideTrail, 0).indexOf('bike') !== -1,
     'a ride leads with a bike-tagged snack (got ' + rideTrail[0].meal.id + ')');
 
+  // A RUN carries no stove: a cook meal can never lead the slot, however well
+  // its kcal fits (user report 2026-11-19: "you are still recommending me miso
+  // soup for a run").
+  const runBreakfast = rankIdeas({ key: 'breakfast', kcalTarget: 610 }, BUNDLED_MEALS,
+    { activity: 'run', hotAvailable: false, limit: 6 });
+  assert.ok(runBreakfast[0].meal.kind !== 'hot',
+    'a run breakfast leads with something that needs no stove (got ' + runBreakfast[0].meal.id + ')');
+
+  // A RIDE carries a stove but stops once: breakfast is eaten in the saddle.
+  const bikeBreakfast = rankIdeas({ key: 'breakfast', kcalTarget: 610 }, BUNDLED_MEALS,
+    { activity: 'bike', hotAvailable: true, limit: 6 });
+  assert.ok(bikeBreakfast[0].meal.kind !== 'hot',
+    'a ride breakfast also leads with no-cook food, even with a stove available (got ' + bikeBreakfast[0].meal.id + ')');
+
   // A RIDE may stop for one hot meal: the tagged cup is offered and near the top.
   const rideDinner = rankIdeas({ key: 'dinner', kcalTarget: 520 }, BUNDLED_MEALS,
     { activity: 'bike', hotAvailable: true, limit: 4 });
   assert.ok(ids(rideDinner).indexOf('d_couscous_cup_hot') !== -1,
     'a bike dinner offers the tagged couscous cup (got ' + ids(rideDinner).join(', ') + ')');
 
-  // A RUN is not handed only snacks: the hot dinner is ranked, not removed.
+  // A RUN is not handed only snacks: the hot dinner is listed, just never as
+  // the answer (a run carries no stove).
   const runDinner = rankIdeas({ key: 'dinner', kcalTarget: 520 }, BUNDLED_MEALS,
-    { activity: 'run', hotAvailable: true, limit: 4 });
+    { activity: 'run', hotAvailable: true, limit: BUNDLED_MEALS.length });
   assert.ok(runDinner.some((r) => r.meal.kind === 'hot'),
-    'a hot dinner is ranked, not hidden, on a run (got ' + ids(runDinner).join(', ') + ')');
+    'a hot dinner is still listed on a run (got ' + ids(runDinner).join(', ') + ')');
+  assert.ok(runDinner[0].meal.kind !== 'hot',
+    'but it never leads a run dinner (got ' + runDinner[0].meal.id + ')');
 
   // Unknown activity: the activity bonus changes nothing.
   const hikeTrail = rankIdeas({ key: 'trail', kcalTarget: 260 }, BUNDLED_MEALS,
