@@ -1159,9 +1159,26 @@ globalThis.tdDepartureDayFields = function tdDepartureDayFields(state) {
     if (isNaN(d.getTime())) return null;
     var sun = tdComputeSunTimes(d);
     if (!sun || !isFinite(sun.sunset)) return null;
+    // DAY ONE'S OWN END, when the trip ends on the same calendar day the plan
+    // departs: the range pill prints this window, so the feasibility verdict has
+    // to grade the same one (a 23:25 -> 23:59 day trip has 34 m of window, not a
+    // walking day). A later end date is left out: the multi-day arithmetic
+    // already pays for the nights, and a second clamp there would under-count it.
+    var endISO = (typeof tdTripEndDate === 'function') ? tdTripEndDate(state) : '';
+    var endMin = null;
+    if (endISO) {
+      var e = new Date(endISO);
+      if (!isNaN(e.getTime())
+        && e.getFullYear() === d.getFullYear()
+        && e.getMonth() === d.getMonth()
+        && e.getDate() === d.getDate()) {
+        endMin = e.getHours() * 60 + e.getMinutes();
+      }
+    }
     return {
       startMin: d.getHours() * 60 + d.getMinutes(),
-      sunsetMin: Number(sun.sunset)
+      sunsetMin: Number(sun.sunset),
+      endMin: endMin
     };
   } catch (_) { return null; }
 };

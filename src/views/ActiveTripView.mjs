@@ -581,6 +581,17 @@ function atRouteFeasibility(draft) {
     var firstDayMin = AT_ROUTE_DAY_MOVING_HOURS * 60;
     var startMin = Number(draft.startMin);
     var sunsetMin = Number(draft.sunsetMin);
+    // THE TRIP'S OWN WINDOW bounds day one (user report 2026-11: a 23:25 →
+    // 23:59 day trip was graded against a full walking day and told "this
+    // window fits … the window leaves 10 h 00 m"). The window end was never in
+    // the derivation, so a departure AFTER sunset skipped the daylight clamp
+    // entirely (sunset was already behind the start) and the budget stayed at
+    // the full day. `endMin` is the chosen return on day one, and it is the
+    // same number the range pill prints beside "Day Trip".
+    var endMin = Number(draft.endMin);
+    if (isFinite(endMin) && isFinite(startMin) && endMin > startMin) {
+      firstDayMin = Math.max(0, Math.min(firstDayMin, endMin - startMin));
+    }
     if (isFinite(startMin) && isFinite(sunsetMin) && sunsetMin > startMin) {
       firstDayMin = Math.max(0, Math.min(firstDayMin, sunsetMin - startMin));
     }
