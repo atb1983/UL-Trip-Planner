@@ -23,7 +23,6 @@ globalThis.tdLayoutSpine = function tdLayoutSpine(canvasEl) {
       typeof spine.style !== 'object') return;
   var first = null;
   var last = null;
-  var lastBottom = null;
   // Measure the SECTIONS, not only their badges: a badge that reports a zero
   // rect (hidden/collapsed plugin section, or a render where the number has
   // not laid out yet) used to END the rail there, so the line stopped after
@@ -41,14 +40,16 @@ globalThis.tdLayoutSpine = function tdLayoutSpine(canvasEl) {
     var center = (nr && nr.height > 0) ? (nr.top + nr.height / 2) : (sr.top + Math.min(20, sr.height / 2));
     if (first === null) first = center;
     last = center;
-    lastBottom = sr.bottom;
   }
   if (first === null || last === null) return;
   var fr = forms.getBoundingClientRect();
   var top = Math.max(0, first - fr.top);
-  // Reach the LAST SECTION's bottom as well as its badge centre: a missed or
-  // zero-height badge can no longer truncate the rail before the last card.
-  var height = Math.max(0, Math.max(last, lastBottom || last) - first);
+  // END AT THE LAST NUMBER's centre (user report 2026-11-19: "it should stop
+  // at number 5"). Reaching the last section's bottom ran the rail through the
+  // bottom half of the final card with no step left to join, which read as a
+  // line that forgot to stop. A zero-rect badge still cannot truncate the
+  // rail: that section contributes its own card's anchor above instead.
+  var height = Math.max(0, last - first);
   spine.style.top = top + 'px';
   spine.style.height = height + 'px';
 };;
