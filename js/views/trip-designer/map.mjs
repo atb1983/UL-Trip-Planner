@@ -2520,6 +2520,11 @@ globalThis.tdSaveCalculatedRoute = function tdSaveCalculatedRoute(canvasEl, rout
   // only survivor of the save was the toast — the row still looked unsaved
   // (user request: the row must show the route is now saved).
   if (typeof tdRefreshRouteDetailsCard === 'function') tdRefreshRouteDetailsCard(canvasEl, saved);
+  // The save CTA must land in its SAVED state (grey, check, disabled) in the
+  // same gesture — the library's toast is not this section's repaint.
+  if (typeof tdRefreshRouteActions === 'function') {
+    tdRefreshRouteActions(canvasEl, (typeof tdGetState === 'function') ? tdGetState() : null);
+  }
   if (typeof tdRefreshCanvasMapPreview === 'function') tdRefreshCanvasMapPreview(canvasEl, state);
   if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
 };
