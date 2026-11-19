@@ -310,6 +310,14 @@ globalThis.WHERE_TEMPLATE = `
             <span class="td-route-time" id="td-route-time" hidden></span>
           </div>
           </div>
+          <!-- Elevation rides ROW ONE (user request 2026-11-19): the facts of
+               the line — distance, time, climb — answer one question, so they
+               share the shape capsule's line. The group is addressed by id, so
+               moving it out of the card changes no writer. -->
+          <span class="td-route-facts" id="td-route-facts" role="group" aria-label="Route summary" data-i18n-aria-label="designer.where.facts.label" hidden>
+            <span class="td-route-fact" id="td-route-fact-ascent" hidden></span>
+            <span class="td-route-fact" id="td-route-fact-pois" hidden></span>
+          </span>
         </div>
         <button type="button" class="td-route-trigger" id="td-route-open" aria-haspopup="true" aria-expanded="false" data-i18n-aria-label="designer.where.loadRouteAria" aria-label="Load a saved route into this trip">
           <!-- The route glyph LEADS the control it belongs to (user report:
@@ -401,10 +409,6 @@ globalThis.WHERE_TEMPLATE = `
                  the path facts the road cannot show — ascent and the tagged
                  POIs — plus the calculated/saved/cache badges, Directions, the
                  offline control and the lifecycle actions. -->
-            <span class="td-route-facts" id="td-route-facts" role="group" aria-label="Route summary" data-i18n-aria-label="designer.where.facts.label" hidden>
-              <span class="td-route-fact" id="td-route-fact-ascent" hidden></span>
-              <span class="td-route-fact" id="td-route-fact-pois" hidden></span>
-            </span>
             <!-- Distance and ascent are NOT repeated here (user request
                  2026-11-18: "combine all the elements, remove duplications"):
                  the trip's distance is stated once, on the shape/distance line

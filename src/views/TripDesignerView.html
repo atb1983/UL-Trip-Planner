@@ -10114,6 +10114,10 @@
     margin: 0;
     flex: 0 1 auto;
     min-width: 0;
+    /* Row 1 ends where the CTAs begin: a hairline separates the facts of the
+       line from the things you can do with it. */
+    padding: 0 2px 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   }
   /* An EMPTY foot disappears (user request 2026-11-19: "hide this if empty"):
      with neither the shape control nor a distance to state, the capsule would
@@ -10635,6 +10639,14 @@
     align-items: start;
     gap: 6px;
     margin-bottom: 6px;
+    /* ONE component (user request 2026-11-19): the bar is the card that holds
+       row 1 (shape, distance, time, climb) and row 2 (the CTAs). The two halves
+       used to be separate bordered surfaces floating on the panel; the chrome
+       lives here now and the applied card inside it is flat. */
+    padding: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.015);
     --td-route-row-h: 36px;
   }
 
@@ -10865,16 +10877,27 @@
        controls out of their row. */
     width: 100%;
     min-width: 0;
-    padding: 6px 10px;
-    background: linear-gradient(135deg, color-mix(in srgb, var(--td-success, #10b981) 9%, transparent), color-mix(in srgb, var(--td-success, #10b981) 3%, transparent));
-    border: 1px solid color-mix(in srgb, var(--td-success, #10b981) 24%, transparent);
-    border-radius: 10px;
-    /* Flat, not glowing (user report 2026-11-19: the card read as a third
-       panel competing with the road instead of a footer to it). */
+    /* FLAT inside the bar's card (user request 2026-11-19: one component). It
+       supplies the second row; the border, radius and background belong to
+       .td-route-bar now, so there is no nested card chrome. */
+    padding: 8px 2px 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
     box-shadow: none;
   }
   .td-route-applied[hidden] {
     display: none;
+  }
+  /* The three wrappers are GROUPING ONLY now (user request 2026-11-19): the
+     card is the action row, and their children must be its flex items, not
+     nested lines of their own. display:contents keeps the DOM contracts (the
+     JS addresses ids inside them) while removing the extra boxes that turned
+     one row into three. */
+  .td-route-applied-row,
+  .td-route-applied-detail,
+  .td-route-applied-foot {
+    display: contents;
   }
   .td-route-applied-row {
     display: flex;
