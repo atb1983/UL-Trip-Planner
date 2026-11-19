@@ -10960,8 +10960,11 @@
     cursor: pointer;
     font-family: inherit;
     /* Sits WITH the duration it follows ("45m  CHANGE ›"), not pinned to the
-       far end of a half-empty line (user report 2026-11-19). */
-    margin-left: 2px;
+       far end of a half-empty line (user report 2026-11-19). margin/width reset
+       the legacy unscoped `button { margin-top: 25px; width: 100% }` leak from
+       _forms.css — without it this chip would be a full-width block 25px down. */
+    margin: 0 0 0 2px;
+    width: auto;
     display: inline-flex;
     align-items: center;
     gap: 4px;
