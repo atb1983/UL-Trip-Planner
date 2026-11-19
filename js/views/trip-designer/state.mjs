@@ -323,7 +323,7 @@ globalThis.WHERE_TEMPLATE = `
         </button>
         <!-- Route actions — the route LIFECYCLE (user request: "integrate it
              with #td-route-bar"): Calculate → routed geometry, applied inline;
-             Save to Routes → the explicit library write. They live IN the bar,
+             Save to My Routes → the explicit library write. They live IN the bar,
              beside the library entry point, so the WHERE section's route
              affordances are ONE control row below the chain they describe
              ("build one → calculate it → keep it") instead of a second row
@@ -408,7 +408,7 @@ globalThis.WHERE_TEMPLATE = `
               <span class="td-route-status-item is-partial" title="Partial offline coverage" data-i18n-title="designer.route.partialTitle" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="td-route-status-label" data-i18n="designer.route.partial">Partial</span></span>
             </span>
             <!-- EVERY route ACTION shares ONE row (user request 2026-11-19):
-                 Directions, View on map, the offline control, Save to Routes
+                 Directions, View on map, the offline control, Save to My Routes
                  and Download map are the things you can DO with this route, so
                  they sit together at one height instead of being sprinkled
                  between the state badges above them. Reading order is the
@@ -432,7 +432,7 @@ globalThis.WHERE_TEMPLATE = `
                    swaps to a CHECK when the record is saved: the button then states
                    the fact and stops being a control (see tdRefreshRouteActions). -->
               <button type="button" class="td-route-action td-route-action--save" id="td-route-save" hidden>
-                <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgSave || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8"></path><path d="M7 3v5h8"></path></svg>'}</span> <span data-i18n="designer.canvas.map.saveRoute">Save to Routes</span>
+                <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgSave || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8"></path><path d="M7 3v5h8"></path></svg>'}</span> <span data-i18n="designer.canvas.map.saveRoute">Save to My Routes</span>
               </button>
               <button type="button" class="td-route-action td-route-action--dl" id="td-route-download" hidden
                 data-i18n="designer.where.cacheDownload">Download map</button>

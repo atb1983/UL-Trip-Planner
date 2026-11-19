@@ -20114,7 +20114,7 @@ async function runTests() {
     };
     sandbox.tdRefreshCanvasMapPreview(sb.canvas, st);
     t.assert(saveBtn.hidden === false && calcBtn.hidden === true,
-      'an inline route swaps Calculate for Save to Routes');
+      'an inline route swaps Calculate for Save to My Routes');
     (saveBtn._clickHandlers.click || []).forEach(function (fn) {
       fn({ preventDefault: function () {}, stopPropagation: function () {} });
     });

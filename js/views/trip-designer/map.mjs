@@ -2071,7 +2071,7 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
       tdOpenRoutePicker(canvasEl);
     });
   }
-  // WHERE route actions (Calculate / Save to Routes). Wired once per node:
+  // WHERE route actions (Calculate / Save to My Routes). Wired once per node:
   // the buttons live in the section template, so they outlive every refresh
   // that only toggles `hidden`.
   var calcActionBtn = canvasEl.querySelector('#td-route-calc');
@@ -2100,7 +2100,7 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
       // makes this button hide once the route has an id.
       if (canvasEl._tdRoute) tdSaveCalculatedRoute(canvasEl, canvasEl._tdRoute);
       // A manual chain saves through the same upsert (user request 2026-11-19):
-      // "Save to Routes" the first time, "Update route" while the trip already
+      // "Save to My Routes" the first time, "Update route" while the trip already
       // carries the record's id.
       else if (canvasEl._tdManualRoute && typeof tdSaveManualRoute === 'function') {
         tdSaveManualRoute(canvasEl, canvasEl._tdManualRoute);
