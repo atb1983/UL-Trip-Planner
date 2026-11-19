@@ -41,6 +41,42 @@ export const SLOT_SHARE = Object.freeze({
   dinner: 0.45,
 });
 
+/**
+ * The AWAKE-share splits for moving activities (user request 2026-11-19).
+ *
+ * The default split describes a hiking day: three sittings, dinner the biggest
+ * because you stop. A run has no dinner sitting — the day is eaten on the move —
+ * and a ride has one stop, so dinner is real but smaller than the trail.
+ *
+ * Judgement, stated: these are starting distributions like SLOT_SHARE itself,
+ * not physiology. They move TARGETS, never the day's total — `dailyTargets`
+ * still owns that number, so an activity-aware split cannot inflate the trip's
+ * kcal.
+ */
+export const ACTIVITY_SLOT_SHARE = Object.freeze({
+  run: Object.freeze({ breakfast: 0.20, trail: 0.65, dinner: 0.15 }),
+  bike: Object.freeze({ breakfast: 0.20, trail: 0.50, dinner: 0.30 }),
+});
+
+/**
+ * The split this trip's day uses, and the activity that chose it.
+ *
+ * The classifier is the SAME `_activityTags` the meal ranking uses, so the
+ * targets and the shelf cannot disagree about what kind of trip this is (a tag
+ * boosting a snack into a slot whose target still says "thirty percent
+ * breakfast" is how the two surfaces would argue).
+ *
+ * @returns {{key:string, shares:{breakfast:number, trail:number, dinner:number}}}
+ */
+export function slotSharesFor(activity) {
+  const tags = _activityTags(activity);
+  for (let i = 0; i < tags.length; i++) {
+    const share = ACTIVITY_SLOT_SHARE[tags[i]];
+    if (share) return { key: tags[i], shares: Object.assign({}, share) };
+  }
+  return { key: 'default', shares: Object.assign({}, SLOT_SHARE) };
+}
+
 /** Fit bands: how close a meal's kcal sits to the slot's target. */
 export const FIT = Object.freeze({ spot: 'spot', close: 'close', stretch: 'stretch' });
 
@@ -322,12 +358,13 @@ export function deriveMealPlan(input) {
   const targets = dailyTargets(in_);
   const chosen = in_.chosen && typeof in_.chosen === 'object' ? in_.chosen : {};
 
+  const shareFor = slotSharesFor(in_.activity);
   const slots = [];
   let chosenKcal = 0;
   let chosenGrams = 0;
   for (let i = 0; i < MEAL_SLOTS.length; i++) {
     const key = MEAL_SLOTS[i];
-    const kcalTarget = Math.round(targets.kcalPerDay * SLOT_SHARE[key]);
+    const kcalTarget = Math.round(targets.kcalPerDay * (shareFor.shares[key] || 0));
     const ideas = rankIdeas({ key: key, kcalTarget: kcalTarget }, library, {
       hotAvailable: in_.hotAvailable,
       tempKey: in_.tempKey,
@@ -359,6 +396,10 @@ export function deriveMealPlan(input) {
     days: targets.days,
     kcalPerDay: targets.kcalPerDay,
     proteinPerDay: targets.proteinPerDay,
+    // Which split produced the slot targets ('default', 'run', 'bike') and the
+    // shares themselves, so a surface can state the shape without re-deriving it.
+    activityShare: shareFor.key,
+    slotShares: shareFor.shares,
     slots: slots,
     chosen: {
       count: chosenCount,
@@ -381,6 +422,7 @@ export function slotTargetText(kcalTarget) {
 }
 
 export default {
+  ACTIVITY_SLOT_SHARE,
   SLOT_SHARE,
   FIT,
   dailyTargets,
@@ -388,5 +430,6 @@ export default {
   fitBand,
   mealText,
   rankIdeas,
+  slotSharesFor,
   slotTargetText,
 };

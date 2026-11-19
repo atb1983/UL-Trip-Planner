@@ -16,7 +16,7 @@ const assert = require('node:assert');
 
 (async () => {
   const { BUNDLED_MEALS } = await import('./MealCatalog.mjs');
-  const { rankIdeas } = await import('./MealPlanner.mjs');
+  const { rankIdeas, deriveMealPlan, slotSharesFor } = await import('./MealPlanner.mjs');
 
   const ids = (list) => list.map((r) => r.meal.id);
   const tagsOf = (list, i) => (list[i] && list[i].meal && list[i].meal.tags) || [];
@@ -51,7 +51,49 @@ const assert = require('node:assert');
     { activity: 'hike', hotAvailable: false, limit: 4 });
   assert.strictEqual(hikeTrail.length, runTrail.length, 'hiking sees the same shelf');
 
-  console.log('✓ MealPlanner: activity tags lead the ranking without hiding anything');
+  // ACTIVITY SHARES (user request 2026-11-19: "for running you don't want
+  // anything heavy or to cook … for cycling more or less the same, perhaps you
+  // could have a big break"): the DAY's split follows the trip. A run eats on
+  // the move; a ride keeps one real stop; a hike is unchanged.
+  const targetsOf = (plan) => {
+    const out = {};
+    for (const slot of plan.slots) out[slot.key] = slot.kcalTarget;
+    return out;
+  };
+  const runPlan = deriveMealPlan({ totalCalories: 3000, tripDays: 1, activity: 'run', library: BUNDLED_MEALS });
+  const runTargets = targetsOf(runPlan);
+  assert.strictEqual(runPlan.activityShare, 'run', 'a run states the split it used');
+  assert.ok(runTargets.trail > runTargets.breakfast && runTargets.trail > runTargets.dinner,
+    'a run puts most of the day on the move (got ' + JSON.stringify(runTargets) + ')');
+
+  const bikePlan = deriveMealPlan({ totalCalories: 3000, tripDays: 1, activity: 'cycling', library: BUNDLED_MEALS });
+  const bikeTargets = targetsOf(bikePlan);
+  assert.strictEqual(bikePlan.activityShare, 'bike', 'a ride states the split it used');
+  assert.ok(bikeTargets.trail > bikeTargets.breakfast,
+    'a ride also eats most on the move (got ' + JSON.stringify(bikeTargets) + ')');
+  assert.ok(bikeTargets.dinner > runTargets.dinner,
+    'but a ride keeps a bigger stop than a run (got ' + bikeTargets.dinner + ' vs ' + runTargets.dinner + ')');
+
+  const hikePlan = deriveMealPlan({ totalCalories: 3000, tripDays: 1, activity: 'hike', library: BUNDLED_MEALS });
+  const hikeTargets = targetsOf(hikePlan);
+  assert.strictEqual(hikePlan.activityShare, 'default', 'a hike keeps the default split');
+  assert.strictEqual(hikeTargets.breakfast, 900, '30 % breakfast on a hike');
+  assert.strictEqual(hikeTargets.trail, 750, '25 % trail on a hike');
+  assert.strictEqual(hikeTargets.dinner, 1350, '45 % dinner on a hike');
+
+  // The split NEVER changes the trip's total — only where it is spent.
+  const sumOfTargets = (t) => t.breakfast + t.trail + t.dinner;
+  assert.ok(Math.abs(sumOfTargets(runTargets) - 3000) <= 1,
+    'a run still spends the trip\u2019s own kcal (got ' + sumOfTargets(runTargets) + ')');
+  assert.ok(Math.abs(sumOfTargets(bikeTargets) - 3000) <= 1,
+    'and so does a ride (got ' + sumOfTargets(bikeTargets) + ')');
+
+  // No activity, an unknown one, or a partial label: the hiking split stands.
+  assert.strictEqual(slotSharesFor('').key, 'default', 'no activity is the default split');
+  assert.strictEqual(slotSharesFor('swimming').key, 'default', 'an unlisted activity is the default split');
+  assert.strictEqual(slotSharesFor('trail running').key, 'run', 'a labelled variant still resolves to its activity');
+
+  console.log('✓ MealPlanner: activity tags lead the ranking and the day\u2019s split follows the trip');
 })().catch((err) => {
   console.error('✗ MealPlanner: ' + (err && err.message));
   process.exit(1);
