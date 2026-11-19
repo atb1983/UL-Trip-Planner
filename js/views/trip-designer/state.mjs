@@ -357,11 +357,11 @@ globalThis.WHERE_TEMPLATE = `
             <button type="button" class="td-route-applied-btn" id="td-route-applied-btn" data-i18n-aria-label="designer.where.routeSwap" aria-label="Change route">
               <span class="td-route-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRoute || ''}</span>
               <span class="td-route-meta" id="td-route-meta"></span>
-              <!-- The chip states what the button DOES (user request
-                   2026-11-19). It read "✓ Route" — a status chip inside a
-                   button — while the applied state already has its own badges
-                   below; the accessory chevron marks it as a control. -->
-              <span class="td-route-check"><span data-i18n="designer.where.routeSwapShort">Change</span> \u203A</span>
+              <!-- No swap affordance chip (user request 2026-11-19: "remove the
+                   CHANGE text, make the whole row tappable"): the button covers
+                   the row's free space, so tapping anywhere but the ✕ or an
+                   action opens the picker. Its accessible name still says
+                   "Change route", which is where the hint belongs. -->
             </button>
             <!-- ONE band (user request 2026-11-18: "we could even get rid of
                  #td-route-applied … perhaps we could unify"). This card used to
@@ -401,11 +401,10 @@ globalThis.WHERE_TEMPLATE = `
                    badges to its right. Hidden by default; shown only for a
                    routed/calculated route. -->
               <span class="td-route-status-item is-calc" title="Route calculated" data-i18n-title="designer.route.calcTitle" hidden><span aria-hidden="true">${(window.UL_ICONS || {}).svgCopy || '📋'}</span> <span class="td-route-status-label" data-i18n="designer.route.calcLabel">Calculated</span></span>
-              <!-- Saved marker (user request): saving promotes the inline
-                   route into the library and the Save action disappears, so
-                   the row has to say what happened — otherwise a route that
-                   was just kept looks identical to one that was not. -->
-              <span class="td-route-status-item is-saved" title="Saved to Routes" data-i18n-title="designer.route.savedTitle" hidden><span aria-hidden="true">✓</span> <span class="td-route-status-label" data-i18n="designer.route.savedLabel">Saved</span></span>
+              <!-- No Saved badge (user request 2026-11-19): this row IS a saved
+                   route being loaded, so "Saved" restated the surface the user
+                   came from. A route calculated in place says Calculated; once
+                   saved it simply stops offering Save. -->
               <span class="td-route-status-item is-cache" title="Cached offline" data-i18n-title="designer.route.cachedTitle" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="td-route-status-label" data-i18n="designer.route.cached">Cached</span></span>
               <span class="td-route-status-item is-partial" title="Partial offline coverage" data-i18n-title="designer.route.partialTitle" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="td-route-status-label" data-i18n="designer.route.partial">Partial</span></span>
             </span>

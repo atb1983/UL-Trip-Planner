@@ -1548,11 +1548,22 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
   var chip = canvasEl.querySelector('#td-route-applied');
   if (chip) {
     set(chip, '#td-route-name', route.name || tdResolveBadgeText('designer.route.untitled', 'Untitled Route'));
-    // DURATION only (user report 2026-11-19): the trip's distance is stated
-    // once, on the shape/distance line — a second km down here read as a
-    // different number ("≈ 13 km round trip" above, "9,7 km" here) with
-    // nothing saying why they disagreed.
-    set(chip, '#td-route-meta', durTxt);
+    // DURATION + THE PROFILE IT WAS ROUTED FOR (user request 2026-11-19: "45m
+    // by bus, or cycle, or walk — whatever transport the user chose"). The
+    // duration alone never said which profile produced it, so a 45m walk and a
+    // 45m drive read identically. The phrase is localised per mode and simply
+    // omits itself when the route carries no transport (an imported GPX).
+    //
+    // Distance stays out: the trip's distance is stated once, on the
+    // shape/distance line — a second km down here read as a different number
+    // ("≈ 13 km round trip" above, "9,7 km" here) with nothing saying why.
+    var metaText = durTxt;
+    var routeMode = effectiveRoute && effectiveRoute.transportMode;
+    if (routeMode) {
+      var modePhrase = tdResolveBadgeText('designer.route.modePhrase.' + routeMode, '');
+      if (modePhrase) metaText = durTxt + ' ' + modePhrase;
+    }
+    set(chip, '#td-route-meta', metaText);
     var actEl = chip.querySelector('#td-route-detail-act');
     if (actEl) actEl.textContent = meta.ico + ' ' + meta.label;
     // The waypoint counter states BOTH counts in one badge (user request
@@ -1650,13 +1661,10 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
       // track (neither badge, because a track is neither routed nor an
       // estimate). The straight-line ESTIMATE marker is not here: the distance
       // line's own `#td-route-dist-est` states it, once.
-      // Saved is the library's own fact: an inline route has no id until the
-      // explicit Save action copies it into the collection (`saved.id` lands
-      // on the applied route), so the marker follows the id, never the button.
-      var savedItem = statusEl.querySelector('.td-route-status-item.is-saved');
-      if (savedItem) {
-        savedItem.hidden = !(route && route.id != null && String(route.id).trim());
-      }
+      // No Saved marker (user request 2026-11-19): this row IS a saved route
+      // being loaded from the library, so the badge only restated the surface
+      // the user came from. A route calculated in place says Calculated; once
+      // saved it simply stops offering Save.
       statusEl.hidden = false;
       // The cache chips are painted AFTER the shared control's own read, from
       // the real measured state (see tdSyncRouteCacheChips) — never from the
