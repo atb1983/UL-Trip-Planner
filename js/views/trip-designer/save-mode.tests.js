@@ -80,6 +80,7 @@ function harness(opts) {
   const state = opts.state;
   const canvas = {
     _tdManualRoute: opts.manual ? { waypoints: [{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }] } : null,
+    _tdRoute: opts.appliedId ? { id: opts.appliedId, waypoints: [] } : null,
     _tdRouteChainSig: opts.base || null,
     querySelector: (sel) => nodes[sel] || null,
   };
@@ -166,6 +167,43 @@ check('the painter subscribes once, so a shape toggle reaches it', () => {
     'a store subscription re-evaluates the CTA');
   assert.ok(/_tdBindRouteActionsStore\(canvasEl\);/.test(fnSrc),
     'the painter arms it on first call');
+});
+
+check('a saved record whose baseline is gone still reads Update', () => {
+  // The state the user reported: the trip has a routeId but no recorded chain
+  // baseline (it was edited, or the record predates the signature rule).
+  const h = harness({
+    now: 'walk|o|1.00000,2.00000;3.00000,4.00000',
+    base: null,
+    state: { routeId: 'sr-1' },
+    manual: true,
+  });
+  assert.equal(h.saveBtn.attrs['data-save-mode'], 'update',
+    'an existing record is never offered as a plain Save');
+  assert.equal(h.saveBtn.disabled, false);
+  assert.equal(h.label.textContent, 'Update route');
+});
+
+check('the applied handle id is enough to offer Update', () => {
+  const h = harness({
+    now: 'walk|o|1.00000,2.00000;3.00000,4.00000',
+    base: null,
+    state: { routeId: '' },
+    manual: true,
+    appliedId: 'sr-9',
+  });
+  assert.equal(h.saveBtn.attrs['data-save-mode'], 'update');
+  assert.equal(h.label.textContent, 'Update route');
+});
+
+check('dropping a route for an edit keeps its library id', () => {
+  const mapSrc = fs.readFileSync(path.join(__dirname, 'map.mjs'), 'utf8');
+  const s = mapSrc.indexOf('globalThis.tdInvalidateInlineRoute = function');
+  const invalidate = mapSrc.slice(s, mapSrc.indexOf('\n};', s) + 3);
+  assert.equal(/state\.routeId\s*=\s*''/.test(invalidate), false,
+    'the identifier is what Update needs, so the drop must not erase it');
+  assert.ok(/The IDENTIFIER survives/.test(invalidate),
+    'and the rule is documented where it is applied');
 });
 
 process.stdout.write(`\n${passed} passed, ${failures.length} failed\n`);
