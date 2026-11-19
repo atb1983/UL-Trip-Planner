@@ -2584,9 +2584,15 @@ globalThis.tdSaveCalculatedRoute = function tdSaveCalculatedRoute(canvasEl, rout
   if (!canvasEl || !route) return;
   if (typeof window === 'undefined' || !window.SavedRoutesPanel
       || typeof window.SavedRoutesPanel.saveRoute !== 'function') return;
+  // The trip's OWN record is the one this write updates (user request
+  // 2026-11-19: "it should say update route and allow me to save it again"):
+  // saveRoute upserts on the id, so passing it is what makes Update an update
+  // instead of a second copy of the same trip.
+  var preState = (typeof tdGetState === 'function') ? tdGetState() : null;
   var saved = null;
   try {
     saved = window.SavedRoutesPanel.saveRoute({
+      id: (preState && preState.routeId) || route.id || undefined,
       // The Calculate path produced this line, so its distance/elevation are
       // real — declared so the library never shows the "estimates" note on a
       // route the user actually routed (js/route-ui-helpers.mjs).

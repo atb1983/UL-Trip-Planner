@@ -427,7 +427,7 @@ globalThis.WHERE_TEMPLATE = `
                    swaps to a CHECK when the record is saved: the button then states
                    the fact and stops being a control (see tdRefreshRouteActions). -->
               <button type="button" class="td-route-action td-route-action--save" id="td-route-save" hidden>
-                <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgSave || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8"></path><path d="M7 3v5h8"></path></svg>'}</span> <span data-i18n="designer.canvas.map.saveRoute">Save to My Routes</span>
+                <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgSave || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8"></path><path d="M7 3v5h8"></path></svg>'}</span> <span id="td-route-save-label" data-i18n="designer.canvas.map.saveRoute">Save to My Routes</span>
               </button>
               <button type="button" class="td-route-action td-route-action--dl" id="td-route-download" hidden
                 data-i18n="designer.where.cacheDownload">Download map</button>
