@@ -10880,6 +10880,22 @@
   .td-route-applied-actions > .td-cma-btn {
     min-height: 44px;
   }
+  /* The route actions draw STROKE SVGs, not emoji (user request 2026-11-19:
+     "stroke svgs"): the glyph rides the button's own colour and weight, so the
+     icons and the labels share one visual language instead of three emoji with
+     their own hue and metrics. */
+  .td-route-action-ico {
+    display: inline-flex;
+    align-items: center;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .td-route-action-ico .ul-ico-svg,
+  .td-route-action-ico svg {
+    width: 1em;
+    height: 1em;
+    display: block;
+  }
 
   /* Offline-map cache readiness banner (offline-map §12.5) — a dismissible
      warning under the route bar when the trip's map area isn't cached for
