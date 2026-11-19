@@ -9685,10 +9685,10 @@
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    /* Right-aligned against the toggle it answers (user report 2026-11-19: the
-       total floated in the middle of the row, disconnected from the control
-       that changes it). */
-    justify-content: flex-end;
+    /* Centred (user report 2026-11-19: the total read as shoved to one side of
+       the row). The caption is the row's own measurement, so it sits centred
+       under the chain, and the sr-only leg breakdown follows that alignment. */
+    justify-content: center;
     gap: 4px;
     font-family: 'Inter', system-ui, sans-serif;
     font-size: 9.5px;
@@ -9698,7 +9698,7 @@
     color: var(--td-accent, #06b6d4);
     font-variant-numeric: tabular-nums;
     white-space: normal;
-    text-align: right;
+    text-align: center;
   }
   .td-route-dist[hidden] {
     display: none;
@@ -10022,13 +10022,21 @@
   }
   .td-route-foot .td-route-shape { margin: 0; flex: 0 0 auto; }
   .td-route-foot .td-route-conn {
-    margin: 0 0 0 auto;
-    padding-left: 10px;
-    border-left: 1px solid rgba(255, 255, 255, 0.10);
+    /* Auto on BOTH sides centres the caption in the row it owns (user report
+       2026-11-19: it sat against the right edge instead of centred). */
+    margin: 0 auto;
     min-width: 0;
   }
+  /* Inside the shape capsule the caption is the number the segmented options
+     change, so it keeps the divider and the capsule's own spacing — it centres
+     in the space left over rather than in the row. */
+  .td-route-shapebar .td-route-conn {
+    margin: 0;
+    padding-left: 10px;
+    border-left: 1px solid rgba(255, 255, 255, 0.10);
+  }
   .td-route-shapebar .td-route-dist {
-    justify-content: flex-end;
+    justify-content: center;
     gap: 6px;
     font-size: 10px;
   }
