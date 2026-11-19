@@ -10818,12 +10818,6 @@
      the section header height. */
   .td-route-applied {
     display: flex;
-    /* ONE ROW (user correction 2026-11-19: "I didn't say 1 column, but 1 row!").
-       Every part of the card — the mini map, the swap control and its duration,
-       the facts, the state badges, the actions and the ✕ — rides this single
-       line. 4927b57d9 stacked it into a column; that is reverted here. Where the
-       rail is too narrow for the line it SCROLLS instead of folding back into
-       the column the user rejected. */
     flex-direction: row;
     /* TWO ROWS (user request 2026-11-19: "place the CTAs and map view in a
        second row"): the identity + facts line takes the full width and the
