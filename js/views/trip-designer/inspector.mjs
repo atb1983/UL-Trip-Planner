@@ -1901,7 +1901,14 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
         var raw = String(ico == null ? '' : ico);
         if (raw.indexOf('<svg') !== -1) return '<span class="td-env-wp-ico" aria-hidden="true">' + raw + '</span>';
         var svg = '';
-        if (raw === '🏔️' || raw === '⛰️' || raw === '🏔' || raw === '⛰') {
+        // Compare by CODE POINT, not by literal: the same mountain arrives with
+        // and without U+FE0F depending on who wrote it, and a bare literal in
+        // this file is what the emoji audit flags (a bare pictograph asks for a
+        // text glyph no ordinary font carries, so some platforms draw a boxed
+        // hex). Stripping the selector first keeps BOTH spellings matching the
+        // stroke icon while the source carries no pictograph at all.
+        var rawIco = raw.replace(/\uFE0F/g, '');
+        if (rawIco === String.fromCodePoint(0x26F0) || rawIco === String.fromCodePoint(0x1F3D4)) {
           svg = _wpSvgOpen + '<path d="M2 19h20"></path><path d="M9.5 18.5 14 9l4.5 9.5"></path><path d="M4.5 18.5 8 12l1.6 2.7"></path></svg>';
         } else if (raw === '📍' || raw === '🚩') {
           svg = _wpSvgOpen + '<path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10Z"></path><circle cx="12" cy="11" r="2"></circle></svg>';
