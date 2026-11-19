@@ -777,6 +777,23 @@ function _tdRoadmapMenuItem(menu, key, fallback, icon, onPick) {
   return b;
 }
 
+/* Disable a menu row AND say why, so an impossible move is legible.
+ * The hint rides inside the button, so it is part of its accessible name and a
+ * screen reader reads the reason with the label rather than a mystery "dimmed". */
+function _tdRoadmapMenuDisable(item, disabled, key, fallback) {
+  if (!item || !disabled) return;
+  if (typeof item.setAttribute === 'function') {
+    item.setAttribute('disabled', 'disabled');
+    item.setAttribute('aria-disabled', 'true');
+  }
+  var doc = item.ownerDocument || (typeof document !== 'undefined' ? document : null);
+  if (!doc || typeof doc.createElement !== 'function') return;
+  var hint = doc.createElement('span');
+  hint.className = 'td-roadmap-menu-hint';
+  hint.textContent = (typeof tdI18nText === 'function') ? tdI18nText(key, fallback) : fallback;
+  item.appendChild(hint);
+}
+
 globalThis.tdOpenRoadmapMenu = function tdOpenRoadmapMenu(canvasEl, node, step) {
   var menu = _tdRoadmapMenuEnsure();
   if (!menu || !node || !step) return;
@@ -802,28 +819,49 @@ globalThis.tdOpenRoadmapMenu = function tdOpenRoadmapMenu(canvasEl, node, step) 
   _tdRoadmapMenuItem(menu, 'designer.where.roadmap.edit', 'Edit', '\u270E', function () {
     if (field && typeof tdOpenLocationPicker === 'function') tdOpenLocationPicker(canvasEl, field);
   });
-  if (isStop) {
-    var up = (typeof target.querySelector === 'function') ? target.querySelector('.td-pill-move--up') : null;
-    var down = (typeof target.querySelector === 'function') ? target.querySelector('.td-pill-move--down') : null;
-    // BOTH moves are always listed (user report 2026-11-19: the popover offered
-    // only Edit and Remove). A move that cannot happen — the stop is already
-    // first or last, or it is the only stop — is DISABLED rather than absent,
-    // so the capability stays visible and the rule is legible.
-    var leftItem = _tdRoadmapMenuItem(menu, 'designer.where.roadmap.moveLeft', 'Move left', '\u2190', function () {
-      if (up && !up.hidden && typeof up.click === 'function') up.click();
-    });
-    var rightItem = _tdRoadmapMenuItem(menu, 'designer.where.roadmap.moveRight', 'Move right', '\u2192', function () {
-      if (down && !down.hidden && typeof down.click === 'function') down.click();
-    });
-    if (leftItem && (!up || up.hidden) && typeof leftItem.setAttribute === 'function') {
-      leftItem.setAttribute('disabled', 'disabled');
-      leftItem.setAttribute('aria-disabled', 'true');
-    }
-    if (rightItem && (!down || down.hidden) && typeof rightItem.setAttribute === 'function') {
-      rightItem.setAttribute('disabled', 'disabled');
-      rightItem.setAttribute('aria-disabled', 'true');
-    }
+  var up = (typeof target.querySelector === 'function') ? target.querySelector('.td-pill-move--up') : null;
+  var down = (typeof target.querySelector === 'function') ? target.querySelector('.td-pill-move--down') : null;
+  var extraPills = (stopsHost && typeof stopsHost.querySelectorAll === 'function')
+    ? stopsHost.querySelectorAll('.td-location-pill-extra') : null;
+  var extraCount = extraPills ? extraPills.length : 0;
+  // BOTH moves are always listed (user report 2026-11-19: the popover offered
+  // only Edit and Remove), for the START and END too (2026-11-19: the popover
+  // should also move the start or end point along the chain), and the direction
+  // that cannot happen is DISABLED with its reason spelled out beneath the label
+  // — a lone stop, or an endpoint at the edge of the chain, then reads as a rule
+  // instead of a broken menu.
+  //
+  // A stop moves through its own ↑/↓ controls (one reorder implementation).
+  // An endpoint has no controls of its own: moving it SWAPS it with the stop it
+  // trades places with (tdMoveRouteEnd), which is what "the start is now this
+  // place" means.
+  var canLeft, canRight, doLeft, doRight;
+  if (isOrigin) {
+    canLeft = false;                         // nothing before the start
+    canRight = extraCount > 0;               // swap with the first stop
+    doLeft = null;
+    doRight = function () { if (typeof tdMoveRouteEnd === 'function') tdMoveRouteEnd(canvasEl, 'origin', 1); };
+  } else if (isDest) {
+    canLeft = extraCount > 0;                // swap with the last stop
+    canRight = false;                        // nothing after the end
+    doLeft = function () { if (typeof tdMoveRouteEnd === 'function') tdMoveRouteEnd(canvasEl, 'destination', -1); };
+    doRight = null;
+  } else {
+    canLeft = !!(up && !up.hidden);
+    canRight = !!(down && !down.hidden);
+    doLeft = function () { if (canLeft && typeof up.click === 'function') up.click(); };
+    doRight = function () { if (canRight && typeof down.click === 'function') down.click(); };
   }
+  var leftItem = _tdRoadmapMenuItem(menu, 'designer.where.roadmap.moveLeft', 'Move left', '\u2190', function () {
+    if (doLeft) doLeft();
+  });
+  var rightItem = _tdRoadmapMenuItem(menu, 'designer.where.roadmap.moveRight', 'Move right', '\u2192', function () {
+    if (doRight) doRight();
+  });
+  _tdRoadmapMenuDisable(leftItem, !canLeft,
+    'designer.where.roadmap.moveBlockedLeft', 'Nothing before it to swap with');
+  _tdRoadmapMenuDisable(rightItem, !canRight,
+    'designer.where.roadmap.moveBlockedRight', 'Nothing after it to swap with');
   _tdRoadmapMenuItem(menu, 'designer.where.roadmap.remove', 'Remove', '\u2715', function () {
     var btn = isOrigin ? canvasEl.querySelector('#td-pill-origin-clear')
       : (isDest ? canvasEl.querySelector('#td-pill-dest-clear')

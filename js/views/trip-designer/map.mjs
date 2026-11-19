@@ -156,7 +156,6 @@ globalThis.tdBuildRouteRow = function tdBuildRouteRow(route) {
   if (!route) return '';
   var meta = tdRouteActivityMeta(route.activity);
   var wps = route.waypoints || [];
-  var stops = Math.max(0, wps.length - 2);
   var name = String(route.name || tdResolveBadgeText('designer.route.untitled', 'Untitled Route'));
   // RT-3: unit-aware (the Units preference drives km/mi), never a hardcoded
   // ' km' literal — the row sits beside a feet/m elevation badge for users on
@@ -183,6 +182,24 @@ globalThis.tdBuildRouteRow = function tdBuildRouteRow(route) {
       hasCalc = (Array.isArray(_rfCoords) && _rfCoords.length >= 2) || (typeof (route && route.gpx) === 'string' && route.gpx.length > 0);
     }
   } catch (_) { hasCalc = false; }
+  // What the row must ANSWER at a glance (user request 2026-11-19): whether the
+  // route carries a calculated step-by-step list, how many waypoints and POIs it
+  // has, and whether an offline copy exists. Each number comes from the same
+  // seam the other route surfaces read — `routeSteps` for the steps, the
+  // waypoints' own `pointType` for the POIs (a typed point IS a POI;
+  // envelope.mjs counts them the same way) — so no surface invents its own
+  // definition. The offline state is the one fact that needs a real read, so it
+  // starts from the download marker and is refined by tdRefreshRouteCacheBadges.
+  var stepsN = 0;
+  try {
+    if (_rowRU && typeof _rowRU.routeSteps === 'function') stepsN = (_rowRU.routeSteps(route) || []).length;
+  } catch (_) { stepsN = 0; }
+  var poiN = 0;
+  for (var _wi = 0; _wi < wps.length; _wi++) {
+    if (wps[_wi] && wps[_wi].pointType) poiN++;
+  }
+  var offKey = (route && route.mapCachedAt) ? 'designer.route.cached' : 'designer.route.notCached';
+  var offLabel = tdResolveBadgeText(offKey, (route && route.mapCachedAt) ? 'Cached' : 'Not offline');
   return '<div class="td-route-row" role="option" data-route-id="' + escId + '" tabindex="0" aria-selected="false">' +
     '<div class="td-route-row-top">' +
       '<span class="td-route-row-ico" aria-hidden="true">' + meta.ico + '</span>' +
@@ -196,7 +213,7 @@ globalThis.tdBuildRouteRow = function tdBuildRouteRow(route) {
         // the two surfaces answer one question about the route's data, so the
         // inline checkmark SVG (which read as "done") is retired here too. The
         // 💾 offline badge that follows it is the other half of that pair.
-        (hasCalc ? '<span class="td-route-status-item is-calc" title="' + tdEscapeHtml(tdResolveBadgeText('designer.route.calcTitle', 'Route calculated')) + '"><span aria-hidden="true">' + ((typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS.svgCopy) || '\uD83D\uDCCB') + '</span></span>' : '') +
+        (hasCalc ? '<span class="td-route-status-item is-calc" title="' + tdEscapeHtml(tdResolveBadgeText('designer.route.calcTitle', 'Route calculated')) + '"><span aria-hidden="true">' + ((typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS.svgCopy) || '\uD83D\uDCCB') + '</span> <span class="td-route-status-label" data-i18n="designer.route.calcLabel">' + tdEscapeHtml(tdResolveBadgeText('designer.route.calcLabel', 'Calculated')) + '</span></span>' : '') +
         '<span class="td-route-status-item is-cache" title="' + tdEscapeHtml(tdResolveBadgeText('designer.route.cachedTitle', 'Cached offline')) + '" data-i18n-title="designer.route.cachedTitle" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="td-route-status-label" data-i18n="designer.route.cached">' + tdEscapeHtml(tdResolveBadgeText('designer.route.cached', 'Cached')) + '</span></span>' +
         '<span class="td-route-status-item is-partial" title="' + tdEscapeHtml(tdResolveBadgeText('designer.route.partialTitle', 'Partial offline coverage')) + '" data-i18n-title="designer.route.partialTitle" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="td-route-status-label" data-i18n="designer.route.partial">' + tdEscapeHtml(tdResolveBadgeText('designer.route.partial', 'Partial')) + '</span></span>' +
       '</span>' +
@@ -208,7 +225,27 @@ globalThis.tdBuildRouteRow = function tdBuildRouteRow(route) {
       '<span class="td-route-row-sep" aria-hidden="true">·</span>' +
       '<span class="td-route-row-stat">' + dur + '</span>' +
       '<span class="td-route-row-sep" aria-hidden="true">·</span>' +
-      '<span class="td-route-row-stat">' + stops + ' ' + tdResolveBadgeText('designer.routePicker.stops', 'stops') + '</span>' +
+      '<span class="td-route-row-stat">' + ((wps.length === 1)
+        ? tdI18nFmt('designer.route.waypointsOne', '{n} waypoint', { n: 1 })
+        : tdI18nFmt('designer.route.waypointsMany', '{n} waypoints', { n: wps.length })) + '</span>' +
+      (poiN > 0
+        ? '<span class="td-route-row-sep" aria-hidden="true">·</span>' +
+          '<span class="td-route-row-stat td-route-row-stat--poi">' + tdI18nFmt('designer.route.poisCount', '{n} POIs', { n: poiN }) + '</span>'
+        : '') +
+      (stepsN > 0
+        ? '<span class="td-route-row-sep" aria-hidden="true">·</span>' +
+          '<span class="td-route-row-stat td-route-row-stat--steps">' + ((stepsN === 1)
+            ? tdI18nFmt('designer.route.stepsCountOne', '1 step', { n: 1 })
+            : tdI18nFmt('designer.route.stepsCountMany', '{n} steps', { n: stepsN })) + '</span>'
+        : '') +
+      // Offline copy, stated in words (user request 2026-11-19: "if the route is
+      // or not cached"). The marker answers immediately; the real tile-cache read
+      // in tdRefreshRouteCacheBadges refines it to Cached / Partial (or back to
+      // "Not offline" when the read rejects), so the row never claims coverage
+      // it has not measured.
+      '<span class="td-route-row-offline" data-td-offline-route="' + escId + '"' +
+        ' data-state="' + ((route && route.mapCachedAt) ? 'cached' : 'none') + '">' +
+        tdEscapeHtml(offLabel) + '</span>' +
       // Cache badge (offline-map §10.1): hydrated from the REAL SW tile
       // cache (never metadata) by tdRefreshRouteCacheBadges, which delegates to
       // the shared reader window.OfflineMapAction.hydrateBadges.
@@ -1038,6 +1075,21 @@ globalThis.tdRefreshRouteCacheBadges = function tdRefreshRouteCacheBadges(canvas
       var isPartial = badgeEl && !badgeEl.hidden && badgeEl.classList.contains('partial');
       if (cacheItem) cacheItem.hidden = !isCached;
       if (partialItem) partialItem.hidden = !isPartial;
+      // The worded offline chip follows the measured state, so the row states
+      // Cached / Partial / Not offline from the real tile cache rather than the
+      // download marker that painted it first.
+      var offEl = canvasEl.querySelector('.td-route-row-offline[data-td-offline-route="' + rid + '"]');
+      // `setAttribute` is the guard, not `offEl` alone: a host without the full
+      // element surface (the test sandbox) hands back a plain object, and the
+      // dots must not throw over a chip the host never rendered.
+      if (offEl && typeof offEl.setAttribute === 'function') {
+        var offState = isCached ? 'cached' : (isPartial ? 'partial' : 'none');
+        var offKey = offState === 'cached' ? 'designer.route.cached'
+          : (offState === 'partial' ? 'designer.route.partial' : 'designer.route.notCached');
+        var offFallback = offState === 'cached' ? 'Cached' : (offState === 'partial' ? 'Partial' : 'Not offline');
+        offEl.setAttribute('data-state', offState);
+        offEl.textContent = tdResolveBadgeText(offKey, offFallback);
+      }
     }
   };
   var painted = window.OfflineMapAction.hydrateBadges({
