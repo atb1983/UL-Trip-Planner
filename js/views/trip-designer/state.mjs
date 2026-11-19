@@ -447,7 +447,6 @@ globalThis.WHERE_TEMPLATE = `
                 <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCompass || ''}</span> <span id="td-route-calc-label" data-i18n="designer.where.calculateDirections">Calculate directions</span>
               </button>
             </div>
-            <button type="button" class="td-route-clear" id="td-route-clear" data-i18n-aria-label="designer.where.routeClear" aria-label="Clear route">✕</button>
           </div>
           <!-- A small map + the elevation profile (user request 2026-11-19: "we
                are missing a small map or something of the route … we are
@@ -470,6 +469,13 @@ globalThis.WHERE_TEMPLATE = `
             </svg>
             <span class="td-route-preview-spark" id="td-route-preview-spark" hidden></span>
           </button>
+          <!-- ✕ is the card's LAST control (user request 2026-11-19), not the row's:
+               `.td-route-applied` is ONE flex line, and the preview below is part
+               of it, so leaving the ✕ at the end of `.td-route-applied-row`
+               rendered it BEFORE the map — the close sat mid-line. It is a
+               sibling of the row and of the preview, never nested in either.
+               This also makes it last in tab order for the whole card. -->
+          <button type="button" class="td-route-clear" id="td-route-clear" data-i18n-aria-label="designer.where.routeClear" aria-label="Clear route">✕</button>
         </div>
         <!-- The stops micro-hint used to sit here ("Stops go between start and
              end point.", #td-stops-hint, removed on user request). The rule it
