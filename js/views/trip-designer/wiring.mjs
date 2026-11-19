@@ -1208,8 +1208,10 @@ globalThis.tdMoveRouteEnd = function tdMoveRouteEnd(canvasEl, which, dir) {
     var _coord = function (v) {
       return v !== undefined && v !== null && v !== '' && isFinite(Number(v));
     };
+    // destinationLat / destinationLon are the keys draft.mjs persists; a
+    // `destLat` read answers undefined and silently refuses every real move.
     if (!_coord(state.originLat) || !_coord(state.originLon)
-        || !_coord(state.destLat) || !_coord(state.destLon)) return false;
+        || !_coord(state.destinationLat) || !_coord(state.destinationLon)) return false;
     var _ends = ['', 'Name', 'Lat', 'Lon'];
     for (var e = 0; e < _ends.length; e++) {
       var keyO = 'origin' + _ends[e];

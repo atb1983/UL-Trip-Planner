@@ -124,7 +124,9 @@ check('a stop between the ends still swaps with the STOP, not the far end', () =
   assert.equal(state.destinationLon, -3.38);
   assert.equal(state['destination-1'], 'madrid', 'and the old end becomes that stop');
   assert.equal(state['destination-1Lat'], 40.41);
-  assert.equal(state.destinations[0], 'Valdepenas', 'the stop list mirrors the slot');
+  // The list mirrors the SLOT, and the slot now holds the old end — the place
+  // the user just moved into that stop position.
+  assert.equal(state.destinations[0], 'madrid', 'the stop list mirrors the slot');
 });
 
 process.stdout.write(`\n${passed} passed, ${failures.length} failed\n`);
