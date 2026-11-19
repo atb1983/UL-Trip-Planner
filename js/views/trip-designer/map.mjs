@@ -1219,6 +1219,11 @@ globalThis.tdApplyRoute = function tdApplyRoute(canvasEl, route) {
   // the applied chip owns WHERE, the pills chain stands down (user decision
   // 2026-09: reopening shows the trip's route "exactly like a loaded route").
   var isInline = !route.id;
+  // Drop any baseline left by a PREVIOUS apply before publishing this one: the
+  // chain fill below calls tdInvalidateInlineRoute on every field write, and a
+  // stale baseline would make those writes look like an edit and kill the route
+  // mid-apply. A null baseline means "cannot prove staleness", so it is kept.
+  canvasEl._tdRouteChainSig = null;
   if (!isInline) canvasEl._tdRoute = route;
   if (state) {
     state.routeId = route.id || '';
@@ -1382,6 +1387,14 @@ globalThis.tdApplyRoute = function tdApplyRoute(canvasEl, route) {
   // have dropped a handle published before it). The chip/chain visibility
   // above is already in place, so the section lands in one consistent state.
   if (isInline) canvasEl._tdRoute = route;
+  // The chain this route was applied FOR (user request 2026-11-19). Every later
+  // edit is compared against it by tdInvalidateInlineRoute, so a saved route's
+  // steps, duration and ascent cannot outlive the roadmap they were measured
+  // for. Recorded HERE, at the end: every field write above runs through
+  // tdSetField → tdInvalidateInlineRoute, so an earlier baseline would drop the
+  // route while it is still being loaded.
+  canvasEl._tdRouteChainSig = (typeof tdRouteChainSignature === 'function')
+    ? tdRouteChainSignature(state) : null;
   tdRefreshRouteDetailsCard(canvasEl, route);
   tdCloseRoutePicker(canvasEl);
   tdRefreshCompletion(canvasEl, state);
@@ -2202,15 +2215,81 @@ globalThis.tdApplyCalculatedRoute = function tdApplyCalculatedRoute(canvasEl, ro
 // untouched — they are the trip's chosen route and have their own Remove
 // affordance. Trip fields are never restored here: a calculation never wrote
 // them in the first place.
+/**
+ * Identity of the chain an applied route was measured for: every ordered point
+ * at 5 dp, plus the transport and the trip's shape (a round trip's return leg is
+ * already in `orderedTripPoints`, the one chain resolver).
+ *
+ * Used to answer "does this route still describe the roadmap?" — see
+ * tdInvalidateInlineRoute.
+ */
+globalThis.tdRouteChainSignature = function tdRouteChainSignature(state) {
+  var st = state || ((typeof tdGetState === 'function') ? tdGetState() : null);
+  if (!st) return '';
+  var pts = [];
+  try {
+    var RU = (typeof window !== 'undefined' && window.RouteUiHelpers)
+      || (typeof globalThis !== 'undefined' && globalThis.RouteUiHelpers) || null;
+    if (RU && typeof RU.orderedTripPoints === 'function') {
+      pts = RU.orderedTripPoints(st) || [];
+    }
+  } catch (_) { pts = []; }
+  var parts = [];
+  for (var i = 0; i < pts.length; i++) {
+    var p = pts[i] || {};
+    var lat = Number(p.lat);
+    var lon = Number(p.lon);
+    if (!isFinite(lat) || !isFinite(lon)) continue;
+    parts.push(lat.toFixed(5) + ',' + lon.toFixed(5));
+  }
+  return (st.transportMode || st.mode || '') + '|'
+    + (st.roundTrip ? 'r' : 'o') + '|' + parts.join(';');
+};
+
 globalThis.tdInvalidateInlineRoute = function tdInvalidateInlineRoute(canvasEl) {
   if (!canvasEl) return;
   var route = canvasEl._tdRoute;
-  if (!route || route.id || route.inline !== true) return;
+  if (!route) return;
+  // A LIBRARY route is no longer immune (user request 2026-11-19: "if roadmap
+  // changes i.e. adding a new waypoint, we need to update this as it becomes a
+  // 'manual' route. the directions is no longer valid and it needs to be
+  // recalculated, the estimation of time to complete, elevations won't be the
+  // same"). Its line, steps, duration and ascent were measured for the OLD
+  // chain, so once the chain differs they describe a trip that no longer
+  // exists — and leaving them on screen was the bug.
+  //
+  // Signature, not "any call": an apply writes several fields in a row and
+  // each write calls this, so a route must not be dropped while it is being
+  // loaded. With no recorded baseline (a route applied before this rule) the
+  // staleness cannot be proven, so it is kept.
+  if (!route.inline) {
+    var sigNow = (typeof tdRouteChainSignature === 'function')
+      ? tdRouteChainSignature(null) : null;
+    var sigBase = canvasEl._tdRouteChainSig;
+    if (!sigNow || !sigBase || sigNow === sigBase) return;
+  }
   canvasEl._tdRoute = null;
+  canvasEl._tdRouteChainSig = null;
   var state = (typeof tdGetState === 'function') ? tdGetState() : null;
   if (state) {
     state.route = null;
     state.routeId = '';
+    state.routeName = '';
+    // The route-owned NUMBERS go with it: the trip is a manual chain now, so its
+    // duration and elevation are ESTIMATES again. Only the values this route
+    // actually wrote are cleared (the backup records them), never a distance or
+    // ascent the user entered themselves.
+    var applied = canvasEl._tdRouteFieldBackup && canvasEl._tdRouteFieldBackup.applied;
+    if (applied) {
+      if ('distance' in applied) {
+        state.distance = null;
+        state.distanceSource = '';
+      }
+      if ('ascent' in applied) state.ascent = 0;
+    }
+    // A library route's field backup describes the trip BEFORE it was applied;
+    // it cannot be replayed onto a chain the user has since edited.
+    canvasEl._tdRouteFieldBackup = null;
   }
   var details = canvasEl.querySelector('#td-canvas-route-details');
   if (details) details.hidden = true;
@@ -2229,6 +2308,16 @@ globalThis.tdInvalidateInlineRoute = function tdInvalidateInlineRoute(canvasEl) 
     if (typeof tdRefreshAddStopCap === 'function') tdRefreshAddStopCap(canvasEl);
     if (typeof tdRefreshRouteBarMode === 'function') tdRefreshRouteBarMode(canvasEl, state);
     if (typeof tdRefreshRouteActions === 'function') tdRefreshRouteActions(canvasEl, state);
+  }
+  // The trip is a MANUAL chain again, so its time and elevation are ESTIMATES
+  // (user request 2026-11-19: "the estimation of time to complete, elevations
+  // won't be the same"). Recompute them from the chain that replaced the route
+  // instead of leaving the dropped route's numbers on screen.
+  if (typeof tdRefreshCompletion === 'function' && state) {
+    try { tdRefreshCompletion(canvasEl, state); } catch (_) {}
+  }
+  if (typeof tdRefreshCanvasMapPreview === 'function' && state) {
+    try { tdRefreshCanvasMapPreview(canvasEl, state); } catch (_) {}
   }
 };
 
