@@ -175,6 +175,45 @@ function tripDayCount(draft) {
 }
 
 /**
+ * The route's own MOVING time, in hours — what the trip is estimated to take at
+ * its activity's pace, priced from the distance (and climb) the draft carries.
+ *
+ * User report 2026-11-19: a 15.1 km run sitting in an 8h window was planned as
+ * eight hours of running (6.4 L and 7,700 kcal) because `tripDraftScenario`
+ * read the WINDOW. A window is how long the user has; the effort is the route.
+ *
+ * The price comes from the route helpers' ONE estimator
+ * (`estimateRouteDurationSec`: the pace engine's gradient-adjusted time, or the
+ * activity's base pace when there is no profile), so the card cannot disagree
+ * with the route's own duration figure. A draft that states only `ascent` (no
+ * profile) gets the same Naismith allowance the engine's model is built on:
+ * 600 m of climb ≈ one extra hour.
+ *
+ * Returns 0 when nothing can be priced — never a guessed duration.
+ */
+function draftMovingHours(draft) {
+  var d = draft || {};
+  var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+  if (!RH || typeof RH.estimateRouteDurationSec !== 'function') return 0;
+  var km = toNumber(d.distance, 0);
+  var ascent = toNumber(d.ascent, 0);
+  var route = null;
+  try {
+    route = (typeof RH.resolveActiveRoute === 'function') ? RH.resolveActiveRoute(d) : null;
+  } catch (_) { route = null; }
+  // The draft's own measured distance wins over a resolved waypoint chain: the
+  // chain's haversine length is the stops as the crow flies, not the route.
+  if (km > 0) route = { activity: d.activity, distance: km, ascent: ascent > 0 ? ascent : null };
+  if (!route) return 0;
+  var est = null;
+  try { est = RH.estimateRouteDurationSec(route, null); } catch (_) { est = null; }
+  if (!est || !(est.sec > 0)) return 0;
+  var hours = est.sec / 3600;
+  if (ascent > 0 && est.source !== 'profile') hours += ascent / 600;
+  return isFinite(hours) && hours > 0 ? hours : 0;
+}
+
+/**
  * Bound the plan's own day count. An explicit `resupplyDays` on the input wins;
  * otherwise the hours describe ONE day's window (a 17h overnight is 10 active +
  * 7 rest of the same day), so they count as the day they span. The old 8h
@@ -473,6 +512,12 @@ function calculateScenario(input) {
   var split = _durationSplit(durationConfig, scenario.duration, _statedTripDays(input));
   var activeHours = split.activeHours;
   var restHours = split.restHours;
+  // A route-priced duration states the EFFORT itself: see tripDraftScenario.
+  var statedActive = (split.days < 2) ? toNumber(input && input.activeHours, 0) : 0;
+  if (statedActive > 0 && statedActive <= scenario.duration) {
+    activeHours = statedActive;
+    restHours = Math.max(0, scenario.duration - activeHours);
+  }
   var people = [{
     id: '__self__', name: 'You', type: 'person', weight: scenario.userWeight, icon: '🧍',
     height: scenario.userHeight, age: scenario.userAge, sex: scenario.userSex
@@ -1061,9 +1106,10 @@ function tripDraftScenario(draft, opts) {
   draft = draft || {};
   opts = opts || {};
   var durationHrs = null;
+  var durationStated = false;
   if (draft.duration !== undefined && draft.duration !== null && draft.duration !== '') {
     var explicit = toNumber(draft.duration, 0);
-    if (explicit > 0) durationHrs = explicit;
+    if (explicit > 0) { durationHrs = explicit; durationStated = true; }
   }
   if (durationHrs === null) {
     if (draft.durationDays === undefined || draft.durationDays === null || draft.durationDays === '') {
@@ -1080,6 +1126,18 @@ function tripDraftScenario(draft, opts) {
       // the card read "Walk · 3h" beside the Overnight · 17h pill (user report
       // 2026-11-18). A day or longer keeps the 8h/day active estimate.
       durationHrs = days < 1 ? clamp(Math.round(days * 24), 1, 24) : clamp(Math.round(days * 8), 1, 12);
+    }
+  }
+  // THE ROUTE'S OWN TIME BEATS THE WINDOW (user report 2026-11-19): a 15.1 km
+  // run in an 8h window is a ~2h effort, not eight hours of running. Only for a
+  // single outing — a multi-day trip keeps the day model, where the window IS
+  // the trip's shape — and never over an explicitly stated duration.
+  var routeActiveHours = 0;
+  if (!durationStated && !(tripDayCount(draft) >= 2)) {
+    var movingHrs = draftMovingHours(draft);
+    if (movingHrs > 0 && movingHrs < durationHrs) {
+      routeActiveHours = movingHrs;
+      durationHrs = clamp(Math.round(movingHrs), 1, 24);
     }
   }
   var activityRaw = String(draft.activity || '').toLowerCase();
@@ -1132,6 +1190,11 @@ function tripDraftScenario(draft, opts) {
   // was; a draft with no tags leaves them empty and the plan derives its own.
   scenario.resupplyDays = tripDayCount(draft);
   scenario.resupplyStops = _bridgeResupplyStops(draft);
+  // The route-priced effort rides along for the same reason the resupply
+  // fields do: it is not part of the normalized vocabulary, but the split must
+  // not discount it again (the quick-outing offset subtracts an hour of prep
+  // from a WINDOW, and that hour is already gone from a MOVING time).
+  if (routeActiveHours > 0) scenario.activeHours = routeActiveHours;
   return scenario;
 }
 

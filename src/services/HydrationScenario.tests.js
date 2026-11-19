@@ -105,6 +105,54 @@ function assert(condition, message) {
   assert(d.duration === 4 && d.intensity === 'moderate', 'null draft yields defaults');
 })();
 
+// THE ROUTE'S OWN TIME BEATS THE WINDOW (user report 2026-11-19): a 15.1 km run
+// in an 8h window was planned as eight hours of running — 6.4 L and 7,700 kcal
+// for a 1–2h effort. The window is how long the user has; the effort is the
+// route at its activity's pace.
+(function routeMovingTimeBeatsTheWindow() {
+  const routeHelpers = {
+    resolveActiveRoute: () => null,
+    // The shared estimator's contract: seconds for the route at its pace.
+    // `source: 'pace'` means no elevation profile, so a stated ascent is priced
+    // with the same Naismith allowance the engine's model is built on.
+    estimateRouteDurationSec: (route) => {
+      const km = Number(route && route.distance) || 0;
+      return km > 0 ? { sec: Math.round((km / 9) * 3600), source: 'pace', estimated: true } : null;
+    },
+  };
+  const load = () => {
+    const window = { NUTRITION_CONFIG, RouteUiHelpers: routeHelpers, localStorage: { getItem: () => null } };
+    const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+    vm.createContext(sandbox);
+    loadScenario(sandbox);
+    return sandbox;
+  };
+
+  const run = load().tripDraftScenario({ activity: 'run', durationDays: 1, durationHours: 8, distance: 15.1 });
+  assert(run.duration === 2, 'a 15.1 km run is planned for its ~2h moving time, not the 8h window (got ' + run.duration + ')');
+  assert(Math.abs((run.activeHours || 0) - 1.68) < 0.05,
+    'and the moving time is the ACTIVE time, not discounted again by the quick-outing offset (got ' + run.activeHours + ')');
+
+  const res = load().calculateScenario(run);
+  assert(res.totalWater < 2, 'so the water is the run\u2019s, not the window\u2019s 6.4 L (got ' + res.totalWater + ')');
+  assert(res.totalCalories < 3000, 'and the fuel is the run\u2019s, not 7,700 kcal (got ' + res.totalCalories + ')');
+
+  // Climb is priced: 900 m adds 1.5 h of Naismith time to the same 15.1 km.
+  const hilly = load().tripDraftScenario({ activity: 'hike', durationDays: 1, durationHours: 8, distance: 15.1, ascent: 900 });
+  assert(hilly.duration === 3, '900 m of climb is priced into the route\u2019s time (got ' + hilly.duration + ')');
+
+  // No route figures: the window still decides, and nothing pretends otherwise.
+  const noRoute = load().tripDraftScenario({ activity: 'run', durationDays: 1, durationHours: 8 });
+  assert(noRoute.duration === 8, 'a draft with no distance keeps its window (got ' + noRoute.duration + ')');
+  assert(!noRoute.activeHours, 'and states no route-priced effort');
+
+  // A multi-day trip keeps the day model; an explicit duration is honoured.
+  const multi = load().tripDraftScenario({ activity: 'hike', durationDays: 2, distance: 30 });
+  assert(multi.duration === 12, 'a multi-day trip keeps its day model (got ' + multi.duration + ')');
+  const stated = load().tripDraftScenario({ activity: 'run', duration: 6, distance: 15.1 });
+  assert(stated.duration === 6, 'an explicitly stated duration is honoured (got ' + stated.duration + ')');
+})();
+
 (function readTripDraftScenario() {
   let stored = JSON.stringify({ origin: 'Sierra', activity: 'hike', duration: 6 });
   const window = {
