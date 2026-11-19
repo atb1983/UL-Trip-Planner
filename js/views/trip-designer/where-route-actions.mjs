@@ -468,12 +468,20 @@ globalThis.tdCalculateRoute = function tdCalculateRoute(canvasEl, btn, mode) {
       tdApplyCalculatedRoute(canvasEl, route);
       return;
     }
-    // Nothing came back AND the provider has no key: that is the one failure a
-    // toast cannot explain away, so ask for the key where the button was
-    // pressed (user report 2026-11-10).
+    // Nothing came back: if the provider has no key, prompt for it where the
+    // button was pressed. Other null results are handled/toasted by the card.
     if (!routingKeyReady()) openRoutingKeyPrompt();
-  }, function () {
+  }, function (err) {
     done();
-    if (!routingKeyReady()) openRoutingKeyPrompt();
+    if (!routingKeyReady()) {
+      openRoutingKeyPrompt();
+      return;
+    }
+    try {
+      if (typeof globalShowToast === 'function') {
+        var msg = (err && err.message) ? String(err.message) : '';
+        globalShowToast(msg || tdI18nText('designer.where.calculateDirectionsFailed', 'Could not calculate directions. Please try again.'), 'warn');
+      }
+    } catch (_) { /* toast is best-effort */ }
   });
 };
