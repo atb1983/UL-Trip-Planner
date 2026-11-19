@@ -807,7 +807,11 @@
 }
 .sr-details-link:hover { background: rgba(6,182,212,0.16); border-color: rgba(6,182,212,0.45); }
 .sr-details-link:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
-.sr-details-link-ico { flex: 0 0 auto; font-size: 12px; }
+.sr-details-link-ico { flex: 0 0 auto; font-size: 12px; display: inline-flex; align-items: center; }
+/* The link draws a STROKE icon now (user request 2026-11-19), so the glyph is
+   sized like every other inline icon instead of like an emoji. */
+.sr-details-link-ico .ul-ico-svg,
+.sr-details-link-ico svg { width: 1em; height: 1em; display: block; }
 .sr-details-link-body { flex: 1 1 auto; min-width: 0; }
 .sr-details-link-label {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;

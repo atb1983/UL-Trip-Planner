@@ -2151,7 +2151,7 @@ import {
       + '<button type="button" class="mp-details-link" id="mp-route-details-link" hidden>'
       + '<span class="mp-details-link-ico" aria-hidden="true">' + _mpSvg('list','📋') + '</span>'
       + '<span class="mp-details-link-body">'
-      + '<span class="mp-details-link-label" data-i18n="panel.map.routeDetails">Route Details</span>'
+      + '<span class="mp-details-link-label" data-i18n="panel.map.routeDetails">Directions</span>'
       // What is behind the link (user request: est. time, distance, steps) — a
       // second line filled by _renderRouteDetailsMeta from the same ORS summary
       // the stats row reads, so the entry point advertises the route the page
