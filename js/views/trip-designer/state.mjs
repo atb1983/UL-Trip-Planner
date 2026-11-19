@@ -266,6 +266,12 @@ globalThis.WHERE_TEMPLATE = `
            row. Both keep their own ids and hidden rules; the row collapses
            when neither has anything to say. -->
       <div class="td-route-foot" id="td-route-foot">
+        <!-- ONE CAPSULE (user request 2026-11-19: "this can be integrated into 1
+             single row and in a better component"). The shape choice and the
+             total it changes are two halves of one answer, so they are one
+             control: segmented options, a divider, then the number — instead of
+             a toggle on the left and a total floating on the right. -->
+        <div class="td-route-shapebar">
           <div class="td-route-shape" id="td-route-shape" role="radiogroup" aria-label="Trip shape" data-i18n-aria-label="designer.where.tripShapeAria">
             <button type="button" class="td-route-shape-opt is-active" id="td-route-shape-oneway" data-shape="oneway" role="radio" aria-checked="true">
               <span aria-hidden="true">→</span> <span data-i18n="designer.where.shape.oneWay">One way</span>
@@ -280,6 +286,8 @@ globalThis.WHERE_TEMPLATE = `
             <span class="td-route-dist-est" id="td-route-dist-est" data-i18n="designer.where.distEstimated" hidden>Estimated (straight line)</span>
             <span class="td-route-dist-legs td-sr-only" data-bind="td-route-dist-legs"></span>
           </span>
+        </div>
+      </div>
         </div>
       </div>
       <!-- Route actions live in #td-route-bar, which is the PANEL's footer
