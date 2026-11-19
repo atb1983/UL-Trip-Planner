@@ -206,30 +206,44 @@ function draftRoutePricing(draft) {
   var d = draft || {};
   var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
   if (!RH || typeof RH.estimateRouteDurationSec !== 'function') return null;
-  var km = toNumber(d.distance, 0);
-  var ascent = toNumber(d.ascent, 0);
-  var route = null;
+  var resolved = null;
   try {
-    route = (typeof RH.resolveActiveRoute === 'function') ? RH.resolveActiveRoute(d) : null;
-  } catch (_) { route = null; }
-  // The draft's own measured distance wins over a resolved waypoint chain: the
-  // chain's haversine length is the stops as the crow flies, not the route.
-  if (km > 0) route = { activity: d.activity, distance: km, ascent: ascent > 0 ? ascent : null };
+    resolved = (typeof RH.resolveActiveRoute === 'function') ? RH.resolveActiveRoute(d) : null;
+  } catch (_) { resolved = null; }
+  // The TRIP's activity prices the route, never the saved route's own label: a
+  // saved walking loop ridden as a run must be priced at the run's pace, or the
+  // estimate silently reverts to a walker's hours.
+  if (resolved && d.activity) resolved = Object.assign({}, resolved, { activity: d.activity });
+
+  var stats = null;
+  if (resolved && typeof RH.computeRouteStats === 'function') {
+    try { stats = RH.computeRouteStats(resolved); } catch (_) { stats = null; }
+  }
+  var km = toNumber(d.distance, 0);
+  if (!(km > 0) && stats && isFinite(stats.dist) && stats.dist > 0) km = stats.dist;
+  var ascent = toNumber(d.ascent, 0);
+  if (!(ascent > 0) && stats && isFinite(stats.ascent) && stats.ascent > 0) ascent = stats.ascent;
+
+  // A resolved route WITH elevations is priced by its profile (segment grades).
+  // Otherwise the draft's own measured distance is the authority: a stop chain's
+  // haversine length is the stops as the crow flies, not the route.
+  var hasProfile = false;
+  try {
+    hasProfile = !!(resolved && typeof RH.routeElevationProfile === 'function'
+      && RH.routeElevationProfile(resolved));
+  } catch (_) { hasProfile = false; }
+
+  var route = null;
+  if (resolved && hasProfile) route = resolved;
+  else if (km > 0) route = { activity: d.activity, distance: km, ascent: ascent > 0 ? ascent : null };
   if (!route) return null;
+
   var est = null;
   try { est = RH.estimateRouteDurationSec(route, null); } catch (_) { est = null; }
   if (!est || !(est.sec > 0)) return null;
   var hours = est.sec / 3600;
   if (ascent > 0 && est.source !== 'profile') hours += ascent / 600;
   if (!isFinite(hours) || hours <= 0) return null;
-  // A resolved route without a stated distance still has a length; read it so
-  // the distance-priced calories can use it.
-  if (!(km > 0) && typeof RH.computeRouteStats === 'function') {
-    try {
-      var st = RH.computeRouteStats(route);
-      if (st && isFinite(st.dist) && st.dist > 0) km = st.dist;
-    } catch (_) { /* no stats → hours only */ }
-  }
   return { hours: hours, km: km > 0 ? km : 0, ascent: ascent > 0 ? ascent : 0 };
 }
 
