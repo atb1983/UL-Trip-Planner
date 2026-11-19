@@ -196,10 +196,124 @@ globalThis.tdRefreshRouteBarMode = function tdRefreshRouteBarMode(canvasEl, stat
 // keeps only the designer's side of the contract: the busy state on the button
 // that was pressed, and the inline apply. The visibility rule for this button
 // lives in tdRefreshRouteActions — this is the action only.
-globalThis.tdCalculateRoute = function tdCalculateRoute(canvasEl, btn) {
+// ── "Route by" chooser for the WHERE Calculate action ────────────────────
+// The map's Calculate asks which profile to route with before spending a
+// request; the designer's copy of the same action went straight to the router
+// with the default profile (user report 2026-11-19: the transport dialog "is
+// missing when tapping" Calculate in the trip designer). Same decision, asked
+// the same way — option grid, the trip's activity preselected, Cancel — in this
+// view's own primitives so the designer does not depend on a panel stylesheet.
+var _tdTransportEl = null;
+
+function _tdTransportClose() {
+  if (!_tdTransportEl) return;
+  var back = _tdTransportEl._tdReturnFocus || null;
+  if (_tdTransportEl.parentNode) _tdTransportEl.parentNode.removeChild(_tdTransportEl);
+  _tdTransportEl = null;
+  if (back && typeof back.focus === 'function') { try { back.focus(); } catch (_) { /* no focus */ } }
+}
+globalThis.tdCloseRouteTransport = _tdTransportClose;
+
+globalThis.tdOpenRouteTransport = function tdOpenRouteTransport(canvasEl, btn) {
+  if (typeof document === 'undefined' || !document.body) return false;
+  _tdTransportClose();
+  var RU = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+  var modes = ['walk', 'cycle', 'car', 'bus'];
+  var emoji = (RU && RU.TRANSPORT_EMOJI) || { walk: '\uD83D\uDEB6', cycle: '\uD83D\uDEB4', car: '\uD83D\uDE97', bus: '\uD83D\uDE8C' };
+  var labels = {
+    walk: ['designer.transport.walk', 'Walk'],
+    cycle: ['designer.transport.cycle', 'Cycle'],
+    car: ['designer.transport.car', 'Drive'],
+    bus: ['designer.transport.bus', 'Bus']
+  };
+  var state = (typeof tdGetState === 'function') ? tdGetState() : null;
+  var cur = (btn && typeof btn.getAttribute === 'function') ? btn.getAttribute('data-transport') : '';
+  if (!cur) {
+    // Preselect what the trip's activity already implies, so the common case
+    // is one tap rather than a fresh decision.
+    cur = (RU && typeof RU.transportForActivity === 'function')
+      ? (RU.transportForActivity(state && state.activity) || 'walk') : 'walk';
+  }
+  var doc = document;
+  var overlay = doc.createElement('div');
+  overlay.className = 'td-transport-overlay';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-label', tdI18nText('designer.transport.title', 'Route by'));
+  var card = doc.createElement('div');
+  card.className = 'td-transport-dialog';
+  var title = doc.createElement('div');
+  title.className = 'td-transport-title';
+  title.textContent = tdI18nText('designer.transport.title', 'Route by');
+  card.appendChild(title);
+  var grid = doc.createElement('div');
+  grid.className = 'td-transport-options';
+  for (var i = 0; i < modes.length; i++) {
+    (function (mode) {
+      var b = doc.createElement('button');
+      b.type = 'button';
+      b.className = 'td-transport-opt' + (mode === cur ? ' is-active' : '');
+      b.setAttribute('data-transport', mode);
+      b.setAttribute('aria-pressed', mode === cur ? 'true' : 'false');
+      var ico = doc.createElement('span');
+      ico.className = 'td-transport-ico';
+      ico.setAttribute('aria-hidden', 'true');
+      ico.textContent = emoji[mode] || '';
+      var lbl = doc.createElement('span');
+      lbl.className = 'td-transport-label';
+      lbl.textContent = tdI18nText(labels[mode][0], labels[mode][1]);
+      b.appendChild(ico);
+      b.appendChild(lbl);
+      b.addEventListener('click', function () {
+        // Remember the pick on the button so the NEXT Calculate opens with it
+        // selected instead of re-deriving it from the activity.
+        if (btn && typeof btn.setAttribute === 'function') btn.setAttribute('data-transport', mode);
+        _tdTransportClose();
+        if (typeof tdCalculateRoute === 'function') tdCalculateRoute(canvasEl, btn, mode);
+      });
+      grid.appendChild(b);
+    })(modes[i]);
+  }
+  card.appendChild(grid);
+  var cancel = doc.createElement('button');
+  cancel.type = 'button';
+  cancel.className = 'td-transport-cancel';
+  cancel.textContent = tdI18nText('common.cancel', 'Cancel');
+  cancel.addEventListener('click', _tdTransportClose);
+  card.appendChild(cancel);
+  overlay.appendChild(card);
+  overlay.addEventListener('click', function (ev) { if (ev.target === overlay) _tdTransportClose(); });
+  overlay._tdReturnFocus = btn || null;
+  doc.body.appendChild(overlay);
+  _tdTransportEl = overlay;
+  var active = (typeof grid.querySelector === 'function') ? grid.querySelector('.td-transport-opt.is-active') : null;
+  var first = (typeof grid.querySelector === 'function') ? grid.querySelector('.td-transport-opt') : null;
+  var target = active || first || cancel;
+  if (target && typeof target.focus === 'function') { try { target.focus(); } catch (_) { /* no focus */ } }
+  return true;
+};
+
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('keydown', function (ev) {
+    if (!_tdTransportEl) return;
+    if (ev && ev.key === 'Escape') {
+      if (typeof ev.preventDefault === 'function') ev.preventDefault();
+      _tdTransportClose();
+    }
+  });
+}
+
+globalThis.tdCalculateRoute = function tdCalculateRoute(canvasEl, btn, mode) {
   if (!canvasEl) return;
   var api = (typeof window !== 'undefined') ? window.TripMapPreviewCard : null;
   if (!api || typeof api.calculateRoute !== 'function') return;
+  // NO PROFILE YET → ask "Route by" first (user report 2026-11-19). The dialog's
+  // choice calls back into this same function with the mode, so one calculation
+  // path serves both the dialog and any caller that already knows the mode.
+  if (!mode) {
+    if (typeof tdOpenRouteTransport === 'function' && tdOpenRouteTransport(canvasEl, btn)) return;
+    mode = 'walk';
+  }
   // One in-flight calculation per button: a second tap while routing would
   // race two applies and land the slower response last.
   if (btn && btn._tdBusy) return;
@@ -216,7 +330,7 @@ globalThis.tdCalculateRoute = function tdCalculateRoute(canvasEl, btn) {
   var state = (typeof tdGetState === 'function') ? tdGetState() : null;
   // Returned so a caller can wait for the settle; the button's own contract
   // stays "fire, then apply inline".
-  return Promise.resolve(api.calculateRoute(state, {})).then(function (route) {
+  return Promise.resolve(api.calculateRoute(state, { mode: mode })).then(function (route) {
     done();
     // calculateRoute never fabricates geometry — no chain, no router or a
     // failed request all resolve null (and it has already toasted), so an
