@@ -366,6 +366,47 @@ await check('an unrouted route states the walking time the ONE derivation knows'
     'the chip falls back to the estimate when the route has no duration');
 });
 
+await check('the thumbnail opens the map for a manual chain, with every point', () => {
+  // User report 2026-11-19: tapping the shape did nothing. The handler required
+  // `_tdRoute || state.route`, and a manual chain publishes NEITHER, so the
+  // control was dead for the trips that draw their own chain.
+  const wiringSrc = fs.readFileSync(path.join(__dirname, 'wiring.mjs'), 'utf8');
+  assert.equal(/if \(route && typeof tdOpenRouteInMap === 'function'\)/.test(wiringSrc), false,
+    'the handler no longer refuses a manual chain');
+  assert.ok(/viewMapBtn\.addEventListener\('click',[\s\S]{0,700}?canvasEl\._tdManualRoute[\s\S]{0,300}?tdOpenRouteInMap\(canvasEl, route\)/.test(wiringSrc),
+    'the manual record is handed to the one opener');
+
+  // tdOpenRouteInMap forwards the points the map modal pins.
+  const openStart = mapSrc.indexOf('globalThis.tdOpenRouteInMap = function');
+  const openSrc = mapSrc.slice(openStart, mapSrc.indexOf('\n};', openStart) + 3);
+  const calls = [];
+  const ctx = {
+    globalThis: {},
+    window: {
+      globalRightInspector: {
+        mountPanel: (id, props, opts) => calls.push({ id, props, opts }),
+      },
+    },
+    Object, Array, String, Number, Math, isFinite,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(openSrc, ctx);
+  const manual = {
+    name: 'Ciudad Real → Segovia → madrid',
+    transportMode: 'walk',
+    waypoints: [
+      { lat: 38.98, lon: -3.93, name: 'Ciudad Real' },
+      { lat: 40.94, lon: -4.11, name: 'Segovia' },
+      { lat: 40.41, lon: -3.7, name: 'madrid' },
+    ],
+  };
+  ctx.globalThis.tdOpenRouteInMap({ _tdManualRoute: manual }, null);
+  assert.equal(calls.length, 1, 'a manual chain opens the map panel');
+  assert.equal(calls[0].id, 'map');
+  assert.equal(calls[0].props.waypoints.length, 3, 'every location is pinned, not just the ends');
+  assert.equal(calls[0].opts.fullscreen, true, 'it opens as the fullscreen preview');
+});
+
 process.stdout.write(`\n${passed} passed, ${failures.length} failed\n`);
 failures.forEach((f) => process.stdout.write('  - ' + f + '\n'));
 process.exit(failures.length ? 1 : 0);

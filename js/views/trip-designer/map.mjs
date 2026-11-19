@@ -1876,12 +1876,28 @@ globalThis.tdOpenRouteInMap = function tdOpenRouteInMap(canvasEl, route) {
   // 2026-11-19). Resolved here, at CALL time, so both call sites stay dumb.
   var r = route || (canvasEl && (canvasEl._tdRoute || canvasEl._tdManualRoute)) || null;
   if (!r || typeof window === 'undefined') return;
+  // EVERY located point, not just the two ends (user report 2026-11-19: the
+  // preview "should show the full map modal preview with all the locations").
+  // A record built from a chain carries them already; when it does not, the
+  // trip's OWN resolver supplies the chain — the same `orderedTripPoints` the
+  // preview card draws with, so the modal can never show a different shape.
+  var wps = Array.isArray(r.waypoints) ? r.waypoints.slice() : [];
+  if (wps.length < 2) {
+    try {
+      var _RU = window.RouteUiHelpers;
+      var _st = (typeof tdGetState === 'function') ? tdGetState() : null;
+      if (_RU && typeof _RU.orderedTripPoints === 'function' && _st) {
+        var _chain = _RU.orderedTripPoints(_st) || [];
+        if (_chain.length > wps.length) wps = _chain;
+      }
+    } catch (_) { /* keep the record's own list */ }
+  }
   if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
     try {
       window.globalRightInspector.mountPanel('map', {
         routeId: r.id,
         routeName: r.name || '',
-        waypoints: r.waypoints || [],
+        waypoints: wps,
         transportMode: r.transportMode || 'walk',
         routeFeature: r.routeFeature || null
       }, { push: true, fullscreen: true });
