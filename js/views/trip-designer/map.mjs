@@ -1657,6 +1657,19 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
     // 2026-11-19), outside the card, so it is resolved from the canvas rather
     // than from the card subtree.
     set(canvasEl, '#td-route-meta', metaText);
+    // Keep the facts-row travel time consistent with the applied route's known
+    // duration so the same trip doesn't show conflicting times.
+    var factsTime = durTxt || '';
+    if (factsTime && factsTime !== '\u2014') {
+      if ((durEstimated || (effectiveRoute && effectiveRoute.manual)) && factsTime.indexOf('\u2248 ') !== 0) {
+        factsTime = '\u2248 ' + factsTime;
+      }
+      var factsTimeEl = canvasEl.querySelector('#td-route-time');
+      if (factsTimeEl) {
+        factsTimeEl.textContent = factsTime;
+        factsTimeEl.hidden = false;
+      }
+    }
     var actEl = chip.querySelector('#td-route-detail-act');
     if (actEl) actEl.textContent = meta.ico + ' ' + meta.label;
     // A small map + the elevation profile (user request 2026-11-19: "we are
@@ -2186,35 +2199,11 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
       }
     });
   }
-  // The WHOLE applied card opens the saved-routes drawer (user request
-  // 2026-11-19: "remove the tappable feature here, we need to enable it for the
-  // whole id=td-route-applied"). The icon + duration sliver used to be a button
-  // and only that sliver answered; it is inert text now, so one delegated
-  // listener owns the surface. Controls inside keep their own click — the ✕,
-  // Directions, Save, Download, Calculate and the map preview all match the
-  // closest() guard, which is why the drawer never opens on top of them.
-  var appliedCard = canvasEl.querySelector('#td-route-applied');
-  if (appliedCard && !appliedCard._tdSwapWired) {
-    appliedCard._tdSwapWired = true;
-    // The card body stays a large pointer target, but the AFFORDANCE is the
-    // visible Change button (user request 2026-11-19): the card no longer takes
-    // a tab stop or a keydown of its own, because a focusable non-interactive
-    // container is a hidden control. Controls inside guard the pointer click.
-    appliedCard.addEventListener('click', function (e) {
-      var node = e && e.target;
-      var control = (node && typeof node.closest === 'function')
-        ? node.closest('button, a, input, select, textarea, [role="button"]')
-        : null;
-      if (control) return;
-      var st = (typeof tdGetState === 'function') ? tdGetState() : null;
-      var appliedRouteId = (canvasEl._tdRoute && canvasEl._tdRoute.id) || '';
-      var hasSavedRecord = !!((st && st.routeId) || appliedRouteId);
-      if (hasSavedRecord) {
-        var sigNow = (typeof globalThis.tdRouteChainSignature === 'function')
-          ? globalThis.tdRouteChainSignature(st) : ((typeof tdRouteChainSignature === 'function') ? tdRouteChainSignature(st) : null);
-        var sigBase = canvasEl._tdRouteChainSig || null;
-        if (!(sigNow && sigBase && sigNow === sigBase)) return;
-      }
+  // Explicit "Change route" control (clear, focusable affordance).
+  var changeBtn = canvasEl.querySelector('#td-route-change');
+  if (changeBtn && !changeBtn._tdWired) {
+    changeBtn._tdWired = true;
+    changeBtn.addEventListener('click', function () {
       tdOpenRoutePicker(canvasEl);
     });
   }

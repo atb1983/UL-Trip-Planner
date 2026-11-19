@@ -315,12 +315,11 @@ globalThis.WHERE_TEMPLATE = `
                moving it out of the card changes no writer. -->
           <span class="td-route-facts" id="td-route-facts" role="group" aria-label="Route summary" data-i18n-aria-label="designer.where.facts.label" hidden>
             <span class="td-route-fact" id="td-route-fact-pois" hidden></span>
-          <span class="td-route-applied-btn" id="td-route-applied-btn">
-              <!-- The swap is a REAL button now (user request 2026-11-19: "making
-                   the visible Change chip the button and dropping the card's
-                   tabindex"). A focusable non-interactive container was the old
-                   affordance; the chip that already said what pressing it does is
-                   the control, so the card needs no tab stop of its own. -->
+            <span class="td-route-applied-btn" id="td-route-applied-btn">
+              <button type="button" class="td-route-change-btn" id="td-route-change" aria-label="Change route" data-i18n-aria-label="designer.where.routeSwap" title="Change route" data-i18n-title="designer.where.routeSwap">
+                <span aria-hidden="true">${(window.UL_ICONS || {}).svgRefresh || '↺'}</span>
+                <span data-i18n="designer.where.routeSwapShort">Change</span>
+              </button>
             </span>
             <span class="td-route-time" id="td-route-time" hidden></span>
             <span class="td-route-fact" id="td-route-fact-ascent" hidden></span>
@@ -361,141 +360,63 @@ globalThis.WHERE_TEMPLATE = `
              Download instead of sitting in a second row above the card. The
              wrapper id below is kept because tdRefreshRouteActions owns its
              hidden flag (and the empty-chain case hides it with the card). -->
-        <!-- THE CARD IS THE SWAP SURFACE (user request 2026-11-19: "remove the
-             tappable feature here, we need to enable it for the whole
-             id=td-route-applied"). It was a <button> wrapping the icon and the
-             duration, so only that sliver opened the picker; the card itself is
-             the target now. It stays a plain div with role=group — NOT
-             role=button — because it CONTAINS buttons (✕, Directions, Save,
-             Download, Calculate, the map preview) and nesting interactive
-             controls inside a button role is invalid. Keyboard: the card is
-             focusable and Enter/Space open the picker; pointer: any click that
-             did not land on a control opens it. -->
-        <div class="td-route-applied" id="td-route-applied" role="group"
-          data-i18n-aria-label="designer.where.routeSwap" aria-label="Change route" hidden>
-            <!-- ONE band (user request 2026-11-18: "we could even get rid of
-                 #td-route-applied … perhaps we could unify"). This card used to
-                 stack a name row over a detail row, repeating what the road
-                 already shows (the places) and what the distance line already
-                 shows (the km), and pushing the actions down a tier. The name
-                 IS the swap control and the stats are the few facts the road
-                 cannot show, so they share one wrapping line and the ✕ closes
-                 it. The card itself stays: the road knows the PLACES, but only
-                 this row knows WHICH SAVED ROUTE they came from, and carries
-                 swap, clear, save, the offline control and the badges. -->
-            <!-- The applied route states only what the OTHER surfaces cannot
-                 (user request 2026-11-18: "here we don't need to show the name
-                 again, the waypoints are not needed as we have the roadmap
-                 component showing so. only the POIs is needed, the activity
-                 type is not needed either as we update the WHAT section based
-                 on the selected route"). Gone from this row: the route name
-                 (the road names every place), the waypoint/stop counter (the
-                 road IS the list) and the activity (WHAT owns it). What stays:
-                 the path facts the road cannot show — ascent and the tagged
-                 POIs — plus the calculated/saved/cache badges, Directions, the
-                 offline control and the lifecycle actions. -->
-            <!-- Distance and ascent are NOT repeated here (user request
-                 2026-11-18: "combine all the elements, remove duplications"):
-                 the trip's distance is stated once, on the shape/distance line
-                 above, and its ascent once, in the facts row. This row carries
-                 only what is unique to an applied route — activity, the
-                 waypoint count, and the calculated/saved/offline state. -->
+        <!-- Applied route summary + actions. Keep element IDs stable for route JS
+             writers; present a clearer hierarchy: status/facts context is in the
+             facts row above, while this card groups the route controls in one row. -->
+        <div class="td-route-applied" id="td-route-applied" role="group" aria-label="Applied route" data-i18n-aria-label="designer.where.appliedRouteAria" hidden>
             <span class="td-route-detail-status" id="td-route-detail-status" data-detail-route-status hidden>
-              <!-- 📋 (not the retired checkmark SVG): the SAME calculated
-                   marker the Saved Routes row draws, with the 💾/⚠️ offline
-                   badges to its right. Hidden by default; shown only for a
-                   routed/calculated route. -->
-              <span class="td-route-status-item is-calc" title="Step-by-step directions" data-i18n-title="designer.route.calcTitle" hidden><span aria-hidden="true">${(window.UL_ICONS || {}).svgCopy || '📋'}</span> <span class="td-route-status-label" data-i18n="designer.route.calcBadge">Steps ready</span></span>
-              <!-- No Saved badge (user request 2026-11-19): this row IS a saved
-                   route being loaded, so "Saved" restated the surface the user
-                   came from. A route calculated in place says Directions (the
-                   step list it now opens, user wording 2026-11-19); once
-                   saved it simply stops offering Save. -->
-              <span class="td-route-status-item is-cache" title="Cached offline" data-i18n-title="designer.route.cachedTitle" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="td-route-status-label" data-i18n="designer.route.cached">Cached</span></span>
-              <span class="td-route-status-item is-partial" title="Partial offline coverage" data-i18n-title="designer.route.partialTitle" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="td-route-status-label" data-i18n="designer.route.partial">Partial</span></span>
+              <span class="td-route-status-item is-calc" title="Directions available" data-i18n-title="designer.route.calcTitle" hidden>
+                <span class="td-route-status-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgList || (window.UL_ICONS || {}).svgCopy || '📋'}</span>
+                <span class="td-route-status-label" data-i18n="designer.route.calcBadge">Steps ready</span>
+              </span>
+              <span class="td-route-status-item is-cache" title="Cached offline" data-i18n-title="designer.route.cachedTitle" hidden>
+                <span class="td-route-status-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgDownload || '💾'}</span>
+                <span class="td-route-status-label" data-i18n="designer.route.cached">Cached</span>
+              </span>
+              <span class="td-route-status-item is-partial" title="Partial offline coverage" data-i18n-title="designer.route.partialTitle" hidden>
+                <span class="td-route-status-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgAlert || '⚠'}</span>
+                <span class="td-route-status-label" data-i18n="designer.route.partial">Partial</span>
+              </span>
             </span>
-          <!-- The ACTION line (user request 2026-11-19: "place the CTAs and map
-               view in a second row and leave the first one for the segmented
-               control, estimated time and estimated distance"). The offline
-               control, Save, Download, Calculate and the map preview are the
-               things you can DO with this route, so they ride their own row
-               instead of competing with the identity line for width. -->
-            <!-- PRIMARY FIRST (user request 2026-11-19): the journey order of
-                 the action row is Calculate / View steps → Save → Download /
-                 offline → map → Directions → ✕. The thing most trips need is
-                 first, the keep-it actions follow, and the destructive ✕ stays
-                 last. -->
+
             <div class="td-route-actions" id="td-route-actions" hidden>
               <button type="button" class="td-route-action td-route-action--calc" id="td-route-calc" data-mode="calc" hidden>
-                <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCompass || ''}</span> <span id="td-route-calc-label" data-i18n="designer.where.calculateDirections">Calculate directions</span>
+                <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCompass || ''}</span>
+                <span id="td-route-calc-label" data-i18n="designer.where.calculateDirections">Calculate directions</span>
               </button>
             </div>
+
             <span class="td-route-applied-actions">
-              <!-- STROKE glyph, not the 💾 emoji (user request 2026-11-19), and it
-                   swaps to a CHECK when the record is saved: the button then states
-                   the fact and stops being a control (see tdRefreshRouteActions). -->
-              <button type="button" class="td-route-action td-route-action--dl" id="td-route-download" hidden
-                data-i18n="designer.where.cacheDownload">Download map</button>
-              <!-- NO separate "View on map" chip (user request 2026-11-19: it and
-                   #td-route-preview "could be combined"). The preview thumbnail IS
-                   that control — the shape you tap is the shape you open — so the
-                   row carries one affordance instead of a text button and a picture
-                   of the same thing. The offline control closes the keep-it run. -->
+              <button type="button" class="td-route-action td-route-action--dl" id="td-route-download" hidden data-i18n="designer.where.cacheDownload">Download map</button>
               <span class="td-cma-est" data-bind="td-route-cache-hint" hidden></span>
               <button type="button" class="td-cma-btn td-cma-btn--cache" data-bind="td-route-cache" hidden><span data-bind="td-route-cache-label">💾 Cached</span></button>
             </span>
-          <!-- A small map + the elevation profile (user request 2026-11-19: "we
-               are missing a small map or something of the route … we are
-               missing the route elevation profile"). Painted by
-               tdRefreshRouteDetailsCard from the route's OWN geometry and
-               elevation samples, so it can never draw a shape the route does not
-               have; hidden until it has one. -->
-          <!-- The preview IS the View-on-map control (user request 2026-11-19):
-               one button, so tapping the shape opens the full map in the same
-               modal the Map panel mounts (tdOpenRouteInMap). Wiring keeps its
-               id (td-route-view-map); the painter fills the shape and the
-               sparkline and hides the whole target when the route has neither. -->
-          <button type="button" class="td-route-action td-route-action--save" id="td-route-save" hidden>
-                <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgSave || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8"></path><path d="M7 3v5h8"></path></svg>'}</span> <span id="td-route-save-label" data-i18n="designer.canvas.map.saveRoute">Save to My Routes</span>
-              </button>
-          <button type="button" class="td-route-preview" id="td-route-view-map"
-            data-i18n-aria-label="designer.where.viewOnMap" aria-label="View on map"
-            title="View on map" hidden>
-            <svg class="td-route-preview-map" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-              <path class="td-route-preview-line" id="td-route-preview-line" d=""></path>
-              <circle class="td-route-preview-dot" cx="0" cy="0" r="4"></circle>
-              <circle class="td-route-preview-dot is-end" cx="0" cy="0" r="4"></circle>
-            </svg>
-            <span class="td-route-preview-spark" id="td-route-preview-spark" hidden></span>
-            <!-- THE SHAPE SAYS WHAT IT DOES (user request 2026-11-19: "make it
-                 more obvious that this is tappable and it will open the map").
-                 A hint chip rides the shape with an expand glyph and the same
-                 words as the accessible name; aria-hidden keeps it from being
-                 announced twice, and pointer-events stay off it so the whole
-                 shape remains one hit area. -->
-            <span class="td-route-preview-hint" aria-hidden="true">
-              <span class="td-route-preview-hint-ico"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 3h6v6"></path><path d="M9 21H3v-6"></path><path d="M21 3l-7 7"></path><path d="M3 21l7-7"></path></svg></span>
-              <span data-i18n="designer.where.viewOnMap">View on map</span>
-            </span>
-          </button>
-          <!-- Directions stands to the RIGHT of the shape (user request 2026-11-19):
-               the thumbnail IS the line, so opening its steps belongs on the same
-               side of the card rather than back in the actions strip. It is a
-               sibling of the preview and of the ✕, still inside #td-route-applied,
-               which is where tdRefreshRouteFacts looks for it. A routed line with
-               steps shows it; anything else hides it. -->
-          <button type="button" class="td-route-fact td-route-fact--dirs" id="td-route-dirs" hidden
-            data-i18n-aria-label="designer.where.dirs" aria-label="Directions">
-            <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgList || (window.UL_ICONS || {}).svgCopy || ''}</span> <span class="td-route-meta" id="td-route-meta"></span> <span data-i18n="designer.where.dirs">Directions</span>
-          </button>
-          <!-- ✕ is the card's LAST control (user request 2026-11-19), not the row's:
-               the applied card is ONE flex line and the preview is part of it, so
-               leaving the ✕ at the end of the applied ROW rendered it BEFORE the
-               map — the close sat mid-line. It is a sibling of the row and of the
-               preview, never nested in either, which also makes it last in the
-               card's tab order. (No backticks in this comment: it lives inside a
-               template literal.) -->
-          <button type="button" class="td-route-clear" id="td-route-clear" data-i18n-aria-label="designer.where.routeClear" aria-label="Clear route">✕</button>
+
+            <button type="button" class="td-route-action td-route-action--save" id="td-route-save" hidden>
+              <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgSave || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8"></path><path d="M7 3v5h8"></path></svg>'}</span>
+              <span id="td-route-save-label" data-i18n="designer.canvas.map.saveRoute">Save to My Routes</span>
+            </button>
+
+            <button type="button" class="td-route-preview" id="td-route-view-map" data-i18n-aria-label="designer.where.viewOnMap" aria-label="View on map" title="View on map" hidden>
+              <svg class="td-route-preview-map" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                <path class="td-route-preview-line" id="td-route-preview-line" d=""></path>
+                <circle class="td-route-preview-dot" cx="0" cy="0" r="4"></circle>
+                <circle class="td-route-preview-dot is-end" cx="0" cy="0" r="4"></circle>
+              </svg>
+              <span class="td-route-preview-spark" id="td-route-preview-spark" hidden></span>
+              <span class="td-route-preview-hint" aria-hidden="true">
+                <span class="td-route-preview-hint-ico"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 3h6v6"></path><path d="M9 21H3v-6"></path><path d="M21 3l-7 7"></path><path d="M3 21l7-7"></path></svg></span>
+                <span data-i18n="designer.where.viewOnMap">View on map</span>
+              </span>
+            </button>
+
+            <button type="button" class="td-route-fact td-route-fact--dirs" id="td-route-dirs" hidden data-i18n-aria-label="designer.where.dirs" aria-label="Directions">
+              <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgList || (window.UL_ICONS || {}).svgCopy || ''}</span>
+              <span class="td-route-meta" id="td-route-meta"></span>
+              <span data-i18n="designer.where.dirs">Directions</span>
+            </button>
+
+            <button type="button" class="td-route-clear" id="td-route-clear" data-i18n-aria-label="designer.where.routeClear" aria-label="Clear route">✕</button>
         </div>
         <!-- The stops micro-hint used to sit here ("Stops go between start and
              end point.", #td-stops-hint, removed on user request). The rule it

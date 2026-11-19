@@ -19953,7 +19953,7 @@ async function runTests() {
     // ✕ that closes the card. The wrapper id survives because the visibility
     // writer owns it.
     t.assert(/id="td-route-bar"[\s\S]*?id="td-route-open"[\s\S]*?td-route-lbl--quiet[\s\S]*?id="td-route-applied"[\s\S]*?id="td-route-calc"[\s\S]*?id="td-route-clear"/.test(mjsSrc)
-      && /class="td-route-applied-detail"[\s\S]*?id="td-route-save"[\s\S]*?id="td-route-download"/.test(mjsSrc),
+      && /id="td-route-applied"[\s\S]*?id="td-route-download"[\s\S]*?id="td-route-save"/.test(mjsSrc),
       'Calculate lives in the applied row beside Save and Download');
     // The ✕ closes the CARD, so it comes after the mini-map preview that shares
     // the card's single flex line (user request 2026-11-19: "should be last (in
