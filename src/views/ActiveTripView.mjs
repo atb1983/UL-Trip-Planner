@@ -1807,6 +1807,7 @@ var AT_HERO_TEMPLATE = `
         <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="add-to-calendar">${(window.UL_ICONS || {}).svgCalendar || '📅'} <span data-i18n="at.more.addToCalendar">Add to calendar</span></button>
         <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="export-pdf">${(window.UL_ICONS || {}).svgExport || '📄'} <span data-i18n="at.more.exportPdf">Export PDF</span></button>
         <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="export-gpx">${(window.UL_ICONS || {}).svgExport || '📍'} <span data-i18n="at.more.exportGpx">Export GPX (route)</span></button>
+        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="email-route">${(window.UL_ICONS || {}).svgShare || '✉️'} <span data-i18n="at.more.emailRoute">Email route</span></button>
         <span class="at-more-sep" aria-hidden="true"></span>
         <button type="button" class="at-trip-more-item danger" role="menuitem" data-at-action="discard">${(window.UL_ICONS || {}).svgTrash || ''} <span data-i18n="at.more.discard">Discard Trip</span></button>
       </div>
@@ -11851,6 +11852,13 @@ function atWireHeaderMore(canvas) {
           // could export a different report than the card one click away.
           atExportTripPdf(ev, atReadTripDraft());
         } catch (_) {}
+      } else if (action === 'email-route') {
+        // Hands the route to the walker's OWN mail app — no server, no address
+        // collected. It prefers the OS share sheet (which can carry the .gpx
+        // FILE) and falls back to saving the file + a prefilled mailto.
+        try {
+          atEmailTripRoute();
+        } catch (_) {}
       } else if (action === 'export-gpx') {
         // The route as a GPX file (user request 2026-11-19). Same waypoints +
         // builder as the wrap hub's "GPX Track" row, so the two entry points
@@ -11911,44 +11919,98 @@ function atWireHeaderMore(canvas) {
 // from the shared mapLeaflet builder, the download from the shared helper. No
 // local XML/Blob code, and an honest toast when there is no route to export
 // rather than an empty file.
-function atExportTripRouteGpx() {
+// ONE builder for the trip's route GPX: Export GPX and Email route both hand
+// this to the user, so the two can never produce different documents.
+// Returns null when there is no route or no shared builder.
+function atBuildTripRouteGpx() {
   var wps = [];
   try { wps = atWrapTripRouteWaypoints() || []; } catch (_) { wps = []; }
-  if (!wps.length) {
-    try {
-      if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast(_atT('toast.trip.noRouteExport', 'No route loaded to export.'), 'warn');
-      }
-    } catch (_) {}
-    return;
-  }
+  if (!wps.length) return null;
   var mapL = (typeof window !== 'undefined') ? window.mapLeaflet : null;
-  if (!mapL || typeof mapL.buildGpx !== 'function' || typeof mapL.downloadTextFile !== 'function') {
-    try {
-      if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast(_atT('toast.trip.gpxUnavailable', 'GPX export unavailable.'), 'warn');
-      }
-    } catch (_) {}
-    return;
-  }
+  if (!mapL || typeof mapL.buildGpx !== 'function') return null;
   var trip = {};
   try { trip = atResolveTripSummaryDraft() || {}; } catch (_) { trip = {}; }
   var name = trip.name || trip.title || trip.tripName || trip.origin || 'UL Trip Route';
   var gpx = mapL.buildGpx({ name: name, waypoints: wps });
-  if (!gpx) {
+  if (!gpx) return null;
+  var slug = String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'trip';
+  return { gpx: gpx, name: name, slug: slug, stops: wps.length, mapL: mapL };
+}
+
+function atExportTripRouteGpx() {
+  var count = 0;
+  try { count = (atWrapTripRouteWaypoints() || []).length; } catch (_) { count = 0; }
+  var toast = function (key, fallback, kind) {
     try {
-      if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast(_atT('toast.trip.gpxUnavailable', 'GPX export unavailable.'), 'warn');
-      }
+      if (typeof window.globalShowToast === 'function') window.globalShowToast(_atT(key, fallback), kind);
     } catch (_) {}
+  };
+  if (!count) { toast('toast.trip.noRouteExport', 'No route loaded to export.', 'warn'); return; }
+  var built = null;
+  try { built = atBuildTripRouteGpx(); } catch (_) { built = null; }
+  if (!built || !built.mapL || typeof built.mapL.downloadTextFile !== 'function') {
+    toast('toast.trip.gpxUnavailable', 'GPX export unavailable.', 'warn');
     return;
   }
-  var slug = String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'trip';
-  mapL.downloadTextFile({ filename: slug + '.gpx', text: gpx });
+  built.mapL.downloadTextFile({ filename: built.slug + '.gpx', text: built.gpx });
+  toast('at.toast.gpxExported', '📍 GPX track exported.', 'success');
+}
+
+// Email the route through the walker's OWN mail client — no server round trip
+// and no address collected here (user request 2026-11-19). Two mechanisms:
+//   1. Web Share Level 2: hand the .gpx FILE to the OS share sheet, where
+//      Gmail / Outlook / Mail appear as targets. This is a real attachment.
+//   2. Fallback: download the .gpx (so it can be attached) and open a
+//      prefilled `mailto:` — subject + body filled in. `mailto:` itself cannot
+//      carry files, so a SHORT route travels inline in the body (the recipient
+//      can save it as .gpx) and a longer one says to attach the saved file.
+function atEmailTripRoute() {
+  var count = 0;
+  try { count = (atWrapTripRouteWaypoints() || []).length; } catch (_) { count = 0; }
+  var toast = function (key, fallback, kind) {
+    try {
+      if (typeof window.globalShowToast === 'function') window.globalShowToast(_atT(key, fallback), kind);
+    } catch (_) {}
+  };
+  if (!count) { toast('toast.trip.noRouteExport', 'No route loaded to export.', 'warn'); return; }
+  var built = null;
+  try { built = atBuildTripRouteGpx(); } catch (_) { built = null; }
+  if (!built) { toast('toast.trip.gpxUnavailable', 'GPX export unavailable.', 'warn'); return; }
+  var subject = built.name + ' — ' + _atT('at.more.emailRouteSubject', 'GPX route');
+  var body = _atT('at.more.emailRouteBody', 'Route exported from Trip Dialed as GPX.')
+    + '\n\n' + built.name + '\n'
+    + built.stops + ' ' + _atT('at.more.emailRouteStops', 'stops') + '\n\n';
+  var shared = false;
   try {
-    if (typeof window.globalShowToast === 'function') {
-      window.globalShowToast(_atT('at.toast.gpxExported', '📍 GPX track exported.'), 'success');
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+        && typeof navigator.canShare === 'function' && typeof File === 'function') {
+      var file = new File([built.gpx], built.slug + '.gpx', { type: 'application/gpx+xml' });
+      if (navigator.canShare({ files: [file] })) {
+        var p = navigator.share({ files: [file], title: built.name, text: body });
+        if (p && typeof p.catch === 'function') p.catch(function () { /* cancelled */ });
+        shared = true;
+      }
     }
+  } catch (_) { shared = false; }
+  if (shared) return;
+  var attachNote = _atT('at.toast.emailRouteReady', 'The GPX file was just downloaded — attach it to this email.');
+  if (built.gpx.length <= 3000) {
+    body += built.gpx;
+  } else {
+    try { if (built.mapL && typeof built.mapL.downloadTextFile === 'function') built.mapL.downloadTextFile({ filename: built.slug + '.gpx', text: built.gpx }); } catch (_) {}
+    body += attachNote;
+    toast('at.toast.emailRouteReady', 'The GPX file was just downloaded — attach it to this email.', 'info');
+  }
+  // An anchor click, not `location.href =` — the redirect gate (and the
+  // browser) treat a mailto as a navigation we never want to programmatically
+  // hijack.
+  try {
+    var a = document.createElement('a');
+    a.href = 'mailto:?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    try { document.body.removeChild(a); } catch (_) {}
   } catch (_) {}
 }
 
