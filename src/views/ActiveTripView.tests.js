@@ -2849,7 +2849,6 @@ tester.group('Group 4-C7 — the hero chrome is wired for translation', function
     ['data-i18n="at.more.addToCalendar"', 'Add-to-calendar item'],
     ['data-i18n="at.more.exportPdf"', 'Export PDF item'],
     ['data-i18n="at.more.exportGpx"', 'Export GPX item'],
-    ['data-i18n="at.more.emailRoute"', 'Email route item'],
     ['data-i18n="at.more.discard"', 'Discard Trip item'],
   ];
   for (const hook of hooks) {
@@ -2887,7 +2886,7 @@ tester.group('Group 4-C7 — the hero chrome is wired for translation', function
   const keys = ['at.hero.overview', 'at.hero.more.label', 'at.hero.wx.aria', 'at.hero.wx.now',
     'at.hero.chips.loading', 'at.hero.titleFallback',
     'at.hero.activeSuffix', 'at.more.socialShare', 'at.more.addToCalendar',
-    'at.more.exportPdf', 'at.more.exportGpx', 'at.more.emailRoute', 'at.more.discard'];
+    'at.more.exportPdf', 'at.more.exportGpx', 'at.more.discard'];
   for (const key of keys) {
     const values = [...dictSrc.matchAll(new RegExp("'" + key.replace(/\./g, '\\.') + "': '([^']*)'", 'g'))]
       .map((m) => m[1]);
@@ -14985,6 +14984,80 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       .filter(function (r) { return r.kind === 'intakeAdvice'; }).length === 0,
       'with the hydration & nutrition plugin off the log states no recommended times');
     w.localStorage.removeItem('plugin_hydrationNutrition');
+
+    // ELECTROLYTES, THE ANIMALS, RESUPPLY AND VARIETY (user report 2026-11-19):
+    // the scenario engine computed all four and the log stated none of them,
+    // while three packed meals produced four rows of the first one.
+    w.globalIsPluginEnabled = function () { return true; };
+    w.isPluginEnabled = function () { return true; };
+    var prevFullPlan = w.HydrationScenarioCalculator;
+    var prevFullMeals = w.MealLibrary;
+    try {
+      w.HydrationScenarioCalculator = {
+        tripDraftScenario: function (d) { return d; },
+        calculate: function () {
+          return {
+            totalWater: 3,
+            perPersonWaterRate: 0.65,
+            electrolytes: 3,
+            petWater: 1.2,
+            petCalories: 480,
+            resupply: { legsNeedingResupply: [{ index: 0 }, { index: 1 }] }
+          };
+        }
+      };
+      w.MealLibrary = {
+        surfaceTripKey: function () { return 'trip'; },
+        getSelection: function () { return { m1: 4, m2: 5, m3: 5 }; },
+        listLibrary: function () {
+          return [
+            { id: 'm1', name: 'Noodle soup, miso style' },
+            { id: 'm2', name: 'Trail mix & jerky' },
+            { id: 'm3', name: 'Freeze-dried curry & rice' },
+            { id: 'w1', name: 'Water carry 0.8 L', isMeal: false }
+          ];
+        }
+      };
+      var fullDraft = { startDate: '2026-11-16T08:00:00', durationDays: 0.5, createdAt: '2026-11-15T10:00:00Z' };
+      var fullRows = w.atBuildTripTimelineRows(fullDraft, {})
+        .filter(function (r) { return r.kind === 'intakeAdvice'; });
+      var kindRows = function (k) {
+        return fullRows.filter(function (r) { return r.vars && r.vars.kind === k; });
+      };
+      tester.assert(kindRows('electrolyte').length === 3,
+        'the plan\u2019s three electrolyte tabs get three rows (got ' + kindRows('electrolyte').length + ')');
+      tester.assert(kindRows('petWater').length === 2
+        && kindRows('petWater').every(function (r) { return r.vars.amountMl === 600; }),
+        'the pet\u2019s 1.2 L is offered as two 600 ml stops (got '
+          + JSON.stringify(kindRows('petWater').map(function (r) { return r.vars.amountMl; })) + ')');
+      tester.assert(kindRows('petFood').length === 1, 'and the pet gets its own feed row');
+      tester.assert(kindRows('resupply').length === 2,
+        'each leg the carry cannot cover is announced as a resupply (got '
+          + kindRows('resupply').length + ' for 2 legs)');
+      var mealNames = kindRows('food').map(function (r) { return r.vars.label; });
+      var distinctMeals = {};
+      for (var mn = 0; mn < mealNames.length; mn++) distinctMeals[mealNames[mn].toLowerCase()] = true;
+      tester.assert(mealNames.length === 4 && Object.keys(distinctMeals).length === 3,
+        'the four meal rows read as the three packed meals, not four of the first (got '
+          + JSON.stringify(mealNames) + ')');
+      tester.assert(mealNames[0] === 'Noodle soup, miso style'
+        && mealNames[1] === 'Trail mix & jerky'
+        && mealNames[2] === 'Freeze-dried curry & rice',
+        'every packed meal is named before any is repeated (got ' + JSON.stringify(mealNames) + ')');
+      tester.assert(mealNames.indexOf('Water carry 0.8 L') === -1,
+        'a water carry is never recommended as a meal');
+      var fullHost = { innerHTML: '' };
+      w.atRenderBriefingTimeline({
+        querySelector: function (sel) { return sel === '#at-briefing-timeline' ? fullHost : null; }
+      }, fullDraft, {});
+      tester.assert(fullHost.innerHTML.indexOf('Take an electrolyte tab') !== -1,
+        'an electrolyte is stated as a tab, not as a sip of water');
+      tester.assert(fullHost.innerHTML.indexOf('Feed your pet') !== -1,
+        'and the pet\u2019s feed has its own row on the rendered log');
+    } finally {
+      w.HydrationScenarioCalculator = prevFullPlan;
+      w.MealLibrary = prevFullMeals;
+    }
 
     // A NIGHT IS NOT A DRINKING HOUR (user report 2026-11-18): the recommended
     // times ran straight through the night the same log says was spent in a

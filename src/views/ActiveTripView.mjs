@@ -8862,12 +8862,13 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
             var advHours = Math.floor(advWindow / 3600000);
             var advDrinks = Math.min(advHours, 8, Math.ceil(totalMl / rateMl));
             var advSpent = 0;
-            for (var ahi = 0; ahi < advDrinks; ahi++) {                // SPREAD across the whole window, not the first N hours: hourly
-                // rows from the start bunched every drink into the morning and
-                // left the afternoon empty (user report 2026-11-19: "either we
-                // recommend too many water and meals or we don't add them into
-                // the timeline"). Same count, same volume, evenly spaced.
-                var drinkAt = atFraction((ahi + 1) / (advDrinks + 1));
+            // SPREAD across the whole window, not the first N hours: hourly rows
+            // from the start bunched every drink into the morning and left the
+            // afternoon empty (user report 2026-11-19: "either we recommend too
+            // many water and meals or we don't add them into the timeline").
+            // Same count, same volume, evenly spaced.
+            for (var ahi = 0; ahi < advDrinks; ahi++) {
+              var drinkAt = atFraction((ahi + 1) / (advDrinks + 1));
               if (drinkAt >= advEnd) continue;
               var sipMl = Math.min(rateMl, totalMl - advSpent);
               if (sipMl <= 0) break;
@@ -8890,21 +8891,39 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
             for (var ali = 0; ali < advLib.length; ali++) {
               if (advLib[ali] && advLib[ali].id) advById[advLib[ali].id] = advLib[ali];
             }
-            var advMeals = [];
+            // VARIETY (user report 2026-11-19: "we have all those meals but we
+            // only use miso soup meals"): picks were spent in selection order,
+            // so four servings of one meal filled all four slots and the other
+            // packed meals never appeared. One row per distinct pick first, then
+            // the extra servings, then the library when the pack holds one meal.
+            var advPickList = [];
+            var advPickCount = {};
             for (var amid in advSel) {
               if (!Object.prototype.hasOwnProperty.call(advSel, amid)) continue;
               var advN = Number(advSel[amid]) || 0;
               if (advN <= 0 || !advById[amid]) continue;
               var advName = String(advById[amid].name || (advById[amid].en && advById[amid].en.name) || '').trim();
               if (!advName) continue;
-              for (var an = 0; an < advN && advMeals.length < 4; an++) advMeals.push(advName);
+              var advPKey = advName.toLowerCase();
+              if (!advPickCount[advPKey]) { advPickCount[advPKey] = 0; advPickList.push(advName); }
+              advPickCount[advPKey] += advN;
             }
-            // VARIETY (user report 2026-11-19: "we have all those meals but we
-            // only use miso soup meals"): a trip whose picks are one meal
-            // repeated produced the same row four times while the library held
-            // dozens. The picks come first (they are what is in the pack), then
-            // the remaining slots fill from the library so the log reads as a
-            // menu rather than a chant.
+            var advMeals = [];
+            for (var api = 0; api < advPickList.length && advMeals.length < 4; api++) {
+              advMeals.push(advPickList[api]);
+            }
+            for (var advRound = 0; advRound < 8 && advMeals.length < 4; advRound++) {
+              var advAdded = false;
+              for (var api2 = 0; api2 < advPickList.length && advMeals.length < 4; api2++) {
+                var advK2 = advPickList[api2].toLowerCase();
+                if ((advPickCount[advK2] || 0) > 1) {
+                  advPickCount[advK2]--;
+                  advMeals.push(advPickList[api2]);
+                  advAdded = true;
+                }
+              }
+              if (!advAdded) break;
+            }
             var advDistinct = {};
             var advDistinctN = 0;
             for (var adi = 0; adi < advMeals.length; adi++) {
@@ -8960,7 +8979,10 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
             var advRs = (planAdv && planAdv.resupply) || null;
             var advRsLegs = (advRs && Array.isArray(advRs.legsNeedingResupply)) ? advRs.legsNeedingResupply : [];
             for (var rri = 0; rri < advRsLegs.length && rri < 3; rri++) {
-              var rsAt = atFraction((rri + 1) / advRsLegs.length);
+              // Spread INSIDE the window (`+ 1` denominator): the last leg of a
+              // two-leg list would otherwise land exactly on the trip end and
+              // be dropped for it.
+              var rsAt = atFraction((rri + 1) / (advRsLegs.length + 1));
               if (rsAt >= advEnd) continue;
               add(rsAt, 'intakeAdvice', { kind: 'resupply' });
             }
