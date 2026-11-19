@@ -2577,8 +2577,13 @@ async function runTests() {
       'the chip\'s ✕ drops the trip-local route');
     t.assert(st.origin === 'Lone Pine, CA' && st.destination === 'Camp',
       'but keeps every place (dropping a derived route must not erase the trip)');
-    t.assert(chain.hidden === true && applied.hidden === true,
-      'and the section returns to the road alone (no chip, pill layer never shown)');
+    // The CARD stays (user request 2026-11-19: "can we unify the look of a manual
+    // route and a loaded route?"). Dropping a trip-local route keeps the places,
+    // and those places ARE a manual route — so the section shows the manual
+    // chain's own card (≈ estimates, View on map, Save) rather than going blank
+    // until the user calculates again. The pill INPUT layer still never appears.
+    t.assert(chain.hidden === true && applied.hidden === false,
+      'and the section keeps a route surface for the manual places (pill layer never shown)');
 
     // A record that NO LONGER describes the chain is refused by the staleness
     // verdict — never a WRONG route on screen.
@@ -2602,8 +2607,10 @@ async function runTests() {
     t.assert(sb.canvas._tdRoute === null,
       'a record that drifted from the chain is NOT applied (got '
         + JSON.stringify(sb.canvas._tdRoute && sb.canvas._tdRoute.name) + ')');
-    t.assert(applied.hidden === true && chain.hidden === true,
-      'the section stays on the manual places — nothing wrong is published');
+    // Same rule: nothing WRONG is published (no applied handle, no pill layer),
+    // and the card that remains describes the manual chain itself.
+    t.assert(applied.hidden === false && chain.hidden === true && !sb.canvas._tdRoute,
+      'the section stays on the manual places — nothing wrong is published, and the card describes the chain');
     t.assert(st.route && st.route.name === 'Old Ridge',
       'the state slot still carries the record (fail-soft, not deleted)');
 
