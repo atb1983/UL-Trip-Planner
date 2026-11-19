@@ -9998,6 +9998,13 @@
     gap: 8px 10px;
     margin: 6px 0 2px;
   }
+  /* An EMPTY foot disappears (user request 2026-11-19: "hide this if empty"):
+     with neither the shape control nor a distance to state, the capsule would
+     render as an empty pill. Both children own their own `hidden` state, so the
+     row reads it instead of duplicating the rule. */
+  .td-route-foot:has(.td-route-shape[hidden]):has(.td-route-conn[hidden]) {
+    display: none;
+  }
   /* ONE capsule for the shape choice AND the total it changes (user request
      2026-11-19: "integrated into 1 single row and in a better component"). The
      segmented options sit left, a divider separates them from the number, and

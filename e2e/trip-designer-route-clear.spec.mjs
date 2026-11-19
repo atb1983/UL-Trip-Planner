@@ -56,8 +56,6 @@ test.describe('Trip Designer conditions card follows route removal', () => {
           chipsInner: card.querySelector('#td-env-loc-chips').innerHTML,
           chipsHidden: card.querySelector('#td-env-loc-chips').hidden,
           locInnerHidden: card.querySelector('.td-env-loc-row-inner').hidden,
-          waypointsHidden: card.querySelector('#td-env-waypoints').hidden,
-          waypointsList: card.querySelector('#td-env-waypoints-list').innerHTML,
           freshText: (card.querySelector('[data-bind="env-fresh-text"]') || {}).textContent,
         };
       });
@@ -72,7 +70,7 @@ test.describe('Trip Designer conditions card follows route removal', () => {
     const applied = await read();
     expect(applied.chips.join('|')).toContain('Beta Camp');
     expect(applied.chips.join('|')).toContain('Alpha Stop');
-    expect(applied.waypointsHidden).toBe(false);
+
 
     // (2) Remove the loaded route.
     await page.evaluate(() => window.tdClearRoute(document.getElementById('shell-canvas')));
@@ -93,8 +91,6 @@ test.describe('Trip Designer conditions card follows route removal', () => {
     expect(after.chipsInner).toBe('');
     expect(after.chipsHidden).toBe(true);
     expect(after.locInnerHidden).toBe(true);
-    expect(after.waypointsHidden).toBe(true);
-    expect(after.waypointsList).toBe('');
     expect(after.freshText).toBe('—');
 
     // (3) Re-applying a route must bring the chips back — clearing hides the

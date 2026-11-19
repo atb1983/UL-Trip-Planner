@@ -1247,21 +1247,9 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       </div>
     </div>
 
-    <div class="td-env-band td-env-band--route" data-env-band="route" data-env-band-needs="td-env-waypoints">
-      <div class="td-env-band-cap">
-        <span class="td-env-band-lbl" data-i18n="designer.env.band.route">Route</span>
-      </div>
-      <div class="td-env-band-body">
-    <!-- Waypoint strip (user requirement): a compact route readout of the
-         stops followed by the Destination (primary, highlighted), in travel
-         order, with → connectors. Filled by tdRefreshEnvironmentPreview from
-         state.destination + state.destinations (using the loaded route's own
-         waypoint types for the icons); hidden when there is nothing to show. -->
-    <div class="td-env-waypoints" id="td-env-waypoints" hidden>
-      <span class="td-env-waypoints-list" id="td-env-waypoints-list"></span>
-    </div>
-      </div>
-    </div>
+    <!-- The ROUTE band was removed (user request 2026-11-19): the WHERE
+         roadmap is the surface that names the trip's places in travel order, so
+         this card restating them was a second copy of the same chain. -->
 
 
   </div>

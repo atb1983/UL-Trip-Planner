@@ -106,10 +106,6 @@ test.describe('Trip Designer fills the trip from a loaded route', () => {
           ascent: txt('#td-route-fact-ascent'),
           waypoints: txt('#td-route-detail-waypoints'),
         },
-        strip: (() => {
-          const el = card.querySelector('#td-env-waypoints-list');
-          return el ? Array.from(el.querySelectorAll('.td-env-wp')).map((w) => w.textContent.trim()) : [];
-        })(),
         // Trip Summary rows (Where → What → Who → When → Details). Each row's
         // status span is bound as `insp-sum-<data-field>`, which is exactly how
         // tdRefreshTripSummary looks it up — a drifted id leaves the row on its
@@ -194,16 +190,9 @@ test.describe('Trip Designer fills the trip from a loaded route', () => {
       import('/js/route-ui-helpers.mjs').then((m) =>
         !(m.POINT_TYPES || []).some((p) => p.key === 'camp'))),
       'the camp point type is retired — shelter is the one that remains');
-    // Conditions card: travel order, with the route's point types.
-    // Same owner as the badge: the strip's per-point glyphs come from
-    // POINT_TYPES too, so this reads the canonical vocabulary rather than a
-    // remembered emoji. The strip LEADS with the start point (user report
-    // 2026-11: it began at the first stop, so the picked origin vanished from a
-    // card that is supposed to describe the route the Where section holds).
-    expect(applied.strip.length, JSON.stringify(applied.strip)).toBe(4);
-    expect(applied.strip[0]).toContain('Trailhead');
-    expect(applied.strip.slice(1).join('→'))
-      .toBe(`${glyphs.water} Beck Head→${glyphs.summit} Summit Cairn→${glyphs.shelter} Base Camp`);
+    // The conditions card's route strip was REMOVED (user request 2026-11-19):
+    // the WHERE roadmap owns travel order, so there is no second list to read
+    // here. The per-type glyphs are still pinned above, on the route badge.
     // The real map preview renders the route.
     expect(applied.leafletHostHidden).toBe(false);
     // Trip Summary mirrors it — the end point row is the one a loaded route
@@ -231,7 +220,6 @@ test.describe('Trip Designer fills the trip from a loaded route', () => {
     expect(cleared.distancePill).toBe('No distance set');
     expect(cleared.activityChecked).toBe(before.activityChecked);
     expect(cleared.chip.hidden).toBe(true);
-    expect(cleared.strip).toEqual([]);
     expect(cleared.leafletHostHidden).toBe(true);
     // The summary rows drop back to their empty state — the destination row
     // shows its optional placeholder again, never the removed route's end point.
