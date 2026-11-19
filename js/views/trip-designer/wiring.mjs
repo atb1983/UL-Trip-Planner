@@ -1171,6 +1171,65 @@ globalThis.tdMoveExtraStop = function tdMoveExtraStop(canvasEl, pill, dir) {
   if (typeof tdScheduleInspectorRefresh === 'function') tdScheduleInspectorRefresh(canvasEl);
 };;
 
+/* Move the START or the END one place along the chain (user request
+ * 2026-11-19: the node popover should move the start/end too, not just stops).
+ *
+ * A stop swaps with its neighbouring stop; an endpoint has no pill controls of
+ * its own, because "start" means "first". So moving an endpoint SWAPS it with
+ * the stop it trades places with: the start becomes that stop and the stop
+ * becomes the start. Every slot-keyed fact travels together — the value, the
+ * display NAME and both coordinates — the same rule
+ * tdRenumberExtraDestinations applies to a reordered stop, so a moved endpoint
+ * can never carry another place's position into a route or a forecast.
+ *
+ * Returns true only when the move happened (no stop to swap with = nothing).
+ */
+globalThis.tdMoveRouteEnd = function tdMoveRouteEnd(canvasEl, which, dir) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return false;
+  if (which !== 'origin' && which !== 'destination') return false;
+  if (dir !== -1 && dir !== 1) return false;
+  // Nothing before the start, nothing after the end.
+  if (which === 'origin' && dir !== 1) return false;
+  if (which === 'destination' && dir !== -1) return false;
+  var container = canvasEl.querySelector('#td-extra-dests');
+  var pills = (container && typeof container.querySelectorAll === 'function')
+    ? container.querySelectorAll('.td-location-pill-extra') : null;
+  var count = pills ? pills.length : 0;
+  if (!count) return false;                             // no stop to swap with
+  var state = (typeof tdGetState === 'function') ? tdGetState() : null;
+  if (!state) return false;
+  var slot = (which === 'origin') ? 1 : count;
+  var endPrefix = (which === 'origin') ? 'origin' : 'destination';
+  var slotPrefix = 'destination-' + slot;
+  var suffix = ['', 'Name', 'Lat', 'Lon'];
+  for (var i = 0; i < suffix.length; i++) {
+    var a = endPrefix + suffix[i];
+    var b = slotPrefix + suffix[i];
+    var av = state[a];
+    var bv = state[b];
+    // Absent stays absent: writing `undefined` would persist a key that reads
+    // as a position the place does not have.
+    if (bv === undefined) delete state[a]; else state[a] = bv;
+    if (av === undefined) delete state[b]; else state[b] = av;
+  }
+  // The stops' rendering list mirrors the slot values, so it follows the swap.
+  if (Array.isArray(state.destinations)) {
+    var arrIdx = slot - 1;
+    if (arrIdx >= 0 && arrIdx < state.destinations.length) {
+      state.destinations[arrIdx] = state[slotPrefix] || '';
+    }
+  }
+  // The chain changed, so a derived (inline) route no longer describes it.
+  if (typeof tdInvalidateInlineRoute === 'function') tdInvalidateInlineRoute(canvasEl);
+  if (typeof tdRenderLocationPills === 'function') {
+    try { tdRenderLocationPills(canvasEl, state); } catch (_) { /* best-effort */ }
+  }
+  if (typeof tdScheduleInspectorRefresh === 'function') {
+    try { tdScheduleInspectorRefresh(canvasEl); } catch (_) { /* best-effort */ }
+  }
+  return true;
+};;
+
 /* Hide the move that cannot happen: up on the first stop, down on the last. */
 globalThis.tdSyncStopMoveButtons = function tdSyncStopMoveButtons(canvasEl) {
   if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;

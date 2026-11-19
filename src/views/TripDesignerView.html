@@ -11197,10 +11197,56 @@
   /* Offline-map cache badge (offline-map §10.1): 💾/⚠️ at the end of the
      row meta, hydrated from the REAL SW tile cache by tdRefreshRouteCacheBadges. */
   .td-route-row-cache-badge {
-    margin-left: auto;
+    margin-left: 6px;
     font-size: 11px;
     line-height: 1;
     cursor: default;
+  }
+  /* The worded offline state (user request 2026-11-19): Cached / Partial / Not
+     offline, painted from the same measured badge state. It leads the pair and
+     carries the auto margin, so the answer sits at the end of the meta line. */
+  .td-route-row-offline {
+    margin-left: auto;
+    font-size: 8.5px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    border-radius: 999px;
+    padding: 1px 6px;
+    cursor: default;
+    color: var(--td-text-tertiary, #64748b);
+    background: color-mix(in srgb, var(--td-text-tertiary, #64748b) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--td-text-tertiary, #64748b) 30%, transparent);
+  }
+  .td-route-row-offline[data-state="cached"] {
+    color: var(--td-success, #10b981);
+    background: color-mix(in srgb, var(--td-success, #10b981) 14%, transparent);
+    border-color: color-mix(in srgb, var(--td-success, #10b981) 32%, transparent);
+  }
+  .td-route-row-offline[data-state="partial"] {
+    color: var(--td-warning, #f59e0b);
+    background: color-mix(in srgb, var(--td-warning, #f59e0b) 14%, transparent);
+    border-color: color-mix(in srgb, var(--td-warning, #f59e0b) 32%, transparent);
+  }
+  .td-route-row-stat--poi,
+  .td-route-row-stat--steps {
+    color: var(--td-text-secondary, #94a3b8);
+  }
+  /* A disabled menu move states its reason inline (user request 2026-11-19), so
+     a lone stop or a chain end reads as a rule rather than a dead control. */
+  .td-roadmap-menu-item[disabled] {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  .td-roadmap-menu-hint {
+    display: block;
+    margin-top: 2px;
+    font-size: 9.5px;
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--td-text-tertiary, #64748b);
+    white-space: normal;
   }
   .td-route-row-cache-badge[hidden] {
     display: none !important;
