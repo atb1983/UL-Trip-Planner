@@ -11139,7 +11139,14 @@
     /* The chip is a LABEL, not a second hit area: the whole shape stays one
        target, so the pointer lands on the button however it is approached. */
     pointer-events: none;
-    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+    /* HIDDEN AT REST (user request 2026-11-19: "show the view on map badge only
+       when hovering over"). The shape stays the affordance; the words appear
+       under the pointer, or on keyboard focus so the hint is never mouse-only.
+       `visibility` rides along so a faded chip cannot be read mid-transition. */
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 120ms ease, background-color 120ms ease,
+      border-color 120ms ease, color 120ms ease, visibility 0s linear 120ms;
   }
   .td-route-preview-hint-ico { display: inline-flex; }
   .td-route-preview-hint-ico svg { width: 1em; height: 1em; }
@@ -11148,6 +11155,10 @@
     background: color-mix(in srgb, var(--td-accent, #06b6d4) 22%, var(--td-surface, #0b1220));
     border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 75%, transparent);
     color: #fff;
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 120ms ease, background-color 120ms ease,
+      border-color 120ms ease, color 120ms ease, visibility 0s;
   }
   @media (prefers-reduced-motion: reduce) {
     .td-route-preview-hint { transition: none; }
