@@ -1771,7 +1771,9 @@
 }
 .mp-details-link:hover { background: rgba(6,182,212,0.16); border-color: rgba(6,182,212,0.45); }
 .mp-details-link:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
-.mp-details-link-ico { flex: 0 0 auto; }
+.mp-details-link-ico { flex: 0 0 auto; display: inline-flex; align-items: center; }
+.mp-details-link-ico .ul-ico-svg,
+.mp-details-link-ico svg { width: 1em; height: 1em; display: block; }
 /* Label + the route's headline stack, so the link states what is behind it
    (distance · est. time · steps) without widening the column. */
 .mp-details-link-body {

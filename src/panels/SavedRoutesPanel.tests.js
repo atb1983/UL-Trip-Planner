@@ -966,8 +966,11 @@ async function runTests() {
       'it lives in the meta row\'s right-aligned tail cluster');
     t.assert(calcAt > 0 && badgeAt > calcAt,
       'it renders BEFORE the offline badge, i.e. to its left', `calc@${calcAt} badge@${badgeAt}`);
-    t.assert(/<span aria-hidden="true">📋<\/span>/.test(mjs),
-      'the marker draws the clipboard');
+    // The marker draws the SHARED stroke list icon (user request 2026-11-19:
+    // "use stroke svgs"), so the assertion names the seam instead of a literal
+    // emoji — the emoji was only ever the fallback inside `_srSvg`.
+    t.assert(/_srSvg\('list',''\)/.test(mjs),
+      'the marker draws the shared stroke list icon');
     t.assert(!/M5 13l4 4L19 7/.test(mjs),
       'the inline checkmark path is gone from the panel');
     // The CLUSTER owns the auto margin: two competing `margin-left: auto`s would
