@@ -10976,38 +10976,53 @@
     display: none;
   }
   .td-route-applied-btn {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 7px;
     min-width: 0;
-    /* Grows into the free space beside the ✕ but never forces a share of the
-       line on the detail block — that is why this is `1 1 auto`, not `1`. */
-    flex: 1 1 auto;
+    flex: 0 0 auto;
     padding: 0;
     margin: 0;
     background: none;
     border: none;
-    border-radius: 8px;
     font: inherit;
     color: inherit;
-    text-align: left;
-    /* The CARD is the swap surface now (user request 2026-11-19), so this sliver
-       neither advertises a click of its own nor takes the focus ring. */
-    cursor: inherit;
-    transition: all 0.15s ease;
   }
-  /* Whole-card affordance: pointer and focus ring live one level up, where the
-     picker actually opens from. */
+  /* Route card is a container for controls; "Change route" is an explicit button. */
   .td-route-applied {
-    cursor: pointer;
+    cursor: default;
   }
   .td-route-applied:focus-visible {
-    outline: 2px solid var(--td-accent, #06b6d4);
-    outline-offset: 2px;
+    outline: none;
   }
-  /* Controls INSIDE the card keep reading as controls, whatever the card says. */
+  /* Controls INSIDE the card keep reading as controls. */
   .td-route-applied button {
     cursor: pointer;
+  }
+  .td-route-change-btn {
+    margin: 0;
+    width: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 28px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 32%, transparent);
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 10%, transparent);
+    color: var(--td-accent, #06b6d4);
+    font: inherit;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .td-route-change-btn:hover {
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 16%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
+  }
+  .td-route-change-btn:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
   }
   .td-route-name {
     font-size: 11.5px;
@@ -11216,10 +11231,24 @@
   .td-route-detail-status {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
+    flex-wrap: wrap;
   }
   .td-route-detail-status[hidden] {
     display: none;
+  }
+  .td-route-status-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .td-route-status-ico {
+    display: inline-flex;
+    align-items: center;
+  }
+  .td-route-status-ico svg {
+    width: 1em;
+    height: 1em;
   }
   /* The action line: EVERY route action in one row, at ONE height, so a chip
      that cannot show yet leaves a gap instead of moving its neighbours around
@@ -12761,6 +12790,7 @@
     'designer.where.routeApplied': { en: '✓ Route', es: '✓ Ruta' },
     'designer.where.routeClear': { en: 'Clear route', es: 'Quitar ruta' },
     'designer.where.routeSwap': { en: 'Change route', es: 'Cambiar ruta' },
+    'designer.where.appliedRouteAria': { en: 'Applied route', es: 'Ruta aplicada' },
     'designer.where.badge.route': { en: '✓ Route', es: '✓ Ruta' },
     // Offline-map cache readiness (offline-map §12.5).
     'designer.where.cacheChecking': { en: 'Checking map cache…', es: 'Comprobando caché del mapa…' },
