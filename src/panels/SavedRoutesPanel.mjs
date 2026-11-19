@@ -815,7 +815,7 @@
         icon: '📋',
         // The route's own name is the title, so the modal says WHICH route is
         // being read (the panel behind it may be listing several).
-        title: route.name && String(route.name) !== AUTO_ROUTE_NAME ? String(route.name) : _t('panel.savedRoutes.routeDetails', 'Route details'),
+        title: route.name && String(route.name) !== AUTO_ROUTE_NAME ? String(route.name) : _t('panel.savedRoutes.routeDetails', 'Directions'),
         fullscreen: true,
         localMount: true,
         bodyHtml: _routeDetailsModalBody(route),
@@ -1267,13 +1267,13 @@
       // dialog TRIGGER, not a disclosure — hence aria-haspopup (no
       // aria-expanded, which described the retired in-panel page). Hidden by
       // _syncRouteDetailsLink unless the selected route has steps.
-      '<button type="button" class="sr-details-link" id="sr-route-details-link" aria-label="' + _t('panel.savedRoutes.routeDetails', 'Route details') + '" aria-haspopup="dialog" hidden>'
+      '<button type="button" class="sr-details-link" id="sr-route-details-link" aria-label="' + _t('panel.savedRoutes.routeDetails', 'Directions') + '" aria-haspopup="dialog" hidden>'
       // STROKE icon, not emoji (user request 2026-11-19: "use stroke svgs"):
       // the shared list glyph rides the link's own colour and weight, the same
       // way the map panel's identical link draws it.
       + '<span class="sr-details-link-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgList || (window.UL_ICONS || {}).svgCopy || '📋') + '</span>'
       + '<span class="sr-details-link-body">'
-      + '<span class="sr-details-link-label" data-i18n="panel.savedRoutes.routeDetails">' + _t('panel.savedRoutes.routeDetails', 'Route details') + '</span>'
+      + '<span class="sr-details-link-label" data-i18n="panel.savedRoutes.routeDetails">' + _t('panel.savedRoutes.routeDetails', 'Directions') + '</span>'
       + '</span>'
       + '<span class="sr-details-link-arrow" aria-hidden="true">→</span>'
       + '</button>' +
