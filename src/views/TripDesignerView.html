@@ -10863,8 +10863,10 @@
     filter: none;
     transform: none;
   }
-  .td-route-applied-actions > .td-route-action--save.is-saved:hover,
-  .td-route-applied-actions > .td-route-action--save:disabled:hover {
+  .td-route-applied-actions > .td-route-action,
+  #td-route-save--save.is-saved:hover,
+  .td-route-applied-actions > .td-route-action,
+  #td-route-save--save:disabled:hover {
     filter: none;
     transform: none;
   }
@@ -11347,6 +11349,7 @@
      exists for touch, so Calculate is LIFTED to it rather than the others being
      dropped below it. */
   .td-route-applied-actions > .td-route-action,
+  #td-route-save,
   .td-route-applied-actions > .td-route-fact,
   .td-route-applied-actions > .td-cma-btn,
   .td-route-actions > .td-route-action {
@@ -11390,36 +11393,42 @@
      vocabulary whatever class it happens to carry, and a hidden/busy control
      never pretends to be pressable. */
   .td-route-applied-actions > .td-cma-btn,
-  .td-route-applied-actions > .td-route-action {
+  .td-route-applied-actions > .td-route-action,
+  #td-route-save {
     cursor: pointer;
     transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease,
       filter 120ms ease, transform 120ms ease;
   }
   .td-route-applied-actions > .td-cma-btn:hover,
-  .td-route-applied-actions > .td-route-action:hover {
+  .td-route-applied-actions > .td-route-action,
+  #td-route-save:hover {
     filter: brightness(1.15);
     transform: translateY(-1px);
   }
   .td-route-applied-actions > .td-cma-btn:active,
-  .td-route-applied-actions > .td-route-action:active {
+  .td-route-applied-actions > .td-route-action,
+  #td-route-save:active {
     filter: brightness(1.05);
     transform: translateY(0);
   }
   .td-route-applied-actions > .td-cma-btn:focus-visible,
-  .td-route-applied-actions > .td-route-action:focus-visible {
+  .td-route-applied-actions > .td-route-action,
+  #td-route-save:focus-visible {
     outline: 2px solid var(--td-accent, #06b6d4);
     outline-offset: 2px;
   }
   .td-route-applied-actions > .td-cma-btn:disabled,
   .td-route-applied-actions > .td-cma-btn[aria-busy=\"true\"],
-  .td-route-applied-actions > .td-route-action[aria-busy=\"true\"] {
+  .td-route-applied-actions > .td-route-action,
+  #td-route-save[aria-busy=\"true\"] {
     cursor: progress;
     transform: none;
     filter: none;
   }
   @media (prefers-reduced-motion: reduce) {
     .td-route-applied-actions > .td-cma-btn,
-    .td-route-applied-actions > .td-route-action { transition: none; }
+    .td-route-applied-actions > .td-route-action,
+  #td-route-save { transition: none; }
   }
   /* The route actions draw STROKE SVGs, not emoji (user request 2026-11-19:
      "stroke svgs"): the glyph rides the button's own colour and weight, so the
