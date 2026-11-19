@@ -345,7 +345,7 @@ globalThis.WHERE_TEMPLATE = `
                step-by-step sheet, instead of the action vanishing and leaving
                no way to reach the steps. tdRefreshRouteActions owns the mode. -->
           <button type="button" class="td-route-action td-route-action--calc" id="td-route-calc" data-mode="calc" hidden>
-            <span aria-hidden="true">🧭</span> <span id="td-route-calc-label" data-i18n="designer.canvas.map.calculate">Calculate route</span>
+            <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCompass || ''}</span> <span id="td-route-calc-label" data-i18n="designer.canvas.map.calculate">Calculate route</span>
           </button>
         </div>
         <div class="td-route-applied" id="td-route-applied" hidden>
@@ -421,7 +421,7 @@ globalThis.WHERE_TEMPLATE = `
                    owns its visibility: only a routed line carries steps). -->
               <button type="button" class="td-route-fact td-route-fact--dirs" id="td-route-dirs" hidden
                 data-i18n-aria-label="designer.where.dirs" aria-label="Directions">
-                <span aria-hidden="true">🧭</span> <span data-i18n="designer.where.dirs">Directions</span>
+                <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgList || (window.UL_ICONS || {}).svgCopy || ''}</span> <span data-i18n="designer.where.dirs">Directions</span>
               </button>
               <!-- SEE IT ON THE MAP (user request 2026-11-19): the road is a
                    diagram, not a map. This opens the applied route in the SAME
@@ -430,7 +430,7 @@ globalThis.WHERE_TEMPLATE = `
                    WHERE. Wired once in tdWireAddStop beside Directions. -->
               <button type="button" class="td-route-fact td-route-fact--map" id="td-route-view-map"
                 data-i18n-aria-label="designer.where.viewOnMap" aria-label="View on map" title="View on map">
-                <span aria-hidden="true">🗺️</span> <span data-i18n="designer.where.viewOnMap">View on map</span>
+                <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMap || ''}</span> <span data-i18n="designer.where.viewOnMap">View on map</span>
               </button>
               <span class="td-cma-est" data-bind="td-route-cache-hint" hidden></span>
               <button type="button" class="td-cma-btn td-cma-btn--cache" data-bind="td-route-cache" hidden><span data-bind="td-route-cache-label">💾 Cached</span></button>
