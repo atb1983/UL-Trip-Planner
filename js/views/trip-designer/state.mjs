@@ -396,10 +396,11 @@ globalThis.WHERE_TEMPLATE = `
                    marker the Saved Routes row draws, with the 💾/⚠️ offline
                    badges to its right. Hidden by default; shown only for a
                    routed/calculated route. -->
-              <span class="td-route-status-item is-calc" title="Route calculated" data-i18n-title="designer.route.calcTitle" hidden><span aria-hidden="true">${(window.UL_ICONS || {}).svgCopy || '📋'}</span> <span class="td-route-status-label" data-i18n="designer.route.calcLabel">Calculated</span></span>
+              <span class="td-route-status-item is-calc" title="Step-by-step directions" data-i18n-title="designer.route.calcTitle" hidden><span aria-hidden="true">${(window.UL_ICONS || {}).svgCopy || '📋'}</span> <span class="td-route-status-label" data-i18n="designer.route.calcLabel">Directions</span></span>
               <!-- No Saved badge (user request 2026-11-19): this row IS a saved
                    route being loaded, so "Saved" restated the surface the user
-                   came from. A route calculated in place says Calculated; once
+                   came from. A route calculated in place says Directions (the
+                   step list it now opens, user wording 2026-11-19); once
                    saved it simply stops offering Save. -->
               <span class="td-route-status-item is-cache" title="Cached offline" data-i18n-title="designer.route.cachedTitle" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="td-route-status-label" data-i18n="designer.route.cached">Cached</span></span>
               <span class="td-route-status-item is-partial" title="Partial offline coverage" data-i18n-title="designer.route.partialTitle" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="td-route-status-label" data-i18n="designer.route.partial">Partial</span></span>

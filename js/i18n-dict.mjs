@@ -8639,8 +8639,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.route.details.stops': 'Stops',
     'designer.route.stopsOne': '{n} stop',
     'designer.route.stopsMany': '{n} stops',
-    'designer.route.calcLabel': 'Calculated',
-    'designer.route.calcTitle': 'Route calculated',
+    // The badge names what the route HAS, not how it was made (user request
+    // 2026-11-19: "say something like Directions isntead"): "Calculated"
+    // described the process, "Directions" describes the step list it unlocks.
+    'designer.route.calcLabel': 'Directions',
+    'designer.route.calcTitle': 'Step-by-step directions',
     // Applied-route row markers: the distance caveat for a route with no
     // routed line, and the library state after Save to Routes.
     'designer.route.estimatedTitle': 'No routed line — distance is a straight-line estimate',
@@ -19412,8 +19415,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.route.details.stops': 'Paradas',
     'designer.route.stopsOne': '{n} parada',
     'designer.route.stopsMany': '{n} paradas',
-    'designer.route.calcLabel': 'Calculada',
-    'designer.route.calcTitle': 'Ruta calculada',
+    'designer.route.calcLabel': 'Indicaciones',
+    'designer.route.calcTitle': 'Indicaciones paso a paso',
     'designer.route.estimatedTitle': 'Sin ruta calculada: la distancia es una estimación en línea recta',
     'designer.route.savedLabel': 'Guardada',
     'designer.route.savedTitle': 'Guardada en Rutas',
