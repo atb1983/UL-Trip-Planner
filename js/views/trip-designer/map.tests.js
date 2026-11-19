@@ -232,12 +232,12 @@ function makeAppliedChip() {
   return { canvas, items };
 }
 
-function refreshDetails(route) {
+function refreshDetails(route, helpers) {
   const h = makeAppliedChip();
   const ctx = {
     globalThis: {},
     window: {
-      RouteUiHelpers: { routeStatsSource },
+      RouteUiHelpers: Object.assign({ routeStatsSource }, helpers || {}),
       TripMapPreviewCard: { refreshRouteDetails() {} },
     },
     tdRouteActivityMeta: () => ({ ico: '🥾', label: 'Hike' }),
@@ -282,6 +282,25 @@ await check('a routed route shows the Calculated marker', () => {
     waypoints: [{ lat: 40.1, lon: -3.1 }, { lat: 40.4, lon: -3.4 }],
   });
   assert.equal(h.items.calc.hidden, false, 'the Calculated marker is shown');
+});
+
+await check('a routed route with steps drops the Calculated badge', () => {
+  // User request 2026-11-19: the badge is "not needed if showing the directions
+  // cta" — both say the line carries a step-by-step list, and the button is the
+  // useful half. Only a routed route with NOTHING to open keeps the badge.
+  const routed = {
+    name: 'Routed', activity: 'hiking',
+    routeFeature: { type: 'Feature', geometry: { type: 'LineString', coordinates: [[-3.1, 40.1], [-3.25, 40.25], [-3.4, 40.4]] } },
+    waypoints: [{ lat: 40.1, lon: -3.1 }, { lat: 40.4, lon: -3.4 }],
+  };
+  const withSteps = refreshDetails(routed, {
+    routeSteps: () => [{ instruction: 'Head north' }, { instruction: 'Turn right' }],
+  });
+  assert.equal(withSteps.items.calc.hidden, true,
+    'Directions carries the fact, so the badge steps aside');
+  const noSteps = refreshDetails(routed, { routeSteps: () => [] });
+  assert.equal(noSteps.items.calc.hidden, false,
+    'a routed route with no steps keeps the badge (nothing else states it)');
 });
 
 await check('a library route no longer restates itself as Saved', () => {
