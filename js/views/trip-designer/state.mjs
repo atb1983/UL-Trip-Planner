@@ -344,21 +344,23 @@ globalThis.WHERE_TEMPLATE = `
              Download instead of sitting in a second row above the card. The
              wrapper id below is kept because tdRefreshRouteActions owns its
              hidden flag (and the empty-chain case hides it with the card). -->
-        <div class="td-route-applied" id="td-route-applied" hidden>
-          <!-- Tapping the chip re-opens the saved-routes drawer so the user
-               can SWAP routes; the ✕ sibling clears the route. The info row
-               is a real <button> (native keyboard + focus); the clear is a
-               separate sibling control (no nested-interactive violation). -->
+        <!-- THE CARD IS THE SWAP SURFACE (user request 2026-11-19: "remove the
+             tappable feature here, we need to enable it for the whole
+             id=td-route-applied"). It was a <button> wrapping the icon and the
+             duration, so only that sliver opened the picker; the card itself is
+             the target now. It stays a plain div with role=group — NOT
+             role=button — because it CONTAINS buttons (✕, Directions, Save,
+             Download, Calculate, the map preview) and nesting interactive
+             controls inside a button role is invalid. Keyboard: the card is
+             focusable and Enter/Space open the picker; pointer: any click that
+             did not land on a control opens it. -->
+        <div class="td-route-applied" id="td-route-applied" role="group" tabindex="0"
+          data-i18n-aria-label="designer.where.routeSwap" aria-label="Change route" hidden>
           <div class="td-route-applied-row">
-            <button type="button" class="td-route-applied-btn" id="td-route-applied-btn" data-i18n-aria-label="designer.where.routeSwap" aria-label="Change route">
+            <span class="td-route-applied-btn" id="td-route-applied-btn">
               <span class="td-route-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRoute || ''}</span>
               <span class="td-route-meta" id="td-route-meta"></span>
-              <!-- No swap affordance chip (user request 2026-11-19: "remove the
-                   CHANGE text, make the whole row tappable"): the button covers
-                   the row's free space, so tapping anywhere but the ✕ or an
-                   action opens the picker. Its accessible name still says
-                   "Change route", which is where the hint belongs. -->
-            </button>
+            </span>
             <!-- ONE band (user request 2026-11-18: "we could even get rid of
                  #td-route-applied … perhaps we could unify"). This card used to
                  stack a name row over a detail row, repeating what the road
