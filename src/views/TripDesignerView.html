@@ -10131,7 +10131,13 @@
     padding: 14px;
     border-radius: 14px;
     border: 1px solid rgba(255, 255, 255, 0.12);
-    background: var(--surface, #0f172a);
+    /* OPAQUE (user request 2026-11-19: "make it opaque"). It painted
+       `var(--surface)` — which is rgba(255,255,255,0.05) — so the sheet was a
+       5% white film over the road and every step showed the page behind it.
+       An opaque base under the same token keeps the theme's tint while nothing
+       ghosts through; same pattern as the node menu. */
+    background-color: #0f172a;
+    background-image: linear-gradient(var(--surface, transparent), var(--surface, transparent));
     box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
   }
 
