@@ -217,6 +217,18 @@ globalThis.WHERE_TEMPLATE = `
         aria-label="Route map" data-i18n-aria-label="designer.where.roadmap.label" hidden>
         <span class="td-roadmap-line" aria-hidden="true"></span>
         <div class="td-roadmap-track" id="td-roadmap-track"></div>
+        <!-- ROUND TRIP, SAID ON THE ROAD (user request 2026-11-18): the road
+             draws the way OUT only, so a round trip has to be shown, not
+             inferred. This dashed line runs back under the road and ends in an
+             arrow pointing at the start; with nothing but a start point it
+             becomes a spur whose length grows with the trip's distance, so an
+             out-and-back is readable at a glance. Decorative — the shape
+             control states the choice — so it is never focusable and the
+             renderer (tdRenderRouteRoadmap) owns hidden / data-mode / width. -->
+        <div class="td-roadmap-return" id="td-roadmap-return" aria-hidden="true" hidden>
+          <span class="td-roadmap-return-line"></span>
+          <span class="td-roadmap-return-lbl" id="td-roadmap-return-lbl" data-i18n="designer.where.shape.hint">Returns to start</span>
+        </div>
         <!-- ADD STOP LIVES ON THE ROAD (user request 2026-11-18: "use our new
              roadmap for all of the route handling"). It is the road's last
              node, so the control that extends the route sits on the route
@@ -246,10 +258,6 @@ globalThis.WHERE_TEMPLATE = `
       <div class="td-route-facts" id="td-route-facts" role="group" aria-label="Route summary" data-i18n-aria-label="designer.where.facts.label" hidden>
         <span class="td-route-fact" id="td-route-fact-ascent" hidden></span>
         <span class="td-route-fact" id="td-route-fact-pois" hidden></span>
-        <button type="button" class="td-route-fact td-route-fact--dirs" id="td-route-dirs" hidden
-          data-i18n-aria-label="designer.where.dirs" aria-label="Directions">
-          <span aria-hidden="true">🧭</span> <span data-i18n="designer.where.dirs">Directions</span>
-        </button>
       </div>
       <!-- Shape and distance are ONE decision line (user request
            2026-11-18: "lets have a segmented control and then the total
@@ -394,6 +402,17 @@ globalThis.WHERE_TEMPLATE = `
               <span class="td-route-status-item is-cache" title="Cached offline" data-i18n-title="designer.route.cachedTitle" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="td-route-status-label" data-i18n="designer.route.cached">Cached</span></span>
               <span class="td-route-status-item is-partial" title="Partial offline coverage" data-i18n-title="designer.route.partialTitle" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="td-route-status-label" data-i18n="designer.route.partial">Partial</span></span>
             </span>
+            <!-- Directions rides with the route's other actions (user request
+                 2026-11-18: "move the Directions chip next to the applied
+                 route's badges so route actions sit together"): it describes
+                 THIS route's steps, exactly like the calculated/saved badges
+                 beside it, so it belongs on the applied line instead of in the
+                 facts row above it. tdRefreshRouteFacts still owns its
+                 visibility (only a routed line carries steps). -->
+            <button type="button" class="td-route-fact td-route-fact--dirs" id="td-route-dirs" hidden
+              data-i18n-aria-label="designer.where.dirs" aria-label="Directions">
+              <span aria-hidden="true">🧭</span> <span data-i18n="designer.where.dirs">Directions</span>
+            </button>
             <span class="td-cma-est" data-bind="td-route-cache-hint" hidden></span>
             <button type="button" class="td-cma-btn td-cma-btn--cache" data-bind="td-route-cache" hidden><span data-bind="td-route-cache-label">💾 Cached</span></button>
             <span class="td-route-applied-actions">
