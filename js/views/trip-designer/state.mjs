@@ -470,11 +470,12 @@ globalThis.WHERE_TEMPLATE = `
             <span class="td-route-preview-spark" id="td-route-preview-spark" hidden></span>
           </button>
           <!-- ✕ is the card's LAST control (user request 2026-11-19), not the row's:
-               `.td-route-applied` is ONE flex line, and the preview below is part
-               of it, so leaving the ✕ at the end of `.td-route-applied-row`
-               rendered it BEFORE the map — the close sat mid-line. It is a
-               sibling of the row and of the preview, never nested in either.
-               This also makes it last in tab order for the whole card. -->
+               the applied card is ONE flex line and the preview is part of it, so
+               leaving the ✕ at the end of the applied ROW rendered it BEFORE the
+               map — the close sat mid-line. It is a sibling of the row and of the
+               preview, never nested in either, which also makes it last in the
+               card's tab order. (No backticks in this comment: it lives inside a
+               template literal.) -->
           <button type="button" class="td-route-clear" id="td-route-clear" data-i18n-aria-label="designer.where.routeClear" aria-label="Clear route">✕</button>
         </div>
         <!-- The stops micro-hint used to sit here ("Stops go between start and
