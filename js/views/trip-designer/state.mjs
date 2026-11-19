@@ -317,6 +317,7 @@ globalThis.WHERE_TEMPLATE = `
             <span class="td-route-fact" id="td-route-fact-pois" hidden></span>
             <span class="td-route-time" id="td-route-time" hidden aria-live="polite">
               <span class="td-route-time-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgClock || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>'}</span>
+              <span class="td-route-time-lbl" data-bind="td-route-time-lbl"></span>
               <span class="td-route-time-val" data-bind="td-route-time-val"></span>
             </span>
             <span class="td-route-fact" id="td-route-fact-ascent" hidden></span>

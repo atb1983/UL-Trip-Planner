@@ -1673,8 +1673,17 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
           var factsTimeVal = (typeof factsTimeEl.querySelector === 'function')
             ? (factsTimeEl.querySelector('.td-route-time-val') || factsTimeEl.querySelector('[data-bind="td-route-time-val"]'))
             : null;
+          var factsTimeLbl = (typeof factsTimeEl.querySelector === 'function')
+            ? (factsTimeEl.querySelector('.td-route-time-lbl') || factsTimeEl.querySelector('[data-bind="td-route-time-lbl"]'))
+            : null;
           if (factsTimeVal) factsTimeVal.textContent = factsTime; else factsTimeEl.textContent = factsTime;
+          if (factsTimeLbl) factsTimeLbl.textContent = factsTimeEstimated ? 'Est. time' : 'Time';
           factsTimeEl.hidden = false;
+          var factsTimeFull = (factsTimeEstimated ? 'Estimated travel time' : 'Travel time') + ': ' + factsTime;
+          if (typeof factsTimeEl.setAttribute === 'function') {
+            factsTimeEl.setAttribute('title', factsTimeFull);
+            factsTimeEl.setAttribute('aria-label', factsTimeFull);
+          }
         }
       }
     }
