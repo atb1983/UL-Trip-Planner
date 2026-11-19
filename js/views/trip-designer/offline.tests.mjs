@@ -328,3 +328,20 @@ test('cache everything copies the anchor forecast to nearby trip places', async 
   delete globalThis.tdTripCacheBbox;
   delete globalThis.tdEnvAliasNearbyTripForecasts;
 });
+
+test('the save CTA is told about the cache in edit mode too', async () => {
+  // User report 2026-11-19: the bar reading "Update and continue" said nothing
+  // about caching, because the hint returned early whenever edit mode was on —
+  // the one state where the trip's window and map area most often just changed.
+  const { canvas } = installBrowser();
+  await import('./offline.mjs');
+  globalThis.window.isOfflineSupportAllowed = () => true;
+  globalThis.tdEditModeActive = true;
+  globalThis.tdOfflineCacheSummary = () => ({ forecast: 'unknown', map: 'unknown' });
+
+  const hint = globalThis.tdGetPendingOfflineCacheHint(TRIP_A, canvas);
+
+  assert.ok(hint && hint.length > 0, 'edit mode still gets a cache hint');
+  assert.match(hint, /map/i, 'and it names the map, not just the forecast');
+  assert.match(hint, /save/i, 'in wording that covers Update and continue, not only Create trip');
+});

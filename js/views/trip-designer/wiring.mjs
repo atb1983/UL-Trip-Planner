@@ -173,7 +173,11 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           needsCache = !!((sum.forecast && sum.forecast !== 'off' && sum.forecast !== 'saved')
             || (sum.map && sum.map !== 'off' && sum.map !== 'ready' && sum.map !== 'empty'));
         }
-        var shouldCache = !tdEditModeActive && (!!pendingHint || needsCache);
+        // An update caches too: it changed the forecast window / map area the
+        // cached copies describe, and the sticky note under the CTA promises
+        // exactly this. Edit mode used to skip the pass silently, so the bar
+        // said nothing and did nothing.
+        var shouldCache = !!(pendingHint || needsCache);
         if (shouldCache) {
           var cacheStartLabel = (typeof tdResolveBadgeText === 'function')
             ? tdResolveBadgeText('designer.offline.cachingBeforeCreate', 'Caching for offline…')

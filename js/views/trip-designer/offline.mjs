@@ -1684,13 +1684,17 @@ globalThis.tdWireOfflineReadiness = function tdWireOfflineReadiness(canvasEl) {
 
 /**
  * Returns a short subtext describing what will be cached in the background
- * after CREATE TRIP, when caching is still needed (e.g. "and cache map (3 MB)
+ * after CREATE TRIP / UPDATE, when caching is still needed (e.g. "and cache map (3 MB)
  * for offline use"). Empty string when nothing is pending or unavailable.
  */
 globalThis.tdGetPendingOfflineCacheHint = function tdGetPendingOfflineCacheHint(state, canvasEl) {
   try {
     if (!state || typeof state !== 'object') return '';
-    if (typeof tdEditModeActive !== 'undefined' && tdEditModeActive) return '';
+    // NO edit-mode exemption (user report 2026-11-19: the bar that says
+    // "Update and continue" cached nothing and said nothing about it). An
+    // update rewrites the trip the forecast and the cached tiles describe, so
+    // it is exactly when a re-cache is owed — see the matching gate in
+    // wiring.mjs's shouldCache.
     var w = (typeof window !== 'undefined') ? window : null;
     var offlineOn = !!(w && typeof w.isOfflineSupportAllowed === 'function' && w.isOfflineSupportAllowed());
     if (!offlineOn) return '';
@@ -1724,26 +1728,26 @@ globalThis.tdGetPendingOfflineCacheHint = function tdGetPendingOfflineCacheHint(
         // refreshed reading is what gets cached. Saying only "will cache"
         // described the storage and hid the fetch (user request 2026-11).
         return _t('designer.offline.cacheHintBothSize',
-          'Forecast refreshes, then it & the map ({size}) cache offline after Create trip.',
+          'Forecast refreshes, then it & the map ({size}) cache offline when you save.',
           { size: mapSize });
       }
       return _t('designer.offline.cacheHintBoth',
-        'Forecast refreshes, then it & the map cache offline after Create trip.');
+        'Forecast refreshes, then it & the map cache offline when you save.');
     }
     if (mapNeeded) {
       if (mapSize) {
         return _t('designer.offline.cacheHintMapSize',
-          'Map ({size}) will cache offline after Create trip.',
+          'Map ({size}) will cache offline when you save.',
           { size: mapSize });
       }
       return _t('designer.offline.cacheHintMap',
-        'Map will cache offline after Create trip.');
+        'Map will cache offline when you save.');
     }
     if (fcNeeded) {
       return _t('designer.offline.cacheHintForecast',
-        'Forecast refreshes, then caches offline after Create trip.');
+        'Forecast refreshes, then caches offline when you save.');
     }
     return _t('designer.offline.cacheHintStale',
-      'Trip changed — forecast refreshes, then it & the map cache offline after Create trip.');
+      'Trip changed — forecast refreshes, then it & the map cache offline when you save.');
   } catch (_) { return ''; }
 };
