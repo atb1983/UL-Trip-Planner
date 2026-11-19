@@ -375,7 +375,6 @@ globalThis.WHERE_TEMPLATE = `
              did not land on a control opens it. -->
         <div class="td-route-applied" id="td-route-applied" role="group"
           data-i18n-aria-label="designer.where.routeSwap" aria-label="Change route" hidden>
-          <div class="td-route-applied-row">
             <span class="td-route-applied-btn" id="td-route-applied-btn">
               <span class="td-route-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRoute || ''}</span>
               <span class="td-route-meta" id="td-route-meta"></span>
@@ -397,7 +396,6 @@ globalThis.WHERE_TEMPLATE = `
                  it. The card itself stays: the road knows the PLACES, but only
                  this row knows WHICH SAVED ROUTE they came from, and carries
                  swap, clear, save, the offline control and the badges. -->
-            <span class="td-route-applied-detail">
             <!-- The applied route states only what the OTHER surfaces cannot
                  (user request 2026-11-18: "here we don't need to show the name
                  again, the waypoints are not needed as we have the roadmap
@@ -429,31 +427,12 @@ globalThis.WHERE_TEMPLATE = `
               <span class="td-route-status-item is-cache" title="Cached offline" data-i18n-title="designer.route.cachedTitle" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="td-route-status-label" data-i18n="designer.route.cached">Cached</span></span>
               <span class="td-route-status-item is-partial" title="Partial offline coverage" data-i18n-title="designer.route.partialTitle" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="td-route-status-label" data-i18n="designer.route.partial">Partial</span></span>
             </span>
-              <!-- NO separate "View on map" chip (user request 2026-11-19: it and
-                   #td-route-preview "could be combined"). The preview thumbnail at
-                   the end of this row IS that control now — the shape you tap is
-                   the shape you open — so the row carries one affordance instead
-                   of a text button and a picture of the same thing. -->
-
-              <span class="td-cma-est" data-bind="td-route-cache-hint" hidden></span>
-              <button type="button" class="td-cma-btn td-cma-btn--cache" data-bind="td-route-cache" hidden><span data-bind="td-route-cache-label">💾 Cached</span></button>
-              <!-- STROKE glyph, not the 💾 emoji (user request 2026-11-19), and it
-                   swaps to a CHECK when the record is saved: the button then states
-                   the fact and stops being a control (see tdRefreshRouteActions). -->
-              <button type="button" class="td-route-action td-route-action--save" id="td-route-save" hidden>
-                <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgSave || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8"></path><path d="M7 3v5h8"></path></svg>'}</span> <span id="td-route-save-label" data-i18n="designer.canvas.map.saveRoute">Save to My Routes</span>
-              </button>
-              <button type="button" class="td-route-action td-route-action--dl" id="td-route-download" hidden
-                data-i18n="designer.where.cacheDownload">Download map</button>
-            </span>
-          </div>
           <!-- The ACTION line (user request 2026-11-19: "place the CTAs and map
                view in a second row and leave the first one for the segmented
                control, estimated time and estimated distance"). The offline
                control, Save, Download, Calculate and the map preview are the
                things you can DO with this route, so they ride their own row
                instead of competing with the identity line for width. -->
-          <div class="td-route-applied-foot">
             <!-- PRIMARY FIRST (user request 2026-11-19): the journey order of
                  the action row is Calculate / View steps → Save → Download /
                  offline → map → Directions → ✕. The thing most trips need is
@@ -481,7 +460,6 @@ globalThis.WHERE_TEMPLATE = `
               <span class="td-cma-est" data-bind="td-route-cache-hint" hidden></span>
               <button type="button" class="td-cma-btn td-cma-btn--cache" data-bind="td-route-cache" hidden><span data-bind="td-route-cache-label">💾 Cached</span></button>
             </span>
-          </div>
           <!-- A small map + the elevation profile (user request 2026-11-19: "we
                are missing a small map or something of the route … we are
                missing the route elevation profile"). Painted by

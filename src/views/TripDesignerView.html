@@ -10884,14 +10884,16 @@
   .td-route-applied {
     display: flex;
     flex-direction: row;
-    /* TWO ROWS (user request 2026-11-19: "place the CTAs and map view in a
-       second row"): the identity + facts line takes the full width and the
-       action line flows under it. The old nowrap + horizontal scroll is gone —
-       it is what forced every control onto a single line at the cost of hiding
-       actions off the right edge. */
-    flex-wrap: wrap;
+    /* ONE ROW (user request 2026-11-19: "keep this in 1 row"): the card is the
+       action row of the component, so its identity, badges, lifecycle actions,
+       map preview, Directions and ✕ all ride one line. Where the rail cannot
+       fit them the line scrolls inside the card rather than folding into a
+       second row or spilling out of it. */
+    flex-wrap: nowrap;
     align-items: center;
     gap: 6px 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
     /* A grid ITEM now (the bar places the capsule beside it where there is
        room); min-width:0 lets the detail line ellipsize instead of pushing the
        controls out of their row. */
@@ -10908,16 +10910,6 @@
   }
   .td-route-applied[hidden] {
     display: none;
-  }
-  /* The three wrappers are GROUPING ONLY now (user request 2026-11-19): the
-     card is the action row, and their children must be its flex items, not
-     nested lines of their own. display:contents keeps the DOM contracts (the
-     JS addresses ids inside them) while removing the extra boxes that turned
-     one row into three. */
-  .td-route-applied-row,
-  .td-route-applied-detail,
-  .td-route-applied-foot {
-    display: contents;
   }
   .td-route-applied-row {
     display: flex;
