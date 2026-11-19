@@ -75,6 +75,13 @@
   //   durationHours ≤ duration.quickWindowMaxHrs        (≤ this)  ⇒ short outing
   //   durationHours <  duration.dayWindowMaxHrs         (> above, < this) ⇒ day trip
   //
+  // A SINGLE OUTING WITH A KNOWN ROUTE is priced from its MOVING time, not from
+  // its window: the draft's distance (and climb) go through the shared pace
+  // estimator before this block, and the result arrives as the scenario's
+  // `activeHours` — the quick-outing offset below discounts a window, not a
+  // moving time that has already had its prep removed (user report 2026-11-19:
+  // a 15.1 km run in an 8h window was planned as 8h of running).
+  //
   // A trip that states its length in DAYS (an overnight or a multi-day trip)
   // does NOT use those thresholds, and does not use its hours at all: the day
   // count comes from the draft and every day is a full 24h clock. The first and

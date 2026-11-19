@@ -1396,7 +1396,13 @@
         hotAvailable: sim ? (_simDays > 1) : _hotAvailable(),
         tempKey: sim ? _simTemp : undefined,
         activity: sim ? _simActivity : (draft && (draft.activity || draft.sport || draft.type)),
-        durationHours: sim ? undefined : (draft && (Number(draft.durationHours) || Number(draft.hours) || Number(draft.totalHours))),
+        // The scenario's own ACTIVE hours when it has them: a trip with a route
+        // is priced from its moving time, and handing the planner the raw 8h
+        // window would call a 2h run a "long trip" again (see
+        // HydrationScenario.tripDraftScenario).
+        durationHours: sim ? undefined
+          : (((scen && Number(scen.activeHours)) || 0)
+            || (draft && (Number(draft.durationHours) || Number(draft.hours) || Number(draft.totalHours)))),
         // The panel IS the library now, so every meal in a slot has to be
         // present: the old cap of five was exactly what forced "My meals" to be
         // a second, longer list of the same meals. Ranking is unchanged — the
