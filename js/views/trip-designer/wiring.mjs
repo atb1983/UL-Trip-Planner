@@ -1195,9 +1195,39 @@ globalThis.tdMoveRouteEnd = function tdMoveRouteEnd(canvasEl, which, dir) {
   var pills = (container && typeof container.querySelectorAll === 'function')
     ? container.querySelectorAll('.td-location-pill-extra') : null;
   var count = pills ? pills.length : 0;
-  if (!count) return false;                             // no stop to swap with
   var state = (typeof tdGetState === 'function') ? tdGetState() : null;
   if (!state) return false;
+  if (!count) {
+    // NO STOP BETWEEN THE ENDPOINTS (user request 2026-11-19: "in this case it
+    // should allow me to move left (it would swap the destination and the start
+    // points)"). With nothing in between, the other END is the only neighbour
+    // there is, so the move swaps the two ends — the same "this place is now the
+    // start" meaning a stop swap carries, and the direction of travel reverses
+    // with it. Both ends must carry coordinates: swapping a located end with an
+    // empty slot would leave a route with no start to measure from.
+    var _coord = function (v) {
+      return v !== undefined && v !== null && v !== '' && isFinite(Number(v));
+    };
+    if (!_coord(state.originLat) || !_coord(state.originLon)
+        || !_coord(state.destLat) || !_coord(state.destLon)) return false;
+    var _ends = ['', 'Name', 'Lat', 'Lon'];
+    for (var e = 0; e < _ends.length; e++) {
+      var keyO = 'origin' + _ends[e];
+      var keyD = 'destination' + _ends[e];
+      var valO = state[keyO];
+      var valD = state[keyD];
+      if (valD === undefined) delete state[keyO]; else state[keyO] = valD;
+      if (valO === undefined) delete state[keyD]; else state[keyD] = valO;
+    }
+    if (typeof tdInvalidateInlineRoute === 'function') tdInvalidateInlineRoute(canvasEl);
+    if (typeof tdRenderLocationPills === 'function') {
+      try { tdRenderLocationPills(canvasEl, state); } catch (_) { /* best-effort */ }
+    }
+    if (typeof tdScheduleInspectorRefresh === 'function') {
+      try { tdScheduleInspectorRefresh(canvasEl); } catch (_) { /* best-effort */ }
+    }
+    return true;
+  }
   var slot = (which === 'origin') ? 1 : count;
   var endPrefix = (which === 'origin') ? 'origin' : 'destination';
   var slotPrefix = 'destination-' + slot;
