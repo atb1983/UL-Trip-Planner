@@ -117,13 +117,20 @@ function assert(condition, message) {
 // route at its activity's pace.
 (function routeMovingTimeBeatsTheWindow() {
   const routeHelpers = {
-    resolveActiveRoute: () => null,
+    // An associated saved route answers with its own profile label (a walk),
+    // which the scenario must OVERRIDE with the trip's activity.
+    resolveActiveRoute: (draft) => (draft && draft.routeId
+      ? { activity: '', transportMode: 'walk', waypoints: [{ lat: 1, lon: 1 }, { lat: 2, lon: 2 }] }
+      : null),
+    computeRouteStats: () => ({ dist: 18, ascent: 0 }),
+    routeElevationProfile: () => null,
     // The shared estimator's contract: seconds for the route at its pace.
     // `source: 'pace'` means no elevation profile, so a stated ascent is priced
     // with the same Naismith allowance the engine's model is built on.
     estimateRouteDurationSec: (route) => {
-      const km = Number(route && route.distance) || 0;
-      return km > 0 ? { sec: Math.round((km / 9) * 3600), source: 'pace', estimated: true } : null;
+      const km = Number(route && route.distance) || 18;
+      const kph = (route && route.activity === 'run') ? 9 : 5;
+      return km > 0 ? { sec: Math.round((km / kph) * 3600), source: 'pace', estimated: true } : null;
     },
   };
   const load = () => {
@@ -153,8 +160,15 @@ function assert(condition, message) {
     'climbing adds energy on top of the distance (got ' + climbedRes.totalCalories + ' vs ' + res.totalCalories + ')');
 
   // Climb is priced: 900 m adds 1.5 h of Naismith time to the same 15.1 km.
-  const hilly = load().tripDraftScenario({ activity: 'hike', durationDays: 1, durationHours: 8, distance: 15.1, ascent: 900 });
+  // Priced at the stub's run pace (9 km/h): 1.68h + 1.5h of Naismith climb = 3h.
+  const hilly = load().tripDraftScenario({ activity: 'run', durationDays: 1, durationHours: 8, distance: 15.1, ascent: 900 });
   assert(hilly.duration === 3, '900 m of climb is priced into the route\u2019s time (got ' + hilly.duration + ')');
+
+  // A SAVED ROUTE is priced at the TRIP's activity, not the route's own label:
+  // 18 km as a run is 2h, not the 3.5h a walking profile would answer.
+  const saved = load().tripDraftScenario({ routeId: 'r1', activity: 'run', durationDays: 1, durationHours: 8 });
+  assert(saved.duration === 2, 'a saved route is priced at the trip\u2019s activity (got ' + saved.duration + ')');
+  assert(saved.distanceKm === 18, 'and its own length is read when the draft states none (got ' + saved.distanceKm + ')');
 
   // No route figures: the window still decides, and nothing pretends otherwise.
   const noRoute = load().tripDraftScenario({ activity: 'run', durationDays: 1, durationHours: 8 });
