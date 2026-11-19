@@ -1658,3 +1658,67 @@ button.hnp-jstep-btn:hover{background:rgba(56,189,248,.1);border-color:rgba(56,1
 .hnp-recipe-caret .hnp-svg{width:12px;height:12px;display:block}
 .hnp-icon-more .hnp-svg{width:14px;height:14px}
 .hnp-details-switch .hnp-svg,.hnp-btn .hnp-svg{width:14px;height:14px;margin-right:4px}
+
+/* ── Meal editor · "Activities it suits" bubbles ───────────────────────────
+   The same gesture as the gear editor's tag bubbles, at this modal's density:
+   a chip per activity, an inline input and one-tap suggestions. Every control
+   is a real button or input, so keyboard and screen-reader behaviour is the
+   platform's; 36px is the shared compact-control height for rows inside the
+   dialog (the 44px target applies to the dialog's primary actions, which keep
+   their own size). */
+.hnp-bestfor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.hnp-bestfor-chips {
+  display: contents;
+}
+.hnp-bestfor-chip,
+.hnp-bestfor-suggest-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.35));
+  border-radius: 999px;
+  background: var(--surface-2, rgba(148, 163, 184, 0.12));
+  color: var(--text-primary, inherit);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.hnp-bestfor-chip {
+  border-color: var(--accent, currentColor);
+}
+.hnp-bestfor-suggest-btn[aria-pressed="true"] {
+  border-color: var(--accent, currentColor);
+  background: var(--accent-soft, rgba(59, 130, 246, 0.18));
+}
+.hnp-bestfor-input {
+  flex: 1 1 12rem;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--border, rgba(148, 163, 184, 0.35));
+  border-radius: 8px;
+  background: var(--surface-1, transparent);
+  color: var(--text-primary, inherit);
+  font: inherit;
+  font-size: 0.85rem;
+}
+.hnp-bestfor-input[aria-invalid="true"] {
+  border-color: var(--critical, #dc2626);
+}
+.hnp-bestfor-chip:focus-visible,
+.hnp-bestfor-suggest-btn:focus-visible,
+.hnp-bestfor-input:focus-visible {
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: 2px;
+}
+.hnp-bestfor-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
