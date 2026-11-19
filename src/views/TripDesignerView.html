@@ -11015,6 +11015,35 @@
   .td-route-applied-actions > .td-cma-btn {
     min-height: 44px;
   }
+  /* The two action chips ANSWER the pointer (user request 2026-11-19: "react if
+     hover over" View on map). They share `.td-route-fact` with the read-only
+     ascent/POI facts they sit beside, so they inherited a fact's styling —
+     nothing moved under the pointer and the row gave no sign that Directions and
+     View on map were pressable. Hover, press and focus-visible are all stated
+     here, in the accent the rest of the designer uses for an affordance. */
+  .td-route-applied-actions > .td-route-fact {
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+  .td-route-applied-actions > .td-route-fact:hover {
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 16%, transparent);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 55%, transparent);
+    color: var(--text-primary, #fff);
+    /* The SAME lift the sibling CTAs give (`.td-route-action:hover`), so the row
+       moves as one vocabulary instead of two. */
+    filter: brightness(1.15);
+    transform: translateY(-1px);
+  }
+  .td-route-applied-actions > .td-route-fact:active {
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 26%, transparent);
+  }
+  .td-route-applied-actions > .td-route-fact:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .td-route-applied-actions > .td-route-fact { transition: none; }
+  }
   /* The route actions draw STROKE SVGs, not emoji (user request 2026-11-19:
      "stroke svgs"): the glyph rides the button's own colour and weight, so the
      icons and the labels share one visual language instead of three emoji with
