@@ -38,6 +38,13 @@ var ForecastPlace = (function () {
 
   function coordOf(place) {
     if (!place || typeof place !== 'object') return null;
+    // A MISSING coordinate is not (0, 0). `Number(null)` is 0, so a name-only
+    // stop used to resolve to the Gulf of Guinea — which made it look pinned,
+    // sent it down the coordinate path, and hid the name-keyed cache entry it
+    // actually had (user report 2026-11-19: the typed destination showed an
+    // empty card although its forecast was cached).
+    if (place.lat === null || place.lat === undefined || place.lat === ''
+        || place.lon === null || place.lon === undefined || place.lon === '') return null;
     var lat = Number(place.lat);
     var lon = Number(place.lon);
     return (isFinite(lat) && isFinite(lon)) ? { lat: lat, lon: lon } : null;
