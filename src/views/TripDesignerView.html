@@ -10196,6 +10196,46 @@
     background: repeating-linear-gradient(to right, rgba(127, 127, 127, 0.45) 0 6px, transparent 6px 12px);
     pointer-events: none;
   }
+  /* ROUND TRIP (user request 2026-11-18): the road draws the way OUT, so the
+     way back is drawn under it — a dashed line ending in an arrow that points
+     at the start (the leftmost node). With only a start point it becomes a
+     spur sized from the trip's distance (--td-roadmap-spur, set by the
+     renderer). Decorative, so it never takes pointer or focus. */
+  .td-roadmap-return {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    padding-left: calc(var(--td-roadmap-dot, 20px) / 2);
+    font-size: 10px;
+    font-weight: 600;
+    color: color-mix(in srgb, var(--accent, #38bdf8) 80%, #cbd5e1);
+    pointer-events: none;
+  }
+  .td-roadmap-return[hidden] { display: none; }
+  .td-roadmap-return-line {
+    position: relative;
+    flex: 0 1 var(--td-roadmap-spur, 40%);
+    max-width: calc(100% - 96px);
+    height: 0;
+    border-bottom: 2px dashed color-mix(in srgb, var(--accent, #38bdf8) 55%, transparent);
+    border-radius: 0 0 8px 8px;
+  }
+  .td-roadmap-return[data-mode="loop"] .td-roadmap-return-line {
+    flex: 1 1 auto;
+    max-width: none;
+  }
+  /* Arrowhead pointing LEFT: the trip comes back to the start, which is this
+     left-to-right road's first node. */
+  .td-roadmap-return-line::after {
+    content: '';
+    position: absolute;
+    left: -1px;
+    top: -5px;
+    border-right: 6px solid color-mix(in srgb, var(--accent, #38bdf8) 75%, transparent);
+    border-top: 4px solid transparent;
+    border-bottom: 4px solid transparent;
+  }
   /* The node menu: a small sheet of the pill's own actions, anchored under the
      node. Fixed positioning keeps it out of the chain's overflow, and the
      translate centres it on the node it belongs to. */

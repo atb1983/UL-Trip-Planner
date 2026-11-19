@@ -931,6 +931,49 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
   // hiding it until "enough" points exist would hide the only way in.
   root.hidden = false;
   if (!track) return;
+  // ROUND TRIP (user request 2026-11-18): the road draws the way OUT only, so
+  // the way back has to be SAID. A dashed return line under the road, ending in
+  // an arrow that points at the start, is that statement. With nothing but a
+  // start point there is no measured return yet, so the line becomes a spur
+  // whose length grows with the trip's distance.
+  var retEl = canvasEl.querySelector('#td-roadmap-return');
+  if (retEl) {
+    var rtState = (typeof tdGetState === 'function') ? tdGetState() : null;
+    var isRoundTrip = !!(rtState && (rtState.roundTrip === true || rtState.roundTrip === 'true'));
+    var filledCount = 0;
+    for (var fsi = 0; fsi < slots.length; fsi++) { if (slots[fsi].filled) filledCount++; }
+    retEl.hidden = !isRoundTrip || filledCount === 0;
+    if (!retEl.hidden) {
+      var spurOnly = filledCount === 1;
+      retEl.setAttribute('data-mode', spurOnly ? 'spur' : 'loop');
+      var retLbl = (typeof retEl.querySelector === 'function')
+        ? retEl.querySelector('#td-roadmap-return-lbl') : null;
+      if (retLbl) {
+        var retFallback = spurOnly ? 'Out and back' : 'Returns to start';
+        var retKey = spurOnly ? 'designer.where.shape.outAndBack' : 'designer.where.shape.hint';
+        retLbl.textContent = (typeof tdResolveBadgeText === 'function')
+          ? tdResolveBadgeText(retKey, retFallback) : retFallback;
+        // The renderer replaces the static label, so the locale hook that would
+        // overwrite it must go (same rule the pills follow).
+        if (typeof retLbl.removeAttribute === 'function') retLbl.removeAttribute('data-i18n');
+      }
+      var rtKm = 0;
+      try {
+        rtKm = (rtState && typeof tdTripDistanceLabel === 'function'
+          && typeof tdTripDistanceLabel.km === 'function')
+          ? (Number(tdTripDistanceLabel.km(rtState)) || 0) : 0;
+      } catch (_) { rtKm = 0; }
+      if (retEl.style && typeof retEl.style.setProperty === 'function') {
+        if (spurOnly) {
+          // Longer trip, longer spur — clamped so a 500 km hop cannot draw a
+          // line across the panel.
+          retEl.style.setProperty('--td-roadmap-spur', Math.max(34, Math.min(190, 34 + rtKm * 5)) + 'px');
+        } else if (typeof retEl.style.removeProperty === 'function') {
+          retEl.style.removeProperty('--td-roadmap-spur');
+        }
+      }
+    }
+  }
   // Only the TRACK is rebuilt: the road's line and its Add-stop node are static
   // markup, so a re-render can neither drop the control nor duplicate it.
   while (track.firstChild) track.removeChild(track.firstChild);
@@ -1103,7 +1146,9 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
   var steps = (route && RU && typeof RU.routeSteps === 'function') ? RU.routeSteps(route) : [];
   var dirs = canvasEl.querySelector('#td-route-dirs');
   if (dirs) dirs.hidden = !(steps && steps.length);
-  var any = [elevEl, poiEl, dirs].some(function (el) {
+  // Directions is NOT part of this row any more (it moved to the applied
+  // route's badge line), so it must not keep the row visible on its own.
+  var any = [elevEl, poiEl].some(function (el) {
     return !!(el && !el.hidden);
   });
   box.hidden = !any;
