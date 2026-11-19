@@ -130,9 +130,55 @@
     return e;
   }
 
+  // ── Request cache: the same route is never paid for twice ─────────
+  // Directions themselves are LOCAL — the turn-by-turn steps ride on the
+  // applied route's `properties.segments` — so bandwidth is spent when a route
+  // is CALCULATED. Asking for the same route again (re-opening a saved route
+  // from two surfaces, pressing Calculate twice on an unchanged chain) used to
+  // POST the identical request again. Identical requests now share ONE promise
+  // and, once resolved, one stored feature (user request 2026-11-19: "cache the
+  // directions so if the user requests the directions for the same route we
+  // save some bandwidth").
+  var ROUTE_CACHE_MAX = 12;
+  var _routeCache = {};       // key → feature
+  var _routeInflight = {};    // key → Promise<feature>
+
+  /**
+   * Identity of a routing request: the resolved profile, the elevation flag and
+   * the coordinates rounded to ~1 m. Rounding keeps a re-render producing the
+   * same key; a genuinely moved point can never reuse another route's line.
+   */
+  function _routeCacheKey(o, coords) {
+    var parts = [];
+    for (var i = 0; i < coords.length; i++) {
+      var c = coords[i] || [];
+      var lon = Number(c[0]);
+      var lat = Number(c[1]);
+      parts.push((isFinite(lon) ? lon.toFixed(5) : '') + ',' + (isFinite(lat) ? lat.toFixed(5) : ''));
+    }
+    return profileFor(o.mode, o.activity) + '|' + (o.elevation !== false ? 'e' : 'n') + '|' + parts.join(';');
+  }
+
+  function _routeCacheStore(key, feature) {
+    var keys = Object.keys(_routeCache);
+    // Bounded: the OLDEST key goes first (insertion order), so a long session
+    // cannot grow this without limit.
+    if (keys.length >= ROUTE_CACHE_MAX && !_routeCache[key]) delete _routeCache[keys[0]];
+    _routeCache[key] = feature;
+  }
+
+  /** Drop every cached/in-flight route request (Reset, account change, tests). */
+  function clearRouteCache() {
+    _routeCache = {};
+    _routeInflight = {};
+  }
+
   /**
    * POST /providers/openrouteservice/route through the authenticated
    * server adapter and return the first GeoJSON feature.
+   *
+   * opts.fresh: skip the cache and replace it for this key (a user asking for
+   * a genuinely new calculation, e.g. after changing the profile elsewhere).
    * @returns {Promise<object>} feature (geometry.coordinates, properties)
    */
   function requestRoute(opts) {
@@ -149,7 +195,14 @@
     if (!api) {
       return Promise.reject(_routeError('ROUTING_UNAVAILABLE', 'Routing is temporarily unavailable.'));
     }
-    return Promise.resolve(api.apiRequest('/providers/openrouteservice/route', 'POST', {
+    var key = _routeCacheKey(o, coords);
+    if (!o.fresh) {
+      if (_routeCache[key]) return Promise.resolve(_routeCache[key]);
+      // A second identical request while the first is still in the air joins
+      // it instead of sending a duplicate POST.
+      if (_routeInflight[key]) return _routeInflight[key];
+    }
+    var pending = Promise.resolve(api.apiRequest('/providers/openrouteservice/route', 'POST', {
       profile: profileFor(o.mode, o.activity),
       coordinates: coords,
       elevation: o.elevation !== false
@@ -157,8 +210,20 @@
       var collection = response && response.route;
       var feat = collection && collection.features && collection.features[0];
       if (!feat) throw _routeError('ROUTE_NOT_FOUND', 'No route returned.');
+      _routeCacheStore(key, feat);
       return feat;
     });
+    // Settle the in-flight slot on BOTH outcomes: a rejected request is never
+    // cached (a failure must not become the answer to the next attempt), and a
+    // stale entry would make later attempts reuse a dead promise.
+    _routeInflight[key] = pending.then(function (feat) {
+      delete _routeInflight[key];
+      return feat;
+    }, function (err) {
+      delete _routeInflight[key];
+      throw err;
+    });
+    return _routeInflight[key];
   }
 
   /**
@@ -338,6 +403,7 @@
     profileFor: profileFor,
     exceedsCoordinateCap: exceedsCoordinateCap,
     requestRoute: requestRoute,
+    clearRouteCache: clearRouteCache,
     fetchElevations: fetchElevations,
     createGuard: createGuard,
     classifyError: classifyError,
