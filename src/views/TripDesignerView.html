@@ -11089,6 +11089,53 @@
   }
   .td-route-preview-spark { flex: 0 0 60px; width: 60px; min-width: 0; }
   .td-route-preview-spark[hidden] { display: none; }
+  /* THE THUMBNAIL SAYS WHAT IT DOES (user request 2026-11-19: "make it more
+     obvious that this is tappable and it will open the map"). It was a bare
+     shape answered only by a tooltip, so nothing on the surface said it was a
+     control. The frame is an INSET ring so it costs no layout, and a hint chip
+     carrying an expand glyph plus the accessible name's own words rides the
+     shape: always visible, brighter under the pointer and on keyboard focus. */
+  .td-route-preview {
+    position: relative;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--td-accent, #06b6d4) 38%, transparent);
+  }
+  .td-route-preview:hover,
+  .td-route-preview:focus-visible {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--td-accent, #06b6d4) 72%, transparent);
+  }
+  .td-route-preview-hint {
+    position: absolute;
+    left: 3px;
+    top: 3px;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 5px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--td-surface, #0b1220) 78%, transparent);
+    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
+    color: var(--td-accent, #06b6d4);
+    font-size: 8.5px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    line-height: 1;
+    white-space: nowrap;
+    /* The chip is a LABEL, not a second hit area: the whole shape stays one
+       target, so the pointer lands on the button however it is approached. */
+    pointer-events: none;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+  .td-route-preview-hint-ico { display: inline-flex; }
+  .td-route-preview-hint-ico svg { width: 1em; height: 1em; }
+  .td-route-preview:hover .td-route-preview-hint,
+  .td-route-preview:focus-visible .td-route-preview-hint {
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 22%, var(--td-surface, #0b1220));
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 75%, transparent);
+    color: #fff;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .td-route-preview-hint { transition: none; }
+  }
   /* ONE height for every control in the applied card (user report 2026-11-19:
      Save stood taller than Calculate). Save and Download sat under this 44px
      rule while Calculate — inside the sibling .td-route-actions wrapper — kept
