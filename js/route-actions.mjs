@@ -292,6 +292,10 @@ export function createRouteActions(host) {
     var opened = window.globalRightInspector.mountPanel('map', {
       routeId: String(route.id),
       routeName: route.name || '',
+      // The RECORD's activity, not the transport mode: a running route is
+      // transported on foot, so a mount that only knew `transportMode` showed
+      // the derived default (⛰️ Hiking) and a save could cement the wrong one.
+      activity: route.activity || '',
       waypoints: waypoints,
       transportMode: route.transportMode || 'walk',
       routeFeature: route.routeFeature || null

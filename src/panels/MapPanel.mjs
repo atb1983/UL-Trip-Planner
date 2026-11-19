@@ -1818,7 +1818,7 @@ import {
       // unwanted: the importer's confirm handler assigns _panelState.waypoints
       // outright, so a viewer that could reach it would overwrite the trip
       // route it was handed.
-      + (_readOnlyMode ? '' : '<div class="mp-popover-item" data-action="import-route" role="menuitem" tabindex="0" data-i18n="panel.map.importRoute"><span aria-hidden="true">' + _mpSvg('upload','📥') + '</span> Import route</div>')
+      + (_readOnlyMode ? '' : '<div class="mp-popover-item" data-action="import-route" role="menuitem" tabindex="0" data-i18n="panel.map.importRoute" hidden><span aria-hidden="true">' + _mpSvg('upload','📥') + '</span> Import route</div>')
       + '<div class="mp-popover-item" data-action="export-route" role="menuitem" tabindex="0" data-i18n="panel.map.exportGpx"><span aria-hidden="true">' + _mpSvg('download','📤') + '</span> Export route</div>'
       // Offline map: same warm/check/clear path as Saved Routes, scoped to the
       // route being edited here. Label flips to "💾 Cached (click to delete)"
@@ -3034,6 +3034,7 @@ import {
     var hintEl = _slotEl.querySelector('#mp-route-stops-hint');
     if (hintEl) hintEl.hidden = true;
     var h = '';
+    var routePath = _routePathCumulativeKm();
     if (!routing.length) {
       h = '<div class="mp-empty"><div class="mp-empty-ico" aria-hidden="true">' + _mpSvg('pin','📍') + '</div>'
         + '<div class="mp-empty-title" data-i18n="panel.map.noWaypoints">No waypoints yet</div>'
@@ -3053,6 +3054,14 @@ import {
           var totalD = 0;
           for (var td = 1; td <= rIdx; td++) {
             if (td < wps.length) totalD += _haversineKm(wps[td - 1].lat, wps[td - 1].lon, wps[td].lat, wps[td].lon);
+          }
+          // Measured along the LINE when the route has one (see
+          // _routePathCumulativeKm) — the straight hop is only the fallback.
+          var pathKm = _routeKmAtStop(routePath, rWp);
+          var prevPathKm = _routeKmAtStop(routePath, wps[rIdx - 1]);
+          if (pathKm != null) {
+            if (prevPathKm != null && pathKm >= prevPathKm) d = pathKm - prevPathKm;
+            totalD = pathKm;
           }
           meta = '<div class="mp-stop-meta"><span class="mp-stop-leg">→ ' + _fmtUnitDist(d) + '</span>'
             + (isLast ? '<span class="mp-stop-total">' + _fmtUnitDist(totalD) + ' total</span>' : '')
@@ -3224,6 +3233,7 @@ import {
     if (reorderHintEl) reorderHintEl.hidden = routingWps.length < 3;
     // Render route stops
     var routeH = '';
+    var routePath = _routePathCumulativeKm();
     if (!routingWps.length && !wps.length) {
       routeH = '<div class="mp-empty"><div class="mp-empty-ico" aria-hidden="true">' + _mpSvg('pin','📍') + '</div>'
         + '<div class="mp-empty-title" data-i18n="panel.map.noWaypoints">No waypoints yet</div>'
@@ -3256,6 +3266,14 @@ import {
           var totalD = 0;
           for (var td = 1; td <= rIdx; td++) {
             if (td < wps.length) totalD += _haversineKm(wps[td - 1].lat, wps[td - 1].lon, wps[td].lat, wps[td].lon);
+          }
+          // Measured along the LINE when the route has one (see
+          // _routePathCumulativeKm) — the straight hop is only the fallback.
+          var pathKm = _routeKmAtStop(routePath, rWp);
+          var prevPathKm = _routeKmAtStop(routePath, prevWp);
+          if (pathKm != null) {
+            if (prevPathKm != null && pathKm >= prevPathKm) d = pathKm - prevPathKm;
+            totalD = pathKm;
           }
           segDist = '<div class="mp-stop-meta"><span class="mp-stop-leg">→ ' + _fmtUnitDist(d) + '</span>'
             + (isLast ? '<span class="mp-stop-total">' + _fmtUnitDist(totalD) + ' total</span>' : '')
@@ -3996,6 +4014,43 @@ import {
       + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180)
       * Math.sin(dLon / 2) * Math.sin(dLon / 2);
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  // ── Distance ALONG the drawn route ────────────────────────────────────
+  // A stop's leg is what the traveller covers, not the chord between two pins:
+  // on an imported track the start and finish sit 3.9 km apart across a 14.4 km
+  // loop, and the row must state 14.4 km. When the mount carries route geometry
+  // (an imported GPX/KML track, an ORS line) each stop is mapped to its nearest
+  // vertex and the cumulative distance along the line is read there; with no
+  // line the caller keeps the straight hop it has always used.
+  function _routePathCumulativeKm() {
+    var coords = (_routeFeature && _routeFeature.geometry
+      && Array.isArray(_routeFeature.geometry.coordinates))
+      ? _routeFeature.geometry.coordinates : [];
+    if (coords.length < 2) return null;
+    var cum = [0];
+    for (var i = 1; i < coords.length; i++) {
+      cum.push(cum[i - 1] + _haversineKm(coords[i - 1][1], coords[i - 1][0], coords[i][1], coords[i][0]));
+    }
+    return { coords: coords, cum: cum };
+  }
+  /** Km along `path` at the vertex nearest `wp`, or null when there is no line.
+   *  Planar distance (metres, scaled at the stop's latitude) instead of a
+   *  haversine per vertex: a 1,000-point track times a 1,000-stop route would
+   *  otherwise run a million trig calls on every repaint. */
+  function _routeKmAtStop(path, wp) {
+    if (!path || !wp || typeof wp.lat !== 'number' || typeof wp.lon !== 'number') return null;
+    var latScale = 111320;
+    var lonScale = 111320 * Math.cos(wp.lat * Math.PI / 180);
+    var best = -1, bestD2 = Infinity;
+    for (var i = 0; i < path.coords.length; i++) {
+      var c = path.coords[i];
+      var dLat = (c[1] - wp.lat) * latScale;
+      var dLon = (c[0] - wp.lon) * lonScale;
+      var d2 = dLat * dLat + dLon * dLon;
+      if (d2 < bestD2) { bestD2 = d2; best = i; }
+    }
+    return best >= 0 ? path.cum[best] : null;
   }
 
   // ── Geocode via Nominatim and fly the map to the result ──
@@ -6884,14 +6939,18 @@ import {
     var metaEl = _slotEl.querySelector('#mp-route-details-meta');
     if (!metaEl) return;
     var summary = (feature && feature.properties && feature.properties.summary) || null;
+    // The recorded fallback is the SAVED record's stats (or a routing summary),
+    // never numbers measured from geometry alone: those are real for the stats
+    // cells, but a geometry-only route has no directions around them.
+    var useRecorded = !!summary || !!_savedRouteStats();
     var bits = [];
     var km = (summary && typeof summary.distance === 'number' && isFinite(summary.distance))
       ? summary.distance / 1000
-      : ((_lastNumericStats && typeof _lastNumericStats.distance === 'number') ? _lastNumericStats.distance : null);
+      : ((useRecorded && _lastNumericStats && typeof _lastNumericStats.distance === 'number') ? _lastNumericStats.distance : null);
     if (km != null && km > 0) bits.push(_fmtUnitDist(km));
     var durSec = (summary && typeof summary.duration === 'number' && isFinite(summary.duration))
       ? Math.round(summary.duration)
-      : ((_lastNumericStats && typeof _lastNumericStats.duration === 'number') ? _lastNumericStats.duration : null);
+      : ((useRecorded && _lastNumericStats && typeof _lastNumericStats.duration === 'number') ? _lastNumericStats.duration : null);
     // "~" because an ORS duration is a modelled pace, not a measurement — the
     // same marker the stats row puts on it.
     if (durSec != null && durSec > 0) bits.push('~' + _fmtDuration(durSec));
@@ -7212,10 +7271,70 @@ import {
     return _rdPaintStats(_slotEl, stats, { ids: _rdIds, t: _t, esc: _escM });
   }
 
+  /** Paint the SAVED record's measured stats (distance / ascent / descent /
+   *  duration). Returns false when this mount has no record — the caller then
+   *  measures the live route instead. */
+  function _paintSavedRouteStats() {
+    var savedStats = _savedRouteStats();
+    if (!savedStats || !_slotEl) return false;
+    var sDistNum = parseFloat(savedStats.distance) || 0;
+    var sAscentNum = Math.round(parseFloat(savedStats.ascent) || 0);
+    var sDurNum = Math.round(parseFloat(savedStats.duration) || 0);
+    // RT-1: a route saved before descent was persisted has no stored value —
+    // derive it from the real elevation we have rather than reporting 0, so
+    // re-saving an old route repairs the record instead of cementing the loss.
+    var sDescentNum = (typeof savedStats.descent === 'number' && isFinite(savedStats.descent))
+      ? Math.round(savedStats.descent) : _deriveRouteDescent();
+    // F3: the stored route IS the canonical source here (already metric).
+    _lastNumericStats = { distance: sDistNum, ascent: sAscentNum, descent: sDescentNum, duration: sDurNum };
+    // Stored numbers were measured when the route was calculated, so nothing
+    // here is marked estimated — the strip paints them as facts.
+    _paintStatsRow({
+      km: sDistNum, durationSec: sDurNum, ascentM: sAscentNum, descentM: sDescentNum
+    });
+    return true;
+  }
+
+  /** Stats for a route that has GEOMETRY but no routing summary (an imported
+   *  track): distance along the line, ascent/descent from its z values, and a
+   *  duration at the active transport's pace. Nothing is fabricated — the
+   *  elevation cells stay placeholders unless the line carries z. */
+  function _paintStatsFromGeometry(feature) {
+    var coords = (feature && feature.geometry && Array.isArray(feature.geometry.coordinates))
+      ? feature.geometry.coordinates : [];
+    if (coords.length < 2) { _paintStatsRow(null); return; }
+    var km = 0;
+    for (var i = 1; i < coords.length; i++) {
+      km += _haversineKm(coords[i - 1][1], coords[i - 1][0], coords[i][1], coords[i][0]);
+    }
+    var hasZ = coords[0].length >= 3;
+    var ascent = hasZ ? Math.round(_computeAscentFromCoords(feature) || 0) : null;
+    var descent = hasZ ? Math.round(_computeDescentFromCoords(feature) || 0) : null;
+    var durSec = Math.round((km / _transportSpeedKph(_currentTransport())) * 3600);
+    _lastNumericStats = {
+      distance: km,
+      ascent: ascent == null ? 0 : ascent,
+      descent: descent == null ? 0 : descent,
+      duration: durSec
+    };
+    _paintStatsRow({ km: km, durationSec: durSec, ascentM: ascent, descentM: descent });
+    _evaluateElevationVisibility();
+  }
+
   function _updateStatsFromRoute(feature) {
     if (!_slotEl) return;
     var summary = feature.properties && feature.properties.summary;
-    if (!summary) return;
+    // Imported TRACK geometry (GPX/KML) is a real line with its own elevation
+    // but no routing summary — no routing call ever ran. Reading only
+    // `summary` left all four cells at their placeholders while the profile
+    // beneath them drew the whole route (user report: "this is empty"). The
+    // saved record measured those numbers at import; with no record (a fresh
+    // ingest) the geometry itself is measured.
+    if (!summary) {
+      if (_paintSavedRouteStats()) return;
+      _paintStatsFromGeometry(feature);
+      return;
+    }
     var kmNum = summary.distance / 1000;
     var durSec = Math.round(summary.duration || 0);
     // Is the ascent a MEASUREMENT or a gap? A third coordinate exists only when
@@ -7289,23 +7408,7 @@ import {
     // duration — same source the SavedRoutes preview reads) instead of a
     // straight-line estimate, so the map Details and the saved-route preview
     // agree. Only falls through to the estimate for a brand-new draw.
-    var savedStats = _savedRouteStats();
-    if (savedStats) {
-      var sDistNum = parseFloat(savedStats.distance) || 0;
-      var sAscentNum = Math.round(parseFloat(savedStats.ascent) || 0);
-      var sDurNum = Math.round(parseFloat(savedStats.duration) || 0);
-      // RT-1: a route saved before descent was persisted has no stored value —
-      // derive it from the real elevation we have rather than reporting 0, so
-      // re-saving an old route repairs the record instead of cementing the loss.
-      var sDescentNum = (typeof savedStats.descent === 'number' && isFinite(savedStats.descent))
-        ? Math.round(savedStats.descent) : _deriveRouteDescent();
-      // F3: the stored route IS the canonical source here (already metric).
-      _lastNumericStats = { distance: sDistNum, ascent: sAscentNum, descent: sDescentNum, duration: sDurNum };
-      // Stored numbers were measured when the route was calculated, so nothing
-      // here is marked estimated — the strip paints them as facts.
-      _paintStatsRow({
-        km: sDistNum, durationSec: sDurNum, ascentM: sAscentNum, descentM: sDescentNum
-      });
+    if (_paintSavedRouteStats()) {
       _evaluateElevationVisibility();
       return;
     }

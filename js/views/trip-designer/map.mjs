@@ -1930,6 +1930,9 @@ globalThis.tdOpenRouteInMap = function tdOpenRouteInMap(canvasEl, route) {
       window.globalRightInspector.mountPanel('map', {
         routeId: r.id,
         routeName: r.name || '',
+        // The record's own activity — the transport mode cannot carry it
+        // (a run routes on foot, so the panel derived ⛰️ Hiking).
+        activity: r.activity || '',
         waypoints: wps,
         transportMode: r.transportMode || 'walk',
         routeFeature: r.routeFeature || null

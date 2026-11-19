@@ -1617,6 +1617,68 @@ async function runTests() {
   t.assert(noEtaSrc.indexOf('mp-wp-eta') === -1,
     'no dead .mp-wp-eta markup remains (the transport-speed table now feeds the duration estimate, not a per-row ETA)');
 
+  // ── 5d. An imported TRACK: activity, measured stats, route-length legs ─
+  console.log('\n5d. Imported-track activity, stats and stop distances');
+  // A GPX/KML track arrives as geometry with its own elevation and NO routing
+  // summary (no routing call ran). Three things used to break on the editor
+  // mount that opens it: the activity fell back to the transport default
+  // (⛰️ Hiking for a run), all four stats cells stayed at '--', and the stop
+  // legs were chord lengths (3.9 km across a 14.4 km loop).
+  var trackRecord = {
+    id: 'r-track', name: 'TRAIL CORTO', activity: 'running',
+    distance: 14.4, duration: 11520, ascent: 187, descent: 228,
+    transportMode: 'walk'
+  };
+  var trackFeature = {
+    geometry: { coordinates: [[-3.0, 40.0, 621], [-3.1, 40.0, 700], [-3.1, 40.1, 681]] },
+    properties: { source: 'gpx-import', points: 3 }
+  };
+  var trackWps = [
+    { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
+    { lat: 40.1, lon: -3.1, name: 'Finish', type: 'dest' }
+  ];
+  var trackWin = loadMapPanel({
+    addEventListener: function () {}, removeEventListener: function () {},
+    globalShowToast: function () {},
+    SavedRoutesPanel: { getRoutes: function () { return [trackRecord]; } },
+  });
+  var trackSlot = createElevSlotEl();
+  trackWin.MapPanel.mount(trackSlot, {
+    routeId: 'r-track', routeName: trackRecord.name, activity: 'running',
+    transportMode: 'walk', routeFeature: trackFeature, waypoints: trackWps,
+  });
+  t.assert(String(trackSlot.innerHTML).indexOf('mp-activity-pill-label">🏃 Running') !== -1,
+    'the imported route keeps its activity (Running, not the ⛰️ Hiking transport default)');
+  t.assert(/^14[.,]4 km$/.test(String(trackSlot._els['#mp-preview-dist'].textContent)),
+    'the distance cell shows the record\'s measured 14.4 km instead of the -- placeholder');
+  t.assert(/^~3h 12m$/.test(String(trackSlot._els['#mp-preview-dur'].textContent)),
+    'the duration cell shows the stored 3h 12m');
+  t.assert(/^\+187 m$/.test(String(trackSlot._els['#mp-preview-elev'].textContent)),
+    'the ascent cell shows the stored +187 m');
+  t.assert(/^228 m$/.test(String(trackSlot._els['#mp-preview-desc'].textContent)),
+    'the descent cell shows the stored 228 m');
+  var trackStops = String(trackSlot._els['#mp-route-stops'].innerHTML);
+  // The L-shaped line is ~19.6 km; the two ends are only ~14.0 km apart.
+  t.assert(/19[.,]6 km total/.test(trackStops),
+    'the stop total is measured ALONG the drawn route (~19.6 km), not the straight hop');
+  t.assert(trackStops.indexOf('14[.,]0 km total') === -1 && trackStops.indexOf('14.0 km total') === -1,
+    '...and the chord length is not offered as the route\'s total');
+  trackWin.MapPanel.unmount();
+
+  // No saved record (a fresh ingest): the GEOMETRY itself is measured, so the
+  // cells still fill instead of sitting empty beside a drawn profile.
+  var geomWin = loadMapPanel({ addEventListener: function () {}, removeEventListener: function () {} });
+  var geomSlot = createElevSlotEl();
+  geomWin.MapPanel.mount(geomSlot, {
+    routeName: 'Fresh track', activity: 'running', transportMode: 'walk',
+    routeFeature: trackFeature, waypoints: trackWps,
+  });
+  t.assert(/^19[.,]6 km$/.test(String(geomSlot._els['#mp-preview-dist'].textContent)),
+    'without a stored record the line\'s own length fills the distance cell');
+  t.assert(/^\+79 m$/.test(String(geomSlot._els['#mp-preview-elev'].textContent)),
+    '...and its real elevation gain (+621 → 700 → 681 = +79 m) fills the ascent cell');
+  geomWin.MapPanel.unmount();
+
   // ── 6. i18n attributes present in HTML ───────────────────────────────
   console.log('\n6. i18n attributes presence');
   var i18nWin = loadMapPanel();
@@ -2761,7 +2823,8 @@ async function runTests() {
     && /String\(routes\[r\]\.id\) === String\(id\)/.test(mpBootSrc)
     && /return _routeRecordById\(_editRouteId\);/.test(mpBootSrc),
     '_savedRouteStats looks the edited route up in the shared store (by string id)');
-  t.assert(/var savedStats = _savedRouteStats\(\);\s*if \(savedStats\)/.test(mpBootSrc),
+  t.assert(/if \(_paintSavedRouteStats\(\)\) \{/.test(mpBootSrc)
+    && /function _paintSavedRouteStats\(\) \{\s*var savedStats = _savedRouteStats\(\);\s*if \(!savedStats \|\| !_slotEl\) return false;/.test(mpBootSrc),
     '_updateStats prefers the saved route\'s real stats before the estimate');
   t.assert(/_paintStatsRow\(\{\s*km: sDistNum, durationSec: sDurNum, ascentM: sAscentNum, descentM: sDescentNum\s*\}\);/.test(mpBootSrc),
     'the saved route path hands its REAL stored numbers to the strip (not the x25 estimate)');
