@@ -8645,7 +8645,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.route.calcLabel': 'Directions',
     'designer.route.calcTitle': 'Step-by-step directions',
     // Applied-route row markers: the distance caveat for a route with no
-    // routed line, and the library state after Save to Routes.
+    // routed line, and the library state after Save to My Routes.
     'designer.route.estimatedTitle': 'No routed line — distance is a straight-line estimate',
     'designer.route.savedLabel': 'Saved',
     'designer.route.savedTitle': 'Saved to Routes',

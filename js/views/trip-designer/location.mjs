@@ -1623,7 +1623,7 @@ globalThis.tdWireLocationPills = function tdWireLocationPills(canvasEl) {
       // A chain edit must not leave a DERIVED route behind — the same rule
       // tdSetField applies on every point write. Without this, the cleared
       // trip kept its calculated line: the map card went on drawing it, the
-      // WHERE pair offered "Save to Routes" for a route with no end point,
+      // WHERE pair offered "Save to My Routes" for a route with no end point,
       // and the Offline & freshness card measured that stale route's area.
       // Library routes (an id) are untouched by design — they are the trip's
       // chosen route with their own Remove affordance.
