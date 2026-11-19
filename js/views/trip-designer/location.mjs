@@ -1356,11 +1356,27 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
   var strip = canvasEl.querySelector('#td-route-dist');
   if (!strip) return;
   var conn = canvasEl.querySelector('.td-route-conn');
+  // ONE writer for the estimate beside the distance it belongs to: the number
+  // and the time that needs it are two halves of one fact, so both come from
+  // this pass and neither can outlive the other.
+  function _tdWriteRouteTime(root, km) {
+    var el = root.querySelector('#td-route-time');
+    if (!el) return;
+    var txt = '';
+    try {
+      if (km > 0 && typeof tdEstimatedRouteTimeText === 'function') {
+        txt = tdEstimatedRouteTimeText({ distance: km });
+      }
+    } catch (_) { txt = ''; }
+    el.textContent = txt;
+    el.hidden = !txt;
+  }
   function _hideConn() {
     // Nothing measured: the stop rows must not keep a stale figure.
     if (typeof tdRenderStopDistances === 'function') {
       try { tdRenderStopDistances(canvasEl, null); } catch (_) { /* best-effort */ }
     }
+    _tdWriteRouteTime(canvasEl, 0);
     strip.hidden = true;
     if (conn) { conn.hidden = true; conn.setAttribute('aria-hidden', 'true'); }
   }
@@ -1409,6 +1425,9 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
       _roundPlanned ? '≈ {km} km planned round trip' : '≈ {km} km planned')
       .replace('{km}', _tdDistFmt(_plannedTotal));
     totalEl.textContent = _plannedText;
+    // The time of the SAME total, from the one derivation (user request
+    // 2026-11-19): row 1 states distance + estimated time together.
+    _tdWriteRouteTime(canvasEl, _plannedTotal);
     if (legsEl) legsEl.textContent = '';
     strip.hidden = false;
     if (conn) { conn.hidden = false; conn.removeAttribute('aria-hidden'); }
@@ -1464,6 +1483,7 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
   var totalText = tdResolveBadgeText(totalKey, totalFallback)
     .replace('{km}', _tdDistFmt(displayTotal));
   totalEl.textContent = totalText;
+  _tdWriteRouteTime(canvasEl, displayTotal);
   // The connector caption states the TOTAL; the leg breakdown is the sr-only
   // line inside it (and the tooltip), so extra stops widen the fact without
   // turning the connector into a wall of numbers.
