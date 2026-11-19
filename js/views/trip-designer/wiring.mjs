@@ -1392,6 +1392,22 @@ globalThis.tdWireAddStop = function tdWireAddStop(canvasEl) {
       if (typeof tdOpenRouteDirections === 'function') tdOpenRouteDirections(canvasEl);
     });
   }
+  // The applied route's map shortcut (user request 2026-11-19: "we need a
+  // shortcut so we can see the route in the map modal view"). The road shows the
+  // ORDER; the line, tiles and elevation live in the map modal — so this opens
+  // that same fullscreen surface (tdOpenRouteInMap) with the applied route
+  // already in it, instead of making the user find the Map panel.
+  var viewMapBtn = canvasEl.querySelector('#td-route-view-map');
+  if (viewMapBtn && !viewMapBtn._tdWired) {
+    viewMapBtn._tdWired = true;
+    viewMapBtn.addEventListener('click', function () {
+      var st = (typeof tdGetState === 'function') ? tdGetState() : null;
+      var route = canvasEl._tdRoute || (st && st.route) || null;
+      if (route && typeof tdOpenRouteInMap === 'function') {
+        try { tdOpenRouteInMap(canvasEl, route); } catch (_) { /* stays here */ }
+      }
+    });
+  }
 };;
 
 // ADD A STOP IN A GAP (user request 2026-11-18: "allow me to add stops in

@@ -10758,6 +10758,37 @@
     margin-right: 6px;
     color: color-mix(in srgb, var(--td-success, #10b981) 70%, transparent);
   }
+  /* Reading order in the band (user request 2026-11-19: "the order is not
+     correct"): duration → state badges → path facts → actions. Only the first
+     two are CSS-ordered, and neither is focusable, so the tab order still
+     follows the DOM (swap → Directions → map → cache → Save → Download → ✕). */
+  .td-route-applied-detail .td-route-detail-status { order: 1; }
+  .td-route-applied-detail .td-route-facts { order: 2; }
+  /* ONE centre line for every chip in the band (user request 2026-11-19: "some
+     elements are not vertically centered"). Each chip carries an emoji or an
+     SVG with its own line-height, so centring is asserted per item instead of
+     inherited from the row. */
+  .td-route-applied-row,
+  .td-route-applied-detail,
+  .td-route-facts,
+  .td-route-detail-status,
+  .td-route-status-item,
+  .td-route-applied-actions {
+    align-items: center;
+  }
+  .td-route-applied-btn,
+  .td-route-clear,
+  .td-route-fact,
+  .td-route-cma-btn--cache,
+  .td-route-action {
+    align-self: center;
+  }
+  .td-route-facts {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+  }
   .td-route-detail-status {
     display: inline-flex;
     align-items: center;
