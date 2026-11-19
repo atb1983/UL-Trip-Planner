@@ -412,6 +412,15 @@ globalThis.WHERE_TEMPLATE = `
               data-i18n-aria-label="designer.where.dirs" aria-label="Directions">
               <span aria-hidden="true">🧭</span> <span data-i18n="designer.where.dirs">Directions</span>
             </button>
+            <!-- SEE IT ON THE MAP (user request 2026-11-19): the road is a
+                 diagram, not a map. This opens the applied route in the SAME
+                 fullscreen map modal the Map panel mounts (tdOpenRouteInMap),
+                 so the line, tiles and elevation can be read without leaving
+                 WHERE. Wired once in tdWireAddStop beside Directions. -->
+            <button type="button" class="td-route-fact td-route-fact--map" id="td-route-view-map"
+              data-i18n-aria-label="designer.where.viewOnMap" aria-label="View on map" title="View on map">
+              <span aria-hidden="true">🗺️</span> <span data-i18n="designer.where.viewOnMap">View on map</span>
+            </button>
             <span class="td-cma-est" data-bind="td-route-cache-hint" hidden></span>
             <button type="button" class="td-cma-btn td-cma-btn--cache" data-bind="td-route-cache" hidden><span data-bind="td-route-cache-label">💾 Cached</span></button>
             <span class="td-route-applied-actions">
