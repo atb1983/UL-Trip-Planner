@@ -1373,10 +1373,15 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
     var val = (el && typeof el.querySelector === 'function')
       ? (el.querySelector('.td-route-time-val') || el.querySelector('[data-bind="td-route-time-val"]'))
       : null;
+    var lbl = (el && typeof el.querySelector === 'function')
+      ? (el.querySelector('.td-route-time-lbl') || el.querySelector('[data-bind="td-route-time-lbl"]'))
+      : null;
     if (val) val.textContent = show ? txt : '';
+    else if (lbl) { /* keep structure */ }
     else el.textContent = show ? txt : '';
     el.hidden = !show;
     if (!show) {
+      if (lbl) lbl.textContent = '';
       if (typeof el.removeAttribute === 'function') {
         el.removeAttribute('title');
         el.removeAttribute('aria-label');
@@ -1386,9 +1391,15 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
     var estimated = !!(opts && opts.estimated) || txt.indexOf('\u2248') === 0;
     var labelKey = estimated ? 'designer.where.facts.timeEstimated' : 'designer.where.facts.time';
     var labelFallback = estimated ? 'Estimated travel time' : 'Travel time';
+    var shortKey = estimated ? 'designer.where.facts.timeEstimatedShort' : 'designer.where.facts.timeShort';
+    var shortFallback = estimated ? 'Est. time' : 'Time';
     var label = (typeof tdResolveBadgeText === 'function')
       ? tdResolveBadgeText(labelKey, labelFallback)
       : labelFallback;
+    var shortLabel = (typeof tdResolveBadgeText === 'function')
+      ? tdResolveBadgeText(shortKey, shortFallback)
+      : shortFallback;
+    if (lbl) lbl.textContent = shortLabel;
     var full = label + ': ' + txt;
     if (typeof el.setAttribute === 'function') {
       el.setAttribute('title', full);
