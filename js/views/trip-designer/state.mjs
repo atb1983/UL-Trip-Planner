@@ -307,7 +307,6 @@ globalThis.WHERE_TEMPLATE = `
             <!-- The estimated TIME of the same total (user request 2026-11-19):
                  row 1 is the line's facts, so the duration belongs beside the
                  distance it was derived from, not only on the applied card. -->
-            <span class="td-route-time" id="td-route-time" hidden></span>
           </div>
           </div>
           <!-- Elevation rides ROW ONE (user request 2026-11-19): the facts of
@@ -325,9 +324,8 @@ globalThis.WHERE_TEMPLATE = `
                    tabindex"). A focusable non-interactive container was the old
                    affordance; the chip that already said what pressing it does is
                    the control, so the card needs no tab stop of its own. -->
-              <button type="button" class="td-route-check" id="td-route-swap"
-                data-i18n="designer.where.routeSwapShort" data-i18n-aria-label="designer.where.routeSwap">Change ›</button>
             </span>
+            <span class="td-route-time" id="td-route-time" hidden></span>
           </span>
         </div>
         <button type="button" class="td-route-trigger" id="td-route-open" aria-haspopup="true" aria-expanded="false" data-i18n-aria-label="designer.where.loadRouteAria" aria-label="Load a saved route into this trip">
