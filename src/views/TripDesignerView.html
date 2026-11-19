@@ -10140,6 +10140,14 @@
     outline-offset: 2px;
   }
 
+  /* It is a SIBLING of the route thumbnail now (user request 2026-11-19: "move
+     to the right of id=td-route-view-map"), not a member of the actions strip, so
+     it carries its own row alignment instead of inheriting the strip's. */
+  .td-route-applied > .td-route-fact--dirs {
+    align-self: center;
+    margin: 0;
+  }
+
   /* The step-by-step sheet: the road's Directions action, above every layer
      for the same reason the node menu is (it is transient: Escape or Close). */
   .td-route-dirs {

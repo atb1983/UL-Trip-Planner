@@ -408,19 +408,14 @@ globalThis.WHERE_TEMPLATE = `
               <span class="td-route-status-item is-partial" title="Partial offline coverage" data-i18n-title="designer.route.partialTitle" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="td-route-status-label" data-i18n="designer.route.partial">Partial</span></span>
             </span>
             <!-- EVERY route ACTION shares ONE row (user request 2026-11-19):
-                 Directions, View on map, the offline control, Save to My Routes
-                 and Download map are the things you can DO with this route, so
-                 they sit together at one height instead of being sprinkled
-                 between the state badges above them. Reading order is the
-                 journey: read the steps → see it on the map → keep it offline
-                 → keep it in the library. -->
+                 the offline control, Save to My Routes and Download map are the
+                 things you can DO with this route, so they sit together at one
+                 height instead of being sprinkled between the state badges above
+                 them. Directions LEFT this group (2026-11-19) to stand beside the
+                 thumbnail it describes; the rest keeps the journey order — keep it
+                 offline → keep it in the library. -->
             <span class="td-route-applied-actions">
-              <!-- Directions describes THIS route's steps (tdRefreshRouteFacts
-                   owns its visibility: only a routed line carries steps). -->
-              <button type="button" class="td-route-fact td-route-fact--dirs" id="td-route-dirs" hidden
-                data-i18n-aria-label="designer.where.dirs" aria-label="Directions">
-                <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgList || (window.UL_ICONS || {}).svgCopy || ''}</span> <span data-i18n="designer.where.dirs">Directions</span>
-              </button>              <!-- NO separate "View on map" chip (user request 2026-11-19: it and
+              <!-- NO separate "View on map" chip (user request 2026-11-19: it and
                    #td-route-preview "could be combined"). The preview thumbnail at
                    the end of this row IS that control now — the shape you tap is
                    the shape you open — so the row carries one affordance instead
@@ -481,6 +476,16 @@ globalThis.WHERE_TEMPLATE = `
               <span class="td-route-preview-hint-ico"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 3h6v6"></path><path d="M9 21H3v-6"></path><path d="M21 3l-7 7"></path><path d="M3 21l7-7"></path></svg></span>
               <span data-i18n="designer.where.viewOnMap">View on map</span>
             </span>
+          </button>
+          <!-- Directions stands to the RIGHT of the shape (user request 2026-11-19):
+               the thumbnail IS the line, so opening its steps belongs on the same
+               side of the card rather than back in the actions strip. It is a
+               sibling of the preview and of the ✕, still inside #td-route-applied,
+               which is where tdRefreshRouteFacts looks for it. A routed line with
+               steps shows it; anything else hides it. -->
+          <button type="button" class="td-route-fact td-route-fact--dirs" id="td-route-dirs" hidden
+            data-i18n-aria-label="designer.where.dirs" aria-label="Directions">
+            <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgList || (window.UL_ICONS || {}).svgCopy || ''}</span> <span data-i18n="designer.where.dirs">Directions</span>
           </button>
           <!-- ✕ is the card's LAST control (user request 2026-11-19), not the row's:
                the applied card is ONE flex line and the preview is part of it, so
