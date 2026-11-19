@@ -103,7 +103,7 @@ test.describe('Trip Designer fills the trip from a loaded route', () => {
             return el ? el.hidden : null;
           })(),
           meta: txt('#td-route-meta'),
-          ascent: txt('#td-route-detail-ascent'),
+          ascent: txt('#td-route-fact-ascent'),
           waypoints: txt('#td-route-detail-waypoints'),
         },
         strip: (() => {

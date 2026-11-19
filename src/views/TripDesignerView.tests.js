@@ -16670,17 +16670,16 @@ async function runTests() {
   // "distance & elevation estimated" caveat.
   await tester.group('applied chip: painted offline-map control + canonical distance/ascent', async (t) => {
     const stateSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'state.mjs'), 'utf8');
-    t.assert(/id="td-route-detail-distance"/.test(mjsSrc),
-      'the applied chip declares the canonical distance stat');
+    t.assert(/id="td-route-dist"/.test(mjsSrc) && !/id="td-route-detail-distance"/.test(mjsSrc),
+      'distance has ONE home (the shape/distance line), not a second copy in the applied chip');
     t.assert(!/td-route-detail-est/.test(mjsSrc) && !/td-route-est/.test(htmlSrc),
       'the old estimated distance/elevation marker is gone');
     t.assert(/function tdRefreshRouteDetailsCard[\s\S]*?_tdRouteCacheAction\(canvasEl\)[\s\S]*?refresh\(true\)/.test(mjsSrc),
       'applying a route refreshes the shared offline-map control');
     t.assert(/function tdSaveCalculatedRoute[\s\S]*?tdRefreshRouteDetailsCard\(canvasEl, saved\)/.test(mjsSrc),
       'saving a route repaints the applied-route row (the Saved marker lands immediately)');
-    t.assert(/td-route-status-item is-est/.test(stateSrc)
-      && /td-route-status-item is-saved/.test(stateSrc),
-      'the applied-route row declares estimate + saved markers');
+    t.assert(!/is-est/.test(stateSrc) && /td-route-status-item is-saved/.test(stateSrc),
+      'the applied row keeps the Saved marker only — the estimate lives on the distance line');
 
     const sb = buildSandbox();
     runDesigner(sb);
@@ -16713,8 +16712,8 @@ async function runTests() {
     sb.sandbox.tdApplyRoute(sb.canvas, manual);
     t.assert(refreshes.length >= 1,
       'applying a route paints the control (controller created + refresh called)');
-    const dist = sb.canvas.querySelector('#td-route-detail-distance');
-    const asc = sb.canvas.querySelector('#td-route-detail-ascent');
+    const dist = sb.canvas.querySelector('#td-route-dist');
+    const asc = sb.canvas.querySelector('#td-route-fact-ascent');
     const calc = sb.canvas.querySelector('#td-route-detail-status .td-route-status-item.is-calc')
       || sb.canvas.querySelector('.td-route-status-item.is-calc');
     t.assert(dist && dist.hidden === false && /(km|mi)/.test(dist.textContent || ''),
@@ -16723,10 +16722,9 @@ async function runTests() {
       'the row states the canonical ascent (got "' + (asc && asc.textContent) + '")');
     t.assert(!calc || calc.hidden === true,
       'a route with no calculated line does not show the Calculated badge');
-    const est = sb.canvas.querySelector('#td-route-detail-status .td-route-status-item.is-est')
-      || sb.canvas.querySelector('.td-route-status-item.is-est');
+    const est = sb.canvas.querySelector('#td-route-dist-est');
     t.assert(est && est.hidden === false,
-      'a route with no calculated line states its distance is a straight-line estimate');
+      'the distance line states a straight-line estimate for an unrouted route');
     const savedBadge = sb.canvas.querySelector('#td-route-detail-status .td-route-status-item.is-saved')
       || sb.canvas.querySelector('.td-route-status-item.is-saved');
     t.assert(!savedBadge || savedBadge.hidden === true,
@@ -16738,7 +16736,7 @@ async function runTests() {
         geometry: { type: 'LineString', coordinates: [[-3.10, 40.10], [-3.40, 40.40]] },
       },
     }));
-    const dist2 = sb.canvas.querySelector('#td-route-detail-distance');
+    const dist2 = sb.canvas.querySelector('#td-route-dist');
     const calc2 = sb.canvas.querySelector('#td-route-detail-status .td-route-status-item.is-calc')
       || sb.canvas.querySelector('.td-route-status-item.is-calc');
     t.assert(dist2 && dist2.hidden === false && /(km|mi)/.test(dist2.textContent || ''),
@@ -16747,7 +16745,7 @@ async function runTests() {
       t.assert(calc2.hidden === false,
         'a calculated route shows the Calculated badge');
     }
-    const est2 = sb.canvas.querySelector('.td-route-status-item.is-est');
+    const est2 = sb.canvas.querySelector('#td-route-dist-est');
     t.assert(!est2 || est2.hidden === true,
       'a calculated route drops the straight-line estimate marker');
     // Save to Routes promotes the inline route into the library (route.id now
@@ -17360,7 +17358,7 @@ async function runTests() {
     t.assert(soloApplied
       && soloApplied.querySelector('#td-route-detail-act').textContent === '🥾 Hike'
       && soloApplied.querySelector('#td-route-detail-stops') === null
-      && soloApplied.querySelector('#td-route-detail-ascent').hidden === true,
+      && sb.canvas.querySelector('#td-route-fact-ascent').hidden === true,
       'apply: no stop counter, and a zero ascent stat hides (activity still shown)');
     sandbox.tdClearRoute(sb.canvas);
     sandbox.tdApplyRoute(sb.canvas, savedRoute);
@@ -17380,7 +17378,7 @@ async function runTests() {
       // Ascent goes through the SHARED RouteUiHelpers.fmtRouteElev (the module
       // the page loads at boot), which groups thousands — so assert the VALUE,
       // not the ICU grouping style ('1,240 m' vs '1240 m' is the locale's call).
-      && /^\+ 1,?240 m$/.test(applied.querySelector('#td-route-detail-ascent').textContent),
+      && /1,?240 m/.test(sb.canvas.querySelector('#td-route-fact-ascent').textContent),
       'apply: applied chip is filled — name · meta (dist · dur) · activity · waypoints · ascent (no repeated path)');
     t.assert(details && details.hidden === false
       && details.querySelector('#td-route-details-name') && details.querySelector('#td-route-details-name').textContent === 'Sierra Grand Loop',

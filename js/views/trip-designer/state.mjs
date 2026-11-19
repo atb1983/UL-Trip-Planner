@@ -236,18 +236,16 @@ globalThis.WHERE_TEMPLATE = `
            count and the message can't disagree. -->
       <div class="td-stop-cap-hint" id="td-stop-cap-hint" role="status" hidden></div>
       <!-- ROUTE FACTS (user request 2026-11-18): one compact row under the road
-           states what the path IS — ascent, stops, the tagged POIs, whether its
-           map area is downloaded — and offers Directions when the router
-           returned steps. Every chip is written by tdRefreshRouteFacts
-           (location.mjs), which reads the SAME handles the other route surfaces
-           read (state.ascent/destinations, the loaded route's waypoints, the
-           applied card's own cache badges), so the row can never invent a fact
-           the route does not carry. -->
+           states what the path IS — ascent, the tagged POIs — and offers
+           Directions when the router returned steps. ONE statement per fact
+           (user request 2026-11-18: "combine all the elements, remove
+           duplications"): the distance and its estimate live once, on the
+           shape line below; the waypoint count belongs to the applied card;
+           the cache state belongs to the offline control that states it on its
+           own label. Filled by tdRefreshRouteFacts (location.mjs). -->
       <div class="td-route-facts" id="td-route-facts" role="group" aria-label="Route summary" data-i18n-aria-label="designer.where.facts.label" hidden>
         <span class="td-route-fact" id="td-route-fact-ascent" hidden></span>
-        <span class="td-route-fact" id="td-route-fact-stops" hidden></span>
         <span class="td-route-fact" id="td-route-fact-pois" hidden></span>
-        <span class="td-route-fact td-route-fact--cache" id="td-route-fact-cache" hidden></span>
         <button type="button" class="td-route-fact td-route-fact--dirs" id="td-route-dirs" hidden
           data-i18n-aria-label="designer.where.dirs" aria-label="Directions">
           <span aria-hidden="true">🧭</span> <span data-i18n="designer.where.dirs">Directions</span>
@@ -368,22 +366,17 @@ globalThis.WHERE_TEMPLATE = `
                  tagged in the Map panel reads the same here. Filled by
                  tdRefreshRouteDetailsCard. -->
             <span class="td-route-stat" id="td-route-detail-waypoints"></span>
-            <!-- Canonical distance: the trip's own distance (the value the
-                 Details pill reads and writes), filled by
-                 tdRefreshRouteDetailsCard. -->
-            <span class="td-route-stat" id="td-route-detail-distance"></span>
-            <span class="td-route-stat" id="td-route-detail-ascent"></span>
+            <!-- Distance and ascent are NOT repeated here (user request
+                 2026-11-18: "combine all the elements, remove duplications"):
+                 the trip's distance is stated once, on the shape/distance line
+                 above, and its ascent once, in the facts row. This row carries
+                 only what is unique to an applied route — activity, the
+                 waypoint count, and the calculated/saved/offline state. -->
             <span class="td-route-detail-status" id="td-route-detail-status" data-detail-route-status hidden>
               <!-- 📋 (not the retired checkmark SVG): the SAME calculated
                    marker the Saved Routes row draws, with the 💾/⚠️ offline
                    badges to its right. Hidden by default; shown only for a
                    routed/calculated route. -->
-              <!-- Straight-line marker (user request): a route with no
-                   routed geometry only has the haversine estimate, so the
-                   row says so instead of letting the number read as a
-                   measured distance. Mutually exclusive with Calculated —
-                   a routed line is not an estimate. -->
-              <span class="td-route-status-item is-est" title="Estimated (straight line)" data-i18n-title="designer.route.estimatedTitle" hidden><span aria-hidden="true">≈</span> <span class="td-route-status-label" data-i18n="designer.where.distEstimated">Estimated (straight line)</span></span>
               <span class="td-route-status-item is-calc" title="Route calculated" data-i18n-title="designer.route.calcTitle" hidden><span aria-hidden="true">${(window.UL_ICONS || {}).svgCopy || '📋'}</span> <span class="td-route-status-label" data-i18n="designer.route.calcLabel">Calculated</span></span>
               <!-- Saved marker (user request): saving promotes the inline
                    route into the library and the Save action disappears, so

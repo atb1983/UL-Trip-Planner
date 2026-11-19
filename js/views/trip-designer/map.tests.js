@@ -197,13 +197,14 @@ await check('a missing OfflineMapAction seam early-returns without throwing', as
     'the guard returns early and nothing is painted or synced');
 });
 
-// ── Applied-route row: straight-line estimate + Saved markers ───────────
-// The row under the applied chip states the TWO facts the Save flow changes:
-// that a route with no routed geometry only has a straight-line distance, and
-// that the route now lives in the library. Both read the shared provenance
-// seam, so the estimate marker can never contradict the Calculated marker, and
-// the Saved marker lands because tdSaveCalculatedRoute repaints the row from
-// the stored copy (the Save action itself disappears).
+// ── Applied-route row: Calculated + Saved markers ───────────────────────
+// The row under the applied chip states what is UNIQUE to an applied route — a
+// routed line, and that the route now lives in the library. Distance, ascent
+// and the straight-line estimate are NOT here (user request 2026-11-18:
+// "combine all the elements, remove duplications"): they have one home each on
+// the shape/distance line and the facts row, so this row can no longer state a
+// route's numbers twice. The Saved marker lands because tdSaveCalculatedRoute
+// repaints the row from the stored copy (the Save action itself disappears).
 const DETAIL_START = 'globalThis.tdRefreshRouteDetailsCard = function';
 const detailFnStart = mapSrc.indexOf(DETAIL_START);
 const detailFnSrc = mapSrc.slice(detailFnStart, mapSrc.indexOf('\n};', detailFnStart) + 3);
@@ -215,15 +216,12 @@ function makeAppliedChip() {
     '#td-route-meta': mk(),
     '#td-route-detail-act': mk(),
     '#td-route-detail-waypoints': mk(),
-    '#td-route-detail-ascent': mk(),
-    '#td-route-detail-distance': mk(),
   };
-  const items = { calc: { hidden: true }, est: { hidden: true }, saved: { hidden: true } };
+  const items = { calc: { hidden: true }, saved: { hidden: true } };
   const status = {
     hidden: true,
     querySelector(sel) {
       if (sel === '.td-route-status-item.is-calc') return items.calc;
-      if (sel === '.td-route-status-item.is-est') return items.est;
       if (sel === '.td-route-status-item.is-saved') return items.saved;
       return null;
     },
@@ -261,26 +259,28 @@ function refreshDetails(route) {
   return h;
 }
 
-process.stdout.write('\napplied-route row: straight-line estimate + Saved markers\n');
+process.stdout.write('\napplied-route row: Calculated + Saved markers\n');
 
-await check('a route with no routed line states its distance is a straight-line estimate', () => {
+await check('the row no longer restates distance, ascent or the estimate', () => {
   assert.ok(detailFnSrc.length > 0, 'the applied-row renderer was sliced out of map.mjs');
+  assert.equal(/td-route-detail-distance|td-route-detail-ascent|is-est/.test(detailFnSrc), false,
+    'distance, ascent and the estimate each have ONE home outside this row');
   const h = refreshDetails({
     name: 'Hand-drawn', activity: 'hiking', distance: 10.3,
     waypoints: [{ lat: 40.1, lon: -3.1 }, { lat: 40.4, lon: -3.4 }],
   });
-  assert.equal(h.items.est.hidden, false, 'the estimate marker is shown');
   assert.equal(h.items.calc.hidden, true, 'no Calculated marker without a routed line');
   assert.equal(h.items.saved.hidden, true, 'an inline route is not saved yet');
 });
 
-await check('a routed route swaps the estimate marker for Calculated', () => {
+await check('a routed route shows the Calculated marker', () => {
   const h = refreshDetails({
     name: 'Routed', activity: 'hiking',
-    routeFeature: { type: 'Feature', geometry: { type: 'LineString', coordinates: [[-3.1, 40.1], [-3.4, 40.4]] } },
+    // Three coordinates: the shared provenance rule treats a bare 2-point
+    // segment as an inferred estimate, not a routed line.
+    routeFeature: { type: 'Feature', geometry: { type: 'LineString', coordinates: [[-3.1, 40.1], [-3.25, 40.25], [-3.4, 40.4]] } },
     waypoints: [{ lat: 40.1, lon: -3.1 }, { lat: 40.4, lon: -3.4 }],
   });
-  assert.equal(h.items.est.hidden, true, 'a routed line is not an estimate');
   assert.equal(h.items.calc.hidden, false, 'the Calculated marker is shown');
 });
 
@@ -290,7 +290,6 @@ await check('a library route marks itself Saved in the applied row', () => {
     waypoints: [{ lat: 40.1, lon: -3.1 }, { lat: 40.4, lon: -3.4 }],
   });
   assert.equal(h.items.saved.hidden, false, 'the Saved marker follows the route id');
-  assert.equal(h.items.est.hidden, false, 'a straight-line saved route still states the estimate');
 });
 
 await check('saving repaints the applied row from the library copy', () => {
