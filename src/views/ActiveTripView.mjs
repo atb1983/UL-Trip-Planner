@@ -18688,13 +18688,50 @@ function atCurrentLocation(draft) {
       }
     }
   }
+  // A hand-built out-and-back (no destination, no saved route) has a derived
+  // Return stop as the final checkpoint of the chain; include it in the
+  // counter so this matches the waypoint check-in chain (e.g. 0/2, not 0/1).
+  var hasReturn = !(draft && draft.destination) && !(draft && draft.routeId);
+  var returnId = 'wp-return';
+  try {
+    if (window.WaypointCheckins && window.WaypointCheckins.RETURN_WP_ID) {
+      returnId = String(window.WaypointCheckins.RETURN_WP_ID);
+    }
+  } catch (_) { /* keep default */ }
+  var returnLogged = false;
+  if (hasReturn) {
+    for (var rci = 0; rci < checkins.length; rci++) {
+      if (checkins[rci] && String(checkins[rci].wpId) === String(returnId)) { returnLogged = true; break; }
+    }
+  }
+  var totalStops = wps.length + (hasReturn ? 1 : 0);
+  var arrivedStops = arrivedCount + (returnLogged ? 1 : 0);
+  if (returnLogged) {
+    var visited = Object.keys(seenArrived);
+    if (visited.indexOf(returnId) === -1) visited.push(returnId);
+    seenArrived[returnId] = true;
+    if (hasReturn && !lastArrival) {
+      lastArrival = {
+        name: (draft && (draft.originName || draft.origin)) || null,
+        lat: (draft && typeof draft.originLat === 'number') ? draft.originLat : undefined,
+        lon: (draft && typeof draft.originLon === 'number') ? draft.originLon : undefined,
+        index: wps.length,
+        wpId: returnId
+      };
+    }
+    var chainComplete = wps.length > 0 && totalStops > 0 && arrivedStops >= totalStops;
+    return {
+      waypoints: wps, current: current, complete: !!chainComplete, total: totalStops,
+      inTransit: inTransit, lastChecked: lastChecked,
+      arrivedCount: arrivedStops, lastArrival: lastArrival, start: wps[0] || null,
+      visitedIds: visited
+    };
+  }
+  var chainComplete = wps.length > 0 && totalStops > 0 && arrivedStops >= totalStops;
   return {
-    waypoints: wps, current: current, complete: complete, total: wps.length,
+    waypoints: wps, current: current, complete: !!(complete || chainComplete), total: totalStops,
     inTransit: inTransit, lastChecked: lastChecked,
-    arrivedCount: arrivedCount, lastArrival: lastArrival, start: wps[0] || null,
-    // The reached SET, for the one progress projection (TrailProgress). The
-    // hero needs a count; a projection needs to know WHICH stops, and asking
-    // the store a second time from each surface is how two answers happen.
+    arrivedCount: arrivedStops, lastArrival: lastArrival, start: wps[0] || null,
     visitedIds: Object.keys(seenArrived)
   };
 }
@@ -18961,16 +18998,6 @@ function atHydrateCurrentLoc(canvas, draft) {
   } else {
     hereLabel = _atT('at.hero.currentLoc.started', 'Check in at {name}', { name: String(targetLabel) });
   }
-  // If the Trip Dialer waypoint check-in suggestion is present, it owns the
-  // check-in prompt/action ("second one wins") — suppress this hero band.
-  try {
-    var sugDoc = (canvas && canvas.ownerDocument) || (typeof document !== 'undefined' ? document : null);
-    if (sugDoc && typeof sugDoc.querySelector === 'function' && sugDoc.querySelector('#tp-sug-checkin')) {
-      box.hidden = true;
-      atReleaseFooterHintSlot(canvas);
-      return;
-    }
-  } catch (_) { /* best-effort */ }
   if (nameEl) nameEl.textContent = hereLabel;
   // The count is stops REACHED, not the index of the stop ahead.
   if (metaEl) metaEl.textContent = (info.complete ? info.total : info.arrivedCount) + '/' + info.total;
