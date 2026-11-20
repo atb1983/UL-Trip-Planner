@@ -1051,6 +1051,7 @@
   .edit-modal-card .temp-pill[data-temp="any"] { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.2); color: var(--text-primary, #f8fafc); }
   .edit-modal-card .temp-pill[data-temp="range_gt18"] { background: rgba(251,146,60,0.13); border-color: rgba(251,146,60,0.45); color: #fb923c; }
   .edit-modal-card .temp-pill[data-temp="range15_18"] { background: rgba(252,211,77,0.13); border-color: rgba(252,211,77,0.45); color: #fcd34d; }
+.edit-modal-card .temp-pill[data-temp="range18_20"] { background: rgba(251,191,36,0.14); border-color: rgba(251,191,36,0.45); color: #fbbf24; }
   .edit-modal-card .temp-pill[data-temp="range12_15"] { background: rgba(94,234,212,0.13); border-color: rgba(94,234,212,0.45); color: #5eead4; }
   .edit-modal-card .temp-pill[data-temp="range8_12"] { background: rgba(103,232,249,0.13); border-color: rgba(103,232,249,0.45); color: #67e8f9; }
   .edit-modal-card .temp-pill[data-temp="range5_8"] { background: rgba(165,180,252,0.13); border-color: rgba(165,180,252,0.45); color: #a5b4fc; }
@@ -1709,7 +1710,7 @@
     };
     const tempLabels = Array.from(topDoc.querySelectorAll('.temp-pills-grid .temp-pill.active'))
       .filter(p => p.getAttribute('data-temp') !== 'any')
-      .map(p => TEMP_LABELS[p.getAttribute('data-temp')] || p.getAttribute('data-temp'));
+      .map(p => _tempLabel(p.getAttribute('data-temp')));
     const actLabels = Array.from(topDoc.querySelectorAll('.activity-pills-row .act-pill.active'))
       .filter(p => p.getAttribute('data-act') !== 'any')
       .map(p => {
@@ -2185,10 +2186,69 @@
   // exact vocabulary of the weight-type options and temperature pills in the
   // form so the toast reads the same as what the user sees on screen.
   const WT_LABELS = { 0: 'Base Weight', 1: 'Worn on Body', 2: 'Consumed' };
-  const TEMP_LABELS = {
-    any: 'Any temp', range_gt18: '>18°C', range15_18: '15–18°C', range12_15: '12–15°C',
-    range8_12: '8–12°C', range5_8: '5–8°C', range2_5: '2–5°C', range0_2: '0–2°C', range_lt0: '<0°C'
-  };
+  // ── ONE temperature table ───────────────────────────────────────────────
+  // The picker's pills used to be nine hardcoded buttons here, so the form kept
+  // its own 8-band vocabulary while the engine grew 18–20 °C and >20 °C: the
+  // dialog could not express either, and gear rated for them was unpickable
+  // (user report: "we are missing the 18–20º and the >20º ones. this needs to
+  // come from 1 single source of truth so this difference won't happen again").
+  //
+  // The table is `window.GearKit.TEMPS` — the canonical band list the engine,
+  // the optimizer, the pack and the temperature palette all read (and the same
+  // nine rows `js/gear-temp-bands.mjs` ships). Reading it at RENDER time, not at
+  // module-eval time, keeps the dialog working before the shell's module block
+  // has published the bridge.
+  function _tempBands() {
+    try {
+      const gk = window.GearKit;
+      if (gk && Array.isArray(gk.TEMPS) && gk.TEMPS.length) return gk.TEMPS;
+    } catch (_) {}
+    return [];
+  }
+  // Stored tokens keep the spelling the closet already holds (`range_lt0`,
+  // `range_gt18`); every other band's key IS its token.
+  function _tempTokenOf(key) {
+    if (key === 'lt0') return 'range_lt0';
+    if (key === 'gt18') return 'range_gt18';
+    return String(key || '');
+  }
+  function _tempEsc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  /** The pill row, coldest → hottest, then "Any". */
+  function _tempPillOptions(currentValue) {
+    const picked = window.globalSplitGearMultiValue(currentValue);
+    const has = (tok) => picked.indexOf(tok) !== -1;
+    const bands = _tempBands();
+    let out = '';
+    for (let i = 0; i < bands.length; i++) {
+      const b = bands[i] || {};
+      if (!b.key) continue;
+      const tok = _tempTokenOf(b.key);
+      const on = has(tok);
+      out += '<button type="button" class="temp-pill ' + (on ? 'active' : '') + '"'
+        + ' data-temp="' + _tempEsc(tok) + '" data-multi-val="' + _tempEsc(tok) + '"'
+        + ' aria-pressed="' + (on ? 'true' : 'false') + '">'
+        + (b.icon ? _tempEsc(b.icon) + ' ' : '') + _tempEsc(b.label || b.key) + '</button>';
+    }
+    const anyOn = has('any');
+    out += '<button type="button" class="temp-pill ' + (anyOn ? 'active' : '') + '" data-temp="any"'
+      + ' data-multi-val="any" aria-pressed="' + (anyOn ? 'true' : 'false') + '"'
+      + ' title="Selecting this clears specific temperature selections">🌡️ ANY TEMP</button>';
+    return out;
+  }
+  /** A token's label, from the same table the pills are drawn from. */
+  function _tempLabel(token) {
+    if (!token) return '';
+    if (token === 'any') return 'Any temp';
+    const bands = _tempBands();
+    for (let i = 0; i < bands.length; i++) {
+      const b = bands[i] || {};
+      if (b.key && (_tempTokenOf(b.key) === token || b.key === token)) return String(b.label || token);
+    }
+    return String(token);
+  }
 
   // Backpack-as-gear: SINGLE source for "is this item name a backpack?" —
   // shared by the open-time classification, the live drawer sync, and the
@@ -2380,12 +2440,12 @@
         tempPills.forEach(t => {
           window.globalToggleGearMultiPill(tempGroup, t, tempInput);
         });
-        filled.push('Temp: ' + tempPills.map(t => TEMP_LABELS[t] || t).join(', '));
+        filled.push('Temp: ' + tempPills.map(t => _tempLabel(t)).join(', '));
       } else {
         const tempPill = topDoc.querySelector(`.temp-pills-grid .temp-pill[data-temp="${rec.bestForTemp}"]`);
         if (tempPill) {
           tempPill.click();
-          filled.push('Temp: ' + (TEMP_LABELS[rec.bestForTemp] || rec.bestForTemp));
+          filled.push('Temp: ' + _tempLabel(rec.bestForTemp));
         }
       }
     }
@@ -3475,15 +3535,7 @@
                   </div>
                   <div class="emc-picker-help">Select all that apply. Choosing a specific range clears Any.</div>
                   <div class="temp-pills-grid emc-picker-options" role="group" aria-label="Best for temperature">
-                    <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_lt0') ? 'active' : ''}" data-temp="range_lt0" data-multi-val="range_lt0" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_lt0') ? 'true' : 'false'}">🏔️ &lt;0°C</button>
-                    <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range0_2') ? 'active' : ''}" data-temp="range0_2" data-multi-val="range0_2" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range0_2') ? 'true' : 'false'}">🧊 0–2°C</button>
-                    <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range2_5') ? 'active' : ''}" data-temp="range2_5" data-multi-val="range2_5" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range2_5') ? 'true' : 'false'}">❄️ 2–5°C</button>
-                    <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range5_8') ? 'active' : ''}" data-temp="range5_8" data-multi-val="range5_8" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range5_8') ? 'true' : 'false'}">🥶 5–8°C</button>
-                    <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range8_12') ? 'active' : ''}" data-temp="range8_12" data-multi-val="range8_12" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range8_12') ? 'true' : 'false'}">🌤️ 8–12°C</button>
-                    <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range12_15') ? 'active' : ''}" data-temp="range12_15" data-multi-val="range12_15" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range12_15') ? 'true' : 'false'}">🍃 12–15°C</button>
-                    <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range15_18') ? 'active' : ''}" data-temp="range15_18" data-multi-val="range15_18" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range15_18') ? 'true' : 'false'}">☀️ 15–18°C</button>
-                    <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_gt18') ? 'active' : ''}" data-temp="range_gt18" data-multi-val="range_gt18" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('range_gt18') ? 'true' : 'false'}">🔥 &gt;18°C</button>
-                    <button type="button" class="temp-pill ${window.globalSplitGearMultiValue(currentBestForTemp).includes('any') ? 'active' : ''}" data-temp="any" data-multi-val="any" aria-pressed="${window.globalSplitGearMultiValue(currentBestForTemp).includes('any') ? 'true' : 'false'}" title="Selecting this clears specific temperature selections">🌡️ ANY TEMP</button>
+                    ${_tempPillOptions(currentBestForTemp)}
                   </div>
                   <div class="emc-picker-footer emc-picker-footer--split">
                     <button type="button" class="btn-ghost emc-picker-clear" data-clear-multi="temp" style="padding:7px 10px;font-size:11px;">Clear to Any</button>
@@ -4123,9 +4175,9 @@
       const tempSummary = topDoc.getElementById('best-temp-summary');
       if (tempSummary) {
         const vals = window.globalSplitGearMultiValue(tempInput ? tempInput.value : 'any');
-        const labels = vals.map(v => TEMP_LABELS[v] || v).filter(Boolean);
+        const labels = vals.map(v => _tempLabel(v)).filter(Boolean);
         if (!labels.length || (labels.length === 1 && (vals[0] === 'any' || /any/i.test(labels[0])))) {
-          tempSummary.textContent = '🌡️ ' + (TEMP_LABELS.any || 'Any temp');
+          tempSummary.textContent = '🌡️ ' + _tempLabel('any');
         } else {
           tempSummary.textContent = labels.slice(0, 2).join(', ') + (labels.length > 2 ? (' +' + (labels.length - 2)) : '');
         }
