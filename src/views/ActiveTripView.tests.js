@@ -15947,14 +15947,19 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
         host.innerHTML.indexOf('at-tl-checks'), host.innerHTML.indexOf('Trip created')]) + ')');
   // ONE header row (user request 2026-11-20): the conditions door and the ⋯
   // filters share the tools row instead of the door taking a 44px row of its own.
-  var toolsIdx = host.innerHTML.indexOf('at-tl-tools');
+  // The trip window IS the header row now (user request 2026-11-20): its range
+  // is the conditions door and the ⋯ menu rides its right edge.
+  var toolsIdx = host.innerHTML.indexOf('at-tl-trip-window');
   var checksIdx = host.innerHTML.indexOf('at-tl-checks');
   var toolsRow = (toolsIdx === -1 || checksIdx === -1) ? '' : host.innerHTML.slice(toolsIdx, checksIdx);
   tester.assert(toolsRow.indexOf('data-at-tl-conditions') !== -1
+    && toolsRow.indexOf('at-tl-trip-range') !== -1
     && toolsRow.indexOf('at-tl-filters') !== -1
     && toolsRow.indexOf('data-at-tl-conditions') < toolsRow.indexOf('at-tl-filters'),
-    'the conditions door and the filters share ONE header row (got '
-      + toolsRow.slice(0, 260) + ')');
+    'the trip-window range is the conditions door and the filters ride its right edge (got '
+      + toolsRow.slice(0, 320) + ')');
+  tester.assert(toolsRow.indexOf('td-env-band-lbl') === -1,
+    'the band no longer repeats a "Trip window" caption above the two stamps');
   tester.assert(host.innerHTML.indexOf('Pre-departure checks · 3 of 3 done') !== -1,
     'the checklist says how far it got');
   tester.assert((host.innerHTML.match(/at-tl-row is-done[^>]*data-at-tl-kind="check-/g) || []).length === 3,
@@ -16133,11 +16138,12 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   // dialog carries duration, triggers, offline and checks, and the checks
   // cluster is repeated directly below the row, so restating them here only
   // made the timeline heavier.
-  var condDoorIdx = host.innerHTML.indexOf('at-tl-cond-txt');
-  var condDoor = condDoorIdx === -1 ? '' : host.innerHTML.slice(condDoorIdx, condDoorIdx + 200);
-  tester.assert(condDoor.indexOf('<b>Trip conditions</b></span>') !== -1
+  var condDoorIdx = host.innerHTML.indexOf('at-tl-trip-range');
+  var condDoor = condDoorIdx === -1 ? '' : host.innerHTML.slice(condDoorIdx, condDoorIdx + 520);
+  tester.assert(condDoor.indexOf('data-at-tl-conditions') !== -1
+    && condDoor.indexOf('td-env-range-time') !== -1
     && !/Day trip|Overnight|Offline ready| of \d+ checks/.test(condDoor),
-    'the conditions door is a label + chevron, not a second copy of the dialog (got '
+    'the conditions door is the trip-window range, not a second copy of the dialog (got '
       + condDoor + ')');
 
   // User report 2026-11-17: an overnight plan's dialog said "Day trip" while the
@@ -16439,11 +16445,11 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? orderHost : null; } },
     ORDER_DRAFT, ORDER_CS);
   var orderHtml = orderHost.innerHTML;
-  tester.assert(orderHtml.indexOf('at-tl-cond') !== -1
-    && orderHtml.indexOf('at-tl-cond') < orderHtml.indexOf('at-tl-checks')
+  tester.assert(orderHtml.indexOf('data-at-tl-conditions') !== -1
+    && orderHtml.indexOf('data-at-tl-conditions') < orderHtml.indexOf('at-tl-checks')
     && orderHtml.indexOf('at-tl-checks') < orderHtml.indexOf('Trip created'),
-    'the checklist renders under the trip conditions, above the dated rows (got '
-      + JSON.stringify([orderHtml.indexOf('at-tl-cond'), orderHtml.indexOf('at-tl-checks'),
+    'the checklist renders under the trip window, above the dated rows (got '
+      + JSON.stringify([orderHtml.indexOf('data-at-tl-conditions'), orderHtml.indexOf('at-tl-checks'),
         orderHtml.indexOf('Trip created')]) + ')');
   tester.assert(orderHtml.indexOf('Meals confirmed') < orderHtml.indexOf('Weather reviewed'),
     'and its own rows still read in clock order (meals 09:30 before weather 09:38) (got '
@@ -16456,11 +16462,11 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   w.atRenderBriefingTimeline(
     { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? untimedHost : null; } },
     ORDER_DRAFT, { weatherConfirmed: true, mealsConfirmedCount: 1 });
-  tester.assert(untimedHost.innerHTML.indexOf('at-tl-cond') !== -1
-    && untimedHost.innerHTML.indexOf('at-tl-cond') < untimedHost.innerHTML.indexOf('at-tl-checks')
+  tester.assert(untimedHost.innerHTML.indexOf('data-at-tl-conditions') !== -1
+    && untimedHost.innerHTML.indexOf('data-at-tl-conditions') < untimedHost.innerHTML.indexOf('at-tl-checks')
     && untimedHost.innerHTML.indexOf('at-tl-checks') < untimedHost.innerHTML.indexOf('Trip created'),
-    'an untimed checklist renders directly below the trip conditions (got '
-      + JSON.stringify([untimedHost.innerHTML.indexOf('at-tl-cond'),
+    'an untimed checklist renders directly below the trip window (got '
+      + JSON.stringify([untimedHost.innerHTML.indexOf('data-at-tl-conditions'),
         untimedHost.innerHTML.indexOf('at-tl-checks'),
         untimedHost.innerHTML.indexOf('Trip created')]) + ')');
   tester.assert(untimedHost.innerHTML.indexOf('Trip created')
@@ -16468,8 +16474,8 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'trip creation reads before a planned start that comes later (created 08:59, start 09:02)');
   tester.assert(untimedHost.innerHTML.indexOf('at-tl-checks')
     < untimedHost.innerHTML.indexOf('data-at-tl-kind="plannedStart"'),
-    'and above the planned-start strip, so nothing separates it from the conditions door (got '
-      + JSON.stringify([untimedHost.innerHTML.indexOf('at-tl-cond'),
+    'and above the planned-start strip, so nothing separates it from the trip window (got '
+      + JSON.stringify([untimedHost.innerHTML.indexOf('data-at-tl-conditions'),
         untimedHost.innerHTML.indexOf('at-tl-checks'),
         untimedHost.innerHTML.indexOf('data-at-tl-kind="plannedStart"')]) + ')');
 
