@@ -156,8 +156,16 @@
   }
 
   // PR-TF.1: km along the route for the latest GPS fix (scrubber cursor
-  // starts at the live position). Null → trailhead default.
+  // starts at the live position). Null → trailhead default. The shared reader
+  // owns the measurement; the body below is only the pre-boot fallback for a
+  // page that has not loaded js/elevation-profile.mjs yet.
   function _gpsCursorKm(route) {
+    try {
+      if (typeof window !== 'undefined' && window.ElevationProfile
+          && typeof window.ElevationProfile.gpsCursorKm === 'function') {
+        return window.ElevationProfile.gpsCursorKm(route);
+      }
+    } catch (_) { /* fall through to the local copy */ }
     if (typeof window === 'undefined' || !window.GpsTrail
         || typeof window.GpsTrail.positionAlongRouteKm !== 'function') return null;
     var coords = route && route.routeFeature && route.routeFeature.geometry

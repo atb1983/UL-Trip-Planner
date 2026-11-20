@@ -1104,6 +1104,34 @@
     };
   }
 
+  /**
+   * Where along this route the walker currently is, in km — the ONE reader the
+   * elevation surfaces use to start their cursor at the live GPS fix. Returns
+   * null when there is no fix, no trail recorder, or a route that carries no
+   * geometry; callers then default to the trailhead rather than inventing a
+   * position.
+   */
+  function gpsCursorKm(route) {
+    try {
+      if (typeof window === 'undefined' || !window.GpsTrail ||
+          typeof window.GpsTrail.positionAlongRouteKm !== 'function' ||
+          typeof window.GpsTrail.getFixes !== 'function') return null;
+      var coords = route && route.routeFeature && route.routeFeature.geometry
+        && route.routeFeature.geometry.coordinates;
+      if (!Array.isArray(coords) || coords.length < 2) return null;
+      var pts = [];
+      for (var i = 0; i < coords.length; i++) {
+        var c = coords[i];
+        if (c && typeof c[1] === 'number' && typeof c[0] === 'number') {
+          pts.push({ lat: c[1], lon: c[0] });
+        }
+      }
+      if (pts.length < 2) return null;
+      var km = Number(window.GpsTrail.positionAlongRouteKm(window.GpsTrail.getFixes(), pts));
+      return isFinite(km) && km > 0 ? km : null;
+    } catch (_) { return null; }
+  }
+
   /** Open the full profile in the shared modal. Returns false (and does
    *  nothing) when the series or the modal seam is missing. */
   function openProfileDialog(opts) {
@@ -1274,7 +1302,8 @@
     smoothPath: smoothPath,
     buildProfileDetail: buildProfileDetail,
     attachProfileScrubber: attachProfileScrubber,
-    openProfileDialog: openProfileDialog
+    openProfileDialog: openProfileDialog,
+    gpsCursorKm: gpsCursorKm
   };
 
   if (typeof window !== 'undefined') {
