@@ -972,19 +972,13 @@
     const progressStatus = document.getElementById('onboarding-progress-status');
     const progressPercent = document.getElementById('onboarding-progress-percent');
     const progressBar = document.getElementById('onboarding-progress-bar');
+    const progressFeed = document.getElementById('onboarding-progress-feed');
 
-    // Hide preview view controls
-    _dlgShow('onboarding-import-preview-view', 'none');
-    if (progressContainer) progressContainer.style.display = 'block';
-
-    // Progress between milestones. A REAL report sets the floor (never walked
-    // back); between reports a timer eases toward 92% so the bar keeps moving
-    // during slow server work. 100% only on real finish. An item feed shows
-    // per-item activity so the user sees it isn't stuck.
+    // Progress between milestones for the in-dialog (fallback) flow. A REAL
+    // report sets the floor (never walked back); between reports a timer eases
+    // toward 90% so the bar keeps moving during slow server work.
     let _shownPct = 0;
     let _creepTimer = null;
-    const progressFeed = document.getElementById('onboarding-progress-feed');
-    if (progressFeed) progressFeed.innerHTML = '';
     const _stopCreep = () => {
       if (_creepTimer && typeof clearInterval === 'function') clearInterval(_creepTimer);
       _creepTimer = null;
@@ -1016,39 +1010,37 @@
     };
     const _startCreep = () => {
       _stopCreep();
-      // The dialog is also evaluated by a bare test sandbox with no timers;
-      // without one the bar simply keeps the real milestones (as before).
       if (typeof setInterval !== 'function') return;
       var _ticks = 0;
       _creepTimer = setInterval(function () {
-        // A hidden block means the flow finished or failed: stop on its own so
-        // an abandoned run can never leave a timer behind.
         if (!progressContainer || progressContainer.style.display === 'none') { _stopCreep(); return; }
         _ticks++;
-        // Creep toward 90% (never near 100 — the tail belongs to real
-        // completion). It used to crawl to 98 in the same window the server
-        // seed was running, so during a slow sync the bar sat at 98% for
-        // seconds and then jumped to 100: "almost done" with no work left to
-        // show. Stopping at 90 keeps the movement honest (user report 2026-11).
         if (_shownPct < 90) {
           var ceiling = 90;
-          // Ease toward the ceiling; crawl very slowly in the high range so it
-          // keeps moving during long waits without overstating completion.
           var step = Math.max(0.12, (ceiling - _shownPct) * (_shownPct > 90 ? 0.02 : 0.07));
           _shownPct = Math.min(ceiling, _shownPct + step);
           _paintPct(_shownPct);
         }
-        // During a long server sync the feed can look static; add an occasional
-        // heartbeat so there's visible activity.
         if (_shownPct >= 60 && _ticks % 14 === 0 && progressFeed) {
           _pushFeed(_dlgT('panel.gearCloset.defaultsStillSyncing', 'Still syncing…'));
         }
       }, 220);
     };
+    const _showInlineProgress = () => {
+      _dlgShow('onboarding-import-preview-view', 'none');
+      if (progressFeed) progressFeed.innerHTML = '';
+      _shownPct = 0;
+      _paintPct(0);
+      if (progressContainer) progressContainer.style.display = 'block';
+    };
+
+    // Background gear import (shared progress pill via GearClosetPanel/DiscoveryPanel)
+    // so the dialog does not block the UI while the import runs.
+    const _bgJob = (typeof window !== 'undefined' && window.GearClosetPanel &&
+      window.GearClosetPanel.importJob) ? window.GearClosetPanel.importJob : null;
 
     if (activeOptions.defaults) {
       if (typeof window.globalImportDefaultGear !== 'function') {
-        if (progressContainer) progressContainer.style.display = 'none';
         _dlgShow('onboarding-import-preview-view', 'block');
         _applyDefaultsChrome();
         if (typeof window.globalShowToast === 'function') {
@@ -1057,15 +1049,6 @@
         }
         return;
       }
-      // ── BACKGROUND, NOT A BLOCKING BAR ────────────────────────────────
-      // The starter batch is dozens of server writes, and the modal held the
-      // whole app hostage behind its overlay while they landed (user request
-      // 2026-11-13: "do it in bg instead of blocking the ui"). When the gear
-      // panel's job runner is loaded, hand it the batch and CLOSE this dialog:
-      // progress goes to the shared background pill, the closet's empty state
-      // explains the wait, and the import outlives the modal.
-      const _bgJob = (typeof window !== 'undefined' && window.GearClosetPanel &&
-        window.GearClosetPanel.importJob) ? window.GearClosetPanel.importJob : null;
       if (_bgJob && typeof _bgJob.start === 'function') {
         window.globalCloseOnboardingImportDialog();
         _bgJob.start({
@@ -1087,6 +1070,7 @@
         return;
       }
 
+      _showInlineProgress();
       try {
         updateProgress(0, _dlgT('panel.gearCloset.defaultsImporting', 'Loading starter gear…'), _dlgT('panel.gearCloset.defaultsPreparingFeed', 'Preparing starter gear'));
         _startCreep();
@@ -1103,9 +1087,6 @@
           resultsEl.innerHTML = _dlgT('panel.gearCloset.defaultsResults', 'Loaded {n} starter gear items into your closet.')
             .replace('{n}', String(count));
         }
-        // Refresh the closet as soon as the import lands, not only when Done
-        // is pressed: closing the dialog with X must not leave the empty state
-        // up behind a successful import.
         if (typeof activeOptions.onComplete === 'function') {
           try { activeOptions.onComplete({ category: currentCategory, count: count }); } catch (_) {}
         }
@@ -1123,15 +1104,16 @@
       }
     }
 
-    updateProgress(30, "Preparing import batch...");
-    _startCreep();
+    // ── CSV/file import ─────────────────────────────────────────────────
+    // Prefer running in background (close dialog, show shared progress pill)
+    // so the UI stays usable during large imports.
+    const clearFirst = isClearFirst();
 
     // Payload cell hygiene for the seed below. A merged payload carries rows
     // copied out of the store, and JSON serialises a missing element as null —
     // so a column the stored row never had (or a CSV row shorter than its
     // header row) used to reach the RPC as null and the whole import was
-    // rejected with "Validation failed for 'seedCategoryServer': Invalid
-    // input". An absent cell is '' here, which is what the server stores anyway.
+    // rejected. An absent cell is '' here, which is what the server stores.
     // Server schema caps string cells at 5000 chars; truncate oversized values
     // so a long CSV field cannot fail the entire import.
     const _payloadCell = (c) => {
@@ -1141,33 +1123,15 @@
     };
     const _payloadRow = (row) => (Array.isArray(row) ? row.map(_payloadCell) : row);
 
-    try {
-      // Combine existing data with new unique rows to prevent overwriting server data.
+    const _buildImportRows = () => {
       const csvHeaders = currentParsed2D[0];
-      const uniqueNewRows = window._uniqueRowsToImport;
+      const uniqueNewRows = window._uniqueRowsToImport || [];
       let finalImportRows;
 
-      // Replace mode (the preview step's "Delete previous data" choice): skip
-      // the merge and replace the category entirely with the uploaded rows.
-      // Mirrors the Load Defaults path, which also wipes first.
-      const clearFirst = isClearFirst();
-
-      // If there is existing data in the database, merge it with the new unique rows.
       if (!clearFirst && currentDbRows && currentDbRows.length > 1) {
         const dbHeaders = currentDbRows[0];
         const existingRows = currentDbRows.slice(1).map(_payloadRow);
 
-        // Re-map new rows to match the database's column order to ensure data integrity.
-        const lowerCsvHeaders = csvHeaders.map(h => h.trim().toLowerCase());
-        const lowerDbHeaders = dbHeaders.map(h => String(h).trim().toLowerCase());
-
-        // Header comparison is NORMALIZED (letters + digits only). The CSV
-        // contract spells three columns with spaces ('Image URL',
-        // 'Best For Temp', 'Best For Activity') while the sheet library keys
-        // them space-free ('imageUrl', 'bestForTemp', 'bestForActivity'). An
-        // exact lowercase match therefore found no column for those three, left
-        // their cells blank, and the item came back with no image and both
-        // ratings reset to 'any' — from a file this app had just written.
         const normHeader = (h) => String(h == null ? '' : h).toLowerCase().replace(/[^a-z0-9]/g, '');
         const dbIndexByHeader = {};
         dbHeaders.forEach((h, i) => {
@@ -1185,107 +1149,118 @@
         });
         finalImportRows = [_payloadRow(dbHeaders), ...existingRows, ...reorderedNewRows];
       } else {
-        // No existing data, so just import the unique rows from the uploaded file.
         finalImportRows = [_payloadRow(csvHeaders), ...uniqueNewRows.map(_payloadRow)];
       }
+      return finalImportRows;
+    };
 
-      updateProgress(60, `Uploading ${window._successCount} rows to server...`);
-
-      // Send to server
-      await window.API.rpc('seedCategoryServer', currentCategory, finalImportRows); // This will now overwrite with the full merged dataset
-
-      // Replace mode: the category was just replaced server-side, so drop the
-      // stale local gear closet cache (cachedGearItems + td_gear_closet) to
-      // force a refetch. Only done AFTER the seed succeeds — a failed import
-      // leaves the existing cache intact.
+    const _clearMasterGearCacheIfReplace = () => {
       if (clearFirst && currentCategory === 'Master Gear') {
         window.cachedGearItems = undefined;
         try { window.localStorage.removeItem('td_gear_closet'); } catch (_) {}
-        // PR-SEP-6b (audit D7): the SECOND key, which this clear was missing.
-        //
-        // `td_gear_closet` and `trip_dialed_master_gear_cache` are one value in
-        // two keys. Clearing only the primary left the mirror holding the whole
-        // previous closet — and gearClosetStore.readPersisted() reads
-        // `getItem(KEY) || ls.getItem(MIRROR_KEY)`, so the very next read fell
-        // through to the mirror and handed the old closet straight back.
-        //
-        // So "Replace" silently did not replace: the global was cleared, the
-        // primary was cleared, and the app then read the pre-import items as if
-        // the clear had never happened. The user would see their old gear and
-        // the import would merge into it. This is the same class as the 67/53
-        // incident, arrived at through a one-sided CLEAR rather than a
-        // one-sided write.
-        //
-        // `src/components/gearClosetData.mjs:84-85` and `:97-98` already clear
-        // both keys — the pattern existed in the codebase; this site was the
-        // exception, and it is now aligned rather than documented as special.
         try { window.localStorage.removeItem('trip_dialed_master_gear_cache'); } catch (_) {}
       }
+    };
 
-      // Local storage cache updates
-      if (currentCategory === 'Master Gear' && typeof window.GearDataImporter !== 'undefined') {
-        updateProgress(85, _dlgT('panel.gearCloset.importSaving', 'Saving to your closet…'));
-        // Before the parse, hand the main thread back once (user report
-        // 2026-11: the import "seems to get stuck at 90% then after 10-20s it
-        // works"). Reading the file, parsing the CSV and the per-item detection
-        // pass below are synchronous: the browser cannot paint the 85% it was
-        // just handed until the whole block finishes, so the bar froze at
-        // whatever it had already drawn. One frame of air lets that progress
-        // become visible before the work starts.
-        const _yieldFrame = () => new Promise((resolve) => {
-          if (typeof setTimeout === 'function') setTimeout(resolve, 0);
-          else resolve();
+    const _postImportMasterGear = async (report) => {
+      if (!(currentCategory === 'Master Gear' && typeof window.GearDataImporter !== 'undefined')) return;
+      if (typeof report === 'function') report(85, _dlgT('panel.gearCloset.importSaving', 'Saving to your closet…'));
+      const _yieldFrame = () => new Promise((resolve) => {
+        if (typeof setTimeout === 'function') setTimeout(resolve, 0);
+        else resolve();
+      });
+      await _yieldFrame();
+      let parsedData = window.GearDataImporter.parseCSV(currentFile ? await new Promise((resolve) => {
+        const r = new FileReader();
+        r.onload = (e) => resolve(e.target.result);
+        r.readAsText(currentFile);
+      }) : '');
+
+      if (isAutofillEnabled() && typeof window.globalGearDetection !== 'undefined' && Array.isArray(parsedData)) {
+        parsedData.forEach(item => {
+          const itemName = item.name || item.Item || item.item || '';
+          const detected = window.globalGearDetection.detect(itemName);
+          if ((!item.category || !item.category.trim()) && (!item.Category || !item.Category.trim()) && detected.category) {
+            item.category = detected.category;
+          }
+          if ((!item.weight || item.weight === '0' || item.weight === 0) && detected.weightEstimateGrams) {
+            item.weight = detected.weightEstimateGrams;
+          }
+          if ((!item.bestForTemp || !item.bestForTemp.trim()) && detected.bestForTemp) {
+            item.bestForTemp = detected.bestForTemp;
+          }
+          if ((!item.bestForActivity || !item.bestForActivity.trim()) && detected.bestForActivity) {
+            item.bestForActivity = detected.bestForActivity;
+          }
+          if ((!item.subCategory || !item.subCategory.trim()) && detected.subCategory) {
+            item.subCategory = detected.subCategory;
+          }
         });
-        await _yieldFrame();
-        let parsedData = window.GearDataImporter.parseCSV(currentFile ? await new Promise((resolve) => {
-          const r = new FileReader();
-          r.onload = (e) => resolve(e.target.result);
-          r.readAsText(currentFile);
-        }) : '');
-
-        // Auto-fill missing fields if enabled
-        if (isAutofillEnabled() && typeof window.globalGearDetection !== 'undefined' && Array.isArray(parsedData)) {
-          parsedData.forEach(item => {
-            const itemName = item.name || item.Item || item.item || '';
-            const detected = window.globalGearDetection.detect(itemName);
-            if ((!item.category || !item.category.trim()) && (!item.Category || !item.Category.trim()) && detected.category) {
-              item.category = detected.category;
-            }
-            if ((!item.weight || item.weight === '0' || item.weight === 0) && detected.weightEstimateGrams) {
-              item.weight = detected.weightEstimateGrams;
-            }
-            if ((!item.bestForTemp || !item.bestForTemp.trim()) && detected.bestForTemp) {
-              item.bestForTemp = detected.bestForTemp;
-            }
-            if ((!item.bestForActivity || !item.bestForActivity.trim()) && detected.bestForActivity) {
-              item.bestForActivity = detected.bestForActivity;
-            }
-            if ((!item.subCategory || !item.subCategory.trim()) && detected.subCategory) {
-              item.subCategory = detected.subCategory;
-            }
-          });
-        }
-
-        // Filter parsedData duplicates if possible, or just overwrite with the full data
-        // Second breath: the detection loop above is also synchronous, and the
-        // cache write is what the reader is waiting on — let the label change
-        // before it lands rather than after.
-        await _yieldFrame();
-        await window.GearDataImporter.cacheData('Master Gear', parsedData);
-        window.API.rpc('importGearItemsBulk', parsedData).catch(function() {});
       }
+      await _yieldFrame();
+      await window.GearDataImporter.cacheData('Master Gear', parsedData);
+      window.API.rpc('importGearItemsBulk', parsedData).catch(function() {});
+    };
+
+    const _markImportCompleted = () => {
+      try {
+        localStorage.setItem(
+          (typeof window.getWelcomeSeenKey === 'function' ? window.getWelcomeSeenKey() : 'has_seen_welcome_message'),
+          'true'
+        );
+      } catch (_) {}
+    };
+
+    const runImportInBackground = async () => {
+      window.globalCloseOnboardingImportDialog();
+      _bgJob.start({
+        label: _dlgT('panel.gearCloset.importingClosetTitle', 'Importing gear to your closet'),
+        step: _dlgT('panel.gearCloset.importPreparing', 'Preparing import…')
+      });
+      try {
+        _bgJob.report(30, _dlgT('panel.gearCloset.importPreparing', 'Preparing import…'));
+        const finalImportRows = _buildImportRows();
+        _bgJob.report(60, `Uploading ${window._successCount || 0} rows to server...`);
+        await window.API.rpc('seedCategoryServer', currentCategory, finalImportRows);
+        _clearMasterGearCacheIfReplace();
+        await _postImportMasterGear((pct, msg) => _bgJob.report(pct, msg));
+        _markImportCompleted();
+        const importedCount = Number(window._successCount) || 0;
+        _bgJob.finish(importedCount);
+        if (typeof activeOptions.onComplete === 'function') {
+          try { activeOptions.onComplete({ category: currentCategory, count: importedCount }); } catch (_) {}
+        }
+      } catch (bgErr) {
+        console.error(bgErr);
+        var failMsg = ((bgErr && bgErr.message) || _dlgT('panel.gearCloset.importJobFailed', 'Import failed. You can try again.'));
+        _bgJob.fail(failMsg);
+      }
+    };
+
+    if (_bgJob && typeof _bgJob.start === 'function') {
+      return runImportInBackground();
+    }
+
+    // Fallback: inline in-dialog progress/results.
+    _showInlineProgress();
+    updateProgress(30, "Preparing import batch...");
+    _startCreep();
+
+    try {
+      const finalImportRows = _buildImportRows();
+      updateProgress(60, `Uploading ${window._successCount} rows to server...`);
+
+      await window.API.rpc('seedCategoryServer', currentCategory, finalImportRows);
+
+      _clearMasterGearCacheIfReplace();
+      await _postImportMasterGear((pct, msg) => updateProgress(pct, msg));
 
       updateProgress(100, "Import completed!");
-      localStorage.setItem(
-        (typeof window.getWelcomeSeenKey === 'function' ? window.getWelcomeSeenKey() : 'has_seen_welcome_message'),
-        'true'
-      );
+      _markImportCompleted();
 
       setTimeout(() => {
         if (progressContainer) progressContainer.style.display = 'none';
         document.getElementById('onboarding-import-results-view').style.display = 'block';
-        // The green Done button routes through globalCloseOnboardingImportDialog
-        // via globalFinishImportFlow; the X button already closes the dialog.
         const replaceMode = clearFirst;
         document.getElementById('onboarding-results-text').innerHTML = replaceMode
           ? `Successfully replaced the category with <b>${window._successCount}</b> entries from the file.`
@@ -1297,9 +1272,9 @@
 
     } catch (err) {
       console.error(err);
+      _stopCreep();
       updateProgress(0, "Import failed!");
       if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.import.failed','Failed to import file: {msg}'))||'Failed to import file: {msg}').replace('{msg}', err && err.message || ''), 'error');
-      // Fallback show upload screen again
       _dlgShow('onboarding-import-initial-view', 'block');
       if (progressContainer) progressContainer.style.display = 'none';
     }
