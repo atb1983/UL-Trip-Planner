@@ -378,11 +378,16 @@
       if (EP && typeof EP.openProfileDialog === 'function' && Array.isArray(elevPts) && elevPts.length >= 2) {
         var stops = (totalKm > 0 && typeof EP.stopsAlongRoute === 'function')
           ? (EP.stopsAlongRoute(route, elevPts, totalKm) || []) : [];
+        // Start the dialog's cursor where the walker actually is (user request
+        // 2026-11-20) — the same live-GPS reading the full panel's scrubber
+        // starts from, through the one shared reader. No fix → the trailhead.
+        var cursorKm = (typeof EP.gpsCursorKm === 'function') ? EP.gpsCursorKm(route) : null;
         var opened = EP.openProfileDialog({
           pts: elevPts,
           totalKm: totalKm,
           stops: stops,
           routeName: (route && route.name) || '',
+          initialKm: (cursorKm != null && cursorKm > 0) ? cursorKm : 0,
           title: _t('widget.elevation.detailTitle', 'Elevation profile')
         });
         if (opened) return true;

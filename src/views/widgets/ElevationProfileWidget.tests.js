@@ -372,12 +372,34 @@ async function runTests() {
     t.assert(opened.length === 1, 'a tap opens the interactive profile');
     t.assert(opened[0] && opened[0].pts && opened[0].pts.length === 5,
       'it hands over the route\'s own elevation series');
+    t.assert(opened[0] && opened[0].initialKm === 0,
+      'with no live fix the dialog opens at the trailhead');
     door._handlers.keydown[0]({ key: 'Enter', preventDefault() {}, stopPropagation() {} });
     t.assert(opened.length === 2, 'Enter opens it too (keyboard parity)');
     door._handlers.keydown[0]({ key: ' ' , preventDefault() {}, stopPropagation() {} });
     t.assert(opened.length === 3, 'Space opens it as well');
     door._handlers.keydown[0]({ key: 'a' });
     t.assert(opened.length === 3, 'other keys do nothing');
+
+    // The dialog opens FOCUSED at the live GPS point (user request 2026-11-20:
+    // "open the profile dialog focused at the trip's live GPS point, if
+    // available"). The km reader itself is measured in
+    // js/elevation-profile.tests.js against a real GpsTrail seam — this group
+    // only owns the wiring: the door asks the shared helper and hands its
+    // answer to the dialog as initialKm.
+    const gps = buildSandbox({ routes: [SAMPLE_ROUTE] });
+    const gpsOpened = [];
+    gps.sandbox.window.ElevationProfile = Object.assign({}, ElevationProfile, {
+      gpsCursorKm: function () { return 2.2; },
+      openProfileDialog: function (opts) { gpsOpened.push(opts); return true; }
+    });
+    vm.runInContext(stripEsm(mjsSrc), gps.sandbox);
+    const gpsSlot = buildMockSlot();
+    gps.sandbox.window.mountElevationProfileWidget(gpsSlot);
+    gpsSlot.querySelector('.ep-chart--door')._handlers.click[0]({ preventDefault() {}, stopPropagation() {} });
+    t.assert(gpsOpened.length === 1 && gpsOpened[0].initialKm === 2.2,
+      'the profile opens focused at the live GPS point (got '
+        + JSON.stringify(gpsOpened[0] && gpsOpened[0].initialKm) + ')');
 
     // A shell where the dialog cannot open falls through to the full panel —
     // the press never silently does nothing.

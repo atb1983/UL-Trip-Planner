@@ -696,6 +696,34 @@ group('openProfileDialog: the dialog it opens is scrubbable, not a picture', (t)
     'and its chart is wired for drag + keyboard (got ' + wired.join(',') + ')');
 });
 
+group('gpsCursorKm: the profile opens at the live fix, never at a guess', (t) => {
+  const route = { routeFeature: { geometry: { coordinates: [
+    [-3.81, 38.92], [-3.79, 38.94], [-3.77, 38.96]
+  ] } } };
+  const noTrail = loadElevationProfile({});
+  assert(t, noTrail.gpsCursorKm(route) === null,
+    'no trail recorder → no position, so the caller stays at the trailhead');
+  const withFix = loadElevationProfile({
+    GpsTrail: {
+      getFixes: function () { return [{ lat: 38.93, lon: -3.8 }]; },
+      positionAlongRouteKm: function (fixes, pts) {
+        return (fixes.length === 1 && pts.length === 3) ? 2.4 : -1;
+      }
+    }
+  });
+  assert(t, withFix.gpsCursorKm(route) === 2.4,
+    'the fix is measured along the route\'s own geometry (got ' + withFix.gpsCursorKm(route) + ')');
+  assert(t, withFix.gpsCursorKm({}) === null, 'a route with no geometry reports nothing');
+  const atStart = loadElevationProfile({
+    GpsTrail: {
+      getFixes: function () { return [{}]; },
+      positionAlongRouteKm: function () { return 0; }
+    }
+  });
+  assert(t, atStart.gpsCursorKm(route) === null,
+    'a fix measured at 0 km is the trailhead, not a position to advertise');
+});
+
 group('a tap opens the full profile, a scrub drag does not', (t) => {
   const handlers = {};
   const chart = {
