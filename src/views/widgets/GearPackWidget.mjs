@@ -9445,7 +9445,11 @@ function _gpRunPackAll(names, opts) {
       '.gpa-row.gpa-row--swap { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; column-gap:8px; padding:6px 0; } ' +
       '.gpa-row--swap .gpa-swap-lines { min-width:0; display:flex; flex-direction:column; gap:2px; } ' +
       '.gpa-row--swap .gpa-swap-lines[data-gpa-open-swap], .gpa-row--swap .gpa-swap-lines[data-gpa-open-swap-from] { cursor:pointer; border-radius:8px; padding:2px 4px; margin:-2px -4px; } ' +
-      '.gpa-row--swap .gpa-swap-lines[data-gpa-open-swap]:hover, .gpa-row--swap .gpa-swap-lines[data-gpa-open-swap-from]:hover { background:rgba(255,255,255,0.04); } ' +
+      // NO HOVER TINT on the press target (user request 2026-11-20: "remove the
+      // highlighting when hovering"). The two lines are already the row's name
+      // and its replacement, and the row paints its own marker when the swap
+      // costs fit — a grey box under the cursor added a second highlight that
+      // said nothing. The cursor and the focus ring still say it is a press.
       '.gpa-row--swap .gpa-swap-lines[data-gpa-open-swap]:focus-visible, .gpa-row--swap .gpa-swap-lines[data-gpa-open-swap-from]:focus-visible { outline:2px solid var(--accent, #06b6d4); outline-offset:1px; } ' +
       '.gpa-row--swap .gpa-swap-line { display:flex; align-items:baseline; gap:8px; min-width:0; font-size:11px; line-height:1.35; } ' +
       // A line's weight never wraps: a number broken after its unit reads as a
