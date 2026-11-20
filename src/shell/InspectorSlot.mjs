@@ -39,75 +39,6 @@ function _sheetT(key, fallback) {
   return fallback;
 }
 
-// Inspector routes use human-facing panel ids while WidgetRegistry metadata
-// uses the canonical widget names. Keep this bridge explicit so attribution
-// survives legacy route ids (and does not require duplicate *Full metadata).
-const _PANEL_WIDGET_ALIASES = {
-  'pitch-guide': 'Pitch',
-  skytime: 'Skyline',
-  lunar: 'LunarPhase',
-  celestial: 'Celestial',
-  'trip-history': 'TripHistory'
-};
-
-// Panels that are NOT widgets still have an owning plugin. The footer asks the
-// widget registry first (a Full widget knows its own owner), then the CANONICAL
-// plugin catalogue for a panel the fixture DECLARES, and only then this table.
-// Every id here is the SAME one `RailMounts._deployedTabPluginId` / the rail's
-// `_tabPluginId` gates its tab on, so the footer and the plugin gate cannot name
-// different products. It is now the last resort: the catalogue already covers
-// every panel declared under `surfaces.inspector`, so a new panel gets its
-// credit (and its label) from the fixture without a second list to keep in sync.
-const _PANEL_PLUGIN_IDS = {
-  'hydration-and-nutrition': 'hydrationNutrition',
-  'gear-checklist': 'gearManager',
-  // Set Location is the home-base ENTRY POINT: no extension owns it and none
-  // may switch it off (`ALWAYS_MOUNTABLE_PANELS`), so no plugin declares it in
-  // the fixture — which left its sheet with no footer at all (user report).
-  // It belongs to the always-on core, so that is what the credit names.
-  'set-location': 'system'
-};
-
-/**
- * The plugin that DECLARES this inspector panel.
- *
- * Read from the canonical catalogue (`window.pluginList`, generated from
- * `fixtures/plugin-surfaces.json5` → `surfaces.inspector`), so the panels the
- * fixture already files under a plugin — Gear Closet, Pack Optimiser, Crew,
- * Favourites, Stats, the planner — say so in their sheet footer (user report: the
- * condensed right-hand panels of gear closet / meal planner had no credit at
- * all, because the hand-written table only ever listed two panels).
- *
- * Returns null when the catalogue is absent (partial boots, Node suites) or when
- * no plugin declares the panel; the caller then falls back to its own table.
- */
-function _cataloguePanelPlugin(panelId) {
-  if (!panelId || typeof window === 'undefined') return null;
-  const list = window.pluginList;
-  if (!Array.isArray(list)) return null;
-  for (let i = 0; i < list.length; i++) {
-    const plugin = list[i];
-    const declared = plugin && plugin.surfaces && plugin.surfaces.inspector;
-    if (!Array.isArray(declared)) continue;
-    for (let j = 0; j < declared.length; j++) {
-      if (declared[j] && declared[j].panelId === panelId) return plugin.id || null;
-    }
-  }
-  return null;
-}
-
-function _panelWidgetMeta(registry, panelId) {
-  if (!registry || typeof registry.getMeta !== 'function') return null;
-  const names = [panelId];
-  if (_PANEL_WIDGET_ALIASES[panelId]) names.push(_PANEL_WIDGET_ALIASES[panelId]);
-  if (/Full$/.test(panelId)) names.push(panelId.replace(/Full$/, ''));
-  for (let i = 0; i < names.length; i++) {
-    const meta = registry.getMeta(names[i]);
-    if (meta) return meta;
-  }
-  return null;
-}
-
 export class InspectorSlot {
   /**
    * @param {string} [slotId='shell-inspector'] — DOM id of the slot container
@@ -442,10 +373,9 @@ export class InspectorSlot {
     if (typeof panel.refresh === 'function') {
       this._activeProps = props || null;
       try { panel.refresh(body, props); } catch (_) { /* best-effort */ }
-      // A repaint restores the panel's in-body status line; move it (and the
-      // credit) back into the one bottom strip so the drawer never grows a
-      // second copy of the same sentence.
-      try { this._applyPluginAttribution(body, this._activePanelId); } catch (_) { /* best-effort */ }
+      // A repaint restores the panel's in-body status line; move it back into
+      // the bottom strip so the drawer never shows two copies of the sentence.
+      try { this._applyPanelStatus(body); } catch (_) { /* best-effort */ }
       return true;
     }
     // Fallback: unmount + re-mount
@@ -524,10 +454,10 @@ export class InspectorSlot {
             </div>
           </div>
           <div class="rail-sheet-body"></div>
-          <!-- Condensed-only meta strip (status line + owning plugin), filled
-               by InspectorSlot._applyPluginAttribution. A sibling of the body
-               so a panel repaint cannot wipe it, and a sibling of the foot so
-               a footer-owning panel keeps its actions in every mode. -->
+          <!-- Condensed-only status strip, filled by
+               InspectorSlot._applyPanelStatus. A sibling of the body so a
+               panel repaint cannot wipe it, and a sibling of the foot so a
+               footer-owning panel keeps its actions in every mode. -->
           <div class="rail-sheet-meta" hidden></div>
           <!-- Panel-owned footer strip: a SIBLING below the scrollable body, so
                the actions it carries never scroll away and never overlay the
@@ -926,56 +856,34 @@ export class InspectorSlot {
 
     const mountTarget = body || c;
     panel.mount(mountTarget, panelProps);
-    // User request: every full-widget right panel says at the bottom which
-    // plugin owns that widget (e.g. "Weather plugin" on ForecastFull). The
-    // owning plugin comes from the canonical WidgetRegistry meta
-    // (pluginId), resolved for the Full variant first, then the base
-    // widget name; panels without a declared owner get no footer.
-    this._applyPluginAttribution(body, panelId);
+    // Move the panel's own status line ("available offline", "local
+    // summary") into the sheet's bottom strip so the body is only content.
+    this._applyPanelStatus(body);
     this._activePanelId = panelId;
     this.open();
     this._syncBackButton(c);
     return true;
-  }
-
-  /**
-   * Full-widget plugin attribution (user request): append a small footer
-   * under the sheet body saying which plugin owns the mounted Full widget.
-   * Resolution: panelId (e.g. 'ForecastFull') → WidgetRegistry meta
-   * pluginId (Full name first, then base name) → the plugin that DECLARES the
-   * panel in the canonical catalogue (`pluginList.surfaces.inspector`) → the
-   * two-panel fallback table → plugin label via
-   * window.__WIDGET_PLUGIN_LABELS (falling back to the raw pluginId).
-   * Panels without a declared owner (non-Full panels, base/system widgets
-   * without a pluginId) render no footer.
+  }  /**
+   * Lift a panel's own status line into the sheet's bottom meta strip.
+   *
+   * Panels render "available offline / local summary / cached" inside their
+   * body, where it reads as a second bar above the content. The strip is a
+   * sibling of the scrollable body, so the line survives the body rewrites
+   * async Full widgets perform when their RPC resolves. Only a panel that HAS
+   * a condensed pane is touched — a single-surface panel (the meal planner)
+   * keeps its status in its own body — and a panel with nothing to announce
+   * leaves the strip hidden.
    */
-  _applyPluginAttribution(body, panelId) {
-    if (!body || !panelId || typeof window === 'undefined' ||
-        typeof document === 'undefined' || typeof document.createElement !== 'function') return;
+  _applyPanelStatus(body) {
+    if (!body || typeof document === 'undefined' ||
+        typeof document.createElement !== 'function') return;
     // The strip is a SIBLING of the scrollable body, not a child: many
     // panels render a loading shell first, then REPLACE the body's
     // innerHTML when their RPC resolves. A strip inside the body would be
     // wiped by that rewrite; the sibling survives every repaint.
-    const host = (body && body.parentNode) || body;
     const c = this.container;
     const metaEl = c && c.querySelector && c.querySelector('.rail-sheet-meta');
 
-    // resolve the owning plugin (Full variant first, then base name, then
-    // the catalogue that DECLARES the panel, then the fallback table).
-    let pluginId = null;
-    let label = '';
-    const wr = window.WidgetRegistry;
-    if (wr && typeof wr.getMeta === 'function') {
-      const meta = _panelWidgetMeta(wr, panelId);
-      pluginId = (meta && meta.pluginId) || _cataloguePanelPlugin(panelId) ||
-        _PANEL_PLUGIN_IDS[panelId] || null;
-    }
-    if (pluginId) {
-      const labels = window.__WIDGET_PLUGIN_LABELS || {};
-      const fallbackLabel = labels[pluginId] || pluginId.charAt(0).toUpperCase() + pluginId.slice(1);
-      label = _sheetT('widget.gallery.plugin.' + pluginId, fallbackLabel) + ' ' +
-        _sheetT('shell.sheet.pluginSuffix', 'plugin');
-    }
 
     // The digest's own status line ("available offline / local summary") moves
     // into the same strip: the bottom edge is where the sheet already says
@@ -993,78 +901,31 @@ export class InspectorSlot {
       }
     }
 
-    const old = host.querySelector && host.querySelector('.sheet-plugin-credit');
-    if (old && old.parentNode) old.parentNode.removeChild(old);
-
-    // A minimal host (a test fixture or a pre-chrome mount) has no meta node:
-    // keep the old credit element so attribution never disappears there.
-    if (!metaEl) {
-      if (!pluginId) return;
-      const credit = document.createElement('div');
-      credit.className = 'sheet-plugin-credit';
-      credit.setAttribute('data-sheet-plugin', pluginId);
-      credit.textContent = label;
-      host.appendChild(credit);
-      return;
-    }
+    // No meta node (a test fixture or a pre-chrome mount): the status line
+    // simply stays in the panel body, where the panel put it.
+    if (!metaEl) return;
 
     metaEl.innerHTML = '';
-    const dropAttr = function (name) {
-      try { if (typeof metaEl.removeAttribute === 'function') metaEl.removeAttribute(name); } catch (_) { /* minimal host */ }
-    };
-    if (!pluginId && !statusText) {
+    try {
+      if (typeof metaEl.removeAttribute === 'function') metaEl.removeAttribute('data-sheet-plugin');
+    } catch (_) { /* minimal host */ }
+    if (!statusText) {
       metaEl.hidden = true;
-      dropAttr('data-sheet-plugin');
       return;
     }
 
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'sheet-meta-btn';
-    if (statusText) {
-      const st = document.createElement('span');
-      st.className = 'sheet-meta-status';
-      // ONE live region: the panel's own node was removed above, so the
-      // announcement still happens, exactly once.
-      st.setAttribute('role', 'status');
-      st.setAttribute('aria-live', 'polite');
-      st.textContent = statusText;
-      btn.appendChild(st);
-    }
-    if (pluginId) {
-      btn.setAttribute('data-sheet-plugin-open', pluginId);
-      btn.setAttribute('aria-label', label + ' — ' +
-        _sheetT('shell.sheet.openPluginSettings', 'Open extension settings'));
-      const cr = document.createElement('span');
-      cr.className = 'sheet-plugin-credit';
-      cr.setAttribute('data-sheet-plugin', pluginId);
-      cr.textContent = label;
-      btn.appendChild(cr);
-      metaEl.setAttribute('data-sheet-plugin', pluginId);
-    } else {
-      dropAttr('data-sheet-plugin');
-    }
-    metaEl.appendChild(btn);
+    // Plain status text, not a control: the strip used to double as a plugin
+    // settings shortcut, and with the credit gone there is nothing left for a
+    // button to name.
+    const st = document.createElement('span');
+    st.className = 'sheet-meta-status';
+    // ONE live region: the panel's own node was removed above, so the
+    // announcement still happens, exactly once.
+    st.setAttribute('role', 'status');
+    st.setAttribute('aria-live', 'polite');
+    st.textContent = statusText;
+    metaEl.appendChild(st);
     metaEl.hidden = false;
-
-    // One delegated listener for the strip's whole lifetime (the chrome is
-    // reused across panels); the plugin id is read from the row at click
-    // time, so a later mount cannot leave a stale destination behind.
-    if (!metaEl.__wired) {
-      metaEl.__wired = true;
-      metaEl.addEventListener('click', function (ev) {
-        const row = ev && ev.target && ev.target.closest
-          ? ev.target.closest('[data-sheet-plugin-open]') : null;
-        if (!row) return;
-        const pid = row.getAttribute('data-sheet-plugin-open');
-        if (!pid) return;
-        try {
-          if (typeof window.globalShowPanel === 'function') {
-            window.globalShowPanel('preferences', { section: 'plugins', plugin: pid });
-          }
-        } catch (_) { /* the sheet is optional chrome */ }
-      });
-    }
   }
 
   /**

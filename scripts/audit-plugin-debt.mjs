@@ -30,7 +30,7 @@
  *            is; WidgetCatalogue.mjs's registerMeta('<Name>', { pluginId })
  *            says who owns it. The app's own resolution rule applies: a
  *            `<Name>Full` panel id resolves its meta by Full name first, then
- *            by BASE name (InspectorSlot._applyPluginAttribution).
+ *            by BASE name (the inspector's panel routing).
  *   slots    surfaces.widget[].slot → pluginId, for entries the baselines key
  *            by SLOT rather than by file.
  *

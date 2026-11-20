@@ -1155,8 +1155,8 @@ async function runTests() {
       'the panel footer strip is NOT hidden in fullscreen (it owns the panel actions)');
     t.assert(/\.rail-sheet-wrapper\.fullscreen[^{]*\.rail-sheet-body\s*\{\s*padding:\s*0;/.test(shellHtml),
       'and the fullscreen body rule still sits in that block');
-    t.assert(/\.rail-sheet-wrapper\.fullscreen\s+\.sheet-plugin-credit\s*\{\s*display:\s*none;/.test(shellHtml),
-      'the plugin credit is condensed-only (hidden in fullscreen)');
+    t.assert(!/sheet-plugin-credit/.test(shellHtml),
+      'the shell styles no plugin-credit footer (user request: no credits on panels)');
     // The helper lives in ChromeMounts (loaded before all views).
     const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
     t.assert(/function\s+globalAnimateCanvasEnter\s*\(/.test(chromeSrc) &&
@@ -5978,128 +5978,38 @@ async function runTests() {
     const { InspectorSlot } = sb;
     const i = new InspectorSlot('shell-inspector');
 
-    // Full variant meta carries the pluginId → footer rendered with the
-    // plugin label + data-sheet-plugin.
-    const wxPanel = { mount: function (el) { el.innerHTML = 'wx-full'; }, unmount: function () {} };
-    i.registerPanel('ForecastFull', wxPanel);
-    const r = i.mountPanel('ForecastFull');
-    t.assert(r === true, 'ForecastFull mounts');
-    let credit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
-    t.assert(credit !== null, 'plugin attribution footer appended under the sheet body');
-    t.assert(credit && credit.textContent === 'Weather plugin',
-      'footer reads the owning plugin label (got "' + (credit && credit.textContent) + '")');
-    t.assert(credit && credit.getAttribute('data-sheet-plugin') === 'weather',
-      'footer carries data-sheet-plugin=weather');
+    // Retirement (user request 2026-11-20): panels carry NO plugin-credit
+    // footer. The sheet's bottom strip keeps only a panel's own status line,
+    // so a mount must create no credit node anywhere in the sheet and set no
+    // data-sheet-plugin attribution.
+    function mountWithoutCredit(panelId, mountedHtml) {
+      i.registerPanel(panelId, { mount: function (el) { el.innerHTML = mountedHtml; }, unmount: function () {} });
+      t.assert(i.mountPanel(panelId) === true, panelId + ' mounts');
+      t.assert(inspEl.querySelector('.sheet-plugin-credit') === null,
+        panelId + ' renders no .sheet-plugin-credit node');
+      t.assert(inspEl.querySelector('[data-sheet-plugin]') === null,
+        panelId + ' carries no data-sheet-plugin attribution');
+    }
+    mountWithoutCredit('ForecastFull', 'wx-full');
+    mountWithoutCredit('gear-closet', 'gear');
+    mountWithoutCredit('gear-optimizer', 'gear-opt');
+    mountWithoutCredit('hydration-and-nutrition', 'hnp');
+    mountWithoutCredit('set-location', 'loc');
+    mountWithoutCredit('favourites', 'fav');
+    mountWithoutCredit('pitch-guide', 'pitch');
+    mountWithoutCredit('preferences', 'plain');
 
-    // Regression (user report): the Forecast full panel showed NO credit.
-    // Root cause: async Full widgets (ForecastFull, InsightsFull, …) render
-    // a loading shell, then REPLACE the sheet body's innerHTML when their
-    // RPC resolves — a credit appended INSIDE the body was wiped. It must
-    // live on the sheet panel (sibling of the body) and survive a body
-    // innerHTML rewrite.
-    const bodyEl = inspEl.querySelector('.rail-sheet-body');
-    t.assert(bodyEl !== null, 'sheet chrome has a .rail-sheet-body');
-    t.assert(credit && bodyEl && credit.parentNode !== bodyEl,
-      'credit is not appended inside the body (async rewrites must not wipe it)');
-    // The credit now lives in the condensed meta strip at the sheet's bottom
-    // edge, which is itself a sibling of the body — same survival guarantee,
-    // one strip instead of a second floating footer.
-    const metaEl = inspEl.querySelector('.rail-sheet-meta');
-    t.assert(metaEl !== null && metaEl !== bodyEl,
-      'credit is hosted in the .rail-sheet-meta strip (sibling of the body)');
-    // Simulate the async widget rewrite (innerHTML setter clears children).
-    bodyEl.innerHTML = '<p>async refreshed forecast</p>';
-    credit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
-    t.assert(credit !== null && credit.textContent === 'Weather plugin',
-      'credit SURVIVES the async body innerHTML rewrite (was: wiped → no credit on ForecastFull)');
+    // The strip survives as the panel status surface, hidden when the mounted
+    // panel has nothing to announce.
+    const metaAfter = inspEl.querySelector('.rail-sheet-meta');
+    t.assert(metaAfter !== null, 'the sheet chrome still carries the meta strip');
+    t.assert(metaAfter && metaAfter.hidden === true,
+      'a panel with no status line leaves the strip hidden');
 
-    // Base-name fallback: panel registered as 'ScoreFull' with no own meta
-    // resolves through the base 'Score' meta.
-    const scPanel = { mount: function (el) { el.innerHTML = 'score-full'; }, unmount: function () {} };
-    i.registerPanel('ScoreFull', scPanel);
-    const r2 = i.mountPanel('ScoreFull');
-    t.assert(r2 === true, 'ScoreFull mounts');
-    credit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
-    t.assert(credit && credit.getAttribute('data-sheet-plugin') === 'insights',
-      'base-name meta fallback resolves Score → insights');
-
-    // Legacy route ids must resolve to their canonical widget metadata so
-    // the five affected full-panel surfaces all receive attribution.
-    const routedOwners = [
-      ['pitch-guide', 'pitch', 'Pitch Guide plugin'],
-      ['skytime', 'sky', 'Sky Map plugin'],
-      ['lunar', 'lunar', 'Lunar Forecast plugin'],
-      ['celestial', 'celestial', 'Celestial plugin'],
-      ['trip-history', 'history', 'History plugin']
-    ];
-    routedOwners.forEach(function (entry) {
-      i.registerPanel(entry[0], { mount: function (el) { el.innerHTML = entry[0]; }, unmount: function () {} });
-      t.assert(i.mountPanel(entry[0]) === true, entry[0] + ' route mounts');
-      const routedCredit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
-      t.assert(routedCredit && routedCredit.getAttribute('data-sheet-plugin') === entry[1],
-        entry[0] + ' route resolves its canonical plugin owner');
-      t.assert(routedCredit && routedCredit.textContent === entry[2],
-        entry[0] + ' route renders the canonical plugin label');
-    });
-
-    // A PANEL that is not a widget still has an owner. The meal planner's
-    // sheet read "Weather plugin" — the tracker WIDGET's old meta, reached
-    // through the registry — while the fixture has declared its own
-    // `hydrationNutrition` plugin since 2026-10 (rail tab, both slots and this
-    // panel).
-    //
-    // It used to be SKIPPED on the belief that the planner painted its own
-    // attribution; it does not (no credit markup in the panel), so the sheet
-    // was the one right-hand panel with nothing at the bottom (user report: "some
-    // plugins are missing the sheet-plugin-credit in their condensed version,
-    // i.e. gear closet, meal planner"). Resolved from the catalogue now.
-    i.registerPanel('hydration-and-nutrition', { mount: function (el) { el.innerHTML = 'hnp'; }, unmount: function () {} });
-    t.assert(i.mountPanel('hydration-and-nutrition') === true, 'the planner sheet mounts');
-    credit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
-    t.assert(credit && credit.getAttribute('data-sheet-plugin') === 'hydrationNutrition',
-      'the planner sheet credits its own declared plugin');
-    t.assert(credit && credit.textContent === 'Hydration & Nutrition plugin',
-      'the planner credit reads the canonical label (got "' + (credit && credit.textContent) + '")');
-
-    // Core panel attribution (user report: the Set Location sheet had NO
-    // footer). `set-location` is the home-base entry point — it opens even
-    // with every extension switched off — so no plugin declares it and it is
-    // credited to the always-on core through the last-resort table.
-    i.registerPanel('set-location', { mount: function (el) { el.innerHTML = 'loc'; }, unmount: function () {} });
-    t.assert(i.mountPanel('set-location') === true, 'the Set Location sheet mounts');
-    credit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
-    t.assert(credit && credit.getAttribute('data-sheet-plugin') === 'system',
-      'the Set Location sheet credits its owning plugin (was: no footer at all)');
-
-    // Catalogue-driven attribution: a panel the FIXTURE declares gets its
-    // credit even though no hand-written table lists it. Gear Closet and the
-    // Pack Optimiser are the reported cases — both are `gearManager` panels
-    // under `surfaces.inspector`, and both rendered no footer at all.
-    [['gear-closet', 'gearManager', 'Gear Manager plugin'],
-      ['gear-optimizer', 'gearManager', 'Gear Manager plugin'],
-      ['favourites', 'locations', 'Favourite Locations plugin']].forEach(function (entry) {
-      i.registerPanel(entry[0], { mount: function (el) { el.innerHTML = entry[0]; }, unmount: function () {} });
-      t.assert(i.mountPanel(entry[0]) === true, entry[0] + ' mounts');
-      const catCredit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
-      t.assert(catCredit && catCredit.getAttribute('data-sheet-plugin') === entry[1],
-        entry[0] + ' credits the plugin that declares it in the catalogue');
-      t.assert(catCredit && catCredit.textContent === entry[2],
-        entry[0] + ' renders that plugin\u2019s canonical label');
-    });
-
-    // The credit label and suffix use the shell i18n bridge too.
-    localeState.es = true;
-    i.mountPanel('pitch-guide');
-    credit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
-    t.assert(credit && credit.textContent === 'Guía de campamento extensión',
-      'Spanish shell bridge localizes the pitch credit label and suffix');
-
-    // No pluginId (non-Full panel / unknown widget) → no footer.
-    const plainPanel = { mount: function (el) { el.innerHTML = 'plain'; }, unmount: function () {} };
-    i.registerPanel('preferences', plainPanel);
-    i.mountPanel('preferences');
-    credit = inspEl.querySelector && inspEl.querySelector('.sheet-plugin-credit');
-    t.assert(credit === null, 'panels without a declared plugin owner render no footer');
+    // Source-level pin: the class is not created anywhere in the slot.
+    t.assert(fs.readFileSync(path.join(SHELL_DIR, 'InspectorSlot.mjs'), 'utf8')
+      .indexOf('sheet-plugin-credit') === -1,
+      'InspectorSlot.mjs no longer creates a plugin-credit footer');
 
     // ── Panel-owned footer strip ────────────────────────────────────────────
     // User request: the planner's gear-pack actions must sit at the bottom of

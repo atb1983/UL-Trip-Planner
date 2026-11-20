@@ -12905,13 +12905,12 @@ tester.group('Group 33-C2b — trail step opens the dedicated activetrip side pa
     'journal chip routes through globalShowPanel(journal), not mountPanel');
 });
 
-// ─── Group 33-C2c: AT side panels say which plugin provides the widget ─
-// User request: sidebar-opened right panels must mention at the bottom the
-// plugin that owns the widget (mirrors the rail-sheet .sheet-plugin-credit
-// footer). The Journal side panel credits the journal plugin; the Gear Pack
-// panel credits gearManager; the generic routed panels (weather, map, …)
-// credit theirs; base AT surfaces (activetrip) render no credit.
-tester.group('Group 33-C2c — AT side panels append the owning-plugin credit footer', function () {
+// ─── Group 33-C2c: AT side panels carry NO plugin-credit footer ─────
+// User request (2026-11-20): the "X plugin" footer is gone from every panel.
+// The sidebar-opened AT panels used to append one per mount; they now append
+// nothing — the panel is the panel, whatever plugin ships it. Pinned here so
+// the footer cannot creep back into a side panel.
+tester.group('Group 33-C2c — AT side panels append no plugin-credit footer', function () {
   const credits = [];
   function makePanelHost() {
     const host = {
@@ -12978,17 +12977,12 @@ tester.group('Group 33-C2c — AT side panels append the owning-plugin credit fo
   sandbox.window.mountActiveTripFull = function () {};
 
   sandbox.window.globalShowPanel('journal');
-  tester.assert(journalHost._credits.length === 1,
-    'journal panel appends ONE plugin credit (got ' + journalHost._credits.length + ')');
-  tester.assert(journalHost._credits[0].plugin === 'journal'
-    && journalHost._credits[0].text === 'Trip Journal plugin',
-    'journal credit reads "Trip Journal plugin" (got "' + journalHost._credits[0].text + '")');
+  tester.assert(journalHost._credits.length === 0,
+    'journal panel appends NO plugin credit (got ' + journalHost._credits.length + ')');
 
   sandbox.window.globalShowPanel('gear-checklist');
-  tester.assert(gearHost._credits.length === 1
-    && gearHost._credits[0].plugin === 'gearManager'
-    && gearHost._credits[0].text === 'Gear Manager plugin',
-    'gear panel credits the gearManager plugin (got "' + (gearHost._credits[0] && gearHost._credits[0].text) + '")');
+  tester.assert(gearHost._credits.length === 0,
+    'gear panel appends NO plugin credit (got ' + gearHost._credits.length + ')');
 
   // The started trip keeps its CONDITIONS card (user request 2026-11-20):
   // globalShowPanel('activetrip') hides the planning Briefing panel, so the
@@ -13000,7 +12994,7 @@ tester.group('Group 33-C2c — AT side panels append the owning-plugin credit fo
       return { id: (opts && opts.uid) || '' };
     },
   };
-  // Base AT surface: no owning plugin → no credit footer.
+  // Base AT surface: never had one, still none.
   sandbox.window.globalShowPanel('activetrip');
   tester.assert(activeHost._credits.length === 0,
     'activetrip (base surface) renders NO plugin credit (got ' + activeHost._credits.length + ')');
