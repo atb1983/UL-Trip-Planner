@@ -451,20 +451,32 @@
       } catch (_) { /* the next mount repaints anyway */ }
     };
     try {
-      Promise.resolve()
-        .then(function () {
-          return _meals() ? null : import('/js/stores/mealLibraryStore.mjs');
-        })
-        .then(function (mod) {
-          if (mod) _loaded.meals = mod;
-          return _planner() ? null : import('/js/services/MealPlanner.mjs');
-        })
-        .then(function (mod) {
-          if (mod) _loaded.planner = mod;
-          return _scenarioBridge() ? null : import('/js/services/HydrationScenario.mjs');
-        })
-        .then(function (mod) {
-          if (mod) {
+      // ONE BATCH, not five steps. These imports used to be chained — each
+      // `then` waited for the previous module to be fetched and evaluated
+      // before asking for the next — so the first open of the planner paid five
+      // sequential module round-trips before the shop/resupply half could
+      // paint (user report: "showing the meal planner takes too long"). Nothing
+      // here depends on anything else here, so they are asked for together and
+      // the panel repaints once when the batch lands.
+      var need = {
+        meals: !_meals(),
+        planner: !_planner(),
+        scenario: !_scenarioBridge(),
+        shopping: !_shopping(),
+        blocks: !_blocks(),
+      };
+      Promise.all([
+        need.meals ? import('/js/stores/mealLibraryStore.mjs') : null,
+        need.planner ? import('/js/services/MealPlanner.mjs') : null,
+        need.scenario ? import('/js/services/HydrationScenario.mjs') : null,
+        need.shopping ? import('/js/services/MealShoppingList.mjs') : null,
+        need.blocks ? import('/js/widgets/HydrationScenarioBlocks.mjs') : null,
+      ])
+        .then(function (mods) {
+          if (mods[0]) _loaded.meals = mods[0];
+          if (mods[1]) _loaded.planner = mods[1];
+          if (mods[2]) {
+            var mod = mods[2];
             _loaded.scenario = {
               calculate: mod.calculateScenario,
               normalizeScenario: mod.normalizeScenario,
@@ -485,26 +497,19 @@
               temperatures: mod.TEMPERATURES
             };
           }
-          return _shopping() ? null : import('/js/services/MealShoppingList.mjs');
-        })
-        .then(function (mod) {
           // The shopping list's ONE derivation. Without it the list would have
           // to be re-derived here, which is the second answer this service
-          // exists to prevent — so the panel waits one repaint instead.
-          if (mod) _loaded.shopping = mod;
-          return _blocks() ? null : import('/js/widgets/HydrationScenarioBlocks.mjs');
-        })
-        .then(function (mod) {
+          // exists to prevent.
+          if (mods[3]) _loaded.shopping = mods[3];
           // The resupply plan. The widget publishes it on the scenario bridge;
           // this import is the partial-boot door, the same two-path arrangement
-          // the panel already uses for its other owners.
-          if (mod) {
+          // the panel uses for its other owners. The overflow verdict the
+          // \u26a0\ufe0f row asks before it paints travels with it, so the door
+          // exposes the whole block rather than one half of it.
+          if (mods[4]) {
             _loaded.blocks = {
-              resupplyPlanHtml: mod.resupplyPlanHtml,
-              // The overflow verdict the \u26a0\ufe0f row asks before it paints (the
-              // same rule the bars use), so the partial-boot door exposes the
-              // whole block rather than one half of it.
-              carryLimitOverflow: mod.carryLimitOverflow,
+              resupplyPlanHtml: mods[4].resupplyPlanHtml,
+              carryLimitOverflow: mods[4].carryLimitOverflow,
             };
           }
           done(true);
