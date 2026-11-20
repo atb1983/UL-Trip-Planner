@@ -95,7 +95,7 @@
     + '.htfp-duration{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}.htfp-duration input{width:100%;accent-color:var(--htfp-blue);cursor:pointer}.htfp-duration-value{min-width:54px;padding:4px 8px;border-radius:8px;background:rgba(56,189,248,.1);color:#e0f2fe;text-align:center;font:850 12px Sora,Inter,sans-serif;transition:background .2s ease,border-color .2s ease,transform .2s ease,box-shadow .2s ease}.htfp-duration-value:hover{background:rgba(56,189,248,.18);border-color:rgba(56,189,248,.4);transform:translateY(-1px);box-shadow:0 4px 12px rgba(56,189,248,.2)}'
     + ''
     + '.htfp-results{position:relative;overflow:hidden;border:1px solid rgba(56,189,248,.25);border-radius:16px;background:radial-gradient(circle at 90% 0%,rgba(56,189,248,.16),transparent 42%),linear-gradient(145deg,rgba(14,116,144,.16),rgba(255,255,255,.025));padding:14px}.htfp-result-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:12px}.htfp-result-kicker{color:#bae6fd;font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase}.htfp-result-context{margin-top:4px;color:var(--text-secondary,#94a3b8);font-size:10px}.htfp-total{text-align:right}.htfp-total-value{font:900 29px/.9 Sora,Inter,sans-serif;color:#e0f2fe;letter-spacing:-1px}.htfp-total-unit{margin-top:4px;color:#bae6fd;font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}.htfp-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px}.htfp-stat{min-width:0;padding:8px 6px;border:1px solid rgba(255,255,255,.07);border-radius:9px;background:rgba(0,0,0,.13);text-align:center;transition:transform .25s cubic-bezier(.34,1.56,.64,1),box-shadow .25s ease,border-color .25s ease}.htfp-stat:hover{transform:translateY(-3px);box-shadow:0 8px 22px rgba(0,0,0,.4),0 0 14px rgba(56,189,248,.18);border-color:rgba(56,189,248,.3)}.htfp-stat-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:850 13px/1.1 Sora,Inter,sans-serif}.htfp-stat-label{margin-top:4px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:750;line-height:1.15;transition:color .25s ease}.htfp-stat:hover .htfp-stat-label{color:var(--text-secondary,#94a3b8)}.htfp-stat--green .htfp-stat-value{color:var(--htfp-green)}.htfp-stat--orange .htfp-stat-value{color:var(--htfp-orange)}.htfp-stat--blue .htfp-stat-value{color:var(--htfp-blue)}'
-    + '.htfp-fuel{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:9px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}.htfp-fuel-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:rgba(52,211,153,.12);font-size:20px}.htfp-fuel-label{color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}.htfp-fuel-bar{height:7px;margin-top:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}.htfp-fuel-fill{height:100%;width:var(--htfp-fuel-pct);border-radius:inherit;background:linear-gradient(90deg,#34d399,#a3e635)}.htfp-fuel-value{font:850 15px Sora,Inter,sans-serif;color:#d1fae5;white-space:nowrap}.htfp-fuel-unit{margin-left:2px;font:800 9px Inter,sans-serif;letter-spacing:.5px;color:#86efac;text-transform:uppercase}.htfp-warning{display:flex;gap:7px;align-items:flex-start;margin-top:10px;padding:8px 9px;border-radius:9px;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.22);color:#fde68a;font-size:9px;line-height:1.35}.htfp-warning[hidden]{display:none}.htfp-results .htfp-result-context{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.htfp-ctx-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:var(--text-secondary,#94a3b8);font-size:8.5px;font-weight:700;line-height:1.5}.htfp-footnote{margin-top:10px;color:var(--text-tertiary,#64748b);font-size:8px;line-height:1.4}.htfp-error{padding:12px;border:1px solid rgba(248,113,113,.25);border-radius:10px;color:#fecaca;background:rgba(127,29,29,.14);font-size:10px}.htfp-hidden{display:none!important}.htfp-packmath{margin-top:10px;padding:10px 11px;border-radius:10px;background:rgba(56,189,248,0.07);border:1px solid rgba(56,189,248,0.2)}.htfp-packmath-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;margin-top:7px}.htfp-pm-cell{min-width:0;padding:7px 8px;border-radius:8px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07)}.htfp-pm-val{font:850 13px/1.2 Sora,Inter,sans-serif;color:#e0f2fe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.htfp-pm-lbl{margin-top:2px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.htfp-packmath-note{margin-top:7px;font-size:8.5px;color:var(--text-tertiary,#64748b);line-height:1.4}.htfp-breakdown{margin-top:10px;padding:10px 11px;border-radius:10px;background:rgba(148,163,184,.07);border:1px solid rgba(148,163,184,.16)}.htfp-pmbr-rows{display:flex;flex-direction:column;gap:4px;margin-top:6px}.htfp-pmbr-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;font-size:9.5px}.htfp-pmbr-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750;color:var(--text-primary,#f8fafc)}.htfp-pmbr-val{font-weight:750;color:#bae6fd;white-space:nowrap;font-variant-numeric:tabular-nums}'
+    + '.htfp-fuel{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:9px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}.htfp-fuel-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:rgba(52,211,153,.12);font-size:20px}.htfp-fuel-label{color:var(--text-secondary,#94a3b8);font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}.htfp-fuel-bar{height:7px;margin-top:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}.htfp-fuel-fill{height:100%;width:var(--htfp-fuel-pct);border-radius:inherit;background:linear-gradient(90deg,#34d399,#a3e635)}.htfp-fuel-value{font:850 15px Sora,Inter,sans-serif;color:#d1fae5;white-space:nowrap}.htfp-fuel-unit{margin-left:2px;font:800 9px Inter,sans-serif;letter-spacing:.5px;color:#86efac;text-transform:uppercase}.htfp-warning{display:flex;gap:7px;align-items:flex-start;margin-top:10px;padding:8px 9px;border-radius:9px;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.22);color:#fde68a;font-size:9px;line-height:1.35}.htfp-warning[hidden]{display:none}.htfp-results .htfp-result-context{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.htfp-ctx-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:var(--text-secondary,#94a3b8);font-size:8.5px;font-weight:700;line-height:1.5}.htfp-footnote{margin-top:10px;color:var(--text-tertiary,#64748b);font-size:8px;line-height:1.4}.htfp-more{margin-top:10px}.htfp-more>summary{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer;list-style:none;font-size:9px;font-weight:850;letter-spacing:.6px;text-transform:uppercase;color:var(--text-tertiary,#64748b)}.htfp-more>summary::-webkit-details-marker{display:none}.htfp-more>summary::after{content:"▾";margin-left:auto;font-size:10px}.htfp-more-title{color:var(--text-secondary,#94a3b8)}.htfp-more-meta{margin-left:2px;color:var(--text-tertiary,#64748b);font-weight:750}.htfp-error{padding:12px;border:1px solid rgba(248,113,113,.25);border-radius:10px;color:#fecaca;background:rgba(127,29,29,.14);font-size:10px}.htfp-hidden{display:none!important}.htfp-packmath{margin-top:10px;padding:10px 11px;border-radius:10px;background:rgba(56,189,248,0.07);border:1px solid rgba(56,189,248,0.2)}.htfp-packmath-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;margin-top:7px}.htfp-pm-cell{min-width:0;padding:7px 8px;border-radius:8px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07)}.htfp-pm-val{font:850 13px/1.2 Sora,Inter,sans-serif;color:#e0f2fe;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.htfp-pm-lbl{margin-top:2px;color:var(--text-tertiary,#64748b);font-size:8px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.htfp-packmath-note{margin-top:7px;font-size:8.5px;color:var(--text-tertiary,#64748b);line-height:1.4}.htfp-breakdown{margin-top:10px;padding:10px 11px;border-radius:10px;background:rgba(148,163,184,.07);border:1px solid rgba(148,163,184,.16)}.htfp-pmbr-rows{display:flex;flex-direction:column;gap:4px;margin-top:6px}.htfp-pmbr-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;font-size:9.5px}.htfp-pmbr-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750;color:var(--text-primary,#f8fafc)}.htfp-pmbr-val{font-weight:750;color:#bae6fd;white-space:nowrap;font-variant-numeric:tabular-nums}'
     // User request: scenario/stepper edits must NOT re-animate the results
     // card (the old pulse resize + bar re-fill on EVERY update was a
     // blink/grow effect). The fuel fill animation plays exactly once —
@@ -1098,8 +1098,13 @@
       '<div class="htfp-stat-grid">' +
         '<div class="htfp-stat htfp-stat--blue"><div class="htfp-stat-value">' + result.perPersonWaterRate.toFixed(2) + ' L/h</div><div class="htfp-stat-label">' + _esc(_t('widget.hydration.perPersonPace', 'Per-person pace')) + '</div></div>' +
         '<div class="htfp-stat htfp-stat--orange"><div class="htfp-stat-value">' + result.electrolytes + '</div><div class="htfp-stat-label">' + _esc(_t('widget.hydration.electrolyteTabs', 'Electrolyte tabs')) + '</div></div>' +
+        // THE KCAL TILE REPLACED THE NUTRITION ROW (user request 2026-11-20:
+        // "simplify this and only show the important things"): the row was an
+        // icon, a decorative bar and the same number in a third box. The tile
+        // states the figure, its unit and the protein in the space of one
+        // tile, beside the two it belongs with.
+        '<div class="htfp-stat htfp-stat--green"><div class="htfp-stat-value" data-htfp-kcal="' + result.totalCalories + '">' + result.totalCalories.toLocaleString() + '</div><div class="htfp-stat-label">' + _esc(_t('widget.hydration.kcalUnit', 'kcal')) + ' · ' + result.protein + _esc(_t('widget.hydration.proteinPeople', 'g protein for people')) + '</div></div>' +
       '</div>' +
-      '<div class="htfp-fuel"><div class="htfp-fuel-icon" aria-hidden="true">🍎</div><div><div class="htfp-fuel-label">' + _esc(_t('widget.hydration.nutritionLoad', 'Nutrition load')) + ' · ' + result.protein + _esc(_t('widget.hydration.proteinPeople', 'g protein for people')) + '</div><div class="htfp-fuel-bar" role="progressbar" aria-valuenow="' + fuelPct + '" aria-valuemin="0" aria-valuemax="100" aria-label="' + _esc(_t('widget.hydration.estimatedNutrition', 'Estimated nutrition load')) + '"><div class="htfp-fuel-fill"></div></div></div><div class="htfp-fuel-value">' + result.totalCalories.toLocaleString() + ' <span class="htfp-fuel-unit">' + _esc(_t('widget.hydration.kcalUnit', 'kcal')) + '</span></div></div>' +
       _memberBreakdownHtml(result) +
       '<div class="htfp-warning"' + (result.warning ? '' : ' hidden') + '>⚠️ <span>' + _esc(result.warning ? _t('widget.hydration.demandWarning', result.warning) : '') + '</span></div>' +
       // The caps as proportions, then the shortfall that broke them. The bars are
@@ -1116,7 +1121,19 @@
       carryLimitsHtml(result, _t, _esc) +
       resupplyPlanHtml(result, _t, _esc) +
       _mealsCtaHtml(result) +
-      _packingMathHtml(result)
+      // PACKING MATH IS A DISCLOSURE NOW, NOT A SECTION (user request
+      // 2026-11-20: "simplify this and only show the important things"): three
+      // estimate cells and a disclaimer sat in the card's flow under the meal
+      // door that is the card's actual action. Native <details>, so the row is
+      // one tap away and the open/closed state needs no wiring.
+      (function () {
+        var pm = _packingMathHtml(result);
+        if (!pm) return '';
+        return '<details class="htfp-more"><summary>'
+          + '<span class="htfp-more-title">\u{1F9FA} ' + _esc(_t('widget.hydration.packMath', 'Packing math')) + '</span>'
+          + '<span class="htfp-more-meta">' + _esc(_t('widget.hydration.packEstimate', 'estimates')) + '</span>'
+          + '</summary>' + pm + '</details>';
+      })()
       // ── HNP consumption (PR 4) ─────────────────────────────────────────
       // Briefing phase: inline editable targets (below pack sync).
       + _consumptionTargetsHtml(_getDraft({}))
@@ -1204,9 +1221,10 @@
       ? _t('widget.hydration.packTooMuch', 'More fuel than a standard canister holds — plan a refill or a larger stove fuel.')
       : _t('widget.hydration.packNote', 'Estimates from packed-food density and fuel per boil — your meals and stove will differ.');
 
+    // Rows and note only: the CALLER owns the title. The section is one
+    // collapsed disclosure now, and a "Packing math · estimates" header inside
+    // a "Packing math" summary is the same words twice in 10px of space.
     return '<div class="htfp-packmath" role="region" aria-label="' + _esc(_t('widget.hydration.packMathAria', 'Packing math')) + '">'
-      + '<div class="htfp-section-label"><span>\u{1F9FA} ' + _esc(_t('widget.hydration.packMath', 'Packing math')) + '</span>'
-      + '<strong>' + _esc(_t('widget.hydration.packEstimate', 'estimates')) + '</strong></div>'
       + '<div class="htfp-packmath-rows">' + cells.join('') + '</div>'
       + '<div class="htfp-packmath-note">' + _esc(note) + '</div>'
       + '</div>';
@@ -1638,6 +1656,18 @@
       } catch (_) { /* best-effort */ }
     }
     var onClick = function (event) {
+      // THE MEALS DOOR (user report 2026-11-20: "fix the open meal planner that
+      // it doesn't seem to do anything that CTA"). The button rendered with no
+      // handler at all — every other control here is delegated from this one
+      // listener, and this one was missed. Delegated, so it survives a repaint,
+      // and routed through the SHARED doorway (one opener, one panel id).
+      var mealsDoor = event.target.closest ? event.target.closest('[data-htfp-meals-open]') : null;
+      if (mealsDoor) {
+        if (event.stopPropagation) event.stopPropagation();
+        if (event.preventDefault) event.preventDefault();
+        openMealsPanel();
+        return;
+      }
       // Canonical demo badge → shared demo-data dialog (confirm + API-key
       // deep link), never the card's other actions.
       var demoBadge = event.target.closest ? event.target.closest('[data-gp-action="demo-api-keys"]') : null;

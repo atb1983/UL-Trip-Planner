@@ -848,14 +848,19 @@ function assert(condition, message) {
   pmSandbox.window.mountHydrationTrackerFull(pmSlot, {});
   assert(pmHtml.indexOf('class="htfp-packmath"') !== -1,
     'mount: the packing-math section renders inside the results card');
-  assert(pmHtml.indexOf('htfp-section-label"><span>🧺 Packing math</span><strong>estimates</strong>') !== -1,
-    'mount: the section is labelled and marked as estimates');
+  // A DISCLOSURE, NOT A SECTION (user request 2026-11-20: "simplify this and
+  // only show the important things"): the estimates are one tap away behind a
+  // native <details>, so the card's flow ends at its action.
+  assert(pmHtml.indexOf('class="htfp-more"') !== -1
+    && pmHtml.indexOf('🧺 Packing math</span>') !== -1
+    && pmHtml.indexOf('>estimates</span>') !== -1,
+  'mount: the packing math is a collapsed disclosure, labelled and marked as estimates');
   // The food figure must follow the heuristic the card printed its kcal
   // target under (125 kcal per 100 g packed → 0.8 g/kcal), computed here from
   // the kcal the CARD rendered, not from the module under test.
   // The number now carries its unit (`3,550 kcal`), so the reading stops at the
   // digits rather than at the tag.
-  const kcalMatch = /htfp-fuel-value">\s*([\d,]+)/.exec(pmHtml);
+  const kcalMatch = /data-htfp-kcal="([\d,]+)"/.exec(pmHtml);
   const kcal = kcalMatch ? Number(kcalMatch[1].replace(/,/g, '')) : 0;
   const foodGrams = Math.round(kcal * 0.8);
   assert(kcal > 0 && foodGrams < 1000 &&
@@ -864,11 +869,13 @@ function assert(condition, message) {
   // ONE kcal figure in the estimate: the tile and the nutrition row printed the
   // same number in two boxes, which taught the reader to check whether they
   // agreed (user: "can we remove duplicated info?").
-  assert((pmHtml.match(/class="htfp-fuel-value"/g) || []).length === 1 &&
-    pmHtml.indexOf('htfp-stat-label">Total kcal') === -1,
-    'mount: the kcal total is stated once, in the nutrition row that gives it context');
-  assert(pmHtml.indexOf('htfp-fuel-unit">kcal<') !== -1,
-    'mount: and that one figure carries its unit');
+  assert((pmHtml.match(/data-htfp-kcal="/g) || []).length === 1,
+    'mount: the kcal total is stated once, in its own tile');
+  assert(/htfp-stat-label">kcal · \d+g protein for people/.test(pmHtml),
+    'mount: and that tile carries the unit and the protein');
+  // The nutrition row (icon + progress bar + a third copy of the number) is gone.
+  assert(pmHtml.indexOf('class="htfp-fuel"') === -1,
+    'mount: no nutrition-load row survives the simplification');
   assert(/htfp-pm-val">\d+ g<\/div><div class="htfp-pm-lbl">Fuel</.test(pmHtml),
     'mount: the fuel cell states a weight');
   assert(pmHtml.indexOf('htfp-pm-lbl">Canister to buy<') !== -1 &&
@@ -899,6 +906,21 @@ function assert(condition, message) {
     'precondition: the trip card rendered its results');
   assert(noPmHtml.indexOf('class="htfp-packmath"') === -1,
     'mount: with no PackingMath the section is absent (no empty figures)');
+})();
+
+// ── The meals door is actually wired ───────────────────────────────
+// User report 2026-11-20: "fix the open meal planner that it doesn't seem to do
+// anything that CTA". The trip card rendered `data-htfp-meals-open` with NO
+// handler — every other control on that body is delegated from one listener on
+// the slot, and this one was simply missing.
+(function mealsDoorWiring() {
+  assert(/\[data-htfp-meals-open\]/.test(source),
+    'the trip card delegates a handler for its meal-planner button');
+  assert(/_mountTripBody[\s\S]*?\[data-htfp-meals-open\][\s\S]{0,500}openMealsPanel\(\)/.test(source),
+    'and the handler is the shared meal-plan doorway, not a second panel lookup');
+  assert(source.indexOf("data-htfp-meals-open" ) !== -1 &&
+    source.indexOf("data-htfp-meals-panel") !== -1,
+  'both modes reach the planner through their own hook');
 })();
 
 // ── Per person, pets, and the trip's real length ────────────────────
