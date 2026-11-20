@@ -263,12 +263,14 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML === '', 'Slot innerHTML cleared on unmount');
   });
 
-  await tester.group('5b. Next-events pager — rows render, past depart re-pins', (t) => {
+  await tester.group('5b. Next-events pager — rows render, past depart rows dropped', (t) => {
     // User request: a component below .wt-stats shows the next 2-3 events
     // with ▲/▼ pager arrows. On TODAY's label, past events are dropped and
-    // a past depart re-pins to "Best depart" (never recommend the past).
+    // that includes a passed depart: it is not an upcoming event, and a
+    // recommendation in the past is not a recommendation (user report
+    // 2026-11-20).
     // Deterministic: the sandbox Date is frozen to 2026-08-21 09:40 (Fri),
-    // so "today" filtering + re-pin never depend on the wall clock.
+    // so "today" filtering never depends on the wall clock.
     const fixedNow = new Date('2026-08-21T09:40:00'); // local
     const todayShort = fixedNow.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 3);
     const tomorrowShort = new Date(fixedNow.getTime() + 86400000)
@@ -301,17 +303,23 @@ const tester = new SimpleTester();
 
     t.assert(slot.innerHTML.includes('wt-mn-next'), 'Next-events pager container rendered');
     const listEl = slot.querySelector('#wt-mn-next-list');
-    t.assert(!!listEl && listEl.innerHTML.includes('Best depart'), 'Pager list shows the re-pinned Best depart row');
+    t.assert(!!listEl && listEl.innerHTML.includes('Best depart') === false,
+      'a passed depart is dropped instead of re-pinning to "Best depart"');
+    t.assert(!!listEl && listEl.innerHTML.includes('00:01') === false,
+      'the passed depart time is not listed as upcoming');
+    t.assert(!!listEl && listEl.innerHTML.includes('Hottest peak'),
+      'the page opens on today’s first FUTURE event (got: '
+        + ((listEl && listEl.innerHTML.match(/mn-next-txt">([^<]+)/) || ['', '?'][1])) + ')');
     const firstRows = (listEl.innerHTML.match(/class="mn-next-row/g) || []).length;
     t.assert(firstRows === 6, 'First page holds 6 rows by default (got ' + firstRows + ')');
-    t.assert(!!listEl && listEl.innerHTML.includes('D2 · ') === false,
-      'First page does not leak day 2 rows');
     const up = slot.querySelector('.mn-next-up');
     const down = slot.querySelector('.mn-next-down');
     t.assert(up && up.disabled === true, 'Up arrow disabled at the first page');
     if (down && down.disabled === false) {
+      const firstTime = (listEl.innerHTML.match(/mn-next-time">([^<]+)/) || [])[1];
       down.trigger('click');
-      t.assert(!!listEl && listEl.innerHTML.includes('Best depart') === false, 'Paged-away rows leave the list');
+      t.assert((listEl.innerHTML.match(/mn-next-time">([^<]+)/) || [])[1] !== firstTime,
+        'paging down moves past the first rows');
     }
   });
 
@@ -401,6 +409,51 @@ const tester = new SimpleTester();
     const slot1 = createMockElement('div');
     sb1.mountWeatherTimelineWidget(slot1, { multiDayData: { 1: Object.assign({}, day1, { quickTrip: true }) } });
     t.assert(slot1.innerHTML.indexOf('data-wt-day=') === -1, 'Single-day / quick trip: no day tabs');
+  });
+
+  // User report 2026-11-20: a quick trip starting tomorrow exposes today as an
+  // extra day (key '0'). The card opened on the trip day and still listed a
+  // passed 07:00 depart as "Best depart"; the day tab looked dead and today's
+  // chip said the weekday twice ("Today · Fri, 20/11 · Fri").
+  await tester.group('5c. Quick-trip roster opens on today, day tab really swaps', (t) => {
+    const mkHours = (base) => Array.from({ length: 24 }, (_, i) => ({
+      h: (i < 10 ? '0' : '') + i, t: base + i * 0.3, r: 0, g: 10
+    }));
+    const todayDay = {
+      date: 'Today · Fri, 20/11', dawn: '05:42', dusk: '20:03',
+      departTime: '07:00', campTime: '18:00',
+      coldest: { temp: '+4.0°C', time: '22:00', label: 'Night' },
+      hottest: { temp: '+15.0°C', time: '13:00', label: 'Peak' },
+      hours: mkHours(5)
+    };
+    const satDay = {
+      date: 'Quick · Sat, 21/11', quickTrip: true, dawn: '05:44', dusk: '20:05',
+      departTime: '09:15', returnTime: '17:45', campTime: null,
+      coldest: { temp: '-2.5°C', time: '06:00', label: 'Dawn' },
+      hottest: { temp: '+19.5°C', time: '14:00', label: 'Peak' },
+      hours: mkHours(8)
+    };
+    const { sandbox } = runSandbox({}, { fixedNow: '2026-11-20T18:43:00' });
+    const slot = createMockElement('div');
+    sandbox.mountWeatherTimelineWidget(slot, { multiDayData: { 0: todayDay, 1: satDay } });
+
+    t.assert(/<button[^>]*class="wt-mn-tab active"[^>]*data-wt-day="0"/.test(slot.innerHTML),
+      'today is the day the card opens on');
+    t.assert(!slot.innerHTML.includes('Best depart'),
+      'today’s passed 07:00 depart is dropped, not re-pinned to "Best depart"');
+    t.assert(!slot.innerHTML.includes('Today · Fri, 20/11 · Fri'),
+      'the day chip names the weekday once (got: '
+        + ((slot.innerHTML.match(/mn-next-day">([^<]+)/) || ['', '?'][1])) + ')');
+
+    const satTab = createMockElement('button');
+    satTab.setAttribute('data-wt-day', '1');
+    satTab.closest = (sel) => (sel === '[data-wt-day]' ? satTab : null);
+    slot._mnTabs.trigger('click', { target: satTab });
+    t.assert(/<button[^>]*class="wt-mn-tab active"[^>]*data-wt-day="1"/.test(slot.innerHTML),
+      'the Saturday tab becomes the active one');
+    t.assert(slot.innerHTML.includes('09:15') && slot.innerHTML.includes('17:45') && slot.innerHTML.includes('+19.5°C'),
+      'and the timeline really switches to Saturday (got preview '
+        + ((slot.innerHTML.match(/mp-v">([^<]+)/) || ['', '?'][1])) + ')');
   });
 
   // User request: the mini highlights hazard events in the pager just like
@@ -569,6 +622,9 @@ const tester = new SimpleTester();
       'quick-trip "Quick · Today" condenses to "Today"');
     t.assert(vm.runInContext('_condenseDayLabel("Day 1 · Fri, Aug 21")', ctx) === 'D1 · Fri',
       'regular days keep the condensed D1 · Fri format');
+    t.assert(vm.runInContext('_condenseDayLabel("Today · Fri, 20/11")', ctx) === 'Today · Fri',
+      'today’s label states the weekday ONCE (user report: FRI twice) — got: '
+        + vm.runInContext('_condenseDayLabel("Today · Fri, 20/11")', ctx));
     // The rendered pager row chip uses the condensed label (multi-day
     // quick trip: the pager row shows the day chip, not the raw date).
     const { sandbox } = runSandbox();
@@ -1565,25 +1621,23 @@ const tester = new SimpleTester();
     const movingDep = movingEv.find((e) => e.title === 'Recommended depart');
     t.assert(movingDays['1'].plan.notLeftYet === false && movingDep.sub.indexOf('not on the trail yet') === -1,
       'once a check-in exists the depart row drops the not-left line');
-    // And a past start on a live trip keeps the sentence instead of "the ideal
-    // window has passed" — the window is the user's own choice (see
-    // _futureEvents).
-    const futureCtx = movingCtx;
-    const repinned = JSON.parse(vm.runInContext('JSON.stringify(_futureEvents(' + JSON.stringify(movingDays['1']) + '))', futureCtx))
-      .find((e) => e.pin === 'depart');
-    t.assert(repinned && repinned.title === 'Best depart' && repinned.startedLate === false
-      && repinned.sub.indexOf('ideal window has passed') !== -1
-      && repinned.time === movingDays['1'].departTime,
-      'a MOVING trip keeps the plain "Best depart" copy (got: ' + (repinned && repinned.sub) + ')');
-    const notLeftDays = roster(mkCtx());
-    const repinnedIdle = JSON.parse(vm.runInContext('JSON.stringify(_futureEvents(' + JSON.stringify(notLeftDays['1']) + '))', ctx))
-      .find((e) => e.pin === 'depart');
-    t.assert(repinnedIdle && repinnedIdle.title === 'Best depart' && repinnedIdle.startedLate === true
-      && repinnedIdle.sub.indexOf('not on the trail yet') !== -1,
-      'a LIVE unmoved trip keeps its own sentence when the row re-pins to now (got: ' + (repinnedIdle && repinnedIdle.sub) + ')');
-    // The mini row only renders a headline, so the sentence must survive as its
-    // tooltip — otherwise the compact card silently drops it.
-    const miniRows = vm.runInContext('_renderMiniNextRows(' + JSON.stringify([repinnedIdle]) + ', 0)', ctx);
+    // A passed depart is NOT listed as upcoming anymore (user report
+    // 2026-11-20): the row above still exists in the day's event table with its
+    // not-left sentence, but the pager only carries what is still ahead —
+    // whether the trip is moving or not.
+    const futureEv = JSON.parse(vm.runInContext('JSON.stringify(_futureEvents(' + JSON.stringify(movingDays['1']) + '))', ctx));
+    t.assert(!futureEv.some((e) => e.pin === 'depart'),
+      'a passed depart row is dropped from the upcoming list');
+    t.assert(futureEv.length > 0 && futureEv.every((e) => e.time >= '07:40'),
+      'and every listed row is still ahead of the clock (got: '
+        + futureEv.map((e) => e.time).join(', ') + ')');
+    // The mini row only renders a headline, so the not-left sentence must
+    // survive as its tooltip when the row carries one — otherwise the compact
+    // card silently drops it.
+    const miniRows = vm.runInContext('_renderMiniNextRows(' + JSON.stringify([{
+      time: '07:40', ico: '🚀', title: 'Recommended depart', pin: 'depart', startedLate: true,
+      sub: 'Trip started, not on the trail yet — the plan’s start is 07:10, it is 07:40.'
+    }]) + ', 0)', ctx);
     t.assert(/role="listitem" title="Trip started, not on the trail yet/.test(miniRows),
       'the mini depart row carries the sentence as its tooltip (got: ' + miniRows.slice(0, 140) + ')');
     const plainMini = vm.runInContext('_renderMiniNextRows(' + JSON.stringify([{

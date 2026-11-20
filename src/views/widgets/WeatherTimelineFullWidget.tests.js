@@ -163,14 +163,13 @@ function createMockElement(tag) {
 /**
  * `now` — optionally freeze the clock the widget reads. This widget buckets its
  * rows into phase labels BY THE HOUR ON THE CLOCK (phaseFor: h<6 is pre-dawn),
- * and the "Best depart" re-pin stamps the REAL current time onto the depart row.
+ * and the past-event filter drops every row whose clock already went by.
  * So any assertion about which phase header renders depends on when the suite
- * runs: with the wall clock at 02:49 the re-pinned depart row is hour 2, so the
- * pre-dawn 🌅 header is correct and an assertion that it must be ABSENT fails.
- * That is a fixture that only passes between 06:00 and midnight.
+ * runs: with the wall clock at 02:49 fewer rows are filtered out, and an
+ * assertion pinned to today's morning phases fails at other hours.
  *
- * Freezing the clock is the fix: the behaviour under test (a past depart
- * re-pins, past events drop) is then the same at every hour.
+ * Freezing the clock is the fix: the behaviour under test (past events drop,
+ * including a passed depart) is then the same at every hour.
  */
 function frozenNow(hour, minute) {
   const base = new Date();
@@ -465,7 +464,7 @@ const tester = new SimpleTester();
       'inner shift exposes [16,21]: -(lo/24) of the inner width, never blanking (got ' + ((inner && inner.style && inner.style.transform) || 'none') + ')');
   });
 
-  await tester.group('7b. Today: past events hidden, depart re-pinned to now', (t) => {
+  await tester.group('7b. Today: past events hidden (a passed depart is dropped)', (t) => {
     // User request: the event table must not show events in the past, and
     // the depart recommendation must never sit before "now". Build a day
     // whose label IS today's real calendar date (month + day) so the
@@ -497,7 +496,8 @@ const tester = new SimpleTester();
     const slot = createMockElement('div');
     sandbox.mountWeatherTimelineFull(slot, { multiDayData: todayDay });
 
-    t.assert(slot.innerHTML.includes('Best depart'), 'Past depart re-pins to a "Best depart" row');
+    t.assert(!slot.innerHTML.includes('Best depart'),
+      'a passed depart is dropped, not re-pinned to "Best depart"');
     t.assert(!slot.innerHTML.includes('Recommended depart'), 'No "Recommended depart" row when the planned time is past');
     t.assert(!slot.innerHTML.includes('wtf-phase-label">🌅'), 'No pre-dawn phase when its events are all in the past');
     // The positive half, so the assertion above cannot pass by the widget simply
