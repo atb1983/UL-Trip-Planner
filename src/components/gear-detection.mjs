@@ -135,7 +135,7 @@
     {
       category: 'Clothing 🧥', subCategory: 'Accessories', weightType: 1, bestForTemp: 'range8_12',
       tags: ['clothing', 'insulation'],
-      regex: /hat|beanie|balaclava|\bbuff\b|neck gaiter/i
+      regex: /hat|\bcaps?\b|beanie|balaclava|\bbuff\b|neck gaiter|visor/i
     },
     {
       category: 'Clothing 🧥', subCategory: 'Active Layer', weightType: 1, bestForTemp: 'range8_12',
