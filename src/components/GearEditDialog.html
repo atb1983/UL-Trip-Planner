@@ -3096,6 +3096,47 @@
       }
       return s;
     });
+    // Normalize bare/legacy category names (e.g. "Sleep", "Cook & Hydration")
+    // to the dialog's pill IDs ("Sleep 🛌", "Cook & Hydration 🍳") so existing
+    // items open with the correct category/subcategory selected. Also normalize
+    // subcategory token parents ("Sleep>Pad" → "Sleep 🛌>Pad") to match.
+    const _resolveMainCatId = (raw) => {
+      const s = String(raw == null ? '' : raw).trim();
+      if (!s) return '';
+      // Exact match first.
+      let hit = mainCats.find(c => c.id === s);
+      if (hit) return hit.id;
+      const low = s.toLowerCase();
+      const stripped = _pillText(s).toLowerCase();
+      const first = low.split(/\s+/)[0].replace(/[^a-z&]/g, '');
+      const keyMap = {
+        clothing: 'Clothing 🧥',
+        companion: 'Companion 🐕',
+        sleep: 'Sleep 🛌',
+        shelter: 'Shelter ⛺',
+        cook: 'Cook & Hydration 🍳',
+        nutrition: 'Cook & Hydration 🍳',
+        essentials: 'Essentials 🧭',
+        other: 'Other 📦',
+        backpack: 'Backpack 🎒'
+      };
+      if (keyMap[first]) return keyMap[first];
+      if (low.indexOf('cook') === 0 || low.indexOf('hydration') !== -1) return 'Cook & Hydration 🍳';
+      hit = mainCats.find(c => _pillText(c.id).toLowerCase() === stripped || _pillText(c.label).toLowerCase() === stripped);
+      return hit ? hit.id : s;
+    };
+    currentCats = currentCats.map(_resolveMainCatId);
+    currentSubTokens = currentSubTokens.map((t) => {
+      const s = String(t == null ? '' : t);
+      const sep = s.indexOf('>');
+      if (sep === -1) return s;
+      const parent = s.slice(0, sep);
+      const rest = s.slice(sep + 1);
+      const resolved = _resolveMainCatId(parent);
+      const normalizedParent = (resolved && resolved !== parent) ? (resolved + '>' + rest) : s;
+      return _normSub(normalizedParent);
+    });
+
     // SINGLE-select contract (user request): the dialog allows exactly ONE
     // main category + ONE subcategory.
     // Legacy items saved with ';'-joined categories/subs collapse to their
