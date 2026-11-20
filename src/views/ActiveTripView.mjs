@@ -10213,11 +10213,10 @@ function atTimelineFiltersHtml(draft) {
       + '<span>' + escapeHtml(label) + '</span></button>';
   }
   // ONE header row (user request 2026-11-20: "combine the trip conditions with
-  // the trip log header — save some real state"): the log's own title, its
-  // conditions door and the ⋯ filters share this row, so the door no longer
-  // spends a separate 44px row restating that the panel is about the trip.
+  // the trip log header — save some real state"): the conditions door and the ⋯
+  // filters share this row, so the door no longer spends a separate 44px row
+  // restating that the panel is about the trip.
   return '<div class="at-tl-tools">'
-    + '<span class="at-tl-tools-lbl">' + escapeHtml(_atT('at.timeline.tools', 'Trip log')) + '</span>'
     + atTimelineConditionsHtml()
     + '<div class="at-tl-filters">'
     + '<button type="button" class="at-tl-filters-trigger" aria-expanded="false" aria-haspopup="true"'
