@@ -275,6 +275,17 @@ var TP_CSS = ''
   + '.tp-waypoint-progress{display:flex;flex-direction:column;gap:4px}'
   + '.tp-waypoint-progress .atf-status-bar{width:100%;height:6px;border-radius:99px;background:rgba(255,255,255,0.10);overflow:hidden}'
   + '.tp-waypoint-progress .atf-status-bar-fill{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#06b6d4,#22d3ee);transition:width 0.3s ease}'
+  // Schedule tint — the same ahead/on/behind vocabulary as the Active Trip
+  // window bar (the fill colour is never the only carrier: the label names it).
+  + '.tp-waypoint-progress .atf-status-bar--ahead .atf-status-bar-fill{background:linear-gradient(90deg,#10b981,#34d399)}'
+  + '.tp-waypoint-progress .atf-status-bar--behind .atf-status-bar-fill{background:linear-gradient(90deg,#f59e0b,#fbbf24)}'
+  + '.tp-waypoint-progress .atf-status-bar--on .atf-status-bar-fill{background:linear-gradient(90deg,#06b6d4,#22d3ee)}'
+  // Marks: each check-in where it happened, the next stop where the plan
+  // expects it (amber). Absolutely positioned inside the track.
+  + '.tp-waypoint-progress .atf-status-bar{position:relative}'
+  + '.tp-waypoint-progress .atf-status-bar-ticks{position:absolute;inset:0;pointer-events:none}'
+  + '.tp-waypoint-progress .atf-status-bar-tick{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(255,255,255,0.55)}'
+  + '.tp-waypoint-progress .atf-status-bar-tick--next{background:#fbbf24}'
   + '.tp-waypoint-progress .atf-status-bar-lbl{font-size:9.5px;font-weight:700;color:var(--text-muted,#94a3b8);font-family:var(--font-sans,"Inter",sans-serif)}'
   + '@media (prefers-reduced-motion:reduce){.tp-waypoint-progress .atf-status-bar-fill{transition:none}}'
   // Telemetry Metrics Strip
@@ -2823,6 +2834,84 @@ function readTrailWaypoints(draft) {
 }
 
 // Check-ins are route-scoped; read the bucket the trip actually writes.
+// The trip WINDOW as a progress fact (user request 2026-11): planned start →
+// planned return, anchored on the earliest check-in when the trip actually
+// began BEFORE the plan. It needs no GPS, so it is what the bar falls back to
+// when nothing has been logged yet — a started trip never reads a dead 0%.
+// Ticks are the check-ins (where they happened) plus the plan's ETA for the
+// next unlogged stop (where the walker is expected), so the bar shows the walk
+// against the plan rather than a bare percentage.
+function readTrailWindow(draft) {
+  try {
+    var startMs = (draft && draft.startDate) ? new Date(draft.startDate).getTime() : NaN;
+    if (!isFinite(startMs) || startMs <= 0) return null;
+    var endMs = 0;
+    try {
+      if (typeof window !== 'undefined' && typeof window.atTripWindowEndInfo === 'function') {
+        var info = window.atTripWindowEndInfo();
+        if (info && info.plannedEndMs) endMs = Number(info.plannedEndMs);
+      }
+    } catch (_) { endMs = 0; }
+    if (!(endMs > startMs)) {
+      var durDays = (draft && typeof draft.durationDays === 'number'
+        && isFinite(draft.durationDays) && draft.durationDays > 0) ? draft.durationDays : 1;
+      endMs = startMs + durDays * 86400000;
+    }
+    if (!(endMs > startMs)) return null;
+    var cis = readTrailCheckins(draft);
+    var firstMs = 0;
+    var logged = {};
+    for (var fi = 0; fi < cis.length; fi++) {
+      var fc = cis[fi];
+      if (!fc) continue;
+      var fts = Number(fc.timestamp);
+      if (isFinite(fts) && fts > 0 && (!firstMs || fts < firstMs)) firstMs = fts;
+      if (fc.wpId) logged[String(fc.wpId)] = true;
+    }
+    var anchorMs = (firstMs > 0 && firstMs < startMs) ? firstMs : startMs;
+    var span = endMs - anchorMs;
+    var pct = Math.max(0, Math.min(100, Math.round((Date.now() - anchorMs) / span * 100)));
+    var pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
+    var clockOf = function (ms) { var d = new Date(ms); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+    var ticks = [];
+    for (var ti = 0; ti < cis.length && ticks.length < 60; ti++) {
+      var tc = cis[ti];
+      var tts = tc ? Number(tc.timestamp) : NaN;
+      if (!isFinite(tts) || !(tts > 0) || tts < anchorMs || tts >= endMs) continue;
+      ticks.push({ pct: Math.max(0, Math.min(100, Math.round((tts - anchorMs) / span * 100))), kind: 'checkin', label: clockOf(tts) });
+    }
+    try {
+      var wps = readTrailWaypoints(draft);
+      var WCi = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+      var TIS = (typeof window !== 'undefined') ? window.TripItinerarySchedule : null;
+      if (TIS && wps.length) {
+        var nextIdx = -1;
+        for (var ni = 0; ni < wps.length; ni++) {
+          var nid = (WCi && typeof WCi.waypointId === 'function') ? WCi.waypointId(wps[ni], ni) : ('wp-' + ni);
+          if (!logged[String(nid)]) { nextIdx = ni; break; }
+        }
+        if (nextIdx >= 0) {
+          var sched = (typeof TIS.readTripItinerarySchedule === 'function') ? TIS.readTripItinerarySchedule(draft) : null;
+          if (!sched && typeof TIS.deriveItinerarySchedule === 'function') sched = TIS.deriveItinerarySchedule(draft);
+          var st = (sched && typeof TIS.scheduleStopForWaypoint === 'function')
+            ? TIS.scheduleStopForWaypoint(sched, {
+                waypointId: (WCi && typeof WCi.waypointId === 'function') ? WCi.waypointId(wps[nextIdx], nextIdx) : '',
+                index: nextIdx,
+                name: (wps[nextIdx] && wps[nextIdx].name) || ''
+              })
+            : null;
+          var etaRaw = st ? (st.plannedArrivalAt || st.plannedDepartureAt) : null;
+          var etaMs = etaRaw ? new Date(etaRaw).getTime() : NaN;
+          if (isFinite(etaMs) && etaMs > anchorMs && etaMs < endMs) {
+            ticks.push({ pct: Math.max(0, Math.min(100, Math.round((etaMs - anchorMs) / span * 100))), kind: 'next', label: clockOf(etaMs) });
+          }
+        }
+      }
+    } catch (_) { /* the plan's ETA is additive; a bad schedule drops the tick */ }
+    return { pct: pct, ticks: ticks };
+  } catch (_) { return null; }
+}
+
 function readTrailCheckins(draft) {
   try {
     if (typeof window !== 'undefined' && window.WaypointCheckins &&
@@ -4522,7 +4611,10 @@ function mountTripDialerWidget(slotEl, props) {
         // sentence rather than printing an empty slot into it. The name is
         // user data, and the card's body is an innerHTML boundary — escape it
         // here, where it enters the template (AGENTS.md §3.6).
-        var _nextStop = _returnOnly ? '' : _esc(nextTrailStopName(_chain));
+        // Raw name for the BUTTON label (the renderer escapes what it prints),
+        // escaped copy for the sentence below.
+        var _nextStopRaw = _returnOnly ? '' : nextTrailStopName(_chain);
+        var _nextStop = _nextStopRaw ? _esc(_nextStopRaw) : '';
         // The break is its OWN record (`js/waypoint-checkins.mjs`,
         // `td_trip_breaks`), never a check-in: a pause must not move the
         // progress pointer or the pace math. One reader answers "is one
@@ -4555,7 +4647,12 @@ function mountTripDialerWidget(slotEl, props) {
             ? _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip')
             : _returnOnly
               ? _t(locale, 'dashboard.widget.tripDialer.actCheckinReturn', 'Check in at Return')
-              : _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In'),
+              // The press names the place it logs (user request 2026-11):
+              // "Check In" above "check in at Ciudad Real" made the reader
+              // guess which stop the button would write.
+              : (_nextStopRaw
+                ? _t(locale, 'dashboard.widget.tripDialer.actCheckinAt', 'Check in at {name}', { name: _nextStopRaw })
+                : _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In')),
           actionId: _allLogged ? 'tp-act-checkin-finish'
             : (_returnOnly ? 'tp-act-checkin-return' : 'tp-act-checkin'),
           action2Cls: 'tp-btn-action tp-btn-ghost',
@@ -5383,17 +5480,71 @@ function mountTripDialerWidget(slotEl, props) {
       _fillPct = Math.round(((_doneCount - 1) / _legs) * 100);
     }
     _fillPct = Math.max(0, Math.min(100, _fillPct));
+    // ── The window is the fallback the bar was missing (user request) ─────
+    // Legs need check-ins; with none the bar read 0% and looked dead. The trip
+    // window needs no GPS at all, so it drives the fill until the first
+    // check-in lands — and from then on it is what makes "ahead / behind" a
+    // statement about the schedule rather than about the stop count.
+    var _win = null;
+    try { _win = readTrailWindow(draft); } catch (_) { _win = null; }
+    var _clockPct = (_win && typeof _win.pct === 'number') ? _win.pct : null;
+    // Legs walked come from the CHAIN (which knows every logged stop), not from
+    // the pip dots (which only know the start): the old fill stayed at 0% until
+    // the entire route was logged, then jumped to 100 — the reported dead bar.
+    var _doneStops = 0;
+    var _totalStops = pips.length;
+    try {
+      if (_trailChain && typeof _trailChain.done === 'number') _doneStops = _trailChain.done;
+      if (_trailChain && typeof _trailChain.total === 'number' && _trailChain.total > 0) _totalStops = _trailChain.total;
+    } catch (_) {}
+    var _legsDone = Math.max(0, _doneStops > 0 ? _doneStops - 1 : 0);
+    var _legsTotal = Math.max(0, _totalStops - 1);
+    if (_legsTotal > 0) _fillPct = Math.max(0, Math.min(100, Math.round(_legsDone / _legsTotal * 100)));
+    // Nothing walked yet → the CLOCK fills the bar (it needs no GPS). Once a
+    // leg is done the legs are the honest measure and the clock tints it.
+    var _barPct = (_legsDone > 0 || _clockPct == null) ? _fillPct : _clockPct;
+    var _pace = 'on';
+    if (_clockPct != null && _doneStops > 0) {
+      if (_fillPct - _clockPct >= 8) _pace = 'ahead';
+      else if (_clockPct - _fillPct >= 8) _pace = 'behind';
+    }
+    var _paceWord = _pace === 'ahead'
+      ? _t(locale, 'widget.activeTrip.status.windowAhead', 'ahead of schedule')
+      : (_pace === 'behind'
+        ? _t(locale, 'widget.activeTrip.status.windowBehind', 'behind schedule')
+        : _t(locale, 'widget.activeTrip.status.windowOn', 'on schedule'));
+    var _ticksHtml = '';
+    if (_win && Array.isArray(_win.ticks)) {
+      for (var _tki = 0; _tki < _win.ticks.length; _tki++) {
+        var _tk = _win.ticks[_tki];
+        if (!_tk) continue;
+        var _tkTitle = (_tk.kind === 'next')
+          ? _t(locale, 'widget.activeTrip.status.barTickNext', 'Next stop ~ {time}', { time: _tk.label })
+          : _t(locale, 'widget.activeTrip.status.barTickDone', 'Checked in {time}', { time: _tk.label });
+        _ticksHtml += '<span class="atf-status-bar-tick' + (_tk.kind === 'next' ? ' atf-status-bar-tick--next' : '')
+          + '" style="left:' + _tk.pct + '%;" data-tp-tick="' + _tk.kind + '" title="' + _esc(_tkTitle) + '"></span>';
+      }
+    }
     var _progressLabel = '';
     if (_currentIdx >= 0 && pips[_currentIdx]) {
-      _progressLabel = _t(locale, 'dashboard.widget.tripDialer.waypointProgressTo', 'Heading to {label} · {pct}%').replace('{label}', pips[_currentIdx].label).replace('{pct}', String(_fillPct));
+      _progressLabel = _t(locale, 'dashboard.widget.tripDialer.waypointProgressTo', 'Heading to {label} · {pct}%').replace('{label}', pips[_currentIdx].label).replace('{pct}', String(_barPct));
     } else if (_legs > 0 && _doneCount >= pips.length) {
-      _progressLabel = _t(locale, 'dashboard.widget.tripDialer.waypointProgressDone', 'Route complete · {pct}%').replace('{pct}', String(_fillPct));
+      _progressLabel = _t(locale, 'dashboard.widget.tripDialer.waypointProgressDone', 'Route complete · {pct}%').replace('{pct}', String(_barPct));
     } else {
-      _progressLabel = _t(locale, 'dashboard.widget.tripDialer.waypointProgress', 'Waypoint progress · {pct}%').replace('{pct}', String(_fillPct));
+      _progressLabel = _t(locale, 'dashboard.widget.tripDialer.waypointProgress', 'Waypoint progress · {pct}%').replace('{pct}', String(_barPct));
+    }
+    if (_doneCount === 0 && _clockPct != null) {
+      // Nothing logged yet: the sentence states what the bar is measuring.
+      _progressLabel = _t(locale, 'dashboard.widget.tripDialer.windowProgress',
+        '{pct}% of the trip window · {pace}', { pct: _barPct, pace: _paceWord });
+    } else if (_clockPct != null) {
+      // The tint always has a word beside it (§5.2 — never colour alone).
+      _progressLabel += ' · ' + _paceWord;
     }
     var trackHtml = '<div class="tp-waypoint-progress">'
-      + '<div class="atf-status-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + _fillPct + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.waypointProgressAria', 'Waypoint progress')) + '">'
-      + '<span class="atf-status-bar-fill" style="width:' + _fillPct + '%;"></span>'
+      + '<div class="atf-status-bar atf-status-bar--' + _pace + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + _barPct + '" aria-valuetext="' + _esc(_progressLabel) + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.waypointProgressAria', 'Waypoint progress')) + '">'
+      + '<span class="atf-status-bar-fill" style="width:' + _barPct + '%;"></span>'
+      + '<span class="atf-status-bar-ticks" aria-hidden="true">' + _ticksHtml + '</span>'
       + '</div>'
       + '<span class="atf-status-bar-lbl">' + _esc(_progressLabel) + '</span>'
       + '</div>';
