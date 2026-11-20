@@ -370,15 +370,13 @@ async function runTests() {
       'and the grid stays hidden when there is no data');
   });
 
-  // User request: a tap on the card lands on the FULL details, not on the
-  // sheet's condensed summary (which repeats what the card already said).
-  await tester.group('tapping the card opens the FULL stats view', (t) => {
-    t.assert(/window\.globalShowPanel\('stats'\)/.test(mjsSrc),
-      'the card opens the Stats panel');
-    t.assert(/classList\.add\('fullscreen'\)/.test(mjsSrc),
-      'and promotes the sheet to its full view');
-    t.assert(/setTimeout\(revealFull, 60\)/.test(mjsSrc) && /setTimeout\(revealFull, 400\)/.test(mjsSrc),
-      'the promotion retries while the sheet mounts');
+  // User request: tapping the Lifetime Telemetry widget must not open the
+  // stats panel/modal from the card surface.
+  await tester.group('tapping the card does not open the stats view', (t) => {
+    t.assert(!/window\.globalShowPanel\('stats'\)/.test(mjsSrc),
+      'the card does not open the Stats panel on tap');
+    t.assert(!/cursor:pointer/.test(mjsSrc),
+      'the widget is not presented as a tappable open-stats target');
   });
 
   return tester.report();

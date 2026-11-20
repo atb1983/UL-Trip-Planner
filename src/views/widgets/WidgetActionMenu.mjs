@@ -743,6 +743,9 @@ function _escapeAttr(s) {
     var onExpandClick = function (e) {
       e.stopPropagation();
       var name = (expandEl && expandEl.getAttribute && expandEl.getAttribute('data-wam-expand')) || widgetName;
+      // Lifetime Telemetry is a read-only dashboard record; its card/expand must
+      // not open the stats panel/modal (user request).
+      if (name === 'LifetimeStats' || name === 'Stats') return;
       if (typeof window === 'undefined' || typeof window.globalOpenWidgetFullPanel !== 'function') return;
       try {
         if (typeof window.globalHasWidgetFullPanel === 'function' &&
