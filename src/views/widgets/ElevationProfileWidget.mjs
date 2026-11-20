@@ -8,9 +8,14 @@
  * is available, otherwise shows ascent/descent stats only.
  *
  * Reskinned (2026-08-09): matches the current glass/token design
- * language — gradient mini-tile, Gain / Descent / High / Low stat
- * tiles, ambient chart well. Also fixed the elevation-points
+ * language — gradient mini-tile, Gain / Descent stat tiles, ambient
+ * chart well. Also fixed the elevation-points
  * ordering bug that zeroed auto-derived gain/loss.
+ *
+ * Trimmed (2026-11-20): the compact card is the PLAIN reading — peak chip,
+ * gain/descent tiles and ONE static sparkline. Scrubbing, stop marks and the
+ * live km/+m/−m readout are the full profile's job; the card's expand button
+ * is the way there, so the chart carries no hidden tap target of its own.
  *
  * Mount: window.mountElevationProfileWidget(slotEl, props)
  * NO `import`/`export` — GAS include-pipeline gotcha.
@@ -45,54 +50,23 @@
     + '.ep-route-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}'
     + '.ep-route{font-family:Sora,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.ep-peak-chip{flex-shrink:0;font-size:8.5px;font-weight:900;letter-spacing:0.4px;color:#22d3ee;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.28);padding:2px 7px;border-radius:999px}'
-    + '.ep-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}'
+    + '.ep-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:8px}'
     + '.ep-tile{background:linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.015));border:1px solid rgba(255,255,255,0.07);border-radius:10px;padding:7px 6px;text-align:center;box-shadow:inset 0 1px 0 rgba(255,255,255,0.04)}'
     + '.ep-tile .l{display:block;font-size:8px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;color:var(--text-tertiary,#64748b);margin-bottom:2px}'
     + '.ep-tile strong{display:block;font-family:Sora,sans-serif;font-size:12.5px;font-weight:850;color:var(--text-primary,#f8fafc);line-height:1}'
     + '.ep-tile--gain strong{color:var(--accent,#06b6d4)}'
     + '.ep-tile--loss strong{color:var(--warning,#f59e0b)}'
-    + '.ep-tile--high strong{color:var(--accent-purple,#a78bfa)}'
-    + '.ep-tile--low strong{color:#38bdf8}'
     + '.ep-chart{width:100%;height:52px;background:linear-gradient(180deg,rgba(6,182,212,0.05),rgba(255,255,255,0.015));border:1px solid rgba(255,255,255,0.07);border-radius:10px;overflow:hidden;position:relative}'
     // DIRECT-child only: this rule sized the chart, but a descendant selector
     // also stretched every icon INSIDE the chart box (the stats row's mountain
     // glyph became a 50px illustration and pushed the readout to 70px tall).
     + '.ep-chart-fallback{display:flex;align-items:center;justify-content:center;height:100%;font-size:9px;color:var(--text-tertiary,#64748b)}'
-    // PR-TF.1 — interactive scrubber surface (taller chart + spike bands +
-    // cursor + tooltip + live remaining stats). Keyboard-operable slider.
-    // AUTO height, not a fixed 72px box: the scrubber's stats row (km / +m −m /
-    // next steep pitch) is a CHILD of this element, and a fixed height with
-    // overflow:hidden cut it off below the chart — the card had a readout in
-    // its markup that the browser never painted. The SVG keeps its own 70px.
-    + '.ep-chart--scrub{height:auto;min-height:72px;cursor:crosshair}'
+    // The compact card is a STATIC profile (user request 2026-11-20: the
+    // Active Trip's card "needs to be simpler"): the scrubber, its spike
+    // bands, tooltip and km/+m/−m readout stay in the full profile. Here the
+    // SVG is the whole chart — no crosshair cursor, no slider to explain, no
+    // stop legend under a 52px well.
     + '.ep-chart > svg{display:block;width:100%;height:100%}'
-    + '.ep-chart--scrub > svg{display:block;width:100%;height:70px}'
-    + '.ep-scrub-stats .s-ico svg{width:1em;height:1em;vertical-align:-2px}'
-    + '.ep-chart--scrub:focus-visible{outline:2px solid rgba(6,182,212,0.6);outline-offset:1px}'
-    + '.ep-spike-band{opacity:0.22}'
-    + '.ep-scrub-line{stroke:#f8fafc;stroke-width:1.4;stroke-dasharray:4 3;opacity:0.85}'
-    + '.ep-scrub-dot{fill:#f8fafc;filter:drop-shadow(0 0 5px rgba(255,255,255,0.4))}'
-    + '.ep-chart--scrub.ep-scrubbing .ep-scrub-line{stroke:#22d3ee;opacity:1}'
-    + '.ep-scrub-tooltip{position:absolute;pointer-events:none;transform:translate(-50%,-115%);background:rgba(7,10,19,0.94);border:1px solid rgba(255,255,255,0.12);border-radius:8px;padding:5px 8px;font-size:9.5px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;opacity:0;transition:opacity 0.12s ease;z-index:5}'
-    + '.ep-scrub-tooltip.show{opacity:1}'
-    + '.ep-scrub-stats{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);flex-wrap:wrap}'
-    + '.ep-scrub-stats .s-ico{opacity:0.7}'
-    + '.ep-scrub-stats .ep-spike-warn{color:var(--warning,#f59e0b)}'
-    + '.ep-scrub-stats .ep-spike-clear{color:var(--text-tertiary,#64748b)}'
-    // The chart is also a way INTO the full profile: the hint says so instead
-    // of leaving the tap-to-expand undiscoverable.
-    + '.ep-scrub-hint{margin-left:auto;color:var(--text-tertiary,#64748b);font-weight:700;white-space:nowrap}'
-    // Stops ON the profile (user request: identify the stop at a point). The
-    // SVG carries only a tick + a dot; the names live in the legend below,
-    // because the chart stretches SVG text/circles (preserveAspectRatio none)
-    // and a 52px box cannot carry a name.
-    + '.ep-stop-tick{stroke:rgba(167,139,250,0.85);stroke-width:1;stroke-dasharray:2 2}'
-    + '.ep-stop-dot{fill:#a78bfa;stroke:#0f172a;stroke-width:1.2}'
-    + '.ep-stop-list{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 6px}'
-    + '.ep-stop-item{display:inline-flex;align-items:center;gap:4px;min-height:18px;padding:1px 7px 1px 4px;border:1px solid rgba(167,139,250,0.32);border-radius:999px;background:rgba(167,139,250,0.1);max-width:100%}'
-    + '.ep-stop-num{flex:0 0 auto;width:13px;height:13px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-family:Sora,sans-serif;font-size:8px;font-weight:900;color:#0b1220;background:#a78bfa}'
-    + '.ep-stop-name{font-size:9.5px;font-weight:750;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:104px}'
-    + '.ep-stop-meta{font-size:8.5px;font-weight:800;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums;white-space:nowrap}'
     + '.ep-empty{text-align:center;padding:6px 0 2px;font-size:9.5px;color:var(--text-tertiary,#64748b)}'
     // Polish -- peak label readability + chart stroke-dash animation.
     // The fill is load-bearing: an SVG <text> with no fill inherits the SVG
@@ -166,30 +140,6 @@
       return window.ElevationProfile.extractPoints(route);
     }
     return [];
-  }
-
-  // PR-TF.1: km along the route for the latest GPS fix, so the scrubber
-  // cursor starts at the live position instead of the trailhead. Returns
-  // null when there's no route geometry or no fixes (→ trailhead default).
-  function _gpsCursorKm(route) {
-    if (typeof window === 'undefined' || !window.GpsTrail
-        || typeof window.GpsTrail.positionAlongRouteKm !== 'function') return null;
-    var coords = route && route.routeFeature && route.routeFeature.geometry
-      && route.routeFeature.geometry.coordinates;
-    if (!Array.isArray(coords) || coords.length < 2) return null;
-    var pts = [];
-    for (var i = 0; i < coords.length; i++) {
-      var c = coords[i];
-      if (c && typeof c[1] === 'number' && typeof c[0] === 'number') {
-        pts.push({ lat: c[1], lon: c[0] });
-      }
-    }
-    if (pts.length < 2) return null;
-    try {
-      return window.GpsTrail.positionAlongRouteKm(window.GpsTrail.getFixes(), pts);
-    } catch (_) {
-      return null;
-    }
   }
 
   function _buildSparkline(pts, width, height) {
@@ -348,10 +298,9 @@
       || (typeof route.ascent === 'number' && route.ascent > 0)
       || (typeof route.descent === 'number' && route.descent > 0);
 
-    var high = null, low = null;
+    var high = null;
     for (var ei = 0; ei < elevPts.length; ei++) {
       if (high == null || elevPts[ei].elev > high) high = elevPts[ei].elev;
-      if (low == null || elevPts[ei].elev < low) low = elevPts[ei].elev;
     }
 
     var miniPreview = '<div class="widget-mini-preview ep-mini-preview">'
@@ -361,15 +310,12 @@
       + '</div>'
     + '</div>';
 
-    // PR-TF.1: when the route carries distance (km) we can derive per-
-    // segment grades + remaining +m/−m for the interactive scrubber.
-    var totalKm = (typeof route.distance === 'number' && route.distance > 0) ? route.distance : 0;
-    // The route's stops placed on the profile (shared rule — the same one the
-    // map uses to say where a stop sits on the line), so the chart can name
-    // which elevation point belongs to which stop.
-    var stops = _stopsForRoute(route, elevPts, totalKm);
+    // ONE static sparkline (user request 2026-11-20): the compact card states
+    // the shape and the two totals. Scrubbing, stop marks and the live
+    // km/+m/−m readout are the FULL profile's job — the header's expand button
+    // is the way there, so the chart carries no hidden tap target of its own.
     var chartHtml = hasChart
-      ? _buildScrubChart(elevPts, totalKm, stops, _uElev)
+      ? '<div class="ep-chart">' + _buildSparkline(elevPts, 300, 48) + '</div>'
       : '<div class="ep-chart"><div class="ep-chart-fallback">No elevation data</div></div>';
 
     var bodyHtml = '<div class="ep-body">'
@@ -380,8 +326,6 @@
       + '<div class="ep-tiles">'
         + '<div class="ep-tile ep-tile--gain"><span class="l">Gain</span><strong>' + (hasStats ? '+' + _uElev(ascent) : '--') + '</strong></div>'
         + '<div class="ep-tile ep-tile--loss"><span class="l">Descent</span><strong>' + (hasStats ? '-' + _uElev(descent) : '--') + '</strong></div>'
-        + '<div class="ep-tile ep-tile--high"><span class="l">High</span><strong>' + (high != null ? _uElev(Math.round(high)) : '--') + '</strong></div>'
-        + '<div class="ep-tile ep-tile--low"><span class="l">Low</span><strong>' + (low != null ? _uElev(Math.round(low)) : '--') + '</strong></div>'
       + '</div>'
       + chartHtml
     + '</div>';
@@ -396,59 +340,6 @@
         { labelledBy: 'ep-widget-title' }
       );
 
-    // PR-TF.1: attach the scrubber interaction (pointer + keyboard) to the
-    // chart. Stored on the slot so unmount can detach the window listeners.
-    if (hasChart && totalKm > 0 && typeof window !== 'undefined' &&
-        window.ElevationProfile && typeof window.ElevationProfile.attachScrubber === 'function' &&
-        typeof slotEl.querySelector === 'function') {
-      try {
-        var scrubChart = slotEl.querySelector('.ep-chart--scrub');
-        if (scrubChart && typeof scrubChart.addEventListener === 'function') {
-          // PR-TF.1: start the cursor at the live GPS position along the route.
-          var cursorKm = _gpsCursorKm(route);
-          slotEl._epScrubDetach = window.ElevationProfile.attachScrubber(scrubChart, elevPts, totalKm,
-            {
-              initialKm: (cursorKm != null && cursorKm > 0) ? cursorKm : 0, stops: stops,
-              // A TAP (not a scrub) opens the profile at full size, with its
-              // legend and numbers (user request 2026-11-20).
-              onTap: function () {
-                window.ElevationProfile.openProfileDialog({
-                  pts: elevPts, totalKm: totalKm, stops: stops,
-                  routeName: route.name || '', formatElev: _uElev,
-                  title: _t('widget.elevation.detailTitle', 'Elevation profile')
-                });
-              }
-            });
-        }
-      } catch (_) { /* scrubber is progressive enhancement */ }
-    }
-  }
-
-  // PR-TF.1 — interactive chart markup. Delegates to the shared builder
-  // (js/elevation-profile.mjs) so the dashboard + inspector widgets render
-  // identical scrubber surfaces; attachScrubber wires pointer + keyboard.
-  /** The route's stops placed on the profile (js/elevation-profile.mjs). Empty
-   *  when the shared seam is unavailable or nothing can be placed honestly. */
-  function _stopsForRoute(route, pts, totalKm) {
-    if (typeof window === 'undefined' || !window.ElevationProfile
-        || typeof window.ElevationProfile.stopsAlongRoute !== 'function') return [];
-    try { return window.ElevationProfile.stopsAlongRoute(route, pts, totalKm) || []; }
-    catch (_) { return []; }
-  }
-
-  function _buildScrubChart(pts, totalKm, stops, fmtElev) {
-    if (typeof window !== 'undefined' && window.ElevationProfile &&
-        typeof window.ElevationProfile.buildScrubChart === 'function') {
-      return window.ElevationProfile.buildScrubChart(pts, totalKm, {
-        width: 300, height: 64,
-        stops: stops || [],
-        stopsLabel: _t('widget.elevation.stops', 'Stops'),
-        formatElev: fmtElev,
-        hint: _t('widget.elevation.tapFull', 'Tap the chart for the full profile'),
-        fallback: function () { return _buildSparkline(pts, 300, 48); }
-      });
-    }
-    return _buildSparkline(pts, 300, 48);
   }
 
   /** The app-wide resolver (window.globalT) for this widget's own copy. */
@@ -463,11 +354,6 @@
 
   function unmountElevationProfileWidget(slotEl) {
     if (!slotEl) return;
-    // PR-TF.1: detach the scrubber's window listeners before clearing.
-    if (slotEl._epScrubDetach) {
-      try { slotEl._epScrubDetach(); } catch (_) {}
-      slotEl._epScrubDetach = null;
-    }
     slotEl.__epRouteSig = '';
     slotEl.innerHTML = '';
   }

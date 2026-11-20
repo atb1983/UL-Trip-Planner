@@ -223,17 +223,24 @@ async function runTests() {
     t.assert(/-430\b/.test(slot._innerHTML), 'auto-computed descent ~430 reaches rendered HTML');
   });
 
-  await tester.group('reskin stat tiles: Gain / Descent / High / Low', (t) => {
+  await tester.group('compact stat tiles: Gain / Descent only', (t) => {
     const sb = buildSandbox({ routes: [SAMPLE_ROUTE] });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountElevationProfileWidget(slot);
     t.assert(/ep-tile--gain/.test(slot._innerHTML), 'gain tile present');
     t.assert(/ep-tile--loss/.test(slot._innerHTML), 'descent tile present');
-    t.assert(/ep-tile--high/.test(slot._innerHTML), 'high tile present');
-    t.assert(/ep-tile--low/.test(slot._innerHTML), 'low tile present');
-    t.assert(/High<\/span><strong>480 m/.test(slot._innerHTML), 'high tile shows the peak 480 m');
-    t.assert(/Low<\/span><strong>50 m/.test(slot._innerHTML), 'low tile shows the trough 50 m');
+    // The card was trimmed to the plain reading (user request 2026-11-20): the
+    // route row's peak chip already states the high, and the low was a fourth
+    // box restating the chart's own trough. Two tiles, the two totals a hiker
+    // packs against.
+    t.assert(!/ep-tile--high|ep-tile--low/.test(slot._innerHTML),
+      'no High/Low tiles on the compact card');
+    t.assert(slot._innerHTML.indexOf('>Low<') === -1, 'and no Low label');
+    t.assert(/\+380\b/.test(slot._innerHTML) && /-430\b/.test(slot._innerHTML),
+      'the two remaining tiles state the gain and the descent');
+    t.assert(/ep-peak-chip[^>]*>▲ 480 m</.test(slot._innerHTML),
+      'the peak is stated once, on the route row');
   });
 
   await tester.group('collapsed mini UI: the preview renders and never depends on the wrapper attribute', (t) => {
@@ -281,8 +288,8 @@ async function runTests() {
   await tester.group('peak/trough labels removed from SVG (preserveAspectRatio=none stretches text)', (t) => {
     // User report: the ▲ 656m / ▼ readouts stretched up depending on screen
     // size because the chart uses preserveAspectRatio="none" — SVG text
-    // positions scale with the container but font-size does not. The peak
-    // and valley elevations are already shown in the High/Low tiles below,
+    // positions scale with the container but font-size does not. The peak is
+    // already on the route row's chip (both extremes are in the SVG label),
     // so the redundant SVG labels are removed entirely.
     const labelRule = (mjsSrc.match(/\.ep-spark-peak-label\{[^}]*\}/) || [''])[0];
     t.assert(labelRule.length === 0,
@@ -291,9 +298,12 @@ async function runTests() {
       'no SVG <text class="ep-spark-peak-label"> elements remain');
   });
 
-  await tester.group('PR-TF.1 scrubber: route with distance renders the interactive chart', (t) => {
-    // 4 points over 2 km → 3 segments of 0.667 km; +160 m on the first
-    // segment = 24% grade → steep → spike bands must render.
+  await tester.group('compact card is a static profile (no scrubber surface)', (t) => {
+    // A route WITH distance used to turn the card into an ARIA slider with a
+    // crosshair, a tooltip and a km/+m/−m readout (user request 2026-11-20:
+    // the Active Trip's card "needs to be simpler"). The compact card now
+    // draws the plain sparkline whatever the route carries; the full profile
+    // owns the interactive surface.
     const scrubRoute = {
       id: 'scrub-route',
       name: 'Scrub Route',
@@ -309,19 +319,20 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountElevationProfileWidget(slot);
-    t.assert(/ep-chart--scrub/.test(slot._innerHTML), 'scrubber chart surface rendered');
-    t.assert(/role="slider"/.test(slot._innerHTML), 'chart is an ARIA slider (keyboard-operable)');
-    t.assert(/ep-scrub-line/.test(slot._innerHTML) && /ep-scrub-dot/.test(slot._innerHTML),
-      'scrubber cursor group present');
-    t.assert(/ep-spike-band/.test(slot._innerHTML), 'steep-segment spike bands present (24% first segment)');
-    t.assert(/data-ep-remaining/.test(slot._innerHTML), 'remaining +m/−m readout present');
-    t.assert(/data-ep-spike/.test(slot._innerHTML), 'next-steep-pitch readout present');
+    t.assert(/ep-chart/.test(slot._innerHTML), 'chart well rendered');
+    t.assert(/ep-spark-line/.test(slot._innerHTML), 'the sparkline curve is drawn');
+    t.assert(!/role="slider"/.test(slot._innerHTML), 'no ARIA slider on the compact card');
+    t.assert(!/ep-chart--scrub|ep-scrub-line|ep-scrub-dot|ep-scrub-stats|ep-scrub-tooltip|ep-spike-band/.test(slot._innerHTML),
+      'no scrub cursor, readout, tooltip or spike bands');
+    t.assert(!/data-ep-remaining|data-ep-spike/.test(slot._innerHTML),
+      'no live km / +m −m readout');
+    t.assert(!/ep-scrub-hint/.test(slot._innerHTML), 'no hidden tap target to explain');
   });
 
-  await tester.group('route stops are placed ON the profile (user request)', (t) => {
-    // 5 vertices, 4 km → 1 km per segment; two stops via the router's own
-    // way_points indices, so the profile agrees with the map about where each
-    // stop sits (the shared ElevationProfile.stopsAlongRoute rule).
+  await tester.group('compact card places no stop marks (the full profile owns them)', (t) => {
+    // Stop ticks, their hover titles and the labelled legend were part of the
+    // compact chart's scrubber anatomy. The card is the plain reading now; the
+    // full profile still places stops on its own chart.
     const stopsRoute = {
       id: 'stops-route',
       name: 'Stops Route',
@@ -347,30 +358,12 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountElevationProfileWidget(slot);
     const html = slot._innerHTML;
-    t.assert((html.match(/class="ep-stop-mark"/g) || []).length === 3,
-      'one mark per stop (got ' + ((html.match(/class="ep-stop-mark"/g) || []).length) + ')');
-    t.assert((html.match(/class="ep-stop-tick"/g) || []).length === 3
-      && (html.match(/class="ep-stop-dot"/g) || []).length === 3,
-      'each mark drops a tick to the baseline and dots the curve');
-    t.assert(html.indexOf('<ol class="ep-stop-list" aria-label="Stops">') !== -1,
-      'the marks come with a real, labelled list of stop names');
-    t.assert(html.indexOf('>Trailhead<') !== -1 && html.indexOf('>Ridge camp<') !== -1
-      && html.indexOf('>Summit<') !== -1,
-      'every stop is named in the legend');
-    t.assert(html.indexOf('class="ep-stop-meta">2.0 km · 480 m<') !== -1,
-      'the middle stop reads its position + elevation (got 2.0 km · 480 m)');
-    t.assert(html.indexOf('<title>1 · Trailhead · 0.0 km · 100 m</title>') !== -1,
-      'and each mark names itself on hover');
-
-    // A route with no located stops (or no distance) draws none of it.
-    const noStops = Object.assign({}, stopsRoute, { waypoints: [{ name: 'somewhere' }] });
-    const sb2 = buildSandbox({ routes: [noStops] });
-    vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
-    const slot2 = buildMockSlot();
-    sb2.sandbox.window.mountElevationProfileWidget(slot2);
-    t.assert(slot2._innerHTML.indexOf('class="ep-stop-mark"') === -1
-      && slot2._innerHTML.indexOf('class="ep-stop-list"') === -1,
-      'stops with no coordinates place nothing (never a guessed position)');
+    t.assert(/Stops Route/.test(html), 'precondition: the card draws the route');
+    t.assert(html.indexOf('ep-stop-mark') === -1 && html.indexOf('ep-stop-tick') === -1,
+      'no stop ticks or dots on the compact chart');
+    t.assert(html.indexOf('ep-stop-list') === -1 && html.indexOf('>Trailhead<') === -1,
+      'and no stop legend under it');
+    t.assert(/ep-spark-line/.test(html), 'the plain curve still renders');
   });
 
   await tester.group('PR-TF.1 scrubber: no route distance falls back to plain sparkline', (t) => {
@@ -380,23 +373,10 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountElevationProfileWidget(slot);
-    // (the injected <style> always carries the .ep-chart--scrub CSS rule,
-    // so assert on the actual surface markup, not the class string)
+    // The compact card has no scrubber at all, whatever the route carries.
     t.assert(!/role="slider"/.test(slot._innerHTML), 'no slider role without distance');
     t.assert(!/data-ep-remaining/.test(slot._innerHTML), 'no remaining-readout without distance');
     t.assert(/<circle cx=/.test(slot._innerHTML), 'plain sparkline (peak/trough dots) still rendered');
-  });
-
-  await tester.group('PR-TF.1 unmount detaches the scrubber listeners', (t) => {
-    const sb = buildSandbox({ routes: [SAMPLE_ROUTE] });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    const slot = buildMockSlot();
-    let detached = false;
-    slot._epScrubDetach = function () { detached = true; };
-    sb.sandbox.window.unmountElevationProfileWidget(slot);
-    t.assert(detached, 'unmount calls the stored scrubber detach');
-    t.assert(slot._epScrubDetach === null, 'detach reference cleared after unmount');
-    t.assert(slot._innerHTML === '', 'unmount clears the slot');
   });
 
   await tester.group('unmountElevationProfileWidget clears the slot', (t) => {
