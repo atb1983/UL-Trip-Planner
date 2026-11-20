@@ -21916,6 +21916,38 @@ tester.group('Wrap Hub: finished trip replaces stepper with 4-card action strip'
   tester.assert(gpxBuilds.length === 1 && /Live Ridge Walk/.test(String(gpxBuilds[0].name)),
     'the GPX track inside the file is named after the ACTIVE trip too (got ' + (gpxBuilds[0] && gpxBuilds[0].name) + ')');
 
+  // User report 2026-11-20: "Export GPX is not available … especially when we
+  // loaded a gpx route". An imported route lives in the saved-route store with
+  // the draft holding only its `routeId`, so the old `draft.waypoints` read
+  // answered "no route" for the one trip that certainly has one. The dialog now
+  // resolves through the route owner, and exports the loaded GEOMETRY too.
+  const loadedWin = makeDefaultSandboxWindow();
+  loadedWin.localStorage.setItem('td_saved_routes', JSON.stringify([{
+    id: 'r-gpx',
+    name: 'Griffith Loop',
+    waypoints: [{ lat: 34.13, lon: -118.29, name: 'Trailhead' }],
+    routeFeature: { geometry: { coordinates: [[-118.29, 34.13, 120], [-118.30, 34.14, 150], [-118.31, 34.15, 170]] } },
+  }]));
+  loadedWin.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ tripName: 'Loaded GPX Trip', origin: 'LA', activity: 'hike', startDate: '2026-11-20T06:00', routeId: 'r-gpx' }));
+  const loadedBuilds = [];
+  const loadedDownloads = [];
+  loadedWin.mapLeaflet = {
+    buildGpx: function (o) { loadedBuilds.push(o); return '<gpx/>'; },
+    downloadTextFile: function (o) { loadedDownloads.push(o); },
+  };
+  const sbLoaded = runOrchestratorInSandbox(loadedWin);
+  const expLoaded = makeExportHubMocks(sbLoaded);
+  tester.assert(expLoaded.modals.length >= 1 && /data-at-wrap-export="gpx"/.test(expLoaded.modals[0].bodyHtml),
+    'a GPX-loaded route (only routeId on the draft) still offers the GPX export');
+  expLoaded.itemClicks['gpx']({ target: null });
+  tester.assert(loadedBuilds.length === 1 && loadedBuilds[0].waypoints.length === 1,
+    'GPX builds from the SAVED route the draft points at');
+  tester.assert(loadedBuilds.length === 1 && Array.isArray(loadedBuilds[0].track) && loadedBuilds[0].track.length === 3,
+    'and carries the loaded track geometry, not just the stop list');
+  tester.assert(loadedDownloads.length === 1 && /griffith-loop/.test(String(loadedDownloads[0].filename)),
+    'the file is named after the loaded route (got ' + (loadedDownloads[0] && loadedDownloads[0].filename) + ')');
+
   // Recorded Track item (plan item E): the breadcrumb the map's GPS recorder
   // captured during the trip exports as a GPX track through the SAME shared
   // RouteExporter seam the route GPX uses, and — like PDF/GPX/Card above — it
