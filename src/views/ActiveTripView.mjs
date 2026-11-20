@@ -18667,7 +18667,7 @@ function atHydrateCurrentLoc(canvas, draft) {
   } else if (info.arrivedCount > 0) {
     hereLabel = targetLabel;
   } else {
-    hereLabel = _atT('at.hero.currentLoc.started', 'Started at {name}', { name: String(targetLabel) });
+    hereLabel = _atT('at.hero.currentLoc.started', 'Check in at {name}', { name: String(targetLabel) });
   }
   if (nameEl) nameEl.textContent = hereLabel;
   // The count is stops REACHED, not the index of the stop ahead.
