@@ -137,7 +137,6 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-fuel-value{margin-left:auto;font-family:Sora,sans-serif;font-size:18px;line-height:1;color:var(--text-primary,#f8fafc);letter-spacing:-0.3px}'
     + '.ht-fuel-unit{font-family:Inter,system-ui,sans-serif;font-size:9px;font-weight:800;color:var(--text-tertiary,#64748b);letter-spacing:0;margin-left:2px}'
     + '.ht-fuel-caption{display:flex;justify-content:space-between;gap:8px;margin-top:7px;font-size:9px;color:var(--text-tertiary,#64748b);font-weight:700;transition:color .2s ease}'
-    + '.ht-fuel:hover .ht-fuel-caption{color:var(--text-secondary,#94a3b8)}'
     // The scenario line is a CAPTION, not a control: it names the activity,
     // duration and pace the orb and the fuel bar were computed from, so it
     // belongs under those two numbers rather than in the stack of doorways
@@ -386,6 +385,30 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     return false;
   }
 
+  // Has the trip actually STARTED? The shell's mode says which screen is up, not
+  // whether the user deployed — a card in deployed mode with no start recorded
+  // was offering to log a day that was not happening (user request 2026-11-20:
+  // "don't show the log row if the trip hasn't started"). The start is the same
+  // seam the score card reads (`atDeriveTripState`, then the confirm state's
+  // `tripState`), with the deploy stamp as the last honest signal.
+  function _tripHasStarted() {
+    try {
+      if (typeof window === 'undefined') return false;
+      if (typeof window.atDeriveTripState === 'function') {
+        if (window.atDeriveTripState() === 'active') return true;
+      }
+      if (window.localStorage) {
+        var raw = window.localStorage.getItem('td_active_trip_confirm_state');
+        if (raw) {
+          var st = JSON.parse(raw);
+          if (st && st.tripState === 'active') return true;
+        }
+        if (window.localStorage.getItem('mission_deployed_at')) return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
   // The trip's temperature, in °C, as a NUMBER this card can threshold on.
   //
   // This used to be a private second copy of the planner's resolver, and the
@@ -551,9 +574,10 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     var cals = Math.round(baseCals / 50) * 50;
     // ~4000 kcal/kg of packed food (nutrition-config consumables.kcalPerKg).
     var foodKg = Math.round((cals / 4000) * 100) / 100;
-    // ~15% protein at 4 kcal/g, rounded to the nearest 5 g.
-    var protein = Math.round(((cals * 0.15) / 4) / 5) * 5;
-    return { cals: cals, foodKg: foodKg, protein: protein };
+    // No protein: the plan never modelled it. This file derived 15% of the
+    // calorie figure and printed it as the trip's requirement (user report
+    // 2026-11-20: "remove the made up protein row").
+    return { cals: cals, foodKg: foodKg };
   }
 
   // Active-trip scenario data (user request: the AT compact card must say
@@ -975,8 +999,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     var nData = scen
       ? {
           cals: Math.round((Number(scen.totalCalories) || 0) / scenDiv),
-          foodKg: (Number(scen.foodKg) || 0) / scenDiv,
-          protein: Math.round((Number(scen.protein) || 0) / scenDiv)
+          foodKg: (Number(scen.foodKg) || 0) / scenDiv
         }
       : getNutritionData(draft, hData);
     // The draft-derived per-day card keeps the CONTEXT line the heuristic used to
@@ -1087,9 +1110,10 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
           // Fuel is a STATED figure, not a gauge (same trim as the full
           // planner's trip estimate, 2026-11-20): the decorative calorie bar
           // and its "{pct}% of a 4,000 kcal day" scale are gone, the way the
-          // planner's nutrition row went. Protein — the one nutrition fact the
-          // removed food tile printed — rides the kcal caption it belongs to.
-          + '<div class="ht-fuel-caption"><span>' + _esc(nData.protein + _t('widget.hydration.proteinPeople', 'g protein for people')) + '</span><span>' + _esc(scenTotals ? _t('widget.hydration.compactTotal', 'total') : _t('widget.hydration.perDay', 'per day')) + '</span></div>'
+          // planner's nutrition row went. The protein half of the caption went
+          // with it — the plan never modelled protein (user report 2026-11-20) —
+          // leaving the one word that places the figure (total vs per day).
+          + '<div class="ht-fuel-caption"><span>' + _esc(scenTotals ? _t('widget.hydration.compactTotal', 'total') : _t('widget.hydration.perDay', 'per day')) + '</span></div>'
           // The FOOD half sits WITH the fuel it belongs to (user request
           // 2026-11): the panel's own progress figure, rendered as a caption
           // line under the calorie bar instead of a third stacked box.
@@ -1106,6 +1130,12 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       // Briefing: read-only targets pill below the water/kcal chips.
       + (function () {
           if (_inActiveTrip()) {
+            // A LOG ROW NEEDS A STARTED TRIP (user request 2026-11-20). Before
+            // the start the card states the plan's targets instead.
+            if (!_tripHasStarted()) {
+              return (draft && (draft.waterTargetL != null || draft.kcalTarget != null))
+                ? _targetsPillHtml(draft) : '';
+            }
             var today = new Date();
             var y = today.getFullYear();
             var m = String(today.getMonth() + 1).padStart(2, '0');

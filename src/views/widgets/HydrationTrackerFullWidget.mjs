@@ -1089,9 +1089,10 @@
         // THE KCAL TILE REPLACED THE NUTRITION ROW (user request 2026-11-20:
         // "simplify this and only show the important things"): the row was an
         // icon, a decorative bar and the same number in a third box. The tile
-        // states the figure, its unit and the protein in the space of one
-        // tile, beside the two it belongs with.
-        '<div class="htfp-stat htfp-stat--green"><div class="htfp-stat-value" data-htfp-kcal="' + result.totalCalories + '">' + result.totalCalories.toLocaleString() + '</div><div class="htfp-stat-label">' + _esc(_t('widget.hydration.kcalUnit', 'kcal')) + ' · ' + result.protein + _esc(_t('widget.hydration.proteinPeople', 'g protein for people')) + '</div></div>' +
+        // states the figure and its unit beside the two it belongs with — and
+        // no protein, which the plan never modelled (user request 2026-11-20:
+        // "remove the made up protein row").
+        '<div class="htfp-stat htfp-stat--green"><div class="htfp-stat-value" data-htfp-kcal="' + result.totalCalories + '">' + result.totalCalories.toLocaleString() + '</div><div class="htfp-stat-label">' + _esc(_t('widget.hydration.kcalUnit', 'kcal')) + '</div></div>' +
       '</div>' +
       _memberBreakdownHtml(result) +
       '<div class="htfp-warning"' + (result.warning ? '' : ' hidden') + '>⚠️ <span>' + _esc(result.warning ? _t('widget.hydration.demandWarning', result.warning) : '') + '</span></div>' +

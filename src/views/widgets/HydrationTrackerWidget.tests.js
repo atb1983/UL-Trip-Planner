@@ -739,7 +739,7 @@ async function runTests() {
       'draft stored under window.__tdDesignerDraftKey is read (water 5.1 L)');
   });
 
-  await tester.group('fuel figure scales with nutrition intensity and states protein', (t) => {
+  await tester.group('fuel figure scales with nutrition intensity, with no invented protein', (t) => {
     const renderCals = (draft) => {
       const sb = buildSandbox({});
       loadWidget(sb.sandbox);
@@ -764,8 +764,12 @@ async function runTests() {
       'no unbacked "N% energy load" claim');
     // Same trim as the planner's trip estimate: the decorative bar and its
     // percentage scale are gone; protein rides the kcal figure instead.
-    t.assert(/class="ht-fuel-caption"><span>\d+g protein for people<\/span><span>per day<\/span>/.test(fuelHtml),
-      'the caption states protein beside the kcal figure, with no bar scale');
+    // The protein caption is GONE (user report 2026-11-20: "remove the made up
+    // protein row") — this file derived 15% of the calorie figure and printed it
+    // as the trip's requirement.
+    t.assert(fuelHtml.indexOf('protein') === -1 && fuelHtml.indexOf('ht-fuel-caption') !== -1,
+      'the caption keeps the total/per-day word and states no protein (got '
+        + ((fuelHtml.match(/<div class="ht-fuel">[\s\S]*?<\/div><\/div>/) || [''])[0]) + ')');
   });
 
   await tester.group('one water figure: the mini headline and the orb agree', (t) => {
@@ -847,6 +851,28 @@ async function runTests() {
       'the scenario line is a full-width caption with no hover \u2014 it is not tappable');
     t.assert(mjsSrc.indexOf('ht-intensity-dot') === -1 && /\.ht-intensity-ico\{display:inline-flex/.test(mjsSrc),
       'the intensity mark is a static stroke icon, not an animated dot');
+  });
+
+  await tester.group('the on-trail log row waits for a started trip', (t) => {
+    // User request 2026-11-20: "don't show the log row if the trip hasn't
+    // started". The shell mode only says which screen is up — a deployed-mode
+    // card with no start recorded was offering to log a day that was not
+    // happening.
+    const sbPre = buildSandbox({ storage: { 'td_shell_mode': 'deployed' } });
+    loadWidget(sbPre.sandbox);
+    const slotPre = buildMockSlot();
+    sbPre.sandbox.window.mountHydrationTrackerWidget(slotPre, { draft: { activity: 'hike', durationDays: 1 } });
+    t.assert(slotPre._innerHTML.indexOf('data-ht-on-trail') === -1,
+      'no log row before the trip starts (got ' + slotPre._innerHTML.slice(0, 160) + ')');
+    const sbLive = buildSandbox({ storage: {
+      'td_shell_mode': 'deployed',
+      'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active' }),
+    } });
+    loadWidget(sbLive.sandbox);
+    const slotLive = buildMockSlot();
+    sbLive.sandbox.window.mountHydrationTrackerWidget(slotLive, { draft: { activity: 'hike', durationDays: 1 } });
+    t.assert(slotLive._innerHTML.indexOf('data-ht-on-trail') !== -1,
+      'and it appears once the trip is active');
   });
 
   await tester.group('reduced-motion CSS disables decorative animation', (t) => {
