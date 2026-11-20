@@ -2861,6 +2861,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advisory.ofTarget': 'of the 4.5 kg UL target',
     'widget.gearPack.advisory.overCapacity': 'Over capacity',
     'widget.gearPack.advisory.overCapacityHint': '{load} carried will not fit a {cap} L pack — this trip needs a bigger backpack.',
+    'widget.gearPack.advisory.overCapacityPlanHint': '{load} planned will not fit a {cap} L pack — this trip needs a bigger backpack.',
+    'widget.gearPack.advisory.overCapacityFix': 'Find a bigger pack',
+    'widget.gearPack.advisory.overCapacityFixAria': 'Open your gear closet to choose a bigger backpack for this load',
     // The DEAD WEIGHT segment's card. That tab audits weight that earned
     // nothing, so its caption weighs the pack AFTER the flagged rows are dealt
     // with and its chips name the row worth deciding about. The Base Pack
@@ -14546,6 +14549,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advisory.ofTarget': 'del objetivo UL de 4,5 kg',
     'widget.gearPack.advisory.overCapacity': 'Por encima de la capacidad',
     'widget.gearPack.advisory.overCapacityHint': '{load} de carga no cabe en una mochila de {cap} L: este viaje necesita una mochila más grande.',
+    'widget.gearPack.advisory.overCapacityPlanHint': '{load} previstos no caben en una mochila de {cap} L: este viaje necesita una mochila más grande.',
+    'widget.gearPack.advisory.overCapacityFix': 'Buscar una mochila mayor',
+    'widget.gearPack.advisory.overCapacityFixAria': 'Abrir tu armario de material para elegir una mochila más grande para esta carga',
     'widget.gearPack.advisory.dwCaption': 'Mochila tras la limpieza',
     'widget.gearpack.modal.deadweight.updated': 'Equipo actualizado',
     'widget.gearpack.modal.deadweight.updatedHint': 'Tu revisión de la mochila está guardada.',

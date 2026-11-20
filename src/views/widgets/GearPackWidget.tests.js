@@ -899,8 +899,26 @@ async function runTests() {
       'GearPackRender ships the backpack advisory builder');
     t.assert(/totalG > comfortG/.test(renderSrc)
       && /utilizationPct > 90/.test(renderSrc)
-      && /carriedG < capG \* 0\.2/.test(renderSrc),
+      && /loadG < capG \* 0\.2/.test(renderSrc),
       'advisory rules: over comfort load / nearly full / consider a smaller pack');
+    // THE VERDICT ANSWERS THE TRIP, NOT TODAY'S TICKS (user request 2026-11-20:
+    // "we need to take into account the gear checklist possible weight if
+    // packed in order to recommend the right backpack"). A pack that fits only
+    // what happens to be ticked is the wrong pack: the capacity check holds the
+    // checklist's POTENTIAL carry load against the pack, and the chip says
+    // which figure it is stating (packed vs planned).
+    t.assert(/var potentialG = totalG/.test(renderSrc) && /var loadG = potentialG/.test(renderSrc)
+      && /if \(loadG > capG\)/.test(renderSrc),
+      'the capacity verdict uses the checklist\'s potential load, not only the packed total');
+    t.assert(/potentialG > totalG/.test(renderSrc) && /overCapacityPlanHint/.test(renderSrc),
+      'and it says when the load is planned rather than packed');
+    // "This does not fit" outranks "you could save 300 g": the red verdict is
+    // spliced in ABOVE the Ultralight switch chip, and carries the fix.
+    t.assert(/chips\.splice\(switchAt, 0, overCapHtml\)/.test(renderSrc)
+      && /data-gp-bp-fix="carry"/.test(renderSrc),
+      'the over-capacity chip sits above the Ultralight switch chip and offers the fix');
+    t.assert(/data-gp-bp-fix/.test(mjsSrc) && /globalShowPanel\('gear-closet'\)/.test(mjsSrc),
+      'the fix press opens the gear closet, where a bigger pack is chosen');
     // Was pinned by the SOURCE TEXT of the private reader it replaced
     // (`wornState[_checklistKeyFor(wornState, nm)] === true || _wtType(it)`),
     // which read the worn map through one key rule and the item fields through
@@ -958,6 +976,37 @@ async function runTests() {
       'the advisory really renders (not swallowed by the widget try/catch)');
     t.assert(html.indexOf('Consider a smaller pack') !== -1,
       'the 2.37 kg / 30 L case still produces its chip');
+
+    // THE TRIP'S LOAD, NOT TODAY'S TICKS. A 1 L hip pack with 1.3 kg ticked
+    // and a 1.5 kg quilt still unticked is over capacity either way — and it is
+    // about to be packed (user request 2026-11-20: "we need to take into account
+    // the gear checklist possible weight if packed in order to recommend the
+    // right backpack"). The chip must hold the PLANNED figure against the pack,
+    // say so, and carry the fix.
+    const planList = [
+      { name: 'Hip Pack', weight: 200, capacityL: 1, comfortWeightG: 1200, category: 'Shelter' },
+      { name: 'Tent', weight: 1100, category: 'Shelter' },
+      { name: 'Quilt', weight: 1500, category: 'Sleep' },
+    ];
+    const planned = sb.sandbox._buildBackpackAdvisory(planList, { 'Hip Pack': true, Tent: true });
+    t.assert(planned.indexOf('Over capacity') !== -1,
+      'the over-capacity verdict fires on the checklist\'s potential load');
+    t.assert(/planned will not fit/.test(planned),
+      'and says the figure is planned, not already carried');
+    t.assert(planned.indexOf('data-gp-bp-fix="carry"') !== -1
+      && planned.indexOf('Find a bigger pack') !== -1,
+      'the red chip offers the fix (a bigger pack, chosen in the closet)');
+    t.assert(/data-gp-bp-fix="carry"[^>]*aria-label="[^"]{20,}"/.test(planned),
+      'the fix control is a real button with an accessible name');
+    // …and the same list PACKED is the case the user pasted: 1.10 kg over a
+    // 1 L pack, stated as carried because nothing is waiting to be ticked.
+    const carried = sb.sandbox._buildBackpackAdvisory(
+      [{ name: 'Hip Pack', weight: 200, capacityL: 1, comfortWeightG: 1200, category: 'Shelter' },
+        { name: 'Tent', weight: 900, category: 'Shelter' }],
+      { 'Hip Pack': true, Tent: true }
+    );
+    t.assert(/carried will not fit/.test(carried),
+      'with everything ticked the chip still says carried');
     t.assert(html.indexOf('class="br-card-toggle"') !== -1,
       'the caption carries the CANONICAL .br-card-toggle, not a second pattern');
     t.assert(html.indexOf('aria-expanded="true"') !== -1,
