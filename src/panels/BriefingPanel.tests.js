@@ -718,17 +718,13 @@ async function runTests() {
     //
     // The canonical card grew a FIFTH `.br-tp-val`: the on-trail cells share one
     // helper (trailCell) that renders the same label+value shape, so the
-    // ellipsis contract applies to them exactly as it did to the four prep
-    // cells. The count is therefore stated per renderer rather than as one
-    // number for both, and the invariant that matters is unchanged: NO value
-    // renders without its title.
-    // The briefing's own card carries FIVE cells now too (Departs, Window,
-    // Pace, Crew, Gear): the Pace cell was added to that renderer at the same
-    // time as the canonical one, and this count still said four. The invariant
-    // that matters is unchanged — no value renders without its title.
+    // ellipsis contract applies to them exactly as it did to the prep
+    // cells. The count is stated per renderer; the invariant that matters is
+    // unchanged: NO value renders without its title.
+    // Crew cell is hidden from the Trip Prep grid (Departs, Window, Pace, Gear).
     for (const [name, src, expected] of [
-      ['BriefingPanel.mjs', mjsSrc, 5],
-      ['TripDialerCompanionCard.mjs', companionSrc, 5],
+      ['BriefingPanel.mjs', mjsSrc, 4],
+      ['TripDialerCompanionCard.mjs', companionSrc, 4],
     ]) {
       const cells = src.match(/<strong class="br-tp-val"/g) || [];
       const titles = src.match(/<strong class="br-tp-val" title="/g) || [];
