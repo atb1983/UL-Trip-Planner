@@ -9926,8 +9926,13 @@ function atTimelineHostClick(ev) {
     var pill = target.closest('[data-at-tl-filter]');
     if (pill) {
       var fid = pill.getAttribute && pill.getAttribute('data-at-tl-filter');
-      if (fid && Object.prototype.hasOwnProperty.call(atTimelineFilters, fid)) {
-        atTimelineFilters[fid] = !atTimelineFilters[fid];
+      var filterState = atTimelineFiltersEnsure();
+      if (fid && Object.prototype.hasOwnProperty.call(filterState, fid)) {
+        filterState[fid] = !filterState[fid];
+        // A choice the reader made on purpose outlives the page (user request
+        // 2026-11-20) — written before the re-render, so the next visit starts
+        // from the same menu they left.
+        atTimelineFiltersPersist();
         var panel = (host && host.closest) ? host.closest('.at-side-panel') : null;
         // Re-render the SAME host that received the click: briefing and
         // active-trip timelines use different host IDs, so rendering without
@@ -10081,10 +10086,83 @@ function atTimelineAdviceIcon(vars) {
   return '<span class="at-tl-advice-ico">' + svg + '</span>';
 }
 
-// The log's category switches. State is per page session: it is a reading
-// preference, not trip data, so it is deliberately not a persisted key.
+// The log's category switches. A READING preference, not trip data — and now
+// remembered across reloads (user request 2026-11-20), so a reader who hides
+// Weather on every trip is not made to hide it again on every visit.
 var AT_TIMELINE_CATS = ['plan', 'live', 'advice', 'weather', 'sun', 'notes', 'journal', 'intake', 'pitch'];
-var atTimelineFilters = { plan: true, live: true, advice: true, weather: true, sun: true, notes: true, journal: true, intake: true, pitch: true };
+// ONE storage key, owned here and written ONLY through `atTimelineFiltersPersist`.
+// `TripDialedStorage` namespaces it (`tripdialed.storage.v1.*`) and classifies it
+// as an APPLICATION preference, which is what it is: it survives an account
+// reset because it carries nothing about the user or their trip.
+//
+// Shape: `{ hidden: string[] }` — the DEVIATION from the default, never the full
+// map, so a category added by a later build starts visible instead of inheriting
+// a decision made before it existed. Ids this build does not know are dropped on
+// read, so a renamed category leaves no ghost switch behind.
+var AT_TIMELINE_FILTERS_KEY = 'td_timeline_filters';
+
+function atTimelineFiltersDefault() {
+  return { plan: true, live: true, advice: true, weather: true, sun: true, notes: true, journal: true, intake: true, pitch: true };
+}
+
+/** A stored document reduced to the full switch map. Malformed → every row shown. */
+function atTimelineFiltersNormalize(raw) {
+  var out = atTimelineFiltersDefault();
+  var hidden = (raw && typeof raw === 'object' && Array.isArray(raw.hidden)) ? raw.hidden : [];
+  for (var i = 0; i < hidden.length; i++) {
+    var id = hidden[i];
+    if (typeof id === 'string' && Object.prototype.hasOwnProperty.call(out, id)) out[id] = false;
+  }
+  return out;
+}
+
+/** The stored choice, through the app-owned adapter when it is on the page. */
+function atTimelineFiltersRead() {
+  var raw = null;
+  try {
+    var S = (typeof window !== 'undefined') ? window.TripDialedStorage : null;
+    if (S && typeof S.get === 'function') {
+      raw = S.get(AT_TIMELINE_FILTERS_KEY, null);
+    } else if (typeof window !== 'undefined' && window.localStorage) {
+      var stored = window.localStorage.getItem(AT_TIMELINE_FILTERS_KEY);
+      if (stored) raw = JSON.parse(stored);
+    }
+  } catch (_) { raw = null; }
+  return atTimelineFiltersNormalize(raw);
+}
+
+/** Store the deviation after a toggle. Never throws into the click handler. */
+function atTimelineFiltersPersist() {
+  var state = atTimelineFiltersEnsure();
+  var hidden = [];
+  for (var i = 0; i < AT_TIMELINE_CATS.length; i++) {
+    if (state[AT_TIMELINE_CATS[i]] === false) hidden.push(AT_TIMELINE_CATS[i]);
+  }
+  var payload = { hidden: hidden };
+  try {
+    var S = (typeof window !== 'undefined') ? window.TripDialedStorage : null;
+    if (S && typeof S.set === 'function') {
+      S.set(AT_TIMELINE_FILTERS_KEY, payload, { migrate: true });
+      return;
+    }
+  } catch (_) { /* fall through to the flat key */ }
+  try { window.localStorage.setItem(AT_TIMELINE_FILTERS_KEY, JSON.stringify(payload)); } catch (_) { /* private mode / quota */ }
+}
+
+// The map is filled LAZILY on first use, not at include time: the storage
+// adapter is a deferred module script, so at parse time `TripDialedStorage` may
+// not exist yet — reading then would miss the namespaced key and look like "the
+// choice did not survive the reload".
+var atTimelineFilters = atTimelineFiltersDefault();
+var atTimelineFiltersLoaded = false;
+
+function atTimelineFiltersEnsure() {
+  if (!atTimelineFiltersLoaded) {
+    atTimelineFiltersLoaded = true;
+    atTimelineFilters = atTimelineFiltersRead();
+  }
+  return atTimelineFilters;
+}
 // Rows a started trip may fold away: history that is CONTEXT, never the record
 // itself. Check-ins, breaks, notes, journals, intake and the pace delta stay
 // visible — collapsing those would hide the trip.
@@ -10092,7 +10170,7 @@ var AT_TIMELINE_EARLIER_SKIP = { checkin: 1, break: 1, note: 1, journal: 1, inta
 var atTimelineEarlierOpen = false;
 
 function atTimelineFilterOn(cat) {
-  return atTimelineFilters[cat] !== false;
+  return atTimelineFiltersEnsure()[cat] !== false;
 }
 
 function atTimelineAnyFilterOn(rows) {
@@ -20900,6 +20978,13 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 if (typeof window !== 'undefined') {
   window.atRenderBriefingTimeline = atRenderBriefingTimeline;
   window.atTimelineSummaryRows = atTimelineSummaryRows;
+  // The persistence seams, exposed for tests: the stored document is a
+  // deviation and is normalized on read, so a test can prove a stale or
+  // malformed one cannot hide a category that is not in it.
+  window.atTimelineFiltersNormalize = atTimelineFiltersNormalize;
+  window.atTimelineFiltersRead = atTimelineFiltersRead;
+  window.atTimelineFiltersPersist = atTimelineFiltersPersist;
+  window.atTimelineFiltersEnsure = atTimelineFiltersEnsure;
   window.atSetBriefingTab = atSetBriefingTab;
   window.atSyncRouteLinkAvailability = atSyncRouteLinkAvailability;
   window.atSetActiveTripSideTab = atSetActiveTripSideTab;
