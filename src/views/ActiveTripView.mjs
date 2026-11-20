@@ -8901,8 +8901,18 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
             var advSel = MAdv.getSelection(advKey) || {};
             var advLib = MAdv.listLibrary() || [];
             var advById = {};
-            for (var ali = 0; ali < advLib.length; ali++) {
-              if (advLib[ali] && advLib[ali].id) advById[advLib[ali].id] = advLib[ali];
+            // The row's mark, carried WITH the name: the meal's own emoji when
+            // the library states one (user request 2026-11-20: "use the meal
+            // emoji instead" of the word "Recommended"), else the kind's stroke
+            // mark at render time. One lookup, at the place the meal object is
+            // already in hand.
+            var advIco = {};
+            for (var aii = 0; aii < advLib.length; aii++) {
+              var am = advLib[aii];
+              if (!am || !am.id) continue;
+              advById[am.id] = am;
+              var amName = String(am.name || (am.en && am.en.name) || '').trim();
+              if (amName) advIco[amName.toLowerCase()] = String(am.icon || (am.en && am.en.icon) || '');
             }
             // VARIETY (user report 2026-11-19: "we have all those meals but we
             // only use miso soup meals"): picks were spent in selection order,
@@ -8956,7 +8966,10 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
             for (var ami = 0; ami < advMeals.length; ami++) {
               var mealAt = atFraction((ami + 1) / (advMeals.length + 1));
               if (mealAt >= advEnd) continue;
-              add(mealAt, 'intakeAdvice', { kind: 'food', label: advMeals[ami] });
+              add(mealAt, 'intakeAdvice', {
+                kind: 'food', label: advMeals[ami],
+                icon: advIco[String(advMeals[ami]).toLowerCase()] || ''
+              });
             }
             // ELECTROLYTES (user report: never recommended): the plan's own tab
             // count, spread over the window, capped so the log stays a log.
@@ -10036,6 +10049,31 @@ var AT_TIMELINE_CAT_ICON = {
   pitch: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4 3 20h18L12 4z"></path><path d="M12 11v9"></path><path d="M8 20l4-6 4 6"></path></svg>'
 };
 
+// The marks an ADVICE row opens with, per kind — stroke SVGs in the same
+// hand-drawn family as the category marks above (they must survive a partial
+// boot where the icon registry has not published). A food row prefers the
+// meal's own emoji and falls back to the plate mark here.
+var AT_TIMELINE_ADVICE_ICON = {
+  water: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2C12 2 6 9 6 13.5a6 6 0 0 0 12 0C18 9 12 2 12 2z"></path></svg>',
+  electrolyte: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13 2 4 14h6l-1 8 9-12h-6z"></path></svg>',
+  petWater: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="7.5" cy="9" r="1.6"></circle><circle cx="12" cy="7.5" r="1.6"></circle><circle cx="16.5" cy="9" r="1.6"></circle><path d="M12 20c-2.8 0-5-1.7-5-3.8 0-1.5 1.2-2.5 2.4-3.1 1-.5 1.8-1.1 2.6-1.1s1.6.6 2.6 1.1c1.2.6 2.4 1.6 2.4 3.1 0 2.1-2.2 3.8-5 3.8z"></path></svg>',
+  petFood: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 8.5a2.5 2.5 0 1 1 2.2-3.6 2.5 2.5 0 0 1 3.6 3.6l-3.3 3.3a2.5 2.5 0 0 1-3.6 3.6 2.5 2.5 0 0 1 1.1-6.9z"></path><path d="M14.5 11.2 11.2 14.5"></path><path d="M17 15.5a2.5 2.5 0 1 1-2.2 3.6 2.5 2.5 0 0 1-3.6-3.6l3.3-3.3a2.5 2.5 0 0 1 3.6 3.6 2.5 2.5 0 0 1-1.1-.3z"></path></svg>',
+  resupply: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 8h18v12H3z"></path><path d="M3 8l2.5-4h13L21 8"></path><path d="M12 8v12"></path></svg>',
+  food: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 3v6a2 2 0 0 0 4 0V3"></path><path d="M9 9v12"></path><path d="M16.5 3c1.4 1.6 2 3.2 2 5.2 0 1.6-.6 3-1.8 4.3L16.5 21"></path></svg>'
+};
+
+/** The mark an advice row opens with: the meal's own emoji, else its kind. */
+function atTimelineAdviceIcon(vars) {
+  vars = vars || {};
+  var kind = String(vars.kind || '');
+  if (kind === 'food') {
+    var ico = String(vars.icon || '').trim();
+    if (ico) return '<span class="at-tl-advice-emoji" aria-hidden="true">' + escapeHtml(ico) + '</span>';
+  }
+  var svg = AT_TIMELINE_ADVICE_ICON[kind] || AT_TIMELINE_ADVICE_ICON.water;
+  return '<span class="at-tl-advice-ico">' + svg + '</span>';
+}
+
 // The log's category switches. State is per page session: it is a reading
 // preference, not trip data, so it is deliberately not a persisted key.
 var AT_TIMELINE_CATS = ['plan', 'live', 'advice', 'weather', 'sun', 'notes', 'intake', 'pitch'];
@@ -10707,14 +10745,14 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
           }
         } catch (_) { adviceDone = false; }
       }
-      // THE CLICKABLE WORD: an advice row's label is "<lead> \u00B7 <what>", and
-      // the lead is the part that tells you the row is an action ("Recommended").
-      // Split it so it can be underlined while the rest stays plain log copy
-      // (user request 2026-11-19: "remove the border make the recommended word
-      // with an underline so we know we can click on it"). Only rows that ARE
-      // buttons get the split, so a static line never looks pressable.
+      // THE LEAD IS AN ICON, NOT A WORD (user request 2026-11-20: "maybe remove
+      // the recommend and use the meal emoji instead or use a stroke svg"). An
+      // advice row's label is "<lead> \u00B7 <what>": the visible line opens on
+      // the meal's own emoji (or the kind's stroke mark) and the lead word is
+      // gone, while the row's accessible name still states it.
       var adviceLead = '';
       var adviceText = label;
+      var adviceIcon = '';
       // A PLAN ROW THAT ASKS FOR SOMETHING IS A DOOR (user request 2026-11-19:
       // the destination row should "be clickable so we can check in"). Both
       // doors route to the ONE owner — the trip's check-in surface for a
@@ -10735,12 +10773,13 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         rowDoor = ' data-at-tl-start="1"';
         rowDoorHint = _atT('at.timeline.startHint', 'Start the trip');
       }
-      if (adviceLogKey) {
+      if (row.kind === 'intakeAdvice') {
         var _leadSep = label.indexOf(' \u00B7 ');
         if (_leadSep > 0) {
           adviceLead = label.slice(0, _leadSep);
           adviceText = label.slice(_leadSep + 3);
         }
+        adviceIcon = atTimelineAdviceIcon(row.vars || {});
       }
       // WHY A ROW IS INERT (user request 2026-11-20): the gates above already
       // stop a recommendation or a place being tapped before the trip starts;
@@ -10754,8 +10793,13 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       var innerHtml = '<span class="at-tl-time">' + escapeHtml(when) + '</span>' +
         '<span class="at-tl-ico" aria-hidden="true">' + catIco + '</span>' +
         '<span class="at-tl-text">'
-          + (adviceLead
-            ? '<span class="at-tl-advice-tag">' + escapeHtml(adviceLead) + '</span> \u00B7 ' + escapeHtml(adviceText)
+          + (adviceIcon
+            // A BUTTON's accessible name already carries the lead word, so the
+            // visually hidden copy is only for the static (pre-start) rows that
+            // have no label of their own to announce it.
+            ? adviceIcon + ' ' + (adviceLead && !adviceLogKey
+              ? '<span class="sr-only">' + escapeHtml(adviceLead) + '</span> ' : '')
+              + escapeHtml(adviceText)
             : escapeHtml(label))
           + (rowDone || adviceDone ? ' <span class="at-tl-check" aria-hidden="true">\u2713</span>' : '')
           + lockedHint + '</span>';

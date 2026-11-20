@@ -14998,7 +14998,7 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     w.MealLibrary = {
       surfaceTripKey: function () { return 'trip'; },
       getSelection: function () { return { m1: 2 }; },
-      listLibrary: function () { return [{ id: 'm1', name: 'Oats & nuts' }]; }
+      listLibrary: function () { return [{ id: 'm1', name: 'Oats & nuts', icon: '🥣' }]; }
     };
     var adviceDraft = { startDate: '2026-11-16T08:00:00', durationDays: 1, createdAt: '2026-11-15T10:00:00Z' };
     var adviceRows = w.atBuildTripTimelineRows(adviceDraft, {})
@@ -15017,10 +15017,17 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       'and never sit before the trip starts');
     var adviceHost = { innerHTML: '' };
     w.atRenderBriefingTimeline({ querySelector: function (sel) { return sel === '#at-briefing-timeline' ? adviceHost : null; } }, adviceDraft, {});
-    tester.assert(adviceHost.innerHTML.indexOf('Recommended \u00b7 Drink 500 ml') !== -1,
-      'a recommended drink renders with its amount');
-    tester.assert(adviceHost.innerHTML.indexOf('Recommended \u00b7 Eat Oats &amp; nuts') !== -1,
+    tester.assert(adviceHost.innerHTML.indexOf('Drink 500 ml') !== -1
+      && adviceHost.innerHTML.indexOf('at-tl-advice-ico') !== -1,
+      'a recommended drink renders with its amount, behind its own mark');
+    tester.assert(adviceHost.innerHTML.indexOf('Eat Oats &amp; nuts') !== -1,
       'and a recommended meal renders with its name');
+    // THE LEAD IS THE MEAL'S OWN EMOJI (user request 2026-11-20: "maybe remove
+    // the recommend and use the meal emoji instead"): the word is gone and the
+    // library's icon opens the line.
+    tester.assert(adviceHost.innerHTML.indexOf('at-tl-advice-emoji') !== -1
+      && adviceHost.innerHTML.indexOf('🥣') !== -1,
+      'and opens on the meal\u2019s own emoji');
     // LOGGING NEEDS A STARTED TRIP (user request 2026-11-20: "don't allow to tap
     // (log) recommended items or locations if the trip hasn't started yet").
     // The recommendation is part of the PLAN here, so it prints without a press:
@@ -15028,8 +15035,8 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     tester.assert(adviceHost.innerHTML.indexOf('data-at-tl-intake=') === -1,
       'an unstarted trip offers no intake row to log (got '
         + String(adviceHost.innerHTML).slice(0, 300) + ')');
-    tester.assert(adviceHost.innerHTML.indexOf('at-tl-advice-tag') === -1,
-      'and no underlined lead, because nothing in that log is pressable');
+    tester.assert(adviceHost.innerHTML.indexOf('at-tl-advice-ico') !== -1,
+      'and a kind that has no meal emoji still opens on a stroke mark');
     var startedAdviceHost = { innerHTML: '' };
     w.atRenderBriefingTimeline(
       { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? startedAdviceHost : null; } },
@@ -15038,8 +15045,9 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     tester.assert(startedAdviceHost.innerHTML.indexOf('data-at-tl-intake="advice-water') !== -1,
       'a started trip logs its recommended intakes again (got '
         + String(startedAdviceHost.innerHTML).slice(0, 300) + ')');
-    tester.assert(startedAdviceHost.innerHTML.indexOf('at-tl-advice-tag') !== -1,
-      'and marks that lead as the press it is');
+    tester.assert(startedAdviceHost.innerHTML.indexOf('at-tl-advice-ico') !== -1
+      && startedAdviceHost.innerHTML.indexOf('>Recommended') === -1,
+      'whose visible line states the meal, never the word "Recommended"');
     // The same rule governs the PLACE rows: a destination before departure
     // states where the trip goes, and offers no check-in it could not record.
     var placeDraft = {

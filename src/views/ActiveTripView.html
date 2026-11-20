@@ -9215,11 +9215,18 @@
     -webkit-text-decoration-skip-ink: none;
     text-decoration-skip-ink: none;
   }
-  .at-tl-advice-tag {
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    -webkit-text-decoration-skip-ink: none;
-    text-decoration-skip-ink: none;
+  /* The advice row opens on a MARK, not the word "Recommended" (user request
+     2026-11-20): the meal's own emoji when the library states one, else the
+     kind's stroke glyph. Inline so it sits on the text baseline rather than
+     claiming a column of its own. */
+  .at-tl-advice-ico {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: -0.16em;
+    color: var(--at-cat, currentColor);
+  }
+  .at-tl-advice-emoji {
+    font-size: 1.05em;
   }
   /* Why a row is inert before departure (user request 2026-11-20): the
      recommendation and place rows print this instead of a press, so a reader
