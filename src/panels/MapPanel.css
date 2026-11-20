@@ -1381,6 +1381,37 @@
   .mapview-loc-pin--pulse .mapview-loc-pin-halo { animation: none; }
 }
 
+/* ── User's current location ("You are here") — live locate marker ─ */
+/* Distinct from route/waypoint markers and from the static location pin:
+   a solid blue dot with white ring and pulsing halo. */
+.mapview-user-loc { background: none; border: 0; }
+.mapview-user-loc-dot {
+  position: absolute; left: 50%; top: 50%;
+  width: 14px; height: 14px; margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: #2563eb;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 2px rgba(37,99,235,0.35), 0 2px 8px rgba(0,0,0,0.45);
+  z-index: 2;
+}
+.mapview-user-loc-halo {
+  position: absolute; left: 50%; top: 50%;
+  width: 36px; height: 36px; margin: -18px 0 0 -18px;
+  border-radius: 50%;
+  background: rgba(37,99,235,0.22);
+  box-shadow: 0 0 0 0 rgba(37,99,235,0.35);
+  animation: mapviewUserLocPulse 2s ease-out infinite;
+  z-index: 1;
+}
+@keyframes mapviewUserLocPulse {
+  0% { transform: scale(0.55); opacity: 0.95; }
+  70% { transform: scale(1.35); opacity: 0; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mapview-user-loc-halo { animation: none; opacity: 0.3; transform: scale(1); }
+}
+
 /* ── Waypoint lists (v2: Route stops + POIs) ────────────────────── */
 /* Brief blue glow when a route stop / POI is added */
 .mp-stop-list-active {
