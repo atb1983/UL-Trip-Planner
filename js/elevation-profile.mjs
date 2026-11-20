@@ -710,6 +710,8 @@
     + '.ep-dt-grid{stroke:rgba(255,255,255,0.09);stroke-width:1}'
     + '.ep-dt-grid--v{stroke:rgba(255,255,255,0.05)}'
     + '.ep-dt-axis{fill:var(--text-tertiary,#64748b);font-size:9px;font-weight:800;font-variant-numeric:tabular-nums}'
+    + '.ep-dt--narrow .ep-dt-axis{font-size:10px}'
+    + '.ep-dt--narrow .ep-dt-stop-num{font-size:10px}'
     + '.ep-dt-area{opacity:0.9}'
     + '.ep-dt-line{fill:none;stroke:rgba(6,182,212,0.95);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}'
     + '.ep-dt-band{fill:#f59e0b;opacity:0.16}'
@@ -740,7 +742,16 @@
   function buildProfileDetail(pts, totalKm, opts) {
     opts = opts || {};
     if (!pts || pts.length < 2) return '';
-    var W = 720, H = 260, L = 54, R = 16, T = 18, B = 30;
+    // NARROW (a phone) gets its own drawing, not the desktop one scaled down.
+    // SVG text is sized in viewBox units, so a 720-unit chart rendered into a
+    // 308px body draws its 9 unit labels at ~4px — present, measured, and
+    // unreadable. A 380-unit chart at the same body width draws them at ~8px,
+    // which is why the narrow build also has fewer x ticks: five of them at a
+    // legible size would collide.
+    var narrow = opts.narrow === true;
+    var W = narrow ? 380 : 720, H = narrow ? 210 : 260;
+    var L = narrow ? 46 : 54, R = narrow ? 12 : 16;
+    var T = narrow ? 14 : 18, B = narrow ? 26 : 30;
     var n = pts.length;
     var minE = Infinity, maxE = -Infinity, minI = 0, maxI = 0;
     for (var i = 0; i < n; i++) {
@@ -775,13 +786,14 @@
         + '" text-anchor="end">' + _epEsc(fmtElev(gv)) + '</text>';
     }
     var xTicks = '';
-    for (var xi = 0; xi <= 4; xi++) {
-      var fx = xi / 4;
+    var xTickCount = narrow ? 2 : 4;
+    for (var xi = 0; xi <= xTickCount; xi++) {
+      var fx = xi / xTickCount;
       var tx = (L + fx * (W - L - R)).toFixed(1);
       xTicks += '<line class="ep-dt-grid ep-dt-grid--v" x1="' + tx + '" y1="' + T + '" x2="' + tx + '" y2="' + (H - B) + '"/>';
       if (km > 0) {
-        xTicks += '<text class="ep-dt-axis" x="' + tx + '" y="' + (H - B + 16) + '" text-anchor="'
-          + (xi === 0 ? 'start' : (xi === 4 ? 'end' : 'middle')) + '">' + _epEsc(fmtKm(fx * km)) + '</text>';
+        xTicks += '<text class="ep-dt-axis" x="' + tx + '" y="' + (H - B + 14) + '" text-anchor="'
+          + (xi === 0 ? 'start' : (xi === xTickCount ? 'end' : 'middle')) + '">' + _epEsc(fmtKm(fx * km)) + '</text>';
       }
     }
 
@@ -909,7 +921,7 @@
     var scrubHint = _epT('widget.elevation.detailScrubHint', 'Drag across the profile to read distance and elevation');
     var startX = xOf(0).toFixed(1), startY = yOf(Number(pts[0].elev)).toFixed(1);
     return '<style>' + DETAIL_CSS + '</style>'
-      + '<div class="ep-dt">'
+      + '<div class="ep-dt' + (narrow ? ' ep-dt--narrow' : '') + '">'
         + (opts.routeName ? '<div class="ep-dt-name">' + _epEsc(opts.routeName) + '</div>' : '')
         + '<div class="ep-dt-chart" role="slider" tabindex="0"'
           + ' data-ep-w="' + W + '" data-ep-h="' + H + '" data-ep-plot="' + L + ' ' + R + ' ' + T + ' ' + B + '"'
@@ -1098,7 +1110,14 @@
     opts = opts || {};
     if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') return false;
     var pts = opts.pts || [];
-    var bodyHtml = buildProfileDetail(pts, opts.totalKm, opts);
+    // A phone-sized dialog is BUILT narrow instead of shrunk (see
+    // buildProfileDetail): the chart is drawn at 380 units so its axis labels
+    // stay legible when the body is ~300px wide.
+    var narrow = false;
+    try {
+      narrow = typeof window.innerWidth === 'number' && window.innerWidth < 620;
+    } catch (_) { narrow = false; }
+    var bodyHtml = buildProfileDetail(pts, opts.totalKm, Object.assign({}, opts, { narrow: narrow }));
     if (!bodyHtml) return false;
     var overlay = null;
     try {

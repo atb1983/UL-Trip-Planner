@@ -539,6 +539,19 @@ group('buildProfileDetail: the full profile carries a legend and its numbers', (
   assert(t, html.indexOf('15%') !== -1, 'the steepest pitch is a grade, not a guess');
   assert(t, ElevationProfile.buildProfileDetail([{ elev: 1 }], 3) === '',
     'one sample is not a profile → no dialog body');
+
+  // A phone gets a NARROW drawing, not the desktop one scaled down: the axis
+  // text is in viewBox units, so 720 units rendered into ~300px would draw
+  // 9-unit labels at ~4px. Fewer x ticks keep the larger labels apart.
+  const narrow = ElevationProfile.buildProfileDetail(pts, 6, { narrow: true });
+  assert(t, narrow.indexOf('data-ep-w="380"') !== -1
+    && narrow.indexOf('data-ep-plot="46 12 14 26"') !== -1,
+  'the narrow dialog carries its own geometry for the scrubber');
+  assert(t, narrow.indexOf('ep-dt--narrow') !== -1, 'and says it is the narrow build');
+  const axisCount = (s) => (s.match(/<text class="ep-dt-axis"/g) || []).length;
+  assert(t, axisCount(narrow) === 8 && axisCount(html) === 10,
+    'the narrow build drops two x ticks instead of overlapping them (got '
+      + axisCount(narrow) + ' vs ' + axisCount(html) + ')');
 });
 
 group('buildProfileDetail: the dialog chart is a scrubber with a km/elevation readout', (t) => {
