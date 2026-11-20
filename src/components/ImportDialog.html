@@ -157,6 +157,24 @@
 }
 .ob-confirm-opt.is-danger.is-selected .ob-confirm-radio { border-color: var(--critical, #ef4444); }
 .ob-confirm-opt.is-danger.is-selected .ob-confirm-radio::after { background: var(--critical, #ef4444); }
+.ob-confirm-toggle {
+  width: 34px; height: 20px; border-radius: 999px;
+  background: rgba(255,255,255,0.18);
+  margin-top: 2px;
+  position: relative; flex-shrink: 0;
+  transition: background 0.2s ease;
+}
+.ob-confirm-toggle-knob {
+  position: absolute; top: 2px; left: 2px;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s ease;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.35);
+}
+.ob-confirm-opt[role="switch"][aria-checked="true"] .ob-confirm-toggle { background: #2ecc71; }
+.ob-confirm-opt[role="switch"][aria-checked="true"] .ob-confirm-toggle-knob { transform: translateX(14px); }
+.ob-confirm-opt[role="switch"][aria-checked="false"] { opacity: 0.88; }
+.ob-confirm-opt.is-mode-inactive { opacity: 0.72; }
 .ob-confirm-opt .ob-co-title { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 13.5px; color: #fff; }
 .ob-confirm-opt .ob-co-desc { display: block; font-size: 11.5px; color: #94a3b8; margin-top: 3px; line-height: 1.5; }
 .ob-confirm-opt .ob-co-badge {
@@ -221,7 +239,8 @@
   let currentCategory = '';
   let currentFile = null;
   let currentDbRows = [];
-  let chosenImportMode = 'apply'; // 'apply' (merge + skip dups) or 'delete' (replace)
+  let chosenImportMode = 'apply'; // 'apply' (merge) or 'delete' (replace)
+  let applyRecommendations = true; // merge mode: skip items already in closet when on
   let defaultsCompleted = false;
 
   window.globalOpenOnboardingImportDialog = function(options = {}) {
@@ -231,6 +250,7 @@
     // overflow menu) seeds the ONE choice; the preview step's radios own it
     // from then on.
     chosenImportMode = options.clearFirst ? 'delete' : 'apply';
+    applyRecommendations = true;
     const expectedType = options.expectedType || 'any'; // 'clothing', 'sleep', 'gear', or 'any'
 
     // No emoji in the title: the hero mark above it IS the icon now. A
@@ -301,11 +321,11 @@
                  and the counts it changes are one screen, so an import is two
                  steps: choose a file, then Import Now. These two radios are
                  the ONE place replace mode is chosen — isClearFirst() and
-                 verifyAndRenderPreview() read chosenImportMode. -->
+                 verifyAndRenderPreview() read chosenImportMode/applyRecommendations. -->
             <p class="ob-merge-label" id="onboarding-merge-label">How should we combine this with your closet?</p>
-            <div class="ob-confirm-options" id="onboarding-merge-options" role="radiogroup" aria-label="How should we combine this with your closet?">
-              <div class="ob-confirm-opt is-selected" id="ob-opt-apply" role="radio" aria-checked="true" tabindex="0" onclick="window.globalSelectImportMode('apply')">
-                <span class="ob-confirm-radio" aria-hidden="true"></span>
+            <div class="ob-confirm-options" id="onboarding-merge-options" role="group" aria-label="How should we combine this with your closet?">
+              <div class="ob-confirm-opt is-selected" id="ob-opt-apply" role="switch" aria-checked="true" tabindex="0" onclick="window.globalToggleApplyRecommendations()">
+                <span class="ob-confirm-toggle" aria-hidden="true"><span class="ob-confirm-toggle-knob"></span></span>
                 <span>
                   <span class="ob-co-title"><svg class="ob-ico" style="color:#2ecc71;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3c.6 4.6 3 7 7.6 7.6C15 11.2 12.6 13.6 12 18.2 11.4 13.6 9 11.2 4.4 10.6 9 10 11.4 7.6 12 3Z"/></svg> Apply recommendations</span>
                   <span class="ob-co-desc">Merge into your closet and skip items already in it (smart duplicate detection). Keeps your existing gear.</span>
@@ -381,31 +401,32 @@
     document.body.insertAdjacentHTML('beforeend', overlayHTML);
     setupDragAndDropHandlers();
 
-    // Confirm-step radio options: keyboard activation (Enter/Space) + arrow nav.
+    // Confirm-step controls: toggle (apply recommendations) + optional delete mode.
     const optApply = document.getElementById('ob-opt-apply');
     const optDelete = document.getElementById('ob-opt-delete');
-    function _isOptVisible(el) {
-      return !!(el && el.style && el.style.display !== 'none' && el.offsetParent !== null || (el && el.style && el.style.display !== 'none' && typeof window !== 'undefined'));
-    }
-    function wireOpt(el, mode) {
-      if (!el) return;
-      el.addEventListener('keydown', function (e) {
+    if (optApply) {
+      optApply.addEventListener('keydown', function (e) {
         var delVisible = optDelete && optDelete.style.display !== 'none';
         if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
           e.preventDefault();
-          window.globalSelectImportMode(mode);
-        } else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
-          if (!delVisible) return;
+          window.globalToggleApplyRecommendations();
+        } else if ((e.key === 'ArrowDown' || e.key === 'ArrowRight') && delVisible) {
           e.preventDefault();
           if (optDelete) optDelete.focus();
+        }
+      });
+    }
+    if (optDelete) {
+      optDelete.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+          e.preventDefault();
+          window.globalSelectImportMode('delete');
         } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
           e.preventDefault();
           if (optApply) optApply.focus();
         }
       });
     }
-    wireOpt(optApply, 'apply');
-    wireOpt(optDelete, 'delete');
 
     // Esc-to-close + autofocus the X button so Enter/Esc dismiss (#task3 — onboarding-import-card UX).
     const overlay = document.getElementById('onboarding-import-overlay');
@@ -627,7 +648,9 @@
     // "Delete current gear data" (replace mode): the category will be
     // replaced by the uploaded file, so rows that match current DB entries
     // are NOT duplicates — only inside-file duplicates are skipped.
-    if (isClearFirst()) dbRows = [];
+    // In merge mode, "Apply recommendations" controls whether existing items
+    // are skipped (smart duplicate detection). When off, import all rows.
+    if (isClearFirst() || (!activeOptions.defaults && chosenImportMode !== 'delete' && !applyRecommendations)) dbRows = [];
     // Defaults mode: the starter closet is an explicit "populate my closet"
     // action that upserts every row by item name, so NOTHING in it can be
     // skipped as a duplicate. The rows this check would compare against are
@@ -792,9 +815,16 @@
   function syncConfirmSelection() {
     const apply = document.getElementById('ob-opt-apply');
     const del = document.getElementById('ob-opt-delete');
-    const isApply = chosenImportMode === 'apply';
-    if (apply) { apply.classList.toggle('is-selected', isApply); apply.setAttribute('aria-checked', isApply ? 'true' : 'false'); }
-    if (del) { del.classList.toggle('is-selected', !isApply); del.setAttribute('aria-checked', !isApply ? 'true' : 'false'); }
+    const isDelete = chosenImportMode === 'delete';
+    if (apply) {
+      apply.setAttribute('aria-checked', applyRecommendations ? 'true' : 'false');
+      apply.classList.toggle('is-selected', !isDelete);
+      apply.classList.toggle('is-mode-inactive', isDelete);
+    }
+    if (del) {
+      del.classList.toggle('is-selected', isDelete);
+      del.setAttribute('aria-checked', isDelete ? 'true' : 'false');
+    }
   }
 
   function _syncDeleteOptionAvailability() {
@@ -834,6 +864,7 @@
     // Keep the recommended default on a fresh upload unless the user already
     // picked a mode earlier this session (preserved across Back).
     if (!chosenImportMode) chosenImportMode = 'apply';
+    if (typeof applyRecommendations !== 'boolean') applyRecommendations = true;
     syncConfirmSelection();
 
     _dlgShow('onboarding-import-initial-view', 'none');
@@ -878,6 +909,19 @@
     // flipping it has to re-render those counts: replace mode does not "skip"
     // rows already in the closet, it overwrites them (verifyAndRenderPreview
     // reads the mode this call just wrote).
+    const previewView = document.getElementById('onboarding-import-preview-view');
+    if (currentDbRows && previewView && previewView.style.display === 'block') {
+      verifyAndRenderPreview(currentDbRows);
+    }
+  };
+
+  window.globalToggleApplyRecommendations = function() {
+    if (chosenImportMode === 'delete') {
+      chosenImportMode = 'apply';
+    } else {
+      applyRecommendations = !applyRecommendations;
+    }
+    syncConfirmSelection();
     const previewView = document.getElementById('onboarding-import-preview-view');
     if (currentDbRows && previewView && previewView.style.display === 'block') {
       verifyAndRenderPreview(currentDbRows);
