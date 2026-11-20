@@ -19531,20 +19531,13 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(dogRow.indexOf('gpa-row--warn') === -1 && dogRow.indexOf('data-gpa-swap-why') === -1,
       'a swap with no risk carries no warning control');
 
-    const toggle = /<button[^>]*data-gpa-swap-why="1"[^>]*>/.exec(fleeceRow);
-    t.assert(!!toggle, 'the row has its own warning disclosure');
-    t.assert(!!toggle && /aria-expanded="false"/.test(toggle[0])
-      && /aria-controls="gpa-swap-why-1"/.test(toggle[0]),
-      'collapsed by default, and pointed at the explanation it opens (got ' + (toggle ? toggle[0] : '') + ')');
-    t.assert(!!toggle && /aria-label="Why this swap may not suit this trip"/.test(toggle[0]),
-      'with an accessible name that says what it opens');
-
-    const body = /<div class="gpa-swap-why" id="gpa-swap-why-1"[^>]*>([\s\S]*?)<\/div>/.exec(fleeceRow);
-    t.assert(!!body && /hidden/.test(body[0]), 'the explanation is present but collapsed');
-    t.assert(!!body && body[1].indexOf('not rated for the temperature this trip needs (2–5°C)') !== -1,
-      'and it names the trip temperature it fails (got ' + (body ? body[1] : '') + ')');
-    t.assert(!!body && body[1].indexOf('12–15°C') !== -1,
-      'together with the range the replacement actually covers');
+    // The ⚠ icon is gone and the warn row itself opens the reason in a dialog
+    // (user request 2026-11-20).
+    t.assert(/<li[^>]*data-gpa-swap-why="1"[^>]*aria-haspopup="dialog"/.test(fleeceRow),
+      'the warn row itself is the dialog trigger (got ' + fleeceRow.slice(0, 160) + ')');
+    t.assert(fleeceRow.indexOf('gpa-swap-why-ico') === -1
+      && fleeceRow.indexOf('class="gpa-swap-why"') === -1,
+      'and no icon button or inline explanation sits beside it');
   });
 
   await tester.group('the mode trade states only what it would change', (t) => {
