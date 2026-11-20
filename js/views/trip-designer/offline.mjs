@@ -1606,15 +1606,19 @@ globalThis.tdToggleOfflineCard = function tdToggleOfflineCard(canvasEl) {
 /** Re-apply the persisted state on a freshly built canvas (mount / step switch). */
 globalThis.tdRestoreOfflineCardState = function tdRestoreOfflineCardState(canvasEl) {
   if (!canvasEl) return;
-  var collapsed = false;
-  try {
-    collapsed = typeof localStorage !== 'undefined' && localStorage &&
-      localStorage.getItem(OFFLINE_CARD_KEY) === 'true';
-  } catch (_) { /* storage unavailable — the card stays expanded */ }
-  // Never written back: a mount reads this key, it does not own it. Applying
-  // both directions also means a reused card cannot keep a collapsed class the
-  // persisted state no longer asks for.
-  _applyOfflineCardState(canvasEl, collapsed);
+  var pref = _tdOfflineStoredPref();
+  if (pref !== null) {
+    // Explicit choice wins: 'true' collapsed, '' expanded. Never written back.
+    _applyOfflineCardState(canvasEl, pref === 'true');
+    return;
+  }
+  // No explicit choice: default to collapsed when the verdict is ready offline,
+  // expanded otherwise. The verdict chip may already carry the measured level on
+  // a painted/reused card; paint will re-apply as it computes the verdict.
+  var card = canvasEl.id === 'td-canvas-offline' ? canvasEl : canvasEl.querySelector('#td-canvas-offline');
+  var chip = card && card.querySelector ? card.querySelector('[data-bind="td-off-verdict"]') : null;
+  var level = chip && chip.getAttribute ? chip.getAttribute('data-level') : '';
+  _applyOfflineCardState(canvasEl, level === 'ready');
 };
 
 /**

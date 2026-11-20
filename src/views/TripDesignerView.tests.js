@@ -18529,7 +18529,8 @@ async function runTests() {
       && /_applyOfflineCardState\(canvasEl, collapsed\)/.test(restoreSrc),
       'ONE writer of the class + aria-expanded (set and restore both go through it)');
     t.assert(restoreSrc.indexOf('localStorage.setItem') === -1
-      && /localStorage\.getItem\(OFFLINE_CARD_KEY\) === 'true'/.test(restoreSrc),
+      && /_tdOfflineStoredPref\(\)|localStorage\.getItem\(OFFLINE_CARD_KEY\)/.test(restoreSrc)
+      && /pref === 'true'|=== 'true'/.test(restoreSrc),
       'restore reads the key and never writes it (a mount does not own the state)');
 
     // ── CSS: the same shape every sibling card uses ────────────────
