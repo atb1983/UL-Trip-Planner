@@ -1487,16 +1487,30 @@ function _ghostRow(name, entry) {
   // Seeded at load: the checklist already on the device is the one any
   // confirmation in it was given for, so the boot re-read has nothing to clear.
   _gearMarkChecklistReconciled();
-  // MIGRATION: a confirmation written before signatures existed is stamped
-  // with the pack it was given for, once, at load. Without this the first
-  // boot re-read after upgrading would still revoke it (user report 2026-11).
-  // A later real change moves the signature and revokes it normally.
+  // BOOT RECONCILE — a page load is not an edit.
+  //
+  // The checklist a restart finds is the one restored from storage (plus the
+  // rows the plan re-derives for it), and it is restored BEFORE the user
+  // touches anything. If that pack no longer matches the signature the
+  // confirmation recorded, the confirmation is still the user's answer about
+  // the pack they packed: adopt the restored pack and re-stamp, instead of
+  // letting the first write of the session revoke it. This is the report
+  // "I confirmed the pack but when I restarted it tells me that I need to
+  // confirm again" (2026-11-20), and the older migration below is the same
+  // rule for a confirmation written before signatures existed.
+  //
+  // A real EDIT still re-opens the review: `_writeChecklist` invalidates
+  // directly (its baseline is the list it just wrote) and the mutation seam
+  // forces it, so only the boot window is protected here.
   try {
     var _bootConfirm = _readConfirmState();
-    if (_bootConfirm && _bootConfirm.packedComplete === true && !_bootConfirm.packedChecklistSig) {
-      _persistConfirm({ packedComplete: true });
+    if (_bootConfirm && _bootConfirm.packedComplete === true) {
+      var _bootSig = _gearTripChecklistSignature();
+      if (!_bootConfirm.packedChecklistSig || _bootConfirm.packedChecklistSig !== _bootSig) {
+        _persistConfirm({ packedComplete: true, packedChecklistSig: _bootSig });
+      }
     }
-  } catch (_) { /* storage unavailable — nothing to migrate */ }
+  } catch (_) { /* storage unavailable — nothing to reconcile */ }
 
   /**
    * Has the TRIP's checklist changed since the confirmation was last reconciled
