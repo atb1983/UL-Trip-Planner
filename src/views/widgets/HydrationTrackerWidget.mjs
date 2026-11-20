@@ -132,16 +132,12 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-unit{font-size:10px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;opacity:0.82}'
     + '.ht-orb-label{font-size:8px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;opacity:0.72;margin-top:5px}'
     + '.ht-fuel{min-width:0}'
-    + '.ht-fuel-head{display:flex;align-items:center;gap:7px;margin-bottom:8px;color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.7px}'
+    + '.ht-fuel-head{display:flex;align-items:center;gap:7px;margin-bottom:0;color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.7px}'
     + '.ht-fuel-icon{display:inline-flex;align-items:center;font-size:15px;line-height:1;color:var(--success,#10b981)}'
     + '.ht-fuel-value{margin-left:auto;font-family:Sora,sans-serif;font-size:18px;line-height:1;color:var(--text-primary,#f8fafc);letter-spacing:-0.3px}'
     + '.ht-fuel-unit{font-family:Inter,system-ui,sans-serif;font-size:9px;font-weight:800;color:var(--text-tertiary,#64748b);letter-spacing:0;margin-left:2px}'
-    + '.ht-fuel-track{height:12px;border-radius:99px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);overflow:hidden;box-shadow:inset 0 1px 3px rgba(0,0,0,0.22)}'
-    + '.ht-fuel-fill{--ht-fuel-pct:90%;height:100%;width:var(--ht-fuel-pct);border-radius:inherit;background:linear-gradient(90deg,var(--success,#10b981),#a3e635);box-shadow:0 0 14px rgba(34,197,94,0.28);animation:ht-fuel-fill 1.2s cubic-bezier(0.22,1,0.36,1) both}'
     + '.ht-fuel-caption{display:flex;justify-content:space-between;gap:8px;margin-top:7px;font-size:9px;color:var(--text-tertiary,#64748b);font-weight:700;transition:color .2s ease}'
     + '.ht-fuel:hover .ht-fuel-caption{color:var(--text-secondary,#94a3b8)}'
-    + '.ht-fuel-track:hover .ht-fuel-fill{animation:htFuelFillPulse .8s ease 1;box-shadow:0 0 18px rgba(52,211,153,0.4)}'
-    + '@keyframes htFuelFillPulse{0%{box-shadow:0 0 14px rgba(34,197,94,0.28)}50%{box-shadow:0 0 20px rgba(52,211,153,0.5)}100%{box-shadow:0 0 14px rgba(34,197,94,0.28)}}'
     // The scenario line is a CAPTION, not a control: it names the activity,
     // duration and pace the orb and the fuel bar were computed from, so it
     // belongs under those two numbers rather than in the stack of doorways
@@ -224,12 +220,11 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '@media (pointer:coarse){.ht-meals{min-height:44px}}'
     + '@keyframes ht-water-rise{from{height:0;transform:translateY(10px)}to{height:var(--ht-water-pct);transform:translateY(0)}}'
     + '@keyframes ht-wave{0%,100%{transform:translateX(-3%)}50%{transform:translateX(3%)}}'
-    + '@keyframes ht-fuel-fill{from{width:0}to{width:var(--ht-fuel-pct)}}'
     + '@media (max-width:360px){.ht-visual{grid-template-columns:92px minmax(0,1fr);gap:10px}.ht-water-orb{width:88px;height:88px}.ht-amt{font-size:22px}.ht-fuel-value{font-size:16px}}'
     // Reduced motion: the water and fuel fills stop, and so does the scenario
     // dot's endless pulse and the chevrons' lean-in (both are decoration, and
     // the dot was the one looping animation no rule switched off).
-    + '@media (prefers-reduced-motion:reduce){.ht-water-fill,.ht-water-fill::before,.ht-fuel-fill{animation:none!important}.ht-water-fill{height:var(--ht-water-pct)}.ht-fuel-fill{width:var(--ht-fuel-pct)}.ht-meals-chev,.ht-pack-chev{transition:none;transform:none}}';
+    + '@media (prefers-reduced-motion:reduce){.ht-water-fill,.ht-water-fill::before{animation:none!important}.ht-water-fill{height:var(--ht-water-pct)}.ht-meals-chev,.ht-pack-chev{transition:none;transform:none}}';
 
   // Canonical escape helper (matches the sibling widgets' module-scope
   // `_esc` pattern — the widget interpolates user/draft-derived strings
@@ -959,7 +954,6 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // 0.13 L/h pace showed 20%). A plan with water is a full orb; the
     // consumption row below is the card's only progress statement.
     var waterPct = Number(hData.water) > 0 ? 100 : 0;
-    var fuelPct = Math.min(100, Math.max(0, Math.round((nData.cals / 4000) * 100)));
 
     // Collapsed (mini) headline: the two numbers a hiker scans for at a
     // glance — total water to carry and the per-hour pace. The headline is the
@@ -1038,11 +1032,12 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
         + '</div>'
         + '<div class="ht-fuel">'
           + '<div class="ht-fuel-head"><span class="ht-fuel-icon" aria-hidden="true">' + _ico('svgFlame') + '</span><span>' + _esc(scenTotals ? _t('widget.hydration.fuelToCarry', 'Fuel to carry') : _t('widget.hydration.fuelPerDay', 'Fuel per day')) + '</span><strong class="ht-fuel-value" id="ht-cals" data-bind="ht-cals">' + nData.cals.toLocaleString() + '<span class="ht-fuel-unit"> kcal</span></strong></div>'
-          + '<div class="ht-fuel-track" aria-hidden="true"><div class="ht-fuel-fill" style="--ht-fuel-pct:' + fuelPct + '%"></div></div>'
-          // The caption names the reference the fill is measured against, so
-          // the percentage is a statement rather than a mystery: 350 kcal is
-          // 9% of a 4,000 kcal day (user report: "9% of what?").
-          + '<div class="ht-fuel-caption"><span>' + _esc(_t('widget.hydration.fuelReference', '{pct}% of a 4,000 kcal day').replace('{pct}', String(fuelPct))) + '</span><span>' + _esc(scenTotals ? _t('widget.hydration.compactTotal', 'total') : _t('widget.hydration.perDay', 'per day')) + '</span></div>'
+          // Fuel is a STATED figure, not a gauge (same trim as the full
+          // planner's trip estimate, 2026-11-20): the decorative calorie bar
+          // and its "{pct}% of a 4,000 kcal day" scale are gone, the way the
+          // planner's nutrition row went. Protein — the one nutrition fact the
+          // removed food tile printed — rides the kcal caption it belongs to.
+          + '<div class="ht-fuel-caption"><span>' + _esc(nData.protein + _t('widget.hydration.proteinPeople', 'g protein for people')) + '</span><span>' + _esc(scenTotals ? _t('widget.hydration.compactTotal', 'total') : _t('widget.hydration.perDay', 'per day')) + '</span></div>'
           // The FOOD half sits WITH the fuel it belongs to (user request
           // 2026-11): the panel's own progress figure, rendered as a caption
           // line under the calorie bar instead of a third stacked box.

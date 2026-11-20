@@ -319,7 +319,8 @@ async function runTests() {
       'the widget routes volumes through Units.formatVolume');
     t.assert(/inLitres: true/.test(mjsSrc),
       'and passes inLitres — stored litres stay metric (the TF.23 display-only contract)');
-    t.assert(/ht-fuel-fill/.test(mjsSrc), 'compact view has a visual fuel bar');
+    t.assert(mjsSrc.indexOf('ht-fuel-fill') === -1,
+      'no decorative fuel bar: the kcal figure is stated, not gauged (matches the planner)');
     t.assert(/function _esc/.test(mjsSrc), 'defines its own module-scope _esc escape helper');
     const escDefIdx = mjsSrc.indexOf('function _esc');
     const escUseIdx = mjsSrc.indexOf('_esc(hData.label)');
@@ -373,12 +374,12 @@ async function runTests() {
       'the title mark is a stroke SVG');
     t.assert(!/[💧🍎🍱🧂🚶🎒📊📋⚠]/.test(slot._innerHTML),
       'the card uses stroke icons, not emoji glyphs');
-    t.assert(slot._innerHTML.indexOf('% of a 4,000 kcal day') !== -1,
-      'the fuel bar names the reference it fills against');
+    t.assert(slot._innerHTML.indexOf('% of a 4,000 kcal day') === -1,
+      'no percentage-of-a-4,000-kcal-day scale (the bar it described is gone)');
     t.assert(/class="ht-orb-label">per day/.test(slot._innerHTML),
       'the orb states whether it is a daily plan or a trip carry');
     t.assert(slot._innerHTML.indexOf('ht-water-fill') !== -1, 'renders animated water fill');
-    t.assert(slot._innerHTML.indexOf('ht-fuel-fill') !== -1, 'renders animated fuel fill');
+    t.assert(slot._innerHTML.indexOf('ht-fuel-fill') === -1, 'renders no fuel fill');
     t.assert(slot._innerHTML.indexOf('role="img"') !== -1, 'visual summary has an accessible name');
     // Collapse contract: the mini preview must be a DIRECT child of the
     // .widget wrapper (registry hides every other direct child in mini
@@ -738,23 +739,20 @@ async function runTests() {
       'draft stored under window.__tdDesignerDraftKey is read (water 5.1 L)');
   });
 
-  await tester.group('fuel visual scales with nutrition intensity', (t) => {
-    const renderFuelPct = (draft) => {
+  await tester.group('fuel figure scales with nutrition intensity and states protein', (t) => {
+    const renderCals = (draft) => {
       const sb = buildSandbox({});
       loadWidget(sb.sandbox);
       const slot = buildMockSlot();
       sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: draft });
-      const match = /style="--ht-fuel-pct:(\d+)%"/.exec(slot._innerHTML);
-      return match ? Number(match[1]) : 0;
+      const match = /data-bind="ht-cals">([\d,]+)</.exec(slot._innerHTML);
+      return match ? Number(match[1].replace(/,/g, '')) : 0;
     };
-    const low = renderFuelPct({ intensity: 'low' });
-    const mod = renderFuelPct({ intensity: 'mod' });
-    const high = renderFuelPct({ intensity: 'high' });
-    t.assert(low > 0 && low < mod, `low fuel load (${low}%) < mod (${mod}%)`);
-    t.assert(mod < high, `mod fuel load (${mod}%) < high (${high}%)`);
-    // The fill is the gauge; the caption states the UNIT, not a percentage of a
-    // scale the card never names ("{pct}% energy load" read as "you are at
-    // 100% of your energy").
+    const low = renderCals({ intensity: 'low' });
+    const mod = renderCals({ intensity: 'mod' });
+    const high = renderCals({ intensity: 'high' });
+    t.assert(low > 0 && low < mod, `low fuel load (${low} kcal) < mod (${mod} kcal)`);
+    t.assert(mod < high, `mod fuel load (${mod} kcal) < high (${high} kcal)`);
     const fuelHtml = (() => {
       const s = buildSandbox({});
       loadWidget(s.sandbox);
@@ -763,9 +761,11 @@ async function runTests() {
       return sl._innerHTML;
     })();
     t.assert(fuelHtml.indexOf('energy load') === -1,
-      'no unbacked "N% energy load" claim under the fuel bar');
-    t.assert(/class="ht-fuel-caption"><span>\d+% of a 4,000 kcal day<\/span><span>per day<\/span>/.test(fuelHtml),
-      'the caption names the reference the fill is measured against');
+      'no unbacked "N% energy load" claim');
+    // Same trim as the planner's trip estimate: the decorative bar and its
+    // percentage scale are gone; protein rides the kcal figure instead.
+    t.assert(/class="ht-fuel-caption"><span>\d+g protein for people<\/span><span>per day<\/span>/.test(fuelHtml),
+      'the caption states protein beside the kcal figure, with no bar scale');
   });
 
   await tester.group('one water figure: the mini headline and the orb agree', (t) => {
@@ -851,8 +851,8 @@ async function runTests() {
 
   await tester.group('reduced-motion CSS disables decorative animation', (t) => {
     t.assert(/prefers-reduced-motion:reduce/.test(mjsSrc), 'reduced-motion media query exists');
-    t.assert(/\.ht-water-fill,\.ht-water-fill::before,\.ht-fuel-fill\{animation:none!important\}/.test(mjsSrc),
-      'reduced-motion disables the water and fuel fills and the scenario dot\u2019s pulse');
+    t.assert(/\.ht-water-fill,\.ht-water-fill::before\{animation:none!important\}/.test(mjsSrc),
+      'reduced-motion disables the water fill (the fuel bar it also named is gone)');
   });
 
   await tester.group('weather conditions scale hydration and fuel targets', (t) => {
