@@ -2141,6 +2141,78 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'and the press ends it through endTripBreak, not a second toggle');
   });
 
+  // Camp / resupply are ONE menu per stop (user request 2026-11-20): two
+  // always-visible pills under every row made a two-stop route carry four
+  // controls for a mark most trips never use. The options are the same
+  // store-backed buttons, inside a closed popover the ⋯ trigger opens.
+  await tester.group('route tab: camp / resupply collapse into one menu per stop', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({
+          name: 'Sierra Loop', origin: 'Yosemite', activity: 'hike',
+          durationDays: 1, distance: 12, routeId: 'r1',
+        }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+      },
+    });
+    sb.sandbox.window.SavedRoutesPanel = {
+      getRoutes: function () {
+        return [{ id: 'r1', distance: 12, waypoints: [
+          { name: 'Trailhead', distance: 0, elevation: 1000 },
+          { name: 'Saddle', distance: 6, elevation: 1500 },
+        ] }];
+      },
+    };
+    sb.sandbox.window.WaypointCheckins = {
+      waypointId: function (wp, i) { return 'wp-' + i; },
+      loadCheckins: function () { return []; },
+      loadBreaks: function () { return []; },
+      activeTripBreak: function () { return null; },
+      resupplyStopIds: function () { return []; },
+      campStopIds: function () { return []; },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const listeners = [];
+    const slot = buildMockSlot();
+    slot._els['#atf-pane-route'] = {
+      addEventListener: function (type, fn) { if (type === 'click') listeners.push(fn); },
+    };
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+    const html = slot._innerHTML;
+    t.assert((html.match(/data-atf-mark-menu="1"/g) || []).length === 2,
+      'each stop carries exactly one menu trigger (got '
+        + (html.match(/data-atf-mark-menu="1"/g) || []).length + ')');
+    t.assert((html.match(/data-atf-mark="camp"/g) || []).length === 2
+      && (html.match(/data-atf-mark="resupply"/g) || []).length === 2,
+      'both options still exist for every stop, inside the menus');
+    t.assert(/data-atf-mark-pop="0"[^>]*hidden/.test(html),
+      'the menu starts closed');
+    t.assert(/data-atf-mark-menu="1"[^>]*aria-expanded="false"/.test(html),
+      'and the trigger says so');
+
+    // The trigger opens its own popover and flips aria-expanded.
+    const popState = { hidden: true };
+    let expanded = null;
+    const pop = {
+      hasAttribute: (k) => (k === 'hidden' ? popState.hidden : false),
+      setAttribute: (k) => { if (k === 'hidden') popState.hidden = true; },
+      removeAttribute: (k) => { if (k === 'hidden') popState.hidden = false; },
+    };
+    const trigger = {
+      setAttribute: (k, v) => { if (k === 'aria-expanded') expanded = v; },
+      closest: (sel) => (sel === '.atf-mark-row' ? rowStub
+        : (sel === '[data-atf-mark-menu]' ? trigger : null)),
+    };
+    const rowStub = { querySelector: (sel) => (sel === '[data-atf-mark-pop]' ? pop : null) };
+    listeners[0]({
+      target: { closest: (sel) => (sel === '[data-atf-mark-menu]' ? trigger : null) },
+      preventDefault: function () {}, stopPropagation: function () {},
+    });
+    t.assert(popState.hidden === false && expanded === 'true',
+      'pressing the trigger opens its menu (pop hidden=' + popState.hidden
+        + ', aria-expanded=' + expanded + ')');
+  });
+
   // User request (flagged waypoints): a camp or a resupply stop is not just
   // another pin — the route timeline and the next-stop card must say so, and
   // they must say it from ONE classifier so a stop cannot be flagged in one
