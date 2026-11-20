@@ -2008,6 +2008,139 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'reopening goes through the lifecycle store, keeping every record');
   });
 
+  // The Trail card's "Next:" row, the check-in CTA and the stop rows are ONE
+  // answer (user report 2026-11-20: the Trail card said "Next: Start" while
+  // the CTA checked in the destination). The next stop comes from the
+  // projection once (`_atNextIdx`), and a stop is only painted DONE when the
+  // store holds a record for it.
+  await tester.group('route tab: one next stop across trail, CTA and stop rows', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({
+          name: 'Sierra Loop', origin: 'Yosemite', activity: 'hike',
+          durationDays: 1, distance: 12, routeId: 'r1',
+        }),
+        'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+      },
+    });
+    sb.sandbox.window.SavedRoutesPanel = {
+      getRoutes: function () {
+        return [{ id: 'r1', distance: 12, waypoints: [
+          { name: 'Trailhead', distance: 0, elevation: 1000 },
+          { name: 'Saddle', distance: 6, elevation: 1500 },
+        ] }];
+      },
+    };
+    sb.sandbox.window.WaypointCheckins = {
+      waypointId: function (wp, i) { return 'wp-' + i; },
+      loadCheckins: function () { return [{ wpId: 'wp-0', timestamp: '2026-11-20T09:00:00Z' }]; },
+      loadBreaks: function () { return []; },
+      activeTripBreak: function () { return null; },
+    };
+    // The Trail card is the projection's output, so the sandbox needs the REAL
+    // TrailProgress + TrailTimeline modules — a missing seam must not make the
+    // card silently vanish.
+    const stripDef = (s) => s
+      .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
+      .replace(/^export default[^;]*;[\s\S]*$/m, '')
+      .replace(/^export /gm, '');
+    vm.runInContext(
+      stripDef(fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'TrailProgress.mjs'), 'utf8')),
+      sb.sandbox, { filename: 'TrailProgress.mjs' });
+    vm.runInContext(
+      stripDef(fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'TrailTimeline.mjs'), 'utf8')),
+      sb.sandbox, { filename: 'TrailTimeline.mjs' });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+    const html = slot._innerHTML;
+    const paneStart = html.indexOf('id="atf-pane-route"');
+    const pane = html.slice(paneStart === -1 ? 0 : paneStart);
+    const btnIdx = pane.indexOf('id="atf-route-checkin"');
+    const btn = btnIdx === -1 ? '' : pane.slice(btnIdx, btnIdx + 400);
+    t.assert(btn.indexOf('data-atf-wp-idx="1"') !== -1 && btn.indexOf('Saddle') !== -1,
+      'the CTA checks in the stop the projection calls next (got ' + btn.slice(0, 160) + ')');
+    const trailStart2 = pane.indexOf('atf-rt-card--trail');
+    const trailCard2 = trailStart2 === -1 ? '' : pane.slice(trailStart2, trailStart2 + 900);
+    t.assert(trailCard2.indexOf('Saddle') !== -1,
+      'the Trail card names that same stop (got ' + trailCard2 + ')');
+    t.assert(pane.indexOf('atf-tl-name--done">Trailhead') !== -1,
+      'the recorded stop is painted done');
+    t.assert(pane.indexOf('atf-tl-name--done">Saddle') === -1,
+      'and the stop with no record is not (no position-derived "done")');
+  });
+
+  // Take a break (user request 2026-11-20): the pause is the ONE break store
+  // (`WaypointCheckins.toggleTripBreak` / `endTripBreak`), never a second
+  // timer here, and the button reports the state it reads back.
+  await tester.group('route tab: Take a break writes the one break store', (t) => {
+    const build = (open) => {
+      const sb = buildSandbox({
+        storage: {
+          'td_shell_designer_draft': JSON.stringify({
+            name: 'Sierra Loop', origin: 'Yosemite', activity: 'hike',
+            durationDays: 1, distance: 12, routeId: 'r1',
+          }),
+          'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+        },
+      });
+      sb.sandbox.window.SavedRoutesPanel = {
+        getRoutes: function () {
+          return [{ id: 'r1', distance: 12, waypoints: [
+            { name: 'Trailhead', distance: 0, elevation: 1000 },
+            { name: 'Saddle', distance: 6, elevation: 1500 },
+          ] }];
+        },
+      };
+      const calls = { toggle: 0, end: 0 };
+      sb.sandbox.window.WaypointCheckins = {
+        waypointId: function (wp, i) { return 'wp-' + i; },
+        loadCheckins: function () { return []; },
+        loadBreaks: function () { return open ? [{ startedAt: Date.now() - 240000 }] : []; },
+        activeTripBreak: function () { return open ? { mins: 4, clock: '09:15' } : null; },
+        toggleTripBreak: function () { calls.toggle++; return { open: true, record: {} }; },
+        endTripBreak: function () { calls.end++; return { open: false, record: null }; },
+      };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      const listeners = [];
+      slot._els['#atf-pane-route'] = {
+        addEventListener: function (type, fn) { if (type === 'click') listeners.push(fn); },
+      };
+      sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+      return { slot, listeners, calls };
+    };
+
+    const running = build(false);
+    const html = running.slot._innerHTML;
+    const breakIdx = html.indexOf('data-atf-break="1"');
+    const btnHtml = breakIdx === -1 ? '' : html.slice(breakIdx, breakIdx + 600);
+    t.assert(breakIdx !== -1, 'the next-stop card offers Take a break');
+    t.assert(btnHtml.indexOf('Take a break') !== -1 && /aria-pressed="false"/.test(btnHtml),
+      'and states that no break is running');
+    t.assert(html.indexOf('atf-rt-actions') !== -1,
+      'it rides the check-in action row instead of a second CTA block');
+    running.listeners[0]({
+      target: { closest: (sel) => (sel === '[data-atf-break]' ? {} : null) },
+      preventDefault: function () {}, stopPropagation: function () {},
+    });
+    t.assert(running.calls.toggle === 1 && running.calls.end === 0,
+      'the press starts it through toggleTripBreak');
+
+    const onBreak = build(true);
+    const openHtml = onBreak.slot._innerHTML;
+    const openIdx = openHtml.indexOf('data-atf-break="1"');
+    const openBtn = openIdx === -1 ? '' : openHtml.slice(openIdx, openIdx + 600);
+    t.assert(openBtn.indexOf('End break') !== -1 && /aria-pressed="true"/.test(openBtn),
+      'a running break turns the button into End break');
+    onBreak.listeners[0]({
+      target: { closest: (sel) => (sel === '[data-atf-break]' ? {} : null) },
+      preventDefault: function () {}, stopPropagation: function () {},
+    });
+    t.assert(onBreak.calls.end === 1 && onBreak.calls.toggle === 0,
+      'and the press ends it through endTripBreak, not a second toggle');
+  });
+
   // User request (flagged waypoints): a camp or a resupply stop is not just
   // another pin — the route timeline and the next-stop card must say so, and
   // they must say it from ONE classifier so a stop cannot be flagged in one

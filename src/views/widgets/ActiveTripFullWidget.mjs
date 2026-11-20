@@ -970,7 +970,13 @@ function _injectActiveTripStyles() {
     '.atf-rt-metric { font-size:10px; color:#94a3b8; }' +
     '.atf-rt-metricval { color:#6ee7b7; font-weight:700; }' +
     '.atf-rt-metricval--loss { color:#38bdf8; }' +
-    '.atf-rt-checkin { width:100%; padding:8px; border-radius:6px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.4); color:#6ee7b7; font-size:11px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; }' +
+    '.atf-rt-actions { display:flex; gap:8px; align-items:stretch; }' +
+    '.atf-rt-checkin { flex:1 1 auto; width:auto; padding:8px; border-radius:6px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.4); color:#6ee7b7; font-size:11px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; }' +
+    // Break is the second action, never a replacement for the check-in: a
+    // pause is something you take BETWEEN stops, so it sits beside the CTA.
+    '.atf-rt-break { flex:0 1 auto; min-height:44px; padding:8px 10px; border-radius:6px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); color:#fbbf24; font-size:11px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; }' +
+    '.atf-rt-break:hover, .atf-rt-break:focus-visible { background:rgba(245,158,11,0.22); }' +
+    '.atf-rt-break.is-on { background:rgba(251,191,36,0.28); border-color:rgba(251,191,36,0.6); color:#fde68a; }' +
     '.atf-rt-returnlbl { font-size:11px; font-weight:700; color:#6ee7b7; }' +
     '.atf-rt-returnmeta { font-size:10px; color:#94a3b8; margin-top:4px; }' +
     '.atf-rt-returnmeta b { color:#e2e8f0; }' +
@@ -3842,6 +3848,10 @@ function mountActiveTripFull(slotEl, props) {
       if (!_stopChecked[_wi]) { _currentWpIdx = _wi; break; }
     }
   }
+  // ONE next-stop index for the whole pane (user report 2026-11-20: the Trail
+  // card's "Next:" row, the check-in CTA and the stop rows could name different
+  // stops). Every surface in this pane reads this alias; none re-derives it.
+  var _atNextIdx = (_currentWpIdx >= 0 && _currentWpIdx < _totalWps) ? _currentWpIdx : -1;
   // Leg distance (cumulative km from route start). Prefer real haversine
   // segments when waypoint coords exist so per-stop distances stay consistent
   // across surfaces; fall back to proportional split over routeDist/waypoint
@@ -4975,8 +4985,8 @@ function mountActiveTripFull(slotEl, props) {
               // the timeline below states both on the rows where they belong.
               // Removed: one fact, one place.)
               var _nextCard = '';
-              if (_currentWpIdx >= 0 && _currentWpIdx < _totalWps) {
-                var _nwp = routeWps[_currentWpIdx];
+              if (_atNextIdx >= 0) {
+                var _nwp = routeWps[_atNextIdx];
                 var _nwpLegKm = _legDistances[_currentWpIdx] != null && _legDistances[_currentWpIdx - 1] != null
                   ? _legDistances[_currentWpIdx] - _legDistances[_currentWpIdx - 1]
                   : (_legDistances[_currentWpIdx] != null ? _legDistances[_currentWpIdx] : null);
@@ -5034,6 +5044,28 @@ function mountActiveTripFull(slotEl, props) {
                     }
                   }
                 } catch (_) { _nextEtaLbl = ''; }
+                // TAKE A BREAK (user request 2026-11-20): a pause is a STORE
+                // fact — `WaypointCheckins.toggleTripBreak` — never a second
+                // timer kept here. The same reader the stop timeline prints
+                // decides which verb the button wears; no seam, no button.
+                var _breakOnNow = false;
+                var _breakSeam = false;
+                try {
+                  var _bWC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+                  _breakSeam = !!(_bWC && typeof _bWC.toggleTripBreak === 'function');
+                  if (_breakSeam && window.localStorage && typeof _bWC.activeTripBreak === 'function') {
+                    _breakOnNow = !!_bWC.activeTripBreak(window.localStorage, draft);
+                  }
+                } catch (_) { _breakSeam = false; _breakOnNow = false; }
+                var _breakBtnHtml = !_breakSeam ? '' : ('<button type="button" class="atf-rt-break' + (_breakOnNow ? ' is-on' : '') + '"'
+                  + ' data-atf-break="1" aria-pressed="' + (_breakOnNow ? 'true' : 'false') + '"'
+                  + ' aria-label="' + _esc(_breakOnNow
+                    ? _t('widget.activeTrip.route.endBreakAria', 'End the break you are on')
+                    : _t('widget.activeTrip.route.breakAria', 'Start a break — check-ins and the trip clock keep running')) + '">'
+                  + _atfTlIco('svgCoffee', '#fbbf24') + ' ' + _esc(_breakOnNow
+                    ? _t('widget.activeTrip.route.endBreak', 'End break')
+                    : _t('widget.activeTrip.route.takeBreak', 'Take a break'))
+                  + '</button>');
                 // The next-stop NAME is the companion card's row when that card
                 // is on screen (single source); the metrics and the action stay
                 // here, because they are the route's detail, not a copy of it.
@@ -5055,9 +5087,11 @@ function mountActiveTripFull(slotEl, props) {
                     (!_isRound && _currentWpIdx === 0 && _plannedStartLbl ? '<div class="atf-rt-metric"><span class="atf-rt-metricval">' + _esc(_plannedStartLbl) + '</span> ' + _esc(_t('widget.activeTrip.route.plannedStartShort', 'planned start')) + '</div>' : '') +
                     (!_isRound && _currentWpIdx > 0 && _nextEtaLbl ? '<div class="atf-rt-metric"><span class="atf-rt-metricval">~ ' + _esc(_nextEtaLbl) + '</span> ETA</div>' : '') +
                   '</div>' +
-                  (_atfAborted ? '' : ('<button type="button" id="atf-route-checkin" class="atf-rt-checkin" data-atf-wp-idx="' + _currentWpIdx + '">' +
-                    '✅ ' + _esc(_btnLabel) + (_isRound ? '' : (': ' + _esc(routeWps[_currentWpIdx].name))) +
-                  '</button>')) +
+                  (_atfAborted ? '' : ('<div class="atf-rt-actions">' +
+                    '<button type="button" id="atf-route-checkin" class="atf-rt-checkin" data-atf-wp-idx="' + _atNextIdx + '">' +
+                      '✅ ' + _esc(_btnLabel) + (_isRound ? '' : (': ' + _esc(routeWps[_atNextIdx].name))) +
+                    '</button>' + _breakBtnHtml +
+                  '</div>')) +
                 '</div>';
               } else if (_isRound && _rtDeparted) {
                 _nextCard = '<div class="atf-rt-card atf-rt-card--next">' +
@@ -5454,7 +5488,12 @@ function mountActiveTripFull(slotEl, props) {
                     var _isLastT = _ti === _totalWps - 1;
                     var _isCurrent = _ti === _currentWpIdx;
                     var _twId = (_WC && typeof _WC.waypointId === 'function') ? _WC.waypointId(_tw, _ti) : ('wp-' + _ti);
-                    var _isDone = _ti < _currentWpIdx || _checkedIds[(_routeKey ? _routeKey + '-' : '') + _ti] || _checkedIds['wp-' + _ti] || _checkedIds[String(_twId)];
+                    // DONE means a RECORD, never position (user report
+                    // 2026-11-20): a stop ahead of the pointer was painted as
+                    // reached, so the rows could say "Start done" while the CTA
+                    // still asked for it. The hero and the route card only ever
+                    // claim a stop the store holds a check-in for.
+                    var _isDone = !!(_checkedIds[(_routeKey ? _routeKey + '-' : '') + _ti] || _checkedIds['wp-' + _ti] || _checkedIds[String(_twId)]);
                     var _stopState = _isDone ? 'done' : (_isCurrent ? 'current' : 'pending');
                     var _ico = _isFirst ? '🚩' : (_isLastT ? '🏁' : '📍');
                     var _dist = '';
@@ -6055,6 +6094,31 @@ function mountActiveTripFull(slotEl, props) {
           if (_eBtn) { _atfEditTrailTime(_eBtn, ev); return; }
           var _uBtn = _mt && _mt.closest ? _mt.closest('[data-atf-tl-undo]') : null;
           if (_uBtn) { _atfUndoTrailRecord(_uBtn, ev); return; }
+          // Take a break / End break: the store owns the write, this pane only
+          // reports the state it reads back (user request 2026-11-20).
+          var _bkBtn = _mt && _mt.closest ? _mt.closest('[data-atf-break]') : null;
+          if (_bkBtn) {
+            if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+            var _bkW = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+            if (!_bkW || !window.localStorage) return;
+            var _bOpen = null;
+            try {
+              _bOpen = (typeof _bkW.activeTripBreak === 'function')
+                ? _bkW.activeTripBreak(window.localStorage, draft) : null;
+            } catch (_) { _bOpen = null; }
+            var _bState = null;
+            try {
+              _bState = (_bOpen && typeof _bkW.endTripBreak === 'function')
+                ? _bkW.endTripBreak(window.localStorage, draft)
+                : (typeof _bkW.toggleTripBreak === 'function' ? _bkW.toggleTripBreak(window.localStorage, draft) : null);
+            } catch (_) { _bState = null; }
+            if (!_bState && typeof window.globalShowToast === 'function') {
+              window.globalShowToast(_t('widget.activeTrip.route.breakFail', 'Could not update the break'), 'warning');
+            }
+            _atfRerenderKeepingTab();
+            return;
+          }
           var _mBtn = _mt && _mt.closest ? _mt.closest('[data-atf-mark]') : null;
           if (!_mBtn) return;
           if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
