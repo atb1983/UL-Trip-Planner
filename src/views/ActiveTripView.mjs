@@ -10689,9 +10689,14 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       // time, so the log is the same store the panel and widgets write — one
       // document, keyed by the row's own identity (kind + stamp + amount), which
       // is stable across renders and unique per recommendation.
+      // LOGGING NEEDS A STARTED TRIP (user request 2026-11-20: "don't allow to
+      // tap (log) recommended items or locations if the trip hasn't started
+      // yet"). A recommendation is part of the PLAN before departure, so it is
+      // printed, never offered: no store key is derived, so the row renders as
+      // a static line with no button, no pressed state and no underlined lead.
       var adviceLogKey = '';
       var adviceDone = false;
-      if (row.kind === 'intakeAdvice') {
+      if (row.kind === 'intakeAdvice' && tripHasStarted) {
         var av = row.vars || {};
         adviceLogKey = 'advice-' + String(av.kind || 'intake') + '-' + String(Number(row.at) || 0)
           + '-' + String(Math.round(Number(av.amountMl) || 0));
@@ -10718,10 +10723,16 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       // logging anything from this renderer.
       var rowDoor = '';
       var rowDoorHint = '';
-      if (row.kind === 'destination' || row.kind === 'return') {
+      // A check-in is a fact about a trip in progress, so the same started-trip
+      // rule applies to the place rows (user request 2026-11-20): a destination
+      // or return before departure states where the trip goes, and offers no
+      // check-in it could not record.
+      if ((row.kind === 'destination' || row.kind === 'return') && tripHasStarted) {
         rowDoor = ' data-at-tl-checkin="' + escapeHtml(String((row.vars && row.vars.name) || '')) + '"';
         rowDoorHint = _atT('at.timeline.checkInHint', 'Check in here');
       } else if (row.kind === 'plannedStart' && !tripHasStarted) {
+        // The start door is the exception: it is how an unstarted trip stops
+        // being one, so it is the only action offered before departure.
         rowDoor = ' data-at-tl-start="1"';
         rowDoorHint = _atT('at.timeline.startHint', 'Start the trip');
       }

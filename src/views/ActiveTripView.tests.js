@@ -15021,6 +15021,48 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       'a recommended drink renders with its amount');
     tester.assert(adviceHost.innerHTML.indexOf('Recommended \u00b7 Eat Oats &amp; nuts') !== -1,
       'and a recommended meal renders with its name');
+    // LOGGING NEEDS A STARTED TRIP (user request 2026-11-20: "don't allow to tap
+    // (log) recommended items or locations if the trip hasn't started yet").
+    // The recommendation is part of the PLAN here, so it prints without a press:
+    // no store key, no button, and therefore no underlined "Recommended" lead.
+    tester.assert(adviceHost.innerHTML.indexOf('data-at-tl-intake=') === -1,
+      'an unstarted trip offers no intake row to log (got '
+        + String(adviceHost.innerHTML).slice(0, 300) + ')');
+    tester.assert(adviceHost.innerHTML.indexOf('at-tl-advice-tag') === -1,
+      'and no underlined lead, because nothing in that log is pressable');
+    var startedAdviceHost = { innerHTML: '' };
+    w.atRenderBriefingTimeline(
+      { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? startedAdviceHost : null; } },
+      adviceDraft,
+      { startedAt: Date.parse('2026-11-16T08:05:00') });
+    tester.assert(startedAdviceHost.innerHTML.indexOf('data-at-tl-intake="advice-water') !== -1,
+      'a started trip logs its recommended intakes again (got '
+        + String(startedAdviceHost.innerHTML).slice(0, 300) + ')');
+    tester.assert(startedAdviceHost.innerHTML.indexOf('at-tl-advice-tag') !== -1,
+      'and marks that lead as the press it is');
+    // The same rule governs the PLACE rows: a destination before departure
+    // states where the trip goes, and offers no check-in it could not record.
+    var placeDraft = {
+      startDate: '2026-11-16T08:00:00', durationDays: 1, roundTrip: true,
+      origin: 'Ciudad Real, ES', originName: 'Ciudad Real, ES',
+      destination: 'Pozuelo de Calatrava, ES', destinationName: 'Pozuelo de Calatrava, ES',
+      createdAt: '2026-11-15T10:00:00Z'
+    };
+    var placeHost = { innerHTML: '' };
+    w.atRenderBriefingTimeline(
+      { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? placeHost : null; } },
+      placeDraft, {});
+    tester.assert(placeHost.innerHTML.indexOf('Pozuelo de Calatrava') !== -1
+      && placeHost.innerHTML.indexOf('data-at-tl-checkin=') === -1,
+      'an unstarted trip states its destination but offers no check-in (got '
+        + String(placeHost.innerHTML).slice(0, 300) + ')');
+    var startedPlaceHost = { innerHTML: '' };
+    w.atRenderBriefingTimeline(
+      { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? startedPlaceHost : null; } },
+      placeDraft, { startedAt: Date.parse('2026-11-16T08:05:00') });
+    tester.assert(startedPlaceHost.innerHTML.indexOf('data-at-tl-checkin=') !== -1,
+      'a started trip offers the destination check-in again (got '
+        + String(startedPlaceHost.innerHTML).slice(0, 300) + ')');
     // Plugin off: the log is about the trip log's own records, and the plan
     // behind these recommendations has no owner on the page.
     w.globalIsPluginEnabled = function (id) { return id !== 'hydrationNutrition'; };
