@@ -40,6 +40,7 @@ import { mealPlanSummaryText } from '/js/services/MealPlanBrief.mjs';
  * @param {?{servings: number, coveragePct: number, hasPicks: boolean}} brief
  * @param {function(string, string=): string} t
  * @param {function(*): string} esc
+ * @param {?{toBuy: number, total: number}} [shop]
  * @returns {string} markup, or '' when there is no plan to state
  */
 function _mealIco() {
@@ -49,10 +50,23 @@ function _mealIco() {
   } catch (_) { return ''; }
 }
 
-export function mealPlanLineHtml(brief, t, esc) {
+export function mealPlanLineHtml(brief, t, esc, shop) {
   if (!brief) return '';
   var has = !!brief.hasPicks;
   var txt = mealPlanSummaryText(brief, t);
+  var shopTxt = '';
+  var shopAria = '';
+  if (shop && Number(shop.total) > 0) {
+    var toBuy = Math.max(0, Math.round(Number(shop.toBuy) || 0));
+    if (toBuy > 0) {
+      shopTxt = t('widget.hydration.readyIngredientsToBuy', '{n} ingredients to buy').replace('{n}', String(toBuy));
+      shopAria = t('widget.hydration.mealsShopAriaToBuy', '{n} ingredients to buy').replace('{n}', String(toBuy));
+    } else {
+      shopTxt = t('widget.hydration.readyIngredientsBought', 'All ingredients bought');
+      shopAria = t('widget.hydration.mealsShopAriaBought', 'all ingredients bought');
+    }
+  }
+  if (shopTxt) txt += ' · ' + shopTxt;
   // The spoken label agrees with the visible line on ONE serving (see
   // `mealPlanSummaryText`): a card that says "1 serving" out loud as "1
   // servings picked" is the same error in a second place.
@@ -63,6 +77,7 @@ export function mealPlanLineHtml(brief, t, esc) {
         : 'Open the meal planner — {n} servings picked, {pct}% of the day covered')
         .replace('{n}', String(brief.servings)).replace('{pct}', String(brief.coveragePct))
     : t('widget.hydration.mealsAriaNone', 'Open the meal planner — no meals picked yet');
+  if (shopAria) aria += ' · ' + shopAria;
   return '<button type="button" class="ht-meals' + (has ? ' is-planned' : ' is-empty') + '" data-ht-meals="1"'
     + ' title="' + esc(aria) + '" aria-label="' + esc(aria) + '">'
     + '<span class="ht-meals-ico" aria-hidden="true">' + _mealIco() + '</span>'

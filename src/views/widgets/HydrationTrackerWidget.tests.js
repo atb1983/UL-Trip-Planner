@@ -1022,15 +1022,17 @@ async function runTests() {
     sb.sandbox.window.MealLibrary = { shoppingToBuy: function () { return { total: 7, toBuy: 2, owned: 5 }; } };
     const slotShop = buildMockSlot();
     sb.sandbox.window.mountHydrationTrackerWidget(slotShop, { draft: draft });
-    t.assert(slotShop._innerHTML.indexOf('data-ht-ready="buy"') !== -1
-      && slotShop._innerHTML.indexOf('2 to buy') !== -1,
+    t.assert(slotShop._innerHTML.indexOf('2 ingredients to buy') !== -1,
       'the dashboard states the ingredients still to buy');
+    t.assert(slotShop._innerHTML.indexOf('data-ht-ready="buy"') !== -1
+      || /data-ht-meals="1"[\s\S]*2 ingredients to buy/.test(slotShop._innerHTML),
+      'the buy count is shown as a readiness fact or combined into the meals button');
 
     sb.sandbox.window.MealLibrary = { shoppingToBuy: function () { return { total: 7, toBuy: 0, owned: 7 }; } };
     const slotDone = buildMockSlot();
     sb.sandbox.window.mountHydrationTrackerWidget(slotDone, { draft: draft });
-    t.assert(slotDone._innerHTML.indexOf('All bought') !== -1,
-      'a fully-bought list says so instead of "0 to buy"');
+    t.assert(slotDone._innerHTML.indexOf('All ingredients bought') !== -1,
+      'a fully-bought list says so instead of "0 ingredients to buy"');
 
     // No seam → no fact: a shop count the list did not state would be a guess.
     delete sb.sandbox.window.MealLibrary;
