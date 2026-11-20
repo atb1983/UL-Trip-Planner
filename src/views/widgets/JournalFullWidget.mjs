@@ -1506,6 +1506,58 @@ function _jfRouteData(trip, mp) {
   // No drawn chain but real geometry (a calculated route): the line IS the
   // route, so the preview is drawn from it rather than left empty.
   var feat = mp.routeFeature || inner.routeFeature || (trip && trip.routeFeature) || null;
+  // A LOADED ROUTE LIVES IN THE LIBRARY, not on the record: a finished trip
+  // keeps only its `routeId`, so reading the entry's own waypoints answered
+  // this tab with a start point and a distance while the GPX line, its climb
+  // and its profile sat in the saved route (user request 2026-11-20: "if we had
+  // a loaded route we could show way more info here. including the elevation
+  // profile, map with the route etc"). Resolve through the ONE route owner —
+  // the same answer the Route tab of the live trip draws.
+  var RU = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+  var resolved = null;
+  var routeId = _jfFirstText(mp.routeId, inner.routeId, trip && trip.routeId);
+  if (routeId && RU && typeof RU.resolveActiveRoute === 'function') {
+    try {
+      resolved = RU.resolveActiveRoute({
+        routeId: routeId,
+        activity: _jfFirstText(mp.activity, (trip && trip.activity), inner.activity),
+        originLat: _jfFirstNum(mp.originLat, inner.originLat, (trip && trip.originLat)),
+        originLon: _jfFirstNum(mp.originLon, inner.originLon, (trip && trip.originLon)),
+        destinationLat: _jfFirstNum(mp.destLat, mp.destinationLat, inner.destLat, inner.destinationLat, (trip && trip.destLat)),
+        destinationLon: _jfFirstNum(mp.destLon, mp.destinationLon, inner.destLon, inner.destinationLon, (trip && trip.destLon))
+      });
+    } catch (_) { resolved = null; }
+  }
+  if (resolved && resolved.source !== 'none'
+      && Array.isArray(resolved.waypoints) && resolved.waypoints.length) {
+    wpList = [];
+    for (var rwi = 0; rwi < resolved.waypoints.length; rwi++) {
+      var rwp = resolved.waypoints[rwi] || {};
+      wpList.push({
+        name: rwp.name || rwp.title || rwp.label || '',
+        lat: rwp.lat,
+        lng: (rwp.lng != null ? rwp.lng : rwp.lon)
+      });
+    }
+    var resolvedFeat = resolved.routeFeature || null;
+    if (resolvedFeat && resolvedFeat.geometry && Array.isArray(resolvedFeat.geometry.coordinates)) feat = resolvedFeat;
+    pts = [];
+    if (feat && feat.geometry && Array.isArray(feat.geometry.coordinates)) {
+      for (var rci = 0; rci < feat.geometry.coordinates.length; rci++) {
+        var rc = feat.geometry.coordinates[rci];
+        if (Array.isArray(rc) && typeof rc[0] === 'number' && typeof rc[1] === 'number') {
+          pts.push({ x: rc[0], y: rc[1] });
+        }
+      }
+    }
+    if (pts.length < 2) {
+      for (var rpi = 0; rpi < wpList.length; rpi++) {
+        if (typeof wpList[rpi].lat === 'number' && typeof wpList[rpi].lng === 'number') {
+          pts.push({ x: wpList[rpi].lng, y: wpList[rpi].lat });
+        }
+      }
+    }
+  }
   if (pts.length < 2 && feat && feat.geometry && Array.isArray(feat.geometry.coordinates)) {
     var coords = feat.geometry.coordinates;
     for (var ci = 0; ci < coords.length; ci++) {
@@ -1546,7 +1598,46 @@ function _jfRouteData(trip, mp) {
       if (dLat != null && dLng != null) pts.push({ x: dLng, y: dLat });
     }
   }
-  return { wpList: wpList, pts: pts, mapSvg: _jfRouteMapSvg(pts), origin: origin, dest: dest };
+  // The profile is the route's OWN measurements (js/route-ui-helpers.mjs): the
+  // geometry's real elevations when it has them, the stops only when every stop
+  // carries one, and null rather than an invented line.
+  var elev = null;
+  if (RU && typeof RU.routeElevationProfile === 'function') {
+    try { elev = RU.routeElevationProfile({ routeFeature: feat, waypoints: wpList }); } catch (_) { elev = null; }
+  }
+  return {
+    wpList: wpList, pts: pts, mapSvg: _jfRouteMapSvg(pts), origin: origin, dest: dest,
+    routeName: (resolved && resolved.routeName) || _jfFirstText(mp.routeName, inner.routeName, trip && trip.routeName) || '',
+    elev: elev, resolved: resolved
+  };
+}
+
+// The elevation profile: the route's own series, drawn as an area + line. No
+// chart library and no fabricated points — `routeElevationProfile` refuses a
+// series it cannot plot, and this refuses to draw an empty one.
+function _jfRouteElevSvg(prof) {
+  if (!prof || !Array.isArray(prof.points) || prof.points.length < 2) return '';
+  var W = 260, H = 72, pad = 6;
+  var pts = prof.points;
+  var min = Number(prof.min), max = Number(prof.max);
+  if (!isFinite(min) || !isFinite(max)) return '';
+  var span = (max - min) || 1;
+  var lastDist = Number(pts[pts.length - 1].dist) || 0;
+  var spanDist = lastDist || 1;
+  var xOf = function (p) { return pad + ((Number(p.dist) || 0) / spanDist) * (W - pad * 2); };
+  var yOf = function (p) { return H - pad - ((Number(p.elev) - min) / span) * (H - pad * 2); };
+  var line = '';
+  for (var i = 0; i < pts.length; i++) {
+    line += (i ? ' ' : '') + xOf(pts[i]).toFixed(1) + ',' + yOf(pts[i]).toFixed(1);
+  }
+  var area = 'M' + xOf(pts[0]).toFixed(1) + ',' + (H - pad).toFixed(1) + ' L'
+    + line.split(' ').join(' L') + ' L' + xOf(pts[pts.length - 1]).toFixed(1) + ',' + (H - pad).toFixed(1) + ' Z';
+  var label = _jfT('widget.journal.route.elevationProfile', 'Elevation profile');
+  return '<svg class="jfd-map jfd-elev" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + _esc(label)
+    + ' · ' + _esc(String(min)) + '–' + _esc(String(max)) + ' m">'
+    + '<path d="' + area + '" fill="var(--accent,#06b6d4)" opacity="0.14"/>'
+    + '<polyline points="' + line + '" fill="none" stroke="var(--accent,#06b6d4)" stroke-width="1.8" stroke-linejoin="round"/>'
+    + '</svg>';
 }
 
 function _jfRouteMapSvg(pts) {
@@ -1603,6 +1694,9 @@ function _jfBuildRouteTab(trip, mp) {
   // chain: the chain read three aliases in one statement and disagreed with
   // every other surface about precedence.
   var km = _jfwTripKm(trip, _jfwTripKm(mp, null));
+  // A loaded route knows its own length (the track's, not the straight line
+  // between its stops) — the record's flattened field stays the first answer.
+  if (km == null && r.resolved && typeof r.resolved.distance === 'number') km = r.resolved.distance;
   var head = '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title"><span aria-hidden="true">' + _jfI('svgMap', '🗺️') + '</span> ' + _esc(_jfT('widget.journal.route.title', 'Route')) + '</span>'
     + (r.wpList.length ? '<span class="jfd-chip">' + r.wpList.length + ' ' + _esc(_jfT('widget.journal.route.points', 'points')) + '</span>' : '')
     + '</div>';
@@ -1611,9 +1705,17 @@ function _jfBuildRouteTab(trip, mp) {
   // distance and stops. "No route recorded" now means the record carries none of
   // the three — not that it merely has no waypoints.
   var _routeRows = '';
-  if (r.origin) {
+  // A stop literally named "Start" printed the label twice — "Start / Start"
+  // (user report 2026-11-20): a row that repeats itself says nothing. The route
+  // name below is the useful value for a loaded route.
+  var _startWord = String(_jfT('widget.journal.route.start', 'Start')).trim().toLowerCase();
+  if (r.origin && String(r.origin).trim().toLowerCase() !== _startWord) {
     _routeRows += '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgFlag', '🚩') + ' ' + _esc(_jfT('widget.journal.route.start', 'Start')) + '</span><span class="jfd-val">' +
       _esc(r.origin) + '</span></div>';
+  }
+  if (r.routeName && String(r.routeName).trim().toLowerCase() !== String(r.origin || '').trim().toLowerCase()) {
+    _routeRows += '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgMap', '🗺️') + ' ' + _esc(_jfT('widget.journal.route.routeName', 'Route')) + '</span><span class="jfd-val">' +
+      _esc(r.routeName) + '</span></div>';
   }
   if (r.dest) {
     _routeRows += '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgFlag', '🏁') + ' ' + _esc(_jfT('widget.journal.route.destination', 'Destination')) + '</span><span class="jfd-val">' +
@@ -1623,6 +1725,27 @@ function _jfBuildRouteTab(trip, mp) {
     return head + '<div class="jfd-row"><span class="jfd-lbl">' + _esc(_jfT('widget.journal.route.noRecorded', 'No route recorded')) + '</span><span class="jfd-val">—</span></div></div>';
   }
   var body = _routeRows + (r.mapSvg || '');
+  if (r.elev) {
+    body += _jfRouteElevSvg(r.elev);
+    var _jfMetres = function (n) {
+      if (n == null || !isFinite(Number(n))) return '';
+      return Math.round(Number(n)).toLocaleString() + ' m';
+    };
+    var _elevRows = '';
+    if (r.elev.ascent != null) {
+      _elevRows += '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">▲</span> ' + _esc(_jfT('widget.journal.route.ascent', 'Ascent')) + '</span><span class="jfd-val">' + _esc(_jfMetres(r.elev.ascent)) + '</span></div>';
+    }
+    if (r.elev.descent != null) {
+      _elevRows += '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">▼</span> ' + _esc(_jfT('widget.journal.route.descent', 'Descent')) + '</span><span class="jfd-val">' + _esc(_jfMetres(r.elev.descent)) + '</span></div>';
+    }
+    if (r.elev.max != null) {
+      _elevRows += '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">⛰️</span> ' + _esc(_jfT('widget.journal.route.highPoint', 'Highest point')) + '</span><span class="jfd-val">' + _esc(_jfMetres(r.elev.max)) + '</span></div>';
+    }
+    if (r.elev.min != null) {
+      _elevRows += '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">🏞️</span> ' + _esc(_jfT('widget.journal.route.lowPoint', 'Lowest point')) + '</span><span class="jfd-val">' + _esc(_jfMetres(r.elev.min)) + '</span></div>';
+    }
+    body += _elevRows;
+  }
   if (km != null) {
     body += '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgRuler', '📏') + ' ' + _esc(_jfT('widget.journal.route.distance', 'Distance')) + '</span><span class="jfd-val">'
       + _esc(String(Math.round(km * 10) / 10)) + ' km</span></div>';
