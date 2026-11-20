@@ -3935,8 +3935,25 @@
           ? window.gearClosetStore.mutationToken()
           : null;
         var fetchEpoch = _gcMutationEpoch;
+        var settled = false;
+        var settle = function (fn) {
+          if (settled) return;
+          settled = true;
+          try { fn(); } catch (_) {}
+        };
+        // If the RPC hangs (network stall/offline edge), don't leave the closet
+        // stuck on "Loading..." forever — fall back to local/importer cache.
+        var timeoutId = setTimeout(function () {
+          settle(function () {
+            if (_gcLibraryAnswered) return;
+            console.warn('[GearCloset] getGearLibraryFull timed out — falling back to local importer cache');
+            fetchFromImporter();
+          });
+        }, 12000);
         window.API.rpc('getGearLibraryFull')
           .then(function (items) {
+            clearTimeout(timeoutId);
+            settle(function () {
             var storeStale = fetchToken !== null && window.gearClosetStore &&
                 typeof window.gearClosetStore.isTokenCurrent === 'function' &&
                 !window.gearClosetStore.isTokenCurrent(fetchToken);
@@ -3972,12 +3989,16 @@
             }
             _gcLibraryAnswered = true;
             updateWithItems(items);
+            });
           })
           .catch(function (err) {
+            clearTimeout(timeoutId);
+            settle(function () {
             console.warn('[GearCloset] getGearLibraryFull failed — falling back to local importer cache:', (err && err.message) || err);
             // A failed read is still an ANSWER: the local fallback paints now,
             // and leaving the wait bar up would hide it.
             fetchFromImporter();
+            });
           });
         };
         fetchLibrary(0);
