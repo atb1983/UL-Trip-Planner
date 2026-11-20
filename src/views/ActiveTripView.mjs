@@ -10095,7 +10095,17 @@ function atTimelineFilterOn(cat) {
   return atTimelineFilters[cat] !== false;
 }
 
-function atTimelineAnyFilterOn() {
+function atTimelineAnyFilterOn(rows) {
+  // Only a category the log CARRIES can be switched off (user request
+  // 2026-11-20), and a category with no row has no switch on the menu — so the
+  // "all hidden" notice is decided by the categories this log actually has. An
+  // absent category's default state must not keep the notice from appearing.
+  if (Array.isArray(rows)) {
+    for (var r = 0; r < rows.length; r++) {
+      if (atTimelineFilterOn((rows[r] && rows[r].cat) || 'plan')) return true;
+    }
+    return false;
+  }
   for (var i = 0; i < AT_TIMELINE_CATS.length; i++) {
     if (atTimelineFilterOn(AT_TIMELINE_CATS[i])) return true;
   }
@@ -10209,7 +10219,7 @@ function atTimelineQuietWindows(d, startMs, tripDays) {
   return out;
 }
 
-function atTimelineFiltersHtml(draft) {
+function atTimelineFiltersHtml(draft, rows) {
   var aria = _atT('at.timeline.filtersAria', 'Show or hide timeline categories');
   var defs = [
     { id: 'plan', key: 'at.timeline.filterPlan', fb: 'Plan' },
@@ -10218,9 +10228,9 @@ function atTimelineFiltersHtml(draft) {
     { id: 'weather', key: 'at.timeline.filterWeather', fb: 'Weather' },
     { id: 'sun', key: 'at.timeline.filterSun', fb: 'Sun' }
   ];
-  // NOTES ALWAYS EXIST (audit 2026-11-20): a trip note lives in `td_notes`,
-  // which belongs to the browser and needs no plugin — so the switch that hides
-  // one must always be offered, or a note renders with nothing able to hide it.
+  // NOTES NEED NO PLUGIN (audit 2026-11-20): a trip note lives in `td_notes`,
+  // which belongs to the browser — but the switch is still only offered once a
+  // note is on the log (user request 2026-11-20, see the row gate below).
   defs.push({ id: 'notes', key: 'at.timeline.filterNotes', fb: 'Notes' });
   // Journal LOGS only exist with the journal feature (user request 2026-11-17),
   // so the pill that hides them is not offered without it.
@@ -10240,6 +10250,16 @@ function atTimelineFiltersHtml(draft) {
       defs.push({ id: 'pitch', key: 'at.timeline.filterPitch', fb: 'Pitch' });
     }
   } catch (_) { /* no plugin seam — no pitch filter */ }
+  // A SWITCH EXISTS ONLY ONCE IT HAS A ROW TO GOVERN (user request 2026-11-20):
+  // the menu offered all nine categories whatever the log held, so a reader could
+  // toggle a category that had nothing to show and nothing to hide. Measured on
+  // the UNFILTERED rows, so switching a category off never removes the switch
+  // that switches it back on.
+  if (Array.isArray(rows)) {
+    var present = {};
+    for (var ri = 0; ri < rows.length; ri++) present[(rows[ri] && rows[ri].cat) || 'plan'] = true;
+    defs = defs.filter(function (d) { return present[d.id] === true; });
+  }
   // Resolve labels once and present pills ordered by name (user request).
   var labeled = [];
   for (var di = 0; di < defs.length; di++) {
@@ -10265,6 +10285,9 @@ function atTimelineFiltersHtml(draft) {
   // the trip log header — save some real state"): the conditions door and the ⋯
   // filters share this row, so the door no longer spends a separate 44px row
   // restating that the panel is about the trip.
+  // No category on the log means no menu at all: a ⋯ that opens an empty group
+  // is a control with nothing to toggle.
+  if (!pills) return '<div class="at-tl-tools">' + atTimelineConditionsHtml() + '</div>';
   return '<div class="at-tl-tools">'
     + atTimelineConditionsHtml()
     + '<div class="at-tl-filters">'
@@ -10495,7 +10518,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     var draftNow = draftIn || atReadRawTripDraft() || {};
     var csNow = csIn || atLoadConfirmState() || {};
     var rows = atBuildTripTimelineRows(draftNow, csNow, 0, (optsIn && optsIn.sources) || null);
-    var toolsHtml = atTimelineFiltersHtml(draftNow);
+    var toolsHtml = atTimelineFiltersHtml(draftNow, rows);
     var showStructure = !(optsIn && optsIn.hideChecks === true);
     // Whether THIS trip has actually started decides if a passed start time is
     // late or merely history — answered once from the rows, so a started trip
@@ -10876,7 +10899,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     // started, pre-departure checks and created/started move into Earlier so
     // the active trip log stays focused.
     var bodyHtml = (structureOn ? (checksFolded ? '' : checksHtml) : '') + html;
-    if (!atTimelineAnyFilterOn()) {
+    if (rows.length && !atTimelineAnyFilterOn(rows)) {
       bodyHtml = '<p class="at-tl-empty">'
         + escapeHtml(_atT('at.timeline.filtersEmpty', 'All categories are hidden — use ⋯ to show rows.')) + '</p>';
     }
