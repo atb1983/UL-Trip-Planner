@@ -49,6 +49,10 @@ var WR_CSS = ''
   + '.wr-carry{display:flex;align-items:center;gap:5px;margin-top:6px;padding:4px 8px;border-radius:6px;background:rgba(52,211,153,0.1);border:1px solid rgba(52,211,153,0.25);color:#6ee7b7;font-size:9px;font-weight:750;width:fit-content;}'
   + '.wr-carry-val{font-family:var(--font-display,Sora,sans-serif);font-weight:900;color:#a7f3d0;white-space:nowrap;}'
   + '.wr-alert{display:flex;align-items:center;gap:6px;margin-top:6px;padding:6px 9px;border-radius:7px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);color:#fde68a;font-size:9.5px;font-weight:750;line-height:1.3;width:fit-content;}'
+  // The resupply plan's consequence, as ONE line (user request 2026-11-20):
+  // this card is the on-trail surface, so it says what the plan asks for and
+  // where — it does not own the plan or offer a second place to edit it.
+  + '.wr-resupply{display:flex;align-items:flex-start;gap:6px;margin-top:7px;padding:6px 9px;border-radius:7px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.28);color:#bae6fd;font-size:9.5px;font-weight:750;line-height:1.3;}'
   + '.wr-intake{margin-top:8px;padding:7px 9px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid var(--border-subtle,rgba(255,255,255,0.09));}'
   + '.wr-intake-row{display:flex;align-items:center;justify-content:space-between;gap:8px;}'
   + '.wr-intake-lbl{font-size:9px;font-weight:850;letter-spacing:0.6px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);}'
@@ -606,6 +610,39 @@ function _renderPoiList(cat, sources) {
     + '</div>';
 }
 
+/**
+ * The resupply plan's NEXT consequence, as one line.
+ *
+ * The plan itself is the hydration scenario's (`resupply.legsNeedingResupply`,
+ * already split by the user's tagged stops and capped by the carry limits);
+ * this card is the on-trail surface, so it states the next leg's shortfall and
+ * the stop it runs to, and nothing else. No leg, no shortfall or no bridge →
+ * no line: a resupply suggestion the engine did not make would be a second
+ * plan, which is exactly what this card must not become.
+ */
+function _resupplyLineHtml() {
+  try {
+    var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+    if (!hsc || typeof hsc.calculate !== 'function' || typeof hsc.readTripDraftScenario !== 'function') return '';
+    var res = hsc.calculate(hsc.readTripDraftScenario()) || {};
+    var rs = res.resupply;
+    if (!rs || !rs.totalResupplyPoints || !Array.isArray(rs.legsNeedingResupply)) return '';
+    var leg = null;
+    for (var i = 0; i < rs.legsNeedingResupply.length; i++) {
+      var l = rs.legsNeedingResupply[i];
+      if (l && l.nextStopLabel) { leg = l; break; }
+    }
+    if (!leg) return '';
+    var items = [];
+    if (leg.waterShortfallL > 0) items.push(_t('widget.hydration.resupplyLegWater', '{n}L water').replace('{n}', leg.waterShortfallL.toFixed(1)));
+    if (leg.foodShortfallKg > 0) items.push(_t('widget.hydration.resupplyLegFood', '{n}kg food').replace('{n}', leg.foodShortfallKg.toFixed(2)));
+    if (!items.length) return '';
+    var txt = _t('widget.nearbyTrails.resupplyNext', 'Resupply · gather {items} before {stop}')
+      .replace('{items}', items.join(' · ')).replace('{stop}', leg.nextStopLabel);
+    return '<div class="wr-resupply" role="note" title="' + _esc(txt) + '">\u26A0\uFE0F <span>' + _esc(txt) + '</span></div>';
+  } catch (_) { return ''; }
+}
+
 function _renderBody(catId, props) {
   var populated = POI_CATEGORIES.filter(function(cat) {
     return _buildCategorySources(cat.id, props || {}).length > 0;
@@ -712,6 +749,7 @@ function _renderBody(catId, props) {
   return '<div class="wr-body">'
     + _renderCategoryTabs(cat, populated)
     + hero
+    + _resupplyLineHtml()
     + intakeHtml
     + planHtml
     + (next ? _renderPoiList(cat, sources) : '<div class="wr-empty-cat" role="status">' + emptyCopy + '</div>')

@@ -427,6 +427,47 @@ const tester = new SimpleTester();
     // assert on the RENDERED element (class="wr-carry" node), not the CSS.
     t.assert(!/class="wr-carry"/.test(slot2.innerHTML),
       'No carry line when no hydration scenario pace exists');
+
+    // Resupply consequence: ONE line read from the engine's own legs (user
+    // request 2026-11-20). This card is the on-trail surface; the plan stays
+    // with the engine, so the line states the next stop's shortfall and stop
+    // and never renders a second plan.
+    const hscResupply = {
+      tripDraftScenario: () => ({}),
+      readTripDraftScenario: () => ({}),
+      normalizeScenario: (sc) => sc,
+      calculate: () => ({
+        perPersonWaterRate: 0.5,
+        resupply: {
+          totalResupplyPoints: 1,
+          legsNeedingResupply: [
+            { leg: 1, days: 0.4, waterShortfallL: 1.4, foodShortfallKg: 0.45, nextStopLabel: 'Mountain Store' }
+          ]
+        },
+        scenario: { duration: 10 }
+      })
+    };
+    const { sandbox: sr } = runSandbox({ HydrationScenarioCalculator: hscResupply });
+    const slotR = createMockElement('div');
+    sr.mountNearbyTrailsWidget(slotR, {});
+    t.assert(/class="wr-resupply"/.test(slotR.innerHTML),
+      'the resupply consequence renders as its own line');
+    t.assert(slotR.innerHTML.indexOf('1.4L water') !== -1
+      && slotR.innerHTML.indexOf('Mountain Store') !== -1,
+      'the line names the engine\'s shortfall and the stop it runs to');
+    t.assert(slotR.innerHTML.indexOf('data-wr-intake-add') === -1
+      || slotR.innerHTML.indexOf('wr-resupply') < slotR.innerHTML.indexOf('data-wr-intake-add'),
+      'it sits above the logging controls (a consequence, not a button)');
+
+    // No legs → no line: the card never invents a stop to resupply at.
+    const hscNoLegs = Object.assign({}, hscResupply, {
+      calculate: () => ({ resupply: { totalResupplyPoints: 1, legsNeedingResupply: [] } })
+    });
+    const { sandbox: snl } = runSandbox({ HydrationScenarioCalculator: hscNoLegs });
+    const slotNL = createMockElement('div');
+    snl.mountNearbyTrailsWidget(slotNL, {});
+    t.assert(!/class="wr-resupply"/.test(slotNL.innerHTML),
+      'no legs means no resupply line');
   });
 
   // ── Nutrition carry on the food tab (user request) ─────────────
