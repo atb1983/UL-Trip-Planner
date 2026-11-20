@@ -8727,5 +8727,49 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(/<b>0<\/b>\/2/.test(unknown), 'an entry with no amount never marks a meal');
   });
 
+  // ── The hero's figures are the rows it sits above ───────────────────────
+  // User report 2026-11-20: "this is the autofill … some items differ i.e
+  // water". The pack section stated the carried amounts (0.7 L, 0.1 L of pet
+  // water) while the tiles above restated the scenario's split (1.2 L), so one
+  // card answered one question twice. The tiles now add up the rows; the
+  // scenario answers only for a figure no row states.
+  tester.group('the plan hero adds up the pack rows instead of restating the scenario', (t) => {
+    const ROWS = [
+      { name: 'Water Carry 0.7L', item: 'Water Carry', weight: 700, _hydKey: 'water' },
+      { name: 'Electrolyte Tabs x2', item: 'Electrolyte Tabs', weight: 10, _hydKey: 'electrolytes' },
+      { name: 'Pet Water 0.1L', item: 'Pet Water', weight: 100, _hydKey: 'petWater' },
+      { name: 'Pet Food 0.04kg', item: 'Pet Food', weight: 40, _hydKey: 'petFood' }
+    ];
+    // `pets` is what makes the two animal tiles render at all — the hero gates
+    // them on a party that has one.
+    const PLAN = {
+      totalWater: 1.2, totalCalories: 1325, electrolytes: 2, foodKg: 0.33,
+      petWater: 0.2, petCalories: 225, pets: [{ id: 'milo', type: 'pet', weight: 25 }]
+    };
+    const bridge = () => ({
+      readTripDraftScenario() { return {}; },
+      calculate() { return PLAN; },
+      deriveHydrationRows() { return ROWS; }
+    });
+    const checklist = { carriedRowFor(item) {
+      if (item === 'Water Carry') return { name: 'Water Carry 0.7L', grams: 700 };
+      if (item === 'Pet Water') return { name: 'Pet Water 0.1L', grams: 100 };
+      return null;
+    } };
+    const first = loadPanel({ storage: withTrip(), bridges: { HydrationScenarioCalculator: bridge() } });
+    // The checklist is the newer figure for a row it carries, so the tile above
+    // must read it too.
+    first.win.gearPackChecklistProgress = checklist;
+    const cells = needsCells(first.api.getContent());
+    t.assert(cells[0] === '0.8 L',
+      'Total fluids is the water + pet water rows (0.7 + 0.1), not the scenario’s 1.2 (got "' + cells[0] + '")');
+    t.assert(cells[4] === '0.1 L', 'and Pet water states the row it sits above (got "' + cells[4] + '")');
+    t.assert(cells[2] === '2', 'while Electrolyte tabs still state the plan’s two (got "' + cells[2] + '")');
+    // A figure NO row states still comes from the scenario: food is the meals'
+    // own subject, so the tile must not have gone looking for a pack row.
+    t.assert(cells[3] === '0.33 kg',
+      'while Food to pack still reads the scenario (got "' + cells[3] + '")');
+  });
+
   process.exit(tester.report() ? 0 : 1);
 })();

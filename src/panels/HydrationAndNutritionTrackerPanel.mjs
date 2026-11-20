@@ -3170,14 +3170,59 @@
     return html.replace('panel-hero-tint--cyan"', 'panel-hero-tint--cyan"' + hidden + ' data-hnp-hero-tab="' + heroTab + '"');
   }
 
+  /**
+   * The hero's water figures, read through the SAME rows the pack section draws.
+   *
+   * The rows state a stepped / carried amount when one exists — the pack's own
+   * stored spelling is the newer figure (see `_carriedFromPack`), which is also
+   * why the Hydration Tracker card, Nearby Trails and the Trip Dialer's live
+   * cell read it — while the scenario keeps answering with the requirement. Two
+   * answers to one question in one card is what the reader sees as a bug (user
+   * report 2026-11-20: "this is the autofill … some items differ i.e water").
+   * So the tiles add up the rows they sit above, and fall back to the scenario
+   * only for a figure no row states (food is the meals' own subject).
+   */
+  function _heroFigures(scen) {
+    var out = {
+      water: scen ? Number(scen.totalWater || 0) : 0,
+      kcal: scen ? Math.round(Number(scen.totalCalories || 0)) : 0,
+      tabs: scen ? Number(scen.electrolytes || 0) : 0,
+      foodKg: scen ? Number(scen.foodKg || 0) : 0,
+      petWater: scen ? Number(scen.petWater || 0) : 0,
+      petKcal: scen ? Math.round(Number(scen.petCalories || 0)) : 0
+    };
+    try {
+      var rows = _derivedPackRows();
+      if (!rows || !rows.length) return out;
+      var carried = function (key) {
+        for (var i = 0; i < rows.length; i++) {
+          if (_adjustKeyForRow(rows[i]) !== key) continue;
+          var v = _adjustValueFor(key, rows);
+          return (isFinite(v) && v > 0) ? v : null;
+        }
+        return null;
+      };
+      var w = carried('water');
+      var pw = carried('petWater');
+      var tabs = carried('tabs');
+      // The animals' water is part of the fluids total, so the tile adds the two
+      // rows beneath it rather than restating the scenario's own split.
+      if (w != null) out.water = Math.round((w + (pw != null ? pw : out.petWater)) * 10) / 10;
+      if (pw != null) out.petWater = pw;
+      if (tabs != null) out.tabs = Math.round(tabs);
+    } catch (_) { /* the scenario's own figures stand */ }
+    return out;
+  }
+
   /** Plan tab hero: recommendation targets and pack actions. */
   function _planHeroHtml(sub, scen, chosen) {
-    var water = scen ? Number(scen.totalWater || 0).toFixed(1) + ' L' : '—';
-    var kcal = scen ? Math.round(Number(scen.totalCalories || 0)).toLocaleString() : '—';
-    var tabs = scen ? String(scen.electrolytes || 0) : '—';
-    var food = scen ? Number(scen.foodKg || 0).toFixed(2) + ' kg' : '—';
-    var petWater = scen && scen.petWater ? Number(scen.petWater).toFixed(1) + ' L' : null;
-    var petFood = scen && scen.petCalories ? Math.round(Number(scen.petCalories)) + ' kcal' : null;
+    var fig = _heroFigures(scen);
+    var water = scen ? Number(fig.water).toFixed(1) + ' L' : '—';
+    var kcal = scen ? Number(fig.kcal).toLocaleString() : '—';
+    var tabs = scen ? String(fig.tabs) : '—';
+    var food = scen ? Number(fig.foodKg).toFixed(2) + ' kg' : '—';
+    var petWater = scen && fig.petWater ? Number(fig.petWater).toFixed(1) + ' L' : null;
+    var petFood = scen && fig.petKcal ? Math.round(Number(fig.petKcal)) + ' kcal' : null;
     var hasPets = scen && Array.isArray(scen.pets) && scen.pets.length > 0;
     var h = '<div class="hnp-hero panel-hero-tinted panel-hero-tint--cyan">' +
       '<div class="hnp-hero-ico" aria-hidden="true">' +
