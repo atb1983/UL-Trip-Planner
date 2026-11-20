@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "52b216450f1d78a3",
+      "dest": "a872843d77bbc7d9",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -101,8 +101,8 @@
         "src/panels/CalendarPanel.mjs": "c727216bdb934605",
         "src/panels/CelestialOutlookConfigPanel.css": "a2c66704e00f5366",
         "src/panels/CelestialOutlookConfigPanel.mjs": "368a963e440fe57f",
-        "src/panels/CelestialOutlookPanel.css": "aab8f6b1d58dbbb8",
-        "src/panels/CelestialOutlookPanel.mjs": "4eef9fee418720d4",
+        "src/panels/CelestialOutlookPanel.css": "cc0e8f69c421254a",
+        "src/panels/CelestialOutlookPanel.mjs": "44880a313fddd950",
         "src/panels/ColorTintPanel.css": "ecd427835a308167",
         "src/panels/ColorTintPanel.mjs": "75119bbe14e7159b",
         "src/panels/CrewPanel.css": "533b9ff868767a8d",
@@ -235,7 +235,7 @@
         "src/utils/UiKit.html": "acd8db7056ecce07",
         "src/utils/UiRenderers.html": "7a4c1333619e7082",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "1d75132578fec218",
+        "src/utils/ver.html": "02dc6bb71b13ba7d",
         "src/views/ActiveTripView.html": "bc4e80031041a191",
         "src/views/ActiveTripView.mjs": "0f4a9e2abdd1817e",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
@@ -258,7 +258,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "4132ad3e9e05005e",
+      "dest": "81c518db16e68888",
       "inputs": {
         "src/views/Landing.html": "c5592d9e4e7c5e73"
       }
@@ -328,7 +328,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "4bf9b21f5e81aa24",
+      "dest": "86fe8faf2dbe746b",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "48714aa4a4a314e1"

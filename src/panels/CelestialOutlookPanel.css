@@ -651,8 +651,44 @@
     background: rgba(6,182,212,0.24);
     border-color: rgba(6,182,212,0.5);
 }
+/* Reminder CTA — the NotificationCenter scheduler, offered only while the
+   notifications plugin can actually fire it (the markup is gated; this is
+   just its skin). */
+.cel-detail-remind {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    margin: 0 !important;
+    min-height: 44px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm, 8px);
+    font-size: 12px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+    transition: background .15s ease, border-color .15s ease;
+    background: rgba(245,158,11,0.15);
+    border: 1px solid rgba(245,158,11,0.32);
+    color: var(--warning, #f59e0b);
+}
+.cel-detail-remind:hover,
+.cel-detail-remind:focus-visible {
+    background: rgba(245,158,11,0.24);
+    border-color: rgba(245,158,11,0.5);
+}
+.cel-detail-remind.is-scheduled {
+    background: rgba(16,185,129,0.15);
+    border-color: rgba(16,185,129,0.3);
+    color: var(--success, #10b981);
+}
 .cel-detail-cta:focus-visible,
-.cel-detail-plan:focus-visible {
+.cel-detail-plan:focus-visible,
+.cel-detail-remind:focus-visible {
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
 }
@@ -674,7 +710,16 @@
     #shell-inspector .insp-subpanel-overlay[data-subpanel="celestial-detail"] .insp-subpanel-footer { padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px)); }
     .cel-detail-actions { gap: 6px; }
     .cel-detail-cta,
-    .cel-detail-plan { font-size: 11px; padding: 10px 8px; }
+    .cel-detail-plan,
+    .cel-detail-remind { font-size: 11px; padding: 10px 8px; }
+}
+
+/* Three CTAs do not fit one 375px row with their labels intact; the reminder
+   takes the full width above calendar + plan instead of shrinking all three
+   into ellipses. */
+@media (max-width: 560px) {
+    .cel-detail-actions { flex-wrap: wrap; }
+    .cel-detail-remind { flex: 1 1 100%; order: -1; }
 }
 
 /* -- chart palette (panel-specific series colors; sourced here per AGENTS.md) */

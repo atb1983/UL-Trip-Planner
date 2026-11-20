@@ -203,6 +203,46 @@ function _celPlainLabel(text, fallback) {
   return t;
 }
 
+/**
+ * Is a trip live right now? One predicate for the detail footer (which CTA to
+ * offer) and for _planTripFromEvent's own guard, so the two cannot disagree
+ * about whether the user is already on trail.
+ */
+function _celInActiveTrip() {
+  try {
+    if (typeof window === 'undefined' || !window.globalShellMode) return false;
+    var mode = (typeof window.globalShellMode.currentMode === 'function')
+      ? window.globalShellMode.currentMode()
+      : (window.globalShellMode._currentMode || '');
+    return mode === 'deployed' || mode === 'ontrail';
+  } catch (_) { return false; }
+}
+
+/** A reminder is the NotificationCenter scheduler's job, so the CTA is offered
+ *  only when the notifications plugin is on AND a scheduler is present. */
+function _celNotificationsReady() {
+  try {
+    if (typeof window === 'undefined' || !window.NotificationCenter ||
+        typeof window.NotificationCenter.scheduleEvent !== 'function') return false;
+    if (typeof window.globalIsPluginEnabled === 'function') {
+      return window.globalIsPluginEnabled('notifications') !== false;
+    }
+    return !window.localStorage || window.localStorage.getItem('plugin_notifications') !== 'false';
+  } catch (_) { return false; }
+}
+
+/** Calendar export writes into the surface the Calendar plugin owns, so it is
+ *  offered only while that plugin is enabled (fail-open when the gate helper
+ *  is not on this page — the button predates the gate). */
+function _celCalendarReady() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalIsPluginEnabled === 'function') {
+      return window.globalIsPluginEnabled('calendar') !== false;
+    }
+    return true;
+  } catch (_) { return true; }
+}
+
 function _celSvg(name, fallback) {
   var fb = fallback || '';
   try {
@@ -2179,10 +2219,50 @@ function _openCelestialEventDetail(eventObj, opts) {
   // InspectorSlot.openSubPanel: the panel's transform + backdrop-filter make
   // position:sticky unreliable), and one horizontal row keeps both actions in
   // reach without scrolling past the facts and the resource links.
-  var footerActions = '<div class="cel-detail-actions">'
-    + '<button type="button" id="cel-detail-add-cal" data-cel-detail-add-cal="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-type="' + _escCele(eventObj.type) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-cta"><span class="cel-detail-cta-icon" aria-hidden="true">' + _celSvg('svgCalendar', '📅') + '</span><span>' + _escCele(_celPlainLabel((S && typeof S.t === 'function') ? S.t('panel.celestial.addCalendar', 'Add to Google Calendar') : 'Add to Google Calendar', 'Add to Google Calendar')) + '</span></button>'
-    + '<button type="button" id="cel-detail-plan-trip" data-cel-detail-plan-trip="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-plan"><span class="cel-detail-cta-icon" aria-hidden="true">' + _celSvg('svgCompass', '🧭') + '</span><span>' + _escCele(_celPlainLabel((S && typeof S.t === 'function') ? S.t('panel.celestial.planTrip', 'Plan Trip') : 'Plan Trip', 'Plan Trip')) + '</span></button>'
-    + '</div>';
+  // Which CTAs the footer offers (user request 2026-11-20):
+  //   • Add reminder — notifications plugin + a live scheduler, future event only.
+  //   • Add to calendar — calendar plugin enabled.
+  //   • Plan Trip — ONLY when no trip is live: on trail, planning a new trip
+  //     would have to discard the live one, and the button's only outcome was
+  //     a warning toast. Hiding it is the honest version of the same guard
+  //     _planTripFromEvent still enforces.
+  // A CTA that cannot act is not rendered at all — no dead buttons, no
+  // buttons that exist only to apologise.
+  var celNextMs = (eventObj.date && typeof eventObj.date.getTime === 'function')
+    ? eventObj.date.getTime() : 0;
+  var footerActions = '<div class="cel-detail-actions">';
+
+  if (_celCalendarReady()) {
+    footerActions += '<button type="button" id="cel-detail-add-cal" data-cel-detail-add-cal="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-type="' + _escCele(eventObj.type) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-cta"><span class="cel-detail-cta-icon" aria-hidden="true">' + _celSvg('svgCalendar', '📅') + '</span><span>' + _escCele(_celPlainLabel((S && typeof S.t === 'function') ? S.t('panel.celestial.addCalendar', 'Add to Google Calendar') : 'Add to Google Calendar', 'Add to Google Calendar')) + '</span></button>';
+  }
+
+  if (celNextMs > Date.now() && _celNotificationsReady()) {
+    var celNotifyId = 'celestial|' + eventObj.name + '|' + celNextMs;
+    var celRemindSet = false;
+    try {
+      celRemindSet = typeof window.NotificationCenter.isEventScheduled === 'function' &&
+        window.NotificationCenter.isEventScheduled(celNotifyId);
+    } catch (_) { /* treat as not scheduled */ }
+    var celRemindLabel = _celPlainLabel(
+      _celT(window._sharedPanel, celRemindSet ? 'panel.celestial.reminderSet' : 'panel.celestial.addReminder',
+        celRemindSet ? 'Reminder set' : 'Add reminder'),
+      celRemindSet ? 'Reminder set' : 'Add reminder');
+    footerActions +=
+      '<button type="button" id="cel-detail-add-reminder" data-cel-detail-add-reminder="1"'
+      + ' data-cel-notify-id="' + _escCele(celNotifyId) + '" data-cel-notify-at="' + celNextMs + '"'
+      + ' data-cel-notify-title="' + _escCele(_celT(window._sharedPanel, 'panel.celestial.reminderTitle', 'Celestial event reminder') + ': ' + eventObj.name) + '"'
+      + ' data-cel-notify-body="' + _escCele(dateStr + ' · ' + _celDescTranslated(S, eventObj)) + '"'
+      + ' class="cel-detail-remind' + (celRemindSet ? ' is-scheduled' : '') + '"'
+      + ' aria-pressed="' + (celRemindSet ? 'true' : 'false') + '">'
+      + '<span class="cel-detail-cta-icon" aria-hidden="true">' + (celRemindSet ? _celSvg('svgCheck', '✓') : _celSvg('svgBell', '🔔')) + '</span>'
+      + '<span>' + _escCele(celRemindLabel) + '</span></button>';
+  }
+
+  if (!_celInActiveTrip()) {
+    footerActions += '<button type="button" id="cel-detail-plan-trip" data-cel-detail-plan-trip="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-plan"><span class="cel-detail-cta-icon" aria-hidden="true">' + _celSvg('svgCompass', '🧭') + '</span><span>' + _escCele(_celPlainLabel((S && typeof S.t === 'function') ? S.t('panel.celestial.planTrip', 'Plan Trip') : 'Plan Trip', 'Plan Trip')) + '</span></button>';
+  }
+
+  footerActions += '</div>';
 
   if (typeof window !== 'undefined' && window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
     window.globalRightInspector.openSubPanel('celestial-detail', {
@@ -2217,6 +2297,29 @@ function _openCelestialEventDetail(eventObj, opts) {
     if (addCalBtn) {
       addCalBtn.addEventListener('click', function () {
         if (window._openCelestialGoogleCalendar) window._openCelestialGoogleCalendar(addCalBtn);
+      });
+    }
+    var remindBtn = detailScope.querySelector('[data-cel-detail-add-reminder]');
+    if (remindBtn) {
+      remindBtn.addEventListener('click', function () {
+        var nc = (typeof window !== 'undefined') ? window.NotificationCenter : null;
+        if (!nc || typeof nc.scheduleEvent !== 'function') return;
+        var scheduled = nc.scheduleEvent({
+          id: remindBtn.getAttribute('data-cel-notify-id'),
+          atMs: Number(remindBtn.getAttribute('data-cel-notify-at')),
+          title: remindBtn.getAttribute('data-cel-notify-title'),
+          body: remindBtn.getAttribute('data-cel-notify-body'),
+          icon: '⏰'
+        });
+        if (!scheduled) {
+          if (window.globalShowToast) window.globalShowToast(_celT(window._sharedPanel, 'panel.celestial.reminderFail', 'Could not set the reminder'), 'warning');
+          return;
+        }
+        var setLabel = _celPlainLabel(_celT(window._sharedPanel, 'panel.celestial.reminderSet', 'Reminder set'), 'Reminder set');
+        remindBtn.classList.add('is-scheduled');
+        remindBtn.setAttribute('aria-pressed', 'true');
+        remindBtn.innerHTML = '<span class="cel-detail-cta-icon" aria-hidden="true">' + _celSvg('svgCheck', '✓') + '</span><span>' + _escCele(setLabel) + '</span>';
+        if (window.globalShowToast) window.globalShowToast(setLabel, 'success');
       });
     }
     var planTripBtn = detailScope.querySelector('[data-cel-detail-plan-trip]');
@@ -3372,7 +3475,9 @@ if (typeof window !== 'undefined') {
       var currentMode = (typeof window.globalShellMode.currentMode === 'function')
         ? window.globalShellMode.currentMode()
         : (window.globalShellMode._currentMode || '');
-      if (currentMode === 'deployed' || currentMode === 'ontrail') {
+      // Same predicate the detail footer uses to decide whether to draw the
+      // Plan Trip CTA at all — one answer, two callers.
+      if (_celInActiveTrip() || currentMode === 'deployed' || currentMode === 'ontrail') {
         if (typeof window.globalShowToast === 'function') {
           window.globalShowToast(_celT(window._sharedPanel, 'panel.celestial.activeTripBlock', 'You are already on an active trip. Complete or dismiss it before planning a new one.'), 'warning');
         }
