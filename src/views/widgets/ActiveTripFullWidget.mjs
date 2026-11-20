@@ -5452,12 +5452,32 @@ function mountActiveTripFull(slotEl, props) {
                   '</div>';
                 }
                 if (_tl.next) {
+                  var _tlReturnId = (_tlWC && _tlWC.RETURN_WP_ID) ? String(_tlWC.RETURN_WP_ID) : 'wp-return';
+                  var _tlNextIsReturn = !!(
+                    (_tl.next && (_tl.next.role === 'return' || String(_tl.next.id || '') === _tlReturnId))
+                    || (_isRound && _rtDeparted && _tlNextWp && routeWps && routeWps[0] && _tlNextWp === routeWps[0])
+                  );
+                  var _tlNextName = _tlNextIsReturn
+                    ? _t('widget.activeTrip.status.returnTo', 'Return to') + ' ' + String(_tl.next.name || '')
+                    : _t('at.trail.next', 'Next: {name}', { name: _tl.next.name });
+                  var _tlNextIco = _tlNextIsReturn ? _atfTlIco('svgFlag', '#22d3ee') : _atfTlIco('svgRoute', '#22d3ee');
+                  var _tlNextMeta = '';
+                  if (_tlNextIsReturn) {
+                    var _tlNextMetaLbl = '';
+                    try {
+                      if (typeof _plannedReturnLbl !== 'undefined' && _plannedReturnLbl) _tlNextMetaLbl = _plannedReturnLbl;
+                      else if (_rtWin && _rtWin.endMs && typeof _atfReturnLabel === 'function') _tlNextMetaLbl = _atfReturnLabel(_rtWin.endMs) || '';
+                    } catch (_) { _tlNextMetaLbl = ''; }
+                    if (_tlNextMetaLbl) {
+                      _tlNextMeta = '<div class="atf-tl-meta">' + _esc(_tlNextMetaLbl) + '</div>';
+                    }
+                  }
                   _tlRows += '<div class="atf-tl-row">' +
                     '<div class="atf-tl-rail"><div class="atf-tl-dot atf-tl-dot--current"></div></div>' +
                     '<div class="atf-tl-body"><div class="atf-tl-head">' +
-                      _atfTlIco('svgRoute', '#22d3ee') +
-                      '<span class="atf-tl-name atf-tl-name--current">' + _esc(_t('at.trail.next', 'Next: {name}', { name: _tl.next.name })) + '</span>' +
-                    '</div></div>' +
+                      _tlNextIco +
+                      '<span class="atf-tl-name atf-tl-name--current">' + _esc(_tlNextName) + '</span>' +
+                    '</div>' + _tlNextMeta + '</div>' +
                   '</div>';
                 }
                 // The projected return, on the chronology's AHEAD side: the
