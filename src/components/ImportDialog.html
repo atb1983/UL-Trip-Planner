@@ -1208,44 +1208,13 @@
           return '';
         };
         const _typeHintMap = (raw) => {
+          // Only explicit, user-specified deterministic mappings here.
+          // All other categories must come from gear-detection; undetected items
+          // fall back to Other (no heuristic guessing).
           const s = String(raw == null ? '' : raw).trim().toLowerCase().replace(/[_]+/g, ' ').replace(/\s+/g, ' ');
           if (!s) return null;
           const layer = _layerSub(s);
           if (layer) return { category: 'Clothing 🧥', subCategory: layer };
-          const rules = [
-            [/\b(tarp|poncho)\b/, 'Shelter ⛺', 'Tarp'],
-            [/\b(tent|bivy|bivvy|1[- ]?person tent|mesh tent|net tent)\b/, 'Shelter ⛺', 'Tent'],
-            [/\b(groundsheet|footprint|polycro|tyvek)\b/, 'Shelter ⛺', 'Groundsheet'],
-            [/\b(stakes?|tent stakes?|peg)\b/, 'Shelter ⛺', 'Stakes'],
-            [/\b(sleeping bag|quilt|0f sleeping bag|sleeping liner|bivy bag)\b/, 'Sleep 🛌', 'Bag'],
-            [/\b(sleeping pad|pad|mat|mattress|pillow)\b/, 'Sleep 🛌', 'Pad'],
-            [/\b(backpack|daypack|rucksack|fastpack)\b/, 'Backpack 🎒', 'Pack'],
-            [/\b(pack liner|liner bag|rain cover|pack cover|waterproof cover)\b/, 'Backpack 🎒', /liner/.test(s) ? 'Pack Liner' : 'Waterproof Cover'],
-            [/\b(hat|cap|beanie|balaclava|buff|bandana|neck warmer|visor|sunhat|sun hat|arm warmer)\b/, 'Clothing 🧥', 'Accessories'],
-            [/\b(gloves?|mittens?|overgloves?)\b/, 'Clothing 🧥', 'Gloves'],
-            [/\b(socks?)\b/, 'Clothing 🧥', 'Socks'],
-            [/\b(shoes?|boots?|sandals?|flip[- ]?flops?|trail runners?|water shoes?)\b/, 'Clothing 🧥', 'Shoes'],
-            [/\b(pants?|trousers?|shorts?|leggings?|leggins?|tights?)\b/, 'Clothing 🧥', 'Bottoms'],
-            [/\b(shirt|t[- ]?shirt|hoodie|hoody|sunhoodie|jersey|singlet|top|underware|underwear|base ?layer|vest)\b/, 'Clothing 🧥', 'Active Layer'],
-            [/\b(jacket|softshell|shell|windbreaker|rain ?jacket|poncho|gaiters?)\b/, 'Clothing 🧥', 'Shell'],
-            [/\b(fleece|puffy|insulation|down jacket)\b/, 'Clothing 🧥', 'Static'],
-            [/\b(stove|burner)\b/, 'Cook & Hydration 🍳', 'Stove'],
-            [/\b(pot|pan|mug|cup|bowl|spork|spoon|fork|knife fork|cookware|lunchbox|teapot|container|kettle)\b/, 'Cook & Hydration 🍳', 'Cookware'],
-            [/\b(filter|purifier|water filter)\b/, 'Cook & Hydration 🍳', 'Filter'],
-            [/\b(bottle|flask|bladder|hydration|water pouch|canteen|reservoir|plastic water bottle)\b/, 'Cook & Hydration 🍳', 'Bottle'],
-            [/\b(head ?lamp|flash ?light|torch|lantern|light|power ?bank|battery|charger|cable)\b/, 'Essentials 🧭', 'Headlamp'],
-            [/\b(phone|mobile|electronics|camera|watch|gps|computer|speaker|earphones?|earbuds?|monocular|gadget)\b/, 'Essentials 🧭', s.includes('watch') || s.includes('gps') || s.includes('computer') ? 'Navigation' : 'Mobile'],
-            [/\b(first ?aid|med|bandage|balsam|lip balm|sunscreen|hygene|hygiene|toothbrush|toothpaste|soap|wipes|survival|whistle|tick)\b/, 'Essentials 🧭', s.includes('sun') || s.includes('balsam') || s.includes('lip') ? 'Sun Protection' : 'First Aid'],
-            [/\b(trekking poles?|poles?|knife|multitool|tool|tools|repair kit|trowel|shovel|spade|pump|lock|cord|clips?|holder|mudguard|cushion)\b/, 'Essentials 🧭', 'Repair'],
-            [/\b(compass|map|navigation)\b/, 'Essentials 🧭', 'Navigation'],
-            [/\b(dog|pet)\b/, 'Companion 🐕', /sleep|blanket|bed/.test(s) ? 'Dog Sleep' : 'Dog Gear'],
-            [/\b(seating|chair|stool)\b/, 'Other 📦', ''],
-            [/\b(towel)\b/, 'Essentials 🧭', 'First Aid'],
-            [/\b(keys?|wallet|zip bag|bag|storage bag|dry bag|sack)\b/, 'Other 📦', '']
-          ];
-          for (let i = 0; i < rules.length; i++) {
-            if (rules[i][0].test(s)) return { category: rules[i][1], subCategory: rules[i][2] || '' };
-          }
           return null;
         };
         const _canonicalizeCatValue = (val) => {
@@ -1313,11 +1282,18 @@
             }
           }
 
+          // If still undetected/unknown, place under Other (no guessed categories).
+          if (!finalCategory || !_isKnownCategory(finalCategory)) {
+            finalCategory = 'Other 📦';
+            finalSub = '';
+          }
+
           // If still no subcategory but we can infer from layer in non-canonical category text
           if (!finalSub && hintLayerSub) finalSub = hintLayerSub;
 
           if (finalCategory) { item.category = finalCategory; item.Category = finalCategory; }
           if (finalSub) { item.subCategory = finalSub; item.subcategory = finalSub; }
+          else { item.subCategory = ''; item.subcategory = ''; }
 
           // Fill missing useful fields from detection
           if (detected) {
