@@ -14913,6 +14913,57 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'and no switch for a category the log does not carry');
   tester.assert(Object.keys(presentCats).every(function (c) { return pillIds.indexOf(c) !== -1; }),
     'while every category the log carries has its switch');
+
+  // CATEGORY CHOICES OUTLIVE THE PAGE (user request 2026-11-20): the menu used
+  // to reset on every reload. The choice is now stored as the DEVIATION under
+  // ONE app-owned key and read back on the next visit — and a stale or malformed
+  // document can only hide categories this build still has.
+  try {
+    w.localStorage.removeItem('tripdialed.storage.v1.td_timeline_filters');
+    w.localStorage.removeItem('td_timeline_filters');
+    var freshFilters = w.atTimelineFiltersNormalize(null);
+    tester.assert(freshFilters.weather === true && freshFilters.pitch === true,
+      'no stored choice shows every category');
+    var restoredFilters = w.atTimelineFiltersNormalize({ hidden: ['weather', 'journal', 'not-a-category', 42] });
+    tester.assert(restoredFilters.weather === false && restoredFilters.journal === false,
+      'a stored hidden list hides exactly the categories it names');
+    tester.assert(restoredFilters.plan === true && restoredFilters.notes === true,
+      'and leaves the categories it does not name shown');
+    tester.assert(!Object.prototype.hasOwnProperty.call(restoredFilters, 'not-a-category'),
+      'an unknown id is dropped rather than becoming a ghost switch');
+    tester.assert(w.atTimelineFiltersNormalize('garbage').weather === true
+      && w.atTimelineFiltersNormalize({ hidden: 'weather' }).weather === true,
+      'a malformed document falls back to showing everything');
+    // Write the choice the way the pill does, then read it back the way a
+    // reload would.
+    var liveFilters = w.atTimelineFiltersEnsure();
+    liveFilters.weather = false;
+    w.atTimelineFiltersPersist();
+    var storedFilters = w.localStorage.getItem('tripdialed.storage.v1.td_timeline_filters')
+      || w.localStorage.getItem('td_timeline_filters');
+    tester.assert(!!storedFilters && JSON.parse(storedFilters).hidden.indexOf('weather') !== -1,
+      'hiding a category stores the deviation under the app-owned key');
+    tester.assert(w.atTimelineFiltersRead().weather === false,
+      'and the next read restores it, so the choice survives a reload');
+    // The adapter still reads a legacy flat key; the next write retires it.
+    w.localStorage.removeItem('tripdialed.storage.v1.td_timeline_filters');
+    w.localStorage.setItem('td_timeline_filters', JSON.stringify({ hidden: ['sun'] }));
+    tester.assert(w.atTimelineFiltersRead().sun === false,
+      'a legacy flat key still restores the choice');
+  } finally {
+    try {
+      w.localStorage.removeItem('tripdialed.storage.v1.td_timeline_filters');
+      w.localStorage.removeItem('td_timeline_filters');
+    } catch (_) {}
+    // Leave the suite the way it found the menu: every category shown.
+    var resetFilters = w.atTimelineFiltersEnsure();
+    Object.keys(resetFilters).forEach(function (id) { resetFilters[id] = true; });
+    w.atTimelineFiltersPersist();
+    try {
+      w.localStorage.removeItem('tripdialed.storage.v1.td_timeline_filters');
+      w.localStorage.removeItem('td_timeline_filters');
+    } catch (_) {}
+  }
   tester.assert(/data-at-tl-cat="plan"/.test(host.innerHTML),
     'rendered rows carry their category');
   tester.assert((host.innerHTML.match(/class="at-tl-ico"/g) || []).length >= 3
