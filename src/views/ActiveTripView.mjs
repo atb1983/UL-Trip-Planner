@@ -2143,7 +2143,7 @@ var AT_HERO_TEMPLATE = `
            spent a whole row saying it a second time. -->
       <div class="at-wrap-footer-actions">
         <button type="button" class="at-wrap-btn-primary" id="at-wrap-btn-dashboard" data-at-wrap-action="dashboard" data-i18n-aria-label="at.wrap.dashboardAria" aria-label="Return to Dashboard">
-          <span aria-hidden="true">🏠</span> <span data-i18n="wrapHub.footer.dashboardCta">Return to Dashboard →</span>
+          <span aria-hidden="true">🏠</span> <span data-i18n="wrapHub.footer.dashboardCta">RETURN TO DASHBOARD</span> <span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg></span>
         </button>
       </div>
     </div>
@@ -15182,27 +15182,83 @@ function atCompleteActiveTrip() {
 // draft (routeId + route.waypoints); the archived trip and its echoed
 // missionParams are checked too so an already-archived expedition can
 // still export its track. Returns [] when no route is loaded.
-function atWrapTripRouteWaypoints() {
+// The trip's route record, resolved through the ONE route owner
+// (RouteUiHelpers.resolveActiveRoute). A route LOADED FROM A GPX FILE lives in
+// the saved-route store with the draft holding only its `routeId`, and a
+// track-only import may have geometry but no stops — reading `draft.waypoints`
+// alone therefore answered "no route" for exactly the trips that have one
+// (user report 2026-11-20: "Export GPX is not available … especially when we
+// loaded a gpx route"). Returns { waypoints, track, gpx, name }; no stops AND
+// no track means there is nothing to export.
+function atWrapTripRouteRecord() {
+  var out = { waypoints: [], track: null, gpx: null, name: '' };
   var sources = [];
   try {
-    var draft = atReadTripDraft();
+    // Lenient read too: a loaded route trip may have no origin/activity yet,
+    // which fails the strict draft gate though the route is right there.
+    var draft = atReadTripDraft() || atReadRawTripDraft();
     if (draft) sources.push(draft);
   } catch (_) {}
   try {
     var trip = atReadLatestArchivedTrip();
     if (trip) { sources.push(trip); if (trip.missionParams) sources.push(trip.missionParams); }
   } catch (_) {}
+  var UH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+  function trackFrom(feature) {
+    var coords = (feature && feature.geometry && Array.isArray(feature.geometry.coordinates))
+      ? feature.geometry.coordinates : null;
+    if (!coords || coords.length < 2) return null;
+    var track = [];
+    for (var ci = 0; ci < coords.length; ci++) {
+      var c = coords[ci];
+      if (Array.isArray(c) && typeof c[0] === 'number' && typeof c[1] === 'number') {
+        track.push({ lat: c[1], lon: c[0], elev: (typeof c[2] === 'number' ? c[2] : null) });
+      }
+    }
+    return track.length >= 2 ? track : null;
+  }
   for (var i = 0; i < sources.length; i++) {
     var s = sources[i];
     if (!s) continue;
-    if (s.route && Array.isArray(s.route.waypoints) && s.route.waypoints.length) return s.route.waypoints;
-    if (s.routeId && Array.isArray(s.waypoints) && s.waypoints.length) return s.waypoints;
+    // (a) Canonical: inline geometry, the saved route this trip points at, and
+    // the itinerary chain — the same answer the Route tab draws.
+    var rec = null;
+    try {
+      if (UH && typeof UH.resolveActiveRoute === 'function') rec = UH.resolveActiveRoute(s);
+    } catch (_) { rec = null; }
+    if (rec && Array.isArray(rec.waypoints) && rec.waypoints.length) {
+      out.waypoints = rec.waypoints;
+      out.track = trackFrom(rec.routeFeature);
+      out.gpx = (typeof rec.gpx === 'string' && rec.gpx) ? rec.gpx : null;
+      out.name = rec.routeName || s.routeName || s.name || s.tripName || s.title || '';
+      return out;
+    }
+    // (b) An inline route that carries geometry only (a loaded track with no
+    // stops still exports its line).
+    if (s.route && s.route.waypoints && !Array.isArray(s.route.waypoints)) continue;
+    if (s.route && Array.isArray(s.route.waypoints) && s.route.waypoints.length) {
+      out.waypoints = s.route.waypoints;
+      out.track = trackFrom(s.route.routeFeature);
+      out.gpx = (typeof s.route.gpx === 'string' && s.route.gpx) ? s.route.gpx : null;
+      out.name = s.route.name || s.routeName || s.name || s.tripName || s.title || '';
+      return out;
+    }
+    if (Array.isArray(s.waypoints) && s.waypoints.length) {
+      out.waypoints = s.waypoints;
+      out.name = s.routeName || s.name || s.tripName || s.title || '';
+      return out;
+    }
   }
-  return [];
+  return out;
+}
+
+function atWrapTripRouteWaypoints() {
+  return atWrapTripRouteRecord().waypoints;
 }
 
 function atWrapHasRoute() {
-  return atWrapTripRouteWaypoints().length > 0;
+  var rec = atWrapTripRouteRecord();
+  return rec.waypoints.length > 0 || !!(rec.track && rec.track.length);
 }
 
 // Recorded GPS breadcrumbs (the map's 📍 GPS trail recorder fills the one
@@ -15906,8 +15962,9 @@ function atWireWrapHub(canvas) {
   function _wrapExportGpx() {
     var done = false;
     try {
-      var wps = atWrapTripRouteWaypoints();
-      if (!wps.length) {
+      var rec = atWrapTripRouteRecord();
+      var wps = rec.waypoints;
+      if (!wps.length && !(rec.track && rec.track.length)) {
         try { if (typeof window.globalShowToast === 'function') window.globalShowToast(((window.globalT&&window.globalT('toast.trip.noRouteExport','No route loaded to export.'))||'No route loaded to export.'), 'warn'); } catch (_) {}
         return;
       }
@@ -15918,8 +15975,12 @@ function atWireWrapHub(canvas) {
         // trip — an archived-first lookup named a live trip's GPX after the last
         // finished one.
         var trip = atResolveTripSummaryDraft() || {};
-        var gName = trip.name || trip.title || trip.tripName || trip.origin || 'UL Trip Route';
-        var gpx = mapL.buildGpx({ name: gName, waypoints: wps });
+        // The route's own name first: a LOADED route is named after its file,
+        // which is what a navigation device should show in the track name.
+        var gName = rec.name || trip.name || trip.title || trip.tripName || trip.origin || 'UL Trip Route';
+        // Geometry when the route has it, so a loaded GPX exports its real
+        // line; the literal GPX is the fallback for a cached route.
+        var gpx = mapL.buildGpx({ name: gName, waypoints: wps, track: rec.track }) || rec.gpx;
         if (gpx) {
           var fName = String(gName).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'trip';
           mapL.downloadTextFile({ filename: fName + '.gpx', text: gpx });
