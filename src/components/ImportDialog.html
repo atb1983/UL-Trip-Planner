@@ -1177,13 +1177,38 @@
       }) : '');
 
       if (isAutofillEnabled() && typeof window.globalGearDetection !== 'undefined' && Array.isArray(parsedData)) {
+        const _knownMainCats = ['Backpack 🎒', 'Clothing 🧥', 'Companion 🐕', 'Sleep 🛌', 'Shelter ⛺', 'Cook & Hydration 🍳', 'Essentials 🧭', 'Other 📦'];
+        const _stripCat = (s) => String(s == null ? '' : s).replace(/\p{Extended_Pictographic}/gu, '').replace(/[\uFE0F\u200D]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+        const _isKnownCategory = (val) => {
+          const raw = String(val == null ? '' : val).trim();
+          if (!raw) return false;
+          if (raw.indexOf(',') !== -1 || raw.indexOf(';') !== -1) return false; // tag/list, not a single category
+          if (_knownMainCats.includes(raw)) return true;
+          const norm = _stripCat(raw);
+          return _knownMainCats.some(c => _stripCat(c) === norm || norm.indexOf(_stripCat(c)) === 0 || _stripCat(c).indexOf(norm) === 0);
+        };
         parsedData.forEach(item => {
-          const itemName = item.name || item.Item || item.item || item.Name || '';
-          const detected = window.globalGearDetection.detect(itemName);
+          const itemName = item.name || item.Name || item.item || item.Item || '';
+          const itemDesc = item.description || item.Description || item.desc || item.Desc || item.notes || item.Notes || '';
+          const detectText = [itemName, itemDesc].filter(Boolean).join(' ').trim() || itemName;
+          const detected = window.globalGearDetection.detect(detectText);
           if (!detected) return;
-          if ((!item.category || !String(item.category).trim()) && (!item.Category || !String(item.Category).trim()) && detected.category) {
+
+          const curCat = (item.category && String(item.category).trim()) || (item.Category && String(item.Category).trim()) || '';
+          const curSub = (item.subCategory && String(item.subCategory).trim()) || (item.subcategory && String(item.subcategory).trim()) || (item.SubCategory && String(item.SubCategory).trim()) || '';
+          const catKnown = _isKnownCategory(curCat);
+          if (detected.category && (!curCat || !catKnown)) {
             item.category = detected.category;
+            item.Category = detected.category;
           }
+          // When category is corrected to a detected clothing/specific subcategory, prefer the detected subcategory.
+          const finalCat = (item.category && String(item.category).trim()) || (item.Category && String(item.Category).trim()) || curCat;
+          const finalCatKnown = _isKnownCategory(finalCat);
+          if (detected.subCategory && ((!curSub && finalCatKnown) || (!catKnown && detected.category && finalCat === detected.category))) {
+            item.subCategory = detected.subCategory;
+            item.subcategory = detected.subCategory;
+          }
+
           if ((!item.weight || item.weight === '0' || item.weight === 0 || item.Weight === '0' || item.Weight === 0) && detected.weightEstimateGrams) {
             item.weight = detected.weightEstimateGrams;
           }
@@ -1192,9 +1217,6 @@
           }
           if ((!item.bestForActivity || !String(item.bestForActivity).trim()) && detected.bestForActivity) {
             item.bestForActivity = detected.bestForActivity;
-          }
-          if ((!item.subCategory || !String(item.subCategory).trim()) && (!item.subcategory || !String(item.subcategory).trim()) && (!item.SubCategory || !String(item.SubCategory).trim()) && detected.subCategory) {
-            item.subCategory = detected.subCategory;
           }
           // Backpack specs: detect capacity (e.g. "18L" in name) and derived
           // comfort weight so imported backpacks can prefill Capacity/Comfort.
