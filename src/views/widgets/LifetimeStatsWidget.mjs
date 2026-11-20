@@ -209,7 +209,7 @@
         '<div class="ls-metric" style="--ls-metric-accent:#10b981"><div class="ls-metric-label" data-i18n="dashboard.widget.stats.weight">Avg Base Weight</div><div class="ls-metric-value"><strong data-bind="lifetime-stats-bw">0.0</strong><span class="u" data-i18n="dashboard.widget.stats.unit.kg">kg</span><span class="trend" role="img" data-bind="lifetime-stats-trend-bw"></span></div></div>' +
       '</div>',
       'lifetime-stats-widget',
-      { labelledBy: 'lifetime-stats-widget-title', style: 'cursor:pointer;' }
+      { labelledBy: 'lifetime-stats-widget-title' }
     );
   })();
 
@@ -259,34 +259,6 @@
     var localized = applyI18n(TEMPLATE, locale);
     slotEl.innerHTML = localized;
     _armAnimations(slotEl);
-
-    // Open the FULL Stats view on tap — wired here instead of an inline
-    // onclick attribute (no inline handlers, AGENTS.md §3.6 / audit 4.1).
-    // globalShowPanel mounts the sheet's condensed view first, so the wrapper
-    // is promoted to .fullscreen the same way the panel's own "Open Full
-    // Stats" CTA does: the card is a summary, and a tap should land on the
-    // details, not on a second condensed summary (user request).
-    var root = slotEl.querySelector('.lifetime-stats-widget');
-    if (root) {
-      root.addEventListener('click', function () {
-        var opened = false;
-        try {
-          if (typeof window.globalShowPanel === 'function') opened = window.globalShowPanel('stats');
-        } catch (_) { opened = false; }
-        if (opened === false) return;
-        var revealFull = function () {
-          try {
-            var wrapper = (typeof document !== 'undefined' && document && typeof document.querySelector === 'function')
-              ? document.querySelector('.rail-sheet-wrapper') : null;
-            if (wrapper && wrapper.classList) wrapper.classList.add('fullscreen');
-          } catch (_) { /* the sheet may not be mounted yet — the retry below */ }
-        };
-        // The sheet mounts on a later task; give it two chances to paint
-        // (same 350ms allowance the shared Open-Full wiring uses).
-        setTimeout(revealFull, 60);
-        setTimeout(revealFull, 400);
-      });
-    }
 
     var setText = function (sel, val) {
       var el = slotEl.querySelector('[data-bind="' + sel + '"]');
