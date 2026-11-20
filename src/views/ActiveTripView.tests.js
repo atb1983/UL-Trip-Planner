@@ -19282,8 +19282,8 @@ tester.group('Group 38-C2 — finished trip refuses the Briefing / Active rail t
       consumed: 2,
       // The plan the trip was planned against, and what the journal logged:
       // the review must state both for water/electrolytes/energy (user request).
-      scenario: { humanWater: 1, electrolytes: 3, humanCalories: 1800, protein: 70, foodKg: 0.9 },
-      logged: { water: 0.8, electrolytes: 2, calories: 1500, protein: 60, foodKg: 0.7, days: 1 },
+      scenario: { humanWater: 1, electrolytes: 3, humanCalories: 1800, petWater: 0.5, petCalories: 200 },
+      logged: { water: 0.8, electrolytes: 2, calories: 1500, petWater: 0.4, petFoodFeeds: 1, days: 1 },
     },
   }));
 
@@ -19309,6 +19309,17 @@ tester.group('Group 38-C2 — finished trip refuses the Briefing / Active rail t
     'and electrolytes, so a finished trip can be rechecked');
   tester.assert(/Calories/.test(hnpBody) && /1800 kcal planned/.test(hnpBody) && /1500 kcal logged/.test(hnpBody),
     'and the energy half of the plan');
+  // The pet is part of the trip's water and food (user request 2026-11-20:
+  // "mention the pet food"), and its plan is the planner's own petWater /
+  // petCalories — not a slice of the human totals.
+  tester.assert(/Pet water/.test(hnpBody) && /0\.5 L planned/.test(hnpBody) && /0\.4 L logged/.test(hnpBody),
+    'the review states the pet water plan vs logged');
+  tester.assert(/Pet food/.test(hnpBody) && /200 kcal planned/.test(hnpBody) && /1 feeds logged/.test(hnpBody),
+    'and the pet food: the planner\u2019s kcal beside the feeds logged');
+  // Protein grams and packed-food kilos are NOT planner figures, so the review
+  // must not invent a requirement for them (user report).
+  tester.assert(!/>Protein</.test(hnpBody) && !/>Food</.test(hnpBody),
+    'and no protein / packed-food row is made up (got: ' + hnpBody.slice(0, 600) + ')');
   // The plan is the SNAPSHOT's, not a recomputation: a review that re-derived
   // it after the teardown would describe the next trip.
   const hnpSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
