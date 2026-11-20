@@ -349,5 +349,40 @@ group('the check-ins are the day\u2019s record (actual vs planned)', (t) => {
     'malformed records are ignored instead of producing a clock time');
 });
 
+// ── Today's advice is a clock the reader can use ─────────────────────────
+// User report 2026-11-20: the trip planner's conditions card and the forecast
+// timeline stated two different "best start" times four minutes apart, and the
+// on-trail log showed no best start at all. The shared rule: a day still ahead
+// is advised at dawn, and TODAY stops advising a dawn the clock has passed —
+// the trip's own planned start is the one instant every surface can state.
+group('today never advertises a dawn the clock is past', (t) => {
+  const today = new Date(2026, 10, 20);
+  const at = (h, m) => new Date(2026, 10, 20, h, m).getTime();
+  const days = [{ index: 0, date: today, high: 20 }];
+  const run = (startH, startM, nowMs) => buildDayPlan({
+    startDate: new Date(2026, 10, 20, startH, startM),
+    durationDays: 1, activity: 'hike', now: nowMs, sunTimesFor, days,
+  }).days[0];
+  // The control is the same day with the clock at midnight: no floor applies,
+  // so it states the dawn advice this stub's sun times produce.
+  const control = run(14, 41, 0).startIso;
+  const ahead = run(14, 41, at(6, 0));
+  t(ahead.startIso === control && control < '14:41',
+    'a window still ahead keeps the dawn advice (got ' + ahead.startIso
+    + ', dawn ' + control + ')');
+  const passed = run(14, 41, at(15, 1));
+  t(passed.startIso === '14:41',
+    'a passed window states the plan\u2019s own clock (got ' + passed.startIso + ')');
+  t(passed.plannedMin === 881, 'and echoes the plan clock it floored to (got ' + passed.plannedMin + ')');
+  const future = buildDayPlan({
+    startDate: new Date(2026, 10, 25, 14, 41), durationDays: 1,
+    activity: 'hike', now: at(15, 1), sunTimesFor,
+    days: [{ index: 0, date: new Date(2026, 10, 25), high: 20 }],
+  }).days[0];
+  t(future.startIso === control,
+    'a FUTURE trip\u2019s first day keeps the dawn advice (got ' + future.startIso
+    + ', dawn ' + control + ')');
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed === 0 ? 0 : 1);

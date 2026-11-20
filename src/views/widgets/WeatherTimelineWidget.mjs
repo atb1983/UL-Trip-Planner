@@ -423,8 +423,13 @@ function _futureEvents(d) {
         // who is standing at the trailhead — their window is the one they
         // chose, and what matters is where leaving NOW ends the day (see
         // _wtNotLeftText).
+        // The row keeps the instant the plan recommends (user report
+        // 2026-11-20): it used to be re-pinned to `_nowHHMM()`, so the same
+        // "Recommended depart" read 15:10 here and 15:06 in the conditions card
+        // four minutes later. A recommendation is a time the plan can hold;
+        // the passed-window copy below is what tells the reader it is behind.
         out.push({
-          time: _nowHHMM(),
+          time: e.time,
           ico: e.ico,
           title: _t('weatherTimeline.bestDepart', 'Best depart'),
           sub: e.startedLate ? e.sub

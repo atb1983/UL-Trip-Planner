@@ -374,28 +374,38 @@ var TripTimeAdvisor = (function () {
     if (typeof sunriseMins !== 'number') sunriseMins = 380;
 
     var dayStart = new Date(base.getFullYear(), base.getMonth(), base.getDate());
-    var recMs = dayStart.getTime() + sunriseMins * 60000 + buffer * 60000;
-    var minMs = now.getTime() + 5 * 60 * 1000;
+    var idealMs = dayStart.getTime() + sunriseMins * 60000 + buffer * 60000;
     var sunsetMs = sunsetMins != null ? dayStart.getTime() + sunsetMins * 60000 : null;
-
-    if (recMs < minMs) {
-      if (sunsetMs && now.getTime() < sunsetMs - 30 * 60000) {
-        recMs = Math.max(minMs, now.getTime());
-      } else {
+    var nowMs = now.getTime();
+    // THE RECOMMENDED INSTANT, returned as a real clock (user report 2026-11-20):
+    // the dawn window while it is still ahead, otherwise the trip's OWN planned
+    // start. It used to clamp `recMs` to `now + 5 min` and then format the ISO
+    // from `sunrise + buffer` anyway, so the clamp was dead and the answer was a
+    // pre-trip dawn — the on-trail log dropped its Best start row for falling
+    // before the trip, while the forecast timeline re-pinned the same row to the
+    // wall clock. A surface may not invent a moving minute: two of them rendered
+    // four minutes apart then stated two different "best" times.
+    var recMs = idealMs;
+    if (idealMs < nowMs) {
+      if (sunsetMs != null && nowMs >= sunsetMs - 30 * 60000) {
+        // The day is over: the next dawn is the only advice left.
         var tmrw = new Date(base.getFullYear(), base.getMonth(), base.getDate() + 1);
         var sun2 = sunTimes || computeSunTimes(tmrw);
         var sr2 = (typeof sun2 === 'object' && sun2.sunrise != null) ? sun2.sunrise : 380;
         var tmrwStart = new Date(tmrw.getFullYear(), tmrw.getMonth(), tmrw.getDate());
         recMs = tmrwStart.getTime() + sr2 * 60000 + buffer * 60000;
+      } else {
+        // Daylight left but the window is behind us: state the plan's own clock
+        // ("as soon as you are ready"), the one value every surface can agree on.
+        recMs = Math.max(base.getTime(), idealMs);
       }
     }
-
-    var isoTime = _fmtTime(sunriseMins + buffer);
-    var label = _fmtTime12(sunriseMins + buffer);
+    var recDate = new Date(recMs);
+    var recMins = recDate.getHours() * 60 + recDate.getMinutes();
 
     return {
-      time: label,
-      iso: isoTime,
+      time: _fmtTime12(recMins),
+      iso: _fmtTime(recMins),
       reason: _departReason(buffer, hot, highEffort, temp)
     };
   }
@@ -429,7 +439,14 @@ var TripTimeAdvisor = (function () {
     var sun = sunTimes || computeSunTimes(startDate);
     var sunsetMins = (typeof sun === 'object' && sun.sunset != null) ? sun.sunset : (typeof sun === 'number' ? sun : 1170);
     var dayStart = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
-    var returnDate = new Date(dayStart.getTime() + (dur - 1) * 86400000 + sunsetMins * 60000);
+    // WHOLE days (user report 2026-11-20): `(dur - 1)` is a FRACTION for any
+    // plan that stores hours — a 1.1-day trip added 2h24m to the sunset and the
+    // on-trail log advertised "Best return 20:36" against the forecast
+    // timeline's own 18:0x. The last day is a calendar question, and
+    // `tdTripEndDate` already answers it with Math.round; the return uses the
+    // same count so the two rules cannot state different evenings.
+    var dayOffset = Math.max(0, Math.round(dur) - 1);
+    var returnDate = new Date(dayStart.getTime() + dayOffset * 86400000 + sunsetMins * 60000);
     return _fmtTime12(returnDate.getHours() * 60 + returnDate.getMinutes());
   }
 

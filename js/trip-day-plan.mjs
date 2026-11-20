@@ -228,6 +228,25 @@ export function buildDayPlan(input) {
     var hot = (high != null && high >= HOT_C);
     var buffer = highEffort ? 0 : (hot ? HOT_BUFFER : NORMAL_BUFFER);
     var startMin = sunrise + buffer;
+    // TODAY'S FLOOR (user report 2026-11-20): once the dawn window is behind
+    // the clock, today's advice is the trip's OWN planned start — the exact
+    // instant TripTimeAdvisor returns and the on-trail log lists, so the
+    // forecast timeline cannot advertise a dawn nobody can use while the log
+    // advertises the plan. A day still ahead keeps its dawn advice, and the
+    // floor never overrides the headlamp widening below (a stretch that cannot
+    // fit daylight still starts earlier — that is the one exception).
+    var plannedMin = null;
+    if (i === 0 && startBase) {
+      plannedMin = startBase.getHours() * 60 + startBase.getMinutes();
+    }
+    if (i === 0 && plannedMin != null && now != null && date) {
+      // TODAY only: a future trip's first day still needs its dawn advice, so
+      // the floor is a statement about the clock, not about day 1.
+      var _nowRef = new Date(now);
+      var nowMinFloor = _nowRef.getHours() * 60 + _nowRef.getMinutes();
+      var floorIsToday = _dayStart(date).getTime() === _dayStart(_nowRef).getTime();
+      if (floorIsToday && nowMinFloor > startMin) startMin = Math.max(startMin, plannedMin);
+    }
     var notes = [];
     var reasonKey = highEffort ? 'sunrise'
       : (hot ? 'sunriseHeat' : 'sunriseBuffer');
@@ -345,6 +364,7 @@ export function buildDayPlan(input) {
       paceKmh: pace,
       needMin: needMin,
       plannedStartIso: minutesToIso(startMin),
+      plannedMin: plannedMin,
       nowIso: (nowMin == null) ? null : minutesToIso(nowMin),
       delayMin: delayMin,
       notLeftYet: notLeftYet,
