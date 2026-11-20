@@ -161,7 +161,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-actions{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}'
     + '.ht-meals,.ht-pack-status,.htw-consumption-row{display:flex;align-items:center;gap:7px;width:100%;margin-top:0;padding:9px 10px;border-radius:11px;border:1px solid rgba(255,255,255,0.07);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font:700 10px/1.35 Inter,system-ui,sans-serif;text-align:left}'
     + '.ht-meals-ico,.ht-pack-ico,.htw-consume-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 16px;font-size:13px;line-height:1}'
-    + '.ht-actions .ht-meals,.ht-actions .ht-pack-status{min-height:46px;align-items:flex-start}'
+    + '.ht-actions .ht-meals,.ht-actions .ht-pack-status{min-height:46px;align-items:center}'
     + '.ht-meals-txt,.ht-pack-status-txt{min-width:0;flex:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
     + '.ht-meals,.ht-pack-status{cursor:pointer;transition:background .15s ease,border-color .15s ease,transform .15s ease}'
     + '.ht-meals:hover,.ht-pack-status:hover{transform:translateY(-1px)}'
