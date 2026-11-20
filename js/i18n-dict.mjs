@@ -9524,7 +9524,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.journal.hnp.fromRecord': 'Recorded when you finished this trip — the live plan has moved on.',
     'wrapHub.footer.tipLabel': 'Tip:',
     'wrapHub.footer.hint': 'Complete the optional wrap tasks above, then return to your dashboard.',
-    'wrapHub.footer.dashboardCta': 'Return to Dashboard →',
+    'wrapHub.footer.dashboardCta': 'RETURN TO DASHBOARD',
     // ── The two doors out of a logged trip (add a note / reopen the audit) ─
     'wrapHub.journal.afterNotes': 'Added after the trip',
     'wrapHub.record.title': 'This trip is logged',
@@ -20235,7 +20235,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.journal.hnp.fromRecord': 'Registrado al terminar este viaje — el plan activo ya ha avanzado.',
     'wrapHub.footer.tipLabel': 'Consejo:',
     'wrapHub.footer.hint': 'Completa las tareas de cierre opcionales arriba, luego regresa a tu tablero.',
-    'wrapHub.footer.dashboardCta': 'Regresar al Tablero →',
+    'wrapHub.footer.dashboardCta': 'REGRESAR AL TABLERO',
     // ── Las dos puertas de un viaje ya registrado (añadir nota / reabrir) ─
     'wrapHub.journal.afterNotes': 'Añadido después del viaje',
     'wrapHub.record.title': 'Este viaje está registrado',
