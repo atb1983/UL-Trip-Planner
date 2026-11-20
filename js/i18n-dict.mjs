@@ -6351,6 +6351,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.catalogue.SkylineForecast': "Skyline",
     'widget.catalogue.PackWeight': "Pack Weight",
     'widget.catalogue.ElevationProfile': "Elevation Profile",
+    'widget.elevation.chartDoorAria': 'Elevation profile — open the full profile',
+    'widget.elevation.tapHint': 'Tap the chart for the full profile',
     // The full-size profile dialog (tap the elevation chart).
     'widget.elevation.detailTitle': 'Elevation profile',
     'widget.elevation.detailScrubAria': 'Elevation profile scrubber',
@@ -17552,6 +17554,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.catalogue.SkylineForecast': "Horizonte",
     'widget.catalogue.PackWeight': "Peso de mochila",
     'widget.catalogue.ElevationProfile': "Perfil de elevación",
+    'widget.elevation.chartDoorAria': 'Perfil de elevación — abrir el perfil completo',
+    'widget.elevation.tapHint': 'Toca el gráfico para ver el perfil completo',
     'widget.elevation.detailTitle': 'Perfil de elevación',
     'widget.elevation.detailScrubAria': 'Control del perfil de elevación',
     'widget.elevation.detailScrubHint': 'Arrastra por el perfil para leer distancia y altitud',

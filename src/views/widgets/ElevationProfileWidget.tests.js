@@ -106,7 +106,20 @@ function buildMockSlot() {
       if (!this._handlers[type]) this._handlers[type] = [];
       this._handlers[type].push(fn);
     },
-    querySelector() { return null; },
+    querySelector(sel) {
+      // The chart door is the one element this widget binds a handler to.
+      if (sel === '.ep-chart--door' && this._innerHTML.indexOf('ep-chart--door') !== -1) {
+        if (!this._door) {
+          this._door = {
+            _handlers: {},
+            addEventListener(type, fn) { (this._handlers[type] = this._handlers[type] || []).push(fn); },
+            getAttribute() { return null; },
+          };
+        }
+        return this._door;
+      }
+      return null;
+    },
     querySelectorAll() { return []; },
   };
   return slot;
@@ -327,6 +340,69 @@ async function runTests() {
     t.assert(!/data-ep-remaining|data-ep-spike/.test(slot._innerHTML),
       'no live km / +m −m readout');
     t.assert(!/ep-scrub-hint/.test(slot._innerHTML), 'no hidden tap target to explain');
+  });
+
+  await tester.group('the chart is a door: tap or Enter opens the interactive profile', (t) => {
+    // User request 2026-11-20: the compact card was "missing the tappability"
+    // the full profile's chart has. The card stays a STATIC curve (no second
+    // scrubber) but the well is a button that opens the same interactive
+    // profile the full chart's own tap opens.
+    const opened = [];
+    const sb = buildSandbox({ routes: [SAMPLE_ROUTE] });
+    sb.sandbox.window.ElevationProfile = Object.assign({}, ElevationProfile, {
+      openProfileDialog: function (opts) { opened.push(opts); return true; }
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountElevationProfileWidget(slot);
+    const html = slot._innerHTML;
+    t.assert(/class="ep-chart ep-chart--door"/.test(html), 'the chart well is the door');
+    t.assert(/role="button" tabindex="0" data-ep-open="1"/.test(html),
+      'the door is keyboard reachable and announces itself as a control');
+    t.assert(/aria-label="Elevation profile — open the full profile"/.test(html),
+      'and its accessible name says what the press does');
+    t.assert(html.indexOf('Tap the chart for the full profile') !== -1,
+      'a visible hint names the gesture (not a hidden hotspot)');
+    t.assert(!/role="slider"/.test(html), 'the card still owns no scrubber');
+
+    const door = slot.querySelector('.ep-chart--door');
+    t.assert(!!door && door._handlers.click && door._handlers.click.length === 1,
+      'the door binds exactly one click handler');
+    door._handlers.click[0]({ preventDefault() {}, stopPropagation() {} });
+    t.assert(opened.length === 1, 'a tap opens the interactive profile');
+    t.assert(opened[0] && opened[0].pts && opened[0].pts.length === 5,
+      'it hands over the route\'s own elevation series');
+    door._handlers.keydown[0]({ key: 'Enter', preventDefault() {}, stopPropagation() {} });
+    t.assert(opened.length === 2, 'Enter opens it too (keyboard parity)');
+    door._handlers.keydown[0]({ key: ' ' , preventDefault() {}, stopPropagation() {} });
+    t.assert(opened.length === 3, 'Space opens it as well');
+    door._handlers.keydown[0]({ key: 'a' });
+    t.assert(opened.length === 3, 'other keys do nothing');
+
+    // A shell where the dialog cannot open falls through to the full panel —
+    // the press never silently does nothing.
+    const fallback = buildSandbox({ routes: [SAMPLE_ROUTE] });
+    const panels = [];
+    fallback.sandbox.window.ElevationProfile = Object.assign({}, ElevationProfile, {
+      openProfileDialog: function () { return false; }
+    });
+    fallback.sandbox.window.globalOpenWidgetFullPanel = function (name) { panels.push(name); return true; };
+    vm.runInContext(stripEsm(mjsSrc), fallback.sandbox);
+    const slot2 = buildMockSlot();
+    fallback.sandbox.window.mountElevationProfileWidget(slot2);
+    slot2.querySelector('.ep-chart--door')._handlers.click[0]({ preventDefault() {}, stopPropagation() {} });
+    t.assert(panels.length === 1 && panels[0] === 'ElevationProfile',
+      'a refused dialog falls through to the ElevationProfile full panel');
+
+    // No series → no door: there is no profile to open.
+    const empty = buildSandbox({ routes: [] });
+    vm.runInContext(stripEsm(mjsSrc), empty.sandbox);
+    const slot3 = buildMockSlot();
+    empty.sandbox.window.mountElevationProfileWidget(slot3);
+    // The element, not the class name: this widget injects its CSS into
+    // innerHTML, so a CSS selector string always appears.
+    t.assert(slot3._innerHTML.indexOf('data-ep-open') === -1,
+      'a card with no elevation data offers no door');
   });
 
   await tester.group('compact card places no stop marks (the full profile owns them)', (t) => {
