@@ -18961,6 +18961,16 @@ function atHydrateCurrentLoc(canvas, draft) {
   } else {
     hereLabel = _atT('at.hero.currentLoc.started', 'Check in at {name}', { name: String(targetLabel) });
   }
+  // If the Trip Dialer waypoint check-in suggestion is present, it owns the
+  // check-in prompt/action ("second one wins") — suppress this hero band.
+  try {
+    var sugDoc = (canvas && canvas.ownerDocument) || (typeof document !== 'undefined' ? document : null);
+    if (sugDoc && typeof sugDoc.querySelector === 'function' && sugDoc.querySelector('#tp-sug-checkin')) {
+      box.hidden = true;
+      atReleaseFooterHintSlot(canvas);
+      return;
+    }
+  } catch (_) { /* best-effort */ }
   if (nameEl) nameEl.textContent = hereLabel;
   // The count is stops REACHED, not the index of the stop ahead.
   if (metaEl) metaEl.textContent = (info.complete ? info.total : info.arrivedCount) + '/' + info.total;
