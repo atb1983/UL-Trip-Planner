@@ -10382,14 +10382,15 @@ function atTimelineFiltersHtml(draft, rows) {
   // restating that the panel is about the trip.
   // No category on the log means no menu at all: a ⋯ that opens an empty group
   // is a control with nothing to toggle.
-  if (!pills) return '<div class="at-tl-tools">' + atTimelineConditionsHtml() + '</div>';
-  return '<div class="at-tl-tools">'
-    + atTimelineConditionsHtml()
-    + '<div class="at-tl-filters">'
+  if (!pills) return '';
+  // The menu is the trip-window band's right-hand control (user request
+  // 2026-11-20): the caller decides which row it rides, so this returns the
+  // menu alone and never a tools wrapper of its own.
+  return '<div class="at-tl-filters">'
     + '<button type="button" class="at-tl-filters-trigger" aria-expanded="false" aria-haspopup="true"'
     + ' aria-label="' + escapeHtml(aria) + '" title="' + escapeHtml(aria) + '">⋯</button>'
     + '<div class="at-tl-filters-pop" role="group" aria-label="' + escapeHtml(aria) + '" hidden>'
-    + pills + '</div></div></div>';
+    + pills + '</div></div>';
 }
 
 function _atTlDayLabel(ms) {
@@ -10401,7 +10402,7 @@ function _atTlDayLabel(ms) {
   } catch (_) { return ''; }
 }
 
-function atTimelineTripWindowHtml(draft) {
+function atTimelineTripWindowHtml(draft, filtersHtml) {
   var d = draft || {};
   var startMs = Date.parse(d.startDate);
   var days = Number(d.durationDays);
@@ -10415,13 +10416,17 @@ function atTimelineTripWindowHtml(draft) {
   var sTime = atTimelineClock(startMs);
   var eTime = atTimelineClock(endMs);
   if (!sDay || !eDay) return '';
-  var aria = 'Trip range: ' + sDay + (sTime ? ' ' + sTime : '') + ' to ' + eDay + (eTime ? ' ' + eTime : '');
+  var rangeAria = 'Trip range: ' + sDay + (sTime ? ' ' + sTime : '') + ' to ' + eDay + (eTime ? ' ' + eTime : '');
+  var condAria = _atT('at.timeline.condOpenAria', 'Trip conditions — open details');
   var icons = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+  // The range IS the trip-conditions door (user request 2026-11-20): the caption
+  // that used to sit above it ("Trip window") named what the two stamps already
+  // state, so the stamp itself became the control. The ⋯ menu rides the same
+  // band, on its right, because both are about the window the log covers.
   return '<div class="td-env-band-more at-tl-trip-window">'
-    + '<div class="td-env-band-cap td-env-range-cap">'
-    + '<span class="td-env-band-lbl">' + escapeHtml(_atT('designer.env.tripWindow', 'Trip window')) + '</span>'
-    + '</div>'
-    + '<div class="td-env-range at-tl-trip-range" aria-label="' + escapeHtml(aria) + '">'
+    + '<button type="button" class="td-env-range at-tl-trip-range" data-at-tl-conditions="1"'
+    + ' aria-haspopup="dialog" aria-label="' + escapeHtml(rangeAria + ' — ' + condAria) + '"'
+    + ' title="' + escapeHtml(condAria) + '">'
     + '<span class="td-env-range-seg td-env-range-start">'
     + '<span class="td-env-range-ico" aria-hidden="true">' + (icons.svgCalendar || '📅') + '</span>'
     + '<span class="td-env-range-day">' + escapeHtml(sDay) + '</span>'
@@ -10433,7 +10438,9 @@ function atTimelineTripWindowHtml(draft) {
     + '<span class="td-env-range-day">' + escapeHtml(eDay) + '</span>'
     + (eTime ? '<span class="td-env-range-time">' + escapeHtml(eTime) + '</span>' : '')
     + '</span>'
-    + '</div></div>';
+    + '</button>'
+    + (filtersHtml || '')
+    + '</div>';
 }
 
 function atTimelineIntakeAmountLabel(ml) {
@@ -10613,7 +10620,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     var draftNow = draftIn || atReadRawTripDraft() || {};
     var csNow = csIn || atLoadConfirmState() || {};
     var rows = atBuildTripTimelineRows(draftNow, csNow, 0, (optsIn && optsIn.sources) || null);
-    var toolsHtml = atTimelineFiltersHtml(draftNow, rows);
+    var filtersHtml = atTimelineFiltersHtml(draftNow, rows);
     var showStructure = !(optsIn && optsIn.hideChecks === true);
     // Whether THIS trip has actually started decides if a passed start time is
     // late or merely history — answered once from the rows, so a started trip
@@ -10998,8 +11005,14 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       bodyHtml = '<p class="at-tl-empty">'
         + escapeHtml(_atT('at.timeline.filtersEmpty', 'All categories are hidden — use ⋯ to show rows.')) + '</p>';
     }
-    var tripWindowHtml = atTimelineTripWindowHtml(draftNow);
-    host.innerHTML = toolsHtml + tripWindowHtml + (bodyHtml
+    // The trip window, its ⋯ menu and the conditions door are ONE band (user
+    // request 2026-11-20): a trip with a window taps the range itself, so the
+    // separate "Trip conditions" row is only needed when there is no window to
+    // tap. `atTimelineFiltersHtml` returns the menu alone for the same reason.
+    var tripWindowHtml = atTimelineTripWindowHtml(draftNow, filtersHtml);
+    var headerHtml = tripWindowHtml
+      || ('<div class="at-tl-tools">' + atTimelineConditionsHtml() + filtersHtml + '</div>');
+    host.innerHTML = headerHtml + (bodyHtml
       || ('<p class="at-tl-empty">' + escapeHtml(_atT('at.timeline.empty', 'Nothing logged yet — this fills as you plan, confirm and start.')) + '</p>'));
     // NO SCROLL-TO-NOW (user request 2026-11-18). The log used to be a capped
     // box whose position could be moved to centre the current clock; it GROWS
