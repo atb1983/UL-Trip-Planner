@@ -1982,6 +1982,16 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   if (_briefPluginOn('insights')) {
     var _insScore = _jfResolveScore(trip, mp);
     var _insBody = '';
+    // Was the archived weather a DEMO payload? Then the score and the hazards
+    // describe synthetic conditions, not the day the user had — the card must
+    // say so (ONE test, `js/trip-record.mjs` isDemo; user report 2026-11-20:
+    // "are those real or placeholders?").
+    var _insDemo = false;
+    try {
+      if (typeof window !== 'undefined' && window.TripRecord && typeof window.TripRecord.isDemo === 'function') {
+        _insDemo = window.TripRecord.isDemo(trip, { missionParams: mp }) === true;
+      }
+    } catch (_) { _insDemo = false; }
     // WHEN the trip ran (user request: "we should also include the date and time
     // for that past trip insight"). The archived entry records the planned start
     // (`startDate` / `startTs`) and the moment it was finished (`completedAt` /
@@ -1996,8 +2006,18 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
         '</span><span class="jfd-val">' + _esc(_insWhen) + '</span></div>';
     }
     if (_insScore != null) {
-      var _verdict = _insScore >= 80 ? 'Well dialed' : (_insScore >= 60 ? 'Some caution needed' : 'Challenging conditions');
-      _insBody += '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">' + _jfI('svgTarget', '🎯') + '</span> Trip Score</span><span class="jfd-val">' + _insScore + '/100 · ' + _esc(_verdict) + '</span></div>';
+      // A demo payload never earns a verdict — the same rule the score widget
+      // keeps ("a DEMO payload never renders 'Well dialed'").
+      var _verdict = _insDemo ? '' : (_insScore >= 80 ? 'Well dialed' : (_insScore >= 60 ? 'Some caution needed' : 'Challenging conditions'));
+      _insBody += '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">' + _jfI('svgTarget', '🎯') + '</span> Trip Score</span><span class="jfd-val">' + _insScore + '/100' +
+        (_verdict ? ' · ' + _esc(_verdict) : '') + '</span></div>';
+      if (_insDemo) {
+        _insBody += '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">' + _jfI('svgFlag', '⚠️') + '</span> ' +
+          _esc(_jfT('widget.journal.insight.demoLabel', 'Sample weather')) +
+          '</span><span class="jfd-val">' +
+          _esc(_jfT('widget.journal.insight.demoNote', 'No weather API key when this trip ran, so these conditions are demo data — the score describes that sample, not the real day.')) +
+          '</span></div>';
+      }
     }
     // "Which advisories are THIS trip's, and which are serious" has one owner
     // too (`js/trip-record.mjs`): archived snapshot first, the live derivation
@@ -2068,7 +2088,9 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
       }
       _insBody += '<div class="jfd-adv-list" style="margin-top:4px;">' + _pastHtml + '</div>';
     }
-    html += _collapsibleCard('insight', '<span aria-hidden="true">' + _jfI('svgFlag', '🚩') + '</span> Trip Insight', _insScore != null ? _insScore + '/100' : 'Overview', _insBody);
+    html += _collapsibleCard('insight', '<span aria-hidden="true">' + _jfI('svgFlag', '🚩') + '</span> Trip Insight',
+      (_insScore != null ? _insScore + '/100' : 'Overview') +
+      (_insScore != null && _insDemo ? ' · ' + _esc(_jfT('widget.journal.insight.demoChip', 'demo')) : ''), _insBody);
   }
 
   // Color-graded temperature helpers (user request 2026-09): each day's

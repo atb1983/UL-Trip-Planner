@@ -1349,6 +1349,49 @@ async function runTests() {
       'a score recorded inside missionParams is read too (older entry shapes)');
   });
 
+  await tester.group('trip details: demo weather is labelled on Trip Insight and earns no verdict', (t) => {
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    // index-shell loads `js/trip-record.mjs`; load it so isDemo() is the real one.
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../../../js/trip-record.mjs'), 'utf8'), sb);
+    // User report 2026-11-20: "are those real or placeholders?" — a trip finished
+    // while the app had no weather key archived DEMO conditions, and the card
+    // stated "91/100 · Well dialed" over them as if they were the day's forecast.
+    const demoWeather = { current: { condition: 'Rain', temp: 4, wind: 5, rain: 100, isDemo: true } };
+    const demoTrip = {
+      name: 'Demo Ridge',
+      missionParams: { origin: 'Granada', weather: demoWeather },
+      weather: demoWeather,
+      score: 91,
+      days: { D1: {} },
+    };
+    const slot = buildMockSlot();
+    sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip: demoTrip, tab: 'briefing' });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('91/100') !== -1, 'the recorded number still renders');
+    t.assert(html.indexOf('Well dialed') === -1,
+      'a demo payload never earns a verdict (the score widget keeps the same rule)');
+    t.assert(html.indexOf('Sample weather') !== -1 && html.indexOf('demo data') !== -1,
+      'instead the card says the conditions are demo data');
+    t.assert(html.indexOf('91/100 · demo') !== -1, 'and the header chip is flagged too');
+
+    // Live weather is unchanged: verdict present, no demo note.
+    const liveWeather = { current: { condition: 'Rain', temp: 4, wind: 5, rain: 100 } };
+    const liveTrip = {
+      name: 'Live Ridge',
+      missionParams: { origin: 'Granada', weather: liveWeather },
+      weather: liveWeather,
+      score: 91,
+      days: { D1: {} },
+    };
+    const slot2 = buildMockSlot();
+    sb.window.mountJournalFull(slot2, { mode: 'summary', readOnly: true, trip: liveTrip, tab: 'briefing' });
+    t.assert(slot2._innerHTML.indexOf('91/100 · Well dialed') !== -1,
+      'a live-weather trip keeps its verdict');
+    t.assert(slot2._innerHTML.indexOf('Sample weather') === -1, 'and carries no demo note');
+  });
+
   await tester.group('trip details: archived advisories feed the Trip Insight serious hazards', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(summaryWidgetSrc), sb);
