@@ -1225,12 +1225,14 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
   var actions = card.querySelector('#td-env-actions');
   if (!actions) return;
   if (!sun || !state.startDate) { actions.hidden = true; return; }
-  // RETIRED (user request 2026-11-10): the recommended start/return row stays
-  // hidden. The plan line above already states the trip's own start and return,
-  // so a second pair of clock times with an Apply button was a repeat. The
-  // values are still derived below for the surfaces that read them, but the row
-  // is never shown.
-  actions.hidden = true;
+  // STATED (user request 2026-11-20: "we need to show this"). The row was
+  // retired 2026-11-10 as a repeat of the plan line above; it is back now that
+  // the recommendation agrees with the Timeline's own Best Start / Best Return,
+  // so the two surfaces state one answer instead of two. The gates BELOW still
+  // own the exceptions — a finished trip, a recommendation that is the plan
+  // already, and a live trip that shows in-trip advice instead — so this is the
+  // default, not an override.
+  actions.hidden = false;
   // Recommended-pill lock gate (user request): the pills become read-only
   // only once the trip is TRULY underway — the Trail & Depart step has
   // been marked done (LOG MY TRIP → trail-launched) or the trip is
