@@ -22553,6 +22553,12 @@ function atComposeArchiveEntry(draftOrEntry, result) {
           missionParams.activity, missionParams.activityName) || '',
         totalList: missionParams.totalList || [],
         weather: missionParams.weather || {},
+        // Whether those conditions were SYNTHETIC (no weather API key when the
+        // trip ran). A finished trip can archive demo weather as if it were the
+        // day's forecast; `js/trip-record.mjs` reads this flag so a summary
+        // labels such numbers instead of asserting them (user report
+        // 2026-11-20: "are those real or placeholders?").
+        weatherIsDemo: atIsWeatherDemo() === true,
         briefing: missionParams.briefing || {},
         ulTarget: missionParams.ulTarget,
         sleepMode: missionParams.sleepMode,
