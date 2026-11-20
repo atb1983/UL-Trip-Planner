@@ -285,12 +285,17 @@
   border: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 10px;
 }
+/* Collapsed rows read as a single line (emoji, title, priority, actions);
+   keep them vertically centered. Expanded cards keep flex-start so side
+   controls stay anchored near the header when the body grows. */
+.tvh-card.tvh-card--collapsed { align-items: center; }
 .tvh-card .tvh-emoji {
   font-size: 20px;
   line-height: 1;
   flex-shrink: 0;
   margin-top: 1px;
 }
+.tvh-card.tvh-card--collapsed .tvh-emoji { margin-top: 0; }
 /* The card body is the READING surface of this panel — the title, the summary
    and the numbered steps are what the user actually reads (user report: "the
    class=\"tvh-body\" is a bit small"). It was 11/10/10px against the condensed
@@ -324,6 +329,9 @@
   line-height: 1.2;
   margin-top: 1px;
 }
+.tvh-card.tvh-card--collapsed .tvh-head-row,
+.tvh-card.tvh-card--collapsed .tvh-card-toggle { align-items: center; }
+.tvh-card.tvh-card--collapsed .tvh-card-toggle-ico { margin-top: 0; }
 .tvh-card:not(.tvh-card--digest):not(.tvh-card--triage) .tvh-head-row .tvh-title { margin-bottom: 0; }
 .tvh-card:not(.tvh-card--digest):not(.tvh-card--triage).tvh-card--collapsed .tvh-collapsible-body[hidden] { display: none; }
 .tvh-card .tvh-title {
