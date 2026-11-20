@@ -20623,6 +20623,43 @@ function atSyncSideRouteTab(on) {
   } catch (_) { return false; }
 }
 
+// THE CONDITIONS CARD FOLLOWS THE TRIP ONTO THE TRAIL (user request 2026-11-20:
+// "show this card when the trip is also active (started)"). The planning
+// briefing panel is what hosts #td-briefing-env, and globalShowPanel('activetrip')
+// HIDES that panel the moment the trip is live — so the one surface a started
+// trip actually shows had no conditions card at all. This mounts the SAME
+// reusable card (window.ConditionsPreview — one component, never a copy) into
+// its own host inside the live panel, under a SURFACE-UNIQUE id: the planning
+// instance still exists (hidden) in the same document, and two cards may never
+// share an id.
+function atMountActiveTripConditions(panelHost) {
+  if (!panelHost) return null;
+  try {
+    if (typeof window === 'undefined' || !window.ConditionsPreview ||
+        typeof window.ConditionsPreview.mount !== 'function') return null;
+    // A re-show must REUSE the mounted card, not stack a second one.
+    if (typeof panelHost.querySelector === 'function' &&
+        panelHost.querySelector('#at-canvas-conditions-activetrip')) return null;
+    // Nothing to describe yet: the bridge itself needs the trip's place.
+    if (typeof window.ConditionsPreview._deriveState === 'function') {
+      var st = window.ConditionsPreview._deriveState();
+      if (!st || !st.origin) return null;
+    }
+    var host = null;
+    if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+      host = document.createElement('div');
+    }
+    if (!host) return null;
+    host.id = 'at-canvas-conditions-activetrip';
+    host.className = 'at-panel-conditions';
+    // A host that cannot adopt children (a degraded DOM, a constrained test
+    // bridge) still gets the card mounted into the wrapper: the card is what
+    // the reader is missing, and the wrapper is attached wherever it can be.
+    if (typeof panelHost.appendChild === 'function') panelHost.appendChild(host);
+    return window.ConditionsPreview.mount(host, { uid: 'td-briefing-env-activetrip' });
+  } catch (_) { return null; }
+}
+
 function atShowActiveTripRouteTab() {
   try {
     var doc = (typeof document !== 'undefined') ? document : null;
@@ -20655,6 +20692,9 @@ function atShowActiveTripRouteTab() {
       host.innerHTML = '';
       window.mountActiveTripFull(host, { embedded: true });
     }
+    // The route view re-mounted, which wiped the host: put the conditions card
+    // back beside it (the same one-component mount as the panel entry).
+    atMountActiveTripConditions(host);
     if (typeof host.__atfActivateTab === 'function') {
       host.__atfActivateTab('route');
     } else {
@@ -25243,6 +25283,9 @@ function atRoutePanelToSideInspector(panelName, options) {
           window.mountActiveTripFullWidget(activeTripTarget, { embedded: true });
         }
       } catch (_) {}
+      // The trip's conditions ride the live panel (user request 2026-11-20) —
+      // mounted AFTER the embedded widget, which owns the host's own content.
+      atMountActiveTripConditions(activeTripTarget);
     }
     // Base AT surface — no owning plugin, so no credit footer is appended
     // (the Active Trip panel IS the trip, not a plugin-provided widget).

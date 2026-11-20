@@ -9387,7 +9387,8 @@ tester.group('Group 24-D8b — mount default routes gear WITHOUT the edit modal'
         if (id === 'at-side-journal-panel') return journalPanel;
         if (id === 'at-side-activetrip-panel') return activeTripPanel;
         if (id === 'td-canvas-map-card') return mapCard;
-        if (id === 'at-canvas-inspector-activetrip' || id === 'at-canvas-inspector-journal') return { innerHTML: '' };
+        if (id === 'at-canvas-inspector-activetrip') return activeTripTargetHost;
+        if (id === 'at-canvas-inspector-journal') return { innerHTML: '' };
         if (id === 'at-side-weight-content' || id === 'at-side-category-content' || id === 'at-side-hydration-content') return { innerHTML: '' };
         if (id === 'at-side-gear-hydration') return { style: { display: '' }, addEventListener: function () {} };
         if (id === 'shell-rail') return { querySelectorAll: function () { return []; } };
@@ -12932,6 +12933,15 @@ tester.group('Group 33-C2c — AT side panels append the owning-plugin credit fo
   const gearTarget = { closest: function () { return gearHost; } };
   const activeTarget = { innerHTML: '', closest: function () { return activeHost; } };
   const created = [];
+  // The live panel's own inspector host, rich enough for the Conditions card
+  // to append into (user request 2026-11-20: the started trip keeps its card).
+  const activeTripTargetHost = {
+    innerHTML: '', hidden: false,
+    children: [],
+    appendChild: function (el) { this.children.push(el); },
+    querySelector: function () { return null; },
+  };
+  const activeTripCondMounts = [];
   const sandboxWindow = makeDefaultSandboxWindow();
   sandboxWindow.__WIDGET_PLUGIN_LABELS = { journal: 'Trip Journal', gearManager: 'Gear Manager', weather: 'Weather' };
   sandboxWindow.__document__ = {
@@ -12980,10 +12990,34 @@ tester.group('Group 33-C2c — AT side panels append the owning-plugin credit fo
     && gearHost._credits[0].text === 'Gear Manager plugin',
     'gear panel credits the gearManager plugin (got "' + (gearHost._credits[0] && gearHost._credits[0].text) + '")');
 
+  // The started trip keeps its CONDITIONS card (user request 2026-11-20):
+  // globalShowPanel('activetrip') hides the planning Briefing panel, so the
+  // live panel mounts the same reusable card under its own surface id.
+  sandbox.window.ConditionsPreview = {
+    _deriveState: function () { return { origin: 'Ciudad Real', startDate: '2026-11-20T14:41' }; },
+    mount: function (slotEl, opts) {
+      activeTripCondMounts.push({ slotEl: slotEl, uid: opts && opts.uid });
+      return { id: (opts && opts.uid) || '' };
+    },
+  };
   // Base AT surface: no owning plugin → no credit footer.
   sandbox.window.globalShowPanel('activetrip');
   tester.assert(activeHost._credits.length === 0,
     'activetrip (base surface) renders NO plugin credit (got ' + activeHost._credits.length + ')');
+  tester.assert(activeTripCondMounts.length === 1
+    && activeTripCondMounts[0].uid === 'td-briefing-env-activetrip',
+    'the live panel mounts the trip Conditions card under its own id (got '
+      + JSON.stringify(activeTripCondMounts.map(function (m) { return m.uid; })) + ')');
+  tester.assert(activeTripCondMounts[0].slotEl
+    && activeTripCondMounts[0].slotEl.id === 'at-canvas-conditions-activetrip',
+    'into its own host inside the live panel (got '
+      + (activeTripCondMounts[0].slotEl && activeTripCondMounts[0].slotEl.id) + ')');
+  // No trip place → nothing to describe, and no card invented.
+  activeTripCondMounts.length = 0;
+  sandbox.window.ConditionsPreview._deriveState = function () { return { startDate: '2026-11-20T14:41' }; };
+  sandbox.window.globalShowPanel('activetrip');
+  tester.assert(activeTripCondMounts.length === 0,
+    'no trip place → the live panel invents no conditions card (got ' + activeTripCondMounts.length + ')');
 });
 
 // ─── Group 33-C2d (retired): ✨ Triggers moved to the Trip Designer ────
