@@ -9552,29 +9552,10 @@ function _packOpenHtml() {
     var gramsVal = meal && meal.grams ? String(meal.grams) : '';
     var portionsVal = String((meal && meal.portions) || 1);
     var bodyHtml = '<form class="hnp-form" id="hnp-meal-form" novalidate>' +
-      // The preview is decorative: every value it mirrors is in a real field
-      // right below, so it is hidden from assistive tech (no double reading and
-      // no live-region chatter on every keystroke).
-      '<div class="hnp-meal-head" id="hnp-m-preview-head" aria-hidden="true">' +
-        '<span class="hnp-meal-preview" id="hnp-m-preview">' + _esc(iconVal || '🍽️') + '</span>' +
-        '<span class="hnp-meal-preview-copy">' +
-          '<span class="hnp-meal-preview-name" id="hnp-m-preview-name">' +
-            _esc(nameVal || _t('panel.hydrationNutrition.untitledMeal', 'Untitled meal')) + '</span>' +
-          '<span class="hnp-meal-preview-meta" id="hnp-m-preview-meta">' +
-            _esc(_slotName(slotVal)) + ' · ' +
-            _esc(kind === 'hot' ? _t('panel.hydrationNutrition.kindHot', 'Hot meal')
-              : (kind === 'nocook' ? _t('panel.hydrationNutrition.kindNocook', 'No-cook meal')
-                : _t('panel.hydrationNutrition.kindCold', 'Cold-soak meal'))) +
-          '</span>' +
-        '</span>' +
-        // Both per-serving numbers, one chip: the preview answers "how big is
-        // this meal" without the reader looking back down at the fields.
-        '<span class="hnp-meal-preview-kcal" id="hnp-m-preview-kcal">' +
-          _esc((kcalVal ? kcalVal + ' kcal' : '— kcal') + (gramsVal ? ' · ' + gramsVal + ' g' : '')) + '</span>' +
-      '</div>' +
-      // No "The meal" divider: the preview above already says what is being
-      // filled in, and the recipe details further down are the only section
-      // that needs a heading (it can be skipped).
+      // NO PREVIEW HEAD (user request 2026-11-20: remove `hnp-m-preview-head`).
+      // It restated the icon, the name and the two numbers a few pixels above
+      // the fields that hold them, so the dialog opened with its own summary
+      // and the real work started below the fold.
       '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldName', 'Meal name')) + '</span>' +
         '<input id="hnp-m-name" name="name" type="text" maxlength="80" autocomplete="off"' +
           ' placeholder="' + _esc(_t('panel.hydrationNutrition.fieldNameHint', 'e.g. Overnight oats & nut butter')) + '"' +
@@ -9595,6 +9576,19 @@ function _packOpenHtml() {
             '<input id="hnp-m-grams" type="number" min="1" max="5000" inputmode="numeric" value="' + _esc(gramsVal) + '" />' +
             '<span class="hnp-input-unit" aria-hidden="true">g</span></span></label>' +
       '</div>' +
+      // OPTIONAL DEPTH IN ONE DISCLOSURE (user request 2026-11-20: "hide the
+      // tags, icons, serving, and the recipe, all of those in a collapsible /
+      // expandable component"). Servings, the suitability tags, the icon wall
+      // and the recipe are all "this meal, in detail", so they share ONE
+      // section instead of four blocks pushing the numbers down the dialog. It
+      // opens by default when EDITING — an existing meal is why the dialog was
+      // opened, and its details are what the reader came for.
+      '<details class="hnp-recipe"' + (isEdit ? ' open' : '') + '>' +
+        '<summary class="hnp-form-sec">' +
+          '<span class="hnp-recipe-caret" aria-hidden="true">' + _hnpUiIcon('caretRight','▸') + '</span>' +
+          '<span>' + _esc(_t('panel.hydrationNutrition.sectionMore', 'More details')) + '</span>' +
+        '</summary>' +
+        '<div class="hnp-recipe-body">' +
       // The weight above is ONE serving. A recipe that makes four portions must
       // say so here, or the pack carries four times what the number claims.
       '<div class="hnp-field"><label for="hnp-m-portions">' + _esc(_t('panel.hydrationNutrition.fieldPortions', 'Servings this recipe makes')) + '</label>' +
@@ -9653,17 +9647,9 @@ function _packOpenHtml() {
         // It stays in the DOM so the preview and the submit read one value.
         '<input id="hnp-m-icon" type="hidden" value="' + _esc(iconVal) + '" />' +
       '</div>' +
-      // The recipe is optional depth, not part of "add a quick meal": name,
-      // numbers, slot and icon are the essentials. It stays one tap away and
-      // opens by default when EDITING (an existing meal has a recipe, and the
-      // user opened the dialog to change it).
-      '<details class="hnp-recipe"' + (isEdit ? ' open' : '') + '>' +
-        '<summary class="hnp-form-sec">' +
-          '<span class="hnp-recipe-caret" aria-hidden="true">' + _hnpUiIcon('caretRight','▸') + '</span>' +
-          '<span>' + _esc(_t('panel.hydrationNutrition.sectionRecipe', 'Recipe')) + '</span>' +
-          '<span class="hnp-recipe-opt">' + _esc(_t('panel.hydrationNutrition.recipeOptional', 'optional')) + '</span>' +
-        '</summary>' +
-        '<div class="hnp-recipe-body">' +
+      // The recipe keeps its own two fields INSIDE the shared disclosure above,
+      // so the dialog has one optional section instead of two (user request:
+      // remove the `Recipe · optional` disclosure line).
           '<label class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldIngredients', 'Ingredients — one per line')) + '</span>' +
             '<textarea id="hnp-m-ing" rows="3" placeholder="' +
               _esc(_t('panel.hydrationNutrition.fieldIngredientsHint', '60 g rolled oats\n2 tbsp nut butter')) + '">' +
@@ -9675,12 +9661,18 @@ function _packOpenHtml() {
         '</div>' +
       '</details>' +
       '<div class="hnp-form-err" id="hnp-m-err" role="status" aria-live="polite"></div>' +
-      '<div class="hnp-form-acts">' +
-        '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-form-cancel="1">' +
-          _esc(_t('panel.hydrationNutrition.cancel', 'Cancel')) + '</button>' +
-        '<button type="submit" class="hnp-btn hnp-btn--primary">' +
-          _esc(isEdit ? _t('panel.hydrationNutrition.save', 'Save changes') : _t('panel.hydrationNutrition.create', 'Add meal')) + '</button>' +
-      '</div></form>';
+      '</form>';
+    // THE ACTIONS ARE THE DIALOG'S FOOTER (user request 2026-11-20): pinned to
+    // the bottom edge while the body scrolls, at the canonical control size —
+    // inline under a long form they read as two small links. The submit button
+    // lives OUTSIDE the <form> now, so it names it with `form="hnp-meal-form"`:
+    // the platform's own association submits it, no second handler.
+    var footerHtml = '<div class="hnp-form-acts">' +
+      '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-form-cancel="1">' +
+        _esc(_t('panel.hydrationNutrition.cancel', 'Cancel')) + '</button>' +
+      '<button type="submit" form="hnp-meal-form" class="hnp-btn hnp-btn--primary">' +
+        _esc(isEdit ? _t('panel.hydrationNutrition.save', 'Save changes') : _t('panel.hydrationNutrition.create', 'Add meal')) + '</button>' +
+    '</div>';
 
     var overlay = null;
     try {
@@ -9692,6 +9684,7 @@ function _packOpenHtml() {
         // A half-typed meal is worth keeping: backdrop clicks do not dismiss.
         noBackdropClose: true,
         bodyHtml: bodyHtml,
+        footerHtml: footerHtml,
       });
     } catch (_) { overlay = null; }
     if (!overlay || typeof overlay.addEventListener !== 'function') return;
@@ -9707,31 +9700,12 @@ function _packOpenHtml() {
       return checked ? String(checked.value || '') : (fallback || '');
     };
     /**
-     * Mirror the typed meal back at the top of the form — the icon, the name,
-     * the slot/type line and the kcal chip. It is what makes the dialog read as
-     * "this meal" while filling it in instead of as an unlabelled spreadsheet.
+     * Keep the icon tiles' pressed state in step with the hidden field — the
+     * only mirroring left now that the preview head is gone (user request
+     * 2026-11-20): every number it used to restate is in the field that owns it.
      */
     var paintPreview = function () {
       var icon = val('hnp-m-icon').trim() || '🍽️';
-      var iconEl = overlay.querySelector('#hnp-m-preview');
-      if (iconEl) iconEl.textContent = icon;
-      var nameEl = overlay.querySelector('#hnp-m-preview-name');
-      if (nameEl) nameEl.textContent = val('hnp-m-name').trim() || _t('panel.hydrationNutrition.untitledMeal', 'Untitled meal');
-      var metaEl = overlay.querySelector('#hnp-m-preview-meta');
-      if (metaEl) {
-        metaEl.textContent = _slotName(choice('hnp-m-slot', 'breakfast')) + ' · ' +
-          (choice('hnp-m-kind', 'cold') === 'hot' ? _t('panel.hydrationNutrition.kindHot', 'Hot meal')
-            : (choice('hnp-m-kind', 'cold') === 'nocook'
-              ? _t('panel.hydrationNutrition.kindNocook', 'No-cook meal')
-              : _t('panel.hydrationNutrition.kindCold', 'Cold-soak meal')));
-      }
-      var kcal = Math.round(Number(val('hnp-m-kcal')));
-      var grams = Math.round(Number(val('hnp-m-grams')));
-      var kcalEl = overlay.querySelector('#hnp-m-preview-kcal');
-      if (kcalEl) {
-        kcalEl.textContent = (isFinite(kcal) && kcal > 0 ? kcal.toLocaleString() + ' kcal' : '— kcal') +
-          (isFinite(grams) && grams > 0 ? ' · ' + grams.toLocaleString() + ' g' : '');
-      }
       var picks = overlay.querySelectorAll('[data-hnp-icon-pick]');
       for (var i = 0; i < picks.length; i++) {
         picks[i].setAttribute('aria-pressed', picks[i].getAttribute('data-hnp-icon-pick') === icon ? 'true' : 'false');
