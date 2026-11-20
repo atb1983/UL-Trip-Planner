@@ -404,9 +404,12 @@ function _isTodayLabel(dateStr) {
   } catch (_) { return false; }
 }
 
-/** Events for "now": on the CURRENT day, past events are dropped and the
- *  depart recommendation is re-pinned to the current time ("Best depart") —
- *  a recommendation must never sit in the past (user request). */
+/** Events for "now": on the CURRENT day every event whose clock already went
+ *  by is dropped — INCLUDING the depart recommendation. It used to re-pin a
+ *  passed depart to "Best depart" at the planned time, so an evening card
+ *  still advised a 07:00 departure (user report 2026-11-20: "it shows best
+ *  depart even if its in the past"). A list of upcoming events must not
+ *  contain a past time, and a pin whose window closed is no recommendation. */
 function _futureEvents(d) {
   var b = buildEvents(d);
   var today = _isTodayLabel(d && d.date);
@@ -415,31 +418,7 @@ function _futureEvents(d) {
   var out = [];
   for (var i = 0; i < b.events.length; i++) {
     var e = b.events[i];
-    if (_timeToMin(e.time) < nowMin) {
-      if (e.pin === 'depart') {
-        // A LIVE trip that has not moved keeps its OWN sentence: the row still
-        // re-pins to the current clock (a recommendation must never sit in the
-        // past), but "the ideal window has passed" would be wrong for a user
-        // who is standing at the trailhead — their window is the one they
-        // chose, and what matters is where leaving NOW ends the day (see
-        // _wtNotLeftText).
-        // The row keeps the instant the plan recommends (user report
-        // 2026-11-20): it used to be re-pinned to `_nowHHMM()`, so the same
-        // "Recommended depart" read 15:10 here and 15:06 in the conditions card
-        // four minutes later. A recommendation is a time the plan can hold;
-        // the passed-window copy below is what tells the reader it is behind.
-        out.push({
-          time: e.time,
-          ico: e.ico,
-          title: _t('weatherTimeline.bestDepart', 'Best depart'),
-          sub: e.startedLate ? e.sub
-            : _t('weatherTimeline.bestDepartSub', 'Start as soon as you are ready — the ideal window has passed.'),
-          pill: e.pill, dot: e.dot, pin: e.pin, warn: e.warn, sev: e.sev, cap: e.cap, cls: e.cls, peakCrit: e.peakCrit, val: e.val,
-          startedLate: !!e.startedLate
-        });
-      }
-      continue;
-    }
+    if (_timeToMin(e.time) < nowMin) continue;
     out.push(e);
   }
   return out;
@@ -2006,11 +1985,23 @@ function _condenseDayLabel(dateStr) {
     return qWd + (qDate ? ' ' + qDate : '');
   }
   var m = s.match(/^(Day\s*\d+|D\d+)/i);
-  var day = m ? m[1].replace(/\s+/g, ' ').replace(/^Day\s*/i, 'D') : s;
   var sep = s.indexOf('·');
   var rest = sep >= 0 ? s.slice(sep + 1).trim() : '';
   var wd = String(rest || '').match(/^[A-Za-z]{3}/);
-  return day + (wd ? ' · ' + wd[0] : '');
+  if (m) {
+    var day = m[1].replace(/\s+/g, ' ').replace(/^Day\s*/i, 'D');
+    return day + (wd ? ' · ' + wd[0] : '');
+  }
+  // No day number ("Today · Fri, 20/11"): the label already names the day, so
+  // it condenses to "<lead> · <weekday>" with the weekday stated ONCE. The
+  // old fallback kept the whole label AND appended the weekday, so today's
+  // chip/tab read "Today · Fri, 20/11 · Fri" (user report: FRI twice).
+  if (sep < 0) return s;
+  var lead = s.slice(0, sep).trim();
+  var wdAny = s.match(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\b/);
+  if (!lead || !wdAny) return s;
+  if (lead.toLowerCase() === wdAny[1].toLowerCase()) return lead;
+  return lead + ' · ' + wdAny[1];
 }
 
 // Multi-day tabs for the mini (user request: the normal widget shows the
@@ -2036,8 +2027,31 @@ function _renderMiniDayTabs(multiDayData, currentDay) {
   return html + '</div>';
 }
 
+// The day the mini opens on: TODAY when the roster carries it (a card that
+// answers "what is the weather doing today" must not land on a future trip
+// day — a quick trip starting tomorrow exposed today as an extra day, and the
+// hardcoded '1' opened the card on the future day instead), otherwise the
+// first regular day, else the first day there is.
+function _wtInitialDayKey(multiDayData) {
+  var keys = Object.keys(multiDayData || {}).sort(function (a, b) {
+    return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0);
+  });
+  for (var i = 0; i < keys.length; i++) {
+    var d = multiDayData[keys[i]];
+    if (d && !d.quickTrip && _isTodayLabel(d.date)) return keys[i];
+  }
+  for (var j = 0; j < keys.length; j++) {
+    var dj = multiDayData[keys[j]];
+    if (dj && !dj.quickTrip) return keys[j];
+  }
+  return keys[0] || '1';
+}
+
 // Day-tab switching: delegate on the tabs row; re-render the whole mini for
-// the selected day (sparkline, stats, pager, hazard chip, preview).
+// the selected day (sparkline, stats, pager, hazard chip, preview). Always
+// repaint — the guard `k === currentDay` returned early on a selection the
+// card had already drifted away from, which read as a dead day switch (user
+// report: "changing to saturday nothing happens in the timeline").
 function _wireMiniDayTabs(slotEl, multiDayData, currentDay, render) {
   var row = slotEl.querySelector('.wt-mn-tabs');
   if (!row || typeof row.addEventListener !== 'function') return;
@@ -2046,7 +2060,6 @@ function _wireMiniDayTabs(slotEl, multiDayData, currentDay, render) {
     if (!btn) return;
     var k = btn.getAttribute && btn.getAttribute('data-wt-day');
     if (!k || !multiDayData[k]) return;
-    if (k === currentDay) return;
     render(k);
   });
 }
@@ -2057,11 +2070,11 @@ function mountWeatherTimelineWidget(slotEl, props) {
   _wtWireEnvelopeSync(slotEl, props);
   var multiDayData = _resolveMultiDayData(props);
   var isDemo = _isDemoMode();
-  var currentDay = '1';
+  var currentDay = _wtInitialDayKey(multiDayData);
 
   function render(dayKey) {
-    currentDay = dayKey || '1';
-    var d = multiDayData[currentDay] || multiDayData[1] || DEFAULT_MULTI_DAY[1];
+    currentDay = (dayKey && multiDayData[dayKey]) ? dayKey : _wtInitialDayKey(multiDayData);
+    var d = multiDayData[currentDay] || DEFAULT_MULTI_DAY[1];
 
     var hazInfo = null;
     if (!isDemo) {
@@ -2118,7 +2131,7 @@ function mountWeatherTimelineWidget(slotEl, props) {
     _wireMiniDayTabs(slotEl, multiDayData, currentDay, render);
   }
 
-  render('1');
+  render(currentDay);
 }
 
 // ── Pager page size ──────────────────────────────────────────────────
