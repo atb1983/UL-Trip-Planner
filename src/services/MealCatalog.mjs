@@ -40,7 +40,11 @@
  *             (grams) and `no-cook` (kind === 'cold') are fields, not tags — a
  *             tag that duplicates a field goes stale the moment the field
  *             changes. Allowed: cold-soak, one-pot, high-carb, quick-energy,
- *             one-hand, freeze-dried. Activity suitability is NOT a tag:
+ *             one-hand, freeze-dried, electrolyte (a real sodium source) and
+ *             caffeine — the two facts no field carries, so a salted recipe
+ *             used to state them only in its prose and the planner, which
+ *             ranks on kcal/grams/temps, could not see them at all.
+ *             Activity suitability is NOT a tag:
  *             see `bestFor` below, which is a real field the planner filters on.
  *   bestFor   what this meal suits. The ACTIVITIES are a closed list drawn from
  *             `MEAL_ACTIVITY_KINDS` (run, bike, hike, walk), and empty = no
@@ -671,7 +675,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 80,
     temps: [],
     icon: '🥨',
-    tags: ['quick-energy', 'one-hand'],
+    tags: ['quick-energy', 'one-hand', 'electrolyte'],
     en: {
       name: 'Salted pretzels & raisins',
       desc: 'Sugar for the legs and salt for the sweat, in one bag that costs almost no weight.',
@@ -794,7 +798,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 65,
     temps: [],
     icon: '💧',
-    tags: ['quick-energy'],
+    tags: ['quick-energy', 'electrolyte'],
     en: {
       name: 'DIY sports drink, sugar & salt',
       desc: 'The cheapest fuel here: sugar, a pinch of salt and a squeeze of lime in the flask you already carry.',
@@ -840,7 +844,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 65,
     temps: [],
     icon: '🐻',
-    tags: ['quick-energy', 'one-hand'],
+    tags: ['quick-energy', 'one-hand', 'electrolyte'],
     en: {
       name: 'Gummy bears & a salt sachet',
       desc: 'Sports chews at a fraction of the price: pure sugar you can micro-dose every climb.',
@@ -909,7 +913,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 120,
     temps: [],
     icon: '🍙',
-    tags: ['high-carb', 'one-hand'],
+    tags: ['high-carb', 'one-hand', 'electrolyte'],
     en: {
       name: 'Salted rice balls',
       desc: 'Short-grain rice pressed with salt: very high glycemic index and the gentlest thing on a churning stomach.',
@@ -932,7 +936,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 170,
     temps: [],
     icon: '🥔',
-    tags: ['high-carb', 'quick-energy'],
+    tags: ['high-carb', 'quick-energy', 'electrolyte'],
     en: {
       name: 'Salted boiled potatoes',
       desc: 'The ultra-runner staple: savoury starch and sodium in a bag, and no sugar on the palate.',
@@ -978,7 +982,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 90,
     temps: [],
     icon: '🥯',
-    tags: ['quick-energy', 'one-hand'],
+    tags: ['quick-energy', 'one-hand', 'electrolyte'],
     en: {
       name: 'Salted crackers & peanut butter',
       desc: 'Fast refined starch with salt on the surface: thirst-triggering and it never tastes sweet.',
@@ -1001,7 +1005,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 500,
     temps: [],
     icon: '🥤',
-    tags: ['quick-energy'],
+    tags: ['quick-energy', 'caffeine'],
     en: {
       name: 'Flat cola flask',
       desc: 'The late-effort fix: simple sugar, fluid and a caffeine kick, flat so it does not fizz in a vest.',
@@ -1054,7 +1058,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 165,
     temps: [],
     icon: '🍚',
-    tags: ['high-carb', 'one-hand'],
+    tags: ['high-carb', 'one-hand', 'electrolyte'],
     en: {
       name: 'Sticky rice cakes, soy & salt',
       desc: 'The pro-peloton pocket food: pressed sushi rice that holds together in a jersey and eats without crumbling.',
@@ -1169,7 +1173,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 125,
     temps: [],
     icon: '🍼',
-    tags: ['quick-energy'],
+    tags: ['quick-energy', 'electrolyte'],
     en: {
       name: 'High-carb bottle, 1:0.8 maltodextrin & fructose',
       desc: 'All the fuel in one bottle for technical terrain: low-osmolarity maltodextrin carries 90 g of carbs without tasting like syrup.',

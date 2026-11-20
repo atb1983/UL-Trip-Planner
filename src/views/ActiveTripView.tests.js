@@ -14646,6 +14646,18 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(w.atBuildTripTimelineRows(DAY_SUN, { startedAt: undefined }, Date.parse('2026-11-16T06:00:00'))
     .some(function (r) { return r.kind === 'sunrise'; }),
     'and a sunrise inside the trip window is still stated');
+  // The day's OWN sunset is stated even when it falls after the planned end
+  // (user report 2026-11-20: the Sun category was empty on an afternoon loop —
+  // sunrise was before the start and sunset after the end, so the window bound
+  // swallowed both). The next day's sun still stays out.
+  var AFTERNOON = Object.assign({}, DRAFT, { startDate: '2026-11-16T14:41', durationDays: 1 });
+  var afternoonRows = w.atBuildTripTimelineRows(AFTERNOON, { startedAt: undefined },
+    Date.parse('2026-11-16T15:01:00'));
+  tester.assert(afternoonRows.some(function (r) { return r.kind === 'sunset'; }),
+    'the same day\u2019s sunset is listed even after the planned end (got '
+      + JSON.stringify(afternoonRows.map(function (r) { return r.kind; })) + ')');
+  tester.assert(!afternoonRows.some(function (r) { return r.kind === 'sunrise'; }),
+    'while the morning\u2019s sunrise still stays out of an afternoon trip\u2019s log');
   // A ROUND-TRIP DAY TRIP states both legs: out to the far point and home
   // (user report 2026-11-17: a Ciudad Real → Pozuelo day trip never named
   // Pozuelo in its log).
