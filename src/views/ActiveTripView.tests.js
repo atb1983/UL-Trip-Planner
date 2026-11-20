@@ -14896,14 +14896,29 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'every row states the category that can hide it');
   tester.assert(host.innerHTML.indexOf('at-tl-filters-trigger') !== -1,
     'the log carries the ⋯ category menu');
-  tester.assert((host.innerHTML.match(/data-at-tl-filter="/g) || []).length === 9,
-    'all nine categories are togglable');
+  // ONE SWITCH PER CATEGORY THE LOG ACTUALLY CARRIES (user request 2026-11-20):
+  // the menu used to list every category whatever the log held, so a switch over
+  // an empty category governed nothing. The list now derives from the rows and
+  // is measured BEFORE the filters are applied, so switching a category off can
+  // never remove the switch that switches it back on.
+  var pillIds = [];
+  var pillRe = /data-at-tl-filter="([a-z]+)"/g;
+  var pillM;
+  while ((pillM = pillRe.exec(host.innerHTML))) pillIds.push(pillM[1]);
+  var presentCats = {};
+  rows.forEach(function (r) { presentCats[r.cat || 'plan'] = true; });
+  tester.assert(pillIds.length === Object.keys(presentCats).length,
+    'the menu offers one switch per category with a row (got ' + pillIds.join(', ') + ')');
+  tester.assert(pillIds.every(function (id) { return presentCats[id] === true; }),
+    'and no switch for a category the log does not carry');
+  tester.assert(Object.keys(presentCats).every(function (c) { return pillIds.indexOf(c) !== -1; }),
+    'while every category the log carries has its switch');
   tester.assert(/data-at-tl-cat="plan"/.test(host.innerHTML),
     'rendered rows carry their category');
   tester.assert((host.innerHTML.match(/class="at-tl-ico"/g) || []).length >= 3
     && host.innerHTML.indexOf('ul-ico-svg') !== -1,
     'every rendered row wears its category stroke icon');
-  tester.assert((host.innerHTML.match(/class="at-tl-filter-ico"/g) || []).length === 9,
+  tester.assert((host.innerHTML.match(/class="at-tl-filter-ico"/g) || []).length === pillIds.length,
     'and each filter pill wears the mark of the category it hides');
   // THE TWO LISTS MUST AGREE (audit 2026-11-20): a category a row can carry
   // but no switch offers is a row nobody can hide, and a switch whose category
@@ -14923,25 +14938,54 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(emptySwitches.length === 0,
     'and every switch governs at least one row kind (empty: ' + emptySwitches.join(', ') + ')');
 
-  // Advice is its own switch (user request 2026-11-17): the weather timeline's
-  // recommended times can be hidden without hiding the plan. The journal pill
-  // is named for the log it shows and only exists with the journal feature.
-  tester.assert(/data-at-tl-filter="advice"/.test(host.innerHTML)
-    && host.innerHTML.indexOf('>Advice<') !== -1,
-    'the recommended start / camp / return times have their own category switch');
-  // NOTES AND JOURNAL ARE TWO LOGS (audit 2026-11-20): a trip note lives in
-  // `td_notes` and needs no plugin at all, while a journal moment only exists
-  // with the journal feature. One switch governing both left trip notes
-  // unfilterable whenever the journal was off.
-  tester.assert(/data-at-tl-filter="notes"/.test(host.innerHTML)
-    && host.innerHTML.indexOf('>Notes<') !== -1,
-    'plain trip notes have their own switch');
-  tester.assert(/data-at-tl-filter="journal"/.test(host.innerHTML)
-    && host.innerHTML.indexOf('Journal logs') !== -1,
-    'and journal moments have theirs, named for the log it shows');
-  tester.assert(/data-at-tl-filter="intake"/.test(host.innerHTML)
-    && host.innerHTML.indexOf('Hydration &amp; nutrition') !== -1,
-    'hydration & nutrition logs have their own category switch');
+  // ADVICE, NOTES, JOURNAL AND INTAKE ARE SEPARATE LOGS (user requests
+  // 2026-11-17 / audit 2026-11-20), and each switch is offered exactly when the
+  // category it governs has a row on THIS log (user request 2026-11-20). The
+  // fixture above carries plan and live rows only, so none of the four has a
+  // switch here; the fixtures below open the ones their own rows put on the log.
+  var offers = function (id) { return pillIds.indexOf(id) !== -1; };
+  tester.assert(offers('advice') === !!presentCats.advice
+    && offers('notes') === !!presentCats.notes
+    && offers('journal') === !!presentCats.journal
+    && offers('intake') === !!presentCats.intake,
+    'a category switch appears exactly when that category has a row (menu: '
+      + pillIds.join(', ') + ')');
+  // A note and a journal moment are two logs and bring two switches, each named
+  // for the log it shows. A note needs no plugin (`td_notes` is the browser's),
+  // a moment only exists with the journal feature.
+  var logDraft = { startDate: '2026-11-16T06:00:00', durationDays: 1, createdAt: '2026-11-15T10:00:00Z' };
+  var logSources = {
+    notes: [{ text: 'Refill at the spring', createdAt: '2026-11-16T07:10:00Z' }],
+    journal: { days: { D0: { moments: [{ time: '09:10', text: 'Saw a fox' }] } } }
+  };
+  var logRows = w.atBuildTripTimelineRows(logDraft, {}, Date.parse('2026-11-15T06:00:00'), logSources);
+  var logHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline({ querySelector: function (sel) { return sel === '#at-briefing-timeline' ? logHost : null; } }, logDraft, {}, { sources: logSources });
+  tester.assert(logRows.some(function (r) { return r.cat === 'notes'; })
+    && logRows.some(function (r) { return r.cat === 'journal'; }),
+    'a note and a journal moment are two categories on the log');
+  tester.assert(/data-at-tl-filter="notes"/.test(logHost.innerHTML)
+    && logHost.innerHTML.indexOf('>Notes<') !== -1
+    && /data-at-tl-filter="journal"/.test(logHost.innerHTML)
+    && logHost.innerHTML.indexOf('Journal logs') !== -1,
+    'and each brings its own switch, named for the log it shows');
+  // A LOG WITH FEWER CATEGORIES OFFERS FEWER SWITCHES (user request
+  // 2026-11-20): nothing to hide means nothing to toggle. Derived from that
+  // log's own rows, so it holds whatever the fixture happens to carry.
+  var bareDraft = { createdAt: '2026-11-15T10:00:00Z' };
+  var bareCats = {};
+  w.atBuildTripTimelineRows(bareDraft, {}).forEach(function (r) { bareCats[r.cat || 'plan'] = true; });
+  var bareHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline({ querySelector: function (sel) { return sel === '#at-briefing-timeline' ? bareHost : null; } }, bareDraft, {});
+  var barePills = (bareHost.innerHTML.match(/data-at-tl-filter="[a-z]+"/g) || []).length;
+  tester.assert(barePills === Object.keys(bareCats).length,
+    'a bare log offers only the switches its own rows justify (' + barePills
+      + ' vs ' + Object.keys(bareCats).length + ')');
+  tester.assert(bareHost.innerHTML.indexOf('data-at-tl-filter="notes"') === -1
+    && bareHost.innerHTML.indexOf('data-at-tl-filter="journal"') === -1
+    && bareHost.innerHTML.indexOf('data-at-tl-filter="intake"') === -1
+    && bareHost.innerHTML.indexOf('data-at-tl-filter="pitch"') === -1,
+    'and no switch for a category that has no row');
   var prevPluginOn = w.isPluginEnabled;
   var prevPluginProbe = w.globalIsPluginEnabled;
   try {
@@ -14949,10 +14993,16 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     w.isPluginEnabled = function (id) { return id !== 'journal'; };
     var noJournalHost = { innerHTML: '' };
     w.atRenderBriefingTimeline({ querySelector: function (sel) { return sel === '#at-briefing-timeline' ? noJournalHost : null; } }, DRAFT, CS);
+    // Removing one category removes exactly one switch, whatever the fixture's
+    // own row set is (the count is derived, not a magic total).
+    var noJournalPills = (noJournalHost.innerHTML.match(/data-at-tl-filter="/g) || []).length;
     tester.assert(noJournalHost.innerHTML.indexOf('data-at-tl-filter="journal"') === -1
-      && noJournalHost.innerHTML.indexOf('data-at-tl-filter="notes"') !== -1
-      && (noJournalHost.innerHTML.match(/data-at-tl-filter="/g) || []).length === 8,
-      'without the journal feature its switch is gone but the notes switch stays');
+      && noJournalPills === pillIds.filter(function (id) { return id !== 'journal'; }).length,
+      'without the journal feature its switch is gone and every other category keeps its own (got '
+        + noJournalPills + ')');
+    tester.assert(noJournalHost.innerHTML.indexOf('data-at-tl-filter="notes"') === -1
+      || presentCats.notes === true,
+      'the notes switch appears exactly when the log carries a note');
   } finally {
     if (typeof prevPluginOn === 'undefined') delete w.isPluginEnabled; else w.isPluginEnabled = prevPluginOn;
     if (typeof prevPluginProbe === 'undefined') delete w.globalIsPluginEnabled; else w.globalIsPluginEnabled = prevPluginProbe;
@@ -14962,8 +15012,9 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     w.isPluginEnabled = function (id) { return id !== 'hydrationNutrition'; };
     var noIntakeHost = { innerHTML: '' };
     w.atRenderBriefingTimeline({ querySelector: function (sel) { return sel === '#at-briefing-timeline' ? noIntakeHost : null; } }, DRAFT, CS);
+    var noIntakePills = (noIntakeHost.innerHTML.match(/data-at-tl-filter="/g) || []).length;
     tester.assert(noIntakeHost.innerHTML.indexOf('data-at-tl-filter="intake"') === -1
-      && (noIntakeHost.innerHTML.match(/data-at-tl-filter="/g) || []).length === 8,
+      && noIntakePills === pillIds.filter(function (id) { return id !== 'intake'; }).length,
       'without the hydration & nutrition plugin the intake-log switch is not offered');
   } finally {
     if (typeof prevPluginOn === 'undefined') delete w.isPluginEnabled; else w.isPluginEnabled = prevPluginOn;
@@ -14996,6 +15047,9 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     tester.assert(intakeHost.innerHTML.indexOf('Water · 250 ml') !== -1, 'water intake renders its amount');
     tester.assert(intakeHost.innerHTML.indexOf('Food · Trail snack') !== -1, 'food intake renders its label');
     tester.assert(/data-at-tl-cat="intake"/.test(intakeHost.innerHTML), 'rendered intake rows carry intake category');
+    tester.assert(/data-at-tl-filter="intake"/.test(intakeHost.innerHTML)
+      && intakeHost.innerHTML.indexOf('Hydration &amp; nutrition') !== -1,
+      'and the log offers the intake switch, named for the log it shows');
   } finally {
     try { w.localStorage.removeItem('td_active_trip_journal'); } catch (_) {}
   }
@@ -15036,6 +15090,8 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       'and never sit before the trip starts');
     var adviceHost = { innerHTML: '' };
     w.atRenderBriefingTimeline({ querySelector: function (sel) { return sel === '#at-briefing-timeline' ? adviceHost : null; } }, adviceDraft, {});
+    tester.assert(/data-at-tl-filter="intake"/.test(adviceHost.innerHTML),
+      'the recommended drink and meal times bring the intake switch with them');
     tester.assert(adviceHost.innerHTML.indexOf('Drink 500 ml') !== -1
       && adviceHost.innerHTML.indexOf('at-tl-advice-ico') !== -1,
       'a recommended drink renders with its amount, behind its own mark');
