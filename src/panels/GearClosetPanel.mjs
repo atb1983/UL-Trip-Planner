@@ -3889,9 +3889,35 @@
       _notifyGearChanged();
     };
 
+    var _repaintCloset = function () {
+      if (!slotEl || !slotEl.isConnected) return;
+      var fsNow = _snapshotFilters(slotEl);
+      slotEl.innerHTML = _buildHtml(fsNow.activity);
+      _restoreFilters(slotEl, fsNow);
+      _applyClosetBrowseFilters(slotEl);
+      _recoApplyFindFilter(slotEl);
+      _bindEvents(slotEl);
+      slotEl._gcPaintSig = _paintSignature(_readItems());
+    };
+
     var fetchFromImporter = function () {
+      var done = function (items) {
+        _gcLibraryAnswered = true;
+        if (Array.isArray(items)) {
+          updateWithItems(items);
+        } else {
+          // No items answer from importer: clear loading state using current data.
+          _repaintCloset();
+        }
+      };
       if (window.GearDataImporter && typeof window.GearDataImporter.getCachedData === 'function') {
-        window.GearDataImporter.getCachedData('Master Gear').then(updateWithItems).catch(function () { });
+        window.GearDataImporter.getCachedData('Master Gear').then(done).catch(function () {
+          _gcLibraryAnswered = true;
+          _repaintCloset();
+        });
+      } else {
+        _gcLibraryAnswered = true;
+        _repaintCloset();
       }
     };
 
@@ -3941,6 +3967,7 @@
               // The answer arrived, it was just too old to apply: stop claiming
               // to be loading, or the wait bar never goes away.
               _gcLibraryAnswered = true;
+              _repaintCloset();
               return;
             }
             _gcLibraryAnswered = true;
@@ -3950,7 +3977,6 @@
             console.warn('[GearCloset] getGearLibraryFull failed — falling back to local importer cache:', (err && err.message) || err);
             // A failed read is still an ANSWER: the local fallback paints now,
             // and leaving the wait bar up would hide it.
-            _gcLibraryAnswered = true;
             fetchFromImporter();
           });
         };
