@@ -162,6 +162,20 @@ function createMockElement(tag) {
         }
         return [this._clearBtn];
       }
+      if (selector === '[data-wr-meals-open]') {
+        // CACHED per markup, like the plan buttons: the handler binds to the
+        // object returned at mount.
+        if (this._mealBtns && this._mealSig === this._innerHTML) return this._mealBtns;
+        const btns = [];
+        if (this._innerHTML && this._innerHTML.indexOf('data-wr-meals-open') !== -1) {
+          const b = createMockElement('button');
+          b.setAttribute('data-wr-meals-open', '1');
+          btns.push(b);
+        }
+        this._mealBtns = btns;
+        this._mealSig = this._innerHTML;
+        return btns;
+      }
       return [];
     }
   };
@@ -284,6 +298,58 @@ const tester = new SimpleTester();
     t.assert(slot.innerHTML.indexOf('class="wr-poi-list"') === -1,
       'no empty list box under a hero line saying the same thing');
     t.assert(slot.innerHTML.includes('role="status"'), 'the empty statement is announced (role=status)');
+  });
+
+  // User request: mention nearby POIs, make the water/meal logging simpler and
+  // more visual, surface the next recommendation, and keep the full planner one
+  // tap away.
+  await tester.group('2b. On-trail logging: nearby POI, visual intake, next meal + planner door', (t) => {
+    const PANEL = [];
+    const { sandbox } = runSandbox({
+      globalShowPanel: function (id) { PANEL.push(id); return true; }
+    });
+    sandbox.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({ tripState: 'active' }));
+    sandbox.localStorage.setItem('mission_deployed_at', String(Date.now() - 3600000));
+    // A picked plan — one breakfast, one dinner, nothing consumed yet.
+    sandbox.MealLibrary = {
+      getSelection: function () { return { b: 1, d: 1 }; },
+      surfaceTripKey: function () { return 'trip-1'; },
+      mealTripKey: function () { return 'trip-1'; },
+      listLibrary: function () {
+        return [
+          { id: 'b', name: 'Muesli, cold-soak', grams: 125, slot: 'breakfast' },
+          { id: 'd', name: 'Bean stew', grams: 140, slot: 'dinner' },
+        ];
+      },
+    };
+    const slot = createMockElement('div');
+    sandbox.mountNearbyTrailsWidget(slot, {
+      waypoints: [
+        { name: 'Trailhead', lat: 40.0, lon: -3.0, pointType: 'trailhead' },
+        { name: 'Spring', lat: 40.1, lon: -3.1, pointType: 'water' },
+        { name: 'Shelter rock', lat: 40.3, lon: -3.3, pointType: 'shelter' },
+      ],
+    });
+    const html = slot.innerHTML;
+    const nearIdx = html.indexOf('class="wr-nearest"');
+    const near = nearIdx === -1 ? '' : html.slice(nearIdx, nearIdx + 300);
+    t.assert(near.indexOf('Spring') !== -1 && near.indexOf('Nearest tagged point') !== -1,
+      'the card names the nearest tagged point of the open category (got ' + near.replace(/\s+/g, ' ').slice(0, 160) + ')');
+    t.assert(near.indexOf('Shelter rock') === -1,
+      'and it keeps the tab\u2019s own category (no water content on a shelter tab)');
+    t.assert(html.indexOf('wr-intake-pip') !== -1 && html.indexOf('wr-intake-tile') !== -1,
+      'intake reads as quarter pips + one tap tile per increment');
+    t.assert(html.indexOf('wr-intake-toGo') !== -1,
+      'and states what is left of today\'s plan');
+    t.assert(html.indexOf(' is-next') !== -1 && html.indexOf('Next up') !== -1,
+      'the first unconsumed plan row is tagged as the next one');
+    t.assert(html.indexOf('wr-plan-slot') !== -1 && html.indexOf('Breakfast') !== -1,
+      'plan rows state their meal slot from the library');
+    const doors = slot.querySelectorAll('[data-wr-meals-open]');
+    t.assert(doors.length === 1, 'the plan section carries ONE meal-planner door');
+    doors[0].trigger('click');
+    t.assert(PANEL.length === 1 && PANEL[0] === 'hydration-and-nutrition',
+      'the door opens the shared hydration & nutrition panel (got ' + JSON.stringify(PANEL) + ')');
   });
 
   await tester.group('4. PR-TF.4 resource category tabs', (t) => {
