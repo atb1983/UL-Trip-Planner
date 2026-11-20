@@ -881,8 +881,8 @@ function assert(condition, message) {
   // agreed (user: "can we remove duplicated info?").
   assert((pmHtml.match(/data-htfp-kcal="/g) || []).length === 1,
     'mount: the kcal total is stated once, in its own tile');
-  assert(/htfp-stat-label">kcal · \d+g protein for people/.test(pmHtml),
-    'mount: and that tile carries the unit and the protein');
+  assert(/htfp-stat-label">kcal</.test(pmHtml) && pmHtml.indexOf('protein') === -1,
+    'mount: the kcal tile states its unit and no invented protein');
   // The nutrition row (icon + progress bar + a third copy of the number) is gone.
   assert(pmHtml.indexOf('class="htfp-fuel"') === -1,
     'mount: no nutrition-load row survives the simplification');
