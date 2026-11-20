@@ -20727,10 +20727,22 @@ function atMountActiveTripConditions(panelHost) {
     if (!host) return null;
     host.id = 'at-canvas-conditions-activetrip';
     host.className = 'at-panel-conditions';
-    // A host that cannot adopt children (a degraded DOM, a constrained test
-    // bridge) still gets the card mounted into the wrapper: the card is what
-    // the reader is missing, and the wrapper is attached wherever it can be.
-    if (typeof panelHost.appendChild === 'function') panelHost.appendChild(host);
+    // Place the conditions card below the companion host when present (user request),
+    // so trip conditions sit right after the companion card in the active trip view.
+    var inserted = false;
+    try {
+      var compHost = (typeof panelHost.querySelector === 'function')
+        ? panelHost.querySelector('.atf-companion-host')
+        : null;
+      if (compHost && compHost.parentNode && typeof compHost.parentNode.insertBefore === 'function') {
+        compHost.parentNode.insertBefore(host, compHost.nextSibling);
+        inserted = true;
+      } else if (compHost && typeof compHost.insertAdjacentElement === 'function') {
+        compHost.insertAdjacentElement('afterend', host);
+        inserted = true;
+      }
+    } catch (_) { inserted = false; }
+    if (!inserted && typeof panelHost.appendChild === 'function') panelHost.appendChild(host);
     return window.ConditionsPreview.mount(host, { uid: 'td-briefing-env-activetrip' });
   } catch (_) { return null; }
 }
