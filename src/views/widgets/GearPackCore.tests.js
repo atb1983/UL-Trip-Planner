@@ -333,6 +333,50 @@ async function runTests() {
         + JSON.stringify(p.unpacked) + ')');
   });
 
+  // ── A row the trip's SHAPE stopped asking for is REMOVED, not just hidden ──
+  // User report (2026-11-20): a day trip still "tried to use sleep gear". The
+  // quilt a plan wrote while the trip crossed a night stayed in
+  // `td_gear_checklist`, so every surface reading the stored pack still carried
+  // it. Leaving it out of the count was the symptom; the row itself is the bug.
+  await tester.group('a day trip drops the plan rows its shape excludes', (t) => {
+    const day = { origin: 'Sierra', durationDays: 0.4, durationHours: 6, activity: 'Running' };
+    const overnight = { origin: 'Sierra', durationDays: 2 };
+    const CLOSET = JSON.stringify([
+      { name: 'Quilt', category: 'Sleep', weight: 540 },
+      { name: 'Sleeping Pad', category: 'Sleep', weight: 430 },
+      { name: 'Rain Shell', category: 'Clothing', weight: 210 },
+    ]);
+    const built = buildCore({ storage: {
+      'td_shell_designer_draft': JSON.stringify(day),
+      'td_gear_closet': CLOSET,
+    } });
+    const api = built.api;
+    // The PLAN wrote the quilt; the pad and the shell are the user's own rows.
+    api.gearPackChecklistMutation('add', { name: 'Quilt', category: 'Sleep', weight: 540, src: 'plan', unpacked: true });
+    api.gearPackChecklistMutation('add', { name: 'Sleeping Pad', category: 'Sleep', weight: 430 });
+    api.gearPackChecklistMutation('add', { name: 'Rain Shell', category: 'Clothing', weight: 210 });
+    t.assert(api.gearPackIsPlanRow('Quilt') === true, 'precondition: the quilt is recorded as plan-written');
+
+    const dropped = api.gearPackDropOutOfShapePlanRows(day);
+    const state = api._getPackedState() || {};
+    t.assert(dropped === 1 && state.Quilt === undefined,
+      'the plan-written quilt leaves the checklist on a day trip (dropped ' + dropped + ')');
+    t.assert(api.gearPackIsPlanRow('Quilt') === false,
+      'and its plan authorship goes with it, so nothing re-adds it');
+    t.assert(state['Sleeping Pad'] === true && state['Rain Shell'] === true,
+      'a row the USER added survives, even in a category this shape hides');
+
+    // The same rows on an overnight trip are exactly what the plan asked for.
+    const night = buildCore({ storage: {
+      'td_shell_designer_draft': JSON.stringify(overnight),
+      'td_gear_closet': CLOSET,
+    } });
+    night.api.gearPackChecklistMutation('add', { name: 'Quilt', category: 'Sleep', weight: 540, src: 'plan', unpacked: true });
+    t.assert(night.api.gearPackDropOutOfShapePlanRows(overnight) === 0
+      && night.api._getPackedState().Quilt === false,
+      'an overnight trip keeps its plan rows (nothing is dropped when the shape asks for them)');
+  });
+
   // ── The item's NOTE, written from the Dead Weight audit ──────────────────
   // User request: "adding notes to a non used element (it should update the
   // item's note)". One reader and one writer, both on the closet's own store:
