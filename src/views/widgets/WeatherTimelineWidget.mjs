@@ -1586,7 +1586,27 @@ function _resolveMultiDayData(props) {
     if (isQuick) {
       var qWd = tripStart ? _wtWeekdayShort(tripStart) : 'Today';
       var qDate = tripStart ? _wtDayMonth(tripStart) : null;
-      return { 1: quickDay(DEFAULT_MULTI_DAY[4].hours, qWd, qDate) };
+      var qDay = quickDay(DEFAULT_MULTI_DAY[4].hours, qWd, qDate);
+      var outQ = { 1: qDay };
+      // Quick trip starting in the future (e.g. tomorrow): also expose today so the
+      // timeline can be viewed for today and the trip day can be selected.
+      if (tripStart) {
+        var nowD = new Date();
+        var today0 = new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate());
+        var trip0 = new Date(tripStart.getFullYear(), tripStart.getMonth(), tripStart.getDate());
+        if (trip0.getTime() > today0.getTime()) {
+          var srcT = DEFAULT_MULTI_DAY[1] || DEFAULT_MULTI_DAY[4];
+          outQ[0] = {
+            date: 'Today · ' + _wtWeekdayShort(today0) + ', ' + _wtDayMonth(today0),
+            dawn: srcT.dawn, dusk: srcT.dusk,
+            departTime: srcT.departTime, campTime: null, returnTime: srcT.returnTime || srcT.campTime || null,
+            planEndKind: srcT.planEndKind || null, planNotes: srcT.planNotes || null,
+            planState: srcT.planState || null, plan: srcT.plan || null,
+            coldest: srcT.coldest, hottest: srcT.hottest, hours: srcT.hours
+          };
+        }
+      }
+      return outQ;
     }
     var out = {};
     for (var i = 0; i < tripDayCount; i++) {
@@ -1671,7 +1691,77 @@ function _resolveMultiDayData(props) {
           loH: cH ? Math.max(0, Math.min(23, parseInt(cH[1], 10))) : 5
         };
       }
-      return { 1: quickDay(series, day0.weekday, day0.dateLabel, quickDayAnchors(day0)) };
+      // For a quick trip starting in the future, use the trip's forecast day and
+      // also expose today so the timeline can be selected for tomorrow as well.
+      var qStartOffset = 0;
+      if (tripStart) {
+        try {
+          var _qBaseDt = wData.days[0] && wData.days[0].dt;
+          if (_qBaseDt) {
+            var _qBaseDay = new Date(_qBaseDt * 1000);
+            var _qTripDay0 = new Date(tripStart.getFullYear(), tripStart.getMonth(), tripStart.getDate());
+            var _qBaseDay0 = new Date(_qBaseDay.getFullYear(), _qBaseDay.getMonth(), _qBaseDay.getDate());
+            qStartOffset = Math.max(0, Math.min(Math.round((_qTripDay0.getTime() - _qBaseDay0.getTime()) / 86400000), wData.days.length - 1));
+          }
+        } catch (_) { qStartOffset = 0; }
+      }
+      var tripDay = wData.days[qStartOffset] || day0;
+      var tripHourly = Array.isArray(tripDay.hourly) ? tripDay.hourly : [];
+      var tripSeries = [];
+      for (var thq = 0; thq < 24; thq++) tripSeries.push(null);
+      for (var thi = 0; thi < tripHourly.length; thi++) {
+        var entT = tripHourly[thi] || {};
+        var slotT = entT.slot || entT;
+        if (!slotT || typeof slotT.temp !== 'number') continue;
+        var realHT = _slotRealHour(entT, thi % 24);
+        if (realHT == null || realHT < 0 || realHT > 23) realHT = thi % 24;
+        if (tripSeries[realHT] == null) {
+          tripSeries[realHT] = {
+            t: slotT.temp,
+            r: slotT.rain != null ? slotT.rain : 0,
+            g: slotT.wind != null ? slotT.wind : 12,
+            p: (typeof slotT.precipMm === 'number' && isFinite(slotT.precipMm)) ? slotT.precipMm : 0
+          };
+        }
+      }
+      var outQW = { 1: quickDay(tripSeries, tripDay.weekday, tripDay.dateLabel, quickDayAnchors(tripDay)) };
+      if (qStartOffset > 0) {
+        // Include today as a selectable context day.
+        var todayD = wData.days[0] || day0;
+        var todayHourly = Array.isArray(todayD.hourly) ? todayD.hourly : [];
+        var todayHours = [];
+        var tMin = Infinity, tMax = -Infinity, tMinTime = '05:00', tMaxTime = '14:00';
+        for (var ti = 0; ti < todayHourly.length; ti++) {
+          var entToday = todayHourly[ti] || {};
+          var slotToday = entToday.slot || entToday;
+          if (!slotToday || typeof slotToday.temp !== 'number') continue;
+          var rHT = _slotRealHour(entToday, ti % 24);
+          if (rHT == null || rHT < 0 || rHT > 23) rHT = ti % 24;
+          var hStrT = (rHT < 10 ? '0' : '') + rHT;
+          var exT = null;
+          for (var eti = 0; eti < todayHours.length; eti++) { if (todayHours[eti].h === hStrT) { exT = todayHours[eti]; break; } }
+          if (exT) {
+            if (slotToday.temp > exT.t) exT.t = Math.round(slotToday.temp * 10) / 10;
+            exT.r = Math.max(exT.r || 0, Math.round(slotToday.rain != null ? slotToday.rain : 0));
+            exT.g = Math.max(exT.g || 12, Math.round(slotToday.wind != null ? slotToday.wind : 12));
+          } else {
+            var tt = Math.round(slotToday.temp * 10) / 10;
+            if (tt < tMin) { tMin = tt; tMinTime = hStrT + ':00'; }
+            if (tt > tMax) { tMax = tt; tMaxTime = hStrT + ':00'; }
+            todayHours.push({ h: hStrT, t: tt, r: Math.round(slotToday.rain != null ? slotToday.rain : 0), g: Math.round(slotToday.wind != null ? slotToday.wind : 12), p: 0 });
+          }
+        }
+        outQW[0] = {
+          date: 'Today · ' + (todayD.weekday || 'Today') + (todayD.dateLabel ? ', ' + todayD.dateLabel : ''),
+          dawn: todayD.dawn || '05:45', dusk: todayD.dusk || '20:03',
+          departTime: todayD.departTime || '07:00', campTime: todayD.campTime || null, returnTime: todayD.returnTime || todayD.campTime || '18:00',
+          planEndKind: null, planNotes: null, planState: null, plan: null,
+          coldest: { temp: (tMin > 0 ? '+' : '') + (isFinite(tMin) ? tMin : '--') + '°C', time: tMinTime, label: 'Dawn' },
+          hottest: { temp: (tMax > 0 ? '+' : '') + (isFinite(tMax) ? tMax : '--') + '°C', time: tMaxTime, label: 'Peak' },
+          hours: todayHours
+        };
+      }
+      return outQW;
     }
 
     // Anchor the timeline to the TRIP range, not to today (user request):
@@ -1924,10 +2014,12 @@ function _condenseDayLabel(dateStr) {
 }
 
 // Multi-day tabs for the mini (user request: the normal widget shows the
-// info of multiple days, just as the full widget does). Only rendered when
-// the roster has ≥ 2 non-quick days; quick-trip days are excluded.
+// info of multiple days, just as the full widget does). Show tabs when there
+// are ≥ 2 days available so users can select days (including quick trips).
 function _renderMiniDayTabs(multiDayData, currentDay) {
-  var keys = Object.keys(multiDayData).filter(function (k) { return !multiDayData[k].quickTrip; });
+  var allKeys = Object.keys(multiDayData || {}).sort(function (a, b) { return Number(a) - Number(b); });
+  var nonQuick = allKeys.filter(function (k) { return !multiDayData[k].quickTrip; });
+  var keys = nonQuick.length >= 2 ? nonQuick : (allKeys.length >= 2 ? allKeys : []);
   if (keys.length < 2) return '';
   var html = '<div class="wt-mn-tabs" role="tablist" aria-label="Trekking Day">';
   for (var i = 0; i < keys.length; i++) {
