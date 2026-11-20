@@ -311,6 +311,29 @@ async function runTests() {
     t.assert(computed.legs[0] === 0 && Math.abs(computed.legs[1] - computed.dist) < 0.05,
       'legs cumulative to the derived distance (1-decimal dist vs 2-decimal leg rounding)');
 
+    // A LINE measures longer than the hops between its stops. An imported
+    // track carries two stops (start/finish) and the line's own vertices, so
+    // measuring the stops answered the straight-line distance — a 14,4 km route
+    // read 3,9 km and its completion estimate was priced off that (user report
+    // 2026-11-20). With no stored distance, the GEOMETRY is measured.
+    const twoStops = [{ lat: 40, lon: -3 }, { lat: 40, lon: -2.6 }];
+    const geometryOnly = h.computeRouteStats({
+      waypoints: twoStops,
+      routeFeature: { geometry: { coordinates: [[-3, 40], [-2.9, 40.3], [-2.8, 40.3], [-2.7, 40.3], [-2.6, 40]] } },
+    });
+    const hopKm = h.haversineKm(40, -3, 40, -2.6);
+    t.assert(geometryOnly.dist > hopKm * 1.5,
+      'no stored distance → the line is measured, not the two-stop hop (got '
+        + geometryOnly.dist + ' km vs the ' + hopKm.toFixed(1) + ' km hop)');
+    t.assert(Math.abs(geometryOnly.legs[1] - geometryOnly.dist) < 0.05,
+      'and the waypoint legs still scale to that measured line');
+    // A stored number wins over any measurement — the record states its length.
+    const storedDist = h.computeRouteStats({
+      distance: 14.4, waypoints: twoStops,
+      routeFeature: { geometry: { coordinates: [[-3, 40], [-2.6, 40]] } },
+    });
+    t.assert(storedDist.dist === 14.4, 'a stored distance wins over the measured line');
+
     // Empty/unusable routes report nulls, never throw.
     const empty = h.computeRouteStats({});
     t.assert(empty.dist === null && empty.ascent === null && empty.descent === null && empty.duration === null && empty.count === 0,
@@ -698,6 +721,21 @@ async function runTests() {
       'a saved route with no transportMode derives cycle from its cycling activity');
     t.assert(savedResolve.routeFeature && savedResolve.routeFeature.geometry,
       'the saved route geometry rides along for the map surfaces');
+    // The record's own MEASUREMENTS ride along too, with its activity: a
+    // consumer that has to re-derive them from two stops measures the straight
+    // hop instead of the loaded line (user report 2026-11-20: the Trip Route
+    // card stated 3,9 km for a 14,4 km route).
+    const measured = loadHelpers({ SavedRoutesPanel: { getRoutes: () => [Object.assign({}, savedRoute, {
+      distance: 14.4, ascent: 187, descent: 228, duration: 3300, statsSource: 'measured',
+    })] } }).exports.resolveActiveRoute({ routeId: 'r1' });
+    t.assert(measured.distance === 14.4 && measured.ascent === 187 && measured.descent === 228
+      && measured.duration === 3300 && measured.statsSource === 'measured'
+      && measured.activity === 'cycling',
+      'a resolved route carries its own distance/climb/duration + activity: '
+        + JSON.stringify({ d: measured.distance, a: measured.ascent, t: measured.duration, act: measured.activity }));
+    const bare = loadHelpers().exports.resolveActiveRoute({ routeId: 'nope' });
+    t.assert(bare.distance === null && bare.ascent === null && bare.duration === null,
+      'an unresolved route states no measurements (never fabricates them)');
     const coordsOnly = loadHelpers({ SavedRoutesPanel: panel }).exports
       .resolveActiveRoute({ routeId: 'r1' }, { coordsOnly: true });
     t.assert(coordsOnly.waypoints.length === 2, 'coordsOnly keeps coordinate waypoints');

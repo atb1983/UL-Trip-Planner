@@ -11617,6 +11617,18 @@ async function runTests() {
     t.assert(st.distance === 42,
       'clear: a distance the user set after loading the route is kept (got ' + st.distance + ')');
     t.assert(st.activity === '', 'clear: the untouched activity still restores (got ' + st.activity + ')');
+
+    // The ROUTE owns the activity while it is applied (user report 2026-11-20:
+    // a loaded hiking route kept reading "trail run" because the apply only
+    // filled an EMPTY activity, so an earlier choice never gave way). Loading =
+    // the route is the source of truth; removing it restores the trip's own.
+    st.activity = 'run';
+    sb.sandbox.tdApplyRoute(sb.canvas, route);
+    t.assert(st.activity === 'hike',
+      'apply: the route takes over an activity the trip already had (got ' + st.activity + ')');
+    sb.sandbox.tdClearRoute(sb.canvas);
+    t.assert(st.activity === 'run',
+      'clear: the trip gets its own activity back (got ' + st.activity + ')');
   });
 
   // Group 23b3b — The applied-route detail row states each fact ONCE (user

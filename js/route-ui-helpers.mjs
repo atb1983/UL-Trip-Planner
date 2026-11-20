@@ -133,6 +133,29 @@ export function descentFromCoords(coords) {
 }
 
 /**
+ * The length of a GeoJSON `[lon, lat, …]` line in km — 0 when it is not a line.
+ *
+ * The LINE's length, not the hops between its stops. A track records thousands
+ * of vertices and only two stops (start and finish), so measuring the stops
+ * answers the straight-line distance between them: a 14.4 km imported route
+ * read 3.9 km, and the completion estimate was priced off that shorter length
+ * (user report 2026-11-20).
+ */
+function _lineDistanceKm(coords) {
+  if (!Array.isArray(coords) || coords.length < 2) return 0;
+  var km = 0;
+  for (var i = 1; i < coords.length; i++) {
+    var a = coords[i - 1], b = coords[i];
+    if (!Array.isArray(a) || !Array.isArray(b)) continue;
+    var alat = Number(a[1]), alon = Number(a[0]);
+    var blat = Number(b[1]), blon = Number(b[0]);
+    if (!isFinite(alat) || !isFinite(alon) || !isFinite(blat) || !isFinite(blon)) continue;
+    km += haversineKm(alat, alon, blat, blon);
+  }
+  return km;
+}
+
+/**
  * The ONE elevation-profile series for a route — the array a chart plots and
  * the range a report prints. Two canonical sources, in a fixed order, and
  * never a fabricated third:
@@ -314,11 +337,16 @@ export function computeRouteStats(route) {
     if (ascent == null) ascent = ascentFromCoords(geo);
     if (descent == null) descent = descentFromCoords(geo);
   }
+  // The route's own stored distance wins (a route that says how long it is, is).
+  // Otherwise measure the LINE when one is carried, and only then the hops
+  // between stops: a two-stop imported track has no `distance` on its assembled
+  // handoff, and the stop-to-stop chain answered its straight-line length
+  // instead of its real 14.4 km (user report 2026-11-20).
+  var lineKm = (dist == null) ? _lineDistanceKm(geo) : 0;
   // km-along-route legs + distance: use the saved distance when present,
   // otherwise sum the haversine legs. Each element = cumulative km at that
   // waypoint (legs[0] = 0).
   var cum = 0;
-  var rawDist = 0;
   var legs = [];
   for (var i = 0; i < wps.length; i++) {
     if (i > 0) {
@@ -326,19 +354,19 @@ export function computeRouteStats(route) {
       if (a && b && typeof a.lat === 'number' && typeof a.lon === 'number' &&
           typeof b.lat === 'number' && typeof b.lon === 'number') {
         cum += haversineKm(a.lat, a.lon, b.lat, b.lon);
-        rawDist += cum;
       }
     }
     legs.push(Math.round(cum * 100) / 100);
   }
-  // Normalize the legs to the saved distance share (a saved route's
-  // distance may differ from the straight-line haversine sum).
+  if (dist == null) {
+    if (lineKm > 0) dist = Math.round(lineKm * 10) / 10;
+    else dist = cum > 0 ? Math.round(cum * 10) / 10 : (wps.length ? 0 : null);
+  }
+  // Normalize the legs to the distance share (a route's line is longer than the
+  // hop between its stops, and its own saved distance may differ again).
   if (dist != null && cum > 0 && wps.length > 1) {
     var scale = dist / cum;
     for (var li = 1; li < legs.length; li++) legs[li] = Math.round(legs[li] * scale * 100) / 100;
-  }
-  if (dist == null) {
-    dist = cum > 0 ? Math.round(cum * 10) / 10 : (wps.length ? 0 : null);
   }
   return {
     dist: dist,
@@ -1298,8 +1326,16 @@ export function resolveActiveRoute(draft, opts) {
   var coordsOnly = opts.coordsOnly === true;
   var synthesize = opts.synthesize === true;
   var d = (draft && typeof draft === 'object') ? draft : null;
+  var num = function (v) { return (typeof v === 'number' && isFinite(v)) ? v : null; };
+  // The route's own numbers travel WITH the route: distance, climb and any
+  // measured duration. A consumer that has to re-derive them from a two-stop
+  // list measures the straight line instead of the loaded track, which is how
+  // the Trip Route card stated 3.9 km for a 14.4 km route (user report
+  // 2026-11-20). One record, one set of numbers.
   var result = {
     routeId: null, routeName: '', routeFeature: null, gpx: null,
+    activity: (d && d.activity) ? String(d.activity) : '',
+    distance: null, ascent: null, descent: null, duration: null, statsSource: null,
     transportMode: transportForActivity(d ? d.activity : null),
     waypoints: [], pendingNames: [], source: 'none'
   };
@@ -1336,6 +1372,12 @@ export function resolveActiveRoute(draft, opts) {
     result.routeName = d.route.name || d.routeName || '';
     result.routeFeature = d.route.routeFeature || null;
     result.gpx = d.route.gpx || null;
+    result.activity = d.route.activity || result.activity;
+    result.distance = num(d.route.distance);
+    result.ascent = num(d.route.ascent);
+    result.descent = num(d.route.descent);
+    result.duration = num(d.route.duration);
+    result.statsSource = d.route.statsSource || null;
     // A trip-owned record keeps a point the user named but has not placed yet
     // as a coordinate-less waypoint; queue its name so the caller can
     // forward-geocode it (exactly what the synthesized-itinerary branch does)
@@ -1370,6 +1412,14 @@ export function resolveActiveRoute(draft, opts) {
       // mislabel a cycling route as foot-hiking).
       result.transportMode = saved.transportMode || transportForActivity(saved.activity) || result.transportMode;
       result.routeFeature = saved.routeFeature || null;
+      // The library entry's own measurements (imported tracks store them), so a
+      // surface never re-measures a route that already knows its length.
+      result.activity = saved.activity || result.activity;
+      result.distance = num(saved.distance);
+      result.ascent = num(saved.ascent);
+      result.descent = num(saved.descent);
+      result.duration = num(saved.duration);
+      result.statsSource = saved.statsSource || null;
       if (take(saved.waypoints, 'saved')) return result;
     }
   }
