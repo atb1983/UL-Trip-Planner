@@ -358,10 +358,9 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
 
   // Has the trip actually STARTED? The shell's mode says which screen is up, not
   // whether the user deployed — a card in deployed mode with no start recorded
-  // was offering to log a day that was not happening (user request 2026-11-20:
-  // "don't show the log row if the trip hasn't started"). The start is the same
-  // seam the score card reads (`atDeriveTripState`, then the confirm state's
-  // `tripState`), with the deploy stamp as the last honest signal.
+  // must not offer on-trail logging (user request: "if trip hasn't started yet
+  // we cannot log anything"). Treat as started only when the trip state or an
+  // explicit start stamp says so; deployment alone is not a start.
   function _tripHasStarted() {
     try {
       if (typeof window === 'undefined') return false;
@@ -373,8 +372,8 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
         if (raw) {
           var st = JSON.parse(raw);
           if (st && st.tripState === 'active') return true;
+          if (st && st.startedAt) return true;
         }
-        if (window.localStorage.getItem('mission_deployed_at')) return true;
       }
     } catch (_) {}
     return false;
