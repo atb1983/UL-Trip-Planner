@@ -9230,6 +9230,16 @@
     -webkit-text-decoration-skip-ink: none;
     text-decoration-skip-ink: none;
   }
+  /* Why a row is inert before departure (user request 2026-11-20): the
+     recommendation and place rows print this instead of a press, so a reader
+     knows the log unlocks with the start rather than assuming the row broke.
+     Quiet by design — it explains an affordance's absence, it is not a state. */
+  .at-tl-locked {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    opacity: 0.62;
+  }
   .at-tl-row[data-at-tl-cat] {
     padding-left: 8px;
     box-shadow: inset 2px 0 0 var(--at-cat, transparent);
