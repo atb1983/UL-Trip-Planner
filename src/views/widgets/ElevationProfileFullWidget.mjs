@@ -29,11 +29,15 @@
     + '.at-insp-elev-tile--loss strong{color:var(--warning,#f59e0b)}'
     + '.at-insp-elev-tile--high strong{color:var(--accent-purple,#a78bfa)}'
     + '.at-insp-elev-tile--low strong{color:#38bdf8}'
-    + '.at-insp-elev-chart{width:100%;height:96px;background:linear-gradient(180deg,rgba(6,182,212,0.06),rgba(255,255,255,0.015));border:1px solid rgba(255,255,255,0.07);border-radius:10px;overflow:hidden}'
-    + '.at-insp-elev-chart svg{display:block;width:100%;height:100%}'
+    + '.at-insp-elev-chart{width:100%;height:auto;min-height:96px;background:linear-gradient(180deg,rgba(6,182,212,0.06),rgba(255,255,255,0.015));border:1px solid rgba(255,255,255,0.07);border-radius:10px;overflow:hidden}'
+    + '.at-insp-elev-chart > svg{display:block;width:100%;height:100%}'
+    + '.at-insp-elev-chart .ep-scrub-stats .s-ico svg{width:1em;height:1em;vertical-align:-2px}'
     // PR-TF.1 — interactive scrubber (same classes as the dashboard widget;
     // scoped height + focus ring for the inspector surface).
-    + '.at-insp-elev-chart .ep-chart--scrub{height:96px;cursor:crosshair}'
+    // Same reason as the card: the stats row is inside this box, so the box
+    // must grow to it instead of clipping it at a fixed height.
+    + '.at-insp-elev-chart .ep-chart--scrub{height:auto;min-height:96px;cursor:crosshair}'
+    + '.at-insp-elev-chart .ep-chart--scrub > svg{display:block;width:100%;height:94px}'
     + '.at-insp-elev-chart .ep-chart--scrub:focus-visible{outline:2px solid rgba(6,182,212,0.6);outline-offset:1px}'
     + '.at-insp-elev-chart .ep-spike-band{opacity:0.22}'
     + '.at-insp-elev-chart .ep-scrub-line{stroke:#f8fafc;stroke-width:1.4;stroke-dasharray:4 3;opacity:0.85}'

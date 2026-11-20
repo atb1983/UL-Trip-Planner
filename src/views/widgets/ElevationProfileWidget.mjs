@@ -54,11 +54,20 @@
     + '.ep-tile--high strong{color:var(--accent-purple,#a78bfa)}'
     + '.ep-tile--low strong{color:#38bdf8}'
     + '.ep-chart{width:100%;height:52px;background:linear-gradient(180deg,rgba(6,182,212,0.05),rgba(255,255,255,0.015));border:1px solid rgba(255,255,255,0.07);border-radius:10px;overflow:hidden;position:relative}'
-    + '.ep-chart svg{display:block;width:100%;height:100%}'
+    // DIRECT-child only: this rule sized the chart, but a descendant selector
+    // also stretched every icon INSIDE the chart box (the stats row's mountain
+    // glyph became a 50px illustration and pushed the readout to 70px tall).
     + '.ep-chart-fallback{display:flex;align-items:center;justify-content:center;height:100%;font-size:9px;color:var(--text-tertiary,#64748b)}'
     // PR-TF.1 — interactive scrubber surface (taller chart + spike bands +
     // cursor + tooltip + live remaining stats). Keyboard-operable slider.
-    + '.ep-chart--scrub{height:72px;cursor:crosshair}'
+    // AUTO height, not a fixed 72px box: the scrubber's stats row (km / +m −m /
+    // next steep pitch) is a CHILD of this element, and a fixed height with
+    // overflow:hidden cut it off below the chart — the card had a readout in
+    // its markup that the browser never painted. The SVG keeps its own 70px.
+    + '.ep-chart--scrub{height:auto;min-height:72px;cursor:crosshair}'
+    + '.ep-chart > svg{display:block;width:100%;height:100%}'
+    + '.ep-chart--scrub > svg{display:block;width:100%;height:70px}'
+    + '.ep-scrub-stats .s-ico svg{width:1em;height:1em;vertical-align:-2px}'
     + '.ep-chart--scrub:focus-visible{outline:2px solid rgba(6,182,212,0.6);outline-offset:1px}'
     + '.ep-spike-band{opacity:0.22}'
     + '.ep-scrub-line{stroke:#f8fafc;stroke-width:1.4;stroke-dasharray:4 3;opacity:0.85}'
