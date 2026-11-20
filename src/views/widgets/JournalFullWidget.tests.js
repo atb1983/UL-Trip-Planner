@@ -1260,6 +1260,61 @@ async function runTests() {
       'the old separate pitch rows are gone (condensed summary)');
   });
 
+  await tester.group('trip details: a loaded route fills the Route tab with its line, climb and profile', (t) => {
+    // User request 2026-11-20: "if we had a loaded route we could show way more
+    // info here. including the elevation profile, map with the route etc". An
+    // imported route lives in the saved-route store; the record keeps only its
+    // routeId, so the tab used to print a start and a distance over it.
+    const savedRoute = {
+      id: 'r-loaded',
+      name: 'Griffith Loop',
+      distance: 14.4,
+      waypoints: [
+        { name: 'Trailhead', lat: 34.13, lon: -118.29 },
+        { name: 'Summit', lat: 34.16, lon: -118.31 },
+      ],
+      routeFeature: {
+        type: 'Feature',
+        geometry: {
+          type: 'LineString',
+          // [lon, lat, elev] — 120 → 320 → 640 → 410 m.
+          coordinates: [[-118.29, 34.13, 120], [-118.30, 34.14, 320], [-118.31, 34.15, 640], [-118.31, 34.16, 410]],
+        },
+      },
+    };
+    const sb = buildSandbox({ localStorage: { td_saved_routes: JSON.stringify([savedRoute]) } });
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    // The real store + resolver the widget reads at runtime (localStorage-backed).
+    vm.runInContext(stripEsm(fs.readFileSync(path.join(__dirname, '../../../js/route-ui-helpers.mjs'), 'utf8')), sb);
+    const trip = {
+      name: 'Loaded Ridge',
+      days: { D1: {} },
+      missionParams: {
+        origin: 'Start',
+        originLat: 34.13,
+        originLon: -118.29,
+        routeId: 'r-loaded',
+        durationDays: 1,
+      },
+    };
+    const slot = buildMockSlot();
+    sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip, tab: 'route' });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('Griffith Loop') !== -1, 'the loaded route is named');
+    t.assert(html.indexOf('jfd-elev') !== -1,
+      'the elevation profile is drawn (got ' + html.slice(0, 240) + ')');
+    t.assert(html.indexOf('Ascent') !== -1 && html.indexOf('520 m') !== -1,
+      'the climb is summed from the track elevations (got ' + ((html.match(/Ascent[\s\S]{0,80}/) || [''])[0]) + ')');
+    t.assert(html.indexOf('Highest point') !== -1 && html.indexOf('640 m') !== -1,
+      'the high point is the track maximum');
+    t.assert(html.indexOf('14.4') !== -1, 'the track distance is stated, not the stop-to-stop line');
+    t.assert(html.indexOf('Start</span><span class="jfd-val">Start') === -1,
+      'the duplicated "Start / Start" row is gone');
+    t.assert(html.indexOf('Trailhead') !== -1 && html.indexOf('Summit') !== -1,
+      'and the loaded stops are listed');
+  });
+
   await tester.group('trip details: per-day Briefing tabs narrow forecast + Day Detail facts', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(summaryWidgetSrc), sb);
