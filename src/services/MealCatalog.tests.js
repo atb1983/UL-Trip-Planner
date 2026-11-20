@@ -188,7 +188,10 @@ const path = require('node:path');
   // the tortilla wrap and PB&J were already here, so these are the gaps around
   // them — a drink a run mixes itself, a natural gel, cheap sweets, savoury
   // starch for sugar fatigue, and the late-run cola.
-  assert.strictEqual(BUNDLED_MEALS.length, 40, 'the bundled library holds 40 meals');
+  // 46: six CYCLING meals joined (user request 2026-11-20: "the following ones
+  // are for cycling especially") — the pocket-sized solid food that survives a
+  // jersey and the high-carb bottle mix for technical terrain.
+  assert.strictEqual(BUNDLED_MEALS.length, 46, 'the bundled library holds 46 meals');
   const runningFuel = {
     t_diy_drink_nocook: ['trail', 'nocook'],
     t_maple_nocook: ['trail', 'nocook'],
@@ -210,6 +213,26 @@ const path = require('node:path');
     assert.ok((meal.bestFor || []).indexOf('run') !== -1,
       `${id} states run in its bestFor list`);
   }
+  // The cycling shelf: solid pocket food a bike can chew, and the bottle mix —
+  // none of it advertised to a run, where the same food is the one that fails.
+  const cyclingFuel = {
+    t_ricecakes_bike_nocook: ['trail', 'nocook'],
+    t_panini_nocook: ['trail', 'nocook'],
+    t_flapjack_nocook: ['trail', 'nocook'],
+    t_croissant_nocook: ['trail', 'nocook'],
+    t_savory_wrap_nocook: ['trail', 'nocook'],
+    t_carb_bottle_nocook: ['trail', 'nocook'],
+  };
+  for (const id of Object.keys(cyclingFuel)) {
+    const meal = byId(id);
+    assert.ok(meal, `${id} is in the bundled library`);
+    assert.strictEqual(meal.slot, cyclingFuel[id][0], `${id} is a ${cyclingFuel[id][0]}`);
+    assert.strictEqual(meal.kind, cyclingFuel[id][1], `${id} is ${cyclingFuel[id][1]}`);
+    assert.ok((meal.bestFor || []).indexOf('bike') !== -1,
+      `${id} states bike in its bestFor list`);
+  }
+  assert.ok(byId('t_potatoes_nocook').bestFor.indexOf('bike') !== -1,
+    'the boiled potatoes suit a ride too (cycling guide), without a second copy of the recipe');
   const activitySlotMeals = {
     b_muesli_cold: ['breakfast', 'cold', 'run'],
     t_gels_nocook: ['trail', 'nocook', 'run'],
