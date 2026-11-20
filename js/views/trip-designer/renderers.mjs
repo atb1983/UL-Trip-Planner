@@ -1292,6 +1292,8 @@ globalThis.tdEnvRenderBestTimes = function tdEnvRenderBestTimes(card, state, sun
   // entirely: a locked pair that still reads "Recommended start 07:10" after
   // the trip is over states advice nobody can act on.
   if (tripPhase === 'complete') { actions.hidden = true; return; }
+  // Hide best start/return actions while the trip is active/on trail.
+  if (tripPhase === 'live') { actions.hidden = true; return; }
   var fmt = function (mins) {
     var h = Math.floor(mins / 60);
     var m = mins % 60;
