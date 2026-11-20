@@ -4369,10 +4369,11 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'no start date → no invented progress bar / return line');
   });
 
-  await tester.group('Trip Status + Conditions cards collapse with the canonical ▾ toggle', (t) => {
-    // Both summary cards reuse the Briefing companion card's .br-card-toggle
+  await tester.group('Trip Status card collapses with the canonical ▾ toggle', (t) => {
+    // Trip Status summary card reuses the Briefing companion card's .br-card-toggle
     // contract: ▾/▸, aria-expanded, body hidden except the head, persisted
     // under a per-card key (missing key = expanded).
+    // Live Conditions card has been removed (user request).
     function mkCard() {
       const handlers = {};
       const toggle = {
@@ -4408,22 +4409,17 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     sb.sandbox.window.__tdWeatherService = { getWeatherData: weather };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const status = mkCard();
-    const cond = mkCard();
     const slot = buildMockSlot();
     slot._els['[data-atf-card="status"]'] = status.card;
-    slot._els['[data-atf-card="conditions"]'] = cond.card;
     sb.sandbox.window.mountActiveTripFull(slot, {});
 
-    t.assert(slot._innerHTML.indexOf('data-atf-card="status"') !== -1
-      && slot._innerHTML.indexOf('data-atf-card="conditions"') !== -1,
-      'both summary cards carry a stable collapse hook');
-    t.assert(slot._innerHTML.indexOf('atf-cond-head-right') !== -1,
-      'the Conditions head groups the day chip with the ▾ toggle');
+    t.assert(slot._innerHTML.indexOf('data-atf-card="status"') !== -1,
+      'Trip Status card carries a stable collapse hook');
+    t.assert(slot._innerHTML.indexOf('data-atf-card="conditions"') === -1,
+      'Live Conditions card is not rendered');
     t.assert(status.toggle.textContent === '▾' && status.toggle.getAttribute('aria-expanded') === 'true',
       'Trip Status starts expanded (▾)');
-    t.assert(cond.toggle.textContent === '▾', 'Conditions starts expanded (▾)');
-    t.assert(typeof status.handlers.click === 'function' && typeof cond.handlers.click === 'function',
-      'both toggles are wired');
+    t.assert(typeof status.handlers.click === 'function', 'Trip Status toggle is wired');
 
     status.handlers.click({ stopPropagation: function () {} });
     t.assert(status.toggle.textContent === '▸' && status.toggle.getAttribute('aria-expanded') === 'false',
@@ -4433,10 +4429,6 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     t.assert(sb.storage['td_atf_status_card_expanded'] === '0',
       'Trip Status collapse persists under its own key');
 
-    cond.handlers.click({ stopPropagation: function () {} });
-    t.assert(sb.storage['td_atf_cond_card_expanded'] === '0',
-      'Conditions collapse persists under its own key');
-
     // A persisted collapse re-applies on the next mount.
     const sb2 = buildSandbox({ storage: {
       td_atf_status_card_expanded: '0',
@@ -4445,200 +4437,11 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     sb2.sandbox.window.__tdWeatherService = { getWeatherData: weather };
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
     const status2 = mkCard();
-    const cond2 = mkCard();
     const slot2 = buildMockSlot();
     slot2._els['[data-atf-card="status"]'] = status2.card;
-    slot2._els['[data-atf-card="conditions"]'] = cond2.card;
     sb2.sandbox.window.mountActiveTripFull(slot2, {});
     t.assert(status2.toggle.textContent === '▸' && status2.children[1].style.display === 'none',
       'a persisted Trip Status collapse re-applies on the next mount');
-  });
-
-  await tester.group('Conditions card: the DETAIL region (grid + sun + hourly) collapses behind its own row', (t) => {
-    // User request: the metric grid, the sun row and the hourly strip need a
-    // collapse of their own. They are the card's DETAIL, so they collapse as
-    // ONE region under one row — the card's own ▾/▸ still governs the whole
-    // card (a different level, its own key), and the hazards stay outside the
-    // region because a warning is not something the user can put away.
-    function mkCondCard(opts) {
-      opts = opts || {};
-      const handlers = {};
-      const chev = { textContent: '' };
-      const more = {
-        _attrs: {},
-        setAttribute(k, v) { this._attrs[k] = String(v); },
-        getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
-        addEventListener(type, fn) { handlers['more:' + type] = fn; },
-        querySelector(sel) { return sel === '.atf-cond-more-chev' ? chev : null; },
-      };
-      const cardToggle = {
-        textContent: '', _attrs: {},
-        setAttribute(k, v) { this._attrs[k] = String(v); },
-        getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
-        addEventListener(type, fn) { handlers['card:' + type] = fn; },
-      };
-      const classes = {};
-      const children = [
-        mockCardChild('atf-card-head'),
-        mockCardChild(),
-        mockCardChild(),
-      ];
-      return {
-        more: more, chev: chev, cardToggle: cardToggle, handlers: handlers,
-        children: children, classes: classes,
-        card: {
-          children: children,
-          classList: {
-            toggle(c, on) { classes[c] = !!on; },
-            contains(c) { return !!classes[c]; },
-          },
-          querySelector(sel) {
-            if (sel === '.br-card-toggle') return cardToggle;
-            if (sel === '.atf-cond-more') return opts.noDetailRow ? null : more;
-            return null;
-          },
-        },
-      };
-    }
-
-    // A pinned clock, and the fixture is built from THAT same instant, so the
-    // trip window and the hourly readings can never straddle local midnight.
-    // Local noon is deliberate: the readings sit +1h/+2.5h, comfortably inside
-    // the day the card clamps to, whatever timezone the suite runs in.
-    const now = new Date(2026, 0, 15, 12, 0, 0).getTime();
-    const liveDraft = {
-      name: 'Evening Loop',
-      origin: 'Casa',
-      startDate: new Date(now - 30 * 60000).toISOString(),
-      durationDays: 0.25,
-    };
-    // Same live payload shape the sun/hourly groups use: sunriseRaw/sunsetRaw
-    // give the sun row, days[0].hourly the strip, so all THREE detail blocks
-    // are present in one render.
-    const liveWeather = function () {
-      return {
-        current: { temp: 26, condition: 'Clear', rain: 10, wind: 8, feel: 26 },
-        sunriseRaw: Math.floor((now - 6 * 3600000) / 1000),
-        sunsetRaw: Math.floor((now + 4 * 3600000) / 1000),
-        days: [{
-          dt: Math.floor(now / 1000),
-          actualHigh: 30,
-          actualLow: 18,
-          hourly: [
-            { time: null, dt: Math.floor((now + 60 * 60000) / 1000), slot: { temp: 26, rain: 10, condition: 'Clear' } },
-            { time: null, dt: Math.floor((now + 150 * 60000) / 1000), slot: { temp: 27, rain: 5, condition: 'Clouds' } },
-          ],
-        }],
-      };
-    };
-    const mountLive = function (cond, storage) {
-      const sb = buildSandbox({ now: now, storage: Object.assign(
-        { 'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active' }) },
-        storage || {}) });
-      sb.sandbox.window.__tdWeatherService = { getWeatherData: liveWeather };
-      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-      const slot = buildMockSlot();
-        slot._els['[data-atf-card="conditions"]'] = cond.card;
-      sb.sandbox.window.mountActiveTripFull(slot, { draft: liveDraft, state: 'active' });
-      return { sb: sb, slot: slot, html: slot._innerHTML };
-    };
-
-    // ── (a) ONE row, ONE region, and the region holds exactly those three ──
-    const cond = mkCondCard();
-    const run = mountLive(cond);
-    const html = run.html;
-    t.assert((html.match(/class="atf-cond-more"/g) || []).length === 1
-      && html.indexOf('id="atf-cond-more"') !== -1,
-      'exactly one detail row is rendered (not one per block)');
-    t.assert(html.indexOf('aria-controls="atf-cond-detail"') !== -1
-      && html.indexOf('<div class="atf-cond-detail" id="atf-cond-detail">') !== -1,
-      'the row names the region it governs');
-    const rowAt = html.indexOf('class="atf-cond-more"');
-    const regionAt = html.indexOf('<div class="atf-cond-detail" id="atf-cond-detail">');
-    const gridAt = html.indexOf('atf-cond-grid');
-    const sunAt = html.indexOf('atf-sun-row');
-    const stripAt = html.indexOf('atf-hstrip');
-    const hourLblAt = html.indexOf('atf-hourly-lbl');
-    t.assert(rowAt !== -1 && regionAt > rowAt,
-      'the row precedes the region it collapses');
-    // The strip and its label are the two blocks that used to VANISH from a
-    // late-evening run: the card clamps the strip to the end of the LOCAL day,
-    // so a fixture reading `now + 1h` puts its readings past midnight and the
-    // card correctly renders nothing. That is the PRODUCT rule, so it is
-    // asserted here directly — the fixture's pinned clock is what makes this
-    // block reachable at any hour, and losing the pin would silently turn the
-    // two positional assertions below into tautologies.
-    t.assert(stripAt !== -1 && hourLblAt !== -1,
-      'precondition: the hourly strip and its label actually rendered, so the '
-        + 'order assertions below measure real markup (strip=' + stripAt + ', lbl=' + hourLblAt + ')');
-    t.assert(gridAt > regionAt && sunAt > regionAt && stripAt > regionAt && hourLblAt > regionAt,
-      'the metric grid, the sun row and the hourly strip all live INSIDE the region');
-    t.assert(gridAt < sunAt && sunAt < hourLblAt && hourLblAt < stripAt,
-      'the region keeps the card\'s own order: grid → sun → hourly label → strip');
-    // Hazards are appended to `html`, never to `detailHtml`: a warning must not
-    // disappear because the user collapsed "detail".
-    t.assert(mjsSrc.indexOf('detailHtml += liveHaz') === -1
-      && mjsSrc.indexOf('if (liveHaz) html += liveHaz;') > regionAt - 1,
-      'hazard rows are appended outside the detail region');
-
-    // ── (b) The hide is a CLASS on the card, never an inline display ──────
-    // The card-level ▾/▸ writes `style.display` on the card's direct children,
-    // so an inline hide here would be cleared by every re-expand of the card —
-    // the grid back on screen while this control still read "collapsed".
-    const detailFn = (mjsSrc.match(/function _wireAtfCondDetail\(slotEl\) \{[\s\S]*?\n\}/) || [''])[0];
-    t.assert(detailFn.indexOf('style.display') === -1
-      && detailFn.indexOf("classList.toggle('atf-cond-detail-collapsed'") !== -1,
-      'the detail state is a card class, never an inline display');
-    t.assert(stripCssComments(mjsSrc)
-      .indexOf('.atf-card.atf-cond-detail-collapsed .atf-cond-detail { display:none; }') !== -1,
-      'one stylesheet rule hides the whole region');
-
-    // ── (c) The control itself: ▾/▸, aria-expanded, its OWN key ──────────
-    // COLLAPSED BY DEFAULT (user request). This flipped from "a missing key
-    // means expanded" — the detail is a SECOND, inner level, and opening the
-    // card used to open it too, so the card arrived already tall. The KEY and
-    // its persistence are unchanged; only the no-key-yet answer flipped, and the
-    // shipped markup agrees (▸ + aria-expanded="false") so the pre-hydration
-    // paint matches what the wirer will decide.
-    t.assert(cond.chev.textContent === '▸' && cond.more.getAttribute('aria-expanded') === 'false',
-      'the detail starts COLLAPSED (▸) — a missing key now means collapsed');
-    t.assert(cond.classes['atf-cond-detail-collapsed'] === true,
-      'the region is collapsed on first paint');
-    t.assert(typeof cond.handlers['more:click'] === 'function', 'the detail row is wired');
-    cond.handlers['more:click']({ stopPropagation: function () {} });
-    t.assert(cond.chev.textContent === '▾' && cond.more.getAttribute('aria-expanded') === 'true'
-      && !cond.classes['atf-cond-detail-collapsed'],
-      'clicking EXPANDS the region (▾ + the card class cleared)');
-    t.assert(run.sb.storage['td_atf_cond_details_expanded'] === '1',
-      'the detail expansion persists under its own key');
-    t.assert(run.sb.storage['td_atf_cond_card_expanded'] === undefined,
-      'the card-level key is untouched by the detail control');
-    cond.handlers['more:click']({ stopPropagation: function () {} });
-    t.assert(cond.chev.textContent === '▸' && cond.classes['atf-cond-detail-collapsed'] === true,
-      'a second click collapses it again');
-
-    // The card control is a different level and moves nothing here: collapsing
-    // the CARD hides its children by style, it must not rewrite the detail key.
-    // Compared against the value the detail control actually left, rather than
-    // a hardcoded one — the invariant is "untouched", not "a particular value".
-    const detailKeyBefore = run.sb.storage['td_atf_cond_details_expanded'];
-    cond.handlers['card:click']({ stopPropagation: function () {} });
-    t.assert(run.sb.storage['td_atf_cond_card_expanded'] === '0'
-      && run.sb.storage['td_atf_cond_details_expanded'] === detailKeyBefore,
-      'collapsing the card leaves the detail key alone (two independent levels)');
-
-    // ── (d) A persisted collapse re-applies on the next mount ────────────
-    const cond2 = mkCondCard();
-    mountLive(cond2, { td_atf_cond_details_expanded: '0' });
-    t.assert(cond2.chev.textContent === '▸' && cond2.classes['atf-cond-detail-collapsed'] === true,
-      'a persisted detail collapse re-applies on the next mount');
-
-    // ── (e) An older card with no detail row is never a crash ───────────
-    const cond3 = mkCondCard({ noDetailRow: true });
-    const run3 = mountLive(cond3);
-    t.assert(run3.html.indexOf('atf-cond-grid') !== -1
-      && !cond3.classes['atf-cond-detail-collapsed'],
-      'no row → nothing toggled and nothing thrown (the region stays open)');
   });
 
   await tester.group('Quick Log card: the purple accent + the SAME canonical ▾ collapse', (t) => {

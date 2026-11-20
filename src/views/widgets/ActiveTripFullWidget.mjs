@@ -2432,47 +2432,13 @@ function _atfOpenGearPackPanel(opener) {
 }
 
 function _atfConditionsCardHtml(draft, wData, state, briefDayIdx) {
+  // Live Conditions card removed from the Active Trip full widget (user request).
+  return '';
   try {
-    // NO PAYLOAD IS A STATE, NOT AN ABSENCE. This used to `return ''`, which left
-    // `[data-atf-cond-slot]` at zero characters: the Conditions section simply
-    // vanished from the pane — no heading, no explanation, nothing to tap.
-    // Measured on the served app: with the demo provider answering (no key) the
-    // card rendered 2164 chars; with a key CONFIGURED and the live fetch not yet
-    // landed (or failed), `getWeatherData` answers null and the whole card
-    // disappeared — the section you configured an API key FOR. The pane still
-    // reserves the slot, so the user is left looking at a gap.
-    //
-    // So the card renders its head and says which of the two it is: a fetch in
-    // flight is a loading state, a settled-with-nothing fetch is unavailable,
-    // and the hint names the two things that actually cause it. The ↻ rides in
-    // the head when one is possible, so the empty state is also the way back.
     if (!wData || typeof wData !== 'object') {
       var atfLoading = (typeof window !== 'undefined' && window.__tdForecastFetched === false);
-      var atfEmpty = '<div class="atf-cond-empty">'
-        + '<div class="atf-cond-empty-msg">'
-        + _esc(_t(
-          atfLoading ? 'widget.activeTrip.conditions.loading' : 'widget.activeTrip.conditions.unavailable',
-          atfLoading ? 'Fetching conditions for this trip…' : 'Conditions are not available for this trip right now.'
-        ))
-        + '</div>'
-        + (atfLoading ? '' : '<div class="atf-cond-empty-hint">'
-          + _esc(_t('widget.activeTrip.conditions.unavailableHint',
-            'Check your connection or your weather API key, then refresh.')) + '</div>')
-        + '</div>';
-      return '<div class="atf-card" data-atf-card="conditions" style="--atf-acc:#38bdf8;">'
-        + '<div class="atf-card-head">'
-        + '<span class="atf-card-title"><span class="atf-chip" aria-hidden="true">⛅</span> '
-        + _esc(_t('widget.activeTrip.conditions.title', 'Conditions')) + '</span>'
-        + '<span class="atf-cond-head-right">'
-        + _atfCondRefreshHtml(draft)
-        + _atfCondOpenForecastHtml()
-        + '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="'
-        + _esc(_t('widget.activeTrip.card.toggleAria', 'Collapse or expand this card')) + '" title="'
-        + _esc(_t('widget.activeTrip.card.toggleTitle', 'Collapse/Expand')) + '">▾</button>'
-        + '</span>'
-        + '</div>'
-        + atfEmpty
-        + '</div>';
+      var atfEmpty = '';
+      return '';
     }
     var cur = (wData.current && typeof wData.current === 'object') ? wData.current : null;
     var days = Array.isArray(wData.days) ? wData.days : [];
@@ -3294,14 +3260,6 @@ function _wireAtfCondHeadTools(slotEl) {
 
 function _wireAtfCardToggles(slotEl) {
   _wireAtfCardToggle(slotEl, '[data-atf-card="status"]', 'td_atf_status_card_expanded');
-  _wireAtfCardToggle(slotEl, '[data-atf-card="conditions"]', 'td_atf_cond_card_expanded');
-  // ...and the Conditions card's own inner detail disclosure, which the card
-  // control above leaves alone (a different level, its own key).
-  _wireAtfCondDetail(slotEl);
-  // ...and the head's tools (↻ refresh + open the full forecast), wired
-  // alongside them for the same reason (every re-render hands us a fresh set of
-  // buttons).
-  _wireAtfCondHeadTools(slotEl);
   // The Quick Log card takes the same toggle (user request). Its own key, so a
   // user who keeps the moments open and dismisses the summary cards gets back
   // exactly what they set, per card.
@@ -5095,13 +5053,7 @@ function mountActiveTripFull(slotEl, props) {
           // alone when there is no card to put it in (plugin off, no bridge).
           ((companionCardHtml || activeStatusHtml) ? '<div class="atf-companion-host">' + (companionCardHtml || activeStatusHtml) + '</div>' : '') +
 
-          // Conditions card lives in a dedicated slot so a late weather
-          // fill (e.g. after an app restart, when the bridge kicks its
-          // async fetch) can re-render the card in place once real data
-          // lands — otherwise the pane stays without conditions until the
-          // panel is reopened. The card renders in every state: pre-trip
-          // hazards, LIVE sun/hourly enrichment, and a completed-trip recap.
-          (wxEnabled ? '<div data-atf-cond-slot>' + (condCardHtml || '') + '</div>' : '') +
+
 
           // NOTE: no separate "Next Waypoint" card here (user request) — it is
           // folded into the Trip Status card at the top of this pane, so the
@@ -6173,8 +6125,7 @@ function mountActiveTripFull(slotEl, props) {
   // the panel with that day's Conditions card (mirrors the journal-full
   // day pills' remount wiring). The active index lives on the slot so the
   // weather-fill re-render below can respect it — and so the pills it redraws
-  // can be re-wired there (see _wireAtfDayPills).
-  _wireAtfDayPills(slotEl, props);
+  // Live Conditions card (and its day pills) removed (user request).
 
   // ── Route tab: mark a stop as a camp / resupply point ─────────────
   // The press persists through the store's own toggle + save, then the row's
@@ -7180,52 +7131,7 @@ function mountActiveTripFull(slotEl, props) {
   }
 
 
-  // Conditions card re-render on late weather (user report: after an app
-  // restart the bridge kicks an async fill, and once real data lands the
-  // card must appear without reopening the panel). Re-renders only the
-  // conditions slot in place — tab selection, ticker and notes stay put.
-  try {
-    var condSlot = (slotEl.querySelector && typeof slotEl.querySelector === 'function')
-      ? slotEl.querySelector('[data-atf-cond-slot]') : null;
-    if (condSlot && wxEnabled &&
-        typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-      var wxListener = function () {
-        try {
-          if (!condSlot || typeof condSlot.innerHTML === 'undefined') return;
-          // The selected day pill rides along, or a late fill would re-render
-          // the card back to the un-narrowed "All" reading.
-          var fresh = _atfConditionsCardHtml(draft, _getWeather(), state,
-            slotEl.__atfBriefDay != null ? slotEl.__atfBriefDay : null);
-          condSlot.innerHTML = fresh || '';
-          // The re-rendered card needs its collapse toggle rewired (and the
-          // persisted collapsed state re-applied) — innerHTML drops listeners.
-          _wireAtfCardToggle(condSlot, '[data-atf-card="conditions"]', 'td_atf_cond_card_expanded');
-          // The detail disclosure is re-wired with it: the fresh markup carries
-          // no card class and a button with no listener, so a user who had
-          // collapsed the detail would watch the re-render hand it back open.
-          _wireAtfCondDetail(condSlot);
-          // The head's tools (↻ refresh + open the full forecast) ride along,
-          // or a late fill leaves a button with no listener — same reason as the
-          // card toggle and the day pills above.
-          _wireAtfCondHeadTools(condSlot);
-          // ...and its day pills: the row is drawn INSIDE that card, so the
-          // same re-render left the All / D1 / D2 buttons deaf (user report).
-          _wireAtfDayPills(slotEl, props);
-        } catch (_) { /* best-effort — a failed re-render never breaks the panel */ }
-      };
-      window.addEventListener('weather:updated', wxListener);
-      window.addEventListener('td:weather-updated', wxListener);
-      var _prevWxCleanup = (typeof slotEl.__atfCleanup === 'function') ? slotEl.__atfCleanup : null;
-      slotEl.__atfCleanup = function () {
-        if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
-          try { window.removeEventListener('weather:updated', wxListener); } catch (_) {}
-          try { window.removeEventListener('td:weather-updated', wxListener); } catch (_) {}
-        }
-        if (typeof _prevWxCleanup === 'function') { try { _prevWxCleanup(); } catch (_) {} }
-        slotEl.__atfCleanup = null;
-      };
-    }
-  } catch (_) { /* best-effort — slot may be absent in stubs */ }
+  // Live Conditions card removed (user request); no conditions slot or late-fill repaint.
 
   // Trip Dialer companion card re-render on a same-tab draft write (user
   // report: the trip start was updated but the card kept the OLD departure).
