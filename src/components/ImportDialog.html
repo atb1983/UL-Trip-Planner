@@ -1187,41 +1187,80 @@
           const norm = _stripCat(raw);
           return _knownMainCats.some(c => _stripCat(c) === norm || norm.indexOf(_stripCat(c)) === 0 || _stripCat(c).indexOf(norm) === 0);
         };
+        const _layerSub = (val) => {
+          const s = String(val == null ? '' : val).trim().toLowerCase().replace(/\s+/g, ' ');
+          if (/^(1[- ]?layer|layer[- ]?1|l1|base ?layer)$/.test(s)) return 'Active Layer';
+          if (/^(2[- ]?layer|layer[- ]?2|l2)$/.test(s)) return 'Static';
+          if (/^(3[- ]?layer|layer[- ]?3|l3|shell( layer)?)$/.test(s)) return 'Shell';
+          return '';
+        };
+        const _firstField = (obj, keys) => {
+          for (let i = 0; i < keys.length; i++) {
+            const k = keys[i];
+            if (obj && obj[k] != null && String(obj[k]).trim() !== '') return { key: k, value: String(obj[k]).trim() };
+          }
+          return null;
+        };
+
         parsedData.forEach(item => {
           const itemName = item.name || item.Name || item.item || item.Item || '';
           const itemDesc = item.description || item.Description || item.desc || item.Desc || item.notes || item.Notes || '';
           const itemTitle = item.title || item.Title || item.model || item.Model || item.product || item.Product || item.details || item.Details || '';
           const detectText = [itemName, itemDesc, itemTitle].filter(Boolean).join(' ').trim() || itemName;
+
+          // Normalize explicit CSV layer notation in subcategory fields
+          // (e.g. 2nd column = subcategory: 1-layer=Active Layer, 2-layer=Static, 3-layer=Shell).
+          const subField = _firstField(item, ['subCategory', 'subcategory', 'Subcategory', 'SubCategory', 'sub_category', 'layer', 'Layer']);
+          let explicitLayerSub = subField ? _layerSub(subField.value) : '';
+          if (subField && explicitLayerSub) {
+            item.subCategory = explicitLayerSub;
+            item.subcategory = explicitLayerSub;
+          } else if (subField) {
+            // Also normalize if the value contains "1-layer"/"2-layer"/"3-layer" tokens.
+            const m = /(^|[^0-9])(1[- ]?layer|2[- ]?layer|3[- ]?layer)([^0-9]|$)/i.exec(subField.value);
+            if (m) {
+              explicitLayerSub = _layerSub(m[2]);
+              if (explicitLayerSub) { item.subCategory = explicitLayerSub; item.subcategory = explicitLayerSub; }
+            }
+          }
+
           const detected = window.globalGearDetection.detect(detectText);
-          if (!detected) return;
 
           const curCat = (item.category && String(item.category).trim()) || (item.Category && String(item.Category).trim()) || '';
           const curSub = (item.subCategory && String(item.subCategory).trim()) || (item.subcategory && String(item.subcategory).trim()) || (item.SubCategory && String(item.SubCategory).trim()) || '';
           const catKnown = _isKnownCategory(curCat);
-          if (detected.category && (!curCat || !catKnown)) {
+
+          // Explicit clothing layer subcategory implies Clothing category.
+          if (explicitLayerSub && (!curCat || !catKnown || _stripCat(curCat).indexOf('clothing') === -1)) {
+            item.category = 'Clothing 🧥';
+            item.Category = 'Clothing 🧥';
+          }
+
+          if (detected && detected.category && (!curCat || !_isKnownCategory((item.category || item.Category || '').toString()))) {
             item.category = detected.category;
             item.Category = detected.category;
           }
+
           // When category is corrected to a detected clothing/specific subcategory, prefer the detected subcategory.
           const finalCat = (item.category && String(item.category).trim()) || (item.Category && String(item.Category).trim()) || curCat;
           const finalCatKnown = _isKnownCategory(finalCat);
-          if (detected.subCategory && ((!curSub && finalCatKnown) || (!catKnown && detected.category && finalCat === detected.category))) {
+          if (detected && detected.subCategory && !explicitLayerSub && ((!curSub && finalCatKnown) || (!catKnown && detected.category && finalCat === detected.category))) {
             item.subCategory = detected.subCategory;
             item.subcategory = detected.subCategory;
           }
 
-          if ((!item.weight || item.weight === '0' || item.weight === 0 || item.Weight === '0' || item.Weight === 0) && detected.weightEstimateGrams) {
+          if (detected && (!item.weight || item.weight === '0' || item.weight === 0 || item.Weight === '0' || item.Weight === 0) && detected.weightEstimateGrams) {
             item.weight = detected.weightEstimateGrams;
           }
-          if ((!item.bestForTemp || !String(item.bestForTemp).trim()) && detected.bestForTemp) {
+          if (detected && (!item.bestForTemp || !String(item.bestForTemp).trim()) && detected.bestForTemp) {
             item.bestForTemp = detected.bestForTemp;
           }
-          if ((!item.bestForActivity || !String(item.bestForActivity).trim()) && detected.bestForActivity) {
+          if (detected && (!item.bestForActivity || !String(item.bestForActivity).trim()) && detected.bestForActivity) {
             item.bestForActivity = detected.bestForActivity;
           }
           // Backpack specs: detect capacity (e.g. "18L" in name) and derived
           // comfort weight so imported backpacks can prefill Capacity/Comfort.
-          if (detected.isBackpack === true || detected.category === 'Backpack 🎒') {
+          if (detected && (detected.isBackpack === true || detected.category === 'Backpack 🎒')) {
             const hasIsBackpack = item.isBackpack === true || item.isBackpack === 1 || item.isBackpack === '1' || item.IsBackpack === true || item.IsBackpack === '1';
             if (!hasIsBackpack) item.isBackpack = true;
             const curCap = (item.capacityL != null && item.capacityL !== '') ? item.capacityL : (item.CapacityL != null && item.CapacityL !== '' ? item.CapacityL : item.capacity);
