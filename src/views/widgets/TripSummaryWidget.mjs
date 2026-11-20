@@ -728,7 +728,10 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
           { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? tlHost : null; } },
           Object.assign({}, trip || {}, mp || {}),
           tlCs,
-          { hideChecks: true, sources: tlDays ? { journal: { days: tlDays } } : null }
+          // expandEarlier: a finished trip's log is a record — the summary shows
+          // every row inline instead of folding the start into "Earlier"
+          // (user request 2026-11-20).
+          { hideChecks: true, expandEarlier: true, sources: tlDays ? { journal: { days: tlDays } } : null }
         );
       }
     } catch (_) { /* the tab keeps its host; a missing bridge is an empty log */ }
