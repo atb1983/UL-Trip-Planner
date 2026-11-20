@@ -85,7 +85,7 @@
  * someone else's breakfast.
  */
 
-import { BUNDLED_MEALS, MEAL_SLOTS, MEAL_KINDS, MEAL_ACTIVITY_KINDS } from '../services/MealCatalog.mjs';
+import { BUNDLED_MEALS, MEAL_SLOTS, MEAL_KINDS } from '../services/MealCatalog.mjs';
 import { deriveShoppingItems, countToBuy } from '../services/MealShoppingList.mjs';
 import { mealText } from '../services/MealPlanner.mjs';
 
@@ -100,6 +100,9 @@ export const MEAL_LIBRARY_VERSION = 1;
 const MAX_USER_MEALS = 200;
 const MAX_TEXT = 160;
 const MAX_LIST = 24;
+// Activities plus the reader's own tags. Four is the activity vocabulary; the
+// rest is headroom for labels like `vegan` or `winter`.
+const MAX_BESTFOR = 12;
 
 function _store() {
   try {
@@ -184,14 +187,17 @@ export function normalizeMeal(raw, idPrefix) {
     portions: Math.round(_positive(raw.portions, 1, 50) || 1),
     temps: _strList(raw.temps).slice(0, 8),
     tags: _strList(raw.tags).slice(0, 8),
-    // The activities a meal claims, from the catalogue's closed vocabulary. A
-    // user meal may state it too, and it has to SURVIVE an edit: `updateMeal`
+    // What the meal suits: the four activity kinds the planner reads, plus any
+    // other tag the reader typed. The activity words are a closed vocabulary
+    // (`MealPlanner.mealBestFor` filters to them, so `running` is no claim); a
+    // free tag is a label that is kept and shown and never used to exclude the
+    // meal from a trip. Both have to SURVIVE an edit: `updateMeal`
     // re-normalizes the whole document, so a field not listed here is silently
     // dropped the first time the user changes a serving of their own recipe.
     bestFor: _strList(raw.bestFor)
       .map(function (k) { return String(k || '').toLowerCase(); })
-      .filter(function (k) { return MEAL_ACTIVITY_KINDS.indexOf(k) !== -1; })
-      .slice(0, 4),
+      .filter(function (k, i, list) { return !!k && list.indexOf(k) === i; })
+      .slice(0, MAX_BESTFOR),
     icon: _str(raw.icon, 8),
     en: en,
     es: side('es'),

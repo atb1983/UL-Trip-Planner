@@ -9552,19 +9552,20 @@ function _packOpenHtml() {
         '<input id="hnp-m-portions" type="number" min="1" max="50" inputmode="numeric" value="' + _esc(portionsVal) + '" aria-describedby="hnp-m-portions-hint" />' +
         '<div class="hnp-hint" id="hnp-m-portions-hint">' + _esc(_t('panel.hydrationNutrition.fieldPortionsHint', 'The weight above is for ONE of them.')) + '</div>' +
       '</div>' +
-      // WHICH TRIPS this meal suits — the same bubbles the gear editor uses: a
-      // chip per activity, an inline input and one-tap suggestions. The list is
-      // `bestFor`, the field `MealPlanner.suitabilityFor` filters autofill on,
-      // so a meal written for a run stops being offered on a ride (user request:
-      // "add something similar [to the gear tag bubbles] so we can [add] tags
-      // such as activity"). The vocabulary is CLOSED for that reason: a typo
-      // would silently make the meal unusable on every trip.
+      // WHAT THIS MEAL SUITS — the same bubbles the gear editor uses: a chip per
+      // entry, an inline input and one-tap suggestions. The list is `bestFor`:
+      // the four ACTIVITIES (the vocabulary `MealPlanner.suitabilityFor` filters
+      // autofill on, so a meal written for a run stops being offered on a ride)
+      // plus any other tag the reader types (user request: "it should allow me
+      // to have more tags, not just the activity tags"). The activity words are
+      // the only closed vocabulary: `mealBestFor` ignores every other entry, so
+      // a free tag is a label and can never exclude the meal from a trip.
       '<div class="hnp-field">' +
         '<span id="hnp-m-bestfor-label">' + _esc(_t('panel.hydrationNutrition.fieldActivities', 'Activities it suits')) + '</span>' +
         '<div class="hnp-bestfor" role="group" aria-labelledby="hnp-m-bestfor-label">' +
           '<div class="hnp-bestfor-chips" id="hnp-m-bestfor-display"></div>' +
           '<input type="text" class="hnp-bestfor-input" id="hnp-m-bestfor-input" autocomplete="off"' +
-            ' maxlength="12" aria-describedby="hnp-m-bestfor-hint"' +
+            ' maxlength="24" aria-describedby="hnp-m-bestfor-hint"' +
             ' placeholder="' + _esc(_t('panel.hydrationNutrition.fieldActivitiesPlaceholder', '+ Type an activity and press Enter')) + '" />' +
           '<div class="hnp-bestfor-suggest" id="hnp-m-bestfor-suggest">' +
             ['run', 'bike', 'hike', 'walk'].map(function (k) {
@@ -9724,18 +9725,19 @@ function _packOpenHtml() {
         if (iconOpenBtn && typeof iconOpenBtn.focus === 'function') iconOpenBtn.focus();
       }
     });
-    // ── The activity bubbles' state and paint ────────────────────────────
+    // ── The suitability bubbles' state and paint ─────────────────────────
     // ONE owner for the list being edited: `bestFor` below. A chip, the inline
     // input and a suggestion are three gestures on the same array, and the
     // submit handler reads the array — never the DOM — so what is saved is what
-    // the reader sees.
-    var BEST_FOR_PICKS = ['run', 'bike', 'hike', 'walk'];
+    // the reader sees. A stored entry is seeded through the same normaliser the
+    // input uses, so "Running" and run are one chip and nothing is dropped just
+    // because it is not one of the four activities.
     var bestFor = [];
     (function seedBestFor() {
       var list = (meal && Array.isArray(meal.bestFor)) ? meal.bestFor : [];
       for (var bi = 0; bi < list.length; bi++) {
-        var k = String(list[bi] || '').toLowerCase();
-        if (BEST_FOR_PICKS.indexOf(k) !== -1 && bestFor.indexOf(k) === -1) bestFor.push(k);
+        var k = _mealTagKey(list[bi]);
+        if (k && bestFor.indexOf(k) === -1) bestFor.push(k);
       }
     })();
     var paintBestFor = function () {
@@ -9760,9 +9762,12 @@ function _packOpenHtml() {
         }
       }
     };
+    // Any non-empty entry lands: an activity word folds into its kind, every
+    // other tag is kept as the reader's own label. Only an empty entry is
+    // refused, so the field never claims a tag that was not added.
     var addBestFor = function (raw) {
-      var k = String(raw == null ? '' : raw).toLowerCase().trim();
-      if (BEST_FOR_PICKS.indexOf(k) === -1) return false;
+      var k = _mealTagKey(raw);
+      if (!k) return false;
       if (bestFor.indexOf(k) === -1) bestFor.push(k);
       paintBestFor();
       return true;
@@ -9779,8 +9784,8 @@ function _packOpenHtml() {
           bestForInput.value = '';
           bestForInput.removeAttribute('aria-invalid');
         } else {
-          // The vocabulary is closed, and the hint says so by naming it: a
-          // silently ignored word is how "running" becomes no filter at all.
+          // Nothing to add (an empty entry): the field says so instead of
+          // pretending a tag landed.
           bestForInput.setAttribute('aria-invalid', 'true');
         }
       });
@@ -9875,12 +9880,44 @@ function _packOpenHtml() {
     }, 60);
   }
 
-  /** The reader-facing name of an activity kind (`run` → Running). */
+  /**
+   * The reader-facing name of a `bestFor` entry.
+   *
+   * The four activities have a translated name; any other tag is the reader's
+   * own word, title-cased for the chip and never translated (translating a tag
+   * would invent a vocabulary the user did not choose).
+   */
   function _activityLabel(kind) {
     if (kind === 'run') return _t('panel.hydrationNutrition.activityRun', 'Running');
     if (kind === 'bike') return _t('panel.hydrationNutrition.activityBike', 'Cycling');
     if (kind === 'hike') return _t('panel.hydrationNutrition.activityHike', 'Hiking');
-    return _t('panel.hydrationNutrition.activityWalk', 'Walking');
+    if (kind === 'walk') return _t('panel.hydrationNutrition.activityWalk', 'Walking');
+    return String(kind == null ? '' : kind).split(' ').map(function (word) {
+      return word ? word.charAt(0).toUpperCase() + word.slice(1) : '';
+    }).join(' ');
+  }
+
+  /**
+   * A typed or stored `bestFor` entry, as the key the meal keeps.
+   *
+   * An activity word collapses to its kind through the planner's OWN
+   * `activityKind` ("trail running" → run, "gravel ride" → bike), so a typed
+   * synonym filters autofill exactly like the suggestion chip does. Anything
+   * else stays as the reader wrote it — lower-cased, single-spaced, bounded —
+   * because it is a label (`vegan`, `kids`, `winter`) that only needs to be
+   * stored and shown. The planner ignores it (see `MealPlanner.mealBestFor`),
+   * so a custom tag can never be read as "this trip does not match".
+   */
+  function _mealTagKey(raw) {
+    var text = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim().toLowerCase();
+    if (!text) return '';
+    if (text.length > 24) text = text.slice(0, 24).trim();
+    var planner = _planner();
+    var kind = '';
+    try {
+      kind = (planner && typeof planner.activityKind === 'function') ? planner.activityKind(text) : '';
+    } catch (_) { kind = ''; }
+    return kind || text;
   }
 
   // ═══ Mount / unmount ═════════════════════════════════════════════════════
