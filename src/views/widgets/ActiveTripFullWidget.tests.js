@@ -2794,9 +2794,20 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     };
     sb.sandbox.window.WaypointCheckins = {
       waypointId: function (wp, i) { return (wp && wp.id) ? String(wp.id) : 'wp-' + i; },
+      EVENT: 'td:waypoint-checkin',
       loadCheckins: function () { return []; },
-      recordCheckin: function (list, rec) { saved.push(rec); return (list || []).concat([rec]); },
-      saveCheckins: function () {},
+      // The store is the ONE writer: the panel must call `checkIn` with the
+      // canonical id inputs, and never keep its own record/save copy (user
+      // request 2026-11-20).
+      checkIn: function (store, draft, opts) {
+        var wp = (opts.waypoints || [])[opts.index] || null;
+        var wpId = wp ? this.waypointId(wp, opts.index) : 'wp-' + opts.index;
+        var rec = { wpId: wpId, routeKey: opts.routeKey, timestamp: 1 };
+        saved.push(rec);
+        return { ok: true, skipped: false, returned: false, wpId: wpId, routeKey: opts.routeKey, checkins: [rec] };
+      },
+      recordCheckin: function () { throw new Error('the panel must not write its own record'); },
+      saveCheckins: function () { throw new Error('the panel must not save on its own'); },
     };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
 

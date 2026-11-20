@@ -838,17 +838,20 @@
      */
     function checkIn(wpIdx) {
       var wp = wps[wpIdx];
-      if (!wp || !WC || typeof WC.recordCheckin !== 'function' || typeof WC.saveCheckins !== 'function') {
-        return false;
-      }
-      var routeKey = _routeKey(data);
-      var rec = { wpId: _wpId(WC, wp, wpIdx), routeKey: routeKey, timestamp: Date.now() };
-      var coords = _wpCoords(wp);
-      if (coords) { rec.lat = coords.lat; rec.lon = coords.lon; }
+      if (!wp || !WC || typeof WC.checkIn !== 'function') return false;
+      // ONE writer (`WaypointCheckins.checkIn`): the canonical id, the stop's
+      // coordinates and the announcement are the store's rules, so this row and
+      // every other check-in surface record the same shape (user request
+      // 2026-11-20).
+      var res = null;
       try {
-        var existing = WC.loadCheckins(window.localStorage, routeKey) || [];
-        WC.saveCheckins(WC.recordCheckin(existing, rec), window.localStorage);
+        res = WC.checkIn(window.localStorage, null, {
+          waypoints: wps,
+          index: wpIdx,
+          routeKey: _routeKey(data)
+        });
       } catch (_) { return false; }
+      if (!res || !res.ok) return false;
       try {
         if (typeof window.globalShowToast === 'function') {
           window.globalShowToast('✅ ' + _t('widget.tripRoute.checkedIn', 'Checked in')
