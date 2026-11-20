@@ -375,7 +375,6 @@ globalThis.tdRecommendedStartInfo = function tdRecommendedStartInfo(state) {
   var now = new Date();
   var base = (state && state.startDate) ? new Date(state.startDate) : now;
   if (isNaN(base.getTime())) base = now;
-  var minMs = now.getTime() + 5 * 60 * 1000;
   var temp = null;
   if (typeof window !== 'undefined' && window.__tdLastWeatherData &&
       typeof window.__tdLastWeatherData.temp === 'number') {
@@ -418,10 +417,16 @@ globalThis.tdRecommendedStartInfo = function tdRecommendedStartInfo(state) {
     activity: activityLabel
   };
 
-  if (recMs < minMs) {
+  // The SAME rule TripTimeAdvisor.recommendedDepart states (user report
+  // 2026-11-20): the dawn window while it is still ahead, otherwise the trip's
+  // own planned start. This used to clamp to `now + 5 min`, so the pill said
+  // 15:06 while the forecast timeline said 15:10 four minutes later — a floor
+  // on the clock cannot be a recommendation two surfaces agree on.
+  if (recMs < now.getTime()) {
     if (now.getTime() < sunset.getTime() - 30 * 60000) {
-      // Sunrise already passed but there's daylight left — depart ASAP.
-      recMs = Math.max(minMs, now.getTime());
+      // Sunrise already passed but there's daylight left — depart ASAP, and
+      // "ASAP" is stated as the plan's own start, not a moving minute.
+      recMs = Math.max(base.getTime(), recMs);
       reasonKey = hot ? 'designer.when.rec.startLateHot' : 'designer.when.rec.startLate';
       reasonVars = { sunset: tdClock(sun.sunset), temp: temp === null ? '' : String(Math.round(temp)) };
     } else {

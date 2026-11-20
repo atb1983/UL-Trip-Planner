@@ -247,5 +247,28 @@ group('public API exposure', (t) => {
   assert(t, /window\.TripTimeAdvisor\s*=/.test(src), 'attaches window.TripTimeAdvisor');
 });
 
+// ── One clock, not two (user report 2026-11-20) ──────────────────
+// The advisor clamped its recommended instant but then formatted the ISO from
+// `sunrise + buffer`, so `iso` and `time` described different moments: the
+// on-trail log dropped its Best start as "before the trip" while the forecast
+// timeline re-pinned the same row to the wall clock. And `recommendedReturn`
+// added a FRACTIONAL `(durationDays - 1)` day, so a 1.1-day plan advertised a
+// return 2h24m after sunset.
+group('one clock: iso and time agree, and the return is a calendar day', (t) => {
+  const SUN_TODAY = { sunrise: 8 * 60 + 24, sunset: 18 * 60 + 6 };
+  const today = new Date();
+  today.setHours(14, 41, 0, 0);
+  const dep = TripTimeAdvisor.recommendedDepart({ startDate: today.toISOString(), activity: 'hike' }, SUN_TODAY);
+  t(TripTimeAdvisor.parseTimeToMinutes(dep.time) === TripTimeAdvisor.parseTimeToMinutes(dep.iso),
+    'the 12-hour label and the ISO name the same instant (got ' + dep.time + ' / ' + dep.iso + ')');
+  t(/^\d{2}:\d{2}$/.test(dep.iso), 'the ISO is a real 24-hour clock (got ' + dep.iso + ')');
+
+  const start = new Date(2026, 10, 20, 14, 41);
+  const ret = (dur) => TripTimeAdvisor.recommendedReturn({ durationDays: dur }, start, SUN_TODAY);
+  t(ret(1.1) === '6:06 PM', 'a 1.1-day plan returns at SUNSET, not 2h24m after it (got ' + ret(1.1) + ')');
+  t(ret(1.9) === '6:06 PM', 'a fractional duration rounds to its calendar day (got ' + ret(1.9) + ')');
+  t(ret(2) === '6:06 PM', 'a whole two-day plan still ends on its second evening (got ' + ret(2) + ')');
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed === 0 ? 0 : 1);

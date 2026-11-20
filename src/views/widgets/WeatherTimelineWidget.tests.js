@@ -1572,7 +1572,8 @@ const tester = new SimpleTester();
     const repinned = JSON.parse(vm.runInContext('JSON.stringify(_futureEvents(' + JSON.stringify(movingDays['1']) + '))', futureCtx))
       .find((e) => e.pin === 'depart');
     t.assert(repinned && repinned.title === 'Best depart' && repinned.startedLate === false
-      && repinned.sub.indexOf('ideal window has passed') !== -1,
+      && repinned.sub.indexOf('ideal window has passed') !== -1
+      && repinned.time === movingDays['1'].departTime,
       'a MOVING trip keeps the plain "Best depart" copy (got: ' + (repinned && repinned.sub) + ')');
     const notLeftDays = roster(mkCtx());
     const repinnedIdle = JSON.parse(vm.runInContext('JSON.stringify(_futureEvents(' + JSON.stringify(notLeftDays['1']) + '))', ctx))
