@@ -495,6 +495,25 @@
     + '</div>';
   }
 
+  /**
+   * Special state when the trip has not started yet: nothing can be logged until
+   * the trip actually begins (deployment alone is not a start).
+   */
+  function onTrailNotStartedHtml() {
+    var title = _t('widget.hydration.onTrailNotStartedTitle', 'Trip not started yet');
+    var body = _t(
+      'widget.hydration.onTrailNotStartedBody',
+      'Start your trip to log what you eat and drink on trail. Logging isn\'t available before your trip begins.'
+    );
+    return '<div class="htot htot--not-started" data-htot-body="1" data-htot-not-started="1">'
+      + '<div class="htot-not-started" role="status">'
+        + '<span class="htot-not-started-ico" aria-hidden="true">⏳</span>'
+        + '<p class="htot-not-started-title">' + _esc(title) + '</p>'
+        + '<p class="htot-not-started-body">' + _esc(body) + '</p>'
+      + '</div>'
+    + '</div>';
+  }
+
   function onTrailCss() {
     return ''
       + '.gconfirm-message .htot{text-align:left}'
@@ -546,6 +565,11 @@
       + '.htot-day-now{width:5px;height:5px;border-radius:50%;background:#6ee7b7}'
       + '.htot-reply{margin:2px 0 0;color:#6ee7b7;font:800 10.5px/1.35 Inter,system-ui,sans-serif;text-align:left}'
       + '.htot-reply:empty{display:none}'
+      + '.htot--not-started{align-items:center;justify-content:center;min-height:120px}'
+      + '.htot-not-started{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px;text-align:center}'
+      + '.htot-not-started-ico{font-size:28px;line-height:1}'
+      + '.htot-not-started-title{margin:0;font:800 13px/1.35 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc)}'
+      + '.htot-not-started-body{margin:0;max-width:30ch;font:600 12px/1.5 Inter,system-ui,sans-serif;color:var(--text-secondary,#94a3b8)}'
       + '@media (prefers-reduced-motion:reduce){.htot-fill{transition:none}}';
   }
 
@@ -913,6 +937,26 @@
       : _t('widget.hydration.onTrailReplyRemoved', 'Removed {name}').replace('{name}', name);
   }
 
+  // Has the trip actually STARTED? Deployment alone is not a start — logging is
+  // unavailable until the trip is active/started (same semantics as the widget).
+  function _tripHasStarted() {
+    try {
+      if (typeof window === 'undefined') return false;
+      if (typeof window.atDeriveTripState === 'function') {
+        if (window.atDeriveTripState() === 'active') return true;
+      }
+      if (window.localStorage) {
+        var raw = window.localStorage.getItem('td_active_trip_confirm_state');
+        if (raw) {
+          var st = JSON.parse(raw);
+          if (st && st.tripState === 'active') return true;
+          if (st && st.startedAt) return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
   /**
    * Open a meal's step-by-step guide. The guide belongs to the HNP panel: its
    * mount publishes `openMealGuide`, so this door lands on the same pane, steps
@@ -943,6 +987,9 @@
   /**
    * Show the On-trail dialog. Returns the dialog's control object (or null when
    * the shared dialog is not on the page, so a caller can fall back).
+   *
+   * Before the trip has actually started, logging is unavailable: show a special
+   * not-started state with no log rows or actions.
    */
   function openOnTrailDialog() {
     try {
@@ -950,6 +997,17 @@
         ? window.globalShowConfirmDialogV2 : null;
       if (!show) return null;
       _ensureCss();
+      if (!_tripHasStarted()) {
+        var notStartedApi = show({
+          title: _t('widget.hydration.onTrailTitle', 'On trail'),
+          messageHtml: onTrailNotStartedHtml(),
+          closeOnly: true,
+          confirmLabel: _t('widget.hydration.onTrailDone', 'Done'),
+          confirmTone: 'positive',
+          type: 'info'
+        });
+        return notStartedApi || null;
+      }
       var openPart = '';
       var items = _items();
       var day = todayISO();
@@ -1138,7 +1196,7 @@
   }
 
 export {
-  openOnTrailDialog, onTrailBodyHtml, onTrailGuideHtml, onTrailGroups, onTrailTotals, onTrailLitres,
+  openOnTrailDialog, onTrailBodyHtml, onTrailGuideHtml, onTrailNotStartedHtml, onTrailGroups, onTrailTotals, onTrailLitres,
   onTrailCategory, onTrailCss, todayISO, toggleOnTrailItem, toggleOnTrailWaterRow,
   logOnTrailPart, onTrailPartAmounts, sumRowLitres,
   onTrailUnits, onTrailUnitAmounts, sumRowUnits, logOnTrailUnits, toggleOnTrailUnitsRow,

@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  onTrailBodyHtml, onTrailGuideHtml, onTrailGroups, onTrailTotals, onTrailLitres,
+  onTrailBodyHtml, onTrailGuideHtml, onTrailNotStartedHtml, onTrailGroups, onTrailTotals, onTrailLitres,
   onTrailCategory, onTrailCss, todayISO, onTrailPartAmounts, sumRowLitres,
   onTrailUnits, onTrailUnitAmounts, sumRowUnits, onTrailTripTotals, onTrailTripHtml,
 } from './HydrationOnTrailDialog.mjs';
@@ -272,4 +272,16 @@ test('the step-by-step opens IN the dialog, with one way back to the list', () =
 test('today is the reader own date, not UTC', () => {
   assert.equal(todayISO(new Date(2026, 10, 18, 23, 30)), '2026-11-18');
   assert.equal(todayISO(new Date(2026, 0, 2, 0, 5)), '2026-01-02');
+});
+
+test('before the trip starts, on-trail logging shows a special unavailable state', () => {
+  const html = onTrailNotStartedHtml();
+  assert.ok(/data-htot-body="1"/.test(html), 'keeps the dialog body contract');
+  assert.ok(/data-htot-not-started="1"/.test(html), 'marks the not-started state');
+  assert.ok(html.indexOf('Trip not started yet') !== -1, 'states the trip has not started');
+  assert.ok(html.indexOf('trip begins') !== -1, 'explains logging is unavailable before start');
+  assert.equal(html.indexOf('data-htot-log='), -1, 'no log rows before start');
+  assert.equal(html.indexOf('data-htot-part='), -1, 'no part controls before start');
+  assert.equal(html.indexOf('data-htot-cook='), -1, 'no meal guide controls before start');
+  assert.equal(html.indexOf('htot-days'), -1, 'no day switcher before start');
 });
