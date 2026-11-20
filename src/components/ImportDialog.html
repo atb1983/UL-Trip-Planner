@@ -1190,7 +1190,8 @@
         parsedData.forEach(item => {
           const itemName = item.name || item.Name || item.item || item.Item || '';
           const itemDesc = item.description || item.Description || item.desc || item.Desc || item.notes || item.Notes || '';
-          const detectText = [itemName, itemDesc].filter(Boolean).join(' ').trim() || itemName;
+          const itemTitle = item.title || item.Title || item.model || item.Model || item.product || item.Product || item.details || item.Details || '';
+          const detectText = [itemName, itemDesc, itemTitle].filter(Boolean).join(' ').trim() || itemName;
           const detected = window.globalGearDetection.detect(detectText);
           if (!detected) return;
 
