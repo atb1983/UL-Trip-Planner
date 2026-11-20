@@ -3323,9 +3323,9 @@
                     <span>Subcategory</span>
                     <button type="button" class="popover-close-btn" aria-label="Close subcategory picker">✕</button>
                   </div>
-                  ${activeSubList.length
+                  <div id="gear-subcategory-body">${activeSubList.length
                     ? `<div class="category-sub-row emc-picker-options" id="categorySubRow">${subCatsHtml}</div>`
-                    : `<div class="emc-picker-empty" role="note"><span class="emc-picker-empty-ico" aria-hidden="true">${_uiIcon('svgLayers')}</span><span class="emc-picker-empty-title">${activeMainCat ? 'No subcategories to choose' : 'Pick a category first'}</span><span class="emc-picker-empty-hint">${activeMainCat ? 'This category files items directly — nothing to pick here.' : 'The subcategory list follows the category you choose.'}</span></div>`}
+                    : `<div class="emc-picker-empty" role="note"><span class="emc-picker-empty-ico" aria-hidden="true">${_uiIcon('svgLayers')}</span><span class="emc-picker-empty-title">${activeMainCat ? 'No subcategories to choose' : 'Pick a category first'}</span><span class="emc-picker-empty-hint">${activeMainCat ? 'This category files items directly — nothing to pick here.' : 'The subcategory list follows the category you choose.'}</span></div>`}</div>
                   <div class="emc-picker-footer"><button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">Done</button></div>
                 </div>
               </div>
@@ -4115,25 +4115,44 @@
     // re-calls this on every classification change.
     syncBackpackZones();
 
+    const _subPickerEmptyHtml = (activeMain) => (
+      `<div class="emc-picker-empty" role="note"><span class="emc-picker-empty-ico" aria-hidden="true">${_uiIcon('svgLayers')}</span><span class="emc-picker-empty-title">${activeMain ? 'No subcategories to choose' : 'Pick a category first'}</span><span class="emc-picker-empty-hint">${activeMain ? 'This category files items directly — nothing to pick here.' : 'The subcategory list follows the category you choose.'}</span></div>`
+    );
+
     // Live rebuild of the subcategory picker contents for the active main
     // category (reads the hidden inputs, so it is safe to call after every toggle).
     const renderSubRow = () => {
+      const body = topDoc.getElementById('gear-subcategory-body');
       const subRow = topDoc.getElementById('categorySubRow');
-      if (!subRow) return;
       const catInput = topDoc.getElementById('edit-gear-category');
       const subInput = topDoc.getElementById('edit-gear-subcategory');
       const cats = window.globalSplitGearMultiValue(catInput ? catInput.value : '');
       const activeMain = mainCats.find(c => cats.includes(c.id)) || null;
       const tokens = window.globalSplitGearMultiValue(subInput ? subInput.value : '');
       const parts = subRowPartsFor(activeMain, tokens);
-      subRow.innerHTML = parts.html;
+
+      if (activeMain && activeMain.subs && activeMain.subs.length) {
+        if (body) {
+          body.innerHTML = `<div class="category-sub-row emc-picker-options" id="categorySubRow">${parts.html}</div>`;
+        } else if (subRow) {
+          subRow.innerHTML = parts.html;
+          subRow.hidden = false;
+        }
+      } else {
+        if (body) {
+          body.innerHTML = _subPickerEmptyHtml(activeMain);
+        } else if (subRow) {
+          subRow.innerHTML = parts.html;
+          subRow.hidden = !activeMain;
+        }
+      }
+
       // subRowPartsFor auto-selects the first sub when a selected main has
       // none stored — persist that token so the save path agrees.
       if (subInput && parts.autoToken && tokens.indexOf(parts.autoToken) === -1) {
         tokens.push(parts.autoToken);
         subInput.value = tokens.join(';');
       }
-      subRow.hidden = !activeMain;
       if (typeof syncCategorySubSummaries === 'function') syncCategorySubSummaries();
     };
 
@@ -4272,14 +4291,13 @@
     });
     }
 
-    // Sub-pill clicks are DELEGATED on the row because renderSubRow()
-    // rebuilds its innerHTML on every main-category change. SINGLE-select
-    // (user request): clicking a different sub REPLACES the current one;
-    // clicking the active sub is a no-op (the at-least-one-sub rule — every
-    // main category always has exactly one sub).
-    const categorySubRowEl = topDoc.getElementById('categorySubRow');
-    if (categorySubRowEl) {
-      categorySubRowEl.addEventListener('click', (e) => {
+    // Sub-pill clicks are DELEGATED on a stable container because renderSubRow()
+    // rebuilds the subcategory popover body on every main-category change.
+    // SINGLE-select (user request): clicking a different sub REPLACES the current
+    // one; clicking the active sub is a no-op (at-least-one-sub rule).
+    const categorySubBodyEl = topDoc.getElementById('gear-subcategory-body') || topDoc.getElementById('gear-subcategory-popover');
+    if (categorySubBodyEl) {
+      categorySubBodyEl.addEventListener('click', (e) => {
         const pill = e.target && e.target.closest ? e.target.closest('.sub-pill') : null;
         if (!pill) return;
         const subInput = topDoc.getElementById('edit-gear-subcategory');
@@ -4294,7 +4312,8 @@
         tokens.length = 0;
         tokens.push(token);
         subInput.value = tokens.join(';');
-        categorySubRowEl.querySelectorAll('.sub-pill').forEach(p => {
+        const subRowEl = topDoc.getElementById('categorySubRow') || categorySubBodyEl;
+        subRowEl.querySelectorAll('.sub-pill').forEach(p => {
           const on = p === pill;
           p.classList.toggle('active', on);
           p.setAttribute('aria-pressed', on ? 'true' : 'false');

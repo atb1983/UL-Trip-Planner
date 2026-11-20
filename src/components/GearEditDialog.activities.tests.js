@@ -812,8 +812,10 @@ function hiddenActivityValue(bodyHtml) {
     'and a category with no subcategories disables the trigger');
   assert.ok(DIALOG_SRC.indexOf("return 'No subcategories'") !== -1,
     'the summary states \u201cNo subcategories\u201d rather than \u201cChoose subcategory\u201d');
-  assert.ok(/\$\{activeSubList\.length\s*\? `<div class="category-sub-row/.test(DIALOG_SRC)
-    && DIALOG_SRC.indexOf('emc-picker-empty') !== -1,
+  assert.ok(/id="gear-subcategory-body"/.test(DIALOG_SRC)
+    && DIALOG_SRC.indexOf('category-sub-row emc-picker-options') !== -1
+    && DIALOG_SRC.indexOf('emc-picker-empty') !== -1
+    && DIALOG_SRC.indexOf('_subPickerEmptyHtml') !== -1,
     'the popover body is either the option row or a real empty state');
 
   // Density/affordance floors: 44px triggers, and a popover that cannot grow
