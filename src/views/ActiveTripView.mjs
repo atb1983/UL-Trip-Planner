@@ -24020,14 +24020,17 @@ function atTripHnpSnapshot() {
     var jDoc = jRaw ? JSON.parse(jRaw) : null;
     var jDays = (jDoc && jDoc.days && typeof jDoc.days === 'object' && !Array.isArray(jDoc.days)) ? jDoc.days : null;
     if (jDays) {
-      var log = { water: 0, electrolytes: 0, calories: 0, protein: 0, foodKg: 0, days: 0 };
+      // Protein grams and packed-food kilos are NOT journal fields the planner
+      // produces, so they are not carried (user report 2026-11-20: the review
+      // "made up" those rows). The pet's share is logged as INTAKE EVENTS
+      // (`kind: 'petWater' | 'petFood'`), not as a per-day total, so it is
+      // counted from the entries below.
+      var log = { water: 0, electrolytes: 0, calories: 0, petWater: 0, petFoodFeeds: 0, days: 0 };
       var anyLogged = false;
       var logFields = [
         ['water', 'waterConsumed'],
         ['electrolytes', 'electrolytes'],
-        ['calories', 'nutritionCalories'],
-        ['protein', 'nutritionProtein'],
-        ['foodKg', 'nutritionFoodKg']
+        ['calories', 'nutritionCalories']
       ];
       for (var jk in jDays) {
         if (!Object.prototype.hasOwnProperty.call(jDays, jk)) continue;
@@ -24038,6 +24041,18 @@ function atTripHnpSnapshot() {
           if (!isFinite(lfVal) || lfVal <= 0) continue;
           log[logFields[lfi][0]] += lfVal;
           dayLogged = true;
+        }
+        var jIntake = Array.isArray(jDay.intake) ? jDay.intake : [];
+        for (var jii = 0; jii < jIntake.length; jii++) {
+          var jinc = jIntake[jii];
+          if (!jinc || typeof jinc !== 'object') continue;
+          if (jinc.kind === 'petWater') {
+            var petMl = Number(jinc.amountMl);
+            if (isFinite(petMl) && petMl > 0) { log.petWater += petMl / 1000; dayLogged = true; }
+          } else if (jinc.kind === 'petFood') {
+            log.petFoodFeeds++;
+            dayLogged = true;
+          }
         }
         if (dayLogged) { log.days++; anyLogged = true; }
       }
@@ -24717,13 +24732,20 @@ function atShowArchivedHnpReview(entry) {
   var scen = (h.scenario && typeof h.scenario === 'object' && !h.scenario.warning) ? h.scenario : null;
   var logged = (h.logged && typeof h.logged === 'object') ? h.logged : null;
   var metricRows = '';
+  // Only the figures the planner actually MODELS (user report 2026-11-20:
+  // "do not make up the protein and food row — those aren't shown in the meal
+  // planner at all"). Nothing in the plan produces protein grams or packed-food
+  // kilos, so those two rows mirrored the journal's own totals back as if they
+  // were a requirement. Water / electrolytes / energy are the plan's, and the
+  // trip's pet gets its own rows because the planner computes its share
+  // (`petWater` / `petCalories`) instead of folding it into the human totals.
   var metrics = [
     ['\uD83D\uDCA7', 'wrapHub.hnp.reviewWater', 'Water', atHnpPlanWater(scen), logged && logged.water, 'L', 1],
     ['\uD83E\uDDC2', 'wrapHub.hnp.reviewElectrolytes', 'Electrolytes', scen && scen.electrolytes, logged && logged.electrolytes, 'tabs', 0],
     ['\uD83D\uDD25', 'wrapHub.hnp.reviewCalories', 'Calories',
       scen && (scen.humanCalories != null ? scen.humanCalories : scen.totalCalories), logged && logged.calories, 'kcal', 0],
-    ['\uD83E\uDD69', 'wrapHub.hnp.reviewProtein', 'Protein', scen && scen.protein, logged && logged.protein, 'g', 0],
-    ['\uD83C\uDF5E', 'wrapHub.hnp.reviewFood', 'Food', scen && scen.foodKg, logged && logged.foodKg, 'kg', 1]
+    ['\uD83D\uDC3E', 'wrapHub.hnp.reviewPetWater', 'Pet water', scen && scen.petWater, logged && logged.petWater, 'L', 1],
+    ['\uD83D\uDC3E', 'wrapHub.hnp.reviewPetFood', 'Pet food', scen && scen.petCalories, logged && logged.petFoodFeeds, 'kcal', 0, 'feeds']
   ];
   for (var mi = 0; mi < metrics.length; mi++) {
     var mPlan = Number(metrics[mi][3]);
@@ -24732,6 +24754,10 @@ function atShowArchivedHnpReview(entry) {
     var hasLogged = isFinite(mLogged) && mLogged > 0;
     if (!hasPlan && !hasLogged) continue;
     var unit = metrics[mi][5];
+    // A pet's plan is kcal and its logged half is FEEDS, so the two tags can
+    // name different units (one shared unit would print "1 kcal logged" for a
+    // bowl of food).
+    var logUnit = metrics[mi][7] || unit;
     var decimals = metrics[mi][6] === 1;
     var fmtMetric = function (n) {
       return decimals ? String(Math.round(n * 10) / 10) : String(Math.round(n));
@@ -24744,7 +24770,7 @@ function atShowArchivedHnpReview(entry) {
             _atT('wrapHub.hnp.reviewTagPlanned', 'planned')) + '</span>'
         : '') +
       (hasLogged
-        ? '<span class="at-dw-audit-tag is-ok">' + atFinishEsc(fmtMetric(mLogged) + ' ' + unit + ' ' +
+        ? '<span class="at-dw-audit-tag is-ok">' + atFinishEsc(fmtMetric(mLogged) + ' ' + logUnit + ' ' +
             _atT('wrapHub.hnp.reviewTagLogged', 'logged')) + '</span>'
         : '<span class="at-dw-audit-tag is-wt">' + atFinishEsc(_atT('wrapHub.hnp.reviewTagNone', 'not logged')) + '</span>') +
       '</li>';
