@@ -2412,7 +2412,7 @@ async function runTests() {
       'no fabricated Camp 1 label when the route has a single destination');
     t.assert(slotA._innerHTML.indexOf('Summit') !== -1,
       'progress reflects the real destination label');
-    t.assert(slotA._innerHTML.indexOf('class="atf-status-bar"') !== -1
+    t.assert(slotA._innerHTML.indexOf('class="atf-status-bar') !== -1
       && slotA._innerHTML.indexOf('role="progressbar"') !== -1
       && slotA._innerHTML.indexOf('aria-valuemin="0"') !== -1
       && slotA._innerHTML.indexOf('aria-valuemax="100"') !== -1
@@ -2443,7 +2443,7 @@ async function runTests() {
       'active phase live metrics row still renders');
     const slotElev = mountActive({ origin: 'Trailhead', destination: 'Summit', elevationGain: 512 });
     t.assert(slotElev._innerHTML.indexOf('tp-pip-stepper') === -1
-      && slotElev._innerHTML.indexOf('class="atf-status-bar"') !== -1,
+      && slotElev._innerHTML.indexOf('class="atf-status-bar') !== -1,
       'active phase with elevation data still renders the progress bar, not a stepper');
 
     // (e) ONE STOP (user report 2026-11: "I just started the route. but it says
@@ -7212,6 +7212,85 @@ await tester.group('the trip-shape answer is read from ONE owner, not restated',
     t.assert(foodEntries.length === 1 && typeof foodEntries[0].label === 'string',
       'Log a snack appends a food event with a label and no invented calories');
     global.window = prevWindow;
+  });
+
+  // User request 2026-11: with no GPS the bar must still move — the trip's own
+  // start/first check-in and its window are the clock — and it must say whether
+  // the walk is ahead of or behind the plan, marking each check-in and where
+  // the plan expects the next stop.
+  await tester.group('window bar: the clock fills it when nothing is logged, and the plan tints it', (t) => {
+    const i18n = minimalI18nDict();
+    const now = Date.now();
+    const iso = (ms) => new Date(ms).toISOString();
+    function mount(draft, stub) {
+      const lsMock = {
+        _store: { mission_deployed_at: iso(now - 6 * 3600 * 1000) },
+        getItem(k) { return this._store[k] || null; },
+        setItem(k, v) { this._store[k] = String(v); },
+        removeItem(k) { delete this._store[k]; }
+      };
+      const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsMock } });
+      sb.sandbox.window.isMissionLocked = true;
+      sb.sandbox.window.WaypointCheckins = stub.checkins;
+      if (stub.schedule) sb.sandbox.window.TripItinerarySchedule = stub.schedule;
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot('slot-trip-dialer-at');
+      sb.sandbox.window.mountTripDialerWidget(slot, { draft: draft, span: 2 });
+      return slot._innerHTML;
+    }
+    const WPS = [
+      { name: 'Trailhead', lat: 40.0, lon: -3.0 },
+      { name: 'Ciudad Real', lat: 40.1, lon: -3.1 },
+      { name: 'Finish', lat: 40.3, lon: -3.3 },
+    ];
+    const ids = {
+      waypointId: function (wp, i) { return (wp && wp.id != null) ? String(wp.id) : ('wp-' + i); },
+      loadCheckins: function () { return []; }
+    };
+
+    // Nothing logged: the fill is the WINDOW (it needs no GPS), not a dead 0%.
+    const cold = mount({ origin: 'Trailhead', waypoints: WPS, startDate: iso(now - 6 * 3600 * 1000), durationDays: 0.5 },
+      { checkins: ids });
+    const pct = Number((/aria-valuenow="(\d+)"/.exec(cold) || [])[1]);
+    t.assert(pct === 50, 'no check-ins: 6 h into a 12 h window fills 50% (got ' + pct + ')');
+    t.assert(cold.indexOf('of the trip window') !== -1 && cold.indexOf('on schedule') !== -1,
+      'and the label says what the fill measures, in words');
+    t.assert(cold.indexOf('>Check in at Trailhead<') !== -1
+      && cold.indexOf('>Check In<') === -1,
+      'the check-in press names the place it will log, instead of a bare Check In (got ' + cold.slice(cold.indexOf('tp-sug-actions'), cold.indexOf('tp-sug-actions') + 220) + ')');
+
+    // Ahead: two of three stops an hour into a half-day window.
+    const ahead = mount({ origin: 'Trailhead', waypoints: WPS, startDate: iso(now - 60000), durationDays: 0.5 }, {
+      checkins: {
+        waypointId: ids.waypointId,
+        loadCheckins: function () { return [{ wpId: 'wp-0', timestamp: now - 3000000 }, { wpId: 'wp-1', timestamp: now - 2000000 }]; }
+      }
+    });
+    t.assert(ahead.indexOf('atf-status-bar--ahead') !== -1 && ahead.indexOf('ahead of schedule') !== -1,
+      'ahead of the window tints the bar AND says so');
+    t.assert(ahead.indexOf('data-tp-tick="checkin"') !== -1,
+      'each check-in is marked where it happened');
+
+    // Behind: one of three stops, ten hours into the same window.
+    const behind = mount({ origin: 'Trailhead', waypoints: WPS, startDate: iso(now - 10 * 3600 * 1000), durationDays: 0.5 }, {
+      checkins: {
+        waypointId: ids.waypointId,
+        loadCheckins: function () { return [{ wpId: 'wp-0', timestamp: now - 9 * 3600 * 1000 }]; }
+      }
+    });
+    t.assert(behind.indexOf('atf-status-bar--behind') !== -1 && behind.indexOf('behind schedule') !== -1,
+      'falling behind tints it the other way, with words');
+
+    // The plan's own ETA for the next stop is the second kind of mark.
+    const planned = mount({ origin: 'Trailhead', waypoints: WPS, startDate: iso(now - 6 * 3600 * 1000), durationDays: 0.5 }, {
+      checkins: ids,
+      schedule: {
+        readTripItinerarySchedule: function () { return { stops: [] }; },
+        scheduleStopForWaypoint: function () { return { plannedArrivalAt: iso(now + 2 * 3600 * 1000) }; }
+      }
+    });
+    t.assert(planned.indexOf('data-tp-tick="next"') !== -1,
+      'the next stop\u2019s planned arrival is marked where the plan expects it');
   });
 
   return tester.report();
