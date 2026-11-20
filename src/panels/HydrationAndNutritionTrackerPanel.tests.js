@@ -2755,6 +2755,23 @@ tester.group('Add meal: the shared dialog validates and writes through the store
   t.assert(foot.indexOf('class="hnp-form-acts"') !== -1 && foot.indexOf('form="hnp-meal-form"') !== -1,
     'Cancel / Add meal sit in the modal footer and submit the body form (got ' + foot + ')');
   t.assert(body.indexOf('hnp-form-acts') === -1, 'and no second copy of them is left in the body');
+  // A STRAY CLOSE IN THE FORM EJECTS THE FOOTER (user report 2026-11-20): one
+  // extra `</div>` closed `.smc-body` early in the browser, so the error line
+  // landed in the card and the footer rendered OUTSIDE the dialog. Counting the
+  // wrappers is what catches that class of markup slip — the strings all look
+  // fine one tag at a time.
+  var divOpens = (body.match(/<div\b/g) || []).length;
+  var divCloses = (body.match(/<\/div>/g) || []).length;
+  t.assert(divOpens === divCloses,
+    'the form markup balances its wrappers (got ' + divOpens + ' open / ' + divCloses + ' close)');
+  t.assert(body.indexOf('hnp-form-err') !== -1
+    && body.indexOf('hnp-form-err') < body.lastIndexOf('</form>'),
+    'and the error line stays INSIDE the form it reports on');
+  // The icon, the tags and the recipe are ONE disclosure: the icon block sits in
+  // the same `.hnp-recipe-body` as the servings and the textareas.
+  t.assert(body.indexOf('hnp-m-icon-pop') > body.indexOf('hnp-recipe-body')
+    && body.indexOf('hnp-m-icon-pop') < body.indexOf('</details>'),
+    'and the icon wall stays inside the More details section');
   // The icon is the GRID, not a text box: eight one-tap tiles and a hidden
   // field that carries the value (the “or type one” input was a second way to
   // do the one thing, and the only field in the dialog nobody needed).
