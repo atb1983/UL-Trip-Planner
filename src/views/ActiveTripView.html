@@ -9244,6 +9244,19 @@
     color: var(--at-cat, var(--text-tertiary, #94a3b8));
   }
   .at-tl-filter-ico svg { width: 12px; height: 12px; }
+  /* The count each switch governs (user request 2026-11-20): pushed to the
+     pill's right edge and tabular, so the digits line up down the menu instead
+     of wobbling with the label's width. Tinted with the category it counts. */
+  .at-tl-filter-count {
+    margin-left: auto;
+    padding-left: 8px;
+    font-size: 10px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.2px;
+    color: var(--at-cat, var(--text-tertiary, #94a3b8));
+    opacity: 0.9;
+  }
   /* The pill's own tint is the category's, not the shell accent: the menu is a
      legend for the log, so each switch shows the colour it hides. */
   .at-tl-filter-pill[data-at-tl-filter].on {

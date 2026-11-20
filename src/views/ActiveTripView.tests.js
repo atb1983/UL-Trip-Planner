@@ -14914,6 +14914,51 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(Object.keys(presentCats).every(function (c) { return pillIds.indexOf(c) !== -1; }),
     'while every category the log carries has its switch');
 
+  // EACH SWITCH STATES HOW MANY ROWS IT GOVERNS (user request 2026-11-20): a
+  // menu of bare names cannot tell a two-row category from a twenty-row one, so
+  // the reader had to hide it to find out. The count is measured on the SAME
+  // unfiltered rows the switch is derived from.
+  var catCounts = {};
+  rows.forEach(function (r) {
+    var c = r.cat || 'plan';
+    catCounts[c] = (catCounts[c] || 0) + 1;
+  });
+  var countOf = function (html, id) {
+    var at = html.indexOf('data-at-tl-filter="' + id + '"');
+    if (at === -1) return -1;
+    var seg = html.slice(at, html.indexOf('</button>', at));
+    var m = /class="at-tl-filter-count" aria-hidden="true">(\d+)</.exec(seg);
+    return m ? Number(m[1]) : -1;
+  };
+  var countMismatch = pillIds.filter(function (id) { return countOf(host.innerHTML, id) !== (catCounts[id] || 0); });
+  tester.assert(countMismatch.length === 0,
+    'every switch states the row count it governs (mismatched: ' + countMismatch.join(', ') + ')');
+  tester.assert(/class="at-tl-filter-count" aria-hidden="true">\d+</.test(host.innerHTML),
+    'the count renders as its own chip, not glued to the label');
+  var countCat = pillIds.indexOf('plan') !== -1 ? 'plan' : pillIds[0];
+  tester.assert(!!countCat && catCounts[countCat] > 0,
+    'the count names a real row total (got ' + countOf(host.innerHTML, countCat) + ')');
+  // The chip is a bare digit, so the accessible name spells the unit out.
+  tester.assert(new RegExp('aria-label="' + countCat.charAt(0).toUpperCase() + countCat.slice(1)
+    + ', ' + catCounts[countCat] + ' rows?"').test(host.innerHTML)
+    || new RegExp('aria-label="[^"]*, ' + catCounts[countCat] + ' rows?"').test(host.innerHTML),
+    'and the accessible name says what the digit counts');
+  // A hidden switch keeps its count: measured before the filters, so switching
+  // a category off never zeroes the switch that switches it back on.
+  if (countCat) {
+    var beforeCount = countOf(host.innerHTML, countCat);
+    var savedOn = w.atTimelineFiltersEnsure()[countCat];
+    w.atTimelineFiltersEnsure()[countCat] = false;
+    var hiddenCountHost = { innerHTML: '' };
+    try {
+      w.atRenderBriefingTimeline({ querySelector: function (sel) { return sel === '#at-briefing-timeline' ? hiddenCountHost : null; } }, DRAFT, CS);
+      tester.assert(countOf(hiddenCountHost.innerHTML, countCat) === beforeCount && beforeCount > 0,
+        'a hidden category keeps the count of the rows it will bring back');
+    } finally {
+      w.atTimelineFiltersEnsure()[countCat] = savedOn;
+    }
+  }
+
   // CATEGORY CHOICES OUTLIVE THE PAGE (user request 2026-11-20): the menu used
   // to reset on every reload. The choice is now stored as the DEVIATION under
   // ONE app-owned key and read back on the next visit — and a stale or malformed
