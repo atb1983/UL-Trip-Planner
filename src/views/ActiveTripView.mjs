@@ -8680,6 +8680,14 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
   // stamp. Each source is capped so a long trip cannot make the side panel
   // render an unbounded list.
   var liveSince = 0;
+  // Places the user has ALREADY checked in at (lowercased name → earliest
+  // stamp), plus the return leg's own stamp. Filled while the check-in records
+  // are read, then applied to the plan rows AFTER every fallback row exists
+  // (the far-point destination is added further down), so the plan row and the
+  // hero/route card cannot state different states for the same stop (user
+  // request 2026-11-20).
+  var checkedPlaces = {};
+  var checkedReturnAt = 0;
   try {
     var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
     var routeKey = 'default';
@@ -8716,6 +8724,14 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
         var kid = String(krec.wpId || '');
         var isReturn = !!(WC && WC.RETURN_WP_ID && kid === String(WC.RETURN_WP_ID));
         add(krec.timestamp, 'checkin', { name: wpNames[kid] || '', ret: isReturn });
+        var kAt = Date.parse(krec.timestamp);
+        if (isFinite(kAt) && kAt > 0) {
+          var kName = String(wpNames[kid] || '').trim().toLowerCase();
+          if (kName && (!checkedPlaces[kName] || kAt < checkedPlaces[kName].at)) {
+            checkedPlaces[kName] = { at: kAt };
+          }
+          if (isReturn && (!checkedReturnAt || kAt < checkedReturnAt)) checkedReturnAt = kAt;
+        }
       }
     }
     var breaks = Array.isArray(opt.breaks) ? opt.breaks : null;
@@ -9435,6 +9451,24 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
   // (e.g. an advice clock past the window end) and the day read out of order.
   // Stable sort keeps same-minute rows in the order their owners stated them
   // (Planned start before the sunrise it names).
+  // THE PLAN ROW WEARS ITS CHECK-IN (user request 2026-11-20: "make the
+  // timeline row show the check-in state so it agrees with the hero and route
+  // card"). The stop rows are the plan; the live records say what happened to
+  // it. Once a check-in names a place, that plan row is DONE — the renderer
+  // strikes it and prints the stamp, and drops its check-in door, because the
+  // hero and the route card already treat that stop as reached. Matched on the
+  // store's own place name; a return record with no name is the return row.
+  for (var cp = 0; cp < out.length; cp++) {
+    var cpr = out[cp];
+    if (!cpr) continue;
+    if (cpr.kind !== 'destination' && cpr.kind !== 'return' && cpr.kind !== 'eta') continue;
+    var cpn = (cpr.vars && cpr.vars.name) ? String(cpr.vars.name).trim().toLowerCase() : '';
+    var cpHit = (cpn && checkedPlaces[cpn]) ? checkedPlaces[cpn] : null;
+    if (!cpHit && cpr.kind === 'return' && checkedReturnAt > 0) cpHit = { at: checkedReturnAt };
+    if (!cpHit) continue;
+    cpr.vars = cpr.vars || {};
+    cpr.vars.checkedAt = cpHit.at;
+  }
   out.sort(function (a, b) { return a.at - b.at; });
   return out;
 }
@@ -10828,6 +10862,21 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       // ahead the row says how long is left; once the clock passes it and the
       // trip has not started, the row turns amber. The absolute stamp stays in
       // the time cell — the relative fact is an addition, never a replacement.
+      // A PLAN PLACE ROW THAT HAS BEEN REACHED wears the same state the hero
+      // and the route card show (user request 2026-11-20). The stamp is the
+      // check-in's own; the row is struck and checked below, exactly like a
+      // created/started milestone.
+      var rowCheckedAt = (row.vars && isFinite(Number(row.vars.checkedAt)))
+        ? Number(row.vars.checkedAt) : 0;
+      if (rowCheckedAt > 0) {
+        var ckTime = '';
+        try {
+          ckTime = new Date(rowCheckedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        } catch (_) { ckTime = ''; }
+        label += ' \u00B7 ' + (ckTime
+          ? _atT('at.timeline.checkedInAt', 'Checked in {time}', { time: ckTime })
+          : _atT('at.timeline.checkedIn', 'Checked in'));
+      }
       var rowLate = false;
       if (row.kind === 'plannedStart') {
         var startAtMs = Number(row.at);
@@ -10847,7 +10896,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       // done check wears; a row that has NOT happened yet is an empty pill
       // (outline, no fill). A passed planned start keeps its own amber late
       // state instead, and checks keep their done/not-needed states.
-      var rowDone = (row.kind === 'created' || row.kind === 'started');
+      var rowDone = (row.kind === 'created' || row.kind === 'started' || rowCheckedAt > 0);
       var rowPending = !rowDone && !rowLate && row.at > nowMs;
       var rowPast = !rowDone && !rowLate && !rowPending && row.at < nowMs;
       // The start row is the highlighted next action only when the checklist
@@ -10900,7 +10949,10 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       // rule applies to the place rows (user request 2026-11-20): a destination
       // or return before departure states where the trip goes, and offers no
       // check-in it could not record.
-      if ((row.kind === 'destination' || row.kind === 'return') && tripHasStarted) {
+      // A reached destination is no longer a check-in door: the press would be
+      // the idempotent no-op the store already answers, offered as if it were
+      // an action.
+      if ((row.kind === 'destination' || row.kind === 'return') && tripHasStarted && !rowCheckedAt) {
         rowDoor = ' data-at-tl-checkin="' + escapeHtml(String((row.vars && row.vars.name) || '')) + '"';
         rowDoorHint = _atT('at.timeline.checkInHint', 'Check in here');
       } else if (row.kind === 'plannedStart' && !tripHasStarted) {
