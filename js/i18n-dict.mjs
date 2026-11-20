@@ -6349,6 +6349,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.catalogue.ElevationProfile': "Elevation Profile",
     // The full-size profile dialog (tap the elevation chart).
     'widget.elevation.detailTitle': 'Elevation profile',
+    'widget.elevation.detailScrubAria': 'Elevation profile scrubber',
+    'widget.elevation.detailScrubHint': 'Drag across the profile to read distance and elevation',
     'widget.elevation.tapFull': 'Tap the chart for the full profile',
     'widget.elevation.legendElevation': 'Elevation',
     'widget.elevation.legendSteep': 'Steep pitch (12%+)',
@@ -17536,6 +17538,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.catalogue.PackWeight': "Peso de mochila",
     'widget.catalogue.ElevationProfile': "Perfil de elevación",
     'widget.elevation.detailTitle': 'Perfil de elevación',
+    'widget.elevation.detailScrubAria': 'Control del perfil de elevación',
+    'widget.elevation.detailScrubHint': 'Arrastra por el perfil para leer distancia y altitud',
     'widget.elevation.tapFull': 'Toca el gráfico para ver el perfil completo',
     'widget.elevation.legendElevation': 'Altitud',
     'widget.elevation.legendSteep': 'Pendiente fuerte (12 %+)',

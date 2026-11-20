@@ -22,9 +22,9 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-function loadElevationProfile() {
+function loadElevationProfile(extraWindow) {
   const src = fs.readFileSync(path.join(__dirname, 'elevation-profile.mjs'), 'utf8');
-  const win = {};
+  const win = Object.assign({}, extraWindow || {});
   const sb = {
     console: console,
     window: win,
@@ -541,6 +541,118 @@ group('buildProfileDetail: the full profile carries a legend and its numbers', (
     'one sample is not a profile → no dialog body');
 });
 
+group('buildProfileDetail: the dialog chart is a scrubber with a km/elevation readout', (t) => {
+  const pts = [{ dist: 0, elev: 1000 }, { dist: 1, elev: 1300 }, { dist: 2, elev: 900 }];
+  const html = ElevationProfile.buildProfileDetail(pts, 6);
+  assert(t, html.indexOf('role="slider"') !== -1 && html.indexOf('tabindex="0"') !== -1,
+    'the dialog chart is a focusable slider, not a picture');
+  assert(t, html.indexOf('data-ep-w="720"') !== -1 && html.indexOf('data-ep-plot="54 16 18 30"') !== -1,
+    'the plot bounds the scrubber maps through travel with the markup');
+  assert(t, html.indexOf('ep-dt-cursor-line') !== -1 && html.indexOf('ep-dt-cursor-dot') !== -1,
+    'with a cursor line and dot on the curve');
+  assert(t, html.indexOf('data-ep-dt-km') !== -1 && html.indexOf('data-ep-dt-elev') !== -1,
+    'and the readout spans each drag updates');
+  assert(t, html.indexOf('Drag across the profile') !== -1,
+    'the hint says the chart can be scrubbed');
+  assert(t, html.indexOf('aria-valuetext="0.0 km, 1000 m"') !== -1,
+    'it opens at the trailhead with its distance and elevation already stated');
+});
+
+group('attachProfileScrubber: the drag maps through the dialog\u2019s own plot area', (t) => {
+  const handlers = {};
+  const attrs = {};
+  const kmEl = { textContent: '' };
+  const elevEl = { textContent: '' };
+  const tip = { style: {}, classList: { add() {}, remove() {} } };
+  const line = { setAttribute(k, v) { attrs['line.' + k] = v; } };
+  const dot = { setAttribute(k, v) { attrs['dot.' + k] = v; } };
+  const chart = {
+    addEventListener(type, fn) { (handlers[type] = handlers[type] || []).push(fn); },
+    removeEventListener() {},
+    classList: { add() {}, remove() {} },
+    setAttribute(k, v) { attrs[k] = v; },
+    getAttribute(k) {
+      if (k === 'data-ep-w') return '720';
+      if (k === 'data-ep-h') return '260';
+      if (k === 'data-ep-plot') return '54 16 18 30';
+      return null;
+    },
+    getBoundingClientRect: () => ({ left: 0, width: 720 }),
+    querySelector(sel) {
+      if (sel === '.ep-dt-cursor-line') return line;
+      if (sel === '.ep-dt-cursor-dot') return dot;
+      if (sel === '.ep-dt-tip') return tip;
+      if (sel === '[data-ep-dt-km]') return kmEl;
+      if (sel === '[data-ep-dt-elev]') return elevEl;
+      return null;
+    },
+  };
+  const pts = [{ elev: 1000 }, { elev: 1400 }, { elev: 1200 }];
+  ElevationProfile.attachProfileScrubber(chart, pts, 6, {});
+  const fire = (type, evt) => (handlers[type] || []).forEach((fn) => fn(evt));
+
+  // The plot runs from x=54 to x=704, so its midpoint is 379 — mapping over the
+  // chart's whole width would put the midpoint at 360 and read 2.8 km.
+  fire('pointerdown', { clientX: 379, preventDefault() {} });
+  assert(t, kmEl.textContent === '3.0 km',
+    'the midpoint of the plot is half the distance (got ' + kmEl.textContent + ')');
+  assert(t, elevEl.textContent === ' · 1400 m',
+    'with the elevation under the cursor (got ' + elevEl.textContent + ')');
+  assert(t, attrs['aria-valuetext'] === '3.0 km, 1400 m',
+    'the slider states both for screen readers (got ' + attrs['aria-valuetext'] + ')');
+  assert(t, attrs['line.x1'] === '379.0' && attrs['dot.cy'] !== undefined,
+    'the cursor sits on the plot, not in the y-axis gutter');
+  assert(t, /%$/.test(String(tip.style.left)) && tip.style.left !== '0.00%',
+    'the readout floats over the cursor (got ' + tip.style.left + ')');
+
+  fire('pointermove', { clientX: 0 });
+  assert(t, kmEl.textContent === '0.0 km', 'dragging past the left gutter clamps to the trailhead');
+  fire('pointerup', {});
+  fire('pointermove', { clientX: 704 });
+  assert(t, kmEl.textContent === '0.0 km', 'a move after release does not scrub');
+
+  fire('pointerdown', { clientX: 704, preventDefault() {} });
+  assert(t, kmEl.textContent === '6.0 km' && attrs['aria-valuenow'] === '100',
+    'the right edge of the plot is the destination');
+  fire('keydown', { key: 'Home', preventDefault() {} });
+  assert(t, kmEl.textContent === '0.0 km', 'Home returns to the trailhead from the keyboard');
+  fire('keydown', { key: 'ArrowRight', preventDefault() {} });
+  assert(t, elevEl.textContent === ' · 1400 m', 'ArrowRight steps one sample along the series');
+  fire('keydown', { key: 'End', preventDefault() {} });
+  assert(t, kmEl.textContent === '6.0 km', 'End goes to the destination');
+});
+
+group('openProfileDialog: the dialog it opens is scrubbable, not a picture', (t) => {
+  let shown = null;
+  const wired = [];
+  const chart = {
+    addEventListener(type) { wired.push(type); },
+    removeEventListener() {},
+    classList: { add() {}, remove() {} },
+    setAttribute() {},
+    getAttribute(k) {
+      if (k === 'data-ep-w') return '720';
+      if (k === 'data-ep-h') return '260';
+      if (k === 'data-ep-plot') return '54 16 18 30';
+      return null;
+    },
+    getBoundingClientRect: () => ({ left: 0, width: 720 }),
+    querySelector: () => null,
+  };
+  const EP = loadElevationProfile({
+    globalShowSharedModal: function (o) {
+      shown = o;
+      return { querySelector: (sel) => (sel === '.ep-dt-chart' ? chart : null) };
+    }
+  });
+  const ok = EP.openProfileDialog({ pts: [{ elev: 100 }, { elev: 200 }], totalKm: 2, routeName: 'Ridge' });
+  assert(t, ok === true && shown && shown.id === 'ep-profile-detail',
+    'opens the shared modal for the series');
+  assert(t, shown && /data-ep-dt-km/.test(shown.bodyHtml), 'the body carries the dialog scrubber');
+  assert(t, wired.indexOf('pointerdown') !== -1 && wired.indexOf('keydown') !== -1,
+    'and its chart is wired for drag + keyboard (got ' + wired.join(',') + ')');
+});
+
 group('a tap opens the full profile, a scrub drag does not', (t) => {
   const handlers = {};
   const chart = {
@@ -606,6 +718,8 @@ group('exposure contract: window attach + GAS-include safe', (t) => {
   assert(t, typeof ElevationProfile.scrubberGeometry === 'function', 'scrubberGeometry exported');
   assert(t, typeof ElevationProfile.buildScrubChart === 'function', 'buildScrubChart exported');
   assert(t, typeof ElevationProfile.attachScrubber === 'function', 'attachScrubber exported');
+  assert(t, typeof ElevationProfile.attachProfileScrubber === 'function',
+    'attachProfileScrubber exported (the full-size dialog is scrubbable too)');
   assert(t, typeof ElevationProfile.stopsAlongRoute === 'function', 'stopsAlongRoute exported');
   assert(t, typeof ElevationProfile.nearestStop === 'function', 'nearestStop exported');
   // Stop PLACEMENT is the shared resolver's, so this file exports no
