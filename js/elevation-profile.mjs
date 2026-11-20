@@ -694,6 +694,18 @@
     + '.ep-dt-tip{position:absolute;top:4px;left:0;transform:translateX(-50%);padding:3px 8px;border-radius:6px;background:rgba(9,14,26,0.94);border:1px solid rgba(255,255,255,0.14);color:#e2e8f0;font-size:10.5px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s ease;z-index:2}'
     + '.ep-dt-tip.show{opacity:1}'
     + '.ep-dt-hint{margin-top:6px;font-size:9.5px;font-weight:750;color:var(--text-tertiary,#64748b)}'
+    + '.ep-dt-grad{margin-top:12px}'
+    + '.ep-dt-grad-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:5px}'
+    + '.ep-dt-grad-title{font-size:8px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;color:var(--text-tertiary,#64748b)}'
+    + '.ep-dt-grad-legend{font-size:9px;font-weight:800;color:var(--text-tertiary,#64748b)}'
+    + '.ep-dt-grad-strip{list-style:none;display:flex;align-items:flex-end;gap:2px;height:40px;margin:0;padding:0}'
+    + '.ep-dt-grad-cell{flex:1 1 0;min-width:3px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:2px}'
+    + '.ep-dt-grad-bar{display:block;width:100%;border-radius:2px 2px 0 0;height:var(--ep-grad-h,10%);background:rgba(148,163,184,0.35)}'
+    + '.ep-dt-grad-cell.is-climb .ep-dt-grad-bar{background:linear-gradient(180deg,rgba(245,158,11,0.95),rgba(245,158,11,0.4))}'
+    + '.ep-dt-grad-cell.is-descend .ep-dt-grad-bar{background:linear-gradient(180deg,rgba(56,189,248,0.95),rgba(56,189,248,0.4))}'
+    + '.ep-dt-grad-cell.is-steep .ep-dt-grad-bar{box-shadow:inset 0 0 0 1px rgba(245,158,11,0.8)}'
+    + '.ep-dt-grad-cell.is-descend.is-steep .ep-dt-grad-bar{box-shadow:inset 0 0 0 1px rgba(56,189,248,0.8)}'
+    + '.ep-dt-grad-km{display:block;height:9px;font-size:8px;font-weight:800;line-height:1;text-align:center;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums}'
     + '.ep-dt-chart svg{display:block;width:100%;height:auto}'
     + '.ep-dt-grid{stroke:rgba(255,255,255,0.09);stroke-width:1}'
     + '.ep-dt-grid--v{stroke:rgba(255,255,255,0.05)}'
@@ -800,6 +812,65 @@
         + '</span></li>';
     }
 
+    // ── Per-km gradient strip (user request 2026-11-20) ────────────────
+    // The line says where the route goes; it does not say which kilometres
+    // hurt. One cell per kilometre — grouped on long routes so the cells stay
+    // wide enough to read — carries that kilometre's average grade as a bar:
+    // amber up, sky down, and the same 12% threshold the chart's steep bands
+    // and the card's spike bands use. The cells are read in order, and each
+    // one names its own range and grade, so colour is never the only channel.
+    var gradStrip = '';
+    if (km > 0 && segs.length) {
+      var cellKm = km <= 24 ? 1 : Math.ceil(km / 24);
+      var cellCount = Math.max(1, Math.ceil(km / cellKm));
+      var elevAtKm = function (k) {
+        var t = (Math.max(0, Math.min(km, k)) / km) * (n - 1);
+        var i0 = Math.max(0, Math.min(n - 2, Math.floor(t)));
+        var f = t - i0;
+        var a0 = Number(pts[i0] && pts[i0].elev) || 0;
+        var a1 = Number(pts[i0 + 1] && pts[i0 + 1].elev) || 0;
+        return a0 + (a1 - a0) * f;
+      };
+      var grades = [], maxAbsGrade = 0;
+      for (var gc = 0; gc < cellCount; gc++) {
+        var gFrom = gc * cellKm;
+        var gTo = Math.min(km, gFrom + cellKm);
+        var gSpan = gTo - gFrom;
+        var gPct = gSpan > 0 ? ((elevAtKm(gTo) - elevAtKm(gFrom)) / (gSpan * 1000)) * 100 : 0;
+        if (!isFinite(gPct)) gPct = 0;
+        grades.push(gPct);
+        if (Math.abs(gPct) > maxAbsGrade) maxAbsGrade = Math.abs(gPct);
+      }
+      var labelStep = Math.max(1, Math.ceil(cellCount / 6));
+      var gradCells = '';
+      for (var gci = 0; gci < cellCount; gci++) {
+        var gv = grades[gci];
+        var up = gv > 0.5, down = gv < -0.5;
+        var steep = Math.abs(gv) >= 12;
+        var vFrom = gci * cellKm, vTo = Math.min(km, vFrom + cellKm);
+        var rangeTxt = Math.round(vFrom) + '\u2013' + Math.round(vTo) + ' km';
+        var gradeTxt = (!up && !down)
+          ? _epT('widget.elevation.gradFlat', 'flat')
+          : _epT(up ? 'widget.elevation.gradClimb' : 'widget.elevation.gradDescent',
+              up ? '{n}% climb' : '{n}% descent')
+              .replace('{n}', String(Math.round(Math.abs(gv))));
+        var barH = maxAbsGrade > 0 ? Math.max(10, Math.round((Math.abs(gv) / maxAbsGrade) * 100)) : 10;
+        gradCells += '<li class="ep-dt-grad-cell' + (up ? ' is-climb' : '') + (down ? ' is-descend' : '')
+          + (!up && !down ? ' is-flat' : '') + (steep ? ' is-steep' : '') + '"'
+          + ' aria-label="' + _epEsc(rangeTxt) + ' \u00b7 ' + _epEsc(gradeTxt) + '">'
+          + '<span class="ep-dt-grad-bar" aria-hidden="true" style="--ep-grad-h:' + barH + '%"></span>'
+          + '<span class="ep-dt-grad-km" aria-hidden="true">' + ((gci % labelStep === 0) ? Math.round(vFrom) : '') + '</span>'
+          + '</li>';
+      }
+      gradStrip = '<div class="ep-dt-grad" role="group" aria-label="' + _epEsc(_epT('widget.elevation.gradTitle', 'Gradient per km')) + '">'
+        + '<div class="ep-dt-grad-head">'
+          + '<span class="ep-dt-grad-title">' + _epEsc(_epT('widget.elevation.gradTitle', 'Gradient per km')) + '</span>'
+          + '<span class="ep-dt-grad-legend">' + _epEsc(_epT('widget.elevation.gradLegend', '\u25b2 climb \u00b7 \u25bc descent')) + '</span>'
+        + '</div>'
+        + '<ol class="ep-dt-grad-strip">' + gradCells + '</ol>'
+      + '</div>';
+    }
+
     var ad = computeAscentDescent(pts);
     var steepest = null;
     for (var q = 0; q < segs.length; q++) {
@@ -867,6 +938,7 @@
           + '</div>'
         + '</div>'
         + '<div class="ep-dt-hint">' + _epEsc(scrubHint) + '</div>'
+        + gradStrip
         + '<ul class="ep-dt-legend">' + legend + '</ul>'
         + '<div class="ep-dt-stats">' + stats + '</div>'
         + (stopItems ? '<ol class="ep-dt-stops">' + stopItems + '</ol>' : '')
