@@ -1468,6 +1468,18 @@
     });
   }
 
+  // Distinctive "You are here" marker for live geolocation (blue dot + pulse).
+  // Kept separate from route/waypoint markers and static location pins.
+  function buildUserLocationIcon(L) {
+    return L.divIcon({
+      className: 'mapview-user-loc',
+      html: '<span class="mapview-user-loc-halo" aria-hidden="true"></span>'
+        + '<span class="mapview-user-loc-dot" aria-hidden="true"></span>',
+      iconSize: [36, 36],
+      iconAnchor: [18, 18]
+    });
+  }
+
   function buildMultiPinIcon(L) {
     return L.divIcon({
       className: 'mapview-multi-pin',
@@ -1758,7 +1770,10 @@
         const locateGroup = mapInstance._mvLocateGroup || mapInstance;
         if (userLocationMarker) { try { locateGroup.removeLayer(userLocationMarker); } catch (e) {} userLocationMarker = null; }
         if (userLocationCircle) { try { locateGroup.removeLayer(userLocationCircle); } catch (e) {} userLocationCircle = null; }
-        userLocationMarker = L.marker([lat, lon], { icon: buildMarkerIcon(L, '#3498db') })
+        var userLocIcon = (typeof buildUserLocationIcon === 'function')
+          ? buildUserLocationIcon(L)
+          : buildMarkerIcon(L, '#2563eb');
+        userLocationMarker = L.marker([lat, lon], { icon: userLocIcon, zIndexOffset: 1000 })
           .bindTooltip('📍 You are here', { direction: 'top', permanent: false })
           .addTo(locateGroup);
         if (accuracy) {
@@ -1768,8 +1783,14 @@
           // misleading. 5 km keeps it readable across all zoom levels
           // the map can reach.
           const displayRadius = Math.min(accuracy, 5000);
-          userLocationCircle = L.circle([lat, lon], { radius: displayRadius, color: '#3498db', fillColor: '#3498db', fillOpacity: 0.12, weight: 1 })
-            .addTo(locateGroup);
+          userLocationCircle = L.circle([lat, lon], {
+            radius: displayRadius,
+            color: '#2563eb',
+            fillColor: '#2563eb',
+            fillOpacity: 0.1,
+            weight: 1.5,
+            opacity: 0.45
+          }).addTo(locateGroup);
         }
         const currentZoom = (typeof mapInstance.getZoom === 'function') ? mapInstance.getZoom() : 10;
         if (typeof mapInstance.setView === 'function') mapInstance.setView([lat, lon], Math.max(currentZoom, 14));
