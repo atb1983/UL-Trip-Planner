@@ -14911,6 +14911,23 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'every rendered row wears its category stroke icon');
   tester.assert((host.innerHTML.match(/class="at-tl-filter-ico"/g) || []).length === 9,
     'and each filter pill wears the mark of the category it hides');
+  // THE TWO LISTS MUST AGREE (audit 2026-11-20): a category a row can carry
+  // but no switch offers is a row nobody can hide, and a switch whose category
+  // no row ever carries is a pill that hides nothing. `AT_TIMELINE_CAT` is the
+  // row→category rule, `AT_TIMELINE_CATS` the switch list; this is what keeps a
+  // new row kind from silently joining Plan through the `add()` fallback.
+  var catDefs = w.AT_TIMELINE_CAT || {};
+  var catIds = w.AT_TIMELINE_CATS || [];
+  var usedCats = {};
+  Object.keys(catDefs).forEach(function (k) { usedCats[catDefs[k]] = true; });
+  var withoutPill = Object.keys(usedCats).filter(function (c) { return catIds.indexOf(c) === -1; });
+  tester.assert(withoutPill.length === 0,
+    'every category a row can carry has a switch (missing: ' + withoutPill.join(', ') + ')');
+  var emptySwitches = catIds.filter(function (c) {
+    return !Object.keys(catDefs).some(function (k) { return catDefs[k] === c; });
+  });
+  tester.assert(emptySwitches.length === 0,
+    'and every switch governs at least one row kind (empty: ' + emptySwitches.join(', ') + ')');
 
   // Advice is its own switch (user request 2026-11-17): the weather timeline's
   // recommended times can be hidden without hiding the plan. The journal pill
