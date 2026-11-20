@@ -1012,14 +1012,15 @@ async function runTests() {
     t.assert(/class="gpa-row gpa-row--swap gpa-row--warn"/.test(one),
       'the row that costs fit is the one marked');
     t.assert(one.indexOf('data-gpa-swap-why="0"') !== -1
-      && one.indexOf('aria-controls="gpa-swap-why-0"') !== -1
-      && one.indexOf('aria-expanded="false"') !== -1,
-      'its disclosure starts collapsed and controls the explanation it opens');
-    t.assert(one.indexOf('not rated for the temperature this trip needs') !== -1
-      && one.indexOf('(2–5°C)') !== -1 && one.indexOf('15–18°C') !== -1,
-      'the reason names the trip\u2019s band and the item\u2019s own range');
-    t.assert(/<div class="gpa-swap-why" id="gpa-swap-why-0"[^>]*hidden>/.test(one),
-      'the explanation exists but is hidden until asked for');
+      && one.indexOf('aria-haspopup="dialog"') !== -1
+      && one.indexOf('gpa-swap-why-ico') === -1,
+      'the row itself is the dialog trigger, with no icon button beside it');
+    // The sentence itself lives in the DIALOG now (checked in the mounted block
+    // below), so the rendered row only states that there is a reason.
+    t.assert(one.indexOf('title="Why this swap may not suit this trip"') !== -1,
+      'the row says it carries a reason');
+    t.assert(one.indexOf('class="gpa-swap-why"') === -1,
+      'the explanation no longer sits inline under the row');
     t.assert(one.indexOf('data-gpa-swap-why="1"') === -1,
       'the safe row beside it carries no warning');
 
@@ -1029,8 +1030,17 @@ async function runTests() {
     t.assert((two.match(/gpa-row--warn/g) || []).length === 2,
       'only the risky rows are marked (got '
         + (two.match(/gpa-row--warn/g) || []).length + ')');
-    t.assert(two.indexOf('not rated for your activity (Hiking)') !== -1,
-      'an off-activity swap says so, naming the trip\u2019s activity');
+    const actDom = createDom();
+    const actMounted = buildSandbox(actDom, EMPTY_PACK);
+    actMounted.sb.gearPackLighterSwaps = function () { return [risky, riskyAct, safe]; };
+    const actHost = actDom.mkEl('div');
+    actMounted.sb.mountGearPackAdvice(actHost, { starters: [] });
+    const actModals = [];
+    actMounted.sb.window.globalShowSharedModal = function (o) { actModals.push(o); };
+    actHost.querySelectorAll('[data-gpa-swap-why]')[1].dispatch('click');
+    t.assert(actModals.length === 1
+      && actModals[0].bodyHtml.indexOf('not rated for your activity (Hiking)') !== -1,
+      'an off-activity swap says so in its dialog, naming the trip\u2019s activity');
 
     // NO RISK — no mark at all. A permanent "everything is fine" line over good
     // advice is noise, and the block must be exactly what it was before.
@@ -1038,24 +1048,26 @@ async function runTests() {
     t.assert(quiet.indexOf('gpa-row--warn') === -1 && quiet.indexOf('data-gpa-swap-why') === -1,
       'a swap that fits the trip renders no warning at all');
 
-    // The row's disclosure TOGGLES: tapping it opens the reason in place (no
-    // repaint, so the press keeps focus) and the button states the new state.
+    // TAPPING THE ROW opens the reason in a DIALOG (user request 2026-11-20).
     const dom = createDom();
     const mounted = buildSandbox(dom, EMPTY_PACK);
     mounted.sb.gearPackLighterSwaps = function () { return [risky, safe]; };
     const host = dom.mkEl('div');
     t.assert(mounted.sb.mountGearPackAdvice(host, { starters: [] }) === true, 'the card mounts');
-    const btn = host.querySelector('[data-gpa-swap-why]');
-    const body = host.querySelector('.gpa-swap-why');
-    t.assert(!!btn && !!body, 'the mounted card carries the warning and its explanation');
-    t.assert(!!btn && btn.getAttribute('aria-expanded') === 'false'
-      && !!body && body.hasAttribute('hidden'), 'closed on first paint');
-    btn.dispatch('click');
-    t.assert(btn.getAttribute('aria-expanded') === 'true' && !body.hasAttribute('hidden'),
-      'one press opens it and says so to assistive tech');
-    btn.dispatch('click');
-    t.assert(btn.getAttribute('aria-expanded') === 'false' && body.hasAttribute('hidden'),
-      'and a second press closes it');
+    const row = host.querySelector('[data-gpa-swap-why]');
+    t.assert(!!row, 'the mounted card marks the risky row as the trigger');
+    const modals = [];
+    mounted.sb.window.globalShowSharedModal = function (o) { modals.push(o); };
+    row.dispatch('click');
+    t.assert(modals.length === 1
+      && /Why this swap may not suit this trip/.test(String(modals[0].title)),
+      'one press opens the explanation in a dialog (got '
+        + JSON.stringify(modals[0] || null).slice(0, 160) + ')');
+    t.assert(modals.length === 1
+      && modals[0].bodyHtml.indexOf('not rated for the temperature this trip needs') !== -1
+      && modals[0].bodyHtml.indexOf('Winter Static Layer') !== -1,
+      'and it names the swap and the reason it is flagged');
+    t.assert(!!row && row.getAttribute('tabindex') === '0', 'the row is reachable by keyboard');
   });
 
   await tester.group('the empty pack states the count the button PACKS, not the pack universe', (t) => {

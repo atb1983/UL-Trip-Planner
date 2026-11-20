@@ -111,7 +111,6 @@ var _starterSelKey = null;
 // Which swap rows have their "why this may not suit the trip" detail open.
 // Keyed by the swap's index in the rendered list, so a repaint keeps the
 // explanation the user opened beside the swap it belongs to.
-var _swapWhyOpen = {};
 
 /** The items list's element id, the one every chip points `aria-controls` at. */
 function _itemsId() {
@@ -840,6 +839,33 @@ function _swapRiskOf(s) {
   return (s.risk.temp || s.risk.act) ? s.risk : null;
 }
 
+// The reason opens in a DIALOG (user request 2026-11-20: "remove [the warning
+// button] and show the info in a dialog tapping on [the warn row]"). The shell
+// owns the modal; this card only states what goes in it.
+function _openSwapWhyDialog(swap, risk) {
+  if (!swap || !risk) return false;
+  var title = _t('widget.gearPack.advice.swapWhyAria', 'Why this swap may not suit this trip');
+  var swapLine = _t('widget.gearPack.advice.swapWhySwap', 'Swap {from} for {to}',
+    { from: swap.name, to: swap.to });
+  var save = Number(swap.savesG) > 0
+    ? _t('widget.gearPack.advice.swapWhySave', 'Saves {wt}', { wt: _fmtWt(swap.savesG) })
+    : '';
+  var body = '<p class="gpa-why-lead">' + _esc(swapLine) + (save ? ' \u00B7 ' + _esc(save) : '') + '</p>'
+    + '<p class="gpa-why-body">' + _esc(_swapWhyText(risk)) + '</p>';
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalShowSharedModal === 'function') {
+      window.globalShowSharedModal({
+        id: 'gpa-swap-why',
+        icon: '\u26A0\uFE0F',
+        title: title,
+        bodyHtml: body
+      });
+      return true;
+    }
+  } catch (_) { /* no modal seam — the caller states it another way */ }
+  return false;
+}
+
 function _swapsHtml(m) {
   var list = _liveSwaps(m);
   if (!list.length) return '';
@@ -865,10 +891,14 @@ function _swapsHtml(m) {
     // made the reader match a reason back to a row by name; here the warning is
     // the row — a tinted left edge, a ⚠ toggle, and the sentence underneath.
     var risk = _swapRiskOf(s);
-    var whyOpen = !!_swapWhyOpen[i];
-    var whyId = 'gpa-swap-why-' + i;
     var whyLabel = _t('widget.gearPack.advice.swapWhyAria', 'Why this swap may not suit this trip');
-    rows += '<li class="gpa-row gpa-row--swap' + (risk ? ' gpa-row--warn' : '') + '">'
+    // THE WARN ROW IS THE TRIGGER (user request 2026-11-20). Its inner controls
+    // keep their own presses — the lines open the picker, \u21C4 applies the
+    // swap — and the row itself opens the explanation in a dialog.
+    rows += '<li class="gpa-row gpa-row--swap' + (risk ? ' gpa-row--warn' : '') + '"'
+      + (risk
+        ? ' data-gpa-swap-why="' + i + '" tabindex="0" aria-haspopup="dialog" title="' + _esc(whyLabel) + '"'
+        : '') + '>'
       + '<span class="gpa-swap-lines" data-gpa-open-swap="' + i + '" role="button" tabindex="0" title="' + _esc(_t('widget.gearPack.advice.openSwapPicker', 'Open swap picker')) + '" aria-label="' + _esc(_t('widget.gearPack.advice.openSwapPickerAria', 'Open swap picker for {from}', { from: s.name })) + '">'
       + '<span class="gpa-swap-line gpa-swap-old">'
       + '<span class="gpa-name">' + _esc(s.name) + '</span>'
@@ -880,25 +910,12 @@ function _swapsHtml(m) {
       + '</span>'
       + '</span>'
       + (save > 0 ? '<span class="gpa-save">\u2212' + _esc(_fmtWt(save)) + '</span>' : '')
-      // The row's own warning, ICON-ONLY at the 44px target: the accessible
-      // name states what it opens, and the body is expanded in place so the
-      // reason sits under the item it is about.
-      + (risk
-        ? '<button type="button" class="gpa-swap-why-ico" data-gpa-swap-why="' + i + '"'
-          + ' aria-expanded="' + (whyOpen ? 'true' : 'false') + '" aria-controls="' + whyId + '"'
-          + ' title="' + _esc(whyLabel) + '" aria-label="' + _esc(whyLabel) + '">'
-          + '\u26A0\uFE0F</button>'
-        : '')
       // An ICON-ONLY press: the row already says what it swaps, so a word would
       // only repeat it. The pair it acts on is in the accessible name, and the
       // glyph is pinned to the 44px target the rest of the card uses.
       + '<button type="button" class="gpa-btn gpa-btn--ghost gpa-btn--mini gpa-swap-ico" data-gpa-swap="' + i
       + '" title="' + _esc(aria) + '" aria-label="' + _esc(aria) + '">'
       + '\u21C4</button>'
-      + (risk
-        ? '<div class="gpa-swap-why" id="' + whyId + '" role="note"' + (whyOpen ? '' : ' hidden') + '>'
-          + '<span class="gpa-swap-why-txt">' + _esc(_swapWhyText(risk)) + '</span></div>'
-        : '')
       + '</li>';
   }
   if (!rows) return '';
@@ -2297,30 +2314,48 @@ function _gpaWireControls(rootEl, model, selfRepaint, repaint, ctx) {
       });
     }(swapBtns[swi]));
   }
-  // A risky swap's reason is a disclosure ON ITS OWN ROW: toggling it in place
-  // (not a repaint) keeps focus on the press, and `_swapWhyOpen` survives the
-  // next repaint so the sentence the user opened does not slam shut on their
-  // next tick.
-  var whyTgls = rootEl.querySelectorAll ? rootEl.querySelectorAll('[data-gpa-swap-why]') : [];
-  for (var wti = 0; wti < whyTgls.length; wti++) {
-    (function (btn) {
-      btn.addEventListener('click', function (ev) {
+  // A TAPPED WARN ROW OPENS THE REASON IN A DIALOG (user request 2026-11-20):
+  // the row is the trigger, and its inner controls (the picker lines, the \u21C4
+  // swap press) keep their own actions by stopping propagation themselves.
+  // Resolved from the RENDERED list at press time, exactly like `[data-gpa-swap]`.
+  var whyRows = rootEl.querySelectorAll ? rootEl.querySelectorAll('[data-gpa-swap-why]') : [];
+  for (var wri = 0; wri < whyRows.length; wri++) {
+    (function (rowEl) {
+      var openWhy = function (ev) {
         if (ev && ev.stopPropagation) ev.stopPropagation();
-        var idx = String(btn.getAttribute('data-gpa-swap-why') || '');
-        var body = null;
+        var idx = parseInt(rowEl.getAttribute('data-gpa-swap-why') || '', 10);
+        var live = _liveSwaps(model);
+        var swap = (idx >= 0 && live[idx]) ? live[idx] : null;
+        var risk = swap ? _swapRiskOf(swap) : null;
+        if (!swap || !risk) return;
+        if (_openSwapWhyDialog(swap, risk)) return;
+        // No modal seam (partial boot / a host without the shell): state the
+        // reason where the reader already is rather than swallowing the press.
         try {
-          body = (btn.parentNode && typeof btn.parentNode.querySelector === 'function')
-            ? btn.parentNode.querySelector('.gpa-swap-why') : null;
-        } catch (_) { body = null; }
-        if (!body && rootEl.querySelector) body = rootEl.querySelector('#gpa-swap-why-' + idx);
-        var open = !_swapWhyOpen[idx];
-        _swapWhyOpen[idx] = open;
-        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-        if (!body) return;
-        if (open) body.removeAttribute('hidden');
-        else body.setAttribute('hidden', '');
+          if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+            window.globalShowToast(_swapWhyText(risk), 'warn');
+          }
+        } catch (_) {}
+      };
+      rowEl.addEventListener('click', function (ev) {
+        // A press on an inner control is that control's press, not the row's.
+        var t = ev && ev.target;
+        try {
+          if (t && typeof t.closest === 'function'
+              && (t.closest('[data-gpa-open-swap]') || t.closest('[data-gpa-swap]') || t.closest('button'))) return;
+        } catch (_) {}
+        openWhy(ev);
       });
-    }(whyTgls[wti]));
+      rowEl.addEventListener('keydown', function (ev) {
+        // Only the ROW's own focus opens it; the inner picker keeps Enter/Space.
+        if (ev && ev.target && ev.target !== rowEl) return;
+        var k = ev && (ev.key || ev.keyCode);
+        if (k === 'Enter' || k === ' ' || k === 'Spacebar' || k === 13 || k === 32) {
+          if (ev.preventDefault) ev.preventDefault();
+          openWhy(ev);
+        }
+      });
+    }(whyRows[wri]));
   }
   // Tapping the swap suggestion (the before/after lines) opens the swap picker
   // for the item being replaced, so the user can choose an alternative. This is

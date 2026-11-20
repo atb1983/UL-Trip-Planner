@@ -9500,13 +9500,12 @@ function _gpRunPackAll(names, opts) {
       // request 2026-11-18): amber, not red — it still saves real weight, it
       // just costs fit. The row states which swap, the ⚠ opens its reason
       // underneath, and there is no separate summary to match back by name.
-      '.gpa-row--warn { flex-wrap:wrap; border-left:2px solid rgba(251,191,36,0.55); background:rgba(251,191,36,0.06); } ' +
-      '.gpa-swap-why-ico { flex:none; width:44px; min-width:44px; height:44px; min-height:44px; padding:0; margin:0; display:inline-flex; align-items:center; justify-content:center; font-size:14px; line-height:1; background:transparent; border:0; border-radius:8px; color:inherit; cursor:pointer; } ' +
-      '.gpa-swap-why-ico:hover { background:rgba(251,191,36,0.16); } ' +
-      '.gpa-swap-why-ico:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
-      '.gpa-swap-why[hidden] { display:none; } ' +
-      '.gpa-swap-why { flex:1 1 100%; min-width:0; padding:0 8px 6px; } ' +
-      '.gpa-swap-why-txt { display:block; font-size:10.5px; line-height:1.45; color:var(--text-tertiary,#94a3b8); } ' +
+      // The warn row is the dialog trigger now (user request 2026-11-20), so it
+      // reads as pressable and keeps a visible focus ring — the ⚠ button and the
+      // inline reason are gone.
+      '.gpa-row--warn { flex-wrap:wrap; border-left:2px solid rgba(251,191,36,0.55); background:rgba(251,191,36,0.06); cursor:pointer; } ' +
+      '.gpa-row--warn:hover { background:rgba(251,191,36,0.11); } ' +
+      '.gpa-row--warn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:1px; } ' +
       '.gpa-note { margin:0; font-size:11px; line-height:1.45; color:var(--text-tertiary,#94a3b8); } ' +
       '.gpa-rows { margin:0; padding:0; list-style:none; display:flex; flex-direction:column; } ' +
       // CONDENSED (user request: "in this case we could save some height can
