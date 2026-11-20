@@ -2020,6 +2020,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.nothingLoggedToday': 'Nothing logged today yet',
     // The On-trail dialog (the compact card's logging surface).
     'widget.hydration.onTrailTitle': 'On trail',
+    'widget.hydration.onTrailNotStartedTitle': 'Trip not started yet',
+    'widget.hydration.onTrailNotStartedBody': 'Start your trip to log what you eat and drink on trail. Logging isn\'t available before your trip begins.',
     'widget.hydration.onTrailOpenAria': 'Log what you eat and drink today',
     'widget.hydration.onTrailToday': 'Today',
     'widget.hydration.onTrailLogged': '{done} of {total} logged',
@@ -13688,6 +13690,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.toCarry': 'para llevar',
     'widget.hydration.nothingLoggedToday': 'Aún no hay nada registrado hoy',
     'widget.hydration.onTrailTitle': 'En ruta',
+    'widget.hydration.onTrailNotStartedTitle': 'El viaje aún no ha comenzado',
+    'widget.hydration.onTrailNotStartedBody': 'Inicia tu viaje para registrar lo que comes y bebes en ruta. El registro no está disponible antes de que comience el viaje.',
     'widget.hydration.onTrailOpenAria': 'Registra lo que comes y bebes hoy',
     'widget.hydration.onTrailToday': 'Hoy',
     'widget.hydration.onTrailLogged': '{done} de {total} registrados',
