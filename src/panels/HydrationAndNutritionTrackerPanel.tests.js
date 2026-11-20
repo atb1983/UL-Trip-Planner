@@ -2795,6 +2795,14 @@ tester.group('Add meal: the shared dialog validates and writes through the store
     .forEach(function (id) {
       t.assert(optSection.indexOf(id) !== -1, 'the ' + id + ' field is inside that one section');
     });
+  // SPACING HOOKS (user request 2026-11-20): the icon row carries air above and
+  // below it, and the method box carries air above it, so neither reads as the
+  // next field in a flat list. The rules target the field's own content, so the
+  // hooks cannot outlive the markup that uses them.
+  const mealCss = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
+  t.assert(mealCss.indexOf('.hnp-recipe-body>.hnp-field:has(>.hnp-icon-wrap){margin:6px 0}') !== -1
+    && mealCss.indexOf('.hnp-recipe-body>.hnp-field:has(>#hnp-m-steps){margin-top:6px}') !== -1,
+    'the icon row has air above and below it, and the method box has air above it');
   t.assert(body.indexOf('class="hnp-input-unit"') !== -1, 'kcal and grams fields show their unit');
   t.assert(body.indexOf('placeholder=') !== -1, 'the empty fields hint at what to type');
   // The two recipe hints are LISTS: the label asks for one line per item, so the

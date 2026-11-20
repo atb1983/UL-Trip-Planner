@@ -768,6 +768,13 @@
 .hnp-recipe[open] .hnp-recipe-caret{transform:rotate(90deg)}
 .hnp-recipe-opt{margin-left:1px;text-transform:none;letter-spacing:0;font-weight:600;font-style:italic}
 .hnp-recipe-body{display:flex;flex-direction:column;gap:11px}
+/* Air around the icon row, and above the method box (user request
+   2026-11-20): the disclosure stacks eight fields on one 11px rhythm, and the
+   icon picker plus the second textarea read as their own blocks instead of the
+   next field in the list. `:has()` keeps the hook on the field's own content —
+   no extra class to drift out of sync with the markup. */
+.hnp-recipe-body>.hnp-field:has(>.hnp-icon-wrap){margin:6px 0}
+.hnp-recipe-body>.hnp-field:has(>#hnp-m-steps){margin-top:6px}
 /* Slot / kind: a three-way choice shown as pills, not hidden in a select. The
    radio itself is visually hidden but still focusable, so arrows, grouping and
    form semantics stay native; the label is the target. The `[type="radio"]` is
