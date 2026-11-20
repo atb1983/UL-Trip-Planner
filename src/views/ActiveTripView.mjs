@@ -8262,7 +8262,12 @@ var AT_TIMELINE_CAT = {
   // hide the plan and keep only the recommended start / camp / return.
   bestStart: 'advice', bestCamp: 'advice', bestReturn: 'advice',
   started: 'live', pace: 'live', checkin: 'live', break: 'live',
-  note: 'notes', journal: 'notes', intake: 'intake',
+  // A plain trip note and a journal moment are DIFFERENT logs with different
+  // owners: `td_notes` is the browser's own list and always exists, the journal
+  // only with its plugin. One shared category meant a trip note had no switch
+  // whenever the journal was off, and wore the label "journal" whenever it was
+  // on (audit 2026-11-20).
+  note: 'notes', journal: 'journal', intake: 'intake',
   // The plan's recommended drink/meal times belong to the SAME category as the
   // logs they advise: one pill governs what went in and what the plan asks next.
   intakeAdvice: 'intake',
@@ -10046,7 +10051,9 @@ var AT_TIMELINE_CAT_ICON = {
   check: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>',
   intake: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2C12 2 6 9 6 13.5a6 6 0 0 0 12 0C18 9 12 2 12 2z"></path></svg>',
   // A tent: the Pitch category's camp / break-camp advice.
-  pitch: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4 3 20h18L12 4z"></path><path d="M12 11v9"></path><path d="M8 20l4-6 4 6"></path></svg>'
+  pitch: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4 3 20h18L12 4z"></path><path d="M12 11v9"></path><path d="M8 20l4-6 4 6"></path></svg>',
+  // A journal moment: the bookmark a log entry wears.
+  journal: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h12v18l-6-4-6 4z"></path></svg>'
 };
 
 // The marks an ADVICE row opens with, per kind — stroke SVGs in the same
@@ -10076,8 +10083,8 @@ function atTimelineAdviceIcon(vars) {
 
 // The log's category switches. State is per page session: it is a reading
 // preference, not trip data, so it is deliberately not a persisted key.
-var AT_TIMELINE_CATS = ['plan', 'live', 'advice', 'weather', 'sun', 'notes', 'intake', 'pitch'];
-var atTimelineFilters = { plan: true, live: true, advice: true, weather: true, sun: true, notes: true, intake: true, pitch: true };
+var AT_TIMELINE_CATS = ['plan', 'live', 'advice', 'weather', 'sun', 'notes', 'journal', 'intake', 'pitch'];
+var atTimelineFilters = { plan: true, live: true, advice: true, weather: true, sun: true, notes: true, journal: true, intake: true, pitch: true };
 // Rows a started trip may fold away: history that is CONTEXT, never the record
 // itself. Check-ins, breaks, notes, journals, intake and the pace delta stay
 // visible — collapsing those would hide the trip.
@@ -10211,10 +10218,14 @@ function atTimelineFiltersHtml(draft) {
     { id: 'weather', key: 'at.timeline.filterWeather', fb: 'Weather' },
     { id: 'sun', key: 'at.timeline.filterSun', fb: 'Sun' }
   ];
-  // Journal logs only exist with the journal feature (user request 2026-11-17),
+  // NOTES ALWAYS EXIST (audit 2026-11-20): a trip note lives in `td_notes`,
+  // which belongs to the browser and needs no plugin — so the switch that hides
+  // one must always be offered, or a note renders with nothing able to hide it.
+  defs.push({ id: 'notes', key: 'at.timeline.filterNotes', fb: 'Notes' });
+  // Journal LOGS only exist with the journal feature (user request 2026-11-17),
   // so the pill that hides them is not offered without it.
   if (atJournalFeatureOn()) {
-    defs.push({ id: 'notes', key: 'at.timeline.filterNotes', fb: 'Journal logs' });
+    defs.push({ id: 'journal', key: 'at.timeline.filterJournal', fb: 'Journal logs' });
   }
   // Hydration & nutrition logs only exist with the hydration/nutrition plugin.
   try {

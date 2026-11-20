@@ -9121,6 +9121,14 @@
     --at-cat-bg: rgba(244, 114, 182, 0.10);
     --at-cat-bd: rgba(244, 114, 182, 0.28);
   }
+  /* Journal moments are their own log (audit 2026-11-20): the journal is a
+     plugin, a plain trip note is not, so one switch cannot govern both. */
+  .at-tl-row[data-at-tl-cat="journal"],
+  .at-tl-filter-pill[data-at-tl-filter="journal"] {
+    --at-cat: #818cf8;
+    --at-cat-bg: rgba(129, 140, 248, 0.10);
+    --at-cat-bd: rgba(129, 140, 248, 0.28);
+  }
   .at-tl-row[data-at-tl-cat="intake"],
   .at-tl-filter-pill[data-at-tl-filter="intake"] {
     --at-cat: #2dd4bf;
