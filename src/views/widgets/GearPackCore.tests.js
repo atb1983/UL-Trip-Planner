@@ -294,6 +294,45 @@ async function runTests() {
         + stale.api.gearPackChecklistProgress().total + ')');
   });
 
+  // The same class of lie, one gate over: a DAY trip hides Sleep and Shelter, so
+  // a leftover checklist entry for either is a row no list draws and no tick can
+  // reach. Counting it left the badge at "24 of 27 packed" over a 24-row pack
+  // that could never reach 27 (user report 2026-11-20: "why 24 or 27?"). The
+  // other half of the contract must survive: an entry whose category IS drawn
+  // still counts even when the list no longer renders it.
+  await tester.group('a row the trip-shape gate hides is not in the denominator', (t) => {
+    const built = buildCore({ storage: {
+      'td_shell_designer_draft': JSON.stringify({
+        origin: 'Sierra', startDate: '2026-11-21T07:00', durationDays: 0.4, activity: 'Running'
+      }),
+      'td_gear_closet': JSON.stringify([
+        { name: 'Tent', category: 'Shelter', weight: 1800 },
+        { name: 'Quilt', category: 'Sleep', weight: 540 },
+        { name: 'Rain Shell', category: 'Clothing', weight: 210 },
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 400 }
+      ]),
+      'td_gear_checklist': JSON.stringify({
+        Tent: false, Quilt: false, 'Rain Shell': true, 'Puffy Jacket': false
+      })
+    } });
+    const api = built.api;
+    t.assert(api._isCategoryAllowed('Shelter', { durationDays: 0.4 }) === false,
+      'precondition: the day-trip gate hides Shelter (and Sleep)');
+
+    // The list drew just the shell; the pack is that row.
+    api._setRenderedSubjectRows([{ name: 'Rain Shell' }]);
+    const p = api.gearPackChecklistProgress();
+    t.assert(p.total === 2,
+      'Sleep/Shelter leftovers leave the denominator while an allowed leftover row stays (got '
+        + p.total + ': ' + JSON.stringify(p.unpacked) + ')');
+    t.assert(p.packed === 1,
+      'and only the drawn, ticked row counts as packed (got ' + p.packed + ')');
+    t.assert(String(p.unpacked.join(' ')).indexOf('Puffy Jacket') !== -1
+      && String(p.unpacked.join(' ')).indexOf('Tent') === -1,
+      'the allowed leftover is still named as unpacked; the hidden row is not (got '
+        + JSON.stringify(p.unpacked) + ')');
+  });
+
   // ── The item's NOTE, written from the Dead Weight audit ──────────────────
   // User request: "adding notes to a non used element (it should update the
   // item's note)". One reader and one writer, both on the closet's own store:

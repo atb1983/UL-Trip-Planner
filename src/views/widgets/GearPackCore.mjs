@@ -1149,6 +1149,14 @@ function _ghostRow(name, entry) {
         // gear checklist is counting the 2 elements that are not shown").
         if (!_isCookHydrationPluginEnabled()
             && (gearPackIsPlanRow(k) || gearPackIsHydrationPlanName(k))) continue;
+        // …and the trip-shape gate, on the same rule the LIST draws with. A
+        // day trip hides Sleep and Shelter, so a leftover checklist entry for
+        // either is a row no list will ever render: counting it left the badge
+        // reading "24 of 27 packed" over a 24-row pack that could never reach
+        // 27 (user report 2026-11-20: "why 24 or 27?"). A row the gate hides
+        // cannot be ticked, so it is not part of this trip's pack.
+        var rowCat = _checklistRowCategory(k);
+        if (rowCat && !_isCategoryAllowed(rowCat, _readDraft())) continue;
         universe.push({ key: k, name: k, source: 'checklist' });
         total++;
         if (packedKeys[k] === true) packed++;
@@ -1163,6 +1171,25 @@ function _ghostRow(name, entry) {
       pct: total > 0 ? Math.round((packed / total) * 100) : 0,
       unpacked: unpackedNames
     };
+  }
+
+  // The category a checklist-only row belongs to, read from the two records
+  // that can still name it once its row is no longer drawn: the closet (by
+  // normalized key) and the ghost map (which stores the category the row was
+  // written with). Empty when neither knows the item.
+  function _checklistRowCategory(key) {
+    try {
+      var it = _closetByKey()[key];
+      if (it) return _catOfItem(it);
+    } catch (_) {}
+    try {
+      var ghosts = _getGhostPacked() || {};
+      for (var g in ghosts) {
+        if (!Object.prototype.hasOwnProperty.call(ghosts, g)) continue;
+        if (_normGearName(g) === key && ghosts[g] && ghosts[g].cat) return String(ghosts[g].cat);
+      }
+    } catch (_) {}
+    return '';
   }
 
   function _universeHas(universe, key) {
