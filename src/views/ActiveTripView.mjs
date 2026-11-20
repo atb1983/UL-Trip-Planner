@@ -14717,6 +14717,74 @@ function atFinishChipRowHtml(entry) {
 // title already name the trip) and no "Duration" row — the duration chip
 // carries it, and a fractional durationDays rendered as "0.1 d", which reads
 // as a glitch rather than a fact. Every label is a flat i18n key.
+// What the walk RECORDED, for the finish preview (user request 2026-11-20:
+// "mention the checked in locations … estimated vs your finished time, water
+// and meal logs"). Each summary reads the seam its OWN surface writes, so the
+// preview can never contradict the log it is about to archive.
+function atFinishCheckedInSummary() {
+  try {
+    var draft = atReadRawTripDraft() || {};
+    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    var UH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    if (!WC || typeof WC.loadCheckins !== 'function' || !window.localStorage) return '';
+    var routeKey = (UH && typeof UH.activeRouteKey === 'function')
+      ? UH.activeRouteKey(draft) : (draft.routeId ? String(draft.routeId) : 'default');
+    var cks = WC.loadCheckins(window.localStorage, routeKey) || [];
+    if (!cks.length) return '';
+    var wps = (UH && typeof UH.readActiveRouteWaypoints === 'function')
+      ? (UH.readActiveRouteWaypoints(draft) || []) : [];
+    var byId = {};
+    for (var ci = 0; ci < cks.length; ci++) {
+      if (cks[ci] && cks[ci].wpId) byId[String(cks[ci].wpId)] = true;
+    }
+    var done = 0;
+    var last = '';
+    for (var wi = 0; wi < wps.length; wi++) {
+      var wid = (typeof WC.waypointId === 'function') ? WC.waypointId(wps[wi], wi) : ('wp-' + wi);
+      if (byId[String(wid)]) {
+        done++;
+        var nm = (wps[wi] && (wps[wi].name || wps[wi].label)) || '';
+        if (nm) last = String(nm);
+      }
+    }
+    if (!wps.length) {
+      done = cks.length;
+      var lc = cks[cks.length - 1];
+      last = (lc && (lc.name || lc.label)) ? String(lc.name || lc.label) : '';
+    }
+    var total = wps.length || done;
+    var txt = done + ' of ' + total;
+    return last ? (txt + ' · ' + last) : txt;
+  } catch (_) { return ''; }
+}
+
+// Planned end vs the moment the walker presses Finish. The plan is the SAME
+// window the hero counts down to (atTripWindowEndInfo), so the preview cannot
+// grade the finish against a different clock than the one on screen.
+function atFinishTimingSummary() {
+  try {
+    // The live window first; else the draft's own end math (atTripEndMs). The
+    // fact must not depend on the state gate that also drives the overdue
+    // banner — a preview opened a second before finishing is still a finish.
+    var info = atTripWindowEndInfo();
+    var plannedEndMs = (info && info.plannedEndMs) ? info.plannedEndMs : null;
+    if (!plannedEndMs) {
+      try { plannedEndMs = atTripEndMs(atReadRawTripDraft() || {}); } catch (_) { plannedEndMs = null; }
+    }
+    if (!plannedEndMs) return '';
+    var diffMin = Math.round((Date.now() - plannedEndMs) / 60000);
+    if (!isFinite(diffMin)) return '';
+    var abs = Math.abs(diffMin);
+    if (abs < 5) return _atT('at.finish.finishOnTime', 'on time');
+    var time = abs >= 60
+      ? (Math.floor(abs / 60) + 'h' + ((abs % 60) ? ' ' + (abs % 60) + 'm' : ''))
+      : (abs + ' min');
+    return diffMin < 0
+      ? _atT('at.finish.finishEarly', '{time} early').replace('{time}', time)
+      : _atT('at.finish.finishLate', '{time} late').replace('{time}', time);
+  } catch (_) { return ''; }
+}
+
 function atFinishCompactHtml(entry) {
   function numOr(v, suffix) {
     if (typeof v !== 'number' || !isFinite(v) || v <= 0) return '';
@@ -14762,6 +14830,28 @@ function atFinishCompactHtml(entry) {
     }
     if (dayCount > 0) fact('📓', _atT('at.finish.factDays', 'Journal days'), String(dayCount));
     if (momentCount > 0) fact('📸', _atT('at.finish.factMoments', 'Moments'), String(momentCount));
+    // Water and meals logged: counted from the same day records above, so the
+    // preview states the intake the archive will carry.
+    var _fpWaterMl = 0, _fpMeals = 0;
+    if (entry.days && typeof entry.days === 'object') {
+      var fpdk = Object.keys(entry.days);
+      for (var fpi = 0; fpi < fpdk.length; fpi++) {
+        var fpDay = entry.days[fpdk[fpi]];
+        var fpIntake = (fpDay && Array.isArray(fpDay.intake)) ? fpDay.intake : [];
+        for (var fpi2 = 0; fpi2 < fpIntake.length; fpi2++) {
+          var fpE = fpIntake[fpi2];
+          if (!fpE) continue;
+          if (fpE.kind === 'water') _fpWaterMl += Number(fpE.amountMl) || 0;
+          else if (fpE.kind === 'food') _fpMeals++;
+        }
+      }
+    }
+    var fpStops = atFinishCheckedInSummary();
+    if (fpStops) fact('📍', _atT('at.finish.factCheckedIn', 'Checked in'), fpStops);
+    var fpTiming = atFinishTimingSummary();
+    if (fpTiming) fact('⏱️', _atT('at.finish.factFinishTime', 'Finish vs plan'), fpTiming);
+    if (_fpWaterMl > 0) fact('💧', _atT('at.finish.factWater', 'Water logged'), (Math.round(_fpWaterMl / 100) / 10) + ' L');
+    if (_fpMeals > 0) fact('🍽️', _atT('at.finish.factMeals', 'Meals logged'), String(_fpMeals));
   } catch (_) {}
   if (Array.isArray(entry.quickNotes) && entry.quickNotes.length) {
     fact('📝', _atT('at.finish.factNotes', 'Notes'), String(entry.quickNotes.length));

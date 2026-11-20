@@ -18440,6 +18440,42 @@ tester.group('Group 36f — finish preview modal: full summary, Cancel leaves th
     && !/No distance, ascent or journal notes/.test(noStatsHtml),
     'so the brief summary is not replaced by a "nothing recorded" sentence');
   els['at-fp-cancel'].dispatch('click');
+
+  // ── The preview states what the walk RECORDED, not just its odometer ──
+  // User request 2026-11-20: "we could mention the checked in locations,
+  // estimated vs your finished time, water and meal logs".
+  // Start 23h20m ago on a 24h plan → the planned end is 40 min AHEAD, so
+  // finishing now is 40 min early. Derived from the REAL window seam rather
+  // than stubbing it, so the fact is tested end to end.
+  const fpStart = new Date(Date.now() - (24 * 60 - 40) * 60000).toISOString();
+  sandboxWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'ciudad real', activity: 'walk', startDate: fpStart, durationDays: 1,
+    route: { waypoints: [{ name: 'Plaza' }, { name: 'Molino' }, { name: 'Castillo' }] }
+  }));
+  sandboxWindow.localStorage.setItem('td_active_trip_journal', JSON.stringify({
+    days: { D0: { intake: [
+      { time: '08:10', kind: 'water', amountMl: 500 },
+      { time: '09:00', kind: 'food', label: 'Nuts' },
+    ] } }
+  }));
+  sb.window.WaypointCheckins = {
+    waypointId: function (wp, i) { return 'wp-' + i; },
+    loadCheckins: function () { return [{ wpId: 'wp-0' }, { wpId: 'wp-1' }]; }
+  };
+  const openedLogged = sb.window.atShowFinishPreview({ doc: doc, onFinish: function () {} });
+  tester.assert(openedLogged === true, 'the preview opens for a logged trip');
+  const loggedHtml = (els['at-fp-host'] && els['at-fp-host'].innerHTML) || '';
+  tester.assert(loggedHtml.indexOf('Checked in') !== -1
+    && loggedHtml.indexOf('2 of 3') !== -1
+    && loggedHtml.indexOf('Molino') !== -1,
+    'it names how many stops were checked in and where (got ' + loggedHtml.slice(0, 220) + ')');
+  tester.assert(loggedHtml.indexOf('Water logged') !== -1 && loggedHtml.indexOf('0.5 L') !== -1,
+    'and states the water the log carries');
+  tester.assert(loggedHtml.indexOf('Meals logged') !== -1,
+    'and the meals logged');
+  tester.assert(/40 min early/.test(loggedHtml),
+    'and compares the finish with the planned end (got ' + (loggedHtml.match(/Finish vs plan[\s\S]{0,120}/) || ['—'])[0] + ')');
+  els['at-fp-cancel'].dispatch('click');
 });
 
 // ─── Group 36g: finish-preview host lookup works in a REAL-DOM-shaped doc ──
