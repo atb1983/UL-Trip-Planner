@@ -658,6 +658,18 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     } catch (_) { return null; }
   }
 
+  function _shoppingInfo(draft) {
+    try {
+      var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
+      var shop = (M && typeof M.shoppingToBuy === 'function') ? M.shoppingToBuy(draft || {}) : null;
+      if (!shop || Number(shop.total) <= 0) return null;
+      return {
+        toBuy: Math.max(0, Math.round(Number(shop.toBuy) || 0)),
+        total: Math.max(0, Math.round(Number(shop.total) || 0))
+      };
+    } catch (_) { return null; }
+  }
+
   /**
    * READINESS: the two facts a trip is packed and shopped against, stated on
    * EVERY surface (user request 2026-11-20).
@@ -674,7 +686,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
    * the doorway into the pack. On the dashboard that line is absent, so packed
    * progress is added here.
    */
-  function _buildReadinessHtml(draft) {
+  function _buildReadinessHtml(draft, shopInfo, hideBuy) {
     var facts = [];
     if (!_inActiveTrip()) {
       var sync = _planSync();
@@ -684,17 +696,13 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
         facts.push('<span class="ht-ready-fact" data-ht-ready="packed">' + _esc(packedTxt) + '</span>');
       }
     }
-    try {
-      var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
-      var shop = (M && typeof M.shoppingToBuy === 'function') ? M.shoppingToBuy(draft || {}) : null;
-      if (shop && Number(shop.total) > 0) {
-        var toBuy = Math.max(0, Math.round(Number(shop.toBuy) || 0));
-        var buyTxt = toBuy > 0
-          ? _t('widget.hydration.readyToBuy', '{n} to buy').replace('{n}', String(toBuy))
-          : _t('widget.hydration.readyBought', 'All bought');
-        facts.push('<span class="ht-ready-fact" data-ht-ready="buy">' + _esc(buyTxt) + '</span>');
-      }
-    } catch (_) { /* no meal library seam — no shopping fact */ }
+    if (!hideBuy && shopInfo && Number(shopInfo.total) > 0) {
+      var toBuy = Math.max(0, Math.round(Number(shopInfo.toBuy) || 0));
+      var buyTxt = toBuy > 0
+        ? _t('widget.hydration.readyIngredientsToBuy', '{n} ingredients to buy').replace('{n}', String(toBuy))
+        : _t('widget.hydration.readyIngredientsBought', 'All ingredients bought');
+      facts.push('<span class="ht-ready-fact" data-ht-ready="buy">' + _esc(buyTxt) + '</span>');
+    }
     if (!facts.length) return '';
     return '<div class="ht-ready" role="group" aria-label="'
       + _esc(_t('widget.hydration.readyAria', 'Trip readiness')) + '">' + facts.join('') + '</div>';
@@ -1039,9 +1047,17 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
           ? _t('widget.hydration.servingShort', 'serving')
           : _t('widget.hydration.servingsShort', 'servings'))
       : '';
+    var shopInfo = _shoppingInfo(draft);
+    var buyTxt = '';
+    if (shopInfo && Number(shopInfo.total) > 0) {
+      buyTxt = shopInfo.toBuy > 0
+        ? ' · ' + _t('widget.hydration.readyIngredientsToBuy', '{n} ingredients to buy').replace('{n}', String(shopInfo.toBuy))
+        : ' · ' + _t('widget.hydration.readyIngredientsBought', 'All ingredients bought');
+    }
     var miniSub = nData.cals.toLocaleString() + ' kcal'
       + lytesTxt
       + mealsTxt
+      + buyTxt
       + (scenTotals
         ? ' · ' + _t('widget.hydration.compactTotal', 'total')
         : (scen ? ' · ' + _t('widget.hydration.perDay', 'per day') : ' · est. nutrition'));
@@ -1106,14 +1122,14 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       // get one row of equal cards; a card on its own (the dashboard has no
       // pack line) spans that row instead of sitting in half of it.
       + (function () {
-          var mealsCard = mealPlanLineHtml(brief, _t, _esc);
+          var mealsCard = mealPlanLineHtml(brief, _t, _esc, shopInfo);
           var packCard = _buildPackStatusHtml();
           if (!mealsCard && !packCard) return '';
           return '<div class="ht-actions">' + packCard + mealsCard + '</div>';
         })()
       // Readiness (packed progress on the dashboard, ingredients to buy
       // everywhere) — the two gaps a reader hit before starting.
-      + _buildReadinessHtml(draft)
+      + _buildReadinessHtml(draft, shopInfo, !!mealPlanLineHtml(brief, _t, _esc, shopInfo))
       // ── HNP consumption (PR 3) ─────────────────────────────────────────
       // On-trip: consumption chip "X of Y items consumed today".
       // Briefing: read-only targets pill below the water/kcal chips.
