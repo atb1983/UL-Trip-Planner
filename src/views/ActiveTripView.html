@@ -5723,6 +5723,22 @@
     }
   }
 
+  /* Hero subline: revealed on hover/focus like the chips-slot secondary reading,
+     but always keeps its box so the hero height never jumps. When the subline has
+     no content, JS sets [hidden] (display:none) so no empty space is reserved. */
+  .at-hero:not(:hover):not(:focus-within) .ha-sub {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .at-hero:hover .ha-sub,
+  .at-hero:focus-within .ha-sub {
+    visibility: visible;
+    pointer-events: auto;
+  }
+  @media (hover: none) {
+    .ha-sub { visibility: visible; pointer-events: auto; }
+  }
+
   /* Merged hero pills (user request): date + duration and activity +
      distance each render as ONE pill (.trip-chip-pair). The wrapper owns
      the shared pill chrome; child chips drop their own border and a ·
@@ -9146,16 +9162,24 @@
   .at-tl-row-action.at-tl-row {
     -webkit-appearance: none;
     appearance: none;
+    display: grid;
+    grid-template-columns: 92px 14px 1fr;
+    align-items: center;
+    column-gap: 10px;
     width: 100%;
     margin: 0;
+    padding: 6px 0;
     border: 0;
     border-bottom: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.12));
     border-radius: 0;
     background: none;
-    font: inherit;
+    font-family: inherit;
+    font-size: 12px;
+    line-height: 1.4;
     color: inherit;
     text-align: left;
     cursor: pointer;
+    box-sizing: border-box;
   }
   .at-tl-row-action.at-tl-row:last-child { border-bottom: 0; }
   /* A PLAN ROW DOOR (destination / planned start) reads its whole label as the
@@ -9521,15 +9545,28 @@
     padding: 8px 0 2px;
   }
   .at-side-offline-ready {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
     font-size: 11px;
     font-weight: 700;
     color: var(--text-tertiary, #94a3b8);
     text-align: center;
   }
-  .at-side-offline-ready::before {
-    content: '\2713 ';
+  .at-side-offline-ready[hidden] { display: none; }
+  .at-side-offline-ready-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
     color: var(--success, #10b981);
-    font-weight: 700;
+  }
+  .at-side-offline-ready-ico .ul-ico-svg {
+    width: 14px;
+    height: 14px;
+    display: block;
   }
 
   /* Active Trip inspector panel (mount target for ActiveTripFullWidget) —

@@ -377,11 +377,6 @@ globalThis.WHERE_TEMPLATE = `
               </span>
             </span>
 
-            <button type="button" class="td-route-change-btn" id="td-route-change" aria-label="Change Route" data-i18n-aria-label="designer.where.routeSwap" title="Change Route" data-i18n-title="designer.where.routeSwap">
-              <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRefresh || '↺'}</span>
-              <span data-i18n="designer.where.routeSwap">Change Route</span>
-            </button>
-
             <div class="td-route-actions" id="td-route-actions" hidden>
               <button type="button" class="td-route-action td-route-action--calc" id="td-route-calc" data-mode="calc" hidden>
                 <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCompass || ''}</span>
@@ -408,7 +403,6 @@ globalThis.WHERE_TEMPLATE = `
               <span class="td-route-preview-spark" id="td-route-preview-spark" hidden></span>
               <span class="td-route-preview-label">
                 <span class="td-route-preview-label-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 3h6v6"></path><path d="M9 21H3v-6"></path><path d="M21 3l-7 7"></path><path d="M3 21l7-7"></path></svg></span>
-                <span data-i18n="designer.where.viewOnMap">View on map</span>
               </span>
             </button>
 
@@ -419,6 +413,11 @@ globalThis.WHERE_TEMPLATE = `
             </button>
 
             <button type="button" class="td-route-clear" id="td-route-clear" data-i18n-aria-label="designer.where.routeClear" aria-label="Clear route">✕</button>
+            <span class="td-route-applied-sep" aria-hidden="true"></span>
+            <button type="button" class="td-route-change-btn" id="td-route-change" aria-label="Change Route" data-i18n-aria-label="designer.where.routeSwap" title="Change Route" data-i18n-title="designer.where.routeSwap">
+              <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRefresh || '↺'}</span>
+              <span data-i18n="designer.where.routeSwap">Change Route</span>
+            </button>
         </div>
         <!-- The stops micro-hint used to sit here ("Stops go between start and
              end point.", #td-stops-hint, removed on user request). The rule it

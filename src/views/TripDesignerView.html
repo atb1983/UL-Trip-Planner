@@ -1004,6 +1004,12 @@
     outline: 2px solid var(--td-accent, #06b6d4);
     outline-offset: 1px;
   }
+  .td-env-loc-chip-ico {
+    flex: 0 0 auto;
+    width: 12px;
+    height: 12px;
+    display: block;
+  }
   .td-env-loc-lbl {
     display: inline-flex;
     align-items: center;
@@ -10994,7 +11000,7 @@
        second row or spilling out of it. */
     flex-wrap: nowrap;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: flex-start;
     gap: 6px 8px;
     overflow-x: auto;
     scrollbar-width: none;
@@ -11137,7 +11143,7 @@
     width: 26px;
     height: 26px;
     padding: 0;
-    margin: 0;
+    margin: 0 0 0 auto;
     font-size: 11px;
     color: var(--td-text-tertiary, #64748b);
     background: rgba(255, 255, 255, 0.05);
@@ -11155,6 +11161,14 @@
   .td-route-clear:focus-visible {
     outline: 2px solid var(--td-accent, #06b6d4);
     outline-offset: 2px;
+  }
+  .td-route-applied-sep {
+    flex: 0 0 auto;
+    width: 1px;
+    height: 20px;
+    align-self: center;
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 1px;
   }
   .td-route-applied-detail {
     display: flex;

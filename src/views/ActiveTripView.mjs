@@ -1818,7 +1818,6 @@ var AT_HERO_TEMPLATE = `
         <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="add-to-calendar">${(window.UL_ICONS || {}).svgCalendar || '📅'} <span data-i18n="at.more.addToCalendar">Add to calendar</span></button>
         <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="export-pdf">${(window.UL_ICONS || {}).svgExport || '📄'} <span data-i18n="at.more.exportPdf">Export PDF</span></button>
         <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="export-gpx">${(window.UL_ICONS || {}).svgExport || '📍'} <span data-i18n="at.more.exportGpx">Export GPX (route)</span></button>
-        <button type="button" class="at-trip-more-item" role="menuitem" data-at-action="email-route">${(window.UL_ICONS || {}).svgShare || '✉️'} <span data-i18n="at.more.emailRoute">Email route</span></button>
         <span class="at-more-sep" aria-hidden="true"></span>
         <button type="button" class="at-trip-more-item danger" role="menuitem" data-at-action="discard">${(window.UL_ICONS || {}).svgTrash || ''} <span data-i18n="at.more.discard">Discard Trip</span></button>
       </div>
@@ -2767,7 +2766,10 @@ var AT_CANVAS_TEMPLATE =
           // Hidden until atSyncOfflineReadyVerdict copies the Designer card's
           // painted verdict: the template must never flash "Ready offline" for
           // a trip whose own card says nothing is cached yet.
-          '<div class="at-side-offline-ready" id="at-side-offline-ready" data-bind="at-side-offline-ready" hidden data-i18n="designer.offline.verdict.ready">Ready offline</div>' +
+          '<div class="at-side-offline-ready" id="at-side-offline-ready" data-bind="at-side-offline-ready" hidden>' +
+            '<span class="at-side-offline-ready-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg></span>' +
+            '<span class="at-side-offline-ready-text" data-bind="at-side-offline-ready-text" data-i18n="designer.offline.verdict.ready">Ready offline</span>' +
+          '</div>' +
         '</div>' +
       '</div>' +
       // Active Trip side panel — mounts the mockup-matched ActiveTripFullWidget
@@ -10722,7 +10724,6 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
             ? '<span class="at-tl-advice-tag">' + escapeHtml(adviceLead) + '</span> \u00B7 ' + escapeHtml(adviceText)
             : escapeHtml(label))
           + (rowDone || adviceDone ? ' <span class="at-tl-check" aria-hidden="true">\u2713</span>' : '') + '</span>';
-          + (rowDone || adviceDone ? ' <span class="at-tl-check" aria-hidden="true">✓</span>' : '') + '</span>';
       var rowHtml = adviceLogKey
         ? '<button type="button" class="' + rowCls + ' at-tl-row-action' + (adviceDone ? ' is-done' : '') + '"'
           + ' data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '"'
@@ -16815,20 +16816,36 @@ function atFooterHintAction(canvas) {
       return;
     }
   }
-  // Meals & water hint mirrors the hydration review button when that check is shown.
+  // Meals & water hint mirrors the hydration review button when that check is
+  // shown (same destination: hydration-and-nutrition panel), even if the row
+  // button is temporarily unavailable.
   var hydBtn = (typeof canvas.querySelector === 'function') ? canvas.querySelector('#at-footer-hydration-btn') : null;
-  if (hydBtn) {
-    var hydVisible = hydBtn.hidden !== true;
-    try { if (hydBtn.style && hydBtn.style.display === 'none') hydVisible = false; } catch (_) {}
-    if (hydVisible && typeof atFooterMealPlanPillShown === 'function') {
-      var state = (typeof atDeriveTripState === 'function') ? atDeriveTripState() : null;
-      var cs = (typeof tdTripConfirmState !== 'undefined' && tdTripConfirmState) ? tdTripConfirmState
-        : ((typeof atLoadConfirmState === 'function') ? atLoadConfirmState() : null);
-      if (atFooterMealPlanPillShown(state, cs) && typeof hydBtn.click === 'function') {
+  var state = (typeof atDeriveTripState === 'function') ? atDeriveTripState() : null;
+  var cs = (typeof tdTripConfirmState !== 'undefined' && tdTripConfirmState) ? tdTripConfirmState
+    : ((typeof atLoadConfirmState === 'function') ? atLoadConfirmState() : null);
+  var mealsHintOpens = !!(state === 'pre-deploy'
+    && (typeof atWeatherStepSatisfied !== 'function' || atWeatherStepSatisfied())
+    && (typeof atHazardsNeedAcknowledgement !== 'function' || !atHazardsNeedAcknowledgement(cs))
+    && typeof atFooterMealPlanPillShown === 'function'
+    && atFooterMealPlanPillShown(state, cs));
+  if (mealsHintOpens) {
+    if (hydBtn) {
+      var hydVisible = hydBtn.hidden !== true;
+      try { if (hydBtn.style && hydBtn.style.display === 'none') hydVisible = false; } catch (_) {}
+      if (hydVisible && typeof hydBtn.click === 'function') {
         hydBtn.click();
         return;
       }
     }
+    try {
+      if (typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('hydration-and-nutrition');
+        return;
+      } else if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        try { window.globalRightInspector.mountPanel('hydration-and-nutrition'); } catch (_) {}
+        return;
+      }
+    } catch (_) { /* best-effort */ }
   }
   // Otherwise the confirm CTA, when on screen, is the hint's press — through
   // the ONE shared handler above (the row is marked is-actionable for exactly
@@ -16865,7 +16882,13 @@ function atWireFooterHint(canvas) {
     var redPending = atHazardsNeedAcknowledgement(cs);
     var wxSatisfied = atWeatherStepSatisfied();
     var yellowOnly = !redPending && counts.med > 0 && counts.high === 0 && !wxSatisfied;
-    return redPending || yellowOnly || !wxSatisfied;
+    // Meals hint mirrors the hydration & nutrition button: the row is the same
+    // press when the meals/water review is the active nudge (weather satisfied,
+    // no hazard gate pending).
+    var mealsOpens = !!(wxSatisfied && !redPending
+      && typeof atFooterMealPlanPillShown === 'function'
+      && atFooterMealPlanPillShown(state, cs));
+    return redPending || yellowOnly || !wxSatisfied || mealsOpens;
   }
   function onActivate(ev) {
     if (isInteractiveChild(ev && ev.target)) return;
@@ -20510,13 +20533,22 @@ function atSyncOfflineReadyVerdict(canvas) {
       needsRecache: 'designer.offline.verdict.needsRecache'
     };
     var key = VERDICT_KEYS[level] || '';
-    node.hidden = false;
-    node.textContent = key
+    var verdictText = key
       ? _atT(key, chipTxt || 'Ready offline')
       : (chipTxt || _atT('designer.offline.verdict.ready', 'Ready offline'));
+    var textTarget = (typeof node.querySelector === 'function')
+      ? (node.querySelector('[data-bind="at-side-offline-ready-text"]') || node)
+      : node;
+    node.hidden = false;
+    textTarget.textContent = verdictText;
     if (typeof node.setAttribute === 'function') {
       node.setAttribute('data-level', level || 'unknown');
-      if (key) node.setAttribute('data-i18n', key);
+    }
+    if (key) {
+      if (typeof textTarget.setAttribute === 'function') textTarget.setAttribute('data-i18n', key);
+      else if (typeof node.setAttribute === 'function') node.setAttribute('data-i18n', key);
+    } else {
+      if (typeof textTarget.removeAttribute === 'function') textTarget.removeAttribute('data-i18n');
       else if (typeof node.removeAttribute === 'function') node.removeAttribute('data-i18n');
     }
   } catch (_) { /* the verdict is decoration next to the trip itself */ }

@@ -1789,6 +1789,12 @@
     color: var(--text-secondary, #94a3b8);
   }
 
+  /* Basic tier: sidebar customization trigger is hidden. */
+  body.mode-basic #shell-rail .rail-ctx-trigger,
+  #shell.mode-basic #shell-rail .rail-ctx-trigger {
+    display: none !important;
+  }
+
   /* Inline ⋯ trigger — opens the same visibility popover as right-click,
      for touch users without a context menu. Sits at the top of the rail
      (dashboard mode, first child of .rail-inner), sized to the rail-tab

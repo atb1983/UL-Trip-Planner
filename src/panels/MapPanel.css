@@ -116,7 +116,7 @@
   background: rgba(255,255,255,0.04); padding: 4px 10px;
   border-radius: 6px; border: 1px solid rgba(255,255,255,0.05);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  max-width: 220px; flex-shrink: 1;
+  max-width: none; flex: 0 1 auto; width: fit-content;
 }
 /* "Home base" chip prefixing the location name (user request) */
 .mp-header-sub-label {
@@ -146,7 +146,7 @@
   min-width: 0;
 }
 .rail-sheet-head .mp-header-sub {
-  max-width: 160px;
+  max-width: none;
 }
 .rail-sheet-head .mp-header-toolbar {
   flex: 1 1 auto;

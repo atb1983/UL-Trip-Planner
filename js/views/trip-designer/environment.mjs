@@ -203,14 +203,15 @@ globalThis.tdEnvLocOptions = function tdEnvLocOptions(state) {
   var originLabel = tdEnvSelectedLocLabel(state, 'origin');
   if (state.origin && originLabel) {
     // ONE name per chip (user request: "can we remove duplications here?"):
-    // the 🏠 icon already says "home", so the role WORD is only worth printing
-    // when the place has a name of its own ('🏠 Home — Madrid'). A generic
-    // label IS the role — "🏠 Home — My Location" said one thing twice, and the
+    // the icon already says "home", so the role WORD is only worth printing
+    // when the place has a name of its own ('Home — Madrid'). A generic
+    // label IS the role — "Home — My Location" said one thing twice, and the
     // "My Location" half is the one that carries information.
     out.push({ key: 'origin',
-      label: '🏠 ' + (tdEnvLocLabelIsGeneric(originLabel)
+      icon: 'home',
+      label: tdEnvLocLabelIsGeneric(originLabel)
         ? originLabel
-        : tdI18nText('designer.env.loc.home', 'Home') + ' — ' + originLabel) });
+        : tdI18nText('designer.env.loc.home', 'Home') + ' — ' + originLabel });
   }
   if (state.destination) {
     var dLabel = tdEnvSelectedLocLabel(state, 'destination');
@@ -223,7 +224,8 @@ globalThis.tdEnvLocOptions = function tdEnvLocOptions(state) {
       var destRoleKey = state.roundTrip ? 'designer.env.loc.turnaround' : 'designer.env.loc.dest';
       var destRole = state.roundTrip ? 'Turnaround' : 'Destination';
       out.push({ key: 'destination',
-        label: '🏔️ ' + tdI18nText(destRoleKey, destRole) + ' — ' + dLabel });
+        icon: 'destination',
+        label: tdI18nText(destRoleKey, destRole) + ' — ' + dLabel });
     }
   }
   if (state.destinations && state.destinations.length) {
@@ -231,7 +233,8 @@ globalThis.tdEnvLocOptions = function tdEnvLocOptions(state) {
       var wName = state.destinations[i];
       if (!wName) continue;
       out.push({ key: 'destination-' + (i + 1),
-        label: '⛰️ ' + tdI18nText('designer.env.loc.waypoint', 'Waypoint') + ' — ' + wName });
+        icon: 'waypoint',
+        label: tdI18nText('designer.env.loc.waypoint', 'Waypoint') + ' — ' + wName });
     }
   }
   return out;

@@ -159,6 +159,14 @@
        button (and everything left of it) from jittering once a second. */
     font-variant-numeric: tabular-nums !important;
   }
+
+  /* Basic tier: alarms/timers control and its separator are hidden. */
+  body.mode-basic #shell-footer #footer-alarms-btn,
+  body.mode-basic #shell-footer .footer-now-sep,
+  #shell.mode-basic #shell-footer #footer-alarms-btn,
+  #shell.mode-basic #shell-footer .footer-now-sep {
+    display: none !important;
+  }
   /* ARMED IS NOT THE SAME AS IMMINENT (user report 2026-11). `has-active` only
      says something is armed, so it is quiet chrome; `is-soon` (≤ 2h) is the
      teal state, and `due` stays red. Before this, an 11-hour sunset countdown

@@ -9909,7 +9909,7 @@ async function runTests() {
   // Group 15b4b — Compact tile grid + location tag + waypoint strip +
   // multi-day window aggregate (user requirement): the Conditions Preview
   // keeps the tile grid but shows ONLY wind/rain; the header names
-  // a non-home forecast location (🏔️ Destination / ⛰️ Camp 2); the body
+  // a non-home forecast location (Destination / Camp 2); the body
   // shows a waypoint strip with the primary destination highlighted; and
   // multi-day trips swap the banner cond line for a window aggregate
   // ("Variable conditions across the window · Aug 14–16 · 4–18°C · Wind 25 km/h").
@@ -13435,8 +13435,8 @@ async function runTests() {
   });
 
   // Group 24d — Conditions Preview location selector: with a destination or
-  // waypoint the dropdown lists them (🏠 Home / 🏔️ Destination / ⛰️
-  // Waypoint), the selection drives which location weather is fetched for,
+  // waypoint the chips list them (Home / Destination / Waypoint, each with a
+  // stroke icon), the selection drives which location weather is fetched for,
   // and switching to a location without a forecast shows the amber
   // "No forecast yet" state with a Refresh affordance (user request: "if
   // we have a destination or waypoint we need a droplist with those... the
@@ -13627,17 +13627,19 @@ async function runTests() {
     t.assert(!!active && /My Location/.test(active.textContent),
       'the place is stated by the pressed chip instead (got "' + (active && active.textContent) + '")');
 
-    // (c) ONE name per chip: a generic origin label IS the role, so the 🏠 icon
+    // (c) ONE name per chip: a generic origin label IS the role, so the home icon
     //     does not need "Home" spelled out beside it — while a real place name
     //     keeps the role word, which does add something there.
     const origin = chipByKey('origin');
-    t.assert(!!origin && origin.textContent === '🏠 My Location',
+    t.assert(!!origin && origin.textContent === 'My Location',
       'generic origin: one name, not "Home — My Location" (got "' + (origin && origin.textContent) + '")');
+    t.assert(!!origin && String(origin.innerHTML || '').indexOf('td-env-loc-chip-ico') !== -1,
+      'generic origin: chip renders a stroke icon (got "' + (origin && origin.innerHTML) + '")');
     st.origin = 'Madrid';
     st.originName = 'Madrid';
     render();
     const origin2 = chipByKey('origin');
-    t.assert(!!origin2 && origin2.textContent === '🏠 Home — Madrid',
+    t.assert(!!origin2 && origin2.textContent === 'Home — Madrid',
       'named origin: the role word stays beside the name (got "' + (origin2 && origin2.textContent) + '")');
 
     // (d) A chip is named by its own visible text — never by an aria-label that
@@ -19184,7 +19186,7 @@ async function runTests() {
       'title unchanged (got ' + txt('env-empty-title') + ')');
     // The place is NOT named in the strip either (user request: "remove
     // duplicated text"): the pressed chip / the status line right above it
-    // states it, and "for My Location" under a pressed "🏠 My Location" said
+    // states it, and "for My Location" under a pressed "My Location" chip said
     // the same thing twice.
     t.assert(txt('env-empty-desc') && txt('env-empty-desc').indexOf('My Location') === -1,
       'desc does NOT name the picked location — the chip beside it does (got ' + txt('env-empty-desc') + ')');
