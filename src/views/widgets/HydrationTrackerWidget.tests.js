@@ -931,6 +931,62 @@ async function runTests() {
       'dashboard (no trip) labels the heuristic amount per day');
   });
 
+  await tester.group('readiness: packed progress and ingredients to buy are stated on the dashboard card', (t) => {
+    // User request 2026-11-20: the compact card answers "is it packed?" and
+    // "do I still need to shop?" on EVERY surface. Both facts are other
+    // owners' verdicts (the pack's sync state, the shopping list's projection);
+    // the card only states them, so a wrong figure is that owner's bug, not a
+    // second count built here.
+    const draft = { activity: 'hike', durationDays: 2 };
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': JSON.stringify(draft) } });
+    sb.sandbox.window.NUTRITION_CONFIG = NUTRITION_CONFIG_STUB;
+    loadWidget(sb.sandbox);
+    sb.sandbox.window.HydrationScenarioCalculator = {
+      tripDraftScenario: sb.sandbox.tripDraftScenario,
+      readTripDraftScenario: sb.sandbox.readTripDraftScenario,
+      calculate: sb.sandbox.calculateScenario
+    };
+    const rows = sb.sandbox.deriveHydrationRows(sb.sandbox.calculateScenario(sb.sandbox.readTripDraftScenario()),
+      function (k, f) { return f; });
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: draft });
+    t.assert(slot._innerHTML.indexOf('data-ht-ready="packed"') !== -1,
+      'the dashboard states how much of the plan is packed');
+    t.assert(slot._innerHTML.indexOf('0/' + rows.length + ' packed') !== -1,
+      'the figure is the pack\'s own verdict (0 of ' + rows.length + ' plan rows)');
+    // The element, not the string: the widget injects its CSS into innerHTML.
+    t.assert(slot._innerHTML.indexOf('data-ht-pack-link') === -1,
+      'the Active Trip pack line stays AT-only — readiness carries the count here');
+
+    // Ingredients: MealLibrary.shoppingToBuy is the shopping list's projection.
+    sb.sandbox.window.MealLibrary = { shoppingToBuy: function () { return { total: 7, toBuy: 2, owned: 5 }; } };
+    const slotShop = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slotShop, { draft: draft });
+    t.assert(slotShop._innerHTML.indexOf('data-ht-ready="buy"') !== -1
+      && slotShop._innerHTML.indexOf('2 to buy') !== -1,
+      'the dashboard states the ingredients still to buy');
+
+    sb.sandbox.window.MealLibrary = { shoppingToBuy: function () { return { total: 7, toBuy: 0, owned: 7 }; } };
+    const slotDone = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slotDone, { draft: draft });
+    t.assert(slotDone._innerHTML.indexOf('All bought') !== -1,
+      'a fully-bought list says so instead of "0 to buy"');
+
+    // No seam → no fact: a shop count the list did not state would be a guess.
+    delete sb.sandbox.window.MealLibrary;
+    const slotNo = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slotNo, { draft: draft });
+    t.assert(slotNo._innerHTML.indexOf('data-ht-ready="buy"') === -1,
+      'no shopping seam means no shopping fact');
+
+    // Active Trip already states packed on its pack line — do not double it.
+    const at = buildAtSandbox({});
+    const slotAt = buildMockSlot();
+    at.sandbox.window.mountHydrationTrackerWidget(slotAt, { draft: { activity: 'hike' } });
+    t.assert(slotAt._innerHTML.indexOf('data-ht-ready="packed"') === -1,
+      'the packed count is stated once on the Active Trip (its pack line)');
+  });
+
   await tester.group('dashboard numbers come from the shared engine (per day)', (t) => {
     // The dashboard used to run a PRIVATE model (2.5/3.5/5.5 L by effort grade,
     // its own kcal table). On one ordinary hiking draft that model and the

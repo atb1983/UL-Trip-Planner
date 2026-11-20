@@ -145,6 +145,12 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // lift and a cyan border — a shape that says "tap me" on a line that does
     // nothing, and an element that did not stretch, so the stack's left edge
     // was ragged. Now: full width, caption typography, no interaction.
+    // READINESS — the facts a trip is packed and shopped against (user request
+    // 2026-11-20). One row, two quiet pills, on every surface: the dashboard
+    // card used to say neither, so "is it packed / do I still need to shop?"
+    // had no answer before the trip started.
+    + '.ht-ready{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}'
+    + '.ht-ready-fact{display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:2px 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.09);background:rgba(255,255,255,0.03);font-size:9.5px;font-weight:800;color:var(--text-secondary,#94a3b8)}'
     + '.ht-intensity{display:flex;align-items:center;gap:7px;margin-top:9px;padding:0 2px;color:var(--text-secondary,#94a3b8);font-size:9.5px;line-height:1.35;font-weight:700}'
     // Gear Pack sync line (ACTIVE TRIP only): states whether the plan's
     // hydration & nutrition rows sit in the pack. Lives INSIDE .ht-body, so
@@ -639,23 +645,69 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
   // so this line can never claim "in your gear pack" over an empty pack list.
   // A missing state names the action the whole-card tap already performs
   // (the full planner's ➕ Add to gear checklist).
+  /** The pack's verdict for this trip's plan rows — ONE seam, two callers.
+   *
+   *  The rows are the recipe GearPackWidget's `_gpHydResult()` runs
+   *  (`readTripDraftScenario()` → `calculateScenario`), deliberately WITHOUT
+   *  the headline scenario's `weatherPrimary` temperature preference — the row
+   *  NAMES carry the amounts, so the status has to speak about the rows the pack
+   *  actually lists, not about the number the card happens to show. A bridge
+   *  without the reader states nothing rather than guessing. */
+  function _planSync() {
+    try {
+      if (!_isPluginEnabled('gearManager')) return null;
+      var hsc = (typeof window !== 'undefined' && window.HydrationScenarioCalculator) || null;
+      if (!hsc || typeof hsc.calculate !== 'function' || typeof hsc.readTripDraftScenario !== 'function') return null;
+      var rows = deriveHydrationRows(hsc.calculate(hsc.readTripDraftScenario()) || {}, _t) || [];
+      return gearPackPlanSyncState(rows);
+    } catch (_) { return null; }
+  }
+
+  /**
+   * READINESS: the two facts a trip is packed and shopped against, stated on
+   * EVERY surface (user request 2026-11-20).
+   *
+   * The dashboard card used to say neither — it knew the water and the fuel to
+   * carry, but not whether the plan's rows were in the pack or whether the
+   * meals still needed ingredients bought. Both facts already have owners:
+   * `gearPackPlanSyncState` (the pack's own verdict) and `MealLibrary`'s
+   * `shoppingToBuy` (the shopping list's ONE projection, pantry-derived). This
+   * row only states them; it never counts anything itself.
+   *
+   * It does NOT restate the pack verdict on the Active Trip: `_buildPackStatusHtml`
+   * there already says "X of Y packed" (or "not in your gear pack yet") and is
+   * the doorway into the pack. On the dashboard that line is absent, so packed
+   * progress is added here.
+   */
+  function _buildReadinessHtml(draft) {
+    var facts = [];
+    if (!_inActiveTrip()) {
+      var sync = _planSync();
+      if (sync && sync.total > 0) {
+        var packedTxt = _t('widget.hydration.readyPacked', '{packed}/{total} packed')
+          .replace('{packed}', String(sync.packed)).replace('{total}', String(sync.total));
+        facts.push('<span class="ht-ready-fact" data-ht-ready="packed">' + _esc(packedTxt) + '</span>');
+      }
+    }
+    try {
+      var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
+      var shop = (M && typeof M.shoppingToBuy === 'function') ? M.shoppingToBuy(draft || {}) : null;
+      if (shop && Number(shop.total) > 0) {
+        var toBuy = Math.max(0, Math.round(Number(shop.toBuy) || 0));
+        var buyTxt = toBuy > 0
+          ? _t('widget.hydration.readyToBuy', '{n} to buy').replace('{n}', String(toBuy))
+          : _t('widget.hydration.readyBought', 'All bought');
+        facts.push('<span class="ht-ready-fact" data-ht-ready="buy">' + _esc(buyTxt) + '</span>');
+      }
+    } catch (_) { /* no meal library seam — no shopping fact */ }
+    if (!facts.length) return '';
+    return '<div class="ht-ready" role="group" aria-label="'
+      + _esc(_t('widget.hydration.readyAria', 'Trip readiness')) + '">' + facts.join('') + '</div>';
+  }
+
   function _buildPackStatusHtml() {
     if (!_inActiveTrip()) return '';
-    if (!_isPluginEnabled('gearManager')) return '';
-    var sync = null;
-    try {
-      // The pack's OWN plan rows: the recipe GearPackWidget's `_gpHydResult()`
-      // runs (`readTripDraftScenario()` → `calculateScenario`), deliberately
-      // WITHOUT the headline scenario's `weatherPrimary` temperature
-      // preference — the row NAMES carry the amounts, so the status has to
-      // speak about the rows the pack actually lists, not about the number the
-      // card happens to show. Same bridge the card's scenario math already
-      // uses; a bridge without the reader states nothing rather than guessing.
-      var hsc = (typeof window !== 'undefined' && window.HydrationScenarioCalculator) || null;
-      if (!hsc || typeof hsc.calculate !== 'function' || typeof hsc.readTripDraftScenario !== 'function') return '';
-      var rows = deriveHydrationRows(hsc.calculate(hsc.readTripDraftScenario()) || {}, _t) || [];
-      sync = gearPackPlanSyncState(rows);
-    } catch (_) { return ''; }
+    var sync = _planSync();
     if (!sync || !sync.total) return '';
     var txt, cls;
     if (sync.added) {
@@ -1046,6 +1098,9 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       + '</div>'
       + '<div class="ht-intensity"><span class="ht-intensity-ico" aria-hidden="true">' + _ico('svgActivity') + '</span><span>' + _esc(hData.label) + '</span></div>'
       + _buildPackStatusHtml()
+      // Readiness (packed progress on the dashboard, ingredients to buy
+      // everywhere) — the two gaps a reader hit before starting.
+      + _buildReadinessHtml(draft)
       // ── HNP consumption (PR 3) ─────────────────────────────────────────
       // On-trip: consumption chip "X of Y items consumed today".
       // Briefing: read-only targets pill below the water/kcal chips.
