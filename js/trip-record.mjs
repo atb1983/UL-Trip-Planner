@@ -210,11 +210,46 @@
     trip = (trip && typeof trip === 'object') ? trip : {};
     var mp = (opts.missionParams && typeof opts.missionParams === 'object') ? opts.missionParams
       : ((trip.missionParams && typeof trip.missionParams === 'object') ? trip.missionParams : trip);
+    var demo = isDemo(trip, { missionParams: mp });
     var rec = recordedScore(trip);
-    if (rec != null) return { score: rec, source: 'record', band: band(rec) };
+    if (rec != null) return { score: rec, source: 'record', band: band(rec), demo: demo };
     var der = tripScore(mp, { weatherScoreFn: opts.weatherScoreFn, tripScoreFn: opts.tripScoreFn });
-    if (der != null) return { score: der, source: 'derived', band: band(der) };
-    return { score: null, source: null, band: null };
+    if (der != null) return { score: der, source: 'derived', band: band(der), demo: demo };
+    return { score: null, source: null, band: null, demo: demo };
+  }
+
+  /**
+   * Was this trip's weather a DEMO payload?
+   *
+   * The app synthesises deterministic conditions when no weather API key is
+   * configured, and every live surface badges them ("Demo data"). A finished
+   * trip's snapshot can be such a payload too — demo weather captured at finish,
+   * then archived as if it were the day's forecast. The journal then printed
+   * "91/100 · Well dialed" and "High rain probability 100%" over numbers the
+   * weather provider never said (user report 2026-11-20: "are those real or
+   * placeholders?"). This is the ONE test for that state, so a summary can label
+   * the numbers instead of asserting them.
+   *
+   * The archive writer also persists `weatherIsDemo` (the key was missing when
+   * the snapshot was taken); a payload that still carries `isDemo`/`demo` on
+   * itself or on `.current` counts as well, so older records are not re-labelled
+   * as real by omission.
+   */
+  function isDemo(trip, opts) {
+    opts = opts || {};
+    trip = (trip && typeof trip === 'object') ? trip : {};
+    if (trip.weatherIsDemo === true || trip.demo === true || trip.isDemo === true) return true;
+    var mp = (opts.missionParams && typeof opts.missionParams === 'object') ? opts.missionParams
+      : ((trip.missionParams && typeof trip.missionParams === 'object') ? trip.missionParams : trip);
+    var list = [trip.weather, trip.weatherData, mp.weather, mp.weatherData];
+    for (var i = 0; i < list.length; i++) {
+      var w = list[i];
+      if (!w || typeof w !== 'object') continue;
+      if (w.isDemo === true || w.demo === true) return true;
+      var cur = w.current;
+      if (cur && typeof cur === 'object' && (cur.isDemo === true || cur.demo === true)) return true;
+    }
+    return false;
   }
 
   /**
@@ -245,7 +280,8 @@
     weatherScore: weatherScore,
     resolve: resolve,
     band: band,
-    hazards: hazards
+    hazards: hazards,
+    isDemo: isDemo
   };
 
   if (typeof window !== 'undefined') window.TripRecord = api;
