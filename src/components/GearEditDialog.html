@@ -146,8 +146,8 @@
     line-height: 1;
   }
   .edit-modal-card .emc-pill-ico > svg { display: block; }
-  .edit-modal-card .emc-pill-txt { min-width: 0; }
-  .edit-modal-card .emc-picker-chip-value .emc-pill-ico { margin-right: 5px; }
+  .edit-modal-card .emc-pill-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .edit-modal-card .emc-picker-chip-value .emc-pill-ico { margin-right: 0; }
 
   .edit-modal-card .category-pills-row {
     /* Single-line scrollable strip (user request): many categories overflow
@@ -640,8 +640,10 @@
     user-select: none;
     font-size: 12px;
     font-weight: 600;
+    line-height: 1.2;
     color: var(--text-secondary, #94a3b8);
   }
+  .edit-modal-card .wt-option .ul-ico-svg { display: block; flex-shrink: 0; }
 
   .edit-modal-card .wt-option:hover {
     background: rgba(255, 255, 255, 0.06);
@@ -868,8 +870,9 @@
   .edit-modal-card .emc-picker-chip:disabled{opacity:.55;cursor:not-allowed;}
   .edit-modal-card .emc-picker-chip--wide{justify-content:flex-start;}
   .edit-modal-card .emc-picker-chip-label{font-size:10px;font-weight:700;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:.4px;flex:0 0 auto;}
-  .edit-modal-card .emc-picker-chip-value{font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto;}
+  .edit-modal-card .emc-picker-chip-value{font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);min-width:0;flex:1 1 auto;display:inline-flex;align-items:center;gap:5px;overflow:hidden;}
   .edit-modal-card .emc-picker-chip-caret{color:var(--text-secondary,#94a3b8);font-size:11px;flex:0 0 auto;}
+  .edit-modal-card .emc-picker-chip-value .ul-ico-svg { display: block; flex-shrink: 0; }
   .edit-modal-card .emc-picker-popover{padding:10px;max-height:min(60vh,420px);overflow:auto;}
   .edit-modal-card .emc-picker-help{font-size:11px;color:var(--text-secondary,#94a3b8);margin:0 0 8px;line-height:1.35;}
   .edit-modal-card .emc-picker-options{margin-top:4px;}
