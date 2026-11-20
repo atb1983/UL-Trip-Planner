@@ -15679,6 +15679,18 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'with the pre-departure checks directly below the conditions door (got '
       + JSON.stringify([host.innerHTML.indexOf('data-at-tl-conditions'),
         host.innerHTML.indexOf('at-tl-checks'), host.innerHTML.indexOf('Trip created')]) + ')');
+  // ONE header row (user request 2026-11-20): the log title, its conditions
+  // door and the ⋯ filters share the tools row instead of the door taking a
+  // 44px row of its own.
+  var toolsIdx = host.innerHTML.indexOf('at-tl-tools');
+  var checksIdx = host.innerHTML.indexOf('at-tl-checks');
+  var toolsRow = (toolsIdx === -1 || checksIdx === -1) ? '' : host.innerHTML.slice(toolsIdx, checksIdx);
+  tester.assert(toolsRow.indexOf('at-tl-tools-lbl') !== -1
+    && toolsRow.indexOf('data-at-tl-conditions') !== -1
+    && toolsRow.indexOf('at-tl-filters') !== -1
+    && toolsRow.indexOf('data-at-tl-conditions') < toolsRow.indexOf('at-tl-filters'),
+    'the log title, the conditions door and the filters share ONE header row (got '
+      + toolsRow.slice(0, 260) + ')');
   tester.assert(host.innerHTML.indexOf('Pre-departure checks · 3 of 3 done') !== -1,
     'the checklist says how far it got');
   tester.assert((host.innerHTML.match(/at-tl-row is-done[^>]*data-at-tl-kind="check-/g) || []).length === 3,

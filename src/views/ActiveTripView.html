@@ -8964,6 +8964,8 @@
     padding: 2px 0 6px;
   }
   .at-tl-tools-lbl {
+    flex: 0 0 auto;
+    white-space: nowrap;
     font-size: 10.5px;
     font-weight: 700;
     letter-spacing: 0.03em;
@@ -9522,16 +9524,23 @@
   .at-tl-checks .at-tl-row-action.at-tl-row.is-next {
     background: rgba(56, 189, 248, 0.10);
   }
+  /* The conditions door rides the Trip log HEADER (user request 2026-11-20:
+     "combine the trip conditions with the trip log header — save some real
+     space"): one row carries the title, the door and the ⋯ filters. It is a
+     pill now, not a full-width row, but the 44px touch target stays. */
   .at-tl-cond {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 8px;
-    width: 100%;
-    margin: 0 0 8px;
-    padding: 8px 10px;
+    justify-content: center;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 260px;
+    margin: 0;
+    padding: 0 10px;
     min-height: 44px;
     text-align: left;
-    border-radius: var(--radius-md, 10px);
+    border-radius: 999px;
     border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.2));
     background: rgba(56, 189, 248, 0.08);
     color: var(--text-primary, #e2e8f0);
@@ -9543,7 +9552,13 @@
   .at-tl-cond:hover { background: rgba(56, 189, 248, 0.14); }
   .at-tl-cond:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
   .at-tl-cond-ico { display: inline-flex; color: #38bdf8; font-size: 14px; }
-  .at-tl-cond-txt { flex: 1; }
+  .at-tl-cond-txt {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .at-tl-cond-txt b { color: var(--text-primary, #e2e8f0); }
   .at-tl-cond-more { color: var(--text-tertiary, #94a3b8); }
   .at-tl-checks { margin: 0 0 4px; }

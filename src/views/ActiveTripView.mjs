@@ -10212,8 +10212,13 @@ function atTimelineFiltersHtml(draft) {
       + '<span class="at-tl-filter-ico" aria-hidden="true">' + (AT_TIMELINE_CAT_ICON[f.id] || '') + '</span>'
       + '<span>' + escapeHtml(label) + '</span></button>';
   }
+  // ONE header row (user request 2026-11-20: "combine the trip conditions with
+  // the trip log header — save some real state"): the log's own title, its
+  // conditions door and the ⋯ filters share this row, so the door no longer
+  // spends a separate 44px row restating that the panel is about the trip.
   return '<div class="at-tl-tools">'
     + '<span class="at-tl-tools-lbl">' + escapeHtml(_atT('at.timeline.tools', 'Trip log')) + '</span>'
+    + atTimelineConditionsHtml()
     + '<div class="at-tl-filters">'
     + '<button type="button" class="at-tl-filters-trigger" aria-expanded="false" aria-haspopup="true"'
     + ' aria-label="' + escapeHtml(aria) + '" title="' + escapeHtml(aria) + '">⋯</button>'
@@ -10463,7 +10468,6 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       preStart = !tripHasStarted && !!(briefingNow && briefingNow.beforeStart);
     } catch (_) { preStart = !tripHasStarted; }
     var structureOn = showStructure && atTimelineFilterOn('plan');
-    var condHtml = atTimelineConditionsHtml(draftNow, csNow);
     var html = '';
     var nowMs = Date.now();
     // Waiting for the user to start (user request 2026-11-18): once the planned
@@ -10791,10 +10795,12 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         + escapeHtml(earlierLabel) + '</button>'
         + '<div class="at-tl-earlier-body"' + (atTimelineEarlierOpen ? '' : ' hidden') + '>' + earlierRows + '</div>');
     }
-    // The conditions door leads the log. Before departure the checklist sits
-    // under it; once started, pre-departure checks and created/started move
-    // into Earlier so the active trip log stays focused.
-    var bodyHtml = (structureOn ? (condHtml + (checksFolded ? '' : checksHtml)) : '') + html;
+    // The conditions door leads the log FROM THE HEADER now (user request
+    // 2026-11-20): it rides the tools row, so the body opens with the
+    // checklist. Before departure the checklist sits under the header; once
+    // started, pre-departure checks and created/started move into Earlier so
+    // the active trip log stays focused.
+    var bodyHtml = (structureOn ? (checksFolded ? '' : checksHtml) : '') + html;
     if (!atTimelineAnyFilterOn()) {
       bodyHtml = '<p class="at-tl-empty">'
         + escapeHtml(_atT('at.timeline.filtersEmpty', 'All categories are hidden — use ⋯ to show rows.')) + '</p>';
