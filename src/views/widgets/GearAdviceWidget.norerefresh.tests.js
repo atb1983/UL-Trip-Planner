@@ -1064,9 +1064,25 @@ async function runTests() {
       'one press opens the explanation in a dialog (got '
         + JSON.stringify(modals[0] || null).slice(0, 160) + ')');
     t.assert(modals.length === 1
-      && modals[0].bodyHtml.indexOf('not rated for the temperature this trip needs') !== -1
+      && modals[0].bodyHtml.indexOf('only works down to 15 °C') !== -1
+      && modals[0].bodyHtml.indexOf('2–5°C') !== -1
       && modals[0].bodyHtml.indexOf('Winter Static Layer') !== -1,
-      'and it names the swap and the reason it is flagged');
+      'and it names the swap, the °C the pick actually covers, and the band the trip needs');
+
+    // The engine stores a BAND LIST, not one range (user report 2026-11-20:
+    // "its range is 12–15°C · 15–18°C · >20°C" made the reader do the
+    // comparison themselves). The dialog now quotes the number that decides it
+    // — the lowest — against the band this trip runs.
+    const multi = mounted.sb._swapWhyText({
+      temp: true, act: false, tripTemp: '2–5°C', itemTemp: '12–15°C · 15–18°C · >20°C',
+    });
+    t.assert(multi.indexOf('only works down to 12 °C') !== -1
+      && multi.indexOf('2–5°C') !== -1
+      && multi.indexOf('>20°C') === -1,
+      'a three-band range states the one number that matters (got ' + multi + ')');
+    t.assert(mounted.sb._swapWhyText({ temp: true, act: false, tripTemp: '2–5°C', itemTemp: '<5°C' })
+      .indexOf('its range is <5°C') !== -1,
+      'a range that states only an upper bound has no floor to quote and lists the bands as given');
     t.assert(!!row && row.getAttribute('tabindex') === '0', 'the row is reachable by keyboard');
   });
 

@@ -809,6 +809,28 @@ function _liveSwaps(m) {
  * temperature, or best for your activity" — with the actual reading named, so
  * "not best for temperature" is checkable against the item instead of a mood.
  */
+/**
+ * The coldest temperature the candidate is rated for, in °C.
+ *
+ * `risk.itemTemp` arrives as the band list the engine stores ("12–15°C ·
+ * 15–18°C · >20°C"). Printed verbatim that list makes the reader assemble the
+ * answer: the number that decides whether this swap is safe for THIS trip is
+ * the lowest one. A range that states only an upper bound ("<5°C") has no
+ * floor and a list with no numbers has nothing to quote — both fall back to the
+ * bands exactly as the engine gave them, so the card never invents coverage.
+ */
+function _swapFloorC(itemTemp) {
+  var s = String(itemTemp || '');
+  if (!s || s.indexOf('<') >= 0) return null;
+  var nums = s.match(/[\u2212\-]?\d+(?:\.\d+)?/g) || [];
+  var lo = Infinity;
+  for (var i = 0; i < nums.length; i++) {
+    var n = parseFloat(String(nums[i]).replace('\u2212', '-'));
+    if (!isNaN(n) && n < lo) lo = n;
+  }
+  return isFinite(lo) ? lo : null;
+}
+
 function _swapWhyText(risk) {
   var r = risk || {};
   var trip = String(r.tripTemp || '--');
@@ -816,6 +838,20 @@ function _swapWhyText(risk) {
   var actKey = String(r.actKey || '');
   var act = ACTIVITY_LABELS[actKey] || actKey || '--';
   if (actKey && ACTIVITY_LABEL_KEYS[actKey]) act = _t(ACTIVITY_LABEL_KEYS[actKey], act);
+  var floorC = _swapFloorC(r.itemTemp);
+  if (floorC != null) {
+    var floorTxt = String(Math.round(floorC * 10) / 10);
+    if (r.temp && r.act) {
+      return _t('widget.gearPack.advice.swapWarnBothFloor',
+        'Lighter, but it only works down to {floor} °C (this trip runs {trip}) — and it is not an {act} pick either.',
+        { floor: floorTxt, trip: trip, act: act });
+    }
+    if (r.temp) {
+      return _t('widget.gearPack.advice.swapWarnTempFloor',
+        'Lighter, but it only works down to {floor} °C and this trip runs {trip} — it will not keep you warm.',
+        { floor: floorTxt, trip: trip });
+    }
+  }
   if (r.temp && r.act) {
     return _t('widget.gearPack.advice.swapWarnBoth',
       'Lighter, but not rated for the temperature this trip needs ({trip}) or your activity ({act}) — its range is {item}.',
