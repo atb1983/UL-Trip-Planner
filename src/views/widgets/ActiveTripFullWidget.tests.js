@@ -4786,7 +4786,10 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
   });
 
   // Static contract: the mockup-era canned bezier map is gone from source.
-  await tester.group('static: the AT panel carries no route-map code at all', (t) => {
+  // (The Route & Stops tab now draws a thumbnail — user request — but it draws
+  // it through the SHARED projection, so the rule this test owns is unchanged:
+  // no canned path, no gradient, no private geometry helper.)
+  await tester.group('static: the AT panel carries no canned map of its own', (t) => {
     // Comments may (and do) explain the removal, so the assertions read the
     // CODE only — otherwise a doc comment naming the retired helper would
     // keep this gate green while the code came back.
@@ -4796,8 +4799,8 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       .split('\n').map(function (l) { return l.replace(/\/\/[^\r\n]*/, ''); }).join('\n');
     t.assert(code.indexOf('M 30,105') === -1 && code.indexOf('atfMapGrad') === -1,
       'hardcoded map path/gradient removed from the widget source');
-    t.assert(code.indexOf('_atfRouteMapSvg') === -1 && code.indexOf('projectRouteSvg') === -1,
-      'the widget\u2019s own geometry helper is gone (the Briefing card draws the one route map)');
+    t.assert(code.indexOf('_atfRouteMapSvg') === -1,
+      'the widget\u2019s own geometry helper is gone — the Route & Stops thumbnail delegates to the shared projection');
     t.assert(code.indexOf('atf-map-wrap') === -1 && code.indexOf('atf-map-badge') === -1
       && code.indexOf('atf-route-line') === -1 && code.indexOf('atf-map-empty') === -1,
       'no map wrapper / badge / line / empty-state rules or markup remain');
@@ -4985,6 +4988,97 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     // pins the MAP path, not mountPanel in general).
     t.assert(!/mountPanel\('map'/.test(mjsSrc) && !/openReadOnlyLocationsMap\(/.test(mjsSrc.split('_openAtfTripMap')[0]),
       'the card never mounts the map panel itself — the shared seam is the one opener');
+  });
+
+  await tester.group('Route & Stops: a static thumbnail of the route opens the full map', async (t) => {
+    // User request: the Route & Stops tab shows the trip's shape as a picture,
+    // and the picture is the door to the full map. The geometry comes from the
+    // SHARED projection (RouteUiHelpers.projectRouteSvg), so the thumbnail
+    // cannot draw a different route than the map it opens.
+    const route = {
+      id: 'sr-9', name: 'Coast Walk',
+      waypoints: [
+        { name: 'Start', lat: 43.0, lon: -9.0 },
+        { name: 'Mid', lat: 43.2, lon: -8.8 },
+        { name: 'End', lat: 43.4, lon: -8.6 },
+      ],
+    };
+    const PROJ_OK = {
+      pathD: 'M 14.00 106.00 L 160.00 60.00 L 306.00 14.00',
+      start: { x: 14, y: 106 }, end: { x: 306, y: 14 }, dots: [], empty: false,
+    };
+    function mount(opts) {
+      opts = opts || {};
+      const sb = buildSandbox({
+        storage: {
+          'td_shell_designer_draft': JSON.stringify({
+            name: 'Coast Walk', origin: 'Coast', routeId: 'sr-9',
+            startDate: '2026-04-10T06:00', durationDays: 2,
+          }),
+        },
+      });
+      const projCalls = [];
+      sb.sandbox.window.RouteUiHelpers = {
+        findSavedRoute: function () {
+          return opts.route === undefined ? JSON.parse(JSON.stringify(route)) : opts.route;
+        },
+        projectRouteSvg: function (pts, o) {
+          projCalls.push({ pts: pts, opts: o });
+          return opts.project === undefined ? PROJ_OK : opts.project;
+        },
+      };
+      const calls = [];
+      sb.sandbox.window.mapLeaflet = {
+        openReadOnlyLocationsMap: function (pts, o) { calls.push({ pts: pts, opts: o }); return true; },
+      };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountActiveTripFull(slot, {});
+      return { sb: sb, slot: slot, calls: calls, projCalls: projCalls };
+    }
+
+    const run = mount();
+    const paneStart = run.slot._innerHTML.indexOf('id="atf-pane-route"');
+    const pane = paneStart === -1 ? '' : run.slot._innerHTML.slice(paneStart);
+    t.assert(pane.indexOf('data-atf-map-thumb="1"') !== -1,
+      'the Route & Stops pane renders the thumbnail door');
+    t.assert(pane.indexOf(PROJ_OK.pathD) !== -1,
+      'the picture is the shared projection\u2019s path (no canned bezier)');
+    t.assert(pane.indexOf('atf-rt-map-dot') !== -1 && pane.indexOf('atf-rt-map-dot--end') !== -1,
+      'start and end are marked, so the shape reads as a route');
+    t.assert(run.projCalls.length === 1 && run.projCalls[0].pts.length === 3,
+      'every located stop is projected (got ' + (run.projCalls[0] ? run.projCalls[0].pts.length : 'no call') + ')');
+    const thumbIdx = pane.indexOf('data-atf-map-thumb');
+    const checkinIdx = pane.indexOf('id="atf-route-checkin"');
+    t.assert(checkinIdx === -1 || thumbIdx < checkinIdx,
+      'the thumbnail leads the pane, above the stop timeline');
+
+    // Drive the ONE opener: the thumbnail carries the same door attribute, so
+    // `_wireAtfOpenMap` serves it with no second code path.
+    const btn = {
+      _attrs: {},
+      setAttribute(k, v) { this._attrs[k] = String(v); },
+      getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+      addEventListener(type, fn) { if (type === 'click') this.clicked = fn; },
+    };
+    const driven = mount();
+    driven.slot._all['[data-atf-open-map]'] = [btn];
+    driven.sb.sandbox.window.mountActiveTripFull(driven.slot, {});
+    t.assert(typeof btn.clicked === 'function', 'the thumbnail is wired through the shared open-map delegate');
+    btn.clicked({ stopPropagation: function () {} });
+    t.assert(driven.calls.length === 1 && driven.calls[0].opts && driven.calls[0].opts.routeId === 'sr-9',
+      'pressing it opens the full map for THIS route');
+
+    // No usable geometry → no picture, and no door to an empty map.
+    const one = mount({ route: { id: 'sr-9', name: 'One', waypoints: [{ name: 'A', lat: 43, lon: -9 }, { name: 'B' }] } });
+    t.assert(one.slot._innerHTML.indexOf('data-atf-map-thumb') === -1,
+      'a single located stop is not a route — no thumbnail');
+    const none = mount({ route: { id: 'sr-9', name: 'None', waypoints: [{ name: 'A' }] } });
+    t.assert(none.slot._innerHTML.indexOf('data-atf-map-thumb') === -1,
+      'no coordinates → no thumbnail');
+    const empty = mount({ project: { pathD: '', start: null, end: null, dots: [], empty: true } });
+    t.assert(empty.slot._innerHTML.indexOf('data-atf-map-thumb') === -1,
+      'an empty projection is not advertised as a map');
   });
 
   await tester.group('gear pane: a row shows the ITEM\'s icon, never a generic one', (t) => {

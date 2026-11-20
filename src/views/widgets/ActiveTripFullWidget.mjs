@@ -997,6 +997,17 @@ function _injectActiveTripStyles() {
     '.atf-rt-itinerary-title { font-size:11px; font-weight:700; color:#fff; }' +
     '.atf-rt-itinerary-sub { font-size:9.5px; color:#94a3b8; margin-top:1px; }' +
     '.atf-rt-empty { font-size:11px; color:#94a3b8; line-height:1.5; padding:6px 2px; }' +
+    // Static route thumbnail: the whole picture is ONE button (its own hit
+    // area, well past 44px), so the door is keyboard-native and needs no
+    // interactive child of its own.
+    '.atf-rt-map { display:block; width:100%; padding:0; margin:0 0 10px; border-radius:10px; overflow:hidden; background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.1); cursor:pointer; text-align:left; }' +
+    '.atf-rt-map:hover, .atf-rt-map:focus-visible { border-color:rgba(56,189,248,0.55); }' +
+    '.atf-rt-map:focus-visible { outline:2px solid #38bdf8; outline-offset:2px; }' +
+    '.atf-rt-map-svg { display:block; width:100%; height:86px; }' +
+    '.atf-rt-map-line { stroke:#38bdf8; }' +
+    '.atf-rt-map-dot { fill:#10b981; }' +
+    '.atf-rt-map-dot--end { fill:#a855f7; }' +
+    '.atf-rt-map-hint { display:block; padding:6px 10px; border-top:1px solid rgba(255,255,255,0.07); font-size:9.5px; font-weight:700; color:#94a3b8; text-align:center; }' +
     '.atf-wp-ico--start { color:#10b981; }' +
     '.atf-wp-ico--end { color:#a855f7; }' +
     '.atf-wp-ico--mid { color:#94a3b8; }' +
@@ -3026,6 +3037,47 @@ function _atfRouteMapPoints(route) {
 }
 
 /**
+ * The Route & Stops thumbnail (user request): the trip's shape as a STATIC
+ * picture, and the door to the full map.
+ *
+ * Geometry is NOT computed here — `RouteUiHelpers.projectRouteSvg` owns the
+ * lat/lon → SVG projection for every other route preview in the app (Trip Map
+ * card, Saved Routes, Journal), so this picture cannot draw a different route
+ * than the map it opens. Fewer than two located stops yields nothing: one point
+ * is a dot, not a route, and an empty picture would still advertise a door to a
+ * map that comes up empty.
+ *
+ * It carries `data-atf-open-map`, so the ONE opener (`_wireAtfOpenMap` →
+ * `_openAtfTripMap`) serves this door too — no second map path, no second
+ * destination.
+ */
+function _atfRouteThumbHtml(waypoints) {
+  if (!_pluginEnabled('map')) return '';
+  var pts = _atfRouteMapPoints({ waypoints: waypoints });
+  if (pts.length < 2) return '';
+  var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+  if (!RH || typeof RH.projectRouteSvg !== 'function') return '';
+  var proj = null;
+  try {
+    proj = RH.projectRouteSvg(pts, { width: 320, height: 120, pad: 14, aspect: 'meet' });
+  } catch (_) { proj = null; }
+  if (!proj || proj.empty || !proj.pathD) return '';
+  var aria = _t('widget.activeTrip.route.mapThumbAria', 'Open the full map for this route');
+  var dots = '';
+  if (proj.start && proj.end) {
+    dots = '<circle class="atf-rt-map-dot" cx="' + proj.start.x.toFixed(2) + '" cy="' + proj.start.y.toFixed(2) + '" r="4" />' +
+      '<circle class="atf-rt-map-dot atf-rt-map-dot--end" cx="' + proj.end.x.toFixed(2) + '" cy="' + proj.end.y.toFixed(2) + '" r="4" />';
+  }
+  return '<button type="button" class="atf-rt-map" data-atf-map-thumb="1" data-atf-open-map="1" aria-label="' + _esc(aria) + '">' +
+    '<svg class="atf-rt-map-svg" viewBox="0 0 320 120" role="img" aria-label="' + _esc(aria) + '">' +
+      '<path class="atf-rt-map-line" d="' + _esc(proj.pathD) + '" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />' +
+      dots +
+    '</svg>' +
+    '<span class="atf-rt-map-hint">' + _esc(_t('widget.activeTrip.route.mapThumbHint', 'Tap for the full map')) + '</span>' +
+  '</button>';
+}
+
+/**
  * Open the trip's route on the canonical map in VIEW-ONLY mode (user request),
  * in the FULL map panel (user request: it used to land in the right rail).
  *
@@ -4919,6 +4971,10 @@ function mountActiveTripFull(slotEl, props) {
         '</div>' : '') +
 
         '<div class="atf-tab-pane" id="atf-pane-route">' +
+          // The whole tab's shape, first: a static picture of the route that is
+          // itself the door to the full map (user request). Absent unless two
+          // located stops exist, so the tab never opens onto an empty map.
+          _atfRouteThumbHtml(routeWps) +
           (state === 'active' ? (
             // A trip with NO placed point has nothing to progress through: it
             // gets the SAME empty state the itinerary branch shows instead of a
