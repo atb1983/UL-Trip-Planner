@@ -98,6 +98,31 @@ var WR_CSS = ''
   + '.wr-poi-list{display:flex;flex-direction:column;gap:6px;}'
   + '.wr-source-card--poi{border-left:none;}'
   + '.wr-empty-cat{text-align:center;padding:10px;font-size:10px;color:var(--text-tertiary,#64748b);border:1px dashed var(--border-subtle,rgba(255,255,255,0.10));border-radius:8px;}'
+  // Nearest tagged point: the card states WHERE the closest point of the
+  // selected category is relative to the walker — the hero only ever names the
+  // next one AHEAD.
+  + '.wr-nearest{display:flex;align-items:center;gap:5px;margin:0 0 6px;padding:5px 8px;border-radius:7px;background:rgba(56,189,248,0.07);border:1px solid rgba(56,189,248,0.22);color:#bae6fd;font-size:9.5px;font-weight:700;line-height:1.3}'
+  + '.wr-nearest b{color:#e0f2fe}'
+  // Intake: quarter pips + big tap tiles, so the day reads at a glance instead
+  // of three identical text buttons under a thin bar.
+  + '.wr-intake-pips{display:flex;gap:3px;margin-top:4px}'
+  + '.wr-intake-pip{flex:1;height:5px;border-radius:99px;background:rgba(255,255,255,0.08)}'
+  + '.wr-intake-pip.is-fill{background:linear-gradient(90deg,#06b6d4,#34d399)}'
+  + '.wr-intake-toGo{margin-top:4px;font-size:8.5px;font-weight:750;color:var(--text-tertiary,#64748b)}'
+  + '.wr-intake-tiles{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:4px;margin-top:6px}'
+  + '.wr-intake-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:34px;padding:4px 2px;}'
+  + '.wr-intake-tile-ico{font-size:11px;line-height:1}'
+  + '.wr-intake-tile-amt{font-size:8.5px;font-weight:800;line-height:1}'
+  // Plan: the next unconsumed row leads, each row states its meal slot, and the
+  // planner door sits on the section head (the timeline answer is one tap away).
+  + '.wr-plan-head{display:flex;align-items:center;justify-content:space-between;gap:6px}'
+  + '.wr-plan-door{margin:0;width:auto;min-height:26px;padding:3px 8px;border-radius:99px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.32);color:#7dd3fc;font:800 8.5px/1 Inter,system-ui,sans-serif;cursor:pointer}'
+  + '.wr-plan-door:hover{background:rgba(6,182,212,0.22);border-color:#38bdf8}'
+  + '.wr-plan-door:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+  + '.wr-plan-empty{margin-top:5px;font-size:9.5px;color:var(--text-tertiary,#64748b)}'
+  + '.wr-plan-item.is-next .wr-plan-btn{border-color:rgba(56,189,248,0.55);background:rgba(56,189,248,0.12)}'
+  + '.wr-plan-next{margin-left:auto;padding:1px 6px;border-radius:99px;background:rgba(56,189,248,0.18);color:#7dd3fc;font-size:8px;font-weight:850;letter-spacing:.4px;text-transform:uppercase}'
+  + '.wr-plan-slot{color:#7dd3fc;font-size:8.5px;font-weight:750}'
   + '.wr-intake-btn{margin:0;width:auto;height:auto;padding:3px 7px;border-radius:5px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);color:#7dd3fc;font:750 8.5px/1 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}'
   + '.wr-intake-btn:hover{background:rgba(6,182,212,0.22);border-color:#38bdf8}'
   + '.wr-intake-btn.clear{background:transparent;border-color:rgba(255,255,255,0.12);color:var(--text-tertiary,#64748b);margin-left:auto}'
@@ -611,6 +636,49 @@ function _renderPoiList(cat, sources) {
 }
 
 /**
+ * The nearest TAGGED point across every category, as one line.
+ *
+ * The hero answers for the selected tab; the user asked the card to "mention if
+ * we have POIs nearby", which is the cross-category question (a shelter 300 m
+ * ahead matters while the water tab is open). Reads the same source builder the
+ * tabs and the hero read; no source with a distance means no line — the empty
+ * state already says there is nothing tagged.
+ */
+function _nearestPoiHtml(props, catId) {
+  var cat = catId || 'water';
+  var catMeta = POI_CATEGORIES.reduce(function (found, c) { return c.id === cat ? c : found; }, POI_CATEGORIES[0]);
+  var list = (props && props.poi && Array.isArray(props.poi[cat]))
+    ? props.poi[cat]
+    : _buildCategorySources(cat, props || {});
+  var traveled = _estimatedTraveledKm();
+  var best = null;
+  var bestDelta = null;
+  for (var i = 0; i < list.length; i++) {
+    var s = list[i];
+    if (!s || typeof s.km !== 'number' || !isFinite(s.km)) continue;
+    // NEAREST TO THE WALKER, not nearest to the trailhead: on trail the useful
+    // question is which one is close now (ahead or already behind), which is
+    // also what the hero's "next ahead" does not answer.
+    var delta = (traveled != null) ? (s.km - traveled) : s.km;
+    if (!best || Math.abs(delta) < Math.abs(bestDelta)) { best = s; bestDelta = delta; }
+  }
+  if (!best) return '';
+  var lbl = _t('widget.nearbyTrails.nearestPoi', 'Nearest tagged point');
+  var rel = '';
+  if (traveled != null && isFinite(bestDelta)) {
+    rel = ' · ' + (bestDelta >= 0
+      ? _t('widget.nearbyTrails.poiAhead', '{km} ahead').replace('{km}', _fmtKm(Math.abs(bestDelta)))
+      : _t('widget.nearbyTrails.poiBehind', '{km} behind').replace('{km}', _fmtKm(Math.abs(bestDelta))));
+  } else {
+    rel = ' · ' + _fmtKm(best.km);
+  }
+  return '<div class="wr-nearest" role="note"><span aria-hidden="true">📍</span> <span>'
+    + _esc(lbl) + ': <b>' + _esc(best.name) + '</b>'
+    + ' · ' + catMeta.icon + ' ' + _esc(catMeta.label) + rel
+    + '</span></div>';
+}
+
+/**
  * The resupply plan's NEXT consequence, as one line.
  *
  * The plan itself is the hydration scenario's (`resupply.legsNeedingResupply`,
@@ -748,6 +816,7 @@ function _renderBody(catId, props) {
 
   return '<div class="wr-body">'
     + _renderCategoryTabs(cat, populated)
+    + _nearestPoiHtml(props, cat)
     + hero
     + _resupplyLineHtml()
     + intakeHtml
@@ -803,7 +872,7 @@ function _planLogItems(props) {
         var name = String(meal.name || (meal.en && meal.en.name) || '').trim();
         if (!name) continue;
         var g = Math.round((Number(meal.grams) || 0) * n);
-        out.push({ name: name, meta: g > 0 ? g + ' g' : '' });
+        out.push({ name: name, meta: g > 0 ? g + ' g' : '', slotLabel: _mealSlotLabel(meal.slot) });
       }
     }
   } catch (_) { /* no picks → the water rows alone */ }
@@ -861,25 +930,54 @@ function _togglePlanConsumed(name) {
   } catch (_) { return false; }
 }
 
+/** The meal slot as the timeline words it ("Breakfast" / "On trail" / "Dinner"). */
+function _mealSlotLabel(slot) {
+  if (slot === 'breakfast') return _t('widget.nearbyTrails.slotBreakfast', 'Breakfast');
+  if (slot === 'trail') return _t('widget.nearbyTrails.slotTrail', 'On trail');
+  if (slot === 'dinner') return _t('widget.nearbyTrails.slotDinner', 'Dinner');
+  return '';
+}
+
 function _renderPlanLog(props) {
   var items = _planLogItems(props);
-  if (!items.length) return '';
+  // NEXT THING FIRST (user request: "show the next recommended meals"): the
+  // rows the user still has to eat/drink lead, consumed rows follow. The first
+  // one is tagged Next up — that is the timeline's answer on trail, without
+  // re-deriving any schedule here.
+  var open = [];
+  var doneRows = [];
+  for (var oi = 0; oi < items.length; oi++) {
+    (_planConsumed(items[oi].name) ? doneRows : open).push(items[oi]);
+  }
+  var ordered = open.concat(doneRows);
+  var nextName = open.length ? open[0].name : '';
   var lis = '';
-  for (var i = 0; i < items.length; i++) {
-    var it = items[i];
+  for (var i = 0; i < ordered.length; i++) {
+    var it = ordered[i];
     var done = _planConsumed(it.name);
+    var isNext = !done && it.name === nextName;
     var aria = _t('widget.nearbyTrails.planLogAria', 'Log {name} as consumed today').replace('{name}', it.name);
-    lis += '<li class="wr-plan-item' + (done ? ' is-done' : '') + '">'
+    lis += '<li class="wr-plan-item' + (done ? ' is-done' : '') + (isNext ? ' is-next' : '') + '">'
       + '<button type="button" class="wr-plan-btn" data-wr-plan-log="' + _esc(it.name) + '"' + (it.isWater ? ' data-wr-plan-water="1"' : '') + ' aria-pressed="' + (done ? 'true' : 'false') + '" aria-label="' + _esc(aria) + '">'
       + '<span class="wr-plan-check" aria-hidden="true">' + (done ? '✓' : '·') + '</span>'
       + '<span class="wr-plan-name">' + _esc(it.name) + '</span>'
+      + (it.slotLabel ? '<span class="wr-plan-slot">' + _esc(it.slotLabel) + '</span>' : '')
       + (it.meta ? '<span class="wr-plan-meta">' + _esc(it.meta) + '</span>' : '')
+      + (isNext ? '<span class="wr-plan-next">' + _esc(_t('widget.nearbyTrails.nextUp', 'Next up')) + '</span>' : '')
       + '</button></li>';
   }
   var label = _t('widget.nearbyTrails.planSection', 'From your plan');
+  var doorAria = _t('widget.nearbyTrails.openMealPlannerAria', 'Open the meal planner for this trip');
+  // The door renders even with nothing picked: an empty plan is exactly when
+  // the planner is worth opening, and it is also the user's route to full
+  // control over the same rows (user request).
   return '<div class="wr-plan" role="group" aria-label="' + _esc(label) + '">'
-    + '<div class="wr-plan-lbl">' + _esc(label) + '</div>'
-    + '<ul class="wr-plan-list">' + lis + '</ul>'
+    + '<div class="wr-plan-head">'
+      + '<span class="wr-plan-lbl">' + _esc(label) + '</span>'
+      + '<button type="button" class="wr-plan-door" data-wr-meals-open="1" aria-label="' + _esc(doorAria) + '" title="' + _esc(doorAria) + '">\uD83C\uDF71 ' + _esc(_t('widget.nearbyTrails.openMealPlanner', 'Meal planner')) + '</button>'
+    + '</div>'
+    + (lis ? '<ul class="wr-plan-list">' + lis + '</ul>'
+      : '<div class="wr-plan-empty">' + _esc(_t('widget.nearbyTrails.planEmpty', 'No meals picked yet — open the meal planner to choose them.')) + '</div>')
     + '</div>';
 }
 
@@ -899,10 +997,30 @@ function _renderIntakeLog(cat, props) {
   var steps = isWater
     ? [{ v: 0.25, lbl: '+0.25L' }, { v: 0.5, lbl: '+0.5L' }, { v: 1, lbl: '+1L' }]
     : [{ v: 50, lbl: '+50g' }, { v: 100, lbl: '+100g' }, { v: 200, lbl: '+200g' }];
-  var actions = steps.map(function (s) {
-    return '<button type="button" class="wr-intake-btn" data-wr-intake-add="' + s.v + '" data-wr-intake-cat="' + cat + '">' + s.lbl + '</button>';
+  // The increments stay the same numbers (they are the card's contract with the
+  // journal and the planner); only the presentation changed into big tap tiles
+  // with a glyph, so water and food read as two different gestures.
+  var glyph = isWater ? '\uD83D\uDCA7' : '\uD83C\uDF7D';
+  var tiles = steps.map(function (s) {
+    return '<button type="button" class="wr-intake-btn wr-intake-tile" data-wr-intake-add="' + s.v + '" data-wr-intake-cat="' + cat + '">'
+      + '<span class="wr-intake-tile-ico" aria-hidden="true">' + glyph + '</span>'
+      + '<span class="wr-intake-tile-amt">' + s.lbl + '</span></button>';
   }).join('')
     + '<button type="button" class="wr-intake-btn clear" data-wr-intake-clear="' + cat + '" aria-label="' + _esc(_t('widget.nearbyTrails.intakeClear', 'Clear today\'s log')) + '">✕</button>';
+  // Quarter pips: the day as four filled blocks, so progress reads without
+  // parsing the litres. Decorative — the value above is the announced fact.
+  var pips = '';
+  for (var pi = 0; pi < 4; pi++) {
+    pips += '<span class="wr-intake-pip' + (barPct >= (pi + 1) * 25 ? ' is-fill' : '') + '"></span>';
+  }
+  var toGoTxt = '';
+  if (rec != null && rec > 0) {
+    var remaining = Math.max(0, rec - cur);
+    toGoTxt = remaining <= 0
+      ? _esc(_t('widget.nearbyTrails.intakePlanDone', 'Plan complete'))
+      : _esc(_t('widget.nearbyTrails.intakeToGo', '{x} to go today')
+          .replace('{x}', isWater ? remaining.toFixed(1) + ' L' : Math.round(remaining) + ' g'));
+  }
   var lbl = isWater
     ? _esc(_t('widget.nearbyTrails.intakeWater', 'Water logged today'))
     : _esc(_t('widget.nearbyTrails.intakeFood', 'Food logged today'));
@@ -911,7 +1029,9 @@ function _renderIntakeLog(cat, props) {
     + '<span class="wr-intake-val">' + curTxt + (recTxt ? ' <span class="rec">/ ' + recTxt + ' rec</span>' : '') + '</span>'
     + '</div>'
     + '<div class="wr-intake-bar" aria-hidden="true"><div class="wr-intake-fill" style="width:' + barPct + '%"></div></div>'
-    + '<div class="wr-intake-actions">' + actions + '</div>'
+    + '<div class="wr-intake-pips" aria-hidden="true">' + pips + '</div>'
+    + (toGoTxt ? '<div class="wr-intake-toGo">' + toGoTxt + '</div>' : '')
+    + '<div class="wr-intake-tiles">' + tiles + '</div>'
     + '</div>';
 }
 
@@ -1030,6 +1150,28 @@ function _wireBodyControls(slotEl, props, cat) {
           window.globalShowToast(_t('widget.nearbyTrails.planLogged', '✅ {name} logged').replace('{name}', name), 'success');
         }
       } catch (_) { /* the write landed; the receipt is best-effort */ }
+    });
+  });
+  // The planner door: the SAME two seams the shared meal-plan doorway uses
+  // (`globalShowPanel` first, the inspector mount as the pre-shell fallback),
+  // reached through window because this file is a classic-included module and
+  // cannot import the ESM doorway. One destination, no second panel lookup.
+  slotEl.querySelectorAll('[data-wr-meals-open]').forEach(function (btn) {
+    if (!btn || typeof btn.addEventListener !== 'function' || btn.__wrMealsBound) return;
+    btn.__wrMealsBound = true;
+    btn.addEventListener('click', function (ev) {
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+          if (window.globalShowPanel('hydration-and-nutrition')) return;
+        }
+      } catch (_) { /* fall through to the direct mount */ }
+      try {
+        if (typeof window !== 'undefined' && window.globalRightInspector
+            && typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('hydration-and-nutrition');
+        }
+      } catch (_) { /* the sidebar button is the other way in */ }
     });
   });
 }
