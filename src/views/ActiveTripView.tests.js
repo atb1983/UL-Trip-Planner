@@ -14902,14 +14902,14 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'every row states the category that can hide it');
   tester.assert(host.innerHTML.indexOf('at-tl-filters-trigger') !== -1,
     'the log carries the ⋯ category menu');
-  tester.assert((host.innerHTML.match(/data-at-tl-filter="/g) || []).length === 8,
-    'all eight categories are togglable');
+  tester.assert((host.innerHTML.match(/data-at-tl-filter="/g) || []).length === 9,
+    'all nine categories are togglable');
   tester.assert(/data-at-tl-cat="plan"/.test(host.innerHTML),
     'rendered rows carry their category');
   tester.assert((host.innerHTML.match(/class="at-tl-ico"/g) || []).length >= 3
     && host.innerHTML.indexOf('ul-ico-svg') !== -1,
     'every rendered row wears its category stroke icon');
-  tester.assert((host.innerHTML.match(/class="at-tl-filter-ico"/g) || []).length === 8,
+  tester.assert((host.innerHTML.match(/class="at-tl-filter-ico"/g) || []).length === 9,
     'and each filter pill wears the mark of the category it hides');
 
   // Advice is its own switch (user request 2026-11-17): the weather timeline's
@@ -14918,9 +14918,16 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(/data-at-tl-filter="advice"/.test(host.innerHTML)
     && host.innerHTML.indexOf('>Advice<') !== -1,
     'the recommended start / camp / return times have their own category switch');
-  tester.assert(host.innerHTML.indexOf('Journal logs') !== -1
-    && host.innerHTML.indexOf('>Notes<') === -1,
-    'the notes switch is named for the journal log it actually shows');
+  // NOTES AND JOURNAL ARE TWO LOGS (audit 2026-11-20): a trip note lives in
+  // `td_notes` and needs no plugin at all, while a journal moment only exists
+  // with the journal feature. One switch governing both left trip notes
+  // unfilterable whenever the journal was off.
+  tester.assert(/data-at-tl-filter="notes"/.test(host.innerHTML)
+    && host.innerHTML.indexOf('>Notes<') !== -1,
+    'plain trip notes have their own switch');
+  tester.assert(/data-at-tl-filter="journal"/.test(host.innerHTML)
+    && host.innerHTML.indexOf('Journal logs') !== -1,
+    'and journal moments have theirs, named for the log it shows');
   tester.assert(/data-at-tl-filter="intake"/.test(host.innerHTML)
     && host.innerHTML.indexOf('Hydration &amp; nutrition') !== -1,
     'hydration & nutrition logs have their own category switch');
@@ -14931,9 +14938,10 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     w.isPluginEnabled = function (id) { return id !== 'journal'; };
     var noJournalHost = { innerHTML: '' };
     w.atRenderBriefingTimeline({ querySelector: function (sel) { return sel === '#at-briefing-timeline' ? noJournalHost : null; } }, DRAFT, CS);
-    tester.assert(noJournalHost.innerHTML.indexOf('data-at-tl-filter="notes"') === -1
-      && (noJournalHost.innerHTML.match(/data-at-tl-filter="/g) || []).length === 7,
-      'without the journal feature the journal-log switch is not offered');
+    tester.assert(noJournalHost.innerHTML.indexOf('data-at-tl-filter="journal"') === -1
+      && noJournalHost.innerHTML.indexOf('data-at-tl-filter="notes"') !== -1
+      && (noJournalHost.innerHTML.match(/data-at-tl-filter="/g) || []).length === 8,
+      'without the journal feature its switch is gone but the notes switch stays');
   } finally {
     if (typeof prevPluginOn === 'undefined') delete w.isPluginEnabled; else w.isPluginEnabled = prevPluginOn;
     if (typeof prevPluginProbe === 'undefined') delete w.globalIsPluginEnabled; else w.globalIsPluginEnabled = prevPluginProbe;
@@ -14944,7 +14952,7 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     var noIntakeHost = { innerHTML: '' };
     w.atRenderBriefingTimeline({ querySelector: function (sel) { return sel === '#at-briefing-timeline' ? noIntakeHost : null; } }, DRAFT, CS);
     tester.assert(noIntakeHost.innerHTML.indexOf('data-at-tl-filter="intake"') === -1
-      && (noIntakeHost.innerHTML.match(/data-at-tl-filter="/g) || []).length === 7,
+      && (noIntakeHost.innerHTML.match(/data-at-tl-filter="/g) || []).length === 8,
       'without the hydration & nutrition plugin the intake-log switch is not offered');
   } finally {
     if (typeof prevPluginOn === 'undefined') delete w.isPluginEnabled; else w.isPluginEnabled = prevPluginOn;
