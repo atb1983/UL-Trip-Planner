@@ -571,6 +571,29 @@ group('a tap opens the full profile, a scrub drag does not', (t) => {
     'openProfileDialog is part of the exposed surface');
 });
 
+group('attachScrubber: the cursor follows the chart\u2019s own viewBox', (t) => {
+  const seen = {};
+  const dot = { setAttribute(k, v) { seen[k] = v; } };
+  const svg = { getAttribute: () => '0 0 300 96' };
+  const chart = {
+    addEventListener() {}, removeEventListener() {},
+    classList: { add() {}, remove() {} },
+    setAttribute() {},
+    getBoundingClientRect: () => ({ left: 0, width: 300 }),
+    querySelector(sel) {
+      if (sel === 'svg') return svg;
+      if (sel === '.ep-scrub-line') return { setAttribute() {} };
+      if (sel === '.ep-scrub-dot') return dot;
+      return null;
+    },
+  };
+  ElevationProfile.attachScrubber(chart, [{ elev: 100 }, { elev: 150 }], 2, {});
+  // pad 5, inner h = 96 − 10 = 86, the first point is the low one → y = 91.
+  assert(t, seen.cy === '91.0',
+    'the dot lands on the curve of a 96px chart (got ' + seen.cy
+      + '; assuming the 64px default would say 59.0)');
+});
+
 // ── Exposure contract ────────────────────────────────────────────
 group('exposure contract: window attach + GAS-include safe', (t) => {
   assert(t, typeof ElevationProfile.extractPoints === 'function', 'extractPoints exported');

@@ -224,7 +224,7 @@
         + '<stop offset="100%" stop-color="rgba(6,182,212,0.02)"/>'
       + '</linearGradient></defs>'
       + '<path class="ep-spark-area" d="' + area + '" fill="url(#' + gradId + ')" stroke="none"/>'
-      + '<path class="ep-spark-line" d="' + path + '" fill="none" stroke="rgba(6,182,212,0.9)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path class="ep-spark-line" d="' + path + '" fill="none" stroke="rgba(6,182,212,0.9)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'
       + '<circle cx="' + pX + '" cy="' + pY + '" r="3.5" fill="rgba(103,232,249,0.95)" stroke="#0f172a" stroke-width="1.6"/>'
       + '<circle cx="' + tX + '" cy="' + tY + '" r="3.5" fill="rgba(245,158,11,0.95)" stroke="#0f172a" stroke-width="1.6"/>'
     + '</svg>';
@@ -276,6 +276,15 @@
 
     // PR-TF.23: elevation displayed per the user's unit preference.
     var _uElev = function (m) { return (typeof window !== 'undefined' && window.Units && typeof window.Units.formatElevation === 'function') ? window.Units.formatElevation(m) : Math.round(m) + ' m'; };
+    var _uKm = function (km) { return (typeof window !== 'undefined' && window.Units && typeof window.Units.formatDistance === 'function') ? window.Units.formatDistance(km) : (Number(km) || 0).toFixed(1) + ' km'; };
+    var totalKm = (typeof route.distance === 'number' && route.distance > 0) ? route.distance : 0;
+    // THE PANEL NAMES ITS ROUTE (user report 2026-11-20: "the first header shows
+    // empty"). The empty branch always wrote this bind; the populated one never
+    // did, so the panel showed a dash above its own numbers. The badge is the
+    // one place on this surface that can state how long the profile is.
+    setBind(slotEl, 'at-insp-elev-route', route.name || _t('widget.elevation.untitledRoute', 'Route'));
+    setBind(slotEl, 'at-insp-elevation-badge',
+      totalKm > 0 ? _uKm(totalKm) : _t('widget.elevation.detailBadge', 'Profile'));
     // A route with no per-point altitude (a manual chain) has nothing to sum:
     // `+0 m / −0 m` beside "No elevation data" reads as a measurement, so the
     // tiles say '--' when there is no series behind them.
@@ -295,7 +304,6 @@
 
     var chartEl = slotEl.querySelector('[data-bind="at-insp-elev-chart"]');
     if (chartEl) {
-      var totalKm = (typeof route.distance === 'number' && route.distance > 0) ? route.distance : 0;
       if (hasChart && totalKm > 0 && typeof window !== 'undefined' && window.ElevationProfile &&
           typeof window.ElevationProfile.buildScrubChart === 'function') {
         // PR-TF.1: interactive scrubber with spike bands + remaining +m/−m.

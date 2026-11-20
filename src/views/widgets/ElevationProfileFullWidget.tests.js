@@ -288,6 +288,15 @@ async function runTests() {
       'and the legend under the chart names them');
     t.assert(chart.indexOf('<title>3 · Summit · 4.0 km · 50 m</title>') !== -1,
       'each mark names itself on hover, with its position + elevation');
+    // THE PANEL NAMES ITS ROUTE (user report 2026-11-20: "the first header shows
+    // empty"): the populated branch never wrote this bind, so the panel showed a
+    // dash above its own numbers, and the badge never carried the distance.
+    const routeNode = slot.querySelector('[data-bind="at-insp-elev-route"]');
+    t.assert(routeNode && routeNode.textContent === 'Stops Route',
+      'the panel names the route it charts (got ' + JSON.stringify(routeNode && routeNode.textContent) + ')');
+    const badgeNode = slot.querySelector('[data-bind="at-insp-elevation-badge"]');
+    t.assert(badgeNode && badgeNode.textContent === '4.0 km',
+      'and its badge states the profile distance (got ' + JSON.stringify(badgeNode && badgeNode.textContent) + ')');
 
     // The widget CSS owns the marker/legend sizing on THIS surface.
     t.assert(/\.at-insp-elev-chart \.ep-stop-item\{/.test(slot._innerHTML)
