@@ -260,8 +260,18 @@ function assert(condition, message) {
   // Half-hour precision (2026-11-19): the floor is 30 minutes, not a whole
   // hour, so a short run is not planned as an hour of effort.
   assert(short.scenario.duration === 0.5, 'duration clamps to a half-hour minimum');
-  assert(long.scenario.duration === 12, 'duration clamps to a twelve-hour maximum');
-  assert(long.scenario.duration !== 24, 'planner never presents a 24-hour hiking default');
+  // THE WINDOW IS A CALENDAR DAY, NOT A 12-HOUR DAY (resolved 2026-11-20):
+  // `HydrationScenario.normalizeScenario` already bounds an outing at 24h and
+  // `HydrationScenario.tests.js` pins that ("a 56h input clamps to the 24h
+  // window"), while this assertion demanded 12 AND explicitly rejected 24 —
+  // the same planner stating two maxima. 24 is the correct one: the WALKING
+  // hours inside the window are capped separately by the config
+  // (`dayWindowActiveMaxHrs`, 10), so a long window carries its rest instead of
+  // becoming a 24h hike.
+  assert(long.scenario.duration === 24,
+    'duration clamps to the 24h day window (got ' + long.scenario.duration + ')');
+  assert(long.scenario.duration > 0 && long.scenario.duration <= 24,
+    'and no window longer than a day is ever presented');
 })();
 
 (function scenarioControlsChangeResults() {
