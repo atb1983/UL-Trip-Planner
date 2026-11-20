@@ -43,6 +43,7 @@
     + '.at-insp-elev-chart .ep-scrub-stats{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:9.5px;font-weight:800;color:var(--text-secondary,#94a3b8);flex-wrap:wrap}'
     + '.at-insp-elev-chart .ep-scrub-stats .ep-spike-warn{color:var(--warning,#f59e0b)}'
     + '.at-insp-elev-chart .ep-scrub-stats .ep-spike-clear{color:var(--text-tertiary,#64748b)}'
+    + '.at-insp-elev-chart .ep-scrub-hint{margin-left:auto;color:var(--text-tertiary,#64748b);font-weight:700;white-space:nowrap}'
     // Stops ON the profile (user request). Same classes as the dashboard
     // widget's legend — each widget scopes them under its own chart, so the
     // shared markup can never pick up the wrong surface's sizing.
@@ -304,6 +305,7 @@
           stops: stops,
           stopsLabel: _t('widget.elevation.stops', 'Stops'),
           formatElev: _uElev,
+          hint: _t('widget.elevation.tapFull', 'Tap the chart for the full profile'),
           fallback: function () { return _buildSparkline(elevPts, 300, 64); }
         });
         chartEl.innerHTML = scrubHtml || _buildSparkline(elevPts, 300, 64);
@@ -314,7 +316,16 @@
             // PR-TF.1: start the cursor at the live GPS position along the route.
             var cursorKm = _gpsCursorKm(route);
             slotEl._epScrubDetach = window.ElevationProfile.attachScrubber(scrubEl, elevPts, totalKm,
-              { initialKm: (cursorKm != null && cursorKm > 0) ? cursorKm : 0, stops: stops });
+              {
+                initialKm: (cursorKm != null && cursorKm > 0) ? cursorKm : 0, stops: stops,
+                onTap: function () {
+                  window.ElevationProfile.openProfileDialog({
+                    pts: elevPts, totalKm: totalKm, stops: stops,
+                    routeName: route.name || '', formatElev: _uElev,
+                    title: _t('widget.elevation.detailTitle', 'Elevation profile')
+                  });
+                }
+              });
           } catch (_) { /* scrubber is progressive enhancement */ }
         }
       } else if (hasChart) {

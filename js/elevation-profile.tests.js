@@ -510,6 +510,67 @@ group('buildScrubChart: numbered stop marks + a readable legend', (t) => {
     'the no-distance fallback path stays a fallback (no half-drawn markers)');
 });
 
+// ── The chart reads as a curve, and opens full size on a tap ──────
+group('smoothPath: a monotone curve through every sample', (t) => {
+  const smoothPath = ElevationProfile.smoothPath;
+  const p = smoothPath([0, 10, 20], [50, 10, 50]);
+  assert(t, p.indexOf('C') !== -1 && p.indexOf('M0.0,50.0') === 0,
+    'bezier segments starting at the first sample (got ' + p.slice(0, 40) + ')');
+  assert(t, p.indexOf('L') === -1, 'no straight segments are left in a three-point profile');
+  assert(t, smoothPath([0], [10]) === 'M0.0,10.0', 'one sample is a move, not a crash');
+  assert(t, smoothPath([0, 5], [1, 2]) === 'M0.0,1.0L5.0,2.0', 'two samples stay a line');
+  assert(t, smoothPath(null, null) === '', 'no samples → empty path');
+});
+
+group('buildProfileDetail: the full profile carries a legend and its numbers', (t) => {
+  const pts = [{ dist: 0, elev: 1000 }, { dist: 1, elev: 1300 }, { dist: 2, elev: 1100 }, { dist: 3, elev: 900 }];
+  const html = ElevationProfile.buildProfileDetail(pts, 6);
+  assert(t, html.indexOf('ep-dt-line') !== -1 && html.indexOf('ep-dt-area') !== -1, 'draws the series');
+  assert(t, html.indexOf('ep-dt-grid') !== -1 && html.indexOf('ep-dt-axis') !== -1,
+    'with a labelled grid');
+  assert(t, html.indexOf('class="ep-dt-legend"') !== -1
+    && html.indexOf('Elevation') !== -1 && html.indexOf('Steep pitch') !== -1
+    && html.indexOf('High point') !== -1 && html.indexOf('Low point') !== -1,
+  'and a legend entry for every mark it draws');
+  assert(t, html.indexOf('ep-dt-band') !== -1, 'the 12%+ climb is banded like the card\u2019s');
+  assert(t, html.indexOf('ep-dt-stat') !== -1 && html.indexOf('6.0 km') !== -1, 'states the distance');
+  assert(t, html.indexOf('0.0 km') !== -1, 'with an x axis in km');
+  assert(t, html.indexOf('1300 m') !== -1 && html.indexOf('900 m') !== -1, 'and the high and low points');
+  assert(t, html.indexOf('15%') !== -1, 'the steepest pitch is a grade, not a guess');
+  assert(t, ElevationProfile.buildProfileDetail([{ elev: 1 }], 3) === '',
+    'one sample is not a profile → no dialog body');
+});
+
+group('a tap opens the full profile, a scrub drag does not', (t) => {
+  const handlers = {};
+  const chart = {
+    addEventListener(type, fn) { (handlers[type] = handlers[type] || []).push(fn); },
+    removeEventListener() {},
+    classList: { add() {}, remove() {} },
+    setAttribute() {},
+    getBoundingClientRect: () => ({ left: 0, width: 300 }),
+    querySelector(sel) {
+      if (sel === '.ep-scrub-line' || sel === '.ep-scrub-dot') return { setAttribute() {} };
+      return null;
+    },
+  };
+  let taps = 0;
+  const pts = [{ elev: 100 }, { elev: 150 }, { elev: 120 }];
+  ElevationProfile.attachScrubber(chart, pts, 2, { onTap: () => { taps++; } });
+  const fire = (type, evt) => (handlers[type] || []).forEach((fn) => fn(evt));
+  fire('pointerdown', { clientX: 120, preventDefault() {} });
+  fire('pointerup', { clientX: 121 });
+  assert(t, taps === 1, 'a press that does not move opens the detail (got ' + taps + ')');
+  fire('pointerdown', { clientX: 120, preventDefault() {} });
+  fire('pointermove', { clientX: 200 });
+  fire('pointerup', { clientX: 220 });
+  assert(t, taps === 1, 'a scrub drag stays a scrub and does not also open the dialog');
+  fire('keydown', { key: 'Enter', preventDefault() {} });
+  assert(t, taps === 2, 'Enter opens it from the keyboard');
+  assert(t, typeof ElevationProfile.openProfileDialog === 'function',
+    'openProfileDialog is part of the exposed surface');
+});
+
 // ── Exposure contract ────────────────────────────────────────────
 group('exposure contract: window attach + GAS-include safe', (t) => {
   assert(t, typeof ElevationProfile.extractPoints === 'function', 'extractPoints exported');

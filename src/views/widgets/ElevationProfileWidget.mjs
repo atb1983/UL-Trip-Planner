@@ -70,6 +70,9 @@
     + '.ep-scrub-stats .s-ico{opacity:0.7}'
     + '.ep-scrub-stats .ep-spike-warn{color:var(--warning,#f59e0b)}'
     + '.ep-scrub-stats .ep-spike-clear{color:var(--text-tertiary,#64748b)}'
+    // The chart is also a way INTO the full profile: the hint says so instead
+    // of leaving the tap-to-expand undiscoverable.
+    + '.ep-scrub-hint{margin-left:auto;color:var(--text-tertiary,#64748b);font-weight:700;white-space:nowrap}'
     // Stops ON the profile (user request: identify the stop at a point). The
     // SVG carries only a tick + a dot; the names live in the legend below,
     // because the chart stretches SVG text/circles (preserveAspectRatio none)
@@ -395,7 +398,18 @@
           // PR-TF.1: start the cursor at the live GPS position along the route.
           var cursorKm = _gpsCursorKm(route);
           slotEl._epScrubDetach = window.ElevationProfile.attachScrubber(scrubChart, elevPts, totalKm,
-            { initialKm: (cursorKm != null && cursorKm > 0) ? cursorKm : 0, stops: stops });
+            {
+              initialKm: (cursorKm != null && cursorKm > 0) ? cursorKm : 0, stops: stops,
+              // A TAP (not a scrub) opens the profile at full size, with its
+              // legend and numbers (user request 2026-11-20).
+              onTap: function () {
+                window.ElevationProfile.openProfileDialog({
+                  pts: elevPts, totalKm: totalKm, stops: stops,
+                  routeName: route.name || '', formatElev: _uElev,
+                  title: _t('widget.elevation.detailTitle', 'Elevation profile')
+                });
+              }
+            });
         }
       } catch (_) { /* scrubber is progressive enhancement */ }
     }
@@ -421,6 +435,7 @@
         stops: stops || [],
         stopsLabel: _t('widget.elevation.stops', 'Stops'),
         formatElev: fmtElev,
+        hint: _t('widget.elevation.tapFull', 'Tap the chart for the full profile'),
         fallback: function () { return _buildSparkline(pts, 300, 48); }
       });
     }

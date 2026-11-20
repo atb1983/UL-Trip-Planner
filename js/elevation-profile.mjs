@@ -36,6 +36,21 @@
 (function () {
   'use strict';
 
+  /** The app-wide resolver (window.globalT) for this module's own copy. */
+  function _epT(key, fallback) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        return window.globalT(key) || fallback;
+      }
+    } catch (_) { /* dict unavailable */ }
+    return fallback;
+  }
+
+  function _epEsc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
   /** Pull real per-point elevations from a saved route's GeoJSON geometry
    *  (z-value on each coordinate). Returns [] when the route has none. */
   function extractPoints(route) {
@@ -335,6 +350,15 @@
     var dragging = false;
     var cur = 0; // 0..1 across the profile
     var MIN_STEEP = 12; // % grade — matches scrubberGeometry's band filter
+    // A TAP opens the full profile; a DRAG scrubs (user request 2026-11-20).
+    // The chart cannot stop being a slider, so the two gestures share it: a
+    // press that never moves more than TAP_SLOP is a request to see it bigger.
+    var TAP_SLOP = 6;
+    var downX = 0, moved = false;
+    function openDetail() {
+      if (typeof opts.onTap !== 'function') return;
+      try { opts.onTap(); } catch (_) { /* a failed dialog never breaks scrubbing */ }
+    }
 
     function clamp01(v) { return Math.max(0, Math.min(1, v)); }
 
@@ -398,16 +422,24 @@
 
     function onDown(e) {
       dragging = true;
+      moved = false;
+      downX = (e && e.clientX != null) ? Number(e.clientX) : 0;
       update(pointerX(e));
       if (tipEl) tipEl.classList.add('show');
       if (chartEl.classList) chartEl.classList.add('ep-scrubbing');
       if (e && e.preventDefault) e.preventDefault();
     }
-    function onMove(e) { if (dragging) update(pointerX(e)); }
+    function onMove(e) {
+      if (!dragging) return;
+      if (e && e.clientX != null && Math.abs(Number(e.clientX) - downX) > TAP_SLOP) moved = true;
+      update(pointerX(e));
+    }
     function onUp() {
+      var wasTap = dragging && !moved;
       dragging = false;
       if (tipEl) tipEl.classList.remove('show');
       if (chartEl.classList) chartEl.classList.remove('ep-scrubbing');
+      if (wasTap) openDetail();
     }
     function onKey(e) {
       var step = Math.round(cur * (pts.length - 1));
@@ -418,6 +450,12 @@
       else if (e.key === 'PageDown') d = -5;
       else if (e.key === 'Home') { update(0); if (e.preventDefault) e.preventDefault(); return; }
       else if (e.key === 'End') { update(pts.length - 1); if (e.preventDefault) e.preventDefault(); return; }
+      // The keyboard's way into the dialog the tap opens.
+      else if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+        openDetail();
+        if (e.preventDefault) e.preventDefault();
+        return;
+      }
       else return;
       update(Math.max(0, Math.min(pts.length - 1, step + d)));
       if (e.preventDefault) e.preventDefault();
@@ -425,6 +463,10 @@
 
     chartEl.addEventListener('pointerdown', onDown);
     chartEl.addEventListener('pointermove', onMove);
+    // Also on the chart itself, so a press that ends inside it resolves there
+    // (the window listener covers a drag that ends anywhere).
+    chartEl.addEventListener('pointerup', onUp);
+    chartEl.addEventListener('pointercancel', onUp);
     if (typeof window !== 'undefined' && window.addEventListener) {
       window.addEventListener('pointerup', onUp);
       window.addEventListener('pointercancel', onUp);
@@ -443,12 +485,67 @@
     return function detach() {
       chartEl.removeEventListener('pointerdown', onDown);
       chartEl.removeEventListener('pointermove', onMove);
+      chartEl.removeEventListener('pointerup', onUp);
+      chartEl.removeEventListener('pointercancel', onUp);
       if (typeof window !== 'undefined' && window.removeEventListener) {
         window.removeEventListener('pointerup', onUp);
         window.removeEventListener('pointercancel', onUp);
       }
       chartEl.removeEventListener('keydown', onKey);
     };
+  }
+
+  // ── Smoothing: a profile is a curve, not a staircase ────────────────────
+  // The chart used to join its samples with straight L segments while the SVG
+  // was stretched by `preserveAspectRatio="none"`. On a 64px tall chart a
+  // metre is about 0.9px, so every sample became a short flat run and the
+  // horizontal stretch turned the profile into a low-resolution staircase
+  // (user report 2026-11-20: "it feels low resolution or stretched out").
+  // Monotone cubic interpolation (Fritsch–Carlson) removes the steps while
+  // keeping every sample: a peak stays a peak, and the curve can never
+  // overshoot above or below the data it was drawn from.
+  function smoothPath(xs, ys) {
+    var n = xs ? xs.length : 0;
+    if (!n || !ys || ys.length !== n) return '';
+    var d = 'M' + xs[0].toFixed(1) + ',' + ys[0].toFixed(1);
+    if (n === 1) return d;
+    var i;
+    if (n === 2) {
+      return d + 'L' + xs[1].toFixed(1) + ',' + ys[1].toFixed(1);
+    }
+    var dx = [], slope = [];
+    for (i = 0; i < n - 1; i++) {
+      dx[i] = (xs[i + 1] - xs[i]) || 0.0001;
+      slope[i] = (ys[i + 1] - ys[i]) / dx[i];
+    }
+    // Tangents: the average of the neighbouring slopes, zeroed at a turning
+    // point so a summit or a valley is a summit or a valley, not a ramp.
+    var t = [];
+    t[0] = slope[0];
+    t[n - 1] = slope[n - 2];
+    for (i = 1; i < n - 1; i++) {
+      t[i] = (slope[i - 1] * slope[i] <= 0) ? 0 : (slope[i - 1] + slope[i]) / 2;
+    }
+    // Fritsch–Carlson limiter: keeps the interpolant monotone per interval.
+    for (i = 0; i < n - 1; i++) {
+      if (slope[i] === 0) { t[i] = 0; t[i + 1] = 0; continue; }
+      var a = t[i] / slope[i], b = t[i + 1] / slope[i];
+      var s = a * a + b * b;
+      if (s > 9) {
+        var tau = 3 / Math.sqrt(s);
+        t[i] = tau * a * slope[i];
+        t[i + 1] = tau * b * slope[i];
+      }
+    }
+    for (i = 0; i < n - 1; i++) {
+      var h = dx[i];
+      var c1x = xs[i] + h / 3, c1y = ys[i] + (t[i] * h) / 3;
+      var c2x = xs[i + 1] - h / 3, c2y = ys[i + 1] - (t[i + 1] * h) / 3;
+      d += 'C' + c1x.toFixed(1) + ',' + c1y.toFixed(1)
+        + ' ' + c2x.toFixed(1) + ',' + c2y.toFixed(1)
+        + ' ' + xs[i + 1].toFixed(1) + ',' + ys[i + 1].toFixed(1);
+    }
+    return d;
   }
 
   // PR-TF.1 — shared interactive chart markup. Both ElevationProfileWidget
@@ -467,12 +564,10 @@
     var geo = scrubberGeometry(pts, totalKm, w, h);
     if (!geo || !geo.xOf) return '';
 
-    var path = '', area = '';
-    for (var j = 0; j < pts.length; j++) {
-      var px = geo.xOf(j).toFixed(1), py = geo.yOf(j).toFixed(1);
-      path += (j === 0 ? 'M' : 'L') + px + ',' + py;
-    }
-    area = path + ' L' + (w - 5).toFixed(1) + ',' + (h - 5).toFixed(1) + ' L5,' + (h - 5).toFixed(1) + ' Z';
+    var px = [], py = [];
+    for (var j = 0; j < pts.length; j++) { px.push(geo.xOf(j)); py.push(geo.yOf(j)); }
+    var path = smoothPath(px, py);
+    var area = path + ' L' + (w - 5).toFixed(1) + ',' + (h - 5).toFixed(1) + ' L5,' + (h - 5).toFixed(1) + ' Z';
     var gradId = 'epg-' + Math.random().toString(36).slice(2, 8);
 
     var bands = '';
@@ -539,7 +634,10 @@
         + '</linearGradient></defs>'
         + bands
         + '<path class="ep-spark-area" d="' + area + '" fill="url(#' + gradId + ')" stroke="none"/>'
-        + '<path class="ep-spark-line" d="' + path + '" fill="none" stroke="rgba(6,182,212,0.9)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
+        // `non-scaling-stroke` is load-bearing: the viewBox is stretched
+        // horizontally by `preserveAspectRatio="none"`, which used to smear
+        // the stroke 3× wider across flat runs than on climbs.
+        + '<path class="ep-spark-line" d="' + path + '" fill="none" stroke="rgba(6,182,212,0.9)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'
         + '<circle cx="' + pX + '" cy="' + pY + '" r="3" fill="rgba(103,232,249,0.95)" stroke="#0f172a" stroke-width="1.4"/>'
         + stopMarks
         + '<line class="ep-scrub-line" x1="5" y1="4" x2="5" y2="' + (h - 4) + '"/>'
@@ -551,8 +649,201 @@
         + '<span class="s-ico">📍</span><span data-ep-km>0.0 km</span>'
         + '<span class="s-ico">' + ((window.UL_ICONS || {}).svgMountain || '') + '</span><span data-ep-remaining>+0 / −0 m</span>'
         + '<span class="s-ico">⚠️</span><span data-ep-spike class="ep-spike-clear">No steep pitch ahead</span>'
+        + (opts.hint ? '<span class="ep-scrub-hint">' + _epEsc(opts.hint) + '</span>' : '')
       + '</div>'
     + '</div>';
+  }
+
+  // ── The full profile, in a dialog ──────────────────────────────────────
+  // Tapping the card's 72px chart opens the same series at full size with the
+  // legend and the numbers a card cannot carry (user request 2026-11-20: "if
+  // tapping on the graph it would be nice having a modal dialog where I can
+  // see the elevation profile in full, with a legend and useful info").
+  //
+  // The markup carries its OWN <style>, because the modal is outside every
+  // widget's injected style block — a scoped rule would leave it unstyled. The
+  // numbers come from the same series and the same 12% threshold the card's
+  // amber bands use, so the two surfaces cannot disagree.
+  var DETAIL_CSS = ''
+    + '.ep-dt{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--text-primary,#f8fafc)}'
+    + '.ep-dt-name{font-family:Sora,sans-serif;font-weight:800;font-size:15px;letter-spacing:-0.2px;margin-bottom:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.ep-dt-chart{background:linear-gradient(180deg,rgba(6,182,212,0.07),rgba(255,255,255,0.015));border:1px solid rgba(255,255,255,0.08);border-radius:12px;overflow:hidden}'
+    + '.ep-dt-chart svg{display:block;width:100%;height:auto}'
+    + '.ep-dt-grid{stroke:rgba(255,255,255,0.09);stroke-width:1}'
+    + '.ep-dt-grid--v{stroke:rgba(255,255,255,0.05)}'
+    + '.ep-dt-axis{fill:var(--text-tertiary,#64748b);font-size:9px;font-weight:800;font-variant-numeric:tabular-nums}'
+    + '.ep-dt-area{opacity:0.9}'
+    + '.ep-dt-line{fill:none;stroke:rgba(6,182,212,0.95);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}'
+    + '.ep-dt-band{fill:#f59e0b;opacity:0.16}'
+    + '.ep-dt-stop{fill:#a78bfa;stroke:#0f172a;stroke-width:1.4}'
+    + '.ep-dt-stop-num{fill:#0b1220;font-size:8px;font-weight:900;text-anchor:middle}'
+    + '.ep-dt-hi{fill:rgba(103,232,249,1);stroke:#0f172a;stroke-width:1.6}'
+    + '.ep-dt-lo{fill:rgba(245,158,11,1);stroke:#0f172a;stroke-width:1.6}'
+    + '.ep-dt-legend{list-style:none;display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0;padding:0}'
+    + '.ep-dt-legend li{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;font-weight:750;color:var(--text-secondary,#94a3b8)}'
+    + '.ep-dt-swatch{width:11px;height:11px;border-radius:3px;flex:0 0 auto}'
+    + '.ep-dt-sw-line{background:rgba(6,182,212,0.95)}'
+    + '.ep-dt-sw-band{background:rgba(245,158,11,0.55)}'
+    + '.ep-dt-sw-stop{background:#a78bfa;border-radius:50%}'
+    + '.ep-dt-sw-hi{background:rgba(103,232,249,1);border-radius:50%}'
+    + '.ep-dt-sw-lo{background:rgba(245,158,11,1);border-radius:50%}'
+    + '.ep-dt-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:6px;margin-top:12px}'
+    + '.ep-dt-stat{background:linear-gradient(180deg,rgba(255,255,255,0.05),rgba(255,255,255,0.015));border:1px solid rgba(255,255,255,0.07);border-radius:10px;padding:8px 10px}'
+    + '.ep-dt-stat span{display:block;font-size:8px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;color:var(--text-tertiary,#64748b);margin-bottom:3px}'
+    + '.ep-dt-stat strong{display:block;font-family:Sora,sans-serif;font-size:13.5px;font-weight:850;line-height:1.1}'
+    + '.ep-dt-stops{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0}'
+    + '.ep-dt-stop-item{display:inline-flex;align-items:center;gap:5px;min-height:22px;padding:2px 9px 2px 4px;border:1px solid rgba(167,139,250,0.32);border-radius:999px;background:rgba(167,139,250,0.1);max-width:100%}'
+    + '.ep-dt-stop-num-chip{flex:0 0 auto;width:15px;height:15px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-family:Sora,sans-serif;font-size:9px;font-weight:900;color:#0b1220;background:#a78bfa}'
+    + '.ep-dt-stop-name{font-size:10.5px;font-weight:750;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}'
+    + '.ep-dt-stop-meta{font-size:9.5px;font-weight:800;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums;white-space:nowrap}';
+
+  /** The dialog's body: the profile at full size, its legend, its stops and the
+   *  derived numbers. Empty when there is no real series to draw. */
+  function buildProfileDetail(pts, totalKm, opts) {
+    opts = opts || {};
+    if (!pts || pts.length < 2) return '';
+    var W = 720, H = 260, L = 54, R = 16, T = 18, B = 30;
+    var n = pts.length;
+    var minE = Infinity, maxE = -Infinity, minI = 0, maxI = 0;
+    for (var i = 0; i < n; i++) {
+      var ev = Number(pts[i] && pts[i].elev);
+      if (!isFinite(ev)) continue;
+      if (ev < minE) { minE = ev; minI = i; }
+      if (ev > maxE) { maxE = ev; maxI = i; }
+    }
+    if (!isFinite(minE) || !isFinite(maxE)) return '';
+    var range = (maxE - minE) || 1;
+    var km = Number(totalKm) > 0 ? Number(totalKm) : 0;
+    var fmtElev = (typeof opts.formatElev === 'function') ? opts.formatElev
+      : function (m) { return Math.round(m) + ' m'; };
+    var fmtKm = (typeof opts.formatKm === 'function') ? opts.formatKm
+      : function (k) { return (Number(k) || 0).toFixed(1) + ' km'; };
+    var xOf = function (j) { return L + (j / (n - 1)) * (W - L - R); };
+    var yOf = function (v) { return T + (H - T - B) * (1 - ((v - minE) / range)); };
+    var kmAt = function (j) { return km > 0 ? (j / (n - 1)) * km : null; };
+
+    var xs = [], ys = [];
+    for (var j = 0; j < n; j++) { xs.push(xOf(j)); ys.push(yOf(Number(pts[j].elev))); }
+    var path = smoothPath(xs, ys);
+    var area = path + ' L' + xOf(n - 1).toFixed(1) + ',' + (H - B) + ' L' + L + ',' + (H - B) + ' Z';
+
+    var gradId = 'epdt-' + Math.random().toString(36).slice(2, 8);
+    var grid = '', yTicks = '';
+    for (var gi = 0; gi <= 4; gi++) {
+      var gv = minE + (range * gi) / 4;
+      var gy = yOf(gv).toFixed(1);
+      grid += '<line class="ep-dt-grid" x1="' + L + '" y1="' + gy + '" x2="' + (W - R) + '" y2="' + gy + '"/>';
+      yTicks += '<text class="ep-dt-axis" x="' + (L - 8) + '" y="' + (parseFloat(gy) + 3.2).toFixed(1)
+        + '" text-anchor="end">' + _epEsc(fmtElev(gv)) + '</text>';
+    }
+    var xTicks = '';
+    for (var xi = 0; xi <= 4; xi++) {
+      var fx = xi / 4;
+      var tx = (L + fx * (W - L - R)).toFixed(1);
+      xTicks += '<line class="ep-dt-grid ep-dt-grid--v" x1="' + tx + '" y1="' + T + '" x2="' + tx + '" y2="' + (H - B) + '"/>';
+      if (km > 0) {
+        xTicks += '<text class="ep-dt-axis" x="' + tx + '" y="' + (H - B + 16) + '" text-anchor="'
+          + (xi === 0 ? 'start' : (xi === 4 ? 'end' : 'middle')) + '">' + _epEsc(fmtKm(fx * km)) + '</text>';
+      }
+    }
+
+    // Steep pitches: the SAME 12% threshold the card's amber bands use.
+    var segs = km > 0 ? computeSegments(pts, km) : [];
+    var bands = '';
+    for (var s = 0; s < segs.length; s++) {
+      if (Math.abs(segs[s].gradePct) < 12) continue;
+      var bx1 = xOf(segs[s].fromIdx), bx2 = xOf(segs[s].toIdx);
+      bands += '<rect class="ep-dt-band" x="' + bx1.toFixed(1) + '" y="' + T + '" width="'
+        + Math.max(1, bx2 - bx1).toFixed(1) + '" height="' + (H - T - B) + '"/>';
+    }
+
+    var stops = Array.isArray(opts.stops) ? opts.stops : [];
+    var marks = '', stopItems = '';
+    for (var si = 0; si < stops.length; si++) {
+      var st = stops[si] || {};
+      var idx = Math.max(0, Math.min(n - 1, Math.round(Number(st.idx) || 0)));
+      var sx = xOf(idx), sy = yOf(Number(pts[idx].elev));
+      marks += '<circle class="ep-dt-stop" cx="' + sx.toFixed(1) + '" cy="' + sy.toFixed(1) + '" r="4.5"/>'
+        + '<text class="ep-dt-stop-num" x="' + sx.toFixed(1) + '" y="' + (sy + 2.6).toFixed(1) + '">' + (si + 1) + '</text>';
+      stopItems += '<li class="ep-dt-stop-item"><span class="ep-dt-stop-num-chip">' + (si + 1) + '</span>'
+        + '<span class="ep-dt-stop-name">' + _epEsc(st.name == null ? '' : st.name) + '</span>'
+        + '<span class="ep-dt-stop-meta">'
+          + (st.km != null && isFinite(Number(st.km)) ? _epEsc(fmtKm(st.km)) : '')
+          + (st.km != null && typeof st.elev === 'number' && isFinite(st.elev) ? ' · ' : '')
+          + (typeof st.elev === 'number' && isFinite(st.elev) ? _epEsc(fmtElev(st.elev)) : '')
+        + '</span></li>';
+    }
+
+    var ad = computeAscentDescent(pts);
+    var steepest = null;
+    for (var q = 0; q < segs.length; q++) {
+      if (!steepest || Math.abs(segs[q].gradePct) > Math.abs(steepest.gradePct)) steepest = segs[q];
+    }
+    var legend = [
+      ['ep-dt-sw-line', _epT('widget.elevation.legendElevation', 'Elevation')],
+      ['ep-dt-sw-band', _epT('widget.elevation.legendSteep', 'Steep pitch (12%+)')],
+      ['ep-dt-sw-stop', _epT('widget.elevation.legendStop', 'Stop')],
+      ['ep-dt-sw-hi', _epT('widget.elevation.legendHigh', 'High point')],
+      ['ep-dt-sw-lo', _epT('widget.elevation.legendLow', 'Low point')]
+    ].map(function (row) {
+      return '<li><span class="ep-dt-swatch ' + row[0] + '" aria-hidden="true"></span>' + _epEsc(row[1]) + '</li>';
+    }).join('');
+
+    var stats = [
+      [_epT('widget.elevation.statDistance', 'Distance'), km > 0 ? fmtKm(km) : '--'],
+      [_epT('widget.elevation.statGain', 'Gain'), '+' + fmtElev(ad.ascent)],
+      [_epT('widget.elevation.statDescent', 'Descent'), '−' + fmtElev(ad.descent)],
+      [_epT('widget.elevation.legendHigh', 'High point'), fmtElev(maxE) + (km > 0 ? ' · ' + fmtKm(kmAt(maxI)) : '')],
+      [_epT('widget.elevation.legendLow', 'Low point'), fmtElev(minE) + (km > 0 ? ' · ' + fmtKm(kmAt(minI)) : '')],
+      [_epT('widget.elevation.statSteepest', 'Steepest pitch'), steepest
+        ? (steepest.gradePct > 0 ? '+' : '') + Math.round(steepest.gradePct) + '% · ' + fmtKm(steepest.distKm)
+        : '--'],
+      [_epT('widget.elevation.statStops', 'Stops'), String(stops.length)]
+    ].map(function (row) {
+      return '<div class="ep-dt-stat"><span>' + _epEsc(row[0]) + '</span><strong>' + _epEsc(row[1]) + '</strong></div>';
+    }).join('');
+
+    var title = _epT('widget.elevation.detailTitle', 'Elevation profile');
+    return '<style>' + DETAIL_CSS + '</style>'
+      + '<div class="ep-dt">'
+        + (opts.routeName ? '<div class="ep-dt-name">' + _epEsc(opts.routeName) + '</div>' : '')
+        + '<div class="ep-dt-chart">'
+          + '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + _epEsc(title) + '">'
+            + '<defs><linearGradient id="' + gradId + '" x1="0" y1="0" x2="0" y2="1">'
+              + '<stop offset="0%" stop-color="rgba(6,182,212,0.34)"/>'
+              + '<stop offset="100%" stop-color="rgba(6,182,212,0.03)"/>'
+            + '</linearGradient></defs>'
+            + grid + xTicks + bands
+            + '<path class="ep-dt-area" d="' + area + '" fill="url(#' + gradId + ')" stroke="none"/>'
+            + '<path class="ep-dt-line" d="' + path + '" vector-effect="non-scaling-stroke"/>'
+            + marks
+            + '<circle class="ep-dt-hi" cx="' + xOf(maxI).toFixed(1) + '" cy="' + yOf(maxE).toFixed(1) + '" r="5"/>'
+            + '<circle class="ep-dt-lo" cx="' + xOf(minI).toFixed(1) + '" cy="' + yOf(minE).toFixed(1) + '" r="5"/>'
+            + yTicks
+          + '</svg>'
+        + '</div>'
+        + '<ul class="ep-dt-legend">' + legend + '</ul>'
+        + '<div class="ep-dt-stats">' + stats + '</div>'
+        + (stopItems ? '<ol class="ep-dt-stops">' + stopItems + '</ol>' : '')
+      + '</div>';
+  }
+
+  /** Open the full profile in the shared modal. Returns false (and does
+   *  nothing) when the series or the modal seam is missing. */
+  function openProfileDialog(opts) {
+    opts = opts || {};
+    if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') return false;
+    var bodyHtml = buildProfileDetail(opts.pts || [], opts.totalKm, opts);
+    if (!bodyHtml) return false;
+    try {
+      window.globalShowSharedModal({
+        id: 'ep-profile-detail',
+        icon: opts.icon || '⛰️',
+        title: opts.title || _epT('widget.elevation.detailTitle', 'Elevation profile'),
+        bodyHtml: bodyHtml
+      });
+    } catch (_) { return false; }
+    return true;
   }
 
   // ── Which route does an elevation surface describe? ──────────────────────
@@ -681,7 +972,11 @@
     avgAbsGrade: avgAbsGrade,
     scrubberGeometry: scrubberGeometry,
     buildScrubChart: buildScrubChart,
-    attachScrubber: attachScrubber
+    attachScrubber: attachScrubber,
+    // Smoothing + the full-size profile dialog (tap the card's chart).
+    smoothPath: smoothPath,
+    buildProfileDetail: buildProfileDetail,
+    openProfileDialog: openProfileDialog
   };
 
   if (typeof window !== 'undefined') {
