@@ -9132,6 +9132,17 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
     if (wx && isFinite(sunBase) && sunBase > 0) {
       var sunEnd = tripEndMs > 0 ? tripEndMs : 0;
       if (!sunEnd && isFinite(tripDays) && tripDays > 0) sunEnd = sunBase + tripDays * 86400000;
+      // The END bound for a sun row is the last trip DAY, not the planned end
+      // clock (user report 2026-11-20: a 14:41-17:05 afternoon loop stated NO
+      // sun row at all — its sunset, 18:06, fell past the planned end, so the
+      // Sun category was empty while every other surface listed dusk). When the
+      // light goes is a fact of the day; the day after is not this log's.
+      var sunHardEnd = 0;
+      if (sunEnd > 0) {
+        var _sunEndDay = new Date(sunEnd);
+        sunHardEnd = new Date(_sunEndDay.getFullYear(), _sunEndDay.getMonth(),
+          _sunEndDay.getDate() + 1).getTime();
+      }
       var addSun = function (clock, kind, dayMs) {
         var sm = /^(\d{1,2}):(\d{2})/.exec(String(clock || ''));
         if (!sm) return;
@@ -9143,7 +9154,7 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
         // a quick trip that begins after sunset) is not its log. The end was
         // already checked; the start was not (audit 2026-11-17).
         if (startMs > 0 && sat < startMs) return;
-        if (sunEnd > 0 && sat > sunEnd) return;
+        if (sunHardEnd > 0 && sat >= sunHardEnd) return;
         add(sat, kind, {});
       };
       addSun(wx.sunrise, 'sunrise', sunBase);

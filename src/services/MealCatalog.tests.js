@@ -115,7 +115,8 @@ const path = require('node:path');
   // Suitability for an activity is NOT a tag (user request 2026-11-19: a real
   // parameter, not an ad-hoc rule per meal): it is the `bestFor` field asserted
   // below. A tag that repeated it would be a second place for the same fact.
-  const ALLOWED_TAGS = ['cold-soak', 'one-pot', 'high-carb', 'quick-energy', 'one-hand', 'freeze-dried'];
+  const ALLOWED_TAGS = ['cold-soak', 'one-pot', 'high-carb', 'quick-energy', 'one-hand', 'freeze-dried',
+    'electrolyte', 'caffeine'];
   for (const meal of BUNDLED_MEALS) {
     for (const tag of meal.tags || []) {
       assert.ok(ALLOWED_TAGS.indexOf(tag) !== -1,
@@ -233,6 +234,28 @@ const path = require('node:path');
   }
   assert.ok(byId('t_potatoes_nocook').bestFor.indexOf('bike') !== -1,
     'the boiled potatoes suit a ride too (cycling guide), without a second copy of the recipe');
+
+  // Salt and caffeine are TAGS (user request 2026-11-20: "we have tags if we
+  // need them to"): the planner ranks on kcal, grams and temps, so a claim that
+  // only the recipe prose carries is invisible to it — and to the panel's
+  // trait row, which renders the vocabulary in the reader's language.
+  const carryTags = {
+    t_diy_drink_nocook: 'electrolyte',
+    t_carb_bottle_nocook: 'electrolyte',
+    t_potatoes_nocook: 'electrolyte',
+    t_rice_balls_nocook: 'electrolyte',
+    t_ricecakes_bike_nocook: 'electrolyte',
+    t_pretzels_nocook: 'electrolyte',
+    t_crackers_nocook: 'electrolyte',
+    t_gummies_nocook: 'electrolyte',
+    t_cola_nocook: 'caffeine',
+  };
+  for (const id of Object.keys(carryTags)) {
+    const meal = byId(id);
+    assert.ok(meal, `${id} is in the bundled library`);
+    assert.ok((meal.tags || []).indexOf(carryTags[id]) !== -1,
+      `${id} states its ${carryTags[id]} claim as a tag, not only in prose`);
+  }
   const activitySlotMeals = {
     b_muesli_cold: ['breakfast', 'cold', 'run'],
     t_gels_nocook: ['trail', 'nocook', 'run'],

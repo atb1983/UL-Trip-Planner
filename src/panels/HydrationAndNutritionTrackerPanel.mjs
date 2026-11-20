@@ -1741,6 +1741,10 @@
     'quick-energy': ['tagQuickEnergy', 'Quick energy'],
     'one-hand': ['tagOneHand', 'One hand'],
     'freeze-dried': ['tagFreezeDried', 'Freeze-dried'],
+    // What the meal CARRIES (the catalog's vocabulary): the planner ranks on
+    // kcal/grams/temps, so salt and caffeine are stated here instead.
+    'electrolyte': ['tagElectrolyte', 'Electrolyte'],
+    'caffeine': ['tagCaffeine', 'Caffeine'],
     // Activity tags: what the trip is, not what the meal is made of.
     'run': ['tagRun', 'Running'],
     'bike': ['tagBike', 'Cycling'],
