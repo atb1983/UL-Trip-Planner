@@ -376,8 +376,14 @@ async function runTests() {
       'the card uses stroke icons, not emoji glyphs');
     t.assert(slot._innerHTML.indexOf('% of a 4,000 kcal day') === -1,
       'no percentage-of-a-4,000-kcal-day scale (the bar it described is gone)');
-    t.assert(/class="ht-orb-label">per day/.test(slot._innerHTML),
-      'the orb states whether it is a daily plan or a trip carry');
+    // RE-LAID OUT 2026-11-20: the word that places the figure moved OUT of the
+    // orb and under its tile, where it can be read at the same size as the fuel
+    // tile's own label — the two numbers are peers now, so their captions are.
+    t.assert(/class="ht-stat-lbl">(Water|Agua)? ?per day/.test(slot._innerHTML)
+      || /class="ht-stat-lbl">Water per day/.test(slot._innerHTML),
+      'the water tile states whether it is a daily plan or a trip carry');
+    t.assert(slot._innerHTML.indexOf('ht-stat-lbl') !== -1 && slot._innerHTML.indexOf('ht-actions') !== -1,
+      'the tiles and the side-by-side CTAs are the new body');
     t.assert(slot._innerHTML.indexOf('ht-water-fill') !== -1, 'renders animated water fill');
     t.assert(slot._innerHTML.indexOf('ht-fuel-fill') === -1, 'renders no fuel fill');
     t.assert(slot._innerHTML.indexOf('role="img"') !== -1, 'visual summary has an accessible name');
@@ -847,7 +853,7 @@ async function runTests() {
     t.assert(mjsSrc.indexOf('.ht-meals-ico,.ht-pack-ico,.htw-consume-ico{display:inline-flex') !== -1,
       'and one icon slot, so their text starts on the same x');
     t.assert(mjsSrc.indexOf('.ht-intensity:hover') === -1
-      && /'\.ht-intensity\{display:flex;align-items:center;gap:7px;margin-top:9px;padding:0 2px/.test(mjsSrc),
+      && /'\.ht-intensity\{display:flex;align-items:center;gap:7px;margin-top:0;padding:0 2px/.test(mjsSrc),
       'the scenario line is a full-width caption with no hover \u2014 it is not tappable');
     t.assert(mjsSrc.indexOf('ht-intensity-dot') === -1 && /\.ht-intensity-ico\{display:inline-flex/.test(mjsSrc),
       'the intensity mark is a static stroke icon, not an animated dot');

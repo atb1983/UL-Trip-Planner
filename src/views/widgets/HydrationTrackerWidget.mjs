@@ -112,15 +112,26 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '[data-widget-state="mini"] .ht-mini-sub{display:none}'
     + '.widget-mini-preview .ht-body{display:none}'
     + '[data-widget-state="mini"] .ht-body{display:none!important}'
-    // ── Compact visual summary ──
-    + '.ht-body{padding-top:2px}'
-    + '.ht-visual{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center;gap:14px;min-height:96px}'
-    + '.ht-water-orb{--ht-water-pct:85%;position:relative;width:94px;height:94px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:default;background:radial-gradient(circle at 34% 26%,rgba(255,255,255,0.28),transparent 17%),linear-gradient(145deg,rgba(96,165,250,0.22),rgba(14,116,144,0.18));border:1px solid rgba(96,165,250,0.42);box-shadow:inset 0 0 22px rgba(14,165,233,0.16),0 8px 24px rgba(14,116,144,0.18);isolation:isolate;transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .35s ease,border-color .35s ease}'
-    + '.ht-water-orb::before{content:"";position:absolute;inset:7px;border-radius:50%;border:1px solid rgba(186,230,253,0.18);z-index:2;pointer-events:none;transition:border-color .35s ease}'
+    // ── Compact visual summary ────────────────────────────────────────────
+    // RE-LAID OUT 2026-11-20 (user request: "re layout the whole widget …
+    // especially the CTAs and the fuel to carry … simplify it"). Before: a 96px
+    // orb with a fuel block squeezed beside it, then FOUR full-width rows
+    // stacked under it. Now: two EQUAL stat tiles (water, fuel), one caption
+    // line, the two doorways side by side, and the facts beneath them. Same
+    // hooks and data attributes — only the geometry and the surface changed.
+    + '.ht-body{padding-top:4px;display:flex;flex-direction:column;gap:10px}'
+    // THE TWO NUMBERS the card exists for, as peers. Fuel used to be a column
+    // squeezed beside a big orb, which made the calorie figure look secondary
+    // to the water even though both are what you carry.
+    + '.ht-visual{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch}'
+    + '.ht-stat{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:13px 9px 11px;border-radius:14px;border:1px solid rgba(96,165,250,0.24);background:linear-gradient(165deg,rgba(56,189,248,0.12),rgba(15,23,42,0.02));min-width:0}'
+    + '.ht-stat--fuel{border-color:rgba(16,185,129,0.26);background:linear-gradient(165deg,rgba(16,185,129,0.12),rgba(15,23,42,0.02))}'
+    + '.ht-stat-lbl{font-size:9px;font-weight:850;letter-spacing:0.7px;text-transform:uppercase;color:var(--text-tertiary,#64748b);text-align:center;line-height:1.2}'
+    + '.ht-water-orb{--ht-water-pct:85%;position:relative;width:76px;height:76px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:default;background:radial-gradient(circle at 34% 26%,rgba(255,255,255,0.28),transparent 17%),linear-gradient(145deg,rgba(96,165,250,0.22),rgba(14,116,144,0.18));border:1px solid rgba(96,165,250,0.42);box-shadow:inset 0 0 22px rgba(14,165,233,0.16),0 8px 24px rgba(14,116,144,0.18);isolation:isolate;transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .35s ease,border-color .35s ease}'
+    + '.ht-water-orb::before{content:"";position:absolute;inset:6px;border-radius:50%;border:1px solid rgba(186,230,253,0.18);z-index:2;pointer-events:none;transition:border-color .35s ease}'
     + '.ht-water-fill{position:absolute;left:-12%;right:-12%;bottom:-22%;height:var(--ht-water-pct);border-radius:46% 54% 0 0/18% 18% 0 0;background:linear-gradient(180deg,rgba(56,189,248,0.82),rgba(14,116,144,0.94));box-shadow:0 -5px 18px rgba(56,189,248,0.25);z-index:1;animation:ht-water-rise 1.1s cubic-bezier(0.22,1,0.36,1) both;transition:height .5s cubic-bezier(.22,1,.36,1),transform .5s cubic-bezier(.22,1,.36,1)}'
-    // User request: make the water orb feel alive on hover — gentle scale-up,
-    // the water visibly rises + waves faster, the fill edge gains a brighter
-    // crest, and the number/label pop. Reduced-motion disables the wave (below).
+    // Hover still makes the orb feel alive — gentle scale-up, the water rises,
+    // the crest brightens and the number pops. Reduced-motion kills the wave.
     + '.ht-water-orb:hover{transform:scale(1.06);box-shadow:inset 0 0 26px rgba(56,189,248,0.32),0 10px 34px rgba(56,189,248,0.34);border-color:rgba(125,211,252,0.7)}'
     + '.ht-water-orb:hover::before{border-color:rgba(186,230,253,0.4)}'
     + '.ht-water-orb:hover .ht-water-fill{height:calc(var(--ht-water-pct) + 10%);transform:translateY(-5px)}'
@@ -128,64 +139,50 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-water-orb:hover .ht-water-content{transform:translateY(-2px);text-shadow:0 2px 10px rgba(7,10,19,0.6)}'
     + '.ht-water-fill::before{content:"";position:absolute;top:-7px;left:0;width:100%;height:14px;border-radius:50%;background:rgba(186,230,253,0.4);animation:ht-wave 2.8s ease-in-out infinite;transition:height .35s ease,background .35s ease}'
     + '.ht-water-content{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;color:#f0f9ff;text-shadow:0 2px 8px rgba(7,10,19,0.45);transition:transform .35s cubic-bezier(.22,1,.36,1),text-shadow .35s ease}'
-    + '.ht-amt{font-family:Sora,sans-serif;font-weight:850;font-size:23px;line-height:0.95;letter-spacing:-0.7px}'
-    + '.ht-unit{font-size:10px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;opacity:0.82}'
-    + '.ht-orb-label{font-size:8px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;opacity:0.72;margin-top:5px}'
-    + '.ht-fuel{min-width:0}'
-    + '.ht-fuel-head{display:flex;align-items:center;gap:7px;margin-bottom:0;color:var(--text-secondary,#94a3b8);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.7px}'
-    + '.ht-fuel-icon{display:inline-flex;align-items:center;font-size:15px;line-height:1;color:var(--success,#10b981)}'
-    + '.ht-fuel-value{margin-left:auto;font-family:Sora,sans-serif;font-size:18px;line-height:1;color:var(--text-primary,#f8fafc);letter-spacing:-0.3px}'
+    + '.ht-amt{font-family:Sora,sans-serif;font-weight:850;font-size:20px;line-height:0.95;letter-spacing:-0.6px}'
+    + '.ht-unit{font-size:9px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;opacity:0.82}'
+    // FUEL: the number, its unit and the word that places it (total vs per day).
+    // No bar and no gauge — the figure is stated, not measured against a scale
+    // the plan never modelled.
+    + '.ht-fuel{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0}'
+    + '.ht-fuel-icon{display:inline-flex;align-items:center;font-size:17px;line-height:1;color:var(--success,#10b981)}'
+    + '.ht-fuel-value{font-family:Sora,sans-serif;font-size:20px;line-height:1.05;color:var(--text-primary,#f8fafc);letter-spacing:-0.4px;white-space:nowrap}'
     + '.ht-fuel-unit{font-family:Inter,system-ui,sans-serif;font-size:9px;font-weight:800;color:var(--text-tertiary,#64748b);letter-spacing:0;margin-left:2px}'
-    + '.ht-fuel-caption{display:flex;justify-content:space-between;gap:8px;margin-top:7px;font-size:9px;color:var(--text-tertiary,#64748b);font-weight:700;transition:color .2s ease}'
+    + '.ht-fuel-caption{font-size:8.5px;color:var(--text-tertiary,#64748b);font-weight:800;letter-spacing:0.6px;text-transform:uppercase}'
     // The scenario line is a CAPTION, not a control: it names the activity,
-    // duration and pace the orb and the fuel bar were computed from, so it
-    // belongs under those two numbers rather than in the stack of doorways
-    // below them. It used to be an inline pill in that stack with a hover
-    // lift and a cyan border — a shape that says "tap me" on a line that does
-    // nothing, and an element that did not stretch, so the stack's left edge
-    // was ragged. Now: full width, caption typography, no interaction.
-    // READINESS — the facts a trip is packed and shopped against (user request
-    // 2026-11-20). One row, two quiet pills, on every surface: the dashboard
-    // card used to say neither, so "is it packed / do I still need to shop?"
-    // had no answer before the trip started.
-    + '.ht-ready{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}'
-    + '.ht-ready-fact{display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:2px 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.09);background:rgba(255,255,255,0.03);font-size:9.5px;font-weight:800;color:var(--text-secondary,#94a3b8)}'
-    + '.ht-intensity{display:flex;align-items:center;gap:7px;margin-top:9px;padding:0 2px;color:var(--text-secondary,#94a3b8);font-size:9.5px;line-height:1.35;font-weight:700}'
-    // Gear Pack sync line (ACTIVE TRIP only): states whether the plan's
-    // hydration & nutrition rows sit in the pack. Lives INSIDE .ht-body, so
-    // the collapsed (mini) card keeps its 84px geometry untouched — the mini
-    // state hides .ht-body wholesale, this adds no rule to that path.
-    // A BUTTON, not a div: the line is the card's doorway into the Gear Pack
-    // (user request: "a link with the gear pack via the hydration widget").
-    // It takes its box from the shared row rule below, so it can never drift
-    // from the meals line it sits beside.
-    // ONE geometry for the card's lower stack: the two doorways and the one
-    // fact share their box, their icon slot and their 8px rhythm, so the rows
-    // line up on a grid instead of each carrying its own padding. What
-    // distinguishes them is the affordance, not the box: a doorway ends in ›,
-    // a fact does not.
-    + '.ht-meals,.ht-pack-status,.htw-consumption-row{display:flex;align-items:center;gap:7px;width:100%;margin-top:8px;padding:7px 10px;border-radius:9px;border:1px solid rgba(255,255,255,0.07);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font:700 9.5px/1.35 Inter,system-ui,sans-serif;text-align:left}'
-    + '.ht-meals-ico,.ht-pack-ico,.htw-consume-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 16px;font-size:12px;line-height:1}'
-    // Doors: hover, focus ring, and a chevron that leans in — the same › the
-    // meals row uses, which the pack row was missing while being just as
-    // tappable (two identical-looking rows, one of them a doorway).
-    + '.ht-meals,.ht-pack-status{cursor:pointer;transition:background .15s ease,border-color .15s ease}'
-    + '.ht-meals-txt,.ht-pack-status-txt{min-width:0;flex:1}'
-    + '.ht-meals-chev,.ht-pack-chev{flex:0 0 auto;font-size:13px;line-height:1;opacity:.7;transition:transform .15s ease,opacity .15s ease}'
+    // duration and pace the two numbers were computed from.
+    + '.ht-intensity{display:flex;align-items:center;gap:7px;margin-top:0;padding:0 2px;color:var(--text-secondary,#94a3b8);font-size:9.5px;line-height:1.35;font-weight:700}'
+    + '.ht-intensity-ico{display:inline-flex;align-items:center;justify-content:center;font-size:12px;line-height:1;color:var(--text-tertiary,#64748b);flex:0 0 auto}'
+    // THE TWO DOORWAYS, SIDE BY SIDE. They were four full-width rows sharing a
+    // box; the pack and the meal plan are peers (both are "the plan, made
+    // real"), so they get one row of equal cards. `grid-auto-flow: column`
+    // means a card on its own (the dashboard has no pack line) still spans the
+    // row instead of sitting in half of it.
+    + '.ht-actions{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}'
+    + '.ht-meals,.ht-pack-status,.htw-consumption-row{display:flex;align-items:center;gap:7px;width:100%;margin-top:0;padding:9px 10px;border-radius:11px;border:1px solid rgba(255,255,255,0.07);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font:700 10px/1.35 Inter,system-ui,sans-serif;text-align:left}'
+    + '.ht-meals-ico,.ht-pack-ico,.htw-consume-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 16px;font-size:13px;line-height:1}'
+    + '.ht-actions .ht-meals,.ht-actions .ht-pack-status{min-height:46px;align-items:flex-start}'
+    + '.ht-meals-txt,.ht-pack-status-txt{min-width:0;flex:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
+    + '.ht-meals,.ht-pack-status{cursor:pointer;transition:background .15s ease,border-color .15s ease,transform .15s ease}'
+    + '.ht-meals:hover,.ht-pack-status:hover{transform:translateY(-1px)}'
+    + '.ht-meals-chev,.ht-pack-chev{flex:0 0 auto;align-self:center;font-size:13px;line-height:1;opacity:.7;transition:transform .15s ease,opacity .15s ease}'
     + '.ht-meals:hover .ht-meals-chev,.ht-pack-status:hover .ht-pack-chev{transform:translateX(2px);opacity:1}'
+    + '.ht-meals:hover{background:rgba(251,146,60,0.1);border-color:rgba(251,146,60,0.36)}'
+    + '.ht-meals:focus-visible,.ht-pack-status:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.ht-pack-status:hover{background:rgba(56,189,248,0.1);border-color:rgba(56,189,248,0.35)}'
-    + '.ht-pack-status:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.ht-pack-status.is-added{background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.34);color:#6ee7b7}'
     + '.ht-pack-status.is-missing{background:rgba(245,158,11,0.09);border-color:rgba(245,158,11,0.32);color:#fcd34d}'
-    + '.ht-intensity-ico{display:inline-flex;align-items:center;justify-content:center;font-size:12px;line-height:1;color:var(--text-tertiary,#64748b);flex:0 0 auto}'
-    + '.ht-resupply-warn{display:flex;align-items:center;gap:6px;margin-top:8px;padding:7px 9px;border-radius:9px;background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.22);color:#fde68a;font-size:9.5px;line-height:1.35}.ht-resupply-warn[hidden]{display:none}.ht-resupply-ico{display:inline-flex;align-items:center;font-size:13px;flex-shrink:0}.ht-resupply-lead{flex:1;min-width:0;font-size:10px;font-weight:850;color:#fde68a;letter-spacing:0.1px}.ht-resupply-cta{display:inline-block;margin:0 0 0 4px;padding:2px;background:none;border:0;font:inherit;font-weight:800;color:#7dd3fc;text-decoration:underline;cursor:pointer}.ht-resupply-cta:hover{color:#bae6fd}.ht-resupply-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:3px}.ht-resupply-lead{font-weight:850;color:#fde68a}@media (pointer:coarse){.ht-resupply-cta{min-height:44px;min-width:44px;padding:0 6px}}'
-    // The consumption line stays a FACT: same box as the doors, no chevron
-    // and no hover, because there is nothing behind it to open.
+    + '.ht-meals.is-planned{background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.34);color:#6ee7b7}'
+    + '.ht-meals.is-empty{background:rgba(245,158,11,0.09);border-color:rgba(245,158,11,0.32);color:#fcd34d}'
+    + '@media (pointer:coarse){.ht-meals,.ht-pack-status,.htw-consumption-row{min-height:44px}}'
+    // READINESS — the facts a trip is packed and shopped against (user request
+    // 2026-11-20): quiet pills under the doorways.
+    + '.ht-ready{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:0}'
+    + '.ht-ready-fact{display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:2px 9px;border-radius:999px;border:1px solid rgba(255,255,255,0.09);background:rgba(255,255,255,0.03);font-size:9.5px;font-weight:800;color:var(--text-secondary,#94a3b8)}'
+    + '.ht-resupply-warn{display:flex;align-items:center;gap:6px;margin-top:0;padding:7px 9px;border-radius:9px;background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.22);color:#fde68a;font-size:9.5px;line-height:1.35}.ht-resupply-warn[hidden]{display:none}.ht-resupply-ico{display:inline-flex;align-items:center;font-size:13px;flex-shrink:0}.ht-resupply-lead{flex:1;min-width:0;font-size:10px;font-weight:850;color:#fde68a;letter-spacing:0.1px}.ht-resupply-cta{display:inline-block;margin:0 0 0 4px;padding:2px;background:none;border:0;font:inherit;font-weight:800;color:#7dd3fc;text-decoration:underline;cursor:pointer}.ht-resupply-cta:hover{color:#bae6fd}.ht-resupply-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:3px}@media (pointer:coarse){.ht-resupply-cta{min-height:44px;min-width:44px;padding:0 6px}}'
+    // The consumption line stays a FACT (no chevron, no hover); the ACTIVE-TRIP
+    // count is the card's On-trail door, so only it leans in.
     + '.htw-consumption-row{cursor:default}'
-    // …except the ACTIVE-TRIP count, which is the card's doorway into the
-    // On-trail dialog (user request 2026-11: a second, simpler surface to log
-    // water and meals). Same box as the fact it replaces; the affordance is the
-    // pointer, the hover and the › that every other door on the card carries.
     + '.htw-consumption-row--log{cursor:pointer;transition:background .15s ease,border-color .15s ease}'
     + '.htw-consumption-row--log:hover{background:rgba(56,189,248,0.1);border-color:rgba(56,189,248,0.35)}'
     + '.htw-consumption-row--log:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
@@ -193,43 +190,17 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.htw-consumption-row--log:hover .htw-consume-chev{transform:translateX(2px);opacity:1}'
     + '.htw-consumption-row--summary{background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.34);color:#6ee7b7}'
     + '.htw-consume-count{min-width:0;flex:1}'
-    // The briefing targets pill closes the card in that phase (there are no
-    // pack/consumption rows there), so it takes the same 8px step as those rows
-    // — inline-flex in a block flow had it sitting flush under the caption.
-    + '.htw-chip{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);color:var(--text-tertiary,#64748b);font:700 9px/1.3 Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:0.4px}'
+    + '.htw-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);color:var(--text-tertiary,#64748b);font:700 9px/1.3 Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:0.4px}'
     + '.htw-chip--target{background:rgba(56,189,248,0.08);border-color:rgba(56,189,248,0.2);color:#7dd3fc}'
     + '.htw-btn--quiet{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;background:none;border:1px solid rgba(255,255,255,0.12);color:var(--accent,#06b6d4);font:700 9px/1.3 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}'
     + '.htw-btn--quiet:hover{background:rgba(56,189,248,0.1);border-color:rgba(56,189,248,0.35)}'
     + '.htw-btn--quiet:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.htw-btn-ico{font-size:11px;line-height:1;flex:0 0 auto}'
     + '.htw-btn-txt{min-width:0}'
-    // The FOOD half of the same trip: how much of the meal plan is picked. It
-    // was missing entirely — the card stated the water target and the fuel
-    // target, while the meals the user had actually chosen (the panel's
-    // headline) were invisible here. A BUTTON, because it is the doorway to the
-    // panel where those meals live; its box comes from the shared row rule, so
-    // the two doorways read as peers.
-    + '.ht-meals:hover{background:rgba(251,146,60,0.1);border-color:rgba(251,146,60,0.36)}'
-    // Meals belong to the FUEL half, not to a stack of its own (user request
-    // 2026-11: "integrate better the information about meals", "the widget
-    // should be simple and minimalistic"). The line renders inside .ht-fuel as
-    // a quiet caption under the calorie bar — no second box, no second icon
-    // column, and the doorway behaviour (chevron + click) is unchanged.
-    + '.ht-fuel .ht-meals{margin-top:9px;padding:0;border:0;background:none;border-radius:0;color:var(--text-secondary,#94a3b8);font-size:9.5px}'
-    + '.ht-fuel .ht-meals:hover{background:none;border:0;color:#fdba74}'
-    + '.ht-fuel .ht-meals.is-planned{background:none;border:0;color:#6ee7b7}'
-    + '.ht-fuel .ht-meals.is-empty{background:none;border:0;color:#fcd34d}'
-    + '.ht-meals:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-    + '.ht-meals.is-planned{background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.34);color:#6ee7b7}'
-    + '.ht-meals.is-empty{background:rgba(245,158,11,0.09);border-color:rgba(245,158,11,0.32);color:#fcd34d}'
-    + '@media (pointer:coarse){.ht-meals{min-height:44px}}'
     + '@keyframes ht-water-rise{from{height:0;transform:translateY(10px)}to{height:var(--ht-water-pct);transform:translateY(0)}}'
     + '@keyframes ht-wave{0%,100%{transform:translateX(-3%)}50%{transform:translateX(3%)}}'
-    + '@media (max-width:360px){.ht-visual{grid-template-columns:92px minmax(0,1fr);gap:10px}.ht-water-orb{width:88px;height:88px}.ht-amt{font-size:22px}.ht-fuel-value{font-size:16px}}'
-    // Reduced motion: the water and fuel fills stop, and so does the scenario
-    // dot's endless pulse and the chevrons' lean-in (both are decoration, and
-    // the dot was the one looping animation no rule switched off).
-    + '@media (prefers-reduced-motion:reduce){.ht-water-fill,.ht-water-fill::before{animation:none!important}.ht-water-fill{height:var(--ht-water-pct)}.ht-meals-chev,.ht-pack-chev{transition:none;transform:none}}';
+    + '@media (max-width:360px){.ht-visual{gap:8px}.ht-stat{padding:11px 7px 9px}.ht-water-orb{width:68px;height:68px}.ht-amt{font-size:18px}.ht-fuel-value{font-size:18px}}'
+    + '@media (prefers-reduced-motion:reduce){.ht-water-fill,.ht-water-fill::before{animation:none!important}.ht-water-fill{height:var(--ht-water-pct)}.ht-meals-chev,.ht-pack-chev,.ht-meals:hover,.ht-pack-status:hover{transition:none;transform:none}}';
 
   // Canonical escape helper (matches the sibling widgets' module-scope
   // `_esc` pattern — the widget interpolates user/draft-derived strings
@@ -1090,38 +1061,56 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '</div>';
 
     var bodyHtml = '<div class="ht-body">'
+      // ── THE TWO NUMBERS, AS PEERS ───────────────────────────────────────
+      // Water and fuel are both "what you carry", so they get equal tiles
+      // instead of a big orb with a column squeezed beside it (user request
+      // 2026-11-20: "re layout the whole widget … especially the CTAs and the
+      // fuel to carry … simplify it"). Each tile states its figure, its unit
+      // and the one word that places it (to carry / per day).
       + '<div class="ht-visual" role="img" aria-label="' + _esc(scenTotals
           ? _t('widget.hydration.tripWaterAria', 'Trip water {water} liters total ({rate}) and fuel {cals} calories')
             .replace('{water}', hData.water).replace('{rate}', _rateText(hData.rate)).replace('{cals}', nData.cals)
           : _t('widget.hydration.waterTargetAria', 'Water target {water} liters and fuel target {cals} calories')
             .replace('{water}', hData.water).replace('{cals}', nData.cals)) + '">'
-        + '<div class="ht-water-orb" style="--ht-water-pct:' + waterPct + '%" title="' + _esc(hData.volText + ' ' + (scenTotals ? _t('widget.hydration.compactTotal', 'total') : _t('widget.hydration.perDay', 'per day'))) + '">'
-          + '<div class="ht-water-fill" aria-hidden="true"></div>'
-          + '<div class="ht-water-content">'
-            + '<span class="ht-amt" id="ht-amt" data-bind="ht-amt">' + _esc(hData.vol.amount) + '</span>'
-            + '<span class="ht-unit">' + _esc(hData.vol.unit) + '</span>'
-            + '<span class="ht-orb-label">' + _esc(scenTotals
-              ? _t('widget.hydration.toCarry', 'to carry')
-              : _t('widget.hydration.perDay', 'per day')) + '</span>'
+        + '<div class="ht-stat ht-stat--water">'
+          + '<div class="ht-water-orb" style="--ht-water-pct:' + waterPct + '%" title="' + _esc(hData.volText + ' ' + (scenTotals ? _t('widget.hydration.compactTotal', 'total') : _t('widget.hydration.perDay', 'per day'))) + '">'
+            + '<div class="ht-water-fill" aria-hidden="true"></div>'
+            + '<div class="ht-water-content">'
+              + '<span class="ht-amt" id="ht-amt" data-bind="ht-amt">' + _esc(hData.vol.amount) + '</span>'
+              + '<span class="ht-unit">' + _esc(hData.vol.unit) + '</span>'
+            + '</div>'
           + '</div>'
+          + '<span class="ht-stat-lbl">' + _esc(scenTotals
+            ? _t('widget.hydration.waterToCarry', 'Water to carry')
+            : _t('widget.hydration.waterPerDay', 'Water per day')) + '</span>'
         + '</div>'
-        + '<div class="ht-fuel">'
-          + '<div class="ht-fuel-head"><span class="ht-fuel-icon" aria-hidden="true">' + _ico('svgFlame') + '</span><span>' + _esc(scenTotals ? _t('widget.hydration.fuelToCarry', 'Fuel to carry') : _t('widget.hydration.fuelPerDay', 'Fuel per day')) + '</span><strong class="ht-fuel-value" id="ht-cals" data-bind="ht-cals">' + nData.cals.toLocaleString() + '<span class="ht-fuel-unit"> kcal</span></strong></div>'
-          // Fuel is a STATED figure, not a gauge (same trim as the full
-          // planner's trip estimate, 2026-11-20): the decorative calorie bar
-          // and its "{pct}% of a 4,000 kcal day" scale are gone, the way the
-          // planner's nutrition row went. The protein half of the caption went
-          // with it — the plan never modelled protein (user report 2026-11-20) —
-          // leaving the one word that places the figure (total vs per day).
-          + '<div class="ht-fuel-caption"><span>' + _esc(scenTotals ? _t('widget.hydration.compactTotal', 'total') : _t('widget.hydration.perDay', 'per day')) + '</span></div>'
-          // The FOOD half sits WITH the fuel it belongs to (user request
-          // 2026-11): the panel's own progress figure, rendered as a caption
-          // line under the calorie bar instead of a third stacked box.
-          + mealPlanLineHtml(brief, _t, _esc)
+        + '<div class="ht-stat ht-stat--fuel">'
+          + '<div class="ht-fuel">'
+            + '<span class="ht-fuel-icon" aria-hidden="true">' + _ico('svgFlame') + '</span>'
+            // A STATED figure, not a gauge (same trim as the planner's trip
+            // estimate): no bar, no percentage scale, no protein estimate.
+            + '<strong class="ht-fuel-value" id="ht-cals" data-bind="ht-cals">' + nData.cals.toLocaleString() + '<span class="ht-fuel-unit"> kcal</span></strong>'
+            + '<div class="ht-fuel-caption"><span>' + _esc(scenTotals ? _t('widget.hydration.compactTotal', 'total') : _t('widget.hydration.perDay', 'per day')) + '</span></div>'
+          + '</div>'
+          + '<span class="ht-stat-lbl">' + _esc(scenTotals
+            ? _t('widget.hydration.fuelToCarry', 'Fuel to carry')
+            : _t('widget.hydration.fuelPerDay', 'Fuel per day')) + '</span>'
         + '</div>'
       + '</div>'
+      // The scenario line is a CAPTION: it names the activity, duration and
+      // pace the two figures were computed from, and is not tappable.
       + '<div class="ht-intensity"><span class="ht-intensity-ico" aria-hidden="true">' + _ico('svgActivity') + '</span><span>' + _esc(hData.label) + '</span></div>'
-      + _buildPackStatusHtml()
+      // ── THE TWO DOORWAYS, SIDE BY SIDE ──────────────────────────────────
+      // They used to be four full-width rows stacked under the numbers. The
+      // meal plan and the gear pack are peers ("the plan, made real"), so they
+      // get one row of equal cards; a card on its own (the dashboard has no
+      // pack line) spans that row instead of sitting in half of it.
+      + (function () {
+          var mealsCard = mealPlanLineHtml(brief, _t, _esc);
+          var packCard = _buildPackStatusHtml();
+          if (!mealsCard && !packCard) return '';
+          return '<div class="ht-actions">' + packCard + mealsCard + '</div>';
+        })()
       // Readiness (packed progress on the dashboard, ingredients to buy
       // everywhere) — the two gaps a reader hit before starting.
       + _buildReadinessHtml(draft)
