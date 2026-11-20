@@ -183,7 +183,33 @@ const path = require('node:path');
   // meals for other activities — running, cycling"): a run\u2019s cold-soak
   // breakfast, four trail foods eaten on the move, a ride\u2019s one hot stop and a
   // run\u2019s recovery dinner.
-  assert.strictEqual(BUNDLED_MEALS.length, 29, 'the bundled library holds 29 meals');
+  // 40: eleven RUNNING-FUEL meals joined (user request 2026-11-20: "add more
+  // running meals"). Gels, chews, pretzels, trail mix, dried fruit, rice cakes,
+  // the tortilla wrap and PB&J were already here, so these are the gaps around
+  // them — a drink a run mixes itself, a natural gel, cheap sweets, savoury
+  // starch for sugar fatigue, and the late-run cola.
+  assert.strictEqual(BUNDLED_MEALS.length, 40, 'the bundled library holds 40 meals');
+  const runningFuel = {
+    t_diy_drink_nocook: ['trail', 'nocook'],
+    t_maple_nocook: ['trail', 'nocook'],
+    t_gummies_nocook: ['trail', 'nocook'],
+    t_fig_bars_nocook: ['trail', 'nocook'],
+    t_stroopwafel_nocook: ['trail', 'nocook'],
+    t_rice_balls_nocook: ['trail', 'nocook'],
+    t_potatoes_nocook: ['trail', 'nocook'],
+    t_fruit_pouch_nocook: ['trail', 'nocook'],
+    t_crackers_nocook: ['trail', 'nocook'],
+    t_cola_nocook: ['trail', 'nocook'],
+    b_banana_ricecake_nocook: ['breakfast', 'nocook'],
+  };
+  for (const id of Object.keys(runningFuel)) {
+    const meal = byId(id);
+    assert.ok(meal, `${id} is in the bundled library`);
+    assert.strictEqual(meal.slot, runningFuel[id][0], `${id} is a ${runningFuel[id][0]}`);
+    assert.strictEqual(meal.kind, runningFuel[id][1], `${id} is ${runningFuel[id][1]}`);
+    assert.ok((meal.bestFor || []).indexOf('run') !== -1,
+      `${id} states run in its bestFor list`);
+  }
   const activitySlotMeals = {
     b_muesli_cold: ['breakfast', 'cold', 'run'],
     t_gels_nocook: ['trail', 'nocook', 'run'],
