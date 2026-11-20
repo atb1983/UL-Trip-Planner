@@ -23379,50 +23379,6 @@ var AT_RAIL_MOUNT_FNS = {
   'sponsor': 'mountSponsorFull'
 };
 
-// AT side panel → owning plugin (user request): the panels opened from the
-// deployed sidebar must also say at the bottom which plugin provides the
-// widget — mirrors InspectorSlot._applyPluginAttribution on the rail-sheet
-// Full widgets. Panels without a declared owner (base AT surfaces like
-// activetrip / briefing / summary) render no footer. Keys mirror the rail
-// tab ids (RailMounts._deployedTabPluginId) + the generic routed panels.
-var AT_PANEL_PLUGIN_IDS = {
-  'journal': 'journal',
-  'gear-checklist': 'gearManager',
-  'weather': 'weather',
-  'map': 'map',
-  'celestial': 'celestial',
-  'pitch': 'pitch',
-  'sponsor': 'sponsorslideshow',
-  'trip-history': 'history',
-  'insights': 'insights'
-};
-
-function _atPanelPluginId(panelName) {
-  return AT_PANEL_PLUGIN_IDS[panelName] || null;
-}
-
-// Append a quiet "X plugin" footer under an AT side panel (user request),
-// mirroring the rail-sheet credit: no declared owner → no footer. The
-// credit is a SIBLING of the mount target (appended to the closest
-// .at-side-panel) so async widget re-renders that replace the target's
-// innerHTML don't wipe it.
-function _atAppendPanelPluginCredit(target, panelName) {
-  if (!target || !panelName || typeof document === 'undefined' ||
-      typeof document.createElement !== 'function') return;
-  var pluginId = _atPanelPluginId(panelName);
-  if (!pluginId) return;
-  var host = (target.closest && target.closest('.at-side-panel')) || target;
-  var old = host.querySelector && host.querySelector('.sheet-plugin-credit');
-  if (old && old.parentNode) old.parentNode.removeChild(old);
-  var labels = (typeof window !== 'undefined' && window.__WIDGET_PLUGIN_LABELS) || {};
-  var label = labels[pluginId] || pluginId.charAt(0).toUpperCase() + pluginId.slice(1);
-  var credit = document.createElement('div');
-  credit.className = 'sheet-plugin-credit';
-  credit.setAttribute('data-sheet-plugin', pluginId);
-  credit.textContent = label + ' plugin';
-  host.appendChild(credit);
-}
-
 // Gear Pack Companion side-card collapse (user request): the Category
 // Distribution + Hydration & Nutrition Planner cards collapse to their
 // widget head (the title row stays as the collapsed header) via the
@@ -25405,7 +25361,6 @@ function atRoutePanelToSideInspector(panelName, options) {
           window.mountJournalFullWidget(journalTarget, journalProps);
         }
       } catch (_) {}
-      _atAppendPanelPluginCredit(journalTarget, 'journal');
     }
     return true;
   }
@@ -25451,7 +25406,6 @@ function atRoutePanelToSideInspector(panelName, options) {
       if (journalPanel && journalPanel.style) journalPanel.style.display = 'none';
       if (mapCard && mapCard.style) mapCard.style.display = 'none';
       atMountGearSideWidgets();
-      _atAppendPanelPluginCredit(gearPanel, 'gear-checklist');
       return true;
     }
   }
@@ -25606,9 +25560,6 @@ function atRoutePanelToSideInspector(panelName, options) {
   } catch (_) {
     target.innerHTML = '<div style="padding:12px;color:#64748b;font-size:12px;">' + _atT('at.panel.loadFailed', 'Failed to load panel.') + '</div>';
   }
-  // Plugin credit (user request): sidebar-opened panels say at the bottom
-  // which plugin provides the widget (mirrors the rail-sheet Full widgets).
-  _atAppendPanelPluginCredit(target, panelName);
   // Clean up the animation class after the animation completes
   // so re-opening the same panel re-triggers the animation.
   setTimeout(function () {

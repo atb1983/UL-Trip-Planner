@@ -133,7 +133,7 @@ import {
 
   var WTF_CSS = ''
   // Fill the sheet body (rail-sheet-body is flex:1 with a definite height),
-  // so the widget grows to the sheet-plugin-credit footer instead of
+  // so the widget grows to the sheet's bottom edge instead of
   // leaving a fixed-height block with dead space below it (user request).
   // Same height:100% pattern as ActiveTripFullWidget.
   + '.weather-timeline-full-widget{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--text-primary,#f8fafc);display:flex;flex-direction:column;height:100%;}'
@@ -222,7 +222,7 @@ import {
   + '.wtf-event-list{display:flex;flex-direction:column;gap:3px;max-height:none;flex:1;min-height:0;}'
   // The events list is the widget's internal scroll region: it grows with
   // the sheet (no fixed 560px cap) and scrolls only when the content is
-  // taller than the available body space above the plugin credit.
+  // taller than the available body space above the sheet's meta strip.
   + '.wtf-events-scroll{flex:1;min-height:0;overflow-y:auto;scroll-behavior:smooth;scrollbar-width:thin;-webkit-overflow-scrolling:touch;padding-right:2px;}'
     // Day separator = a real section chip (bg + rounded corners + border)
     // so a new day reads as a day section while scrolling (user request),

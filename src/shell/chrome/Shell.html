@@ -549,10 +549,11 @@
     display: none;
   }
 
-  /* Condensed-only meta strip: the panel's own "available offline / local
-     summary / cached" line and the plugin that owns the surface, combined
-     into ONE tappable row at the bottom of the drawer. Tapping it opens
-     Preferences → Extensions and flashes that plugin's tile.
+  /* Condensed-only status strip: the panel's own "available offline / local
+     summary / cached" line, lifted out of the body into one quiet row at the
+     bottom of the drawer. Nothing else lives here — the plugin-credit footer
+     was removed on request, so a panel with nothing to announce leaves the
+     strip hidden.
 
      A SIBLING of .rail-sheet-foot rather than a child: the foot belongs to
      panels whose registration says `footer: true` (the meal planner's
@@ -575,89 +576,17 @@
     display: none;
   }
 
-  .sheet-meta-btn {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    width: 100%;
-    min-height: 44px;
+  .sheet-meta-status {
+    display: block;
     padding: 8px 12px;
-    border: 0;
-    border-radius: 10px;
-    background: none;
-    color: var(--text-secondary, #94a3b8);
+    color: var(--text-tertiary, #64748b);
     font-family: 'Inter', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
     font-size: 11px;
     line-height: 1.45;
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .sheet-meta-btn:hover {
-    background: rgba(255, 255, 255, 0.04);
-  }
-
-  .sheet-meta-btn:focus-visible {
-    outline: 2px solid var(--accent, #06b6d4);
-    outline-offset: 2px;
-  }
-
-  .sheet-meta-status {
-    color: var(--text-tertiary, #64748b);
-  }
-
-  .sheet-meta-credit {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    color: var(--text-secondary, #94a3b8);
-  }
-
-  .sheet-meta-credit::after {
-    content: "\203A";
-    color: var(--text-tertiary, #64748b);
-  }
-
-  /* The shared `.rail-sheet-panel .sheet-plugin-credit` rule paints a padded
-     card. Inside the meta row the credit is the row's second line, not a
-     second card — so this reset out-specifies it (0,3,0 beats 0,2,0) rather
-     than relying on source order. */
-  .rail-sheet-panel .rail-sheet-meta .sheet-plugin-credit {
-    margin: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-    display: inline;
-    font-size: 11px;
   }
 
   .rail-sheet-wrapper.fullscreen .rail-sheet-meta {
     display: none;
-  }
-
-  /* Full-widget plugin attribution (user request): a quiet footer under
-     the sheet body saying which plugin owns the mounted Full widget
-     (InspectorSlot._applyPluginAttribution — e.g. "Weather plugin" on
-     the Forecast full panel). Always at the bottom, never in the way.
-     NOTE: the credit is a SIBLING of .rail-sheet-body (appended to the
-     sheet panel), NOT a child — async Full widgets replace the body's
-     innerHTML when their RPC resolves, which would wipe a child credit.
-     The descendant selector below matches it wherever it lives. */
-  .rail-sheet-panel .sheet-plugin-credit {
-    margin: 8px 12px 14px;
-    padding: 6px 10px;
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    color: var(--text-tertiary, #64748b);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.4px;
-    text-transform: uppercase;
-    text-align: center;
   }
 
   /* Fullscreen modes */
@@ -665,15 +594,6 @@
     width: 100%;
     max-width: 100%;
     border-left: none;
-  }
-
-  /* User request: plugin credits render condensed-only — the expanded
-     surfaces are complete views, so the generic credit must not repeat at
-     the bottom of the fullscreen sheet. This is the RULE, not a per-plugin
-     list: the list approach left every plugin that was not named (Gear
-     Manager, Journal, …) still printing the credit in fullscreen. */
-  .rail-sheet-wrapper.fullscreen .sheet-plugin-credit {
-    display: none;
   }
 
   /* NO fullscreen rule for .rail-sheet-foot. It used to be hidden here ("the
