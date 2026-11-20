@@ -67,6 +67,15 @@
     // SVG is the whole chart — no crosshair cursor, no slider to explain, no
     // stop legend under a 52px well.
     + '.ep-chart > svg{display:block;width:100%;height:100%}'
+    // The chart is a DOOR (user request 2026-11-20: the full profile's chart is
+    // tappable, the compact card's was not). It stays a plain static curve — no
+    // second scrubber — and the tap opens the interactive profile the full
+    // chart's own tap opens. Keyboard parity and the hint come with it, so the
+    // affordance is visible rather than a hidden hotspot.
+    + '.ep-chart--door{cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease}'
+    + '.ep-chart--door:hover{border-color:rgba(6,182,212,0.4);box-shadow:0 0 0 1px rgba(6,182,212,0.18)}'
+    + '.ep-chart--door:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
+    + '.ep-door-hint{display:block;margin-top:4px;font-size:8.5px;font-weight:700;letter-spacing:0.2px;color:var(--text-tertiary,#64748b);text-align:center}'
     + '.ep-empty{text-align:center;padding:6px 0 2px;font-size:9.5px;color:var(--text-tertiary,#64748b)}'
     // Polish -- peak label readability + chart stroke-dash animation.
     // The fill is load-bearing: an SVG <text> with no fill inherits the SVG
@@ -312,11 +321,22 @@
 
     // ONE static sparkline (user request 2026-11-20): the compact card states
     // the shape and the two totals. Scrubbing, stop marks and the live
-    // km/+m/−m readout are the FULL profile's job — the header's expand button
-    // is the way there, so the chart carries no hidden tap target of its own.
-    var chartHtml = hasChart
-      ? '<div class="ep-chart">' + _buildSparkline(elevPts, 300, 48) + '</div>'
-      : '<div class="ep-chart"><div class="ep-chart-fallback">No elevation data</div></div>';
+    // km/+m/−m readout are the FULL profile's job — but the card's chart is a
+    // DOOR to it, exactly like the full chart's own tap: press (or Enter/Space)
+    // and the interactive profile opens (user request 2026-11-20: the card was
+    // "missing the tappability" the full one has).
+    var chartHtml;
+    if (hasChart) {
+      var doorAria = _t('widget.elevation.chartDoorAria', 'Elevation profile — open the full profile');
+      var hint = _t('widget.elevation.tapHint', 'Tap the chart for the full profile');
+      chartHtml = '<div class="ep-chart ep-chart--door" role="button" tabindex="0" data-ep-open="1"'
+          + ' aria-label="' + _esc(doorAria) + '" title="' + _esc(doorAria) + '">'
+          + _buildSparkline(elevPts, 300, 48)
+        + '</div>'
+        + '<span class="ep-door-hint" aria-hidden="true">' + _esc(hint) + '</span>';
+    } else {
+      chartHtml = '<div class="ep-chart"><div class="ep-chart-fallback">No elevation data</div></div>';
+    }
 
     var bodyHtml = '<div class="ep-body">'
       + '<div class="ep-route-row">'
@@ -340,6 +360,64 @@
         { labelledBy: 'ep-widget-title' }
       );
 
+    if (hasChart) _wireChartDoor(slotEl, route, elevPts);
+  }
+
+  /** Open the INTERACTIVE profile — the destination the full chart's own tap
+   *  uses (`ElevationProfile.openProfileDialog`), so the card and the panel
+   *  cannot send the user to two different surfaces for the same chart.
+   *
+   *  Fallbacks are the shell seams every other card uses (`Insights`,
+   *  `Forecast`): the widget's full panel, then the inspector panel. A press
+   *  that cannot open anything announces nothing — it never claims to have
+   *  opened a surface that did not mount. */
+  function _openFullProfile(route, elevPts) {
+    var EP = (typeof window !== 'undefined') ? window.ElevationProfile : null;
+    var totalKm = (route && typeof route.distance === 'number' && route.distance > 0) ? route.distance : 0;
+    try {
+      if (EP && typeof EP.openProfileDialog === 'function' && Array.isArray(elevPts) && elevPts.length >= 2) {
+        var stops = (totalKm > 0 && typeof EP.stopsAlongRoute === 'function')
+          ? (EP.stopsAlongRoute(route, elevPts, totalKm) || []) : [];
+        var opened = EP.openProfileDialog({
+          pts: elevPts,
+          totalKm: totalKm,
+          stops: stops,
+          routeName: (route && route.name) || '',
+          title: _t('widget.elevation.detailTitle', 'Elevation profile')
+        });
+        if (opened) return true;
+      }
+    } catch (_) { /* fall through to the panel seams */ }
+    try {
+      if (typeof window.globalOpenWidgetFullPanel === 'function'
+          && window.globalOpenWidgetFullPanel('ElevationProfile')) return true;
+    } catch (_) { /* fall through */ }
+    try {
+      if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
+        window.globalRightInspector.mountPanel('ElevationProfileFull');
+        return true;
+      }
+    } catch (_) { /* no elevation surface on this shell */ }
+    return false;
+  }
+
+  /** The chart door's press and key handlers. Attached to the element itself,
+   *  so it dies with the markup on unmount/refresh — no slot-level listener to
+   *  leak across re-mounts. */
+  function _wireChartDoor(slotEl, route, elevPts) {
+    var door = (slotEl && typeof slotEl.querySelector === 'function')
+      ? slotEl.querySelector('.ep-chart--door') : null;
+    if (!door || typeof door.addEventListener !== 'function') return;
+    var open = function (ev) {
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      _openFullProfile(route, elevPts);
+    };
+    door.addEventListener('click', open);
+    door.addEventListener('keydown', function (ev) {
+      if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+      open(ev);
+    });
   }
 
   /** The app-wide resolver (window.globalT) for this widget's own copy. */
