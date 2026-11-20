@@ -1722,3 +1722,13 @@ button.hnp-jstep-btn:hover{background:rgba(56,189,248,.1);border-color:rgba(56,1
   flex-wrap: wrap;
   gap: 6px;
 }
+/* ── The meal dialog's actions are the MODAL FOOTER ─────────────────────────
+   User request 2026-11-20: pinned to the bottom edge while the body scrolls,
+   at the canonical control size — inline under a long form they read as two
+   small links. The submit button sits OUTSIDE the <form> in the footer and
+   names it with `form="hnp-meal-form"`, so the platform's own form association
+   submits it and nothing else changed hands. */
+.smc-footer .hnp-form-acts{display:flex;align-items:center;gap:10px;width:100%;margin:0}
+.smc-footer .hnp-form-acts .hnp-btn{min-height:44px;padding:0 18px;font-size:13px;font-weight:800;letter-spacing:.2px;margin:0}
+.smc-footer .hnp-form-acts .hnp-btn--primary{flex:1 1 auto;justify-content:center;min-width:0}
+@media (pointer:coarse){.smc-footer .hnp-form-acts .hnp-btn{min-height:48px}}

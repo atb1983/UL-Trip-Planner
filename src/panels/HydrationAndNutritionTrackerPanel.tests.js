@@ -2742,9 +2742,19 @@ tester.group('Add meal: the shared dialog validates and writes through the store
   // The dialog is a PREVIEW plus shortcuts, not a blank spreadsheet: the typed
   // meal is mirrored at the top, icons are one tap, and the numbers carry units.
   const body = showed.bodyHtml;
-  t.assert(body.indexOf('class="hnp-meal-head"') !== -1 && body.indexOf('id="hnp-m-preview-name"') !== -1 &&
-    body.indexOf('id="hnp-m-preview-kcal"') !== -1,
-    'the form opens with a live preview of the meal being typed');
+  // NO PREVIEW HEAD (user request 2026-11-20): the icon, name and numbers it
+  // restated are the fields a few pixels below it, so the dialog opens on its
+  // own fields instead of a copy of them.
+  t.assert(body.indexOf('hnp-m-preview-head') === -1 && body.indexOf('id="hnp-m-preview') === -1,
+    'the form opens on its fields, not on a preview of them (got '
+      + String(body).slice(0, 200) + ')');
+  // THE ACTIONS ARE THE FOOTER (user request 2026-11-20): pinned to the modal's
+  // bottom edge at the canonical control size, not two small links at the end of
+  // a long form. The submit lives outside the <form>, so it names it.
+  const foot = showed.footerHtml || '';
+  t.assert(foot.indexOf('class="hnp-form-acts"') !== -1 && foot.indexOf('form="hnp-meal-form"') !== -1,
+    'Cancel / Add meal sit in the modal footer and submit the body form (got ' + foot + ')');
+  t.assert(body.indexOf('hnp-form-acts') === -1, 'and no second copy of them is left in the body');
   // The icon is the GRID, not a text box: eight one-tap tiles and a hidden
   // field that carries the value (the “or type one” input was a second way to
   // do the one thing, and the only field in the dialog nobody needed).
@@ -2753,8 +2763,21 @@ tester.group('Add meal: the shared dialog validates and writes through the store
     'the icon is a one-tap grid with its value in a hidden field');
   t.assert(body.indexOf('hnp-field--icon') === -1, 'and no free-text icon field beside it');
   t.assert(body.indexOf('>The meal<') === -1, 'no “The meal” divider over fields that label themselves');
-  t.assert(body.indexOf('class="hnp-form-sec"') !== -1 && body.indexOf('>Recipe<') !== -1,
-    'the recipe is the one section that still needs a heading');
+  // ONE OPTIONAL SECTION (user request 2026-11-20: "hide the tags, icons,
+  // serving, and the recipe … in a collapsible component"): servings, tags,
+  // icon and recipe share one disclosure, titled in words, and the old
+  // `Recipe · optional` line is gone with its own box.
+  t.assert(body.indexOf('class="hnp-form-sec"') !== -1 && body.indexOf('>More details<') !== -1,
+    'the dialog has ONE optional section, titled in words (got '
+      + String(body).slice(0, 200) + ')');
+  t.assert(body.indexOf('hnp-recipe-opt') === -1 && body.indexOf('>optional<') === -1,
+    'and no `Recipe · optional` disclosure line beside it');
+  var optAt = body.indexOf('<details class="hnp-recipe">');
+  var optSection = optAt === -1 ? '' : body.slice(optAt, body.indexOf('</details>', optAt));
+  ['hnp-m-portions', 'hnp-m-bestfor-input', 'data-hnp-icon-pick', 'hnp-m-ing', 'hnp-m-steps']
+    .forEach(function (id) {
+      t.assert(optSection.indexOf(id) !== -1, 'the ' + id + ' field is inside that one section');
+    });
   t.assert(body.indexOf('class="hnp-input-unit"') !== -1, 'kcal and grams fields show their unit');
   t.assert(body.indexOf('placeholder=') !== -1, 'the empty fields hint at what to type');
   // The two recipe hints are LISTS: the label asks for one line per item, so the
@@ -2852,16 +2875,12 @@ tester.group('the meal dialog previews the meal live and icon picks fill the fie
   const slot = mkSlot();
   api.mount(slot);
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-add-meal]' ? {} : null) } });
-  t.assert(typeof overlay._handlers.input === 'function', 'the dialog wires its live preview');
+  t.assert(typeof overlay._handlers.input === 'function', 'the dialog wires its icon state');
   overlay._handlers.input({});
-  t.assert(previewName.textContent === 'Oats' && previewMeta.textContent === 'Breakfast · Cold-soak meal' &&
-    previewKcal.textContent === '520 kcal · 110 g',
-    'typing mirrors the name, slot/type and kcal into the preview (got ' +
-    JSON.stringify([previewName.textContent, previewMeta.textContent, previewKcal.textContent]) + ')');
   overlay._handlers.click({ target: { closest: (sel) => (sel === '[data-hnp-icon-pick]'
     ? { getAttribute: () => '🥣' } : null) } });
-  t.assert(iconInput.value === '🥣' && preview.textContent === '🥣',
-    'an icon shortcut fills the field and the preview tile');
+  t.assert(iconInput.value === '🥣',
+    'an icon shortcut fills the hidden field (got "' + iconInput.value + '")');
   t.assert(picks[1].attrs['aria-pressed'] === 'true' && picks[0].attrs['aria-pressed'] === 'false',
     'the chosen icon reads as pressed');
 });
