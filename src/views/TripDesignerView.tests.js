@@ -8003,9 +8003,16 @@ async function runTests() {
     const depPreD = sb.canvas.querySelector('#td-env-pill-depart');
     t.assert(depPreD && !depPreD.disabled && depPreD.getAttribute('aria-disabled') !== 'true',
       'pre-deploy: pills are unlocked again');
+    // The 2026-11-10 retirement is LIFTED (user request 2026-11-20: "we need to
+    // show this"): the recommendation now agrees with the Timeline's Best Start /
+    // Best Return, so the card states it again instead of only carrying the
+    // values in the DOM.
     const actionsBack = sb.canvas.querySelector('#td-env-actions');
-    t.assert(actionsBack && actionsBack.hidden === true,
-      'the recommended row stays retired — a new plan does not re-show it');
+    t.assert(actionsBack && actionsBack.hidden === false,
+      'pre-deploy re-shows the recommended row, start then return');
+    t.assert(!!sb.canvas.querySelector('#td-env-pill-depart')
+      && !!sb.canvas.querySelector('#td-env-pill-arrive'),
+      'with both pills present under it');
   });
 
   // Group 15b2h — the LIVE phase states what is still AHEAD
