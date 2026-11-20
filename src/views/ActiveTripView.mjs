@@ -9957,6 +9957,17 @@ function atTimelineHostClick(ev) {
       try { if (ev.stopPropagation) ev.stopPropagation(); } catch (_) {}
       return;
     }
+    // The volume switch: one row per category. Persisted through the SAME writer
+    // as the category switches, then re-rendered from the builder.
+    var nextToggle = target.closest('[data-at-tl-next-only]');
+    if (nextToggle) {
+      atTimelineNextOnlySet(!atTimelineNextOnlyOn());
+      atTimelineFiltersPersist();
+      var nPanel = (host && host.closest) ? host.closest('.at-side-panel') : null;
+      var nOpts = (host && host.id) ? { host: host, hostId: host.id } : { host: host };
+      atRenderBriefingTimeline(nPanel, null, null, nOpts);
+      return;
+    }
     var pill = target.closest('[data-at-tl-filter]');
     if (pill) {
       var fid = pill.getAttribute && pill.getAttribute('data-at-tl-filter');
@@ -10129,7 +10140,7 @@ var AT_TIMELINE_CATS = ['plan', 'live', 'advice', 'weather', 'sun', 'notes', 'jo
 // as an APPLICATION preference, which is what it is: it survives an account
 // reset because it carries nothing about the user or their trip.
 //
-// Shape: `{ hidden: string[] }` — the DEVIATION from the default, never the full
+// Shape: `{ hidden: string[], nextOnly?: boolean }` — the DEVIATION from the default, never the full
 // map, so a category added by a later build starts visible instead of inheriting
 // a decision made before it existed. Ids this build does not know are dropped on
 // read, so a renamed category leaves no ghost switch behind.
@@ -10162,6 +10173,9 @@ function atTimelineFiltersRead() {
       if (stored) raw = JSON.parse(stored);
     }
   } catch (_) { raw = null; }
+  // …the volume switch travels with the category switches (same document, same
+  // reading preference), so one hydration answers both questions.
+  atTimelineNextOnly = !!(raw && typeof raw === 'object' && raw.nextOnly === true);
   return atTimelineFiltersNormalize(raw);
 }
 
@@ -10172,7 +10186,7 @@ function atTimelineFiltersPersist() {
   for (var i = 0; i < AT_TIMELINE_CATS.length; i++) {
     if (state[AT_TIMELINE_CATS[i]] === false) hidden.push(AT_TIMELINE_CATS[i]);
   }
-  var payload = { hidden: hidden };
+  var payload = { hidden: hidden, nextOnly: atTimelineNextOnly === true };
   try {
     var S = (typeof window !== 'undefined') ? window.TripDialedStorage : null;
     if (S && typeof S.set === 'function') {
@@ -10189,6 +10203,12 @@ function atTimelineFiltersPersist() {
 // choice did not survive the reload".
 var atTimelineFilters = atTimelineFiltersDefault();
 var atTimelineFiltersLoaded = false;
+// NEXT PER CATEGORY — the second axis of the same reading preference (user
+// request 2026-11-20: "add a toggle that only shows in the timeline the next
+// item for the next category instead of showing them all. so it is not that
+// overwhelming"). It changes how MANY rows a category shows, never WHICH
+// categories show, so it is stored beside `hidden` in the same document.
+var atTimelineNextOnly = false;
 
 function atTimelineFiltersEnsure() {
   if (!atTimelineFiltersLoaded) {
@@ -10205,6 +10225,16 @@ var atTimelineEarlierOpen = false;
 
 function atTimelineFilterOn(cat) {
   return atTimelineFiltersEnsure()[cat] !== false;
+}
+
+function atTimelineNextOnlyOn() {
+  atTimelineFiltersEnsure(); // hydrate through the one reader before answering
+  return atTimelineNextOnly === true;
+}
+
+function atTimelineNextOnlySet(flag) {
+  atTimelineFiltersEnsure();
+  atTimelineNextOnly = flag === true;
 }
 
 function atTimelineAnyFilterOn(rows) {
@@ -10410,6 +10440,16 @@ function atTimelineFiltersHtml(draft, rows) {
       + '<span>' + escapeHtml(label) + '</span>'
       + '<span class="at-tl-filter-count" aria-hidden="true">' + rowCount + '</span></button>';
   }
+  // THE VOLUME SWITCH, above the category pills and full width: it answers a
+  // different question from theirs (how many rows of a category, not whether
+  // the category shows), so it must not read as a tenth category.
+  var nextOn = atTimelineNextOnlyOn();
+  var nextAria = _atT('at.timeline.nextPerCategoryAria', 'Show only the next item in each category');
+  var nextPill = '<button type="button" class="at-tl-filter-pill at-tl-next-pill' + (nextOn ? ' on' : '') + '"'
+    + ' data-at-tl-next-only="1" aria-pressed="' + (nextOn ? 'true' : 'false') + '"'
+    + ' aria-label="' + escapeHtml(nextAria) + '" title="' + escapeHtml(nextAria) + '">'
+    + '<span class="at-tl-filter-check" aria-hidden="true"></span>'
+    + '<span>' + escapeHtml(_atT('at.timeline.nextPerCategory', 'Next per category')) + '</span></button>';
   // ONE header row (user request 2026-11-20: "combine the trip conditions with
   // the trip log header — save some real state"): the conditions door and the ⋯
   // filters share this row, so the door no longer spends a separate 44px row
@@ -10424,7 +10464,7 @@ function atTimelineFiltersHtml(draft, rows) {
     + '<button type="button" class="at-tl-filters-trigger" aria-expanded="false" aria-haspopup="true"'
     + ' aria-label="' + escapeHtml(aria) + '" title="' + escapeHtml(aria) + '">⋯</button>'
     + '<div class="at-tl-filters-pop" role="group" aria-label="' + escapeHtml(aria) + '" hidden>'
-    + pills + '</div></div>';
+    + nextPill + pills + '</div></div>';
 }
 
 function _atTlDayLabel(ms) {
@@ -10775,9 +10815,36 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       checksFolded = true;
       html += '__AT_TL_EARLIER__';
     }
+    // NEXT PER CATEGORY (user request 2026-11-20): a morning can hold a dozen
+    // intake rows and the shape of the day disappears in them. Each category
+    // keeps ONE row — the soonest still ahead, or its latest row when nothing is
+    // left to come — so every category stays represented at summary volume.
+    // Chosen by timestamp rather than by list position, so the answer does not
+    // depend on how the composer happened to order equal-stamped rows.
+    var nextKeep = null;
+    if (atTimelineNextOnlyOn()) {
+      nextKeep = {};
+      var nextPick = {};
+      var nextNowMs = Date.now();
+      for (var nk = 0; nk < rows.length; nk++) {
+        var nrow = rows[nk];
+        if (!nrow) continue;
+        var ncat = nrow.cat || 'plan';
+        var nAt = Number(nrow.at) || 0;
+        var nRec = nextPick[ncat] || (nextPick[ncat] = { ahead: null, aheadAt: 0, past: null, pastAt: 0 });
+        if (nAt >= nextNowMs) {
+          if (!nRec.ahead || nAt < nRec.aheadAt) { nRec.ahead = nrow; nRec.aheadAt = nAt; }
+        } else if (!nRec.past || nAt > nRec.pastAt) { nRec.past = nrow; nRec.pastAt = nAt; }
+      }
+      for (var nc in nextPick) {
+        if (!Object.prototype.hasOwnProperty.call(nextPick, nc)) continue;
+        nextKeep[nc] = nextPick[nc].ahead || nextPick[nc].past;
+      }
+    }
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
       if (!atTimelineFilterOn(row.cat)) continue;
+      if (nextKeep && nextKeep[row.cat || 'plan'] !== row) continue;
       // Ahead/behind is measured progress: nothing to measure before a start.
       if (preStart && row.kind === 'pace') continue;
       var label = '';
