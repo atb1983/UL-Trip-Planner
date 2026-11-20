@@ -5708,6 +5708,8 @@ function mountActiveTripFull(slotEl, props) {
                       });
                     } catch (_) {}
                   }
+                  // Hide redundant 1-stop round-trip timeline (planned start/check-in + return).
+                  if (_steps.length !== 2) {
                   for (var _ri = 0; _ri < _steps.length; _ri++) {
                     var _rs = _steps[_ri];
                     var _rsLast = _ri === _steps.length - 1;
@@ -5731,6 +5733,7 @@ function mountActiveTripFull(slotEl, props) {
                       _tml += _brkRow(!_rsLast);
                       _brkPlaced = true;
                     }
+                  }
                   }
                 } else {
                   var _routeDurSec = (route && typeof route.duration === 'number' && isFinite(route.duration) && route.duration > 0) ? route.duration : 0;
