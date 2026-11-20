@@ -3097,7 +3097,7 @@
           + '<div class="gc-import-progress" id="gc-import-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + _jobPct + '" style="height:6px;border-radius:999px;background:rgba(148,163,184,0.18);overflow:hidden;max-width:320px;margin:2px auto 6px;">'
           + '<div class="gc-import-progress-fill" id="gc-import-progress-fill" style="height:100%;width:' + _jobPct + '%;border-radius:999px;background:linear-gradient(90deg,#06b6d4,#3b82f6);transition:width .25s ease;"></div>'
           + '</div>'
-          + '<p class="gc-empty-desc" style="margin:0;"><span id="gc-import-progress-pct">' + _jobPct + '%</span> · '
+          + '<p class="gc-empty-desc" style="margin:0; text-align:center;"><span id="gc-import-progress-pct">' + _jobPct + '%</span> · '
           + _esc(_t('panel.gearCloset.buildingDesc', 'You can keep using the app — this finishes in the background.')) + '</p>'
           + '</div>';
       } else if (!_gcLibraryAnswered) {
