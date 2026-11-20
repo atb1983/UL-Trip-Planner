@@ -3651,10 +3651,12 @@
 
       if (!isCurrentlyOpen) {
         // Reset horizontal offset so repeated opens re-measure from the
-        // authored position (left:0), then clamp into the viewport so the
-        // popover never renders offscreen on narrow/right-aligned anchors.
-        popover.style.left = '';
+        // authored base, then clamp into the viewport so the popover never
+        // renders offscreen on narrow/right-aligned anchors. Most pickers are
+        // left-anchored (inline left:0 in markup); URL popover is CSS-right.
+        const _rightAnchored = popover.id === 'url-popover';
         popover.style.right = '';
+        popover.style.left = _rightAnchored ? '' : '0px';
         popover.classList.add('open');
         if (anchor) anchor.style.zIndex = '1000';
         try {
@@ -4287,6 +4289,8 @@
         // item has no photo.
         renderImgPreview();
         globalApplyAvatarPreview(topDoc.getElementById('edit-gear-img')?.value || '');
+        // Dismiss the category popover on selection (user request).
+        if (topDoc.getElementById('gear-category-popover')?.classList.contains('open')) togglePopover('gear-category-popover');
       });
     });
     }
@@ -4323,6 +4327,8 @@
         if (window._gearSyncBackpackSpecs) window._gearSyncBackpackSpecs();
         if (typeof syncCategorySubSummaries === 'function') syncCategorySubSummaries();
         _gearFieldsTouched = true;
+        // Dismiss the subcategory popover on selection (user request).
+        if (topDoc.getElementById('gear-subcategory-popover')?.classList.contains('open')) togglePopover('gear-subcategory-popover');
       });
     }
 
@@ -4430,6 +4436,8 @@
         if (hiddenWt) hiddenWt.value = wtCode;
         syncCountsAsSummary();
         _gearFieldsTouched = true;
+        // Dismiss the Counts As popover on selection (user request).
+        if (topDoc.getElementById('gear-counts-as-popover')?.classList.contains('open')) togglePopover('gear-counts-as-popover');
       });
     });
     // Initial sync after the category/sub listeners wire below (declared
