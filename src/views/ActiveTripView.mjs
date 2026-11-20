@@ -10743,13 +10743,23 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
           adviceText = label.slice(_leadSep + 3);
         }
       }
+      // WHY A ROW IS INERT (user request 2026-11-20): the gates above already
+      // stop a recommendation or a place being tapped before the trip starts;
+      // this says so, so an unpressable row does not read as a broken one. It
+      // rides the row's own text cell, so it is read with the row it explains.
+      var lockedHint = (!tripHasStarted && (row.kind === 'intakeAdvice'
+          || row.kind === 'destination' || row.kind === 'return'))
+        ? ' \u00B7 <span class="at-tl-locked">'
+          + escapeHtml(_atT('at.timeline.lockedUntilStart', 'Unlocks when the trip starts')) + '</span>'
+        : '';
       var innerHtml = '<span class="at-tl-time">' + escapeHtml(when) + '</span>' +
         '<span class="at-tl-ico" aria-hidden="true">' + catIco + '</span>' +
         '<span class="at-tl-text">'
           + (adviceLead
             ? '<span class="at-tl-advice-tag">' + escapeHtml(adviceLead) + '</span> \u00B7 ' + escapeHtml(adviceText)
             : escapeHtml(label))
-          + (rowDone || adviceDone ? ' <span class="at-tl-check" aria-hidden="true">\u2713</span>' : '') + '</span>';
+          + (rowDone || adviceDone ? ' <span class="at-tl-check" aria-hidden="true">\u2713</span>' : '')
+          + lockedHint + '</span>';
       var rowHtml = adviceLogKey
         ? '<button type="button" class="' + rowCls + ' at-tl-row-action' + (adviceDone ? ' is-done' : '') + '"'
           + ' data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '"'

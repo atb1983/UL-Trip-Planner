@@ -15063,6 +15063,17 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     tester.assert(startedPlaceHost.innerHTML.indexOf('data-at-tl-checkin=') !== -1,
       'a started trip offers the destination check-in again (got '
         + String(startedPlaceHost.innerHTML).slice(0, 300) + ')');
+    // …and the inert rows SAY why (user request 2026-11-20): an unpressable row
+    // with no reason reads as a broken one.
+    tester.assert(placeHost.innerHTML.indexOf('at-tl-locked') !== -1
+      && placeHost.innerHTML.indexOf('Unlocks when the trip starts') !== -1,
+      'an unstarted trip says its log unlocks with the start (got '
+        + String(placeHost.innerHTML).slice(0, 300) + ')');
+    tester.assert(adviceHost.innerHTML.indexOf('at-tl-locked') !== -1,
+      'and the recommendation rows carry that same note');
+    tester.assert(startedPlaceHost.innerHTML.indexOf('at-tl-locked') === -1
+      && startedAdviceHost.innerHTML.indexOf('at-tl-locked') === -1,
+      'while a started trip drops the note — nothing there is inert');
     // Plugin off: the log is about the trip log's own records, and the plan
     // behind these recommendations has no owner on the page.
     w.globalIsPluginEnabled = function (id) { return id !== 'hydrationNutrition'; };
