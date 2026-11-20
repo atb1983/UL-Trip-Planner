@@ -10333,9 +10333,14 @@ function atTimelineFiltersHtml(draft, rows) {
   // toggle a category that had nothing to show and nothing to hide. Measured on
   // the UNFILTERED rows, so switching a category off never removes the switch
   // that switches it back on.
+  var counts = {};
   if (Array.isArray(rows)) {
     var present = {};
-    for (var ri = 0; ri < rows.length; ri++) present[(rows[ri] && rows[ri].cat) || 'plan'] = true;
+    for (var ri = 0; ri < rows.length; ri++) {
+      var rcat = (rows[ri] && rows[ri].cat) || 'plan';
+      present[rcat] = true;
+      counts[rcat] = (counts[rcat] || 0) + 1;
+    }
     defs = defs.filter(function (d) { return present[d.id] === true; });
   }
   // Resolve labels once and present pills ordered by name (user request).
@@ -10351,13 +10356,25 @@ function atTimelineFiltersHtml(draft, rows) {
     var f = labeled[i].def;
     var label = labeled[i].label;
     var on = atTimelineFilterOn(f.id);
+    // HOW MANY ROWS THE SWITCH GOVERNS (user request 2026-11-20): a menu of
+    // bare names cannot tell a two-row category from a twenty-row one, so the
+    // reader had to hide it to find out. Counted on the SAME unfiltered rows
+    // the switch itself is derived from, so a hidden category keeps the count
+    // of the rows it will bring back.
+    var rowCount = counts[f.id] || 0;
+    var countText = (rowCount === 1
+      ? _atT('at.timeline.filterRowsOne', '{n} row')
+      : _atT('at.timeline.filterRows', '{n} rows')).replace('{n}', String(rowCount));
     pills += '<button type="button" class="at-tl-filter-pill' + (on ? ' on' : '') + '"'
-      + ' data-at-tl-filter="' + f.id + '" aria-pressed="' + (on ? 'true' : 'false') + '">'
+      + ' data-at-tl-filter="' + f.id + '" aria-pressed="' + (on ? 'true' : 'false') + '"'
+      // The chip is a bare digit, so the accessible name says what it counts.
+      + ' aria-label="' + escapeHtml(label + ', ' + countText) + '">'
       + '<span class="at-tl-filter-check" aria-hidden="true"></span>'
       // The pill wears the same mark and tint as the rows it governs (user
       // request 2026-11-17), so the switch and its category read as one.
       + '<span class="at-tl-filter-ico" aria-hidden="true">' + (AT_TIMELINE_CAT_ICON[f.id] || '') + '</span>'
-      + '<span>' + escapeHtml(label) + '</span></button>';
+      + '<span>' + escapeHtml(label) + '</span>'
+      + '<span class="at-tl-filter-count" aria-hidden="true">' + rowCount + '</span></button>';
   }
   // ONE header row (user request 2026-11-20: "combine the trip conditions with
   // the trip log header — save some real state"): the conditions door and the ⋯
