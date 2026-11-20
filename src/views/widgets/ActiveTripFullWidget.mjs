@@ -940,6 +940,18 @@ function _injectActiveTripStyles() {
     '.atf-mark:focus-visible { outline:2px solid var(--accent, #06b6d4); outline-offset:2px; }' +
     '.atf-mark.is-on { color:#fcd34d; background:rgba(245,158,11,0.14); border-color:rgba(245,158,11,0.4); }' +
     '.atf-mark[data-atf-mark="resupply"].is-on { color:#7dd3fc; background:rgba(56,189,248,0.14); border-color:rgba(56,189,248,0.4); }' +
+    // ONE menu per stop (user request 2026-11-20): the two marks were always
+    // visible under every row, so a two-stop route carried four controls for a
+    // mark most trips never use. The trigger is the only control the row shows;
+    // the options are the SAME store-backed buttons inside a closed popover.
+    '.atf-mark-row { position:relative; }' +
+    '.atf-mark-menu-btn { min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; border-radius:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); color:#94a3b8; font-size:16px; font-weight:800; line-height:1; cursor:pointer; }' +
+    '.atf-mark-menu-btn:hover, .atf-mark-menu-btn:focus-visible, .atf-mark-menu-btn[aria-expanded="true"] { background:rgba(255,255,255,0.1); border-color:rgba(255,255,255,0.26); color:#fff; }' +
+    '.atf-mark-menu-btn:focus-visible, .atf-mark-opt:focus-visible { outline:2px solid var(--accent, #06b6d4); outline-offset:2px; }' +
+    '.atf-mark-pop { position:absolute; left:0; top:calc(100% + 4px); z-index:6; min-width:190px; padding:6px; border-radius:10px; background:#0f172a; border:1px solid rgba(255,255,255,0.14); box-shadow:0 12px 28px rgba(0,0,0,0.5); display:flex; flex-direction:column; gap:4px; }' +
+    '.atf-mark-pop[hidden] { display:none; }' +
+    '.atf-mark-opt { width:100%; justify-content:flex-start; border-radius:8px; border-color:transparent; background:transparent; color:#e2e8f0; }' +
+    '.atf-mark-opt:hover { background:rgba(255,255,255,0.08); }' +
     // ── Route tab primitives ────────────────────────────────────────────
     // This pane used to spell every shape out in inline styles, so nothing
     // could be restyled without editing the template string. One class per
@@ -5559,7 +5571,7 @@ function mountActiveTripFull(slotEl, props) {
                       if (_resupplyIdSet[_twIds[_mi]]) _isResupplyMarked = true;
                     }
                     var _markBtn = function (kind, on, icon, label, ariaLbl) {
-                      return '<button type="button" class="atf-mark' + (on ? ' is-on' : '') + '"'
+                      return '<button type="button" class="atf-mark atf-mark-opt' + (on ? ' is-on' : '') + '"'
                         + ' data-atf-mark="' + kind + '" data-atf-mark-idx="' + _ti + '"'
                         + ' data-atf-mark-id="' + _esc(String(_twId)) + '"'
                         + ' aria-pressed="' + (on ? 'true' : 'false') + '"'
@@ -5567,13 +5579,22 @@ function mountActiveTripFull(slotEl, props) {
                         + _atfTlIco(icon) + ' ' + _esc(label)
                         + '</button>';
                     };
+                    var _markPopId = 'atf-mark-pop-' + _ti;
                     var _markRow = '<div class="atf-mark-row">'
-                      + _markBtn('camp', _isCampMarked, 'svgCamp',
-                        _t('widget.activeTrip.route.camp', 'Camp'),
-                        _t('widget.activeTrip.route.markCampAria', 'Mark {name} as a camp', { name: (_tw && _tw.name) || '' }))
-                      + _markBtn('resupply', _isResupplyMarked, 'svgBox',
-                        _t('widget.activeTrip.route.resupply', 'Resupply'),
-                        _t('widget.activeTrip.route.markResupplyAria', 'Mark {name} as a resupply stop', { name: (_tw && _tw.name) || '' }))
+                      + '<button type="button" class="atf-mark-menu-btn"'
+                        + ' data-atf-mark-menu="1" data-atf-mark-menu-idx="' + _ti + '"'
+                        + ' data-atf-mark-menu-id="' + _esc(String(_twId)) + '"'
+                        + ' aria-haspopup="true" aria-expanded="false" aria-controls="' + _markPopId + '"'
+                        + ' aria-label="' + _esc(_t('widget.activeTrip.route.stopActionsAria', 'Stop actions for {name}', { name: (_tw && _tw.name) || '' })) + '">⋯</button>'
+                      + '<div class="atf-mark-pop" id="' + _markPopId + '" data-atf-mark-pop="' + _ti + '"'
+                        + ' role="group" aria-label="' + _esc(_t('widget.activeTrip.route.stopActions', 'Stop actions')) + '" hidden>'
+                        + _markBtn('camp', _isCampMarked, 'svgCamp',
+                          _t('widget.activeTrip.route.camp', 'Camp'),
+                          _t('widget.activeTrip.route.markCampAria', 'Mark {name} as a camp', { name: (_tw && _tw.name) || '' }))
+                        + _markBtn('resupply', _isResupplyMarked, 'svgBox',
+                          _t('widget.activeTrip.route.resupply', 'Resupply'),
+                          _t('widget.activeTrip.route.markResupplyAria', 'Mark {name} as a resupply stop', { name: (_tw && _tw.name) || '' }))
+                      + '</div>'
                       + '</div>';
                     _tml += '<div class="atf-tl-row">' +
                       '<div class="atf-tl-rail">' +
@@ -6078,6 +6099,16 @@ function mountActiveTripFull(slotEl, props) {
       });
       routePaneEl.addEventListener('keydown', function (ev) {
         if (!ev || ev.key !== 'Escape') return;
+        // Escape closes any open stop menu first; the inline time editor keeps
+        // its own Escape contract below.
+        var _escPops = routePaneEl.querySelectorAll ? routePaneEl.querySelectorAll('[data-atf-mark-pop]') : [];
+        for (var _epi = 0; _epi < _escPops.length; _epi++) {
+          if (_escPops[_epi].setAttribute) _escPops[_epi].setAttribute('hidden', '');
+        }
+        var _escTriggers = routePaneEl.querySelectorAll ? routePaneEl.querySelectorAll('[data-atf-mark-menu]') : [];
+        for (var _eti = 0; _eti < _escTriggers.length; _eti++) {
+          if (_escTriggers[_eti].setAttribute) _escTriggers[_eti].setAttribute('aria-expanded', 'false');
+        }
         var kt = ev.target || ev.srcElement;
         if (!kt || !kt.getAttribute || !kt.getAttribute('data-atf-tl-edit-wp')) return;
         if (typeof ev.preventDefault === 'function') ev.preventDefault();
@@ -6094,6 +6125,36 @@ function mountActiveTripFull(slotEl, props) {
           if (_eBtn) { _atfEditTrailTime(_eBtn, ev); return; }
           var _uBtn = _mt && _mt.closest ? _mt.closest('[data-atf-tl-undo]') : null;
           if (_uBtn) { _atfUndoTrailRecord(_uBtn, ev); return; }
+          // ONE menu per stop (user request 2026-11-20): the trigger opens the
+          // popover that holds the two mark options, and opening one closes
+          // every other menu in the pane so two rows cannot both claim focus.
+          var _mkBtn = _mt && _mt.closest ? _mt.closest('[data-atf-mark-menu]') : null;
+          if (_mkBtn) {
+            if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+            var _mkRow = _mkBtn.closest ? _mkBtn.closest('.atf-mark-row') : null;
+            var _mkPop = (_mkRow && _mkRow.querySelector) ? _mkRow.querySelector('[data-atf-mark-pop]') : null;
+            if (!_mkPop) return;
+            var _mkOpen = !!(_mkPop.hasAttribute && _mkPop.hasAttribute('hidden'));
+            var _mkPops = routePaneEl.querySelectorAll ? routePaneEl.querySelectorAll('[data-atf-mark-pop]') : [];
+            for (var _mpi = 0; _mpi < _mkPops.length; _mpi++) {
+              if (_mkPops[_mpi] === _mkPop) continue;
+              if (_mkPops[_mpi].setAttribute) _mkPops[_mpi].setAttribute('hidden', '');
+            }
+            var _mkTriggers = routePaneEl.querySelectorAll ? routePaneEl.querySelectorAll('[data-atf-mark-menu]') : [];
+            for (var _mti = 0; _mti < _mkTriggers.length; _mti++) {
+              if (_mkTriggers[_mti] === _mkBtn) continue;
+              if (_mkTriggers[_mti].setAttribute) _mkTriggers[_mti].setAttribute('aria-expanded', 'false');
+            }
+            if (_mkOpen) {
+              if (_mkPop.removeAttribute) _mkPop.removeAttribute('hidden');
+              if (_mkBtn.setAttribute) _mkBtn.setAttribute('aria-expanded', 'true');
+            } else {
+              if (_mkPop.setAttribute) _mkPop.setAttribute('hidden', '');
+              if (_mkBtn.setAttribute) _mkBtn.setAttribute('aria-expanded', 'false');
+            }
+            return;
+          }
           // Take a break / End break: the store owns the write, this pane only
           // reports the state it reads back (user request 2026-11-20).
           var _bkBtn = _mt && _mt.closest ? _mt.closest('[data-atf-break]') : null;
@@ -6152,6 +6213,14 @@ function mountActiveTripFull(slotEl, props) {
             _mBox.innerHTML = _atfWpFlagsHtml(_atfWaypointFlags(routeWps[_mIdx], {
               resupplyIds: _mResSet, campIds: _mCampSet, wpId: _mWpId, idx: _mIdx
             }));
+          }
+          // The option press closes the menu it came from: the row's chips and
+          // the option's own pressed state already state the new fact.
+          var _mPop = (_mBtn.closest && _mBtn.closest('[data-atf-mark-pop]')) || null;
+          if (_mPop) {
+            if (_mPop.setAttribute) _mPop.setAttribute('hidden', '');
+            var _mTrigger = (_mRow && _mRow.querySelector) ? _mRow.querySelector('[data-atf-mark-menu]') : null;
+            if (_mTrigger && _mTrigger.setAttribute) _mTrigger.setAttribute('aria-expanded', 'false');
           }
         } catch (_) { /* a mark press never breaks the panel */ }
       });
