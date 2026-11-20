@@ -2006,7 +2006,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.fuelTarget': 'Fuel target',
     'widget.hydration.fuelToCarry': 'Fuel to carry',
     'widget.hydration.fuelPerDay': 'Fuel per day',
-    'widget.hydration.fuelReference': '{pct}% of a 4,000 kcal day',
     'widget.hydration.toCarry': 'to carry',
     'widget.hydration.nothingLoggedToday': 'Nothing logged today yet',
     // The On-trail dialog (the compact card's logging surface).
@@ -13600,7 +13599,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.fuelTarget': 'Objetivo de combustible',
     'widget.hydration.fuelToCarry': 'Combustible para llevar',
     'widget.hydration.fuelPerDay': 'Combustible por día',
-    'widget.hydration.fuelReference': '{pct}% de un día de 4.000 kcal',
     'widget.hydration.toCarry': 'para llevar',
     'widget.hydration.nothingLoggedToday': 'Aún no hay nada registrado hoy',
     'widget.hydration.onTrailTitle': 'En ruta',
