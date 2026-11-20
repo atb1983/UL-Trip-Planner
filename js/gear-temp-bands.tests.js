@@ -38,6 +38,22 @@ function assert(c, m) { if (c) passed++; else { failed++; console.log('  ✗ ' +
   assert(B.validate(overlap).reason === 'gap', 'a gap is named');
   assert(B.save(overlap).ok === false && B.bandForTemp(19) === 'range18_20', 'a rejected save changes nothing');
 
+  // ONE TABLE, CHECKED ACROSS THE SEAM. `GearKit.TEMPS` is what the dialog, the
+  // optimizer, the pack and the palette read; this module is what the table is
+  // documented as. They are two files because one is the engine and one is the
+  // browser seam, so the shapes are pinned equal here — adding a band to one and
+  // not the other is exactly the drift that left 18–20 °C out of the picker.
+  const GK = await import(pathToFileURL(path.join(__dirname, '..', 'src', 'services', 'GearKit.mjs')).href);
+  const kitBands = (GK.GearKit && GK.GearKit.TEMPS) || [];
+  assert(kitBands.length === bands.length,
+    'GearKit ships the same number of bands as this table (' + kitBands.length + ' vs ' + bands.length + ')');
+  const mismatch = kitBands.filter((b, i) => !bands[i] || b.key !== bands[i].key || b.label !== bands[i].label);
+  assert(mismatch.length === 0,
+    'every band key and label matches GearKit.TEMPS ('
+      + mismatch.map((b) => b.key).join(', ') + ')');
+  assert(bands.some((b) => b.key === 'range18_20') && bands.some((b) => b.key === 'gt18'),
+    'the 18–20 and >20 bands exist in the one table');
+
   mem[B.STORAGE_KEY] = '{not json';
   assert(B.bandForTemp(25) === 'gt18', 'corrupt storage falls back to the shipped table');
   assert(B.reset().length === 9 && mem[B.STORAGE_KEY] === undefined, 'reset clears the override');
