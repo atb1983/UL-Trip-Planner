@@ -586,6 +586,22 @@ input.location-input {
       flex: 1;
       min-height: 0;
     }
+    /* Footer region — the card's own actions, pinned under the scrolling body.
+       `.smc-body` is the only overflow child, so the footer stays put without
+       `sticky`; it carries the same 20px gutter as the body so a caller's
+       buttons never sit against the rounded edge. A caller that supplies
+       `footerHtml` gets this chrome for free (the meal dialog's Cancel / Add
+       meal lives here). */
+    .smc-footer {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      padding: 12px 20px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(0, 0, 0, 0.18);
+    }
     /* Save indicator slot — sits next to the title. data-state drives
        the visual variant: idle (hidden), saving (yellow), saved
        (green, auto-revert 2s), error (red, persistent). */

@@ -9622,7 +9622,11 @@ function _packOpenHtml() {
         '<div class="hnp-hint" id="hnp-m-bestfor-hint">' +
           _esc(_t('panel.hydrationNutrition.fieldActivitiesHint', 'Leave it empty when the meal suits any trip.')) + '</div>' +
       '</div>' +
-      '</div>' +
+      // The optional section continues here: servings, tags, icon and recipe are
+      // ONE disclosure. This used to be closed a second time here, which left
+      // `.hnp-recipe-body` shut early AND one `</div>` too many in the form — a
+      // stray close that terminated `.smc-body` in the browser and dropped the
+      // dialog's footer OUTSIDE the card (user report 2026-11-20).
       '<div class="hnp-field"><span>' + _esc(_t('panel.hydrationNutrition.fieldIcon', 'Icon')) + '</span>' +
         // The CHOICE is two things: the six common glyphs, then a button that
         // opens the wall. Eight tiles in the form read as a wall of the same
