@@ -2866,6 +2866,88 @@ tester.group('the meal dialog previews the meal live and icon picks fill the fie
     'the chosen icon reads as pressed');
 });
 
+tester.group('the meal dialog takes any tag, not only the four activities', (t) => {
+  // The field is `bestFor`: four ACTIVITY words the planner filters on, plus
+  // the reader's own labels. A typed non-activity tag used to be refused, which
+  // made the input a picker for four fixed words (user request: "it should
+  // allow me to have more tags, not just the activity tags").
+  let added = null;
+  const values = {
+    'hnp-m-name': 'Camp curry', 'hnp-m-kcal': '700', 'hnp-m-grams': '280', 'hnp-m-icon': '🍛',
+  };
+  const input = {
+    value: '',
+    handlers: {},
+    attrs: {},
+    addEventListener(type, fn) { this.handlers[type] = fn; },
+    removeAttribute(k) { delete this.attrs[k]; },
+    setAttribute(k, v) { this.attrs[k] = v; },
+    focus() {},
+  };
+  const display = { innerHTML: '' };
+  const overlay = {
+    _handlers: {},
+    addEventListener(type, fn) { this._handlers[type] = fn; },
+    querySelector(sel) {
+      if (sel === '#hnp-m-bestfor-input') return input;
+      if (sel === '#hnp-m-bestfor-display') return display;
+      if (sel === '#hnp-m-err') return null;
+      const key = sel.replace('#', '');
+      return Object.prototype.hasOwnProperty.call(values, key) ? { value: values[key], focus() {} } : null;
+    },
+    querySelectorAll() { return []; },
+  };
+  const planner = Object.assign(mkMealPlanner(), {
+    activityKind(label) {
+      const a = String(label || '').toLowerCase();
+      if (/(run|jog)/.test(a)) return 'run';
+      if (/(cycl|bike|mtb|gravel)/.test(a)) return 'bike';
+      if (/(hik|trek|backpack)/.test(a)) return 'hike';
+      if (/(walk|ramble)/.test(a)) return 'walk';
+      return '';
+    },
+  });
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary({
+        listUserMeals() { return []; },
+        addMeal(raw) { added = raw; return Object.assign({ id: 'u_tag', userOwned: true }, raw); },
+      }),
+      MealPlanner: planner, HydrationScenarioCalculator: scenarioBridge(),
+      globalShowSharedModal() { return overlay; }, globalShowToast() {},
+    },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-add-meal]' ? {} : null) } });
+
+  const type = (text) => {
+    input.value = text;
+    input.handlers.keydown({ key: 'Enter', preventDefault() {} });
+  };
+  type('vegan');
+  t.assert(input.value === '' && input.attrs['aria-invalid'] !== 'true',
+    'a non-activity tag is accepted instead of flagged invalid');
+  t.assert(/data-hnp-bestfor-remove="vegan"/.test(display.innerHTML),
+    'the typed tag gets its own chip (got ' + display.innerHTML + ')');
+  t.assert(/>Vegan</.test(display.innerHTML),
+    'and is shown in the reader\u2019s own words, title-cased');
+  type('trail running');
+  t.assert(/data-hnp-bestfor-remove="run"/.test(display.innerHTML),
+    'an activity synonym folds into the kind the planner filters on');
+  type('vegan');
+  t.assert((display.innerHTML.match(/data-hnp-bestfor-remove="vegan"/g) || []).length === 1,
+    're-typing a tag does not add it twice');
+  type('   ');
+  t.assert(input.attrs['aria-invalid'] === 'true', 'an empty entry says so rather than pretending');
+
+  overlay._handlers.submit({ preventDefault() {} });
+  t.assert(added && Array.isArray(added.bestFor) && added.bestFor.indexOf('vegan') !== -1 &&
+    added.bestFor.indexOf('run') !== -1,
+    'the submit saves every tag, activity or not (got ' + JSON.stringify(added && added.bestFor) + ')');
+});
+
 // ── 6c. Favourites, duplicate, servings, aisle list, filters, bulk actions ──
 function mkRichLibrary(opts) {
   opts = opts || {};

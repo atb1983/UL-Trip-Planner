@@ -42,12 +42,16 @@
  *             changes. Allowed: cold-soak, one-pot, high-carb, quick-energy,
  *             one-hand, freeze-dried. Activity suitability is NOT a tag:
  *             see `bestFor` below, which is a real field the planner filters on.
- *   bestFor   the ACTIVITIES this meal suits: a closed list drawn from
- *             `MEAL_ACTIVITY_KINDS` (run, bike, hike, walk). Empty = no claim
- *             (it suits anything). This is the parameter autofill and the idea
- *             ranking read — a meal that does not name the trip's activity is
- *             filtered out of the fill and sorted last in the list, instead of
- *             each surface carrying its own guess about which meals suit what.
+ *   bestFor   what this meal suits. The ACTIVITIES are a closed list drawn from
+ *             `MEAL_ACTIVITY_KINDS` (run, bike, hike, walk), and empty = no
+ *             claim (it suits anything). This is the parameter autofill and the
+ *             idea ranking read — a meal that does not name the trip's activity
+ *             is filtered out of the fill and sorted last in the list, instead
+ *             of each surface carrying its own guess about which meals suit
+ *             what. A user meal may carry any other tag beside them ("vegan",
+ *             "kids"); `MealPlanner.mealBestFor` ignores entries outside the
+ *             vocabulary, so a custom tag is never read as "this trip does not
+ *             match".
  *   temps     the weather bands it actually suits (GearKit temp keys), so a
  *             freezing morning does not get a cold-soak breakfast suggested for
  *             it. Empty = any.
