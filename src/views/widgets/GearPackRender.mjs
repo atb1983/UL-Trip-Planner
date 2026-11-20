@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight, gearPackRowFit } from '/js/widgets/GearPackCore.mjs';
+import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, packCapacityL, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight, gearPackRowFit } from '/js/widgets/GearPackCore.mjs';
 // The collapsible-card switch has ONE owner. This card's ▾ is the same
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
@@ -1561,23 +1561,31 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       // `weightType` was counted into `carriedG` — the number this card's
       // capacity line and its "what's in the pack" roll-up are computed from.
       // Three copies of one question, three answers.
-      var itType = _rowCountsAs(nm, it);
-      if (itType === 'worn') continue; // worn — not in the pack
       var wt = Number(it.weight || 0);
       if (wt <= 0) continue;
       // Identify the backpack via the shared _isCarryItem (explicit flag or
-      // carry-layer classification — ONE source with the missing scan).
+      // carry-layer classification — ONE source with the missing scan) BEFORE
+      // the worn skip. A backpack IS worn, so asking "is this worn" first and
+      // skipping on yes dropped the pack itself out of this card whenever the
+      // classifier filed it under the worn layer (a hip belt named "Running
+      // Belt 1 L" filed as Backpack) — the load was then never compared to the
+      // pack's size at all.
       if (_isCarryItem(it)) {
         bp = it;
         bpWt = wt;
         continue; // its weight counts below with the rest of the carried set
       }
+      var itType = _rowCountsAs(nm, it);
+      if (itType === 'worn') continue; // worn — not in the pack
       if (itType !== 'consumable') {
         carriedG += wt;
         otherPacked++;
       }
     }
-    var capacityL = (bp && bp.capacityL != null && !isNaN(Number(bp.capacityL))) ? Number(bp.capacityL) : null;
+    // The size the pack STATES — stored field, comfort load, or its own name
+    // (packCapacityL). A name-only pack used to answer null here, so the whole
+    // capacity verdict was skipped for it (see packCapacityL).
+    var capacityL = packCapacityL(bp);
     var comfortG = (bp && bp.comfortWeightG != null && !isNaN(Number(bp.comfortWeightG))) ? Number(bp.comfortWeightG) : null;
     var load = _baseWeightAdvice(filtered, packed);
     // The mode delta: compare Ultralight vs Recommended for this trip.
@@ -1685,7 +1693,19 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
             '<span><b>Over comfort load</b> — ' + _fmtWt(totalG) + ' carried exceeds your pack\'s ~' + _fmtWt(comfortG) + ' recommended load.</span>' +
             '<span class="right">+' + _fmtWt(overG) + '</span></div>');
         }
-        if (utilizationPct > 90) {
+        // The LOAD does not fit the pack at all — a different verdict from
+        // "nearly full" (a 1 L hip pack carrying 2.31 kg is not 95% full, it
+        // is impossible), and the one this card used to stay silent about
+        // whenever the pack was name-only (user report 2026-11-20: "this
+        // backpack cannot carry that much").
+        if (totalG > capG) {
+          chips.push('<div class="gp-bp-chip gp-bp-chip--red"><span class="ic">&#9888;&#65039;</span>' +
+            '<span><b>' + _esc(_tR('widget.gearPack.advisory.overCapacity', 'Over capacity')) + '</b> — ' +
+            _esc(_tR('widget.gearPack.advisory.overCapacityHint', '{load} carried will not fit a {cap} L pack — this trip needs a bigger backpack.')
+              .split('{load}').join(_fmtWt(totalG))
+              .split('{cap}').join(String(capacityL))) + '</span>' +
+            '<span class="right">+' + _fmtWt(totalG - capG) + '</span></div>');
+        } else if (utilizationPct > 90) {
           chips.push('<div class="gp-bp-chip gp-bp-chip--amber"><span class="ic">&#127777;&#65039;</span>' +
             '<span><b>Nearly full</b> — ~' + Math.round(utilizationPct) + '% of capacity used. Dense gear may need strapping outside.</span>' +
             '<span class="right">' + Math.round(utilizationPct) + '%</span></div>');

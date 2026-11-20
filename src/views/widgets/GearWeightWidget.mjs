@@ -26,7 +26,7 @@
 // mutate the SAME pack state the Gear Pack widget reads. The two actions use
 // Core's canonical mutation transition rather than rebuilding checklist maps
 // in this side-card event handler.
-import { _getGhostPacked, _ghostRow, _readConfirmState, _persistConfirm, gearPackChecklistMutation, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackStorageKey, _isCarryItem, _rowCountsAs, gearResolvedWeight, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
+import { _getGhostPacked, _ghostRow, _readConfirmState, _persistConfirm, gearPackChecklistMutation, _normGearName, _packedKeySet, _packedKeyHas, gearPackChecklistProgress, gearPackPackedExtraRows, gearPackStorageKey, _isCarryItem, _rowCountsAs, packCapacityL, gearResolvedWeight, _thumb, _safeUrl } from '/js/widgets/GearPackCore.mjs';
 // Canonical packed-items summary builder (the SAME one the Gear Pack's 🎒
 // Summary modal renders) — the weight card's Summary button opens its own
 // modal with this shared markup so both surfaces never drift.
@@ -252,14 +252,25 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
   // capacity-scaled grams). Detection shares GearPackCore._isCarryItem with
   // the Edit Pack capacity advisory so the two surfaces name the same pack.
   function _packedBackpack(items, packedKeys) {
+    // The PACK is the carry item that can hold the most, not the first one in
+    // list order. A hip belt and the trip's pack are both carry items, and the
+    // hero names the trip's pack: a 150 g "Running Belt 1 L" used to headline a
+    // 2.31 kg pack because it happened to sit first in the checklist (user
+    // report 2026-11-20). An item that states no capacity never displaces one
+    // that does.
+    var best = null;
+    var bestCap = null;
     for (var i = 0; i < (items || []).length; i++) {
       var it = items[i];
       if (!it) continue;
       var nm = it.name || it.item || '';
       if (!nm || !_packedKeyHas(packedKeys, nm)) continue;
-      if (_isCarryItem(it)) return it;
+      if (!_isCarryItem(it)) continue;
+      var cap = packCapacityL(it);
+      if (best === null) { best = it; bestCap = cap; continue; }
+      if (cap != null && (bestCap == null || Number(cap) > Number(bestCap))) { best = it; bestCap = cap; }
     }
-    return null;
+    return best;
   }
 
   // Avatar: a real http(s) product image when the closet row has one,
@@ -278,14 +289,16 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
   // Meta line: name · capacity · pack weight, as plain text — no chips, no
   // accent colours (the hero states the number this card is about; the pack
   // line is context, so it stays quiet). Capacity and weight segments only
-  // render when the item actually carries them — never invent a litre or a
-  // gram for a name-only pack. Separators are CSS, not spans.
+  // render when the item actually STATES them — never invent a litre or a
+  // gram for a name-only pack. A size the name states ("Running Belt 1 L") is
+  // stated data, not an invention, and it is exactly what shows that the pack
+  // cannot carry the load. Separators are CSS, not spans.
   function _bpMetaHtml(bp) {
     if (!bp) return '';
     var parts = [];
     var nm = bp.name || bp.item || 'Backpack';
     parts.push('<span class="gw-bpw-pack-name">' + _esc(nm) + '</span>');
-    var capL = (bp.capacityL != null && !isNaN(Number(bp.capacityL))) ? Number(bp.capacityL) : null;
+    var capL = packCapacityL(bp);
     if (capL != null) {
       parts.push('<span class="gw-bpw-pack-cap">' + capL + ' L</span>');
     }
@@ -768,7 +781,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       bpwNum: (carryWt / 1000).toFixed(2),
       hasPack: !!packedBp,
       packKey: packedBp
-        ? ((packedBp.name || packedBp.item || '') + '|' + (packedBp.capacityL == null ? '' : packedBp.capacityL) + '|' + (Number(packedBp.weight) || 0))
+        ? ((packedBp.name || packedBp.item || '') + '|' + (packCapacityL(packedBp) == null ? '' : packCapacityL(packedBp)) + '|' + (Number(packedBp.weight) || 0))
         : '',
       actionsDisabled: actionsDisabled,
       actionTitle: _tGw('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first'),

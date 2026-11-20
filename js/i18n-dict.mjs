@@ -2859,6 +2859,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advisory.overTargetHint': 'move non-essential items or swap to lighter alternatives.',
     'widget.gearPack.advisory.baseWeight': 'Base Pack Weight',
     'widget.gearPack.advisory.ofTarget': 'of the 4.5 kg UL target',
+    'widget.gearPack.advisory.overCapacity': 'Over capacity',
+    'widget.gearPack.advisory.overCapacityHint': '{load} carried will not fit a {cap} L pack — this trip needs a bigger backpack.',
     // The DEAD WEIGHT segment's card. That tab audits weight that earned
     // nothing, so its caption weighs the pack AFTER the flagged rows are dealt
     // with and its chips name the row worth deciding about. The Base Pack
@@ -14540,6 +14542,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.advisory.overTargetHint': 'quita artículos no esenciales o cambia por alternativas más ligeras.',
     'widget.gearPack.advisory.baseWeight': 'Peso base del equipo',
     'widget.gearPack.advisory.ofTarget': 'del objetivo UL de 4,5 kg',
+    'widget.gearPack.advisory.overCapacity': 'Por encima de la capacidad',
+    'widget.gearPack.advisory.overCapacityHint': '{load} de carga no cabe en una mochila de {cap} L: este viaje necesita una mochila más grande.',
     'widget.gearPack.advisory.dwCaption': 'Mochila tras la limpieza',
     'widget.gearpack.modal.deadweight.updated': 'Equipo actualizado',
     'widget.gearpack.modal.deadweight.updatedHint': 'Tu revisión de la mochila está guardada.',

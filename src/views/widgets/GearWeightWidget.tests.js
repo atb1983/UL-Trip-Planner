@@ -725,6 +725,36 @@ async function runTests() {
     t.assert(!/gw-bpw-pack-cap/.test(nameHtml),
       'no capacity chip when the item carries no capacityL');
 
+    // A name-only pack that STATES its size is measured; a hip belt no longer
+    // stands in for the trip's pack when the pack is also on the checklist
+    // (user report 2026-11-20: a 150 g running belt headlined a 2.31 kg pack).
+    const loneBeltSb = buildSandbox({
+      lastApiResult: { totalList: [{ name: 'Running Belt 1 L', weight: 150, category: 'Backpack 🎒', isBackpack: true }] },
+      storage: { 'td_gear_checklist': JSON.stringify({ 'Running Belt 1 L': true }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), loneBeltSb.sandbox);
+    const loneBeltSlot = buildMockSlot();
+    loneBeltSb.sandbox.window.mountGearWeightWidget(loneBeltSlot);
+    const loneBeltHtml = loneBeltSlot._innerHTML;
+    t.assert(loneBeltHtml.indexOf('gw-bpw-pack-cap') !== -1 && loneBeltHtml.indexOf('1 L') !== -1,
+      'a pack whose NAME states its size states it (1 L) — nothing invented, nothing hidden');
+
+    const twoPacksSb = buildSandbox({
+      lastApiResult: {
+        totalList: [
+          { name: 'Running Belt 1 L', weight: 150, category: 'Backpack 🎒', isBackpack: true },
+          { name: 'Kestrel 28', weight: 1200, isBackpack: true, capacityL: 28 },
+        ],
+      },
+      storage: { 'td_gear_checklist': JSON.stringify({ 'Running Belt 1 L': true, 'Kestrel 28': true }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), twoPacksSb.sandbox);
+    const twoPacksSlot = buildMockSlot();
+    twoPacksSb.sandbox.window.mountGearWeightWidget(twoPacksSlot);
+    const twoPacksHtml = twoPacksSlot._innerHTML;
+    t.assert(twoPacksHtml.indexOf('Kestrel 28') !== -1 && twoPacksHtml.indexOf('Running Belt 1 L') === -1,
+      'the hero names the pack that can carry the load, not the hip belt');
+
     // Non-backpack-only pack: Tent alone never grows has-pack.
     const noBpSb = buildSandbox({
       lastApiResult: { totalList: [{ name: 'Tent', weight: 1200, weightType: 'carry' }] },

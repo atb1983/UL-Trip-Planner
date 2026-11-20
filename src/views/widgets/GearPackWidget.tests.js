@@ -1411,6 +1411,19 @@ async function runTests() {
     t.assert((heavy.match(/class="gc-card gp-bp-advisory"/g) || []).length === 1,
       'one card, not two components side by side');
 
+    // A name-only 1 L hip pack carrying 2.45 kg: impossible, not "nearly
+    // full" — and the card states it instead of staying silent because the
+    // pack never stored a capacityL (user report 2026-11-20: "this backpack
+    // cannot carry that much").
+    const beltPack = sb.sandbox._buildBackpackAdvisory([
+      { name: 'Running Belt 1 L', weight: 150, category: 'Backpack 🎒', isBackpack: true },
+      { name: 'Quilt', weight: 2300, category: 'Sleep' },
+    ], { 'Running Belt 1 L': true, Quilt: true });
+    t.assert(beltPack.indexOf('Over capacity') !== -1,
+      'a load bigger than the pack states "Over capacity" (got ' + beltPack.slice(0, 240) + ')');
+    t.assert(beltPack.indexOf('1 L') !== -1 && beltPack.indexOf('Nearly full') === -1,
+      'and names the size the pack came in, instead of calling 245% "nearly full"');
+
     // 3. A dialed pack (carry weight inside the 4.5 kg target): there is
     //    nothing to advise, so no advice chip — the capacity verdict is the
     //    whole message.
