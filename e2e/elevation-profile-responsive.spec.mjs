@@ -103,7 +103,7 @@ async function probeCard(page) {
   return page.evaluate(() => {
     const slot = document.getElementById('slot-elevation-at');
     const card = slot && slot.querySelector('.elevation-profile-widget');
-    const chart = slot && slot.querySelector('.ep-chart--scrub');
+    const chart = slot && slot.querySelector('.ep-chart');
     const svg = chart && chart.querySelector('svg');
     const rect = (el) => (el && el.getBoundingClientRect ? el.getBoundingClientRect() : null);
     const cb = rect(card), chb = rect(chart), sb = rect(svg);
@@ -117,8 +117,6 @@ async function probeCard(page) {
         }
       });
     }
-    const stats = slot && slot.querySelector('.ep-scrub-stats');
-    const stb = rect(stats);
     return {
       hasSlot: !!slot,
       hasCard: !!card,
@@ -126,9 +124,6 @@ async function probeCard(page) {
       card: cb ? { w: Math.round(cb.width), h: Math.round(cb.height) } : null,
       chart: chb ? { w: Math.round(chb.width), h: Math.round(chb.height) } : null,
       svg: sb ? { w: Math.round(sb.width), h: Math.round(sb.height) } : null,
-      stats: stb ? { w: Math.round(stb.width), h: Math.round(stb.height) } : null,
-      statsTop: stb ? Math.round(stb.top) : null,
-      chartBottom: chb ? Math.round(chb.bottom) : null,
       chartOverflow: chart ? getComputedStyle(chart).overflow : null,
       chartHeightCss: chart ? getComputedStyle(chart).height : null,
       // What is drawn where the "‹ Briefing" chip was seen in the screenshot —
@@ -142,17 +137,6 @@ async function probeCard(page) {
           inCard: !!(card && card.contains(el))
         }));
       })(),
-      statsScroll: stats ? stats.scrollWidth - stats.clientWidth : null,
-      // The readout must be PAINTED, not merely present: its bottom has to sit
-      // inside the card's box, or the fixed-height chart clipped it.
-      statsVisible: !!(stats && stb && cb && stb.height > 0 && stb.bottom <= cb.bottom + 1),
-      // What the auto-height chart box now contains — the stops legend and the
-      // stats row are both children, and the card's old fixed height hid both.
-      chartChildren: chart ? Array.from(chart.children).map((el) => ({
-        cls: String(el.className && el.className.baseVal !== undefined ? el.className.baseVal : el.className || el.tagName).slice(0, 40),
-        h: Math.round(el.getBoundingClientRect().height)
-      })) : [],
-      km: (slot && slot.querySelector('[data-ep-km]') || {}).textContent || null,
       // The profile LINE itself: a chart can have its axis, its cursor and its
       // stats and still draw no curve, so read the path the browser got.
       spark: (() => {
@@ -174,18 +158,24 @@ async function probeCard(page) {
   });
 }
 
-/** Open the full-profile dialog by TAPPING the card's chart (a click with no
- *  drag — that is the gesture the scrubber treats as "show me this bigger"). */
+/** Open the full-profile dialog through its own seam.
+ *
+ *  The COMPACT card no longer opens it (user request 2026-11-20: the card's
+ *  chart is a static reading, not a hidden tap target). The dialog itself is
+ *  unchanged and still the full widget's surface, so this spec keeps measuring
+ *  it at both widths. */
 async function openDialog(page) {
-  const box = await page.evaluate(() => {
-    const el = document.querySelector('#slot-elevation-at .ep-chart--scrub');
-    if (!el) return null;
-    el.scrollIntoView({ block: 'center', behavior: 'instant' });
-    const b = el.getBoundingClientRect();
-    return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height / 2) };
+  await page.evaluate(() => {
+    const route = JSON.parse(localStorage.getItem('td_saved_routes') || '[]')[0];
+    const E = window.ElevationProfile;
+    const pts = E.extractPoints(route);
+    const km = Number(route.distance) || 0;
+    const stops = typeof E.stopsAlongRoute === 'function' ? E.stopsAlongRoute(route, pts, km) : [];
+    E.openProfileDialog({
+      pts: pts, totalKm: km, stops: stops, routeName: route.name || '',
+      formatElev: (m) => Math.round(m) + ' m', title: 'Elevation profile'
+    });
   });
-  if (!box) throw new Error('the elevation chart is not on screen');
-  await page.mouse.click(box.x, box.y);
   await page.waitForSelector('#ep-profile-detail .ep-dt-chart', { timeout: 10_000 });
   await page.waitForTimeout(250);
 }
@@ -261,13 +251,11 @@ test.describe('Active Trip elevation card + full profile, desktop width', () => 
     await page.waitForTimeout(1300);
     const card = await probeCard(page);
     console.log('[elevation card @1280]', JSON.stringify(card));
-    expect(card.hasChart, 'the trip route produced a scrubber chart').toBe(true);
+    expect(card.hasChart, 'the trip route produced a chart').toBe(true);
     expect(card.card.w).toBeGreaterThan(300);
     expect(card.chart.h).toBeGreaterThan(40);
     expect(card.chart.h).toBeLessThan(260);
     expect(card.overflow, 'nothing in the card spills its right edge').toEqual([]);
-    expect(card.statsScroll).toBeLessThanOrEqual(1);
-    expect(card.statsVisible, 'the km / +m -m / steep readout is painted under the chart').toBe(true);
     expect(card.spark && card.spark.dLen > 100, 'the profile line has a real path').toBe(true);
     expect(card.spark.dash, 'the draw-in animation has settled').toMatch(/^0(px)?$/);
     expect(card.docOverflow).toBe(false);
@@ -311,8 +299,6 @@ test.describe('Active Trip elevation card + full profile, phone width', () => {
     expect(card.card.w).toBeLessThanOrEqual(390);
     expect(card.chart.h).toBeGreaterThan(40);
     expect(card.overflow, 'nothing in the card spills its right edge at 390px').toEqual([]);
-    expect(card.statsScroll).toBeLessThanOrEqual(1);
-    expect(card.statsVisible, 'the readout is painted at 390px too').toBe(true);
     expect(card.spark && card.spark.dLen > 100, 'the profile line has a real path').toBe(true);
     expect(card.spark.dash, 'the draw-in animation has settled').toMatch(/^0(px)?$/);
     expect(card.docOverflow).toBe(false);
