@@ -298,6 +298,25 @@ globalThis.tdWirePresetPopovers = function tdWirePresetPopovers(canvasEl) {
     var btn = tgt && typeof tgt.closest === 'function' ? tgt.closest('[data-preset-info]') : null;
     if (btn) hide();
   });
+  // Hide on tap/click of the CTA itself or anywhere outside the popover.
+  banner.addEventListener('click', function (ev) {
+    var tgt = ev && ev.target;
+    var btn = tgt && typeof tgt.closest === 'function' ? tgt.closest('[data-preset-info]') : null;
+    if (btn) {
+      if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+      hide();
+    }
+  });
+  if (!pop.__tdPresetDocHideWired) {
+    pop.__tdPresetDocHideWired = true;
+    document.addEventListener('click', function (ev) {
+      if (!pop.classList || typeof pop.classList.contains !== 'function' || !pop.classList.contains('show')) return;
+      var tgt = ev && ev.target;
+      if (tgt && typeof tgt.closest === 'function' && tgt.closest('.td-preset-popover')) return;
+      if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+      hide();
+    }, true);
+  }
 };
 
 /* ── A measured place distance is not yet a trip ─────────────────────────
