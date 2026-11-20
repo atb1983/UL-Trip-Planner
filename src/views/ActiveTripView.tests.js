@@ -17141,6 +17141,39 @@ tester.group('globalOpenActiveTripMap opens the full MapPanel read-only with the
     'RT-2: a saved route with no transportMode derives its profile from route.activity');
   tester.assert(route5.routeId === 'r9' && route5.waypoints.length === 2,
     'RT-2: the saved-route branch still resolves the route itself');
+
+  // (f) A loaded route's own MEASUREMENTS ride along with its stops (user
+  //     report 2026-11-20: the Trip Route card stated 3,9 km for a 14,4 km
+  //     imported route because this handoff carried the geometry but not the
+  //     distance the record already knew — so the card re-measured the two-stop
+  //     straight line and priced the completion estimate off it). A round trip
+  //     travels the line back, so its totals double: the same rule the hero
+  //     distance chip and the designer's route card already apply.
+  const win6 = makeDefaultSandboxWindow();
+  win6.__lsStore['td_shell_designer_draft'] = JSON.stringify({
+    origin: 'Base', activity: 'hike', routeId: 'r10', startDate: '2026-08-09',
+  });
+  win6.SavedRoutesPanel = {
+    getRoutes: function () {
+      return [{ id: 'r10', name: 'Trail Corto', activity: 'hiking', statsSource: 'measured',
+        distance: 14.4, ascent: 187, descent: 228, duration: 3300,
+        waypoints: [{ name: 'Start', lat: 40.1, lon: -3.1 }, { name: 'Finish', lat: 40.4, lon: -3.4 }] }];
+    },
+  };
+  const route6 = runOrchestratorInSandbox(win6).window.globalGetActiveTripRoute();
+  tester.assert(route6.distance === 14.4 && route6.ascent === 187 && route6.descent === 228
+    && route6.duration === 3300 && route6.statsSource === 'measured' && route6.activity === 'hiking',
+    'a loaded route hands its own distance/climb/duration + activity to the widget (got '
+      + JSON.stringify({ d: route6.distance, a: route6.ascent, t: route6.duration, act: route6.activity }) + ')');
+
+  const win7 = makeDefaultSandboxWindow();
+  win7.__lsStore['td_shell_designer_draft'] = JSON.stringify({
+    origin: 'Base', activity: 'hike', routeId: 'r10', roundTrip: true, startDate: '2026-08-09',
+  });
+  win7.SavedRoutesPanel = win6.SavedRoutesPanel;
+  const route7 = runOrchestratorInSandbox(win7).window.globalGetActiveTripRoute();
+  tester.assert(route7.distance === 28.8 && route7.duration === 6600,
+    'a round trip doubles the line it travels twice (got ' + route7.distance + ' km / ' + route7.duration + 's)');
 });
 
 

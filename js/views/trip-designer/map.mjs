@@ -1320,17 +1320,24 @@ globalThis.tdApplyRoute = function tdApplyRoute(canvasEl, route) {
       if (_routeApplied) _routeApplied.distance = route.distance;
       if (typeof tdRefreshDetailPillLabels === 'function') tdRefreshDetailPillLabels(canvasEl);
     }
-    // Activity: the route's activity is a default, so it only fills an empty
-    // trip — an activity the user already chose is never overwritten. It must
+    // Activity: while a library route is APPLIED it owns the activity — the
+    // route states what it was made for, so loading one takes it over instead
+    // of leaving whatever activity the trip had before (a hiking track read
+    // "trail run" because the earlier choice was never overwritten: user
+    // report 2026-11-20). Removing the route restores the trip's own choice
+    // from `_tdRouteFieldBackup`, which already snapshots `activity`. It must
     // be written in DESIGNER vocabulary ('hike', not the route's 'hiking'):
     // the form, the gear/intensity logic and the name autofill all key off the
     // base form, so storing the route's -ing id left the trip with an activity
     // nothing downstream recognised (and no radio option to show for it).
-    if (route.activity && !state.activity) {
+    if (route.activity) {
       var _actId = tdRouteActivityDesignerId(route.activity);
-      tdSetField(canvasEl, 'activity', _actId);
-      tdSyncActivityGrid(canvasEl, _actId);
-      if (_routeApplied) _routeApplied.activity = _actId;
+      // An unmapped/unknown activity states nothing — never blank a valid choice.
+      if (_actId) {
+        tdSetField(canvasEl, 'activity', _actId);
+        tdSyncActivityGrid(canvasEl, _actId);
+        if (_routeApplied) _routeApplied.activity = _actId;
+      }
     }
     // Trip name: same rule — never clobber a name the user typed, but replace
     // the auto-generated placeholder with the route's real name. Order

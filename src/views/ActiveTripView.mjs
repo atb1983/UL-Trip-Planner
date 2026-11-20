@@ -25584,9 +25584,25 @@ function globalGetActiveTripRoute() {
     var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
     if (RH && typeof RH.resolveActiveRoute === 'function') {
       var resolved = RH.resolveActiveRoute(draft, { synthesize: true, coordsOnly: true });
+      // The route's OWN numbers ride along (user report 2026-11-20: the Trip
+      // Route card stated 3,9 km for a 14,4 km imported route). This handoff
+      // used to carry stops + geometry but not the distance the record already
+      // knew, so the card re-measured a two-stop line and got the straight hop
+      // — and priced the completion estimate off it. A round trip travels the
+      // line back, so its totals double: the same rule `tdTripDistanceKm` and
+      // the designer's route card already apply.
+      var rtScale = (draft && draft.roundTrip) ? 2 : 1;
+      var rtNum = function (v) { return (typeof v === 'number' && isFinite(v)) ? v : null; };
+      var scaled = function (v) { var n = rtNum(v); return n == null ? null : n * rtScale; };
       return {
         routeId: resolved.routeId, routeName: resolved.routeName,
         routeFeature: resolved.routeFeature, transportMode: resolved.transportMode,
+        activity: resolved.activity || draft.activity || '',
+        distance: scaled(resolved.distance),
+        ascent: scaled(resolved.ascent),
+        descent: scaled(resolved.descent),
+        duration: scaled(resolved.duration),
+        statsSource: resolved.statsSource || null,
         waypoints: atRoundTripRouteWaypoints(draft, resolved.waypoints),
         pendingNames: resolved.pendingNames
       };
@@ -25596,6 +25612,8 @@ function globalGetActiveTripRoute() {
   // geometry (the shared bridge is always present in the built app).
   return { routeId: null, routeName: '', routeFeature: null,
     transportMode: atTransportForActivity(draft && draft.activity),
+    activity: (draft && draft.activity) || '',
+    distance: null, ascent: null, descent: null, duration: null, statsSource: null,
     waypoints: [], pendingNames: [] };
 }
 
