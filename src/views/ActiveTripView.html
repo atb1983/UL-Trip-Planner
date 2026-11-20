@@ -4979,16 +4979,52 @@
   /* The hero's shared status line (TripSummaryChips.buildHeroSubline) — the
      SAME reading as the Dashboard hero's sub, so both heroes state the daylight
      window and the route identically. One line, ellipsised. */
+  .ha-sub-slot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    margin-top: 1px;
+    min-width: 0;
+  }
+  .ha-sub-slot[hidden] { display: none; }
+  .ha-sub-slot > .ha-sub-hint,
+  .ha-sub-slot > .ha-sub {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
   .ha-sub {
     font-size: 11px;
     line-height: 1.45;
     color: var(--text-secondary, #94a3b8);
-    margin-top: 1px;
+    margin-top: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .ha-sub[hidden] { display: none; }
+  .ha-sub-hint {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--text-muted, #64748b);
+    letter-spacing: 0.2px;
+    cursor: default;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .ha-sub-hint .hint-dot {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.2);
+    flex-shrink: 0;
+  }
 
   /* Smooth value transitions for hero live data. */
   .ha-title,
@@ -5724,19 +5760,28 @@
   }
 
   /* Hero subline: revealed on hover/focus like the chips-slot secondary reading,
-     but always keeps its box so the hero height never jumps. When the subline has
-     no content, JS sets [hidden] (display:none) so no empty space is reserved. */
+     but always keeps its box so the hero height never jumps. The hint occupies the
+     same slot at rest; when the subline has no content JS hides the slot so no
+     empty space is reserved. */
   .at-hero:not(:hover):not(:focus-within) .ha-sub {
     visibility: hidden;
     pointer-events: none;
+  }
+  .at-hero:not(:hover):not(:focus-within) .ha-sub-hint {
+    visibility: visible;
   }
   .at-hero:hover .ha-sub,
   .at-hero:focus-within .ha-sub {
     visibility: visible;
     pointer-events: auto;
   }
+  .at-hero:hover .ha-sub-hint,
+  .at-hero:focus-within .ha-sub-hint {
+    visibility: hidden;
+  }
   @media (hover: none) {
     .ha-sub { visibility: visible; pointer-events: auto; }
+    .ha-sub-hint { visibility: hidden; }
   }
 
   /* Merged hero pills (user request): date + duration and activity +

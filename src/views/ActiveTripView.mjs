@@ -1785,9 +1785,17 @@ var AT_HERO_TEMPLATE = `
             reading the Dashboard hero's [data-bind="hero-sub"] renders
             (daylight window · route, ↔ for a round trip, a countdown before
             the start). One builder, so the two heroes cannot disagree about
-            one trip (user request 2026-11-18). -->
-       <div class="ha-sub" id="at-hero-sub" hidden>
-         <span data-bind="at-hero-sub"></span>
+            one trip (user request 2026-11-18). The hint and sub share one slot so
+            the rest-state hint can replace the hover-revealed sub without moving
+            the hero (same height-stable pattern as #at-chips-slot). -->
+       <div class="ha-sub-slot" id="at-hero-sub-slot" hidden>
+         <div class="ha-sub-hint" id="at-hero-sub-hint" aria-hidden="true">
+           <span class="hint-dot"></span><span class="hint-dot"></span><span class="hint-dot"></span>
+           <span id="at-hero-sub-hint-text" data-i18n="at.hero.sub.hint">Trip details</span>
+         </div>
+         <div class="ha-sub" id="at-hero-sub">
+           <span data-bind="at-hero-sub"></span>
+         </div>
        </div>
      </div>
     <div class="ha-spacer"></div>
@@ -18244,6 +18252,7 @@ function atRefreshHeroTitle(canvas, draft) {
 function atHydrateHeroSubline(canvas) {
   if (!canvas || typeof canvas.querySelector !== 'function') return;
   var wrap = canvas.querySelector('#at-hero-sub');
+  var slot = canvas.querySelector('#at-hero-sub-slot');
   var textEl = canvas.querySelector('[data-bind="at-hero-sub"]');
   if (!textEl) return;
   var draft = atReadTripDraft() || atReadRawTripDraft() || {};
@@ -18263,7 +18272,15 @@ function atHydrateHeroSubline(canvas) {
   else if (textEl.textContent !== undefined) textEl.textContent = line;
   // Mirror to textContent for non-DOM test mocks that only capture text writes.
   if (textEl && textEl.nodeType !== 1 && 'textContent' in textEl) textEl.textContent = line;
-  if (wrap) wrap.hidden = !line;
+  // When no content, collapse the slot (and wrap fallback) so no empty space is
+  // reserved. When content exists, keep the slot/wrap in flow and let
+  // visibility/pointer-events swap between the rest-state hint and the hover sub.
+  if (slot) {
+    slot.hidden = !line;
+    if (wrap) wrap.hidden = false;
+  } else if (wrap) {
+    wrap.hidden = !line;
+  }
 }
 
 function atHydrateHeaderFromDraft(canvas) {
