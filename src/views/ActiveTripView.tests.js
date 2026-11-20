@@ -16705,6 +16705,53 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(routeHost.innerHTML.indexOf('Return') === -1,
     'a trip with a destination does not also print a return leg');
 
+  // A REACHED STOP WEARS ITS CHECK-IN (user request 2026-11-20: "make the
+  // timeline row show the check-in state so it agrees with the hero and route
+  // card"). The hero and the route card already treat a checked-in stop as
+  // reached; the plan row must state the same thing — done, with the stamp,
+  // and no second check-in door.
+  var prevCheckedStub = w.WaypointCheckins;
+  var prevCheckedRoute = w.RouteUiHelpers;
+  try {
+    w.RouteUiHelpers = {
+      resolveActiveRoute: function () {
+        return { waypoints: [{ name: 'Trailhead' }, { name: 'Ridge' }, { name: 'Summit' }] };
+      }
+    };
+    w.WaypointCheckins = {
+      RETURN_WP_ID: '__return__',
+      waypointId: function (wp, i) { return 'wp-' + i; },
+      loadCheckins: function () {
+        return [{ wpId: 'wp-2', routeKey: 'default', timestamp: '2099-01-01T12:03:00' }];
+      },
+      sinceFilter: function (list) { return list; },
+      tripStartMs: function () { return Date.parse('2099-01-01T08:00:00'); }
+    };
+    var STARTED_PLAN = Object.assign({}, CS, { startedAt: Date.parse('2099-01-01T08:00:00') });
+    var checkedRows = w.atBuildTripTimelineRows(START_2099, STARTED_PLAN);
+    var checkedDest = checkedRows.filter(function (r) { return r.kind === 'destination'; })[0];
+    tester.assert(!!checkedDest && checkedDest.vars
+      && checkedDest.vars.checkedAt === Date.parse('2099-01-01T12:03:00'),
+      'a check-in at the destination stamps that plan row (got '
+        + JSON.stringify(checkedDest && checkedDest.vars) + ')');
+    var checkedHost = { innerHTML: '' };
+    w.atRenderBriefingTimeline(
+      { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? checkedHost : null; } },
+      START_2099, STARTED_PLAN);
+    tester.assert(/is-done[^>]*data-at-tl-kind="destination"/.test(checkedHost.innerHTML)
+      && checkedHost.innerHTML.indexOf('Checked in') !== -1,
+      'the rendered destination row is done and says when (got '
+        + checkedHost.innerHTML.slice(0, 900) + ')');
+    tester.assert(!/data-at-tl-checkin="Summit"/.test(checkedHost.innerHTML),
+      'a reached destination is no longer offered as a check-in door');
+    // The same check-in does NOT stamp a stop the user has not reached.
+    tester.assert(!/is-done[^>]*data-at-tl-kind="eta"/.test(checkedHost.innerHTML),
+      'an unchecked stop keeps its pending state');
+  } finally {
+    w.WaypointCheckins = prevCheckedStub;
+    w.RouteUiHelpers = prevCheckedRoute;
+  }
+
   // A planned start is DYNAMIC (user request 2026-11): while it is still ahead
   // the row states how long, and once the clock has passed it with no start
   // recorded the row turns amber. The absolute stamp stays in the time cell;
