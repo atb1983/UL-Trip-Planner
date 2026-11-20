@@ -16546,6 +16546,22 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(/at-tl-row is-past[^>]*data-at-tl-kind="sunrise"|is-past[^>]*data-at-tl-kind="sunset"/.test(earlierHost.innerHTML)
     || earlierHost.innerHTML.indexOf('is-past') !== -1,
     'a past context row is dimmed rather than struck');
+  // A FINISHED trip's summary is a record, so it folds nothing (user request
+  // 2026-11-20: "if timeline shown in the summary we need to show everything,
+  // without the earlier entries collapsed"). The same started trip asked for
+  // expandEarlier renders its start history inline and no disclosure.
+  var expandedHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline(
+    { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? expandedHost : null; } },
+    PAST_CAMP, CS, { expandEarlier: true });
+  // The host carries the timeline stylesheet, whose `.at-tl-earlier` rule is a
+  // CSS mention, not a disclosure — count the MARKUP only.
+  var foldMarkup = (expandedHost.innerHTML.match(/class="at-tl-earlier"/g) || []).length;
+  tester.assert(foldMarkup === 0,
+    'a summary timeline folds nothing (found ' + foldMarkup + ' disclosure(s))');
+  tester.assert(expandedHost.innerHTML.indexOf('Trip started') !== -1
+    && expandedHost.innerHTML.indexOf('Trip created') !== -1,
+    'and states the start history inline');
   tester.assert(/at-tl-row is-pending[^>]*data-at-tl-kind="camp"/.test(intervalHost.innerHTML),
     'a camp still ahead is an empty pill (got ' + intervalHost.innerHTML.slice(0, 900) + ')');
   tester.assert(intervalHost.innerHTML.indexOf('Jan 1 · 18:40') !== -1,

@@ -896,6 +896,15 @@ async function runTests() {
     sbOff.window.mountJournalFull(tlSlot, { mode: 'summary', readOnly: true, trip, tab: 'timeline' });
     t.assert(tlSlot._innerHTML.indexOf('jfs-timeline-host') !== -1,
       'Timeline tab renders its log host');
+    // FINISHED-trip log shows every row inline (user request 2026-11-20: "if
+    // timeline shown in the summary we need to show everything, without the
+    // earlier entries collapsed"): the mount asks the renderer to expand.
+    const tlOpts = [];
+    sbOff.window.atRenderBriefingTimeline = function (panel, draft, cs, opts) { tlOpts.push(opts || {}); };
+    const tlSlot2 = buildMockSlot();
+    sbOff.window.mountJournalFull(tlSlot2, { mode: 'summary', readOnly: true, trip, tab: 'timeline' });
+    t.assert(tlOpts.length === 1 && tlOpts[0].expandEarlier === true && tlOpts[0].hideChecks === true,
+      'the summary timeline asks for expanded history (got ' + JSON.stringify(tlOpts[0] || null) + ')');
     // NOTE: assert on the pill BUTTON markup (data-jfs-day), not the
     // jfs-day-pills class — that class name also appears inside the
     // injected print stylesheet (JF_PRINT_CSS), which made the old

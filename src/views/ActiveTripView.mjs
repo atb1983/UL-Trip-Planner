@@ -10656,6 +10656,11 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     var rows = atBuildTripTimelineRows(draftNow, csNow, 0, (optsIn && optsIn.sources) || null);
     var filtersHtml = atTimelineFiltersHtml(draftNow, rows);
     var showStructure = !(optsIn && optsIn.hideChecks === true);
+    // A FINISHED trip's log is a record, so nothing in it is "earlier" — the
+    // summary tab asks for every row inline (user request 2026-11-20: "if
+    // timeline shown in the summary we need to show everything, without the
+    // earlier entries collapsed"). The live trip keeps the fold.
+    var noFoldEarlier = !!(optsIn && (optsIn.expandEarlier === true || optsIn.summary === true));
     // Whether THIS trip has actually started decides if a passed start time is
     // late or merely history — answered once from the rows, so a started trip
     // never carries a warning beside its own "Trip started" entry.
@@ -10759,7 +10764,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     // Pre-departure checks lead the log before departure; once started they
     // belong in Earlier (before created/started) in their original order.
     var checksFolded = false;
-    if (foldStartHistory && structureOn && checksHtml) {
+    if (!noFoldEarlier && foldStartHistory && structureOn && checksHtml) {
       earlierPlaced = true;
       earlierRows += checksHtml;
       // The checklist is SEVERAL rows in the body, so the disclosure counts the
@@ -11011,7 +11016,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       var isStartHistoryRow = foldStartHistory && (row.kind === 'created' || row.kind === 'started');
       var skipEarlier = !!AT_TIMELINE_EARLIER_SKIP[row.kind];
       if (isStartHistoryRow) skipEarlier = false;
-      if (tripHasStarted && !skipEarlier && (isStartHistoryRow || row.at < earlierCut)) {
+      if (!noFoldEarlier && tripHasStarted && !skipEarlier && (isStartHistoryRow || row.at < earlierCut)) {
         if (!earlierPlaced) { earlierPlaced = true; html += '__AT_TL_EARLIER__'; }
         earlierRows += rowHtml;
         earlierCount++;
