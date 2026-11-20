@@ -6421,48 +6421,35 @@ function mountActiveTripFull(slotEl, props) {
   // ── Route tab: check-in button ─────────────────────────────────────
   if (atfRouteViewOn) {
     var checkinBtn = slotEl.querySelector('#atf-route-checkin');
+    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    // Declared ONCE for the press and for the repaint below (which also runs
+    // when another surface checks in), so both re-read the loop state the same
+    // way.
+    var _isRoundTrip = !!roundTrip && _totalWps === 1;
+    var startWpId = (WC && typeof WC.waypointId === 'function')
+      ? WC.waypointId(routeWps[0], 0)
+      : 'wp-0';
+    var returnWpId = (WC && WC.RETURN_WP_ID) ? String(WC.RETURN_WP_ID) : 'wp-return';
     if (checkinBtn && checkinBtn.addEventListener) {
       checkinBtn.addEventListener('click', function () {
         var wpIdx = parseInt(checkinBtn.getAttribute('data-atf-wp-idx'), 10);
         if (isNaN(wpIdx) || wpIdx < 0 || wpIdx >= routeWps.length) return;
-        var _isRoundTrip = !!roundTrip && _totalWps === 1;
-        var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
-        // Canonical id (WaypointCheckins.waypointId: the waypoint's own id, else
-        // 'wp-<index>') — the same id the check-in widget and the AT hero band
-        // use, so a check-in here advances them instead of only this panel.
-        // The legacy '<routeKey>-<index>' form stays readable on the way in.
-        var wpId = (WC && typeof WC.waypointId === 'function')
-          ? WC.waypointId(routeWps[wpIdx], wpIdx)
-          : 'wp-' + wpIdx;
-        var startWpId = (WC && typeof WC.waypointId === 'function')
-          ? WC.waypointId(routeWps[0], 0)
-          : 'wp-0';
-        var returnWpId = (WC && WC.RETURN_WP_ID) ? String(WC.RETURN_WP_ID) : 'wp-return';
-        var existing = [];
-        try { existing = (WC && window.localStorage) ? (WC.loadCheckins(window.localStorage, _routeKey) || []) : []; } catch (_) { existing = []; }
-        var _seenStart = false;
-        var _seenReturn = false;
-        for (var _ci0 = 0; _ci0 < existing.length; _ci0++) {
-          var _cid0 = existing[_ci0] && existing[_ci0].wpId ? String(existing[_ci0].wpId) : '';
-          if (_cid0 === String(startWpId)) _seenStart = true;
-          if (_cid0 === String(returnWpId)) _seenReturn = true;
-        }
-        // Quick/round trip: first check-in = departed/start, second = return.
-        var _recordReturn = _isRoundTrip && _seenStart && !_seenReturn;
-        var _recordWpId = _recordReturn ? returnWpId : wpId;
-        var now = Date.now();
         var wp = routeWps[wpIdx];
-        var rec = { wpId: _recordWpId, routeKey: _routeKey, timestamp: now };
-        if (wp && typeof wp.lat === 'number' && typeof wp.lon === 'number') {
-          rec.lat = wp.lat;
-          rec.lon = wp.lon;
-        }
-        try {
-          if (WC && typeof WC.recordCheckin === 'function' && typeof WC.saveCheckins === 'function' && window.localStorage) {
-            var updated = WC.recordCheckin(existing, rec);
-            WC.saveCheckins(updated, window.localStorage);
-          }
-        } catch (_) {}
+        // ONE writer (`WaypointCheckins.checkIn`): the store owns the canonical
+        // id, the loop's return rule, the coordinates and the announcement, so
+        // this press moves the hero band, the Trip Route card and the Trip
+        // Dialer through the same record instead of a per-surface copy (user
+        // request 2026-11-20).
+        var _res = (WC && typeof WC.checkIn === 'function')
+          ? WC.checkIn(window.localStorage, null, {
+            waypoints: routeWps,
+            index: wpIdx,
+            routeKey: _routeKey,
+            roundTrip: _isRoundTrip,
+            totalWps: _totalWps
+          })
+          : { ok: false };
+        var _recordReturn = !!(_res && _res.returned);
         // Toast
         try {
           if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
@@ -6472,7 +6459,13 @@ function mountActiveTripFull(slotEl, props) {
             window.globalShowToast(_t('widget.activeTrip.status.checkedInToast', '✅ Checked in: {name}').replace('{name}', String(_toastName || '')), 'success');
           }
         } catch (_) {}
-        // In-place update: refresh progress bar + next waypoint without full re-mount
+        _paintRouteProgress();
+      });
+      // In-place repaint: refresh progress bar + next waypoint without a full
+      // re-mount. It is the SAME function the store's announcement runs, so a
+      // check-in pressed here and one pressed on the Trip Route card reach
+      // identical state (user request 2026-11-20).
+      var _paintRouteProgress = function () {
         try {
           var _freshCheckins = (WC && window.localStorage) ? (WC.loadCheckins(window.localStorage, _routeKey) || []) : [];
           var _newChecked = {};
@@ -6569,7 +6562,20 @@ function mountActiveTripFull(slotEl, props) {
             }
           }
         } catch (_) {}
-      });
+      };
+      // A check-in from ANY surface moves this pane too: the store announces
+      // every write, so the panel re-reads instead of keeping the progress and
+      // next stop it mounted with until the tab is reopened.
+      try {
+        var _atfCheckinEvent = (WC && WC.EVENT) ? WC.EVENT : 'td:waypoint-checkin';
+        window.addEventListener(_atfCheckinEvent, _paintRouteProgress);
+        var _prevCheckinCleanup = (typeof slotEl.__atfCleanup === 'function') ? slotEl.__atfCleanup : null;
+        slotEl.__atfCleanup = function () {
+          try { window.removeEventListener(_atfCheckinEvent, _paintRouteProgress); } catch (_) {}
+          if (typeof _prevCheckinCleanup === 'function') { try { _prevCheckinCleanup(); } catch (_) {} }
+          slotEl.__atfCleanup = null;
+        };
+      } catch (_) {}
     }
   }
 

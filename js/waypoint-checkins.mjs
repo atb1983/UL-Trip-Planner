@@ -686,6 +686,76 @@
     return currentWaypoint(waypoints, checkins) === null;
   }
 
+  // ── ONE way to CHECK IN ───────────────────────────────────────────────
+  //
+  // Every surface that offers a check-in (the Active Trip's route tab, the Trip
+  // Route panel's rows, the Trip Dialer's Return CTA) used to repeat load →
+  // resolve id → record → save with its OWN route-key derivation, id rule and
+  // round-trip rule (audit 2026-11-20). Those copies are how one press could
+  // move the hero band but not the card, or log a loop's return twice, so the
+  // write lives here now: the store owns the canonical id (`waypointId`, and
+  // `RETURN_WP_ID` for a loop's return stop), the round-trip rule, the
+  // coordinates, the cap and the announcement. Callers RENDER; they never
+  // decide what a check-in means.
+  //
+  //   checkIn(store, draft, { waypoints, index, routeKey, roundTrip, totalWps,
+  //                           wpId, lat, lon, nowMs })
+  //
+  // Returns `{ ok, skipped, returned, wpId, routeKey, checkins }`:
+  //   ok:false   → no store / the write was refused; nothing was announced.
+  //   skipped    → this stop is already checked in (a double tap, or a Return
+  //                already logged). No second record and no announcement,
+  //                because the state did not change.
+  //   returned   → the press closed a loop trip at RETURN_WP_ID.
+  function checkIn(store, draft, opts) {
+    opts = opts || {};
+    var st = store || (typeof window !== 'undefined' ? window.localStorage : null);
+    var none = { ok: false, skipped: false, returned: false, wpId: '', routeKey: 'default', checkins: [] };
+    if (!st) return none;
+    var routeKey = _routeKeyOf(draft, opts.routeKey);
+    var wps = Array.isArray(opts.waypoints) ? opts.waypoints : [];
+    var index = (typeof opts.index === 'number' && isFinite(opts.index) && opts.index >= 0)
+      ? Math.floor(opts.index) : 0;
+    var totalWps = (typeof opts.totalWps === 'number' && isFinite(opts.totalWps))
+      ? opts.totalWps : wps.length;
+    var wp = wps[index] || null;
+    var baseId = '';
+    if (opts.wpId != null && String(opts.wpId)) baseId = String(opts.wpId);
+    else if (wp) baseId = waypointId(wp, index);
+    var existing = [];
+    try { existing = loadCheckins(st, routeKey) || []; } catch (_) { existing = []; }
+    var seen = {};
+    for (var i = 0; i < existing.length; i++) {
+      if (existing[i] && existing[i].wpId != null) seen[String(existing[i].wpId)] = true;
+    }
+    // A loop trip has one route waypoint: the first press is the departure at
+    // that stop, the second closes the loop at the store's Return id. Both
+    // branches are stated here once, so no panel can invent a third rule.
+    var wpId = baseId;
+    var returned = false;
+    if (opts.roundTrip === true && totalWps === 1 && baseId && seen[baseId]) {
+      wpId = RETURN_WP_ID;
+      returned = !seen[RETURN_WP_ID];
+    }
+    if (!wpId) return Object.assign({}, none, { routeKey: routeKey, checkins: existing });
+    if (seen[wpId]) {
+      return { ok: true, skipped: true, returned: false, wpId: wpId, routeKey: routeKey, checkins: existing };
+    }
+    var at = (typeof opts.nowMs === 'number' && isFinite(opts.nowMs)) ? opts.nowMs : Date.now();
+    var rec = { wpId: wpId, routeKey: routeKey, timestamp: at };
+    var lat = (wp && typeof wp.lat === 'number' && isFinite(wp.lat)) ? wp.lat
+      : ((typeof opts.lat === 'number' && isFinite(opts.lat)) ? opts.lat : null);
+    var lon = (wp && typeof wp.lon === 'number' && isFinite(wp.lon)) ? wp.lon
+      : ((typeof opts.lon === 'number' && isFinite(opts.lon)) ? opts.lon : null);
+    if (lat != null && lon != null) { rec.lat = lat; rec.lon = lon; }
+    var next = recordCheckin(existing, rec);
+    if (next === existing) return Object.assign({}, none, { routeKey: routeKey, wpId: wpId, checkins: existing });
+    try { saveCheckins(next, st); } catch (_) {
+      return Object.assign({}, none, { routeKey: routeKey, wpId: wpId, checkins: existing });
+    }
+    return { ok: true, skipped: false, returned: returned, wpId: wpId, routeKey: routeKey, checkins: next };
+  }
+
   /**
    * Real pace from the first/last check-in of a route. Delegates to
    * PaceEngine.checkInPace (injected or read from window). Returns its
@@ -944,7 +1014,7 @@
   // `activeTripBreak` READER that already had this job.
   //
   // `nowMs` is injectable so a test can pin the clock instead of racing it.
-  function _breakRouteKeyOf(draft, explicit) {
+  function _routeKeyOf(draft, explicit) {
     // A surface that already resolved its own bucket (the Trip Route card keeps
     // one for the row it renders) passes it, so the write can never land in a
     // different bucket than the reader beside it shows.
@@ -966,7 +1036,7 @@
   function toggleTripBreak(store, draft, nowMs, routeKey) {
     var st = store || (typeof window !== 'undefined' ? window.localStorage : null);
     if (!st) return null;
-    var key = _breakRouteKeyOf(draft, routeKey);
+    var key = _routeKeyOf(draft, routeKey);
     var list = loadBreaks(st, key) || [];
     var open = activeBreak(list, key);
     var at = (typeof nowMs === 'number' && isFinite(nowMs)) ? nowMs : Date.now();
@@ -984,7 +1054,7 @@
   function endTripBreak(store, draft, nowMs, routeKey) {
     var st = store || (typeof window !== 'undefined' ? window.localStorage : null);
     if (!st) return null;
-    var key = _breakRouteKeyOf(draft, routeKey);
+    var key = _routeKeyOf(draft, routeKey);
     var list = loadBreaks(st, key) || [];
     if (!activeBreak(list, key)) return { open: false, record: null };
     var at = (typeof nowMs === 'number' && isFinite(nowMs)) ? nowMs : Date.now();
@@ -1010,6 +1080,9 @@
     RETURN_WP_ID: RETURN_WP_ID,
     currentWaypoint: currentWaypoint,
     isComplete: isComplete,
+    // The ONE check-in writer (see the section above): every surface that
+    // offers the action calls this, so one press is one record.
+    checkIn: checkIn,
     rekeyCheckins: rekeyCheckins,
     // Breaks — a logged pause (see the section above): its own store because a
     // pause must never move the progress pointer or the pace math.

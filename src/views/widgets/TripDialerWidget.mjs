@@ -6516,32 +6516,17 @@ function mountTripDialerWidget(slotEl, props) {
     } catch (_) { /* a blocked store must never break the click */ }
     mountTripDialerWidget(slotEl, props);
   });
-  // Check in at the RETURN stop: an ordinary check-in record keyed by the
-  // store's own Return id (`WaypointCheckins.RETURN_WP_ID`), written through
-  // the store's own writers — no new storage key, and `trailChainState` then
-  // reads the loop as closed. Bounded by the store's own MAX like any other
-  // check-in.
+  // Check in at the RETURN stop: an ordinary check-in keyed by the store's own
+  // Return id (`WaypointCheckins.RETURN_WP_ID`), written through the store's
+  // ONE check-in writer — the same call the Active Trip route tab and the Trip
+  // Route panel make, so the route key, the id and the announcement are the
+  // store's rules rather than a third copy here (user request 2026-11-20).
   wireById('tp-act-checkin-return', function () {
     try {
       if (typeof window !== 'undefined') {
         var WC = window.WaypointCheckins;
-        if (WC && typeof WC.loadCheckins === 'function' && typeof WC.saveCheckins === 'function'
-            && typeof WC.recordCheckin === 'function') {
-          var rk = 'default';
-          try {
-            if (window.RouteUiHelpers && typeof window.RouteUiHelpers.activeRouteKey === 'function') {
-              rk = window.RouteUiHelpers.activeRouteKey(draft || {});
-            } else if (draft && draft.routeId) {
-              rk = String(draft.routeId);
-            }
-          } catch (_) { rk = 'default'; }
-          var have = WC.loadCheckins(window.localStorage, rk) || [];
-          var withReturn = WC.recordCheckin(have, {
-            wpId: WC.RETURN_WP_ID || 'wp-return',
-            routeKey: rk,
-            timestamp: Date.now()
-          });
-          if (withReturn !== have) WC.saveCheckins(withReturn, window.localStorage);
+        if (WC && typeof WC.checkIn === 'function') {
+          WC.checkIn(window.localStorage, draft || {}, { wpId: WC.RETURN_WP_ID || 'wp-return' });
         }
       }
     } catch (_) { /* a blocked store must never break the click */ }
@@ -6789,6 +6774,14 @@ function _wireLiveSync(slotEl, props) {
     // (the emergency contact) left this card still reporting the SOS pillar
     // as unmet (user report). ProfilePanel announces that write explicitly.
     window.addEventListener('td:user-profile-changed', onSync);
+    // A check-in recorded ANYWHERE (the AT hero band, the Trip Route card, the
+    // full panel) changes this card's own copy ("0 of 2 waypoints logged"), so
+    // the store's announcement re-renders it: the `storage` event above only
+    // reaches OTHER tabs, and a check-in in this tab left the suggestion
+    // stating progress that had already moved (user request 2026-11-20).
+    window.addEventListener(
+      (window.WaypointCheckins && window.WaypointCheckins.EVENT) || 'td:waypoint-checkin',
+      onSync);
     // Plugin gates are read at RENDER time, so a plugin switched OFF after this
     // widget mounted kept its cells on screen until a reload — the 📡 Emergency
     // SOS cell went on warning "Not set" for a travelHelper the user had just
@@ -6817,6 +6810,9 @@ function _cleanupLiveSync(slotEl) {
       window.removeEventListener('weather:updated', slotEl.__tpSyncHandler);
       window.removeEventListener('td:weather-updated', slotEl.__tpSyncHandler);
       window.removeEventListener('td:user-profile-changed', slotEl.__tpSyncHandler);
+      window.removeEventListener(
+        (window.WaypointCheckins && window.WaypointCheckins.EVENT) || 'td:waypoint-checkin',
+        slotEl.__tpSyncHandler);
       if (typeof document !== 'undefined' && document && typeof document.removeEventListener === 'function') {
         document.removeEventListener('td:plugins-applied', slotEl.__tpSyncHandler);
       }

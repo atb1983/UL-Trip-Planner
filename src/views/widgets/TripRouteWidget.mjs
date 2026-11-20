@@ -800,6 +800,19 @@
   // ONE progress line, from the shared projection (`_checkinState` wraps
   // buildTrailProgress): how far along, and what is next. A read-only card
   // states the fact once; it never offers the action that changes it.
+  /** The stop `state.nextId` points at, or '' — ONE resolution shared by the
+   *  render and the in-place repaint, so the card's two paths cannot name
+   *  different next stops. */
+  function _nextStopName(data, state) {
+    if (!state || state.complete || !state.nextId) return '';
+    var wps = (data && data.waypoints) || [];
+    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    for (var i = 0; i < wps.length; i++) {
+      if (_wpId(WC, wps[i], i) === String(state.nextId)) return _wpLabel(wps[i]);
+    }
+    return '';
+  }
+
   function _progressRowHtml(data, stats, state) {
     if (!state || !state.total) return '';
     var pct = (state.percent != null)
@@ -808,14 +821,7 @@
     var label = state.complete
       ? _t('widget.tripRoute.routeComplete', 'Route complete')
       : _t('widget.tripRoute.progress', 'Progress');
-    var nextName = '';
-    if (!state.complete && state.nextId) {
-      var wps = (data && data.waypoints) || [];
-      var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
-      for (var i = 0; i < wps.length; i++) {
-        if (_wpId(WC, wps[i], i) === String(state.nextId)) { nextName = _wpLabel(wps[i]); break; }
-      }
-    }
+    var nextName = _nextStopName(data, state);
     return '<div class="tr-progress" role="group" aria-label="' + _esc(label) + '">'
       + '<div class="tr-progress-head">'
       +   '<span class="tr-progress-lbl">' + _esc(label) + '</span>'
@@ -1412,6 +1418,28 @@
     // READ-ONLY CARD (audit §6.4): a check-in recorded on another surface
     // re-marks the MAP only. This card has no pills and no action to move, and
     // its progress line is rebuilt by the next mount.
+    // The progress line is the SAME fact as the marks — how far along, and what
+    // is next — so it moves with them. A dashboard card is not remounted when a
+    // check-in lands on another surface, and leaving "0%" beside a map that
+    // already shows the arrival is two answers to one question (user request
+    // 2026-11-20).
+    try {
+      var pctEl = slotEl.querySelector('.tr-progress-pct');
+      if (pctEl && state && state.total) {
+        var pct = (state.percent != null)
+          ? Math.max(0, Math.min(100, Math.round(state.percent)))
+          : Math.round(((state.done || 0) / state.total) * 100);
+        pctEl.textContent = pct + '%';
+        var fillEl = slotEl.querySelector('.tr-progress-fill');
+        if (fillEl && fillEl.style) fillEl.style.width = pct + '%';
+        var nextEl = slotEl.querySelector('.tr-progress-next');
+        if (nextEl) {
+          var nextName = _nextStopName(data, state);
+          nextEl.textContent = nextName ? (_t('widget.tripRoute.next', 'Next') + ': ' + nextName) : '';
+          nextEl.hidden = !nextName;
+        }
+      }
+    } catch (_) { /* cosmetic only */ }
     var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
     var host = (typeof slotEl.querySelector === 'function') ? slotEl.querySelector('.tr-map-host') : null;
     if (host && host._trMarkers && typeof window !== 'undefined' && window.L) {

@@ -614,6 +614,81 @@ t('breaks: toggleTripBreak starts then ends ONE pause, endTripBreak never opens 
     'and the caller still learns the break was started');
 });
 
+// ── ONE check-in writer ────────────────────────────────────────────────
+// Every surface that offers a check-in calls `checkIn`; these pin the rules
+// the store owns so a surface cannot reintroduce its own copy.
+function memStore() {
+  const bag = {};
+  return {
+    bag,
+    getItem(k) { return bag[k] == null ? null : bag[k]; },
+    setItem(k, v) { bag[k] = String(v); },
+  };
+}
+
+t('checkIn writes the canonical id, route key and coordinates', () => {
+  const store = memStore();
+  const w = load(store);
+  const wps = [{ id: 'creek', name: 'Creek', lat: 40.1, lon: -3.1 }, { name: 'Ridge' }];
+  const res = w.checkIn(store, { routeId: 'r1' }, { waypoints: wps, index: 0 });
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(res.skipped, false);
+  assert.strictEqual(res.wpId, 'creek', "the waypoint's own id is the record id");
+  assert.strictEqual(res.routeKey, 'r1', "the draft's route id scopes the record");
+  const list = JSON.parse(store.bag.td_wp_checkins);
+  assert.strictEqual(list.length, 1);
+  assert.strictEqual(list[0].wpId, 'creek');
+  assert.strictEqual(list[0].routeKey, 'r1');
+  assert.strictEqual(list[0].lat, 40.1);
+  assert.strictEqual(list[0].lon, -3.1);
+});
+
+t('checkIn is idempotent for a stop already checked in', () => {
+  const store = memStore();
+  const w = load(store);
+  const wps = [{ name: 'Start' }, { name: 'End' }];
+  const first = w.checkIn(store, {}, { waypoints: wps, index: 0, nowMs: 1000 });
+  const second = w.checkIn(store, {}, { waypoints: wps, index: 0, nowMs: 2000 });
+  assert.strictEqual(first.ok, true);
+  assert.strictEqual(second.ok, true);
+  assert.strictEqual(second.skipped, true, 'a double tap logs nothing new');
+  assert.strictEqual(JSON.parse(store.bag.td_wp_checkins).length, 1,
+    'one press, one record');
+});
+
+t('checkIn closes a loop trip at the store Return id', () => {
+  const store = memStore();
+  const w = load(store);
+  const wps = [{ id: 'loop', name: 'Trailhead' }];
+  const opts = { waypoints: wps, index: 0, roundTrip: true, totalWps: 1 };
+  const first = w.checkIn(store, {}, opts);
+  assert.strictEqual(first.wpId, 'loop', 'the first press is the departure');
+  assert.strictEqual(first.returned, false);
+  const second = w.checkIn(store, {}, opts);
+  assert.strictEqual(second.wpId, w.RETURN_WP_ID, 'the second closes the loop');
+  assert.strictEqual(second.returned, true);
+  const third = w.checkIn(store, {}, opts);
+  assert.strictEqual(third.skipped, true, 'a third press adds nothing');
+  assert.strictEqual(JSON.parse(store.bag.td_wp_checkins).length, 2);
+});
+
+t('checkIn records the Trip Dialer Return press without duplicating it', () => {
+  const store = memStore();
+  const w = load(store);
+  const res = w.checkIn(store, { routeId: 'r1' }, { wpId: w.RETURN_WP_ID });
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(res.routeKey, 'r1');
+  assert.strictEqual(res.wpId, w.RETURN_WP_ID);
+  const again = w.checkIn(store, { routeId: 'r1' }, { wpId: w.RETURN_WP_ID });
+  assert.strictEqual(again.skipped, true, 'the same return stop is never logged twice');
+});
+
+t('checkIn reports a missing store instead of throwing', () => {
+  const w = load(memStore());
+  assert.strictEqual(w.checkIn(null, {}, { wpId: 'wp-0' }).ok, false);
+  assert.strictEqual(w.checkIn(null, {}, { waypoints: [{ name: 'A' }], index: 0 }).ok, false);
+});
+
 t('exposure: window.WaypointCheckins bridge, GAS-include safe', () => {
   assert.ok(/window\.WaypointCheckins\s*=/.test(SRC));
   assert.ok(!/^\s*import\s+/m.test(SRC), 'no ESM imports');
