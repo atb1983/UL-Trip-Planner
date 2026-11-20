@@ -321,8 +321,11 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
   const src = fs.readFileSync(path.join(__dirname, 'ActiveTripFullWidget.mjs'), 'utf8');
   tester.assert(/atf-chip" aria-hidden="true">⛅<\/span>/.test(src),
     'the conditions card chip prints U+26C5 directly');
-  tester.assert(/var headIco = recap \? '📋' : '⛅'/.test(src),
-    'and the briefing variant picks between two emoji, not an icon and an emoji');
+  // The composer that carried this variant was retired (user request), and its
+  // body is gone rather than kept as unreachable code — so the variant must not
+  // come back as dead markup.
+  tester.assert(!/var headIco = recap/.test(src),
+    'the retired conditions composer no longer carries a head-chip variant');
   tester.assert(!/atf-chip[^']*' \+ _atfIcon\(/.test(src),
     'no card-title chip reaches the UL_ICON registry any more');
   // The refresh control keeps its stroke arrow: ↻ is a ROTATION mark, drawn
@@ -5222,11 +5225,15 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     const render = strip(src.slice(src.indexOf('function _atfCondRefreshHtml'), src.indexOf('function _atfConditionsCardHtml')));
     t.assert(/_atfCondRefreshAvailable\(draft\)/.test(render),
       'the render path asks the gate before emitting the control');
-    const head = strip(src.slice(src.indexOf('class="atf-cond-head-right"'), src.indexOf('class="atf-cond-head-right"') + 700));
-    t.assert(/_atfCondRefreshHtml\(draft\)/.test(head),
-      'the control sits in the card HEAD, beside the day label');
-    t.assert(head.indexOf('br-card-toggle') !== -1,
-      'and it is a SIBLING of the collapse toggle, not nested inside it');
+    // The card HEAD that hosted this control belonged to the retired composer
+    // (user request: the Active Trip conditions card is gone). The seams stay
+    // for the surfaces that still mount them; the dead markup must not return.
+    const retiredComposer = src.slice(src.indexOf('function _atfConditionsCardHtml'),
+      src.indexOf('function _atfDeployOrReview'));
+    t.assert(retiredComposer !== ''
+      && retiredComposer.indexOf('atf-cond-head-right') === -1
+      && retiredComposer.indexOf('atf-cond-now') === -1,
+      'the retired conditions composer no longer emits its head or its readings');
 
     // User request: "the refresh button needs to look like a refresh icon".
     // The cloud it wore said WEATHER in a control that re-FETCHES, and
@@ -5265,8 +5272,8 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'the click opens the Forecast full widget through the shell seam');
     t.assert(/globalRightInspector/.test(openSeam) && /mountForecastFull/.test(openSeam),
       'with the inspector adapter as the fallback (the shape ForecastWidget\'s own card tap uses)');
-    t.assert(/_atfCondOpenForecastHtml\(\)/.test(src.slice(src.indexOf('class="atf-cond-head-right"'), src.indexOf('class="atf-cond-head-right"') + 900)),
-      'and the control sits in the same head row, beside the refresh + collapse controls');
+    t.assert(src.indexOf('data-atf-cond-open') !== -1,
+      'the open-forecast seam survives the retired composer');
     t.assert(/widget\.activeTrip\.conditions\.openForecast/.test(src),
       'its label is a dictionary key, never hardcoded English');
 
