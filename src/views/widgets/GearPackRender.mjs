@@ -2844,12 +2844,18 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
     // A native button brings the keyboard activation (Enter/Space) and the
     // focus ring; its visible two-line text (state + count) is the accessible
     // name, and the title states where the press leads.
+    var _gp2Svg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
+    var confirmIco = empty
+      ? (_gp2Svg + '<path d="M9 6h11"></path><path d="M9 12h11"></path><path d="M9 18h11"></path><path d="M4 6h.01"></path><path d="M4 12h.01"></path><path d="M4 18h.01"></path></svg>')
+      : (confirmed
+        ? (_gp2Svg + '<circle cx="12" cy="12" r="9"></circle><path d="m8.5 12.5 2.5 2.5 4.5-5"></path></svg>')
+        : (_gp2Svg + '<circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>'));
     html += '<button type="button" class="gp2-confirm gp2-confirm--' +
         (empty ? 'empty' : (confirmed ? 'ok' : 'pending')) + '"' +
         ' data-gp2-open="checklist"' +
         ' title="' + _esc(tt(K + 'confirmOpen', 'Open the gear checklist')) + '">' +
       '<span class="gp2-confirm-ico" aria-hidden="true">' +
-        (empty ? '&#127890;' : (confirmed ? '&#9989;' : '&#9203;')) + '</span>' +
+        confirmIco + '</span>' +
       '<span class="gp2-confirm-txt">' +
         '<span class="gp2-confirm-state">' + stateTxt + '</span>' +
         '<span class="gp2-confirm-count">' + countTxt + '</span>' +
@@ -2864,20 +2870,21 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
     // opens FULL SCREEN, which is why the row is a set of large buttons rather
     // than a list of text links. The checklist comes FIRST (user request): it is
     // the destination that edits the pack, so it leads the row.
+    var _scSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
     var shortcuts = [
-      { open: 'checklist', ico: '&#9989;', k: 'scChecklist', fb: 'Gear checklist' },
-      { open: 'loadmap', ico: '&#127890;', k: 'scLoadMap', fb: 'How to Pack' },
-      { open: 'summary', ico: '&#128202;', k: 'scSummary', fb: 'View summary' },
-      { open: 'layering', ico: '&#129509;', k: 'scLayering', fb: 'Layering anatomy' },
-      { open: 'closet', ico: '&#128230;', k: 'scCloset', fb: 'Gear Closet' },
-      { open: 'optimizer', ico: '&#9881;&#65039;', k: 'scOptimizer', fb: 'Gear Optimizer' }
+      { open: 'checklist', tint: 'var(--success, #10b981)', ico: _scSvg + '<path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>', k: 'scChecklist', fb: 'Gear checklist' },
+      { open: 'loadmap', tint: 'var(--accent, #06b6d4)', ico: _scSvg + '<path d="M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"></path><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"></path><path d="M4 12h16"></path></svg>', k: 'scLoadMap', fb: 'How to Pack' },
+      { open: 'summary', tint: '#a855f7', ico: _scSvg + '<path d="M3 3v18h18"></path><rect x="7" y="13" width="3" height="5"></rect><rect x="12" y="9" width="3" height="9"></rect><rect x="17" y="5" width="3" height="13"></rect></svg>', k: 'scSummary', fb: 'View summary' },
+      { open: 'layering', tint: 'var(--warning, #f59e0b)', ico: _scSvg + '<path d="M20.5 6.5 16 4.5a4 4 0 0 1-8 0l-4.5 2a2 2 0 0 0-1 2.5l.6 2.4a1 1 0 0 0 1 .8H6v6.3A2.5 2.5 0 0 0 8.5 21h7a2.5 2.5 0 0 0 2.5-2.5v-6.3h1.9a1 1 0 0 0 1-.8l.6-2.4a2 2 0 0 0-1-2.5z"></path><path d="M8 4.5v4"></path><path d="M16 4.5v4"></path></svg>', k: 'scLayering', fb: 'Layering anatomy' },
+      { open: 'closet', tint: 'var(--accent, #06b6d4)', ico: _scSvg + '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path><path d="m3.3 7 8.7 5 8.7-5"></path><path d="M12 22V12"></path></svg>', k: 'scCloset', fb: 'Gear Closet' },
+      { open: 'optimizer', tint: '#94a3b8', ico: _scSvg + '<circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>', k: 'scOptimizer', fb: 'Gear Optimizer' }
     ];
     html += '<div class="gp2-shortcuts" role="group" aria-label="' +
       _esc(tt(K + 'shortcutsLabel', 'Gear pack shortcuts')) + '">';
     for (var si = 0; si < shortcuts.length; si++) {
       var sc = shortcuts[si];
       html += '<button type="button" class="gp2-sc" data-gp2-open="' + sc.open + '">' +
-        '<span class="gp2-sc-ico" aria-hidden="true">' + sc.ico + '</span>' +
+        '<span class="gp2-sc-ico" aria-hidden="true" style="color:' + sc.tint + ';">' + sc.ico + '</span>' +
         '<span class="gp2-sc-lbl">' + tt(K + sc.k, sc.fb) + '</span>' +
       '</button>';
     }

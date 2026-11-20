@@ -853,6 +853,12 @@
   /* UI control alignment contract: keep the filter groups and Customize
      action on one shared visual box. Direct children get the same geometry;
      state styling must not change their height or margins. */
+  /* Basic tier: dashboard filters/customize bar is hidden. */
+  body.mode-basic #dashboard-filters-bar,
+  #shell.mode-basic #dashboard-filters-bar {
+    display: none !important;
+  }
+
   .canvas-filters-bar {
     /* Dashboard alignment: horizontal padding matches .dashboard-hero-card's
        20px padding so the filter pills + Customize action share the same

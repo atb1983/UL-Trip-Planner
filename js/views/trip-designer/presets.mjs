@@ -1482,8 +1482,42 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
         // measured destination) leaves the form's own default alone.
         if (typeof suggest.roundTrip === 'boolean') state.roundTrip = suggest.roundTrip;
 
-        // Attempt to fill origin from user's home location.
-        if (homeOrigin && homeOrigin !== 'My Location') {
+        // Set destination pill — only when the suggestion carries a REAL
+        // destination (never an auto-generated waypoint label). Otherwise
+        // the pill stays at its optional empty state and the destination
+        // stays unset, so the trip preview can't claim "to Waypoint 1 → …".
+        var realDest = (!tdIsJunkWaypointName(suggest.dest) && String(suggest.dest || '').trim())
+          ? suggest.dest
+          : '';
+        // If the suggestion names a saved route, load that route so the trip gets
+        // the route's real geometry/waypoints/distance (not a home→endpoint line).
+        var _suggestedRoute = null;
+        if (realDest) {
+          var _readRoutes = (typeof tdReadSavedRoutesFresh === 'function')
+            ? tdReadSavedRoutesFresh
+            : ((typeof tdReadSavedRoutes === 'function') ? tdReadSavedRoutes : null);
+          if (_readRoutes) {
+            try {
+              var _lowerDest = String(realDest).trim().toLowerCase();
+              var _allRoutes = _readRoutes() || [];
+              for (var _ri = 0; _ri < _allRoutes.length; _ri++) {
+                var _rr = _allRoutes[_ri];
+                if (_rr && String(_rr.name || '').trim().toLowerCase() === _lowerDest) { _suggestedRoute = _rr; break; }
+              }
+            } catch (_) { _suggestedRoute = null; }
+          }
+        }
+        var _routeApplied = false;
+        if (_suggestedRoute && typeof tdApplyRoute === 'function') {
+          try {
+            tdApplyRoute(canvasEl, _suggestedRoute);
+            _routeApplied = !!(canvasEl && canvasEl._tdRoute);
+          } catch (_) { _routeApplied = false; }
+        }
+
+        // Attempt to fill origin from user's home location (only when no route was
+        // loaded — a loaded route owns its chain).
+        if (!_routeApplied && homeOrigin && homeOrigin !== 'My Location') {
           state.origin = homeOrigin;
           var originPill = canvasEl.querySelector('#td-pill-origin-text');
           if (originPill) originPill.textContent = homeOrigin;
@@ -1499,48 +1533,53 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
           actBtns[a].classList.toggle('active', isMatch);
         }
 
-        // Set destination pill — only when the suggestion carries a REAL
-        // destination (never an auto-generated waypoint label). Otherwise
-        // the pill stays at its optional empty state and the destination
-        // stays unset, so the trip preview can't claim "to Waypoint 1 → …".
-        var realDest = (!tdIsJunkWaypointName(suggest.dest) && String(suggest.dest || '').trim())
-          ? suggest.dest
-          : '';
-        state.destination = realDest;
-        var destPill = canvasEl.querySelector('#td-pill-dest-text');
-        if (destPill && realDest) destPill.textContent = realDest;
-        var destInput = canvasEl.querySelector('#td-dest');
-        if (destInput) destInput.value = realDest;
-        // A suggestion's destination is a NAME — it comes from a saved route's
-        // or a favourite place's name — so on its own it has no position, and a
-        // point with no coordinates is a point the trip chain drops: the map
-        // preview drew a lone origin pin, the distance strip had nothing to
-        // measure, and the route CREATE TRIP saved carried an endpoint that
-        // could never be placed. Ask the placement seam for it here, where the
-        // label lands (a saved route with that name answers immediately, else
-        // the canonical forward-geocode; a name that resolves to nothing simply
-        // stays as the user sees it).
-        if (realDest && typeof tdPlaceNamedTripPoints === 'function') {
-          try { tdPlaceNamedTripPoints(canvasEl, state); } catch (_) { /* best-effort */ }
-        }
-        // Repaint the WHERE chain through its ONE renderer (user report: after
-        // picking a suggestion the destination pill "becomes non editable",
-        // and the estimated distance is missing). Writing the pill's TEXT by
-        // hand below was not enough: `.filled` is what reveals the pencil and
-        // the clear control, only the renderer drops the empty-state i18n
-        // hook, and only the renderer refreshes the straight-line distance +
-        // the route actions. When the name could not be placed synchronously
-        // (tdPlaceNamedTripPoints answers later, or never for an unresolvable
-        // name) nothing repainted, so the pill kept the empty-state class on
-        // top of a real place name and the distance stayed hidden.
-        if (typeof tdRenderLocationPills === 'function') {
-          try { tdRenderLocationPills(canvasEl, state); } catch (_) { /* best-effort */ }
-        } else if (typeof suggest.roundTrip === 'boolean' && typeof tdSyncRouteShapeUi === 'function') {
-          // Fallback for a partial mount without the pills renderer: the shape
-          // control only renders with a destination, so it is synced AFTER the
-          // pill lands — otherwise the chip's round-trip decision would be
-          // stored on state while the Where section still shows "One way".
-          try { tdSyncRouteShapeUi(canvasEl, state); } catch (_) { /* best-effort */ }
+        if (_routeApplied) {
+          // Route owns the chain; re-apply preset shape (route load doesn't own it)
+          // and sync the WHERE UI.
+          if (typeof suggest.roundTrip === 'boolean') state.roundTrip = suggest.roundTrip;
+          if (typeof tdRenderLocationPills === 'function') {
+            try { tdRenderLocationPills(canvasEl, state); } catch (_) { /* best-effort */ }
+          }
+          if (typeof tdSyncRouteShapeUi === 'function') {
+            try { tdSyncRouteShapeUi(canvasEl, state); } catch (_) { /* best-effort */ }
+          }
+        } else {
+          state.destination = realDest;
+          var destPill = canvasEl.querySelector('#td-pill-dest-text');
+          if (destPill && realDest) destPill.textContent = realDest;
+          var destInput = canvasEl.querySelector('#td-dest');
+          if (destInput) destInput.value = realDest;
+          // A suggestion's destination is a NAME — it comes from a saved route's
+          // or a favourite place's name — so on its own it has no position, and a
+          // point with no coordinates is a point the trip chain drops: the map
+          // preview drew a lone origin pin, the distance strip had nothing to
+          // measure, and the route CREATE TRIP saved carried an endpoint that
+          // could never be placed. Ask the placement seam for it here, where the
+          // label lands (a saved route with that name answers immediately, else
+          // the canonical forward-geocode; a name that resolves to nothing simply
+          // stays as the user sees it).
+          if (realDest && typeof tdPlaceNamedTripPoints === 'function') {
+            try { tdPlaceNamedTripPoints(canvasEl, state); } catch (_) { /* best-effort */ }
+          }
+          // Repaint the WHERE chain through its ONE renderer (user report: after
+          // picking a suggestion the destination pill "becomes non editable",
+          // and the estimated distance is missing). Writing the pill's TEXT by
+          // hand below was not enough: `.filled` is what reveals the pencil and
+          // the clear control, only the renderer drops the empty-state i18n
+          // hook, and only the renderer refreshes the straight-line distance +
+          // the route actions. When the name could not be placed synchronously
+          // (tdPlaceNamedTripPoints answers later, or never for an unresolvable
+          // name) nothing repainted, so the pill kept the empty-state class on
+          // top of a real place name and the distance stayed hidden.
+          if (typeof tdRenderLocationPills === 'function') {
+            try { tdRenderLocationPills(canvasEl, state); } catch (_) { /* best-effort */ }
+          } else if (typeof suggest.roundTrip === 'boolean' && typeof tdSyncRouteShapeUi === 'function') {
+            // Fallback for a partial mount without the pills renderer: the shape
+            // control only renders with a destination, so it is synced AFTER the
+            // pill lands — otherwise the chip's round-trip decision would be
+            // stored on state while the Where section still shows "One way".
+            try { tdSyncRouteShapeUi(canvasEl, state); } catch (_) { /* best-effort */ }
+          }
         }
 
         // Name from the trip's OWN activity + destination (the ONE naming

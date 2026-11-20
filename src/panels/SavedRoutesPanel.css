@@ -1225,7 +1225,7 @@
 .sr-import-act { margin-bottom: 14px; text-align: left; }
 .sr-import-act-lbl {
   font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
-  color: var(--text-tertiary, #64748b); margin-bottom: 8px;
+  color: var(--text-tertiary, #64748b); margin-bottom: 8px; padding-top: 8px;
 }
 /* One line, four pills (user request). They shrink instead of wrapping:
    each pill keeps its glyph, and the label ellipsises if the locale is long. */
@@ -1253,6 +1253,7 @@
 .sr-import-actions {
   display: flex; align-items: center; justify-content: center; gap: 8px;
   flex-wrap: wrap;
+  padding-top: 8px;
 }
 .sr-import-actions .ul-cta { margin: 0; }
 .sr-import-progress {
