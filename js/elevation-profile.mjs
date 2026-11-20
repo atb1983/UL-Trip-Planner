@@ -337,7 +337,25 @@
         !pts || pts.length < 2) {
       return function () {};
     }
-    var W = opts.width || 300, H = opts.height || 64;
+    // HOW BIG the drawing is comes from the drawing. The builder's default
+    // viewBox is 300×64, but the inspector chart is 300×96; assuming the
+    // default here put the cursor dot 13px off the curve it was supposed to sit
+    // on (user report 2026-11-20: the dot floated above the line at the
+    // trailhead). The SVG's own viewBox is the authority; the opts still win
+    // when a caller hands them over.
+    var W = Number(opts.width), H = Number(opts.height);
+    if (!(W > 0) || !(H > 0)) {
+      var svgEl = chartEl.querySelector ? chartEl.querySelector('svg') : null;
+      var vb = (svgEl && typeof svgEl.getAttribute === 'function')
+        ? String(svgEl.getAttribute('viewBox') || '') : '';
+      var vbParts = vb.trim().split(/[\s,]+/);
+      if (vbParts.length === 4) {
+        W = Number(vbParts[2]);
+        H = Number(vbParts[3]);
+      }
+    }
+    W = (W > 0) ? W : 300;
+    H = (H > 0) ? H : 64;
     var geo = scrubberGeometry(pts, totalKm, W, H);
     var lineEl = chartEl.querySelector ? chartEl.querySelector('.ep-scrub-line') : null;
     var dotEl = chartEl.querySelector ? chartEl.querySelector('.ep-scrub-dot') : null;
