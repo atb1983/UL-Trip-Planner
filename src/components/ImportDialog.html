@@ -384,13 +384,18 @@
     // Confirm-step radio options: keyboard activation (Enter/Space) + arrow nav.
     const optApply = document.getElementById('ob-opt-apply');
     const optDelete = document.getElementById('ob-opt-delete');
+    function _isOptVisible(el) {
+      return !!(el && el.style && el.style.display !== 'none' && el.offsetParent !== null || (el && el.style && el.style.display !== 'none' && typeof window !== 'undefined'));
+    }
     function wireOpt(el, mode) {
       if (!el) return;
       el.addEventListener('keydown', function (e) {
+        var delVisible = optDelete && optDelete.style.display !== 'none';
         if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
           e.preventDefault();
           window.globalSelectImportMode(mode);
         } else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+          if (!delVisible) return;
           e.preventDefault();
           if (optDelete) optDelete.focus();
         } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
@@ -792,6 +797,25 @@
     if (del) { del.classList.toggle('is-selected', !isApply); del.setAttribute('aria-checked', !isApply ? 'true' : 'false'); }
   }
 
+  function _syncDeleteOptionAvailability() {
+    var del = document.getElementById('ob-opt-delete');
+    if (!del) return;
+    // Defaults mode hides the whole merge-options block; don't override it.
+    if (activeOptions && activeOptions.defaults) return;
+    var hasData = !!(currentDbRows && currentDbRows.length > 1);
+    del.style.display = hasData ? '' : 'none';
+    if (!hasData && chosenImportMode === 'delete') {
+      chosenImportMode = 'apply';
+    }
+    syncConfirmSelection();
+    if (!hasData && document.activeElement === del) {
+      var apply = document.getElementById('ob-opt-apply');
+      if (apply && typeof apply.focus === 'function') {
+        try { apply.focus({ preventScroll: true }); } catch (_) { try { apply.focus(); } catch (__) {} }
+      }
+    }
+  }
+
   function _applyDefaultsChrome() {
     if (!activeOptions.defaults) return;
     var back = _dlgEl('onboarding-preview-back');
@@ -827,19 +851,28 @@
     try {
       if (window.API && typeof window.API.rpc === 'function') {
         window.API.rpc('getCategoryValuesServer', currentCategory)
-          .then((dbRows) => { currentDbRows = dbRows || []; verifyAndRenderPreview(currentDbRows); })
-          .catch((err) => { console.warn("Could not retrieve existing values for duplicate check, proceeding with raw count:", err); verifyAndRenderPreview([]); });
+          .then((dbRows) => { currentDbRows = dbRows || []; _syncDeleteOptionAvailability(); verifyAndRenderPreview(currentDbRows); })
+          .catch((err) => { console.warn("Could not retrieve existing values for duplicate check, proceeding with raw count:", err); currentDbRows = []; _syncDeleteOptionAvailability(); verifyAndRenderPreview([]); });
       } else {
+        currentDbRows = [];
+        _syncDeleteOptionAvailability();
         verifyAndRenderPreview([]);
       }
     } catch (err) {
       console.warn("Could not retrieve existing values for duplicate check, proceeding with raw count:", err);
+      currentDbRows = [];
+      _syncDeleteOptionAvailability();
       verifyAndRenderPreview([]);
     }
   }
 
   window.globalSelectImportMode = function(mode) {
-    chosenImportMode = (mode === 'delete') ? 'delete' : 'apply';
+    var del = document.getElementById('ob-opt-delete');
+    var requested = (mode === 'delete') ? 'delete' : 'apply';
+    if (requested === 'delete' && del && del.style.display === 'none') {
+      requested = 'apply';
+    }
+    chosenImportMode = requested;
     syncConfirmSelection();
     // The choice sits ON the preview, next to the counts it changes, so
     // flipping it has to re-render those counts: replace mode does not "skip"
