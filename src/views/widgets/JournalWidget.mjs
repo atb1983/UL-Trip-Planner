@@ -868,13 +868,13 @@ function _planVsActual(plan, logged, opts) {
 }
 
 /** The FORECAST (the planner's own `predicted*` seed) against the day's
- *  recorded temperatures, phrased like every other plan-vs-actual box on the
- *  panel: a sentence plus one deviation number. Inside the 2°C band the box
- *  states the DELTA ITSELF ("Δ +1°C vs forecast"), never the verdict "On
- *  plan" — the verdict withheld the one number the box exists to compare, so
- *  a day that landed +1°C read exactly like one that landed on the seed. A
- *  missing forecast or a missing reading states which one is missing instead
- *  of inventing a delta. */
+ *  recorded temperatures: ONE short sentence plus the deviation badge beside
+ *  it (user request 2026-11-20: the old line was "too verbose and
+ *  complicated" — it repeated the delta the badge already showed, then printed
+ *  the forecast range twice, e.g. "Δ 0°C vs forecast · Forecast
+ *  +11°C…+15°C → +11°C…+15°C"). The number lives in the badge; the
+ *  sentence only says how the day landed. A missing forecast or reading still
+ *  states which one is missing instead of inventing a delta. */
 function _weatherPlanVsActual(dd, d) {
   dd = dd || {};
   d = d || {};
@@ -896,7 +896,7 @@ function _weatherPlanVsActual(dd, d) {
   var pMax = num(dd.predictedMaxTemp);
   var aMin = num(dd.actualMinTemp);
   var aMax = num(dd.actualMaxTemp);
-  var noPlan = _tt('No forecast recorded \u00B7 log what the day did', 'Sin previsi\u00F3n \u00B7 registra lo que hizo el d\u00EDa');
+  var noPlan = _tt('No forecast recorded', 'Sin previsi\u00F3n');
   if (pMin == null && pMax == null) {
     return { msg: noPlan, val: d.notSet };
   }
@@ -916,11 +916,13 @@ function _weatherPlanVsActual(dd, d) {
   // delta against the seeded forecast instead of saying 'On plan'").
   var onPlan = Math.abs(worst) <= 2;
   var head = onPlan
-    ? _tt('\u0394 ' + deltaTxt + ' vs forecast', '\u0394 ' + deltaTxt + ' vs previsi\u00F3n')
+    ? _tt('On forecast', 'Seg\u00FAn la previsi\u00F3n')
     : (worst < 0 ? _tt('Colder than forecast', 'M\u00E1s fr\u00EDo que la previsi\u00F3n')
       : _tt('Warmer than forecast', 'M\u00E1s c\u00E1lido que la previsi\u00F3n'));
   return {
-    msg: head + ' \u00B7 ' + planStr + ' \u2192 ' + range(aMin, aMax),
+    // One short sentence. The badge carries the number and the two ranges are
+    // already on this card's own sliders, so repeating either here is noise.
+    msg: head,
     val: deltaTxt
   };
 }

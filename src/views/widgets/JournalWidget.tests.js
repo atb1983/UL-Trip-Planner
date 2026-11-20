@@ -546,9 +546,9 @@ async function runTests() {
       mjsSrc.indexOf('// Section 8: Gear Weight Sliders & Delta'));
     // The verdict is gone from the CODE (the comment above the seam still quotes
     // the request that removed it).
-    t.assert(!/_tt\('On plan'/.test(weatherFn) && /vs forecast/.test(weatherFn)
+    t.assert(!/_tt\('On plan'/.test(weatherFn) && /_tt\('On forecast'/.test(weatherFn)
       && /var deltaTxt/.test(weatherFn),
-      'the weather box compares by DELTA — the "On plan" verdict is gone from it');
+      'the weather box states the schedule verdict in one word, and the number lives in the badge');
     // …and the same spelling reaches both the sentence and the badge. The day
     // here landed exactly on the seeded forecast, so the hidden number is 0.
     const deltaSb = buildSandbox({
@@ -561,8 +561,11 @@ async function runTests() {
     const deltaSlot = buildMockSlot();
     deltaSb.window.mountJournalWidget(deltaSlot, { mode: 'edit' });
     const deltaMsg = (deltaSlot._innerHTML.match(/id="jw-weather-delta-msg">([^<]*)/) || [])[1] || '';
-    t.assert(deltaMsg.indexOf('On plan') === -1 && /\u0394 0\u00B0C vs forecast/.test(deltaMsg),
-      'a day on the seed reads "Δ 0°C vs forecast", never "On plan" (got: ' + deltaMsg + ')');
+    // User request 2026-11-20: the line was too verbose — it repeated the
+    // badge's delta and printed the forecast range twice.
+    t.assert(/On forecast/.test(deltaMsg) && deltaMsg.indexOf('\u2192') === -1
+      && deltaMsg.indexOf('Forecast') === -1,
+      'a day on the seed reads one short sentence, with no duplicated range (got: ' + deltaMsg + ')');
     t.assert(/id="jw-weather-delta-badge">0\u00B0C</.test(deltaSlot._innerHTML),
       '…and the badge carries the same number');
   });
