@@ -1306,8 +1306,18 @@ function _injectActiveTripStyles() {
     '.atf-status-doors { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }' +
     '.atf-status-ret { font-size:10.5px; font-weight:700; color:var(--text-secondary, #94a3b8); white-space:nowrap; }' +
     '.atf-status-ret b { color:#fff; font-family:var(--font-mono, monospace); font-weight:800; }' +
-    '.atf-status-bar { width:100%; height:6px; border-radius:99px; background:rgba(255,255,255,0.10); overflow:hidden; }' +
+    '.atf-status-bar { position:relative; width:100%; height:6px; border-radius:99px; background:rgba(255,255,255,0.10); overflow:hidden; }' +
     '.atf-status-bar-fill { display:block; height:100%; border-radius:99px; background:linear-gradient(90deg, #06b6d4, #22d3ee); transition:width 0.3s ease; }' +
+    // Pace tint: the fill says ahead / on plan / behind at a glance. The label
+    // beside it carries the same word, so colour is never the only signal.
+    '.atf-status-bar--ahead .atf-status-bar-fill { background:linear-gradient(90deg, #10b981, #34d399); }' +
+    '.atf-status-bar--behind .atf-status-bar-fill { background:linear-gradient(90deg, #f59e0b, #fbbf24); }' +
+    '.atf-status-bar--on .atf-status-bar-fill { background:linear-gradient(90deg, #06b6d4, #22d3ee); }' +
+    // Ticks: where a check-in happened (neutral) and where the plan expects the
+    // next stop (amber). Drawn over the track, under no pointer events.
+    '.atf-status-bar-ticks { position:absolute; inset:0; pointer-events:none; }' +
+    '.atf-status-bar-tick { position:absolute; top:0; bottom:0; width:2px; margin-left:-1px; background:rgba(255,255,255,0.55); }' +
+    '.atf-status-bar-tick--next { background:#fbbf24; }' +
     '.atf-status-bar-lbl { font-size:9.5px; font-weight:700; color:var(--text-muted, #94a3b8); font-family:var(--font-mono, monospace); }' +
     '@media (prefers-reduced-motion:reduce){ .atf-status-bar-fill { transition:none; } }' +
     '.atf-status-chip { display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:99px; background:rgba(6, 182, 212, 0.1); border:1px solid rgba(6, 182, 212, 0.28); color:#a5f3fc; font-size:10px; font-weight:750; }' +
@@ -1526,6 +1536,30 @@ function _atfStateBadge(state) {
 // durationDays) so the card, the countdown and the ending-soon/overdue rules
 // can never disagree; a draft with no resolvable start renders nothing rather
 // than inventing a window.
+/**
+ * Trip-window progress for the Trip Status card.
+ *
+ * The clock is the only progress source that exists WITHOUT GPS: a trip has a
+ * planned start and a planned return, so elapsed time is a fact even when no
+ * position is known. Three things make that fact useful:
+ *
+ *  - ANCHOR: the first check-in is when the trip actually started. A trip that
+ *    started at 06:40 while the plan said 08:00 must not read 0% until 08:00
+ *    (user report: the bar sat at 0% on a running trip), so the earliest
+ *    check-in on this route becomes the start when it precedes the plan. A
+ *    LATE start still counts from the plan: the delay is real elapsed time.
+ *  - TICKS: every check-in is drawn where it happened on the window, and the
+ *    next stop's planned arrival (when the itinerary names one) is drawn where
+ *    it is EXPECTED — the bar then shows the walk against the plan, not just a
+ *    percentage.
+ *  - TINT: stops done against window consumed says ahead / on plan / behind
+ *    without a single GPS reading (and without the pace engine, which needs two
+ *    LOCATED check-ins). The label states the same word, so the colour is never
+ *    the only carrier of it.
+ *
+ * Returns { pct, anchorMs, startMs, endMs, label, pace, ticks } or null when
+ * there is no window to measure.
+ */
 function _atfWindowProgress(draft, state) {
   try {
     var startMs = (draft && draft.startDate) ? new Date(draft.startDate).getTime() : NaN;
@@ -1541,11 +1575,140 @@ function _atfWindowProgress(draft, state) {
       endMs = startMs + durDays * 86400000;
     }
     if (!(endMs > startMs)) return null;
+
+    // The route's own check-ins and stops — the anchor and the ticks. Read
+    // through the store/injection seams every other surface uses; a missing
+    // seam leaves the bar a pure clock, never an error.
+    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    var store = (typeof window !== 'undefined') ? window.localStorage : null;
+    var routeKey = (typeof window !== 'undefined' && window.RouteUiHelpers
+        && typeof window.RouteUiHelpers.activeRouteKey === 'function')
+      ? window.RouteUiHelpers.activeRouteKey(draft)
+      : ((draft && draft.routeId) ? String(draft.routeId) : 'default');
+    var checkins = [];
+    if (WC && store && typeof WC.loadCheckins === 'function') {
+      try { checkins = WC.loadCheckins(store, routeKey) || []; } catch (_) { checkins = []; }
+    }
+    var wps = [];
+    try {
+      var saved = (typeof window !== 'undefined' && window.RouteUiHelpers
+        && typeof window.RouteUiHelpers.findSavedRoute === 'function' && draft && draft.routeId)
+        ? window.RouteUiHelpers.findSavedRoute(draft.routeId) : null;
+      wps = (saved && Array.isArray(saved.waypoints)) ? saved.waypoints
+        : ((draft && Array.isArray(draft.waypoints)) ? draft.waypoints : []);
+    } catch (_) { wps = []; }
+
+    var firstMs = 0;
+    var byId = {};
+    for (var ci = 0; ci < checkins.length; ci++) {
+      var c = checkins[ci];
+      if (!c) continue;
+      var ts = Number(c.timestamp);
+      if (isFinite(ts) && ts > 0 && (!firstMs || ts < firstMs)) firstMs = ts;
+      if (c.wpId) byId[String(c.wpId)] = true;
+    }
+    var anchorMs = (firstMs > 0 && firstMs < startMs) ? firstMs : startMs;
+    var span = endMs - anchorMs;
     var pct = state === 'complete'
       ? 100
-      : Math.max(0, Math.min(100, Math.round((Date.now() - startMs) / (endMs - startMs) * 100)));
-    return { pct: pct, startMs: startMs, endMs: endMs, label: _atfReturnLabel(endMs) };
+      : Math.max(0, Math.min(100, Math.round((Date.now() - anchorMs) / span * 100)));
+
+    // Ahead / on plan / behind: stops done against the window consumed. Stops
+    // are assumed to be spread across the window, which is exactly what this
+    // bar claims to show — a route with wildly uneven legs states its own
+    // leg-level ETAs in the Route tab.
+    var doneCount = 0;
+    for (var wi = 0; wi < wps.length; wi++) {
+      var wid = (WC && typeof WC.waypointId === 'function') ? WC.waypointId(wps[wi], wi) : ('wp-' + wi);
+      if (byId[String(wid)]) doneCount++;
+    }
+    var donePct = wps.length ? Math.round(doneCount / wps.length * 100) : null;
+    var pace = 'on';
+    if (donePct != null && state !== 'complete') {
+      if (donePct - pct >= 8) pace = 'ahead';
+      else if (pct - donePct >= 8) pace = 'behind';
+    }
+
+    var ticks = [];
+    for (var ti = 0; ti < checkins.length && ticks.length < 60; ti++) {
+      var tc = checkins[ti];
+      var tts = tc ? Number(tc.timestamp) : NaN;
+      if (!isFinite(tts) || !(tts > 0) || tts < anchorMs || tts >= endMs) continue;
+      ticks.push({
+        pct: Math.max(0, Math.min(100, Math.round((tts - anchorMs) / span * 100))),
+        kind: 'checkin',
+        label: _atfReturnLabel(tts)
+      });
+    }
+    // The next stop's PLANNED arrival, when the itinerary names one: the tick
+    // says where the plan expects the walker, so the gap between it and the
+    // fill's edge IS the schedule state. No schedule → no tick (never a guess).
+    try {
+      var TIS = (typeof window !== 'undefined') ? window.TripItinerarySchedule : null;
+      if (TIS && wps.length) {
+        var nextIdx = -1;
+        for (var ni = 0; ni < wps.length; ni++) {
+          var nid = (WC && typeof WC.waypointId === 'function') ? WC.waypointId(wps[ni], ni) : ('wp-' + ni);
+          if (!byId[String(nid)]) { nextIdx = ni; break; }
+        }
+        if (nextIdx >= 0) {
+          var sched = (typeof TIS.readTripItinerarySchedule === 'function') ? TIS.readTripItinerarySchedule(draft) : null;
+          if (!sched && typeof TIS.deriveItinerarySchedule === 'function') sched = TIS.deriveItinerarySchedule(draft);
+          var st = (sched && typeof TIS.scheduleStopForWaypoint === 'function')
+            ? TIS.scheduleStopForWaypoint(sched, {
+                waypointId: (WC && typeof WC.waypointId === 'function') ? WC.waypointId(wps[nextIdx], nextIdx) : '',
+                index: nextIdx,
+                name: (wps[nextIdx] && wps[nextIdx].name) || ''
+              })
+            : null;
+          var etaRaw = st ? (st.plannedArrivalAt || st.plannedDepartureAt) : null;
+          var etaMs = etaRaw ? new Date(etaRaw).getTime() : NaN;
+          if (isFinite(etaMs) && etaMs > anchorMs && etaMs < endMs) {
+            ticks.push({
+              pct: Math.max(0, Math.min(100, Math.round((etaMs - anchorMs) / span * 100))),
+              kind: 'next',
+              label: _atfReturnLabel(etaMs)
+            });
+          }
+        }
+      }
+    } catch (_) { /* the plan's ETA is additive; a bad schedule drops the tick */ }
+
+    return {
+      pct: pct, anchorMs: anchorMs, startMs: startMs, endMs: endMs,
+      label: _atfReturnLabel(endMs), pace: pace, ticks: ticks
+    };
   } catch (_) { return null; }
+}
+
+// The pace TINT and WORD of the window bar — one owner, so the first render,
+// the 1s tick and the check-in repaint cannot disagree about the same label.
+function _atfWinPaceClass(wp) {
+  return (wp && wp.pace === 'ahead') ? 'atf-status-bar--ahead'
+    : ((wp && wp.pace === 'behind') ? 'atf-status-bar--behind' : 'atf-status-bar--on');
+}
+function _atfWinPaceWord(wp) {
+  if (wp && wp.pace === 'ahead') return _t('widget.activeTrip.status.windowAhead', 'ahead of schedule');
+  if (wp && wp.pace === 'behind') return _t('widget.activeTrip.status.windowBehind', 'behind schedule');
+  return _t('widget.activeTrip.status.windowOn', 'on schedule');
+}
+function _atfWinBarLabel(wp) {
+  return (wp ? wp.pct : 0) + '% ' + _t('widget.activeTrip.status.elapsed', 'elapsed')
+    + ' · ' + _atfWinPaceWord(wp);
+}
+function _atfWinTicksHtml(wp) {
+  var out = '';
+  var ticks = (wp && Array.isArray(wp.ticks)) ? wp.ticks : [];
+  for (var i = 0; i < ticks.length; i++) {
+    var tk = ticks[i];
+    if (!tk) continue;
+    var title = (tk.kind === 'next')
+      ? _t('widget.activeTrip.status.barTickNext', 'Next stop ~ {time}', { time: tk.label })
+      : _t('widget.activeTrip.status.barTickDone', 'Checked in {time}', { time: tk.label });
+    out += '<span class="atf-status-bar-tick' + (tk.kind === 'next' ? ' atf-status-bar-tick--next' : '') +
+      '" style="left:' + tk.pct + '%;" data-atf-tick="' + tk.kind + '" title="' + _esc(title) + '"></span>';
+  }
+  return out;
 }
 
 // ONE projected return for the Active Trip surfaces (docs §3.9): remaining
@@ -4225,11 +4388,13 @@ function mountActiveTripFull(slotEl, props) {
     ? '<div class="atf-status-window">' +
         '<span class="atf-status-ret">' + _esc(_t('widget.activeTrip.status.plannedReturn', 'Return')) +
           ' <b>' + _esc(statusWin.label) + '</b></span>' +
-        '<div class="atf-status-bar" id="atf-status-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"' +
-          ' aria-valuenow="' + statusWin.pct + '" aria-label="' + _esc(_t('widget.activeTrip.status.windowProgress', 'Trip window progress')) + '">' +
+        '<div class="atf-status-bar ' + _atfWinPaceClass(statusWin) + '" id="atf-status-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"' +
+          ' aria-valuenow="' + statusWin.pct + '" aria-valuetext="' + _esc(_atfWinBarLabel(statusWin)) + '"' +
+          ' aria-label="' + _esc(_t('widget.activeTrip.status.windowProgress', 'Trip window progress')) + '">' +
           '<span class="atf-status-bar-fill" id="atf-status-bar-fill" style="width:' + statusWin.pct + '%;"></span>' +
+          '<span class="atf-status-bar-ticks" id="atf-status-bar-ticks" aria-hidden="true">' + _atfWinTicksHtml(statusWin) + '</span>' +
         '</div>' +
-        '<span class="atf-status-bar-lbl" id="atf-status-bar-lbl">' + statusWin.pct + '% ' + _esc(_t('widget.activeTrip.status.elapsed', 'elapsed')) + '</span>' +
+        '<span class="atf-status-bar-lbl" id="atf-status-bar-lbl">' + _esc(_atfWinBarLabel(statusWin)) + '</span>' +
       '</div>'
     : '';
   // "Open full map" (user request): the trip's own route, on the canonical
@@ -6343,16 +6508,25 @@ function mountActiveTripFull(slotEl, props) {
           // keep return as the next planned step until explicit return check-in.
           var _departed = _isRoundTrip ? !!_newChecked[String(startWpId)] : (_newCount > 0);
           var _returnLogged = _isRoundTrip ? !!_newChecked[String(returnWpId)] : false;
-          var _displayPct = _isRoundTrip
-            ? (_returnLogged ? 100 : (_departed ? 50 : 0))
-            : _newPct;
-          // Update progress bar
-          var _pFill = slotEl.querySelector('#atf-status-bar-fill');
-          if (_pFill && _pFill.style) _pFill.style.width = _displayPct + '%';
-          var _pBar = slotEl.querySelector('#atf-status-bar');
-          if (_pBar) _pBar.setAttribute('aria-valuenow', _displayPct);
-          var _pLbl = slotEl.querySelector('#atf-status-bar-lbl');
-          if (_pLbl) _pLbl.textContent = _displayPct + '% elapsed';
+          // The trip-window bar is the WINDOW's bar: a check-in adds a tick and
+          // can flip the pace tint, but it must not overwrite the clock with
+          // the stops-done fraction (that put "40% elapsed" on a 10% window).
+          // The stops-done number is the Route tab's counter below.
+          var _winNow = _atfWindowProgress(draft, state);
+          if (_winNow) {
+            var _pFill = slotEl.querySelector('#atf-status-bar-fill');
+            if (_pFill && _pFill.style) _pFill.style.width = _winNow.pct + '%';
+            var _pBar = slotEl.querySelector('#atf-status-bar');
+            if (_pBar && _pBar.setAttribute) {
+              _pBar.setAttribute('aria-valuenow', String(_winNow.pct));
+              _pBar.setAttribute('aria-valuetext', _atfWinBarLabel(_winNow));
+              _pBar.className = 'atf-status-bar ' + _atfWinPaceClass(_winNow);
+            }
+            var _pTicks = slotEl.querySelector('#atf-status-bar-ticks');
+            if (_pTicks && _pTicks.innerHTML !== undefined) _pTicks.innerHTML = _atfWinTicksHtml(_winNow);
+            var _pLbl = slotEl.querySelector('#atf-status-bar-lbl');
+            if (_pLbl) _pLbl.textContent = _atfWinBarLabel(_winNow);
+          }
           // Update next waypoint row
           var _nextIdx = -1;
           if (_isRoundTrip) {
@@ -6961,9 +7135,15 @@ function mountActiveTripFull(slotEl, props) {
           var fillEl = slotEl.querySelector ? slotEl.querySelector('#atf-status-bar-fill') : null;
           if (wp && fillEl && fillEl.style) fillEl.style.width = wp.pct + '%';
           var barEl = slotEl.querySelector ? slotEl.querySelector('#atf-status-bar') : null;
-          if (wp && barEl && barEl.setAttribute) barEl.setAttribute('aria-valuenow', String(wp.pct));
+          if (wp && barEl && barEl.setAttribute) {
+            barEl.setAttribute('aria-valuenow', String(wp.pct));
+            barEl.setAttribute('aria-valuetext', _atfWinBarLabel(wp));
+            barEl.className = 'atf-status-bar ' + _atfWinPaceClass(wp);
+          }
+          var ticksEl = slotEl.querySelector ? slotEl.querySelector('#atf-status-bar-ticks') : null;
+          if (wp && ticksEl && ticksEl.innerHTML !== undefined) ticksEl.innerHTML = _atfWinTicksHtml(wp);
           var barLblEl = slotEl.querySelector ? slotEl.querySelector('#atf-status-bar-lbl') : null;
-          if (wp && barLblEl) barLblEl.textContent = wp.pct + '% ' + _t('widget.activeTrip.status.elapsed', 'elapsed');
+          if (wp && barLblEl) barLblEl.textContent = _atfWinBarLabel(wp);
         } catch (_) { /* best-effort */ }
       }
     }, 1000);

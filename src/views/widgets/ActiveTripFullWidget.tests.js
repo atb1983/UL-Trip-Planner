@@ -4588,6 +4588,74 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'no start date → no invented progress bar / return line');
   });
 
+  // User request: with no GPS the bar must still move — from the trip's own
+  // start (the first check-in when that came first) and its window — and it
+  // must say whether the walk is ahead of or behind the plan, with a mark where
+  // each check-in happened and where the next stop is expected.
+  await tester.group('trip status: the window bar runs on the clock, not on GPS', (t) => {
+    const now = Date.now();
+    const iso = (ms) => new Date(ms).toISOString();
+    const WPS = [{ name: 'A' }, { name: 'B' }, { name: 'C' }];
+    function mount(opts) {
+      opts = opts || {};
+      const sb = buildSandbox({
+        storage: { 'td_shell_designer_draft': JSON.stringify(Object.assign({ origin: 'Clock', waypoints: WPS }, opts.draft || {})) },
+      });
+      sb.sandbox.window.WaypointCheckins = {
+        waypointId: function (wp, i) { return (wp && wp.id != null) ? String(wp.id) : ('wp-' + i); },
+        loadCheckins: function () { return opts.checkins || []; },
+        loadBreaks: function () { return []; },
+      };
+      if (opts.globals) Object.assign(sb.sandbox.window, opts.globals);
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+      return slot._innerHTML;
+    }
+
+    // The reported bug: a trip whose first check-in came BEFORE the planned
+    // start read 0% until the plan's clock caught up.
+    const early = mount({
+      draft: { name: 'Early', startDate: iso(now + 2 * 3600 * 1000), durationDays: 0.5 },
+      checkins: [{ wpId: 'wp-0', timestamp: now - 2 * 3600 * 1000 }],
+    });
+    const earlyPct = Number((/aria-valuenow="(\d+)"/.exec(early) || [])[1]);
+    t.assert(earlyPct > 0, 'a started trip reads progress before its planned start (got ' + earlyPct + '%)');
+    t.assert(early.indexOf('data-atf-tick="checkin"') !== -1,
+      'the check-in is drawn where it happened on the window');
+
+    // Two of three stops done an hour into a half-day window → ahead.
+    const ahead = mount({
+      draft: { name: 'Ahead', startDate: iso(now - 3600 * 1000), durationDays: 0.5 },
+      checkins: [{ wpId: 'wp-0', timestamp: now - 3000000 }, { wpId: 'wp-1', timestamp: now - 2000000 }],
+    });
+    t.assert(ahead.indexOf('atf-status-bar--ahead') !== -1 && ahead.indexOf('ahead of schedule') !== -1,
+      'being ahead tints the bar AND says so in words');
+
+    // One of three stops done eleven hours into the same window → behind.
+    const behind = mount({
+      draft: { name: 'Behind', startDate: iso(now - 11 * 3600 * 1000), durationDays: 0.5 },
+      checkins: [{ wpId: 'wp-0', timestamp: now - 10 * 3600 * 1000 }],
+    });
+    t.assert(behind.indexOf('atf-status-bar--behind') !== -1 && behind.indexOf('behind schedule') !== -1,
+      'falling behind tints the bar AND says so in words');
+
+    // The plan's own ETA for the next stop is a second kind of tick.
+    const planned = mount({
+      draft: { name: 'Planned', startDate: iso(now - 6 * 3600 * 1000), durationDays: 0.5 },
+      globals: {
+        TripItinerarySchedule: {
+          readTripItinerarySchedule: function () { return { stops: [] }; },
+          scheduleStopForWaypoint: function () { return { plannedArrivalAt: iso(now + 3 * 3600 * 1000) }; },
+        },
+      },
+    });
+    t.assert(planned.indexOf('data-atf-tick="next"') !== -1,
+      'the next stop\u2019s planned arrival is marked where the plan expects it');
+    t.assert(/aria-valuetext="[^"]*% elapsed · /.test(planned),
+      'the progressbar states the pace in text, so colour is never the only signal');
+  });
+
   await tester.group('Trip Status card collapses with the canonical ▾ toggle', (t) => {
     // Trip Status summary card reuses the Briefing companion card's .br-card-toggle
     // contract: ▾/▸, aria-expanded, body hidden except the head, persisted
