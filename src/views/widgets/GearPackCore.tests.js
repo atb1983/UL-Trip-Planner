@@ -4531,6 +4531,30 @@ async function runTests() {
     t.assert(ghosty.gearPackChecklistProgress().total === 2,
       'a packed ghost joins the published subject (got ' + ghosty.gearPackChecklistProgress().total + ')');
 
+    // A PLAN GHOST THE LIST DOES NOT DRAW IS NOT IN THE PACK (user report
+    // 2026-11-20: "22 of 24 items packed: Dried fruit & salted nuts, Muesli,
+    // cold-soak" over a pack whose every row was ticked and which had nothing
+    // left to tick). The planner's meal rows are written into the ghost map so
+    // the list can DRAW them; when a later list stops drawing one, the ghost
+    // outlives its row — and because a plan row is deliberately never counted
+    // packed from the map alone, it held the denominator open forever. The
+    // count is the rows on screen, so an undrawn plan ghost leaves it. The
+    // tests above pin that a USER's ghost (no closet twin) still counts.
+    const staleMeal = buildCore({
+      storage: {
+        'td_gear_closet': JSON.stringify(CLOSET),
+        'td_gear_checklist': JSON.stringify({ 'Tent': true }),
+        'td_gear_packed_missing': JSON.stringify({
+          'Food Rations 0.10kg': { cat: 'Cook & Hydration', wt: 100, src: 'plan' },
+        }),
+      },
+    }).api;
+    staleMeal._setRenderedSubjectRows([{ name: 'Tent' }]);
+    const staleMealProg = staleMeal.gearPackChecklistProgress();
+    t.assert(staleMealProg.total === 1 && staleMealProg.unpacked.length === 0,
+      'a plan ghost the list does not draw leaves the count (got total ' + staleMealProg.total
+        + ', names ' + JSON.stringify(staleMealProg.unpacked) + ')');
+
     // MANUAL keeps its own rule: the user owns the list there, so PRESENCE in
     // the checklist is the answer and the published subject is irrelevant.
     const manual = buildCore({

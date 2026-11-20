@@ -326,12 +326,20 @@
     // chips, and the pack must not invent them there either (pinned in the
     // widget suite).
     var manual = _gearMode() === 'manual';
+    var drawnKeys = {};
     var checklist = opts.checklist || _getPackedState() || {};
     if (manual) {
       for (var mk in checklist) {
         if (Object.prototype.hasOwnProperty.call(checklist, mk)) push(mk, 'checklist');
       }
     } else if (_drawnSubjectPublished) {
+      // The drawn names, so the ghost loop below can tell a row the list draws
+      // from a ghost it has outlived.
+      for (i = 0; i < _drawnSubjectCache.length; i++) {
+        var dit = _drawnSubjectCache[i] || {};
+        var dkey = _normGearName(dit._name || dit.name || dit.item);
+        if (dkey) drawnKeys[dkey] = true;
+      }
       // The rows the LIST actually drew, published by its mount. The plan and
       // the owned closet below are that list's INPUT: the auto modes narrow
       // them to the user's own rows plus the engine's picks, so counting the
@@ -373,6 +381,19 @@
     for (i = 0; i < extra.length; i++) push(extra[i], 'rendered');
     for (var g in ghosts) {
       if (!Object.prototype.hasOwnProperty.call(ghosts, g) || !ghosts[g]) continue;
+      // A PLAN GHOST THE LIST DOES NOT DRAW IS NOT IN THE PACK. The planner
+      // writes its rows into the ghost map so they can be DRAWN; when the list
+      // stops drawing one (the plan changed, or the row never made the list),
+      // the ghost outlives it — and since a plan row is deliberately never
+      // counted packed from the map alone, it sat in the denominator forever:
+      // "22 of 24 items packed: Dried fruit & salted nuts, Muesli, cold-soak"
+      // over a pack whose every row was ticked and which had no row left to
+      // tick (user report 2026-11-20: "but here I supposedly packed
+      // everything"). The number has to be the rows on screen, so with a
+      // published subject a plan ghost outside it does not count. A user's OWN
+      // ghost (an item with no closet twin) is unaffected: that row is theirs
+      // and the pack draws it.
+      if (_drawnSubjectPublished && !drawnKeys[_normGearName(g)] && gearPackIsPlanRow(g)) continue;
       push(g, 'ghost');
     }
     return out;
