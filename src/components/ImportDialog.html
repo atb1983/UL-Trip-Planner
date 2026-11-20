@@ -1132,7 +1132,13 @@
     // header row) used to reach the RPC as null and the whole import was
     // rejected with "Validation failed for 'seedCategoryServer': Invalid
     // input". An absent cell is '' here, which is what the server stores anyway.
-    const _payloadCell = (c) => (c === null || c === undefined) ? '' : c;
+    // Server schema caps string cells at 5000 chars; truncate oversized values
+    // so a long CSV field cannot fail the entire import.
+    const _payloadCell = (c) => {
+      if (c === null || c === undefined) return '';
+      if (typeof c === 'string') return c.length > 5000 ? c.slice(0, 5000) : c;
+      return c;
+    };
     const _payloadRow = (row) => (Array.isArray(row) ? row.map(_payloadCell) : row);
 
     try {
@@ -1177,10 +1183,10 @@
           });
           return newRow;
         });
-        finalImportRows = [dbHeaders, ...existingRows, ...reorderedNewRows];
+        finalImportRows = [_payloadRow(dbHeaders), ...existingRows, ...reorderedNewRows];
       } else {
         // No existing data, so just import the unique rows from the uploaded file.
-        finalImportRows = [csvHeaders, ...uniqueNewRows.map(_payloadRow)];
+        finalImportRows = [_payloadRow(csvHeaders), ...uniqueNewRows.map(_payloadRow)];
       }
 
       updateProgress(60, `Uploading ${window._successCount} rows to server...`);
