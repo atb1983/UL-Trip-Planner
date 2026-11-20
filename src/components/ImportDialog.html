@@ -1178,22 +1178,35 @@
 
       if (isAutofillEnabled() && typeof window.globalGearDetection !== 'undefined' && Array.isArray(parsedData)) {
         parsedData.forEach(item => {
-          const itemName = item.name || item.Item || item.item || '';
+          const itemName = item.name || item.Item || item.item || item.Name || '';
           const detected = window.globalGearDetection.detect(itemName);
-          if ((!item.category || !item.category.trim()) && (!item.Category || !item.Category.trim()) && detected.category) {
+          if (!detected) return;
+          if ((!item.category || !String(item.category).trim()) && (!item.Category || !String(item.Category).trim()) && detected.category) {
             item.category = detected.category;
           }
-          if ((!item.weight || item.weight === '0' || item.weight === 0) && detected.weightEstimateGrams) {
+          if ((!item.weight || item.weight === '0' || item.weight === 0 || item.Weight === '0' || item.Weight === 0) && detected.weightEstimateGrams) {
             item.weight = detected.weightEstimateGrams;
           }
-          if ((!item.bestForTemp || !item.bestForTemp.trim()) && detected.bestForTemp) {
+          if ((!item.bestForTemp || !String(item.bestForTemp).trim()) && detected.bestForTemp) {
             item.bestForTemp = detected.bestForTemp;
           }
-          if ((!item.bestForActivity || !item.bestForActivity.trim()) && detected.bestForActivity) {
+          if ((!item.bestForActivity || !String(item.bestForActivity).trim()) && detected.bestForActivity) {
             item.bestForActivity = detected.bestForActivity;
           }
-          if ((!item.subCategory || !item.subCategory.trim()) && detected.subCategory) {
+          if ((!item.subCategory || !String(item.subCategory).trim()) && (!item.subcategory || !String(item.subcategory).trim()) && (!item.SubCategory || !String(item.SubCategory).trim()) && detected.subCategory) {
             item.subCategory = detected.subCategory;
+          }
+          // Backpack specs: detect capacity (e.g. "18L" in name) and derived
+          // comfort weight so imported backpacks can prefill Capacity/Comfort.
+          if (detected.isBackpack === true || detected.category === 'Backpack 🎒') {
+            const hasIsBackpack = item.isBackpack === true || item.isBackpack === 1 || item.isBackpack === '1' || item.IsBackpack === true || item.IsBackpack === '1';
+            if (!hasIsBackpack) item.isBackpack = true;
+            const curCap = (item.capacityL != null && item.capacityL !== '') ? item.capacityL : (item.CapacityL != null && item.CapacityL !== '' ? item.CapacityL : item.capacity);
+            const capNum = Number(curCap);
+            if (!(capNum > 0) && detected.capacityL != null) item.capacityL = detected.capacityL;
+            const curComfort = (item.comfortWeightG != null && item.comfortWeightG !== '') ? item.comfortWeightG : (item.ComfortWeightG != null && item.ComfortWeightG !== '' ? item.ComfortWeightG : item.comfortWeight);
+            const comfortNum = Number(curComfort);
+            if (!(comfortNum > 0) && detected.comfortWeightG != null) item.comfortWeightG = detected.comfortWeightG;
           }
         });
       }
