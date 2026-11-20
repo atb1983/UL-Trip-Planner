@@ -51,7 +51,7 @@ test('TripDialerCompanionCard: collect gathers the canonical inputs for every su
 
   const html = renderCompanionCardHtml(params);
   assert.match(html, /2 of 3 gear packed/);
-  assert.match(html, /1 pet/);
+  assert.doesNotMatch(html, /1 pet/, 'crew cell is hidden from the trip prep grid');
   assert.match(html, /Trip Dialer/);
 });
 
