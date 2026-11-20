@@ -170,6 +170,30 @@ async function runTests() {
     second.api._writeChecklist({ Tent: true, Quilt: false });
     t.assert(JSON.parse(storage['td_active_trip_confirm_state']).packedComplete === false,
       'unpacking a row still revokes the confirmation');
+
+    // A RESTART IS NOT AN EDIT (user report 2026-11-20: "I confirmed the pack
+    // but when I restarted it tells me that I need to confirm again"). The pack
+    // is restored from storage, and the plan re-derives its own rows for it, so
+    // the restored signature can differ from the one the confirmation recorded
+    // without the user having changed anything. The boot reconcile adopts the
+    // restored pack and re-stamps instead of revoking.
+    const stale = {
+      'td_gear_checklist': JSON.stringify({ Tent: true, Quilt: true }),
+      'td_active_trip_confirm_state': JSON.stringify({
+        packedComplete: true,
+        packedChecklistSig: 'c:Old Row',
+        tripState: 'pre-deploy'
+      }),
+    };
+    const third = buildCore({ storage: stale });
+    const afterBoot = JSON.parse(stale['td_active_trip_confirm_state']);
+    t.assert(afterBoot.packedComplete === true,
+      'a restart keeps the confirmation over the pack it restored');
+    t.assert(afterBoot.packedChecklistSig === third.api.gearPackChecklistSignature(),
+      'and re-stamps it to the restored pack (got ' + JSON.stringify(afterBoot.packedChecklistSig) + ')');
+    third.api._writeChecklist({ Tent: true, Quilt: false });
+    t.assert(JSON.parse(stale['td_active_trip_confirm_state']).packedComplete === false,
+      'while an edit made after the restart still re-opens the review');
   });
 
   // A CONFIRMED PACK IS FROZEN (user request 2026-11-18): recommendations are
