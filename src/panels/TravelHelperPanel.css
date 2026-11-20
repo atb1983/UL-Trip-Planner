@@ -953,7 +953,7 @@
   gap: 8px;
   width: auto;
   min-height: 44px;
-  height: 44px;
+  height: auto;
   box-sizing: border-box;
   padding: 6px 10px;
   font-family: inherit;
@@ -979,7 +979,7 @@
 @media (pointer: coarse) {
   .tvh-triage-back,
   .tvh-triage-exit { min-height: 44px; }
-  .tvh-hero-actions .tvh-hero-triage { min-height: 44px; }
+  .tvh-hero-actions .tvh-hero-triage { min-height: 44px; height: auto; }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -1056,11 +1056,16 @@
    that loads this sheet without the shared primitives). */
 .tvh-hero-actions {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: flex-end;
   gap: 8px;
   flex-shrink: 0;
   margin-left: auto;
+}
+.tvh-hero-actions > * {
+  min-height: 44px;
+  height: auto;
+  box-sizing: border-box;
 }
 .tvh-hero-actions .tvh-sos-btn {
   display: inline-flex;
@@ -1069,7 +1074,7 @@
   gap: 8px;
   width: auto;
   min-height: 44px;
-  height: 44px;
+  height: auto;
   box-sizing: border-box;
   padding: 6px 12px;
   font-size: 11px;
@@ -1086,7 +1091,7 @@
   gap: 8px;
   width: auto;
   min-height: 44px;
-  height: 44px;
+  height: auto;
   box-sizing: border-box;
   padding: 6px 10px;
   font: inherit;
@@ -1116,8 +1121,8 @@
   white-space: nowrap;
 }
 @media (pointer: coarse) {
-  .tvh-hero-actions .tvh-sos-btn { min-height: 44px; height: 44px; }
-  .tvh-hero-actions .tvh-hero-kit { min-height: 44px; height: 44px; }
+  .tvh-hero-actions .tvh-sos-btn { min-height: 44px; height: auto; }
+  .tvh-hero-actions .tvh-hero-kit { min-height: 44px; height: auto; }
 }
 .tvh-hero-stat {
   display: inline-flex;
