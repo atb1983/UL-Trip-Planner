@@ -1671,8 +1671,32 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       }
     } else if (bp && capacityL != null) {
       var totalG = carriedG + bpWt; // the pack itself is carried too
+      // THE TRIP'S LOAD, NOT JUST WHAT IS TICKED. A row nobody has ticked yet is
+      // still weight this trip is planning to carry, so the pack's size has to
+      // answer against the checklist's whole POTENTIAL load — otherwise a pack
+      // reads "comfy" today and overflows the moment the user packs the rest
+      // (user request 2026-11-20: "we need to take into account the gear
+      // checklist possible weight if packed in order to recommend the right
+      // backpack"). `totalG` stays the packed figure the caption reports; the
+      // VERDICT uses the larger of the two and says which one it is.
+      var potentialG = totalG;
+      try {
+        var potCarry = 0;
+        for (var pi = 0; pi < (filtered || []).length; pi++) {
+          var pIt = filtered[pi];
+          if (!pIt || pIt === bp) continue;
+          var pNm = pIt._name || pIt.name || pIt.item || '';
+          if (!pNm) continue;
+          if (_rowCountsAs(pNm, pIt) !== 'carry') continue;
+          var pWt = Number(pIt.weight || pIt.wt || 0) || 0;
+          if (pWt > 0) potCarry += pWt;
+        }
+        potentialG = Math.max(totalG, potCarry + bpWt);
+      } catch (_) { potentialG = totalG; }
+      var planned = potentialG > totalG;
+      var loadG = potentialG;
       var capG = capacityL * 1000;
-      var utilizationPct = capG > 0 ? (totalG / capG) * 100 : 0;
+      var utilizationPct = capG > 0 ? (loadG / capG) * 100 : 0;
       var bpName = _esc(bp._name || bp.name || bp.item || 'Backpack');
       var capLabel = bpName + ' · ' + capacityL + ' L';
       capLeft = capLabel;
@@ -1698,20 +1722,43 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // is impossible), and the one this card used to stay silent about
         // whenever the pack was name-only (user report 2026-11-20: "this
         // backpack cannot carry that much").
-        if (totalG > capG) {
-          chips.push('<div class="gp-bp-chip gp-bp-chip--red"><span class="ic">&#9888;&#65039;</span>' +
+        if (loadG > capG) {
+          // THE FIX IS ON THE VERDICT: a red call with no control leaves the
+          // reader to find the backpack aisle themselves. The press opens the
+          // Gear Closet, where a pack is chosen (user request 2026-11-20: "a
+          // 'fix' CTA would be nice").
+          var fixAria = _tR('widget.gearPack.advisory.overCapacityFixAria',
+            'Open your gear closet to choose a bigger backpack for this load');
+          var overCapHtml = '<div class="gp-bp-chip gp-bp-chip--red"><span class="ic">&#9888;&#65039;</span>' +
             '<span><b>' + _esc(_tR('widget.gearPack.advisory.overCapacity', 'Over capacity')) + '</b> — ' +
-            _esc(_tR('widget.gearPack.advisory.overCapacityHint', '{load} carried will not fit a {cap} L pack — this trip needs a bigger backpack.')
-              .split('{load}').join(_fmtWt(totalG))
-              .split('{cap}').join(String(capacityL))) + '</span>' +
-            '<span class="right">+' + _fmtWt(totalG - capG) + '</span></div>');
+            _esc(_tR(planned
+              ? 'widget.gearPack.advisory.overCapacityPlanHint'
+              : 'widget.gearPack.advisory.overCapacityHint',
+              planned
+                ? '{load} planned will not fit a {cap} L pack — this trip needs a bigger backpack.'
+                : '{load} carried will not fit a {cap} L pack — this trip needs a bigger backpack.')
+              .split('{load}').join(_fmtWt(loadG))
+              .split('{cap}').join(String(capacityL))) +
+            '<span class="gp-bp-chip-actions"><button type="button" class="gpa-btn gpa-btn--primary gpa-btn--mini" data-gp-bp-fix="carry" aria-label="' +
+            _esc(fixAria) + '" title="' + _esc(fixAria) + '">' +
+            _esc(_tR('widget.gearPack.advisory.overCapacityFix', 'Find a bigger pack')) + '</button></span></span>' +
+            '<span class="right">+' + _fmtWt(loadG - capG) + '</span></div>';
+          // ABOVE THE STRATEGY CHIP. "This does not fit" outranks "you could
+          // save 300 g by switching modes": the switch is an optimisation, the
+          // capacity call is the reason the pack has to change.
+          var switchAt = -1;
+          for (var si = 0; si < chips.length; si++) {
+            if (chips[si].indexOf('gp-bp-chip--switch') !== -1) { switchAt = si; break; }
+          }
+          if (switchAt >= 0) chips.splice(switchAt, 0, overCapHtml);
+          else chips.push(overCapHtml);
         } else if (utilizationPct > 90) {
           chips.push('<div class="gp-bp-chip gp-bp-chip--amber"><span class="ic">&#127777;&#65039;</span>' +
             '<span><b>Nearly full</b> — ~' + Math.round(utilizationPct) + '% of capacity used. Dense gear may need strapping outside.</span>' +
             '<span class="right">' + Math.round(utilizationPct) + '%</span></div>');
-        } else if (utilizationPct > 0 && carriedG < capG * 0.2) {
+        } else if (utilizationPct > 0 && loadG < capG * 0.2) {
           chips.push('<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#129718;</span>' +
-            '<span><b>Consider a smaller pack</b> — only ' + _fmtWt(totalG) + ' for a ' + capacityL + ' L pack. A 20–30 L daypack may suit this trip.</span></div>');
+            '<span><b>Consider a smaller pack</b> — only ' + _fmtWt(loadG) + ' for a ' + capacityL + ' L pack. A 20–30 L daypack may suit this trip.</span></div>');
         }
         if (chips.length === (load.chip ? 1 : 0)) {
           chips.push('<div class="gp-bp-chip gp-bp-chip--ok"><span class="ic">&#128230;</span>' +

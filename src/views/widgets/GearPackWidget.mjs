@@ -3294,6 +3294,20 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
                 }
               });
             }
+            // …and the over-capacity verdict's FIX: the red chip offers the one
+            // thing that resolves it, a bigger pack, which is chosen in the
+            // closet (user request 2026-11-20: "a 'fix' CTA would be nice").
+            var fixBtn = bpEl.querySelector ? bpEl.querySelector('[data-gp-bp-fix]') : null;
+            if (fixBtn && fixBtn.addEventListener) {
+              fixBtn.addEventListener('click', function (ev) {
+                try { if (ev && ev.stopPropagation) ev.stopPropagation(); } catch (_) {}
+                try {
+                  if (window.globalShowPanel && typeof window.globalShowPanel === 'function') {
+                    window.globalShowPanel('gear-closet');
+                  }
+                } catch (_) {}
+              });
+            }
           } catch (_) { /* a stub slot without a DOM never breaks the panel */ }
         }
         // Snapshot AFTER the paint: the View-all modal lists exactly the items this
