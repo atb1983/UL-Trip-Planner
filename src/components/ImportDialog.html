@@ -1187,13 +1187,6 @@
           const norm = _stripCat(raw);
           return _knownMainCats.some(c => _stripCat(c) === norm || norm.indexOf(_stripCat(c)) === 0 || _stripCat(c).indexOf(norm) === 0);
         };
-        const _layerSub = (val) => {
-          const s = String(val == null ? '' : val).trim().toLowerCase().replace(/\s+/g, ' ');
-          if (/^(1[- ]?layer|layer[- ]?1|l1|base ?layer)$/.test(s)) return 'Active Layer';
-          if (/^(2[- ]?layer|layer[- ]?2|l2)$/.test(s)) return 'Static';
-          if (/^(3[- ]?layer|layer[- ]?3|l3|shell( layer)?)$/.test(s)) return 'Shell';
-          return '';
-        };
         const _firstField = (obj, keys) => {
           for (let i = 0; i < keys.length; i++) {
             const k = keys[i];
@@ -1201,74 +1194,150 @@
           }
           return null;
         };
+        const _layerSub = (val) => {
+          const s = String(val == null ? '' : val).trim().toLowerCase().replace(/\s+/g, ' ');
+          if (/^(1[- ]?layer|layer[- ]?1|l1|base ?layer)$/.test(s)) return 'Active Layer';
+          if (/^(2[- ]?layer|layer[- ]?2|l2)$/.test(s)) return 'Static';
+          if (/^(3[- ]?layer|layer[- ]?3|l3|shell( layer)?)$/.test(s)) return 'Shell';
+          // Combined notations from common CSVs: prefer outer/warmer interpretation
+          if (/\b2[- ]?layer\b/.test(s) && /\b3[- ]?layer\b/.test(s)) return 'Shell';
+          if (/\b1[- ]?layer\b/.test(s) && /\b2[- ]?layer\b/.test(s)) return 'Static';
+          if (/\b3[- ]?layer\b/.test(s)) return 'Shell';
+          if (/\b2[- ]?layer\b/.test(s)) return 'Static';
+          if (/\b1[- ]?layer\b/.test(s)) return 'Active Layer';
+          return '';
+        };
+        const _typeHintMap = (raw) => {
+          const s = String(raw == null ? '' : raw).trim().toLowerCase().replace(/[_]+/g, ' ').replace(/\s+/g, ' ');
+          if (!s) return null;
+          const layer = _layerSub(s);
+          if (layer) return { category: 'Clothing 🧥', subCategory: layer };
+          const rules = [
+            [/\b(tarp|poncho)\b/, 'Shelter ⛺', 'Tarp'],
+            [/\b(tent|bivy|bivvy|1[- ]?person tent|mesh tent|net tent)\b/, 'Shelter ⛺', 'Tent'],
+            [/\b(groundsheet|footprint|polycro|tyvek)\b/, 'Shelter ⛺', 'Groundsheet'],
+            [/\b(stakes?|tent stakes?|peg)\b/, 'Shelter ⛺', 'Stakes'],
+            [/\b(sleeping bag|quilt|0f sleeping bag|sleeping liner|bivy bag)\b/, 'Sleep 🛌', 'Bag'],
+            [/\b(sleeping pad|pad|mat|mattress|pillow)\b/, 'Sleep 🛌', 'Pad'],
+            [/\b(backpack|daypack|rucksack|fastpack)\b/, 'Backpack 🎒', 'Pack'],
+            [/\b(pack liner|liner bag|rain cover|pack cover|waterproof cover)\b/, 'Backpack 🎒', /liner/.test(s) ? 'Pack Liner' : 'Waterproof Cover'],
+            [/\b(hat|cap|beanie|balaclava|buff|bandana|neck warmer|visor|sunhat|sun hat|arm warmer)\b/, 'Clothing 🧥', 'Accessories'],
+            [/\b(gloves?|mittens?|overgloves?)\b/, 'Clothing 🧥', 'Gloves'],
+            [/\b(socks?)\b/, 'Clothing 🧥', 'Socks'],
+            [/\b(shoes?|boots?|sandals?|flip[- ]?flops?|trail runners?|water shoes?)\b/, 'Clothing 🧥', 'Shoes'],
+            [/\b(pants?|trousers?|shorts?|leggings?|leggins?|tights?)\b/, 'Clothing 🧥', 'Bottoms'],
+            [/\b(shirt|t[- ]?shirt|hoodie|hoody|sunhoodie|jersey|singlet|top|underware|underwear|base ?layer|vest)\b/, 'Clothing 🧥', 'Active Layer'],
+            [/\b(jacket|softshell|shell|windbreaker|rain ?jacket|poncho|gaiters?)\b/, 'Clothing 🧥', 'Shell'],
+            [/\b(fleece|puffy|insulation|down jacket)\b/, 'Clothing 🧥', 'Static'],
+            [/\b(stove|burner)\b/, 'Cook & Hydration 🍳', 'Stove'],
+            [/\b(pot|pan|mug|cup|bowl|spork|spoon|fork|knife fork|cookware|lunchbox|teapot|container|kettle)\b/, 'Cook & Hydration 🍳', 'Cookware'],
+            [/\b(filter|purifier|water filter)\b/, 'Cook & Hydration 🍳', 'Filter'],
+            [/\b(bottle|flask|bladder|hydration|water pouch|canteen|reservoir|plastic water bottle)\b/, 'Cook & Hydration 🍳', 'Bottle'],
+            [/\b(head ?lamp|flash ?light|torch|lantern|light|power ?bank|battery|charger|cable)\b/, 'Essentials 🧭', 'Headlamp'],
+            [/\b(phone|mobile|electronics|camera|watch|gps|computer|speaker|earphones?|earbuds?|monocular|gadget)\b/, 'Essentials 🧭', s.includes('watch') || s.includes('gps') || s.includes('computer') ? 'Navigation' : 'Mobile'],
+            [/\b(first ?aid|med|bandage|balsam|lip balm|sunscreen|hygene|hygiene|toothbrush|toothpaste|soap|wipes|survival|whistle|tick)\b/, 'Essentials 🧭', s.includes('sun') || s.includes('balsam') || s.includes('lip') ? 'Sun Protection' : 'First Aid'],
+            [/\b(trekking poles?|poles?|knife|multitool|tool|tools|repair kit|trowel|shovel|spade|pump|lock|cord|clips?|holder|mudguard|cushion)\b/, 'Essentials 🧭', 'Repair'],
+            [/\b(compass|map|navigation)\b/, 'Essentials 🧭', 'Navigation'],
+            [/\b(dog|pet)\b/, 'Companion 🐕', /sleep|blanket|bed/.test(s) ? 'Dog Sleep' : 'Dog Gear'],
+            [/\b(seating|chair|stool)\b/, 'Other 📦', ''],
+            [/\b(towel)\b/, 'Essentials 🧭', 'First Aid'],
+            [/\b(keys?|wallet|zip bag|bag|storage bag|dry bag|sack)\b/, 'Other 📦', '']
+          ];
+          for (let i = 0; i < rules.length; i++) {
+            if (rules[i][0].test(s)) return { category: rules[i][1], subCategory: rules[i][2] || '' };
+          }
+          return null;
+        };
+        const _canonicalizeCatValue = (val) => {
+          const raw = String(val == null ? '' : val).trim();
+          if (!raw) return '';
+          if (_knownMainCats.includes(raw)) return raw;
+          const stripped = _stripCat(raw);
+          const hit = _knownMainCats.find(c => _stripCat(c) === stripped);
+          if (hit) return hit;
+          const key = stripped.split(/\s+/)[0].replace(/[^a-z&]/g, '');
+          const keyMap = { clothing:'Clothing 🧥', companion:'Companion 🐕', sleep:'Sleep 🛌', shelter:'Shelter ⛺', cook:'Cook & Hydration 🍳', nutrition:'Cook & Hydration 🍳', essentials:'Essentials 🧭', other:'Other 📦', backpack:'Backpack 🎒' };
+          if (keyMap[key]) return keyMap[key];
+          if (stripped.indexOf('cook') === 0 || stripped.indexOf('hydration') !== -1) return 'Cook & Hydration 🍳';
+          return raw;
+        };
 
         parsedData.forEach(item => {
-          const itemName = item.name || item.Name || item.item || item.Item || '';
-          const itemDesc = item.description || item.Description || item.desc || item.Desc || item.notes || item.Notes || '';
-          const itemTitle = item.title || item.Title || item.model || item.Model || item.product || item.Product || item.details || item.Details || '';
-          const detectText = [itemName, itemDesc, itemTitle].filter(Boolean).join(' ').trim() || itemName;
+          // Normalize common field aliases from CSV schemas
+          if ((!item.name || !String(item.name).trim()) && item.item && String(item.item).trim()) item.name = String(item.item).trim();
+          if ((!item.item || !String(item.item).trim()) && item.name && String(item.name).trim()) item.item = String(item.name).trim();
+          if ((!item.imageUrl || !String(item.imageUrl).trim()) && item.imgUrl) item.imageUrl = item.imgUrl;
+          if ((!item.imgUrl || !String(item.imgUrl).trim()) && item.imageUrl) item.imgUrl = item.imageUrl;
+          if ((!item.description || !String(item.description).trim()) && item.desc) item.description = item.desc;
+          // If name is missing but description looks like a product name, promote it.
+          const _nameNow = String(item.name || item.item || '').trim();
+          const _descNow = String(item.description || item.desc || '').trim();
+          if (!_nameNow && _descNow) { item.name = _descNow; item.item = _descNow; }
 
-          // Normalize explicit CSV layer notation in subcategory fields
-          // (e.g. 2nd column = subcategory: 1-layer=Active Layer, 2-layer=Static, 3-layer=Shell).
-          const subField = _firstField(item, ['subCategory', 'subcategory', 'Subcategory', 'SubCategory', 'sub_category', 'layer', 'Layer']);
-          let explicitLayerSub = subField ? _layerSub(subField.value) : '';
-          if (subField && explicitLayerSub) {
-            item.subCategory = explicitLayerSub;
-            item.subcategory = explicitLayerSub;
-          } else if (subField) {
-            // Also normalize if the value contains "1-layer"/"2-layer"/"3-layer" tokens.
-            const m = /(^|[^0-9])(1[- ]?layer|2[- ]?layer|3[- ]?layer)([^0-9]|$)/i.exec(subField.value);
-            if (m) {
-              explicitLayerSub = _layerSub(m[2]);
-              if (explicitLayerSub) { item.subCategory = explicitLayerSub; item.subcategory = explicitLayerSub; }
+          const itemName = String(item.name || item.Name || item.item || item.Item || '').trim();
+          const itemDesc = String(item.description || item.Description || item.desc || item.Desc || item.notes || item.Notes || '').trim();
+          const itemTitle = String(item.title || item.Title || item.model || item.Model || item.product || item.Product || item.details || item.Details || '').trim();
+          const rawCat = String((item.category && String(item.category).trim()) || (item.Category && String(item.Category).trim()) || '').trim();
+          const catKnown = _isKnownCategory(rawCat);
+          const canonicalRawCat = catKnown ? _canonicalizeCatValue(rawCat) : '';
+          const typeHint = (!catKnown && rawCat) ? _typeHintMap(rawCat) : null;
+          const hintLayerSub = (!catKnown && rawCat) ? _layerSub(rawCat) : '';
+
+          // Detect from name + description + title + brand + type hint (non-canonical category value)
+          const detectText = [itemName, itemDesc, itemTitle, item.brand || item.Brand || '', (!catKnown ? rawCat : '')].filter(Boolean).join(' ').trim() || itemName;
+          const detected = (detectText && typeof window.globalGearDetection.detect === 'function')
+            ? window.globalGearDetection.detect(detectText) : null;
+
+          // Determine target category/subcategory
+          let finalCategory = catKnown ? canonicalRawCat : '';
+          let finalSub = String((item.subCategory && String(item.subCategory).trim()) || (item.subcategory && String(item.subcategory).trim()) || (item.SubCategory && String(item.SubCategory).trim()) || '').trim();
+          const subLayer = _layerSub(finalSub);
+          if (subLayer) finalSub = subLayer;
+
+          // Explicit layer/type hint from CSV category column (common schema: 2nd col = subcategory/type)
+          if (hintLayerSub) {
+            finalCategory = 'Clothing 🧥';
+            if (!finalSub) finalSub = hintLayerSub;
+          } else if (typeHint) {
+            if (!finalCategory || !_isKnownCategory(finalCategory)) finalCategory = typeHint.category;
+            if (!finalSub && typeHint.subCategory) finalSub = typeHint.subCategory;
+          }
+
+          // Detection fills or corrects unknown/invalid categories
+          if (detected && detected.category) {
+            if (!finalCategory || !_isKnownCategory(finalCategory)) {
+              finalCategory = detected.category;
+              if (!finalSub && detected.subCategory) finalSub = detected.subCategory;
+            } else if (!finalSub && detected.subCategory && finalCategory === detected.category) {
+              finalSub = detected.subCategory;
             }
           }
 
-          const detected = window.globalGearDetection.detect(detectText);
+          // If still no subcategory but we can infer from layer in non-canonical category text
+          if (!finalSub && hintLayerSub) finalSub = hintLayerSub;
 
-          const curCat = (item.category && String(item.category).trim()) || (item.Category && String(item.Category).trim()) || '';
-          const curSub = (item.subCategory && String(item.subCategory).trim()) || (item.subcategory && String(item.subcategory).trim()) || (item.SubCategory && String(item.SubCategory).trim()) || '';
-          const catKnown = _isKnownCategory(curCat);
+          if (finalCategory) { item.category = finalCategory; item.Category = finalCategory; }
+          if (finalSub) { item.subCategory = finalSub; item.subcategory = finalSub; }
 
-          // Explicit clothing layer subcategory implies Clothing category.
-          if (explicitLayerSub && (!curCat || !catKnown || _stripCat(curCat).indexOf('clothing') === -1)) {
-            item.category = 'Clothing 🧥';
-            item.Category = 'Clothing 🧥';
-          }
-
-          if (detected && detected.category && (!curCat || !_isKnownCategory((item.category || item.Category || '').toString()))) {
-            item.category = detected.category;
-            item.Category = detected.category;
-          }
-
-          // When category is corrected to a detected clothing/specific subcategory, prefer the detected subcategory.
-          const finalCat = (item.category && String(item.category).trim()) || (item.Category && String(item.Category).trim()) || curCat;
-          const finalCatKnown = _isKnownCategory(finalCat);
-          if (detected && detected.subCategory && !explicitLayerSub && ((!curSub && finalCatKnown) || (!catKnown && detected.category && finalCat === detected.category))) {
-            item.subCategory = detected.subCategory;
-            item.subcategory = detected.subCategory;
+          // Fill missing useful fields from detection
+          if (detected) {
+            if ((!item.weight || item.weight === '0' || item.weight === 0 || item.Weight === '0' || item.Weight === 0) && detected.weightEstimateGrams) item.weight = detected.weightEstimateGrams;
+            if ((!item.bestForTemp || !String(item.bestForTemp).trim()) && detected.bestForTemp) item.bestForTemp = detected.bestForTemp;
+            if ((!item.bestForActivity || !String(item.bestForActivity).trim()) && detected.bestForActivity) item.bestForActivity = detected.bestForActivity;
+            if ((detected.isBackpack === true || detected.category === 'Backpack 🎒' || finalCategory === 'Backpack 🎒') && detected.isBackpack) {
+              const hasIsBackpack = item.isBackpack === true || item.isBackpack === 1 || item.isBackpack === '1' || item.IsBackpack === true || item.IsBackpack === '1';
+              if (!hasIsBackpack) item.isBackpack = true;
+              const curCap = (item.capacityL != null && item.capacityL !== '') ? item.capacityL : (item.CapacityL != null && item.CapacityL !== '' ? item.CapacityL : item.capacity);
+              if (!(Number(curCap) > 0) && detected.capacityL != null) item.capacityL = detected.capacityL;
+              const curComfort = (item.comfortWeightG != null && item.comfortWeightG !== '') ? item.comfortWeightG : (item.ComfortWeightG != null && item.ComfortWeightG !== '' ? item.ComfortWeightG : item.comfortWeight);
+              if (!(Number(curComfort) > 0) && detected.comfortWeightG != null) item.comfortWeightG = detected.comfortWeightG;
+            }
           }
 
-          if (detected && (!item.weight || item.weight === '0' || item.weight === 0 || item.Weight === '0' || item.Weight === 0) && detected.weightEstimateGrams) {
-            item.weight = detected.weightEstimateGrams;
-          }
-          if (detected && (!item.bestForTemp || !String(item.bestForTemp).trim()) && detected.bestForTemp) {
-            item.bestForTemp = detected.bestForTemp;
-          }
-          if (detected && (!item.bestForActivity || !String(item.bestForActivity).trim()) && detected.bestForActivity) {
-            item.bestForActivity = detected.bestForActivity;
-          }
-          // Backpack specs: detect capacity (e.g. "18L" in name) and derived
-          // comfort weight so imported backpacks can prefill Capacity/Comfort.
-          if (detected && (detected.isBackpack === true || detected.category === 'Backpack 🎒')) {
-            const hasIsBackpack = item.isBackpack === true || item.isBackpack === 1 || item.isBackpack === '1' || item.IsBackpack === true || item.IsBackpack === '1';
-            if (!hasIsBackpack) item.isBackpack = true;
-            const curCap = (item.capacityL != null && item.capacityL !== '') ? item.capacityL : (item.CapacityL != null && item.CapacityL !== '' ? item.CapacityL : item.capacity);
-            const capNum = Number(curCap);
-            if (!(capNum > 0) && detected.capacityL != null) item.capacityL = detected.capacityL;
-            const curComfort = (item.comfortWeightG != null && item.comfortWeightG !== '') ? item.comfortWeightG : (item.ComfortWeightG != null && item.ComfortWeightG !== '' ? item.ComfortWeightG : item.comfortWeight);
-            const comfortNum = Number(curComfort);
-            if (!(comfortNum > 0) && detected.comfortWeightG != null) item.comfortWeightG = detected.comfortWeightG;
+          // Normalize weight type field if present as markedAsWeightType (CSV schema)
+          if ((item.weightType == null || item.weightType === '') && item.markedAsWeightType != null && item.markedAsWeightType !== '') {
+            const mwt = Number(item.markedAsWeightType);
+            if (!isNaN(mwt)) item.weightType = mwt;
           }
         });
       }
