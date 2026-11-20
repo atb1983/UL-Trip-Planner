@@ -424,6 +424,24 @@ assert.match(cssSrc, /\.cel-detail-actions \{[^}]*display:\s*flex[^}]*gap:\s*8px
 assert.match(cssSrc, /\.cel-detail-cta,\s*\n?\.cel-detail-plan \{[^}]*flex:\s*1 1 0/,
   'both CTAs share the footer row evenly');
 
+// Footer CTAs are gated by what can actually act (user request 2026-11-20):
+// no Plan Trip while a trip is live, reminder only with the notifications
+// plugin + scheduler, calendar export only with the calendar plugin.
+assert.match(panelSrc, /function _celInActiveTrip\(\)/, 'one active-trip predicate exists');
+assert.match(panelSrc, /if \(!_celInActiveTrip\(\)\) \{\s*\n\s*footerActions \+= '<button type="button" id="cel-detail-plan-trip"/,
+  'Plan Trip is drawn only when no trip is live');
+assert.match(panelSrc, /if \(celNextMs > Date\.now\(\) && _celNotificationsReady\(\)\)/,
+  'the reminder CTA needs the notifications plugin and a future event');
+assert.match(panelSrc, /var nc = \(typeof window !== 'undefined'\) \? window\.NotificationCenter : null;/,
+  'the reminder handler resolves the canonical NotificationCenter');
+assert.match(panelSrc, /nc\.scheduleEvent\(\{/,
+  'the reminder goes through the canonical scheduler, not a second reminder store');
+assert.match(panelSrc, /data-cel-notify-id="/,
+  'the reminder carries the scheduler dedupe id');
+assert.match(panelSrc, /if \(_celCalendarReady\(\)\) \{/, 'calendar export is gated on the calendar plugin');
+assert.match(cssSrc, /\.cel-detail-remind \{[^}]*flex:\s*1 1 0/, 'the reminder shares the footer row');
+assert.match(cssSrc, /\.cel-detail-remind\.is-scheduled \{/, 'a scheduled reminder shows a set state');
+
 // New UI strings must be present in both canonical locale sections.
 for (const key of [
   'panel.celestial.groupBy',
