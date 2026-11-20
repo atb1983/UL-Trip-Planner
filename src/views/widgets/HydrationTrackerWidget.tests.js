@@ -938,14 +938,21 @@ async function runTests() {
     // the card only states them, so a wrong figure is that owner's bug, not a
     // second count built here.
     const draft = { activity: 'hike', durationDays: 2 };
-    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': JSON.stringify(draft) } });
-    sb.sandbox.window.NUTRITION_CONFIG = NUTRITION_CONFIG_STUB;
-    loadWidget(sb.sandbox);
-    sb.sandbox.window.HydrationScenarioCalculator = {
-      tripDraftScenario: sb.sandbox.tripDraftScenario,
-      readTripDraftScenario: sb.sandbox.readTripDraftScenario,
-      calculate: sb.sandbox.calculateScenario
+    // A DASHBOARD sandbox (no deployed stamp) with the scenario bridge wired,
+    // so "dashboard card" means what the user's dashboard mounts.
+    const mountDashboard = function (extraStorage) {
+      const s = buildSandbox({ storage: Object.assign(
+        { 'td_shell_designer_draft': JSON.stringify(draft) }, extraStorage || {}) });
+      s.sandbox.window.NUTRITION_CONFIG = NUTRITION_CONFIG_STUB;
+      loadWidget(s.sandbox);
+      s.sandbox.window.HydrationScenarioCalculator = {
+        tripDraftScenario: s.sandbox.tripDraftScenario,
+        readTripDraftScenario: s.sandbox.readTripDraftScenario,
+        calculate: s.sandbox.calculateScenario
+      };
+      return s;
     };
+    const sb = mountDashboard();
     const rows = sb.sandbox.deriveHydrationRows(sb.sandbox.calculateScenario(sb.sandbox.readTripDraftScenario()),
       function (k, f) { return f; });
     const slot = buildMockSlot();
@@ -957,6 +964,27 @@ async function runTests() {
     // The element, not the string: the widget injects its CSS into innerHTML.
     t.assert(slot._innerHTML.indexOf('data-ht-pack-link') === -1,
       'the Active Trip pack line stays AT-only — readiness carries the count here');
+
+    // Gear Manager explicitly ON, one plan row ticked: the count is the pack's
+    // ticks, not a percentage or a guess (the dashboard had no pack fact at all).
+    const tickMap = {};
+    tickMap[rows[0].name] = true;
+    const ticked = mountDashboard({
+      'plugin_gearManager': 'true',
+      'td_gear_checklist': JSON.stringify(tickMap)
+    });
+    const slotTicked = buildMockSlot();
+    ticked.sandbox.window.mountHydrationTrackerWidget(slotTicked, { draft: draft });
+    t.assert(slotTicked._innerHTML.indexOf('1/' + rows.length + ' packed') !== -1,
+      'Gear Manager on + one ticked row reads 1 of ' + rows.length + ' packed');
+
+    // Gear Manager OFF: there is no pack for those rows to be in, so the card
+    // says nothing about packing rather than "0 of N".
+    const pluginOff = mountDashboard({ 'plugin_gearManager': 'false' });
+    const slotPluginOff = buildMockSlot();
+    pluginOff.sandbox.window.mountHydrationTrackerWidget(slotPluginOff, { draft: draft });
+    t.assert(slotPluginOff._innerHTML.indexOf('data-ht-ready') === -1,
+      'Gear Manager off means no readiness row (no pack, no shopping seam)');
 
     // Ingredients: MealLibrary.shoppingToBuy is the shopping list's projection.
     sb.sandbox.window.MealLibrary = { shoppingToBuy: function () { return { total: 7, toBuy: 2, owned: 5 }; } };
