@@ -685,7 +685,15 @@
   var DETAIL_CSS = ''
     + '.ep-dt{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--text-primary,#f8fafc)}'
     + '.ep-dt-name{font-family:Sora,sans-serif;font-weight:800;font-size:15px;letter-spacing:-0.2px;margin-bottom:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-    + '.ep-dt-chart{background:linear-gradient(180deg,rgba(6,182,212,0.07),rgba(255,255,255,0.015));border:1px solid rgba(255,255,255,0.08);border-radius:12px;overflow:hidden}'
+    + '.ep-dt-chart{position:relative;background:linear-gradient(180deg,rgba(6,182,212,0.07),rgba(255,255,255,0.015));border:1px solid rgba(255,255,255,0.08);border-radius:12px;overflow:hidden}'
+    + '.ep-dt-chart[role="slider"]{cursor:crosshair;touch-action:none}'
+    + '.ep-dt-chart[role="slider"]:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.ep-dt-cursor{pointer-events:none}'
+    + '.ep-dt-cursor-line{stroke:rgba(226,232,240,0.5);stroke-width:1;stroke-dasharray:3 3}'
+    + '.ep-dt-cursor-dot{fill:rgba(103,232,249,1);stroke:#0f172a;stroke-width:1.6}'
+    + '.ep-dt-tip{position:absolute;top:4px;left:0;transform:translateX(-50%);padding:3px 8px;border-radius:6px;background:rgba(9,14,26,0.94);border:1px solid rgba(255,255,255,0.14);color:#e2e8f0;font-size:10.5px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s ease;z-index:2}'
+    + '.ep-dt-tip.show{opacity:1}'
+    + '.ep-dt-hint{margin-top:6px;font-size:9.5px;font-weight:750;color:var(--text-tertiary,#64748b)}'
     + '.ep-dt-chart svg{display:block;width:100%;height:auto}'
     + '.ep-dt-grid{stroke:rgba(255,255,255,0.09);stroke-width:1}'
     + '.ep-dt-grid--v{stroke:rgba(255,255,255,0.05)}'
@@ -822,11 +830,21 @@
     }).join('');
 
     var title = _epT('widget.elevation.detailTitle', 'Elevation profile');
+    // The dialog is scrubbable too (user request 2026-11-20): the chart is a
+    // slider whose cursor names the km and the elevation under the drag. The
+    // readout starts at the trailhead, so the chart says it can be scrubbed
+    // before anyone touches it.
+    var scrubAria = _epT('widget.elevation.detailScrubAria', 'Elevation profile scrubber');
+    var scrubHint = _epT('widget.elevation.detailScrubHint', 'Drag across the profile to read distance and elevation');
+    var startX = xOf(0).toFixed(1), startY = yOf(Number(pts[0].elev)).toFixed(1);
     return '<style>' + DETAIL_CSS + '</style>'
       + '<div class="ep-dt">'
         + (opts.routeName ? '<div class="ep-dt-name">' + _epEsc(opts.routeName) + '</div>' : '')
-        + '<div class="ep-dt-chart">'
-          + '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + _epEsc(title) + '">'
+        + '<div class="ep-dt-chart" role="slider" tabindex="0"'
+          + ' data-ep-w="' + W + '" data-ep-h="' + H + '" data-ep-plot="' + L + ' ' + R + ' ' + T + ' ' + B + '"'
+          + ' aria-label="' + _epEsc(scrubAria) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"'
+          + ' aria-valuetext="' + _epEsc((km > 0 ? fmtKm(0) + ', ' : '') + fmtElev(Number(pts[0].elev))) + '">'
+          + '<svg viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">'
             + '<defs><linearGradient id="' + gradId + '" x1="0" y1="0" x2="0" y2="1">'
               + '<stop offset="0%" stop-color="rgba(6,182,212,0.34)"/>'
               + '<stop offset="100%" stop-color="rgba(6,182,212,0.03)"/>'
@@ -838,12 +856,168 @@
             + '<circle class="ep-dt-hi" cx="' + xOf(maxI).toFixed(1) + '" cy="' + yOf(maxE).toFixed(1) + '" r="5"/>'
             + '<circle class="ep-dt-lo" cx="' + xOf(minI).toFixed(1) + '" cy="' + yOf(minE).toFixed(1) + '" r="5"/>'
             + yTicks
+            + '<g class="ep-dt-cursor">'
+              + '<line class="ep-dt-cursor-line" x1="' + startX + '" y1="' + T + '" x2="' + startX + '" y2="' + (H - B) + '"/>'
+              + '<circle class="ep-dt-cursor-dot" cx="' + startX + '" cy="' + startY + '" r="4"/>'
+            + '</g>'
           + '</svg>'
+          + '<div class="ep-dt-tip" aria-hidden="true">'
+            + '<span data-ep-dt-km>' + _epEsc(km > 0 ? fmtKm(0) : '') + '</span>'
+            + '<span data-ep-dt-elev> · ' + _epEsc(fmtElev(Number(pts[0].elev))) + '</span>'
+          + '</div>'
         + '</div>'
+        + '<div class="ep-dt-hint">' + _epEsc(scrubHint) + '</div>'
         + '<ul class="ep-dt-legend">' + legend + '</ul>'
         + '<div class="ep-dt-stats">' + stats + '</div>'
         + (stopItems ? '<ol class="ep-dt-stops">' + stopItems + '</ol>' : '')
       + '</div>';
+  }
+
+  // ── The dialog chart is a scrubber too (user request 2026-11-20) ──────
+  // Same gesture as the card's chart — press and drag, or step with the
+  // keyboard — but a DIFFERENT mapping: the card's SVG is stretched across its
+  // whole box, while the dialog keeps a plot area with a y-axis gutter and
+  // margins. `buildProfileDetail` stamps those bounds on the wrapper
+  // (data-ep-w/h/plot) and this reader maps through them, so the cursor can
+  // never drift from the curve the axes describe.
+  function attachProfileScrubber(chartEl, pts, totalKm, opts) {
+    opts = opts || {};
+    if (!chartEl || typeof chartEl.addEventListener !== 'function' ||
+        !pts || pts.length < 2) {
+      return function () {};
+    }
+    function attr(name) {
+      try { return chartEl.getAttribute ? chartEl.getAttribute(name) : null; } catch (_) { return null; }
+    }
+    var n = pts.length;
+    var W = Number(attr('data-ep-w')) || 720;
+    var H = Number(attr('data-ep-h')) || 260;
+    var plot = String(attr('data-ep-plot') || '').trim().split(/\s+/).map(Number);
+    var L = (plot.length === 4 && isFinite(plot[0])) ? plot[0] : 54;
+    var R = (plot.length === 4 && isFinite(plot[1])) ? plot[1] : 16;
+    var T = (plot.length === 4 && isFinite(plot[2])) ? plot[2] : 18;
+    var B = (plot.length === 4 && isFinite(plot[3])) ? plot[3] : 30;
+    var km = Number(totalKm) > 0 ? Number(totalKm) : 0;
+    var fmtKm = (typeof opts.formatKm === 'function') ? opts.formatKm
+      : function (k) { return (Number(k) || 0).toFixed(1) + ' km'; };
+    var fmtElev = (typeof opts.formatElev === 'function') ? opts.formatElev
+      : function (m) { return Math.round(m) + ' m'; };
+
+    var minE = Infinity, maxE = -Infinity;
+    for (var i = 0; i < n; i++) {
+      var ev = Number(pts[i] && pts[i].elev);
+      if (!isFinite(ev)) continue;
+      if (ev < minE) minE = ev;
+      if (ev > maxE) maxE = ev;
+    }
+    if (!isFinite(minE) || !isFinite(maxE)) return function () {};
+    var range = (maxE - minE) || 1;
+    var xOf = function (j) { return L + (j / (n - 1)) * (W - L - R); };
+    var yOf = function (v) { return T + (H - T - B) * (1 - ((v - minE) / range)); };
+
+    var lineEl = chartEl.querySelector ? chartEl.querySelector('.ep-dt-cursor-line') : null;
+    var dotEl = chartEl.querySelector ? chartEl.querySelector('.ep-dt-cursor-dot') : null;
+    var tipEl = chartEl.querySelector ? chartEl.querySelector('.ep-dt-tip') : null;
+    var kmEl = chartEl.querySelector ? chartEl.querySelector('[data-ep-dt-km]') : null;
+    var elevEl = chartEl.querySelector ? chartEl.querySelector('[data-ep-dt-elev]') : null;
+
+    function indexAt(clientX) {
+      var rect = (typeof chartEl.getBoundingClientRect === 'function')
+        ? chartEl.getBoundingClientRect() : { left: 0, width: W };
+      var width = Number(rect.width) || W;
+      var left = Number(rect.left) || 0;
+      // client px → the SVG's own user units (the CSS keeps the viewBox's
+      // aspect ratio, so the x scale is the box width over W).
+      var svgX = ((Number(clientX) || 0) - left) * (W / width);
+      var frac = (svgX - L) / ((W - L - R) || 1);
+      return Math.round(Math.max(0, Math.min(1, frac)) * (n - 1));
+    }
+
+    var cur = 0;
+    function update(idx) {
+      cur = Math.max(0, Math.min(n - 1, Math.round(Number(idx) || 0)));
+      var x = xOf(cur), y = yOf(Number(pts[cur].elev));
+      if (lineEl) {
+        lineEl.setAttribute('x1', x.toFixed(1));
+        lineEl.setAttribute('x2', x.toFixed(1));
+        lineEl.setAttribute('y1', String(T));
+        lineEl.setAttribute('y2', String(H - B));
+      }
+      if (dotEl) {
+        dotEl.setAttribute('cx', x.toFixed(1));
+        dotEl.setAttribute('cy', y.toFixed(1));
+      }
+      var atKm = km > 0 ? (cur / (n - 1)) * km : null;
+      if (kmEl) kmEl.textContent = (atKm != null) ? fmtKm(atKm) : '';
+      if (elevEl) elevEl.textContent = ' · ' + fmtElev(pts[cur].elev);
+      if (tipEl) {
+        if (tipEl.classList) tipEl.classList.add('show');
+        if (tipEl.style) tipEl.style.left = Math.max(6, Math.min(94, (x / W) * 100)).toFixed(2) + '%';
+      }
+      if (chartEl.setAttribute) {
+        chartEl.setAttribute('aria-valuenow', String(Math.round((cur / (n - 1)) * 100)));
+        chartEl.setAttribute('aria-valuetext',
+          (atKm != null ? fmtKm(atKm) + ', ' : '') + fmtElev(pts[cur].elev));
+      }
+      if (typeof opts.onScrub === 'function') opts.onScrub(cur, cur / (n - 1));
+    }
+
+    var dragging = false;
+    function onDown(e) {
+      dragging = true;
+      update(indexAt(e && e.clientX));
+      try {
+        if (typeof chartEl.setPointerCapture === 'function' && e && e.pointerId != null) {
+          chartEl.setPointerCapture(e.pointerId);
+        }
+      } catch (_) { /* capture is an optimisation, not the contract */ }
+      if (chartEl.classList) chartEl.classList.add('ep-scrubbing');
+      if (e && e.preventDefault) e.preventDefault();
+    }
+    function onMove(e) {
+      if (!dragging) return;
+      update(indexAt(e && e.clientX));
+    }
+    function onUp() {
+      dragging = false;
+      if (chartEl.classList) chartEl.classList.remove('ep-scrubbing');
+    }
+    function onKey(e) {
+      var d = 0;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') d = 1;
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') d = -1;
+      else if (e.key === 'PageUp') d = 5;
+      else if (e.key === 'PageDown') d = -5;
+      else if (e.key === 'Home') { update(0); if (e.preventDefault) e.preventDefault(); return; }
+      else if (e.key === 'End') { update(n - 1); if (e.preventDefault) e.preventDefault(); return; }
+      else return;
+      update(cur + d);
+      if (e.preventDefault) e.preventDefault();
+    }
+
+    chartEl.addEventListener('pointerdown', onDown);
+    chartEl.addEventListener('pointermove', onMove);
+    chartEl.addEventListener('pointerup', onUp);
+    chartEl.addEventListener('pointercancel', onUp);
+    chartEl.addEventListener('keydown', onKey);
+
+    // A live GPS fix puts the cursor where the walker is, exactly as the
+    // card's scrubber does; no fix → the trailhead.
+    var startIdx = 0;
+    if (opts.initialKm != null && km > 0) {
+      startIdx = Math.round(
+        Math.max(0, Math.min(1, Number(opts.initialKm) / km)) * (n - 1)
+      );
+    }
+    update(startIdx);
+
+    return function detach() {
+      chartEl.removeEventListener('pointerdown', onDown);
+      chartEl.removeEventListener('pointermove', onMove);
+      chartEl.removeEventListener('pointerup', onUp);
+      chartEl.removeEventListener('pointercancel', onUp);
+      chartEl.removeEventListener('keydown', onKey);
+    };
   }
 
   /** Open the full profile in the shared modal. Returns false (and does
@@ -851,16 +1025,30 @@
   function openProfileDialog(opts) {
     opts = opts || {};
     if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') return false;
-    var bodyHtml = buildProfileDetail(opts.pts || [], opts.totalKm, opts);
+    var pts = opts.pts || [];
+    var bodyHtml = buildProfileDetail(pts, opts.totalKm, opts);
     if (!bodyHtml) return false;
+    var overlay = null;
     try {
-      window.globalShowSharedModal({
+      overlay = window.globalShowSharedModal({
         id: 'ep-profile-detail',
         icon: opts.icon || '⛰️',
         title: opts.title || _epT('widget.elevation.detailTitle', 'Elevation profile'),
         bodyHtml: bodyHtml
       });
     } catch (_) { return false; }
+    // Scrub the dialog itself: the same series and the same readout, mapped
+    // through the dialog's own plot area.
+    try {
+      var chartEl = (overlay && overlay.querySelector) ? overlay.querySelector('.ep-dt-chart') : null;
+      if (chartEl && typeof chartEl.addEventListener === 'function') {
+        chartEl.__epScrubDetach = attachProfileScrubber(chartEl, pts, opts.totalKm, {
+          initialKm: opts.initialKm,
+          formatKm: opts.formatKm,
+          formatElev: opts.formatElev
+        });
+      }
+    } catch (_) { /* scrubbing is progressive enhancement */ }
     return true;
   }
 
@@ -994,6 +1182,7 @@
     // Smoothing + the full-size profile dialog (tap the card's chart).
     smoothPath: smoothPath,
     buildProfileDetail: buildProfileDetail,
+    attachProfileScrubber: attachProfileScrubber,
     openProfileDialog: openProfileDialog
   };
 
