@@ -558,6 +558,36 @@ group('buildProfileDetail: the dialog chart is a scrubber with a km/elevation re
     'it opens at the trailhead with its distance and elevation already stated');
 });
 
+group('buildProfileDetail: the per-km gradient strip makes the climbs readable', (t) => {
+  // 4 km evenly sampled: +10% over 0–1, flat 1–2, +20% over 2–3, −20% over 3–4.
+  const pts = [
+    { elev: 1000 }, { elev: 1100 }, { elev: 1100 }, { elev: 1300 }, { elev: 1100 }
+  ];
+  const html = ElevationProfile.buildProfileDetail(pts, 4);
+  assert(t, html.indexOf('aria-label="Gradient per km"') !== -1, 'the strip is a labelled group');
+  const cells = html.match(/class="ep-dt-grad-cell[^"]*"/g) || [];
+  assert(t, cells.length === 4, 'one cell per kilometre (got ' + cells.length + ')');
+  assert(t, /aria-label="0\u20131 km \u00b7 10% climb"/.test(html),
+    'a climb names its range and grade');
+  assert(t, /aria-label="1\u20132 km \u00b7 flat"/.test(html), 'a level kilometre says so');
+  assert(t, /aria-label="2\u20133 km \u00b7 20% climb"/.test(html), 'the 20% kilometre is labelled');
+  assert(t, /aria-label="3\u20134 km \u00b7 20% descent"/.test(html), 'and the downhill one is a descent');
+  assert(t, html.indexOf('is-steep') !== -1, 'the 12%+ cells are marked steep, like the bands');
+  assert(t, html.indexOf('is-climb') !== -1 && html.indexOf('is-descend') !== -1 && html.indexOf('is-flat') !== -1,
+    'climb, descent and flat each carry their own class (colour is not the only channel)');
+  assert(t, html.indexOf('--ep-grad-h:100%') !== -1, 'the steepest kilometre fills the strip');
+  // The emitted <style> names every class, so assert on the MARKUP, not on the
+  // stylesheet: a cell count that also counted CSS rules would pass a strip
+  // that never rendered.
+  const noDistance = ElevationProfile.buildProfileDetail(pts, 0);
+  assert(t, (noDistance.match(/class="ep-dt-grad"/g) || []).length === 0,
+    'no distance → no strip (nothing is invented)');
+
+  // A long route groups kilometres so the cells stay readable.
+  const longCells = (ElevationProfile.buildProfileDetail(pts, 40).match(/class="ep-dt-grad-cell/g) || []).length;
+  assert(t, longCells > 0 && longCells <= 24, 'a 40 km route groups its kilometres (got ' + longCells + ' cells)');
+});
+
 group('attachProfileScrubber: the drag maps through the dialog\u2019s own plot area', (t) => {
   const handlers = {};
   const attrs = {};
