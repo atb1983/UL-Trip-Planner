@@ -9183,10 +9183,44 @@
   }
   .at-tl-row-action.at-tl-row:last-child { border-bottom: 0; }
   /* A PLAN ROW DOOR (destination / planned start) reads its whole label as the
-     action: one underline under the sentence, no box (user request 2026-11-19). */
+     action: one underline under the sentence, no box (user request 2026-11-19).
+     Self-contained button reset so the door renders correctly even if the
+     shared .at-tl-row-action.at-tl-row rule is not present. */
+  .at-tl-row-action.at-tl-row-door {
+    -webkit-appearance: none;
+    appearance: none;
+    display: grid;
+    grid-template-columns: 92px 14px 1fr;
+    align-items: center;
+    column-gap: 10px;
+    width: 100%;
+    margin: 0;
+    padding: 6px 0;
+    border: 0;
+    border-bottom: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.12));
+    border-radius: 0;
+    background: none;
+    font-family: inherit;
+    font-size: 12px;
+    line-height: 1.4;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    box-sizing: border-box;
+  }
+  .at-tl-row-action.at-tl-row-door:last-child { border-bottom: 0; }
+  .at-tl-row-action.at-tl-row-door:hover {
+    background: rgba(255, 255, 255, 0.03);
+  }
+  .at-tl-row-action.at-tl-row-door:focus-visible {
+    outline: 2px solid var(--accent, #60a5fa);
+    outline-offset: 2px;
+  }
   .at-tl-row-door .at-tl-text {
     text-decoration: underline;
     text-underline-offset: 2px;
+    -webkit-text-decoration-skip-ink: none;
+    text-decoration-skip-ink: none;
   }
   .at-tl-advice-tag {
     text-decoration: underline;
