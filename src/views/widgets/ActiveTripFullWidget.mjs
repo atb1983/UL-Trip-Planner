@@ -1016,7 +1016,11 @@ function _injectActiveTripStyles() {
     '.atf-wp-delta--up { color:#6ee7b7; }' +
     '.atf-wp-delta--down { color:#38bdf8; }' +
     '.atf-wp-elev-wrap { text-align:right; }' +
-    '.atf-tl { margin-top:10px; display:flex; flex-direction:column; gap:0; }' +
+    // RETIRED (2026-11-21, user request: "hide"): the stop-by-stop rail under
+    // the route card is hidden, not deleted. The rows, their marks and their
+    // wiring stay in the DOM — the same route is already told by the route card
+    // and the Active Trip timeline — so restoring it is this one declaration.
+    '.atf-tl { display:none; margin-top:10px; flex-direction:column; gap:0; }' +
     '.atf-tl-row { display:flex; align-items:stretch; gap:10px; }' +
     '.atf-tl-rail { display:flex; flex-direction:column; align-items:center; width:16px; flex-shrink:0; }' +
     '.atf-tl-dot--ahead { background:#f59e0b; }' +
