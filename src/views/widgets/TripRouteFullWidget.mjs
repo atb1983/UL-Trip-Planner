@@ -62,7 +62,9 @@
   }
 
   var FULL_CSS = ''
-    + '.trf-body{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}'
+    + '.trf-body{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;display:flex;flex-direction:column;min-height:100%}'
+    + '#trf-live{display:flex;flex-direction:column;flex:1;min-height:0}'
+    + '#trf-live[hidden]{display:none !important}'
     + '.trf-hero{margin-bottom:10px}'
     + '.trf-route{font-family:Sora,sans-serif;font-weight:800;font-size:15px;color:var(--text-primary,#f8fafc);letter-spacing:-0.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.trf-sub{font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:2px}'
@@ -175,8 +177,8 @@
     // the route pane itself. The same two presses the Active Trip footer
     // offers, with their own styles here because this panel can mount on its
     // own — it must not depend on the other panel's injected sheet.
-    + '.trf-foot{margin-top:12px;display:flex;gap:8px}'
-    + '.trf-foot[hidden]{display:none}'
+    + '.trf-foot{margin-top:auto;display:flex;gap:8px;position:sticky;bottom:0;z-index:5;padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,rgba(15,23,42,0) 0%,var(--panel-bg,var(--bg-panel,#0f172a)) 18%,var(--panel-bg,var(--bg-panel,#0f172a)) 100%)}'
+    + '.trf-foot[hidden]{display:none !important}'
     + '.trf-foot .atf-sub-btn{flex:1;min-height:44px;padding:7px 10px;border-radius:8px;font-family:inherit;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:var(--text-secondary,#94a3b8);margin:0}'
     + '.trf-foot .atf-sub-btn:hover{background:rgba(255,255,255,0.1);color:#fff}'
     + '.trf-foot .atf-sub-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
