@@ -156,6 +156,11 @@
     + '.trf-remain--done::before{color:var(--success,#10b981)}'
     + '.trf-sun{margin:0 0 10px}'
     + '.trf-sun:empty{display:none}'
+    + '.trf-break{display:none;align-items:center;gap:8px;margin:0 0 10px;padding:7px 10px;border-radius:8px;background:rgba(251,191,36,0.10);border:1px solid rgba(251,191,36,0.28);color:#fde68a;font-size:11px;font-weight:700}'
+    + '.trf-break.is-on{display:flex}'
+    + '.trf-break-ico{display:inline-flex;align-items:center;color:#fbbf24}'
+    + '.trf-break-ico .ul-ico-svg{width:14px;height:14px;stroke:currentColor}'
+    + '.trf-break-time{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--text-primary,#f8fafc)}'
     + '.trf-body .br-ot-sun{display:flex;flex-direction:column;gap:6px;font-size:11.5px;font-weight:700;padding:7px 9px;border-radius:8px;margin:0;background:rgba(245,158,11,0.09);border:1px solid rgba(245,158,11,0.28);color:var(--text-warning,#fbbf24)}'
     + '.trf-body .br-ot-sun-main{display:flex;align-items:flex-start;gap:8px}'
     + '.trf-body .br-ot-sun-txt{flex:1;min-width:0}'
@@ -298,6 +303,7 @@
         '</div>' +
         '<div class="trf-legend" data-bind="trf-legend"></div>' +
         '<div class="trf-sun" data-bind="trf-sun"></div>' +
+        '<div class="trf-break" data-bind="trf-break"></div>' +
         '<div class="trf-status" data-bind="trf-status">' +
           '<div class="trf-remain" data-bind="trf-remain" role="status"></div>' +
           '<div class="trf-pace" data-bind="trf-pace"></div>' +
@@ -856,6 +862,7 @@
     var subEl = slotEl.querySelector('[data-bind="trf-sub"]');
     var legendEl = slotEl.querySelector('[data-bind="trf-legend"]');
     var sunEl = slotEl.querySelector('[data-bind="trf-sun"]');
+    var breakEl = slotEl.querySelector('[data-bind="trf-break"]');
     var paceEl = slotEl.querySelector('[data-bind="trf-pace"]');
 
     /**
@@ -1225,6 +1232,7 @@
       renderLegend(now);
       renderRemain(now, _lastDoneIdx);
       renderSun(now, _lastDoneIdx);
+      renderBreak();
       renderPace(now, _lastDoneIdx);
     }
 
@@ -1246,6 +1254,47 @@
       } catch (_) { html = ''; }
       sunEl.innerHTML = html;
       sunEl.hidden = !html;
+    }
+
+    function _totalBreakMs(routeKey, nowMs) {
+      var total = 0;
+      try {
+        if (!WC || !window.localStorage || typeof WC.loadBreaks !== 'function') return 0;
+        var breaks = WC.loadBreaks(window.localStorage, routeKey) || [];
+        for (var i = 0; i < breaks.length; i++) {
+          var b = breaks[i];
+          if (!b || typeof b.startedAt !== 'number') continue;
+          var endAt = (typeof b.endedAt === 'number' && isFinite(b.endedAt)) ? b.endedAt : nowMs;
+          if (endAt > b.startedAt) total += (endAt - b.startedAt);
+        }
+      } catch (_) { total = 0; }
+      return Math.max(0, total);
+    }
+
+    function renderBreak() {
+      if (!breakEl) return;
+      var active = false;
+      try { active = (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') ? window.atDeriveTripState() === 'active' : false; } catch (_) { active = false; }
+      if (!active || !WC || typeof WC.activeTripBreak !== 'function') {
+        breakEl.className = 'trf-break';
+        breakEl.innerHTML = '';
+        return;
+      }
+      var draft = null; try { draft = _readDraftForRoute(); } catch (_) { draft = null; }
+      var brk = null;
+      try { brk = WC.activeTripBreak(window.localStorage, draft); } catch (_) { brk = null; }
+      if (!brk) {
+        breakEl.className = 'trf-break';
+        breakEl.innerHTML = '';
+        return;
+      }
+      var mins = Math.max(0, Number(brk.mins) || 0);
+      var durTxt = mins < 60 ? (mins + ' min') : (Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm');
+      var sinceTxt = _t('widget.tripRoute.breakSince', 'On break since {time}').replace('{time}', String(brk.clock || ''));
+      breakEl.className = 'trf-break is-on';
+      breakEl.innerHTML = '<span class="trf-break-ico" aria-hidden="true">'
+        + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8h12v4.5a4.5 4.5 0 0 1-4.5 4.5h-3A4.5 4.5 0 0 1 4 12.5V8Z"></path><path d="M16 9h1.5a2.5 2.5 0 0 1 0 5H16"></path><path d="M7 3v2"></path><path d="M10.5 3v2"></path><path d="M14 3v2"></path></svg>'
+        + '</span><span>' + _esc(sinceTxt) + '</span><span class="trf-break-time">' + _esc(durTxt) + '</span>';
     }
 
     function _fmtPace(kph) {
@@ -1292,7 +1341,10 @@
         var fromIdx = (lastDone >= 0) ? lastDone : 0;
         var doneKm = (fromIdx > 0 && typeof legsR[fromIdx] === 'number') ? legsR[fromIdx] : 0;
         var elapsedHours = (startMs > 0 && nowMs > startMs) ? ((nowMs - startMs) / 3600000) : 0;
-        var curKph = (doneKm > 0 && elapsedHours > 0.05) ? (doneKm / elapsedHours) : 0;
+        var _breakMs = 0;
+        try { _breakMs = _totalBreakMs(_routeKey(data), nowMs); } catch (_) { _breakMs = 0; }
+        var movingHours = Math.max(0, elapsedHours - (_breakMs / 3600000));
+        var curKph = (doneKm > 0 && movingHours > 0.05) ? (doneKm / movingHours) : 0;
         var remainingKm = Math.max(0, totalKmR - doneKm);
         var plannedEndMs = startMs > 0 ? (startMs + totalSecR * 1000) : 0;
         var remainingPlanHours = plannedEndMs > 0 ? ((plannedEndMs - nowMs) / 3600000) : 0;
@@ -1527,6 +1579,12 @@
     slotEl._trfOpenFullMap = openFullMap;
 
     renderRows();
+    var _clrInt = (typeof clearInterval === 'function') ? clearInterval : ((typeof window !== 'undefined' && typeof window.clearInterval === 'function') ? window.clearInterval.bind(window) : null);
+    if (slotEl._trfBreakTick && _clrInt) { try { _clrInt(slotEl._trfBreakTick); } catch (_) {} }
+    var _setInt = (typeof setInterval === 'function') ? setInterval : ((typeof window !== 'undefined' && typeof window.setInterval === 'function') ? window.setInterval.bind(window) : null);
+    if (_setInt) slotEl._trfBreakTick = _setInt(function () {
+      try { if (slotEl && slotEl.isConnected) renderRows(); else if (slotEl && slotEl._trfBreakTick && _clrInt) { _clrInt(slotEl._trfBreakTick); slotEl._trfBreakTick = null; } } catch (_) {}
+    }, 60000);
 
     // The map is one tap target (user request 2026-11-21). Stop pins keep their
     // own job — they reveal the row — so they are excluded, as is the expand
@@ -1789,6 +1847,7 @@
   function unmountTripRouteFull(slotEl) {
     if (!slotEl) return;
     _teardownMap(slotEl);
+    if (slotEl._trfBreakTick) { try { var _clr = (typeof clearInterval === 'function') ? clearInterval : ((typeof window !== 'undefined' && typeof window.clearInterval === 'function') ? window.clearInterval.bind(window) : null); if (_clr) _clr(slotEl._trfBreakTick); } catch (_) {} slotEl._trfBreakTick = null; }
     if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function'
         && typeof slotEl._trfCheckinListener === 'function') {
       try { window.removeEventListener('td:waypoint-checkin', slotEl._trfCheckinListener); } catch (_) {}
