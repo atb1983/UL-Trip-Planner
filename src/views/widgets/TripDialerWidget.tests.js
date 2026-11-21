@@ -2642,7 +2642,8 @@ async function runTests() {
     // The seams the Hydration & Nutrition panel writes: 500 ml logged today, a
     // two-meal plan of which one is consumed.
     sb.sandbox.window.JournalService = {
-      readIntake: function () { return [{ kind: 'water', amountMl: 500 }]; }
+      readIntake: function () { return [{ kind: 'water', amountMl: 500 }]; },
+      readIntakeFoodGrams: function () { return 250; }
     };
     sb.sandbox.window.MealLibrary = {
       surfaceTripKey: function () { return 'trip:1'; },
@@ -2688,8 +2689,11 @@ async function runTests() {
     const meals = slot.querySelector('[data-bind="tp-meals"]');
     t.assert(meals && meals.textContent === '1/2',
       'and states the plan\u2019s own picks, logged of planned (got ' + (meals && meals.textContent) + ')');
-    t.assert(/<button[^>]*id="tp-metric-meals"[^>]*aria-label="Meals · 1 of 2 logged"/.test(slot._innerHTML),
-      'with an accessible name that states the ratio in words');
+    t.assert(/<button[^>]*id="tp-metric-meals"[^>]*aria-label="Meals · 1 of 2 logged · 250 g"/.test(slot._innerHTML),
+      'with an accessible name that states the ratio and the logged grams in words');
+    const mealsG = slot.querySelector('[data-bind="tp-meals-g"]');
+    t.assert(mealsG && mealsG.textContent === '250 g',
+      'and the logged food mass rides beside the ratio (got ' + (mealsG && mealsG.textContent) + ')');
     // WATER is logged of PACKED, from the same intake log the panel reads.
     const waterLive = slot.querySelector('[data-bind="tp-water"]');
     t.assert(waterLive && waterLive.textContent === '0.5L',

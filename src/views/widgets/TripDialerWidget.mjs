@@ -323,6 +323,10 @@ var TP_CSS = ''
   // so the figure is not the whole story. Amber, because it is the same
   // "gather on the way" warning the resupply row states in words.
   + '.tp-metric-resupply{display:inline-flex;align-items:center;gap:1px;padding:0 4px;border-radius:999px;background:rgba(251,191,36,0.14);border:1px solid rgba(251,191,36,0.32);color:#fde68a;font-size:9px;font-weight:800;line-height:1.4;font-variant-numeric:tabular-nums}'
+  // The day's logged FOOD mass beside the meals ratio (user request 2026-11-21):
+  // a quiet figure, because the ratio is the cell's headline and the grams
+  // qualify it rather than compete with it.
+  + '.tp-metric-g{font-size:9.5px;font-weight:700;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums;white-space:nowrap}'
   // The live water cell is a BUTTON (user request 2026-11-21): the row's cells
   // are otherwise plain text, so a real button would have arrived with the
   // platform's chrome. Reset it to the cell it already looked like, and give it
@@ -2478,7 +2482,7 @@ function readMealShoppingGap(draft) {
 // meal store's own picks + day map — so this row cannot invent a second answer.
 // A missing seam yields 0 rather than a guess.
 function readHnpLive(draft, packedL) {
-  var out = { waterLoggedL: 0, waterPackedL: 0, waterResupply: 0, mealsLogged: 0, mealsTotal: 0 };
+  var out = { waterLoggedL: 0, waterPackedL: 0, waterResupply: 0, mealsLogged: 0, mealsTotal: 0, foodLoggedG: 0 };
   try {
     var J = (typeof window !== 'undefined') ? window.JournalService : null;
     if (J && typeof J.readIntake === 'function') {
@@ -2503,6 +2507,14 @@ function readHnpLive(draft, packedL) {
       }
     }
   } catch (_) { out.waterResupply = 0; }
+  try {
+    // The logged FOOD mass, from the intake log's own reader — the same total
+    // the on-trail card and the Hydration & Nutrition panel state.
+    var JF = (typeof window !== 'undefined') ? window.JournalService : null;
+    if (JF && typeof JF.readIntakeFoodGrams === 'function') {
+      out.foodLoggedG = Number(JF.readIntakeFoodGrams()) || 0;
+    }
+  } catch (_) { out.foodLoggedG = 0; }
   try {
     var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
     if (M && typeof M.getSelection === 'function') {
@@ -5810,8 +5822,10 @@ function mountTripDialerWidget(slotEl, props) {
         .replace('{logged}', _wL(hnpLive.waterLoggedL));
     if (waterResupplyTxt) waterAria += ' · ' + waterResupplyTxt;
     var mealsTxt = hnpLive.mealsTotal > 0 ? (hnpLive.mealsLogged + '/' + hnpLive.mealsTotal) : '—';
+    var mealsGramsTxt = hnpLive.foodLoggedG > 0 ? (Math.round(hnpLive.foodLoggedG) + ' g') : '';
     var mealsAria = _t(locale, 'dashboard.widget.tripDialer.mealsBadgeAria', 'Meals · {n} of {t} logged')
       .replace('{n}', String(hnpLive.mealsLogged)).replace('{t}', String(hnpLive.mealsTotal));
+    if (mealsGramsTxt) mealsAria += ' · ' + mealsGramsTxt;
     // The engine's figure is a SUGGESTION: a stepped Water Carry wins over it,
     // because that is what the reader is actually carrying.
     var waterTitle = _t(locale, 'dashboard.widget.tripDialer.liveWaterTitle', 'Water to carry for the day');
@@ -5905,7 +5919,8 @@ function mountTripDialerWidget(slotEl, props) {
       // states logged-of-planned for the day, from the store the panel writes.
       // Gated with water on the same plugin — a counter for a feature that is
       // switched off would be a fact about nothing.
-      + (isPluginEnabled('hydrationNutrition') ? '<button type="button" class="tp-metric-item" id="tp-metric-meals" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.mealsBadgeTitle', 'Meals logged today')) + '" aria-label="' + _esc(mealsAria) + '"><span aria-hidden="true">🍽️</span> <strong class="tp-metric-badge" data-bind="tp-meals">' + mealsTxt + '</strong></button>' : '')
+      + (isPluginEnabled('hydrationNutrition') ? '<button type="button" class="tp-metric-item" id="tp-metric-meals" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.mealsBadgeTitle', 'Meals logged today')) + '" aria-label="' + _esc(mealsAria) + '"><span aria-hidden="true">🍽️</span> <strong class="tp-metric-badge" data-bind="tp-meals">' + mealsTxt + '</strong>'
+        + (mealsGramsTxt ? '<span class="tp-metric-g" data-bind="tp-meals-g">' + mealsGramsTxt + '</span>' : '') + '</button>' : '')
       // The water figure is the HYDRATION plugin's number, so the cell goes
       // with the plugin: a user who switched Hydration & Nutrition off must not
       // be shown a bare "0.7L" for a feature they do not have (same rule the
@@ -6148,6 +6163,7 @@ function mountTripDialerWidget(slotEl, props) {
   if (isPluginEnabled('weather')) setBind(slotEl, 'tp-sun', (phase === 'active') ? sunTxt : '—');
   if (isPluginEnabled('hydrationNutrition')) setBind(slotEl, 'tp-water', (phase === 'active') ? waterTxt : '—');
   if (isPluginEnabled('hydrationNutrition')) setBind(slotEl, 'tp-meals', (phase === 'active') ? mealsTxt : '—');
+  if (isPluginEnabled('hydrationNutrition')) setBind(slotEl, 'tp-meals-g', (phase === 'active') ? mealsGramsTxt : '');
   setBind(slotEl, 'tp-elapsed', (phase === 'active') ? elapsedTxt : '—');
   setBind(slotEl, 'tp-base', _t(locale, 'dashboard.widget.tripDialer.base', 'Base: {name}', { name: baseName || '—' }));
   setBind(slotEl, 'tp-day', phase === 'active' ? _t(locale, 'dashboard.widget.tripDialer.day', 'Day {n}', { n: 1 }) : phase);

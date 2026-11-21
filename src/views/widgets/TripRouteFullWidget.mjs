@@ -548,15 +548,24 @@
 
   /** The route-scoped check-in bucket — same key rule as the card + the AT. */
   function _routeKey(data) {
-    if (data && data.routeId) return String(data.routeId);
+    // The SAME one rule the route card uses (user request 2026-11-21): the
+    // trip's own route id wins, through the shared helper. The route data's id
+    // is the fallback for a host that assembled a route the draft does not
+    // name, never an override — two surfaces reading two buckets is how a
+    // check-in lands where the other one cannot see it.
     try {
-      var raw = window.localStorage && window.localStorage.getItem('td_shell_designer_draft');
-      var draft = raw ? JSON.parse(raw) : null;
-      if (window.RouteUiHelpers && typeof window.RouteUiHelpers.activeRouteKey === 'function') {
-        return window.RouteUiHelpers.activeRouteKey(draft);
+      var draft = _readDraftForRoute();
+      if (draft) {
+        if (window.RouteUiHelpers && typeof window.RouteUiHelpers.activeRouteKey === 'function') {
+          return window.RouteUiHelpers.activeRouteKey(draft);
+        }
+        return draft.routeId ? String(draft.routeId) : 'default';
       }
-      return (draft && draft.routeId) ? String(draft.routeId) : 'default';
-    } catch (_) { return 'default'; }
+      if (data && data.routeId) return String(data.routeId);
+      return 'default';
+    } catch (_) {
+      return (data && data.routeId) ? String(data.routeId) : 'default';
+    }
   }
 
   /**

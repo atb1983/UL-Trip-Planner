@@ -175,6 +175,17 @@
     + '.tr-checkin:active{transform:scale(.99)}'
     + '.tr-checkin-ico{display:inline-flex;font-size:13px;line-height:1}'
     + '.tr-checkin-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    // The pause (user request 2026-11-21: the card "should also support the
+    // take a break mode"). Same 44px action floor as the check-in above it,
+    // amber on the shared warning family, and pressed state is the store's
+    // `aria-pressed` — the control never holds its own copy of the pause.
+    + '.tr-break{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;padding:8px 10px;margin-top:6px;border-radius:9px;border:1px solid rgba(251,191,36,.4);background:rgba(251,191,36,.12);color:#fde68a;font-family:inherit;font-size:12px;font-weight:800;letter-spacing:.2px;cursor:pointer}'
+    + '.tr-break:hover{background:rgba(251,191,36,.2)}'
+    + '.tr-break:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.tr-break[aria-pressed="true"]{background:rgba(251,191,36,.26);border-color:rgba(251,191,36,.65)}'
+    + '.tr-break-ico{display:inline-flex;font-size:13px;line-height:1}'
+    + '.tr-break-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    + '.tr-break-note{font-size:9.5px;font-weight:700;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '@media (prefers-reduced-motion:reduce){.tr-checkin{transition:none}}'
     // Before-start mode: the plan replaces the progress line. Same tile rhythm
     // as the progress head, one row per fact, label left / value right.
@@ -329,15 +340,24 @@
   // id, else 'default'. `data.routeId` is preferred when the assembler already
   // resolved one (tests / pre-assembled hosts pass routeData directly).
   function _routeKey(data) {
-    if (data && data.routeId) return String(data.routeId);
+    // ONE key rule (user request 2026-11-21: the card and the panel must read
+    // the identical bucket): the TRIP's own route id wins, resolved through the
+    // shared helper every other surface uses. A host that assembled a route the
+    // draft does not name — and every test — falls back to the route's own id;
+    // the route data must never override the trip's bucket.
     try {
-      var raw = window.localStorage && window.localStorage.getItem('td_shell_designer_draft');
-      var draft = raw ? JSON.parse(raw) : null;
-      if (window.RouteUiHelpers && typeof window.RouteUiHelpers.activeRouteKey === 'function') {
-        return window.RouteUiHelpers.activeRouteKey(draft);
+      var draft = _readDraftForRoute();
+      if (draft) {
+        if (window.RouteUiHelpers && typeof window.RouteUiHelpers.activeRouteKey === 'function') {
+          return window.RouteUiHelpers.activeRouteKey(draft);
+        }
+        return draft.routeId ? String(draft.routeId) : 'default';
       }
-      return (draft && draft.routeId) ? String(draft.routeId) : 'default';
-    } catch (_) { return 'default'; }
+      if (data && data.routeId) return String(data.routeId);
+      return 'default';
+    } catch (_) {
+      return (data && data.routeId) ? String(data.routeId) : 'default';
+    }
   }
 
   /**
@@ -857,17 +877,66 @@
   function _checkinCtaHtml(data, state, onTrail) {
     if (!onTrail) return '';
     var idx = _nextStopIndex(data, state);
-    if (idx < 0) return '';
-    var wps = (data && data.waypoints) || [];
-    var name = _nextStopName(data, state) || _wpLabel(wps[idx]) || ('#' + (idx + 1));
-    var label = _t('widget.tripRoute.checkIn', 'Check in') + ' \u00b7 ' + name;
-    return '<div class="tr-nextcta">'
-      + '<button type="button" class="tr-checkin" data-tr-checkin data-tr-wp-idx="' + idx + '"'
-      + ' aria-label="' + _esc(label) + '"'
-      + ' title="' + _esc(_t('widget.tripRoute.checkInHint', 'Record that you reached this stop')) + '">'
-      + '<span class="tr-checkin-ico" aria-hidden="true">'
-      + '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="m8 12.5 2.6 2.6L16 9.6"></path></svg>'
-      + '</span><span class="tr-checkin-txt">' + _esc(label) + '</span></button></div>';
+    var out = '';
+    if (idx >= 0) {
+      var wps = (data && data.waypoints) || [];
+      var name = _nextStopName(data, state) || _wpLabel(wps[idx]) || ('#' + (idx + 1));
+      var label = _t('widget.tripRoute.checkIn', 'Check in') + ' \u00b7 ' + name;
+      out += '<button type="button" class="tr-checkin" data-tr-checkin data-tr-wp-idx="' + idx + '"'
+        + ' aria-label="' + _esc(label) + '"'
+        + ' title="' + _esc(_t('widget.tripRoute.checkInHint', 'Record that you reached this stop')) + '">'
+        + '<span class="tr-checkin-ico" aria-hidden="true">'
+        + '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="m8 12.5 2.6 2.6L16 9.6"></path></svg>'
+        + '</span><span class="tr-checkin-txt">' + _esc(label) + '</span></button>';
+    }
+    out += _breakCtaHtml(data);
+    if (!out) return '';
+    return '<div class="tr-nextcta">' + out + '</div>';
+  }
+
+  /** The pause, read from the ONE break store (same route bucket, same writer
+   *  the route pane footer and the dialer toggle). Null when the store has no
+   *  break seam, so the card offers nothing rather than a dead button. */
+  function _breakState(data) {
+    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    if (!WC || typeof window === 'undefined' || !window.localStorage) return null;
+    if (typeof WC.loadBreaks !== 'function' || typeof WC.activeBreak !== 'function') return null;
+    var key = _routeKey(data);
+    var list = [];
+    try { list = WC.loadBreaks(window.localStorage, key) || []; } catch (_) { list = []; }
+    var rec = null;
+    try { rec = WC.activeBreak(list, key); } catch (_) { rec = null; }
+    if (!rec || typeof rec.startedAt !== 'number' || !isFinite(rec.startedAt)) return { open: false };
+    var clock = '';
+    try {
+      var tf = (typeof window !== 'undefined') ? window.TimeFormat : null;
+      clock = (tf && typeof tf.formatClock === 'function') ? (tf.formatClock(rec.startedAt) || '') : '';
+    } catch (_) { clock = ''; }
+    return {
+      open: true,
+      clock: clock,
+      note: clock ? _t('widget.tripRoute.breakSince', 'On break since {time}').replace('{time}', clock) : ''
+    };
+  }
+
+  function _breakCtaHtml(data) {
+    var brk = _breakState(data);
+    if (brk == null) return '';
+    var on = !!brk.open;
+    // The accessible name STARTS with the visible label (WCAG 2.5.3) and the
+    // wording is the route pane's own keys, so the two surfaces cannot word one
+    // pause two ways.
+    var label = on ? _t('widget.activeTrip.route.endBreak', 'End break')
+      : _t('widget.activeTrip.route.takeBreak', 'Take a break');
+    var aria = on
+      ? _t('widget.activeTrip.route.endBreakAria', 'End break \u2014 check-ins and the trip clock keep running')
+      : _t('widget.activeTrip.route.breakAria', 'Take a break \u2014 check-ins and the trip clock keep running');
+    return '<button type="button" class="tr-break" data-tr-break-toggle aria-pressed="' + (on ? 'true' : 'false') + '"'
+      + ' aria-label="' + _esc(aria) + '" title="' + _esc(aria) + '">'
+      + '<span class="tr-break-ico" aria-hidden="true">\u2615</span>'
+      + '<span class="tr-break-txt">' + _esc(label) + '</span>'
+      + (on && brk.note ? '<span class="tr-break-note">' + _esc(brk.note) + '</span>' : '')
+      + '</button>';
   }
 
   function _popupHtml(wp, i, total, stats, state, tags) {
@@ -1899,6 +1968,28 @@
     root.__trCheckinWired = true;
     root.addEventListener('click', function (ev) {
       var t = ev && ev.target;
+      // The other half of the on-trail controls (user request 2026-11-21): the
+      // pause toggles through the same store the route pane footer uses.
+      var brkBtn = (t && typeof t.closest === 'function') ? t.closest('[data-tr-break-toggle]') : null;
+      if (brkBtn) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        var WCb = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+        var next = null;
+        try {
+          if (WCb && typeof WCb.toggleTripBreak === 'function') {
+            next = WCb.toggleTripBreak(window.localStorage, _readDraftForRoute(), Date.now(), _routeKey(data));
+          }
+        } catch (_) { next = null; }
+        if (next && typeof window.globalShowToast === 'function') {
+          window.globalShowToast(next.open
+            ? _t('widget.tripRoute.breakStarted', 'Break started')
+            : _t('widget.tripRoute.breakEnded', 'Break ended'), next.open ? 'info' : 'success');
+        } else if (!next && typeof window.globalShowToast === 'function') {
+          window.globalShowToast(_t('widget.activeTrip.route.breakFail', 'Could not update the break'), 'warning');
+        }
+        try { _repaintOnTrail(slotEl, data); } catch (_) { /* cosmetic only */ }
+        return;
+      }
       var btn = (t && typeof t.closest === 'function') ? t.closest('[data-tr-checkin]') : null;
       if (!btn) return;
       if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
@@ -2070,12 +2161,22 @@
     if (slotEl.__trCheckinHandler) { slotEl.__trCheckinHandler.data = data; return; }
     if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
     var event = _checkinEventName();
-    var slot = { event: event, data: data, fn: null };
+    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    var breakEvent = (WC && WC.BREAK_EVENT) ? WC.BREAK_EVENT : 'td:trip-break';
+    var slot = { event: event, data: data, fn: null, breakEvent: breakEvent, breakFn: null };
     slot.fn = function () {
       try { _applyCheckinMarks(slotEl, slot.data); } catch (_) { /* cosmetic only */ }
     };
+    // A pause begun anywhere (the route pane's footer, the mission clock, the
+    // dialer) moves this control too — the store announces every write.
+    slot.breakFn = function () {
+      try { _repaintOnTrail(slotEl, slot.data); } catch (_) { /* cosmetic only */ }
+    };
     slotEl.__trCheckinHandler = slot;
-    try { window.addEventListener(event, slot.fn); } catch (_) { slotEl.__trCheckinHandler = null; }
+    try {
+      window.addEventListener(event, slot.fn);
+      window.addEventListener(breakEvent, slot.breakFn);
+    } catch (_) { slotEl.__trCheckinHandler = null; }
   }
   // ── Mount / unmount / refresh ─────────────────────────────────────
 
@@ -2113,6 +2214,9 @@
     if (slotEl.__trCheckinHandler && typeof window !== 'undefined'
         && typeof window.removeEventListener === 'function') {
       try { window.removeEventListener(slotEl.__trCheckinHandler.event, slotEl.__trCheckinHandler.fn); } catch (_) {}
+      if (slotEl.__trCheckinHandler.breakEvent && slotEl.__trCheckinHandler.breakFn) {
+        try { window.removeEventListener(slotEl.__trCheckinHandler.breakEvent, slotEl.__trCheckinHandler.breakFn); } catch (_) {}
+      }
     }
     slotEl.__trCheckinHandler = null;
     if (slotEl.__trResupplyHandler && typeof window !== 'undefined'
