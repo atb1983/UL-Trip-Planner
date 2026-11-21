@@ -2010,7 +2010,32 @@
         // event bus, and the card must not sit on the previous stop's numbers.
         try { _applyCheckinMarks(slotEl, data); } catch (_) {}
         if (typeof window.globalShowToast === 'function') {
-          window.globalShowToast(_t('widget.tripRoute.checkInDone', 'Checked in \u00b7 {name}').replace('{name}', name), 'success');
+          // The confirmation carries the recovery (user request 2026-11-21): a
+          // mis-tapped check-in moves the pointer, the pace sample and the ETA,
+          // so the toast that announces it offers the store's own removal, for
+          // the record it just wrote — never a re-derived guess.
+          var undoKey = _routeKey(data);
+          var undoWp = (res && res.wpId) ? String(res.wpId) : '';
+          window.globalShowToast(
+            _t('widget.tripRoute.checkInDone', 'Checked in \u00b7 {name}').replace('{name}', name),
+            'success',
+            {
+              action: {
+                label: _t('at.trail.undo', 'Undo'),
+                ariaLabel: _t('at.trail.undoAria', 'Undo this check-in'),
+                onPress: function () {
+                  try {
+                    var list = WC.loadCheckins(window.localStorage, undoKey) || [];
+                    if (!undoWp || typeof WC.removeCheckin !== 'function' || typeof WC.saveCheckins !== 'function') return;
+                    var next = WC.removeCheckin(list, { wpId: undoWp, routeKey: undoKey });
+                    if (!next || next.length === list.length) return;
+                    WC.saveCheckins(next, window.localStorage);
+                    _applyCheckinMarks(slotEl, data);
+                    _repaintOnTrail(slotEl, data);
+                  } catch (_) { /* nothing to undo — the toast is gone already */ }
+                }
+              }
+            });
         }
         _repaintOnTrail(slotEl, data);
       } else if (typeof window.globalShowToast === 'function') {
