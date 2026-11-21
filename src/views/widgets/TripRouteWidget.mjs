@@ -1392,25 +1392,18 @@
   }
 
   /**
-   * A LOOP's return leg has no geometry of its own: the router answers
-   * Start → Finish, so the drawn line stopped at the finish and the "ahead"
-   * half of the walked/remaining split could never appear on the card's map
-   * (user report 2026-11-21). When the last stop returns to the first, close
-   * the drawn line back to the origin. The split still ends on the finish
-   * vertex, so the closing leg is drawn as REMAINING (dashed) until the return
-   * is checked in — then `complete` covers the whole line.
+   * The drawn line of a LOOP, closed back to its origin. The rule is shared
+   * (RouteUiHelpers.routeClosedLoopLatLngs) so this card and the Trip Route
+   * panel cannot disagree about whether a loop's return leg is ahead.
    */
-  function _closeLoopLine(line, wps) {
-    if (!Array.isArray(line) || line.length < 2 || !Array.isArray(wps) || wps.length < 2) return line;
-    var a = wps[0], z = wps[wps.length - 1];
-    if (!a || !z || typeof a.lat !== 'number' || typeof a.lon !== 'number'
-        || typeof z.lat !== 'number' || typeof z.lon !== 'number') return line;
-    var EPS = 1e-5;
-    if (Math.abs(a.lat - z.lat) > EPS || Math.abs(a.lon - z.lon) > EPS) return line;
-    var last = line[line.length - 1];
-    if (last && Math.abs(last[0] - a.lat) < EPS && Math.abs(last[1] - a.lon) < EPS) return line;
-    return line.concat([[a.lat, a.lon]]);
+  function _closeLoopLine(data, line) {
+    try {
+      var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+      if (!RH || typeof RH.routeClosedLoopLatLngs !== 'function') return line;
+      return RH.routeClosedLoopLatLngs(data, line);
+    } catch (_) { return line; }
   }
+
 
   function _initMap(slotEl, data, opts) {
     opts = opts || {};
@@ -1423,7 +1416,7 @@
     // The LINE is the calculated route's geometry when there is one; the stop
     // latlngs are only the fallback (and the marker anchors).
     var latlngs = wps.map(function (w) { return [w.lat, w.lon]; });
-    var lineLatLngs = _closeLoopLine(_routeLineLatLngs(data, latlngs), wps);
+    var lineLatLngs = _closeLoopLine(data, _routeLineLatLngs(data, latlngs));
     if (wps.length < 2 && lineLatLngs.length < 2 && !opts.startOnly && !data._derivedReturnTrip) return;
     var placeholder = slotEl.querySelector('.tr-map-placeholder');
     if (placeholder && placeholder.parentNode) {

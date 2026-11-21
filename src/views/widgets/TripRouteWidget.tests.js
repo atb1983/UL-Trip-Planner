@@ -1123,6 +1123,34 @@ const tester = new SimpleTester();
       'the split stops at the finish vertex — the return leg stays ahead (got '
         + loop.calls[0].opts.coveredEndIndex + ')');
 
+    // The rule is shared with the Trip Route panel, in both point forms.
+    const rhLoop = realHelpers();
+    const closedLL = rhLoop.routeClosedLoopLatLngs(LOOP_DATA, [[40.0, -3.0], [40.2, -3.2]]);
+    t.assert(closedLL.length === 3 && closedLL[2][0] === 40.0 && closedLL[2][1] === -3.0,
+      'the shared rule closes a loop\u2019s drawn line on its origin');
+    const closedPts = rhLoop.routeClosedLoopPoints(LOOP_DATA,
+      [{ lat: 40.0, lon: -3.0 }, { lat: 40.2, lon: -3.2 }]);
+    t.assert(closedPts.length === 3 && closedPts[2].lat === 40.0 && closedPts[2].lon === -3.0,
+      'and answers the same for the { lat, lon } form the panel draws');
+    const straight = rhLoop.routeClosedLoopLatLngs(
+      { waypoints: [{ lat: 40.0, lon: -3.0 }, { lat: 40.1, lon: -3.1 }] },
+      [[40.0, -3.0], [40.1, -3.1]]);
+    t.assert(straight.length === 2, 'a route that is not a loop is left alone');
+    // A calculated closed loop keeps its real return shape, not a chord.
+    const withSeg = Object.assign({}, LOOP_DATA, {
+      routeFeature: {
+        type: 'Feature',
+        geometry: LOOP_DATA.routeFeature.geometry,
+        properties: { segments: [{ geometry: { type: 'LineString', coordinates: [
+          [-3.2, 40.2], [-3.15, 40.1], [-3.0, 40.0]
+        ] } }] }
+      }
+    });
+    const segClosed = rhLoop.routeClosedLoopLatLngs(withSeg, [[40.0, -3.0], [40.2, -3.2]]);
+    t.assert(segClosed.length === 4 && segClosed[3][0] === 40.0 && segClosed[3][1] === -3.0,
+      'the return leg uses the route\u2019s own segment geometry when it has one (got '
+        + JSON.stringify(segClosed) + ')');
+
     // A logged check-in reaches the map on the NEXT read of the same card: a
     // trip checked in while the card was out of sight must not need a reload.
     const live = stage(null);
