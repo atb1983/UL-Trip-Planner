@@ -776,5 +776,23 @@ tripCase('a stale loop does not read as this trip being complete', () => {
   assert.strictEqual(WC2.isComplete(wps, WC2.sinceFilter(stale, t)), false, 'but not for a trip that just started');
 });
 
+tripCase('a deployed trip whose plan is still ahead keeps the check-in just written', () => {
+  const now = Date.now();
+  const store = fakeStore();
+  store.setItem('mission_deployed_at', String(now - 60000));
+  const WC2 = load(store);
+  const tomorrow = new Date(now + 86400000).toISOString();
+  const since = WC2.tripStartMs({ startDate: tomorrow }, store);
+  assert.ok(isFinite(since) && since <= now,
+    'the live trip starts at its deploy, not at a departure still ahead (got ' + since + ')');
+  const kept = WC2.sinceFilter([{ wpId: 'wp-0', timestamp: now }], since);
+  assert.strictEqual(kept.length, 1,
+    'so the record this press just wrote is not dropped by the readers');
+  // A trip that was never deployed is still governed by its plan.
+  const planned = load(fakeStore());
+  assert.ok(planned.tripStartMs({ startDate: tomorrow }) > now,
+    'without a deploy stamp the plan remains the start');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

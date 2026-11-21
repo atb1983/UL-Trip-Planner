@@ -134,7 +134,11 @@
     // Mini preview (collapsed Everything-Else state).
     // One progress line (read-only card): label + percent + bar + next stop.
     + '.tr-progress{display:flex;flex-direction:column;gap:3px;padding:1px 1px 0}'
-    + '.tr-progress-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}'
+    // The head line ("Progress   0%") is HIDDEN (user request 2026-11-21): the
+    // bar carries the same number in its aria-valuetext and the caption below
+    // states it in words, so the line only repeated itself. The nodes stay in
+    // the markup — the check-in repaint rewrites them.
+    + '.tr-progress-head{display:none}'
     + '.tr-progress-lbl{font-size:8.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--text-tertiary,#64748b)}'
     + '.tr-progress-pct{font-family:Sora,sans-serif;font-weight:850;font-size:11px;color:var(--accent,#06b6d4);font-variant-numeric:tabular-nums}'
     // THE BAR IS THE APP'S PROGRESS CHROME, NOT A BARE LINE (user request
@@ -168,8 +172,11 @@
     // On-trail action: the one thing a walking user does on this card. Full
     // width, 44px tall (the touch-target floor, §5.2), success-toned so it
     // reads as the next step rather than a destructive control.
-    + '.tr-nextcta{margin-top:2px}'
-    + '.tr-checkin{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;padding:8px 10px;border-radius:9px;border:1px solid rgba(16,185,129,.45);background:rgba(16,185,129,.14);color:var(--success,#10b981);font-family:inherit;font-size:12px;font-weight:800;letter-spacing:.2px;cursor:pointer}'
+    // The two on-trail actions share ONE row (user request 2026-11-21): the
+    // check-in takes the space, the pause is sized to its own label — a full-row
+    // pause read as a second primary action beside the one the card exists for.
+    + '.tr-nextcta{display:flex;align-items:stretch;gap:6px;margin-top:2px}'
+    + '.tr-checkin{display:flex;align-items:center;justify-content:center;gap:6px;flex:1 1 auto;min-width:0;min-height:44px;padding:8px 10px;border-radius:9px;border:1px solid rgba(16,185,129,.45);background:rgba(16,185,129,.14);color:var(--success,#10b981);font-family:inherit;font-size:12px;font-weight:800;letter-spacing:.2px;cursor:pointer}'
     + '.tr-checkin:hover{background:rgba(16,185,129,.2)}'
     + '.tr-checkin:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.tr-checkin:active{transform:scale(.99)}'
@@ -179,7 +186,7 @@
     // take a break mode"). Same 44px action floor as the check-in above it,
     // amber on the shared warning family, and pressed state is the store's
     // `aria-pressed` — the control never holds its own copy of the pause.
-    + '.tr-break{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;padding:8px 10px;margin-top:6px;border-radius:9px;border:1px solid rgba(251,191,36,.4);background:rgba(251,191,36,.12);color:#fde68a;font-family:inherit;font-size:12px;font-weight:800;letter-spacing:.2px;cursor:pointer}'
+    + '.tr-break{display:flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;width:fit-content;max-width:55%;min-height:44px;padding:8px 12px;border-radius:9px;border:1px solid rgba(251,191,36,.4);background:rgba(251,191,36,.12);color:#fde68a;font-family:inherit;font-size:12px;font-weight:800;letter-spacing:.2px;cursor:pointer}'
     + '.tr-break:hover{background:rgba(251,191,36,.2)}'
     + '.tr-break:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.tr-break[aria-pressed="true"]{background:rgba(251,191,36,.26);border-color:rgba(251,191,36,.65)}'

@@ -607,21 +607,47 @@
    * as a lower bound so a finished trip's records cannot tick a fresh one.
    * Null keeps the readers' old behaviour instead of guessing.
    */
-  function tripStartMs(draft) {
+  /**
+   * The stamp the trip went LIVE (`mission_deployed_at`, epoch ms; legacy
+   * locale strings still parse). Null when nothing was deployed — a planned
+   * trip is not a running one.
+   */
+  function deployedMs(store) {
+    try {
+      var st = store || (typeof window !== 'undefined' ? window.localStorage : null);
+      if (!st) return null;
+      var raw = st.getItem('mission_deployed_at');
+      if (raw == null || raw === '') return null;
+      var s = String(raw).trim();
+      var n = /^\d+$/.test(s) ? Number(s) : Date.parse(s);
+      return (isFinite(n) && n > 0) ? n : null;
+    } catch (_) { return null; }
+  }
+
+  function tripStartMs(draft, store) {
     draft = draft || {};
+    var start = null;
     var cands = [draft.startedAt, draft.tripStartedAt, draft.startTimestamp, draft.startAt];
-    for (var i = 0; i < cands.length; i++) {
+    for (var i = 0; i < cands.length && start == null; i++) {
       var v = cands[i];
       var n = (typeof v === 'number') ? v
         : (typeof v === 'string' && v.trim() ? Date.parse(v) : NaN);
-      if (isFinite(n) && n > 0) return n;
+      if (isFinite(n) && n > 0) start = n;
     }
-    if (draft.startDate) {
+    if (start == null && draft.startDate) {
       var stamp = String(draft.startDate) + (draft.startTime ? ' ' + String(draft.startTime) : '');
       var parsed = Date.parse(stamp);
-      if (isFinite(parsed) && parsed > 0) return parsed;
+      if (isFinite(parsed) && parsed > 0) start = parsed;
     }
-    return null;
+    if (start == null) return null;
+    // A trip is LIVE from the moment it was deployed, whatever hour the plan
+    // names for departure. A scheduled start still ahead of the clock used to
+    // become the lower bound every reader filters with, so a check-in written
+    // right now was dropped the instant it was stored (user report 2026-11-21:
+    // the press toasted, and the stop stayed "You are here"). The deploy is the
+    // trip's real start event, so it wins while it is the earlier of the two.
+    var live = deployedMs(store);
+    return (live != null && live < start) ? live : start;
   }
 
   /**
@@ -1078,6 +1104,7 @@
   }
 
   var api = {
+    deployedMs: deployedMs,
     STORAGE_KEY: STORAGE_KEY,
     MAX: MAX,
     EVENT: EVENT,

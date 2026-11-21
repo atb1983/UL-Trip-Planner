@@ -54,6 +54,9 @@ function stripEsm(src) {
 // host through mapLeaflet.mapPreviewHtml, so the canonical-markup pins below use
 // the REAL helper instead of a re-typed copy of the string.
 const MAP_STACK = require(path.join(__dirname, '..', '..', '..', 'scripts', 'map-leaflet-test-stack.cjs'));
+// The widget's own source, for the CSS pins (same pattern as the sibling
+// widget suites): a rule the card must ship is asserted against what it ships.
+const mjsSrc = fs.readFileSync(path.join(__dirname, 'TripRouteWidget.mjs'), 'utf8');
 let _previewSeamWin = null;
 function realMapPreviewHtml() {
   if (!_previewSeamWin) {
@@ -433,6 +436,15 @@ const tester = new SimpleTester();
     sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
     const html = slot.innerHTML;
     t.assert(/class="tr-checkin"/.test(html), 'the next location has a check-in action');
+
+    // Both on-trail actions share ONE row (user request 2026-11-21): the pause
+    // is sized to its label, not to the width of the card.
+    t.assert(/\.tr-nextcta\{display:flex[^}]*gap:6px/.test(mjsSrc),
+      'the check-in and the pause sit side by side');
+    t.assert(/\.tr-break\{[^}]*flex:0 0 auto[^}]*width:fit-content/.test(mjsSrc),
+      'and the pause is fit to its content');
+    t.assert(/\.tr-progress-head\{display:none\}/.test(mjsSrc),
+      'the progress head line is hidden — the bar and its caption already state the number');
     t.assert(/Check in \u00b7 /.test(html), 'and the action names the stop it records');
     t.assert(/aria-label="Check in \u00b7 [^"]+"/.test(html),
       'with an accessible name that starts with its visible text');
