@@ -401,6 +401,7 @@ import {
   var _geocodedName = '';      // persists geocoded subtitle across re-renders
   var _pendingWaypoint = null; // { lat, lon } — draft waypoint placed by map clicks, not yet committed
   var _routeFeature = null;    // cached ORS GeoJSON feature with segments + steps for route-details panel
+  var _stopHighlightLayer = null; // temporary polyline highlighting a clicked stop's route section
   var _lastTransportMode = '';  // transport mode used for the last calculated route ('walk'|'cycle'|'car'|'bus')
   var _routeLoadFromProps = false; // true when a saved route was loaded via mount(props)
   var _newRouteMode = false;       // true when mounted as a fresh "New Route" drill-in from SavedRoutes
@@ -3102,8 +3103,14 @@ import {
         var rIdx = routing[r].idx;
         var isFirst = rWp.type === 'origin';
         var isLast = rWp.type === 'dest';
+        var originWp = routing.length ? routing[0].wp : null;
+        var isReturnToStart = !!(isLast && rIdx > 0 && originWp
+          && typeof rWp.lat === 'number' && typeof rWp.lon === 'number'
+          && _haversineKm(originWp.lat, originWp.lon, rWp.lat, rWp.lon) < 0.05);
         var stopCls = isFirst ? 'is-origin' : (isLast ? 'is-dest' : 'is-mid');
         var stopIcon = isFirst ? '⛳' : (isLast ? '🏁' : '📍');
+        var stopName = rWp.name || 'Waypoint';
+        if (isReturnToStart) stopName = _t('panel.map.returnToStart', 'Return to start');
         var meta = '';
         if (rIdx > 0) {
           var d = _haversineKm(wps[rIdx - 1].lat, wps[rIdx - 1].lon, rWp.lat, rWp.lon);
@@ -3115,8 +3122,18 @@ import {
           // _routePathCumulativeKm) — the straight hop is only the fallback.
           var pathKm = _routeKmAtStop(routePath, rWp);
           var prevPathKm = _routeKmAtStop(routePath, wps[rIdx - 1]);
-          if (pathKm != null) {
-            if (prevPathKm != null && pathKm >= prevPathKm) d = pathKm - prevPathKm;
+          if (pathKm != null && prevPathKm != null) {
+            if (pathKm >= prevPathKm) {
+              d = pathKm - prevPathKm;
+              totalD = pathKm;
+            } else if (isReturnToStart && routePath && routePath.cum && routePath.cum.length) {
+              var pathTotalKm = routePath.cum[routePath.cum.length - 1];
+              d = prevPathKm - pathKm;
+              totalD = pathTotalKm + d;
+            } else {
+              totalD = pathKm;
+            }
+          } else if (pathKm != null) {
             totalD = pathKm;
           }
           meta = '<div class="mp-stop-meta"><span class="mp-stop-leg">→ ' + _fmtUnitDist(d) + '</span>'
@@ -3125,15 +3142,12 @@ import {
         } else if (isFirst) {
           meta = _mpStartTimeMeta();
         }
-        // No role="button"/tabindex: the row's tap-to-centre and its reorder
-        // handle are editor gestures, and a row that cannot be pressed must not
-        // claim to be a control.
-        h += '<div class="mp-stop ' + stopCls + '" data-wp-idx="' + rIdx + '"'
+        h += '<div class="mp-stop ' + stopCls + '" data-wp-idx="' + rIdx + '" role="button" tabindex="0"'
           + ' title="' + rWp.lat.toFixed(5) + ', ' + rWp.lon.toFixed(5) + '">'
           + '<div class="mp-stop-bar"></div>'
           + '<div class="mp-stop-icon">' + stopIcon + '</div>'
           + '<div class="mp-stop-body">'
-          + '<div class="mp-stop-name">' + _escM(rWp.name || 'Waypoint') + '</div>'
+          + '<div class="mp-stop-name">' + _escM(stopName) + '</div>'
           + meta
           + '</div>'
           + '</div>';
@@ -3308,8 +3322,14 @@ import {
         // take the ⛳/🏁 badge away from a real stop.
         var isFirst = rWp.type === 'origin';
         var isLast = rWp.type === 'dest';
+        var originWp = routingWps.length ? routingWps[0].wp : null;
+        var isReturnToStart = !!(isLast && rIdx > 0 && originWp
+          && typeof rWp.lat === 'number' && typeof rWp.lon === 'number'
+          && _haversineKm(originWp.lat, originWp.lon, rWp.lat, rWp.lon) < 0.05);
         var stopCls = isFirst ? 'is-origin' : (isLast ? 'is-dest' : 'is-mid');
         var stopIcon = isFirst ? '⛳' : (isLast ? '🏁' : '📍');
+        var stopName = rWp.name || 'Waypoint';
+        if (isReturnToStart) stopName = _t('panel.map.returnToStart', 'Return to start');
         // NO terminal role chip (user request — it was removed from the row).
         // The bubble already says which end is which, by position: green ⛳ for
         // the origin, amber 🏁 for the destination, 📍 for the middle stops —
@@ -3329,8 +3349,18 @@ import {
           // _routePathCumulativeKm) — the straight hop is only the fallback.
           var pathKm = _routeKmAtStop(routePath, rWp);
           var prevPathKm = _routeKmAtStop(routePath, prevWp);
-          if (pathKm != null) {
-            if (prevPathKm != null && pathKm >= prevPathKm) d = pathKm - prevPathKm;
+          if (pathKm != null && prevPathKm != null) {
+            if (pathKm >= prevPathKm) {
+              d = pathKm - prevPathKm;
+              totalD = pathKm;
+            } else if (isReturnToStart && routePath && routePath.cum && routePath.cum.length) {
+              var pathTotalKm = routePath.cum[routePath.cum.length - 1];
+              d = prevPathKm - pathKm;
+              totalD = pathTotalKm + d;
+            } else {
+              totalD = pathKm;
+            }
+          } else if (pathKm != null) {
             totalD = pathKm;
           }
           segDist = '<div class="mp-stop-meta"><span class="mp-stop-leg">→ ' + _fmtUnitDist(d) + '</span>'
@@ -3351,7 +3381,7 @@ import {
           + barHtml
           + '<div class="mp-stop-icon">' + stopIcon + '</div>'
           + '<div class="mp-stop-body">'
-          + '<div class="mp-stop-name" data-wp-idx="' + rIdx + '" title="Double-click to rename">' + _escM(rWp.name || 'Waypoint') + '</div>'
+          + '<div class="mp-stop-name" data-wp-idx="' + rIdx + '" title="Double-click to rename">' + _escM(stopName) + '</div>'
           + segDist
           + '</div>'
           + '<div class="mp-stop-actions">'
@@ -3489,20 +3519,21 @@ import {
         handle.addEventListener('click', function (e) { if (e.stopPropagation) e.stopPropagation(); });
       })(stopRows[sr]);
     }
-    // Click on route stop → center map
+    // Click on route stop → highlight section (route loaded) or zoom to waypoint
     var stopItems = routeStopsEl ? routeStopsEl.querySelectorAll('.mp-stop') : [];
     for (var si = 0; si < stopItems.length; si++) {
-      stopItems[si].addEventListener('click', function (e) {
-        if (e.target && e.target.closest && e.target.closest('.mp-stop-actions')) return;
-        var lat = parseFloat(this.getAttribute('data-wp-lat'));
-        var lon = parseFloat(this.getAttribute('data-wp-lon'));
-        if (isNaN(lat) || isNaN(lon)) return;
-        if (window.mapLeaflet && window.mapLeaflet.mapInstance
-          && typeof window.mapLeaflet.mapInstance.flyTo === 'function') {
-          window.mapLeaflet.mapInstance.flyTo([lat, lon], 15, { duration: 0.6 });
-        }
-        _openWaypointMarkerTooltip(this.getAttribute('data-wp-idx'));
-      });
+      (function (row) {
+        row.addEventListener('click', function (e) {
+          if (e.target && e.target.closest && e.target.closest('.mp-stop-actions')) return;
+          _highlightStopSection(this.getAttribute('data-wp-idx'));
+        });
+        row.addEventListener('keydown', function (e) {
+          if (!e || (e.key !== 'Enter' && e.key !== ' ')) return;
+          if (e.target && e.target.closest && e.target.closest('.mp-stop-actions, .mp-stop-bar--handle')) return;
+          e.preventDefault();
+          _highlightStopSection(this.getAttribute('data-wp-idx'));
+        });
+      })(stopItems[si]);
     }
     // Click on POI → center map
     var poiItems = poiListEl ? poiListEl.querySelectorAll('.mp-poi:not(.is-global)') : [];
@@ -4094,12 +4125,8 @@ import {
     }
     return { coords: coords, cum: cum };
   }
-  /** Km along `path` at the vertex nearest `wp`, or null when there is no line.
-   *  Planar distance (metres, scaled at the stop's latitude) instead of a
-   *  haversine per vertex: a 1,000-point track times a 1,000-stop route would
-   *  otherwise run a million trig calls on every repaint. */
-  function _routeKmAtStop(path, wp) {
-    if (!path || !wp || typeof wp.lat !== 'number' || typeof wp.lon !== 'number') return null;
+  function _routeIndexAtStop(path, wp) {
+    if (!path || !wp || typeof wp.lat !== 'number' || typeof wp.lon !== 'number') return -1;
     var latScale = 111320;
     var lonScale = 111320 * Math.cos(wp.lat * Math.PI / 180);
     var best = -1, bestD2 = Infinity;
@@ -4110,7 +4137,77 @@ import {
       var d2 = dLat * dLat + dLon * dLon;
       if (d2 < bestD2) { bestD2 = d2; best = i; }
     }
+    return best;
+  }
+  /** Km along `path` at the vertex nearest `wp`, or null when there is no line.
+   *  Planar distance (metres, scaled at the stop's latitude) instead of a
+   *  haversine per vertex: a 1,000-point track times a 1,000-stop route would
+   *  otherwise run a million trig calls on every repaint. */
+  function _routeKmAtStop(path, wp) {
+    if (!path || !wp || typeof wp.lat !== 'number' || typeof wp.lon !== 'number') return null;
+    var best = _routeIndexAtStop(path, wp);
     return best >= 0 ? path.cum[best] : null;
+  }
+
+  function _clearStopHighlight() {
+    try {
+      if (_stopHighlightLayer && _stopHighlightLayer.remove) _stopHighlightLayer.remove();
+    } catch (_) {}
+    _stopHighlightLayer = null;
+  }
+
+  function _highlightStopSection(wpIdx) {
+    _clearStopHighlight();
+    var wps = _panelState && Array.isArray(_panelState.waypoints) ? _panelState.waypoints : [];
+    var idx = parseInt(wpIdx, 10);
+    if (isNaN(idx) || idx < 0 || idx >= wps.length) return;
+    var wp = wps[idx];
+    var map = (typeof window !== 'undefined' && window.mapLeaflet) ? window.mapLeaflet.mapInstance : null;
+    var L = (typeof window !== 'undefined') ? window.L : null;
+    var path = _routePathCumulativeKm();
+
+    // Find routing stop neighbors for section highlighting.
+    var routing = [];
+    for (var i = 0; i < wps.length; i++) { if (_isRoutingWaypoint(wps[i])) routing.push(i); }
+    var rPos = routing.indexOf(idx);
+    var fromIdx = -1, toIdx = -1;
+    if (rPos > 0) { fromIdx = routing[rPos - 1]; toIdx = idx; }
+    else if (rPos === 0 && routing.length > 1) { fromIdx = idx; toIdx = routing[1]; }
+
+    if (path && L && map && fromIdx >= 0 && toIdx >= 0) {
+      var a = _routeIndexAtStop(path, wps[fromIdx]);
+      var b = _routeIndexAtStop(path, wps[toIdx]);
+      if (a >= 0 && b >= 0 && a !== b) {
+        var start = Math.min(a, b), end = Math.max(a, b);
+        var seg = [];
+        for (var si = start; si <= end; si++) {
+          var c = path.coords[si];
+          if (c && typeof c[1] === 'number' && typeof c[0] === 'number') seg.push([c[1], c[0]]);
+        }
+        if (seg.length >= 2) {
+          try {
+            _stopHighlightLayer = L.polyline(seg, {
+              color: '#22d3ee', weight: 6, opacity: 0.95, lineCap: 'round', lineJoin: 'round'
+            }).addTo(map);
+            if (typeof _stopHighlightLayer.bringToFront === 'function') _stopHighlightLayer.bringToFront();
+            if (typeof map.fitBounds === 'function' && typeof _stopHighlightLayer.getBounds === 'function') {
+              var bounds = _stopHighlightLayer.getBounds();
+              if (bounds && typeof bounds.isValid === 'function' ? bounds.isValid() : true) {
+                map.fitBounds(bounds, { padding: [30, 30], maxZoom: 16, duration: 0.6 });
+              }
+            }
+            _openWaypointMarkerTooltip(String(idx));
+            return;
+          } catch (_) { _clearStopHighlight(); }
+        }
+      }
+    }
+
+    // Fallback: zoom to waypoint.
+    if (wp && typeof wp.lat === 'number' && typeof wp.lon === 'number' && map && typeof map.flyTo === 'function') {
+      map.flyTo([wp.lat, wp.lon], 15, { duration: 0.6 });
+    }
+    _openWaypointMarkerTooltip(String(idx));
   }
 
   // ── Geocode via Nominatim and fly the map to the result ──
@@ -4799,6 +4896,7 @@ import {
       _routeElevCoords = null;
     }
     _clearPendingWaypoint();
+    _clearStopHighlight();
     _clearWaypointMarkers();
     // The POI store is app-wide and outlives this panel; only the subscription
     // is ours, and it must go before the slot is torn down (a later store change
