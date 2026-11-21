@@ -4128,16 +4128,20 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // `td_gear_packed_missing`. The packed COUNTS read that map (the universe
   // pushes every packed ghost), so a ghost the list never draws made the stage
   // caption say "44 of 45 packed" over a 44-row checklist where the 45th could
-  // not be found or unticked (user report 2026-11-21: "but in the gear
-  // checklist there is only 44 … add those ghost rows in a separate section so
-  // we can debug them").
+  // not be found or unticked (user report 2026-11-21).
+  //
+  // The debug lists only ghosts that are NOT already rendered as checklist rows
+  // in the current canvas. Packed NOT-IN-CLOSET placeholders that _mergeGhostRows
+  // merged into the list DO render as normal checklist rows (`data-gp-item`) —
+  // they are reconciled and must not appear here, or the section reports rows
+  // the user can already see and tick.
   //
   // The rows are deliberately NOT `data-gp-item` / `data-gp-missing`:
   // `discoverVisiblePackNames` counts exactly those two selectors, and a debug
   // row that joined the count would be explaining a number it had just changed.
   // It is a disclosure, closed by default, because this is a reconciliation
   // surface, not part of the pack.
-  function _gpGhostDebugNode() {
+  function _gpGhostDebugNode(mainEl) {
     var ghosts = null;
     try { ghosts = _getGhostPacked() || {}; } catch (_) { ghosts = null; }
     if (!ghosts) return null;
@@ -4146,6 +4150,16 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     for (var name in ghosts) {
       if (!Object.prototype.hasOwnProperty.call(ghosts, name)) continue;
       if (!ghosts[name]) continue;
+      // Already rendered as a checklist row (owned/merged ghost/missing rec) —
+      // reconciled, not a "ghost row with no checklist row".
+      if (mainEl && mainEl.querySelector) {
+        var esc = (typeof CSS !== 'undefined' && CSS && typeof CSS.escape === 'function')
+          ? CSS.escape(String(name))
+          : String(name).replace(/["\\]/g, '\\$&');
+        try {
+          if (mainEl.querySelector('[data-gp-item="' + esc + '"], [data-gp-missing="' + esc + '"]')) continue;
+        } catch (_) {}
+      }
       names.push(name);
     }
     if (!names.length) return null;
@@ -4215,7 +4229,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       try {
         var priorDebug = mainEl.querySelector('[data-gp-ghost-debug]');
         if (priorDebug && priorDebug.parentNode) priorDebug.parentNode.removeChild(priorDebug);
-        var ghostDebugNode = _gpGhostDebugNode();
+        var ghostDebugNode = _gpGhostDebugNode(mainEl);
         if (ghostDebugNode) mainEl.appendChild(ghostDebugNode);
       } catch (_) { /* a debug surface must never break the checklist */ }
     }
