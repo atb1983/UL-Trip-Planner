@@ -7551,8 +7551,9 @@ async function runTests() {
     && viewerStops._innerHTML.indexOf('Roadhead') !== -1,
     'the viewer\u2019s Stops list renders the route\u2019s stops (it used to render nothing at all)');
   t.assert(!!viewerStops && viewerStops._innerHTML.indexOf('mp-stop-actions') === -1
-    && viewerStops._innerHTML.indexOf('role="button"') === -1,
-    '...and carries no row actions and no pressable rows (reading, not editing)');
+    && viewerStops._innerHTML.indexOf('mp-edit-btn') === -1
+    && viewerStops._innerHTML.indexOf('mp-delete-btn') === -1,
+    '...and carries no row edit actions (rows may be tappable to highlight/zoom)');
   viewerWin.MapPanel.unmount();
 
   // A viewer handed NO route id has nothing to hand over, so the one item
