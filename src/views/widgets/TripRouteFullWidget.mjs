@@ -107,6 +107,12 @@
     // what it will offer, and reads as unavailable rather than missing.
     + '.trf-wp-checkin--locked{opacity:0.45;cursor:not-allowed;border-color:rgba(148,163,184,0.3);background:rgba(148,163,184,0.1);color:var(--text-tertiary,#94a3b8)}'
     + '.trf-wp-checkin--locked:hover{background:rgba(148,163,184,0.1)}'
+    // Undo a check-in (user request 2026-11-21): only the stop the walk LAST
+    // reached offers it, so the chain the pace log is built from never gets a
+    // hole. Quiet chrome — it is a correction, not a next step.
+    + '.trf-wp-undo{flex:0 0 auto;min-height:28px;padding:0 9px;display:inline-flex;align-items:center;border:1px solid rgba(148,163,184,0.35);border-radius:8px;background:rgba(148,163,184,0.1);color:var(--text-secondary,#94a3b8);font-family:inherit;font-size:9.5px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;cursor:pointer}'
+    + '.trf-wp-undo:hover{background:rgba(148,163,184,0.2);color:#e2e8f0}'
+    + '.trf-wp-undo:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     // Route details — the calculated route's turn-by-turn steps, collapsed by
     // default so the panel still reads as a route view first.
     + '.trf-details{margin-top:12px;border:1px solid rgba(255,255,255,0.07);border-radius:11px;background:rgba(255,255,255,0.025);overflow:hidden}'
@@ -720,6 +726,23 @@
     var checkInLabel = _t('widget.tripRouteFull.checkIn', 'Check in');
 
     /**
+     * Every id a check-in record for stop i can carry: the store's canonical
+     * id, this panel's resolution of it, and the positional fallback old
+     * records were written with. Undo matches on all three, so a record is
+     * found whatever era it was written in.
+     */
+    function rowIds(i) {
+      var ids = [];
+      try {
+        if (WC && typeof WC.waypointId === 'function') ids.push(String(WC.waypointId(wps[i], i)));
+      } catch (_) { /* fall through to the other ids */ }
+      var mine = _wpId(WC, wps[i], i);
+      if (mine != null) ids.push(String(mine));
+      ids.push('wp-' + i);
+      return ids;
+    }
+
+    /**
      * Rewrite the rows + the progress subline from the store's CURRENT state.
      * Called at mount and after every check-in, so a stop the user just
      * checked in swaps its button for the state text without a remount — which
@@ -784,6 +807,15 @@
       // built from those stamps.
       var _allPrevDone = true;
       var _lockHint = _t('widget.tripRoute.checkInLocked', 'Check in the earlier stops first');
+      // The LAST stop the walk reached is the only one that can be taken back
+      // (user request 2026-11-21: "allow me to undo a checked in. but only
+      // respecting the order"). An earlier record has later ground under it, so
+      // removing it would leave an arrival with no leg beneath it.
+      var _lastDoneIdx = -1;
+      for (var _ldi = 0; _ldi < wps.length; _ldi++) {
+        var _ldp = _wpId(WC, wps[_ldi], _ldi);
+        if (now && now.passed && now.passed[_ldp]) _lastDoneIdx = _ldi;
+      }
       // A stop can have the user's own places next to it (user request
       // 2026-11-21: "show if POIS are near by"): the global POI library is
       // read from its one cache (`td_poi_places`, owned by PoiStore) and a POI
@@ -968,6 +1000,13 @@
             + (meta ? '<div class="trf-wp-meta">' + _esc(meta) + '</div>' : '')
           + '</div>'
           + (stateTxt ? '<span class="trf-wp-state">' + _esc(stateTxt) + '</span>' : '')
+          + (doneMark && _lastDoneIdx === i
+            ? '<button type="button" class="trf-wp-undo" data-trf-wp-undo="' + i + '"'
+              + ' aria-label="' + _esc(_t('widget.tripRoute.undoCheckInAria', 'Undo the last check-in · {name}')
+                .replace('{name}', wpLabel)) + '"'
+              + ' title="' + _esc(_t('widget.tripRoute.undoCheckInHint', 'Undo the last check-in — earlier stops stay recorded')) + '">'
+              + _esc(_t('widget.tripRoute.undoCheckIn', 'Undo')) + '</button>'
+            : '')
           + (doneMark ? '' : '<button type="button" class="trf-wp-checkin'
               + (_allPrevDone ? '' : ' trf-wp-checkin--locked') + '" data-trf-wp-idx="' + i
               + '"' + (_allPrevDone ? '' : ' disabled aria-disabled="true" title="' + _esc(_lockHint) + '"')
@@ -1031,9 +1070,54 @@
       renderRows();
       return true;
     }
+    /**
+     * Take back the LAST check-in — and only that one. The store keeps the
+     * records; this seam enforces the order rule the renderer states: a record
+     * with a later stop above it is refused here too, because a disabled
+     * button is presentation and a programmatic caller would otherwise punch a
+     * hole in the chain the pace log is built from.
+     * Returns true when a record was removed.
+     */
+    function undoCheckIn(wpIdx) {
+      if (!WC || typeof WC.loadCheckins !== 'function' || typeof WC.removeCheckin !== 'function'
+          || typeof WC.saveCheckins !== 'function') return false;
+      if (typeof window === 'undefined' || !window.localStorage) return false;
+      if (!(wpIdx >= 0 && wpIdx < wps.length)) return false;
+      var key = _routeKey(data);
+      var saved = [];
+      try { saved = WC.loadCheckins(window.localStorage, key) || []; } catch (_) { return false; }
+      var present = {};
+      for (var si = 0; si < saved.length; si++) {
+        if (saved[si] && saved[si].wpId != null) present[String(saved[si].wpId)] = true;
+      }
+      var mine = rowIds(wpIdx);
+      var hasMine = false;
+      for (var mi = 0; mi < mine.length; mi++) if (present[mine[mi]]) hasMine = true;
+      if (!hasMine) return false;
+      for (var li = wpIdx + 1; li < wps.length; li++) {
+        var later = rowIds(li);
+        for (var lj = 0; lj < later.length; lj++) if (present[later[lj]]) return false;
+      }
+      var next = saved;
+      for (var ri = 0; ri < mine.length; ri++) {
+        next = WC.removeCheckin(next, { wpId: mine[ri], routeKey: key });
+      }
+      if (next.length === saved.length) return false;
+      try { WC.saveCheckins(next, window.localStorage); } catch (_) { return false; }
+      try {
+        if (typeof window.globalShowToast === 'function') {
+          var wpName = (wps[wpIdx] && wps[wpIdx].name) || _t('widget.tripRoute.stop', 'Stop');
+          window.globalShowToast(_t('widget.tripRoute.undoDone', 'Check-in undone') + ': ' + wpName, 'info');
+        }
+      } catch (_) { /* toast is best-effort */ }
+      renderRows();
+      return true;
+    }
+
     // The row handler, exposed on the slot so a host (or this panel's tests)
     // can drive the same write the buttons drive — one code path either way.
     slotEl._trfCheckIn = checkIn;
+    slotEl._trfUndoCheckIn = undoCheckIn;
     slotEl._trfRenderRows = renderRows;
 
     renderRows();
@@ -1048,6 +1132,16 @@
         if (!btn || typeof btn.getAttribute !== 'function') return;
         var idx = parseInt(btn.getAttribute('data-trf-wp-idx'), 10);
         if (!isNaN(idx)) checkIn(idx);
+      });
+    }
+    if (wpsEl && typeof wpsEl.addEventListener === 'function') {
+      wpsEl.addEventListener('click', function (e) {
+        var target = e && e.target;
+        var undoBtn = (target && typeof target.closest === 'function')
+          ? target.closest('[data-trf-wp-undo]') : null;
+        if (!undoBtn || typeof undoBtn.getAttribute !== 'function') return;
+        var uidx = parseInt(undoBtn.getAttribute('data-trf-wp-undo'), 10);
+        if (!isNaN(uidx)) undoCheckIn(uidx);
       });
     }
 
@@ -1258,6 +1352,7 @@
     slotEl._trfBreakEvent = null;
     slotEl._trfCheckinListener = null;
     slotEl._trfCheckIn = null;
+    slotEl._trfUndoCheckIn = null;
     slotEl._trfRenderRows = null;
     slotEl._trfToggleDetails = null;
     slotEl._trfRenderFoot = null;
