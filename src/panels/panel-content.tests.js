@@ -6657,6 +6657,21 @@ async function runTests() {
     t.assert(dupes.groups[0].kind === 'exact' && dupes.groups[1].kind === 'redundant',
       'duplicate groups carry a language-independent exact/redundant kind');
 
+    // 0g means "weight unknown": the sell advice ignores such items entirely —
+    // they can be neither the keeper nor a candidate (user request).
+    const zeroWeightTwin = [
+      { id: 'z1', name: 'Water Shoes Socks', weight: 0, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Socks', bestForTemp: 'range12_15', bestForActivity: 'hiking' },
+      { id: 'z2', name: 'Water Shoes Socks', weight: 60, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Socks', bestForTemp: 'range12_15', bestForActivity: 'hiking' },
+    ];
+    t.assert(gcObj._recoDuplicates(zeroWeightTwin, GK).count === 0,
+      'a 0g twin does not make the weighed item a sell candidate');
+    const zeroWeightPair = [
+      { id: 'z3', name: 'Water Shoes Socks', weight: 0, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Socks', bestForTemp: 'range12_15', bestForActivity: 'hiking' },
+      { id: 'z4', name: 'Water Shoes Socks', weight: 0, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Socks', bestForTemp: 'range12_15', bestForActivity: 'hiking' },
+    ];
+    t.assert(gcObj._recoDuplicates(zeroWeightPair, GK).count === 0,
+      '0g items are never flagged in duplicate / sell groups');
+
     // Modal markup: sections, escaped names, success CTA.
     const html = gcObj.buildRecommendations(items, GK);
     t.assert(html.indexOf('gcr-modal') !== -1 && html.indexOf('Gear Recommendations &amp; Gaps') !== -1

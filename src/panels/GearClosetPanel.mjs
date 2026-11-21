@@ -1791,6 +1791,11 @@
   function _recoDuplicates(items, GK) {
     var kit = GK || _recoGk();
     var n = items.length;
+    // 0g does not mean weightless — it means nobody filled the weight in. Such
+    // an item can neither be the keeper (a 0g twin would make the real, weighed
+    // item the one to sell) nor a sell candidate (there is nothing to shed).
+    // User request: "ignore 0g elements".
+    function hasWeight(item) { return _itemWeightG(item) > 0; }
     var groups = [];
     var consumed = {};
 
@@ -1805,7 +1810,7 @@
     var byNorm = {};
     for (var i = 0; i < n; i++) {
       var nm = _normItemName(items[i].name || items[i].item || '');
-      if (!nm) continue;
+      if (!nm || !hasWeight(items[i])) continue;
       nm = _itemCategory(items[i]) + '|' + nm;
       (byNorm[nm] = byNorm[nm] || []).push(i);
     }
@@ -1827,7 +1832,7 @@
     //    and different activity sets stay separate.
     var byRole = {};
     for (var r = 0; r < n; r++) {
-      if (consumed[r]) continue;
+      if (consumed[r] || !hasWeight(items[r])) continue;
       var sub = _recoSubKey(items[r]);
       var sig = _recoTypeSig(items[r]);
       if (!sub || !sig) continue;

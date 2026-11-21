@@ -115,6 +115,9 @@ same temperatures and activities."* Different subcategories or different types a
 - An item with **no subcategory** is never same-role grouped.
 - A name with **no type word** is never same-role grouped.
 - Exact-name duplicates are the only guarantee for unrecognizable items.
+- **0g items are ignored.** A missing weight is not weightlessness: such an item
+  can neither be the keeper (a 0g twin would make the real, weighed item look
+  heavier) nor a sell candidate (there is no weight to shed).
 
 Rationale: **a miss beats a false "sell this"** — flagging a genuinely different piece
 of gear as redundant is worse than not flagging a true duplicate, because the user can
