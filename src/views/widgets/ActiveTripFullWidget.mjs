@@ -4177,76 +4177,51 @@ function mountActiveTripFull(slotEl, props) {
     }
     if (_lastCheckedIdx >= 0 && _legDistances[_lastCheckedIdx] != null) _tripDoneKm = _legDistances[_lastCheckedIdx];
   }
-  _progressKmEst = _tripDoneKm;
-  // In-transit estimate for active trips: last checked -> next unchecked.
-  if (state === 'active' && _lastCheckedIdx >= 0 && _lastCheckedIdx < _totalWps - 1 && routeDist != null) {
-    var _nextIdxEst = _lastCheckedIdx + 1;
-    var _anchorKm = _legDistances[_lastCheckedIdx];
-    var _targetKm = _legDistances[_nextIdxEst];
-    if (_anchorKm == null && _lastCheckedIdx === 0) _anchorKm = 0;
-    if (_anchorKm != null && _targetKm != null && _targetKm > _anchorKm) {
-      var _anchorMs = 0;
-      try {
-        var _WCp = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
-        var _lastWpId = (_WCp && typeof _WCp.waypointId === 'function') ? _WCp.waypointId(routeWps[_lastCheckedIdx], _lastCheckedIdx) : ('wp-' + _lastCheckedIdx);
-        for (var _ciTs = _wpCheckins.length - 1; _ciTs >= 0; _ciTs--) {
-          var _recTs = _wpCheckins[_ciTs];
-          if (!_recTs) continue;
-          if (String(_recTs.wpId) === String(_lastWpId) || String(_recTs.wpId) === 'wp-' + _lastCheckedIdx) {
-            _anchorMs = Number(_recTs.timestamp) || 0;
-            break;
+  // ONE position model (audit 2026-11-21): the walk sits where the clock puts it
+  // inside the leg it is walking, anchored on its last check-in — never ahead of
+  // the next stop, never past it. That arithmetic lives in
+  // `RouteUiHelpers.routeProgressEstimate`, so this pane, the Trip Route panel
+  // and the companion card cannot place the walker at different kilometres.
+  var _startMsEst = 0;
+  try {
+    _startMsEst = Number(window.localStorage && window.localStorage.getItem('mission_deployed_at')) || 0;
+  } catch (_) { _startMsEst = 0; }
+  if (!_startMsEst && draft && draft.startDate) {
+    try {
+      var _sdEst = new Date(draft.startDate);
+      if (!isNaN(_sdEst.getTime())) _startMsEst = _sdEst.getTime();
+    } catch (_) {}
+  }
+  var _progressEst = null;
+  try {
+    if (typeof window !== 'undefined' && window.RouteUiHelpers
+        && typeof window.RouteUiHelpers.routeProgressEstimate === 'function') {
+      _progressEst = window.RouteUiHelpers.routeProgressEstimate({
+        legs: _legDistances,
+        routeDist: routeDist,
+        routeDuration: route && route.duration,
+        waypoints: routeWps,
+        checkins: _wpCheckins,
+        lastDoneIdx: _lastCheckedIdx,
+        wpId: function (wp, i) {
+          var _w = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+          if (_w && typeof _w.waypointId === 'function') {
+            try { return _w.waypointId(wp, i); } catch (_) {}
           }
-        }
-      } catch (_) { _anchorMs = 0; }
-      // Fall back to deploy/start time only for the first leg (departed from
-      // start) — mid-route estimates need a real departure timestamp from the
-      // last checked waypoint to avoid guessing.
-      if (!_anchorMs && _lastCheckedIdx === 0) {
-        try { _anchorMs = Number(window.localStorage && window.localStorage.getItem('mission_deployed_at')) || 0; } catch (_) { _anchorMs = 0; }
-        if (!_anchorMs && draft && draft.startDate) {
-          try { var _sd = new Date(draft.startDate); if (!isNaN(_sd.getTime())) _anchorMs = _sd.getTime(); } catch (_) {}
-        }
-      }
-      var _legDurSec = 0;
-      try {
-        var _routeDurSecEst = (route && typeof route.duration === 'number' && isFinite(route.duration) && route.duration > 0) ? route.duration : 0;
-        if (!_routeDurSecEst && routeDist > 0) _routeDurSecEst = (routeDist / 4.5) * 3600;
-        if (_routeDurSecEst > 0) {
-          var _legFrac = (_targetKm - _anchorKm) / routeDist;
-          _legDurSec = Math.max(60, _routeDurSecEst * _legFrac);
-        }
-      } catch (_) { _legDurSec = 0; }
-      if (!_legDurSec && draft && draft.durationDays && routeDist > 0) {
-        try { _legDurSec = Math.max(60, (Number(draft.durationDays) * 24 * 3600) * ((_targetKm - _anchorKm) / routeDist)); } catch (_) { _legDurSec = 0; }
-      }
-      if (_anchorMs && _legDurSec > 0) {
-        var _fracTime = Math.max(0, Math.min(0.99, (Date.now() - _anchorMs) / (_legDurSec * 1000)));
-        _progressKmEst = _anchorKm + (_targetKm - _anchorKm) * _fracTime;
-        _progressIsEstimate = true;
-      }
+          return (wp && wp.id != null) ? String(wp.id) : 'wp-' + i;
+        },
+        startMs: (state === 'active') ? _startMsEst : 0,
+        nowMs: Date.now()
+      });
     }
+  } catch (_) { _progressEst = null; }
+  if (_progressEst && isFinite(_progressEst.km)) {
+    _progressKmEst = _progressEst.km;
+    _progressIsEstimate = !!_progressEst.isEstimate;
+  } else {
+    _progressKmEst = (_tripDoneKm != null) ? _tripDoneKm : null;
+    _progressIsEstimate = false;
   }
-  // Nothing checked in yet — the trip is still moving (or about to), so measure
-  // it by the CLOCK rather than by how many stops exist (user request: progress
-  // "depending on the duration of the route, not just if I have 2 locations").
-  // Anchored on the real deploy stamp, else the planned start; the route's own
-  // duration bounds it, else its distance at a walking pace. Capped below 100:
-  // only checking in at the destination claims an arrival.
-  if (state === 'active' && _progressKmEst == null && routeDist != null && routeDist > 0) {
-    var _liveStartMs = 0;
-    try { _liveStartMs = Number(window.localStorage && window.localStorage.getItem('mission_deployed_at')) || 0; } catch (_) { _liveStartMs = 0; }
-    if (!_liveStartMs && draft && draft.startDate) {
-      try { var _liveStart = new Date(draft.startDate); if (!isNaN(_liveStart.getTime())) _liveStartMs = _liveStart.getTime(); } catch (_) {}
-    }
-    var _liveDurSec = (route && typeof route.duration === 'number' && isFinite(route.duration) && route.duration > 0) ? route.duration : 0;
-    if (!_liveDurSec) _liveDurSec = (routeDist / 4.5) * 3600;
-    if (_liveStartMs && _liveDurSec > 0) {
-      var _liveFrac = Math.max(0, Math.min(0.99, (Date.now() - _liveStartMs) / (_liveDurSec * 1000)));
-      _progressKmEst = routeDist * _liveFrac;
-      _progressIsEstimate = true;
-    }
-  }
-  if (_progressKmEst == null && _tripDoneKm != null) _progressKmEst = _tripDoneKm;
 
   // ── Trip-status summary (user request) ─────────────────────────────
   // Pre-deploy: countdown to startDate + itinerary meta chips. Active:

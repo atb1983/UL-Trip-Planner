@@ -1058,6 +1058,54 @@ async function runTests() {
       'the figures use tabular numerals, so they do not jump as they change');
   });
 
+  // Audit 2026-11-21: one position model. The pane, the Active Trip progress bar
+  // and the companion card all read RouteUiHelpers.routeProgressEstimate, so the
+  // walker sits at one kilometre mark — confirmed at a check-in, clock-estimated
+  // inside the leg being walked, never past the next stop.
+  await tester.group('19. One position model for "where am I"', (t) => {
+    const H = RouteUiHelpers;
+    const legs = [0, 5, 10];
+    const wps = [{ lat: 40.1, lon: -3.1 }, { lat: 40.2, lon: -3.2 }, { lat: 40.3, lon: -3.3 }];
+    const nowMs = 1700000000000;
+    const base = {
+      legs: legs, routeDist: 10, routeDuration: 3600, waypoints: wps,
+      wpId: (wp, i) => 'wp-' + i, nowMs: nowMs
+    };
+    const mid = H.routeProgressEstimate(Object.assign({}, base, {
+      // Half of the 30-minute leg (the leg is half the 1-hour route).
+      lastDoneIdx: 0, checkins: [{ wpId: 'wp-0', timestamp: nowMs - 900000 }]
+    }));
+    t.assert(mid.isEstimate && Math.abs(mid.km - 2.5) < 0.001,
+      'half the leg time is half the leg: 2.5 km (got ' + mid.km + ')');
+
+    const late = H.routeProgressEstimate(Object.assign({}, base, {
+      lastDoneIdx: 0, checkins: [{ wpId: 'wp-0', timestamp: nowMs - 8 * 3600000 }]
+    }));
+    t.assert(late.isEstimate && late.km > 4.9 && late.km < 5,
+      'a stalled walker stops just short of the next stop (got ' + late.km + ')');
+
+    const confirmed = H.routeProgressEstimate(Object.assign({}, base, {
+      lastDoneIdx: 0, checkins: []
+    }));
+    t.assert(confirmed.km === 0 && confirmed.isEstimate === false,
+      'no record time and no start stamp is a confirmed checkpoint, not a guess');
+
+    const clock = H.routeProgressEstimate(Object.assign({}, base, {
+      lastDoneIdx: -1, checkins: [], startMs: nowMs - 1800000
+    }));
+    t.assert(clock.isEstimate && Math.abs(clock.km - 5) < 0.001,
+      'before the first check-in the clock places the walk along the route (got ' + clock.km + ')');
+
+    const idle = H.routeProgressEstimate(Object.assign({}, base, {
+      lastDoneIdx: -1, checkins: [], startMs: 0
+    }));
+    t.assert(idle.km === 0 && idle.isEstimate === false, 'a trip that has not started stays at the start');
+
+    t.assert(/routeProgressEstimate/.test(mjsSrc),
+      'the pane reads that one model instead of its own projection');
+    t.assert(!/_progressKmEst/.test(mjsSrc), 'and keeps no private position estimate');
+  });
+
   // User request 2026-11-21: "if tapping here we should show the full map add a
   // little stroke svg at the top right corner too". One press, two affordances,
   // and the drill-in is the HOST's (the same one the canvas map card runs).

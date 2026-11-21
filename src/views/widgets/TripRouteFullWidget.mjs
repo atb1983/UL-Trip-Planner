@@ -1087,11 +1087,38 @@
       var breakMsP = 0;
       try { breakMsP = _totalBreakMs(_routeKey(data), nowMsP); } catch (_) { breakMsP = 0; }
       var movingP = Math.max(0, elapsedP - (breakMsP / 3600000));
+      // Where the walk IS comes from the shared seam (`routeProgressEstimate`),
+      // the same one the Active Trip progress bar reads: confirmed at a check-in,
+      // clock-estimated inside the leg being walked. The OBSERVED pace still uses
+      // the confirmed distance, because that is the walking actually recorded.
+      var posKm = doneKmP;
+      var isEst = false;
+      try {
+        var RHP = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+        if (RHP && typeof RHP.routeProgressEstimate === 'function') {
+          var ciRecs = (WC && window.localStorage && typeof WC.loadCheckins === 'function')
+            ? (WC.loadCheckins(window.localStorage, _routeKey(data)) || []) : [];
+          var est = RHP.routeProgressEstimate({
+            legs: legsP,
+            routeDist: totalKmP,
+            routeDuration: stats.duration,
+            waypoints: wps,
+            checkins: ciRecs,
+            lastDoneIdx: lastDone,
+            wpId: function (wp, i) { return _wpId(WC, wp, i); },
+            startMs: startMsP,
+            nowMs: nowMsP
+          });
+          if (est && isFinite(est.km)) { posKm = est.km; isEst = !!est.isEstimate; }
+        }
+      } catch (_) { posKm = doneKmP; isEst = false; }
       return {
         startMs: startMsP,
         nowMs: nowMsP,
         doneKm: doneKmP,
-        kmLeft: Math.max(0, totalKmP - doneKmP),
+        positionKm: posKm,
+        isEstimate: isEst,
+        kmLeft: Math.max(0, totalKmP - posKm),
         movingHours: movingP,
         curKph: (doneKmP > 0 && movingP > 0.05) ? (doneKmP / movingP) : 0
       };
@@ -1214,27 +1241,25 @@
       var totalSecR = (typeof stats.duration === 'number' && stats.duration > 0) ? stats.duration
         : (totalKmR > 0 ? (totalKmR / 4.5) * 3600 : 0);      var doneCount = (now && typeof now.done === 'number') ? now.done : 0;
 
-      var fromIdx = (lastDone >= 0) ? lastDone : 0;
-      var fromKm = (typeof legsR[fromIdx] === 'number') ? legsR[fromIdx] : 0;
-      var kmLeft = Math.max(0, totalKmR - fromKm);
-      // The time at the pace that is ACTUALLY being walked when there is one,
-      // and only at plan pace before the first check-in. Plan-proportional time
-      // next to the pace row's observed ETA stated two different finish times
-      // on one panel ("~3h 12m left" beside "~13h 57m late").
+      // Where the walk is, from the ONE position model (shared seam), and the
+      // time at the pace ACTUALLY being walked when there is one.
       var tpR = tripProgress(lastDone);
+      var kmLeft = tpR.kmLeft;
       var secLeft = tpR.curKph > 0
         ? Math.round((kmLeft / tpR.curKph) * 3600)
         : (totalKmR > 0 ? Math.round((kmLeft / totalKmR) * totalSecR) : 0);
+      // `~` marks a position the clock estimated between two check-ins.
+      var kmTxt = (tpR.isEstimate ? '~' : '') + _fmtDist(kmLeft);
       var stopsLeft = Math.max(0, ((now && typeof now.total === 'number') ? now.total : wps.length) - doneCount);
       var txt;
       if (stopsLeft <= 0) {
         txt = _t('widget.tripRoute.remainDone', 'Trip complete — every stop checked in');
       } else if (stopsLeft === 1) {
         txt = _t('widget.tripRoute.remainOne', '{km} · ~{time} left · 1 stop to go')
-          .replace('{km}', _fmtDist(kmLeft)).replace('{time}', _fmtDuration(secLeft));
+          .replace('{km}', kmTxt).replace('{time}', _fmtDuration(secLeft));
       } else {
         txt = _t('widget.tripRoute.remain', '{km} · ~{time} left · {n} stops to go')
-          .replace('{km}', _fmtDist(kmLeft)).replace('{time}', _fmtDuration(secLeft))
+          .replace('{km}', kmTxt).replace('{time}', _fmtDuration(secLeft))
           .replace('{n}', String(stopsLeft));
       }
       // A live region that is rewritten with the same string on every ticker
