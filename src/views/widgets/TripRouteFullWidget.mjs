@@ -113,6 +113,14 @@
     + '.trf-wp-undo{flex:0 0 auto;min-height:28px;padding:0 9px;display:inline-flex;align-items:center;border:1px solid rgba(148,163,184,0.35);border-radius:8px;background:rgba(148,163,184,0.1);color:var(--text-secondary,#94a3b8);font-family:inherit;font-size:9.5px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;cursor:pointer}'
     + '.trf-wp-undo:hover{background:rgba(148,163,184,0.2);color:#e2e8f0}'
     + '.trf-wp-undo:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    // The MAP KEY (user request 2026-11-21: "show what it is next"). The walked
+    // track is solid green, the ground ahead is dashed slate, and the next stop
+    // is named, so the two colours are never a guess.
+    + '.trf-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 10px;font-size:9.5px;font-weight:750;color:var(--text-secondary,#94a3b8)}'
+    + '.trf-legend-key{display:inline-flex;align-items:center;gap:5px}'
+    + '.trf-legend-dash{display:inline-block;width:16px;height:0;border-top:2px solid #10b981}'
+    + '.trf-legend-dash--ahead{border-top:2px dashed #94a3b8}'
+    + '.trf-legend-next{margin-left:auto;font-weight:800;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}'
     // Route details — the calculated route's turn-by-turn steps, collapsed by
     // default so the panel still reads as a route view first.
     + '.trf-details{margin-top:12px;border:1px solid rgba(255,255,255,0.07);border-radius:11px;background:rgba(255,255,255,0.025);overflow:hidden}'
@@ -186,6 +194,7 @@
         // Filled by _drawMap: the host markup comes from the shared
         // mapPreviewHtml helper (one owner), so it cannot be a literal here.
         '<div class="trf-map"></div>' +
+        '<div class="trf-legend" data-bind="trf-legend"></div>' +
         '<div class="trf-wps" role="list" aria-label="' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '" data-bind="trf-wps"></div>' +
         // Calculated route's steps, DEFAULT COLLAPSED (user request). The body
         // is the shared step renderer (RouteUiHelpers.routeStepsHtml) under
@@ -722,6 +731,7 @@
     var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
     var wpsEl = slotEl.querySelector('[data-bind="trf-wps"]');
     var subEl = slotEl.querySelector('[data-bind="trf-sub"]');
+    var legendEl = slotEl.querySelector('[data-bind="trf-legend"]');
     var subBase = wps.length + ' ' + _t('widget.tripRoute.waypoints', 'Waypoints');
     var checkInLabel = _t('widget.tripRouteFull.checkIn', 'Check in');
 
@@ -1021,6 +1031,46 @@
         if (now) parts.push(now.done + '/' + now.total + ' ' + _t('widget.tripRoute.checkedIn', 'Checked in'));
         subEl.textContent = parts.join(' · ');
       }
+      renderLegend(now);
+    }
+
+    /** A row's label (the loop's closing stop states its ROLE, not a repeat). */
+    function rowName(i) {
+      var nm = (wps[i] && wps[i].name) || _t('widget.tripRoute.stop', 'Stop');
+      if (i > 0 && i === wps.length - 1) {
+        var origin = String((wps[0] && wps[0].name) || '').trim().toLowerCase();
+        if (origin && String(nm).trim().toLowerCase() === origin) {
+          return _t('widget.tripRoute.returnToStart', 'Return to start');
+        }
+      }
+      return nm;
+    }
+
+    /**
+     * The map key: which colour is walked, which is ahead, and the next stop.
+     * Named from the SAME store the rows read, so a check-in moves it at once.
+     */
+    function renderLegend(now) {
+      if (!legendEl) return;
+      var nextIdx = -1;
+      for (var i = 0; i < wps.length; i++) {
+        if (!(now && now.passed && now.passed[_wpId(WC, wps[i], i)])) { nextIdx = i; break; }
+      }
+      var doneKey = _t('widget.tripRoute.legendDone', 'Checked in');
+      var aheadKey = _t('widget.tripRoute.legendAhead', 'Ahead');
+      var nextTxt = nextIdx >= 0
+        ? _t('widget.tripRoute.legendNext', 'Next: {name}').replace('{name}', rowName(nextIdx))
+        : _t('widget.tripRoute.legendAllDone', 'All stops checked in');
+      legendEl.innerHTML = '<span class="trf-legend-key">'
+          + '<span class="trf-legend-dash" aria-hidden="true"></span>' + _esc(doneKey) + '</span>'
+        + '<span class="trf-legend-key">'
+          + '<span class="trf-legend-dash trf-legend-dash--ahead" aria-hidden="true"></span>' + _esc(aheadKey) + '</span>'
+        + '<span class="trf-legend-next" data-bind="trf-legend-next">' + _esc(nextTxt) + '</span>';
+      if (typeof legendEl.setAttribute === 'function') {
+        legendEl.setAttribute('aria-label', _t('widget.tripRoute.legendAria',
+          'Map key: {done} (solid green), {ahead} (dashed grey). {next}')
+          .replace('{done}', doneKey).replace('{ahead}', aheadKey).replace('{next}', nextTxt));
+      }
     }
 
     /**
@@ -1068,6 +1118,9 @@
         }
       } catch (_) { /* toast is best-effort */ }
       renderRows();
+      // The map's walked half is the check-ins' own answer, so a new record must
+      // repaint the split — not wait for the next mount.
+      refreshMapTrack();
       return true;
     }
     /**
@@ -1111,9 +1164,9 @@
         }
       } catch (_) { /* toast is best-effort */ }
       renderRows();
+      refreshMapTrack();
       return true;
     }
-
     // The row handler, exposed on the slot so a host (or this panel's tests)
     // can drive the same write the buttons drive — one code path either way.
     slotEl._trfCheckIn = checkIn;
@@ -1313,28 +1366,43 @@
     // vertex of `currentId`, i.e. the next unchecked waypoint, which painted
     // the leg being walked as already behind the user while the Trip Route
     // card drew no split at all.
-    var coveredEndIdx = -1;
-    try {
-      var _ciState = _checkinState(data);
-      if (RH && typeof RH.routeCoveredEndIndex === 'function') {
-        coveredEndIdx = RH.routeCoveredEndIndex({
-          stopPositions: stopPositions,
-          doneIndices: _doneIndices(data, _ciState),
-          lineLength: linePts.length,
-          complete: !!(_ciState && _ciState.complete),
-          // A manual route is drawn from its located stops, so the split is a
-          // position on that chain, not a vertex of a geometry it has not got.
-          stopChain: (typeof RH.hasRouteLineGeometry === 'function')
-            ? !RH.hasRouteLineGeometry(data) : false
-        });
-      }
-    } catch (_) { coveredEndIdx = -1; }
+    // The split is re-derived from the store on every check-in/undo, so the
+    // walked half's colour follows the rows (see refreshMapTrack).
+    function coveredEndIndexNow() {
+      var idx = -1;
+      try {
+        var ciState = _checkinState(data);
+        if (RH && typeof RH.routeCoveredEndIndex === 'function') {
+          idx = RH.routeCoveredEndIndex({
+            stopPositions: stopPositions,
+            doneIndices: _doneIndices(data, ciState),
+            lineLength: linePts.length,
+            complete: !!(ciState && ciState.complete),
+            // A manual route is drawn from its located stops, so the split is a
+            // position on that chain, not a vertex of a geometry it has not got.
+            stopChain: (typeof RH.hasRouteLineGeometry === 'function')
+              ? !RH.hasRouteLineGeometry(data) : false
+          });
+        }
+      } catch (_) { idx = -1; }
+      return idx;
+    }
+    var coveredEndIdx = coveredEndIndexNow();
     var drawPts = linePts;
     if (data && data._derivedReturnTrip && !_hasRouteGeometry(data) && drawPts.length >= 2) {
       // Same-point out-and-back: markers/pins matter, a line does not.
       drawPts = drawPts.slice(0, 1);
     }
     _drawMap(slotEl, drawPts, stopPositions, data, stats, coveredEndIdx);
+
+    /**
+     * Re-draw the track after a check-in or undo. `renderMiniRouteMap` updates
+     * an existing host in place (updateRouteTrack), so this moves the split and
+     * repaints the walked half — no remount, no rebuilt preview.
+     */
+    function refreshMapTrack() {
+      _drawMap(slotEl, drawPts, stopPositions, data, stats, coveredEndIndexNow());
+    }
   }
 
   function unmountTripRouteFull(slotEl) {
