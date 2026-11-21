@@ -2,7 +2,7 @@
  * shellMode.mjs — P1.2 PR-N — workspace shell mode state machine.
  * ==============================================================
  *
- * Tracks the current shell mode (`dashboard` | `designing` | `deployed`),
+ * Tracks the current shell mode (`dashboard` | `designing` | `deployed` | `field`),
  * applies the matching CSS class to `#shell`, and notifies subscribers
  * on change. The mode is read from `?mode=<mode>` query param (e.g.,
  * `?mode=deployed`) with localStorage `td_shell_mode` as floor.
@@ -27,13 +27,17 @@
 
 const SHELL_MODE_KEY = 'td_shell_mode';
 const DEFAULT_MODE = 'dashboard';
+// FM-2: the phone breakpoint that auto-selects the field companion surface.
+// Kept in JS (not read from CSS) because mode resolution happens before any
+// layout: the class on #shell has to be right on first paint.
+const FIELD_MODE_BREAKPOINT_PX = 480;
 
 export class ShellMode {
   constructor() {
     this._currentMode = DEFAULT_MODE;
     this._previousMode = null;
     this._listeners = [];
-    this.VALID_MODES = new Set(['dashboard', 'designing', 'deployed']);
+    this.VALID_MODES = new Set(['dashboard', 'designing', 'deployed', 'field']);
   }
 
   /** @returns {string} current mode */
@@ -68,7 +72,10 @@ export class ShellMode {
     // editing state that must NOT survive a page reload — the user should
     // land on 'dashboard' (the default) and resume their draft from there.
     // 'deployed' persists so active-trip chrome is correct on refresh.
-    if (mode !== 'designing') {
+    // FM-2: 'field' is derived from the viewport on every load, never stored —
+    // persisting it would drop the user into the phone companion when they
+    // widen the window.
+    if (mode !== 'designing' && mode !== 'field') {
       try {
         if (typeof window !== 'undefined' && window.localStorage) {
           window.localStorage.setItem(SHELL_MODE_KEY, mode);
@@ -108,18 +115,38 @@ export class ShellMode {
       const urlFlag = urlParams.get('mode');
       if (urlFlag && this.VALID_MODES.has(urlFlag)) {
         // P4.6: Don't persist 'designing' from URL param either — it's
-        // a transient state that should not survive a reload.
-        if (urlFlag !== 'designing') {
+        // a transient state that should not survive a reload. FM-2: same
+        // for 'field' (derived from the viewport on every load).
+        if (urlFlag !== 'designing' && urlFlag !== 'field') {
           try { window.localStorage.setItem(SHELL_MODE_KEY, urlFlag); } catch (_) {}
         }
         return urlFlag;
       }
     } catch (_) { /* URLSearchParams can throw in weird sandbox environments */ }
+    let stored = null;
     try {
-      const stored = window.localStorage.getItem(SHELL_MODE_KEY);
-      if (stored && this.VALID_MODES.has(stored) && stored !== 'designing') return stored;
+      stored = window.localStorage.getItem(SHELL_MODE_KEY);
     } catch (_) { /* localStorage may be unavailable */ }
+    // FM-2: on a phone the companion surface IS the app — a stored 'deployed'
+    // or 'dashboard' would mount the desktop workspace into a 375px viewport.
+    // An explicit `?mode=` above still wins, and an in-progress design stays
+    // designing (the user is mid-edit, not walking).
+    if (stored !== 'designing' && this._isPhone()) return 'field';
+    if (stored && this.VALID_MODES.has(stored) && stored !== 'designing' && stored !== 'field') return stored;
     return DEFAULT_MODE;
+  }
+
+  /**
+   * True when the viewport is phone-sized (FM-2). Uses matchMedia so the
+   * answer tracks rotation/resize at the moment of the question; sandboxes
+   * without matchMedia answer false and keep the desktop modes.
+   * @returns {boolean}
+   */
+  _isPhone() {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    try {
+      return window.matchMedia(`(max-width: ${FIELD_MODE_BREAKPOINT_PX}px)`).matches === true;
+    } catch (_) { return false; }
   }
 
   /**
@@ -152,6 +179,7 @@ export class ShellMode {
       case 'dashboard': return '🟢 READY TO PLAN';
       case 'designing': return '🟣 DRAFT MODE';
       case 'deployed':  return '🔵 TRIP ACTIVE';
+      case 'field':     return '📱 FIELD MODE';
       default: return '⚪ UNKNOWN';
     }
   }

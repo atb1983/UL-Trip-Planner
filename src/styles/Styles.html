@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-11-20T15:49:12.349Z
+  Generated: 2026-11-21T20:53:51.442Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -11988,6 +11988,214 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
   *, *::before, *::after {
     animation-duration: 0.001ms !important;
     transition-duration: 0.001ms !important;
+  }
+}
+</style>
+
+<!-- ── field-mode ──────────────────────────────────── -->
+<style>
+/* Field Mode — phone companion surface (docs/04-ops/FIELD_MODE_PLAN.md §3).
+   Scoped under .field-shell so nothing here can reach another surface; every
+   token carries the fallback that was actually measured so a missing token
+   degrades to a readable neutral instead of an invisible control. */
+
+.field-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100%;
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  color: var(--text-primary);
+}
+
+.field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.field-title {
+  margin: 0;
+  font-family: var(--font-heading, 'Sora', system-ui, sans-serif);
+  font-size: 1.05rem;
+  letter-spacing: 0.01em;
+}
+
+.field-exit {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.14));
+  border-radius: var(--radius-md, 10px);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.field-card {
+  padding: 12px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.14));
+  border-radius: var(--radius-lg, 14px);
+  background: var(--surface-2, rgba(255, 255, 255, 0.04));
+}
+
+.field-card-title {
+  margin: 0 0 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.field-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+}
+
+.field-row:first-of-type {
+  border-top: 0;
+}
+
+.field-row-time {
+  min-width: 58px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.field-row-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.field-row-amount {
+  color: var(--text-tertiary);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.field-action {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md, 10px);
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.field-action--quiet {
+  border-color: var(--border-subtle, rgba(255, 255, 255, 0.14));
+  color: var(--text-secondary);
+}
+
+.field-progress {
+  height: 10px;
+  margin: 8px 0;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.field-progress-fill {
+  display: block;
+  height: 100%;
+  background: var(--success, var(--accent));
+}
+
+.field-meta {
+  margin: 0;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.field-empty {
+  padding: 20px 8px;
+  text-align: center;
+}
+
+.field-empty-title {
+  margin: 0 0 6px;
+  font-family: var(--font-heading, 'Sora', system-ui, sans-serif);
+  font-size: 1rem;
+}
+
+.field-empty-body {
+  margin: 0 0 12px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.field-tabs {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px;
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
+  border-radius: var(--radius-lg, 14px);
+  background: var(--surface-1, rgba(12, 16, 22, 0.94));
+  backdrop-filter: blur(10px);
+}
+
+.field-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius-md, 10px);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.7rem;
+  cursor: pointer;
+}
+
+.field-tab[aria-selected='true'] {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--accent);
+}
+
+.field-tab-icon {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.field-exit:focus-visible,
+.field-action:focus-visible,
+.field-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Field mode owns the phone viewport: the rail bottom bar and the workspace
+   padding would both compete with the field tab bar for the same safe area. */
+@media (max-width: 480px) {
+  #shell.shell-mode-field #shell-rail {
+    display: none !important;
+  }
+
+  #shell.shell-mode-field #shell-canvas {
+    padding-bottom: 0 !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .field-exit,
+  .field-action,
+  .field-tab {
+    transition: none !important;
   }
 }
 </style>

@@ -64,6 +64,34 @@ test.describe('mobile shell (≤480px)', () => {
     }
   });
 
+  // FM-1: the bar is five tabs + More, and nothing became unreachable. The
+  // overflow tabs keep their rows (hidden), and the sheet lists the same
+  // catalogue — so this asserts a smaller bar, not a smaller app.
+  test('the bar shows five tabs and a More sheet that holds the rest', async ({ page }) => {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#shell-rail')).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('#rail-more-trigger')).toBeVisible({ timeout: 20_000 });
+
+    const visibleTabs = await page.locator('#shell-rail .rail-tab:visible').count();
+    expect(visibleTabs, 'the bar carries at most five tabs').toBeLessThanOrEqual(5);
+
+    const overflow = await page.locator('#shell-rail li[data-rail-overflow="1"]').count();
+    expect(overflow, 'the rest of the shell is overflow, not deleted').toBeGreaterThan(0);
+
+    await page.locator('#rail-more-trigger').click();
+    const sheet = page.locator('#rail-more-sheet');
+    await expect(sheet).toBeVisible();
+    await expect(page.locator('#rail-more-trigger')).toHaveAttribute('aria-expanded', 'true');
+
+    const rows = await page.locator('#rail-more-sheet [data-rail-more-tab]').count();
+    expect(rows, 'the sheet lists every tab, including the ones on the bar')
+      .toBeGreaterThan(visibleTabs);
+    // Keyboard reaches it and Escape closes it, restoring the trigger.
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(page.locator('#rail-more-trigger')).toHaveAttribute('aria-expanded', 'false');
+  });
+
   test('320px viewport does not clip the shell chrome', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await page.setViewportSize({ width: 320, height: 568 });

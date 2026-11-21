@@ -60,6 +60,7 @@ const IMPORT_ORDER = [
   '_shared-ui.css',    // .ul-ico, .at-badge, .up-section primitives
   '_command-palette.css',   // shell command palette overlay (PR-TF.25)
   '_mobile-shell.css',  // PR-A13: safe-area insets, 44px touch targets, bottom-nav
+  '_field-mode.css',    // FM-2: phone companion surface (#shell.shell-mode-field)
 ];
 
 
