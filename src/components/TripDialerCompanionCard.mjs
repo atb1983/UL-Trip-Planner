@@ -786,6 +786,57 @@ function _trailPaceTxt(draft) {
 // emergency contact. Every value is read from the seam that owns it; an absent
 // seam drops its ROW rather than printing a placeholder (see the _trail*
 // helpers above).
+
+function _buildTrailSunRows(draft, daylight, wData, nowMins, nowMs) {
+  var _sunRowsRelevant = !_tripStartsAfterToday(draft, nowMs);
+  var sunEvent = _sunRowsRelevant ? _trailSunEvent(daylight, wData, nowMins) : null;
+  var daylightHtml = '';
+  var sunIsUp = !(daylight && !daylight.polar && daylight.sunriseMins != null && daylight.nowMins < daylight.sunriseMins);
+  var sunRowNearEnough = !!(daylight && (daylight.leftMins == null || daylight.leftMins <= SUN_ROW_MAX_LEFT_MINS));
+  if (_sunRowsRelevant && sunRowNearEnough && daylight && !daylight.polar && daylight.sunsetMins != null && sunIsUp) {
+    var tone = 'ok', leftTxt = _trailDuration(daylight.leftMins);
+    if (daylight.leftMins != null && daylight.leftMins < 45) tone = 'crit';
+    else if (daylight.leftMins != null && daylight.leftMins < 120) tone = 'warn';
+    var sunsetTxt = _tdccT('dashboard.widget.tripDialerCompanion.trailSunset', 'Sunset {time} — {left} of light left', {
+      time: _trailClock(daylight.sunsetMins), left: leftTxt
+    });
+    if (sunEvent && sunEvent.kind === 'sunset') {
+      sunsetTxt += _trailTempTail(sunEvent, 'low') + ' \u00b7 ' + (tone === 'crit'
+        ? _tdccT('dashboard.widget.tripDialerCompanion.trailSunsetCamp', 'stop and make camp now')
+        : _tdccT('dashboard.widget.tripDialerCompanion.trailSunsetGear', 'be at camp before dark — headlamp ready after sunset'));
+    }
+    daylightHtml = '<div class="br-ot-sun' + (tone === 'ok' ? ' ok' : (tone === 'crit' ? ' crit' : '')) + '">'
+      + '<span aria-hidden="true">🌇</span> '
+      + '<span>' + _tdccEsc(sunsetTxt) + '</span></div>';
+  }
+  var sunriseHtml = '';
+  if (_sunRowsRelevant && sunEvent && sunEvent.kind === 'sunrise') {
+    var riseAdvice = sunEvent.hot
+      ? _tdccT('dashboard.widget.tripDialerCompanion.trailSunriseHeat', 'move now — the heat builds from here')
+      : _tdccT('dashboard.widget.tripDialerCompanion.trailSunriseCool', 'best window to move is first light');
+    var sunriseTxt = _tdccT('dashboard.widget.tripDialerCompanion.trailSunrise', 'Sunrise {time} — in {left}', {
+      time: _trailClock(sunEvent.mins), left: _trailDuration(sunEvent.leftMins)
+    }) + _trailTempTail(sunEvent, 'high') + ' \u00b7 ' + riseAdvice;
+    sunriseHtml = '<div class="br-ot-sunrise">'
+      + '<span aria-hidden="true">🌅</span> '
+      + '<span>' + _tdccEsc(sunriseTxt) + '</span></div>';
+  }
+  return { daylightHtml: daylightHtml, sunriseHtml: sunriseHtml, sunEvent: sunEvent };
+}
+
+export function renderTrailSunWarningHtml(params) {
+  params = params || {};
+  var draft = params.draft || {};
+  var env = params.env || {};
+  var wData = env.weatherData || params.weatherData || null;
+  var nowMs = _trailNowMs(params);
+  var nowMins = _trailNowMins(nowMs);
+  var progress = _trailProgress(draft);
+  var daylight = _trailDaylight(draft, progress, nowMs);
+  var rows = _buildTrailSunRows(draft, daylight, wData, nowMins, nowMs);
+  return (rows.sunriseHtml || '') + (rows.daylightHtml || '');
+}
+
 function _renderOnTrailCard(params, phase) {
   var draft = params.draft || {};
   var env = params.env || {};
@@ -869,62 +920,10 @@ function _renderOnTrailCard(params, phase) {
       + '</div>';
   }
 
-  // A trip that has not reached its own day has no evening to run out of
-  // light: both sun rows answer today, so they are drawn only once the trip's
-  // own day has arrived (user request: hide them while it is still far away).
-  var _sunRowsRelevant = !_tripStartsAfterToday(draft, nowMs);
-  var sunEvent = _sunRowsRelevant ? _trailSunEvent(daylight, wData, nowMins) : null;
-
-  // Daylight — the one deadline on trail that cannot be renegotiated. When the
-  // sun is CLOSE to setting the row also states what the light is going to cost
-  // (the temperatures now / overnight) and what to do about it, so "50 min of
-  // light left" arrives with the decision attached instead of only the number.
-  //
-  // Before sunrise, "light left" would count pre-dawn darkness and isn't useful
-  // (sunrise is the relevant event), so suppress the sunset/daylight row until
-  // the sun is up.
-  var daylightHtml = '';
-  var sunIsUp = !(daylight && !daylight.polar && daylight.sunriseMins != null && daylight.nowMins < daylight.sunriseMins);
-  // Too far out to be actionable: the countdown is withheld while the light
-  // left is more than SUN_ROW_MAX_LEFT_MINS. An unknown count is NOT hidden —
-  // a real sunset with no figure must not disappear on a missing number.
-  var sunRowNearEnough = !!(daylight && (daylight.leftMins == null || daylight.leftMins <= SUN_ROW_MAX_LEFT_MINS));
-  if (_sunRowsRelevant && sunRowNearEnough && daylight && !daylight.polar && daylight.sunsetMins != null && sunIsUp) {
-    var tone = 'ok', leftTxt = _trailDuration(daylight.leftMins);
-    if (daylight.leftMins != null && daylight.leftMins < 45) tone = 'crit';
-    else if (daylight.leftMins != null && daylight.leftMins < 120) tone = 'warn';
-    var sunsetTxt = _tdccT('dashboard.widget.tripDialerCompanion.trailSunset', 'Sunset {time} — {left} of light left', {
-      time: _trailClock(daylight.sunsetMins), left: leftTxt
-    });
-    if (sunEvent && sunEvent.kind === 'sunset') {
-      sunsetTxt += _trailTempTail(sunEvent, 'low') + ' \u00b7 ' + (tone === 'crit'
-        ? _tdccT('dashboard.widget.tripDialerCompanion.trailSunsetCamp', 'stop and make camp now')
-        : _tdccT('dashboard.widget.tripDialerCompanion.trailSunsetGear', 'be at camp before dark — headlamp ready after sunset'));
-    }
-    daylightHtml = '<div class="br-ot-sun' + (tone === 'ok' ? ' ok' : (tone === 'crit' ? ' crit' : '')) + '">'
-      + '<span aria-hidden="true">🌇</span> '
-      + '<span>' + _tdccEsc(sunsetTxt) + '</span></div>';
-  }
-
-  // Sunrise — the cool-hours WINDOW, stated while the sun is still down and
-  // rises within the next 90 min (user request: "if we are detecting that it is
-  // almost sunrise… mention when, the temp etc. something useful about it like
-  // best way to depart"). Same three facts as the sunset row: when it happens,
-  // what the temperatures are, and what to do with it. It is an OPPORTUNITY,
-  // not a deadline, which is why it takes the card's own accent instead of the
-  // daylight warning tone.
-  var sunriseHtml = '';
-  if (_sunRowsRelevant && sunEvent && sunEvent.kind === 'sunrise') {
-    var riseAdvice = sunEvent.hot
-      ? _tdccT('dashboard.widget.tripDialerCompanion.trailSunriseHeat', 'move now — the heat builds from here')
-      : _tdccT('dashboard.widget.tripDialerCompanion.trailSunriseCool', 'best window to move is first light');
-    var sunriseTxt = _tdccT('dashboard.widget.tripDialerCompanion.trailSunrise', 'Sunrise {time} — in {left}', {
-      time: _trailClock(sunEvent.mins), left: _trailDuration(sunEvent.leftMins)
-    }) + _trailTempTail(sunEvent, 'high') + ' \u00b7 ' + riseAdvice;
-    sunriseHtml = '<div class="br-ot-sunrise">'
-      + '<span aria-hidden="true">🌅</span> '
-      + '<span>' + _tdccEsc(sunriseTxt) + '</span></div>';
-  }
+  // Sun/sunrise rows: shared with Trip Route panel so the warning can't drift.
+  var _sunRows = _buildTrailSunRows(draft, daylight, wData, nowMins, nowMs);
+  var daylightHtml = _sunRows.daylightHtml;
+  var sunriseHtml = _sunRows.sunriseHtml;
 
   // The one pre-trip fact that is still news on trail. On trail a missing
   // emergency contact is not a quarter of a readiness score — it is the thing
@@ -1242,6 +1241,8 @@ export function collectCompanionParams(draft, opts) {
 export const TripDialerCompanionCard = {
   render: renderCompanionCardHtml,
   collect: collectCompanionParams,
+  // Sun/sunrise warning for on-trail surfaces (Trip Route panel reuses this).
+  renderTrailSunWarningHtml: renderTrailSunWarningHtml,
   // Perform a `data-br-blocker-action` value. Exported so BOTH hosts ask the one
   // owner instead of each growing its own switch (see BLOCKER_ACTIONS above).
   runBlockerAction: runBlockerAction,

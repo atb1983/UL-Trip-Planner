@@ -151,6 +151,22 @@
     + '.trf-remain::before{content:"\\2022";color:var(--accent,#06b6d4);flex:0 0 auto}'
     + '.trf-remain--done{border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.1);color:#d1fae5}'
     + '.trf-remain--done::before{color:var(--success,#10b981)}'
+    + '.trf-sun{margin:0 0 10px}'
+    + '.trf-sun:empty{display:none}'
+    + '.trf-body .br-ot-sun{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:700;padding:7px 9px;border-radius:8px;margin:0;background:rgba(245,158,11,0.09);border:1px solid rgba(245,158,11,0.28);color:var(--text-warning,#fbbf24)}'
+    + '.trf-body .br-ot-sun.ok{background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.28);color:var(--text-success,#34d399)}'
+    + '.trf-body .br-ot-sun.crit{background:rgba(239,68,68,0.12);border-color:rgba(239,68,68,0.45);color:var(--critical,#ef4444)}'
+    + '.trf-body .br-ot-sunrise{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:700;padding:7px 9px;border-radius:8px;margin:0 0 8px;background:linear-gradient(90deg,rgba(251,191,36,0.11),rgba(129,140,248,0.10));border:1px solid rgba(129,140,248,0.30);color:var(--text-primary,#f8fafc)}'
+    + '.trf-pace{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 10px;padding:8px 10px;border-radius:9px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);font-size:10.5px;color:var(--text-secondary,#94a3b8)}'
+    + '.trf-pace:empty{display:none}'
+    + '.trf-pace-main{display:inline-flex;align-items:center;gap:6px;flex:1 1 180px;min-width:0}'
+    + '.trf-pace-lbl{font-size:9px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;color:var(--text-tertiary,#64748b)}'
+    + '.trf-pace-val{font-weight:800;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums}'
+    + '.trf-pace-range{font-size:9.5px;color:var(--text-tertiary,#64748b)}'
+    + '.trf-pace-status{flex:0 0 auto;font-size:9px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;padding:2px 7px;border-radius:999px;border:1px solid rgba(255,255,255,0.08)}'
+    + '.trf-pace-status--ok{color:#34d399;border-color:rgba(16,185,129,0.28);background:rgba(16,185,129,0.08)}'
+    + '.trf-pace-status--warn{color:#fbbf24;border-color:rgba(245,158,11,0.28);background:rgba(245,158,11,0.08)}'
+    + '.trf-pace-status--behind{color:#fca5a5;border-color:rgba(239,68,68,0.28);background:rgba(239,68,68,0.08)}'
     // Route details — the calculated route's turn-by-turn steps, collapsed by
     // default so the panel still reads as a route view first.
     + '.trf-details{margin-top:12px;border:1px solid rgba(255,255,255,0.07);border-radius:11px;background:rgba(255,255,255,0.025);overflow:hidden}'
@@ -272,6 +288,8 @@
           + '</button>' +
         '</div>' +
         '<div class="trf-legend" data-bind="trf-legend"></div>' +
+        '<div class="trf-sun" data-bind="trf-sun"></div>' +
+        '<div class="trf-pace" data-bind="trf-pace"></div>' +
         '<div class="trf-remain" data-bind="trf-remain" role="status"></div>' +
         '<div class="trf-wps" role="list" aria-label="' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '" data-bind="trf-wps"></div>' +
         // Calculated route's steps, DEFAULT COLLAPSED (user request). The body
@@ -825,6 +843,8 @@
     var wpsEl = slotEl.querySelector('[data-bind="trf-wps"]');
     var subEl = slotEl.querySelector('[data-bind="trf-sub"]');
     var legendEl = slotEl.querySelector('[data-bind="trf-legend"]');
+    var sunEl = slotEl.querySelector('[data-bind="trf-sun"]');
+    var paceEl = slotEl.querySelector('[data-bind="trf-pace"]');
 
     /**
      * Open this trip on the full READ-ONLY map. The drill-in is the host's own
@@ -1182,6 +1202,105 @@
       }
       renderLegend(now);
       renderRemain(now, _lastDoneIdx);
+      renderSun(now, _lastDoneIdx);
+      renderPace(now, _lastDoneIdx);
+    }
+
+    function renderSun(now, lastDone) {
+      if (!sunEl) return;
+      var active = false;
+      try { active = (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') ? window.atDeriveTripState() === 'active' : false; } catch (_) { active = false; }
+      if (!active) { sunEl.innerHTML = ''; sunEl.hidden = true; return; }
+      var html = '';
+      try {
+        var TDC = (typeof window !== 'undefined') ? window.TripDialerCompanionCard : null;
+        if (TDC && typeof TDC.renderTrailSunWarningHtml === 'function') {
+          var draft = null;
+          try { draft = _readDraftForRoute(); } catch (_) { draft = null; }
+          var wData = null;
+          try { wData = (typeof window !== 'undefined' && window._weatherData) ? window._weatherData : null; } catch (_) { wData = null; }
+          html = TDC.renderTrailSunWarningHtml({ draft: draft || {}, env: { weatherData: wData } }) || '';
+        }
+      } catch (_) { html = ''; }
+      sunEl.innerHTML = html;
+      sunEl.hidden = !html;
+    }
+
+    function _fmtPace(kph) {
+      if (!(typeof kph === 'number') || !isFinite(kph) || kph <= 0) return '';
+      var v = Math.round(kph * 10) / 10;
+      return (v % 1 === 0 ? String(v.toFixed(0)) : String(v.toFixed(1))) + ' km/h';
+    }
+
+    function renderPace(now, lastDone) {
+      if (!paceEl) return;
+      var active = false;
+      try { active = (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') ? window.atDeriveTripState() === 'active' : false; } catch (_) { active = false; }
+      if (!active) { paceEl.innerHTML = ''; paceEl.hidden = true; return; }
+      try {
+        var draft = null; try { draft = _readDraftForRoute(); } catch (_) { draft = null; }
+        var legsR = Array.isArray(stats.legs) ? stats.legs : [];
+        var totalKmR = (typeof stats.dist === 'number' && stats.dist > 0) ? stats.dist
+          : ((typeof legsR[legsR.length - 1] === 'number') ? legsR[legsR.length - 1] : 0);
+        var totalSecR = (typeof stats.duration === 'number' && stats.duration > 0) ? stats.duration : 0;
+        if (!totalSecR && totalKmR > 0) totalSecR = (totalKmR / 4.5) * 3600;
+        if (!(totalKmR > 0)) { paceEl.innerHTML = ''; paceEl.hidden = true; return; }
+
+        var baseKph = 0;
+        try {
+          var UH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+          if (UH && typeof UH.baseKphForActivity === 'function') baseKph = Number(UH.baseKphForActivity(draft && draft.activity, 0)) || 0;
+        } catch (_) { baseKph = 0; }
+        var planKph = (totalSecR > 0) ? (totalKmR / (totalSecR / 3600)) : 0;
+        var refKph = planKph > 0 ? planKph : baseKph;
+        if (!(refKph > 0)) { paceEl.innerHTML = ''; paceEl.hidden = true; return; }
+        var rangeLow = Math.max(0.5, Math.round((refKph * 0.85) * 10) / 10);
+        var rangeHigh = Math.max(rangeLow, Math.round((refKph * 1.15) * 10) / 10);
+        var rangeTxt = _fmtPace(rangeLow) + '–' + _fmtPace(rangeHigh).replace(' km/h', '') + ' km/h';
+
+        var startMs = 0;
+        try {
+          var startIso = (data && data.startDate) || (draft && draft.startDate) || '';
+          if (startIso) { var _sd = new Date(startIso); if (!isNaN(_sd.getTime())) startMs = _sd.getTime(); }
+        } catch (_) { startMs = 0; }
+        if (!startMs) {
+          try { var dep = window.localStorage.getItem('mission_deployed_at'); if (dep) { var dm = Date.parse(dep); if (!isNaN(dm)) startMs = dm; } } catch (_) {}
+        }
+        var nowMs = Date.now();
+        var fromIdx = (lastDone >= 0) ? lastDone : 0;
+        var doneKm = (fromIdx > 0 && typeof legsR[fromIdx] === 'number') ? legsR[fromIdx] : 0;
+        var elapsedHours = (startMs > 0 && nowMs > startMs) ? ((nowMs - startMs) / 3600000) : 0;
+        var curKph = (doneKm > 0 && elapsedHours > 0.05) ? (doneKm / elapsedHours) : 0;
+        var remainingKm = Math.max(0, totalKmR - doneKm);
+        var plannedEndMs = startMs > 0 ? (startMs + totalSecR * 1000) : 0;
+        var remainingPlanHours = plannedEndMs > 0 ? Math.max(0.01, (plannedEndMs - nowMs) / 3600000) : 0;
+        var neededKph = (remainingKm > 0 && remainingPlanHours > 0) ? (remainingKm / remainingPlanHours) : 0;
+
+        var status = '';
+        var statusCls = 'trf-pace-status';
+        var cmpKph = curKph > 0 ? curKph : neededKph;
+        if (cmpKph > 0) {
+          if (curKph > 0) {
+            if (curKph < rangeLow * 0.9) { status = _t('widget.tripRoute.paceBehind', 'Behind'); statusCls += ' trf-pace-status--behind'; }
+            else if (curKph > rangeHigh * 1.1) { status = _t('widget.tripRoute.paceAhead', 'Ahead'); statusCls += ' trf-pace-status--ok'; }
+            else { status = _t('widget.tripRoute.paceOnPace', 'On pace'); statusCls += ' trf-pace-status--ok'; }
+          } else if (neededKph > 0) {
+            if (neededKph > rangeHigh * 1.1) { status = _t('widget.tripRoute.paceBehind', 'Behind'); statusCls += ' trf-pace-status--behind'; }
+            else if (neededKph < rangeLow * 0.9) { status = _t('widget.tripRoute.paceAhead', 'Ahead'); statusCls += ' trf-pace-status--ok'; }
+            else { status = _t('widget.tripRoute.paceOnPace', 'On pace'); statusCls += ' trf-pace-status--ok'; }
+          }
+        }
+
+        var parts = [];
+        parts.push('<span class="trf-pace-main"><span class="trf-pace-lbl">' + _esc(_t('widget.tripRoute.paceLabel', 'Pace')) + '</span>');
+        if (curKph > 0) parts.push('<span class="trf-pace-val">' + _esc(_t('widget.tripRoute.paceCurrent', 'Now {pace}').replace('{pace}', _fmtPace(curKph))) + '</span>');
+        parts.push('<span class="trf-pace-range">' + _esc(_t('widget.tripRoute.pacePlanned', 'Plan {range}').replace('{range}', rangeTxt)) + '</span>');
+        if (neededKph > 0 && remainingKm > 0.05) parts.push('<span class="trf-pace-range">' + _esc(_t('widget.tripRoute.paceNeeded', 'Need {pace} to stay on plan').replace('{pace}', _fmtPace(neededKph))) + '</span>');
+        parts.push('</span>');
+        if (status) parts.push('<span class="' + statusCls + '">' + _esc(status) + '</span>');
+        paceEl.innerHTML = parts.join('');
+        paceEl.hidden = false;
+      } catch (_) { paceEl.innerHTML = ''; paceEl.hidden = true; }
     }
 
     /**
