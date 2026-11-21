@@ -7,6 +7,7 @@ async function run() {
   const docs = new Map();
   const calls = [];
   const sheetsDocs = new Map(); // `${userId}:${category}` → { category, userId, rows }
+  let sheetsWrites = 0; // every sheets updateOne, to prove the seed writes once
   const keyFor = (userId, name) => `${userId}:${name}`;
   const db = {
     collection(name) {
@@ -16,6 +17,7 @@ async function run() {
             return sheetsDocs.get(`${filter.userId}:${filter.category}`) || null;
           },
           async updateOne(filter, update) {
+            sheetsWrites += 1;
             const key = `${filter.userId}:${filter.category}`;
             const current = sheetsDocs.get(key) || {};
             sheetsDocs.set(key, { ...current, ...(update.$set || {}) });
@@ -211,10 +213,13 @@ async function run() {
   assert.equal(legacyRow[legacyHdr.indexOf('capacityl')], '50', 'legacy row capacityL mirrored');
   assert.equal(legacyRow[legacyHdr.indexOf('comfortweightg')], '12000', 'legacy row comfortWeightG mirrored');
 
+  const sheetWritesBefore = sheetsWrites;
   const seeded = await handler.execute('seedCategoryServer', [
     'Master Gear', [['Item', 'Weight', 'userId'], ['Bivy', '500', 'attacker'], ['Pad', '300', 'attacker']],
   ], 'user-a');
   assert.equal(seeded.count, 2);
+  assert.equal(sheetsWrites - sheetWritesBefore, 1,
+    'the seed mirrors the whole batch in ONE sheets write (a per-row write timed the RPC out at 60s)');
   assert.equal(docs.has('user-a:Bivy'), true);
   assert.equal(docs.get('user-a:Bivy').userId, 'user-a', 'CSV userId cannot override authenticated ownership');
   assert.equal(docs.get('user-a:Bivy').name, 'Bivy');
