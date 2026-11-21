@@ -9588,6 +9588,17 @@
      accent edge (user request 2026-11-18: the rounded inset bar sat flush
      against the "Pending" time cell and read as clipped text). An accent
      WASH, not a second alarm — `.is-late` still states the lateness on its own. */
+  /* A row reached from outside (the waypoint bar's marks, user request
+     2026-11-21) flashes briefly: the scroll lands it in view, the outline says
+     WHICH row the tap meant, and the row keeps its own category tint. */
+  .at-tl-row.is-focus {
+    outline: 2px solid var(--at-cat, #22d3ee);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .at-tl-row.is-focus { scroll-behavior: auto; }
+  }
   .at-tl-row.is-next {
     background: rgba(56, 189, 248, 0.10);
     border-radius: 8px;

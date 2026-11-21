@@ -286,6 +286,27 @@ var TP_CSS = ''
   + '.tp-waypoint-progress .atf-status-bar-ticks{position:absolute;inset:0;pointer-events:none}'
   + '.tp-waypoint-progress .atf-status-bar-tick{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(255,255,255,0.55)}'
   + '.tp-waypoint-progress .atf-status-bar-tick--next{background:#fbbf24}'
+  // The timeline's next rows ride the SAME track as the fill (user request
+  // 2026-11-21). They live in their own layer because they are buttons while
+  // the bar is a progressbar: interactive children inside a progressbar is
+  // invalid ARIA, and the bar's own state must stay readable without them.
+  + '.tp-progress-track{position:relative}'
+  + '.tp-progress-marks{position:absolute;inset:0;pointer-events:none}'
+  + '.tp-progress-mark{-webkit-appearance:none;appearance:none;position:absolute;top:-3px;width:8px;height:12px;margin:0;padding:0;border:0;border-radius:3px;transform:translateX(-50%);background:var(--tp-mark,#94a3b8);box-shadow:0 0 0 1px rgba(2,6,23,0.55);pointer-events:auto;cursor:pointer}'
+  // 44px touch target without a 44px visual (AGENTS §5.2): the hit area is the
+  // pseudo-element, the mark stays a 8×12 tick on a 6px track.
+  + '.tp-progress-mark::before{content:"";position:absolute;inset:-19px -18px}'
+  + '.tp-progress-mark:hover,.tp-progress-mark:focus-visible{outline:2px solid #fff;outline-offset:1px;height:16px;top:-5px}'
+  + '@media (prefers-reduced-motion:reduce){.tp-progress-mark{transition:none}}'
+  + '.tp-progress-mark--plan{--tp-mark:#06b6d4}'
+  + '.tp-progress-mark--live{--tp-mark:#34d399}'
+  + '.tp-progress-mark--advice{--tp-mark:#a78bfa}'
+  + '.tp-progress-mark--weather{--tp-mark:#ef4444}'
+  + '.tp-progress-mark--sun{--tp-mark:#fbbf24}'
+  + '.tp-progress-mark--notes{--tp-mark:#f472b6}'
+  + '.tp-progress-mark--journal{--tp-mark:#818cf8}'
+  + '.tp-progress-mark--intake{--tp-mark:#2dd4bf}'
+  + '.tp-progress-mark--pitch{--tp-mark:#a3e635}'
   + '.tp-waypoint-progress .atf-status-bar-lbl{font-size:9.5px;font-weight:700;color:var(--text-muted,#94a3b8);font-family:var(--font-sans,"Inter",sans-serif)}'
   + '@media (prefers-reduced-motion:reduce){.tp-waypoint-progress .atf-status-bar-fill{transition:none}}'
   // Telemetry Metrics Strip
@@ -2908,7 +2929,9 @@ function readTrailWindow(draft) {
         }
       }
     } catch (_) { /* the plan's ETA is additive; a bad schedule drops the tick */ }
-    return { pct: pct, ticks: ticks };
+    // The window's own edges travel with the reading: the timeline marks the
+    // dashboard bar draws are positioned against the SAME span the fill uses.
+    return { pct: pct, ticks: ticks, startMs: anchorMs, endMs: endMs };
   } catch (_) { return null; }
 }
 
@@ -3684,6 +3707,39 @@ function _wireRadarCellClick(slotEl) {
     }
   };
   slotEl.__tpRadarClick = onClick;
+  slotEl.addEventListener('click', onClick);
+}
+
+// ── Timeline marks on the progress bar: one delegated listener ────────────
+// The marks are rebuilt with the bar on every mount, so a per-mark listener
+// would die with its own innerHTML. The seam that owns the row —
+// `atTimelineFocusRow` in the Active Trip view — switches to the Timeline tab
+// and scrolls to it; this surface never builds a second copy of that route.
+function _wireProgressMarkClick(slotEl) {
+  if (!slotEl || typeof slotEl.addEventListener !== 'function') return;
+  if (slotEl.__tpTlMarkWired) return;
+  slotEl.__tpTlMarkWired = true;
+  var onClick = function (ev) {
+    var t = ev && ev.target;
+    var mark = (t && t.closest) ? t.closest('[data-tp-tl-at]') : null;
+    if (!mark) return;
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    var at = Number(mark.getAttribute && mark.getAttribute('data-tp-tl-at'));
+    var kind = (mark.getAttribute && mark.getAttribute('data-tp-tl-kind')) || '';
+    try {
+      if (typeof window !== 'undefined' && typeof window.atTimelineFocusRow === 'function') {
+        window.atTimelineFocusRow(at, kind);
+        return;
+      }
+    } catch (_) { /* fall through to the honest hint */ }
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+        window.globalShowToast(_t(detectLocale(), 'dashboard.widget.tripDialer.timelineUnavailable',
+          'Open Active Trip to see the timeline.'), 'info');
+      }
+    } catch (_) { /* the toast is best-effort */ }
+  };
+  slotEl.__tpTlMarkClick = onClick;
   slotEl.addEventListener('click', onClick);
 }
 
@@ -5541,10 +5597,53 @@ function mountTripDialerWidget(slotEl, props) {
       // The tint always has a word beside it (§5.2 — never colour alone).
       _progressLabel += ' · ' + _paceWord;
     }
+    // ── The timeline's NEXT rows ride the bar (user request 2026-11-21) ────
+    // The bar counted the route; the timeline knows what happens next in every
+    // category. The Active Trip view exposes both the marks and the focus
+    // seam, so a mark here is the SAME row the timeline renders — same time,
+    // same category tint, same words — and tapping it lands on that row
+    // instead of a second surface guessing at it. One mark per category (the
+    // timeline's own "Next per category" set), so the bar states the next
+    // thing rather than every future thing.
+    var _tlMarks = [];
+    var _spanMs = (_win && isFinite(_win.endMs) && isFinite(_win.startMs))
+      ? (_win.endMs - _win.startMs) : 0;
+    if (_spanMs > 0 && typeof window !== 'undefined'
+        && typeof window.atTimelineUpcomingMarks === 'function') {
+      try { _tlMarks = window.atTimelineUpcomingMarks(Date.now()) || []; } catch (_) { _tlMarks = []; }
+    }
+    var _marksHtml = '';
+    var _markSeen = {};
+    var _markOpenHint = _t(locale, 'dashboard.widget.tripDialer.timelineMarkOpen', 'Open this row in the timeline');
+    for (var _mi = 0; _mi < _tlMarks.length && _mi < 8; _mi++) {
+      var _mk = _tlMarks[_mi] || {};
+      var _mkAt = Number(_mk.at);
+      if (!isFinite(_mkAt) || _mkAt < _win.startMs || _mkAt > _win.endMs) continue;
+      var _mkCat = String(_mk.cat || 'plan');
+      if (_markSeen[_mkCat]) continue;
+      _markSeen[_mkCat] = true;
+      var _mkPct = (Math.round(Math.max(0.5, Math.min(99.5, ((_mkAt - _win.startMs) / _spanMs) * 100)) * 10) / 10);
+      var _mkTime = '';
+      try { _mkTime = new Date(_mkAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (_) { _mkTime = ''; }
+      // The tooltip and the accessible name state the row's own words: a tick
+      // with only a time would make the reader open the timeline to find out
+      // what it marks.
+      var _mkLabel = (_mkTime ? _mkTime + ' · ' : '') + String(_mk.label || '');
+      var _mkAria = _mkLabel + ' — ' + _markOpenHint;
+      _marksHtml += '<button type="button" class="tp-progress-mark tp-progress-mark--' + _esc(_mkCat) + '"'
+        + ' style="left:' + _mkPct + '%;" data-tp-tl-at="' + _mkAt + '"'
+        + ' data-tp-tl-kind="' + _esc(String(_mk.kind || '')) + '"'
+        + ' title="' + _esc(_mkAria) + '" aria-label="' + _esc(_mkAria) + '"></button>';
+    }
     var trackHtml = '<div class="tp-waypoint-progress">'
+      + '<div class="tp-progress-track">'
       + '<div class="atf-status-bar atf-status-bar--' + _pace + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + _barPct + '" aria-valuetext="' + _esc(_progressLabel) + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.waypointProgressAria', 'Waypoint progress')) + '">'
       + '<span class="atf-status-bar-fill" style="width:' + _barPct + '%;"></span>'
       + '<span class="atf-status-bar-ticks" aria-hidden="true">' + _ticksHtml + '</span>'
+      + '</div>'
+      + (_marksHtml
+        ? '<div class="tp-progress-marks" role="group" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.timelineMarksAria', 'Next in the timeline')) + '">' + _marksHtml + '</div>'
+        : '')
       + '</div>'
       + '<span class="atf-status-bar-lbl">' + _esc(_progressLabel) + '</span>'
       + '</div>';
@@ -5860,6 +5959,7 @@ function mountTripDialerWidget(slotEl, props) {
   // replacement in the real DOM) and is skipped for interactive targets.
   _wireCardInspectorClick(slotEl);
   _wireRadarCellClick(slotEl);
+  _wireProgressMarkClick(slotEl);
 
   // Set bindings explicitly on slot DOM
   setBind(slotEl, 'tp-active-name', trailhead);

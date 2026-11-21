@@ -9961,6 +9961,87 @@ function atOpenTimelineCheck(target) {
 }
 window.atOpenTimelineCheck = atOpenTimelineCheck;
 
+// ── The timeline, reflected on the waypoint bar (user request 2026-11-21) ──
+// The dashboard's waypoint bar counted only the route, while the timeline knew
+// what happens next in every category — but only inside this panel. These two
+// seams let a bar mark those NEXT rows (one per category, the same set the
+// timeline's "Next per category" switch shows) and send a tap back to the row.
+// They read the ONE builder the timeline itself renders from, so a mark and a
+// row cannot disagree about a time, a category or its words.
+function atTimelineUpcomingMarks(nowMs) {
+  try {
+    var now = Number(nowMs);
+    if (!isFinite(now) || now <= 0) now = Date.now();
+    var draft = atReadRawTripDraft() || {};
+    var cs = atLoadConfirmState() || {};
+    var rows = atBuildTripTimelineRows(draft, cs, now, null);
+    var seen = {};
+    var out = [];
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      if (!row || !row.at || row.at <= now) continue;
+      var cat = row.cat || 'plan';
+      if (seen[cat]) continue;
+      var label = atTimelineRowLabel(row);
+      if (!label) continue;
+      seen[cat] = true;
+      out.push({ at: row.at, cat: cat, kind: row.kind, label: label });
+    }
+    out.sort(function (a, b) { return a.at - b.at; });
+    return out;
+  } catch (_) { return []; }
+}
+window.atTimelineUpcomingMarks = atTimelineUpcomingMarks;
+
+// Follow a mark back to its row: the Timeline tab, then the row the mark was
+// derived from. The surface may not be mounted yet (a dashboard bar can be the
+// caller), so this retries briefly rather than dropping the tap, and the row
+// gets a short flash because a scroll alone can land on a row that looks like
+// every other one.
+function atTimelineFocusRow(atMs, kind) {
+  var at = Number(atMs);
+  try {
+    if (typeof window !== 'undefined' && window.globalShellMode
+        && typeof window.globalShellMode.set === 'function') {
+      window.globalShellMode.set('deployed');
+    }
+  } catch (_) { /* already mounted: the retry below finds the row */ }
+  var done = false;
+  function focusOnce(tries) {
+    if (done || typeof document === 'undefined') return;
+    var tab = document.getElementById('at-side-tab-timeline-activetrip')
+      || document.getElementById('at-side-tab-timeline');
+    if (tab && typeof tab.click === 'function'
+        && (!tab.getAttribute || tab.getAttribute('aria-selected') !== 'true')) {
+      try { tab.click(); } catch (_) { /* the pane may already be open */ }
+    }
+    var row = null;
+    if (isFinite(at) && at > 0) {
+      row = document.querySelector('.at-tl-row[data-at-tl-at="' + at + '"]');
+    }
+    if (!row && kind) {
+      row = document.querySelector('.at-tl-row[data-at-tl-kind="' + String(kind) + '"]');
+    }
+    if (row) {
+      done = true;
+      try { if (row.scrollIntoView) row.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) {}
+      try { if (row.setAttribute) row.setAttribute('tabindex', '-1'); } catch (_) {}
+      try { if (row.classList) row.classList.add('is-focus'); } catch (_) {}
+      try { if (row.focus) row.focus({ preventScroll: true }); } catch (_) {}
+      try {
+        setTimeout(function () {
+          try { if (row.classList) row.classList.remove('is-focus'); } catch (_) {}
+        }, 1800);
+      } catch (_) { /* the flash is cosmetic */ }
+      return;
+    }
+    if (tries > 0) setTimeout(function () { focusOnce(tries - 1); }, 120);
+  }
+  setTimeout(function () { focusOnce(12); }, 80);
+  return true;
+}
+window.atTimelineFocusRow = atTimelineFocusRow;
+
 // The host is re-rendered wholesale on every confirm announcement, so its doors
 // are wired ONCE by delegation — a per-row listener would be destroyed with the
 // innerHTML it was attached to.
@@ -11098,6 +11179,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
           + lockedHint + '</span>';
       var rowHtml = adviceLogKey
         ? '<button type="button" class="' + rowCls + ' at-tl-row-action' + (adviceDone ? ' is-done' : '') + '"'
+          + ' data-at-tl-at="' + Number(row.at) + '"'
           + ' data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '"'
           + ' data-at-tl-intake="' + escapeHtml(adviceLogKey) + '"'
           + ' aria-pressed="' + (adviceDone ? 'true' : 'false') + '"'
@@ -11107,11 +11189,12 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
           + innerHtml + '</button>'
         : (rowDoor
           ? '<button type="button" class="' + rowCls + ' at-tl-row-action at-tl-row-door"'
+            + ' data-at-tl-at="' + Number(row.at) + '"'
             + ' data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '"'
             + rowDoor
             + ' aria-label="' + escapeHtml(label + ' \u2014 ' + rowDoorHint) + '">'
             + innerHtml + '</button>'
-          : '<div class="' + rowCls + '" data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '">'
+          : '<div class="' + rowCls + '" data-at-tl-at="' + Number(row.at) + '" data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '">'
             + innerHtml + '</div>');
       var isStartHistoryRow = foldStartHistory && (row.kind === 'created' || row.kind === 'started');
       var skipEarlier = !!AT_TIMELINE_EARLIER_SKIP[row.kind];
