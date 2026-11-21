@@ -6238,16 +6238,34 @@
     return ico + (parts.length ? parts.join(' · ') : _t('panel.gearCloset.recoRecommendations', 'Recommendations'));
   }
 
+  // Stroke icon set for the digest. UL_ICONS is the canonical vocabulary; the
+  // inline marks below are the fallback so the dialog never drops back to a
+  // colour emoji when a glyph is missing from a partial host.
+  var _GCR_HALF = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8"></circle><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor" stroke="none"></path></svg>';
+  var _GCR_DOWN = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4v14"></path><path d="m6 12 6 6 6-6"></path></svg>';
+  var _GCR_ALERT = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 2.5 20h19L12 3Z"></path><path d="M12 9v5"></path><path d="M12 17.5h.01"></path></svg>';
+  var _GCR_REPEAT = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 2l4 4-4 4"></path><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><path d="M7 22l-4-4 4-4"></path><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>';
+
   function _recoFindingsHtml(f) {
     if (!f || f.coveragePct == null) return '';
     var covCls = f.coveragePct >= 90 ? 'gcr-finding--ok' : (f.coveragePct >= 50 ? 'gcr-finding--mid' : 'gcr-finding--warn');
+    var pill = function (cls, key, title, ico, inner) {
+      return '<button type="button" class="gcr-finding gcr-find-pill ' + cls + '" data-gcr-find="' + key + '" title="' + _esc(title) + '">'
+        + '<span class="gcr-find-ico" aria-hidden="true">' + ico + '</span>'
+        + '<span class="gcr-find-txt">' + inner + '</span></button>';
+    };
     return '<div class="gcr-findings">'
-      + '<button type="button" class="gcr-finding gcr-find-pill ' + covCls + '" data-gcr-find="coverage" title="' + _esc(_t('panel.gearCloset.findCoverageTitle', 'Filter the closet to the Clothing items that score this coverage')) + '">🧥 <strong>' + f.coveragePct + '%</strong> ' + _esc(_t('panel.gearCloset.recoCoverage', 'coverage')) + '</button>'
-      + '<button type="button" class="gcr-finding gcr-find-pill ' + (f.gaps === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn') + '" data-gcr-find="gaps" title="' + _esc(_t('panel.gearCloset.findGapsTitle', 'Filter to Clothing in the bands that still have gaps')) + '">🩹 <strong>' + f.gaps + '</strong> ' + _esc(f.gaps === 1
-        ? _t('panel.gearCloset.recoGap', 'gap area')
-        : _t('panel.gearCloset.recoGaps', 'gap areas')) + '</button>'
-      + '<button type="button" class="gcr-finding gcr-find-pill ' + (f.duplicates === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn') + '" data-gcr-find="dup" title="' + _esc(_t('panel.gearCloset.findDupTitle', 'Filter to the duplicate items (same name & category)')) + '">♻️ <strong>' + f.duplicates + '</strong> ' + _esc(_t('panel.gearCloset.recoDup', 'dup')) + (f.shed ? ' · ' + _esc(_t('panel.gearCloset.recoShed', 'shed')) + ' <strong>' + _fmtWeight(f.shed) + '</strong>' : '') + '</button>'
-      + '<button type="button" class="gcr-finding gcr-find-pill ' + (f.redundant === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn') + '" data-gcr-find="redundant" title="' + _esc(_t('panel.gearCloset.findRedundantTitle', 'Filter to the redundant same-role items')) + '">🔁 <strong>' + f.redundant + '</strong> ' + _esc(_t('panel.gearCloset.recoRedundant', 'redundant')) + '</button>'
+      + pill(covCls, 'coverage', _t('panel.gearCloset.findCoverageTitle', 'Filter the closet to the Clothing items that score this coverage'),
+        _gcSvg('svgLayers', '🧥'), '<strong>' + f.coveragePct + '%</strong> ' + _esc(_t('panel.gearCloset.recoCoverage', 'coverage')))
+      + pill(f.gaps === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn', 'gaps', _t('panel.gearCloset.findGapsTitle', 'Filter to Clothing in the bands that still have gaps'),
+        _gcSvg('svgTarget', _GCR_ALERT), '<strong>' + f.gaps + '</strong> ' + _esc(f.gaps === 1
+          ? _t('panel.gearCloset.recoGap', 'gap area')
+          : _t('panel.gearCloset.recoGaps', 'gap areas')))
+      + pill(f.duplicates === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn', 'dup', _t('panel.gearCloset.findDupTitle', 'Filter to the duplicate items (same name & category)'),
+        _gcSvg('svgTrash', '♻️'), '<strong>' + f.duplicates + '</strong> ' + _esc(_t('panel.gearCloset.recoDup', 'dup'))
+          + (f.shed ? ' · ' + _esc(_t('panel.gearCloset.recoShed', 'shed')) + ' <strong>' + _fmtWeight(f.shed) + '</strong>' : ''))
+      + pill(f.redundant === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn', 'redundant', _t('panel.gearCloset.findRedundantTitle', 'Filter to the redundant same-role items'),
+        _gcSvg('svgRepeat', _GCR_REPEAT), '<strong>' + f.redundant + '</strong> ' + _esc(_t('panel.gearCloset.recoRedundant', 'redundant')))
       + '</div>';
   }
 
@@ -6457,15 +6475,20 @@
     // breakdown chip says the same thing the three separate chips did without
     // making the reader add them up (audit: the row restated one number four
     // times).
+    // Three stat cards, not a run-on line: icon tile + value + label, so the
+    // numbers read at a glance instead of being parsed out of a sentence.
     var snap = '<div class="gcr-snap">'
-      + '<span>🎒 <strong>' + s.totalItems + '</strong> ' + _t('panel.gearCloset.items', 'items') + '</span>'
-      + '<span>⚖️ <strong>' + _fmtWeight(s.totalWeight) + '</strong> ' + _t('panel.gearCloset.total', 'total') + '</span>'
+      + '<div class="gcr-stat"><span class="gcr-stat-ico" aria-hidden="true">' + _gcSvg('svgBox', '🎒') + '</span>'
+      + '<span class="gcr-stat-v">' + s.totalItems + '</span><span class="gcr-stat-l">' + _t('panel.gearCloset.items', 'items') + '</span></div>'
+      + '<div class="gcr-stat"><span class="gcr-stat-ico" aria-hidden="true">' + _gcSvg('svgScale', '⚖️') + '</span>'
+      + '<span class="gcr-stat-v">' + _fmtWeight(s.totalWeight) + '</span><span class="gcr-stat-l">' + _t('panel.gearCloset.total', 'total') + '</span></div>'
       // Zero segments are DROPPED: a closet with nothing worn read
       // "27.4kg Carry · 0g Worn · 0g consumable", which restated the total and
-      // printed two absences. The chip states only the weights that exist.
-      + '<span>📦 ' + _fmtWeight(s.baseWeight) + ' ' + _t('panel.gearCloset.carry', 'Carry')
-      + (s.wornWeight > 0 ? ' · 👕 ' + _fmtWeight(s.wornWeight) + ' ' + _t('panel.gearCloset.worn', 'Worn') : '')
-      + (s.consumableWeight > 0 ? ' · ⚡ ' + _fmtWeight(s.consumableWeight) + ' ' + _t('panel.gearCloset.consumable', 'consumable') : '') + '</span>'
+      // printed two absences. The card states only the weights that exist.
+      + '<div class="gcr-stat gcr-stat--wide"><span class="gcr-stat-ico" aria-hidden="true">' + _gcSvg('svgLayers', '📦') + '</span>'
+      + '<span class="gcr-stat-v">' + _fmtWeight(s.baseWeight) + '</span><span class="gcr-stat-l">' + _t('panel.gearCloset.carry', 'Carry')
+      + (s.wornWeight > 0 ? ' · ' + _fmtWeight(s.wornWeight) + ' ' + _t('panel.gearCloset.worn', 'Worn') : '')
+      + (s.consumableWeight > 0 ? ' · ' + _fmtWeight(s.consumableWeight) + ' ' + _t('panel.gearCloset.consumable', 'consumable') : '') + '</span></div>'
       + '</div>';
     // Findings pills row (user request) — shared renderer, same pills as the
     // full hero. Hidden when the closet has no Clothing items (no coverage
@@ -6495,8 +6518,10 @@
           ? _t('panel.gearCloset.cellCovered', 'Covered —') + ' ' + cell.frac + ' ' + _t('panel.gearCloset.layersPresent', 'layers present')
           : (cell.state === 'partial' ? _t('panel.gearCloset.cellPartial', 'Partial —') + ' ' + cell.frac + ' ' + _t('panel.gearCloset.layers', 'layers') : _t('panel.gearCloset.cellGap', 'Gap —') + ' ' + cell.frac + ' ' + _t('panel.gearCloset.layersMissing', 'layers missing'));
         var cellTitle = row.band.label + ' · ' + lbl;
+        var mark = cell.state === 'covered' ? _gcSvg('svgCheck', '✓')
+          : (cell.state === 'partial' ? _GCR_HALF : _gcSvg('svgX', '✗'));
         return '<td class="' + m + '" title="' + _esc(cellTitle) + '"><span class="gcr-cell-mark">'
-          + (cell.state === 'covered' ? '✓' : (cell.state === 'partial' ? '◐' : '✗')) + '</span></td>';
+          + mark + '</span></td>';
       }).join('');
       return '<tr><th scope="row" class="gcr-band">' + _esc(row.band.icon || '') + ' ' + _esc(row.band.label) + '</th>' + cells + '</tr>';
     }).join('');
@@ -6507,10 +6532,11 @@
     // row of coloured dots explaining those same three glyphs was a second
     // telling with its own three elements.
     var legend = '<div class="gcr-legend">'
-      + '<span class="gcr-legend-marks">✓ ' + _t('panel.gearCloset.covered', 'covered')
-      + ' · ◐ ' + _t('panel.gearCloset.partial', 'partial')
-      + ' · ✗ ' + _t('panel.gearCloset.gap', 'gap') + '</span>'
-      + '<span class="gcr-tally">✓ ' + cov.covered + ' · ◐ ' + cov.partial + ' · ✗ ' + cov.gap
+      + '<span class="gcr-legend-marks">'
+      + '<span class="gcr-legend-key gcr-legend-key--covered">' + _gcSvg('svgCheck', '✓') + ' ' + _t('panel.gearCloset.covered', 'covered') + '</span>'
+      + '<span class="gcr-legend-key gcr-legend-key--partial">' + _GCR_HALF + ' ' + _t('panel.gearCloset.partial', 'partial') + '</span>'
+      + '<span class="gcr-legend-key gcr-legend-key--gap">' + _gcSvg('svgX', '✗') + ' ' + _t('panel.gearCloset.gap', 'gap') + '</span></span>'
+      + '<span class="gcr-tally">' + cov.covered + ' · ' + cov.partial + ' · ' + cov.gap
       + ' ' + _t('panel.gearCloset.gapCells', 'gap cells') + '</span></div>';
 
     // Shelter · Sleep · Companion — the roles the Clothing matrix cannot score.
@@ -6522,10 +6548,11 @@
       kitRow = '<div class="gcr-kit">' + data.kitCoverage.map(function (c) {
         var covered = !c.missing.length;
         return '<span class="gcr-kit-item ' + (covered ? 'gcr-kit-ok' : 'gcr-kit-warn') + '">'
-          + c.icon + ' ' + _esc(c.label) + ' '
+          + '<span class="gcr-kit-ico" aria-hidden="true">' + _gcSvg('svgBox', c.icon) + '</span>'
+          + '<span class="gcr-kit-name">' + _esc(c.label) + '</span>'
           + (covered
-            ? '✓'
-            : '<strong>' + c.have + '/' + c.total + '</strong> — ' + _t('panel.gearCloset.add', 'add:') + ' ' + c.missing.map(_esc).join(' · '))
+            ? '<span class="gcr-kit-mark" aria-hidden="true">' + _gcSvg('svgCheck', '✓') + '</span>'
+            : '<span class="gcr-kit-count"><strong>' + c.have + '/' + c.total + '</strong> — ' + _t('panel.gearCloset.add', 'add:') + ' ' + c.missing.map(_esc).join(' · ') + '</span>')
           + '</span>';
       }).join('') + '</div>';
     }
@@ -6548,12 +6575,18 @@
       dupHtml = '<div class="gcr-dups">' + data.dupes.groups.map(function (g) {
         return '<div class="gcr-dup">'
           + '<div class="gcr-dup-head">'
-          + '<span class="gcr-dup-reason">' + _esc(g.reason) + '</span>'
-          + '<span class="gcr-dup-drop">▼ ' + _fmtWeight(g.drop) + '</span>'
-          + '<button type="button" class="gcr-btn gcr-btn--sm gcr-btn--primary gcr-select" data-gcr-select="' + g.sell.map(function (x) { return x.idx; }).join(',') + '">✓ ' + _t('panel.gearCloset.selectInCloset', 'Select in closet') + '</button>'
+          + '<span class="gcr-dup-reason">' + _gcSvg('svgRepeat', _GCR_REPEAT) + _esc(g.reason) + '</span>'
+          + '<span class="gcr-dup-drop" title="' + _esc(_t('panel.gearCloset.recoShed', 'shed')) + '">' + _GCR_DOWN + _fmtWeight(g.drop) + '</span>'
+          + '<button type="button" class="gcr-btn gcr-btn--sm gcr-btn--primary gcr-select" data-gcr-select="' + g.sell.map(function (x) { return x.idx; }).join(',') + '">'
+          + _gcSvg('svgCheck', '✓') + '<span>' + _t('panel.gearCloset.selectInCloset', 'Select in closet') + '</span></button>'
           + '</div>'
-          + '<div class="gcr-dup-item gcr-dup-keep">✅ ' + _t('panel.gearCloset.keep', 'Keep') + ' <strong>' + _esc(g.keepName) + '</strong> · ' + _fmtWeight(g.keepWeight) + '</div>'
-          + g.sell.map(function (x) { return '<div class="gcr-dup-item gcr-dup-sell">🔻 ' + _esc(x.name) + ' · ' + _fmtWeight(x.weight) + '</div>'; }).join('')
+          + '<div class="gcr-dup-list">'
+          + '<div class="gcr-dup-item gcr-dup-keep"><span class="gcr-dup-ico" aria-hidden="true">' + _gcSvg('svgCheck', '✅') + '</span>'
+          + '<span class="gcr-dup-name">' + _t('panel.gearCloset.keep', 'Keep') + ' <strong>' + _esc(g.keepName) + '</strong></span>'
+          + '<span class="gcr-dup-w">' + _fmtWeight(g.keepWeight) + '</span></div>'
+          + g.sell.map(function (x) { return '<div class="gcr-dup-item gcr-dup-sell"><span class="gcr-dup-ico" aria-hidden="true">' + _gcSvg('svgX', '🔻') + '</span>'
+            + '<span class="gcr-dup-name">' + _esc(x.name) + '</span><span class="gcr-dup-w">' + _fmtWeight(x.weight) + '</span></div>'; }).join('')
+          + '</div>'
           + '</div>';
       }).join('') + '</div>';
     } else {
@@ -6567,20 +6600,20 @@
       // it already showed, and the head read as a doubled icon (user request:
       // "remove the duplicated icon"). The tile is decorative: the title beside
       // it is the dialog's accessible name (`aria-labelledby="gcr-title"`).
-      + '<div class="gcr-head-title"><span class="gcr-ico" aria-hidden="true">📊</span><div>'
+      + '<div class="gcr-head-title"><span class="gcr-ico" aria-hidden="true">' + _gcSvg('svgChart', '📊') + '</span><div>'
       + '<div class="gcr-title" id="gcr-title">' + _t('panel.gearCloset.recoModalTitle', 'Gear Recommendations &amp; Gaps') + '</div>'
       + '<div class="gcr-sub">' + _t('panel.gearCloset.recoSub', 'Read-only summary · duplicate removal is a closet action you confirm') + '</div>'
       + '</div></div>'
       + '<button type="button" class="gcr-close" data-gcr-close aria-label="' + _t('panel.gearCloset.close', 'Close') + '">✕</button>'
       + '</div>'
       + '<div class="gcr-body">'
-      + '<section class="gcr-sec" data-gcr-sec="snapshot"><div class="gcr-sec-title">' + _t('panel.gearCloset.recoAtAGlance', '🎒 Closet at a glance') + '</div>'
+      + '<section class="gcr-sec" data-gcr-sec="snapshot"><div class="gcr-sec-title"><span class="gcr-sec-ico" aria-hidden="true">' + _gcSvg('svgBox', '🎒') + '</span><span class="gcr-sec-name">' + _gcStripLeadEmoji(_t('panel.gearCloset.recoAtAGlance', '🎒 Closet at a glance')) + '</span></div>'
       + snap + findHtml + '<div class="gcr-verdict">' + data.verdict + bp + '</div></section>'
-      + '<section class="gcr-sec" data-gcr-sec="coverage"><div class="gcr-sec-title">' + _t('panel.gearCloset.recoLayerCoverage', '🧥 Layer coverage') + ' <span class="gcr-sec-sub">' + _t('panel.gearCloset.recoLayerCoverageSub', 'Clothing × temperature × activity') + '</span></div>'
+      + '<section class="gcr-sec" data-gcr-sec="coverage"><div class="gcr-sec-title"><span class="gcr-sec-ico" aria-hidden="true">' + _gcSvg('svgLayers', '🧥') + '</span><span class="gcr-sec-name">' + _gcStripLeadEmoji(_t('panel.gearCloset.recoLayerCoverage', '🧥 Layer coverage')) + '</span> <span class="gcr-sec-sub">' + _t('panel.gearCloset.recoLayerCoverageSub', 'Clothing × temperature × activity') + '</span></div>'
       + matrix + legend + kitRow + '</section>'
-      + '<section class="gcr-sec" data-gcr-sec="gaps"><div class="gcr-sec-title">' + _t('panel.gearCloset.recoTopGaps', '🩹 Top gaps') + '</div>'
+      + '<section class="gcr-sec" data-gcr-sec="gaps"><div class="gcr-sec-title"><span class="gcr-sec-ico" aria-hidden="true">' + _gcSvg('svgTarget', '🩹') + '</span><span class="gcr-sec-name">' + _gcStripLeadEmoji(_t('panel.gearCloset.recoTopGaps', '🩹 Top gaps')) + '</span></div>'
       + gapsHtml + '</section>'
-      + '<section class="gcr-sec" data-gcr-sec="dupes"><div class="gcr-sec-title">' + _t('panel.gearCloset.recoDuplicates', '♻️ Duplicates &amp; things to sell')
+      + '<section class="gcr-sec" data-gcr-sec="dupes"><div class="gcr-sec-title"><span class="gcr-sec-ico" aria-hidden="true">' + _gcSvg('svgTrash', '♻️') + '</span><span class="gcr-sec-name">' + _gcStripLeadEmoji(_t('panel.gearCloset.recoDuplicates', '♻️ Duplicates &amp; things to sell')) + '</span>'
       + (data.dupes.count ? ' <span class="gcr-sec-sub">' + _t('panel.gearCloset.recoKeepLightest', 'keep the lightest · shed') + ' ' + _fmtWeight(data.dupes.drop) + '</span>' : '') + '</div>'
       + dupHtml + '</section>'
       + '</div>'
