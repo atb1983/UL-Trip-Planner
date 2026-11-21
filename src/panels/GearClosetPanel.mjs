@@ -2041,7 +2041,42 @@
         groups[gn].subgroups = _nestByCategory(groups[gn].items);
       }
     }
+    // The active column sort orders the rows INSIDE every group (user
+    // request: the Item / Model header must sort each group's items). Sorting
+    // the model once is what lets the table, grid and carousel agree; the
+    // header click re-renders through mount() rather than trusting DOM
+    // shuffling, which is what left groups unsorted.
+    _sortGroupItems(groups);
     return groups;
+  }
+
+  // Compare two gear items by the column the user sorted on. Weight and temp
+  // sort numerically (temp by the band's rank, not its label); text fields
+  // compare case-insensitively with numeric-aware collation.
+  function _gcSortValue(item, field) {
+    if (field === 'weight') return _itemWeightG(item);
+    if (field === 'name') return String(item.name || item.item || '').toLowerCase();
+    if (field === 'brand') return String(item.brand || '').toLowerCase();
+    if (field === 'cat') return String(_itemCategory(item) || '').toLowerCase();
+    if (field === 'temp') return _tempRank(item.bestForTemp);
+    return '';
+  }
+
+  function _gcSortCmp(a, b, field) {
+    var va = _gcSortValue(a, field), vb = _gcSortValue(b, field);
+    if (typeof va === 'number' && typeof vb === 'number') return va - vb;
+    return String(va).localeCompare(String(vb), undefined, { numeric: true, sensitivity: 'base' });
+  }
+
+  function _sortGroupItems(groups) {
+    var sort = _activeTableSort;
+    if (!sort || !sort.field || !Array.isArray(groups)) return;
+    var dir = sort.dir === 'desc' ? -1 : 1;
+    for (var i = 0; i < groups.length; i++) {
+      var g = groups[i];
+      if (Array.isArray(g.items)) g.items.sort(function (a, b) { return dir * _gcSortCmp(a, b, sort.field); });
+      if (Array.isArray(g.subgroups)) _sortGroupItems(g.subgroups);
+    }
   }
 
   // Level 2 of the nested activity grouping: the items of one activity, split
@@ -3589,10 +3624,15 @@
     if (!slotEl || typeof slotEl.querySelector !== 'function') return;
     var conts = [];
     var gridC = slotEl.querySelector('#gc-view-grid');
-    var tableC = slotEl.querySelector('#gc-view-table tbody');
     var visGridC = slotEl.querySelector('#gc-view-visual .vis-grid');
     if (gridC) conts.push({ el: gridC, itemCls: 'gc-card', hdrCls: 'gc-group-hdr' });
-    if (tableC) conts.push({ el: tableC, itemCls: 'gc-table-row', hdrCls: 'gc-group-row' });
+    // Both sheets render a table under the same id; counting only the first
+    // left the visible copy's group counters stale after a filter.
+    var tableConts = slotEl.querySelectorAll('#gc-view-table');
+    for (var tc = 0; tc < tableConts.length; tc++) {
+      var tableBody = tableConts[tc].querySelector('tbody');
+      if (tableBody) conts.push({ el: tableBody, itemCls: 'gc-table-row', hdrCls: 'gc-group-row' });
+    }
     if (visGridC) conts.push({ el: visGridC, itemCls: 'vis-card', hdrCls: 'gc-group-hdr' });
     // Depth-aware (the activity grouping nests activity → category →
     // subcategory): a header owns the items up to the next header of the SAME
@@ -4080,6 +4120,30 @@
 
   /* ── Event binding ─────────────────────────────────────────────── */
   function _bindEvents(slotEl) {
+    // A product photo that fails to load (a 410 from the retailer, a dead
+    // CDN) must not leave a blank 1x1 tile where the item's visual belongs.
+    // Capture phase: image `error` events do not bubble, and no inline
+    // onerror is introduced (AGENTS.md §3.6) — the same seam the Gear Pack
+    // widget uses.
+    slotEl.addEventListener('error', function (ev) {
+      var img = ev && ev.target;
+      if (!img || !img.classList || !img.classList.contains('gc-td-name-img')) return;
+      var btn = img.parentNode;
+      if (!btn || !btn.classList || !btn.classList.contains('gc-td-name-visual')) return;
+      var name = btn.getAttribute('data-gc-img-name') || '';
+      var items = _readItems();
+      var item = null;
+      for (var i = 0; i < items.length; i++) {
+        if (String(items[i].name || items[i].item || '') === name) { item = items[i]; break; }
+      }
+      // Swap the broken viewer for the plain glyph chip the icon rows use.
+      var chip = slotEl.ownerDocument.createElement('span');
+      chip.className = 'gc-td-name-ico';
+      chip.setAttribute('aria-hidden', 'true');
+      chip.innerHTML = _itemGlyph(item || { name: name });
+      btn.parentNode.replaceChild(chip, btn);
+    }, true);
+
     // Open full button (condensed) — canonical bottom CTA
     var openFullBtn = slotEl.querySelector('#gc-open-full');
     if (openFullBtn) {
@@ -4378,16 +4442,28 @@
       for (var s = 0; s < allSort.length; s++) {
         allSort[s].setAttribute('aria-checked', allSort[s].classList.contains('gc-sort-' + key) ? 'true' : 'false');
       }
-      // Reflect the active sort on the column headers.
-      var ths = slotEl.querySelectorAll('th[data-sort]');
+      // Reflect the active sort on the column headers. Plain tag scan + a
+      // data-sort read, not `th[data-sort]`: the same lookup has to work in
+      // the test sandbox, whose selector engine handles tags and classes but
+      // not attribute selectors — and a binding that only exists in a browser
+      // is a binding the test can never prove.
+      var ths = slotEl.querySelectorAll('th');
       for (var hi = 0; hi < ths.length; hi++) {
-        var isActive = ths[hi].getAttribute('data-sort') === key;
+        var sortKey = ths[hi].getAttribute ? ths[hi].getAttribute('data-sort') : '';
+        if (!sortKey) continue;
+        var isActive = sortKey === key;
         ths[hi].setAttribute('aria-sort', isActive ? (desc ? 'descending' : 'ascending') : 'none');
-        ths[hi].classList.toggle('sorted', isActive);
+        if (ths[hi].classList) ths[hi].classList.toggle('sorted', isActive);
       }
       if (gridEl && !_sortGrouped(gridEl, 'gc-card', key, desc)) _flatSort(gridEl, 'gc-card', key, desc);
-      if (tableEl && tableEl.querySelector('tbody')) {
-        var tbody = tableEl.querySelector('tbody');
+      // EVERY rendered table, not just the first match: the condensed and full
+      // sheets both draw the table, so `querySelector` sorted the hidden copy
+      // while the one on screen kept its old row order (user report: the Item /
+      // Model header updated aria-sort and sorted nothing).
+      var tables = slotEl.querySelectorAll('#gc-view-table');
+      for (var ti = 0; ti < tables.length; ti++) {
+        var tbody = tables[ti].querySelector('tbody');
+        if (!tbody) continue;
         if (!_sortGrouped(tbody, 'gc-table-row', key, desc)) _flatSort(tbody, 'gc-table-row', key, desc);
       }
       if (visualEl) {
@@ -4404,6 +4480,10 @@
       _writePref('td_gc_sort', JSON.stringify(_activeTableSort));
       applySort(field, dir);
       _syncClosetGroupHeaders(slotEl);
+      // The model order is what every view renders (see _sortGroupItems), so
+      // rebuild the panel: DOM shuffling alone left the rows of each group in
+      // their old order (user report: the Item / Model header sorted nothing).
+      mount(slotEl);
     }
     _onAll('.gc-sort-name', function () { doSort('name'); });
     _onAll('.gc-sort-weight', function () { doSort('weight'); });
@@ -4413,7 +4493,11 @@
     // Each sortable <th data-sort> toggles asc/desc on click. The last
     // chosen field/dir is kept in _activeTableSort so a re-render (inline
     // edit, add, group-by change) re-applies it below.
-    var sortThs = slotEl.querySelectorAll('th[data-sort]');
+    var sortThs = [];
+    var allThs = slotEl.querySelectorAll('th');
+    for (var tsi = 0; tsi < allThs.length; tsi++) {
+      if (allThs[tsi].getAttribute && allThs[tsi].getAttribute('data-sort')) sortThs.push(allThs[tsi]);
+    }
     for (var thi = 0; thi < sortThs.length; thi++) {
       sortThs[thi].addEventListener('click', function () {
         doSort(this.getAttribute('data-sort'));
