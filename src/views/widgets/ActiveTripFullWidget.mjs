@@ -3252,35 +3252,6 @@ function _atfRouteMapPoints(route) {
  * `_openAtfTripMap`) serves this door too — no second map path, no second
  * destination.
  */
-function _atfRouteThumbHtml(waypoints, routeFeature) {
-  if (!_pluginEnabled('map')) return '';
-  // The real path first: a route's geometry is the line the map opens, and its
-  // waypoints may be just the two ends. Falling back to the stops is for a
-  // hand-built chain that has no calculated line at all.
-  var pts = _atfRouteGeometryPoints(routeFeature);
-  if (pts.length < 2) pts = _atfRouteMapPoints({ waypoints: waypoints });
-  if (pts.length < 2) return '';
-  var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
-  if (!RH || typeof RH.projectRouteSvg !== 'function') return '';
-  var proj = null;
-  try {
-    proj = RH.projectRouteSvg(pts, { width: 320, height: 120, pad: 14, aspect: 'meet' });
-  } catch (_) { proj = null; }
-  if (!proj || proj.empty || !proj.pathD) return '';
-  var aria = _t('widget.activeTrip.route.mapThumbAria', 'Open the full map for this route');
-  var dots = '';
-  if (proj.start && proj.end) {
-    dots = '<circle class="atf-rt-map-dot" cx="' + proj.start.x.toFixed(2) + '" cy="' + proj.start.y.toFixed(2) + '" r="4" />' +
-      '<circle class="atf-rt-map-dot atf-rt-map-dot--end" cx="' + proj.end.x.toFixed(2) + '" cy="' + proj.end.y.toFixed(2) + '" r="4" />';
-  }
-  return '<button type="button" class="atf-rt-map" data-atf-map-thumb="1" data-atf-open-map="1" aria-label="' + _esc(aria) + '">' +
-    '<svg class="atf-rt-map-svg" viewBox="0 0 320 120" role="img" aria-label="' + _esc(aria) + '">' +
-      '<path class="atf-rt-map-line" d="' + _esc(proj.pathD) + '" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />' +
-      dots +
-    '</svg>' +
-    '<span class="atf-rt-map-hint">' + _esc(_t('widget.activeTrip.route.mapThumbHint', 'Tap for the full map')) + '</span>' +
-  '</button>';
-}
 
 /**
  * Open the trip's route on the canonical map in VIEW-ONLY mode (user request),
@@ -3695,6 +3666,15 @@ if (typeof window !== 'undefined') {
 // ── Mount Function ─────────────────────────────────────────────────────────
 
 function mountActiveTripFull(slotEl, props) {
+  // A re-render replaces the pane's DOM; the Trip Route panel mounted in the
+  // route tab carries a map, a ticker and listeners that must go with it.
+  try {
+    if (slotEl && typeof slotEl.querySelector === 'function' && typeof window !== 'undefined'
+        && typeof window.unmountTripRouteFull === 'function') {
+      var _prevRp = slotEl.querySelector('[data-atf-route-panel]');
+      if (_prevRp && _prevRp.__trfMounted) window.unmountTripRouteFull(_prevRp);
+    }
+  } catch (_) {}
   if (!slotEl) return;
   props = props || {};
   _injectActiveTripStyles();
@@ -5205,10 +5185,13 @@ function mountActiveTripFull(slotEl, props) {
         '</div>' : '') +
 
         '<div class="atf-tab-pane" id="atf-pane-route">' +
-          // The whole tab's shape, first: a static picture of the route that is
-          // itself the door to the full map (user request). Absent unless two
-          // located stops exist, so the tab never opens onto an empty map.
-          _atfRouteThumbHtml(routeWps, routeFeature) +
+          // The Route & Stops tab renders the Trip Route panel (user request
+          // 2026-11-21): one component for both hosts, never a second copy of
+          // the map/legend/status/stop-rows UI. The panel mounts with an id
+          // prefix so the inspector's own instance can be open at the same time;
+          // the tab keeps only the trail chronology, which the panel does not
+          // carry.
+          '<div class="atf-route-panel-host" data-atf-route-panel="1"></div>' +
           (state === 'active' ? (
             // A trip with NO placed point has nothing to progress through: it
             // gets the SAME empty state the itinerary branch shows instead of a
@@ -5612,7 +5595,11 @@ function mountActiveTripFull(slotEl, props) {
                   '</div>';
                 }
               } catch (_) { _trailHtml = ''; }
-              return _trailHtml + (_companionOwnsProgress ? _elevTotalsLine : _progressCardHtml + _elevTotalsLine) + _nextCard;
+              // Progress, totals and the next-stop card are the PANEL's
+              // furniture now (its legend, remain line, pace row and stop
+              // rows); restating them here was the duplication this mount
+              // removes. The chronology stays: it is a log, not a route fact.
+              return _trailHtml;
             })() +
 
             // Stop timeline (stops, not "waypoints" — the panel's own
@@ -6125,6 +6112,36 @@ function mountActiveTripFull(slotEl, props) {
     });
   }
 
+  /* The Route & Stops tab's surface is the Trip Route panel itself (user
+   * request 2026-11-21). One component, two hosts: mounted with an id prefix so
+   * the inspector's own copy can coexist, and torn down when the tab is left —
+   * the panel owns a Leaflet map, a 30s ticker and window listeners. */
+  function _atfRoutePanelHost(root) {
+    try { return (root && root.querySelector) ? root.querySelector('[data-atf-route-panel]') : null; }
+    catch (_) { return null; }
+  }
+  function _mountAtfRoutePanel(root) {
+    try {
+      var host = _atfRoutePanelHost(root);
+      if (!host || typeof window === 'undefined' || typeof window.mountTripRouteFull !== 'function') return false;
+      if (host.__trfMounted) return true;
+      window.mountTripRouteFull(host, { embedded: true, idPrefix: 'atfrt-' });
+      host.__trfMounted = true;
+      if (root) root.__atfRoutePanelHost = host;
+      return true;
+    } catch (_) { return false; }
+  }
+  function _unmountAtfRoutePanel(root) {
+    try {
+      var host = (root && root.__atfRoutePanelHost) || _atfRoutePanelHost(root);
+      if (host && typeof window !== 'undefined' && typeof window.unmountTripRouteFull === 'function') {
+        window.unmountTripRouteFull(host);
+        host.__trfMounted = false;
+      }
+      if (root) root.__atfRoutePanelHost = null;
+    } catch (_) {}
+  }
+
   // Tabs switching — ONE activator, used by the bar's clicks and by the side
   // panel's merged Route & Stops tab (the bar is not rendered when embedded on
   // trail, so a DOM click would have nothing to hit).
@@ -6146,6 +6163,10 @@ function mountActiveTripFull(slotEl, props) {
     // surface that is not on screen. Mounting again later is cheap and keeps
     // the card in step with the pack after a mutation elsewhere.
     if (target === 'gearcheck') _mountAtfGearChecklist(slotEl);
+    // The route pane's surface is a widget of its own: mount it when the pane
+    // becomes visible, tear it down when it stops being visible.
+    if (target === 'route') _mountAtfRoutePanel(slotEl);
+    else _unmountAtfRoutePanel(slotEl);
   };
   tabs.forEach(function (tab) {
     tab.addEventListener('click', function () {
@@ -7390,6 +7411,13 @@ function mountActiveTripFull(slotEl, props) {
 }
 
 function unmountActiveTripFull(slotEl) {
+  try {
+    if (slotEl && typeof slotEl.querySelector === 'function' && typeof window !== 'undefined'
+        && typeof window.unmountTripRouteFull === 'function') {
+      var _rp = slotEl.querySelector('[data-atf-route-panel]');
+      if (_rp && _rp.__trfMounted) window.unmountTripRouteFull(_rp);
+    }
+  } catch (_) {}
   if (!slotEl) return;
   if (typeof slotEl.__atfCleanup === 'function') { try { slotEl.__atfCleanup(); } catch (_) {} }
   slotEl.innerHTML = '';
