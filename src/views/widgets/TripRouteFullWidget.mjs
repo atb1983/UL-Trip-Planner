@@ -1182,6 +1182,21 @@
           }
           extraParts.push(_campLbl);
         }
+        // What the walk is ABOUT to cost (user audit 2026-11-21): the stop the
+        // user is heading to states the leg it is about to close, so on trail
+        // the answer does not require subtracting the next row's numbers.
+        if (!doneMark && i < wps.length - 1) {
+          var _nextParts = [];
+          if (typeof legs[i + 1] === 'number' && typeof legs[i] === 'number' && legs[i + 1] > legs[i]) {
+            _nextParts.push(_fmtDist(legs[i + 1] - legs[i]));
+          }
+          var _nextAsc = (stats && Array.isArray(stats.legAscent)
+            && typeof stats.legAscent[i + 1] === 'number') ? stats.legAscent[i + 1] : null;
+          if (_nextAsc != null && _nextAsc > 0) _nextParts.push('↑ ' + Math.round(_nextAsc).toLocaleString() + ' m');
+          if (_nextParts.length) {
+            extraParts.push(_t('widget.tripRoute.nextLeg', 'Next leg') + ': ' + _nextParts.join(' · '));
+          }
+        }
         // Nearby places are a FACT, not a figure to estimate: named when the
         // library holds one within walking distance of this stop, silent
         // otherwise (no "0 POIs" noise on every row).

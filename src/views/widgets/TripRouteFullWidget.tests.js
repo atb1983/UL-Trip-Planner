@@ -1029,8 +1029,14 @@ async function runTests() {
       && /stops to go/.test(remainEl.textContent),
       'it states distance, time and stops in one answer (got ' + JSON.stringify(remainEl.textContent) + ')');
 
+    const rowsEl = slot.querySelector('[data-bind="trf-wps"]');
     const legend = slot.querySelector('[data-bind="trf-legend"]');
     t.assert(/Ahead/.test(legend.innerHTML), 'while stops remain the key names the ground ahead');
+
+    // What the walk is about to cost: the stop still ahead states the leg it
+    // is about to close, and once nothing is ahead the line goes away.
+    t.assert(/(Next leg|tripRoute\.nextLeg): [^<]*km/.test(rowsEl.innerHTML),
+      'the stop ahead states the leg it is about to close');
 
     slot._trfCheckIn(0);
     slot._trfCheckIn(1);
@@ -1040,6 +1046,8 @@ async function runTests() {
     t.assert(/Trip complete/.test(remainEl.textContent), 'and a finished chain says so');
     t.assert(/trf-remain--done/.test(remainEl.className), 'in the done tone');
     t.assert(!/Ahead/.test(legend.innerHTML), 'the key drops the empty half once nothing is ahead');
+    t.assert(!/(Next leg|tripRoute\.nextLeg)/.test(rowsEl.innerHTML),
+      'and no row states a leg that is not there');
     t.assert(/\.trf-remain\{[^}]*font-variant-numeric:tabular-nums/.test(mjsSrc),
       'the figures use tabular numerals, so they do not jump as they change');
   });
