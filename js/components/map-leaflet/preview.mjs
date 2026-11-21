@@ -939,6 +939,17 @@ export function renderMiniRouteMap(opts) {
       try { host._tdLeafletInitialBounds = window.L.latLngBounds(latlngs); } catch (_) {}
       host._tdLeafletFitPadding = pad;
     }
+    // A labelled, focusable container needs a ROLE or the name is dropped by
+    // assistive tech: an interactive preview is an application (it owns its own
+    // pan/zoom keys), a read-only one is an image of the route.
+    try {
+      if (typeof host.setAttribute === 'function') {
+        host.setAttribute('role', opts.interactive ? 'application' : 'img');
+        if (typeof host.getAttribute !== 'function' || !host.getAttribute('aria-label')) {
+          host.setAttribute('aria-label', opts.ariaLabel || 'Route map');
+        }
+      }
+    } catch (_) {}
     // The stops between the ends, on their own vertices (see syncMiniRouteStops).
     syncMiniRouteStops(host, opts.stops);
     var pad = Array.isArray(opts.fitPadding) ? opts.fitPadding : [24, 24];

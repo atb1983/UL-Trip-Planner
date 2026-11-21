@@ -92,6 +92,7 @@
     + '.trf-map-expand:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.trf-map-expand[hidden]{display:none}'
     + '.trf-map .mp-cond-map.trf-map-host{height:210px;min-height:210px}'
+    + '.trf-map-empty[hidden]{display:none}'
     + '.trf-map .map-actions-ctrl{margin-top:4px !important}'
     + '.trf-map .leaflet-control-attribution{display:none !important}'
     + '.trf-map .td-leaflet-start-icon,.trf-map .td-leaflet-dest-icon{font-size:20px;line-height:24px;text-align:center}'
@@ -626,7 +627,9 @@
 
   /** The offline explanation, shown instead of a blank 210px box. */
   function _mapEmptyHtml() {
-    return '<div class="trf-map-empty" data-bind="trf-map-empty" style="display:flex">'
+    // `hidden`, not an inline `display` — same behaviour, no style attribute to
+    // be stripped by a CSP, and one attribute for the whole show/hide rule.
+    return '<div class="trf-map-empty" data-bind="trf-map-empty">'
       + _esc(_t('widget.tripRouteFull.mapUnavailable', 'Route preview unavailable offline'))
       + '</div>';
   }
@@ -685,7 +688,7 @@
       });
     } catch (_) { drawn = false; }
     // A <2-point route has no line to draw — surface the reason, not a blank box.
-    if (empty) empty.style.display = drawn ? 'none' : 'flex';
+    if (empty) empty.hidden = !!drawn;
     if (drawn) host.hidden = false;
     // Stop-pin navigation is NOT wired here: it is one document-level listener
     // (`_onStopPinClick`) so a pin on ANY private preview reaches this panel,
@@ -869,9 +872,11 @@
       }
     } catch (_) { /* partial boot — measured value stands */ }
     setBind(slotEl, 'trf-dur', durCell.text);
+    // The tile is the PLAN's duration, not what is left of it — labelled as
+    // such so it cannot be read as "time remaining" beside the pace row.
+    setBind(slotEl, 'trf-dur-lbl', _t('widget.tripRoute.durationPlan', 'Plan duration')
+      + (durCell.estimated ? ' ' + _t('widget.tripRoute.estSuffix', 'est.') : ''));
     if (durCell.estimated) {
-      setBind(slotEl, 'trf-dur-lbl', _t('widget.tripRoute.duration', 'Duration')
-        + ' ' + _t('widget.tripRoute.estSuffix', 'est.'));
       var durTile = slotEl.querySelector ? slotEl.querySelector('#trf-dur-tile') : null;
       if (durTile && typeof durTile.setAttribute === 'function') {
         durTile.setAttribute('title', _t('widget.tripRoute.durationEstimated',
@@ -922,7 +927,6 @@
       return opened;
     }
     var subBase = wps.length + ' ' + _t('widget.tripRoute.waypoints', 'Waypoints');
-    var checkInLabel = _t('widget.tripRouteFull.checkIn', 'Check in');
 
     /**
      * Every id a check-in record for stop i can carry: the store's canonical
@@ -1211,22 +1215,14 @@
         var wpLabel = _wpIsReturnToOrigin
           ? _t('widget.tripRoute.returnToStart', 'Return to start')
           : wpName;
-        var rowCheckInText = checkInLabel || _t('widget.tripRoute.checkIn', 'Check in');
-        var rowCheckInAriaLabel = _t('widget.tripRoute.checkIn', 'Check in');
-        if (data && data._derivedReturnTrip && wps.length === 2) {
-          var startPid = _wpId(WC, wps[0], 0);
-          var departedNow = !!(now && now.passed && now.passed[startPid]);
-          rowCheckInAriaLabel = (i === 0 && !departedNow)
-            ? _t('widget.activeTrip.route.checkInStart', 'Check In at Start')
-            : _t('widget.activeTrip.route.checkInReturn', 'Check In Return');
-          // When departed, start row is done (no button) and return row gets return label.
-          if (i === 0 && departedNow) rowCheckInAriaLabel = _t('widget.activeTrip.route.checkInStart', 'Check In at Start');
-        } else if (i === wps.length - 1 && wps.length > 1) {
-          rowCheckInAriaLabel = _t('widget.activeTrip.route.checkInDestination', 'Check In Destination');
-        }
+        // ONE label for the same press on every row (user audit 2026-11-21):
+        // the rows said "Check in", "Check In Destination" and "Check In at
+        // Start" for one action. The row already names its stop in the
+        // accessible name, so the visible word does not have to.
+        var rowCheckInText = _t('widget.tripRoute.checkIn', 'Check in');
         // Word-order-safe accessible name: the visible label first, then the
         // stop it belongs to (WCAG 2.5.3: the visible text starts the name).
-        var checkInAria = rowCheckInAriaLabel + ' · ' + wpLabel;
+        var checkInAria = rowCheckInText + ' · ' + wpLabel;
         rows += '<div class="' + cls + '" role="listitem">'
           + '<span class="trf-wp-idx" aria-hidden="true">' + (i + 1) + '</span>'
           + '<div class="trf-wp-body">'
@@ -1419,29 +1415,40 @@
           else { status = _t('widget.tripRoute.paceOnPace', 'On pace'); statusCls += ' trf-pace-status--ok'; }
         }
 
+        // When the plan is dead, the plan range is noise: the status chip, the
+        // ETA and the lateness already say it three different ways. One alarm.
+        var planDead = planPast || neededUnrealistic;
         var parts = [];
         parts.push('<span class="trf-pace-main"><span class="trf-pace-lbl">' + _esc(_t('widget.tripRoute.paceLabel', 'Pace')) + '</span>');
         if (curKph > 0) parts.push('<span class="trf-pace-val">' + _esc(_t('widget.tripRoute.paceCurrent', 'Now {pace}').replace('{pace}', _fmtPace(curKph))) + '</span>');
         parts.push('</span>');
         if (status) parts.push('<span class="' + statusCls + '">' + _esc(status) + '</span>');
         parts.push('<span class="trf-pace-sub">');
-        parts.push('<span class="trf-pace-range">' + _esc(_t('widget.tripRoute.pacePlanned', 'Plan {range}').replace('{range}', rangeTxt)) + '</span>');
+        if (!planDead) {
+          parts.push('<span class="trf-pace-range">' + _esc(_t('widget.tripRoute.pacePlanned', 'Plan {range}').replace('{range}', rangeTxt)) + '</span>');
+        }
         if (remainingKm > 0.05) {
-          if (planPast || neededUnrealistic) {
-            var _unreach = _t('widget.tripRoute.pacePlanUnreachable', 'Planned arrival no longer reachable');
+          if (planDead) {
+            var _unreach = '';
             if (curKph > 0) {
               var _etaMs = nowMs + (remainingKm / curKph) * 3600000;
               try {
                 // A clock time alone is ambiguous on a multi-day trip (04:53 —
                 // today? tomorrow?), so the ETA carries its day.
                 var _etaTxt = new Date(_etaMs).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-                if (_etaTxt) _unreach += ' · ' + _t('widget.tripRoute.paceEtaNow', 'ETA ~{time}').replace('{time}', _etaTxt);
+                if (_etaTxt) _unreach = _t('widget.tripRoute.paceEtaNow', 'ETA ~{time}').replace('{time}', _etaTxt);
               } catch (_) {}
               if (plannedEndMs > 0 && _etaMs > plannedEndMs) {
                 var _lateSec = Math.round((_etaMs - plannedEndMs) / 1000);
-                if (_lateSec > 60) _unreach += ' · ' + _t('widget.tripRoute.paceLate', '~{time} late').replace('{time}', _fmtDuration(_lateSec));
+                if (_lateSec > 60) {
+                  var _lateTxt = _t('widget.tripRoute.paceLate', '~{time} late').replace('{time}', _fmtDuration(_lateSec));
+                  _unreach = _unreach ? (_unreach + ' · ' + _lateTxt) : _lateTxt;
+                }
               }
             }
+            // No observed pace to project from: the honest statement is the
+            // one fact left, that the planned arrival has passed.
+            if (!_unreach) _unreach = _t('widget.tripRoute.pacePlanUnreachable', 'Planned arrival no longer reachable');
             parts.push('<span class="trf-pace-range">' + _esc(_unreach) + '</span>');
           } else if (neededKph > 0) {
             parts.push('<span class="trf-pace-range">' + _esc(_t('widget.tripRoute.paceNeeded', 'Need {pace} to stay on plan').replace('{pace}', _fmtPace(neededKph))) + '</span>');
@@ -1553,12 +1560,19 @@
         barHtml = '<div class="trf-legend-bar' + (onBreakL ? ' is-break' : '') + '" aria-hidden="true"><span class="trf-legend-bar-fill" style="width:' + fillPct.toFixed(2) + '%"></span>' + marks + '</div>';
       }
 
+      // A swatch for a colour that is not on the map is a lie: before the first
+      // check-in nothing is green, so the key does not claim a walked track.
+      var anyDone = false;
+      for (var adi = 0; adi < wps.length; adi++) {
+        if (now && now.passed && now.passed[_wpId(WC, wps[adi], adi)]) { anyDone = true; break; }
+      }
       legendEl.innerHTML = barHtml
         + (hasPos
           ? '<span class="trf-legend-key"><span class="trf-legend-dot" aria-hidden="true"></span>' + _esc(youKey) + '</span>'
           : '')
-        + '<span class="trf-legend-key">'
-          + '<span class="trf-legend-dash" aria-hidden="true"></span>' + _esc(doneKey) + '</span>'
+        + (anyDone
+          ? '<span class="trf-legend-key"><span class="trf-legend-dash" aria-hidden="true"></span>' + _esc(doneKey) + '</span>'
+          : '')
         + (nextIdx >= 0
           ? '<span class="trf-legend-key">'
             + '<span class="trf-legend-dash trf-legend-dash--ahead" aria-hidden="true"></span>' + _esc(aheadKey) + '</span>'
