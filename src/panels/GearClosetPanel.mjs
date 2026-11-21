@@ -4139,17 +4139,28 @@
   }
 
   /* ── Event binding ─────────────────────────────────────────────── */
+  // One photo-fallback listener per slot. _bindEvents runs on EVERY
+  // mount/re-render, so registering again stacked a second capture handler for
+  // the same `error`: the first swapped the broken viewer for a glyph chip,
+  // then the second called replaceChild on a button whose parent was already
+  // gone and crashed the mount (reported as "can't access property
+  // replaceChild, btn.parentNode is null").
+  var _imgFallbackSlots = typeof WeakSet === 'function' ? new WeakSet() : null;
   function _bindEvents(slotEl) {
     // A product photo that fails to load (a 410 from the retailer, a dead
     // CDN) must not leave a blank 1x1 tile where the item's visual belongs.
     // Capture phase: image `error` events do not bubble, and no inline
     // onerror is introduced (AGENTS.md §3.6) — the same seam the Gear Pack
     // widget uses.
-    slotEl.addEventListener('error', function (ev) {
+    function _onNameImgError(ev) {
       var img = ev && ev.target;
       if (!img || !img.classList || !img.classList.contains('gc-td-name-img')) return;
       var btn = img.parentNode;
       if (!btn || !btn.classList || !btn.classList.contains('gc-td-name-visual')) return;
+      // A re-render can detach the button before this handler runs (and a
+      // stale node must never be replaced): bail instead of replacing a node
+      // with no parent.
+      if (!btn.parentNode || (slotEl.contains && !slotEl.contains(btn))) return;
       var name = btn.getAttribute('data-gc-img-name') || '';
       var items = _readItems();
       var item = null;
@@ -4162,7 +4173,13 @@
       chip.setAttribute('aria-hidden', 'true');
       chip.innerHTML = _itemGlyph(item || { name: name });
       btn.parentNode.replaceChild(chip, btn);
-    }, true);
+    }
+    if (!_imgFallbackSlots) {
+      slotEl.addEventListener('error', _onNameImgError, true);
+    } else if (!_imgFallbackSlots.has(slotEl)) {
+      _imgFallbackSlots.add(slotEl);
+      slotEl.addEventListener('error', _onNameImgError, true);
+    }
 
     // Open full button (condensed) — canonical bottom CTA
     var openFullBtn = slotEl.querySelector('#gc-open-full');

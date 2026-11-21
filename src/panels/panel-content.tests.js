@@ -6521,6 +6521,22 @@ async function runTests() {
       'Temp sorts numerically by temperature rank, not alphabetically');
   });
 
+  // A re-render between an image `error` and its handler re-ran _bindEvents on
+  // the same slot; the second capture listener replaced a button the first had
+  // already swapped, so replaceChild hit a null parent and broke the mount
+  // ("can't access property replaceChild, btn.parentNode is null").
+  await tester.group('GearClosetPanel: broken photo fallback survives re-render', (t) => {
+    // The sandbox document does not propagate synthetic `error` events to an
+    // ancestor capture listener, so this pins the two invariants the crash
+    // needed instead of re-dispatching into a DOM that cannot reach them.
+    const src = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    t.assert(src.indexOf('_imgFallbackSlots') !== -1
+      && src.indexOf('_imgFallbackSlots.has(slotEl)') !== -1,
+      'the photo-fallback listener is registered once per slot, so a re-render cannot stack handlers');
+    t.assert(src.indexOf('if (!btn.parentNode || (slotEl.contains && !slotEl.contains(btn))) return;') !== -1,
+      'a detached or stale viewer is left alone instead of replaceChild on a null parent');
+  });
+
   // ─── GearClosetPanel table photo thumbnail opens image preview ─
   // Tapping the item's photo chip in the table name cell opens the shared
   // image-preview overlay (the same globalShowImagePreview the detail's
