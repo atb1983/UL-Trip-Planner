@@ -315,6 +315,13 @@ var TP_CSS = ''
   + '.tp-metric-item > span[aria-hidden="true"]{display:inline-flex;align-items:center;justify-content:center;line-height:1;flex-shrink:0}'
   + '.tp-metric-item .ul-ico-svg{display:block}'
   + '.tp-metric-item strong{font-family:var(--font-display,"Sora",sans-serif);font-size:11.5px;font-weight:800;color:var(--text-primary,#f8fafc)}'
+  // The live water cell is a BUTTON (user request 2026-11-21): the row's cells
+  // are otherwise plain text, so a real button would have arrived with the
+  // platform's chrome. Reset it to the cell it already looked like, and give it
+  // the shared hover/focus language.
+  + '.tp-metrics .tp-metric-item[type="button"]{-webkit-appearance:none;appearance:none;margin:0;padding:0 2px;border:0;background:none;font:inherit;color:inherit;cursor:pointer;border-radius:6px}'
+  + '.tp-metrics .tp-metric-item[type="button"]:hover strong{color:var(--accent,#22d3ee)}'
+  + '.tp-metrics .tp-metric-item[type="button"]:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
   // Collapsed mini-preview (user request: the mini widget showed a BLANK
   // body — WidgetActionMenu's collapse hides every wrapper child except
   // .w-h and .widget-mini-preview, and Trip Dialer shipped neither). The
@@ -3717,6 +3724,27 @@ function _wireRadarCellClick(slotEl) {
 // would die with its own innerHTML. The seam that owns the row —
 // `atTimelineFocusRow` in the Active Trip view — switches to the Timeline tab
 // and scrolls to it; this surface never builds a second copy of that route.
+// ── The live water cell is a DOOR ──────────────────────────────────────────
+// User request 2026-11-21: tapping it should do the same as the Trip Dialer
+// card's Water cell — open the on-trail intake log. The card owns that
+// resolution (window.TripDialerCompanionCard.runTrailAction), the shell loads
+// that bridge before this widget, so this surface delegates rather than growing
+// a second copy of the same sequence.
+function _wireWaterDoor(slotEl) {
+  if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+  var btn = null;
+  try { btn = slotEl.querySelector('#tp-metric-water'); } catch (_) { btn = null; }
+  if (!btn || btn._tpWaterWired || typeof btn.addEventListener !== 'function') return;
+  btn._tpWaterWired = true;
+  btn.addEventListener('click', function (ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    try {
+      var TDC = (typeof window !== 'undefined') ? window.TripDialerCompanionCard : null;
+      if (TDC && typeof TDC.runTrailAction === 'function') TDC.runTrailAction('trail-water');
+    } catch (_) { /* the card reports what it could not open */ }
+  });
+}
+
 function _wireProgressMarkClick(slotEl) {
   if (!slotEl || typeof slotEl.addEventListener !== 'function') return;
   if (slotEl.__tpTlMarkWired) return;
@@ -5751,7 +5779,11 @@ function mountTripDialerWidget(slotEl, props) {
       // with the plugin: a user who switched Hydration & Nutrition off must not
       // be shown a bare "0.7L" for a feature they do not have (same rule the
       // radar cells follow — skipped, never shown dangling).
-      + (isPluginEnabled('hydrationNutrition') ? '<div class="tp-metric-item" title="' + _esc(waterTitle) + '"><span aria-hidden="true">💧</span> <strong data-bind="tp-water">' + waterTxt + '</strong></div>' : '')
+      // THE WATER CELL IS A DOOR (user request 2026-11-21: tapping it should do
+      // "the same" as the Trip Dialer card's Water cell). It delegates to the
+      // card's own resolver through the bridge the shell already loads, so the
+      // two surfaces cannot drift onto different logging surfaces.
+      + (isPluginEnabled('hydrationNutrition') ? '<button type="button" id="tp-metric-water" class="tp-metric-item" title="' + _esc(waterTitle) + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.waterDoorAria', 'Water · open the intake log')) + '"><span aria-hidden="true">💧</span> <strong data-bind="tp-water">' + waterTxt + '</strong></button>' : '')
       + '<div class="tp-metric-item" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveElapsedTitle', 'Elapsed since deployment')) + '"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgClock || '⏱️') + '</span> <strong data-bind="tp-elapsed">' + elapsedTxt + '</strong></div>'
       // Sunrise/sunset are the WEATHER plugin's numbers, so the cell goes with
       // the plugin: a user who switched the forecast off must not be handed an
@@ -5966,6 +5998,7 @@ function mountTripDialerWidget(slotEl, props) {
   _wireCardInspectorClick(slotEl);
   _wireRadarCellClick(slotEl);
   _wireProgressMarkClick(slotEl);
+  _wireWaterDoor(slotEl);
 
   // Set bindings explicitly on slot DOM
   setBind(slotEl, 'tp-active-name', trailhead);
