@@ -1190,10 +1190,11 @@ async function runTests() {
 
     const m1 = new ShellMode();
     t.assert(m1.currentMode === 'dashboard', 'default currentMode = dashboard');
-    t.assert(m1.VALID_MODES.size === 3, 'VALID_MODES has 3 entries');
+    t.assert(m1.VALID_MODES.size === 4, 'VALID_MODES has 4 entries');
     t.assert(m1.VALID_MODES.has('dashboard'), 'VALID_MODES includes dashboard');
     t.assert(m1.VALID_MODES.has('designing'), 'VALID_MODES includes designing');
     t.assert(m1.VALID_MODES.has('deployed'), 'VALID_MODES includes deployed');
+    t.assert(m1.VALID_MODES.has('field'), 'VALID_MODES includes field (FM-2 phone companion)');
 
     const m2 = new ShellMode();
     t.assert(m2.currentMode === 'dashboard', 'second instance also defaults to dashboard');
@@ -5423,10 +5424,13 @@ async function runTests() {
       && /rail-section-divider[\s\S]*position: absolute[\s\S]*inset: 0/.test(railHtml)
       && !/rail-category-separator\s*\{/.test(railHtml),
       'icon-only mode uses an explicit full-width separator track without negative spacing');
-    t.assert(railMountsSrc.includes('<li>\n      <button\n        type="button"\n        role="tab"')
-      && !railMountsSrc.includes('<li role="presentation">\n      <button\n        type="button"\n        role="tab"')
-      && railMountsSrc.includes('<li>\n            <button type="button" role="tab"'),
-      'sidebar button list items do not use redundant role="presentation" wrappers');
+    // FM-1: the tab <li> now carries the phone-overflow marker, so the check
+    // tracks that seam instead of a bare `<li>`. Intent is unchanged: one list
+    // item wrapping each role="tab" button, with no redundant presentation role.
+    t.assert(/<li\$\{_overflowAttr\(tab\.id\)\}>\s*<button\s+type="button"\s+role="tab"/.test(railMountsSrc)
+      && /railMountsSrc|'<li' \+ _overflowAttr\(tab\.id\) \+ '>'/.test(railMountsSrc)
+      && !railMountsSrc.includes('<li role="presentation">'),
+      'sidebar button list items carry the overflow marker without redundant role="presentation" wrappers');
     t.assert(railMountsSrc.includes('categoryGroupsHtml')
       && railMountsSrc.includes('tab.category')
       && railMountsSrc.includes('tab.subtext')
@@ -7027,6 +7031,30 @@ async function runTests() {
     // The shared rule must neutralize them (AGENTS.md §5.4 convention).
     t.assert(/\.rail-sheet-close,\s*\.rail-sheet-full,\s*\.rail-sheet-back\s*\{[\s\S]*?width:\s*auto;[\s\S]*?margin:\s*0;[\s\S]*?flex:\s*0\s+0\s+auto;/.test(shellHtml),
       'rail-sheet head buttons neutralize the legacy button{width:100%;margin-top:25px} leak (single centered row)');
+
+    // ── FM-1: five tabs + a More sheet on the phone bar ──────────────
+    // The bar used to carry every rendered tab and scroll sideways; the
+    // overflow tabs now leave the bar (CSS) but keep their rows, and the
+    // sheet lists the same catalogue.
+    const railMounts = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'RailMounts.mjs'), 'utf8');
+    t.assert(/const MOBILE_PRIMARY_TAB_IDS = \{[\s\S]*?dashboard: \['overview', 'trip-designer', 'trips', 'gear', 'travelHelper'\][\s\S]*?deployed: \['briefing', 'active', 'summary', 'gear-checklist', 'travelHelper'\]/.test(railMounts),
+      'the bar has a named five-tab primary list per mode (got a count or a different set)');
+    t.assert(/data-rail-overflow/.test(railMounts),
+      'tabs outside the primary list are marked for the bar to hide');
+    t.assert(/class="rail-more-trigger" id="rail-more-trigger"[\s\S]*?aria-expanded="false"[\s\S]*?aria-controls="rail-more-sheet"/.test(railMounts),
+      'the bar carries a More trigger wired to the sheet (aria-expanded + aria-controls)');
+    t.assert(/role="dialog" aria-modal="true" aria-labelledby="rail-more-title"/.test(railMounts),
+      'the sheet is a labelled modal dialog, not a bare list');
+    t.assert(/data-rail-more-tab="' \+ escapeRailText\(tab\.id\)/.test(railMounts),
+      'every rendered tab has a row in the sheet (same catalogue, so no second list to drift)');
+    t.assert(/function _wireRailMoreSheet/.test(railMounts) && /_wireRailMoreSheet\(container\);/.test(railMounts),
+      'the sheet is wired on every rail render');
+    t.assert(/\[\s*data-rail-overflow="1"\s*\]\s*\{\s*display:\s*none !important;/.test(railHtml),
+      'the ≤480px stylesheet hides overflow tabs from the bar');
+    t.assert(/rail-more-item\s*\{[\s\S]*?min-height: 44px !important/.test(railHtml),
+      'sheet rows meet the 44px touch target floor');
+    t.assert(/rail-more-panel\s*\{[\s\S]*?env\(safe-area-inset-bottom\)/.test(railHtml),
+      'the sheet clears the home indicator');
   });
 
   // ─── 27. InspectorSlot: focus restoration (mobile-shell-audit Phase C) ──
@@ -7313,6 +7341,48 @@ async function runTests() {
     t.assert(shellSrc.indexOf('/js/services/WeatherHazards.mjs')
         < shellSrc.indexOf('include(\'src/views/TripDesignerView.html\')'),
       'WeatherHazards loads before the designer view (Conditions score) mounts');
+  });
+
+  // ─── FM-2: Field Mode is the phone surface ───────────────────────────
+  // The mode is derived from the viewport, the surface reads existing owners,
+  // and neither introduces a new global or storage key — assert all three so
+  // the companion cannot drift into being a second app.
+  await tester.group('field mode: small screens get the phone companion surface (FM-2)', (t) => {
+    const modeSrc = fs.readFileSync(path.join(SHELL_DIR, 'shellMode.mjs'), 'utf8');
+    t.assert(/VALID_MODES = new Set\(\[[^\]]*'field'/.test(modeSrc),
+      "ShellMode accepts 'field'");
+    t.assert(/FIELD_MODE_BREAKPOINT_PX = 480/.test(modeSrc)
+      && modeSrc.includes('matchMedia(`(max-width: ${FIELD_MODE_BREAKPOINT_PX}px)`)'),
+      'the phone gate is one 480px matchMedia query, not a user-agent guess');
+    t.assert(modeSrc.includes("if (stored !== 'designing' && this._isPhone()) return 'field';"),
+      'a phone viewport resolves field mode unless the user is mid-design');
+    t.assert(modeSrc.includes("mode !== 'designing' && mode !== 'field'"),
+      'field is never persisted — widening the window returns to the stored mode');
+    t.assert(modeSrc.includes("case 'field':     return '📱 FIELD MODE'"),
+      'field mode has its own footer label');
+
+    const fieldSrc = fs.readFileSync(path.join(SHELL_DIR, '..', '..', 'js', 'field-mode.mjs'), 'utf8');
+    t.assert(fieldSrc.includes('window.atTimelineNextIntake')
+      && fieldSrc.includes('gearPackChecklistProgress')
+      && fieldSrc.includes('hnpConsumptionStore'),
+      'the field surface reads the existing owners (next intake, pack progress, consumption store)');
+    t.assert(!/window\.global[A-Z]/.test(fieldSrc.replace(/window\.globalShellMode|window\.globalShowPanel|window\.globalMountDashboardView|window\.global[A-Za-z]+View/g, '')),
+      'field mode adds no new window.* global');
+    t.assert(fieldSrc.includes("'data-field-tab'") && fieldSrc.includes("setAttribute('role', 'tab')"),
+      'the field tab bar is a real tablist');
+    t.assert(fieldSrc.includes("getElementById('shell-canvas')"),
+      'the surface mounts into the shell canvas, not a parallel root');
+
+    const shellSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'views', 'index-shell.html'), 'utf8');
+    t.assert(shellSrc.includes("import '/js/field-mode.mjs';"),
+      'index-shell loads the field surface module');
+    const fieldCss = fs.readFileSync(path.join(SHELL_DIR, '..', 'styles', 'styles', '_field-mode.css'), 'utf8');
+    t.assert(fieldCss.includes('#shell.shell-mode-field #shell-rail')
+      && fieldCss.includes('min-height: 44px'),
+      'field mode hides the rail bar and keeps 44px targets');
+    const stylesSrc = fs.readFileSync(path.join(SHELL_DIR, '..', 'styles', 'Styles.html'), 'utf8');
+    t.assert(stylesSrc.includes('.field-shell'),
+      'the built stylesheet carries the field surface rules');
   });
 
   return tester.report();

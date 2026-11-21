@@ -2097,6 +2097,13 @@
   // `globalThis.ActivityIcons`, the one owner of the activity glyphs and tints.
   import '/js/activity-icons.mjs';
   import '/js/views/trip-designer/mount.mjs';
+  /* FM-2 — Field Mode: the phone companion surface (docs/04-ops/FIELD_MODE_PLAN.md).
+     Evaluated here so its `globalShellMode.onChange` subscription exists before the
+     bootstrap calls `globalMountShell()`; the module itself is a no-op unless
+     ShellMode resolved 'field' (phone viewport, no explicit ?mode=). It reads the
+     timeline/pack/consumption seams and publishes through TripDialed.register —
+     no new window.* global. */
+  import '/js/field-mode.mjs';
   /* Trip weather envelope, resolved at EVERY boot rather than only inside the
      Trip Designer. The envelope is the trip's overall weather (coldest low,
      peak wind, route-wide hazards); the gear pack widens its weather band by it

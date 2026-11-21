@@ -95,6 +95,26 @@ function _railT(key, fallback) {
   return resolveText(key, fallback || key);
 }
 
+/**
+ * THE PHONE BAR SHOWS FIVE TABS AND A MORE SHEET (FM-1, user request
+ * 2026-11-21: "4-5 primary bottom tabs plus a More sheet").
+ *
+ * ≤480px used to put EVERY rendered tab in the bar and let it scroll sideways
+ * (15+ dashboard tabs, 8 deployed ones) — a strip, not a navigation. These are
+ * the tabs that stay on the bar; everything else is still rendered, marked
+ * `data-rail-overflow="1"` and hidden by CSS at that width, and listed in the
+ * More sheet. Nothing is removed from the DOM, so routing, badges and the
+ * keyboard model are exactly what they were.
+ *
+ * A list, not a count: "the first five rendered" would move when a plugin is
+ * switched off, and the one tab a walker needs (Gear Checklist / Active Trip)
+ * must not be the one a reorder pushes off the bar.
+ */
+const MOBILE_PRIMARY_TAB_IDS = {
+  dashboard: ['overview', 'trip-designer', 'trips', 'gear', 'travelHelper'],
+  deployed: ['briefing', 'active', 'summary', 'gear-checklist', 'travelHelper'],
+};
+
 /** Localized label for a rail tab (keyed by stable tab id). */
 function _railTabLabel(tab) {
   return _railT('sidebar.tab.' + tab.id, (tab && tab.label) || tab.id);
@@ -742,6 +762,67 @@ function setActiveTab(container, tabId) {
  * the rendering seam so compact mode is never dependent on browser tooltip
  * behaviour.
  */
+/**
+ * The phone bar's More sheet (FM-1): open/close, focus, and delegation.
+ *
+ * ONE behaviour: a press inside the sheet finds the real tab button in the
+ * rail and clicks it, so the sheet cannot route anywhere the button would not.
+ * Focus goes to the sheet's first control on open and back to the trigger on
+ * close; Tab cycles inside the dialog; Escape closes. The sheet is phone-only
+ * (CSS), and `hidden` is the single source of "is it open".
+ */
+function _wireRailMoreSheet(container) {
+  if (!container || typeof container.querySelector !== 'function') return;
+  var trigger = container.querySelector('#rail-more-trigger');
+  var sheet = container.querySelector('#rail-more-sheet');
+  if (!trigger || !sheet || typeof trigger.addEventListener !== 'function') return;
+  var lastFocus = null;
+  var setOpen = function (open) {
+    if (open) sheet.removeAttribute('hidden');
+    else sheet.setAttribute('hidden', '');
+    trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) {
+      lastFocus = (typeof document !== 'undefined') ? document.activeElement : null;
+      var first = sheet.querySelector('.rail-more-item, .rail-more-close');
+      if (first && typeof first.focus === 'function') {
+        try { first.focus(); } catch (_) { /* focus is best-effort */ }
+      }
+      return;
+    }
+    if (lastFocus && typeof lastFocus.focus === 'function') {
+      try { lastFocus.focus(); } catch (_) { /* focus is best-effort */ }
+    }
+    lastFocus = null;
+  };
+  trigger.addEventListener('click', function (e) {
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    setOpen(sheet.hasAttribute('hidden'));
+  });
+  sheet.addEventListener('click', function (e) {
+    var t = e && e.target;
+    if (!t || typeof t.closest !== 'function') return;
+    if (t.closest('[data-rail-more-close]')) { setOpen(false); return; }
+    var row = t.closest('[data-rail-more-tab]');
+    if (!row) return;
+    var id = row.getAttribute('data-rail-more-tab');
+    setOpen(false);
+    var target = container.querySelector('.rail-tab[data-tab="' + id + '"]');
+    if (target && typeof target.click === 'function') target.click();
+  });
+  sheet.addEventListener('keydown', function (e) {
+    if (!e) return;
+    if (e.key === 'Escape') { e.preventDefault(); setOpen(false); return; }
+    if (e.key !== 'Tab') return;
+    var items = sheet.querySelectorAll('button');
+    if (!items.length) return;
+    var first = items[0];
+    var last = items[items.length - 1];
+    var active = (typeof document !== 'undefined') ? document.activeElement : null;
+    if (e.shiftKey && active === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+  });
+}
+
 function removeRailTabTooltips(container) {
   if (!container || typeof container.querySelectorAll !== 'function') return;
   const buttons = container.querySelectorAll('.rail-tab');
@@ -942,6 +1023,18 @@ function globalMountRail(container) {
     const isDeployed = mode === 'deployed';
     const defaultTab = isDeployed ? DEFAULT_ACTIVE_TAB : tabList[0].id;
 
+    // The bar's members (see MOBILE_PRIMARY_TAB_IDS). Everything else keeps
+    // its row in the DOM and gains `data-rail-overflow`, which is what the
+    // ≤480px stylesheet hides and what the More sheet lists.
+    const _mobilePrimary = MOBILE_PRIMARY_TAB_IDS[mode] || MOBILE_PRIMARY_TAB_IDS.dashboard;
+    const _overflowIds = {};
+    tabList.forEach(function (t) {
+      if (t && t.id && _mobilePrimary.indexOf(t.id) === -1) _overflowIds[t.id] = true;
+    });
+    const _overflowAttr = function (id) {
+      return _overflowIds[id] ? ' data-rail-overflow="1"' : '';
+    };
+
     // Tabs that use gray-only badges (stay gray even when selected).
     // These show informational counts without the cyan selected-state accent.
     var _GRAY_BADGE_TABS = ['crew', 'stats', 'achievements', 'gear-closet', 'trip-history'];
@@ -1127,7 +1220,7 @@ function globalMountRail(container) {
         ? '<li class="rail-separator" role="separator" aria-orientation="horizontal"></li>'
         : '';
       return sepHtml + `
-    <li>
+    <li${_overflowAttr(tab.id)}>
       <button
         type="button"
         role="tab"
@@ -1197,7 +1290,7 @@ function globalMountRail(container) {
         // breadcrumbs (← Dashboard / ← Trip Designer) replace rail nav.
         pinnedTopHtml = (DEPLOYED_PINNED_TOP && DEPLOYED_PINNED_TOP.length)
           ? DEPLOYED_PINNED_TOP.map(function (tab) {
-              return `<li>
+              return `<li${_overflowAttr(tab.id)}>
             <button type="button" role="tab" class="rail-tab" data-tab="${escapeRailText(tab.id)}" aria-selected="false" tabindex="-1" aria-label="${escapeRailText(_railTabLabel(tab))}" data-i18n-aria-label="sidebar.tab.${escapeRailText(tab.id)}">
               <span class="rail-icon-wrap">
                 ${_railIconHtml(tab)}
@@ -1221,7 +1314,7 @@ function globalMountRail(container) {
           var packStatus = tab.id === 'gear-checklist'
             ? '<span class="rail-pack-status" data-pack-status-for="gear-checklist" aria-live="polite"></span>'
             : '';
-          return '<li>' +
+          return '<li' + _overflowAttr(tab.id) + '>' +
              '<button type="button" role="tab" class="rail-tab" data-tab="' + escapeRailText(tab.id) + '" aria-selected="' + (tab.id === defaultTab ? 'true' : 'false') + '" tabindex="' + (tab.id === defaultTab ? '0' : '-1') + '" aria-label="' + escapeRailText(_railTabLabel(tab)) + '" data-i18n-aria-label="sidebar.tab.' + escapeRailText(tab.id) + '">' +
               '<span class="rail-icon-wrap">' +
                 // The DEPLOYED rail used to paint the raw emoji here while the
@@ -1272,7 +1365,7 @@ function globalMountRail(container) {
         bottomHtml = sepMarker
           + footerToolTabs.map(function (tab) { return deployedTabHtml(tab, { footerSlot: true }); }).join('')
           + DEPLOYED_PINNED_BOTTOM.map(function (tab) {
-          return `<li>
+          return `<li${_overflowAttr(tab.id)}>
             <button type="button" role="tab" class="rail-tab" data-tab="${escapeRailText(tab.id)}" aria-selected="false" tabindex="-1" aria-label="${escapeRailText(_railTabLabel(tab))}" data-i18n-aria-label="sidebar.tab.${escapeRailText(tab.id)}">
               <span class="rail-icon-wrap">
                 <span aria-hidden="true">${escapeRailText(tab.icon)}</span>
@@ -1292,6 +1385,32 @@ function globalMountRail(container) {
           <span class="rail-ctx-dots" aria-hidden="true"><span></span><span></span><span></span></span>
         </button>`
       : '';
+
+    // ── The More sheet: EVERY tab, from the SAME catalogue ────────────
+    // The sheet lists what the rail rendered, so a plugin that is switched
+    // off disappears from both, and a press delegates to the real tab's own
+    // click handler (no second routing table to keep in step).
+    var railMoreHtml = (isDashboard || isDeployed) ? `
+      <button type="button" class="rail-more-trigger" id="rail-more-trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="rail-more-sheet" aria-label="${escapeRailText(_railT('sidebar.more', 'More'))}" title="${escapeRailText(_railT('sidebar.more', 'More'))}" data-i18n-aria-label="sidebar.more" data-i18n-title="sidebar.more">
+        <span aria-hidden="true">\u22EF</span>
+      </button>
+      <div class="rail-more-sheet" id="rail-more-sheet" hidden>
+        <div class="rail-more-backdrop" data-rail-more-close></div>
+        <div class="rail-more-panel" role="dialog" aria-modal="true" aria-labelledby="rail-more-title">
+          <div class="rail-more-head">
+            <span class="rail-more-title" id="rail-more-title" data-i18n="sidebar.moreTitle">${escapeRailText(_railT('sidebar.moreTitle', 'All sections'))}</span>
+            <button type="button" class="rail-more-close" data-rail-more-close aria-label="${escapeRailText(_railT('sidebar.moreClose', 'Close menu'))}" data-i18n-aria-label="sidebar.moreClose"><span aria-hidden="true">\u2715</span></button>
+          </div>
+          <ul class="rail-more-list">
+            ${tabList.map(function (tab) {
+              return '<li><button type="button" class="rail-more-item" data-rail-more-tab="' + escapeRailText(tab.id) + '">'
+                + '<span class="rail-more-ico" aria-hidden="true">' + _railIconHtml(tab) + '</span>'
+                + '<span class="rail-more-label">' + escapeRailText(_railTabLabel(tab)) + '</span>'
+                + '</button></li>';
+            }).join('')}
+          </ul>
+        </div>
+      </div>` : '';
 
     container.innerHTML = `
     <div class="rail-inner">
@@ -1324,8 +1443,11 @@ function globalMountRail(container) {
           ${bottomHtml}
         </ul>
       </div>` : ''}
+      ${railMoreHtml}
     </div>
   `;
+
+    _wireRailMoreSheet(container);
 
     // Do not allow stale markup from an older bundle or another rail helper
     // to reintroduce native title tooltips over compact-mode icons.
