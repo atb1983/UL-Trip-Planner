@@ -1018,6 +1018,9 @@ function _injectActiveTripStyles() {
     '.atf-wp-delta { font-size:9.5px; font-weight:700; }' +
     '.atf-wp-delta--up { color:#6ee7b7; }' +
     '.atf-wp-delta--down { color:#38bdf8; }' +
+    // The LEG between two stops (user request 2026-11-21): its own estimated
+    // time, quieter than the running distance beside it.
+    '.atf-wp-leg { font-size:9.5px; font-weight:700; color:#cbd5e1; }' +
     '.atf-wp-elev-wrap { text-align:right; }' +
     // RETIRED (2026-11-21, user request: "hide"): the stop-by-stop rail under
     // the route card is hidden, not deleted. The rows, their marks and their
@@ -4828,6 +4831,26 @@ function mountActiveTripFull(slotEl, props) {
     routeWpsHtml = '<div class="atf-rt-empty">'
       + _esc(_t('widget.activeTrip.route.empty', 'No stops yet — add a start and a destination in the trip designer.')) + '</div>';
   } else {
+    // The whole route's duration, read ONCE, so each leg's share is priced from
+    // the same figure the Duration tile states (no second estimate here).
+    var _routeDurSec = null;
+    try {
+      var _RHdur = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+      if (_RHdur && typeof _RHdur.routeDurationDisplay === 'function') {
+        var _durDisp = _RHdur.routeDurationDisplay(route || {});
+        if (_durDisp && typeof _durDisp.sec === 'number' && _durDisp.sec > 0) _routeDurSec = _durDisp.sec;
+      }
+    } catch (_) { _routeDurSec = null; }
+    var _fmtLegTime = function (sec) {
+      if (!(sec > 0)) return '';
+      try {
+        var H = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+        if (H && typeof H.fmtDuration === 'function') return H.fmtDuration(sec);
+      } catch (_) { /* fall through */ }
+      var h = Math.floor(sec / 3600);
+      var m = Math.round((sec % 3600) / 60);
+      return h > 0 ? (h + 'h ' + (m < 10 ? '0' : '') + m + 'm') : (m + 'm');
+    };
     for (var wpi = 0; wpi < routeWps.length; wpi++) {
       var rw = routeWps[wpi];
       // Role-based markers only (real semantics, user request): start 🅰️,
@@ -4837,12 +4860,27 @@ function mountActiveTripFull(slotEl, props) {
       var isLastWp = wpi === routeWps.length - 1;
       var ic = wpi === 0 ? '🚩' : (isLastWp ? '🏁' : '📍');
       var wpIcoCls = wpi === 0 ? ' atf-wp-ico--start' : (isLastWp ? ' atf-wp-ico--end' : ' atf-wp-ico--mid');
-      var wpBaseElev = (routeWps[0] && routeWps[0].elev != null) ? routeWps[0].elev : null;
-      var dElev = (rw.elev != null && wpBaseElev != null && wpi > 0) ? Math.round(rw.elev - wpBaseElev) : null;
+      // › BETWEEN stops (user request 2026-11-21): the badge and the time state
+      // the LEG this row closes — the climb or descent from the previous stop
+      // and how long that leg takes — not the running total from the trailhead.
+      // A leg with no data stays silent; nothing is estimated from zero.
+      var wpPrevElev = (wpi > 0 && routeWps[wpi - 1] && routeWps[wpi - 1].elev != null) ? routeWps[wpi - 1].elev : null;
+      var dElev = (rw.elev != null && wpPrevElev != null && wpi > 0) ? Math.round(rw.elev - wpPrevElev) : null;
       var elevBadge = dElev != null ? ' <span class="atf-wp-delta' + (dElev >= 0 ? ' atf-wp-delta--up' : ' atf-wp-delta--down') + '">(' + (dElev >= 0 ? '+' : '') + dElev + ' m)</span>' : '';
+      var wpPrevDist = (wpi > 0 && routeWps[wpi - 1] && routeWps[wpi - 1].dist != null) ? routeWps[wpi - 1].dist : null;
+      var legKm = (rw.dist != null && wpPrevDist != null) ? Math.max(0, rw.dist - wpPrevDist) : null;
+      var legTimeTxt = '';
+      if (legKm != null && _routeDurSec && routeDist != null && routeDist > 0) {
+        var _legTxt = _fmtLegTime(Math.round((legKm / routeDist) * _routeDurSec));
+        if (_legTxt) legTimeTxt = '<span class="atf-wp-leg">~' + _esc(_legTxt) + '</span>';
+      }
+      var wpMeta = '';
+      if (rw.dist != null) wpMeta += _fmtKm(rw.dist) + elevBadge;
+      else if (elevBadge) wpMeta += elevBadge.trim();
+      if (legTimeTxt) wpMeta += (wpMeta ? ' ' : '') + legTimeTxt;
       routeWpsHtml += '<div class="atf-wp-row"><div class="atf-wp-left"><span class="atf-wp-ico' + wpIcoCls + '">' + ic + '</span>' +
         '<div><strong>' + _esc(rw.name) + '</strong>' +
-        (rw.dist != null ? '<div class="atf-wp-meta">' + _fmtKm(rw.dist) + elevBadge + '</div>' : (elevBadge ? '<div class="atf-wp-meta">' + elevBadge + '</div>' : '')) +
+        (wpMeta ? '<div class="atf-wp-meta">' + wpMeta + '</div>' : '') +
         '</div></div>' +
         (rw.elev != null ? '<div class="atf-wp-elev-wrap"><div class="atf-wp-elev">' + Math.round(rw.elev) + ' m</div></div>' : '') +
         '</div>';
