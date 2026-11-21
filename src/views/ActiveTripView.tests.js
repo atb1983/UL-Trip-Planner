@@ -15279,6 +15279,12 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     tester.assert(startedPlaceHost.innerHTML.indexOf('data-at-tl-checkin=') !== -1,
       'a started trip offers the destination check-in again (got '
         + String(startedPlaceHost.innerHTML).slice(0, 300) + ')');
+    // THE START LOCATION IS A CHECK-IN TOO (user report 2026-11-21).
+    var startPointRow = (startedPlaceHost.innerHTML.match(/<button[^>]*data-at-tl-kind="startPoint"[^>]*>/) || [''])[0];
+    tester.assert(startPointRow.indexOf('data-at-tl-checkin="Ciudad Real, ES"') !== -1,
+      'a started trip offers its start location a check-in door (got ' + startPointRow + ')');
+    tester.assert(placeHost.innerHTML.indexOf('data-at-tl-kind="startPoint"') === -1,
+      'while before departure the start stays a plan row, not an action');
     // …and the inert rows SAY why (user request 2026-11-20): an unpressable row
     // with no reason reads as a broken one.
     tester.assert(placeHost.innerHTML.indexOf('at-tl-locked') !== -1
