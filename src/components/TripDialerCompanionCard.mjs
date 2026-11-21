@@ -1089,10 +1089,11 @@ function _renderOnTrailCard(params, phase) {
     + '<div class="br-card br-card--tripprep br-clickable br-ot-card" role="button" tabindex="0" data-trip-dialer-companion="1">'
     +   '<div class="br-card-head">'
     +     '<span class="br-card-title"><span class="br-chip">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgRocket || '') + '</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialer.title', 'Trip Dialer', {})) + (host ? '' : '<span class="br-card-sub">' + _tdccEsc(headSub) + '</span>') + '</span>'
-    // ORDER: open-full THEN collapse (user request 2026-11), the same order the
-    // Trip Score card's head uses — the ▾ toggle is the last control in the row,
-    // so the two card heads read the same way.
-    +     '<button type="button" class="wam-expand br-card-expand" data-wam-expand="TripDialer" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.expandAria', 'Open full view')) + '"><span aria-hidden="true" class="wam-expand-ico">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgExpand || '') + '</span></button>'
+    // NO ⛶ IN THE HEAD (user request 2026-11-21: "hide <svg …> in the trip
+    // dialer"). The card is its own door — a press opens the full view — and
+    // the widget chrome already carries the expand control for the same
+    // surface, so this copy was a second button for one action. Only the
+    // collapse toggle stays in the head.
     +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleAria', 'Toggle Trip Dialer details', {})) + '" title="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleTitle', 'Collapse/Expand', {})) + '">▾</button>'
     +   '</div>'
     +   '<div class="br-card-sep"></div>'
@@ -1236,12 +1237,9 @@ export function renderCompanionCardHtml(params) {
     + '<div class="br-card br-card--tripprep br-clickable" role="button" tabindex="0" data-trip-dialer-companion="1">'
     +   '<div class="br-card-head">'
     +     '<span class="br-card-title"><span class="br-chip">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgRocket || '') + '</span> ' + _tdccEsc(_tdccT('dashboard.widget.tripDialer.title', 'Trip Dialer')) + (phase === 'active' ? '<span class="br-card-sub">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.live', ' · Live')) + '</span>' : '') + '</span>'
-    // ORDER: open-full THEN collapse (user request 2026-11), the same order the
-    // v2 builder above this one and BriefingPanel's card use — ⛶ sits beside the
-    // title and ▾ is the LAST control in the row. This builder kept the old
-    // toggle-first order, so the same card read two different ways depending on
-    // which render path drew it.
-    +     '<button type="button" class="wam-expand br-card-expand" data-wam-expand="TripDialer" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.expandAria', 'Open full view')) + '"><span aria-hidden="true" class="wam-expand-ico">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgExpand || '') + '</span></button>'
+    // NO ⛶ IN THE HEAD — the same rule as the live builder above (user request
+    // 2026-11-21): the card press opens the full view and the widget chrome
+    // carries the expand control, so the head keeps only its ▾ toggle.
     +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleAria', 'Toggle Trip Dialer details')) + '" title="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleTitle', 'Collapse/Expand')) + '">▾</button>'
     +   '</div>'
     +   '<div class="br-card-sep"></div>'
