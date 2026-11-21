@@ -75,6 +75,9 @@
  * order dependency (`npm run audit:include-order`).
  */
 
+// The one announcement every reader of the trip's state can listen for.
+const TRIP_STATE_EVENT = 'td:trip-state';
+
 const LOCKED_KEY = 'is_mission_locked';
 const COMPLETED_KEY = 'is_mission_completed';
 // Abort is a COMPLETED trip with a reason-shaped stamp: a finished trip that
@@ -152,6 +155,18 @@ export function createTripLifecycle(options) {
     for (const fn of subscribers.slice()) {
       try { fn(next, previous); } catch (e) { console.warn('[tripLifecycle] subscriber threw', e); }
     }
+    // Cross-module announcement: EVERY surface that states the trip (the hero
+    // band, the route rows, the footer exits) re-reads the store instead of
+    // keeping its own copy. Without this, Stop trip / Finish / Reopen only
+    // looked right on the surface that pressed the button (user report
+    // 2026-11-21: the hero still said "Finished at Finish" after the record
+    // that finished it was taken back).
+    try {
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function'
+          && typeof window.CustomEvent === 'function') {
+        window.dispatchEvent(new window.CustomEvent(TRIP_STATE_EVENT, { detail: { state: next } }));
+      }
+    } catch (_) { /* no window events (Node tests) — non-fatal */ }
   }
 
   /** Was this completion an early stop? */
@@ -328,6 +343,7 @@ export function createTripLifecycle(options) {
     state, isLocked, isCompleted, isAborted,
     lock, unlock, complete, abort, reopen, clear, forget, restoreFromStorage,
     subscribe,
+    STATE_EVENT: TRIP_STATE_EVENT,
     _keys: { LOCKED_KEY, COMPLETED_KEY, ABORTED_KEY, ABORTED_AT_KEY },
   };
 }

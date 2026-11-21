@@ -20906,6 +20906,21 @@ function atInit() {
           } catch (_) { /* best-effort — never break the break flow */ }
         });
     } catch (_) {}
+    // The trip's lifecycle (start / finish / stop / reopen) is the same kind of
+    // fact as a check-in: the hero band must re-read it wherever the press came
+    // from. `TripLifecycle` announces every transition on this event, so the
+    // band cannot keep stating "Finished at X" after the trip was reopened.
+    try {
+      window.addEventListener(
+        (window.TripLifecycle && window.TripLifecycle.STATE_EVENT) || 'td:trip-state',
+        function () {
+          try {
+            var draft = atReadRawTripDraft();
+            atHydrateCurrentLoc(canvas, draft);
+            atSyncCurrentLocChip(canvas, draft);
+          } catch (_) { /* best-effort — never break a lifecycle transition */ }
+        });
+    } catch (_) {}
   }
   // Dependency-refresh rule (user request): when a widget's depended
   // plugin refreshes its data (PluginEventBus data:updated), the widget

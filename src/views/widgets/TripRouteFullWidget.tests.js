@@ -998,6 +998,24 @@ async function runTests() {
       'the next stop is stated in the key');
   });
 
+  // User request 2026-11-21: "need a single source of truth when it comes to
+  // check in, undos, finish trips and current waypoint". A check-in record is
+  // that source; undo and the lifecycle must announce, and every reader must
+  // re-read rather than keep its own copy.
+  await tester.group('16. One source of truth — undo and lifecycle announce to every reader', (t) => {
+    const lifeSrc = fs.readFileSync(
+      path.join(WIDGET_DIR, '..', '..', '..', 'src', 'stores', 'tripLifecycle.mjs'), 'utf8');
+    const atvSrc = fs.readFileSync(path.join(WIDGET_DIR, '..', 'ActiveTripView.mjs'), 'utf8');
+    t.assert(/STATE_EVENT: TRIP_STATE_EVENT/.test(lifeSrc) && /td:trip-state/.test(lifeSrc),
+      'the lifecycle publishes ONE state event');
+    t.assert(/new window\.CustomEvent\(TRIP_STATE_EVENT/.test(lifeSrc),
+      'and every transition announces it');
+    t.assert(/window\.TripLifecycle\.STATE_EVENT/.test(atvSrc),
+      'the hero band re-reads on that event, wherever the press came from');
+    t.assert(/ids\.push\(String\(WC\.RETURN_WP_ID\)\)/.test(mjsSrc),
+      'undoing a loop\u2019s closing stop clears the Return record too');
+  });
+
   return tester.report();
 }
 

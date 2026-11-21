@@ -752,6 +752,9 @@
       var mine = _wpId(WC, wps[i], i);
       if (mine != null) ids.push(String(mine));
       ids.push('wp-' + i);
+      // A loop closes at the store's own Return id: undoing the closing stop
+      // must clear THAT record too, or the trip keeps reading as finished.
+      if (i === wps.length - 1 && WC && WC.RETURN_WP_ID != null) ids.push(String(WC.RETURN_WP_ID));
       return ids;
     }
 
