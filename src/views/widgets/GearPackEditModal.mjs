@@ -235,6 +235,16 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-close{ position:relative; z-index:3; order:3; font-family:inherit;margin:0;width:auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.05);color:var(--text-primary,#f8fafc);font-size:16px;line-height:1;border-radius:10px;padding:8px 12px;cursor:pointer;transition:background 0.2s ease,border-color 0.2s ease;} ' +
     '.gp-em-close:hover{background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.28);} .gp-em-close:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
     '.gp-em-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;padding:18px 22px;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;align-content:start;} ' +
+    // Ghost debug disclosure (GearPackWidget `_gpGhostDebugNode`): a reconciliation
+    // surface with 32px+ summary hit area, never a pack control.
+    '.gp-ghost-debug{margin:10px 4px 4px;border-top:1px dashed rgba(255,255,255,0.14);padding-top:8px;font-size:11px;color:var(--text-tertiary,#94a3b8);} ' +
+    '.gp-ghost-debug-sum{cursor:pointer;display:flex;align-items:center;min-height:32px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;} ' +
+    '.gp-ghost-debug-sum:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
+    '.gp-ghost-debug-hint{margin:4px 0 6px;line-height:1.4;} ' +
+    '.gp-ghost-debug-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;} ' +
+    '.gp-ghost-debug-row{display:flex;justify-content:space-between;gap:8px;padding:4px 6px;border-radius:6px;background:rgba(255,255,255,0.04);} ' +
+    '.gp-ghost-debug-name{overflow-wrap:anywhere;} ' +
+    '.gp-ghost-debug-meta{opacity:0.8;white-space:nowrap;} ' +
     '.gp-em-main{border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:4px;} ' +
     // ONE FRAME, NOT TWO. The panel is the stage host, so it carries the frame
     // for the stages that paint their own content (Dead Weight, Summary). The
