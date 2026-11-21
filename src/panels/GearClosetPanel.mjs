@@ -2555,15 +2555,18 @@
     });
     var actSelectable = actKeys.filter(function (k) { return k !== 'any'; });
     // Canonical display order lives in GearKit (Walk/Walking, Hike/Hiking,
-    // Cycle/Cycling, Run/Running). Preserve any other tagged activities after
-    // these, in their existing canonical/content order.
+    // Cycle/Cycling, Run/Running). Show all canonical activities by default
+    // (like Gear Optimizer), even when count is 0, then append any other tagged
+    // activities found in content.
     var _kitAct = (typeof window !== 'undefined' && window.GearKit) ? window.GearKit : null;
     var _actChipOrder = (_kitAct && Array.isArray(_kitAct.ACT_DISPLAY_ORDER) && _kitAct.ACT_DISPLAY_ORDER.length)
       ? _kitAct.ACT_DISPLAY_ORDER.slice()
       : ['walk', 'hiking', 'cycling', 'running'];
     var _actOrdered = [];
     for (var _aco = 0; _aco < _actChipOrder.length; _aco++) {
-      if (actSelectable.indexOf(_actChipOrder[_aco]) !== -1) _actOrdered.push(_actChipOrder[_aco]);
+      var _akOrd = _actChipOrder[_aco];
+      _actOrdered.push(_akOrd);
+      if (!actBuckets[_akOrd]) actBuckets[_akOrd] = 0;
     }
     for (var _acr = 0; _acr < actSelectable.length; _acr++) {
       if (_actOrdered.indexOf(actSelectable[_acr]) === -1) _actOrdered.push(actSelectable[_acr]);
