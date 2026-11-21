@@ -18,6 +18,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { pathToFileURL } = require('node:url');
 
 function makeElement() {
   return {
@@ -203,6 +204,15 @@ async function main() {
   });
   const seededOld = seededSheet.find((r) => r[headers.indexOf('item')] === 'Old Item');
   assert.equal(seededOld[col('consumable')], '1', 'a stored boolean cell is sent as the sheet 1/0');
+
+  // …and the payload is accepted by the REAL RPC schema the client posts to —
+  // the contract the merge-boolean import used to fail.
+  const schemas = await import(pathToFileURL(path.join(__dirname, '../../server/rpc-schemas.js')).href);
+  const S = schemas.rpcSchemas || schemas.default || schemas;
+  const parsed = S.seedCategoryServer.safeParse(['Master Gear', seededSheet]);
+  assert.ok(parsed.success,
+    'the seeded payload passes seedCategoryServer validation: '
+      + (parsed.success ? '' : JSON.stringify(parsed.error.issues.slice(0, 3))));
 
   // The row's own words are normalized, not stored as prose: the app's temp and
   // activity vocabulary is what every filter reads.
