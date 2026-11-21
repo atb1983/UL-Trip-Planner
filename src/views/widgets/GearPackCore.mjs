@@ -1284,6 +1284,29 @@ function _ghostRow(name, entry) {
   // decision about the trip's pack, so the simulator may neither clear nor set
   // that flag — otherwise exploring a scenario would un-confirm a pack the user
   // had already confirmed for the trip they are about to walk.
+  /**
+   * Is the trip's gear pack FROZEN?
+   *
+   * A confirmed pack is the user's answer about the gear they packed, so no
+   * AUTOMATIC reconcile may edit it afterwards: not the closet drift purge, not
+   * the ghost clear, not the out-of-shape plan-row drop (user report 2026-11-21:
+   * "if we confirmed the gear pack, don't change the gear checklist with new
+   * recommendations. we need to freeze it. unless the user makes changes
+   * manually"). A restart re-derived the plan, three rows fell out of shape and
+   * the confirmed 32/32 came back as 29/32.
+   *
+   * Manual edits still land: they go through `gearPackChecklistMutation` /
+   * `_writeChecklist`, which never consult this. "Frozen" means the app stops
+   * editing the pack behind the user's back, not that the user cannot.
+   */
+  function _gearPackFrozen() {
+    try {
+      if (!_confirmationIsTripOwned()) return false;
+      var cs = _readConfirmState();
+      return !!(cs && cs.packedComplete === true);
+    } catch (_) { return false; }
+  }
+
   function _confirmationIsTripOwned() {
     return !gearPackIsSimulatorSurface();
   }
@@ -3022,6 +3045,15 @@ function _ghostRow(name, entry) {
 
   function gearPackCheckClosetDrift() {
     var drift = { weight: [], fit: [], ghosts: [], removed: [] };
+    // A confirmed pack is frozen: this check PURGES rows and CLEARS ghosts, and
+    // every difference it finds is announced ("20 more items changed — review
+    // the Gear Pack"). Neither may happen to a pack the user has signed off.
+    // The baseline is still refreshed, so nothing floods the day the pack is
+    // unfrozen by a manual edit.
+    if (_gearPackFrozen()) {
+      try { _capturePackSnapshot(); } catch (_) { /* no snapshot, no baseline */ }
+      return drift;
+    }
     try {
       var snap = _readPackSnapshot();
       var packed = _getPackedState();
@@ -8777,6 +8809,9 @@ function _scanTripTemps(dayArr, draft) {
    */
   function gearPackDropOutOfShapePlanRows(draft) {
     var dropped = 0;
+    // A confirmed pack does not follow the plan's shape: adding or removing
+    // plan rows after the confirm is exactly the change the freeze forbids.
+    if (_gearPackFrozen()) return 0;
     try {
       var d = (draft && typeof draft === 'object') ? draft : _readDraft();
       var state = _getPackedState() || {};

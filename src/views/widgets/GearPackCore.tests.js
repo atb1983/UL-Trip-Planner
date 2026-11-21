@@ -605,6 +605,57 @@ async function runTests() {
       'and the ghost entry is dropped from the store');
   });
 
+  // A CONFIRMED PACK IS FROZEN (user report 2026-11-21: "if we confirmed the
+  // gear pack, don't change the gear checklist with new recommendations. we
+  // need to freeze it. unless the user make changes manually"). A restart
+  // re-derived the plan, three rows fell out of shape, and the confirmed 32/32
+  // came back as 29/32 with a "20 items changed" toast.
+  await tester.group('a confirmed pack is frozen: no automatic reconcile edits it', (t) => {
+    const storage = {
+      'td_gear_closet': JSON.stringify([{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }]),
+      'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, Tent: true }),
+      'td_gear_packed_missing': JSON.stringify({})
+    };
+    const core = buildCore({ storage });
+    core.api._capturePackSnapshot();
+    core.api._persistConfirm({ packedComplete: true });
+    t.assert(core.api._gearPackFrozen() === true, 'a confirmed pack reports itself frozen');
+
+    // The closet row is gone by the next session.
+    storage['td_gear_closet'] = JSON.stringify([]);
+    const drift = core.api.gearPackCheckClosetDrift();
+    t.assert(drift.removed.length === 0 && drift.weight.length === 0
+      && drift.fit.length === 0 && drift.ghosts.length === 0,
+      'the drift check reports nothing (got ' + JSON.stringify(drift) + ')');
+    t.assert(core.api._getPackedState()['Puffy Jacket'] === true,
+      'and the packed row is still in the checklist');
+    t.assert(core.api.gearPackDropOutOfShapePlanRows({}) === 0,
+      'the plan-shape reconcile drops nothing either');
+    t.assert(/function gearPackDropOutOfShapePlanRows[\s\S]{0,400}_gearPackFrozen\(\)/.test(coreSrc)
+      && /function gearPackCheckClosetDrift[\s\S]{0,600}_gearPackFrozen\(\)/.test(coreSrc),
+      'both automatic reconcilers consult the freeze FIRST');
+
+    // The SAME data on an unconfirmed pack still reconciles: the guard is the
+    // confirmation, not a dead path.
+    const openStorage = {
+      'td_gear_closet': JSON.stringify([{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }]),
+      'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+      'td_gear_packed_missing': JSON.stringify({})
+    };
+    const open = buildCore({ storage: openStorage });
+    open.api._capturePackSnapshot();
+    openStorage['td_gear_closet'] = JSON.stringify([]);
+    const openDrift = open.api.gearPackCheckClosetDrift();
+    t.assert(openDrift.removed.indexOf('Puffy Jacket') !== -1,
+      'an unconfirmed pack still removes the deleted closet row (got '
+        + JSON.stringify(openDrift.removed) + ')');
+
+    // Manual edits are never frozen: the mutation seam still writes.
+    const added = core.api.gearPackChecklistMutation('add', { name: 'Tent' });
+    t.assert(added && added.changed === true,
+      'a manual press still changes the pack while it is frozen');
+  });
+
   await tester.group('used-state lookup is normalized — the twin of the packed set', (t) => {
     const { api } = buildCore({});
     // The decision is written under the CHECKLIST's spelling; every reader that
