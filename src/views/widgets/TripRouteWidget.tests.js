@@ -461,6 +461,34 @@ const tester = new SimpleTester();
       'one position line states km done and km left (got ' + posLine + ')');
   });
 
+  // The bar, the percentage and the line are ONE answer (user request
+  // 2026-11-21): all three read the shared clock estimate, so a 25% walk cannot
+  // show a 50% bar, and the timing line states time out + ETA instead of the plan.
+  await tester.group('2c. On trail: the bar reads the position model', (t) => {
+    const g = checkinGlobals(null);
+    const { sandbox } = runSandbox({
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+      localStorage: g.localStorage,
+      WaypointCheckins: g.WaypointCheckins,
+      atDeriveTripState: () => 'active',
+      RouteUiHelpers: {
+        routeProgressEstimate: function () { return { km: 3.1, isEstimate: true }; }
+      }
+    });
+    const slot = createMockElement('div');
+    slot.setAttribute('data-widget-state', 'expanded');
+    sandbox.mountTripRouteWidget(slot, {
+      routeData: Object.assign({}, ROUTE_DATA, { startedAt: Date.now() - 3600000 })
+    });
+    const html = slot.innerHTML;
+    t.assert(/tr-progress-pct">~25%</.test(html),
+      'the bar states the estimated share, hedged (got ' + (html.match(/tr-progress-pct">([^<]*)</) || [])[1] + ')');
+    t.assert(/tr-progress-fill" style="width:25%"/.test(html), 'and the fill is the same share');
+    t.assert(/~3[.,]1 km done/.test(html), 'the line beneath states the same distance');
+    t.assert(/on trail/.test(html) && /ETA /.test(html),
+      'the timing line states time out and a live ETA');
+  });
+
   // User request 2026-11-18: before the trip starts the card states the PLAN
   // (departure, recommended start, length, pace, next check) instead of a live
   // progress bar. The briefing is the Active Trip's (one composer); the widget
