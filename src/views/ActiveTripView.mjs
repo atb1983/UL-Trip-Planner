@@ -10072,6 +10072,57 @@ function atTimelineUpcomingMarks(nowMs) {
 }
 window.atTimelineUpcomingMarks = atTimelineUpcomingMarks;
 
+// ── The next things to EAT and DRINK, for the Trip Dialer ────────────────
+// The dialer suggested a sip and a snack of its own invention ("Log 250 ml",
+// "Log a snack") while the timeline knew the plan's actual amounts and times.
+// This seam hands the dialer the timeline's OWN rows — one per kind, the next
+// one first — with the SAME consumption key the row's "Log as taken" press
+// writes (user request 2026-11-21: "suggest what is the next food or water and
+// how much the user needs to consume (log)"). Logging in the dialer therefore
+// ticks the row in the timeline: one advice, one key, one store.
+function atTimelineNextIntake(nowMs, limit) {
+  try {
+    var now = Number(nowMs);
+    if (!isFinite(now) || now <= 0) now = Date.now();
+    var max = Number(limit);
+    if (!isFinite(max) || max <= 0) max = 3;
+    var draft = atReadRawTripDraft() || {};
+    var cs = atLoadConfirmState() || {};
+    var rows = atBuildTripTimelineRows(draft, cs, now, null);
+    var day = null;
+    try {
+      var store = (typeof window !== 'undefined') ? window.hnpConsumptionStore : null;
+      if (store && typeof store.getConsumption === 'function') day = store.getConsumption(atTimelineTodayISO()) || {};
+    } catch (_) { day = null; }
+    var seenKind = {};
+    var out = [];
+    for (var i = 0; i < rows.length && out.length < max; i++) {
+      var row = rows[i];
+      if (!row || row.kind !== 'intakeAdvice' || !row.at || row.at <= now) continue;
+      var av = row.vars || {};
+      var kind = String(av.kind || 'intake');
+      if (seenKind[kind]) continue;
+      // The row's own log key (`atRenderBriefingTimeline` builds it the same
+      // way): a done recommendation is not "next".
+      var key = 'advice-' + kind + '-' + String(Number(row.at) || 0)
+        + '-' + String(Math.round(Number(av.amountMl) || 0));
+      if (day && day[key] === true) continue;
+      seenKind[kind] = true;
+      out.push({
+        at: Number(row.at),
+        mins: Math.round((Number(row.at) - now) / 60000),
+        kind: kind,
+        amountMl: Math.round(Number(av.amountMl) || 0),
+        label: atTimelineAdviceLabel(av),
+        key: key
+      });
+    }
+    out.sort(function (a, b) { return a.at - b.at; });
+    return out;
+  } catch (_) { return []; }
+}
+window.atTimelineNextIntake = atTimelineNextIntake;
+
 // Follow a mark back to its row: the Timeline tab, then the row the mark was
 // derived from. The surface may not be mounted yet (a dashboard bar can be the
 // caller), so this retries briefly rather than dropping the tap, and the row
