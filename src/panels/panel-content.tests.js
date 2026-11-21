@@ -8581,6 +8581,26 @@ async function runTests() {
       'the card centres its content vertically');
   });
 
+  // The activity vocabulary is closed (walk / hiking / cycling / running).
+  // Imported rows can still carry a file's own word — 'camping', 'climbing' —
+  // and those must never become chips, group homes or filter values.
+  await tester.group('GearClosetPanel: activity chips only offer canonical activities', (t) => {
+    const items = [
+      { id: '1', name: 'Camp Tent', weight: 900, category: 'Shelter ⛺', bestForActivity: 'camping;hiking' },
+      { id: '2', name: 'Harness', weight: 300, category: 'Other 📦', bestForActivity: 'climbing' },
+      { id: '3', name: 'Trail Shoes', weight: 300, category: 'Clothing 🧥', bestForActivity: 'hiking' },
+    ];
+    const gcWin = loadPanel('GearClosetPanel.mjs', { cachedGearItems: items });
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcWin.GearClosetPanel.mount(slotEl);
+    const html = slotEl.innerHTML;
+    t.assert(html.indexOf('data-activity="camping"') === -1
+      && html.indexOf('data-activity="climbing"') === -1,
+      'invented activities never become chips or row tags');
+    t.assert(html.indexOf('data-activity="hiking"') !== -1, 'the canonical hiking chip still renders');
+  });
+
   // ─── GearClosetPanel switch to Gear Optimizer (user request) ──────
   // The full panel exposes a ⚖️ Optimizer switch: clicking it closes the
   // Gear Closet full panel and mounts the Gear Optimizer full (mountPanel

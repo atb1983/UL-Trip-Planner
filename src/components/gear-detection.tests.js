@@ -208,6 +208,12 @@ function run() {
     assert.equal(det.tempBandsFor('any'), null, 'a non-temperature value is left alone');
     assert.equal(det.activitiesFor('Trail running'), 'running',
       'activitiesFor exposes the parser for an import column');
+    // The vocabulary is closed (walk / hiking / cycling / running): detection
+    // must never invent a fifth activity the pickers cannot render.
+    assert.equal(det.activitiesFor('camping trip'), null,
+      'camping is not canonical — never emitted as an activity');
+    assert.equal(det.activitiesFor('climbing'), null,
+      'climbing is not canonical either — the import maps or drops it');
 
     // Weight type and waterproofing are stated properties too.
     assert.equal(det.detect('Merino T-Shirt').waterproof, false, 'a plain garment is not waterproof');

@@ -700,9 +700,11 @@
     { id: 'running',  re: /\b(?:running|trail run(?:ning)?|jog(?:ging)?)\b/i },
     { id: 'cycling',  re: /\b(?:cycling|bikepack(?:ing)?|bike|biking|jersey|bib shorts)\b/i },
     { id: 'hiking',   re: /\b(?:hiking|hike|trekking|trek|backpacking|fastpack(?:ing)?|thru[- ]?hike)\b/i },
-    { id: 'walk',     re: /\b(?:walking|walk|commut(?:e|ing)|everyday|casual)\b/i },
-    { id: 'camping',  re: /\b(?:camping|camp|bivouac)\b/i },
-    { id: 'climbing', re: /\b(?:climbing|climb|alpine|mountaineer(?:ing)?|belay|via ferrata)\b/i }
+    { id: 'walk',     re: /\b(?:walking|walk|commut(?:e|ing)|everyday|casual)\b/i }
+    // 'camping' and 'climbing' were emitted here and are NOT canonical: the
+    // app's vocabulary is walk / hiking / cycling / running (GearKit), so an
+    // import that invented a fifth chip produced an activity no picker,
+    // filter, colour or plan could render (user report).
   ];
 
   function _activityHintIds(text) {
