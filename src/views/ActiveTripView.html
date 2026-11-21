@@ -9179,6 +9179,11 @@
     box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
   }
   .at-tl-filters-pop[hidden] { display: none; }
+  /* The menu is clipped by the timeline's scroller, not by the viewport (user
+     report 2026-11-21: an open menu ran off the bottom of the trip log). With
+     no room below it opens upward, and its height is capped inline to the room
+     that exists — it already scrolls, so every pill stays reachable. */
+  .at-tl-filters-pop--up { top: auto; bottom: calc(100% + 4px); }
   /* The volume switch ("Next per category"): full width above the category
      pills, because it answers how many rows a category shows, not which
      categories show. */

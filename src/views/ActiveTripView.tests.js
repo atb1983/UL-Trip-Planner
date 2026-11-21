@@ -14644,6 +14644,15 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'a day change is drawn as a hairline rule either side of the day name');
   tester.assert(/\.at-tl-filters-pop \{[^}]*z-index: 60;[^}]*max-height: min\(60vh, 320px\);[^}]*overflow-y: auto;/.test(timelineCss),
     'and stays above the cards below while fitting the viewport');
+  // CLIPPED BY THE LOG, NOT BY THE VIEWPORT (user report 2026-11-21: the open
+  // ⋯ menu ran off the bottom of the trip log). Inside a scroller a viewport cap
+  // says nothing about the room that exists, so the menu is sized to its host's
+  // own box and flips above the trigger when the space below is short.
+  tester.assert(/\.at-tl-filters-pop--up \{[^}]*top: auto;[^}]*bottom: calc\(100% \+ 4px\)/.test(timelineCss),
+    'a menu with no room below opens upward instead of past the edge');
+  tester.assert(/function atTimelineFiltersPopBox\(/.test(mjsSrc)
+    && /atTimelineFiltersPopBox\(\s*\(typeof trig\.getBoundingClientRect/.test(mjsSrc),
+    'the open menu is sized from the trigger and host boxes, not the viewport');
 
   // Category marks + tints (user request 2026-11-17): ONE --at-cat value per
   // category feeds both the row's stroke icon and the filter pill that hides
