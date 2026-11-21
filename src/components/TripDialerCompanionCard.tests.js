@@ -1236,6 +1236,9 @@ test('TripDialerCompanionCard: the food cell states the plan\u2019s rations and 
       tripDraftScenario: () => ({}),
       calculate: () => ({ totalWater: 1.2, foodKg: 1.24, electrolytes: 4 }),
     },
+    // The intake log's own reader (JournalService) — the same total the
+    // Hydration & Nutrition panel reads.
+    JournalService: { readIntakeFoodGrams: function () { return 250; } },
   };
   const html = withWindow(w, () => renderCompanionCardHtml({
     draft: { ...READY_DRAFT }, gear: PACKED_GEAR, phase: 'active',
@@ -1246,6 +1249,17 @@ test('TripDialerCompanionCard: the food cell states the plan\u2019s rations and 
     'the cell states the day\u2019s food weight and electrolyte count');
   assert.match(html, /br-ot-cell--food[\s\S]{0,400}br-ot-cell-hint/,
     'with the hint that says which plan the figure belongs to');
+  assert.match(html, /br-ot-cell--food[\s\S]{0,400}planned \u00b7 250 g logged/,
+    'and states the logged grams beside the plan (user request 2026-11-21)');
+
+  // With nothing eaten, the hint stays the plan's own word — no "0 g logged"
+  // noise for a log that has nothing to say.
+  const quiet = withWindow({ HydrationScenarioCalculator: w.HydrationScenarioCalculator }, () => renderCompanionCardHtml({
+    draft: { ...READY_DRAFT }, gear: PACKED_GEAR, phase: 'active',
+    env: { ...FULL_ENV, onTrail: true, weatherData: null },
+  }));
+  assert.match(quiet, /br-ot-cell--food[\s\S]{0,400}br-ot-cell-hint">planned</,
+    'an empty log leaves the plain plan hint');
 });
 
 test('TripDialerCompanionCard: the Water cell carries the real estimate (regression)', () => {

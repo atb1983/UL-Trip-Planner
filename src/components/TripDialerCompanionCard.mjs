@@ -667,11 +667,25 @@ function _trailFood(draft) {
     if (isFinite(tabs) && tabs > 0) {
       parts.push(_tdccT('dashboard.widget.tripDialerCompanion.cellFoodTabs', '{n} tabs', { n: Math.round(tabs) }));
     }
-    if (!parts.length) return null;
-    return {
-      txt: parts.join(' \u00b7 '),
-      hint: _tdccT('dashboard.widget.tripDialerCompanion.cellFoodHint', 'planned', {}),
-    };
+    // LOGGED grams ride beside the plan (user request 2026-11-21: "show logged
+    // food grams beside the planned rations"). The total comes from the intake
+    // log's own reader, so this cell and the Hydration & Nutrition panel cannot
+    // report two different amounts.
+    var hint = _tdccT('dashboard.widget.tripDialerCompanion.cellFoodHint', 'planned', {});
+    var loggedG = 0;
+    try {
+      var J = (typeof window !== 'undefined') ? window.JournalService : null;
+      if (J && typeof J.readIntakeFoodGrams === 'function') loggedG = Number(J.readIntakeFoodGrams()) || 0;
+    } catch (_) { loggedG = 0; }
+    if (loggedG > 0) {
+      hint += ' \u00b7 ' + _tdccT('dashboard.widget.tripDialerCompanion.cellFoodLogged', '{n} g logged', { n: Math.round(loggedG) });
+    }
+    if (!parts.length) {
+      // Nothing planned, but something eaten is still a fact worth stating.
+      if (!(loggedG > 0)) return null;
+      return { txt: '\u2014', hint: hint };
+    }
+    return { txt: parts.join(' \u00b7 '), hint: hint };
   } catch (e) {
     if (typeof console !== 'undefined' && typeof console.warn === 'function') {
       console.warn('[TripDialerCompanion] food plan unavailable:', (e && e.message) ? e.message : e);

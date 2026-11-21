@@ -3875,6 +3875,12 @@
    *  amount in its label ("100 g"), which is parsed rather than guessed. */
   function _loggedFoodGramsToday() {
     try {
+      // The intake log owns its total (JournalService.readIntakeFoodGrams), so
+      // the on-trail cards and this panel cannot state two gram figures.
+      if (typeof window !== 'undefined' && window.JournalService
+          && typeof window.JournalService.readIntakeFoodGrams === 'function') {
+        return Number(window.JournalService.readIntakeFoodGrams()) || 0;
+      }
       if (typeof window === 'undefined' || !window.JournalService
           || typeof window.JournalService.readIntake !== 'function') return 0;
       var entries = window.JournalService.readIntake() || [];
