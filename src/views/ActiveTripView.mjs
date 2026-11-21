@@ -8961,9 +8961,24 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
         var hscAdv = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
         if (hscAdv && typeof hscAdv.tripDraftScenario === 'function' && typeof hscAdv.calculate === 'function') {
           var planAdv = null;
-          try { planAdv = hscAdv.calculate(hscAdv.tripDraftScenario(d)) || {}; } catch (_) { planAdv = null; }
+          // A STARTED trip's plan is the one it started with: the planner freezes
+          // that snapshot at deploy and the Gear Pack reads it, so the advice
+          // rows must read it too — otherwise a draft moved mid-trip has the
+          // card stating one plan and the log pouring another.
+          try {
+            var frozenAdv = (typeof hscAdv.frozenTripResult === 'function') ? hscAdv.frozenTripResult() : null;
+            planAdv = frozenAdv || hscAdv.calculate(hscAdv.tripDraftScenario(d)) || {};
+          } catch (_) { planAdv = null; }
           var rateMl = Math.round((Number(planAdv && planAdv.perPersonWaterRate) || 0) * 1000);
           var totalMl = Math.round((Number(planAdv && planAdv.totalWater) || 0) * 1000);
+          // THE SIPS ARE THE PERSON'S (user report 2026-11-21: "the timeline
+          // shows more food and drinks than planned"). `totalWater` is human +
+          // pet, while the rate beside it is the human's — so a trip with a dog
+          // poured the animal's litres into the walker's drink rows, and the
+          // rows summed past the Water Carry the plan card states. The pets have
+          // their own rows below; the human share is the ceiling here.
+          var humanMl = Math.round((Number(planAdv && planAdv.humanWater) || 0) * 1000);
+          if (humanMl > 0 && humanMl < totalMl) totalMl = humanMl;
           if (rateMl > 0 && totalMl > 0) {
             // A drink an hour while walking, at the plan's own pace. Capped so
             // a long trip cannot bury the log in identical rows, and stopped

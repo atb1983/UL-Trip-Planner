@@ -26495,6 +26495,38 @@ tester.group('meal times follow the plan\u2019s servings, not the library', func
     'no meal lands inside the first 45 minutes of the walk');
 });
 
+// ── The drink rows are the WALKER'S water (user report 2026-11-21: "the plan
+// says one meal and 0.2 L, the timeline shows more food and drinks than
+// planned"). `totalWater` is human + pet, so the aggregate poured the dog's
+// litres into the person's sips.
+tester.group('drink rows stop at the human\u2019s water, not the party\u2019s', function () {
+  const w = makeDefaultSandboxWindow();
+  w.globalIsPluginEnabled = function () { return true; };
+  w.isPluginEnabled = function () { return true; };
+  w.HydrationScenarioCalculator = {
+    tripDraftScenario: function (d) { return d; },
+    calculate: function () {
+      return { totalWater: 0.3, humanWater: 0.2, petWater: 0.1, perPersonWaterRate: 0.2 };
+    }
+  };
+  w.MealLibrary = {
+    surfaceTripKey: function () { return 'trip'; },
+    getSelection: function () { return {}; },
+    listLibrary: function () { return []; }
+  };
+  const started = Date.now() - 3600000;
+  const draft = { startDate: new Date(started).toISOString(), durationDays: 1, createdAt: new Date(started - 86400000).toISOString() };
+  w.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+  w.localStorage.setItem('mission_deployed_at', String(started));
+  const sb = runOrchestratorInSandbox(w);
+  const drinks = sb.window.atBuildTripTimelineRows(draft, {}, Date.now(), null)
+    .filter(function (r) { return r.kind === 'intakeAdvice' && r.vars && r.vars.kind === 'water'; });
+  const sum = drinks.reduce(function (n, r) { return n + Number(r.vars.amountMl || 0); }, 0);
+  tester.assert(drinks.length > 0, 'the trip still gets its drink rows');
+  tester.assertEq(sum, 200,
+    'the recommended sips add up to the water the walker carries, not the dog\u2019s share too (got ' + sum + ' ml)');
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {
