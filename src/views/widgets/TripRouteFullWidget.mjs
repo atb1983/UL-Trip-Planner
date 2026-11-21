@@ -148,6 +148,8 @@
     + '.trf-legend-next{margin-left:auto;font-weight:800;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}'
     + '.trf-legend-bar{flex:1 1 100%;position:relative;height:8px;border-radius:999px;background:rgba(148,163,184,0.18);overflow:visible;margin:2px 0 2px}'
     + '.trf-legend-bar-fill{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:linear-gradient(90deg,#10b981,#34d399)}'
+    + '.trf-legend-bar.is-break .trf-legend-bar-fill{background:linear-gradient(90deg,#f59e0b,#fbbf24)}'
+    + '.trf-legend-bar.is-break .trf-legend-bar-mark.is-next{background:#fbbf24}'
     + '.trf-legend-bar-mark{position:absolute;top:50%;width:2px;height:12px;border-radius:2px;background:rgba(255,255,255,0.35);transform:translate(-1px,-50%)}'
     + '.trf-legend-bar-mark.is-done{background:#10b981}'
     + '.trf-legend-bar-mark.is-next{background:#06b6d4;height:14px}'
@@ -1497,6 +1499,8 @@
           return (idx / Math.max(1, wps.length - 1)) * 100;
         };
         var fillPct = lastDoneIdxL >= 0 ? pctAt(lastDoneIdxL) : 0;
+        var onBreakL = false;
+        try { onBreakL = !!(WC && typeof WC.activeTripBreak === 'function' && WC.activeTripBreak(window.localStorage, _readDraftForRoute())); } catch (_) { onBreakL = false; }
         var marks = '';
         for (var mi = 0; mi < wps.length; mi++) {
           var p = pctAt(mi);
@@ -1504,7 +1508,7 @@
           var clsM = 'trf-legend-bar-mark' + (doneM ? ' is-done' : '') + (!doneM && mi === nextIdx ? ' is-next' : '');
           marks += '<span class="' + clsM + '" style="left:' + p.toFixed(2) + '%"></span>';
         }
-        barHtml = '<div class="trf-legend-bar" aria-hidden="true"><span class="trf-legend-bar-fill" style="width:' + fillPct.toFixed(2) + '%"></span>' + marks + '</div>';
+        barHtml = '<div class="trf-legend-bar' + (onBreakL ? ' is-break' : '') + '" aria-hidden="true"><span class="trf-legend-bar-fill" style="width:' + fillPct.toFixed(2) + '%"></span>' + marks + '</div>';
       }
 
       legendEl.innerHTML = barHtml
