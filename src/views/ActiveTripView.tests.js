@@ -26456,6 +26456,45 @@ tester.group('next intake: the dialer reads the timeline\u2019s own rows', funct
     'one per kind, never the same advice twice');
 });
 
+// ── Food follows the PACK, not the library catalogue (user question
+// 2026-11-21: "it recommends to eat just a few minutes after starting, is this
+// realistic?"). One packed serving is one meal — the library no longer pads a
+// thin plan out to four rows of food nobody packed.
+tester.group('meal times follow the plan\u2019s servings, not the library', function () {
+  const w = makeDefaultSandboxWindow();
+  w.globalIsPluginEnabled = function () { return true; };
+  w.isPluginEnabled = function () { return true; };
+  w.HydrationScenarioCalculator = {
+    tripDraftScenario: function (d) { return d; },
+    calculate: function () { return { totalWater: 2, perPersonWaterRate: 0.5 }; }
+  };
+  w.MealLibrary = {
+    surfaceTripKey: function () { return 'trip'; },
+    getSelection: function () { return { m1: 1 }; },
+    listLibrary: function () {
+      return [
+        { id: 'm1', name: 'Trail mix & jerky' },
+        { id: 'm2', name: 'Overnight oats' },
+        { id: 'm3', name: 'Chia pudding' },
+        { id: 'm4', name: 'Oat porridge' }
+      ];
+    }
+  };
+  const started = Date.now() - 3600000;
+  const draft = { startDate: new Date(started).toISOString(), durationDays: 1, createdAt: new Date(started - 86400000).toISOString() };
+  w.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+  w.localStorage.setItem('mission_deployed_at', String(started));
+  const sb = runOrchestratorInSandbox(w);
+  const eats = sb.window.atBuildTripTimelineRows(draft, {}, Date.now(), null)
+    .filter(function (r) { return r.kind === 'intakeAdvice' && r.vars && r.vars.kind === 'food'; });
+  tester.assertEq(eats.length, 1,
+    'one packed serving is one meal, not a library sampler (got ' + eats.length + ')');
+  tester.assert(eats.every(function (r) { return r.vars.label === 'Trail mix & jerky'; }),
+    'and the meal it names is the one that is actually packed');
+  tester.assert(eats.every(function (r) { return r.at >= started + 45 * 60000; }),
+    'no meal lands inside the first 45 minutes of the walk');
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {
