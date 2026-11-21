@@ -1051,7 +1051,7 @@ const tester = new SimpleTester();
     // shared track seam (mapLeaflet.drawRouteTrack) with the split index the
     // ONE rule answers (RouteUiHelpers.routeCoveredEndIndex, fed by the same
     // check-in pointer the pills render).
-    function stage(seed) {
+    function stage(seed, routeData) {
       const calls = [];
       const g = checkinGlobals(seed);
       const mapLeaflet = {
@@ -1069,7 +1069,7 @@ const tester = new SimpleTester();
       });
       const slot = createMockElement('div');
       slot.setAttribute('data-widget-state', 'expanded');
-      sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
+      sandbox.mountTripRouteWidget(slot, { routeData: routeData || ROUTE_DATA });
       return { slot: slot, sandbox: sandbox, calls: calls, group: g };
     }
 
@@ -1094,6 +1094,34 @@ const tester = new SimpleTester();
     ]);
     t.assert(second.calls[0].opts.coveredEndIndex > 0,
       'a check-in further along moves the split off the origin (got ' + second.calls[0].opts.coveredEndIndex + ')');
+
+    // A LOOP has no geometry for its return leg (the router answers Start →
+    // Finish), so the drawn line used to end at the finish and the "ahead"
+    // half could never appear. The card closes the line back to the origin:
+    // walked stays solid to the finish vertex, the return is dashed.
+    const LOOP_DATA = {
+      routeId: 'r-loop', name: 'Loop', transportMode: 'walk', distance: 20, duration: 7200,
+      // GeoJSON order, like every real routeFeature: [lon, lat].
+      routeFeature: { type: 'Feature', geometry: { type: 'LineString', coordinates: [
+        [-3.0, 40.0], [-3.1, 40.1], [-3.2, 40.2]
+      ] } },
+      waypoints: [
+        { lat: 40.0, lon: -3.0, name: 'Start' },
+        { lat: 40.2, lon: -3.2, name: 'Finish' },
+        { lat: 40.0, lon: -3.0, name: 'Return to start' }
+      ]
+    };
+    const loop = stage([
+      { wpId: 'wp-0', routeKey: 'r-loop', timestamp: 1000 },
+      { wpId: 'wp-1', routeKey: 'r-loop', timestamp: 2000 }
+    ], LOOP_DATA);
+    const loopLine = loop.calls[0].latlngs;
+    t.assert(loopLine.length === 4
+      && loopLine[0][0] === loopLine[3][0] && loopLine[0][1] === loopLine[3][1],
+      'the drawn line closes back to the origin, so the return leg exists on the map');
+    t.assert(loop.calls[0].opts.coveredEndIndex === 2,
+      'the split stops at the finish vertex — the return leg stays ahead (got '
+        + loop.calls[0].opts.coveredEndIndex + ')');
 
     // A logged check-in reaches the map on the NEXT read of the same card: a
     // trip checked in while the card was out of sight must not need a reload.
