@@ -455,10 +455,20 @@ async function runTests() {
     // Three lines now (user request 2026-11-21: "make the rows 3 lines so we
     // can show the elevation if available"): the ground line carries distance
     // and elevation, the time line carries the leg time and schedule.
-    t.assert(/trf-wp-meta--geo">[^<]*km[^<]*m/.test(rows),
+    t.assert(/trf-wp-meta--geo">[\s\S]*?km[\s\S]*?m/.test(rows),
       'the ground line states the distance and the elevation');
-    t.assert(/trf-wp-meta--time">[^<]*~\d/.test(rows),
+    t.assert(/trf-wp-meta--time">[\s\S]*?~\d/.test(rows),
       'and the time line carries the leg time');
+    // Stroke glyphs (user request 2026-11-21): ruler on the distance, mountain
+    // on the metres, clock on the estimate — each aria-hidden, the number is
+    // the fact.
+    t.assert((rows.match(/class="trf-meta-ico" aria-hidden="true"><svg/g) || []).length >= 4,
+      'the meta lines carry stroke glyphs (got ' + rows.slice(0, 500) + ')');
+    t.assert(/trf-meta-ico" aria-hidden="true"><svg[\s\S]{0,800}?km/.test(rows)
+      && /trf-meta-ico" aria-hidden="true"><svg[\s\S]{0,800}?\d+ m/.test(rows),
+      'the distance and the elevation each own one');
+    t.assert(/\.trf-meta-ico \.ul-ico-svg\{[^}]*width:10px/.test(mjsSrc),
+      'and they scale with the 9px meta text');
   });
 
   // User request 2026-11-21: a stop says so when the user's own POIs are near.

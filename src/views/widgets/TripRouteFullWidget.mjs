@@ -106,6 +106,13 @@
     // The third line (time + schedule) gets a hair more air than the second, so
     // the three read as name / ground / time rather than one wrapped sentence.
     + '.trf-wp-meta--time{margin-top:2px}'
+    // Stroke glyphs on the meta lines (user request 2026-11-21: "add some stroke
+    // svgs for the elevation, distance, or estimated times"): small enough to
+    // ride inside 9px text, and aria-hidden because the number is the fact.
+    + '.trf-meta-part{display:inline-flex;align-items:center;gap:3px}'
+    + '.trf-meta-ico{display:inline-flex;align-items:center;color:var(--text-tertiary,#64748b)}'
+    + '.trf-meta-ico .ul-ico-svg{width:10px;height:10px;stroke:currentColor}'
+    + '.trf-meta-sep{color:var(--text-tertiary,#64748b)}'
     + '.trf-wp-state{flex:0 0 auto;font-size:9px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase}'
     + '.trf-wp--done .trf-wp-state{color:var(--success,#10b981)}'
     + '.trf-wp--current .trf-wp-state{color:var(--accent,#06b6d4)}'
@@ -191,6 +198,40 @@
   // because UL_ICONS is a legacy bridge this panel does not otherwise read.
   var FOOT_ICO_COFFEE = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8h12v4.5a4.5 4.5 0 0 1-4.5 4.5h-3A4.5 4.5 0 0 1 4 12.5V8Z"></path><path d="M16 9h1.5a2.5 2.5 0 0 1 0 5H16"></path><path d="M7 3v2"></path><path d="M10.5 3v2"></path><path d="M14 3v2"></path></svg>';
   var FOOT_ICO_FLAG = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 21V4"></path><path d="M5 4h14l-3 4.5 3 4.5H5z"></path></svg>';
+
+  // The meta lines' three facts, as stroke glyphs: a measured ruler, a mountain,
+  // a clock. Inline (like the footer exits) because this panel does not read the
+  // UL_ICONS bridge. aria-hidden — each number already says what it is.
+  var META_ICO = {
+    dist: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17 17 4l3 3L7 20l-3-3z"></path><path d="M8 16l1.5 1.5"></path><path d="M11 13l1.5 1.5"></path><path d="M14 10l1.5 1.5"></path></svg>',
+    elev: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 19l6-10 4 6 2-3 6 7H3z"></path><path d="M7 13l2 1"></path></svg>',
+    time: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8"></circle><path d="M12 7.5V12l3 2"></path></svg>'
+  };
+
+  /** The glyph a meta part earns, from its own unit — never from its position,
+   *  so a row that omits distance still puts the mountain on the metres. */
+  function metaIcoFor(txt) {
+    var t = String(txt == null ? '' : txt);
+    if (/\bkm\b/.test(t)) return META_ICO.dist;
+    if (/^[+-]?\d+ m$/.test(t.trim())) return META_ICO.elev;
+    if (/^~/.test(t.trim())) return META_ICO.time;
+    return '';
+  }
+
+  /** One meta line: each part keeps its glyph, parts are separated by a dot. */
+  function metaLineHtml(parts) {
+    var list = Array.isArray(parts) ? parts : [];
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var txt = String(list[i] == null ? '' : list[i]);
+      if (!txt) continue;
+      var ico = metaIcoFor(txt);
+      out.push('<span class="trf-meta-part">'
+        + (ico ? '<span class="trf-meta-ico" aria-hidden="true">' + ico + '</span>' : '')
+        + _esc(txt) + '</span>');
+    }
+    return out.join('<span class="trf-meta-sep" aria-hidden="true"> \u00b7 </span>');
+  }
 
   var TEMPLATE =
     '<style>' + FULL_CSS + '</style>' +
@@ -1046,9 +1087,9 @@
             : _t('widget.tripRoute.poiNearby', '{n} POIs nearby').replace('{n}', String(_poisNear.length)));
           extraParts.push(_poiNames.length ? (_poiLbl + ': ' + _poiNames.join(', ')) : _poiLbl);
         }
-        var geoLine = geoParts.join(' · ');
-        var timeLine = metaParts.concat(extraParts).join(' · ');
-        if (!geoLine && !timeLine) geoLine = _wpCoords(wps[i]) ? '' : _t('widget.tripRouteFull.noCoords', 'No coordinates');
+        var geoLine = metaLineHtml(geoParts);
+        var timeLine = metaLineHtml(metaParts.concat(extraParts));
+        if (!geoLine && !timeLine) geoLine = _wpCoords(wps[i]) ? '' : _esc(_t('widget.tripRouteFull.noCoords', 'No coordinates'));
         var wpName = (wps[i] && wps[i].name) || _t('widget.tripRoute.stop', 'Stop');
         // A LOOP CLOSES WHERE IT OPENED (user report 2026-11-21: "it shows
         // starts twice ... it should say Return to start"). The closing stop IS
@@ -1084,8 +1125,8 @@
           + '<span class="trf-wp-idx" aria-hidden="true">' + (i + 1) + '</span>'
           + '<div class="trf-wp-body">'
             + '<div class="trf-wp-name">' + _esc(wpLabel) + '</div>'
-            + (geoLine ? '<div class="trf-wp-meta trf-wp-meta--geo">' + _esc(geoLine) + '</div>' : '')
-            + (timeLine ? '<div class="trf-wp-meta trf-wp-meta--time">' + _esc(timeLine) + '</div>' : '')
+            + (geoLine ? '<div class="trf-wp-meta trf-wp-meta--geo">' + geoLine + '</div>' : '')
+            + (timeLine ? '<div class="trf-wp-meta trf-wp-meta--time">' + timeLine + '</div>' : '')
           + '</div>'
           + (stateTxt ? '<span class="trf-wp-state">' + _esc(stateTxt) + '</span>' : '')
           + (doneMark && _lastDoneIdx === i
