@@ -480,6 +480,23 @@ function _trailReturnProjection(draft, params, progress) {
   } catch (_) { return null; }
 }
 
+// Is the trip still at least a day away? The on-trail card's sun rows are
+// TODAY's daylight — a sunset countdown and the last of the light are facts
+// about the walker's evening, so on a trip that starts next month they answer a
+// question nobody asked (user report: "Sunset 17:47 — 9h 15m of light left" on
+// a trip too far in the future). A start later than the render day's own end is
+// the line: a trip later TODAY still shares the light that is left.
+function _tripStartsAfterToday(draft, nowMs) {
+  try {
+    var startMs = Date.parse(String((draft && draft.startDate) || ''));
+    if (!isFinite(startMs)) return false;
+    var now = new Date(nowMs);
+    if (isNaN(now.getTime())) now = new Date();
+    var dayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0).getTime();
+    return startMs >= dayEnd;
+  } catch (_) { return false; }
+}
+
 // Daylight where the user IS, not at the trip's origin: the sun times at the
 // current waypoint for today, through the ONE solar calculator
 // (TripTimeAdvisor), with the shell's own `_computeSunTimes` as the fallback it
@@ -844,7 +861,11 @@ function _renderOnTrailCard(params, phase) {
       + '</div>';
   }
 
-  var sunEvent = _trailSunEvent(daylight, wData, nowMins);
+  // A trip that has not reached its own day has no evening to run out of
+  // light: both sun rows answer today, so they are drawn only once the trip's
+  // own day has arrived (user request: hide them while it is still far away).
+  var _sunRowsRelevant = !_tripStartsAfterToday(draft, nowMs);
+  var sunEvent = _sunRowsRelevant ? _trailSunEvent(daylight, wData, nowMins) : null;
 
   // Daylight — the one deadline on trail that cannot be renegotiated. When the
   // sun is CLOSE to setting the row also states what the light is going to cost
@@ -856,7 +877,7 @@ function _renderOnTrailCard(params, phase) {
   // the sun is up.
   var daylightHtml = '';
   var sunIsUp = !(daylight && !daylight.polar && daylight.sunriseMins != null && daylight.nowMins < daylight.sunriseMins);
-  if (daylight && !daylight.polar && daylight.sunsetMins != null && sunIsUp) {
+  if (_sunRowsRelevant && daylight && !daylight.polar && daylight.sunsetMins != null && sunIsUp) {
     var tone = 'ok', leftTxt = _trailDuration(daylight.leftMins);
     if (daylight.leftMins != null && daylight.leftMins < 45) tone = 'crit';
     else if (daylight.leftMins != null && daylight.leftMins < 120) tone = 'warn';
@@ -881,7 +902,7 @@ function _renderOnTrailCard(params, phase) {
   // not a deadline, which is why it takes the card's own accent instead of the
   // daylight warning tone.
   var sunriseHtml = '';
-  if (sunEvent && sunEvent.kind === 'sunrise') {
+  if (_sunRowsRelevant && sunEvent && sunEvent.kind === 'sunrise') {
     var riseAdvice = sunEvent.hot
       ? _tdccT('dashboard.widget.tripDialerCompanion.trailSunriseHeat', 'move now — the heat builds from here')
       : _tdccT('dashboard.widget.tripDialerCompanion.trailSunriseCool', 'best window to move is first light');
