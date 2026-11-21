@@ -2686,8 +2686,8 @@ async function runTests() {
     const sunBtn = slot.querySelector('#tp-metric-sun');
     t.assert(!!sunBtn && /<button[^>]*id="tp-metric-sun"/.test(slot._innerHTML),
       'the weather cell is a button, not inert text');
-    t.assert(!!sunBtn && sunBtn._tpSunWired === true,
-      'and the press is wired once (the mock node keeps the guard)');
+    t.assert(mjsSrc.indexOf('_wireSunDoor(slotEl);') !== -1,
+      'the door is wired after every render (innerHTML replacement kills node listeners)');
     t.assert(/function _wireSunDoor[\s\S]{0,900}?globalOpenWidgetFullPanel\('Forecast'\)/.test(mjsSrc),
       'opening the Forecast surface through the widget\u2019s own conditions door');
 
