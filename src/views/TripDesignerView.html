@@ -314,7 +314,14 @@
     color: var(--td-text-tertiary, #64748b);
     white-space: nowrap;
   }
+  /* HIDDEN, NOT REMOVED (user request 2026-11-21: "hide <span
+     class=\"td-env-band-scope\">for the whole trip</span>"). The caption reads
+     "Conditions" on its own; the scope line beside it was a second label for
+     the same strip. The element and its writer stay (`tdEnvBandScopeText`
+     still fills it, and the day chips' aria-labels still read it), so
+     restoring the line is deleting this one declaration. */
   .td-env-band-scope {
+    display: none;
     font-size: 9px;
     font-weight: 800;
     letter-spacing: 0.4px;
