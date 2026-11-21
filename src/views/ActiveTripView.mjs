@@ -4626,7 +4626,24 @@ function atComputeTripScore(draft, wxOverride) {
   // trip-wide hazard the origin never saw must still dent the score — one
   // bounded deduction per hazard type, and only when the base deductions did
   // NOT already penalize that hazard (no double-counting the same weather).
-  if (draft && draft.tripEnvelope && Array.isArray(draft.tripEnvelope.hazards)) {
+  // A sub-day trip's envelope is a DAY summary: its peak can sit at 22:00 on
+  // the calendar day even when the walk ends at 17:35, so charging it dents a
+  // trip the rain never touched (user report: "Challenging conditions" from a
+  // 100% peak after the stated 08:32–17:35). The base branch already grades
+  // the IN-WINDOW hourly peak, so a day-level envelope cannot add anything
+  // honest here — it only adds hours the trip does not cover.
+  var _envTripSubDay = false;
+  try {
+    var _envWh = (typeof window !== 'undefined') ? window.WeatherHazards : null;
+    var _envWin = (_envWh && typeof _envWh.tripWindowFromDraft === 'function')
+      ? _envWh.tripWindowFromDraft(draft) : null;
+    if (_envWin && _envWin.subDay) _envTripSubDay = true;
+    else if (!_envWin) {
+      var _envHours = Number(draft && draft.durationHours);
+      _envTripSubDay = isFinite(_envHours) && _envHours > 0 && _envHours < 24;
+    }
+  } catch (_envWinErr) { _envTripSubDay = false; }
+  if (!_envTripSubDay && draft && draft.tripEnvelope && Array.isArray(draft.tripEnvelope.hazards)) {
     var _envDedIcon = { wind: '💨', rain: '🌧️', freeze: '🌡️', heat: '🌡️' };
     // Points the SELECTED place's window already charged, per hazard family.
     // The envelope block adds the INCREMENT over that — never the whole ladder
@@ -4699,7 +4716,15 @@ function atComputeTripScore(draft, wxOverride) {
     // bridge: a surface without that module loaded must not fall back to
     // scanning every forecast day (that is how the 53 km/h came back).
     var _wmStart = (draft && draft.startDate) ? Date.parse(draft.startDate) : NaN;
+    // Sub-day trips are authored in HOURS; a draft that still carries the
+    // whole-day durationDays widened 09:32–17:35 to 24h, so a 22:00 row led
+    // the line (user report). Hours replace a whole-day placeholder only — an
+    // explicit multi-day span still wins, matching the score draft's rule.
     var _wmDur = Number(draft && draft.durationDays);
+    var _wmHours = Number(draft && draft.durationHours);
+    if (_wmDur === 1 && isFinite(_wmHours) && _wmHours > 0 && _wmHours < 24) {
+      _wmDur = _wmHours / 24;
+    }
     var _wmWin = (isFinite(_wmStart) && isFinite(_wmDur) && _wmDur > 0)
       ? { startMs: _wmStart, endMs: _wmStart + _wmDur * 86400000 }
       : null;

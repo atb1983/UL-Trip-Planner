@@ -4514,6 +4514,24 @@ tester.group('Group 17-D — the "worst on route" hour is inside the trip window
     'the worst hour is the IN-WINDOW gust, named as a gust (got ' + JSON.stringify(gusty && gusty.worst) + ')');
   tester.assert(gusty && gusty.worst && gusty.worst.atMs === new Date(2026, 10, 8, 12).getTime(),
     'and it is stamped at that hour');
+
+  // The stated range is 08:32 → 17:35, but the draft carries the whole-day
+  // `durationDays: 1` placeholder beside `durationHours: 9.05`. Taking the day
+  // value read 22:00 as on-route and led with a downpour hours after the walk
+  // finished (user report). Hours replace that placeholder.
+  const eveningRain = run({
+    origin: 'Ciudad Real', intensity: 'mod',
+    startDate: new Date(2026, 10, 8, 8, 32).toISOString(),
+    durationDays: 1, durationHours: 9.05,
+  }, [
+    day(2026, 10, 8, [
+      at(2026, 10, 8, 12, { temp: 16, rain: 10, wind: 8 }),
+      at(2026, 10, 8, 22, { temp: 15, rain: 100, wind: 8 }),
+    ]),
+  ]);
+  tester.assert(eveningRain && eveningRain.worst === null,
+    'a 22:00 downpour is outside the trip\u2019s own 17:35 end (got '
+      + JSON.stringify(eveningRain && eveningRain.worst) + ')');
 });
 
 tester.group('Group 17-D2 — the block COVERING a sub-day window is its reading (never the current slot)', function () {
@@ -4877,6 +4895,23 @@ tester.group('Group 17-E — trip weather envelope dents the canonical score wit
     'a worse trip-wide wind still earns one Trip-wide wind row');
   tester.assert(windyEnv.deductions.filter(function (d) { return d.icon === '💨'; }).length === 2,
     'the base wind row survives beside the one Trip-wide wind increment');
+
+  // A sub-day trip's envelope is a DAY summary: its 100% peak can sit at
+  // 22:00, hours after a 17:35 finish. Charging it turned a dry walk into
+  // "Challenging conditions — consider postponing" (user report). The base
+  // branch already grades the in-window hours.
+  const subDayWin = makeDefaultSandboxWindow();
+  subDayWin.__tdWeatherService = {
+    getWeatherData: function () { return { current: { temp: 15, wind: 5, rain: 0, uvi: 2 } }; },
+  };
+  const subDay = runOrchestratorInSandbox(subDayWin).window.atComputeTripScore({
+    intensity: 'mod', forecastSource: 'live',
+    startDate: '2026-11-21T08:32', durationDays: 1, durationHours: 9.05,
+    tripEnvelope: { hazards: [{ key: 'rain', level: 'severe', value: 100 }] },
+  });
+  tester.assert(!subDay.deductions.some(function (d) { return d.label === 'Trip-wide rain'; }),
+    'no Trip-wide rain row for a peak outside a sub-day trip\u2019s hours');
+  tester.assertEq(subDay.score, 100, 'an after-hours envelope peak does not charge the ring');
 });
 
 tester.group('Group 17-C — string feels-like ("-8°C") feeds the cold penalty', function () {
