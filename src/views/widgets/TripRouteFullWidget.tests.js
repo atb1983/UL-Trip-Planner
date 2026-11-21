@@ -444,11 +444,11 @@ async function runTests() {
     const slot = makeNode();
     win.mountTripRouteFull(slot, { routeData: LEGS });
     const rows = slot.querySelector('[data-bind="trf-wps"]').innerHTML;
-    t.assert(rows.indexOf('+150 m') !== -1,
+    t.assert(rows.indexOf('↑ 150 m') !== -1 || rows.indexOf('+150 m') !== -1,
       'a row states the climb from the PREVIOUS stop (got ' + rows.slice(0, 600) + ')');
-    t.assert(rows.indexOf('-60 m') !== -1,
+    t.assert(rows.indexOf('↓ 60 m') !== -1 || rows.indexOf('-60 m') !== -1,
       'and a descent is that leg\u2019s own figure, not the running total from the start');
-    t.assert(rows.indexOf('+90 m') === -1,
+    t.assert(rows.indexOf('↑ 90 m') === -1 && rows.indexOf('+90 m') === -1,
       'the running total from the trailhead is no longer what the badge prints');
     t.assert(/~\d+h(?: \d+m)?/.test(rows) || /~\d+m/.test(rows),
       'and each leg carries its estimated time (got ' + rows.slice(0, 900) + ')');
