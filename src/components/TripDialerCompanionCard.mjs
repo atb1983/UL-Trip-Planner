@@ -797,13 +797,14 @@ function _buildTrailSunRows(draft, daylight, wData, nowMins, nowMs) {
     var tone = 'ok', leftTxt = _trailDuration(daylight.leftMins);
     if (daylight.leftMins != null && daylight.leftMins < 45) tone = 'crit';
     else if (daylight.leftMins != null && daylight.leftMins < 120) tone = 'warn';
-    var sunsetTxt = _tdccT('dashboard.widget.tripDialerCompanion.trailSunset', 'Sunset {time} — {left} of light left', {
+    var sunsetTxt = _tdccT('dashboard.widget.tripDialerCompanion.trailSunset', 'Sunset {time} · {left} left', {
       time: _trailClock(daylight.sunsetMins), left: leftTxt
     });
     if (sunEvent && sunEvent.kind === 'sunset') {
-      sunsetTxt += _trailTempTail(sunEvent, 'low') + ' \u00b7 ' + (tone === 'crit'
-        ? _tdccT('dashboard.widget.tripDialerCompanion.trailSunsetCamp', 'stop and make camp now')
-        : _tdccT('dashboard.widget.tripDialerCompanion.trailSunsetGear', 'be at camp before dark — headlamp ready after sunset'));
+      var _sunTail = _trailTempTail(sunEvent, 'low');
+      sunsetTxt += (_sunTail ? _sunTail : '') + ' \u00b7 ' + (tone === 'crit'
+        ? _tdccT('dashboard.widget.tripDialerCompanion.trailSunsetCamp', 'make camp now')
+        : _tdccT('dashboard.widget.tripDialerCompanion.trailSunsetGear', 'headlamp ready after sunset'));
     }
     var sunPct = 0;
     if (daylight.leftMins != null && isFinite(daylight.leftMins)) {
