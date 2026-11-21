@@ -74,11 +74,15 @@ function _gcSubToken(sub, category) {
 // schema accepts strings only and caps each cell at 5000 characters. A
 // PackWizard export can carry image URLs past that cap, and one oversized cell
 // used to reject the entire batch (user report: the whole import failed).
+// EMBEDDED IMAGES ARE DROPPED, not truncated: a 20k-char data: URI is not a
+// usable image once cut at 5000, and shipping it is what made the seed slow
+// enough to time out (user report: "you can ignore the embedded images").
 function _gcPayloadCell(c) {
   if (c === null || c === undefined) return '';
   if (typeof c === 'boolean') return c ? '1' : '0';
   if (typeof c === 'number') return Number.isFinite(c) ? String(c) : '';
   var s = String(c);
+  if (/^data:[^,]*;base64,/i.test(s)) return '';
   return s.length > 5000 ? s.slice(0, 5000) : s;
 }
 

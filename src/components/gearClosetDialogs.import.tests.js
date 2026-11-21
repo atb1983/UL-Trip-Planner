@@ -103,11 +103,14 @@ async function main() {
   assert.equal(jacket[col('markedAsWeightType')], '1',
     'an expressed worn weight is stored as the weight-type flag');
 
-  // A PackWizard export embeds images as data: URIs, and importGearBatch caps
-  // every cell at 5000 chars — one oversized cell used to reject the batch.
+  // A PackWizard export embeds images as data: URIs. Shipping them (even cut
+  // at the 5000-char cap) made the seed slow enough to time out, and a cut URI
+  // is not a usable image, so the payload omits them entirely (user request).
   const longRow = rows.find((r) => r[col('item')] === 'Long Image Test');
-  assert.equal(longRow[col('imageUrl')].length, 5000,
-    'an oversized image cell is truncated to the RPC cap');
+  assert.equal(longRow[col('imageUrl')], '',
+    'an embedded data: image is dropped from the upload');
+  assert.ok(String(longRow[col('item')]) === 'Long Image Test',
+    'the item itself still imports');
   const schemas = await import(pathToFileURL(path.join(__dirname, '../../server/rpc-schemas.js')).href);
   const S = schemas.rpcSchemas || schemas.default || schemas;
   const parsedBatch = S.importGearBatch.safeParse([calls[0].headers, calls[0].rows, true]);
