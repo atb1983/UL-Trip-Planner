@@ -9027,13 +9027,27 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
               if (!advPickCount[advPKey]) { advPickCount[advPKey] = 0; advPickList.push(advName); }
               advPickCount[advPKey] += advN;
             }
+            // HOW MUCH FOOD IS ACTUALLY ON THE TRIP (user question 2026-11-21:
+            // "the timeline recommends to eat just a few minutes after
+            // starting, is this realistic?"). The rows were padded with library
+            // meals whenever fewer than two distinct picks existed, so a
+            // ONE-serving plan got four meals — three of them food that was
+            // never packed — spread from the first fifth of the day. The plan's
+            // own servings are the ceiling; the library fills variety WITHIN it,
+            // never beyond it (and no picks means no meal rows at all).
+            var advMealCap = 0;
+            for (var acp in advPickCount) {
+              if (!Object.prototype.hasOwnProperty.call(advPickCount, acp)) continue;
+              advMealCap += Number(advPickCount[acp]) || 0;
+            }
+            advMealCap = Math.min(4, advMealCap);
             var advMeals = [];
-            for (var api = 0; api < advPickList.length && advMeals.length < 4; api++) {
+            for (var api = 0; api < advPickList.length && advMeals.length < advMealCap; api++) {
               advMeals.push(advPickList[api]);
             }
-            for (var advRound = 0; advRound < 8 && advMeals.length < 4; advRound++) {
+            for (var advRound = 0; advRound < 8 && advMeals.length < advMealCap; advRound++) {
               var advAdded = false;
-              for (var api2 = 0; api2 < advPickList.length && advMeals.length < 4; api2++) {
+              for (var api2 = 0; api2 < advPickList.length && advMeals.length < advMealCap; api2++) {
                 var advK2 = advPickList[api2].toLowerCase();
                 if ((advPickCount[advK2] || 0) > 1) {
                   advPickCount[advK2]--;
@@ -9050,7 +9064,7 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
               if (adKey && !advDistinct[adKey]) { advDistinct[adKey] = true; advDistinctN++; }
             }
             if (advDistinctN < 2) {
-              for (var ali2 = 0; ali2 < advLib.length && advMeals.length < 4; ali2++) {
+              for (var ali2 = 0; ali2 < advLib.length && advMeals.length < advMealCap; ali2++) {
                 var libMeal = advLib[ali2];
                 if (!libMeal || libMeal.isMeal === false) continue;
                 var libName = String(libMeal.name || (libMeal.en && libMeal.en.name) || '').trim();
@@ -9059,9 +9073,23 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
                 advMeals.push(libName);
               }
             }
+            // A MEAL HAS A CLOCK OF ITS OWN, not just a fraction of the window:
+            // nobody needs food in the first minutes of a walk, and two meals
+            // inside 75 minutes are one meal. Rows the window cannot hold are
+            // dropped rather than crowded together.
+            var advMealEarliest = 45 * 60000;
+            var advMealMinGap = 75 * 60000;
+            var advMealPrevAt = 0;
             for (var ami = 0; ami < advMeals.length; ami++) {
-              var mealAt = atFraction((ami + 1) / (advMeals.length + 1));
+              var mealAt = Math.max(
+                atFraction((ami + 1) / (advMeals.length + 1)),
+                startMs + advMealEarliest
+              );
+              if (advMealPrevAt && mealAt - advMealPrevAt < advMealMinGap) {
+                mealAt = advMealPrevAt + advMealMinGap;
+              }
               if (mealAt >= advEnd) continue;
+              advMealPrevAt = mealAt;
               add(mealAt, 'intakeAdvice', {
                 kind: 'food', label: advMeals[ami],
                 icon: advIco[String(advMeals[ami]).toLowerCase()] || ''
