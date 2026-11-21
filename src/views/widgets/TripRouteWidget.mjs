@@ -1169,7 +1169,34 @@
         if (!_eLabel && _eMs) _eLabel = _fmtT(_eMs);
         // A "return" that reads exactly like the start is not a separate plan.
         if (_eLabel && _sLabel && _eLabel === _sLabel) _eLabel = '';
-        if (_sLabel || _eLabel) {
+        // On trail the line answers "how long am I out, and when do I get back"
+        // — the plan is one panel away. The ETA is the pace actually being
+        // walked (km done over time out), not the plan's finishing time.
+        var _liveParts = [];
+        if (onTrail) {
+          var _pm = null;
+          try { _pm = _progressModel(data, stats, state); } catch (_) { _pm = null; }
+          if (_pm && _pm.elapsedSec > 0) {
+            _liveParts.push(_t('widget.tripRoute.posElapsed', '{time} on trail')
+              .replace('{time}', _fmtDur(_pm.elapsedSec)));
+            var _etaMs = 0;
+            if (_pm.km > 0 && _pm.dist > 0 && _pm.elapsedSec > 0) {
+              var _kph = _pm.km / (_pm.elapsedSec / 3600);
+              if (isFinite(_kph) && _kph > 0) {
+                _etaMs = _pm.nowMs + Math.round(((_pm.dist - _pm.km) / _kph) * 3600000);
+              }
+            }
+            if (!_etaMs && _eMs) _etaMs = _eMs;
+            var _etaLbl = _etaMs > 0 ? _fmtT(_etaMs) : '';
+            if (_etaLbl) {
+              _liveParts.push(_t('widget.tripRoute.eta', 'ETA {time}').replace('{time}', _etaLbl));
+            }
+          }
+        }
+        if (_liveParts.length) {
+          timingHtml = '<div class="tr-timing" style="font-size:9.5px;color:var(--text-tertiary,#64748b);display:flex;gap:10px;flex-wrap:wrap;margin:0 1px;">'
+            + _liveParts.map(function (x) { return '<span>' + _esc(x) + '</span>'; }).join('') + '</div>';
+        } else if (_sLabel || _eLabel) {
           var parts = [];
           if (_sLabel) parts.push(_t('widget.activeTrip.route.plannedStartShort','Start') + ': ' + _sLabel);
           if (_eLabel) parts.push(_t('widget.activeTrip.route.plannedReturnShort','Return') + ': ' + _eLabel);
@@ -1313,7 +1340,7 @@
 
   // ONE definition of a waypoint marker's icon, used for the initial draw and
   // for the live re-mark after a check-in (a second copy would drift).
-  function _markerIconOpts(i, total, done, current) {
+  function _markerIconOpts(i, total, done, current, stacked) {
     var type = _wpType(i, total);
     var cls = 'tr-marker'
       + (type === 'start' ? ' tr-marker--start' : (type === 'dest' ? ' tr-marker--dest' : ''))
@@ -1323,7 +1350,10 @@
       // A checked-in waypoint shows the ✓ the check-in widget's list uses;
       // otherwise its ordinal.
       html: '<span>' + (done ? '\u2713' : (i + 1)) + '</span>',
-      iconSize: [22, 22], iconAnchor: [11, 22]
+      // Two stops can share a coordinate — a loop's return is its start — so
+      // the second marker is nudged up-left instead of drawn exactly on top of
+      // the first. The anchor moves with it, keeping the tip near the point.
+      iconSize: [22, 22], iconAnchor: [11 + (stacked || 0) * 10, 22 + (stacked || 0) * 10]
     };
   }
 
@@ -1424,13 +1454,20 @@
         }
       }
       var markers = [];
+      var markerOffsets = [];
+      var seenAt = {};
+      for (var si = 0; si < latlngs.length; si++) {
+        var sk = Number(latlngs[si][0]).toFixed(5) + ',' + Number(latlngs[si][1]).toFixed(5);
+        markerOffsets[si] = seenAt[sk] || 0;
+        seenAt[sk] = markerOffsets[si] + 1;
+      }
       var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
       for (var i = 0; i < wps.length; i++) {
         var mid = _wpId(WC, wps[i], i);
         var mDone = !!(checkState && checkState.passed[mid]);
         var mCurrent = !!(checkState && checkState.currentId != null && checkState.currentId === mid);
         var m = window.L.marker(latlngs[i], {
-          icon: window.L.divIcon(_markerIconOpts(i, wps.length, mDone, mCurrent)),
+          icon: window.L.divIcon(_markerIconOpts(i, wps.length, mDone, mCurrent, markerOffsets[i])),
           riseOnHover: true
         }).addTo(map);
         m.bindPopup(_popupHtml(wps[i], i, wps.length, stats, checkState, resupplyTags), { closeButton: false });
@@ -1446,6 +1483,7 @@
       host._trPolyline = poly;
       host._trTrack = track;
       host._trMarkers = markers;
+      host._trMarkerOffsets = markerOffsets;
       host._trBounds = bounds;
       try {
         if (lineLatLngs.length >= 2) {
@@ -1738,7 +1776,8 @@
         try {
           host._trMarkers[m].setIcon(window.L.divIcon(_markerIconOpts(m, wps.length,
             !!(state && state.passed[mid]),
-            !!(state && state.currentId != null && state.currentId === mid))));
+            !!(state && state.currentId != null && state.currentId === mid),
+            (host._trMarkerOffsets && host._trMarkerOffsets[m]) || 0)));
           // Re-bind the popup too: it names the position ("You are here" /
           // "Checked in · 10:42"), so leaving the render-time text would let
           // the marker contradict the pills and the row after a check-in.

@@ -1180,6 +1180,28 @@
         var startMs = tp.startMs;
         var nowMs = tp.nowMs;
         var curKph = tp.curKph;
+        // ONE observed pace. The Trip Dialer's pace suggestion reads
+        // PaceEngine.checkInPace over the same check-in records; computing a
+        // second average here let one panel say "1.4 km/h" while the dialer said
+        // "0.5 km/h" about the same walk. When the engine is present its number
+        // wins; the local division stays only as the fallback for a bare mount.
+        try {
+          var _pe = (typeof window !== 'undefined') ? window.PaceEngine : null;
+          var _wc = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+          var _store = (typeof window !== 'undefined') ? window.localStorage : null;
+          if (_pe && typeof _pe.checkInPace === 'function' && _wc && _store
+              && typeof _wc.loadCheckins === 'function') {
+            var _recs = _wc.loadCheckins(_store, _routeKey(data)) || [];
+            var _base = 0;
+            try {
+              if (window.RouteUiHelpers && typeof window.RouteUiHelpers.baseKphForActivity === 'function') {
+                _base = Number(window.RouteUiHelpers.baseKphForActivity(data && data.activity, 0)) || 0;
+              }
+            } catch (_) { _base = 0; }
+            var _pr = _pe.checkInPace(_recs, _base > 0 ? { baseKph: _base } : {});
+            if (_pr && _pr.ok && isFinite(_pr.realKph) && _pr.realKph > 0) curKph = _pr.realKph;
+          }
+        } catch (_) { /* the local average stands */ }
         var remainingKm = tp.kmLeft;
         var plannedEndMs = startMs > 0 ? (startMs + totalSecR * 1000) : 0;
         var remainingPlanHours = plannedEndMs > 0 ? ((plannedEndMs - nowMs) / 3600000) : 0;
