@@ -426,7 +426,7 @@ const tester = new SimpleTester();
       localStorage: g.localStorage,
       WaypointCheckins: g.WaypointCheckins,
       atDeriveTripState: () => 'active',
-      globalShowToast: (msg, kind) => { toasts.push({ msg: msg, kind: kind }); }
+      globalShowToast: (msg, kind, opts) => { toasts.push({ msg: msg, kind: kind, opts: opts }); }
     });
     const slot = createMockElement('div');
     slot.setAttribute('data-widget-state', 'expanded');
@@ -485,6 +485,17 @@ const tester = new SimpleTester();
       'and the control states the running break');
     clickBreak();
     t.assert(!openBreak(), 'a second press ends it');
+
+    // The confirmation's UNDO (user request 2026-11-21): the toast that
+    // announces a check-in carries the store's own removal for that record.
+    t.assert(toasts[0].opts && toasts[0].opts.action
+      && typeof toasts[0].opts.action.onPress === 'function',
+      'the check-in toast carries an Undo action');
+    toasts[0].opts.action.onPress();
+    t.assert(g.WaypointCheckins.loadCheckins(g.localStorage, ROUTE_DATA.routeId).length === 0,
+      'and the undo removes the record it names');
+    t.assert(slot.querySelector('.tr-nextcta').innerHTML.indexOf('data-tr-wp-idx="0"') !== -1,
+      'the action goes back to the stop that was undone');
   });
 
   // A record from BEFORE this trip must not tick the card (user report
