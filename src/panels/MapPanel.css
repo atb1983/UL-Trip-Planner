@@ -582,14 +582,7 @@
 /* ── Route stops — roadmap visual ────────────────────────────────── */
 .mp-route-stops {
   display: flex; flex-direction: column;
-  position: relative; padding-left: 22px;
-}
-.mp-route-stops::before {
-  content: '';
-  position: absolute; left: 15px; top: 8px; bottom: 8px;
-  width: 2px;
-  background: linear-gradient(180deg, var(--success, #10b981) 0%, var(--accent, #06b6d4) 50%, #e67e22 100%);
-  border-radius: 2px; opacity: 0.5;
+  position: relative;
 }
 .mp-stop {
   display: flex; align-items: stretch; gap: 0;
