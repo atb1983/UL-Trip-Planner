@@ -578,7 +578,12 @@ async function runTests() {
     sb.sandbox.window.mountPitchWidget(slot);
     t.assert(slot._innerHTML.indexOf('Días del viaje') !== -1, 'day scrubber aria-label localized');
     t.assert(slot._innerHTML.indexOf('Guía completa') !== -1, 'Full Guide CTA localized');
-    t.assert(slot._innerHTML.indexOf('Ligero') !== -1, 'wind intensity badge localized');
+    // SIMPLIFIED 2026-11-20 (user request: "only show the important
+    // elements"): the wind-intensity pill restated the wind chip beside it, so
+    // it is gone — the chip states the figure and the localized grade badge
+    // below still names the score.
+    t.assert(slot._innerHTML.indexOf('pw-wind-badge') === -1 && slot._innerHTML.indexOf('pw-cond-chip') !== -1,
+      'one wind statement: the chip, not a duplicate intensity badge');
     t.assert(slot._innerHTML.indexOf('Excelente') !== -1, 'grade badge localized');
   });
 
