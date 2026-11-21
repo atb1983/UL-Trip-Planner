@@ -2429,6 +2429,30 @@ tester.group('Group 4-C2 — hero current-location band follows the check-in poi
   w.atClearActiveTripState();
   w.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(
     { weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
+  // The band reads TrailSnapshot ONLY now (user request 2026-11-21), so the
+  // sandbox installs the shared read model the app publishes: a chain whose
+  // arrivals come from the same stubbed check-in store, with the last arrival
+  // and the next stop the way TrailProgress answers them.
+  w.TrailSnapshot = {
+    read: function (d) {
+      var wps = (d && d.waypoints) || [];
+      var recs = sw.WaypointCheckins.loadCheckins() || [];
+      var logged = {};
+      for (var i = 0; i < recs.length; i++) logged[String(recs[i].wpId)] = true;
+      var done = 0, last = null, next = null;
+      for (var j = 0; j < wps.length; j++) {
+        if (logged[String(wps[j].id)]) { done++; last = wps[j]; }
+        else if (!next) next = wps[j];
+      }
+      return {
+        ok: true,
+        complete: wps.length > 0 && done >= wps.length,
+        lastArrival: last,
+        next: next,
+        chain: { total: wps.length, done: done }
+      };
+    }
+  };
 
   function makeBand() {
     const nodes = {};

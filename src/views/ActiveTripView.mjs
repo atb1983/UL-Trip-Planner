@@ -19144,46 +19144,33 @@ function atHydrateCurrentLoc(canvas, draft) {
     atReleaseFooterHintSlot(canvas);
     return;
   }
-  var info = atCurrentLocation(draft);
-  // ONE count for the current-location band. The hero's own projection counted
-  // the route's stored stops and missed the round trip's closing stop, so it
-  // read "0/2" beside the Route panel's "0/3" and the Trip Dialer's "0 of 3
-  // waypoints logged" (user report 2026-11-21: "we need 1 source of truth").
-  // The shared read model is the chain every one of those surfaces draws
-  // (TrailSnapshot → the same stop list the panel renders), so the band states
-  // its numbers, not a third count.
+  // ONE read model, NO projection (user request 2026-11-21: "drop
+  // atCurrentLocation from the hero band entirely and gate visibility on the
+  // snapshot"). The band is the snapshot's answer to "where am I", or it stands
+  // down. A second projection here is exactly what let "0/2" sit beside the
+  // Route panel's three stops; a host without the seam hides the band instead
+  // of inventing a count. (The window.atCurrentLocation seam itself stays: the
+  // Trip Dialer's companion card and the map widget still read it.)
+  var snap = null;
   try {
     var TS = (typeof window !== 'undefined') ? window.TrailSnapshot : null;
-    var snap = (TS && typeof TS.read === 'function') ? TS.read(draft) : null;
-    if (snap && snap.ok && snap.chain && isFinite(Number(snap.chain.total)) && Number(snap.chain.total) > 0) {
-      info = Object.assign({}, info, {
-        total: Number(snap.chain.total),
-        arrivedCount: Number(snap.chain.done) || 0,
-        complete: !!snap.complete
-      });
-    }
-  } catch (_) { /* no snapshot seam — the local projection stands */ }
-  // A completed trip keeps the band: "Finished at X · n / n" is the answer to
-  // the question this band exists for, and hiding it made "where am I"
-  // disappear exactly when the trip stopped moving. No route geometry is the
-  // only honest reason to stand down.
-  if (!info || !info.waypoints || !info.waypoints.length) {
+    snap = (TS && typeof TS.read === 'function') ? TS.read(draft) : null;
+  } catch (_) { snap = null; }
+  var chain = (snap && snap.ok && snap.chain) ? snap.chain : null;
+  var total = chain ? (Number(chain.total) || 0) : 0;
+  // No chain, no band: this is the ONLY visibility gate.
+  if (!chain || total <= 0) {
     box.hidden = true;
     atReleaseFooterHintSlot(canvas);
     return;
   }
-  // The ANCHOR comes from the same read model (user request 2026-11-21:
-  // "route the hero band's last-arrival anchor through TrailSnapshot too so no
-  // projection remains in the band"). The chain's own last arrival is where the
-  // walker actually is; `next` is the stop the band points at before the first
-  // check-in. The local projection survives only as the fallback for a host
-  // without the seam.
-  var chainAnchor = null;
-  if (snap) {
-    if (snap.lastArrival && snap.lastArrival.name) chainAnchor = snap.lastArrival;
-    else if (snap.next && snap.next.name) chainAnchor = snap.next;
-  }
-  var anchor = chainAnchor || info.lastArrival || info.start || null;
+  var arrivedCount = Number(chain.done) || 0;
+  var complete = !!snap.complete;
+  // The place the band names is the chain's own: the last arrival, else the stop
+  // it points at before the first check-in.
+  var anchor = null;
+  if (snap.lastArrival && snap.lastArrival.name) anchor = snap.lastArrival;
+  else if (snap.next && snap.next.name) anchor = snap.next;
   if (!anchor) {
     box.hidden = true;
     atReleaseFooterHintSlot(canvas);
@@ -19194,16 +19181,16 @@ function atHydrateCurrentLoc(canvas, draft) {
   var nextEl = canvas.querySelector('[data-bind="at-hero-current-loc-next"]');
   var targetLabel = atPlaceDisplayName(anchor.name, anchor.lat, anchor.lon);
   var hereLabel;
-  if (info.complete) {
+  if (complete) {
     hereLabel = _atT('at.hero.currentLoc.finished', 'Finished at {name}', { name: String(targetLabel) });
-  } else if (info.arrivedCount > 0) {
+  } else if (arrivedCount > 0) {
     hereLabel = targetLabel;
   } else {
     hereLabel = _atT('at.hero.currentLoc.started', 'Check in at {name}', { name: String(targetLabel) });
   }
   if (nameEl) nameEl.textContent = hereLabel;
   // The count is stops REACHED, not the index of the stop ahead.
-  if (metaEl) metaEl.textContent = (info.complete ? info.total : info.arrivedCount) + '/' + info.total;
+  if (metaEl) metaEl.textContent = (complete ? total : arrivedCount) + '/' + total;
   // The next stop belongs to the card directly below (audit §3.6): one row
   // repeating it here was the second answer this band must not give.
   if (nextEl) { nextEl.hidden = true; nextEl.textContent = ''; }
