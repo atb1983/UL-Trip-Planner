@@ -907,6 +907,48 @@ async function runTests() {
       'the break reads and writes the ONE break store');
   });
 
+  // User request 2026-11-21: "allow me to undo a checked in. but only
+  // respecting the order". A check-in is a chain, so only the stop the walk
+  // LAST reached can be taken back — and the seam refuses an earlier one even
+  // when the button is not on screen, because a disabled control is not a rule.
+  await tester.group('14. Undo a check-in — only the last stop the walk reached', (t) => {
+    const g = loadWaypointCheckins(null);
+    const win = runSandbox({ WaypointCheckins: g.WC, localStorage: g.localStorage });
+    const slot = makeNode();
+    win.mountTripRouteFull(slot, { routeData: ROUTE });
+    // The rows are re-rendered IN PLACE on their own node, so the undo control
+    // is read from there (the slot's own innerHTML keeps the first paint).
+    const html = () => {
+      const el = slot.querySelector('[data-bind="trf-wps"]');
+      return String((el && el.innerHTML) || slot.innerHTML || '');
+    };
+    t.assert(html().indexOf('data-trf-wp-undo=') === -1,
+      'nothing checked in, nothing to undo');
+    slot._trfCheckIn(0);
+    t.assert((html().match(/data-trf-wp-undo=/g) || []).length === 1,
+      'the stop just reached offers undo');
+    t.assert(/data-trf-wp-undo="0"/.test(html()), 'and it is that stop');
+    t.assert(/data-trf-wp-undo="0"[^>]*aria-label="Undo the last check-in · /.test(html()),
+      'the control names the stop it takes back');
+
+    slot._trfCheckIn(1);
+    t.assert(/data-trf-wp-undo="1"/.test(html()) && !/data-trf-wp-undo="0"/.test(html()),
+      'after a later check-in only the newest stop can be undone');
+    t.assert(slot._trfUndoCheckIn(0) === false,
+      'an earlier stop is refused by the seam, not only hidden');
+    t.assert(/data-trf-wp-undo="1"/.test(html()), 'the refusal changed nothing');
+    t.assert(slot._trfUndoCheckIn(1) === true, 'the last stop comes back');
+    t.assert(/data-trf-wp-undo="0"/.test(html()) && !/data-trf-wp-undo="1"/.test(html()),
+      'and the stop before it is now the newest record');
+    t.assert(slot._trfUndoCheckIn(0) === true, 'undo walks back the chain one stop at a time');
+    t.assert(html().indexOf('data-trf-wp-undo=') === -1, 'and stops offering undo once empty');
+    t.assert(/\.trf-wp-undo\{[^}]*cursor:pointer/.test(mjsSrc)
+      && /\.trf-wp-undo:focus-visible/.test(mjsSrc),
+      'the control shows keyboard focus');
+    t.assert(/removeCheckin/.test(mjsSrc) && /saveCheckins/.test(mjsSrc),
+      'the undo writes through the ONE check-in store');
+  });
+
   return tester.report();
 }
 
