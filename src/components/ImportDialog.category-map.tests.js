@@ -96,7 +96,12 @@ async function main() {
         calls.push(method);
         if (method === 'importGearItemsBulk') importedItems = a;
         if (method === 'seedCategoryServer') seededSheet = b;
-        if (method === 'getCategoryValuesServer') return [];
+        // A stored sheet row carries boolean Consumable/Worn columns. The seed
+        // schema accepts strings/numbers only, so these must be coerced — a raw
+        // boolean here used to fail the whole import with "Invalid input".
+        if (method === 'getCategoryValuesServer') {
+          return [['item', 'category', 'consumable'], ['Old Item', 'Clothing 🧥', true]];
+        }
         return { success: true };
       },
     },
@@ -169,8 +174,8 @@ async function main() {
   // from the 2D rows — so the SAME canonical pair and tag must be on those rows,
   // not only on the parsed objects. A file without tags/subcategory columns gets
   // them appended rather than silently dropping the classification.
-  assert.ok(Array.isArray(seededSheet) && seededSheet.length === 7,
-    'the seed payload carries a header + every row (got ' + (seededSheet && seededSheet.length) + ')');
+  assert.ok(Array.isArray(seededSheet) && seededSheet.length === 8,
+    'the seed payload carries a header + the stored row + every new row (got ' + (seededSheet && seededSheet.length) + ')');
   const headers = seededSheet[0].map((h) => String(h).toLowerCase());
   const col = (name) => headers.indexOf(name);
   assert.ok(col('category') !== -1 && col('subcategory') !== -1 && col('tags') !== -1,
@@ -187,6 +192,17 @@ async function main() {
     '…and the original category as a tag (got ' + seededPants[col('tags')] + ')');
   const seededPhone = seededSheet.find((r) => r[headers.indexOf('item')] === 'Xiaomi mi 9 Lite');
   assert.equal(seededPhone[col('category')], 'Other 📦', 'an unmatched row is Other in the sheet too');
+
+  // Every seeded cell must be a type seedCategoryServer accepts. The stored
+  // row's boolean Consumable/Worn cell is the one that used to break the RPC.
+  seededSheet.forEach((row) => {
+    row.forEach((cell) => {
+      assert.ok(cell === null || typeof cell === 'string' || typeof cell === 'number',
+        'seed cells are string/number/null (got ' + typeof cell + ' in row ' + JSON.stringify(row) + ')');
+    });
+  });
+  const seededOld = seededSheet.find((r) => r[headers.indexOf('item')] === 'Old Item');
+  assert.equal(seededOld[col('consumable')], '1', 'a stored boolean cell is sent as the sheet 1/0');
 
   // The row's own words are normalized, not stored as prose: the app's temp and
   // activity vocabulary is what every filter reads.

@@ -1115,11 +1115,18 @@
     // header row) used to reach the RPC as null and the whole import was
     // rejected. An absent cell is '' here, which is what the server stores.
     // Server schema caps string cells at 5000 chars; truncate oversized values
-    // so a long CSV field cannot fail the entire import.
+    // so a long CSV field cannot fail the entire import. The schema accepts
+    // strings, finite numbers and null ONLY — a stored sheet row carries
+    // boolean Consumable/Worn columns, and one of those reaching the seed made
+    // the whole import fail with "Invalid input". Booleans become the sheet's
+    // 1/0, NaN becomes blank, and any object is stringified rather than sent
+    // as a value the schema rejects.
     const _payloadCell = (c) => {
       if (c === null || c === undefined) return '';
+      if (typeof c === 'boolean') return c ? '1' : '0';
       if (typeof c === 'string') return c.length > 5000 ? c.slice(0, 5000) : c;
-      return c;
+      if (typeof c === 'number') return Number.isFinite(c) ? c : '';
+      return String(c);
     };
     const _payloadRow = (row) => (Array.isArray(row) ? row.map(_payloadCell) : row);
 
