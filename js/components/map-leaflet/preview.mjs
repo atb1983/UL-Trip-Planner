@@ -885,12 +885,14 @@ export function renderMiniRouteMap(opts) {
                 try { map.fitBounds(host._tdLeafletInitialBounds || window.L.latLngBounds(latlngs), { padding: host._tdLeafletFitPadding || pad }); } catch (_) {}
               });
 
-              var measBtn = window.L.DomUtil.create('a', 'map-action-btn map-action-measure', div);
-              measBtn.href = '#'; measBtn.title = 'Measure distance (click two points)'; measBtn.setAttribute('aria-label', 'Measure distance');
-              measBtn.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7v10"></path><path d="M21 7v10"></path><path d="M7 9v6"></path><path d="M11 8v8"></path><path d="M15 9v6"></path><path d="M3 12h18"></path></svg>';
-              window.L.DomEvent.on(measBtn, 'click', function (e) {
-                window.L.DomEvent.preventDefault(e); window.L.DomEvent.stopPropagation(e);
-              });
+              if (opts.measure) {
+                var measBtn = window.L.DomUtil.create('a', 'map-action-btn map-action-measure', div);
+                measBtn.href = '#'; measBtn.title = 'Measure distance (click two points)'; measBtn.setAttribute('aria-label', 'Measure distance');
+                measBtn.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7v10"></path><path d="M21 7v10"></path><path d="M7 9v6"></path><path d="M11 8v8"></path><path d="M15 9v6"></path><path d="M3 12h18"></path></svg>';
+                window.L.DomEvent.on(measBtn, 'click', function (e) {
+                  window.L.DomEvent.preventDefault(e); window.L.DomEvent.stopPropagation(e);
+                });
+              }
               return div;
             }
           });
