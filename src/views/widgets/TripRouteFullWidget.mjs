@@ -220,6 +220,20 @@
     + '.trf-foot .atf-foot-stop{background:rgba(239,68,68,0.12);border-color:rgba(248,113,113,0.4);color:#fecaca}'
     + '.trf-foot .atf-foot-stop .atf-tl-ico{color:#fecaca}'
     + '.trf-foot .atf-foot-stop:hover{background:rgba(239,68,68,0.22);border-color:#f87171;color:#fee2e2}'
+    + '.trf-stopdlg-backdrop{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(2,6,23,0.62);backdrop-filter:blur(4px)}'
+    + '.trf-stopdlg{width:min(100%,420px);border-radius:14px;border:1px solid rgba(255,255,255,0.10);background:var(--bg-panel,#0f172a);color:var(--text-primary,#f8fafc);box-shadow:0 20px 60px rgba(0,0,0,0.45);padding:16px}'
+    + '.trf-stopdlg-title{margin:0 0 6px;font-size:16px;font-weight:800}'
+    + '.trf-stopdlg-msg{margin:0 0 14px;font-size:12px;line-height:1.5;color:var(--text-secondary,#94a3b8)}'
+    + '.trf-stopdlg-actions{display:flex;flex-direction:column;gap:8px}'
+    + '.trf-stopdlg-btn{width:100%;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.04);color:var(--text-primary,#f8fafc);font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-align:left;display:flex;align-items:center;gap:10px}'
+    + '.trf-stopdlg-btn:hover{background:rgba(255,255,255,0.08)}'
+    + '.trf-stopdlg-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.trf-stopdlg-btn--danger{background:rgba(239,68,68,0.12);border-color:rgba(248,113,113,0.35);color:#fecaca}'
+    + '.trf-stopdlg-btn--danger:hover{background:rgba(239,68,68,0.2)}'
+    + '.trf-stopdlg-btn--emergency{background:rgba(245,158,11,0.12);border-color:rgba(251,191,36,0.35);color:#fde68a}'
+    + '.trf-stopdlg-btn-sub{display:block;font-size:11px;font-weight:500;color:var(--text-secondary,#94a3b8);margin-top:2px}'
+    + '.trf-stopdlg-btn-main{display:flex;flex-direction:column;min-width:0}'
+    + '.trf-stopdlg-cancel{margin-top:10px;width:100%;min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:transparent;color:var(--text-secondary,#94a3b8);font:inherit;font-weight:700;cursor:pointer}'
     + '@media (prefers-reduced-motion:reduce){.trf-details-chevron{transition:none}}'
     + '.trf-empty{display:none;text-align:center;padding:22px 10px}'
     + '.trf-empty-ico{font-size:30px;margin-bottom:8px}'
@@ -1711,19 +1725,82 @@
         } catch (_) { /* toast is best-effort */ }
         renderFoot();
       };
-      if (typeof window.globalShowConfirmDialogV2 === 'function') {
-        window.globalShowConfirmDialogV2({
-          title: _t('at.trail.abortTitle', 'Stop this trip?'),
-          message: _t('at.trail.abortBody', 'The trip ends where you are. Every check-in, break and mark is kept, progress stays at what you actually reached, and you can reopen it.'),
-          confirmLabel: _t('at.trail.abortConfirm', 'Stop trip'),
-          cancelLabel: _t('at.trail.abortCancel', 'Keep going'),
-          icon: '⛔',
-          type: 'danger',
-          onConfirm: doAbort
-        });
-        return true;
+
+      var prev = document.querySelector('.trf-stopdlg-backdrop');
+      if (prev && prev.parentNode) prev.parentNode.removeChild(prev);
+
+      var backdrop = document.createElement('div');
+      backdrop.className = 'trf-stopdlg-backdrop';
+      backdrop.innerHTML = ''
+        + '<div class="trf-stopdlg" role="dialog" aria-modal="true" aria-label="' + _esc(_t('widget.tripRoute.stopDialogTitle', 'Stop trip or need help?')) + '">'
+        +   '<h2 class="trf-stopdlg-title">' + _esc(_t('widget.tripRoute.stopDialogTitle', 'Stop trip or need help?')) + '</h2>'
+        +   '<p class="trf-stopdlg-msg">' + _esc(_t('widget.tripRoute.stopDialogMsg', 'Choose what you need. Your records are kept.')) + '</p>'
+        +   '<div class="trf-stopdlg-actions">'
+        +     '<button type="button" class="trf-stopdlg-btn trf-stopdlg-btn--emergency" data-trf-stop="sos"><span aria-hidden="true">🆘</span><span class="trf-stopdlg-btn-main"><span>' + _esc(_t('widget.tripRoute.stopDialogSos', 'Emergency / SOS')) + '</span><span class="trf-stopdlg-btn-sub">' + _esc(_t('widget.tripRoute.stopDialogSosSub', 'Open Travel Helper & emergency contacts')) + '</span></span></button>'
+        +     '<button type="button" class="trf-stopdlg-btn" data-trf-stop="home"><span aria-hidden="true">🧭</span><span class="trf-stopdlg-btn-main"><span>' + _esc(_t('widget.tripRoute.stopDialogHome', 'Get directions back to start')) + '</span><span class="trf-stopdlg-btn-sub">' + _esc(_t('widget.tripRoute.stopDialogHomeSub', 'Open directions from your current location')) + '</span></span></button>'
+        +     '<button type="button" class="trf-stopdlg-btn trf-stopdlg-btn--danger" data-trf-stop="stop"><span aria-hidden="true">⛔</span><span class="trf-stopdlg-btn-main"><span>' + _esc(_t('widget.tripRoute.stopDialogStop', 'Stop trip here')) + '</span><span class="trf-stopdlg-btn-sub">' + _esc(_t('widget.tripRoute.stopDialogStopSub', 'End progress here; records are kept')) + '</span></span></button>'
+        +   '</div>'
+        +   '<button type="button" class="trf-stopdlg-cancel" data-trf-stop="cancel">' + _esc(_t('at.trail.abortCancel', 'Keep going')) + '</button>'
+        + '</div>';
+
+      function closeDlg() {
+        if (backdrop && backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+        document.removeEventListener('keydown', onKey, true);
       }
-      doAbort();
+      function onKey(e) { if (e && e.key === 'Escape') { e.preventDefault(); closeDlg(); } }
+      document.addEventListener('keydown', onKey, true);
+      backdrop.addEventListener('click', function (e) {
+        if (e && e.target === backdrop) closeDlg();
+        var btn = e && e.target && e.target.closest ? e.target.closest('[data-trf-stop]') : null;
+        if (!btn) return;
+        var act = btn.getAttribute('data-trf-stop');
+        if (act === 'cancel') { closeDlg(); return; }
+        if (act === 'sos') {
+          closeDlg();
+          try {
+            var TDC = window.TripDialerCompanionCard;
+            if (TDC && typeof TDC.runTrailAction === 'function') TDC.runTrailAction((TDC.trailActions && TDC.trailActions.sos) || 'trail-sos');
+          } catch (_) {}
+          return;
+        }
+        if (act === 'home') {
+          closeDlg();
+          var startWp = wps[0] || {};
+          var dLat = (typeof startWp.lat === 'number') ? startWp.lat : null;
+          var dLon = (typeof startWp.lon === 'number') ? startWp.lon : null;
+          var openDir = function (oLat, oLon) {
+            var url = 'https://www.google.com/maps/dir/?api=1'
+              + (typeof oLat === 'number' && typeof oLon === 'number' ? '&origin=' + encodeURIComponent(oLat + ',' + oLon) : '')
+              + (typeof dLat === 'number' && typeof dLon === 'number' ? '&destination=' + encodeURIComponent(dLat + ',' + dLon) : '')
+              + '&travelmode=walking';
+            try { window.open(url, '_blank', 'noopener,noreferrer'); } catch (_) { location.href = url; }
+          };
+          if (navigator.geolocation && typeof navigator.geolocation.getCurrentPosition === 'function') {
+            navigator.geolocation.getCurrentPosition(function (pos) {
+              var c = pos && pos.coords;
+              openDir(c && typeof c.latitude === 'number' ? c.latitude : null, c && typeof c.longitude === 'number' ? c.longitude : null);
+            }, function () { openDir(null, null); }, { enableHighAccuracy: true, timeout: 6000, maximumAge: 60000 });
+          } else { openDir(null, null); }
+          return;
+        }
+        if (act === 'stop') {
+          closeDlg();
+          if (typeof window.globalShowConfirmDialogV2 === 'function') {
+            window.globalShowConfirmDialogV2({
+              title: _t('at.trail.abortTitle', 'Stop this trip?'),
+              message: _t('at.trail.abortBody', 'The trip ends where you are. Every check-in, break and mark is kept, progress stays at what you actually reached, and you can reopen it.'),
+              confirmLabel: _t('at.trail.abortConfirm', 'Stop trip'),
+              cancelLabel: _t('at.trail.abortCancel', 'Keep going'),
+              icon: '⛔',
+              type: 'danger',
+              onConfirm: doAbort
+            });
+          } else { doAbort(); }
+        }
+      });
+      document.body.appendChild(backdrop);
+      var focusBtn = backdrop.querySelector('[data-trf-stop="cancel"]');
+      if (focusBtn && typeof focusBtn.focus === 'function') focusBtn.focus();
       return true;
     }
 
