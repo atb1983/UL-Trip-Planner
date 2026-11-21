@@ -312,6 +312,8 @@ var TP_CSS = ''
   // Telemetry Metrics Strip
   + '.tp-metrics{display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(255,255,255,0.02);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));border-radius:var(--radius-sm,8px);padding:4px 8px}'
   + '.tp-metric-item{font-size:10.5px;color:var(--text-secondary,#cbd5e1);display:flex;align-items:center;gap:4px;min-width:0}'
+  + '.tp-metric-item > span[aria-hidden="true"]{display:inline-flex;align-items:center;justify-content:center;line-height:1;flex-shrink:0}'
+  + '.tp-metric-item .ul-ico-svg{display:block}'
   + '.tp-metric-item strong{font-family:var(--font-display,"Sora",sans-serif);font-size:11.5px;font-weight:800;color:var(--text-primary,#f8fafc)}'
   // Collapsed mini-preview (user request: the mini widget showed a BLANK
   // body — WidgetActionMenu's collapse hides every wrapper child except
