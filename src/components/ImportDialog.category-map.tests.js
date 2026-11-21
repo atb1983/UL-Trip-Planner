@@ -69,6 +69,7 @@ async function main() {
     ['Decathlon', 'hat', '', 'Cap Trekking Gray', '51', '', ''],
     ['AliExpress', 'electronics', '', 'Xiaomi mi 9 Lite', '155', '', ''],
     ['Salomon', '1-layer', 'Comfort zone: 11º to 6º', 'Running Shirt', '120', '11º to 6º', 'Trail running'],
+    ['Arc\'teryx', '3-layer', 'Waterproof hardshell, worn weight', 'Beta Jacket', '455', '', ''],
   ];
   const parsedItems = () => ([
     { name: 'Beige Pants 2 in 1', category: 'pants' },
@@ -76,6 +77,7 @@ async function main() {
     { name: 'Cap Trekking Gray', category: 'hat', tags: ['existing'] },
     { name: 'Xiaomi mi 9 Lite', category: 'electronics' },
     { name: 'Running Shirt', category: '1-layer', description: 'Comfort zone: 11º to 6º' },
+    { name: 'Beta Jacket', category: '3-layer', description: 'Waterproof hardshell, worn weight' },
   ]);
 
   const window = {
@@ -123,16 +125,10 @@ async function main() {
   vm.createContext(sandbox);
   vm.runInContext(taxonomySource, sandbox, { filename: 'GearTaxonomy.mjs' });
   assert.ok(window.GearTaxonomy, 'the dialog runs with its taxonomy bridge');
-  // The real detection service supplies the value parsers (temperature bands,
-  // activity ids) but its category guess is muted: this test is about the CSV
-  // vocabulary, so detection must not fill a category the classifier missed.
+  // The real detection service: the matrix's rating/weight/tag fills are part
+  // of what this test checks, so a stub would skip them.
   vm.runInContext(detectionSource, sandbox, { filename: 'gear-detection.mjs' });
-  const detection = window.globalGearDetection;
-  window.globalGearDetection = {
-    detect: () => null,
-    tempBandsFor: detection.tempBandsFor,
-    activitiesFor: detection.activitiesFor,
-  };
+  assert.ok(window.globalGearDetection, 'the dialog runs with its detection service');
   vm.runInContext(dialogSource, sandbox, { filename: 'ImportDialog.html' });
 
   const file = { name: 'pack.csv' };
@@ -141,7 +137,7 @@ async function main() {
   await window.globalStartProcessImport();
   await new Promise((resolve) => setTimeout(resolve, 0));
 
-  assert.ok(Array.isArray(importedItems) && importedItems.length === 5,
+  assert.ok(Array.isArray(importedItems) && importedItems.length === 6,
     'the dialog hands every row to the bulk import (calls=' + JSON.stringify(calls)
       + ', rows=' + window._successCount + ', items=' + (importedItems && importedItems.length) + ')');
   const byName = {};
@@ -173,7 +169,7 @@ async function main() {
   // from the 2D rows — so the SAME canonical pair and tag must be on those rows,
   // not only on the parsed objects. A file without tags/subcategory columns gets
   // them appended rather than silently dropping the classification.
-  assert.ok(Array.isArray(seededSheet) && seededSheet.length === 6,
+  assert.ok(Array.isArray(seededSheet) && seededSheet.length === 7,
     'the seed payload carries a header + every row (got ' + (seededSheet && seededSheet.length) + ')');
   const headers = seededSheet[0].map((h) => String(h).toLowerCase());
   const col = (name) => headers.indexOf(name);
@@ -181,6 +177,8 @@ async function main() {
     'the seeded matrix carries category, subcategory and tags columns');
   assert.ok(col('bestfortemp') !== -1 && col('bestforactivity') !== -1,
     'the seeded matrix carries temperature and activity columns');
+  assert.ok(col('markedasweighttype') !== -1,
+    'the seeded matrix carries the weight-type column');
   const seededPants = seededSheet.find((r) => r[headers.indexOf('item')] === 'Beige Pants 2 in 1');
   assert.ok(seededPants, 'the seeded matrix contains the pants row');
   assert.equal(seededPants[col('category')], 'Clothing 🧥', 'the SHEET row carries the canonical category');
@@ -197,6 +195,14 @@ async function main() {
     'a comfort zone in the row is stored as bands');
   assert.equal(seededShirt[col('bestforactivity')], 'running',
     'an activity phrase in the row is stored as an activity id');
+
+  // Construction and expressed weight intent reach the sheet from detection.
+  const seededJacket = seededSheet.find((r) => r[headers.indexOf('item')] === 'Beta Jacket');
+  assert.equal(seededJacket[col('subcategory')], 'Clothing 🧥>Shell', '3-layer is a shell');
+  assert.ok(String(seededJacket[col('tags')]).split(';').indexOf('waterproof') !== -1,
+    'a waterproof construction is kept as the tag (got ' + seededJacket[col('tags')] + ')');
+  assert.equal(seededJacket[col('markedasweighttype')], '1',
+    'an expressed worn weight is stored as the weight-type flag');
 
   console.log('ImportDialog.category-map.tests.js: CSV category mapping + tag preservation verified');
 }

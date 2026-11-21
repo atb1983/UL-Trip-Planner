@@ -1291,6 +1291,11 @@
       const idxAct = _findCol(outHeaders, ['bestforactivity', 'activity']);
       const tempIdx = idxTemp === -1 ? (outHeaders.push('bestForTemp') - 1) : idxTemp;
       const actIdx = idxAct === -1 ? (outHeaders.push('bestForActivity') - 1) : idxAct;
+      // Worn / carried / consumable is a sheet column ('markedAsWeightType'),
+      // not a prose field: detection's explicit answer lands in the same column
+      // the closet's badges read.
+      const idxWt = _findCol(outHeaders, ['markedasweighttype', 'weighttype']);
+      const wtIdx = idxWt === -1 ? (outHeaders.push('markedAsWeightType') - 1) : idxWt;
       const outRows = rows.map((row) => {
         const cells = Array.isArray(row) ? row.slice() : [];
         while (cells.length < outHeaders.length) cells.push('');
@@ -1306,9 +1311,16 @@
         const detectText = [record.name, record.description, record.title, record.brand, record.category]
           .filter(Boolean).join(' ').trim() || record.name;
         const detected = _classifyGearRow(record, detectText);
+        // Waterproofing is a tag in this app, so a waterproof construction the
+        // row states travels as one (never a second field the closet ignores).
+        if (detected && detected.waterproof) _appendCategoryTag(record, 'waterproof');
         cells[catIdx] = record.category;
         cells[subIdx] = record.subcategory;
         cells[tagIdx] = Array.isArray(record.tags) ? record.tags.join(';') : (record.tags || '');
+        const rawWt = String(cells[wtIdx] == null ? '' : cells[wtIdx]).trim();
+        if (rawWt === '' && detected && detected.weightType != null) {
+          cells[wtIdx] = String(detected.weightType);
+        }
 
         const detApi = window.globalGearDetection;
         const rawTemp = String(cells[tempIdx] == null ? '' : cells[tempIdx]).trim();
@@ -1428,6 +1440,13 @@
             if ((!item.weight || item.weight === '0' || item.weight === 0 || item.Weight === '0' || item.Weight === 0) && detected.weightEstimateGrams) item.weight = detected.weightEstimateGrams;
             if ((!item.bestForTemp || !String(item.bestForTemp).trim()) && detected.bestForTemp) item.bestForTemp = detected.bestForTemp;
             if ((!item.bestForActivity || !String(item.bestForActivity).trim()) && detected.bestForActivity) item.bestForActivity = detected.bestForActivity;
+            // Persisted through normalizeItemFields as markedAsWeightType —
+            // item.weightType alone is not what the write path reads.
+            if (detected.weightType != null
+                && (item.markedAsWeightType == null || item.markedAsWeightType === '')) {
+              item.markedAsWeightType = detected.weightType;
+            }
+            if (detected.waterproof) _appendCategoryTag(item, 'waterproof');
             if ((detected.isBackpack === true || detected.category === 'Backpack 🎒' || item.category === 'Backpack 🎒') && detected.isBackpack) {
               const hasIsBackpack = item.isBackpack === true || item.isBackpack === 1 || item.isBackpack === '1' || item.IsBackpack === true || item.IsBackpack === '1';
               if (!hasIsBackpack) item.isBackpack = true;
