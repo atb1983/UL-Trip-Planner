@@ -724,9 +724,19 @@
     else if (wp) baseId = waypointId(wp, index);
     var existing = [];
     try { existing = loadCheckins(st, routeKey) || []; } catch (_) { existing = []; }
+    // "Already checked in" is THIS trip's question. A record from an earlier
+    // trip in the same bucket used to make the press a no-op while every
+    // reader, which filters by the trip start, showed the stop as undone (user
+    // report 2026-11-21: the route card's action "doesn't seem to work"). The
+    // list itself is never truncated — the older trip keeps its history — the
+    // caller states the same `since` its readers use.
     var seen = {};
-    for (var i = 0; i < existing.length; i++) {
-      if (existing[i] && existing[i].wpId != null) seen[String(existing[i].wpId)] = true;
+    var seenList = existing;
+    if (typeof opts.since === 'number' && isFinite(opts.since) && typeof sinceFilter === 'function') {
+      try { seenList = sinceFilter(existing, opts.since) || []; } catch (_) { seenList = existing; }
+    }
+    for (var i = 0; i < seenList.length; i++) {
+      if (seenList[i] && seenList[i].wpId != null) seen[String(seenList[i].wpId)] = true;
     }
     // A loop trip has one route waypoint: the first press is the departure at
     // that stop, the second closes the loop at the store's Return id. Both
