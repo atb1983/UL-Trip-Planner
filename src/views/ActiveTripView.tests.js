@@ -2478,6 +2478,9 @@ tester.group('Group 4-C2 — hero current-location band follows the check-in poi
   tester.assert(/window\.TrailSnapshot[\s\S]{0,400}chain\.total/.test(
     fs.readFileSync(path.join(__dirname, 'ActiveTripView.mjs'), 'utf8')),
     'the current-location band counts the shared TrailSnapshot chain');
+  tester.assert(/snap\.lastArrival[\s\S]{0,200}snap\.next/.test(
+    fs.readFileSync(path.join(__dirname, 'ActiveTripView.mjs'), 'utf8')),
+    'and its anchor, not just its count');
   tester.assert(canvasMid._binds['at-hero-current-loc-next'].hidden === true && canvasMid._binds['at-hero-current-loc-next'].textContent === '', 'band does not repeat the next stop (the card owns it)');
   tester.assert(bandMid.hidden === false, 'band visible once a pointer exists');
 

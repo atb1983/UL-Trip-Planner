@@ -19172,7 +19172,18 @@ function atHydrateCurrentLoc(canvas, draft) {
     atReleaseFooterHintSlot(canvas);
     return;
   }
-  var anchor = info.lastArrival || info.start || null;
+  // The ANCHOR comes from the same read model (user request 2026-11-21:
+  // "route the hero band's last-arrival anchor through TrailSnapshot too so no
+  // projection remains in the band"). The chain's own last arrival is where the
+  // walker actually is; `next` is the stop the band points at before the first
+  // check-in. The local projection survives only as the fallback for a host
+  // without the seam.
+  var chainAnchor = null;
+  if (snap) {
+    if (snap.lastArrival && snap.lastArrival.name) chainAnchor = snap.lastArrival;
+    else if (snap.next && snap.next.name) chainAnchor = snap.next;
+  }
+  var anchor = chainAnchor || info.lastArrival || info.start || null;
   if (!anchor) {
     box.hidden = true;
     atReleaseFooterHintSlot(canvas);
