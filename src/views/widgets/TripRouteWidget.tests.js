@@ -535,6 +535,27 @@ const tester = new SimpleTester();
     bare.sandbox.mountTripRouteWidget(slot2, { routeData: ROUTE_DATA });
     t.assert(slot2.innerHTML.indexOf('class="tp-progress-marks"') === -1,
       'no trip window → no marks');
+    // THE LIVE CARD'S WINDOW (user report 2026-11-21: the card's bar had no
+    // marks while the dialer's bar beside it marked intake, check-ins and the
+    // rest). This card carries the route, not the forecast, so the forecast
+    // seam is absent on a deployed trip — the Active Trip's own planned window
+    // is the pair the dialer's bar marks against, and it must be honoured here
+    // before any window can be declared missing.
+    const planned = runSandbox({
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+      localStorage: g.localStorage,
+      WaypointCheckins: g.WaypointCheckins,
+      atDeriveTripState: () => 'active',
+      atTripWindowEndInfo: () => ({ plannedStartMs: nowMs, plannedEndMs: nowMs + 7200000 }),
+      atTimelineUpcomingMarks: () => ([
+        { at: nowMs + 600000, cat: 'intake', kind: 'intakeAdvice', label: 'Drink 500 ml' }
+      ])
+    });
+    const slot3 = createMockElement('div');
+    slot3.setAttribute('data-widget-state', 'expanded');
+    planned.sandbox.mountTripRouteWidget(slot3, { routeData: ROUTE_DATA });
+    t.assert(/data-tp-tl-kind="intakeAdvice"/.test(slot3.innerHTML),
+      'the Active Trip\u2019s planned window carries the marks when the forecast seam is absent');
   });
 
   // User request 2026-11-18: before the trip starts the card states the PLAN

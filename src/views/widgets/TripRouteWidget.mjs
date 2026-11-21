@@ -1078,16 +1078,53 @@
    *  2026-11-21). Placed and labelled exactly as the Trip Dialer places them,
    *  from the same seams: the window owner (WeatherHazards) and the Active Trip
    *  view's mark reader. No window → no marks, never a guessed position. */
+  /** The trip WINDOW the marks are placed against, resolved in the order the
+   *  Trip Dialer's own bar resolves it — forecast owner first, then the Active
+   *  Trip's planned window, then the plan's own clock + duration. The card used
+   *  to ask only the forecast owner, so on a real Active Trip (no forecast
+   *  payload on this card) the bar carried no marks while the dialer's bar, next
+   *  to it, showed every category (user report 2026-11-21). A window that
+   *  cannot be resolved still means no marks: a position without a span is a
+   *  guess, never a mark. */
+  function _marksWindow(data) {
+    if (typeof window === 'undefined') return null;
+    try {
+      var WH = window.WeatherHazards;
+      var w = (WH && typeof WH.tripWindowFromDraft === 'function')
+        ? WH.tripWindowFromDraft(data || {}) : null;
+      if (w && Number(w.endMs) > Number(w.startMs)) {
+        return { startMs: Number(w.startMs), endMs: Number(w.endMs) };
+      }
+    } catch (_) { /* no forecast seam → next owner */ }
+    var planStart = 0;
+    try {
+      if (data && data.startDate) {
+        var sd = new Date(data.startDate);
+        if (!isNaN(sd.getTime())) planStart = sd.getTime();
+      }
+    } catch (_) { planStart = 0; }
+    try {
+      var info = (typeof window.atTripWindowEndInfo === 'function') ? window.atTripWindowEndInfo() : null;
+      var s = planStart > 0 ? planStart : (info ? Number(info.plannedStartMs) || 0 : 0);
+      var e = info ? Number(info.plannedEndMs) || 0 : 0;
+      if (s > 0 && e > s) return { startMs: s, endMs: e };
+    } catch (_) { /* no Active Trip seam → next owner */ }
+    try {
+      var days = (data && typeof data.durationDays === 'number' && data.durationDays > 0)
+        ? data.durationDays : 0;
+      if (planStart > 0 && days > 0) return { startMs: planStart, endMs: planStart + days * 86400000 };
+    } catch (_) { /* unreadable plan → no window */ }
+    return null;
+  }
+
   function _timelineMarksHtml(data) {
     try {
       if (typeof window === 'undefined') return '';
       if (typeof window.atTimelineUpcomingMarks !== 'function') return '';
-      var WH = window.WeatherHazards;
-      var win = (WH && typeof WH.tripWindowFromDraft === 'function')
-        ? WH.tripWindowFromDraft(data || {}) : null;
-      if (!win || !(Number(win.endMs) > Number(win.startMs))) return '';
-      var startMs = Number(win.startMs);
-      var span = Number(win.endMs) - startMs;
+      var win = _marksWindow(data);
+      if (!win) return '';
+      var startMs = win.startMs;
+      var span = win.endMs - startMs;
       var marks = window.atTimelineUpcomingMarks(Date.now()) || [];
       var seen = {};
       var html = '';
