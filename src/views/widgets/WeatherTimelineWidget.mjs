@@ -1918,13 +1918,13 @@ function _renderHeader(isDemo, hazInfo) {
   }
   if (typeof window !== 'undefined' && window.BaseWidget &&
       typeof window.BaseWidget.header === 'function') {
-    return window.BaseWidget.header('📊', _t('widget.title.weatherTimeline', 'Timeline'), '', {
+    return window.BaseWidget.header('📊', _t('widget.title.weatherTimeline', 'Weather timeline'), '', {
       titleId: 'weather-timeline-title',
       i18nKey: 'widget.title.weatherTimeline',
       metaHtml: metaHtml
     });
   }
-  return '<div class="w-h"><span class="w-emoji" aria-hidden="true">📊</span><span class="w-title" id="weather-timeline-title">' + _t('widget.title.weatherTimeline', 'Timeline') + '</span>' + metaHtml + '</div>';
+  return '<div class="w-h"><span class="w-emoji" aria-hidden="true">📊</span><span class="w-title" id="weather-timeline-title">' + _t('widget.title.weatherTimeline', 'Weather timeline') + '</span>' + metaHtml + '</div>';
 }
 
 function _renderMiniBody(d, tabsHtml) {

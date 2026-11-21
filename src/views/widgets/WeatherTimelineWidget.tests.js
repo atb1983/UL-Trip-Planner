@@ -189,7 +189,7 @@ const tester = new SimpleTester();
 
     t.assert(slot.innerHTML.includes('weather-timeline-widget'), 'Rendered with weather-timeline-widget class');
     t.assert(slot.innerHTML.includes('aria-labelledby="weather-timeline-title"'), 'Complies with BaseWidget ARIA labelledBy');
-    t.assert(slot.innerHTML.includes('Timeline'), 'Rendered Timeline title in header');
+    t.assert(slot.innerHTML.includes('Weather timeline'), 'Rendered Weather timeline title in header');
     t.assert(slot.innerHTML.includes('wt-mini-body'), 'Included mini body (sparkline + stats)');
     t.assert(slot.innerHTML.includes('mn-stage'), 'Included sparkline stage');
     // The stats row carries the widget's own `wt-` namespace (user request:
