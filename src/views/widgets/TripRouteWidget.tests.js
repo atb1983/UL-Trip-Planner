@@ -410,6 +410,51 @@ const tester = new SimpleTester();
     t.assert(html.indexOf('widget.tripRoute.openFullMap') === -1, 'no dangling openFullMap i18n key reference');
   });
 
+  // User request 2026-11-21: on trail the card answers "what is left of THIS
+  // leg" and offers the one action a walking user needs — the next location's
+  // check-in. Off trail it stays the read-only card group 2 pins.
+  await tester.group('2b. On trail: the current leg and its check-in', (t) => {
+    const g = checkinGlobals(null);
+    const toasts = [];
+    const { sandbox } = runSandbox({
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+      localStorage: g.localStorage,
+      WaypointCheckins: g.WaypointCheckins,
+      atDeriveTripState: () => 'active',
+      globalShowToast: (msg, kind) => { toasts.push({ msg: msg, kind: kind }); }
+    });
+    const slot = createMockElement('div');
+    slot.setAttribute('data-widget-state', 'expanded');
+    sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
+    const html = slot.innerHTML;
+    t.assert(/class="tr-checkin"/.test(html), 'the next location has a check-in action');
+    t.assert(/Check in \u00b7 /.test(html), 'and the action names the stop it records');
+    t.assert(/aria-label="Check in \u00b7 [^"]+"/.test(html),
+      'with an accessible name that starts with its visible text');
+    // At the start there is no leg yet: the first stop is where the walker
+    // already is, so a "To next 0,0 km" tile would be a fabricated fact.
+    t.assert(html.indexOf('>To next<') === -1, 'no zero-length leg tile at the start');
+
+    // The action writes through the canonical store: a successful check-in is
+    // confirmed on the card, never silently swallowed, and the card then states
+    // the leg it just opened (start recorded → the leg to stop 2 is current).
+    const root = slot.querySelector('.tr-widget-root');
+    const btn = createMockElement('button', { 'data-tr-wp-idx': '0' });
+    root.trigger('click', {
+      target: { closest: (sel) => (sel === '[data-tr-checkin]' ? btn : null) },
+      stopPropagation() {}
+    });
+    t.assert(toasts.length === 1 && toasts[0].kind === 'success',
+      'the check-in is written and confirmed (got ' + JSON.stringify(toasts) + ')');
+    const strip = slot.querySelector('.tr-stats').innerHTML;
+    t.assert(strip.indexOf('>To next<') !== -1,
+      'the strip names the CURRENT leg (To next), not the route total');
+    t.assert(strip.indexOf('>Leg time<') !== -1, 'and the leg carries its own duration');
+    const cta = slot.querySelector('.tr-nextcta').innerHTML;
+    t.assert(cta.indexOf('data-tr-wp-idx="1"') !== -1,
+      'the action advanced to the next location');
+  });
+
   // User request 2026-11-18: before the trip starts the card states the PLAN
   // (departure, recommended start, length, pace, next check) instead of a live
   // progress bar. The briefing is the Active Trip's (one composer); the widget

@@ -140,6 +140,17 @@
     + '.tr-progress-track{height:5px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden}'
     + '.tr-progress-fill{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,rgba(6,182,212,.9),rgba(16,185,129,.9))}'
     + '.tr-progress-next{font-size:9.5px;font-weight:700;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    // On-trail action: the one thing a walking user does on this card. Full
+    // width, 44px tall (the touch-target floor, §5.2), success-toned so it
+    // reads as the next step rather than a destructive control.
+    + '.tr-nextcta{margin-top:2px}'
+    + '.tr-checkin{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;padding:8px 10px;border-radius:9px;border:1px solid rgba(16,185,129,.45);background:rgba(16,185,129,.14);color:var(--success,#10b981);font-family:inherit;font-size:12px;font-weight:800;letter-spacing:.2px;cursor:pointer}'
+    + '.tr-checkin:hover{background:rgba(16,185,129,.2)}'
+    + '.tr-checkin:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.tr-checkin:active{transform:scale(.99)}'
+    + '.tr-checkin-ico{display:inline-flex;font-size:13px;line-height:1}'
+    + '.tr-checkin-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    + '@media (prefers-reduced-motion:reduce){.tr-checkin{transition:none}}'
     // Before-start mode: the plan replaces the progress line. Same tile rhythm
     // as the progress head, one row per fact, label left / value right.
     + '.tr-plan{display:flex;flex-direction:column;gap:4px;padding:2px 1px 0}'
@@ -686,7 +697,36 @@
     return { text: _fmtDur(stats && stats.duration), estimated: false };
   }
 
-  function _statsStripHtml(stats, modeHtml, data) {
+  /** The CURRENT LEG's facts, when the trip is on trail — distance to the next
+   *  stop, its climb/drop and its share of the route duration. The totals stay
+   *  one sentence away as the cell titles, so the card answers "what is left of
+   *  this leg" without losing "how big is the route". */
+  function _onTrailLeg(data, stats, state) {
+    var nextIdx = _nextStopIndex(data, state);
+    if (nextIdx < 0) return null;
+    var wps = (data && data.waypoints) || [];
+    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    var fromIdx = 0;
+    for (var i = nextIdx - 1; i >= 0; i--) {
+      if (state && state.passed && state.passed[_wpId(WC, wps[i], i)]) { fromIdx = i; break; }
+    }
+    var legs = (stats && Array.isArray(stats.legs)) ? stats.legs : [];
+    var kmTo = null;
+    if (typeof legs[nextIdx] === 'number') {
+      var prev = (typeof legs[fromIdx] === 'number') ? legs[fromIdx] : 0;
+      kmTo = Math.max(0, legs[nextIdx] - prev);
+    }
+    if (!(kmTo > 0) && nextIdx > 0) return null;
+    return {
+      nextIdx: nextIdx,
+      kmTo: kmTo,
+      climb: (stats && stats.legAscent && typeof stats.legAscent[nextIdx] === 'number') ? stats.legAscent[nextIdx] : null,
+      drop: (stats && stats.legDescent && typeof stats.legDescent[nextIdx] === 'number') ? stats.legDescent[nextIdx] : null,
+      sec: _legDurationSec(stats, nextIdx)
+    };
+  }
+
+  function _statsCells(stats, modeHtml, data, state, onTrail) {
     var dur = _durationCell(data, stats);
     // A cell with no figure is a GAP, not information (user report: a route
     // with nothing measured printed "0,0 km" beside three "--" tiles and a
@@ -694,21 +734,47 @@
     // only when they carry a value, so the same 3-column grid packs them into
     // one row instead of two.
     var cells = [];
+    var leg = onTrail ? _onTrailLeg(data, stats, state) : null;
+    if (leg) {
+      var totalDistTxt = (typeof stats.dist === 'number' && stats.dist > 0) ? _fmtDist(stats.dist) : '';
+      var totalHint = totalDistTxt
+        ? _esc(_t('widget.tripRoute.routeTotal', 'Whole route') + ': ' + totalDistTxt) : '';
+      if (leg.kmTo > 0) {
+        cells.push('<div class="tr-stat"' + (totalHint ? ' title="' + totalHint + '"' : '') + '>'
+          + '<div class="tr-stat-val accent">' + _esc(_fmtDist(leg.kmTo)) + '</div>'
+          + '<div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.toNext', 'To next')) + '</div></div>');
+      }
+      if (leg.climb != null) {
+        cells.push('<div class="tr-stat">'
+          + '<div class="tr-stat-val green">' + _esc(_fmtElev(leg.climb)) + '</div>'
+          + '<div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.legClimb', 'Leg climb')) + '</div></div>');
+      }
+      if (leg.drop != null) {
+        cells.push('<div class="tr-stat">'
+          + '<div class="tr-stat-val pink">' + _esc(_fmtElev(leg.drop)) + '</div>'
+          + '<div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.legDrop', 'Leg drop')) + '</div></div>');
+      }
+      if (leg.sec != null) {
+        cells.push('<div class="tr-stat tr-stat--est" title="' + _esc(_t('widget.tripRoute.legTimeHint', 'This leg\u2019s share of the route duration')) + '">'
+          + '<div class="tr-stat-val">' + _esc(_fmtDur(leg.sec)) + '</div>'
+          + '<div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.legTime', 'Leg time')) + '</div></div>');
+      }
+    } else
     // A route with no located stop has no length to show: `_computeStats`
     // reports 0 for it, and "0,0 km" is a fabricated figure, not a fact.
     if (typeof stats.dist === 'number' && isFinite(stats.dist) && stats.dist > 0) {
       cells.push('<div class="tr-stat"><div class="tr-stat-val accent">' + _esc(_fmtDist(stats.dist))
         + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.distance', 'Distance')) + '</div></div>');
     }
-    if (stats.ascent != null && isFinite(Number(stats.ascent))) {
+    if (!leg && stats.ascent != null && isFinite(Number(stats.ascent))) {
       cells.push('<div class="tr-stat"><div class="tr-stat-val green">' + _esc(_fmtElev(stats.ascent))
         + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.ascent', 'Ascent')) + '</div></div>');
     }
-    if (stats.descent != null && isFinite(Number(stats.descent))) {
+    if (!leg && stats.descent != null && isFinite(Number(stats.descent))) {
       cells.push('<div class="tr-stat"><div class="tr-stat-val pink">' + _esc(_fmtElev(stats.descent))
         + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.descent', 'Descent')) + '</div></div>');
     }
-    if (dur && dur.text && dur.text !== '--') {
+    if (!leg && dur && dur.text && dur.text !== '--') {
       cells.push('<div class="tr-stat' + (dur.estimated ? ' tr-stat--est' : '') + '"'
         + (dur.estimated ? ' title="' + _esc(_t('widget.tripRoute.durationEstimated', 'Estimated from this route\u2019s distance and elevation \u2014 it carries no routing ETA')) + '"' : '') + '>'
         + '<div class="tr-stat-val">' + _esc(dur.text) + '</div>'
@@ -720,7 +786,31 @@
         + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '</div></div>');
     }
     if (modeHtml) cells.push(modeHtml);
-    return '<div class="tr-stats">' + cells.join('') + '</div>';
+    return cells;
+  }
+
+  function _statsStripHtml(stats, modeHtml, data, state, onTrail) {
+    return '<div class="tr-stats">' + _statsCells(stats, modeHtml, data, state, onTrail).join('') + '</div>';
+  }
+
+  /** The next-location check-in — the ONE action this card offers, and only on
+   *  trail. It writes through the same canonical store as the route pane and
+   *  the full panel (`WaypointCheckins.checkIn`), so the marks, the progress
+   *  line and every other surface move together. */
+  function _checkinCtaHtml(data, state, onTrail) {
+    if (!onTrail) return '';
+    var idx = _nextStopIndex(data, state);
+    if (idx < 0) return '';
+    var wps = (data && data.waypoints) || [];
+    var name = _wpLabel(wps[idx]) || ('#' + (idx + 1));
+    var label = _t('widget.tripRoute.checkIn', 'Check in') + ' \u00b7 ' + name;
+    return '<div class="tr-nextcta">'
+      + '<button type="button" class="tr-checkin" data-tr-checkin data-tr-wp-idx="' + idx + '"'
+      + ' aria-label="' + _esc(label) + '"'
+      + ' title="' + _esc(_t('widget.tripRoute.checkInHint', 'Record that you reached this stop')) + '">'
+      + '<span class="tr-checkin-ico" aria-hidden="true">'
+      + '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="m8 12.5 2.6 2.6L16 9.6"></path></svg>'
+      + '</span><span class="tr-checkin-txt">' + _esc(label) + '</span></button></div>';
   }
 
   function _popupHtml(wp, i, total, stats, state, tags) {
@@ -803,14 +893,31 @@
   /** The stop `state.nextId` points at, or '' — ONE resolution shared by the
    *  render and the in-place repaint, so the card's two paths cannot name
    *  different next stops. */
-  function _nextStopName(data, state) {
-    if (!state || state.complete || !state.nextId) return '';
+  /** The INDEX of the stop `state.nextId` points at, or -1. Same resolution as
+   *  `_nextStopName` so the name, the leg stats and the check-in action always
+   *  describe the same stop. */
+  function _nextStopIndex(data, state) {
+    if (!state || state.complete) return -1;
     var wps = (data && data.waypoints) || [];
     var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
-    for (var i = 0; i < wps.length; i++) {
-      if (_wpId(WC, wps[i], i) === String(state.nextId)) return _wpLabel(wps[i]);
+    if (state.nextId) {
+      for (var i = 0; i < wps.length; i++) {
+        if (_wpId(WC, wps[i], i) === String(state.nextId)) return i;
+      }
     }
-    return '';
+    // The projection names the next CHECKPOINT (it knows a loop's return is one
+    // more checkpoint); when it cannot build, the first stop not yet recorded
+    // still IS the next one — walking a route is sequential by construction.
+    for (var j = 0; j < wps.length; j++) {
+      if (!(state.passed && state.passed[_wpId(WC, wps[j], j)])) return j;
+    }
+    return -1;
+  }
+
+  function _nextStopName(data, state) {
+    var idx = _nextStopIndex(data, state);
+    if (idx < 0) return '';
+    return _wpLabel(((data && data.waypoints) || [])[idx]);
   }
 
   function _progressRowHtml(data, stats, state) {
@@ -881,6 +988,14 @@
     var name = _routeName(data);
     var wps = data.waypoints || [];
     var mode = _modeMeta(data.transportMode);
+    // On trail = the trip is running. Only then does the card state the
+    // CURRENT LEG and offer a check-in; off trail it stays the read-only route
+    // card (docs/active-trip-on-trail-timeline-audit.md §6.4).
+    var onTrail = false;
+    try {
+      onTrail = (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function')
+        ? window.atDeriveTripState() === 'active' : false;
+    } catch (_) { onTrail = false; }
     var modeHtml = mode.label
       ? '<div class="tr-stat tr-stat--mode" title="' + _esc(_t('widget.tripRoute.transportMode', 'Transport mode')) + '">'
         + '<div class="tr-stat-val tr-stat-mode-val">' + _esc(mode.emoji) + ' ' + _esc(mode.label) + '</div>'
@@ -973,7 +1088,7 @@
       + _mapPreviewHostHtml()
       + mapPlaceholder
       + '</div>'
-      + (opts.startOnly ? '' : _statsStripHtml(stats, modeHtml, data))
+      + (opts.startOnly ? '' : _statsStripHtml(stats, modeHtml, data, state, onTrail))
       + (opts.startOnly || preStart ? '' : timingHtml)
       + startOnlyHtml
       // READ-ONLY CARD (docs/active-trip-on-trail-timeline-audit.md §6.4).
@@ -984,7 +1099,7 @@
       // reader can never complete the same trip in three places and see three
       // answers. The completion line went with them: completion is stated by
       // the card/chronology, from the same projection this line formats.
-      + (opts.startOnly ? '' : (preStart ? _preStartHtml(briefing) : _progressRowHtml(data, stats, state)))
+      + (opts.startOnly ? '' : (preStart ? _preStartHtml(briefing) : (_progressRowHtml(data, stats, state) + _checkinCtaHtml(data, state, onTrail))))
       + '</div>';
     return { body: body, name: name, stats: stats };
   }
@@ -1394,16 +1509,91 @@
     }
   }
 
+  /** The next-location check-in handler. Delegated on the card root so it
+   *  survives a stats repaint, and it writes through `WaypointCheckins.checkIn`
+   *  — the same canonical writer the route pane and the full panel use, so the
+   *  marks, the progress line and every other surface move together. */
+  function _wireCheckinCta(slotEl, data) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var root = slotEl.querySelector('.tr-widget-root');
+    if (!root || root.__trCheckinWired || typeof root.addEventListener !== 'function') return;
+    root.__trCheckinWired = true;
+    root.addEventListener('click', function (ev) {
+      var t = ev && ev.target;
+      var btn = (t && typeof t.closest === 'function') ? t.closest('[data-tr-checkin]') : null;
+      if (!btn) return;
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      var idx = parseInt(btn.getAttribute && btn.getAttribute('data-tr-wp-idx'), 10);
+      var wps = (data && data.waypoints) || [];
+      if (!(idx >= 0) || !wps[idx]) return;
+      var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+      if (!WC || typeof WC.checkIn !== 'function' || !window.localStorage) return;
+      var name = _wpLabel(wps[idx]) || ('#' + (idx + 1));
+      var res = null;
+      try {
+        res = WC.checkIn(window.localStorage, null, { waypoints: wps, index: idx, routeKey: _routeKey(data) });
+      } catch (_) { res = null; }
+      if (res && res.ok) {
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast(_t('widget.tripRoute.checkInDone', 'Checked in \u00b7 {name}').replace('{name}', name), 'success');
+        }
+        _repaintOnTrail(slotEl, data);
+      } else if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast(_t('widget.tripRoute.checkInFail', 'Could not record the check-in'), 'warning');
+      }
+    });
+  }
+
   function _wire(slotEl, props, data, opts) {
     if (!slotEl) return;
     _watchExpand(slotEl, data, opts);
     _wireCardTap(slotEl);
+    _wireCheckinCta(slotEl, data);
   }
   // The announcement the check-ins store fires on every write (its own
   // constant when loaded, so a rename there cannot silently unsync this).
   function _checkinEventName() {
     var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
     return (WC && WC.EVENT) ? WC.EVENT : 'td:waypoint-checkin';
+  }
+
+  function _onTrailNow() {
+    try {
+      return (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function')
+        ? window.atDeriveTripState() === 'active' : false;
+    } catch (_) { return false; }
+  }
+
+  // Repaint the on-trail facts (strip + action) in place. A check-in changes
+  // which leg is current, so the distances, the climb and the CTA's target are
+  // part of the same move as the pills — a card showing last leg's numbers
+  // beside the new "next" stop would be two answers to one question.
+  function _repaintOnTrail(slotEl, data) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var state = _checkinState(data);
+    var stats = _computeStats(data);
+    var mode = _modeMeta(data.transportMode);
+    var modeHtml = mode.label
+      ? '<div class="tr-stat tr-stat--mode" title="' + _esc(_t('widget.tripRoute.transportMode', 'Transport mode')) + '">'
+        + '<div class="tr-stat-val tr-stat-mode-val">' + _esc(mode.emoji + ' ' + mode.label) + '</div>'
+        + '<div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.mode', 'Directions')) + '</div>'
+        + '</div>'
+      : '';
+    var onTrail = _onTrailNow();
+    try {
+      var strip = slotEl.querySelector('.tr-stats');
+      if (strip && strip.innerHTML != null) {
+        strip.innerHTML = _statsCells(stats, modeHtml, data, state, onTrail).join('');
+      }
+    } catch (_) { /* cosmetic only */ }
+    try {
+      var cta = slotEl.querySelector('.tr-nextcta');
+      var html = _checkinCtaHtml(data, state, onTrail);
+      if (cta && cta.innerHTML != null) {
+        cta.innerHTML = html ? html.replace(/^<div class="tr-nextcta">/, '').replace(/<\/div>$/, '') : '';
+        if (cta.hidden != null) cta.hidden = !html;
+      }
+    } catch (_) { /* cosmetic only */ }
   }
 
   // Re-mark the pills + markers + check-in row from the store as it is NOW.
@@ -1440,6 +1630,9 @@
         }
       }
     } catch (_) { /* cosmetic only */ }
+    // On trail the strip and the CTA name the CURRENT leg, so they move with
+    // the pointer too (a check-in elsewhere advances both).
+    try { _repaintOnTrail(slotEl, data); } catch (_) { /* cosmetic only */ }
     var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
     var host = (typeof slotEl.querySelector === 'function') ? slotEl.querySelector('.tr-map-host') : null;
     if (host && host._trMarkers && typeof window !== 'undefined' && window.L) {
