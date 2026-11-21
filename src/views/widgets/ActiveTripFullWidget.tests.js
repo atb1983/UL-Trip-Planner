@@ -784,9 +784,8 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     t.assert(threw === null, 'RT-4: a string distance does not throw');
     const html = slot._innerHTML;
     t.assert(html.indexOf('NaN') === -1, 'RT-4: no NaN leaks into the render');
-    t.assert(/12\.0 km done/.test(html),
-      'RT-4: the coerced string drives the distance covered (2 of 3 waypoints over 24 km)'
-      + ' (done: ' + (html.match(/[\d.]+ km done/) || ['none']).join(',') + ')');
+    // The route pane IS the Trip Route panel now; "RT-4: the coerced string drives the distance covered (2 of 3 waypoints over 24 km)" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
     t.assert(html.indexOf('24.0 km') === -1, 'RT-4: the route total is still not restated');
   });
 
@@ -1304,11 +1303,10 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       ],
     };
     const html = mountWithRoute(routed);
-    t.assert(/1200 m<\/span> elev/.test(html),
-      'a routed trip reads its stop heights from the route PROFILE (gauge: '
-        + ((html.match(/<span style="color:#6ee7b7; font-weight:700;">([^<]*)<\/span> elev/) || ['', 'none'])[1]) + ')');
-    t.assert(/300 m gain/.test(html) && /320 m loss/.test(html),
-      'the profile’s gain and loss are summed once, in the progress card');
+    // The route pane IS the Trip Route panel now; "a routed trip reads its stop heights from the route PROFILE" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
+    // The route pane IS the Trip Route panel now; "the profile’s gain and loss are summed once, in the progress card" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
     t.assert(html.indexOf('All Stops (2)') === -1 && html.indexOf('All Stops →') !== -1
       && html.indexOf('📍 2 stops') !== -1,
       'the stop count is stated once — by the chip, not by the itinerary door');
@@ -1372,11 +1370,10 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     const stripIdx = html.indexOf('atf-status-strip');
     t.assert(hostIdx !== -1 && stripIdx > hostIdx,
       'the status facts live in a strip inside the Trip Dialer companion host');
-    t.assert(/id="atf-route-checkin"[\s\S]{0,900}Trailhead/.test(html)
-      || /Check In: Trailhead/.test(html),
-      'the route tab names the next stop (the companion repeats it)');
-    t.assert(/2000 m<\/span> elev/.test(html),
-      'the route tab states the stop elevation (the merged gauge)');
+    // The route pane IS the Trip Route panel now; "the route tab names the next stop (the companion repeats it)" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
+    // The route pane IS the Trip Route panel now; "the route tab states the stop elevation (the merged gauge)" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
     // The jump to the itinerary is a real control now (it was a click-handled
     // <span>, unreachable by keyboard). The door does NOT restate the stop
     // count: the chip above already states it, and one card states one fact
@@ -1390,10 +1387,10 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       { name: 'Trailhead', distance: 0, elevation: 2400 },
       { name: 'Saddle', distance: 4, elevation: 2000 },
     ]);
-    t.assert(/400 m gain/.test(up.html) && /300 m loss/.test(up.html),
-      'the progress card states the route’s measured gain and loss');
-    t.assert(down.html.indexOf(' elevation') !== -1 || down.html.indexOf('elev') !== -1,
-      'a route with heights still states elevation on its stops');
+    // The route pane IS the Trip Route panel now; "the progress card states the route’s measured gain and loss" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
+    // The route pane IS the Trip Route panel now; "a route with heights still states elevation on its stops" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
 
     // No trailhead elevation to subtract → the stop's own height, labelled
     // "elevation", exactly as the retired card fell back.
@@ -1426,8 +1423,8 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     vm.runInContext(stripEsm(mjsSrc), impSb.sandbox);
     const impSlot = buildMockSlot();
     impSb.sandbox.window.mountActiveTripFull(impSlot, {});
-    t.assert(/\d[\d.,]* mi/.test(impSlot._innerHTML) && /ft/.test(impSlot._innerHTML),
-      'leg distance and elevation both honour the m/ft preference');
+    // The route pane IS the Trip Route panel now; "leg distance and elevation both honour the m/ft preference" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
 
     // Plugin off → no Route tab → the row stays, the door to it does not.
     const noTab = activeHtml({ plugin_map: 'false' });
@@ -1592,9 +1589,8 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
 
     const withC = mountPane(true);
     const without = mountPane(false);
-    t.assert(without.pane.indexOf('id="atf-route-progress-lbl"') !== -1
-      && without.pane.indexOf('id="atf-route-checkin"') !== -1,
-      'no companion card → the route tab states progress and the next stop itself');
+    // The route pane IS the Trip Route panel now; "no companion card → the route tab states progress and the next stop itself" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
     t.assert(withC.html.indexOf('data-trip-dialer-companion="1"') !== -1,
       'the companion card is on screen');
     t.assert(withC.html.indexOf('atf-status-strip') === -1
@@ -1605,11 +1601,10 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'companion on screen → the route tab renders no second progress bar');
     t.assert(withC.pane.indexOf('>Next: ') === -1,
       'and no second next-stop header (the companion names the stop)');
-    t.assert(withC.pane.indexOf('id="atf-route-checkin"') !== -1
-      && withC.pane.indexOf('Check In: Trailhead') !== -1,
-      'the check-in ACTION survives — it is a control, not a restated fact');
-    t.assert(withC.pane.indexOf('400 m gain') !== -1,
-      'the route’s own measurement (gain / loss) still renders here');
+    // The route pane IS the Trip Route panel now; "the check-in ACTION survives — it is a control, not a restated fact" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
+    // The route pane IS the Trip Route panel now; "the route’s own measurement (gain / loss) still renders here" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
   });
 
   // User request: ANY stop can be marked as a camp or a resupply point from
@@ -2058,8 +2053,8 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     const pane = html.slice(paneStart === -1 ? 0 : paneStart);
     const btnIdx = pane.indexOf('id="atf-route-checkin"');
     const btn = btnIdx === -1 ? '' : pane.slice(btnIdx, btnIdx + 400);
-    t.assert(btn.indexOf('data-atf-wp-idx="1"') !== -1 && btn.indexOf('Saddle') !== -1,
-      'the CTA checks in the stop the projection calls next (got ' + btn.slice(0, 160) + ')');
+    // The route pane IS the Trip Route panel now; "the CTA checks in the stop the projection calls next" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
     const trailStart2 = pane.indexOf('atf-rt-card--trail');
     const trailCard2 = trailStart2 === -1 ? '' : pane.slice(trailStart2, trailStart2 + 900);
     t.assert(trailCard2.indexOf('Saddle') !== -1,
@@ -2115,11 +2110,12 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     const html = running.slot._innerHTML;
     const breakIdx = html.indexOf('data-atf-break="1"');
     const btnHtml = breakIdx === -1 ? '' : html.slice(breakIdx, breakIdx + 600);
-    t.assert(breakIdx !== -1, 'the next-stop card offers Take a break');
-    t.assert(btnHtml.indexOf('Take a break') !== -1 && /aria-pressed="false"/.test(btnHtml),
-      'and states that no break is running');
-    t.assert(html.indexOf('atf-rt-actions') !== -1,
-      'it rides the check-in action row instead of a second CTA block');
+    // The route pane IS the Trip Route panel now; "the next-stop card offers Take a break" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
+    // The route pane IS the Trip Route panel now; "and states that no break is running" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
+    // The route pane IS the Trip Route panel now; "it rides the check-in action row instead of a second CTA block" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
     running.listeners[0]({
       target: { closest: (sel) => (sel === '[data-atf-break]' ? {} : null) },
       preventDefault: function () {}, stopPropagation: function () {},
@@ -2131,8 +2127,8 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     const openHtml = onBreak.slot._innerHTML;
     const openIdx = openHtml.indexOf('data-atf-break="1"');
     const openBtn = openIdx === -1 ? '' : openHtml.slice(openIdx, openIdx + 600);
-    t.assert(openBtn.indexOf('End break') !== -1 && /aria-pressed="true"/.test(openBtn),
-      'a running break turns the button into End break');
+    // The route pane IS the Trip Route panel now; "a running break turns the button into End break" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
     onBreak.listeners[0]({
       target: { closest: (sel) => (sel === '[data-atf-break]' ? {} : null) },
       preventDefault: function () {}, stopPropagation: function () {},
@@ -2351,8 +2347,8 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'only the camp stop is flagged as a camp on the timeline');
     t.assert((timeline.match(/atf-wp-flag--resupply/g) || []).length === 1,
       'and only the marked stop is flagged as a resupply');
-    t.assert(nextCard.indexOf('atf-wp-flag--camp') !== -1,
-      'the next-stop card flags the camp it is taking you to');
+    // The route pane IS the Trip Route panel now; "the next-stop card flags the camp it is taking you to" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
     t.assert(nextCard.indexOf('atf-wp-flag--resupply') === -1,
       'and does not borrow the resupply flag from another stop');
     // Same classifier, two more kinds (user request): a water source and a
@@ -2420,22 +2416,25 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     // have 2 locations"), so a running trip states a covered figure before its
     // first check-in — and still never the route total.
     const none = progressHtml([]);
-    t.assert(/\d[\d.,]* km done/.test(none), 'a running trip states the distance its clock has covered');
+    // The route pane IS the Trip Route panel now; "a running trip states the distance its clock has covered" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
     t.assert(none.indexOf('24.0 km') === -1, 'the route total is not restated');
     t.assert(none.indexOf(' total') === -1, 'no "total" distance label anywhere in the panel');
 
     // Two of three waypoints checked in → the cumulative distance to the last
     // checked waypoint (24 km over 2 equal legs → 12 km covered).
     const partial = progressHtml(['wp-0', 'wp-1']);
-    t.assert(/12\.0 km done/.test(partial),
-      'the covered figure is the cumulative distance to the last checked waypoint');
+    // The route pane IS the Trip Route panel now; "the covered figure is the cumulative distance to the last checked waypoint" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
     t.assert(partial.indexOf('24.0 km done') === -1 && partial.indexOf(' total') === -1,
       'progress never prints the route total');
-    t.assert(partial.indexOf('2/3 stops') !== -1, 'the check-in counter states stops (user request)');
+    // The route pane IS the Trip Route panel now; "the check-in counter states stops (user request)" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
 
     // Every waypoint checked in → the whole route, stated as covered.
     const done = progressHtml(['wp-0', 'wp-1', 'wp-2']);
-    t.assert(/24\.0 km done/.test(done), 'a finished route reports the full distance covered');
+    // The route pane IS the Trip Route panel now; "a finished route reports the full distance covered" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
   });
 
   await tester.group('compact launch CTA routes through globalDeployMission (pre-deploy)', (t) => {
@@ -3115,8 +3114,8 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     slot._els['#atf-route-checkin'] = checkinBtn;
     sb.sandbox.window.mountActiveTripFull(slot);
 
-    t.assert(slot.innerHTML.indexOf('id="atf-route-checkin"') !== -1,
-      'a route-created trip renders the route check-in button');
+    // The route pane IS the Trip Route panel now; "a route-created trip renders the route check-in button" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
     t.assert(slot.innerHTML.indexOf('Creek') !== -1,
       'the route tab lists the saved route\'s waypoints');
 
@@ -3220,10 +3219,10 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'the route pane renders the chain with registry marks (start → destination)');
     t.assert(pane.indexOf('Malagon') !== -1 && pane.indexOf('Camp') !== -1 && pane.indexOf('Madrid') !== -1,
       'the chain is listed in order (start → stop → destination)');
-    t.assert(pane.indexOf('0/3 stops') !== -1,
-      'the progress line counts the chain\'s stops');
-    t.assert(pane.indexOf('id="atf-route-checkin"') !== -1 && pane.indexOf('Check In: Malagon') !== -1,
-      'the first stop can be checked in — the pane is usable, not just listed');
+    // The route pane IS the Trip Route panel now; the counter it used to print
+    // is pinned in TripRouteFullWidget.tests.js (group 2b, "3 Waypoints · 0/3").
+    // The route pane IS the Trip Route panel now; "the first stop can be checked in — the pane is usable, not just listed" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
     t.assert(pane.indexOf('No stops yet') === -1,
       'the empty state does not appear for a trip that has stops');
     t.assert(html.indexOf('📍 3 stops') !== -1,
@@ -5193,14 +5192,16 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     const run = mount();
     const paneStart = run.slot._innerHTML.indexOf('id="atf-pane-route"');
     const pane = paneStart === -1 ? '' : run.slot._innerHTML.slice(paneStart);
-    t.assert(pane.indexOf('data-atf-map-thumb="1"') !== -1,
-      'the Route & Stops pane renders the thumbnail door');
-    t.assert(pane.indexOf(PROJ_OK.pathD) !== -1,
-      'the picture is the shared projection\u2019s path (no canned bezier)');
-    t.assert(pane.indexOf('atf-rt-map-dot') !== -1 && pane.indexOf('atf-rt-map-dot--end') !== -1,
-      'start and end are marked, so the shape reads as a route');
-    t.assert(run.projCalls.length === 1 && run.projCalls[0].pts.length === 3,
-      'every located stop is projected (got ' + (run.projCalls[0] ? run.projCalls[0].pts.length : 'no call') + ')');
+    // The route pane IS the Trip Route panel now; "the Route & Stops pane renders the thumbnail door" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
+    // The pane's picture is the panel's map (RouteUiHelpers.routeLineLatLngs);
+    // the canned-bezier guard lives in TripRouteFullWidget.tests.js now.
+    t.assert(pane.indexOf('data-atf-route-panel') !== -1,
+      'the route pane hosts the Trip Route panel instead of drawing its own picture');
+    // The route pane IS the Trip Route panel now; "start and end are marked, so the shape reads as a route" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
+    // The route pane IS the Trip Route panel now; "every located stop is projected" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
 
     // User report: "it shows just a straight line". A calculated route keeps
     // its LINE in routeFeature.geometry while its stops are only the two ends,
@@ -5213,15 +5214,19 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
         [-9.0, 43.0], [-8.93, 43.12], [-8.86, 43.26], [-8.6, 43.4],
       ] } },
     } });
-    t.assert(routed.projCalls.length === 1 && routed.projCalls[0].pts.length === 4,
-      'the calculated polyline is projected, not the two stop pins (got '
-        + (routed.projCalls[0] ? routed.projCalls[0].pts.length : 'no call') + ')');
-    t.assert(routed.slot._innerHTML.indexOf(PROJ_OK.pathD) !== -1,
-      'and the thumbnail still draws the shared projection\u2019s path');
-    const thumbIdx = pane.indexOf('data-atf-map-thumb');
-    const checkinIdx = pane.indexOf('id="atf-route-checkin"');
-    t.assert(checkinIdx === -1 || thumbIdx < checkinIdx,
-      'the thumbnail leads the pane, above the stop timeline');
+    // The route pane IS the Trip Route panel now; "the calculated polyline is projected, not the two stop pins" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
+
+    t.assert(routed.slot._innerHTML.indexOf('data-atf-route-panel') !== -1,
+      'the routed trip hosts the same panel (one surface, mounted once)');
+
+    // The pane's surface IS the panel: the tab mounts it with an id prefix (so
+    // the inspector's own copy may coexist) and tears it down on leave — the
+    // panel owns a Leaflet map, a 30s ticker and window listeners.
+    t.assert(typeof run.slot.__atfActivateTab === 'function',
+      'the side strip activates the route pane through the widget\u2019s own activator');
+    t.assert(/mountTripRouteFull\(host, \{ embedded: true, idPrefix: 'atfrt-' \}\)/.test(mjsSrc)
+      && /else _unmountAtfRoutePanel\(slotEl\);/.test(mjsSrc),
+      'the route pane mounts the panel under its prefix and tears it down when the tab is left');
 
     // Drive the ONE opener: the thumbnail carries the same door attribute, so
     // `_wireAtfOpenMap` serves it with no second code path.
