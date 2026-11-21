@@ -4288,11 +4288,31 @@ function mountActiveTripFull(slotEl, props) {
     nextWp = routeWps[0];
   }
 
+  // The HEAD's place is the trip's name, never a leg of its route. A trip
+  // built as Start → Finish without a name fell back to `draft.destination`,
+  // so the card was titled "🏁 Finish" while its own check-in row asked to
+  // "check in at Start" (user report). With no explicit trip name the title
+  // states the CURRENT objective — the first stop not checked in yet — and
+  // only the final stop wears the finish flag.
+  var atfHeadName = tripName;
+  var atfHeadIco = _wpRoleIco;
+  if (!(draft && (draft.name || draft.title)) && routeWps.length) {
+    var _objIdx = routeWps.length - 1;
+    for (var _oji = 0; _oji < routeWps.length; _oji++) {
+      if (!_stopChecked[_oji]) { _objIdx = _oji; break; }
+    }
+    var _objWp = routeWps[_objIdx];
+    if (_objWp && _objWp.name) {
+      atfHeadName = String(_objWp.name);
+      atfHeadIco = (_objIdx === 0) ? '🚩' : ((_objIdx === routeWps.length - 1) ? '🏁' : '📍');
+    }
+  }
+
   // The title's place coordinates (optional — the door still opens on a name
   // alone): the route stop carrying the same name, else a coordinate label.
   var atfTitlePlace = { lat: null, lon: null };
   (function () {
-    var want = _atfPlaceKey(tripName);
+    var want = _atfPlaceKey(atfHeadName);
     for (var _ti = 0; _ti < routeWps.length; _ti++) {
       var _rw = routeWps[_ti];
       if (!_rw || !_rw.name) continue;
@@ -4845,7 +4865,7 @@ function mountActiveTripFull(slotEl, props) {
     var compactHtml =
       '<div class="atf-widget atf-compact">' +
         '<div class="atf-head">' +
-          '<div class="atf-title"><span class="emoji">' + _wpRoleIco + '</span> ' + _atfPlaceDoorHtml(tripName, atfTitlePlace.lat, atfTitlePlace.lon) + '</div>' +
+          '<div class="atf-title"><span class="emoji">' + atfHeadIco + '</span> ' + _atfPlaceDoorHtml(atfHeadName, atfTitlePlace.lat, atfTitlePlace.lon) + '</div>' +
           '<span class="atf-badge' + (atfBadge.cls ? ' ' + atfBadge.cls : '') + '"><span class="dot" aria-hidden="true"></span> ' + _esc(atfBadge.label) + '</span>' +
         '</div>' +
         '<div class="atf-body">' +
@@ -4964,7 +4984,7 @@ function mountActiveTripFull(slotEl, props) {
       
       // Header
       '<div class="atf-head">' +
-        '<div class="atf-title"><span class="emoji">' + _wpRoleIco + '</span> ' + _atfPlaceDoorHtml(tripName, atfTitlePlace.lat, atfTitlePlace.lon) + '</div>' +
+        '<div class="atf-title"><span class="emoji">' + atfHeadIco + '</span> ' + _atfPlaceDoorHtml(atfHeadName, atfTitlePlace.lat, atfTitlePlace.lon) + '</div>' +
         '<span class="atf-badge' + (atfBadge.cls ? ' ' + atfBadge.cls : '') + '"><span class="dot" aria-hidden="true"></span> ' + _esc(atfBadge.label) + '</span>' +
       '</div>' +
 
