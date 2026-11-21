@@ -2652,6 +2652,14 @@ async function runTests() {
     // Live row now also carries the day's water target + the on-trail timer.
     t.assert(slot._innerHTML.includes('data-bind="tp-water"') && slot._innerHTML.includes('data-bind="tp-elapsed"'),
       'live metrics row renders the water + timer cells alongside sunset');
+    // THE WATER CELL IS A DOOR (user request 2026-11-21): a press opens the same
+    // surface the Trip Dialer card's Water cell opens, through that card's own
+    // resolver — one owner, so the two cannot drift.
+    t.assert(slot._innerHTML.indexOf('id="tp-metric-water"') !== -1
+      && /<button[^>]*id="tp-metric-water"[^>]*class="tp-metric-item"/.test(slot._innerHTML),
+      'the water cell is a button, not inert text');
+    t.assert(mjsSrc.indexOf("TDC.runTrailAction('trail-water')") !== -1,
+      'and it delegates to the Trip Dialer card\u2019s own water action');
     const waterNoBridge = slot.querySelector('[data-bind="tp-water"]');
     t.assert(waterNoBridge && waterNoBridge.textContent === '—',
       'no hydration bridge: water cell reads — (got ' + (waterNoBridge && waterNoBridge.textContent) + ')');
