@@ -2368,9 +2368,9 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     // One classifier: the flags resolve through the dict (a Spanish card must
     // not read "Camp") and the identity fields survive the route projection.
     t.assert(mjsSrc.indexOf('function _atfWaypointFlags') !== -1
-      && mjsSrc.indexOf('_atfWaypointFlags(_nwp') !== -1
-      && mjsSrc.indexOf('_atfWaypointFlags(_tw') !== -1,
-      'the timeline and the next-stop card read the same classifier');
+      && mjsSrc.indexOf('_atfWaypointFlags(_tw') !== -1
+      && mjsSrc.indexOf('_atfWaypointFlags(_nwp') === -1,
+      'the chronology reads the shared camp/resupply classifier (the next-stop card is the panel now)');
     t.assert(/id: \(rwp\.id != null[\s\S]{0,400}resupply: rwp\.resupply/.test(mjsSrc),
       'the route projection keeps each stop’s id and camp/resupply flags');
   });
