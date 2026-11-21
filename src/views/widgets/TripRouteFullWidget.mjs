@@ -218,8 +218,8 @@
   function metaIcoFor(txt) {
     var t = String(txt == null ? '' : txt).trim();
     if (/\bkm\b/.test(t)) return META_ICO.dist;
-    if (/^[↑+]\s*[\d.,]+ ?m$/.test(t)) return META_ICO.gain;
-    if (/^[↓-]\s*[\d.,]+ ?m$/.test(t)) return META_ICO.loss;
+    // Gain/loss already carry ↑/↓ in text; avoid doubling with another arrow icon.
+    if (/^[↑+]\s*[\d.,]+ ?m$/.test(t) || /^[↓-]\s*[\d.,]+ ?m$/.test(t)) return '';
     if (/^[\d.,]+ ?m$/.test(t)) return META_ICO.elev;
     if (/^~/.test(t) || /\b\d+h\b|\b\d+m\b/.test(t)) return META_ICO.time;
     return '';
