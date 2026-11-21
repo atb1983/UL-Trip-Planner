@@ -1283,6 +1283,14 @@
       const subIdx = idxSub === -1 ? (outHeaders.push('subcategory') - 1) : idxSub;
       const idxTags = _findCol(outHeaders, ['tags', 'tag']);
       const tagIdx = idxTags === -1 ? (outHeaders.push('tags') - 1) : idxTags;
+      // Temperature and activity are part of the row's answer too: a value in
+      // the file's own words ('Comfort zone: 11º to 6º', 'Trail running') is
+      // normalized to the app vocabulary, and a missing column is filled from
+      // detection exactly like the parsed objects above.
+      const idxTemp = _findCol(outHeaders, ['bestfortemp', 'bestfortemperature', 'temperature']);
+      const idxAct = _findCol(outHeaders, ['bestforactivity', 'activity']);
+      const tempIdx = idxTemp === -1 ? (outHeaders.push('bestForTemp') - 1) : idxTemp;
+      const actIdx = idxAct === -1 ? (outHeaders.push('bestForActivity') - 1) : idxAct;
       const outRows = rows.map((row) => {
         const cells = Array.isArray(row) ? row.slice() : [];
         while (cells.length < outHeaders.length) cells.push('');
@@ -1297,10 +1305,28 @@
         };
         const detectText = [record.name, record.description, record.title, record.brand, record.category]
           .filter(Boolean).join(' ').trim() || record.name;
-        _classifyGearRow(record, detectText);
+        const detected = _classifyGearRow(record, detectText);
         cells[catIdx] = record.category;
         cells[subIdx] = record.subcategory;
         cells[tagIdx] = Array.isArray(record.tags) ? record.tags.join(';') : (record.tags || '');
+
+        const detApi = window.globalGearDetection;
+        const rawTemp = String(cells[tempIdx] == null ? '' : cells[tempIdx]).trim();
+        if (rawTemp) {
+          const normTemp = (detApi && typeof detApi.tempBandsFor === 'function')
+            ? detApi.tempBandsFor(rawTemp) : null;
+          if (normTemp) cells[tempIdx] = normTemp;
+        } else if (detected && detected.bestForTemp && detected.bestForTemp !== 'any') {
+          cells[tempIdx] = detected.bestForTemp;
+        }
+        const rawAct = String(cells[actIdx] == null ? '' : cells[actIdx]).trim();
+        if (rawAct) {
+          const normAct = (detApi && typeof detApi.activitiesFor === 'function')
+            ? detApi.activitiesFor(rawAct) : null;
+          if (normAct) cells[actIdx] = normAct;
+        } else if (detected && detected.bestForActivity && detected.bestForActivity !== 'any') {
+          cells[actIdx] = detected.bestForActivity;
+        }
         return cells;
       });
       return { headers: outHeaders, rows: outRows };

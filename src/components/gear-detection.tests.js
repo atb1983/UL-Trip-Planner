@@ -185,9 +185,32 @@ function run() {
     assert.equal(det.detect('Black Diamond Trekking Poles').bestForActivity, 'hiking;walk', 'trekking poles → hiking/walk');
     assert.equal(det.detect('Petzl Climbing Helmet').bestForActivity, 'climbing;hiking', 'climbing helmet → climbing/hiking');
     assert.equal(det.detect('Sawyer Squeeze Water Filter').bestForActivity, 'any', 'water filter → any activity');
+
+    // Explicit signals in the row's own words win over the name heuristics
+    // (user request): a stated comfort range and a stated activity are what
+    // the item is actually for.
+    assert.equal(det.detect('Down bag. Comfort zone: 11º to 6º').bestForTemp,
+      'range5_8;range8_12', 'a stated comfort range wins over the name heuristic');
+    assert.equal(det.detect('Sleeping bag comfort in temp. from 5°C to -5°C').bestForTemp,
+      'lt0;range0_2;range2_5', 'a descending comfort range is read in either order');
+    assert.equal(det.detect('Warm hoody [<3º]').bestForTemp,
+      'lt0;range0_2;range2_5', 'a one-sided cold rating spans the colder bands');
+    assert.equal(det.detect('Sun shirt [>10º]').bestForTemp,
+      'range8_12;range12_15;range15_18;gt18', 'a one-sided warm rating spans the warmer bands');
+    assert.equal(det.detect('Rated to 0°C sleeping bag').bestForTemp, 'range0_2',
+      'a single comfort reading maps to the band containing it');
+    assert.equal(det.detect('Running shirt').bestForActivity, 'running;hiking;walk',
+      'an activity word in the name fills bestForActivity');
+    assert.equal(det.detect('Bikepacking jersey').bestForActivity, 'cycling',
+      'the activity word is emitted as the app id, not as prose');
+    assert.equal(det.tempBandsFor('11º to 6º'), 'range5_8;range8_12',
+      'tempBandsFor exposes the parser for an import column');
+    assert.equal(det.tempBandsFor('any'), null, 'a non-temperature value is left alone');
+    assert.equal(det.activitiesFor('Trail running'), 'running',
+      'activitiesFor exposes the parser for an import column');
   }
 
-  console.log('gear-detection.tests.js: 60 assertions passed');
+  console.log('gear-detection.tests.js: 70 assertions passed');
 }
 
 if (require.main === module) run();
