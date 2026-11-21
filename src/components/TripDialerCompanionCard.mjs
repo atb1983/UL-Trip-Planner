@@ -1002,7 +1002,7 @@ function _renderOnTrailCard(params, phase) {
   var paceTxt = _trailPaceTxt(draft);
   var cells = '<div class="br-ot-cell br-ot-cell--pace">'
     + '<span class="br-ot-cell-lbl"><span aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgFootprints || '') + '</span> '
-    + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellPace', 'Pace')) + '</span>'
+    + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellPace', 'Planned pace')) + '</span>'
     + '<strong class="br-ot-cell-val">' + _tdccEsc(paceTxt || '—') + '</strong>'
     + '<span class="br-ot-cell-hint">'
     + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellPaceHint', 'recommended')) + '</span>'
