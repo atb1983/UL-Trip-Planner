@@ -464,6 +464,27 @@ const tester = new SimpleTester();
     const posLine = slot.querySelector('.tr-progress-next').textContent;
     t.assert(posLine.indexOf('done') !== -1 && posLine.indexOf('left') !== -1,
       'one position line states km done and km left (got ' + posLine + ')');
+
+    // The pause (user request 2026-11-21: the card "should also support the
+    // take a break mode"): the other on-trail control, writing the ONE break
+    // store the route pane footer and the dialer toggle.
+    t.assert(html.indexOf('data-tr-break-toggle') !== -1, 'the card offers the pause too');
+    const brkBtn = createMockElement('button', { 'data-tr-break-toggle': '' });
+    const clickBreak = () => root.trigger('click', {
+      target: { closest: (sel) => (sel === '[data-tr-break-toggle]' ? brkBtn : null) },
+      stopPropagation() {}
+    });
+    const brkKey = ROUTE_DATA.routeId;
+    const openBreak = () => g.WaypointCheckins.activeBreak(
+      g.WaypointCheckins.loadBreaks(g.localStorage, brkKey), brkKey);
+    clickBreak();
+    t.assert(!!openBreak(), 'the press records the pause in the store');
+    const brkCta = slot.querySelector('.tr-nextcta').innerHTML;
+    t.assert(/data-tr-break-toggle[^>]*aria-pressed="true"/.test(brkCta)
+      && brkCta.indexOf('End break') !== -1,
+      'and the control states the running break');
+    clickBreak();
+    t.assert(!openBreak(), 'a second press ends it');
   });
 
   // A record from BEFORE this trip must not tick the card (user report
