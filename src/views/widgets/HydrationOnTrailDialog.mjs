@@ -1412,6 +1412,20 @@
     } catch (_) { return null; }
   }
 
+// THE ONE DOOR FROM A CLASSIC-PAGE MODULE (user request 2026-11-21: the Trip
+// Dialer's Water cell should open the SAME surface as this widget's consumption
+// row — the On-trail log — not a read-only plan panel). The dialog owns the
+// logging, so a surface that only wants "open the log" dispatches this event
+// instead of importing this module, which the include pipeline cannot do, and
+// instead of a new window global the namespace gate would have to allowlist.
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function'
+    && !document.__hnpOnTrailDoorWired) {
+  document.__hnpOnTrailDoorWired = true;
+  document.addEventListener('td:hnp-open-ontrail', function () {
+    try { openOnTrailDialog(); } catch (_) { /* no confirm seam — nothing to open */ }
+  });
+}
+
 export {
   openOnTrailDialog, onTrailBodyHtml, onTrailGuideHtml, onTrailNotStartedHtml, onTrailGroups, onTrailTotals, onTrailLitres,
   onTrailCategory, onTrailCss, todayISO, toggleOnTrailItem, toggleOnTrailWaterRow,

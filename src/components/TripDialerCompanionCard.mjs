@@ -303,7 +303,32 @@ function runTrailAction(action) {
   // the meal plan now (a water action landing on a meal overview is the wrong
   // door). Same canonical opener the meal-plan actions use.
   if (action === 'trail-water') {
+    // THE WATER CELL IS THE LOG DOOR (user request 2026-11-21: tapping it
+    // should "open the same as" the hydration card's consumption row). That
+    // row opens the On-trail dialog — where what was actually drunk gets logged
+    // — so this cell calls the very same function from the very same module,
+    // and lands on the same surface instead of a read-only panel. The panel
+    // stays as the fallback for a build where the dialog cannot open (no confirm
+    // seam) or is absent.
     if (typeof window !== 'undefined') {
+      try {
+        var _dlg = window.HydrationOnTrailDialog;
+        var _onTrailApi = null;
+        if (_dlg && typeof _dlg.openOnTrailDialog === 'function') _onTrailApi = _dlg.openOnTrailDialog();
+        else if (typeof window.openOnTrailDialog === 'function') _onTrailApi = window.openOnTrailDialog();
+        if (_onTrailApi) return true;
+      } catch (_) { /* fall through to the panel */ }
+      // THE SAME DOOR WITHOUT A GLOBAL. The dialog module publishes no bridge of
+      // its own (it is an ESM import inside the hydration widget), so it listens
+      // for this event when it loads: a classic-page module can open the one
+      // logging surface without importing it or growing a new window global.
+      try {
+        if (typeof document !== 'undefined' && typeof document.dispatchEvent === 'function'
+            && typeof CustomEvent === 'function') {
+          document.dispatchEvent(new CustomEvent('td:hnp-open-ontrail'));
+          return true;
+        }
+      } catch (_) { /* fall through to the panel */ }
       if (typeof window.globalShowPanel === 'function') {
         try { if (window.globalShowPanel('hydration-and-nutrition')) return true; } catch (_) { /* fall through */ }
       }

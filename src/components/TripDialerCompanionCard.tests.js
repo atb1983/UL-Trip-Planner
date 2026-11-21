@@ -1179,6 +1179,32 @@ test('TripDialerCompanionCard: the three on-trail controls open what they name',
   assert.equal(bare, false, 'with no panel seam the action reports it did nothing');
 });
 
+test('TripDialerCompanionCard: the Water cell opens the log the hydration card opens', () => {
+  // User request 2026-11-21: tapping Water "should open the same as" the
+  // hydration card's consumption row — the On-trail LOG, where what was drunk
+  // is recorded, not the read-only plan panel.
+  let dialogOpened = 0;
+  const w = onTrailWindow({
+    HydrationOnTrailDialog: { openOnTrailDialog: () => { dialogOpened++; return { close() {} }; } }
+  });
+  withWindow(w, () => {
+    assert.equal(TripDialerCompanionCard.runTrailAction('trail-water'), true);
+  });
+  assert.equal(dialogOpened, 1, 'the cell calls the On-trail dialog the card row calls');
+  assert.deepEqual(w.__rec.opened, [], 'and does not fall back to the plan panel');
+
+  // A dialog that cannot open (no confirm seam) still lands somewhere: the
+  // panel stays the fallback rather than a press that does nothing.
+  const fallback = onTrailWindow({
+    HydrationOnTrailDialog: { openOnTrailDialog: () => null }
+  });
+  withWindow(fallback, () => {
+    assert.equal(TripDialerCompanionCard.runTrailAction('trail-water'), true);
+  });
+  assert.deepEqual(fallback.__rec.opened, ['hydration-and-nutrition'],
+    'when the dialog cannot open, the panel is the fallback');
+});
+
 test('TripDialerCompanionCard: on-trail rows are omitted rather than invented', () => {
   // No route, no solar seam, no hydration bridge: the card says what it knows
   // and drops the rest. A placeholder would be a measurement never taken.
