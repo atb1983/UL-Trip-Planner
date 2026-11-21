@@ -928,12 +928,13 @@
     return _wpLabel(((data && data.waypoints) || [])[idx]);
   }
 
-  /** Where the walk is, as ONE line: km done, time out, km left. Every figure
-   *  comes from the shared progress estimate (confirmed at a check-in,
-   *  clock-estimated inside the leg), so the bar above and this line cannot
-   *  disagree. Marked "~" whenever a figure is estimated. */
-  function _positionLineText(data, stats, state) {
-    if (!state || !state.total) return '';
+  /** The ONE answer to "how far along", and the only place it is computed.
+   *  Confirmed at a check-in, clock-estimated inside the leg being walked (the
+   *  shared RouteUiHelpers.routeProgressEstimate). The bar, its percentage and
+   *  the position line all read this, so they cannot state different walks.
+   *  Null when the route has no measurable length. */
+  function _progressModel(data, stats, state) {
+    if (!state || !state.total) return null;
     var wps = (data && data.waypoints) || [];
     var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
     var legs = (stats && Array.isArray(stats.legs)) ? stats.legs : [];
@@ -945,7 +946,7 @@
       if (state.passed && state.passed[_wpId(WC, wps[i], i)]) { lastIdx = i; break; }
     }
     var km = (lastIdx >= 0 && typeof legs[lastIdx] === 'number') ? legs[lastIdx] : 0;
-    var isEst = false;
+    var isEstimate = false;
     var nowMs = Date.now();
     try {
       var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
@@ -961,20 +962,52 @@
           startMs: startMs,
           nowMs: nowMs
         });
-        if (est && isFinite(est.km)) { km = est.km; isEst = !!est.isEstimate; }
+        if (est && isFinite(est.km)) { km = est.km; isEstimate = !!est.isEstimate; }
       }
     } catch (_) { /* the confirmed checkpoint still stands */ }
-    var hedge = isEst ? '~' : '';
+    return {
+      km: km,
+      isEstimate: isEstimate,
+      dist: dist,
+      done: state.done || 0,
+      nowMs: nowMs,
+      startMs: startMs,
+      elapsedSec: (startMs && nowMs > startMs) ? Math.max(0, Math.round((nowMs - startMs) / 1000)) : 0
+    };
+  }
+
+  /** The bar's percentage from the same model. Capped at 99% until the route is
+   *  complete: an estimate must never draw a full bar for an unfinished walk. */
+  function _progressPct(model, state) {
+    if (state && state.complete) return { pct: 100, isEstimate: false };
+    if (model && model.dist > 0) {
+      return {
+        pct: Math.max(0, Math.min(99, Math.round((model.km / model.dist) * 100))),
+        isEstimate: !!model.isEstimate
+      };
+    }
+    var fallback = (state && state.percent != null)
+      ? Math.round(state.percent)
+      : Math.round((((state && state.done) || 0) / ((state && state.total) || 1)) * 100);
+    return { pct: Math.max(0, Math.min(100, fallback)), isEstimate: false };
+  }
+
+  /** Where the walk is, as ONE line: km done, time out, km left. Same model as
+   *  the bar above it, and hedged with "~" whenever a figure is estimated. */
+  function _positionLineText(data, stats, state) {
+    if (!state || !state.total) return '';
+    var model = _progressModel(data, stats, state);
+    if (!model) return '';
+    var hedge = model.isEstimate ? '~' : '';
     var parts = [];
-    if ((state.done || 0) > 0 || km > 0) {
-      parts.push(_t('widget.tripRoute.posDone', '{km} done').replace('{km}', hedge + _fmtDist(km)));
+    if (model.done > 0 || model.km > 0) {
+      parts.push(_t('widget.tripRoute.posDone', '{km} done').replace('{km}', hedge + _fmtDist(model.km)));
     }
-    if (startMs && nowMs > startMs) {
-      var elapsedSec = Math.max(0, Math.round((nowMs - startMs) / 1000));
-      parts.push(_t('widget.tripRoute.posElapsed', '{time} on trail').replace('{time}', _fmtDur(elapsedSec)));
+    if (model.elapsedSec > 0) {
+      parts.push(_t('widget.tripRoute.posElapsed', '{time} on trail').replace('{time}', _fmtDur(model.elapsedSec)));
     }
-    if (dist > 0) {
-      parts.push(_t('widget.tripRoute.posLeft', '{km} left').replace('{km}', hedge + _fmtDist(Math.max(0, dist - km))));
+    if (model.dist > 0) {
+      parts.push(_t('widget.tripRoute.posLeft', '{km} left').replace('{km}', hedge + _fmtDist(Math.max(0, model.dist - model.km))));
     }
     return parts.join(' \u00b7 ');
   }
@@ -986,9 +1019,9 @@
 
   function _progressRowHtml(data, stats, state) {
     if (!state || !state.total) return '';
-    var pct = (state.percent != null)
-      ? Math.max(0, Math.min(100, Math.round(state.percent)))
-      : Math.round(((state.done || 0) / state.total) * 100);
+    var pp = _progressPct(_progressModel(data, stats, state), state);
+    var pct = pp.pct;
+    var pctTxt = (pp.isEstimate ? '~' : '') + pct + '%';
     var label = state.complete
       ? _t('widget.tripRoute.routeComplete', 'Route complete')
       : _t('widget.tripRoute.progress', 'Progress');
@@ -996,7 +1029,7 @@
     return '<div class="tr-progress" role="group" aria-label="' + _esc(label) + '">'
       + '<div class="tr-progress-head">'
       +   '<span class="tr-progress-lbl">' + _esc(label) + '</span>'
-      +   '<span class="tr-progress-pct">' + pct + '%</span>'
+      +   '<span class="tr-progress-pct">' + pctTxt + '</span>'
       + '</div>'
       + '<div class="tr-progress-track"><span class="tr-progress-fill" style="width:' + pct + '%"></span></div>'
       + posLine
@@ -1681,12 +1714,10 @@
     try {
       var pctEl = slotEl.querySelector('.tr-progress-pct');
       if (pctEl && state && state.total) {
-        var pct = (state.percent != null)
-          ? Math.max(0, Math.min(100, Math.round(state.percent)))
-          : Math.round(((state.done || 0) / state.total) * 100);
-        pctEl.textContent = pct + '%';
+        var pp = _progressPct(_progressModel(data, _computeStats(data), state), state);
+        pctEl.textContent = (pp.isEstimate ? '~' : '') + pp.pct + '%';
         var fillEl = slotEl.querySelector('.tr-progress-fill');
-        if (fillEl && fillEl.style) fillEl.style.width = pct + '%';
+        if (fillEl && fillEl.style) fillEl.style.width = pp.pct + '%';
         var nextEl = slotEl.querySelector('.tr-progress-next');
         if (nextEl) {
           var posText = _positionLineText(data, _computeStats(data), state);
