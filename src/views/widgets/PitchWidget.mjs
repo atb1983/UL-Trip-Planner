@@ -35,11 +35,9 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     + '.pw-score-num{font-family:Sora,sans-serif;font-weight:850;font-size:20px;line-height:1;letter-spacing:-0.3px}'
     + '.pw-score-label{font-size:7px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;opacity:0.7}'
     + '.pw-info{flex:1;min-width:0}'
-    + '.pw-wind-row{display:flex;align-items:center;gap:8px;margin-bottom:4px}'
-    + '.pw-wind-badge{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:6px;font-size:10px;font-weight:700}'
-    + '.pw-wind-val{font-family:Sora,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc)}'
-    + '.pw-wind-unit{font-size:9px;color:var(--text-tertiary,#64748b);font-weight:600}'
-    + '.pw-wind-dir{font-size:10px;color:var(--text-secondary,#94a3b8);font-weight:600}'
+    + '.pw-pitch-line{display:flex;align-items:flex-start;gap:7px;margin:0;padding:0 2px;font-size:9.5px;line-height:1.35;color:var(--text-secondary,#94a3b8)}'
+    + '.pw-pitch-ico{display:inline-flex;align-items:center;flex:0 0 auto;color:var(--accent,#06b6d4);font-size:12px}'
+    + '.pw-pitch-txt{min-width:0}'
     + '.pw-cond-row{display:flex;gap:6px;flex-wrap:wrap}'
     + '.pw-cond-chip{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:6px;font-size:10px;font-weight:600;color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06)}'
     + '.pw-tip{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;margin:8px 0 10px;border-radius:8px;background:rgba(6,182,212,0.06);border:1px solid rgba(6,182,212,0.12)}'
@@ -598,25 +596,15 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     var tip = d.windSpeed > 25
       ? _t('widget.pitch.tip.highWind', 'High wind: align door to {opt} ({deg}°) and guy out the windward side.', tipVars)
       : _t('widget.pitch.tip.tail', 'Tail pegged into {dir} wind. Door sheltered facing {opt} ({deg}°).', tipVars);
-    return '' +
-      '<div class="pw-mini-box">' +
-        '<div class="pw-mini-svg">' +
-          '<svg width="44" height="44" viewBox="0 0 60 60" role="img" aria-label="' + _esc(_t('widget.pitch.previewAria', 'Campsite preview with tent orientation')) + '">' +
-            '<defs><marker id="pw-m-wind" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,1 L5,3 L0,5" fill="#f87171"/></marker></defs>' +
-            '<circle cx="16" cy="18" r="8" fill="rgba(16,185,129,0.22)" stroke="#10b981" stroke-width="1"/>' +
-            '<path d="M16 11c2 2 3 4 2 7-2-1-4-3-5-6 1 0 2 0 3-1z" fill="#34d399" opacity="0.9"/>' +
-            '<g id="pwMiniTent" transform="translate(30,34) rotate(' + optimal + ')">' +
-              '<polygon points="0,-12 -8,8 8,8" fill="rgba(6,182,212,0.35)" stroke="#06b6d4" stroke-width="1.5"/>' +
-              '<line x1="0" y1="-12" x2="0" y2="8" stroke="#22d3ee" stroke-width="1"/>' +
-            '</g>' +
-            '<path d="M5,8 Q20,14 35,8" fill="none" stroke="#f87171" stroke-width="1.5" marker-end="url(#pw-m-wind)"/>' +
-          '</svg>' +
-        '</div>' +
-        '<div class="pw-mini-desc">' +
-          '<div class="pw-mini-title"><span aria-hidden="true" style="color:var(--accent,#06b6d4);margin-right:4px;">' + _pwIcon('svgCamp', '') + '</span><span>' + _esc(_t('widget.pitch.aeroTitle', 'Pitch Aerodynamics')) + '</span></div>' +
-          '<div class="pw-mini-text">' + _esc(tip) + '</div>' +
-        '</div>' +
-      '</div>';
+    // ONE LINE, not a box (user request 2026-11-20: "simplify this surface,
+    // only show the important elements"). The 44px campsite diagram repeated
+    // the tent the header already wears, and the "Pitch Aerodynamics" heading
+    // repeated it again — while the sentence under them is the only part a
+    // reader acts on. It stays, the illustration goes.
+    return '<div class="pw-pitch-line">' +
+      '<span class="pw-pitch-ico" aria-hidden="true">' + _pwIcon('svgCamp', '') + '</span>' +
+      '<span class="pw-pitch-txt">' + _esc(tip) + '</span>' +
+    '</div>';
   }
 
   function _computePitchScore(d) {
@@ -669,25 +657,6 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
         '<div class="pw-score-label" style="color:' + color + ';">' + label + '</div>' +
       '</div>' +
     '</div>';
-  }
-
-  function _renderWindBadge(windSpeed, windDeg, windDirName) {
-    var _WG = (typeof window !== 'undefined' && window.WeatherGrades) || {};
-    var windColor = _WG.windColor ? _WG.windColor(windSpeed)
-      : (windSpeed > 25 ? '#ef4444' : windSpeed > 15 ? '#f59e0b' : '#10b981');
-    var windIntensity = windSpeed > 25
-      ? _t('widget.pitch.windHigh', 'High')
-      : windSpeed > 15 ? _t('widget.pitch.windModerate', 'Moderate') : _t('widget.pitch.windLight', 'Light');
-
-    return '' +
-      '<div class="pw-wind-row">' +
-        '<span class="pw-wind-badge" style="background:' + windColor + '20;border:1px solid ' + windColor + '40;color:' + windColor + ';">' +
-          _esc(windIntensity) +
-        '</span>' +
-        '<span class="pw-wind-val">' + (windSpeed != null ? Math.round(windSpeed) : '--') + '</span>' +
-        '<span class="pw-wind-unit">km/h</span>' +
-        '<span class="pw-wind-dir">' + _esc(windDirName) + ' ' + (windDeg != null ? Math.round(windDeg) + '°' : '') + '</span>' +
-      '</div>';
   }
 
   function _renderCondChips(d) {
@@ -1078,7 +1047,6 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
         ? '<div class="pw-hero">' +
             _renderScoreRing(score, demoReason) +
             '<div class="pw-info">' +
-              _renderWindBadge(data.windSpeed, data.windDeg, data.windDirName) +
               _renderCondChips(data) +
             '</div>' +
           '</div>'
