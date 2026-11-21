@@ -8608,6 +8608,11 @@
      other door, so the chrome's copy is a third control for one action.
      Scoped to THIS slot — the dashboard's dialer keeps its own expand. */
   #slot-trip-dialer-at .wam-expand { display: none; }
+  /* HIDDEN, NOT REMOVED (user request 2026-11-21: hide the dialer's waypoint bar
+     "from the trip dialer"). The Trip Route card beside it now carries the same
+     bar, marks and caption, so the dialer repeating it is the duplicate. The
+     markup and every writer stay — deleting this one declaration brings it back. */
+  #slot-trip-dialer-at .tp-waypoint-progress { display: none; }
   .at-canvas-grid {
     display: grid;
     /* minmax(0, 1fr) — not 1fr: the main column holds widget cards whose
