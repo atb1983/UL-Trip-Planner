@@ -794,6 +794,14 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       ? _t('hnp.totals.consumedToday', '{x} of {y} items consumed today')
         .replace('{x}', String(c.consumed)).replace('{y}', String(c.total))
       : _t('widget.hydration.nothingLoggedToday', 'Nothing logged today yet');
+    // The row is a DOOR into the log dialog; when none of today's plan has been
+    // logged yet it also ASKS (user request 2026-11-21: "mention something
+    // about, do you want to log something?"). The count stays — it is the
+    // reason to press — the invitation leads it, and both live in the same
+    // bound node so a repaint cannot update one without the other.
+    if (c.total > 0 && c.consumed === 0) {
+      label = _t('widget.hydration.wantToLog', 'Want to log something?') + ' · ' + label;
+    }
     var openLabel = _t('widget.hydration.onTrailOpenAria', 'Log what you eat and drink today');
     return '<button type="button" class="htw-consumption-row htw-consumption-row--log" data-ht-on-trail="1"'
       + ' title="' + _esc(openLabel) + '" aria-label="' + _esc(label + ' — ' + openLabel) + '">'

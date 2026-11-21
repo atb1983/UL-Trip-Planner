@@ -2022,6 +2022,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.fuelPerDay': 'Fuel per day',
     'widget.hydration.toCarry': 'to carry',
     'widget.hydration.nothingLoggedToday': 'Nothing logged today yet',
+    'widget.hydration.wantToLog': 'Want to log something?',
     // The On-trail dialog (the compact card's logging surface).
     'widget.hydration.onTrailTitle': 'On trail',
     'widget.hydration.onTrailNotStartedTitle': 'Trip not started yet',
@@ -13700,6 +13701,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.fuelPerDay': 'Combustible por día',
     'widget.hydration.toCarry': 'para llevar',
     'widget.hydration.nothingLoggedToday': 'Aún no hay nada registrado hoy',
+    'widget.hydration.wantToLog': '¿Quieres registrar algo?',
     'widget.hydration.onTrailTitle': 'En ruta',
     'widget.hydration.onTrailNotStartedTitle': 'El viaje aún no ha comenzado',
     'widget.hydration.onTrailNotStartedBody': 'Inicia tu viaje para registrar lo que comes y bebes en ruta. El registro no está disponible antes de que comience el viaje.',

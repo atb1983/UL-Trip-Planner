@@ -879,6 +879,12 @@ async function runTests() {
     sbLive.sandbox.window.mountHydrationTrackerWidget(slotLive, { draft: { activity: 'hike', durationDays: 1 } });
     t.assert(slotLive._innerHTML.indexOf('data-ht-on-trail') !== -1,
       'and it appears once the trip is active');
+    // The row asks when today's plan has nothing logged (user request
+    // 2026-11-21: "mention something about, do you want to log something?").
+    t.assert(mjsSrc.indexOf("_t('widget.hydration.wantToLog', 'Want to log something?')") !== -1,
+      'the log row carries the invitation copy');
+    t.assert(/\.htw-consume-count\{min-width:0;flex:1\}/.test(mjsSrc),
+      'the invitation rides the same bound count node, so a repaint cannot split them');
   });
 
   await tester.group('reduced-motion CSS disables decorative animation', (t) => {
