@@ -93,6 +93,7 @@
     + '.trf-map-expand[hidden]{display:none}'
     + '.trf-map .mp-cond-map.trf-map-host{height:210px;min-height:210px}'
     + '.trf-map .map-actions-ctrl{margin-top:4px !important}'
+    + '.trf-map .leaflet-control-attribution{display:none !important}'
     + '.trf-map .td-leaflet-start-icon,.trf-map .td-leaflet-dest-icon{font-size:20px;line-height:24px;text-align:center}'
     + '.trf-map-empty{display:none;align-items:center;justify-content:center;height:210px;border:1px dashed rgba(255,255,255,0.12);border-radius:var(--radius-sm,8px);color:var(--text-tertiary,#64748b);font-size:10px}'
     // Waypoint rows — the card's pills, given the room to be a real list.
