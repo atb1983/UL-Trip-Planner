@@ -1152,6 +1152,26 @@ async function runTests() {
       'undoing a loop\u2019s closing stop clears the Return record too');
   });
 
+  // Embedded simplification (user request 2026-11-21): the Route & Stops tab
+  // already names the surface and the trip header owns the totals, so ONE class
+  // — applied only in the embedded mount — drops the panel's hero name, the
+  // four-tile matrix and the map's Leaflet controls, while the map keeps its
+  // open-the-full-map press.
+  await tester.group('17. Embedded mount is the same panel, simplified', (t) => {
+    t.assert(/trf-body--embedded/.test(mjsSrc),
+      'the panel has an embedded class');
+    t.assert(/if \(props\.embedded\)[\s\S]{0,800}trf-body--embedded/.test(mjsSrc),
+      'applied in the embedded mount only, never the inspector copy');
+    t.assert(/\.trf-body--embedded \.trf-route\{display:none\}/.test(mjsSrc)
+      && /\.trf-body--embedded \.trf-tiles\{display:none\}/.test(mjsSrc),
+      'the hero route name and the stat tiles are hidden in the tab');
+    t.assert(/\.trf-body--embedded \.trf-map \.leaflet-control-container\{display:none !important\}/.test(mjsSrc)
+      && /\.trf-body--embedded \.trf-map-host\{pointer-events:none\}/.test(mjsSrc),
+      'the map drops its zoom/fit/locate/reset controls and its gestures');
+    t.assert(/_exp\.click\(\)/.test(mjsSrc),
+      'while the map box itself still opens the full map');
+  });
+
   return tester.report();
 }
 
