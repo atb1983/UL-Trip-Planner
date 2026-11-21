@@ -1129,6 +1129,13 @@
       return String(c);
     };
     const _payloadRow = (row) => (Array.isArray(row) ? row.map(_payloadCell) : row);
+    // The seed schema takes an array of ARRAYS, and a stored sheet row is not
+    // guaranteed to be one (a legacy mirror can hold a bare string or a hole).
+    // One non-array row rejected the whole import, so the payload is filtered
+    // and every row capped at the schema's 500-column limit.
+    const _payloadRows = (rows) => (Array.isArray(rows) ? rows : [])
+      .filter((row) => Array.isArray(row))
+      .map((row) => row.slice(0, 500).map(_payloadCell));
 
     // ── ONE classification for every import surface ────────────────────
     // The parsed OBJECTS feed gear_items; the 2D ROWS feed the sheets mirror
@@ -1495,7 +1502,7 @@
         _bgJob.report(30, _dlgT('panel.gearCloset.importPreparing', 'Preparing import…'));
         const finalImportRows = _buildImportRows();
         _bgJob.report(60, `Uploading ${window._successCount || 0} rows to server...`);
-        await window.API.rpc('seedCategoryServer', currentCategory, finalImportRows);
+        await window.API.rpc('seedCategoryServer', currentCategory, _payloadRows(finalImportRows));
         _clearMasterGearCacheIfReplace();
         await _postImportMasterGear((pct, msg) => _bgJob.report(pct, msg));
         _markImportCompleted();
@@ -1506,6 +1513,11 @@
         }
       } catch (bgErr) {
         console.error(bgErr);
+        // A validation rejection names the exact cell path; keep it printable
+        // instead of leaving the issue tree collapsed behind the Error object.
+        if (bgErr && bgErr.issues) {
+          try { console.error('[gear import] seed rejected:', JSON.stringify(bgErr.issues)); } catch (_) {}
+        }
         var failMsg = ((bgErr && bgErr.message) || _dlgT('panel.gearCloset.importJobFailed', 'Import failed. You can try again.'));
         _bgJob.fail(failMsg);
       }
@@ -1524,7 +1536,7 @@
       const finalImportRows = _buildImportRows();
       updateProgress(60, `Uploading ${window._successCount} rows to server...`);
 
-      await window.API.rpc('seedCategoryServer', currentCategory, finalImportRows);
+      await window.API.rpc('seedCategoryServer', currentCategory, _payloadRows(finalImportRows));
 
       _clearMasterGearCacheIfReplace();
       await _postImportMasterGear((pct, msg) => updateProgress(pct, msg));
