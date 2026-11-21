@@ -3024,6 +3024,27 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     if (_gpPackListWired) return;
     _gpPackListWired = true;
     try { onPackListChanged(_gpOnPackListChanged); } catch (_) {}
+    _gpWireShapeChannel();
+  }
+
+  // THE DESIGNER'S SAVE, ANSWERED (user request 2026-11-20). `tdSaveDraft`
+  // announces `td:trip-shape-changed` when a date/duration edit moves the trip's
+  // shape; this is the listener that turns that announcement into work — the
+  // reconcile drops the plan rows the NEW shape no longer asks for, and the
+  // fan-out repaints every live card so the change is on screen without a
+  // remount. ONE document listener, module-scoped: the pack may be mounted in
+  // several slots (card, Active Trip, modal companions) and each of them is
+  // covered by the same handler. The signature guard inside `_gpReconcileShape`
+  // keeps a save that only changed the route or a name from doing any work.
+  var _gpShapeEventWired = false;
+  function _gpWireShapeChannel() {
+    if (_gpShapeEventWired) return;
+    if (typeof document === 'undefined' || !document.addEventListener) return;
+    _gpShapeEventWired = true;
+    document.addEventListener('td:trip-shape-changed', function () {
+      _gpReconcileShape();
+      try { _gpRefreshLiveCards(); } catch (_) { /* the reconcile still landed */ }
+    });
   }
 
   // TRUE while the controller itself is rendering this modal's canvas — the

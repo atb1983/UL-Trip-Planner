@@ -963,6 +963,16 @@ async function runTests() {
     t.assert(mjsSrc.indexOf('_gpReconcileShape();') !== -1
       && mjsSrc.indexOf('_gpReconcileShape();') < mjsSrc.indexOf('_gpRefreshLiveCards();'),
       'and the pack-list fan-out reconciles BEFORE it re-paints the cards');
+    // THE DESIGNER'S SAVE ANSWERS IT (user request 2026-11-20: "emit a
+    // trip-shape event from the designer's draft save so the pack reconciles
+    // the moment dates change"). One module-scoped document listener: the pack
+    // can be mounted in several slots and each is covered by the same handler.
+    t.assert(mjsSrc.indexOf("document.addEventListener('td:trip-shape-changed'") !== -1
+      && mjsSrc.indexOf('function _gpWireShapeChannel()') !== -1
+      && mjsSrc.indexOf('_gpWireShapeChannel();') !== -1,
+      'the pack listens for the designer\'s trip-shape event and wires it once');
+    t.assert(mjsSrc.indexOf('_gpReconcileShape();\n      try { _gpRefreshLiveCards(); }') !== -1,
+      'the event reconciles the shape, then repaints the live cards');
     // Polish (2026-08-31): the advisory shares the carry identity with the
     // missing scan via _isCarryItem, includes the pack's OWN weight in the
     // carried total, and shows a neutral "pack your gear" chip instead of a
