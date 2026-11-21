@@ -614,6 +614,7 @@
     try {
       drawn = ml.renderMiniRouteMap({
         host: host, points: points, stops: enrichedStops, fitPadding: [30, 30], weight: 4,
+        interactive: true,
         // Forwarded VERBATIM: the rule's answer is already a line index (-1 for
         // "no split"), and the shared drawing seam decides whether a given index
         // is a usable split. A `> 0` guard here silently restated that rule.
