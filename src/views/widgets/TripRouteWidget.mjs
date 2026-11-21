@@ -137,8 +137,33 @@
     + '.tr-progress-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}'
     + '.tr-progress-lbl{font-size:8.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--text-tertiary,#64748b)}'
     + '.tr-progress-pct{font-family:Sora,sans-serif;font-weight:850;font-size:11px;color:var(--accent,#06b6d4);font-variant-numeric:tabular-nums}'
-    + '.tr-progress-track{height:5px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden}'
-    + '.tr-progress-fill{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,rgba(6,182,212,.9),rgba(16,185,129,.9))}'
+    // THE BAR IS THE APP'S PROGRESS CHROME, NOT A BARE LINE (user request
+    // 2026-11-21: "we have <the dialer's bar>, replace this one as it is too
+    // simple"). Same parts the Trip Dialer's bar renders — the track, the
+    // status bar with its ticks, the timeline marks and the caption under it —
+    // scoped under `.tr-progress` so the two never style each other.
+    + '.tr-progress-track{position:relative;height:6px;border-radius:999px;background:rgba(255,255,255,.07)}'
+    + '.tr-progress .atf-status-bar{position:absolute;inset:0;border-radius:999px;overflow:hidden}'
+    + '.tr-progress .atf-status-bar-fill{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,rgba(6,182,212,.9),rgba(16,185,129,.9));transition:width .3s ease}'
+    + '.tr-progress-fill{display:block;height:100%;border-radius:999px}'
+    + '.tr-progress .atf-status-bar-ticks{position:absolute;inset:0;pointer-events:none}'
+    + '.tr-progress .atf-status-bar-tick{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(255,255,255,.55)}'
+    + '.tr-progress .atf-status-bar-tick--next{background:#fbbf24}'
+    + '.tr-progress .tp-progress-marks{position:absolute;inset:0;pointer-events:none}'
+    + '.tr-progress .tp-progress-mark{-webkit-appearance:none;appearance:none;position:absolute;top:-3px;width:8px;height:12px;margin:0;padding:0;border:0;border-radius:3px;transform:translateX(-50%);background:var(--tp-mark,#94a3b8);box-shadow:0 0 0 1px rgba(2,6,23,.55);pointer-events:auto;cursor:pointer}'
+    + '.tr-progress .tp-progress-mark::before{content:"";position:absolute;inset:-19px -18px}'
+    + '.tr-progress .tp-progress-mark:hover,.tr-progress .tp-progress-mark:focus-visible{outline:2px solid #fff;outline-offset:1px;height:16px;top:-5px}'
+    + '.tr-progress .tp-progress-mark--plan{--tp-mark:#06b6d4}'
+    + '.tr-progress .tp-progress-mark--live{--tp-mark:#34d399}'
+    + '.tr-progress .tp-progress-mark--advice{--tp-mark:#a78bfa}'
+    + '.tr-progress .tp-progress-mark--weather{--tp-mark:#ef4444}'
+    + '.tr-progress .tp-progress-mark--sun{--tp-mark:#fbbf24}'
+    + '.tr-progress .tp-progress-mark--notes{--tp-mark:#f472b6}'
+    + '.tr-progress .tp-progress-mark--journal{--tp-mark:#818cf8}'
+    + '.tr-progress .tp-progress-mark--intake{--tp-mark:#2dd4bf}'
+    + '.tr-progress .tp-progress-mark--pitch{--tp-mark:#a3e635}'
+    + '.tr-progress .atf-status-bar-lbl{font-size:9.5px;font-weight:700;color:var(--text-muted,#94a3b8);font-family:var(--font-sans,"Inter",sans-serif)}'
+    + '@media (prefers-reduced-motion:reduce){.tr-progress .atf-status-bar-fill{transition:none}}'
     + '.tr-progress-next{font-size:9.5px;font-weight:700;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     // On-trail action: the one thing a walking user does on this card. Full
     // width, 44px tall (the touch-target floor, §5.2), success-toned so it
@@ -1012,9 +1037,79 @@
     return parts.join(' \u00b7 ');
   }
 
+  // The caption under the bar wears the status bar's own label class too, so the
+  // block reads like the dialer's bar without a second, duplicate line.
   function _positionLineHtml(data, stats, state) {
     var txt = _positionLineText(data, stats, state);
-    return txt ? '<div class="tr-progress-next">' + _esc(txt) + '</div>' : '';
+    return txt ? '<div class="tr-progress-next atf-status-bar-lbl">' + _esc(txt) + '</div>' : '';
+  }
+
+  /** Ticks where the walk already passed a stop — placed by the measure THIS bar
+   *  uses (the route's own share), never by the clock: a route-share bar with
+   *  clock ticks would state two positions for one stop. */
+  function _routeTicksHtml(data, stats, state) {
+    var wps = (data && data.waypoints) || [];
+    var legs = (stats && Array.isArray(stats.legs)) ? stats.legs : [];
+    var dist = (stats && typeof stats.dist === 'number' && stats.dist > 0) ? stats.dist : 0;
+    if (!wps.length) return '';
+    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    var cum = 0;
+    var html = '';
+    for (var i = 0; i < wps.length; i++) {
+      cum += (typeof legs[i] === 'number' ? legs[i] : 0);
+      var pct = dist > 0 ? (cum / dist) * 100 : ((i + 1) / wps.length) * 100;
+      pct = Math.round(Math.max(0.5, Math.min(99.5, pct)) * 10) / 10;
+      var id = _wpId(WC, wps[i], i);
+      var done = !!(state && state.passed && state.passed[id]);
+      var current = !!(state && state.currentId != null && String(state.currentId) === String(id));
+      if (!done && !current) continue;
+      var nm = String((wps[i] && (wps[i].name || wps[i].label)) || '').trim();
+      var title = done
+        ? _t('widget.tripRoute.tickDone', 'Checked in')
+        : _t('widget.tripRoute.tickNext', 'Next stop');
+      if (nm) title += ' \u00b7 ' + nm;
+      html += '<span class="atf-status-bar-tick' + (done ? '' : ' atf-status-bar-tick--next')
+        + '" style="left:' + pct + '%;" title="' + _esc(title) + '"></span>';
+    }
+    return html;
+  }
+
+  /** The timeline's next-per-category rows on the same bar (user request
+   *  2026-11-21). Placed and labelled exactly as the Trip Dialer places them,
+   *  from the same seams: the window owner (WeatherHazards) and the Active Trip
+   *  view's mark reader. No window → no marks, never a guessed position. */
+  function _timelineMarksHtml(data) {
+    try {
+      if (typeof window === 'undefined') return '';
+      if (typeof window.atTimelineUpcomingMarks !== 'function') return '';
+      var WH = window.WeatherHazards;
+      var win = (WH && typeof WH.tripWindowFromDraft === 'function')
+        ? WH.tripWindowFromDraft(data || {}) : null;
+      if (!win || !(Number(win.endMs) > Number(win.startMs))) return '';
+      var startMs = Number(win.startMs);
+      var span = Number(win.endMs) - startMs;
+      var marks = window.atTimelineUpcomingMarks(Date.now()) || [];
+      var seen = {};
+      var html = '';
+      for (var i = 0; i < marks.length && i < 8; i++) {
+        var mk = marks[i] || {};
+        var at = Number(mk.at);
+        if (!isFinite(at) || at < startMs || at > startMs + span) continue;
+        var cat = String(mk.cat || 'plan');
+        if (seen[cat]) continue;
+        seen[cat] = true;
+        var pct = Math.round(Math.max(0.5, Math.min(99.5, ((at - startMs) / span) * 100)) * 10) / 10;
+        var tm = '';
+        try { tm = new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (_) { tm = ''; }
+        var lbl = (tm ? tm + ' \u00b7 ' : '') + String(mk.label || '');
+        var aria = lbl + ' \u2014 ' + _t('widget.tripRoute.markOpen', 'Open this row in the timeline');
+        html += '<button type="button" class="tp-progress-mark tp-progress-mark--' + _esc(cat) + '"'
+          + ' style="left:' + pct + '%;" data-tp-tl-at="' + at + '"'
+          + ' data-tp-tl-kind="' + _esc(String(mk.kind || '')) + '"'
+          + ' title="' + _esc(aria) + '" aria-label="' + _esc(aria) + '"></button>';
+      }
+      return html;
+    } catch (_) { return ''; }
   }
 
   function _progressRowHtml(data, stats, state) {
@@ -1026,13 +1121,28 @@
       ? _t('widget.tripRoute.routeComplete', 'Route complete')
       : _t('widget.tripRoute.progress', 'Progress');
     var posLine = _positionLineHtml(data, stats, state);
+    var posText = _positionLineText(data, stats, state);
+    var ticks = _routeTicksHtml(data, stats, state);
+    var marks = _timelineMarksHtml(data);
+    var ariaTxt = pctTxt + (posText ? ' \u00b7 ' + posText : '');
     return '<div class="tr-progress" role="group" aria-label="' + _esc(label) + '">'
       + '<div class="tr-progress-head">'
       +   '<span class="tr-progress-lbl">' + _esc(label) + '</span>'
       +   '<span class="tr-progress-pct">' + pctTxt + '</span>'
       + '</div>'
-      + '<div class="tr-progress-track"><span class="tr-progress-fill" style="width:' + pct + '%"></span></div>'
-      + posLine
+      + '<div class="tr-progress-track">'
+      +   '<div class="atf-status-bar atf-status-bar--on" role="progressbar" aria-valuemin="0" aria-valuemax="100"'
+      +     ' aria-valuenow="' + pct + '" aria-valuetext="' + _esc(ariaTxt) + '" aria-label="' + _esc(label) + '">'
+      +     '<span class="atf-status-bar-fill tr-progress-fill" style="width:' + pct + '%"></span>'
+      +     '<span class="atf-status-bar-ticks" aria-hidden="true">' + ticks + '</span>'
+      +   '</div>'
+      +   (marks
+        ? '<div class="tp-progress-marks" role="group" aria-label="' + _esc(_t('widget.tripRoute.marksAria', 'Next in the timeline')) + '">' + marks + '</div>'
+        : '')
+      + '</div>'
+      // ONE caption under the bar: the position line wears the bar's own label
+      // class, so the block reads like the dialer's without saying it twice.
+      + (posLine || '<span class="atf-status-bar-lbl">' + _esc(pctTxt) + '</span>')
       + '</div>';
   }
 
@@ -1271,6 +1381,7 @@
     );
     _wire(slotEl, props, data, opts);
     _wireCheckinSync(slotEl, data);
+    _wireProgressMarks(slotEl);
     // Deferred so the synchronous AT step-layout mini pass (which runs right
     // after mountProfile) has applied data-widget-state="mini" before we
     // decide — a card that is about to collapse must not boot Leaflet.
@@ -1750,6 +1861,30 @@
   // The marks are baked at render, so a check-in recorded here or elsewhere
   // has to be applied in place — re-mounting would tear down and re-boot
   // Leaflet on every check-in.
+  // ── Timeline marks on the bar: one delegated listener ────────────────────
+  // The marks are rebuilt with the bar on every mount, so a per-mark listener
+  // would die with its own innerHTML. The seam that owns the row
+  // (`atTimelineFocusRow` in the Active Trip view) switches to the Timeline tab
+  // and scrolls to it; this card never builds a second copy of that route.
+  function _wireProgressMarks(slotEl) {
+    if (!slotEl || typeof slotEl.addEventListener !== 'function') return;
+    if (slotEl.__trTlMarkWired) return;
+    slotEl.__trTlMarkWired = true;
+    slotEl.addEventListener('click', function (ev) {
+      var t = ev && ev.target;
+      var mark = (t && t.closest) ? t.closest('[data-tp-tl-at]') : null;
+      if (!mark) return;
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      var at = Number(mark.getAttribute && mark.getAttribute('data-tp-tl-at'));
+      var kind = (mark.getAttribute && mark.getAttribute('data-tp-tl-kind')) || '';
+      try {
+        if (typeof window !== 'undefined' && typeof window.atTimelineFocusRow === 'function') {
+          window.atTimelineFocusRow(at, kind);
+        }
+      } catch (_) { /* the timeline still opens from its own tab */ }
+    });
+  }
+
   function _applyCheckinMarks(slotEl, data) {
     if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
     var wps = (data && data.waypoints) || [];
