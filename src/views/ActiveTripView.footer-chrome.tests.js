@@ -62,14 +62,19 @@ test('footer glyph slots render stroke icons, not emoji', () => {
   // are the ones spelled in the template itself.
   const glyphSource = all;
   const icons = glyphSource.match(/\(window\.UL_ICONS \|\| \{\}\)\.svg[A-Z][A-Za-z]*/g) || [];
-  assert.ok(icons.length >= 8,
+  assert.ok(icons.length >= 7,
     'the footer draws its glyphs from UL_ICONS (got ' + icons.length + ')');
+  // The location pin is a LITERAL stroke mark in the template (user request
+  // 2026-11-21), not an icon-table lookup, so it is asserted by its own shape
+  // instead of being counted in the table below.
+  assert.match(all, /class="ha-current-loc-pin"[^>]*><svg class="ul-ico-svg"/,
+    'the location pin renders a literal stroke SVG');
   // The names are the glyphs the FOOTER's slots actually read: the pin (current
   // location), the hint chevron, the checks chip, the warning/hydration rows,
   // the two CTA marks, plus the deploy rocket the hydrate write supplies above.
   // svgCloudSun is not a footer slot (the envelope chip lives in the hero), so
   // requiring it here made the test fail on markup it was never about.
-  ['svgBox', 'svgBook', 'svgMeal', 'svgPin', 'svgCheck', 'svgChevronRight']
+  ['svgBox', 'svgBook', 'svgMeal', 'svgCheck', 'svgChevronRight']
     .forEach((name) => {
       assert.ok(icons.some((i) => i.indexOf(name) !== -1), name + ' is used by a footer slot');
     });

@@ -4920,6 +4920,50 @@
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
   }
+  /* The pill's content and its two actions are SIBLINGS (user request
+     2026-11-21: "include the next stop … and a way to check in"). The content
+     is one real button — the place-details door — so no control is nested in
+     another and Enter/Space are native. */
+  .ha-current-loc-here {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: inherit;
+    cursor: pointer;
+  }
+  .ha-current-loc-here:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+    border-radius: 999px;
+  }
+  .ha-current-loc-door {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(6, 182, 212, 0.45);
+    background: rgba(6, 182, 212, 0.18);
+    color: var(--text-primary, #f8fafc);
+    font: inherit;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+  }
+  .ha-current-loc-door[hidden] { display: none; }
+  .ha-current-loc-door:hover { background: rgba(6, 182, 212, 0.28); }
+  .ha-current-loc-door:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
   .ha-current-loc-pin {
     display: inline-grid;
     place-items: center;
@@ -4960,6 +5004,7 @@
   @media (max-width: 560px) {
     .ha-current-loc { font-size: 11px; padding: 3px 8px; }
     .ha-current-loc-next { display: none; }
+    .ha-current-loc-door { font-size: 9px; padding: 2px 6px; }
   }
 
   /* One-line description beneath the title — RETIRED from the hero (user

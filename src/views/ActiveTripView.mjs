@@ -2191,12 +2191,22 @@ var AT_HERO_TEMPLATE = `
            check-in widget. Hidden when the trip has no route waypoints or
            every waypoint is checked in, and while a Review Warnings /
            Review gear pack action is still owed (atFooterReviewPending). -->
-      <div class="ha-current-loc" id="at-hero-current-loc" role="button" tabindex="0" hidden
-           aria-label="Current location — open place details" data-i18n-aria-label="at.currentLoc.aria">
-        <span class="ha-current-loc-pin" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg></span>
-        <span class="ha-current-loc-name" data-bind="at-hero-current-loc-name">—</span>
-        <span class="ha-current-loc-meta" data-bind="at-hero-current-loc-meta"></span>
+      <div class="ha-current-loc" id="at-hero-current-loc" hidden>
+        <button type="button" class="ha-current-loc-here" id="at-hero-current-loc-here"
+                aria-label="Current location — open place details" data-i18n-aria-label="at.currentLoc.aria">
+          <span class="ha-current-loc-pin" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg></span>
+          <span class="ha-current-loc-name" data-bind="at-hero-current-loc-name">—</span>
+          <span class="ha-current-loc-meta" data-bind="at-hero-current-loc-meta"></span>
+        </button>
         <span class="ha-current-loc-next" data-bind="at-hero-current-loc-next" hidden></span>
+        <button type="button" class="ha-current-loc-door" id="at-hero-stops" data-atf-side-tab="route" hidden
+                aria-label="All stops — open the route" data-i18n-aria-label="at.currentLoc.allStopsAria">
+          <span data-i18n="at.currentLoc.allStops">All stops</span> <span aria-hidden="true">→</span>
+        </button>
+        <button type="button" class="ha-current-loc-door ha-current-loc-door--checkin" id="at-hero-checkin" hidden
+                aria-label="Check in at the next stop" data-i18n-aria-label="at.currentLoc.checkInAria">
+          <span data-i18n="at.currentLoc.checkIn">Check in</span>
+        </button>
       </div>
       <span class="hint-ico" data-bind="at-footer-hint-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgChevronRight || '›'}</span>
        <span class="hint-txt" data-bind="at-footer-hint">Review conditions, hazards, and the forecast before starting.</span>
@@ -19226,30 +19236,57 @@ function atHydrateCurrentLoc(canvas, draft) {
   if (nameEl) nameEl.textContent = hereLabel;
   // The count is stops REACHED, not the index of the stop ahead.
   if (metaEl) metaEl.textContent = (complete ? total : arrivedCount) + '/' + total;
-  // The next stop belongs to the card directly below (audit §3.6): one row
-  // repeating it here was the second answer this band must not give.
-  if (nextEl) { nextEl.hidden = true; nextEl.textContent = ''; }
+  // THE NEXT STOP IS NAMED HERE (user request 2026-11-21: "include the next
+  // stop … and a way to check in"). It is the chain's own `next`, read from the
+  // same snapshot as the count above, so the two lines cannot disagree. It
+  // stays down when that place is the one already named, or when nothing is
+  // left ahead.
+  if (nextEl) {
+    var nextName = (!complete && snap.next && snap.next.name) ? String(snap.next.name) : '';
+    var nextLabel = nextName ? atPlaceDisplayName(nextName, snap.next.lat, snap.next.lon) : '';
+    if (nextLabel && nextLabel !== String(targetLabel)) {
+      nextEl.textContent = _atT('at.hero.currentLoc.next', 'next: {name}', { name: nextLabel });
+      nextEl.hidden = false;
+    } else {
+      nextEl.hidden = true;
+      nextEl.textContent = '';
+    }
+  }
+  // THE BAND'S TWO DOORS (user request 2026-11-21): the whole chain in the
+  // route tab, and the check-in surface the log's own place rows open — one
+  // owner each, so the band never becomes a second check-in path.
+  var stopsDoor = canvas.querySelector('#at-hero-stops');
+  if (stopsDoor) stopsDoor.hidden = false;
+  var checkDoor = canvas.querySelector('#at-hero-checkin');
+  if (checkDoor) {
+    checkDoor.hidden = false;
+    if (typeof checkDoor.getAttribute === 'function'
+        && checkDoor.getAttribute('data-wired-at-checkin') === null) {
+      if (typeof checkDoor.setAttribute === 'function') checkDoor.setAttribute('data-wired-at-checkin', '');
+      if (typeof checkDoor.addEventListener === 'function') {
+        checkDoor.addEventListener('click', function () {
+          try { if (typeof globalScrollToCheckIn === 'function') globalScrollToCheckIn(); } catch (_) {}
+        });
+      }
+    }
+  }
   box.hidden = false;
   // Tap / Enter / Space → the PLACE's own detail dialog (user request
   // 2026-11: "tapping here should show a dialog with info about the location
   // i.e. wikipedia info, photo. etc"). This band is the STATUS (where am I);
   // the check-in it used to open is the Trip Dialer's job and keeps its own
   // button there, so one tap no longer has to mean two different things.
-  if (box.getAttribute && box.getAttribute('data-wired-at-current-loc') === null) {
-    if (box.setAttribute) box.setAttribute('data-wired-at-current-loc', '');
+  // The details door is the pill's OWN content button — a real <button>, so
+  // Enter/Space are native and the band's two actions stay siblings instead of
+  // being nested inside another control.
+  var hereBtn = canvas.querySelector('#at-hero-current-loc-here') || box;
+  if (hereBtn.getAttribute && hereBtn.getAttribute('data-wired-at-current-loc') === null) {
+    if (hereBtn.setAttribute) hereBtn.setAttribute('data-wired-at-current-loc', '');
     var open = function () {
       var here = anchor || {};
       atOpenPlaceDetails(String(here.name || ''), here.lat, here.lon);
     };
-    if (typeof box.addEventListener === 'function') {
-      box.addEventListener('click', open);
-      box.addEventListener('keydown', function (e) {
-        if (e && (e.key === 'Enter' || e.key === ' ')) {
-          if (typeof e.preventDefault === 'function') e.preventDefault();
-          open();
-        }
-      });
-    }
+    if (typeof hereBtn.addEventListener === 'function') hereBtn.addEventListener('click', open);
   }
 }
 

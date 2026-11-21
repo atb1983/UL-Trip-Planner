@@ -2475,6 +2475,19 @@ tester.group('Group 4-C2 — hero current-location band follows the check-in poi
     return {
       querySelector: function (sel) {
         if (sel === '#at-hero-current-loc') return band;
+        if (sel === '#at-hero-stops') {
+          if (!binds.__stops) binds.__stops = { hidden: true };
+          return binds.__stops;
+        }
+        if (sel === '#at-hero-checkin') {
+          if (!binds.__checkin) {
+            binds.__checkin = { hidden: true, _attrs: {},
+              getAttribute: function (n) { return Object.prototype.hasOwnProperty.call(this._attrs, n) ? this._attrs[n] : null; },
+              setAttribute: function (n, v) { this._attrs[n] = String(v); },
+              addEventListener: function () {} };
+          }
+          return binds.__checkin;
+        }
         const m = sel && sel.match(/data-bind="(at-hero-current-loc-[a-z]+)"/);
         if (m) {
           if (!binds[m[1]]) binds[m[1]] = { textContent: '', hidden: false };
@@ -2505,7 +2518,18 @@ tester.group('Group 4-C2 — hero current-location band follows the check-in poi
   tester.assert(/snap\.lastArrival[\s\S]{0,200}snap\.next/.test(
     fs.readFileSync(path.join(__dirname, 'ActiveTripView.mjs'), 'utf8')),
     'and its anchor, not just its count');
-  tester.assert(canvasMid._binds['at-hero-current-loc-next'].hidden === true && canvasMid._binds['at-hero-current-loc-next'].textContent === '', 'band does not repeat the next stop (the card owns it)');
+  // THE NEXT STOP, NAMED (user request 2026-11-21: "include the next stop …
+  // and a way to check in"). It is the chain's own `next`, so the count and
+  // this line read one snapshot.
+  tester.assertEq(canvasMid._binds['at-hero-current-loc-next'].textContent, 'next: Ridge',
+    'the band names the stop the route points at next');
+  tester.assert(canvasMid._binds['at-hero-current-loc-next'].hidden === false,
+    'and states it instead of suppressing it');
+  tester.assert(canvasMid._binds.__stops.hidden === false && canvasMid._binds.__checkin.hidden === false,
+    'the band offers the route door and a check-in beside it');
+  tester.assert(/id="at-hero-stops" data-atf-side-tab="route"/.test(
+    fs.readFileSync(path.join(__dirname, 'ActiveTripView.mjs'), 'utf8')),
+    'the route door rides the side strip\u2019s own Route & Stops hook');
   tester.assert(bandMid.hidden === false, 'band visible once a pointer exists');
 
   // Complete: every waypoint checked in → the band hides (asserted below).
