@@ -1314,21 +1314,22 @@ test('TripDialerCompanionCard: the sunrise window closes once the sun is up', ()
 });
 
 test('TripDialerCompanionCard: a close sunset adds the temps and the action to the daylight row', () => {
-  // 19:45 — 55 min of light left (the daylight row's amber band).
+  // 19:45 — 55 min of light left (the daylight row's amber band). Non-overnight
+  // day trip: the actionable advice is to get back, not to camp.
   const { html } = sunWindowHtml(SUN_DAY, '2026-09-18T19:45:00', { weatherData: caseWeather({}) });
   assert.match(html,
-    /Sunset 20:40 · 55m left · 6° now, 3° overnight · headlamp ready after sunset/,
+    /Sunset 20:40 · 55m left · 6° now, 3° overnight · try to get back as soon as you can/,
     'the deadline arrives with the temperatures and the decision attached');
   assert.match(html, /class="br-ot-sun"/, 'it is still the daylight row (no sunrise row this late)');
   assert.doesNotMatch(html, /br-ot-sunrise/);
 });
 
 test('TripDialerCompanionCard: inside the last 45 minutes the sunset row says what to do NOW', () => {
-  // 20:10 — 30 min of light: past the point where "headlamp ready" is the
-  // useful instruction, which is the row's own crit threshold (<45).
+  // 20:10 — 30 min of light: crit threshold (<45). Non-overnight day trip:
+  // getting back is the action, not camping.
   const { html } = sunWindowHtml(SUN_DAY, '2026-09-18T20:10:00', { weatherData: caseWeather({}) });
   assert.match(html, /br-ot-sun crit/, 'the crit tone is unchanged');
-  assert.match(html, /Sunset 20:40 · 30m left · 6° now, 3° overnight · make camp now/,
+  assert.match(html, /Sunset 20:40 · 30m left · 6° now, 3° overnight · try to get back as soon as you can/,
     'inside the last 45 minutes the row states the action');
 });
 

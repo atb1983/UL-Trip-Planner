@@ -787,6 +787,20 @@ function _trailPaceTxt(draft) {
 // seam drops its ROW rather than printing a placeholder (see the _trail*
 // helpers above).
 
+function _tdccHasHeadlamp() {
+  try {
+    if (typeof isPluginEnabled === 'function' && !isPluginEnabled('gearManager')) return false;
+    var store = (typeof window !== 'undefined') ? window.appDataStore : null;
+    var g = store && typeof store.getGearList === 'function' ? store.getGearList() : null;
+    if (!Array.isArray(g)) return false;
+    for (var gi = 0; gi < g.length; gi++) {
+      var name = String((g[gi] && g[gi].name) || '');
+      if (/headlamp|flashlight|head torch|torch|lantern/i.test(name)) return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
 function _buildTrailSunRows(draft, daylight, wData, nowMins, nowMs) {
   var _sunRowsRelevant = !_tripStartsAfterToday(draft, nowMs);
   var sunEvent = _sunRowsRelevant ? _trailSunEvent(daylight, wData, nowMins) : null;
@@ -802,9 +816,20 @@ function _buildTrailSunRows(draft, daylight, wData, nowMins, nowMs) {
     });
     if (sunEvent && sunEvent.kind === 'sunset') {
       var _sunTail = _trailTempTail(sunEvent, 'low');
-      sunsetTxt += (_sunTail ? _sunTail : '') + ' \u00b7 ' + (tone === 'crit'
-        ? _tdccT('dashboard.widget.tripDialerCompanion.trailSunsetCamp', 'make camp now')
-        : _tdccT('dashboard.widget.tripDialerCompanion.trailSunsetGear', 'headlamp ready after sunset'));
+      var _overnight = !!_overnightTrip(draft);
+      var _hasHeadlamp = _tdccHasHeadlamp();
+      var _hlOn = _hasHeadlamp ? _tdccT('dashboard.widget.tripDialerCompanion.trailSunsetHeadlampOn', 'turn on your headlamp') : '';
+      var _sunAdvice;
+      if (!_overnight) {
+        _sunAdvice = _tdccT('dashboard.widget.tripDialerCompanion.trailSunsetReturn', 'try to get back as soon as you can');
+        if (_hlOn) _sunAdvice += ' \u00b7 ' + _hlOn;
+      } else if (tone === 'crit') {
+        _sunAdvice = _tdccT('dashboard.widget.tripDialerCompanion.trailSunsetCamp', 'make camp now');
+        if (_hlOn) _sunAdvice += ' \u00b7 ' + _hlOn;
+      } else {
+        _sunAdvice = _hlOn || _tdccT('dashboard.widget.tripDialerCompanion.trailSunsetGear', 'headlamp ready after sunset');
+      }
+      sunsetTxt += (_sunTail ? _sunTail : '') + ' \u00b7 ' + _sunAdvice;
     }
     var sunPct = 0;
     if (daylight.leftMins != null && isFinite(daylight.leftMins)) {
