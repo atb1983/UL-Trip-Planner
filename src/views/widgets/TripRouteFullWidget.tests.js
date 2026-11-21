@@ -414,7 +414,7 @@ async function runTests() {
       'the closing stop states it is the return to the start');
     t.assert((rows.match(/>Trailhead</g) || []).length === 1,
       'the origin is printed once, not twice under the same name');
-    t.assert(rows.indexOf('aria-label="Check In Destination · Return to start"') !== -1,
+    t.assert(rows.indexOf('aria-label="Check In Destination · Return to start') !== -1,
       'and its accessible name uses the same words');
     // A one-way route keeps its destination name — nothing is relabelled just
     // because the row is last.
@@ -537,27 +537,39 @@ async function runTests() {
     const slot = makeNode();
     win.mountTripRouteFull(slot, { routeData: ROUTE });
     const rows = () => slot.querySelector('[data-bind="trf-wps"]').innerHTML;
-    t.assert((rows().match(/class="trf-wp-checkin"/g) || []).length === 3,
+    t.assert((rows().match(/class="trf-wp-checkin[ "]/g) || []).length === 3,
       'every stop that is not checked in offers the action');
     t.assert(rows().indexOf('data-trf-wp-idx="1"') !== -1,
       'and each action names the stop it belongs to');
-    t.assert(/aria-label="Check in · Canyon View"/.test(rows()),
+    t.assert(/aria-label="Check in · Canyon View(?: — [^"]*)?"/.test(rows()),
       'the accessible name starts with the visible label (WCAG 2.5.3)');
 
-    t.assert(slot._trfCheckIn(1) === true, 'the write reports success');
+    // Out of order is refused (user request 2026-11-21: "don't allow check in
+    // the next check in row if the first one hasn't been checked in") — on the
+    // row itself, and in the seam behind it.
+    t.assert(/data-trf-wp-idx="1" disabled aria-disabled="true"/.test(rows()),
+      'a stop whose predecessor is un-checked offers no action');
+    t.assert(slot._trfCheckIn(1) === false,
+      'and the seam refuses the write it cannot order');
+    t.assert(WC.loadCheckins(g.localStorage, ROUTE.routeId).length === 0,
+      'nothing was recorded out of order');
+
+    t.assert(slot._trfCheckIn(0) === true, 'the origin records first');
+    t.assert(rows().indexOf('data-trf-wp-idx="1" disabled') === -1,
+      'and the next stop becomes checkable');
+    t.assert(slot._trfCheckIn(1) === true, 'then the next stop reports success');
     const stored = WC.loadCheckins(g.localStorage, ROUTE.routeId);
-    t.assert(stored.length === 1
-      && stored[0].wpId === WC.waypointId(ROUTE.waypoints[1], 1),
-      'the record lands in this route\u2019s bucket under the canonical waypoint id');
-    t.assert(stored[0].lat === ROUTE.waypoints[1].lat && stored[0].lon === ROUTE.waypoints[1].lon,
+    t.assert(stored.length === 2, 'both records land in this route\u2019s bucket');
+    const second = stored.filter((r) => r.wpId === WC.waypointId(ROUTE.waypoints[1], 1))[0];
+    t.assert(second && second.lat === ROUTE.waypoints[1].lat && second.lon === ROUTE.waypoints[1].lon,
       'carrying the stop\u2019s own coordinates (the pace engine needs them)');
     t.assert(rows().indexOf('data-trf-wp-idx="1"') === -1,
       'the checked stop no longer offers the action (no duplicate records)');
     t.assert(rows().indexOf('trf-wp--done') !== -1 && rows().indexOf('trf-wp--current') !== -1,
       'it reads as done and the pointer advances');
-    t.assert((rows().match(/class="trf-wp-checkin"/g) || []).length === 2,
-      'the other stops still offer theirs');
-    t.assert(slot.querySelector('[data-bind="trf-sub"]').textContent.indexOf('1/3') !== -1,
+    t.assert((rows().match(/class="trf-wp-checkin[ "]/g) || []).length === 1,
+      'the last stop still offers its action');
+    t.assert(slot.querySelector('[data-bind="trf-sub"]').textContent.indexOf('2/3') !== -1,
       'the progress subline advances without a remount');
     // The map instance is NOT rebuilt by a check-in (that is why the rows are
     // re-rendered in place rather than remounting the panel).
