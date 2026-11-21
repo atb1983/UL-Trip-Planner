@@ -63,8 +63,8 @@
 
   var FULL_CSS = ''
     + '.trf-body{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;display:flex;flex-direction:column;min-height:100%}'
-    + '#trf-live{display:flex;flex-direction:column;flex:1;min-height:0}'
-    + '#trf-live[hidden]{display:none !important}'
+    + '.trf-live{display:flex;flex-direction:column;flex:1;min-height:0}'
+    + '.trf-live[hidden]{display:none !important}'
     + '.trf-hero{margin-bottom:10px}'
     + '.trf-route{font-family:Sora,sans-serif;font-weight:800;font-size:15px;color:var(--text-primary,#f8fafc);letter-spacing:-0.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.trf-sub{font-size:10px;color:var(--text-secondary,#94a3b8);margin-top:2px}'
@@ -303,7 +303,7 @@
         '<span class="at-insp-panel-title" id="at-insp-trip-route-title">' + _t('widget.tripRouteFull.title', 'Trip Route') + '</span>' +
         '<span class="at-insp-panel-badge" data-bind="trf-badge">--</span>' +
       '</div>' +
-      '<div id="trf-live" data-bind="trf-live">' +
+      '<div class="trf-live" id="trf-live" data-bind="trf-live">' +
         '<div class="trf-hero">' +
           '<div class="trf-route" data-bind="trf-route">--</div>' +
           '<div class="trf-sub" data-bind="trf-sub"></div>' +
@@ -815,9 +815,29 @@
   function mountTripRouteFull(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
-    slotEl.innerHTML = TEMPLATE;
+    // The panel is ONE component with two hosts: the inspector slot, and the
+    // Active Trip's Route & Stops tab. `idPrefix` keeps the tab's copy from
+    // claiming the ids the inspector copy owns (both can exist in one document)
+    // — `trf-live`, `trf-details-toggle`, `trf-foot-*` stay unique per mount.
+    var idp = String(props.idPrefix || '');
+    var tpl = TEMPLATE;
+    if (props.embedded) {
+      // The tab already names the surface; a second title + badge bar is
+      // chrome the host provides.
+      tpl = tpl.replace(/<div class="at-insp-panel-head">[\s\S]*?<\/div>/, '');
+    }
+    if (idp) {
+      tpl = tpl.replace(/\bid="([a-zA-Z0-9-]+)"/g, function (_m, id) { return 'id="' + idp + id + '"'; })
+        .replace(/aria-labelledby="at-insp-trip-route-title"/, 'aria-labelledby="' + idp + 'at-insp-trip-route-title"')
+        .replace(/aria-controls="trf-details-body"/, 'aria-controls="' + idp + 'trf-details-body"');
+    }
+    slotEl.innerHTML = tpl;
+    function _byId(base) {
+      return (slotEl && typeof slotEl.querySelector === 'function')
+        ? slotEl.querySelector('#' + idp + base) : null;
+    }
 
-    var live = slotEl.querySelector('#trf-live');
+    var live = _byId('trf-live');
     var empty = slotEl.querySelector('[data-bind="trf-empty"]');
     var data = _readRoute(props);
     var wps = (data && Array.isArray(data.waypoints)) ? data.waypoints : [];
@@ -877,7 +897,7 @@
     setBind(slotEl, 'trf-dur-lbl', _t('widget.tripRoute.durationPlan', 'Plan duration')
       + (durCell.estimated ? ' ' + _t('widget.tripRoute.estSuffix', 'est.') : ''));
     if (durCell.estimated) {
-      var durTile = slotEl.querySelector ? slotEl.querySelector('#trf-dur-tile') : null;
+      var durTile = _byId('trf-dur-tile');
       if (durTile && typeof durTile.setAttribute === 'function') {
         durTile.setAttribute('title', _t('widget.tripRoute.durationEstimated',
           'Estimated from this route\u2019s distance and elevation \u2014 it carries no routing ETA'));
@@ -1512,8 +1532,8 @@
     // footer asks through, behind the same shared confirmation — so the two
     // surfaces cannot describe the end of a trip differently.
     var footEl = slotEl.querySelector('[data-bind="trf-foot"]');
-    var footBreakBtn = slotEl.querySelector('#trf-foot-break');
-    var footStopBtn = slotEl.querySelector('#trf-foot-stop');
+    var footBreakBtn = _byId('trf-foot-break');
+    var footStopBtn = _byId('trf-foot-stop');
 
     function footBreakOn() {
       var bkW = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
@@ -1703,7 +1723,7 @@
           ? RH.routeSteps(data).length : 0;
         setBind(slotEl, 'trf-details-count', stepsCount + ' ' + _t('panel.map.stepsUnit', 'steps'));
         var bodyEl = slotEl.querySelector('[data-bind="trf-details-body"]');
-        var toggleEl = slotEl.querySelector('#trf-details-toggle');
+        var toggleEl = _byId('trf-details-toggle');
         if (bodyEl) {
           bodyEl.innerHTML = stepList;
           // The collapsed default is set in JS as well as in the markup, so the
