@@ -146,6 +146,11 @@
     + '.trf-legend-dash--ahead{border-top:2px dashed #94a3b8}'
     + '.trf-legend-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#06b6d4;border:1px solid #fff;box-shadow:0 0 0 1px rgba(6,182,212,0.35)}'
     + '.trf-legend-next{margin-left:auto;font-weight:800;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}'
+    + '.trf-legend-bar{flex:1 1 100%;position:relative;height:8px;border-radius:999px;background:rgba(148,163,184,0.18);overflow:visible;margin:2px 0 2px}'
+    + '.trf-legend-bar-fill{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:linear-gradient(90deg,#10b981,#34d399)}'
+    + '.trf-legend-bar-mark{position:absolute;top:50%;width:2px;height:12px;border-radius:2px;background:rgba(255,255,255,0.35);transform:translate(-1px,-50%)}'
+    + '.trf-legend-bar-mark.is-done{background:#10b981}'
+    + '.trf-legend-bar-mark.is-next{background:#06b6d4;height:14px}'
     // What is STILL AHEAD (audit 2026-11-21): the pane knows the route and the
     // check-ins, so it states distance, time and stops left instead of making
     // the reader subtract the last row from the tiles.
@@ -1479,7 +1484,31 @@
       var nextTxt = nextIdx >= 0
         ? _t('widget.tripRoute.legendNext', 'Next: {name}').replace('{name}', rowName(nextIdx))
         : _t('widget.tripRoute.legendAllDone', 'All stops checked in');
-      legendEl.innerHTML = (hasPos
+
+      var legsL = Array.isArray(stats.legs) ? stats.legs : [];
+      var totalKmL = (typeof stats.dist === 'number' && stats.dist > 0) ? stats.dist
+        : ((legsL.length && typeof legsL[legsL.length - 1] === 'number') ? legsL[legsL.length - 1] : 0);
+      var barHtml = '';
+      if (wps.length > 1) {
+        var lastDoneIdxL = -1;
+        for (var di = 0; di < wps.length; di++) { if (now && now.passed && now.passed[_wpId(WC, wps[di], di)]) lastDoneIdxL = di; }
+        var pctAt = function (idx) {
+          if (totalKmL > 0 && typeof legsL[idx] === 'number') return Math.max(0, Math.min(100, (legsL[idx] / totalKmL) * 100));
+          return (idx / Math.max(1, wps.length - 1)) * 100;
+        };
+        var fillPct = lastDoneIdxL >= 0 ? pctAt(lastDoneIdxL) : 0;
+        var marks = '';
+        for (var mi = 0; mi < wps.length; mi++) {
+          var p = pctAt(mi);
+          var doneM = !!(now && now.passed && now.passed[_wpId(WC, wps[mi], mi)]);
+          var clsM = 'trf-legend-bar-mark' + (doneM ? ' is-done' : '') + (!doneM && mi === nextIdx ? ' is-next' : '');
+          marks += '<span class="' + clsM + '" style="left:' + p.toFixed(2) + '%"></span>';
+        }
+        barHtml = '<div class="trf-legend-bar" aria-hidden="true"><span class="trf-legend-bar-fill" style="width:' + fillPct.toFixed(2) + '%"></span>' + marks + '</div>';
+      }
+
+      legendEl.innerHTML = barHtml
+        + (hasPos
           ? '<span class="trf-legend-key"><span class="trf-legend-dot" aria-hidden="true"></span>' + _esc(youKey) + '</span>'
           : '')
         + '<span class="trf-legend-key">'
