@@ -4962,7 +4962,10 @@
     .ha-current-loc-next { display: none; }
   }
 
-  /* One-line description beneath the title. */
+  /* One-line description beneath the title — RETIRED from the hero (user
+     request 2026-11-21: "hide this"). The element and its hydration stay
+     (the draft description is still written to the DOM), so restoring the line
+     is putting `display: -webkit-box` back, not rebuilding it. */
   .ha-desc {
     font-size: 11px;
     line-height: 1.45;
@@ -4970,7 +4973,7 @@
     margin-top: 1px;
     max-height: 2.6em;
     overflow: hidden;
-    display: -webkit-box;
+    display: none;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
   }
