@@ -1433,6 +1433,11 @@
    icon > detected emoji > category emoji) on a tinted tile, bigger than the
    old bare category emoji (user request). */
 .gc-td-name-ico {
+  /* border-box on BOTH variants: the icon chip is a span and the photo chip a
+     button. Content-box made the span 32px PLUS its border while the button's
+     `box-sizing: border-box` kept 32px total, so the two rows' item names
+     started at different x positions (user report). */
+  box-sizing: border-box;
   width: 32px; height: 32px; flex-shrink: 0;
   /* The cell is no longer a flex box, so the gap between the chip and the value
      is this margin (it replaces the `gap: 8px` that used to sit on the td). */
@@ -1456,7 +1461,10 @@
    stays a tight 32x32 chip and reads as interactive on hover/focus. */
 .gc-td-name-visual {
   cursor: pointer;
-  margin: 0 !important;
+  /* Zero the legacy button box, but KEEP the chip's gap to the name: the
+     shared `margin: 0 !important` also erased margin-right, so image rows sat
+     ~10px left of icon rows (user report). */
+  margin: 0 10px 0 0 !important;
   padding: 0 !important;
   box-sizing: border-box;
   flex-shrink: 0;
