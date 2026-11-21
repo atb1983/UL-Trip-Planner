@@ -1072,6 +1072,16 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
          same day the active chip already highlights — removed (user
          request: "duplicated information"); the chips are the single day
          selector. -->
+    <!-- The Conditions caption LEADS the scope chips (user request
+         2026-11-21: "move [Conditions … for the whole trip] above [the day
+         strip]"). It states WHAT the numbers under it are and WHICH scope the
+         chips select; the strip is the selector, so the attribution is read
+         first. It stays the band's own caption (same class, same
+         data-bind="env-band-scope" writer) — only its placement moved. -->
+    <div class="td-env-band-cap td-env-cond-cap" data-td-env-cond-lead="1">
+      <span class="td-env-band-lbl" data-bind="env-cond-cap" data-i18n="designer.env.band.conditions">Conditions</span>
+      <span class="td-env-band-scope" data-bind="env-band-scope"></span>
+    </div>
     <div class="td-env-day-row" id="td-env-day-row" hidden>
       <!-- Day chips use the CANONICAL day-tab pills (.wt-mn-tabs / .wt-mn-tab,
            shared with WeatherTimeline) — the td-env-day-strip class only adds
@@ -1084,17 +1094,6 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
     </div>
 
     <div class="td-env-band td-env-band--conditions" data-env-band="conditions" data-env-band-needs="td-env-weather-grid td-env-envelope">
-      <!-- The caption states WHAT the numbers are and WHICH scope they cover
-           (user request 2026-11-11: "it should say Conditions for the whole
-           trip"): the label is static, the scope span is written by
-           tdEnvBandScopeText — "for the whole trip" for the window, "Now" or
-           "Day 2 · Sat 19" when the card is narrowed. The condition WORD itself
-           lives with the reading it describes (visually hidden; the icon
-           states it), never here. -->
-      <div class="td-env-band-cap td-env-cond-cap">
-        <span class="td-env-band-lbl" data-bind="env-cond-cap" data-i18n="designer.env.band.conditions">Conditions</span>
-        <span class="td-env-band-scope" data-bind="env-band-scope"></span>
-      </div>
       <div class="td-env-band-body">
     <!-- Weather detail rows (v2 — user request): banner + stat tiles merged
          into ONE compact hero row. Wind and rain sit UNDER the temperature

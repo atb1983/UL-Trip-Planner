@@ -1098,6 +1098,13 @@
      chips showing the same day the active chip already highlights —
      removed (user request: "duplicated information"); the canonical chips
      are the single day selector. */
+  /* The Conditions caption now leads the scope chips (user request
+     2026-11-21): it left the band it captioned, so it needs the rhythm the band
+     used to supply — a small gap above and the chips' own 4px below. */
+  .td-env-cond-cap[data-td-env-cond-lead] {
+    margin-top: 8px;
+    margin-bottom: 2px;
+  }
   .td-env-day-row {
     display: flex;
     align-items: center;
