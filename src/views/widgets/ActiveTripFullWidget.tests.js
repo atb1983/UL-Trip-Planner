@@ -2188,38 +2188,16 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
 
     const running = build(false);
     const html = running.slot._innerHTML;
-    t.assert(html.indexOf('id="atf-foot-break"') !== -1
-      && html.indexOf('id="atf-foot-stop"') !== -1,
-      'the footer offers Take a break and Stop trip');
-    const footIdx = html.indexOf('class="atf-foot-actions"');
-    const foot = footIdx === -1 ? '' : html.slice(footIdx, footIdx + 1000);
-    t.assert(foot.indexOf('Take a break') !== -1 && foot.indexOf('Stop trip') !== -1,
-      'both controls are named in the footer row (got ' + foot.slice(0, 200) + ')');
-    t.assert(/aria-pressed="false"/.test(foot), 'the break control reports its state');
-    t.assert(running.footClicks.length === 1 && running.stopClicks.length === 1,
-      'each footer control is wired once');
-
-    running.footClicks[0]();
-    t.assert(running.calls.toggle === 1 && running.calls.end === 0,
-      'the footer press starts the break through toggleTripBreak');
-
-    const onBreak = build(true);
-    const openIdx = onBreak.slot._innerHTML.indexOf('class="atf-foot-actions"');
-    const openFoot = openIdx === -1 ? '' : onBreak.slot._innerHTML.slice(openIdx, openIdx + 1000);
-    t.assert(openFoot.indexOf('End break') !== -1 && /aria-pressed="true"/.test(openFoot),
-      'a running break turns the footer control into End break');
-    onBreak.footClicks[0]();
-    t.assert(onBreak.calls.end === 1 && onBreak.calls.toggle === 0,
-      'and the press ends it through endTripBreak');
-
-    // Stop trip: the footer button is the same press as the stop rail, so it
-    // asks through the shared confirmation and writes nothing until confirmed.
-    running.stopClicks[0]();
-    t.assert(running.dialogs.length === 1 && running.dialogs[0].type === 'danger',
-      'Stop trip asks first through the shared confirmation dialog');
-    t.assert(running.calls.abort === 0, 'nothing is written until the user confirms');
-    running.dialogs[0].onConfirm();
-    t.assert(running.calls.abort === 1, 'confirming records the abort');
+    // The route tab no longer carries its own break/stop footer (user request
+    // 2026-11-21): the Trip Route panel mounted above the chronology owns both
+    // exits, and the Trail card carries Stop trip. One action per surface.
+    t.assert(html.indexOf('id="atf-foot-break"') === -1
+      && html.indexOf('id="atf-foot-stop"') === -1,
+      'the tab does not duplicate the panel\u2019s break/stop exits');
+    t.assert(html.indexOf('class="atf-foot-actions"') === -1,
+      'and renders no second footer row for them');
+    t.assert(running.footClicks.length === 0 && running.stopClicks.length === 0,
+      'so nothing in the tab is wired to toggle a break or stop the trip');
   });
 
   // Camp / resupply are ONE menu per stop (user request 2026-11-20): two
