@@ -213,30 +213,24 @@
     );
   })();
 
-  // The entrance animations run at most ONCE per page, after the boot pass has
-  // settled. The dashboard mounts this card several times while it boots (profile
-  // swap, stats RPC resolve), and each render is fresh DOM, so a declared-at-rest
-  // animation replayed every time — the row visibly flashed. Nothing is animated
-  // until `is-armed` lands on a root that survived the flood; a re-render after
-  // that never re-arms, so the entrance cannot play twice.
-  var _armed = false;
+  // Arm entrance animations after boot/render settles. If the widget node is
+  // replaced, the fresh node must be armed again or the ring stays empty.
   var ARM_SETTLE_MS = 450;
 
   function _armAnimations(slotEl) {
-    if (_armed || !slotEl) return;
+    if (!slotEl) return;
     // A new render restarts the settle window: the timer only survives if the
     // card stops being replaced.
     if (slotEl._lsArmTimer) { clearTimeout(slotEl._lsArmTimer); slotEl._lsArmTimer = null; }
     var arm = function () {
-      if (_armed || !slotEl || slotEl._lsArmTimer) return;
+      if (!slotEl || slotEl._lsArmTimer) return;
       slotEl._lsArmTimer = setTimeout(function () {
         slotEl._lsArmTimer = null;
-        if (_armed) return;
         var node = null;
         try { node = slotEl.querySelector('.lifetime-stats-widget'); } catch (_) { node = null; }
         if (!node || !node.classList) return;
-        try { node.classList.add('is-armed'); } catch (_) { return; }
-        _armed = true;
+        if (node.classList.contains('is-armed')) return;
+        try { node.classList.add('is-armed'); } catch (_) {}
       }, ARM_SETTLE_MS);
     };
     // The app's own load event is the "after the app is loaded" mark the report
