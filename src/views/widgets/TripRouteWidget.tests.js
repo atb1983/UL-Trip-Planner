@@ -406,6 +406,11 @@ const tester = new SimpleTester();
     t.assert(/class="tr-progress"/.test(body), 'one progress line instead');
     t.assert(/tr-progress-pct">(\d+)%/.test(body), 'and it states a percentage');
     t.assert(body.indexOf('tr-progress-track') !== -1, 'the progress line draws its bar');
+    t.assert(/role="progressbar"/.test(body) && /aria-valuetext="[^"]+"/.test(body),
+      'the bar is a real progressbar with its own text, not a bare line');
+    t.assert(/class="atf-status-bar atf-status-bar--on"/.test(body)
+      && body.indexOf('atf-status-bar-ticks') !== -1,
+      'and wears the shared status-bar chrome with its tick layer');
     t.assert(html.indexOf('tr-open-map') === -1, 'no open-full-map button (user request: removed)');
     t.assert(html.indexOf('widget.tripRoute.openFullMap') === -1, 'no dangling openFullMap i18n key reference');
   });
@@ -487,6 +492,49 @@ const tester = new SimpleTester();
     t.assert(/~3[.,]1 km done/.test(html), 'the line beneath states the same distance');
     t.assert(/on trail/.test(html) && /ETA /.test(html),
       'the timing line states time out and a live ETA');
+  });
+
+  // The timeline's next-per-category rows ride the bar (user request
+  // 2026-11-21): the same marks the Trip Dialer's bar renders, placed from the
+  // same window owner and opened through the same seam, so the two bars put one
+  // row at one minute. No window → no marks, never a guessed position.
+  await tester.group('2e. The bar carries the timeline\u2019s next marks', (t) => {
+    const g = checkinGlobals(null);
+    const nowMs = Date.now();
+    const { sandbox } = runSandbox({
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+      localStorage: g.localStorage,
+      WaypointCheckins: g.WaypointCheckins,
+      atDeriveTripState: () => 'active',
+      WeatherHazards: {
+        tripWindowFromDraft: () => ({ startMs: nowMs - 3600000, endMs: nowMs + 3600000 })
+      },
+      atTimelineUpcomingMarks: () => ([
+        { at: nowMs, cat: 'plan', kind: 'return', label: 'Return trip' },
+        { at: nowMs + 1000, cat: 'sun', kind: 'sunset', label: 'Sunset' }
+      ])
+    });
+    const slot = createMockElement('div');
+    slot.setAttribute('data-widget-state', 'expanded');
+    sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
+    const html = slot.innerHTML;
+    t.assert(/class="tp-progress-marks"/.test(html), 'the bar hosts the timeline marks');
+    t.assert(/data-tp-tl-kind="return"/.test(html) && /data-tp-tl-kind="sunset"/.test(html),
+      'each mark carries the row it opens');
+    t.assert(/aria-label="[^"]*Return trip[^"]*Open this row in the timeline"/.test(html),
+      'and names the row in its own words');
+    const bare = runSandbox({
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+      localStorage: g.localStorage,
+      WaypointCheckins: g.WaypointCheckins,
+      atDeriveTripState: () => 'active',
+      atTimelineUpcomingMarks: () => ([{ at: nowMs, cat: 'plan', kind: 'return', label: 'Return trip' }])
+    });
+    const slot2 = createMockElement('div');
+    slot2.setAttribute('data-widget-state', 'expanded');
+    bare.sandbox.mountTripRouteWidget(slot2, { routeData: ROUTE_DATA });
+    t.assert(slot2.innerHTML.indexOf('class="tp-progress-marks"') === -1,
+      'no trip window → no marks');
   });
 
   // User request 2026-11-18: before the trip starts the card states the PLAN
