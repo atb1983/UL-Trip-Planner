@@ -10124,6 +10124,29 @@ window.atTimelineFocusRow = atTimelineFocusRow;
 // The host is re-rendered wholesale on every confirm announcement, so its doors
 // are wired ONCE by delegation — a per-row listener would be destroyed with the
 // innerHTML it was attached to.
+/** Where the ⋯ menu can actually be drawn.
+ *
+ * The menu is absolutely positioned INSIDE the timeline's own scroller, so it
+ * is clipped at that box's edge, not at the viewport's — the reported cutoff
+ * (user report 2026-11-21: the open menu ran off the bottom of the trip log).
+ * The menu already scrolls, so the fix is to size it to the space that exists:
+ * below when it fits, above when it does not, and capped to the room so the
+ * remaining pills are reachable by its own scroll rather than hidden.
+ * Pure, so the decision is testable without a layout engine. */
+function atTimelineFiltersPopBox(trigRect, boxRect, prefs) {
+  var pad = 6;
+  var minH = (prefs && prefs.min) || 132;
+  var maxH = (prefs && prefs.max) || 320;
+  var t = trigRect || {};
+  var b = boxRect || {};
+  var below = (Number(b.bottom) || 0) - (Number(t.bottom) || 0) - pad;
+  var above = (Number(t.top) || 0) - (Number(b.top) || 0) - pad;
+  var up = below < minH && above > below;
+  var space = up ? above : below;
+  if (!(space > 0)) return { up: false, maxHeight: 0 };   // no measurable box
+  return { up: up, maxHeight: Math.max(minH, Math.min(maxH, Math.floor(space))) };
+}
+
 function atTimelineHostClick(ev) {
   try {
     var target = ev && ev.target;
@@ -10146,7 +10169,24 @@ function atTimelineHostClick(ev) {
       var open = trig.getAttribute('aria-expanded') === 'true';
       if (trig.setAttribute) trig.setAttribute('aria-expanded', open ? 'false' : 'true');
       var pop = host && host.querySelector ? host.querySelector('.at-tl-filters-pop') : null;
-      if (pop) pop.hidden = open;
+      if (pop) {
+        pop.hidden = open;
+        // Size the menu to the room it actually has inside this host (§ above):
+        // an un-measurable box leaves the CSS cap standing.
+        if (!open && pop.style) {
+          var box = atTimelineFiltersPopBox(
+            (typeof trig.getBoundingClientRect === 'function') ? trig.getBoundingClientRect() : null,
+            (host && typeof host.getBoundingClientRect === 'function') ? host.getBoundingClientRect() : null);
+          if (box.maxHeight > 0) pop.style.maxHeight = box.maxHeight + 'px';
+          if (pop.classList) {
+            if (box.up) pop.classList.add('at-tl-filters-pop--up');
+            else pop.classList.remove('at-tl-filters-pop--up');
+          }
+        } else if (pop.style) {
+          pop.style.maxHeight = '';
+          if (pop.classList) pop.classList.remove('at-tl-filters-pop--up');
+        }
+      }
       try { if (ev.stopPropagation) ev.stopPropagation(); } catch (_) {}
       return;
     }
