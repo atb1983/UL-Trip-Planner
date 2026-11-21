@@ -527,6 +527,19 @@ t('breaks: start/end round-trip, one open at a time, route-scoped', () => {
   assert.ok(WC.BREAK_MAX >= 1);
 });
 
+t('check-in ends an active break on the same route', () => {
+  const store = {
+    _d: {},
+    getItem(k) { return Object.prototype.hasOwnProperty.call(this._d, k) ? this._d[k] : null; },
+    setItem(k, v) { this._d[k] = String(v); },
+  };
+  WC.saveBreaks(WC.recordBreak([], { routeKey: 'r1', startedAt: 1000 }), store);
+  assert.ok(WC.activeBreak(WC.loadBreaks(store, 'r1'), 'r1'), 'break is open before check-in');
+  const res = WC.checkIn(store, { routeId: 'r1' }, { waypoints: [{ id: 'w1' }], index: 0, routeKey: 'r1', nowMs: 2000 });
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(WC.activeBreak(WC.loadBreaks(store, 'r1'), 'r1'), null, 'check-in ends the running break');
+});
+
 // The ONE reader every surface that states a pause now asks: the mission clock,
 // the Active Trip hero, the roadmap's live step and the full panel's stop
 // timeline. Each used to resolve the trip's route key and word the label itself,
