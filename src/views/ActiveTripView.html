@@ -8601,6 +8601,13 @@
   /* ═══════════════════════════════════════════════════════════════
      2-COLUMN GRID (below hero, matching TripDesignerView)
      ═══════════════════════════════════════════════════════════════ */
+  /* THE DIALER'S FULL VIEW IS THE CARD'S OWN DOOR (user request 2026-11-21:
+     hide the chrome's `data-wam-expand="TripDialer"` ⛶ on this surface). The
+     widget chrome injects that button into every Full-capable slot; on trail
+     the dialer card opens its full view on a press and the side panel is the
+     other door, so the chrome's copy is a third control for one action.
+     Scoped to THIS slot — the dashboard's dialer keeps its own expand. */
+  #slot-trip-dialer-at .wam-expand { display: none; }
   .at-canvas-grid {
     display: grid;
     /* minmax(0, 1fr) — not 1fr: the main column holds widget cards whose
