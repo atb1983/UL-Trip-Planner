@@ -394,6 +394,15 @@
       // ghost (an item with no closet twin) is unaffected: that row is theirs
       // and the pack draws it.
       if (_drawnSubjectPublished && !drawnKeys[_normGearName(g)] && gearPackIsPlanRow(g)) continue;
+      // …AND THE PLACEHOLDER THE LIST REFUSES TO PAINT. `_mergeGhostRows` skips
+      // a ghost whose checklist entry is explicitly unticked (the user said
+      // "not in the bag"), so the map holds an entry with no row anywhere:
+      // counting it left the badge naming rows nobody could find, un-tickable
+      // for ever (user report 2026-11-21: "2 gear items in the pack universe
+      // have no row in the Edit Pack list"). The merger's own rule is the test,
+      // so the count and the list can only agree.
+      if (_drawnSubjectPublished && !gearPackIsPlanRow(g)
+          && _untickedKeySet()[_normGearName(g)] === true) continue;
       push(g, 'ghost');
     }
     return out;
