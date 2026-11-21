@@ -94,6 +94,54 @@ function _tdBuildScratchDraft(state) {
   return draft;
 }
 
+/**
+ * The trip's SHAPE, announced when a save changes it (user request 2026-11-20:
+ * "emit a trip-shape event from the designer's draft save so the pack
+ * reconciles the moment dates change").
+ *
+ * A date or duration edit never touches the gear checklist, so plan rows the
+ * old shape authorised (a day hike's leftover quilt, an overnight's shelter)
+ * have nothing to remove them until a surface re-reads the trip. The pack's
+ * mount always reconciles; this event is what lets it reconcile on the SAVE,
+ * with no remount and no polling.
+ *
+ * It fires ONLY when the shape fields moved — start date, duration (and the
+ * fractional length that encodes an overnight window), the shape alias, or the
+ * itinerary schedule. `startDate`/`durationDays` are in the signature because a
+ * window edit that keeps the same tripType still moves sunrise: the pack's rows
+ * are chosen from the shape AND that window.
+ *
+ * Detail: `{ before, after, prevShape, shape }`. Answers true when it dispatched.
+ */
+globalThis.tdEmitTripShapeChanged = function tdEmitTripShapeChanged(prev, next) {
+  try {
+    if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return false;
+    var sig = function (d) {
+      if (!d || typeof d !== 'object') return '';
+      // A document that names no window is not a shape: publishing "everything
+      // changed to nothing" would wake every surface on a save that only
+      // cleared unrelated fields.
+      if (!d.startDate && (d.durationDays == null || d.durationDays === '')) return '';
+      var shape = (d.durationSource === 'overnight' || d.tripType === 'overnight') ? 'overnight' : '';
+      return [
+        shape,
+        String(d.startDate || ''),
+        String(d.durationDays == null ? '' : d.durationDays),
+        String(d.tripType || ''),
+        String(d.itinerarySchedule ? 'scheduled' : '')
+      ].join('|');
+    };
+    var before = sig(prev);
+    var shape = sig(next);
+    if (!shape || shape === before) return false;
+    var detail = { before: prev || null, after: next || null, prevShape: before, shape: shape };
+    var ev = null;
+    try { ev = (typeof CustomEvent === 'function') ? new CustomEvent('td:trip-shape-changed', { detail: detail }) : null; } catch (_) { ev = null; }
+    window.dispatchEvent(ev || { type: 'td:trip-shape-changed', detail: detail });
+    return true;
+  } catch (_) { return false; }
+};
+
 globalThis.tdSaveDraft = function tdSaveDraft(state, keyChanged, valChanged) {
   // Persist in-progress designer selections as an UNCREATED scratch draft so
   // options survive navigation/reload until the user clicks Reset. This must
@@ -103,10 +151,12 @@ globalThis.tdSaveDraft = function tdSaveDraft(state, keyChanged, valChanged) {
     var key = (typeof window.tdDraftKey === 'function') ? window.tdDraftKey() : DESIGNER_DRAFT_KEY;
     if (!key) return;
     var existingRaw = null;
+    var existingDoc = null;
     try { existingRaw = window.localStorage.getItem(key); } catch (_) { existingRaw = null; }
     if (existingRaw) {
       try {
         var existing = JSON.parse(existingRaw);
+        existingDoc = existing;
         // Never overwrite a created/deployed trip draft with scratch autosave.
         if (tdDraftIsCreated(existing)) return;
       } catch (_) { /* corrupt/unreadable scratch will be replaced */ }
@@ -123,6 +173,10 @@ globalThis.tdSaveDraft = function tdSaveDraft(state, keyChanged, valChanged) {
       return;
     }
     window.localStorage.setItem(key, JSON.stringify(draft));
+    // Shape edits are announced HERE, at the one autosave writer, so every
+    // surface that re-reads the trip (the pack's shape reconcile above all)
+    // hears about a date change the moment it lands.
+    try { globalThis.tdEmitTripShapeChanged(existingDoc, draft); } catch (_) { /* no-op without a document */ }
   } catch (_) { /* best-effort */ }
 };
 
