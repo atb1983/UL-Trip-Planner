@@ -230,6 +230,71 @@ async function upsertRowToMasterGearSheet(sheetsCollection, userId, originalName
   });
 }
 
+// Seed path: the SAME row semantics as upsertRowToMasterGearSheet, but ONE
+// lock, ONE read and ONE write for the whole batch. Calling the single-row
+// writer per item made a 220-row import take 220 locked round trips, each
+// rewriting the whole (growing) rows array — that is what timed out the
+// client's seedCategoryServer RPC at 60s. A duplicate name within the batch
+// keeps the later row.
+async function seedRowsToMasterGearSheet(sheetsCollection, userId, items) {
+  if (!sheetsCollection || !Array.isArray(items) || items.length === 0) return { changed: false, persisted: 0 };
+  return withSheetLock(userId, async () => {
+    const doc = await sheetsCollection.findOne({ category: MASTER_GEAR_SHEET, userId });
+    const rows = (!doc || !Array.isArray(doc.rows) || doc.rows.length < 1)
+      ? MASTER_GEAR_HEADERS.map((headerRow) => headerRow.slice())
+      : doc.rows;
+    let idx = sheetHeaderIndexes(rows);
+    if (idx.name < 0) return { changed: false, persisted: 0 };
+    const ensureColumns = (names) => {
+      let changed = false;
+      for (const name of names) {
+        if (idx[name] >= 0) continue;
+        rows[0].push(name);
+        changed = true;
+      }
+      if (changed) {
+        for (let r = 1; r < rows.length; r += 1) {
+          while (rows[r].length < rows[0].length) rows[r].push('');
+        }
+        idx = sheetHeaderIndexes(rows);
+      }
+    };
+    ensureColumns(['subcategory', 'isbackpack', 'capacityl', 'comfortweightg']);
+    if (idx.name < 0) return { changed: false, persisted: 0 };
+    const columnCount = rows[0].length;
+    // One name → one row, so a batch that repeats a name does not append twice.
+    const rowByName = new Map();
+    for (let i = 1; i < rows.length; i += 1) {
+      const row = rows[i];
+      while (row.length < columnCount) row.push('');
+      const key = String(row[idx.name] == null ? '' : row[idx.name]).toLowerCase().trim();
+      if (key && !rowByName.has(key)) rowByName.set(key, i);
+    }
+    let persisted = 0;
+    for (const item of items) {
+      const itemName = String((item && (item.name || item.item)) || '').trim();
+      if (!itemName) continue;
+      const key = itemName.toLowerCase();
+      const at = rowByName.get(key);
+      if (at !== undefined) {
+        rows[at] = itemToSheetRow(item, itemName, idx, columnCount);
+      } else {
+        rows.push(itemToSheetRow(item, itemName, idx, columnCount));
+        rowByName.set(key, rows.length - 1);
+      }
+      persisted += 1;
+    }
+    if (persisted > 0) {
+      await sheetsCollection.updateOne(
+        { category: MASTER_GEAR_SHEET, userId },
+        { $set: { rows, updatedAt: new Date().toISOString() } },
+        { upsert: true },
+      );
+    }
+    return { changed: persisted > 0, persisted };
+  });
+}
+
 // Set markedAsWeightType on every sheets row whose name matches one of
 // `names` (case-insensitive). Returns the number of rows updated.
 async function setWeightTypeInMasterGearSheet(sheetsCollection, userId, names, weightType) {
@@ -939,10 +1004,11 @@ function createGearItemsHandler({ getDb, now = () => new Date(), logger = consol
         if (isMasterGear && sheetItems.length > 0) {
           try {
             const sheetsColl = db.collection('sheets');
-            for (const item of sheetItems) {
-              const r = await upsertRowToMasterGearSheet(sheetsColl, userId, '', item);
-              if (r && r.changed) { sheetPersisted += 1; sheetChanged = true; }
-            }
+            // ONE write for the batch (see seedRowsToMasterGearSheet): the
+            // per-item loop timed a 220-row import out at the client's 60s.
+            const r = await seedRowsToMasterGearSheet(sheetsColl, userId, sheetItems);
+            sheetPersisted = (r && r.persisted) || 0;
+            sheetChanged = sheetPersisted > 0;
             if (sheetChanged) invalidateGearRepoCache(MASTER_GEAR_SHEET);
           } catch (error) {
             logger.warn('[gear_items] seedCategoryServer sheets mirror failed:', error.message);

@@ -3384,6 +3384,21 @@
   };
 
   function _refreshAfterAdd() {
+    // Invalidate BEFORE the mounted-only guard: a batch that timed out on the
+    // client can still have committed, and the failure path calls this while
+    // the panel may be closed. Every cached library answer (the widgets read
+    // through cachedRpc) would otherwise serve the pre-import empty list for
+    // an hour, so the imported rows only appeared after an unrelated add
+    // happened to refresh the closet (user report).
+    try {
+      if (typeof window !== 'undefined' && window.AppCache && typeof window.AppCache.clear === 'function') {
+        window.AppCache.clear('getGearLibraryFull');
+      }
+      if (typeof window !== 'undefined' && window.parent && window.parent !== window
+          && window.parent.AppCache && typeof window.parent.AppCache.clear === 'function') {
+        window.parent.AppCache.clear('getGearLibraryFull');
+      }
+    } catch (_) {}
     var slotEl = (typeof window !== 'undefined' && window.GearClosetPanel) ? window.GearClosetPanel._slotEl : null;
     if (!slotEl) return;
     slotEl._gearFetched = false;

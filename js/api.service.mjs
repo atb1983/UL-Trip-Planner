@@ -521,7 +521,12 @@ async function _rpcOnce(method, args) {
     throw err;
   }
 
-  const requestTimeout = 60000; // 60s timeout
+  // A seed is hundreds of rows and an idempotent upsert on the server: giving
+  // it the default 60s was the CLIENT giving up before the write landed, so
+  // the import looked failed while the items were already there (user report:
+  // "after I added 1 item, the rest of the supposedly failed imported data
+  // shows"). Other methods keep the 60s bound.
+  const requestTimeout = method === 'seedCategoryServer' ? 180000 : 60000; // 60s default
   const controller = new AbortController();
   const timeoutId = setTimeout(function () {
     controller.abort();
