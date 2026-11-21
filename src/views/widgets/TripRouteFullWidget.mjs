@@ -102,6 +102,11 @@
     + '.trf-wp-checkin{flex:0 0 auto;min-height:28px;padding:0 9px;display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(16,185,129,0.42);border-radius:8px;background:rgba(16,185,129,0.12);color:var(--success,#10b981);font-family:inherit;font-size:9.5px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;cursor:pointer}'
     + '.trf-wp-checkin:hover{background:rgba(16,185,129,0.2)}'
     + '.trf-wp-checkin:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    // A stop behind an un-checked predecessor cannot be logged yet (user request
+    // 2026-11-21): the control stays visible and named, so the row still says
+    // what it will offer, and reads as unavailable rather than missing.
+    + '.trf-wp-checkin--locked{opacity:0.45;cursor:not-allowed;border-color:rgba(148,163,184,0.3);background:rgba(148,163,184,0.1);color:var(--text-tertiary,#94a3b8)}'
+    + '.trf-wp-checkin--locked:hover{background:rgba(148,163,184,0.1)}'
     // Route details — the calculated route's turn-by-turn steps, collapsed by
     // default so the panel still reads as a route view first.
     + '.trf-details{margin-top:12px;border:1px solid rgba(255,255,255,0.07);border-radius:11px;background:rgba(255,255,255,0.025);overflow:hidden}'
@@ -735,6 +740,14 @@
         }
       } catch (_) {}
       var rows = '';
+      // A CHECK-IN IS A CHAIN (user request 2026-11-21: "don't allow check in
+      // the next check in row if the first one hasn't been checked in"). The
+      // rows are the places the walk reached IN ORDER, so only the first
+      // un-checked stop can be recorded: a later one would put an arrival ahead
+      // of the ground it was reached from, and the pace the log measures is
+      // built from those stamps.
+      var _allPrevDone = true;
+      var _lockHint = _t('widget.tripRoute.checkInLocked', 'Check in the earlier stops first');
       for (var i = 0; i < wps.length; i++) {
         var pid = _wpId(WC, wps[i], i);
         var doneMark = !!(now && now.passed[pid]);
@@ -832,9 +845,13 @@
             + (meta ? '<div class="trf-wp-meta">' + _esc(meta) + '</div>' : '')
           + '</div>'
           + (stateTxt ? '<span class="trf-wp-state">' + _esc(stateTxt) + '</span>' : '')
-          + (doneMark ? '' : '<button type="button" class="trf-wp-checkin" data-trf-wp-idx="' + i
-              + '" aria-label="' + _esc(checkInAria) + '">' + _esc(rowCheckInLabel) + '</button>')
+          + (doneMark ? '' : '<button type="button" class="trf-wp-checkin'
+              + (_allPrevDone ? '' : ' trf-wp-checkin--locked') + '" data-trf-wp-idx="' + i
+              + '"' + (_allPrevDone ? '' : ' disabled aria-disabled="true" title="' + _esc(_lockHint) + '"')
+              + ' aria-label="' + _esc(checkInAria + (_allPrevDone ? '' : ' — ' + _lockHint)) + '">'
+              + _esc(rowCheckInLabel) + '</button>')
         + '</div>';
+        if (!doneMark) _allPrevDone = false;
       }
       if (wpsEl) wpsEl.innerHTML = rows;
       if (subEl) {
@@ -854,6 +871,21 @@
     function checkIn(wpIdx) {
       var wp = wps[wpIdx];
       if (!wp || !WC || typeof WC.checkIn !== 'function') return false;
+      // The renderer disables a row whose predecessor is un-checked; this is
+      // the seam that ENFORCES it, because a disabled button is presentation
+      // and a programmatic caller would otherwise reorder the trip.
+      if (wpIdx > 0 && typeof WC.loadCheckins === 'function') {
+        var _doneIds = {};
+        try {
+          var _saved = WC.loadCheckins(window.localStorage, _routeKey(data)) || [];
+          for (var _si = 0; _si < _saved.length; _si++) {
+            if (_saved[_si] && _saved[_si].wpId != null) _doneIds[String(_saved[_si].wpId)] = true;
+          }
+        } catch (_) { return false; }
+        for (var _pi = 0; _pi < wpIdx; _pi++) {
+          if (!_doneIds[_wpId(WC, wps[_pi], _pi)]) return false;
+        }
+      }
       // ONE writer (`WaypointCheckins.checkIn`): the canonical id, the stop's
       // coordinates and the announcement are the store's rules, so this row and
       // every other check-in surface record the same shape (user request
