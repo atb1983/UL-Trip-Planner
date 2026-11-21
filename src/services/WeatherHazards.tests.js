@@ -104,6 +104,17 @@ async function run() {
   assert.equal(win1.endMs, startMs + DAY_MS, '1-day trip = +24h');
   assert.notEqual(win1.startKey, win1.endKey, '1-day trip crosses into the next day');
 
+  // A draft that still carries the whole-day placeholder beside its real
+  // hours must NOT widen a sub-day trip: 9.05 hours replace the 1-day span,
+  // so a 22:00 downpour is outside 08:32–17:35 (user report).
+  const winH = H.tripWindowFromDraft({ startDate: iso(startMs), durationDays: 1, durationHours: 9.05 });
+  assert.equal(winH.endMs, startMs + 9.05 * 3600000, 'durationHours replaces the whole-day placeholder');
+  assert.equal(winH.subDay, true, 'a 9-hour trip is sub-day');
+  // An explicit multi-day span still wins over a leftover hour value — the
+  // same rule the designer score draft documents.
+  const win2 = H.tripWindowFromDraft({ startDate: iso(startMs), durationDays: 2, durationHours: 2.4 });
+  assert.equal(win2.endMs, startMs + 2 * DAY_MS, 'an explicit multi-day span still wins over hours');
+
   // No usable window → null (pure forecast browsing).
   assert.equal(H.tripWindowFromDraft({}), null, 'no startDate → no window');
   assert.equal(H.tripWindowFromDraft({ startDate: iso(startMs) }), null, 'no duration → no window');

@@ -136,7 +136,15 @@ export function tripWindowFromDraft(draft) {
   if (!draft) return null;
   const start = new Date(draft.startDate);
   if (isNaN(start.getTime())) return null;
-  const dur = Number(draft.durationDays);
+  let dur = Number(draft.durationDays);
+  // A sub-day trip is authored in HOURS (`durationHours`), and a draft can
+  // still carry the whole-day `durationDays` it was shaped from — taking the
+  // day value there widened a 09:32–17:35 walk into a 24-hour window, so a
+  // 22:00 downpour counted as "on route" (user report). Hours win ONLY against
+  // that whole-day placeholder; an explicit multi-day span (days: 2) still
+  // wins, which is the documented rule the designer's score draft follows.
+  const hours = Number(draft.durationHours);
+  if (dur === 1 && isFinite(hours) && hours > 0 && hours < 24) dur = hours / 24;
   if (!isFinite(dur) || dur <= 0) return null;
   const startMs = start.getTime();
   const endMs = startMs + dur * DAY_MS;
