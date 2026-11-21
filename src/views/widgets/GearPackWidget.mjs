@@ -4123,6 +4123,73 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // (read-only card). Re-mounts the modal's main canvas per mode; the
   // companion cards stay mounted for every mode so the weight/category
   // breakdown never disappears.
+  // ── Ghost rows, NAMED in the checklist (debug) ────────────────────────
+  // A ghost is "packed but not in the closet": one entry in
+  // `td_gear_packed_missing`. The packed COUNTS read that map (the universe
+  // pushes every packed ghost), so a ghost the list never draws made the stage
+  // caption say "44 of 45 packed" over a 44-row checklist where the 45th could
+  // not be found or unticked (user report 2026-11-21: "but in the gear
+  // checklist there is only 44 … add those ghost rows in a separate section so
+  // we can debug them").
+  //
+  // The rows are deliberately NOT `data-gp-item` / `data-gp-missing`:
+  // `discoverVisiblePackNames` counts exactly those two selectors, and a debug
+  // row that joined the count would be explaining a number it had just changed.
+  // It is a disclosure, closed by default, because this is a reconciliation
+  // surface, not part of the pack.
+  function _gpGhostDebugNode() {
+    var ghosts = null;
+    try { ghosts = _getGhostPacked() || {}; } catch (_) { ghosts = null; }
+    if (!ghosts) return null;
+    if (typeof document === 'undefined' || !document.createElement) return null;
+    var names = [];
+    for (var name in ghosts) {
+      if (!Object.prototype.hasOwnProperty.call(ghosts, name)) continue;
+      if (!ghosts[name]) continue;
+      names.push(name);
+    }
+    if (!names.length) return null;
+    names.sort(function (a, b) { return String(a).localeCompare(String(b)); });
+    var box = document.createElement('details');
+    box.className = 'gp-ghost-debug';
+    box.setAttribute('data-gp-ghost-debug', '1');
+    var sum = document.createElement('summary');
+    sum.className = 'gp-ghost-debug-sum';
+    sum.textContent = _tGp('widget.gearpack.ghostDebug.title', 'Ghost rows (debug)')
+      + ' \u00b7 ' + names.length;
+    box.appendChild(sum);
+    var hint = document.createElement('p');
+    hint.className = 'gp-ghost-debug-hint';
+    hint.textContent = _tGp('widget.gearpack.ghostDebug.hint',
+      'Packed rows with no checklist row. Listed here so the packed count can be reconciled with the list.');
+    box.appendChild(hint);
+    var list = document.createElement('ul');
+    list.className = 'gp-ghost-debug-list';
+    for (var i = 0; i < names.length; i++) {
+      var key = names[i];
+      var g = ghosts[key] || {};
+      var li = document.createElement('li');
+      li.className = 'gp-ghost-debug-row';
+      li.setAttribute('data-gp-ghost-debug-name', String(g.name || key));
+      var nm = document.createElement('span');
+      nm.className = 'gp-ghost-debug-name';
+      nm.textContent = String(g.name || key);
+      li.appendChild(nm);
+      var meta = [String(g.cat || ''), String(g.sub || ''),
+        (Number(g.wt) || 0) ? (Number(g.wt) || 0) + ' g' : '']
+        .filter(Boolean).join(' \u00b7 ');
+      if (meta) {
+        var mt = document.createElement('span');
+        mt.className = 'gp-ghost-debug-meta';
+        mt.textContent = meta;
+        li.appendChild(mt);
+      }
+      list.appendChild(li);
+    }
+    box.appendChild(list);
+    return box;
+  }
+
   function _gpMountEditModalCanvas(mainEl, mountCanvas, props, mode) {
     if (!mainEl) return;
     var mountProps = Object.assign({}, props || {}, mode === 'summary'
@@ -4140,6 +4207,17 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       mainEl.innerHTML = '<div class="gp-em-load-error" role="alert">' +
         _esc(_tGp('widget.gearpack.modal.loadError', 'The gear checklist could not be loaded. Close this dialog and try again.')) +
         '</div>';
+    }
+    // AFTER the canvas mounts, never inside its markup: the renderer owns the
+    // pack list, and the debug section is appended to the modal column. A
+    // repaint re-enters here, so the section is replaced, not stacked.
+    if (mode !== 'summary' && mainEl.querySelector) {
+      try {
+        var priorDebug = mainEl.querySelector('[data-gp-ghost-debug]');
+        if (priorDebug && priorDebug.parentNode) priorDebug.parentNode.removeChild(priorDebug);
+        var ghostDebugNode = _gpGhostDebugNode();
+        if (ghostDebugNode) mainEl.appendChild(ghostDebugNode);
+      } catch (_) { /* a debug surface must never break the checklist */ }
     }
   }
 
