@@ -982,8 +982,11 @@ function _injectActiveTripStyles() {
     '.atf-rt-metric { font-size:10px; color:#94a3b8; }' +
     '.atf-rt-metricval { color:#6ee7b7; font-weight:700; }' +
     '.atf-rt-metricval--loss { color:#38bdf8; }' +
-    '.atf-rt-actions { display:flex; gap:8px; align-items:stretch; }' +
-    '.atf-rt-checkin { flex:1 1 auto; width:auto; padding:8px; border-radius:6px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.4); color:#6ee7b7; font-size:11px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; }' +
+    // The two actions are vertically CENTRED against each other (user request
+    // 2026-11-21): `stretch` pulled the shorter check-in to the break button's
+    // height, so its label sat low in a taller box. Both keep a 44px target.
+    '.atf-rt-actions { display:flex; gap:8px; align-items:center; }' +
+    '.atf-rt-checkin { flex:1 1 auto; width:auto; min-height:44px; padding:8px; border-radius:6px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.4); color:#6ee7b7; font-size:11px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; }' +
     // Break is the second action, never a replacement for the check-in: a
     // pause is something you take BETWEEN stops, so it sits beside the CTA.
     '.atf-rt-break { flex:0 1 auto; min-height:44px; padding:8px 10px; border-radius:6px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); color:#fbbf24; font-size:11px; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; }' +
@@ -5376,7 +5379,12 @@ function mountActiveTripFull(slotEl, props) {
                   '</div>' +
                   (_atfAborted ? '' : ('<div class="atf-rt-actions">' +
                     '<button type="button" id="atf-route-checkin" class="atf-rt-checkin" data-atf-wp-idx="' + _atNextIdx + '">' +
-                      '✅ ' + _esc(_btnLabel) + (_isRound ? '' : (': ' + _esc(routeWps[_atNextIdx].name))) +
+                      // The check is the shell's stroke mark, not ✅ (user request
+                      // 2026-11-21): a pictograph in a control is drawn by the
+                      // platform's emoji font, which is a different glyph on every
+                      // OS. Same registry the break button already reads.
+                      '<span class="atf-tl-ico" aria-hidden="true" style="color:#34d399">' + _atfIcon('svgCheck', '\u2713') + '</span> ' +
+                      _esc(_btnLabel) + (_isRound ? '' : (': ' + _esc(routeWps[_atNextIdx].name))) +
                     '</button>' + _breakBtnHtml +
                   '</div>')) +
                 '</div>';
