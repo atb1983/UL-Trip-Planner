@@ -1573,6 +1573,56 @@ function _ico(name, fallback) {
   }
 }
 
+/**
+ * THE PACK'S COUNTS, AS THE EDIT LIST SHOWS THEM — one answer for every
+ * caption about the pack.
+ *
+ * `progress` is the gear UNIVERSE (the plan ∪ the closet ∪ ghost-packed) and is
+ * legitimately bigger than the list on screen, so these numbers are scoped to
+ * the rows the list actually draws; with no rows drawn they fall back to the
+ * universe rather than claiming "0 of 0".
+ *
+ * The scoping is deliberate (user report: "it is counting the whole gear
+ * closet … it needs to count the gear checklist elements displayed there"), but
+ * it only works if EVERY surface uses it: the journey strip's Edit caption read
+ * the universe straight from the store while this footer read the rows, so one
+ * dialog stated "29 of 31 packed" above "29 of 29 Packed (100%)" (user report
+ * 2026-11-21: "they don't agree"). The strip and the footer now ask here.
+ */
+function packListCounts(el, context) {
+  context = context || {};
+  var progress = typeof context.progress === 'function' ? (context.progress() || {}) : (context.progress || {});
+  var packedCount = Number(progress.packed) || 0;
+  var totalCount = Number(progress.total) || 0;
+  var packedKeys = typeof context.packedKeys === 'function' ? (context.packedKeys() || {}) : (context.packedKeys || {});
+  var norm = context.norm || function (value) { return String(value == null ? '' : value).toLowerCase(); };
+  var packedHas = context.packedHas || function (keys, name) {
+    var key = norm(name);
+    return !!(keys && key && keys[key]);
+  };
+  var visibleNames = discoverVisiblePackNames(el, norm, context.resolvePackName);
+  var visiblePacked = 0;
+  for (var vi = 0; vi < visibleNames.length; vi++) {
+    if (packedHas(packedKeys, visibleNames[vi])) visiblePacked++;
+  }
+  var listScoped = visibleNames.length > 0;
+  var packed = listScoped ? visiblePacked : packedCount;
+  var total = listScoped ? visibleNames.length : totalCount;
+  return {
+    packed: packed,
+    total: total,
+    pct: total > 0 ? Math.round((packed / total) * 100) : 0,
+    // The universe's own figures, for the controls whose action reaches past
+    // the rows on screen (Unpack All clears the whole pack).
+    packedCount: packedCount,
+    totalCount: totalCount,
+    visibleNames: visibleNames,
+    visiblePacked: visiblePacked,
+    listScoped: listScoped,
+    toPack: Math.max(0, total - packed)
+  };
+}
+
 function renderGearPackEditFooter(footEl, context) {
   // The suite evaluates this function in isolation, so its icon lookup has to
   // live inside it as well as at module scope.
@@ -1584,24 +1634,16 @@ function renderGearPackEditFooter(footEl, context) {
   };
   if (!footEl || !context) return false;
   context = context || {};
-  var progress = typeof context.progress === 'function' ? (context.progress() || {}) : (context.progress || {});
-  var packedCount = Number(progress.packed) || 0;
-  var totalCount = Number(progress.total) || 0;
-  // `progress.pct` is deliberately NOT read: the percentage is recomputed from
-  // the numbers the footer actually displays below, so it cannot drift from
-  // them.
+  // ONE count for every caption about this pack (see `packListCounts`): the
+  // status line, its percentage, the Pack All badge and the journey strip's Edit
+  // caption all read it, so one press cannot leave two numbers on screen.
+  // `progress.pct` is deliberately NOT read either: the percentage is recomputed
+  // from the numbers the footer displays, so it cannot drift from them.
+  var scope = packListCounts(footEl, context);
+  var packedCount = scope.packedCount;
+  var totalCount = scope.totalCount;
   var hasChecklist = totalCount > 0;
-  var packedKeys = typeof context.packedKeys === 'function' ? (context.packedKeys() || {}) : (context.packedKeys || {});
-  var norm = context.norm || function (value) { return String(value == null ? '' : value).toLowerCase(); };
-  var packedHas = context.packedHas || function (keys, name) {
-    var key = norm(name);
-    return !!(keys && key && keys[key]);
-  };
-  var visibleNames = discoverVisiblePackNames(footEl, norm, context.resolvePackName);
-  var visiblePacked = 0;
-  for (var vi = 0; vi < visibleNames.length; vi++) {
-    if (packedHas(packedKeys, visibleNames[vi])) visiblePacked++;
-  }
+  var visibleNames = scope.visibleNames;
   // ── The footer is a CAPTION for the list it sits under, so it counts that
   // list. ────────────────────────────────────────────────────────────────────
   // `progress` is the gear UNIVERSE (the plan ∪ the closet ∪ ghost-packed), and
@@ -1618,13 +1660,10 @@ function renderGearPackEditFooter(footEl, context) {
   // so every number in the footer describes the same collection. When nothing
   // is rendered (an empty or not-yet-mounted list) it falls back to the
   // universe rather than claiming "0 of 0".
-  var listScoped = visibleNames.length > 0;
-  var shownPacked = listScoped ? visiblePacked : packedCount;
-  var shownTotal = listScoped ? visibleNames.length : totalCount;
-  var shownPct = shownTotal > 0 ? Math.round((shownPacked / shownTotal) * 100) : 0;
-  var toPackN = listScoped
-    ? Math.max(0, visibleNames.length - visiblePacked)
-    : Math.max(0, totalCount - packedCount);
+  var shownPacked = scope.packed;
+  var shownTotal = scope.total;
+  var shownPct = scope.pct;
+  var toPackN = scope.toPack;
   // Unpack All stays on the CHECKLIST's packed count, deliberately: its action
   // is `state = {}` — it clears the whole pack, including rows a filter is
   // currently hiding. Badging it with the visible count would understate what
@@ -2566,4 +2605,4 @@ function createGearPackEditModalController(adapter) {
   };
 }
 
-export { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, renderGearPackConfirm, deadWeightSummary, closetTagToastBody, deadWeightFilterActive, deadWeightFilterReset, deadWeightSortActive, deadWeightToggleSort, renderGearPackEditFooter, discoverVisiblePackNames };
+export { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, renderGearPackConfirm, deadWeightSummary, closetTagToastBody, deadWeightFilterActive, deadWeightFilterReset, deadWeightSortActive, deadWeightToggleSort, renderGearPackEditFooter, discoverVisiblePackNames, packListCounts };
