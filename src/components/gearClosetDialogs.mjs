@@ -104,7 +104,10 @@ function _gcClassifyImportRow(record, autofill) {
   var tax = _gcImportTaxonomy();
   var det = (typeof window !== 'undefined' && window.globalGearDetection) || null;
   var raw = String(record.category == null ? '' : record.category).trim();
-  var text = [record.name, record.description, record.title, record.brand]
+  // The list title is the pack's label, not the item's: reading it made a list
+  // called 'Shelter' claim every row it held (user report: a phone, keys and
+  // glasses all filed under Shelter>Tent). Detection reads the item itself.
+  var text = [record.name, record.description, record.brand]
     .filter(Boolean).join(' ').trim() || record.name;
   var detected = (autofill !== false && det && typeof det.detect === 'function')
     ? det.detect(text) : null;

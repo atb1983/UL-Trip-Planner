@@ -1330,7 +1330,11 @@
           subcategory: String(cells[subIdx] || ''),
           tags: cells[tagIdx] || '',
         };
-        const detectText = [record.name, record.description, record.title, record.brand, record.category]
+        // The LIST title/subtitle is a container label, not a property of the
+        // item: a pack whose rows all sit in a list titled 'Shelter' used to
+        // make every row Shelter>Tent (user report: 'Keys', 'Glasses' and a
+        // phone all filed as Shelter). Detection reads what the item IS.
+        const detectText = [record.name, record.description, record.brand, record.category]
           .filter(Boolean).join(' ').trim() || record.name;
         const detected = _classifyGearRow(record, detectText);
         // Waterproofing is a tag in this app, so a waterproof construction the
@@ -1453,7 +1457,10 @@
           const itemTitle = String(item.title || item.Title || item.model || item.Model || item.product || item.Product || item.details || item.Details || '').trim();
           // ONE classification, shared with the 2D row path below (the sheets
           // mirror the closet renders) so both stores cannot disagree.
-          const detectText = [itemName, itemDesc, itemTitle, item.brand || item.Brand || '']
+          // Same rule as the row path: a list title is a label for the pack,
+          // not the item, so detection never reads it (a 'Shelter' list used to
+          // claim every item it held).
+          const detectText = [itemName, itemDesc, item.brand || item.Brand || '']
             .filter(Boolean).join(' ').trim() || itemName;
           const detected = _classifyGearRow(item, detectText);
 

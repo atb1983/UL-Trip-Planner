@@ -53,12 +53,15 @@ async function main() {
   const dialogs = await import(pathToFileURL(path.join(__dirname, 'gearClosetDialogs.mjs')).href);
 
   win._isCSVMode = true;
-  win._csvHeaders = ['brand', 'category', 'description', 'item', 'weight', 'bestfortemp', 'bestforactivity', 'imageurl'];
+  win._csvHeaders = ['brand', 'category', 'description', 'item', 'weight', 'bestfortemp', 'bestforactivity', 'imageurl', 'listtitle'];
   win._parsedCSVRows = [
-    ['Decathlon', 'pants', '', 'Beige Pants', '314', '', '', ''],
-    ['Salomon', '1-layer', 'Comfort zone: 11º to 6º', 'Running Shirt', '120', '11º to 6º', 'Trail running', ''],
-    ['Arc\'teryx', '3-layer', 'Waterproof hardshell, worn weight', 'Beta Jacket', '455', '', '', ''],
-    ['NoBrand', 'pants', '', 'Long Image Test', '100', '', '', 'data:image/webp;base64,' + 'A'.repeat(6000)],
+    ['Decathlon', 'pants', '', 'Beige Pants', '314', '', '', '', 'Shelter'],
+    ['Salomon', '1-layer', 'Comfort zone: 11º to 6º', 'Running Shirt', '120', '11º to 6º', 'Trail running', '', 'Shelter'],
+    ['Arc\'teryx', '3-layer', 'Waterproof hardshell, worn weight', 'Beta Jacket', '455', '', '', '', 'Shelter'],
+    ['NoBrand', 'pants', '', 'Long Image Test', '100', '', '', 'data:image/webp;base64,' + 'A'.repeat(6000), 'Shelter'],
+    // No category of its own, in a pack whose list is titled 'Shelter': the
+    // title must not decide the category (user report: keys filed as Shelter).
+    ['—', '', '', 'Keys', '41', '', '', '', 'Shelter'],
   ];
 
   dialogs.globalTriggerSyncFromModal();
@@ -111,6 +114,11 @@ async function main() {
     'an embedded data: image is dropped from the upload');
   assert.ok(String(longRow[col('item')]) === 'Long Image Test',
     'the item itself still imports');
+
+  const keysRow = rows.find((r) => r[col('item')] === 'Keys');
+  assert.ok(keysRow, 'the uncategorised row is uploaded');
+  assert.equal(keysRow[col('category')], 'Other 📦',
+    "a list titled 'Shelter' does not file keys under Shelter (got " + keysRow[col('category')] + ')');
   const schemas = await import(pathToFileURL(path.join(__dirname, '../../server/rpc-schemas.js')).href);
   const S = schemas.rpcSchemas || schemas.default || schemas;
   const parsedBatch = S.importGearBatch.safeParse([calls[0].headers, calls[0].rows, true]);

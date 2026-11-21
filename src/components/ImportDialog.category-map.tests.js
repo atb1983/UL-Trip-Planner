@@ -64,19 +64,21 @@ async function main() {
   let seededSheet = null;
   const calls = [];
   const rows = [
-    ['brand', 'category', 'description', 'item', 'weight', 'bestForTemp', 'bestForActivity', 'imageUrl'],
-    ['Decathlon', 'pants', '', 'Beige Pants 2 in 1', '314', '', '', ''],
-    ['Fila', '1-layer', '', 'Black Thermal Hoodie', '401', '', '', ''],
-    ['Decathlon', 'hat', '', 'Cap Trekking Gray', '51', '', '', ''],
-    ['AliExpress', 'electronics', '', 'Xiaomi mi 9 Lite', '155', '', '', 'data:image/webp;base64,' + 'A'.repeat(6000)],
-    ['Salomon', '1-layer', 'Comfort zone: 11º to 6º', 'Running Shirt', '120', '11º to 6º', 'Trail running'],
-    ['Arc\'teryx', '3-layer', 'Waterproof hardshell, worn weight', 'Beta Jacket', '455', '', ''],
+    ['brand', 'category', 'description', 'item', 'weight', 'bestForTemp', 'bestForActivity', 'imageUrl', 'listTitle'],
+    ['Decathlon', 'pants', '', 'Beige Pants 2 in 1', '314', '', '', '', 'Shelter'],
+    ['Fila', '1-layer', '', 'Black Thermal Hoodie', '401', '', '', '', 'Shelter'],
+    ['Decathlon', 'hat', '', 'Cap Trekking Gray', '51', '', '', '', 'Shelter'],
+    ['AliExpress', 'electronics', '', 'Xiaomi mi 9 Lite', '155', '', '', 'data:image/webp;base64,' + 'A'.repeat(6000), 'Shelter'],
+    ['Salomon', '1-layer', 'Comfort zone: 11º to 6º', 'Running Shirt', '120', '11º to 6º', 'Trail running', '', 'Shelter'],
+    ['Arc\'teryx', '3-layer', 'Waterproof hardshell, worn weight', 'Beta Jacket', '455', '', '', '', 'Shelter'],
   ];
   const parsedItems = () => ([
     { name: 'Beige Pants 2 in 1', category: 'pants' },
     { name: 'Black Thermal Hoodie', category: '1-layer' },
     { name: 'Cap Trekking Gray', category: 'hat', tags: ['existing'] },
-    { name: 'Xiaomi mi 9 Lite', category: 'electronics' },
+    // A list titled 'Shelter' holds this phone too; the TITLE must not decide
+    // what the item is (it used to make every row Shelter>Tent).
+    { name: 'Xiaomi mi 9 Lite', category: 'electronics', title: 'Shelter' },
     { name: 'Running Shirt', category: '1-layer', description: 'Comfort zone: 11º to 6º' },
     { name: 'Beta Jacket', category: '3-layer', description: 'Waterproof hardshell, worn weight' },
   ]);
@@ -167,6 +169,7 @@ async function main() {
 
   const phone = byName['Xiaomi mi 9 Lite'];
   assert.equal(phone.category, 'Other 📦', 'a value the classifier does not own falls back to Other');
+  assert.notEqual(phone.category, 'Shelter ⛺', 'a list titled Shelter does not file the phone as Shelter');
   assert.equal(phone.subcategory, '', '…and Other carries no invented subcategory');
   assert.ok(Array.isArray(phone.tags) && phone.tags.indexOf('electronics') !== -1,
     '…while still preserving what the CSV said');
