@@ -944,6 +944,25 @@ async function runTests() {
         + 'through the shared classifier — it opens no private worn-state reader');
     t.assert(/export \{[^}]*_buildBackpackAdvisory/.test(renderSrc),
       'GearPackRender exports _buildBackpackAdvisory');
+    // THE SHAPE RECONCILE DOES NOT WAIT FOR A MOUNT (user request 2026-11-20:
+    // "verify the same shape reconcile runs when the trip's dates change to or
+    // from overnight, without waiting for a remount"). A date or duration edit
+    // never touches the checklist, so rows the PLAN wrote for the old shape
+    // would otherwise survive until the card happened to be mounted again.
+    t.assert(mjsSrc.indexOf('function _gpShapeSig()') !== -1
+      && mjsSrc.indexOf('_tripShape(d)') !== -1
+      && mjsSrc.indexOf('d.startDate') !== -1
+      && mjsSrc.indexOf('d.durationDays') !== -1
+      && mjsSrc.indexOf('d.nights') !== -1,
+      'the pack fingerprints the trip shape it is painting under');
+    t.assert(mjsSrc.indexOf('sig === _gpShapeSigSeen') !== -1
+      && mjsSrc.indexOf('gearPackDropOutOfShapePlanRows()') !== -1,
+      'a re-paint of the SAME shape is a no-op, so the fan-out cannot loop');
+    t.assert(mjsSrc.indexOf('_gpReconcileShape(true);') !== -1,
+      'the mount reconciles unconditionally (it states the shape it paints under)');
+    t.assert(mjsSrc.indexOf('_gpReconcileShape();') !== -1
+      && mjsSrc.indexOf('_gpReconcileShape();') < mjsSrc.indexOf('_gpRefreshLiveCards();'),
+      'and the pack-list fan-out reconciles BEFORE it re-paints the cards');
     // Polish (2026-08-31): the advisory shares the carry identity with the
     // missing scan via _isCarryItem, includes the pack's OWN weight in the
     // carried total, and shows a neutral "pack your gear" chip instead of a
