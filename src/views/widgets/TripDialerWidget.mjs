@@ -3830,17 +3830,23 @@ function _wireSunDoor(slotEl) {
 
 function _wireWaterDoor(slotEl) {
   if (!slotEl || typeof slotEl.querySelector !== 'function') return;
-  var btn = null;
-  try { btn = slotEl.querySelector('#tp-metric-water'); } catch (_) { btn = null; }
-  if (!btn || btn._tpWaterWired || typeof btn.addEventListener !== 'function') return;
-  btn._tpWaterWired = true;
-  btn.addEventListener('click', function (ev) {
-    if (ev && ev.stopPropagation) ev.stopPropagation();
-    try {
-      var TDC = (typeof window !== 'undefined') ? window.TripDialerCompanionCard : null;
-      if (TDC && typeof TDC.runTrailAction === 'function') TDC.runTrailAction('trail-water');
-    } catch (_) { /* the card reports what it could not open */ }
-  });
+  // BOTH live cells are the same door (user request 2026-11-21: tapping the
+  // meals badge should open what the water cell opens): Hydration & Nutrition
+  // owns the water and the meals half of one plan, so one resolver opens it.
+  var ids = ['tp-metric-water', 'tp-metric-meals'];
+  for (var i = 0; i < ids.length; i++) {
+    var btn = null;
+    try { btn = slotEl.querySelector('#' + ids[i]); } catch (_) { btn = null; }
+    if (!btn || btn._tpWaterWired || typeof btn.addEventListener !== 'function') continue;
+    btn._tpWaterWired = true;
+    btn.addEventListener('click', function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      try {
+        var TDC = (typeof window !== 'undefined') ? window.TripDialerCompanionCard : null;
+        if (TDC && typeof TDC.runTrailAction === 'function') TDC.runTrailAction('trail-water');
+      } catch (_) { /* the card reports what it could not open */ }
+    });
+  }
 }
 
 function _wireProgressMarkClick(slotEl) {
@@ -5899,7 +5905,7 @@ function mountTripDialerWidget(slotEl, props) {
       // states logged-of-planned for the day, from the store the panel writes.
       // Gated with water on the same plugin — a counter for a feature that is
       // switched off would be a fact about nothing.
-      + (isPluginEnabled('hydrationNutrition') ? '<div class="tp-metric-item" id="tp-metric-meals" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.mealsBadgeTitle', 'Meals logged today')) + '" aria-label="' + _esc(mealsAria) + '"><span aria-hidden="true">🍽️</span> <strong class="tp-metric-badge" data-bind="tp-meals">' + mealsTxt + '</strong></div>' : '')
+      + (isPluginEnabled('hydrationNutrition') ? '<button type="button" class="tp-metric-item" id="tp-metric-meals" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.mealsBadgeTitle', 'Meals logged today')) + '" aria-label="' + _esc(mealsAria) + '"><span aria-hidden="true">🍽️</span> <strong class="tp-metric-badge" data-bind="tp-meals">' + mealsTxt + '</strong></button>' : '')
       // The water figure is the HYDRATION plugin's number, so the cell goes
       // with the plugin: a user who switched Hydration & Nutrition off must not
       // be shown a bare "0.7L" for a feature they do not have (same rule the

@@ -1314,6 +1314,33 @@ function readIntake(dayKey) {
 }
 
 /**
+ * The day's logged FOOD in grams — the ONE total every surface reads.
+ *
+ * A food entry states `grams`; one written before that field existed states its
+ * amount in its label ("100 g"), which is parsed rather than guessed. Entries
+ * that state neither are not counted, so an unknown amount can never inflate
+ * the total. 0 when nothing is logged.
+ *
+ * @param {string=} dayKey
+ * @returns {number}
+ */
+function readIntakeFoodGrams(dayKey) {
+  var entries = readIntake(dayKey);
+  var grams = 0;
+  for (var i = 0; i < entries.length; i++) {
+    var e = entries[i] || {};
+    if (e.kind !== 'food') continue;
+    var n = Number(e.grams);
+    if (!(isFinite(n) && n > 0)) {
+      var m = /(\d+(?:[.,]\d+)?)\s*g\b/i.exec(String(e.label || ''));
+      n = m ? Number(String(m[1]).replace(',', '.')) : 0;
+    }
+    if (isFinite(n) && n > 0) grams += n;
+  }
+  return grams;
+}
+
+/**
  * Calculates pack weight delta between planned and actual.
  * @param {string|number} planned
  * @param {string|number} actual
@@ -1769,6 +1796,7 @@ if (typeof window !== 'undefined') {
     saveJournalState: saveJournalState,
     appendIntake: appendIntake,
     readIntake: readIntake,
+    readIntakeFoodGrams: readIntakeFoodGrams,
     removeIntake: removeIntake,
     calculateGearDelta: calculateGearDelta,
     countSectionsNeedingAttention: countSectionsNeedingAttention,
@@ -1805,6 +1833,7 @@ export {
   readJournalState,
   saveJournalState,
   appendIntake,
+  readIntakeFoodGrams,
   readIntake,
   removeIntake,
   calculateGearDelta,

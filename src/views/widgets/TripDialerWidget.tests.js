@@ -2688,7 +2688,7 @@ async function runTests() {
     const meals = slot.querySelector('[data-bind="tp-meals"]');
     t.assert(meals && meals.textContent === '1/2',
       'and states the plan\u2019s own picks, logged of planned (got ' + (meals && meals.textContent) + ')');
-    t.assert(/<div[^>]*id="tp-metric-meals"[^>]*aria-label="Meals · 1 of 2 logged"/.test(slot._innerHTML),
+    t.assert(/<button[^>]*id="tp-metric-meals"[^>]*aria-label="Meals · 1 of 2 logged"/.test(slot._innerHTML),
       'with an accessible name that states the ratio in words');
     // WATER is logged of PACKED, from the same intake log the panel reads.
     const waterLive = slot.querySelector('[data-bind="tp-water"]');
@@ -7216,7 +7216,10 @@ await tester.group('the trip-shape answer is read from ONE owner, not restated',
     const now = Date.now();
     const activeTrip = {
       origin: 'Yosemite', destination: 'Half Dome',
-      startDate: new Date(now - 86400000).toISOString(),
+      // The trip started TODAY, so the log's own day key (JournalService infers
+      // it from the draft's start date) is the fixture's D0. A start yesterday
+      // made the writer create D1 while the assertions read D0.
+      startDate: new Date(now).toISOString(),
       endDate: new Date(now + 2 * 86400000).toISOString(),
       nights: 2, durationDays: 3,
     };
