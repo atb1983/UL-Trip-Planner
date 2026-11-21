@@ -330,6 +330,11 @@
   }
   /* No scope resolved (no start date yet) → no dangling gap in the caption. */
   .td-env-band-scope:empty { display: none; }
+  /* HIDDEN, NOT REMOVED (user request 2026-11-21: hide "Whole trip · 2 nearby
+     places share one forecast"). The list and its writer stay — the envelope
+     still fills it, so the fact is available again by deleting this one
+     declaration. */
+  #td-env-envelope-list { display: none; }
   .td-env-band-body > * { margin-top: 0; margin-bottom: 0; }
   .td-env-band-body > * + * { margin-top: 6px; }
   .td-env-band-more {
