@@ -748,26 +748,60 @@ function _trailElapsed(nowMs) {
 // importer and duration estimates use), falling back to the plan's own
 // distance ÷ hours when the activity is unknown. Empty string when neither
 // seam can answer — the cell prints an honest dash.
-function _trailPaceTxt(draft) {
+function _trailPaceInfo(draft) {
+  var out = { paceTxt: '', rangeTxt: '', statusTxt: '' };
   try {
+    var UH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
     var kph = null;
-    try {
-      var UH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
-      if (UH && typeof UH.baseKphForActivity === 'function') {
-        var base = Number(UH.baseKphForActivity(draft && draft.activity, 0));
-        if (isFinite(base) && base > 0) kph = base;
-      }
-    } catch (_) { kph = null; }
-    if (!(kph > 0)) {
-      var dist = Number(draft && (draft.distanceKm != null ? draft.distanceKm
-        : (draft.distance != null ? draft.distance : draft.routeDistance)));
+    // THIS TRIP's plan pace, not a generic activity table: distance ÷ planned
+    // time is what the day actually costs per hour. The table said 9 km/h for a
+    // 28,8 km / 6h24 day, i.e. twice the route panel's own plan (user report
+    // 2026-11-21).
+    var stats = null;
+    try { if (UH && typeof UH.computeRouteStats === 'function') stats = UH.computeRouteStats(draft || {}); } catch (_) { stats = null; }
+    var dist = Number(stats && stats.dist > 0 ? stats.dist
+      : (draft && (draft.distanceKm != null ? draft.distanceKm : draft.distance)));
+    var secs = Number(stats && stats.duration > 0 ? stats.duration : NaN);
+    if (!(secs > 0)) {
       var hours = Number(draft && (draft.durationHours != null ? draft.durationHours
         : (draft.durationDays != null ? (Number(draft.durationDays) * 24) : NaN)));
-      if (isFinite(dist) && dist > 0 && isFinite(hours) && hours > 0) kph = dist / hours;
+      secs = (isFinite(hours) && hours > 0) ? hours * 3600 : NaN;
     }
-    if (!(kph > 0) || !isFinite(kph)) return '';
-    return (Math.round(kph * 10) / 10).toFixed(1).replace(/\.0$/, '') + ' km/h';
-  } catch (_) { return ''; }
+    if (isFinite(dist) && dist > 0 && isFinite(secs) && secs > 0) kph = dist / (secs / 3600);
+    if (!(kph > 0) && UH && typeof UH.baseKphForActivity === 'function') {
+      var base = Number(UH.baseKphForActivity(draft && draft.activity, 0));
+      if (isFinite(base) && base > 0) kph = base;
+    }
+    if (!(kph > 0) || !isFinite(kph)) return out;
+    var fmt = function (v) { return (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, ''); };
+    // The SAME ±15% band the Trip Route panel states, so the two surfaces name
+    // one plan instead of two.
+    var low = Math.max(0.5, Math.round(kph * 0.85 * 10) / 10);
+    var high = Math.max(low, Math.round(kph * 1.15 * 10) / 10);
+    out.paceTxt = fmt(kph) + ' km/h';
+    out.rangeTxt = fmt(low) + '–' + fmt(high) + ' km/h';
+    // Where the walk actually is, from the ONE pace engine the panel and the
+    // dialer's suggestion read.
+    var obs = 0;
+    try {
+      var PE = (typeof window !== 'undefined') ? window.PaceEngine : null;
+      var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+      var store = (typeof window !== 'undefined') ? window.localStorage : null;
+      if (PE && typeof PE.checkInPace === 'function' && WC && store
+          && typeof WC.loadCheckins === 'function'
+          && UH && typeof UH.activeRouteKey === 'function') {
+        var recs = WC.loadCheckins(store, UH.activeRouteKey(draft)) || [];
+        var pr = PE.checkInPace(recs, { baseKph: kph });
+        if (pr && pr.ok && isFinite(pr.realKph) && pr.realKph > 0) obs = pr.realKph;
+      }
+    } catch (_) { obs = 0; }
+    if (obs > 0) {
+      if (obs > high * 1.1) out.statusTxt = _tdccT('dashboard.widget.tripDialerCompanion.paceAhead', 'Ahead');
+      else if (obs < low * 0.9) out.statusTxt = _tdccT('dashboard.widget.tripDialerCompanion.paceBehind', 'Behind');
+      else out.statusTxt = _tdccT('dashboard.widget.tripDialerCompanion.paceOnPace', 'On pace');
+    }
+  } catch (_) { return out; }
+  return out;
 }
 
 // The ON-TRAIL card.
@@ -999,13 +1033,19 @@ function _renderOnTrailCard(params, phase) {
 
   // PACE first: the recommended pace is the card's answer to "how fast should I
   // be walking", stated as a reference the walker can hold themselves to.
-  var paceTxt = _trailPaceTxt(draft);
+  var pace = _trailPaceInfo(draft);
+  // The hint states the BAND and, once the walk has records, whether the walker
+  // is inside it: "Ahead · plan 3.8–5.2 km/h". One line, because this cell has
+  // room for one.
+  var paceHint = pace.rangeTxt
+    ? ((pace.statusTxt ? pace.statusTxt + ' · ' : '')
+      + _tdccT('dashboard.widget.tripDialerCompanion.cellPaceRange', 'plan {range}', { range: pace.rangeTxt }))
+    : (pace.statusTxt || _tdccT('dashboard.widget.tripDialerCompanion.cellPaceHint', 'plan'));
   var cells = '<div class="br-ot-cell br-ot-cell--pace">'
     + '<span class="br-ot-cell-lbl"><span aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgFootprints || '') + '</span> '
     + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellPace', 'Planned pace')) + '</span>'
-    + '<strong class="br-ot-cell-val">' + _tdccEsc(paceTxt || '—') + '</strong>'
-    + '<span class="br-ot-cell-hint">'
-    + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellPaceHint', 'recommended')) + '</span>'
+    + '<strong class="br-ot-cell-val">' + _tdccEsc(pace.paceTxt || '—') + '</strong>'
+    + '<span class="br-ot-cell-hint">' + _tdccEsc(paceHint) + '</span>'
     + '</div>';
   // Water is the HYDRATION plugin's number, so the cell goes with the plugin:
   // the list is built per enabled plugin, never enabling/disabling a cell.

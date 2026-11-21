@@ -2193,7 +2193,7 @@ var AT_HERO_TEMPLATE = `
            Review gear pack action is still owed (atFooterReviewPending). -->
       <div class="ha-current-loc" id="at-hero-current-loc" role="button" tabindex="0" hidden
            aria-label="Current location — open place details" data-i18n-aria-label="at.currentLoc.aria">
-        <span class="ha-current-loc-pin" aria-hidden="true">${(window.UL_ICONS || {}).svgPin || '📍'}</span>
+        <span class="ha-current-loc-pin" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg></span>
         <span class="ha-current-loc-name" data-bind="at-hero-current-loc-name">—</span>
         <span class="ha-current-loc-meta" data-bind="at-hero-current-loc-meta"></span>
         <span class="ha-current-loc-next" data-bind="at-hero-current-loc-next" hidden></span>
