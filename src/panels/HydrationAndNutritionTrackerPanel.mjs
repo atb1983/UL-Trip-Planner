@@ -1319,6 +1319,13 @@
     try {
       var calc = _scenarioBridge();
       if (!calc || typeof calc.calculate !== 'function') return null;
+      // A STARTED trip's plan is the one it started with (see
+      // `HydrationScenario.freezeTripResult`): re-deriving it from a draft that
+      // moved mid-trip is how this card and the gear checklist drifted apart.
+      if (typeof calc.frozenTripResult === 'function') {
+        var frozen = calc.frozenTripResult();
+        if (frozen) return frozen;
+      }
       var scenario = (typeof calc.readTripDraftScenario === 'function')
         ? calc.readTripDraftScenario()
         : calc.normalizeScenario({});
@@ -6429,7 +6436,12 @@
       // this is the one scenario the rest of the card was already claiming.
       if (_hasTrip()) {
         if (typeof hsc.readTripDraftScenario !== 'function' || typeof hsc.calculate !== 'function') return null;
-        result = hsc.calculate(_withCarriedWater(hsc.readTripDraftScenario()));
+        // The plan the trip STARTED with wins over a fresh derivation: the
+        // recommendation freezes at deploy (see `_freezePackRows`).
+        if (typeof hsc.frozenTripResult === 'function') {
+          try { result = hsc.frozenTripResult(); } catch (_) { result = null; }
+        }
+        if (!result) result = hsc.calculate(_withCarriedWater(hsc.readTripDraftScenario()));
       } else {
         result = _simScenario();
       }
@@ -6449,6 +6461,27 @@
   //
   // Keys mirror the engine's own `_hydKey` names (water / food / electrolytes)
   // with `tabs` as the stepper's label for the last one.
+  // Record this trip's recommendation the first time a live trip paints it.
+  // The STORE owns the snapshot, the deploy stamp and the "first one wins"
+  // rule (`HydrationScenario.freezeTripResult`); the rows frozen are the ones
+  // the card shows, stepped amounts included, so this card and the gear
+  // checklist state one number.
+  function _freezePackRows(rows) {
+    try {
+      var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+      if (!hsc || typeof hsc.freezeTripResult !== 'function' || typeof hsc.resultFromRows !== 'function') return;
+      if (typeof hsc.frozenTripResult === 'function' && hsc.frozenTripResult()) return;
+      var result = hsc.resultFromRows(rows);
+      if (!hsc.freezeTripResult(result)) return;
+      // The pack derives its rows from this announcement channel: without it the
+      // checklist kept the pre-freeze 0.7 L until the next repaint.
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function'
+          && typeof window.CustomEvent === 'function') {
+        window.dispatchEvent(new window.CustomEvent('td:hydration-changed', { detail: { result: result } }));
+      }
+    } catch (_) { /* no freeze seam → the live plan keeps */ }
+  }
+
   var _packAdjust = { water: null, tabs: null, petWater: null, petFood: null };
   var _ADJUST_STEPS = { water: 0.25, tabs: 1, petWater: 0.1, petFood: 0.01 };
 
@@ -7219,6 +7252,12 @@ function _packOpenHtml() {
       // "present" against a row nobody is being shown.
       var rows = _adjustedDerivedRows(planRows);
       if (!rows) return null;
+      // FREEZE THE PLAN AT START (user request 2026-11-21): the first paint of a
+      // live trip records the waters and food it recommends; every later paint
+      // — and the gear checklist — reads that answer instead of re-deriving it
+      // from a draft that moved. The user still steps the amounts; the
+      // RECOMMENDATION is what stays put.
+      _freezePackRows(rows);
       // NO TRIP YET: a deployed surface that has not created one (the dashboard
       // returned above — it is the sandbox, not a trip-less trip). There is no
       // created trip, but the scenario still needs to SAY what it would carry

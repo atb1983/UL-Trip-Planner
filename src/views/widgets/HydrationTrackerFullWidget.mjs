@@ -24,7 +24,7 @@
   // Single source of truth for the scenario math (AGENTS.md §8 services):
   // the planner, the Gear Pack companion card and the pack's derived
   // Water/Food/Electrolytes rows all consume HydrationScenario.mjs.
-  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, dashboardScenario, readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP } from '/js/services/HydrationScenario.mjs';
+  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, dashboardScenario, readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, frozenTripResult, freezeTripResult, resultFromRows, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP } from '/js/services/HydrationScenario.mjs';
 
   // Canonical gear-checklist write seam: persists, invalidates a confirmed
   // gear pack, re-hydrates the Active Trip chrome and announces
@@ -1728,6 +1728,12 @@
       // re-derivation there is the second answer that drifts the moment a rate
       // changes (it names the pack's derived rows and their verdict).
       deriveHydrationRows: deriveHydrationRows,
+      // The plan a STARTED trip recommends, frozen at deploy (user request
+      // 2026-11-21): the planner records it and the Gear Pack reads it, so the
+      // checklist cannot state a plan the card already moved past.
+      frozenTripResult: frozenTripResult,
+      freezeTripResult: freezeTripResult,
+      resultFromRows: resultFromRows,
       // Does this trip's MEAL PLAN cook? The Gear Pack asks (Ultralight drops the
       // stove, the fuel and the pot because its premise is "nothing is cooked",
       // and a planned hot dinner is the fact that premise cannot survive). The

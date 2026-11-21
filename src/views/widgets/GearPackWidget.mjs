@@ -137,7 +137,7 @@ function gearPackMissingMandatory() {
 // Single source of truth for the hydration scenario (AGENTS.md §8 services):
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
 // Hydration & Nutrition planner runs, so checklist and card never drift.
-import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/js/services/HydrationScenario.mjs';
+import { readTripDraftScenario, calculateScenario, deriveHydrationRows, frozenTripResult } from '/js/services/HydrationScenario.mjs';
 import { FocusTrap } from '/js/focus-trap.mjs';
 import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
 import { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, renderGearPackEditFooter, deadWeightFilterActive, deadWeightSortActive, deadWeightSummary, discoverVisiblePackNames, packListCounts } from '/js/widgets/GearPackEditModal.mjs';
@@ -266,6 +266,14 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    * render (the scenario is parsed once).
    */
   function _gpHydResult() {
+    // A STARTED trip recommends the plan it started with (see
+    // `HydrationScenario.freezeTripResult`): the planner freezes that snapshot
+    // and this pack reads the same one, so a draft that moves mid-trip cannot
+    // split the checklist from the card.
+    try {
+      var frozen = frozenTripResult();
+      if (frozen) return frozen;
+    } catch (_) { /* no freeze seam → live */ }
     var scen = readTripDraftScenario();
     var sig = _gpHydScenarioSig(scen);
     if (_gpHydLastResult && _gpHydResultSig && sig && _gpHydResultSig === sig) return _gpHydLastResult;

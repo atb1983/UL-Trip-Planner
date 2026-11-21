@@ -198,6 +198,50 @@ function assert(condition, message) {
   assert(sandbox.readTripDraftScenario().duration === 4, 'malformed draft falls back to defaults');
 })();
 
+// THE PLAN FREEZES WHEN THE TRIP STARTS (user request 2026-11-21): the waters
+// and food a trip started with are the recommendation every surface reads, so a
+// draft that moves mid-trip cannot split the planner from the gear checklist.
+(function frozenTripPlan() {
+  const memory = new Map();
+  const store = {
+    getItem: (k) => (memory.has(k) ? memory.get(k) : null),
+    setItem: (k, v) => memory.set(k, String(v)),
+    removeItem: (k) => memory.delete(k),
+  };
+  const window = { NUTRITION_CONFIG, localStorage: store };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+
+  assert(sandbox.frozenTripResult() === null, 'a trip that has not started freezes no plan');
+  assert(sandbox.freezeTripResult({ totalWater: 3 }) === false,
+    'and nothing can be frozen without a deploy stamp');
+
+  store.setItem('mission_deployed_at', String(Date.now()));
+  assert(sandbox.frozenTripResult() === null, 'a started trip with no snapshot falls back to the live plan');
+  const started = sandbox.deriveHydrationRows({ totalWater: 1.6, humanWater: 1.2, electrolytes: 2, foodKg: 0.5, humanFoodKg: 0.4 });
+  assert(sandbox.freezeTripResult(sandbox.resultFromRows(started)) === true, 'the first paint freezes the plan');
+  const frozen = sandbox.frozenTripResult();
+  assert(frozen && frozen.totalWater === 1.6,
+    'the frozen water is the water the trip started with (got ' + (frozen && frozen.totalWater) + ')');
+  assert(sandbox.freezeTripResult({ totalWater: 9 }) === false,
+    'a later paint cannot move the recommendation');
+  const rows = sandbox.deriveHydrationRows(frozen);
+  const byKey = (k) => rows.filter((r) => r._hydKey === k)[0] || {};
+  assert(byKey('water').weight === 1200,
+    'the pack row states the frozen human water (got ' + byKey('water').weight + ')');
+  assert(byKey('petWater').weight === 400,
+    'the animals share survives the split (got ' + byKey('petWater').weight + ')');
+  assert(byKey('electrolytes').weight === 10,
+    'tabs come back as tabs (got ' + byKey('electrolytes').weight + ')');
+  assert(byKey('petFood').weight === 100,
+    'pet food comes back as grams (got ' + byKey('petFood').weight + ')');
+
+  // A NEW trip carries a new deploy stamp, so the previous plan is not its plan.
+  store.setItem('mission_deployed_at', String(Date.now() + 60000));
+  assert(sandbox.frozenTripResult() === null, 'a new deploy stamp ignores the previous trip plan');
+})();
+
 // User request: the ACTIVE TRIP planner shows REAL trip data, not the
 // interactive sandbox defaults. tripDraftScenario maps the designer draft's
 // vocabulary — durationDays (days), intensity low/mod/high, no explicit
