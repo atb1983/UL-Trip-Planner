@@ -5166,6 +5166,43 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'an empty projection is not advertised as a map');
   });
 
+  await tester.group('Active Trip head: an unnamed trip names the stop it is heading to', (t) => {
+    // User report: the head read "🏁 Finish" while the card's own row said
+    // "0 of 2 waypoints logged — check in at Start". A trip with no name fell
+    // back to `draft.destination` for the title, so the END of the route was
+    // presented as the place the user is at.
+    const sb = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({
+          origin: 'Start', destination: 'Finish',
+          startDate: '2026-04-10T06:00', durationHours: 9,
+        }),
+      },
+    });
+    sb.sandbox.window.RouteUiHelpers = {
+      findSavedRoute: function () { return null; },
+      resolveActiveRoute: function () {
+        return {
+          waypoints: [
+            { name: 'Start', lat: 40.0, lon: -3.0 },
+            { name: 'Finish', lat: 40.4, lon: -3.4 },
+          ],
+          routeFeature: null,
+        };
+      },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, {});
+    const html = slot._innerHTML;
+    const title = (html.match(/class="atf-title">[\s\S]*?<\/div>/) || [''])[0];
+    t.assert(title.indexOf('>Start<') !== -1,
+      'the head names the first unlogged stop (got ' + title + ')');
+    t.assert(title.indexOf('>Finish<') === -1, 'not the route\u2019s destination');
+    t.assert(title.indexOf('\uD83D\uDEA9') !== -1 && title.indexOf('\uD83C\uDFC1') === -1,
+      'and it wears the start flag, not the finish flag');
+  });
+
   await tester.group('gear pane: a row shows the ITEM\'s icon, never a generic one', (t) => {
     // User request: "make sure we use the right icons not just generic ones for
     // the items". The pane had no icon resolver at all — the dead-weight
