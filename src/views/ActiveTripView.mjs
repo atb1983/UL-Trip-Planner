@@ -8548,6 +8548,14 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
   // checklist states them with done/pending and the time they were completed
   // (atBuildTripChecks), so a stamp would print the same fact twice on one tab.
   add(s.startedAt, 'started', { name: originName });
+  // THE START LOCATION IS A CHECK-IN TOO (user report 2026-11-21: "it is
+  // missing the check in start location"). The destination and the return
+  // offer a door once the trip runs; the place the trip left from offered none,
+  // so the first stop of the route could never be recorded from the log. It
+  // sits at the moment the trip actually started, and it is dropped below once
+  // the store holds a record for that place — the check-in's own row already
+  // states it.
+  if (Number(s.startedAt) > 0 && originName) add(s.startedAt, 'startPoint', { name: originName });
   // Explicit overnight camps (docs/trip-itinerary-schedule-contract.md): a
   // night the plan says is spent on trail is a row with its own time. A trip
   // that camps on night 1 and not on night 2 simply has no second row — the
@@ -9502,6 +9510,17 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
     cpr.vars = cpr.vars || {};
     cpr.vars.checkedAt = cpHit.at;
   }
+  // …and a START door that has been checked in goes: the record's own check-in
+  // row already states "Checked in \u00B7 <place>", so keeping the door would
+  // print the same fact twice and leave an action with nothing left to do.
+  var startDoorChecked = {};
+  for (var sd = 0; sd < out.length; sd++) {
+    var sdr = out[sd];
+    if (!sdr || sdr.kind !== 'startPoint') continue;
+    var sdn = (sdr.vars && sdr.vars.name) ? String(sdr.vars.name).trim().toLowerCase() : '';
+    if (sdn && checkedPlaces && checkedPlaces[sdn]) startDoorChecked[sd] = true;
+  }
+  out = out.filter(function (r, i) { return !startDoorChecked[i]; });
   out.sort(function (a, b) { return a.at - b.at; });
   return out;
 }
@@ -10993,6 +11012,10 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         label = psName
           ? _atT('at.timeline.plannedStartNamed', 'Planned start · {name}', row.vars)
           : _atT('at.timeline.plannedStart', 'Planned start');
+      } else if (row.kind === 'startPoint') {
+        label = String((row.vars && row.vars.name) || '').trim()
+          ? _atT('at.timeline.startPointNamed', 'Start \u00B7 {name}', row.vars)
+          : _atT('at.timeline.startPoint', 'Start');
       } else if (row.kind === 'destination') {
         label = String((row.vars && row.vars.name) || '').trim()
           ? _atT('at.timeline.destinationNamed', 'Destination · {name}', row.vars)
@@ -11138,9 +11161,12 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       // A reached destination is no longer a check-in door: the press would be
       // the idempotent no-op the store already answers, offered as if it were
       // an action.
-      if ((row.kind === 'destination' || row.kind === 'return') && tripHasStarted && !rowCheckedAt) {
+      if ((row.kind === 'destination' || row.kind === 'return' || row.kind === 'startPoint')
+          && tripHasStarted && !rowCheckedAt) {
         rowDoor = ' data-at-tl-checkin="' + escapeHtml(String((row.vars && row.vars.name) || '')) + '"';
-        rowDoorHint = _atT('at.timeline.checkInHint', 'Check in here');
+        rowDoorHint = (row.kind === 'startPoint')
+          ? _atT('at.timeline.checkInStartHint', 'Check in at the start')
+          : _atT('at.timeline.checkInHint', 'Check in here');
       } else if (row.kind === 'plannedStart' && !tripHasStarted) {
         // The start door is the exception: it is how an unstarted trip stops
         // being one, so it is the only action offered before departure.
