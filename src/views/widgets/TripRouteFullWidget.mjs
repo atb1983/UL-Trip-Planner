@@ -748,6 +748,12 @@
       // built from those stamps.
       var _allPrevDone = true;
       var _lockHint = _t('widget.tripRoute.checkInLocked', 'Check in the earlier stops first');
+      var _wpElevOf = function (wp) {
+        if (!wp) return null;
+        var e = (typeof wp.elev === 'number') ? wp.elev
+          : (typeof wp.elevation === 'number' ? wp.elevation : Number(wp.elev != null ? wp.elev : wp.elevation));
+        return isFinite(e) ? e : null;
+      };
       for (var i = 0; i < wps.length; i++) {
         var pid = _wpId(WC, wps[i], i);
         var doneMark = !!(now && now.passed[pid]);
@@ -763,6 +769,34 @@
           : (doneMark ? '✓ ' + _t('widget.tripRoute.checkedIn', 'Checked in') : '');
         var metaParts = [];
         if (typeof legs[i] === 'number') metaParts.push((Math.round(legs[i] * 10) / 10) + ' km');
+        // › BETWEEN stops (user request 2026-11-21): each row states what the LEG
+        // it closes cost — the climb/descent from the previous stop and that
+        // leg's estimated time — beside the running distance every row already
+        // carries. Only real figures; a stop without elevation or with no route
+        // length simply omits the part it cannot state.
+        if (i > 0) {
+          var _legPrevElev = _wpElevOf(wps[i - 1]);
+          var _legElev = _wpElevOf(wps[i]);
+          if (_legPrevElev != null && _legElev != null) {
+            var _legDelta = Math.round(_legElev - _legPrevElev);
+            if (_legDelta !== 0) metaParts.push((_legDelta > 0 ? '+' : '') + _legDelta + ' m');
+          }
+          // The leg's share of the route's time. A route with a stored length
+          // but no routing ETA still prices it at the same walking pace the
+          // panel's duration tile falls back to, so a leg is never blank while
+          // its distance is printed. Both totals fall back to what the legs
+          // already measured — never to zero.
+          var _legTotalKm = totalKm > 0 ? totalKm
+            : ((legs.length && typeof legs[legs.length - 1] === 'number') ? legs[legs.length - 1] : 0);
+          var _legTotalSec = totalSec > 0 ? totalSec
+            : (_legTotalKm > 0 ? (_legTotalKm / 4.5) * 3600 : 0);
+          if (typeof legs[i] === 'number' && typeof legs[i - 1] === 'number'
+              && _legTotalKm > 0 && _legTotalSec > 0) {
+            var _legKm = Math.max(0, legs[i] - legs[i - 1]);
+            var _legSec = Math.round((_legKm / _legTotalKm) * _legTotalSec);
+            if (_legSec > 0) metaParts.push('~' + _fmtDuration(_legSec));
+          }
+        }
         // Timed stop context: explicit itinerary schedule (when present) first,
         // else best-effort derived start/ETA from start time + route distance/duration.
         var _schedWp = null;

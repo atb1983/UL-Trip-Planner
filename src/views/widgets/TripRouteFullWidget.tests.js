@@ -426,6 +426,35 @@ async function runTests() {
       'a one-way route keeps its destination name');
   });
 
+  // User request 2026-11-21: each stop states the LEG it closes — the elevation
+  // from the previous stop and that leg's estimated time.
+  await tester.group('5c. Each stop states the leg it closes (elevation + est time)', (t) => {
+    const LEGS = Object.assign({}, ROUTE, {
+      routeId: 'legs-fixture',
+      distance: 12,
+      duration: 4 * 3600,
+      waypoints: [
+        { lat: 40.00, lon: -3.00, name: 'Trailhead', elevation: 1200 },
+        { lat: 40.10, lon: -3.10, name: 'Saddle', elevation: 1350 },
+        { lat: 40.20, lon: -3.20, name: 'Summit', elevation: 1290 }
+      ]
+    });
+    const win = runSandbox();
+    const slot = makeNode();
+    win.mountTripRouteFull(slot, { routeData: LEGS });
+    const rows = slot.querySelector('[data-bind="trf-wps"]').innerHTML;
+    t.assert(rows.indexOf('+150 m') !== -1,
+      'a row states the climb from the PREVIOUS stop (got ' + rows.slice(0, 600) + ')');
+    t.assert(rows.indexOf('-60 m') !== -1,
+      'and a descent is that leg\u2019s own figure, not the running total from the start');
+    t.assert(rows.indexOf('+90 m') === -1,
+      'the running total from the trailhead is no longer what the badge prints');
+    t.assert(/~\d+h(?: \d+m)?/.test(rows) || /~\d+m/.test(rows),
+      'and each leg carries its estimated time (got ' + rows.slice(0, 900) + ')');
+    t.assert(/trf-wp-meta">[^<]*km[^<]*~\d/.test(rows),
+      'the time rides beside the distance it belongs to');
+  });
+
   await tester.group('6. The map is the canonical private-host contract', (t) => {
     const seam = realMapPreviewHtml();
     const calls = [];
