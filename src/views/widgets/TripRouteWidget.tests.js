@@ -558,6 +558,32 @@ const tester = new SimpleTester();
       'the Active Trip\u2019s planned window carries the marks when the forecast seam is absent');
   });
 
+  // The bar measures the trip window until the first check-in (user request
+  // 2026-11-21: "make it measure the trip window like the dialer's"). With no
+  // records the stop share is 0 for the whole first leg, so the bar sat dead;
+  // the window needs no GPS, and its caption says that is what it measures.
+  // Once a stop is logged the walk is the honest measure again (group 2b).
+  await tester.group('2f. Before the first check-in the bar measures the trip window', (t) => {
+    const g = checkinGlobals(null);
+    const nowMs = Date.now();
+    const { sandbox } = runSandbox({
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+      localStorage: g.localStorage,
+      WaypointCheckins: g.WaypointCheckins,
+      atDeriveTripState: () => 'active',
+      atTripWindowEndInfo: () => ({ plannedStartMs: nowMs - 1800000, plannedEndMs: nowMs + 1800000 })
+    });
+    const slot = createMockElement('div');
+    slot.setAttribute('data-widget-state', 'expanded');
+    sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
+    const html = slot.innerHTML;
+    const shownPct = (html.match(/tr-progress-pct">([^<]*)</) || [])[1];
+    t.assert(shownPct === '50%', 'the bar reads the window share, not a dead 0% (got ' + shownPct + ')');
+    t.assert(/style="width:50%"/.test(html), 'and the fill is that same share');
+    t.assert(/of the trip window/.test(html) && /on schedule/.test(html),
+      'the caption names what the bar is measuring and the tint in words');
+  });
+
   // User request 2026-11-18: before the trip starts the card states the PLAN
   // (departure, recommended start, length, pace, next check) instead of a live
   // progress bar. The briefing is the Active Trip's (one composer); the widget
