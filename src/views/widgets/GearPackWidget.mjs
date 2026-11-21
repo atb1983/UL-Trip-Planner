@@ -2975,9 +2975,43 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     return mounted;
   }
 
+  // ── THE TRIP'S SHAPE, AS A SIGNATURE ─────────────────────────────────────
+  // A date or duration edit can turn an overnight trip into a day trip (or
+  // back) WITHOUT touching the checklist: the rows the plan wrote for the old
+  // shape stay, because nothing removed them (user request 2026-11-20: "verify
+  // the same shape reconcile runs when the trip's dates change to or from
+  // overnight, without waiting for a remount"). The MOUNT always reconciles;
+  // this signature lets the existing fan-out reconcile too, so any pack refresh
+  // and any re-paint path drops the rows the new shape stopped asking for
+  // instead of leaving them until the card happens to be mounted again.
+  var _gpShapeSigSeen = '';
+  function _gpShapeSig() {
+    try {
+      var d = _readDraft() || {};
+      return _tripShape(d) + '|' + String(d.startDate || '') + '|'
+        + String(d.durationDays == null ? '' : d.durationDays) + '|'
+        + String(d.nights == null ? '' : d.nights);
+    } catch (_) { return ''; }
+  }
+  // `force` is the mount's call: it states the shape unconditionally (a fresh
+  // card may sit on a shape this module already saw in another slot). Every
+  // other caller is a re-paint, and a repaint of the SAME shape has nothing to
+  // reconcile — the guard also breaks the loop a mutation-driven fan-out would
+  // otherwise make (write → change → reconcile → write).
+  function _gpReconcileShape(force) {
+    var sig = _gpShapeSig();
+    if (!force && sig && sig === _gpShapeSigSeen) return 0;
+    _gpShapeSigSeen = sig;
+    try { return gearPackDropOutOfShapePlanRows(); } catch (_) { return 0; }
+  }
+
   // ONE subscription for both halves of the fan-out: the modal's companions
   // (while it is open) and every other live card (always).
   function _gpOnPackListChanged(detail) {
+    // The list is about to be re-read: the trip may have changed shape since
+    // the last paint, and a row the new shape excludes must not survive the
+    // refresh that follows.
+    _gpReconcileShape();
     _gpRefreshEditModalCompanions(detail);
     _gpRefreshLiveCards();
   }
@@ -5739,8 +5773,10 @@ function _gpRunPackAll(names, opts) {
     // …and the rows the trip's SHAPE stopped asking for (a day hike's leftover
     // quilt, written while the trip still crossed a night): the plan wrote them,
     // so the plan drops them. A row the USER added is never touched — hiding the
-    // section was the symptom this pass removes the cause of.
-    try { gearPackDropOutOfShapePlanRows(); } catch (_) { /* the shape gate still hides it */ }
+    // section was the symptom this pass removes the cause of. Forced here so a
+    // fresh card always states the shape it is painting under; every later
+    // re-paint reconciles through `_gpReconcileShape`'s signature instead.
+    _gpReconcileShape(true);
     // …and a packed row whose CLOSET item was deleted goes too, BEFORE the
     // paint reads the checklist: `gearPackPurgeRemovedClosetItems` only drops
     // rows the pack recorded as owned (a placeholder the user typed was never in
