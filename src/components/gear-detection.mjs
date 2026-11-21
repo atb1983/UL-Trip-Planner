@@ -46,6 +46,12 @@
  *   • tempBandsFor(text) / activitiesFor(text) expose those same parsers, so
  *     an import column written in the file's own words can be normalized to
  *     the app's vocabulary instead of being stored as prose.
+ *   • weightType (0 carry / 1 worn / 2 consumable) is read from expressed
+ *     intent in the text ('worn weight', 'consumable', 'carried in pack')
+ *     before falling back to the category's default, and a waterproof
+ *     construction ('waterproof', 'Gore-Tex', 'hardshell', 'taped seams')
+ *     adds the 'waterproof' tag the closet filters on plus a `waterproof`
+ *     boolean on the result.
  *
  * Extending: add a rule to CATEGORY_RULES, a name to BRANDS, a weight to
  * SUB_WEIGHTS — that's it. Tests live in gear-detection.tests.js.
@@ -711,6 +717,29 @@
     return ids.length ? ids.join(';') : null;
   }
 
+  // ─────────────────────────────────────────────────────────────────────
+  // 5b-iii. WEIGHT TYPE & WATERPROOFING FROM THE ITEM'S OWN WORDS.
+  //
+  // A row's description states what the number means — 'worn weight',
+  // 'carried in the pack', 'consumable' — and whether the item is actually
+  // waterproof. The category rule supplies the default (clothing is worn,
+  // sleep is carried); an explicit statement replaces it. Waterproofing is a
+  // TAG in this app (the gear dialog and the seeded pack kit both carry a
+  // 'waterproof' tag), so detection adds that tag rather than a second field.
+  // ─────────────────────────────────────────────────────────────────────
+  function _detectWeightType(text) {
+    var s = String(text || '');
+    if (/\b(consumables?|consumed|counts as consumable)\b/i.test(s)) return 2;
+    if (/\b(worn|wearing|counts as worn|worn weight)\b/i.test(s)) return 1;
+    if (/\b(carried|carrying|carry weight|base weight|counts as carry)\b/i.test(s)) return 0;
+    return null; // no expressed intent — the category default answers
+  }
+
+  function _detectWaterproof(text) {
+    return /\b(water[- ]?proof|rainproof|impermeable|gore[- ]?tex|gtx|hardshell|taped seams?)\b/i
+      .test(String(text || ''));
+  }
+
   // Hint ids first, then the broader name-rule answer; 'any' only when
   // neither said anything.
   function _mergeActivities(primary, secondary) {
@@ -761,6 +790,13 @@
     var bestTemp = tempHint || (category ? _detectBestForTemp(name, category, rule && rule.bestForTemp) : 'any');
     var actHint = _activityHintIds(name);
     var bestAct = _mergeActivities(actHint, category ? _detectBestForActivity(name, category) : '');
+    // Expressed intent beats the category default; a description that says
+    // "carried in the pack" is telling us the layer is spare, not worn.
+    var statedWeightType = _detectWeightType(name);
+    var weightType = statedWeightType != null ? statedWeightType : (rule ? rule.weightType : 0);
+    var waterproof = _detectWaterproof(name);
+    var tags = rule ? rule.tags.slice() : [];
+    if (waterproof && tags.indexOf('waterproof') === -1) tags.push('waterproof');
 
     return {
       name: name,
@@ -773,10 +809,11 @@
       // advisory read. Undefined for non-backpacks.
       capacityL: capacityL,
       comfortWeightG: comfortWeightG,
-      weightType: rule ? rule.weightType : 0,
+      weightType: weightType,
       bestForTemp: bestTemp,
       bestForActivity: bestAct,
-      tags: rule ? rule.tags.slice() : [],
+      waterproof: waterproof,
+      tags: tags,
       weightEstimateGrams: grams,
       weightLabel: grams ? '~' + grams + ' g' : '',
       // No client-side photo URL: the dialog resolves the ACTUAL first

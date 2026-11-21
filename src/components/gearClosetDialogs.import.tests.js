@@ -57,6 +57,7 @@ async function main() {
   win._parsedCSVRows = [
     ['Decathlon', 'pants', '', 'Beige Pants', '314', '', ''],
     ['Salomon', '1-layer', 'Comfort zone: 11º to 6º', 'Running Shirt', '120', '11º to 6º', 'Trail running'],
+    ['Arc\'teryx', '3-layer', 'Waterproof hardshell, worn weight', 'Beta Jacket', '455', '', ''],
   ];
 
   dialogs.globalTriggerSyncFromModal();
@@ -92,7 +93,49 @@ async function main() {
   assert.ok(String(shirt[col('tags')]).split(';').indexOf('1-layer') !== -1,
     'the layer notation is kept as a tag (got ' + shirt[col('tags')] + ')');
 
-  console.log('gearClosetDialogs.import.tests.js: settings-file import classification verified');
+  // Construction and expressed weight intent travel with the row.
+  const jacket = rows.find((r) => r[col('item')] === 'Beta Jacket');
+  assert.ok(jacket, 'the jacket row is uploaded');
+  assert.equal(jacket[col('subcategory')], 'Clothing 🧥>Shell', '3-layer → Shell');
+  assert.ok(String(jacket[col('tags')]).split(';').indexOf('waterproof') !== -1,
+    'a waterproof construction is kept as a tag (got ' + jacket[col('tags')] + ')');
+  assert.equal(jacket[col('markedAsWeightType')], '1',
+    'an expressed worn weight is stored as the weight-type flag');
+
+  // ── JSON pack document ──────────────────────────────────────────────
+  // The JSON branch used to call an RPC with no server handler, so a JSON
+  // import always failed. It now projects the document's items onto the same
+  // grid and uploads them through the same classified batch path.
+  calls.length = 0;
+  win._isCSVMode = false;
+  win._parsedCSVRows = [];
+  win._packWizardFileData = JSON.stringify({
+    items: [
+      { name: 'Merino Socks', category: 'socks', weight: 50 },
+      { name: 'Beta Jacket', category: '3-layer', weight: 455, description: 'Waterproof hardshell, worn weight' },
+    ],
+  });
+
+  dialogs.globalTriggerSyncFromModal();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  assert.equal(calls.length, 1, 'the JSON items upload as one batch (got ' + calls.length + ')');
+  assert.equal(calls[0].method, 'importGearBatch', 'the JSON import uses the same RPC as CSV');
+  const jsonRows = calls[0].rows;
+  const jsonCol = (name) => calls[0].headers.indexOf(name);
+  const socks = jsonRows.find((r) => r[jsonCol('item')] === 'Merino Socks');
+  assert.ok(socks, 'the JSON item is uploaded');
+  assert.equal(socks[jsonCol('category')], 'Clothing 🧥', 'socks → Clothing');
+  assert.equal(socks[jsonCol('subcategory')], 'Clothing 🧥>Socks', 'socks → canonical Socks token');
+  const jsonJacket = jsonRows.find((r) => r[jsonCol('item')] === 'Beta Jacket');
+  assert.equal(jsonJacket[jsonCol('subcategory')], 'Clothing 🧥>Shell', 'JSON 3-layer → Shell');
+  assert.ok(String(jsonJacket[jsonCol('tags')]).split(';').indexOf('waterproof') !== -1,
+    'JSON waterproof construction is kept as a tag');
+  assert.equal(jsonJacket[jsonCol('markedAsWeightType')], '1',
+    'JSON worn weight is stored as the weight-type flag');
+
+  console.log('gearClosetDialogs.import.tests.js: settings-file CSV + JSON import classification verified');
 }
 
 main().catch((err) => {

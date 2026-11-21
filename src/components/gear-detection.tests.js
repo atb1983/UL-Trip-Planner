@@ -208,9 +208,21 @@ function run() {
     assert.equal(det.tempBandsFor('any'), null, 'a non-temperature value is left alone');
     assert.equal(det.activitiesFor('Trail running'), 'running',
       'activitiesFor exposes the parser for an import column');
+
+    // Weight type and waterproofing are stated properties too.
+    assert.equal(det.detect('Merino T-Shirt').waterproof, false, 'a plain garment is not waterproof');
+    const wp = det.detect('Waterproof Hardshell Jacket');
+    assert.equal(wp.waterproof, true, 'a waterproof construction is detected');
+    assert.ok(wp.tags.indexOf('waterproof') !== -1, '…and carried as the tag the closet filters on');
+    assert.equal(det.detect('Rain Shell, carried in pack').weightType, 0,
+      'an expressed carry intent overrides the clothing default');
+    assert.equal(det.detect('Sleeping bag, worn weight').weightType, 1,
+      'an expressed worn intent overrides the sleep default');
+    assert.equal(det.detect('Fuel canister, consumable').weightType, 2,
+      'an expressed consumable intent wins');
   }
 
-  console.log('gear-detection.tests.js: 70 assertions passed');
+  console.log('gear-detection.tests.js: 76 assertions passed');
 }
 
 if (require.main === module) run();

@@ -142,8 +142,91 @@ function _gcClassifyImportRows(rows, targetHeaders) {
     }
 
     if (res.tag) cells[idx.tags] = _gcAppendTag(cells[idx.tags], res.tag);
+    // Waterproofing travels as the tag the closet filters on, and the weight
+    // type fills the column importGearBatch persists as markedAsWeightType.
+    if (res.detected && res.detected.waterproof) {
+      cells[idx.tags] = _gcAppendTag(cells[idx.tags], 'waterproof');
+    }
+    var wt = String(cells[idx.markedAsWeightType] == null ? '' : cells[idx.markedAsWeightType]).trim();
+    if (wt === '' && res.detected && res.detected.weightType != null) {
+      cells[idx.markedAsWeightType] = String(res.detected.weightType);
+    }
     return cells;
   });
+}
+
+// A JSON gear export is a tree: a bare array, a pack document whose `items`
+// hold the rows, or a category list whose groups hold them. Walk it and keep
+// every object that names an item — a container with an `items` array is a
+// group, never a row itself.
+function _gcJsonItemNodes(node, out) {
+  if (Array.isArray(node)) {
+    node.forEach(function (n) { _gcJsonItemNodes(n, out); });
+    return;
+  }
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node.items)) {
+    _gcJsonItemNodes(node.items, out);
+    return;
+  }
+  var name = String(node.name || node.item || node.Item || node.Name || '').trim();
+  if (name) out.push(node);
+}
+
+function _gcJsonItems(parsed) {
+  var out = [];
+  if (Array.isArray(parsed)) {
+    _gcJsonItemNodes(parsed, out);
+    return out;
+  }
+  if (!parsed || typeof parsed !== 'object') return out;
+  var keys = ['items', 'gear', 'gearItems', 'gear_items', 'list', 'pack', 'categories'];
+  var touched = false;
+  keys.forEach(function (k) {
+    if (parsed[k] && (Array.isArray(parsed[k]) || typeof parsed[k] === 'object')) {
+      _gcJsonItemNodes(parsed[k], out);
+      touched = true;
+    }
+  });
+  if (!touched) _gcJsonItemNodes(parsed, out);
+  return out;
+}
+
+function _gcJsonPick(node, keys) {
+  for (var i = 0; i < keys.length; i++) {
+    var v = node[keys[i]];
+    if (v !== undefined && v !== null && String(v).trim() !== '') return String(v).trim();
+  }
+  return '';
+}
+
+// Project one JSON item onto the same header grid the CSV path builds, so one
+// classifier and one uploader serve both file formats.
+function _gcJsonImportRows(parsed, targetHeaders) {
+  var itemIdx = targetHeaders.indexOf('item');
+  return _gcJsonItems(parsed).map(function (item) {
+    var record = {
+      item: _gcJsonPick(item, ['name', 'item', 'Name', 'Item']),
+      brand: _gcJsonPick(item, ['brand', 'Brand']),
+      category: _gcJsonPick(item, ['category', 'Category', 'group']),
+      subcategory: _gcJsonPick(item, ['subcategory', 'subCategory', 'SubCategory', 'sub']),
+      description: _gcJsonPick(item, ['description', 'desc', 'notes', 'Notes', 'Description']),
+      imageUrl: _gcJsonPick(item, ['imageUrl', 'imgUrl', 'image', 'img', 'photo']),
+      listSubtitle: _gcJsonPick(item, ['displayName', 'listSubtitle', 'listSubtitle']),
+      listTitle: _gcJsonPick(item, ['listTitle', 'title', 'model']),
+      markedAsWeightType: _gcJsonPick(item, ['markedAsWeightType', 'weightType', 'weight_type']),
+      price: _gcJsonPick(item, ['price', 'Price']),
+      quantity: _gcJsonPick(item, ['quantity', 'qty', 'count']),
+      unit: _gcJsonPick(item, ['unit', 'Unit']),
+      url: _gcJsonPick(item, ['url', 'link', 'Url', 'URL']),
+      weight: _gcJsonPick(item, ['weight', 'Weight', 'weightGrams', 'grams']),
+      bestForTemp: _gcJsonPick(item, ['bestForTemp', 'temperature', 'temp', 'tempRange']),
+      bestForActivity: _gcJsonPick(item, ['bestForActivity', 'activity']),
+      tags: _gcJsonPick(item, ['tags', 'tag']),
+    };
+    // The grid is string cells, like the CSV path.
+    return targetHeaders.map(function (h) { return record[h] == null ? '' : String(record[h]); });
+  }).filter(function (cells) { return itemIdx !== -1 && cells[itemIdx]; });
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -273,6 +356,71 @@ export function globalTriggerSyncFromModal() {
   if (readyState) readyState.style.display = 'none';
   if (syncingState) syncingState.style.display = 'flex';
 
+  // One uploader for both file formats. CSV rows and JSON pack items are
+  // projected onto the same header grid, classified by the same function, and
+  // written in the same batches through importGearBatch. The JSON branch used
+  // to call importFullPackWizardLibrary, an RPC with no server handler, so a
+  // JSON file always failed after pretending to sync; it now reaches the same
+  // closet the CSV import writes.
+  var targetHeaders = [
+    'brand', 'category', 'description', 'imageUrl', 'item',
+    'listSubtitle', 'listTitle', 'markedAsWeightType', 'price',
+    'quantity', 'unit', 'url', 'weight',
+    // The canonical pair, the ratings detection derives and the weight type
+    // are written too — importGearBatch maps every one of these by header name.
+    'subcategory', 'bestForTemp', 'bestForActivity', 'tags'
+  ];
+  var mappedRows = [];
+  var batchSize = 50;
+  var currentIdx = 0;
+  var totalRows = 0;
+
+  function uploadNextBatch() {
+    if (currentIdx >= totalRows) {
+      if (progressBar) progressBar.style.width = '100%';
+      if (progressPercent) progressPercent.innerText = '100%';
+      if (progressStatus) progressStatus.innerText = 'Done!';
+
+      setTimeout(function() {
+        if (syncingState) syncingState.style.display = 'none';
+        if (successState) successState.style.display = 'flex';
+        if (successMsg) successMsg.innerText = 'Successfully imported ' + totalRows + ' items!';
+
+        // Clear settings file selection state
+        window._parsedCSVRows = null;
+        window._packWizardFileData = '';
+        window._isCSVMode = false;
+        var settingsStatus = document.getElementById('settings-pw-status');
+        var settingsSyncBtn = document.getElementById('settings-pw-sync-btn');
+        var fileInput = document.getElementById('settings-pw-file');
+        if (settingsStatus) settingsStatus.innerText = "No file selected";
+        if (settingsSyncBtn) settingsSyncBtn.disabled = true;
+        if (fileInput) fileInput.value = '';
+      }, 300);
+      return;
+    }
+
+    var batch = mappedRows.slice(currentIdx, currentIdx + batchSize);
+    var isFirst = (currentIdx === 0);
+    var percent = Math.min(100, Math.round((currentIdx / totalRows) * 100));
+
+    if (progressBar) progressBar.style.width = percent + '%';
+    if (progressPercent) progressPercent.innerText = percent + '%';
+    if (progressStatus) {
+      progressStatus.innerText = 'Uploaded ' + currentIdx + ' of ' + totalRows + ' items...';
+    }
+
+    window.API.rpc('importGearBatch', targetHeaders, batch, isFirst)
+      .then(function() {
+        currentIdx += batchSize;
+        uploadNextBatch();
+      })
+      .catch(function(err) {
+        if (typeof window.globalShowToast === 'function') window.globalShowToast(_gcdTf('toast.gear.importFailedAt','Import failed at item {n}: {msg}',{n:currentIdx,msg:(err&&err.message)||err||''}), 'error');
+        globalCloseImportDialog();
+      });
+  }
+
   if (window._isCSVMode) {
     var rows = window._parsedCSVRows;
     if (!rows || rows.length === 0) {
@@ -281,18 +429,10 @@ export function globalTriggerSyncFromModal() {
       return;
     }
 
-    var headers = window._csvHeaders;
-    var targetHeaders = [
-      'brand', 'category', 'description', 'imageUrl', 'item',
-      'listSubtitle', 'listTitle', 'markedAsWeightType', 'price',
-      'quantity', 'unit', 'url', 'weight',
-      // The canonical pair and the ratings detection derives are written too —
-      // importGearBatch maps every one of these columns by header name.
-      'subcategory', 'bestForTemp', 'bestForActivity', 'tags'
-    ];
+    var headers = window._csvHeaders || [];
     var colMap = targetHeaders.map(function(h) { return headers.indexOf(h.toLowerCase()); });
 
-    var mappedRows = rows.map(function(r) {
+    mappedRows = rows.map(function(r) {
       return colMap.map(function(idx, colIdx) {
         if (targetHeaders[colIdx] === 'listSubtitle' || targetHeaders[colIdx] === 'listTitle') {
           return '';
@@ -304,57 +444,6 @@ export function globalTriggerSyncFromModal() {
 
     // Same classification as the ImportDialog, before anything is uploaded.
     mappedRows = _gcClassifyImportRows(mappedRows, targetHeaders);
-
-    var batchSize = 50;
-    var currentIdx = 0;
-    var totalRows = mappedRows.length;
-
-    function uploadNextBatch() {
-      if (currentIdx >= totalRows) {
-        if (progressBar) progressBar.style.width = '100%';
-        if (progressPercent) progressPercent.innerText = '100%';
-        if (progressStatus) progressStatus.innerText = 'Done!';
-
-        setTimeout(function() {
-          if (syncingState) syncingState.style.display = 'none';
-          if (successState) successState.style.display = 'flex';
-          if (successMsg) successMsg.innerText = 'Successfully imported ' + totalRows + ' items!';
-
-          // Clear settings file selection state
-          window._parsedCSVRows = null;
-          window._isCSVMode = false;
-          var settingsStatus = document.getElementById('settings-pw-status');
-          var settingsSyncBtn = document.getElementById('settings-pw-sync-btn');
-          var fileInput = document.getElementById('settings-pw-file');
-          if (settingsStatus) settingsStatus.innerText = "No file selected";
-          if (settingsSyncBtn) settingsSyncBtn.disabled = true;
-          if (fileInput) fileInput.value = '';
-        }, 300);
-        return;
-      }
-
-      var batch = mappedRows.slice(currentIdx, currentIdx + batchSize);
-      var isFirst = (currentIdx === 0);
-      var percent = Math.min(100, Math.round((currentIdx / totalRows) * 100));
-
-      if (progressBar) progressBar.style.width = percent + '%';
-      if (progressPercent) progressPercent.innerText = percent + '%';
-      if (progressStatus) {
-        progressStatus.innerText = 'Uploaded ' + currentIdx + ' of ' + totalRows + ' items...';
-      }
-
-      window.API.rpc('importGearBatch', targetHeaders, batch, isFirst)
-        .then(function() {
-          currentIdx += batchSize;
-          uploadNextBatch();
-        })
-        .catch(function(err) {
-          if (typeof window.globalShowToast === 'function') window.globalShowToast(_gcdTf('toast.gear.importFailedAt','Import failed at item {n}: {msg}',{n:currentIdx,msg:(err&&err.message)||err||''}), 'error');
-          globalCloseImportDialog();
-        });
-    }
-
-    uploadNextBatch();
   } else {
     var inputData = (window._packWizardFileData || '').trim();
     if (!inputData) {
@@ -363,40 +452,22 @@ export function globalTriggerSyncFromModal() {
       return;
     }
 
-    if (progressBar) progressBar.style.width = '50%';
-    if (progressPercent) progressPercent.innerText = '50%';
-    if (progressStatus) {
-      progressStatus.innerText = 'Syncing JSON data...';
-    }
+    if (progressStatus) progressStatus.innerText = 'Syncing JSON data...';
 
-    var handleSuccess = function(msg) {
-      if (progressBar) progressBar.style.width = '100%';
-      if (progressPercent) progressPercent.innerText = '100%';
-
-      setTimeout(function() {
-        if (syncingState) syncingState.style.display = 'none';
-        if (successState) successState.style.display = 'flex';
-        if (successMsg) successMsg.innerText = msg;
-
-        window._packWizardFileData = '';
-        var settingsStatus = document.getElementById('settings-pw-status');
-        var settingsSyncBtn = document.getElementById('settings-pw-sync-btn');
-        var fileInput = document.getElementById('settings-pw-file');
-        if (settingsStatus) settingsStatus.innerText = "No file selected";
-        if (settingsSyncBtn) settingsSyncBtn.disabled = true;
-        if (fileInput) fileInput.value = '';
-      }, 300);
-    };
-
-    var handleFailure = function(err) {
-      if (typeof window.globalShowToast === 'function') window.globalShowToast(_gcdTf('toast.gear.syncFailed','Sync failed: {msg}',{msg:err&&err.message||''}), 'error');
+    var parsedJson = null;
+    try { parsedJson = JSON.parse(inputData); } catch (_) { parsedJson = null; }
+    mappedRows = parsedJson
+      ? _gcClassifyImportRows(_gcJsonImportRows(parsedJson, targetHeaders), targetHeaders)
+      : [];
+    if (mappedRows.length === 0) {
+      if (typeof window.globalShowToast === 'function') window.globalShowToast(_gcdT('toast.gear.selectFile','Please select a file first.'), 'error');
       globalCloseImportDialog();
-    };
-
-    window.API.rpc('importFullPackWizardLibrary', inputData)
-      .then(handleSuccess)
-      .catch(handleFailure);
+      return;
+    }
   }
+
+  totalRows = mappedRows.length;
+  uploadNextBatch();
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
