@@ -70,6 +70,18 @@ function _gcSubToken(sub, category) {
   return id + '>' + norm;
 }
 
+// Same payload hygiene the ImportDialog applies before every RPC: the batch
+// schema accepts strings only and caps each cell at 5000 characters. A
+// PackWizard export can carry image URLs past that cap, and one oversized cell
+// used to reject the entire batch (user report: the whole import failed).
+function _gcPayloadCell(c) {
+  if (c === null || c === undefined) return '';
+  if (typeof c === 'boolean') return c ? '1' : '0';
+  if (typeof c === 'number') return Number.isFinite(c) ? String(c) : '';
+  var s = String(c);
+  return s.length > 5000 ? s.slice(0, 5000) : s;
+}
+
 function _gcAppendTag(existing, value) {
   var list = Array.isArray(existing)
     ? existing.slice()
@@ -173,7 +185,7 @@ function _gcClassifyImportRows(rows, targetHeaders, opts) {
     if (wt === '' && res.detected && res.detected.weightType != null) {
       cells[idx.markedAsWeightType] = String(res.detected.weightType);
     }
-    return cells;
+    return cells.map(_gcPayloadCell);
   });
 }
 

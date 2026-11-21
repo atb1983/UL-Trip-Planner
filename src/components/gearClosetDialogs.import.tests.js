@@ -53,11 +53,12 @@ async function main() {
   const dialogs = await import(pathToFileURL(path.join(__dirname, 'gearClosetDialogs.mjs')).href);
 
   win._isCSVMode = true;
-  win._csvHeaders = ['brand', 'category', 'description', 'item', 'weight', 'bestfortemp', 'bestforactivity'];
+  win._csvHeaders = ['brand', 'category', 'description', 'item', 'weight', 'bestfortemp', 'bestforactivity', 'imageurl'];
   win._parsedCSVRows = [
-    ['Decathlon', 'pants', '', 'Beige Pants', '314', '', ''],
-    ['Salomon', '1-layer', 'Comfort zone: 11º to 6º', 'Running Shirt', '120', '11º to 6º', 'Trail running'],
-    ['Arc\'teryx', '3-layer', 'Waterproof hardshell, worn weight', 'Beta Jacket', '455', '', ''],
+    ['Decathlon', 'pants', '', 'Beige Pants', '314', '', '', ''],
+    ['Salomon', '1-layer', 'Comfort zone: 11º to 6º', 'Running Shirt', '120', '11º to 6º', 'Trail running', ''],
+    ['Arc\'teryx', '3-layer', 'Waterproof hardshell, worn weight', 'Beta Jacket', '455', '', '', ''],
+    ['NoBrand', 'pants', '', 'Long Image Test', '100', '', '', 'data:image/webp;base64,' + 'A'.repeat(6000)],
   ];
 
   dialogs.globalTriggerSyncFromModal();
@@ -101,6 +102,18 @@ async function main() {
     'a waterproof construction is kept as a tag (got ' + jacket[col('tags')] + ')');
   assert.equal(jacket[col('markedAsWeightType')], '1',
     'an expressed worn weight is stored as the weight-type flag');
+
+  // A PackWizard export embeds images as data: URIs, and importGearBatch caps
+  // every cell at 5000 chars — one oversized cell used to reject the batch.
+  const longRow = rows.find((r) => r[col('item')] === 'Long Image Test');
+  assert.equal(longRow[col('imageUrl')].length, 5000,
+    'an oversized image cell is truncated to the RPC cap');
+  const schemas = await import(pathToFileURL(path.join(__dirname, '../../server/rpc-schemas.js')).href);
+  const S = schemas.rpcSchemas || schemas.default || schemas;
+  const parsedBatch = S.importGearBatch.safeParse([calls[0].headers, calls[0].rows, true]);
+  assert.ok(parsedBatch.success,
+    'the uploaded batch passes importGearBatch validation: '
+      + (parsedBatch.success ? '' : JSON.stringify(parsedBatch.error.issues.slice(0, 3))));
 
   // ── JSON pack document ──────────────────────────────────────────────
   // The JSON branch used to call an RPC with no server handler, so a JSON
