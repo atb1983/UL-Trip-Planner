@@ -3170,6 +3170,24 @@ function _wireAtfDayPills(slotEl, props) {
  * (a hand-typed itinerary), and the status card must not offer a map that would
  * come up empty — hence the filter here as well.
  */
+// A GeoJSON routeFeature → the [{lat, lon}] shape `projectRouteSvg` takes.
+// Coordinates are [lon, lat, (elev)] in GeoJSON order; a malformed vertex is
+// skipped rather than projected as NaN. Empty when there is no LineString.
+function _atfRouteGeometryPoints(feature) {
+  var coords = (feature && feature.geometry && Array.isArray(feature.geometry.coordinates))
+    ? feature.geometry.coordinates : null;
+  if (!coords) return [];
+  var pts = [];
+  for (var i = 0; i < coords.length; i++) {
+    var c = coords[i];
+    if (!Array.isArray(c) || c.length < 2) continue;
+    var lon = Number(c[0]), lat = Number(c[1]);
+    if (!isFinite(lat) || !isFinite(lon)) continue;
+    pts.push({ lat: lat, lon: lon });
+  }
+  return pts;
+}
+
 function _atfRouteMapPoints(route) {
   var pts = [];
   var wps = (route && Array.isArray(route.waypoints)) ? route.waypoints : [];
@@ -3214,9 +3232,13 @@ function _atfRouteMapPoints(route) {
  * `_openAtfTripMap`) serves this door too — no second map path, no second
  * destination.
  */
-function _atfRouteThumbHtml(waypoints) {
+function _atfRouteThumbHtml(waypoints, routeFeature) {
   if (!_pluginEnabled('map')) return '';
-  var pts = _atfRouteMapPoints({ waypoints: waypoints });
+  // The real path first: a route's geometry is the line the map opens, and its
+  // waypoints may be just the two ends. Falling back to the stops is for a
+  // hand-built chain that has no calculated line at all.
+  var pts = _atfRouteGeometryPoints(routeFeature);
+  if (pts.length < 2) pts = _atfRouteMapPoints({ waypoints: waypoints });
   if (pts.length < 2) return '';
   var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
   if (!RH || typeof RH.projectRouteSvg !== 'function') return '';
@@ -3819,6 +3841,11 @@ function mountActiveTripFull(slotEl, props) {
   // Real route data (draft.routeId → SavedRoutesPanel) or the draft distance.
   var routeWps = [];
   var routeDist = null;
+  // The calculated LINE, when the route has one. Stops are not a route:
+  // a saved/calculated route keeps only its endpoints as waypoints while the
+  // geometry holds the actual path, so drawing the stops gives a straight line
+  // between two pins (user report).
+  var routeFeature = (route && route.routeFeature) ? route.routeFeature : null;
   if (route && Array.isArray(route.waypoints)) {
     for (var rwi = 0; rwi < route.waypoints.length; rwi++) {
       var rwp = route.waypoints[rwi];
@@ -3885,6 +3912,9 @@ function mountActiveTripFull(slotEl, props) {
       if (_RH && typeof _RH.resolveActiveRoute === 'function') {
         var _resolved = _RH.resolveActiveRoute(draft, { synthesize: true });
         var _resolvedWps = (_resolved && Array.isArray(_resolved.waypoints)) ? _resolved.waypoints : [];
+        // The resolver carries the inline/saved route's geometry alongside the
+        // stops, so the thumbnail can draw the line this trip is actually on.
+        if (_resolved && _resolved.routeFeature) routeFeature = _resolved.routeFeature;
         for (var _rwi2 = 0; _rwi2 < _resolvedWps.length; _rwi2++) {
           var _rw2 = _resolvedWps[_rwi2] || {};
           routeWps.push({
@@ -5139,7 +5169,7 @@ function mountActiveTripFull(slotEl, props) {
           // The whole tab's shape, first: a static picture of the route that is
           // itself the door to the full map (user request). Absent unless two
           // located stops exist, so the tab never opens onto an empty map.
-          _atfRouteThumbHtml(routeWps) +
+          _atfRouteThumbHtml(routeWps, routeFeature) +
           (state === 'active' ? (
             // A trip with NO placed point has nothing to progress through: it
             // gets the SAME empty state the itinerary branch shows instead of a
