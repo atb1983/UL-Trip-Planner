@@ -319,6 +319,10 @@ var TP_CSS = ''
   // is a ratio, so it wears a chip to read as a counter rather than another
   // measurement. Tabular figures keep the row from shifting as it changes.
   + '.tp-metric-badge{display:inline-flex;align-items:center;justify-content:center;min-width:34px;padding:1px 6px;border-radius:999px;background:rgba(45,212,191,0.12);border:1px solid rgba(45,212,191,0.28);color:var(--text-primary,#f8fafc);font-family:var(--font-display,"Sora",sans-serif);font-size:10.5px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}'
+  // Resupply chip on the water cell: the legs need water gathered on the way,
+  // so the figure is not the whole story. Amber, because it is the same
+  // "gather on the way" warning the resupply row states in words.
+  + '.tp-metric-resupply{display:inline-flex;align-items:center;gap:1px;padding:0 4px;border-radius:999px;background:rgba(251,191,36,0.14);border:1px solid rgba(251,191,36,0.32);color:#fde68a;font-size:9px;font-weight:800;line-height:1.4;font-variant-numeric:tabular-nums}'
   // The live water cell is a BUTTON (user request 2026-11-21): the row's cells
   // are otherwise plain text, so a real button would have arrived with the
   // platform's chrome. Reset it to the cell it already looked like, and give it
@@ -2463,6 +2467,73 @@ function readMealShoppingGap(draft) {
     if (toBuy > total) toBuy = total;
     return { total: total, owned: total - toBuy, toBuy: toBuy };
   } catch (_) { return null; }
+}
+
+// ── The live row's hydration numbers ──────────────────────────────────────
+// Water is stated as LOGGED of PACKED, meals as logged of the plan's own picks
+// (user request 2026-11-21: "this info should come from the hydration and
+// nutrition and what the user has packed"). Every figure comes from a seam that
+// already owns it — the intake event log the timeline and Nearby Trails write,
+// the Water Carry step the planner stores, the scenario's resupply legs, and the
+// meal store's own picks + day map — so this row cannot invent a second answer.
+// A missing seam yields 0 rather than a guess.
+function readHnpLive(draft, packedL) {
+  var out = { waterLoggedL: 0, waterPackedL: 0, waterResupply: 0, mealsLogged: 0, mealsTotal: 0 };
+  try {
+    var J = (typeof window !== 'undefined') ? window.JournalService : null;
+    if (J && typeof J.readIntake === 'function') {
+      var entries = J.readIntake() || [];
+      for (var i = 0; i < entries.length; i++) {
+        var e = entries[i] || {};
+        if (e.kind !== 'water') continue;
+        var ml = Number(e.amountMl);
+        if (isFinite(ml) && ml > 0) out.waterLoggedL += ml / 1000;
+      }
+    }
+  } catch (_) { out.waterLoggedL = 0; }
+  try {
+    var scen = readHydrationResult(draft);
+    out.waterPackedL = (packedL != null) ? (Number(packedL) || 0)
+      : ((scen && Number(scen.totalWater) > 0) ? Number(scen.totalWater) : 0);
+    var rs = scen && scen.resupply;
+    if (rs) {
+      out.waterResupply = Math.max(0, Math.round(Number(rs.totalResupplyPoints) || 0));
+      if (!(out.waterResupply > 0) && Array.isArray(rs.legsNeedingResupply)) {
+        out.waterResupply = rs.legsNeedingResupply.length;
+      }
+    }
+  } catch (_) { out.waterResupply = 0; }
+  try {
+    var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
+    if (M && typeof M.getSelection === 'function') {
+      var key = '';
+      try { key = (typeof M.surfaceTripKey === 'function') ? (M.surfaceTripKey(draft) || '') : ''; } catch (_) { key = ''; }
+      if (!key) { try { key = (typeof M.mealTripKey === 'function') ? (M.mealTripKey(draft) || '') : ''; } catch (_) { key = ''; } }
+      var sel = M.getSelection(key) || {};
+      var lib = (typeof M.listLibrary === 'function') ? (M.listLibrary() || []) : [];
+      var byId = {};
+      for (var l = 0; l < lib.length; l++) { if (lib[l] && lib[l].id) byId[lib[l].id] = lib[l]; }
+      var names = [];
+      for (var id in sel) {
+        if (!Object.prototype.hasOwnProperty.call(sel, id)) continue;
+        if (!(Number(sel[id]) > 0)) continue;
+        var meal = byId[id];
+        if (!meal) continue;
+        var nm = String(meal.name || (meal.en && meal.en.name) || '').trim();
+        if (nm) names.push(nm);
+      }
+      out.mealsTotal = names.length;
+      var store = (typeof window !== 'undefined') ? window.hnpConsumptionStore : null;
+      if (names.length && store && typeof store.getConsumption === 'function') {
+        var d = new Date();
+        var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+        var iso = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+        var day = store.getConsumption(iso) || {};
+        for (var ni = 0; ni < names.length; ni++) if (day[names[ni]] === true) out.mealsLogged++;
+      }
+    }
+  } catch (_) { out.mealsTotal = 0; out.mealsLogged = 0; }
+  return out;
 }
 
 function readHydrationResult(draft) {
@@ -5714,33 +5785,34 @@ function mountTripDialerWidget(slotEl, props) {
     var sunTxt = sunState.txt;
     var scen = (typeof window !== 'undefined' && window.HydrationScenarioCalculator && typeof window.HydrationScenarioCalculator.tripDraftScenario === 'function' && typeof window.HydrationScenarioCalculator.calculate === 'function') ? window.HydrationScenarioCalculator.calculate(window.HydrationScenarioCalculator.tripDraftScenario(draft || {})) : null;
     var waterTxt = (!scen || typeof scen.totalWater !== 'number' || !(scen.totalWater > 0)) ? '—' : (Math.round(scen.totalWater * 10) / 10) + 'L';
-    // MEALS BADGE (user request 2026-11-21): how much of the day's plan is
-    // logged, stated beside the water cell it belongs with. The count comes from
-    // the ONE consumption store the panel, the Log tab and the widgets all write
-    // (`getConsumptionCount`), so this badge cannot disagree with them; an empty
-    // plan states — rather than a "0/0" that reads like nothing was done.
-    var mealsCount = { consumed: 0, total: 0 };
-    try {
-      var _mealsStore = (typeof window !== 'undefined') ? window.hnpConsumptionStore : null;
-      if (_mealsStore && typeof _mealsStore.getConsumptionCount === 'function') {
-        var _todayISO = (function () {
-          var d = new Date();
-          var p = function (n) { return (n < 10 ? '0' : '') + n; };
-          return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
-        })();
-        var _mc = _mealsStore.getConsumptionCount(_todayISO) || null;
-        if (_mc) mealsCount = { consumed: Number(_mc.consumed) || 0, total: Number(_mc.total) || 0 };
-      }
-    } catch (_) { mealsCount = { consumed: 0, total: 0 }; }
-    var mealsTxt = mealsCount.total > 0 ? (mealsCount.consumed + '/' + mealsCount.total) : '—';
+    // THE LIVE ROW STATES THE HYDRATION PLAN (user request 2026-11-21): water as
+    // LOGGED of PACKED — plus the resupply stops the legs need — and meals as
+    // logged of the plan's own picks (what the user actually carries).
+    var hnpLive = readHnpLive(draft, readCarriedWaterAdjust(draft));
+    var _wL = function (v) { return String(Math.round((Number(v) || 0) * 10) / 10); };
+    waterTxt = hnpLive.waterPackedL > 0
+      ? _wL(hnpLive.waterLoggedL) + '/' + _wL(hnpLive.waterPackedL) + 'L'
+      : (hnpLive.waterLoggedL > 0 ? _wL(hnpLive.waterLoggedL) + 'L' : '—');
+    var waterResupplyTxt = hnpLive.waterResupply > 0
+      ? _t(locale, 'dashboard.widget.tripDialer.waterResupplyAria', '{n} resupply stops on the way')
+        .replace('{n}', String(hnpLive.waterResupply))
+      : '';
+    var waterAria = hnpLive.waterPackedL > 0
+      ? _t(locale, 'dashboard.widget.tripDialer.waterLogAria', 'Water · {logged} of {packed} L logged')
+        .replace('{logged}', _wL(hnpLive.waterLoggedL)).replace('{packed}', _wL(hnpLive.waterPackedL))
+      : _t(locale, 'dashboard.widget.tripDialer.waterLogOnlyAria', 'Water · {logged} L logged')
+        .replace('{logged}', _wL(hnpLive.waterLoggedL));
+    if (waterResupplyTxt) waterAria += ' · ' + waterResupplyTxt;
+    var mealsTxt = hnpLive.mealsTotal > 0 ? (hnpLive.mealsLogged + '/' + hnpLive.mealsTotal) : '—';
     var mealsAria = _t(locale, 'dashboard.widget.tripDialer.mealsBadgeAria', 'Meals · {n} of {t} logged')
-      .replace('{n}', String(mealsCount.consumed)).replace('{t}', String(mealsCount.total));
+      .replace('{n}', String(hnpLive.mealsLogged)).replace('{t}', String(hnpLive.mealsTotal));
     // The engine's figure is a SUGGESTION: a stepped Water Carry wins over it,
     // because that is what the reader is actually carrying.
     var waterTitle = _t(locale, 'dashboard.widget.tripDialer.liveWaterTitle', 'Water to carry for the day');
     var waterAdjusted = readCarriedWaterAdjust(draft);
     if (waterAdjusted != null) {
-      waterTxt = (Math.round(waterAdjusted * 10) / 10) + 'L';
+      // The figure above is already logged-of-packed (the packed half IS this
+      // step); only the sentence changes, so it says whose number the pack is.
       waterTitle = _t(locale, 'dashboard.widget.tripDialer.liveWaterTitleAdjusted', 'Water you chose to carry');
     }
     var resupplyNote = (!scen || !scen.resupply || scen.resupply.totalResupplyPoints === 0) ? '' : '<span class="tp-resupply-cell-title">' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveResupplyTitle', 'Resupply needed:')) + '</span> ' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveResupplyWarm', 'tag resupply stops on the trip route card'));
@@ -5836,7 +5908,9 @@ function mountTripDialerWidget(slotEl, props) {
       // "the same" as the Trip Dialer card's Water cell). It delegates to the
       // card's own resolver through the bridge the shell already loads, so the
       // two surfaces cannot drift onto different logging surfaces.
-      + (isPluginEnabled('hydrationNutrition') ? '<button type="button" id="tp-metric-water" class="tp-metric-item" title="' + _esc(waterTitle) + '" aria-label="' + _esc(_t(locale, 'dashboard.widget.tripDialer.waterDoorAria', 'Water · open the intake log')) + '"><span aria-hidden="true">💧</span> <strong data-bind="tp-water">' + waterTxt + '</strong></button>' : '')
+      + (isPluginEnabled('hydrationNutrition') ? '<button type="button" id="tp-metric-water" class="tp-metric-item" title="' + _esc(waterTitle) + '" aria-label="' + _esc(waterAria) + '"><span aria-hidden="true">💧</span> <strong data-bind="tp-water">' + waterTxt + '</strong>'
+        + (waterResupplyTxt ? '<span class="tp-metric-resupply" title="' + _esc(waterResupplyTxt) + '" aria-hidden="true">⇢' + hnpLive.waterResupply + '</span>' : '')
+        + '</button>' : '')
       + '<div class="tp-metric-item" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.liveElapsedTitle', 'Elapsed since deployment')) + '"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgClock || '⏱️') + '</span> <strong data-bind="tp-elapsed">' + elapsedTxt + '</strong></div>'
       // Sunrise/sunset are the WEATHER plugin's numbers, so the cell goes with
       // the plugin: a user who switched the forecast off must not be handed an

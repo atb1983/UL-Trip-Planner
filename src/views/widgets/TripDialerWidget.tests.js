@@ -2639,9 +2639,18 @@ async function runTests() {
       weatherData: { days: [{ sunsetRaw: sunsetTs }] },
     } });
     sb.sandbox.window.isMissionLocked = true;
-    // The ONE consumption store the panel and the Log tab write: 2 of 3 logged.
+    // The seams the Hydration & Nutrition panel writes: 500 ml logged today, a
+    // two-meal plan of which one is consumed.
+    sb.sandbox.window.JournalService = {
+      readIntake: function () { return [{ kind: 'water', amountMl: 500 }]; }
+    };
+    sb.sandbox.window.MealLibrary = {
+      surfaceTripKey: function () { return 'trip:1'; },
+      getSelection: function () { return { oat: 2, bar: 1 }; },
+      listLibrary: function () { return [{ id: 'oat', name: 'Oats & nuts' }, { id: 'bar', name: 'Trail bar' }]; }
+    };
     sb.sandbox.window.hnpConsumptionStore = {
-      getConsumptionCount: function () { return { consumed: 2, total: 3 }; }
+      getConsumption: function () { return { 'Oats & nuts': true }; }
     };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot('slot-trip-dialer-at');
@@ -2665,8 +2674,8 @@ async function runTests() {
     t.assert(mjsSrc.indexOf("TDC.runTrailAction('trail-water')") !== -1,
       'and it delegates to the Trip Dialer card\u2019s own water action');
     const waterNoBridge = slot.querySelector('[data-bind="tp-water"]');
-    t.assert(waterNoBridge && waterNoBridge.textContent === '—',
-      'no hydration bridge: water cell reads — (got ' + (waterNoBridge && waterNoBridge.textContent) + ')');
+    t.assert(waterNoBridge && waterNoBridge.textContent === '0.5L',
+      'no plan to pack against: the cell still states what the log holds (got ' + (waterNoBridge && waterNoBridge.textContent) + ')');
     const elapsed = slot.querySelector('[data-bind="tp-elapsed"]');
     t.assert(elapsed && /^\d{2}:\d{2}:\d{2}$/.test(elapsed.textContent),
       'elapsed timer renders HH:MM:SS from mission_deployed_at (got ' + (elapsed && elapsed.textContent) + ')');
@@ -2677,10 +2686,14 @@ async function runTests() {
     t.assert(mealsIdx !== -1 && waterIdx !== -1 && mealsIdx < waterIdx,
       'the meals badge sits to the LEFT of the water cell (got ' + mealsIdx + ' vs ' + waterIdx + ')');
     const meals = slot.querySelector('[data-bind="tp-meals"]');
-    t.assert(meals && meals.textContent === '2/3',
-      'and states how many were logged of the planned total (got ' + (meals && meals.textContent) + ')');
-    t.assert(/<div[^>]*id="tp-metric-meals"[^>]*aria-label="Meals · 2 of 3 logged"/.test(slot._innerHTML),
+    t.assert(meals && meals.textContent === '1/2',
+      'and states the plan\u2019s own picks, logged of planned (got ' + (meals && meals.textContent) + ')');
+    t.assert(/<div[^>]*id="tp-metric-meals"[^>]*aria-label="Meals · 1 of 2 logged"/.test(slot._innerHTML),
       'with an accessible name that states the ratio in words');
+    // WATER is logged of PACKED, from the same intake log the panel reads.
+    const waterLive = slot.querySelector('[data-bind="tp-water"]');
+    t.assert(waterLive && waterLive.textContent === '0.5L',
+      'the water cell states what the intake log holds (got ' + (waterLive && waterLive.textContent) + ')');
     // THE WEATHER CELL IS A DOOR TOO (user request 2026-11-21): the same
     // affordance as water in the same row, opening the Forecast surface.
     const sunBtn = slot.querySelector('#tp-metric-sun');
@@ -2732,8 +2745,8 @@ async function runTests() {
     const slot3 = buildMockSlot('slot-trip-dialer-at');
     sb3.sandbox.window.mountTripDialerWidget(slot3, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
     const water3 = slot3.querySelector('[data-bind="tp-water"]');
-    t.assert(water3 && water3.textContent === '3.4L',
-      'hydration bridge: water cell shows the canonical trip total (got ' + (water3 && water3.textContent) + ')');
+    t.assert(water3 && water3.textContent === '0/3.4L',
+      'hydration bridge: water cell states logged of the canonical packed total (got ' + (water3 && water3.textContent) + ')');
 
     // …and the cell belongs to the PLUGIN: Hydration & Nutrition off means no
     // water figure at all, never a dangling "0L" for a feature the user has

@@ -795,6 +795,8 @@ test('TripDialerCompanionCard: on-trail / completed phases outrank the pill bran
   // on-trail grid is Pace + Water (the missing emergency contact stays a
   // blocker line, not a cell).
   assert.match(active, /br-ot-cell--pace/, 'the recommended-pace cell renders');
+  assert.match(active, /br-ot-cell--food[\s\S]{0,400}(kg|tabs|\u2014)/,
+    'the food & electrolytes cell states the plan or an honest dash');
   assert.match(active, /br-ot-cell--pace[\s\S]{0,800}br-ot-cell-hint/,
     'the pace cell states its plan band under the number');
   assert.match(active, /br-ot-cell--pace[\s\S]{0,800}(km\/h|—)/,
@@ -815,6 +817,8 @@ test('TripDialerCompanionCard: the on-trail water cell belongs to the hydration 
   const active = renderCompanionCardHtml({ draft: READY_DRAFT, gear: PACKED_GEAR, env, phase: 'active', departs: 'Day 2' });
   assert.doesNotMatch(active, /data-br-trail-action="trail-water"/,
     'hydrationNutrition off → no water cell');
+  assert.doesNotMatch(active, /br-ot-cell--food/,
+    'hydrationNutrition off → no food cell either (the plan is not there)');
   assert.match(active, /br-ot-cell--pace/,
     'the pace cell is unaffected by the hydration switch');
 
@@ -1221,6 +1225,27 @@ test('TripDialerCompanionCard: on-trail rows are omitted rather than invented', 
   assert.doesNotMatch(html, /br-ot-sun/, 'no solar answer ⇒ no daylight row');
   assert.match(html, /<strong class="br-ot-cell-val" title="—">—<\/strong>/,
     'the controls remain, showing no measurement rather than a fabricated one');
+});
+
+test('TripDialerCompanionCard: the food cell states the plan\u2019s rations and electrolytes', () => {
+  // User request 2026-11-21: "we need a third cell with the food/electrolytes
+  // related info". The numbers are the SAME scenario the water cell reads, so a
+  // plan cannot state 1.2 L of water and a food figure from nowhere.
+  const w = {
+    HydrationScenarioCalculator: {
+      tripDraftScenario: () => ({}),
+      calculate: () => ({ totalWater: 1.2, foodKg: 1.24, electrolytes: 4 }),
+    },
+  };
+  const html = withWindow(w, () => renderCompanionCardHtml({
+    draft: { ...READY_DRAFT }, gear: PACKED_GEAR, phase: 'active',
+    env: { ...FULL_ENV, onTrail: true, weatherData: null },
+  }));
+  const cell = (html.match(/br-ot-cell--food[\s\S]*?class="br-ot-cell-val"[^>]*>([^<]*)</) || [])[1];
+  assert.equal(cell, '1.2 kg \u00b7 4 tabs',
+    'the cell states the day\u2019s food weight and electrolyte count');
+  assert.match(html, /br-ot-cell--food[\s\S]{0,400}br-ot-cell-hint/,
+    'with the hint that says which plan the figure belongs to');
 });
 
 test('TripDialerCompanionCard: the Water cell carries the real estimate (regression)', () => {

@@ -645,6 +645,41 @@ function _trailTempTail(ev, which) {
 // Active Trip summary already read, so there is no second water math here).
 // "Left" is only stated when the trip actually records what was drunk;
 // otherwise the honest figure is the plan for the whole trip.
+/** The day's FOOD half of the same plan (user request 2026-11-21: "we need a
+ *  third cell with the food/electrolytes related info"). Read from the ONE
+ *  scenario the Water cell reads, so the two cells cannot state two plans; an
+ *  absent engine or an empty plan answers null, and the cell says —. */
+function _trailFood(draft) {
+  try {
+    if (typeof window === 'undefined' || !window.HydrationScenarioCalculator) return null;
+    var calc = window.HydrationScenarioCalculator;
+    if (typeof calc.tripDraftScenario !== 'function' || typeof calc.calculate !== 'function') return null;
+    var scen = calc.tripDraftScenario(draft || {}, { weatherPrimary: true });
+    if (!scen) return null;
+    var r = calc.calculate(scen);
+    if (!r) return null;
+    var kg = Number(r.foodKg);
+    var tabs = Number(r.electrolytes);
+    var parts = [];
+    if (isFinite(kg) && kg > 0) {
+      parts.push(_tdccT('dashboard.widget.tripDialerCompanion.cellFoodKg', '{kg} kg', { kg: Math.round(kg * 10) / 10 }));
+    }
+    if (isFinite(tabs) && tabs > 0) {
+      parts.push(_tdccT('dashboard.widget.tripDialerCompanion.cellFoodTabs', '{n} tabs', { n: Math.round(tabs) }));
+    }
+    if (!parts.length) return null;
+    return {
+      txt: parts.join(' \u00b7 '),
+      hint: _tdccT('dashboard.widget.tripDialerCompanion.cellFoodHint', 'planned', {}),
+    };
+  } catch (e) {
+    if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+      console.warn('[TripDialerCompanion] food plan unavailable:', (e && e.message) ? e.message : e);
+    }
+    return null;
+  }
+}
+
 function _trailWater(draft) {
   try {
     // THE PLAN'S OWN WATER FIRST (user report 2026-11: this cell read "0.7 L
@@ -1076,6 +1111,18 @@ function _renderOnTrailCard(params, phase) {
   // the list is built per enabled plugin, never enabling/disabling a cell.
   if (isPluginEnabled('hydrationNutrition')) {
     cells += trailCell(TRAIL_ACTIONS.water, '💧', 'dashboard.widget.tripDialerCompanion.cellWater', 'Water', waterVal);
+    // The FOOD half of the same plan (user request 2026-11-21): rations and
+    // electrolytes, from the scenario the water cell already reads. It is a
+    // statement, not a control — nothing here has a target worth opening, and
+    // the panel is one tap away through the water cell.
+    var food = _trailFood(draft);
+    cells += '<div class="br-ot-cell br-ot-cell--food">'
+      + '<span class="br-ot-cell-lbl"><span class="br-tp-ico" aria-hidden="true">\uD83C\uDF7D</span> '
+      + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellFood', 'Food & electrolytes')) + '</span>'
+      + '<strong class="br-ot-cell-val" title="' + _tdccEsc(food ? food.txt : '\u2014') + '">'
+      + _tdccEsc(food ? food.txt : '\u2014') + '</strong>'
+      + (food && food.hint ? '<span class="br-ot-cell-hint">' + _tdccEsc(food.hint) + '</span>' : '')
+      + '</div>';
   }
   // No pre-trip checks line here (user request: hidden while the trip is
   // active). This card renders only for the active phase, so the whole
