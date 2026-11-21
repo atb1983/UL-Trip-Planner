@@ -956,312 +956,36 @@
      */
     function renderRows() {
       var now = _checkinState(data) || state;
-      var legs = Array.isArray(stats.legs) ? stats.legs : [];
-      var resupplyIds = {};
       var draft = null;
       try { draft = _readDraftForRoute(); } catch (_) { draft = null; }
-      var _itSched = null;
+      // ONE row renderer (`js/route-ui-helpers.mjs` → routeStopRows): the Active
+      // Trip Route tab consumes the same function, so the two surfaces cannot
+      // describe one walk two ways. Everything this panel keeps is its own —
+      // the map, the legend, the remaining line, the pace row — while the rows
+      // themselves are shared data → markup.
+      var rowsOut = null;
       try {
-        var _TIS = (typeof window !== 'undefined') ? window.TripItinerarySchedule : null;
-        if (_TIS && typeof _TIS.readTripItinerarySchedule === 'function') _itSched = _TIS.readTripItinerarySchedule(draft);
-        else if (draft && draft.itinerarySchedule && typeof draft.itinerarySchedule === 'object' && !Array.isArray(draft.itinerarySchedule)) _itSched = draft.itinerarySchedule;
-      } catch (_) { _itSched = null; }
-      var _schedStop = function (wpId, idx, name) {
-        if (!_itSched || !Array.isArray(_itSched.stops)) return null;
-        var _sid = (wpId == null) ? '' : String(wpId);
-        var _nm = (name == null) ? '' : String(name).trim().toLowerCase();
-        for (var _ssi = 0; _ssi < _itSched.stops.length; _ssi++) { var _ss = _itSched.stops[_ssi]; if (!_ss) continue; if (_sid && String(_ss.waypointId || '') === _sid) return _ss; }
-        for (var _ssj = 0; _ssj < _itSched.stops.length; _ssj++) { var _ss2 = _itSched.stops[_ssj]; if (!_ss2) continue; if (typeof _ss2.index === 'number' && _ss2.index === idx) return _ss2; }
-        if (_nm) { for (var _ssk = 0; _ssk < _itSched.stops.length; _ssk++) { var _ss3 = _itSched.stops[_ssk]; if (!_ss3) continue; if (String(_ss3.name || '').trim().toLowerCase() === _nm) return _ss3; } }
-        return null;
-      };
-      var _schedCamp = function (wpId, name) {
-        if (!_itSched || !Array.isArray(_itSched.overnightCamps)) return null;
-        var _cid = (wpId == null) ? '' : String(wpId);
-        var _cnm = (name == null) ? '' : String(name).trim().toLowerCase();
-        for (var _cci = 0; _cci < _itSched.overnightCamps.length; _cci++) { var _cc = _itSched.overnightCamps[_cci]; if (!_cc) continue; if (_cid && String(_cc.waypointId || '') === _cid) return _cc; }
-        if (_cnm) { for (var _ccj = 0; _ccj < _itSched.overnightCamps.length; _ccj++) { var _cc2 = _itSched.overnightCamps[_ccj]; if (!_cc2) continue; if (String(_cc2.name || '').trim().toLowerCase() === _cnm) return _cc2; } }
-        return null;
-      };
-      var _fmtSched = function (v) {
-        var _sv = (v == null) ? '' : String(v).trim(); if (!_sv) return '';
-        try { if (_TIS && typeof _TIS.formatScheduleDateTime === 'function') return _TIS.formatScheduleDateTime(_sv) || ''; } catch (_) {}
-        var _d = new Date(_sv);
-        if (!isNaN(_d.getTime())) { try { return _d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (_) {} }
-        var _m = /^(\d{1,2}):(\d{2})/.exec(_sv);
-        return _m ? ((_m[1].length === 1 ? '0' : '') + _m[1] + ':' + _m[2]) : '';
-      };
-      var startMs = 0;
-      var startIso = (data && data.startDate) || (draft && draft.startDate) || '';
-      try { if (startIso) { var _sd = new Date(startIso); if (!isNaN(_sd.getTime())) startMs = _sd.getTime(); } } catch (_) { startMs = 0; }
-      var totalKm = (typeof stats.dist === 'number' && isFinite(stats.dist) && stats.dist > 0) ? stats.dist : 0;
-      var totalSec = (typeof stats.duration === 'number' && isFinite(stats.duration) && stats.duration > 0) ? stats.duration : 0;
-      if (!totalSec && totalKm > 0) totalSec = (totalKm / 4.5) * 3600; // rough walking pace fallback for ETA estimate
-      try {
-        var rKey = _routeKey(data);
-        if (WC && typeof WC.resupplyStopIds === 'function' && window.localStorage) {
-          var rids = WC.resupplyStopIds(window.localStorage, rKey) || [];
-          for (var ri = 0; ri < rids.length; ri++) resupplyIds[String(rids[ri])] = true;
+        var RHS = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+        if (RHS && typeof RHS.routeStopRows === 'function') {
+          rowsOut = RHS.routeStopRows({
+            route: data,
+            stats: stats,
+            now: now,
+            draft: draft,
+            routeKey: _routeKey(data),
+            env: window,
+            t: _t,
+            esc: _esc,
+            fmtDist: _fmtDist,
+            fmtElev: _fmtElev,
+            fmtDuration: _fmtDuration,
+            wpId: function (wp, i) { return _wpId(WC, wp, i); },
+            hasCoords: function (wp) { return !!_wpCoords(wp); }
+          });
         }
-      } catch (_) {}
-      var rows = '';
-      // A CHECK-IN IS A CHAIN (user request 2026-11-21: "don't allow check in
-      // the next check in row if the first one hasn't been checked in"). The
-      // rows are the places the walk reached IN ORDER, so only the first
-      // un-checked stop can be recorded: a later one would put an arrival ahead
-      // of the ground it was reached from, and the pace the log measures is
-      // built from those stamps.
-      var _allPrevDone = true;
-      var _lockHint = _t('widget.tripRoute.checkInLocked', 'Check in the earlier stops first');
-      // The LAST stop the walk reached is the only one that can be taken back
-      // (user request 2026-11-21: "allow me to undo a checked in. but only
-      // respecting the order"). An earlier record has later ground under it, so
-      // removing it would leave an arrival with no leg beneath it.
-      var _lastDoneIdx = -1;
-      for (var _ldi = 0; _ldi < wps.length; _ldi++) {
-        var _ldp = _wpId(WC, wps[_ldi], _ldi);
-        if (now && now.passed && now.passed[_ldp]) _lastDoneIdx = _ldi;
-      }
-      // A stop can have the user's own places next to it (user request
-      // 2026-11-21: "show if POIS are near by"): the global POI library is
-      // read from its one cache (`td_poi_places`, owned by PoiStore) and a POI
-      // within 300 m of the stop is named on that stop's row. Read-only — this
-      // panel never writes the library, so there is no second owner.
-      var _nearbyPoisFor = function (wp) {
-        try {
-          var lat = Number(wp && wp.lat);
-          var lon = Number(wp && (typeof wp.lon === 'number' ? wp.lon : wp.lng));
-          if (!isFinite(lat) || !isFinite(lon)) return [];
-          var raw = null;
-          var TS = (typeof window !== 'undefined') ? window.TripDialedStorage : null;
-          if (TS && typeof TS.get === 'function') {
-            try { raw = TS.get('td_poi_places', null); } catch (_) { raw = null; }
-          }
-          if (!raw && typeof window !== 'undefined' && window.localStorage) {
-            try {
-              raw = window.localStorage.getItem('tripdialed.storage.v1.td_poi_places')
-                || window.localStorage.getItem('td_poi_places');
-            } catch (_) { raw = null; }
-          }
-          var rec = raw;
-          if (typeof raw === 'string') { try { rec = JSON.parse(raw); } catch (_) { rec = null; } }
-          var pois = (rec && Array.isArray(rec.pois)) ? rec.pois : (Array.isArray(rec) ? rec : []);
-          var out = [];
-          var rad = function (d) { return d * Math.PI / 180; };
-          for (var pi = 0; pi < pois.length && out.length < 4; pi++) {
-            var p = pois[pi];
-            if (!p || typeof p.lat !== 'number' || typeof p.lon !== 'number') continue;
-            var dLat = rad(p.lat - lat);
-            var dLon = rad(p.lon - lon);
-            var h = Math.sin(dLat / 2) * Math.sin(dLat / 2)
-              + Math.cos(rad(lat)) * Math.cos(rad(p.lat)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-            var km = 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
-            if (km <= 0.3) out.push({ name: String(p.name || '').trim(), km: km });
-          }
-          return out;
-        } catch (_) { return []; }
-      };
-      var _wpElevOf = function (wp) {
-        if (!wp) return null;
-        var e = (typeof wp.elev === 'number') ? wp.elev
-          : (typeof wp.elevation === 'number' ? wp.elevation : Number(wp.elev != null ? wp.elev : wp.elevation));
-        return isFinite(e) ? e : null;
-      };
-      for (var i = 0; i < wps.length; i++) {
-        var pid = _wpId(WC, wps[i], i);
-        var doneMark = !!(now && now.passed[pid]);
-        var isCurrent = !!(now && now.currentId != null && now.currentId === pid);
-        var inTransitToCurrent = false;
-        if (isCurrent && i > 0) {
-          var prevPid = _wpId(WC, wps[i - 1], i - 1);
-          inTransitToCurrent = !!(now && now.passed && (now.passed[prevPid] || now.passed['wp-' + (i - 1)]));
-        }
-        var cls = 'trf-wp' + (isCurrent ? ' trf-wp--current' : '') + (doneMark && !isCurrent ? ' trf-wp--done' : '');
-        var stateTxt = isCurrent
-          ? (inTransitToCurrent ? _t('widget.tripRoute.headingTo', 'Heading to') : _t('widget.tripRoute.here', 'You are here'))
-          : (doneMark ? '✓ ' + _t('widget.tripRoute.checkedIn', 'Checked in') : '');
-        // THREE lines per stop (user request 2026-11-21: "make the rows 3 lines
-        // so we can show the elevation if available also we can break this down
-        // a bit"): the NAME, the GROUND the stop sits on (distance · elevation),
-        // and the TIME it is reached (leg time · schedule). One crowded line hid
-        // the elevation and ran past the row.
-        var geoParts = [];
-        var metaParts = [];
-        var extraParts = [];
-        if (typeof legs[i] === 'number') geoParts.push(_fmtDist(legs[i]));
-        // The stop's OWN elevation, when the route states one: the ground the row
-        // stands on, printed even where the previous stop has no figure to
-        // measure the leg against.
-        var _elevSelf = _wpElevOf(wps[i]);
-        if (_elevSelf == null && i > 0 && i === wps.length - 1) {
-          var _retWp = wps[i], _startWp0 = wps[0];
-          var _sameAsStart = !!(_retWp && _startWp0
-            && typeof _retWp.lat === 'number' && typeof _retWp.lon === 'number'
-            && typeof _startWp0.lat === 'number' && typeof _startWp0.lon === 'number'
-            && Math.abs(_retWp.lat - _startWp0.lat) < 0.0005 && Math.abs(_retWp.lon - _startWp0.lon) < 0.0005);
-          var _retName = String((wps[i] && wps[i].name) || '').trim().toLowerCase();
-          var _startName0 = String((wps[0] && wps[0].name) || '').trim().toLowerCase();
-          if (_sameAsStart || (_retName && _startName0 && _retName === _startName0)) _elevSelf = _wpElevOf(wps[0]);
-        }
-        if (_elevSelf != null) geoParts.push(Math.round(_elevSelf).toLocaleString() + ' m');
-        // › BETWEEN stops (user request 2026-11-21): each row states what the LEG
-        // it closes cost — the climb/descent from the previous stop and that
-        // leg's estimated time — beside the running distance every row already
-        // carries. Only real figures; a stop without elevation or with no route
-        // length simply omits the part it cannot state.
-        if (i > 0) {
-          var _legAsc = (stats && Array.isArray(stats.legAscent) && typeof stats.legAscent[i] === 'number') ? stats.legAscent[i] : null;
-          var _legDesc = (stats && Array.isArray(stats.legDescent) && typeof stats.legDescent[i] === 'number') ? stats.legDescent[i] : null;
-          if ((_legAsc != null && _legAsc > 0) || (_legDesc != null && _legDesc > 0)) {
-            if (_legAsc > 0) geoParts.push('↑ ' + Math.round(_legAsc).toLocaleString() + ' m');
-            if (_legDesc > 0) geoParts.push('↓ ' + Math.round(_legDesc).toLocaleString() + ' m');
-          } else {
-            var _legPrevElev = _wpElevOf(wps[i - 1]);
-            var _legElev = _wpElevOf(wps[i]);
-            if (_legPrevElev != null && _legElev != null) {
-              var _legDelta = Math.round(_legElev - _legPrevElev);
-              if (_legDelta !== 0) geoParts.push((_legDelta > 0 ? '↑ ' : '↓ ') + Math.abs(_legDelta).toLocaleString() + ' m');
-            }
-          }
-          // The leg's share of the route's time. A route with a stored length
-          // but no routing ETA still prices it at the same walking pace the
-          // panel's duration tile falls back to, so a leg is never blank while
-          // its distance is printed. Both totals fall back to what the legs
-          // already measured — never to zero.
-          var _legTotalKm = totalKm > 0 ? totalKm
-            : ((legs.length && typeof legs[legs.length - 1] === 'number') ? legs[legs.length - 1] : 0);
-          var _legTotalSec = totalSec > 0 ? totalSec
-            : (_legTotalKm > 0 ? (_legTotalKm / 4.5) * 3600 : 0);
-          if (typeof legs[i] === 'number' && typeof legs[i - 1] === 'number'
-              && _legTotalKm > 0 && _legTotalSec > 0) {
-            var _legKm = Math.max(0, legs[i] - legs[i - 1]);
-            var _legSec = Math.round((_legKm / _legTotalKm) * _legTotalSec);
-            if (_legSec > 0) metaParts.push('~' + _fmtDuration(_legSec));
-          }
-        }
-        // Timed stop context: explicit itinerary schedule (when present) first,
-        // else best-effort derived start/ETA from start time + route distance/duration.
-        var _schedWp = null;
-        try { _schedWp = _schedStop(pid, i, wps[i] && wps[i].name); } catch (_) { _schedWp = null; }
-        var _sDep = _schedWp ? _fmtSched(_schedWp.plannedDepartureAt) : '';
-        var _sArr = _schedWp ? _fmtSched(_schedWp.plannedArrivalAt) : '';
-        if (i === 0) {
-          if (_sDep) metaParts.push(_t('widget.activeTrip.route.plannedStartShort', 'Start') + ': ' + _sDep);
-          else if (startMs > 0) {
-            try { metaParts.push(_t('widget.activeTrip.route.plannedStartShort', 'Start') + ': ' + new Date(startMs).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })); } catch (_) {}
-          }
-        } else if (i === wps.length - 1) {
-          if (_sArr || _sDep) metaParts.push(_t('widget.activeTrip.route.plannedReturnShort', 'Return') + ': ' + (_sArr || _sDep));
-          else if (startMs > 0 && typeof legs[i] === 'number' && totalKm > 0 && totalSec > 0) {
-            try {
-              var _fracLast = Math.max(0, Math.min(1, legs[i] / totalKm));
-              metaParts.push(_t('widget.activeTrip.route.plannedReturnShort', 'Return') + ' ~ ' + new Date(startMs + _fracLast * totalSec * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
-            } catch (_) {}
-          }
-        } else {
-          if (_sDep) metaParts.push((_t('widget.activeTrip.route.departure', 'Departure') || 'Departure') + ': ' + _sDep);
-          if (_sArr) metaParts.push((_t('widget.activeTrip.route.arrival', 'Arrival') || 'Arrival') + ': ' + _sArr);
-          if (!_sDep && !_sArr && startMs > 0 && typeof legs[i] === 'number' && totalKm > 0 && totalSec > 0) {
-            try {
-              var frac = Math.max(0, Math.min(1, legs[i] / totalKm));
-              metaParts.push('ETA ~ ' + new Date(startMs + frac * totalSec * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
-            } catch (_) {}
-          }
-        }
-        if (resupplyIds[String(pid)] || resupplyIds['wp-' + i]) extraParts.push('🛒 ' + _t('widget.activeTrip.route.resupply', 'Resupply'));
-        var _isCamp = (wps[i] && (wps[i].type === 'camp' || wps[i].kind === 'camp' || wps[i].isCamp === true || wps[i].camp === true));
-        var _sCamp = null;
-        try { _sCamp = _schedCamp(pid, wps[i] && wps[i].name); } catch (_) { _sCamp = null; }
-        if (_isCamp || _sCamp) {
-          var _campLbl = '⛺ ' + _t('widget.activeTrip.route.camp', 'Camp');
-          if (_sCamp && (_sCamp.plannedArriveBy || _sCamp.plannedDepartAt)) {
-            var _ct = [];
-            if (_sCamp.plannedArriveBy) _ct.push((_t('widget.activeTrip.route.pitchBy', 'Pitch by') || 'Pitch by') + ' ' + _fmtSched(_sCamp.plannedArriveBy));
-            if (_sCamp.plannedDepartAt) _ct.push((_t('widget.activeTrip.route.departure', 'Departure') || 'Departure') + ' ' + _fmtSched(_sCamp.plannedDepartAt));
-            if (_ct.length) _campLbl += ' · ' + _ct.join(' · ');
-          }
-          extraParts.push(_campLbl);
-        }
-        // What the walk is ABOUT to cost (user audit 2026-11-21): the stop the
-        // user is heading to states the leg it is about to close, so on trail
-        // the answer does not require subtracting the next row's numbers.
-        if (!doneMark && i < wps.length - 1) {
-          var _nextParts = [];
-          if (typeof legs[i + 1] === 'number' && typeof legs[i] === 'number' && legs[i + 1] > legs[i]) {
-            _nextParts.push(_fmtDist(legs[i + 1] - legs[i]));
-          }
-          var _nextAsc = (stats && Array.isArray(stats.legAscent)
-            && typeof stats.legAscent[i + 1] === 'number') ? stats.legAscent[i + 1] : null;
-          if (_nextAsc != null && _nextAsc > 0) _nextParts.push('↑ ' + Math.round(_nextAsc).toLocaleString() + ' m');
-          if (_nextParts.length) {
-            extraParts.push(_t('widget.tripRoute.nextLeg', 'Next leg') + ': ' + _nextParts.join(' · '));
-          }
-        }
-        // Nearby places are a FACT, not a figure to estimate: named when the
-        // library holds one within walking distance of this stop, silent
-        // otherwise (no "0 POIs" noise on every row).
-        var _poisNear = _nearbyPoisFor(wps[i]);
-        if (_poisNear.length) {
-          var _poiNames = [];
-          for (var _pni = 0; _pni < _poisNear.length && _poiNames.length < 3; _pni++) {
-            if (_poisNear[_pni].name) _poiNames.push(_poisNear[_pni].name);
-          }
-          var _poiLbl = (_poisNear.length === 1
-            ? _t('widget.tripRoute.poiNearbyOne', '1 POI nearby')
-            : _t('widget.tripRoute.poiNearby', '{n} POIs nearby').replace('{n}', String(_poisNear.length)));
-          extraParts.push(_poiNames.length ? (_poiLbl + ': ' + _poiNames.join(', ')) : _poiLbl);
-        }
-        var geoLine = metaLineHtml(geoParts);
-        var timeLine = metaLineHtml(metaParts.concat(extraParts));
-        if (!geoLine && !timeLine) geoLine = _wpCoords(wps[i]) ? '' : _esc(_t('widget.tripRouteFull.noCoords', 'No coordinates'));
-        var wpName = (wps[i] && wps[i].name) || _t('widget.tripRoute.stop', 'Stop');
-        // A LOOP CLOSES WHERE IT OPENED (user report 2026-11-21: "it shows
-        // starts twice ... it should say Return to start"). The closing stop IS
-        // the origin again, so printing its name read as a duplicate start. The
-        // row states its ROLE instead — the same place, named for what the stop
-        // does there. Only an IDENTICAL name is relabelled: a return named after
-        // its own place ("Home car park") already says where it goes.
-        var _wpIsReturnToOrigin = false;
-        if (i > 0 && i === wps.length - 1) {
-          var _originName = String((wps[0] && wps[0].name) || '').trim().toLowerCase();
-          _wpIsReturnToOrigin = !!(_originName
-            && String(wpName).trim().toLowerCase() === _originName);
-        }
-        var wpLabel = _wpIsReturnToOrigin
-          ? _t('widget.tripRoute.returnToStart', 'Return to start')
-          : wpName;
-        // ONE label for the same press on every row (user audit 2026-11-21):
-        // the rows said "Check in", "Check In Destination" and "Check In at
-        // Start" for one action. The row already names its stop in the
-        // accessible name, so the visible word does not have to.
-        var rowCheckInText = _t('widget.tripRoute.checkIn', 'Check in');
-        // Word-order-safe accessible name: the visible label first, then the
-        // stop it belongs to (WCAG 2.5.3: the visible text starts the name).
-        var checkInAria = rowCheckInText + ' · ' + wpLabel;
-        rows += '<div class="' + cls + '" role="listitem">'
-          + '<span class="trf-wp-idx" aria-hidden="true">' + (i + 1) + '</span>'
-          + '<div class="trf-wp-body">'
-            + '<div class="trf-wp-name">' + _esc(wpLabel) + '</div>'
-            + (geoLine ? '<div class="trf-wp-meta trf-wp-meta--geo">' + geoLine + '</div>' : '')
-            + (timeLine ? '<div class="trf-wp-meta trf-wp-meta--time">' + timeLine + '</div>' : '')
-          + '</div>'
-          + (stateTxt ? '<span class="trf-wp-state">' + _esc(stateTxt) + '</span>' : '')
-          + (doneMark && _lastDoneIdx === i
-            ? '<button type="button" class="trf-wp-undo" data-trf-wp-undo="' + i + '"'
-              + ' aria-label="' + _esc(_t('widget.tripRoute.undoCheckInAria', 'Undo the last check-in · {name}')
-                .replace('{name}', wpLabel)) + '"'
-              + ' title="' + _esc(_t('widget.tripRoute.undoCheckInHint', 'Undo the last check-in — earlier stops stay recorded')) + '">'
-              + _esc(_t('widget.tripRoute.undoCheckIn', 'Undo')) + '</button>'
-            : '')
-          + (doneMark ? '' : '<button type="button" class="trf-wp-checkin'
-              + (_allPrevDone ? '' : ' trf-wp-checkin--locked') + '" data-trf-wp-idx="' + i
-              + '"' + (_allPrevDone ? '' : ' disabled aria-disabled="true" title="' + _esc(_lockHint) + '"')
-              + ' aria-label="' + _esc(checkInAria + (_allPrevDone ? '' : ' — ' + _lockHint)) + '">'
-              + _esc(rowCheckInText) + '</button>')
-        + '</div>';
-        if (!doneMark) _allPrevDone = false;
-      }
-      if (wpsEl) wpsEl.innerHTML = rows;
+      } catch (_) { rowsOut = null; }
+      if (wpsEl) wpsEl.innerHTML = rowsOut ? rowsOut.html : '';
+      var _lastDoneIdx = rowsOut ? rowsOut.lastDoneIdx : -1;
       if (subEl) {
         var parts = [subBase];
         if (now) parts.push(now.done + '/' + now.total + ' ' + _t('widget.tripRoute.checkedIn', 'Checked in'));
@@ -1273,6 +997,7 @@
       renderBreak();
       renderPace(now, _lastDoneIdx);
     }
+
 
     function renderSun(now, lastDone) {
       if (!sunEl) return;

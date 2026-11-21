@@ -276,6 +276,12 @@ async function runTests() {
       'reads the shared trip-route assembler (never a private route model)');
     t.assert(/RouteUiHelpers/.test(mjsSrc) && /computeRouteStats/.test(mjsSrc),
       'stats come from the shared seam');
+    // The rows are the SHARED renderer (RouteUiHelpers.routeStopRows): the
+    // Active Trip Route tab consumes the same function, so this panel must not
+    // grow a second copy of the row markup again.
+    t.assert(/routeStopRows\(/.test(mjsSrc) && !/var geoParts = \[\]/.test(mjsSrc)
+      && !/_lockHint = _t\('widget\.tripRoute\.checkInLocked'/.test(mjsSrc),
+      'the stop rows come from the shared renderer, not a private rebuild');
     t.assert(/WaypointCheckins/.test(mjsSrc),
       'check-in state comes from the shared store');
     t.assert(/at-insp-panel/.test(mjsSrc) && /role="region"/.test(mjsSrc),
