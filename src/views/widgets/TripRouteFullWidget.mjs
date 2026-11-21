@@ -104,7 +104,7 @@
     + '.trf-wp--current .trf-wp-idx{color:#cffafe;background:rgba(6,182,212,0.24);border-color:rgba(6,182,212,0.5)}'
     + '.trf-wp-body{flex:1;min-width:0}'
     + '.trf-wp-name{font-size:11.5px;font-weight:750;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-    + '.trf-wp-meta{font-size:9px;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums;margin-top:1px}'
+    + '.trf-wp-meta{display:flex;flex-wrap:wrap;align-items:center;gap:0;font-size:9px;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums;margin-top:1px;line-height:1.3}'
     // The third line (time + schedule) gets a hair more air than the second, so
     // the three read as name / ground / time rather than one wrapped sentence.
     + '.trf-wp-meta--time{margin-top:2px}'
@@ -112,9 +112,9 @@
     // svgs for the elevation, distance, or estimated times"): small enough to
     // ride inside 9px text, and aria-hidden because the number is the fact.
     + '.trf-meta-part{display:inline-flex;align-items:center;gap:3px}'
-    + '.trf-meta-ico{display:inline-flex;align-items:center;color:var(--text-tertiary,#64748b)}'
-    + '.trf-meta-ico .ul-ico-svg{width:10px;height:10px;stroke:currentColor}'
-    + '.trf-meta-sep{color:var(--text-tertiary,#64748b)}'
+    + '.trf-meta-ico{display:inline-flex;align-items:center;flex:0 0 auto;color:var(--text-tertiary,#64748b)}'
+    + '.trf-meta-ico .ul-ico-svg{display:block;width:10px;height:10px;stroke:currentColor}'
+    + '.trf-meta-sep{display:inline-flex;align-items:center;color:var(--text-tertiary,#64748b)}'
     + '.trf-wp-state{flex:0 0 auto;font-size:9px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase}'
     + '.trf-wp--done .trf-wp-state{color:var(--success,#10b981)}'
     + '.trf-wp--current .trf-wp-state{color:var(--accent,#06b6d4)}'
