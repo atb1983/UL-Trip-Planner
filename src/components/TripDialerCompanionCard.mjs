@@ -805,9 +805,18 @@ function _buildTrailSunRows(draft, daylight, wData, nowMins, nowMs) {
         ? _tdccT('dashboard.widget.tripDialerCompanion.trailSunsetCamp', 'stop and make camp now')
         : _tdccT('dashboard.widget.tripDialerCompanion.trailSunsetGear', 'be at camp before dark — headlamp ready after sunset'));
     }
+    var sunPct = 0;
+    if (daylight.leftMins != null && isFinite(daylight.leftMins)) {
+      var sunTotal = (typeof daylight.sunsetMins === 'number' && typeof daylight.sunriseMins === 'number')
+        ? (daylight.sunsetMins - daylight.sunriseMins) : 0;
+      if (sunTotal > 0) sunPct = Math.max(0, Math.min(100, Math.round((daylight.leftMins / sunTotal) * 100)));
+      else sunPct = Math.max(0, Math.min(100, Math.round((daylight.leftMins / SUN_ROW_MAX_LEFT_MINS) * 100)));
+    }
     daylightHtml = '<div class="br-ot-sun' + (tone === 'ok' ? ' ok' : (tone === 'crit' ? ' crit' : '')) + '">'
-      + '<span aria-hidden="true">🌇</span> '
-      + '<span>' + _tdccEsc(sunsetTxt) + '</span></div>';
+      + '<div class="br-ot-sun-main"><span aria-hidden="true">🌇</span> '
+      + '<span class="br-ot-sun-txt">' + _tdccEsc(sunsetTxt) + '</span></div>'
+      + '<div class="br-ot-sun-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + sunPct + '" aria-label="' + _tdccEsc(leftTxt + ' of light left') + '">'
+      + '<i style="width:' + sunPct + '%"></i></div></div>';
   }
   var sunriseHtml = '';
   if (_sunRowsRelevant && sunEvent && sunEvent.kind === 'sunrise') {
