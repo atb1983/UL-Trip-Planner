@@ -2032,6 +2032,79 @@ export function orderedTripPoints(state) {
   return out;
 }
 
+/**
+ * Where the walk IS, on the drawn route — the ONE position model.
+ *
+ * The confirmed answer is the cumulative distance at the last stop the user
+ * checked in (a fact they asserted). Between check-ins the walk is placed by the
+ * CLOCK: elapsed time against the current leg's own estimate, capped at 99% of
+ * that leg so nothing claims an arrival the user did not record. That is what
+ * the Active Trip progress bar and the Trip Route panel both read, so "km done"
+ * and "km left" are the same number on both surfaces.
+ *
+ * opts: { legs, routeDist, routeDuration, waypoints, checkins, lastDoneIdx,
+ *         wpId(wp,i), startMs, nowMs }
+ * → { km, isEstimate, lastDoneIdx }
+ */
+export function routeProgressEstimate(opts) {
+  opts = opts || {};
+  var legs = Array.isArray(opts.legs) ? opts.legs : [];
+  var routeDist = (typeof opts.routeDist === 'number' && isFinite(opts.routeDist) && opts.routeDist > 0) ? opts.routeDist : 0;
+  var totalSec = (typeof opts.routeDuration === 'number' && isFinite(opts.routeDuration) && opts.routeDuration > 0) ? opts.routeDuration : 0;
+  if (!totalSec && routeDist > 0) totalSec = (routeDist / 4.5) * 3600;
+  var nowMs = (typeof opts.nowMs === 'number' && isFinite(opts.nowMs)) ? opts.nowMs : Date.now();
+  var lastIdx = (typeof opts.lastDoneIdx === 'number' && isFinite(opts.lastDoneIdx)) ? Math.floor(opts.lastDoneIdx) : -1;
+  var wps = Array.isArray(opts.waypoints) ? opts.waypoints : [];
+  var checkins = Array.isArray(opts.checkins) ? opts.checkins : [];
+  var startMs = (typeof opts.startMs === 'number' && isFinite(opts.startMs)) ? opts.startMs : 0;
+  var wpId = (typeof opts.wpId === 'function') ? opts.wpId : function (wp, i) {
+    return (wp && wp.id != null) ? String(wp.id) : 'wp-' + i;
+  };
+  var confirmed = (lastIdx >= 0 && typeof legs[lastIdx] === 'number') ? legs[lastIdx] : 0;
+  if (!(routeDist > 0) || !legs.length || !totalSec) {
+    return { km: confirmed, isEstimate: false, lastDoneIdx: lastIdx };
+  }
+
+  /** The record time of one stop's check-in, else 0 (no hedge, no guess). */
+  function stampFor(idx) {
+    if (idx < 0) return 0;
+    var id;
+    try { id = String(wpId(wps[idx], idx)); } catch (_) { id = 'wp-' + idx; }
+    for (var i = checkins.length - 1; i >= 0; i--) {
+      var rec = checkins[i];
+      if (!rec || rec.wpId == null) continue;
+      if (String(rec.wpId) === id || String(rec.wpId) === 'wp-' + idx) {
+        return Number(rec.timestamp) || 0;
+      }
+    }
+    return 0;
+  }
+
+  // Inside a leg: anchor on the check-in that opened it.
+  if (lastIdx >= 0 && lastIdx < legs.length - 1 && typeof legs[lastIdx + 1] === 'number') {
+    var anchorKm = legs[lastIdx];
+    var targetKm = legs[lastIdx + 1];
+    var anchorMs = stampFor(lastIdx);
+    // Only the first leg may fall back to the deploy/start stamp: a later leg
+    // with no record time would otherwise be guessed against the whole clock.
+    if (!anchorMs && lastIdx === 0) anchorMs = startMs;
+    if (anchorKm != null && targetKm > anchorKm && anchorMs && nowMs > anchorMs) {
+      var legSec = Math.max(60, totalSec * ((targetKm - anchorKm) / routeDist));
+      var fracT = Math.max(0, Math.min(0.99, (nowMs - anchorMs) / (legSec * 1000)));
+      return { km: anchorKm + (targetKm - anchorKm) * fracT, isEstimate: true, lastDoneIdx: lastIdx };
+    }
+  }
+
+  // Nothing checked in yet but the trip is running: measure the walk by the
+  // clock over the whole route (capped short of the end).
+  if (lastIdx < 0 && startMs && nowMs > startMs) {
+    var liveFrac = Math.max(0, Math.min(0.99, (nowMs - startMs) / (totalSec * 1000)));
+    return { km: routeDist * liveFrac, isEstimate: true, lastDoneIdx: lastIdx };
+  }
+
+  return { km: confirmed, isEstimate: false, lastDoneIdx: lastIdx };
+}
+
 // ── Stop rows: ONE renderer for every surface that lists a route's stops ──
 // The Trip Route panel and the Active Trip Route tab each built their own list
 // from the same stores, so one walk could read differently in each. The rows
@@ -2430,6 +2503,7 @@ if (typeof window !== 'undefined') {
     routeSteps: routeSteps,
     routeStepDistanceLabel: routeStepDistanceLabel,
     routeStepsHtml: routeStepsHtml,
+    routeProgressEstimate: routeProgressEstimate,
     routeStopRows: routeStopRows,
     routeStopMetaLine: routeStopMetaLine,
     routeStopMetaIcoFor: routeStopMetaIcoFor,
