@@ -1003,14 +1003,6 @@ function _injectActiveTripStyles() {
     // Static route thumbnail: the whole picture is ONE button (its own hit
     // area, well past 44px), so the door is keyboard-native and needs no
     // interactive child of its own.
-    '.atf-rt-map { display:block; width:100%; padding:0; margin:0 0 10px; border-radius:10px; overflow:hidden; background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.1); cursor:pointer; text-align:left; }' +
-    '.atf-rt-map:hover, .atf-rt-map:focus-visible { border-color:rgba(56,189,248,0.55); }' +
-    '.atf-rt-map:focus-visible { outline:2px solid #38bdf8; outline-offset:2px; }' +
-    '.atf-rt-map-svg { display:block; width:100%; height:86px; }' +
-    '.atf-rt-map-line { stroke:#38bdf8; }' +
-    '.atf-rt-map-dot { fill:#10b981; }' +
-    '.atf-rt-map-dot--end { fill:#a855f7; }' +
-    '.atf-rt-map-hint { display:block; padding:6px 10px; border-top:1px solid rgba(255,255,255,0.07); font-size:9.5px; font-weight:700; color:#94a3b8; text-align:center; }' +
     '.atf-wp-ico--start { color:#10b981; }' +
     '.atf-wp-ico--end { color:#a855f7; }' +
     '.atf-wp-ico--mid { color:#94a3b8; }' +
