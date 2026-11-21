@@ -3330,6 +3330,141 @@
 .gcr-modal button.gcr-btn, .gcr-modal button.gcr-close { width: auto; }
 .gcr-btn--ghost { background: rgba(255,255,255,0.05); border: 1px solid var(--border-strong, rgba(255,255,255,0.14)); color: var(--text-secondary, #94a3b8); }
 .gcr-btn--ghost:hover { background: rgba(255,255,255,0.1); color: #fff; }
+
+/* ── Recommendations digest: layout + stroke-icon system ────────────
+   A tinted section card per concern, stat cards for the snapshot,
+   chip pills for the findings, a compact matrix and stacked sell rows.
+   Stroke icons carry the meaning; the tints only group them. */
+.gcr-head {
+  align-items: center; gap: 12px; padding: 14px 18px; position: sticky; top: 0; z-index: 2;
+  border-bottom: 1px solid rgba(255,255,255,0.07);
+  background: color-mix(in srgb, var(--surface, #0b1220) 92%, transparent);
+  backdrop-filter: blur(10px);
+}
+.gcr-ico {
+  width: 38px; height: 38px; border-radius: 12px; font-size: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--accent-cyan, #22d3ee);
+  background: color-mix(in srgb, var(--accent, #06b6d4) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent, #06b6d4) 28%, transparent);
+}
+.gcr-ico svg { width: 20px; height: 20px; }
+.gcr-title { font-size: 16px; letter-spacing: -0.2px; }
+.gcr-sub { max-width: 48ch; }
+.gcr-body { gap: 18px; padding: 18px 20px 22px; }
+.gcr-sec {
+  gap: 12px; padding: 14px 16px; border-radius: 16px;
+  background: rgba(255,255,255,0.022); border: 1px solid rgba(255,255,255,0.06);
+}
+.gcr-sec-title {
+  display: flex; align-items: center; gap: 9px; flex-wrap: wrap;
+  text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 750;
+  color: var(--text-primary, #f8fafc);
+}
+.gcr-sec-ico {
+  width: 26px; height: 26px; border-radius: 8px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--accent-cyan, #22d3ee);
+  background: rgba(34, 211, 238, 0.10); border: 1px solid rgba(34, 211, 238, 0.18);
+}
+.gcr-sec-ico svg { width: 15px; height: 15px; }
+.gcr-sec[data-gcr-sec="gaps"] .gcr-sec-ico { color: #fbbf24; background: rgba(245,158,11,0.10); border-color: rgba(245,158,11,0.22); }
+.gcr-sec[data-gcr-sec="dupes"] .gcr-sec-ico { color: #34d399; background: rgba(52,211,153,0.10); border-color: rgba(52,211,153,0.22); }
+.gcr-sec-name { min-width: 0; }
+.gcr-sec-sub { margin-left: 2px; }
+
+/* Snapshot: two stat cards + one wide breakdown card. */
+.gcr-snap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.gcr-stat {
+  display: flex; align-items: center; gap: 9px; padding: 10px 12px;
+  border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+}
+.gcr-stat--wide { grid-column: 1 / -1; }
+.gcr-stat-ico {
+  width: 26px; height: 26px; border-radius: 8px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--accent-cyan, #22d3ee); background: rgba(34,211,238,0.10);
+}
+.gcr-stat-ico svg { width: 15px; height: 15px; }
+.gcr-stat-v {
+  font-family: 'Sora', sans-serif; font-weight: 800; font-size: 16px;
+  color: var(--text-primary, #f8fafc); font-variant-numeric: tabular-nums;
+}
+.gcr-stat-l { font-size: 11.5px; font-weight: 600; color: var(--text-tertiary, #94a3b8); }
+
+/* Findings pills: icon chip + text, one row that wraps. */
+.gcr-finding { gap: 8px; padding: 6px 12px 6px 7px; border-radius: 999px; min-height: 34px; }
+.gcr-find-ico {
+  width: 22px; height: 22px; border-radius: 999px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(255,255,255,0.06);
+}
+.gcr-find-ico svg { width: 13px; height: 13px; }
+.gcr-finding--ok .gcr-find-ico { color: #34d399; background: rgba(52,211,153,0.12); }
+.gcr-finding--mid .gcr-find-ico { color: #22d3ee; background: rgba(34,211,238,0.12); }
+.gcr-finding--warn .gcr-find-ico { color: #fbbf24; background: rgba(245,158,11,0.14); }
+.gcr-find-txt { display: inline-flex; align-items: baseline; gap: 4px; }
+
+/* Matrix: tighter cells, tinted state marks, sticky band labels. */
+.gcr-matrix-wrap { border-radius: 14px; background: rgba(0,0,0,0.12); }
+.gcr-matrix th, .gcr-matrix td { padding: 7px 8px; }
+.gcr-matrix tbody tr:nth-child(even) { background: rgba(255,255,255,0.018); }
+.gcr-matrix tbody th.gcr-band { position: sticky; left: 0; background: var(--surface, #0f172a); z-index: 1; }
+.gcr-cell-mark {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; border-radius: 6px;
+}
+.gcr-cell-mark svg { width: 13px; height: 13px; }
+.gcr-m-covered { background: transparent; }
+.gcr-m-covered .gcr-cell-mark { color: #34d399; background: rgba(52,211,153,0.10); opacity: 1; }
+.gcr-m-partial .gcr-cell-mark { color: #fbbf24; background: rgba(245,158,11,0.14); }
+.gcr-m-gap .gcr-cell-mark { color: #f87171; background: rgba(248,113,113,0.16); }
+.gcr-legend { gap: 10px; }
+.gcr-legend-marks { gap: 12px; }
+.gcr-legend-key { display: inline-flex; align-items: center; gap: 4px; }
+.gcr-legend-key svg { width: 12px; height: 12px; }
+.gcr-legend-key--covered { color: #34d399; }
+.gcr-legend-key--partial { color: #fbbf24; }
+.gcr-legend-key--gap { color: #f87171; }
+
+/* Kit chips: icon + name + mark/count. */
+.gcr-kit-item { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; }
+.gcr-kit-ico { display: inline-flex; }
+.gcr-kit-ico svg { width: 13px; height: 13px; }
+.gcr-kit-mark { display: inline-flex; }
+.gcr-kit-mark svg { width: 12px; height: 12px; }
+
+/* Gaps: one row per band, band chip then the missing roles. */
+.gcr-gap { align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; }
+
+/* Duplicates: a card per group, keep row first, sell rows beneath. */
+.gcr-dup { padding: 0; overflow: hidden; border-radius: 14px; background: rgba(255,255,255,0.028); }
+.gcr-dup-head { padding: 10px 12px; gap: 8px; background: rgba(255,255,255,0.03); border-bottom: 1px solid rgba(255,255,255,0.06); }
+.gcr-dup-reason { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.gcr-dup-reason svg { width: 13px; height: 13px; color: var(--text-tertiary, #94a3b8); flex-shrink: 0; }
+.gcr-dup-drop {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px;
+  padding: 3px 8px; border-radius: 999px; background: rgba(52,211,153,0.12); color: #34d399;
+}
+.gcr-dup-drop svg { width: 12px; height: 12px; }
+.gcr-dup-list { display: flex; flex-direction: column; }
+.gcr-dup-item { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
+.gcr-dup-item + .gcr-dup-item { border-top: 1px solid rgba(255,255,255,0.045); }
+.gcr-dup-ico { width: 20px; height: 20px; border-radius: 6px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
+.gcr-dup-ico svg { width: 13px; height: 13px; }
+.gcr-dup-keep { background: rgba(52,211,153,0.06); }
+.gcr-dup-keep .gcr-dup-ico { color: #34d399; background: rgba(52,211,153,0.12); }
+.gcr-dup-sell { padding-left: 12px; color: var(--text-secondary, #94a3b8); }
+.gcr-dup-sell .gcr-dup-ico { color: #f87171; background: rgba(248,113,113,0.10); }
+.gcr-dup-name { flex: 1; min-width: 0; }
+.gcr-dup-w { font-size: 11.5px; color: var(--text-tertiary, #94a3b8); font-variant-numeric: tabular-nums; }
+.gcr-btn { display: inline-flex; align-items: center; gap: 6px; }
+.gcr-btn svg { width: 13px; height: 13px; }
+.gcr-empty { padding: 12px; border-radius: 10px; background: rgba(255,255,255,0.02); }
+@media (max-width: 520px) {
+  .gcr-snap { grid-template-columns: 1fr; }
+  .gcr-dup-head { flex-wrap: wrap; }
+}
 .gcr-btn--primary { background: linear-gradient(135deg,#06b6d4 0%,#0891b2 100%); border: none; color: #fff; box-shadow: 0 4px 14px rgba(6,182,212,0.3); }
 .gcr-btn--primary:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(6,182,212,0.45); }
 .gcr-btn--sm { height: 30px; font-size: 11.5px; padding: 0 12px; }

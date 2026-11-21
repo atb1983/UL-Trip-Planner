@@ -6681,9 +6681,9 @@ async function runTests() {
     // tile carries the glyph and the title is text only — it used to open with the
     // same 📊 the tile already showed.
     const gcrHeadHtml = html.slice(html.indexOf('<div class="gcr-head">'), html.indexOf('<div class="gcr-body">'));
-    t.assert((gcrHeadHtml.match(/📊/g) || []).length === 1
-      && gcrHeadHtml.indexOf('id="gcr-title">📊') === -1,
-      'the dialog head prints the plate glyph once, in the icon tile only');
+    t.assert((gcrHeadHtml.match(/gcr-ico/g) || []).length === 1
+      && gcrHeadHtml.indexOf('id="gcr-title">Gear Recommendations') !== -1,
+      'the dialog head prints one icon tile and the title is text only');
     t.assert(html.indexOf('data-gcr-select="1"') !== -1 && html.indexOf('data-gcr-select="3"') !== -1,
       'each duplicate group carries a select-in-closet action targeting its sell indices');
     t.assert(html.indexOf('shed ') !== -1 && html.indexOf('gcr-btn--primary') !== -1,
@@ -6701,9 +6701,9 @@ async function runTests() {
     // matrix's ✓/◐/✗ marks are their own legend, so the coloured dots are gone;
     // and the pack line joins the verdict badge that already names the pack.
     const snapHtml = html.slice(html.indexOf('class="gcr-snap"'), html.indexOf('gcr-findings'));
-    t.assert((snapHtml.match(/<span>/g) || []).length === 3,
-      'the snapshot is three chips (items · total · carry/worn/consumable breakdown), not five (got '
-      + (snapHtml.match(/<span>/g) || []).length + ')');
+    t.assert((snapHtml.match(/class="gcr-stat( |")/g) || []).length === 3,
+      'the snapshot is three stat cards (items · total · carry breakdown), not five (got '
+      + (snapHtml.match(/class="gcr-stat( |")/g) || []).length + ')');
     t.assert(html.indexOf('gcr-dot') === -1 && html.indexOf('gcr-legend-marks') !== -1,
       'the legend is the matrix glyphs themselves — the dot row is gone');
     t.assert(/<div class="gcr-verdict">[\s\S]*?gcr-bp[\s\S]*?<\/div>/.test(html),
