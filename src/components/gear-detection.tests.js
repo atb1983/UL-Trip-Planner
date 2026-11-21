@@ -155,6 +155,12 @@ function run() {
     assert.equal(det.detect('Therm-a-Rest NeoAir XLite NXT').subCategory, 'Pad', 'pad → Sleep>Pad');
     assert.equal(det.detect('Enlightened Equipment Revelation Quilt').subCategory, 'Bag', 'quilt → Sleep>Bag');
     assert.equal(det.detect('Patagonia Nano Puff Jacket').subCategory, 'Active Layer', 'puff jacket → Clothing>Active Layer');
+    // Eyewear is a CLOTHING accessory, not an anonymous item: without this the
+    // import left the row with no subcategory and the pack captioned it
+    // "Accessory · Detail" (user report: Red Sunglasses).
+    assert.equal(det.detect('Red Sunglasses').subCategory, 'Accessories', 'sunglasses → Clothing>Accessories');
+    assert.equal(det.detect('Polarized Shades').subCategory, 'Accessories', 'shades are the same filing target');
+    assert.equal(det.detect('Ski Goggles').subCategory, 'Accessories', 'goggles are worn eyewear too');
     assert.equal(det.detect('Sawyer Squeeze Water Filter').subCategory, 'Filter', 'filter → Cook & Hydration>Filter');
     assert.equal(det.detect('Nitecore NU25 Headlamp').subCategory, 'Headlamp', 'headlamp → Essentials>Headlamp');
     assert.equal(det.detect('Garmin inReach Mini 2').subCategory, 'Navigation', 'inReach → Essentials>Navigation');

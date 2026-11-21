@@ -148,7 +148,11 @@
     {
       category: 'Clothing 🧥', subCategory: 'Accessories', weightType: 1, bestForTemp: 'range8_12',
       tags: ['clothing', 'insulation'],
-      regex: /hat|\bcaps?\b|beanie|balaclava|\bbuff\b|neck gaiter|visor/i
+      // Eyewear is a clothing accessory (the same filing GearKit's `acc` layer
+      // and the sun-gated Sunglasses row use), so sunglasses must not fall
+      // through to 'Other' and render the pack's "Accessory · Detail" caption
+      // (user report: "Red Sunglasses" should be Clothing > Accessories).
+      regex: /hat|\bcaps?\b|beanie|balaclava|\bbuff\b|neck gaiter|visor|sunglass|shades?|goggles?|eyewear|\bglasses\b/i
     },
     {
       category: 'Clothing 🧥', subCategory: 'Active Layer', weightType: 1, bestForTemp: 'range8_12',

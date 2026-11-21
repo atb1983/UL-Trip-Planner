@@ -427,6 +427,15 @@ function run() {
     assert.equal(pair('gloves'), CL + '|' + CL + '>Gloves', 'gloves → Clothing>Gloves');
     assert.equal(pair('hat'), CL + '|' + CL + '>Accessories', 'a hat is a worn accessory');
     assert.equal(pair('beanie'), CL + '|' + CL + '>Accessories', 'a beanie is the same filing target as a hat');
+    // Notion-style LIST TITLES: "Accessory · Detail" names the clothing
+    // accessory group, not nothing. It used to match no rule, so the row kept
+    // no subcategory and the pack captioned the item "Accessory · Detail"
+    // (user report: Red Sunglasses should import as Clothing > Accessories).
+    assert.equal(pair('Accessory · Detail', 'Red Sunglasses'), CL + '|' + CL + '>Accessories',
+      'an "Accessory" list files its rows under Clothing>Accessories');
+    assert.equal(pair('Accessory'), CL + '|' + CL + '>Accessories', 'a bare "Accessory" category is the accessory group');
+    assert.equal(pair('', 'Red Sunglasses'), CL + '|' + CL + '>Accessories',
+      'a row with no category still reads sunglasses from its own name');
     assert.equal(pair('socks'), CL + '|' + CL + '>Socks', 'socks → Clothing>Socks');
     assert.equal(pair('shoes'), CL + '|' + CL + '>Shoes', 'shoes → Clothing>Shoes');
     assert.equal(pair('gaiters'), CL + '|' + CL + '>Shoes', 'gaiters are worn on the feet');

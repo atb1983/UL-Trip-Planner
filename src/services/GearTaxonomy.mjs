@@ -387,7 +387,14 @@ const IMPORT_CATEGORY_RULES = Object.freeze([
   { re: /\b(shoes?|sandals?|boots?|footwear|flip[ -]?flops?|gaiters?|shoe covers?|cleats?|crampons?|microspikes?)\b/, category: 'Clothing', sub: 'Shoes' },
   { re: /\b(pants?|trousers?|shorts?|leggings?|leggins?|tights?)\b/, category: 'Clothing', sub: 'Bottoms' },
   { re: /\b(gloves?|mittens?|arm warmers?|overgloves?)\b/, category: 'Clothing', sub: 'Gloves' },
-  { re: /\b(hats?|beanies?|caps?|balaclavas?|buffs?|headbands?|visors?|sombreros?|neck warmers?|bandanas?|sunglasses)\b/, category: 'Clothing', sub: 'Accessories' },
+  // A category cell that says only "Accessory" names the Clothing accessory
+  // group, not the item's shape — Notion exports write list titles like
+  // "Accessory · Detail", which used to match nothing and leave the row with no
+  // subcategory (user report: "Red Sunglasses" should import as Clothing >
+  // Accessories). Anchored so a genuine compound is still read by the rules
+  // below.
+  { re: /^\s*accessor(?:y|ies)\b/, category: 'Clothing', sub: 'Accessories' },
+  { re: /\b(hats?|beanies?|caps?|balaclavas?|buffs?|headbands?|visors?|sombreros?|neck warmers?|bandanas?|sunglasses|glasses|shades|goggles|eyewear)\b/, category: 'Clothing', sub: 'Accessories' },
   // Underwear has no canonical sub of its own; it is the layer worn against the
   // skin, which is exactly what Active Layer means.
   { re: /\b(underwear|underware|boxers?|briefs?|bras?)\b/, category: 'Clothing', sub: 'Active Layer' },
