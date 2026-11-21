@@ -345,19 +345,6 @@
     _savePendingToLocal();
   }
 
-  /** The text of the panel's one sync-status line. It has two callers
-   *  (`_buildHtml` renders it for both layouts; the grid list is re-rendered
-   *  in place by the bulk-category change), and it used to be an undeclared
-   *  identifier inside the grid-list renderer — every full-view paint threw
-   *  `syncStatus is not defined` before it could assign its HTML, so the panel
-   *  stayed on its loading skeleton. One owner, computed on demand. */
-  function _syncStatusText() {
-    var pendingCount = _loadPendingFromLocal().length;
-    return pendingCount
-      ? pendingCount + ' change' + (pendingCount === 1 ? '' : 's') + ' pending sync'
-      : 'Saved locations available offline';
-  }
-
   /** Drop rows whose delete is still outstanding. The cloud answer keeps
    *  carrying a row until its delete request lands, so applying it unfiltered
    *  resurrects an item the user already deleted (the local copy is pruned at
@@ -1323,7 +1310,6 @@
     var sorted = _sortPlaces(places);
 
     return '<div class="fav-v2-root">' +
-      '<div class="fav-data-status" role="status" aria-live="polite">' + _esc(_syncStatusText()) + '</div>' +
       '<div class="sr-only" role="status" aria-live="polite" id="fav-live"></div>' +
       '<div class="sheet-condensed">' +
         _buildCondensedView(sorted, sorted.length) +

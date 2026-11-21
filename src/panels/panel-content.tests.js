@@ -3376,8 +3376,7 @@ async function runTests() {
   // ─── Favourites offline sync contract ─────────────────────────────
   await tester.group('FavouritesPanel: local locations expose sync status', (t) => {
     const favouritesSrc = readSrc(path.join(__dirname, 'FavouritesPanel.mjs'), 'utf8');
-    t.assert(/fav-data-status/.test(favouritesSrc), 'Favourites renders an accessible sync-status region');
-    t.assert(/pending sync/.test(favouritesSrc) && /available offline/.test(favouritesSrc), 'Favourites labels pending and offline-ready states');
+    t.assert(!/fav-data-status/.test(favouritesSrc), 'Favourites does not render a fav-data-status sync-status region');
   });
 
   // ─── Achievements offline status contract ─────────────────────────
