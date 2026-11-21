@@ -14650,8 +14650,9 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   // own box and flips above the trigger when the space below is short.
   tester.assert(/\.at-tl-filters-pop--up \{[^}]*top: auto;[^}]*bottom: calc\(100% \+ 4px\)/.test(timelineCss),
     'a menu with no room below opens upward instead of past the edge');
-  tester.assert(/function atTimelineFiltersPopBox\(/.test(mjsSrc)
-    && /atTimelineFiltersPopBox\(\s*\(typeof trig\.getBoundingClientRect/.test(mjsSrc),
+  var atViewSrc = fs.readFileSync(path.join(__dirname, 'ActiveTripView.mjs'), 'utf8');
+  tester.assert(/function atTimelineFiltersPopBox\(/.test(atViewSrc)
+    && /atTimelineFiltersPopBox\(\s*\(typeof trig\.getBoundingClientRect/.test(atViewSrc),
     'the open menu is sized from the trigger and host boxes, not the viewport');
 
   // Category marks + tints (user request 2026-11-17): ONE --at-cat value per
