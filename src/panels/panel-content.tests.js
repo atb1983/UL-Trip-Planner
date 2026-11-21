@@ -8732,6 +8732,43 @@ async function runTests() {
       'css disables the icon float under reduced motion');
   });
 
+  // ─── GearClosetPanel: the loading copy yields to a real empty answer ─
+  // Deleting the last item re-mounts the closet with `_gcLibraryAnswered`
+  // false, so the first paint says "Loading your Gear Closet". The fetch then
+  // confirms ZERO rows — the same item set the delete already painted — so a
+  // repaint gated only on the item signature skipped it and the wait bar stayed
+  // on an empty closet forever (user report: "this is not an empty state it is
+  // a loading state"). The gate now also compares WHICH empty state was painted.
+  await tester.group('GearClosetPanel: an empty answer replaces the loading copy', async (t) => {
+    let answer = null;
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [],
+      API: {
+        rpc: function (method) {
+          if (method === 'getGearLibraryFull') {
+            return new Promise(function (resolve) { answer = resolve; });
+          }
+          return Promise.resolve(null);
+        },
+      },
+    });
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcWin.GearClosetPanel.mount(slotEl);
+
+    t.assert(slotEl.innerHTML.indexOf('Loading your Gear Closet') !== -1,
+      'the first paint says the library has not answered yet');
+    t.assert(typeof answer === 'function', 'the mount asked the library for its items');
+
+    answer([]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    t.assert(slotEl.innerHTML.indexOf('Your Gear Closet is empty') !== -1,
+      'an empty ANSWER paints the empty state even when the item set did not change');
+    t.assert(slotEl.innerHTML.indexOf('Loading your Gear Closet') === -1,
+      '…and the loading copy is gone (no permanent wait bar over an empty closet)');
+  });
+
   // ─── DiscoveryPanel Search Near By merge (2026-08) ─────────────────
   // A new search run must MERGE into the existing feed: previously
   // discovered places survive (with their saved state), and landmarks

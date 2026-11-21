@@ -3856,6 +3856,12 @@
     // Quick filters restore with the view, before anything is read as visible.
     _applyClosetBrowseFilters(slotEl);
     slotEl._gcPaintSig = _paintSignature(_readItems());
+    // Which copy of the empty state this paint is: the waiting one or the real
+    // one. The paint gate below compares it as well, because the ANSWER can
+    // arrive with the same item set (delete the last item, the fetch confirms
+    // zero rows) — the signature matches, yet the screen is still claiming to
+    // be loading.
+    slotEl._gcAnsweredPaint = _gcLibraryAnswered;
 
     // Fetch data in background. Apply ANY successful resolve — including an
     // empty array — so a closet emptied on the server is reflected here
@@ -3878,7 +3884,8 @@
       // resolve usually CONFIRMS the paint the mount just made; repainting
       // anyway threw away focus, scroll, an open row, and any DOM change the
       // user had made (user report: a removed bulk bar came back).
-      if (slotEl.isConnected && slotEl._gcPaintSig !== paintSig) {
+      if (slotEl.isConnected
+          && (slotEl._gcPaintSig !== paintSig || slotEl._gcAnsweredPaint !== _gcLibraryAnswered)) {
         // Re-capture at resolution time so whatever the user has selected
         // right now (not the pre-mount state) survives the data refresh.
         var fsNow = _snapshotFilters(slotEl);
@@ -3888,6 +3895,7 @@
         _recoApplyFindFilter(slotEl);
         _bindEvents(slotEl);
         slotEl._gcPaintSig = paintSig;
+        slotEl._gcAnsweredPaint = _gcLibraryAnswered;
       }
       _notifyGearChanged();
     };
@@ -3901,6 +3909,7 @@
       _recoApplyFindFilter(slotEl);
       _bindEvents(slotEl);
       slotEl._gcPaintSig = _paintSignature(_readItems());
+      slotEl._gcAnsweredPaint = _gcLibraryAnswered;
     };
 
     var fetchFromImporter = function () {
