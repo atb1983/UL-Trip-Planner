@@ -20653,7 +20653,7 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
     // still reads as belonging to its parent, and it must not resurrect the
     // bottom rule the reset above deliberately removed.
     t.assert(/\.gc-group-hdr-cell \.gc-group-hdr-in::before \{[^}]*var\(--gc-group-tint/.test(gcCss),
-      'the group is marked by a tint dot on its label row, not a tinted banner edge (got: '
+      'the group is marked by a tint rail on its label row, not a tinted banner edge (got: '
         + (hdrCell ? hdrCell[0].replace(/\s+/g, ' ').slice(0, 160) : 'no rule') + ')');
     t.assert(!!hdrCell && !/border-top:\s*[1-9]/.test(hdrCell[0]),
       'the header cell draws no visible top edge — its single bottom hairline is the band separator');
@@ -20665,9 +20665,15 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
     t.assert(/\.gc-group-row td\.gc-group-hdr-cell\[data-gc-depth="2"\] \{[^}]*padding:\s*8px 12px 8px 40px/.test(gcCss)
       && /\.gc-group-row td\.gc-group-hdr-cell\[data-gc-depth="3"\] \{[\s\S]{0,200}padding:\s*7px 12px 7px 76px/.test(gcCss),
       'the table depth rules outrank the base cell padding (td-qualified, 40px / 76px)');
-    t.assert(/\.gc-group-hdr-cell\[data-gc-depth="3"\] \.gc-group-hdr-in::before \{[^}]*width:\s*4px/.test(gcCss)
-      && /\.gc-group-hdr-cell\[data-gc-depth="3"\] \.gc-group-hdr-in::before \{[^}]*border-radius:\s*50%/.test(gcCss),
-      'the depth-3 marker is a small dot INSIDE the centred row, not on the td baseline');
+    // The group mark is a VERTICAL LINE, not a dot or pill (user request): the
+    // depth-1 rail is 3×14 and the depth-3 rail is a shorter 2×10 — width <
+    // height in both, with a small radius so it reads as a rule, not a lozenge.
+    t.assert(/\.gc-group-hdr::before \{[^}]*width:\s*3px;\s*height:\s*14px/.test(gcCss)
+      && /\.gc-group-hdr-cell \.gc-group-hdr-in::before \{[^}]*width:\s*3px;\s*height:\s*14px/.test(gcCss),
+      'the group mark is a vertical tint rail in both the grid and table headers');
+    t.assert(/\.gc-group-hdr-cell\[data-gc-depth="3"\] \.gc-group-hdr-in::before \{[^}]*width:\s*2px;\s*height:\s*10px/.test(gcCss)
+      && /\.gc-group-hdr-cell\[data-gc-depth="3"\] \.gc-group-hdr-in::before \{[^}]*border-radius:\s*1px/.test(gcCss),
+      'the depth-3 rail is a shorter vertical line INSIDE the centred row, not a round dot');
     t.assert(gcCss.indexOf('.gc-group-hdr-cell[data-gc-depth="3"]::before') === -1,
       'the old td-level depth-3 marker is gone (it would sit beside the row, not on its centre)');
     // ── The overflow menu's option chips, at REST ─────────────────────────
