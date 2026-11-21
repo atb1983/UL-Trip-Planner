@@ -130,6 +130,21 @@
     + '.trf-step-leg:first-child{margin-top:0;padding-top:0;border-top:0}'
     + '.trf-step-leg-meta{font-size:9px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--text-secondary,#94a3b8)}'
     + '.trf-step-mark{align-self:flex-start;margin:4px 0 0;padding:2px 8px;border-radius:999px;border:1px dashed rgba(255,255,255,0.14);background:rgba(255,255,255,0.04);font-size:9px;font-weight:800;letter-spacing:0.03em;color:var(--text-secondary,#94a3b8)}'
+    // Live-trip exits (user request 2026-11-21): Take a break and Stop trip on
+    // the route pane itself. The same two presses the Active Trip footer
+    // offers, with their own styles here because this panel can mount on its
+    // own — it must not depend on the other panel's injected sheet.
+    + '.trf-foot{margin-top:12px;display:flex;gap:8px}'
+    + '.trf-foot[hidden]{display:none}'
+    + '.trf-foot .atf-sub-btn{flex:1;min-height:44px;padding:7px 10px;border-radius:8px;font-family:inherit;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:var(--text-secondary,#94a3b8);margin:0}'
+    + '.trf-foot .atf-sub-btn:hover{background:rgba(255,255,255,0.1);color:#fff}'
+    + '.trf-foot .atf-sub-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.trf-foot .atf-tl-ico{display:inline-flex;align-items:center;color:#fbbf24}'
+    + '.trf-foot .atf-tl-ico .ul-ico-svg{width:1em;height:1em;stroke:currentColor}'
+    + '.trf-foot .atf-foot-break.is-on{background:rgba(251,191,36,0.24);border-color:rgba(251,191,36,0.6);color:#fde68a}'
+    + '.trf-foot .atf-foot-stop{background:rgba(239,68,68,0.12);border-color:rgba(248,113,113,0.4);color:#fecaca}'
+    + '.trf-foot .atf-foot-stop .atf-tl-ico{color:#fecaca}'
+    + '.trf-foot .atf-foot-stop:hover{background:rgba(239,68,68,0.22);border-color:#f87171;color:#fee2e2}'
     + '@media (prefers-reduced-motion:reduce){.trf-details-chevron{transition:none}}'
     + '.trf-empty{display:none;text-align:center;padding:22px 10px}'
     + '.trf-empty-ico{font-size:30px;margin-bottom:8px}'
@@ -137,6 +152,11 @@
     + '.trf-empty-desc{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.55}'
     + '@media (max-width:420px){.trf-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}'
     + '@media (prefers-reduced-motion:reduce){.trf-wp{transition:none}}';
+
+  // The two glyphs the footer exits carry (user request 2026-11-21). Inline
+  // because UL_ICONS is a legacy bridge this panel does not otherwise read.
+  var FOOT_ICO_COFFEE = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8h12v4.5a4.5 4.5 0 0 1-4.5 4.5h-3A4.5 4.5 0 0 1 4 12.5V8Z"></path><path d="M16 9h1.5a2.5 2.5 0 0 1 0 5H16"></path><path d="M7 3v2"></path><path d="M10.5 3v2"></path><path d="M14 3v2"></path></svg>';
+  var FOOT_ICO_FLAG = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 21V4"></path><path d="M5 4h14l-3 4.5 3 4.5H5z"></path></svg>';
 
   var TEMPLATE =
     '<style>' + FULL_CSS + '</style>' +
@@ -173,6 +193,22 @@
             '<span class="trf-details-chevron" aria-hidden="true">▼</span>' +
           '</button>' +
           '<div class="trf-details-body" id="trf-details-body" data-bind="trf-details-body" hidden></div>' +
+        '</div>' +
+        // Live-trip exits (user request 2026-11-21): the route pane ends a trip
+        // the same way the panel footer does. Hidden until the trip is active,
+        // so the row never offers a break or a stop that has not started.
+        '<div class="atf-foot-actions trf-foot" data-bind="trf-foot" hidden>' +
+          '<button type="button" class="atf-sub-btn atf-foot-break" id="atf-foot-break" aria-pressed="false"'
+            + ' aria-label="' + _esc(_t('widget.activeTrip.route.breakAria', 'Start a break — check-ins and the trip clock keep running')) + '">' +
+            '<span class="atf-tl-ico" aria-hidden="true">' + FOOT_ICO_COFFEE + '</span>'
+            + '<span data-bind="trf-foot-break-lbl">' + _esc(_t('widget.activeTrip.route.takeBreak', 'Take a break')) + '</span>' +
+          '</button>' +
+          '<button type="button" class="atf-sub-btn atf-foot-stop" id="atf-foot-stop"'
+            + ' aria-label="' + _esc(_t('at.trail.abortAria', 'Stop the trip here — every record is kept')) + '"'
+            + ' title="' + _esc(_t('at.trail.abortAria', 'Stop the trip here — every record is kept')) + '">' +
+            '<span class="atf-tl-ico" aria-hidden="true">' + FOOT_ICO_FLAG + '</span>'
+            + '<span>' + _esc(_t('at.trail.abort', 'Stop trip')) + '</span>' +
+          '</button>' +
         '</div>' +
       '</div>' +
       '<div class="trf-empty" data-bind="trf-empty">' +
@@ -1015,6 +1051,104 @@
       });
     }
 
+    // Live-trip exits (user request 2026-11-21): Take a break and Stop trip on
+    // the route pane itself. The break reads and writes the ONE break store
+    // (`WaypointCheckins`), Stop trip is the same lifecycle abort the panel
+    // footer asks through, behind the same shared confirmation — so the two
+    // surfaces cannot describe the end of a trip differently.
+    var footEl = slotEl.querySelector('[data-bind="trf-foot"]');
+    var footBreakBtn = slotEl.querySelector('#atf-foot-break');
+    var footStopBtn = slotEl.querySelector('#atf-foot-stop');
+
+    function footBreakOn() {
+      var bkW = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+      if (!bkW || typeof window === 'undefined' || !window.localStorage) return false;
+      try {
+        return !!(typeof bkW.activeTripBreak === 'function'
+          && bkW.activeTripBreak(window.localStorage, _readDraftForRoute()));
+      } catch (_) { return false; }
+    }
+
+    function renderFoot() {
+      var active = false;
+      try {
+        active = (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function')
+          ? window.atDeriveTripState() === 'active' : false;
+      } catch (_) { active = false; }
+      if (footEl) footEl.hidden = !active;
+      if (!footBreakBtn || typeof footBreakBtn.setAttribute !== 'function') return;
+      var on = footBreakOn();
+      footBreakBtn.setAttribute('class', 'atf-sub-btn atf-foot-break' + (on ? ' is-on' : ''));
+      footBreakBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      footBreakBtn.setAttribute('aria-label', on
+        ? _t('widget.activeTrip.route.endBreakAria', 'End the break you are on')
+        : _t('widget.activeTrip.route.breakAria', 'Start a break — check-ins and the trip clock keep running'));
+      var lbl = null;
+      try { lbl = footBreakBtn.querySelector('[data-bind="trf-foot-break-lbl"]'); } catch (_) { lbl = null; }
+      if (lbl) {
+        lbl.textContent = on
+          ? _t('widget.activeTrip.route.endBreak', 'End break')
+          : _t('widget.activeTrip.route.takeBreak', 'Take a break');
+      }
+    }
+
+    function toggleFootBreak() {
+      var bkW = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+      if (!bkW || typeof window === 'undefined' || !window.localStorage) return false;
+      var draft = null;
+      try { draft = _readDraftForRoute(); } catch (_) { draft = null; }
+      var open = footBreakOn();
+      var next = null;
+      try {
+        next = (open && typeof bkW.endTripBreak === 'function')
+          ? bkW.endTripBreak(window.localStorage, draft)
+          : (typeof bkW.toggleTripBreak === 'function' ? bkW.toggleTripBreak(window.localStorage, draft) : null);
+      } catch (_) { next = null; }
+      if (!next && typeof window.globalShowToast === 'function') {
+        window.globalShowToast(_t('widget.activeTrip.route.breakFail', 'Could not update the break'), 'warning');
+      }
+      renderFoot();
+      renderRows();
+      return !!next;
+    }
+
+    function abortFootTrip() {
+      var LC = (typeof window !== 'undefined') ? window.TripLifecycle : null;
+      if (!LC || typeof LC.abort !== 'function') return false;
+      var doAbort = function () {
+        try { LC.abort(Date.now()); } catch (_) { return; }
+        try {
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast(_t('at.trail.abortDone', 'Trip stopped — every record is kept'), 'success');
+          }
+        } catch (_) { /* toast is best-effort */ }
+        renderFoot();
+      };
+      if (typeof window.globalShowConfirmDialogV2 === 'function') {
+        window.globalShowConfirmDialogV2({
+          title: _t('at.trail.abortTitle', 'Stop this trip?'),
+          message: _t('at.trail.abortBody', 'The trip ends where you are. Every check-in, break and mark is kept, progress stays at what you actually reached, and you can reopen it.'),
+          confirmLabel: _t('at.trail.abortConfirm', 'Stop trip'),
+          cancelLabel: _t('at.trail.abortCancel', 'Keep going'),
+          icon: '⛔',
+          type: 'danger',
+          onConfirm: doAbort
+        });
+        return true;
+      }
+      doAbort();
+      return true;
+    }
+
+    if (footBreakBtn && typeof footBreakBtn.addEventListener === 'function') {
+      footBreakBtn.addEventListener('click', toggleFootBreak);
+    }
+    if (footStopBtn && typeof footStopBtn.addEventListener === 'function') {
+      footStopBtn.addEventListener('click', abortFootTrip);
+    }
+    slotEl._trfRenderFoot = renderFoot;
+    renderFoot();
+
     // A check-in made elsewhere (the Active Trip route tab, the card) rewrites
     // these rows too — the store announces every write on `td:waypoint-checkin`.
     if (typeof window.addEventListener === 'function') {
@@ -1023,7 +1157,10 @@
       slotEl._trfCheckinListener = onCheckin;
       // Breaks belong to the same re-read: a pause begun on the route card or
       // the mission clock is the trip's state, and this panel states the trip.
-      var onBreak = function () { renderRows(); };
+      var onBreak = function () {
+        renderRows();
+        if (typeof slotEl._trfRenderFoot === 'function') slotEl._trfRenderFoot();
+      };
       var breakEvent = (window.WaypointCheckins && window.WaypointCheckins.BREAK_EVENT) || 'td:trip-break';
       window.addEventListener(breakEvent, onBreak);
       slotEl._trfBreakListener = onBreak;
@@ -1123,6 +1260,7 @@
     slotEl._trfCheckIn = null;
     slotEl._trfRenderRows = null;
     slotEl._trfToggleDetails = null;
+    slotEl._trfRenderFoot = null;
     slotEl.innerHTML = '';
   }
 
