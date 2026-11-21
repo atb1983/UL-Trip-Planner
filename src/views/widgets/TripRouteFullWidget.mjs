@@ -157,13 +157,14 @@
     + '.trf-body .br-ot-sun.ok{background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.28);color:var(--text-success,#34d399)}'
     + '.trf-body .br-ot-sun.crit{background:rgba(239,68,68,0.12);border-color:rgba(239,68,68,0.45);color:var(--critical,#ef4444)}'
     + '.trf-body .br-ot-sunrise{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:700;padding:7px 9px;border-radius:8px;margin:0 0 8px;background:linear-gradient(90deg,rgba(251,191,36,0.11),rgba(129,140,248,0.10));border:1px solid rgba(129,140,248,0.30);color:var(--text-primary,#f8fafc)}'
-    + '.trf-pace{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 10px;padding:8px 10px;border-radius:9px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);font-size:10.5px;color:var(--text-secondary,#94a3b8)}'
+    + '.trf-pace{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 10px;padding:8px 10px;border-radius:9px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);font-size:10.5px;color:var(--text-secondary,#94a3b8)}'
     + '.trf-pace:empty{display:none}'
-    + '.trf-pace-main{display:inline-flex;align-items:center;gap:6px;flex:1 1 180px;min-width:0}'
+    + '.trf-pace-main{display:inline-flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0}'
+    + '.trf-pace-sub{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;flex:1 1 100%;min-width:0}'
     + '.trf-pace-lbl{font-size:9px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;color:var(--text-tertiary,#64748b)}'
     + '.trf-pace-val{font-weight:800;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums}'
     + '.trf-pace-range{font-size:9.5px;color:var(--text-tertiary,#64748b)}'
-    + '.trf-pace-status{flex:0 0 auto;font-size:9px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;padding:2px 7px;border-radius:999px;border:1px solid rgba(255,255,255,0.08)}'
+    + '.trf-pace-status{flex:0 0 auto;margin-left:auto;font-size:9px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;padding:2px 7px;border-radius:999px;border:1px solid rgba(255,255,255,0.08)}'
     + '.trf-pace-status--ok{color:#34d399;border-color:rgba(16,185,129,0.28);background:rgba(16,185,129,0.08)}'
     + '.trf-pace-status--warn{color:#fbbf24;border-color:rgba(245,158,11,0.28);background:rgba(245,158,11,0.08)}'
     + '.trf-pace-status--behind{color:#fca5a5;border-color:rgba(239,68,68,0.28);background:rgba(239,68,68,0.08)}'
@@ -1294,10 +1295,12 @@
         var parts = [];
         parts.push('<span class="trf-pace-main"><span class="trf-pace-lbl">' + _esc(_t('widget.tripRoute.paceLabel', 'Pace')) + '</span>');
         if (curKph > 0) parts.push('<span class="trf-pace-val">' + _esc(_t('widget.tripRoute.paceCurrent', 'Now {pace}').replace('{pace}', _fmtPace(curKph))) + '</span>');
+        parts.push('</span>');
+        if (status) parts.push('<span class="' + statusCls + '">' + _esc(status) + '</span>');
+        parts.push('<span class="trf-pace-sub">');
         parts.push('<span class="trf-pace-range">' + _esc(_t('widget.tripRoute.pacePlanned', 'Plan {range}').replace('{range}', rangeTxt)) + '</span>');
         if (neededKph > 0 && remainingKm > 0.05) parts.push('<span class="trf-pace-range">' + _esc(_t('widget.tripRoute.paceNeeded', 'Need {pace} to stay on plan').replace('{pace}', _fmtPace(neededKph))) + '</span>');
         parts.push('</span>');
-        if (status) parts.push('<span class="' + statusCls + '">' + _esc(status) + '</span>');
         paceEl.innerHTML = parts.join('');
         paceEl.hidden = false;
       } catch (_) { paceEl.innerHTML = ''; paceEl.hidden = true; }
