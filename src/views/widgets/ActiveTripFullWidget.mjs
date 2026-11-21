@@ -5446,16 +5446,19 @@ function mountActiveTripFull(slotEl, props) {
                   '</div>';
                 }
                 if (_tlRows || _tlFoot) {
-                  _trailHtml = '<div class="atf-rt-card atf-rt-card--trail">' +
+                  _trailHtml = '<div class="atf-rt-card atf-rt-card--trail" hidden>' +
                     '<div class="atf-rt-head"><span class="atf-rt-title">' + _esc(_t('at.trail.title', 'Trail')) + '</span></div>' +
                     '<div class="atf-tl">' + _tlRows + '</div>' + _tlFoot +
                   '</div>';
                 }
               } catch (_) { _trailHtml = ''; }
-              // Progress, totals and the next-stop card are the PANEL's
-              // furniture now (its legend, remain line, pace row and stop
-              // rows); restating them here was the duplication this mount
-              // removes. The chronology stays: it is a log, not a route fact.
+              // Progress, totals, the next-stop card AND the trail chronology
+              // are not this pane's furniture any more (user request
+              // 2026-11-21: the Route & Stops tab should be the panel, not a
+              // second card above it). The panel owns the route; the timeline
+              // owns the log. The card is still BUILT (its rows are the
+              // projection this tab used to read) but not shown: hiding it is
+              // the whole change, so nothing that consumed its markup loses it.
               return _trailHtml;
             })() +
 

@@ -95,6 +95,17 @@
     + '.trf-map-empty[hidden]{display:none}'
     + '.trf-map .map-actions-ctrl{margin-top:4px !important}'
     + '.trf-map .leaflet-control-attribution{display:none !important}'
+    // EMBEDDED (Active Trip's Route & Stops tab). The tab is the title, and the
+    // trip header beside it already states totals, so the panel's own hero name
+    // and four-tile matrix were a second copy of the same numbers. The map keeps
+    // its tap-to-open affordance and drops the Leaflet chrome: a passive preview
+    // inside a tab does not need zoom, fit, locate or reset controls.
+    + '.trf-body--embedded .trf-route{display:none}'
+    + '.trf-body--embedded .trf-tiles{display:none}'
+    + '.trf-body--embedded .trf-hero{margin-bottom:6px}'
+    + '.trf-body--embedded .trf-map .leaflet-control-container{display:none !important}'
+    + '.trf-body--embedded .trf-map-host{pointer-events:none}'
+    + '.trf-body--embedded .trf-map-wrap{cursor:pointer}'
     + '.trf-map .td-leaflet-start-icon,.trf-map .td-leaflet-dest-icon{font-size:20px;line-height:24px;text-align:center}'
     + '.trf-map-empty{display:none;align-items:center;justify-content:center;height:210px;border:1px dashed rgba(255,255,255,0.12);border-radius:var(--radius-sm,8px);color:var(--text-tertiary,#64748b);font-size:10px}'
     // Waypoint rows — the card's pills, given the room to be a real list.
@@ -825,6 +836,9 @@
       // The tab already names the surface; a second title + badge bar is
       // chrome the host provides.
       tpl = tpl.replace(/<div class="at-insp-panel-head">[\s\S]*?<\/div>/, '');
+      // One class carries the whole simplification (hero name, tiles, map
+      // controls), so the two hosts stay ONE component with one markup.
+      tpl = tpl.replace('class="at-insp-panel trf-body"', 'class="at-insp-panel trf-body trf-body--embedded"');
     }
     if (idp) {
       tpl = tpl.replace(/\bid="([a-zA-Z0-9-]+)"/g, function (_m, id) { return 'id="' + idp + id + '"'; })
@@ -832,6 +846,22 @@
         .replace(/aria-controls="trf-details-body"/, 'aria-controls="' + idp + 'trf-details-body"');
     }
     slotEl.innerHTML = tpl;
+    if (props.embedded) {
+      // The map here is a passive preview (no gestures, no controls), so the
+      // WHOLE box is the "open the full map" press instead of a dead surface the
+      // reader has to find the corner icon on. The button stays the one action.
+      try {
+        var _wrap = slotEl.querySelector('.trf-map-wrap');
+        var _exp = slotEl.querySelector('[data-bind="trf-map-expand"]');
+        if (_wrap && _exp && _wrap.addEventListener) {
+          _wrap.addEventListener('click', function (ev) {
+            if (ev && ev.target && ev.target.closest
+                && ev.target.closest('[data-bind="trf-map-expand"]')) return;
+            if (typeof _exp.click === 'function') _exp.click();
+          });
+        }
+      } catch (_) { /* a host without a map still renders the panel */ }
+    }
     function _byId(base) {
       return (slotEl && typeof slotEl.querySelector === 'function')
         ? slotEl.querySelector('#' + idp + base) : null;

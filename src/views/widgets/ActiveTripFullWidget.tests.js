@@ -2055,6 +2055,8 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
     const btn = btnIdx === -1 ? '' : pane.slice(btnIdx, btnIdx + 400);
     // The route pane IS the Trip Route panel now; "the CTA checks in the stop the projection calls next" is pinned in TripRouteFullWidget.tests.js instead of asserting on markup this tab no longer renders.
 
+    t.assert(/atf-rt-card--trail" hidden/.test(mjsSrc),
+      'the trail card is hidden in the route pane \u2014 the panel replaced it');
     const trailStart2 = pane.indexOf('atf-rt-card--trail');
     const trailCard2 = trailStart2 === -1 ? '' : pane.slice(trailStart2, trailStart2 + 900);
     t.assert(trailCard2.indexOf('Saddle') !== -1,
