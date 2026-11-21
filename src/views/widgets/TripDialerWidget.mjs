@@ -315,6 +315,10 @@ var TP_CSS = ''
   + '.tp-metric-item > span[aria-hidden="true"]{display:inline-flex;align-items:center;justify-content:center;line-height:1;flex-shrink:0}'
   + '.tp-metric-item .ul-ico-svg{display:block}'
   + '.tp-metric-item strong{font-family:var(--font-display,"Sora",sans-serif);font-size:11.5px;font-weight:800;color:var(--text-primary,#f8fafc)}'
+  // A counted badge (meals logged of planned): the one figure in the row that
+  // is a ratio, so it wears a chip to read as a counter rather than another
+  // measurement. Tabular figures keep the row from shifting as it changes.
+  + '.tp-metric-badge{display:inline-flex;align-items:center;justify-content:center;min-width:34px;padding:1px 6px;border-radius:999px;background:rgba(45,212,191,0.12);border:1px solid rgba(45,212,191,0.28);color:var(--text-primary,#f8fafc);font-family:var(--font-display,"Sora",sans-serif);font-size:10.5px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}'
   // The live water cell is a BUTTON (user request 2026-11-21): the row's cells
   // are otherwise plain text, so a real button would have arrived with the
   // platform's chrome. Reset it to the cell it already looked like, and give it
@@ -3730,6 +3734,29 @@ function _wireRadarCellClick(slotEl) {
 // resolution (window.TripDialerCompanionCard.runTrailAction), the shell loads
 // that bridge before this widget, so this surface delegates rather than growing
 // a second copy of the same sequence.
+// ── The live weather cell is a DOOR (user request 2026-11-21: "for the weather
+// do the same" as the water cell). It opens the Forecast surface through the
+// SAME order this widget's conditions row already uses — full panel first, the
+// shell's weather surface second — so one row cannot have two behaviours.
+function _wireSunDoor(slotEl) {
+  if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+  var btn = null;
+  try { btn = slotEl.querySelector('#tp-metric-sun'); } catch (_) { btn = null; }
+  if (!btn || btn._tpSunWired || typeof btn.addEventListener !== 'function') return;
+  btn._tpSunWired = true;
+  btn.addEventListener('click', function (ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    try {
+      if (typeof window === 'undefined') return;
+      if (typeof window.globalOpenWidgetFullPanel === 'function') {
+        window.globalOpenWidgetFullPanel('Forecast');
+      } else if (typeof window.globalShowPanel === 'function') {
+        window.globalShowPanel('forecast');
+      }
+    } catch (_) { /* the panel reports its own failures */ }
+  });
+}
+
 function _wireWaterDoor(slotEl) {
   if (!slotEl || typeof slotEl.querySelector !== 'function') return;
   var btn = null;
@@ -5687,6 +5714,27 @@ function mountTripDialerWidget(slotEl, props) {
     var sunTxt = sunState.txt;
     var scen = (typeof window !== 'undefined' && window.HydrationScenarioCalculator && typeof window.HydrationScenarioCalculator.tripDraftScenario === 'function' && typeof window.HydrationScenarioCalculator.calculate === 'function') ? window.HydrationScenarioCalculator.calculate(window.HydrationScenarioCalculator.tripDraftScenario(draft || {})) : null;
     var waterTxt = (!scen || typeof scen.totalWater !== 'number' || !(scen.totalWater > 0)) ? '—' : (Math.round(scen.totalWater * 10) / 10) + 'L';
+    // MEALS BADGE (user request 2026-11-21): how much of the day's plan is
+    // logged, stated beside the water cell it belongs with. The count comes from
+    // the ONE consumption store the panel, the Log tab and the widgets all write
+    // (`getConsumptionCount`), so this badge cannot disagree with them; an empty
+    // plan states — rather than a "0/0" that reads like nothing was done.
+    var mealsCount = { consumed: 0, total: 0 };
+    try {
+      var _mealsStore = (typeof window !== 'undefined') ? window.hnpConsumptionStore : null;
+      if (_mealsStore && typeof _mealsStore.getConsumptionCount === 'function') {
+        var _todayISO = (function () {
+          var d = new Date();
+          var p = function (n) { return (n < 10 ? '0' : '') + n; };
+          return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+        })();
+        var _mc = _mealsStore.getConsumptionCount(_todayISO) || null;
+        if (_mc) mealsCount = { consumed: Number(_mc.consumed) || 0, total: Number(_mc.total) || 0 };
+      }
+    } catch (_) { mealsCount = { consumed: 0, total: 0 }; }
+    var mealsTxt = mealsCount.total > 0 ? (mealsCount.consumed + '/' + mealsCount.total) : '—';
+    var mealsAria = _t(locale, 'dashboard.widget.tripDialer.mealsBadgeAria', 'Meals · {n} of {t} logged')
+      .replace('{n}', String(mealsCount.consumed)).replace('{t}', String(mealsCount.total));
     // The engine's figure is a SUGGESTION: a stepped Water Carry wins over it,
     // because that is what the reader is actually carrying.
     var waterTitle = _t(locale, 'dashboard.widget.tripDialer.liveWaterTitle', 'Water to carry for the day');
@@ -5775,6 +5823,11 @@ function mountTripDialerWidget(slotEl, props) {
       + trackHtml
       + timingHtml
       + '<div class="tp-metrics tp-live-metrics">'
+      // MEALS ride to the LEFT of water (user request 2026-11-21): the badge
+      // states logged-of-planned for the day, from the store the panel writes.
+      // Gated with water on the same plugin — a counter for a feature that is
+      // switched off would be a fact about nothing.
+      + (isPluginEnabled('hydrationNutrition') ? '<div class="tp-metric-item" id="tp-metric-meals" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.mealsBadgeTitle', 'Meals logged today')) + '" aria-label="' + _esc(mealsAria) + '"><span aria-hidden="true">🍽️</span> <strong class="tp-metric-badge" data-bind="tp-meals">' + mealsTxt + '</strong></div>' : '')
       // The water figure is the HYDRATION plugin's number, so the cell goes
       // with the plugin: a user who switched Hydration & Nutrition off must not
       // be shown a bare "0.7L" for a feature they do not have (same rule the
@@ -5788,7 +5841,10 @@ function mountTripDialerWidget(slotEl, props) {
       // Sunrise/sunset are the WEATHER plugin's numbers, so the cell goes with
       // the plugin: a user who switched the forecast off must not be handed an
       // astronomy reading for a surface they do not have (user report 2026-11).
-      + (isPluginEnabled('weather') ? '<div class="tp-metric-item" title="' + _esc(sunState.title) + '"><span aria-hidden="true">' + _tpSunStateIconSvg(sunState) + '</span> <strong data-bind="tp-sun">' + _esc(sunTxt) + '</strong></div>' : '')
+      // THE WEATHER CELL IS A DOOR TOO (user request 2026-11-21: "for the
+      // weather do the same") — same affordance as water in the same row, and it
+      // opens the Forecast surface through this widget's own conditions row.
+      + (isPluginEnabled('weather') ? '<button type="button" id="tp-metric-sun" class="tp-metric-item" title="' + _esc(sunState.title) + '" aria-label="' + _esc(sunState.title) + ' · ' + _esc(_t(locale, 'dashboard.widget.tripDialer.sunDoorAria', 'open the weather forecast')) + '"><span aria-hidden="true">' + _tpSunStateIconSvg(sunState) + '</span> <strong data-bind="tp-sun">' + _esc(sunTxt) + '</strong></button>' : '')
       + '</div>'
       + resupplyRowHtml
       + breakBarHtml
@@ -5999,6 +6055,7 @@ function mountTripDialerWidget(slotEl, props) {
   _wireRadarCellClick(slotEl);
   _wireProgressMarkClick(slotEl);
   _wireWaterDoor(slotEl);
+  _wireSunDoor(slotEl);
 
   // Set bindings explicitly on slot DOM
   setBind(slotEl, 'tp-active-name', trailhead);
@@ -6010,6 +6067,7 @@ function mountTripDialerWidget(slotEl, props) {
   // Live on-trail metrics (only meaningful in the active phase; '—' otherwise)
   if (isPluginEnabled('weather')) setBind(slotEl, 'tp-sun', (phase === 'active') ? sunTxt : '—');
   if (isPluginEnabled('hydrationNutrition')) setBind(slotEl, 'tp-water', (phase === 'active') ? waterTxt : '—');
+  if (isPluginEnabled('hydrationNutrition')) setBind(slotEl, 'tp-meals', (phase === 'active') ? mealsTxt : '—');
   setBind(slotEl, 'tp-elapsed', (phase === 'active') ? elapsedTxt : '—');
   setBind(slotEl, 'tp-base', _t(locale, 'dashboard.widget.tripDialer.base', 'Base: {name}', { name: baseName || '—' }));
   setBind(slotEl, 'tp-day', phase === 'active' ? _t(locale, 'dashboard.widget.tripDialer.day', 'Day {n}', { n: 1 }) : phase);

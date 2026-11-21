@@ -2639,6 +2639,10 @@ async function runTests() {
       weatherData: { days: [{ sunsetRaw: sunsetTs }] },
     } });
     sb.sandbox.window.isMissionLocked = true;
+    // The ONE consumption store the panel and the Log tab write: 2 of 3 logged.
+    sb.sandbox.window.hnpConsumptionStore = {
+      getConsumptionCount: function () { return { consumed: 2, total: 3 }; }
+    };
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot('slot-trip-dialer-at');
     sb.sandbox.window.mountTripDialerWidget(slot, {
@@ -2666,6 +2670,26 @@ async function runTests() {
     const elapsed = slot.querySelector('[data-bind="tp-elapsed"]');
     t.assert(elapsed && /^\d{2}:\d{2}:\d{2}$/.test(elapsed.textContent),
       'elapsed timer renders HH:MM:SS from mission_deployed_at (got ' + (elapsed && elapsed.textContent) + ')');
+    // MEALS BADGE (user request 2026-11-21): logged-of-planned for the day, to
+    // the LEFT of the water cell, read from the same store the panel writes.
+    const mealsIdx = slot._innerHTML.indexOf('id="tp-metric-meals"');
+    const waterIdx = slot._innerHTML.indexOf('id="tp-metric-water"');
+    t.assert(mealsIdx !== -1 && waterIdx !== -1 && mealsIdx < waterIdx,
+      'the meals badge sits to the LEFT of the water cell (got ' + mealsIdx + ' vs ' + waterIdx + ')');
+    const meals = slot.querySelector('[data-bind="tp-meals"]');
+    t.assert(meals && meals.textContent === '2/3',
+      'and states how many were logged of the planned total (got ' + (meals && meals.textContent) + ')');
+    t.assert(/<div[^>]*id="tp-metric-meals"[^>]*aria-label="Meals · 2 of 3 logged"/.test(slot._innerHTML),
+      'with an accessible name that states the ratio in words');
+    // THE WEATHER CELL IS A DOOR TOO (user request 2026-11-21): the same
+    // affordance as water in the same row, opening the Forecast surface.
+    const sunBtn = slot.querySelector('#tp-metric-sun');
+    t.assert(!!sunBtn && /<button[^>]*id="tp-metric-sun"/.test(slot._innerHTML),
+      'the weather cell is a button, not inert text');
+    t.assert(!!sunBtn && sunBtn._tpSunWired === true,
+      'and the press is wired once (the mock node keeps the guard)');
+    t.assert(/function _wireSunDoor[\s\S]{0,900}?globalOpenWidgetFullPanel\('Forecast'\)/.test(mjsSrc),
+      'opening the Forecast surface through the widget\u2019s own conditions door');
 
     // No data at all → honest '—' fallbacks, never fabricated numbers.
     const sb2 = buildSandbox({ overrides: { i18nDict: i18n } });
