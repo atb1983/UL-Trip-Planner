@@ -935,7 +935,15 @@ function _swapsHtml(m) {
       + (risk
         ? ' data-gpa-swap-why="' + i + '" tabindex="0" aria-haspopup="dialog" title="' + _esc(whyLabel) + '"'
         : '') + '>'
-      + '<span class="gpa-swap-lines" data-gpa-open-swap="' + i + '" role="button" tabindex="0" title="' + _esc(_t('widget.gearPack.advice.openSwapPicker', 'Open swap picker')) + '" aria-label="' + _esc(_t('widget.gearPack.advice.openSwapPickerAria', 'Open swap picker for {from}', { from: s.name })) + '">'
+      // ON A RISKY ROW THE LINES ARE NOT A PICKER PRESS. The row is the dialog
+      // trigger, and its lines cover the name and the replacement — the text a
+      // reader actually taps — so a nested picker press swallowed every one of
+      // those taps and the reason never opened (user report 2026-11-21:
+      // "tapping here doesn't show the dialog"). A risky row therefore has ONE
+      // press: the row itself, plus the \u21C4 apply button. A safe row keeps the
+      // picker press, which is its only way into the picker.
+      + '<span class="gpa-swap-lines"' + (risk ? ''
+        : ' data-gpa-open-swap="' + i + '" role="button" tabindex="0" title="' + _esc(_t('widget.gearPack.advice.openSwapPicker', 'Open swap picker')) + '" aria-label="' + _esc(_t('widget.gearPack.advice.openSwapPickerAria', 'Open swap picker for {from}', { from: s.name })) + '"') + '>'
       + '<span class="gpa-swap-line gpa-swap-old">'
       + '<span class="gpa-name">' + _esc(s.name) + '</span>'
       + (Number(s.wt) > 0 ? '<span class="gpa-wt gpa-wt--before">' + _esc(_fmtWt(s.wt)) + '</span>' : '')

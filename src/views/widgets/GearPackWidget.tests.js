@@ -19629,6 +19629,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(fleeceRow.indexOf('gpa-swap-why-ico') === -1
       && fleeceRow.indexOf('class="gpa-swap-why"') === -1,
       'and no icon button or inline explanation sits beside it');
+    t.assert(fleeceRow.indexOf('data-gpa-open-swap') === -1,
+      'and no nested picker press, so the whole warn row is the dialog press');
   });
 
   await tester.group('the mode trade states only what it would change', (t) => {

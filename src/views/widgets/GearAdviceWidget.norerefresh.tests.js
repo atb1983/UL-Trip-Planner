@@ -1023,6 +1023,10 @@ async function runTests() {
       'the explanation no longer sits inline under the row');
     t.assert(one.indexOf('data-gpa-swap-why="1"') === -1,
       'the safe row beside it carries no warning');
+    // The risky row's text must be the row's press: a nested picker trigger
+    // swallowed it and the dialog never opened (user report 2026-11-21).
+    t.assert((one.match(/data-gpa-open-swap=/g) || []).length === 1,
+      'only the safe row keeps a picker press, so the warn row\u2019s text opens the dialog');
 
     // TWO risky rows, one on each axis: each row states its OWN reason (the
     // activity one names the trip's activity, translated).
