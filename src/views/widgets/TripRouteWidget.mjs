@@ -415,7 +415,13 @@
       // answer; never re-derived here.
       percent: progress ? progress.percent : null,
       // The projection's checkpoint shape is `{ id, index, name, role }`.
-      nextId: (progress && progress.next) ? progress.next.id : null
+      nextId: (progress && progress.next) ? progress.next.id : null,
+      // The checkpoint's own name — a loop's return reads "Return to start",
+      // where the waypoint's label is just "Start".
+      nextName: (progress && progress.next && progress.next.name) ? String(progress.next.name) : '',
+      // The records themselves: the position line runs the shared estimate over
+      // them instead of re-deriving elapsed distance here.
+      checkins: checkins
     };
   }
 
@@ -757,7 +763,8 @@
       if (leg.sec != null) {
         cells.push('<div class="tr-stat tr-stat--est" title="' + _esc(_t('widget.tripRoute.legTimeHint', 'This leg\u2019s share of the route duration')) + '">'
           + '<div class="tr-stat-val">' + _esc(_fmtDur(leg.sec)) + '</div>'
-          + '<div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.legTime', 'Leg time')) + '</div></div>');
+          + '<div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.legTime', 'Leg time'))
+             + ' ' + _esc(_t('widget.tripRoute.estSuffix', 'est.')) + '</div></div>');
       }
     } else
     // A route with no located stop has no length to show: `_computeStats`
@@ -781,11 +788,11 @@
         + '<div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.duration', 'Duration'))
           + (dur.estimated ? ' ' + _esc(_t('widget.tripRoute.estSuffix', 'est.')) : '') + '</div></div>');
     }
-    if (stats.count) {
+    if (!leg && stats.count) {
       cells.push('<div class="tr-stat"><div class="tr-stat-val">' + stats.count
         + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '</div></div>');
     }
-    if (modeHtml) cells.push(modeHtml);
+    if (!leg && modeHtml) cells.push(modeHtml);
     return cells;
   }
 
@@ -802,7 +809,7 @@
     var idx = _nextStopIndex(data, state);
     if (idx < 0) return '';
     var wps = (data && data.waypoints) || [];
-    var name = _wpLabel(wps[idx]) || ('#' + (idx + 1));
+    var name = _nextStopName(data, state) || _wpLabel(wps[idx]) || ('#' + (idx + 1));
     var label = _t('widget.tripRoute.checkIn', 'Check in') + ' \u00b7 ' + name;
     return '<div class="tr-nextcta">'
       + '<button type="button" class="tr-checkin" data-tr-checkin data-tr-wp-idx="' + idx + '"'
@@ -917,7 +924,64 @@
   function _nextStopName(data, state) {
     var idx = _nextStopIndex(data, state);
     if (idx < 0) return '';
+    if (state && state.nextName) return String(state.nextName);
     return _wpLabel(((data && data.waypoints) || [])[idx]);
+  }
+
+  /** Where the walk is, as ONE line: km done, time out, km left. Every figure
+   *  comes from the shared progress estimate (confirmed at a check-in,
+   *  clock-estimated inside the leg), so the bar above and this line cannot
+   *  disagree. Marked "~" whenever a figure is estimated. */
+  function _positionLineText(data, stats, state) {
+    if (!state || !state.total) return '';
+    var wps = (data && data.waypoints) || [];
+    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    var legs = (stats && Array.isArray(stats.legs)) ? stats.legs : [];
+    var dist = (stats && typeof stats.dist === 'number' && stats.dist > 0) ? stats.dist : 0;
+    var startMs = 0;
+    try { startMs = Number(_tripStartedAtMs(data)) || 0; } catch (_) { startMs = 0; }
+    var lastIdx = -1;
+    for (var i = wps.length - 1; i >= 0; i--) {
+      if (state.passed && state.passed[_wpId(WC, wps[i], i)]) { lastIdx = i; break; }
+    }
+    var km = (lastIdx >= 0 && typeof legs[lastIdx] === 'number') ? legs[lastIdx] : 0;
+    var isEst = false;
+    var nowMs = Date.now();
+    try {
+      var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+      if (RH && typeof RH.routeProgressEstimate === 'function') {
+        var est = RH.routeProgressEstimate({
+          legs: legs,
+          routeDist: dist,
+          routeDuration: (stats && stats.duration),
+          waypoints: wps,
+          checkins: (state.checkins || []),
+          lastDoneIdx: lastIdx,
+          wpId: function (wp, j) { return _wpId(WC, wp, j); },
+          startMs: startMs,
+          nowMs: nowMs
+        });
+        if (est && isFinite(est.km)) { km = est.km; isEst = !!est.isEstimate; }
+      }
+    } catch (_) { /* the confirmed checkpoint still stands */ }
+    var hedge = isEst ? '~' : '';
+    var parts = [];
+    if ((state.done || 0) > 0 || km > 0) {
+      parts.push(_t('widget.tripRoute.posDone', '{km} done').replace('{km}', hedge + _fmtDist(km)));
+    }
+    if (startMs && nowMs > startMs) {
+      var elapsedSec = Math.max(0, Math.round((nowMs - startMs) / 1000));
+      parts.push(_t('widget.tripRoute.posElapsed', '{time} on trail').replace('{time}', _fmtDur(elapsedSec)));
+    }
+    if (dist > 0) {
+      parts.push(_t('widget.tripRoute.posLeft', '{km} left').replace('{km}', hedge + _fmtDist(Math.max(0, dist - km))));
+    }
+    return parts.join(' \u00b7 ');
+  }
+
+  function _positionLineHtml(data, stats, state) {
+    var txt = _positionLineText(data, stats, state);
+    return txt ? '<div class="tr-progress-next">' + _esc(txt) + '</div>' : '';
   }
 
   function _progressRowHtml(data, stats, state) {
@@ -928,16 +992,14 @@
     var label = state.complete
       ? _t('widget.tripRoute.routeComplete', 'Route complete')
       : _t('widget.tripRoute.progress', 'Progress');
-    var nextName = _nextStopName(data, state);
+    var posLine = _positionLineHtml(data, stats, state);
     return '<div class="tr-progress" role="group" aria-label="' + _esc(label) + '">'
       + '<div class="tr-progress-head">'
       +   '<span class="tr-progress-lbl">' + _esc(label) + '</span>'
       +   '<span class="tr-progress-pct">' + pct + '%</span>'
       + '</div>'
       + '<div class="tr-progress-track"><span class="tr-progress-fill" style="width:' + pct + '%"></span></div>'
-      + (nextName
-        ? '<div class="tr-progress-next">' + _esc(_t('widget.tripRoute.next', 'Next')) + ': ' + _esc(nextName) + '</div>'
-        : '')
+      + posLine
       + '</div>';
   }
 
@@ -1534,6 +1596,9 @@
         res = WC.checkIn(window.localStorage, null, { waypoints: wps, index: idx, routeKey: _routeKey(data) });
       } catch (_) { res = null; }
       if (res && res.ok) {
+        // Repaint from the stores immediately: a bare mount may have no window
+        // event bus, and the card must not sit on the previous stop's numbers.
+        try { _applyCheckinMarks(slotEl, data); } catch (_) {}
         if (typeof window.globalShowToast === 'function') {
           window.globalShowToast(_t('widget.tripRoute.checkInDone', 'Checked in \u00b7 {name}').replace('{name}', name), 'success');
         }
@@ -1624,9 +1689,9 @@
         if (fillEl && fillEl.style) fillEl.style.width = pct + '%';
         var nextEl = slotEl.querySelector('.tr-progress-next');
         if (nextEl) {
-          var nextName = _nextStopName(data, state);
-          nextEl.textContent = nextName ? (_t('widget.tripRoute.next', 'Next') + ': ' + nextName) : '';
-          nextEl.hidden = !nextName;
+          var posText = _positionLineText(data, _computeStats(data), state);
+          nextEl.textContent = posText;
+          nextEl.hidden = !posText;
         }
       }
     } catch (_) { /* cosmetic only */ }
