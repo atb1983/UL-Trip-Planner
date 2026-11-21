@@ -1373,10 +1373,18 @@
    * Both used to be reported as "the engine has not loaded yet, reload", which
    * was wrong for the second case and unfixable by reloading in either.
    */
+  var _renderPlanResult = undefined;
+  var _renderPlanActive = false;
+
   function _planResult() {
+    if (_renderPlanActive && _renderPlanResult !== undefined) return _renderPlanResult;
     var M = _meals();
     var P = _planner();
-    if (!P || typeof P.deriveMealPlan !== 'function' || !M) return { plan: null, reason: 'engine-missing' };
+    if (!P || typeof P.deriveMealPlan !== 'function' || !M) {
+      var _no = { plan: null, reason: 'engine-missing' };
+      if (_renderPlanActive) _renderPlanResult = _no;
+      return _no;
+    }
     // No trip yet -> the simulator's own scenario. The plan is derived from the
     // SAME engine on the SAME inputs a real trip would give it, so what the user
     // sees before planning is what they will see after creating the trip.
@@ -1421,13 +1429,28 @@
         // cap only ever hid the tail.
         limit: Math.max(1, lib.length)
       });
-      if (!plan) return { plan: null, reason: 'derive-failed' };
-      return { plan: _withOwnMeals(plan, lib), reason: null };
-    } catch (_) { return { plan: null, reason: 'derive-failed' }; }
+      if (!plan) { var _fail = { plan: null, reason: 'derive-failed' }; if (_renderPlanActive) _renderPlanResult = _fail; return _fail; }
+      var _ok = { plan: _withOwnMeals(plan, lib), reason: null };
+      if (_renderPlanActive) _renderPlanResult = _ok;
+      return _ok;
+    } catch (_) { var _err = { plan: null, reason: 'derive-failed' }; if (_renderPlanActive) _renderPlanResult = _err; return _err; }
   }
+
+  var _renderMealMap = null;
 
   function _mealById(id) {
     var M = _meals();
+    if (_renderPlanActive) {
+      if (!_renderMealMap) {
+        _renderMealMap = Object.create(null);
+        var library = M ? M.listLibrary() : [];
+        for (var i = 0; i < library.length; i++) {
+          var m = library[i];
+          if (m && m.id) _renderMealMap[String(m.id)] = m;
+        }
+      }
+      return _renderMealMap[String(id)] || null;
+    }
     var library = M ? M.listLibrary() : [];
     for (var i = 0; i < library.length; i++) { if (library[i] && library[i].id === id) return library[i]; }
     return null;
@@ -10304,33 +10327,68 @@ function _packOpenHtml() {
     var refresh = function () {
       var root = slotEl.querySelector('[data-hnp]');
       if (!root) return;
-      // A trip that now exists adopts whatever was built in its absence, before
-      // anything is measured or painted. Cheap after the first call: with an
-      // empty source bucket the reader returns false and writes nothing.
-      _adoptMockTrip(withStore);
-      var focused = (typeof document !== 'undefined' && document) ? document.activeElement : null;
-      var focusKey = null;
-      if (focused && slotEl.contains(focused) && focused.getAttribute) {
-        var attrs = ['data-hnp-sel-key', 'data-hnp-add', 'data-hnp-inc', 'data-hnp-dec', 'data-hnp-own'];
-        for (var i = 0; i < attrs.length; i++) {
-          var v = focused.getAttribute(attrs[i]);
-          if (v) { focusKey = '[' + attrs[i] + '="' + v.replace(/"/g, '\\"') + '"]'; break; }
+      _renderPlanActive = true;
+      _renderPlanResult = undefined;
+      _renderMealMap = null;
+      try {
+        // A trip that now exists adopts whatever was built in its absence, before
+        // anything is measured or painted. Cheap after the first call: with an
+        // empty source bucket the reader returns false and writes nothing.
+        _adoptMockTrip(withStore);
+        var focused = (typeof document !== 'undefined' && document) ? document.activeElement : null;
+        var focusKey = null;
+        if (focused && slotEl.contains(focused) && focused.getAttribute) {
+          var attrs = ['data-hnp-sel-key', 'data-hnp-add', 'data-hnp-inc', 'data-hnp-dec', 'data-hnp-own'];
+          for (var i = 0; i < attrs.length; i++) {
+            var v = focused.getAttribute(attrs[i]);
+            if (v) { focusKey = '[' + attrs[i] + '="' + v.replace(/"/g, '\\"') + '"]'; break; }
+          }
         }
+        root.innerHTML = _bodyHtml(slotEl);
+        // The strip is outside this body, so it is painted separately — a repaint
+        // that skipped it would leave the previous tab's actions over this one.
+        _paintSheetFoot();
+        // The plan's search + source mode are re-applied by `_bodyHtml` itself
+        // (`_slotsHtml` reads both), so a repaint keeps the list filtered under
+        // the box that still shows the query — no second pass needed.
+        if (focusKey) {
+          var next = slotEl.querySelector(focusKey);
+          if (next && typeof next.focus === 'function') next.focus();
+        }
+        // The pane is a second view of the same state; every list repaint keeps
+        // it truthful (and closes it when its meal is gone).
+        paintDetail();
+      } finally {
+        _renderPlanActive = false;
+        _renderPlanResult = undefined;
+        _renderMealMap = null;
       }
-      root.innerHTML = _bodyHtml(slotEl);
-      // The strip is outside this body, so it is painted separately — a repaint
-      // that skipped it would leave the previous tab's actions over this one.
-      _paintSheetFoot();
-      // The plan's search + source mode are re-applied by `_bodyHtml` itself
-      // (`_slotsHtml` reads both), so a repaint keeps the list filtered under
-      // the box that still shows the query — no second pass needed.
-      if (focusKey) {
-        var next = slotEl.querySelector(focusKey);
-        if (next && typeof next.focus === 'function') next.focus();
+    };
+
+    var _refreshTimer = null;
+    var scheduleRefresh = function () {
+      if (_refreshTimer) return;
+      var run = function () {
+        _refreshTimer = null;
+        try { refresh(); } catch (_) { /* a failed repaint must not wedge the panel */ }
+      };
+      if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+        _refreshTimer = window.requestAnimationFrame(run);
+      } else {
+        // No rAF (tests/vm): run immediately so sync event dispatchers see the repaint.
+        run();
       }
-      // The pane is a second view of the same state; every list repaint keeps
-      // it truthful (and closes it when its meal is gone).
-      paintDetail();
+    };
+    var cancelScheduledRefresh = function () {
+      if (!_refreshTimer) return;
+      try {
+        if (typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+          window.cancelAnimationFrame(_refreshTimer);
+        } else {
+          clearTimeout(_refreshTimer);
+        }
+      } catch (_) { try { clearTimeout(_refreshTimer); } catch (_) {} }
+      _refreshTimer = null;
     };
 
     var withStore = function (fn) {
@@ -11764,18 +11822,18 @@ function _packOpenHtml() {
     // picks. Our OWN writes announce too, so `writing` suppresses the echo.
     var onMealsChanged = function () {
       if (writing) return;
-      refresh();
+      scheduleRefresh();
     };
-    var onGearChanged = function () { refresh(); };
+    var onGearChanged = function () { scheduleRefresh(); };
     // The shared dashboard scenario changed (this panel wrote it, or another
     // surface did): re-read the patch and repaint. The panel never dispatches
     // this event, which is what keeps the signal loop-free.
-    var onScenarioChanged = function () { _syncSim(); refresh(); };
+    var onScenarioChanged = function () { _syncSim(); scheduleRefresh(); };
 
     // The HNP Consumption Store announced a write: every surface re-reads from
     // this one announcement rather than polling localStorage. A repaint is the
     // whole job — the store already persisted.
-    var onConsumptionChanged = function () { refresh(); };
+    var onConsumptionChanged = function () { scheduleRefresh(); };
 
     // Form controls announce on `change`/`input`, not click: serving counts,
     // the library search/slot filter and the import file input live here.
@@ -11908,7 +11966,10 @@ function _packOpenHtml() {
       }
     }
 
+    slotEl.__hnpCancelRefresh = cancelScheduledRefresh;
     slotEl.__hnpCleanup = function () {
+      if (typeof slotEl.__hnpCancelRefresh === 'function') { try { slotEl.__hnpCancelRefresh(); } catch (_) {} }
+      slotEl.__hnpCancelRefresh = null;
       slotEl.removeEventListener('click', onClick);
       if (_sheetFootEl && typeof _sheetFootEl.removeEventListener === 'function') {
         _sheetFootEl.removeEventListener('click', onClick);
@@ -11942,6 +12003,7 @@ function _packOpenHtml() {
   }
 
   function unmount(slotEl) {
+    if (slotEl && typeof slotEl.__hnpCancelRefresh === 'function') { try { slotEl.__hnpCancelRefresh(); } catch (_) {} slotEl.__hnpCancelRefresh = null; }
     // A selection belongs to this visit; a stale id would reopen a deleted
     // meal's pane on the next mount.
     _selectedMealId = null;
