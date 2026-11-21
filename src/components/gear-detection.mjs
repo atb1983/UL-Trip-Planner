@@ -39,6 +39,13 @@
  *       3. CATEGORY_FALLBACK_G — coarse per-category average
  *   • Category labels/weightType/bestForTemp/tags mirror the dialog's pill
  *     registry so every recommendation has a real pill to click.
+ *   • bestForTemp/bestForActivity prefer EXPLICIT evidence in the item's own
+ *     text — a comfort range ("Comfort zone: 11º to 6º", "comfort from 5°C
+ *     to -5°C", "<3º", ">10º") and an activity word ("running shirt",
+ *     "bikepacking jersey") — and only then fall back to the name heuristics.
+ *   • tempBandsFor(text) / activitiesFor(text) expose those same parsers, so
+ *     an import column written in the file's own words can be normalized to
+ *     the app's vocabulary instead of being stored as prose.
  *
  * Extending: add a rule to CATEGORY_RULES, a name to BRANDS, a weight to
  * SUB_WEIGHTS — that's it. Tests live in gear-detection.tests.js.
@@ -570,6 +577,156 @@
   }
 
   // ─────────────────────────────────────────────────────────────────────
+  // 5b-ii. EXPLICIT SIGNALS IN THE ITEM'S OWN WORDS.
+  //
+  // A CSV row usually carries the manufacturer's own comfort rating
+  // ('Comfort zone: 11º to 6º', 'Comfort in temp. from 5°C to -5°C',
+  // '[<3º]', '[>10º]') and its intended use in the name ('Running shirt',
+  // 'Bikepacking jersey'). That is stronger evidence than a name heuristic,
+  // so it wins when present.
+  //
+  // The band keys below are the picker vocabulary in
+  // src/utils/Config.mjs UNIFIED_TEMP_RANGES. The canonical table lives in
+  // js/gear-temp-bands.mjs, but this classic include cannot import it; its
+  // 18–20 window folds into gt18 here because no picker in the app offers a
+  // separate 18–20 pill.
+  // ─────────────────────────────────────────────────────────────────────
+  var TEMP_BAND_FLOORS = [
+    { key: 'lt0',        min: null, max: 0 },
+    { key: 'range0_2',   min: 0,    max: 2 },
+    { key: 'range2_5',   min: 2,    max: 5 },
+    { key: 'range5_8',   min: 5,    max: 8 },
+    { key: 'range8_12',  min: 8,    max: 12 },
+    { key: 'range12_15', min: 12,   max: 15 },
+    { key: 'range15_18', min: 15,   max: 18 },
+    { key: 'gt18',       min: 18,   max: null }
+  ];
+
+  function _bandKeyFor(t) {
+    for (var i = 0; i < TEMP_BAND_FLOORS.length; i++) {
+      var b = TEMP_BAND_FLOORS[i];
+      var lo = b.min == null ? -Infinity : b.min;
+      var hi = b.max == null ? Infinity : b.max;
+      if (t >= lo && t < hi) return b.key;
+    }
+    return 'any';
+  }
+
+  // Every band a [lo, hi] window touches — an item rated 6–11°C is usable in
+  // the 5–8 and 8–12 bands, and saying so keeps it in both columns.
+  function _bandsSpanned(lo, hi) {
+    var a = Math.min(lo, hi);
+    var b = Math.max(lo, hi);
+    var keys = [];
+    for (var i = 0; i < TEMP_BAND_FLOORS.length; i++) {
+      var band = TEMP_BAND_FLOORS[i];
+      var bLo = band.min == null ? -Infinity : band.min;
+      var bHi = band.max == null ? Infinity : band.max;
+      if (a === b) {
+        if (a >= bLo && a < bHi) keys.push(band.key);
+      } else if (bLo < b && bHi > a) {
+        keys.push(band.key);
+      }
+    }
+    return keys.length ? keys.join(';') : null;
+  }
+
+  function _toCelsius(value, unit) {
+    var n = parseFloat(String(value).replace(',', '.'));
+    if (!isFinite(n)) return null;
+    var u = String(unit || '').toLowerCase();
+    if (u === 'f') n = (n - 32) * 5 / 9;
+    return Math.round(n * 10) / 10;
+  }
+
+  var _DEG = '(?:°|º|℃|ᵒ|degrees?|deg\\.?)';
+  var _NUM = '(-?\\d+(?:[.,]\\d+)?)';
+
+  /**
+   * The temperature bands named by an item's own text, or null when the text
+   * carries no explicit temperature. A range is read in either order ("11º to
+   * 6º" and "5°C to -5°C" describe the same kind of window), a limit is read
+   * as a band span ("<3º" → every band colder than 3), and a lone reading
+   * maps to the band containing it.
+   */
+  function _tempHintBands(text) {
+    var s = String(text || '');
+    if (!s) return null;
+    var m;
+
+    // 1. A comfort range — the strongest signal, so it is tried first.
+    m = new RegExp(_NUM + '\\s*' + _DEG + '\\s*([cCfF]?)\\s*(?:to|until|through|till|and|[-–—~])\\s*'
+      + _NUM + '\\s*' + _DEG + '?\\s*([cCfF]?)', 'i').exec(s);
+    if (m) {
+      var lo = _toCelsius(m[1], m[2]);
+      var hi = _toCelsius(m[3], m[4]);
+      if (lo != null && hi != null) {
+        var span = _bandsSpanned(lo, hi);
+        if (span) return span;
+      }
+    }
+
+    // 2. A one-sided rating: '[<3º]' is usable below 3, '[>10º]' above 10.
+    m = new RegExp('(?:<|≤|below|under|less than)\\s*' + _NUM + '\\s*' + _DEG + '\\s*([cCfF]?)', 'i').exec(s);
+    if (m) {
+      var below = _toCelsius(m[1], m[2]);
+      if (below != null) return _bandsSpanned(-60, below);
+    }
+    m = new RegExp('(?:>|≥|above|over|more than|from)\\s*' + _NUM + '\\s*' + _DEG + '\\s*([cCfF]?)', 'i').exec(s);
+    if (m) {
+      var above = _toCelsius(m[1], m[2]);
+      if (above != null) return _bandsSpanned(above, 60);
+    }
+
+    // 3. A single rated temperature ('rated to 0°C', 'comfort 5°C').
+    m = new RegExp(_NUM + '\\s*' + _DEG + '\\s*([cCfF]?)', 'i').exec(s);
+    if (m) {
+      var only = _toCelsius(m[1], m[2]);
+      if (only != null) return _bandKeyFor(only);
+    }
+    return null;
+  }
+
+  // Activity words in the item's own name/description. Only ids the rest of
+  // the app knows (GearKit's activity vocabulary) are emitted, so an import
+  // never stores a token the pickers cannot render.
+  var ACTIVITY_SIGNALS = [
+    { id: 'running',  re: /\b(?:running|trail run(?:ning)?|jog(?:ging)?)\b/i },
+    { id: 'cycling',  re: /\b(?:cycling|bikepack(?:ing)?|bike|biking|jersey|bib shorts)\b/i },
+    { id: 'hiking',   re: /\b(?:hiking|hike|trekking|trek|backpacking|fastpack(?:ing)?|thru[- ]?hike)\b/i },
+    { id: 'walk',     re: /\b(?:walking|walk|commut(?:e|ing)|everyday|casual)\b/i },
+    { id: 'camping',  re: /\b(?:camping|camp|bivouac)\b/i },
+    { id: 'climbing', re: /\b(?:climbing|climb|alpine|mountaineer(?:ing)?|belay|via ferrata)\b/i }
+  ];
+
+  function _activityHintIds(text) {
+    var s = String(text || '');
+    if (!s) return null;
+    var ids = [];
+    for (var i = 0; i < ACTIVITY_SIGNALS.length; i++) {
+      if (ACTIVITY_SIGNALS[i].re.test(s) && ids.indexOf(ACTIVITY_SIGNALS[i].id) === -1) {
+        ids.push(ACTIVITY_SIGNALS[i].id);
+      }
+    }
+    return ids.length ? ids.join(';') : null;
+  }
+
+  // Hint ids first, then the broader name-rule answer; 'any' only when
+  // neither said anything.
+  function _mergeActivities(primary, secondary) {
+    var out = [];
+    function add(value) {
+      String(value || '').split(';').forEach(function (token) {
+        var t = token.trim();
+        if (t && t !== 'any' && out.indexOf(t) === -1) out.push(t);
+      });
+    }
+    add(primary);
+    add(secondary);
+    return out.length ? out.join(';') : 'any';
+  }
+
+  // ─────────────────────────────────────────────────────────────────────
   // 6. PUBLIC API
   // ─────────────────────────────────────────────────────────────────────
   function detect(input) {
@@ -598,8 +755,12 @@
     }
     var comfortWeightG = isBackpack ? _backpackComfortG(capacityL) : undefined;
     var brand = _detectBrand(name);
-    var bestTemp = category ? _detectBestForTemp(name, category, rule && rule.bestForTemp) : 'any';
-    var bestAct = category ? _detectBestForActivity(name, category) : 'any';
+    // Explicit evidence in the row's own words beats the name heuristics: a
+    // stated comfort range or a stated activity is what the item is for.
+    var tempHint = _tempHintBands(name);
+    var bestTemp = tempHint || (category ? _detectBestForTemp(name, category, rule && rule.bestForTemp) : 'any');
+    var actHint = _activityHintIds(name);
+    var bestAct = _mergeActivities(actHint, category ? _detectBestForActivity(name, category) : '');
 
     return {
       name: name,
@@ -627,6 +788,13 @@
     };
   }
 
-  window.globalGearDetection = { detect: detect };
+  window.globalGearDetection = {
+    detect: detect,
+    // Same parsers the detector uses — an import column that names a
+    // temperature or an activity in the file's words ('11º to 6º',
+    // 'Trail running') is normalized instead of stored as prose.
+    tempBandsFor: _tempHintBands,
+    activitiesFor: _activityHintIds
+  };
 })();
 
