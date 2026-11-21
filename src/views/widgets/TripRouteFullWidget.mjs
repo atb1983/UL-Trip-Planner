@@ -795,6 +795,21 @@
         }
         var meta = metaParts.length ? metaParts.join(' · ') : (_wpCoords(wps[i]) ? '' : _t('widget.tripRouteFull.noCoords', 'No coordinates'));
         var wpName = (wps[i] && wps[i].name) || _t('widget.tripRoute.stop', 'Stop');
+        // A LOOP CLOSES WHERE IT OPENED (user report 2026-11-21: "it shows
+        // starts twice ... it should say Return to start"). The closing stop IS
+        // the origin again, so printing its name read as a duplicate start. The
+        // row states its ROLE instead — the same place, named for what the stop
+        // does there. Only an IDENTICAL name is relabelled: a return named after
+        // its own place ("Home car park") already says where it goes.
+        var _wpIsReturnToOrigin = false;
+        if (i > 0 && i === wps.length - 1) {
+          var _originName = String((wps[0] && wps[0].name) || '').trim().toLowerCase();
+          _wpIsReturnToOrigin = !!(_originName
+            && String(wpName).trim().toLowerCase() === _originName);
+        }
+        var wpLabel = _wpIsReturnToOrigin
+          ? _t('widget.tripRoute.returnToStart', 'Return to start')
+          : wpName;
         var rowCheckInLabel = checkInLabel;
         if (data && data._derivedReturnTrip && wps.length === 2) {
           var startPid = _wpId(WC, wps[0], 0);
@@ -809,11 +824,11 @@
         }
         // Word-order-safe accessible name: the visible label first, then the
         // stop it belongs to (WCAG 2.5.3: the visible text starts the name).
-        var checkInAria = rowCheckInLabel + ' · ' + wpName;
+        var checkInAria = rowCheckInLabel + ' · ' + wpLabel;
         rows += '<div class="' + cls + '" role="listitem">'
           + '<span class="trf-wp-idx" aria-hidden="true">' + (i + 1) + '</span>'
           + '<div class="trf-wp-body">'
-            + '<div class="trf-wp-name">' + _esc(wpName) + '</div>'
+            + '<div class="trf-wp-name">' + _esc(wpLabel) + '</div>'
             + (meta ? '<div class="trf-wp-meta">' + _esc(meta) + '</div>' : '')
           + '</div>'
           + (stateTxt ? '<span class="trf-wp-state">' + _esc(stateTxt) + '</span>' : '')

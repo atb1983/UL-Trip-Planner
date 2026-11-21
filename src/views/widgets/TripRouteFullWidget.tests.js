@@ -394,6 +394,38 @@ async function runTests() {
       'the list carries list/listitem roles');
   });
 
+  // User report 2026-11-21: "it shows starts twice ... it should say Return to
+  // start". A loop's last stop is the origin again, so its own name read as a
+  // duplicate Start instead of the fact that the trip comes back.
+  await tester.group('5b. A loop names its closing stop for what it does', (t) => {
+    const LOOP = Object.assign({}, ROUTE, {
+      routeId: 'loop-return-fixture',
+      waypoints: [
+        { lat: 40.00, lon: -3.00, name: 'Trailhead' },
+        { lat: 40.20, lon: -3.20, name: 'Summit Cabin' },
+        { lat: 40.00, lon: -3.00, name: 'Trailhead' }
+      ]
+    });
+    const win = runSandbox();
+    const slot = makeNode();
+    win.mountTripRouteFull(slot, { routeData: LOOP });
+    const rows = slot.querySelector('[data-bind="trf-wps"]').innerHTML;
+    t.assert(rows.indexOf('Return to start') !== -1,
+      'the closing stop states it is the return to the start');
+    t.assert((rows.match(/>Trailhead</g) || []).length === 1,
+      'the origin is printed once, not twice under the same name');
+    t.assert(rows.indexOf('aria-label="Check In Destination · Return to start"') !== -1,
+      'and its accessible name uses the same words');
+    // A one-way route keeps its destination name — nothing is relabelled just
+    // because the row is last.
+    const win2 = runSandbox();
+    const slot2 = makeNode();
+    win2.mountTripRouteFull(slot2, { routeData: ROUTE });
+    const oneWay = slot2.querySelector('[data-bind="trf-wps"]').innerHTML;
+    t.assert(oneWay.indexOf('Return to start') === -1 && oneWay.indexOf('Summit Cabin') !== -1,
+      'a one-way route keeps its destination name');
+  });
+
   await tester.group('6. The map is the canonical private-host contract', (t) => {
     const seam = realMapPreviewHtml();
     const calls = [];
