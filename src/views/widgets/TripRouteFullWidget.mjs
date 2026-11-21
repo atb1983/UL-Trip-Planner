@@ -1274,22 +1274,24 @@
         var curKph = (doneKm > 0 && elapsedHours > 0.05) ? (doneKm / elapsedHours) : 0;
         var remainingKm = Math.max(0, totalKmR - doneKm);
         var plannedEndMs = startMs > 0 ? (startMs + totalSecR * 1000) : 0;
-        var remainingPlanHours = plannedEndMs > 0 ? Math.max(0.01, (plannedEndMs - nowMs) / 3600000) : 0;
-        var neededKph = (remainingKm > 0 && remainingPlanHours > 0) ? (remainingKm / remainingPlanHours) : 0;
+        var remainingPlanHours = plannedEndMs > 0 ? ((plannedEndMs - nowMs) / 3600000) : 0;
+        var planPast = plannedEndMs > 0 && remainingPlanHours <= 0;
+        var neededKph = (!planPast && remainingKm > 0 && remainingPlanHours > 0.01) ? (remainingKm / remainingPlanHours) : 0;
+        var neededUnrealistic = neededKph > Math.max(rangeHigh * 2.5, 12);
 
         var status = '';
         var statusCls = 'trf-pace-status';
-        var cmpKph = curKph > 0 ? curKph : neededKph;
-        if (cmpKph > 0) {
-          if (curKph > 0) {
-            if (curKph < rangeLow * 0.9) { status = _t('widget.tripRoute.paceBehind', 'Behind'); statusCls += ' trf-pace-status--behind'; }
-            else if (curKph > rangeHigh * 1.1) { status = _t('widget.tripRoute.paceAhead', 'Ahead'); statusCls += ' trf-pace-status--ok'; }
-            else { status = _t('widget.tripRoute.paceOnPace', 'On pace'); statusCls += ' trf-pace-status--ok'; }
-          } else if (neededKph > 0) {
-            if (neededKph > rangeHigh * 1.1) { status = _t('widget.tripRoute.paceBehind', 'Behind'); statusCls += ' trf-pace-status--behind'; }
-            else if (neededKph < rangeLow * 0.9) { status = _t('widget.tripRoute.paceAhead', 'Ahead'); statusCls += ' trf-pace-status--ok'; }
-            else { status = _t('widget.tripRoute.paceOnPace', 'On pace'); statusCls += ' trf-pace-status--ok'; }
-          }
+        if (planPast || neededUnrealistic) {
+          status = _t('widget.tripRoute.paceBehind', 'Behind');
+          statusCls += ' trf-pace-status--behind';
+        } else if (curKph > 0) {
+          if (curKph < rangeLow * 0.9) { status = _t('widget.tripRoute.paceBehind', 'Behind'); statusCls += ' trf-pace-status--behind'; }
+          else if (curKph > rangeHigh * 1.1) { status = _t('widget.tripRoute.paceAhead', 'Ahead'); statusCls += ' trf-pace-status--ok'; }
+          else { status = _t('widget.tripRoute.paceOnPace', 'On pace'); statusCls += ' trf-pace-status--ok'; }
+        } else if (neededKph > 0) {
+          if (neededKph > rangeHigh * 1.1) { status = _t('widget.tripRoute.paceBehind', 'Behind'); statusCls += ' trf-pace-status--behind'; }
+          else if (neededKph < rangeLow * 0.9) { status = _t('widget.tripRoute.paceAhead', 'Ahead'); statusCls += ' trf-pace-status--ok'; }
+          else { status = _t('widget.tripRoute.paceOnPace', 'On pace'); statusCls += ' trf-pace-status--ok'; }
         }
 
         var parts = [];
@@ -1299,7 +1301,13 @@
         if (status) parts.push('<span class="' + statusCls + '">' + _esc(status) + '</span>');
         parts.push('<span class="trf-pace-sub">');
         parts.push('<span class="trf-pace-range">' + _esc(_t('widget.tripRoute.pacePlanned', 'Plan {range}').replace('{range}', rangeTxt)) + '</span>');
-        if (neededKph > 0 && remainingKm > 0.05) parts.push('<span class="trf-pace-range">' + _esc(_t('widget.tripRoute.paceNeeded', 'Need {pace} to stay on plan').replace('{pace}', _fmtPace(neededKph))) + '</span>');
+        if (remainingKm > 0.05) {
+          if (planPast || neededUnrealistic) {
+            parts.push('<span class="trf-pace-range">' + _esc(_t('widget.tripRoute.pacePlanUnreachable', 'Planned arrival no longer reachable')) + '</span>');
+          } else if (neededKph > 0) {
+            parts.push('<span class="trf-pace-range">' + _esc(_t('widget.tripRoute.paceNeeded', 'Need {pace} to stay on plan').replace('{pace}', _fmtPace(neededKph))) + '</span>');
+          }
+        }
         parts.push('</span>');
         paceEl.innerHTML = parts.join('');
         paceEl.hidden = false;
