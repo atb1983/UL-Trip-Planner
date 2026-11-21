@@ -628,10 +628,12 @@ async function runTests() {
       'the last stop still offers its action');
     t.assert(slot.querySelector('[data-bind="trf-sub"]').textContent.indexOf('2/3') !== -1,
       'the progress subline advances without a remount');
-    // The map instance is NOT rebuilt by a check-in (that is why the rows are
-    // re-rendered in place rather than remounting the panel).
-    t.assert(/slotEl\._trfCheckIn = checkIn/.test(mjsSrc) && /renderRows\(\);\s*\n\s*return true;/.test(mjsSrc),
-      'a check-in re-renders the rows in place and never remounts the panel');
+    // The map instance is NOT rebuilt by a check-in: the rows are re-rendered in
+    // place and the track is UPDATED in place (renderMiniRouteMap reuses its
+    // host), so the panel never remounts and the preview is never rebuilt.
+    t.assert(/slotEl\._trfCheckIn = checkIn/.test(mjsSrc)
+      && /renderRows\(\);\s*\n\s*refreshMapTrack\(\);\s*\n\s*return true;/.test(mjsSrc),
+      'a check-in re-renders the rows and repaints the track in place, never remounting the panel');
 
     // No store in this boot: report failure, never throw.
     const bare = runSandbox({ WaypointCheckins: null });
@@ -947,6 +949,48 @@ async function runTests() {
       'the control shows keyboard focus');
     t.assert(/removeCheckin/.test(mjsSrc) && /saveCheckins/.test(mjsSrc),
       'the undo writes through the ONE check-in store');
+  });
+
+  // User request 2026-11-21: "if checked in a waypoint, change the color of the
+  // done waypoint polyline in the map ... and show what it is next". The walked
+  // half turns the done green, the split moves with the store, and the key under
+  // the map names the colours and the stop ahead.
+  await tester.group('15. The walked track turns done-green, and the key says what is next', (t) => {
+    const previewSrc = fs.readFileSync(
+      path.join(WIDGET_DIR, '..', '..', '..', 'js', 'components', 'map-leaflet', 'preview.mjs'), 'utf8');
+    t.assert(/ROUTE_TRACK_COVERED_COLOR = '#10b981'/.test(previewSrc),
+      'the covered track is the app success green');
+    t.assert(/covered\.setStyle\(\{ color: ROUTE_TRACK_COVERED_COLOR/.test(previewSrc),
+      'and every covered polyline is repainted that colour');
+    t.assert(/\.trf-legend-dash\{[^}]*border-top:2px solid #10b981/.test(mjsSrc)
+      && /\.trf-legend-dash--ahead\{[^}]*dashed/.test(mjsSrc),
+      'the key swatches match the map: solid green walked, dashed ahead');
+
+    const seam = realMapPreviewHtml();
+    const splits = [];
+    const mapLeaflet = Object.assign({}, seam.mapLeaflet, {
+      renderMiniRouteMap(opts) { splits.push(opts.coveredEndIndex); return true; }
+    });
+    const g = loadWaypointCheckins(null);
+    const win = runSandbox({ mapLeaflet, WaypointCheckins: g.WC, localStorage: g.localStorage });
+    const slot = makeNode();
+    win.mountTripRouteFull(slot, { routeData: ROUTE });
+    const legend = slot.querySelector('[data-bind="trf-legend"]');
+    t.assert(legend && /trf-legend-dash--done|trf-legend-dash"/.test(legend.innerHTML),
+      'the map key renders');
+    t.assert(/Checked in/.test(legend.innerHTML) && /Ahead/.test(legend.innerHTML),
+      'it names both halves');
+    t.assert(/Next: /.test(legend.innerHTML), 'and names the stop that is next');
+
+    slot._trfCheckIn(0);
+    slot._trfCheckIn(1);
+    t.assert(splits.length >= 3, 'the track is re-drawn on each check-in, not only on mount');
+    t.assert(splits.some((v) => typeof v === 'number' && v > 0),
+      'and the split moves into the route as stops are reached');
+    t.assert(/Next: /.test(legend.innerHTML) && !/All stops checked in/.test(legend.innerHTML),
+      'the key follows the check-ins');
+    t.assert(/\.trf-legend-next\{/.test(mjsSrc) && /legendNext/.test(mjsSrc),
+      'the next stop is stated in the key');
   });
 
   return tester.report();

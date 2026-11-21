@@ -639,8 +639,9 @@ function pinFallbackLabel() {
  */
 // ── The ONE covered/remaining route track ────────────────────────────────
 //
-// A live trip draws its line as TWO polylines: a solid cyan track behind the
-// user and a lighter dashed line ahead. The rule for WHERE the split is lives
+// A live trip draws its line as TWO polylines: a solid GREEN track behind the
+// user (the ground the check-ins already cover) and a lighter dashed slate line
+// ahead. The rule for WHERE the split is lives
 // in RouteUiHelpers.routeCoveredEndIndex (the check-ins decide it); this seam
 // owns HOW it is drawn, so the inspector's Trip Route panel and the Active Trip
 // Trip Route card cannot paint the same trip two ways — the card used to draw
@@ -650,6 +651,7 @@ function pinFallbackLabel() {
 // "ahead of you" affordance uses, and the position dot marks the split vertex:
 // the last stop the user checked in, which is the only place a check-in can
 // honestly put them.
+var ROUTE_TRACK_COVERED_COLOR = '#10b981';
 var ROUTE_TRACK_REMAINING_COLOR = '#94a3b8';
 var ROUTE_TRACK_REMAINING_DASH = '8 6';
 var ROUTE_TRACK_POS_CLASS = 'td-leaflet-pos-icon';
@@ -685,7 +687,14 @@ export function buildRouteTrackLayers(L, latlngs, opts) {
   var line = null, covered = null, remaining = null, position = null;
   if (splitIndex > 0) {
     covered = createRoutePolyline(latlngs.slice(0, splitIndex + 1), { weight: weight });
-    if (!covered) covered = L.polyline(latlngs.slice(0, splitIndex + 1), { color: '#06b6d4', weight: weight, opacity: 0.9 });
+    if (!covered) covered = L.polyline(latlngs.slice(0, splitIndex + 1), { color: ROUTE_TRACK_COVERED_COLOR, weight: weight, opacity: 0.9 });
+    // The WALKED half changes colour on the first check-in (user request
+    // 2026-11-21: "if checked in a waypoint, change the color of the done
+    // waypoint polyline"). Done is the app's success green, so the split reads
+    // as progress at a glance, not as two shades of the same route.
+    if (covered && typeof covered.setStyle === 'function') {
+      covered.setStyle({ color: ROUTE_TRACK_COVERED_COLOR, opacity: 0.95 });
+    }
     remaining = L.polyline(latlngs.slice(splitIndex), {
       color: ROUTE_TRACK_REMAINING_COLOR,
       weight: Math.max(2, weight - 1),
