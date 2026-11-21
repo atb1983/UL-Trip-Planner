@@ -4129,48 +4129,37 @@ function mountActiveTripFull(slotEl, props) {
   // card's "Next:" row, the check-in CTA and the stop rows could name different
   // stops). Every surface in this pane reads this alias; none re-derives it.
   var _atNextIdx = (_currentWpIdx >= 0 && _currentWpIdx < _totalWps) ? _currentWpIdx : -1;
-  // Leg distance (cumulative km from route start). Prefer real haversine
-  // segments when waypoint coords exist so per-stop distances stay consistent
-  // across surfaces; fall back to proportional split over routeDist/waypoint
-  // count when coords are unavailable.
+  // Leg distance (cumulative km from route start) — from the SHARED stats seam
+  // (`RouteUiHelpers.computeRouteStats` → `legs`), the same array the Trip Route
+  // pane and the route card print. This pane used to re-derive it with its own
+  // haversine loop, so "km done / to go" could disagree with the panel beside it.
   var _legDistances = [];
-  var _segDists = [0];
-  var _totalHav = 0;
-  if (_totalWps > 0) {
-    for (var _si = 1; _si < _totalWps; _si++) {
-      var _sa = routeWps[_si - 1], _sb = routeWps[_si];
-      var _sd = 0;
-      if (_sa && _sb && _sa.lat != null && _sa.lon != null && _sb.lat != null && _sb.lon != null) {
-        var _dLat = (_sb.lat - _sa.lat) * Math.PI / 180;
-        var _dLon = (_sb.lon - _sa.lon) * Math.PI / 180;
-        var _a = Math.sin(_dLat / 2) * Math.sin(_dLat / 2)
-          + Math.cos(_sa.lat * Math.PI / 180) * Math.cos(_sb.lat * Math.PI / 180)
-          * Math.sin(_dLon / 2) * Math.sin(_dLon / 2);
-        _sd = 6371 * 2 * Math.atan2(Math.sqrt(_a), Math.sqrt(1 - _a));
-      }
-      _segDists.push(_sd);
-      _totalHav += _sd;
+  try {
+    var _rhStats = (typeof window !== 'undefined' && window.RouteUiHelpers
+        && typeof window.RouteUiHelpers.computeRouteStats === 'function')
+      ? window.RouteUiHelpers.computeRouteStats(route || { waypoints: routeWps })
+      : null;
+    // Only legs that MEASURE something are adopted: a chain with neither
+    // coordinates nor a distance comes back as all zeros, and the proportional
+    // split below is the honest answer for it.
+    if (_rhStats && Array.isArray(_rhStats.legs) && _rhStats.legs.length === _totalWps
+        && _totalWps > 1 && Number(_rhStats.legs[_totalWps - 1]) > 0) {
+      _legDistances = _rhStats.legs.slice();
     }
-  }
-  if (routeDist == null && _totalHav > 0) routeDist = _totalHav;
-  if (_totalWps > 1) {
-    var _cum = 0;
+    if (routeDist == null && _rhStats && typeof _rhStats.dist === 'number'
+        && isFinite(_rhStats.dist) && _rhStats.dist > 0) {
+      routeDist = _rhStats.dist;
+    }
+  } catch (_) { _legDistances = []; }
+  // Fallback when the seam cannot measure the chain (partial boot, no coords):
+  // an even split over the authoritative distance, else nulls.
+  if (_legDistances.length !== _totalWps) {
+    _legDistances = [];
     for (var _di = 0; _di < _totalWps; _di++) {
-      if (_di > 0) _cum += _segDists[_di];
-      if (_totalHav > 0 && routeDist != null) {
-        // Scale haversine proportions to authoritative route distance when
-        // provided; equals haversine totals when routeDist came from coords.
-        _legDistances.push((_cum / _totalHav) * routeDist);
-      } else if (_totalHav > 0) {
-        _legDistances.push(_cum);
-      } else if (routeDist != null) {
-        _legDistances.push(_di > 0 ? routeDist / (_totalWps - 1) * _di : 0);
-      } else {
-        _legDistances.push(null);
-      }
+      _legDistances.push((routeDist != null && _totalWps > 1)
+        ? (routeDist / (_totalWps - 1)) * _di
+        : (_di === 0 ? 0 : null));
     }
-  } else {
-    for (var _ei = 0; _ei < _totalWps; _ei++) _legDistances.push(_ei === 0 ? 0 : null);
   }
   // Distance covered so far (progress, not route summary). When in transit
   // between a checked waypoint and the next target, estimate progress from
