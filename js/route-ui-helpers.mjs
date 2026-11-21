@@ -2032,6 +2032,374 @@ export function orderedTripPoints(state) {
   return out;
 }
 
+// ── Stop rows: ONE renderer for every surface that lists a route's stops ──
+// The Trip Route panel and the Active Trip Route tab each built their own list
+// from the same stores, so one walk could read differently in each. The rows
+// are data → markup, and that mapping lives here: a caller supplies the route,
+// its stats, the check-in state and its own formatters; it gets the markup plus
+// the index of the last stop the walk reached (undo and progress need it).
+//
+// No import and no second global: this rides the sanctioned
+// `window.RouteUiHelpers` seam classic consumers already read (AGENTS §8).
+
+var ROUTE_STOP_META_ICO = {
+  dist: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17 17 4l3 3L7 20l-3-3z"></path><path d="M8 16l1.5 1.5"></path><path d="M11 13l1.5 1.5"></path><path d="M14 10l1.5 1.5"></path></svg>',
+  elev: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 19l6-10 4 6 2-3 6 7H3z"></path><path d="M7 13l2 1"></path></svg>',
+  time: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8"></circle><path d="M12 7.5V12l3 2"></path></svg>'
+};
+
+/** The glyph a meta part earns, from its own unit — never from its position,
+ *  so a row that omits distance still puts the mountain on the metres. */
+export function routeStopMetaIcoFor(txt) {
+  var t = String(txt == null ? '' : txt);
+  if (/\bkm\b/.test(t)) return ROUTE_STOP_META_ICO.dist;
+  if (/^[+-]?\d+ m$/.test(t.trim())) return ROUTE_STOP_META_ICO.elev;
+  if (/^~/.test(t.trim())) return ROUTE_STOP_META_ICO.time;
+  return '';
+}
+
+/** One meta line: each part keeps its glyph, parts are separated by a dot. */
+export function routeStopMetaLine(parts, escFn) {
+  var escPart = (typeof escFn === 'function') ? escFn : esc;
+  var list = Array.isArray(parts) ? parts : [];
+  var out = [];
+  for (var i = 0; i < list.length; i++) {
+    var txt = String(list[i] == null ? '' : list[i]);
+    if (!txt) continue;
+    var ico = routeStopMetaIcoFor(txt);
+    out.push('<span class="trf-meta-part">'
+      + (ico ? '<span class="trf-meta-ico" aria-hidden="true">' + ico + '</span>' : '')
+      + escPart(txt) + '</span>');
+  }
+  return out.join('<span class="trf-meta-sep" aria-hidden="true"> \u00b7 </span>');
+}
+
+/**
+ * A route's stops as rows: name / ground / time, the check-in state, the one
+ * undo the chain allows, and the next leg on the stop still ahead.
+ *
+ * opts: {
+ *   route, stats, now, draft, routeKey,
+ *   t, esc, fmtDist, fmtElev, fmtDuration,
+ *   wpId(wp, i), hasCoords(wp)
+ * }
+ * → { html, lastDoneIdx }
+ *
+ * `now` is whatever `WaypointCheckins.currentWaypoint` produced for this route
+ * ({ passed, currentId, done, total }); the renderer never re-reads the store,
+ * so the rows and the caller's progress line cannot disagree.
+ */
+export function routeStopRows(opts) {
+  opts = opts || {};
+  var route = opts.route || {};
+  var stats = opts.stats || {};
+  var now = opts.now || null;
+  var wps = Array.isArray(route.waypoints) ? route.waypoints : [];
+  var legs = Array.isArray(stats.legs) ? stats.legs : [];
+  var t = (typeof opts.t === 'function') ? opts.t : function (key, fallback) { return fallback; };
+  var escFn = (typeof opts.esc === 'function') ? opts.esc : esc;
+  var fmtDist = (typeof opts.fmtDist === 'function') ? opts.fmtDist : fmtRouteDist;
+  var fmtElev = (typeof opts.fmtElev === 'function') ? opts.fmtElev
+    : function (m) { return (typeof m === 'number' && isFinite(m) && m > 0) ? fmtRouteElev(m) : '--'; };
+  var fmtDur = (typeof opts.fmtDuration === 'function') ? opts.fmtDuration
+    : function (sec) { return fmtDuration(sec); };
+  var draft = opts.draft || null;
+  // The caller's environment, not this module's: the same code runs in the page
+  // (one window) and in a test sandbox (a stub window per surface), and the
+  // stores the rows read live on the CALLER's window.
+  var env = opts.env || ((typeof window !== 'undefined') ? window : null);
+  var store = opts.localStorage || (env && env.localStorage) || null;
+  var wc = (env && env.WaypointCheckins) || null;
+  var wpIdFn = (typeof opts.wpId === 'function') ? opts.wpId : function (wp, i) {
+    if (wc && typeof wc.waypointId === 'function') {
+      try { return wc.waypointId(wp, i); } catch (_) { /* fall through */ }
+    }
+    return (wp && wp.id != null && String(wp.id)) ? String(wp.id) : 'wp-' + i;
+  };
+  var hasCoords = (typeof opts.hasCoords === 'function') ? opts.hasCoords : function (wp) {
+    if (!wp) return false;
+    var lat = Number(wp.lat);
+    var lon = Number(typeof wp.lon === 'number' ? wp.lon : wp.lng);
+    return isFinite(lat) && isFinite(lon);
+  };
+  var rKey = (opts.routeKey != null) ? String(opts.routeKey)
+    : ((route && route.routeId) ? String(route.routeId) : activeRouteKey(draft));
+
+  function elevOf(wp) {
+    if (!wp) return null;
+    var e = (typeof wp.elev === 'number') ? wp.elev
+      : (typeof wp.elevation === 'number' ? wp.elevation : Number(wp.elev != null ? wp.elev : wp.elevation));
+    return isFinite(e) ? e : null;
+  }
+
+  // A stop can have the user's own places next to it: the global POI library is
+  // read from its one cache (`td_poi_places`, owned by PoiStore) and a POI
+  // within 300 m of the stop is named on that stop's row. Read-only.
+  function nearbyPois(wp) {
+    try {
+      var lat = Number(wp && wp.lat);
+      var lon = Number(wp && (typeof wp.lon === 'number' ? wp.lon : wp.lng));
+      if (!isFinite(lat) || !isFinite(lon)) return [];
+      var raw = null;
+      var TS = (env && env.TripDialedStorage) ? env.TripDialedStorage : null;
+      if (TS && typeof TS.get === 'function') {
+        try { raw = TS.get('td_poi_places', null); } catch (_) { raw = null; }
+      }
+      if (!raw && store) {
+        try {
+          raw = store.getItem('tripdialed.storage.v1.td_poi_places')
+            || store.getItem('td_poi_places');
+        } catch (_) { raw = null; }
+      }
+      var rec = raw;
+      if (typeof raw === 'string') { try { rec = JSON.parse(raw); } catch (_) { rec = null; } }
+      var pois = (rec && Array.isArray(rec.pois)) ? rec.pois : (Array.isArray(rec) ? rec : []);
+      var out = [];
+      var rad = function (d) { return d * Math.PI / 180; };
+      for (var pi = 0; pi < pois.length && out.length < 4; pi++) {
+        var p = pois[pi];
+        if (!p || typeof p.lat !== 'number' || typeof p.lon !== 'number') continue;
+        var dLat = rad(p.lat - lat);
+        var dLon = rad(p.lon - lon);
+        var h = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+          + Math.cos(rad(lat)) * Math.cos(rad(p.lat)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        var km = 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+        if (km <= 0.3) out.push({ name: String(p.name || '').trim(), km: km });
+      }
+      return out;
+    } catch (_) { return []; }
+  }
+
+  var itSched = null;
+  try {
+    var TIS = (env && env.TripItinerarySchedule) ? env.TripItinerarySchedule : null;
+    if (TIS && typeof TIS.readTripItinerarySchedule === 'function') itSched = TIS.readTripItinerarySchedule(draft);
+    else if (draft && draft.itinerarySchedule && typeof draft.itinerarySchedule === 'object' && !Array.isArray(draft.itinerarySchedule)) itSched = draft.itinerarySchedule;
+  } catch (_) { itSched = null; }
+  function schedStop(wpId, idx, name) {
+    if (!itSched || !Array.isArray(itSched.stops)) return null;
+    var sid = (wpId == null) ? '' : String(wpId);
+    var nm = (name == null) ? '' : String(name).trim().toLowerCase();
+    for (var ssi = 0; ssi < itSched.stops.length; ssi++) { var ss = itSched.stops[ssi]; if (!ss) continue; if (sid && String(ss.waypointId || '') === sid) return ss; }
+    for (var ssj = 0; ssj < itSched.stops.length; ssj++) { var ss2 = itSched.stops[ssj]; if (!ss2) continue; if (typeof ss2.index === 'number' && ss2.index === idx) return ss2; }
+    if (nm) { for (var ssk = 0; ssk < itSched.stops.length; ssk++) { var ss3 = itSched.stops[ssk]; if (!ss3) continue; if (String(ss3.name || '').trim().toLowerCase() === nm) return ss3; } }
+    return null;
+  }
+  function schedCamp(wpId, name) {
+    if (!itSched || !Array.isArray(itSched.overnightCamps)) return null;
+    var cid = (wpId == null) ? '' : String(wpId);
+    var cnm = (name == null) ? '' : String(name).trim().toLowerCase();
+    for (var cci = 0; cci < itSched.overnightCamps.length; cci++) { var cc = itSched.overnightCamps[cci]; if (!cc) continue; if (cid && String(cc.waypointId || '') === cid) return cc; }
+    if (cnm) { for (var ccj = 0; ccj < itSched.overnightCamps.length; ccj++) { var cc2 = itSched.overnightCamps[ccj]; if (!cc2) continue; if (String(cc2.name || '').trim().toLowerCase() === cnm) return cc2; } }
+    return null;
+  }
+  function fmtSched(v) {
+    var sv = (v == null) ? '' : String(v).trim(); if (!sv) return '';
+    try { if (itSched && typeof itSched.formatScheduleDateTime === 'function') return itSched.formatScheduleDateTime(sv) || ''; } catch (_) {}
+    var d = new Date(sv);
+    if (!isNaN(d.getTime())) { try { return d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (_) {} }
+    var m = /^(\d{1,2}):(\d{2})/.exec(sv);
+    return m ? ((m[1].length === 1 ? '0' : '') + m[1] + ':' + m[2]) : '';
+  }
+
+  var startMs = 0;
+  var startIso = (route && route.startDate) || (draft && draft.startDate) || '';
+  try { if (startIso) { var sd = new Date(startIso); if (!isNaN(sd.getTime())) startMs = sd.getTime(); } } catch (_) { startMs = 0; }
+  var totalKm = (typeof stats.dist === 'number' && isFinite(stats.dist) && stats.dist > 0) ? stats.dist : 0;
+  var totalSec = (typeof stats.duration === 'number' && isFinite(stats.duration) && stats.duration > 0) ? stats.duration : 0;
+  if (!totalSec && totalKm > 0) totalSec = (totalKm / 4.5) * 3600;
+
+  var resupplyIds = {};
+  try {
+    if (wc && typeof wc.resupplyStopIds === 'function' && store) {
+      var rids = wc.resupplyStopIds(store, rKey) || [];
+      for (var ri = 0; ri < rids.length; ri++) resupplyIds[String(rids[ri])] = true;
+    }
+  } catch (_) {}
+
+  var rows = '';
+  // A CHECK-IN IS A CHAIN: the rows are the places the walk reached IN ORDER,
+  // so only the first un-checked stop can be recorded.
+  var allPrevDone = true;
+  var lockHint = t('widget.tripRoute.checkInLocked', 'Check in the earlier stops first');
+  // The LAST stop the walk reached is the only one that can be taken back.
+  var lastDoneIdx = -1;
+  for (var ldi = 0; ldi < wps.length; ldi++) {
+    if (now && now.passed && now.passed[wpIdFn(wps[ldi], ldi)]) lastDoneIdx = ldi;
+  }
+
+  for (var i = 0; i < wps.length; i++) {
+    var pid = wpIdFn(wps[i], i);
+    var doneMark = !!(now && now.passed && now.passed[pid]);
+    var isCurrent = !!(now && now.currentId != null && now.currentId === pid);
+    var inTransitToCurrent = false;
+    if (isCurrent && i > 0) {
+      var prevPid = wpIdFn(wps[i - 1], i - 1);
+      inTransitToCurrent = !!(now && now.passed && (now.passed[prevPid] || now.passed['wp-' + (i - 1)]));
+    }
+    var cls = 'trf-wp' + (isCurrent ? ' trf-wp--current' : '') + (doneMark && !isCurrent ? ' trf-wp--done' : '');
+    var stateTxt = isCurrent
+      ? (inTransitToCurrent ? t('widget.tripRoute.headingTo', 'Heading to') : t('widget.tripRoute.here', 'You are here'))
+      : (doneMark ? '\u2713 ' + t('widget.tripRoute.checkedIn', 'Checked in') : '');
+    // THREE lines per stop: the NAME, the GROUND the stop sits on (distance ·
+    // elevation), and the TIME it is reached (leg time · schedule).
+    var geoParts = [];
+    var metaParts = [];
+    var extraParts = [];
+    if (typeof legs[i] === 'number') geoParts.push(fmtDist(legs[i]));
+    var elevSelf = elevOf(wps[i]);
+    if (elevSelf == null && i > 0 && i === wps.length - 1) {
+      var retWp = wps[i], startWp0 = wps[0];
+      var sameAsStart = !!(retWp && startWp0
+        && typeof retWp.lat === 'number' && typeof retWp.lon === 'number'
+        && typeof startWp0.lat === 'number' && typeof startWp0.lon === 'number'
+        && Math.abs(retWp.lat - startWp0.lat) < 0.0005 && Math.abs(retWp.lon - startWp0.lon) < 0.0005);
+      var retName = String((wps[i] && wps[i].name) || '').trim().toLowerCase();
+      var startName0 = String((wps[0] && wps[0].name) || '').trim().toLowerCase();
+      if (sameAsStart || (retName && startName0 && retName === startName0)) elevSelf = elevOf(wps[0]);
+    }
+    if (elevSelf != null) geoParts.push(Math.round(elevSelf).toLocaleString() + ' m');
+    if (i > 0) {
+      var legAsc = (stats && Array.isArray(stats.legAscent) && typeof stats.legAscent[i] === 'number') ? stats.legAscent[i] : null;
+      var legDesc = (stats && Array.isArray(stats.legDescent) && typeof stats.legDescent[i] === 'number') ? stats.legDescent[i] : null;
+      if ((legAsc != null && legAsc > 0) || (legDesc != null && legDesc > 0)) {
+        if (legAsc > 0) geoParts.push('\u2191 ' + Math.round(legAsc).toLocaleString() + ' m');
+        if (legDesc > 0) geoParts.push('\u2193 ' + Math.round(legDesc).toLocaleString() + ' m');
+      } else {
+        var legPrevElev = elevOf(wps[i - 1]);
+        var legElev = elevOf(wps[i]);
+        if (legPrevElev != null && legElev != null) {
+          var legDelta = Math.round(legElev - legPrevElev);
+          if (legDelta !== 0) geoParts.push((legDelta > 0 ? '\u2191 ' : '\u2193 ') + Math.abs(legDelta).toLocaleString() + ' m');
+        }
+      }
+      var legTotalKm = totalKm > 0 ? totalKm
+        : ((legs.length && typeof legs[legs.length - 1] === 'number') ? legs[legs.length - 1] : 0);
+      var legTotalSec = totalSec > 0 ? totalSec
+        : (legTotalKm > 0 ? (legTotalKm / 4.5) * 3600 : 0);
+      if (typeof legs[i] === 'number' && typeof legs[i - 1] === 'number'
+          && legTotalKm > 0 && legTotalSec > 0) {
+        var legKm = Math.max(0, legs[i] - legs[i - 1]);
+        var legSec = Math.round((legKm / legTotalKm) * legTotalSec);
+        if (legSec > 0) metaParts.push('~' + fmtDur(legSec));
+      }
+    }
+    // Timed stop context: explicit itinerary schedule first, else best-effort
+    // derived start/ETA from start time + route distance/duration.
+    var schedWp = null;
+    try { schedWp = schedStop(pid, i, wps[i] && wps[i].name); } catch (_) { schedWp = null; }
+    var sDep = schedWp ? fmtSched(schedWp.plannedDepartureAt) : '';
+    var sArr = schedWp ? fmtSched(schedWp.plannedArrivalAt) : '';
+    if (i === 0) {
+      if (sDep) metaParts.push(t('widget.activeTrip.route.plannedStartShort', 'Start') + ': ' + sDep);
+      else if (startMs > 0) {
+        try { metaParts.push(t('widget.activeTrip.route.plannedStartShort', 'Start') + ': ' + new Date(startMs).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })); } catch (_) {}
+      }
+    } else if (i === wps.length - 1) {
+      if (sArr || sDep) metaParts.push(t('widget.activeTrip.route.plannedReturnShort', 'Return') + ': ' + (sArr || sDep));
+      else if (startMs > 0 && typeof legs[i] === 'number' && totalKm > 0 && totalSec > 0) {
+        try {
+          var fracLast = Math.max(0, Math.min(1, legs[i] / totalKm));
+          metaParts.push(t('widget.activeTrip.route.plannedReturnShort', 'Return') + ' ~ ' + new Date(startMs + fracLast * totalSec * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
+        } catch (_) {}
+      }
+    } else {
+      if (sDep) metaParts.push((t('widget.activeTrip.route.departure', 'Departure') || 'Departure') + ': ' + sDep);
+      if (sArr) metaParts.push((t('widget.activeTrip.route.arrival', 'Arrival') || 'Arrival') + ': ' + sArr);
+      if (!sDep && !sArr && startMs > 0 && typeof legs[i] === 'number' && totalKm > 0 && totalSec > 0) {
+        try {
+          var frac = Math.max(0, Math.min(1, legs[i] / totalKm));
+          metaParts.push('ETA ~ ' + new Date(startMs + frac * totalSec * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
+        } catch (_) {}
+      }
+    }
+    if (resupplyIds[String(pid)] || resupplyIds['wp-' + i]) extraParts.push('\ud83d\uded2 ' + t('widget.activeTrip.route.resupply', 'Resupply'));
+    var isCamp = (wps[i] && (wps[i].type === 'camp' || wps[i].kind === 'camp' || wps[i].isCamp === true || wps[i].camp === true));
+    var sCamp = null;
+    try { sCamp = schedCamp(pid, wps[i] && wps[i].name); } catch (_) { sCamp = null; }
+    if (isCamp || sCamp) {
+      var campLbl = '\u26fa ' + t('widget.activeTrip.route.camp', 'Camp');
+      if (sCamp && (sCamp.plannedArriveBy || sCamp.plannedDepartAt)) {
+        var ct = [];
+        if (sCamp.plannedArriveBy) ct.push((t('widget.activeTrip.route.pitchBy', 'Pitch by') || 'Pitch by') + ' ' + fmtSched(sCamp.plannedArriveBy));
+        if (sCamp.plannedDepartAt) ct.push((t('widget.activeTrip.route.departure', 'Departure') || 'Departure') + ' ' + fmtSched(sCamp.plannedDepartAt));
+        if (ct.length) campLbl += ' \u00b7 ' + ct.join(' \u00b7 ');
+      }
+      extraParts.push(campLbl);
+    }
+    // What the walk is ABOUT to cost: the stop still ahead states the leg it is
+    // about to close, so the next leg does not require subtracting the row below.
+    if (!doneMark && i < wps.length - 1) {
+      var nextParts = [];
+      if (typeof legs[i + 1] === 'number' && typeof legs[i] === 'number' && legs[i + 1] > legs[i]) {
+        nextParts.push(fmtDist(legs[i + 1] - legs[i]));
+      }
+      var nextAsc = (stats && Array.isArray(stats.legAscent)
+        && typeof stats.legAscent[i + 1] === 'number') ? stats.legAscent[i + 1] : null;
+      if (nextAsc != null && nextAsc > 0) nextParts.push('\u2191 ' + Math.round(nextAsc).toLocaleString() + ' m');
+      if (nextParts.length) {
+        extraParts.push(t('widget.tripRoute.nextLeg', 'Next leg') + ': ' + nextParts.join(' \u00b7 '));
+      }
+    }
+    // Nearby places are a FACT, not a figure to estimate: named when the
+    // library holds one within walking distance, silent otherwise.
+    var poisNear = nearbyPois(wps[i]);
+    if (poisNear.length) {
+      var poiNames = [];
+      for (var pni = 0; pni < poisNear.length && poiNames.length < 3; pni++) {
+        if (poisNear[pni].name) poiNames.push(poisNear[pni].name);
+      }
+      var poiLbl = (poisNear.length === 1
+        ? t('widget.tripRoute.poiNearbyOne', '1 POI nearby')
+        : t('widget.tripRoute.poiNearby', '{n} POIs nearby').replace('{n}', String(poisNear.length)));
+      extraParts.push(poiNames.length ? (poiLbl + ': ' + poiNames.join(', ')) : poiLbl);
+    }
+    var geoLine = routeStopMetaLine(geoParts, escFn);
+    var timeLine = routeStopMetaLine(metaParts.concat(extraParts), escFn);
+    if (!geoLine && !timeLine) geoLine = hasCoords(wps[i]) ? '' : escFn(t('widget.tripRouteFull.noCoords', 'No coordinates'));
+    var wpName = (wps[i] && wps[i].name) || t('widget.tripRoute.stop', 'Stop');
+    // A LOOP CLOSES WHERE IT OPENED: the closing stop IS the origin again, so
+    // the row states its ROLE instead of repeating the start's name.
+    var wpIsReturnToOrigin = false;
+    if (i > 0 && i === wps.length - 1) {
+      var originName = String((wps[0] && wps[0].name) || '').trim().toLowerCase();
+      wpIsReturnToOrigin = !!(originName
+        && String(wpName).trim().toLowerCase() === originName);
+    }
+    var wpLabel = wpIsReturnToOrigin
+      ? t('widget.tripRoute.returnToStart', 'Return to start')
+      : wpName;
+    // ONE label for the same press on every row: the row already names its stop
+    // in the accessible name, so the visible word does not have to.
+    var rowCheckInText = t('widget.tripRoute.checkIn', 'Check in');
+    var checkInAria = rowCheckInText + ' \u00b7 ' + wpLabel;
+    rows += '<div class="' + cls + '" role="listitem">'
+      + '<span class="trf-wp-idx" aria-hidden="true">' + (i + 1) + '</span>'
+      + '<div class="trf-wp-body">'
+        + '<div class="trf-wp-name">' + escFn(wpLabel) + '</div>'
+        + (geoLine ? '<div class="trf-wp-meta trf-wp-meta--geo">' + geoLine + '</div>' : '')
+        + (timeLine ? '<div class="trf-wp-meta trf-wp-meta--time">' + timeLine + '</div>' : '')
+      + '</div>'
+      + (stateTxt ? '<span class="trf-wp-state">' + escFn(stateTxt) + '</span>' : '')
+      + (doneMark && lastDoneIdx === i
+        ? '<button type="button" class="trf-wp-undo" data-trf-wp-undo="' + i + '"'
+          + ' aria-label="' + escFn(t('widget.tripRoute.undoCheckInAria', 'Undo the last check-in \u00b7 {name}')
+            .replace('{name}', wpLabel)) + '"'
+          + ' title="' + escFn(t('widget.tripRoute.undoCheckInHint', 'Undo the last check-in \u2014 earlier stops stay recorded')) + '">'
+          + escFn(t('widget.tripRoute.undoCheckIn', 'Undo')) + '</button>'
+        : '')
+      + (doneMark ? '' : '<button type="button" class="trf-wp-checkin'
+          + (allPrevDone ? '' : ' trf-wp-checkin--locked') + '" data-trf-wp-idx="' + i
+          + '"' + (allPrevDone ? '' : ' disabled aria-disabled="true" title="' + escFn(lockHint) + '"')
+          + ' aria-label="' + escFn(checkInAria + (allPrevDone ? '' : ' \u2014 ' + lockHint)) + '">'
+          + escFn(rowCheckInText) + '</button>')
+    + '</div>';
+    if (!doneMark) allPrevDone = false;
+  }
+
+  return { html: rows, lastDoneIdx: lastDoneIdx };
+}
+
 // Transitional bridge for classic inlined consumers (AGENTS §8). Delete
 // when every consumer imports (findings P4).
 if (typeof window !== 'undefined') {
@@ -2062,6 +2430,9 @@ if (typeof window !== 'undefined') {
     routeSteps: routeSteps,
     routeStepDistanceLabel: routeStepDistanceLabel,
     routeStepsHtml: routeStepsHtml,
+    routeStopRows: routeStopRows,
+    routeStopMetaLine: routeStopMetaLine,
+    routeStopMetaIcoFor: routeStopMetaIcoFor,
     routeStepLegs: routeStepLegs,
     projectRouteSvg: projectRouteSvg,
     resolveActiveRoute: resolveActiveRoute,
