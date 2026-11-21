@@ -388,26 +388,79 @@ export function computeRouteStats(route) {
     var legThresholds = legs.slice();
     // Align thresholds to geometry total when route distance came from geometry/explicit dist.
     var distForLegs = (typeof dist === 'number' && dist > 0) ? dist : (geoTotal > 0 ? geoTotal : 0);
-    if (geoTotal > 0 && distForLegs > 0 && Math.abs(geoTotal - distForLegs) > 0.01) {
+    var outAndBackOneWay = false;
+    if (geoTotal > 0 && distForLegs > geoTotal * 1.5 && wps.length >= 2) {
+      // Geometry covers only one direction while legs span a longer out-and-back.
+      // Splitting one-way geometry across return legs produces wrong per-leg values.
+      var _firstWp = wps[0], _lastWp = wps[wps.length - 1];
+      var _sameEnds = !!(_firstWp && _lastWp
+        && typeof _firstWp.lat === 'number' && typeof _firstWp.lon === 'number'
+        && typeof _lastWp.lat === 'number' && typeof _lastWp.lon === 'number'
+        && haversineKm(_firstWp.lat, _firstWp.lon, _lastWp.lat, _lastWp.lon) < 0.05);
+      outAndBackOneWay = _sameEnds || wps.length === 2;
+    }
+    if (!outAndBackOneWay && geoTotal > 0 && distForLegs > 0 && Math.abs(geoTotal - distForLegs) > 0.01) {
       var gScale = geoTotal / distForLegs;
       for (var lti = 0; lti < legThresholds.length; lti++) legThresholds[lti] = legThresholds[lti] * gScale;
     }
-    for (var gj = 1; gj < geo.length; gj++) {
-      var pA = geo[gj - 1], pB = geo[gj];
-      var eA = Array.isArray(pA) ? pA[2] : pA.elev;
-      var eB = Array.isArray(pB) ? pB[2] : pB.elev;
-      if (typeof eA !== 'number' || typeof eB !== 'number' || !isFinite(eA) || !isFinite(eB)) continue;
-      var dElev = eB - eA;
-      if (dElev === 0) continue;
-      var midKm = (geoCum[gj - 1] + geoCum[gj]) / 2;
-      var legIdx = legThresholds.length - 1;
-      for (var lk = 1; lk < legThresholds.length; lk++) {
-        if (midKm <= legThresholds[lk]) { legIdx = lk; break; }
+    if (outAndBackOneWay) {
+      // Map one-way geometry to the outward half; mirror ascent/descent for the return half.
+      var halfLegs = Math.max(1, Math.floor((wps.length - 1) / 2));
+      var outThresholds = legs.slice(0, halfLegs + 1);
+      var outDist = (typeof outThresholds[outThresholds.length - 1] === 'number') ? outThresholds[outThresholds.length - 1] : geoTotal;
+      if (geoTotal > 0 && outDist > 0 && Math.abs(geoTotal - outDist) > 0.01) {
+        var oScale = geoTotal / outDist;
+        for (var oti = 0; oti < outThresholds.length; oti++) outThresholds[oti] = outThresholds[oti] * oScale;
       }
-      if (dElev > 0) legAscent[legIdx] += dElev;
-      else legDescent[legIdx] += Math.abs(dElev);
+      for (var gj = 1; gj < geo.length; gj++) {
+        var pA = geo[gj - 1], pB = geo[gj];
+        var eA = Array.isArray(pA) ? pA[2] : pA.elev;
+        var eB = Array.isArray(pB) ? pB[2] : pB.elev;
+        if (typeof eA !== 'number' || typeof eB !== 'number' || !isFinite(eA) || !isFinite(eB)) continue;
+        var dElev = eB - eA;
+        if (dElev === 0) continue;
+        var midKm = (geoCum[gj - 1] + geoCum[gj]) / 2;
+        var legIdx = outThresholds.length - 1;
+        for (var lk = 1; lk < outThresholds.length; lk++) {
+          if (midKm <= outThresholds[lk]) { legIdx = lk; break; }
+        }
+        if (dElev > 0) legAscent[legIdx] += dElev;
+        else legDescent[legIdx] += Math.abs(dElev);
+      }
+      // Mirror outward legs onto return legs (ascent <-> descent).
+      for (var mi = 1; mi <= halfLegs; mi++) {
+        var retIdx = wps.length - mi;
+        if (retIdx > 0 && retIdx < wps.length) {
+          if (retIdx === mi) {
+            // Single leg represents out-and-back on same path.
+            var _oa = legAscent[mi], _od = legDescent[mi];
+            legAscent[mi] = _oa + _od;
+            legDescent[mi] = _od + _oa;
+          } else {
+            legAscent[retIdx] += legDescent[mi];
+            legDescent[retIdx] += legAscent[mi];
+          }
+        }
+      }
+      for (var lr = 0; lr < legAscent.length; lr++) { legAscent[lr] = Math.round(legAscent[lr]); legDescent[lr] = Math.round(legDescent[lr]); }
+    } else {
+      for (var gj = 1; gj < geo.length; gj++) {
+        var pA = geo[gj - 1], pB = geo[gj];
+        var eA = Array.isArray(pA) ? pA[2] : pA.elev;
+        var eB = Array.isArray(pB) ? pB[2] : pB.elev;
+        if (typeof eA !== 'number' || typeof eB !== 'number' || !isFinite(eA) || !isFinite(eB)) continue;
+        var dElev = eB - eA;
+        if (dElev === 0) continue;
+        var midKm = (geoCum[gj - 1] + geoCum[gj]) / 2;
+        var legIdx = legThresholds.length - 1;
+        for (var lk = 1; lk < legThresholds.length; lk++) {
+          if (midKm <= legThresholds[lk]) { legIdx = lk; break; }
+        }
+        if (dElev > 0) legAscent[legIdx] += dElev;
+        else legDescent[legIdx] += Math.abs(dElev);
+      }
+      for (var lr = 0; lr < legAscent.length; lr++) { legAscent[lr] = Math.round(legAscent[lr]); legDescent[lr] = Math.round(legDescent[lr]); }
     }
-    for (var lr = 0; lr < legAscent.length; lr++) { legAscent[lr] = Math.round(legAscent[lr]); legDescent[lr] = Math.round(legDescent[lr]); }
   }
   return {
     dist: dist,
