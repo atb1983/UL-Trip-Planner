@@ -228,6 +228,17 @@
     // the route pane itself. The same two presses the Active Trip footer
     // offers, with their own styles here because this panel can mount on its
     // own — it must not depend on the other panel's injected sheet.
+    // The map + the stop-count subline are ONE collapsible region (user request
+    // 2026-11-21): collapsed for a user who has never chosen, remembered once
+    // they have. Hidden through the ATTRIBUTE, not an inline style, so one rule
+    // owns the hide and the map layer can re-measure on reveal.
+    + '.trf-map-toggle{display:inline-flex;align-items:center;gap:5px;align-self:flex-start;min-height:30px;padding:2px 8px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.04);color:var(--text-secondary,#94a3b8);font-family:inherit;font-size:10px;font-weight:800;cursor:pointer}'
+    + '.trf-map-toggle:hover{background:rgba(255,255,255,0.08);color:#fff}'
+    + '.trf-map-toggle:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.trf-map-toggle-chev{display:inline-block;transition:transform .18s ease}'
+    + '.trf-map-toggle[aria-expanded="true"] .trf-map-toggle-chev{transform:rotate(180deg)}'
+    + '.trf-sub[hidden],.trf-map-wrap[hidden]{display:none !important}'
+    + '@media (prefers-reduced-motion:reduce){.trf-map-toggle-chev{transition:none}}'
     + '.trf-foot{margin-top:auto;display:flex;gap:8px;position:sticky;bottom:0;z-index:5;padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,rgba(15,23,42,0) 0%,var(--panel-bg,var(--bg-panel,#0f172a)) 18%,var(--panel-bg,var(--bg-panel,#0f172a)) 100%)}'
     + '.trf-foot[hidden]{display:none !important}'
     + '.trf-foot .atf-sub-btn{flex:1;min-height:44px;padding:7px 10px;border-radius:8px;font-family:inherit;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:var(--text-secondary,#94a3b8);margin:0}'
@@ -317,6 +328,13 @@
       '<div class="trf-live" id="trf-live" data-bind="trf-live">' +
         '<div class="trf-hero">' +
           '<div class="trf-route" data-bind="trf-route">--</div>' +
+          // The control for the map + stop-count region: collapsed by default,
+          // remembered per browser (see `_applyMapOpen`).
+          '<button type="button" class="trf-map-toggle" id="trf-map-toggle" data-bind="trf-map-toggle"'
+            + ' aria-expanded="false" aria-controls="trf-sub trf-map-wrap">'
+            + '<span data-bind="trf-map-toggle-lbl">' + _esc(_t('widget.tripRouteFull.showMap', 'Show the map')) + '</span>'
+            + '<span class="trf-map-toggle-chev" aria-hidden="true">\u25BC</span>'
+          + '</button>' +
           '<div class="trf-sub" data-bind="trf-sub"></div>' +
         '</div>' +
         '<div class="trf-tiles">' +
@@ -327,7 +345,7 @@
         '</div>' +
         // Filled by _drawMap: the host markup comes from the shared
         // mapPreviewHtml helper (one owner), so it cannot be a literal here.
-        '<div class="trf-map-wrap">' +
+        '<div class="trf-map-wrap" data-bind="trf-map-wrap">' +
           '<div class="trf-map"></div>' +
           // Tapping the map opens the full read-only map; this button is the
           // visible form of the same press (user request 2026-11-21).
@@ -862,7 +880,9 @@
     if (idp) {
       tpl = tpl.replace(/\bid="([a-zA-Z0-9-]+)"/g, function (_m, id) { return 'id="' + idp + id + '"'; })
         .replace(/aria-labelledby="at-insp-trip-route-title"/, 'aria-labelledby="' + idp + 'at-insp-trip-route-title"')
-        .replace(/aria-controls="trf-details-body"/, 'aria-controls="' + idp + 'trf-details-body"');
+        .replace(/aria-controls="trf-details-body"/, 'aria-controls="' + idp + 'trf-details-body"')
+        .replace(/aria-controls="trf-sub trf-map-wrap"/, 'aria-controls="' + idp + 'trf-sub ' + idp + 'trf-map-wrap"')
+        .replace(/\bid="trf-map-toggle"/, 'id="' + idp + 'trf-map-toggle"');
     }
     slotEl.innerHTML = tpl;
     if (props.embedded) {
@@ -888,6 +908,58 @@
 
     var live = _byId('trf-live');
     var empty = slotEl.querySelector('[data-bind="trf-empty"]');
+
+    // THE MAP AND THE STOP COUNT COLLAPSE TOGETHER (user request 2026-11-21):
+    // one region, collapsed for a user who has never chosen, and remembered —
+    // `td_trip_route_map_open` is '1' open / '0' shut / absent = shut. The map
+    // is hidden with `hidden`, so the reveal can re-measure instead of leaving
+    // a stale Leaflet size behind.
+    var MAP_OPEN_KEY = 'td_trip_route_map_open';
+    function _mapParts() {
+      return {
+        sub: slotEl.querySelector('[data-bind="trf-sub"]'),
+        wrap: slotEl.querySelector('[data-bind="trf-map-wrap"]'),
+        btn: _byId('trf-map-toggle'),
+        lbl: slotEl.querySelector('[data-bind="trf-map-toggle-lbl"]')
+      };
+    }
+    function _applyMapOpen(open, persist) {
+      var p = _mapParts();
+      if (p.sub) p.sub.hidden = !open;
+      if (p.wrap) p.wrap.hidden = !open;
+      if (p.btn && typeof p.btn.setAttribute === 'function') p.btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (p.lbl) {
+        p.lbl.textContent = open
+          ? _t('widget.tripRouteFull.hideMap', 'Hide the map')
+          : _t('widget.tripRouteFull.showMap', 'Show the map');
+      }
+      if (persist) {
+        try { window.localStorage.setItem(MAP_OPEN_KEY, open ? '1' : '0'); } catch (_) { /* private mode */ }
+      }
+      if (open) {
+        // Leaflet measured the box at init; a box revealed later has to be
+        // re-measured or its tiles stay cropped.
+        try { window.dispatchEvent(new window.Event('resize')); } catch (_) { /* no event seam */ }
+      }
+    }
+    function _readMapOpen() {
+      try { return !!(window.localStorage && window.localStorage.getItem(MAP_OPEN_KEY) === '1'); }
+      catch (_) { return false; }
+    }
+    _applyMapOpen(_readMapOpen(), false);
+    var mapToggleBtn = _byId('trf-map-toggle');
+    if (mapToggleBtn && typeof mapToggleBtn.addEventListener === 'function') {
+      mapToggleBtn.addEventListener('click', function (ev) {
+        if (ev && ev.target && ev.target.closest && ev.target.closest('[data-bind="trf-map-expand"]')) return;
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        var p = _mapParts();
+        _applyMapOpen(!!(p.sub && p.sub.hidden), true);
+      });
+    }
+    // Test seam (the slot already carries `_trfCheckIn` / `_trfRenderFoot`): the
+    // harness's DOM stub cannot dispatch a click, and the persistence rule is
+    // the thing worth pinning.
+    slotEl._trfSetMapOpen = function (open) { _applyMapOpen(!!open, true); };
     var data = _readRoute(props);
     var wps = (data && Array.isArray(data.waypoints)) ? data.waypoints : [];
     var stopPts = [];
