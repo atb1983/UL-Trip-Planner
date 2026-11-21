@@ -23,6 +23,129 @@ function _getCurrentWeightUnit() {
          (typeof currentWeightUnit !== 'undefined' ? currentWeightUnit : 'g');
 }
 
+// ─────────────────────────────────────────────────────────────────────
+// Import classification (settings-file / CSV sync).
+//
+// This dialog uploads the same rows the ImportDialog uploads, so it asks the
+// same two owners instead of keeping a second copy of their rules:
+//   • GearTaxonomy      → the foreign category vocabulary
+//                         ('pants', '1-layer', 'hat') → canonical pair
+//   • globalGearDetection → category/temperature/activity the row's own
+//                         name and description imply
+// The precedence is the ImportDialog's: the category column first, then the
+// detector, then Other — never a guess.
+// ─────────────────────────────────────────────────────────────────────
+function _gcImportTaxonomy() {
+  return (typeof window !== 'undefined' && window.GearTaxonomy) || null;
+}
+
+// Subcategory tokens are stored as 'Parent>Sub', the shape every surface reads.
+function _gcSubToken(sub, category) {
+  var raw = String(sub == null ? '' : sub).trim();
+  if (!raw || !category) return '';
+  var tax = _gcImportTaxonomy();
+  if (!tax) return raw.indexOf('>') === -1 ? (category + '>' + raw) : raw;
+  var norm = typeof tax.normalizeSubcategory === 'function' ? tax.normalizeSubcategory(raw) : raw;
+  if (norm.indexOf('>') !== -1) return norm;
+  var key = typeof tax.normalizeCategory === 'function' ? tax.normalizeCategory(category) : category;
+  var id = typeof tax.storageId === 'function' ? tax.storageId(key) : category;
+  return id + '>' + norm;
+}
+
+function _gcAppendTag(existing, value) {
+  var list = Array.isArray(existing)
+    ? existing.slice()
+    : String(existing == null ? '' : existing).split(/[;,]/).map(function (s) { return s.trim(); }).filter(Boolean);
+  var seen = list.map(function (s) { return String(s).toLowerCase(); });
+  var tag = String(value == null ? '' : value).trim();
+  if (tag && seen.indexOf(tag.toLowerCase()) === -1) list.push(tag);
+  return list.join(';');
+}
+
+// One imported row → canonical category + subcategory + the original category
+// as a tag (only when the CSV's value was not already canonical).
+function _gcClassifyImportRow(record) {
+  var tax = _gcImportTaxonomy();
+  var det = (typeof window !== 'undefined' && window.globalGearDetection) || null;
+  var raw = String(record.category == null ? '' : record.category).trim();
+  var text = [record.name, record.description, record.title, record.brand]
+    .filter(Boolean).join(' ').trim() || record.name;
+  var detected = (det && typeof det.detect === 'function') ? det.detect(text) : null;
+
+  var known = !!(tax && typeof tax.isCanonical === 'function' && raw
+    && tax.isCanonical(tax.normalizeCategory(raw)));
+  var category = known ? tax.storageId(tax.normalizeCategory(raw)) : '';
+  var sub = known ? String(record.subcategory == null ? '' : record.subcategory).trim() : '';
+
+  if (!category && tax && typeof tax.classifyImportCategory === 'function') {
+    var mapped = tax.classifyImportCategory(raw, text);
+    if (mapped && mapped.category) {
+      category = mapped.category;
+      sub = mapped.subcategory || sub;
+    }
+  }
+
+  if (!category && detected && detected.category) category = detected.category;
+
+  if (!category || (tax && typeof tax.isCanonical === 'function'
+      && !tax.isCanonical(tax.normalizeCategory(category)))) {
+    category = 'Other 📦';
+    sub = '';
+  }
+
+  // The detector's subcategory belongs to the detector's category; only use it
+  // when the two agree (the ImportDialog applies the same guard).
+  if (!sub && detected && detected.subCategory && tax
+      && tax.normalizeCategory(detected.category) === tax.normalizeCategory(category)) {
+    sub = detected.subCategory;
+  }
+
+  return {
+    category: category,
+    subcategory: _gcSubToken(sub, category),
+    tag: (raw && !known) ? raw : '',
+    detected: detected
+  };
+}
+
+function _gcClassifyImportRows(rows, targetHeaders) {
+  var idx = {};
+  targetHeaders.forEach(function (h, i) { idx[h] = i; });
+  var det = (typeof window !== 'undefined' && window.globalGearDetection) || null;
+  return rows.map(function (row) {
+    var cells = row.slice();
+    var res = _gcClassifyImportRow({
+      name: String(cells[idx.item] == null ? '' : cells[idx.item]).trim(),
+      brand: cells[idx.brand],
+      description: cells[idx.description],
+      title: cells[idx.listTitle] || cells[idx.listSubtitle],
+      category: cells[idx.category],
+      subcategory: cells[idx.subcategory],
+    });
+    cells[idx.category] = res.category;
+    cells[idx.subcategory] = res.subcategory;
+
+    var temp = String(cells[idx.bestForTemp] == null ? '' : cells[idx.bestForTemp]).trim();
+    if (temp) {
+      var bands = (det && typeof det.tempBandsFor === 'function') ? det.tempBandsFor(temp) : null;
+      if (bands) cells[idx.bestForTemp] = bands;
+    } else if (res.detected && res.detected.bestForTemp && res.detected.bestForTemp !== 'any') {
+      cells[idx.bestForTemp] = res.detected.bestForTemp;
+    }
+
+    var act = String(cells[idx.bestForActivity] == null ? '' : cells[idx.bestForActivity]).trim();
+    if (act) {
+      var acts = (det && typeof det.activitiesFor === 'function') ? det.activitiesFor(act) : null;
+      if (acts) cells[idx.bestForActivity] = acts;
+    } else if (res.detected && res.detected.bestForActivity && res.detected.bestForActivity !== 'any') {
+      cells[idx.bestForActivity] = res.detected.bestForActivity;
+    }
+
+    if (res.tag) cells[idx.tags] = _gcAppendTag(cells[idx.tags], res.tag);
+    return cells;
+  });
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // 1. globalShowImportDialog — show the Gear Closet import modal
 // ═══════════════════════════════════════════════════════════════════════════
@@ -162,7 +285,10 @@ export function globalTriggerSyncFromModal() {
     var targetHeaders = [
       'brand', 'category', 'description', 'imageUrl', 'item',
       'listSubtitle', 'listTitle', 'markedAsWeightType', 'price',
-      'quantity', 'unit', 'url', 'weight'
+      'quantity', 'unit', 'url', 'weight',
+      // The canonical pair and the ratings detection derives are written too —
+      // importGearBatch maps every one of these columns by header name.
+      'subcategory', 'bestForTemp', 'bestForActivity', 'tags'
     ];
     var colMap = targetHeaders.map(function(h) { return headers.indexOf(h.toLowerCase()); });
 
@@ -172,9 +298,12 @@ export function globalTriggerSyncFromModal() {
           return '';
         }
         var val = r[idx];
-        return val === undefined ? '' : val.trim();
+        return val === undefined || val === null ? '' : String(val).trim();
       });
     });
+
+    // Same classification as the ImportDialog, before anything is uploaded.
+    mappedRows = _gcClassifyImportRows(mappedRows, targetHeaders);
 
     var batchSize = 50;
     var currentIdx = 0;
