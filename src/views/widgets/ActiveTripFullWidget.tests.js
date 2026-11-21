@@ -5116,6 +5116,23 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'start and end are marked, so the shape reads as a route');
     t.assert(run.projCalls.length === 1 && run.projCalls[0].pts.length === 3,
       'every located stop is projected (got ' + (run.projCalls[0] ? run.projCalls[0].pts.length : 'no call') + ')');
+
+    // User report: "it shows just a straight line". A calculated route keeps
+    // its LINE in routeFeature.geometry while its stops are only the two ends,
+    // so projecting the stops drew a straight segment. The geometry is the
+    // route; the stop list is a fallback for a chain with no calculated path.
+    const routed = mount({ route: {
+      id: 'sr-9', name: 'Coast Walk',
+      waypoints: [{ name: 'Start', lat: 43.0, lon: -9.0 }, { name: 'End', lat: 43.4, lon: -8.6 }],
+      routeFeature: { type: 'Feature', geometry: { type: 'LineString', coordinates: [
+        [-9.0, 43.0], [-8.93, 43.12], [-8.86, 43.26], [-8.6, 43.4],
+      ] } },
+    } });
+    t.assert(routed.projCalls.length === 1 && routed.projCalls[0].pts.length === 4,
+      'the calculated polyline is projected, not the two stop pins (got '
+        + (routed.projCalls[0] ? routed.projCalls[0].pts.length : 'no call') + ')');
+    t.assert(routed.slot._innerHTML.indexOf(PROJ_OK.pathD) !== -1,
+      'and the thumbnail still draws the shared projection\u2019s path');
     const thumbIdx = pane.indexOf('data-atf-map-thumb');
     const checkinIdx = pane.indexOf('id="atf-route-checkin"');
     t.assert(checkinIdx === -1 || thumbIdx < checkinIdx,
