@@ -150,8 +150,35 @@ function assert(condition, message) {
   const res = load().calculateScenario(run);
   assert(res.totalWater < 2, 'so the water is the run\u2019s, not the window\u2019s 6.4 L (got ' + res.totalWater + ')');
   assert(res.caloriesSource === 'distance', 'and the fuel is priced from the DISTANCE (got ' + res.caloriesSource + ')');
-  assert(res.totalCalories >= 900 && res.totalCalories <= 1200,
-    'a 15.1 km run burns the measured ~900\u20131,200 kcal, not 7,700 (got ' + res.totalCalories + ')');
+  // The distance price is still the measured cost; the 6.5 h this 8 h window
+  // spends NOT running are added on top at the resting rate (see the day-out
+  // baseline below), so the effort is asserted apart from the rest.
+  const restKcal = res.people[0] ? res.people[0].restCalPerKgHr * res.people[0].weight * res.restHours : 0;
+  assert(res.totalCalories - restKcal >= 900 && res.totalCalories - restKcal <= 1200,
+    'a 15.1 km run burns the measured ~900\u20131,200 kcal, not 7,700 (got '
+      + Math.round(res.totalCalories - restKcal) + ' kcal of effort, ' + Math.round(restKcal) + ' at rest)');
+
+  // THE HOURS OUT, NOT JUST THE HOURS MOVING (user request 2026-11-21: "an 8h
+  // day trip but only 1h of a walk ... we need a baseline of consumption of
+  // kcals and water even if just resting"). A short walk inside a long day
+  // rests the remainder instead of planning as if the body stopped with the
+  // legs.
+  const dayOut = load().tripDraftScenario({ activity: 'hike', durationDays: 1, durationHours: 8, distance: 8 });
+  const dayOutRes = load().calculateScenario(dayOut);
+  assert(dayOutRes.restHours > 0,
+    'a short walk in a long day rests the rest of it (got ' + dayOutRes.restHours + 'h)');
+  assert(Math.abs((dayOutRes.activeHours + dayOutRes.restHours) - 8) < 0.2,
+    'and walking plus resting is the hours the trip occupies (got '
+      + (dayOutRes.activeHours + dayOutRes.restHours) + 'h)');
+  const walkOnly = load().calculateScenario(load().tripDraftScenario({ activity: 'hike', duration: 2, distance: 8 }));
+  assert(dayOutRes.totalWater > walkOnly.totalWater,
+    'so the day out drinks more than the same walk alone (got ' + dayOutRes.totalWater + 'L vs ' + walkOnly.totalWater + 'L)');
+  assert(dayOutRes.totalCalories > walkOnly.totalCalories,
+    'and eats more, because a body at rest still burns (got ' + dayOutRes.totalCalories + ' vs ' + walkOnly.totalCalories + ')');
+  // The hourly figure is the SPAN's, not the moving time's: resting hours must
+  // not inflate the rate a reader compares against.
+  assert(dayOutRes.perPersonWaterRate < 0.5,
+    'the "per hour" rate is spread over the whole day out (got ' + dayOutRes.perPersonWaterRate + ' L/h)');
 
   // The same run with 300 m of climb: the distance price plus the climb cost.
   const climbed = load().tripDraftScenario({ activity: 'run', durationDays: 1, durationHours: 8, distance: 15.1, ascent: 300 });

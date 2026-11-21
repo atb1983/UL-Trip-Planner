@@ -552,6 +552,17 @@ function calculateScenario(input) {
     activeHours = statedActive;
     restHours = Math.max(0, scenario.duration - activeHours);
   }
+  // THE HOURS YOU ARE OUT ARE NOT THE HOURS YOU MOVE (user request 2026-11-21:
+  // "an 8h day trip but only 1h of a walk ... we need a baseline of consumption
+  // of kcals and water even if just resting"). The route prices the EFFORT; the
+  // window prices the SPAN — waiting at the trailhead, sitting at the summit,
+  // eating lunch. The difference is rest at the resting rate, or a short walk
+  // in a long day is planned as though the body stopped when the legs did.
+  // Single-day only: a multi-day trip already models its nights.
+  var windowHours = toNumber(input && input.windowHours, 0);
+  if (split.days < 2 && windowHours > activeHours + restHours) {
+    restHours = Math.min(windowHours - activeHours, 16);
+  }
   // DISTANCE-PRICED CALORIES (user request 2026-11-19: "calibrate running and
   // cycling against measured energy expenditure"). Running and riding have a
   // well-measured NET cost per kilogram per kilometre, which is a better
@@ -643,7 +654,10 @@ function calculateScenario(input) {
   // The "per hour" figures divide by the trip's own clock: a day outing by its
   // hours (unchanged), a multi-day trip by the hours it actually covers — not by
   // the day's 12h window, which would report a week of demand as one day's rate.
-  var rateHours = split.days >= 2 ? (activeHours + restHours) : scenario.duration;
+  // The hourly figure divides by the hours the plan actually covers — the span,
+  // not the moving time — or a resting hour would inflate the "per hour" rate
+  // it was not spent at.
+  var rateHours = split.days >= 2 ? (activeHours + restHours) : Math.max(scenario.duration, activeHours + restHours);
   if (!(rateHours > 0)) rateHours = scenario.duration;
   var waterRate = totalWater / rateHours;
   var electrolyteConfig = config.electrolyte || {};
@@ -1196,10 +1210,15 @@ function tripDraftScenario(draft, opts) {
   var routeActiveHours = 0;
   var routeKm = 0;
   var routeAscent = 0;
+  // The window the trip OCCUPIES, kept beside the effort it prices: the route
+  // answers how long the walking takes, the window answers how long the person
+  // is out (see `calculateScenario` — a short walk in a long day still rests).
+  var windowHrs = 0;
   if (!durationStated && !(tripDayCount(draft) >= 2)) {
     var priced = draftRoutePricing(draft);
     if (priced && priced.hours > 0 && priced.hours < durationHrs) {
       routeActiveHours = clamp(halfHours(priced.hours), 0.5, 24);
+      windowHrs = durationHrs;
       durationHrs = routeActiveHours;
       routeKm = priced.km;
       routeAscent = priced.ascent;
@@ -1261,6 +1280,10 @@ function tripDraftScenario(draft, opts) {
   // from a WINDOW, and that hour is already gone from a MOVING time).
   if (routeActiveHours > 0) {
     scenario.activeHours = routeActiveHours;
+    // The hours the trip occupies, so the hours it does not walk are REST and
+    // not time the body is assumed to have stopped (user request 2026-11-21: an
+    // 8h day trip with 1h of walking still drinks and eats all day).
+    if (windowHrs > 0) scenario.windowHours = windowHrs;
     // The route's own length and climb, so the calorie model can be priced per
     // kilometre instead of per hour (see calculateScenario's distance branch).
     if (routeKm > 0) { scenario.distanceKm = routeKm; scenario.ascentM = routeAscent; }
