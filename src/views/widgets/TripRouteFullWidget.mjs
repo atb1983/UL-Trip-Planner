@@ -147,9 +147,11 @@
     // What is STILL AHEAD (audit 2026-11-21): the pane knows the route and the
     // check-ins, so it states distance, time and stops left instead of making
     // the reader subtract the last row from the tiles.
-    + '.trf-remain{display:flex;align-items:center;gap:6px;margin:0 0 10px;padding:7px 10px;border-radius:9px;border:1px solid rgba(6,182,212,0.25);background:rgba(6,182,212,0.07);color:#cffafe;font-size:10.5px;font-weight:800;font-variant-numeric:tabular-nums}'
+    + '.trf-status{margin:0 0 10px;border-radius:9px;border:1px solid rgba(6,182,212,0.25);background:rgba(6,182,212,0.07);overflow:hidden}'
+    + '.trf-status:has(.trf-remain--done){border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.1)}'
+    + '.trf-remain{display:flex;align-items:center;gap:6px;padding:8px 10px;color:#cffafe;font-size:10.5px;font-weight:800;font-variant-numeric:tabular-nums}'
     + '.trf-remain::before{content:"\\2022";color:var(--accent,#06b6d4);flex:0 0 auto}'
-    + '.trf-remain--done{border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.1);color:#d1fae5}'
+    + '.trf-remain--done{color:#d1fae5}'
     + '.trf-remain--done::before{color:var(--success,#10b981)}'
     + '.trf-sun{margin:0 0 10px}'
     + '.trf-sun:empty{display:none}'
@@ -157,8 +159,8 @@
     + '.trf-body .br-ot-sun.ok{background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.28);color:var(--text-success,#34d399)}'
     + '.trf-body .br-ot-sun.crit{background:rgba(239,68,68,0.12);border-color:rgba(239,68,68,0.45);color:var(--critical,#ef4444)}'
     + '.trf-body .br-ot-sunrise{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:700;padding:7px 9px;border-radius:8px;margin:0 0 8px;background:linear-gradient(90deg,rgba(251,191,36,0.11),rgba(129,140,248,0.10));border:1px solid rgba(129,140,248,0.30);color:var(--text-primary,#f8fafc)}'
-    + '.trf-pace{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 10px;padding:8px 10px;border-radius:9px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);font-size:10.5px;color:var(--text-secondary,#94a3b8)}'
-    + '.trf-pace:empty{display:none}'
+    + '.trf-pace{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 10px;border-top:1px solid rgba(255,255,255,0.08);font-size:10.5px;color:var(--text-secondary,#94a3b8)}'
+    + '.trf-pace:empty,.trf-pace[hidden]{display:none !important}'
     + '.trf-pace-main{display:inline-flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0}'
     + '.trf-pace-sub{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;flex:1 1 100%;min-width:0}'
     + '.trf-pace-lbl{font-size:9px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;color:var(--text-tertiary,#64748b)}'
@@ -290,8 +292,10 @@
         '</div>' +
         '<div class="trf-legend" data-bind="trf-legend"></div>' +
         '<div class="trf-sun" data-bind="trf-sun"></div>' +
-        '<div class="trf-pace" data-bind="trf-pace"></div>' +
-        '<div class="trf-remain" data-bind="trf-remain" role="status"></div>' +
+        '<div class="trf-status" data-bind="trf-status">' +
+          '<div class="trf-remain" data-bind="trf-remain" role="status"></div>' +
+          '<div class="trf-pace" data-bind="trf-pace"></div>' +
+        '</div>' +
         '<div class="trf-wps" role="list" aria-label="' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '" data-bind="trf-wps"></div>' +
         // Calculated route's steps, DEFAULT COLLAPSED (user request). The body
         // is the shared step renderer (RouteUiHelpers.routeStepsHtml) under
