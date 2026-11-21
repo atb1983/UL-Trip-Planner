@@ -3122,6 +3122,8 @@ import {
           meta = '<div class="mp-stop-meta"><span class="mp-stop-leg">→ ' + _fmtUnitDist(d) + '</span>'
             + (isLast ? '<span class="mp-stop-total">' + _fmtUnitDist(totalD) + ' total</span>' : '')
             + '</div>';
+        } else if (isFirst) {
+          meta = _mpStartTimeMeta();
         }
         // No role="button"/tabindex: the row's tap-to-centre and its reorder
         // handle are editor gestures, and a row that cannot be pressed must not
@@ -3334,6 +3336,8 @@ import {
           segDist = '<div class="mp-stop-meta"><span class="mp-stop-leg">→ ' + _fmtUnitDist(d) + '</span>'
             + (isLast ? '<span class="mp-stop-total">' + _fmtUnitDist(totalD) + ' total</span>' : '')
             + '</div>';
+        } else if (isFirst) {
+          segDist = _mpStartTimeMeta();
         }
         // The colour bar is the DRAG HANDLE for intermediate stops — the bar a
         // user already reads as the row's grip. The terminals keep a plain bar:
@@ -7309,6 +7313,32 @@ import {
       return window.Units.formatElevation(metres);
     }
     return metres.toLocaleString() + ' m';
+  }
+
+  function _mpStartTimeMeta() {
+    try {
+      var draft = (typeof window !== 'undefined' && typeof window.atReadRawTripDraft === 'function')
+        ? window.atReadRawTripDraft()
+        : ((typeof window !== 'undefined' && typeof window.atReadTripDraft === 'function') ? window.atReadTripDraft() : null);
+      var raw = draft && (draft.startDate || draft.startTime || draft.plannedStart || draft.departureTime);
+      if (!raw) return '';
+      var d = new Date(raw);
+      if (isNaN(d.getTime())) return '';
+      var txt = '';
+      try {
+        if (typeof window !== 'undefined' && window.TimeFormat && typeof window.TimeFormat.formatClock === 'function') {
+          txt = window.TimeFormat.formatClock(d.getTime()) || '';
+        }
+      } catch (_) {}
+      if (!txt) {
+        try { txt = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+        catch (_) { txt = ''; }
+      }
+      if (!txt) return '';
+      var tpl = (typeof _t === 'function') ? _t('panel.map.startTime', 'Start {time}') : 'Start {time}';
+      var label = String(tpl).replace('{time}', txt);
+      return '<div class="mp-stop-meta"><span class="mp-stop-leg">' + _escM(label) + '</span></div>';
+    } catch (_) { return ''; }
   }
 
   /** Sum positive elevation deltas across geometry coords [lon,lat,elev]. */
