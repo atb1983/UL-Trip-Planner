@@ -368,13 +368,56 @@ export function computeRouteStats(route) {
     var scale = dist / cum;
     for (var li = 1; li < legs.length; li++) legs[li] = Math.round(legs[li] * scale * 100) / 100;
   }
+  // Per-leg cumulative ascent/descent from route geometry, mapped to waypoint
+  // legs by cumulative line distance. This is different from net elevation
+  // change between waypoints and matches the total ascent/descent semantics.
+  var legAscent = [];
+  var legDescent = [];
+  for (var lai = 0; lai < wps.length; lai++) { legAscent.push(0); legDescent.push(0); }
+  if (Array.isArray(geo) && geo.length >= 2 && wps.length > 1) {
+    var geoCum = [0];
+    for (var gi = 1; gi < geo.length; gi++) {
+      var gA = geo[gi - 1], gB = geo[gi];
+      var gLonA = Array.isArray(gA) ? gA[0] : gA.lon, gLatA = Array.isArray(gA) ? gA[1] : gA.lat;
+      var gLonB = Array.isArray(gB) ? gB[0] : gB.lon, gLatB = Array.isArray(gB) ? gB[1] : gB.lat;
+      var gStep = (typeof gLatA === 'number' && typeof gLonA === 'number' && typeof gLatB === 'number' && typeof gLonB === 'number')
+        ? haversineKm(gLatA, gLonA, gLatB, gLonB) : 0;
+      geoCum.push(geoCum[gi - 1] + gStep);
+    }
+    var geoTotal = geoCum[geoCum.length - 1] || 0;
+    var legThresholds = legs.slice();
+    // Align thresholds to geometry total when route distance came from geometry/explicit dist.
+    var distForLegs = (typeof dist === 'number' && dist > 0) ? dist : (geoTotal > 0 ? geoTotal : 0);
+    if (geoTotal > 0 && distForLegs > 0 && Math.abs(geoTotal - distForLegs) > 0.01) {
+      var gScale = geoTotal / distForLegs;
+      for (var lti = 0; lti < legThresholds.length; lti++) legThresholds[lti] = legThresholds[lti] * gScale;
+    }
+    for (var gj = 1; gj < geo.length; gj++) {
+      var pA = geo[gj - 1], pB = geo[gj];
+      var eA = Array.isArray(pA) ? pA[2] : pA.elev;
+      var eB = Array.isArray(pB) ? pB[2] : pB.elev;
+      if (typeof eA !== 'number' || typeof eB !== 'number' || !isFinite(eA) || !isFinite(eB)) continue;
+      var dElev = eB - eA;
+      if (dElev === 0) continue;
+      var midKm = (geoCum[gj - 1] + geoCum[gj]) / 2;
+      var legIdx = legThresholds.length - 1;
+      for (var lk = 1; lk < legThresholds.length; lk++) {
+        if (midKm <= legThresholds[lk]) { legIdx = lk; break; }
+      }
+      if (dElev > 0) legAscent[legIdx] += dElev;
+      else legDescent[legIdx] += Math.abs(dElev);
+    }
+    for (var lr = 0; lr < legAscent.length; lr++) { legAscent[lr] = Math.round(legAscent[lr]); legDescent[lr] = Math.round(legDescent[lr]); }
+  }
   return {
     dist: dist,
     ascent: ascent,
     descent: descent,
     duration: duration,
     count: wps.length,
-    legs: legs
+    legs: legs,
+    legAscent: legAscent,
+    legDescent: legDescent
   };
 }
 

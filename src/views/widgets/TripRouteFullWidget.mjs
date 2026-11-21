@@ -1030,11 +1030,18 @@
         // carries. Only real figures; a stop without elevation or with no route
         // length simply omits the part it cannot state.
         if (i > 0) {
-          var _legPrevElev = _wpElevOf(wps[i - 1]);
-          var _legElev = _wpElevOf(wps[i]);
-          if (_legPrevElev != null && _legElev != null) {
-            var _legDelta = Math.round(_legElev - _legPrevElev);
-            if (_legDelta !== 0) geoParts.push((_legDelta > 0 ? '↑ ' : '↓ ') + Math.abs(_legDelta).toLocaleString() + ' m');
+          var _legAsc = (stats && Array.isArray(stats.legAscent) && typeof stats.legAscent[i] === 'number') ? stats.legAscent[i] : null;
+          var _legDesc = (stats && Array.isArray(stats.legDescent) && typeof stats.legDescent[i] === 'number') ? stats.legDescent[i] : null;
+          if ((_legAsc != null && _legAsc > 0) || (_legDesc != null && _legDesc > 0)) {
+            if (_legAsc > 0) geoParts.push('↑ ' + Math.round(_legAsc).toLocaleString() + ' m');
+            if (_legDesc > 0) geoParts.push('↓ ' + Math.round(_legDesc).toLocaleString() + ' m');
+          } else {
+            var _legPrevElev = _wpElevOf(wps[i - 1]);
+            var _legElev = _wpElevOf(wps[i]);
+            if (_legPrevElev != null && _legElev != null) {
+              var _legDelta = Math.round(_legElev - _legPrevElev);
+              if (_legDelta !== 0) geoParts.push((_legDelta > 0 ? '↑ ' : '↓ ') + Math.abs(_legDelta).toLocaleString() + ' m');
+            }
           }
           // The leg's share of the route's time. A route with a stored length
           // but no routing ETA still prices it at the same walking pace the
