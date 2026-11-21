@@ -8032,7 +8032,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialerCompanion.trailAllStops': 'All stops',
     'dashboard.widget.tripDialerCompanion.trailProgressAria': '{pct} percent of the route covered',
     'dashboard.widget.tripDialerCompanion.trailNext': 'Next',
-    'dashboard.widget.tripDialerCompanion.trailSunset': 'Sunset {time} — {left} of light left',
+    'dashboard.widget.tripDialerCompanion.trailSunset': 'Sunset {time} · {left} left',
     // Sun windows (user request): while the sun is still down and rises within
     // the next 90 min the card states the sunrise + the temperatures + what to
     // do with the cool hours; the same three facts ride the sunset row once the
@@ -8042,8 +8042,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialerCompanion.trailSunrise': 'Sunrise {time} — in {left}',
     'dashboard.widget.tripDialerCompanion.trailSunriseCool': 'best window to move is first light',
     'dashboard.widget.tripDialerCompanion.trailSunriseHeat': 'move now — the heat builds from here',
-    'dashboard.widget.tripDialerCompanion.trailSunsetCamp': 'stop and make camp now',
-    'dashboard.widget.tripDialerCompanion.trailSunsetGear': 'be at camp before dark — headlamp ready after sunset',
+    'dashboard.widget.tripDialerCompanion.trailSunsetCamp': 'make camp now',
+    'dashboard.widget.tripDialerCompanion.trailSunsetGear': 'headlamp ready after sunset',
     'dashboard.widget.tripDialerCompanion.trailTempNowHigh': '{now}° now, {high}° high',
     'dashboard.widget.tripDialerCompanion.trailTempNowLow': '{now}° now, {low}° overnight',
     'dashboard.widget.tripDialerCompanion.cellWater': 'Water',
@@ -19077,13 +19077,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialerCompanion.trailAllStops': 'Todas las paradas',
     'dashboard.widget.tripDialerCompanion.trailProgressAria': '{pct} por ciento de la ruta cubierta',
     'dashboard.widget.tripDialerCompanion.trailNext': 'Siguiente',
-    'dashboard.widget.tripDialerCompanion.trailSunset': 'Puesta {time} — {left} de luz',
+    'dashboard.widget.tripDialerCompanion.trailSunset': 'Puesta {time} · {left} restante',
     // Ventanas solares (ver el bloque EN).
     'dashboard.widget.tripDialerCompanion.trailSunrise': 'Amanecer {time} — en {left}',
     'dashboard.widget.tripDialerCompanion.trailSunriseCool': 'la mejor ventana para avanzar es la primera luz',
     'dashboard.widget.tripDialerCompanion.trailSunriseHeat': 'avanza ahora: el calor empieza a subir',
-    'dashboard.widget.tripDialerCompanion.trailSunsetCamp': 'para y monta el campamento ya',
-    'dashboard.widget.tripDialerCompanion.trailSunsetGear': 'llega al campamento antes de que anochezca: frontal listo tras la puesta',
+    'dashboard.widget.tripDialerCompanion.trailSunsetCamp': 'monta el campamento ya',
+    'dashboard.widget.tripDialerCompanion.trailSunsetGear': 'frontal lista tras la puesta',
     'dashboard.widget.tripDialerCompanion.trailTempNowHigh': '{now}° ahora, {high}° de máxima',
     'dashboard.widget.tripDialerCompanion.trailTempNowLow': '{now}° ahora, {low}° de noche',
     'dashboard.widget.tripDialerCompanion.cellWater': 'Agua',
