@@ -385,6 +385,47 @@ async function runTests() {
       'a route with no length is never priced');
   });
 
+  // User request 2026-11-21: the map and the stop-count subline are ONE region,
+  // collapsed by default for a new browser and remembered after that.
+  await tester.group('4d. The map + stop count collapse, remembered per browser', (t) => {
+    const store = {
+      _d: {},
+      getItem(k) { return Object.prototype.hasOwnProperty.call(this._d, k) ? this._d[k] : null; },
+      setItem(k, v) { this._d[k] = String(v); },
+      removeItem(k) { delete this._d[k]; }
+    };
+    const win = runSandbox({ localStorage: store });
+    const slot = makeNode();
+    win.mountTripRouteFull(slot, { routeData: ROUTE });
+    const sub = () => slot.querySelector('[data-bind="trf-sub"]');
+    const wrap = () => slot.querySelector('[data-bind="trf-map-wrap"]');
+    t.assert(sub() && sub().hidden === true,
+      'a new browser starts collapsed (the stop count is hidden)');
+    t.assert(wrap() && wrap().hidden === true, 'and so is the map');
+    t.assert(store.getItem('td_trip_route_map_open') == null,
+      'reading the default writes nothing');
+    t.assert(/aria-expanded="false"/.test(slot.innerHTML),
+      'the control states it is shut');
+    t.assert(/Show the map/.test(slot.innerHTML), 'and names the action it offers');
+
+    slot._trfSetMapOpen(true);
+    t.assert(sub().hidden === false && wrap().hidden === false,
+      'expanding reveals both halves');
+    t.assert(store.getItem('td_trip_route_map_open') === '1',
+      'and the choice is persisted');
+
+    const win2 = runSandbox({ localStorage: store });
+    const slot2 = makeNode();
+    win2.mountTripRouteFull(slot2, { routeData: ROUTE });
+    t.assert(slot2.querySelector('[data-bind="trf-sub"]').hidden === false,
+      'a remount in the same browser reopens it');
+
+    slot2._trfSetMapOpen(false);
+    t.assert(slot2.querySelector('[data-bind="trf-sub"]').hidden === true
+      && store.getItem('td_trip_route_map_open') === '0',
+      'collapsing again is remembered too');
+  });
+
   await tester.group('5. Waypoint rows carry their cumulative km', (t) => {
     const win = runSandbox();
     const slot = makeNode();

@@ -1996,6 +1996,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.tripRouteFull.noCoords': 'No coordinates',
     'widget.tripRouteFull.checkIn': 'Check in',
     'widget.tripRouteFull.routeDetails': 'Route details',
+    'widget.tripRouteFull.showMap': 'Show the map',
+    'widget.tripRouteFull.hideMap': 'Hide the map',
     'widget.tripRoute.descent': 'Descent',
     'widget.tripRoute.transportMode': 'Transport mode',
     // Stats-strip cell label for the transport mode (the 6th cell of the
@@ -13787,6 +13789,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.tripRouteFull.noCoords': 'Sin coordenadas',
     'widget.tripRouteFull.checkIn': 'Registrar',
     'widget.tripRouteFull.routeDetails': 'Detalles de la ruta',
+    'widget.tripRouteFull.showMap': 'Mostrar el mapa',
+    'widget.tripRouteFull.hideMap': 'Ocultar el mapa',
     'widget.tripRoute.currentAria': 'Punto de ruta actual',
     'widget.tripRoute.checkIn': 'Registrar',
     'widget.tripRoute.breakRow': 'Descansos',
