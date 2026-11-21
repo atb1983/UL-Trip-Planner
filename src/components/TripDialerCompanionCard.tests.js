@@ -960,7 +960,10 @@ function onTrailWindow(over = {}) {
 test('TripDialerCompanionCard: the on-trail card reports state, not a readiness score', () => {
   const w = onTrailWindow();
   const html = withWindow(w, () => renderCompanionCardHtml({
-    draft: { ...READY_DRAFT },
+    // An on-trail card is drawn for a trip already under way, so its start is
+    // behind the render clock (the shared fixture's 2028 date reads as a
+    // future trip and hides the sun rows).
+    draft: { ...READY_DRAFT, startDate: new Date(Date.now() - 2 * 3600000).toISOString() },
     gear: PACKED_GEAR,
     phase: 'active',
     env: { ...FULL_ENV, weatherData: w.__tdWeatherService.getWeatherData(), onTrail: true },
@@ -1059,7 +1062,10 @@ test('TripDialerCompanionCard: an absent seam never fabricates a duration from a
     atLoadConfirmState: () => ({ mission_deployed_at: '07/10/2026 06:00' }),
   });
   const html = withWindow(w, () => renderCompanionCardHtml({
-    draft: { ...READY_DRAFT },
+    // An on-trail card is drawn for a trip already under way, so its start is
+    // behind the render clock (the shared fixture's 2028 date reads as a
+    // future trip and hides the sun rows).
+    draft: { ...READY_DRAFT, startDate: new Date(Date.now() - 2 * 3600000).toISOString() },
     gear: PACKED_GEAR,
     phase: 'active',
     env: { ...FULL_ENV, weatherData: w.__tdWeatherService.getWeatherData(), onTrail: true },
@@ -1239,7 +1245,12 @@ test('TripDialerCompanionCard: the Water cell carries the real estimate (regress
 function sunWindowHtml(over, nowIso, envOver) {
   const w = onTrailWindow(over);
   const html = withWindow(w, () => renderCompanionCardHtml({
-    draft: { ...READY_DRAFT }, gear: PACKED_GEAR, phase: 'active', now: nowIso,
+    // An on-trail card renders for a trip that has STARTED: the shared
+    // READY_DRAFT is 2028, which would (correctly) hide the sun rows as
+    // future-trip noise. The pinned now is 2026-09-18, so the fixture starts
+    // that morning.
+    draft: { ...READY_DRAFT, startDate: '2026-09-18T08:00' },
+    gear: PACKED_GEAR, phase: 'active', now: nowIso,
     env: { ...FULL_ENV, onTrail: true, ...(envOver || {}) },
   }));
   return { html, w };
@@ -1317,6 +1328,29 @@ test('TripDialerCompanionCard: mid-day is neither window — the card adds nothi
   assert.doesNotMatch(html, /br-ot-sunrise/, 'no sunrise row at 13:00');
   assert.doesNotMatch(html, /overnight|before dark|first light/, 'and no sun-window copy anywhere');
   assert.match(html, /Sunset 20:40 — 7h 40m of light left/, 'the daylight countdown stays');
+});
+
+test('TripDialerCompanionCard: a trip still in the future shows no daylight countdown', () => {
+  // The sun rows answer TODAY (sunset 20:40, "7h 40m of light left"). On a trip
+  // that starts next month that is a fact about the reader's evening, not the
+  // walk's — user report: "Sunset 17:47 — 9h 15m of light left" on a trip too
+  // far in the future. A start later than the render day's own end hides both.
+  const w = onTrailWindow(SUN_DAY);
+  const html = withWindow(w, () => renderCompanionCardHtml({
+    draft: { ...READY_DRAFT, startDate: '2026-10-20T08:30', durationHours: 9 },
+    gear: PACKED_GEAR, phase: 'active', now: '2026-09-18T13:00:00',
+    env: { ...FULL_ENV, onTrail: true, weatherData: caseWeather({}) },
+  }));
+  assert.doesNotMatch(html, /br-ot-sun/, 'no daylight countdown before the trip has its own day');
+  assert.doesNotMatch(html, /br-ot-sunrise/, 'and no sunrise window either');
+
+  // Later TODAY still shares the light that is left, so the row stays.
+  const today = withWindow(onTrailWindow(SUN_DAY), () => renderCompanionCardHtml({
+    draft: { ...READY_DRAFT, startDate: '2026-09-18T19:30', durationHours: 2 },
+    gear: PACKED_GEAR, phase: 'active', now: '2026-09-18T13:00:00',
+    env: { ...FULL_ENV, onTrail: true, weatherData: caseWeather({}) },
+  }));
+  assert.match(today, /Sunset 20:40/, 'a trip later today keeps its evening reading');
 });
 
 test('TripDialerCompanionCard: an unknown temperature omits the clause rather than printing "—°"', () => {
