@@ -824,7 +824,10 @@ function run() {
       'Cook & Hydration': { isKit: true, baseRoles: 4, tempTiers: 1, anyOf: 0, planVariesByTemp: true, weatherVaries: false, actVaries: false, declaresActivityAxis: false },
       'Essentials': { isKit: true, baseRoles: 6, tempTiers: 0, anyOf: 0, planVariesByTemp: false, weatherVaries: false, actVaries: false, declaresActivityAxis: false },
       'Companion': { isKit: false, baseRoles: 2, tempTiers: 0, anyOf: 0, planVariesByTemp: false, weatherVaries: false, actVaries: true, declaresActivityAxis: true },
-      'Other': { isKit: true, baseRoles: 1, tempTiers: 0, anyOf: 0, planVariesByTemp: false, weatherVaries: false, actVaries: false, declaresActivityAxis: false },
+      // Other has NO base role: miscellaneous gear is optional by definition,
+      // and calling it base made every Other row claim "always carried" (user
+      // report). It is still a kit category whose row renders.
+      'Other': { isKit: true, baseRoles: 0, tempTiers: 0, anyOf: 0, planVariesByTemp: false, weatherVaries: false, actVaries: false, declaresActivityAxis: false },
       // Backpack gained an activity axis with the waterproof pack kit: its
       // liner/cover rows are hiking kit and walking-in-rain kit, so the catalog
       // now pins three of its rows to activities.

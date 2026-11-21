@@ -1511,7 +1511,12 @@ var LAYER_SETS = {
   // how "must in Recommended, optional in Ultralight" is stated without the
   // catalogue flag having to know about modes.
   'Essentials': { anyOf: [], base: ['nav', 'phone', 'first', 'light', 'sun', 'repair'], tiers: [] },
-  'Other': { anyOf: [], base: ['Other'], tiers: [] }
+  // `Other` is the OPPOSITE of a base role: miscellaneous gear a trip may or
+  // may not carry (keys, a camera, a towel, a console). Declaring it base made
+  // every Other row read "always carried" and counted it as a required layer
+  // at every band (user report: "others shouldn't be always carried"). The row
+  // still renders — its items exist — with the engine's own OPTIONAL word.
+  'Other': { anyOf: [], base: [], tiers: [] }
 };
 
 // The two words a tier can be. ONE vocabulary, declared here, because two

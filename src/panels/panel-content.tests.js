@@ -18997,6 +18997,16 @@ async function runTests() {
     const sunRow = rowsOf(kitView({ td_gop_cat: 'Essentials' }).html).filter((r) => r.layer === 'sun')[0];
     t.assert(sunRow !== undefined && sunRow.why === 'always carried',
       'the Sun row says "always carried" — its role is a base role of the category');
+    // Miscellaneous gear is OPTIONAL (user report: the Other row claimed
+    // "always carried"): keys, a camera and a towel are not required at every
+    // band, so the row states the engine's own optional reason instead.
+    const otherRows = rowsOf(kitView({ td_gop_cat: 'Other' }).html);
+    t.assert(otherRows.length > 0, 'the Other category still renders its items as rows');
+    t.assert(otherRows.every((r) => r.why !== 'always carried'),
+      'no Other row claims always carried (rows: '
+        + otherRows.map((r) => r.layer + '=' + r.why).join(', ') + ')');
+    t.assert(otherRows.every((r) => r.why === 'optional'),
+      'and every Other row states the optional reason');
     const shelterCold = rowsOf(kitView({ td_gop_cat: 'Shelter', td_gop_temp: '0' }).html);
     const groundRow = shelterCold.filter((r) => r.layer === 'ground')[0];
     t.assert(groundRow !== undefined && groundRow.why === '≤ 1 °C',
