@@ -855,6 +855,12 @@
     var linePts = (RH && typeof RH.routeLinePoints === 'function')
       ? RH.routeLinePoints(data, stopPts) : stopPts;
     if (linePts.length < 2) linePts = stopPts;
+    // A loop's return leg is not in the router's Start → Finish geometry; the
+    // shared rule appends it (real segment geometry when the route has it, else
+    // the straight hop) so this panel's split can draw it as AHEAD too.
+    if (RH && typeof RH.routeClosedLoopPoints === 'function') {
+      linePts = RH.routeClosedLoopPoints(data, linePts);
+    }
     var renderable = stopPts;
 
     // A route needs two points to be a route; one point is a trip start, which

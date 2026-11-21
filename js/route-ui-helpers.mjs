@@ -604,6 +604,103 @@ export function routeLineLatLngs(route, fallbackLatLngs) {
   return Array.isArray(fallbackLatLngs) ? fallbackLatLngs : [];
 }
 
+/** Are two [lat, lon] pairs the same place (about a metre)? */
+function _samePair(a, b) {
+  return Array.isArray(a) && Array.isArray(b)
+    && Math.abs(a[0] - b[0]) < 1e-5 && Math.abs(a[1] - b[1]) < 1e-5;
+}
+
+/** The coordinate a LOOP returns to, or null when the route is not one: the
+ *  first and last located waypoint share a place. */
+function _loopOriginPair(route) {
+  var wps = (route && Array.isArray(route.waypoints)) ? route.waypoints : [];
+  var located = [];
+  for (var i = 0; i < wps.length; i++) {
+    var w = wps[i];
+    if (!w || typeof w.lat !== 'number' || typeof w.lon !== 'number') continue;
+    if (!isFinite(w.lat) || !isFinite(w.lon)) continue;
+    located.push([w.lat, w.lon]);
+  }
+  if (located.length < 2) return null;
+  var a = located[0], z = located[located.length - 1];
+  return _samePair(a, z) ? [a[0], a[1]] : null;
+}
+
+/**
+ * The RETURN TAIL of a loop, as [lat, lon] pairs: the route's own segment
+ * geometry when it carries one (a segment that starts where the drawn line
+ * ends and finishes at the origin), else a single straight hop. A card cannot
+ * route on its own, so a route without return geometry is drawn as the dashed
+ * straight leg it honestly is — but a closed loop that WAS calculated keeps its
+ * real shape instead of being flattened into a chord.
+ */
+function _loopReturnTailLatLngs(route, lastPair, originPair) {
+  var segs = (route && route.routeFeature && route.routeFeature.properties
+    && route.routeFeature.properties.segments) || [];
+  for (var s = 0; s < segs.length; s++) {
+    var seg = segs[s];
+    var coords = (seg && seg.geometry && seg.geometry.coordinates)
+      || (seg && seg.coordinates) || null;
+    if (!Array.isArray(coords) || coords.length < 2) continue;
+    var first = coords[0], last = coords[coords.length - 1];
+    if (!Array.isArray(first) || !Array.isArray(last)) continue;
+    // GeoJSON order, like every routeFeature coordinate.
+    if (!_samePair([first[1], first[0]], lastPair)) continue;
+    if (!_samePair([last[1], last[0]], originPair)) continue;
+    // The segment's first vertex IS the line's last point (that is the match
+    // above), so it is skipped: a duplicate vertex would also double the
+    // drawn tail's first segment.
+    var out = [];
+    for (var c = 1; c < coords.length; c++) {
+      var p = coords[c];
+      if (Array.isArray(p) && isFinite(p[0]) && isFinite(p[1])) out.push([p[1], p[0]]);
+    }
+    if (out.length >= 1) return out;
+  }
+  return [originPair];
+}
+
+/**
+ * The drawn line of a LOOP, closed back to its origin — the ONE rule the trip
+ * card and the Trip Route panel both draw through.
+ *
+ * A loop's geometry answers Start → Finish, so the drawn line stopped at the
+ * finish and the walked/remaining split had no second half: checking in at the
+ * finish painted the whole visible track as walked. Appending the return tail
+ * puts the split back on the finish vertex, so the return draws as REMAINING
+ * (dashed) until it is checked in — then `complete` covers the whole line.
+ * A route whose geometry already ends at the origin is returned untouched.
+ */
+export function routeClosedLoopLatLngs(route, latlngs) {
+  if (!Array.isArray(latlngs) || latlngs.length < 2) return latlngs;
+  var origin = _loopOriginPair(route);
+  if (!origin) return latlngs;
+  var last = latlngs[latlngs.length - 1];
+  if (!Array.isArray(last)) return latlngs;
+  var lastPair = [last[0], last[1]];
+  if (_samePair(lastPair, origin)) return latlngs;
+  return latlngs.concat(_loopReturnTailLatLngs(route, lastPair, origin));
+}
+
+/** `routeClosedLoopLatLngs` for the `{ lat, lon }` point form the route
+ *  readers and the panel's row list use — same closure, same tail. */
+export function routeClosedLoopPoints(route, points) {
+  if (!Array.isArray(points) || points.length < 2) return points;
+  var pairs = [];
+  for (var i = 0; i < points.length; i++) {
+    var p = points[i];
+    if (!p || typeof p.lat !== 'number' || typeof p.lon !== 'number') return points;
+    pairs.push([p.lat, p.lon]);
+  }
+  var closed = routeClosedLoopLatLngs(route, pairs);
+  if (closed.length === pairs.length) return points;
+  var out = points.slice();
+  for (var k = pairs.length; k < closed.length; k++) {
+    out.push({ lat: closed[k][0], lon: closed[k][1] });
+  }
+  return out;
+}
+
 /** Nearest geometry vertex to a coordinate, or -1. Longitude is scaled by
  *  cos(lat) so east-west degrees are comparable to north-south ones. */
 function _nearestGeometryVertex(coords, lat, lon) {
@@ -2498,6 +2595,8 @@ if (typeof window !== 'undefined') {
     routeStatsAreEstimated: routeStatsAreEstimated,
     routeLinePoints: routeLinePoints,
     routeLineLatLngs: routeLineLatLngs,
+    routeClosedLoopLatLngs: routeClosedLoopLatLngs,
+    routeClosedLoopPoints: routeClosedLoopPoints,
     routeStopPositions: routeStopPositions,
     routeCoveredEndIndex: routeCoveredEndIndex,
     routeSteps: routeSteps,
