@@ -19145,6 +19145,24 @@ function atHydrateCurrentLoc(canvas, draft) {
     return;
   }
   var info = atCurrentLocation(draft);
+  // ONE count for the current-location band. The hero's own projection counted
+  // the route's stored stops and missed the round trip's closing stop, so it
+  // read "0/2" beside the Route panel's "0/3" and the Trip Dialer's "0 of 3
+  // waypoints logged" (user report 2026-11-21: "we need 1 source of truth").
+  // The shared read model is the chain every one of those surfaces draws
+  // (TrailSnapshot → the same stop list the panel renders), so the band states
+  // its numbers, not a third count.
+  try {
+    var TS = (typeof window !== 'undefined') ? window.TrailSnapshot : null;
+    var snap = (TS && typeof TS.read === 'function') ? TS.read(draft) : null;
+    if (snap && snap.ok && snap.chain && isFinite(Number(snap.chain.total)) && Number(snap.chain.total) > 0) {
+      info = Object.assign({}, info, {
+        total: Number(snap.chain.total),
+        arrivedCount: Number(snap.chain.done) || 0,
+        complete: !!snap.complete
+      });
+    }
+  } catch (_) { /* no snapshot seam — the local projection stands */ }
   // A completed trip keeps the band: "Finished at X · n / n" is the answer to
   // the question this band exists for, and hiding it made "where am I"
   // disappear exactly when the trip stopped moving. No route geometry is the
