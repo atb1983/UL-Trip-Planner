@@ -2471,6 +2471,13 @@ tester.group('Group 4-C2 — hero current-location band follows the check-in poi
   });
   tester.assertEq(canvasMid._binds['at-hero-current-loc-name'].textContent, 'Start', 'band names the last ARRIVAL, not the stop ahead');
   tester.assertEq(canvasMid._binds['at-hero-current-loc-meta'].textContent, '1/3', 'band counts stops REACHED (1 of 3)');
+  // ONE count across surfaces (user report 2026-11-21: the band said "0/2"
+  // beside the Route panel's "0/3" and the dialer's "0 of 3"). The band reads
+  // the shared chain when the seam is present, so a round trip's closing stop
+  // is counted here too; the local projection is only the fallback.
+  tester.assert(/window\.TrailSnapshot[\s\S]{0,400}chain\.total/.test(
+    fs.readFileSync(path.join(__dirname, 'ActiveTripView.mjs'), 'utf8')),
+    'the current-location band counts the shared TrailSnapshot chain');
   tester.assert(canvasMid._binds['at-hero-current-loc-next'].hidden === true && canvasMid._binds['at-hero-current-loc-next'].textContent === '', 'band does not repeat the next stop (the card owns it)');
   tester.assert(bandMid.hidden === false, 'band visible once a pointer exists');
 
