@@ -449,10 +449,16 @@ const tester = new SimpleTester();
     const strip = slot.querySelector('.tr-stats').innerHTML;
     t.assert(strip.indexOf('>To next<') !== -1,
       'the strip names the CURRENT leg (To next), not the route total');
-    t.assert(strip.indexOf('>Leg time<') !== -1, 'and the leg carries its own duration');
+    t.assert(strip.indexOf('Leg time') !== -1 && strip.indexOf('est.') !== -1,
+      'the leg carries its own duration, marked est. in the label (not title-only)');
+    t.assert(strip.indexOf('>Waypoints<') === -1 && strip.indexOf('>Directions<') === -1,
+      'four leg tiles only: the count and the mode are header/mini facts');
     const cta = slot.querySelector('.tr-nextcta').innerHTML;
     t.assert(cta.indexOf('data-tr-wp-idx="1"') !== -1,
       'the action advanced to the next location');
+    const posLine = slot.querySelector('.tr-progress-next').textContent;
+    t.assert(posLine.indexOf('done') !== -1 && posLine.indexOf('left') !== -1,
+      'one position line states km done and km left (got ' + posLine + ')');
   });
 
   // User request 2026-11-18: before the trip starts the card states the PLAN
