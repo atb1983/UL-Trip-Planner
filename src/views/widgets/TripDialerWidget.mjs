@@ -4634,12 +4634,16 @@ function mountTripDialerWidget(slotEl, props) {
           trailPace.minutesAhead <= -PACE_BEHIND_MINUTES &&
           _paceSet && !(isFinite(_paceDist) && _paceDist <= 0)) {
         var _paceTxt = (Math.round(_paceKph * 10) / 10).toFixed(1).replace(/\.0$/, '');
+        var _behindMin = Math.abs(Math.round(Number(trailPace.minutesAhead) || 0));
+        var _behindTxt = _behindMin >= 60
+          ? (Math.floor(_behindMin / 60) + 'h ' + (_behindMin % 60) + 'm')
+          : (_behindMin + ' min');
         sugs.push({
           cls: 'tp-sug-warn', icon: _tpI('svgClock', '🐢'), id: 'tp-sug-pace',
           title: _t(locale, 'dashboard.widget.tripDialer.titleBehindPace', 'Behind the Plan'),
           html: _t(locale, 'dashboard.widget.tripDialer.sugBehindPace',
-            'Pace {pace} km/h · {min} min behind the planned pace — consider a shorter day or an earlier camp.',
-            { pace: _paceTxt, min: Math.abs(trailPace.minutesAhead) }),
+            'Pace {pace} km/h · {behind} behind the planned pace — consider a shorter day or an earlier camp.',
+            { pace: _paceTxt, behind: _behindTxt }),
           actionCls: 'tp-btn-action tp-btn-warn', actionLabel: _t(locale, 'dashboard.widget.tripDialer.actReviewRoute', 'Review Route'), actionId: 'tp-act-behind-pace',
           dismissId: 'tp-dsm-behind-pace', rule: 'behind_pace'
         });
