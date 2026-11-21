@@ -806,8 +806,9 @@ function _buildTrailSunRows(draft, daylight, wData, nowMins, nowMs) {
   var sunEvent = _sunRowsRelevant ? _trailSunEvent(daylight, wData, nowMins) : null;
   var daylightHtml = '';
   var sunIsUp = !(daylight && !daylight.polar && daylight.sunriseMins != null && daylight.nowMins < daylight.sunriseMins);
+  var sunNotSet = !(daylight && !daylight.polar && daylight.sunsetMins != null && typeof daylight.nowMins === 'number' && daylight.nowMins >= daylight.sunsetMins);
   var sunRowNearEnough = !!(daylight && (daylight.leftMins == null || daylight.leftMins <= SUN_ROW_MAX_LEFT_MINS));
-  if (_sunRowsRelevant && sunRowNearEnough && daylight && !daylight.polar && daylight.sunsetMins != null && sunIsUp) {
+  if (_sunRowsRelevant && sunRowNearEnough && daylight && !daylight.polar && daylight.sunsetMins != null && sunIsUp && sunNotSet && daylight.leftMins != null && daylight.leftMins > 0) {
     var tone = 'ok', leftTxt = _trailDuration(daylight.leftMins);
     if (daylight.leftMins != null && daylight.leftMins < 45) tone = 'crit';
     else if (daylight.leftMins != null && daylight.leftMins < 120) tone = 'warn';
