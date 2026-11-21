@@ -14208,11 +14208,18 @@ function atHydrateDeployBtn(canvas) {
     var _hCautionT = _hMed === 1
       ? _atT('at.hint.cautionOne', '1 caution advisory \u2014 you can start now, or review it first.')
       : _atT('at.hint.caution', '{n} caution advisories \u2014 you can start now, or review them first.', { n: _hMed });
+    var activeBreak = null;
+    try {
+      if (state === 'active' && typeof window !== 'undefined' && window.WaypointCheckins && typeof window.WaypointCheckins.activeTripBreak === 'function') {
+        activeBreak = window.WaypointCheckins.activeTripBreak(window.localStorage, (typeof atReadTripDraft === 'function' ? atReadTripDraft() : null) || {}) || null;
+      }
+    } catch (_) { activeBreak = null; }
     // A LADDER, not one nested ternary: eight conditions in one expression was
     // already the shape where the ordering claim below could not be read, and
     // the meals branch makes the order the point.
     var hintText;
     if (state === 'complete') hintText = _atT('at.hint.complete', 'Review your trip summary, journal, and gear audit.');
+    else if (state === 'active' && activeBreak) hintText = activeBreak.label || _atT('at.hint.break', 'On break');
     else if (state === 'active') hintText = liveWxText || (atIsPluginEnabled('journal')
       ? _atT('at.hint.active', 'Your trip is live. Add notes anytime, then finish when you are done.')
       // "Add notes" names a surface the Trip Journal plugin owns. With that
@@ -14230,7 +14237,33 @@ function atHydrateDeployBtn(canvas) {
       ? (hint.querySelector('[data-bind="at-footer-hint"]') || hint)
       : hint;
     if (hintTarget) {
-      if (state === 'active' && liveWx) {
+      if (state === 'active' && activeBreak) {
+        if (hint) hint.hidden = false;
+        var brkSince = activeBreak.clock ? _atT('at.hint.breakSince', 'On break since {time}', { time: activeBreak.clock }) : _atT('at.hint.break', 'On break');
+        var brkDur = (typeof activeBreak.mins === 'number' && activeBreak.mins > 0)
+          ? ' · ' + (activeBreak.mins < 60 ? activeBreak.mins + 'm' : Math.floor(activeBreak.mins / 60) + 'h ' + (activeBreak.mins % 60) + 'm')
+          : '';
+        hintTarget.innerHTML = '<button type="button" class="hint-ack-btn hint-break-btn" id="at-hint-resume-break"></button>';
+        var brkBtn = (typeof hint.querySelector === 'function') ? hint.querySelector('#at-hint-resume-break') : null;
+        if (brkBtn) {
+          brkBtn.textContent = brkSince + brkDur + ' — ' + _atT('at.hint.resumeBreak', 'Resume');
+          brkBtn.setAttribute('aria-label', brkSince + brkDur + '. ' + _atT('at.hint.resumeBreakAria', 'Resume trip'));
+          brkBtn.setAttribute('title', _atT('at.hint.resumeBreakAria', 'Resume trip'));
+          if (brkBtn.getAttribute('data-hint-wired') !== '1') {
+            brkBtn.setAttribute('data-hint-wired', '1');
+            brkBtn.addEventListener('click', function (ev) {
+              if (ev && ev.preventDefault) ev.preventDefault();
+              if (ev && ev.stopPropagation) ev.stopPropagation();
+              try {
+                var WCb = window.WaypointCheckins;
+                if (WCb && typeof WCb.endTripBreak === 'function') WCb.endTripBreak(window.localStorage, (typeof atReadTripDraft === 'function' ? atReadTripDraft() : null) || {});
+              } catch (_) {}
+            });
+          }
+        } else {
+          hintTarget.textContent = brkSince + brkDur;
+        }
+      } else if (state === 'active' && liveWx) {
         if (hint) hint.hidden = false;
         // One line, one action: the window itself, tappable into the forecast
         // panel the app already has. It outranks the location pill (a downpour
@@ -14478,6 +14511,7 @@ function atHydrateDeployBtn(canvas) {
       }
       var bandLive = !!(locBandEl && locBandEl.hidden === false && !showWarnNow && !showGearNow);
       var slotIsGuidanceOnly = !redPending && !showWarnNow && !showGearNow
+        && !(state === 'active' && activeBreak)
         && !(state === 'active' && liveWx)
         && !(state !== 'active' && wxConfirmed && ackSummary && !gearHintActive);
       hintRow.classList.toggle('has-current-loc', bandLive && slotIsGuidanceOnly);
@@ -14522,9 +14556,11 @@ function atHydrateDeployBtn(canvas) {
         ? _svg('svgFlag', '🚩')
         : (gearHintActive
           ? _svg('svgBox', '🎒')
-          : ((state === 'active' && liveWx)
-            ? (liveWx.kind === 'rain' ? _svg('svgCloudRain', '🌧️') : _svg('svgWind', '💨'))
-            : ((state !== 'active' && wxConfirmed && ackSummary) ? _svg('svgCheck', '✅') : _svg('svgChevronRight', '👉')))));
+          : ((state === 'active' && activeBreak)
+            ? _svg('svgPause', '⏸️')
+            : ((state === 'active' && liveWx)
+              ? (liveWx.kind === 'rain' ? _svg('svgCloudRain', '🌧️') : _svg('svgWind', '💨'))
+              : ((state !== 'active' && wxConfirmed && ackSummary) ? _svg('svgCheck', '✅') : _svg('svgChevronRight', '👉'))))));
     // An emoji is a character, not markup: writing it through innerHTML worked
     // in the browser but made the fallback invisible to textContent readers
     // (screens that assert the glyph, and any boot whose UI kit is absent).
@@ -20903,6 +20939,7 @@ function atInit() {
             var draft = atReadRawTripDraft();
             atHydrateCurrentLoc(canvas, draft);
             atSyncCurrentLocChip(canvas, draft);
+            if (typeof atHydrateDeployBtn === 'function') atHydrateDeployBtn(canvas, draft);
           } catch (_) { /* best-effort — never break the break flow */ }
         });
     } catch (_) {}

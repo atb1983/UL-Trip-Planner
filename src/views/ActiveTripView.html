@@ -6589,11 +6589,13 @@
   .hf-hint.is-actionable,
   .hf-hint:has(.hint-ack-btn),
   .hf-hint:has(.hint-live-btn),
-  .hf-hint:has(#at-hint-open-gear) { cursor: pointer; }
+  .hf-hint:has(#at-hint-open-gear),
+  .hf-hint:has(.hint-break-btn) { cursor: pointer; }
   .hf-hint.is-actionable:hover,
   .hf-hint:has(.hint-ack-btn):hover,
   .hf-hint:has(.hint-live-btn):hover,
-  .hf-hint:has(#at-hint-open-gear):hover { border-color: rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.05); }
+  .hf-hint:has(#at-hint-open-gear):hover,
+  .hf-hint:has(.hint-break-btn):hover { border-color: rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.05); }
   .hf-hint.is-actionable:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
   .hf-hint .hint-ico {
     display: grid;
@@ -6671,6 +6673,33 @@
   .hf-hint .hint-ack-btn:focus-visible {
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
+  }
+  /* Break mode: the trip is paused — show a clear amber resume CTA in the
+     same footer hint slot. Pill shape matches hint-ack-btn; amber signals
+     paused/waiting state and distinguishes from emerald "done/ack" pills. */
+  .hf-hint .hint-break-btn {
+    border-color: rgba(245, 158, 11, 0.45);
+    background: rgba(245, 158, 11, 0.14);
+    color: #fcd34d;
+    white-space: normal;
+    text-align: left;
+    line-height: 1.35;
+  }
+  .hf-hint .hint-break-btn:hover {
+    background: rgba(245, 158, 11, 0.22);
+    border-color: rgba(251, 191, 36, 0.6);
+    color: #fef3c7;
+  }
+  .hf-hint .hint-break-btn:focus-visible {
+    outline-color: #fbbf24;
+  }
+  .hf-hint .hint-txt:has(.hint-break-btn) {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hf-hint .hint-break-btn { transition: none; }
   }
   /* The gear sentence is a DOOR (user request 2026-11: make the footer hint
      open the gear checklist full panel). It keeps the hint's own sentence
