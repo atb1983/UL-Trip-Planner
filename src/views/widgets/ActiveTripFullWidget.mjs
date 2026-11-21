@@ -5397,10 +5397,8 @@ function mountActiveTripFull(slotEl, props) {
                 } catch (_) { _breakSeam = false; _breakOnNow = false; }
                 var _breakBtnHtml = !_breakSeam ? '' : ('<button type="button" class="atf-rt-break' + (_breakOnNow ? ' is-on' : '') + '"'
                   + ' data-atf-break="1" aria-pressed="' + (_breakOnNow ? 'true' : 'false') + '"'
-                  + ' aria-label="' + _esc(_breakOnNow
-                    ? _t('widget.activeTrip.route.endBreakAria', 'End the break you are on')
-                    : _t('widget.activeTrip.route.breakAria', 'Start a break — check-ins and the trip clock keep running')) + '">'
-                  + _atfTlIco('svgCoffee', '#fbbf24') + ' ' + _esc(_breakOnNow
+                  + ' aria-label="' + _esc(_breakOnNow                    ? _t('widget.activeTrip.route.endBreakAria', 'End break — check-ins and the trip clock keep running')
+                    : _t('widget.activeTrip.route.breakAria', 'Take a break — check-ins and the trip clock keep running')) + '">' + _atfTlIco('svgCoffee', '#fbbf24') + ' ' + _esc(_breakOnNow
                     ? _t('widget.activeTrip.route.endBreak', 'End break')
                     : _t('widget.activeTrip.route.takeBreak', 'Take a break'))
                   + '</button>');
@@ -5638,8 +5636,8 @@ function mountActiveTripFull(slotEl, props) {
                 } else if (_tlCheckins.length) {
                   _tlFoot = '<div class="atf-tl-foot">' +
                     '<button type="button" class="atf-tl-undo atf-tl-stop" data-atf-abort="1"' +
-                      ' aria-label="' + _esc(_t('at.trail.abortAria', 'Stop the trip here — every record is kept')) + '"' +
-                      ' title="' + _esc(_t('at.trail.abortAria', 'Stop the trip here — every record is kept')) + '">' +
+                      ' aria-label="' + _esc(_t('at.trail.abortAria', 'Stop trip — every record is kept')) + '"' +
+                      ' title="' + _esc(_t('at.trail.abortAria', 'Stop trip — every record is kept')) + '">' +
                       _esc(_t('at.trail.abort', 'Stop trip')) + '</button>' +
                   '</div>';
                 }
@@ -6086,8 +6084,8 @@ function mountActiveTripFull(slotEl, props) {
                   : _t('widget.activeTrip.route.takeBreak', 'Take a break')) +
               '</button>' +
               '<button type="button" class="atf-sub-btn atf-foot-stop" id="atf-foot-stop"'
-                + ' aria-label="' + _esc(_t('at.trail.abortAria', 'Stop the trip here — every record is kept')) + '"'
-                + ' title="' + _esc(_t('at.trail.abortAria', 'Stop the trip here — every record is kept')) + '">' +
+                + ' aria-label="' + _esc(_t('at.trail.abortAria', 'Stop trip — every record is kept')) + '"'
+                + ' title="' + _esc(_t('at.trail.abortAria', 'Stop trip — every record is kept')) + '">' +
                 _atfTlIco('svgFlag', '#fecaca') + ' ' + _esc(_t('at.trail.abort', 'Stop trip')) +
               '</button>' +
             '</div>'

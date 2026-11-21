@@ -905,12 +905,15 @@ async function runTests() {
     const foot = slot.querySelector('[data-bind="trf-foot"]');
     t.assert(foot && /class="atf-foot-actions trf-foot"/.test(slot.innerHTML),
       'the exits are one footer row inside the live block');
-    t.assert(slot.querySelector('#atf-foot-break') != null && slot.querySelector('#atf-foot-stop') != null,
+    t.assert(slot.querySelector('#trf-foot-break') != null && slot.querySelector('#trf-foot-stop') != null,
       'both presses are present, under the ids the footer uses');
     t.assert(/atf-foot-break[^>]*aria-pressed="false"/.test(slot.innerHTML),
       'the break states it is not running');
-    t.assert(/atf-foot-stop[^>]*aria-label="Stop the trip here — every record is kept"/.test(slot.innerHTML),
-      'Stop trip says what it does and that nothing is lost');
+    t.assert(!/id="atf-foot-break"/.test(slot.innerHTML) && !/id="atf-foot-stop"/.test(slot.innerHTML),
+      'the pane IDs are pane-scoped, so the panel footer keeps the only atf-foot-* nodes');
+    t.assert(/atf-foot-break[^>]*aria-label="Take a break[^"]*"/.test(slot.innerHTML)
+      && /atf-foot-stop[^>]*aria-label="Stop trip — every record is kept"/.test(slot.innerHTML),
+      'each accessible name starts with its visible label (WCAG 2.5.3)');
     t.assert(foot.hidden === true,
       'a trip that has not started offers neither press');
     t.assert(typeof slot._trfRenderFoot === 'function',
