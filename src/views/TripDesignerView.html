@@ -1245,7 +1245,12 @@
      "td-env-actions not shown horizontally"). width:auto + margin:0 keep
      the pills hugging their labels on one line. */
   .td-env-actions {
-    display: flex;
+    /* Retired from the card (user request 2026-11-21: "hide this"). The row
+       is kept in the markup — and the renderer keeps its values, lock state and
+       apply wiring current — so restoring it is deleting this one declaration,
+       not rebuilding the feature. Hidden here rather than removed so the
+       recommendation model has no second copy to drift from. */
+    display: none;
     align-items: center;
     gap: 6px;
     flex-wrap: wrap;
