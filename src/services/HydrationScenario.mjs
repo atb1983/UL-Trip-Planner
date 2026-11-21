@@ -1646,6 +1646,103 @@ function splitConsumables(result) {
   };
 }
 
+// ── THE PLAN FREEZES WHEN THE TRIP STARTS ──────────────────────────────────
+//
+// The water and food a trip recommends are the ones it STARTED with (user
+// request 2026-11-21: "when the trip starts, we need to freeze the water and
+// food recommendations … the user can add/log or remove water and food but the
+// system should recommend the same as when the trip starts the first time").
+// The scenario is derived from the draft, and the draft moves while a trip is
+// live (weather, crew, an edit), so the planner and the gear checklist drifted
+// apart mid-trip — one trip stating 1.0 L in the card and 0.7 L in the pack.
+//
+// The snapshot is anchored to `mission_deployed_at`, the stamp START TRIP
+// writes, so a NEW trip's stamp stops matching the stored one and the stale
+// snapshot is ignored without needing a teardown hook.
+var FROZEN_PLAN_KEY = 'td_hnp_frozen_plan';
+
+function deployedStamp(store) {
+  try {
+    var st = store || (typeof window !== 'undefined' ? window.localStorage : null);
+    if (!st) return null;
+    var raw = st.getItem('mission_deployed_at');
+    if (raw == null || raw === '') return null;
+    var s = String(raw).trim();
+    var n = /^\d+$/.test(s) ? Number(s) : Date.parse(s);
+    return (isFinite(n) && n > 0) ? n : null;
+  } catch (_) { return null; }
+}
+
+/** The plan this trip started with, or null while it has not started. */
+function frozenTripResult(store) {
+  try {
+    var stamp = deployedStamp(store);
+    if (!stamp) return null;
+    var st = store || ((typeof window !== 'undefined') ? window.localStorage : null);
+    if (!st) return null;
+    var raw = st.getItem(FROZEN_PLAN_KEY);
+    var data = raw ? JSON.parse(raw) : null;
+    if (!data || Number(data.deployStamp) !== stamp || !data.result) return null;
+    return data.result;
+  } catch (_) { return null; }
+}
+
+/**
+ * Record the plan a just-started trip recommends. Idempotent: this trip's
+ * first snapshot wins, so a late repaint cannot move the recommendation.
+ */
+function freezeTripResult(result, store) {
+  try {
+    if (!result || typeof result !== 'object') return false;
+    var stamp = deployedStamp(store);
+    if (!stamp) return false;
+    if (frozenTripResult(store)) return false;
+    var st = store || ((typeof window !== 'undefined') ? window.localStorage : null);
+    if (!st) return false;
+    st.setItem(FROZEN_PLAN_KEY, JSON.stringify({ deployStamp: stamp, at: Date.now(), result: result }));
+    return true;
+  } catch (_) { return false; }
+}
+
+/**
+ * A scenario result that reproduces the GIVEN rows.
+ *
+ * The snapshot stores NUMBERS, not names: a name carries a locale and an amount
+ * baked together, so freezing the rows would freeze the language too. Every
+ * surface re-derives the names from these figures instead.
+ */
+function resultFromRows(rows, base) {
+  var out = {};
+  for (var k in (base || {})) {
+    if (Object.prototype.hasOwnProperty.call(base, k)) out[k] = base[k];
+  }
+  var water = null;
+  var petWater = null;
+  var tabs = null;
+  var petFood = null;
+  for (var i = 0; i < (rows || []).length; i++) {
+    var row = rows[i] || {};
+    var weight = toNumber(row.weight, 0);
+    if (row._hydKey === 'water') water = weight / 1000;
+    else if (row._hydKey === 'petWater') petWater = weight / 1000;
+    else if (row._hydKey === 'electrolytes') tabs = Math.round(weight / 5);
+    else if (row._hydKey === 'petFood') petFood = weight / 1000;
+  }
+  if (tabs != null) out.electrolytes = tabs;
+  // `splitConsumables` splits the TOTALS, so they have to carry both halves: the
+  // animals' share is the difference the given rows already state.
+  var human = (water != null) ? water : toNumber(out.humanWater, toNumber(out.totalWater, 0));
+  var pets = (petWater != null) ? petWater : Math.max(0, toNumber(out.totalWater, 0) - human);
+  out.humanWater = human;
+  out.totalWater = human + pets;
+  if (petFood != null) {
+    var humanFood = toNumber(out.humanFoodKg, toNumber(out.foodKg, 0));
+    out.humanFoodKg = humanFood;
+    out.foodKg = humanFood + petFood;
+  }
+  return out;
+}
+
 /**
  * Derive the Gear Pack's AUTO consumable rows from a scenario result —
  * Water Carry and Electrolyte Tabs for the humans, plus Pet Water and Pet Food
@@ -1800,7 +1897,7 @@ function resupplySummary(result, t) {
   };
 }
 
-export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES,
+export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, resultFromRows, FROZEN_PLAN_KEY, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES,
   DASHBOARD_SCENARIO_KEY, LEGACY_DASHBOARD_SCENARIO_KEY, DASHBOARD_ACTIVE_HOURS, DASHBOARD_PARTY_MAX, DASHBOARD_DAYS_MAX, DEFAULT_COMPANION_WEIGHT, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP,
   readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, dashboardScenario };
 // NOTE: DEFAULTS and ACTIVITIES are re-exported by the service bootstrap layer (window.NUTRITION_CONFIG path).
