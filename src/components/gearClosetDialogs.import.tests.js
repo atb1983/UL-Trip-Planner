@@ -135,6 +135,32 @@ async function main() {
   assert.equal(jsonJacket[jsonCol('markedAsWeightType')], '1',
     'JSON worn weight is stored as the weight-type flag');
 
+  // ── Auto-Fill seam ──────────────────────────────────────────────────
+  // Detection is an Auto-Fill answer, so it must be skippable without losing
+  // the taxonomy mapping. With the seam off, the row still gets a real group
+  // but no invented comfort band, waterproof tag or weight type.
+  const gridHeaders = dialogs.gearImportHeaders();
+  const cells = gridHeaders.map(() => '');
+  const put = (key, value) => { cells[gridHeaders.indexOf(key)] = value; };
+  put('item', 'Running Shirt');
+  put('category', '1-layer');
+  put('description', 'Comfort zone: 11º to 6º. Waterproof.');
+
+  const off = dialogs.classifyImportRows([cells.slice()], gridHeaders, { autofill: false })[0];
+  assert.equal(off[gridHeaders.indexOf('subcategory')], 'Clothing 🧥>Active Layer',
+    'autofill off still maps the taxonomy into a real group');
+  assert.equal(off[gridHeaders.indexOf('bestForTemp')], '', 'autofill off invents no comfort band');
+  assert.equal(off[gridHeaders.indexOf('bestForActivity')], '', 'autofill off invents no activity');
+  assert.equal(off[gridHeaders.indexOf('markedAsWeightType')], '', 'autofill off invents no weight type');
+  assert.equal(off[gridHeaders.indexOf('tags')], '1-layer',
+    'autofill off keeps only the preserved category tag, never an invented waterproof one');
+
+  const on = dialogs.classifyImportRows([cells.slice()], gridHeaders)[0];
+  assert.equal(on[gridHeaders.indexOf('bestForTemp')], 'range5_8;range8_12',
+    'autofill on (the default) reads the comfort band');
+  assert.ok(String(on[gridHeaders.indexOf('tags')]).split(';').indexOf('waterproof') !== -1,
+    'autofill on adds the waterproof tag');
+
   console.log('gearClosetDialogs.import.tests.js: settings-file CSV + JSON import classification verified');
 }
 

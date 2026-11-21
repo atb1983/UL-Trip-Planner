@@ -35,6 +35,24 @@ function _getCurrentWeightUnit() {
 // The precedence is the ImportDialog's: the category column first, then the
 // detector, then Other — never a guess.
 // ─────────────────────────────────────────────────────────────────────
+// The header grid both import formats are projected onto. importGearBatch maps
+// every one of these columns by header name.
+var GEAR_IMPORT_HEADERS = [
+  'brand', 'category', 'description', 'imageUrl', 'item',
+  'listSubtitle', 'listTitle', 'markedAsWeightType', 'price',
+  'quantity', 'unit', 'url', 'weight',
+  'subcategory', 'bestForTemp', 'bestForActivity', 'tags'
+];
+
+// Auto-fill is the import's VALUE, not a preference — the same contract the
+// ImportDialog's isAutofillEnabled seam answers (the toggle was removed and the
+// detector always runs). Kept as a seam so both import surfaces ask the same
+// question instead of each hardcoding `true`, and so a future preference has
+// one place to change on this side.
+function _gcAutofillEnabled() {
+  return true;
+}
+
 function _gcImportTaxonomy() {
   return (typeof window !== 'undefined' && window.GearTaxonomy) || null;
 }
@@ -63,14 +81,17 @@ function _gcAppendTag(existing, value) {
 }
 
 // One imported row → canonical category + subcategory + the original category
-// as a tag (only when the CSV's value was not already canonical).
-function _gcClassifyImportRow(record) {
+// as a tag (only when the CSV's value was not already canonical). `autofill`
+// false skips detection entirely: the taxonomy still maps the category (the
+// closet needs a real group), but no invented rating/tag/weight type.
+function _gcClassifyImportRow(record, autofill) {
   var tax = _gcImportTaxonomy();
   var det = (typeof window !== 'undefined' && window.globalGearDetection) || null;
   var raw = String(record.category == null ? '' : record.category).trim();
   var text = [record.name, record.description, record.title, record.brand]
     .filter(Boolean).join(' ').trim() || record.name;
-  var detected = (det && typeof det.detect === 'function') ? det.detect(text) : null;
+  var detected = (autofill !== false && det && typeof det.detect === 'function')
+    ? det.detect(text) : null;
 
   var known = !!(tax && typeof tax.isCanonical === 'function' && raw
     && tax.isCanonical(tax.normalizeCategory(raw)));
@@ -108,10 +129,11 @@ function _gcClassifyImportRow(record) {
   };
 }
 
-function _gcClassifyImportRows(rows, targetHeaders) {
+function _gcClassifyImportRows(rows, targetHeaders, opts) {
   var idx = {};
   targetHeaders.forEach(function (h, i) { idx[h] = i; });
   var det = (typeof window !== 'undefined' && window.globalGearDetection) || null;
+  var autofill = !(opts && opts.autofill === false);
   return rows.map(function (row) {
     var cells = row.slice();
     var res = _gcClassifyImportRow({
@@ -121,7 +143,7 @@ function _gcClassifyImportRows(rows, targetHeaders) {
       title: cells[idx.listTitle] || cells[idx.listSubtitle],
       category: cells[idx.category],
       subcategory: cells[idx.subcategory],
-    });
+    }, autofill);
     cells[idx.category] = res.category;
     cells[idx.subcategory] = res.subcategory;
 
@@ -153,6 +175,17 @@ function _gcClassifyImportRows(rows, targetHeaders) {
     }
     return cells;
   });
+}
+
+// Test seam / future reuse: classify a grid of imported rows exactly as the
+// sync does. `opts.autofill === false` keeps the taxonomy mapping and drops
+// everything detection would have invented.
+export function classifyImportRows(rows, targetHeaders, opts) {
+  return _gcClassifyImportRows(rows || [], targetHeaders || GEAR_IMPORT_HEADERS, opts);
+}
+
+export function gearImportHeaders() {
+  return GEAR_IMPORT_HEADERS.slice();
 }
 
 // A JSON gear export is a tree: a bare array, a pack document whose `items`
@@ -362,15 +395,11 @@ export function globalTriggerSyncFromModal() {
   // to call importFullPackWizardLibrary, an RPC with no server handler, so a
   // JSON file always failed after pretending to sync; it now reaches the same
   // closet the CSV import writes.
-  var targetHeaders = [
-    'brand', 'category', 'description', 'imageUrl', 'item',
-    'listSubtitle', 'listTitle', 'markedAsWeightType', 'price',
-    'quantity', 'unit', 'url', 'weight',
-    // The canonical pair, the ratings detection derives and the weight type
-    // are written too — importGearBatch maps every one of these by header name.
-    'subcategory', 'bestForTemp', 'bestForActivity', 'tags'
-  ];
+  var targetHeaders = GEAR_IMPORT_HEADERS;
   var mappedRows = [];
+  // Both formats ask the Auto-Fill seam the way the ImportDialog's object path
+  // does, instead of each assuming detection should run.
+  var autofill = _gcAutofillEnabled();
   var batchSize = 50;
   var currentIdx = 0;
   var totalRows = 0;
@@ -443,7 +472,7 @@ export function globalTriggerSyncFromModal() {
     });
 
     // Same classification as the ImportDialog, before anything is uploaded.
-    mappedRows = _gcClassifyImportRows(mappedRows, targetHeaders);
+    mappedRows = _gcClassifyImportRows(mappedRows, targetHeaders, { autofill: autofill });
   } else {
     var inputData = (window._packWizardFileData || '').trim();
     if (!inputData) {
@@ -457,7 +486,7 @@ export function globalTriggerSyncFromModal() {
     var parsedJson = null;
     try { parsedJson = JSON.parse(inputData); } catch (_) { parsedJson = null; }
     mappedRows = parsedJson
-      ? _gcClassifyImportRows(_gcJsonImportRows(parsedJson, targetHeaders), targetHeaders)
+      ? _gcClassifyImportRows(_gcJsonImportRows(parsedJson, targetHeaders), targetHeaders, { autofill: autofill })
       : [];
     if (mappedRows.length === 0) {
       if (typeof window.globalShowToast === 'function') window.globalShowToast(_gcdT('toast.gear.selectFile','Please select a file first.'), 'error');
