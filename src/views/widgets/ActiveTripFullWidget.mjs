@@ -1262,6 +1262,16 @@ function _injectActiveTripStyles() {
     // affordance while still reading as the second safety action.
     '.atf-sub-btn#atf-problem-btn { background:rgba(251, 191, 36, 0.12); border:1px solid rgba(251, 191, 36, 0.42); color:#fde68a; }' +
     '.atf-sub-btn#atf-problem-btn:hover { background:rgba(251, 191, 36, 0.22); border-color:#fbbf24; color:#fef3c7; }' +
+    // Live-trip exits in the footer (user request 2026-11-21): the break toggle
+    // and Stop trip used to live only inside the Route tab / the stop rail, so a
+    // walker on another tab had to find them. They sit beside the safety row —
+    // one amber (pause, reversible), one red (ends the trip, behind the shared
+    // confirm) — and both keep the 44px target of the row they share.
+    '.atf-foot-actions { display:flex; gap:8px; }' +
+    '.atf-foot-actions .atf-sub-btn { flex:1; }' +
+    '.atf-foot-break.is-on { background:rgba(251, 191, 36, 0.24); border-color:rgba(251, 191, 36, 0.6); color:#fde68a; }' +
+    '.atf-foot-stop { background:rgba(239, 68, 68, 0.12); border:1px solid rgba(248, 113, 113, 0.4); color:#fecaca; }' +
+    '.atf-foot-stop:hover { background:rgba(239, 68, 68, 0.22); border-color:#f87171; color:#fee2e2; }' +
 
     // Emergency SOS dialog body lives in src/styles/styles/_active-trip-sos.css
     // (composed into Styles.html) so the dashboard hero chip's fallback —
@@ -6015,7 +6025,36 @@ function mountActiveTripFull(slotEl, props) {
 
             '</div>'
           : '';
-        return '<div class="atf-footer">' + safety +
+        // Live-trip exits (user request 2026-11-21): Take a break and Stop trip
+        // are in the footer of every tab, not only the Route pane. The break
+        // reads the ONE store seam; Stop trip is the same press the stop rail
+        // wires, behind the same shared confirmation.
+        var _footBreakOn = false;
+        try {
+          if (typeof window !== 'undefined' && window.localStorage && window.WaypointCheckins
+              && typeof window.WaypointCheckins.activeTripBreak === 'function') {
+            _footBreakOn = !!window.WaypointCheckins.activeTripBreak(window.localStorage, draft);
+          }
+        } catch (_) { _footBreakOn = false; }
+        var _footLive = (state === 'active' && !_atfAborted)
+          ? '<div class="atf-foot-actions">' +
+              '<button type="button" class="atf-sub-btn atf-foot-break' + (_footBreakOn ? ' is-on' : '') + '"'
+                + ' id="atf-foot-break" aria-pressed="' + (_footBreakOn ? 'true' : 'false') + '"'
+                + ' aria-label="' + _esc(_footBreakOn
+                  ? _t('widget.activeTrip.route.endBreakAria', 'End the break you are on')
+                  : _t('widget.activeTrip.route.breakAria', 'Start a break — check-ins and the trip clock keep running')) + '">' +
+                _atfTlIco('svgCoffee', '#fbbf24') + ' ' + _esc(_footBreakOn
+                  ? _t('widget.activeTrip.route.endBreak', 'End break')
+                  : _t('widget.activeTrip.route.takeBreak', 'Take a break')) +
+              '</button>' +
+              '<button type="button" class="atf-sub-btn atf-foot-stop" id="atf-foot-stop"'
+                + ' aria-label="' + _esc(_t('at.trail.abortAria', 'Stop the trip here — every record is kept')) + '"'
+                + ' title="' + _esc(_t('at.trail.abortAria', 'Stop the trip here — every record is kept')) + '">' +
+                _atfTlIco('svgFlag', '#fecaca') + ' ' + _esc(_t('at.trail.abort', 'Stop trip')) +
+              '</button>' +
+            '</div>'
+          : '';
+        return '<div class="atf-footer">' + safety + _footLive +
         (state === 'active' ? '' : '<button type="button" class="atf-launch-btn' + (launchReview ? ' atf-launch-btn--review' : '') + '"' + (state === 'complete' ? ' style="display:none;"' : '') + '>' +
           '<span>' + (launchReview ? '⚠️' : '🚀') + '</span>' +
           '<span>' + _esc(_t('at.footer.startTrip', 'START TRIP · LAUNCH TIMER')) + '</span>' +
@@ -7179,6 +7218,37 @@ function mountActiveTripFull(slotEl, props) {
   var problemBtn = slotEl.querySelector('#atf-problem-btn');
   if (problemBtn) {
     problemBtn.addEventListener('click', _runTriageAction);
+  }
+
+  // The footer's live-trip exits (user request 2026-11-21). The break toggle is
+  // the same read-then-write the Route pane's button performs against
+  // `WaypointCheckins`; Stop trip is the same `_atfAbortTrip` its row uses, so
+  // the two entries cannot describe the end of a trip differently.
+  var footBreakBtn = slotEl.querySelector ? slotEl.querySelector('#atf-foot-break') : null;
+  if (footBreakBtn) {
+    footBreakBtn.addEventListener('click', function () {
+      var bkW = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+      if (!bkW || !window.localStorage) return;
+      var breakOpen = null;
+      try {
+        breakOpen = (typeof bkW.activeTripBreak === 'function')
+          ? bkW.activeTripBreak(window.localStorage, draft) : null;
+      } catch (_) { breakOpen = null; }
+      var nextBreak = null;
+      try {
+        nextBreak = (breakOpen && typeof bkW.endTripBreak === 'function')
+          ? bkW.endTripBreak(window.localStorage, draft)
+          : (typeof bkW.toggleTripBreak === 'function' ? bkW.toggleTripBreak(window.localStorage, draft) : null);
+      } catch (_) { nextBreak = null; }
+      if (!nextBreak && typeof window.globalShowToast === 'function') {
+        window.globalShowToast(_t('widget.activeTrip.route.breakFail', 'Could not update the break'), 'warning');
+      }
+      _atfRerenderKeepingTab();
+    });
+  }
+  var footStopBtn = slotEl.querySelector ? slotEl.querySelector('#atf-foot-stop') : null;
+  if (footStopBtn) {
+    footStopBtn.addEventListener('click', function () { _atfAbortTrip(); });
   }
 
   // Live status ticker (user request): the countdown (pre-deploy) / elapsed
