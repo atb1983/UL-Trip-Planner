@@ -466,6 +466,50 @@ const tester = new SimpleTester();
       'one position line states km done and km left (got ' + posLine + ')');
   });
 
+  // A record from BEFORE this trip must not tick the card (user report
+  // 2026-11-21: the action offered "Check in · Finish" while the route panel,
+  // which applies the store's trip-start filter, stated 0/3 and pointed at the
+  // Start). One store, one rule, so both surfaces name the same next stop.
+  await tester.group('2b2. A pre-trip check-in does not tick the card', (t) => {
+    const g = checkinGlobals(null);
+    const routeKey = ROUTE_DATA.routeId;
+    const startId = g.WaypointCheckins.waypointId(ROUTE_DATA.waypoints[0], 0);
+    // Yesterday's walk at the same trailhead: same bucket, same waypoint id.
+    g.WaypointCheckins.saveCheckins(
+      [{ wpId: startId, routeKey: routeKey, timestamp: 1000 }], g.localStorage);
+    const { sandbox } = runSandbox({
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+      localStorage: g.localStorage,
+      WaypointCheckins: g.WaypointCheckins,
+      atDeriveTripState: () => 'active'
+    });
+    const mount = (startedAt) => {
+      const slot = createMockElement('div');
+      slot.setAttribute('data-widget-state', 'expanded');
+      sandbox.mountTripRouteWidget(slot, {
+        routeData: Object.assign({}, ROUTE_DATA, { startedAt: startedAt })
+      });
+      return slot;
+    };
+    const fresh = mount(Date.now());
+    t.assert(fresh.innerHTML.indexOf('data-tr-wp-idx="0"') !== -1,
+      'the action still names the FIRST stop (got '
+        + (fresh.innerHTML.match(/data-tr-wp-idx="(\d+)"/) || [])[0] + ')');
+    t.assert(fresh.innerHTML.indexOf('data-tr-wp-idx="1"') === -1,
+      'the previous trip\u2019s Start is not counted as this trip\u2019s arrival');
+    t.assert(/tr-progress-pct">0%/.test(fresh.innerHTML),
+      'and the progress line agrees: 0% (got '
+        + (fresh.innerHTML.match(/tr-progress-pct">([^<]*)</) || [])[1] + ')');
+
+    // The same record AFTER the trip started is this trip's arrival, so the
+    // action advances — the filter is a time rule, not a blanket refusal.
+    g.WaypointCheckins.saveCheckins(
+      [{ wpId: startId, routeKey: routeKey, timestamp: Date.now() }], g.localStorage);
+    const walked = mount(Date.now() - 3600000);
+    t.assert(walked.innerHTML.indexOf('data-tr-wp-idx="1"') !== -1,
+      'a check-in recorded during this trip advances the action');
+  });
+
   // The bar, the percentage and the line are ONE answer (user request
   // 2026-11-21): all three read the shared clock estimate, so a 25% walk cannot
   // show a 50% bar, and the timing line states time out + ETA instead of the plan.
