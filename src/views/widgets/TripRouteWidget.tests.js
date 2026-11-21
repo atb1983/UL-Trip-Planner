@@ -474,6 +474,10 @@ const tester = new SimpleTester();
     const g = checkinGlobals(null);
     const routeKey = ROUTE_DATA.routeId;
     const startId = g.WaypointCheckins.waypointId(ROUTE_DATA.waypoints[0], 0);
+    // The trip's own deploy stamp lives on the designer draft — the STORE's
+    // trip-start rule reads it from there, so the fixture states it there too.
+    const setTripStart = (ms) => g.localStorage.setItem(
+      'td_shell_designer_draft', JSON.stringify({ routeId: routeKey, startedAt: ms }));
     // Yesterday's walk at the same trailhead: same bucket, same waypoint id.
     g.WaypointCheckins.saveCheckins(
       [{ wpId: startId, routeKey: routeKey, timestamp: 1000 }], g.localStorage);
@@ -483,15 +487,14 @@ const tester = new SimpleTester();
       WaypointCheckins: g.WaypointCheckins,
       atDeriveTripState: () => 'active'
     });
-    const mount = (startedAt) => {
+    const mount = () => {
       const slot = createMockElement('div');
       slot.setAttribute('data-widget-state', 'expanded');
-      sandbox.mountTripRouteWidget(slot, {
-        routeData: Object.assign({}, ROUTE_DATA, { startedAt: startedAt })
-      });
+      sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
       return slot;
     };
-    const fresh = mount(Date.now());
+    setTripStart(Date.now());
+    const fresh = mount();
     t.assert(fresh.innerHTML.indexOf('data-tr-wp-idx="0"') !== -1,
       'the action still names the FIRST stop (got '
         + (fresh.innerHTML.match(/data-tr-wp-idx="(\d+)"/) || [])[0] + ')');
@@ -505,7 +508,8 @@ const tester = new SimpleTester();
     // action advances — the filter is a time rule, not a blanket refusal.
     g.WaypointCheckins.saveCheckins(
       [{ wpId: startId, routeKey: routeKey, timestamp: Date.now() }], g.localStorage);
-    const walked = mount(Date.now() - 3600000);
+    setTripStart(Date.now() - 3600000);
+    const walked = mount();
     t.assert(walked.innerHTML.indexOf('data-tr-wp-idx="1"') !== -1,
       'a check-in recorded during this trip advances the action');
   });
