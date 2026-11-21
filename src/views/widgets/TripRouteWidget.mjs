@@ -1099,24 +1099,43 @@
         return { startMs: Number(w.startMs), endMs: Number(w.endMs) };
       }
     } catch (_) { /* no forecast seam → next owner */ }
+    // THE DIALER'S OWN PAIR: the plan's start, and the Active Trip's planned
+    // end. This card carries the ROUTE, so its `data` often has no startDate at
+    // all — readTrailWindow in the dialer falls back to the trip draft, and a
+    // card that skipped that fallback declared "no window" on a live trip whose
+    // bar next to it was marking every category (user report 2026-11-21).
     var planStart = 0;
-    try {
-      if (data && data.startDate) {
-        var sd = new Date(data.startDate);
-        if (!isNaN(sd.getTime())) planStart = sd.getTime();
-      }
-    } catch (_) { planStart = 0; }
+    var planDays = 0;
+    var pick = function (src) {
+      if (!src) return;
+      try {
+        if (!(planStart > 0) && src.startDate) {
+          var sd = new Date(src.startDate);
+          if (!isNaN(sd.getTime())) planStart = sd.getTime();
+        }
+        if (!(planDays > 0) && typeof src.durationDays === 'number'
+            && isFinite(src.durationDays) && src.durationDays > 0) {
+          planDays = src.durationDays;
+        }
+      } catch (_) { /* unreadable source → next one */ }
+    };
+    pick(data);
+    if (!(planStart > 0)) {
+      try { pick((typeof window.atReadRawTripDraft === 'function') ? window.atReadRawTripDraft() : null); } catch (_) {}
+    }
+    if (!(planStart > 0)) {
+      try { pick((typeof window.atReadTripDraft === 'function') ? window.atReadTripDraft() : null); } catch (_) {}
+    }
     try {
       var info = (typeof window.atTripWindowEndInfo === 'function') ? window.atTripWindowEndInfo() : null;
       var s = planStart > 0 ? planStart : (info ? Number(info.plannedStartMs) || 0 : 0);
       var e = info ? Number(info.plannedEndMs) || 0 : 0;
       if (s > 0 && e > s) return { startMs: s, endMs: e };
+      if (s > 0) {
+        var days0 = planDays > 0 ? planDays : 1;   // readTrailWindow's own default
+        return { startMs: s, endMs: s + days0 * 86400000 };
+      }
     } catch (_) { /* no Active Trip seam → next owner */ }
-    try {
-      var days = (data && typeof data.durationDays === 'number' && data.durationDays > 0)
-        ? data.durationDays : 0;
-      if (planStart > 0 && days > 0) return { startMs: planStart, endMs: planStart + days * 86400000 };
-    } catch (_) { /* unreadable plan → no window */ }
     return null;
   }
 

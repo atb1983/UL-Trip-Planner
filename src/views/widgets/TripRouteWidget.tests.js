@@ -556,6 +556,31 @@ const tester = new SimpleTester();
     planned.sandbox.mountTripRouteWidget(slot3, { routeData: ROUTE_DATA });
     t.assert(/data-tp-tl-kind="intakeAdvice"/.test(slot3.innerHTML),
       'the Active Trip\u2019s planned window carries the marks when the forecast seam is absent');
+    // THE LIVE CARD CARRIES THE ROUTE, NOT THE PLAN (user report 2026-11-21:
+    // the card showed 0% and no marks while the dialer's bar, on the same
+    // screen, marked planned start, sunrise, best start and intake). Its data
+    // has no startDate, so the start must come from the trip draft exactly as
+    // readTrailWindow reads it — not from the card's own payload.
+    const draftOnly = runSandbox({
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+      localStorage: g.localStorage,
+      WaypointCheckins: g.WaypointCheckins,
+      atDeriveTripState: () => 'active',
+      atReadRawTripDraft: () => ({
+        startDate: new Date(nowMs - 3600000).toISOString(), durationDays: 1
+      }),
+      atTripWindowEndInfo: () => ({ plannedEndMs: nowMs + 3600000 }),
+      atTimelineUpcomingMarks: () => ([
+        { at: nowMs + 1800000, cat: 'sun', kind: 'sunset', label: 'Sunset' }
+      ])
+    });
+    const slot4 = createMockElement('div');
+    slot4.setAttribute('data-widget-state', 'expanded');
+    draftOnly.sandbox.mountTripRouteWidget(slot4, { routeData: ROUTE_DATA });
+    t.assert(/data-tp-tl-kind="sunset"/.test(slot4.innerHTML),
+      'the trip draft\u2019s start carries the marks when the card carries route data only');
+    t.assert(/of the trip window/.test(slot4.innerHTML),
+      'and the bar measures that window rather than a dead route share');
   });
 
   // The bar measures the trip window until the first check-in (user request
