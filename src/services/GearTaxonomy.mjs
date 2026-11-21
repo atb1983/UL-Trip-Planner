@@ -407,7 +407,11 @@ const IMPORT_CATEGORY_RULES = Object.freeze([
   { re: /\b(rain covers?|pack covers?|backpack covers?|waterproof covers?)\b/, category: 'Backpack', sub: 'Waterproof Cover' },
   { re: /\b(backpacks?|rucksacks?|daypacks?|fastpacks?)\b/, category: 'Backpack', sub: 'Pack' },
   { re: /^\s*packs?\s*$/, category: 'Backpack', sub: 'Pack' },
-  { re: /\b(waist bags?|hip belts?|chest bags?|fanny packs?|hip packs?)\b/, category: 'Backpack', sub: 'Other' },
+  // Bags and belts worn on the body while moving carry the pack's load, so
+  // they file WITH the pack (user request: "waist bag, sport belt, waist
+  // belts as backpack->pack"). A hip belt stays a Pack accessory.
+  { re: /\b(waist bags?|waist belts?|sport belts?|chest (?:bags?|packs?)|fanny packs?|hip packs?|lumbar (?:packs?|belts?))\b/, category: 'Backpack', sub: 'Pack' },
+  { re: /\bhip belts?\b/, category: 'Backpack', sub: 'Other' },
   // Cook & Hydration
   { re: /\b(water filters?|filters?|purifiers?)\b/, category: 'Cook & Hydration', sub: 'Filter' },
   { re: /\b(water bottles?|bottles?|water bladders?|bladders?|water pouches?|flasks?|canteens?|hydration)\b/, category: 'Cook & Hydration', sub: 'Bottle' },

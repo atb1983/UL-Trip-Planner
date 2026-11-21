@@ -449,6 +449,16 @@ function run() {
     assert.equal(pair('tent stakes'), 'Shelter ⛺|Shelter ⛺>Stakes', 'stakes → Shelter>Stakes');
     assert.equal(pair('backpack'), 'Backpack 🎒|Backpack 🎒>Pack', 'a backpack is the Backpack category, sub Pack');
     assert.equal(pair('hip belt'), 'Backpack 🎒|Backpack 🎒>Other', 'a hip belt is a pack accessory, not a second pack');
+    // Bags and belts worn on the move ride with the pack (user request).
+    assert.equal(pair('waist bag'), 'Backpack 🎒|Backpack 🎒>Pack', 'a waist bag is carry gear — Backpack>Pack');
+    assert.equal(pair('sport belt'), 'Backpack 🎒|Backpack 🎒>Pack', 'a sport belt files with the pack');
+    assert.equal(pair('waist belt'), 'Backpack 🎒|Backpack 🎒>Pack', 'so does a waist belt');
+    assert.equal(pair('Blue chest waist bag Osprey UL'), 'Backpack 🎒|Backpack 🎒>Pack',
+      'a chest/waist bag named only in the item column still reaches Backpack>Pack');
+    assert.equal(pair('', 'Invisible Travel Waist Belt'), 'Backpack 🎒|Backpack 🎒>Pack',
+      'and so does a waist belt when the row has no category at all');
+    assert.equal(pair('Backpack'), 'Backpack 🎒|Backpack 🎒>Pack',
+      "the row's own 'Backpack' category keeps the Pack sub");
 
     // Cook, essentials, companion.
     assert.equal(pair('water filter'), 'Cook & Hydration 🍳|Cook & Hydration 🍳>Filter', 'water filter → Cook>Filter');

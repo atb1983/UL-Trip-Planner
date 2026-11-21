@@ -8523,6 +8523,49 @@ async function runTests() {
     t.assert(dialogs.length === 0, 'clicking it does not start a second import');
   });
 
+  // The import card is a render-time branch, so a batch that starts AFTER the
+  // empty state was painted used to leave "Your Gear Closet is empty" on screen
+  // with Importing… buttons (user report). It must become the building card on
+  // start, and go away again when the batch fails — a timed-out seed still
+  // leaves the closet to be re-read, never a permanent progress card.
+  await tester.group('GearClosetPanel: import card follows start and failure', (t) => {
+    const store = new Map();
+    const storage = {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => { store.set(k, String(v)); },
+      removeItem: (k) => { store.delete(k); },
+    };
+    const gcWin = loadPanel('GearClosetPanel.mjs', { cachedGearItems: [], localStorage: storage });
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcWin.GearClosetPanel.mount(slotEl);
+    t.assert(slotEl.innerHTML.indexOf('gc-import-progress') === -1,
+      'an idle empty closet shows no progress card');
+
+    gcWin.GearClosetPanel.importJob.start({ label: 'Building your Gear Closet', step: 'Uploading 220 rows to server...' });
+    t.assert(slotEl.innerHTML.indexOf('Building your Gear Closet') !== -1,
+      'starting a batch repaints the empty state into the building card');
+    t.assert(slotEl.innerHTML.indexOf('gc-import-progress') !== -1,
+      'the building card carries the live progress bar');
+    t.assert(slotEl.innerHTML.indexOf('gc-empty-actions') === -1,
+      'and no longer offers the import buttons underneath');
+
+    gcWin.GearClosetPanel.importJob.fail('seedCategoryServer timed out');
+    t.assert(slotEl.innerHTML.indexOf('gc-import-progress') === -1,
+      'a failed import removes the building card (got a stale progress bar)');
+    t.assert(slotEl.innerHTML.indexOf('Your Gear Closet is empty') !== -1,
+      'and the closet paints its answer instead of the in-flight card');
+    t.assert(storage.getItem('td_gear_import_job') === null,
+      'the failed job record is cleared');
+
+    // Centred stack (user request: every element vertically centred).
+    const css = readSrc(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
+    const at = css.indexOf('.gc-empty[role="status"]');
+    t.assert(at !== -1, 'the import/loading card has its own rule');
+    t.assert(/justify-content:\s*center/.test(css.slice(at, at + 220)),
+      'the card centres its content vertically');
+  });
+
   // ─── GearClosetPanel switch to Gear Optimizer (user request) ──────
   // The full panel exposes a ⚖️ Optimizer switch: clicking it closes the
   // Gear Closet full panel and mounts the Gear Optimizer full (mountPanel

@@ -410,6 +410,13 @@
 
 /* ── EMPTY STATE ────────────────────────────────────────────────── */
 .gc-empty { position: relative; text-align: center; padding: 56px 24px 48px; overflow: hidden; }
+/* Import/loading cards are the panel's whole answer while they show: fill the
+   scroll area and center the stack in it, so the icon, title, step, bar and
+   percent read as one centred block instead of hugging the top edge. */
+.gc-empty[role="status"] {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: min(52vh, 420px); padding: 24px;
+}
 /* Soft radial accent glow behind the icon. */
 .gc-empty::before {
   content: ''; position: absolute; top: -70px; left: 50%; transform: translateX(-50%);

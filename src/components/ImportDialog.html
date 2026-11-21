@@ -1121,10 +1121,18 @@
     // the whole import fail with "Invalid input". Booleans become the sheet's
     // 1/0, NaN becomes blank, and any object is stringified rather than sent
     // as a value the schema rejects.
+    // Embedded images are DROPPED, not truncated: a PackWizard export can
+    // inline a 20k-char data: URI, which cut at 5000 is no longer a usable
+    // image, and sending them is what made the seed slow enough to time out
+    // (user report: "you can ignore the embedded images if that is the issue").
+    const _paylodIsEmbeddedImage = (s) => /^data:[^,]*;base64,/i.test(s);
     const _payloadCell = (c) => {
       if (c === null || c === undefined) return '';
       if (typeof c === 'boolean') return c ? '1' : '0';
-      if (typeof c === 'string') return c.length > 5000 ? c.slice(0, 5000) : c;
+      if (typeof c === 'string') {
+        if (_paylodIsEmbeddedImage(c)) return '';
+        return c.length > 5000 ? c.slice(0, 5000) : c;
+      }
       if (typeof c === 'number') return Number.isFinite(c) ? c : '';
       return String(c);
     };

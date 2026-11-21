@@ -64,11 +64,11 @@ async function main() {
   let seededSheet = null;
   const calls = [];
   const rows = [
-    ['brand', 'category', 'description', 'item', 'weight', 'bestForTemp', 'bestForActivity'],
-    ['Decathlon', 'pants', '', 'Beige Pants 2 in 1', '314', '', ''],
-    ['Fila', '1-layer', '', 'Black Thermal Hoodie', '401', '', ''],
-    ['Decathlon', 'hat', '', 'Cap Trekking Gray', '51', '', ''],
-    ['AliExpress', 'electronics', '', 'Xiaomi mi 9 Lite', '155', '', ''],
+    ['brand', 'category', 'description', 'item', 'weight', 'bestForTemp', 'bestForActivity', 'imageUrl'],
+    ['Decathlon', 'pants', '', 'Beige Pants 2 in 1', '314', '', '', ''],
+    ['Fila', '1-layer', '', 'Black Thermal Hoodie', '401', '', '', ''],
+    ['Decathlon', 'hat', '', 'Cap Trekking Gray', '51', '', '', ''],
+    ['AliExpress', 'electronics', '', 'Xiaomi mi 9 Lite', '155', '', '', 'data:image/webp;base64,' + 'A'.repeat(6000)],
     ['Salomon', '1-layer', 'Comfort zone: 11º to 6º', 'Running Shirt', '120', '11º to 6º', 'Trail running'],
     ['Arc\'teryx', '3-layer', 'Waterproof hardshell, worn weight', 'Beta Jacket', '455', '', ''],
   ];
@@ -193,6 +193,11 @@ async function main() {
     '…and the original category as a tag (got ' + seededPants[col('tags')] + ')');
   const seededPhone = seededSheet.find((r) => r[headers.indexOf('item')] === 'Xiaomi mi 9 Lite');
   assert.equal(seededPhone[col('category')], 'Other 📦', 'an unmatched row is Other in the sheet too');
+  // A PackWizard export inlines images as data: URIs. They are unusable once
+  // capped at 5000 chars and made the seed slow enough to time out, so the
+  // payload drops them (user request: "you can ignore the embedded images").
+  assert.equal(seededPhone[col('imageurl')], '',
+    'an embedded data: image never reaches the seed payload');
 
   // Every seeded cell must be a type seedCategoryServer accepts. The stored
   // row's boolean Consumable/Worn cell is the one that used to break the RPC.

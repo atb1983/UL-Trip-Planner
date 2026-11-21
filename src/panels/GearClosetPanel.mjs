@@ -3284,6 +3284,26 @@
     }
   }
 
+  /** Repaint ONLY when the import's busy state flips and the closet is showing
+   *  the real empty state. The empty card is a render-time branch, so a job
+   *  that starts after that paint (the dialog begins the batch, then reports)
+   *  left "Your Gear Closet is empty" on screen with Importing… buttons — a
+   *  contradiction, and no progress bar. Progress ticks are far too frequent to
+   *  rebuild the panel, so this fires on the transition, not on every report. */
+  function _repaintForJobState() {
+    var slot = (typeof window !== 'undefined' && window.GearClosetPanel) ? window.GearClosetPanel._slotEl : null;
+    if (!slot || !slot.isConnected) return;
+    var busy = _importJobBusy();
+    if (slot._gcJobBusyPaint === busy) return;
+    slot._gcJobBusyPaint = busy;
+    var showingEmpty = (typeof slot.querySelector === 'function') ? slot.querySelector('.gc-empty-actions') : null;
+    // With items on screen the background pill already explains the work; do
+    // not throw away the user's scroll/filters for a progress bar they cannot
+    // see anyway.
+    if (busy && !showingEmpty) return;
+    if (typeof slot._gcRepaintCloset === 'function') slot._gcRepaintCloset();
+  }
+
   function _reportImportProgress(percent, step) {
     var state = _readImportJob() || {};
     state.state = 'running';
@@ -3297,6 +3317,7 @@
     } catch (_) { /* no pill in a partial host */ }
     _paintImportJobDom(state);
     _syncImportCtas(true);
+    _repaintForJobState();
   }
 
   var _gearImportJob = {
@@ -3340,6 +3361,13 @@
     fail: function (message) {
       _writeImportJob(null);
       _syncImportCtas(false);
+      // A failed batch is not necessarily an empty one: a timeout happens
+      // AFTER the server committed (user report: "most of the items were
+      // actually imported" and only appeared after a restart). Re-read the
+      // closet instead of painting the stale pre-import state, so whatever
+      // landed is on screen and the progress card is gone either way.
+      try { _refreshAfterAdd(); } catch (_) {}
+      _repaintForJobState();
       try {
         if (window.DiscoveryPanel && typeof window.DiscoveryPanel.hideBackgroundProgress === 'function') {
           window.DiscoveryPanel.hideBackgroundProgress(0);
@@ -3861,6 +3889,9 @@
     // zero rows) — the signature matches, yet the screen is still claiming to
     // be loading.
     slotEl._gcAnsweredPaint = _gcLibraryAnswered;
+    // Which import state this paint reflects, so the first progress report can
+    // turn the empty card into the building card exactly once.
+    slotEl._gcJobBusyPaint = _importJobBusy();
 
     // Fetch data in background. Apply ANY successful resolve — including an
     // empty array — so a closet emptied on the server is reflected here
@@ -3909,7 +3940,11 @@
       _bindEvents(slotEl);
       slotEl._gcPaintSig = _paintSignature(_readItems());
       slotEl._gcAnsweredPaint = _gcLibraryAnswered;
+      slotEl._gcJobBusyPaint = _importJobBusy();
     };
+    // Module-level job callbacks repaint through this seam (they have no closure
+    // over the mount, and duplicating the build would let the two disagree).
+    slotEl._gcRepaintCloset = _repaintCloset;
 
     var fetchFromImporter = function () {
       var done = function (items) {
