@@ -536,6 +536,16 @@
     return (wp && wp.id != null && String(wp.id)) ? String(wp.id) : 'wp-' + i;
   }
 
+  /** The trip's start, read through the store's own rule (the same one
+   *  `_checkinState` filters with), or null when nothing states it. */
+  function _tripStart(data) {
+    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    try {
+      if (WC && typeof WC.tripStartMs === 'function') return WC.tripStartMs(_readDraftForRoute());
+    } catch (_) { return null; }
+    return null;
+  }
+
   /** The route-scoped check-in bucket — same key rule as the card + the AT. */
   function _routeKey(data) {
     if (data && data.routeId) return String(data.routeId);
@@ -1458,7 +1468,10 @@
         res = WC.checkIn(window.localStorage, null, {
           waypoints: wps,
           index: wpIdx,
-          routeKey: _routeKey(data)
+          routeKey: _routeKey(data),
+          // The same trip-start rule the rows are read with: a previous trip's
+          // record must not turn this press into a no-op.
+          since: _tripStart(data)
         });
       } catch (_) { return false; }
       if (!res || !res.ok) return false;

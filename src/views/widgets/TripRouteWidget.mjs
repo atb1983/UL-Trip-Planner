@@ -384,6 +384,21 @@
     return null;
   }
 
+  /** The trip-start rule this card filters by, from the store that owns it.
+   *  Read by the RENDER and by the check-in PRESS, so the action cannot refuse
+   *  a stop the card is showing as undone (user report 2026-11-21: the press
+   *  was a no-op because a previous trip's record sat in the bucket). The
+   *  store's rule is the only one used when it exists: a fallback to the local
+   *  derivation would reintroduce the planned `startDate + startTime` guess the
+   *  store deliberately does not make. */
+  function _tripSince(data) {
+    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    if (WC && typeof WC.tripStartMs === 'function') {
+      try { return WC.tripStartMs(_readDraftForRoute()); } catch (_) { return null; }
+    }
+    return _tripStartedAtMs(data);
+  }
+
   function _checkinState(data) {
     var wps = (data && data.waypoints) || [];
     if (!wps.length || typeof window === 'undefined') return null;
@@ -398,16 +413,7 @@
     // panel, which applies this filter, stated 0/3 and still pointed at the
     // Start). `passed`, `times`, `current`, `done` and the progress projection
     // now all read this one list, so the card cannot answer twice.
-    // The STORE's rule is the only one used when it exists: a fallback to the
-    // local derivation would reintroduce the planned `startDate + startTime`
-    // guess the store deliberately does not make, and a walker who checks in
-    // before the planned hour would lose the record on this card alone.
-    var since = null;
-    var hasStoreRule = false;
-    try {
-      if (typeof WC.tripStartMs === 'function') { since = WC.tripStartMs(_readDraftForRoute()); hasStoreRule = true; }
-    } catch (_) { since = null; hasStoreRule = false; }
-    if (!hasStoreRule) since = _tripStartedAtMs(data);
+    var since = _tripSince(data);
     if (since != null && typeof WC.sinceFilter === 'function') {
       try { checkins = WC.sinceFilter(checkins, since) || []; } catch (_) { /* keep the raw list */ }
     }
@@ -1904,7 +1910,9 @@
       var name = _wpLabel(wps[idx]) || ('#' + (idx + 1));
       var res = null;
       try {
-        res = WC.checkIn(window.localStorage, null, { waypoints: wps, index: idx, routeKey: _routeKey(data) });
+        res = WC.checkIn(window.localStorage, null, {
+          waypoints: wps, index: idx, routeKey: _routeKey(data), since: _tripSince(data)
+        });
       } catch (_) { res = null; }
       if (res && res.ok) {
         // Repaint from the stores immediately: a bare mount may have no window

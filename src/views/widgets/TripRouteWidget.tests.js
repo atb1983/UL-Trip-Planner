@@ -503,6 +503,20 @@ const tester = new SimpleTester();
     t.assert(/tr-progress-pct">0%/.test(fresh.innerHTML),
       'and the progress line agrees: 0% (got '
         + (fresh.innerHTML.match(/tr-progress-pct">([^<]*)</) || [])[1] + ')');
+    // ...and the press must still RECORD (user report 2026-11-21: the action
+    // did nothing because the store refused it as "already checked in").
+    const root = fresh.querySelector('.tr-widget-root');
+    const btn = createMockElement('button', { 'data-tr-wp-idx': '0' });
+    root.trigger('click', {
+      target: { closest: (sel) => (sel === '[data-tr-checkin]' ? btn : null) },
+      stopPropagation() {}
+    });
+    const recs = g.WaypointCheckins.loadCheckins(g.localStorage, routeKey);
+    t.assert(recs.length === 2,
+      'the press logs today\u2019s arrival beside yesterday\u2019s (got ' + recs.length + ')');
+    const cta = fresh.querySelector('.tr-nextcta');
+    t.assert(cta.innerHTML.indexOf('data-tr-wp-idx="1"') !== -1,
+      'and the action advances to the next stop');
 
     // The same record AFTER the trip started is this trip's arrival, so the
     // action advances — the filter is a time rule, not a blanket refusal.

@@ -669,6 +669,23 @@ t('checkIn is idempotent for a stop already checked in', () => {
     'one press, one record');
 });
 
+t("checkIn: an older trip's record does not block this trip's press", () => {
+  // User report 2026-11-21: the route card's action did nothing because a
+  // previous trip's record for the same stop sat in the bucket, while every
+  // reader (which filters by the trip start) showed the stop as undone.
+  const store = memStore();
+  const w = load(store);
+  const wps = [{ name: 'Start' }, { name: 'End' }];
+  w.saveCheckins([{ wpId: 'wp-0', routeKey: 'default', timestamp: 1000 }], store);
+  const res = w.checkIn(store, {}, { waypoints: wps, index: 0, nowMs: 5000, since: 4000 });
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(res.skipped, false, 'the stale record is not "already checked in"');
+  const saved = JSON.parse(store.bag.td_wp_checkins);
+  assert.strictEqual(saved.length, 2, 'the older trip keeps its record');
+  assert.strictEqual(w.sinceFilter(saved, 4000).length, 1,
+    'and only the record written after the start reads as an arrival');
+});
+
 t('checkIn closes a loop trip at the store Return id', () => {
   const store = memStore();
   const w = load(store);
