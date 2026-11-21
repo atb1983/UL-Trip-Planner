@@ -6005,10 +6005,20 @@
     var tone = ' is-low';
     var kcalChosen = 0;
     var kcalTarget = 0;
-    if (plan && plan.kcalPerDay > 0) {
-      kcalChosen = Math.round(Number(plan.chosen && plan.chosen.kcalPerDay || 0));
-      kcalTarget = Math.round(Number(plan.kcalPerDay || 0));
-      rawPct = kcalTarget > 0 ? Math.round((kcalChosen / kcalTarget) * 100) : 0;
+    // The TARGET falls back to the scenario, because the scenario is where the
+    // day's energy is actually computed (`totalCalories` over the trip's days)
+    // and the meal plan is a view of it. Gating the bar on `plan.kcalPerDay`
+    // alone dropped it whenever the planner could not price the trip (dates
+    // outside the planner's window, engine still loading): the water bar kept
+    // rendering — it comes from `_derivedPackRows` — so the foot showed Water
+    // with no Meals beside it (user report: "we are missing the food's progress
+    // bar"). One bar missing from a pair reads as a bug, not as a shortfall.
+    var scenDays = Math.max(1, Number(scen && scen.tripDays) || 1);
+    var scenDayKcal = Math.round((Number(scen && scen.totalCalories) || 0) / scenDays);
+    kcalTarget = Math.round(Number(plan && plan.kcalPerDay) || 0) || scenDayKcal;
+    if (kcalTarget > 0) {
+      kcalChosen = Math.round(Number(plan && plan.chosen && plan.chosen.kcalPerDay) || 0);
+      rawPct = Math.round((kcalChosen / kcalTarget) * 100);
       fillPct = Math.max(0, Math.min(100, rawPct));
       tone = fillPct >= 100 ? ' is-full' : (fillPct >= 60 ? '' : ' is-low');
     }
