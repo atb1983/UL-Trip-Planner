@@ -207,16 +207,20 @@
   var META_ICO = {
     dist: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17 17 4l3 3L7 20l-3-3z"></path><path d="M8 16l1.5 1.5"></path><path d="M11 13l1.5 1.5"></path><path d="M14 10l1.5 1.5"></path></svg>',
     elev: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 19l6-10 4 6 2-3 6 7H3z"></path><path d="M7 13l2 1"></path></svg>',
+    gain: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 19V5"></path><path d="m6 11 6-6 6 6"></path></svg>',
+    loss: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14"></path><path d="m6 13 6 6 6-6"></path></svg>',
     time: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8"></circle><path d="M12 7.5V12l3 2"></path></svg>'
   };
 
   /** The glyph a meta part earns, from its own unit — never from its position,
    *  so a row that omits distance still puts the mountain on the metres. */
   function metaIcoFor(txt) {
-    var t = String(txt == null ? '' : txt);
+    var t = String(txt == null ? '' : txt).trim();
     if (/\bkm\b/.test(t)) return META_ICO.dist;
-    if (/^[+-]?\d+ m$/.test(t.trim())) return META_ICO.elev;
-    if (/^~/.test(t.trim())) return META_ICO.time;
+    if (/^[↑+]\s*[\d.,]+ ?m$/.test(t)) return META_ICO.gain;
+    if (/^[↓-]\s*[\d.,]+ ?m$/.test(t)) return META_ICO.loss;
+    if (/^[\d.,]+ ?m$/.test(t)) return META_ICO.elev;
+    if (/^~/.test(t) || /\b\d+h\b|\b\d+m\b/.test(t)) return META_ICO.time;
     return '';
   }
 
@@ -413,6 +417,21 @@
     var mins = Math.round((sec % 3600) / 60);
     if (hrs > 0 && mins > 0) return hrs + 'h ' + mins + 'm';
     return hrs > 0 ? hrs + 'h' : mins + 'm';
+  }
+
+  /** Humanize GPX/slug route names for display; preserve already-readable names. */
+  function _humanizeRouteName(name) {
+    var s = String(name == null ? '' : name).trim();
+    if (!s) return '';
+    var looksSlug = /[_]/.test(s) || /\.(gpx|kml|geojson|fit|tcx)$/i.test(s) || (!/\s/.test(s) && /\d{4,}/.test(s));
+    if (!looksSlug) return s;
+    s = s.replace(/\.(gpx|kml|geojson|fit|tcx)$/i, '');
+    s = s.replace(/[_]+/g, ' ');
+    s = s.replace(/\b(gpx|track|route)\b/gi, ' ');
+    s = s.replace(/\b\d{6,}\b/g, ' ');
+    s = s.replace(/\s+/g, ' ').trim();
+    if (!s) return String(name).trim();
+    return s.replace(/\b([a-z])/g, function (m, c) { return c.toUpperCase(); });
   }
 
   /** The shared route-UI seam (`window.RouteUiHelpers`) or null in a boot that
@@ -763,9 +782,8 @@
 
     var stats = _computeStats(data);
     var state = _checkinState(data);
-    var name = (data.routeName && String(data.routeName).trim())
-      ? String(data.routeName).trim()
-      : _t('widget.tripRouteFull.untitled', 'This trip');
+    var rawName = (data.routeName && String(data.routeName).trim()) ? String(data.routeName).trim() : '';
+    var name = rawName ? _humanizeRouteName(rawName) : _t('widget.tripRouteFull.untitled', 'This trip');
 
     setBind(slotEl, 'trf-route', name);
     setBind(slotEl, 'trf-badge', _modeLabel(data.transportMode) || _t('widget.tripRouteFull.badge', 'Route'));
@@ -998,12 +1016,12 @@
         var geoParts = [];
         var metaParts = [];
         var extraParts = [];
-        if (typeof legs[i] === 'number') geoParts.push((Math.round(legs[i] * 10) / 10) + ' km');
+        if (typeof legs[i] === 'number') geoParts.push(_fmtDist(legs[i]));
         // The stop's OWN elevation, when the route states one: the ground the row
         // stands on, printed even where the previous stop has no figure to
         // measure the leg against.
         var _elevSelf = _wpElevOf(wps[i]);
-        if (_elevSelf != null) geoParts.push(Math.round(_elevSelf) + ' m');
+        if (_elevSelf != null) geoParts.push(Math.round(_elevSelf).toLocaleString() + ' m');
         // › BETWEEN stops (user request 2026-11-21): each row states what the LEG
         // it closes cost — the climb/descent from the previous stop and that
         // leg's estimated time — beside the running distance every row already
@@ -1014,7 +1032,7 @@
           var _legElev = _wpElevOf(wps[i]);
           if (_legPrevElev != null && _legElev != null) {
             var _legDelta = Math.round(_legElev - _legPrevElev);
-            if (_legDelta !== 0) geoParts.push((_legDelta > 0 ? '+' : '') + _legDelta + ' m');
+            if (_legDelta !== 0) geoParts.push((_legDelta > 0 ? '↑ ' : '↓ ') + Math.abs(_legDelta).toLocaleString() + ' m');
           }
           // The leg's share of the route's time. A route with a stored length
           // but no routing ETA still prices it at the same walking pace the
@@ -1179,10 +1197,10 @@
       if (stopsLeft <= 0) {
         txt = _t('widget.tripRoute.remainDone', 'Trip complete — every stop checked in');
       } else if (stopsLeft === 1) {
-        txt = _t('widget.tripRoute.remainOne', '{km} km · ~{time} left · 1 stop to go')
+        txt = _t('widget.tripRoute.remainOne', '{km} · ~{time} left · 1 stop to go')
           .replace('{km}', _fmtDist(kmLeft)).replace('{time}', _fmtDuration(secLeft));
       } else {
-        txt = _t('widget.tripRoute.remain', '{km} km · ~{time} left · {n} stops to go')
+        txt = _t('widget.tripRoute.remain', '{km} · ~{time} left · {n} stops to go')
           .replace('{km}', _fmtDist(kmLeft)).replace('{time}', _fmtDuration(secLeft))
           .replace('{n}', String(stopsLeft));
       }
