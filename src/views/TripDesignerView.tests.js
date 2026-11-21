@@ -15884,6 +15884,15 @@ async function runTests() {
     sb.sandbox.window.globalUnmountTripDesignerView(sb.canvas);
     t.assert(roInstances[0]._disconnected === true,
       'unmount disconnects the spine observer');
+    // Both designers observers WRITE the sizes they watch (the rail/sidebar/
+    // cushion, and the Conditions card's own minHeight). Writing inside the
+    // delivery re-arms the observer mid-loop, which the browser reports as
+    // "ResizeObserver loop completed with undelivered notifications" (reported
+    // 2026-11 on AppGlobals.gs). They must hand the work to the next frame.
+    t.assert(/new ResizeObserver\(function \(\) \{\s*if \(canvasEl\._tdSpineRaf\) return;/.test(mjsSrc),
+      'the spine observer defers its writes out of its own delivery');
+    t.assert(/__tdEnvHeightRO = new ResizeObserver\(function \(\) \{ scheduleApply\(\); \}\)/.test(mjsSrc),
+      'the Conditions height observer defers its minHeight write to a frame');
   });
 
   // Group — Scroll-stable section toggle (user request: the forms' Y must
