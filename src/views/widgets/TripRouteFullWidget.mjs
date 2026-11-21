@@ -134,6 +134,13 @@
     + '.trf-legend-dash{display:inline-block;width:16px;height:0;border-top:2px solid #10b981}'
     + '.trf-legend-dash--ahead{border-top:2px dashed #94a3b8}'
     + '.trf-legend-next{margin-left:auto;font-weight:800;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}'
+    // What is STILL AHEAD (audit 2026-11-21): the pane knows the route and the
+    // check-ins, so it states distance, time and stops left instead of making
+    // the reader subtract the last row from the tiles.
+    + '.trf-remain{display:flex;align-items:center;gap:6px;margin:0 0 10px;padding:7px 10px;border-radius:9px;border:1px solid rgba(6,182,212,0.25);background:rgba(6,182,212,0.07);color:#cffafe;font-size:10.5px;font-weight:800;font-variant-numeric:tabular-nums}'
+    + '.trf-remain::before{content:"\\2022";color:var(--accent,#06b6d4);flex:0 0 auto}'
+    + '.trf-remain--done{border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.1);color:#d1fae5}'
+    + '.trf-remain--done::before{color:var(--success,#10b981)}'
     // Route details — the calculated route's turn-by-turn steps, collapsed by
     // default so the panel still reads as a route view first.
     + '.trf-details{margin-top:12px;border:1px solid rgba(255,255,255,0.07);border-radius:11px;background:rgba(255,255,255,0.025);overflow:hidden}'
@@ -217,6 +224,7 @@
           + '</button>' +
         '</div>' +
         '<div class="trf-legend" data-bind="trf-legend"></div>' +
+        '<div class="trf-remain" data-bind="trf-remain" role="status"></div>' +
         '<div class="trf-wps" role="list" aria-label="' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '" data-bind="trf-wps"></div>' +
         // Calculated route's steps, DEFAULT COLLAPSED (user request). The body
         // is the shared step renderer (RouteUiHelpers.routeStepsHtml) under
@@ -1102,6 +1110,41 @@
         subEl.textContent = parts.join(' · ');
       }
       renderLegend(now);
+      renderRemain(now, _lastDoneIdx);
+    }
+
+    /**
+     * What is left to walk: the route's own totals minus the checkpoint the
+     * walk last reached. Distance, time and stops are stated together, because
+     * on trail "how far to go" is one question, not three numbers to derive.
+     */
+    function renderRemain(now, lastDone) {
+      var el = slotEl.querySelector('[data-bind="trf-remain"]');
+      if (!el) return;
+      var legsR = Array.isArray(stats.legs) ? stats.legs : [];
+      var totalKmR = (typeof stats.dist === 'number' && stats.dist > 0) ? stats.dist
+        : ((typeof legsR[legsR.length - 1] === 'number') ? legsR[legsR.length - 1] : 0);
+      var totalSecR = (typeof stats.duration === 'number' && stats.duration > 0) ? stats.duration
+        : (totalKmR > 0 ? (totalKmR / 4.5) * 3600 : 0);
+      var doneCount = (now && typeof now.done === 'number') ? now.done : 0;
+      var fromIdx = (lastDone >= 0) ? lastDone : 0;
+      var fromKm = (typeof legsR[fromIdx] === 'number') ? legsR[fromIdx] : 0;
+      var kmLeft = Math.max(0, totalKmR - fromKm);
+      var secLeft = totalKmR > 0 ? Math.round((kmLeft / totalKmR) * totalSecR) : 0;
+      var stopsLeft = Math.max(0, ((now && typeof now.total === 'number') ? now.total : wps.length) - doneCount);
+      var txt;
+      if (stopsLeft <= 0) {
+        txt = _t('widget.tripRoute.remainDone', 'Trip complete — every stop checked in');
+      } else if (stopsLeft === 1) {
+        txt = _t('widget.tripRoute.remainOne', '{km} km · ~{time} left · 1 stop to go')
+          .replace('{km}', _fmtDist(kmLeft)).replace('{time}', _fmtDuration(secLeft));
+      } else {
+        txt = _t('widget.tripRoute.remain', '{km} km · ~{time} left · {n} stops to go')
+          .replace('{km}', _fmtDist(kmLeft)).replace('{time}', _fmtDuration(secLeft))
+          .replace('{n}', String(stopsLeft));
+      }
+      el.textContent = txt;
+      el.className = 'trf-remain' + (stopsLeft <= 0 ? ' trf-remain--done' : '');
     }
 
     /** A row's label (the loop's closing stop states its ROLE, not a repeat). */
@@ -1128,13 +1171,17 @@
       }
       var doneKey = _t('widget.tripRoute.legendDone', 'Checked in');
       var aheadKey = _t('widget.tripRoute.legendAhead', 'Ahead');
+      // A completed chain has nothing ahead, so its key states only the walked
+      // track and the finished line — an "Ahead" swatch with no ahead is noise.
       var nextTxt = nextIdx >= 0
         ? _t('widget.tripRoute.legendNext', 'Next: {name}').replace('{name}', rowName(nextIdx))
         : _t('widget.tripRoute.legendAllDone', 'All stops checked in');
       legendEl.innerHTML = '<span class="trf-legend-key">'
           + '<span class="trf-legend-dash" aria-hidden="true"></span>' + _esc(doneKey) + '</span>'
-        + '<span class="trf-legend-key">'
-          + '<span class="trf-legend-dash trf-legend-dash--ahead" aria-hidden="true"></span>' + _esc(aheadKey) + '</span>'
+        + (nextIdx >= 0
+          ? '<span class="trf-legend-key">'
+            + '<span class="trf-legend-dash trf-legend-dash--ahead" aria-hidden="true"></span>' + _esc(aheadKey) + '</span>'
+          : '')
         + '<span class="trf-legend-next" data-bind="trf-legend-next">' + _esc(nextTxt) + '</span>';
       if (typeof legendEl.setAttribute === 'function') {
         legendEl.setAttribute('aria-label', _t('widget.tripRoute.legendAria',

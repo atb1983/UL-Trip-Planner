@@ -999,6 +999,36 @@ async function runTests() {
       'the next stop is stated in the key');
   });
 
+  // Audit 2026-11-21: the pane knew the route and the check-ins but made the
+  // reader subtract the last row from the tiles to learn what was left. It now
+  // states the remaining distance, time and stops, and drops the "Ahead" key
+  // once nothing is ahead.
+  await tester.group('18. What is left to walk is stated, not derived', (t) => {
+    const g = loadWaypointCheckins(null);
+    const win = runSandbox({ WaypointCheckins: g.WC, localStorage: g.localStorage });
+    const slot = makeNode();
+    win.mountTripRouteFull(slot, { routeData: ROUTE });
+    const remainEl = slot.querySelector('[data-bind="trf-remain"]');
+    t.assert(remainEl && /role="status"/.test(mjsSrc), 'the line is a live status region');
+    t.assert(/km/.test(remainEl.textContent) && /left/.test(remainEl.textContent)
+      && /stops to go/.test(remainEl.textContent),
+      'it states distance, time and stops in one answer (got ' + JSON.stringify(remainEl.textContent) + ')');
+
+    const legend = slot.querySelector('[data-bind="trf-legend"]');
+    t.assert(/Ahead/.test(legend.innerHTML), 'while stops remain the key names the ground ahead');
+
+    slot._trfCheckIn(0);
+    slot._trfCheckIn(1);
+    t.assert(/1 stop to go/.test(remainEl.textContent),
+      'the count follows the check-ins (got ' + JSON.stringify(remainEl.textContent) + ')');
+    slot._trfCheckIn(2);
+    t.assert(/Trip complete/.test(remainEl.textContent), 'and a finished chain says so');
+    t.assert(/trf-remain--done/.test(remainEl.className), 'in the done tone');
+    t.assert(!/Ahead/.test(legend.innerHTML), 'the key drops the empty half once nothing is ahead');
+    t.assert(/\.trf-remain\{[^}]*font-variant-numeric:tabular-nums/.test(mjsSrc),
+      'the figures use tabular numerals, so they do not jump as they change');
+  });
+
   // User request 2026-11-21: "if tapping here we should show the full map add a
   // little stroke svg at the top right corner too". One press, two affordances,
   // and the drill-in is the HOST's (the same one the canvas map card runs).
