@@ -1123,21 +1123,220 @@
     };
     const _payloadRow = (row) => (Array.isArray(row) ? row.map(_payloadCell) : row);
 
+    // ── ONE classification for every import surface ────────────────────
+    // The parsed OBJECTS feed gear_items; the 2D ROWS feed the sheets mirror
+    // the Gear Closet actually renders (getGearLibraryFull → sheets). Both
+    // must carry the same canonical pair and the same preserved original
+    // category, or the closet shows the file's vocabulary while the widgets
+    // show ours.
+    const _knownMainCats = ['Backpack 🎒', 'Clothing 🧥', 'Companion 🐕', 'Sleep 🛌', 'Shelter ⛺', 'Cook & Hydration 🍳', 'Essentials 🧭', 'Other 📦'];
+    const _stripCat = (s) => String(s == null ? '' : s).replace(/\p{Extended_Pictographic}/gu, '').replace(/[\uFE0F\u200D]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const _isKnownCategory = (val) => {
+      const raw = String(val == null ? '' : val).trim();
+      if (!raw) return false;
+      if (raw.indexOf(',') !== -1 || raw.indexOf(';') !== -1) return false; // tag/list, not a single category
+      if (_knownMainCats.includes(raw)) return true;
+      const norm = _stripCat(raw);
+      return _knownMainCats.some(c => _stripCat(c) === norm || norm.indexOf(_stripCat(c)) === 0 || _stripCat(c).indexOf(norm) === 0);
+    };
+    const _canonicalizeCatValue = (val) => {
+      const raw = String(val == null ? '' : val).trim();
+      if (!raw) return '';
+      if (_knownMainCats.includes(raw)) return raw;
+      const stripped = _stripCat(raw);
+      const hit = _knownMainCats.find(c => _stripCat(c) === stripped);
+      if (hit) return hit;
+      const key = stripped.split(/\s+/)[0].replace(/[^a-z&]/g, '');
+      const keyMap = { clothing:'Clothing 🧥', companion:'Companion 🐕', sleep:'Sleep 🛌', shelter:'Shelter ⛺', cook:'Cook & Hydration 🍳', nutrition:'Cook & Hydration 🍳', essentials:'Essentials 🧭', other:'Other 📦', backpack:'Backpack 🎒' };
+      if (keyMap[key]) return keyMap[key];
+      if (stripped.indexOf('cook') === 0 || stripped.indexOf('hydration') !== -1) return 'Cook & Hydration 🍳';
+      return raw;
+    };
+    // Foreign CSV vocabulary ('1-layer', 'pants', 'hat', 'stakes', …) →
+    // canonical (category, subcategory). The mapping lives in
+    // GearTaxonomy.classifyImportCategory: it is taxonomy knowledge, it is
+    // unit-tested there, and this classic include reads it through the bridge it
+    // already uses for every other taxonomy question. A null answer is an honest
+    // miss — the detector gets its turn, and the row lands under Other only if
+    // that declines too.
+    const _classifyImport = (raw, text) => {
+      try {
+        const tax = window.GearTaxonomy;
+        if (tax && typeof tax.classifyImportCategory === 'function') {
+          return tax.classifyImportCategory(raw, text);
+        }
+      } catch (_) { /* an unavailable taxonomy must not fail the import */ }
+      return null;
+    };
+    // Subcategory tokens are stored as 'Parent>Sub' — the shape the edit
+    // dialog, the closet and the pack all read back — so a value that names only
+    // the leaf word is prefixed with its category's storage id.
+    const _subToken = (sub, cat) => {
+      const raw = String(sub == null ? '' : sub).trim();
+      if (!raw || !cat) return raw;
+      try {
+        const tax = window.GearTaxonomy;
+        if (tax) {
+          const norm = typeof tax.normalizeSubcategory === 'function'
+            ? tax.normalizeSubcategory(raw) : raw;
+          if (norm.indexOf('>') !== -1) return norm;
+          const key = typeof tax.normalizeCategory === 'function'
+            ? tax.normalizeCategory(cat) : cat;
+          const id = typeof tax.storageId === 'function' ? tax.storageId(key) : cat;
+          return id + '>' + norm;
+        }
+      } catch (_) { /* fall through to the plain prefix */ }
+      return raw.indexOf('>') === -1 ? (cat + '>' + raw) : raw;
+    };
+    // The CSV's own category value is INFORMATION the canonical pair cannot
+    // carry ('1-layer', '3-layer', a misspelled 'underware'), so it is kept as a
+    // tag (user request: never lose the original category).
+    const _appendCategoryTag = (item, raw) => {
+      const value = String(raw == null ? '' : raw).trim();
+      if (!value) return;
+      const existing = Array.isArray(item.tags)
+        ? item.tags.slice()
+        : (item.tags != null && String(item.tags).trim()
+            ? String(item.tags).split(/[;,]/).map((s) => String(s).trim()).filter(Boolean)
+            : []);
+      const seen = new Set(existing.map((s) => String(s).toLowerCase()));
+      if (!seen.has(value.toLowerCase())) existing.push(value);
+      item.tags = existing;
+    };
+    const _detectFor = (text) => {
+      const det = window.globalGearDetection;
+      return (text && det && typeof det.detect === 'function') ? det.detect(text) : null;
+    };
+    // Classify one item (an object from the parser OR a row projected into the
+    // same shape) and write the canonical pair + tag back onto it. Returns the
+    // detector's answer so the caller can still fill weight/temp/isBackpack.
+    const _classifyGearRow = (item, detectText) => {
+      const rawCat = String(item.category || item.Category || '').trim();
+      const catKnown = _isKnownCategory(rawCat);
+      let finalCategory = catKnown ? _canonicalizeCatValue(rawCat) : '';
+      let finalSub = String(item.subCategory || item.subcategory || item.SubCategory || '').trim();
+      finalSub = _subToken(finalSub, finalCategory);
+
+      const detected = _detectFor(detectText);
+
+      // The category column is the strongest signal: it says what the row IS,
+      // in the exporting app's vocabulary. Map it onto ours before the name
+      // detector gets a say, so 'pants' is Clothing>Bottoms even when the item
+      // is called "Waterproof Hiking Trousers".
+      const classified = (!catKnown && rawCat) ? _classifyImport(rawCat, detectText) : null;
+      if (classified) {
+        finalCategory = classified.category;
+        if (classified.subcategory) finalSub = classified.subcategory;
+      }
+
+      // Detection fills or corrects categories the CSV did not name.
+      if (detected && detected.category) {
+        if (!finalCategory || !_isKnownCategory(finalCategory)) {
+          finalCategory = detected.category;
+          if (!finalSub && detected.subCategory) finalSub = _subToken(detected.subCategory, finalCategory);
+        } else if (!finalSub && detected.subCategory
+            && _canonicalizeCatValue(detected.category) === finalCategory) {
+          finalSub = _subToken(detected.subCategory, finalCategory);
+        }
+      }
+
+      // Fallback: Other, no sub. An item the importer cannot place is 'Other',
+      // not a guessed canonical group (user request).
+      if (!finalCategory || !_isKnownCategory(finalCategory)) {
+        finalCategory = 'Other 📦';
+        finalSub = '';
+      }
+
+      finalSub = _subToken(finalSub, finalCategory);
+      item.category = finalCategory;
+      item.Category = finalCategory;
+      item.subCategory = finalSub || '';
+      item.subcategory = finalSub || '';
+
+      // …and the original category survives as a tag. Only a value that is NOT
+      // already canonical is added: re-importing our own export would otherwise
+      // tag every row 'Clothing 🧥', which says nothing the category does not.
+      if (rawCat && !catKnown) _appendCategoryTag(item, rawCat);
+      return detected;
+    };
+
+    // Classify a CSV matrix (header + rows). Missing columns the canonical pair
+    // needs are added, so a file that never had them still imports with a
+    // category and keeps what it said. Returns fresh headers + rows.
+    const _normCol = (h) => String(h == null ? '' : h).toLowerCase().replace(/[^a-z0-9]/g, '');
+    const _findCol = (headers, names) => {
+      for (let i = 0; i < headers.length; i += 1) {
+        if (names.indexOf(_normCol(headers[i])) !== -1) return i;
+      }
+      return -1;
+    };
+    const _classifyImportMatrix = (rows, headers) => {
+      const outHeaders = headers.slice();
+      const idxCat = _findCol(outHeaders, ['category']);
+      const idxItem = _findCol(outHeaders, ['item', 'name']);
+      if (idxCat === -1 && idxItem === -1) return { headers: outHeaders, rows };
+      const idxSub = _findCol(outHeaders, ['subcategory', 'sub']);
+      const idxDesc = _findCol(outHeaders, ['description', 'desc']);
+      const idxBrand = _findCol(outHeaders, ['brand']);
+      const idxTitle = _findCol(outHeaders, ['listsubtitle', 'listtitle', 'title']);
+      const catIdx = idxCat === -1 ? (outHeaders.push('category') - 1) : idxCat;
+      const subIdx = idxSub === -1 ? (outHeaders.push('subcategory') - 1) : idxSub;
+      const idxTags = _findCol(outHeaders, ['tags', 'tag']);
+      const tagIdx = idxTags === -1 ? (outHeaders.push('tags') - 1) : idxTags;
+      const outRows = rows.map((row) => {
+        const cells = Array.isArray(row) ? row.slice() : [];
+        while (cells.length < outHeaders.length) cells.push('');
+        const record = {
+          name: idxItem !== -1 ? String(cells[idxItem] || '') : '',
+          description: idxDesc !== -1 ? String(cells[idxDesc] || '') : '',
+          brand: idxBrand !== -1 ? String(cells[idxBrand] || '') : '',
+          title: idxTitle !== -1 ? String(cells[idxTitle] || '') : '',
+          category: String(cells[catIdx] || ''),
+          subcategory: String(cells[subIdx] || ''),
+          tags: cells[tagIdx] || '',
+        };
+        const detectText = [record.name, record.description, record.title, record.brand, record.category]
+          .filter(Boolean).join(' ').trim() || record.name;
+        _classifyGearRow(record, detectText);
+        cells[catIdx] = record.category;
+        cells[subIdx] = record.subcategory;
+        cells[tagIdx] = Array.isArray(record.tags) ? record.tags.join(';') : (record.tags || '');
+        return cells;
+      });
+      return { headers: outHeaders, rows: outRows };
+    };
+
     const _buildImportRows = () => {
-      const csvHeaders = currentParsed2D[0];
-      const uniqueNewRows = window._uniqueRowsToImport || [];
+      // The sheets mirror (what the closet renders) is written from THESE rows,
+      // so the canonical pair and the preserved category must be applied here.
+      // Classifying only the parsed objects below would leave the closet showing
+      // the file's vocabulary while the widgets showed ours.
+      const classified = _classifyImportMatrix(window._uniqueRowsToImport || [], currentParsed2D[0]);
+      const csvHeaders = classified.headers;
+      const uniqueNewRows = classified.rows;
       let finalImportRows;
 
       if (!clearFirst && currentDbRows && currentDbRows.length > 1) {
-        const dbHeaders = currentDbRows[0];
+        const dbHeaders = currentDbRows[0].slice();
         const existingRows = currentDbRows.slice(1).map(_payloadRow);
 
-        const normHeader = (h) => String(h == null ? '' : h).toLowerCase().replace(/[^a-z0-9]/g, '');
+        const normHeader = _normCol;
         const dbIndexByHeader = {};
         dbHeaders.forEach((h, i) => {
           const k = normHeader(h);
           if (k && dbIndexByHeader[k] === undefined) dbIndexByHeader[k] = i;
         });
+        // Give every classified column a home in the sheet: a file carrying
+        // tags (or a subcategory) must not lose them because the stored sheet
+        // was created before that column existed.
+        csvHeaders.forEach((csvHeader) => {
+          const k = normHeader(csvHeader);
+          if (k && dbIndexByHeader[k] === undefined) {
+            dbIndexByHeader[k] = dbHeaders.length;
+            dbHeaders.push(csvHeader);
+          }
+        });
+        existingRows.forEach((r) => { while (r.length < dbHeaders.length) r.push(''); });
 
         const reorderedNewRows = uniqueNewRows.map(row => {
           const newRow = new Array(dbHeaders.length).fill('');
@@ -1177,60 +1376,6 @@
       }) : '');
 
       if (isAutofillEnabled() && typeof window.globalGearDetection !== 'undefined' && Array.isArray(parsedData)) {
-        const _knownMainCats = ['Backpack 🎒', 'Clothing 🧥', 'Companion 🐕', 'Sleep 🛌', 'Shelter ⛺', 'Cook & Hydration 🍳', 'Essentials 🧭', 'Other 📦'];
-        const _stripCat = (s) => String(s == null ? '' : s).replace(/\p{Extended_Pictographic}/gu, '').replace(/[\uFE0F\u200D]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
-        const _isKnownCategory = (val) => {
-          const raw = String(val == null ? '' : val).trim();
-          if (!raw) return false;
-          if (raw.indexOf(',') !== -1 || raw.indexOf(';') !== -1) return false; // tag/list, not a single category
-          if (_knownMainCats.includes(raw)) return true;
-          const norm = _stripCat(raw);
-          return _knownMainCats.some(c => _stripCat(c) === norm || norm.indexOf(_stripCat(c)) === 0 || _stripCat(c).indexOf(norm) === 0);
-        };
-        const _firstField = (obj, keys) => {
-          for (let i = 0; i < keys.length; i++) {
-            const k = keys[i];
-            if (obj && obj[k] != null && String(obj[k]).trim() !== '') return { key: k, value: String(obj[k]).trim() };
-          }
-          return null;
-        };
-        const _layerSub = (val) => {
-          const s = String(val == null ? '' : val).trim().toLowerCase().replace(/\s+/g, ' ');
-          if (/^(1[- ]?layer|layer[- ]?1|l1|base ?layer)$/.test(s)) return 'Active Layer';
-          if (/^(2[- ]?layer|layer[- ]?2|l2)$/.test(s)) return 'Static';
-          if (/^(3[- ]?layer|layer[- ]?3|l3|shell( layer)?)$/.test(s)) return 'Shell';
-          // Combined notations from common CSVs: prefer outer/warmer interpretation
-          if (/\b2[- ]?layer\b/.test(s) && /\b3[- ]?layer\b/.test(s)) return 'Shell';
-          if (/\b1[- ]?layer\b/.test(s) && /\b2[- ]?layer\b/.test(s)) return 'Static';
-          if (/\b3[- ]?layer\b/.test(s)) return 'Shell';
-          if (/\b2[- ]?layer\b/.test(s)) return 'Static';
-          if (/\b1[- ]?layer\b/.test(s)) return 'Active Layer';
-          return '';
-        };
-        const _typeHintMap = (raw) => {
-          // Only explicit, user-specified deterministic mappings here.
-          // All other categories must come from gear-detection; undetected items
-          // fall back to Other (no heuristic guessing).
-          const s = String(raw == null ? '' : raw).trim().toLowerCase().replace(/[_]+/g, ' ').replace(/\s+/g, ' ');
-          if (!s) return null;
-          const layer = _layerSub(s);
-          if (layer) return { category: 'Clothing 🧥', subCategory: layer };
-          return null;
-        };
-        const _canonicalizeCatValue = (val) => {
-          const raw = String(val == null ? '' : val).trim();
-          if (!raw) return '';
-          if (_knownMainCats.includes(raw)) return raw;
-          const stripped = _stripCat(raw);
-          const hit = _knownMainCats.find(c => _stripCat(c) === stripped);
-          if (hit) return hit;
-          const key = stripped.split(/\s+/)[0].replace(/[^a-z&]/g, '');
-          const keyMap = { clothing:'Clothing 🧥', companion:'Companion 🐕', sleep:'Sleep 🛌', shelter:'Shelter ⛺', cook:'Cook & Hydration 🍳', nutrition:'Cook & Hydration 🍳', essentials:'Essentials 🧭', other:'Other 📦', backpack:'Backpack 🎒' };
-          if (keyMap[key]) return keyMap[key];
-          if (stripped.indexOf('cook') === 0 || stripped.indexOf('hydration') !== -1) return 'Cook & Hydration 🍳';
-          return raw;
-        };
-
         parsedData.forEach(item => {
           // Normalize common field aliases from CSV schemas
           if ((!item.name || !String(item.name).trim()) && item.item && String(item.item).trim()) item.name = String(item.item).trim();
@@ -1246,61 +1391,18 @@
           const itemName = String(item.name || item.Name || item.item || item.Item || '').trim();
           const itemDesc = String(item.description || item.Description || item.desc || item.Desc || item.notes || item.Notes || '').trim();
           const itemTitle = String(item.title || item.Title || item.model || item.Model || item.product || item.Product || item.details || item.Details || '').trim();
-          const rawCat = String((item.category && String(item.category).trim()) || (item.Category && String(item.Category).trim()) || '').trim();
-          const catKnown = _isKnownCategory(rawCat);
-          const canonicalRawCat = catKnown ? _canonicalizeCatValue(rawCat) : '';
-          const typeHint = (!catKnown && rawCat) ? _typeHintMap(rawCat) : null;
-          const hintLayerSub = (!catKnown && rawCat) ? _layerSub(rawCat) : '';
-
-          // Detect from name + description + title + brand + type hint (non-canonical category value)
-          const detectText = [itemName, itemDesc, itemTitle, item.brand || item.Brand || '', (!catKnown ? rawCat : '')].filter(Boolean).join(' ').trim() || itemName;
-          const detected = (detectText && typeof window.globalGearDetection.detect === 'function')
-            ? window.globalGearDetection.detect(detectText) : null;
-
-          // Determine target category/subcategory
-          let finalCategory = catKnown ? canonicalRawCat : '';
-          let finalSub = String((item.subCategory && String(item.subCategory).trim()) || (item.subcategory && String(item.subcategory).trim()) || (item.SubCategory && String(item.SubCategory).trim()) || '').trim();
-          const subLayer = _layerSub(finalSub);
-          if (subLayer) finalSub = subLayer;
-
-          // Explicit layer/type hint from CSV category column (common schema: 2nd col = subcategory/type)
-          if (hintLayerSub) {
-            finalCategory = 'Clothing 🧥';
-            if (!finalSub) finalSub = hintLayerSub;
-          } else if (typeHint) {
-            if (!finalCategory || !_isKnownCategory(finalCategory)) finalCategory = typeHint.category;
-            if (!finalSub && typeHint.subCategory) finalSub = typeHint.subCategory;
-          }
-
-          // Detection fills or corrects unknown/invalid categories
-          if (detected && detected.category) {
-            if (!finalCategory || !_isKnownCategory(finalCategory)) {
-              finalCategory = detected.category;
-              if (!finalSub && detected.subCategory) finalSub = detected.subCategory;
-            } else if (!finalSub && detected.subCategory && finalCategory === detected.category) {
-              finalSub = detected.subCategory;
-            }
-          }
-
-          // If still undetected/unknown, place under Other (no guessed categories).
-          if (!finalCategory || !_isKnownCategory(finalCategory)) {
-            finalCategory = 'Other 📦';
-            finalSub = '';
-          }
-
-          // If still no subcategory but we can infer from layer in non-canonical category text
-          if (!finalSub && hintLayerSub) finalSub = hintLayerSub;
-
-          if (finalCategory) { item.category = finalCategory; item.Category = finalCategory; }
-          if (finalSub) { item.subCategory = finalSub; item.subcategory = finalSub; }
-          else { item.subCategory = ''; item.subcategory = ''; }
+          // ONE classification, shared with the 2D row path below (the sheets
+          // mirror the closet renders) so both stores cannot disagree.
+          const detectText = [itemName, itemDesc, itemTitle, item.brand || item.Brand || '']
+            .filter(Boolean).join(' ').trim() || itemName;
+          const detected = _classifyGearRow(item, detectText);
 
           // Fill missing useful fields from detection
           if (detected) {
             if ((!item.weight || item.weight === '0' || item.weight === 0 || item.Weight === '0' || item.Weight === 0) && detected.weightEstimateGrams) item.weight = detected.weightEstimateGrams;
             if ((!item.bestForTemp || !String(item.bestForTemp).trim()) && detected.bestForTemp) item.bestForTemp = detected.bestForTemp;
             if ((!item.bestForActivity || !String(item.bestForActivity).trim()) && detected.bestForActivity) item.bestForActivity = detected.bestForActivity;
-            if ((detected.isBackpack === true || detected.category === 'Backpack 🎒' || finalCategory === 'Backpack 🎒') && detected.isBackpack) {
+            if ((detected.isBackpack === true || detected.category === 'Backpack 🎒' || item.category === 'Backpack 🎒') && detected.isBackpack) {
               const hasIsBackpack = item.isBackpack === true || item.isBackpack === 1 || item.isBackpack === '1' || item.IsBackpack === true || item.IsBackpack === '1';
               if (!hasIsBackpack) item.isBackpack = true;
               const curCap = (item.capacityL != null && item.capacityL !== '') ? item.capacityL : (item.CapacityL != null && item.CapacityL !== '' ? item.CapacityL : item.capacity);

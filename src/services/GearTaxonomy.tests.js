@@ -398,6 +398,82 @@ function run() {
     assert.ok(subs.indexOf('Mobile') === subs.indexOf('Navigation') + 1,
       'the two navigation answers sit next to each other (Navigation, then Mobile)');
   }
+
+  // ── classifyImportCategory — a foreign CSV's vocabulary ────────────────
+  // A CSV names a row by the thing it is ('pants', '1-layer', 'stakes'), not
+  // by our (category, subcategory) pair. Each rule must file it in the
+  // canonical group the app already groups by, in the STORED shape
+  // ('Parent>Sub'), and a value this table does not own must come back null so
+  // the caller falls back to its detector and then to Other.
+  {
+    const pair = (raw, text) => {
+      const p = t.classifyImportCategory(raw, text || '');
+      return p ? (p.category + '|' + p.subcategory) : null;
+    };
+    const CL = 'Clothing 🧥';
+
+    // Layers — the user's rule: 1-layer is the active layer, 2-layer static,
+    // 3-layer the shell, and a combined label resolves to the outermost.
+    assert.equal(pair('1-layer'), CL + '|' + CL + '>Active Layer', '1-layer → Clothing>Active Layer');
+    assert.equal(pair('2-layer'), CL + '|' + CL + '>Static', '2-layer → Clothing>Static');
+    assert.equal(pair('3-layer'), CL + '|' + CL + '>Shell', '3-layer → Clothing>Shell');
+    assert.equal(pair('Layer 1'), CL + '|' + CL + '>Active Layer', 'word order is not a different layer');
+    assert.equal(pair('2-layer 3-layer'), CL + '|' + CL + '>Shell', 'a combined label is worn as the outermost layer');
+    assert.equal(pair('1-layer 2-layer'), CL + '|' + CL + '>Static', '…and the warmer of the two for an inner garment');
+
+    // Garments the user named explicitly.
+    assert.equal(pair('pants'), CL + '|' + CL + '>Bottoms', 'pants → Clothing>Bottoms');
+    assert.equal(pair('leggins'), CL + '|' + CL + '>Bottoms', "the CSV's own misspelling still files as Bottoms");
+    assert.equal(pair('gloves'), CL + '|' + CL + '>Gloves', 'gloves → Clothing>Gloves');
+    assert.equal(pair('hat'), CL + '|' + CL + '>Accessories', 'a hat is a worn accessory');
+    assert.equal(pair('beanie'), CL + '|' + CL + '>Accessories', 'a beanie is the same filing target as a hat');
+    assert.equal(pair('socks'), CL + '|' + CL + '>Socks', 'socks → Clothing>Socks');
+    assert.equal(pair('shoes'), CL + '|' + CL + '>Shoes', 'shoes → Clothing>Shoes');
+    assert.equal(pair('gaiters'), CL + '|' + CL + '>Shoes', 'gaiters are worn on the feet');
+    assert.equal(pair('underware'), CL + '|' + CL + '>Active Layer', 'underwear is the layer worn against the skin');
+
+    // Waterproof is a construction, not a category: the garment decides.
+    assert.equal(pair('1-layer', 'Waterproof Jacket 10000mm'), CL + '|' + CL + '>Shell',
+      'a waterproof jacket is a shell even when the category says 1-layer');
+    assert.equal(pair('pants', 'Fully waterproof pants'), CL + '|' + CL + '>Bottoms',
+      'waterproof trousers are bottoms, not a shell');
+    assert.equal(pair('bag', 'Waterproof Storage Bag 20l'), null,
+      'a waterproof bag is not outerwear — no garment shape, no guess');
+
+    // Sleep, shelter and carry.
+    assert.equal(pair('800f sleeping bag'), 'Sleep 🛌|Sleep 🛌>Bag', 'a fill-power sleeping bag files as Sleep>Bag');
+    assert.equal(pair('sleeping pad'), 'Sleep 🛌|Sleep 🛌>Pad', 'sleeping pad → Sleep>Pad');
+    assert.equal(pair('1-person tent'), 'Shelter ⛺|Shelter ⛺>Tent', 'the tent rule survives a capacity prefix');
+    assert.equal(pair('tarp'), 'Shelter ⛺|Shelter ⛺>Tarp', 'tarp → Shelter>Tarp');
+    assert.equal(pair('footprint'), 'Shelter ⛺|Shelter ⛺>Groundsheet', 'a footprint is the groundsheet role');
+    assert.equal(pair('tent stakes'), 'Shelter ⛺|Shelter ⛺>Stakes', 'stakes → Shelter>Stakes');
+    assert.equal(pair('backpack'), 'Backpack 🎒|Backpack 🎒>Pack', 'a backpack is the Backpack category, sub Pack');
+    assert.equal(pair('hip belt'), 'Backpack 🎒|Backpack 🎒>Other', 'a hip belt is a pack accessory, not a second pack');
+
+    // Cook, essentials, companion.
+    assert.equal(pair('water filter'), 'Cook & Hydration 🍳|Cook & Hydration 🍳>Filter', 'water filter → Cook>Filter');
+    assert.equal(pair('200ml pot'), 'Cook & Hydration 🍳|Cook & Hydration 🍳>Cookware', 'a pot is Cookware');
+    assert.equal(pair('water bladder'), 'Cook & Hydration 🍳|Cook & Hydration 🍳>Bottle', 'a bladder files with boots');
+    assert.equal(pair('light'), 'Essentials 🧭|Essentials 🧭>Headlamp', 'a lamp lights the same column as a headlamp');
+    assert.equal(pair('tools'), 'Essentials 🧭|Essentials 🧭>Repair', 'tools → Essentials>Repair');
+    assert.equal(pair('bowl', 'Dog - Bowl'), 'Companion 🐕|Companion 🐕>Dog Gear',
+      "a pet's bowl is filed by the animal, not as Cookware");
+
+    // A vocabulary value this table does not own is a MISS, not a guess: the
+    // caller's detector and then 'Other' answer for it.
+    assert.equal(pair('electronics'), null, 'electronics is not a canonical group — reported as a miss');
+    assert.equal(pair('zip bag'), null, "a generic bag is not a pack — it must not be guessed into Backpack");
+    assert.equal(pair('seating'), null, 'seating is not a sleep pad');
+
+    // Already-canonical labels carry through, and the row keeps its own sub.
+    assert.equal(pair('Clothing'), CL + '|', "a canonical 'Clothing' keeps the category");
+    assert.equal(pair('Cook & Hydration'), 'Cook & Hydration 🍳|', 'a canonical renamed label resolves to the new key');
+
+    // No category column: the item name is the only signal, used with the same
+    // ordered table (never the description alone).
+    assert.equal(pair('', 'Merino Socks'), CL + '|' + CL + '>Socks', 'a nameless category still classifies a named pair of socks');
+    assert.equal(pair('', ''), null, 'nothing to classify → null');
+  }
 }
 
 run();
