@@ -434,7 +434,7 @@ import {
     // chip (user request: move wtf-filters to the right of the w-meta warning)
     // so it no longer eats vertical space in the body.
     return '<div class="w-h wtf-head">'
-      + '<span class="w-title wtf-sr-title" id="weather-timeline-full-title">' + _esc(_t('widget.title.weatherTimelineFull', 'Timeline')) + '</span>'
+      + '<span class="w-title wtf-sr-title" id="weather-timeline-full-title">' + _esc(_t('widget.title.weatherTimelineFull', 'Weather timeline')) + '</span>'
       + toggleHtml
       + sideHtml
       + _renderFilterPills()
