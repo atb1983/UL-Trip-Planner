@@ -8457,9 +8457,33 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
   // A STARTED trip states where it left from on its own started row; the
   // planned start is then history and is dropped (user report 2026-11-17:
   // "this is also in the past as the trip is now started").
+  // HISTORY IS THE CLOCK, NOT THE FLAG (user report 2026-11-21: a trip started
+  // the evening before its plan lost the planned start entirely, so the log
+  // named no departure at all) — a planned start still ahead of the clock is
+  // the plan, whatever the deploy stamp says.
   var startedAtMs = Number(s.startedAt);
-  if (!(isFinite(startedAtMs) && startedAtMs > 0)) {
+  var plannedNowMs = (typeof nowIn === 'number' && isFinite(nowIn) && nowIn > 0) ? nowIn : Date.now();
+  var plannedStartPassed = isFinite(startMs) && startMs > 0 && startMs <= plannedNowMs;
+  if (!((isFinite(startedAtMs) && startedAtMs > 0) && plannedStartPassed)) {
     add(startMs, 'plannedStart', { name: originName });
+  }
+  // THE PLACE THE TRIP LEFT FROM, AS A ROW (user report 2026-11-21: "we are
+  // missing … the location row"). `originName` names prose and drops the
+  // route's own "Start"/"Destination" placeholders, so a route-only draft had
+  // no start row at all. The active route's FIRST stop is the label the hero and
+  // the route card read — and its placeholder is a real waypoint id the
+  // check-in store resolves against, so the door still works.
+  var startRowName = originName;
+  if (!startRowName && typeof window !== 'undefined') {
+    try {
+      var _RUs = window.RouteUiHelpers;
+      var _routeS = (_RUs && typeof _RUs.resolveActiveRoute === 'function')
+        ? _RUs.resolveActiveRoute(d) : null;
+      var _wpsS = (_routeS && Array.isArray(_routeS.waypoints)) ? _routeS.waypoints : [];
+      var _startWp = _wpsS[0] || null;
+      var _startNm = String((_startWp && _startWp.name) || '').trim();
+      if (_startNm) startRowName = _startNm;
+    } catch (_) { /* no route seam — the draft's own name stood */ }
   }
   var tripDays = Number(d.durationDays);
   // The plan's own end (atTripEndMs), not start + 24 h: this feeds the return
@@ -8555,7 +8579,7 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
   // sits at the moment the trip actually started, and it is dropped below once
   // the store holds a record for that place — the check-in's own row already
   // states it.
-  if (Number(s.startedAt) > 0 && originName) add(s.startedAt, 'startPoint', { name: originName });
+  if (Number(s.startedAt) > 0 && startRowName) add(s.startedAt, 'startPoint', { name: startRowName });
   // Explicit overnight camps (docs/trip-itinerary-schedule-contract.md): a
   // night the plan says is spent on trail is a row with its own time. A trip
   // that camps on night 1 and not on night 2 simply has no second row — the
@@ -9302,7 +9326,15 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
       };
       var adviceStart = TA.recommendedDepart(d, adviceSun);
       var adviceStartAt = (adviceStart && adviceStart.iso) ? adviceAt(adviceStart.iso) : 0;
-      if (adviceStartAt) add(adviceStartAt, 'bestStart');
+      if (adviceStartAt) {
+        // A DAWN BEFORE THE PLAN IS THE PLAN (user report 2026-11-21: the log
+        // showed no Best start at all). A recommendation a few minutes earlier
+        // than the trip's own departure fell to the "no advice before the
+        // trip's own start" rule below and vanished; the advisor's own answer
+        // for a dawn that has already gone is the plan's clock ("as soon as you
+        // are ready"), so state that instead of dropping the row.
+        add(Math.max(adviceStartAt, (startMs > 0 ? startMs : 0)), 'bestStart');
+      }
       // A camp is advice only for a trip that HAS a night. The old branch asked
       // "is this shorter than a day?" — so a Day Trip (durationDays 1, no
       // overnight) took the camp branch and the log advertised "Best camp" for
@@ -11013,7 +11045,10 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
           ? _atT('at.timeline.plannedStartNamed', 'Planned start · {name}', row.vars)
           : _atT('at.timeline.plannedStart', 'Planned start');
       } else if (row.kind === 'startPoint') {
-        label = String((row.vars && row.vars.name) || '').trim()
+        // The route's own "Start" placeholder is a waypoint id, not a place
+        // name: the door keeps it, the label does not repeat it ("Start · Start").
+        var spName = String((row.vars && row.vars.name) || '').trim();
+        label = (spName && !/^(start|destination)$/i.test(spName))
           ? _atT('at.timeline.startPointNamed', 'Start \u00B7 {name}', row.vars)
           : _atT('at.timeline.startPoint', 'Start');
       } else if (row.kind === 'destination') {

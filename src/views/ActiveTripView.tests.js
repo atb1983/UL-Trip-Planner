@@ -15319,6 +15319,42 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       'a started trip offers its start location a check-in door (got ' + startPointRow + ')');
     tester.assert(placeHost.innerHTML.indexOf('data-at-tl-kind="startPoint"') === -1,
       'while before departure the start stays a plan row, not an action');
+    // A ROUTE-ONLY DRAFT STILL NAMES WHERE IT LEFT FROM (user report 2026-11-21:
+    // the log showed its return as a bare "Return trip" and had no start
+    // location row at all). The route's first stop is the label — even when all
+    // it says is "Start", which is a real waypoint id the door resolves.
+    var prevRu = w.RouteUiHelpers;
+    w.RouteUiHelpers = Object.assign({}, prevRu || {}, {
+      resolveActiveRoute: function () {
+        return { waypoints: [{ name: 'Ciudad Real, ES' }, { name: 'Pozuelo de Calatrava, ES' }] };
+      }
+    });
+    var routeOnlyHost = { innerHTML: '' };
+    w.atRenderBriefingTimeline(
+      { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? routeOnlyHost : null; } },
+      { startDate: '2026-11-16T08:00:00', durationDays: 1, roundTrip: true,
+        destinationName: 'Pozuelo de Calatrava, ES', createdAt: '2026-11-15T10:00:00Z' },
+      { startedAt: Date.parse('2026-11-16T08:05:00') });
+    w.RouteUiHelpers = prevRu;
+    tester.assert(routeOnlyHost.innerHTML.indexOf('data-at-tl-kind="startPoint"') !== -1
+      && routeOnlyHost.innerHTML.indexOf('Ciudad Real, ES') !== -1,
+      'a route-only draft gets its start row from the route itself (got '
+        + String(routeOnlyHost.innerHTML).slice(0, 400) + ')');
+    // A PLANNED START AHEAD OF THE CLOCK IS STILL THE PLAN (user report
+    // 2026-11-21): deploying the evening before an 08:00 plan dropped the
+    // planned start with the started flag, so the log named no departure.
+    var earlyStartDraft = { createdAt: '2026-11-20T19:30:00', startDate: '2026-11-22T08:00:00',
+      durationDays: 0.4, activity: 'hike', destinationName: 'Pozuelo de Calatrava, ES' };
+    var earlyRows = w.atBuildTripTimelineRows(earlyStartDraft,
+      { startedAt: Date.parse('2026-11-21T19:37:00') }, Date.parse('2026-11-21T20:03:00'));
+    tester.assert(earlyRows.some(function (r) { return r.kind === 'plannedStart'; }),
+      'a trip started before its plan keeps the planned start row (got '
+        + JSON.stringify(earlyRows.map(function (r) { return r.kind; })) + ')');
+    var afterRows = w.atBuildTripTimelineRows(earlyStartDraft,
+      { startedAt: Date.parse('2026-11-21T19:37:00') }, Date.parse('2026-11-22T09:00:00'));
+    tester.assert(!afterRows.some(function (r) { return r.kind === 'plannedStart'; }),
+      'and drops it once that minute has passed (got '
+        + JSON.stringify(afterRows.map(function (r) { return r.kind; })) + ')');
     // …and the inert rows SAY why (user request 2026-11-20): an unpressable row
     // with no reason reads as a broken one.
     tester.assert(placeHost.innerHTML.indexOf('at-tl-locked') !== -1
@@ -15846,6 +15882,21 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(dayAdviceRows.filter(function (r) { return r.kind === 'bestReturn'; }).length === 1,
     'and is advised its return instead (got '
       + JSON.stringify(dayAdviceRows.map(function (r) { return r.kind; })) + ')');
+  // A DAWN BEFORE THE PLAN IS THE PLAN (user report 2026-11-21: the log showed
+  // no Best start row at all). The advisor's recommendation can precede the
+  // trip's own departure by a few minutes, and the "no advice before the trip's
+  // own start" rule then erased the row; the plan's clock is the answer there.
+  var prevPinTa = w.TripTimeAdvisor;
+  w.TripTimeAdvisor = Object.assign({}, prevPinTa, {
+    recommendedDepart: function () { return { time: '7:50 AM', iso: '07:50' }; }
+  });
+  var pinnedRows = w.atBuildTripTimelineRows(DRAFT, {}, Date.parse('2026-11-16T06:30:00'));
+  w.TripTimeAdvisor = prevPinTa;
+  var pinnedPlan = pinnedRows.filter(function (r) { return r.kind === 'plannedStart'; })[0];
+  var pinnedStart = pinnedRows.filter(function (r) { return r.kind === 'bestStart'; })[0];
+  tester.assert(pinnedPlan && pinnedStart && pinnedStart.at === pinnedPlan.at,
+    'a recommendation before the plan is stated as the plan\u2019s own clock (got '
+      + JSON.stringify(pinnedRows.map(function (r) { return r.kind + '@' + new Date(r.at).toISOString(); })) + ')');
   // Camp advice stamped before the planned start is another day's clock.
   var prevEarlyTa = w.TripTimeAdvisor;
   w.TripTimeAdvisor = Object.assign({}, prevEarlyTa, {
