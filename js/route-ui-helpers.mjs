@@ -588,6 +588,41 @@ export function routeLinePoints(route, fallbackPts, maxPoints) {
   return Array.isArray(fallbackPts) ? fallbackPts : [];
 }
 
+/** Two stored stops are the same place (about a kilometre: the rounding a
+ *  geocoder and a picker leave on the same coordinate). */
+var ROUTE_SAME_POINT_DEG = 0.01;
+
+/**
+ * A ROUND TRIP'S CLOSING STOP — the rule the Active Trip panel and the check-in
+ * chain now share.
+ *
+ * A round trip comes home, but its resolved waypoints end at the far point, so
+ * every surface that lists the route had to invent the last stop itself. The
+ * panel did (and listed three stops); the check-in chain did not (and counted
+ * two), so the dialer said "0 of 2 waypoints logged — check in at Start" beside
+ * a pane showing three. One rule, two readers, no drift.
+ *
+ * A route that already ends at the origin is left alone: this compares stored
+ * points, it does not re-geocode or route.
+ */
+export function routeRoundTripWaypoints(draft, waypoints) {
+  var list = Array.isArray(waypoints) ? waypoints.slice() : [];
+  if (!draft || !draft.roundTrip || list.length < 2) return list;
+  var first = list[0] || null;
+  var last = list[list.length - 1] || null;
+  var firstLat = Number(first && first.lat), firstLon = Number(first && first.lon);
+  var lastLat = Number(last && last.lat), lastLon = Number(last && last.lon);
+  if (!isFinite(firstLat) || !isFinite(firstLon)) return list;
+  if (isFinite(lastLat) && isFinite(lastLon)
+      && Math.abs(lastLat - firstLat) <= ROUTE_SAME_POINT_DEG
+      && Math.abs(lastLon - firstLon) <= ROUTE_SAME_POINT_DEG) return list;
+  list.push({
+    lat: firstLat, lon: firstLon,
+    name: first.name || draft.originName || draft.origin || 'Start'
+  });
+  return list;
+}
+
 /**
  * `routeLinePoints` in Leaflet's `[lat, lon]` pair form — the shape the map
  * surfaces hand to a polyline. Leaflet itself is NOT required: the geometry is
@@ -2597,6 +2632,7 @@ if (typeof window !== 'undefined') {
     routeLineLatLngs: routeLineLatLngs,
     routeClosedLoopLatLngs: routeClosedLoopLatLngs,
     routeClosedLoopPoints: routeClosedLoopPoints,
+    routeRoundTripWaypoints: routeRoundTripWaypoints,
     routeStopPositions: routeStopPositions,
     routeCoveredEndIndex: routeCoveredEndIndex,
     routeSteps: routeSteps,

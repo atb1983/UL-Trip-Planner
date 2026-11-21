@@ -26342,21 +26342,14 @@ function atTransportForActivity(act) {
 // it does not re-geocode.
 var AT_ROUTE_SAME_POINT_DEG = 0.01;
 function atRoundTripRouteWaypoints(draft, waypoints) {
-  var list = Array.isArray(waypoints) ? waypoints.slice() : [];
-  if (!draft || !draft.roundTrip || list.length < 2) return list;
-  var first = list[0] || null;
-  var last = list[list.length - 1] || null;
-  var firstLat = Number(first && first.lat), firstLon = Number(first && first.lon);
-  var lastLat = Number(last && last.lat), lastLon = Number(last && last.lon);
-  if (!isFinite(firstLat) || !isFinite(firstLon)) return list;
-  if (isFinite(lastLat) && isFinite(lastLon)
-      && Math.abs(lastLat - firstLat) <= AT_ROUTE_SAME_POINT_DEG
-      && Math.abs(lastLon - firstLon) <= AT_ROUTE_SAME_POINT_DEG) return list;
-  list.push({
-    lat: firstLat, lon: firstLon,
-    name: first.name || draft.originName || draft.origin || 'Start'
-  });
-  return list;
+  // ONE owner: RouteUiHelpers.routeRoundTripWaypoints, which the check-in chain
+  // reads too, so the pane's stop list and the "N of M logged" sentence cannot
+  // describe different trips (user report 2026-11-21: "0 of 2" beside 3 rows).
+  var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+  if (RH && typeof RH.routeRoundTripWaypoints === 'function') {
+    try { return RH.routeRoundTripWaypoints(draft, waypoints); } catch (_) { /* fall through */ }
+  }
+  return Array.isArray(waypoints) ? waypoints.slice() : [];
 }
 
 function globalGetActiveTripRoute() {

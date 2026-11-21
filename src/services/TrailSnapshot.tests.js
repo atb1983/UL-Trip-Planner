@@ -11,6 +11,7 @@
 
 import assert from 'node:assert/strict';
 import { readTrailSnapshot } from './TrailSnapshot.mjs';
+import { routeRoundTripWaypoints } from '../../js/route-ui-helpers.mjs';
 
 const store = new Map();
 global.window = global;
@@ -32,7 +33,8 @@ global.WaypointCheckins = {
 };
 global.RouteUiHelpers = {
   readActiveRouteWaypoints: (d) => (d && d.waypoints) || [],
-  activeRouteKey: (d) => (d && d.routeId ? String(d.routeId) : 'default')
+  activeRouteKey: (d) => (d && d.routeId ? String(d.routeId) : 'default'),
+  routeRoundTripWaypoints
 };
 
 const results = [];
@@ -88,6 +90,24 @@ test('route-backed trip has no invented Return stop', () => {
   assert.equal(snap.hasReturn, false);
   assert.equal(snap.chain.total, 2);
   assert.equal(snap.complete, true);
+});
+
+test('a round trip counts the closing stop the pane lists', () => {
+  // User report 2026-11-21: the dialer said "0 of 2 waypoints logged — check in
+  // at Start" beside a pane showing three stops. The pane applies the round-trip
+  // closing rule; the chain did not. One rule now answers both.
+  records = [{ wpId: 'a', timestamp: 1000, lat: 1, lon: 1 }];
+  const snap = readTrailSnapshot({
+    routeId: 'r-loop', roundTrip: true, originName: 'Trailhead',
+    waypoints: [
+      { id: 'a', name: 'Trailhead', lat: 40.0, lon: -3.0 },
+      { id: 'b', name: 'Finish', lat: 40.2, lon: -3.2 }
+    ]
+  });
+  assert.equal(snap.hasReturn, false, 'a route-backed trip still has no synthetic Return');
+  assert.equal(snap.waypoints.length, 3, 'the closing stop is part of the trip chain');
+  assert.equal(snap.chain.waypoints[2].name, 'Trailhead');
+  assert.equal(snap.chain.total, 3, 'so the sentence counts the same stops as the pane');
 });
 
 test('one snapshot states the running break the stores holds', () => {
