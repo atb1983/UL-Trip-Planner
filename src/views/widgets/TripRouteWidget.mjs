@@ -1044,9 +1044,12 @@
     return txt ? '<div class="tr-progress-next atf-status-bar-lbl">' + _esc(txt) + '</div>' : '';
   }
 
-  /** Ticks where the walk already passed a stop — placed by the measure THIS bar
-   *  uses (the route's own share), never by the clock: a route-share bar with
-   *  clock ticks would state two positions for one stop. */
+  /** Ticks where the walk already passed a stop — placed by the ROUTE's share,
+   *  never by the clock. Before the first check-in the bar itself measures the
+   *  trip window (the shared rule), and a stop tick left of that fill is the
+   *  honest statement: on the route you are still at the start. The marks above
+   *  are clock-placed because they are the timeline's own minutes, so each
+   *  layer states the measure it belongs to instead of borrowing the other's. */
   function _routeTicksHtml(data, stats, state) {
     var wps = (data && data.waypoints) || [];
     var legs = (stats && Array.isArray(stats.legs)) ? stats.legs : [];
@@ -1157,20 +1160,57 @@
     var label = state.complete
       ? _t('widget.tripRoute.routeComplete', 'Route complete')
       : _t('widget.tripRoute.progress', 'Progress');
-    var posLine = _positionLineHtml(data, stats, state);
+    // THE WINDOW DRIVES THE BAR UNTIL THE FIRST CHECK-IN — the Trip Dialer's own
+    // rule (user request 2026-11-21). Stop shares need records; until one lands
+    // this bar read 0% for the whole first leg and looked dead. The trip window
+    // needs no GPS, so it fills the bar and says so in the caption; from the
+    // first check-in on, the stops walked are the honest measure and the clock
+    // only tints the bar ahead/behind.
+    var win = _marksWindow(data);
+    var clockPct = null;
+    if (win) {
+      var span = win.endMs - win.startMs;
+      if (span > 0) {
+        clockPct = Math.round(Math.max(0, Math.min(100, ((Date.now() - win.startMs) / span) * 100)));
+      }
+    }
+    var doneStops = Number(state.done) || 0;
+    var barPct = (doneStops > 0 || clockPct == null) ? pct : clockPct;
+    var pace = 'on';
+    if (clockPct != null && doneStops > 0 && !state.complete) {
+      if (pct - clockPct >= 8) pace = 'ahead';
+      else if (clockPct - pct >= 8) pace = 'behind';
+    }
+    // The tint always has a word beside it (§5.2 — never colour alone).
+    var paceWord = pace === 'ahead'
+      ? _t('widget.activeTrip.status.windowAhead', 'ahead of schedule')
+      : (pace === 'behind'
+        ? _t('widget.activeTrip.status.windowBehind', 'behind schedule')
+        : _t('widget.activeTrip.status.windowOn', 'on schedule'));
     var posText = _positionLineText(data, stats, state);
+    var windowCaption = (doneStops === 0 && clockPct != null && !state.complete)
+      ? _t('dashboard.widget.tripDialer.windowProgress', '{pct}% of the trip window \u00b7 {pace}')
+        .replace('{pct}', String(barPct)).replace('{pace}', paceWord)
+      : '';
+    // The caption keeps the position line's own node class, so the check-in
+    // repaint (which rewrites .tr-progress-next) replaces the window sentence
+    // with the walk instead of leaving a stale share behind.
+    var posLine = windowCaption
+      ? '<div class="tr-progress-next atf-status-bar-lbl">' + _esc(windowCaption) + '</div>'
+      : _positionLineHtml(data, stats, state);
+    var barTxt = (doneStops === 0 && clockPct != null) ? barPct + '%' : pctTxt;
     var ticks = _routeTicksHtml(data, stats, state);
     var marks = _timelineMarksHtml(data);
-    var ariaTxt = pctTxt + (posText ? ' \u00b7 ' + posText : '');
+    var ariaTxt = barTxt + (windowCaption || posText ? ' \u00b7 ' + (windowCaption || posText) : '');
     return '<div class="tr-progress" role="group" aria-label="' + _esc(label) + '">'
       + '<div class="tr-progress-head">'
       +   '<span class="tr-progress-lbl">' + _esc(label) + '</span>'
-      +   '<span class="tr-progress-pct">' + pctTxt + '</span>'
+      +   '<span class="tr-progress-pct">' + barTxt + '</span>'
       + '</div>'
       + '<div class="tr-progress-track">'
-      +   '<div class="atf-status-bar atf-status-bar--on" role="progressbar" aria-valuemin="0" aria-valuemax="100"'
-      +     ' aria-valuenow="' + pct + '" aria-valuetext="' + _esc(ariaTxt) + '" aria-label="' + _esc(label) + '">'
-      +     '<span class="atf-status-bar-fill tr-progress-fill" style="width:' + pct + '%"></span>'
+      +   '<div class="atf-status-bar atf-status-bar--' + pace + '" role="progressbar" aria-valuemin="0" aria-valuemax="100"'
+      +     ' aria-valuenow="' + barPct + '" aria-valuetext="' + _esc(ariaTxt) + '" aria-label="' + _esc(label) + '">'
+      +     '<span class="atf-status-bar-fill tr-progress-fill" style="width:' + barPct + '%"></span>'
       +     '<span class="atf-status-bar-ticks" aria-hidden="true">' + ticks + '</span>'
       +   '</div>'
       +   (marks
@@ -1179,7 +1219,7 @@
       + '</div>'
       // ONE caption under the bar: the position line wears the bar's own label
       // class, so the block reads like the dialer's without saying it twice.
-      + (posLine || '<span class="atf-status-bar-lbl">' + _esc(pctTxt) + '</span>')
+      + (posLine || '<span class="atf-status-bar-lbl">' + _esc(barTxt) + '</span>')
       + '</div>';
   }
 
