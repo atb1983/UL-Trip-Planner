@@ -510,6 +510,19 @@ assert(/width:100%/.test(listHtml),
   'the progress bar fills to the list fraction, not the universe 28%');
 assert(listHtml.indexOf('19 of 67') === -1 && listHtml.indexOf('width:28%') === -1,
   'the closet-wide universe never reaches the footer while rows are rendered');
+// THE STRIP ASKS THE SAME QUESTION (user report 2026-11-21: the journey strip
+// read "29 of 31 packed" while the footer under the list read "29 of 29 Packed
+// (100%)"). The host feeds the Edit caption from this helper, so the two
+// numbers cannot be counts of different collections.
+const stripScope = context.packListCounts(listFooter, {
+  progress() { return { packed: 19, total: 67 }; },
+  packedKeys() { return { tent: true, stove: true, quilt: true }; },
+  packedHas(keys, name) { return !!keys[String(name).toLowerCase()]; },
+  norm(value) { return String(value).toLowerCase(); },
+});
+assert(stripScope.packed === 3 && stripScope.total === 3,
+  'the journey strip reports the same list-scoped fraction as the footer (got '
+    + stripScope.packed + ' of ' + stripScope.total + ')');
 // Nothing packed yet in the list: still the LIST that is reported, and the
 // warning state keys off it.
 const emptyListFooter = makeFooterNode(['Tent', 'Stove']);

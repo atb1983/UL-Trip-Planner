@@ -140,7 +140,7 @@ function gearPackMissingMandatory() {
 import { readTripDraftScenario, calculateScenario, deriveHydrationRows } from '/js/services/HydrationScenario.mjs';
 import { FocusTrap } from '/js/focus-trap.mjs';
 import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
-import { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, renderGearPackEditFooter, deadWeightFilterActive, deadWeightSortActive, deadWeightSummary, discoverVisiblePackNames } from '/js/widgets/GearPackEditModal.mjs';
+import { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, renderGearPackEditFooter, deadWeightFilterActive, deadWeightSortActive, deadWeightSummary, discoverVisiblePackNames, packListCounts } from '/js/widgets/GearPackEditModal.mjs';
 // The Load Map is reached from the footer's `onLoadMap` hook, so the widget is
 // an ordinary static dependency here rather than something resolved at call time.
 import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '/js/widgets/GearLoadMapWidget.mjs';
@@ -2793,11 +2793,24 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // The stage captions, re-read whenever the pack's list changes: the strip is
   // painted once, so the caption is the ONE part of a step that has to be live
   // (`updateStepMeta` in the modal controller writes these into the spans).
+  // The counts the Edit Pack footer last painted, so the strip's Edit caption
+  // states the SAME fraction as the footer under the list. `packListCounts`
+  // scopes them to the rows on screen; reading the store here instead is how the
+  // strip came to say "29 of 31 packed" above "29 of 29 Packed (100%)" (user
+  // report 2026-11-21: "they don't agree"). Null until the footer has rendered.
+  var _gpEditFooterCounts = null;
   function _gpJourneyMeta() {
-    var progress = null;
-    try { progress = gearPackChecklistProgress(); } catch (_) { progress = null; }
-    var packedN = progress ? (Number(progress.packed) || 0) : 0;
-    var totalN = progress ? (Number(progress.total) || 0) : 0;
+    var packedN = 0;
+    var totalN = 0;
+    if (_gpEditFooterCounts) {
+      packedN = Number(_gpEditFooterCounts.packed) || 0;
+      totalN = Number(_gpEditFooterCounts.total) || 0;
+    } else {
+      var progress = null;
+      try { progress = gearPackChecklistProgress(); } catch (_) { progress = null; }
+      packedN = progress ? (Number(progress.packed) || 0) : 0;
+      totalN = progress ? (Number(progress.total) || 0) : 0;
+    }
     return {
       edit: totalN > 0
         ? _tGpFormat('widget.gearpack.journey.packed', '{packed} of {total} packed', { packed: packedN, total: totalN })
@@ -11067,7 +11080,11 @@ function _gpRunPackAll(names, opts) {
         // branch reads the pack's progress seam instead. The read-only
         // CLOSED-pack summary still renders nothing: a review opened to be read
         // has no writer to caption and nowhere to navigate.
-        renderGearPackEditFooter(foot, _editModalFooterContext(tabMode, footMissing));
+        var footCtx = _editModalFooterContext(tabMode, footMissing);
+        renderGearPackEditFooter(foot, footCtx);
+        // The strip's Edit caption reads the footnote's own count (see
+        // `_gpEditFooterCounts`): one dialog, one fraction.
+        _gpEditFooterCounts = packListCounts(foot, footCtx);
       }
     },
     // The header action cluster's ONE dispatch (the host binds it once,
