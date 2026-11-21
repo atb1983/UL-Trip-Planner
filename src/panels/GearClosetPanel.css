@@ -1657,7 +1657,11 @@
 .gc-group-hdr:hover { background: rgba(255, 255, 255, 0.06); }
 .gc-group-hdr::before {
   content: ''; flex: 0 0 auto;
-  width: 6px; height: 6px; border-radius: 2px;
+  /* The group mark is a vertical TINT RAIL, not a dot/pill (user request):
+     a 3×14px line reads as a margin rule beside the section label, so the
+     family tint stays without adding a second dot-shaped glyph next to the
+     category icon. */
+  width: 3px; height: 14px; border-radius: 2px;
   background: var(--gc-group-tint, #94a3b8);
   opacity: 0.9;
 }
@@ -1714,7 +1718,9 @@
 }
 .gc-group-hdr[data-gc-depth="3"]::before {
   content: '';
-  width: 4px; height: 4px; border-radius: 50%;
+  /* Same rail as the depth-1 mark, shorter: depth is carried by the indent,
+     the rail only names the family. */
+  width: 2px; height: 10px; border-radius: 1px;
   background: var(--gc-group-tint, var(--accent, #06b6d4));
   opacity: 0.6;
 }
@@ -1762,7 +1768,9 @@
 }
 .gc-group-hdr-cell .gc-group-hdr-in::before {
   content: ''; flex: 0 0 auto;
-  width: 6px; height: 6px; border-radius: 2px;
+  /* The table's header row carries the same vertical tint rail as the grid
+     header, so the two views mark a group the same way. */
+  width: 3px; height: 14px; border-radius: 2px;
   background: var(--gc-group-tint, #94a3b8);
   opacity: 0.9;
 }
@@ -1814,7 +1822,7 @@
    beside the row instead of on its centre line. */
 .gc-group-hdr-cell[data-gc-depth="3"] .gc-group-hdr-in::before {
   content: '';
-  width: 4px; height: 4px; border-radius: 50%;
+  width: 2px; height: 10px; border-radius: 1px;
   background: var(--gc-group-tint, var(--accent, #06b6d4));
   opacity: 0.6;
 }
