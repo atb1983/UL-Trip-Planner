@@ -26416,6 +26416,46 @@ tester.group('Active Trip widget grid keeps every widget inside ONE slot', funct
     'Skyline Cards view scrolls its hourly deck inside the card');
 });
 
+// ── The dialer's next-food/water card reads the TIMELINE (user request
+// 2026-11-21): same rows, same amounts, same log keys — so a press in the
+// dialer ticks the row in the timeline instead of logging a private sip.
+tester.group('next intake: the dialer reads the timeline\u2019s own rows', function () {
+  const w = makeDefaultSandboxWindow();
+  w.globalIsPluginEnabled = function () { return true; };
+  w.isPluginEnabled = function () { return true; };
+  w.HydrationScenarioCalculator = {
+    tripDraftScenario: function (d) { return d; },
+    calculate: function () { return { totalWater: 2, perPersonWaterRate: 0.5, electrolytes: 2 }; }
+  };
+  w.MealLibrary = {
+    surfaceTripKey: function () { return 'trip'; },
+    getSelection: function () { return { m1: 2 }; },
+    listLibrary: function () { return [{ id: 'm1', name: 'Oats & nuts' }]; }
+  };
+  // A LIVE trip: the advice rows are the plan's recommended times, so the
+  // builder only spreads them once the trip has actually started (the same
+  // fixture the intake-advice test above uses).
+  const started = Date.now() - 3600000;
+  const draft = { startDate: new Date(started).toISOString(), durationDays: 1, createdAt: new Date(started - 86400000).toISOString() };
+  w.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+  w.localStorage.setItem('mission_deployed_at', String(started));
+  const sb = runOrchestratorInSandbox(w);
+  tester.assert(typeof sb.window.atTimelineNextIntake === 'function',
+    'the dialer seam exists on the window');
+  const now = Date.now();
+  const built = sb.window.atBuildTripTimelineRows(draft, {}, now, null)
+    .filter(function (r) { return r.kind === 'intakeAdvice' && r.at > now; });
+  const rows = sb.window.atTimelineNextIntake(now, 3);
+  tester.assert(rows.length > 0 && rows.length <= 3,
+    'it answers the next few recommendations (got ' + rows.length + ')');
+  tester.assert(rows.every(function (r) { return built.some(function (b) { return b.at === r.at; }); }),
+    'each one is a row the timeline itself builds');
+  tester.assert(rows.every(function (r) { return /^advice-[a-zA-Z]+-\d+-\d+$/.test(r.key); }),
+    'each carries the row\u2019s own log key (got ' + JSON.stringify(rows.map(function (r) { return r.key; })) + ')');
+  tester.assert(new Set(rows.map(function (r) { return r.kind; })).size === rows.length,
+    'one per kind, never the same advice twice');
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {

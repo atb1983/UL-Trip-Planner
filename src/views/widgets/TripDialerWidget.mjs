@@ -2856,6 +2856,20 @@ function _draftCardHtml(locale, draft) {
 // How many dashboard cards the feed surfaces before summarising the rest.
 var DASH_SUGGESTION_CAP = 4;
 
+// The intake row the "Next on the Trail" card's Log button writes. Set at
+// RENDER, because the press must log the amount the card stated — asking the
+// timeline again a second later could name the following row. Module scope, so
+// a remount between the paint and the press keeps the subject.
+var _tpPendingIntake = null;
+function _tpSetPendingIntake(entry) { _tpPendingIntake = entry || null; }
+function _tpTodayISO() {
+  try {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+      + '-' + String(d.getDate()).padStart(2, '0');
+  } catch (_) { return ''; }
+}
+
 // Sky & light opportunities moved here from the Insights card (user request
 // 2026-11). They are positive, time-boxed conditions — not warnings — so they
 // belong in the Trip Dialer's suggestion carousel instead of competing with
@@ -4749,6 +4763,44 @@ function mountTripDialerWidget(slotEl, props) {
       } catch (_) {}
     }
   } else if (phase === 'active') {
+    // next_intake: the TIMELINE's own advice, so the dialer and the timeline
+    // tab can never suggest different sips (user request 2026-11-21). The rows,
+    // the amounts, the times and the log key are the timeline's; the press
+    // writes the same consumption key its row does, so logging here ticks the
+    // row there.
+    var _tlIntake = [];
+    if (isPluginEnabled('hydrationNutrition')) {
+      try {
+        if (typeof window !== 'undefined' && typeof window.atTimelineNextIntake === 'function') {
+          _tlIntake = window.atTimelineNextIntake(Date.now(), 3) || [];
+        }
+      } catch (_) { _tlIntake = []; }
+    }
+    if (_tlIntake.length) {
+      _tpSetPendingIntake(_tlIntake[0]);
+      var _intakeLines = [];
+      for (var _ii = 0; _ii < _tlIntake.length; _ii++) {
+        var _ie = _tlIntake[_ii] || {};
+        var _ieClock = '';
+        try {
+          _ieClock = new Date(Number(_ie.at)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        } catch (_) { _ieClock = ''; }
+        _intakeLines.push('<span class="tp-sug-line">'
+          + (_ieClock ? _esc(_ieClock) + ' \u00B7 ' : '') + _esc(String(_ie.label || '')) + '</span>');
+      }
+      sugs.push({
+        cls: 'tp-tint-emerald', icon: _tpI('svgCloudRain', '\uD83D\uDCA7'), id: 'tp-sug-next-intake',
+        title: _t(locale, 'dashboard.widget.tripDialer.titleNextIntake', 'Next on the Trail'),
+        html: '<span class="tp-sug-lines">' + _intakeLines.join('') + '</span>',
+        actionCls: 'tp-btn-action',
+        actionLabel: _t(locale, 'dashboard.widget.tripDialer.actIntakeLog', 'Log it'),
+        actionId: 'tp-act-intake-log',
+        action2Cls: 'tp-btn-action tp-btn-sec',
+        action2Label: _t(locale, 'dashboard.widget.tripDialer.actIntakeTimeline', 'Timeline'),
+        action2Id: 'tp-act-intake-timeline',
+        dismissId: 'tp-dsm-next-intake', rule: 'next_intake', weight: 92
+      });
+    }
     // sunset_pitch: weather + pitch on AND a real sunset within the carry
     // window. Unknown sunset ⇒ no card: the old advisory fired at any hour
     // with no actionable target.
@@ -4881,8 +4933,11 @@ function mountTripDialerWidget(slotEl, props) {
     // its targets from the forecast, and a hydration surface on an app with no
     // weather is not a state the catalogue allows either. The action always
     // renders: a nudge with nothing to tap is a dead card.
+    // The timeline's own advice stands these two down: a card that invents a
+    // "250 ml" beside the plan's "Drink 400 ml at 10:20" is two answers to one
+    // question (see the next_intake card above).
     if (isPluginEnabled('hydrationNutrition') && isPluginEnabled('weather')
-        && !isSuggestionDismissed('water_refill')) {
+        && !_tlIntake.length && !isSuggestionDismissed('water_refill')) {
       // LOG-DRIVEN, not a standing nudge. The old copy said "log your next water
       // refill" while nothing in the app could log one, and the card fired on
       // every active trip whether you had drunk anything or not.
@@ -4941,7 +4996,7 @@ function mountTripDialerWidget(slotEl, props) {
     // Same owner as the water card above: the meal gap is the HYDRATION plugin's
     // question, so it stands down with that plugin rather than with weather.
     if (isPluginEnabled('hydrationNutrition') && isPluginEnabled('weather')
-        && !isSuggestionDismissed('food_checkin')) {
+        && !_tlIntake.length && !isSuggestionDismissed('food_checkin')) {
       var foodRes = readHydrationResult(draft);
       var kcalTrip = foodRes ? Number(foodRes.totalCalories) : 0;
       if (kcalTrip > 0) {
@@ -6642,6 +6697,31 @@ function mountTripDialerWidget(slotEl, props) {
   wireById('tp-act-water-log', function () {
     try { appendIntake({ kind: 'water', amountMl: 250 }); } catch (_) { /* no journal on this surface */ }
     mountTripDialerWidget(slotEl, props);
+  });
+
+  // The timeline's own advice, logged where it was read. The write is the SAME
+  // store the timeline's "Log as taken" toggles (`hnpConsumptionStore`), with
+  // the SAME key — so the card's press ticks the row in the timeline instead of
+  // logging a second, private intake.
+  wireById('tp-act-intake-log', function () {
+    try {
+      var entry = _tpPendingIntake;
+      var store = (typeof window !== 'undefined') ? window.hnpConsumptionStore : null;
+      if (entry && entry.key && store && typeof store.toggleConsumption === 'function') {
+        store.toggleConsumption(_tpTodayISO(), entry.key);
+      }
+    } catch (_) { /* nothing logged */ }
+    mountTripDialerWidget(slotEl, props);
+  });
+
+  // …and the row it names is one tap away, in the timeline the advice lives in.
+  wireById('tp-act-intake-timeline', function () {
+    try {
+      if (_tpPendingIntake && typeof window !== 'undefined'
+          && typeof window.atTimelineFocusRow === 'function') {
+        window.atTimelineFocusRow(Number(_tpPendingIntake.at), 'intakeAdvice');
+      }
+    } catch (_) { /* best-effort, like every other card action */ }
   });
 
   // The resupply card's numbers are the estimate's, in the panel's hero and
