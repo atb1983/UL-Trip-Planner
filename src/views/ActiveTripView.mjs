@@ -14211,7 +14211,9 @@ function atHydrateDeployBtn(canvas) {
     var activeBreak = null;
     try {
       if (state === 'active' && typeof window !== 'undefined' && window.WaypointCheckins && typeof window.WaypointCheckins.activeTripBreak === 'function') {
-        activeBreak = window.WaypointCheckins.activeTripBreak(window.localStorage, (typeof atReadTripDraft === 'function' ? atReadTripDraft() : null) || {}) || null;
+        var _brkDraft = (typeof atReadTripDraft === 'function' ? atReadTripDraft() : null)
+          || (typeof atReadRawTripDraft === 'function' ? atReadRawTripDraft() : null) || {};
+        activeBreak = window.WaypointCheckins.activeTripBreak(window.localStorage, _brkDraft) || null;
       }
     } catch (_) { activeBreak = null; }
     // A LADDER, not one nested ternary: eight conditions in one expression was
@@ -14256,7 +14258,9 @@ function atHydrateDeployBtn(canvas) {
               if (ev && ev.stopPropagation) ev.stopPropagation();
               try {
                 var WCb = window.WaypointCheckins;
-                if (WCb && typeof WCb.endTripBreak === 'function') WCb.endTripBreak(window.localStorage, (typeof atReadTripDraft === 'function' ? atReadTripDraft() : null) || {});
+                var _brkDraftEnd = (typeof atReadTripDraft === 'function' ? atReadTripDraft() : null)
+                  || (typeof atReadRawTripDraft === 'function' ? atReadRawTripDraft() : null) || {};
+                if (WCb && typeof WCb.endTripBreak === 'function') WCb.endTripBreak(window.localStorage, _brkDraftEnd);
               } catch (_) {}
             });
           }
@@ -20940,6 +20944,7 @@ function atInit() {
             atHydrateCurrentLoc(canvas, draft);
             atSyncCurrentLocChip(canvas, draft);
             if (typeof atHydrateDeployBtn === 'function') atHydrateDeployBtn(canvas, draft);
+            if (typeof atHydrateHeroTimer === 'function') atHydrateHeroTimer(canvas);
           } catch (_) { /* best-effort — never break the break flow */ }
         });
     } catch (_) {}
