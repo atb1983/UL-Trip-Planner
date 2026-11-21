@@ -455,6 +455,34 @@ async function runTests() {
       'the time rides beside the distance it belongs to');
   });
 
+  // User request 2026-11-21: a stop says so when the user's own POIs are near.
+  // The library is READ from its one cache (`td_poi_places`, PoiStore's); this
+  // panel never writes it.
+  await tester.group('5d. A stop names the user\u2019s own places within walking distance', (t) => {
+    const store = {
+      _d: { td_poi_places: JSON.stringify({ pois: [
+        { id: 'p1', name: 'Spring', lat: ROUTE.waypoints[0].lat + 0.0002, lon: ROUTE.waypoints[0].lon + 0.0002 },
+        { id: 'p2', name: 'Far hut', lat: 40.5, lon: -3.5 }
+      ] }) },
+      getItem(k) { return this._d[k] || null; },
+      setItem(k, v) { this._d[k] = String(v); },
+      removeItem(k) { delete this._d[k]; }
+    };
+    const win = runSandbox({ localStorage: store });
+    const slot = makeNode();
+    win.mountTripRouteFull(slot, { routeData: ROUTE });
+    const rows = slot.querySelector('[data-bind="trf-wps"]').innerHTML;
+    t.assert(rows.indexOf('1 POI nearby: Spring') !== -1,
+      'the stop within 300 m names the POI (got ' + rows.slice(0, 600) + ')');
+    t.assert(rows.indexOf('Far hut') === -1,
+      'a POI elsewhere in the library is not claimed as nearby');
+    const bare = runSandbox({});
+    const bareSlot = makeNode();
+    bare.mountTripRouteFull(bareSlot, { routeData: ROUTE });
+    t.assert(bareSlot.querySelector('[data-bind="trf-wps"]').innerHTML.indexOf('POI nearby') === -1,
+      'an empty library prints no claim at all');
+  });
+
   await tester.group('6. The map is the canonical private-host contract', (t) => {
     const seam = realMapPreviewHtml();
     const calls = [];

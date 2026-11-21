@@ -748,6 +748,45 @@
       // built from those stamps.
       var _allPrevDone = true;
       var _lockHint = _t('widget.tripRoute.checkInLocked', 'Check in the earlier stops first');
+      // A stop can have the user's own places next to it (user request
+      // 2026-11-21: "show if POIS are near by"): the global POI library is
+      // read from its one cache (`td_poi_places`, owned by PoiStore) and a POI
+      // within 300 m of the stop is named on that stop's row. Read-only — this
+      // panel never writes the library, so there is no second owner.
+      var _nearbyPoisFor = function (wp) {
+        try {
+          var lat = Number(wp && wp.lat);
+          var lon = Number(wp && (typeof wp.lon === 'number' ? wp.lon : wp.lng));
+          if (!isFinite(lat) || !isFinite(lon)) return [];
+          var raw = null;
+          var TS = (typeof window !== 'undefined') ? window.TripDialedStorage : null;
+          if (TS && typeof TS.get === 'function') {
+            try { raw = TS.get('td_poi_places', null); } catch (_) { raw = null; }
+          }
+          if (!raw && typeof window !== 'undefined' && window.localStorage) {
+            try {
+              raw = window.localStorage.getItem('tripdialed.storage.v1.td_poi_places')
+                || window.localStorage.getItem('td_poi_places');
+            } catch (_) { raw = null; }
+          }
+          var rec = raw;
+          if (typeof raw === 'string') { try { rec = JSON.parse(raw); } catch (_) { rec = null; } }
+          var pois = (rec && Array.isArray(rec.pois)) ? rec.pois : (Array.isArray(rec) ? rec : []);
+          var out = [];
+          var rad = function (d) { return d * Math.PI / 180; };
+          for (var pi = 0; pi < pois.length && out.length < 4; pi++) {
+            var p = pois[pi];
+            if (!p || typeof p.lat !== 'number' || typeof p.lon !== 'number') continue;
+            var dLat = rad(p.lat - lat);
+            var dLon = rad(p.lon - lon);
+            var h = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+              + Math.cos(rad(lat)) * Math.cos(rad(p.lat)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            var km = 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+            if (km <= 0.3) out.push({ name: String(p.name || '').trim(), km: km });
+          }
+          return out;
+        } catch (_) { return []; }
+      };
       var _wpElevOf = function (wp) {
         if (!wp) return null;
         var e = (typeof wp.elev === 'number') ? wp.elev
@@ -839,6 +878,20 @@
             if (_ct.length) _campLbl += ' · ' + _ct.join(' · ');
           }
           metaParts.push(_campLbl);
+        }
+        // Nearby places are a FACT, not a figure to estimate: named when the
+        // library holds one within walking distance of this stop, silent
+        // otherwise (no "0 POIs" noise on every row).
+        var _poisNear = _nearbyPoisFor(wps[i]);
+        if (_poisNear.length) {
+          var _poiNames = [];
+          for (var _pni = 0; _pni < _poisNear.length && _poiNames.length < 3; _pni++) {
+            if (_poisNear[_pni].name) _poiNames.push(_poisNear[_pni].name);
+          }
+          var _poiLbl = (_poisNear.length === 1
+            ? _t('widget.tripRoute.poiNearbyOne', '1 POI nearby')
+            : _t('widget.tripRoute.poiNearby', '{n} POIs nearby').replace('{n}', String(_poisNear.length)));
+          metaParts.push(_poiNames.length ? (_poiLbl + ': ' + _poiNames.join(', ')) : _poiLbl);
         }
         var meta = metaParts.length ? metaParts.join(' · ') : (_wpCoords(wps[i]) ? '' : _t('widget.tripRouteFull.noCoords', 'No coordinates'));
         var wpName = (wps[i] && wps[i].name) || _t('widget.tripRoute.stop', 'Stop');
