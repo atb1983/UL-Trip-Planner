@@ -64,6 +64,9 @@ async function main() {
     ['—', '', '', 'Keys', '41', '', '', '', 'Shelter'],
     // A file's own activity word that is not canonical: dropped, not stored.
     ['—', '', '', 'Camp Stove', '90', '', 'camping', '', 'Shelter'],
+    // A Notion list titled "Accessory · Detail": the title is the accessory
+    // group, so its rows file as Clothing > Accessories (user report).
+    ['—', 'Accessory · Detail', '', 'Red Sunglasses', '25', '', '', '', 'Shelter'],
   ];
 
   dialogs.globalTriggerSyncFromModal();
@@ -126,6 +129,13 @@ async function main() {
   assert.ok(campRow, 'the row with a non-canonical activity is uploaded');
   assert.equal(campRow[col('bestForActivity')], '',
     'an unmapped activity word is dropped, never stored as a made-up activity');
+
+  const shadesRow = rows.find((r) => r[col('item')] === 'Red Sunglasses');
+  assert.ok(shadesRow, 'the accessory-list row is uploaded');
+  assert.equal(shadesRow[col('category')], 'Clothing 🧥',
+    'an "Accessory · Detail" list files sunglasses under Clothing');
+  assert.equal(shadesRow[col('subcategory')], 'Clothing 🧥>Accessories',
+    'and under the canonical Accessories sub (got ' + shadesRow[col('subcategory')] + ')');
   const schemas = await import(pathToFileURL(path.join(__dirname, '../../server/rpc-schemas.js')).href);
   const S = schemas.rpcSchemas || schemas.default || schemas;
   const parsedBatch = S.importGearBatch.safeParse([calls[0].headers, calls[0].rows, true]);
