@@ -551,17 +551,35 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     try {
       var spineFormsHost = canvasEl.querySelector('.td-canvas-forms');
       if (spineFormsHost) {
-        canvasEl._tdSpineObserver = new ResizeObserver(function () {
-          tdLayoutSpine(canvasEl);
-          tdSyncSidebarHeight(canvasEl);
-          tdSyncScrollCushion(canvasEl);
+        // Deferred one frame per burst, never inline: all three calls WRITE
+        // sizes into the very elements being observed (the rail's height, the
+        // sidebar cap, the form's bottom cushion), so running them inside the
+        // delivery re-arms the observer while its own loop is still draining —
+        // which is exactly what the browser reports as "ResizeObserver loop
+        // completed with undelivered notifications". A frame later the write
+        // and the measurement are two separate passes and the loop empties.
+        var observer = new ResizeObserver(function () {
+          if (canvasEl._tdSpineRaf) return;
+          var run = function () {
+            canvasEl._tdSpineRaf = 0;
+            if (canvasEl._tdSpineObserver !== observer) return;  // torn down
+            if (canvasEl.isConnected === false) return;
+            tdLayoutSpine(canvasEl);
+            tdSyncSidebarHeight(canvasEl);
+            tdSyncScrollCushion(canvasEl);
+          };
+          try {
+            canvasEl._tdSpineRaf = (typeof requestAnimationFrame === 'function')
+              ? requestAnimationFrame(run) : setTimeout(run, 16);
+          } catch (_) { canvasEl._tdSpineRaf = 0; }
         });
-        canvasEl._tdSpineObserver.observe(spineFormsHost);
+        canvasEl._tdSpineObserver = observer;
+        observer.observe(spineFormsHost);
         // Watch the canvas scroller too — shell chrome (topbar/header/
         // footer) changing resizes it, which must re-cap the sidebar +
         // re-cushion the form.
         if (tdSideScroller && typeof tdSideScroller.nodeType === 'number' && tdSideScroller.nodeType === 1) {
-          canvasEl._tdSpineObserver.observe(tdSideScroller);
+          observer.observe(tdSideScroller);
         }
       }
     } catch (_) { /* best-effort — a failed observer just leaves the rail
@@ -1202,10 +1220,26 @@ function lockEnvCardHeight(slotEl, card) {
     } catch (_) { /* no layout to measure */ }
   };
   apply();
+  // The observer WRITES minHeight on the card it observes, so it must never run
+  // inside its own delivery: measuring the new height, raising the floor and
+  // setting minHeight in one callback re-arms the same observer before the
+  // loop drains ("ResizeObserver loop completed with undelivered
+  // notifications"). Deferring to the next frame coalesces a burst of
+  // notifications into one measure, after the layout the write itself caused.
+  var pending = false;
+  var scheduleApply = function () {
+    if (pending) return;
+    pending = true;
+    var run = function () { pending = false; apply(); };
+    try {
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+      else setTimeout(run, 16);
+    } catch (_) { pending = false; }
+  };
   try {
     if (typeof ResizeObserver === 'function') {
       if (!card.__tdEnvHeightRO) {
-        card.__tdEnvHeightRO = new ResizeObserver(function () { apply(); });
+        card.__tdEnvHeightRO = new ResizeObserver(function () { scheduleApply(); });
         card.__tdEnvHeightRO.observe(card);
       }
     } else if (typeof setTimeout === 'function') {
