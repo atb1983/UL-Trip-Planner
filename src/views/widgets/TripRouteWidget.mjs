@@ -884,7 +884,7 @@
     var modeHtml = mode.label
       ? '<div class="tr-stat tr-stat--mode" title="' + _esc(_t('widget.tripRoute.transportMode', 'Transport mode')) + '">'
         + '<div class="tr-stat-val tr-stat-mode-val">' + _esc(mode.emoji) + ' ' + _esc(mode.label) + '</div>'
-        + '<div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.mode', 'Mode')) + '</div>'
+        + '<div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.mode', 'Directions')) + '</div>'
         + '</div>'
       : '';
     var startOnlyHtml = '';

@@ -597,7 +597,7 @@ const tester = new SimpleTester();
     const modeIdx = html.indexOf('class="tr-stat tr-stat--mode"');
     t.assert(statsIdx !== -1 && modeIdx > statsIdx && html.indexOf('class="tr-wp-row"') === -1,
       'the mode cell sits inside the strip, and no waypoint row follows it (read-only card)');
-    t.assert(html.indexOf('>Mode</div>') !== -1 || html.indexOf('Mode</div>') !== -1,
+    t.assert(html.indexOf('>Directions</div>') !== -1 || html.indexOf('Directions</div>') !== -1,
       'the mode cell is labelled (widget.tripRoute.mode)');
     // Unknown mode → cell omitted entirely (never a dead cell).
     const slot2 = createMockElement('div');
