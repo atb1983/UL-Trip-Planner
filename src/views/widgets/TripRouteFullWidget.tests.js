@@ -351,7 +351,7 @@ async function runTests() {
     // The label node is only written on the estimate path (the tile's own
     // template markup carries the plain label), so "no marker" reads as
     // "never re-labelled".
-    t.assert(slot.querySelector('[data-bind="trf-dur-lbl"]').textContent !== 'Duration est.',
+    t.assert(slot.querySelector('[data-bind="trf-dur-lbl"]').textContent === 'Plan duration',
       'and the label carries no est. marker');
 
     // The same trip with no routing ETA: the estimate prices it.
@@ -362,7 +362,7 @@ async function runTests() {
     const shown = slot2.querySelector('[data-bind="trf-dur"]').textContent;
     t.assert(/^~\d/.test(shown),
       'a route with no ETA prints the ~ estimate (got ' + shown + ')');
-    t.assert(slot2.querySelector('[data-bind="trf-dur-lbl"]').textContent === 'Duration est.',
+    t.assert(slot2.querySelector('[data-bind="trf-dur-lbl"]').textContent === 'Plan duration est.',
       'the tile labels it as an estimate');
 
     // No located stops at all → the panel's own empty state, never a priced
@@ -415,7 +415,7 @@ async function runTests() {
       'the closing stop states it is the return to the start');
     t.assert((rows.match(/>Trailhead</g) || []).length === 1,
       'the origin is printed once, not twice under the same name');
-    t.assert(rows.indexOf('aria-label="Check In Destination · Return to start') !== -1,
+    t.assert(rows.indexOf('aria-label="Check in · Return to start') !== -1,
       'and its accessible name uses the same words');
     // A one-way route keeps its destination name — nothing is relabelled just
     // because the row is last.
@@ -995,14 +995,16 @@ async function runTests() {
     const slot = makeNode();
     win.mountTripRouteFull(slot, { routeData: ROUTE });
     const legend = slot.querySelector('[data-bind="trf-legend"]');
-    t.assert(legend && /trf-legend-dash--done|trf-legend-dash"/.test(legend.innerHTML),
-      'the map key renders');
-    t.assert(/Checked in/.test(legend.innerHTML) && /Ahead/.test(legend.innerHTML),
-      'it names both halves');
+    t.assert(legend && /trf-legend-dash/.test(legend.innerHTML) && /trf-legend-bar/.test(legend.innerHTML),
+      'the map key renders its bar and swatches');
+    t.assert(/Ahead/.test(legend.innerHTML), 'it names the ground ahead');
+    t.assert(!/Checked in/.test(legend.innerHTML),
+      'and withholds the walked swatch until something is actually walked');
     t.assert(/Next: /.test(legend.innerHTML), 'and names the stop that is next');
 
     slot._trfCheckIn(0);
     slot._trfCheckIn(1);
+    t.assert(/Checked in/.test(legend.innerHTML), 'the walked swatch appears with the green line');
     t.assert(splits.length >= 3, 'the track is re-drawn on each check-in, not only on mount');
     t.assert(splits.some((v) => typeof v === 'number' && v > 0),
       'and the split moves into the route as stops are reached');
