@@ -366,6 +366,169 @@ function normalizeSubcategoryValue(value) {
   return value;
 }
 
+// ═══ Import classification — a foreign CSV's vocabulary → canonical pair ═══
+// PackWizard, LighterPack and personal sheets name a row by the thing it IS
+// ('1-layer', 'pants', 'hat', 'stakes', 'electronics'), not by this app's
+// (category, subcategory) pair. Deciding which canonical group that vocabulary
+// means is taxonomy knowledge — the same reason `resolveCategory` lives here —
+// so the import dialog asks this module through the bridge it already reads for
+// every other taxonomy question, instead of keeping a second copy of the enum.
+//
+// The rules are ordered and first-match-wins. '2-layer 3-layer' resolves to the
+// OUTERMOST layer (Shell), because a garment built as both is worn as a shell.
+// A miss returns null ON PURPOSE: the caller still has a name detector, and only
+// when that declines too does the row land under Other. A guess here would make
+// "no match" indistinguishable from a match (user request: an item the importer
+// cannot place is 'Other').
+const IMPORT_CATEGORY_RULES = Object.freeze([
+  // Feet, legs, hands and head first: 'waterproof pants', 'gaiters' and 'arm
+  // warmers' are garments, so a broader rule ahead of them would misfile them.
+  { re: /\b(socks?|injinji)\b/, category: 'Clothing', sub: 'Socks' },
+  { re: /\b(shoes?|sandals?|boots?|footwear|flip[ -]?flops?|gaiters?|shoe covers?|cleats?|crampons?|microspikes?)\b/, category: 'Clothing', sub: 'Shoes' },
+  { re: /\b(pants?|trousers?|shorts?|leggings?|leggins?|tights?)\b/, category: 'Clothing', sub: 'Bottoms' },
+  { re: /\b(gloves?|mittens?|arm warmers?|overgloves?)\b/, category: 'Clothing', sub: 'Gloves' },
+  { re: /\b(hats?|beanies?|caps?|balaclavas?|buffs?|headbands?|visors?|sombreros?|neck warmers?|bandanas?|sunglasses)\b/, category: 'Clothing', sub: 'Accessories' },
+  // Underwear has no canonical sub of its own; it is the layer worn against the
+  // skin, which is exactly what Active Layer means.
+  { re: /\b(underwear|underware|boxers?|briefs?|bras?)\b/, category: 'Clothing', sub: 'Active Layer' },
+  { re: /\b(softshells?|hardshells?|windbreakers?|wind ?shells?|rain ?shells?|shells?)\b/, category: 'Clothing', sub: 'Shell' },
+  // Sleep
+  { re: /\b(sleeping bags?|quilts?|sleep(?:ing)? liners?|sleep sacks?|bivy (?:bag|cover))\b/, category: 'Sleep', sub: 'Bag' },
+  { re: /\b(sleeping pads?|sleep(?:ing)? mats?|air ?mats?|mattress|pads?)\b/, category: 'Sleep', sub: 'Pad' },
+  { re: /\bpillows?\b/, category: 'Sleep', sub: 'Accessories' },
+  // Shelter. Stakes before tents: 'tent stakes' names the stakes, and the tent
+  // rule would otherwise claim it on the strength of the first word.
+  { re: /\b(stakes?|pegs?|guylines?|guy lines?|clips?)\b/, category: 'Shelter', sub: 'Stakes' },
+  { re: /\b(tents?|bivy|bivvy|tarp ?tents?)\b/, category: 'Shelter', sub: 'Tent' },
+  { re: /\b(tarps?|ponchos?)\b/, category: 'Shelter', sub: 'Tarp' },
+  { re: /\b(footprints?|groundsheets?|ground sheets?)\b/, category: 'Shelter', sub: 'Groundsheet' },
+  // Carry — the pack and its two accessories are separate filing targets.
+  { re: /\bpack liners?\b/, category: 'Backpack', sub: 'Pack Liner' },
+  { re: /\b(rain covers?|pack covers?|backpack covers?|waterproof covers?)\b/, category: 'Backpack', sub: 'Waterproof Cover' },
+  { re: /\b(backpacks?|rucksacks?|daypacks?|fastpacks?)\b/, category: 'Backpack', sub: 'Pack' },
+  { re: /^\s*packs?\s*$/, category: 'Backpack', sub: 'Pack' },
+  { re: /\b(waist bags?|hip belts?|chest bags?|fanny packs?|hip packs?)\b/, category: 'Backpack', sub: 'Other' },
+  // Cook & Hydration
+  { re: /\b(water filters?|filters?|purifiers?)\b/, category: 'Cook & Hydration', sub: 'Filter' },
+  { re: /\b(water bottles?|bottles?|water bladders?|bladders?|water pouches?|flasks?|canteens?|hydration)\b/, category: 'Cook & Hydration', sub: 'Bottle' },
+  { re: /\b(pots?|pans?|cups?|mugs?|sporks?|spoons?|forks?|bowls?|cookware|teapots?|kettles?|containers?|cutlery)\b/, category: 'Cook & Hydration', sub: 'Cookware' },
+  { re: /\b(stoves?|burners?|fuel|canisters?)\b/, category: 'Cook & Hydration', sub: 'Stove' },
+  { re: /\b(foods?|meals?|snacks?|rations?)\b/, category: 'Cook & Hydration', sub: 'Food' },
+  // Essentials
+  { re: /\b(headlamps?|flash ?lights?|torches?|lights?|lamps?|head lights?)\b/, category: 'Essentials', sub: 'Headlamp' },
+  { re: /\b(first aid|med ?kit|medkit|survival|whistles?|tick card)\b/, category: 'Essentials', sub: 'First Aid' },
+  { re: /\b(repair|tools?|multi ?tools?|multitools?|knives?|knife|shovels?|spades?|pumps?|screwdrivers?|wrenches?|pliers?)\b/, category: 'Essentials', sub: 'Repair' },
+  { re: /\b(sun ?protect(?:ion)?|sunscreens?|sun cream|lip balm|balsam|spf)\b/, category: 'Essentials', sub: 'Sun Protection' },
+  { re: /\b(navigation|compass|maps?|gps)\b/, category: 'Essentials', sub: 'Navigation' },
+  { re: /\b(mobile|phones?|smartphones?)\b/, category: 'Essentials', sub: 'Mobile' },
+]);
+
+/** Lowercase a category cell for matching: emoji, underscores and repeated
+ *  whitespace are separators, not part of the word. */
+function _importLabel(raw) {
+  return String(raw == null ? '' : raw)
+    .replace(/\p{Extended_Pictographic}/gu, ' ')
+    .replace(/[\uFE0F\u200D]/g, ' ')
+    .replace(/_+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+/** A canonical pair in the STORED shape: emoji-suffixed category id and a
+ *  'Parent>Sub' token, which is what every closet row already carries. */
+function _importPair(categoryKey, sub) {
+  const id = storageId(categoryKey);
+  return { category: id, subcategory: sub ? (id + '>' + sub) : '' };
+}
+
+/** Which canonical Clothing layer a '1-layer' / 'layer 2' / '3-layer' cell
+ *  names, or '' when the cell is not a layer notation. */
+function _importLayer(raw) {
+  const s = _importLabel(raw);
+  if (!s) return '';
+  // Test the outermost layer first so '2-layer 3-layer' resolves the same way
+  // '3-layer' does; a garment built as both is worn as the shell.
+  if (/\b3\s*[- ]?\s*layers?\b|\blayer\s*3\b|\bl3\b/.test(s)) return 'Shell';
+  if (/\b2\s*[- ]?\s*layers?\b|\blayer\s*2\b|\bl2\b/.test(s)) return 'Static';
+  if (/\b1\s*[- ]?\s*layers?\b|\blayer\s*1\b|\bl1\b|\bbase ?layer\b/.test(s)) return 'Active Layer';
+  return '';
+}
+
+/** Waterproof OUTERWEAR, read from the item's own words: a waterproof jacket
+ *  is a Shell, waterproof trousers are Bottoms (never a shell just because the
+ *  fabric is waterproof), and 'waterproof storage bag' matches neither. */
+function _importWaterproof(text) {
+  if (!/\b(waterproof|water[- ]?repellent|water[- ]?resistant|impermeable|rainproof|hardshell|rainwear)\b/.test(text)) return '';
+  if (/\b(pants?|trousers?|shorts?|leggings?|tights?)\b/.test(text)) return 'Bottoms';
+  if (/\b(jackets?|coats?|anoraks?|smocks?|parkas?)\b/.test(text)) return 'Shell';
+  return '';
+}
+
+/**
+ * Map a CSV's category vocabulary onto this taxonomy's canonical pair.
+ *
+ * @param {string} rawCategory the row's category cell, as exported
+ * @param {string} [contextText] name + description + title, for the two rules
+ *   that cannot be answered by a construction word (pet kit, waterproof
+ *   outerwear)
+ * @returns {{category: string, subcategory: string}|null} canonical pair in
+ *   stored shape, or null when nothing here is confident — the caller decides
+ *   whether its detector or 'Other' answers next.
+ */
+function classifyImportCategory(rawCategory, contextText) {
+  const raw = _importLabel(rawCategory);
+  const text = _importLabel(contextText);
+  const both = (raw + ' ' + text).trim();
+
+  // A pet's kit is filed by the animal, not by the object's shape: a dog bowl
+  // is Companion gear rather than Cookware, and a dog jacket is not a Shell.
+  if (/\b(dogs?|pets?|puppy|puppies)\b/.test(both)) return _importPair('Companion', 'Dog Gear');
+
+  const waterproof = _importWaterproof(both);
+  if (waterproof) return _importPair('Clothing', waterproof);
+
+  const layer = _importLayer(raw);
+  if (layer) return _importPair('Clothing', layer);
+
+  // An EXACT canonical label is already ours — match it before the vocabulary
+  // table so 'Cook & Hydration' is not read as the word 'hydration' inside it.
+  // 'Backpack' is the exception: its rule below answers with the Pack sub, which
+  // is the sub a stored pack carries.
+  if (raw) {
+    const exact = Object.keys(CATEGORIES).filter((k) => _importLabel(k) === raw)[0];
+    if (exact && exact !== 'Backpack') return { category: storageId(exact), subcategory: '' };
+  }
+
+  // Only the row's own CATEGORY is matched by the vocabulary table. Words in a
+  // description ('spare socks', 'fits a 2-person tent') describe the item;
+  // they do not name its group.
+  for (let i = 0; i < IMPORT_CATEGORY_RULES.length; i++) {
+    const rule = IMPORT_CATEGORY_RULES[i];
+    if (rule.re.test(raw)) return _importPair(rule.category, rule.sub);
+  }
+
+  // Already one of ours ('Clothing', 'Shelter', 'Tent', 'Cook & Hydration'):
+  // the category carries over as written and the caller keeps the item's own
+  // subcategory, if the CSV has one.
+  if (raw) {
+    const key = normalizeCategory(rawCategory);
+    if (isCanonical(key)) return { category: storageId(key), subcategory: '' };
+  }
+
+  // No category column at all: the item's name is the only signal there is, so
+  // run the same ordered vocabulary over it (a row called 'Merino Socks' is
+  // still a pair of socks).
+  if (!raw && text) {
+    for (let i = 0; i < IMPORT_CATEGORY_RULES.length; i++) {
+      if (IMPORT_CATEGORY_RULES[i].re.test(text)) {
+        return _importPair(IMPORT_CATEGORY_RULES[i].category, IMPORT_CATEGORY_RULES[i].sub);
+      }
+    }
+  }
+  return null;
+}
+
 // Shelter elements — subcategory tokens (or name fragments) that force a
 // legacy 'Sleep' item into the 'Shelter' group. Kept here (not duplicated as
 // `if (cat === 'shelter')` special cases in consumers) so the reclassification
@@ -649,6 +812,7 @@ const GearTaxonomy = {
   correctedCategoryPair,
   normalizeSubcategory,
   normalizeSubcategoryValue,
+  classifyImportCategory,
   resolveCategory,
   isCanonical,
   label,

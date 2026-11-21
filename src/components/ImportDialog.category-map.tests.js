@@ -1,0 +1,184 @@
+/**
+ * ImportDialog.category-map.tests.js — the CSV import's category mapping.
+ *
+ * Runs ImportDialog.html's real dialog script (not a copy of its rules) against
+ * a small LighterPack-shaped file whose `category` column is the exporting
+ * app's vocabulary ('pants', '1-layer', 'hat', 'electronics'). Asserts that:
+ *   • each row lands on the canonical (category, subcategory) pair the Gear
+ *     Closet groups by, in the stored 'Parent>Sub' shape;
+ *   • 1-layer → Clothing>Active Layer and a hat → Clothing>Accessories;
+ *   • the original category is preserved as a tag, next to existing tags;
+ *   • a value the classifier does not own reaches 'Other' instead of a guess.
+ *
+ * Run with: node src/components/ImportDialog.category-map.tests.js
+ */
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+function makeElement() {
+  return {
+    style: {},
+    innerHTML: '',
+    innerText: '',
+    classList: { toggle() {}, add() {}, remove() {} },
+    setAttribute() {},
+    addEventListener() {},
+    focus() {},
+    querySelector() { return null; },
+    remove() {},
+    appendChild() {},
+    childNodes: [],
+    firstChild: null,
+  };
+}
+
+class FileReaderStub {
+  readAsText() {
+    if (typeof this.onload === 'function') this.onload({ target: { result: 'csv' } });
+  }
+}
+
+async function main() {
+  const html = fs.readFileSync(path.join(__dirname, 'ImportDialog.html'), 'utf8');
+  const start = html.indexOf('<script>');
+  const end = html.lastIndexOf('</script>');
+  assert.ok(start !== -1 && end > start, 'ImportDialog.html carries its dialog script');
+  const dialogSource = html.slice(start + '<script>'.length, end);
+
+  const taxonomySource = fs.readFileSync(path.join(__dirname, '../services/GearTaxonomy.mjs'), 'utf8')
+    .replace(/^\s*export\s+[^;]+;\s*$/gm, '');
+
+  const elements = new Map();
+  const getEl = (id) => {
+    if (!elements.has(id)) elements.set(id, makeElement());
+    return elements.get(id);
+  };
+
+  let importedItems = null;
+  let seededSheet = null;
+  const calls = [];
+  const rows = [
+    ['brand', 'category', 'description', 'item', 'weight'],
+    ['Decathlon', 'pants', '', 'Beige Pants 2 in 1', '314'],
+    ['Fila', '1-layer', '', 'Black Thermal Hoodie', '401'],
+    ['Decathlon', 'hat', '', 'Cap Trekking Gray', '51'],
+    ['AliExpress', 'electronics', '', 'Xiaomi mi 9 Lite', '155'],
+  ];
+  const parsedItems = () => ([
+    { name: 'Beige Pants 2 in 1', category: 'pants' },
+    { name: 'Black Thermal Hoodie', category: '1-layer' },
+    { name: 'Cap Trekking Gray', category: 'hat', tags: ['existing'] },
+    { name: 'Xiaomi mi 9 Lite', category: 'electronics' },
+  ]);
+
+  const window = {
+    parent: null,
+    top: null,
+    globalParseCSV: () => rows,
+    GearDataImporter: {
+      parseCSV: () => parsedItems(),
+      cacheData: async () => {},
+    },
+    // The detector defers to the taxonomy here: this test is about the CSV
+    // vocabulary, so a null detection must still yield the mapped pair.
+    globalGearDetection: { detect: () => null },
+    API: {
+      rpc: async (method, a, b) => {
+        calls.push(method);
+        if (method === 'importGearItemsBulk') importedItems = a;
+        if (method === 'seedCategoryServer') seededSheet = b;
+        if (method === 'getCategoryValuesServer') return [];
+        return { success: true };
+      },
+    },
+    globalShowToast: () => {},
+    localStorage: { setItem() {}, removeItem() {}, getItem() { return null; } },
+  };
+  window.window = window;
+
+  const sandbox = {
+    window,
+    document: {
+      getElementById: getEl,
+      createElement: () => makeElement(),
+      body: { insertAdjacentHTML() {} },
+      activeElement: null,
+    },
+    console,
+    FileReader: FileReaderStub,
+    setTimeout: (fn) => { fn(); return 0; },
+    clearTimeout: () => {},
+    setInterval: () => 0,
+    clearInterval: () => {},
+    localStorage: window.localStorage,
+    location: {},
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(taxonomySource, sandbox, { filename: 'GearTaxonomy.mjs' });
+  assert.ok(window.GearTaxonomy, 'the dialog runs with its taxonomy bridge');
+  vm.runInContext(dialogSource, sandbox, { filename: 'ImportDialog.html' });
+
+  const file = { name: 'pack.csv' };
+  await window.globalProcessOnboardingFile(file, 'gear');
+  await new Promise((resolve) => process.nextTick(resolve));
+  await window.globalStartProcessImport();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  assert.ok(Array.isArray(importedItems) && importedItems.length === 4,
+    'the dialog hands every row to the bulk import (calls=' + JSON.stringify(calls)
+      + ', rows=' + window._successCount + ', items=' + (importedItems && importedItems.length) + ')');
+  const byName = {};
+  importedItems.forEach((item) => { byName[item.name] = item; });
+
+  const pants = byName['Beige Pants 2 in 1'];
+  assert.equal(pants.category, 'Clothing 🧥', 'pants files under Clothing');
+  assert.equal(pants.subcategory, 'Clothing 🧥>Bottoms', 'pants takes the canonical Bottoms sub');
+  assert.ok(Array.isArray(pants.tags) && pants.tags.indexOf('pants') !== -1,
+    '…and the original category survives as a tag (got ' + JSON.stringify(pants.tags) + ')');
+
+  const hoodie = byName['Black Thermal Hoodie'];
+  assert.equal(hoodie.subcategory, 'Clothing 🧥>Active Layer', '1-layer is the active layer');
+  assert.ok(Array.isArray(hoodie.tags) && hoodie.tags.indexOf('1-layer') !== -1,
+    'the layer notation is kept as a tag');
+
+  const cap = byName['Cap Trekking Gray'];
+  assert.equal(cap.subcategory, 'Clothing 🧥>Accessories', 'a hat is a worn accessory');
+  assert.ok(Array.isArray(cap.tags) && cap.tags.indexOf('hat') !== -1 && cap.tags.indexOf('existing') !== -1,
+    "the CSV category joins the item's existing tags instead of replacing them");
+
+  const phone = byName['Xiaomi mi 9 Lite'];
+  assert.equal(phone.category, 'Other 📦', 'a value the classifier does not own falls back to Other');
+  assert.equal(phone.subcategory, '', '…and Other carries no invented subcategory');
+  assert.ok(Array.isArray(phone.tags) && phone.tags.indexOf('electronics') !== -1,
+    '…while still preserving what the CSV said');
+
+  // The Gear Closet renders the sheets mirror, which seedCategoryServer writes
+  // from the 2D rows — so the SAME canonical pair and tag must be on those rows,
+  // not only on the parsed objects. A file without tags/subcategory columns gets
+  // them appended rather than silently dropping the classification.
+  assert.ok(Array.isArray(seededSheet) && seededSheet.length === 5,
+    'the seed payload carries a header + every row (got ' + (seededSheet && seededSheet.length) + ')');
+  const headers = seededSheet[0].map((h) => String(h).toLowerCase());
+  const col = (name) => headers.indexOf(name);
+  assert.ok(col('category') !== -1 && col('subcategory') !== -1 && col('tags') !== -1,
+    'the seeded matrix carries category, subcategory and tags columns');
+  const seededPants = seededSheet.find((r) => r[headers.indexOf('item')] === 'Beige Pants 2 in 1');
+  assert.ok(seededPants, 'the seeded matrix contains the pants row');
+  assert.equal(seededPants[col('category')], 'Clothing 🧥', 'the SHEET row carries the canonical category');
+  assert.equal(seededPants[col('subcategory')], 'Clothing 🧥>Bottoms', '…and the canonical subcategory token');
+  assert.ok(String(seededPants[col('tags')]).split(';').indexOf('pants') !== -1,
+    '…and the original category as a tag (got ' + seededPants[col('tags')] + ')');
+  const seededPhone = seededSheet.find((r) => r[headers.indexOf('item')] === 'Xiaomi mi 9 Lite');
+  assert.equal(seededPhone[col('category')], 'Other 📦', 'an unmatched row is Other in the sheet too');
+
+  console.log('ImportDialog.category-map.tests.js: CSV category mapping + tag preservation verified');
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
