@@ -121,7 +121,7 @@
     // Check-in — the same write the Active Trip route tab performs, offered on
     // every stop that has not been checked in yet (user request: check in from
     // this panel too). 44px floor on the hit box, 28px visual pill.
-    + '.trf-wp-checkin{flex:0 0 auto;min-height:28px;padding:0 9px;display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(16,185,129,0.42);border-radius:8px;background:rgba(16,185,129,0.12);color:var(--success,#10b981);font-family:inherit;font-size:9.5px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;cursor:pointer}'
+    + '.trf-wp-checkin{flex:0 0 auto;min-height:44px;padding:0 10px;position:relative;display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(16,185,129,0.42);border-radius:8px;background:rgba(16,185,129,0.12);color:var(--success,#10b981);font-family:inherit;font-size:9.5px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;cursor:pointer}'
     + '.trf-wp-checkin:hover{background:rgba(16,185,129,0.2)}'
     + '.trf-wp-checkin:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     // A stop behind an un-checked predecessor cannot be logged yet (user request
@@ -132,7 +132,7 @@
     // Undo a check-in (user request 2026-11-21): only the stop the walk LAST
     // reached offers it, so the chain the pace log is built from never gets a
     // hole. Quiet chrome — it is a correction, not a next step.
-    + '.trf-wp-undo{flex:0 0 auto;min-height:28px;padding:0 9px;display:inline-flex;align-items:center;border:1px solid rgba(148,163,184,0.35);border-radius:8px;background:rgba(148,163,184,0.1);color:var(--text-secondary,#94a3b8);font-family:inherit;font-size:9.5px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;cursor:pointer}'
+    + '.trf-wp-undo{flex:0 0 auto;min-height:44px;padding:0 10px;position:relative;display:inline-flex;align-items:center;border:1px solid rgba(148,163,184,0.35);border-radius:8px;background:rgba(148,163,184,0.1);color:var(--text-secondary,#94a3b8);font-family:inherit;font-size:9.5px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;cursor:pointer}'
     + '.trf-wp-undo:hover{background:rgba(148,163,184,0.2);color:#e2e8f0}'
     + '.trf-wp-undo:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     // The MAP KEY (user request 2026-11-21: "show what it is next"). The walked
@@ -142,6 +142,7 @@
     + '.trf-legend-key{display:inline-flex;align-items:center;gap:5px}'
     + '.trf-legend-dash{display:inline-block;width:16px;height:0;border-top:2px solid #10b981}'
     + '.trf-legend-dash--ahead{border-top:2px dashed #94a3b8}'
+    + '.trf-legend-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#06b6d4;border:1px solid #fff;box-shadow:0 0 0 1px rgba(6,182,212,0.35)}'
     + '.trf-legend-next{margin-left:auto;font-weight:800;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}'
     // What is STILL AHEAD (audit 2026-11-21): the pane knows the route and the
     // check-ins, so it states distance, time and stops left instead of making
@@ -1126,21 +1127,22 @@
         var wpLabel = _wpIsReturnToOrigin
           ? _t('widget.tripRoute.returnToStart', 'Return to start')
           : wpName;
-        var rowCheckInLabel = checkInLabel;
+        var rowCheckInText = checkInLabel || _t('widget.tripRoute.checkIn', 'Check in');
+        var rowCheckInAriaLabel = _t('widget.tripRoute.checkIn', 'Check in');
         if (data && data._derivedReturnTrip && wps.length === 2) {
           var startPid = _wpId(WC, wps[0], 0);
           var departedNow = !!(now && now.passed && now.passed[startPid]);
-          rowCheckInLabel = (i === 0 && !departedNow)
+          rowCheckInAriaLabel = (i === 0 && !departedNow)
             ? _t('widget.activeTrip.route.checkInStart', 'Check In at Start')
             : _t('widget.activeTrip.route.checkInReturn', 'Check In Return');
           // When departed, start row is done (no button) and return row gets return label.
-          if (i === 0 && departedNow) rowCheckInLabel = _t('widget.activeTrip.route.checkInStart', 'Check In at Start');
+          if (i === 0 && departedNow) rowCheckInAriaLabel = _t('widget.activeTrip.route.checkInStart', 'Check In at Start');
         } else if (i === wps.length - 1 && wps.length > 1) {
-          rowCheckInLabel = _t('widget.activeTrip.route.checkInDestination', 'Check In Destination');
+          rowCheckInAriaLabel = _t('widget.activeTrip.route.checkInDestination', 'Check In Destination');
         }
         // Word-order-safe accessible name: the visible label first, then the
         // stop it belongs to (WCAG 2.5.3: the visible text starts the name).
-        var checkInAria = rowCheckInLabel + ' · ' + wpLabel;
+        var checkInAria = rowCheckInAriaLabel + ' · ' + wpLabel;
         rows += '<div class="' + cls + '" role="listitem">'
           + '<span class="trf-wp-idx" aria-hidden="true">' + (i + 1) + '</span>'
           + '<div class="trf-wp-body">'
@@ -1160,7 +1162,7 @@
               + (_allPrevDone ? '' : ' trf-wp-checkin--locked') + '" data-trf-wp-idx="' + i
               + '"' + (_allPrevDone ? '' : ' disabled aria-disabled="true" title="' + _esc(_lockHint) + '"')
               + ' aria-label="' + _esc(checkInAria + (_allPrevDone ? '' : ' — ' + _lockHint)) + '">'
-              + _esc(rowCheckInLabel) + '</button>')
+              + _esc(rowCheckInText) + '</button>')
         + '</div>';
         if (!doneMark) _allPrevDone = false;
       }
@@ -1230,6 +1232,8 @@
       for (var i = 0; i < wps.length; i++) {
         if (!(now && now.passed && now.passed[_wpId(WC, wps[i], i)])) { nextIdx = i; break; }
       }
+      var youKey = _t('widget.tripRoute.legendYou', 'You');
+      var hasPos = !!(slotEl && slotEl.querySelector && slotEl.querySelector('.td-leaflet-pos-icon'));
       var doneKey = _t('widget.tripRoute.legendDone', 'Checked in');
       var aheadKey = _t('widget.tripRoute.legendAhead', 'Ahead');
       // A completed chain has nothing ahead, so its key states only the walked
@@ -1237,7 +1241,10 @@
       var nextTxt = nextIdx >= 0
         ? _t('widget.tripRoute.legendNext', 'Next: {name}').replace('{name}', rowName(nextIdx))
         : _t('widget.tripRoute.legendAllDone', 'All stops checked in');
-      legendEl.innerHTML = '<span class="trf-legend-key">'
+      legendEl.innerHTML = (hasPos
+          ? '<span class="trf-legend-key"><span class="trf-legend-dot" aria-hidden="true"></span>' + _esc(youKey) + '</span>'
+          : '')
+        + '<span class="trf-legend-key">'
           + '<span class="trf-legend-dash" aria-hidden="true"></span>' + _esc(doneKey) + '</span>'
         + (nextIdx >= 0
           ? '<span class="trf-legend-key">'
@@ -1245,9 +1252,12 @@
           : '')
         + '<span class="trf-legend-next" data-bind="trf-legend-next">' + _esc(nextTxt) + '</span>';
       if (typeof legendEl.setAttribute === 'function') {
+        var ariaParts = [];
+        if (hasPos) ariaParts.push(youKey);
+        ariaParts.push(doneKey + (nextIdx >= 0 ? ', ' + aheadKey : ''));
         legendEl.setAttribute('aria-label', _t('widget.tripRoute.legendAria',
-          'Map key: {done} (solid green), {ahead} (dashed grey). {next}')
-          .replace('{done}', doneKey).replace('{ahead}', aheadKey).replace('{next}', nextTxt));
+          'Map key: {parts}. {next}')
+          .replace('{parts}', ariaParts.join(', ')).replace('{next}', nextTxt));
       }
     }
 
