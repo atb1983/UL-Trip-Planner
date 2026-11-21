@@ -753,6 +753,11 @@
     try { saveCheckins(next, st); } catch (_) {
       return Object.assign({}, none, { routeKey: routeKey, wpId: wpId, checkins: existing });
     }
+    // A check-in means the user is moving again — end any running break for this route.
+    try {
+      var _brList = loadBreaks(st, routeKey) || [];
+      if (activeBreak(_brList, routeKey)) saveBreaks(endBreak(_brList, routeKey, at), st);
+    } catch (_) { /* break end is best-effort; check-in already recorded */ }
     return { ok: true, skipped: false, returned: returned, wpId: wpId, routeKey: routeKey, checkins: next };
   }
 
