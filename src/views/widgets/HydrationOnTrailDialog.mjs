@@ -163,6 +163,173 @@
   }
 
   /**
+   * The day's water LEDGER. A refill ADDS water to the pack; a "used" entry
+   * takes water out that no planned bottle accounts for. Both are water events
+   * in the day's intake log under the ledger's own label, so a refill never
+   * marks a planned bottle drunk and a sip never credits one (user request
+   * 2026-11-21: "you found a fountain and you filled in your water supply").
+   */
+  var REFILL_LABEL = 'Water refill';
+  var USE_LABEL = 'Water used';
+
+  function sumLedgerMl(entries, label) {
+    var list = Array.isArray(entries) ? entries : [];
+    var want = String(label || '');
+    var ml = 0;
+    for (var i = 0; i < list.length; i++) {
+      var e = list[i];
+      if (!e || e.kind !== 'water') continue;
+      if (String(e.source || '') !== INTAKE_SOURCE) continue;
+      if (String(e.label || '') !== want) continue;
+      var n = Number(e.amountMl);
+      if (isFinite(n) && n > 0) ml += n;
+    }
+    return ml;
+  }
+
+  /**
+   * What is in the pack right now: the plan's carry, plus every refill logged
+   * today, minus what has been drunk. `leftL` never goes below zero — a deficit
+   * is the plan's problem, not a negative bottle.
+   */
+  function onTrailSupply(items, state, progress, entries) {
+    var totals = onTrailTotals(items, state, progress);
+    var refillMl = sumLedgerMl(entries, REFILL_LABEL);
+    var usedMl = sumLedgerMl(entries, USE_LABEL);
+    var round = function (v) { return Math.round(v * 100) / 100; };
+    return {
+      totalL: totals.waterTotalL,
+      loggedL: totals.waterLoggedL,
+      refillL: round(refillMl / 1000),
+      usedL: round(usedMl / 1000),
+      leftL: round(Math.max(0, totals.waterTotalL + refillMl / 1000 - totals.waterLoggedL - usedMl / 1000)),
+      refillMl: refillMl
+    };
+  }
+
+  /** Found water: add it to today's supply. Returns the millilitres added. */
+  function logOnTrailRefill(ml) {
+    return _logLedger(REFILL_LABEL, ml);
+  }
+
+  /** Drank water that no planned bottle accounts for: take it out of supply. */
+  function logOnTrailUse(ml) {
+    return _logLedger(USE_LABEL, ml);
+  }
+
+  function _logLedger(label, ml) {
+    var amount = Math.round(Number(ml));
+    if (!(amount > 0)) return 0;
+    var J = _journal();
+    if (!J || typeof J.appendIntake !== 'function') return 0;
+    try {
+      J.appendIntake({ kind: 'water', amountMl: amount, source: INTAKE_SOURCE, label: label });
+    } catch (_) { return 0; }
+    _announceConsumption();
+    return amount;
+  }
+
+  /**
+   * Take back the last refill: removes the newest refill entry only, so pressing
+   * it twice walks back two refills rather than wiping the day.
+   * Returns the millilitres removed.
+   */
+  function undoOnTrailRefill() {
+    var J = _journal();
+    if (!J || typeof J.removeIntake !== 'function') return 0;
+    var entries = _readIntake();
+    var list = Array.isArray(entries) ? entries : [];
+    var target = null;
+    for (var i = list.length - 1; i >= 0; i--) {
+      var e = list[i];
+      if (!e || e.kind !== 'water') continue;
+      if (String(e.source || '') !== INTAKE_SOURCE) continue;
+      if (String(e.label || '') !== REFILL_LABEL) continue;
+      target = e;
+      break;
+    }
+    if (!target) return 0;
+    var ml = Number(target.amountMl);
+    try {
+      // By ID where the store has one, so the NEWEST refill goes even when the
+      // day holds several; the criteria fallback still removes exactly one.
+      J.removeIntake(target.id
+        ? { id: target.id }
+        : { kind: 'water', source: INTAKE_SOURCE, label: REFILL_LABEL, limit: 1 });
+    } catch (_) { return 0; }
+    _announceConsumption();
+    return (isFinite(ml) && ml > 0) ? ml : 0;
+  }
+
+  function _supplyForToday() {
+    var items = _items();
+    return onTrailSupply(items, _dayState(todayISO()), _progress(items), _readIntake());
+  }
+
+  /**
+   * The resupply block: what the pack holds, and the one-press actions that
+   * change it — refill from a found source, or log water drunk. The undo press
+   * appears only when there is a refill to take back.
+   */
+  function onTrailSupplyHtml(supply) {
+    if (!supply) return '';
+    var head = _t('widget.hydration.onTrailSupplyHead', 'Water supply');
+    var line = _t('widget.hydration.onTrailSupplyLine',
+      '{left} L left · {carry} L carried · {refill} L refilled · {used} L used')
+      .replace('{left}', _fmt(supply.leftL))
+      .replace('{carry}', _fmt(supply.totalL))
+      .replace('{refill}', _fmt(supply.refillL))
+      .replace('{used}', _fmt(supply.usedL));
+    var h = '<div class="htot-supply" data-htot-supply="1">'
+      + '<div class="htot-supply-head">' + _esc(head) + '</div>'
+      + '<div class="htot-supply-line" data-htot-supply-line="1">' + _esc(line) + '</div>'
+      + '<div class="htot-supply-acts" role="group" aria-label="' + _esc(head) + '">';
+    var refills = [500, 1000];
+    for (var r = 0; r < refills.length; r++) {
+      var rl = _fmt(refills[r] / 1000);
+      h += '<button type="button" class="htot-supply-btn htot-supply-btn--in"'
+        + ' data-htot-refill="' + refills[r] + '"'
+        + ' aria-label="' + _esc(_t('widget.hydration.onTrailRefillAria', 'Found water — refill {n} L')
+          .replace('{n}', rl)) + '">'
+        + '<span aria-hidden="true">+</span>'
+        + '<span class="htot-supply-btn-txt">' + _esc(_t('widget.hydration.onTrailRefill', 'Refill {n} L')
+          .replace('{n}', rl)) + '</span></button>';
+    }
+    var uses = [250, 500];
+    for (var u = 0; u < uses.length; u++) {
+      var ul = _fmt(uses[u] / 1000);
+      h += '<button type="button" class="htot-supply-btn htot-supply-btn--out"'
+        + ' data-htot-use="' + uses[u] + '"'
+        + ' aria-label="' + _esc(_t('widget.hydration.onTrailUseAria', 'Log {n} L of water used')
+          .replace('{n}', ul)) + '">'
+        + '<span aria-hidden="true">−</span>'
+        + '<span class="htot-supply-btn-txt">' + _esc(_t('widget.hydration.onTrailUse', '{n} L used')
+          .replace('{n}', ul)) + '</span></button>';
+    }
+    h += '</div>';
+    if (supply.refillMl > 0) {
+      h += '<button type="button" class="htot-supply-undo" data-htot-refill-undo="1">'
+        + _esc(_t('widget.hydration.onTrailRefillUndo', 'Remove the last refill')) + '</button>';
+    }
+    return h + '</div>';
+  }
+
+  /** What a supply press DID, in words, against the supply it left behind. */
+  function onTrailSupplyReplyText(kind, ml, supply) {
+    var left = _fmt(supply && isFinite(Number(supply.leftL)) ? supply.leftL : 0);
+    if (kind === 'refill') {
+      return _t('widget.hydration.onTrailRefillReply', 'Refilled {n} L at a fountain — {left} L left')
+        .replace('{n}', _fmt(ml / 1000)).replace('{left}', left);
+    }
+    if (kind === 'use') {
+      return _t('widget.hydration.onTrailUseReply', 'Logged {n} L of water used — {left} L left')
+        .replace('{n}', _fmt(ml / 1000)).replace('{left}', left);
+    }
+    return _t('widget.hydration.onTrailRefillUndoReply', 'Removed the last refill — {left} L left')
+      .replace('{left}', left);
+  }
+
+  /**
    * The parts a row offers: a quarter and a half of what it carries, in whole
    * millilitres rounded to 10. A part that would be the whole row is dropped —
    * finishing the bottle is what the row press is for.
@@ -373,6 +540,10 @@
       h += '</div>';
     }
 
+    if (options.supply && typeof options.supply === 'object') {
+      h += onTrailSupplyHtml(options.supply);
+    }
+
     // The whole trip, under the day being logged: a multi-day plan states its
     // total here instead of hiding it behind one day at a time.
     h += onTrailTripHtml(trip);
@@ -563,6 +734,15 @@
       + '.htot-day-btn[aria-current="true"]{background:rgba(6,182,212,.16);border-color:rgba(6,182,212,.5);color:#a5f3fc}'
       + '.htot-day-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
       + '.htot-day-now{width:5px;height:5px;border-radius:50%;background:#6ee7b7}'
+      + '.htot-supply{display:grid;gap:6px;padding:8px 10px;border-radius:10px;border:1px solid rgba(56,189,248,.24);background:rgba(56,189,248,.07)}'
+      + '.htot-supply-head{color:#7dd3fc;font:800 10px/1.2 Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em}'
+      + '.htot-supply-line{color:#e0f2fe;font:800 11.5px/1.35 Inter,system-ui,sans-serif}'
+      + '.htot-supply-acts{display:flex;flex-wrap:wrap;gap:6px}'
+      + '.htot-supply-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:0 10px;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#e2e8f0;font:800 11px/1 Inter,system-ui,sans-serif;cursor:pointer}'
+      + '.htot-supply-btn--in{border-color:rgba(52,211,153,.45);background:rgba(52,211,153,.12);color:#a7f3d0}'
+      + '.htot-supply-btn--out{border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.1);color:#fde68a}'
+      + '.htot-supply-btn:focus-visible,.htot-supply-undo:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}'
+      + '.htot-supply-undo{min-height:44px;padding:0 10px;justify-self:start;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#cbd5e1;font:700 10.5px/1 Inter,system-ui,sans-serif;cursor:pointer}'
       + '.htot-reply{margin:2px 0 0;color:#6ee7b7;font:800 10.5px/1.35 Inter,system-ui,sans-serif;text-align:left}'
       + '.htot-reply:empty{display:none}'
       + '.htot--not-started{align-items:center;justify-content:center;min-height:120px}'
@@ -1018,6 +1198,7 @@
           days: _dayStrip(day),
           dayLabel: day === todayISO() ? _t('widget.hydration.onTrailToday', 'Today') : _dayLabel(day),
           parts: day === todayISO(),
+          supply: day === todayISO() ? _supplyForToday() : null,
           openPart: openPart
         }),
         closeOnly: true,
@@ -1040,6 +1221,7 @@
               days: _dayStrip(day),
               dayLabel: day === todayISO() ? _t('widget.hydration.onTrailToday', 'Today') : _dayLabel(day),
               parts: day === todayISO(),
+              supply: day === todayISO() ? _supplyForToday() : null,
               openPart: openPart
             });
             if (tmp.firstChild && typeof holder.replaceChild === 'function') {
@@ -1178,6 +1360,41 @@
               repaint();
               return;
             }
+            var refillBtn = target.closest('[data-htot-refill]');
+            if (refillBtn) {
+              var refillMl = Number(refillBtn.getAttribute('data-htot-refill'));
+              var added = day === todayISO() ? logOnTrailRefill(refillMl) : 0;
+              reply(added > 0
+                ? onTrailSupplyReplyText('refill', added, _supplyForToday())
+                : _t('widget.hydration.onTrailSupplyFailed', 'That could not be logged — the intake log is unavailable.'));
+              if (event.preventDefault) event.preventDefault();
+              if (event.stopPropagation) event.stopPropagation();
+              repaint();
+              return;
+            }
+            var useBtn = target.closest('[data-htot-use]');
+            if (useBtn) {
+              var useMl = Number(useBtn.getAttribute('data-htot-use'));
+              var used = day === todayISO() ? logOnTrailUse(useMl) : 0;
+              reply(used > 0
+                ? onTrailSupplyReplyText('use', used, _supplyForToday())
+                : _t('widget.hydration.onTrailSupplyFailed', 'That could not be logged — the intake log is unavailable.'));
+              if (event.preventDefault) event.preventDefault();
+              if (event.stopPropagation) event.stopPropagation();
+              repaint();
+              return;
+            }
+            var refillUndo = target.closest('[data-htot-refill-undo]');
+            if (refillUndo) {
+              var removedMl = day === todayISO() ? undoOnTrailRefill() : 0;
+              reply(removedMl > 0
+                ? onTrailSupplyReplyText('undo', removedMl, _supplyForToday())
+                : _t('widget.hydration.onTrailSupplyFailed', 'That could not be logged — the intake log is unavailable.'));
+              if (event.preventDefault) event.preventDefault();
+              if (event.stopPropagation) event.stopPropagation();
+              repaint();
+              return;
+            }
             var logBtn = target.closest('[data-htot-log]');
             if (!logBtn) return;
             var name = logBtn.getAttribute('data-htot-log');
@@ -1200,5 +1417,7 @@ export {
   onTrailCategory, onTrailCss, todayISO, toggleOnTrailItem, toggleOnTrailWaterRow,
   logOnTrailPart, onTrailPartAmounts, sumRowLitres,
   onTrailUnits, onTrailUnitAmounts, sumRowUnits, logOnTrailUnits, toggleOnTrailUnitsRow,
-  onTrailTripTotals, onTrailTripHtml, onTrailReplyText
+  onTrailTripTotals, onTrailTripHtml, onTrailReplyText,
+  onTrailSupply, onTrailSupplyHtml, onTrailSupplyReplyText, sumLedgerMl,
+  logOnTrailRefill, logOnTrailUse, undoOnTrailRefill
 };

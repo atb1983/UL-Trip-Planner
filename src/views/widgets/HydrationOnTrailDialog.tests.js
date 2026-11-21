@@ -14,6 +14,7 @@ import {
   onTrailBodyHtml, onTrailGuideHtml, onTrailNotStartedHtml, onTrailGroups, onTrailTotals, onTrailLitres,
   onTrailCategory, onTrailCss, todayISO, onTrailPartAmounts, sumRowLitres,
   onTrailUnits, onTrailUnitAmounts, sumRowUnits, onTrailTripTotals, onTrailTripHtml,
+  onTrailSupply, onTrailSupplyHtml, onTrailSupplyReplyText, sumLedgerMl,
 } from './HydrationOnTrailDialog.mjs';
 
 const ITEMS = [
@@ -284,4 +285,58 @@ test('before the trip starts, on-trail logging shows a special unavailable state
   assert.equal(html.indexOf('data-htot-part='), -1, 'no part controls before start');
   assert.equal(html.indexOf('data-htot-cook='), -1, 'no meal guide controls before start');
   assert.equal(html.indexOf('htot-days'), -1, 'no day switcher before start');
+});
+
+test('resupply: a refill adds water, a drink takes it out, and the block states both', () => {
+  // User request 2026-11-21: "it should support resupply … you found a fountain
+  // and you filled in your water supply. or you logged and use x water".
+  const items = [{ name: 'Water Carry 1.2L', category: 'water' }];
+  const entries = [
+    { kind: 'water', amountMl: 500, source: 'onTrail', label: 'Water refill' },
+    { kind: 'water', amountMl: 250, source: 'onTrail', label: 'Water used' },
+  ];
+  const supply = onTrailSupply(items, { 'Water Carry 1.2L': true }, {}, entries);
+  assert.equal(supply.totalL, 1.2, 'the plan states what the pack carries');
+  assert.equal(supply.loggedL, 1.2, 'the bottle counts as drunk');
+  assert.equal(supply.refillL, 0.5);
+  assert.equal(supply.usedL, 0.25);
+  assert.equal(supply.leftL, 0.25, 'carry + refilled - drunk - used');
+
+  // A refill is a pack event, not a bottle: no plan row's progress moves.
+  assert.equal(sumRowLitres(entries, 'Water Carry 1.2L'), 0);
+  // Another surface's water never lands in this ledger.
+  assert.equal(sumLedgerMl([{ kind: 'water', amountMl: 900, source: 'elsewhere', label: 'Water refill' }], 'Water refill'), 0);
+  assert.equal(sumLedgerMl([{ kind: 'food', amountMl: 900, source: 'onTrail', label: 'Water refill' }], 'Water refill'), 0);
+
+  const html = onTrailSupplyHtml(supply);
+  assert.ok(/data-htot-supply="1"/.test(html), 'the resupply block is its own block');
+  assert.ok(html.indexOf('0.25 L left') !== -1, 'it states what is left first');
+  assert.ok(html.indexOf('0.5 L refilled') !== -1 && html.indexOf('0.25 L used') !== -1,
+    'and what each press did');
+  assert.equal((html.match(/data-htot-refill="/g) || []).length, 2, 'two refill amounts');
+  assert.equal((html.match(/data-htot-use="/g) || []).length, 2, 'two drink amounts');
+  assert.ok(/data-htot-refill-undo="1"/.test(html), 'a logged refill can be taken back');
+  assert.ok(/aria-label="Found water — refill 0.5 L"/.test(html), 'the refill says what it does');
+  assert.ok(/aria-label="Log 0.25 L of water used"/.test(html), 'so does the drink');
+  assert.equal(onTrailSupplyHtml(onTrailSupply(items, {}, {}, [])).indexOf('data-htot-refill-undo'), -1,
+    'nothing to undo before a refill');
+  assert.equal(onTrailSupplyHtml(null), '', 'no supply, no block');
+
+  const body = onTrailBodyHtml(items, {}, { supply: supply });
+  assert.ok(body.indexOf('data-htot-supply=') !== -1, 'the day body carries it');
+  assert.equal(onTrailBodyHtml(items, {}).indexOf('data-htot-supply='), -1,
+    'and another day of the trip does not');
+
+  const css = onTrailCss();
+  assert.ok(/\.htot-supply-btn\{[^}]*min-height:44px/.test(css), 'the presses keep a 44px target');
+  assert.ok(/\.htot-supply-btn:focus-visible/.test(css), 'and show keyboard focus');
+});
+
+test('each supply press answers in words, with the water it left behind', () => {
+  assert.equal(onTrailSupplyReplyText('refill', 500, { leftL: 1.7 }),
+    'Refilled 0.5 L at a fountain — 1.7 L left');
+  assert.equal(onTrailSupplyReplyText('use', 250, { leftL: 1.45 }),
+    'Logged 0.25 L of water used — 1.45 L left');
+  assert.equal(onTrailSupplyReplyText('undo', 500, { leftL: 1.2 }),
+    'Removed the last refill — 1.2 L left');
 });
