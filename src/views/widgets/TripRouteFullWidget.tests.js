@@ -451,8 +451,13 @@ async function runTests() {
       'the running total from the trailhead is no longer what the badge prints');
     t.assert(/~\d+h(?: \d+m)?/.test(rows) || /~\d+m/.test(rows),
       'and each leg carries its estimated time (got ' + rows.slice(0, 900) + ')');
-    t.assert(/trf-wp-meta">[^<]*km[^<]*~\d/.test(rows),
-      'the time rides beside the distance it belongs to');
+    // Three lines now (user request 2026-11-21: "make the rows 3 lines so we
+    // can show the elevation if available"): the ground line carries distance
+    // and elevation, the time line carries the leg time and schedule.
+    t.assert(/trf-wp-meta--geo">[^<]*km[^<]*m/.test(rows),
+      'the ground line states the distance and the elevation');
+    t.assert(/trf-wp-meta--time">[^<]*~\d/.test(rows),
+      'and the time line carries the leg time');
   });
 
   // User request 2026-11-21: a stop says so when the user's own POIs are near.

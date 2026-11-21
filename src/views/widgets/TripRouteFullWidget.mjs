@@ -93,6 +93,9 @@
     + '.trf-wp-body{flex:1;min-width:0}'
     + '.trf-wp-name{font-size:11.5px;font-weight:750;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.trf-wp-meta{font-size:9px;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums;margin-top:1px}'
+    // The third line (time + schedule) gets a hair more air than the second, so
+    // the three read as name / ground / time rather than one wrapped sentence.
+    + '.trf-wp-meta--time{margin-top:2px}'
     + '.trf-wp-state{flex:0 0 auto;font-size:9px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase}'
     + '.trf-wp--done .trf-wp-state{color:var(--success,#10b981)}'
     + '.trf-wp--current .trf-wp-state{color:var(--accent,#06b6d4)}'
@@ -884,8 +887,20 @@
         var stateTxt = isCurrent
           ? (inTransitToCurrent ? _t('widget.tripRoute.headingTo', 'Heading to') : _t('widget.tripRoute.here', 'You are here'))
           : (doneMark ? '✓ ' + _t('widget.tripRoute.checkedIn', 'Checked in') : '');
+        // THREE lines per stop (user request 2026-11-21: "make the rows 3 lines
+        // so we can show the elevation if available also we can break this down
+        // a bit"): the NAME, the GROUND the stop sits on (distance · elevation),
+        // and the TIME it is reached (leg time · schedule). One crowded line hid
+        // the elevation and ran past the row.
+        var geoParts = [];
         var metaParts = [];
-        if (typeof legs[i] === 'number') metaParts.push((Math.round(legs[i] * 10) / 10) + ' km');
+        var extraParts = [];
+        if (typeof legs[i] === 'number') geoParts.push((Math.round(legs[i] * 10) / 10) + ' km');
+        // The stop's OWN elevation, when the route states one: the ground the row
+        // stands on, printed even where the previous stop has no figure to
+        // measure the leg against.
+        var _elevSelf = _wpElevOf(wps[i]);
+        if (_elevSelf != null) geoParts.push(Math.round(_elevSelf) + ' m');
         // › BETWEEN stops (user request 2026-11-21): each row states what the LEG
         // it closes cost — the climb/descent from the previous stop and that
         // leg's estimated time — beside the running distance every row already
@@ -896,7 +911,7 @@
           var _legElev = _wpElevOf(wps[i]);
           if (_legPrevElev != null && _legElev != null) {
             var _legDelta = Math.round(_legElev - _legPrevElev);
-            if (_legDelta !== 0) metaParts.push((_legDelta > 0 ? '+' : '') + _legDelta + ' m');
+            if (_legDelta !== 0) geoParts.push((_legDelta > 0 ? '+' : '') + _legDelta + ' m');
           }
           // The leg's share of the route's time. A route with a stored length
           // but no routing ETA still prices it at the same walking pace the
@@ -943,7 +958,7 @@
             } catch (_) {}
           }
         }
-        if (resupplyIds[String(pid)] || resupplyIds['wp-' + i]) metaParts.push('🛒 ' + _t('widget.activeTrip.route.resupply', 'Resupply'));
+        if (resupplyIds[String(pid)] || resupplyIds['wp-' + i]) extraParts.push('🛒 ' + _t('widget.activeTrip.route.resupply', 'Resupply'));
         var _isCamp = (wps[i] && (wps[i].type === 'camp' || wps[i].kind === 'camp' || wps[i].isCamp === true || wps[i].camp === true));
         var _sCamp = null;
         try { _sCamp = _schedCamp(pid, wps[i] && wps[i].name); } catch (_) { _sCamp = null; }
@@ -955,7 +970,7 @@
             if (_sCamp.plannedDepartAt) _ct.push((_t('widget.activeTrip.route.departure', 'Departure') || 'Departure') + ' ' + _fmtSched(_sCamp.plannedDepartAt));
             if (_ct.length) _campLbl += ' · ' + _ct.join(' · ');
           }
-          metaParts.push(_campLbl);
+          extraParts.push(_campLbl);
         }
         // Nearby places are a FACT, not a figure to estimate: named when the
         // library holds one within walking distance of this stop, silent
@@ -969,9 +984,11 @@
           var _poiLbl = (_poisNear.length === 1
             ? _t('widget.tripRoute.poiNearbyOne', '1 POI nearby')
             : _t('widget.tripRoute.poiNearby', '{n} POIs nearby').replace('{n}', String(_poisNear.length)));
-          metaParts.push(_poiNames.length ? (_poiLbl + ': ' + _poiNames.join(', ')) : _poiLbl);
+          extraParts.push(_poiNames.length ? (_poiLbl + ': ' + _poiNames.join(', ')) : _poiLbl);
         }
-        var meta = metaParts.length ? metaParts.join(' · ') : (_wpCoords(wps[i]) ? '' : _t('widget.tripRouteFull.noCoords', 'No coordinates'));
+        var geoLine = geoParts.join(' · ');
+        var timeLine = metaParts.concat(extraParts).join(' · ');
+        if (!geoLine && !timeLine) geoLine = _wpCoords(wps[i]) ? '' : _t('widget.tripRouteFull.noCoords', 'No coordinates');
         var wpName = (wps[i] && wps[i].name) || _t('widget.tripRoute.stop', 'Stop');
         // A LOOP CLOSES WHERE IT OPENED (user report 2026-11-21: "it shows
         // starts twice ... it should say Return to start"). The closing stop IS
@@ -1007,7 +1024,8 @@
           + '<span class="trf-wp-idx" aria-hidden="true">' + (i + 1) + '</span>'
           + '<div class="trf-wp-body">'
             + '<div class="trf-wp-name">' + _esc(wpLabel) + '</div>'
-            + (meta ? '<div class="trf-wp-meta">' + _esc(meta) + '</div>' : '')
+            + (geoLine ? '<div class="trf-wp-meta trf-wp-meta--geo">' + _esc(geoLine) + '</div>' : '')
+            + (timeLine ? '<div class="trf-wp-meta trf-wp-meta--time">' + _esc(timeLine) + '</div>' : '')
           + '</div>'
           + (stateTxt ? '<span class="trf-wp-state">' + _esc(stateTxt) + '</span>' : '')
           + (doneMark && _lastDoneIdx === i
