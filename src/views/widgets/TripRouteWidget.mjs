@@ -392,6 +392,20 @@
         || typeof WC.currentWaypoint !== 'function') return null;
     var checkins = [];
     try { checkins = WC.loadCheckins(window.localStorage, _routeKey(data)) || []; } catch (_) { checkins = []; }
+    // ONE list, filtered by the STORE's own trip-start rule before ANY fact is
+    // read from it (user report 2026-11-21: this card counted a previous trip's
+    // Start record — its action offered "Check in · Finish" — while the route
+    // panel, which applies this filter, stated 0/3 and still pointed at the
+    // Start). `passed`, `times`, `current`, `done` and the progress projection
+    // now all read this one list, so the card cannot answer twice.
+    var since = null;
+    try {
+      if (typeof WC.tripStartMs === 'function') since = WC.tripStartMs(_readDraftForRoute());
+    } catch (_) { since = null; }
+    if (since == null) since = _tripStartedAtMs(data);
+    if (since != null && typeof WC.sinceFilter === 'function') {
+      try { checkins = WC.sinceFilter(checkins, since) || []; } catch (_) { /* keep the raw list */ }
+    }
     var passed = {};
     var times = {};
     for (var c = 0; c < checkins.length; c++) {
@@ -421,7 +435,7 @@
     }
     var progress = null;
     try {
-      progress = buildTrailProgress({ waypoints: wps, checkins: checkins, since: _tripStartedAtMs(data) });
+      progress = buildTrailProgress({ waypoints: wps, checkins: checkins, since: since });
     } catch (_) { progress = null; }
     return {
       passed: passed,
