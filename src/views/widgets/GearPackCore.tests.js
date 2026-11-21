@@ -279,6 +279,39 @@ async function runTests() {
       'and it IS counted with the plugin on (got '
         + onPack.api.gearPackChecklistProgress().total + ')');
 
+    // A PLACEHOLDER THE LIST REFUSES TO PAINT IS NOT A ROW (user report
+    // 2026-11-21: "2 gear items in the pack universe have no row in the Edit
+    // Pack list"). `_mergeGhostRows` will not draw a ghost the checklist says is
+    // unticked, so the map can hold an entry with no row and no way to tick it —
+    // forever unpacked in the fraction, invisible in the list.
+    const untickedGhost = buildCore({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ Tent: true, 'Speed Bivy': false }),
+        'td_gear_packed_missing': JSON.stringify({ 'Speed Bivy': { cat: 'Shelter', wt: 210 } }),
+      },
+      lastApiResult: { totalList: [{ name: 'Tent', category: 'Shelter', weight: 1200 }] },
+    });
+    untickedGhost.api._setRenderedSubjectRows([{ name: 'Tent' }]);
+    const ugPair = untickedGhost.api.gearPackChecklistProgress();
+    t.assert(ugPair.total === 1,
+      'an unticked placeholder the list will not draw is out of the denominator (got '
+        + ugPair.total + ')');
+    t.assert(ugPair.packed === 1, 'and the row that IS drawn is the packed one');
+    // …while a PACKED placeholder still counts even when a narrow subject omits
+    // it: that row is a real one, and the fix must not reach past the merger's
+    // own refusal (pinned by "a packed ghost joins the published subject").
+    const packedGhost = buildCore({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ Tent: true, 'Speed Bivy': true }),
+        'td_gear_packed_missing': JSON.stringify({ 'Speed Bivy': { cat: 'Shelter', wt: 210 } }),
+      },
+      lastApiResult: { totalList: [{ name: 'Tent', category: 'Shelter', weight: 1200 }] },
+    });
+    packedGhost.api._setRenderedSubjectRows([{ name: 'Tent' }]);
+    t.assert(packedGhost.api.gearPackChecklistProgress().total === 2,
+      'a packed placeholder is still a row of the pack (got '
+        + packedGhost.api.gearPackChecklistProgress().total + ')');
+
     // …and the rows an EARLIER build wrote, which never registered themselves in
     // `td_gear_plan_rows`. The pack stopped drawing them (the plugin is off) but
     // the caption still counted them: "16 of 18 packed" over a 16-row pack (user
