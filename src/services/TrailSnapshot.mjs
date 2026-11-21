@@ -56,7 +56,15 @@ function _waypoints(draft) {
   var UH = _routeHelpers();
   try {
     if (UH && typeof UH.readActiveRouteWaypoints === 'function') {
-      return UH.readActiveRouteWaypoints(draft) || [];
+      var resolved = UH.readActiveRouteWaypoints(draft) || [];
+      // The route's CLOSING stop is part of the trip's chain: a round trip comes
+      // home, and the pane lists that stop. Applying the shared rule here is
+      // what makes "N of M waypoints logged" count the same M (user report
+      // 2026-11-21: the dialer said 2 while the pane showed 3).
+      if (typeof UH.routeRoundTripWaypoints === 'function') {
+        return UH.routeRoundTripWaypoints(draft, resolved) || [];
+      }
+      return resolved;
     }
   } catch (_) {}
   try {

@@ -72,7 +72,7 @@ function loadHelpers(overrides) {
   // lexical scope (NOT a sandbox property), so ALSO append a capture line
   // that assigns the whole export surface to window.__routeUi for the test.
   const script = src.replace(/^export /gm, '') +
-    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, routeElevationProfile, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, staleRouteAssociation, staleInlineRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, estimateRouteDurationSec, routeDurationDisplay, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, ACTIVITY_LABEL_KEYS, activityLabel, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles, routeLinePoints, routeLineLatLngs, routeStopPositions, routeCoveredEndIndex, routeSteps, routeStepDistanceLabel, routeStepsHtml, tripPlaceLabel, tripEndsLabel, isCoordinateLabel, coordinatePair };';
+    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, routeElevationProfile, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, staleRouteAssociation, staleInlineRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, estimateRouteDurationSec, routeDurationDisplay, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, ACTIVITY_LABEL_KEYS, activityLabel, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles, routeLinePoints, routeLineLatLngs, routeClosedLoopLatLngs, routeClosedLoopPoints, routeRoundTripWaypoints, routeStopPositions, routeCoveredEndIndex, routeSteps, routeStepDistanceLabel, routeStepsHtml, tripPlaceLabel, tripEndsLabel, isCoordinateLabel, coordinatePair };';
   // The bare `__routeUi =` write stays in the vm context (NOT a window.*
   // write — the repo-wide window-namespace gate blocks those even in test
   // files, F5 enforcement). Read it back from the context.
@@ -1547,6 +1547,24 @@ async function runTests() {
     t.assert(h.ACTIVITY_LABEL_KEYS.hiking === 'route.activity.hiking'
       && Object.keys(h.ACTIVITY_LABEL_KEYS).length === 4,
       'ACTIVITY_LABEL_KEYS covers exactly the four canonical activities');
+  });
+
+  await tester.group('round trip closing stop \u2014 one rule for the pane and the chain', (t) => {
+    const h = loadHelpers().exports;
+    const two = [
+      { lat: 40.0, lon: -3.0, name: 'Start' },
+      { lat: 40.2, lon: -3.2, name: 'Finish' }
+    ];
+    const closed = h.routeRoundTripWaypoints({ roundTrip: true, originName: 'Trailhead' }, two);
+    t.assert(closed.length === 3 && closed[2].name === 'Start' && closed[2].lat === 40.0,
+      'a round trip gains its origin as the last stop');
+    t.assert(two.length === 2, 'the caller\u2019s list is not mutated');
+    const home = h.routeRoundTripWaypoints({ roundTrip: true }, [
+      { lat: 40.0, lon: -3.0, name: 'Start' },
+      { lat: 40.0001, lon: -3.0001, name: 'Home' }
+    ]);
+    t.assert(home.length === 2, 'a route that already ends at the origin is left alone');
+    t.assert(h.routeRoundTripWaypoints({}, two).length === 2, 'a one-way trip is left alone');
   });
 
   await tester.group('file parses cleanly', (t) => {
