@@ -2640,8 +2640,7 @@
     // ═══════════════════════════════════════════════════════════════
     // CONDENSED VIEW
     // ═══════════════════════════════════════════════════════════════
-    var html = '<div class="sheet-condensed gc-v2-condensed">'
-      + '<div class="panel-data-status gc-data-status" role="status" aria-live="polite">' + _esc(_t('panel.gearCloset.offlineReady', 'Gear closet available offline from this device')) + '</div>';
+    var html = '<div class="sheet-condensed gc-v2-condensed">';
 
     // Hero header (condensed)
     html += '<div class="gc-hero panel-hero-tinted panel-hero-tint--red">'
