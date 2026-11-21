@@ -165,7 +165,8 @@ function runSandbox(opts) {
     WaypointCheckins: opts.WaypointCheckins || null,
     RouteUiHelpers: RouteUiHelpers,
     globalGetActiveTripRoute: opts.activeRoute || null,
-    mapLeaflet: opts.mapLeaflet || null
+    mapLeaflet: opts.mapLeaflet || null,
+    atOpenCanvasMapReadOnly: opts.atOpenCanvasMapReadOnly || null
   };
   if (opts.openFullPanel) win.globalOpenWidgetFullPanel = opts.openFullPanel;
   const sb = { window: win, console, setTimeout, clearTimeout, document: opts.document || {} };
@@ -996,6 +997,34 @@ async function runTests() {
       'the key follows the check-ins');
     t.assert(/\.trf-legend-next\{/.test(mjsSrc) && /legendNext/.test(mjsSrc),
       'the next stop is stated in the key');
+  });
+
+  // User request 2026-11-21: "if tapping here we should show the full map add a
+  // little stroke svg at the top right corner too". One press, two affordances,
+  // and the drill-in is the HOST's (the same one the canvas map card runs).
+  await tester.group('17. The map opens fullscreen from a tap or the corner button', (t) => {
+    t.assert(/class="trf-map-expand" data-bind="trf-map-expand"/.test(mjsSrc),
+      'the top-right button is in the map wrapper');
+    t.assert(/<svg class="ul-ico-svg" viewBox="0 0 24 24"[^>]*stroke="currentColor"/.test(mjsSrc),
+      'it is a stroke icon, not an emoji');
+    t.assert(/\.trf-map-expand\{[^}]*position:absolute[^}]*top:8px[^}]*right:8px/.test(mjsSrc),
+      'and it sits in the corner it names');
+    t.assert(/\.trf-map-expand::after\{[^}]*position:absolute[^}]*inset:-6px\}/.test(mjsSrc),
+      'with a 44px hit area behind its 32px face');
+    t.assert(/addEventListener\('click', function \(e\) \{\s*var t = e && e\.target;/.test(mjsSrc)
+      && /t\.closest\('\.td-leaflet-stop-icon'\)/.test(mjsSrc),
+      'the whole surface is tappable, and a stop pin keeps its own job');
+
+    const calls = [];
+    const win = runSandbox({ atOpenCanvasMapReadOnly: (canvas, fallback, inline) => {
+      calls.push(canvas);
+      return true;
+    } });
+    const slot = makeNode();
+    win.mountTripRouteFull(slot, { routeData: ROUTE });
+    t.assert(typeof slot._trfOpenFullMap === 'function', 'the panel exposes the one drill-in');
+    t.assert(slot._trfOpenFullMap() === true && calls.length === 1,
+      'it calls the host drill-in instead of mounting a private map');
   });
 
   // User request 2026-11-21: "need a single source of truth when it comes to
