@@ -2446,6 +2446,75 @@ async function runTests() {
       && slotElev._innerHTML.indexOf('class="atf-status-bar') !== -1,
       'active phase with elevation data still renders the progress bar, not a stepper');
 
+    // (e2) The bar marks the TIMELINE's next rows (user request 2026-11-21).
+    //     The Active Trip view owns both the marks and the focus seam, so this
+    //     surface is measured on what it does with them: one mark per category,
+    //     the category's own tint, the row's words in the tooltip, and a tap
+    //     handed to the seam with the row's exact stamp and kind.
+    const _focusCalls = [];
+    const _mkStart = Date.now() - 3600000;
+    const _mkMarks = [
+      { at: _mkStart + 1800000, cat: 'plan', kind: 'return', label: 'Return trip' },
+      { at: _mkStart + 3600000, cat: 'intake', kind: 'intakeAdvice', label: 'Eat Muesli, cold-soak' },
+      { at: _mkStart + 7200000, cat: 'intake', kind: 'intakeAdvice', label: 'Drink 500 ml' }
+    ];
+    (function () {
+      const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: {
+        _store: { mission_deployed_at: new Date().toISOString() },
+        getItem(k) { return this._store[k] || null; },
+        setItem(k, v) { this._store[k] = String(v); },
+        removeItem(k) { delete this._store[k]; }
+      } } });
+      sb.sandbox.window.isMissionLocked = true;
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      sb.sandbox.window.atTimelineUpcomingMarks = function () { return _mkMarks; };
+      sb.sandbox.window.atTimelineFocusRow = function (at, kind) {
+        _focusCalls.push({ at: at, kind: kind });
+        return true;
+      };
+      const markSlot = buildMockSlot('slot-trip-dialer-at');
+      sb.sandbox.window.mountTripDialerWidget(markSlot, {
+        draft: { origin: 'Trailhead', destination: 'Summit',
+          startDate: new Date(_mkStart).toISOString(), durationDays: 2 },
+        span: 2
+      });
+      t.assert(markSlot._innerHTML.indexOf('class="tp-progress-marks"') !== -1,
+        'the bar renders a layer for the timeline marks');
+      t.assert(markSlot._innerHTML.indexOf('tp-progress-mark--plan') !== -1
+        && markSlot._innerHTML.indexOf('tp-progress-mark--intake') !== -1,
+        'a mark wears its own category tint');
+      t.assert((markSlot._innerHTML.match(/data-tp-tl-at=/g) || []).length === 2
+        && (markSlot._innerHTML.match(/class="tp-progress-mark tp-progress-mark--intake"/g) || []).length === 1,
+        'one mark per category, not one per row');
+      t.assert(markSlot._innerHTML.indexOf('Eat Muesli, cold-soak') !== -1
+        && markSlot._innerHTML.indexOf('Return trip') !== -1,
+        'each mark states the row it points at (tooltip and accessible name)');
+      t.assert(/data-tp-tl-at="\d+"/.test(markSlot._innerHTML)
+        && markSlot._innerHTML.indexOf('data-tp-tl-kind="intakeAdvice"') !== -1,
+        'each mark carries the row stamp and kind the timeline can find');
+      const markNode = {
+        getAttribute(n) {
+          if (n === 'data-tp-tl-at') return String(_mkMarks[1].at);
+          if (n === 'data-tp-tl-kind') return _mkMarks[1].kind;
+          return null;
+        }
+      };
+      const fakeTarget = {
+        closest(sel) {
+          if (sel === '[data-tp-tl-at]') return markNode;
+          if (sel.indexOf('button') !== -1) return markNode;
+          return null;
+        }
+      };
+      ((markSlot._clickHandlers.click) || []).forEach(function (fn) {
+        fn({ target: fakeTarget, stopPropagation: function () {} });
+      });
+      t.assert(_focusCalls.length === 1 && _focusCalls[0].at === _mkMarks[1].at
+        && _focusCalls[0].kind === 'intakeAdvice',
+        'a tap hands the exact row to the timeline seam (got '
+          + JSON.stringify(_focusCalls) + ')');
+    })();
+
     // (e) ONE STOP (user report 2026-11: "I just started the route. but it says
     //     that it is 100% completed (it is a route with just 1 start location)").
     //     Progress is measured in LEGS, and the trailhead is a stop, not a leg,
