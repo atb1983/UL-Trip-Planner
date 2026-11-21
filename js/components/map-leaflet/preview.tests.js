@@ -509,6 +509,7 @@ check(surface.locationPinIcon(null) === null
       kind: 'polyline', latlngs, style, addedTo: null,
       addTo(m) { this.addedTo = m; return this; },
       setLatLngs(l) { this.latlngs = l; return this; },
+      setStyle(s) { this.style = Object.assign({}, this.style, s); return this; },
       remove() { this.removed = true; }
     }),
     divIcon: (opts) => ({ opts }),
@@ -570,6 +571,16 @@ check(surface.locationPinIcon(null) === null
   check(moved !== same && moved.splitIndex === 1 && same.covered.removed === true
     && same.remaining.removed === true && same.position.removed === true,
     'a moved split rebuilds the track and releases every layer it replaced');
+  // A chain that ends ON the last vertex has no mid-line split, but every metre
+  // of it is walked — it must be the done green, not the plain blue line
+  // (user report 2026-11-21: "currently we paint in blue the whole route").
+  const done = psurface.drawRouteTrack(map, line, { coveredEndIndex: 3 });
+  check(!done.line && !!done.covered && done.covered.latlngs.length === line.length
+    && !done.remaining && !!done.position,
+    'a completed chain paints the whole track as walked (no remaining half)');
+  check(done.covered.style && done.covered.style.color === '#10b981',
+    'and it is the done green, not the route blue');
+
   const cleared = psurface.updateRouteTrack(map, moved, line, { coveredEndIndex: -1 });
   check(!!cleared.line && !cleared.covered && moved.position.removed === true,
     'clearing the split (every check-in undone) restores the single line and drops the dot');
