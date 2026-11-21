@@ -877,6 +877,36 @@ async function runTests() {
     t.assert(last() === 2, 'the furthest check-in decides, whatever order it was logged in');
   });
 
+  // User request 2026-11-21: the route pane ends a trip where the user is
+  // looking. The same two presses the Active Trip footer offers, on the panel
+  // that shows the stops — and hidden until the trip is actually active.
+  await tester.group('13. Live-trip exits — Take a break and Stop trip here too', (t) => {
+    const win = runSandbox();
+    const slot = makeNode();
+    win.mountTripRouteFull(slot, { routeData: ROUTE });
+    const foot = slot.querySelector('[data-bind="trf-foot"]');
+    t.assert(foot && /class="atf-foot-actions trf-foot"/.test(slot.innerHTML),
+      'the exits are one footer row inside the live block');
+    t.assert(slot.querySelector('#atf-foot-break') != null && slot.querySelector('#atf-foot-stop') != null,
+      'both presses are present, under the ids the footer uses');
+    t.assert(/atf-foot-break[^>]*aria-pressed="false"/.test(slot.innerHTML),
+      'the break states it is not running');
+    t.assert(/atf-foot-stop[^>]*aria-label="Stop the trip here — every record is kept"/.test(slot.innerHTML),
+      'Stop trip says what it does and that nothing is lost');
+    t.assert(foot.hidden === true,
+      'a trip that has not started offers neither press');
+    t.assert(typeof slot._trfRenderFoot === 'function',
+      'one render seam re-reads the break state, so the row cannot go stale');
+    t.assert(/\.trf-foot \.atf-sub-btn\{[^}]*min-height:44px/.test(mjsSrc),
+      'both keep a 44px target');
+    t.assert(/\.trf-foot \.atf-sub-btn:focus-visible/.test(mjsSrc),
+      'and show keyboard focus');
+    t.assert(/globalShowConfirmDialogV2/.test(mjsSrc) && /TripLifecycle/.test(mjsSrc),
+      'Stop trip goes through the shared confirmation and the lifecycle seam');
+    t.assert(/activeTripBreak/.test(mjsSrc) && /toggleTripBreak/.test(mjsSrc),
+      'the break reads and writes the ONE break store');
+  });
+
   return tester.report();
 }
 
