@@ -2141,6 +2141,91 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'and the press ends it through endTripBreak, not a second toggle');
   });
 
+  // Footer exits (user request 2026-11-21): Take a break and Stop trip are in
+  // the footer of every tab, not only inside the Route pane, and they are the
+  // same two seams those surfaces use — no second break timer, no second end.
+  await tester.group('footer: live-trip exits (break toggle + Stop trip)', (t) => {
+    const build = (open) => {
+      const sb = buildSandbox({
+        storage: {
+          'td_shell_designer_draft': JSON.stringify({
+            name: 'Sierra Loop', origin: 'Yosemite', activity: 'hike',
+            durationDays: 1, distance: 12, routeId: 'r1',
+          }),
+          'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+        },
+      });
+      sb.sandbox.window.SavedRoutesPanel = {
+        getRoutes: function () {
+          return [{ id: 'r1', distance: 12, waypoints: [{ name: 'Trailhead', distance: 0 }] }];
+        },
+      };
+      const calls = { toggle: 0, end: 0, abort: 0 };
+      sb.sandbox.window.WaypointCheckins = {
+        waypointId: function (wp, i) { return 'wp-' + i; },
+        loadCheckins: function () { return []; },
+        loadBreaks: function () { return open ? [{ startedAt: Date.now() - 60000 }] : []; },
+        activeTripBreak: function () { return open ? { mins: 1 } : null; },
+        toggleTripBreak: function () { calls.toggle++; return { open: true, record: {} }; },
+        endTripBreak: function () { calls.end++; return { open: false, record: null }; },
+      };
+      sb.sandbox.window.TripLifecycle = {
+        state: function () { return 'active'; },
+        abort: function () { calls.abort++; },
+        reopen: function () {},
+      };
+      const dialogs = [];
+      sb.sandbox.window.globalShowConfirmDialogV2 = function (o) { dialogs.push(o); };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      const footClicks = [];
+      const stopClicks = [];
+      slot._els['#atf-foot-break'] = {
+        addEventListener: function (type, fn) { if (type === 'click') footClicks.push(fn); },
+      };
+      slot._els['#atf-foot-stop'] = {
+        addEventListener: function (type, fn) { if (type === 'click') stopClicks.push(fn); },
+      };
+      sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+      return { slot, calls, dialogs, footClicks, stopClicks };
+    };
+
+    const running = build(false);
+    const html = running.slot._innerHTML;
+    t.assert(html.indexOf('id="atf-foot-break"') !== -1
+      && html.indexOf('id="atf-foot-stop"') !== -1,
+      'the footer offers Take a break and Stop trip');
+    const footIdx = html.indexOf('class="atf-foot-actions"');
+    const foot = footIdx === -1 ? '' : html.slice(footIdx, footIdx + 1000);
+    t.assert(foot.indexOf('Take a break') !== -1 && foot.indexOf('Stop trip') !== -1,
+      'both controls are named in the footer row (got ' + foot.slice(0, 200) + ')');
+    t.assert(/aria-pressed="false"/.test(foot), 'the break control reports its state');
+    t.assert(running.footClicks.length === 1 && running.stopClicks.length === 1,
+      'each footer control is wired once');
+
+    running.footClicks[0]();
+    t.assert(running.calls.toggle === 1 && running.calls.end === 0,
+      'the footer press starts the break through toggleTripBreak');
+
+    const onBreak = build(true);
+    const openIdx = onBreak.slot._innerHTML.indexOf('class="atf-foot-actions"');
+    const openFoot = openIdx === -1 ? '' : onBreak.slot._innerHTML.slice(openIdx, openIdx + 1000);
+    t.assert(openFoot.indexOf('End break') !== -1 && /aria-pressed="true"/.test(openFoot),
+      'a running break turns the footer control into End break');
+    onBreak.footClicks[0]();
+    t.assert(onBreak.calls.end === 1 && onBreak.calls.toggle === 0,
+      'and the press ends it through endTripBreak');
+
+    // Stop trip: the footer button is the same press as the stop rail, so it
+    // asks through the shared confirmation and writes nothing until confirmed.
+    running.stopClicks[0]();
+    t.assert(running.dialogs.length === 1 && running.dialogs[0].type === 'danger',
+      'Stop trip asks first through the shared confirmation dialog');
+    t.assert(running.calls.abort === 0, 'nothing is written until the user confirms');
+    running.dialogs[0].onConfirm();
+    t.assert(running.calls.abort === 1, 'confirming records the abort');
+  });
+
   // Camp / resupply are ONE menu per stop (user request 2026-11-20): two
   // always-visible pills under every row made a two-stop route carry four
   // controls for a mark most trips never use. The options are the same
