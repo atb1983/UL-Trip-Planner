@@ -92,6 +92,7 @@
     + '.trf-map-expand:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.trf-map-expand[hidden]{display:none}'
     + '.trf-map .mp-cond-map.trf-map-host{height:210px;min-height:210px}'
+    + '.trf-map .map-actions-ctrl{margin-top:4px !important}'
     + '.trf-map .td-leaflet-start-icon,.trf-map .td-leaflet-dest-icon{font-size:20px;line-height:24px;text-align:center}'
     + '.trf-map-empty{display:none;align-items:center;justify-content:center;height:210px;border:1px dashed rgba(255,255,255,0.12);border-radius:var(--radius-sm,8px);color:var(--text-tertiary,#64748b);font-size:10px}'
     // Waypoint rows — the card's pills, given the room to be a real list.
@@ -170,6 +171,7 @@
     + '.trf-pace-status--ok{color:#34d399;border-color:rgba(16,185,129,0.28);background:rgba(16,185,129,0.08)}'
     + '.trf-pace-status--warn{color:#fbbf24;border-color:rgba(245,158,11,0.28);background:rgba(245,158,11,0.08)}'
     + '.trf-pace-status--behind{color:#fca5a5;border-color:rgba(239,68,68,0.28);background:rgba(239,68,68,0.08)}'
+    + '@media (max-width:420px){.trf-pace{padding:7px 8px}.trf-pace-sub{gap:2px 8px}.trf-pace-range{font-size:9px;line-height:1.35}.trf-pace-status{padding:2px 6px}}'
     // Route details — the calculated route's turn-by-turn steps, collapsed by
     // default so the panel still reads as a route view first.
     + '.trf-details{margin-top:12px;border:1px solid rgba(255,255,255,0.07);border-radius:11px;background:rgba(255,255,255,0.025);overflow:hidden}'
@@ -635,6 +637,7 @@
       }
     } catch (_) {}
     try {
+      if (host && host.classList && typeof host.classList.remove === 'function') host.classList.remove('map-readonly');
       drawn = ml.renderMiniRouteMap({
         host: host, points: points, stops: enrichedStops, fitPadding: [30, 30], weight: 4,
         interactive: true,
@@ -1048,6 +1051,16 @@
         // stands on, printed even where the previous stop has no figure to
         // measure the leg against.
         var _elevSelf = _wpElevOf(wps[i]);
+        if (_elevSelf == null && i > 0 && i === wps.length - 1) {
+          var _retWp = wps[i], _startWp0 = wps[0];
+          var _sameAsStart = !!(_retWp && _startWp0
+            && typeof _retWp.lat === 'number' && typeof _retWp.lon === 'number'
+            && typeof _startWp0.lat === 'number' && typeof _startWp0.lon === 'number'
+            && Math.abs(_retWp.lat - _startWp0.lat) < 0.0005 && Math.abs(_retWp.lon - _startWp0.lon) < 0.0005);
+          var _retName = String((wps[i] && wps[i].name) || '').trim().toLowerCase();
+          var _startName0 = String((wps[0] && wps[0].name) || '').trim().toLowerCase();
+          if (_sameAsStart || (_retName && _startName0 && _retName === _startName0)) _elevSelf = _wpElevOf(wps[0]);
+        }
         if (_elevSelf != null) geoParts.push(Math.round(_elevSelf).toLocaleString() + ' m');
         // › BETWEEN stops (user request 2026-11-21): each row states what the LEG
         // it closes cost — the climb/descent from the previous stop and that
@@ -1307,7 +1320,19 @@
         parts.push('<span class="trf-pace-range">' + _esc(_t('widget.tripRoute.pacePlanned', 'Plan {range}').replace('{range}', rangeTxt)) + '</span>');
         if (remainingKm > 0.05) {
           if (planPast || neededUnrealistic) {
-            parts.push('<span class="trf-pace-range">' + _esc(_t('widget.tripRoute.pacePlanUnreachable', 'Planned arrival no longer reachable')) + '</span>');
+            var _unreach = _t('widget.tripRoute.pacePlanUnreachable', 'Planned arrival no longer reachable');
+            if (curKph > 0) {
+              var _etaMs = nowMs + (remainingKm / curKph) * 3600000;
+              try {
+                var _etaTxt = new Date(_etaMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                if (_etaTxt) _unreach += ' · ' + _t('widget.tripRoute.paceEtaNow', 'ETA ~{time}').replace('{time}', _etaTxt);
+              } catch (_) {}
+              if (plannedEndMs > 0 && _etaMs > plannedEndMs) {
+                var _lateSec = Math.round((_etaMs - plannedEndMs) / 1000);
+                if (_lateSec > 60) _unreach += ' · ' + _t('widget.tripRoute.paceLate', '~{time} late').replace('{time}', _fmtDuration(_lateSec));
+              }
+            }
+            parts.push('<span class="trf-pace-range">' + _esc(_unreach) + '</span>');
           } else if (neededKph > 0) {
             parts.push('<span class="trf-pace-range">' + _esc(_t('widget.tripRoute.paceNeeded', 'Need {pace} to stay on plan').replace('{pace}', _fmtPace(neededKph))) + '</span>');
           }
@@ -1393,14 +1418,7 @@
             + '<span class="trf-legend-dash trf-legend-dash--ahead" aria-hidden="true"></span>' + _esc(aheadKey) + '</span>'
           : '')
         + '<span class="trf-legend-next" data-bind="trf-legend-next">' + _esc(nextTxt) + '</span>';
-      if (typeof legendEl.setAttribute === 'function') {
-        var ariaParts = [];
-        if (hasPos) ariaParts.push(youKey);
-        ariaParts.push(doneKey + (nextIdx >= 0 ? ', ' + aheadKey : ''));
-        legendEl.setAttribute('aria-label', _t('widget.tripRoute.legendAria',
-          'Map key: {parts}. {next}')
-          .replace('{parts}', ariaParts.join(', ')).replace('{next}', nextTxt));
-      }
+      if (typeof legendEl.removeAttribute === 'function') legendEl.removeAttribute('aria-label');
     }
 
     /**

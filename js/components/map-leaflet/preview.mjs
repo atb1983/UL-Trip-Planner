@@ -843,17 +843,28 @@ export function renderMiniRouteMap(opts) {
         host._tdLeafletInitialBounds = window.L.latLngBounds(latlngs);
         host._tdLeafletFitPadding = pad;
         try {
+          var _pt = function (key, fallback) {
+            try { var tf = (typeof globalThis !== 'undefined' ? globalThis.t : null); if (typeof tf === 'function') { var v = tf(key); if (v && v !== key) return v; } } catch (_) {}
+            return fallback;
+          };
           var zoomBar = host.querySelector('.leaflet-bar.leaflet-control-zoom');
           if (zoomBar) {
             var zoomIn = zoomBar.querySelector('.leaflet-control-zoom-in');
             var zoomOut = zoomBar.querySelector('.leaflet-control-zoom-out:not(.map-fit-zoom-btn)');
-            if (zoomIn) zoomIn.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>';
-            if (zoomOut) zoomOut.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"></path></svg>';
+            if (zoomIn) {
+              zoomIn.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>';
+              zoomIn.title = _pt('map.control.zoomIn', 'Zoom in'); zoomIn.setAttribute('aria-label', zoomIn.title);
+            }
+            if (zoomOut) {
+              zoomOut.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"></path></svg>';
+              zoomOut.title = _pt('map.control.zoomOut', 'Zoom out'); zoomOut.setAttribute('aria-label', zoomOut.title);
+            }
             if (!zoomBar.querySelector('.map-fit-zoom-btn')) {
+              var fitLabel = _pt('map.control.fitAll', 'Fit all waypoints');
               var fitBtn = window.L.DomUtil.create('a', 'leaflet-control-zoom-out map-fit-zoom-btn', zoomBar);
               fitBtn.href = '#';
-              fitBtn.title = 'Fit all waypoints';
-              fitBtn.setAttribute('aria-label', 'Fit all waypoints');
+              fitBtn.title = fitLabel;
+              fitBtn.setAttribute('aria-label', fitLabel);
               fitBtn.innerHTML = '<span aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 3h5v5M21 3l-6 6M8 21H3v-5M3 21l6-6"></path></svg></span>';
               window.L.DomEvent.on(fitBtn, 'click', function (e) {
                 window.L.DomEvent.preventDefault(e); window.L.DomEvent.stopPropagation(e);
@@ -866,8 +877,9 @@ export function renderMiniRouteMap(opts) {
             options: { position: 'topleft' },
             onAdd: function () {
               var div = window.L.DomUtil.create('div', 'leaflet-bar leaflet-control map-actions-ctrl');
+              var locLabel = _pt('map.control.locate', 'Locate me');
               var locBtn = window.L.DomUtil.create('a', 'map-action-btn map-action-locate', div);
-              locBtn.href = '#'; locBtn.title = 'Locate me'; locBtn.setAttribute('aria-label', 'Locate me');
+              locBtn.href = '#'; locBtn.title = locLabel; locBtn.setAttribute('aria-label', locLabel);
               locBtn.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3"></path><path d="M12 19v3"></path><path d="M2 12h3"></path><path d="M19 12h3"></path></svg>';
               window.L.DomEvent.on(locBtn, 'click', function (e) {
                 window.L.DomEvent.preventDefault(e); window.L.DomEvent.stopPropagation(e);
@@ -877,8 +889,9 @@ export function renderMiniRouteMap(opts) {
                 });
               });
 
+              var resetLabel = _pt('map.control.resetView', 'Reset view to home');
               var resetBtn = window.L.DomUtil.create('a', 'map-action-btn map-action-reset', div);
-              resetBtn.href = '#'; resetBtn.title = 'Reset view to home'; resetBtn.setAttribute('aria-label', 'Reset view to home');
+              resetBtn.href = '#'; resetBtn.title = resetLabel; resetBtn.setAttribute('aria-label', resetLabel);
               resetBtn.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5.5 9.5V20h13V9.5"></path><path d="M10 20v-5h4v5"></path></svg>';
               window.L.DomEvent.on(resetBtn, 'click', function (e) {
                 window.L.DomEvent.preventDefault(e); window.L.DomEvent.stopPropagation(e);
@@ -886,8 +899,9 @@ export function renderMiniRouteMap(opts) {
               });
 
               if (opts.measure) {
+                var measLabel = _pt('map.control.measure', 'Measure distance');
                 var measBtn = window.L.DomUtil.create('a', 'map-action-btn map-action-measure', div);
-                measBtn.href = '#'; measBtn.title = 'Measure distance (click two points)'; measBtn.setAttribute('aria-label', 'Measure distance');
+                measBtn.href = '#'; measBtn.title = measLabel; measBtn.setAttribute('aria-label', measLabel);
                 measBtn.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7v10"></path><path d="M21 7v10"></path><path d="M7 9v6"></path><path d="M11 8v8"></path><path d="M15 9v6"></path><path d="M3 12h18"></path></svg>';
                 window.L.DomEvent.on(measBtn, 'click', function (e) {
                   window.L.DomEvent.preventDefault(e); window.L.DomEvent.stopPropagation(e);
