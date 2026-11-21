@@ -899,7 +899,7 @@ authored data** for any category:
 | Cook & Hydration | kit | 4 | ≤ 1 °C → winter-fuel | — | **yes** | no | no |
 | Essentials | kit | 6 | — | — | no | no | no |
 | Companion | matrix | 2 | — | — | no | no | **yes** |
-| Other | kit | 1 | — | — | no | no | no |
+| Other | kit | 0 | — | — | no | no | no |
 
 **The static/dynamic agreement is the contract.** `--check` derives every axis
 twice — read off the declared tables, and measured by calling the engine — and

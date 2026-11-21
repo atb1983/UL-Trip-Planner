@@ -255,8 +255,12 @@
       temperatureTiers: [],
       anyOfRule: [],
     },
+    // Miscellaneous gear is OPTIONAL by definition — declaring a base layer here
+    // made every Other row read "always carried" and counted it as required at
+    // every band (user report). The row still renders; it just carries no
+    // requirement.
     Other: {
-      baseRequiredLayers: ["Other"],
+      baseRequiredLayers: [],
       temperatureTiers: [],
       anyOfRule: [],
     },
