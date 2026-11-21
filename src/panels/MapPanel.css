@@ -2514,6 +2514,11 @@
   transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease !important;
   border-radius: 0 !important;
 }
+.map-actions-ctrl .map-action-btn .ul-ico-svg,
+.map-actions-ctrl .map-action-btn svg {
+  display: block;
+  flex: 0 0 auto;
+}
 .map-actions-ctrl .map-action-btn:first-child {
   border-radius: 2px 2px 0 0 !important;
 }
