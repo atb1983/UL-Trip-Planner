@@ -795,6 +795,10 @@ test('TripDialerCompanionCard: on-trail / completed phases outrank the pill bran
   // on-trail grid is Pace + Water (the missing emergency contact stays a
   // blocker line, not a cell).
   assert.match(active, /br-ot-cell--pace/, 'the recommended-pace cell renders');
+  assert.match(active, /br-ot-cell--pace[\s\S]{0,800}br-ot-cell-hint/,
+    'the pace cell states its plan band under the number');
+  assert.match(active, /br-ot-cell--pace[\s\S]{0,800}(km\/h|—)/,
+    'and the value is a pace, or an honest dash when the plan has no distance/time');
   assert.doesNotMatch(active, /trail-weather/, 'no temperature control on trail');
   assert.match(active, /data-br-trail-action="trail-water"/);
   assert.doesNotMatch(active, /data-br-trail-action="trail-sos"/);
