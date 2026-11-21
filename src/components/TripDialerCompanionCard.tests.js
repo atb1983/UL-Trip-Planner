@@ -976,8 +976,16 @@ test('TripDialerCompanionCard: the on-trail card reports state, not a readiness 
     'the track states its position for a screen reader, not just its colour');
 
   // Daylight through the ONE solar calculator, at the waypoint the user is at.
-  assert.match(html, /Sunset 20:14/, 'sunset comes from TripTimeAdvisor, in the user\'s clock');
-  assert.match(html, /of light left/);
+  // The countdown is now withheld until the light is inside its last six hours,
+  // so this fact is read on a render taken near sunset (user request
+  // 2026-11-21: don't show it "if it is too far in the future").
+  // The countdown is withheld until the light is inside its last six hours
+  // (user request 2026-11-21: don't show it "if it is too far in the future"),
+  // so a render at the fixture's hour states no sunset at all. The sunset row
+  // itself, and that it comes from TripTimeAdvisor, is pinned by the daylight
+  // window tests below (19:45 / 20:10 / 16:30 renders).
+  assert.doesNotMatch(html, /br-ot-sun\x22/,
+    'no sunset countdown while the light is hours ahead');
 
   // Time on trail, from the mission stamp — not " · Live".
   // The elapsed is measured from a stamp built as `Date.now() - 84 * 60000` at
@@ -1301,7 +1309,8 @@ test('TripDialerCompanionCard: the sunrise window closes once the sun is up', ()
   const { html } = sunWindowHtml(SUN_DAY, '2026-09-18T07:10:00', { weatherData: caseWeather({}) });
   assert.doesNotMatch(html, /br-ot-sunrise/, 'no sunrise row after the sun is up');
   assert.doesNotMatch(html, /best window to move/);
-  assert.match(html, /Sunset 20:40/, 'the daylight row is untouched by the sunrise window');
+  assert.doesNotMatch(html, /br-ot-sun"/,
+    'and the sunset countdown is still hours off at 07:10, so it stays back');
 });
 
 test('TripDialerCompanionCard: a close sunset adds the temps and the action to the daylight row', () => {
@@ -1327,7 +1336,13 @@ test('TripDialerCompanionCard: mid-day is neither window — the card adds nothi
   const { html } = sunWindowHtml(SUN_DAY, '2026-09-18T13:00:00', { weatherData: caseWeather({}) });
   assert.doesNotMatch(html, /br-ot-sunrise/, 'no sunrise row at 13:00');
   assert.doesNotMatch(html, /overnight|before dark|first light/, 'and no sun-window copy anywhere');
-  assert.match(html, /Sunset 20:40 — 7h 40m of light left/, 'the daylight countdown stays');
+  assert.doesNotMatch(html, /br-ot-sun/,
+    'the sunset countdown is withheld while the light is still hours away (user request 2026-11-21)');
+
+  // Inside the last six hours it appears — early enough to plan the evening.
+  const evening = sunWindowHtml(SUN_DAY, '2026-09-18T16:30:00', { weatherData: caseWeather({}) });
+  assert.match(evening.html, /Sunset 20:40 — 4h 10m of light left/,
+    'and returns once the evening is close');
 });
 
 test('TripDialerCompanionCard: a trip still in the future shows no daylight countdown', () => {
@@ -1347,7 +1362,7 @@ test('TripDialerCompanionCard: a trip still in the future shows no daylight coun
   // Later TODAY still shares the light that is left, so the row stays.
   const today = withWindow(onTrailWindow(SUN_DAY), () => renderCompanionCardHtml({
     draft: { ...READY_DRAFT, startDate: '2026-09-18T19:30', durationHours: 2 },
-    gear: PACKED_GEAR, phase: 'active', now: '2026-09-18T13:00:00',
+    gear: PACKED_GEAR, phase: 'active', now: '2026-09-18T18:00:00',
     env: { ...FULL_ENV, onTrail: true, weatherData: caseWeather({}) },
   }));
   assert.match(today, /Sunset 20:40/, 'a trip later today keeps its evening reading');

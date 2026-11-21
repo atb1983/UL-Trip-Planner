@@ -486,6 +486,14 @@ function _trailReturnProjection(draft, params, progress) {
 // question nobody asked (user report: "Sunset 17:47 — 9h 15m of light left" on
 // a trip too far in the future). A start later than the render day's own end is
 // the line: a trip later TODAY still shares the light that is left.
+// A daylight countdown is an EVENING fact. Stated eight hours ahead ("Sunset
+// 17:47 — 8h 42m of light left" at breakfast) it is a number about a moment the
+// walker cannot act on yet, and it crowds the card with the afternoon's answer
+// all morning (user request 2026-11-21: "don't show … if it is too far in the
+// future"). The row appears inside the last six hours of light — early enough
+// to plan the evening, late enough that it is about THIS day's evening.
+var SUN_ROW_MAX_LEFT_MINS = 6 * 60;
+
 function _tripStartsAfterToday(draft, nowMs) {
   try {
     var startMs = Date.parse(String((draft && draft.startDate) || ''));
@@ -877,7 +885,11 @@ function _renderOnTrailCard(params, phase) {
   // the sun is up.
   var daylightHtml = '';
   var sunIsUp = !(daylight && !daylight.polar && daylight.sunriseMins != null && daylight.nowMins < daylight.sunriseMins);
-  if (_sunRowsRelevant && daylight && !daylight.polar && daylight.sunsetMins != null && sunIsUp) {
+  // Too far out to be actionable: the countdown is withheld while the light
+  // left is more than SUN_ROW_MAX_LEFT_MINS. An unknown count is NOT hidden —
+  // a real sunset with no figure must not disappear on a missing number.
+  var sunRowNearEnough = !!(daylight && (daylight.leftMins == null || daylight.leftMins <= SUN_ROW_MAX_LEFT_MINS));
+  if (_sunRowsRelevant && sunRowNearEnough && daylight && !daylight.polar && daylight.sunsetMins != null && sunIsUp) {
     var tone = 'ok', leftTxt = _trailDuration(daylight.leftMins);
     if (daylight.leftMins != null && daylight.leftMins < 45) tone = 'crit';
     else if (daylight.leftMins != null && daylight.leftMins < 120) tone = 'warn';
