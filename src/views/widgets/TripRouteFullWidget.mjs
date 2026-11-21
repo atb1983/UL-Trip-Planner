@@ -350,14 +350,17 @@
         // the same way the panel footer does. Hidden until the trip is active,
         // so the row never offers a break or a stop that has not started.
         '<div class="atf-foot-actions trf-foot" data-bind="trf-foot" hidden>' +
-          '<button type="button" class="atf-sub-btn atf-foot-break" id="atf-foot-break" aria-pressed="false"'
-            + ' aria-label="' + _esc(_t('widget.activeTrip.route.breakAria', 'Start a break — check-ins and the trip clock keep running')) + '">' +
+          // IDs are pane-scoped (trf-, not atf-): the panel footer already owns
+          // `atf-foot-break`/`atf-foot-stop`, and two nodes with one id make a
+          // document-level lookup land on whichever mounted first.
+          '<button type="button" class="atf-sub-btn atf-foot-break" id="trf-foot-break" aria-pressed="false"'
+            + ' aria-label="' + _esc(_t('widget.activeTrip.route.breakAria', 'Take a break — check-ins and the trip clock keep running')) + '">' +
             '<span class="atf-tl-ico" aria-hidden="true">' + FOOT_ICO_COFFEE + '</span>'
             + '<span data-bind="trf-foot-break-lbl">' + _esc(_t('widget.activeTrip.route.takeBreak', 'Take a break')) + '</span>' +
           '</button>' +
-          '<button type="button" class="atf-sub-btn atf-foot-stop" id="atf-foot-stop"'
-            + ' aria-label="' + _esc(_t('at.trail.abortAria', 'Stop the trip here — every record is kept')) + '"'
-            + ' title="' + _esc(_t('at.trail.abortAria', 'Stop the trip here — every record is kept')) + '">' +
+          '<button type="button" class="atf-sub-btn atf-foot-stop" id="trf-foot-stop"'
+            + ' aria-label="' + _esc(_t('at.trail.abortAria', 'Stop trip — every record is kept')) + '"'
+            + ' title="' + _esc(_t('at.trail.abortAria', 'Stop trip — every record is kept')) + '">' +
             '<span class="atf-tl-ico" aria-hidden="true">' + FOOT_ICO_FLAG + '</span>'
             + '<span>' + _esc(_t('at.trail.abort', 'Stop trip')) + '</span>' +
           '</button>' +
@@ -1321,6 +1324,43 @@
         + '</span><span>' + _esc(sinceTxt) + '</span><span class="trf-break-time">' + _esc(durTxt) + '</span>';
     }
 
+    /**
+     * The trip's own clock: how much is behind the walk, how long it took to
+     * get there (breaks excluded), and the pace that implies. ONE derivation,
+     * read by the remaining line AND the pace row, so the two cannot state
+     * different finish times for the same walk.
+     */
+    function tripProgress(lastDone) {
+      var legsP = Array.isArray(stats.legs) ? stats.legs : [];
+      var totalKmP = (typeof stats.dist === 'number' && stats.dist > 0) ? stats.dist
+        : ((legsP.length && typeof legsP[legsP.length - 1] === 'number') ? legsP[legsP.length - 1] : 0);
+      var startMsP = 0;
+      try {
+        var draftP = null; try { draftP = _readDraftForRoute(); } catch (_) { draftP = null; }
+        var startIso = (data && data.startDate) || (draftP && draftP.startDate) || '';
+        if (startIso) { var sd = new Date(startIso); if (!isNaN(sd.getTime())) startMsP = sd.getTime(); }
+        if (!startMsP) {
+          var dep = window.localStorage.getItem('mission_deployed_at');
+          if (dep) { var dm = Date.parse(dep); if (!isNaN(dm)) startMsP = dm; }
+        }
+      } catch (_) { startMsP = 0; }
+      var nowMsP = Date.now();
+      var fromIdxP = (lastDone >= 0) ? lastDone : 0;
+      var doneKmP = (fromIdxP > 0 && typeof legsP[fromIdxP] === 'number') ? legsP[fromIdxP] : 0;
+      var elapsedP = (startMsP > 0 && nowMsP > startMsP) ? ((nowMsP - startMsP) / 3600000) : 0;
+      var breakMsP = 0;
+      try { breakMsP = _totalBreakMs(_routeKey(data), nowMsP); } catch (_) { breakMsP = 0; }
+      var movingP = Math.max(0, elapsedP - (breakMsP / 3600000));
+      return {
+        startMs: startMsP,
+        nowMs: nowMsP,
+        doneKm: doneKmP,
+        kmLeft: Math.max(0, totalKmP - doneKmP),
+        movingHours: movingP,
+        curKph: (doneKmP > 0 && movingP > 0.05) ? (doneKmP / movingP) : 0
+      };
+    }
+
     function _fmtPace(kph) {
       if (!(typeof kph === 'number') || !isFinite(kph) || kph <= 0) return '';
       var v = Math.round(kph * 10) / 10;
@@ -1353,23 +1393,11 @@
         var rangeHigh = Math.max(rangeLow, Math.round((refKph * 1.15) * 10) / 10);
         var rangeTxt = _fmtPace(rangeLow) + '–' + _fmtPace(rangeHigh).replace(' km/h', '') + ' km/h';
 
-        var startMs = 0;
-        try {
-          var startIso = (data && data.startDate) || (draft && draft.startDate) || '';
-          if (startIso) { var _sd = new Date(startIso); if (!isNaN(_sd.getTime())) startMs = _sd.getTime(); }
-        } catch (_) { startMs = 0; }
-        if (!startMs) {
-          try { var dep = window.localStorage.getItem('mission_deployed_at'); if (dep) { var dm = Date.parse(dep); if (!isNaN(dm)) startMs = dm; } } catch (_) {}
-        }
-        var nowMs = Date.now();
-        var fromIdx = (lastDone >= 0) ? lastDone : 0;
-        var doneKm = (fromIdx > 0 && typeof legsR[fromIdx] === 'number') ? legsR[fromIdx] : 0;
-        var elapsedHours = (startMs > 0 && nowMs > startMs) ? ((nowMs - startMs) / 3600000) : 0;
-        var _breakMs = 0;
-        try { _breakMs = _totalBreakMs(_routeKey(data), nowMs); } catch (_) { _breakMs = 0; }
-        var movingHours = Math.max(0, elapsedHours - (_breakMs / 3600000));
-        var curKph = (doneKm > 0 && movingHours > 0.05) ? (doneKm / movingHours) : 0;
-        var remainingKm = Math.max(0, totalKmR - doneKm);
+        var tp = tripProgress(lastDone);
+        var startMs = tp.startMs;
+        var nowMs = tp.nowMs;
+        var curKph = tp.curKph;
+        var remainingKm = tp.kmLeft;
         var plannedEndMs = startMs > 0 ? (startMs + totalSecR * 1000) : 0;
         var remainingPlanHours = plannedEndMs > 0 ? ((plannedEndMs - nowMs) / 3600000) : 0;
         var planPast = plannedEndMs > 0 && remainingPlanHours <= 0;
@@ -1404,7 +1432,9 @@
             if (curKph > 0) {
               var _etaMs = nowMs + (remainingKm / curKph) * 3600000;
               try {
-                var _etaTxt = new Date(_etaMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                // A clock time alone is ambiguous on a multi-day trip (04:53 —
+                // today? tomorrow?), so the ETA carries its day.
+                var _etaTxt = new Date(_etaMs).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
                 if (_etaTxt) _unreach += ' · ' + _t('widget.tripRoute.paceEtaNow', 'ETA ~{time}').replace('{time}', _etaTxt);
               } catch (_) {}
               if (plannedEndMs > 0 && _etaMs > plannedEndMs) {
@@ -1435,12 +1465,19 @@
       var totalKmR = (typeof stats.dist === 'number' && stats.dist > 0) ? stats.dist
         : ((typeof legsR[legsR.length - 1] === 'number') ? legsR[legsR.length - 1] : 0);
       var totalSecR = (typeof stats.duration === 'number' && stats.duration > 0) ? stats.duration
-        : (totalKmR > 0 ? (totalKmR / 4.5) * 3600 : 0);
-      var doneCount = (now && typeof now.done === 'number') ? now.done : 0;
+        : (totalKmR > 0 ? (totalKmR / 4.5) * 3600 : 0);      var doneCount = (now && typeof now.done === 'number') ? now.done : 0;
+
       var fromIdx = (lastDone >= 0) ? lastDone : 0;
       var fromKm = (typeof legsR[fromIdx] === 'number') ? legsR[fromIdx] : 0;
       var kmLeft = Math.max(0, totalKmR - fromKm);
-      var secLeft = totalKmR > 0 ? Math.round((kmLeft / totalKmR) * totalSecR) : 0;
+      // The time at the pace that is ACTUALLY being walked when there is one,
+      // and only at plan pace before the first check-in. Plan-proportional time
+      // next to the pace row's observed ETA stated two different finish times
+      // on one panel ("~3h 12m left" beside "~13h 57m late").
+      var tpR = tripProgress(lastDone);
+      var secLeft = tpR.curKph > 0
+        ? Math.round((kmLeft / tpR.curKph) * 3600)
+        : (totalKmR > 0 ? Math.round((kmLeft / totalKmR) * totalSecR) : 0);
       var stopsLeft = Math.max(0, ((now && typeof now.total === 'number') ? now.total : wps.length) - doneCount);
       var txt;
       if (stopsLeft <= 0) {
@@ -1453,8 +1490,11 @@
           .replace('{km}', _fmtDist(kmLeft)).replace('{time}', _fmtDuration(secLeft))
           .replace('{n}', String(stopsLeft));
       }
-      el.textContent = txt;
-      el.className = 'trf-remain' + (stopsLeft <= 0 ? ' trf-remain--done' : '');
+      // A live region that is rewritten with the same string on every ticker
+      // render re-announces it, so only a CHANGED answer is written.
+      if (el.textContent !== txt) el.textContent = txt;
+      var nextCls = 'trf-remain' + (stopsLeft <= 0 ? ' trf-remain--done' : '');
+      if (el.className !== nextCls) el.className = nextCls;
     }
 
     /** A row's label (the loop's closing stop states its ROLE, not a repeat). */
@@ -1693,8 +1733,8 @@
     // footer asks through, behind the same shared confirmation — so the two
     // surfaces cannot describe the end of a trip differently.
     var footEl = slotEl.querySelector('[data-bind="trf-foot"]');
-    var footBreakBtn = slotEl.querySelector('#atf-foot-break');
-    var footStopBtn = slotEl.querySelector('#atf-foot-stop');
+    var footBreakBtn = slotEl.querySelector('#trf-foot-break');
+    var footStopBtn = slotEl.querySelector('#trf-foot-stop');
 
     function footBreakOn() {
       var bkW = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
@@ -1716,9 +1756,11 @@
       var on = footBreakOn();
       footBreakBtn.setAttribute('class', 'atf-sub-btn atf-foot-break' + (on ? ' is-on' : ''));
       footBreakBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      // The accessible name STARTS with the visible label (WCAG 2.5.3), so a
+      // speech-input user saying "Take a break" hits the button they can see.
       footBreakBtn.setAttribute('aria-label', on
-        ? _t('widget.activeTrip.route.endBreakAria', 'End the break you are on')
-        : _t('widget.activeTrip.route.breakAria', 'Start a break — check-ins and the trip clock keep running'));
+        ? _t('widget.activeTrip.route.endBreakAria', 'End break — check-ins and the trip clock keep running')
+        : _t('widget.activeTrip.route.breakAria', 'Take a break — check-ins and the trip clock keep running'));
       var lbl = null;
       try { lbl = footBreakBtn.querySelector('[data-bind="trf-foot-break-lbl"]'); } catch (_) { lbl = null; }
       if (lbl) {
