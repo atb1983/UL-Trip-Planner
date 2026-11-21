@@ -9334,8 +9334,26 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
         if (mins == null || !isFinite(mins)) return 0;
         return adviceDay.getTime() + Number(mins) * 60000;
       };
-      var adviceStart = TA.recommendedDepart(d, adviceSun);
-      var adviceStartAt = (adviceStart && adviceStart.iso) ? adviceAt(adviceStart.iso) : 0;
+      // ONE engine, in the weather timeline's own preference order (see
+      // WeatherTimelineWidget._wtRecommendedTimes): the designer's pill when
+      // that bundle is loaded, the advisor otherwise. The two disagreed on the
+      // minute (user report 2026-11-21: the forecast said "Recommended depart"
+      // 08:26 while this log said 08:00 for the same day): the pill reads the
+      // trip's OWN place through tdComputeSunTimes, while
+      // TA.computeSunTimes(adviceBase) here has no location to work from and
+      // falls back to the advisor's default dawn.
+      var adviceStart = null;
+      var adviceStartAt = 0;
+      var advicePill = (typeof window !== 'undefined' && typeof window.tdRecommendedStartInfo === 'function')
+        ? window.tdRecommendedStartInfo(d) : null;
+      if (advicePill && advicePill.iso) {
+        var pillAt = new Date(advicePill.iso).getTime();   // 'YYYY-MM-DDTHH:MM', local
+        if (isFinite(pillAt) && pillAt > 0) adviceStartAt = pillAt;
+      }
+      if (!adviceStartAt) {
+        adviceStart = TA.recommendedDepart(d, adviceSun);
+        adviceStartAt = (adviceStart && adviceStart.iso) ? adviceAt(adviceStart.iso) : 0;
+      }
       if (adviceStartAt) {
         // A DAWN BEFORE THE PLAN IS THE PLAN (user report 2026-11-21: the log
         // showed no Best start at all). A recommendation a few minutes earlier

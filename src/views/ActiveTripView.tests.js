@@ -15890,6 +15890,21 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'the log states the weather timeline\'s recommended start (09:22)');
   tester.assert(bestCampRows.length === 1 && new Date(bestCampRows[0].at).getHours() === 18,
     'and the camp it recommends (18:00)');
+  // ONE ENGINE (user report 2026-11-21): the forecast timeline reads the
+  // designer's pill FIRST and the advisor only as its fallback (see
+  // WeatherTimelineWidget._wtRecommendedTimes). This log must take the same
+  // order, or the same day carries two “recommended” minutes — the report was
+  // Recommended depart 08:26 in the forecast and 08:00 in the log, because the
+  // advisor got no location to compute the dawn from.
+  var prevPill = w.tdRecommendedStartInfo;
+  w.tdRecommendedStartInfo = function () { return { iso: '2026-11-16T08:26', reason: 'pill' }; };
+  var pillRows = w.atBuildTripTimelineRows(DRAFT, CS, Date.parse('2026-11-16T07:00:00'));
+  var pillStart = pillRows.filter(function (r) { return r.kind === 'bestStart'; })[0];
+  tester.assert(pillStart && new Date(pillStart.at).getHours() === 8
+    && new Date(pillStart.at).getMinutes() === 26,
+    'the log takes the pill\u2019s own minute (08:26), not the advisor\u2019s default dawn (got '
+      + JSON.stringify(pillStart && new Date(pillStart.at).toString()) + ')');
+  w.tdRecommendedStartInfo = prevPill;
   var quickAdviceRows = w.atBuildTripTimelineRows(Object.assign({}, DRAFT, { durationDays: 0.2 }), CS,
     Date.parse('2026-11-16T07:00:00'));
   tester.assert(quickAdviceRows.some(function (r) { return r.kind === 'bestReturn'; })
