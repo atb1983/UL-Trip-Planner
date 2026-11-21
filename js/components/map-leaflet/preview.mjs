@@ -672,6 +672,21 @@ export function normalizeRouteSplitIndex(coveredEndIndex, pointCount) {
 }
 
 /**
+ * How far the WALKED track goes, in vertices — the split normalizer above
+ * answers "is there a mid-line split for two halves?", which is a different
+ * question: a chain whose last stop is the route's last vertex has no mid-line
+ * split, yet every metre of it is walked. That case drew the plain BLUE line,
+ * so a finished trip looked untouched (user report 2026-11-21: "currently we
+ * paint in blue the whole route"). This returns the last vertex for it.
+ */
+function walkedEndIndex(coveredEndIndex, pointCount) {
+  var i = (typeof coveredEndIndex === 'number' && isFinite(coveredEndIndex))
+    ? Math.floor(coveredEndIndex) : -1;
+  if (!(i > 0) || !(pointCount >= 2)) return -1;
+  return (i >= pointCount - 1) ? pointCount - 1 : i;
+}
+
+/**
  * Build (but do not add) the route's track layers for a map instance:
  * `{ line, covered, remaining, position, splitIndex }`.
  *
@@ -683,24 +698,30 @@ export function normalizeRouteSplitIndex(coveredEndIndex, pointCount) {
 export function buildRouteTrackLayers(L, latlngs, opts) {
   opts = opts || {};
   var weight = (typeof opts.weight === 'number') ? opts.weight : 3;
-  var splitIndex = normalizeRouteSplitIndex(opts.coveredEndIndex, latlngs.length);
+  // The walked end includes a COMPLETE chain (last vertex): the whole track is
+  // covered then, and the remaining half simply does not exist.
+  var splitIndex = walkedEndIndex(opts.coveredEndIndex, latlngs.length);
+  var complete = splitIndex > 0 && splitIndex >= latlngs.length - 1;
   var line = null, covered = null, remaining = null, position = null;
   if (splitIndex > 0) {
-    covered = createRoutePolyline(latlngs.slice(0, splitIndex + 1), { weight: weight });
-    if (!covered) covered = L.polyline(latlngs.slice(0, splitIndex + 1), { color: ROUTE_TRACK_COVERED_COLOR, weight: weight, opacity: 0.9 });
-    // The WALKED half changes colour on the first check-in (user request
+    var walked = complete ? latlngs : latlngs.slice(0, splitIndex + 1);
+    covered = createRoutePolyline(walked, { weight: weight });
+    if (!covered) covered = L.polyline(walked, { color: ROUTE_TRACK_COVERED_COLOR, weight: weight, opacity: 0.9 });
+    // The WALKED track changes colour on the first check-in (user request
     // 2026-11-21: "if checked in a waypoint, change the color of the done
     // waypoint polyline"). Done is the app's success green, so the split reads
     // as progress at a glance, not as two shades of the same route.
     if (covered && typeof covered.setStyle === 'function') {
       covered.setStyle({ color: ROUTE_TRACK_COVERED_COLOR, opacity: 0.95 });
     }
-    remaining = L.polyline(latlngs.slice(splitIndex), {
-      color: ROUTE_TRACK_REMAINING_COLOR,
-      weight: Math.max(2, weight - 1),
-      opacity: 0.5,
-      dashArray: ROUTE_TRACK_REMAINING_DASH
-    });
+    if (!complete) {
+      remaining = L.polyline(latlngs.slice(splitIndex), {
+        color: ROUTE_TRACK_REMAINING_COLOR,
+        weight: Math.max(2, weight - 1),
+        opacity: 0.5,
+        dashArray: ROUTE_TRACK_REMAINING_DASH
+      });
+    }
     position = L.marker(latlngs[splitIndex], {
       icon: L.divIcon({ className: ROUTE_TRACK_POS_CLASS, html: ROUTE_TRACK_POS_HTML, iconSize: [12, 12], iconAnchor: [6, 6] }),
       zIndexOffset: 1000
@@ -749,7 +770,7 @@ export function drawRouteTrack(map, latlngs, opts) {
  */
 export function updateRouteTrack(map, layers, latlngs, opts) {
   opts = opts || {};
-  var next = normalizeRouteSplitIndex(opts.coveredEndIndex, latlngs.length);
+  var next = walkedEndIndex(opts.coveredEndIndex, latlngs.length);
   if (!layers || layers.splitIndex !== next) {
     removeRouteTrackLayers(layers);
     return addRouteTrackLayers(map, buildRouteTrackLayers(window.L, latlngs, opts));
