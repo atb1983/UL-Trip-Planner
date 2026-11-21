@@ -78,7 +78,17 @@
     // .mp-cond-map's box (border, radius, background, overflow). This panel
     // only raises its HEIGHT for the roomier inspector surface — the shared
     // rule stays the owner of everything else, so the box cannot drift.
-    + '.trf-map{position:relative;margin-bottom:12px}'
+    + '.trf-map-wrap{position:relative;margin-bottom:12px}'
+    + '.trf-map{position:relative}'
+    // The expand affordance (user request 2026-11-21): a small stroke icon at
+    // the map's top-right, with a 44px hit area behind its 32px face, so the
+    // whole surface stays tappable AND the action is discoverable.
+    + '.trf-map-expand{position:absolute;top:8px;right:8px;z-index:500;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;padding:0;border-radius:8px;border:1px solid rgba(255,255,255,0.28);background:rgba(15,23,42,0.72);color:#e2e8f0;cursor:pointer;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}'
+    + '.trf-map-expand::after{content:\'\';position:absolute;inset:-6px}'
+    + '.trf-map-expand .ul-ico-svg{width:15px;height:15px;stroke:currentColor}'
+    + '.trf-map-expand:hover{background:rgba(15,23,42,0.9);color:#fff}'
+    + '.trf-map-expand:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.trf-map-expand[hidden]{display:none}'
     + '.trf-map .mp-cond-map.trf-map-host{height:210px;min-height:210px}'
     + '.trf-map .td-leaflet-start-icon,.trf-map .td-leaflet-dest-icon{font-size:20px;line-height:24px;text-align:center}'
     + '.trf-map-empty{display:none;align-items:center;justify-content:center;height:210px;border:1px dashed rgba(255,255,255,0.12);border-radius:var(--radius-sm,8px);color:var(--text-tertiary,#64748b);font-size:10px}'
@@ -196,7 +206,16 @@
         '</div>' +
         // Filled by _drawMap: the host markup comes from the shared
         // mapPreviewHtml helper (one owner), so it cannot be a literal here.
-        '<div class="trf-map"></div>' +
+        '<div class="trf-map-wrap">' +
+          '<div class="trf-map"></div>' +
+          // Tapping the map opens the full read-only map; this button is the
+          // visible form of the same press (user request 2026-11-21).
+          '<button type="button" class="trf-map-expand" data-bind="trf-map-expand"'
+            + ' aria-label="' + _esc(_t('widget.tripRouteFull.openMap', 'Open the full map')) + '"'
+            + ' title="' + _esc(_t('widget.tripRouteFull.openMap', 'Open the full map')) + '">'
+            + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 4H4v5"></path><path d="M15 4h5v5"></path><path d="M20 15v5h-5"></path><path d="M4 15v5h5"></path></svg>'
+          + '</button>' +
+        '</div>' +
         '<div class="trf-legend" data-bind="trf-legend"></div>' +
         '<div class="trf-wps" role="list" aria-label="' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '" data-bind="trf-wps"></div>' +
         // Calculated route's steps, DEFAULT COLLAPSED (user request). The body
@@ -735,6 +754,36 @@
     var wpsEl = slotEl.querySelector('[data-bind="trf-wps"]');
     var subEl = slotEl.querySelector('[data-bind="trf-sub"]');
     var legendEl = slotEl.querySelector('[data-bind="trf-legend"]');
+
+    /**
+     * Open this trip on the full READ-ONLY map. The drill-in is the host's own
+     * (`atOpenCanvasMapReadOnly` in the Active Trip — the same one the canvas
+     * map card's tap and ⛶ run), so this panel never mounts a second map rule;
+     * the direct inspector mount is the fallback for a host without it.
+     */
+    function openFullMap() {
+      var opened = false;
+      try {
+        if (typeof window !== 'undefined' && typeof window.atOpenCanvasMapReadOnly === 'function') {
+          var canvasEl = (typeof document !== 'undefined' && typeof document.querySelector === 'function')
+            ? document.querySelector('#at-canvas') : null;
+          opened = !!window.atOpenCanvasMapReadOnly(canvasEl || slotEl, null, data);
+        }
+      } catch (_) { opened = false; }
+      if (!opened && typeof window !== 'undefined' && window.globalRightInspector
+          && typeof window.globalRightInspector.mountPanel === 'function' && data) {
+        try {
+          window.globalRightInspector.mountPanel('map', {
+            routeId: data.routeId, routeName: data.routeName || '',
+            waypoints: Array.isArray(data.waypoints) ? data.waypoints : [],
+            transportMode: data.transportMode || 'walk',
+            routeFeature: data.routeFeature || null, readOnly: true
+          }, { push: true, fullscreen: true });
+          opened = true;
+        } catch (_) { opened = false; }
+      }
+      return opened;
+    }
     var subBase = wps.length + ' ' + _t('widget.tripRoute.waypoints', 'Waypoints');
     var checkInLabel = _t('widget.tripRouteFull.checkIn', 'Check in');
 
@@ -1193,8 +1242,37 @@
     slotEl._trfCheckIn = checkIn;
     slotEl._trfUndoCheckIn = undoCheckIn;
     slotEl._trfRenderRows = renderRows;
+    slotEl._trfOpenFullMap = openFullMap;
 
     renderRows();
+
+    // The map is one tap target (user request 2026-11-21). Stop pins keep their
+    // own job — they reveal the row — so they are excluded, as is the expand
+    // button, which has its own handler.
+    var mapWrap = slotEl.querySelector('.trf-map-wrap');
+    var mapExpandBtn = slotEl.querySelector('[data-bind="trf-map-expand"]');
+    if (mapExpandBtn) {
+      var canOpen = (typeof window !== 'undefined')
+        && (typeof window.atOpenCanvasMapReadOnly === 'function'
+          || (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function'));
+      mapExpandBtn.hidden = !canOpen;
+      if (typeof mapExpandBtn.addEventListener === 'function') {
+        mapExpandBtn.addEventListener('click', function (e) {
+          if (e && e.stopPropagation) e.stopPropagation();
+          openFullMap();
+        });
+      }
+    }
+    if (mapWrap && typeof mapWrap.addEventListener === 'function') {
+      mapWrap.addEventListener('click', function (e) {
+        var t = e && e.target;
+        if (t && typeof t.closest === 'function') {
+          if (t.closest('[data-bind="trf-map-expand"]')) return;
+          if (t.closest('.td-leaflet-stop-icon')) return;
+        }
+        openFullMap();
+      });
+    }
 
     // One delegated listener for every row (the rows are re-rendered, so a
     // per-button binding would be dropped on the first check-in).
