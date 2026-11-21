@@ -1,35 +1,27 @@
 /**
  * e2e/trip-designer-env-card-disclosure.spec.mjs — the Conditions card's
- * action pills show while the card is engaged, and stand down otherwise.
+ * recommended start/return row is retired and stays hidden.
  * ============================================================================
  *
  * WHY THIS LIVES IN THE BROWSER SUITE
  * -----------------------------------
- * User request: the recommended start/return pills should be hidden "unless the
- * user hovers over the card". That is a disclosure claim made entirely of
- * computed style, and a unit sandbox has no CSS engine — the stylesheet can be
- * asserted to contain the rule while the rule matches nothing (a wrong media
- * query, a selector that names a class the DOM does not carry, an `opacity`
- * that a later rule overrides).
+ * The row was retired by user request (2026-11-21: "hide this"). Its markup and
+ * its renderer are deliberately kept — values, lock state and apply wiring stay
+ * current — so the one thing that decides whether a user sees it is computed
+ * style. A unit sandbox has no CSS engine (a rule can be present and match
+ * nothing, or be overridden by a later one), so only the browser can prove the
+ * row takes no space and is never revealed.
  *
- * Two things are only observable here:
- *
- *  1. That the pills are hidden AT REST and take NO space — the row collapses
- *     rather than fading in place, so the card must not reserve an empty gap.
- *  2. That BOTH halves of the trigger work: the pointer (hover anywhere on the
- *     card) and the keyboard (`:focus-within`, reached while the row is hidden
- *     and therefore focusable, which is what keeps the pills reachable without a
- *     hover a keyboard reader cannot perform).
- *
- * Scope note: the card is driven through the app's own state object and refresh,
- * the entry points real interactions use. The harness raises an error overlay
- * for RPCs it does not implement, and a modal over the app eats the pointer, so
- * the spec dismisses it before measuring.
+ * The spec therefore asserts the opposite of what it used to: not disclosure on
+ * hover/focus, but that neither the pointer nor keyboard focus brings the row
+ * back. Restoring the feature means deleting one `display` declaration in
+ * TripDesignerView.html, and this spec fails the moment that happens — which is
+ * the point: the decision is recorded, not implied.
  */
 
 import { test, expect } from '@playwright/test';
 
-/** The action row's computed disclosure state. */
+/** The action row's computed visibility, plus the pills it still carries. */
 function readRow(page) {
   return page.evaluate(() => {
     const row = document.getElementById('td-env-actions');
@@ -37,7 +29,7 @@ function readRow(page) {
     const cs = getComputedStyle(row);
     return {
       hidden: row.hasAttribute('hidden'),
-      opacity: cs.opacity,
+      display: cs.display,
       height: Math.round(row.getBoundingClientRect().height),
       pointerEvents: cs.pointerEvents,
       pills: row.querySelectorAll('.td-env-pill').length,
@@ -62,8 +54,8 @@ async function dismissOverlays(page) {
   }
 }
 
-test.describe('Trip Designer Conditions card: the action pills are disclosed by the card', () => {
-  test('hidden at rest, revealed by hover and by keyboard focus', async ({ page }) => {
+test.describe('Trip Designer Conditions card: the recommended start/return row is retired', () => {
+  test('stays hidden at rest, under hover and under keyboard focus', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1200 });
     await page.addInitScript(() => {
       try {
@@ -104,16 +96,14 @@ test.describe('Trip Designer Conditions card: the action pills are disclosed by 
 
     const rest = await readRow(page);
     expect(rest).not.toBeNull();
-    expect(rest.hidden).toBe(false);
+    // The pills still exist (the renderer keeps them wired), but the row is out
+    // of the layout entirely: no display, no height, no pointer target.
     expect(rest.pills).toBe(2);
-    // Hidden AND taking no space: the row collapses, so the card carries no
-    // empty gap where the pills were.
-    expect(rest.opacity).toBe('0');
+    expect(rest.display).toBe('none');
     expect(rest.height).toBe(0);
-    // Not an invisible click target while it is down…
     expect(rest.pointerEvents).toBe('none');
 
-    // …and the CARD's hover reveals it, from anywhere on the card.
+    // The pointer over the card does not bring it back.
     const spot = await page.evaluate(() => {
       const card = document.getElementById('td-canvas-env').getBoundingClientRect();
       return { x: Math.round(card.x + card.width / 2), y: Math.round(card.y + 10) };
@@ -121,26 +111,18 @@ test.describe('Trip Designer Conditions card: the action pills are disclosed by 
     await page.mouse.move(spot.x, spot.y);
     await page.waitForTimeout(400);
     const hovered = await readRow(page);
-    expect(hovered.opacity).toBe('1');
-    expect(hovered.height).toBeGreaterThan(20);
-    expect(hovered.pointerEvents).toBe('auto');
+    expect(hovered.display).toBe('none');
+    expect(hovered.height).toBe(0);
 
-    // The pointer leaves → the pills stand down again.
-    await page.mouse.move(2, 2);
-    await page.waitForTimeout(400);
-    const away = await readRow(page);
-    expect(away.opacity).toBe('0');
-    expect(away.height).toBe(0);
-
-    // The keyboard half: focusing a pill (no hover anywhere) reveals the row,
-    // which is what makes a recommendation reachable without a mouse.
+    // Nor does keyboard focus on a pill: the retired affordance is not a hidden
+    // control a keyboard reader could land on and be told nothing about.
     await page.evaluate(() => {
       const pill = document.getElementById('td-env-pill-depart');
       if (pill) pill.focus();
     });
     await page.waitForTimeout(400);
     const focused = await readRow(page);
-    expect(focused.opacity).toBe('1');
-    expect(focused.height).toBeGreaterThan(20);
+    expect(focused.display).toBe('none');
+    expect(focused.height).toBe(0);
   });
 });
