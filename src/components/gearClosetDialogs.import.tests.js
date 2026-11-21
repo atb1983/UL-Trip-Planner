@@ -62,6 +62,8 @@ async function main() {
     // No category of its own, in a pack whose list is titled 'Shelter': the
     // title must not decide the category (user report: keys filed as Shelter).
     ['—', '', '', 'Keys', '41', '', '', '', 'Shelter'],
+    // A file's own activity word that is not canonical: dropped, not stored.
+    ['—', '', '', 'Camp Stove', '90', '', 'camping', '', 'Shelter'],
   ];
 
   dialogs.globalTriggerSyncFromModal();
@@ -119,6 +121,11 @@ async function main() {
   assert.ok(keysRow, 'the uncategorised row is uploaded');
   assert.equal(keysRow[col('category')], 'Other 📦',
     "a list titled 'Shelter' does not file keys under Shelter (got " + keysRow[col('category')] + ')');
+
+  const campRow = rows.find((r) => r[col('item')] === 'Camp Stove');
+  assert.ok(campRow, 'the row with a non-canonical activity is uploaded');
+  assert.equal(campRow[col('bestForActivity')], '',
+    'an unmapped activity word is dropped, never stored as a made-up activity');
   const schemas = await import(pathToFileURL(path.join(__dirname, '../../server/rpc-schemas.js')).href);
   const S = schemas.rpcSchemas || schemas.default || schemas;
   const parsedBatch = S.importGearBatch.safeParse([calls[0].headers, calls[0].rows, true]);

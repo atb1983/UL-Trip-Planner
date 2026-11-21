@@ -1361,7 +1361,10 @@
         if (rawAct) {
           const normAct = (detApi && typeof detApi.activitiesFor === 'function')
             ? detApi.activitiesFor(rawAct) : null;
-          if (normAct) cells[actIdx] = normAct;
+          // Canonical ids only. The file's own word is mapped (walking → walk,
+          // trekking → hiking); an unmapped word is DROPPED, never stored as a
+          // made-up activity (user report: camping / climbing chips).
+          cells[actIdx] = normAct || '';
         } else if (detected && detected.bestForActivity && detected.bestForActivity !== 'any') {
           cells[actIdx] = detected.bestForActivity;
         }
@@ -1468,7 +1471,15 @@
           if (detected) {
             if ((!item.weight || item.weight === '0' || item.weight === 0 || item.Weight === '0' || item.Weight === 0) && detected.weightEstimateGrams) item.weight = detected.weightEstimateGrams;
             if ((!item.bestForTemp || !String(item.bestForTemp).trim()) && detected.bestForTemp) item.bestForTemp = detected.bestForTemp;
-            if ((!item.bestForActivity || !String(item.bestForActivity).trim()) && detected.bestForActivity) item.bestForActivity = detected.bestForActivity;
+            // Closed vocabulary on the OBJECT path too: map the file's own
+            // word, drop an unmapped one, then let detection fill the blank.
+            // A stored 'camping' would become a chip no picker can render.
+            const _objDetAct = window.globalGearDetection;
+            if (item.bestForActivity && String(item.bestForActivity).trim()) {
+              item.bestForActivity = (_objDetAct && typeof _objDetAct.activitiesFor === 'function')
+                ? (_objDetAct.activitiesFor(item.bestForActivity) || '') : '';
+            }
+            if (!item.bestForActivity && detected && detected.bestForActivity) item.bestForActivity = detected.bestForActivity;
             // Persisted through normalizeItemFields as markedAsWeightType —
             // item.weightType alone is not what the write path reads.
             if (detected.weightType != null

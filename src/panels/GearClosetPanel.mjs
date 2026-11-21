@@ -1192,14 +1192,34 @@
     }
     return out;
   }
+  // Activity values are a CLOSED vocabulary (GearKit: walk / hiking / cycling /
+  // running). A token outside it — 'camping', 'climbing', a file's own word —
+  // is dropped instead of rendered as a chip, a group or a filter value, so
+  // the closet can never show an activity the app cannot plan, colour or
+  // filter (user report: two made-up chips after an import).
+  var _ACT_ALIAS = {
+    walk: 'walk', walking: 'walk', hike: 'hiking', hiking: 'hiking', trekking: 'hiking',
+    run: 'running', running: 'running', jog: 'running', jogging: 'running',
+    bike: 'cycling', biking: 'cycling', cycle: 'cycling', cycling: 'cycling'
+  };
+  function _actCanonTokens(val) {
+    var parts = _actTokens(val);
+    var out = [];
+    for (var i = 0; i < parts.length; i++) {
+      var key = String(parts[i]).toLowerCase().trim();
+      var canon = _ACT_ALIAS[key] || '';
+      if (canon && out.indexOf(canon) === -1) out.push(canon);
+    }
+    return out;
+  }
   function _actDataAttr(item) {
-    return _actTokens(item && item.bestForActivity).join(';');
+    return _actCanonTokens(item && item.bestForActivity).join(';');
   }
   // The activities an item is ALSO good for, minus its grouping HOME (the first
   // tag, which is the order the user stored them in). [] for a single- or
   // untagged item, so no chip renders.
   function _actAlsoTokens(item) {
-    var acts = _actTokens(item && item.bestForActivity);
+    var acts = _actCanonTokens(item && item.bestForActivity);
     return acts.length > 1 ? acts.slice(1) : [];
   }
   // Best-for-temperature tokens (';'-joined with legacy range_* shape) and a
@@ -1966,7 +1986,7 @@
         // up to more than the closet. Its FIRST tag is its home; the rest are
         // stated on the row itself (`_actAlsoTokens` → "also Walk"), so the tag
         // is still visible and the filters still find the item.
-        var acts = _actTokens(it.bestForActivity);
+        var acts = _actCanonTokens(it.bestForActivity);
         // An active activity chip is the lens the user asked for, so a
         // multi-tagged item belongs under THAT activity — not under its first
         // tag. Without this, filtering Running still painted a Walk group and
@@ -2565,7 +2585,7 @@
     // offering activity grouping at all.
     var actBuckets = {};
     for (var _ai = 0; _ai < items.length; _ai++) {
-      var _toks = _actTokens(items[_ai].bestForActivity);
+      var _toks = _actCanonTokens(items[_ai].bestForActivity);
       if (!_toks.length) _toks = ['any'];
       for (var _at = 0; _at < _toks.length; _at++) {
         actBuckets[_toks[_at]] = (actBuckets[_toks[_at]] || 0) + 1;

@@ -177,7 +177,10 @@ function _gcClassifyImportRows(rows, targetHeaders, opts) {
     var act = String(cells[idx.bestForActivity] == null ? '' : cells[idx.bestForActivity]).trim();
     if (act) {
       var acts = (det && typeof det.activitiesFor === 'function') ? det.activitiesFor(act) : null;
-      if (acts) cells[idx.bestForActivity] = acts;
+      // Canonical ids only: a file's own word is mapped (walking → walk,
+      // trekking → hiking); an unmapped word is dropped instead of being kept
+      // as a made-up activity (user report: camping / climbing chips).
+      cells[idx.bestForActivity] = acts || '';
     } else if (res.detected && res.detected.bestForActivity && res.detected.bestForActivity !== 'any') {
       cells[idx.bestForActivity] = res.detected.bestForActivity;
     }
