@@ -15657,6 +15657,45 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'the checklist states the card\u2019s dialled figure (got ' + drawn + ')');
   });
 
+  // …AND THE SANDBOX NEVER REACHES A TRIP (user instruction 2026-11-22: "never
+  // carry the dashboard hydration simulation data into the active trip"). A
+  // starting trip has its deploy stamp BEFORE it has its frozen plan, so the
+  // pack's plan resolution must already be the trip's own: the dialled dashboard
+  // scenario is a dashboard question, and a checklist that stated it would send
+  // the user packing a plan the trip does not carry.
+  await tester.group('a running trip never states the dialled dashboard scenario', (t) => {
+    const draft = {
+      startDate: '2026-11-22', origin: 'Sierra', durationDays: 1, nights: 0,
+      activity: 'hiking', tempLow: 8, tempHigh: 18,
+    };
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_checklist': JSON.stringify({}),
+        'td_shell_designer_draft': JSON.stringify(draft),
+        'mission_deployed_at': '1700000000000',
+        'td_hydration_scenario': JSON.stringify({
+          activity: 'run', intensity: 'hard', temperature: 'hot', partySize: 1, resupplyDays: 1,
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const drawn = (String(slot._innerHTML).match(/Water Carry [\d.]+L/) || ['none'])[0];
+    const dialled = sb.sandbox.splitConsumables(
+      sb.sandbox.calculateScenario(sb.sandbox.dashboardScenario(draft))
+    ).humanWaterL;
+    const tripPlan = sb.sandbox.splitConsumables(
+      sb.sandbox.calculateScenario(sb.sandbox.readTripDraftScenario())
+    ).humanWaterL;
+    t.assert(drawn !== 'none', 'precondition: the pack draws a Water Carry row');
+    t.assert(drawn === 'Water Carry ' + tripPlan.toFixed(1) + 'L',
+      'the checklist states the trip\u2019s own plan (got ' + drawn + ')');
+    t.assert(drawn !== 'Water Carry ' + dialled.toFixed(1) + 'L',
+      'and never the dialled dashboard figure (' + dialled.toFixed(1) + ' L)');
+  });
+
   // PACK ALL COVERS THE SECTION IT DRAWS (user report 2026-11-22: "pack all
   // don't pack this section"). The bulk write is handed names; every row the
   // plan section shows is one of them, so a Pack All that leaves these

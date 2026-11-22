@@ -24,7 +24,7 @@
   // Single source of truth for the scenario math (AGENTS.md §8 services):
   // the planner, the Gear Pack companion card and the pack's derived
   // Water/Food/Electrolytes rows all consume HydrationScenario.mjs.
-  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, dashboardScenario, readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, frozenTripResult, freezeTripResult, tripPlanResult, readPlanAdjust, applyPlanAdjust, recalculateTripPlan, resultFromRows, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP } from '/js/services/HydrationScenario.mjs';
+  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, dashboardScenario, readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, readPlanAdjust, applyPlanAdjust, recalculateTripPlan, resultFromRows, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP } from '/js/services/HydrationScenario.mjs';
 
   // Canonical gear-checklist write seam: persists, invalidates a confirmed
   // gear pack, re-hydrates the Active Trip chrome and announces
@@ -1341,7 +1341,18 @@
     // same one the panel's coverage bar measures against, so the badge and the
     // panel cannot state two different percentages for one plan.
     var scen = null;
-    try { scen = calculateScenario(dashboardScenario(draft)); } catch (_) { scen = null; }
+    try {
+      // A STARTED TRIP MEASURES AGAINST ITS OWN PLAN, never the sandbox (user
+      // instruction 2026-11-22: "never carry the dashboard hydration simulation
+      // data into the active trip"). This tab is reachable from inside a
+      // running trip, and a coverage bar measured against the dialled dashboard
+      // scenario would be a percentage of a plan the trip does not carry.
+      // `frozenTripResult` is the plan a started trip states; with no trip, the
+      // shared dialled scenario is this dashboard tab's own question.
+      var hscSnap = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+      scen = (hscSnap && typeof hscSnap.frozenTripResult === 'function') ? hscSnap.frozenTripResult() : null;
+      if (!scen) scen = sandboxPlanResult(draft);
+    } catch (_) { scen = null; }
     try { out.brief = mealPlanBrief(draft, scen || undefined); } catch (_) { out.brief = null; }
     if (!out.brief) out.brief = { servings: out.picks.length, coveragePct: 0, hasPicks: out.picks.length > 0 };
     return out;
@@ -1640,7 +1651,7 @@
       try {
         if (typeof document !== 'undefined' && typeof document.dispatchEvent === 'function' &&
             typeof window !== 'undefined' && typeof window.CustomEvent === 'function') {
-          document.dispatchEvent(new window.CustomEvent('td:hydration-changed', { detail: { result: result } }));
+          document.dispatchEvent(new window.CustomEvent('td:hydration-changed', { detail: { result: result, trip: true } }));
         }
       } catch (_) { /* best-effort */ }
     }
@@ -1741,6 +1752,16 @@
       // else the engine on the trip draft. Every surface that quotes the plan
       // asks this, so none of them can choose a different precedence.
       tripPlanResult: tripPlanResult,
+      // Is a trip running? The surface that wants the SANDBOX asks this first —
+      // `sandboxPlanResult` refuses on its own, and these two members are the
+      // explicit form for a caller that would rather not call it at all.
+      tripRunning: tripRunning,
+      // THE sandbox (user instruction 2026-11-22: "never carry the dashboard
+      // hydration simulation data into the active trip"). ONE home: the dialled
+      // scenario through the engine, marked and refused while a trip runs, so a
+      // surface cannot build its own copy of it.
+      sandboxPlanResult: sandboxPlanResult,
+      sandboxScenario: sandboxScenario,
       // The user's stepped amounts, so a classic surface (the dialer's live
       // water cell) reads them through the plan's owner instead of opening
       // `td_hnp_plan_adjust` itself — the private read that let the card say

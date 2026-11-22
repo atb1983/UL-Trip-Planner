@@ -24,6 +24,9 @@ import {
   collectPlanReads,
   maskComments,
   ownerViolations,
+  sandboxBuildFindings,
+  sandboxCallers,
+  sandboxOwnerViolations,
   adjustKeyFindings,
   rowInputFindings,
   runGrowthGate,
@@ -76,11 +79,40 @@ test('accepts a guarded fallback that asks tripPlanResult first', () => {
   assert.equal(findings['src/views/widgets/GoodWidget.mjs'].mentionsPlan, true);
 });
 
-test('leaves the dashboard simulator alone — dashboardScenario is a different question', () => {
-  const findings = scanFixture({
+test('a surface may not build the sandbox plan itself — one resolver owns it', () => {
+  // The simulator's scenario used to be "a different question" this gate left
+  // alone, and that was true on a dashboard. The Gear Pack and the planner's
+  // confirm run INSIDE a trip too, so the same expression put 4.4 L of simulated
+  // water into a started trip (user instruction 2026-11-22). The sandbox now has
+  // ONE home, and this is what keeps it that way.
+  const bad = scanFixture({
     'src/views/widgets/Simulator.mjs': 'var s = calculateScenario(dashboardScenario(draft));',
   });
-  assert.deepEqual(findings, {}, 'the sandbox scenario is not the trip plan');
+  const found = sandboxBuildFindings(bad);
+  assert.equal(found.length, 1, 'the private sandbox build is reported');
+  assert.equal(found[0].file, 'src/views/widgets/Simulator.mjs');
+  assert.equal(found[0].lines[0], 1, 'and on the line it is written on');
+
+  const good = scanFixture({
+    'src/views/widgets/Simulator.mjs': 'var s = sandboxPlanResult(draft);',
+  });
+  assert.deepEqual(sandboxBuildFindings(good), [], 'asking the resolver passes');
+  assert.deepEqual(sandboxCallers(good), ['src/views/widgets/Simulator.mjs'],
+    'and the resolver is seen as asked');
+});
+
+test('the sandbox resolver must refuse, mark, and stay exported', () => {
+  const ownerOk = [
+    'function tripRunning(store) {}',
+    'function sandboxScenario(draft) {}',
+    'function sandboxPlanResult(draft) { if (result._sandbox === true) {} }',
+    'export { tripRunning, sandboxScenario, sandboxPlanResult };',
+  ].join('\n');
+  assert.deepEqual(sandboxOwnerViolations(ownerOk), [], 'the three homes, exported');
+  assert.equal(sandboxOwnerViolations('function other() {}\nexport { other };').length, 4,
+    'an owner without them is a violation: three symbols plus the freeze refusal');
+  assert.ok(sandboxOwnerViolations(ownerOk.replace('result._sandbox === true', 'true')).length === 1,
+    'a freeze that accepts a marked result is a violation');
 });
 
 test('ignores comments: prose that names the old call is not a recomputation', () => {
@@ -197,6 +229,12 @@ test('the real repository still has an owner and no unguarded reader', () => {
     'and every surface that derives plan rows asks tripPlanResult');
   assert.deepEqual(adjustKeyFindings(findings), [],
     'and nobody but the plan answer and the planner touches the stepped amounts');
+  assert.deepEqual(sandboxBuildFindings(findings), [],
+    'and no surface builds the sandbox plan itself');
+  assert.ok(sandboxCallers(findings).length > 0,
+    'the sandbox resolver is actually asked; a zero would mean it has no home');
+  assert.deepEqual(sandboxOwnerViolations(readFileSync(join(REPO_ROOT, OWNER), 'utf8')), [],
+    'the sandbox resolver still refuses a running trip and marks what it answers');
   assert.equal(findings[OWNER] && findings[OWNER].adjustKey, true,
     'the owner still reads them; a key nothing reads is a lost figure');
 });
