@@ -22894,6 +22894,30 @@ function globalConfirmWeather() {
   }
 }
 
+// WHICH PACK a confirmation covers.
+//
+// A restart re-reads and may re-write the checklist, so the pack's own signature
+// is recorded WITH the confirmation. Without it GearPackCore cannot tell a
+// hydration re-write of the SAME pack from an edit, and the confirmed pack came
+// back unconfirmed (user report 2026-11). The bridge is the pack's existing
+// progress object (`gearPackChecklistProgress.signature`), not a new global.
+//
+// EVERY writer of `packedComplete` stamps it — finishing the pack AND starting
+// the trip. The start used to set the flag alone, so the plan's first freeze
+// after departure (a plan-row-only change) had no recorded signature to compare
+// against and re-opened the confirmation as soon as the trip was under way: the
+// bag you had just confirmed asked to be confirmed again (user report
+// 2026-11-22: "starting a trip never asks to confirm again").
+function atStampPackedSignature() {
+  try {
+    if (typeof window !== 'undefined' && window.gearPackChecklistProgress
+        && typeof window.gearPackChecklistProgress.signature === 'function') {
+      if (!tdTripConfirmState) tdTripConfirmState = atLoadConfirmState();
+      tdTripConfirmState.packedChecklistSig = window.gearPackChecklistProgress.signature();
+    }
+  } catch (_) { /* no bridge: the pack-side writer stamps its own */ }
+}
+
 // Finish packing all gear. Sets packedComplete=true, persists, updates UI.
 //
 // GEAR ONLY. The meal plan has its own confirmation (`globalConfirmMeals`)
@@ -22905,17 +22929,8 @@ function globalFinishPacking() {
   // The timeline's "gear pack confirmed" row reads this stamp (the flag alone
   // only says the pack is confirmed, not when).
   tdTripConfirmState.packedConfirmedAt = Date.now();
-  // WHICH PACK the confirmation covers. A restart re-reads and may re-write
-  // the checklist; storing its signature at confirm time lets GearPackCore's
-  // invalidation see "same pack" instead of clearing the confirmation on a
-  // hydration announce (user report 2026-11: confirmed pack came back
-  // unconfirmed). Bridge is the existing progress function, not a new global.
-  try {
-    if (typeof window !== 'undefined' && window.gearPackChecklistProgress
-        && typeof window.gearPackChecklistProgress.signature === 'function') {
-      tdTripConfirmState.packedChecklistSig = window.gearPackChecklistProgress.signature();
-    }
-  } catch (_) { /* no bridge: the pack-side writer stamps its own */ }
+  // WHICH PACK the confirmation covers (see `atStampPackedSignature`).
+  atStampPackedSignature();
   atSaveConfirmState();  // Packing is an independent tool action; it must not move the phase
   // roadmap. Clear only a stale tool-layout override.
   tdStepFocusOverride = null;
@@ -23068,8 +23083,13 @@ function globalDeployMission(opts) {
   var _gearCaution = atGearPackCautionText();
   if (_gearCaution && !tdTripConfirmState.packedComplete) {
     tdTripConfirmState.packedComplete = true;
-    atSaveConfirmState();
   }
+  // A START IS A STATEMENT ABOUT THIS BAG: whether it was confirmed in the pack
+  // or acknowledged here, the confirmation records the pack it is starting
+  // with — that signature is what the plan's first freeze is compared against
+  // (see `atStampPackedSignature`).
+  if (tdTripConfirmState.packedComplete) atStampPackedSignature();
+  atSaveConfirmState();
   _deployActive();
 }
 
