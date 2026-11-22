@@ -266,6 +266,22 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       try { mountGearPackWidget(live[i].slot, live[i].props || {}); } catch (_) { /* best-effort */ }
     }
   }
+  // The trip draft was (re)written by another surface — the Active Trip's server
+  // restore, the designer, the dialer's Start — and the pack's plan rows are
+  // derived from it (`_gpPlanDraft`). `localStorage` notifies only OTHER tabs, so
+  // the pack has to be told: without this a card that mounted over an empty draft
+  // kept the DEFAULTS plan (tiny figures, and plan rows the checklist no longer
+  // matched) until some other surface happened to remount it (user report
+  // 2026-11-23: after a restart the plan rows came back "unpacked and got
+  // different values", and opening the planner first "shows all the data
+  // correctly" — that mount was the only repaint). Same contract every draft
+  // host follows (`at:draft_saved`).
+  function _gpOnDraftSaved() {
+    var live = _gpLiveMounts();
+    for (var i = 0; i < live.length; i++) {
+      try { mountGearPackWidget(live[i].slot, live[i].props || {}); } catch (_) { /* best-effort */ }
+    }
+  }
   function _gpHydOnHover(e) {
     var on = !!(e && e.detail && e.detail.active);
     var live = _gpLiveMounts();
@@ -844,6 +860,9 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    * drawing the PLAN's figure while the planner's stepper (which derives the
    * base from the name) showed the user's (user report: Water Carry stepped to
    * 1.0 L in the meal planner, "then here it is not updated").
+   *
+   * `packedOnly` narrows the same scan to the rows the checklist says are IN the
+   * bag — the statement a plan figure must not overwrite (see the render loop).
    */
   /**
    * Bases the PLANNER stated on the checklist during this session.
@@ -866,7 +885,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     return m && m[1] ? String(m[1]).trim() : name;
   }
 
-  function _derivedCarriedRow(row, checklist) {
+  function _derivedCarriedRow(row, checklist, packedOnly) {
     try {
       var item = _derivedBaseOf(row);
       var base = _normGearName(item);
@@ -884,6 +903,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       var picks = [];
       for (var k in (checklist || {})) {
         if (!Object.prototype.hasOwnProperty.call(checklist, k)) continue;
+        if (packedOnly && checklist[k] !== true) continue;
         var raw = String(k);
         var n = _normGearName(raw);
         if (!n || n.indexOf(base) !== 0) continue;
@@ -7102,6 +7122,19 @@ function _gpRunPackAll(names, opts) {
         // plan of 0.9 L and the pack contradicted the planner — the same stale
         // spelling the planner itself stopped adopting (user report 2026-11-22).
         var _hydCarried = _derivedCarriedRow(hr, _hydChecklist);
+        // …AND A ROW THAT IS PACKED KEEPS THE AMOUNT IT WAS PACKED WITH (user
+        // report 2026-11-23: "when I restart the app and I resume the trip this
+        // is showing different data than what it was before I packed. those item
+        // has become unpacked and got different values"). The plan is re-derived
+        // on every paint, and a resumed trip can quote a fresh requirement
+        // ("Water Carry 0.3L") while the bag still holds the 0.9 L the user
+        // packed: the stored spelling was dropped from the list and the new,
+        // unticked figure drew in its place, so a packed item read as unpacked
+        // with an amount nobody chose. The PACKED row is the durable statement
+        // of what is in the bag — it outranks the plan's latest figure exactly as
+        // the planner's own steps do, and before their session-only gate, because
+        // a restart has no session. Unpacking the row hands it back to the plan.
+        var _hydPackedRow = _derivedCarriedRow(hr, _hydChecklist, true);
         // A step the PERSON made is the PLANNER's record, never the checklist's
         // text: the planner publishes its rows (its own persisted `_packAdjust`
         // over the plan) on `packAdjustedRows`, and it also syncs the checklist
@@ -7129,6 +7162,9 @@ function _gpRunPackAll(names, opts) {
         if (_hydAdjRow && _hydAdjRow.name) {
           hr.name = String(_hydAdjRow.name);
           if (Number(_hydAdjRow.weight) > 0) hr.weight = Math.round(Number(_hydAdjRow.weight));
+        } else if (_hydPackedRow) {
+          hr.name = String(_hydPackedRow.name);
+          if (_hydPackedRow.grams > 0) hr.weight = _hydPackedRow.grams;
         } else if (_hydCarried && _hydPlannerStamped[_normGearName(_derivedBaseOf(hr))]) {
           hr.name = String(_hydCarried.name);
           if (_hydCarried.grams > 0) hr.weight = _hydCarried.grams;
@@ -9344,6 +9380,7 @@ function _gpRunPackAll(names, opts) {
       _gpHydDocWired = true;
       document.addEventListener('td:hydration-changed', _gpHydOnChange);
       document.addEventListener('td:hydration-hover', _gpHydOnHover);
+      try { window.addEventListener('at:draft_saved', _gpOnDraftSaved); } catch (_) { /* no event seam */ }
     }
     // The used/unused map is canonical pack state (the Edit Pack dead-weight
     // tab reads it), so when the store announces a change the side stack is

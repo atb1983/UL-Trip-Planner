@@ -4724,6 +4724,73 @@ async function runTests() {
         + ' (drew ' + (html.match(/data-gp-item="Water Carry [^"]+"/g) || ['none']).join(' | ') + ')');
   });
 
+  // A RESUMED TRIP KEEPS WHAT WAS PACKED (user report 2026-11-23: "when I
+  // restart the app and I resume the trip this is showing different data than
+  // what it was before I packed. those item has become unpacked and got
+  // different values"). The plan is re-derived on every paint, so a resumed trip
+  // can quote a fresh requirement while the bag still holds the amounts the user
+  // packed; the stored spelling used to be dropped and the new, unticked figure
+  // drawn in its place. The PACKED row is the durable statement — spelling,
+  // grams and tick — and unpacking a row hands it back to the plan.
+  await tester.group('a resumed trip keeps the plan rows it packed, at the amounts it packed', (t) => {
+    const stamp = 1760000000000;
+    // The two rows this group measures. The animals' rows follow the same
+    // reader but are gated by the trip's own categories (no pet on this draft,
+    // no Companion group to draw them into), so they are not asserted here.
+    const packedChecklist = {
+      'Water Carry 0.9L': true,
+      'Electrolyte Tabs x2': true
+    };
+    const open = (checklist) => {
+      const sb = buildSandbox({
+        storage: Object.assign({
+          'td_gear_pack_strategy': 'recommended',
+          'td_gear_checklist': JSON.stringify(checklist),
+          'mission_deployed_at': String(stamp),
+          // The trip\u2019s snapshot, and the engine re-deriving SMALLER figures
+          // from the day it now sees: the mismatch the report was made of.
+          'td_hnp_frozen_plan': JSON.stringify({
+            v: 3, deployStamp: stamp, at: stamp,
+            // `splitConsumables` derives the pets' share as the remainder, and
+            // `humanFoodKg` is the people's part of `foodKg`.
+            result: { humanWater: 0.3, totalWater: 0.4, electrolytes: 1, foodKg: 0.02, humanFoodKg: 0.01 },
+          }),
+        }, TRIP_WEATHER),
+      });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return { sb: sb, html: slot._innerHTML };
+    };
+    const rowOf = (html, name) => {
+      const at = html.indexOf('data-gp-item="' + name + '"');
+      if (at === -1) return '';
+      const nextAt = html.indexOf('data-gp-item="', at + 10);
+      return html.slice(at, nextAt === -1 ? html.length : nextAt);
+    };
+    const PLAN_ROWS = /data-gp-item="(?:Water Carry|Electrolyte Tabs)[^"]*"/g;
+
+    const resumed = open(packedChecklist);
+    ['Water Carry 0.9L', 'Electrolyte Tabs x2'].forEach((name) => {
+      const row = rowOf(resumed.html, name);
+      t.assert(row !== '', 'the resumed pack still draws ' + name + ' (drew '
+        + (resumed.html.match(PLAN_ROWS) || ['none']).join(' | ') + ')');
+      t.assert(row.indexOf('aria-checked="true"') !== -1,
+        'and ' + name + ' is still PACKED — a restart is not an unpack');
+    });
+    t.assert(resumed.html.indexOf('Water Carry 0.3L') === -1
+      && resumed.html.indexOf('data-gp-item="Electrolyte Tabs"') === -1,
+      'the plan\u2019s fresh, smaller figures are not drawn over the packed rows (drew '
+        + (resumed.html.match(PLAN_ROWS) || ['none']).join(' | ') + ')');
+
+    // The plan\u2019s own figure is what an UNPACKED row follows: the freeze is
+    // the bag, not a switch, so unticking hands the row back.
+    const unpacked = open(Object.assign({}, packedChecklist, { 'Water Carry 0.9L': false }));
+    t.assert(unpacked.html.indexOf('data-gp-item="Water Carry 0.3L"') !== -1,
+      'an unpacked plan row follows the plan again (drew '
+        + (unpacked.html.match(/data-gp-item="Water Carry [^"]*"/g) || ['none']).join(' | ') + ')');
+  });
+
   // A CONFIRMED PACK IS NOT RE-PLANNED ON THE NEXT MOUNT (user report
   // 2026-11-23: "I confirmed the gear pack, but after I restarted it is showing
   // me more suggestions (3) … if gear is confirmed, don't show me new

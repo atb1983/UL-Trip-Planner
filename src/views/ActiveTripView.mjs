@@ -18396,6 +18396,21 @@ function globalActiveTripOnModeChange(mode) {
             } catch (_) { /* quota — best-effort */ }
             atHydrateHeaderFromDraft(canvas);
             atRefreshTripMapPreview(canvas);
+            // …AND ANNOUNCE THE WRITE (user report 2026-11-23: after a restart the
+            // gear pack "shows different data than what it was before I packed.
+            // those item has become unpacked and got different values", and
+            // opening the Hydration & Nutrition planner first "shows all the data
+            // correctly"). `localStorage` fires `storage` only in OTHER tabs, so a
+            // same-tab write is invisible to the surfaces that already mounted
+            // over the empty draft — the pack derived the DEFAULTS plan from it,
+            // and only the planner's own mount repainted the rows. Every writer of
+            // the draft announces `at:draft_saved` (`tdAnnounceDraftSaved`); this
+            // restore is a writer too.
+            try {
+              if (typeof window.tdAnnounceDraftSaved === 'function') {
+                window.tdAnnounceDraftSaved({ source: 'active-trip-server-draft' });
+              }
+            } catch (_) { /* best-effort — the draft itself is already stored */ }
           }
         }).catch(function (_) {
           // Fetch failed (offline, no session, etc.) — fall back to local draft
