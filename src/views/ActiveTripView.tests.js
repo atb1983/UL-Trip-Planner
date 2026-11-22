@@ -15451,6 +15451,20 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     tester.assert(/AT_TIMELINE_CAT\[row\.kind\] \|\| 'plan'\) === 'intake'/.test(atViewSrc)
       && /at\.timeline\.onTrailCta', 'Log'\)/.test(atViewSrc),
       'and any intake-category row gets the door, logged entries included');
+    // THE PILL IS CONTEXT, NOT ONLY A LOG BUTTON (user request 2026-11-22: "for
+    // other relevant rows we could have some context related cta, i.e. if
+    // planned start at … we could have the check in cta (only if the trip has
+    // started)"). One slot decides per row, and the check-in one is the SAME
+    // `data-at-tl-checkin` door the place rows carry — one handler, no second
+    // mechanism, and never before departure (where the row is the start door).
+    tester.assert(/var rowWithDoor = ctaAttr/.test(atViewSrc)
+      && /row\.kind === 'plannedStart' && tripHasStarted && !rowCheckedAt/.test(atViewSrc)
+      && /at\.timeline\.checkInCta', 'Check in'\)/.test(atViewSrc),
+      'a started trip offers a Check in CTA on its planned start row');
+    tester.assert(/ctaAttr = ' data-at-tl-checkin="' \+ escapeHtml\(psPlace\)/.test(atViewSrc),
+      'and the CTA presses the row’s own check-in door, not a second path');
+    tester.assert(/\.at-tl-row-host--cta-wide \.at-tl-row \.at-tl-text \{ padding-right: 62px/.test(timelineCss),
+      'a wider pill gives the row its padding back');
     // ONE PRESS, ONE WRITE, AND IT SAYS SO (user request 2026-11-22: "show a
     // toast when using the ctas and make sure we update the 1 source of truth
     // place regarding logging water or food … i.e marking a complete"). The row
