@@ -3193,6 +3193,22 @@ async function runTests() {
     t.assert(opened && opened.props && opened.props.expand === true,
       'and it marks the mount as a FULL-VIEW request (expand), which is what reveals the sheet');
 
+    // Trip Dialer is dashboard-only (user request 2026-11-22: "never show this
+    // if active trip mode (only on the dashboard)"): the opener refuses it on
+    // the trail even though its Full variant is registered and mountable.
+    openCtx.window.WidgetRegistry = { hasMeta: (n) => n === 'TripDialerFull', get: () => ({ mount() {} }) };
+    openCtx.window.globalRightInspector.registerPanel = () => {};
+    opened = null;
+    openCtx.window.globalShellMode = { currentMode: 'deployed' };
+    t.assert(openCtx.__open('TripDialer') === false && opened === null,
+      'the Trip Dialer never opens on the Active Trip');
+    openCtx.window.globalShellMode = { currentMode: 'field' };
+    t.assert(openCtx.__open('TripDialer') === false,
+      'nor on the phone companion (field)');
+    openCtx.window.globalShellMode = { currentMode: 'dashboard' };
+    t.assert(openCtx.__open('TripDialer') === true && opened && opened.id === 'TripDialerFull',
+      'the dashboard still opens it');
+
     // Defensive inputs.
     const empty = runWith({});
     t.assert(empty('') === false && empty(null) === false && empty(undefined) === false,

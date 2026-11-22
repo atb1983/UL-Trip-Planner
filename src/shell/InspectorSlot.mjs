@@ -390,6 +390,15 @@ export class InspectorSlot {
    */
   _notifyModeChange(newMode) {
     if (!this._activePanelId) return;
+    // A dashboard-only panel does not survive the move to the trail (user
+    // request 2026-11-22: the Trip Dialer must never show in Active Trip mode).
+    // Closing here — the ONE place shell mode reaches the sheet — covers every
+    // way it could have been opened, and runs the panel's own unmount.
+    if ((newMode === 'deployed' || newMode === 'field') &&
+        (this._activePanelId === 'TripDialerFull' || this._activePanelId === 'trip-dialer')) {
+      try { this.close(); } catch (_) { /* best-effort */ }
+      return;
+    }
     const panel = this._panels.get(this._activePanelId);
     if (panel && typeof panel.onModeChange === 'function') {
       try { panel.onModeChange(newMode); } catch (_) { /* best-effort */ }

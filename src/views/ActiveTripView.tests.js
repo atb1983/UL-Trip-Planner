@@ -4444,6 +4444,12 @@ tester.group('Astronomy slots use independent sky/lunar plugin gates', function 
   tester.assert(/'Skyline'/.test(src) && /'LunarPhase'/.test(src),
     'Active Trip profiles include Skyline and LunarPhase');
 
+  // Trip Dialer is dashboard-only (user request 2026-11-22: "never show this if
+  // active trip mode (only on the dashboard)") — the AT renders no dialer slot
+  // at all, whatever the plugin toggle says.
+  tester.assertEq(sandbox.window.atSlotPluginHidden('slot-trip-dialer-at', {}), true,
+    'the Trip Dialer slot is hidden on the Active Trip');
+
   // Default-enabled plugins leave both slots available.
   tester.assertEq(sandbox.window.atSlotPluginHidden('slot-celestial-at', {}), false,
     'sky enabled → Skyline slot is visible');
