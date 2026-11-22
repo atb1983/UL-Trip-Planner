@@ -1557,6 +1557,17 @@ async function runTests() {
       'tapping the failed row opens the Network panel with a sync focus intent');
     t.assert(/data-net-save/.test(chromeSrc) === false && /data-net-app-save/.test(chromeSrc) === false,
       'popover no longer shows the redundant browser/app data-saver rows');
+    // The mode segment is rendered into the TOPBAR brand and its popover moves
+    // into document.body while open, so binding it through the footer container
+    // matched nothing and left all three buttons inert with "WiFi + Data"
+    // pressed forever (user report 2026-11-22). The fix is delegation, not a
+    // per-node listener.
+    t.assert(!/container\.querySelectorAll\('\[data-net-mode\]'\)/.test(chromeSrc),
+      'network mode buttons are not bound through the footer container (it renders no segment)');
+    t.assert(/closest\('\[data-net-mode\]'\)/.test(chromeSrc),
+      'the network mode segment is handled by delegation (popover + document)');
+    t.assert(/container\.querySelectorAll\('\.footer-net-mode-seg'\)/.test(chromeSrc) === false,
+      'and no per-node shortcut remains');
     t.assert(/data-net-mode/.test(chromeSrc) && /NetworkMonitor\.setMode/.test(chromeSrc),
       'popover has a WiFi-only / WiFi+Data quick toggle wired to NetworkMonitor');
     t.assert(/data-net-config/.test(chromeSrc) && /mountPanel\('network-config', focus/.test(chromeSrc),
