@@ -593,8 +593,10 @@ export function runDashboardAdvisorAction(rule, slot) {
 // The Trip Dialer's readiness row and any other surface that summarises the
 // meal/water plan ask THESE two questions, through the bridges that already own
 // the answers — never a second read of the plan stores:
-//   • the water target, from the canonical HydrationScenarioCalculator bridge
-//     (the same number the Hydration Tracker, Gear Pack and AT card show);
+//   • the water target, from the canonical HydrationScenarioCalculator bridge —
+//     `tripPlanResult`, the frozen plan a started trip recommends else the
+//     engine on the trip draft, which is the same number the Hydration Tracker,
+//     the Gear Pack and the AT card show;
 //   • the planned servings, from MealLibrary's per-trip selection.
 //
 // Both return 0 when the bridge or the plan is absent: these functions answer
@@ -604,8 +606,13 @@ export function readHydrationTargetL(draft) {
   try {
     if (typeof window === 'undefined' || !window.HydrationScenarioCalculator) return 0;
     var hsc = window.HydrationScenarioCalculator;
-    if (typeof hsc.tripDraftScenario !== 'function' || typeof hsc.calculate !== 'function') return 0;
-    var r = hsc.calculate(hsc.tripDraftScenario(draft || {}));
+    var r = null;
+    if (typeof hsc.tripPlanResult === 'function') {
+      r = hsc.tripPlanResult(draft || {});
+    } else {
+      if (typeof hsc.tripDraftScenario !== 'function' || typeof hsc.calculate !== 'function') return 0;
+      r = hsc.calculate(hsc.tripDraftScenario(draft || {}));
+    }
     var litres = (r && typeof r.totalWater === 'number') ? r.totalWater : 0;
     return litres > 0 ? Math.round(litres * 10) / 10 : 0;
   } catch (_) { return 0; }

@@ -1778,6 +1778,30 @@ function freezeTripResult(result, store) {
 }
 
 /**
+ * The plan THIS trip states — one answer for every surface that quotes it.
+ *
+ * A started trip recommends the plan it started with (`frozenTripResult`), so a
+ * draft that moves mid-trip cannot split the checklist from the card. Before the
+ * trip starts there is nothing frozen, and the engine's calculation of the trip
+ * draft IS the plan.
+ *
+ * This exists because the surfaces were reading the second half only: the Gear
+ * Pack and the planner honoured the frozen plan, while the Active Trip's status
+ * chips, the Trip Dialer's water cell, the Water Radar and the journal prefill
+ * recomputed the engine from the live draft and could therefore state a
+ * different trip total (user report 2026-11-22). Callers must ask THIS function,
+ * not decide the precedence themselves.
+ */
+function tripPlanResult(draft, store) {
+  try {
+    var frozen = frozenTripResult(store);
+    if (frozen) return frozen;
+    if (draft && typeof draft === 'object') return calculateScenario(tripDraftScenario(draft));
+    return calculateScenario(readTripDraftScenario());
+  } catch (_) { return null; }
+}
+
+/**
  * A scenario result that reproduces the GIVEN rows.
  *
  * The snapshot stores NUMBERS, not names: a name carries a locale and an amount
@@ -1970,7 +1994,7 @@ function resupplySummary(result, t) {
   };
 }
 
-export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, resultFromRows, FROZEN_PLAN_KEY, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES,
+export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, resultFromRows, FROZEN_PLAN_KEY, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES,
   DASHBOARD_SCENARIO_KEY, LEGACY_DASHBOARD_SCENARIO_KEY, DASHBOARD_ACTIVE_HOURS, DASHBOARD_PARTY_MAX, DASHBOARD_DAYS_MAX, DEFAULT_COMPANION_WEIGHT, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP,
   readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, dashboardScenario };
 // NOTE: DEFAULTS and ACTIVITIES are re-exported by the service bootstrap layer (window.NUTRITION_CONFIG path).
