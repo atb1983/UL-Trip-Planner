@@ -15565,6 +15565,37 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'the strategy the pack was built with stands (chip reads "' + chip + '")');
   });
 
+  // THE STEPPED AMOUNT IS THE PLAN (user report 2026-11-22: the hydration card
+  // said "1,1 L" while this pack drew "Water Carry 4.4L"). The pack used to
+  // learn the planner's step only from the planner panel's in-memory bridge, so
+  // with the planner closed it fell back to the engine's requirement. The step
+  // is part of `tripPlanResult` now, which the pack already asks.
+  await tester.group('the pack states the stepped plan amount, not the engine requirement', (t) => {
+    const stamp = 1700000000000;
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_checklist': JSON.stringify({}),
+        'mission_deployed_at': String(stamp),
+        'td_hnp_frozen_plan': JSON.stringify({
+          v: 2, deployStamp: stamp, at: stamp,
+          result: { humanWater: 4.4, totalWater: 4.4, electrolytes: 6, foodKg: 0.8 },
+        }),
+        'td_hnp_plan_adjust': JSON.stringify({ 'trip:1': { water: 1.1 } }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.MealLibrary = { surfaceTripKey: () => 'trip:1' };
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    t.assert(html.indexOf('Water Carry 1.1L') !== -1,
+      'the pack draws the amount the plan states (got '
+        + (html.match(/Water Carry [\d.]+L/g) || ['none']).join(', ') + ')');
+    t.assert(html.indexOf('Water Carry 4.4L') === -1,
+      'and not the engine\u2019s requirement it superseded');
+  });
+
   // …AND "NEW IDEAS" IS THE ONE PRESS THAT IGNORES IT (user request
   // 2026-11-22: "the first suggestion should be the last trip's conditions. but
   // if the user clicks on new ideas ignore this ok?"). The designer asks through

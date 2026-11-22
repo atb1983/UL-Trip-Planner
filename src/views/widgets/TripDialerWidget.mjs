@@ -2444,15 +2444,10 @@ function readClosetHasFirstAid() {
 // `null` means the plan's own figure stands.
 function readCarriedWaterAdjust(draft) {
   try {
-    var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
-    var key = '';
-    if (M && typeof M.surfaceTripKey === 'function') key = M.surfaceTripKey(draft) || '';
-    if (!key && M && typeof M.mealTripKey === 'function') key = M.mealTripKey(draft) || '';
-    var ls = (typeof window !== 'undefined') ? window.localStorage : null;
-    if (!key || !ls) return null;
-    var all = JSON.parse(String(ls.getItem('td_hnp_plan_adjust') || '') || '{}');
-    var mine = (all && typeof all === 'object') ? all[key] : null;
-    var litres = mine ? Number(mine.water) : NaN;
+    var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+    if (!hsc || typeof hsc.readPlanAdjust !== 'function') return null;
+    var adj = hsc.readPlanAdjust(draft);
+    var litres = adj ? Number(adj.water) : NaN;
     return (isFinite(litres) && litres > 0) ? litres : null;
   } catch (_) { return null; }
 }

@@ -1797,6 +1797,112 @@ function freezeTripResult(result, store) {
   } catch (_) { return false; }
 }
 
+// ── The user's STEPPED amounts are part of the plan answer ─────────────────
+//
+// The planner lets the user step Water Carry / Electrolyte Tabs / the pets'
+// amounts before (and after) a trip starts, and records those figures in
+// `td_hnp_plan_adjust`, keyed by the trip bucket the meal picks use. That key was
+// read by ONE surface — the hydration card — and by the pack only through the
+// planner panel's in-memory bridge, which exists while the panel is open. So with
+// the planner closed the pack fell back to the engine's requirement while the
+// card stated the stepped amount: one trip, "Water Carry 4.4L" in the gear
+// checklist and "1,1 L" on the card beside it (user report 2026-11-22).
+//
+// The step IS a plan figure, so it belongs in the plan answer: `tripPlanResult`
+// applies it, and every surface that asks the plan states the same amount with
+// the planner open or closed. The key still has ONE writer (the planner's
+// stepper); this module is a reader, and the resolution of the bucket is the
+// same `MealLibrary` chain the card already used.
+var PLAN_ADJUST_KEY = 'td_hnp_plan_adjust';
+
+function _adjustDraft(draft) {
+  if (draft && typeof draft === 'object') return draft;
+  try {
+    var st = (typeof window !== 'undefined') ? window.localStorage : null;
+    var raw = st ? st.getItem('td_shell_designer_draft') : null;
+    var parsed = raw ? JSON.parse(raw) : null;
+    return (parsed && typeof parsed === 'object') ? parsed : {};
+  } catch (_) { return {}; }
+}
+
+/** The trip bucket the stepped amounts are stored under ('' when unresolvable). */
+function planAdjustKey(draft) {
+  try {
+    var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
+    var d = _adjustDraft(draft);
+    if (M && typeof M.surfaceTripKey === 'function') {
+      var k = M.surfaceTripKey(d);
+      if (k) return String(k);
+    }
+    if (M && typeof M.mealTripKey === 'function') {
+      var k2 = M.mealTripKey(d);
+      if (k2) return String(k2);
+    }
+  } catch (_) { /* no store seam — no stepped amounts */ }
+  return '';
+}
+
+/**
+ * This trip's stepped amounts, in the stepper's own units, or nulls.
+ *
+ * Only the four adjustable numbers are ever read; a malformed or foreign
+ * bucket answers nulls, so a bad key can never invent a plan figure.
+ */
+function readPlanAdjust(draft, store) {
+  var out = { water: null, tabs: null, petWater: null, petFood: null };
+  try {
+    var key = planAdjustKey(draft);
+    if (!key) return out;
+    var st = store || ((typeof window !== 'undefined') ? window.localStorage : null);
+    var raw = st ? String(st.getItem(PLAN_ADJUST_KEY) || '') : '';
+    var all = raw ? JSON.parse(raw) : null;
+    var mine = (all && typeof all === 'object' && !Array.isArray(all)) ? all[key] : null;
+    if (!mine || typeof mine !== 'object') return out;
+    var names = ['water', 'tabs', 'petWater', 'petFood'];
+    for (var i = 0; i < names.length; i++) {
+      var n = Number(mine[names[i]]);
+      if (isFinite(n) && n > 0) out[names[i]] = n;
+    }
+  } catch (_) { /* malformed storage — the plan's own figures stand */ }
+  return out;
+}
+
+/**
+ * The plan with the user's stepped amounts stated, as a NEW object.
+ *
+ * Idempotent: the figures it sets are the ones it read, so applying it to an
+ * already-adjusted plan changes nothing. The animals' share is kept as the
+ * difference the plan already states, exactly as the planner's freeze does, so
+ * stepping the human row never silently drops (or duplicates) the pet row.
+ */
+function applyPlanAdjust(result, adj) {
+  if (!result || typeof result !== 'object') return result;
+  adj = adj || {};
+  var hasWater = adj.water > 0 || adj.petWater > 0;
+  var hasTabs = adj.tabs > 0;
+  var hasPetFood = adj.petFood > 0;
+  if (!hasWater && !hasTabs && !hasPetFood) return result;
+  var out = {};
+  for (var k in result) {
+    if (Object.prototype.hasOwnProperty.call(result, k)) out[k] = result[k];
+  }
+  if (hasWater) {
+    var human = Number(result.humanWater || result.totalWater || 0);
+    var pet = Number(result.petWater || Math.max(0, Number(result.totalWater || 0) - human));
+    if (adj.water > 0) human = Number(adj.water);
+    if (adj.petWater > 0) pet = Number(adj.petWater);
+    out.humanWater = human;
+    out.petWater = pet;
+    out.totalWater = Math.round((human + pet) * 100) / 100;
+  }
+  if (hasTabs) out.electrolytes = Math.round(Number(adj.tabs));
+  if (hasPetFood) {
+    var humanFood = Number(result.humanFoodKg || result.foodKg || 0);
+    out.foodKg = Math.round((humanFood + Number(adj.petFood)) * 1000) / 1000;
+  }
+  return out;
+}
+
 /**
  * The plan THIS trip states — one answer for every surface that quotes it.
  *
@@ -1814,10 +1920,15 @@ function freezeTripResult(result, store) {
  */
 function tripPlanResult(draft, store) {
   try {
+    var base = null;
     var frozen = frozenTripResult(store);
-    if (frozen) return frozen;
-    if (draft && typeof draft === 'object') return calculateScenario(tripDraftScenario(draft));
-    return calculateScenario(readTripDraftScenario());
+    if (frozen) base = frozen;
+    else if (draft && typeof draft === 'object') base = calculateScenario(tripDraftScenario(draft));
+    else base = calculateScenario(readTripDraftScenario());
+    // The user's own stepped amounts outrank the engine's requirement and the
+    // snapshot alike (see `applyPlanAdjust`): they are the figure every surface
+    // has to state, with the planner open or closed.
+    return applyPlanAdjust(base, readPlanAdjust(draft, store));
   } catch (_) { return null; }
 }
 
@@ -2056,7 +2167,7 @@ function resupplySummary(result, t) {
   };
 }
 
-export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, FROZEN_PLAN_VERSION, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES,
+export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, FROZEN_PLAN_VERSION, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES, PLAN_ADJUST_KEY, planAdjustKey, readPlanAdjust, applyPlanAdjust,
   DASHBOARD_SCENARIO_KEY, LEGACY_DASHBOARD_SCENARIO_KEY, DASHBOARD_ACTIVE_HOURS, DASHBOARD_PARTY_MAX, DASHBOARD_DAYS_MAX, DEFAULT_COMPANION_WEIGHT, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP,
   readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, dashboardScenario };
 // NOTE: DEFAULTS and ACTIVITIES are re-exported by the service bootstrap layer (window.NUTRITION_CONFIG path).

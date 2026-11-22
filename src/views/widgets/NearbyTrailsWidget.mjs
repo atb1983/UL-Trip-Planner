@@ -254,19 +254,12 @@ function _scenarioResult() {
 //     PERSON drank).
 function _planWaterLiters(props) {
   var draft = _readDraft(props) || {};
-  try {
-    var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
-    var key = '';
-    if (M && typeof M.surfaceTripKey === 'function') key = M.surfaceTripKey(draft) || '';
-    if (!key && M && typeof M.mealTripKey === 'function') key = M.mealTripKey(draft) || '';
-    var ls = (typeof window !== 'undefined') ? window.localStorage : null;
-    if (key && ls) {
-      var all = JSON.parse(String(ls.getItem('td_hnp_plan_adjust') || '') || '{}');
-      var mine = (all && typeof all === 'object' && !Array.isArray(all)) ? all[key] : null;
-      var chosen = mine ? Number(mine.water) : NaN;
-      if (isFinite(chosen) && chosen > 0) return chosen;
-    }
-  } catch (_) { /* unreadable record — the engine answers */ }
+  // THE STEPPED AMOUNT IS PART OF THE PLAN (user report 2026-11-22: the card
+  // said 1,1 L while the pack drew 4.4 L). This row read `td_hnp_plan_adjust`
+  // itself, which made it a third reader of a figure the plan answer owns — and
+  // a surface that reads it privately can state a number the pack, card and
+  // dialer never see. `tripPlanResult()` applies the step now, so this asks the
+  // plan and reads the person's share from it, like every other surface.
   try {
     var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
     if (!hsc) return null;

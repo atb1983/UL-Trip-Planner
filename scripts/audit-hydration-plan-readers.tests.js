@@ -24,6 +24,7 @@ import {
   collectPlanReads,
   maskComments,
   ownerViolations,
+  adjustKeyFindings,
   rowInputFindings,
   runGrowthGate,
   unguardedFindings,
@@ -148,6 +149,29 @@ test('catches a surface that derives the plan rows from its own input', () => {
   assert.deepEqual(rowInputFindings(good), [], 'asking the plan first passes');
 });
 
+test('the stepped-amount key has one reader: the plan answer', () => {
+  // The card read `td_hnp_plan_adjust` itself and the pack only saw it through
+  // the planner panel's bridge, so one step moved one surface (card 1,1 L beside
+  // the pack's Water Carry 4.4L). Reading the key is its own way to state a plan
+  // figure, so it is gated on its own — no recomputation needed to trip it.
+  const bad = scanFixture({
+    'src/views/widgets/StepReader.mjs':
+      "var all = JSON.parse(localStorage.getItem('td_hnp_plan_adjust') || '{}');",
+  });
+  assert.equal(bad['src/views/widgets/StepReader.mjs'].adjustKey, true,
+    'the key is detected even with no plan recomputation in the file');
+  const found = adjustKeyFindings(bad);
+  assert.equal(found.length, 1, 'a private reader of the stepped amounts is reported');
+  assert.equal(found[0].file, 'src/views/widgets/StepReader.mjs');
+
+  const allowed = scanFixture({
+    [OWNER]: "var raw = st.getItem('td_hnp_plan_adjust');",
+    'src/panels/HydrationAndNutritionTrackerPanel.mjs': "var _ADJUST_KEY = 'td_hnp_plan_adjust';",
+  });
+  assert.deepEqual(adjustKeyFindings(allowed), [],
+    'the plan answer (reader) and the planner (writer) are the two allowed homes');
+});
+
 test('the owner is required to define and export the one answer', () => {
   assert.deepEqual(ownerViolations(`function ${OWNER_SYMBOL}() {}`).length, 1,
     'defined but unexported is a violation');
@@ -171,4 +195,8 @@ test('the real repository still has an owner and no unguarded reader', () => {
     'the row detector still matches; a zero would mean it stopped matching');
   assert.deepEqual(rowInputFindings(findings), [],
     'and every surface that derives plan rows asks tripPlanResult');
+  assert.deepEqual(adjustKeyFindings(findings), [],
+    'and nobody but the plan answer and the planner touches the stepped amounts');
+  assert.equal(findings[OWNER] && findings[OWNER].adjustKey, true,
+    'the owner still reads them; a key nothing reads is a lost figure');
 });
