@@ -66,8 +66,12 @@
 //                    connection-required— the connection IS the surface
 //                                         (diagnostics), or nothing is on device
 //                    demo               — the plugin's own demo payload
-//                  `Adventure Team` is cached-readonly on purpose: the roster is
-//                  server data even though the panel renders a cached copy.
+//                  `Adventure Team` is offline-ready: the roster is a device
+//                  store (`crew_explorers_list` / `crew_partners_list`) that the
+//                  panel reads and renders with no connection, and an offline
+//                  edit is queued (`_queueCrewWrite` → the outbox) and uploaded
+//                  when the link returns. The server copy is a sync target, not
+//                  what the surface reads.
 //     surfaces:
 //       sidebar      — array of { mode: 'dashboard'|'designing'|'deployed', tab: string, label: string }
 //       widget       — array of { slot: string, span: number, tint: string }
@@ -972,7 +976,7 @@
   {
     id: 'adventureTeam',
     tier: 'pro',
-    offlineCapability: 'cached-readonly',
+    offlineCapability: 'offline-ready',
     category: 'Planning Utilities',
     label: 'Adventure Team',
     color: 'navy',
