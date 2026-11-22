@@ -9021,5 +9021,52 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'while Food to pack still reads the scenario (got "' + cells[3] + '")');
   });
 
+  // ── A trip freezes the TRIP's plan, never the sandbox's ──────────────────
+  // User report 2026-11-22: after a restart the opened trip stated "4.4 L of
+  // 4.4 L planned · 124% of the day · 1,490 / 1,200 kcal" — the dialled
+  // DASHBOARD scenario — while the card's own figures said 1.1 L / 1,000 kcal.
+  // `_planResult` reads the dialled scenario only when there is NO trip
+  // (`sim ? _simScenario() : _scenario()`), so the confirm — which only exists
+  // on a trip — has to record `tripPlanResult`, or the snapshot it writes puts
+  // the simulator's numbers into every trip surface after a restart.
+  tester.group('a trip freezes its own plan, not the dialled dashboard scenario', (t) => {
+    const ROWS = [
+      { name: 'Water Carry 1.1L', item: 'Water Carry', weight: 1100, _hydKey: 'water' },
+      { name: 'Electrolyte Tabs x2', item: 'Electrolyte Tabs', weight: 10, _hydKey: 'electrolytes' }
+    ];
+    const TRIP_PLAN = { totalWater: 1.1, humanWater: 1.1, totalCalories: 1000, electrolytes: 2, foodKg: 0.25, tripDays: 1 };
+    const DIALED = { totalWater: 4.4, humanWater: 4.4, totalCalories: 1490, electrolytes: 7, foodKg: 0.4, tripDays: 1 };
+    const frozen = [];
+    const bridge = Object.assign(scenarioBridge(), {
+      tripPlanResult() { return TRIP_PLAN; },
+      frozenTripResult() { return null; },
+      freezeTripResult(result) { frozen.push(result); return true; },
+      readDashboardScenario() { return { temperature: 'hot' }; },
+      dashboardScenario() { return { activity: 'run', temperature: 'hot' }; },
+      calculate() { return DIALED; },
+      deriveHydrationRows() { return ROWS; },
+    });
+    const run = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({}), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: bridge,
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: {
+          addMealRow() { return { changed: true }; },
+          hasRow() { return false; },
+          planSyncState(rows) { return { mode: 'MANUAL', total: (rows || []).length, present: 0, packed: 0, added: false }; },
+        },
+      },
+    });
+    const slot = mkSlot();
+    run.api.mount(slot);
+    t.assert(frozen.length > 0, 'a live trip records its plan (got ' + frozen.length + ' freeze(s))');
+    const first = frozen[0] || {};
+    t.assert(Number(first.totalWater) === 1.1,
+      'the frozen plan is the trip\u2019s 1.1 L, not the sandbox\u2019s 4.4 L (got ' + first.totalWater + ')');
+    t.assert(Number(first.electrolytes) === 2,
+      '\u2026and its two tabs, not the sandbox\u2019s seven (got ' + first.electrolytes + ')');
+  });
+
   process.exit(tester.report() ? 0 : 1);
 })();

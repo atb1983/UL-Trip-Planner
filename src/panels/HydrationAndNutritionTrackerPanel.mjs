@@ -6615,17 +6615,24 @@
       // card's 1.1 L (user report 2026-11-22). Only the user's OWN stepped
       // amounts ride on top of the plan; a drifted pack row is reconciled into
       // the checklist by mount (`_planDriftedFromPack`), never back into the plan.
-      // FREEZE THE PLAN THE CARD IS SHOWING, in the card's own order (user
-      // report 2026-11-22: a trip confirmed while a dialled scenario was on
-      // screen froze 4.4 L / x7 tabs / no pet rows over the 2.7 L / x5 / two
-      // pet rows the card had stated, and after a restart the checklist stated
-      // the frozen one). `tripPlanResult()` alone skips the dialled dashboard
-      // scenario the card resolves FIRST, so the snapshot recorded a plan the
-      // user never confirmed. The H&N plan is the authority; the freeze has to
-      // record exactly its answer.
+      // FREEZE THE PLAN THE CARD IS SHOWING — and in a TRIP that is the trip's
+      // own answer, never the sandbox's. `_planResult` reads the dialled
+      // dashboard scenario only when there is NO trip (`sim ? _simScenario() :
+      // _scenario()`), so a confirm reads `tripPlanResult` (frozen plan, else the
+      // engine on the trip draft, with the user's steps applied) on exactly the
+      // surface a confirm exists on. Freezing the dialled numbers from here put
+      // the SIMULATOR's figures into the trip: the snapshot is what every trip
+      // surface states after a restart, so the opened trip read 4.4 L planned /
+      // 124% of the day beside the card's own 1.1 L / 1,000 kcal (user report
+      // 2026-11-22). A trip-less surface has no deploy stamp, so the dialled
+      // branch can only ever apply where the card would have shown it.
       var plan = null;
+      if (typeof hsc.tripPlanResult === 'function') {
+        try { plan = hsc.tripPlanResult(); } catch (_) { plan = null; }
+      }
       try {
-        if (typeof hsc.readDashboardScenario === 'function' && hsc.readDashboardScenario()
+        if (!plan && !_hasTrip()
+            && typeof hsc.readDashboardScenario === 'function' && hsc.readDashboardScenario()
             && typeof hsc.dashboardScenario === 'function' && typeof hsc.calculate === 'function') {
           plan = hsc.calculate(hsc.dashboardScenario());
           if (plan && typeof hsc.applyPlanAdjust === 'function' && typeof hsc.readPlanAdjust === 'function') {
@@ -6633,9 +6640,6 @@
           }
         }
       } catch (_) { plan = null; }
-      if (!plan && typeof hsc.tripPlanResult === 'function') {
-        try { plan = hsc.tripPlanResult(); } catch (_) { plan = null; }
-      }
       var result = null;
       if (plan && typeof plan === 'object') {
         result = {};
