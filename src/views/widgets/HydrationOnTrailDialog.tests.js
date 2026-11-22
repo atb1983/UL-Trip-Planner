@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import {
   onTrailBodyHtml, onTrailGuideHtml, onTrailNotStartedHtml, onTrailGroups, onTrailTotals, onTrailLitres,
   onTrailCategory, onTrailCss, todayISO, onTrailPartAmounts, sumRowLitres,
-  onTrailUnits, onTrailUnitAmounts, sumRowUnits, onTrailTripTotals, onTrailTripHtml,
+  onTrailUnits, onTrailUnitAmounts, onTrailRowUnits, sumRowUnits, onTrailTripTotals, onTrailTripHtml,
   onTrailSupply, onTrailSupplyHtml, onTrailSupplyReplyText, sumLedgerMl,
 } from './HydrationOnTrailDialog.mjs';
 
@@ -384,6 +384,45 @@ test('resupply: a refill adds water, a drink takes it out, and the block states 
   const css = onTrailCss();
   assert.ok(/\.htot-supply-btn\{[^}]*min-height:44px/.test(css), 'the presses keep a 44px target');
   assert.ok(/\.htot-supply-btn:focus-visible/.test(css), 'and show keyboard focus');
+});
+
+test('a meal picked twice is TWO units of one row, not a press that swallows both', () => {
+  // User request 2026-11-22: "some meals and water could have multiple units".
+  // The pick count the meal store already holds is the row's unit count, so a
+  // serving can be logged on its own and the row states how far it has got.
+  assert.equal(onTrailRowUnits({ name: 'Trail mix', qty: 2 }), 2);
+  assert.equal(onTrailRowUnits({ name: 'Electrolyte Tabs x4' }), 4, 'a stated count still counts');
+  assert.equal(onTrailRowUnits({ name: 'Oats & nuts', qty: 1 }), 0, 'one serving has nothing to divide');
+  assert.equal(onTrailRowUnits({ name: 'Water Carry 0.4L', qty: 1 }), 0,
+    'a water row is measured in litres, not units');
+
+  const items = [{ name: 'Trail mix & jerky', category: 'meals', isMeal: true, qty: 2 }];
+  const html = onTrailBodyHtml(items, {}, {
+    openPart: 'Trail mix & jerky', units: { 'Trail mix & jerky': 1 }
+  });
+  assert.ok(/data-htot-part="Trail mix &amp; jerky"/.test(html),
+    'the row offers its part control (got ' + String(html).slice(0, 400) + ')');
+  assert.ok(/data-htot-units="1"/.test(html), 'and the unit it can take');
+  assert.ok(html.indexOf('1 / 2') !== -1, 'the row states how far it has got');
+  assert.ok(/data-htot-log="Trail mix &amp; jerky"[^>]*aria-pressed="false"/.test(html),
+    'one of two servings is not pressed as done');
+
+  const done = onTrailBodyHtml(items, {}, { units: { 'Trail mix & jerky': 2 } });
+  assert.ok(/data-htot-log="Trail mix &amp; jerky"[^>]*aria-pressed="true"/.test(done),
+    'both servings logged completes the row');
+  assert.equal(done.indexOf('data-htot-part='), -1, 'and a complete row offers no part');
+
+  // A counted row's log entries carry NO kind (the store keeps only water/food),
+  // so they are matched by the row they name and the units they state.
+  const entries = [
+    { source: 'onTrail', label: 'Trail mix & jerky', units: 1 },
+    { source: 'onTrail', label: 'Trail mix & jerky', units: 1 },
+    { source: 'onTrail', label: 'Electrolyte Tabs x4', units: 2 },
+    { source: 'elsewhere', label: 'Trail mix & jerky', units: 3 },
+  ];
+  assert.equal(sumRowUnits(entries, 'Trail mix & jerky'), 2,
+    'only this surface\u2019s units count for the row they name');
+  assert.equal(sumRowUnits(entries, 'Electrolyte Tabs x4'), 2);
 });
 
 test('each supply press answers in words, with the water it left behind', () => {

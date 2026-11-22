@@ -358,6 +358,33 @@
     return (isFinite(n) && n > 1) ? n : 0;
   }
 
+  /**
+   * The unit count of a ROW: the servings a picked meal carries, else a count
+   * its name states (user request 2026-11-22: "some meals and water could have
+   * multiple units").
+   *
+   * The meal store has always known how many servings were picked; the row only
+   * carried its NAME, so two servings of one meal were either one press or two
+   * rows with the same name. Carrying `qty` on the item lets the log take them
+   * one serving at a time, with the row stating `1 / 2` as it goes. Zero = the
+   * row is not counted (water is measured in litres, and a single-serving meal
+   * has nothing to divide).
+   */
+  function onTrailRowUnits(item) {
+    var qty = Number(item && item.qty);
+    if (isFinite(qty) && qty > 1) return Math.round(qty);
+    return onTrailUnits(item && item.name);
+  }
+
+  /** The same count, resolved by the row's NAME (what the log writes against). */
+  function _unitsFor(name) {
+    var list = _items();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && String(list[i].name) === String(name)) return onTrailRowUnits(list[i]);
+    }
+    return onTrailUnits(name);
+  }
+
   /** The parts a counted row offers: one, and half the count. */
   function onTrailUnitAmounts(total) {
     var n = Number(total);
@@ -368,14 +395,24 @@
     return out;
   }
 
-  /** Units of ONE counted row logged today, from the intake log. */
+  /**
+   * Units of ONE counted row logged today, from the intake log.
+   *
+   * Matched by the ROW it names (`source` + `label`) and by the `units` it
+   * states — never by `kind`. The log only stores a kind for `water`/`food`
+   * entries (see `JournalService.appendIntake`), so a counted row's entries
+   * carry no kind at all: filtering on one meant every count read back as 0 and
+   * a row could never reach `2 / 4` (user report 2026-11-22: "some meals and
+   * water could have multiple units" — the units path stated progress it never
+   * actually kept).
+   */
   function sumRowUnits(entries, name) {
     var list = Array.isArray(entries) ? entries : [];
     var want = String(name || '');
     var sum = 0;
     for (var i = 0; i < list.length; i++) {
       var e = list[i];
-      if (!e || e.kind !== 'electrolytes' || e.source !== INTAKE_SOURCE) continue;
+      if (!e || e.source !== INTAKE_SOURCE) continue;
       if (String(e.label || '') !== want) continue;
       var n = Number(e.units);
       if (isFinite(n) && n > 0) sum += n;
@@ -603,10 +640,10 @@
       for (var i = 0; i < rows.length; i++) {
         var it = rows[i];
         var isWater = onTrailCategory(it) === 'water';
-        // A row that states a count (Electrolyte Tabs x4) is partly logged like
-        // a bottle: the row states what is inside it, and the units are taken
-        // one or two at a time (user report 2026-11-18).
-        var unitsTotal = isWater ? 0 : onTrailUnits(it.name);
+        // A row that states a count (Electrolyte Tabs x4, a meal picked twice)
+        // is partly logged like a bottle: the row states what is inside it, and
+        // the units are taken one or two at a time (user report 2026-11-18).
+        var unitsTotal = isWater ? 0 : onTrailRowUnits(it);
         var unitsDone = unitsTotal > 0 ? Math.min(Number(unitsMap[it.name]) || 0, unitsTotal) : 0;
         var countable = unitsTotal > 0;
         var totalL = isWater ? onTrailLitres(it.name) : 0;
@@ -962,7 +999,7 @@
     if (!entries.length) return out;
     for (var i = 0; i < list.length; i++) {
       var it = list[i];
-      if (!it || !it.name || !(onTrailUnits(it.name) > 0)) continue;
+      if (!it || !it.name || !(onTrailRowUnits(it) > 0)) continue;
       out[it.name] = sumRowUnits(entries, it.name);
     }
     return out;
@@ -1009,7 +1046,7 @@
     // intake log cannot attribute one to another day of the trip, so on another
     // day only the day flag moves.
     if (key === todayISO()) {
-      if (onTrailUnits(name) > 0) return toggleOnTrailUnitsRow(name, key);
+      if (_unitsFor(name) > 0) return toggleOnTrailUnitsRow(name, key);
       if (onTrailCategory({ name: name }) === 'water' && onTrailLitres(name) > 0) {
         return toggleOnTrailWaterRow(name, key);
       }
@@ -1090,14 +1127,17 @@
    */
   function toggleOnTrailUnitsRow(name, day) {
     var key = day || todayISO();
-    var total = onTrailUnits(name);
+    var total = _unitsFor(name);
     if (!(total > 1)) return toggleOnTrailItem(name, key);
     var J = _journal();
     var pressed = _dayState(key)[name] === true || sumRowUnits(_readIntake(), name) >= total;
     if (pressed) {
       try {
         if (J && typeof J.removeIntake === 'function') {
-          J.removeIntake({ kind: 'electrolytes', source: INTAKE_SOURCE, label: name });
+          // Scoped by the ROW, not by a kind: a counted row's entries carry no
+          // kind (the log only stores water/food), so naming one removed
+          // nothing and the units stayed on the day.
+          J.removeIntake({ source: INTAKE_SOURCE, label: name });
         }
       } catch (_) { /* the flag still clears */ }
       if (_dayState(key)[name] === true) _toggleFlag(name, key);
@@ -1109,14 +1149,15 @@
   }
 
   /**
-   * Log PART of a counted row (one tab of four). The units go to the intake log
-   * attributed to the row; the row's flag is set only when they add up to the
-   * count it states, so the plan's coverage still counts a whole row.
+   * Log PART of a counted row (one tab of four, one serving of two). The units
+   * go to the intake log attributed to the row; the row's flag is set only when
+   * they add up to the count it states, so the plan's coverage still counts a
+   * whole row.
    * Returns the units logged (0 when the row is full or the log is unavailable).
    */
   function logOnTrailUnits(name, n, day) {
     var key = day || todayISO();
-    var total = onTrailUnits(name);
+    var total = _unitsFor(name);
     if (!(total > 1)) return 0;
     var room = total - sumRowUnits(_readIntake(), name);
     if (!(room > 0)) return 0;
@@ -1125,7 +1166,9 @@
     var J = _journal();
     if (!J || typeof J.appendIntake !== 'function') return 0;
     try {
-      J.appendIntake({ kind: 'electrolytes', units: amount, source: INTAKE_SOURCE, label: name });
+      // `food` is the kind a consumed item has in the log (the store keeps only
+      // water/food) — the row, the units and the source are what attribute it.
+      J.appendIntake({ kind: 'food', units: amount, source: INTAKE_SOURCE, label: name });
     } catch (_) { return 0; }
     if (sumRowUnits(_readIntake(), name) >= total && _dayState(key)[name] !== true) _toggleFlag(name, key);
     return amount;
@@ -1148,7 +1191,7 @@
         ? _t('widget.hydration.onTrailReplyLogged', 'Logged {name}').replace('{name}', name)
         : _t('widget.hydration.onTrailReplyRemoved', 'Removed {name}').replace('{name}', name);
     }
-    var total = onTrailUnits(name);
+    var total = _unitsFor(name);
     if (total > 1) {
       var got = sumRowUnits(_readIntake(), name);
       if (!(got > 0)) return _t('widget.hydration.onTrailReplyRemoved', 'Removed {name}').replace('{name}', name);
@@ -1536,7 +1579,7 @@ export {
   openOnTrailDialog, onTrailBodyHtml, onTrailGuideHtml, onTrailNotStartedHtml, onTrailGroups, onTrailTotals, onTrailLitres,
   onTrailCategory, onTrailCss, todayISO, toggleOnTrailItem, toggleOnTrailWaterRow,
   logOnTrailPart, onTrailPartAmounts, sumRowLitres,
-  onTrailUnits, onTrailUnitAmounts, sumRowUnits, logOnTrailUnits, toggleOnTrailUnitsRow,
+  onTrailUnits, onTrailUnitAmounts, onTrailRowUnits, sumRowUnits, logOnTrailUnits, toggleOnTrailUnitsRow,
   onTrailTripTotals, onTrailTripHtml, onTrailReplyText,
   onTrailSupply, onTrailSupplyHtml, onTrailSupplyReplyText, sumLedgerMl,
   logOnTrailRefill, logOnTrailUse, undoOnTrailRefill

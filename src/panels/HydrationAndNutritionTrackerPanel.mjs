@@ -3734,7 +3734,12 @@
       var mn = String(_mealDisplayName(meal));
       // The id rides along: the row's action buttons resolve the meal (its method,
       // its recipe) from the store, and two meals may share a display name.
-      if (!seen[mn]) { seen[mn] = true; items.push({ name: mn, icon: meal.icon || '', isMeal: true, id: String(ids[j]) }); }
+      // …AND HOW MANY OF IT (user request 2026-11-22: "some meals and water
+      // could have multiple units"). The pick count the meal store already holds
+      // is the row's unit count: two servings of one meal are two units of one
+      // row, not two rows with the same name.
+      var qty = Number(chosen[ids[j]]);
+      if (!seen[mn]) { seen[mn] = true; items.push({ name: mn, icon: meal.icon || '', isMeal: true, id: String(ids[j]), qty: (isFinite(qty) && qty > 0) ? qty : 1 }); }
     }
     return items;
   }
@@ -12394,6 +12399,10 @@ function _packOpenHtml() {
             name: String(it.name),
             icon: String(it.icon || ''),
             isMeal: !!it.isMeal,
+            // The row's own unit count (servings picked, or a count its name
+            // states). Carried through so the on-trail log can take a meal one
+            // serving at a time instead of all or nothing.
+            qty: (Number(it.qty) > 0) ? Number(it.qty) : 1,
             category: _consumeCategoryOf(it)
           });
         }
