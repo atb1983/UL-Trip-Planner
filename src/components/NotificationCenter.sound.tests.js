@@ -189,7 +189,7 @@ async function run() {
     assert(ctx.oscillators.length === before, '…and schedules nothing');
 
     // Every named sound is playable, not just the chime.
-    ['fanfare', 'click', 'success', 'warning', 'create', 'discard', 'alarm'].forEach((name) => {
+    ['fanfare', 'click', 'success', 'warning', 'create', 'discard', 'alarm', 'ready'].forEach((name) => {
       const n = ctx.oscillators.length;
       assert(NC.playSound(name) === true && ctx.oscillators.length > n,
         'sound "' + name + '" schedules its own tones');
