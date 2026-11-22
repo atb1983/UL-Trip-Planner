@@ -182,10 +182,20 @@ function _recBadge(reason) {
  * it. The tooltip still states that the amounts are plan-calculated and the row
  * itself is packed by the user.
  */
+// THE BADGE IS A GLYPH, NOT A SENTENCE (user request 2026-11-23: "replace the
+// badge with a stroke svg only"). The words "Hydration / Nutrition" rode on
+// every plan row (and again on its popover) in a list whose reader already
+// knows the row is the plan's — the section's own fork glyph says the same
+// thing in 1em of space, and `aria-label` plus the tooltip still NAME it for a
+// screen reader and a hover.
+var PLAN_BADGE_SVG = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3v6a2 2 0 0 0 4 0V3"></path><path d="M10 9v12"></path><path d="M17 3v18"></path><path d="M17 3c1.6 2 1.6 5 0 7"></path></svg>';
+
 function _hydrationBadgeHtml() {
-  return '<span class="gp-badge gp-badge-auto" title="' +
+  return '<span class="gp-badge gp-badge-auto" role="img" aria-label="' +
+    _esc(_tR('widget.gearpack.badge.hydration', 'Hydration / Nutrition')) +
+    '" title="' +
     _esc(_tR('widget.gearpack.badge.hydrationTip', 'Calculated from your Hydration & Nutrition plan — amounts follow the side card; tick the row to pack it')) +
-    '">' + _esc(_tR('widget.gearpack.badge.hydration', 'Hydration / Nutrition')) + '</span>';
+    '">' + PLAN_BADGE_SVG + '</span>';
 }
 
 /**
@@ -197,9 +207,11 @@ function _hydrationBadgeHtml() {
  * "NOT IN CLOSET" alone reads as something they forgot to add (user request).
  */
 function _planAddedBadgeHtml() {
-  return '<span class="gp-badge gp-badge-auto" title="' +
+  return '<span class="gp-badge gp-badge-auto" role="img" aria-label="' +
+    _esc(_tR('widget.gearpack.badge.hydration', 'Hydration / Nutrition')) +
+    '" title="' +
     _esc(_tR('widget.gearpack.badge.planAddedTip', 'Added by your Hydration & Nutrition plan — it is not in your gear closet yet')) +
-    '">' + _esc(_tR('widget.gearpack.badge.hydration', 'Hydration / Nutrition')) + '</span>';
+    '">' + PLAN_BADGE_SVG + '</span>';
 }
 
 // Does this row wear the ✨ mark? THE PICK wears it, and only the pick.

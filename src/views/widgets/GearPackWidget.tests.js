@@ -3427,6 +3427,31 @@ async function runTests() {
       && liveDock._innerHTML.indexOf('Dead weight:') !== -1,
       'dead-weight total renders — in the companion card, not twice');
     t.assert(live.mainEl._innerHTML.indexOf('Puffy Jacket') !== -1, 'packed item listed in the dead-weight audit');
+    // …AND THE PLAN'S ROWS ARE ONE SECTION AT THE BOTTOM (user request
+    // 2026-11-23: "the hydration and nutrition items should be shown at the
+    // bottom and under the hydration and nutrition planner's section"). Filed by
+    // taxonomy they read as Companion + Cook & Hydration + Essentials — three
+    // unrelated categories — and the plan's whole bill could not be read in one
+    // place.
+    const livePlan = openModal({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }, {
+      storage: { 'td_gear_checklist': JSON.stringify({
+        'Puffy Jacket': true, 'Quilt': true, 'Water Carry 1.0L': true, 'Electrolyte Tabs x2': true
+      }) }
+    });
+    const livePlanHtml = livePlan.mainEl._innerHTML;
+    const planHead = 'gp-em-dw-group-name">Hydration &amp; Nutrition Planner<';
+    t.assert(livePlanHtml.indexOf(planHead) !== -1,
+      'the dead-weight list names a Hydration & Nutrition Planner section (got groups: '
+        + (livePlanHtml.match(/gp-em-dw-group-name">[^<]+/g) || ['none']).join(' | ') + ')');
+    t.assert(livePlanHtml.lastIndexOf('gp-em-dw-group-name">') === livePlanHtml.indexOf(planHead),
+      'and it is the LAST group in the list');
+    const planSectionAt = livePlanHtml.indexOf(planHead);
+    const planSection = livePlanHtml.slice(planSectionAt, livePlanHtml.indexOf('</section>', planSectionAt));
+    t.assert(planSection.indexOf('data-gp-dw-row="Water Carry 1.0L"') !== -1
+      && planSection.indexOf('data-gp-dw-row="Electrolyte Tabs x2"') !== -1,
+      'both plan rows are listed under it, not under their gear categories');
+    t.assert((livePlanHtml.match(/data-gp-dw-row="Water Carry 1\.0L"/g) || []).length === 1,
+      'and each plan row is listed once');
     t.assert(/data-gp-dw-toggle="1"[^>]*aria-pressed="false"/.test(live.mainEl._innerHTML)
       && live.mainEl._innerHTML.indexOf('gp-em-dw-state-ico') !== -1
       && live.mainEl._innerHTML.indexOf('Unused') !== -1,
@@ -15420,8 +15445,17 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // detail-popover badge), so 2 rows × 2 = 4. It NAMES the plan the amounts
     // come from instead of saying AUTO (user: "rename the badge from auto to
     // Hydration / nutrition").
-    t.assert((html.match(/gp-badge-auto[^>]*>Hydration \/ Nutrition<\/span>/g) || []).length === 4,
-      'both derived rows carry the cyan "Hydration / Nutrition" badge (row + detail popover)');
+    // …and it is a GLYPH now, not the words (user request 2026-11-23: "replace
+    // the badge with a stroke svg only"). The chip keeps its colour, its
+    // tooltip and an accessible name; what it no longer does is print a phrase
+    // the plan section's heading already says.
+    t.assert((html.match(/class="gp-badge gp-badge-auto"/g) || []).length === 4,
+      'both derived rows carry the cyan plan badge twice — row + detail popover (got '
+        + (html.match(/class="gp-badge gp-badge-auto"/g) || []).length + ')');
+    t.assert(/class="gp-badge gp-badge-auto" role="img" aria-label="Hydration \/ Nutrition" title="[^"]+"><svg class="ul-ico-svg"/.test(html),
+      'the badge renders the plan\u2019s stroke glyph, named for assistive tech');
+    t.assert(html.indexOf('>Hydration / Nutrition<') === -1,
+      'the words "Hydration / Nutrition" are gone from the badge itself');
 
     // The border the user asked for: derived rows were the only rows with no
     // border beside them (e.g. the missing "Collapsible Bottle" row carries the
@@ -15444,7 +15478,10 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const waterIdx = html.indexOf('data-gp-item="Water Carry 1.0L"');
     // Wide enough to include the row's own strip/checkbox chrome (the layer
     // strip renders BEFORE the data-gp-item marker).
-    const waterRow = html.slice(waterIdx - 400, waterIdx + 1300);
+    // …and wide enough for the row's own chrome: the plan badge is a stroke SVG
+    // now (user request 2026-11-23), which is longer markup than the word it
+    // replaced.
+    const waterRow = html.slice(waterIdx - 400, waterIdx + 1700);
     t.assert(waterRow.indexOf('gp-checked') === -1,
       'Water Carry renders UNpacked by default (nothing auto-packed)');
     t.assert(waterRow.indexOf('gp-sub">Hydration<') !== -1,

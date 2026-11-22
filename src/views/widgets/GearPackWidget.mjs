@@ -11116,7 +11116,9 @@ function _gpRunPackAll(names, opts) {
       // Nutrition" badge stays the mark that the row is computed rather than
       // owned — no background tint, no ghost pulse (those mean NOT IN CLOSET).
       '.gp-item.gp-item-auto { border:1px solid var(--gp-layer-color, #f472b6); } ' +
-      '.gp-badge-auto { background:rgba(56,189,248,0.16); color:#7dd3fc; border:1px solid rgba(56,189,248,0.45); } ' +
+      // The plan badge is an ICON now (see GearPackRender `PLAN_BADGE_SVG`), so
+      // the chip centres its 1em glyph instead of hugging a word.
+      '.gp-badge-auto { display:inline-flex; align-items:center; background:rgba(56,189,248,0.16); color:#7dd3fc; border:1px solid rgba(56,189,248,0.45); } ' +
       // The plan band (user: "visually separate plan-derived rows … perhaps
       // another and separated category?"). The rows stay ordinary Cook &
       // Hydration items — the category is unchanged — but the SURFACE states
