@@ -958,6 +958,9 @@ async function runTests() {
     const totalKcal = Math.round(expected.totalCalories).toLocaleString();
     t.assert(new RegExp('data-bind="ht-cals">' + totalKcal + '<').test(slot._innerHTML),
       'AT card fuel shows the trip total kcal (' + totalKcal + ')');
+    t.assert(/class="ht-fuel-kg">≈ \d+(?:\.\d+)? kg</.test(slot._innerHTML),
+      'and states the packed WEIGHT beside the kcal, in the unit the gear checklist uses'
+        + ' (user report: "mentioned here the kgs or grams")');
 
     // Heuristic mode (dashboard, no live trip) still shows the daily
     // estimate, now explicitly labeled per day.

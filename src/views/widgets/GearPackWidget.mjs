@@ -294,6 +294,17 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    *
    * A host with NO plugin seam (a sandbox, a partial boot) still derives: "there
    * is no switch" is not "the plugin is off", the same rule the renderer applies.
+   *
+   * ONE SOURCE OF TRUTH (user request 2026-11-22): every name, amount, category
+   * and taxonomy sub here comes from `HydrationScenarioCalculator`'s
+   * `deriveHydrationRows` over the result `_gpHydResult()` selects — the frozen
+   * plan a started trip recommends, else the planner's announced result for this
+   * same trip, else the engine's own calculation of the trip draft. All three are
+   * the hydration plugin's answer; none is a second model. The ONLY other
+   * statement of an amount is a step the planner recorded in the checklist
+   * (`_derivedCarriedRow`) — the plugin's own write, which is why it may replace
+   * the plan's figure. A trip-list row, a closet item or a weight override is
+   * NOT a source for these rows and must not become one.
    */
   function _gpHydRows() {
     if (!_isPluginEnabled('hydrationNutrition')) return [];
@@ -706,28 +717,19 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         if (!(amount > 0)) continue;
         picks.push({ name: k, grams: Math.round(key === 'electrolytes' ? amount * 5 : amount * 1000) });
       }
-      // THE PLAN'S OWN ROW IS THE SAME RECORD (user report with a DOM: the meal
-      // planner stated Water Carry 1.0 L while the checklist drew the derived
-      // "Water Carry 0.7L", and the export printed both). A step writes the pack
-      // list, which the engine never reads back — so when the checklist has not
-      // recorded the new amount yet, the stored spelling in the trip list is
-      // still the current figure and the scenario is the stale one.
-      if (!picks.length) {
-        var storedRows = [];
-        try { storedRows = _getGearItems() || []; } catch (_) { storedRows = []; }
-        for (var si = 0; si < storedRows.length; si++) {
-          var sName = String((storedRows[si] && (storedRows[si].name || storedRows[si].item)) || '');
-          if (!sName) continue;
-          var sn = _normGearName(sName);
-          if (!sn || sn.indexOf(base) !== 0) continue;
-          var sm = tail.exec(sName);
-          if (!sm) continue;
-          if (_normGearName(sName.slice(0, sm.index)) !== base) continue;
-          var sAmount = Number(sm[1]);
-          if (!(sAmount > 0)) continue;
-          picks.push({ name: sName, grams: Math.round(key === 'electrolytes' ? sAmount * 5 : sAmount * 1000) });
-        }
-      }
+      // THE CHECKLIST IS THE ONLY RECORD OF AN AMOUNT (user report 2026-11-22:
+      // the pack drew "Water Carry 0.3L" while the card and the planner stated
+      // 0.9 L + 0.2 L). This used to fall back to `_getGearItems()` — the trip's
+      // server list PLUS the whole owned closet — and adopt any spelling that
+      // looked like this row. That list also holds rows the checklist never
+      // carried (a plan write from an earlier scenario, a closet bottle whose
+      // name happens to end in litres), so the pack could state an amount no
+      // other surface can see: the planner's bridge (`carriedRowFor`) reads the
+      // checklist alone, which is exactly why it kept showing the plan's figure
+      // while the pack showed the ghost. A stepped amount IS written to the
+      // checklist (`syncPlanRows` / `addMealRow`), so the loop above already
+      // covers the case the fallback was added for — and the newest-statement
+      // rule below still picks the current spelling when two exist.
       if (!picks.length) return null;
       // THE NEWEST STATEMENT WINS (user report with a DOM: the checklist held
       // both spellings, the meal planner said Water Carry 1.0 L and the pack
