@@ -67,6 +67,15 @@ export function mealPlanLineHtml(brief, t, esc, shop) {
     }
   }
   if (shopTxt) txt += ' · ' + shopTxt;
+  // GREEN MEANS BOUGHT (user report 2026-11-22: the row was green with "3
+  // ingredients to buy" printed on it). The row used to be styled by `has`
+  // alone — whether the plan existed — so a shopping list still outstanding
+  // was painted as done. Green is now reserved for a plan whose ingredients are
+  // all in hand; a planned-but-shopping trip reads amber, like an empty one,
+  // because both are still a step to take. With no shopping seam the claim
+  // cannot be made, so it is not made: the row stays amber.
+  var bought = !!(shop && Number(shop.total) > 0 && Math.max(0, Math.round(Number(shop.toBuy) || 0)) === 0);
+  var state = !has ? ' is-empty' : (bought ? ' is-planned' : ' is-shopping');
   // The spoken label agrees with the visible line on ONE serving (see
   // `mealPlanSummaryText`): a card that says "1 serving" out loud as "1
   // servings picked" is the same error in a second place.
@@ -78,7 +87,7 @@ export function mealPlanLineHtml(brief, t, esc, shop) {
         .replace('{n}', String(brief.servings)).replace('{pct}', String(brief.coveragePct))
     : t('widget.hydration.mealsAriaNone', 'Open the meal planner — no meals picked yet');
   if (shopAria) aria += ' · ' + shopAria;
-  return '<button type="button" class="ht-meals' + (has ? ' is-planned' : ' is-empty') + '" data-ht-meals="1"'
+  return '<button type="button" class="ht-meals' + state + '" data-ht-meals="1"'
     + ' title="' + esc(aria) + '" aria-label="' + esc(aria) + '">'
     + '<span class="ht-meals-ico" aria-hidden="true">' + _mealIco() + '</span>'
     + '<span class="ht-meals-txt">' + esc(txt) + '</span>'
