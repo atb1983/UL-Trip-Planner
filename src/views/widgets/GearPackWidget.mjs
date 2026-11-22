@@ -137,7 +137,7 @@ function gearPackMissingMandatory() {
 // Single source of truth for the hydration scenario (AGENTS.md §8 services):
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
 // Hydration & Nutrition planner runs, so checklist and card never drift.
-import { readTripDraftScenario, calculateScenario, deriveHydrationRows, frozenTripResult } from '/js/services/HydrationScenario.mjs';
+import { readTripDraftScenario, calculateScenario, deriveHydrationRows, frozenTripResult, tripPlanResult } from '/js/services/HydrationScenario.mjs';
 import { FocusTrap } from '/js/focus-trap.mjs';
 import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
 import { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, renderGearPackEditFooter, deadWeightFilterActive, deadWeightSortActive, deadWeightSummary, discoverVisiblePackNames, packListCounts } from '/js/widgets/GearPackEditModal.mjs';
@@ -266,6 +266,22 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    * render (the scenario is parsed once).
    */
   function _gpHydResult() {
+    var scen = readTripDraftScenario();
+    var sig = _gpHydScenarioSig(scen);
+    // The planner's own announcement, while the scenario it was computed from is
+    // still this one — the freshest statement of the plan there is.
+    if (_gpHydLastResult && _gpHydResultSig && sig && _gpHydResultSig === sig) return _gpHydLastResult;
+    // …THEN THE PLAN ITSELF (user report 2026-11-22: the hydration card stated
+    // "1.1 L" while this pack drew "Water Carry 4.4L"). `tripPlanResult()` is
+    // the ONE answer the card, the compact card, the Active Trip and the dialer
+    // read: a started trip's frozen plan, else the engine over the trip draft,
+    // with the carried amount applied. Re-deriving from `readTripDraftScenario()`
+    // here skipped that resolution, so the pack could state a different figure
+    // than the card beside it.
+    try {
+      var plan = tripPlanResult();
+      if (plan && typeof plan === 'object') return plan;
+    } catch (_) { /* no plan seam → frozen / live below */ }
     // A STARTED trip recommends the plan it started with (see
     // `HydrationScenario.freezeTripResult`): the planner freezes that snapshot
     // and this pack reads the same one, so a draft that moves mid-trip cannot
@@ -274,9 +290,6 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       var frozen = frozenTripResult();
       if (frozen) return frozen;
     } catch (_) { /* no freeze seam → live */ }
-    var scen = readTripDraftScenario();
-    var sig = _gpHydScenarioSig(scen);
-    if (_gpHydLastResult && _gpHydResultSig && sig && _gpHydResultSig === sig) return _gpHydLastResult;
     return calculateScenario(scen);
   }
 

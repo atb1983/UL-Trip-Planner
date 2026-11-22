@@ -15529,6 +15529,37 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'hydration-changed re-derives rows from the announced scenario');
   });
 
+  // ONE FIGURE FOR THE WATER (user report 2026-11-22: the hydration card stated
+  // "1.1 L" while the gear pack drew "Water Carry 4.4L"). The pack used to
+  // re-derive the scenario from the trip draft, skipping the resolution the card
+  // reads (`tripPlanResult`: frozen plan / engine / carried amount). Two
+  // calculations of the same trip are two answers; the pack now states the plan's.
+  await tester.group('the pack states the hydration card\u2019s litres', (t) => {
+    const sb = buildSandbox({ storage: {} });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    // What the pack would say if it kept its own second derivation.
+    const ownRows = sb.sandbox.deriveHydrationRows(
+      sb.sandbox.calculateScenario(sb.sandbox.readTripDraftScenario()), null) || [];
+    const own = ownRows.filter((r) => r.item === 'Water Carry')[0];
+    t.assert(!!own, 'precondition: the draft alone derives a Water Carry row');
+    // The plan the card states — deliberately not the draft's own answer.
+    const cardL = own.name === 'Water Carry 1.1L' ? 2.3 : 1.1;
+    sb.sandbox.tripPlanResult = function () {
+      return {
+        totalWater: cardL, humanWater: cardL, electrolytes: 2, foodKg: 0.2,
+        humanFoodKg: 0.2, totalCalories: 600, humanCalories: 600,
+      };
+    };
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    t.assert(html.indexOf('data-gp-item="Water Carry ' + cardL.toFixed(1) + 'L"') !== -1,
+      'the pack draws the CARD\u2019s litres (got '
+        + (html.match(/data-gp-item="Water Carry [^"]*"/g) || ['none']).join(', ') + ')');
+    t.assert(html.indexOf('data-gp-item="' + own.name + '"') === -1,
+      'and its own second derivation is not on the row (' + own.name + ')');
+  });
+
   await tester.group('a checklist written by another surface repaints the card already on screen', async (t) => {
     // User report: the Hydration & Nutrition card's Water Carry stepper moved
     // 0.4 L → 0.7 L and the gear checklist beside it still read "Water Carry
