@@ -168,6 +168,7 @@ Any change to a constant must come with an assertion that fails at the old value
 | 2026-11-22 | `tripPlanResult` added as the ONE plan answer; Active Trip, Trip Dialer, Water Radar and journal prefill moved onto it. Gear Pack's trip-list/closet amount fallback removed. |
 | 2026-11-22 | The dashboard hydration card states a deployed trip's frozen plan instead of the dialled dashboard scenario, so the card and the trip share one scenario. |
 | 2026-11-22 | The card's trip branch and the planner's hero both ask `tripPlanResult` — one temperature resolution of one draft. They used to answer `tripDraftScenario(draft, { weatherPrimary: true })` and `readTripDraftScenario()` respectively, so the same day out read 1.1 L beside 0.4 L. |
+| 2026-11-22 | A one-day draft's `durationHours` is its WINDOW, not the `durationDays: 1` placeholder × 8 h: 08:00 → 17:34 (9.57 h) planned 8 h, losing the rest hours inside the outing. |
 | 2026-11-22 | Pet `restWater` 0.9 → 1.5, standard `dWR` 8 → 9 (under-watered dogs). |
 | 2026-11-22 | Altitude tiers applied to water (`altitudeM` on the scenario). |
 | 2026-11-22 | Single-day rest no longer charges sleep (awake day 16 h, night 8 h). |

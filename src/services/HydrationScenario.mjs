@@ -1245,7 +1245,18 @@ function tripDraftScenario(draft, opts) {
       // flat 3 for all of them, so a 17h overnight was planned as a 3h walk and
       // the card read "Walk · 3h" beside the Overnight · 17h pill (user report
       // 2026-11-18). A day or longer keeps the 8h/day active estimate.
-      durationHrs = days < 1 ? clamp(halfHours(days * 24), 0.5, 24) : clamp(halfHours(days * 8), 0.5, 12);
+      //
+      // A ONE-DAY TRIP THAT STATES ITS HOURS STATES ITS WINDOW. The designer
+      // writes `durationDays: 1` beside `durationHours` (08:00 → 17:34 is 9.57),
+      // and this read the placeholder 1 as 8h — so an hour and a half of the day
+      // was priced as though nobody was out in it, and the plan was short of the
+      // rest water that window carries (user report 2026-11-22). Multi-day keeps
+      // the 8h/day model: there the day count is the trip's shape.
+      durationHrs = days < 1
+        ? clamp(halfHours(days * 24), 0.5, 24)
+        : (days < 2 && toNumber(draft.durationHours, 0) > 0
+          ? clamp(halfHours(toNumber(draft.durationHours, 0)), 0.5, 24)
+          : clamp(halfHours(days * 8), 0.5, 12));
     }
   }
   // THE ROUTE'S OWN TIME BEATS THE WINDOW (user report 2026-11-19): a 15.1 km

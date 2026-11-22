@@ -292,6 +292,45 @@ function assert(condition, message) {
   assert(sandbox.frozenTripResult() === null, 'a new deploy stamp ignores the previous trip plan');
 })();
 
+// A ONE-DAY DRAFT THAT STATES ITS HOURS STATES ITS WINDOW (user report
+// 2026-11-22): the designer writes `durationDays: 1` beside `durationHours`
+// (08:00 → 17:34 is 9.57). Reading the placeholder 1 as 8h dropped an hour and a
+// half of the outing, and with it the rest water that window carries — a 10 km
+// day out planned 0.4 L where the same trip on its route planned 1.1 L.
+(function singleDayDurationHoursIsTheWindow() {
+  const window = {
+    NUTRITION_CONFIG,
+    RouteUiHelpers: {
+      resolveActiveRoute: () => null,
+      computeRouteStats: () => ({ dist: 10, ascent: 300 }),
+      routeElevationProfile: () => null,
+      estimateRouteDurationSec: () => ({ sec: 2.2 * 3600, source: 'pace' }),
+    },
+    localStorage: { getItem: () => null },
+  };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+
+  const day = sandbox.tripDraftScenario({
+    activity: 'hike', durationDays: 1, durationHours: 9.57, distance: 10, ascent: 300,
+  });
+  assert(day.windowHours === 9.5,
+    'the stated hours are the window (got ' + day.windowHours + ')');
+  const result = sandbox.calculateScenario(day);
+  assert(result.restHours > 6,
+    'the hours not walked are REST, not time the body stopped (got ' + result.restHours + ')');
+  assert(result.humanWater > 0.9,
+    'so the plan carries the whole day’s water, not the walking half (got ' + result.humanWater + ')');
+
+  // A MULTI-DAY trip keeps the day model: its day count is the shape, and its
+  // `durationHours` is the first day's span, not the trip's window.
+  const multi = sandbox.tripDraftScenario({
+    activity: 'hike', durationDays: 3, durationHours: 9.57, distance: 40, ascent: 1200,
+  });
+  assert(multi.duration !== 9.5, 'a 3-day trip is not replanned as one 9.5 h outing');
+})();
+
 // ONE ANSWER FOR EVERY SURFACE (user request 2026-11-22): `tripPlanResult` is
 // the frozen plan a started trip recommends, else the engine on the trip draft.
 // The Active Trip chips, the Trip Dialer's water cell, the Water Radar and the
