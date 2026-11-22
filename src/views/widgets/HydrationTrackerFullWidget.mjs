@@ -1620,7 +1620,14 @@
     // designed intensity, live weather temp, profile weight): the trip is the
     // authority here, and this body writes nothing.
     var scenario = tripDraftScenario(_getDraft(props), { weatherPrimary: true });
-    var result = calculateScenario(_withCarriedWater(scenario));
+    // ONE PLAN, STATED ONCE (user question 2026-11-23: "if the total fluids is
+    // set as 1.1 L then we carry 3.3 L ?? which one is correct?"). The step was
+    // applied to the LOAD only — the legs were measured against the carried 3.3 L
+    // while the headline went on stating the 1.1 L requirement, so one card
+    // printed two plans. A stepped amount is a plan figure (see
+    // `applyPlanAdjust`): the headline states the load the trip really carries.
+    var _tripAdjust = readPlanAdjust(_getDraft({})) || {};
+    var result = applyPlanAdjust(calculateScenario(_withCarriedWater(scenario)), _tripAdjust);
     // Single source of truth bridge: announce the computed scenario so the
     // Gear Pack checklist can sync its derived Water/Food/Electrolytes rows.
     _dispatchHydrationChanged(result);
@@ -1648,7 +1655,9 @@
       // flips AUTO → MANUAL BEFORE the strip renders, so the UI shows the
       // handed-over MANUAL state immediately. The pack hears the plan via
       // td:hydration-changed below (idempotent).
-      var nextResult = calculateScenario(_withCarriedWater(next));
+      // The repaint states the same plan the mount did: a step applied to the
+      // load alone made the first paint and the first slide disagree.
+      var nextResult = applyPlanAdjust(calculateScenario(_withCarriedWater(next)), readPlanAdjust(_getDraft({})) || {});
       _autoManageChecklist(nextResult);
       var resultEl = slotEl.querySelector('[data-results="true"]');
       if (resultEl) {
