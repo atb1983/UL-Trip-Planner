@@ -1415,6 +1415,35 @@ async function runTests() {
     t.assert(all.added === true && all.present === 3 && all.packed === 2 && all.partial === false,
       'MANUAL + all present: added, 2 of 3 packed');
 
+    // A ROW'S SPELLING IS NOT A FACT ABOUT THE PACK (user report 2026-11-22:
+    // the Active Trip pill said "4 of 4 in your gear pack · 3 of 4 packed"
+    // over four ticked rows). The plan's names carry their amount, so stepping
+    // Water Carry leaves the old spelling in the checklist beside the new one —
+    // and the two entries can disagree. The verdict is the pack's normalised
+    // reading, never the raw key beside the display name.
+    const amounts = [
+      { name: 'Water Carry 3.3L' }, { name: 'Food Rations 0.50kg' }, { name: 'Electrolyte Tabs x3' },
+    ];
+    const restated = buildCore({ storage: {
+      htfp_pack_mode: 'MANUAL',
+      td_gear_checklist: JSON.stringify({
+        'Water Carry 3.3 L': true, 'Water Carry 3.3L': false,
+        'Food Rations 0.50kg': true, 'Electrolyte Tabs x3': true,
+      })
+    } }).api.gearPackPlanSyncState(amounts);
+    t.assert(restated.present === 3 && restated.packed === 3,
+      'a stale spelling cannot subtract a row the pack draws ticked (got '
+        + JSON.stringify({ present: restated.present, packed: restated.packed }) + ')');
+    const variant = buildCore({ storage: {
+      htfp_pack_mode: 'MANUAL',
+      td_gear_checklist: JSON.stringify({
+        'water carry 3.3L 🥤': true, 'Food Rations 0.50kg': false, 'Electrolyte Tabs x3': true,
+      })
+    } }).api.gearPackPlanSyncState(amounts);
+    t.assert(variant.present === 3 && variant.packed === 2,
+      'case and a trailing emoji are the same row, ticked or not (got '
+        + JSON.stringify({ present: variant.present, packed: variant.packed }) + ')');
+
     // Bounded inputs: no rows → nothing to state; unreadable mode/storage
     // fails OPEN to AUTO, the same default the pack itself renders under.
     const empty = buildCore({}).api.gearPackPlanSyncState([]);
