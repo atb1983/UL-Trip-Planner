@@ -1,0 +1,318 @@
+#!/usr/bin/env node
+/**
+ * scripts/audit-hydration-plan-readers.mjs
+ * ---------------------------------------------------------------------------
+ * Blocking tripwire for the TRIP PLAN boundary.
+ *
+ * `src/services/HydrationScenario.mjs` → `tripPlanResult(draft)` is the one
+ * answer to "what does this trip's plan state?": the frozen plan a started trip
+ * recommends, else the engine on the trip draft. Every surface that quotes
+ * water / food / tabs / resupply must ask it (or its bridge member of the same
+ * name), not decide the precedence for itself.
+ *
+ * Why this is a gate and not a style note: the surfaces all used to call
+ * `calculate(tripDraftScenario(draft))` (or `readTripDraftScenario()`), and they
+ * did not agree with each other. One read 1.1 L where the planner read 0.4 L for
+ * the same 10 km day out — two temperature resolutions of one draft — and the
+ * Active Trip's chips, the dialer, the radar and the journal prefill ignored the
+ * frozen plan a started trip recommends. The doc
+ * (`docs/01-architecture/HYDRATION_NUTRITION_ENGINE.md` §9) lists the readers;
+ * this gate is what keeps that table true.
+ *
+ * What counts as a recomputation:
+ *
+ *   calculate(tripDraftScenario(x))        ✗ the plan is tripPlanResult's
+ *   calculateScenario(readTripDraftScenario())  ✗
+ *   calculateScenario(dashboardScenario(x))     ✓ (a different question: the
+ *                                                dashboard SIMULATOR, which is
+ *                                                deliberately not the trip's)
+ *
+ * Two rules:
+ *
+ *   1. HARD: a production file that recomputes and never mentions
+ *      `tripPlanResult` is a violation, with no baseline to hide behind. That is
+ *      a reader that never asked the plan's own function.
+ *   2. GROWTH: a file that DOES ask `tripPlanResult` may keep its guarded
+ *      fallback (`typeof hsc.tripPlanResult === 'function' ? … : calculate(…)`),
+ *      because a partial boot / an old stub bridge has to degrade somewhere. The
+ *      per-file count is baselined and the gate fails when a surface gains
+ *      another copy — the repo convention for paying a boundary down without
+ *      freezing it (mirrors scripts/coordinate-pair-ownership-baseline.json).
+ *
+ * Anti-no-op: a sweep that finds nothing at all, or an owner that no longer
+ * defines `tripPlanResult`, FAILS. A detector that silently stopped matching is
+ * indistinguishable from a clean tree, and that is how a gate becomes decoration.
+ *
+ * Mode:
+ *   default    inventory, then the gate (hard + growth). This is what CI runs.
+ *   --gate     identical to the default; kept so the script reads like its
+ *              siblings in check:gates.
+ *   --update   re-record the baseline after a deliberate migration.
+ *   --json     machine-readable findings (used by the self-test).
+ */
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = process.cwd();
+const BASELINE_PATH = join(ROOT, 'scripts', 'hydration-plan-readers-baseline.json');
+
+/** The one file allowed to recompute: it implements the answer. */
+export const OWNER = 'src/services/HydrationScenario.mjs';
+/** …and the one function that IS the answer. */
+export const OWNER_SYMBOL = 'tripPlanResult';
+
+const SCAN_ROOTS = ['src', 'js', 'Utils', 'server'];
+const SKIP_DIRS = new Set([
+  'node_modules', 'public', 'vendor', '.git', '.freebuff', '.kilo',
+  'dist', 'build', 'coverage', '.next',
+]);
+
+/**
+ * `calculate(tripDraftScenario(…)` / `calculateScenario(readTripDraftScenario(…)`,
+ * with any receiver (`hsc.`, `calc.`, none) and whitespace/newlines between the
+ * calls. `dashboardScenario` is deliberately NOT here: the simulator's scenario
+ * is a different question, and a reader that answers it is not restating the
+ * trip's plan.
+ */
+const RECOMPUTE = /(?:calculate|calculateScenario)\s*\(\s*(?:[A-Za-z_$][\w$]*\.)?(?:tripDraftScenario|readTripDraftScenario)\s*\(/g;
+
+const isTestFile = (rel) => /\.tests\.[cm]?js$/.test(rel) || /(^|\/)tests?\//.test(rel);
+
+/**
+ * Blank out comments but PRESERVE every newline, so a reported line number is
+ * the line the reader is actually on. Strings are kept: they are the argument
+ * values, and a call spelled inside a string still describes what the file does.
+ */
+export function maskComments(src) {
+  let out = '';
+  let i = 0;
+  const n = src.length;
+  let state = 'code';
+  while (i < n) {
+    const c = src[i];
+    const d = src[i + 1];
+    if (state === 'code') {
+      if (c === '/' && d === '/') { state = 'line'; out += '  '; i += 2; continue; }
+      if (c === '/' && d === '*') { state = 'block'; out += '  '; i += 2; continue; }
+      if (c === '"' || c === "'" || c === '`') { state = c; out += c; i++; continue; }
+      out += c; i++; continue;
+    }
+    if (state === 'line') {
+      if (c === '\n') { state = 'code'; out += c; } else out += ' ';
+      i++; continue;
+    }
+    if (state === 'block') {
+      if (c === '*' && d === '/') { state = 'code'; out += '  '; i += 2; continue; }
+      out += (c === '\n' ? '\n' : ' ');
+      i++; continue;
+    }
+    if (c === '\\') { out += c + (src[i + 1] || ''); i += 2; continue; }
+    if (c === state) { state = 'code'; out += c; i++; continue; }
+    // A stray quote — or a regex literal holding one — must not swallow the rest
+    // of the file: a single- or double-quoted string cannot span a line, so a
+    // newline inside one means the state machine lost sync.
+    if (c === '\n' && state !== '`') { state = 'code'; out += c; i++; continue; }
+    out += c; i++; continue;
+  }
+  return out;
+}
+
+function lineOf(src, index) {
+  let line = 1;
+  for (let i = 0; i < index && i < src.length; i++) if (src[i] === '\n') line++;
+  return line;
+}
+
+function walk(dir, out = []) {
+  if (!existsSync(dir)) return out;
+  for (const name of readdirSync(dir)) {
+    if (SKIP_DIRS.has(name) || name.startsWith('.')) continue;
+    const abs = join(dir, name);
+    let st;
+    try { st = statSync(abs); } catch (_) { continue; }
+    if (st.isDirectory()) walk(abs, out);
+    else if (/\.(mjs|js|html)$/.test(name)) out.push(abs);
+  }
+  return out;
+}
+
+/**
+ * Per-file inventory. `mentionsPlan` is whether the file asks the plan's own
+ * function at all — the difference between a guarded fallback and a surface that
+ * never adopted the boundary.
+ */
+export function collectPlanReads(root = ROOT) {
+  const files = [];
+  for (const r of SCAN_ROOTS) walk(join(root, r), files);
+  const findings = {};
+  for (const abs of files) {
+    const rel = relative(root, abs).split('\\').join('/');
+    let src;
+    try { src = readFileSync(abs, 'utf8'); } catch (_) { continue; }
+    const masked = maskComments(src);
+    RECOMPUTE.lastIndex = 0;
+    const occurrences = [];
+    let m;
+    while ((m = RECOMPUTE.exec(masked)) !== null) {
+      occurrences.push({ line: lineOf(masked, m.index), call: m[0].replace(/\s+/g, ' ') });
+      if (occurrences.length > 200) break;
+    }
+    if (!occurrences.length) continue;
+    findings[rel] = {
+      owner: rel === OWNER,
+      test: isTestFile(rel),
+      count: occurrences.length,
+      occurrences,
+      mentionsPlan: new RegExp(`\\b${OWNER_SYMBOL}\\b`).test(masked),
+    };
+  }
+  return findings;
+}
+
+function productionOnly(findings) {
+  return Object.fromEntries(Object.entries(findings).filter(([, v]) => !v.test));
+}
+
+/**
+ * Hard rule: a production reader that recomputes and never mentions
+ * `tripPlanResult`. No baseline applies — this is a surface that never asked.
+ */
+export function unguardedFindings(findings) {
+  const out = [];
+  for (const rel of Object.keys(productionOnly(findings)).sort()) {
+    if (rel === OWNER) continue;
+    const f = findings[rel];
+    if (f.mentionsPlan) continue;
+    out.push({ file: rel, count: f.count, occurrences: f.occurrences });
+  }
+  return out;
+}
+
+/** Growth rule: a baselined reader gained another recomputation. */
+export function runGrowthGate(findings, baseline) {
+  const known = (baseline && baseline.files) || {};
+  const out = [];
+  for (const rel of Object.keys(productionOnly(findings)).sort()) {
+    if (rel === OWNER) continue;
+    const was = known[rel];
+    if (was === undefined) {
+      out.push({ file: rel, reason: 'not in the baseline', count: findings[rel].count, was: 0 });
+      continue;
+    }
+    if (findings[rel].count > was) {
+      out.push({ file: rel, reason: 'a known reader gained another recomputation', count: findings[rel].count, was });
+    }
+  }
+  return out;
+}
+
+/** The owner must still define the one answer. */
+export function ownerViolations(ownerSrc) {
+  if (ownerSrc == null) return [{ file: OWNER, reason: 'the owner is missing' }];
+  if (!new RegExp(`function\\s+${OWNER_SYMBOL}\\s*\\(`).test(ownerSrc)) {
+    return [{ file: OWNER, reason: `the owner no longer defines ${OWNER_SYMBOL}()` }];
+  }
+  if (!new RegExp(`export\\s*\\{[^}]*\\b${OWNER_SYMBOL}\\b`).test(ownerSrc)) {
+    return [{ file: OWNER, reason: `${OWNER_SYMBOL}() is defined but not exported` }];
+  }
+  return [];
+}
+
+function readBaseline() {
+  if (!existsSync(BASELINE_PATH)) return { version: 1, files: {} };
+  try { return JSON.parse(readFileSync(BASELINE_PATH, 'utf8')); } catch (_) { return { version: 1, files: {} }; }
+}
+
+function writeBaseline(findings) {
+  const files = {};
+  for (const rel of Object.keys(productionOnly(findings)).sort()) {
+    if (rel === OWNER) continue;
+    files[rel] = findings[rel].count;
+  }
+  writeFileSync(BASELINE_PATH, JSON.stringify({
+    version: 1,
+    updated: new Date().toISOString(),
+    owner: OWNER,
+    ownerSymbol: OWNER_SYMBOL,
+    note: 'Known guarded fallbacks around the trip-plan boundary. A surface that recomputes'
+        + ' `calculate(tripDraftScenario(…))` must also ask `tripPlanResult`; the count here is'
+        + ' the one it holds. Regenerate with'
+        + ' `node scripts/audit-hydration-plan-readers.mjs --update` after a deliberate change.'
+        + ' The hard rule fails any production file that recomputes and never mentions'
+        + ' tripPlanResult — that is not a fallback, it is a reader that never asked.',
+    files,
+  }, null, 2) + '\n');
+  return files;
+}
+
+function main() {
+  const argv = process.argv.slice(2);
+  const findings = collectPlanReads(ROOT);
+  let ownerSrc = null;
+  try { ownerSrc = readFileSync(join(ROOT, OWNER), 'utf8'); } catch (_) { /* reported below */ }
+
+  if (argv.includes('--json')) {
+    console.log(JSON.stringify({
+      owner: OWNER,
+      findings,
+      unguarded: unguardedFindings(findings),
+      ownerViolations: ownerViolations(ownerSrc),
+    }, null, 2));
+    return;
+  }
+
+  if (argv.includes('--update')) {
+    const files = writeBaseline(findings);
+    const n = Object.values(files).reduce((s, v) => s + v, 0);
+    console.log(`[audit-hydration-plan-readers] baseline recorded — ${Object.keys(files).length} file(s), ${n} guarded recomputation(s)`);
+    process.exit(0);
+  }
+
+  const prod = productionOnly(findings);
+  const total = Object.values(prod).reduce((s, v) => s + v.count, 0);
+  const owner = findings[OWNER];
+  const tests = Object.entries(findings).filter(([, v]) => v.test);
+  console.log(`[audit-hydration-plan-readers] owner: ${OWNER} → ${OWNER_SYMBOL}(draft)`);
+  console.log(`[audit-hydration-plan-readers] ${total} production recomputation(s) in ${Object.keys(prod).length} file(s)`
+    + ` — owner ${owner ? owner.count : 0}, readers ${total - (owner ? owner.count : 0)}`
+    + ` (${tests.length} test file(s) reported, not gated)`);
+  for (const rel of Object.keys(prod).sort()) {
+    console.log(`  - ${rel}: ${prod[rel].count}${prod[rel].mentionsPlan ? '' : '  [NO tripPlanResult]'}`);
+  }
+
+  const ownerBad = ownerViolations(ownerSrc);
+  if (ownerBad.length) {
+    for (const v of ownerBad) console.error(`  ✗ ${v.file}: ${v.reason}`);
+    console.error('✗ audit-hydration-plan-readers: the one plan answer is gone.');
+    process.exit(1);
+  }
+  if (total === 0) {
+    console.error('✗ audit-hydration-plan-readers: the sweep found no recomputation at all.');
+    console.error('  The reader shapes moved or the detector broke; both make this gate meaningless.');
+    process.exit(1);
+  }
+
+  const unguarded = unguardedFindings(findings);
+  const growth = runGrowthGate(findings, readBaseline());
+  if (unguarded.length) {
+    console.error('');
+    console.error(`✗ audit-hydration-plan-readers: ${unguarded.length} file(s) recompute the trip plan and never ask ${OWNER_SYMBOL}():`);
+    for (const v of unguarded) console.error(`  - ${v.file}: ${v.count} call(s), first at line ${v.occurrences[0].line}`);
+    console.error(`  Ask HydrationScenarioCalculator.${OWNER_SYMBOL}(draft): the frozen plan a started`);
+    console.error('  trip recommends, else the engine on the trip draft.');
+    process.exit(1);
+  }
+  if (growth.length) {
+    console.error('');
+    console.error(`✗ audit-hydration-plan-readers: ${growth.length} NEW recomputation(s) since the baseline:`);
+    for (const v of growth) console.error(`  - ${v.file} — ${v.reason} (${v.count}, baseline ${v.was})`);
+    console.error(`  Call ${OWNER_SYMBOL}() instead of re-deciding the plan, or --update only after a deliberate decision.`);
+    process.exit(1);
+  }
+  console.log('✓ audit-hydration-plan-readers: every reader asks tripPlanResult (baseline holds)');
+  process.exit(0);
+}
+
+const isDirectRun = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isDirectRun) main();

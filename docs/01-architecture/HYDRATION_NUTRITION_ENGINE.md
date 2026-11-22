@@ -156,6 +156,8 @@ Rule for new work: a surface that displays water, food, tabs or the resupply pla
 ```bash
 node src/services/HydrationScenario.tests.js   # engine math, pinning the constants' effects
 node js/packing-math.tests.js                  # packed food + fuel
+npm run audit:hydration-plan-readers           # every surface asks tripPlanResult (see §9)
+node scripts/audit-hydration-plan-readers.tests.js   # the gate still catches a recomputation
 npm run validate-config -- --validate-only     # fixture against its schema
 ```
 

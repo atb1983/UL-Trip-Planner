@@ -1,0 +1,145 @@
+/**
+ * scripts/audit-hydration-plan-readers.tests.js
+ * ---------------------------------------------------------------------------
+ * Locks the behaviour of scripts/audit-hydration-plan-readers.mjs.
+ *
+ * The failure mode that matters is SILENT: a detector that stops matching
+ * reports a clean tree, the gate goes green, and the boundary quietly erodes —
+ * which is exactly how one surface came to read 1.1 L beside another's 0.4 L.
+ * So these tests plant a recomputation in a throwaway tree and demand it be
+ * found, plant the shapes that are NOT violations (the simulator's dashboard
+ * scenario, a guarded fallback, a test fixture) and demand they be left alone,
+ * and finish on the real repository, where a sweep that found nothing would
+ * have to fail.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  OWNER,
+  OWNER_SYMBOL,
+  collectPlanReads,
+  maskComments,
+  ownerViolations,
+  runGrowthGate,
+  unguardedFindings,
+} from './audit-hydration-plan-readers.mjs';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = join(__dirname, '..');
+
+function scanFixture(files) {
+  const dir = mkdtempSync(join(tmpdir(), 'hnp-plan-'));
+  try {
+    mkdirSync(join(dir, 'src'), { recursive: true });
+    for (const [rel, body] of Object.entries(files)) {
+      const full = join(dir, rel);
+      mkdirSync(dirname(full), { recursive: true });
+      writeFileSync(full, body);
+    }
+    return collectPlanReads(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('catches a surface that recomputes the plan and never asks tripPlanResult', () => {
+  const findings = scanFixture({
+    'src/views/widgets/BadWidget.mjs': [
+      'function summary(draft) {',
+      '  return calculateScenario(tripDraftScenario(draft));',
+      '}',
+    ].join('\n'),
+  });
+  const unguarded = unguardedFindings(findings);
+  assert.equal(unguarded.length, 1, 'the unguarded recomputation is reported');
+  assert.equal(unguarded[0].file, 'src/views/widgets/BadWidget.mjs');
+  assert.equal(unguarded[0].occurrences[0].line, 2, 'and on the line it is written on');
+});
+
+test('accepts a guarded fallback that asks tripPlanResult first', () => {
+  const findings = scanFixture({
+    'src/views/widgets/GoodWidget.mjs': [
+      'function summary(draft) {',
+      '  var hsc = window.HydrationScenarioCalculator;',
+      '  if (typeof hsc.tripPlanResult === "function") return hsc.tripPlanResult(draft);',
+      '  return hsc.calculate(hsc.tripDraftScenario(draft));',
+      '}',
+    ].join('\n'),
+  });
+  assert.deepEqual(unguardedFindings(findings), [], 'a guarded fallback is not a violation');
+  assert.equal(findings['src/views/widgets/GoodWidget.mjs'].mentionsPlan, true);
+});
+
+test('leaves the dashboard simulator alone — dashboardScenario is a different question', () => {
+  const findings = scanFixture({
+    'src/views/widgets/Simulator.mjs': 'var s = calculateScenario(dashboardScenario(draft));',
+  });
+  assert.deepEqual(findings, {}, 'the sandbox scenario is not the trip plan');
+});
+
+test('ignores comments: prose that names the old call is not a recomputation', () => {
+  const findings = scanFixture({
+    'src/views/widgets/Doc.mjs': [
+      '// Reactcomputing `calculate(tripDraftScenario(...))` here was the bug.',
+      '/* calculateScenario(readTripDraftScenario()) */',
+      'var x = 1;',
+    ].join('\n'),
+  });
+  assert.deepEqual(findings, {}, 'commented-out shapes are not findings');
+});
+
+test('maskComments keeps line numbers honest', () => {
+  const src = '/* a\n b\n c */\nvar x = calculate(tripDraftScenario(d));';
+  assert.equal(maskComments(src).split('\n').length, 4);
+  const findings = scanFixture({ 'src/views/widgets/Line.mjs': src });
+  assert.equal(findings['src/views/widgets/Line.mjs'].occurrences[0].line, 4);
+});
+
+test('fails a known reader that gains another recomputation', () => {
+  const files = {
+    'src/views/widgets/Reader.mjs': [
+      'if (typeof hsc.tripPlanResult === "function") hsc.tripPlanResult(d);',
+      'hsc.calculate(hsc.tripDraftScenario(d));',
+      'hsc.calculate(hsc.readTripDraftScenario());',
+      'hsc.calculate(hsc.tripDraftScenario(d));',
+    ].join('\n'),
+  };
+  const findings = scanFixture(files);
+  const growth = runGrowthGate(findings, { files: { 'src/views/widgets/Reader.mjs': 2 } });
+  assert.equal(growth.length, 1, 'the second copy is growth');
+  assert.equal(growth[0].count, 3, 'and the count is the new one');
+  const held = runGrowthGate(findings, { files: { 'src/views/widgets/Reader.mjs': 3 } });
+  assert.deepEqual(held, [], 'the baseline it already holds passes');
+});
+
+test('test fixtures are reported but never gated', () => {
+  const findings = scanFixture({
+    'src/views/widgets/Thing.tests.js': 'assert(calculate(tripDraftScenario(d)).totalWater > 0);',
+  });
+  assert.deepEqual(unguardedFindings(findings), [], 'a fixture is not feature code');
+});
+
+test('the owner is required to define and export the one answer', () => {
+  assert.deepEqual(ownerViolations(`function ${OWNER_SYMBOL}() {}`).length, 1,
+    'defined but unexported is a violation');
+  assert.deepEqual(ownerViolations(`function other() {}\nexport { other };`), [{
+    file: OWNER,
+    reason: `the owner no longer defines ${OWNER_SYMBOL}()`,
+  }], 'a missing answer is a violation');
+  assert.deepEqual(ownerViolations(`function ${OWNER_SYMBOL}() {}\nexport { ${OWNER_SYMBOL} };`), [],
+    'defined and exported passes');
+});
+
+test('the real repository still has an owner and no unguarded reader', () => {
+  const findings = collectPlanReads(REPO_ROOT);
+  const ownerSrc = readFileSync(join(REPO_ROOT, OWNER), 'utf8');
+  assert.deepEqual(ownerViolations(ownerSrc), [], 'tripPlanResult is still defined and exported');
+  assert.ok(Object.values(findings).reduce((s, v) => s + v.count, 0) > 0,
+    'the sweep still finds the guarded fallbacks; a zero would mean it stopped matching');
+  assert.deepEqual(unguardedFindings(findings), [],
+    'every reader that recomputes also asks tripPlanResult');
+});

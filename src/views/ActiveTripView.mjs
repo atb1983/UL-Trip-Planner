@@ -8967,8 +8967,13 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
           // rows must read it too — otherwise a draft moved mid-trip has the
           // card stating one plan and the log pouring another.
           try {
-            var frozenAdv = (typeof hscAdv.frozenTripResult === 'function') ? hscAdv.frozenTripResult() : null;
-            planAdv = frozenAdv || hscAdv.calculate(hscAdv.tripDraftScenario(d)) || {};
+            // ONE answer (`tripPlanResult`): the frozen plan a started trip
+            // recommends, else the engine on the draft — the same function the
+            // planner, the pack and the plan card ask.
+            planAdv = (typeof hscAdv.tripPlanResult === 'function')
+              ? (hscAdv.tripPlanResult(d) || {})
+              : ((typeof hscAdv.frozenTripResult === 'function' ? hscAdv.frozenTripResult() : null)
+                || hscAdv.calculate(hscAdv.tripDraftScenario(d)) || {});
           } catch (_) { planAdv = null; }
           var rateMl = Math.round((Number(planAdv && planAdv.perPersonWaterRate) || 0) * 1000);
           var totalMl = Math.round((Number(planAdv && planAdv.totalWater) || 0) * 1000);
@@ -24627,8 +24632,15 @@ function atTripHnpSnapshot() {
   // be to derive it from the NEXT trip.
   try {
     var calc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
-    if (calc && typeof calc.calculate === 'function' && typeof calc.tripDraftScenario === 'function') {
-      var scen = calc.calculate(calc.tripDraftScenario(atReadRawTripDraft() || {}));
+    if (calc) {
+      // The trip's plan (`tripPlanResult`), so the review record captures what
+      // the trip actually stated — the frozen plan when it is deployed.
+      var scen = null;
+      if (typeof calc.tripPlanResult === 'function') {
+        scen = calc.tripPlanResult(atReadRawTripDraft() || {});
+      } else if (typeof calc.calculate === 'function' && typeof calc.tripDraftScenario === 'function') {
+        scen = calc.calculate(calc.tripDraftScenario(atReadRawTripDraft() || {}));
+      }
       if (scen && !scen.warning) out.scenario = scen;
     }
   } catch (_) { /* no planner on this host → the record carries meals only */ }

@@ -91,7 +91,16 @@ export function mealPlanBrief(draft, scenario) {
 
   var scen = scenario && typeof scenario === 'object' ? scenario : null;
   if (!scen) {
-    try { scen = calculateScenario(tripDraftScenario(d)); } catch (_) { scen = null; }
+    try {
+      // The trip's plan, not a fresh derivation of it: a started trip recommends
+      // the plan it started with, and a coverage bar measured against a moved
+      // draft would disagree with the card that states the litres (user report
+      // 2026-11-22). `tripPlanResult` also covers the dashboard simulator.
+      var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+      scen = (hsc && typeof hsc.tripPlanResult === 'function')
+        ? hsc.tripPlanResult(d)
+        : calculateScenario(tripDraftScenario(d));
+    } catch (_) { scen = null; }
   }
   // A scenario carrying a warning did not measure anything (`calculateScenario`
   // answers a missing nutrition config with zeros and a warning). Those zeros
