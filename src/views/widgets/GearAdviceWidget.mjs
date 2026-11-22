@@ -886,8 +886,17 @@ function _openSwapWhyDialog(swap, risk) {
   var save = Number(swap.savesG) > 0
     ? _t('widget.gearPack.advice.swapWhySave', 'Saves {wt}', { wt: _fmtWt(swap.savesG) })
     : '';
-  var body = '<p class="gpa-why-lead">' + _esc(swapLine) + (save ? ' \u00B7 ' + _esc(save) : '') + '</p>'
-    + '<p class="gpa-why-body">' + _esc(_swapWhyText(risk)) + '</p>';
+  var body = '<div class="gpa-why">'
+    + '<style>'
+    + '.gpa-why{display:flex;flex-direction:column;gap:12px;padding:4px 2px;}'
+    + '.gpa-why-lead{margin:0;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);font-size:13px;line-height:1.45;color:var(--text-secondary,#cbd5e1);}'
+    + '.gpa-why-save{display:inline-flex;align-items:center;margin-left:6px;padding:2px 8px;border-radius:999px;background:rgba(16,185,129,0.14);color:var(--success,#34d399);font-size:11px;font-weight:700;white-space:nowrap;}'
+    + '.gpa-why-body{margin:0;padding:12px 14px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.22);color:var(--text-primary,#f8fafc);font-size:14px;line-height:1.55;font-weight:500;}'
+    + '.gpa-why-body::before{content:"";display:block;width:28px;height:3px;border-radius:999px;background:rgba(245,158,11,0.7);margin-bottom:10px;}'
+    + '</style>'
+    + '<p class="gpa-why-lead">' + _esc(swapLine) + (save ? ' <span class="gpa-why-save">' + _esc(save) + '</span>' : '') + '</p>'
+    + '<p class="gpa-why-body">' + _esc(_swapWhyText(risk)) + '</p>'
+    + '</div>';
   try {
     if (typeof window !== 'undefined' && typeof window.globalShowSharedModal === 'function') {
       window.globalShowSharedModal({
