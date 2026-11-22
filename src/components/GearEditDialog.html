@@ -3446,7 +3446,7 @@
           <!-- 4. Brand -->
           <div class="field-group">
             ${_fieldLabel('svgTag', 'Brand')}
-            <input type="text" class="std-input" id="edit-gear-brand" list="edit-brand-suggestions" aria-label="Brand" placeholder="Brand (e.g. Therm-a-Rest)" value="${currentBrand.replace(/"/g, '&quot;')}">
+            <input type="text" class="std-input" id="edit-gear-brand" list="edit-brand-suggestions" aria-label="${_uiText('gear.edit.brand', 'Brand')}" placeholder="${_uiText('gear.edit.brandPlaceholder', 'Brand (e.g. Therm-a-Rest)')}" value="${currentBrand.replace(/"/g, '&quot;')}">
           </div>
 
           <!-- 5. Product Link -->

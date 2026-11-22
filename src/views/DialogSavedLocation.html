@@ -985,11 +985,11 @@
       <div id="fav-demo-banner-slot"></div>
       <label class="input-label" style="display: block; margin-bottom: 8px; color: #888;">🎯 ADD NEW LOCATION</label>
       <div class="input-group">
-        <input type="text" id="add-fav-input" placeholder="Enter city or coordinates..."
-          aria-label="Add new favorite location" oninput="window.globalBucketActions._syncAddFavClearBtn()">
+        <input type="text" id="add-fav-input" placeholder="Enter city or coordinates..." data-i18n-placeholder="dialog.saved.addPlaceholder"
+          aria-label="Add new favorite location" data-i18n-aria-label="dialog.saved.addAria" oninput="window.globalBucketActions._syncAddFavClearBtn()">
         <button type="button" class="btn-clear" id="add-fav-clear"
-          data-bk-action="clear-add-fav" title="Clear input"
-          aria-label="Clear input">✕</button>
+          data-bk-action="clear-add-fav" title="Clear input" data-i18n-title="dialog.saved.clearInput"
+          aria-label="Clear input" data-i18n-aria-label="dialog.saved.clearInput">✕</button>
         <button class="btn-add" id="btn-add-fav" data-bk-action="add">ADD</button>
       </div>
     </div>
@@ -1001,8 +1001,8 @@
 
       <div class="search-container">
         <label class="search-icon" for="searchInput">🔍</label>
-        <input type="text" id="searchInput" placeholder="Search your Favourite Locations..."
-          aria-label="Search Favourite Locations"
+        <input type="text" id="searchInput" placeholder="Search your Favourite Locations..." data-i18n-placeholder="dialog.saved.searchPlaceholder"
+          aria-label="Search Favourite Locations" data-i18n-aria-label="dialog.saved.searchAria"
           oninput="window.globalBucketActions.globalFilterDebounced(this.value)">
       </div>
       <select class="sort-select" aria-label="Sort order"
@@ -1076,7 +1076,7 @@
       <div
         style="flex: 1; display: flex; align-items: center; background: linear-gradient(180deg, rgba(155, 89, 182, 0.1) 0%, rgba(0, 0, 0, 0.5) 100%); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(155, 89, 182, 0.3); border-radius: 20px; padding: 0 15px; height: 38px;">
         <label style="font-size: 16px; opacity: 0.85; flex-shrink: 0;" for="modalSearchFilter">🔍</label>
-        <input type="text" id="modalSearchFilter" placeholder="Filter spots..." aria-label="Filter results"
+        <input type="text" id="modalSearchFilter" placeholder="Filter spots..." data-i18n-placeholder="dialog.saved.filterPlaceholder" aria-label="Filter results" data-i18n-aria-label="dialog.saved.filterAria"
           oninput="window.globalBucketActions.globalFilterDiscoveryResults()" title="Filter the results below"
           style="width: 100%; height: 38px; background: transparent; border: none; padding: 0 10px; color: #fff; font-size: 13px; outline: none;">
       </div>
@@ -2396,8 +2396,8 @@
                 ${selectBtn}
               </div>
               <div class="place-notes-wrapper" id="notes-wrapper-${idx}">
-                <textarea class="place-notes ${notesExpandedClass}" style="${notesMaxHeight}" aria-label="Location notes" placeholder="Trip notes..." onchange="window.globalBucketActions.globalSaveNote(${safeNameJs}, this.value, ${idx})">${p.note || ''}</textarea>
-                <div class="notes-toggle" data-bk-action="toggle-notes" data-bk-idx="${idx}" title="Toggle trip notes editor">${notesToggleText}</div>
+                <textarea class="place-notes ${notesExpandedClass}" style="${notesMaxHeight}" aria-label="${(window.globalT&&window.globalT('dialog.saved.notesAria','Location notes'))||'Location notes'}" placeholder="${(window.globalT&&window.globalT('dialog.saved.notesPlaceholder','Trip notes...'))||'Trip notes...'}" onchange="window.globalBucketActions.globalSaveNote(${safeNameJs}, this.value, ${idx})">${p.note || ''}</textarea>
+                <div class="notes-toggle" data-bk-action="toggle-notes" data-bk-idx="${idx}" title="${(window.globalT&&window.globalT('dialog.saved.toggleNotes','Toggle trip notes editor'))||'Toggle trip notes editor'}">${notesToggleText}</div>
               </div>
             `;
           frag.appendChild(card);
