@@ -791,12 +791,12 @@ function _injectActiveTripStyles() {
     // Panel head matches the Briefing side panel head (.at-side-title): Sora
     // uppercase slate label with a 16px emoji — the two inspector panels now
     // read as the same chrome family (user request: match the briefing).
-    '.atf-title { font-family:var(--font-display, "Sora", sans-serif); font-size:11px; font-weight:800; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-secondary, #94a3b8); display:flex; align-items:center; gap:8px; }' +
-    '.atf-title .emoji { font-size:16px; line-height:1; }' +
+    '.atf-title { font-family:var(--font-display, "Sora", sans-serif); font-size:11px; font-weight:800; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-secondary, #94a3b8); display:flex; align-items:center; gap:8px; line-height:1; }' +
+    '.atf-title .emoji { font-size:16px; line-height:1; display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; }' +
     // Place-name doors (title + next stop): the text keeps the surrounding
     // type, gains a dotted underline as the affordance, and a visible focus
     // ring — they are real buttons, not spans pretending to be one.
-    '.atf-place-door { font:inherit; color:inherit; background:none; border:0; padding:0; margin:0; cursor:pointer; text-align:left; border-bottom:1px dashed rgba(255,255,255,0.28); }' +
+    '.atf-place-door { font:inherit; color:inherit; background:none; border:0; padding:0; margin:0; cursor:pointer; text-align:left; border-bottom:1px dashed rgba(255,255,255,0.28); line-height:inherit; display:inline-flex; align-items:center; }' +
     '.atf-place-door:hover { color:var(--accent, #22d3ee); border-bottom-color:currentColor; }' +
     '.atf-place-door:focus-visible { outline:2px solid var(--accent, #22d3ee); outline-offset:2px; border-radius:3px; }' +
     '.atf-status-next-name .atf-place-door { display:inline; min-width:0; overflow:hidden; text-overflow:ellipsis; }' +
