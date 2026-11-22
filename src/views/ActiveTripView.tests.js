@@ -14710,6 +14710,15 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'and it says what it is in TEXT, so the distinction is not colour alone');
   tester.assert(/\.at-tl-row-resupply\.at-tl-row-action:focus-visible\s*\{[^}]*outline: 2px solid/.test(timelineCss),
     'the panel keeps a visible focus ring');
+  // THE ROW'S SECOND DOOR (user request 2026-11-22): a hover CTA that opens the
+  // On-trail log on the row it names. It must appear on hover AND on keyboard
+  // focus, keep a 44px target inside a small pill, and stay visible on touch
+  // where there is no hover at all.
+  tester.assert(/\.at-tl-row-host:hover \.at-tl-row-cta,[\s\S]{0,120}\.at-tl-row-host:focus-within \.at-tl-row-cta\s*\{[^}]*opacity: 1/.test(timelineCss),
+    'the row CTA appears on hover and on keyboard focus');
+  tester.assert(/\.at-tl-row-cta::after\s*\{[^}]*width: 44px;[^}]*height: 44px/.test(timelineCss)
+    && /@media \(pointer: coarse\)\s*\{\s*\.at-tl-row-cta \{ opacity: 1/.test(timelineCss),
+    'its 44px target rides an invisible band, and touch keeps it visible without hover');
   tester.assert(/\.at-tl-now\s*\{[^}]*display: flex/.test(timelineCss)
     && /\.at-tl-now-rule\s*\{[^}]*text-tertiary/.test(timelineCss)
     && /\.at-tl-now\.is-behind \.at-tl-now-rule\s*\{[^}]*var\(--critical/.test(timelineCss),
@@ -15405,6 +15414,26 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
         + String(rsHost.innerHTML).slice(0, 400) + ')');
     tester.assert(/data-at-tl-intake="advice-resupply-[0-9]+-0"/.test(rsHost.innerHTML),
       'and keeps its existing log key, so a row already ticked stays ticked');
+    // THE HOVER DOOR (user request 2026-11-22: on hover "show a little cta that
+    // opens the [On trail dialog], highlighting the selected element"). A food
+    // advice row names the meal, so the door carries that name; it is a SIBLING
+    // of the row button because a button inside a button is not markup a parser
+    // honours. A water row names nothing a list row could be picked by, so it
+    // gets no door rather than one that highlights nothing.
+    tester.assert(startedAdviceHost.innerHTML.indexOf('data-at-tl-ontrail="Oats &amp; nuts"') !== -1,
+      'a food advice row offers the on-trail door for the meal it names (got '
+        + String(startedAdviceHost.innerHTML).slice(0, 400) + ')');
+    tester.assert(/<\/button><button type="button" class="at-tl-row-cta"/.test(startedAdviceHost.innerHTML),
+      'and the door is a sibling of the row, never a button inside a button');
+    tester.assert(startedAdviceHost.innerHTML.indexOf('at-tl-row-cta" data-at-tl-ontrail="advice-') === -1,
+      'no door names a row id that no list row can be picked by');
+    tester.assert(/td:hnp-open-ontrail[\s\S]{0,200}detail: \{ focus: trailName \}/.test(atViewSrc),
+      'the door opens the log through the documented event, naming the row');
+    var onTrailSrc = fs.readFileSync(path.join(__dirname, 'widgets', 'HydrationOnTrailDialog.mjs'), 'utf8');
+    tester.assert(/td:hnp-open-ontrail[\s\S]{0,240}detail\.focus/.test(onTrailSrc)
+      && /function openOnTrailDialog\(opts\)/.test(onTrailSrc)
+      && /is-focus/.test(onTrailSrc),
+      'and the dialog marks and scrolls to the row the opener named');
     // The same rule governs the PLACE rows: a destination before departure
     // states where the trip goes, and offers no check-in it could not record.
     var placeDraft = {

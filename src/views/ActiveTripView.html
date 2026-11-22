@@ -9604,6 +9604,77 @@
     outline: 2px solid var(--accent, #38bdf8);
     outline-offset: 2px;
   }
+  /* THE ROW'S SECOND DOOR (user request 2026-11-22: on hover "show a little cta
+     that opens the [On trail dialog], highlighting the selected element"). The
+     row itself logs its own amount; this door opens the log's full surface with
+     THAT item already in view, which is what a walker needs when the sip is not
+     the whole story (a part-bottle, a step-by-step, the day's supply).
+
+     A row is a <button>, and a button inside a button is not markup the parser
+     will honour, so the CTA is a SIBLING inside a positioning host: the log's
+     own layout is untouched and the row keeps its semantics.
+
+     Revealed on hover AND on focus-within: a keyboard reader tabbing into the
+     row must reach the door, and the pointer-coarse block below keeps it
+     permanently visible for touch, where there is no hover at all. The visible
+     pill is small by design; its 44px target rides an invisible centred band,
+     the same technique the gear checks use, so it never enlarges the log line. */
+  .at-tl-row-host {
+    position: relative;
+    display: block;
+  }
+  .at-tl-row-host .at-tl-row .at-tl-text { padding-right: 30px; }
+  .at-tl-row-cta {
+    position: absolute;
+    top: 50%;
+    right: 2px;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 6px;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 7px;
+    background: rgba(10, 18, 30, 0.9);
+    color: var(--accent, #38bdf8);
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease;
+  }
+  .at-tl-row-cta::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+  .at-tl-row-host:hover .at-tl-row-cta,
+  .at-tl-row-host:focus-within .at-tl-row-cta {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .at-tl-row-cta:hover {
+    background: rgba(56, 189, 248, 0.18);
+  }
+  .at-tl-row-cta:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+    outline: 2px solid var(--accent, #38bdf8);
+    outline-offset: 2px;
+  }
+  @media (pointer: coarse) {
+    .at-tl-row-cta { opacity: 1; pointer-events: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .at-tl-row-cta { transition: none; }
+  }
   .at-tl-row.is-late .at-tl-time { color: var(--warning, #f59e0b); }
   .at-tl-row.is-late .at-tl-text { color: var(--warning, #f59e0b); }
   .at-tl-row.is-done .at-tl-text { text-decoration: line-through; color: var(--text-tertiary, #94a3b8); }
