@@ -6752,6 +6752,27 @@
   var _ADJUST_KEYS = { water: 1, tabs: 1, petWater: 1, petFood: 1 };
   var _ADJUST_TRIPS_MAX = 20;
 
+  /**
+   * THE BUCKET A SANDBOX WRITES TO (user instruction 2026-11-22: "save this in a
+   * sandbox and never associated with a trip").
+   *
+   * With no trip the stepped amounts were filed under the bucket the picks use
+   * (`draft:current`) — which is also the key `tripPlanResult` reads before a
+   * trip's dates exist, so a 70.9 L Water Carry dialled in the simulator became
+   * the starting plan of the next trip. A sandbox figure now lives in a bucket
+   * no trip key can equal; the service refuses that bucket for a trip's plan and
+   * reads it only when the sandbox asks (`sandboxPlanResult`).
+   *
+   * Keep in step with `SANDBOX_ADJUST_BUCKET` in `src/services/HydrationScenario.mjs`.
+   */
+  var _SANDBOX_ADJUST_KEY = 'sandbox:current';
+
+  /** This surface's stepped-amount bucket: the trip's, or the sandbox's. */
+  function _adjustBucket() {
+    if (!_hasTrip()) return _SANDBOX_ADJUST_KEY;
+    try { return _tripKey(); } catch (_) { return ''; }
+  }
+
   function _adjustStore() {
     try {
       var ls = (typeof window !== 'undefined') ? window.localStorage : null;
@@ -6765,7 +6786,7 @@
   function _readAdjust() {
     var out = { water: null, tabs: null, petWater: null, petFood: null };
     var key = '';
-    try { key = _tripKey(); } catch (_) { key = ''; }
+    try { key = _adjustBucket(); } catch (_) { key = ''; }
     var store = _adjustStore();
     var mine = (key && store[key] && typeof store[key] === 'object' && !Array.isArray(store[key]))
       ? store[key] : null;
@@ -6783,7 +6804,7 @@
       var ls = (typeof window !== 'undefined') ? window.localStorage : null;
       if (!ls) return;
       var key = '';
-      try { key = _tripKey(); } catch (_) { key = ''; }
+      try { key = _adjustBucket(); } catch (_) { key = ''; }
       if (!key) return;
       var all = _adjustStore();
       var mine = {};

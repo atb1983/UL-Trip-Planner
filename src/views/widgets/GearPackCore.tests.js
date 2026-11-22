@@ -1246,6 +1246,38 @@ async function runTests() {
       'a fresh trip inherits no Undo — the snapshot does not outlive the pack it described');
   });
 
+  await tester.group('stored simulator-sized checklist rows are pruned and named', (t) => {
+    // User report 2026-11-22, twice: the Active Trip drew "Water Carry 70.9L".
+    // The row's NAME carries its amount, so a what-if figure that ever reached
+    // `td_gear_checklist` stayed there as its own key. The plan family is known;
+    // an amount beyond anything one trip carries cannot be a trip's row.
+    const poisoned = buildCore({
+      storage: {
+        td_gear_checklist: JSON.stringify({
+          'Water Carry 70.9L': true,
+          'Pet Water 41.4L': true,
+          'Electrolyte Tabs x142': true,
+          'Pet Food 6.96kg': true,
+          'Water Carry 2.8L': true,
+          Tent: true
+        })
+      }
+    });
+    const removed = poisoned.api.gearPackPruneSimulatedRows();
+    t.assert(removed.length === 4, 'the four simulator rows are removed (got ' + removed.length + ': ' + removed.join(', ') + ')');
+    const left = JSON.parse(poisoned.storage.td_gear_checklist);
+    t.assert(left['Water Carry 70.9L'] === undefined && left['Pet Water 41.4L'] === undefined
+      && left['Electrolyte Tabs x142'] === undefined && left['Pet Food 6.96kg'] === undefined,
+      'their keys are gone from the stored checklist');
+    t.assert(left['Water Carry 2.8L'] === true && left.Tent === true,
+      'a TRIP-sized plan row and the user\u2019s own row survive');
+    t.assert(poisoned.api.gearPackPruneSimulatedRows().length === 0,
+      'and a second run finds nothing — the prune is not a rewrite on every mount');
+    t.assert(poisoned.api.gearPackSimulatedRow('Water Carry 12L') === false
+      && poisoned.api.gearPackSimulatedRow('Electrolyte Tabs x30') === false,
+      'the envelope edges are inside it (12 L, 30 tabs)');
+  });
+
   await tester.group('every weight estimate is asked of the gear engine', (t) => {
     // 1. The private table is gone from the source AND from the public API.
     // A source read, not a behaviour probe: a table that is merely unused
