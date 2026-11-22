@@ -11322,6 +11322,16 @@ function _gpRunPackAll(names, opts) {
   var _gearPackEditModalController = createGearPackEditModalController({
     beforeMount: function () { injectGearPackEditModalStyles(document); },
     header: function () {
+      // A NEW DIALOG IS A NEW PACK. The Edit caption is fed by the footer's own
+      // LIST-SCOPED fraction (`_gpEditFooterCounts`), which is module state: left
+      // alone, a freshly opened checklist painted the fraction of the pack the
+      // PREVIOUS dialog was looking at — or, before any footer had ever painted,
+      // the pack's whole universe — over a list with nothing ticked (user report
+      // 2026-11-22: the stage read "27 of 35 packed" beside 0-of-everything
+      // rows). The controller refreshes the caption after the footer paints, so
+      // this open paints the pack's own progress line for one frame and the
+      // list's fraction from then on.
+      _gpEditFooterCounts = null;
       var title = _tGp('widget.gearpack.modal.title', 'Gear Checklist');
       return {
         title: title,

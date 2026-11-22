@@ -2264,6 +2264,15 @@ function createGearPackEditModalController(adapter) {
     // which is why the caption follows the pack without repainting the strip.
     updateStepMeta();
     call('onContentChange', [session, view()], null);
+    // …AND AGAIN AFTER THE FOOTER, because the footer is where the LIST-SCOPED
+    // count is computed (`packListCounts` discovers the rows on screen). The
+    // order above asked for the caption before that number existed, so the mount
+    // frame painted whatever the host had left over — on a fresh open, the
+    // pack's whole UNIVERSE (user report 2026-11-22: the Edit Pack stage read
+    // "27 of 35 packed" over a checklist whose every row was unticked). The
+    // second pass reads the count the footer just published, so one refresh
+    // leaves one fraction on screen.
+    updateStepMeta();
   }
 
   // Repaint the header action cluster from the SAME provider that built it at
