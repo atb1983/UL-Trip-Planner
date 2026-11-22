@@ -103,6 +103,39 @@ function deadWeightToggleSort() {
   return deadWeightSortByWeight;
 }
 
+// ── The plan's rows are ONE section, LAST ──────────────────────────────────
+//
+// The checklist paints every Hydration & Nutrition row once, in its own plan
+// section after the gear groups (GearPackRender `_planSectionHtml`). This tab
+// filed them by taxonomy instead, so one plan read as Companion + Cook &
+// Hydration + Essentials and its whole bill could not be seen at a glance (user
+// request 2026-11-23: "the hydration and nutrition items should be shown at the
+// bottom and under the hydration and nutrition planner's section"). The group
+// key is not a category — `catLabel`/`catIcon`/`catRank` know nothing about it,
+// so it is labelled, glyphed and sorted here.
+var PLAN_DW_GROUP = '__hydnp';
+var PLAN_DW_LABEL_KEY = 'widget.gearpack.planSectionTitle';
+var PLAN_DW_LABEL_FALLBACK = 'Hydration & Nutrition Planner';
+var PLAN_DW_ICON = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3v6a2 2 0 0 0 4 0V3"></path><path d="M10 9v12"></path><path d="M17 3v18"></path><path d="M17 3c1.6 2 1.6 5 0 7"></path></svg>';
+
+/** Is this row the Hydration & Nutrition plan's own? The pack's owner answers
+ *  (`gearPackChecklistProgress.isPlanRow`, the same seam GearPackRender reads),
+ *  so this tab cannot grow a second opinion about what the plan wrote. */
+function _dwPlanRow(item) {
+  var it = item || {};
+  // `_badge: 'auto'` is the pack's own mark for a plan-derived row (a tier word
+  // is the only other value the badge field carries), so a row that reaches this
+  // tab without its flags still files with the plan.
+  if (it._derivedHydration === true || it._planSource || it._badge === 'auto') return true;
+  var name = String(it.name || it.item || it._name || '').trim();
+  if (!name) return false;
+  try {
+    var bridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+    if (bridge && typeof bridge.isPlanRow === 'function') return bridge.isPlanRow(name) === true;
+  } catch (_) { /* no bridge → the row is the user's */ }
+  return false;
+}
+
 function escapeHtml(value) {
   return String(value == null ? '' : value)
     .replace(/&/g, '&amp;')
@@ -648,7 +681,7 @@ function deadWeightSummary(vm, context) {
     packTotalG += wt;
     var key = norm(name);
     var isUnused = !!key && Object.prototype.hasOwnProperty.call(usedKeys, key) && usedKeys[key] === false;
-    var catKey = catOfItem(item) || '';
+    var catKey = _dwPlanRow(item) ? PLAN_DW_GROUP : (catOfItem(item) || '');
     var g = byCat[catKey];
     if (!g) { g = byCat[catKey] = { key: catKey, n: 0, unused: 0, deadG: 0 }; }
     g.n++;
@@ -673,6 +706,11 @@ function deadWeightSummary(vm, context) {
   // so the order is still stable — the same rule the list uses, so the pills
   // and the groups read in the same sequence.
   groups.sort(function (a, b) {
+    // The plan's rows are the LAST section whatever the taxonomy ranks: they are
+    // a mirror of the planner card, read after the gear.
+    var ap = a.key === PLAN_DW_GROUP ? 1 : 0;
+    var bp = b.key === PLAN_DW_GROUP ? 1 : 0;
+    if (ap !== bp) return ap - bp;
     var oa = catRank(a.key);
     var ob = catRank(b.key);
     var oaN = typeof oa === 'number' && isFinite(oa) ? oa : Number.MAX_SAFE_INTEGER;
@@ -681,8 +719,11 @@ function deadWeightSummary(vm, context) {
     return String(a.key).localeCompare(String(b.key));
   });
   for (var gi = 0; gi < groups.length; gi++) {
-    groups[gi].label = catLabel(groups[gi].key) || String(groups[gi].key);
-    groups[gi].icon = catIcon(groups[gi].key);
+    var giPlan = groups[gi].key === PLAN_DW_GROUP;
+    groups[gi].label = giPlan
+      ? (ctx.t ? ctx.t(PLAN_DW_LABEL_KEY, PLAN_DW_LABEL_FALLBACK) : PLAN_DW_LABEL_FALLBACK)
+      : (catLabel(groups[gi].key) || String(groups[gi].key));
+    groups[gi].icon = giPlan ? PLAN_DW_ICON : catIcon(groups[gi].key);
     // Share of the DEAD weight, not of the pack: a pill is a slice of the
     // problem, so it answers "how much of the 180 g is this category".
     groups[gi].pct = deadG > 0 ? Math.round((groups[gi].deadG / deadG) * 100) : 0;
@@ -1113,7 +1154,7 @@ function renderGearPackDeadWeight(mainEl, context) {
       // and unreachable — the row's own click would fire on every keystroke's
       // container.
       + notePanel;
-    var catKey = catOfItem(item) || '';
+    var catKey = _dwPlanRow(item) ? PLAN_DW_GROUP : (catOfItem(item) || '');
     var g = groupBy[catKey];
     if (!g) { g = groupBy[catKey] = groupRows(catKey); groups.push(g); }
     // Every row is collected first and ordered per group afterwards, so the
@@ -1151,6 +1192,11 @@ function renderGearPackDeadWeight(mainEl, context) {
   // fall to the alphabetical tiebreak, which listed this tab's categories in a
   // different order from the checklist and the summary.
   groups.sort(function (a, b) {
+    // The plan's rows are the LAST section whatever the taxonomy ranks: they are
+    // a mirror of the planner card, read after the gear.
+    var ap = a.key === PLAN_DW_GROUP ? 1 : 0;
+    var bp = b.key === PLAN_DW_GROUP ? 1 : 0;
+    if (ap !== bp) return ap - bp;
     var oa = catRank(a.key);
     var ob = catRank(b.key);
     var oaN = typeof oa === 'number' && isFinite(oa) ? oa : Number.MAX_SAFE_INTEGER;
@@ -1190,10 +1236,13 @@ function renderGearPackDeadWeight(mainEl, context) {
     // an empty "Clothing (4 items)" header over no rows is the filtered list
     // describing a pack the reader cannot see.
     if (filterUnused && !grp.rows) continue;
-    var gLabel = catLabel(grp.key) || String(grp.key || t('widget.gearpack.modal.deadweight.uncategorized', 'Other'));
+    var gPlan = grp.key === PLAN_DW_GROUP;
+    var gLabel = gPlan
+      ? t(PLAN_DW_LABEL_KEY, PLAN_DW_LABEL_FALLBACK)
+      : (catLabel(grp.key) || String(grp.key || t('widget.gearpack.modal.deadweight.uncategorized', 'Other')));
     rows += '<section class="gp-em-dw-group">'
       + '<h4 class="gp-em-dw-group-hd">'
-        + '<span class="gp-em-dw-group-ico" aria-hidden="true">' + catIcon(grp.key) + '</span>'
+        + '<span class="gp-em-dw-group-ico" aria-hidden="true">' + (gPlan ? PLAN_DW_ICON : catIcon(grp.key)) + '</span>'
         + '<span class="gp-em-dw-group-name">' + esc(gLabel) + '</span>'
         + '<span class="gp-em-dw-group-meta">'
           + esc(tFormat('widget.gearpack.modal.deadweight.groupMeta', '{n} items · {wt}', { n: grp.n, wt: fmtWt(grp.wt) }))
