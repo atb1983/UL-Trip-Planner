@@ -15471,7 +15471,7 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     // context CTA that logs the camp or break at that time"). A pitch row names
     // the night's camp, so logging it is the check-in there — the same door the
     // place rows use. Breaking camp is a pause, which the app already owns.
-    tester.assert(/row\.kind === 'pitchCamp' && tripHasStarted/.test(atViewSrc)
+    tester.assert(/\(row\.kind === 'pitchCamp' \|\| row\.kind === 'camp'\) && tripHasStarted/.test(atViewSrc)
       && /at\.timeline\.logCampCta', 'Log camp'\)/.test(atViewSrc)
       && /ctaAttr = ' data-at-tl-checkin="' \+ escapeHtml\(pcPlace\)/.test(atViewSrc),
       'a pitch row logs its camp through the check-in door');

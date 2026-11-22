@@ -11646,7 +11646,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
           ? _atT('at.timeline.checkInCtaAria', 'Check in at {name}', { name: prPlace })
           : ctaHint;
         ctaWide = true;
-      } else if (row.kind === 'pitchCamp' && tripHasStarted) {
+      } else if ((row.kind === 'pitchCamp' || row.kind === 'camp') && tripHasStarted) {
         // A PITCH ROW NAMES A PLACE AND A TIME, so its context act is the
         // check-in there — the Pitch Guide only advises the best moment to
         // camp, and "logged camp" is the trip recording that it is at it (user
