@@ -4677,6 +4677,41 @@ async function runTests() {
       'and the superseded amount is not drawn as a second row');
   });
 
+  // User report 2026-11-22: the pack drew "Water Carry 0.3L" while the card and
+  // the planner stated 0.9 L + 0.2 L. The derived row's amount reader fell back
+  // to the trip's server list / owned closet when the checklist held no spelling,
+  // and the planner's bridge reads the CHECKLIST only — so a row outside the
+  // checklist could move the pack's number and nothing else's.
+  await tester.group('a spelling outside the checklist cannot move the plan (user report 2026-11-22)', (t) => {
+    const stamp = 1760000000000;
+    const sb = buildSandbox({
+      storage: Object.assign({
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_checklist': JSON.stringify({}),
+        'mission_deployed_at': String(stamp),
+        'td_hnp_frozen_plan': JSON.stringify({
+          deployStamp: stamp, at: stamp,
+          result: { humanWater: 0.9, totalWater: 1.1, electrolytes: 3, foodKg: 0.31 },
+        }),
+      }, TRIP_WEATHER),
+    });
+    // The trip list (and the owned closet it unions) holds an amount the
+    // checklist never carried — an earlier plan's write, or a closet bottle.
+    sb.sandbox.window.lastApiResult = { totalList: [
+      { name: 'Water Carry 0.3L', category: 'Cook & Hydration', weight: 300 },
+    ] };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('data-gp-item="Water Carry 0.3L"') === -1,
+      'the pack does not adopt a row the checklist never held (drew '
+        + (html.match(/data-gp-item="Water Carry [^"]+"/g) || ['none']).join(' | ') + ')');
+    t.assert(html.indexOf('data-gp-item="Water Carry 0.9L"') !== -1,
+      'it draws the frozen plan\u2019s 0.9 L — the same figure the card and the planner state'
+        + ' (drew ' + (html.match(/data-gp-item="Water Carry [^"]+"/g) || ['none']).join(' | ') + ')');
+  });
+
   await tester.group('the pack counter counts every row the list renders (owned + gap-fill + derived)', (t) => {
     // Recommended: a 3-item closet. The list draws the owned rows, the
     // NOT-IN-CLOSET recommendations AND the derived Water/Electrolyte rows;
@@ -15919,7 +15954,13 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'and it states the newest plan amount (got ' + JSON.stringify(hits) + ')');
   });
 
-  await tester.group('a stored plan row replaces its derived twin (one Water Carry)', (t) => {
+  // ONE SOURCE OF TRUTH FOR A DERIVED AMOUNT (user request 2026-11-22): the
+  // hydration plugin. The announced/frozen result IS that plugin's plan; the
+  // trip-list spelling of the same row is a mirror of a write, not a source, so
+  // it cannot outvote the plan. (This test used to assert the opposite — the
+  // stored 1.0 L over the announced 0.7 L — which is how a stale "Water Carry
+  // 0.3L" survived in the pack while the card and the planner stated 0.9 L.)
+  await tester.group('a stored plan spelling does not outvote the announced plan (one Water Carry)', (t) => {
     const sb = buildSandbox({ gear: [
       { name: 'Water Carry 1.0L', category: 'Cook & Hydration', weight: 1000 },
     ] });
@@ -15930,8 +15971,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const hits = (slot._innerHTML.match(/data-gp-item="Water Carry[^"]*"/g) || []);
     t.assert(hits.length === 1,
       'exactly one Water Carry row is drawn (got ' + JSON.stringify(hits) + ')');
-    t.assert(hits[0] && hits[0].indexOf('1.0L') !== -1,
-      'and it is the stored plan amount, not the stale derived one (got '
+    t.assert(hits[0] && hits[0].indexOf('0.7L') !== -1,
+      'and it states the plugin\u2019s plan, not the trip-list mirror (got '
         + JSON.stringify(hits) + ')');
   });
 

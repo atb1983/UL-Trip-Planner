@@ -149,6 +149,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-fuel-value{font-family:Sora,sans-serif;font-size:20px;line-height:1.05;color:var(--text-primary,#f8fafc);letter-spacing:-0.4px;white-space:nowrap}'
     + '.ht-fuel-unit{font-family:Inter,system-ui,sans-serif;font-size:9px;font-weight:800;color:var(--text-tertiary,#64748b);letter-spacing:0;margin-left:2px}'
     + '.ht-fuel-caption{font-size:8.5px;color:var(--text-tertiary,#64748b);font-weight:800;letter-spacing:0.6px;text-transform:uppercase}'
+    + '.ht-fuel-kg{font-family:Inter,system-ui,sans-serif;font-size:10px;font-weight:700;color:var(--text-secondary,#cbd5e1);letter-spacing:0.2px;white-space:nowrap}'
     // The scenario line is a CAPTION, not a control: it names the activity,
     // duration and pace the two numbers were computed from.
     // THE TWO DOORWAYS, SIDE BY SIDE. They were four full-width rows sharing a
@@ -1126,6 +1127,15 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
             // estimate): no bar, no percentage scale, no protein estimate.
             + '<strong class="ht-fuel-value" id="ht-cals" data-bind="ht-cals">' + nData.cals.toLocaleString() + '<span class="ht-fuel-unit"> kcal</span></strong>'
             + '<div class="ht-fuel-caption"><span>' + _esc(scenTotals ? _t('widget.hydration.compactTotal', 'total') : _t('widget.hydration.perDay', 'per day')) + '</span></div>'
+            // THE WEIGHT OF THAT FUEL. "Fuel to carry" is a question about the
+            // pack, and the gear checklist answers it in kilograms ("0.25 kg"),
+            // so a tile stating kilocalories alone was the one surface that
+            // named energy and never the load — a reader had to convert
+            // (~4 kcal/g) to know what goes in the bag (user report 2026-11-22:
+            // "mentioned here the kgs or grams"). Units only, so no locale
+            // string is needed; it is the scenario's own `foodKg`, so it moves
+            // with the same plan the kcal figure does.
+            + '<span class="ht-fuel-kg">≈ ' + _esc(String(Math.round((Number(nData.foodKg) || 0) * 100) / 100)) + ' kg</span>'
           + '</div>'
           + '<span class="ht-stat-lbl">' + _esc(scenTotals
             ? _t('widget.hydration.fuelToCarry', 'Fuel to carry')
