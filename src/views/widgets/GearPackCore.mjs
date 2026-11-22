@@ -9587,8 +9587,14 @@ function _scanTripTemps(dayArr, draft) {
           return result;
         }
       }
-      for (var pk in state) {
-        if (Object.prototype.hasOwnProperty.call(state, pk)) state[pk] = true;
+      // ONLY a no-names call means "the whole stored checklist". A caller that
+      // names its rows has already stated its subject, and marking the rest here
+      // is what made a 33-row Pack all report 37 and tick rows it never drew
+      // (user report 2026-11-22).
+      if (!names.length) {
+        for (var pk in state) {
+          if (Object.prototype.hasOwnProperty.call(state, pk)) state[pk] = true;
+        }
       }
       // `opts.ghostMeta` describes the rows being packed that are NOT owned
       // (name → { category, weight, layer, must, rec }). Without it a
@@ -9649,10 +9655,20 @@ function _scanTripTemps(dayArr, draft) {
           try { _rememberPlanRow(ghostName, meta.icon, meta.qty); } catch (_) { /* the ghost still states its author */ }
         }
       };
+      // THE SUBJECT IS THE NAMES GIVEN, NOT THE WHOLE STORED MAP (user report
+      // 2026-11-22: "33 items but when I click on pack all it shows a toast
+      // saying 37 items checked"). This loop already wrote the named rows, but
+      // the count below answered with `Object.keys(state)` — every key the
+      // checklist already held, including stale entries no row draws — so the
+      // toast counted rows the user could not see and could not tick.
+      var _packedSeen = {};
       for (var ni = 0; ni < names.length; ni++) {
         if (names[ni]) {
           state[_checklistKeyFor(state, names[ni])] = true;
           registerGhost(names[ni]);
+          // One drawn row, one count: two stored spellings of one name (a raw
+          // key and a decorated twin) are still the row on screen.
+          _packedSeen[_normGearName(names[ni])] = true;
         }
       }
       if (!names.length) {
@@ -9687,7 +9703,28 @@ function _scanTripTemps(dayArr, draft) {
         }
       }
       result.changed = true;
-      result.count = Object.keys(state).length;
+      if (names.length) {
+        // The rows this press packed — never the map's width.
+        result.count = Object.keys(_packedSeen).length;
+        // …and the stored entries it deliberately left alone are SAYABLE, so a
+        // pack that draws fewer rows than it stores can be diagnosed instead of
+        // guessed at (the report above was a 33-row list over a 37-key map).
+        try {
+          var strayKeys = [];
+          for (var sk in state) {
+            if (!Object.prototype.hasOwnProperty.call(state, sk)) continue;
+            if (!_packedSeen[_normGearName(sk)]) strayKeys.push(sk);
+          }
+          var dbg = (typeof globalThis !== 'undefined') ? globalThis._Logger : null;
+          if (strayKeys.length && dbg && typeof dbg.debug === 'function') {
+            dbg.debug('[gearPack] packAll left ' + strayKeys.length
+              + ' stored checklist row(s) unpacked — they are not in the list it packed',
+              { packed: result.count, left: strayKeys });
+          }
+        } catch (_) { /* a log line is never worth a failed pack */ }
+      } else {
+        result.count = Object.keys(state).length;
+      }
     } else if (action === 'unpackAll' || action === 'clear') {
       // EVERY row is unpacked, plan rows included: the sync writes their NAMES
       // and amounts, not their tick, so a plan row is packed and unpacked with

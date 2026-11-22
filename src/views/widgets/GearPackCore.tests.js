@@ -1739,11 +1739,16 @@ async function runTests() {
       && categoryItems[1].packed === false,
       'category Unpack All removes the category entries and updates item flags');
 
+    // The count is the VISIBLE row it packed, not the map's width: this used to
+    // assert 3 for one drawn row, which is the same "37 for 33" the user
+    // reported on the full list (2026-11-22). Bivy was unpacked above, so a
+    // names-scoped pack must leave it unpacked — the old assertion required it
+    // to be ticked, which is the bug stated as an expectation.
     const packedAll = api.gearPackChecklistMutation('packAll', { names: ['Stove'] });
-    t.assert(packedAll.count === 3 && api._getPackedState().Stove === true
+    t.assert(packedAll.count === 1 && api._getPackedState().Stove === true
       && api._getPackedState()['Puffy Jacket 🧥'] === true
-      && api._getPackedState().Bivy === true,
-      'modal Pack All preserves existing entries and adds the visible row');
+      && api._getPackedState().Bivy !== true,
+      'modal Pack All counts the visible row it packed and leaves the rest alone');
     api.gearPackChecklistMutation('clear');
     t.assert(Object.keys(api._getPackedState()).length === 0,
       'clear is a canonical empty-checklist transition, not a widget-only flag reset');
@@ -4602,6 +4607,29 @@ async function runTests() {
     }).api.gearPackChecklistProgress({ checklist: { Tent: true } });
     t.assert(keyed.packed === 1 && keyed.pct === 100,
       'a checklist key that differs in case from the item name still reads packed');
+  });
+
+  // PACK ALL PACKS THE ROWS IT WAS GIVEN (user report 2026-11-22: "33 items but
+  // when I click on pack all it shows a toast saying 37 items checked"). The
+  // mutation marked EVERY key already stored in the checklist and answered with
+  // the map's width, so a subject of 33 rows reported 37 packed and ticked four
+  // rows the list never drew.
+  tester.group('packAll packs exactly the names it is given, never every stored key', (t) => {
+    const built = buildCore({
+      storage: {
+        'td_gear_checklist': JSON.stringify({
+          Tent: false, Stove: false, 'Ghost row A': false, 'Ghost row B': false
+        })
+      }
+    });
+    const res = built.api.gearPackChecklistMutation('packAll', { names: ['Tent', 'Stove'] });
+    const written = JSON.parse(built.storage['td_gear_checklist'] || '{}');
+    t.assert(res.count === 2, 'the count is the 2 rows it packed (got ' + res.count + ')');
+    t.assert(written.Tent === true && written.Stove === true, 'and those rows are packed');
+    // An unpacked row is not persisted at all (`false` and absent both mean
+    // "not packed"), so the assertion is that neither was PACKED.
+    t.assert(written['Ghost row A'] !== true && written['Ghost row B'] !== true,
+      'while stored rows outside the subject stay unpacked');
   });
 
   // The list's OWN extra rows — the NOT-IN-CLOSET gap-fill recommendations and
