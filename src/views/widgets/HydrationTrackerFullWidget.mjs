@@ -1677,6 +1677,25 @@
         _openDemoDialog();
         return;
       }
+      // THE RESUPPLY BLOCK'S SHORTCUT (user request 2026-11-22: "we need a short
+      // cut to the preferences->hydratation->configuration"). The carry limits
+      // ARE that configuration and this block is their consequence, so the press
+      // opens Preferences at Extensions and then the extension's own detail card
+      // (`globalOpenPluginDetail` — the same door the Configure CTA uses).
+      var hnpConfig = event.target.closest ? event.target.closest('[data-htfp-hnp-config]') : null;
+      if (hnpConfig) {
+        if (event.stopPropagation) event.stopPropagation();
+        if (event.preventDefault) event.preventDefault();
+        try {
+          if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+            window.globalOpenPreferencesModal('sec-plugins');
+          }
+          if (typeof window !== 'undefined' && typeof window.globalOpenPluginDetail === 'function') {
+            window.globalOpenPluginDetail('hydrationNutrition');
+          }
+        } catch (_) { /* the block still states the plan */ }
+        return;
+      }
     };
     // The demo badge is the only keyboard-activated control in this body
     // (role=button): Enter/Space opens the shared demo dialog.

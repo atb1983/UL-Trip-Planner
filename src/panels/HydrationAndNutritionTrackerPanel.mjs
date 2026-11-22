@@ -10705,6 +10705,46 @@ function _packOpenHtml() {
       if (!target || typeof target.closest !== 'function') return;
       var tripKey = _tripKey();
 
+      // THE MODE WRAPPER IS A HIT TARGET (user report 2026-11-22: "I cannot
+      // click on <label class=\"hnp-plan-mode-wrap\">"). A <label> around a
+      // <select> focuses the control and stops there — the browser does not open
+      // a dropdown from a label activation — so the icon, the status dot and the
+      // 6/20px padding read as tappable and did nothing. The press is answered in
+      // this delegated CLICK handler, which is a user gesture, so `showPicker()`
+      // is allowed; `focus()` is the fallback that still puts the keyboard on the
+      // control. A press ON the select is left to the browser, so the menu never
+      // opens twice.
+      var modeWrap = target.closest('.hnp-plan-mode-wrap');
+      if (modeWrap && !target.closest('[data-hnp-plan-mode]')) {
+        var modeSel = (typeof modeWrap.querySelector === 'function')
+          ? modeWrap.querySelector('[data-hnp-plan-mode]') : null;
+        if (modeSel) {
+          try {
+            if (typeof modeSel.showPicker === 'function') modeSel.showPicker();
+            else if (typeof modeSel.focus === 'function') modeSel.focus();
+          } catch (_) {
+            try { if (typeof modeSel.focus === 'function') modeSel.focus(); } catch (_) { /* no focus either */ }
+          }
+        }
+        return;
+      }
+
+      // THE RESUPPLY BLOCK'S SHORTCUT (user request 2026-11-22: "we need a short
+      // cut to the preferences->hydratation->configuration"). The carry limits
+      // ARE that configuration, and this block is their consequence: one press
+      // opens the extension's own detail card, where the caps are set.
+      if (target.closest('[data-htfp-hnp-config]')) {
+        try {
+          if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
+            window.globalOpenPreferencesModal('sec-plugins');
+          }
+          if (typeof window !== 'undefined' && typeof window.globalOpenPluginDetail === 'function') {
+            window.globalOpenPluginDetail('hydrationNutrition');
+          }
+        } catch (_) { /* the block still states the plan */ }
+        return;
+      }
+
       // ── Batch selection: act on every ticked meal at once ────────────────
       // The DOM holds the selection (a checkbox is the user's answer), so these
       // read the rows at click time. Add is the ＋ action applied per row; Remove

@@ -113,6 +113,12 @@ function resupplyPlanHtml(result, t, esc, opts) {
     '<div class="htfp-section-label"><span>\u26A0\uFE0F ' + escFn(tr('widget.hydration.resupplyTitle', 'Resupply plan')) + '</span></div>' +
     '<div class="htfp-resupply-lines">' + lines.map(function (l) { return '<div class="htfp-resupply-line">' + escFn(l) + '</div>'; }).join('') + '</div>' +
     '<div class="htfp-resupply-note">' + escFn(note) + '</div>' +
+    // SHORTCUT to where the caps ARE (user request 2026-11-22: "we need a short
+    // cut to the preferences->hydratation->configuration"). The resupply plan is
+    // a consequence of the carry limits, so the block that states it links to the
+    // card that sets them instead of making the user hunt Preferences.
+    '<button type="button" class="htfp-resupply-cta" data-htfp-hnp-config="1">' +
+      escFn(tr('widget.hydration.resupplyConfig', 'Carry limits & resupply settings')) + '</button>' +
   '</div>';
 }
 

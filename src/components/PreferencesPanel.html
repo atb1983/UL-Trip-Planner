@@ -4884,6 +4884,26 @@
   };
 
   window.globalOpenPreferencesModal = globalOpenPreferencesModal;
+  // ONE programmatic door to a plugin's DETAIL card — the card that carries an
+  // extension's own settings (Hydration & Nutrition's carry limits, for one).
+  // A surface that states a consequence of those settings links here instead of
+  // re-implementing the Preferences navigation (user request 2026-11-22: the
+  // resupply block needs "a short cut to the preferences->hydratation->
+  // configuration"). Returns whether the card was opened.
+  window.globalOpenPluginDetail = function (pluginId) {
+    try {
+      var id = String(pluginId || '');
+      if (!id) return false;
+      var catalog = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
+      var found = null;
+      for (var i = 0; i < catalog.length; i++) {
+        if (catalog[i] && catalog[i].id === id) { found = catalog[i]; break; }
+      }
+      if (!found) return false;
+      _openPluginDetailSubpanel(found);
+      return true;
+    } catch (_) { return false; }
+  };
 
   /**
    * globalHighlightApiKeyCard(keyName)
