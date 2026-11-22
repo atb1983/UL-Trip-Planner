@@ -1122,22 +1122,15 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       // fuel to carry … simplify it"). Each tile states its figure, its unit
       // and the one word that places it (to carry / per day).
       + '<div class="ht-visual" role="img" aria-label="' + _esc(scenTotals
-          ? _t('widget.hydration.tripWaterAria', 'Trip water {water} liters total ({rate}) and fuel {cals} calories')
+          ? _t('widget.hydration.tripWaterAria', 'Trip fuel {cals} calories and water {water} liters total ({rate})')
             .replace('{water}', hData.water).replace('{rate}', _rateText(hData.rate)).replace('{cals}', nData.cals)
-          : _t('widget.hydration.waterTargetAria', 'Water target {water} liters and fuel target {cals} calories')
+          : _t('widget.hydration.waterTargetAria', 'Fuel target {cals} calories and water target {water} liters')
             .replace('{water}', hData.water).replace('{cals}', nData.cals)) + '">'
-        + '<div class="ht-stat ht-stat--water">'
-          + '<div class="ht-water-orb" style="--ht-water-pct:' + waterPct + '%" title="' + _esc(hData.volText + ' ' + (scenTotals ? _t('widget.hydration.compactTotal', 'total') : _t('widget.hydration.perDay', 'per day'))) + '">'
-            + '<div class="ht-water-fill" aria-hidden="true"></div>'
-            + '<div class="ht-water-content">'
-              + '<span class="ht-amt" id="ht-amt" data-bind="ht-amt">' + _esc(hData.vol.amount) + '</span>'
-              + '<span class="ht-unit">' + _esc(hData.vol.unit) + '</span>'
-            + '</div>'
-          + '</div>'
-          + '<span class="ht-stat-lbl">' + _esc(scenTotals
-            ? _t('widget.hydration.waterToCarry', 'Water to carry')
-            : _t('widget.hydration.waterPerDay', 'Water per day')) + '</span>'
-        + '</div>'
+        // FUEL LEADS (user request 2026-11-22: "swap the cells so we show the
+        // fuel before the water to carry"): the energy figure is the one a
+        // reader checks against the meals, and the water tile follows it. The
+        // grid is two equal columns, so the markup order IS the reading order —
+        // no CSS `order` games.
         + '<div class="ht-stat ht-stat--fuel">'
           + '<div class="ht-fuel">'
             + '<span class="ht-fuel-icon" aria-hidden="true">' + _ico('svgFlame') + '</span>'
@@ -1158,6 +1151,18 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
           + '<span class="ht-stat-lbl">' + _esc(scenTotals
             ? _t('widget.hydration.fuelToCarry', 'Fuel to carry')
             : _t('widget.hydration.fuelPerDay', 'Fuel per day')) + '</span>'
+        + '</div>'
+        + '<div class="ht-stat ht-stat--water">'
+          + '<div class="ht-water-orb" style="--ht-water-pct:' + waterPct + '%" title="' + _esc(hData.volText + ' ' + (scenTotals ? _t('widget.hydration.compactTotal', 'total') : _t('widget.hydration.perDay', 'per day'))) + '">'
+            + '<div class="ht-water-fill" aria-hidden="true"></div>'
+            + '<div class="ht-water-content">'
+              + '<span class="ht-amt" id="ht-amt" data-bind="ht-amt">' + _esc(hData.vol.amount) + '</span>'
+              + '<span class="ht-unit">' + _esc(hData.vol.unit) + '</span>'
+            + '</div>'
+          + '</div>'
+          + '<span class="ht-stat-lbl">' + _esc(scenTotals
+            ? _t('widget.hydration.waterToCarry', 'Water to carry')
+            : _t('widget.hydration.waterPerDay', 'Water per day')) + '</span>'
         + '</div>'
       + '</div>'
       // The scenario caption ("Hike · 2h · 0,11 L/h") is not rendered (user

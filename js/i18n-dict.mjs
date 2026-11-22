@@ -2263,8 +2263,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialer.windowProgress': '{pct}% of the trip window · {pace}',
     'dashboard.widget.tripDialer.actCheckinAt': 'Check in at {name}',
     'widget.hydration.kcalPerDay': 'kcal / day',
-    'widget.hydration.tripWaterAria': 'Trip water {water} liters total ({rate}) and fuel {cals} calories',
-    'widget.hydration.waterTargetAria': 'Water target {water} liters and fuel target {cals} calories',
+    'widget.hydration.tripWaterAria': 'Trip fuel {cals} calories and water {water} liters total ({rate})',
+    'widget.hydration.waterTargetAria': 'Fuel target {cals} calories and water target {water} liters',
     'widget.gearpack.camp.title': 'End-of-day camp setup',
     // Manual-mode checklist: the list is the user's own, so an empty pack
     // says so instead of listing the closet (GearPackWidget.getGearItems).
@@ -14118,8 +14118,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialer.windowProgress': '{pct}% de la ventana del viaje · {pace}',
     'dashboard.widget.tripDialer.actCheckinAt': 'Registrarse en {name}',
     'widget.hydration.kcalPerDay': 'kcal / día',
-    'widget.hydration.tripWaterAria': 'Agua del viaje: {water} litros en total ({rate}) y combustible de {cals} calorías',
-    'widget.hydration.waterTargetAria': 'Objetivo de agua: {water} litros y objetivo de combustible: {cals} calorías',
+    'widget.hydration.tripWaterAria': 'Combustible del viaje: {cals} calorías y agua: {water} litros en total ({rate})',
+    'widget.hydration.waterTargetAria': 'Objetivo de combustible: {cals} calorías y objetivo de agua: {water} litros',
     'widget.hydration.tryScenario': '🎛️ Probar un escenario',
     'widget.hydration.updatesLive': 'Actualización en directo',
     'widget.hydration.collapseScenario': 'Contraer controles del escenario',
