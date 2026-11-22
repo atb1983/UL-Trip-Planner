@@ -2077,17 +2077,47 @@ function applyPlanAdjust(result, adj) {
  * different trip total (user report 2026-11-22). Callers must ask THIS function,
  * not decide the precedence themselves.
  */
+/**
+ * The scenario with the user's stepped Water Carry as its LOAD.
+ *
+ * `calculateScenario` prices the trip's requirement from the body, so a stepped
+ * Water Carry row used to change a pack row and nothing else: the resupply legs
+ * kept measuring the body's need against the cap while the bag held a different
+ * load, so the plan said "gather 0.3 L" no matter how much water the row
+ * carried (user report 2026-11-22: the resupply block "needs to be updated if I
+ * change"). `carriedWaterL` is the engine's own input for exactly this — it
+ * raises the per-leg need to the load and flags the legs that cannot hold it.
+ *
+ * Applied BEFORE the engine runs, because the shortfall is a child of that run;
+ * `applyPlanAdjust` can only restate the totals afterwards, which is why the
+ * stepped amount used to move the headline and leave the plan behind.
+ */
+function _carriedScenario(scenario, adj) {
+  try {
+    if (!scenario || typeof scenario !== 'object') return scenario;
+    var litres = Number(adj && adj.water);
+    if (!(litres > 0)) return scenario;
+    var out = {};
+    for (var k in scenario) {
+      if (Object.prototype.hasOwnProperty.call(scenario, k)) out[k] = scenario[k];
+    }
+    out.carriedWaterL = litres;
+    return out;
+  } catch (_) { return scenario; }
+}
+
 function tripPlanResult(draft, store) {
   try {
+    var adj = readPlanAdjust(draft, store);
     var base = null;
     var frozen = frozenTripResult(store);
     if (frozen) base = frozen;
-    else if (draft && typeof draft === 'object') base = calculateScenario(tripDraftScenario(draft));
-    else base = calculateScenario(readTripDraftScenario());
+    else if (draft && typeof draft === 'object') base = calculateScenario(_carriedScenario(tripDraftScenario(draft), adj));
+    else base = calculateScenario(_carriedScenario(readTripDraftScenario(), adj));
     // The user's own stepped amounts outrank the engine's requirement and the
     // snapshot alike (see `applyPlanAdjust`): they are the figure every surface
     // has to state, with the planner open or closed.
-    return applyPlanAdjust(base, readPlanAdjust(draft, store));
+    return applyPlanAdjust(base, adj);
   } catch (_) { return null; }
 }
 
@@ -2114,7 +2144,10 @@ function sandboxPlanResult(draft, store) {
     // patch; without one the draft's own plan answers (`tripPlanResult`), which
     // is what this surface stated before it had a sandbox branch at all.
     if (!readDashboardScenario()) return null;
-    var plan = applyPlanAdjust(calculateScenario(dashboardScenario(draft)), readPlanAdjust(draft, store));
+    var adj = readPlanAdjust(draft, store);
+    // The stepped Water Carry is the LOAD the sandbox legs are measured
+    // against, not only a figure to restate afterwards (see `_carriedScenario`).
+    var plan = applyPlanAdjust(calculateScenario(_carriedScenario(dashboardScenario(draft), adj)), adj);
     if (!plan || typeof plan !== 'object') return null;
     try { Object.defineProperty(plan, '_sandbox', { value: true, enumerable: false, configurable: true }); }
     catch (_) { plan._sandbox = true; }
@@ -2152,9 +2185,11 @@ function sandboxScenario(draft, store) {
 function recalculateTripPlan(draft, store) {
   try {
     if (!frozenTripResult(store)) return null;
+    var adj = readPlanAdjust(draft, store);
     var next = (draft && typeof draft === 'object')
-      ? calculateScenario(tripDraftScenario(draft))
-      : calculateScenario(readTripDraftScenario());
+      ? calculateScenario(_carriedScenario(tripDraftScenario(draft), adj))
+      : calculateScenario(_carriedScenario(readTripDraftScenario(), adj));
+    next = applyPlanAdjust(next, adj);
     if (!next || typeof next !== 'object') return null;
     var stamp = deployedStamp(store);
     if (!stamp) return null;

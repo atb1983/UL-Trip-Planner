@@ -144,6 +144,50 @@ function assert(condition, message) {
       + JSON.stringify(untouched && untouched.totalWater) + ')');
 })();
 
+// THE STEPPED WATER IS THE LOAD THE RESUPPLY PLAN MEASURES (user report
+// 2026-11-22: the resupply block "needs to be updated if I change"). The
+// sandbox plan applied the step AFTER the engine ran, so the headline stated the
+// new litres while the legs kept measuring the body's requirement — stepping
+// Water Carry up produced no resupply advice at all, and the block went on
+// saying "gather 0.3 L" whatever the row carried.
+(function steppedWaterMovesTheResupplyPlan() {
+  const store = {
+    'td_hydration_scenario': JSON.stringify({ partySize: 1 }),
+    'td_hnp_plan_adjust': JSON.stringify({ 'trip:1': { water: 8 } }),
+  };
+  const window = {
+    NUTRITION_CONFIG,
+    localStorage: {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+      removeItem: (k) => { delete store[k]; },
+    },
+    MealLibrary: { surfaceTripKey: () => 'trip:1' },
+  };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+
+  const plan = sandbox.sandboxPlanResult();
+  assert(plan && plan.humanWater === 8,
+    'the sandbox plan states the stepped 8 L (got ' + JSON.stringify(plan && plan.humanWater) + ')');
+  assert(plan.resupply.waterToCarryL === 8,
+    'and the resupply legs are measured against that load, not the requirement (got '
+      + (plan.resupply && plan.resupply.waterToCarryL) + ')');
+  assert(plan.resupply.totalResupplyPoints === 1
+    && plan.resupply.legsNeedingResupply[0].waterShortfallL === 5,
+    'so 8 L against the 3 L cap is a 5 L stop (got '
+      + JSON.stringify(plan.resupply && plan.resupply.legsNeedingResupply) + ')');
+
+  // The control: the same sandbox with no step still fits, so the block is
+  // evidence of the load rather than a warning that always fires.
+  delete store['td_hnp_plan_adjust'];
+  const plain = sandbox.sandboxPlanResult();
+  assert(plain && plain.resupply.totalResupplyPoints === 0,
+    'without a step the same scenario needs no stop (got '
+      + JSON.stringify(plain && plain.resupply && plain.resupply.totalResupplyPoints) + ')');
+})();
+
 (function scenarioCalculatorParity() {
   const window = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
   const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
