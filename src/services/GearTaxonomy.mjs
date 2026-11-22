@@ -377,6 +377,48 @@ function normalizeSubcategoryValue(value) {
   return value;
 }
 
+// ═══ The ACTIVITY vocabulary — a closed set, and its one normalizer ═══
+// An item states which activities it is for (`bestForActivity`, ';'-joined).
+// That vocabulary is CLOSED: the app plans, colours, chips and filters exactly
+// these four (`GearKit.ACT_DISPLAY_ORDER`), so a fifth token is a word a file
+// carried, not an activity. Engine-side vocabulary is wider on purpose
+// (`GearKit` maps 'mountaineering' → climbing for its own axis), which is how
+// imported rows grew Camping and Climbing chips (user report 2026-11-22: "it is
+// showing made up activities … we have our canonical activities").
+//
+// The one-pass heal (`appDataStore.healGearActivities`) and the server migration
+// (`scripts/migrate-gear-vocabulary.mjs`) both rewrite with THIS function, so
+// the stored value cannot disagree with the chips that render it.
+const CANONICAL_ACTIVITIES = Object.freeze(['walk', 'hiking', 'cycling', 'running']);
+const ACTIVITY_ALIASES = Object.freeze({
+  walk: 'walk', walking: 'walk',
+  hike: 'hiking', hiking: 'hiking', trek: 'hiking', trekking: 'hiking',
+  run: 'running', running: 'running', jog: 'running', jogging: 'running',
+  bike: 'cycling', biking: 'cycling', cycle: 'cycling', cycling: 'cycling',
+  // The wildcard is not an activity but it is a legal stored value ('any' means
+  // "fits everything"), so the normalizer keeps it instead of dropping it.
+  any: 'any'
+});
+
+/** Canonical activity id for a stored token, or '' when the vocabulary does not
+ *  own it (the token is dropped, never rewritten into a made-up id). */
+function normalizeActivityToken(token) {
+  const raw = String(token == null ? '' : token).trim();
+  if (!raw) return '';
+  return ACTIVITY_ALIASES[raw.toLowerCase()] || '';
+}
+
+/** Normalize a whole stored activity field — a string ('walk;camping'), an
+ *  array of tokens, or empty. Shape is preserved so a caller can hand the result
+ *  straight back to storage (the heal does exactly that). */
+function normalizeActivityValue(value) {
+  if (Array.isArray(value)) return value.map(normalizeActivityToken).filter(Boolean);
+  if (typeof value === 'string' && value.trim()) {
+    return value.split(';').map(normalizeActivityToken).filter(Boolean).join(';');
+  }
+  return value;
+}
+
 // ═══ Import classification — a foreign CSV's vocabulary → canonical pair ═══
 // PackWizard, LighterPack and personal sheets name a row by the thing it IS
 // ('1-layer', 'pants', 'hat', 'stakes', 'electronics'), not by this app's
@@ -838,6 +880,9 @@ const GearTaxonomy = {
   correctedCategoryPair,
   normalizeSubcategory,
   normalizeSubcategoryValue,
+  CANONICAL_ACTIVITIES,
+  normalizeActivityToken,
+  normalizeActivityValue,
   classifyImportCategory,
   resolveCategory,
   isCanonical,

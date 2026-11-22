@@ -1972,6 +1972,19 @@
       var it = items[i];
       if (groupBy === 'subcategory') {
         var subs = _subTokens(it);
+        if (!subs.length) {
+          // The taxonomy's own catch-all. A category that DECLARES an 'Other'
+          // sub files its unsubbed rows there — the pack does (hip belts and the
+          // worn bags are `Backpack 🎒>Other`), and the optimizer now draws that
+          // column. Grouping the rows under a bare 'Backpack' bucket instead
+          // made the closet show three subs where the matrix shows four (user
+          // request 2026-11-22: "make the Gear Closet group and filter by the
+          // same subcategory set the optimizer now draws").
+          var _catDeclSubs = [];
+          var _declTx = _tax();
+          try { _catDeclSubs = (_declTx && typeof _declTx.subs === 'function') ? (_declTx.subs(_catLabel(it.category || '')) || []) : []; } catch (_) { _catDeclSubs = []; }
+          if (_catDeclSubs && _catDeclSubs.indexOf('Other') !== -1) subs = ['Other'];
+        }
         if (subs.length) { for (var s = 0; s < subs.length; s++) add(subs[s], it); }
         // A row with no subcategory still HAS a category, and filing it under
         // "Uncategorized" told the reader it had neither (user report 2026-11:

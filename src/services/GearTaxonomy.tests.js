@@ -494,6 +494,20 @@ function run() {
     assert.ok(t.subs('Essentials').indexOf('Hygiene') !== -1,
       'Essentials declares the Hygiene sub (got ' + JSON.stringify(t.subs('Essentials')) + ')');
 
+    // The ACTIVITY vocabulary is CLOSED. A stored camping/climbing tag is a word
+    // a file carried, not an activity the app offers, so the normalizer drops it
+    // (the heal and the server migration both rewrite with this function).
+    assert.equal(t.normalizeActivityValue('hiking;camping'), 'hiking',
+      'a non-canonical activity is dropped from a stored value');
+    assert.equal(t.normalizeActivityValue('climbing'), '',
+      '…and a value left with nothing canonical becomes empty');
+    assert.equal(t.normalizeActivityValue('trekking;run'), 'hiking;running',
+      'known words map onto the canonical ids');
+    assert.deepEqual(t.normalizeActivityValue(['walk', 'camping']), ['walk'],
+      'the shape is preserved — an array stays an array');
+    assert.equal(t.normalizeActivityValue('any;camping'), 'any',
+      'the any wildcard survives the pass');
+
     // A vocabulary value this table does not own is still a MISS, not a guess:
     // the caller's detector and then 'Other' answer for it.
     assert.equal(pair('zip bag'), null, "a generic bag is not a pack — it must not be guessed into Backpack");

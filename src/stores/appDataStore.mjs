@@ -280,6 +280,7 @@ var appDataStore = (function () {
           var healedMem = healGearTags(window.cachedGearItems);
           // …and the renamed subcategory value, in the same pass.
           if (healGearSubcategories(window.cachedGearItems)) healedMem = true;
+          if (healGearActivities(window.cachedGearItems)) healedMem = true;
           // …and a category/subcategory pair that disagrees about which
           // category the row belongs in.
           if (healGearCategories(window.cachedGearItems)) healedMem = true;
@@ -304,6 +305,7 @@ var appDataStore = (function () {
             // never rewrite storage).
             var healedStored = healGearTags(p);
             if (healGearSubcategories(p)) healedStored = true;
+          if (healGearActivities(p)) healedStored = true;
             if (healGearCategories(p)) healedStored = true;
             if (healSampleGearSubcategories(p)) healedStored = true;
             if (healSampleGearBands(p)) healedStored = true;
@@ -376,6 +378,39 @@ var appDataStore = (function () {
         if (typeof tax.isBackpackSubcategory === 'function' && tax.isBackpackSubcategory(item.subcategory)) {
           item.subcategory = '';
         }
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  /**
+   * Heal the stored ACTIVITY vocabulary — the one-pass migration for tags the
+   * app does not offer as activities.
+   *
+   * `bestForActivity` is user data: every row saved before the vocabulary
+   * closed, or imported from a file that wrote 'camping'/'climbing', carries a
+   * token no chip can render. `GearTaxonomy.normalizeActivityValue` is the ONE
+   * normalizer (the closet and the optimizer already drop the token on screen,
+   * so leaving it stored is what kept growing it back). Shape-preserving and
+   * dirty-detecting, like `healGearSubcategories`: a clean load never rewrites.
+   *
+   * @param {Array<object>} items  gear items (mutated in place)
+   * @returns {boolean} true when at least one item's activity changed
+   */
+  function healGearActivities(items) {
+    if (!Array.isArray(items)) return false;
+    var tax = null;
+    try { tax = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null; } catch (_) { tax = null; }
+    if (!tax || typeof tax.normalizeActivityValue !== 'function') return false;
+    var changed = false;
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+      if (!item || item.bestForActivity == null) continue;
+      var before = item.bestForActivity;
+      var after = tax.normalizeActivityValue(before);
+      if (JSON.stringify(before) !== JSON.stringify(after)) {
+        item.bestForActivity = after;
         changed = true;
       }
     }
