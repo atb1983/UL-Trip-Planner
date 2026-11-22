@@ -146,10 +146,23 @@ export function migrateItemFields(item) {
     }
   }
 
+  // (4) The ACTIVITY vocabulary is closed (GearKit: walk / hiking / cycling /
+  // running). A stored 'camping'/'climbing' tag is a word a file imported, not
+  // an activity the app can chip, colour or filter — the closet and the
+  // optimizer both drop it on screen, so the stored value must stop growing it
+  // back (user request 2026-11-22: "strip the non-canonical camping and
+  // climbing activity tags from already-stored gear rows").
+  const acts = item.bestForActivity == null
+    ? undefined
+    : GearTaxonomy.normalizeActivityValue(item.bestForActivity);
+
   const next = {};
   if (cat !== item.category) next.category = cat;
   if (JSON.stringify(sub) !== JSON.stringify(item.subcategory)) next.subcategory = sub;
-  if (next.category === undefined && next.subcategory === undefined) return null;
+  if (acts !== undefined && JSON.stringify(acts) !== JSON.stringify(item.bestForActivity)) {
+    next.bestForActivity = acts;
+  }
+  if (next.category === undefined && next.subcategory === undefined && next.bestForActivity === undefined) return null;
   return next;
 }
 
