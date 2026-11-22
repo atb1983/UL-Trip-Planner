@@ -15465,6 +15465,25 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       'and the CTA presses the row’s own check-in door, not a second path');
     tester.assert(/\.at-tl-row-host--cta-wide \.at-tl-row \.at-tl-text \{ padding-right: 62px/.test(timelineCss),
       'a wider pill gives the row its padding back');
+    tester.assert(/\+ \(ctaWide \? ' at-tl-row-host--cta-wide'/.test(atViewSrc),
+      'and the wide padding follows the word the row chose, not one hardcoded label');
+    // CAMP AND PITCH ROWS (user request 2026-11-22: "give camp and pitch rows a
+    // context CTA that logs the camp or break at that time"). A pitch row names
+    // the night's camp, so logging it is the check-in there — the same door the
+    // place rows use. Breaking camp is a pause, which the app already owns.
+    tester.assert(/row\.kind === 'pitchCamp' && tripHasStarted/.test(atViewSrc)
+      && /at\.timeline\.logCampCta', 'Log camp'\)/.test(atViewSrc)
+      && /ctaAttr = ' data-at-tl-checkin="' \+ escapeHtml\(pcPlace\)/.test(atViewSrc),
+      'a pitch row logs its camp through the check-in door');
+    tester.assert(/row\.kind === 'pitchBreak' && tripHasStarted/.test(atViewSrc)
+      && /ctaAttr = ' data-at-tl-break="1"'/.test(atViewSrc)
+      && /at\.timeline\.logBreakCta', 'Log break'\)/.test(atViewSrc),
+      'and a break-camp row points at the trip-break control');
+    tester.assert(/closest\('\[data-at-tl-break\]'\)[\s\S]{0,1400}toggleTripBreak/.test(atViewSrc),
+      'whose press runs the ONE break writer (WaypointCheckins), not a second break log');
+    tester.assert(/row\.kind === 'plannedReturn' && tripHasStarted && !rowCheckedAt/.test(atViewSrc)
+      && /ctaAttr = ' data-at-tl-checkin="' \+ escapeHtml\(prPlace\)/.test(atViewSrc),
+      'a running trip offers Check in on its planned return row too');
     // ONE PRESS, ONE WRITE, AND IT SAYS SO (user request 2026-11-22: "show a
     // toast when using the ctas and make sure we update the 1 source of truth
     // place regarding logging water or food … i.e marking a complete"). The row
@@ -16878,7 +16897,10 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   // under-report the body it opens (user report 2026-11-18: "Earlier · 3
   // entries" over three checks plus the created/started milestones).
   var earlierBody = earlierHost.innerHTML.slice(earlierHost.innerHTML.indexOf('at-tl-earlier-body'));
-  var earlierRowCount = (earlierBody.match(/class="at-tl-row/g) || []).length;
+  // Count ROW elements only: `at-tl-row-cta` (the hover pill) and
+  // `at-tl-row-host` also start with that prefix, and counting them made the
+  // badge look wrong the moment a folded row carried a CTA.
+  var earlierRowCount = (earlierBody.match(/class="at-tl-row(?=[ "])/g) || []).length;
   tester.assert(earlierHost.innerHTML.indexOf('at-tl-earlier') !== -1
     && earlierRowCount > 0
     && earlierHost.innerHTML.indexOf('Earlier · ' + earlierRowCount + ' entries') !== -1
