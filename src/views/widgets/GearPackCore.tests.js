@@ -196,6 +196,37 @@ async function runTests() {
       'while an edit made after the restart still re-opens the review');
   });
 
+  // STARTING THE TRIP IS NOT AN EDIT (user report 2026-11-22: "this was
+  // happening after I started the trip. the gear checklist shows that I need to
+  // confirm the pack again, when I did it"). A deploy freezes the plan and the
+  // pack re-derives its plan rows from that frozen copy, so the checklist
+  // changes while the walker's own gear does not. That re-derivation is adopted
+  // onto the confirmation; a change to a row the USER packed still re-opens it.
+  await tester.group('a plan re-derivation after the trip starts keeps the confirmation', (t) => {
+    const storage = {
+      'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Water Carry 2.7L': true }),
+    };
+    const api = buildCore({ storage }).api;
+    api._persistConfirm({ packedComplete: true });
+    const confirmedSig = JSON.parse(storage['td_active_trip_confirm_state']).packedChecklistSig;
+    t.assert(!!confirmedSig, 'precondition: the confirmation records the pack it covers');
+
+    // Deploy: the frozen plan restates its own row at the trip's amount. The
+    // jacket is still packed, so the pack is still the one that was confirmed.
+    api._writeChecklist({ 'Puffy Jacket': true, 'Water Carry 3.3L': true });
+    const afterFreeze = JSON.parse(storage['td_active_trip_confirm_state']);
+    t.assert(afterFreeze.packedComplete === true,
+      'a freeze that renames the plan\u2019s own row keeps the confirmation (got '
+        + JSON.stringify(afterFreeze) + ')');
+    t.assert(afterFreeze.packedChecklistSig === api.gearPackChecklistSignature(),
+      'and re-stamps it to the pack as it now stands');
+
+    // …but a change to a row the user packed is the pack, and re-opens it.
+    api._writeChecklist({ 'Puffy Jacket': false, 'Water Carry 3.3L': true });
+    t.assert(JSON.parse(storage['td_active_trip_confirm_state']).packedComplete === false,
+      'unpacking the user\u2019s own row still re-opens the review');
+  });
+
   // A CONFIRMED PACK IS FROZEN (user request 2026-11-18): recommendations are
   // weather-driven, so returning to a confirmed trip must plan against the
   // conditions the user confirmed, not whatever the forecast says by then.
