@@ -15503,6 +15503,11 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       'before the trip starts no door is offered: the dialog has nothing to log yet');
     tester.assert(/td:hnp-open-ontrail[\s\S]{0,260}focus: trailName, group: trailGroupName/.test(atViewSrc),
       'the door opens the log through the documented event, naming the row or its group');
+    // …and the handler resolves BOTH attributes: matching only `data-at-tl-ontrail`
+    // left the group CTA (water, resupply) wired to nothing (user report
+    // 2026-11-23: the water "Log" press opened no log and highlighted nothing).
+    tester.assert(/target\.closest\('\[data-at-tl-ontrail\]'\)[\s\S]{0,160}target\.closest\('\[data-at-tl-ontrail-group\]'\)/.test(atViewSrc),
+      'the one click handler matches the group door too, so a water CTA opens the log');
     var onTrailSrc = fs.readFileSync(path.join(__dirname, 'widgets', 'HydrationOnTrailDialog.mjs'), 'utf8');
     // …and a row that names no item names its BLOCK, which the dialog rings with
     // the same language it rings a row with.

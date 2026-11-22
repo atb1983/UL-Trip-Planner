@@ -10350,7 +10350,13 @@ function atTimelineHostClick(ev) {
     // cannot state (a part-bottle, the step-by-step, the day's supply). The door
     // is the documented event (`td:hnp-open-ontrail`) the Trip Dialer already
     // uses, so this renderer imports nothing and grows no global.
-    var trailDoor = target.closest('[data-at-tl-ontrail]');
+    // BOTH door attributes are the same press: a food row names one item
+    // (`data-at-tl-ontrail`), a water or resupply row names its block
+    // (`data-at-tl-ontrail-group`). Matching only the first meant the group CTA
+    // rendered, was clickable, and opened nothing — the user reported the water
+    // "Log" doing nothing (2026-11-23). One handler, either attribute.
+    var trailDoor = target.closest('[data-at-tl-ontrail]')
+      || target.closest('[data-at-tl-ontrail-group]');
     if (trailDoor) {
       var trailName = (trailDoor.getAttribute && trailDoor.getAttribute('data-at-tl-ontrail')) || '';
       var trailGroupName = (trailDoor.getAttribute && trailDoor.getAttribute('data-at-tl-ontrail-group')) || '';
