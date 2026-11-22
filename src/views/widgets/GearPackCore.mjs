@@ -1287,10 +1287,25 @@ function _ghostRow(name, entry) {
       if (n) names.push(n);
     }
     var mode = _readHydrationPackMode();
+    // NORMALISED, through the same two readers the pack itself draws its ticks
+    // with. A checklist is keyed by whatever spelling a row was packed under,
+    // and the plan's names CARRY THEIR AMOUNT ("Water Carry 3.3L"): stepping
+    // the amount leaves the previous spelling behind, so the raw key space can
+    // hold both "Water Carry 3.3 L": true and "Water Carry 3.3L": false for
+    // ONE row. Read raw, the pill counted the stale `false` and announced "3 of
+    // 4 packed" over a list whose four rows all drew a tick (user report
+    // 2026-11-22) — a green pack presented as amber. Presence stays `!==
+    // undefined` (a row written UNPACKED is on the list) and packed stays
+    // `=== true`, which is exactly what _checklistPresentSet/_packedKeySet
+    // filter for.
+    var presentKeys = _checklistPresentSet(map);
+    var packedKeys = _packedKeySet(map);
     var present = 0, packedCount = 0;
     for (var j = 0; j < names.length; j++) {
-      if (map[names[j]] !== undefined) present++;
-      if (map[names[j]] === true) packedCount++;
+      var rowKey = _normGearName(names[j]);
+      if (!rowKey) continue;
+      if (presentKeys[rowKey]) present++;
+      if (packedKeys[rowKey]) packedCount++;
     }
     var total = names.length;
     // `total > 0` first: with nothing derived there is nothing to be in the
