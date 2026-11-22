@@ -376,22 +376,35 @@ function _planRowsVisible() {
   } catch (_) { return true; }
 }
 
-function _planSectionHtml(rowsHtml, count, tr) {
+function _planSectionHtml(foodRows, foodN, tr, hydRows, hydN) {
   var t = tr || function (_k, fb) { return fb; };
-  if (!count || !rowsHtml) return '';
+  var count = (Number(foodN) || 0) + (Number(hydN) || 0);
+  if (!count || (!foodRows && !hydRows)) return '';
   // The band IS the plan's, so it goes with the plan's plugin — and the rows it
   // carries go with it, since the caller nests every plan-owned row inside it.
   if (!_planRowsVisible()) return '';
   var countTxt = t('widget.gearpack.planSectionCount', '{n} from the plan').replace('{n}', String(count));
-  var countAria = t('widget.gearpack.planSectionCountAria', '{n} rows come from your meal plan').replace('{n}', String(count));
+  var countAria = t('widget.gearpack.planSectionCountAria', '{n} rows come from your plan').replace('{n}', String(count));
+  // The planner's own two blocks, in its own order: what you eat, then what you
+  // drink. The checklist section is a MIRROR of that card, not a second plan —
+  // same rows, same amounts, same split (user request 2026-11-22).
+  function _block(labelKey, labelFallback, rowsHtml, n) {
+    if (!n || !rowsHtml) return '';
+    return '<div class="gp-plan-block" data-gp-plan-block="1">' +
+      '<div class="gp-plan-block-h">' +
+        '<span class="gp-plan-block-label">' + _esc(t(labelKey, labelFallback)) + '</span>' +
+        '<span class="gp-plan-block-count">' + _esc(String(n)) + '</span>' +
+      '</div>' + rowsHtml + '</div>';
+  }
   return '<div class="gp-sub-sec gp-plan-sec" data-gp-sub-plan="1">' +
     '<div class="gp-plan-head">' +
       '<span class="gp-plan-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3v6a2 2 0 0 0 4 0V3"></path><path d="M10 9v12"></path><path d="M17 3v18"></path><path d="M17 3c1.6 2 1.6 5 0 7"></path></svg></span>' +
-      '<span class="gp-plan-label">' + _esc(t('widget.gearpack.planSectionTitle', 'From your meal plan')) + '</span>' +
+      '<span class="gp-plan-label">' + _esc(t('widget.gearpack.planSectionTitle', 'Hydration & Nutrition Planner')) + '</span>' +
       '<span class="gp-plan-count" aria-label="' + _esc(countAria) + '">' + _esc(countTxt) + '</span>' +
     '</div>' +
-    '<p class="gp-plan-note">' + _esc(t('widget.gearpack.planSectionNote', 'Amounts follow your Hydration & Nutrition plan. Tick these rows to pack them like any other item.')) + '</p>' +
-    rowsHtml +
+    '<p class="gp-plan-note">' + _esc(t('widget.gearpack.planSectionNote', 'This section mirrors your Hydration & Nutrition plan. Tick these rows to pack them like any other item.')) + '</p>' +
+    _block('widget.gearpack.planSecMeals', 'Meals', foodRows, foodN) +
+    _block('widget.gearpack.planSecPack', 'Hydration & essentials', hydRows, hydN) +
   '</div>';
 }
 function _isPlanOwnedRow(g) {
@@ -1844,6 +1857,17 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
     // One plan row per base, across ALL groups: two spellings of one base are
     // one row with a stale amount, never two rows.
     var _planBaseSeen = {};
+    // ONE SECTION FOR THE PLAN (user request 2026-11-22). The plan's rows used
+    // to be filed into the gear groups by their taxonomy — Water Carry and the
+    // tabs under Cook & Hydration, the pets' rows under Companion — so one plan
+    // was scattered across the checklist and the reader saw "From your meal
+    // plan" in three different places. They now render in ONE section above
+    // every gear group, in the planner card's own two blocks (meals, then
+    // hydration & essentials), and no gear group carries or counts a plan row.
+    var planFoodRows = '';
+    var planFoodN = 0;
+    var planHydRows = '';
+    var planHydN = 0;
 
     for (var ci = 0; ci < catNames.length; ci++) {
       var cn = catNames[ci];
@@ -1882,13 +1906,23 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       // (user request: "always show all the main categories, no rules to
       // hide any of them for now").
 
+      // The group's OWN statement is about gear only: a plan row renders in the
+      // plan section above, so counting it here printed "2 packed · 2 left" over
+      // a group whose body holds none of those rows (user report: the checklist
+      // said a Cook & Hydration figure and showed no such rows).
+      var gearItems = [];
+      for (var gfi = 0; gfi < items.length; gfi++) {
+        if (!items[gfi]) continue;
+        if (items[gfi]._derivedHydration || _isPlanOwnedRow(items[gfi])) continue;
+        gearItems.push(items[gfi]);
+      }
       var catPacked = 0;
       var reqUnpacked = 0;
-      for (var cii = 0; cii < items.length; cii++) {
-        // Nothing is auto-packed (user rule): derived hydration rows count
-        // toward the category total only when the user actually packed them.
-        if (_packedKeyHas(packedKeys, items[cii]._name)) catPacked++;
-        else if (items[cii]._badge === _tierWord('RECOMMENDED') || items[cii]._must === true) reqUnpacked++;
+      for (var cii = 0; cii < gearItems.length; cii++) {
+        // Nothing is auto-packed (user rule): a row counts toward the category
+        // total only when the user actually packed it.
+        if (_packedKeyHas(packedKeys, gearItems[cii]._name)) catPacked++;
+        else if (gearItems[cii]._badge === _tierWord('RECOMMENDED') || gearItems[cii]._must === true) reqUnpacked++;
       }
       // Required-but-unentered: recommendation rows for this category that
       // aren't packed yet. A row with a CLOSET MATCH packs the owned item's
@@ -1907,8 +1941,8 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       // The label used to read `items` alone, so a category whose only
       // remaining row was a recommendation showed "Pack all" over packed rows
       // and then UNPACKED them (user report).
-      var allDone = (items.length + catMissing.length) > 0 && catPacked === items.length && recPending === 0;
-      var totalDisplayCount = items.length + catMissing.length;
+      var allDone = (gearItems.length + catMissing.length) > 0 && catPacked === gearItems.length && recPending === 0;
+      var totalDisplayCount = gearItems.length + catMissing.length;
       var leftCount = totalDisplayCount - catPacked;
       // gp-gcount state (user request): the badge reads "N packed · M left",
       // RED while required elements remain unpacked or nothing is packed,
@@ -1928,10 +1962,6 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       try { var subTx = _tax(); if (subTx && typeof subTx.subs === 'function') canonSubs = subTx.subs(_catKey(cn)) || []; } catch (_) {}
       var subBuckets = {};
       var flatRows = '';
-      // Plan-authored rows collect here instead of in `subBuckets`: they get ONE
-      // band above the sections (see `_planSectionHtml`), not a slot among gear.
-      var planRows = '';
-      var planRowsN = 0;
       html += '<div class="gp-group" data-gp-cat="' + _esc(cn) + '"' + (isCatVisible ? '' : ' style="display:none;"') + '>' +
         '<div class="gp-group-h" data-gp-toggle="' + _esc(cn) + '">' +            '<span class="gp-glabel"><span class="gp-gi">' + _catIcon(cn) + '</span>' + _esc(catLabel) +
             '<span class="gp-gcount' + (totalDisplayCount > 0 ? (catPacked === totalDisplayCount ? ' is-green' : (reqUnpacked > 0 || catPacked === 0 ? ' is-red' : '')) : '') + '">' + (totalDisplayCount > 0 ? _gprT('widget.gearpack.packedLeft','{packed} packed · {left} left').replace('{packed}', String(catPacked)).replace('{left}', String(leftCount)) : totalDisplayCount + ' ' + _gprT(totalDisplayCount === 1 ? 'widget.gearpack.item' : 'widget.gearpack.items', totalDisplayCount === 1 ? 'item' : 'items')) + '</span></span>' +
@@ -2482,10 +2512,11 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
         // fills — the exact "populated and empty at once" contradiction the
         // earlier bucketing fix removed, reintroduced in the other direction.
         if (planOwned || g._derivedHydration) {
-          planRows += gRowHtml;
-          planRowsN++;
-          if (gSub && !subBuckets[gSub]) subBuckets[gSub] = { missing: '', items: '', missingN: 0, itemsN: 0, planOnly: true };
-          if (gSub) subBuckets[gSub].planOnly = true;
+          // Into the ONE plan section, never into this gear group. Derived rows
+          // (Water Carry, tabs, the pets' rows) mirror the card's "Hydration &
+          // essentials" block; every other plan row is a meal or a snack.
+          if (g._derivedHydration) { planHydRows += gRowHtml; planHydN++; }
+          else { planFoodRows += gRowHtml; planFoodN++; }
         } else if (gSub) {
           if (!subBuckets[gSub]) subBuckets[gSub] = { missing: '', items: '', missingN: 0, itemsN: 0 };
           subBuckets[gSub].items += gRowHtml;
@@ -2494,11 +2525,6 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
           flatRows += gRowHtml;
         }
       }
-
-      // The plan band renders FIRST in the group body: the rows a surface
-      // computes for you are read before the rows you own, and the band's own
-      // caption says which is which.
-      html += _planSectionHtml(planRows, planRowsN, _tt);
 
       // Render the canonical subcategory sections in taxonomy order. Missing
       // rows render before owned rows inside each section (the pack's
@@ -2525,10 +2551,6 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
             html += '<div class="gp-sub-sec" data-gp-sub="' + _esc(sLabel) + '">' +
               bucket.missing + bucket.items +
             '</div>';
-          } else if (bucket && bucket.planOnly) {
-            // Filled by the plan band above: an empty section here would
-            // duplicate the band's rows, and an add-chip would call the sub
-            // empty while those rows are on screen.
           } else {
             // Only empty subcategories need an add chip. Populated ones are
             // already visible above, so listing them again makes the row
@@ -2574,6 +2596,12 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       }
       html += flatRows;
       html += '</div></div>';
+    }
+    // The plan section is ONE block above every gear group — the checklist's
+    // own mirror of the planner card. A category filter hides it with the
+    // groups it does not match, exactly as the per-group band did.
+    if (!(activeFilter && activeFilter !== 'all')) {
+      html = _planSectionHtml(planFoodRows, planFoodN, _tt, planHydRows, planHydN) + html;
     }
     return html || '<div class="gp-empty">No weather-relevant gear found. Add gear in the Gear Closet.</div>';
   }

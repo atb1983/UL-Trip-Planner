@@ -137,7 +137,7 @@ function gearPackMissingMandatory() {
 // Single source of truth for the hydration scenario (AGENTS.md §8 services):
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
 // Hydration & Nutrition planner runs, so checklist and card never drift.
-import { readTripDraftScenario, calculateScenario, deriveHydrationRows, frozenTripResult, tripPlanResult } from '/js/services/HydrationScenario.mjs';
+import { readTripDraftScenario, calculateScenario, deriveHydrationRows, frozenTripResult, tripPlanResult, readPlanAdjust, applyPlanAdjust } from '/js/services/HydrationScenario.mjs';
 import { FocusTrap } from '/js/focus-trap.mjs';
 import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
 import { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, renderGearPackEditFooter, deadWeightFilterActive, deadWeightSortActive, deadWeightSummary, discoverVisiblePackNames, packListCounts } from '/js/widgets/GearPackEditModal.mjs';
@@ -270,7 +270,17 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     var sig = _gpHydScenarioSig(scen);
     // The planner's own announcement, while the scenario it was computed from is
     // still this one — the freshest statement of the plan there is.
-    if (_gpHydLastResult && _gpHydResultSig && sig && _gpHydResultSig === sig) return _gpHydLastResult;
+    if (_gpHydLastResult && _gpHydResultSig && sig && _gpHydResultSig === sig) {
+      // …WITH THE USER'S STEPPED AMOUNTS APPLIED. The announcement states the
+      // engine's plan for this trip; the figures the reader stepped into the
+      // card are `td_hnp_plan_adjust` on top of it (`applyPlanAdjust`, the same
+      // function `tripPlanResult` runs). Returning the bare announcement meant
+      // the pack quoted the requirement while the card beside it quoted the
+      // stepped amount (user report 2026-11-22: "Water Carry 4.4L" in the
+      // checklist, 2.7 L on the card). Idempotent when the announcement already
+      // carries them.
+      try { return applyPlanAdjust(_gpHydLastResult, readPlanAdjust()); } catch (_) { return _gpHydLastResult; }
+    }
     // …THEN THE PLAN ITSELF (user report 2026-11-22: the hydration card stated
     // "1.1 L" while this pack drew "Water Carry 4.4L"). `tripPlanResult()` is
     // the ONE answer the card, the compact card, the Active Trip and the dialer
@@ -7035,8 +7045,20 @@ function _gpRunPackAll(names, opts) {
     for (var rcCat in categorized) {
       if (!Object.prototype.hasOwnProperty.call(categorized, rcCat)) continue;
       var _rcList = categorized[rcCat] || [];
-      _addRows(rcCat, _rcList.length);
-      for (var rcI = 0; rcI < _rcList.length; rcI++) if (_rcList[rcI]) _drawnRows.push(_rcList[rcI]);
+      var _tabRows = 0;
+      for (var rcI = 0; rcI < _rcList.length; rcI++) {
+        var _rcRow = _rcList[rcI];
+        if (!_rcRow) continue;
+        _drawnRows.push(_rcRow);
+        // A tab is a GEAR tab: the plan's rows render in the plan section above
+        // the groups (`_planSectionHtml`), which states its own count. Counting
+        // them here put a number on the Cook & Hydration tab that its group —
+        // and its own header — could not show (user report 2026-11-22: the tab
+        // said 6 over a group whose body held 4).
+        if (_rcRow._derivedHydration || gearPackIsPlanRow(_rcRow._name || '')) continue;
+        _tabRows++;
+      }
+      _addRows(rcCat, _tabRows);
     }
     for (var mc2 = 0; mc2 < missingItems.length; mc2++) {
       var mRow = missingItems[mc2];
@@ -10842,6 +10864,10 @@ function _gpRunPackAll(names, opts) {
       '.gp-plan-label { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#7dd3fc; font:850 9.5px/1.2 Inter,system-ui,sans-serif; letter-spacing:.6px; text-transform:uppercase; } ' +
       '.gp-plan-count { flex:0 0 auto; padding:0 5px; border-radius:6px; background:rgba(56,189,248,0.16); color:#7dd3fc; font:800 9px/1.5 Sora,Inter,sans-serif; font-variant-numeric:tabular-nums; } ' +
       '.gp-plan-note { margin:3px 0 7px; color:var(--text-tertiary,#64748b); font:600 9px/1.35 Inter,system-ui,sans-serif; } ' +
+      '.gp-plan-block { margin:6px 0 0; } ' +
+      '.gp-plan-block-h { display:flex; align-items:center; gap:6px; margin:2px 0 3px; } ' +
+      '.gp-plan-block-label { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-secondary,#94a3b8); font:800 9px/1.2 Inter,system-ui,sans-serif; letter-spacing:.5px; text-transform:uppercase; } ' +
+      '.gp-plan-block-count { flex:0 0 auto; padding:0 5px; border-radius:6px; background:rgba(56,189,248,0.12); color:#7dd3fc; font:800 9px/1.5 Sora,Inter,sans-serif; font-variant-numeric:tabular-nums; } ' +
       // The SECOND fact about a plan row on an AUTO pack: the sync keeps it
       // packed (user request: "this row … should have a sync auto badge"). Green,
       // because it states a kept state rather than the plan's authorship (cyan).

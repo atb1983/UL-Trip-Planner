@@ -4455,11 +4455,21 @@ async function runTests() {
     // recommendation / gap-fill row.
     const rowCount = (html.match(/data-gp-item="/g) || []).length
       + (html.match(/data-gp-missing="/g) || []).length;
+    // The plan section is its own list (user request 2026-11-22: one section in
+    // the checklist that mirrors the planner), so it states its OWN count chip
+    // and is not one of the gear tabs. The tabs count the gear groups; the plan's
+    // rows are added back here.
+    const planStart2 = html.indexOf('data-gp-sub-plan="1"');
+    const firstGroup2 = html.indexOf('class="gp-group"');
+    const planSection = planStart2 === -1 ? ''
+      : (firstGroup2 === -1 ? html.slice(planStart2) : html.slice(planStart2, firstGroup2));
+    const planRowCount = (planSection.match(/data-gp-item="/g) || []).length
+      + (planSection.match(/data-gp-missing="/g) || []).length;
     const allM = /id="countAll">(\d+)</.exec(html);
     t.assert(!!allM, 'the All Categories tab renders a count');
     const total = allM ? Number(allM[1]) : -1;
-    t.assert(total === rowCount,
-      `"All Categories" (${total}) equals the rows the body renders (${rowCount})`);
+    t.assert(total + planRowCount === rowCount,
+      `"All Categories" (${total}) plus the plan section's ${planRowCount} equals the rows the body renders (${rowCount})`);
 
     // Per category: the tab and the group's own "N packed · M left" are two
     // statements of the same list, so they must agree.
@@ -15233,12 +15243,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(twinRows.length === 1,
       'several stored amounts of one base render as ONE Water Carry row (got ' + JSON.stringify(twinRows) + ')');
 
-    // Bucketed under the Cook & Hydration group (the service's category).
     // The group marker is HTML-escaped (&amp;) in the rendered attribute.
     const cookGroup = groupHtml(html, 'Cook &amp; Hydration');
-    t.assert(cookGroup.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
-      && cookGroup.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
-      'derived rows land inside the Cook & Hydration group');
 
     // Each derived row carries its OWN taxonomy sub (user: "they should be cook
     // & hydration items, with subsection as nutrition or as hydration"), and
@@ -15256,31 +15262,34 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // the optimizer and the parity gate all key off it; a plan row IS a Cook &
     // Hydration item. What differs is provenance, so provenance is what the
     // pack separates.
-    t.assert(cookGroup.indexOf('data-gp-sub-plan="1"') !== -1,
-      'the plan rows render in a band of their own');
-    const planStart = cookGroup.indexOf('data-gp-sub-plan="1"');
-    const firstGearSec = cookGroup.indexOf('data-gp-sub="');
-    t.assert(planStart !== -1 && (firstGearSec === -1 || planStart < firstGearSec),
-      'and that band comes BEFORE the first gear section in the group');
-    const planBand = firstGearSec === -1 ? cookGroup.slice(planStart) : cookGroup.slice(planStart, firstGearSec);
+    // ONE SECTION, ABOVE EVERY GEAR GROUP (user request 2026-11-22: "in the
+    // gear checklist, show a new section called hydratation and nutrition
+    // planner. and there we mirror exactly … stop adding rows in the companion
+    // and cook & hydration"). The plan's rows used to be filed into the gear
+    // groups by taxonomy, which scattered one plan across the checklist and
+    // printed the plan band in several groups at once. The section is now the
+    // list's own mirror of the planner card: one block, before the first gear
+    // group, in the card's own two blocks (meals, then hydration & essentials).
+    const planStart = html.indexOf('data-gp-sub-plan="1"');
+    const firstGroup = html.indexOf('class="gp-group"');
+    t.assert(planStart !== -1 && firstGroup !== -1 && planStart < firstGroup,
+      'the plan section renders ONCE, above the first gear group');
+    t.assert((html.match(/data-gp-sub-plan="1"/g) || []).length === 1,
+      'ONE plan section for the whole checklist — not one per category');
+    const planBand = firstGroup === -1 ? html.slice(planStart) : html.slice(planStart, firstGroup);
     t.assert(planBand.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
       && planBand.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
-      'Water Carry + Electrolyte Tabs sit INSIDE the plan band');
-    t.assert(planBand.indexOf('From your meal plan') !== -1
-      && planBand.indexOf('Amounts follow your Hydration &amp; Nutrition plan') !== -1,
-      'the band names the plan and states where the amounts are edited');
-    t.assert((html.match(/data-gp-sub-plan="1"/g) || []).length === 1,
-      'ONE band per group, not one per plan row');
+      'Water Carry + Electrolyte Tabs sit INSIDE the plan section');
+    t.assert(planBand.indexOf('Hydration &amp; Nutrition Planner') !== -1
+      && planBand.indexOf('mirrors your Hydration &amp; Nutrition plan') !== -1,
+      'the section is named for the planner and says it mirrors the plan');
+    t.assert(planBand.indexOf('data-gp-plan-block="1"') !== -1,
+      'and it keeps the card\'s own blocks (meals / hydration & essentials)');
     t.assert((html.match(/data-gp-item="Water Carry 1\.0L"/g) || []).length === 1,
-      'a plan row renders once — moved into the band, never duplicated beside it');
-    // The sub those rows name still counts as POPULATED: an add-chip would
-    // claim the sub is empty while the band visibly fills it.
-    const cookChipRow = cookGroup.indexOf('gp-sub-empty-row') === -1 ? '' : cookGroup.slice(cookGroup.indexOf('gp-sub-empty-row'));
-    t.assert(cookChipRow.indexOf('data-gp-add-sub="Hydration"') === -1,
-      'no add-chip for a sub the plan band already fills');
-    t.assert(cookGroup.indexOf('data-gp-sub="Hydration"') === -1
-      || cookGroup.indexOf('data-gp-item="Water Carry 1.0L"') > cookGroup.indexOf('data-gp-sub="Hydration"'),
-      'a gear Hydration section holds gear only — the plan rows are not inside it');
+      'a plan row renders once — in the plan section, never duplicated beside it');
+    t.assert(cookGroup.indexOf('data-gp-item="Water Carry 1.0L"') === -1
+      && cookGroup.indexOf('data-gp-item="Electrolyte Tabs x2"') === -1,
+      'the Cook & Hydration group carries gear only — no plan rows are added there');
     // 'Nutrition' is RETIRED (user request: "remove nutrition"): it named the
     // same job as Food, so the taxonomy publishes it no longer and the pack must
     // not resurrect it as an EMPTY section either — an add-chip for a sub no
@@ -15594,6 +15603,22 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
         + (html.match(/Water Carry [\d.]+L/g) || ['none']).join(', ') + ')');
     t.assert(html.indexOf('Water Carry 4.4L') === -1,
       'and not the engine\u2019s requirement it superseded');
+
+    // …AND THE ANNOUNCEMENT DOES NOT UNDO IT. The planner announces its
+    // scenario result on `td:hydration-changed`; that result is the engine's
+    // plan, and the stepped figures sit ON TOP of it (`applyPlanAdjust`). The
+    // pack used to draw the bare announcement, which is how one trip showed
+    // "Water Carry 4.4L" here and 1.1 L on the card beside it (user report
+    // 2026-11-22) — and every mount then rewrote the row again.
+    sb.emitDoc('td:hydration-changed', {
+      result: { humanWater: 4.4, totalWater: 4.4, electrolytes: 6, foodKg: 0.8 },
+    });
+    const afterAnnounce = String(slot._innerHTML);
+    t.assert(afterAnnounce.indexOf('Water Carry 1.1L') !== -1,
+      'an announced scenario is read WITH the stepped amount (got '
+        + (afterAnnounce.match(/Water Carry [\d.]+L/g) || ['none']).join(', ') + ')');
+    t.assert(afterAnnounce.indexOf('Water Carry 4.4L') === -1,
+      'so the announcement cannot re-quote the engine over the plan again');
   });
 
   // …AND "NEW IDEAS" IS THE ONE PRESS THAT IGNORES IT (user request
