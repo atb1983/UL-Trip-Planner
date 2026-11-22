@@ -345,6 +345,30 @@ function _environmentMultiplier(tempC, config) {
 }
 
 /**
+ * The altitude tier's multiplier for a trip's mean elevation, 1 when the
+ * scenario states no elevation or the config lists no tiers.
+ *
+ * The fixture has carried `altitude.tiers` since before this engine existed and
+ * nothing read them, so every trip at height was watered as a sea-level one.
+ * Respiratory water loss rises measurably above 2,500 m, so the tier rides the
+ * water demand — and only the water: the calorie side keeps its own
+ * `stressCal` rule, which is deliberately 1.0 because a body self-regulates
+ * pace in thin air the way it does in heat.
+ */
+function _altitudeMultiplier(altitudeM, config) {
+  var m = toNumber(altitudeM, 0);
+  var tiers = config && config.altitude && config.altitude.tiers;
+  if (!(m > 0) || !Array.isArray(tiers)) return 1;
+  for (var i = 0; i < tiers.length; i++) {
+    var tier = tiers[i];
+    var at = Number(tier && tier.altitudeM);
+    if (!isFinite(at)) continue;
+    if ((tier.exclusive && m > at) || (!tier.exclusive && m >= at)) return Number(tier.altMult) || 1;
+  }
+  return 1;
+}
+
+/**
  * Normalize a raw draft/scenario object to a fully-typed scenario. Every
  * field is bounded and falls back to DEFAULTS — never throws on partial
  * or malformed input (persisted drafts can be hand-edited).
@@ -360,6 +384,12 @@ function normalizeScenario(draft) {
     activity: ACTIVITIES[draft.activity] ? draft.activity : DEFAULTS.activity,
     intensity: _scenarioIntensityOf(draft.intensity),
     temperature: TEMPERATURES[draft.temperature] ? draft.temperature : DEFAULTS.temperature,
+    // Mean elevation of the trip, metres — the only input the altitude tiers
+    // need. Absent means "not stated": the multiplier stays 1 rather than
+    // assuming sea level OR inventing a height.
+    altitudeM: clamp(toNumber(
+      draft.altitudeM != null ? draft.altitudeM
+        : (draft.meanElevationM != null ? draft.meanElevationM : draft.elevationM), 0), 0, 9000),
     userWeight: clamp(toNumber(draft.userWeight, DEFAULTS.userWeight), 35, 200),
     // The OPTIONAL resting-rate refinement for "You" — absent unless stated, and
     // absent is a valid answer that keeps the flat rate (see `_humanRestRate`).
@@ -541,6 +571,9 @@ function calculateScenario(input) {
   var consumables = config && config.consumables || {};
   if (!rates) return { scenario: scenario, activity: activity, intensity: intensity, temperature: temperature, people: [], pets: [], humanWater: 0, petWater: 0, totalWater: 0, humanCalories: 0, petCalories: 0, totalCalories: 0, waterRate: 0, perPersonWaterRate: 0, electrolytes: 0, foodKg: 0, protein: 0, tripDays: 1, distanceKm: 0, caloriesSource: 'rate', warning: 'Nutrition configuration is unavailable.' };
   var temperatureMultiplier = _environmentMultiplier(temperature.tempC, config);
+  // ALTITUDE tiers ride the water demand (see `_altitudeMultiplier`): the
+  // config has specified them all along, and nothing read them until now.
+  var altitudeMultiplier = _altitudeMultiplier(scenario.altitudeM, config);
   // The trip's real shape: a single outing keys off its HOURS, an overnight or
   // multi-day trip off its DAYS (see _durationSplit).
   var split = _durationSplit(durationConfig, scenario.duration, _statedTripDays(input));
@@ -561,7 +594,15 @@ function calculateScenario(input) {
   // Single-day only: a multi-day trip already models its nights.
   var windowHours = toNumber(input && input.windowHours, 0);
   if (split.days < 2 && windowHours > activeHours + restHours) {
-    restHours = Math.min(windowHours - activeHours, 16);
+    // A WINDOW LONGER THAN AN AWAKE DAY CONTAINS A NIGHT. The ceiling used to
+    // be a flat 16h of rest, so a 24h window was priced as 21 awake hours —
+    // sleep was charged as resting water and calories. The night comes out of
+    // the window first; the remainder is rest, bounded by the awake day. A
+    // normal day out (window ≤ the awake max) is unchanged.
+    var awakeMax = _hours(durationConfig.singleDayAwakeMaxHrs, 16);
+    var sleepMax = _hours(durationConfig.singleDaySleepHrs, 8);
+    var nightHours = Math.min(sleepMax, Math.max(0, windowHours - awakeMax));
+    restHours = Math.min(awakeMax, Math.max(0, windowHours - activeHours - nightHours));
   }
   // DISTANCE-PRICED CALORIES (user request 2026-11-19: "calibrate running and
   // cycling against measured energy expenditure"). Running and riding have a
@@ -616,7 +657,7 @@ function calculateScenario(input) {
   var humanCalories = 0;
   people.forEach(function (member) {
     var rest = _humanRestRate(member.weight, member, human);
-    var w = ((rates.hWR * intensity.multiplier * member.weight * activeHours) + (human.restWater * member.weight * restHours)) * temperatureMultiplier / 1000;
+    var w = ((rates.hWR * intensity.multiplier * member.weight * activeHours) + (human.restWater * member.weight * restHours)) * temperatureMultiplier * altitudeMultiplier / 1000;
     var c = distancePriced
       ? (perKgKm * member.weight * distKm)
         + (climbPerKg100m > 0 ? climbPerKg100m * member.weight * (climbM / 100) : 0)
@@ -635,7 +676,7 @@ function calculateScenario(input) {
   var petCalories = 0;
   pets.forEach(function (member) {
     var rest = _dogRestRate(member, dog);
-    var pw = ((rates.dWR * intensity.multiplier * member.weight * activeHours) + (dog.restWater * member.weight * restHours)) * temperatureMultiplier / 1000;
+    var pw = ((rates.dWR * intensity.multiplier * member.weight * activeHours) + (dog.restWater * member.weight * restHours)) * temperatureMultiplier * altitudeMultiplier / 1000;
     var pc = (rates.dCR * intensity.multiplier * member.weight * activeHours) + (rest.perKgHr * member.weight * restHours);
     member.restCalPerKgHr = Math.round(rest.perKgHr * 1000) / 1000;
     member.restRefined = rest.refined;
@@ -802,6 +843,10 @@ function calculateScenario(input) {
     // calories — so a surface can state the source instead of implying one.
     distanceKm: Math.round(distKm * 10) / 10,
     caloriesSource: distancePriced ? 'distance' : 'rate',
+    // The elevation the altitude tier was read from (0 = not stated), so a
+    // surface can state the number its multiplier came from.
+    altitudeM: Math.round(toNumber(scenario.altitudeM, 0)),
+    altitudeMultiplier: Math.round(altitudeMultiplier * 100) / 100,
     warning: warning,
     resupply: {
       numLegs: numLegs,
@@ -1253,6 +1298,11 @@ function tripDraftScenario(draft, opts) {
     intensity: intensity,
     temperature: temperature,
     userWeight: userWeight,
+    // The route/draft's mean elevation, when it states one — the altitude
+    // tiers read it (see `_altitudeMultiplier`); absent leaves 1.
+    altitudeM: toNumber(
+      draft.altitudeM != null ? draft.altitudeM
+        : (draft.meanElevationM != null ? draft.meanElevationM : draft.elevationM), 0),
     // Stated only when the profile states it; `normalizeScenario` keeps the
     // null/absent distinction, and an absent value is the flat rate.
     userHeight: body.height,

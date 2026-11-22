@@ -34,9 +34,12 @@
 //
 //    4. Human water (litres, per person):
 //         humanWaterPerPerson  =
-//             ( hWR · envMult · userWeight · activeHrs )
-//           + ( human.restWater · envMult · userWeight · restHrs )
+//             ( hWR · envMult · altMult · userWeight · activeHrs )
+//           + ( human.restWater · envMult · altMult · userWeight · restHrs )
 //           ÷ 1000
+//       altMult is the `altitude` tier for the scenario's mean elevation
+//       (1.0 when none is stated). See
+//       docs/01-architecture/HYDRATION_NUTRITION_ENGINE.md for the full table.
 //
 //    5. Human calories (kcal, per person):
 //         kcalBase  = ( hCR · userWeight · activeHrs )
@@ -101,6 +104,13 @@
     overnightActiveHrsPerDay:   10,   // multi-day: walking hours per 24h day
     overnightRestHrsPerDay:     14,   // multi-day: resting hours per 24h day
     tripEdgeDayActiveHrs:       8,    // first/last day: walking hours (part-day)
+    // A SINGLE-DAY WINDOW IS NOT ALL AWAKE TIME. A window longer than an awake
+    // day contains a night, and that night is SLEEP — not rest. The rest term
+    // used to be capped at a flat 16h, so a 24h window was priced as 21 awake
+    // hours of resting intake. The night comes out of the window first, then
+    // the remainder is rest.
+    singleDayAwakeMaxHrs:      16,    // the most hours a single day is awake
+    singleDaySleepHrs:          8,    // sleep inside a window longer than that
   },
 
   // ---- INTENSITY → rate profile ----------------------------------------
@@ -112,7 +122,7 @@
   intensity: {
     rates: {
       aerobic:  { hWR:  8, dWR: 12, hCR: 10,   dCR: 12   },  // run, cycle
-      standard: { hWR:  5, dWR:  8, hCR:  5.5, dCR:  7   },  // hike
+      standard: { hWR:  5, dWR:  9, hCR:  5.5, dCR:  7   },  // hike
       low:      { hWR:  3.5, dWR: 5, hCR:  3.5, dCR:  4.5 }, // walk
     },
   },
@@ -229,7 +239,12 @@
   // base rate (it would move every dog, stage or no stage); this block only
   // adds the LIFE-STAGE axis, which the model had no way to express at all.
   dog: {
-    restWater: 0.9,   // ml/kg/hr — slight pant factor over human
+    // 1.5 ml/kg/hr ≈ 36 ml/kg/day at rest — the canine maintenance band's
+    // share. 0.9 (≈22 ml/kg/day) under-watered every animal: an 8 kg dog on a
+    // 9.5 h day out was planned 0.2 L. It stays BELOW the full 50–60 ml/kg/day
+    // on purpose, because the trip is not the dog's whole day — home intake is
+    // not a pack row.
+    restWater: 1.5,   // ml/kg/hr — pant factor over the human baseline
     restCal:   1.6,   // kcal/kg/hr — flat fallback (see note above)
 
     // ---- OPTIONAL life-stage refinement -------------------------------
@@ -280,15 +295,17 @@
   // ESTIMATES and the UI says so: real figures depend on the exact meals, the
   // pot, the burner and the weather, none of which the planner knows.
   //
-  // `kcalPer100g` is the food's energy density as PACKED (freeze-dried), which
-  // is far denser than the food it reconstitutes into — that is the whole reason
-  // a 3,000 kcal day is a few hundred grams rather than a few kilos. 125
-  // kcal/100 g is a common freeze-dried figure (0.8 g of food per kcal);
-  // `kcalPerKg: 4000` above is the separate assumption for cooked/regular food
-  // in the checklist, so the two are deliberately NOT the same number.
+  // `kcalPer100g` is the food's energy density as PACKED, which is what decides
+  // how heavy a kcal target is. Freeze-dried meals and dense trail food run
+  // ~380–420 kcal per 100 g; the old 125 kcal/100 g was a WET/canned density,
+  // and it packed every trip ~3× heavier than it is (a 3,000 kcal day came out
+  // as 2.4 kg of dry food). 400 is the middle of the measured band, and the two
+  // constants are kept in step (0.25 g per kcal). `kcalPerKg: 4000` above (the
+  // checklist's mixed-food assumption) is now the same order of magnitude
+  // instead of 3.2× away from this one.
   packingMath: {
-    kcalPer100g:            125,   // kcal per 100 g of packed (freeze-dried) food
-    gramsPerKcal:           0.8,   // 1 / (kcalPer100g / 100) — kept explicit for readability
+    kcalPer100g:            400,   // kcal per 100 g of packed food (freeze-dried ≈400)
+    gramsPerKcal:           0.25,  // 1 / (kcalPer100g / 100) — kept explicit for readability
     // A boil costs gas by TIME, not by litre: ~4 g for a 0.5 L pot. Two boils
     // a day is the usual plan (morning + evening), more when it is cold.
     fuelGramsPerBoil:       4,

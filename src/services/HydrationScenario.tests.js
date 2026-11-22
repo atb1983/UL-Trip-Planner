@@ -35,6 +35,12 @@ const NUTRITION_CONFIG = {
     standard: { hWR: 5, dWR: 8, hCR: 5.5, dCR: 7 },
     aerobic: { hWR: 8, dWR: 12, hCR: 10, dCR: 12 }
   } },
+  // The altitude tiers the engine reads (fixtures/ config carries the same
+  // shape); a scenario that states no elevation keeps the 1.0 multiplier.
+  altitude: { tiers: [
+    { altitudeM: 4000, altMult: 1.25, exclusive: false },
+    { altitudeM: 2500, altMult: 1.10, exclusive: false }
+  ] },
   environment: { tiers: [
     { tempC: 35, envMult: 1.5, exclusive: false },
     { tempC: 28, envMult: 1.3, exclusive: false },
@@ -179,6 +185,23 @@ function assert(condition, message) {
   // not inflate the rate a reader compares against.
   assert(dayOutRes.perPersonWaterRate < 0.5,
     'the "per hour" rate is spread over the whole day out (got ' + dayOutRes.perPersonWaterRate + ' L/h)');
+
+  // ALTITUDE (`altitude.tiers` in the fixture): 3,000 m is the 2,500 m tier's
+  // ×1.10 on the WATER demand; no stated elevation leaves the sea-level number.
+  const seaLevel = load().calculateScenario(load().tripDraftScenario({ activity: 'hike', durationDays: 1, durationHours: 8, distance: 8 }));
+  const highAlt = load().calculateScenario(load().tripDraftScenario({ activity: 'hike', durationDays: 1, durationHours: 8, distance: 8, altitudeM: 3000 }));
+  assert(seaLevel.altitudeMultiplier === 1,
+    'a trip with no stated elevation keeps the sea-level multiplier (got ' + seaLevel.altitudeMultiplier + ')');
+  assert(highAlt.altitudeMultiplier === 1.1,
+    'a 3,000 m trip reads the 2,500 m altitude tier (got ' + highAlt.altitudeMultiplier + ')');
+  assert(Math.abs(highAlt.totalWater - seaLevel.totalWater * 1.1) < 0.15,
+    'and drinks ×1.10 of the sea-level water (got ' + highAlt.totalWater + 'L vs ' + seaLevel.totalWater + 'L)');
+
+  // A WINDOW LONGER THAN AN AWAKE DAY CONTAINS A NIGHT: a 24h window is not 21
+  // awake hours of resting intake, it is an awake day plus sleep.
+  const longWindow = load().calculateScenario(load().tripDraftScenario({ activity: 'hike', durationHours: 24, distance: 8 }));
+  assert(longWindow.restHours < 16 && longWindow.restHours > 10,
+    'the night is not charged as resting hours (got ' + longWindow.restHours + 'h, the old cap was 16)');
 
   // The same run with 300 m of climb: the distance price plus the climb cost.
   const climbed = load().tripDraftScenario({ activity: 'run', durationDays: 1, durationHours: 8, distance: 15.1, ascent: 300 });

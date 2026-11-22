@@ -15,11 +15,12 @@
  * `isEstimate: true`, and the UI is expected to label it. Two heuristics drive
  * the whole thing:
  *
- *   • Food: a kcal target ÷ the food's energy density AS PACKED. Freeze-dried
- *     is far denser than the meal it becomes (~125 kcal/100 g packed), which is
- *     the entire reason a 3,000 kcal day is a few hundred grams and not a few
- *     kilos. `consumables.kcalPerKg` (4000) is a DIFFERENT assumption — cooked
- *     food, for the checklist rows — and is deliberately not reused here.
+ *   • Food: a kcal target ÷ the food's energy density AS PACKED. Packed trail
+ *     food and freeze-dried meals run ~400 kcal/100 g (the old 125 was a wet/
+ *     canned density and made every trip's food ~3× too heavy), which is the
+ *     entire reason a 3,000 kcal day is a few hundred grams and not a few
+ *     kilos. `consumables.kcalPerKg` (4000) is the checklist's mixed-food
+ *     assumption and is now the same order of magnitude instead of 3.2× away.
  *   • Fuel: a boil costs gas by TIME (~4 g for a 0.5 L pot), so days × boils
  *     per day × grams per boil. Two boils a day is the usual plan.
  *
@@ -40,8 +41,8 @@
    * config degrades to the shipped defaults rather than to zeroes.
    */
   var FALLBACK = {
-    kcalPer100g: 125,
-    gramsPerKcal: 0.8,
+    kcalPer100g: 400,
+    gramsPerKcal: 0.25,
     fuelGramsPerBoil: 4,
     defaultBoilsPerDay: 2,
     canisterSizesGrams: [100, 230, 450],

@@ -70,12 +70,12 @@ const M = load(null);
 console.log('\npacking-math: food weight');
 
 t('food weight comes from the kcal target and the PACKED density', () => {
-  // 125 kcal/100 g packed → 0.8 g per kcal. A 3,000 kcal day is 2,400 g,
-  // which is the point: PACKED freeze-dried food is heavy relative to its
-  // calories, unlike the meal it becomes.
-  assert.strictEqual(M.foodGrams(3000), 2400, '3,000 kcal → 2,400 g (got ' + M.foodGrams(3000) + ')');
-  assert.strictEqual(M.foodGrams(1000), 800, '1,000 kcal → 800 g (got ' + M.foodGrams(1000) + ')');
-  assert.strictEqual(M.foodGrams(125), 100, 'exactly one 100 g portion (got ' + M.foodGrams(125) + ')');
+  // 400 kcal/100 g packed → 0.25 g per kcal. A 3,000 kcal day is 750 g; the
+  // old 125 kcal/100 g was a WET/canned density and made it 2.4 kg — every
+  // trip's food ~3× too heavy (user report 2026-11-22).
+  assert.strictEqual(M.foodGrams(3000), 750, '3,000 kcal → 750 g (got ' + M.foodGrams(3000) + ')');
+  assert.strictEqual(M.foodGrams(1000), 250, '1,000 kcal → 250 g (got ' + M.foodGrams(1000) + ')');
+  assert.strictEqual(M.foodGrams(400), 100, 'exactly one 100 g portion (got ' + M.foodGrams(400) + ')');
 });
 
 t('a zero / negative / junk kcal target reads 0 g, never NaN', () => {
@@ -158,8 +158,8 @@ console.log('\npacking-math: combined answer');
 
 t('packingMath returns food + fuel + canister, and flags itself an estimate', () => {
   const r = M.packingMath({ kcal: 3000, days: 3 });
-  assert.strictEqual(r.food.grams, 2400, 'food 2,400 g (got ' + r.food.grams + ')');
-  assert.strictEqual(r.food.kg, 2.4, 'and 2.4 kg');
+  assert.strictEqual(r.food.grams, 750, 'food 750 g (got ' + r.food.grams + ')');
+  assert.strictEqual(r.food.kg, 0.75, 'and 0.75 kg');
   assert.strictEqual(r.fuel.grams, 24, 'fuel 24 g (got ' + r.fuel.grams + ')');
   assert.strictEqual(r.canister.sizeGrams, 100, 'a 100 g can covers it (got ' + r.canister.sizeGrams + ')');
   assert.strictEqual(r.isEstimate, true, 'isEstimate:true — the UI must label these');
@@ -201,7 +201,7 @@ t('a partial config falls back per-field, not wholesale', () => {
 
 t('a garbage config value falls back instead of poisoning the maths', () => {
   const C = load({ packingMath: { kcalPer100g: 'lots', defaultBoilsPerDay: null } });
-  assert.strictEqual(C.foodGrams(1000), 800, 'a non-numeric density falls back to the default (got ' + C.foodGrams(1000) + ')');
+  assert.strictEqual(C.foodGrams(1000), 250, 'a non-numeric density falls back to the default (got ' + C.foodGrams(1000) + ')');
   assert.strictEqual(C.fuelGrams(1), 8, 'a null boil rate falls back too (got ' + C.fuelGrams(1) + ')');
   C.release();
 });
@@ -213,7 +213,7 @@ t('defaults() exposes the shipped constants for a settings UI', () => {
   const C = load(null);
   delete globalThis.window.NUTRITION_CONFIG;
   const d = C.defaults();
-  assert.strictEqual(d.kcalPer100g, 125, 'kcalPer100g default (got ' + d.kcalPer100g + ')');
+  assert.strictEqual(d.kcalPer100g, 400, 'kcalPer100g default (got ' + d.kcalPer100g + ')');
   assert.strictEqual(d.defaultBoilsPerDay, 2, 'boils/day default (got ' + d.defaultBoilsPerDay + ')');
   assert.deepStrictEqual(d.canisterSizesGrams, [100, 230, 450], 'canister sizes (got ' + JSON.stringify(d.canisterSizesGrams) + ')');
   C.release();

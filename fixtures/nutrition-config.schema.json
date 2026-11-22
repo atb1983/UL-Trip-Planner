@@ -12,6 +12,8 @@
       "additionalProperties": false,
       "required": ["quickWindowMaxHrs", "quickWindowActiveOffsetHrs", "dayWindowMaxHrs", "dayWindowActiveMaxHrs", "overnightActiveHrsPerDay", "overnightRestHrsPerDay", "tripEdgeDayActiveHrs"],
       "properties": {
+        "singleDayAwakeMaxHrs":       { "type": "number", "minimum": 0, "maximum": 24 },
+        "singleDaySleepHrs":          { "type": "number", "minimum": 0, "maximum": 24 },
         "quickWindowMaxHrs":          { "type": "number", "minimum": 0, "maximum": 168 },
         "quickWindowActiveOffsetHrs": { "type": "number", "minimum": 0, "maximum": 168 },
         "dayWindowMaxHrs":            { "type": "number", "minimum": 0, "maximum": 168 },
