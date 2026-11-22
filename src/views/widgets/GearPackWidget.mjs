@@ -137,7 +137,7 @@ function gearPackMissingMandatory() {
 // Single source of truth for the hydration scenario (AGENTS.md §8 services):
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
 // Hydration & Nutrition planner runs, so checklist and card never drift.
-import { readTripDraftScenario, calculateScenario, deriveHydrationRows, frozenTripResult, tripPlanResult, readPlanAdjust, applyPlanAdjust } from '/js/services/HydrationScenario.mjs';
+import { readTripDraftScenario, calculateScenario, deriveHydrationRows, frozenTripResult, tripPlanResult, readPlanAdjust, applyPlanAdjust, dashboardScenario, readDashboardScenario } from '/js/services/HydrationScenario.mjs';
 import { FocusTrap } from '/js/focus-trap.mjs';
 import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
 import { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, renderGearPackEditFooter, deadWeightFilterActive, deadWeightSortActive, deadWeightSummary, discoverVisiblePackNames, packListCounts } from '/js/widgets/GearPackEditModal.mjs';
@@ -231,6 +231,19 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // to the live scenario.
   var _gpHydLastResult = null;
   var _gpHydResultSig = null;
+  // The trip draft, through the ONE key seam (AGENTS §9.1) — the same read the
+  // compact hydration card makes at its own mount, because both surfaces now
+  // resolve a plan from it.
+  function _gpPlanDraft() {
+    try {
+      var dsKey = (typeof window !== 'undefined' && typeof window.tdDraftKey === 'function')
+        ? window.tdDraftKey()
+        : (window.__tdDesignerDraftKey || window.AT_DRAFT_KEY || 'td_shell_designer_draft');
+      var raw = window.localStorage && window.localStorage.getItem(dsKey);
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    return null;
+  }
   function _gpHydScenarioSig(scen) {
     try {
       return JSON.stringify(scen || readTripDraftScenario());
@@ -281,25 +294,31 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       // carries them.
       try { return applyPlanAdjust(_gpHydLastResult, readPlanAdjust()); } catch (_) { return _gpHydLastResult; }
     }
-    // …THEN THE PLAN ITSELF (user report 2026-11-22: the hydration card stated
-    // "1.1 L" while this pack drew "Water Carry 4.4L"). `tripPlanResult()` is
-    // the ONE answer the card, the compact card, the Active Trip and the dialer
-    // read: a started trip's frozen plan, else the engine over the trip draft,
-    // with the carried amount applied. Re-deriving from `readTripDraftScenario()`
-    // here skipped that resolution, so the pack could state a different figure
-    // than the card beside it.
-    try {
-      var plan = tripPlanResult();
-      if (plan && typeof plan === 'object') return plan;
-    } catch (_) { /* no plan seam → frozen / live below */ }
-    // A STARTED trip recommends the plan it started with (see
-    // `HydrationScenario.freezeTripResult`): the planner freezes that snapshot
-    // and this pack reads the same one, so a draft that moves mid-trip cannot
-    // split the checklist from the card.
+    // …THEN THE CARD'S OWN ANSWER, IN THE CARD'S OWN ORDER (user report
+    // 2026-11-22: the hydration orb stated "1,1 L" while this checklist drew
+    // "Water Carry 0.9L", and OPENING THE PLANNER "fixed" it — the planner's
+    // announcement was the only path this pack had to the dialled scenario, so
+    // a reload put the draft's figure back). `HydrationTrackerWidget` resolves:
+    //   1. a started trip → `tripPlanResult` (frozen plan + stepped amounts);
+    //   2. a DIALED dashboard scenario → `calculateScenario(dashboardScenario(draft))`;
+    //   3. neither → the trip draft through the same engine.
+    // This pack mirrored 1 and 3 only, so any trip with a dialled scenario had
+    // two answers on one screen. It asks the same three questions, in the same
+    // order, against the same draft — and applies the reader's stepped amounts
+    // on top of whichever answer wins (the card's `_readPlanAdjust`).
+    var draft = _gpPlanDraft();
     try {
       var frozen = frozenTripResult();
-      if (frozen) return frozen;
-    } catch (_) { /* no freeze seam → live */ }
+      if (frozen) {
+        var frozenPlan = tripPlanResult(draft);
+        return frozenPlan || frozen;
+      }
+      if (readDashboardScenario()) {
+        return applyPlanAdjust(calculateScenario(dashboardScenario(draft)), readPlanAdjust(draft));
+      }
+      var plan = tripPlanResult(draft);
+      if (plan && typeof plan === 'object') return plan;
+    } catch (_) { /* no plan seam → the engine on the scenario below */ }
     return calculateScenario(scen);
   }
 
@@ -4407,11 +4426,30 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // the same `_gpRefreshSideStackCards` the row path takes. It lives at module
   // scope (the mount's `_refreshSideWidgets` delegates here) because the footer
   // adapter is module-scoped and cannot reach the mount's closure.
+  // …ON THE NEXT FRAME (user request 2026-11-22): this is a SECOND full card
+  // (the weight breakdown reads every row), and running it inline made the row
+  // the user just ticked wait behind it. The pack's own paint is the tick's
+  // answer, so the side card is scheduled and the row lands first. rAF is the
+  // browser's frame seam; a host without one (Node suites, a partial boot) has
+  // no frame to wait for and runs it now, which keeps the repaint ordering
+  // pinned by the existing tests honest.
+  var _gpSideRefreshQueued = false;
   function _gpRefreshSideStackCards() {
+    var run = function () {
+      try {
+        var wSlot = document.getElementById('at-side-weight-content');
+        if (wSlot && window.mountGearWeightWidget) window.mountGearWeightWidget(wSlot);
+      } catch (_) {}
+    };
     try {
-      var wSlot = document.getElementById('at-side-weight-content');
-      if (wSlot && window.mountGearWeightWidget) window.mountGearWeightWidget(wSlot);
-    } catch (_) {}
+      if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+        if (_gpSideRefreshQueued) return;
+        _gpSideRefreshQueued = true;
+        window.requestAnimationFrame(function () { _gpSideRefreshQueued = false; run(); });
+        return;
+      }
+    } catch (_) { /* fall through to the synchronous path */ }
+    run();
   }
 
   // ── Edit Pack modal: foot adapter ─────────────────────────────────────

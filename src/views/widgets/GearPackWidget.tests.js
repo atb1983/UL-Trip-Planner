@@ -15621,6 +15621,42 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'so the announcement cannot re-quote the engine over the plan again');
   });
 
+  // …AND THE DIALED SCENARIO IS THE ANSWER EVEN BEFORE THE PLANNER HAS
+  // ANNOUNCED IT (user report 2026-11-22: the hydration orb stated 1,1 L while
+  // the checklist drew "Water Carry 0.9L", and opening the planner "fixed" it —
+  // only the planner's announcement carried the dialled scenario into this pack,
+  // so a reload put the draft's figure back). The card resolves a saved
+  // dashboard scenario BEFORE the trip draft; the pack now asks the same three
+  // questions in the same order, so a cold mount cannot state the other answer.
+  await tester.group('the pack states the dialled scenario the hydration card shows', (t) => {
+    const draft = { origin: 'Sierra', durationDays: 1, nights: 0, activity: 'hiking', tempLow: 8, tempHigh: 18 };
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_checklist': JSON.stringify({}),
+        'td_shell_designer_draft': JSON.stringify(draft),
+        'td_hydration_scenario': JSON.stringify({
+          activity: 'hiking', intensity: 'hard', temperature: 'hot', partySize: 1, resupplyDays: 1,
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const drawn = (String(slot._innerHTML).match(/Water Carry [\d.]+L/) || ['none'])[0];
+    const dialled = sb.sandbox.splitConsumables(
+      sb.sandbox.calculateScenario(sb.sandbox.dashboardScenario(draft))
+    ).humanWaterL;
+    const draftOnly = sb.sandbox.splitConsumables(
+      sb.sandbox.calculateScenario(sb.sandbox.readTripDraftScenario())
+    ).humanWaterL;
+    t.assert(Math.abs(dialled - draftOnly) > 0.05,
+      'precondition: the dialled scenario and the bare draft state different water ('
+        + dialled + ' vs ' + draftOnly + ')');
+    t.assert(drawn === 'Water Carry ' + dialled.toFixed(1) + 'L',
+      'the checklist states the card\u2019s dialled figure (got ' + drawn + ')');
+  });
+
   // PACK ALL COVERS THE SECTION IT DRAWS (user report 2026-11-22: "pack all
   // don't pack this section"). The bulk write is handed names; every row the
   // plan section shows is one of them, so a Pack All that leaves these
