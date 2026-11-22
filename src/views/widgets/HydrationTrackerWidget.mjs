@@ -24,7 +24,7 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
 // Row NAMES are the checklist keys, so they come from the same derivation the
 // pack renders (`deriveHydrationRows`) — a private derivation would track a
 // different set and the "in your gear pack" claim would be about nothing.
-import { deriveHydrationRows, resolveTripTempC, DEFAULT_TRIP_TEMP_C, calculateScenario, tripDraftScenario, dashboardScenario, readDashboardScenario, frozenTripResult, tripPlanResult, readPlanAdjust } from '/js/services/HydrationScenario.mjs';
+import { deriveHydrationRows, resolveTripTempC, DEFAULT_TRIP_TEMP_C, calculateScenario, tripDraftScenario, sandboxScenario, readDashboardScenario, frozenTripResult, tripPlanResult, readPlanAdjust } from '/js/services/HydrationScenario.mjs';
 // How far the MEAL plan has got (servings picked + coverage of the day), from
 // the ONE summary the full widget reads too. It calls the panel's own planner
 // over the store's own picks, so this card can state the planner's progress
@@ -971,8 +971,16 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
           // to be rebuilt here from the raw saved object (no draft base, no
           // profile), so the card and the panel could answer the same "what if"
           // with different numbers.
-          scen = calculateScenario(dashboardScenario(draft));
-          scenScope = 'saved';
+          //
+          // The scenario comes from the ONE sandbox resolver, which refuses
+          // while a trip runs (user instruction 2026-11-22: "never carry the
+          // dashboard hydration simulation data into the active trip"). This
+          // branch only runs with no trip, so a refusal here is unreachable —
+          // and if it ever became reachable, the card states the draft's own
+          // plan rather than a simulation.
+          var sandboxScen = sandboxScenario(draft);
+          scen = calculateScenario(sandboxScen || tripDraftScenario(draft));
+          scenScope = sandboxScen ? 'saved' : 'draft';
         } else {
           // Dashboard with no dialled scenario: the user's own DRAFT, through
           // the SAME engine the planner runs, expressed per day.

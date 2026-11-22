@@ -1765,6 +1765,35 @@ function deployedStamp(store) {
   } catch (_) { return null; }
 }
 
+/**
+ * Is a TRIP running — a trip started, whatever screen is showing?
+ *
+ * This is the question the SANDBOX must ask before it answers (see
+ * `sandboxScenario`). It is NOT "which screen is up": the dashboard card and the
+ * planner still render over a running trip, and the figures they state are the
+ * trip's (`tripPlanResult`), not a simulation's.
+ *
+ * Three sources, in the order that needs the least trust: the deploy stamp the
+ * trip itself wrote, then the shell's mode, then the same stamp read straight
+ * from storage.
+ */
+function tripRunning(store) {
+  try { if (deployedStamp(store)) return true; } catch (_) { /* ask the surface */ }
+  try {
+    var w = (typeof window !== 'undefined') ? window : null;
+    if (w && w.globalShellMode && w.globalShellMode.currentMode) {
+      return w.globalShellMode.currentMode === 'deployed';
+    }
+    var st = store || (w && w.localStorage) || null;
+    if (st) {
+      var raw = st.getItem('mission_deployed_at');
+      if (raw != null && String(raw).trim() !== '') return true;
+      return st.getItem('td_shell_mode') === 'deployed';
+    }
+  } catch (_) { /* unknown → not a trip */ }
+  return false;
+}
+
 /** The plan this trip started with, or null while it has not started. */
 function frozenTripResult(store) {
   try {
@@ -1787,6 +1816,11 @@ function frozenTripResult(store) {
 function freezeTripResult(result, store) {
   try {
     if (!result || typeof result !== 'object') return false;
+    // A SIMULATION IS NEVER A TRIP'S PLAN (user instruction 2026-11-22).
+    // `sandboxPlanResult` marks what the dashboard dialled, so even a caller
+    // that later forgets the surface gate cannot record one as this trip's
+    // recommendation — the snapshot every trip surface quotes.
+    if (result._sandbox === true) return false;
     var stamp = deployedStamp(store);
     if (!stamp) return false;
     if (frozenTripResult(store)) return false;
@@ -1929,6 +1963,50 @@ function tripPlanResult(draft, store) {
     // snapshot alike (see `applyPlanAdjust`): they are the figure every surface
     // has to state, with the planner open or closed.
     return applyPlanAdjust(base, readPlanAdjust(draft, store));
+  } catch (_) { return null; }
+}
+
+/**
+ * The DASHBOARD's plan: the shared dialled scenario through the engine, with the
+ * user's stepped amounts on top.
+ *
+ * ONE HOME FOR THE SANDBOX. A surface used to build this itself
+ * (`calculateScenario(dashboardScenario(draft))`), which is how the Gear Pack and
+ * the planner's confirm could import the simulator's figures into a trip: the
+ * expression says nothing about whether a trip is running (user instruction
+ * 2026-11-22: "never carry the dashboard hydration simulation data into the
+ * active trip"). This refuses while a trip runs, so a caller that forgets the
+ * gate gets nothing instead of a simulation, and the result it returns is MARKED
+ * so `freezeTripResult` can refuse it too.
+ *
+ * Returns null when there is no sandbox to answer for (a running trip) or the
+ * engine is absent — never zeros dressed as a plan.
+ */
+function sandboxPlanResult(draft, store) {
+  if (tripRunning(store)) return null;
+  try {
+    // No dialled scenario = no sandbox. The dashboard's "what if" IS the stored
+    // patch; without one the draft's own plan answers (`tripPlanResult`), which
+    // is what this surface stated before it had a sandbox branch at all.
+    if (!readDashboardScenario()) return null;
+    var plan = applyPlanAdjust(calculateScenario(dashboardScenario(draft)), readPlanAdjust(draft, store));
+    if (!plan || typeof plan !== 'object') return null;
+    try { Object.defineProperty(plan, '_sandbox', { value: true, enumerable: false, configurable: true }); }
+    catch (_) { plan._sandbox = true; }
+    return plan;
+  } catch (_) { return null; }
+}
+
+/**
+ * The sandbox SCENARIO, for the one surface that needs the engine's own inputs
+ * rather than a plan (the dashboard card, which states it per day and applies
+ * the stepped amounts itself). Refuses while a trip runs, for the reason above.
+ */
+function sandboxScenario(draft, store) {
+  if (tripRunning(store)) return null;
+  try {
+    if (!readDashboardScenario()) return null;   // nothing dialled → no sandbox
+    return dashboardScenario(draft);
   } catch (_) { return null; }
 }
 
@@ -2167,7 +2245,7 @@ function resupplySummary(result, t) {
   };
 }
 
-export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, FROZEN_PLAN_VERSION, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES, PLAN_ADJUST_KEY, planAdjustKey, readPlanAdjust, applyPlanAdjust,
+export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, FROZEN_PLAN_VERSION, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES, PLAN_ADJUST_KEY, planAdjustKey, readPlanAdjust, applyPlanAdjust,
   DASHBOARD_SCENARIO_KEY, LEGACY_DASHBOARD_SCENARIO_KEY, DASHBOARD_ACTIVE_HOURS, DASHBOARD_PARTY_MAX, DASHBOARD_DAYS_MAX, DEFAULT_COMPANION_WEIGHT, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP,
   readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, dashboardScenario };
 // NOTE: DEFAULTS and ACTIVITIES are re-exported by the service bootstrap layer (window.NUTRITION_CONFIG path).

@@ -107,6 +107,31 @@ const RECOMPUTE = /(?:calculate|calculateScenario)\s*\(\s*(?:[A-Za-z_$][\w$]*\.)
  */
 const ROW_DERIVATION = /\bderiveHydrationRows\s*\(/g;
 
+/**
+ * The SANDBOX boundary — the failure that put 4.4 L into a trip (user
+ * instruction 2026-11-22: never carry the dashboard hydration simulation data
+ * into the active trip).
+ *
+ *   calculate(dashboardScenario(x))         ✗ building the sandbox's plan here
+ *   calculateScenario(dashboardScenario(x)) ✗
+ *   sandboxPlanResult(draft)                ✓ the ONE home, which refuses while
+ *                                             a trip runs and marks what it
+ *                                             returns so a freeze refuses it
+ *
+ * The old expression was considered legitimate by this gate ("a different
+ * question") and it was — on a dashboard. Copied into the Gear Pack and the
+ * planner's confirm, both of which also run inside a trip, it became the
+ * simulator's plan stated as the trip's. A surface that wants the simulated
+ * answer now asks the resolver, which knows whether a trip is running; the
+ * sandbox is not something a reader may assemble.
+ */
+const SANDBOX_BUILD = /(?:calculate|calculateScenario)\s*\(\s*(?:[A-Za-z_$][\w$]*\.)?dashboardScenario\s*\(/g;
+const SANDBOX_CALL = /\bsandboxPlanResult\s*\(/g;
+/** …and the one function that IS the sandbox answer. */
+export const SANDBOX_SYMBOL = 'sandboxPlanResult';
+export const SANDBOX_SCENARIO_SYMBOL = 'sandboxScenario';
+export const TRIP_RUNNING_SYMBOL = 'tripRunning';
+
 const isTestFile = (rel) => /\.tests\.[cm]?js$/.test(rel) || /(^|\/)tests?\//.test(rel);
 
 /**
@@ -194,11 +219,20 @@ export function collectPlanReads(root = ROOT) {
       rowLines.push(lineOf(masked, m.index));
       if (rowLines.length > 50) break;
     }
+    SANDBOX_BUILD.lastIndex = 0;
+    const sandboxLines = [];
+    while ((m = SANDBOX_BUILD.exec(masked)) !== null) {
+      sandboxLines.push(lineOf(masked, m.index));
+      if (sandboxLines.length > 50) break;
+    }
+    SANDBOX_CALL.lastIndex = 0;
+    let sandboxCalls = 0;
+    while ((m = SANDBOX_CALL.exec(masked)) !== null) sandboxCalls++;
     // The stepped-amount key is tracked even in a file with no recomputation:
     // reading it is its own way to state a plan figure, and one copy of it in a
     // surface is exactly the divergence this gate exists to stop.
     const adjustKey = PLAN_ADJUST.test(masked);
-    if (!occurrences.length && !rowLines.length && !adjustKey) continue;
+    if (!occurrences.length && !rowLines.length && !adjustKey && !sandboxLines.length && !sandboxCalls) continue;
     findings[rel] = {
       owner: rel === OWNER,
       test: isTestFile(rel),
@@ -207,6 +241,9 @@ export function collectPlanReads(root = ROOT) {
       rowCalls: rowLines.length,
       rowLines,
       adjustKey,
+      sandboxBuilds: sandboxLines.length,
+      sandboxLines,
+      sandboxCalls,
       mentionsPlan: new RegExp(`\\b${OWNER_SYMBOL}\\b`).test(masked),
     };
   }
@@ -285,6 +322,46 @@ export function rowInputFindings(findings) {
   return out;
 }
 
+/**
+ * Hard rule: a production file that builds the sandbox plan itself. No baseline
+ * applies — the resolver is a function call, not a migration to pay down.
+ */
+export function sandboxBuildFindings(findings) {
+  const out = [];
+  for (const rel of Object.keys(productionOnly(findings)).sort()) {
+    if (rel === OWNER) continue;
+    const f = findings[rel];
+    if (!f.sandboxBuilds) continue;
+    out.push({ file: rel, count: f.sandboxBuilds, lines: f.sandboxLines });
+  }
+  return out;
+}
+
+/** Production files that ask the sandbox resolver (the anti-no-op for the rule). */
+export function sandboxCallers(findings) {
+  return Object.keys(productionOnly(findings)).sort().filter((rel) => rel !== OWNER && findings[rel].sandboxCalls > 0);
+}
+
+/**
+ * The sandbox owner must: know whether a trip runs, refuse to answer for one,
+ * and MARK what it answers so a freeze refuses it too.
+ */
+export function sandboxOwnerViolations(ownerSrc) {
+  if (ownerSrc == null) return [{ file: OWNER, reason: 'the owner is missing' }];
+  const out = [];
+  for (const sym of [TRIP_RUNNING_SYMBOL, SANDBOX_SCENARIO_SYMBOL, SANDBOX_SYMBOL]) {
+    if (!new RegExp(`function\\s+${sym}\\s*\\(`).test(ownerSrc)) {
+      out.push({ file: OWNER, reason: `the owner no longer defines ${sym}()` });
+    } else if (!new RegExp(`export\\s*\\{[^}]*\\b${sym}\\b`).test(ownerSrc)) {
+      out.push({ file: OWNER, reason: `${sym}() is defined but not exported` });
+    }
+  }
+  if (!/result\._sandbox\s*===\s*true/.test(ownerSrc)) {
+    out.push({ file: OWNER, reason: 'freezeTripResult no longer refuses a sandbox-marked result' });
+  }
+  return out;
+}
+
 /** The owner must still define the one answer. */
 export function ownerViolations(ownerSrc) {
   if (ownerSrc == null) return [{ file: OWNER, reason: 'the owner is missing' }];
@@ -337,7 +414,10 @@ function main() {
       unguarded: unguardedFindings(findings),
       rowInputs: rowInputFindings(findings),
       adjustKeyReaders: adjustKeyFindings(findings),
+      sandboxBuilds: sandboxBuildFindings(findings),
+      sandboxCallers: sandboxCallers(findings),
       ownerViolations: ownerViolations(ownerSrc),
+      sandboxOwnerViolations: sandboxOwnerViolations(ownerSrc),
     }, null, 2));
     return;
   }
@@ -369,6 +449,12 @@ function main() {
   if (ownerBad.length) {
     for (const v of ownerBad) console.error(`  ✗ ${v.file}: ${v.reason}`);
     console.error('✗ audit-hydration-plan-readers: the one plan answer is gone.');
+    process.exit(1);
+  }
+  const sandboxOwnerBad = sandboxOwnerViolations(ownerSrc);
+  if (sandboxOwnerBad.length) {
+    for (const v of sandboxOwnerBad) console.error(`  ✗ ${v.file}: ${v.reason}`);
+    console.error('✗ audit-hydration-plan-readers: the sandbox boundary is gone.');
     process.exit(1);
   }
   if (total === 0) {
@@ -427,7 +513,25 @@ function main() {
     console.error('  states one figure instead of the card and the pack each reading half of it.');
     process.exit(1);
   }
-  console.log('✓ audit-hydration-plan-readers: every reader asks tripPlanResult (baseline holds)');
+  // The sandbox rule: one resolver, no private copies — and the resolver is
+  // actually asked by something (a rule about a function nobody calls is a
+  // comment with a process exit).
+  const sandboxBad = sandboxBuildFindings(findings);
+  if (sandboxBad.length) {
+    console.error('');
+    console.error(`✗ audit-hydration-plan-readers: ${sandboxBad.length} file(s) build a plan from the dashboard scenario themselves:`);
+    for (const v of sandboxBad) console.error(`  - ${v.file}: ${v.count} call(s), first at line ${v.lines[0]}`);
+    console.error(`  Ask HydrationScenarioCalculator.${SANDBOX_SYMBOL}(draft): it refuses while a trip runs,`);
+    console.error('  so the simulator can never be carried into the active trip.');
+    process.exit(1);
+  }
+  if (!sandboxCallers(findings).length) {
+    console.error(`✗ audit-hydration-plan-readers: no production surface calls ${SANDBOX_SYMBOL}();`);
+    console.error('  either the sandbox lost its one home or the detector stopped matching.');
+    process.exit(1);
+  }
+  console.log('✓ audit-hydration-plan-readers: every reader asks tripPlanResult (baseline holds),'
+    + ' and the sandbox has one home');
   process.exit(0);
 }
 

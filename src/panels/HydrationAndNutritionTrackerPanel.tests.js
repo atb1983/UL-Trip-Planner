@@ -9068,5 +9068,48 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       '\u2026and its two tabs, not the sandbox\u2019s seven (got ' + first.electrolytes + ')');
   });
 
+  // …AND THE SANDBOX IS NEVER A CANDIDATE, even when the plan bridge cannot
+  // answer for this trip (user instruction 2026-11-22: "never carry the dashboard
+  // hydration simulation data into the active trip"). The confirm used to read
+  // the dialled dashboard scenario as a fallback; a trip's snapshot is what every
+  // surface quotes after a restart, so a missing plan answer freezes the trip's
+  // own rows or nothing at all.
+  tester.group('a trip never freezes the sandbox when the plan bridge cannot answer', (t) => {
+    const ROWS = [
+      { name: 'Water Carry 1.1L', item: 'Water Carry', weight: 1100, _hydKey: 'water' },
+      { name: 'Electrolyte Tabs x2', item: 'Electrolyte Tabs', weight: 10, _hydKey: 'electrolytes' }
+    ];
+    const DIALED = { totalWater: 4.4, humanWater: 4.4, totalCalories: 1490, electrolytes: 7, tripDays: 1 };
+    const frozen = [];
+    const bridge = Object.assign(scenarioBridge(), {
+      tripPlanResult() { return null; },
+      frozenTripResult() { return null; },
+      freezeTripResult(result) { frozen.push(result); return true; },
+      readDashboardScenario() { return { temperature: 'hot' }; },
+      dashboardScenario() { return { activity: 'run', temperature: 'hot' }; },
+      calculate() { return DIALED; },
+      deriveHydrationRows() { return ROWS; },
+      resultFromRows() { return { totalWater: 1.1, humanWater: 1.1, electrolytes: 2 }; },
+    });
+    const run = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({}), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: bridge,
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: {
+          addMealRow() { return { changed: true }; },
+          hasRow() { return false; },
+          planSyncState(rows) { return { mode: 'MANUAL', total: (rows || []).length, present: 0, packed: 0, added: false }; },
+        },
+      },
+    });
+    run.api.mount(mkSlot());
+    const bad = frozen.filter((r) => Number(r && r.totalWater) === Number(DIALED.totalWater));
+    t.assert(bad.length === 0,
+      'nothing frozen states the sandbox\u2019s 4.4 L (got ' + JSON.stringify(frozen) + ')');
+    t.assert(frozen.every((r) => Number(r && r.electrolytes) !== Number(DIALED.electrolytes)),
+      'and none quotes its seven tabs');
+  });
+
   process.exit(tester.report() ? 0 : 1);
 })();

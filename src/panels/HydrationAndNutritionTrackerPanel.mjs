@@ -6615,31 +6615,21 @@
       // card's 1.1 L (user report 2026-11-22). Only the user's OWN stepped
       // amounts ride on top of the plan; a drifted pack row is reconciled into
       // the checklist by mount (`_planDriftedFromPack`), never back into the plan.
-      // FREEZE THE PLAN THE CARD IS SHOWING — and in a TRIP that is the trip's
-      // own answer, never the sandbox's. `_planResult` reads the dialled
-      // dashboard scenario only when there is NO trip (`sim ? _simScenario() :
-      // _scenario()`), so a confirm reads `tripPlanResult` (frozen plan, else the
-      // engine on the trip draft, with the user's steps applied) on exactly the
-      // surface a confirm exists on. Freezing the dialled numbers from here put
-      // the SIMULATOR's figures into the trip: the snapshot is what every trip
-      // surface states after a restart, so the opened trip read 4.4 L planned /
+      // FREEZE THE TRIP'S PLAN — `tripPlanResult` (frozen plan, else the engine
+      // on the trip draft, with the user's own steps applied) and nothing else.
+      // This snapshot is what every trip surface quotes after a restart, so the
+      // DASHBOARD SANDBOX is never a candidate (user instruction 2026-11-22:
+      // "never carry the dashboard hydration simulation data into the active
+      // trip"). It used to be one — the confirm read the dialled dashboard
+      // scenario first, which is how an opened trip came to state 4.4 L planned /
       // 124% of the day beside the card's own 1.1 L / 1,000 kcal (user report
-      // 2026-11-22). A trip-less surface has no deploy stamp, so the dialled
-      // branch can only ever apply where the card would have shown it.
+      // 2026-11-22). A surface with no trip has no deploy stamp, so there is
+      // nothing to freeze there; and a bridge that cannot answer for the plan
+      // freezes the trip's own rows below, never a simulation.
       var plan = null;
       if (typeof hsc.tripPlanResult === 'function') {
         try { plan = hsc.tripPlanResult(); } catch (_) { plan = null; }
       }
-      try {
-        if (!plan && !_hasTrip()
-            && typeof hsc.readDashboardScenario === 'function' && hsc.readDashboardScenario()
-            && typeof hsc.dashboardScenario === 'function' && typeof hsc.calculate === 'function') {
-          plan = hsc.calculate(hsc.dashboardScenario());
-          if (plan && typeof hsc.applyPlanAdjust === 'function' && typeof hsc.readPlanAdjust === 'function') {
-            plan = hsc.applyPlanAdjust(plan, hsc.readPlanAdjust());
-          }
-        }
-      } catch (_) { plan = null; }
       var result = null;
       if (plan && typeof plan === 'object') {
         result = {};
@@ -6658,7 +6648,11 @@
         if (_packAdjust.petFood > 0) {
           result.foodKg = Math.round((humanFood + Number(_packAdjust.petFood)) * 1000) / 1000;
         }
-      } else if (typeof hsc.resultFromRows === 'function') {
+      } else if (_hasTrip() && typeof hsc.resultFromRows === 'function') {
+        // A trip that cannot answer through the bridge still freezes from ITS
+        // rows — the same rows the checklist carries. On a trip-less surface the
+        // rows may be the sandbox's, so nothing is frozen at all (there is no
+        // deploy stamp to freeze against either).
         result = hsc.resultFromRows(rows);
       }
       if (!result || !hsc.freezeTripResult(result)) return;
@@ -6669,7 +6663,7 @@
       // checklist kept the pre-freeze 0.7 L until the next repaint.
       if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function'
           && typeof window.CustomEvent === 'function') {
-        window.dispatchEvent(new window.CustomEvent('td:hydration-changed', { detail: { result: result } }));
+        window.dispatchEvent(new window.CustomEvent('td:hydration-changed', { detail: { result: result, trip: true } }));
       }
     } catch (_) { /* no freeze seam → the live plan keeps */ }
   }
@@ -6700,7 +6694,7 @@
       try {
         if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function'
             && typeof window.dispatchEvent === 'function') {
-          window.dispatchEvent(new window.CustomEvent('td:hydration-changed', { detail: { result: next } }));
+          window.dispatchEvent(new window.CustomEvent('td:hydration-changed', { detail: { result: next, trip: true } }));
         }
       } catch (_) { /* the repaint below still states it here */ }
       if (typeof onDone === 'function') { try { onDone(); } catch (_) { /* the panel reports its own failure */ } }

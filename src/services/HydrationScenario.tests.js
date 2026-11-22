@@ -492,6 +492,72 @@ function assert(condition, message) {
     'a new deploy still ignores the recalculated snapshot');
 })();
 
+// A SIMULATION IS NEVER A TRIP'S PLAN (user instruction 2026-11-22: "never carry
+// the dashboard hydration simulation data into the active trip"). The dialled
+// dashboard scenario has ONE home — `sandboxPlanResult` — which refuses while a
+// trip runs and MARKS what it answers, so even a caller that forgets the surface
+// gate cannot freeze a simulation as the trip's recommendation.
+(function theSandboxNeverAnswersForATrip() {
+  const memory = new Map([
+    ['td_shell_designer_draft', JSON.stringify({ origin: 'Sierra', activity: 'hike', durationDays: 1, durationHours: 4, distance: 6, ascent: 200 })],
+    ['td_hydration_scenario', JSON.stringify({ activity: 'run', intensity: 'hard', temperature: 'hot', resupplyDays: 1 })],
+  ]);
+  const store = {
+    getItem: (k) => (memory.has(k) ? memory.get(k) : null),
+    setItem: (k, v) => memory.set(k, String(v)),
+    removeItem: (k) => memory.delete(k),
+  };
+  const window = { NUTRITION_CONFIG, localStorage: store };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+
+  const dash = sandbox.sandboxPlanResult();
+  assert(dash && dash.totalWater > 0,
+    'with no trip the sandbox answers (got ' + JSON.stringify(dash && dash.totalWater) + ')');
+  assert(dash._sandbox === true, 'and MARKS what it answered, so no freeze can adopt it');
+  assert(sandbox.freezeTripResult(dash) === false, 'nothing freezes without a deploy stamp');
+
+  store.setItem('mission_deployed_at', String(Date.now()));
+  assert(sandbox.sandboxPlanResult() === null, 'a running trip has no sandbox to answer for');
+  assert(sandbox.sandboxScenario() === null, '…neither the raw scenario');
+  const live = sandbox.tripPlanResult();
+  assert(live && live.totalWater > 0,
+    'while the trip states its own plan (got ' + JSON.stringify(live && live.totalWater) + ')');
+  assert(!live._sandbox, 'which is not marked as a simulation');
+
+  // …AND A MARKED RESULT IS REFUSED EVEN WHEN IT IS HANDED OVER DIRECTLY.
+  const marked = Object.assign({}, live);
+  Object.defineProperty(marked, '_sandbox', { value: true });
+  assert(sandbox.freezeTripResult(marked) === false, 'the snapshot refuses a simulation');
+  assert(sandbox.frozenTripResult() === null, 'so the trip keeps no simulated plan');
+  assert(sandbox.freezeTripResult(live) === true, 'while its own plan freezes');
+})();
+
+// A SANDBOX SCENARIO NEVER REACHES A TRIP THROUGH THE CARD'S OWN BRANCH either:
+// `sandboxScenario` is the resolver the compact card asks, and it refuses on the
+// same terms as the plan answer above.
+(function sandboxScenarioRefusesWhileATripRuns() {
+  const memory = new Map([
+    ['td_hydration_scenario', JSON.stringify({ activity: 'run', temperature: 'hot' })],
+  ]);
+  const store = {
+    getItem: (k) => (memory.has(k) ? memory.get(k) : null),
+    setItem: (k, v) => memory.set(k, String(v)),
+    removeItem: (k) => memory.delete(k),
+  };
+  const window = { NUTRITION_CONFIG, localStorage: store };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+  assert(sandbox.tripRunning() === false, 'precondition: no trip is running');
+  assert(sandbox.sandboxScenario({}) && sandbox.sandboxScenario({}).temperature === 'hot',
+    'the dialled scenario is the answer with no trip');
+  memory.set('td_shell_mode', 'deployed');
+  assert(sandbox.tripRunning() === true, 'the shell mode is enough to know a trip runs');
+  assert(sandbox.sandboxScenario({}) === null, 'and then the sandbox is not asked at all');
+})();
+
 // User request: the ACTIVE TRIP planner shows REAL trip data, not the
 // interactive sandbox defaults. tripDraftScenario maps the designer draft's
 // vocabulary — durationDays (days), intensity low/mod/high, no explicit

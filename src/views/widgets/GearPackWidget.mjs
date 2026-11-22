@@ -137,7 +137,7 @@ function gearPackMissingMandatory() {
 // Single source of truth for the hydration scenario (AGENTS.md §8 services):
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
 // Hydration & Nutrition planner runs, so checklist and card never drift.
-import { readTripDraftScenario, calculateScenario, deriveHydrationRows, frozenTripResult, tripPlanResult, readPlanAdjust, applyPlanAdjust, dashboardScenario, readDashboardScenario } from '/js/services/HydrationScenario.mjs';
+import { readTripDraftScenario, calculateScenario, deriveHydrationRows, frozenTripResult, tripPlanResult, sandboxPlanResult, readPlanAdjust, applyPlanAdjust } from '/js/services/HydrationScenario.mjs';
 import { FocusTrap } from '/js/focus-trap.mjs';
 import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
 import { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, renderGearPackEditFooter, deadWeightFilterActive, deadWeightSortActive, deadWeightSummary, discoverVisiblePackNames, packListCounts } from '/js/widgets/GearPackEditModal.mjs';
@@ -231,6 +231,12 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // to the live scenario.
   var _gpHydLastResult = null;
   var _gpHydResultSig = null;
+  var _gpHydLastResultTrip = false;
+  // Was that announcement a TRIP's plan? The planner marks one (`detail.trip`),
+  // because the pack may not state a simulated plan for a running trip even when
+  // the announcement arrived from a dashboard-shaped surface (user instruction
+  // 2026-11-22: "never carry the dashboard hydration simulation data into the
+  // active trip").
   // The trip draft, through the ONE key seam (AGENTS §9.1) — the same read the
   // compact hydration card makes at its own mount, because both surfaces now
   // resolve a plan from it.
@@ -252,6 +258,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   function _gpHydOnChange(e) {
     if (e && e.detail && e.detail.result) {
       _gpHydLastResult = e.detail.result;
+      _gpHydLastResultTrip = !!(e.detail && e.detail.trip);
       _gpHydResultSig = _gpHydScenarioSig();
     }
     var live = _gpLiveMounts();
@@ -273,6 +280,38 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   }
 
   /**
+   * Is a TRIP running? Rows in this pack are trip gear, and a trip's plan is
+   * `tripPlanResult` — never the dashboard sandbox.
+   *
+   * `readDashboardScenario` is a "what if" the planner offers on a surface with
+   * NO trip. A starting trip has a deploy stamp BEFORE it has its frozen plan
+   * (the freeze happens on the first paint that can answer for it), and that
+   * gap used to fall through to the dialled scenario — putting the simulator's
+   * figures into a running trip's checklist (user instruction 2026-11-22:
+   * "never carry the dashboard hydration simulation data into the active
+   * trip"). The dashboard keeps its sandbox: with no stamp and no deployed
+   * shell it is the only scenario there is.
+   */
+  function _gpInTrip() {
+    try { if (frozenTripResult()) return true; } catch (_) { /* no seam → ask the stamp */ }
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem('mission_deployed_at');
+        if (raw != null && String(raw).trim() !== '') return true;
+      }
+    } catch (_) { /* the mode below still answers */ }
+    try {
+      if (typeof window !== 'undefined' && window.globalShellMode && window.globalShellMode.currentMode) {
+        return window.globalShellMode.currentMode === 'deployed';
+      }
+      if (typeof window !== 'undefined' && window.localStorage) {
+        return window.localStorage.getItem('td_shell_mode') === 'deployed';
+      }
+    } catch (_) { /* unknown → treat as a dashboard */ }
+    return false;
+  }
+
+  /**
    * The hydration scenario result the AUTO rows derive from: the planner's
    * announced result while the trip scenario it was computed from is still the
    * current one, else a live calculation from the trip draft. One read per
@@ -283,7 +322,8 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     var sig = _gpHydScenarioSig(scen);
     // The planner's own announcement, while the scenario it was computed from is
     // still this one — the freshest statement of the plan there is.
-    if (_gpHydLastResult && _gpHydResultSig && sig && _gpHydResultSig === sig) {
+    if (_gpHydLastResult && _gpHydResultSig && sig && _gpHydResultSig === sig
+        && (!_gpInTrip() || _gpHydLastResultTrip)) {
       // …WITH THE USER'S STEPPED AMOUNTS APPLIED. The announcement states the
       // engine's plan for this trip; the figures the reader stepped into the
       // card are `td_hnp_plan_adjust` on top of it (`applyPlanAdjust`, the same
@@ -313,8 +353,21 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         var frozenPlan = tripPlanResult(draft);
         return frozenPlan || frozen;
       }
-      if (readDashboardScenario()) {
-        return applyPlanAdjust(calculateScenario(dashboardScenario(draft)), readPlanAdjust(draft));
+      // …AND IN A TRIP THE ANSWER STOPS HERE. Questions 1 and 2 above are a
+      // DASHBOARD's, on a surface the user is simulating on; a running trip's
+      // gear follows the trip's plan (`tripPlanResult`: frozen plan, else the
+      // engine on this draft, steps applied). The dialled branch used to sit
+      // above question 3 unconditionally, so a deploy stamp with no snapshot yet
+      // — the exact moment a pack repaints as a trip starts — stated the
+      // simulator's figures in the trip's checklist (user instruction
+      // 2026-11-22: "never carry the dashboard hydration simulation data into
+      // the active trip").
+      if (!_gpInTrip()) {
+        // The ONE sandbox resolver (`HydrationScenario.sandboxPlanResult`): it
+        // refuses while a trip runs and marks what it returns, so the simulator
+        // cannot be imported here even if this gate is ever removed.
+        var sandboxPlan = (typeof sandboxPlanResult === 'function') ? sandboxPlanResult(draft) : null;
+        if (sandboxPlan && typeof sandboxPlan === 'object') return sandboxPlan;
       }
       var plan = tripPlanResult(draft);
       if (plan && typeof plan === 'object') return plan;
