@@ -670,6 +670,67 @@ function _resupplyData() {
   } catch (_) { return null; }
 }
 
+/**
+ * THE TIMELINE'S NEXT RECOMMENDATION, not a plan row's name.
+ *
+ * The card's CTAs said "Water Carry 2.7L · Water logged today": a ROW from the
+ * plan, which is where the water is carried, not when the walker should drink
+ * it. The timeline already spreads the plan over the trip (`intakeAdvice` rows:
+ * "Drink 340 ml" at 09:03) and publishes the next one per kind through
+ * `atTimelineNextIntake` — the same seam Field Mode and the Trip Dialer read —
+ * so this card states that row and its time instead of inventing a schedule
+ * (user request 2026-11-22: "it should say the next water recommendation and
+ * the time … it would be nice to know if and when the user needs to resupply").
+ *
+ * No seam, no advice: a recommendation the timeline did not make would be a
+ * second plan, which is the thing this card must never become.
+ */
+function _nextAdvice(kind) {
+  try {
+    if (typeof window === 'undefined' || typeof window.atTimelineNextIntake !== 'function') return null;
+    var rows = window.atTimelineNextIntake(Date.now(), 8) || [];
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (r && String(r.kind || '') === kind && Number(r.at) > 0) return r;
+    }
+    return null;
+  } catch (_) { return null; }
+}
+
+/** The advice row's clock, worded for a CTA line ("in 34 min · 09:03"). */
+function _adviceWhen(row) {
+  var at = Number(row && row.at) || 0;
+  if (!(at > 0)) return '';
+  var d = new Date(at);
+  var now = new Date();
+  var clock = '';
+  try { clock = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }); } catch (_) { clock = ''; }
+  if (!clock) return '';
+  // Another day is not "at 09:03" to a walker reading this at dusk.
+  var sameDay = d.getFullYear() === now.getFullYear()
+    && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  if (!sameDay) {
+    var day = '';
+    try { day = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); } catch (_) { day = ''; }
+    if (day) clock = day + ' · ' + clock;
+  }
+  var mins = Math.round((at - now.getTime()) / 60000);
+  if (mins > 0 && mins <= 120) {
+    return _t('widget.nearbyTrails.cta.inMins', 'in {mins} min').replace('{mins}', String(mins))
+      + ' · ' + clock;
+  }
+  return _t('widget.nearbyTrails.cta.atTime', 'at {time}').replace('{time}', clock);
+}
+
+/** The advice row's own wording without its "Recommended · " prefix — the
+ *  kicker already says which advice this is, so the title carries the amount or
+ *  the meal. Localised prefixes are cut at the same separator the label uses. */
+function _adviceTitle(row) {
+  var label = String((row && row.label) || '').trim();
+  var cut = label.indexOf(' · ');
+  return cut > 0 ? label.slice(cut + 3) : label;
+}
+
 function _resupplyLineHtml() {
   var d = _resupplyData();
   if (!d) return '';
@@ -696,18 +757,48 @@ function _renderCta(kind, props) {
     if (!rs) return '';
     var sub = _t('widget.nearbyTrails.resupplyNext', 'Resupply · gather {items} before {stop}')
       .replace('{items}', rs.text).replace('{stop}', rs.stop);
-    return '<button type="button" class="wr-cta wr-cta--resupply" data-wr-cta="resupply" aria-label="' + _esc(sub) + '">'
+    // WHEN, not just what: the timeline places the resupply row on the trip's
+    // own clock, so the CTA can answer "if and when" without a second plan.
+    var rsWhen = '';
+    var rsAdvice = _nextAdvice('resupply');
+    if (rsAdvice) rsWhen = _adviceWhen(rsAdvice);
+    var rsSub = rsWhen ? rsWhen + ' · ' + rs.text : rs.text;
+    return '<button type="button" class="wr-cta wr-cta--resupply" data-wr-cta="resupply" data-wr-cta-when="' + _esc(rsWhen) + '" aria-label="' + _esc(sub) + '">'
       + '<span class="wr-cta-icon" aria-hidden="true">📦</span>'
       + '<span class="wr-cta-body">'
       + '<span class="wr-cta-kicker">' + _esc(_t('widget.nearbyTrails.cta.resupply', 'Next resupply')) + '</span>'
       + '<span class="wr-cta-title">' + _esc(rs.stop) + '</span>'
-      + '<span class="wr-cta-sub">' + _esc(rs.text) + '</span>'
+      + '<span class="wr-cta-sub">' + _esc(rsSub) + '</span>'
       + '</span>'
       + '<span class="wr-cta-action">' + _esc(_t('widget.nearbyTrails.cta.plan', 'Plan')) + '</span>'
       + '</button>';
   }
 
   var wantWater = kind === 'water';
+  // THE TIMELINE'S OWN NEXT ADVICE FIRST: "Drink 340 ml · in 34 min · 09:03"
+  // answers both halves of the question, while the plan row below only names
+  // what the pack carries. The plan row stays as the fallback for a trip with
+  // no timeline yet (pre-deploy, or a host without the seam).
+  var advice = _nextAdvice(wantWater ? 'water' : 'food');
+  if (advice) {
+    var advTitle = _adviceTitle(advice);
+    var advWhen = _adviceWhen(advice);
+    var advMl = Math.round(Number(advice.amountMl) || 0);
+    var advAria = _t('widget.nearbyTrails.adviceLogAria', 'Log {what} as taken').replace('{what}', advTitle);
+    if (!advTitle) advTitle = _t(wantWater ? 'widget.nearbyTrails.cta.water' : 'widget.nearbyTrails.cta.food', 'Next water');
+    return '<button type="button" class="wr-cta wr-cta--' + kind + '" data-wr-cta="' + kind + '"'
+      + ' data-wr-cta-advice="' + _esc(advice.key || '') + '" data-wr-cta-ml="' + advMl + '"'
+      + ' data-wr-cta-what="' + _esc(advTitle) + '"'
+      + (wantWater ? ' data-wr-cta-water="1"' : '') + ' aria-label="' + _esc(advAria) + '">'
+      + '<span class="wr-cta-icon" aria-hidden="true">' + (wantWater ? '💧' : '🍽️') + '</span>'
+      + '<span class="wr-cta-body">'
+      + '<span class="wr-cta-kicker">' + _esc(_t(wantWater ? 'widget.nearbyTrails.cta.water' : 'widget.nearbyTrails.cta.food', wantWater ? 'Next water' : 'Next food')) + '</span>'
+      + '<span class="wr-cta-title">' + _esc(advTitle) + '</span>'
+      + (advWhen ? '<span class="wr-cta-sub">' + _esc(advWhen) + '</span>' : '')
+      + '</span>'
+      + '<span class="wr-cta-action">' + _esc(_t('widget.nearbyTrails.cta.log', 'Log')) + '</span>'
+      + '</button>';
+  }
   var rec = _nextPlanRecommendation(props, wantWater);
   if (!rec) {
     // Fallback: show next tagged POI/source as a recommendation if plan has none.
@@ -1034,6 +1125,46 @@ function _wireBodyControls(slotEl, props, cat) {
           if (typeof window !== 'undefined' && window.globalRightInspector
               && typeof window.globalRightInspector.mountPanel === 'function') {
             window.globalRightInspector.mountPanel('hydration-and-nutrition');
+          }
+        } catch (_) {}
+        return;
+      }
+
+      // An ADVICE press logs the timeline's own row: same day store, same key
+      // the row's "Log as taken" writes, so the timeline and this card tick
+      // together instead of keeping two logs of one drink.
+      var adviceKey = btn.getAttribute('data-wr-cta-advice');
+      if (adviceKey) {
+        var advMl = Math.round(Number(btn.getAttribute('data-wr-cta-ml')) || 0);
+        var wasAdv = _planConsumed(adviceKey);
+        _togglePlanConsumed(adviceKey);
+        var nowAdv = _planConsumed(adviceKey);
+        if (advMl > 0 && nowAdv !== wasAdv) {
+          _addIntake(nowAdv ? advMl / 1000 : -advMl / 1000, 0, props);
+          try {
+            if (typeof window !== 'undefined' && window.JournalService) {
+              if (nowAdv && typeof window.JournalService.appendIntake === 'function') {
+                window.JournalService.appendIntake({ kind: 'water', amountMl: advMl, source: 'nearbyTrails' });
+              } else if (!nowAdv && typeof window.JournalService.removeIntake === 'function') {
+                window.JournalService.removeIntake({ kind: 'water', amountMl: advMl, source: 'nearbyTrails', limit: 1 });
+              }
+            }
+          } catch (_) {}
+        }
+        try {
+          if (typeof window !== 'undefined' && window.NotificationCenter
+              && typeof window.NotificationCenter.playSound === 'function') {
+            window.NotificationCenter.playSound('success');
+          }
+        } catch (_) {}
+        _reRender(slotEl, props, cat);
+        try {
+          if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+            var advWhat = btn.getAttribute('data-wr-cta-what')
+              || _t('widget.nearbyTrails.cta.water', 'Next water');
+            var advToast = _t('widget.nearbyTrails.adviceLogged', '✅ {what} logged')
+              .replace('{what}', advWhat);
+            window.globalShowToast(advToast, 'success');
           }
         } catch (_) {}
         return;

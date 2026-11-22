@@ -187,6 +187,12 @@ function createMockElement(tag) {
           const nameM = mCta[0].match(/data-wr-cta-name="([^"]*)"/);
           if (nameM) b.setAttribute('data-wr-cta-name', nameM[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"'));
           if (/data-wr-cta-water="1"/.test(mCta[0])) b.setAttribute('data-wr-cta-water', '1');
+          const adviceM = mCta[0].match(/data-wr-cta-advice="([^"]*)"/);
+          if (adviceM) b.setAttribute('data-wr-cta-advice', adviceM[1]);
+          const mlM = mCta[0].match(/data-wr-cta-ml="(\d+)"/);
+          if (mlM) b.setAttribute('data-wr-cta-ml', mlM[1]);
+          const whatM = mCta[0].match(/data-wr-cta-what="([^"]*)"/);
+          if (whatM) b.setAttribute('data-wr-cta-what', whatM[1].replace(/&amp;/g, '&'));
           btns.push(b);
         }
         this._ctaBtns = btns;
@@ -602,6 +608,58 @@ const tester = new SimpleTester();
     const isoDay = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     const state = JSON.parse(sandbox.localStorage.getItem('td_hnp_consumption_state') || '{}');
     t.assert(state[isoDay] && state[isoDay]['Oats & nuts'] === true, 'clicking food CTA marks meal consumed');
+  });
+
+  // The CTA asked the wrong question (user report 2026-11-22: "it should say
+  // the next water recommendation and the time not just water carry 2.7L").
+  // The plan row names what the bag CARRIES; the timeline already knows WHEN to
+  // drink it, and publishes the next advice through `atTimelineNextIntake`. The
+  // card states that row and its clock, and its Log press writes the SAME key
+  // the timeline's "Log as taken" writes — one advice, one log.
+  await tester.group('13. CTA states the timeline advice and its time', (t) => {
+    const at = Date.now() + (34 * 60 * 1000);
+    const rows = [{
+      at: at, mins: 34, kind: 'water', amountMl: 340,
+      label: 'Recommended · Drink 340 ml', key: 'advice-water-1-340',
+    }];
+    const hsc = {
+      tripDraftScenario: () => ({}),
+      readTripDraftScenario: () => ({}),
+      normalizeScenario: (sc) => sc,
+      calculate: () => ({ humanWater: 0.4, totalWater: 0.4 }),
+      deriveHydrationRows: () => ([{ name: 'Water Carry 0.4L', item: 'Water Carry', weight: 400, _hydKey: 'water' }]),
+    };
+    const { sandbox } = runSandbox({
+      HydrationScenarioCalculator: hsc,
+      mission_deployed_at: Date.now() - (30 * 60 * 1000),
+    });
+    sandbox.window.atTimelineNextIntake = function () { return rows; };
+    sandbox.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      origin: 'Boulder', destination: 'Flatiron', startDate: '2026-11-18T13:48', durationDays: 1, activity: 'hike',
+    }));
+    const slot = createMockElement('div');
+    sandbox.mountNearbyTrailsWidget(slot);
+    const html = slot.innerHTML;
+    t.assert(html.indexOf('data-wr-cta-advice="advice-water-1-340"') !== -1,
+      'the water CTA carries the timeline advice key');
+    t.assert(html.indexOf('Drink 340 ml') !== -1,
+      'the CTA states what to drink and how much, not the row that carries it');
+    t.assert(html.indexOf('in 34 min') !== -1, 'and when — the advice clock');
+
+    const waterCta = slot.querySelectorAll('[data-wr-cta]')
+      .find((b) => b.getAttribute('data-wr-cta') === 'water');
+    t.assert(!!waterCta, 'water CTA is present');
+    if (waterCta) waterCta.trigger('click');
+
+    const d = new Date();
+    const isoDay = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const state = JSON.parse(sandbox.localStorage.getItem('td_hnp_consumption_state') || '{}');
+    t.assert(!!(state[isoDay] && state[isoDay]['advice-water-1-340'] === true),
+      'logging the CTA ticks the timeline\u2019s own row (got ' + JSON.stringify(state[isoDay]) + ')');
+    const map = JSON.parse(sandbox.localStorage.getItem('td_water_intake_log') || '{}');
+    const keys = Object.keys(map);
+    t.assert(keys.length && Number(map[keys[0]].waterL) === 0.34,
+      'and pours its 340 ml into the day log (got ' + (keys.length ? map[keys[0]].waterL : 'none') + ')');
   });
 
   const success = tester.report();
