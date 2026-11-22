@@ -24,7 +24,7 @@
   // Single source of truth for the scenario math (AGENTS.md §8 services):
   // the planner, the Gear Pack companion card and the pack's derived
   // Water/Food/Electrolytes rows all consume HydrationScenario.mjs.
-  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, dashboardScenario, readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, readPlanAdjust, applyPlanAdjust, recalculateTripPlan, resultFromRows, readCarryLimits, writeCarryLimits, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP } from '/js/services/HydrationScenario.mjs';
+  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, dashboardScenario, readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, readPlanAdjust, applyPlanAdjust, recalculateTripPlan, resetPlanAdjust, resultFromRows, readCarryLimits, writeCarryLimits, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP } from '/js/services/HydrationScenario.mjs';
 
   // Canonical gear-checklist write seam: persists, invalidates a confirmed
   // gear pack, re-hydrates the Active Trip chrome and announces
@@ -1807,6 +1807,11 @@
       // engine numbers). The planner owns the action; every other surface
       // follows the announcement it dispatches.
       recalculateTripPlan: recalculateTripPlan,
+      // Forget the stepped amounts: a NEW trip starts from the engine's own
+      // figures (the bucket name is shared, so the figures are not). Exposed on
+      // the owner's bridge for the CREATE TRIP path, which must not name the key
+      // itself (see `audit:hydration-plan-readers`).
+      resetPlanAdjust: resetPlanAdjust,
       // THE trip's plan, one answer: the frozen plan a started trip recommends,
       // else the engine on the trip draft. Every surface that quotes the plan
       // asks this, so none of them can choose a different precedence.
