@@ -1744,6 +1744,14 @@ function splitConsumables(result) {
 // writes, so a NEW trip's stamp stops matching the stored one and the stale
 // snapshot is ignored without needing a teardown hook.
 var FROZEN_PLAN_KEY = 'td_hnp_frozen_plan';
+// The snapshot's SHAPE version. v1 stored only the four pack amounts (the rows
+// it was derived from), so a v1 plan has no calorie figure and can state 0.3 L
+// beside the card's 1.1 L — v2 stores the WHOLE plan with stepped amounts on
+// top. `frozenTripResult` ignores a snapshot that is not v2, so an affected
+// trip re-freezes a complete plan on its next paint instead of quoting the
+// incomplete one forever (user report 2026-11-22: "0.4 L … — Total kcal"
+// beside the card's 1.1 L).
+var FROZEN_PLAN_VERSION = 2;
 
 function deployedStamp(store) {
   try {
@@ -1767,6 +1775,7 @@ function frozenTripResult(store) {
     var raw = st.getItem(FROZEN_PLAN_KEY);
     var data = raw ? JSON.parse(raw) : null;
     if (!data || Number(data.deployStamp) !== stamp || !data.result) return null;
+    if (Number(data.v) !== FROZEN_PLAN_VERSION) return null;
     return data.result;
   } catch (_) { return null; }
 }
@@ -1783,7 +1792,7 @@ function freezeTripResult(result, store) {
     if (frozenTripResult(store)) return false;
     var st = store || ((typeof window !== 'undefined') ? window.localStorage : null);
     if (!st) return false;
-    st.setItem(FROZEN_PLAN_KEY, JSON.stringify({ deployStamp: stamp, at: Date.now(), result: result }));
+    st.setItem(FROZEN_PLAN_KEY, JSON.stringify({ v: FROZEN_PLAN_VERSION, deployStamp: stamp, at: Date.now(), result: result }));
     return true;
   } catch (_) { return false; }
 }
@@ -1844,6 +1853,7 @@ function recalculateTripPlan(draft, store) {
     try { data = JSON.parse(st.getItem(FROZEN_PLAN_KEY) || 'null'); } catch (_) { data = null; }
     var frozenAt = (data && Number(data.at)) || Date.now();
     st.setItem(FROZEN_PLAN_KEY, JSON.stringify({
+      v: FROZEN_PLAN_VERSION,
       deployStamp: stamp,
       at: frozenAt,
       recalculatedAt: Date.now(),
@@ -2046,7 +2056,7 @@ function resupplySummary(result, t) {
   };
 }
 
-export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES,
+export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, FROZEN_PLAN_VERSION, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES,
   DASHBOARD_SCENARIO_KEY, LEGACY_DASHBOARD_SCENARIO_KEY, DASHBOARD_ACTIVE_HOURS, DASHBOARD_PARTY_MAX, DASHBOARD_DAYS_MAX, DEFAULT_COMPANION_WEIGHT, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP,
   readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, dashboardScenario };
 // NOTE: DEFAULTS and ACTIVITIES are re-exported by the service bootstrap layer (window.NUTRITION_CONFIG path).

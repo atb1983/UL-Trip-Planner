@@ -3248,7 +3248,13 @@
       var carried = function (key) {
         for (var i = 0; i < rows.length; i++) {
           if (_adjustKeyForRow(rows[i]) !== key) continue;
-          var v = _adjustValueFor(key, rows);
+          // The user's OWN step, else the PLAN's own row amount. The checklist's
+          // spelling is not restated here: a stale pack row (0.3 L) became the
+          // hero's "0.4 L Total fluids" beside the card's 1.1 L, and the tile
+          // is labelled as the recommendation, not as what the bag holds (user
+          // report 2026-11-22). `_planDriftedFromPack` moves the bag onto the
+          // plan; the plan does not move onto the bag.
+          var v = (_packAdjust[key] != null) ? Number(_packAdjust[key]) : _rowAmount(rows[i]);
           return (isFinite(v) && v > 0) ? v : null;
         }
         return null;
@@ -6546,10 +6552,42 @@
   function _freezePackRows(rows) {
     try {
       var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
-      if (!hsc || typeof hsc.freezeTripResult !== 'function' || typeof hsc.resultFromRows !== 'function') return;
+      if (!hsc || typeof hsc.freezeTripResult !== 'function') return;
       if (typeof hsc.frozenTripResult === 'function' && hsc.frozenTripResult()) return;
-      var result = hsc.resultFromRows(rows);
-      if (!hsc.freezeTripResult(result)) return;
+      // THE RECOMMENDATION IS THE PLAN. The snapshot used to be rebuilt from the
+      // DISPLAY rows (`resultFromRows(rows)`), which (a) dropped every figure a
+      // row does not carry — calories, food, days, the party — and (b) adopted
+      // the checklist's stale spelling, so a pack row of 0.3 L was frozen as
+      // this trip's recommendation and every surface stated 0.4 L beside the
+      // card's 1.1 L (user report 2026-11-22). Only the user's OWN stepped
+      // amounts ride on top of the plan; a drifted pack row is reconciled into
+      // the checklist by mount (`_planDriftedFromPack`), never back into the plan.
+      var plan = null;
+      if (typeof hsc.tripPlanResult === 'function') {
+        try { plan = hsc.tripPlanResult(); } catch (_) { plan = null; }
+      }
+      var result = null;
+      if (plan && typeof plan === 'object') {
+        result = {};
+        for (var pk in plan) {
+          if (Object.prototype.hasOwnProperty.call(plan, pk)) result[pk] = plan[pk];
+        }
+        var human = Number(result.humanWater || result.totalWater || 0);
+        var pet = Number(result.petWater || Math.max(0, Number(result.totalWater || 0) - human));
+        if (_packAdjust.water > 0) human = Number(_packAdjust.water);
+        if (_packAdjust.petWater > 0) pet = Number(_packAdjust.petWater);
+        result.humanWater = human;
+        result.petWater = pet;
+        result.totalWater = Math.round((human + pet) * 100) / 100;
+        if (_packAdjust.tabs > 0) result.electrolytes = Math.round(Number(_packAdjust.tabs));
+        var humanFood = Number(result.humanFoodKg || result.foodKg || 0);
+        if (_packAdjust.petFood > 0) {
+          result.foodKg = Math.round((humanFood + Number(_packAdjust.petFood)) * 1000) / 1000;
+        }
+      } else if (typeof hsc.resultFromRows === 'function') {
+        result = hsc.resultFromRows(rows);
+      }
+      if (!result || !hsc.freezeTripResult(result)) return;
       // The pack derives its rows from this announcement channel: without it the
       // checklist kept the pre-freeze 0.7 L until the next repaint.
       if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function'
