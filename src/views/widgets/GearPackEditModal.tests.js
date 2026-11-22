@@ -198,6 +198,36 @@ assert(metaSpan.textContent === '18 of 18 packed',
   'a refresh re-reads the stage caption instead of keeping the value painted at open (got '
     + metaSpan.textContent + ')');
 metaController.close();
+
+/* ── THE CAPTION IS READ AGAIN AFTER THE FOOTER (user report 2026-11-22: the
+   Edit Pack stage read "27 of 35 packed" over a checklist whose every row was
+   unticked). The footer is where the LIST-SCOPED fraction is computed
+   (`packListCounts` discovers the rows on screen), and it paints inside
+   `onContentChange` — so a caption asked for before that call states whatever
+   the host had left over (the pack's whole universe, on a fresh open). One
+   refresh must leave ONE fraction: the second pass reads what the footer just
+   published. */
+let footerCount = '27 of 35 packed';
+const orderMeta = { edit: footerCount };
+const orderController = context.createGearPackEditModalController({
+  header() { return {}; },
+  modeState() { return { edit: true, deadweight: true, summary: true, def: 'edit' }; },
+  journeyMeta() { return orderMeta; },
+  renderMode() {},
+  // The footer's paint, in one line: this is the list-scoped answer.
+  onContentChange() { orderMeta.edit = '0 of 31 packed'; },
+});
+assert(orderController.open({ slot: { id: 'order-card' } }) === true,
+  'opens a session whose strip starts on the count the host had before the footer');
+const orderSpan = makeNode('span', false);
+orderSpan.setAttribute('data-gp-em-meta', 'edit');
+orderSpan.textContent = footerCount;
+orderController.element().tabs = [orderSpan];
+orderController.refresh();
+assert(orderSpan.textContent === '0 of 31 packed',
+  'the refresh ends on the fraction the footer published, not the one painted before it (got '
+    + orderSpan.textContent + ')');
+orderController.close();
 // The contract is only live if the host supplies it: the strip must carry the
 // `data-gp-em-meta` seam AND the adapter must provide the fresh copy.
 const packWidgetSrc = fs.readFileSync(path.join(__dirname, 'GearPackWidget.mjs'), 'utf8');
@@ -205,6 +235,11 @@ assert(/class="gp-em-jstep-meta" data-gp-em-meta="/.test(packWidgetSrc),
   'each stage caption carries the data-gp-em-meta key the controller rewrites');
 assert(/journeyMeta: function \(\) \{ return _gpJourneyMeta\(\); \}/.test(packWidgetSrc),
   'and the Gear Pack host answers the controller with a fresh journeyMeta()');
+// …and the OTHER half: the caption's input is module state, so a new dialog has
+// to drop the previous pack's fraction (otherwise a fresh checklist opens on the
+// count of the pack the last dialog was looking at).
+assert(/header: function \(\) \{[\s\S]{0,900}_gpEditFooterCounts = null;/.test(packWidgetSrc),
+  'a new dialog clears the previous pack\u2019s caption count before it paints the strip');
 
 // Every class this module EMITS must have a RULE in the stylesheet it injects.
 //
