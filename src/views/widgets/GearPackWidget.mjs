@@ -8375,6 +8375,18 @@ function _gpRunPackAll(names, opts) {
             else if (gearPackIsHydrationPlanName(psk) === true) addPlanName(psk, true);
           }
         } catch (_) { /* the derived list below is still a valid subject */ }
+        // …AND the placeholders that are the only record of a row the plan
+        // packed: a meal is not in the closet, so its ghost IS the row. The
+        // band draws those rows, so the button must reach them — an Unpack all
+        // that skipped a row the section lists leaves the control half true.
+        try {
+          var planGhosts = _getGhostPacked() || {};
+          for (var pgn in planGhosts) {
+            if (!Object.prototype.hasOwnProperty.call(planGhosts, pgn)) continue;
+            var pgEntry = planGhosts[pgn];
+            if (pgEntry && pgEntry.src === 'plan') addPlanName(pgn, false);
+          }
+        } catch (_) { /* the plan's own storage answer stands */ }
         try {
           for (var pmn in _planMealNames) {
             if (Object.prototype.hasOwnProperty.call(_planMealNames, pmn) && _planMealNames[pmn]) addPlanName(pmn, false);

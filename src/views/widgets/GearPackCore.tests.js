@@ -5910,6 +5910,72 @@ async function runTests() {
       'a wrong band is a warning without the reuse stand-in (got ' + JSON.stringify(offBand) + ')');
   });
 
+  // ── Unpacking a PLAN row must not delete the row ────────────────────────
+  await tester.group('unpacking a plan row keeps the row — its placeholder states who wrote it', (t) => {
+    // User report 2026-11-22: "if I unpack all the meal is gone. but we still
+    // have it in the hydration and nutrition". The plan section's Unpack all
+    // writes `set packed:false` per row, and the untick guard deletes the
+    // placeholder of every row it does not recognise as the PLAN's. It asked
+    // `td_gear_plan_rows` alone — while the bulk writers stored the provenance
+    // on the ghost and recorded nothing in that list. The placeholder is the
+    // only thing that DRAWS a meal (it is not in the closet), so deleting it
+    // deleted the row.
+    // The authorship key EXISTS (the plan's water rows recorded it) and simply
+    // does not name the meal: the seed migration only runs on a missing key, so
+    // this is the reported storage, not a first-run one.
+    const storage = {
+      'td_gear_checklist': JSON.stringify({ 'Trail mix & jerky': true }),
+      'td_gear_packed_missing': JSON.stringify({
+        'Trail mix & jerky': { cat: 'Cook & Hydration', sub: 'Food', wt: 420, src: 'plan' },
+      }),
+      'td_gear_plan_rows': JSON.stringify(['watercarry35l']),
+    };
+    const { api } = buildCore({ storage });
+    t.assert(api.gearPackIsPlanRow('Trail mix & jerky') === false,
+      'precondition: the authorship list does not know the row (the reported state)');
+    const res = api.gearPackChecklistMutation('set', { name: 'Trail mix & jerky', packed: false });
+    t.assert(res && res.changed === true, 'the unpack writes');
+    t.assert(api._getPackedState()['Trail mix & jerky'] === false, 'the row reads unpacked');
+    t.assert(!!api._getGhostPacked()['Trail mix & jerky'],
+      'and the placeholder that draws it survives (ghosts: '
+        + JSON.stringify(Object.keys(api._getGhostPacked())) + ')');
+    // The plan band asks the same question when it merges the placeholders, so
+    // the row it drew before the unpack is still the row it draws after it.
+    const drawn = (api._mergeGhostRows([]) || []).map(function (r) { return r.name; });
+    t.assert(drawn.indexOf('Trail mix & jerky') !== -1,
+      'so the plan band still lists the meal the planner lists (drew ' + JSON.stringify(drawn) + ')');
+
+    // The other direction still holds: a row the USER packed drops its
+    // placeholder with its tick — a ghost means "packed and not in closet",
+    // and nothing re-derives the user's own row.
+    const user = buildCore({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Speed Bivy': true }),
+        'td_gear_packed_missing': JSON.stringify({ 'Speed Bivy': { cat: 'Shelter', wt: 210 } }),
+      },
+    });
+    user.api.gearPackChecklistMutation('set', { name: 'Speed Bivy', packed: false });
+    t.assert(!user.api._getGhostPacked()['Speed Bivy'],
+      'a row the user packed still drops its placeholder with its tick');
+
+    // …and the BULK writer records the author, so the list and the placeholder
+    // cannot disagree in the first place.
+    const bulk = buildCore({ storage: {} });
+    bulk.api.gearPackChecklistMutation('packAll', {
+      names: ['Trail mix & jerky'],
+      ghostMeta: {
+        'Trail mix & jerky': { weight: 420, category: 'Cook & Hydration', sub: 'Food', src: 'plan', icon: '\uD83E\uDD5C', qty: 3 },
+      },
+    });
+    t.assert(bulk.api.gearPackIsPlanRow('Trail mix & jerky') === true,
+      'a bulk pack records the plan as the row\u2019s author');
+    t.assert(bulk.api.gearPackPlanRowQty('Trail mix & jerky') === 3,
+      '…with the servings it stands for (got ' + bulk.api.gearPackPlanRowQty('Trail mix & jerky') + ')');
+    bulk.api.gearPackChecklistMutation('set', { name: 'Trail mix & jerky', packed: false });
+    t.assert(!!bulk.api._getGhostPacked()['Trail mix & jerky'],
+      '…so the meal survives the unpack that follows a bulk pack');
+  });
+
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
 }
