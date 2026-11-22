@@ -9165,7 +9165,19 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
               // be dropped for it.
               var rsAt = atFraction((rri + 1) / (advRsLegs.length + 1));
               if (rsAt >= advEnd) continue;
-              add(rsAt, 'intakeAdvice', { kind: 'resupply' });
+              // THE LEG'S OWN LOAD rides the row (user request 2026-11-22):
+              // "collect water and food" named the errand but not the errand's
+              // size, so the amount lived only in the planner. These are the
+              // leg's shortfalls — the same numbers the resupply plan states —
+              // and they go in `vars`, never in `amountMl`, so the row's log key
+              // (kind + stamp + amount) is unchanged for a row already ticked.
+              var rsLeg = advRsLegs[rri] || {};
+              add(rsAt, 'intakeAdvice', {
+                kind: 'resupply',
+                stop: String(rsLeg.nextStopLabel || ''),
+                waterL: Number(rsLeg.waterShortfallL) || 0,
+                foodKg: Number(rsLeg.foodShortfallKg) || 0
+              });
             }
           }
         } catch (_) { /* no picks → the drink rows alone */ }
@@ -10905,6 +10917,28 @@ function atTimelineAdviceLabel(vars) {
     return _atT('at.timeline.advicePetFood', 'Recommended · Feed your pet');
   }
   if (_advKind === 'resupply') {
+    // HOW MUCH, not just what (user request 2026-11-22: "put the resupply's
+    // shortfall amounts (water/food) on the timeline row"). The amounts are the
+    // leg's shortfalls, so a reader can decide whether it is a bottle or a
+    // shopping trip without opening the planner. One key per combination: the
+    // sentence is not built by concatenating words that only make sense in
+    // English word order.
+    var rsWaterL = Number(vars.waterL) || 0;
+    var rsFoodKg = Number(vars.foodKg) || 0;
+    var rsWaterTxt = rsWaterL > 0 ? (Math.round(rsWaterL * 10) / 10) + ' L' : '';
+    var rsFoodTxt = rsFoodKg > 0 ? (Math.round(rsFoodKg * 100) / 100) + ' kg' : '';
+    if (rsWaterTxt && rsFoodTxt) {
+      return _atT('at.timeline.adviceResupplyBoth', 'Resupply · collect {water} of water and {food} of food',
+        { water: rsWaterTxt, food: rsFoodTxt });
+    }
+    if (rsWaterTxt) {
+      return _atT('at.timeline.adviceResupplyWater', 'Resupply · collect {water} of water',
+        { water: rsWaterTxt });
+    }
+    if (rsFoodTxt) {
+      return _atT('at.timeline.adviceResupplyFood', 'Resupply · collect {food} of food',
+        { food: rsFoodTxt });
+    }
     return _atT('at.timeline.adviceResupply', 'Resupply · collect water and food');
   }
   if (_advKind === 'food') {
