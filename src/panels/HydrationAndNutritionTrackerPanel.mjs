@@ -6707,6 +6707,12 @@
   }
 
   var _packAdjust = { water: null, tabs: null, petWater: null, petFood: null };
+  // Did THIS mount already hand the plan's rows to the checklist? The mount does
+  // it when a stepped amount or a drifted plan has to be stated before the first
+  // paint, and the automatic sync runs on the same paint — without this flag it
+  // re-handed the same rows, a second reconcile and a second repaint for one
+  // paint (pinned by "the mount hands the plan rows over once").
+  var _planRowsHanded = false;
   var _ADJUST_STEPS = { water: 0.25, tabs: 1, petWater: 0.1, petFood: 0.01 };
 
   // ── The plan's stepped amounts, PERSISTED ─────────────────────────────────
@@ -9286,7 +9292,11 @@ function _packOpenHtml() {
     // water carry every time I make a change"). `syncPlanRows` renames the row
     // the pack already carries, and the `_packHasMeal` check below then skips
     // it instead of adding a twin.
-    try { _syncDerivedRowsToPack(); } catch (_) { /* the pack owns the write */ }
+    // Not when this paint already handed them (see `_planRowsHanded`): a second
+    // reconcile writes nothing and buys the pack a second repaint.
+    if (!_planRowsHanded) {
+      try { _syncDerivedRowsToPack(); _planRowsHanded = true; } catch (_) { /* the pack owns the write */ }
+    }
     var rows = _bulkSubjectRows() || [];
     var seen = {};
     var added = 0;
@@ -9330,7 +9340,15 @@ function _packOpenHtml() {
    */
   function _syncPackNow() {
     try {
-      if (!_packAvailable()) return 0;
+      // THE BRIDGE IS THE TEST, not `_packAvailable()`. That predicate answers
+      // "does this panel DRAW the pack strip" — false on the dashboard and false
+      // when the gear-manager flag is off — while the checklist can be right
+      // beside the card in either case. Gating the sync on it meant the plan's
+      // MEALS were never handed over there, while the water/electrolyte rows
+      // still appeared (the pack derives those itself): a plan section that
+      // showed the bottles and none of the food (user report 2026-11-22: "also
+      // the meals are missing there"). `_packBridge()` fails closed on its own.
+      if (!_packBridge()) return 0;
       var handed = 0;
       try { handed += _packAllPickedMeals(); } catch (_) { /* no bridge */ }
       try { handed += _packAllPendingRows(); } catch (_) { /* no bridge */ }
@@ -9400,7 +9418,7 @@ function _packOpenHtml() {
       if (!meal) return;
       var label = _mealName(meal);
       if (!label || _packHasMeal(label)) return;
-      if (_addToPack(meal, n, { packed: alsoPack })) added++;
+      if (_addToPack(meal, n, { packed: alsoPack, fromSync: true })) added++;
     });
     return added;
   }
@@ -9446,8 +9464,13 @@ function _packOpenHtml() {
     try {
       // The button is not rendered while the plugin is off, but the pack may be
       // switched off between a paint and a tap — refuse rather than write into
-      // a surface the user cannot see.
-      if (!_packAvailable()) {
+      // a surface the user cannot see. The planner's OWN sync (`fromSync`) asks
+      // the BRIDGE instead: `_packAvailable()` answers "does this panel draw the
+      // pack strip", which is false on the dashboard and when the gear flag is
+      // off, while the checklist can be right beside the card — that gate kept
+      // every picked MEAL off it (user report 2026-11-22: "also the meals are
+      // missing there"). A bridge that is not listening still refuses below.
+      if (!_packAvailable() && !(opts && opts.fromSync)) {
         if (typeof window.globalShowToast === 'function') {
           window.globalShowToast('⚠️ ' + _t('panel.hydrationNutrition.packOff', 'Gear pack is off — enable Gear Manager to pack meals'), 'error');
         }
@@ -10301,6 +10324,7 @@ function _packOpenHtml() {
     // happened to make it. With a checklist present it is handed over at once,
     // so the pack cannot keep drawing the engine's figure over the user's.
     _packAdjust = _readAdjust();
+    _planRowsHanded = false;
     // Only a trip with a stepped amount has anything to hand over: a plain mount
     // must not rewrite the checklist, and a store that holds nothing is not a
     // reason to repaint the pack.
@@ -10310,9 +10334,9 @@ function _packOpenHtml() {
     // a shortfall of the plan it just stopped matching. The drift path pushes the
     // PLAN's rows: there is no step to hand over, only a stale auto row.
     if (stepped && _packBridge()) {
-      try { _syncDerivedRowsToPack(); } catch (_) { /* the pack owns the write */ }
+      try { _syncDerivedRowsToPack(); _planRowsHanded = true; } catch (_) { /* the pack owns the write */ }
     } else if (_planDriftedFromPack() && _packBridge()) {
-      try { _syncDerivedRowsToPack(_derivedPackRows()); } catch (_) { /* the pack owns the write */ }
+      try { _syncDerivedRowsToPack(_derivedPackRows()); _planRowsHanded = true; } catch (_) { /* the pack owns the write */ }
     }
     // ONE listener per panel, re-armed on every mount and released by unmount:
     // the gear checklist's servings stepper announces a press, this panel owns
