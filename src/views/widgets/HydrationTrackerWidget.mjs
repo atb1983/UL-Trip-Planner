@@ -24,7 +24,7 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
 // Row NAMES are the checklist keys, so they come from the same derivation the
 // pack renders (`deriveHydrationRows`) — a private derivation would track a
 // different set and the "in your gear pack" claim would be about nothing.
-import { deriveHydrationRows, resolveTripTempC, DEFAULT_TRIP_TEMP_C, calculateScenario, tripDraftScenario, dashboardScenario, readDashboardScenario } from '/js/services/HydrationScenario.mjs';
+import { deriveHydrationRows, resolveTripTempC, DEFAULT_TRIP_TEMP_C, calculateScenario, tripDraftScenario, dashboardScenario, readDashboardScenario, frozenTripResult } from '/js/services/HydrationScenario.mjs';
 // How far the MEAL plan has got (servings picked + coverage of the day), from
 // the ONE summary the full widget reads too. It calls the panel's own planner
 // over the store's own picks, so this card can state the planner's progress
@@ -934,12 +934,16 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     }
 
     var draft = props.draft || readTripDraft() || {};
-    // WHICH scenario this card states (the card is a dashboard card; the Active
-    // Trip is the only place a trip total belongs):
+    // WHICH scenario this card states:
     //
-    //   • 'trip'  — in the Active Trip, the trip's own total (the trip is the
-    //               authority there and nothing is dialled);
-    //   • 'saved' — on the dashboard, the ONE shared dashboard scenario
+    //   • 'trip'  — the trip's OWN PLAN: while in the Active Trip it is the
+    //               trip's total and nothing is dialled; once a trip is
+    //               deployed it stays the answer on the dashboard too, because
+    //               the dashboard card and the trip must state ONE plan (user
+    //               request 2026-11-22). It is the plan the planner, the Gear
+    //               Pack and the Active Trip already state:
+    //               `frozenTripResult()` — the plan the trip STARTED with;
+    //   • 'saved' — replaced above, plus the ONE shared dashboard scenario
     //               (`dashboardScenario`: this draft + the profile + the stored
     //               patch), stated per day like every other dashboard figure;
     //   • 'draft' — no dialled scenario: the draft through the same engine,
@@ -954,10 +958,18 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     try {
       engineReady = typeof window !== 'undefined' && !!window.NUTRITION_CONFIG;
     } catch (_) { engineReady = false; }
+    // The plan this trip states, if it has started. Read here (not inside a
+    // branch) because BOTH the Active Trip and the dashboard card answer with
+    // it: a dialled dashboard scenario is a sandbox question, and it must not
+    // restate the trip's figures while that trip is running.
+    var frozenPlan = null;
+    try { frozenPlan = frozenTripResult(); } catch (_) { frozenPlan = null; }
     if (engineReady) {
       try {
-        if (_inActiveTrip()) {
-          scen = calculateScenario(tripDraftScenario(draft, { weatherPrimary: true }));
+        if (_inActiveTrip() || frozenPlan) {
+          // No frozen plan yet (deploy stamp set, nothing recorded): the Active
+          // Trip keeps its weather-primary reading of the draft.
+          scen = frozenPlan || calculateScenario(tripDraftScenario(draft, { weatherPrimary: true }));
           scenScope = 'trip';
         } else if (readDashboardScenario()) {
           // The user dialled a scenario in the planner: state THAT one. It used

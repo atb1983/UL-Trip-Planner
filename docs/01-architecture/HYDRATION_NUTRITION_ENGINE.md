@@ -138,7 +138,7 @@ Readers of the trip plan (all through that function or the bridge member of the 
 |---|---|---|
 | Hydration & Nutrition panel | `tripPlanResult` / `frozenTripResult` + `resultFromRows` | the only WRITER of a frozen plan and of stepped amounts |
 | Gear Pack (derived Water Carry / Food / Tabs rows) | `frozenTripResult` → announced `td:hydration-changed` result for this trip → `calculateScenario(readTripDraftScenario())` | identical precedence; the announcement is the panel's own result, never another surface's |
-| Hydration card (compact widget) | dashboard scenario (`dashboardScenario()`) | by design — outside a trip it answers a sandbox question, not the trip's |
+| Hydration card (compact widget) | `frozenTripResult()` → dashboard scenario (`dashboardScenario()`) → draft | a deployed trip's plan wins on the dashboard too; with no trip running the card answers the dialled scenario, per day |
 | Active Trip companion (status chips + per-member) | `tripPlanResult` | was a live recomputation; could disagree mid-trip |
 | Trip Dialer live row / water cell | `tripPlanResult` (via `readHydrationResult` / `readHydrationTargetL`) | same |
 | Water Radar (nearby trails) | `frozenTripResult` → engine with `weatherPrimary: true` | live branch needs the radar's own temperature choice |
@@ -166,6 +166,7 @@ Any change to a constant must come with an assertion that fails at the old value
 | Date | Change |
 |---|---|
 | 2026-11-22 | `tripPlanResult` added as the ONE plan answer; Active Trip, Trip Dialer, Water Radar and journal prefill moved onto it. Gear Pack's trip-list/closet amount fallback removed. |
+| 2026-11-22 | The dashboard hydration card states a deployed trip's frozen plan instead of the dialled dashboard scenario, so the card and the trip share one scenario. |
 | 2026-11-22 | Pet `restWater` 0.9 → 1.5, standard `dWR` 8 → 9 (under-watered dogs). |
 | 2026-11-22 | Altitude tiers applied to water (`altitudeM` on the scenario). |
 | 2026-11-22 | Single-day rest no longer charges sleep (awake day 16 h, night 8 h). |

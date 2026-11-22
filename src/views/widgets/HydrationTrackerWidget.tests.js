@@ -587,6 +587,52 @@ async function runTests() {
       'dashboard: no weather demo-data badge element when a scenario exists (CSS rules may still reference the class)');
   });
 
+  // ONE PLAN ON BOTH SURFACES (user request 2026-11-22): once a trip is
+  // deployed the card must state the plan the TRIP states — the frozen plan the
+  // planner, the Gear Pack and the Active Trip already read — not the dialled
+  // dashboard sandbox. Before this, a started trip's card could quote a
+  // "what if" total while every other surface quoted the plan it deployed.
+  await tester.group('a deployed trip makes the dashboard card state the trip plan', (t) => {
+    const storage = {
+      // A dialled scenario that DISAGREES with the frozen plan, so the assertion
+      // can tell which one the card chose.
+      td_hydration_scenario: JSON.stringify({ activity: 'run', intensity: 'high', temperature: 'hot' }),
+      td_user_profile: JSON.stringify({ weight: 55 }),
+    };
+    const sb = buildSandbox({ storage: storage });
+    sb.sandbox.window.NUTRITION_CONFIG = NUTRITION_CONFIG_STUB;
+    loadWidget(sb.sandbox);
+    const live = sb.sandbox.calculateScenario(sb.sandbox.tripDraftScenario({}));
+    // The plan this trip started with.
+    const frozen = Object.assign({}, live, { totalWater: Math.round((live.totalWater + 3.3) * 10) / 10 });
+    const stamp = 1700000000000;
+    storage.mission_deployed_at = String(stamp);
+    storage.td_hnp_frozen_plan = JSON.stringify({ deployStamp: stamp, at: stamp + 500, result: frozen });
+
+    const dialled = sb.sandbox.calculateScenario(sb.sandbox.dashboardScenario({}));
+    t.assert(dialled.totalWater.toFixed(1) !== frozen.totalWater.toFixed(1),
+      'precondition: the dialled scenario (' + dialled.totalWater.toFixed(1)
+        + ' L) disagrees with the frozen plan (' + frozen.totalWater.toFixed(1) + ' L)');
+
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, {});
+    const html = slot._innerHTML;
+    t.assert(new RegExp('data-bind="ht-amt">' + frozen.totalWater.toFixed(1) + '<').test(html),
+      'the dashboard card states the trip plan (' + frozen.totalWater.toFixed(1) + ' L)');
+    t.assert(!new RegExp('data-bind="ht-amt">' + dialled.totalWater.toFixed(1) + '<').test(html),
+      'and not the dialled scenario (' + dialled.totalWater.toFixed(1) + ' L) while a trip is running');
+    const mini = html.slice(html.indexOf('widget-mini-preview'), html.indexOf('class="ht-root"'));
+    t.assert(mini.indexOf('total') !== -1 && mini.indexOf('per day') === -1,
+      'the plan is a trip total on the card too, not a per-day figure');
+
+    // In the Active Trip the same plan answers, so both surfaces agree in place.
+    sb.sandbox.window.globalShellMode = { currentMode: 'deployed' };
+    const activeSlot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(activeSlot, {});
+    t.assert(new RegExp('data-bind="ht-amt">' + frozen.totalWater.toFixed(1) + '<').test(activeSlot._innerHTML),
+      'the Active Trip card states the same plan (one number, two surfaces)');
+  });
+
   await tester.group('live sync: td:hydration-changed re-mounts the card with the new scenario', (t) => {
     // User request: "sync both in real time, not just when we refresh the
     // app". The scenario service emits td:hydration-changed on every write; the
