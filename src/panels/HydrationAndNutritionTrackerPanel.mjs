@@ -1322,6 +1322,14 @@
       // A STARTED trip's plan is the one it started with (see
       // `HydrationScenario.freezeTripResult`): re-deriving it from a draft that
       // moved mid-trip is how this card and the gear checklist drifted apart.
+      // `tripPlanResult` is that precedence as ONE function, shared with the
+      // compact card, the pack, the Active Trip and the dialer — so this hero
+      // cannot answer a different temperature resolution of the same draft
+      // (user report 2026-11-22: 0.4 L here beside the card's 1.1 L).
+      if (typeof calc.tripPlanResult === 'function') {
+        var plan = calc.tripPlanResult();
+        if (plan) return plan;
+      }
       if (typeof calc.frozenTripResult === 'function') {
         var frozen = calc.frozenTripResult();
         if (frozen) return frozen;
@@ -6484,10 +6492,15 @@
         if (typeof hsc.readTripDraftScenario !== 'function' || typeof hsc.calculate !== 'function') return null;
         // The plan the trip STARTED with wins over a fresh derivation: the
         // recommendation freezes at deploy (see `_freezePackRows`).
-        if (typeof hsc.frozenTripResult === 'function') {
+        if (typeof hsc.tripPlanResult === 'function') {
+          try { result = hsc.tripPlanResult(); } catch (_) { result = null; }
+        }
+        if (!result && typeof hsc.frozenTripResult === 'function') {
           try { result = hsc.frozenTripResult(); } catch (_) { result = null; }
         }
-        if (!result) result = hsc.calculate(_withCarriedWater(hsc.readTripDraftScenario()));
+        if (!result && typeof hsc.readTripDraftScenario === 'function' && typeof hsc.calculate === 'function') {
+          result = hsc.calculate(_withCarriedWater(hsc.readTripDraftScenario()));
+        }
       } else {
         result = _simScenario();
       }
