@@ -149,6 +149,8 @@ Two things are deliberately NOT the plan's answer, and neither may become one:
 - **A checklist spelling** (`Water Carry 0.9L`), which is a step the planner itself recorded — the user's figure, replacing the plan's row amount. Names and amounts outside the checklist are not sources.
 - **A stored `totalList` / closet row.** The Gear Pack's old fallback here is how a `Water Carry 0.3L` could sit in the pack while the card and planner stated `0.9 L + 0.2 L`.
 
+The freeze is not a lock. A trip already running can pick up corrected engine numbers through ONE explicit act — `recalculateTripPlan(draft)` in the same service, published on the bridge, offered by the Hydration & Nutrition panel's plan card (visible only while a frozen plan exists, confirmed with the numbers it replaces). It re-derives the plan from the trip's current details, rewrites this trip's snapshot (the deploy stamp is untouched), and announces `td:hydration-changed` so the Gear Pack and every other listener repaint from the new answer. Nothing else may write the snapshot: readers ask, the owner and this one action write.
+
 Rule for new work: a surface that displays water, food, tabs or the resupply plan calls `tripPlanResult` (or the bridge member). It does not call `calculateScenario(tripDraftScenario(...))` itself — that is the second answer this section exists to prevent.
 
 ## 10. How to audit this
@@ -170,6 +172,7 @@ Any change to a constant must come with an assertion that fails at the old value
 | 2026-11-22 | `tripPlanResult` added as the ONE plan answer; Active Trip, Trip Dialer, Water Radar and journal prefill moved onto it. Gear Pack's trip-list/closet amount fallback removed. |
 | 2026-11-22 | The dashboard hydration card states a deployed trip's frozen plan instead of the dialled dashboard scenario, so the card and the trip share one scenario. |
 | 2026-11-22 | The card's trip branch and the planner's hero both ask `tripPlanResult` — one temperature resolution of one draft. They used to answer `tripDraftScenario(draft, { weatherPrimary: true })` and `readTripDraftScenario()` respectively, so the same day out read 1.1 L beside 0.4 L. |
+| 2026-11-22 | A deployed trip can recalculate its frozen plan (`recalculateTripPlan` + the plan card's "Recalculate plan" action), so a corrected engine reaches a trip already running; the deploy stamp is kept and the new plan is announced on `td:hydration-changed`. |
 | 2026-11-22 | A one-day draft's `durationHours` is its WINDOW, not the `durationDays: 1` placeholder × 8 h: 08:00 → 17:34 (9.57 h) planned 8 h, losing the rest hours inside the outing. |
 | 2026-11-22 | Pet `restWater` 0.9 → 1.5, standard `dWR` 8 → 9 (under-watered dogs). |
 | 2026-11-22 | Altitude tiers applied to water (`altitudeM` on the scenario). |

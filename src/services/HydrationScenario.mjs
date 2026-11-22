@@ -1813,6 +1813,47 @@ function tripPlanResult(draft, store) {
 }
 
 /**
+ * Re-record this trip's plan from the trip's CURRENT details.
+ *
+ * The freeze above exists so a draft that moves mid-trip cannot silently move
+ * the recommendation. It must not also make a CORRECTED engine unreachable: a
+ * trip already running would keep quoting numbers a rate fix has superseded,
+ * with no way back short of ending the trip. This is that way — one explicit
+ * act, from the plan's own owner, that re-derives the plan and rewrites this
+ * trip's snapshot. The deploy stamp is untouched, so the snapshot still belongs
+ * to THIS trip and a new deploy still ignores it.
+ *
+ * Returns the new result, or null when there is nothing to recalculate (the
+ * trip has not started, or no plan was ever recorded for it).
+ */
+function recalculateTripPlan(draft, store) {
+  try {
+    if (!frozenTripResult(store)) return null;
+    var next = (draft && typeof draft === 'object')
+      ? calculateScenario(tripDraftScenario(draft))
+      : calculateScenario(readTripDraftScenario());
+    if (!next || typeof next !== 'object') return null;
+    var stamp = deployedStamp(store);
+    if (!stamp) return null;
+    var st = store || ((typeof window !== 'undefined') ? window.localStorage : null);
+    if (!st) return null;
+    // `at` stays the freeze's own stamp — when the trip's plan was recorded.
+    // `recalculatedAt` is when it was last re-derived, so a reader can tell the
+    // two facts apart.
+    var data = null;
+    try { data = JSON.parse(st.getItem(FROZEN_PLAN_KEY) || 'null'); } catch (_) { data = null; }
+    var frozenAt = (data && Number(data.at)) || Date.now();
+    st.setItem(FROZEN_PLAN_KEY, JSON.stringify({
+      deployStamp: stamp,
+      at: frozenAt,
+      recalculatedAt: Date.now(),
+      result: next,
+    }));
+    return next;
+  } catch (_) { return null; }
+}
+
+/**
  * A scenario result that reproduces the GIVEN rows.
  *
  * The snapshot stores NUMBERS, not names: a name carries a locale and an amount
@@ -2005,7 +2046,7 @@ function resupplySummary(result, t) {
   };
 }
 
-export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, resultFromRows, FROZEN_PLAN_KEY, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES,
+export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES,
   DASHBOARD_SCENARIO_KEY, LEGACY_DASHBOARD_SCENARIO_KEY, DASHBOARD_ACTIVE_HOURS, DASHBOARD_PARTY_MAX, DASHBOARD_DAYS_MAX, DEFAULT_COMPANION_WEIGHT, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP,
   readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, dashboardScenario };
 // NOTE: DEFAULTS and ACTIVITIES are re-exported by the service bootstrap layer (window.NUTRITION_CONFIG path).

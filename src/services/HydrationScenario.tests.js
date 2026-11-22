@@ -373,6 +373,56 @@ function assert(condition, message) {
       + (afterEdit && afterEdit.totalWater) + ')');
 })();
 
+// A DEPLOYED TRIP CAN BE RE-PLANNED ON PURPOSE (user request 2026-11-22): the
+// freeze keeps the recommendation steady mid-trip, but it must not make a
+// corrected engine unreachable for a trip already running. One explicit act
+// re-derives the plan and rewrites this trip's snapshot — the deploy stamp is
+// untouched, so the snapshot still belongs to THIS trip.
+(function recalculateTripPlanRefreshesTheFreeze() {
+  const memory = new Map([
+    ['td_shell_designer_draft', JSON.stringify({ origin: 'Sierra', activity: 'hike', durationDays: 1, durationHours: 4, distance: 6, ascent: 200 })],
+  ]);
+  const store = {
+    getItem: (k) => (memory.has(k) ? memory.get(k) : null),
+    setItem: (k, v) => memory.set(k, String(v)),
+    removeItem: (k) => memory.delete(k),
+  };
+  const window = { NUTRITION_CONFIG, localStorage: store };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+
+  assert(sandbox.recalculateTripPlan() === null,
+    'a trip that has not started has no frozen plan to recalculate');
+
+  const live = sandbox.calculateScenario(sandbox.readTripDraftScenario());
+  store.setItem('mission_deployed_at', String(Date.now()));
+  assert(sandbox.freezeTripResult(live) === true, 'precondition: the started trip froze its plan');
+  const stamp = store.getItem('mission_deployed_at');
+
+  // The engine's numbers are corrected (a longer, harder day), and the freeze
+  // would normally keep the trip on the old figure forever.
+  store.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'Sierra', activity: 'hike', durationDays: 1, durationHours: 9,
+    distance: 24, ascent: 1400, intensity: 'high',
+  }));
+  const corrected = sandbox.recalculateTripPlan();
+  assert(corrected && corrected.totalWater > live.totalWater,
+    'the recalculated plan is the engine\'s current answer (got '
+      + (corrected && corrected.totalWater) + ' vs ' + live.totalWater + ')');
+  assert(sandbox.frozenTripResult().totalWater === corrected.totalWater,
+    'the snapshot holds the recalculated plan');
+  assert(sandbox.tripPlanResult().totalWater === corrected.totalWater,
+    'tripPlanResult states the recalculated plan');
+  assert(store.getItem('mission_deployed_at') === stamp,
+    'recalculating does not re-stamp the deploy (the snapshot stays this trip\'s)');
+
+  // A new trip still ignores the previous snapshot.
+  store.setItem('mission_deployed_at', String(Date.now() + 60000));
+  assert(sandbox.frozenTripResult() === null,
+    'a new deploy still ignores the recalculated snapshot');
+})();
+
 // User request: the ACTIVE TRIP planner shows REAL trip data, not the
 // interactive sandbox defaults. tripDraftScenario maps the designer draft's
 // vocabulary — durationDays (days), intensity low/mod/high, no explicit
