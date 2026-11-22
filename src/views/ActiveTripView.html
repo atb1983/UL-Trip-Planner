@@ -9557,6 +9557,53 @@
     background: rgba(245, 158, 11, 0.09);
     border-radius: 8px;
   }
+  /* A RESUPPLY IS NOT ANOTHER SIP (user request 2026-11-22: "make this more
+     distinct"). It is the one advice row that changes the trip — you stop, refill
+     and carry a new load — yet it rendered as one more tinted line among twenty
+     drinks and meals, so the moment it named was found by reading rather than by
+     looking. It gets the card treatment the other advice rows deliberately do
+     not: a rounded accent panel with a solid rail, a bolder sentence, and a tag
+     that says what it is. The tag is TEXT, not colour, so the distinction
+     survives a monochrome or colour-blind reading; `is-done` still wins with the
+     success rail because a handled resupply is history, not a call to act. */
+  .at-tl-row-resupply {
+    margin: 4px 0;
+    padding: 9px 10px 9px 12px;
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    border-bottom: 1px solid rgba(56, 189, 248, 0.4);
+    border-radius: 10px;
+    background: rgba(56, 189, 248, 0.12);
+    box-shadow: inset 3px 0 0 var(--accent, #38bdf8);
+  }
+  .at-tl-row-resupply .at-tl-text { font-weight: 700; }
+  .at-tl-row-resupply .at-tl-advice-ico { color: var(--accent, #38bdf8); }
+  .at-tl-row-resupply .at-tl-advice-ico svg { width: 15px; height: 15px; }
+  .at-tl-resupply-tag {
+    display: inline-block;
+    margin-right: 5px;
+    padding: 0 5px;
+    border-radius: 5px;
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    background: rgba(56, 189, 248, 0.18);
+    color: var(--accent, #38bdf8);
+    font-size: 9px;
+    font-weight: 850;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    vertical-align: 1px;
+  }
+  .at-tl-row-resupply.is-done {
+    background: rgba(52, 211, 153, 0.1);
+    border-color: rgba(52, 211, 153, 0.35);
+    box-shadow: inset 3px 0 0 var(--success, #34d399);
+  }
+  .at-tl-row-resupply.at-tl-row-action:hover {
+    background: rgba(56, 189, 248, 0.2);
+  }
+  .at-tl-row-resupply.at-tl-row-action:focus-visible {
+    outline: 2px solid var(--accent, #38bdf8);
+    outline-offset: 2px;
+  }
   .at-tl-row.is-late .at-tl-time { color: var(--warning, #f59e0b); }
   .at-tl-row.is-late .at-tl-text { color: var(--warning, #f59e0b); }
   .at-tl-row.is-done .at-tl-text { text-decoration: line-through; color: var(--text-tertiary, #94a3b8); }

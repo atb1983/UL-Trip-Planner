@@ -14699,6 +14699,17 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(/\.at-tl-ico\s*\{[^}]*color: var\(--at-cat/.test(timelineCss)
     && /\.at-tl-filter-ico\s*\{[^}]*color: var\(--at-cat/.test(timelineCss),
     'and the mark in a row and in its pill is tinted by it');
+  // A RESUPPLY IS NOT ANOTHER SIP (user request 2026-11-22: "make this more
+  // distinct"): the one advice row that changes the load is a tinted panel with
+  // a solid rail, a bolder sentence and a text tag — and a logged one turns
+  // success rather than staying a call to act.
+  tester.assert(/\.at-tl-row-resupply\s*\{[^}]*inset 3px 0 0 var\(--accent/.test(timelineCss)
+    && /\.at-tl-row-resupply\.is-done\s*\{[^}]*var\(--success/.test(timelineCss),
+    'a resupply advice row is a panel, and a handled one turns success');
+  tester.assert(/\.at-tl-resupply-tag\s*\{[^}]*text-transform: uppercase/.test(timelineCss),
+    'and it says what it is in TEXT, so the distinction is not colour alone');
+  tester.assert(/\.at-tl-row-resupply\.at-tl-row-action:focus-visible\s*\{[^}]*outline: 2px solid/.test(timelineCss),
+    'the panel keeps a visible focus ring');
   tester.assert(/\.at-tl-now\s*\{[^}]*display: flex/.test(timelineCss)
     && /\.at-tl-now-rule\s*\{[^}]*text-tertiary/.test(timelineCss)
     && /\.at-tl-now\.is-behind \.at-tl-now-rule\s*\{[^}]*var\(--critical/.test(timelineCss),
@@ -15359,6 +15370,13 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     tester.assert(startedAdviceHost.innerHTML.indexOf('at-tl-advice-ico') !== -1
       && startedAdviceHost.innerHTML.indexOf('>Recommended') === -1,
       'whose visible line states the meal, never the word "Recommended"');
+    // The resupply advice carries its own class and its own tag; both are
+    // asserted on the renderer because the row is built per advice kind and the
+    // distinction must follow the KIND, not a fixture's timing.
+    tester.assert(/isResupplyAdvice[\s\S]{0,220}at-tl-row-resupply/.test(atViewSrc),
+      'a resupply advice row is marked as one when the row class is built');
+    tester.assert(/at-tl-resupply-tag[\s\S]{0,200}at\.timeline\.resupplyTag/.test(atViewSrc),
+      'and its tag is a translated word, not a glyph alone');
     // The same rule governs the PLACE rows: a destination before departure
     // states where the trip goes, and offers no check-in it could not record.
     var placeDraft = {

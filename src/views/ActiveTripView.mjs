@@ -11324,7 +11324,14 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       // The start row is the highlighted next action only when the checklist
       // is finished — otherwise the first outstanding check owns the mark.
       var rowNext = waitingForStart && pendingChecks === 0 && !tripHasStarted && row.kind === 'plannedStart';
+      // A RESUPPLY GETS ITS OWN ROW (user request 2026-11-22: "make this more
+      // distinct"): the one advice that changes the trip's load is panel-tinted
+      // and tagged instead of reading as one more sip in the log. The class is
+      // the only switch — the CSS owns how far that goes.
+      var isResupplyAdvice = row.kind === 'intakeAdvice'
+        && String((row.vars && row.vars.kind) || '') === 'resupply';
       var rowCls = 'at-tl-row' + (rowLate ? ' is-late' : (rowDone ? ' is-done' : (rowPending ? ' is-pending' : '')))
+        + (isResupplyAdvice ? ' at-tl-row-resupply' : '')
         + (rowPast ? ' is-past' : '') + (rowNext ? ' is-next' : '');
       var catIco = AT_TIMELINE_CAT_ICON[row.cat || 'plan'] || '';
       // AN INTAKE RECOMMENDATION IS A TAP TARGET (user request 2026-11: "make
@@ -11406,6 +11413,10 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       var innerHtml = '<span class="at-tl-time">' + escapeHtml(when) + '</span>' +
         '<span class="at-tl-ico" aria-hidden="true">' + catIco + '</span>' +
         '<span class="at-tl-text">'
+          + (isResupplyAdvice
+            ? '<span class="at-tl-resupply-tag">'
+              + escapeHtml(_atT('at.timeline.resupplyTag', 'Resupply')) + '</span> '
+            : '')
           + (adviceIcon
             // A BUTTON's accessible name already carries the lead word, so the
             // visually hidden copy is only for the static (pre-start) rows that
