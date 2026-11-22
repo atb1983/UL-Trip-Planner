@@ -788,6 +788,16 @@ function _tdAppendIdeasActions(container, canvasEl, withRefresh) {
     ? tdI18nText('designer.presets.refreshIdeas', 'New ideas') : 'New ideas';
   btn.appendChild(label);
   btn.addEventListener('click', function () {
+    // ASKING FOR IDEAS IS A DECISION (user request 2026-11-22: "the first
+    // suggestion should be the last trip's conditions. but if the user clicks on
+    // new ideas ignore this ok?"). The gear pack holds the basis this trip was
+    // packed against; this press is the one thing that releases it, so the next
+    // render plans on today's forecast. The gear pack owns its storage key — this
+    // surface only asks through the bridge, and a page with no pack is a no-op.
+    try {
+      var gp = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+      if (gp && typeof gp.requestNewRecommendations === 'function') gp.requestNewRecommendations();
+    } catch (_) { /* no pack loaded — nothing to release */ }
     if (!withRefresh) {
       if (typeof tdOpenIdeas === 'function') tdOpenIdeas(canvasEl);
       return;

@@ -419,6 +419,15 @@ async function runTests() {
     const rec = core.api.gearPackRecordedRecommendationInputs();
     t.assert(rec && rec.strategy === 'recommended' && rec.wx.tempLow === 4 && rec.wx.windKmh === 19,
       'the basis this render planned against is readable on its own (got ' + JSON.stringify(rec) + ')');
+
+    // …and "New ideas" is the ONE press that releases it (user request
+    // 2026-11-22), one-shot so a single press releases a single render.
+    t.assert(core.api.gearPackRequestNewRecommendations() === true,
+      'the New ideas press is accepted');
+    t.assert(core.api.gearPackTakeRecommendationBypass() === true,
+      'and the next render sees the release');
+    t.assert(core.api.gearPackTakeRecommendationBypass() === false,
+      'one-shot: the render after that holds the basis again');
   });
 
   // ── A row the trip's SHAPE stopped asking for is REMOVED, not just hidden ──
