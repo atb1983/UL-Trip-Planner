@@ -11535,14 +11535,21 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         adviceIcon = atTimelineAdviceIcon(row.vars || {});
       }
       // WHY A ROW IS INERT (user request 2026-11-20): the gates above already
-      // stop a recommendation or a place being tapped before the trip starts;
-      // this says so, so an unpressable row does not read as a broken one. It
-      // rides the row's own text cell, so it is read with the row it explains.
-      var lockedHint = (!tripHasStarted && (row.kind === 'intakeAdvice'
-          || row.kind === 'destination' || row.kind === 'return'))
-        ? ' \u00B7 <span class="at-tl-locked">'
-          + escapeHtml(_atT('at.timeline.lockedUntilStart', 'Unlocks when the trip starts')) + '</span>'
-        : '';
+      // stop a recommendation or a place being tapped before the trip starts.
+      // A LOCK BADGE says so now (user request 2026-11-23: "just show a lock
+      // badge") — the sentence belonged to the row's content and pushed the
+      // advice it explained aside. The reason is the badge's accessible name,
+      // so a screen reader still hears why and a sighted reader sees a lock.
+      var lockedHint = '';
+      if (!tripHasStarted && (row.kind === 'intakeAdvice'
+          || row.kind === 'destination' || row.kind === 'return')) {
+        var lockWhy = escapeHtml(_atT('at.timeline.lockedUntilStart', 'Unlocks when the trip starts'));
+        lockedHint = ' <span class="at-tl-locked" role="img" aria-label="' + lockWhy
+          + '" title="' + lockWhy + '">'
+          + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+          + '<rect x="4.5" y="10.5" width="15" height="10" rx="2"></rect>'
+          + '<path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"></path></svg></span>';
+      }
       var innerHtml = '<span class="at-tl-time">' + escapeHtml(when) + '</span>' +
         '<span class="at-tl-ico" aria-hidden="true">' + catIco + '</span>' +
         '<span class="at-tl-text">'

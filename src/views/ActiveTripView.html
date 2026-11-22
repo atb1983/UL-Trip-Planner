@@ -9367,6 +9367,20 @@
     vertical-align: -0.16em;
     color: var(--at-cat, currentColor);
   }
+  /* A LOCK BADGE, not a sentence (user request 2026-11-23): the row keeps its
+     own text, and the badge says the action is not available yet — the reason
+     is its accessible name, so the explanation did not disappear with the
+     sentence. Quiet by design: it explains an affordance's absence. */
+  .at-tl-locked {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: -2px;
+    opacity: 0.62;
+  }
+  .at-tl-locked svg {
+    width: 1em;
+    height: 1em;
+  }
   .at-tl-advice-emoji {
     font-size: 1.05em;
   }
