@@ -6828,14 +6828,15 @@
       var row = rows[i];
       if (!row) continue;
       var key = _adjustKeyForRow(row);
+      // THE ROW STATES THE PLAN, not whatever spelling the checklist holds. A
+      // step is persisted for the trip (`td_hnp_plan_adjust`, hydrated into
+      // `_packAdjust` on mount), so the user's OWN figure is still here — but a
+      // checklist row an OLDER plan wrote is not a choice, and adopting it made
+      // the card put "Water Carry 300 g / 0.3 L" under a plan of 1.1 L (user
+      // report 2026-11-22). Drift in the other direction is reconciled by mount
+      // (`_planDriftedFromPack` → `_syncDerivedRowsToPack`): the bag is moved
+      // onto the plan, the plan is never moved onto the bag.
       var value = (key && _packAdjust[key] != null) ? Number(_packAdjust[key]) : null;
-      // A figure this session has NOT stepped is still the pack's if the user
-      // stepped it in an earlier one: the amount persists as the checklist row's
-      // name, and the plan's number is re-derived from a scenario a step never
-      // writes (see `_carriedFromPack`). A pack row the PLAN wrote is the other
-      // case — it can be an older plan's figure — and `_planDriftedFromPack`
-      // reconciles it on mount instead of reporting it as a shortfall.
-      if (key && value == null) value = _carriedFromPack(key, rows);
       // `item` is the row's base label — the name without its amount. Without it
       // the amount cannot be restated ("Water Carry 1.0L 1.3L") and no seam can
       // reconcile the row, so it is derived from the row's own name when the
@@ -6940,8 +6941,8 @@
   /** The stepper value: the user's own figure, or the plan's (the human share). */
   function _adjustValueFor(key, planRows) {
     if (_packAdjust[key] != null) return Number(_packAdjust[key]);
-    var carried = _carriedFromPack(key, planRows);
-    if (carried != null) return carried;
+    // The PLAN's row amount — not the checklist's spelling, for the same reason
+    // `_adjustedDerivedRows` reads the plan (a stale pack row is not a step).
     var rows = planRows || _derivedPackRows() || [];
     for (var i = 0; i < rows.length; i++) {
       if (_adjustKeyForRow(rows[i]) === key) return _rowAmount(rows[i]);
