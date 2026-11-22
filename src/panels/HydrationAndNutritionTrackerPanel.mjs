@@ -12321,6 +12321,15 @@ function _packOpenHtml() {
         return out;
       } catch (_) { return []; }
     };
+    // The rows this planner asks the pack for, at the figures the person stepped
+    // to (`_packAdjust`, hydrated from `td_hnp_plan_adjust`). The pack's plan
+    // section reads its amounts from HERE so the two surfaces state one number:
+    // a checklist spelling the planner did not just write is a leftover from an
+    // older plan, not a step (user report 2026-11-22: the pack drew "Water Carry
+    // 0.3L" under a plan of 0.9 L).
+    HydrationAndNutritionTrackerPanel.packAdjustedRows = function packAdjustedRows() {
+      try { return _adjustedDerivedRows(); } catch (_) { return null; }
+    };
     HydrationAndNutritionTrackerPanel.packWaterL = function packWaterL() {
       try {
         var stepped = Number(_packAdjust.water);
