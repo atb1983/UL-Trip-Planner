@@ -351,8 +351,9 @@ function _packedRowBadges(g) {
  * the category answers "what is this?", and the closet dialog, the optimizer's
  * columns and `audit:gear-parity` all key off it — a plan row IS a Cook &
  * Hydration item. What differs is PROVENANCE, so provenance is what the pack
- * separates: one tinted band per group, above the gear sections, naming the
- * plan and the one rule that is actually different (where the amounts live).
+ * separates: ONE tinted band for the whole list, after the gear sections,
+ * naming the plan and the one rule that is actually different (where the
+ * amounts live).
  * Every row inside still packs and unpacks on its own tick like any other row.
  *
  * `count` is the number of rows the band carries; zero renders nothing, so a
@@ -1861,9 +1862,9 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
     // to be filed into the gear groups by their taxonomy — Water Carry and the
     // tabs under Cook & Hydration, the pets' rows under Companion — so one plan
     // was scattered across the checklist and the reader saw "From your meal
-    // plan" in three different places. They now render in ONE section above
-    // every gear group, in the planner card's own two blocks (meals, then
-    // hydration & essentials), and no gear group carries or counts a plan row.
+    // plan" in three different places. They now render in ONE section AFTER the
+    // gear groups, in the planner card's own two blocks (meals, then hydration &
+    // essentials), and no gear group carries or counts a plan row.
     var planFoodRows = '';
     var planFoodN = 0;
     var planHydRows = '';
@@ -2597,11 +2598,14 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       html += flatRows;
       html += '</div></div>';
     }
-    // The plan section is ONE block above every gear group — the checklist's
-    // own mirror of the planner card. A category filter hides it with the
-    // groups it does not match, exactly as the per-group band did.
+    // The plan section is ONE block AFTER the gear groups (user request
+    // 2026-11-22: "put the Hydration & Nutrition Planner section last in that
+    // gear checklist, usually after the other sections") — the checklist's own
+    // mirror of the planner card, read once you have seen the gear. A category
+    // filter hides it with the groups it does not match, exactly as the
+    // per-group band did.
     if (!(activeFilter && activeFilter !== 'all')) {
-      html = _planSectionHtml(planFoodRows, planFoodN, _tt, planHydRows, planHydN) + html;
+      html += _planSectionHtml(planFoodRows, planFoodN, _tt, planHydRows, planHydN);
     }
     return html || '<div class="gp-empty">No weather-relevant gear found. Add gear in the Gear Closet.</div>';
   }
