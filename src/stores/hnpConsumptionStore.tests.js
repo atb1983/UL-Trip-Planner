@@ -147,6 +147,49 @@ globalThis.window = {
   assert.strictEqual(second.amountMl, -200, 'and the drink it logged');
   assert.strictEqual(journal.removed.label, 'Drink 200 ml', 'scoped to the row it named');
 
+  // ── Applied twice, counted once (the replay's own guarantee) ──
+  var onceRes = S.logConsumption({
+    dateISO: '2026-06-15', itemName: 'advice-water-9-500', consumed: true, amountMl: 500,
+    underName: 'Drink 500 ml', source: 'activeTripTimeline',
+  });
+  assert.strictEqual(onceRes.amountMl, 500, 'the first explicit press logs its drink');
+  var beforeReplay = journal.entries.length;
+  var replay = S.logConsumption({
+    dateISO: '2026-06-15', itemName: 'advice-water-9-500', consumed: true, amountMl: 500,
+    underName: 'Drink 500 ml', source: 'activeTripTimeline',
+  });
+  assert.strictEqual(replay.amountMl, 0, 'a press already in its target state writes no second drink');
+  assert.strictEqual(journal.entries.length, beforeReplay, 'and the log is untouched');
+
+  // ── A REFUSED WRITE IS QUEUED, NOT LOST (user request 2026-11-22) ──
+  // The log is device state, so connectivity never blocks a press; what can is
+  // storage itself. A press storage refuses waits in `td_hnp_intake_queue` and
+  // is replayed when the device can hold it again.
+  var realSetItem = window.localStorage.setItem;
+  var refuse = true;
+  window.localStorage.setItem = function (k, v) {
+    if (refuse && String(k) === 'td_hnp_consumption_state') throw new Error('quota');
+    return realSetItem.call(window.localStorage, k, v);
+  };
+  var queued = S.logConsumption({
+    dateISO: '2026-06-16', itemName: 'advice-water-2-300', consumed: true, amountMl: 300,
+    underName: 'Drink 300 ml', source: 'nearbyTrails',
+  });
+  assert.deepStrictEqual(queued, { consumed: true, amountMl: 0 },
+    'the press still answers with the state the reader asked for');
+  assert.strictEqual(S.pendingIntakePresses(), 1, 'and the press waits for the device to hold it');
+  assert.strictEqual(S.getConsumption('2026-06-16')['advice-water-2-300'], undefined,
+    'nothing was claimed as stored');
+
+  refuse = false;
+  assert.strictEqual(S.flushIntakeQueue(), 1, 'the replay applies it when storage works again');
+  assert.strictEqual(S.getConsumption('2026-06-16')['advice-water-2-300'], true, 'the flag lands');
+  assert.strictEqual(S.pendingIntakePresses(), 0, 'and the queue is drained');
+  assert.strictEqual(S.flushIntakeQueue(), 0, 'a second flush has nothing left to do');
+  assert.strictEqual(S.getConsumption('2026-06-16')['advice-water-2-300'], true,
+    'and replaying twice cannot un-set it');
+  window.localStorage.setItem = realSetItem;
+
   var noVolume = S.logConsumption({ dateISO: '2026-06-15', itemName: 'advice-electrolyte-1-0' });
   assert.deepStrictEqual(noVolume, { consumed: true, amountMl: 0 },
     'a row with no volume is a complete-or-not fact, not a drink');
