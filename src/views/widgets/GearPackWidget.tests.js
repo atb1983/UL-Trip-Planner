@@ -4460,9 +4460,7 @@ async function runTests() {
     // and is not one of the gear tabs. The tabs count the gear groups; the plan's
     // rows are added back here.
     const planStart2 = html.indexOf('data-gp-sub-plan="1"');
-    const firstGroup2 = html.indexOf('class="gp-group"');
-    const planSection = planStart2 === -1 ? ''
-      : (firstGroup2 === -1 ? html.slice(planStart2) : html.slice(planStart2, firstGroup2));
+    const planSection = planStart2 === -1 ? '' : html.slice(planStart2);
     const planRowCount = (planSection.match(/data-gp-item="/g) || []).length
       + (planSection.match(/data-gp-missing="/g) || []).length;
     const allM = /id="countAll">(\d+)</.exec(html);
@@ -15262,21 +15260,23 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // the optimizer and the parity gate all key off it; a plan row IS a Cook &
     // Hydration item. What differs is provenance, so provenance is what the
     // pack separates.
-    // ONE SECTION, ABOVE EVERY GEAR GROUP (user request 2026-11-22: "in the
-    // gear checklist, show a new section called hydratation and nutrition
-    // planner. and there we mirror exactly … stop adding rows in the companion
-    // and cook & hydration"). The plan's rows used to be filed into the gear
-    // groups by taxonomy, which scattered one plan across the checklist and
-    // printed the plan band in several groups at once. The section is now the
-    // list's own mirror of the planner card: one block, before the first gear
-    // group, in the card's own two blocks (meals, then hydration & essentials).
+    // ONE SECTION, LAST IN THE LIST (user request 2026-11-22: "in the gear
+    // checklist, show a new section called hydratation and nutrition planner.
+    // and there we mirror exactly … stop adding rows in the companion and cook &
+    // hydration", then "put the Hydration & Nutrition Planner section last in
+    // that gear checklist, usually after the other sections"). The plan's rows
+    // used to be filed into the gear groups by taxonomy, which scattered one
+    // plan across the checklist and printed the plan band in several groups at
+    // once. The section is now the list's own mirror of the planner card: one
+    // block AFTER the gear groups, in the card's own two blocks (meals, then
+    // hydration & essentials).
     const planStart = html.indexOf('data-gp-sub-plan="1"');
-    const firstGroup = html.indexOf('class="gp-group"');
-    t.assert(planStart !== -1 && firstGroup !== -1 && planStart < firstGroup,
-      'the plan section renders ONCE, above the first gear group');
+    const lastGroupStart = html.lastIndexOf('class="gp-group"');
+    t.assert(planStart !== -1 && lastGroupStart !== -1 && planStart > lastGroupStart,
+      'the plan section renders ONCE, after the last gear group');
     t.assert((html.match(/data-gp-sub-plan="1"/g) || []).length === 1,
       'ONE plan section for the whole checklist — not one per category');
-    const planBand = firstGroup === -1 ? html.slice(planStart) : html.slice(planStart, firstGroup);
+    const planBand = html.slice(planStart);
     t.assert(planBand.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
       && planBand.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
       'Water Carry + Electrolyte Tabs sit INSIDE the plan section');

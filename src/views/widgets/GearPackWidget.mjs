@@ -7050,7 +7050,7 @@ function _gpRunPackAll(names, opts) {
         var _rcRow = _rcList[rcI];
         if (!_rcRow) continue;
         _drawnRows.push(_rcRow);
-        // A tab is a GEAR tab: the plan's rows render in the plan section above
+        // A tab is a GEAR tab: the plan's rows render in the plan section after
         // the groups (`_planSectionHtml`), which states its own count. Counting
         // them here put a number on the Cook & Hydration tab that its group —
         // and its own header — could not show (user report 2026-11-22: the tab
