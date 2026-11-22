@@ -171,9 +171,13 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-meals:focus-visible,.ht-pack-status:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.ht-pack-status:hover{background:rgba(56,189,248,0.1);border-color:rgba(56,189,248,0.35)}'
     + '.ht-pack-status.is-added{background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.34);color:#6ee7b7}'
+    // The packed/total counter beside the label: a pill, not a second sentence.
+    + '.ht-pack-count{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-width:34px;padding:1px 7px;border-radius:999px;font:800 10px/1.5 Inter,system-ui,sans-serif;background:rgba(255,255,255,0.10);border:1px solid rgba(255,255,255,0.16);color:inherit}'
+    + '.ht-pack-status.is-added .ht-pack-count{background:rgba(16,185,129,0.18);border-color:rgba(16,185,129,0.42);color:#a7f3d0}'
     + '.ht-pack-status.is-missing{background:rgba(245,158,11,0.09);border-color:rgba(245,158,11,0.32);color:#fcd34d}'
     + '.ht-meals.is-planned{background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.34);color:#6ee7b7}'
-    + '.ht-meals.is-empty{background:rgba(245,158,11,0.09);border-color:rgba(245,158,11,0.32);color:#fcd34d}'
+    // `is-shopping`: planned, ingredients still to buy — amber, not green.
+    + '.ht-meals.is-empty,.ht-meals.is-shopping{background:rgba(245,158,11,0.09);border-color:rgba(245,158,11,0.32);color:#fcd34d}'
     + '@media (pointer:coarse){.ht-meals,.ht-pack-status,.htw-consumption-row{min-height:44px}}'
     // READINESS — the facts a trip is packed and shopped against (user request
     // 2026-11-20): quiet pills under the doorways.
@@ -711,24 +715,33 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     if (!_inActiveTrip()) return '';
     var sync = _planSync();
     if (!sync || !sync.total) return '';
+    // GREEN MEANS PACKED, not merely filed (user report 2026-11-22: the pill
+    // read "In your gear pack" while the plan's water, electrolyte and food rows
+    // were still unticked). `sync.added` only said the rows were ON the list —
+    // true the moment the planner writes them, unpacked — so a green pill could
+    // sit over a pack nobody had filled. The state is now the ticks: every row
+    // ticked → green, otherwise amber with the real count.
+    var allPacked = sync.packed >= sync.total;
+    var packedTxt = _t('widget.hydration.packLinePacked', '{packed} of {total} packed')
+      .replace('{packed}', String(sync.packed)).replace('{total}', String(sync.total));
     var txt, cls;
-    if (sync.added) {
-      txt = _t('widget.hydration.packLineAdded', 'In your gear pack');
-      // The packed count is a separate fact (the user's own ticks); it is
-      // stated only once there is one, so the resting line stays short.
-      if (sync.packed > 0) {
-        txt += ' · ' + _t('widget.hydration.packLinePacked', '{packed} of {total} packed')
-          .replace('{packed}', sync.packed).replace('{total}', sync.total);
-      }
+    if (allPacked) {
+      txt = _t('widget.hydration.packLineAdded', 'In your gear pack') + ' · ' + packedTxt;
       cls = ' is-added';
-    } else if (sync.partial) {
+    } else if (sync.present > 0 || sync.packed > 0) {
       txt = _t('widget.hydration.packLinePartial', '{present} of {total} in your gear pack')
-        .replace('{present}', sync.present).replace('{total}', sync.total);
+        .replace('{present}', String(sync.present)).replace('{total}', String(sync.total))
+        + ' · ' + packedTxt;
       cls = ' is-missing';
     } else {
       txt = _t('widget.hydration.packLineMissing', 'Not in your gear pack yet — add it in the planner');
       cls = ' is-missing';
     }
+    // The counter badge: the same verdict as a number, so the pill can be read
+    // at a glance without parsing the sentence. aria-hidden because the text it
+    // duplicates is right beside it (and lands in the button's aria-label).
+    var countHtml = '<span class="ht-pack-count" data-ht-pack-count="' + sync.packed + '/' + sync.total + '" aria-hidden="true">'
+      + sync.packed + '/' + sync.total + '</span>';
     // Same label the full planner's pack CTA uses — one doorway, one name.
     var openLabel = _t('widget.hydration.packOpenPackAria', 'Open the Gear Pack');
     var openAria = openLabel + ' — ' + txt;
@@ -738,6 +751,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       + ' title="' + _esc(openLabel) + '" aria-label="' + _esc(openAria) + '">'
       + '<span class="ht-pack-ico" aria-hidden="true">' + _ico('svgPack') + '</span>'
       + '<span class="ht-pack-status-txt">' + _esc(txt) + '</span>'
+      + countHtml
       + '<span class="ht-pack-chev" aria-hidden="true">›</span>'
       + '</button>';
   }

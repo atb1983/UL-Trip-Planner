@@ -1107,8 +1107,10 @@ async function runTests() {
       'the meal progress is a control (its doorway into the planner)');
     t.assert(slot._innerHTML.indexOf('3 servings · 50% of the day') !== -1,
       'it names the planner’s servings and coverage');
-    t.assert(slot._innerHTML.indexOf('class="ht-meals is-planned"') !== -1,
-      'a planned trip is styled as planned, not as pending');
+    // No shopping seam in this fixture, so the ingredients' bought state is
+    // unknown — and an unknown buy state is not green (user report 2026-11-22).
+    t.assert(slot._innerHTML.indexOf('class="ht-meals is-shopping"') !== -1,
+      'a planned trip with an unknown shopping state is amber, never green');
     t.assert(/aria-label="Open the meal planner — 3 servings picked, 50% of the day covered"/.test(slot._innerHTML),
       'the accessible name states the same two numbers');
     // The collapsed card's own sub line names the FOOD too (user request:
@@ -1172,30 +1174,39 @@ async function runTests() {
     // pack reads: the checklist map (td_gear_checklist) and htfp_pack_mode.
     const plainT = function (k, f) { return f; };
 
-    // ── AUTO: the plan owns the rows, so they are in the pack ──
+    // ── AUTO with nothing ticked is NOT green (user report 2026-11-22) ──
+    // The pill used to go green as soon as the planner had written the rows,
+    // which is exactly when they are still unpacked — a green status over an
+    // empty bag. Green is the ticks now, so an AUTO pack with no ticks says so.
     const auto = buildAtSandbox({});
     const slotAuto = buildMockSlot();
     auto.sandbox.window.mountHydrationTrackerWidget(slotAuto, { draft: { activity: 'hike' } });
     t.assert(auto.planRows.length >= 2, 'plan derives water + food rows (precondition)');
-    t.assert(slotAuto._innerHTML.indexOf('class="ht-pack-status is-added"') !== -1,
-      'AUTO mode states the rows are in the pack');
-    t.assert(slotAuto._innerHTML.indexOf('In your gear pack') !== -1,
-      'the added line reads "In your gear pack"');
-    t.assert(/<button type="button" class="ht-pack-status is-added" data-ht-pack-link="1"/.test(slotAuto._innerHTML),
-      'the line is a BUTTON that opens the Gear Pack (user request), styled as the status row');
+    t.assert(slotAuto._innerHTML.indexOf('class="ht-pack-status is-added"') === -1,
+      'AUTO with nothing packed is not green');
+    t.assert(slotAuto._innerHTML.indexOf('class="ht-pack-status is-missing"') !== -1,
+      '…it is stated as pending');
+    t.assert(/<button type="button" class="ht-pack-status is-missing" data-ht-pack-link="1"/.test(slotAuto._innerHTML),
+      'the line is a BUTTON that opens the Gear Pack, styled as the status row');
     t.assert(slotAuto._innerHTML.indexOf('</button><div class="ht-pack-status') === -1,
       'one line only — it replaced the old non-interactive div');
-    t.assert(slotAuto._innerHTML.indexOf('packed') === -1,
-      'no packed count before the user has packed anything');
+    t.assert(slotAuto._innerHTML.indexOf('data-ht-pack-count="0/' + auto.planRows.length + '"') !== -1,
+      'the counter badge states 0 of ' + auto.planRows.length + ' packed');
 
-    // ── packed count rides the same line once the user ticks rows ──
+    // ── every row ticked → green, with the counter at total ──
     const packedMap = {};
     auto.planRows.forEach(function (r) { packedMap[r.name] = true; });
     auto.storage['td_gear_checklist'] = JSON.stringify(packedMap);
     const slotPacked = buildMockSlot();
     auto.sandbox.window.mountHydrationTrackerWidget(slotPacked, { draft: { activity: 'hike' } });
+    t.assert(slotPacked._innerHTML.indexOf('class="ht-pack-status is-added"') !== -1,
+      'every row packed is green');
+    t.assert(slotPacked._innerHTML.indexOf('In your gear pack') !== -1,
+      'the green line reads "In your gear pack"');
     t.assert(slotPacked._innerHTML.indexOf(' · ' + auto.planRows.length + ' of ' + auto.planRows.length + ' packed') !== -1,
-      'packed rows are counted on the same line (' + auto.planRows.length + ' of ' + auto.planRows.length + ')');
+      'packed rows are counted on the same line');
+    t.assert(slotPacked._innerHTML.indexOf('data-ht-pack-count="' + auto.planRows.length + '/' + auto.planRows.length + '"') !== -1,
+      'and the counter badge agrees with the sentence');
 
     // ── MANUAL: the user owns the list, so PRESENCE is the answer ──
     const manualSolo = buildAtSandbox({ 'htfp_pack_mode': 'MANUAL' });
@@ -1217,17 +1228,28 @@ async function runTests() {
     t.assert(slotPart._innerHTML.indexOf('1 of ' + manualPart.planRows.length + ' in your gear pack') !== -1,
       'a partially added pack is counted (1 of ' + manualPart.planRows.length + ')');
 
+    // Rows ON the list but UNTICKED are the case the user reported: they are
+    // "in the pack" by filing and not packed, so the pill must not be green.
     const manualAll = buildAtSandbox({ 'htfp_pack_mode': 'MANUAL' });
     const allMap = {};
-    // Presence, not packed state: the planner writes added rows as UNPACKED.
     manualAll.planRows.forEach(function (r) { allMap[r.name] = false; });
     manualAll.storage['td_gear_checklist'] = JSON.stringify(allMap);
     const slotAll = buildMockSlot();
     manualAll.sandbox.window.mountHydrationTrackerWidget(slotAll, { draft: { activity: 'hike' } });
-    t.assert(slotAll._innerHTML.indexOf('class="ht-pack-status is-added"') !== -1,
-      'MANUAL + all rows added (unpacked) reads as in the pack');
+    t.assert(slotAll._innerHTML.indexOf('class="ht-pack-status is-added"') === -1,
+      'MANUAL + every row added but none packed is NOT green');
+    t.assert(slotAll._innerHTML.indexOf('0 of ' + manualAll.planRows.length + ' packed') !== -1,
+      '…it states the real ticks (0 of ' + manualAll.planRows.length + ' packed)');
     t.assert(slotAll._innerHTML.indexOf('Not in your gear pack yet') === -1,
       'the missing sentence is gone once every row is there');
+
+    // Tick them and the same list turns green.
+    manualAll.planRows.forEach(function (r) { allMap[r.name] = true; });
+    manualAll.storage['td_gear_checklist'] = JSON.stringify(allMap);
+    const slotAllPacked = buildMockSlot();
+    manualAll.sandbox.window.mountHydrationTrackerWidget(slotAllPacked, { draft: { activity: 'hike' } });
+    t.assert(slotAllPacked._innerHTML.indexOf('class="ht-pack-status is-added"') !== -1,
+      'ticking every plan row turns the pill green');
 
     // ── plugin off: no pack to be in ──
     const pluginOff = buildAtSandbox({ 'plugin_gearManager': 'false' });

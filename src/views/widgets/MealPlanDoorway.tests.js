@@ -55,13 +55,25 @@ globalThis.window = {
   assert.strictEqual(mealPlanLineHtml(null, t, esc), '', 'no brief → no line');
   assert.strictEqual(mealPlanLineHtml(undefined, t, esc), '', 'undefined is no brief too');
 
-  // ── A planned trip ──────────────────────────────────────────────────────
+  // ── A planned trip, shopping not confirmed ──────────────────────────────
+  // Green means BOUGHT (user report 2026-11-22: the row was green while it
+  // printed "3 ingredients to buy"). With no shopping seam the claim cannot
+  // be made, so a plan alone stays amber.
   const planned = mealPlanLineHtml({ servings: 4, coveragePct: 62, hasPicks: true }, t, esc);
-  assert.ok(planned.includes('class="ht-meals is-planned"'), 'a planned trip is styled as planned');
+  assert.ok(planned.includes('class="ht-meals is-shopping"'),
+    'a plan with no shopping seam is not green');
   assert.ok(planned.includes('4 servings · 62% of the day'), 'the panel’s two numbers are the line');
   assert.ok(planned.includes('aria-label="Open the meal planner — 4 servings picked, 62% of the day covered"'),
     'and the accessible name says the same thing');
   assert.ok(planned.includes('data-ht-meals="1"'), 'the line is the control the card wires');
+
+  // ── Green only once every ingredient is bought ─────────────────────────
+  const bought = mealPlanLineHtml({ servings: 4, coveragePct: 62, hasPicks: true }, t, esc, { total: 5, toBuy: 0 });
+  assert.ok(bought.includes('class="ht-meals is-planned"'), 'all ingredients bought → green');
+  assert.ok(bought.includes('All ingredients bought'), 'and the line states it');
+  const shopping = mealPlanLineHtml({ servings: 4, coveragePct: 62, hasPicks: true }, t, esc, { total: 5, toBuy: 3 });
+  assert.ok(shopping.includes('class="ht-meals is-shopping"'), 'ingredients still to buy → amber');
+  assert.ok(shopping.includes('3 ingredients to buy'), 'and the line states the count');
 
   // ── A single serving ────────────────────────────────────────────────────
   // "1 servings" is the card talking about one meal in the plural.
