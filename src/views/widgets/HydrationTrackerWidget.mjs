@@ -151,8 +151,6 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-fuel-caption{font-size:8.5px;color:var(--text-tertiary,#64748b);font-weight:800;letter-spacing:0.6px;text-transform:uppercase}'
     // The scenario line is a CAPTION, not a control: it names the activity,
     // duration and pace the two numbers were computed from.
-    + '.ht-intensity{display:flex;align-items:center;gap:7px;margin-top:0;padding:0 2px;color:var(--text-secondary,#94a3b8);font-size:9.5px;line-height:1.35;font-weight:700}'
-    + '.ht-intensity-ico{display:inline-flex;align-items:center;justify-content:center;font-size:12px;line-height:1;color:var(--text-tertiary,#64748b);flex:0 0 auto}'
     // THE TWO DOORWAYS, SIDE BY SIDE. They were four full-width rows sharing a
     // box; the pack and the meal plan are peers (both are "the plan, made
     // real"), so they get one row of equal cards. `grid-auto-flow: column`
@@ -1134,9 +1132,9 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
             : _t('widget.hydration.fuelPerDay', 'Fuel per day')) + '</span>'
         + '</div>'
       + '</div>'
-      // The scenario line is a CAPTION: it names the activity, duration and
-      // pace the two figures were computed from, and is not tappable.
-      + '<div class="ht-intensity"><span class="ht-intensity-ico" aria-hidden="true">' + _ico('svgActivity') + '</span><span>' + _esc(hData.label) + '</span></div>'
+      // The scenario caption ("Hike · 2h · 0,11 L/h") is not rendered (user
+      // request 2026-11-22: hide it). The figures it described still come from
+      // that scenario — it was only a restatement of the inputs under them.
       // ── THE TWO DOORWAYS, SIDE BY SIDE ──────────────────────────────────
       // They used to be four full-width rows stacked under the numbers. The
       // meal plan and the gear pack are peers ("the plan, made real"), so they
