@@ -698,12 +698,15 @@ function _renderCta(kind, props) {
     var next = sources[0] || null;
     if (!next) return '';
     var detail = next.name + (next.km != null ? ' · ' + _fmtKm(next.km) : '');
+    var fallbackSub = next.km != null
+      ? (wantWater ? _t('widget.nearbyTrails.poiAhead', '{km} ahead').replace('{km}', _fmtKm(next.km)) : _fmtKm(next.km))
+      : _t(wantWater ? 'widget.nearbyTrails.waterSource' : 'widget.nearbyTrails.foodSource', wantWater ? 'Water source' : 'Food source');
     return '<div class="wr-cta wr-cta--' + kind + '" role="status">'
       + '<span class="wr-cta-icon" aria-hidden="true">' + (wantWater ? '💧' : '🍽️') + '</span>'
       + '<span class="wr-cta-body">'
       + '<span class="wr-cta-kicker">' + _esc(_t(wantWater ? 'widget.nearbyTrails.cta.water' : 'widget.nearbyTrails.cta.food', wantWater ? 'Next water' : 'Next food')) + '</span>'
       + '<span class="wr-cta-title">' + _esc(next.name) + '</span>'
-      + '<span class="wr-cta-sub">' + _esc(next.km != null ? _fmtKm(next.km) + (wantWater ? ' ahead' : '') : (wantWater ? 'Water source' : 'Food source')) + '</span>'
+      + '<span class="wr-cta-sub">' + _esc(fallbackSub) + '</span>'
       + '</span>'
       + '</div>';
   }
@@ -743,8 +746,8 @@ function _renderNearbyPois(props) {
   if (!all.length) {
     var started = _tripStarted();
     var emptyCopy = started
-      ? 'No water points on this route yet. Tag waypoints on the map.'
-      : 'No water points tagged yet. Before you leave, mark sources on the route map.';
+      ? _t('widget.nearbyTrails.emptyLive', 'No water points on this route yet. Tag waypoints on the map.')
+      : _t('widget.nearbyTrails.emptyPreTrip', 'No water points tagged yet. Before you leave, mark sources on the route map.');
     return '<div class="wr-pois"><div class="wr-pois-head"><span class="wr-pois-title">' + _esc(_t('widget.nearbyTrails.nearbyPois', 'Nearby POIs')) + '</span></div>'
       + '<div class="wr-empty-cat" role="status">' + _esc(emptyCopy) + '</div></div>';
   }
