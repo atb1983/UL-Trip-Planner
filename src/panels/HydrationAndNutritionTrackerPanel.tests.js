@@ -5775,6 +5775,32 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     });
   }
 
+  tester.group('Auto-fill counts the picks already on the trip instead of stacking a second day', (t) => {
+    // User report 2026-11-23: "why autofill is adding too much? when I reset and
+    // I autofill again it shows the correct amount." A meal picked from the list
+    // is a TRIP pick (`setSelectionCount`), not a day serving, so the day plan is
+    // empty while the card already shows food. The fill measured an empty day and
+    // wrote a whole second day beside it (3,990 kcal against a 1,200 kcal day).
+    const writes = [];
+    const store = mkMealLibrary({
+      listLibrary() { return [HOT_MEAL, COLD_BFAST, COLD_DINNER]; },
+      // Four servings of the 500 kcal breakfast = the whole 2,000 kcal day.
+      getSelection() { return { cold1: 4 }; },
+      getDayPlan() { return {}; },
+      setDayServings(trip, id, day, n) { writes.push([id, day, n]); return true; },
+      setSelectionCount() { return true; },
+    });
+    const { api } = autoFillPanel(store);
+    const slot = mkSlot();
+    api.mount(slot);
+    slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-autofill]'
+      ? { getAttribute: () => '1' } : null) } });
+    t.assert(!writes.some((w) => w[1] === 0),
+      'the day the trip\u2019s picks already fill gets no second fill (writes: ' + JSON.stringify(writes) + ')');
+    t.assert(writes.some((w) => w[1] === 1),
+      'while the still-empty day is filled as before');
+  });
+
   tester.group('Auto-fill gives every meal time its best fit, once', (t) => {
     const sel = {};
     const writes = [];
