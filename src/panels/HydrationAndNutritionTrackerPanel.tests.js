@@ -5086,13 +5086,14 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
 
   await tester.group('a stepped amount is what the panel states after a fresh paint', (t) => {
     // The same report's second half: closing and reopening showed the old value.
-    // A step persists as the checklist row's NAME, so a fresh paint must read it
-    // back through the pack rather than fall back to the plan figure.
+    // The step persists in the PANEL's own record for the trip
+    // (`td_hnp_plan_adjust`), which mount hydrates — so a fresh paint starts at
+    // the person's figure, not the plan one.
     const ROWS = [
       { name: 'Water Carry 0.4L', weight: 400, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'water' },
     ];
     const { api } = loadPanel({
-      storage: withTrip(),
+      storage: withTrip({ 'td_hnp_plan_adjust': JSON.stringify({ 'trip:1': { water: 0.7 } }) }),
       bridges: {
         MealLibrary: packStore({}), MealPlanner: mkMealPlanner(),
         HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS.slice(); } }),
@@ -5114,6 +5115,41 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         + ((html.match(/hnp-pack-adj-val[^>]*>[^<]*/g) || ['none']).join(' | ')) + ')');
     t.assert(html.indexOf('hnp-pack-adj-val" aria-live="polite">0.4 L') === -1,
       'not at the plan figure it was stepped away from');
+  });
+
+  // User report 2026-11-22: "why only 0.3L water carry?" — the plan stated
+  // 1.1 L while the checklist still held an OLDER plan's 300 g, and the card
+  // adopted the bag's figure. A row the checklist holds is not a step: only
+  // `td_hnp_plan_adjust` records the person's own amount, so the plan stands
+  // here and mount moves the bag onto it (`_planDriftedFromPack`).
+  await tester.group('a stale checklist row cannot replace the plan amount (user report 2026-11-22)', (t) => {
+    const ROWS = [
+      { name: 'Water Carry 1.1L', item: 'Water Carry', weight: 1100, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'water' },
+    ];
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({}), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS.slice(); } }),
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: {
+          addMealRow() { return { changed: true }; },
+          hasRow() { return true; },
+          planSyncState() { return { mode: 'AUTO', total: 1, present: 1, packed: 0, added: false }; },
+          syncPlanRows() { return { changed: false }; },
+          // The pack's spelling: an older plan's figure, never stepped by hand.
+          carriedRowFor() { return { name: 'Water Carry 0.3L', grams: 300 }; },
+        },
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    const html = api.getContent();
+    t.assert(html.indexOf('aria-live="polite">1.1 L') !== -1,
+      'the stepper states the plan amount (got '
+        + ((html.match(/hnp-pack-adj-val[^>]*>[^<]*/g) || ['none']).join(' | ')) + ')');
+    t.assert(html.indexOf('aria-live="polite">0.3 L') === -1,
+      'and not the checklist row an older plan wrote');
   });
 
   tester.group('a step MOVES the spelling the checklist already carries', (t) => {
@@ -8594,18 +8630,17 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and the removed meal is not re-added by the same paint');
   });
 
-  // THE STEPPER STARTS FROM WHAT THE PACK CARRIES (user report: "when I added a
+  // THE STEPPER STARTS FROM THE PERSON'S FIGURE (user report: "when I added a
   // unit from 1 to 2. in the gear checklist I still see x1 only. we need to sync
-  // pls"). A step is persisted as the checklist row's name and this card's
-  // adjustment is session state, so a fresh paint used to snap back to the plan's
-  // figure and the two surfaces stated different amounts for one row. The pack
-  // owns that parse and answers through its bridge; the planner reads it.
-  await tester.group('a stepped amount survives a repaint — the pack\u2019s figure is the start', (t) => {
+  // pls"). A step is persisted for the trip in `td_hnp_plan_adjust` and hydrated
+  // on mount, so a fresh paint starts at it instead of snapping back to the
+  // plan's figure.
+  await tester.group('a stepped amount survives a repaint — the person\u2019s figure is the start', (t) => {
     const ROWS = [
       { name: 'Electrolyte Tabs x5', item: 'Electrolyte Tabs', weight: 25, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'electrolytes' },
     ];
     const { api } = loadPanel({
-      storage: withTrip(),
+      storage: withTrip({ 'td_hnp_plan_adjust': JSON.stringify({ 'trip:1': { tabs: 2 } }) }),
       bridges: {
         MealLibrary: packStore({}), MealPlanner: mkMealPlanner(),
         HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS; } }),
