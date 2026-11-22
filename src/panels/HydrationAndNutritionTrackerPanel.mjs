@@ -5167,6 +5167,27 @@
         if (m.slot) daySlot[k][String(m.slot)] = true;
       }
     });
+    // PICKS THAT ARE NOT DAY-SERVED STILL FEED THE DAY (user report 2026-11-23:
+    // "why autofill is adding too much? when I reset and I autofill again it
+    // shows the correct amount"). A meal added from the list is a TRIP pick
+    // (`setSelectionCount`), not a day serving, so `getDayPlan` knew nothing
+    // about it: the fill measured an empty day and wrote a whole second day
+    // beside food that was already there (3,990 kcal against a 1,200 kcal day).
+    // With no day plan at all, the trip's picks ARE the day being filled — that
+    // is the same list the card draws — so they are counted, and the fill only
+    // tops up the deficit.
+    var _anyDayServed = false;
+    for (var _dd = 0; _dd < days; _dd++) { if (dayKcal[_dd] > 0) { _anyDayServed = true; break; } }
+    if (!_anyDayServed) {
+      Object.keys(sel).forEach(function (id) {
+        var n = Number(sel[id]) || 0;
+        if (!(n > 0)) return;
+        var m = _mealById(id);
+        if (!m) return;
+        dayKcal[0] += (Number(m.kcal) || 0) * n;
+        if (m.slot) daySlot[0][String(m.slot)] = true;
+      });
+    }
     // A meal time served on one day is not served by the SAME meal on the next
     // while the library offers another option (user: "if multiple days, try to
     // add a bit of variation so the meals aren´t always the same").
