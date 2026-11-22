@@ -684,18 +684,32 @@ function _getStartsInSecs(draft) {
 }
 
 // Real hydration summary — single source of truth: the HydrationScenario
-// module's tripDraftScenario + calculateScenario, exposed on the existing
-// window.HydrationScenarioCalculator bridge (set by the HydrationTrackerFull
-// widget). Returns null when the planner hasn't loaded yet, so the widget
-// degrades gracefully instead of duplicating the scenario math.
+// module, exposed on the existing window.HydrationScenarioCalculator bridge
+// (set by the HydrationTrackerFull widget). Returns null when the planner hasn't
+// loaded yet, so the widget degrades gracefully instead of duplicating the
+// scenario math.
+//
+// The plan it reads is `tripPlanResult` — the frozen plan a STARTED trip
+// recommends, else the engine on the trip draft — not `calculate(tripDraft)`. A
+// live recomputation here meant this card could state a trip total the planner,
+// the pack and the compact card had already moved past, which is the second
+// answer (user report 2026-11-22) this file is otherwise careful to avoid.
 function _getHydrationSummary(draft) {
   try {
     if (typeof window === 'undefined' || !window.HydrationScenarioCalculator) return null;
-    var trip = (typeof window.HydrationScenarioCalculator.tripDraftScenario === 'function')
-      ? window.HydrationScenarioCalculator.tripDraftScenario(draft || {})
-      : null;
-    if (!trip) return null;
-    var r = window.HydrationScenarioCalculator.calculate(trip);
+    var hsc = window.HydrationScenarioCalculator;
+    var r = null;
+    if (typeof hsc.tripPlanResult === 'function') {
+      r = hsc.tripPlanResult(draft || {});
+    } else {
+      // A partial boot / test stub that predates the seam still answers from the
+      // engine, exactly as this card did before.
+      var trip = (typeof hsc.tripDraftScenario === 'function')
+        ? hsc.tripDraftScenario(draft || {})
+        : null;
+      if (!trip) return null;
+      r = hsc.calculate(trip);
+    }
     if (!r || typeof r.totalWater !== 'number') return null;
     return {
       water: r.totalWater,

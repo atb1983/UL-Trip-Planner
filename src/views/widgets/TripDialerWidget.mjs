@@ -2552,10 +2552,19 @@ function readHnpLive(draft, packedL) {
   return out;
 }
 
+// The plan the planner, the pack and the compact card state: `tripPlanResult`
+// (the frozen plan a started trip recommends, else the engine on the trip
+// draft). Recomputing `calculate(tripDraftScenario(...))` here made this cell a
+// second answer to the same question, which is how a mid-trip draft edit could
+// move the dialer's water while the checklist kept the plan it deployed with.
 function readHydrationResult(draft) {
   try {
     if (typeof window === 'undefined' || !window.HydrationScenarioCalculator) return null;
     var hsc = window.HydrationScenarioCalculator;
+    if (typeof hsc.tripPlanResult === 'function') {
+      var p = hsc.tripPlanResult(draft || {});
+      return (p && typeof p === 'object') ? p : null;
+    }
     if (typeof hsc.tripDraftScenario !== 'function' || typeof hsc.calculate !== 'function') return null;
     var r = hsc.calculate(hsc.tripDraftScenario(draft || {}));
     return (r && typeof r === 'object') ? r : null;
@@ -5861,7 +5870,7 @@ function mountTripDialerWidget(slotEl, props) {
     // a fabricated pace/sun/water reading).
     var sunState = readSunState(wData, locale);
     var sunTxt = sunState.txt;
-    var scen = (typeof window !== 'undefined' && window.HydrationScenarioCalculator && typeof window.HydrationScenarioCalculator.tripDraftScenario === 'function' && typeof window.HydrationScenarioCalculator.calculate === 'function') ? window.HydrationScenarioCalculator.calculate(window.HydrationScenarioCalculator.tripDraftScenario(draft || {})) : null;
+    var scen = readHydrationResult(draft);
     var waterTxt = (!scen || typeof scen.totalWater !== 'number' || !(scen.totalWater > 0)) ? '—' : (Math.round(scen.totalWater * 10) / 10) + 'L';
     // THE LIVE ROW STATES THE HYDRATION PLAN (user request 2026-11-21): water as
     // LOGGED of PACKED — plus the resupply stops the legs need — and meals as

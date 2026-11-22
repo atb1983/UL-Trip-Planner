@@ -226,6 +226,15 @@ function _scenarioResult() {
     // the next leg need", and a dialled dashboard scenario is a different
     // question. (The old saved-scenario fallback here was dead code — it sat in
     // an `else` after this call — and the widget-side state it read is gone.)
+    //
+    // The same precedence every other surface uses: a started trip's frozen
+    // plan (`tripPlanResult`) first, else the engine — here with the radar's
+    // own `weatherPrimary` temperature choice, which is the only reason this
+    // call does not go through `tripPlanResult` itself.
+    if (typeof hsc.frozenTripResult === 'function') {
+      var frozen = hsc.frozenTripResult();
+      if (frozen) return frozen;
+    }
     return hsc.calculate(hsc.tripDraftScenario({}, { weatherPrimary: true })) || null;
   } catch (_) { return null; }
 }
@@ -260,8 +269,16 @@ function _planWaterLiters(props) {
   } catch (_) { /* unreadable record — the engine answers */ }
   try {
     var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
-    if (!hsc || typeof hsc.calculate !== 'function' || typeof hsc.tripDraftScenario !== 'function') return null;
-    var scen = hsc.calculate(hsc.tripDraftScenario(draft)) || {};
+    if (!hsc) return null;
+    // `tripPlanResult`: the frozen plan a started trip recommends, else the
+    // engine on the trip draft — the SAME answer the card and the pack state,
+    // so this intake row cannot recommend water the plan no longer holds.
+    var scen = null;
+    if (typeof hsc.tripPlanResult === 'function') {
+      scen = hsc.tripPlanResult(draft) || {};
+    } else if (typeof hsc.calculate === 'function' && typeof hsc.tripDraftScenario === 'function') {
+      scen = hsc.calculate(hsc.tripDraftScenario(draft)) || {};
+    } else { return null; }
     if (typeof scen.humanWater === 'number' && isFinite(scen.humanWater) && scen.humanWater > 0) return scen.humanWater;
     return (typeof scen.totalWater === 'number' && isFinite(scen.totalWater)) ? scen.totalWater : null;
   } catch (_) { return null; }
@@ -635,8 +652,15 @@ function _nearestPoiHtml(props, catId) {
 function _resupplyData() {
   try {
     var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
-    if (!hsc || typeof hsc.calculate !== 'function' || typeof hsc.readTripDraftScenario !== 'function') return null;
-    var res = hsc.calculate(hsc.readTripDraftScenario()) || {};
+    if (!hsc) return null;
+    // One precedence (`tripPlanResult`), so the next leg's shortfall is the
+    // shortfall of the plan the trip is actually carrying.
+    var res = null;
+    if (typeof hsc.tripPlanResult === 'function') {
+      res = hsc.tripPlanResult() || {};
+    } else if (typeof hsc.calculate === 'function' && typeof hsc.readTripDraftScenario === 'function') {
+      res = hsc.calculate(hsc.readTripDraftScenario()) || {};
+    } else { return null; }
     var rs = res.resupply;
     if (!rs || !rs.totalResupplyPoints || !Array.isArray(rs.legsNeedingResupply)) return null;
     var leg = null;
@@ -794,9 +818,15 @@ function _planLogItems(props) {
   var draft = _readDraft(props) || {};
   try {
     var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
-    if (hsc && typeof hsc.tripDraftScenario === 'function' && typeof hsc.calculate === 'function'
-        && typeof hsc.deriveHydrationRows === 'function') {
-      var rows = hsc.deriveHydrationRows(hsc.calculate(hsc.tripDraftScenario(draft)), _t) || [];
+    if (hsc && typeof hsc.deriveHydrationRows === 'function'
+        && (typeof hsc.tripPlanResult === 'function'
+          || (typeof hsc.tripDraftScenario === 'function' && typeof hsc.calculate === 'function'))) {
+      // The plan the pack and the card state (`tripPlanResult`), so the water
+      // row here names the same amount — frozen plan when the trip has started.
+      var planRes = (typeof hsc.tripPlanResult === 'function')
+        ? hsc.tripPlanResult(draft)
+        : hsc.calculate(hsc.tripDraftScenario(draft));
+      var rows = hsc.deriveHydrationRows(planRes, _t) || [];
       for (var i = 0; i < rows.length; i++) {
         var r = rows[i] || {};
         if (r._hydKey !== 'water' || !r.name) continue;

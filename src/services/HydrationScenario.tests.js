@@ -292,6 +292,48 @@ function assert(condition, message) {
   assert(sandbox.frozenTripResult() === null, 'a new deploy stamp ignores the previous trip plan');
 })();
 
+// ONE ANSWER FOR EVERY SURFACE (user request 2026-11-22): `tripPlanResult` is
+// the frozen plan a started trip recommends, else the engine on the trip draft.
+// The Active Trip chips, the Trip Dialer's water cell, the Water Radar and the
+// journal prefill used to recompute the engine themselves and could state a
+// different trip total than the planner and the pack.
+(function tripPlanResultIsTheOneAnswer() {
+  const memory = new Map([
+    ['td_shell_designer_draft', JSON.stringify({ origin: 'Sierra', activity: 'hike', duration: 6 })],
+  ]);
+  const store = {
+    getItem: (k) => (memory.has(k) ? memory.get(k) : null),
+    setItem: (k, v) => memory.set(k, String(v)),
+    removeItem: (k) => memory.delete(k),
+  };
+  const window = { NUTRITION_CONFIG, localStorage: store };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+
+  const live = sandbox.tripPlanResult();
+  const direct = sandbox.calculateScenario(sandbox.readTripDraftScenario());
+  assert(live && live.totalWater === direct.totalWater,
+    'before the trip starts, the plan is the engine on the trip draft (got '
+      + (live && live.totalWater) + ' vs ' + direct.totalWater + ')');
+
+  store.setItem('mission_deployed_at', String(Date.now()));
+  assert(sandbox.freezeTripResult({ totalWater: 4.2, humanWater: 3.8 }) === true,
+    'precondition: the started trip records its plan');
+  const plan = sandbox.tripPlanResult();
+  assert(plan && plan.totalWater === 4.2,
+    'a started trip states the frozen plan, not a live recomputation (got '
+      + (plan && plan.totalWater) + ')');
+
+  // The draft moving mid-trip changes nothing: that is the whole point of the
+  // freeze, and it is the answer every caller of this function now receives.
+  store.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Sierra', activity: 'run', duration: 12, temperature: 32 }));
+  const afterEdit = sandbox.tripPlanResult();
+  assert(afterEdit && afterEdit.totalWater === 4.2,
+    'a mid-trip draft edit cannot move the plan the trip states (got '
+      + (afterEdit && afterEdit.totalWater) + ')');
+})();
+
 // User request: the ACTIVE TRIP planner shows REAL trip data, not the
 // interactive sandbox defaults. tripDraftScenario maps the designer draft's
 // vocabulary — durationDays (days), intensity low/mod/high, no explicit

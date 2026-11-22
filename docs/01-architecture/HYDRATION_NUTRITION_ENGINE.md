@@ -123,7 +123,35 @@ Fuel is sized as `ceil(days) × boilsPerDay × 4 g` with 10 % headroom, and the 
 4. **Pet weight is linear.** Canine resting energy scales with `kg^0.75` and water with surface area; the model says so in the config and has not been re-based, because that moves every dog at once.
 5. **Legacy twin.** `src/services/NutritionService.mjs` still carries its own copy of the formulas for its callers. It reads the same fixture, so the constants cannot diverge, but the arithmetic can.
 
-## 9. How to audit this
+## 9. One plan, one answer — who reads what
+
+The engine is only half the contract. The other half is that every surface asks the **same question**: *what does this trip's plan state?* That question has exactly one answer function, `tripPlanResult(draft)` in `src/services/HydrationScenario.mjs` (published as `window.HydrationScenarioCalculator.tripPlanResult`):
+
+| Order | Source | When |
+|---|---|---|
+| 1 | `frozenTripResult()` | the trip is deployed — the plan it STARTED with (`td_hnp_frozen_plan`, anchored to `mission_deployed_at`) |
+| 2 | `calculateScenario(tripDraftScenario(draft))` | no deploy stamp — the engine on the trip draft |
+
+Readers of the trip plan (all through that function or the bridge member of the same name):
+
+| Surface | Reads | Note |
+|---|---|---|
+| Hydration & Nutrition panel | `tripPlanResult` / `frozenTripResult` + `resultFromRows` | the only WRITER of a frozen plan and of stepped amounts |
+| Gear Pack (derived Water Carry / Food / Tabs rows) | `frozenTripResult` → announced `td:hydration-changed` result for this trip → `calculateScenario(readTripDraftScenario())` | identical precedence; the announcement is the panel's own result, never another surface's |
+| Hydration card (compact widget) | dashboard scenario (`dashboardScenario()`) | by design — outside a trip it answers a sandbox question, not the trip's |
+| Active Trip companion (status chips + per-member) | `tripPlanResult` | was a live recomputation; could disagree mid-trip |
+| Trip Dialer live row / water cell | `tripPlanResult` (via `readHydrationResult` / `readHydrationTargetL`) | same |
+| Water Radar (nearby trails) | `frozenTripResult` → engine with `weatherPrimary: true` | live branch needs the radar's own temperature choice |
+| Journal day prefill | `tripPlanResult` | entries created after deploy must not open on a different plan |
+
+Two things are deliberately NOT the plan's answer, and neither may become one:
+
+- **A checklist spelling** (`Water Carry 0.9L`), which is a step the planner itself recorded — the user's figure, replacing the plan's row amount. Names and amounts outside the checklist are not sources.
+- **A stored `totalList` / closet row.** The Gear Pack's old fallback here is how a `Water Carry 0.3L` could sit in the pack while the card and planner stated `0.9 L + 0.2 L`.
+
+Rule for new work: a surface that displays water, food, tabs or the resupply plan calls `tripPlanResult` (or the bridge member). It does not call `calculateScenario(tripDraftScenario(...))` itself — that is the second answer this section exists to prevent.
+
+## 10. How to audit this
 
 ```bash
 node src/services/HydrationScenario.tests.js   # engine math, pinning the constants' effects
@@ -133,10 +161,11 @@ npm run validate-config -- --validate-only     # fixture against its schema
 
 Any change to a constant must come with an assertion that fails at the old value — the tests name the constant they pin, so a silent retune shows up as a red test rather than a quiet planning change.
 
-## 10. Change log
+## 11. Change log
 
 | Date | Change |
 |---|---|
+| 2026-11-22 | `tripPlanResult` added as the ONE plan answer; Active Trip, Trip Dialer, Water Radar and journal prefill moved onto it. Gear Pack's trip-list/closet amount fallback removed. |
 | 2026-11-22 | Pet `restWater` 0.9 → 1.5, standard `dWR` 8 → 9 (under-watered dogs). |
 | 2026-11-22 | Altitude tiers applied to water (`altitudeM` on the scenario). |
 | 2026-11-22 | Single-day rest no longer charges sleep (awake day 16 h, night 8 h). |

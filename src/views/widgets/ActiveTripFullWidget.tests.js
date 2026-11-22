@@ -3263,6 +3263,44 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'hydration plugin OFF: status chips row stays for the route chip');
   });
 
+  // ONE PLAN, ONE ANSWER (user report 2026-11-22): the status chips quote the
+  // frozen plan a started trip recommends, so they must read `tripPlanResult`.
+  // Recomputing `calculate(tripDraftScenario(...))` here made this card state a
+  // trip total the planner, the pack and the compact card had moved past.
+  await tester.group('trip status reads the ONE plan seam (tripPlanResult), not a live recomputation', (t) => {
+    const sb = buildSandbox({ storage: {
+      'td_shell_designer_draft': JSON.stringify({ name: 'Sierra Loop', origin: 'Yosemite', activity: 'hike', durationDays: 1, distance: 24, routeId: 'r1' }),
+      'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+      'mission_deployed_at': String(Date.now() - 3600 * 1000),
+    } });
+    sb.sandbox.window.tdFormatDuration = function (d) { return d + 'd'; };
+    sb.sandbox.window.tdFormatLocation = function (v, fb) { return v || fb || ''; };
+    sb.sandbox.window.HydrationScenarioCalculator = {
+      tripDraftScenario: function () { return { duration: 4, activity: 'hike' }; },
+      calculate: function () {
+        return { totalWater: 3.4, totalCalories: 1850, electrolytes: 4, foodKg: 0.8 };
+      },
+      tripPlanResult: function () {
+        // What a started trip froze: the plan it deployed with.
+        return { totalWater: 4.2, totalCalories: 2400, electrolytes: 6, foodKg: 0.9 };
+      },
+    };
+    sb.sandbox.window.SavedRoutesPanel = {
+      getRoutes: function () {
+        return [{ id: 'r1', distance: 24, waypoints: [{ name: 'Trailhead', distance: 0, elevation: 2000 }] }];
+      },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountActiveTripFull(slot, { state: 'active' });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('💧 4.2L') !== -1 && html.indexOf('💧 3.4L') === -1,
+      'the water chip states the frozen plan (got ' + (html.match(/💧[^<]*/) || ['none'])[0] + ')');
+    t.assert(html.indexOf('🍎 2,400 kcal') !== -1 && html.indexOf('🍎 1,850 kcal') === -1,
+      'and so do the kcal and tab chips');
+    t.assert(html.indexOf('🧂 6 tabs') !== -1, 'the electrolyte chip reads the same plan');
+  });
+
   // User request: the footer Emergency SOS button shows the profile's
   // emergency contact (same td_user_profile source as atHydrateHeroSos) —
   // or a warning + setup shortcut when unset. The shortcut opens the

@@ -708,12 +708,20 @@ function hydrateJournalFromTrip(state) {
     // (draft-level values below still apply).
     var hydPlan = null;
     try {
-      if (typeof window !== 'undefined' && window.HydrationScenarioCalculator &&
-          typeof window.HydrationScenarioCalculator.calculate === 'function') {
-        var scIn = (typeof window.HydrationScenarioCalculator.tripDraftScenario === 'function')
-          ? window.HydrationScenarioCalculator.tripDraftScenario(draft)
-          : draft;
-        hydPlan = window.HydrationScenarioCalculator.calculate(scIn) || null;
+      var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+      if (hsc) {
+        // `tripPlanResult`: the frozen plan a started trip recommends, else the
+        // engine on the draft. Journal entries are created for a trip that may
+        // already be deployed, so pre-filling them from a live recomputation
+        // would open the day with a different plan than the trip states.
+        if (typeof hsc.tripPlanResult === 'function') {
+          hydPlan = hsc.tripPlanResult(draft) || null;
+        } else if (typeof hsc.calculate === 'function') {
+          var scIn = (typeof hsc.tripDraftScenario === 'function')
+            ? hsc.tripDraftScenario(draft)
+            : draft;
+          hydPlan = hsc.calculate(scIn) || null;
+        }
       }
     } catch (_) { hydPlan = null; }
     var daily = _journalDailyForecast(draft);
