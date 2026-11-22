@@ -13360,8 +13360,42 @@ async function runTests() {
     ]);
     const dupList = JSON.parse(sbDup.storage['td_gear_checklist'] || '{}');
     const waterNames = Object.keys(dupList).filter(function (n) { return n.indexOf('Water Carry') === 0; });
-    t.assert(waterNames.length === 2 && dupList['Water Carry 3.4L'] === false && dupList['Water Carry 4.0L'] === true,
-      'one base collapses to the plan\u2019s name plus the user\u2019s ticked row (got ' + JSON.stringify(waterNames) + ')');
+    // A TICKED plan row is a stale AMOUNT too (user request 2026-11-22: "clean
+    // the stale plan-row keys out of the stored gear checklist when the plan
+    // changes amounts"). Its tick moves onto the plan's spelling; the key the
+    // plan no longer states is removed, so one base keeps one row.
+    t.assert(waterNames.length === 1 && dupList['Water Carry 3.4L'] === true,
+      'one base keeps exactly the plan\u2019s spelling, with the tick carried onto it (got '
+        + JSON.stringify(waterNames) + ' / ' + JSON.stringify(dupList) + ')');
+  });
+
+  await tester.group('a plan row the plan stopped asking for is cleaned out of the checklist', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'htfp_pack_mode': 'MANUAL',
+        'td_gear_checklist': JSON.stringify({
+          'Water Carry 0.9L': true,
+          'Food Rations 0.10kg': true,
+          Tent: true,
+        }),
+        'td_gear_packed_missing': JSON.stringify({
+          'Food Rations 0.10kg': { cat: 'Cook & Hydration', sub: 'Food', wt: 100 },
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.gearPackChecklistProgress.syncPlanRows([
+      { name: 'Water Carry 0.9L', item: 'Water Carry', weight: 900, category: 'Cook & Hydration', sub: 'Hydration' },
+    ]);
+    const list = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(list['Food Rations 0.10kg'] === undefined,
+      'the old plan row is gone, tick included (got ' + JSON.stringify(list) + ')');
+    t.assert(list['Water Carry 0.9L'] === true, 'the current amount keeps its tick');
+    t.assert(list['Tent'] === true, 'and the user\u2019s own gear is never touched');
+    const ghosts = JSON.parse(sb.storage['td_gear_packed_missing'] || '{}');
+    t.assert(ghosts['Food Rations 0.10kg'] === undefined,
+      'its placeholder goes with it (got ' + JSON.stringify(ghosts) + ')');
   });
 
   await tester.group('Pack All packs the checklist, never the whole gear closet', (t) => {
