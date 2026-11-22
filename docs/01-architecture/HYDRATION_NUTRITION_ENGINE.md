@@ -1,0 +1,143 @@
+# Hydration & Nutrition Engine — calculation reference
+
+**Owner:** `src/services/HydrationScenario.mjs` (`calculateScenario`)
+**Constants:** `fixtures/nutrition-config.json5` (validated by `fixtures/nutrition-config.schema.json`)
+**Companions:** `src/services/NutritionService.mjs` (legacy parallel calculator), `js/packing-math.mjs` (packed weight + fuel), `js/route-ui-helpers.mjs` (pace/ETA), `src/views/ActiveTripView.mjs` (`atRouteFeasibility` — window fit)
+**Why this file exists:** the constants live in a config with 150 lines of comments and the formulas live in a 1,900-line module. Neither alone can be audited. This is the one place that states what the engine computes, from which constant, and where the remaining gaps are.
+
+> Every number below is read from the fixture or the source at the time of the last edit. If a constant changes here without the config changing, this document is wrong — treat that as a defect.
+
+---
+
+## 1. Inputs and what each one drives
+
+| Input | Read from | Drives | Bound / default |
+|---|---|---|---|
+| Activity | draft `activity` | rate profile + pace band | `walk` (low) / `hike` (standard) / `run` (aerobic) / `cycle`; default `hike` |
+| Effort grade | `effortGrade(draft)` (`src/services/EffortGrade.mjs`), **not** the stored `intensity` mirror | active-term multiplier | `low` 0.78 · `mod` 1.0 · `high` 1.1 · `veryHigh` 1.2 |
+| Person weight | `td_user_profile.weight`, else draft | linear in water and kcal | 35–200 kg, default 68 |
+| Height / age / sex | profile (optional) | **resting kcal rate only** (Mifflin-St Jeor) | height 50–250 cm, age 1–120, adult ≥ 18 to refine; rate clamped 0.5–1.6 kcal/kg/h, else flat 1.0 |
+| Temperature | live weather, else band | **water only** | >25 °C 1.1 · ≥28 °C 1.3 · ≥35 °C 1.5 · else 1.0 |
+| Mean elevation | draft `altitudeM` / `meanElevationM` / `elevationM` | **water only** | 2,500 m 1.10 · 4,000 m 1.25 · absent 1.0 |
+| Pet companion | `participants[type=pet].selected` | own water/kcal rows | weight 1–300 kg, default 25; life stage ×1.5 / 1.0 / 0.85 on the resting kcal rate |
+| Duration | draft hours/days | active + rest split | 0.5–24 h, 0.5 h steps |
+| Route | distance/ascent | active hours (overrides the split), distance-priced kcal | — |
+
+Sex and age have **no** effect on water. Only the optional Mifflin refinement of the resting calorie rate uses them; without all three of height, age and sex the flat `1.0 kcal/kg/h` stands.
+
+---
+
+## 2. Duration, active time and the night
+
+Single outing (`durationDays < 2`) uses the window; a trip of two or more days uses the day model.
+
+| Case | Active hours | Rest hours |
+|---|---|---|
+| Window ≤ 6 h | `max(1, window − 1)` | 0 |
+| Window 6–18 h | `min(window, 10)` | `window − active` |
+| Route priced (distance known, no stated duration, 1 day) | route ETA hours, 0.5 h steps | `window − active`, less the night, capped at the awake day |
+| ≥ 2 days | `8×2 + 10×(days − 2)` | `(14+2)×2 + 14×(days − 2)` |
+
+**A window longer than an awake day contains a night.** `singleDayAwakeMaxHrs: 16`, `singleDaySleepHrs: 8`: the night comes out of the window before the remainder is priced as rest, and rest never exceeds the awake day. A 24 h window with 2 h of walking is therefore ~14 h of awake rest, not 22 h — sleep is not resting intake. A normal day out (window ≤ 16 h) is unchanged.
+
+**Breaks** are not part of this split; they belong to the *window fit* check (§7) and to the trip's own window. The window is what the person occupies; the split is what the body does inside it.
+
+---
+
+## 3. Hydration
+
+| Who | Formula (litres) |
+|---|---|
+| Human | `(hWR · intensityMult · kg · activeH) + (human.restWater · kg · restH)`, × tempMult × altMult ÷ 1000 |
+| Pet | `(dWR · intensityMult · kg · activeH) + (dog.restWater · kg · restH)`, × tempMult × altMult ÷ 1000 |
+| Totals | `human + pet`, rounded to 0.1 L |
+
+| Constant | Value | Note |
+|---|---|---|
+| `hWR` (low / standard / aerobic) | 3.5 / 5 / 8 ml/kg/h | active term |
+| `human.restWater` | 0.6 ml/kg/h | insensible loss; **no** intensity multiplier, but temperature and altitude apply |
+| `dWR` (low / standard / aerobic) | 5 / 9 / 12 ml/kg/h | standard raised from 8 so an 8 kg dog on a 9.5 h outing plans ~0.3 L, not 0.2 |
+| `dog.restWater` | 1.5 ml/kg/h (≈36 ml/kg/day) | under the 50–60 ml/kg/day maintenance figure on purpose: the trip is not the dog's whole day |
+| Rate shown | `humanWater / people / rateHours` | `rateHours` = the window (multi-day: active + rest); a warning string appears above 1 L/h |
+
+---
+
+## 4. Nutrition
+
+| Quantity | Formula | Constants |
+|---|---|---|
+| Human kcal, route known | `kcalPerKgKm · kg · km + 0.9 · kg · (ascent/100) + restKcal · kg · restH` | hike 0.6 · walk 0.5 · run 1.0 · cycle 0.35 · fallback 0.55 kcal/kg/km |
+| Human kcal, no route | `hCR · intensityMult · kg · activeH + restKcal · kg · restH` | hCR 3.5 / 5.5 / 10 kcal/kg/h |
+| Resting kcal rate | flat `1.0`, or Mifflin `(10·kg + 6.25·cm − 5·age + sexOffset)/24/kg` | male +5, female −161; only when height+age+sex are stated, adult, and inside 0.5–1.6 |
+| Pet kcal | `dCR · intensityMult · kg · activeH + (1.6 · stage) · kg · restH` | dCR 4.5 / 7 / 12 kcal/kg/h |
+| Protein | `humanCalories · 0.15 / 4`, rounded to 5 g | — |
+
+`stressCal.bonus` is deliberately **1.0**: heat already slows the pace, so a bonus on top would double-count. Altitude is not applied to calories for the same reason (see §8).
+
+---
+
+## 5. Electrolytes
+
+| Quantity | Formula | Constants |
+|---|---|---|
+| Tabs | `ceil(humanWater × tabsPerL)` | 1.5 tabs/L normal; 2.0 when tempMult ≥ 1.4 (the 35 °C tier only) |
+| Packed weight | `tabs × 0.005 kg` | — |
+
+Tabs are tied to **water volume**, never to hours: a stationary hour adds no sweat and no tab.
+
+---
+
+## 6. Food weight
+
+| Model | Constant | 1,000 kcal weighs |
+|---|---|---|
+| Checklist "Food to pack" | `consumables.kcalPerKg: 4000` | 0.25 kg |
+| Packing estimate (`js/packing-math.mjs`) | `packingMath.kcalPer100g: 400`, `gramsPerKcal: 0.25` | 0.25 kg |
+
+Both now sit at ~4 kcal/g. The packing constant used to be 125 kcal/100 g (a wet/canned density), which packed a 3,000 kcal day as 2.4 kg; that was corrected in this pass, and `js/packing-math.tests.js` pins the fallback to the fixture.
+
+Fuel is sized as `ceil(days) × boilsPerDay × 4 g` with 10 % headroom, and the smallest canister that holds it.
+
+---
+
+## 7. Window fit and breaks (Active Trip)
+
+| Quantity | Rule |
+|---|---|
+| Base speed | hike 4.5 · walk 5 · run 9 · cycle 15 km/h |
+| Ascent | +1 min per 10 m (when the route has no elevation profile; a profile uses `PaceEngine.etaForProfile`) |
+| Breaks | 10 min per moving hour — **day plans only**; a sub-day outing is compared on walking time alone |
+| Moving time | `km / pace + ascent/10 min` |
+| Nights | 8 h sleep + 45 min pitch per night removed from the window |
+| Day budget | 10 usable hours, capped by daylight and by the chosen window |
+| Verdict | `needed / available` > 1 infeasible · > 0.85 tight · otherwise fits |
+| Pace bands | walk 4.0–5.0 · hike 3.0–4.5 · run 8–12 · cycle 15–25 km/h; the grade sits at 25 / 50 / 75 % of the band |
+
+---
+
+## 8. Known gaps (deliberately not closed here)
+
+1. **Altitude has no source on most paths.** The tiers are wired, but only an explicit `altitudeM` / `meanElevationM` / `elevationM` on the draft feeds them. Routes carry ascent, not mean elevation, so until a route or the designer supplies an elevation the multiplier stays 1.0.
+2. **Altitude is not applied to calories.** `stressCal.bonus` is 1.0 for the same reason: the model avoids stacking corrections on an already-estimated effort. Revisit as one decision, not two.
+3. **Sex is only an offset**, so a small-framed person and a tall one differ only through weight and the optional Mifflin rate. Water has no body-composition term at all.
+4. **Pet weight is linear.** Canine resting energy scales with `kg^0.75` and water with surface area; the model says so in the config and has not been re-based, because that moves every dog at once.
+5. **Legacy twin.** `src/services/NutritionService.mjs` still carries its own copy of the formulas for its callers. It reads the same fixture, so the constants cannot diverge, but the arithmetic can.
+
+## 9. How to audit this
+
+```bash
+node src/services/HydrationScenario.tests.js   # engine math, pinning the constants' effects
+node js/packing-math.tests.js                  # packed food + fuel
+npm run validate-config -- --validate-only     # fixture against its schema
+```
+
+Any change to a constant must come with an assertion that fails at the old value — the tests name the constant they pin, so a silent retune shows up as a red test rather than a quiet planning change.
+
+## 10. Change log
+
+| Date | Change |
+|---|---|
+| 2026-11-22 | Pet `restWater` 0.9 → 1.5, standard `dWR` 8 → 9 (under-watered dogs). |
+| 2026-11-22 | Altitude tiers applied to water (`altitudeM` on the scenario). |
+| 2026-11-22 | Single-day rest no longer charges sleep (awake day 16 h, night 8 h). |
+| 2026-11-22 | Packing density 125 → 400 kcal/100 g (wet/canned → packed). |
