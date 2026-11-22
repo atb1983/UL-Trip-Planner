@@ -10345,6 +10345,33 @@ function atTimelineHostClick(ev) {
     // An intake recommendation logs itself on a tap and undoes on the next one.
     // ONE store (`window.hnpConsumptionStore`) so the Log tab, the widgets and
     // this row all count the same drink (user request 2026-11).
+    // THE LOG ROW'S SECOND DOOR (user request 2026-11-22): a hover CTA opens the
+    // On-trail dialog with THIS item in view, for the cases the row's own tap
+    // cannot state (a part-bottle, the step-by-step, the day's supply). The door
+    // is the documented event (`td:hnp-open-ontrail`) the Trip Dialer already
+    // uses, so this renderer imports nothing and grows no global.
+    var trailDoor = target.closest('[data-at-tl-ontrail]');
+    if (trailDoor) {
+      var trailName = (trailDoor.getAttribute && trailDoor.getAttribute('data-at-tl-ontrail')) || '';
+      try { if (ev.preventDefault) ev.preventDefault(); } catch (_) {}
+      try { if (ev.stopPropagation) ev.stopPropagation(); } catch (_) {}
+      var trailSent = false;
+      try {
+        if (typeof document !== 'undefined' && typeof document.dispatchEvent === 'function'
+            && typeof CustomEvent === 'function') {
+          document.dispatchEvent(new CustomEvent('td:hnp-open-ontrail', { detail: { focus: trailName } }));
+          trailSent = true;
+        }
+      } catch (_) { trailSent = false; }
+      if (!trailSent) {
+        try {
+          if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+            window.globalShowPanel('hydration-and-nutrition');
+          }
+        } catch (_) { /* nothing to open */ }
+      }
+      return;
+    }
     var intakeBtn = target.closest('[data-at-tl-intake]');
     if (intakeBtn) {
       var intakeKey = intakeBtn.getAttribute && intakeBtn.getAttribute('data-at-tl-intake');
@@ -11480,12 +11507,31 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
             + innerHtml + '</button>'
           : '<div class="' + rowCls + '" data-at-tl-at="' + Number(row.at) + '" data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '">'
             + innerHtml + '</div>');
+      // A HOVER DOOR ON THE ROW THAT NAMES A THING (user request 2026-11-22). A
+      // food advice row names the meal, so the dialog can land on that meal's
+      // row; a water or resupply row names nothing a list row could be picked
+      // by, so it gets no door rather than one that highlights nothing.
+      var trailFocus = '';
+      if (row.kind === 'intakeAdvice' && String((row.vars && row.vars.kind) || '') === 'food') {
+        trailFocus = String((row.vars && row.vars.label) || '').trim();
+      }
+      // The row is a <button>, so the CTA is its SIBLING inside a positioning
+      // host — a button inside a button is not markup a parser honours, and the
+      // log line's own grid must not change.
+      var rowWithDoor = trailFocus
+        ? '<div class="at-tl-row-host">' + rowHtml
+          + '<button type="button" class="at-tl-row-cta" data-at-tl-ontrail="' + escapeHtml(trailFocus) + '"'
+          + ' title="' + escapeHtml(_atT('at.timeline.onTrailHint', 'Open the on-trail log')) + '"'
+          + ' aria-label="' + escapeHtml(_atT('at.timeline.onTrailAria', 'Open the on-trail log for {name}', { name: trailFocus })) + '">'
+          + escapeHtml(_atT('at.timeline.onTrailCta', 'On trail')) + '</button>'
+          + '</div>'
+        : rowHtml;
       var isStartHistoryRow = foldStartHistory && (row.kind === 'created' || row.kind === 'started');
       var skipEarlier = !!AT_TIMELINE_EARLIER_SKIP[row.kind];
       if (isStartHistoryRow) skipEarlier = false;
       if (!noFoldEarlier && tripHasStarted && !skipEarlier && (isStartHistoryRow || row.at < earlierCut)) {
         if (!earlierPlaced) { earlierPlaced = true; html += '__AT_TL_EARLIER__'; }
-        earlierRows += rowHtml;
+        earlierRows += rowWithDoor;
         earlierCount++;
         continue;
       }
@@ -11509,7 +11555,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         }
       }
       if (rowDayKey) tlDayKey = rowDayKey;
-      html += rowHtml;
+      html += rowWithDoor;
     }
     if (nowHtml && !nowInserted) html += nowHtml;
     if (earlierPlaced) {

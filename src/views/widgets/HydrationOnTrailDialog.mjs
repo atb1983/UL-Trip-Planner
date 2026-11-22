@@ -700,6 +700,12 @@
       + '.htot-group{display:grid;gap:6px}'
       + '.htot-group-head{display:flex;align-items:center;gap:5px;color:var(--text-tertiary,#64748b);font:850 9px/1.2 Inter,system-ui,sans-serif;letter-spacing:.8px;text-transform:uppercase}'
       + '.htot-row{display:flex;align-items:stretch;gap:6px}'
+      // THE ROW A DOOR ASKED FOR, MARKED (user request 2026-11-22: the timeline's
+      // hover CTA opens this dialog "highlighting the selected element"). A list
+      // of thirty rows says nothing about which one was pressed, so the row is
+      // scrolled into view and ringed. The ring is one more cue, never the only
+      // one: the row is also the focused element, so a screen reader reads it.
+      + '.htot-row.is-focus{background:rgba(56,189,248,0.12);border-radius:8px;box-shadow:inset 0 0 0 1px rgba(56,189,248,0.55)}'
       + '.htot-log{flex:1;display:flex;align-items:center;gap:8px;min-height:44px;min-width:0;padding:8px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);color:var(--text-secondary,#94a3b8);font:700 11px/1.3 Inter,system-ui,sans-serif;text-align:left;cursor:pointer;transition:background .15s ease,border-color .15s ease}'
       + '.htot-log:hover{background:rgba(255,255,255,.06)}'
       + '.htot-log:focus-visible,.htot-cook:focus-visible,.htot-part:focus-visible,.htot-part-chip:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
@@ -1171,7 +1177,7 @@
    * Before the trip has actually started, logging is unavailable: show a special
    * not-started state with no log rows or actions.
    */
-  function openOnTrailDialog() {
+  function openOnTrailDialog(opts) {
     try {
       var show = (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function')
         ? window.globalShowConfirmDialogV2 : null;
@@ -1191,6 +1197,11 @@
       var openPart = '';
       var items = _items();
       var day = todayISO();
+      // WHICH ROW ASKED (user request 2026-11-22: a timeline CTA opens this log
+      // "highlighting the selected element"). The opener names the item; this
+      // dialog only marks it — it never changes what the list contains, so the
+      // rows stay the planner's own.
+      var focusName = String((opts && opts.focus) || '').trim();
       var api = show({
         title: _t('widget.hydration.onTrailTitle', 'On trail'),
         messageHtml: onTrailBodyHtml(items, _dayState(day), {
@@ -1227,7 +1238,31 @@
             if (tmp.firstChild && typeof holder.replaceChild === 'function') {
               holder.replaceChild(tmp.firstChild, body);
             }
+            // A repaint rebuilds every row, so the mark has to be re-applied
+            // after it — quietly: no second scroll, no focus steal.
+            markFocus(false);
           };
+          /** Ring the row the opener named. `scroll` only on the first pass: a
+           *  repaint must not drag the reader back to a row they scrolled away
+           *  from. */
+          var markFocus = function (scroll) {
+            if (!focusName) return;
+            var row = null;
+            try {
+              var attr = String(focusName).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+              row = overlay.querySelector('[data-htot-log="' + attr + '"]')
+                || overlay.querySelector('[data-htot-cook="' + attr + '"]');
+            } catch (_) { row = null; }
+            if (!row) return;
+            var rowHost = row.parentNode;
+            if (rowHost && rowHost.classList) {
+              try { rowHost.classList.add('is-focus'); } catch (_) { /* old renderer */ }
+            }
+            if (!scroll) return;
+            try { if (row.scrollIntoView) row.scrollIntoView({ block: 'center' }); } catch (_) {}
+            try { if (row.focus) row.focus({ preventScroll: true }); } catch (_) {}
+          };
+          markFocus(true);
           // The embedded guide: the list is replaced IN PLACE (the dialog stays
           // open), and Back rebuilds the list it came from.
           // The reply is its own live region, OUTSIDE the repainted list: a
@@ -1421,8 +1456,11 @@
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function'
     && !document.__hnpOnTrailDoorWired) {
   document.__hnpOnTrailDoorWired = true;
-  document.addEventListener('td:hnp-open-ontrail', function () {
-    try { openOnTrailDialog(); } catch (_) { /* no confirm seam — nothing to open */ }
+  document.addEventListener('td:hnp-open-ontrail', function (ev) {
+    try {
+      var focus = (ev && ev.detail && ev.detail.focus) ? String(ev.detail.focus) : '';
+      openOnTrailDialog({ focus: focus });
+    } catch (_) { /* no confirm seam — nothing to open */ }
   });
 }
 
