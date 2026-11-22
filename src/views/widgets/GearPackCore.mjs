@@ -848,6 +848,13 @@
     if (sub) {
       try { return _catOfItem({ name: name, category: 'Clothing', subcategory: 'Clothing>' + sub }); } catch (_) {}
     }
+    // A PLAN ROW IS NEVER "UNCLASSIFIED" (user report 2026-11-22: after a
+    // restart the plan's three meal rows appeared under Essentials with made-up
+    // weights — the Hydration & Nutrition plan drives those rows, and a ghost
+    // written without the category it was drawn with fell to the line below).
+    // The plan's own section is the filing; the placeholder borrows it instead
+    // of inventing a home in Essentials.
+    if (o.src === 'plan') return 'Cook & Hydration';
     return direct || 'Essentials';
   }
 

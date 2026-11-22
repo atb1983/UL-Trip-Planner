@@ -6615,8 +6615,25 @@
       // card's 1.1 L (user report 2026-11-22). Only the user's OWN stepped
       // amounts ride on top of the plan; a drifted pack row is reconciled into
       // the checklist by mount (`_planDriftedFromPack`), never back into the plan.
+      // FREEZE THE PLAN THE CARD IS SHOWING, in the card's own order (user
+      // report 2026-11-22: a trip confirmed while a dialled scenario was on
+      // screen froze 4.4 L / x7 tabs / no pet rows over the 2.7 L / x5 / two
+      // pet rows the card had stated, and after a restart the checklist stated
+      // the frozen one). `tripPlanResult()` alone skips the dialled dashboard
+      // scenario the card resolves FIRST, so the snapshot recorded a plan the
+      // user never confirmed. The H&N plan is the authority; the freeze has to
+      // record exactly its answer.
       var plan = null;
-      if (typeof hsc.tripPlanResult === 'function') {
+      try {
+        if (typeof hsc.readDashboardScenario === 'function' && hsc.readDashboardScenario()
+            && typeof hsc.dashboardScenario === 'function' && typeof hsc.calculate === 'function') {
+          plan = hsc.calculate(hsc.dashboardScenario());
+          if (plan && typeof hsc.applyPlanAdjust === 'function' && typeof hsc.readPlanAdjust === 'function') {
+            plan = hsc.applyPlanAdjust(plan, hsc.readPlanAdjust());
+          }
+        }
+      } catch (_) { plan = null; }
+      if (!plan && typeof hsc.tripPlanResult === 'function') {
         try { plan = hsc.tripPlanResult(); } catch (_) { plan = null; }
       }
       var result = null;
