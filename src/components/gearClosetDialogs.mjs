@@ -117,6 +117,18 @@ function _gcClassifyImportRow(record, autofill) {
   var category = known ? tax.storageId(tax.normalizeCategory(raw)) : '';
   var sub = known ? String(record.subcategory == null ? '' : record.subcategory).trim() : '';
 
+  // The NAME outranks an unrecognised category label — the same rule the
+  // ImportDialog applies. A "Pack, Tent, Sleep System" heading maps onto ONE of
+  // our categories, so the mapped guess beat the row's own name and sunglasses,
+  // a toothbrush or Bluetooth earbuds imported as that group (user reports
+  // 2026-11-22). A canonical category column still wins above; the mapping is
+  // the fallback.
+  var detectedCat = (detected && detected.category && tax
+    && typeof tax.isCanonical === 'function'
+    && tax.isCanonical(tax.normalizeCategory(detected.category)))
+    ? tax.storageId(tax.normalizeCategory(detected.category)) : '';
+  if (!category && detectedCat) category = detectedCat;
+
   if (!category && tax && typeof tax.classifyImportCategory === 'function') {
     var mapped = tax.classifyImportCategory(raw, text);
     if (mapped && mapped.category) {

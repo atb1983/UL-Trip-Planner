@@ -478,9 +478,24 @@ function run() {
     assert.equal(pair('bowl', 'Dog - Bowl'), 'Companion 🐕|Companion 🐕>Dog Gear',
       "a pet's bowl is filed by the animal, not as Cookware");
 
-    // A vocabulary value this table does not own is a MISS, not a guess: the
-    // caller's detector and then 'Other' answer for it.
-    assert.equal(pair('electronics'), null, 'electronics is not a canonical group — reported as a miss');
+    // Personal electronics DO name a filing target now (user request
+    // 2026-11-22: "maybe this one can be imported as others → electronics").
+    // It is Other>Electronics — NOT the Essentials>Headlamp power column: a
+    // Bluetooth headband is not the lamp a trip depends on. The row keeps its
+    // own word instead of falling to a mapped group heading.
+    assert.equal(pair('electronics'), 'Other 📦|Other 📦>Electronics',
+      'electronics files under Other>Electronics');
+    assert.equal(pair('White Bluetooh Earphones'), 'Other 📦|Other 📦>Electronics',
+      'a named pair of Bluetooth earphones does too');
+    assert.ok(t.subs('Other').indexOf('Electronics') !== -1,
+      'Other declares the Electronics sub (got ' + JSON.stringify(t.subs('Other')) + ')');
+    // Dental/wash kit is its own Essentials section, not First Aid (user request
+    // 2026-11-22: "an essentials → toothbrush care section").
+    assert.ok(t.subs('Essentials').indexOf('Hygiene') !== -1,
+      'Essentials declares the Hygiene sub (got ' + JSON.stringify(t.subs('Essentials')) + ')');
+
+    // A vocabulary value this table does not own is still a MISS, not a guess:
+    // the caller's detector and then 'Other' answer for it.
     assert.equal(pair('zip bag'), null, "a generic bag is not a pack — it must not be guessed into Backpack");
     assert.equal(pair('seating'), null, 'seating is not a sleep pad');
 

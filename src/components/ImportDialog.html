@@ -1241,12 +1241,22 @@
 
       const detected = _detectFor(detectText);
 
-      // The category column is the strongest signal: it says what the row IS,
-      // in the exporting app's vocabulary. Map it onto ours before the name
-      // detector gets a say, so 'pants' is Clothing>Bottoms even when the item
-      // is called "Waterproof Hiking Trousers".
+      // THE NAME OUTRANKS A COARSE FILE LABEL. Exporting apps group the Big 3
+      // under one heading ("Pack, Tent, Sleep System"), and that heading maps
+      // onto ONE of our categories — so the mapped guess used to beat the row's
+      // own name: "Red Sunglasses" imported as the group instead of Clothing >
+      // Accessories, and a toothbrush or a Bluetooth headband landed wherever
+      // the heading pointed (user reports 2026-11-22). A CANONICAL category
+      // column still wins (resolved above); an unrecognised one is only a hint,
+      // so the name detector answers first and the mapping is the fallback.
+      const detectedCat = (detected && detected.category && !catKnown
+        && _isKnownCategory(_canonicalizeCatValue(detected.category)))
+        ? _canonicalizeCatValue(detected.category) : '';
       const classified = (!catKnown && rawCat) ? _classifyImport(rawCat, detectText) : null;
-      if (classified) {
+      if (detectedCat) {
+        finalCategory = detectedCat;
+        if (detected.subCategory) finalSub = _subToken(detected.subCategory, finalCategory);
+      } else if (classified) {
         finalCategory = classified.category;
         if (classified.subcategory) finalSub = classified.subcategory;
       }

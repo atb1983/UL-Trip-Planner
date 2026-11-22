@@ -6066,8 +6066,10 @@ function _scanTripTemps(dayArr, draft) {
     'dog': 'Dog Gear', 'dog-sleep': 'Dog Sleep', top: 'Top',
     ground: 'Groundsheet', stakes: 'Stakes',
     stove: 'Stove', 'winter-fuel': 'Winter Fuel', cookware: 'Cookware', filter: 'Filter', bottle: 'Bottle', food: 'Food',
-    nav: 'Navigation', phone: 'Mobile', first: 'First Aid', light: 'Headlamp', repair: 'Repair', sun: 'Sun Protection',
+    nav: 'Navigation', phone: 'Mobile', first: 'First Aid', hygiene: 'Hygiene',
+    light: 'Headlamp', repair: 'Repair', sun: 'Sun Protection',
 
+    electronics: 'Electronics',
     other: 'Other'
   };
 
