@@ -337,6 +337,10 @@
       "dog-sleep": ["companion sleep", "pet sleep", "dog sleep", "pet bed", "pet pad", "pet sleeping bag", "pet fleece"],
     },
     Other: {
+      // Personal electronics are a role of their own (the optimizer draws a
+      // column per sub, the pack groups per sub), kept in lockstep with
+      // GearKit.LAYER_CLASSIFIER.Other — this fixture is the drift gate.
+      electronics: ["electronics", "speaker", "headphone", "earphone", "earbud", "airpod", "headset", "bluetooth", "bluetooh", "soundbar", "e-reader", "kindle"],
       Other: ["other", "misc", "miscellaneous", "wallet", "keys", "id", "trekking poles", "camera"],
     },
   },
