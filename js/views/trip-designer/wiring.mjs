@@ -358,8 +358,14 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
         // own sandbox and should be associated to that trip"). They are keyed by
         // the trip bucket, and that bucket is the SAME name for the next trip —
         // so a Water Carry stepped for the last trip became this trip's starting
-        // amount. A new trip starts at the engine's own figures.
-        window.localStorage.removeItem('td_hnp_plan_adjust');
+        // amount. Cleared through the OWNER's bridge, never by naming the key
+        // here (the key is one reader's, and `audit:hydration-plan-readers`
+        // exists because a second copy of it is how the card and the pack
+        // drifted). Before that bridge exists there is no step to forget.
+        try {
+          var _tdHsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+          if (_tdHsc && typeof _tdHsc.resetPlanAdjust === 'function') _tdHsc.resetPlanAdjust();
+        } catch (_) { /* pre-boot: the first step in the new trip rewrites the bucket */ }
         // The ghost map ("packed and not in the closet") is per-TRIP pack state
         // too, and it was the one pack key nothing removed — so a speed-packed
         // item from the previous trip was merged into this one's rows as
