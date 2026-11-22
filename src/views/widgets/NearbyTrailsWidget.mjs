@@ -968,6 +968,41 @@ function _planConsumed(name) {
   } catch (_) { return false; }
 }
 
+/**
+ * One press on a plan row: the COMPLETE flag and the day's intake entry, through
+ * the consumption store's composer (`logConsumption`) when it is published. The
+ * fallbacks keep a partial boot working, but a host with the store never writes
+ * the two halves itself (user request 2026-11-22).
+ * Returns `{ consumed, amountMl }` or null when nothing could be written.
+ */
+function _logPlanConsumed(name, amountMl, props) {
+  try {
+    var day = _todayKey();
+    var store = (typeof window !== 'undefined') ? window.hnpConsumptionStore : null;
+    if (store && typeof store.logConsumption === 'function') {
+      return store.logConsumption({
+        dateISO: day,
+        itemName: name,
+        amountMl: Math.round(Number(amountMl) || 0),
+        source: 'nearbyTrails'
+      });
+    }
+  } catch (_) { /* fall through to the pair of writes below */ }
+  var wasOn = _planConsumed(name);
+  if (!_togglePlanConsumed(name)) return null;
+  var nowOn = _planConsumed(name);
+  if (!(amountMl > 0) || nowOn === wasOn) return { consumed: nowOn, amountMl: 0 };
+  try {
+    var J = (typeof window !== 'undefined') ? window.JournalService : null;
+    if (J && nowOn && typeof J.appendIntake === 'function') {
+      J.appendIntake({ kind: 'water', amountMl: Math.round(amountMl), source: 'nearbyTrails' });
+    } else if (J && !nowOn && typeof J.removeIntake === 'function') {
+      J.removeIntake({ kind: 'water', amountMl: Math.round(amountMl), source: 'nearbyTrails', limit: 1 });
+    }
+  } catch (_) { /* the flag still stands */ }
+  return { consumed: nowOn, amountMl: nowOn === wasOn ? 0 : Math.round(amountMl) };
+}
+
 /** Mark ONE plan row consumed / not consumed for today. The store is the
  *  writer when it is published (it announces `td:hnp-consumption-changed`); the
  *  fallback writes the same key and announces the same event, so a panel that
@@ -1136,21 +1171,13 @@ function _wireBodyControls(slotEl, props, cat) {
       var adviceKey = btn.getAttribute('data-wr-cta-advice');
       if (adviceKey) {
         var advMl = Math.round(Number(btn.getAttribute('data-wr-cta-ml')) || 0);
-        var wasAdv = _planConsumed(adviceKey);
-        _togglePlanConsumed(adviceKey);
-        var nowAdv = _planConsumed(adviceKey);
-        if (advMl > 0 && nowAdv !== wasAdv) {
-          _addIntake(nowAdv ? advMl / 1000 : -advMl / 1000, 0, props);
-          try {
-            if (typeof window !== 'undefined' && window.JournalService) {
-              if (nowAdv && typeof window.JournalService.appendIntake === 'function') {
-                window.JournalService.appendIntake({ kind: 'water', amountMl: advMl, source: 'nearbyTrails' });
-              } else if (!nowAdv && typeof window.JournalService.removeIntake === 'function') {
-                window.JournalService.removeIntake({ kind: 'water', amountMl: advMl, source: 'nearbyTrails', limit: 1 });
-              }
-            }
-          } catch (_) {}
-        }
+        // ONE WRITE, ONE TRUTH (user request 2026-11-22): the plan row's COMPLETE
+        // flag and the day's intake log are two halves of one press, so they are
+        // written together by the consumption store's composer — never by this
+        // card's own two steps.
+        var advRes = _logPlanConsumed(adviceKey, advMl, props);
+        if (advRes && advRes.consumed) _addIntake(advMl / 1000, 0, props);
+        else if (advRes) _addIntake(-advMl / 1000, 0, props);
         try {
           if (typeof window !== 'undefined' && window.NotificationCenter
               && typeof window.NotificationCenter.playSound === 'function') {
@@ -1172,23 +1199,11 @@ function _wireBodyControls(slotEl, props, cat) {
 
       var name = btn.getAttribute('data-wr-cta-name');
       if (!name) return;
-      var wasOn = _planConsumed(name);
-      _togglePlanConsumed(name);
-      var nowOn = _planConsumed(name);
       var litres = btn.getAttribute('data-wr-cta-water') === '1' ? _planLitres(name) : 0;
-      if (litres > 0 && nowOn !== wasOn) {
-        _addIntake(nowOn ? litres : -litres, 0, props);
-        try {
-          if (typeof window !== 'undefined' && window.JournalService) {
-            var ml = Math.round(litres * 1000);
-            if (nowOn && typeof window.JournalService.appendIntake === 'function') {
-              window.JournalService.appendIntake({ kind: 'water', amountMl: ml, source: 'nearbyTrails' });
-            } else if (!nowOn && typeof window.JournalService.removeIntake === 'function') {
-              window.JournalService.removeIntake({ kind: 'water', amountMl: ml, source: 'nearbyTrails', limit: 1 });
-            }
-          }
-        } catch (_) {}
-      }
+      // The row's own litres are what the log records — the same figure its NAME
+      // states, through the one composer (flag + intake together).
+      var planRes = _logPlanConsumed(name, Math.round(litres * 1000), props);
+      if (planRes && litres > 0) _addIntake(planRes.consumed ? litres : -litres, 0, props);
       try {
         if (typeof window !== 'undefined' && window.NotificationCenter
             && typeof window.NotificationCenter.playSound === 'function') {

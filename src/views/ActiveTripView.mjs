@@ -10379,8 +10379,47 @@ function atTimelineHostClick(ev) {
     if (intakeBtn) {
       var intakeKey = intakeBtn.getAttribute && intakeBtn.getAttribute('data-at-tl-intake');
       var intakeStore = (typeof window !== 'undefined') ? window.hnpConsumptionStore : null;
-      if (intakeKey && intakeStore && typeof intakeStore.toggleConsumption === 'function') {
-        try { intakeStore.toggleConsumption(atTimelineTodayISO(), intakeKey); } catch (_) { /* nothing logged */ }
+      // ONE PRESS, ONE WRITE (user request 2026-11-22: "make sure we update the
+      // 1 source of truth place regarding logging water or food … i.e marking a
+      // complete"). The row used to flip the day's COMPLETE flag only, so the
+      // plan row ticked while the day's intake log held nothing — the drink was
+      // missing from every total that counts what went in. `logConsumption` is
+      // the composer: the flag AND the intake entry, in one call.
+      if (intakeKey && intakeStore && typeof intakeStore.logConsumption === 'function') {
+        var intakeText = '';
+        try {
+          var txtEl = intakeBtn.querySelector ? intakeBtn.querySelector('.at-tl-text') : null;
+          intakeText = String((txtEl && txtEl.textContent) || '')
+            .replace(/\u2713/g, '').replace(/\s+/g, ' ').trim();
+        } catch (_) { intakeText = ''; }
+        // The row's key states what it logs (`advice-<kind>-<stamp>-<ml>`), so
+        // the volume is the plan's own figure rather than anything this handler
+        // reconstructs. Only the human's drink adds to the day's water; a pet
+        // row and a tab are complete-or-not facts with no volume of their own.
+        var intakeBits = /^advice-([A-Za-z]+)-(\d+)-(\d+)$/.exec(String(intakeKey));
+        var intakeKind = intakeBits ? intakeBits[1] : '';
+        var intakeMl = (intakeBits && intakeKind === 'water') ? Number(intakeBits[3]) || 0 : 0;
+        var logged = null;
+        try {
+          logged = intakeStore.logConsumption({
+            dateISO: atTimelineTodayISO(),
+            itemName: intakeKey,
+            amountMl: intakeMl,
+            underName: intakeText || intakeKey,
+            source: 'activeTripTimeline'
+          });
+        } catch (_) { logged = null; }
+        // A press that writes something says so (user request 2026-11-22): the
+        // tick moves quietly otherwise, and on a row with no volume there is
+        // nothing else to see.
+        try {
+          if (logged && typeof window.globalShowToast === 'function') {
+            var intakeWhat = intakeText || _atT('at.timeline.logIntake', 'Log as taken');
+            window.globalShowToast(logged.consumed
+              ? _atT('at.timeline.intakeLogged', '✅ {what} logged', { what: intakeWhat })
+              : _atT('at.timeline.intakeRemoved', 'Removed {what}', { what: intakeWhat }), 'success');
+          }
+        } catch (_) { /* a toast is never worth a failed press */ }
         // The timeline is re-rendered from its own builder so the tick and the
         // pressed state come from the store, not from this handler's guess.
         var intakePanel = (host && host.closest) ? host.closest('.at-side-panel') : null;
