@@ -680,6 +680,18 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    * base from the name) showed the user's (user report: Water Carry stepped to
    * 1.0 L in the meal planner, "then here it is not updated").
    */
+  /**
+   * Bases the PLANNER stated on the checklist during this session.
+   *
+   * A checklist row's amount is only a durable statement while it is the figure
+   * the planner last asked for; one an OLDER plan wrote is a leftover, not a
+   * choice. `syncPlanRows` is the planner's own write, so it stamps the base it
+   * just stated — and only those bases may override the plan's derived amount
+   * below (user report 2026-11-22: the pack drew "Water Carry 0.3L" / 300 g
+   * under a plan of 0.9 L, a row no current plan asked for).
+   */
+  var _hydPlannerStamped = {};
+
   function _derivedBaseOf(row) {
     var item = String((row && row.item) || '').trim();
     if (item) return item;
@@ -6865,9 +6877,42 @@ function _gpRunPackAll(names, opts) {
         // list used to redraw the plan's number over it, so a press read as lost
         // and the checklist kept saying "x1" (user report: "I added a unit from
         // 1 to 2. in the gear checklist I still see x1 only").
+        // PRESENCE, never the AMOUNT: the stored row says the plan's row is on
+        // the checklist (MANUAL mode renders only rows that are), but its
+        // spelling must not replace the plan's figure. It used to, so a checklist
+        // row an OLDER plan wrote ("Water Carry 0.3L" / 300 g) was drawn under a
+        // plan of 0.9 L and the pack contradicted the planner — the same stale
+        // spelling the planner itself stopped adopting (user report 2026-11-22).
         var _hydCarried = _derivedCarriedRow(hr, _hydChecklist);
-        if (_hydCarried) {
-          hr.name = _hydCarried.name;
+        // A step the PERSON made is the PLANNER's record, never the checklist's
+        // text: the planner publishes its rows (its own persisted `_packAdjust`
+        // over the plan) on `packAdjustedRows`, and it also syncs the checklist
+        // when it has one, which stamps the base here. So the amount can come
+        // from either statement — and only from one of them: the checklist text
+        // on its own is the row an older plan left behind, which is how the pack
+        // came to say "Water Carry 0.3L" under a plan of 0.9 L.
+        var _hydAdjRow = null;
+        try {
+          var _hydPanel = (typeof window !== 'undefined') ? window.HydrationAndNutritionTrackerPanel : null;
+          var _hydAdjRows = (_hydPanel && typeof _hydPanel.packAdjustedRows === 'function')
+            ? _hydPanel.packAdjustedRows() : null;
+          if (_hydAdjRows && _hydAdjRows.length) {
+            var _hydKeyNow = String(hr._hydKey || '');
+            var _hydBaseNorm = _normGearName(_derivedBaseOf(hr));
+            for (var _hj = 0; _hj < _hydAdjRows.length; _hj++) {
+              var _hjr = _hydAdjRows[_hj] || {};
+              if (!_hjr.name) continue;
+              var _hjrKey = String(_hjr._hydKey || '');
+              if ((_hydKeyNow && _hjrKey && _hjrKey === _hydKeyNow)
+                || _normGearName(_derivedBaseOf(_hjr)) === _hydBaseNorm) { _hydAdjRow = _hjr; break; }
+            }
+          }
+        } catch (_) { /* no planner seam → the plan's own row stands */ }
+        if (_hydAdjRow && _hydAdjRow.name) {
+          hr.name = String(_hydAdjRow.name);
+          if (Number(_hydAdjRow.weight) > 0) hr.weight = Math.round(Number(_hydAdjRow.weight));
+        } else if (_hydCarried && _hydPlannerStamped[_normGearName(_derivedBaseOf(hr))]) {
+          hr.name = String(_hydCarried.name);
           if (_hydCarried.grams > 0) hr.weight = _hydCarried.grams;
         }
         var _hrBase = _planBaseKeyOf(String(hr.name || ''));
@@ -11755,6 +11800,11 @@ function _gpRunPackAll(names, opts) {
           };
         }
         if (!wantBases.length) return { added: 0, renamed: 0, removed: 0, changed: false };
+        // The planner has just stated these rows, so their stored amount is the
+        // plan's current statement (see `_hydPlannerStamped`).
+        for (var _st = 0; _st < wantBases.length; _st++) {
+          _hydPlannerStamped[_normGearName(wantBases[_st])] = true;
+        }
         // The labels the plan can derive, so a row it no longer asks for is still
         // recognised as the plan's row rather than as user gear with a similar name.
         var planBases = [

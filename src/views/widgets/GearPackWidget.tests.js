@@ -4635,8 +4635,11 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const before = slot._innerHTML;
-    t.assert(before.indexOf('data-gp-item="Water Carry 0.7L"') !== -1,
-      'PRECONDITION: the pack draws the amount the checklist holds');
+    // The checklist's 0.7 L is a spelling no current plan asked for, so the pack
+    // draws the PLAN's row here, not the leftover (see the stale-amount group
+    // below). The step below is what may carry an amount onto the row.
+    t.assert(/data-gp-item="Water Carry [^"]*"/.test(before),
+      'PRECONDITION: the pack draws the plan\u2019s own Water Carry row');
     // The planner's stepper, in the order the panel runs it: the plan's own
     // reconcile, then the per-row write, then "paint now".
     const bridge = sb.sandbox.window.gearPackChecklistProgress;
@@ -15362,16 +15365,23 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
   // `syncPlanRows`; the engine re-derives from the scenario, which a step never
   // writes. So the list has to read the stored amount back, or the press lands in
   // storage and nowhere on screen.
+  //
+  // The step is driven through the planner's OWN write (`syncPlanRows`), because
+  // that is what records a choice: a checklist spelling the planner did not just
+  // state is a leftover from an older plan, and the pack must not adopt it (user
+  // report 2026-11-22: "Water Carry 0.3L" under a plan of 0.9 L).
   await tester.group('Hydration & Nutrition sync: a stepped amount is what the checklist draws', (t) => {
-    const sb = buildSandbox({
-      storage: {
-        // The engine states 2 tabs for this fixture; the user stepped it to 3.
-        'td_gear_checklist': JSON.stringify({ 'Electrolyte Tabs x3': false }),
-      },
-    });
+    const sb = buildSandbox({ storage: {} });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
+    const bridge = sb.sandbox.window.gearPackChecklistProgress;
+    // The engine states 2 tabs for this fixture; the person stepped it to 3.
+    bridge.syncPlanRows([{
+      name: 'Electrolyte Tabs x3', item: 'Electrolyte Tabs', weight: 15,
+      category: 'Cook & Hydration', sub: 'Nutrition', hydKey: 'electrolytes',
+    }]);
+    bridge.refresh();
     const html = String(slot._innerHTML);
     t.assert(html.indexOf('data-gp-item="Electrolyte Tabs x3"') !== -1,
       'the row draws the STORED count (x3), not the engine\u2019s x2');
