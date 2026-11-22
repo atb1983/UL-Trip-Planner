@@ -695,6 +695,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.apikeys.desc': 'Paste API keys here. Stored encrypted per user and applied to dependent extensions.',
     'preferences.plugins.title': 'EXTENSIONS',
     'preferences.plugins.desc': 'Enable or disable extensions. Basic extensions are free; Pro extensions require an active subscription.',
+    'preferences.plugins.extensionDetails': 'Extension details',
     // Extension descriptions (Preferences hub) — the fixture catalogue
     // `desc` is English-only (surface-layout source of truth), so the hub
     // looks up preferences.plugins.desc.<id> and falls back to it.
@@ -12544,6 +12545,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.apikeys.desc': 'Pega claves API aquí. Almacenadas encriptadas por usuario. Se aplican a extensiones dependientes.',
     'preferences.plugins.title': 'EXTENSIONES',
     'preferences.plugins.desc': 'Habilita o deshabilita extensiones. Las básicas son gratuitas; las Pro requieren una suscripción activa.',
+    'preferences.plugins.extensionDetails': 'Detalles de la extensión',
     // Extension descriptions (Preferences hub) — the fixture catalogue
     // `desc` is English-only (surface-layout source of truth), so the hub
     // looks up preferences.plugins.desc.<id> and falls back to it.
