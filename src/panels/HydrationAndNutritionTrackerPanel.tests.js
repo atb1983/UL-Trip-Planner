@@ -4973,9 +4973,44 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       && names[0] !== 'Water Carry 1.3L',
       'with the stepped amount in the row NAME, which is what the pack reads (got '
         + JSON.stringify(names) + ')');
-    t.assert(refreshed.length === 1,
+    // At LEAST one: the mount may already have handed the loaded step over (the
+    // sync now runs wherever a checklist is listening), and the press adds its
+    // own paint. What matters is that the press asks for one at all — the
+    // deferred list-change tick is exactly what left the row stale.
+    t.assert(refreshed.length >= 1,
       'and asks the pack to repaint NOW, so the checklist cannot wait a deferred tick '
         + '(got ' + refreshed.length + ' refresh call(s))');
+  });
+
+  await tester.group('meals reach the checklist even when the pack strip is hidden', (t) => {
+    // User report 2026-11-22: the pack's "From your meal plan" band carried the
+    // Water Carry and the tabs but none of the picked meals. Both the sync and
+    // the per-meal write were gated on `_packAvailable()` — "does this panel draw
+    // the pack strip", false on the dashboard and when the gear flag is off —
+    // while the checklist sits right beside the card. The pack derives the
+    // hydration rows itself, so the meals were the half that vanished.
+    const handed = [];
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({ u_pack: 2 }), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return []; } }),
+        // The strip is OFF on this card; the checklist beside it is real.
+        globalIsPluginEnabled() { return false; },
+        gearPackChecklistProgress: {
+          addMealRow(opts) { handed.push(opts && opts.name); return { changed: true }; },
+          hasRow() { return false; },
+          planSyncState(rows) { return { mode: 'AUTO', total: rows.length, present: 0, packed: 0, added: false }; },
+          setPlanMode(next) { return next; },
+          syncPlanRows() { return { changed: true }; },
+        },
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    t.assert(handed.indexOf('Pack curry') !== -1,
+      'the picked meal is handed to the checklist the pack draws (got '
+        + JSON.stringify(handed) + ')');
   });
 
   await tester.group('a deployed trip can recalculate its frozen plan (one explicit act)', (t) => {
