@@ -673,6 +673,65 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   }
 
   /**
+   * Everything the mount-time repairs read, as one signature.
+   *
+   * PERFORMANCE AUDIT 2026-11-22 (user report: "it takes quite a while to
+   * reload when tapping on 'pack' or unpack single items"): every tick re-mounts
+   * the card, and every mount ran six full scans (two plan-row prunes, the stale
+   * spelling collapse, the meal re-file, the shape reconcile and the deleted-
+   * closet purge) over the checklist, the ghost map and the closet — for a press
+   * that only flipped one row's VALUE.
+   *
+   * Every one of those passes is about which ROWS exist, the trip's shape, the
+   * plugin gate or the closet — never about a row's true/false value. So the
+   * signature is the row KEY SETS (sorted, so order cannot fake a change), the
+   * plan's own order, the shape, the gate and the closet's size. A tick leaves
+   * all of it identical and the six scans are skipped; an add / remove / rename
+   * / date edit / plugin toggle changes it and they run again.
+   */
+  var _gpGovernanceSeen = null;
+  function _gpGovernanceSig() {
+    try {
+      var state = _getPackedState() || {};
+      var ghosts = _getGhostPacked() || {};
+      var planRows = [];
+      try { planRows = gearPackPlanRowNames() || []; } catch (_) { planRows = []; }
+      var closet = [];
+      try { closet = _getGearItems() || []; } catch (_) { closet = []; }
+      return [
+        _isPluginEnabled('hydrationNutrition') ? '1' : '0',
+        _gpShapeSig() || '',
+        String(closet.length),
+        Object.keys(state).sort().join('\u0001'),
+        Object.keys(ghosts).sort().join('\u0001'),
+        planRows.join('\u0001')
+      ].join('\u0002');
+    } catch (_) { return null; }
+  }
+
+  /** The mount-time repairs, in order — the ONLY list of them. */
+  function _gpRunGovernancePasses() {
+    // A stored aggregate Food Rations row leaves the checklist before anything
+    // is read, so the paint cannot draw a row nothing derives any more.
+    _prunePlanFoodRations();
+    // …and the hydration families while their plugin is off, so a row of a plan
+    // the user switched off cannot outlive it.
+    _prunePlanHydrationRows();
+    // …and one row per plan base, so a checklist a previous build left with two
+    // spellings cannot draw the stale amount beside the current one.
+    _pruneStalePlanSpellings();
+    // …and plan meals the writer filed nowhere, so they move to the meal plan's
+    // own section on the next mount.
+    _refilePlanMeals();
+    // …and the rows the trip's SHAPE stopped asking for. Forced here so a fresh
+    // card always states the shape it is painting under; every later re-paint
+    // reconciles through `_gpReconcileShape`'s signature instead.
+    _gpReconcileShape(true);
+    // …and a packed row whose CLOSET item was deleted.
+    try { gearPackPurgeRemovedClosetItems(); } catch (_) { /* best-effort: the drift check tries again */ }
+  }
+
+  /**
    * The CHECKLIST row a derived row's amount lives in, when the user has stepped
    * it.
    *
@@ -5935,38 +5994,19 @@ function _gpRunPackAll(names, opts) {
       };
       document.addEventListener('td:plugins-applied', slotEl.__gpHydGateOff);
     }
-    // A stored aggregate Food Rations row leaves the checklist BEFORE anything
-    // is read below, so the paint cannot draw a row nothing derives any more
-    // (see `_prunePlanFoodRations`).
-    _prunePlanFoodRations();
-    // …and the hydration families while that plugin is off, for the same reason:
-    // a row the plan no longer derives is not re-derived, so it needs its own
-    // pass or it stays on the trip (`_prunePlanHydrationRows`).
-    _prunePlanHydrationRows();
-    // …and one row per plan base: a checklist a previous build left with two
-    // spellings of the same plan row is collapsed BEFORE anything is read, so
-    // the paint cannot draw the stale amount beside the current one
-    // (`_pruneStalePlanSpellings`).
-    _pruneStalePlanSpellings();
-    // …and plan meals filed by the writer that stated no category, so a row the
-    // pack put in its unclassified bucket is moved to the meal plan's own
-    // section on the next mount (`_refilePlanMeals`).
-    _refilePlanMeals();
-    // …and the rows the trip's SHAPE stopped asking for (a day hike's leftover
-    // quilt, written while the trip still crossed a night): the plan wrote them,
-    // so the plan drops them. A row the USER added is never touched — hiding the
-    // section was the symptom this pass removes the cause of. Forced here so a
-    // fresh card always states the shape it is painting under; every later
-    // re-paint reconciles through `_gpReconcileShape`'s signature instead.
-    _gpReconcileShape(true);
-    // …and a packed row whose CLOSET item was deleted goes too, BEFORE the
-    // paint reads the checklist: `gearPackPurgeRemovedClosetItems` only drops
-    // rows the pack recorded as owned (a placeholder the user typed was never in
-    // the closet, so it is never touched). Without this the row rendered as a
-    // packed placeholder standing for an item that no longer exists, and there
-    // was no control to make it stop claiming to be packed (user report 2026-11:
-    // "the deleted item still shows in the gear checklist").
-    try { gearPackPurgeRemovedClosetItems(); } catch (_) { /* best-effort: the drift check tries again */ }
+    // THE GOVERNANCE PASSES RUN WHEN THE ROW SET MOVES, not on every paint
+    // (performance audit 2026-11-22: a single pack/unpack press re-mounts the
+    // card, and each mount re-scanned the checklist, the ghost map and the
+    // closet six times to reach the same answers). A tick changes a row's
+    // VALUE; every pass is about which ROWS exist, the trip's shape, the plugin
+    // gate or the closet — so one signature over exactly those lets an ordinary
+    // press skip all six, while an add / remove / rename / date edit / plugin
+    // toggle still runs them. See `_gpGovernanceSig`.
+    var _govSig = _gpGovernanceSig();
+    if (_govSig !== _gpGovernanceSeen) {
+      _gpGovernanceSeen = _govSig;
+      _gpRunGovernancePasses();
+    }
     // A closet photo can 404 after it was saved. Reveal the item's own glyph
     // rather than leaving a broken-image box on a row the user is choosing from
     // — the same contract the Gear Optimizer applies to its own item photos.
