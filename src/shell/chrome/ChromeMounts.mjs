@@ -2739,6 +2739,10 @@ function globalMountFooter(container) {
     } catch (_) { /* best-effort */ }
   };
   const _paintNetMode = function (pop) {
+    // No popover node → paint every segment on the page. The segment is rendered
+    // into the TOPBAR brand and the popover moves into `document.body` while
+    // open, so it is resolved by ATTRIBUTE, not by which node happens to own it.
+    if (!pop) pop = (typeof document !== 'undefined') ? document : null;
     if (!pop) return;
     let mode = { allowMobileData: true, offline: false };
     try {
@@ -2754,6 +2758,34 @@ function globalMountFooter(container) {
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
       btn.classList.toggle('is-active', active);
     });
+  };
+  /**
+   * Apply one of the three network modes and repaint every segment stating it.
+   *
+   * The segment is rendered into the TOPBAR brand (`_netSurfaceHtml`) and the
+   * popover is moved into `document.body` when opened, so the control does NOT
+   * live in the footer container. The click wiring used to search that footer
+   * container for the segment, matched nothing, and left the buttons inert —
+   * "always wifi+data is active and I cannot change it" (user report
+   * 2026-11-22). One delegated handler on the popover plus one on the document
+   * covers both locations and a re-render.
+   */
+  const _applyNetMode = function (modeVal) {
+    const patch = modeVal === 'offline'
+      ? { offline: true, allowMobileData: false }
+      : (modeVal === 'wifi'
+        ? { offline: false, allowMobileData: false }
+        : { offline: false, allowMobileData: true });
+    try {
+      if (window.NetworkMonitor && typeof window.NetworkMonitor.setMode === 'function') {
+        window.NetworkMonitor.setMode(patch);
+      }
+    } catch (_) { /* the paint below states whatever mode we actually got */ }
+    // Paint from NetworkMonitor's answer (getMode), not from the patch we sent:
+    // a refused or clamped write must not leave the segment claiming a mode the
+    // monitor is not in.
+    _paintNetMode(null);
+    _updateNet();
   };
   const _updateNet = function () {
     try {
@@ -3478,6 +3510,15 @@ function globalMountFooter(container) {
             _openNetworkConfig('');
             return;
           }
+          // The three-mode segment lives INSIDE this popover (moved to body while
+          // open), so the mode is applied here — the same delegation the config
+          // and cached actions use, which survives the move.
+          var modeBtn = t && t.closest ? t.closest('[data-net-mode]') : null;
+          if (modeBtn) {
+            if (ev) ev.stopPropagation();
+            _applyNetMode(modeBtn.getAttribute('data-net-mode'));
+            return;
+          }
           var cache = t && t.closest ? t.closest('[data-net-cached]') : null;
           if (cache) {
             if (ev) ev.stopPropagation();
@@ -3816,30 +3857,35 @@ function globalMountFooter(container) {
       var _netPopForBind = container.querySelector('#footer-net-popover') || (typeof document !== 'undefined' ? document.getElementById('footer-net-popover') : null);
       _bindNetPopoverActions(_netPopForBind);
     } catch (_) { /* best-effort — mock DOM lacks addEventListener */ }
-    // WiFi-only / WiFi+Data quick toggle — same NetworkMonitor.setMode
-    // singleton the Network config panel and Live Tracker read, so the
-    // popover toggle stays in sync with both surfaces.
+    // WiFi-only / WiFi+Data / Offline — ONE delegated document handler, scoped
+    // to the segment. The buttons are rendered into the TOPBAR brand (and the
+    // popover is moved into document.body while open), so the old footer-scoped
+    // binding matched nothing and the control was inert (user report
+    // 2026-11-22).
+    // Scoped by `.footer-net-mode-seg` because the Network config panel's
+    // switches reuse `data-net-mode` for different facts (allowMobileData,
+    // saveData, offline support) and must not be read as this quick toggle.
+    // The popover's own handler applies the mode first and stops propagation;
+    // this fallback covers a popover rendered after this render.
     try {
-      const modeButtons = container.querySelectorAll('[data-net-mode]');
-      modeButtons.forEach(function (btn) {
-        btn.addEventListener('click', function (ev) {
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function'
+          && document.__tdNetModeWired !== true) {
+        document.__tdNetModeWired = true;
+        document.addEventListener('click', function (ev) {
+          const t = ev && ev.target;
+          const btn = t && t.closest ? t.closest('[data-net-mode]') : null;
+          // Only the SEGMENT's buttons are this quick toggle; the Network config
+          // panel reuses the attribute for its own switches.
+          const seg = btn && btn.closest ? btn.closest('.footer-net-mode-seg') : null;
+          if (!seg) return;
           if (ev) ev.stopPropagation();
-          const modeVal = btn.getAttribute('data-net-mode');
-          try {
-            if (window.NetworkMonitor && typeof window.NetworkMonitor.setMode === 'function') {
-              if (modeVal === 'offline') {
-                window.NetworkMonitor.setMode({ offline: true, allowMobileData: false });
-              } else if (modeVal === 'wifi') {
-                window.NetworkMonitor.setMode({ offline: false, allowMobileData: false });
-              } else {
-                window.NetworkMonitor.setMode({ offline: false, allowMobileData: true });
-              }
-            }
-          } catch (_) { /* best-effort */ }
-          _updateNet();
+          _applyNetMode(btn.getAttribute('data-net-mode'));
         });
-      });
+      }
     } catch (_) { /* best-effort — mock DOM lacks addEventListener */ }
+    // Paint the stored mode as soon as the segment exists, so a saved
+    // "WiFi only" is not rendered as the markup's default "WiFi + Data".
+    try { _paintNetMode(null); } catch (_) { /* best-effort */ }
     // Network status dot → popover toggle. Each render replaces the nodes,
     // so a fresh listener here is safe (no accumulation). Clicking the dot
     // while the popover is open closes it (aria-expanded tracks state); an
