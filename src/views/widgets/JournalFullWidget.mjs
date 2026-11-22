@@ -4059,8 +4059,17 @@ function _jfHydrationPayload(trip) {
     ? rec.scenario : null;
   if (!scen) {
     var calc = window.HydrationScenarioCalculator;
-    if (!calc || typeof calc.calculate !== 'function' || typeof calc.tripDraftScenario !== 'function') return null;
-    try { scen = calc.calculate(calc.tripDraftScenario(trip || {})); } catch (_) { return null; }
+    if (!calc) return null;
+    try {
+      // The trip's plan (`tripPlanResult`): frozen when the trip is deployed,
+      // else the engine on the draft. The printed page must quote the plan the
+      // trip states, not a fresh derivation of a draft that may have moved.
+      if (typeof calc.tripPlanResult === 'function') {
+        scen = calc.tripPlanResult(trip || {});
+      } else if (typeof calc.calculate === 'function' && typeof calc.tripDraftScenario === 'function') {
+        scen = calc.calculate(calc.tripDraftScenario(trip || {}));
+      } else { return null; }
+    } catch (_) { return null; }
   }
   if (!scen || scen.warning) return null;
   var meals = [];

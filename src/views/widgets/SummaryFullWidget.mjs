@@ -934,7 +934,14 @@ function _sfwTripKm(rec, fallback) {
       || Number(draft.duration) > 0 || Number(draft.durationHours) > 0;
     if (!statesLength) return null;
     try {
-      var result = calculateScenario(tripDraftScenario(draft));
+      // THE TRIP'S PLAN (`tripPlanResult`): the frozen plan a deployed trip
+      // recommends, else the engine on the draft — the same answer the planner,
+      // the pack and the Active Trip state. A fresh derivation here made this
+      // review card a second opinion on the same trip (user report 2026-11-22).
+      var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+      var result = (hsc && typeof hsc.tripPlanResult === 'function')
+        ? hsc.tripPlanResult(draft)
+        : calculateScenario(tripDraftScenario(draft));
       if (!result || !result.people || !result.people.length) return null;
       if (typeof result.totalWater !== 'number') return null;
       return result;
