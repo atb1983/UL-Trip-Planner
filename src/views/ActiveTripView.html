@@ -9655,8 +9655,16 @@
     height: 44px;
     transform: translate(-50%, -50%);
   }
+  /* …and it goes away again (user report 2026-11-22: the Log pill "doesn't
+     disappear if I hover out"). `:focus-within` kept it on screen forever: the
+     press opens the log, the dialog hands focus back to this very button, so
+     the host still counted as focused long after the pointer left. A POINTER
+     press never matches `:focus-visible`, so the door is revealed by hover and
+     by the keyboard on its way in — tabbing to the row's own press shows it,
+     tabbing onto the door keeps it, and leaving puts it back. */
   .at-tl-row-host:hover .at-tl-row-cta,
-  .at-tl-row-host:focus-within .at-tl-row-cta {
+  .at-tl-row-host .at-tl-row-action:focus-visible ~ .at-tl-row-cta,
+  .at-tl-row-cta:focus-visible {
     opacity: 1;
     pointer-events: auto;
   }
