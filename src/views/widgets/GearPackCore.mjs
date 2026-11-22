@@ -5542,6 +5542,13 @@ function _scanTripTemps(dayArr, draft) {
     var _gt = sub.lastIndexOf('>');
     if (_gt >= 0) sub = sub.slice(_gt + 1).trim();
     if (sub.indexOf('winter fuel') >= 0) return LAYERS['winter-fuel'];
+    // PERSONAL ELECTRONICS ARE NOT PHONES (user report 2026-11-22: "White
+    // Bluetooh Earphones" — filed Other, tagged electronics — captioned
+    // "Essentials · Mobile" because 'earphones' contains 'phone'). The
+    // taxonomy's own classifier files headphones/earbuds under Other >
+    // Electronics, so this reads the same words and answers the same pair; the
+    // phone rule below stays for actual phones.
+    if (/\b(?:earphones?|earbuds?|headphones?|headsets?|speakers?)\b/.test(rawName)) return LAYERS.other;
     // The PHONE is its OWN role — the same role the engine's classifier names
     // (`GearKit.LAYER_CLASSIFIER.Essentials.phone`) — not a generic accessory.
     // Without this an owned "iPhone"/"Mobile Phone" fell all the way to the
@@ -6179,6 +6186,15 @@ function _scanTripTemps(dayArr, draft) {
     // ghost-packed rows re-attach the missing row's layer on reconstruction)
     // so bucketing matches the recommendation that produced the row; fall
     // back to the name heuristic for ordinary owned items.
+    // A tag that names one of this category's own subs is a filing statement
+    // (Other > Electronics): it buckets the row under that sub instead of
+    // leaving it flat beside an "empty" Electronics section.
+    var tagSub = _declaredSubFromTags(row, _catOfItem(row));
+    if (tagSub) {
+      for (var tsi = 0; tsi < canonSubs.length; tsi++) {
+        if (String(canonSubs[tsi]).toLowerCase() === tagSub.toLowerCase()) return canonSubs[tsi];
+      }
+    }
     var cls = (row._layer && row._layer.cls) || (isMissing ? '' : (_layer(row).cls || ''));
     var lbl = LAYER_CLS_SUB[cls];
     if (lbl) {
@@ -6831,6 +6847,13 @@ function _scanTripTemps(dayArr, draft) {
     // the documented opposite of the carry case.
     if (canon && cls !== 'other' && _ghostSubOwnedBy(_catOfItem(item), canon)
       && label.indexOf(canon + ' · ') === 0) return canon;
+    var cat = _catOfItem(item);
+    // THE ROW'S OWN TAGS CAN NAME A DECLARED SUB (user report 2026-11-22: an
+    // item filed Other and tagged 'electronics' states Electronics, not another
+    // category's role). Only an exact taxonomy sub is adopted — a tag is user
+    // text, and this must never invent a filing.
+    var tagSub = _declaredSubFromTags(item, cat);
+    if (tagSub && (cls === 'other' || !canon || !_ghostSubOwnedBy(cat, canon))) return tagSub;
     // A GENERIC LAYER IS NOT A CATEGORY (user report 2026-11-22: an Essentials
     // navigation bag captioned "Accessory · Detail" — a wing of Clothing, on a
     // row whose group header and popover both say Essentials). `accessory` is
@@ -6839,14 +6862,34 @@ function _scanTripTemps(dayArr, draft) {
     // Clothing item with an accessory role), the role label stands; when it does
     // not, the row states the category it is actually filed under — the same
     // word its header uses.
-    if (cls === 'accessory') {
-      var cat = _catOfItem(item);
-      if (cat && !_ghostSubOwnedBy(cat, canon)) {
-        var catLabel = _catLabel(cat);
-        if (catLabel) return catLabel;
-      }
+    if (canon && cls !== 'other' && cat && !_ghostSubOwnedBy(cat, canon)) {
+      var catLabel = _catLabel(cat);
+      if (catLabel) return catLabel;
     }
     return label;
+  }
+
+  /**
+   * The first taxonomy subcategory of the item's OWN category that one of its
+   * tags names, or ''. Tags are user text, so the answer is always a DECLARED
+   * sub — never the tag itself.
+   */
+  function _declaredSubFromTags(item, cat) {
+    var tx = _tax();
+    if (!tx || typeof tx.subs !== 'function' || !cat) return '';
+    var tags = item && item.tags;
+    var list = Array.isArray(tags) ? tags : (typeof tags === 'string' ? tags.split(/[,;]/) : []);
+    if (!list.length) return '';
+    var subs = [];
+    try { subs = tx.subs(cat) || []; } catch (_) { return ''; }
+    for (var i = 0; i < list.length; i++) {
+      var tok = String(list[i] == null ? '' : list[i]).trim().toLowerCase();
+      if (!tok) continue;
+      for (var s = 0; s < subs.length; s++) {
+        if (String(subs[s]).trim().toLowerCase() === tok) return String(subs[s]);
+      }
+    }
+    return '';
   }
 
   // Canonical weight-type resolver (gear closet semantics). The same flag
