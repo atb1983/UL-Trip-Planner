@@ -2369,12 +2369,21 @@ function _ghostRow(name, entry) {
   // creating them in the closet first ("allow me to pack not-in-closet items"
   // — done for speed so the user isn't stuck). Persisted as a name → {cat,wt}
   // map so the row survives reloads (the weight widget warns about these).
+  // Same raw-keyed cache as `_getPackedState` above: the ghost map is read on
+  // every paint and every plan pass, and its raw text is its version.
+  var _ghostCacheRaw = null;
+  var _ghostCacheVal = null;
   function _getGhostPacked() {
     try {
       var raw = _gearGet('td_gear_packed_missing');
       if (raw) {
+        if (raw === _ghostCacheRaw && _ghostCacheVal) return Object.assign({}, _ghostCacheVal);
         var g = JSON.parse(raw);
-        if (g && typeof g === 'object') return g;
+        if (g && typeof g === 'object') {
+          _ghostCacheRaw = raw;
+          _ghostCacheVal = g;
+          return g;
+        }
       }
     } catch (_) {}
     return {};
@@ -3271,6 +3280,15 @@ function _ghostRow(name, entry) {
     }
   }
 
+  // PARSED READS CACHED BY THEIR RAW STRING (user request 2026-11-22): a mount
+  // reads the checklist and the ghost map dozens of times (grouping, captions,
+  // progress, pack-all, the governance passes) and each read re-parsed the same
+  // JSON. The raw text IS the version: every writer replaces it, which is the
+  // only thing that can change the parse, so one entry per key is enough for a
+  // mount and cannot go stale. A copy leaves each caller its own map to read,
+  // so no surface can mutate the cached one by accident.
+  var _packedStateRaw = null;
+  var _packedStateVal = null;
   function _getPackedState() {
     // Authoritative packed state is the LIVE checklist (td_gear_checklist) —
     // the checkbox toggles write here. The key's PRESENCE wins even when it
@@ -3282,6 +3300,7 @@ function _ghostRow(name, entry) {
     try {
       var raw = _gearGet('td_gear_checklist');
       if (raw !== null && raw !== undefined) {
+        if (raw === _packedStateRaw && _packedStateVal) return Object.assign({}, _packedStateVal);
         var packedLive = JSON.parse(raw);
         // Heal legacy ARRAY-shaped checklists (written by the old toggle when
         // it stringified a raw array — JSON.stringify drops string-keyed
@@ -3302,7 +3321,11 @@ function _ghostRow(name, entry) {
           _gearSet('td_gear_checklist', JSON.stringify(packedLiveMap));
           return packedLiveMap;
         }
-        if (packedLive && typeof packedLive === 'object') return packedLive;
+        if (packedLive && typeof packedLive === 'object') {
+          _packedStateRaw = raw;
+          _packedStateVal = packedLive;
+          return packedLive;
+        }
       }
     } catch (_) {}
     // Plan-time snapshot fallback (MissionPlanner output) — only consulted
@@ -8660,6 +8683,11 @@ function _scanTripTemps(dayArr, draft) {
     return false;
   }
 
+  // Same raw-keyed cache: the closet is a JSON document that a mount reads from
+  // the ghost matcher, the groups and the plan passes, and the raw text is its
+  // version — a write replaces the key, so the entry cannot outlive its answer.
+  var _closetRaw = null;
+  var _closetVal = null;
   function _getOwnedClosetItems() {
     var closet = [];
     try {
@@ -8671,7 +8699,11 @@ function _scanTripTemps(dayArr, draft) {
     if (!closet.length) {
       try {
         var raw = window.localStorage && (window.localStorage.getItem('td_gear_closet') || window.localStorage.getItem('trip_dialed_master_gear_cache'));
-        if (raw) closet = JSON.parse(raw);
+        if (raw) {
+          if (raw === _closetRaw && _closetVal) return _closetVal.slice();
+          closet = JSON.parse(raw);
+          if (Array.isArray(closet)) { _closetRaw = raw; _closetVal = closet; }
+        }
       } catch (_) {}
     }
     return closet;
