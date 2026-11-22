@@ -323,7 +323,9 @@ async function runTests() {
       'no decorative fuel bar: the kcal figure is stated, not gauged (matches the planner)');
     t.assert(/function _esc/.test(mjsSrc), 'defines its own module-scope _esc escape helper');
     const escDefIdx = mjsSrc.indexOf('function _esc');
-    const escUseIdx = mjsSrc.indexOf('_esc(hData.label)');
+    // The first surviving call site (the orb's tooltip): the caption that used
+    // to hold the earliest one is gone.
+    const escUseIdx = mjsSrc.indexOf('_esc(hData.volText');
     t.assert(escDefIdx !== -1 && escUseIdx !== -1 && escDefIdx < escUseIdx, '_esc is defined before its first call site');
     // User report: the demo badge rendered inside a BLUE capsule. The badge
     // was passed as BaseWidget.header's positional `meta` arg, which wraps it
@@ -846,17 +848,15 @@ async function runTests() {
       && /data-ht-on-trail="1"/.test(mjsSrc)
       && /htw-consume-chev/.test(mjsSrc),
       'the summary row is a fact; the on-trip count is the On-trail door');
-    // One geometry for the three rows, and the scenario line is a caption: it
-    // is not a control, so it has no hover and no pill chrome.
+    // One geometry for the three rows. The scenario caption is GONE (user
+    // request 2026-11-22: hide it), and its rules went with it — a dead rule is
+    // how a removed element comes back.
+    t.assert(mjsSrc.indexOf('ht-intensity') === -1,
+      'the scenario caption and its styles are no longer rendered or shipped');
     t.assert(mjsSrc.indexOf('.ht-meals,.ht-pack-status,.htw-consumption-row{display:flex') !== -1,
       'the three rows share one box rule');
     t.assert(mjsSrc.indexOf('.ht-meals-ico,.ht-pack-ico,.htw-consume-ico{display:inline-flex') !== -1,
       'and one icon slot, so their text starts on the same x');
-    t.assert(mjsSrc.indexOf('.ht-intensity:hover') === -1
-      && /'\.ht-intensity\{display:flex;align-items:center;gap:7px;margin-top:0;padding:0 2px/.test(mjsSrc),
-      'the scenario line is a full-width caption with no hover \u2014 it is not tappable');
-    t.assert(mjsSrc.indexOf('ht-intensity-dot') === -1 && /\.ht-intensity-ico\{display:inline-flex/.test(mjsSrc),
-      'the intensity mark is a static stroke icon, not an animated dot');
   });
 
   await tester.group('the on-trail log row waits for a started trip', (t) => {
