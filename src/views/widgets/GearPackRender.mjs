@@ -580,6 +580,42 @@ function _tierWord(which) {
     return _itemVisual(item, catKey, { cls: 'gop-c-img' });
   }
 
+  // ── The plan's rows are THEIR OWN summary section, LAST ─────────────────
+  //
+  // The Packed Items Summary filed every row by taxonomy, so one Hydration &
+  // Nutrition plan read as Essentials (a meal), Companion (the pets' water and
+  // food) and Cook & Hydration (Water Carry) — three unrelated categories, and
+  // the section the checklist and the dead-weight review both give those rows
+  // had no home here (user request 2026-11-23: "hydratation and nutrition
+  // elements should be in its own sections at the bottom (under others
+  // section)").
+  //
+  // The bucket is SYNTHETIC: a row keeps its real `cat`, so the thumbnail and the
+  // subcategory caption still describe the item itself; only the grouping (and
+  // its label, glyph and colour) is the plan's.
+  var PLAN_SUMMARY_CAT = '__hydnp';
+  function _summaryCatIsPlan(ck) { return ck === PLAN_SUMMARY_CAT; }
+  function _summaryCatLabel(ck) {
+    return _summaryCatIsPlan(ck)
+      ? _tR('widget.gearpack.planSectionTitle', 'Hydration & Nutrition Planner')
+      : _catLabel(ck);
+  }
+  function _summaryCatIcon(ck) {
+    return _summaryCatIsPlan(ck) ? PLAN_BADGE_SVG : _catIcon(ck);
+  }
+  function _summaryCatColor(ck) {
+    return _summaryCatIsPlan(ck) ? '#38bdf8' : _catColor(ck);
+  }
+  /** The bucket a summary row belongs to. The pack's owner answers what the plan
+   *  wrote (`_isPlanOwnedRow` → `gearPackChecklistProgress.isPlanRow`), and a
+   *  derived row carries its own flag, so no second opinion is grown here. */
+  function _summaryCatFor(it) {
+    if (!it) return _catOfItem(it);
+    if (it._derivedHydration === true || it._planSource === true || it._badge === 'auto') return PLAN_SUMMARY_CAT;
+    try { if (_isPlanOwnedRow(it)) return PLAN_SUMMARY_CAT; } catch (_) { /* the row is the user's */ }
+    return _catOfItem(it);
+  }
+
   function _packSummaryModel(filtered, packed) {
     var wornState = _getWornState();
     var wo = _getWeightOverrides();
@@ -645,8 +681,12 @@ function _tierWord(which) {
       if (usedFlag === true || isUnused) flaggedCount++;
       if (isUnused) { unusedWt += wt; unusedCount++; }
       var cat = _catOfItem(it);
-      if (!byCat[cat]) byCat[cat] = [];
-      byCat[cat].push({ item: it, name: name, wt: wt, role: role, cat: cat, unused: isUnused });
+      // The row's REAL category is kept on the row (`cat`) for its visual and
+      // caption; the plan's rows are BUCKETED together so the summary paints
+      // them once, at the bottom.
+      var bucket = _summaryCatFor(it);
+      if (!byCat[bucket]) byCat[bucket] = [];
+      byCat[bucket].push({ item: it, name: name, wt: wt, role: role, cat: cat, unused: isUnused });
     }
     /* The rows inside each category are ordered the way the CHECKLIST paints
        them — by canonical subcategory, in the taxonomy's `subs` order. This
@@ -671,6 +711,11 @@ function _tierWord(which) {
   function _packSummarySectionsHtml(model) {
     var order = _catOrder();
     var cats = Object.keys(model.byCat).sort(function (a, b) {
+      // The plan's section is the LAST one, under every gear category (including
+      // Other), whatever the taxonomy ranks.
+      var ap = _summaryCatIsPlan(a) ? 1 : 0;
+      var bp = _summaryCatIsPlan(b) ? 1 : 0;
+      if (ap !== bp) return ap - bp;
       return (order[a] != null ? order[a] : 99) - (order[b] != null ? order[b] : 99);
     });
     var html = '';
@@ -678,7 +723,7 @@ function _tierWord(which) {
       var ck = cats[c];
       var list = model.byCat[ck];
       html += '<div class="summary-cat-section">' +
-        '<div class="summary-cat-head"><span>' + _catIcon(ck) + ' ' + _esc(_catLabel(ck)) + '</span>' +
+        '<div class="summary-cat-head"><span>' + _summaryCatIcon(ck) + ' ' + _esc(_summaryCatLabel(ck)) + '</span>' +
         '<span style="font-size:10px; color:var(--text-secondary,#94a3b8); font-family:var(--font-mono, monospace);">' + list.length + ' item' + (list.length > 1 ? 's' : '') + '</span></div>' +
         '<div class="summary-cat-items">';
       for (var r = 0; r < list.length; r++) {
@@ -764,12 +809,12 @@ function _tierWord(which) {
       for (var r = 0; r < list.length; r++) catWt += Number(list[r].wt) || 0;
       if (catWt <= 0) continue;
       var pct = Math.round((catWt / totalWt) * 100);
-      var color = _catColor(ck);
+      var color = _summaryCatColor(ck);
       shown += list.length;
       segs += '<span class="summary-dist-seg" style="width:' + pct + '%;background:' + _esc(color) + ';"></span>';
       rows += '<div class="summary-dist-row" data-gp-dist-cat="' + _esc(ck) + '">' +
         '<span class="summary-dist-name"><span class="summary-dist-dot" style="background:' + _esc(color) + ';"></span>'
-        + _catIcon(ck) + ' ' + _esc(_catLabel(ck)) + '</span>' +
+        + _summaryCatIcon(ck) + ' ' + _esc(_summaryCatLabel(ck)) + '</span>' +
         '<span class="summary-dist-count">' + list.length + '</span>' +
         '<span class="summary-dist-wt">' + _esc(_fmtWt(catWt)) + '</span>' +
         '<span class="summary-dist-pct">' + pct + '%</span>' +

@@ -3452,6 +3452,36 @@ async function runTests() {
       'both plan rows are listed under it, not under their gear categories');
     t.assert((livePlanHtml.match(/data-gp-dw-row="Water Carry 1\.0L"/g) || []).length === 1,
       'and each plan row is listed once');
+    // …AND THE PACKED ITEMS SUMMARY GIVES THEM THEIR OWN SECTION TOO, LAST (user
+    // request 2026-11-23: "hydratation and nutrition elements should be in its
+    // own sections at the bottom (under others section)"). Filed by taxonomy
+    // there, one plan read as Essentials + Companion + Cook & Hydration.
+    const sumSb = buildSandbox();
+    const sumItems = [
+      { _name: 'Tent', name: 'Tent', category: 'Shelter', weight: 900, weightType: 'carry' },
+      { _name: 'Water Carry 1.0L', name: 'Water Carry 1.0L', category: 'Cook & Hydration', weight: 1000, weightType: 'consumable', _derivedHydration: true, _badge: 'auto' },
+      { _name: 'Trail mix & jerky', name: 'Trail mix & jerky', category: 'Essentials', weight: 120, weightType: 'consumable', _badge: 'auto' }
+    ];
+    const sumHtml = sumSb.sandbox._buildPackSummaryModalHtml(sumItems, {
+      'Tent': true, 'Water Carry 1.0L': true, 'Trail mix & jerky': true
+    }, { title: 'Packed Items Summary' });
+    // The FIRST occurrence is the section itself; the distribution lists the
+    // same label again as one of its categories.
+    const planSummaryAt = sumHtml.indexOf('Hydration &amp; Nutrition Planner');
+    const distAt = sumHtml.indexOf('summary-cat-dist');
+    const shelterAt = sumHtml.indexOf('Shelter</span>');
+    t.assert(planSummaryAt !== -1,
+      'the Packed Items Summary names a Hydration & Nutrition Planner section');
+    t.assert(shelterAt !== -1 && planSummaryAt > shelterAt,
+      'and it is its own section at the bottom, under the gear categories');
+    t.assert(distAt !== -1 && planSummaryAt < distAt,
+      'directly above the category distribution, which stays last');
+    const planSummarySlice = sumHtml.slice(planSummaryAt, distAt === -1 ? sumHtml.length : distAt);
+    t.assert(planSummarySlice.indexOf('Water Carry 1.0L') !== -1
+      && planSummarySlice.indexOf('Trail mix &amp; jerky') !== -1,
+      'both plan rows (a derived row and a plan-added meal) are listed under it');
+    t.assert((sumHtml.match(/Water Carry 1\.0L/g) || []).length === 1,
+      'a plan row is listed once, in the plan section — not also under Cook & Hydration');
     t.assert(/data-gp-dw-toggle="1"[^>]*aria-pressed="false"/.test(live.mainEl._innerHTML)
       && live.mainEl._innerHTML.indexOf('gp-em-dw-state-ico') !== -1
       && live.mainEl._innerHTML.indexOf('Unused') !== -1,
