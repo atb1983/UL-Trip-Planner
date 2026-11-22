@@ -88,7 +88,17 @@ function _panel() {
 function _events() {
   var p = _panel();
   if (!p || typeof p.readEvents !== 'function') return [];
-  try { return p.readEvents() || []; } catch (_) { return []; }
+  var list = [];
+  try { list = p.readEvents() || []; } catch (_) { return []; }
+  // ONE rule for how many trips that is: the panel's own collapse. A repeating
+  // plan is expanded into one event per occurrence for the grid, and this view
+  // counted every one — "187 upcoming" beside the panel's Upcoming 2 (user
+  // report 2026-11-22). Collapsing at the read seam keeps the hero badge and
+  // all three lists on the same set, so one plan is one trip everywhere.
+  if (typeof p.collapseSeries === 'function') {
+    try { list = p.collapseSeries(list) || list; } catch (_) { /* keep the raw set */ }
+  }
+  return list;
 }
 
 function _status(ev) {

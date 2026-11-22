@@ -4046,6 +4046,47 @@
   // and CrewPanel use).
   var COND_ROWS = 3;
 
+  /**
+   * The trips a recurring plan occupies, as TRIPS rather than occurrences.
+   *
+   * A repeating plan is expanded into one event per occurrence when the calendar
+   * is built (`_recurrenceEvents`), which is right for the grid and the agenda —
+   * every date has to hold something — and wrong for every count: a weekly
+   * commute of 187 occurrences is ONE upcoming trip, not 187. The digest, the
+   * condensed stat and the dashboard card's badge all count through this ONE
+   * function, so the card cannot read "187 upcoming" beside the panel's
+   * Upcoming 2 (user report 2026-11-22). It is published as
+   * `CalendarPanel.collapseSeries` for the widget surfaces, and `_digestEvents`
+   * uses it for the panel's own stats.
+   *
+   * The representative of a series is the most "now" occurrence it has: the
+   * running one, else today's, else the earliest — so a series that started last
+   * week still reads as current while one of its occurrences covers today.
+   */
+  function _collapseSeries(list, today) {
+    var collapsed = [];
+    var seenSeries = {};
+    for (var ui = 0; ui < list.length; ui++) {
+      var ev = list[ui];
+      var sid = (ev && ev.planned && ev.recurrence && ev.recurrence.freq && (ev.seriesId || ev.baseId)) ? String(ev.seriesId || ev.baseId) : '';
+      if (!sid) { collapsed.push(ev); continue; }
+      if (seenSeries[sid]) continue;
+      var best = ev;
+      for (var uj = ui + 1; uj < list.length; uj++) {
+        var cand = list[uj];
+        if (!cand || String(cand.seriesId || cand.baseId || '') !== sid) continue;
+        var cst = _classify(cand, today), bst = _classify(best, today);
+        var crank = (cst === 'current') ? 0 : (cst === 'today' ? 1 : 2);
+        var brank = (bst === 'current') ? 0 : (bst === 'today' ? 1 : 2);
+        if (crank !== brank) { if (crank < brank) best = cand; }
+        else if (cand.startMs != null && best.startMs != null && cand.startMs < best.startMs) best = cand;
+      }
+      collapsed.push(best);
+      seenSeries[sid] = true;
+    }
+    return collapsed;
+  }
+
   /** The trips the digest lists: the one you are on first, then the next starts
    *  in date order. Past trips are what the full view's filter owns. */
   function _digestEvents() {
@@ -4062,26 +4103,9 @@
       if (st === 'undated') continue;
       up.push(_events[i]);
     }
-    var collapsed = [];
-    var seenSeries = {};
-    for (var ui = 0; ui < up.length; ui++) {
-      var ev = up[ui];
-      var sid = (ev && ev.planned && ev.recurrence && ev.recurrence.freq && (ev.seriesId || ev.baseId)) ? String(ev.seriesId || ev.baseId) : '';
-      if (!sid) { collapsed.push(ev); continue; }
-      if (seenSeries[sid]) continue;
-      var best = ev;
-      for (var uj = ui + 1; uj < up.length; uj++) {
-        var cand = up[uj];
-        if (!cand || String(cand.seriesId || cand.baseId || '') !== sid) continue;
-        var cst = _classify(cand, today), bst = _classify(best, today);
-        var crank = (cst === 'current') ? 0 : (cst === 'today' ? 1 : 2);
-        var brank = (bst === 'current') ? 0 : (bst === 'today' ? 1 : 2);
-        if (crank !== brank) { if (crank < brank) best = cand; }
-        else if (cand.startMs != null && best.startMs != null && cand.startMs < best.startMs) best = cand;
-      }
-      collapsed.push(best);
-      seenSeries[sid] = true;
-    }
+    // ONE rule for "how many trips is that": the series collapse below. A
+    // recurring plan is one trip however many occurrences it has.
+    var collapsed = _collapseSeries(up, today);
     collapsed.sort(function (a, b) {
       function r(ev){ var s=_classify(ev,today); return s==='current'?0:(s==='today'?1:2); }
       var ac = r(a), bc = r(b);
@@ -4298,6 +4322,9 @@
       return _events;
     },
     statusOf: function (ev) { return _classify(ev, _todayMs()); },
+    // ONE rule for the counts (the dashboard card's "{n} upcoming" badge reads
+    // this): a recurring plan is ONE upcoming trip, not one per occurrence.
+    collapseSeries: function (list) { return _collapseSeries(Array.isArray(list) ? list : [], _todayMs()); },
     // The event owner's `endMs` is EXCLUSIVE (RFC 5545 DTEND — see the helpers
     // above), so "how many days does this trip cover" and "what day does it end
     // on" are questions the widgets would otherwise each answer with their own

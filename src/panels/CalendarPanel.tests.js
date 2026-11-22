@@ -337,6 +337,19 @@ async function runContractTests(t) {
   t.assert(typeof panel.readEvents === 'function', 'panel.readEvents is a function (the widget seam)');
   t.assert(typeof panel.statusOf === 'function', 'panel.statusOf is a function (the widget seam)');
   t.assert(typeof panel.exportTrip === 'function', 'panel.exportTrip is a function (the export seam)');
+  // ONE rule for the counts (user report 2026-11-22): a recurring plan is one
+  // upcoming trip however many occurrences it has. The dashboard card's badge
+  // reads this, and the panel's own condensed stat counts through it.
+  t.assert(typeof panel.collapseSeries === 'function', 'panel.collapseSeries is a function (the one count rule)');
+  const nowMs = Date.now();
+  const occ = (i) => ({
+    id: 'occ-' + i, planned: true, recurrence: { freq: 'weekly' }, seriesId: 'weekly-commute',
+    startMs: nowMs + (i + 1) * 86400000, endMs: nowMs + (i + 2) * 86400000,
+  });
+  t.assert(panel.collapseSeries([occ(0), occ(1), occ(2)]).length === 1,
+    'three occurrences of one series are ONE upcoming trip');
+  t.assert(panel.collapseSeries([occ(0), { id: 'other', planned: true, startMs: nowMs + 9 * 86400000, endMs: nowMs + 10 * 86400000 }]).length === 2,
+    'a separate trip still counts');
 
   t.assert(
     typeof panel.id === 'string' && panel.id.length > 0,
