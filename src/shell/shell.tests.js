@@ -6306,11 +6306,23 @@ async function runTests() {
     t.assert(fullToggleBtn() !== null, 'sheet chrome includes a fullscreen toggle');
     t.assert(fullToggleBtn().hidden === true,
       'Full widget panel (ForecastFull) hides the ⛶ fullscreen toggle');
+
     // Sheet title is a real label, not the prettified raw registry id
     // (user report: "Forecast Full is not translated").
     const forecastTitle = inspEl.querySelector('.sheet-title-text');
     t.assert(forecastTitle !== null && forecastTitle.textContent === 'Forecast Detail',
       'ForecastFull sheet title reads "Forecast Detail" (was the prettified "Forecast Full")');
+
+    // Trip Dialer is dashboard-only (user request 2026-11-22: "never show this
+    // if active trip mode (only on the dashboard)"): entering the Active Trip
+    // closes it. _notifyModeChange is the ONE path ShellMode uses, so this
+    // covers every way the panel could have been opened.
+    i.registerPanel('TripDialerFull', stubPanel);
+    i.mountPanel('TripDialerFull');
+    t.assert(i.isOpen === true, 'the Trip Dialer is open (precondition)');
+    i._notifyModeChange('deployed');
+    t.assert(i.isOpen === false && i.activePanelId === null,
+      'entering deployed closes the Trip Dialer panel');
     // Same rule for the notes panel (user request: the head said "Notes Full"):
     // the widget and its inspector head both call it "My Notes".
     i.registerPanel('NotesFull', stubPanel);
