@@ -1872,11 +1872,22 @@ var FROZEN_PLAN_KEY = 'td_hnp_frozen_plan';
 // The snapshot's SHAPE version. v1 stored only the four pack amounts (the rows
 // it was derived from), so a v1 plan has no calorie figure and can state 0.3 L
 // beside the card's 1.1 L — v2 stores the WHOLE plan with stepped amounts on
-// top. `frozenTripResult` ignores a snapshot that is not v2, so an affected
-// trip re-freezes a complete plan on its next paint instead of quoting the
-// incomplete one forever (user report 2026-11-22: "0.4 L … — Total kcal"
-// beside the card's 1.1 L).
-var FROZEN_PLAN_VERSION = 2;
+// top. `frozenTripResult` ignores a snapshot that is not the current version,
+// so an affected trip re-freezes a complete plan on its next paint instead of
+// quoting the incomplete one forever (user report 2026-11-22: "0.4 L … — Total
+// kcal" beside the card's 1.1 L).
+//
+// v2 SNAPSHOTS ARE NOT TRUSTWORTHY, and the version is what unsays them (user
+// report 2026-11-22, after an app restart: the checklist "shows those dashboard
+// simulator data" — Pet Water 41.4L, Water Carry 70.9L, Electrolyte Tabs x142,
+// the four people and two pets of a dialled what-if). A build that predates the
+// sandbox gates froze the DASHBOARD's simulation as a trip's recommendation, and
+// a snapshot OUTLIVES the build that wrote it: the gate stops a new sandbox
+// freeze and cannot invalidate a stored one, so the app restarted and the trip
+// quoted the simulator again. Moving the shape version discards every v2
+// snapshot, and the trip re-derives its own plan from the trip draft on the next
+// paint — the figures in the bag are the ones the trip itself asks for.
+var FROZEN_PLAN_VERSION = 3;
 
 function deployedStamp(store) {
   try {

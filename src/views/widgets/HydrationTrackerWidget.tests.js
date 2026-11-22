@@ -607,9 +607,10 @@ async function runTests() {
     const frozen = Object.assign({}, live, { totalWater: Math.round((live.totalWater + 3.3) * 10) / 10 });
     const stamp = 1700000000000;
     storage.mission_deployed_at = String(stamp);
-    // `v: 2` is the snapshot's current SHAPE (the whole plan; v1 stored only
-    // the pack amounts and is ignored by `frozenTripResult`).
-    storage.td_hnp_frozen_plan = JSON.stringify({ v: 2, deployStamp: stamp, at: stamp + 500, result: frozen });
+    // `v: 3` is the snapshot's current SHAPE (the whole plan; v1 stored only
+    // the pack amounts and a v2 could hold a simulation an older build froze,
+    // so both are ignored by `frozenTripResult`).
+    storage.td_hnp_frozen_plan = JSON.stringify({ v: 3, deployStamp: stamp, at: stamp + 500, result: frozen });
 
     const dialled = sb.sandbox.calculateScenario(sb.sandbox.dashboardScenario({}));
     t.assert(dialled.totalWater.toFixed(1) !== frozen.totalWater.toFixed(1),

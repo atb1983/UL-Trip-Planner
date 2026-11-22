@@ -4701,8 +4701,8 @@ async function runTests() {
         'td_gear_checklist': JSON.stringify({}),
         'mission_deployed_at': String(stamp),
         'td_hnp_frozen_plan': JSON.stringify({
-          // `v: 2` = the current snapshot shape (the whole plan).
-          v: 2, deployStamp: stamp, at: stamp,
+          // `v: 3` = the current snapshot shape (the whole plan).
+          v: 3, deployStamp: stamp, at: stamp,
           result: { humanWater: 0.9, totalWater: 1.1, electrolytes: 3, foodKg: 0.31 },
         }),
       }, TRIP_WEATHER),
@@ -15553,7 +15553,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
         'td_gear_pack_strategy': 'recommended',
         'mission_deployed_at': '1700000000000',
         'td_hnp_frozen_plan': JSON.stringify({
-          v: 2, deployStamp: 1700000000000,
+          v: 3, deployStamp: 1700000000000,
           result: {
             totalWater: 1.1, humanWater: 1.1, electrolytes: 2, foodKg: 0.2,
             humanFoodKg: 0.2, totalCalories: 600, humanCalories: 600,
@@ -15587,7 +15587,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
         'td_gear_checklist': JSON.stringify({}),
         'mission_deployed_at': String(stamp),
         'td_hnp_frozen_plan': JSON.stringify({
-          v: 2, deployStamp: stamp, at: stamp,
+          v: 3, deployStamp: stamp, at: stamp,
           result: { humanWater: 4.4, totalWater: 4.4, electrolytes: 6, foodKg: 0.8 },
         }),
         'td_hnp_plan_adjust': JSON.stringify({ 'trip:1': { water: 1.1 } }),
@@ -15851,7 +15851,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'td_gear_pack_strategy': 'recommended',
       'mission_deployed_at': '1700000000000',
       'td_hnp_frozen_plan': JSON.stringify({
-        v: 2, deployStamp: 1700000000000,
+        v: 3, deployStamp: 1700000000000,
         result: {
           totalWater: 1.1, humanWater: 1.1, electrolytes: 2, foodKg: 0.2,
           humanFoodKg: 0.2, totalCalories: 600, humanCalories: 600,
