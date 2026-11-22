@@ -10435,20 +10435,11 @@ function atTimelineHostClick(ev) {
       try { if (typeof ev.preventDefault === 'function') ev.preventDefault(); } catch (_) {}
       return;
     }
-    // A PLAN ROW'S DOOR. The planned-start row runs the SAME start transition the
-    // Start button runs (hazard/forecast gates included), and a destination row
-    // takes the reader to the trip's check-in instead of inventing a check-in:
-    // one owner per action, the row only points at it.
-    var startDoor = target.closest('[data-at-tl-start]');
-    if (startDoor) {
-      try { if (ev.preventDefault) ev.preventDefault(); } catch (_) {}
-      try {
-        if (typeof window !== 'undefined' && typeof window.globalDeployMission === 'function') {
-          window.globalDeployMission();
-        }
-      } catch (_) { /* the start's own gates report */ }
-      return;
-    }
+    // A PLACE ROW'S DOOR. A destination, return, camp or started-start row takes
+    // the reader to the trip's check-in instead of inventing a check-in: one
+    // owner per action, the row only points at it. Nothing in the log starts the
+    // trip — the planned start row is inert (and locked) until departure, so a
+    // pre-trip plan line can never act on a trip that has not begun.
     // A BREAK ROW'S DOOR (user request 2026-11-22: "give camp and pitch rows a
     // context CTA that logs the camp or break at that time"). The break log has
     // ONE writer — `WaypointCheckins.toggleTripBreak`, the route tab's own rest
@@ -11526,11 +11517,6 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         rowDoorHint = (row.kind === 'startPoint')
           ? _atT('at.timeline.checkInStartHint', 'Check in at the start')
           : _atT('at.timeline.checkInHint', 'Check in here');
-      } else if (row.kind === 'plannedStart' && !tripHasStarted) {
-        // The start door is the exception: it is how an unstarted trip stops
-        // being one, so it is the only action offered before departure.
-        rowDoor = ' data-at-tl-start="1"';
-        rowDoorHint = _atT('at.timeline.startHint', 'Start the trip');
       }
       if (row.kind === 'intakeAdvice') {
         var _leadSep = label.indexOf(' \u00B7 ');
@@ -11546,8 +11532,14 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       // badge") — the sentence belonged to the row's content and pushed the
       // advice it explained aside. The reason is the badge's accessible name,
       // so a screen reader still hears why and a sighted reader sees a lock.
+      // …and the PLANNED START is one of them before departure (user request
+      // 2026-11-23: "don't allow me to check in if the trip hasn't started yet
+      // (show a locked stroke icon)"). The row used to be the start door, so a
+      // tap on a plan line could act on a trip that had not begun; starting is
+      // the deploy CTA's job, and this row states the time it is waiting for.
       var lockedHint = '';
       if (!tripHasStarted && (row.kind === 'intakeAdvice'
+          || row.kind === 'plannedStart'
           || row.kind === 'destination' || row.kind === 'return')) {
         var lockWhy = escapeHtml(_atT('at.timeline.lockedUntilStart', 'Unlocks when the trip starts'));
         lockedHint = ' <span class="at-tl-locked" role="img" aria-label="' + lockWhy

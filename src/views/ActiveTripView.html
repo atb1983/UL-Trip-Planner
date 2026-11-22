@@ -9317,8 +9317,10 @@
     box-sizing: border-box;
   }
   .at-tl-row-action.at-tl-row:last-child { border-bottom: 0; }
-  /* A PLAN ROW DOOR (destination / planned start) reads its whole label as the
-     action: one underline under the sentence, no box (user request 2026-11-19).
+  /* A PLACE ROW DOOR (destination, return, camp, started start point) reads its
+     whole label as the action: one underline under the sentence, no box (user
+     request 2026-11-19). The planned start is NOT one of them before departure:
+     it is a locked plan line until the trip begins (user request 2026-11-23).
      Self-contained button reset so the door renders correctly even if the
      shared .at-tl-row-action.at-tl-row rule is not present. */
   .at-tl-row-action.at-tl-row-door {
