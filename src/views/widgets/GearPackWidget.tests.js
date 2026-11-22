@@ -15534,6 +15534,37 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
   // re-derive the scenario from the trip draft, skipping the resolution the card
   // reads (`tripPlanResult`: frozen plan / engine / carried amount). Two
   // calculations of the same trip are two answers; the pack now states the plan's.
+  // MID-TRIP IS A FROZEN BASIS TOO (user report 2026-11-22: a refresh replaced
+  // the list with beanie, five-finger socks and a dog fleece). A started trip's
+  // plan is frozen, so the conditions and strategy it was packed for are what it
+  // keeps — no gear confirmation required.
+  await tester.group('a started trip keeps the recommendation basis it was packed against', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'mission_deployed_at': '1700000000000',
+        'td_hnp_frozen_plan': JSON.stringify({
+          v: 2, deployStamp: 1700000000000,
+          result: {
+            totalWater: 1.1, humanWater: 1.1, electrolytes: 2, foodKg: 0.2,
+            humanFoodKg: 0.2, totalCalories: 600, humanCalories: 600,
+          },
+        }),
+        'td_gear_rec_locked': JSON.stringify({
+          strategy: 'ultralight',
+          wx: { tempLow: -12, tempHigh: -9, windKmh: 80, rain: 0 },
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    const chip = (html.match(/gp-strat-chip-lbl">([^<]*)</) || ['', 'none'])[1];
+    t.assert(chip === 'Show Ultralight',
+      'the strategy the pack was built with stands (chip reads "' + chip + '")');
+  });
+
   await tester.group('the pack states the hydration card\u2019s litres', (t) => {
     const sb = buildSandbox({ storage: {} });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

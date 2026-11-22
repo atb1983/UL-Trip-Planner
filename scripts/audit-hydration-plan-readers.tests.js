@@ -24,6 +24,7 @@ import {
   collectPlanReads,
   maskComments,
   ownerViolations,
+  rowInputFindings,
   runGrowthGate,
   unguardedFindings,
 } from './audit-hydration-plan-readers.mjs';
@@ -123,6 +124,30 @@ test('test fixtures are reported but never gated', () => {
   assert.deepEqual(unguardedFindings(findings), [], 'a fixture is not feature code');
 });
 
+test('catches a surface that derives the plan rows from its own input', () => {
+  // The row list states amounts (Water Carry, Electrolyte, Pet), so a surface
+  // that resolves the RESULT privately is stating a second plan — the pack drew
+  // 4.4 L beside a card's 1.1 L this way. No recomputation is needed to trip it:
+  // it can feed the renderer straight from an event payload.
+  const bad = scanFixture({
+    'src/views/widgets/RowReader.mjs': 'var rows = deriveHydrationRows(window.lastResult);',
+  });
+  const found = rowInputFindings(bad);
+  assert.equal(found.length, 1, 'the row reader is reported');
+  assert.equal(found[0].file, 'src/views/widgets/RowReader.mjs');
+  assert.equal(found[0].lines[0], 1, 'and on the line it derives on');
+  assert.deepEqual(unguardedFindings(bad), [],
+    'while the recompute rule stays silent — this is its own failure mode');
+
+  const good = scanFixture({
+    'src/views/widgets/RowReader.mjs': [
+      'var result = tripPlanResult();',
+      'var rows = deriveHydrationRows(result);',
+    ].join('\n'),
+  });
+  assert.deepEqual(rowInputFindings(good), [], 'asking the plan first passes');
+});
+
 test('the owner is required to define and export the one answer', () => {
   assert.deepEqual(ownerViolations(`function ${OWNER_SYMBOL}() {}`).length, 1,
     'defined but unexported is a violation');
@@ -142,4 +167,8 @@ test('the real repository still has an owner and no unguarded reader', () => {
     'the sweep still finds the guarded fallbacks; a zero would mean it stopped matching');
   assert.deepEqual(unguardedFindings(findings), [],
     'every reader that recomputes also asks tripPlanResult');
+  assert.ok(Object.values(findings).reduce((s, v) => s + (v.rowCalls || 0), 0) > 0,
+    'the row detector still matches; a zero would mean it stopped matching');
+  assert.deepEqual(rowInputFindings(findings), [],
+    'and every surface that derives plan rows asks tripPlanResult');
 });

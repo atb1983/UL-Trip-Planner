@@ -77,6 +77,18 @@ const SKIP_DIRS = new Set([
  */
 const RECOMPUTE = /(?:calculate|calculateScenario)\s*\(\s*(?:[A-Za-z_$][\w$]*\.)?(?:tripDraftScenario|readTripDraftScenario)\s*\(/g;
 
+/**
+ * The ROW derivation: `deriveHydrationRows(result, t)` turns a scenario result
+ * into the Water Carry / Electrolyte / Pet rows every surface lists.
+ *
+ * Two surfaces feeding it two different results is the same bug one level up —
+ * a card stating 1.1 L beside a pack row of 4.4 L for one trip (user report
+ * 2026-11-22), because the pack resolved its own result instead of asking
+ * `tripPlanResult()`. So a production file that derives these rows must also ask
+ * the plan's own function: a row list is never a place to decide the plan.
+ */
+const ROW_DERIVATION = /\bderiveHydrationRows\s*\(/g;
+
 const isTestFile = (rel) => /\.tests\.[cm]?js$/.test(rel) || /(^|\/)tests?\//.test(rel);
 
 /**
@@ -158,12 +170,20 @@ export function collectPlanReads(root = ROOT) {
       occurrences.push({ line: lineOf(masked, m.index), call: m[0].replace(/\s+/g, ' ') });
       if (occurrences.length > 200) break;
     }
-    if (!occurrences.length) continue;
+    ROW_DERIVATION.lastIndex = 0;
+    const rowLines = [];
+    while ((m = ROW_DERIVATION.exec(masked)) !== null) {
+      rowLines.push(lineOf(masked, m.index));
+      if (rowLines.length > 50) break;
+    }
+    if (!occurrences.length && !rowLines.length) continue;
     findings[rel] = {
       owner: rel === OWNER,
       test: isTestFile(rel),
       count: occurrences.length,
       occurrences,
+      rowCalls: rowLines.length,
+      rowLines,
       mentionsPlan: new RegExp(`\\b${OWNER_SYMBOL}\\b`).test(masked),
     };
   }
@@ -183,6 +203,7 @@ export function unguardedFindings(findings) {
   for (const rel of Object.keys(productionOnly(findings)).sort()) {
     if (rel === OWNER) continue;
     const f = findings[rel];
+    if (!f.count) continue;
     if (f.mentionsPlan) continue;
     out.push({ file: rel, count: f.count, occurrences: f.occurrences });
   }
@@ -195,6 +216,7 @@ export function runGrowthGate(findings, baseline) {
   const out = [];
   for (const rel of Object.keys(productionOnly(findings)).sort()) {
     if (rel === OWNER) continue;
+    if (!findings[rel].count) continue;
     const was = known[rel];
     if (was === undefined) {
       out.push({ file: rel, reason: 'not in the baseline', count: findings[rel].count, was: 0 });
@@ -203,6 +225,24 @@ export function runGrowthGate(findings, baseline) {
     if (findings[rel].count > was) {
       out.push({ file: rel, reason: 'a known reader gained another recomputation', count: findings[rel].count, was });
     }
+  }
+  return out;
+}
+
+/**
+ * Hard rule: a production file that derives the PLAN'S ROWS must ask the plan's
+ * own function. `deriveHydrationRows(result)` states Water Carry / Electrolyte /
+ * Pet amounts, so a surface that resolves `result` privately is stating a second
+ * plan — that is exactly how the pack came to draw 4.4 L beside a card's 1.1 L.
+ */
+export function rowInputFindings(findings) {
+  const out = [];
+  for (const rel of Object.keys(productionOnly(findings)).sort()) {
+    if (rel === OWNER) continue;
+    const f = findings[rel];
+    if (!f.rowCalls) continue;
+    if (f.mentionsPlan) continue;
+    out.push({ file: rel, count: f.rowCalls, lines: f.rowLines });
   }
   return out;
 }
@@ -257,6 +297,7 @@ function main() {
       owner: OWNER,
       findings,
       unguarded: unguardedFindings(findings),
+      rowInputs: rowInputFindings(findings),
       ownerViolations: ownerViolations(ownerSrc),
     }, null, 2));
     return;
@@ -278,8 +319,12 @@ function main() {
     + ` — owner ${owner ? owner.count : 0}, readers ${total - (owner ? owner.count : 0)}`
     + ` (${tests.length} test file(s) reported, not gated)`);
   for (const rel of Object.keys(prod).sort()) {
+    if (!prod[rel].count) continue;
     console.log(`  - ${rel}: ${prod[rel].count}${prod[rel].mentionsPlan ? '' : '  [NO tripPlanResult]'}`);
   }
+  const rowFiles = Object.entries(prod).filter(([, v]) => v.rowCalls);
+  console.log(`[audit-hydration-plan-readers] ${rowFiles.length} production file(s) derive plan rows`
+    + ` in ${rowFiles.reduce((s, [, v]) => s + v.rowCalls, 0)} call(s)`);
 
   const ownerBad = ownerViolations(ownerSrc);
   if (ownerBad.length) {
@@ -308,6 +353,22 @@ function main() {
     console.error(`✗ audit-hydration-plan-readers: ${growth.length} NEW recomputation(s) since the baseline:`);
     for (const v of growth) console.error(`  - ${v.file} — ${v.reason} (${v.count}, baseline ${v.was})`);
     console.error(`  Call ${OWNER_SYMBOL}() instead of re-deciding the plan, or --update only after a deliberate decision.`);
+    process.exit(1);
+  }
+  // Anti-no-op for the row rule: if NO file derives rows, the detector is dead.
+  const rowCallers = Object.values(findings).reduce((s, v) => s + (v.rowCalls || 0), 0);
+  if (!rowCallers) {
+    console.error('✗ audit-hydration-plan-readers: no deriveHydrationRows() call found anywhere.');
+    console.error('  The row detector stopped matching, which makes its rule meaningless.');
+    process.exit(1);
+  }
+  const rowBad = rowInputFindings(findings);
+  if (rowBad.length) {
+    console.error('');
+    console.error(`✗ audit-hydration-plan-readers: ${rowBad.length} file(s) derive the plan's rows from their own input:`);
+    for (const v of rowBad) console.error(`  - ${v.file}: ${v.count} call(s), first at line ${v.lines[0]}`);
+    console.error(`  Derive them from HydrationScenarioCalculator.${OWNER_SYMBOL}(): two surfaces`);
+    console.error('  computing the plan separately is how the pack and the card disagree on litres.');
     process.exit(1);
   }
   console.log('✓ audit-hydration-plan-readers: every reader asks tripPlanResult (baseline holds)');

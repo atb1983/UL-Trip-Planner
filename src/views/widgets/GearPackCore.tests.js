@@ -403,6 +403,24 @@ async function runTests() {
         + JSON.stringify(p.unpacked) + ')');
   });
 
+  // A STARTED TRIP reads the basis it was packed against even before the gear
+  // step is confirmed (user report 2026-11-22: a forecast refresh re-suggested
+  // rows on a pack already on the user's back). `gearPackRecommendationLock`
+  // answers "may the app edit a CONFIRMED pack"; this reader answers "what was
+  // this pack built for", which a started trip asks without a confirmation.
+  await tester.group('the recorded recommendation basis is readable without a confirmation', (t) => {
+    const storage = {};
+    const core = buildCore({ storage });
+    t.assert(core.api.gearPackRecordedRecommendationInputs() === null,
+      'no record yet → nothing to freeze');
+    core.api.gearPackRememberRecommendationInputs({ tempLow: 4, tempHigh: 11, windKmh: 19 }, 'recommended');
+    t.assert(core.api.gearPackRecommendationLock().locked === false,
+      'precondition: the pack is NOT confirmed, so the lock is open');
+    const rec = core.api.gearPackRecordedRecommendationInputs();
+    t.assert(rec && rec.strategy === 'recommended' && rec.wx.tempLow === 4 && rec.wx.windKmh === 19,
+      'the basis this render planned against is readable on its own (got ' + JSON.stringify(rec) + ')');
+  });
+
   // ── A row the trip's SHAPE stopped asking for is REMOVED, not just hidden ──
   // User report (2026-11-20): a day trip still "tried to use sleep gear". The
   // quilt a plan wrote while the trip crossed a night stayed in
