@@ -401,8 +401,16 @@ function setMode(patch) {
   _mode = { ..._mode, ...patch };
   _saveModeToStorage();
   try {
-    if (typeof window !== 'undefined' && window.ConnectionMonitor && typeof window.ConnectionMonitor.setForcedStatus === 'function') {
-      window.ConnectionMonitor.setForcedStatus((_mode.offline || _mode.offlineMode || _mode.flightMode) ? 'offline' : null);
+    if (typeof window !== 'undefined' && window.ConnectionMonitor) {
+      const goOffline = !!(_mode.offline || _mode.offlineMode || _mode.flightMode);
+      if (typeof window.ConnectionMonitor.setForcedStatus === 'function') {
+        window.ConnectionMonitor.setForcedStatus(goOffline ? 'offline' : null);
+      }
+      // User explicitly chose a non-offline mode: clear auto server-unreachable
+      // fallback so the selection takes effect immediately.
+      if (!goOffline && typeof window.ConnectionMonitor.reportError === 'function') {
+        window.ConnectionMonitor.reportError(null);
+      }
     }
   } catch (_) {}
   return getMode();
