@@ -50,6 +50,7 @@ import {
   _timeToMin,
   _nowHHMM,
   _isTodayLabel,
+  _filterPastDays,
   _futureEvents
 } from '/js/widgets/WeatherTimelineWidget.mjs';
 // Shared canonical hazard action CARD kit (same cards as the forecast
@@ -1072,26 +1073,41 @@ import {
   function mountWeatherTimelineFull(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
-    var multiDayData = _resolveMultiDayData(props);
+    var multiDayData = _filterPastDays(_resolveMultiDayData(props), _isDemoMode());
     var isDemo = _isDemoMode();
+
+    var dayKeys = Object.keys(multiDayData).sort(function (a, b) { return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0); });
+    var initialDay = '1';
+    for (var di = 0; di < dayKeys.length; di++) {
+      var dk = dayKeys[di];
+      var dd = multiDayData[dk];
+      if (dd && !dd.quickTrip && _isTodayLabel(dd.date)) { initialDay = dk; break; }
+    }
+    if (initialDay === '1' && !multiDayData['1']) {
+      for (var dj = 0; dj < dayKeys.length; dj++) {
+        if (multiDayData[dayKeys[dj]] && !multiDayData[dayKeys[dj]].quickTrip) { initialDay = dayKeys[dj]; break; }
+      }
+      if (initialDay === '1' && dayKeys.length) initialDay = dayKeys[0];
+    }
 
     var hazInfo = null;
     if (!isDemo) {
-      var b = buildEvents(multiDayData[1] || DEFAULT_MULTI_DAY[1]);
+      var initDayData = multiDayData[initialDay] || DEFAULT_MULTI_DAY[1];
+      var b = buildEvents(initDayData);
       if (b.hazards.length) {
-        hazInfo = { count: b.hazards.length, severity: hazardSeverity(multiDayData[1] || DEFAULT_MULTI_DAY[1]) };
+        hazInfo = { count: b.hazards.length, severity: hazardSeverity(initDayData) };
       }
     }
 
     var currentView = 'list';
-    var currentDay = '1';
+    var currentDay = initialDay;
     var headerHtml = _renderHeader(isDemo, hazInfo, currentView);
     var bodyHtml = '<div class="wtf-body">'
       + _renderDayTabs(multiDayData)
       + '<div id="wtf-view-list">'
       // Demo parity with the mini widget: demo data never surfaces the
       // hazard banner — the gold Demo data badge replaces it.
-      +   '<div id="wtf-hazard" style="margin-bottom:8px;">' + (isDemo ? '' : _renderHazardBanner(multiDayData[1] || DEFAULT_MULTI_DAY[1])) + '</div>'
+      +   '<div id="wtf-hazard" style="margin-bottom:8px;">' + (isDemo ? '' : _renderHazardBanner(initDayData)) + '</div>'
       // Scrollable multi-day list: all days stack vertically with a
       // separator header per day; day-tabs jump-to the separator.
       +   '<div class="wtf-event-list" id="wtf-events">' + _renderAllDaysList(multiDayData) + '</div>'
@@ -1144,7 +1160,7 @@ import {
         if (btn.classList) btn.classList.toggle('on', WT_FILTERS[id]);
         if (btn.setAttribute) btn.setAttribute('aria-pressed', WT_FILTERS[id] ? 'true' : 'false');
         var haz = slotEl.querySelector('#wtf-hazard');
-        if (haz) haz.innerHTML = isDemo ? '' : _renderHazardBanner(multiDayData[1] || DEFAULT_MULTI_DAY[1]);
+        if (haz) haz.innerHTML = isDemo ? '' : _renderHazardBanner(multiDayData[currentDay] || initDayData);
         var evs = slotEl.querySelector('#wtf-events');
         if (evs) evs.innerHTML = _renderAllDaysList(multiDayData);
       });
