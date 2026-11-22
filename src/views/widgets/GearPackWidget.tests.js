@@ -4690,7 +4690,8 @@ async function runTests() {
         'td_gear_checklist': JSON.stringify({}),
         'mission_deployed_at': String(stamp),
         'td_hnp_frozen_plan': JSON.stringify({
-          deployStamp: stamp, at: stamp,
+          // `v: 2` = the current snapshot shape (the whole plan).
+          v: 2, deployStamp: stamp, at: stamp,
           result: { humanWater: 0.9, totalWater: 1.1, electrolytes: 3, foodKg: 0.31 },
         }),
       }, TRIP_WEATHER),

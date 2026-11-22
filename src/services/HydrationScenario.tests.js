@@ -290,6 +290,21 @@ function assert(condition, message) {
   // A NEW trip carries a new deploy stamp, so the previous plan is not its plan.
   store.setItem('mission_deployed_at', String(Date.now() + 60000));
   assert(sandbox.frozenTripResult() === null, 'a new deploy stamp ignores the previous trip plan');
+
+  // A v1 SNAPSHOT IS INCOMPLETE (user report 2026-11-22): it held only the four
+  // pack amounts, so it stated "0.4 L / — kcal" beside the card's 1.1 L. It is
+  // ignored, and the trip re-freezes a complete v2 plan on its next paint.
+  const stampNow = String(Date.now() + 120000);
+  store.setItem('mission_deployed_at', stampNow);
+  store.setItem('td_hnp_frozen_plan', JSON.stringify({
+    deployStamp: Number(stampNow), at: Date.now(), result: { totalWater: 0.3, humanWater: 0.3, electrolytes: 2 },
+  }));
+  assert(sandbox.frozenTripResult() === null, 'an unversioned (v1) snapshot is not a plan to quote');
+  assert(sandbox.freezeTripResult({ totalWater: 1.1, totalCalories: 1000 }) === true,
+    'so the next paint records a complete plan');
+  const stored = JSON.parse(store.getItem('td_hnp_frozen_plan'));
+  assert(Number(stored.v) === 2, 'the new snapshot carries the current shape version (got ' + stored.v + ')');
+  assert(sandbox.frozenTripResult().totalCalories === 1000, 'and its calories survive');
 })();
 
 // A ONE-DAY DRAFT THAT STATES ITS HOURS STATES ITS WINDOW (user report
