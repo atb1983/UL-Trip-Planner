@@ -156,7 +156,16 @@ export async function offlineAwareFetch(input, init) {
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     if (attempt > 1 && _sleepFn) await _sleepFn(jitteredDelay(attempt - 2));
     try {
-      return await fetch(input, init);
+      const res = await fetch(input, init);
+      // A 503 is a server-unavailable answer (not a transport throw). Report it so
+      // ConnectionMonitor can auto-fallback to read-only offline mode after repeated
+      // failures, but still return the response to the caller unchanged.
+      if (res && res.status === 503) {
+        reportError({ code: 'SERVICE_UNAVAILABLE', message: 'Service unavailable (503).' });
+      } else if (res && res.ok) {
+        reportError(null);
+      }
+      return res;
     } catch (err) {
       lastErr = err;
       // Timeout/abort is a distinct code and is never retried.

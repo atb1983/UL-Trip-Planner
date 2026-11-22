@@ -327,6 +327,35 @@ function fire(sb, name) {
     sb.window.ConnectionMonitor.stop();
   }
 
+  // 11. Auto-offline fallback after repeated server failures
+  {
+    const sb = makeSandbox({ onLine: true, effectiveType: '4g' });
+    sb.window.ConnectionMonitor.start();
+    it('repeated NETWORK failures auto-switch to offline while browser is online', () => {
+      sb.window.ConnectionMonitor.reportError({ code: 'NETWORK', message: 'fail 1' });
+      assert(sb.window.ConnectionMonitor.getStatus() === 'online', '1 failure should not force offline');
+      sb.window.ConnectionMonitor.reportError({ code: 'NETWORK', message: 'fail 2' });
+      assert(sb.window.ConnectionMonitor.getStatus() === 'online', '2 failures should not force offline');
+      sb.window.ConnectionMonitor.reportError({ code: 'NETWORK', message: 'fail 3' });
+      assert(sb.window.ConnectionMonitor.getStatus() === 'offline', '3 failures should auto-switch to offline');
+    });
+    it('reportError(null) clears auto-offline fallback', () => {
+      sb.window.ConnectionMonitor.reportError(null);
+      assert(sb.window.ConnectionMonitor.getStatus() === 'online', 'successful signal should clear auto-offline');
+      assert(sb.window.ConnectionMonitor.getSnapshot().lastError === null, 'lastError cleared');
+    });
+    it('manual forcedStatus wins over auto-offline fallback', () => {
+      sb.window.ConnectionMonitor.setForcedStatus('degraded');
+      sb.window.ConnectionMonitor.reportError({ code: 'TIMEOUT', message: 't1' });
+      sb.window.ConnectionMonitor.reportError({ code: 'TIMEOUT', message: 't2' });
+      sb.window.ConnectionMonitor.reportError({ code: 'TIMEOUT', message: 't3' });
+      assert(sb.window.ConnectionMonitor.getStatus() === 'degraded', 'manual forced status should win');
+      sb.window.ConnectionMonitor.setForcedStatus(null);
+      sb.window.ConnectionMonitor.reportError(null);
+    });
+    sb.window.ConnectionMonitor.stop();
+  }
+
   console.log('\n  result: ' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed > 0 ? 1 : 0);
 })();
