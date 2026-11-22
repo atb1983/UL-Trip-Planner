@@ -15565,6 +15565,42 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'the strategy the pack was built with stands (chip reads "' + chip + '")');
   });
 
+  // …AND "NEW IDEAS" IS THE ONE PRESS THAT IGNORES IT (user request
+  // 2026-11-22: "the first suggestion should be the last trip's conditions. but
+  // if the user clicks on new ideas ignore this ok?"). The designer asks through
+  // the pack's own bridge, the flag is one-shot, and the next render re-plans on
+  // the live conditions and records those as the new basis.
+  await tester.group('New ideas re-plans a started trip on today\u2019s conditions', (t) => {
+    const storage = {
+      'td_gear_pack_strategy': 'recommended',
+      'mission_deployed_at': '1700000000000',
+      'td_hnp_frozen_plan': JSON.stringify({
+        v: 2, deployStamp: 1700000000000,
+        result: {
+          totalWater: 1.1, humanWater: 1.1, electrolytes: 2, foodKg: 0.2,
+          humanFoodKg: 0.2, totalCalories: 600, humanCalories: 600,
+        },
+      }),
+      'td_gear_rec_locked': JSON.stringify({
+        strategy: 'ultralight',
+        wx: { tempLow: -12, tempHigh: -9, windKmh: 80, rain: 0 },
+      }),
+    };
+    const sb = buildSandbox({ storage });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const bridge = sb.sandbox.window.gearPackChecklistProgress;
+    t.assert(typeof bridge.requestNewRecommendations === 'function',
+      'the pack publishes the release seam the designer asks');
+    t.assert(bridge.requestNewRecommendations() === true, 'the press is accepted');
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const chip = (String(slot._innerHTML).match(/gp-strat-chip-lbl">([^<]*)</) || ['', 'none'])[1];
+    t.assert(chip === 'Show Recommendations',
+      'the card re-plans on the device-wide mode instead of the held basis (chip reads "' + chip + '")');
+    t.assert(storage['td_gear_rec_bypass'] === undefined,
+      'the release is one-shot — the next render holds the basis it just recorded');
+  });
+
   await tester.group('the pack states the hydration card\u2019s litres', (t) => {
     const sb = buildSandbox({ storage: {} });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
