@@ -129,7 +129,7 @@ The engine is only half the contract. The other half is that every surface asks 
 
 | Order | Source | When |
 |---|---|---|
-| 1 | `frozenTripResult()` | the trip is deployed — the plan it STARTED with (`td_hnp_frozen_plan`, anchored to `mission_deployed_at`; shape `v: 2` stores the WHOLE plan, and a v1 snapshot — only the four pack amounts, no calories — is ignored so the trip re-freezes a complete one) |
+| 1 | `frozenTripResult()` | the trip is deployed — the plan it STARTED with (`td_hnp_frozen_plan`, anchored to `mission_deployed_at`; shape `v: 3` stores the WHOLE plan — v1 stored only the four pack amounts with no calories, and v2 could hold a snapshot a pre-gate build froze from the dashboard simulation, so both are ignored and the trip re-freezes from its own draft) |
 | 2 | `calculateScenario(tripDraftScenario(draft))` | no deploy stamp — the engine on the trip draft |
 
 Readers of the trip plan (all through that function or the bridge member of the same name):

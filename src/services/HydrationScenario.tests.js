@@ -100,7 +100,7 @@ function assert(condition, message) {
   const store = {
     'mission_deployed_at': '1700000000000',
     'td_hnp_frozen_plan': JSON.stringify({
-      v: 2, deployStamp: 1700000000000, at: 1700000000000,
+      v: 3, deployStamp: 1700000000000, at: 1700000000000,
       result: { humanWater: 4.4, totalWater: 4.4, electrolytes: 6, foodKg: 0.8 },
     }),
     'td_hnp_plan_adjust': JSON.stringify({ 'trip:1': { water: 1.1 } }),
@@ -391,7 +391,7 @@ function assert(condition, message) {
 
   // A v1 SNAPSHOT IS INCOMPLETE (user report 2026-11-22): it held only the four
   // pack amounts, so it stated "0.4 L / — kcal" beside the card's 1.1 L. It is
-  // ignored, and the trip re-freezes a complete v2 plan on its next paint.
+  // ignored, and the trip re-freezes a complete plan on its next paint.
   const stampNow = String(Date.now() + 120000);
   store.setItem('mission_deployed_at', stampNow);
   store.setItem('td_hnp_frozen_plan', JSON.stringify({
@@ -401,8 +401,55 @@ function assert(condition, message) {
   assert(sandbox.freezeTripResult({ totalWater: 1.1, totalCalories: 1000 }) === true,
     'so the next paint records a complete plan');
   const stored = JSON.parse(store.getItem('td_hnp_frozen_plan'));
-  assert(Number(stored.v) === 2, 'the new snapshot carries the current shape version (got ' + stored.v + ')');
+  assert(Number(stored.v) === 3, 'the new snapshot carries the current shape version (got ' + stored.v + ')');
   assert(sandbox.frozenTripResult().totalCalories === 1000, 'and its calories survive');
+})();
+
+// A SNAPSHOT A PRE-GATE BUILD FROZE FROM THE SIMULATION IS NOT THIS TRIP'S PLAN
+// (user report 2026-11-22, after restarting the app: the checklist "shows those
+// dashboard simulator data" — Pet Water 41.4L, Water Carry 70.9L, Electrolyte
+// Tabs x142). A snapshot OUTLIVES the build that wrote it, so the gate that
+// stops a new sandbox freeze cannot unsay a stored one: the shape version does,
+// and the trip re-derives the plan from its own draft on the next paint.
+(function aSimulationFrozenByAnOlderBuildIsNotQuoted() {
+  const memory = new Map([
+    ['td_shell_designer_draft', JSON.stringify({
+      origin: 'Sierra', activity: 'hike', durationDays: 1, durationHours: 4,
+      distance: 6, ascent: 200,
+    })],
+  ]);
+  const store = {
+    getItem: (k) => (memory.has(k) ? memory.get(k) : null),
+    setItem: (k, v) => memory.set(k, String(v)),
+    removeItem: (k) => memory.delete(k),
+  };
+  const window = { NUTRITION_CONFIG, localStorage: store };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+
+  const stamp = String(Date.now());
+  store.setItem('mission_deployed_at', stamp);
+  store.setItem('td_hnp_frozen_plan', JSON.stringify({
+    v: 2, deployStamp: Number(stamp), at: Date.now(),
+    // The dashboard's dialled what-if: four people, two pets, seven days.
+    result: {
+      totalWater: 70.9, humanWater: 29.5, petWater: 41.4,
+      electrolytes: 142, foodKg: 6.96, humanFoodKg: 5.2, petFoodKg: 1.76,
+    },
+  }));
+  assert(sandbox.frozenTripResult() === null,
+    'a v2 snapshot is not a plan to quote, whatever it holds');
+  const plan = sandbox.tripPlanResult();
+  assert(plan && plan.totalWater > 0 && plan.totalWater < 10,
+    'the trip states the plan its own draft asks for (got '
+      + JSON.stringify(plan && plan.totalWater) + ')');
+  assert(Number(plan.electrolytes) < 142 && Number(plan.foodKg) < 6.96,
+    'and none of the simulator\u2019s figures survive it');
+  assert(sandbox.freezeTripResult(plan) === true,
+    'the next paint records the trip\u2019s own plan');
+  assert(sandbox.frozenTripResult().totalWater === plan.totalWater,
+    'which is then what every surface quotes');
 })();
 
 // A ONE-DAY DRAFT THAT STATES ITS HOURS STATES ITS WINDOW (user report
