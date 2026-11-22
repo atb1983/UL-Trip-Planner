@@ -24,7 +24,7 @@
   // Single source of truth for the scenario math (AGENTS.md §8 services):
   // the planner, the Gear Pack companion card and the pack's derived
   // Water/Food/Electrolytes rows all consume HydrationScenario.mjs.
-  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, dashboardScenario, readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, frozenTripResult, freezeTripResult, tripPlanResult, readPlanAdjust, recalculateTripPlan, resultFromRows, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP } from '/js/services/HydrationScenario.mjs';
+  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, dashboardScenario, readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, frozenTripResult, freezeTripResult, tripPlanResult, readPlanAdjust, applyPlanAdjust, recalculateTripPlan, resultFromRows, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP } from '/js/services/HydrationScenario.mjs';
 
   // Canonical gear-checklist write seam: persists, invalidates a confirmed
   // gear pack, re-hydrates the Active Trip chrome and announces
@@ -1746,6 +1746,16 @@
       // `td_hnp_plan_adjust` itself — the private read that let the card say
       // 1,1 L while the pack drew 4.4 L (user report 2026-11-22).
       readPlanAdjust: readPlanAdjust,
+      // …and the plan with those steps ON TOP (`applyPlanAdjust`), plus the
+      // dialled-scenario pair the card resolves before the trip draft. The
+      // planner's freeze asks all four, because it must record the plan the
+      // CARD is showing — freezing `tripPlanResult()` alone recorded the draft
+      // plan over a dialled one (user report 2026-11-22: a confirmed trip
+      // restarted at 4.4 L / x7 / no pet rows over the 2.7 L / x5 / two pet
+      // rows the card had stated).
+      applyPlanAdjust: applyPlanAdjust,
+      dashboardScenario: dashboardScenario,
+      readDashboardScenario: readDashboardScenario,
       resultFromRows: resultFromRows,
       // Does this trip's MEAL PLAN cook? The Gear Pack asks (Ultralight drops the
       // stove, the fuel and the pot because its premise is "nothing is cooked",
