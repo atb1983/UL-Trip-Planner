@@ -217,7 +217,15 @@ function makeAppliedChip() {
     '#td-route-detail-act': mk(),
     '#td-route-detail-waypoints': mk(),
   };
-  const items = { calc: { hidden: true }, saved: { hidden: true } };
+  // The directions badge is a STATE now: it never hides, it reports missing
+  // (user request 2026-11-22). The fake keeps the two things the renderer
+  // touches — the class list and the title attribute — so the state is testable.
+  const mkCalcItem = () => ({
+    hidden: true,
+    classList: { isMissing: false, toggle(name, on) { if (name === 'is-missing') this.isMissing = !!on; } },
+    setAttribute(k, v) { this[k] = String(v); },
+  });
+  const items = { calc: mkCalcItem(), saved: { hidden: true } };
   const status = {
     hidden: true,
     querySelector(sel) {
@@ -269,7 +277,10 @@ await check('the row no longer restates distance, ascent or the estimate', () =>
     name: 'Hand-drawn', activity: 'hiking', distance: 10.3,
     waypoints: [{ lat: 40.1, lon: -3.1 }, { lat: 40.4, lon: -3.4 }],
   });
-  assert.equal(h.items.calc.hidden, true, 'no Calculated marker without a routed line');
+  assert.equal(h.items.calc.hidden, false,
+    'the directions badge stays on the row instead of vanishing (user request 2026-11-22)');
+  assert.equal(h.items.calc.classList.isMissing, true,
+    '…and says the directions are missing rather than leaving a blank');
   assert.equal(h.items.saved.hidden, true, 'an inline route is not saved yet');
 });
 
@@ -281,13 +292,15 @@ await check('a routed route shows the Calculated marker', () => {
     routeFeature: { type: 'Feature', geometry: { type: 'LineString', coordinates: [[-3.1, 40.1], [-3.25, 40.25], [-3.4, 40.4]] } },
     waypoints: [{ lat: 40.1, lon: -3.1 }, { lat: 40.4, lon: -3.4 }],
   });
-  assert.equal(h.items.calc.hidden, false, 'the Calculated marker is shown');
+  assert.equal(h.items.calc.hidden, false, 'the directions badge is shown');
+  assert.equal(h.items.calc.classList.isMissing, true,
+    'a routed line with nothing to open is missing its step-by-step directions');
 });
 
-await check('a routed route with steps drops the Calculated badge', () => {
-  // User request 2026-11-19: the badge is "not needed if showing the directions
-  // cta" — both say the line carries a step-by-step list, and the button is the
-  // useful half. Only a routed route with NOTHING to open keeps the badge.
+await check('a routed route with steps wears the directions tick', () => {
+  // User request 2026-11-22 supersedes the 2026-11-19 hide: the badge STATES
+  // the directions — a tick when the line carries a step-by-step list, grey when
+  // it does not — so its absence can no longer mean two different things.
   const routed = {
     name: 'Routed', activity: 'hiking',
     routeFeature: { type: 'Feature', geometry: { type: 'LineString', coordinates: [[-3.1, 40.1], [-3.25, 40.25], [-3.4, 40.4]] } },
@@ -296,11 +309,15 @@ await check('a routed route with steps drops the Calculated badge', () => {
   const withSteps = refreshDetails(routed, {
     routeSteps: () => [{ instruction: 'Head north' }, { instruction: 'Turn right' }],
   });
-  assert.equal(withSteps.items.calc.hidden, true,
-    'Directions carries the fact, so the badge steps aside');
+  assert.equal(withSteps.items.calc.hidden, false,
+    'the badge stays on the row while Directions is offered');
+  assert.equal(withSteps.items.calc.classList.isMissing, false,
+    '…and wears the tick because the steps exist');
   const noSteps = refreshDetails(routed, { routeSteps: () => [] });
   assert.equal(noSteps.items.calc.hidden, false,
-    'a routed route with no steps keeps the badge (nothing else states it)');
+    'a routed route with no steps keeps the badge');
+  assert.equal(noSteps.items.calc.classList.isMissing, true,
+    '…greyed, because there is nothing to open');
 });
 
 await check('a library route no longer restates itself as Saved', () => {

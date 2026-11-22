@@ -8912,7 +8912,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // The read-only state badge, distinct from the Directions BUTTON that
     // opens the steps (user request 2026-11-19: two "Directions" labels sat
     // 60px apart, one of them not a control).
-    'designer.route.calcBadge': 'Steps ready',
+    'designer.route.calcBadge': 'Directions',
+    'designer.route.calcMissingTitle': 'No step-by-step directions yet',
     'designer.route.calcTitle': 'Step-by-step directions',
     // Applied-route row markers: the distance caveat for a route with no
     // routed line, and the library state after Save to My Routes.
@@ -20026,7 +20027,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.route.stopsOne': '{n} parada',
     'designer.route.stopsMany': '{n} paradas',
     'designer.route.calcLabel': 'Indicaciones',
-    'designer.route.calcBadge': 'Pasos listos',
+    'designer.route.calcBadge': 'Indicaciones',
+    'designer.route.calcMissingTitle': 'Aún no hay indicaciones paso a paso',
     'designer.route.calcTitle': 'Indicaciones paso a paso',
     'designer.route.estimatedTitle': 'Sin ruta calculada: la distancia es una estimación en línea recta',
     'designer.route.savedLabel': 'Guardada',
