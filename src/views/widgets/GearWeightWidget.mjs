@@ -846,11 +846,22 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       var packAllBtn = slotEl.querySelector('[data-gw-pack-all]');
       if (packAllBtn && packAllBtn.addEventListener) {
         packAllBtn.addEventListener('click', function () {
-          // Pack the gear UNIVERSE — the same list `gearPackChecklistProgress`
-          // counts, so the button and the badge beside it can never describe
-          // different collections (this used to exclude the closet, which is
-          // why it reported "0 remaining" over a list the user could see).
-          var result = gearPackChecklistMutation('packAll');
+          // The badge above counts `gearPackChecklistProgress` — the checklist
+          // ∪ the plan's derived rows (Water Carry, Electrolyte Tabs, Pet
+          // Water, Pet Food). The mutation with NO names packs Core's gear
+          // UNIVERSE, which has no plan rows in it, so the badge said "4
+          // remaining" while those four stayed unticked (user report: "doesn't
+          // pack the water why? pack all should pack everything that is in the
+          // gear checklist"). The checklist widget publishes the bulk write
+          // over the list it draws (`_gpPackAllTargetNames` → `_gpRunPackAll`,
+          // whose derived/plan metadata is also what keeps a plan row from
+          // being drawn twice), so the press and the badge describe ONE list.
+          // The name-less mutation stays as the fallback for a surface where
+          // that widget never mounted and there are no drawn rows to read.
+          var bridge = window.gearPackChecklistProgress;
+          var result = (bridge && typeof bridge.packAll === 'function')
+            ? bridge.packAll()
+            : gearPackChecklistMutation('packAll');
           var count = result.count || 0;
           if (!count) {
             if (window.globalShowToast) window.globalShowToast(((window.globalT&&window.globalT('widget.gear.actions.packAll','Pack All'))||'Pack All'), ((window.globalT&&window.globalT('widget.gear.toast.packAllEmpty','No items in your checklist yet.'))||'No items in your checklist yet.'));
