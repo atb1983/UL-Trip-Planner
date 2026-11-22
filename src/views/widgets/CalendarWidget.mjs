@@ -274,6 +274,15 @@ function _upcoming(list) {
     if (_status(list[i]) === 'past') continue;
     out.push(list[i]);
   }
+  // ONE rule for how many trips that is: the panel's own collapse. A repeating
+  // plan is expanded into one event per occurrence for the grid, and this card
+  // counted every one of them — a weekly commute read "187 upcoming" beside the
+  // panel's Upcoming 2 (user report 2026-11-22). The badge, the `+N more` line
+  // and the rows all read this set, so they cannot disagree about one plan.
+  var p = _panel();
+  if (p && typeof p.collapseSeries === 'function') {
+    try { out = p.collapseSeries(out) || out; } catch (_) { /* keep the raw set */ }
+  }
   out.sort(function (a, b) {
     var ac = _status(a) === 'current' ? 0 : 1;
     var bc = _status(b) === 'current' ? 0 : 1;

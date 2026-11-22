@@ -260,6 +260,26 @@ async function runTests() {
       'the labelled-by target exists');
   });
 
+  // ONE rule for the counts (user report 2026-11-22): a repeating plan is
+  // expanded into one event per occurrence for the grid, and this card counted
+  // every one — "187 upcoming" beside the panel's Upcoming 2. The card asks the
+  // panel's own collapse rule, so one plan counts once.
+  await tester.group('the upcoming badge counts a recurring series once (the panel rule)', (t) => {
+    const occurrences = [];
+    for (let i = 0; i < 187; i++) occurrences.push(event('occ-' + i, 'Commute', i + 1, i + 1));
+    occurrences.forEach((ev) => { ev.planned = true; ev.recurrence = { freq: 'weekly' }; ev.seriesId = 'series-1'; });
+    const sb = buildSandbox({ panel: mkPanel(occurrences) });
+    const seen = [];
+    sb.window.CalendarPanel.collapseSeries = (list) => { seen.push(list.length); return list.slice(0, 2); };
+    const slot = buildMockSlot();
+    sb.window.mountCalendarWidget(slot);
+    const html = slot.innerHTML;
+    t.assert(seen.length === 1 && seen[0] === 187,
+      'the card hands the whole set to the panel rule (got ' + seen.length + ' call(s))');
+    t.assert(html.indexOf('2 upcoming') !== -1 && html.indexOf('187 upcoming') === -1,
+      'the badge states the collapsed count (got "' + ((html.match(/[0-9]+ upcoming/) || [])[0] || 'none') + '")');
+  });
+
   await tester.group('direct-child contract (what the registry preserves)', (t) => {
     const sb = buildSandbox({ panel: mkPanel([
       event('a', 'Current Trip', -1, 1),
