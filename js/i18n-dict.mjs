@@ -2196,6 +2196,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.resupplyWaterPlan': 'You\u2019ll need to gather {n} L of water between resupply stops',
     'widget.hydration.resupplyFoodPlan': 'You\u2019ll need to gather {n} kg of food between resupply stops',
     'widget.hydration.resupplyNote': 'Tag your resupply stops on the trip route card \u2014 each tagged stop ends a leg, and the plan above then keys off it.',
+    'widget.hydration.resupplyConfig': 'Carry limits & resupply settings',
     'widget.hydration.resupplyNoteSim': 'Pick the trip length above \u2014 each restock splits the scenario into legs, and the plan above keys off them.',
     // The carry LIMITS are bars, not a sentence (user request: "use the progress
     // bars to indicate the limits as well"). They measure the HEAVIEST leg
@@ -14068,6 +14069,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.resupplyWaterPlan': 'Necesitarás recoger {n} L de agua entre paradas de reabastecimiento',
     'widget.hydration.resupplyFoodPlan': 'Necesitarás recoger {n} kg de comida entre paradas de reabastecimiento',
     'widget.hydration.resupplyNote': 'Marca tus paradas de reabastecimiento en la tarjeta de ruta del viaje: cada parada marcada cierra una etapa y el plan de arriba se calcula a partir de ella.',
+    'widget.hydration.resupplyConfig': 'Límites de carga y reabastecimiento',
     'widget.hydration.resupplyNoteSim': 'Elige la duración del viaje arriba: cada reabastecimiento divide el escenario en etapas y el plan de arriba se calcula a partir de ellas.',
     'widget.hydration.carryLimitsAria': 'Límites de carga \u00b7 etapa más exigente',
     'widget.hydration.carryWater': 'Agua a cargar',

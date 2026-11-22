@@ -2427,6 +2427,75 @@ tester.group('plan mode: the source filter runs without a search query', (t) => 
     'blend brings both sources back');
 });
 
+// THE WRAPPER IS THE HIT TARGET (user report 2026-11-22: "I cannot click on
+// <label class=\"hnp-plan-mode-wrap\">"). A <label> around a <select> focuses
+// the control and stops there — the browser does not open a dropdown from a
+// label activation — so the icon, the status dot and the 6/20px padding looked
+// tappable and did nothing. The press now opens the picker from the delegated
+// handler (a user gesture, which showPicker requires), and a press ON the
+// select is left to the browser so the menu never opens twice.
+tester.group('plan mode: the wrapper\u2019s padded area opens the menu', (t) => {
+  const { win, api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary({ listUserMeals() { return []; } }),
+      MealPlanner: mkMealPlanner(),
+      HydrationScenarioCalculator: scenarioBridge(),
+    },
+  });
+  const slot = mkFilterSlot();
+  api.mount(slot);
+  let picked = 0;
+  let focused = 0;
+  const sel = { value: 'blend', showPicker() { picked++; }, focus() { focused++; } };
+  const wrap = {
+    querySelector(sel2) { return sel2 === '[data-hnp-plan-mode]' ? sel : null; },
+  };
+  slot.clickHandler({ target: { closest: (s) => (s === '.hnp-plan-mode-wrap' ? wrap : null) } });
+  t.assert(picked === 1,
+    'a press on the icon / padding opens the picker (got ' + picked + ' showPicker call(s))');
+
+  const before = picked;
+  slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-plan-mode]' ? { value: 'blend' } : null) } });
+  t.assert(picked === before,
+    'and a press ON the select is left to the browser, so the menu cannot open twice');
+
+  // No showPicker (an older engine): the control still takes focus, so the
+  // press is never a dead spot.
+  let fallbackFocus = 0;
+  const plainSel = { value: 'blend', focus() { fallbackFocus++; } };
+  const plainWrap = {
+    querySelector(sel2) { return sel2 === '[data-hnp-plan-mode]' ? plainSel : null; },
+  };
+  slot.clickHandler({ target: { closest: (s) => (s === '.hnp-plan-mode-wrap' ? plainWrap : null) } });
+  t.assert(fallbackFocus === 1,
+    'without showPicker() the press focuses the control (got ' + fallbackFocus + ')');
+
+  // THE RESUPPLY BLOCK'S SHORTCUT (user request 2026-11-22: "we need a short cut
+  // to the preferences->hydratation->configuration"): Preferences at Extensions,
+  // then the extension's own detail card — the one that carries the carry limits.
+  // The panel's `window` is the harness sandbox, so the openers are stubbed
+  // there — the same object the panel reads at press time.
+  const hadPrefs = 'globalOpenPreferencesModal' in win;
+  const hadDetail = 'globalOpenPluginDetail' in win;
+  const prevPrefs = win.globalOpenPreferencesModal;
+  const prevDetail = win.globalOpenPluginDetail;
+  let prefSection = null;
+  let detailId = null;
+  win.globalOpenPreferencesModal = function (section) { prefSection = section; };
+  win.globalOpenPluginDetail = function (id) { detailId = id; return true; };
+  try {
+    slot.clickHandler({ target: { closest: (s) => (s === '[data-htfp-hnp-config]' ? {} : null) } });
+  } finally {
+    if (hadPrefs) win.globalOpenPreferencesModal = prevPrefs; else delete win.globalOpenPreferencesModal;
+    if (hadDetail) win.globalOpenPluginDetail = prevDetail; else delete win.globalOpenPluginDetail;
+  }
+  t.assert(prefSection === 'sec-plugins',
+    'the shortcut opens Preferences at Extensions, so closing the card reveals it');
+  t.assert(detailId === 'hydrationNutrition',
+    'and opens the Hydration & Nutrition configuration card itself (got ' + detailId + ')');
+});
+
 tester.group('plan mode: a filter that hides everything offers the way back', (t) => {
   const body = { innerHTML: '' };
   const modeSelect = { value: 'blend' };

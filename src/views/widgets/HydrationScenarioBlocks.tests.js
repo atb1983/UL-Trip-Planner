@@ -86,6 +86,14 @@ function result(over) {
     assert.ok(html.indexOf('restock at Pine hut') !== -1,
       'the plan names WHICH plan it is when the user tagged stops');
     assert.ok(html.indexOf('Leg 2') === -1, 'a leg with no tagged stop adds no line');
+    // The plan is a CONSEQUENCE of the carry limits, so the block that states it
+    // carries the shortcut to where those caps are set (user request 2026-11-22).
+    assert.ok(html.indexOf('data-htfp-hnp-config="1"') !== -1,
+      'the plan offers a one-press shortcut to the settings behind it');
+    assert.ok(html.indexOf('Carry limits &amp; resupply settings') !== -1,
+      'and the shortcut says where it goes');
+    assert.ok(html.indexOf('<button type="button" class="htfp-resupply-cta"') !== -1,
+      'it is a real button, so it is reachable from the keyboard');
   }
   {
     // A leg running to the trip's own end has no stop: the totals still state it
