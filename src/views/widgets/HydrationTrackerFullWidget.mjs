@@ -1547,6 +1547,11 @@
     }
     if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
       document.addEventListener('td:hydration-changed', repaint);
+      // A stepped Water Carry is a NEW PLAN FIGURE, and the resupply plan is
+      // measured from it: repaint on the planner's own announcement instead of
+      // keeping the pre-step shortfall until the next unrelated change (user
+      // report 2026-11-22: the block "needs to be updated if I change").
+      document.addEventListener('td:hnp-plan-adjust-changed', repaint);
     }
     slotEl.__htfpCleanup = function () {
       slotEl.__htfpLive = false;
@@ -1557,6 +1562,7 @@
       }
       if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
         document.removeEventListener('td:hydration-changed', repaint);
+        document.removeEventListener('td:hnp-plan-adjust-changed', repaint);
       }
       slotEl.__htfpCleanup = null;
     };
@@ -1584,12 +1590,37 @@
    * resupply plan, the packing math and the Gear Pack sync strip. It reads the
    * trip draft, writes nothing, and carries no simulator.
    */
+  /**
+   * The trip scenario with the user's stepped Water Carry as its LOAD.
+   *
+   * The engine prices the trip's REQUIREMENT from the body, so a stepped Water
+   * Carry row used to change a pack row and nothing else: the resupply block
+   * kept measuring the body's need against the cap while the bag held a
+   * different load (user report 2026-11-22: the block "needs to be updated if I
+   * change"). `carriedWaterL` raises the per-leg need to the load, which is the
+   * same input the planner's own card hands over.
+   */
+  function _withCarriedWater(scenario) {
+    try {
+      if (!scenario || typeof scenario !== 'object') return scenario;
+      var adj = readPlanAdjust(_getDraft({})) || {};
+      var litres = Number(adj.water);
+      if (!(litres > 0)) return scenario;
+      var out = {};
+      for (var k in scenario) {
+        if (Object.prototype.hasOwnProperty.call(scenario, k)) out[k] = scenario[k];
+      }
+      out.carriedWaterL = litres;
+      return out;
+    } catch (_) { return scenario; }
+  }
+
   function _mountTripBody(slotEl, props) {
     // In the Active Trip the planner shows REAL trip data (durationDays,
     // designed intensity, live weather temp, profile weight): the trip is the
     // authority here, and this body writes nothing.
     var scenario = tripDraftScenario(_getDraft(props), { weatherPrimary: true });
-    var result = calculateScenario(scenario);
+    var result = calculateScenario(_withCarriedWater(scenario));
     // Single source of truth bridge: announce the computed scenario so the
     // Gear Pack checklist can sync its derived Water/Food/Electrolytes rows.
     _dispatchHydrationChanged(result);
@@ -1617,7 +1648,7 @@
       // flips AUTO → MANUAL BEFORE the strip renders, so the UI shows the
       // handed-over MANUAL state immediately. The pack hears the plan via
       // td:hydration-changed below (idempotent).
-      var nextResult = calculateScenario(next);
+      var nextResult = calculateScenario(_withCarriedWater(next));
       _autoManageChecklist(nextResult);
       var resultEl = slotEl.querySelector('[data-results="true"]');
       if (resultEl) {
@@ -1725,9 +1756,18 @@
     _wireConsumeToggles(slotEl);
     _wireConsumeDateNav(slotEl);
     _wireConsumePdf(slotEl);
+    // The same announcement the dashboard body answers: a stepped amount moves
+    // the plan (and therefore the resupply legs), so this body re-renders with
+    // it rather than stating the pre-step shortfall.
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('td:hnp-plan-adjust-changed', update);
+    }
     slotEl.__htfpCleanup = function () {
       slotEl.removeEventListener('click', onClick);
       slotEl.removeEventListener('keydown', onKeyDown);
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        document.removeEventListener('td:hnp-plan-adjust-changed', update);
+      }
       slotEl.__htfpCleanup = null;
     };
   }
