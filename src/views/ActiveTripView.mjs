@@ -11525,6 +11525,18 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         else if (adviceKindNow === 'water') trailGroup = 'water';
         else if (adviceKindNow === 'resupply') trailGroup = 'supply';
       }
+      // EVERY ROW IN THE HYDRATION & NUTRITION CATEGORY IS A LOG DOOR (user
+      // request 2026-11-22: "we need it for any row that belongs to the
+      // hydration and nutrition category"). The category is the log's own
+      // (`intake`): it holds the plan's drink/meal advice AND the drinks and
+      // meals already logged beside them, so a recorded entry offers the same
+      // door the advice that prompted it does. `group: 'log'` names the LIST,
+      // not a block — the row that asked is a record, so the dialog rings no
+      // single item instead of pretending one is the answer.
+      if (tripHasStarted && !trailFocus && !trailGroup
+          && String(row.cat || AT_TIMELINE_CAT[row.kind] || 'plan') === 'intake') {
+        trailGroup = 'log';
+      }
       // The row is a <button>, so the CTA is its SIBLING inside a positioning
       // host — a button inside a button is not markup a parser honours, and the
       // log line's own grid must not change.
@@ -11539,7 +11551,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
           + '<button type="button" class="at-tl-row-cta"' + trailDoorAttr
           + ' title="' + escapeHtml(_atT('at.timeline.onTrailHint', 'Open the on-trail log')) + '"'
           + ' aria-label="' + escapeHtml(trailDoorAria) + '">'
-          + escapeHtml(_atT('at.timeline.onTrailCta', 'On trail')) + '</button>'
+          + escapeHtml(_atT('at.timeline.onTrailCta', 'Log')) + '</button>'
           + '</div>'
         : rowHtml;
       var isStartHistoryRow = foldStartHistory && (row.kind === 'created' || row.kind === 'started');

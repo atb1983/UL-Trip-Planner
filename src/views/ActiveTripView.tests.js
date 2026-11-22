@@ -15435,6 +15435,15 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
         + String(startedAdviceHost.innerHTML).slice(0, 400) + ')');
     tester.assert(rsHost.innerHTML.indexOf('data-at-tl-ontrail-group="supply"') !== -1,
       'and a resupply row offers the door for the supply block');
+    // THE CTA SAYS WHAT THE PRESS DOES (user request 2026-11-22: "this should say
+    // Log"), and EVERY row in the hydration & nutrition category offers it — the
+    // logged drinks and meals beside the advice, not only the advice itself.
+    tester.assert(startedAdviceHost.innerHTML.indexOf('>Log</button>') !== -1,
+      'the hover door reads Log, not "On trail" (got '
+        + String(startedAdviceHost.innerHTML).slice(0, 400) + ')');
+    tester.assert(/AT_TIMELINE_CAT\[row\.kind\] \|\| 'plan'\) === 'intake'/.test(atViewSrc)
+      && /at\.timeline\.onTrailCta', 'Log'\)/.test(atViewSrc),
+      'and any intake-category row gets the door, logged entries included');
     tester.assert(adviceHost.innerHTML.indexOf('at-tl-row-cta') === -1,
       'before the trip starts no door is offered: the dialog has nothing to log yet');
     tester.assert(/td:hnp-open-ontrail[\s\S]{0,260}focus: trailName, group: trailGroupName/.test(atViewSrc),
