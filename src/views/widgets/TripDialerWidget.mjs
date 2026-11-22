@@ -180,6 +180,10 @@ var TP_CSS = ''
   // Important advice emphasis (freeze/heat/water/pre-trip instructions):
   // warning amber so the critical instruction stands out (user request).
   + '.tp-sug-text strong{font-weight:700;color:var(--text-warning,#fbbf24)}'
+  + '.tp-sug-lines{display:flex;flex-direction:column;gap:6px;margin-top:2px}'
+  + '.tp-sug-line{display:flex;align-items:baseline;gap:8px;font-size:11.5px;line-height:1.35;color:var(--text-primary,#f8fafc)}'
+  + '.tp-sug-line-time{flex:0 0 auto;min-width:42px;font-family:var(--font-display,"Sora",sans-serif);font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);letter-spacing:0.2px}'
+  + '.tp-sug-line-body{flex:1;min-width:0}'
   + '.tp-sug-out{display:block;margin-top:3px;font-size:10.5px;line-height:1.3;color:var(--text-muted,#94a3b8);font-style:italic}'
   // Departure-Window Diff (comparison dialog inside the weather suggestion)
   + '.tp-compare{display:flex;flex-direction:column;gap:3px;margin-top:5px;border:1px solid rgba(255,255,255,0.12);border-radius:6px;padding:6px 8px;background:rgba(0,0,0,0.25)}'
@@ -4786,7 +4790,8 @@ function mountTripDialerWidget(slotEl, props) {
           _ieClock = new Date(Number(_ie.at)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         } catch (_) { _ieClock = ''; }
         _intakeLines.push('<span class="tp-sug-line">'
-          + (_ieClock ? _esc(_ieClock) + ' \u00B7 ' : '') + _esc(String(_ie.label || '')) + '</span>');
+          + (_ieClock ? '<span class="tp-sug-line-time">' + _esc(_ieClock) + '</span>' : '')
+          + '<span class="tp-sug-line-body">' + _esc(String(_ie.label || '')) + '</span></span>');
       }
       sugs.push({
         cls: 'tp-tint-emerald', icon: _tpI('svgCloudRain', '\uD83D\uDCA7'), id: 'tp-sug-next-intake',
