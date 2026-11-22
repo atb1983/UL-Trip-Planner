@@ -6831,6 +6831,21 @@ function _scanTripTemps(dayArr, draft) {
     // the documented opposite of the carry case.
     if (canon && cls !== 'other' && _ghostSubOwnedBy(_catOfItem(item), canon)
       && label.indexOf(canon + ' · ') === 0) return canon;
+    // A GENERIC LAYER IS NOT A CATEGORY (user report 2026-11-22: an Essentials
+    // navigation bag captioned "Accessory · Detail" — a wing of Clothing, on a
+    // row whose group header and popover both say Essentials). `accessory` is
+    // the name heuristic's FALLBACK, so its label can name a filing the row's
+    // own category does not declare. When that category declares the sub (a
+    // Clothing item with an accessory role), the role label stands; when it does
+    // not, the row states the category it is actually filed under — the same
+    // word its header uses.
+    if (cls === 'accessory') {
+      var cat = _catOfItem(item);
+      if (cat && !_ghostSubOwnedBy(cat, canon)) {
+        var catLabel = _catLabel(cat);
+        if (catLabel) return catLabel;
+      }
+    }
     return label;
   }
 

@@ -15684,6 +15684,41 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'Unpack all clears the same rows (stuck ' + JSON.stringify(stuck) + ')');
   });
 
+  // A ROW CAPTIONS ITS OWN CATEGORY, NOT ANOTHER CATEGORY'S LAYER (user report
+  // 2026-11-22: "this is a essentails-<> navigation item not a accesory-details").
+  // The item states no subcategory, so the name heuristic's `accessory` fallback
+  // captioned it "Accessory · Detail" — a sub Clothing owns — beside a group
+  // header and a popover badge that both read Essentials.
+  await tester.group('a sub-less row states its own category, not a foreign layer label', (t) => {
+    const name = 'Bag - Wallet - ID, Healthcare, Money';
+    const sb = buildSandbox({
+      gear: [{ name: name, category: 'Essentials', weight: 12 }],
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({ [name]: true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    const at = html.indexOf('data-gp-item="' + name + '"');
+    t.assert(at !== -1, 'precondition: the Essentials row renders');
+    const row = html.slice(at - 400, at + 1800);
+    const sub = ((/<span class="gp-sub">([^<]*)<\/span>/.exec(row) || [])[1] || '').trim();
+    t.assert(sub === 'Essentials',
+      'the sub-less Essentials row states Essentials (got "' + sub + '")');
+    t.assert(row.indexOf('Accessory · Detail') === -1,
+      'and the generic accessory caption is gone from it');
+    // The rule is narrow: a CLOTHING item whose role really is an accessory
+    // keeps the role label, and Clothing is the category that owns it.
+    const cloth = sb.sandbox._roleCaption(
+      { name: 'Red Sunglasses', category: 'Clothing' },
+      sb.sandbox._layer({ name: 'Red Sunglasses', category: 'Clothing' }));
+    t.assert(String(cloth).indexOf('Accessory') !== -1,
+      'a Clothing accessory still captions its role (got "' + cloth + '")');
+  });
+
   // …AND "NEW IDEAS" IS THE ONE PRESS THAT IGNORES IT (user request
   // 2026-11-22: "the first suggestion should be the last trip's conditions. but
   // if the user clicks on new ideas ignore this ok?"). The designer asks through
