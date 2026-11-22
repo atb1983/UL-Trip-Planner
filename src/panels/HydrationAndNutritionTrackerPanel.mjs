@@ -6061,6 +6061,29 @@
   }
 
   /**
+   * Plan target and what the bag actually holds, summed over the derived rows of
+   * the given `_hydKey`s.
+   *
+   * The PET'S rows are part of the trip's water and food (user report
+   * 2026-11-22: "it should count the pet water and pet food"): the bar measured
+   * only the human bottle, so a trip carrying 0.9 L for the walker and 0.2 L for
+   * the dog read "0.9 L of 0.9 L planned" and the pet's food was not part of the
+   * day's energy at all. `_packAdjust` keys match `_hydKey`, so a stepped row is
+   * counted at the person's figure, exactly like the row itself states.
+   */
+  function _coverageSum(rows, keys) {
+    var out = { target: 0, carried: 0 };
+    for (var i = 0; i < rows.length; i++) {
+      var key = String((rows[i] && rows[i]._hydKey) || '');
+      if (keys.indexOf(key) < 0) continue;
+      var amount = Number(_rowAmount(rows[i])) || 0;
+      out.target += amount;
+      out.carried += (_packAdjust[key] != null) ? (Number(_packAdjust[key]) || 0) : amount;
+    }
+    return out;
+  }
+
+  /**
    * One consolidated coverage block: the calorie bar leads (it is the day's
    * headline coverage figure), and water rides beside it as a stat line — not
    * a second bar fighting for attention. The two numbers answer the same
@@ -6083,9 +6106,20 @@
     // bar"). One bar missing from a pair reads as a bug, not as a shortfall.
     var scenDays = Math.max(1, Number(scen && scen.tripDays) || 1);
     var scenDayKcal = Math.round((Number(scen && scen.totalCalories) || 0) / scenDays);
-    kcalTarget = Math.round(Number(plan && plan.kcalPerDay) || 0) || scenDayKcal;
+    // The pet's food is food the trip carries, so its energy belongs in BOTH
+    // sides of the day: it is a requirement (the plan computed `petCalories`)
+    // and it is carried (the Pet Food row). Measured on the human half alone, a
+    // trip feeding a dog read its 200 kcal as if they were not on the trip.
+    var petDayKcal = Math.round((Number(scen && scen.petCalories) || 0) / scenDays);
+    var petPlanKg = Math.max(0, Number(scen && scen.foodKg) || 0) - Math.max(0, Number(scen && scen.humanFoodKg) || 0);
+    var petCarriedKg = (_packAdjust.petFood != null) ? Number(_packAdjust.petFood) : petPlanKg;
+    var petCarriedKcal = petDayKcal;
+    if (petDayKcal > 0 && petPlanKg > 0 && isFinite(petCarriedKg)) {
+      petCarriedKcal = Math.round(petDayKcal * Math.max(0, petCarriedKg / petPlanKg));
+    }
+    kcalTarget = (Math.round(Number(plan && plan.kcalPerDay) || 0) || scenDayKcal) + petDayKcal;
     if (kcalTarget > 0) {
-      kcalChosen = Math.round(Number(plan && plan.chosen && plan.chosen.kcalPerDay) || 0);
+      kcalChosen = Math.round(Number(plan && plan.chosen && plan.chosen.kcalPerDay) || 0) + petCarriedKcal;
       rawPct = Math.round((kcalChosen / kcalTarget) * 100);
       fillPct = Math.max(0, Math.min(100, rawPct));
       tone = fillPct >= 100 ? ' is-full' : (fillPct >= 60 ? '' : ' is-low');
@@ -6114,12 +6148,11 @@
     }
     // Water as a stat line, not a second bar: litres carried vs planned.
     var recRows = _derivedPackRows() || [];
-    var waterTarget = 0;
-    for (var r = 0; r < recRows.length; r++) {
-      if (recRows[r] && String(recRows[r]._hydKey || '') === 'water') { waterTarget = _rowAmount(recRows[r]); break; }
-    }
-    var waterCarried = waterTarget;
-    if (_packAdjust.water != null) waterCarried = Number(_packAdjust.water) || 0;
+    // BOTH bottles: the walker's and the animal's. The bag carries them
+    // together, so the bar measures them together.
+    var waterSum = _coverageSum(recRows, ['water', 'petWater']);
+    var waterTarget = Math.round(waterSum.target * 100) / 100;
+    var waterCarried = Math.round(waterSum.carried * 100) / 100;
     if (waterTarget > 0 && waterCarried > 0) {
       var wpct = Math.round((waterCarried / waterTarget) * 100);
       var wtone = wpct >= 100 ? ' is-full' : (wpct >= 60 ? '' : ' is-low');

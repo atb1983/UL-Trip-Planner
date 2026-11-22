@@ -5152,6 +5152,51 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and not the checklist row an older plan wrote');
   });
 
+  // The day's coverage counts the PET'S rows (user report 2026-11-22: "it
+  // should count the pet water and pet food"): a trip carrying 0.9 L for the
+  // walker and 0.2 L for the dog read "0.9 L of 0.9 L planned", and the pet's
+  // 200 kcal were not part of the day's energy at all.
+  await tester.group('coverage counts the pet water and the pet food (user report 2026-11-22)', (t) => {
+    const ROWS = [
+      { name: 'Water Carry 0.9L', item: 'Water Carry', weight: 900, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'water' },
+      { name: 'Pet Water 0.2L', item: 'Pet Water', weight: 200, category: 'Companion', sub: 'Water', _derivedHydration: true, _hydKey: 'petWater' },
+      { name: 'Pet Food 0.05kg', item: 'Pet Food', weight: 50, category: 'Companion', sub: 'Food', _derivedHydration: true, _hydKey: 'petFood' },
+    ];
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        // No human calories picked: the day's only other energy is the pet's, so
+        // the target can only be 1,000 + 200 if the pet is counted.
+        MealLibrary: packStore({}),
+        MealPlanner: mkMealPlanner(() => ({ slots: [], days: 1, kcalPerDay: 0, chosen: { kcalPerDay: 0 } })),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge({
+          totalCalories: 1000, petCalories: 200, foodKg: 0.3, humanFoodKg: 0.25, tripDays: 1,
+        }), {
+          deriveHydrationRows() { return ROWS.slice(); },
+        }),
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: {
+          addMealRow() { return { changed: true }; },
+          hasRow() { return true; },
+          planSyncState() { return { mode: 'AUTO', total: 3, present: 3, packed: 0, added: false }; },
+          syncPlanRows() { return { changed: false }; },
+          carriedRowFor() { return null; },
+        },
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    const html = api.getContent();
+    t.assert(html.indexOf('of 1.1 L planned') !== -1,
+      'the water bar counts the dog\u2019s bottle (got '
+        + ((html.match(/hnp-coverage-water-meta[\s\S]{0,200}/) || ['none'])[0]) + ')');
+    t.assert(html.indexOf('hnp-coverage-water-val">1.1 L') !== -1,
+      'and states 1.1 L carried, both bottles together');
+    t.assert(/1[,.]?200 kcal/.test(html),
+      'the meals bar counts the pet food in the day\u2019s target (got '
+        + ((html.match(/hnp-card-meta">([^<]*)</) || ['none'])[0]) + ')');
+  });
+
   tester.group('a step MOVES the spelling the checklist already carries', (t) => {
     // User report: Water Carry stepped from 0.4 L to 0.7 L and the checklist kept
     // stating 400 g. When the pack cannot reconcile by base, the step states the
