@@ -377,10 +377,16 @@ function _planRowsVisible() {
   } catch (_) { return true; }
 }
 
-function _planSectionHtml(foodRows, foodN, tr, hydRows, hydN) {
+function _planSectionHtml(foodRows, foodN, tr, hydRows, hydN, packedN) {
   var t = tr || function (_k, fb) { return fb; };
   var count = (Number(foodN) || 0) + (Number(hydN) || 0);
   if (!count || (!foodRows && !hydRows)) return '';
+  // The section's OWN bulk control (user report 2026-11-22: "pack all don't
+  // pack this section"): these rows live outside every gear group, so no
+  // group's Pack all can reach them, and the section is the only place that
+  // can state "all of these are in the bag" honestly. It flips to Unpack all
+  // once the whole section is packed, like the group headers do.
+  var allPacked = count > 0 && Number(packedN || 0) >= count;
   // The band IS the plan's, so it goes with the plan's plugin — and the rows it
   // carries go with it, since the caller nests every plan-owned row inside it.
   if (!_planRowsVisible()) return '';
@@ -402,6 +408,10 @@ function _planSectionHtml(foodRows, foodN, tr, hydRows, hydN) {
       '<span class="gp-plan-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3v6a2 2 0 0 0 4 0V3"></path><path d="M10 9v12"></path><path d="M17 3v18"></path><path d="M17 3c1.6 2 1.6 5 0 7"></path></svg></span>' +
       '<span class="gp-plan-label">' + _esc(t('widget.gearpack.planSectionTitle', 'Hydration & Nutrition Planner')) + '</span>' +
       '<span class="gp-plan-count" aria-label="' + _esc(countAria) + '">' + _esc(countTxt) + '</span>' +
+      '<button type="button" class="gp-pack-btn gp-plan-pack" data-gp-plan-' + (allPacked ? 'unpack' : 'pack') + '="1">' +
+        '<span aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path><path d="M12 8v10"></path></svg>' + '</span> ' +
+        _esc(allPacked ? t('widget.gearpack.planUnpackAll', 'Unpack all') : t('widget.gearpack.planPackAll', 'Pack all')) +
+      '</button>' +
     '</div>' +
     '<p class="gp-plan-note">' + _esc(t('widget.gearpack.planSectionNote', 'This section mirrors your Hydration & Nutrition plan. Tick these rows to pack them like any other item.')) + '</p>' +
     _block('widget.gearpack.planSecMeals', 'Meals', foodRows, foodN) +
@@ -1869,6 +1879,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
     var planFoodN = 0;
     var planHydRows = '';
     var planHydN = 0;
+    var planPackedN = 0;
 
     for (var ci = 0; ci < catNames.length; ci++) {
       var cn = catNames[ci];
@@ -2518,6 +2529,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
           // essentials" block; every other plan row is a meal or a snack.
           if (g._derivedHydration) { planHydRows += gRowHtml; planHydN++; }
           else { planFoodRows += gRowHtml; planFoodN++; }
+          if (isPacked) planPackedN++;
         } else if (gSub) {
           if (!subBuckets[gSub]) subBuckets[gSub] = { missing: '', items: '', missingN: 0, itemsN: 0 };
           subBuckets[gSub].items += gRowHtml;
@@ -2605,7 +2617,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
     // filter hides it with the groups it does not match, exactly as the
     // per-group band did.
     if (!(activeFilter && activeFilter !== 'all')) {
-      html += _planSectionHtml(planFoodRows, planFoodN, _tt, planHydRows, planHydN);
+      html += _planSectionHtml(planFoodRows, planFoodN, _tt, planHydRows, planHydN, planPackedN);
     }
     return html || '<div class="gp-empty">No weather-relevant gear found. Add gear in the Gear Closet.</div>';
   }

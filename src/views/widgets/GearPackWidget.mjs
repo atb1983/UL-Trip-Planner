@@ -8266,6 +8266,62 @@ function _gpRunPackAll(names, opts) {
       // Accordion header toggle. The ✚ add-icon (data-gp-focus-qa) lives
       // INSIDE the group header, so exclude it here — otherwise clicking ✚
       // would collapse the group before the focus handler below runs.
+      // The plan section's OWN Pack all / Unpack all (user report 2026-11-22:
+      // "pack all don't pack this section"). The plan's rows render outside
+      // every gear group, so a group's Pack all cannot reach them and no group
+      // header owns them. This writes the rows the section DRAWS, through the
+      // same per-name write the checkboxes use — `packAll` for the pack
+      // direction, `set ... packed:false` for the unpack one (a toggle would
+      // invert whatever a row already held).
+      var planPackBtn = e.target.closest('[data-gp-plan-pack]');
+      var planUnpackBtn = planPackBtn ? null : e.target.closest('[data-gp-plan-unpack]');
+      if (planPackBtn || planUnpackBtn) {
+        // The section's subject, from the same sources the render draws it
+        // from: the plan's derived rows (the hydration engine's names) and the
+        // meals the planner wrote into this checklist. NOT the whole Pack All
+        // target — that one includes gear, and a section button must never
+        // pack anything outside the section it sits on.
+        var planNames = [];
+        var planDerived = [];
+        var addPlanName = function (n, derived) {
+          var nm = String(n || '');
+          if (!nm || planNames.indexOf(nm) !== -1) return;
+          planNames.push(nm);
+          if (derived) planDerived.push(nm);
+        };
+        try {
+          var planState = _getPackedState() || {};
+          for (var psk in planState) {
+            if (!Object.prototype.hasOwnProperty.call(planState, psk)) continue;
+            if (gearPackIsPlanRow(psk)) addPlanName(psk, gearPackIsHydrationPlanName(psk) === true);
+            else if (gearPackIsHydrationPlanName(psk) === true) addPlanName(psk, true);
+          }
+        } catch (_) { /* the derived list below is still a valid subject */ }
+        try {
+          for (var pmn in _planMealNames) {
+            if (Object.prototype.hasOwnProperty.call(_planMealNames, pmn) && _planMealNames[pmn]) addPlanName(pmn, false);
+          }
+        } catch (_) { /* no planner names */ }
+        try {
+          var planRowsNow = _gpHydRows() || [];
+          for (var prn = 0; prn < planRowsNow.length; prn++) {
+            if (planRowsNow[prn] && planRowsNow[prn].name) addPlanName(planRowsNow[prn].name, true);
+          }
+        } catch (_) { /* the plan's own storage answer stands */ }
+        if (!planNames.length) return;
+        _capturePackSnapshot();
+        if (planUnpackBtn) {
+          for (var pui = 0; pui < planNames.length; pui++) {
+            try { gearPackChecklistMutation('set', { name: planNames[pui], packed: false }); } catch (_) { /* one row cannot block the rest */ }
+          }
+        } else {
+          try { _gpRunPackAll(planNames, { derivedNames: planDerived, planNames: _planMealNames }); } catch (_) { /* the pack owns the write */ }
+        }
+        mountGearPackWidget(slotEl, props);
+        _refreshSideWidgets();
+        return;
+      }
+
       var headerToggle = e.target.closest('[data-gp-toggle]');
       if (headerToggle && !e.target.closest('[data-gp-pack-cat]') && !e.target.closest('[data-gp-focus-qa]')) {
         var groupEl = headerToggle.closest('.gp-group');
@@ -10868,6 +10924,7 @@ function _gpRunPackAll(names, opts) {
       '.gp-plan-block-h { display:flex; align-items:center; gap:6px; margin:2px 0 3px; } ' +
       '.gp-plan-block-label { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-secondary,#94a3b8); font:800 9px/1.2 Inter,system-ui,sans-serif; letter-spacing:.5px; text-transform:uppercase; } ' +
       '.gp-plan-block-count { flex:0 0 auto; padding:0 5px; border-radius:6px; background:rgba(56,189,248,0.12); color:#7dd3fc; font:800 9px/1.5 Sora,Inter,sans-serif; font-variant-numeric:tabular-nums; } ' +
+      '.gp-plan-head .gp-plan-pack { flex:0 0 auto; margin-left:4px; min-height:26px; } ' +
       // The SECOND fact about a plan row on an AUTO pack: the sync keeps it
       // packed (user request: "this row … should have a sync auto badge"). Green,
       // because it states a kept state rather than the plan's authorship (cyan).

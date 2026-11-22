@@ -15621,6 +15621,69 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'so the announcement cannot re-quote the engine over the plan again');
   });
 
+  // PACK ALL COVERS THE SECTION IT DRAWS (user report 2026-11-22: "pack all
+  // don't pack this section"). The bulk write is handed names; every row the
+  // plan section shows is one of them, so a Pack All that leaves these
+  // unticked is packing a list the user cannot see.
+  await tester.group('Pack all packs the rows the plan section draws', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': false }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const planStart = slot._innerHTML.indexOf('data-gp-sub-plan="1"');
+    t.assert(planStart !== -1, 'precondition: the plan section renders');
+    const planSection = slot._innerHTML.slice(planStart);
+    const names = [...planSection.matchAll(/data-gp-item="([^"]+)"/g)].map((m) => m[1]);
+    t.assert(names.length > 0, 'precondition: the section draws rows');
+    const res = sb.sandbox.window.gearPackChecklistProgress.packAll();
+    t.assert(res && Number(res.count) >= names.length,
+      'Pack all counts the plan rows (' + JSON.stringify(res && res.count) + ' for ' + names.length + ' drawn rows)');
+    const state = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    const missed = names.filter((n) => state[n] !== true);
+    t.assert(missed.length === 0,
+      'Pack all packs every row the plan section draws (missed ' + JSON.stringify(missed) + ')');
+  });
+
+  // …AND THE SECTION HAS ITS OWN CONTROL (user report 2026-11-22: "pack all
+  // don't pack this section"). The plan's rows render outside every gear group,
+  // so a group's Pack all cannot reach them; the section header states the one
+  // bulk write that covers exactly the rows under it.
+  await tester.group('the plan section packs and unpacks its own rows', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': false }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const planStart = slot._innerHTML.indexOf('data-gp-sub-plan="1"');
+    t.assert(planStart !== -1 && slot._innerHTML.indexOf('data-gp-plan-pack="1"') !== -1,
+      'precondition: the section draws rows and its own Pack all control');
+    const names = [...slot._innerHTML.slice(planStart).matchAll(/data-gp-item="([^"]+)"/g)].map((m) => m[1]);
+    const fire = (attr) => slot._card.fire('click', {
+      target: { closest: (sel) => (sel === '[' + attr + ']' ? { closest: () => null } : null) },
+    });
+    fire('data-gp-plan-pack');
+    const packed = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    const missed = names.filter((n) => packed[n] !== true);
+    t.assert(missed.length === 0,
+      'Pack all on the section packs every row it draws (missed ' + JSON.stringify(missed) + ')');
+    t.assert(slot._innerHTML.indexOf('data-gp-plan-unpack="1"') !== -1,
+      'and the control flips to Unpack all once the section is packed');
+    fire('data-gp-plan-unpack');
+    const cleared = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    const stuck = names.filter((n) => cleared[n] === true);
+    t.assert(stuck.length === 0,
+      'Unpack all clears the same rows (stuck ' + JSON.stringify(stuck) + ')');
+  });
+
   // …AND "NEW IDEAS" IS THE ONE PRESS THAT IGNORES IT (user request
   // 2026-11-22: "the first suggestion should be the last trip's conditions. but
   // if the user clicks on new ideas ignore this ok?"). The designer asks through
