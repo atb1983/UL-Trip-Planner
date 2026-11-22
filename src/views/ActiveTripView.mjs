@@ -8980,11 +8980,21 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
           // their own rows below; the human share is the ceiling here.
           var humanMl = Math.round((Number(planAdv && planAdv.humanWater) || 0) * 1000);
           if (humanMl > 0 && humanMl < totalMl) totalMl = humanMl;
+          // A drink an hour while walking, at the plan's own pace. Capped so a
+          // long trip cannot bury the log in identical rows, and stopped once
+          // the carries are spent.
+          var advHours = Math.floor(advWindow / 3600000);
+          // A FROZEN plan is rebuilt from its ROWS (`resultFromRows`): it states
+          // the litres and the tab count but not the hourly PACE, so `rateMl`
+          // read 0 and every drink row vanished while the meals and electrolytes
+          // still printed (user report 2026-11-22: "no water suggestions?"). The
+          // pace has a second, equivalent statement — the plan's own water over
+          // the awake hours it is drunk in — so derive it instead of dropping the
+          // sips, and let the same caps below bound the count.
+          if (!(rateMl > 0) && totalMl > 0) {
+            rateMl = Math.ceil(totalMl / Math.min(Math.max(1, advHours), 8));
+          }
           if (rateMl > 0 && totalMl > 0) {
-            // A drink an hour while walking, at the plan's own pace. Capped so
-            // a long trip cannot bury the log in identical rows, and stopped
-            // once the carries are spent.
-            var advHours = Math.floor(advWindow / 3600000);
             var advDrinks = Math.min(advHours, 8, Math.ceil(totalMl / rateMl));
             var advSpent = 0;
             // SPREAD across the whole window, not the first N hours: hourly rows

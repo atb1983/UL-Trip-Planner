@@ -26562,6 +26562,37 @@ tester.group('drink rows stop at the human\u2019s water, not the party\u2019s', 
     'the recommended sips add up to the water the walker carries, not the dog\u2019s share too (got ' + sum + ' ml)');
 });
 
+// A DEPLOYED trip reads its FROZEN plan, and that snapshot is rebuilt from the
+// pack rows: it states the litres and the tab count but no hourly rate. The
+// drink loop needed that rate, so it printed nothing while the meals and
+// electrolytes still appeared (user report 2026-11-22: "no water suggestions?").
+tester.group('a frozen plan with no stated pace still gets its drink rows', function () {
+  const w = makeDefaultSandboxWindow();
+  w.globalIsPluginEnabled = function () { return true; };
+  w.isPluginEnabled = function () { return true; };
+  w.HydrationScenarioCalculator = {
+    tripDraftScenario: function (d) { return d; },
+    calculate: function () { return { totalWater: 0, humanWater: 0, perPersonWaterRate: 0 }; },
+    frozenTripResult: function () { return { totalWater: 2, humanWater: 2, electrolytes: 2 }; }
+  };
+  w.MealLibrary = {
+    surfaceTripKey: function () { return 'trip'; },
+    getSelection: function () { return {}; },
+    listLibrary: function () { return []; }
+  };
+  const started = Date.now() - 3600000;
+  const draft = { startDate: new Date(started).toISOString(), durationDays: 1, createdAt: new Date(started - 86400000).toISOString() };
+  w.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+  w.localStorage.setItem('mission_deployed_at', String(started));
+  const sb = runOrchestratorInSandbox(w);
+  const drinks = sb.window.atBuildTripTimelineRows(draft, {}, Date.now(), null)
+    .filter(function (r) { return r.kind === 'intakeAdvice' && r.vars && r.vars.kind === 'water'; });
+  const sum = drinks.reduce(function (n, r) { return n + Number(r.vars.amountMl || 0); }, 0);
+  tester.assert(drinks.length > 0, 'the frozen plan still states when to drink');
+  tester.assertEq(sum, 2000,
+    'and the sips still add up to its water, not to a fraction of it (got ' + sum + ' ml)');
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {
