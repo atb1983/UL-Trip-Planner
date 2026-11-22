@@ -90,6 +90,60 @@ function assert(condition, message) {
   else { failed++; console.error('FAIL: ' + message); }
 }
 
+// The planner's stepped amounts are PLAN FIGURES, so the plan answer states
+// them (user report 2026-11-22: the hydration card said "1,1 L" while the gear
+// pack drew "Water Carry 4.4L"). The step lives in `td_hnp_plan_adjust`, which
+// only the card read — the pack learned it from the planner panel's in-memory
+// bridge, so with the planner closed one trip stated two amounts. `tripPlanResult`
+// applies it now, which is why every surface gets one answer.
+(function tripPlanStatesTheUsersSteppedAmounts() {
+  const store = {
+    'mission_deployed_at': '1700000000000',
+    'td_hnp_frozen_plan': JSON.stringify({
+      v: 2, deployStamp: 1700000000000, at: 1700000000000,
+      result: { humanWater: 4.4, totalWater: 4.4, electrolytes: 6, foodKg: 0.8 },
+    }),
+    'td_hnp_plan_adjust': JSON.stringify({ 'trip:1': { water: 1.1 } }),
+  };
+  const window = {
+    NUTRITION_CONFIG,
+    localStorage: {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+      removeItem: (k) => { delete store[k]; },
+    },
+    MealLibrary: { surfaceTripKey: () => 'trip:1' },
+  };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+
+  const base = sandbox.frozenTripResult();
+  assert(base && base.totalWater === 4.4,
+    'precondition: the trip started on the engine\u2019s 4.4 L requirement');
+  const plan = sandbox.tripPlanResult();
+  assert(plan && plan.humanWater === 1.1 && plan.totalWater === 1.1,
+    'the plan states the amount the user stepped, not the requirement (got '
+      + JSON.stringify(plan && plan.totalWater) + ')');
+  assert(plan.electrolytes === 6 && plan.foodKg === 0.8,
+    'and leaves every figure the user did not touch alone');
+  const rows = sandbox.deriveHydrationRows(plan);
+  assert(rows[0] && rows[0].name === 'Water Carry 1.1L' && rows[0].weight === 1100,
+    'so the row every surface draws is the stepped amount (got '
+      + (rows[0] && rows[0].name) + ')');
+
+  const twice = sandbox.applyPlanAdjust(plan, sandbox.readPlanAdjust());
+  assert(twice.totalWater === 1.1 && twice.humanWater === 1.1,
+    'applying the overlay twice changes nothing (the plan and the card cannot drift by re-reading)');
+
+  // A trip that never stepped an amount keeps its plan's figure.
+  delete store['td_hnp_plan_adjust'];
+  const untouched = sandbox.tripPlanResult();
+  assert(untouched && untouched.totalWater === 4.4,
+    'with no step recorded the plan\u2019s own 4.4 L still stands (got '
+      + JSON.stringify(untouched && untouched.totalWater) + ')');
+})();
+
 (function scenarioCalculatorParity() {
   const window = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
   const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };

@@ -62,6 +62,24 @@ export const OWNER = 'src/services/HydrationScenario.mjs';
 /** …and the one function that IS the answer. */
 export const OWNER_SYMBOL = 'tripPlanResult';
 
+/**
+ * The planner's stepped amounts (`td_hnp_plan_adjust`): ONE writer and ONE reader.
+ *
+ * The key holds the four figures the user stepped in the planner. It used to be
+ * read by surfaces directly — the hydration card had its own reader and the pack
+ * only saw the value through the planner panel's in-memory bridge — so a step
+ * moved the card and not the pack (user report 2026-11-22: card "1,1 L", pack
+ * "Water Carry 4.4L"). It is part of the plan answer now (`tripPlanResult`
+ * applies it), which means a surface must NOT open the key itself: it asks the
+ * plan. The planner stays because it is the WRITER.
+ */
+export const PLAN_ADJUST_KEY_LITERAL = 'td_hnp_plan_adjust';
+export const PLAN_ADJUST_ALLOWED = new Set([
+  OWNER,
+  'src/panels/HydrationAndNutritionTrackerPanel.mjs',
+]);
+const PLAN_ADJUST = new RegExp(PLAN_ADJUST_KEY_LITERAL);
+
 const SCAN_ROOTS = ['src', 'js', 'Utils', 'server'];
 const SKIP_DIRS = new Set([
   'node_modules', 'public', 'vendor', '.git', '.freebuff', '.kilo',
@@ -176,7 +194,11 @@ export function collectPlanReads(root = ROOT) {
       rowLines.push(lineOf(masked, m.index));
       if (rowLines.length > 50) break;
     }
-    if (!occurrences.length && !rowLines.length) continue;
+    // The stepped-amount key is tracked even in a file with no recomputation:
+    // reading it is its own way to state a plan figure, and one copy of it in a
+    // surface is exactly the divergence this gate exists to stop.
+    const adjustKey = PLAN_ADJUST.test(masked);
+    if (!occurrences.length && !rowLines.length && !adjustKey) continue;
     findings[rel] = {
       owner: rel === OWNER,
       test: isTestFile(rel),
@@ -184,10 +206,26 @@ export function collectPlanReads(root = ROOT) {
       occurrences,
       rowCalls: rowLines.length,
       rowLines,
+      adjustKey,
       mentionsPlan: new RegExp(`\\b${OWNER_SYMBOL}\\b`).test(masked),
     };
   }
   return findings;
+}
+
+/**
+ * Hard rule: the stepped-amount key has ONE reader, and it is the plan answer.
+ * A surface that opens it states a figure the pack / card / dialer never see
+ * through the plan — the exact shape of the 1,1 L vs 4.4 L report.
+ */
+export function adjustKeyFindings(findings) {
+  const out = [];
+  for (const rel of Object.keys(productionOnly(findings)).sort()) {
+    if (PLAN_ADJUST_ALLOWED.has(rel)) continue;
+    if (!findings[rel].adjustKey) continue;
+    out.push({ file: rel });
+  }
+  return out;
 }
 
 function productionOnly(findings) {
@@ -298,6 +336,7 @@ function main() {
       findings,
       unguarded: unguardedFindings(findings),
       rowInputs: rowInputFindings(findings),
+      adjustKeyReaders: adjustKeyFindings(findings),
       ownerViolations: ownerViolations(ownerSrc),
     }, null, 2));
     return;
@@ -369,6 +408,23 @@ function main() {
     for (const v of rowBad) console.error(`  - ${v.file}: ${v.count} call(s), first at line ${v.lines[0]}`);
     console.error(`  Derive them from HydrationScenarioCalculator.${OWNER_SYMBOL}(): two surfaces`);
     console.error('  computing the plan separately is how the pack and the card disagree on litres.');
+    process.exit(1);
+  }
+  // The stepped-amount key's owner must still READ it (an owner that stopped
+  // reading it would make the rule above about nothing), and no other surface
+  // may.
+  if (!findings[OWNER] || !findings[OWNER].adjustKey) {
+    console.error(`✗ audit-hydration-plan-readers: ${OWNER} no longer reads ${PLAN_ADJUST_KEY_LITERAL}.`);
+    console.error('  The stepped amounts belong in the plan answer; a key nothing reads is a lost figure.');
+    process.exit(1);
+  }
+  const adjustBad = adjustKeyFindings(findings);
+  if (adjustBad.length) {
+    console.error('');
+    console.error(`✗ audit-hydration-plan-readers: ${adjustBad.length} file(s) read ${PLAN_ADJUST_KEY_LITERAL} themselves:`);
+    for (const v of adjustBad) console.error(`  - ${v.file}`);
+    console.error(`  Ask ${OWNER_SYMBOL}(): it applies the user's stepped amounts, so every surface`);
+    console.error('  states one figure instead of the card and the pack each reading half of it.');
     process.exit(1);
   }
   console.log('✓ audit-hydration-plan-readers: every reader asks tripPlanResult (baseline holds)');

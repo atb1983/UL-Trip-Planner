@@ -24,7 +24,7 @@
   // Single source of truth for the scenario math (AGENTS.md §8 services):
   // the planner, the Gear Pack companion card and the pack's derived
   // Water/Food/Electrolytes rows all consume HydrationScenario.mjs.
-  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, dashboardScenario, readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, frozenTripResult, freezeTripResult, tripPlanResult, recalculateTripPlan, resultFromRows, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP } from '/js/services/HydrationScenario.mjs';
+  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, dashboardScenario, readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, frozenTripResult, freezeTripResult, tripPlanResult, readPlanAdjust, recalculateTripPlan, resultFromRows, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP } from '/js/services/HydrationScenario.mjs';
 
   // Canonical gear-checklist write seam: persists, invalidates a confirmed
   // gear pack, re-hydrates the Active Trip chrome and announces
@@ -1741,6 +1741,11 @@
       // else the engine on the trip draft. Every surface that quotes the plan
       // asks this, so none of them can choose a different precedence.
       tripPlanResult: tripPlanResult,
+      // The user's stepped amounts, so a classic surface (the dialer's live
+      // water cell) reads them through the plan's owner instead of opening
+      // `td_hnp_plan_adjust` itself — the private read that let the card say
+      // 1,1 L while the pack drew 4.4 L (user report 2026-11-22).
+      readPlanAdjust: readPlanAdjust,
       resultFromRows: resultFromRows,
       // Does this trip's MEAL PLAN cook? The Gear Pack asks (Ultralight drops the
       // stove, the fuel and the pot because its premise is "nothing is cooked",

@@ -24,7 +24,7 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
 // Row NAMES are the checklist keys, so they come from the same derivation the
 // pack renders (`deriveHydrationRows`) — a private derivation would track a
 // different set and the "in your gear pack" claim would be about nothing.
-import { deriveHydrationRows, resolveTripTempC, DEFAULT_TRIP_TEMP_C, calculateScenario, tripDraftScenario, dashboardScenario, readDashboardScenario, frozenTripResult, tripPlanResult } from '/js/services/HydrationScenario.mjs';
+import { deriveHydrationRows, resolveTripTempC, DEFAULT_TRIP_TEMP_C, calculateScenario, tripDraftScenario, dashboardScenario, readDashboardScenario, frozenTripResult, tripPlanResult, readPlanAdjust } from '/js/services/HydrationScenario.mjs';
 // How far the MEAL plan has got (servings picked + coverage of the day), from
 // the ONE summary the full widget reads too. It calls the panel's own planner
 // over the store's own picks, so this card can state the planner's progress
@@ -569,24 +569,13 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
   // `td_hnp_plan_adjust`, whose ONLY writer is the planner and which is keyed by
   // the same trip bucket its picks use — so this reads that record rather than
   // keeping a second copy of the number. `null` means the plan's figure stands.
+  // ONE reader of the stepped amounts: the service's own (see
+  // `HydrationScenario.readPlanAdjust`), which is also what `tripPlanResult`
+  // applies — so this card and the pack state one figure whether the planner is
+  // open or closed. A private copy here is how the pack came to draw 4.4 L
+  // beside this card's 1,1 L (user report 2026-11-22).
   function _readPlanAdjust(draft) {
-    try {
-      var out = { water: null, tabs: null };
-      var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
-      var key = '';
-      if (M && typeof M.surfaceTripKey === 'function') key = M.surfaceTripKey(draft) || '';
-      if (!key && M && typeof M.mealTripKey === 'function') key = M.mealTripKey(draft) || '';
-      var ls = (typeof window !== 'undefined') ? window.localStorage : null;
-      if (!key || !ls) return out;
-      var all = JSON.parse(String(ls.getItem('td_hnp_plan_adjust') || '') || '{}');
-      var mine = (all && typeof all === 'object' && !Array.isArray(all)) ? all[key] : null;
-      if (!mine || typeof mine !== 'object') return out;
-      var w = Number(mine.water);
-      if (isFinite(w) && w > 0) out.water = w;
-      var tabs = Number(mine.tabs);
-      if (isFinite(tabs) && tabs > 0) out.tabs = tabs;
-      return out;
-    } catch (_) { return { water: null, tabs: null }; }
+    try { return readPlanAdjust(draft); } catch (_) { return { water: null, tabs: null, petWater: null, petFood: null }; }
   }
 
   function _scenarioData(scen, div, adj) {
