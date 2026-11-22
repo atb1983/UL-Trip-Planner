@@ -2369,6 +2369,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.subtitle': 'What you carry on this trip \u2014 packed, worn and weighed.',
 
     'widget.gearpack.strategy.chipAria': 'Pack strategy: {mode}',
+    'widget.gearpack.strategy.chipLockedAria': 'Pack strategy locked: {mode}',
     'widget.gearpack.strategy.menu': 'Pack strategy options',
     'widget.gearpack.strategy.which': 'Which list',
     'widget.gearpack.strategy.manual': 'Your pack',
@@ -14349,6 +14350,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.subtitle': 'Lo que llevas en este viaje \u2014 preparado, puesto y pesado.',
 
     'widget.gearpack.strategy.chipAria': 'Estrategia de mochila: {mode}',
+    'widget.gearpack.strategy.chipLockedAria': 'Estrategia de mochila bloqueada: {mode}',
     'widget.gearpack.strategy.menu': 'Opciones de estrategia de mochila',
     'widget.gearpack.strategy.which': 'Qué lista',
     'widget.gearpack.strategy.manual': 'Tu mochila',

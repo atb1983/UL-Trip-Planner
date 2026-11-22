@@ -3523,6 +3523,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
             advOpts.dead = null;
           }
         }
+        advOpts.tripStarted = _gpTripPhase() !== 'pre-deploy';
         var bpHtml = _buildBackpackAdvisory(listBp, packedBp, advOpts) || '';
         // ── The advisory is the THIRD surface describing the same pack ──────
         // and this refresh runs on every checklist tick, weight edit, mode
@@ -3562,14 +3563,19 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
           // to switch to Ultralight (same comparison, actionable). Re-bound with
           // the markup because this card is rebuilt whenever its numbers move.
           try {
+            var tripStarted = _gpTripPhase() !== 'pre-deploy';
             var compareChip = bpEl.querySelector ? bpEl.querySelector('[data-gp-compare]') : null;
             if (compareChip && compareChip.addEventListener) {
-              compareChip.addEventListener('click', function () { _openStrategyCompare(); });
+              compareChip.addEventListener('click', function (ev) {
+                if (tripStarted) { try { if (ev && ev.preventDefault) ev.preventDefault(); } catch (_) {} return; }
+                _openStrategyCompare();
+              });
             }
             var switchBtn = bpEl.querySelector ? bpEl.querySelector('[data-gp-switch-mode="ultralight"]') : null;
             if (switchBtn && switchBtn.addEventListener) {
               switchBtn.addEventListener('click', function (ev) {
                 try { if (ev && ev.stopPropagation) ev.stopPropagation(); } catch (_) {}
+                if (tripStarted) { try { if (ev && ev.preventDefault) ev.preventDefault(); } catch (_) {} return; }
                 try {
                   if (!_gpApplyStrategyFromAdvice('ultralight')) {
                     _setGearMode('ultralight');
@@ -5404,6 +5410,7 @@ function _gpRunPackAll(names, opts) {
     return true;
   }
   function _toggleStrategyPop(slotEl) {
+    if (_gpTripPhase() !== 'pre-deploy') return false;
     var els = _strategyPopEls(slotEl);
     if (!els.pop) return false;
     if (!els.pop.hidden) return _closeStrategyPop(slotEl, true);
@@ -7598,6 +7605,10 @@ function _gpRunPackAll(names, opts) {
         + (off ? '<span class="gp-strat-radio-note" id="' + noteId + '">' + _esc(_tGp('widget.gearpack.strategy.needsForecast', 'Needs a forecast')) + '</span>' : '')
         + '</button>';
     };
+    var stratLocked = _gpTripPhase() !== 'pre-deploy';
+    var stratLockIco = '<span class="gp-strat-chip-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 1 1 8 0v3"></path></svg></span>';
+    var stratAria = _tGpFormat('widget.gearpack.strategy.chipAria', 'Pack strategy: {mode}', { mode: pcModeLbl });
+    if (stratLocked) stratAria = _tGpFormat('widget.gearpack.strategy.chipLockedAria', 'Pack strategy locked: {mode}', { mode: pcModeLbl });
     body += '<div class="gp-pc-row1">' +
       '<div class="gp-pc-strat">' +
         '<span class="gp-pc-strat-lbl">Strategy</span>' +
@@ -7605,13 +7616,14 @@ function _gpRunPackAll(names, opts) {
         // NO `aria-haspopup="dialog"`: this popover is not a dialog (see the
         // role note below), and the attribute was the only place the card still
         // advertised one.
-        '<button type="button" class="gp-strat-chip" id="gp-strat-trigger" data-gp-strat-menu="1"'
-        + ' aria-expanded="false" aria-controls="gp-strat-pop"'
-        + ' aria-label="' + _esc(_tGpFormat('widget.gearpack.strategy.chipAria', 'Pack strategy: {mode}', { mode: pcModeLbl })) + '"'
-        + ' title="' + _esc(_tGpFormat('widget.gearpack.strategy.chipAria', 'Pack strategy: {mode}', { mode: pcModeLbl })) + '">'
-        + pcModeIco
+        '<button type="button" class="gp-strat-chip' + (stratLocked ? ' is-locked' : '') + '" id="gp-strat-trigger"'
+        + (stratLocked ? '' : ' data-gp-strat-menu="1" aria-expanded="false" aria-controls="gp-strat-pop"')
+        + (stratLocked ? ' disabled aria-disabled="true"' : '')
+        + ' aria-label="' + _esc(stratAria) + '"'
+        + ' title="' + _esc(stratAria) + '">'
+        + (stratLocked ? stratLockIco : pcModeIco)
         + '<span class="gp-strat-chip-lbl">' + _esc(pcModeLbl) + '</span>'
-        + '<span class="gp-strat-chev" aria-hidden="true">\u25BE</span>'
+        + (stratLocked ? '' : '<span class="gp-strat-chev" aria-hidden="true">\u25BE</span>')
         + '</button>' +
         // The heading the user SEES labels the group. It is a real heading (h2,
         // the app's `gop-score-modal-title` convention) and the group points at
@@ -8145,6 +8157,7 @@ function _gpRunPackAll(names, opts) {
       // closes.
       var stratTrigger = e.target.closest('[data-gp-strat-menu]');
       if (stratTrigger) {
+        if (_gpTripPhase() !== 'pre-deploy') return;
         _toggleStrategyPop(slotEl);
         return;
       }
@@ -10230,8 +10243,9 @@ function _gpRunPackAll(names, opts) {
       // target at least as tall as the rest of this card's controls. Scoped to
       // the class — never a bare element rule (AGENTS.md §5.1).
       'button.gp-bp-chip { width:100%; margin:0; padding:8px 11px; font-family:inherit; font-size:11.5px; font-weight:inherit; text-align:left; cursor:pointer; min-height:44px; transition:background 0.14s ease, border-color 0.14s ease; } '+
-      'button.gp-bp-chip:hover { border-color:rgba(110,231,183,0.6); background:rgba(16,185,129,0.14); } '+
+      'button.gp-bp-chip:hover:not(:disabled):not([aria-disabled="true"]) { border-color:rgba(110,231,183,0.6); background:rgba(16,185,129,0.14); } '+
       'button.gp-bp-chip:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } '+
+      'button.gp-bp-chip:disabled, button.gp-bp-chip[aria-disabled="true"] { opacity:.55; cursor:not-allowed; } '+
       '.gp-bp-chip--ok { background:rgba(16,185,129,0.08); border-color:rgba(16,185,129,0.3); color:#6ee7b7; } ' +
       '.gp-bp-chip--amber { background:rgba(245,158,11,0.08); border-color:rgba(245,158,11,0.35); color:#fcd34d; } ' +
       '.gp-bp-chip--red { background:rgba(239,68,68,0.08); border-color:rgba(239,68,68,0.35); color:#fca5a5; } ' +
@@ -10828,8 +10842,9 @@ function _gpRunPackAll(names, opts) {
       // without them the chip is pushed onto its own line.
       '.gp-pc-strat { position:relative; display:flex; align-items:center; gap:6px; min-width:0; } ' +
       '.gp-strat-chip { display:inline-flex; align-items:center; gap:5px; width:auto; margin:0; flex:0 0 auto; min-height:28px; padding:4px 9px; border-radius:8px; cursor:pointer; font-family:inherit; font-size:10.5px; font-weight:700; white-space:nowrap; background:rgba(6,182,212,0.16); border:1px solid rgba(6,182,212,0.38); color:#7dd3fc; } ' +
-      '.gp-strat-chip:hover { background:rgba(6,182,212,0.26); color:#fff; } ' +
+      '.gp-strat-chip:hover:not(:disabled):not([aria-disabled="true"]) { background:rgba(6,182,212,0.26); color:#fff; } ' +
       '.gp-strat-chip:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      '.gp-strat-chip:disabled, .gp-strat-chip[aria-disabled="true"] { opacity:.55; cursor:not-allowed; } ' +
       '.gp-strat-chip-ico { font-size:11px; line-height:1; } ' +
       '.gp-strat-chev { font-size:8px; opacity:0.6; } ' +
       // The popover is CARD-LOCAL and `hidden` by default (the [hidden]
