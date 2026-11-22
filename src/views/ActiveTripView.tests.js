@@ -15594,6 +15594,36 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     tester.assert(startedPlaceHost.innerHTML.indexOf('at-tl-locked') === -1
       && startedAdviceHost.innerHTML.indexOf('at-tl-locked') === -1,
       'while a started trip drops the note — nothing there is inert');
+    // …AND THE PLANNED START IS ONE OF THEM (user request 2026-11-23: "don't
+    // allow me to check in if the trip hasn't started yet (show a locked stroke
+    // icon)"). The row used to be a START DOOR, so the one action a pre-trip log
+    // offered was a plan line acting on a trip that had not begun; starting is
+    // the deploy CTA's job, and the row now states the time it waits for behind
+    // the same lock badge.
+    // The row's own slice, not the top of the log: a failure here has to name
+    // the row it is about.
+    var startRowSlice = function (html) {
+      var s = String(html);
+      var at = s.indexOf('data-at-tl-kind="plannedStart"');
+      return at === -1 ? 'NO planned-start row drew' : s.slice(Math.max(0, at - 120), at + 520);
+    };
+    tester.assert(placeHost.innerHTML.indexOf('data-at-tl-start') === -1,
+      'before departure the planned start is not a door: nothing in the log acts on an unstarted trip (got '
+        + startRowSlice(placeHost.innerHTML) + ')');
+    tester.assert(/data-at-tl-kind="plannedStart"[\s\S]{0,1200}at-tl-locked/.test(placeHost.innerHTML),
+      'it is a plan line carrying the lock badge, whose accessible name says why (got '
+        + startRowSlice(placeHost.innerHTML) + ')');
+    tester.assert(placeHost.innerHTML.indexOf('at-tl-row-door') === -1
+      && placeHost.innerHTML.indexOf('at-tl-row-action') === -1,
+      'and the row no longer wears a pressable style it does not honour');
+    var futurePlanHost = { innerHTML: '' };
+    w.atRenderBriefingTimeline(
+      { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? futurePlanHost : null; } },
+      Object.assign({}, placeDraft, { startDate: new Date(Date.now() + 6 * 3600000).toISOString() }), {});
+    tester.assert(futurePlanHost.innerHTML.indexOf('data-at-tl-start') === -1
+      && /data-at-tl-kind="plannedStart"[\s\S]{0,1200}at-tl-locked/.test(futurePlanHost.innerHTML),
+      'a start still ahead is locked the same way (got '
+        + startRowSlice(futurePlanHost.innerHTML) + ')');
     // Plugin off: the log is about the trip log's own records, and the plan
     // behind these recommendations has no owner on the page.
     w.globalIsPluginEnabled = function (id) { return id !== 'hydrationNutrition'; };
