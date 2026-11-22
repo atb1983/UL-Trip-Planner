@@ -24,7 +24,7 @@
   // Single source of truth for the scenario math (AGENTS.md §8 services):
   // the planner, the Gear Pack companion card and the pack's derived
   // Water/Food/Electrolytes rows all consume HydrationScenario.mjs.
-  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, dashboardScenario, readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, readPlanAdjust, applyPlanAdjust, recalculateTripPlan, resultFromRows, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP } from '/js/services/HydrationScenario.mjs';
+  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, dashboardScenario, readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, readPlanAdjust, applyPlanAdjust, recalculateTripPlan, resultFromRows, readCarryLimits, writeCarryLimits, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP } from '/js/services/HydrationScenario.mjs';
 
   // Canonical gear-checklist write seam: persists, invalidates a confirmed
   // gear pack, re-hydrates the Active Trip chrome and announces
@@ -1762,6 +1762,12 @@
       // surface cannot build its own copy of it.
       sandboxPlanResult: sandboxPlanResult,
       sandboxScenario: sandboxScenario,
+      // The user's CARRY LIMITS (how much water / food they can carry at once,
+      // `null` = unlimited). They are the caps the resupply plan measures a leg
+      // against; the extension's configuration card is the one editor and this
+      // module owns the stored key.
+      readCarryLimits: readCarryLimits,
+      writeCarryLimits: writeCarryLimits,
       // The user's stepped amounts, so a classic surface (the dialer's live
       // water cell) reads them through the plan's owner instead of opening
       // `td_hnp_plan_adjust` itself — the private read that let the card say

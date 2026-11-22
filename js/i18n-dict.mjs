@@ -2206,6 +2206,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.carryFood': 'Food carry',
     'widget.hydration.carryWaterAria': '{used} of {cap} L of the water carry limit ({pct}%)',
     'widget.hydration.carryFoodAria': '{used} of {cap} kg of the food carry limit ({pct}%)',
+    // The extension's own settings card (Preferences → Hydration & Nutrition):
+    // the caps above are the user's to set, and a leg over one is what triggers
+    // the resupply plan.
+    'preferences.hnp.limitsTitle': 'Carry limits',
+    'preferences.hnp.limitsHint': 'How much you can carry at once. A leg that needs more than this triggers a resupply stop.',
+    'preferences.hnp.water': 'Water per leg',
+    'preferences.hnp.food': 'Food per leg',
+    'preferences.hnp.unlimited': 'Unlimited',
     'widget.hydration.packMath': 'Packing math',
     'widget.hydration.packMathAria': 'Packing math',
     'widget.hydration.packEstimate': 'estimates',
@@ -14066,6 +14074,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.carryFood': 'Comida a cargar',
     'widget.hydration.carryWaterAria': '{used} de {cap} L del límite de agua ({pct}%)',
     'widget.hydration.carryFoodAria': '{used} de {cap} kg del límite de comida ({pct}%)',
+    'preferences.hnp.limitsTitle': 'Límites de carga',
+    'preferences.hnp.limitsHint': 'Cuánto puedes llevar a la vez. Una etapa que necesite más que esto activa una parada de reabastecimiento.',
+    'preferences.hnp.water': 'Agua por etapa',
+    'preferences.hnp.food': 'Comida por etapa',
+    'preferences.hnp.unlimited': 'Sin límite',
     'widget.hydration.packMath': 'C\u00e1lculo de mochila',
     'widget.hydration.packMathAria': 'C\u00e1lculo de mochila',
     'widget.hydration.packEstimate': 'estimaciones',
