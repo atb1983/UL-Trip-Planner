@@ -56,6 +56,14 @@ let _started = false;
 let _lastSnapshot = null;
 let _lastError = null; // { code, message, at } — reported by the offline-aware fetch wrapper
 let _forcedStatus = null; // DEV-only override (offline sim) — wins over computed status
+// Auto-offline fallback: after repeated server/network failures while the
+// browser is online, switch to read-only offline mode and probe for recovery.
+// Manual _forcedStatus (dev sim / explicit control) always wins.
+let _autoServerOffline = false;
+let _consecutiveServerFailures = 0;
+let _autoRecoveryTimer = null;
+const AUTO_OFFLINE_FAILURE_THRESHOLD = 3;
+const AUTO_OFFLINE_RECOVERY_MS = 10000;
 
 function _getNavigator() {
   try { return typeof navigator !== 'undefined' ? navigator : null; } catch (_) { return null; }
@@ -96,6 +104,7 @@ function _computeStatus() {
   // ever sets this — production paths never touch it.
   if (_forcedStatus) return _forcedStatus;
   if (!_isOnline()) return STATUS.OFFLINE;
+  if (_autoServerOffline) return STATUS.OFFLINE;
   const et = _getEffectiveType();
   if (et === 'slow-2g' || et === '2g' || _isSaveData()) return STATUS.DEGRADED;
   return STATUS.ONLINE;
@@ -180,6 +189,11 @@ function stop() {
   _started = false;
   _uninstallListeners();
   _lastSnapshot = null;
+  _lastError = null;
+  _forcedStatus = null;
+  _autoServerOffline = false;
+  _consecutiveServerFailures = 0;
+  _clearAutoRecoveryTimer();
 }
 
 function getSnapshot() {
@@ -191,13 +205,76 @@ function getStatus() {
   return getSnapshot().status;
 }
 
+function _clearAutoRecoveryTimer() {
+  if (_autoRecoveryTimer) { clearTimeout(_autoRecoveryTimer); _autoRecoveryTimer = null; }
+}
+
+function _probeServerRecovery() {
+  _clearAutoRecoveryTimer();
+  if (!_autoServerOffline || _forcedStatus) return;
+  if (!_isOnline()) { _autoServerOffline = false; _consecutiveServerFailures = 0; _refresh(); return; }
+  if (typeof fetch !== 'function') return;
+  fetch('/api/health/live', { method: 'GET', credentials: 'same-origin', cache: 'no-store' })
+    .then(function (r) {
+      if (r && r.ok) {
+        _autoServerOffline = false;
+        _consecutiveServerFailures = 0;
+        reportError(null);
+        return;
+      }
+      _scheduleAutoRecoveryProbe();
+    })
+    .catch(function () { _scheduleAutoRecoveryProbe(); });
+}
+
+function _scheduleAutoRecoveryProbe() {
+  _clearAutoRecoveryTimer();
+  if (!_autoServerOffline || _forcedStatus || typeof setTimeout !== 'function') return;
+  _autoRecoveryTimer = setTimeout(function () {
+    _autoRecoveryTimer = null;
+    _probeServerRecovery();
+  }, AUTO_OFFLINE_RECOVERY_MS);
+  try { if (_autoRecoveryTimer && typeof _autoRecoveryTimer.unref === 'function') _autoRecoveryTimer.unref(); } catch (_) { /* browser */ }
+}
+
+function _setAutoServerOffline(active) {
+  const next = !!active;
+  if (next === _autoServerOffline) {
+    if (next) _scheduleAutoRecoveryProbe();
+    return;
+  }
+  _autoServerOffline = next;
+  if (next) _scheduleAutoRecoveryProbe();
+  else _clearAutoRecoveryTimer();
+}
+
 // Report a stable network error DTO (e.g. { code: 'OFFLINE' | 'TIMEOUT' |
 // 'NETWORK', message }) from the fetch wrapper. Stored in the snapshot's
 // lastError slot; cleared to null on the next successful refresh.
 function reportError(dto) {
-  _lastError = (dto && typeof dto === 'object' && typeof dto.code === 'string')
+  const valid = (dto && typeof dto === 'object' && typeof dto.code === 'string');
+  _lastError = valid
     ? { code: dto.code, message: typeof dto.message === 'string' ? dto.message : '', at: Date.now() }
     : null;
+
+  if (!valid) {
+    // Explicit clear means a successful recovery/success signal.
+    _consecutiveServerFailures = 0;
+    if (_autoServerOffline) _setAutoServerOffline(false);
+    return _refresh();
+  }
+
+  const code = dto.code;
+  const serverFailure = code === 'NETWORK' || code === 'TIMEOUT' || code === 'SERVICE_UNAVAILABLE' || code === 'DATABASE_UNAVAILABLE';
+  if (serverFailure && _isOnline() && !_forcedStatus) {
+    _consecutiveServerFailures += 1;
+    if (_consecutiveServerFailures >= AUTO_OFFLINE_FAILURE_THRESHOLD) {
+      _setAutoServerOffline(true);
+    }
+  } else if (code === 'OFFLINE') {
+    // Browser is offline; auto server-failure state is irrelevant.
+    _consecutiveServerFailures = 0;
+  }
   return _refresh();
 }
 
