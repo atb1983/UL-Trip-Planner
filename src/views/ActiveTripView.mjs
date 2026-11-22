@@ -11585,12 +11585,48 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       var trailDoorAria = trailFocus
         ? _atT('at.timeline.onTrailAria', 'Open the on-trail log for {name}', { name: trailFocus })
         : _atT('at.timeline.onTrailHint', 'Open the on-trail log');
-      var rowWithDoor = trailDoorAttr
-        ? '<div class="at-tl-row-host">' + rowHtml
-          + '<button type="button" class="at-tl-row-cta"' + trailDoorAttr
-          + ' title="' + escapeHtml(_atT('at.timeline.onTrailHint', 'Open the on-trail log')) + '"'
-          + ' aria-label="' + escapeHtml(trailDoorAria) + '">'
-          + escapeHtml(_atT('at.timeline.onTrailCta', 'Log')) + '</button>'
+      // THE HOVER PILL IS CONTEXT, NOT ONLY A LOG BUTTON (user request
+      // 2026-11-22: "in the same way we have the log badge cta … for other
+      // relevant rows we could have some context related cta, i.e. if planned
+      // start at … we could have the check in cta (only if the trip has
+      // started)"). ONE slot, decided per row: a row states the action it
+      // offers, and the pill carries the SAME door attribute the row's own
+      // press would (the one handler), so a new context CTA is a line here —
+      // never a second mechanism, a second listener or a second CSS rule.
+      var ctaAttr = '';
+      var ctaLabel = '';
+      var ctaHint = '';
+      var ctaAria = '';
+      if (trailDoorAttr) {
+        ctaAttr = trailDoorAttr;
+        ctaLabel = _atT('at.timeline.onTrailCta', 'Log');
+        ctaHint = _atT('at.timeline.onTrailHint', 'Open the on-trail log');
+        ctaAria = trailDoorAria;
+      } else if (row.kind === 'plannedStart' && tripHasStarted && !rowCheckedAt) {
+        // THE START ROW'S SECOND ACT. Once the trip is under way this row is a
+        // place it passed, and the fact left to record is the check-in at it —
+        // the same `data-at-tl-checkin` door the place rows carry, through the
+        // same handler. Before departure the row ITSELF is the start door, so
+        // this never offers a check-in it could not record (user request: only
+        // once the trip has started).
+        var psPlace = String((row.vars && row.vars.name) || '').trim();
+        ctaAttr = ' data-at-tl-checkin="' + escapeHtml(psPlace) + '"';
+        ctaLabel = _atT('at.timeline.checkInCta', 'Check in');
+        ctaHint = _atT('at.timeline.checkInStartHint', 'Check in at the start');
+        ctaAria = psPlace
+          ? _atT('at.timeline.checkInCtaAria', 'Check in at {name}', { name: psPlace })
+          : ctaHint;
+      }
+      var rowWithDoor = ctaAttr
+        ? '<div class="at-tl-row-host'
+          // A wider word needs its room back, or the row's sentence runs under
+          // the pill: the host owns that padding, so the host says which.
+          + (ctaLabel === _atT('at.timeline.checkInCta', 'Check in') ? ' at-tl-row-host--cta-wide' : '')
+          + '">' + rowHtml
+          + '<button type="button" class="at-tl-row-cta"' + ctaAttr
+          + ' title="' + escapeHtml(ctaHint) + '"'
+          + ' aria-label="' + escapeHtml(ctaAria) + '">'
+          + escapeHtml(ctaLabel) + '</button>'
           + '</div>'
         : rowHtml;
       var isStartHistoryRow = foldStartHistory && (row.kind === 'created' || row.kind === 'started');
