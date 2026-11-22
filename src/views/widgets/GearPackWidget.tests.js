@@ -20413,6 +20413,46 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and its packed tick is gone too');
   });
 
+  // ONE PAINT PER PRESS (measured before the fix: the card painted twice for one
+  // Pack all — once from the handler's own re-mount, once again from the
+  // deferred list-change delivery, 11 ms apart in the sandbox). A full re-mount
+  // is the pack's most expensive op, so a duplicated one is the whole cost of
+  // the press the user feels.
+  await tester.group('Pack all paints the card once', async (t) => {
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+        { name: 'Quilt', category: 'Sleep', weight: 540 },
+      ],
+      storage: { 'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': false, 'Rain Shell': false }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    let paints = 0;
+    const realSet = Object.getOwnPropertyDescriptor(slot, 'innerHTML').set;
+    Object.defineProperty(slot, 'innerHTML', {
+      configurable: true,
+      get() { return slot._innerHTML; },
+      set(v) { paints++; realSet.call(slot, v); },
+    });
+    const target = {
+      closest: (sel) => (sel === '.gp-pack-btn[data-gp-pack-cat]'
+        ? { getAttribute: (a) => (a === 'data-gp-pack-cat' ? 'Clothing' : null) }
+        : null),
+    };
+    slot._card.fire('click', { target });
+    await Promise.resolve();
+    await Promise.resolve();
+    t.assert(paints === 1,
+      'the press paints the card once — the deferred delivery does not re-mount the writer (got '
+        + paints + ')');
+    const stored = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(stored['Puffy Jacket'] === true && stored['Rain Shell'] === true,
+      'and the write still landed (got ' + JSON.stringify(stored) + ')');
+  });
+
   return tester.report();
 }
 
