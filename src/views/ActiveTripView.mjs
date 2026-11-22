@@ -10443,6 +10443,36 @@ function atTimelineHostClick(ev) {
       } catch (_) { /* the start's own gates report */ }
       return;
     }
+    // A BREAK ROW'S DOOR (user request 2026-11-22: "give camp and pitch rows a
+    // context CTA that logs the camp or break at that time"). The break log has
+    // ONE writer — `WaypointCheckins.toggleTripBreak`, the route tab's own rest
+    // control — which records the pause at the press and announces it
+    // (`BREAK_EVENT`), so the hero band and the timeline re-read instead of this
+    // handler guessing a state.
+    var breakDoor = target.closest('[data-at-tl-break]');
+    if (breakDoor) {
+      try { if (ev.preventDefault) ev.preventDefault(); } catch (_) {}
+      try { if (ev.stopPropagation) ev.stopPropagation(); } catch (_) {}
+      var brkStore = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+      var brkRes = null;
+      if (brkStore && typeof brkStore.toggleTripBreak === 'function') {
+        try { brkRes = brkStore.toggleTripBreak(window.localStorage, atReadRawTripDraft()); }
+        catch (_) { brkRes = null; }
+      }
+      // A press that writes something says so; a refused one stays silent rather
+      // than claiming a break the store never recorded.
+      try {
+        if (brkRes && typeof window.globalShowToast === 'function') {
+          window.globalShowToast(brkRes.open
+            ? _atT('at.timeline.breakStarted', 'Break started')
+            : _atT('at.timeline.breakEnded', 'Break ended'), 'success');
+        }
+      } catch (_) { /* a toast is never worth a failed press */ }
+      var brkPanel = (host && host.closest) ? host.closest('.at-side-panel') : null;
+      var brkOpts = (host && host.id) ? { host: host, hostId: host.id } : { host: host };
+      try { atRenderBriefingTimeline(brkPanel, null, null, brkOpts); } catch (_) { /* the log stays as drawn */ }
+      return;
+    }
     var checkDoor = target.closest('[data-at-tl-checkin]');
     if (checkDoor) {
       try { if (ev.preventDefault) ev.preventDefault(); } catch (_) {}
@@ -11597,11 +11627,48 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       var ctaLabel = '';
       var ctaHint = '';
       var ctaAria = '';
+      var ctaWide = false;
       if (trailDoorAttr) {
         ctaAttr = trailDoorAttr;
         ctaLabel = _atT('at.timeline.onTrailCta', 'Log');
         ctaHint = _atT('at.timeline.onTrailHint', 'Open the on-trail log');
         ctaAria = trailDoorAria;
+      } else if (row.kind === 'plannedReturn' && tripHasStarted && !rowCheckedAt) {
+        // THE HOMECOMING IS A PLACE TOO (user request 2026-11-22: "add Check in
+        // as the context CTA on the planned return row when the trip is
+        // running"). Same door, same handler as the place rows — a check-in at
+        // the return it names, never before departure.
+        var prPlace = String((row.vars && row.vars.name) || '').trim();
+        ctaAttr = ' data-at-tl-checkin="' + escapeHtml(prPlace) + '"';
+        ctaLabel = _atT('at.timeline.checkInCta', 'Check in');
+        ctaHint = _atT('at.timeline.checkInHint', 'Check in here');
+        ctaAria = prPlace
+          ? _atT('at.timeline.checkInCtaAria', 'Check in at {name}', { name: prPlace })
+          : ctaHint;
+        ctaWide = true;
+      } else if (row.kind === 'pitchCamp' && tripHasStarted) {
+        // A PITCH ROW NAMES A PLACE AND A TIME, so its context act is the
+        // check-in there — the Pitch Guide only advises the best moment to
+        // camp, and "logged camp" is the trip recording that it is at it (user
+        // request 2026-11-22: "give camp and pitch rows a context CTA that logs
+        // the camp … at that time").
+        var pcPlace = String((row.vars && row.vars.name) || '').trim();
+        ctaAttr = ' data-at-tl-checkin="' + escapeHtml(pcPlace) + '"';
+        ctaLabel = _atT('at.timeline.logCampCta', 'Log camp');
+        ctaHint = _atT('at.timeline.logCampHint', 'Check in at camp');
+        ctaAria = pcPlace
+          ? _atT('at.timeline.logCampAria', 'Log camp at {name}', { name: pcPlace })
+          : ctaHint;
+        ctaWide = true;
+      } else if (row.kind === 'pitchBreak' && tripHasStarted) {
+        // BREAKING CAMP IS A PAUSE, and the app already owns that event
+        // (`WaypointCheckins.toggleTripBreak` — the route tab's own control), so
+        // the row points at it instead of inventing a second break log.
+        ctaAttr = ' data-at-tl-break="1"';
+        ctaLabel = _atT('at.timeline.logBreakCta', 'Log break');
+        ctaHint = _atT('at.timeline.logBreakHint', 'Log a break from here');
+        ctaAria = ctaHint;
+        ctaWide = true;
       } else if (row.kind === 'plannedStart' && tripHasStarted && !rowCheckedAt) {
         // THE START ROW'S SECOND ACT. Once the trip is under way this row is a
         // place it passed, and the fact left to record is the check-in at it —
@@ -11621,7 +11688,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         ? '<div class="at-tl-row-host'
           // A wider word needs its room back, or the row's sentence runs under
           // the pill: the host owns that padding, so the host says which.
-          + (ctaLabel === _atT('at.timeline.checkInCta', 'Check in') ? ' at-tl-row-host--cta-wide' : '')
+          + (ctaWide ? ' at-tl-row-host--cta-wide' : '')
           + '">' + rowHtml
           + '<button type="button" class="at-tl-row-cta"' + ctaAttr
           + ' title="' + escapeHtml(ctaHint) + '"'
