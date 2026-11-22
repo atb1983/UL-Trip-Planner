@@ -450,6 +450,25 @@ function assert(condition, message) {
     'the next paint records the trip\u2019s own plan');
   assert(sandbox.frozenTripResult().totalWater === plan.totalWater,
     'which is then what every surface quotes');
+
+  // …AND THE ROW BUILDER REFUSES THE SIMULATOR'S FIGURES BY ITSELF (user report
+  // 2026-11-22, again: the Active Trip drew "Water Carry 70.9L"). A trip's
+  // carry has a ceiling no pack exceeds, so a plan handed in from the dashboard
+  // — by a snapshot, a stepped amount or an announcement — cannot become a
+  // checklist row whatever path it takes.
+  const simRows = sandbox.deriveHydrationRows({
+    totalWater: 70.9, humanWater: 29.5, petWater: 41.4,
+    electrolytes: 142, foodKg: 6.96, humanFoodKg: 5.2, petFoodKg: 1.76,
+  });
+  assert(simRows.length === 0, 'a simulation-sized carry derives NO pack rows (got '
+    + JSON.stringify(simRows.map((r) => r.name)) + ')');
+  const tripRows = sandbox.deriveHydrationRows({
+    totalWater: 2.2, humanWater: 2, petWater: 0.2,
+    electrolytes: 4, foodKg: 1.1, humanFoodKg: 1, petFoodKg: 0.1,
+  });
+  assert(tripRows.length === 4, 'while a trip-sized plan still derives all four rows (got '
+    + JSON.stringify(tripRows.map((r) => r.name)) + ')');
+  assert(tripRows[0].name === 'Water Carry 2.0L', 'and states the litres it was given');
 })();
 
 // A ONE-DAY DRAFT THAT STATES ITS HOURS STATES ITS WINDOW (user report

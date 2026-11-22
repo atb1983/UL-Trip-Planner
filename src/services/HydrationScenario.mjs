@@ -1985,6 +1985,30 @@ function freezeTripResult(result, store) {
 // same `MealLibrary` chain the card already used.
 var PLAN_ADJUST_KEY = 'td_hnp_plan_adjust';
 
+// ── A SINGLE TRIP'S CARRY HAS A CEILING ──────────────────────────────────
+//
+// The dashboard simulator asks what-if questions (four people, two pets, seven
+// days) and answers in ITS units — 70.9 L of water, 41.4 L for the animals, 142
+// tabs. Those figures have leaked into a trip twice already: once as a frozen
+// snapshot (unsaid by the shape version) and once as a MR. These are not
+// recommendation targets, they are CARRY envelopes: no pack holds more, so a
+// figure above one cannot be a trip's plan whatever path produced it. Enforced
+// at the two exits a trip reads — a stepped amount (`readPlanAdjust`) and the
+// pack row builder (`deriveHydrationRows`) — so the guarantee does not depend on
+// every upstream writer being correct.
+var CARRY_ENVELOPE = { water: 12, tabs: 30, petWater: 8, petFood: 5 };
+
+/** Say, once, which figure was refused — and that it is a simulation's. */
+function _logRejectedPlanFigure(what, value) {
+  try {
+    var lg = (typeof globalThis !== 'undefined') ? globalThis._Logger : null;
+    if (lg && typeof lg.warn === 'function') {
+      lg.warn('[hydration] refused ' + what + ' = ' + value
+        + ' — no single trip carries that; the dashboard simulation is not a trip plan');
+    }
+  } catch (_) { /* logging is never worth a failed plan */ }
+}
+
 function _adjustDraft(draft) {
   if (draft && typeof draft === 'object') return draft;
   try {
@@ -2031,7 +2055,12 @@ function readPlanAdjust(draft, store) {
     var names = ['water', 'tabs', 'petWater', 'petFood'];
     for (var i = 0; i < names.length; i++) {
       var n = Number(mine[names[i]]);
-      if (isFinite(n) && n > 0) out[names[i]] = n;
+      if (!(isFinite(n) && n > 0)) continue;
+      // A stepped figure beyond a single trip's carry envelope is a leftover
+      // from a simulation's controls, not a step this trip can take: the plan's
+      // own figure stands and the refusal is sayable (2026-11-22).
+      if (n > CARRY_ENVELOPE[names[i]]) { _logRejectedPlanFigure(names[i], n); continue; }
+      out[names[i]] = n;
     }
   } catch (_) { /* malformed storage — the plan's own figures stand */ }
   return out;
@@ -2299,6 +2328,28 @@ function deriveHydrationRows(result, t) {
   if (!result) return [];
   var split = splitConsumables(result);
   var rows = [];
+  // THE ROW BUILDER IS ITS OWN GATE. Every surface that draws plan rows comes
+  // through here, so a simulation-sized carry cannot reach a checklist even if
+  // an upstream path hands it over (2026-11-22: the Active Trip drew "Water
+  // Carry 70.9L" again).
+  //
+  // THE PLAN IS REFUSED AS A WHOLE, not figure by figure: a simulation is one
+  // plan, so its 1.76 kg of pet food beside its 29.5 L of people's water is just
+  // as much the what-if as the litres are (measured: refusing only the oversized
+  // figures still emitted "Pet Food 1.76kg" from the dialled scenario). One
+  // figure outside a single trip's carry means the plan is not this trip's.
+  var over = [];
+  var check = function (kind, value) {
+    if (value > CARRY_ENVELOPE[kind]) over.push(kind + '=' + value);
+  };
+  check('water', split.humanWaterL);
+  check('tabs', Number(result.electrolytes) || 0);
+  check('petWater', split.petWaterL);
+  check('petFood', split.petFoodKg);
+  if (over.length) {
+    _logRejectedPlanFigure('plan rows', over.join(', '));
+    return [];
+  }
   if (split.humanWaterL > 0) {
     rows.push({
       name: t('widget.gearPack.waterCarry', 'Water Carry') + ' ' + split.humanWaterL.toFixed(1) + 'L',
