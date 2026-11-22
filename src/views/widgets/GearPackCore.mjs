@@ -1655,6 +1655,44 @@ function _ghostRow(name, entry) {
     return true;
   }
 
+  /**
+   * Do two pack signatures differ ONLY in the rows a PLAN wrote?
+   *
+   * Starting a trip freezes its plan and the pack re-derives its plan rows from
+   * that frozen copy ("/Water Carry 2.7L" → "Water Carry 3.3L", a meal at
+   * another serving count). That rewrite is the APP keeping its own promise, not
+   * the walker changing their bag — and it used to revoke a confirmation given
+   * moments earlier (user report 2026-11-22: "this was happening after I started
+   * the trip. the gear checklist shows that I need to confirm the pack again,
+   * when I did it"). Everything the user packed is still packed, so the
+   * confirmation is adopted onto the new statement instead of being dropped.
+   *
+   * Anything else — a closet row ticked or unticked, a ghost adopted, a plan row
+   * the user ADDED by hand — is the pack, and still re-opens the review.
+   */
+  function _gearOnlyPlanRowsChanged(prevSig, nextSig) {
+    try {
+      if (String(prevSig || '') === String(nextSig || '')) return false;
+      var keepUserRows = function (sig) {
+        var parts = String(sig || '').split('\u0001');
+        var out = [];
+        for (var i = 0; i < parts.length; i++) {
+          var p = parts[i];
+          if (!p) continue;
+          var name = p.slice(2);
+          var isPlan = false;
+          try {
+            isPlan = gearPackIsPlanRow(name) === true || gearPackIsHydrationPlanName(name) === true;
+          } catch (_) { isPlan = false; }
+          if (!isPlan) out.push(p);
+        }
+        out.sort();
+        return out.join('\u0001');
+      };
+      return keepUserRows(prevSig) === keepUserRows(nextSig);
+    } catch (_) { return false; }
+  }
+
   function _invalidateGearConfirmation(force) {
     if (!_confirmationIsTripOwned()) return;
     try {
@@ -1665,6 +1703,14 @@ function _ghostRow(name, entry) {
       // confirmation that recorded no signature (legacy) falls through, so a
       // build before this rule still behaves as it did.
       if (!force && cs.packedChecklistSig && cs.packedChecklistSig === _gearTripChecklistSignature()) return;
+      // …and a change only the PLAN made (a freeze re-deriving its own rows) is
+      // adopted, not revoked: the user's pack is untouched (see
+      // `_gearOnlyPlanRowsChanged`).
+      if (!force && cs.packedChecklistSig
+          && _gearOnlyPlanRowsChanged(cs.packedChecklistSig, _gearTripChecklistSignature())) {
+        _persistConfirm({ packedComplete: true, packedChecklistSig: _gearTripChecklistSignature() });
+        return;
+      }
       _persistConfirm({ packedComplete: false });
       // Re-sync the Active Trip chrome (stepper badge, deploy-row confirm
       // CTA) so the invalidation is visible immediately. Guarded for
