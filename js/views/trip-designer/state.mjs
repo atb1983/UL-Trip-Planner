@@ -365,7 +365,7 @@ globalThis.WHERE_TEMPLATE = `
             <span class="td-route-detail-status" id="td-route-detail-status" data-detail-route-status hidden>
               <span class="td-route-status-item is-calc" title="Directions available" data-i18n-title="designer.route.calcTitle" hidden>
                 <span class="td-route-status-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgList || (window.UL_ICONS || {}).svgCopy || '📋'}</span>
-                <span class="td-route-status-label" data-i18n="designer.route.calcBadge">Steps ready</span>
+                <span class="td-route-status-label" data-i18n="designer.route.calcBadge">Directions</span>
               </span>
               <span class="td-route-status-item is-cache" title="Cached offline" data-i18n-title="designer.route.cachedTitle" hidden>
                 <span class="td-route-status-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgDownload || '💾'}</span>

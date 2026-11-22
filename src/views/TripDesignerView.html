@@ -11967,6 +11967,14 @@
     color: var(--td-success, #10b981);
     background: color-mix(in srgb, var(--td-success, #10b981) 12%, transparent);
   }
+  /* Directions we do NOT have: the badge stays on the row and greys out, so
+     "nothing shown" no longer has to mean "nothing known" (user request
+     2026-11-22). Colour is not the only signal — the icon swaps to the
+     no-steps mark and the title says so. */
+  .td-route-status-item.is-missing {
+    opacity: 0.55;
+    color: var(--text-tertiary);
+  }
   .td-route-status-item[hidden] {
     display: none;
   }

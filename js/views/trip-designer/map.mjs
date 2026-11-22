@@ -269,7 +269,13 @@ globalThis.tdBuildRouteRow = function tdBuildRouteRow(route) {
         // the two surfaces answer one question about the route's data, so the
         // inline checkmark SVG (which read as "done") is retired here too. The
         // 💾 offline badge that follows it is the other half of that pair.
-        (hasCalc ? '<span class="td-route-status-item is-calc" title="' + tdEscapeHtml(tdResolveBadgeText('designer.route.calcTitle', 'Step-by-step directions')) + '"><span aria-hidden="true">' + ((typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS.svgCopy) || '\uD83D\uDCCB') + '</span> <span class="td-route-status-label" data-i18n="designer.route.calcBadge">' + tdEscapeHtml(tdResolveBadgeText('designer.route.calcBadge', 'Steps ready')) + '</span></span>' : '') +
+        // The badge STATES the directions, it no longer disappears when they
+        // are absent or when the CTA takes their place: a tick means the route
+        // has step-by-step directions, grey means it does not (user request
+        // 2026-11-22: "should say directions and a checkmark or grey if we
+        // don't have them"). It used to vanish for two different reasons, so
+        // "no badge" meant either "no directions" or "directions over there".
+        '<span class="td-route-status-item is-calc' + (hasCalc ? '' : ' is-missing') + '" data-i18n-title="designer.route.calcTitle" title="' + tdEscapeHtml(tdResolveBadgeText(hasCalc ? 'designer.route.calcTitle' : 'designer.route.calcMissingTitle', hasCalc ? 'Step-by-step directions' : 'No step-by-step directions yet')) + '"><span class="td-route-status-ico" aria-hidden="true">' + ((typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS[hasCalc ? 'svgCheck' : 'svgCopy']) || (hasCalc ? '\u2713' : '\uD83D\uDCCB')) + '</span> <span class="td-route-status-label" data-i18n="designer.route.calcBadge">' + tdEscapeHtml(tdResolveBadgeText('designer.route.calcBadge', 'Directions')) + '</span></span>' +
         '<span class="td-route-status-item is-cache" title="' + tdEscapeHtml(tdResolveBadgeText('designer.route.cachedTitle', 'Cached offline')) + '" data-i18n-title="designer.route.cachedTitle" hidden><span aria-hidden="true">\uD83D\uDCBE</span> <span class="td-route-status-label" data-i18n="designer.route.cached">' + tdEscapeHtml(tdResolveBadgeText('designer.route.cached', 'Cached')) + '</span></span>' +
         '<span class="td-route-status-item is-partial" title="' + tdEscapeHtml(tdResolveBadgeText('designer.route.partialTitle', 'Partial offline coverage')) + '" data-i18n-title="designer.route.partialTitle" hidden><span aria-hidden="true">\u26A0\uFE0F</span> <span class="td-route-status-label" data-i18n="designer.route.partial">' + tdEscapeHtml(tdResolveBadgeText('designer.route.partial', 'Partial')) + '</span></span>' +
       '</span>' +
@@ -1874,7 +1880,30 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
       // visibility, and a visible button means the steps exist.
       var dirsBtn = chip.querySelector('#td-route-dirs');
       var dirsForSteps = _stepCount > 0 || !!(dirsBtn && !dirsBtn.hidden);
-      if (calcItem) calcItem.hidden = dirsForSteps ? true : !isCalculatedRoute;
+      // The badge never hides: it reports the STATE of the directions — a tick
+      // when the route carries step-by-step directions, grey when it does not
+      // (user request 2026-11-22). Its icon and title follow the same answer, so
+      // a route with geometry but no steps can never wear a checkmark.
+      if (calcItem) {
+        calcItem.hidden = false;
+        if (calcItem.classList) calcItem.classList.toggle('is-missing', !dirsForSteps);
+        var calcIco = calcItem.querySelector ? calcItem.querySelector('.td-route-status-ico') : null;
+        if (calcIco) {
+          var calcIcons = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+          calcIco.innerHTML = dirsForSteps
+            ? (calcIcons.svgCheck || '\u2713')
+            : (calcIcons.svgCopy || '\uD83D\uDCCB');
+        }
+        // Guarded like the icon above: the badge renderer runs in harnesses and
+        // early-boot DOMs whose nodes carry only the attributes under test, and
+        // a missing setter must not take the whole applied-row refresh down.
+        if (calcItem.setAttribute) {
+          var calcTitleKey = dirsForSteps ? 'designer.route.calcTitle' : 'designer.route.calcMissingTitle';
+          calcItem.setAttribute('title', tdResolveBadgeText(calcTitleKey,
+            dirsForSteps ? 'Step-by-step directions' : 'No step-by-step directions yet'));
+          calcItem.setAttribute('data-i18n-title', calcTitleKey);
+        }
+      }
       // The estimate marker states the ONE thing the number cannot: this
       // row's distance is a straight line between the points, not a routed
       // measurement (user request). It reads the shared provenance seam, so
