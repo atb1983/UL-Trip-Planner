@@ -5614,6 +5614,40 @@ async function runTests() {
       'while the same write on the trip still does');
   });
 
+  // A CONFIRMED PACK DRAWS NO NEW RECOMMENDATIONS (user report 2026-11-23: "I
+  // confirmed the gear pack, but after I restarted it is showing me more
+  // suggestions (3) … if gear is confirmed, don't show me new recommendations
+  // about my gear pack unless the user unpacks"). The engine keeps a live
+  // opinion about the trip; a signed-off pack is not that opinion's to re-open,
+  // so the pack draws none of the gap-fill rows it would otherwise add.
+  await tester.group('a confirmed pack draws no new recommendation rows until it is unpacked', (t) => {
+    const storage = { td_gear_checklist: JSON.stringify({ 'Puffy Jacket': true }) };
+    const api = buildCore({ storage }).api;
+    const rows = [{ name: 'Blue Hat Bennie - Merino' }, { name: 'Blue Socks Five Finger' }];
+
+    t.assert(api.gearPackVisibleRecommendations(rows).length === 2,
+      'an UNCONFIRMED pack keeps the engine\u2019s rows');
+
+    api._persistConfirm({ packedComplete: true });
+    t.assert(api.gearPackRecommendationLock().locked === true,
+      'precondition: the pack is confirmed');
+    t.assert(api.gearPackVisibleRecommendations(rows).length === 0,
+      'a confirmed pack draws NONE of them — a signed-off 30/30 cannot come back as 30/33');
+    t.assert(api.gearPackVisibleRecommendations(rows, { allowNew: true }).length === 2,
+      '\u2026except on the ONE press that may re-plan it (New ideas / bypass)');
+    t.assert(api.gearPackVisibleRecommendations(null).length === 0,
+      'a missing scan is no rows, not a crash');
+
+    // Unpacking is a real pack change: it releases the confirmation, and the
+    // suggestions come back with it. The freeze is the confirmation, never a
+    // one-way switch.
+    api._writeChecklist({ 'Puffy Jacket': false });
+    t.assert(api.gearPackRecommendationLock().locked === false,
+      'unpacking a row releases the freeze');
+    t.assert(api.gearPackVisibleRecommendations(rows).length === 2,
+      'and the recommendation rows return with it');
+  });
+
   // ── A closet RE-READ is not a pack change ────────────────────────────────
   // User report: "I already confirmed but I restart the app or go to the
   // dashboard and then back to the active trip it is showing again that I need
