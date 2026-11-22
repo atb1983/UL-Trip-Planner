@@ -5964,6 +5964,24 @@
     bar += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-chosen-clear" data-hnp-clear="1">' +
       '<span aria-hidden="true">🧹</span> ' + _esc(_t('panel.hydrationNutrition.clearTrip', 'Reset')) +
     '</button>';
+    // ONLY a deployed trip has a frozen plan to correct — the same condition
+    // the service answers, so the button cannot exist where the act is a no-op.
+    // Before the trip starts the plan IS the engine's live answer, so there is
+    // nothing stale to re-derive.
+    var hscBar = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+    var canRecalc = false;
+    try {
+      canRecalc = !!(hscBar && typeof hscBar.recalculateTripPlan === 'function'
+        && _hasTrip() && hscBar.frozenTripResult && hscBar.frozenTripResult());
+    } catch (_) { canRecalc = false; }
+    if (canRecalc) {
+      var recalcHint = _t('panel.hydrationNutrition.recalculateHint',
+        'Update this trip’s water, food and tabs from its current details');
+      bar += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-plan-recalc" data-hnp-recalc-plan="1"' +
+        ' title="' + _esc(recalcHint) + '" aria-label="' + _esc(recalcHint) + '">' +
+        '<span aria-hidden="true">↻</span> ' + _esc(_t('panel.hydrationNutrition.recalculatePlan', 'Recalculate plan')) +
+      '</button>';
+    }
     // The sync switch is NOT here (user request: "the Pack sync should be part
     // of the gear foot … let's move it there"). It belongs to the gear pack,
     // and the sheet's footer strip is the one place that states the pack's
@@ -6539,6 +6557,59 @@
         window.dispatchEvent(new window.CustomEvent('td:hydration-changed', { detail: { result: result } }));
       }
     } catch (_) { /* no freeze seam → the live plan keeps */ }
+  }
+
+  /**
+   * Re-derive a DEPLOYED trip's plan (user request 2026-11-22).
+   *
+   * The freeze is what keeps a mid-trip draft edit from moving the
+   * recommendation on its own; it must not also make a corrected engine
+   * unreachable. The act is explicit and confirmed with the numbers it is about
+   * to change, because it rewrites what every surface states mid-trip. The new
+   * plan is announced on `td:hydration-changed` — the channel the Gear Pack
+   * already listens to — and this panel repaints from the same answer.
+   *
+   * `onDone` is the mount's repaint; the confirmation may outlive the click, so
+   * it is passed in rather than captured from a scope that can tear down.
+   */
+  function _recalculatePlan(onDone) {
+    var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+    if (!hsc || typeof hsc.recalculateTripPlan !== 'function') return;
+    var before = null;
+    try { before = hsc.frozenTripResult ? hsc.frozenTripResult() : null; } catch (_) { before = null; }
+    if (!before) return;   // not deployed: the live plan is already current
+    var run = function () {
+      var next = null;
+      try { next = hsc.recalculateTripPlan(); } catch (_) { next = null; }
+      if (!next || typeof next !== 'object') return;
+      try {
+        if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function'
+            && typeof window.dispatchEvent === 'function') {
+          window.dispatchEvent(new window.CustomEvent('td:hydration-changed', { detail: { result: next } }));
+        }
+      } catch (_) { /* the repaint below still states it here */ }
+      if (typeof onDone === 'function') { try { onDone(); } catch (_) { /* the panel reports its own failure */ } }
+    };
+    var water = Number(before.humanWater || before.totalWater || 0);
+    var food = Number(before.humanFood || before.foodKg || 0);
+    var body = _t('panel.hydrationNutrition.recalculateBody',
+      'This trip started on {water} of water and {food} of food. The plan will be re-derived from its current details, and every surface will state the new numbers.')
+      .replace('{water}', water.toFixed(1) + ' L')
+      .replace('{food}', food.toFixed(2) + ' kg');
+    if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+      try {
+        window.globalShowConfirmDialogV2({
+          title: _t('panel.hydrationNutrition.recalculateTitle', 'Recalculate this trip’s plan?'),
+          message: body,
+          confirmLabel: _t('panel.hydrationNutrition.recalculateConfirm', 'Recalculate'),
+          cancelLabel: _t('panel.common.cancel', 'Cancel'),
+          iconHtml: '↻',
+          onConfirm: run
+        });
+        return;
+      } catch (_) { /* no dialog seam → run directly below */ }
+    }
+    run();
   }
 
   var _packAdjust = { water: null, tabs: null, petWater: null, petFood: null };
@@ -10567,6 +10638,12 @@ function _packOpenHtml() {
           var wrapToggle = (wrapEl && wrapEl.querySelector) ? wrapEl.querySelector('[data-hnp-more-toggle]') : null;
           if (wrapToggle) wrapToggle.setAttribute('aria-expanded', 'false');
         }
+      }
+      // A deployed trip's plan is frozen; correcting the engine's numbers is
+      // this ONE explicit act (see `_recalculatePlan`).
+      if (target.closest('[data-hnp-recalc-plan]')) {
+        _recalculatePlan(refresh);
+        return;
       }
       var fuelBtn = target.closest('[data-hnp-fuel]');
       if (fuelBtn) {
