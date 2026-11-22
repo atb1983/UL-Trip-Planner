@@ -5197,6 +5197,43 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         + ((html.match(/hnp-card-meta">([^<]*)</) || ['none'])[0]) + ')');
   });
 
+  // ONE ENGINE PASS PER PAINT (user report 2026-11-22: "the full planner takes a
+  // while to load"). Every figure on the card reads the plan, and each reader
+  // used to re-derive it — the hero, the pack rows, the coverage bar, the water
+  // line and the plan bar each ran a scenario calculation, and a trip's
+  // calculation resolves the route. The paint shares ONE answer now.
+  await tester.group('one engine pass per paint (perf)', (t) => {
+    const ROWS = [
+      { name: 'Water Carry 0.9L', item: 'Water Carry', weight: 900, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'water' },
+    ];
+    let passes = 0;
+    const PLAN = { totalWater: 1.1, humanWater: 0.9, petWater: 0.2, totalCalories: 1000, foodKg: 0.25, humanFoodKg: 0.25, electrolytes: 2, tripDays: 1 };
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({}), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge(PLAN), {
+          tripPlanResult() { passes++; return PLAN; },
+          deriveHydrationRows() { return ROWS.slice(); },
+        }),
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: {
+          addMealRow() { return { changed: true }; },
+          hasRow() { return true; },
+          planSyncState() { return { mode: 'AUTO', total: 1, present: 1, packed: 0, added: false }; },
+          syncPlanRows() { return { changed: false }; },
+          carriedRowFor() { return null; },
+        },
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    passes = 0;
+    api.getContent();
+    t.assert(passes <= 1,
+      'one paint derives the trip plan once, not once per reader (got ' + passes + ')');
+  });
+
   tester.group('a step MOVES the spelling the checklist already carries', (t) => {
     // User report: Water Carry stepped from 0.4 L to 0.7 L and the checklist kept
     // stating 400 g. When the pack cannot reconcile by base, the step states the

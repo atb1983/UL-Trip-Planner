@@ -1315,7 +1315,29 @@
     } catch (_) { return scenario; }
   }
 
+  // ── ONE ENGINE PASS PER PAINT ────────────────────────────────────────────
+  // Every figure on this card reads the plan, and each reader used to re-derive
+  // it: the hero, the pack rows, the coverage bar, the water line and the plan
+  // bar each ran a scenario calculation, of which a trip's resolves the route.
+  // MEASURED: 12 scenario passes for one paint (user report 2026-11-22: the full
+  // planner takes a while to load). The caches below are scoped to ONE paint
+  // (`_paintToken`, bumped by `_bodyHtml` and by `refresh`), so the plan is
+  // derived once and every reader shares the answer.
+  var _paintToken = 0;
+  var _planCache = { scenToken: -1, scen: null, simToken: -1, sim: null, rowsToken: -1, rows: null };
+  function _invalidatePlanCache() {
+    _planCache = { scenToken: -1, scen: null, simToken: -1, sim: null, rowsToken: -1, rows: null };
+  }
+
   function _scenario() {
+    if (_planCache.scenToken === _paintToken) return _planCache.scen;
+    var out = _computeScenario();
+    _planCache.scenToken = _paintToken;
+    _planCache.scen = out;
+    return out;
+  }
+
+  function _computeScenario() {
     try {
       var calc = _scenarioBridge();
       if (!calc || typeof calc.calculate !== 'function') return null;
@@ -1354,6 +1376,14 @@
    * hidden rather than showing zeros as measurements.
    */
   function _simScenario() {
+    if (_planCache.simToken === _paintToken) return _planCache.sim;
+    var out = _computeSimScenario();
+    _planCache.simToken = _paintToken;
+    _planCache.sim = out;
+    return out;
+  }
+
+  function _computeSimScenario() {
     try {
       var api = _simApi();
       if (!api) return null;
@@ -6534,33 +6564,23 @@
    * same rows the pack draws, since both read the one scenario.
    */
   function _derivedPackRows() {
+    if (_planCache.rowsToken === _paintToken) return _planCache.rows;
+    var out = _computeDerivedPackRows();
+    _planCache.rowsToken = _paintToken;
+    _planCache.rows = out;
+    return out;
+  }
+
+  function _computeDerivedPackRows() {
     try {
       var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
       if (!hsc || typeof hsc.deriveHydrationRows !== 'function') return null;
-      var result = null;
-      // The rows describe the SAME scenario the card states: the trip's own
-      // plan, or — with no trip — the simulator's dialled one. Reading the
-      // draft unconditionally made the pills cosmetic: the crew's pet never
-      // added a pet row, and the roster's animal put Pet Food on a simulator
-      // with one walker and no animal (user report: "shouldn't show pet food if
-      // no pet companion"). The hero already answers from `_simScenario()`, so
-      // this is the one scenario the rest of the card was already claiming.
-      if (_hasTrip()) {
-        if (typeof hsc.readTripDraftScenario !== 'function' || typeof hsc.calculate !== 'function') return null;
-        // The plan the trip STARTED with wins over a fresh derivation: the
-        // recommendation freezes at deploy (see `_freezePackRows`).
-        if (typeof hsc.tripPlanResult === 'function') {
-          try { result = hsc.tripPlanResult(); } catch (_) { result = null; }
-        }
-        if (!result && typeof hsc.frozenTripResult === 'function') {
-          try { result = hsc.frozenTripResult(); } catch (_) { result = null; }
-        }
-        if (!result && typeof hsc.readTripDraftScenario === 'function' && typeof hsc.calculate === 'function') {
-          result = hsc.calculate(_withCarriedWater(hsc.readTripDraftScenario()));
-        }
-      } else {
-        result = _simScenario();
-      }
+      // ONE pass: the rows come from the SAME scenario answer the hero states —
+      // `_scenario()` (the trip's plan: frozen, else the engine) or
+      // `_simScenario()` (the sandbox). Asking `tripPlanResult()` again here was
+      // a second full calculation per reader (see the cache above), and the two
+      // answers could only ever be the same one.
+      var result = _hasTrip() ? _scenario() : _simScenario();
       if (!result || typeof result !== 'object') return null;
       var rows = hsc.deriveHydrationRows(result, _t);
       return (rows && rows.length) ? rows : null;
@@ -6621,6 +6641,9 @@
         result = hsc.resultFromRows(rows);
       }
       if (!result || !hsc.freezeTripResult(result)) return;
+      // The frozen plan is this trip's answer now; a cached pre-freeze read must
+      // not outlive it (costs one extra pass on the DEPLOY paint, never stale).
+      _invalidatePlanCache();
       // The pack derives its rows from this announcement channel: without it the
       // checklist kept the pre-freeze 0.7 L until the next repaint.
       if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function'
@@ -8066,6 +8089,9 @@ function _packOpenHtml() {
   }
 
   function _bodyHtml(slot) {
+    // A new paint: the plan is derived fresh for it, and every reader inside
+    // this render shares the one answer (see `_planCache`).
+    _paintToken++;
     var hasTrip = _hasTrip();
     // No trip: the five display vars are read back from the SHARED patch and
     // the shared builder before anything is measured, so the pills, the hero
@@ -10499,6 +10525,7 @@ function _packOpenHtml() {
       _renderPlanActive = true;
       _renderPlanResult = undefined;
       _renderMealMap = null;
+      _invalidatePlanCache();
       try {
         // A trip that now exists adopts whatever was built in its absence, before
         // anything is measured or painted. Cheap after the first call: with an
