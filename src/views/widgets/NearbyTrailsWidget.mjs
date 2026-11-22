@@ -41,42 +41,30 @@ var WR_CSS = ''
   + '[data-widget-state="mini"] .wr-body{display:none!important;}'
   + '[data-widget-state="mini"] .wr-mini-preview{display:flex!important;}'
   + '.wr-body{display:flex;flex-direction:column;gap:10px;margin-top:4px;}'
-  + '.wr-hero-carry{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(135deg,rgba(6,182,212,0.12) 0%,rgba(15,23,42,0.6) 100%);border:1px solid rgba(6,182,212,0.3);border-radius:var(--radius-md,8px);padding:10px 12px;gap:10px;}'
-  + '.wr-hero-main{display:flex;flex-direction:column;gap:2px;}'
-  + '.wr-hero-lbl{font-size:9px;font-weight:800;color:var(--accent,#06b6d4);text-transform:uppercase;letter-spacing:0.5px;}'
-  + '.wr-hero-val{font-family:var(--font-display,Sora,sans-serif);font-size:16px;font-weight:900;color:var(--text-primary,#f8fafc);}'
-  + '.wr-hero-sub{font-size:9.5px;color:var(--text-secondary,#94a3b8);}'
-  + '.wr-carry{display:flex;align-items:center;gap:5px;margin-top:6px;padding:4px 8px;border-radius:6px;background:rgba(52,211,153,0.1);border:1px solid rgba(52,211,153,0.25);color:#6ee7b7;font-size:9px;font-weight:750;width:fit-content;}'
-  + '.wr-carry-val{font-family:var(--font-display,Sora,sans-serif);font-weight:900;color:#a7f3d0;white-space:nowrap;}'
-  + '.wr-alert{display:flex;align-items:center;gap:6px;margin-top:6px;padding:6px 9px;border-radius:7px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);color:#fde68a;font-size:9.5px;font-weight:750;line-height:1.3;width:fit-content;}'
-  // The resupply plan's consequence, as ONE line (user request 2026-11-20):
-  // this card is the on-trail surface, so it says what the plan asks for and
-  // where — it does not own the plan or offer a second place to edit it.
-  + '.wr-resupply{display:flex;align-items:flex-start;gap:6px;margin-top:7px;padding:6px 9px;border-radius:7px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.28);color:#bae6fd;font-size:9.5px;font-weight:750;line-height:1.3;}'
-  + '.wr-intake{margin-top:8px;padding:7px 9px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid var(--border-subtle,rgba(255,255,255,0.09));}'
-  + '.wr-intake-row{display:flex;align-items:center;justify-content:space-between;gap:8px;}'
-  + '.wr-intake-lbl{font-size:9px;font-weight:850;letter-spacing:0.6px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);}'
-  + '.wr-intake-val{font-family:var(--font-display,Sora,sans-serif);font-size:12px;font-weight:900;color:var(--text-primary,#f8fafc)}'
-  + '.wr-intake-val .rec{color:var(--text-tertiary,#64748b);font-size:9px;font-weight:700;font-family:Inter,sans-serif}'
-  + '.wr-intake-bar{height:4px;margin:5px 0 0;border-radius:99px;background:rgba(255,255,255,0.08);overflow:hidden}'
-  + '.wr-intake-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,#06b6d4,#34d399);transition:width .3s ease}'
-  + '.wr-intake-actions{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}'
-  + '.wr-intake-btn{margin:0;width:auto;height:auto;padding:3px 7px;border-radius:5px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);color:#7dd3fc;font:750 8.5px/1 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}'
-  + '.wr-intake-btn:hover{background:rgba(6,182,212,0.22);border-color:#38bdf8}'
-  + '.wr-intake-btn.clear{background:transparent;border-color:rgba(255,255,255,0.12);color:var(--text-tertiary,#64748b);margin-left:auto}'
-  + '.wr-plan{margin-top:8px;padding:7px 9px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid var(--border-subtle,rgba(255,255,255,0.09));}'
-  + '.wr-plan-lbl{font-size:9px;font-weight:850;letter-spacing:0.6px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);}'
-  + '.wr-plan-list{list-style:none;margin:5px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;}'
-  + '.wr-plan-item{margin:0;}'
-  + '.wr-plan-btn{margin:0;width:100%;min-height:34px;padding:5px 8px;display:flex;align-items:center;gap:6px;border-radius:6px;background:rgba(255,255,255,0.04);border:1px solid var(--border-subtle,rgba(255,255,255,0.1));color:var(--text-primary,#f8fafc);font:750 10px/1.2 Inter,system-ui,sans-serif;text-align:left;cursor:pointer;}'
-  + '.wr-plan-btn:hover{background:rgba(255,255,255,0.08);}'
-  + '.wr-plan-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
-  + '.wr-plan-item.is-done .wr-plan-btn{border-color:rgba(52,211,153,0.4);background:rgba(52,211,153,0.1);}'
-  + '.wr-plan-check{width:14px;flex:0 0 14px;text-align:center;color:#34d399;font-weight:900;}'
-  + '.wr-plan-name{flex:1;min-width:0;}'
-  + '.wr-plan-meta{color:var(--text-tertiary,#64748b);font-size:9px;font-weight:700;}'
-  + '.wr-intake-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
-  + '.wr-sources-list{display:flex;flex-direction:column;gap:6px;}'
+  + '.wr-cta-stack{display:flex;flex-direction:column;gap:8px;}'
+  + '.wr-cta{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:12px 14px;border-radius:12px;border:1px solid var(--border-subtle,rgba(255,255,255,0.12));background:rgba(255,255,255,0.04);color:var(--text-primary,#f8fafc);text-align:left;cursor:pointer;transition:transform .15s ease,border-color .15s ease,background .15s ease;}'
+  + '.wr-cta:hover{transform:translateY(-1px);background:rgba(255,255,255,0.07);}'
+  + '.wr-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
+  + '.wr-cta[disabled]{opacity:.65;cursor:default;transform:none;}'
+  + '.wr-cta-icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;flex:0 0 40px;}'
+  + '.wr-cta-body{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;}'
+  + '.wr-cta-kicker{font-size:9px;font-weight:850;letter-spacing:.6px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);}'
+  + '.wr-cta-title{font-family:var(--font-display,Sora,sans-serif);font-size:15px;font-weight:850;line-height:1.2;color:var(--text-primary,#f8fafc);}'
+  + '.wr-cta-sub{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.3;}'
+  + '.wr-cta-action{margin-left:auto;padding:6px 10px;border-radius:999px;font-size:10px;font-weight:850;letter-spacing:.3px;text-transform:uppercase;white-space:nowrap;flex:0 0 auto;}'
+  + '.wr-cta--water{background:linear-gradient(135deg,rgba(6,182,212,0.18),rgba(15,23,42,0.45));border-color:rgba(6,182,212,0.35);}'
+  + '.wr-cta--water .wr-cta-icon{background:rgba(6,182,212,0.18);color:#67e8f9;}'
+  + '.wr-cta--water .wr-cta-action{background:rgba(6,182,212,0.18);color:#67e8f9;}'
+  + '.wr-cta--food{background:linear-gradient(135deg,rgba(245,158,11,0.16),rgba(15,23,42,0.45));border-color:rgba(245,158,11,0.32);}'
+  + '.wr-cta--food .wr-cta-icon{background:rgba(245,158,11,0.18);color:#fcd34d;}'
+  + '.wr-cta--food .wr-cta-action{background:rgba(245,158,11,0.18);color:#fcd34d;}'
+  + '.wr-cta--resupply{background:linear-gradient(135deg,rgba(56,189,248,0.16),rgba(15,23,42,0.45));border-color:rgba(56,189,248,0.32);}'
+  + '.wr-cta--resupply .wr-cta-icon{background:rgba(56,189,248,0.18);color:#7dd3fc;}'
+  + '.wr-cta--resupply .wr-cta-action{background:rgba(56,189,248,0.18);color:#7dd3fc;}'
+  + '.wr-pois-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}'
+  + '.wr-pois-title{font-size:9px;font-weight:850;letter-spacing:.6px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);}'
+  + '.wr-pois-count{font-size:10px;color:var(--text-tertiary,#64748b);font-weight:700;}'
+  + '.wr-poi-list{display:flex;flex-direction:column;gap:6px;}'
   + '.wr-source-card{background:rgba(15,23,42,0.5);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-sm,6px);padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;transition:all 0.15s ease;}'
   + '.wr-source-card:hover{background:rgba(255,255,255,0.04);border-color:rgba(6,182,212,0.25);}'
   + '.wr-source-card.verified{border-left:3px solid var(--success,#10b981);}'
@@ -91,53 +79,8 @@ var WR_CSS = ''
   + '.wr-reliability-tag.high{color:#10b981;background:rgba(16,185,129,0.15);}'
   + '.wr-reliability-tag.medium{color:#f59e0b;background:rgba(245,158,11,0.15);}'
   + '.wr-reliability-tag.low{color:#ef4444;background:rgba(239,68,68,0.15);}'
-  + '.wr-tabs{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;}'
-  + '.wr-tab{margin:0;width:auto;height:auto;padding:5px 9px;border-radius:999px;font-size:10.5px;font-weight:800;color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.04);border:1px solid var(--border-subtle,rgba(255,255,255,0.10));cursor:pointer;transition:all 0.15s ease;}'
-  + '.wr-tab:hover{background:rgba(255,255,255,0.07);}'
-  + '.wr-tab.active{color:var(--accent,#06b6d4);background:rgba(6,182,212,0.12);border-color:rgba(6,182,212,0.35);}'
-  + '.wr-poi-list{display:flex;flex-direction:column;gap:6px;}'
   + '.wr-source-card--poi{border-left:none;}'
-  + '.wr-empty-cat{text-align:center;padding:10px;font-size:10px;color:var(--text-tertiary,#64748b);border:1px dashed var(--border-subtle,rgba(255,255,255,0.10));border-radius:8px;}'
-  // Nearest tagged point: the card states WHERE the closest point of the
-  // selected category is relative to the walker — the hero only ever names the
-  // next one AHEAD.
-  + '.wr-nearest{display:flex;align-items:center;gap:5px;margin:0 0 6px;padding:5px 8px;border-radius:7px;background:rgba(56,189,248,0.07);border:1px solid rgba(56,189,248,0.22);color:#bae6fd;font-size:9.5px;font-weight:700;line-height:1.3}'
-  + '.wr-nearest b{color:#e0f2fe}'
-  // Intake: quarter pips + big tap tiles, so the day reads at a glance instead
-  // of three identical text buttons under a thin bar.
-  + '.wr-intake-pips{display:flex;gap:3px;margin-top:4px}'
-  + '.wr-intake-pip{flex:1;height:5px;border-radius:99px;background:rgba(255,255,255,0.08)}'
-  + '.wr-intake-pip.is-fill{background:linear-gradient(90deg,#06b6d4,#34d399)}'
-  + '.wr-intake-toGo{margin-top:4px;font-size:8.5px;font-weight:750;color:var(--text-tertiary,#64748b)}'
-  + '.wr-intake-tiles{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:4px;margin-top:6px}'
-  + '.wr-intake-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:34px;padding:4px 2px;}'
-  + '.wr-intake-tile-ico{font-size:11px;line-height:1}'
-  + '.wr-intake-tile-amt{font-size:8.5px;font-weight:800;line-height:1}'
-  // Plan: the next unconsumed row leads, each row states its meal slot, and the
-  // planner door sits on the section head (the timeline answer is one tap away).
-  + '.wr-plan-head{display:flex;align-items:center;justify-content:space-between;gap:6px}'
-  + '.wr-plan-door{margin:0;width:auto;min-height:26px;padding:3px 8px;border-radius:99px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.32);color:#7dd3fc;font:800 8.5px/1 Inter,system-ui,sans-serif;cursor:pointer}'
-  + '.wr-plan-door:hover{background:rgba(6,182,212,0.22);border-color:#38bdf8}'
-  + '.wr-plan-door:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-  + '.wr-plan-empty{margin-top:5px;font-size:9.5px;color:var(--text-tertiary,#64748b)}'
-  + '.wr-plan-item.is-next .wr-plan-btn{border-color:rgba(56,189,248,0.55);background:rgba(56,189,248,0.12)}'
-  + '.wr-plan-next{margin-left:auto;padding:1px 6px;border-radius:99px;background:rgba(56,189,248,0.18);color:#7dd3fc;font-size:8px;font-weight:850;letter-spacing:.4px;text-transform:uppercase}'
-  + '.wr-plan-slot{color:#7dd3fc;font-size:8.5px;font-weight:750}'
-  + '.wr-intake-btn{margin:0;width:auto;height:auto;padding:3px 7px;border-radius:5px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.3);color:#7dd3fc;font:750 8.5px/1 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}'
-  + '.wr-intake-btn:hover{background:rgba(6,182,212,0.22);border-color:#38bdf8}'
-  + '.wr-intake-btn.clear{background:transparent;border-color:rgba(255,255,255,0.12);color:var(--text-tertiary,#64748b);margin-left:auto}'
-  + '.wr-plan{margin-top:8px;padding:7px 9px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid var(--border-subtle,rgba(255,255,255,0.09));}'
-  + '.wr-plan-lbl{font-size:9px;font-weight:850;letter-spacing:0.6px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);}'
-  + '.wr-plan-list{list-style:none;margin:5px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;}'
-  + '.wr-plan-item{margin:0;}'
-  + '.wr-plan-btn{margin:0;width:100%;min-height:34px;padding:5px 8px;display:flex;align-items:center;gap:6px;border-radius:6px;background:rgba(255,255,255,0.04);border:1px solid var(--border-subtle,rgba(255,255,255,0.1));color:var(--text-primary,#f8fafc);font:750 10px/1.2 Inter,system-ui,sans-serif;text-align:left;cursor:pointer;}'
-  + '.wr-plan-btn:hover{background:rgba(255,255,255,0.08);}'
-  + '.wr-plan-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
-  + '.wr-plan-item.is-done .wr-plan-btn{border-color:rgba(52,211,153,0.4);background:rgba(52,211,153,0.1);}'
-  + '.wr-plan-check{width:14px;flex:0 0 14px;text-align:center;color:#34d399;font-weight:900;}'
-  + '.wr-plan-name{flex:1;min-width:0;}'
-  + '.wr-plan-meta{color:var(--text-tertiary,#64748b);font-size:9px;font-weight:700;}'
-  + '.wr-intake-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}';
+  + '.wr-empty-cat{text-align:center;padding:10px;font-size:10px;color:var(--text-tertiary,#64748b);border:1px dashed var(--border-subtle,rgba(255,255,255,0.10));border-radius:8px;}';
 
 // PR-TF.4 — resource categories aligned with RouteUiHelpers.POINT_TYPES.
 // Categories mirror the canonical RouteUiHelpers.POINT_TYPES so the map
@@ -513,6 +456,7 @@ function _clearToday(props) {
 
 // ── Source list builder ──────────────────────────────────────────────
 function _buildCategorySources(cat, props) {
+  if (props && props.poi && Array.isArray(props.poi[cat])) return props.poi[cat];
   var types = CATEGORY_POINT_TYPES[cat] || [];
   var wps = _readTripWaypoints(props);
   var sources = [];
@@ -688,141 +632,144 @@ function _nearestPoiHtml(props, catId) {
  * no line: a resupply suggestion the engine did not make would be a second
  * plan, which is exactly what this card must not become.
  */
-function _resupplyLineHtml() {
+function _resupplyData() {
   try {
     var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
-    if (!hsc || typeof hsc.calculate !== 'function' || typeof hsc.readTripDraftScenario !== 'function') return '';
+    if (!hsc || typeof hsc.calculate !== 'function' || typeof hsc.readTripDraftScenario !== 'function') return null;
     var res = hsc.calculate(hsc.readTripDraftScenario()) || {};
     var rs = res.resupply;
-    if (!rs || !rs.totalResupplyPoints || !Array.isArray(rs.legsNeedingResupply)) return '';
+    if (!rs || !rs.totalResupplyPoints || !Array.isArray(rs.legsNeedingResupply)) return null;
     var leg = null;
     for (var i = 0; i < rs.legsNeedingResupply.length; i++) {
       var l = rs.legsNeedingResupply[i];
       if (l && l.nextStopLabel) { leg = l; break; }
     }
-    if (!leg) return '';
+    if (!leg) return null;
     var items = [];
     if (leg.waterShortfallL > 0) items.push(_t('widget.hydration.resupplyLegWater', '{n}L water').replace('{n}', leg.waterShortfallL.toFixed(1)));
     if (leg.foodShortfallKg > 0) items.push(_t('widget.hydration.resupplyLegFood', '{n}kg food').replace('{n}', leg.foodShortfallKg.toFixed(2)));
-    if (!items.length) return '';
-    var txt = _t('widget.nearbyTrails.resupplyNext', 'Resupply · gather {items} before {stop}')
-      .replace('{items}', items.join(' · ')).replace('{stop}', leg.nextStopLabel);
-    return '<div class="wr-resupply" role="note" title="' + _esc(txt) + '">\u26A0\uFE0F <span>' + _esc(txt) + '</span></div>';
-  } catch (_) { return ''; }
+    if (!items.length) return null;
+    return { stop: leg.nextStopLabel, items: items, text: items.join(' · ') };
+  } catch (_) { return null; }
+}
+
+function _resupplyLineHtml() {
+  var d = _resupplyData();
+  if (!d) return '';
+  var txt = _t('widget.nearbyTrails.resupplyNext', 'Resupply · gather {items} before {stop}')
+    .replace('{items}', d.text).replace('{stop}', d.stop);
+  return '<div class="wr-resupply" role="note" title="' + _esc(txt) + '">\u26A0\uFE0F <span>' + _esc(txt) + '</span></div>';
+}
+
+function _nextPlanRecommendation(props, wantWater) {
+  var items = _planLogItems(props) || [];
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i];
+    if (!it || !it.name) continue;
+    if (!!it.isWater !== !!wantWater) continue;
+    if (_planConsumed(it.name)) continue;
+    return it;
+  }
+  return null;
+}
+
+function _renderCta(kind, props) {
+  if (kind === 'resupply') {
+    var rs = _resupplyData();
+    if (!rs) return '';
+    var sub = _t('widget.nearbyTrails.resupplyNext', 'Resupply · gather {items} before {stop}')
+      .replace('{items}', rs.text).replace('{stop}', rs.stop);
+    return '<button type="button" class="wr-cta wr-cta--resupply" data-wr-cta="resupply" aria-label="' + _esc(sub) + '">'
+      + '<span class="wr-cta-icon" aria-hidden="true">📦</span>'
+      + '<span class="wr-cta-body">'
+      + '<span class="wr-cta-kicker">' + _esc(_t('widget.nearbyTrails.cta.resupply', 'Next resupply')) + '</span>'
+      + '<span class="wr-cta-title">' + _esc(rs.stop) + '</span>'
+      + '<span class="wr-cta-sub">' + _esc(rs.text) + '</span>'
+      + '</span>'
+      + '<span class="wr-cta-action">' + _esc(_t('widget.nearbyTrails.cta.plan', 'Plan')) + '</span>'
+      + '</button>';
+  }
+
+  var wantWater = kind === 'water';
+  var rec = _nextPlanRecommendation(props, wantWater);
+  if (!rec) {
+    // Fallback: show next tagged POI/source as a recommendation if plan has none.
+    var sources = _buildCategorySources(wantWater ? 'water' : 'food', props || {});
+    var next = sources[0] || null;
+    if (!next) return '';
+    var detail = next.name + (next.km != null ? ' · ' + _fmtKm(next.km) : '');
+    return '<div class="wr-cta wr-cta--' + kind + '" role="status">'
+      + '<span class="wr-cta-icon" aria-hidden="true">' + (wantWater ? '💧' : '🍽️') + '</span>'
+      + '<span class="wr-cta-body">'
+      + '<span class="wr-cta-kicker">' + _esc(_t(wantWater ? 'widget.nearbyTrails.cta.water' : 'widget.nearbyTrails.cta.food', wantWater ? 'Next water' : 'Next food')) + '</span>'
+      + '<span class="wr-cta-title">' + _esc(next.name) + '</span>'
+      + '<span class="wr-cta-sub">' + _esc(next.km != null ? _fmtKm(next.km) + (wantWater ? ' ahead' : '') : (wantWater ? 'Water source' : 'Food source')) + '</span>'
+      + '</span>'
+      + '</div>';
+  }
+
+  var meta = [];
+  if (rec.slotLabel) meta.push(rec.slotLabel);
+  if (rec.meta) meta.push(rec.meta);
+  var subTxt = meta.join(' · ') || (wantWater ? _t('widget.nearbyTrails.intakeWater', 'Water logged today') : _t('widget.nearbyTrails.planSection', 'From your plan'));
+  var aria = _t('widget.nearbyTrails.planLogAria', 'Log {name} as consumed today').replace('{name}', rec.name);
+  return '<button type="button" class="wr-cta wr-cta--' + kind + '" data-wr-cta="' + kind + '" data-wr-cta-name="' + _esc(rec.name) + '"' + (rec.isWater ? ' data-wr-cta-water="1"' : '') + ' aria-label="' + _esc(aria) + '">'
+    + '<span class="wr-cta-icon" aria-hidden="true">' + (wantWater ? '💧' : '🍽️') + '</span>'
+    + '<span class="wr-cta-body">'
+    + '<span class="wr-cta-kicker">' + _esc(_t(wantWater ? 'widget.nearbyTrails.cta.water' : 'widget.nearbyTrails.cta.food', wantWater ? 'Next water' : 'Next food')) + '</span>'
+    + '<span class="wr-cta-title">' + _esc(rec.name) + '</span>'
+    + '<span class="wr-cta-sub">' + _esc(subTxt) + '</span>'
+    + '</span>'
+    + '<span class="wr-cta-action">' + _esc(_t('widget.nearbyTrails.cta.log', 'Log')) + '</span>'
+    + '</button>';
+}
+
+function _renderNearbyPois(props) {
+  var all = [];
+  for (var i = 0; i < POI_CATEGORIES.length; i++) {
+    var cat = POI_CATEGORIES[i];
+    var list = _buildCategorySources(cat.id, props || {});
+    for (var j = 0; j < list.length; j++) {
+      var src = list[j];
+      if (!src) continue;
+      all.push({ src: src, cat: cat });
+    }
+  }
+  all.sort(function (a, b) {
+    var ak = (a.src && typeof a.src.km === 'number') ? a.src.km : 1e9;
+    var bk = (b.src && typeof b.src.km === 'number') ? b.src.km : 1e9;
+    return ak - bk;
+  });
+  if (!all.length) {
+    var started = _tripStarted();
+    var emptyCopy = started
+      ? 'No water points on this route yet. Tag waypoints on the map.'
+      : 'No water points tagged yet. Before you leave, mark sources on the route map.';
+    return '<div class="wr-pois"><div class="wr-pois-head"><span class="wr-pois-title">' + _esc(_t('widget.nearbyTrails.nearbyPois', 'Nearby POIs')) + '</span></div>'
+      + '<div class="wr-empty-cat" role="status">' + _esc(emptyCopy) + '</div></div>';
+  }
+  var rows = all.map(function (entry) {
+    var src = entry.src;
+    var cat = entry.cat;
+    var relClass = _poiStatusClass(src.status);
+    var rel = _poiStatusLabel(src.status);
+    var kmBadge = src.km != null ? '<span class="wr-dist-badge">+' + _fmtKm(src.km) + '</span>' : '';
+    return '<div class="wr-source-card wr-source-card--poi ' + _esc(src.status) + '" data-wr-poi-id="' + _esc(src.id) + '">'
+      + '<div class="wr-src-left">'
+      + '<div class="wr-src-name"><span>' + cat.icon + '</span> ' + _esc(src.name) + '</div>'
+      + '<div class="wr-src-meta"><span>' + _esc(cat.label) + '</span>' + (src.flow ? ' · <span style="color:var(--accent,#06b6d4);">' + _esc(src.flow) + '</span>' : '') + '</div>'
+      + '</div>'
+      + '<div class="wr-src-right">' + kmBadge + '<span class="wr-reliability-tag ' + relClass + '">' + rel + '</span></div>'
+      + '</div>';
+  }).join('');
+  return '<div class="wr-pois"><div class="wr-pois-head"><span class="wr-pois-title">' + _esc(_t('widget.nearbyTrails.nearbyPois', 'Nearby POIs')) + '</span><span class="wr-pois-count">' + all.length + '</span></div>'
+    + '<div class="wr-poi-list">' + rows + '</div></div>';
 }
 
 function _renderBody(catId, props) {
-  var populated = POI_CATEGORIES.filter(function(cat) {
-    return _buildCategorySources(cat.id, props || {}).length > 0;
-  });
-  var cat = catId || 'water';
-  if (populated.length > 0 && !populated.some(function(c) { return c.id === cat; })) {
-    cat = populated[0].id;
-  }
-  var catMeta = POI_CATEGORIES.reduce(function (found, c) { return c.id === cat ? c : found; }, POI_CATEGORIES[0]);
-  var sources = (props && props.poi && Array.isArray(props.poi[cat]))
-    ? props.poi[cat]
-    : _buildCategorySources(cat, props);
-  var next = sources[0] || null;
-  var started = _tripStarted();
-
-  var heroNoun = catMeta.heroLabel.toLowerCase().replace(/^next\s+/, '');
-  // The card's ONE empty statement, and the exception to the rule above: when
-  // the selected category has no source there is no hero to state a next/first
-  // point, so this sentence takes the hero's place (and its "what to do"
-  // clause) instead of being printed a second time under it. It used to be the
-  // HERO's sub line while the list below said the same thing again.
-  var emptyCopy = started
-    ? 'No ' + _esc(cat) + ' points on this route yet. Tag waypoints on the map.'
-    : 'No ' + _esc(cat) + ' points tagged yet. Before you leave, mark sources on the route map.';
-  var heroSub = next
-    ? (started
-        ? 'Next ' + heroNoun + ': ' + _esc(next.name) + (next.km != null ? ' (' + _fmtKm(next.km) + ' ahead)' : '')
-        : 'Not started — first ' + heroNoun + ': ' + _esc(next.name) + (next.km != null ? ' (~' + _fmtKm(next.km) + ' from the trailhead)' : ''))
-    : emptyCopy;
-
-  var carryTxt = '';
-  if ((cat === 'water' || cat === 'food') && next && typeof next.km === 'number' && next.km > 0) {
-    var carry = cat === 'water' ? _carryForLeg(next.km) : _foodCarryForLeg(next.km);
-    var carryUnit = cat === 'water' ? ' L' : ' kg';
-    if (carry != null && carry > 0) {
-      var carryKey = cat === 'water'
-        ? (started ? 'widget.nearbyTrails.carryLabel' : 'widget.nearbyTrails.carryStartLabel')
-        : (started ? 'widget.nearbyTrails.foodCarryLabel' : 'widget.nearbyTrails.carryStartLabel');
-      var carryFallback = started
-        ? (cat === 'water' ? 'Carry between fills:' : 'Carry between resupplies:')
-        : 'Carry from trailhead:';
-      carryTxt = '<div class="wr-carry"><span aria-hidden="true">🎒</span> '
-        + _esc(_t(carryKey, carryFallback)) + ' <span class="wr-carry-val">' + (cat === 'water' ? carry.toFixed(1) : carry.toFixed(2)) + carryUnit + '</span></div>';
-    }
-  }
-
-  var alertTxt = '';
-  var traveledKm = _estimatedTraveledKm();
-  var nextAhead = _nextSourceAhead(sources, traveledKm);
-  if (traveledKm != null && nextAhead && typeof nextAhead.km === 'number') {
-    var kmAhead = nextAhead.km - traveledKm;
-    if (kmAhead >= 0 && kmAhead <= APPROACH_ALERT_KM) {
-      alertTxt = '<div class="wr-alert" role="status"><span aria-hidden="true">⏳</span> '
-        + _esc(_t('widget.nearbyTrails.alertAhead', 'Refill ahead: {name} ~{km} km (from trip clock)').replace('{name}', nextAhead.name || '').replace('{km}', _fmtKm(Math.max(0.1, kmAhead))))
-        + '</div>';
-      try {
-        if (typeof window !== 'undefined' && window.NotificationCenter &&
-            typeof window.NotificationCenter.waterApproach === 'function') {
-          window.NotificationCenter.waterApproach(nextAhead.name || 'Source', Math.max(0.1, kmAhead));
-        }
-      } catch (_) { /* notification pipeline is best-effort */ }
-    }
-  }
-
-  var intakeHtml = '';
-  var planHtml = '';
-  if ((cat === 'water' || cat === 'food') && _tripStarted()) {
-    intakeHtml = _renderIntakeLog(cat, props);
-    planHtml = _renderPlanLog(props);
-  }
-
-  // The hero states a source — its label ("Next Reliable Fill"), its value and
-  // the badge (ROUTE DATA / PRE-TRIP) are all claims ABOUT that source. With
-  // none there is nothing to claim, so the hero block is not rendered at all:
-  // a "Next Reliable Fill —" heading over an empty list was three lines
-  // stating nothing, above a line stating the actual fact.
-  var hero = '';
-  if (next) {
-    if (cat === 'water') {
-      hero = '<div class="wr-hero-carry">'
-        + '  <div class="wr-hero-main">'
-        + '    <div class="wr-hero-lbl">' + (started ? 'Next Reliable Fill' : 'First Reliable Fill') + '</div>'
-        + '    <div class="wr-hero-val">' + _esc(next.name) + '</div>'
-        + '    <div class="wr-hero-sub">' + heroSub + '</div>'
-        + carryTxt
-        + alertTxt
-        + '  </div>'
-        + '  <span class="card-badge ' + (started ? 'green" style="font-size:9px;">ROUTE DATA' : 'purple" style="font-size:9px;">PRE-TRIP') + '</span>'
-        + '</div>';
-    } else {
-      hero = '<div class="wr-hero-carry">'
-        + '  <div class="wr-hero-main">'
-        + '    <div class="wr-hero-lbl" style="text-transform:none;">' + catMeta.icon + ' ' + catMeta.heroLabel + '</div>'
-        + '    <div class="wr-hero-val" style="font-size:14px;">' + _esc(next.name) + '</div>'
-        + '    <div class="wr-hero-sub">' + heroSub + '</div>'
-        + carryTxt
-        + alertTxt
-        + '  </div>'
-        + '  <span class="card-badge green" style="font-size:9px;">' + _esc(catMeta.label.toUpperCase()) + '</span>'
-        + '</div>';
-    }
-  }
-
-  return '<div class="wr-body">'
-    + _renderCategoryTabs(cat, populated)
-    + _nearestPoiHtml(props, cat)
-    + hero
-    + _resupplyLineHtml()
-    + intakeHtml
-    + planHtml
-    + (next ? _renderPoiList(cat, sources) : '<div class="wr-empty-cat" role="status">' + emptyCopy + '</div>')
-    + '</div>';
+  var ctas = [_renderCta('water', props), _renderCta('food', props), _renderCta('resupply', props)].filter(Boolean).join('');
+  return (ctas ? '<div class="wr-cta-stack">' + ctas + '</div>' : '')
+    + _renderNearbyPois(props);
 }
 
 // THE PLAN'S OWN ROWS, LOGGABLE FROM HERE (user request 2026-11: "show the
@@ -1045,94 +992,35 @@ function _reRender(slotEl, props, cat) {
 }
 
 function _wireBodyControls(slotEl, props, cat) {
-  // Category tabs
-  slotEl.querySelectorAll('[data-wr-cat]').forEach(function (tab) {
-    // Skip action buttons that happen to have data-wr-cat
-    if (tab.getAttribute('data-wr-edit') || tab.getAttribute('data-wr-del')) return;
-    tab.addEventListener('click', function () {
-      var c = tab.getAttribute('data-wr-cat') || 'water';
-      _reRender(slotEl, props, c);
-    });
-  });
-
-  // Intake quick-add / clear
-  slotEl.querySelectorAll('[data-wr-intake-add]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var amount = Number(btn.getAttribute('data-wr-intake-add')) || 0;
-      var isWater = btn.getAttribute('data-wr-intake-cat') === 'water';
-      _addIntake(isWater ? amount : 0, isWater ? 0 : amount, props);
-      // Mirror to the journal intake log so the Active Trip timeline can show
-      // timestamped hydration/nutrition entries (wr-intake has its own totals).
-      try {
-        if (typeof window !== 'undefined' && window.JournalService
-            && typeof window.JournalService.appendIntake === 'function') {
-          if (isWater) {
-            window.JournalService.appendIntake({ kind: 'water', amountMl: Math.round(amount * 1000), source: 'nearbyTrails' });
-          } else {
-            // Grams as a NUMBER: the Hydration and Nutrition card covers the
-            // plan's meals with it, and a prose label cannot be totalled.
-            window.JournalService.appendIntake({ kind: 'food', label: Math.round(amount) + ' g', grams: Math.round(amount), source: 'nearbyTrails' });
+  slotEl.querySelectorAll('[data-wr-cta]').forEach(function (btn) {
+    if (!btn || typeof btn.addEventListener !== 'function' || btn.__wrCtaBound) return;
+    btn.__wrCtaBound = true;
+    btn.addEventListener('click', function (ev) {
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      var kind = btn.getAttribute('data-wr-cta') || '';
+      if (kind === 'resupply') {
+        try {
+          if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+            if (window.globalShowPanel('hydration-and-nutrition')) return;
           }
-        }
-      } catch (_) { /* intake total still logged above */ }
-      // A logged amount gets the same audible receipt as a check-in (user
-      // request). playSound IS the master switch: it returns false and makes no
-      // sound when the user turned effects off, so no pref read happens here.
-      try {
-        if (typeof window !== 'undefined' && window.NotificationCenter
-            && typeof window.NotificationCenter.playSound === 'function') {
-          window.NotificationCenter.playSound('success');
-        }
-      } catch (_) { /* audio blocked — the intake still logged */ }
-      _reRender(slotEl, props, cat);
-      try {
-        if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-          var e = _scopedTodayEntry(_readIntakeLog(), props) || {};
-          var qTxt = (isWater ? amount.toFixed(2) : amount) + (isWater ? ' L' : ' g');
-          var totalTxt = isWater ? (Math.round((e.waterL || 0) * 100) / 100).toFixed(1) + ' L' : Math.round(e.foodG || 0) + ' g';
-          var toastTxt = _t(isWater ? 'widget.nearbyTrails.intakeToastWater' : 'widget.nearbyTrails.intakeToastFood',
-            '💧 Logged {q} — today {total}').replace('{q}', qTxt).replace('{total}', totalTxt);
-          window.globalShowToast(toastTxt, 'success');
-        }
-      } catch (_) {}
-    });
-  });
-  slotEl.querySelectorAll('[data-wr-intake-clear]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      _clearToday(props);
-      // Keep the Active Trip timeline in sync: remove this widget's mirrored
-      // intake events for the cleared (today's) log.
-      try {
-        if (typeof window !== 'undefined' && window.JournalService
-            && typeof window.JournalService.removeIntake === 'function') {
-          window.JournalService.removeIntake({ source: 'nearbyTrails' });
-        }
-      } catch (_) { /* cumulative log still cleared */ }
-      _reRender(slotEl, props, cat);
-    });
-  });
-  // Plan rows: one button per item, each writing THAT item's consumed flag.
-  // A WATER row also states its litres in today's log (user request 2026-11:
-  // "make pressing the widget's water plan row also add its litres to today's
-  // logged intake"), and takes them back when it is unticked — the tick and the
-  // total are one gesture, so they can never disagree.
-  slotEl.querySelectorAll('[data-wr-plan-log]').forEach(function (btn) {
-    // A repaint binds these again; the real DOM hands back NEW nodes each time,
-    // but a host that reuses them would stack a second toggle on one press.
-    if (btn.__wrPlanBound) return;
-    btn.__wrPlanBound = true;
-    btn.addEventListener('click', function () {
-      var name = btn.getAttribute('data-wr-plan-log');
+        } catch (_) {}
+        try {
+          if (typeof window !== 'undefined' && window.globalRightInspector
+              && typeof window.globalRightInspector.mountPanel === 'function') {
+            window.globalRightInspector.mountPanel('hydration-and-nutrition');
+          }
+        } catch (_) {}
+        return;
+      }
+
+      var name = btn.getAttribute('data-wr-cta-name');
       if (!name) return;
       var wasOn = _planConsumed(name);
       _togglePlanConsumed(name);
       var nowOn = _planConsumed(name);
-      var litres = btn.getAttribute('data-wr-plan-water') === '1' ? _planLitres(name) : 0;
+      var litres = btn.getAttribute('data-wr-cta-water') === '1' ? _planLitres(name) : 0;
       if (litres > 0 && nowOn !== wasOn) {
         _addIntake(nowOn ? litres : -litres, 0, props);
-        // Mirror it to the ONE intake event log (the timeline reads it, and the
-        // planner derives its coverage from it) — scoped to the amount this row
-        // states, so the user's other drinks are never swept up.
         try {
           if (typeof window !== 'undefined' && window.JournalService) {
             var ml = Math.round(litres * 1000);
@@ -1142,36 +1030,20 @@ function _wireBodyControls(slotEl, props, cat) {
               window.JournalService.removeIntake({ kind: 'water', amountMl: ml, source: 'nearbyTrails', limit: 1 });
             }
           }
-        } catch (_) { /* the cumulative log still moved */ }
+        } catch (_) {}
       }
+      try {
+        if (typeof window !== 'undefined' && window.NotificationCenter
+            && typeof window.NotificationCenter.playSound === 'function') {
+          window.NotificationCenter.playSound('success');
+        }
+      } catch (_) {}
       _reRender(slotEl, props, cat);
       try {
         if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
           window.globalShowToast(_t('widget.nearbyTrails.planLogged', '✅ {name} logged').replace('{name}', name), 'success');
         }
-      } catch (_) { /* the write landed; the receipt is best-effort */ }
-    });
-  });
-  // The planner door: the SAME two seams the shared meal-plan doorway uses
-  // (`globalShowPanel` first, the inspector mount as the pre-shell fallback),
-  // reached through window because this file is a classic-included module and
-  // cannot import the ESM doorway. One destination, no second panel lookup.
-  slotEl.querySelectorAll('[data-wr-meals-open]').forEach(function (btn) {
-    if (!btn || typeof btn.addEventListener !== 'function' || btn.__wrMealsBound) return;
-    btn.__wrMealsBound = true;
-    btn.addEventListener('click', function (ev) {
-      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-      try {
-        if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-          if (window.globalShowPanel('hydration-and-nutrition')) return;
-        }
-      } catch (_) { /* fall through to the direct mount */ }
-      try {
-        if (typeof window !== 'undefined' && window.globalRightInspector
-            && typeof window.globalRightInspector.mountPanel === 'function') {
-          window.globalRightInspector.mountPanel('hydration-and-nutrition');
-        }
-      } catch (_) { /* the sidebar button is the other way in */ }
+      } catch (_) {}
     });
   });
 }
@@ -1187,7 +1059,7 @@ function mountNearbyTrailsWidget(slotEl, props) {
 
   var headerHtml = _renderHeader(sources[0]);
   var miniHtml = _renderMiniPreview(sources[0]);
-  var bodyHtml = _renderBody(cat, props);
+  var bodyHtml = '<div class="wr-body">' + _renderBody(cat, props) + '</div>';
 
   var fullHtml = '<style>' + WR_CSS + '</style>';
   if (typeof window !== 'undefined' && window.BaseWidget &&
