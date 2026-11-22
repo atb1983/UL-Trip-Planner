@@ -981,7 +981,7 @@ function _ghostRow(name, entry) {
       // no checkbox to tick again (user request: plan rows must be packable and
       // unpackable BY HAND). Its tick comes from the checklist (see the
       // renderer), never from the placeholder's presence.
-      if (checklistUnpacked[_normGearName(gk)] === true && !gearPackIsPlanRow(gk)) continue;
+      if (checklistUnpacked[_normGearName(gk)] === true && !_planOwnedRow(gk, ghosts[gk])) continue;
       var dup = false;
       for (var i = 0; i < list.length; i++) {
         if (list[i] && (list[i].name || list[i].item || '') === gk) { dup = true; break; }
@@ -2653,6 +2653,33 @@ function _ghostRow(name, entry) {
       if (n.indexOf(_normGearName(HYDRATION_PLAN_BASES[i])) === 0) return true;
     }
     return false;
+  }
+
+  /** Does a PLAN own this row? The authorship list first, the row's own
+   *  placeholder second.
+   *
+   *  `gearPackIsPlanRow` reads ONE key (`td_gear_plan_rows`), and the writers
+   *  that create a plan placeholder did not all record the row in it: the bulk
+   *  writers and the row's own checkbox take the provenance from `ghostMeta` /
+   *  `opts.src` and store it on the ghost, so a meal packed by "Pack all"
+   *  stated its author on the placeholder and nowhere else. Every reader that
+   *  asked the LIST then treated the row as the user's — and the untick guard
+   *  deletes a non-plan ghost, so "Unpack all" in the plan section DELETED the
+   *  meal from the pack while the planner still listed it (user report
+   *  2026-11-22: "if I unpack all the meal is gone. but we still have it in the
+   *  hydration and nutrition"). The placeholder states who wrote it, so a plan
+   *  row is one when EITHER answer says so: no migration, and a ghost an older
+   *  build wrote keeps working. */
+  function _planOwnedRow(name, ghostEntry) {
+    if (gearPackIsPlanRow(name)) return true;
+    var g = ghostEntry;
+    if (g === undefined) {
+      try {
+        var ghosts = _getGhostPacked() || {};
+        g = ghosts[_checklistKeyFor(ghosts, name)] || null;
+      } catch (_) { g = null; }
+    }
+    return !!(g && typeof g === 'object' && g.src === 'plan');
   }
 
   /** Remember that a plan wrote this row (called only by the mutation below).
@@ -9358,7 +9385,7 @@ function _scanTripTemps(dayArr, draft) {
         // back (user request: "also allow me to pack and unpack manualy"). The
         // checklist's `false` is what paints it unpacked; the renderer reads
         // the tick from the checklist alone for a plan row.
-        if (!gearPackIsPlanRow(name)) removeGhost();
+        if (!_planOwnedRow(name)) removeGhost();
       }
       _setPlanPacked(plan, name, state[key] === true);
     } else if (action === 'set') {
@@ -9390,7 +9417,7 @@ function _scanTripTemps(dayArr, draft) {
         delete used[name];
         // Same rule as `toggle`: a plan row is drawn FROM its ghost, so an
         // unpack keeps the placeholder and drops only the tick.
-        if (!gearPackIsPlanRow(name)) removeGhost();
+        if (!_planOwnedRow(name)) removeGhost();
       }
       _setPlanPacked(plan, name, wantPacked);
       // A no-op set must not invalidate the gear confirmation: a "check all"
@@ -9552,6 +9579,14 @@ function _scanTripTemps(dayArr, draft) {
           countsAs: meta.countsAs
         });
         ghosts[ghostName].wt = Number(meta.weight != null ? meta.weight : meta.wt) || _typicalWeight({ name: ghostName });
+        // …and the AUTHORSHIP LIST learns the row too. The payload's `src` says
+        // who added it, but the plan band's membership, the untick guard and
+        // syncPlanRows all read `td_gear_plan_rows` — so a bulk pack used to
+        // create a `src: 'plan'` placeholder the list did not know, and the next
+        // unpack deleted the row (see `_planOwnedRow`).
+        if (meta && meta.src === 'plan') {
+          try { _rememberPlanRow(ghostName, meta.icon, meta.qty); } catch (_) { /* the ghost still states its author */ }
+        }
       };
       for (var ni = 0; ni < names.length; ni++) {
         if (names[ni]) {
@@ -9649,7 +9684,7 @@ function _scanTripTemps(dayArr, draft) {
           if (!Object.prototype.hasOwnProperty.call(ghosts, pgk)) continue;
           var pEnt = ghosts[pgk];
           if (!pEnt) continue;
-          if (pEnt.src === 'plan' || gearPackIsPlanRow(pgk)) _keptGhosts[pgk] = pEnt;
+          if (_planOwnedRow(pgk, pEnt)) _keptGhosts[pgk] = pEnt;
         }
       }
       ghosts = _keptGhosts;
