@@ -244,11 +244,11 @@ window._renderCrewModalContent = function() {
           ` : ''}
 
            <div class="tray-input-group" style="animation-delay: 0.1s;">
-            <label class="tray-label" style="margin-bottom: 12px;">🆔 NAME & ICON</label>
+            <label class="tray-label" style="margin-bottom: 12px;">${(window.globalT&&window.globalT('panel.crewQuick.nameAndIcon','🆔 NAME & ICON'))||'🆔 NAME & ICON'}</label>
             <div style="display: flex; gap: 12px; align-items: flex-start;">
               <input type="text" id="edit-member-name" class="log-textarea modern-input"
                      value="${activeMember.name}"
-                     placeholder="Name..."
+                     placeholder="${(window.globalT&&window.globalT('panel.crewQuick.namePlaceholder','Name...'))||'Name...'}"
                      oninput="window._updateActiveMemberData('name', this.value)"
                      style="flex: 1; margin: 0; height: 48px;">
               <div class="crew-icon-trigger" onclick="window._toggleCrewIconPicker(event)" style="height: 48px; min-width: 48px; padding: 0; justify-content: center;">
