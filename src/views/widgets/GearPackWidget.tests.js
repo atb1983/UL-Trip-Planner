@@ -15717,6 +15717,36 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       sb.sandbox._layer({ name: 'Red Sunglasses', category: 'Clothing' }));
     t.assert(String(cloth).indexOf('Accessory') !== -1,
       'a Clothing accessory still captions its role (got "' + cloth + '")');
+
+    // …and a row the taxonomy files under Other states the sub its OWN tag
+    // names, not another category's role (user report 2026-11-22: "White
+    // Bluetooh Earphones" read "Essentials · Mobile" because 'earphones'
+    // contains 'phone'; the classifier files it Other > Electronics).
+    const phones = buildSandbox({
+      gear: [{ name: 'White Bluetooh Earphones', category: 'Other', weight: 20, tags: 'electronics' }],
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({ 'White Bluetooh Earphones': true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), phones.sandbox);
+    const pSlot = buildMockSlot();
+    phones.sandbox.window.mountGearPackWidget(pSlot);
+    const pAt = pSlot._innerHTML.indexOf('data-gp-item="White Bluetooh Earphones"');
+    t.assert(pAt !== -1, 'precondition: the earphones row renders');
+    const pRow = pSlot._innerHTML.slice(pAt - 400, pAt + 1600);
+    const pSub = ((/<span class="gp-sub">([^<]*)<\/span>/.exec(pRow) || [])[1] || '').trim();
+    t.assert(pSub === 'Electronics',
+      'an Other row tagged electronics states Electronics (got "' + pSub + '")');
+    t.assert(pRow.indexOf('Essentials · Mobile') === -1 && pRow.indexOf('data-gp-layer="phone"') === -1,
+      'and it no longer wears the Essentials · Mobile role');
+    // The role rule is narrow: a sub-less Other row with no such tag keeps the
+    // Other role label, not a bare category word.
+    const kit = phones.sandbox._roleCaption(
+      { name: 'Multi-tool', category: 'Other' },
+      phones.sandbox._layer({ name: 'Multi-tool', category: 'Other' }));
+    t.assert(String(kit) === 'Other · Kit',
+      'a sub-less Other row keeps the Other · Kit role (got "' + kit + '")');
   });
 
   // …AND "NEW IDEAS" IS THE ONE PRESS THAT IGNORES IT (user request
