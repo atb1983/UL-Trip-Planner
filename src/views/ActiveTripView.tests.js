@@ -14714,8 +14714,15 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   // On-trail log on the row it names. It must appear on hover AND on keyboard
   // focus, keep a 44px target inside a small pill, and stay visible on touch
   // where there is no hover at all.
-  tester.assert(/\.at-tl-row-host:hover \.at-tl-row-cta,[\s\S]{0,120}\.at-tl-row-host:focus-within \.at-tl-row-cta\s*\{[^}]*opacity: 1/.test(timelineCss),
+  tester.assert(/\.at-tl-row-host:hover \.at-tl-row-cta,[\s\S]{0,200}\.at-tl-row-cta:focus-visible\s*\{[^}]*opacity: 1/.test(timelineCss),
     'the row CTA appears on hover and on keyboard focus');
+  // …AND DISAPPEARS WHEN THE POINTER LEAVES (user report 2026-11-22: the Log pill
+  // "doesn't disappear if I hover out"). `:focus-within` on the host is what kept
+  // it there: the press opens the log and the dialog hands focus back to the
+  // button, so the host stayed focused with no pointer over it. A mouse press
+  // never matches `:focus-visible`, so that is the only focus rule allowed here.
+  tester.assert(!/\.at-tl-row-host:focus-within \.at-tl-row-cta/.test(timelineCss),
+    'no stale focus-within keeps the door on screen after a press');
   tester.assert(/\.at-tl-row-cta::after\s*\{[^}]*width: 44px;[^}]*height: 44px/.test(timelineCss)
     && /@media \(pointer: coarse\)\s*\{\s*\.at-tl-row-cta \{ opacity: 1/.test(timelineCss),
     'its 44px target rides an invisible band, and touch keeps it visible without hover');
