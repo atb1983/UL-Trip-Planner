@@ -1153,13 +1153,14 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       if (d0.hourly && d0.hourly.length > 0) {
         for (var mphi = 0; mphi < d0.hourly.length; mphi++) {
           var mphs = d0.hourly[mphi];
-          if (mphs.slot) {
-            if (typeof mphs.slot.temp === 'number') {
-              if (mpHigh === null || mphs.slot.temp > mpHigh) mpHigh = mphs.slot.temp;
-              if (mpLow === null || mphs.slot.temp < mpLow) mpLow = mphs.slot.temp;
+          var mpSlot = (mphs && mphs.slot) || mphs;
+          if (mpSlot) {
+            if (typeof mpSlot.temp === 'number') {
+              if (mpHigh === null || mpSlot.temp > mpHigh) mpHigh = mpSlot.temp;
+              if (mpLow === null || mpSlot.temp < mpLow) mpLow = mpSlot.temp;
             }
-            if (mphi >= 11 && mphi <= 13 && mphs.slot && mphs.slot.condition && !mpCond) {
-              mpCond = mphs.slot.condition;
+            if (mphi >= 11 && mphi <= 13 && mpSlot.condition && !mpCond) {
+              mpCond = mpSlot.condition;
             }
           }
         }
@@ -1188,13 +1189,14 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       if (hero.hourly && hero.hourly.length > 0) {
         for (var hhi = 0; hhi < hero.hourly.length; hhi++) {
           var hs = hero.hourly[hhi];
-          if (hs.slot) {
-            if (typeof hs.slot.temp === 'number') {
-              if (hHigh === null || hs.slot.temp > hHigh) hHigh = hs.slot.temp;
-              if (hLow === null || hs.slot.temp < hLow) hLow = hs.slot.temp;
+          var hSlotH = (hs && hs.slot) || hs;
+          if (hSlotH) {
+            if (typeof hSlotH.temp === 'number') {
+              if (hHigh === null || hSlotH.temp > hHigh) hHigh = hSlotH.temp;
+              if (hLow === null || hSlotH.temp < hLow) hLow = hSlotH.temp;
             }
-            if (typeof hs.slot.rain === 'number' && hs.slot.rain > hRain) hRain = hs.slot.rain;
-            if (hhi >= 11 && hhi <= 13 && hs.slot && hs.slot.condition && !hCond) hCond = hs.slot.condition;
+            if (typeof hSlotH.rain === 'number' && hSlotH.rain > hRain) hRain = hSlotH.rain;
+            if (hhi >= 11 && hhi <= 13 && hSlotH.condition && !hCond) hCond = hSlotH.condition;
           }
         }
       }
@@ -1674,20 +1676,21 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       if (day.hourly && day.hourly.length > 0) {
         for (var hi = 0; hi < day.hourly.length; hi++) {
           var hs2 = day.hourly[hi];
-          if (hs2.slot) {
-            if (typeof hs2.slot.temp === 'number') {
-              if (high === null || hs2.slot.temp > high) high = hs2.slot.temp;
-              if (low === null || hs2.slot.temp < low) low = hs2.slot.temp;
+          var hs2Slot = (hs2 && hs2.slot) || hs2;
+          if (hs2Slot) {
+            if (typeof hs2Slot.temp === 'number') {
+              if (high === null || hs2Slot.temp > high) high = hs2Slot.temp;
+              if (low === null || hs2Slot.temp < low) low = hs2Slot.temp;
             }
-            if (typeof hs2.slot.rain === 'number' && hs2.slot.rain > maxRain) {
-              maxRain = hs2.slot.rain;
+            if (typeof hs2Slot.rain === 'number' && hs2Slot.rain > maxRain) {
+              maxRain = hs2Slot.rain;
             }
-            if (typeof hs2.slot.precipMm === 'number' && isFinite(hs2.slot.precipMm)
-                && (maxMm === null || hs2.slot.precipMm > maxMm)) {
-              maxMm = hs2.slot.precipMm;
+            if (typeof hs2Slot.precipMm === 'number' && isFinite(hs2Slot.precipMm)
+                && (maxMm === null || hs2Slot.precipMm > maxMm)) {
+              maxMm = hs2Slot.precipMm;
             }
-            if (hi >= 11 && hi <= 13 && hs2.slot && hs2.slot.condition && !middayCond) {
-              middayCond = hs2.slot.condition;
+            if (hi >= 11 && hi <= 13 && hs2Slot.condition && !middayCond) {
+              middayCond = hs2Slot.condition;
             }
           }
         }
