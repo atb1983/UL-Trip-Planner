@@ -47,6 +47,9 @@
 
 const STORAGE_KEY = 'td_hnp_consumption_state';
 const EVENT_NAME = 'td:hnp-consumption-changed';
+/** Presses storage refused, waiting to be replayed (see `flushIntakeQueue`). */
+const QUEUE_KEY = 'td_hnp_intake_queue';
+const QUEUE_MAX = 200;
 
 /** Resolve the storage backend: TripDialedStorage (namespaced, has .get/.set)
  *  preferred, raw localStorage fallback (has .getItem/.setItem), null when
@@ -136,7 +139,11 @@ export function setConsumption(dateISO, itemName, consumed) {
     state[String(dateISO)] = {};
   }
   state[String(dateISO)][key] = consumed === true;
-  _write(state);
+  // A REFUSED WRITE SAID SO: `undefined` means storage would not hold it (quota,
+  // private window) — the caller queues the press instead of believing it was
+  // recorded. Returning the value regardless is how a press could look logged
+  // and be gone on the next read.
+  if (!_write(state)) return undefined;
   return state[String(dateISO)][key];
 }
 
@@ -150,7 +157,7 @@ export function toggleConsumption(dateISO, itemName) {
   }
   var prev = state[String(dateISO)][key] === true;
   state[String(dateISO)][key] = !prev;
-  _write(state);
+  if (!_write(state)) return undefined;
   return state[String(dateISO)][key];
 }
 
@@ -177,25 +184,38 @@ export function toggleConsumption(dateISO, itemName) {
  * Returns `{ consumed, amountMl }`: the flag as stored, and the millilitres the
  * log actually gained (0 when the row states no volume or the log is absent).
  */
-export function logConsumption(opts) {
-  var o = opts && typeof opts === 'object' ? opts : {};
-  var day = String(o.dateISO || '');
-  var name = _normName(o.itemName);
+/**
+ * Apply ONE press, and say whether storage took it.
+ *
+ * `stored: false` means the device refused the write; the press still answers
+ * with the state the reader asked for (`consumed`), and the caller queues it for
+ * the replay — the reader is never told a press was lost at the moment of the
+ * press.
+ */
+function _applyPress(op) {
+  var day = String((op && op.dateISO) || '');
+  var name = _normName(op && op.itemName);
   if (!day || !name) return null;
   var wasOn = getConsumption(day)[name] === true;
-  var consumed = (o.consumed === undefined) ? !wasOn : o.consumed === true;
-  var flag = setConsumption(day, name, consumed) === true;
-  var amountMl = Math.round(Number(o.amountMl) || 0);
+  var explicit = (op.consumed === true || op.consumed === false);
+  var want = explicit ? op.consumed === true : !wasOn;
+  // APPLY TWICE, COUNT ONCE: a replayed press states the state it wants, so a
+  // press that finds it already there writes nothing — no second drink, no
+  // second flag. A toggle (`consumed` omitted) is a live press and always moves.
+  if (explicit && want === wasOn) return { consumed: wasOn, amountMl: 0, stored: true };
+  var flag = setConsumption(day, name, want);
+  if (flag === undefined) return { consumed: want, amountMl: 0, stored: false };
+  var amountMl = Math.round(Number(op.amountMl) || 0);
   var logged = 0;
   if (amountMl > 0) {
     var J = (typeof window !== 'undefined') ? window.JournalService : null;
-    var label = _normName(o.underName) || name;
-    var source = _normName(o.source) || 'hnp';
+    var label = _normName(op.underName) || name;
+    var source = _normName(op.source) || 'hnp';
     try {
-      if (J && consumed && typeof J.appendIntake === 'function') {
+      if (J && want && typeof J.appendIntake === 'function') {
         J.appendIntake({ kind: 'water', amountMl: amountMl, source: source, label: label });
         logged = amountMl;
-      } else if (J && !consumed && typeof J.removeIntake === 'function') {
+      } else if (J && !want && typeof J.removeIntake === 'function') {
         // Removing a press takes back the drink it logged — one entry, so a
         // second press walks back a second press rather than the whole day.
         J.removeIntake({ kind: 'water', amountMl: amountMl, source: source, label: label, limit: 1 });
@@ -203,7 +223,120 @@ export function logConsumption(opts) {
       }
     } catch (_) { logged = 0; }
   }
-  return { consumed: flag, amountMl: logged };
+  return { consumed: flag === true, amountMl: logged, stored: true };
+}
+
+/**
+ * Record the press so it can be replayed (bounded, newest kept).
+ *
+ * The queued press carries the TARGET state, not a toggle, which is what makes
+ * the replay idempotent: applying it twice lands once.
+ */
+function _queuePush(op) {
+  try {
+    var list = _queueRead();
+    list.push({
+      dateISO: String(op.dateISO || ''),
+      itemName: _normName(op.itemName),
+      consumed: op.consumed === true,
+      amountMl: Math.round(Number(op.amountMl) || 0),
+      underName: _normName(op.underName),
+      source: _normName(op.source),
+      at: Date.now(),
+    });
+    return _queueWrite(list);
+  } catch (_) { return false; }
+}
+
+function _queueRead() {
+  try {
+    var raw = _storeGet(_storage(), QUEUE_KEY);
+    var list = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return Array.isArray(list) ? list : [];
+  } catch (_) { return []; }
+}
+
+function _queueWrite(list) {
+  var keep = Array.isArray(list) ? list.slice(-QUEUE_MAX) : [];
+  return _storeSet(_storage(), QUEUE_KEY, keep);
+}
+
+/** Presses still waiting for the device to hold them. */
+export function pendingIntakePresses() {
+  return _queueRead().length;
+}
+
+/**
+ * Replay the presses storage refused — on reconnect, and after any successful
+ * write (user request 2026-11-22: "make intake logging survive an offline
+ * press: queue it and replay when the connection returns").
+ *
+ * The log itself is DEVICE state (`JournalService` + this store both write local
+ * storage), so connectivity never blocks a press; what can is storage — a full
+ * quota, a private window, a WebView with persistence off. Those presses wait
+ * here and are applied when the device can hold them again, instead of leaving
+ * a tick on screen for a drink no surface can read back afterwards.
+ *
+ * Returns how many presses were applied.
+ */
+export function flushIntakeQueue() {
+  var list = _queueRead();
+  if (!list.length) return 0;
+  var left = [];
+  var applied = 0;
+  for (var i = 0; i < list.length; i++) {
+    var op = list[i];
+    var res = op ? _applyPress({
+      dateISO: op.dateISO, itemName: op.itemName, consumed: op.consumed,
+      amountMl: op.amountMl, underName: op.underName, source: op.source,
+    }) : null;
+    if (res && res.stored) applied++;
+    else if (op) left.push(op);
+  }
+  _queueWrite(left);
+  if (applied > 0) _announce();
+  return applied;
+}
+
+/**
+ * LOG ONE THING THE READER ATE OR DRANK — the ONE composer for a press.
+ *
+ * A press has always been two facts: the day's plan row is now complete (this
+ * store's flag) and the day's intake log holds what went in
+ * (`JournalService`). Surfaces were each writing their own half — the timeline's
+ * advice row flipped the flag and never logged the drink, while a widget wrote
+ * the log and the flag as two separate steps — so "what I drank today" depended
+ * on which button was pressed (user request 2026-11-22: "make sure we update
+ * the 1 source of truth place regarding logging water or food … i.e marking a
+ * complete").
+ *
+ * opts:
+ *   dateISO    the day (required)
+ *   itemName   the plan row this press answers (required — it is the flag's key)
+ *   consumed   the target state; omitted = toggle
+ *   amountMl   what the row states, so the intake log counts it (water only)
+ *   underName  the row's name in the intake log (defaults to itemName)
+ *   source     the writing surface's own tag (defaults to `hnp`)
+ *
+ * Returns `{ consumed, amountMl }`: the state the reader asked for, and the
+ * millilitres the log actually gained (0 when the row states no volume or the
+ * log is absent). A press storage refused is queued, never dropped.
+ */
+export function logConsumption(opts) {
+  var o = opts && typeof opts === 'object' ? opts : {};
+  var res = _applyPress(o);
+  if (!res) return null;
+  if (!res.stored) {
+    _queuePush({
+      dateISO: o.dateISO, itemName: o.itemName, consumed: res.consumed === true,
+      amountMl: o.amountMl, underName: o.underName, source: o.source,
+    });
+  } else if (pendingIntakePresses() > 0) {
+    // A successful write is the cheapest moment to drain what was waiting: the
+    // device just proved it can hold a press.
+    try { flushIntakeQueue(); } catch (_) { /* the next one retries */ }
+  }
+  return { consumed: res.consumed, amountMl: res.amountMl };
 }
 
 /** Read the entire document (callers that need every day). */
@@ -288,7 +421,21 @@ if (typeof window !== 'undefined') {
     getNotConsumedItems: getNotConsumedItems,
     getConsumptionCount: getConsumptionCount,
     logConsumption: logConsumption,
+    flushIntakeQueue: flushIntakeQueue,
+    pendingIntakePresses: pendingIntakePresses,
     resetConsumption: resetConsumption,
     subscribe: subscribe,
   };
+  // The replay's trigger: a device that was offline when storage refused a press
+  // drains the queue the moment the connection returns. Guarded once per page,
+  // and best-effort — a host without `online` events simply replays on the next
+  // successful press.
+  try {
+    if (typeof window.addEventListener === 'function' && !window.__hnpIntakeQueueWired) {
+      window.__hnpIntakeQueueWired = true;
+      window.addEventListener('online', function () {
+        try { flushIntakeQueue(); } catch (_) {}
+      });
+    }
+  } catch (_) { /* no event seam — the next press drains it */ }
 }
