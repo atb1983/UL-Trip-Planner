@@ -558,6 +558,61 @@ function assert(condition, message) {
   assert(sandbox.sandboxScenario({}) === null, 'and then the sandbox is not asked at all');
 })();
 
+// CARRY LIMITS ARE A SETTING (user request 2026-11-22): the user sets how much
+// water and food they can carry at once — a leg that needs more is what triggers
+// the resupply plan — and either axis can be UNLIMITED, in which case it never
+// triggers one.
+(function carryLimitsDriveTheResupplyPlan() {
+  const memory = new Map([
+    ['td_shell_designer_draft', JSON.stringify({ origin: 'Sierra', activity: 'hike', durationDays: 4, durationHours: 8, distance: 60, ascent: 2000 })],
+  ]);
+  const store = {
+    getItem: (k) => (memory.has(k) ? memory.get(k) : null),
+    setItem: (k, v) => memory.set(k, String(v)),
+    removeItem: (k) => memory.delete(k),
+  };
+  const window = { NUTRITION_CONFIG, localStorage: store };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+
+  const defaults = sandbox.readCarryLimits();
+  assert(defaults.waterL === 3 && defaults.foodKg === 1.5,
+    'a user who never set them carries the engine\'s defaults (got ' + JSON.stringify(defaults) + ')');
+
+  const capped = sandbox.calculateScenario(sandbox.readTripDraftScenario());
+  assert(capped.resupply.waterCarryCapacityL === 3,
+    'precondition: the plan measures against the default 3 L');
+
+  // A TIGHTER CAP is the user's own statement about their bag.
+  const tight = sandbox.writeCarryLimits({ waterL: 2 });
+  assert(tight.waterL === 2 && tight.foodKg === 1.5, 'the written cap reads back, and the other axis is kept');
+  const tightPlan = sandbox.calculateScenario(sandbox.readTripDraftScenario());
+  assert(tightPlan.resupply.waterCarryCapacityL === 2,
+    'the engine measures the legs against the user\'s cap (got ' + tightPlan.resupply.waterCarryCapacityL + ')');
+  assert(tightPlan.resupply.totalResupplyPoints >= capped.resupply.totalResupplyPoints,
+    'and a tighter bag cannot ask for fewer restock stops');
+
+  // UNLIMITED: no water cap, so water never triggers a stop or a shortfall.
+  const open = sandbox.writeCarryLimits({ waterL: null });
+  assert(open.waterL === null, 'null is the stored "unlimited"');
+  const openPlan = sandbox.calculateScenario(sandbox.readTripDraftScenario());
+  assert(openPlan.resupply.waterCarryCapacityL === null, 'the summary states no water cap');
+  assert(openPlan.resupply.waterUnlimited === true, 'and says why');
+  assert(openPlan.resupply.legsNeedingResupply.every((l) => !(l.waterShortfallL > 0)),
+    'no leg is short of water');
+  assert(openPlan.resupply.foodCarryCapacityKg === 1.5, 'while food keeps its own cap');
+
+  // Untrusted / broken state is bounded, never adopted.
+  memory.set('td_hnp_carry_limits', JSON.stringify({ waterL: 999, foodKg: -4 }));
+  const bounded = sandbox.readCarryLimits();
+  assert(bounded.waterL === 20, 'an out-of-range cap is clamped (got ' + bounded.waterL + ')');
+  assert(bounded.foodKg === null, 'a negative cap is "no limit", never "carry nothing"');
+  memory.set('td_hnp_carry_limits', 'not json{');
+  const broken = sandbox.readCarryLimits();
+  assert(broken.waterL === 3 && broken.foodKg === 1.5, 'malformed state reads as the defaults');
+})();
+
 // User request: the ACTIVE TRIP planner shows REAL trip data, not the
 // interactive sandbox defaults. tripDraftScenario maps the designer draft's
 // vocabulary — durationDays (days), intensity low/mod/high, no explicit

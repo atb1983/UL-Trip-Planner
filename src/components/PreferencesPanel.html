@@ -741,6 +741,46 @@
     window.__prefDiscoveryConfigInit();
   }
 
+  // Hydration & Nutrition's carry limits — the settings card inside its
+  // extension detail. Delegated on document for the same reason the config CTA
+  // above is: the detail card is injected into the right inspector after
+  // Preferences is mounted, and may be re-opened at any time. The write goes
+  // through the service (it owns the key and bounds the values), and the
+  // service announces it so every hydration surface repaints from the new cap.
+  window.__prefHnpLimitsInit = function () {
+    if (window.__prefHnpLimitsBound) return;
+    window.__prefHnpLimitsBound = true;
+    document.addEventListener('change', function (e) {
+      var tgt = e.target;
+      if (!tgt || typeof tgt.getAttribute !== 'function') return;
+      var unlimitedAxis = tgt.getAttribute('data-hnp-limit-unlimited');
+      var numericAxis = tgt.getAttribute('data-hnp-limit');
+      var axis = unlimitedAxis || numericAxis;
+      if (!axis) return;
+      var row = (typeof tgt.closest === 'function') ? tgt.closest('[data-hnp-limit-row]') : null;
+      var input = row ? row.querySelector('[data-hnp-limit="' + axis + '"]') : null;
+      var box = row ? row.querySelector('[data-hnp-limit-unlimited="' + axis + '"]') : null;
+      var value = null;
+      if (unlimitedAxis) {
+        var on = !!tgt.checked;
+        if (input) input.disabled = on;
+        value = on ? null : Number(input && input.value);
+      } else {
+        if (box && box.checked) return;   // unlimited is the answer; the field is disabled
+        value = Number(tgt.value);
+      }
+      var calc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+      if (!calc || typeof calc.writeCarryLimits !== 'function') return;
+      try { calc.writeCarryLimits(axis === 'water' ? { waterL: value } : { foodKg: value }); }
+      catch (_) { /* the stored value stands; the next read states it */ }
+    });
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', window.__prefHnpLimitsInit);
+  } else {
+    window.__prefHnpLimitsInit();
+  }
+
   /* ── Sidebar settings (configurable sidebar) ──────────────────────
      The Preferences → Sidebar tile + its right-panel config sub-panel
      drive the same persisted state as the rail ⋯ menu. Switches carry
@@ -3267,6 +3307,50 @@
         + '</section>';
     }
 
+    // Extension SETTINGS card — the plugins whose settings are too small for a
+    // dedicated panel. Hydration & Nutrition's are its CARRY LIMITS: how much
+    // water and food the user can carry at once, which is exactly what decides
+    // whether a leg needs a resupply stop (user request 2026-11-22). Either axis
+    // can be UNLIMITED, and then it never triggers one.
+    function _renderCarryLimitsCard() {
+      var pid = String(p.id || '');
+      if (pid !== 'hydrationNutrition' && pid !== 'hydration') return '';
+      var calc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+      if (!calc || typeof calc.readCarryLimits !== 'function') return '';
+      var limits = null;
+      try { limits = calc.readCarryLimits(); } catch (_) { limits = null; }
+      if (!limits) return '';
+      var tr = (typeof window.globalT === 'function') ? window.globalT : function (key, fallback) { return fallback || key; };
+      function row(axis, labelKey, labelFallback, unit, min, max, step, fallbackValue, cap) {
+        var inputId = 'pref-hnp-limit-' + axis;
+        var unlimited = cap == null;
+        return '<div class="pref-detail-limit-row" data-hnp-limit-row="' + axis + '">'
+          + '<label class="pref-detail-limit-label" for="' + inputId + '">' + tr(labelKey, labelFallback) + '</label>'
+          + '<span class="pref-detail-limit-control">'
+          + '<input class="pref-detail-limit-input" id="' + inputId + '" type="number" inputmode="decimal"'
+          + ' min="' + min + '" max="' + max + '" step="' + step + '"'
+          + ' value="' + (unlimited ? fallbackValue : cap) + '"'
+          + ' data-hnp-limit="' + axis + '"' + (unlimited ? ' disabled' : '') + '>'
+          + '<span class="pref-detail-limit-unit" aria-hidden="true">' + unit + '</span>'
+          + '</span>'
+          + '<label class="pref-detail-limit-unlimited">'
+          + '<input type="checkbox" data-hnp-limit-unlimited="' + axis + '"' + (unlimited ? ' checked' : '') + '> '
+          + tr('preferences.hnp.unlimited', 'Unlimited') + '</label>'
+          + '</div>';
+      }
+      return '<section class="pref-detail-config-card pref-detail-limits" aria-labelledby="pref-hnp-limits-title" data-hnp-limits>'
+        + '<div class="pref-detail-config-heading">'
+        + '<span class="pref-detail-config-icon" aria-hidden="true">⚖️</span>'
+        + '<div class="pref-detail-config-copy">'
+        + '<h3 id="pref-hnp-limits-title">' + tr('preferences.hnp.limitsTitle', 'Carry limits') + '</h3>'
+        + '<p>' + tr('preferences.hnp.limitsHint', 'How much you can carry at once. A leg that needs more than this triggers a resupply stop.') + '</p>'
+        + '</div>'
+        + '</div>'
+        + row('water', 'preferences.hnp.water', 'Water per leg', 'L', 0.5, 20, 0.1, 3, limits.waterL)
+        + row('food', 'preferences.hnp.food', 'Food per leg', 'kg', 0.1, 10, 0.1, 1.5, limits.foodKg)
+        + '</section>';
+    }
+
     var safeTitle = String(title).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     var safeDescription = String(_pluginDesc(p)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     var translate = (typeof window.globalT === 'function') ? window.globalT : function (key, fallback) { return fallback || key; };
@@ -3281,6 +3365,7 @@
       + '<p class="pref-detail-description">' + safeDescription + '</p>'
       + '<div class="pref-detail-offline-status">' + capabilityText + '</div>'
       + _renderConfigCard()
+      + _renderCarryLimitsCard()
       // Every surface chip is read-only: the legend explains the status
       // badges and where the extension appears (widget/button/panel).
       + '<p class="pref-surface-legend">' + translate('preferences.surface.legend', 'Status badges show where this extension appears and whether each surface is currently visible.') + '</p>'
@@ -7706,6 +7791,52 @@
         .pref-surface-status.is-visible,
         .pref-surface-status.is-available { border-color: rgba(16,185,129,0.35); color: var(--success, #10b981); background: rgba(16,185,129,0.10); }
         .pref-surface-status.is-hidden { border-color: rgba(239,68,68,0.30); color: #f87171; background: rgba(239,68,68,0.08); }
+        .pref-detail-limits {
+          display: grid;
+          gap: 10px;
+        }
+        .pref-detail-limit-row {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          flex-wrap: wrap;
+          min-height: 44px;
+        }
+        .pref-detail-limit-label {
+          flex: 1 1 130px;
+          color: var(--text-secondary, #cbd5e1);
+          font-size: 0.85rem;
+        }
+        .pref-detail-limit-control {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+        }
+        .pref-detail-limit-input {
+          width: 84px;
+          min-height: 44px;
+          padding: 8px 10px;
+          border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.12));
+          border-radius: var(--radius-sm, 8px);
+          background: var(--surface-2, rgba(15, 23, 42, 0.6));
+          color: var(--text-primary, #f8fafc);
+          font: inherit;
+        }
+        .pref-detail-limit-input:disabled {
+          opacity: 0.5;
+        }
+        .pref-detail-limit-unit {
+          color: var(--text-tertiary, #94a3b8);
+          font-size: 0.85rem;
+        }
+        .pref-detail-limit-unlimited {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          min-height: 44px;
+          color: var(--text-secondary, #cbd5e1);
+          font-size: 0.85rem;
+        }
         .pref-detail-config-card {
           margin-top: 14px;
           padding: 13px;

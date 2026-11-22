@@ -61,6 +61,114 @@ var SCENARIO_ALIASES = {
 var DEFAULT_WATER_CARRY_L = 3;
 var DEFAULT_FOOD_CARRY_KG = 1.5;
 
+// ── CARRY LIMITS: the user's own per-leg capacity ────────────────────────────
+//
+// A leg whose need exceeds what the bag carries is what triggers a resupply
+// stop, and those caps were two constants — every user carried 3 L and 1.5 kg
+// whether they wanted to or not. They are a SETTING now (`td_hnp_carry_limits`),
+// owned by this module, edited in the Hydration & Nutrition extension's own
+// configuration card (Preferences → the plugin), and read by `calculateScenario`
+// as the default cap for every surface (an explicit `waterCarryCapacityL` /
+// `foodCarryCapacityKg` input still wins, which is the planner's own slider).
+//
+// `null` means UNLIMITED: nothing is over a cap that does not exist, so that axis
+// never triggers a resupply stop and no carry bar is drawn for it.
+var CARRY_LIMITS_KEY = 'td_hnp_carry_limits';
+var CARRY_WATER_MIN = 0.5;
+var CARRY_WATER_MAX = 20;
+var CARRY_FOOD_MIN = 0.1;
+var CARRY_FOOD_MAX = 10;
+var _carryLimitSubscribers = [];
+// One parse per stored value: `calculateScenario` asks on every paint, and a
+// settings read must not become a per-leg JSON.parse.
+var _carryLimitsCache = { raw: null, value: null };
+
+function _carryLimitStore(store) {
+  try {
+    if (store) return store;
+    if (typeof window !== 'undefined' && window.localStorage) return window.localStorage;
+  } catch (_) { /* storage blocked */ }
+  return null;
+}
+
+/** One axis: a bounded number, or null for UNLIMITED. */
+function _carryLimitAxis(raw, min, max, fallback, decimals) {
+  if (raw === null || raw === 'unlimited') return null;
+  var n = toNumber(raw, fallback);
+  if (!isFinite(n)) return fallback;
+  // A zero or negative cap is not "carry nothing" — it is the honest "no cap".
+  if (n <= 0) return null;
+  var k = Math.pow(10, decimals);
+  return Math.round(clamp(n, min, max) * k) / k;
+}
+
+/**
+ * The user's carry limits: `{ waterL, foodKg }`, each a number or `null`
+ * (unlimited). Missing or malformed storage reads as the engine's defaults, so a
+ * broken key can never leave the plan measuring against nothing.
+ */
+function readCarryLimits(store) {
+  var defaults = { waterL: DEFAULT_WATER_CARRY_L, foodKg: DEFAULT_FOOD_CARRY_KG };
+  try {
+    var st = _carryLimitStore(store);
+    if (!st) return defaults;
+    var raw = st.getItem(CARRY_LIMITS_KEY);
+    if (!store && _carryLimitsCache.raw === raw && _carryLimitsCache.value) {
+      return Object.assign({}, _carryLimitsCache.value);
+    }
+    var out = Object.assign({}, defaults);
+    var data = raw ? JSON.parse(raw) : null;
+    if (data && typeof data === 'object') {
+      if (Object.prototype.hasOwnProperty.call(data, 'waterL')) {
+        out.waterL = _carryLimitAxis(data.waterL, CARRY_WATER_MIN, CARRY_WATER_MAX, DEFAULT_WATER_CARRY_L, 1);
+      }
+      if (Object.prototype.hasOwnProperty.call(data, 'foodKg')) {
+        out.foodKg = _carryLimitAxis(data.foodKg, CARRY_FOOD_MIN, CARRY_FOOD_MAX, DEFAULT_FOOD_CARRY_KG, 2);
+      }
+    }
+    if (!store) _carryLimitsCache = { raw: raw, value: Object.assign({}, out) };
+    return out;
+  } catch (_) { return defaults; }
+}
+
+/**
+ * Write one or both carry limits (merging the other), persist, and announce on
+ * `td:hydration-changed` so every surface repaints from the new caps.
+ *
+ * The values are bounded here, not in the control that sent them: this is the
+ * contract every caller gets, and a hand-edited key degrades to the same bounds.
+ */
+function writeCarryLimits(patch, store) {
+  var next = readCarryLimits(store);
+  var p = (patch && typeof patch === 'object') ? patch : {};
+  if (Object.prototype.hasOwnProperty.call(p, 'waterL')) {
+    next.waterL = _carryLimitAxis(p.waterL, CARRY_WATER_MIN, CARRY_WATER_MAX, DEFAULT_WATER_CARRY_L, 1);
+  }
+  if (Object.prototype.hasOwnProperty.call(p, 'foodKg')) {
+    next.foodKg = _carryLimitAxis(p.foodKg, CARRY_FOOD_MIN, CARRY_FOOD_MAX, DEFAULT_FOOD_CARRY_KG, 2);
+  }
+  try {
+    var st = _carryLimitStore(store);
+    if (st) st.setItem(CARRY_LIMITS_KEY, JSON.stringify(next));
+  } catch (_) { /* the in-memory value still answers this session */ }
+  _carryLimitsCache = { raw: null, value: Object.assign({}, next) };
+  for (var i = 0; i < _carryLimitSubscribers.length; i++) {
+    try { _carryLimitSubscribers[i](next); } catch (_) { /* one listener is not the others' problem */ }
+  }
+  _dispatchScenarioChanged({ carryLimits: Object.assign({}, next) });
+  return next;
+}
+
+/** Subscribe to carry-limit writes. Returns the unsubscribe function. */
+function subscribeCarryLimits(fn) {
+  if (typeof fn !== 'function') return function () {};
+  _carryLimitSubscribers.push(fn);
+  return function () {
+    var at = _carryLimitSubscribers.indexOf(fn);
+    if (at !== -1) _carryLimitSubscribers.splice(at, 1);
+  };
+}
+
 // A leg is "long" when its need exceeds carry capacity. With no user-tagged
 // resupply stops we split the trip into legs of up to `LEG_DAYS_MAX` days, then
 // check each leg against the carry capacity. A 1-day trip is a single leg.
@@ -771,8 +879,21 @@ function calculateScenario(input) {
   var waterToCarry = carriedWater > totalWater ? carriedWater : totalWater;
   var waterPerDay = waterToCarry / tripDays;
   var foodPerDay = foodKg / tripDays;
-  var waterCarryCap = toNumber(input && input.waterCarryCapacityL, DEFAULT_WATER_CARRY_L);
-  var foodCarryCap = toNumber(input && input.foodCarryCapacityKg, DEFAULT_FOOD_CARRY_KG);
+  // THE CAP COMES FROM THE USER'S SETTING (see `readCarryLimits`), unless the
+  // caller states its own — the planner's slider is an input, and an input beats
+  // a stored default. `null` is UNLIMITED: `Infinity` keeps every comparison
+  // below false, so no leg is short and no resupply stop is triggered for it.
+  var storedLimits = readCarryLimits();
+  var waterCarryCap = (input && input.waterCarryCapacityL != null)
+    ? toNumber(input.waterCarryCapacityL, DEFAULT_WATER_CARRY_L)
+    : storedLimits.waterL;
+  var foodCarryCap = (input && input.foodCarryCapacityKg != null)
+    ? toNumber(input.foodCarryCapacityKg, DEFAULT_FOOD_CARRY_KG)
+    : storedLimits.foodKg;
+  var waterUnlimited = !(waterCarryCap > 0);
+  var foodUnlimited = !(foodCarryCap > 0);
+  var capWater = waterUnlimited ? Infinity : waterCarryCap;
+  var capFood = foodUnlimited ? Infinity : foodCarryCap;
   var resupplyLegs = [];
   // EVERY leg, not only the ones over the cap. A surface that draws the carry
   // bars needs the heaviest leg's need to measure against the cap, and leg
@@ -789,9 +910,9 @@ function calculateScenario(input) {
       days: Math.round(legDays * 10) / 10,
       waterNeededL: Math.round(needWater * 10) / 10,
       foodNeededKg: Math.round(needFood * 100) / 100,
-      overCap: needWater > waterCarryCap || needFood > foodCarryCap
+      overCap: needWater > capWater || needFood > capFood
     });
-    if (needWater > waterCarryCap || needFood > foodCarryCap) {
+    if (needWater > capWater || needFood > capFood) {
       // The stop this leg ENDS at is where the shortfall has to be gathered
       // before — i.e. the next place the plan resumes. Null when the leg runs to
       // the trip's own end and nothing is tagged there.
@@ -801,8 +922,8 @@ function calculateScenario(input) {
         days: Math.round(legDays * 10) / 10,
         waterNeededL: Math.round(needWater * 10) / 10,
         foodNeededKg: Math.round(needFood * 100) / 100,
-        waterShortfallL: Math.round(Math.max(0, needWater - waterCarryCap) * 10) / 10,
-        foodShortfallKg: Math.round(Math.max(0, needFood - foodCarryCap) * 100) / 100,
+        waterShortfallL: Math.round(Math.max(0, needWater - capWater) * 10) / 10,
+        foodShortfallKg: Math.round(Math.max(0, needFood - capFood) * 100) / 100,
         nextStopLabel: (legEndStop && legEndStop.label) ? legEndStop.label : '',
         nextStopWpId: (legEndStop && legEndStop.wpId) ? legEndStop.wpId : ''
       });
@@ -867,8 +988,12 @@ function calculateScenario(input) {
       // the overflow came from the trip's need or from what the plan carries.
       waterToCarryL: Math.round(waterToCarry * 10) / 10,
       foodPerLegKg: Math.round(foodPerLeg * 100) / 100,
-      waterCarryCapacityL: Math.round(waterCarryCap * 10) / 10,
-      foodCarryCapacityKg: Math.round(foodCarryCap * 100) / 100,
+      // `null` = UNLIMITED, and that is a different statement from "no cap was
+      // measured": a bar is drawn only for an axis that HAS a cap.
+      waterCarryCapacityL: waterUnlimited ? null : Math.round(waterCarryCap * 10) / 10,
+      foodCarryCapacityKg: foodUnlimited ? null : Math.round(foodCarryCap * 100) / 100,
+      waterUnlimited: waterUnlimited,
+      foodUnlimited: foodUnlimited,
       // The whole leg split, so a carry bar can state the HEAVIEST leg against
       // the cap without repeating the boundary rule. `legsNeedingResupply`
       // remains the overflowing subset the plan text is built from.
@@ -2245,7 +2370,7 @@ function resupplySummary(result, t) {
   };
 }
 
-export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, FROZEN_PLAN_VERSION, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES, PLAN_ADJUST_KEY, planAdjustKey, readPlanAdjust, applyPlanAdjust,
+export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, FROZEN_PLAN_VERSION, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES, PLAN_ADJUST_KEY, planAdjustKey, readPlanAdjust, applyPlanAdjust, CARRY_LIMITS_KEY, readCarryLimits, writeCarryLimits, subscribeCarryLimits,
   DASHBOARD_SCENARIO_KEY, LEGACY_DASHBOARD_SCENARIO_KEY, DASHBOARD_ACTIVE_HOURS, DASHBOARD_PARTY_MAX, DASHBOARD_DAYS_MAX, DEFAULT_COMPANION_WEIGHT, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP,
   readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, dashboardScenario };
 // NOTE: DEFAULTS and ACTIVITIES are re-exported by the service bootstrap layer (window.NUTRITION_CONFIG path).

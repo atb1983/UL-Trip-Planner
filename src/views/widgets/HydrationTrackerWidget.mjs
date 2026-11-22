@@ -1268,9 +1268,12 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // plan just made is only honest if the cap it hit is stated with it — the
     // full planner owns the sliders that set it, and this card reports what they
     // are set to.
+    // An UNLIMITED axis states no number (`null`) and has no shortfall either —
+    // the axis this plan actually hit is the other one.
+    var capText = function (v) { return v == null ? '\u221e' : String(v); };
     var limitTxt = _t('widget.hydration.resupplyLimit', 'carry limit {water} L \u00b7 {food} kg')
-      .replace('{water}', String(rs.waterCarryCapacityL))
-      .replace('{food}', String(rs.foodCarryCapacityKg));
+      .replace('{water}', capText(rs.waterCarryCapacityL))
+      .replace('{food}', capText(rs.foodCarryCapacityKg));
     // WHERE to restock: the user's own tagged stops, by NAME (the store hands
     // the waypoint's label over with the stop), or the honest "none tagged yet"
     // — with the route card named as the place to fix that, because the route
