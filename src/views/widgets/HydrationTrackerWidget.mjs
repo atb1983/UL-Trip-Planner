@@ -24,7 +24,7 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
 // Row NAMES are the checklist keys, so they come from the same derivation the
 // pack renders (`deriveHydrationRows`) — a private derivation would track a
 // different set and the "in your gear pack" claim would be about nothing.
-import { deriveHydrationRows, resolveTripTempC, DEFAULT_TRIP_TEMP_C, calculateScenario, tripDraftScenario, dashboardScenario, readDashboardScenario, frozenTripResult } from '/js/services/HydrationScenario.mjs';
+import { deriveHydrationRows, resolveTripTempC, DEFAULT_TRIP_TEMP_C, calculateScenario, tripDraftScenario, dashboardScenario, readDashboardScenario, frozenTripResult, tripPlanResult } from '/js/services/HydrationScenario.mjs';
 // How far the MEAL plan has got (servings picked + coverage of the day), from
 // the ONE summary the full widget reads too. It calls the panel's own planner
 // over the store's own picks, so this card can state the planner's progress
@@ -967,9 +967,15 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     if (engineReady) {
       try {
         if (_inActiveTrip() || frozenPlan) {
-          // No frozen plan yet (deploy stamp set, nothing recorded): the Active
-          // Trip keeps its weather-primary reading of the draft.
-          scen = frozenPlan || calculateScenario(tripDraftScenario(draft, { weatherPrimary: true }));
+          // THE TRIP'S PLAN, via the SAME function the planner, the pack, the
+          // Active Trip chips, the dialer and the radar ask: `tripPlanResult`
+          // (frozen plan, else the engine on the trip draft). This used to
+          // answer `tripDraftScenario(draft, { weatherPrimary: true })` here
+          // while the planner answered `readTripDraftScenario()` — two
+          // temperature resolutions of one draft, which is how this card could
+          // read 1.1 L beside the planner's 0.4 L for the same day out (user
+          // report 2026-11-22).
+          scen = tripPlanResult(draft);
           scenScope = 'trip';
         } else if (readDashboardScenario()) {
           // The user dialled a scenario in the planner: state THAT one. It used
