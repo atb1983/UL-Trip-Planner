@@ -72,6 +72,60 @@ test('every row is one press, and a state is spoken, not coloured', () => {
   assert.ok(html.indexOf('<b>bold</b>') === -1, 'a meal name is text, never markup');
 });
 
+test('each row opens on its own mark, not a bare name', () => {
+  // User report 2026-11-22: "we are missing the emojis of the meals and water
+  // elements". The list stated names only, so a bottle, a pouch and a tab all
+  // read as the same grey sentence while every other surface opened its rows on
+  // the item's own emoji.
+  const items = [
+    { name: 'Water Carry 2.7L', category: 'water' },
+    { name: 'Trail mix & jerky', category: 'meals', isMeal: true, icon: '🥜' },
+    { name: 'Pet Food 0.11kg', category: 'food' },
+    { name: 'Electrolyte Tabs x5', category: 'electrolytes' },
+  ];
+  const html = onTrailBodyHtml(items, {});
+  assert.ok(/class="htot-row-ico" aria-hidden="true">💧<\/span>/.test(html),
+    'a water row carries the drop');
+  assert.ok(/class="htot-row-ico" aria-hidden="true">🥜<\/span>/.test(html),
+    'a meal carries its own emoji');
+  assert.ok(/class="htot-row-ico" aria-hidden="true">🥫<\/span>/.test(html),
+    'a category without its own icon falls back to its group mark');
+  assert.ok(/class="htot-row-ico" aria-hidden="true">⚡<\/span>/.test(html),
+    'and so does a counted row');
+  assert.equal((html.match(/class="htot-row-ico"/g) || []).length, 4,
+    'every row opens on a mark — none is left bare');
+  assert.ok(html.indexOf('aria-label="Log Trail mix &amp; jerky as consumed today"') !== -1,
+    'the mark stays decorative: the button already names the item');
+  assert.ok(/\.htot-row-ico\{flex:0 0 auto/.test(onTrailCss()),
+    'and the mark has its own rule rather than borrowing the name cell');
+});
+
+test('a door can name a block instead of a single row', () => {
+  // User request 2026-11-22: water and resupply rows open the same door, but a
+  // water row names no single item — so it names its BLOCK and the dialog rings
+  // that. One visual language for "this is the part you asked for".
+  const css = onTrailCss();
+  assert.ok(/\.htot-group\.is-focus,\.htot-supply\.is-focus\{/.test(css),
+    'a named block is ringed like a named row');
+  const html = onTrailBodyHtml(ITEMS, {});
+  assert.ok(/data-htot-group="water"/.test(html),
+    'the water group is the block a drink row names');
+});
+
+test('a meal whose emoji only the library states still shows it', () => {
+  const prev = globalThis.window;
+  globalThis.window = {
+    MealLibrary: { listLibrary: () => ([{ id: 'm1', name: 'Noodle soup, miso style', icon: '🍜' }]) },
+  };
+  try {
+    const html = onTrailBodyHtml([{ name: 'Noodle soup, miso style', category: 'meals', isMeal: true }], {});
+    assert.ok(html.indexOf('🍜') !== -1,
+      'a pick written before the icon travelled is still drawn with its meal emoji');
+  } finally {
+    if (prev === undefined) delete globalThis.window; else globalThis.window = prev;
+  }
+});
+
 test('the dialog states the log against the plan in words', () => {
   const html = onTrailBodyHtml(ITEMS, { 'Water Carry 0.4L': true });
   assert.ok(/data-htot-limit="water"/.test(html) && /data-htot-limit="meals"/.test(html),

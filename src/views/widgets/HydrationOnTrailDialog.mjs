@@ -451,6 +451,44 @@
     electrolytes: ['widget.hydration.onTrailElectrolytes', 'Electrolytes']
   };
 
+  /**
+   * The mark a row opens with.
+   *
+   * The list stated names only, so a bottle, a pouch and a tab all read as the
+   * same grey sentence — while every other surface (the timeline, the pack, the
+   * planner card) opens its rows on the item's own emoji (user report
+   * 2026-11-22: "we are missing the emojis of the meals and water elements").
+   *
+   * Three sources, in order of authority: the row's OWN icon (the panel states
+   * the meal's emoji with the pick), the meal library the pick came from (a row
+   * written before the icon travelled still names an item the library knows),
+   * and finally the group's mark (a water carry is a drop, food is a tin).
+   * Decoration only — the button's accessible name already states the item, and
+   * the mark is `aria-hidden` like every other row icon in the app.
+   */
+  function _rowIcon(it) {
+    var own = String((it && (it.icon || it.emoji)) || '').trim();
+    if (own) return own;
+    try {
+      var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
+      if (M && typeof M.listLibrary === 'function') {
+        var lib = M.listLibrary() || [];
+        var want = String((it && it.name) || '').trim().toLowerCase();
+        if (want) {
+          for (var i = 0; i < lib.length; i++) {
+            var m = lib[i];
+            if (!m) continue;
+            var nm = String(m.name || (m.en && m.en.name) || '').trim().toLowerCase();
+            if (!nm || nm !== want) continue;
+            var ico = String(m.icon || (m.en && m.en.icon) || '').trim();
+            if (ico) return ico;
+          }
+        }
+      }
+    } catch (_) { /* no library → the group mark below */ }
+    return GROUP_ICON[onTrailCategory(it)] || '';
+  }
+
   function _bar(key, usedTxt, totalTxt, pct, ariaLabel) {
     return '<div class="htot-limit" data-htot-limit="' + _esc(key) + '">'
       + '<span class="htot-limit-name"><span class="htot-limit-ico" aria-hidden="true">'
@@ -592,6 +630,7 @@
             + ' aria-pressed="' + (complete ? 'true' : 'false') + '"'
             + ' aria-label="' + _esc((complete ? '✓ ' : '') + aria) + '">'
             + '<span class="htot-tick" aria-hidden="true">' + (complete ? '✓' : '') + '</span>'
+            + '<span class="htot-row-ico" aria-hidden="true">' + _esc(_rowIcon(it)) + '</span>'
             + '<span class="htot-name">' + _esc(it.name) + '</span>'
             + progressTxt
           + '</button>'
@@ -706,12 +745,18 @@
       // scrolled into view and ringed. The ring is one more cue, never the only
       // one: the row is also the focused element, so a screen reader reads it.
       + '.htot-row.is-focus{background:rgba(56,189,248,0.12);border-radius:8px;box-shadow:inset 0 0 0 1px rgba(56,189,248,0.55)}'
+      // A GROUP the door named is ringed the same way (user request 2026-11-22:
+      // a water or resupply row names a block, not an item): one visual language
+      // for "this is the part of the log you asked for" whether it resolved to a
+      // row or to a block.
+      + '.htot-group.is-focus,.htot-supply.is-focus{padding:6px;border-radius:10px;background:rgba(56,189,248,0.1);box-shadow:inset 0 0 0 1px rgba(56,189,248,0.5)}'
       + '.htot-log{flex:1;display:flex;align-items:center;gap:8px;min-height:44px;min-width:0;padding:8px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);color:var(--text-secondary,#94a3b8);font:700 11px/1.3 Inter,system-ui,sans-serif;text-align:left;cursor:pointer;transition:background .15s ease,border-color .15s ease}'
       + '.htot-log:hover{background:rgba(255,255,255,.06)}'
       + '.htot-log:focus-visible,.htot-cook:focus-visible,.htot-part:focus-visible,.htot-part-chip:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
       + '.htot-log[aria-pressed="true"]{background:rgba(16,185,129,.12);border-color:rgba(16,185,129,.42);color:#6ee7b7}'
       + '.htot-tick{flex:0 0 16px;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;border:1px solid rgba(255,255,255,.22);font-size:10px;line-height:1}'
       + '.htot-log[aria-pressed="true"] .htot-tick{background:rgba(16,185,129,.35);border-color:rgba(16,185,129,.7)}'
+      + '.htot-row-ico{flex:0 0 auto;font-size:13px;line-height:1}'
       + '.htot-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
       + '.htot-prog{flex:0 0 auto;color:#7dd3fc;font:800 10px/1.2 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}'
       + '.htot-cook{flex:0 0 auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:9px;border:1px solid rgba(251,146,60,.32);background:rgba(251,146,60,.09);color:#fdba74;font-size:15px;line-height:1;cursor:pointer}'
@@ -1202,6 +1247,10 @@
       // dialog only marks it — it never changes what the list contains, so the
       // rows stay the planner's own.
       var focusName = String((opts && opts.focus) || '').trim();
+      // …or the BLOCK that answers it, for a row that names no single item
+      // ("water carry" for a drink, "supply" for a resupply). A group is the
+      // honest answer there: there is no one row the door could claim.
+      var focusGroup = String((opts && opts.group) || '').trim();
       var api = show({
         title: _t('widget.hydration.onTrailTitle', 'On trail'),
         messageHtml: onTrailBodyHtml(items, _dayState(day), {
@@ -1246,7 +1295,25 @@
            *  repaint must not drag the reader back to a row they scrolled away
            *  from. */
           var markFocus = function (scroll) {
-            if (!focusName) return;
+            if (!focusName && !focusGroup) return;
+            if (!focusName && focusGroup) {
+              var block = null;
+              try {
+                var groupAttr = String(focusGroup).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+                block = (focusGroup === 'supply')
+                  ? overlay.querySelector('[data-htot-supply]')
+                  : overlay.querySelector('[data-htot-group="' + groupAttr + '"]');
+              } catch (_) { block = null; }
+              if (!block) return;
+              try { block.classList.add('is-focus'); } catch (_) { /* old renderer */ }
+              if (!scroll) return;
+              try { if (block.scrollIntoView) block.scrollIntoView({ block: 'center' }); } catch (_) {}
+              try {
+                var firstBtn = block.querySelector('button');
+                if (firstBtn && firstBtn.focus) firstBtn.focus({ preventScroll: true });
+              } catch (_) { /* nothing focusable in the block */ }
+              return;
+            }
             var row = null;
             try {
               var attr = String(focusName).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
@@ -1459,7 +1526,8 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   document.addEventListener('td:hnp-open-ontrail', function (ev) {
     try {
       var focus = (ev && ev.detail && ev.detail.focus) ? String(ev.detail.focus) : '';
-      openOnTrailDialog({ focus: focus });
+      var group = (ev && ev.detail && ev.detail.group) ? String(ev.detail.group) : '';
+      openOnTrailDialog({ focus: focus, group: group });
     } catch (_) { /* no confirm seam — nothing to open */ }
   });
 }

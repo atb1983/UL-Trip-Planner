@@ -15427,13 +15427,28 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       'and the door is a sibling of the row, never a button inside a button');
     tester.assert(startedAdviceHost.innerHTML.indexOf('at-tl-row-cta" data-at-tl-ontrail="advice-') === -1,
       'no door names a row id that no list row can be picked by');
-    tester.assert(/td:hnp-open-ontrail[\s\S]{0,200}detail: \{ focus: trailName \}/.test(atViewSrc),
-      'the door opens the log through the documented event, naming the row');
+    // EVERY ADVICE ROW HAS THE DOOR (user request 2026-11-22: water and resupply
+    // included). A water row names no single item, so it names its BLOCK; the
+    // dialog rings that instead of pretending one row is the answer.
+    tester.assert(startedAdviceHost.innerHTML.indexOf('data-at-tl-ontrail-group="water"') !== -1,
+      'a water advice row offers the door for its group (got '
+        + String(startedAdviceHost.innerHTML).slice(0, 400) + ')');
+    tester.assert(rsHost.innerHTML.indexOf('data-at-tl-ontrail-group="supply"') !== -1,
+      'and a resupply row offers the door for the supply block');
+    tester.assert(adviceHost.innerHTML.indexOf('at-tl-row-cta') === -1,
+      'before the trip starts no door is offered: the dialog has nothing to log yet');
+    tester.assert(/td:hnp-open-ontrail[\s\S]{0,260}focus: trailName, group: trailGroupName/.test(atViewSrc),
+      'the door opens the log through the documented event, naming the row or its group');
     var onTrailSrc = fs.readFileSync(path.join(__dirname, 'widgets', 'HydrationOnTrailDialog.mjs'), 'utf8');
+    // …and a row that names no item names its BLOCK, which the dialog rings with
+    // the same language it rings a row with.
+    tester.assert(startedAdviceHost.innerHTML.indexOf('data-at-tl-ontrail-group="supply"') === -1,
+      'a supply door is only offered where a resupply row exists');
     tester.assert(/td:hnp-open-ontrail[\s\S]{0,240}detail\.focus/.test(onTrailSrc)
+      && /detail\.group/.test(onTrailSrc)
       && /function openOnTrailDialog\(opts\)/.test(onTrailSrc)
       && /is-focus/.test(onTrailSrc),
-      'and the dialog marks and scrolls to the row the opener named');
+      'and the dialog marks and scrolls to the row or block the opener named');
     // The same rule governs the PLACE rows: a destination before departure
     // states where the trip goes, and offers no check-in it could not record.
     var placeDraft = {
