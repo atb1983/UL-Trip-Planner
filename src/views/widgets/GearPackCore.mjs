@@ -5517,7 +5517,37 @@ function _scanTripTemps(dayArr, draft) {
     other:        { cls: 'other',       label: 'Other · Kit',                     color: '#94a3b8' }
   };
 
+  // MEMOISED (performance audit 2026-11-22): the rules below are a chain of
+  // regex tests, and the pack asks this several times for the same row on one
+  // paint (strip, caption, sub bucket, popover) — and a single pack/unpack press
+  // re-renders the list. The answer is a pure function of the fields in the key
+  // plus the two bridges' presence; an edit changes a field and therefore the
+  // key. Bounded, because names are user text.
+  var _layerCache = {};
+  var _layerCacheN = 0;
   function _layer(item) {
+    if (!item) return LAYERS.accessory;
+    var ck = '';
+    try {
+      ck = (_gk() ? 'G' : '-') + (_tax() ? 'T' : '-') + '\u0001'
+        + String(item.name || item.item || item._name || '') + '\u0001'
+        + String(item.category || '') + '\u0001'
+        + String(item.categoryType || '') + '\u0001'
+        + String(item.subcategory || item.subCategory || item.sub_category || item.layer || '') + '\u0001'
+        + String(item.weightType || item.markedAsWeightType || '') + '\u0001'
+        + (item.isBackpack === true ? '1' : '0') + '\u0001'
+        + String((item._layer && item._layer.cls) || '');
+    } catch (_) { ck = ''; }
+    if (ck && Object.prototype.hasOwnProperty.call(_layerCache, ck)) return _layerCache[ck];
+    var out = _layerCompute(item);
+    if (ck) {
+      if (_layerCacheN >= 1000) { _layerCache = {}; _layerCacheN = 0; }
+      _layerCache[ck] = out; _layerCacheN++;
+    }
+    return out;
+  }
+
+  function _layerCompute(item) {
     if (!item) return LAYERS.accessory;
     // `_name` too: the pack's OWN rows (the mandatory/gap-fill scan) carry
     // `_name`, and a name rule that only read `name`/`item` never saw them —
@@ -6657,7 +6687,33 @@ function _scanTripTemps(dayArr, draft) {
     return idx === -1 ? list.length : idx;
   }
 
+  // MEMOISED (performance audit 2026-11-22): resolves through GearTaxonomy's
+  // regex classifier, and the pack asks it several times per row per paint. The
+  // answer is a pure function of these fields + the taxonomy's presence, so a
+  // bounded memo cannot change it; an edit changes a field and therefore the key.
+  var _catOfItemCache = {};
+  var _catOfItemCacheN = 0;
   function _catOfItem(item) {
+    if (!item) return 'Other';
+    var ck = '';
+    try {
+      ck = (_tax() ? 'T' : '-') + '\u0001'
+        + String(item.category || '') + '\u0001'
+        + String(item.categoryType || '') + '\u0001'
+        + String(item.subcategory || item.subCategory || item.sub_category || '') + '\u0001'
+        + String(item.name || item.item || item._name || '') + '\u0001'
+        + (item.isBackpack === true ? '1' : '0');
+    } catch (_) { ck = ''; }
+    if (ck && Object.prototype.hasOwnProperty.call(_catOfItemCache, ck)) return _catOfItemCache[ck];
+    var out = _catOfItemCompute(item);
+    if (ck) {
+      if (_catOfItemCacheN >= 1000) { _catOfItemCache = {}; _catOfItemCacheN = 0; }
+      _catOfItemCache[ck] = out; _catOfItemCacheN++;
+    }
+    return out;
+  }
+
+  function _catOfItemCompute(item) {
     if (!item) return 'Other';
     // The pack leads: it routes to its own main category BEFORE any canonical
     // check, so an Essentials>Pack item is never filed under Essentials.

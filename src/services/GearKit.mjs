@@ -1208,8 +1208,28 @@ function sampleSubcategoryFor(catKey, layer) {
   return byLayer[layer] || '';
 }
 
+// MEMOISED (performance audit 2026-11-22): this is the pack's hottest pure
+// call — every suggestion row asks it on every render, and one pack/unpack
+// press re-renders the whole list. The catalog scan below is linear in SUGGEST,
+// so a bounded memo keyed on BOTH inputs (the resolved name and the layer)
+// removes the repeat without changing a single answer. Pure: no storage, no
+// globals, no mutation — a hit and a miss return the same grams.
+var _estimatedWeightCache = {};
+var _estimatedWeightCacheN = 0;
+var _ESTIMATED_WEIGHT_CACHE_MAX = 1000;
 function estimatedWeight(name, layer) {
   var want = catalogNameFor(name).toLowerCase().trim();
+  var cacheKey = want + '\u0001' + String(layer == null ? '' : layer);
+  if (Object.prototype.hasOwnProperty.call(_estimatedWeightCache, cacheKey)) return _estimatedWeightCache[cacheKey];
+  var remember = function (grams) {
+    if (_estimatedWeightCacheN >= _ESTIMATED_WEIGHT_CACHE_MAX) {
+      _estimatedWeightCache = {};
+      _estimatedWeightCacheN = 0;
+    }
+    _estimatedWeightCache[cacheKey] = grams;
+    _estimatedWeightCacheN++;
+    return grams;
+  };
   if (want) {
     for (var layerKey in SUGGEST) {
       if (!Object.prototype.hasOwnProperty.call(SUGGEST, layerKey)) continue;
@@ -1219,13 +1239,13 @@ function estimatedWeight(name, layer) {
         var entry = bucket[i];
         if (!entry || String(entry.name || '').toLowerCase().trim() !== want) continue;
         var grams = _grams(entry.wt);
-        if (grams > 0) return grams;
+        if (grams > 0) return remember(grams);
       }
     }
   }
   var cls = String(layer == null ? '' : layer);
   var typical = TYPICAL_LAYER_ESTIMATE[cls];
-  return typical != null ? typical : 0;
+  return remember(typical != null ? typical : 0);
 }
 
 // Layer-level typical grams, the fallback when no catalog item matches. THE
