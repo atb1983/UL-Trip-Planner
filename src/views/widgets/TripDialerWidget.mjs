@@ -318,7 +318,7 @@ var TP_CSS = ''
   // A counted badge (meals logged of planned): the one figure in the row that
   // is a ratio, so it wears a chip to read as a counter rather than another
   // measurement. Tabular figures keep the row from shifting as it changes.
-  + '.tp-metric-badge{display:inline-flex;align-items:center;justify-content:center;min-width:34px;padding:1px 6px;border-radius:999px;background:rgba(45,212,191,0.12);border:1px solid rgba(45,212,191,0.28);color:var(--text-primary,#f8fafc);font-family:var(--font-display,"Sora",sans-serif);font-size:10.5px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}'
+  + '.tp-metric-badge{display:inline-flex;align-items:center;justify-content:center;min-width:34px;padding:1px 6px;border-radius:999px;background:none;border:none;color:var(--text-primary,#f8fafc);font-family:var(--font-display,"Sora",sans-serif);font-size:10.5px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}'
   // Resupply chip on the water cell: the legs need water gathered on the way,
   // so the figure is not the whole story. Amber, because it is the same
   // "gather on the way" warning the resupply row states in words.
