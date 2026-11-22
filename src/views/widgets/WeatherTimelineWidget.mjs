@@ -404,6 +404,58 @@ function _isTodayLabel(dateStr) {
   } catch (_) { return false; }
 }
 
+/** True when a day label resolves to a calendar date before today. "Today"
+ *  labels are never past. Year-boundary tolerance handles near-year trips. */
+function _isPastDayLabel(dateStr) {
+  try {
+    var s = String(dateStr || '');
+    if (!s) return false;
+    if (_isTodayLabel(s)) return false;
+    var now = new Date();
+    var todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    var md = s.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2})\b/i);
+    if (md) {
+      var MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+      var mi = MON.indexOf(String(md[1]).toLowerCase());
+      if (mi < 0) return false;
+      var d1 = new Date(now.getFullYear(), mi, parseInt(md[2], 10)).getTime();
+      var diff = d1 - todayStart;
+      if (diff > 183 * 86400000) d1 = new Date(now.getFullYear() - 1, mi, parseInt(md[2], 10)).getTime();
+      else if (diff < -183 * 86400000) d1 = new Date(now.getFullYear() + 1, mi, parseInt(md[2], 10)).getTime();
+      return d1 < todayStart;
+    }
+    var dm = s.match(/\b(\d{1,2})\/(\d{1,2})\b/);
+    if (dm) {
+      var d2 = new Date(now.getFullYear(), parseInt(dm[2], 10) - 1, parseInt(dm[1], 10)).getTime();
+      var diff2 = d2 - todayStart;
+      if (diff2 > 183 * 86400000) d2 = new Date(now.getFullYear() - 1, parseInt(dm[2], 10) - 1, parseInt(dm[1], 10)).getTime();
+      else if (diff2 < -183 * 86400000) d2 = new Date(now.getFullYear() + 1, parseInt(dm[2], 10) - 1, parseInt(dm[1], 10)).getTime();
+      return d2 < todayStart;
+    }
+    return false;
+  } catch (_) { return false; }
+}
+
+/** Remove calendar days before today from a multi-day roster. Demo data and
+ *  rosters with no today/future days are returned unchanged to avoid an empty
+ *  timeline. */
+function _filterPastDays(multiDayData, isDemo) {
+  if (isDemo) return multiDayData || {};
+  var src = multiDayData || {};
+  var keys = Object.keys(src);
+  var out = {};
+  var kept = 0;
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    var d = src[k];
+    if (!d) continue;
+    if (_isPastDayLabel(d.date)) continue;
+    out[k] = d;
+    kept++;
+  }
+  return kept > 0 ? out : src;
+}
+
 /** Events for "now": on the CURRENT day every event whose clock already went
  *  by is dropped — INCLUDING the depart recommendation. It used to re-pin a
  *  passed depart to "Best depart" at the planned time, so an evening card
@@ -2070,6 +2122,7 @@ function mountWeatherTimelineWidget(slotEl, props) {
   _wtWireEnvelopeSync(slotEl, props);
   var multiDayData = _resolveMultiDayData(props);
   var isDemo = _isDemoMode();
+  multiDayData = _filterPastDays(multiDayData, isDemo);
   var currentDay = _wtInitialDayKey(multiDayData);
 
   function render(dayKey) {
@@ -2711,6 +2764,8 @@ export {
   _timeToMin,
   _nowHHMM,
   _isTodayLabel,
+  _isPastDayLabel,
+  _filterPastDays,
   _futureEvents
 };
 
