@@ -115,6 +115,44 @@ globalThis.window = {
   S.setConsumption('2026-06-15', 'Trail Mix', false);
   assert.strictEqual(calls, 1, 'unsubscribed subscriber not called again');
 
+  // ── The ONE composer: a press sets the day's flag AND logs the intake ──
+  // User request 2026-11-22: the timeline's advice row flipped the COMPLETE flag
+  // only, while a widget wrote the log and the flag as two separate steps — so
+  // "what I drank today" depended on which button was pressed.
+  memory['td_hnp_consumption_state'] = null;
+  delete memory['td_hnp_consumption_state'];
+  var journal = {
+    entries: [],
+    appendIntake: function (e) { journal.entries.push(e); return e; },
+    removeIntake: function (c) { journal.removed = c; journal.entries.pop(); return 1; },
+  };
+  window.JournalService = journal;
+  var first = S.logConsumption({
+    dateISO: '2026-06-15', itemName: 'advice-water-1-200', amountMl: 200,
+    underName: 'Drink 200 ml', source: 'activeTripTimeline',
+  });
+  assert.deepStrictEqual(first, { consumed: true, amountMl: 200 },
+    'one press completes the row and logs the drink');
+  assert.strictEqual(S.getConsumption('2026-06-15')['advice-water-1-200'], true,
+    'the day states the row complete');
+  assert.deepStrictEqual(journal.entries[0], {
+    kind: 'water', amountMl: 200, source: 'activeTripTimeline', label: 'Drink 200 ml',
+  }, 'and the intake entry carries its row and its surface');
+
+  var second = S.logConsumption({
+    dateISO: '2026-06-15', itemName: 'advice-water-1-200', amountMl: 200,
+    underName: 'Drink 200 ml', source: 'activeTripTimeline',
+  });
+  assert.strictEqual(second.consumed, false, 'a second press takes the row back');
+  assert.strictEqual(second.amountMl, -200, 'and the drink it logged');
+  assert.strictEqual(journal.removed.label, 'Drink 200 ml', 'scoped to the row it named');
+
+  var noVolume = S.logConsumption({ dateISO: '2026-06-15', itemName: 'advice-electrolyte-1-0' });
+  assert.deepStrictEqual(noVolume, { consumed: true, amountMl: 0 },
+    'a row with no volume is a complete-or-not fact, not a drink');
+  assert.strictEqual(S.logConsumption({ dateISO: '', itemName: 'x' }), null, 'no day, no write');
+  delete window.JournalService;
+
   // ── Null/empty names rejected ──
   assert.strictEqual(S.setConsumption('2026-06-15', '', true), undefined, 'empty name rejected');
   assert.strictEqual(S.setConsumption('2026-06-15', null, true), undefined, 'null name rejected');

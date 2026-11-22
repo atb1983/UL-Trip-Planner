@@ -15444,6 +15444,21 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     tester.assert(/AT_TIMELINE_CAT\[row\.kind\] \|\| 'plan'\) === 'intake'/.test(atViewSrc)
       && /at\.timeline\.onTrailCta', 'Log'\)/.test(atViewSrc),
       'and any intake-category row gets the door, logged entries included');
+    // ONE PRESS, ONE WRITE, AND IT SAYS SO (user request 2026-11-22: "show a
+    // toast when using the ctas and make sure we update the 1 source of truth
+    // place regarding logging water or food … i.e marking a complete"). The row
+    // used to flip the day's COMPLETE flag through `toggleConsumption` and never
+    // write the drink to the intake log — so the plan ticked while the day's
+    // totals stayed empty — and it announced nothing.
+    tester.assert(/intakeStore\.logConsumption\(\{/.test(atViewSrc),
+      'the advice row logs through the consumption store\u2019s composer (flag + intake in one write)');
+    tester.assert(!/intakeStore\.toggleConsumption\(/.test(atViewSrc),
+      'and no longer writes the flag on its own');
+    tester.assert(/at\.timeline\.intakeLogged[\s\S]{0,200}globalShowToast/.test(atViewSrc)
+      || /globalShowToast[\s\S]{0,300}at\.timeline\.intakeLogged/.test(atViewSrc),
+      'and a press answers with a toast naming what was logged');
+    tester.assert(/intakeKind === 'water'\) \? Number\(intakeBits\[3\]\)/.test(atViewSrc),
+      'only the human\u2019s drink adds to the day\u2019s water');
     tester.assert(adviceHost.innerHTML.indexOf('at-tl-row-cta') === -1,
       'before the trip starts no door is offered: the dialog has nothing to log yet');
     tester.assert(/td:hnp-open-ontrail[\s\S]{0,260}focus: trailName, group: trailGroupName/.test(atViewSrc),

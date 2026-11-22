@@ -154,6 +154,58 @@ export function toggleConsumption(dateISO, itemName) {
   return state[String(dateISO)][key];
 }
 
+/**
+ * LOG ONE THING THE READER ATE OR DRANK — the ONE composer for a press.
+ *
+ * A press has always been two facts: the day's plan row is now complete (this
+ * store's flag) and the day's intake log holds what went in
+ * (`JournalService`). Surfaces were each writing their own half — the timeline's
+ * advice row flipped the flag and never logged the drink, while a widget wrote
+ * the log and the flag as two separate steps — so "what I drank today" depended
+ * on which button was pressed (user request 2026-11-22: "make sure we update
+ * the 1 source of truth place regarding logging water or food … i.e marking a
+ * complete").
+ *
+ * opts:
+ *   dateISO    the day (required)
+ *   itemName   the plan row this press answers (required — it is the flag's key)
+ *   consumed   the target state; omitted = toggle
+ *   amountMl   what the row states, so the intake log counts it (water only)
+ *   underName  the row's name in the intake log (defaults to itemName)
+ *   source     the writing surface's own tag (defaults to `hnp`)
+ *
+ * Returns `{ consumed, amountMl }`: the flag as stored, and the millilitres the
+ * log actually gained (0 when the row states no volume or the log is absent).
+ */
+export function logConsumption(opts) {
+  var o = opts && typeof opts === 'object' ? opts : {};
+  var day = String(o.dateISO || '');
+  var name = _normName(o.itemName);
+  if (!day || !name) return null;
+  var wasOn = getConsumption(day)[name] === true;
+  var consumed = (o.consumed === undefined) ? !wasOn : o.consumed === true;
+  var flag = setConsumption(day, name, consumed) === true;
+  var amountMl = Math.round(Number(o.amountMl) || 0);
+  var logged = 0;
+  if (amountMl > 0) {
+    var J = (typeof window !== 'undefined') ? window.JournalService : null;
+    var label = _normName(o.underName) || name;
+    var source = _normName(o.source) || 'hnp';
+    try {
+      if (J && consumed && typeof J.appendIntake === 'function') {
+        J.appendIntake({ kind: 'water', amountMl: amountMl, source: source, label: label });
+        logged = amountMl;
+      } else if (J && !consumed && typeof J.removeIntake === 'function') {
+        // Removing a press takes back the drink it logged — one entry, so a
+        // second press walks back a second press rather than the whole day.
+        J.removeIntake({ kind: 'water', amountMl: amountMl, source: source, label: label, limit: 1 });
+        logged = -amountMl;
+      }
+    } catch (_) { logged = 0; }
+  }
+  return { consumed: flag, amountMl: logged };
+}
+
 /** Read the entire document (callers that need every day). */
 export function getConsumptionState() {
   return _read();
@@ -235,6 +287,7 @@ if (typeof window !== 'undefined') {
     getConsumedItems: getConsumedItems,
     getNotConsumedItems: getNotConsumedItems,
     getConsumptionCount: getConsumptionCount,
+    logConsumption: logConsumption,
     resetConsumption: resetConsumption,
     subscribe: subscribe,
   };
