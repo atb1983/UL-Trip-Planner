@@ -15377,6 +15377,34 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       'a resupply advice row is marked as one when the row class is built');
     tester.assert(/at-tl-resupply-tag[\s\S]{0,200}at\.timeline\.resupplyTag/.test(atViewSrc),
       'and its tag is a translated word, not a glyph alone');
+    // THE AMOUNT IS ON THE ROW (user request 2026-11-22): the advice used to
+    // name the errand and nothing else, so its size lived only in the planner.
+    // The leg's own shortfalls ride the label now — and they ride `vars`, never
+    // `amountMl`, so the row's log key is the same one it already had.
+    var rsCalc = w.HydrationScenarioCalculator;
+    var rsPrevTripPlan = rsCalc.tripPlanResult;
+    rsCalc.tripPlanResult = function () {
+      return {
+        totalWater: 2, humanWater: 2, perPersonWaterRate: 0.5,
+        resupply: {
+          totalResupplyPoints: 1,
+          legsNeedingResupply: [
+            { nextStopLabel: 'Spring', waterShortfallL: 1.5, foodShortfallKg: 0.4 },
+          ],
+        },
+      };
+    };
+    var rsHost = { innerHTML: '' };
+    w.atRenderBriefingTimeline(
+      { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? rsHost : null; } },
+      adviceDraft,
+      { startedAt: Date.parse('2026-11-16T08:05:00') });
+    rsCalc.tripPlanResult = rsPrevTripPlan;
+    tester.assert(rsHost.innerHTML.indexOf('1.5 L') !== -1 && rsHost.innerHTML.indexOf('0.4 kg') !== -1,
+      'the resupply row states the leg shortfall it is asking for (got '
+        + String(rsHost.innerHTML).slice(0, 400) + ')');
+    tester.assert(/data-at-tl-intake="advice-resupply-[0-9]+-0"/.test(rsHost.innerHTML),
+      'and keeps its existing log key, so a row already ticked stays ticked');
     // The same rule governs the PLACE rows: a destination before departure
     // states where the trip goes, and offers no check-in it could not record.
     var placeDraft = {
