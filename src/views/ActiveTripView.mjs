@@ -10353,13 +10353,16 @@ function atTimelineHostClick(ev) {
     var trailDoor = target.closest('[data-at-tl-ontrail]');
     if (trailDoor) {
       var trailName = (trailDoor.getAttribute && trailDoor.getAttribute('data-at-tl-ontrail')) || '';
+      var trailGroupName = (trailDoor.getAttribute && trailDoor.getAttribute('data-at-tl-ontrail-group')) || '';
       try { if (ev.preventDefault) ev.preventDefault(); } catch (_) {}
       try { if (ev.stopPropagation) ev.stopPropagation(); } catch (_) {}
       var trailSent = false;
       try {
         if (typeof document !== 'undefined' && typeof document.dispatchEvent === 'function'
             && typeof CustomEvent === 'function') {
-          document.dispatchEvent(new CustomEvent('td:hnp-open-ontrail', { detail: { focus: trailName } }));
+          document.dispatchEvent(new CustomEvent('td:hnp-open-ontrail', {
+            detail: { focus: trailName, group: trailGroupName }
+          }));
           trailSent = true;
         }
       } catch (_) { trailSent = false; }
@@ -11507,22 +11510,35 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
             + innerHtml + '</button>'
           : '<div class="' + rowCls + '" data-at-tl-at="' + Number(row.at) + '" data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '">'
             + innerHtml + '</div>');
-      // A HOVER DOOR ON THE ROW THAT NAMES A THING (user request 2026-11-22). A
-      // food advice row names the meal, so the dialog can land on that meal's
-      // row; a water or resupply row names nothing a list row could be picked
-      // by, so it gets no door rather than one that highlights nothing.
+      // A HOVER DOOR ON EVERY ADVICE ROW (user request 2026-11-22: water and
+      // resupply included, "highlighting their group instead of an item"). A
+      // food row names the meal, so the dialog lands on that meal's row; a water
+      // or resupply row names nothing a single list row could be picked by, so
+      // it names the BLOCK that answers it — the water group, the supply card —
+      // and the dialog rings that. No trip, no door: before departure the dialog
+      // prints its not-started state and there is nothing to highlight.
       var trailFocus = '';
-      if (row.kind === 'intakeAdvice' && String((row.vars && row.vars.kind) || '') === 'food') {
-        trailFocus = String((row.vars && row.vars.label) || '').trim();
+      var trailGroup = '';
+      var adviceKindNow = String((row.vars && row.vars.kind) || '');
+      if (row.kind === 'intakeAdvice' && tripHasStarted) {
+        if (adviceKindNow === 'food') trailFocus = String((row.vars && row.vars.label) || '').trim();
+        else if (adviceKindNow === 'water') trailGroup = 'water';
+        else if (adviceKindNow === 'resupply') trailGroup = 'supply';
       }
       // The row is a <button>, so the CTA is its SIBLING inside a positioning
       // host — a button inside a button is not markup a parser honours, and the
       // log line's own grid must not change.
-      var rowWithDoor = trailFocus
+      var trailDoorAttr = trailFocus
+        ? ' data-at-tl-ontrail="' + escapeHtml(trailFocus) + '"'
+        : (trailGroup ? ' data-at-tl-ontrail-group="' + escapeHtml(trailGroup) + '"' : '');
+      var trailDoorAria = trailFocus
+        ? _atT('at.timeline.onTrailAria', 'Open the on-trail log for {name}', { name: trailFocus })
+        : _atT('at.timeline.onTrailHint', 'Open the on-trail log');
+      var rowWithDoor = trailDoorAttr
         ? '<div class="at-tl-row-host">' + rowHtml
-          + '<button type="button" class="at-tl-row-cta" data-at-tl-ontrail="' + escapeHtml(trailFocus) + '"'
+          + '<button type="button" class="at-tl-row-cta"' + trailDoorAttr
           + ' title="' + escapeHtml(_atT('at.timeline.onTrailHint', 'Open the on-trail log')) + '"'
-          + ' aria-label="' + escapeHtml(_atT('at.timeline.onTrailAria', 'Open the on-trail log for {name}', { name: trailFocus })) + '">'
+          + ' aria-label="' + escapeHtml(trailDoorAria) + '">'
           + escapeHtml(_atT('at.timeline.onTrailCta', 'On trail')) + '</button>'
           + '</div>'
         : rowHtml;
