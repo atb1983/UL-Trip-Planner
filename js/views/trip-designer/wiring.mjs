@@ -803,17 +803,31 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
       // trip" phrasing primes the user for the view swap so the transition
       // doesn't read as "the form vanished".
     }
-    // Deploy fanfare (user request): a trip that clears readiness and hands the
-    // user over to the Active Trip says so out loud, with the celebratory
-    // 'fanfare' rather than the generic chime — this is a distinct milestone,
-    // not another save. `NotificationCenter.playSound` IS the sound preference
-    // (it owns `td_sound_enabled` and returns false for a muted user), so a
-    // second check of that key here would be a second owner of the same answer.
-    // Audio must never break the handoff, hence the guard.
+    // Deploy sound (user request): a trip that clears readiness and hands the
+    // user over to the Active Trip says so out loud. WHICH sound is the
+    // statement: every required field green earns the 'ready' landing (a
+    // four-note D-major figure no other moment uses — user request 2026-11-22:
+    // "if all green when we create the trip we need a distinct sound … it must
+    // be different than any others"), while anything else keeps the
+    // celebratory 'fanfare'. Sounds belong to the Notifications plugin, so with
+    // it switched off the trip still creates, silently.
+    // `NotificationCenter.playSound` IS the sound preference (it owns
+    // `td_sound_enabled` and returns false for a muted user), so a second check
+    // of that key here would be a second owner of the same answer. Audio must
+    // never break the handoff, hence the guard.
     try {
-      if (typeof window !== 'undefined' && window.NotificationCenter &&
+      var _tdAllGreen = false;
+      try {
+        _tdAllGreen = (typeof tdAllRequiredComplete === 'function')
+          ? !!tdAllRequiredComplete(state) : false;
+      } catch (_) { _tdAllGreen = false; }
+      var _tdSoundOn = true;
+      try {
+        if (typeof tdIsPluginEnabled === 'function') _tdSoundOn = !!tdIsPluginEnabled('notifications');
+      } catch (_) { _tdSoundOn = true; }
+      if (_tdSoundOn && typeof window !== 'undefined' && window.NotificationCenter &&
           typeof window.NotificationCenter.playSound === 'function') {
-        window.NotificationCenter.playSound('fanfare');
+        window.NotificationCenter.playSound(_tdAllGreen ? 'ready' : 'fanfare');
       }
     } catch (_) { /* silent when audio is unavailable */ }
     // Flip to deployed mode (cyan).
