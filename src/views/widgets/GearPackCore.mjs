@@ -393,7 +393,8 @@
       // published subject a plan ghost outside it does not count. A user's OWN
       // ghost (an item with no closet twin) is unaffected: that row is theirs
       // and the pack draws it.
-      if (_drawnSubjectPublished && !drawnKeys[_normGearName(g)] && gearPackIsPlanRow(g)) continue;
+      if (_drawnSubjectPublished && !drawnKeys[_normGearName(g)]
+          && (gearPackIsPlanRow(g) || gearPackIsHydrationPlanName(g))) continue;
       // …AND THE PLACEHOLDER THE LIST REFUSES TO PAINT. `_mergeGhostRows` skips
       // a ghost whose checklist entry is explicitly unticked (the user said
       // "not in the bag"), so the map holds an entry with no row anywhere:
@@ -1135,6 +1136,10 @@ function _ghostRow(name, entry) {
     // demote it — see the "packed wins from either side" contract.
     var explicitlyUnpacked = _untickedKeySet(map);
     var universe = opts.universe || _gearUniverse({ planItems: plan, ghosts: ghosts, closetItems: opts.closetItems });
+    // The rows the list actually drew, when a mount has published them. A
+    // checklist entry outside this set has no row to tick; see the plan-row
+    // rule in the leftovers loop below.
+    var drawnSubjectSet = gearPackDrawnSubjectSet() || {};
     var packed = 0;
     // The rows a press would still have to tick, named from the SAME universe
     // and the SAME rules as the counts beside them. Surfaces that name what is
@@ -1178,6 +1183,17 @@ function _ghostRow(name, entry) {
         // 18-row list (user report: "if hydration and meals is disabled, the
         // gear checklist is counting the 2 elements that are not shown").
         if (!_isCookHydrationPluginEnabled()
+            && (gearPackIsPlanRow(k) || gearPackIsHydrationPlanName(k))) continue;
+        // …AND A PLAN ROW THE PLAN NO LONGER DRAWS. The planner's rows carry
+        // their AMOUNT in the name ("Water Carry 0.9L"), so a new amount leaves
+        // the previous twin in the checklist with no row to tick: after Pack
+        // all the card read every row ticked on screen beside a "30/34 packed"
+        // pill, the four strays being plan rows from the old amount (user
+        // report 2026-11-22). The DRAWN subject is the test — the same rule the
+        // ghost loop above applies — and a PACKED twin still counts, because
+        // that row is real and only the list stopped drawing it.
+        if (_drawnSubjectPublished && packedKeys[k] !== true
+            && !drawnSubjectSet[k]
             && (gearPackIsPlanRow(k) || gearPackIsHydrationPlanName(k))) continue;
         // …and the trip-shape gate, on the same rule the LIST draws with. A
         // day trip hides Sleep and Shelter, so a leftover checklist entry for
@@ -2559,7 +2575,11 @@ function _ghostRow(name, entry) {
   // "Electrolyte Tabs x2"), so a base-prefix match is the honest test — and
   // `_normGearName` already removed the spaces and punctuation those names
   // differ by.
-  var HYDRATION_PLAN_BASES = ['water carry', 'electrolyte tabs', 'pet water', 'pet food'];
+  // `food rations` is the fourth family: the row's name carries its amount too,
+  // so a re-plan leaves "Food Rations 0.10kg" behind with no row to draw — the
+  // last stray in a pack whose every on-screen row was ticked (user report
+  // 2026-11-22: "30/34 packed" beside a fully ticked 30-row list).
+  var HYDRATION_PLAN_BASES = ['water carry', 'electrolyte tabs', 'pet water', 'pet food', 'food rations'];
   function gearPackIsHydrationPlanName(name) {
     var n = _normGearName(name);
     if (!n) return false;

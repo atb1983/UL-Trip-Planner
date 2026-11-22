@@ -327,6 +327,43 @@ async function runTests() {
         + stale.api.gearPackChecklistProgress().total + ')');
   });
 
+  // THE OLD AMOUNT'S TWIN (user report 2026-11-22: every row in the checklist
+  // ticked — "30/30" on screen — beside a "30/34 packed" pill). A plan row's
+  // name carries its amount, so re-planning leaves the previous name in
+  // `td_gear_checklist` with no row to tick. Counting it made the fraction
+  // unreachable; the drawn subject decides, and a PACKED twin still counts.
+  await tester.group('a stale plan amount the list no longer draws is out of the denominator', (t) => {
+    const staleTwins = buildCore({
+      storage: {
+        'td_gear_closet': JSON.stringify([{ name: 'Tent', category: 'Shelter', weight: 1200 }]),
+        'td_gear_checklist': JSON.stringify({
+          Tent: true,
+          'Water Carry 0.9L': true,
+          'Water Carry 0.3L': false,
+          'Food Rations 0.10kg': false,
+        }),
+      },
+      lastApiResult: { totalList: [{ name: 'Tent', category: 'Shelter', weight: 1200 }] },
+    });
+    staleTwins.api._setRenderedSubjectRows([{ name: 'Tent' }, { name: 'Water Carry 0.9L' }]);
+    const p = staleTwins.api.gearPackChecklistProgress();
+    t.assert(p.total === 2 && p.packed === 2,
+      'the two drawn rows are the whole pack — the old-amount twins are not in it (got '
+        + p.packed + '/' + p.total + ': ' + JSON.stringify(p.unpacked) + ')');
+
+    const packedTwin = buildCore({
+      storage: {
+        'td_gear_closet': JSON.stringify([{ name: 'Tent', category: 'Shelter', weight: 1200 }]),
+        'td_gear_checklist': JSON.stringify({ Tent: true, 'Water Carry 0.3L': true }),
+      },
+      lastApiResult: { totalList: [{ name: 'Tent', category: 'Shelter', weight: 1200 }] },
+    });
+    packedTwin.api._setRenderedSubjectRows([{ name: 'Tent' }]);
+    t.assert(packedTwin.api.gearPackChecklistProgress().total === 2,
+      'a PACKED old-amount row is still a row of the pack (got '
+        + packedTwin.api.gearPackChecklistProgress().total + ')');
+  });
+
   // The same class of lie, one gate over: a DAY trip hides Sleep and Shelter, so
   // a leftover checklist entry for either is a row no list draws and no tick can
   // reach. Counting it left the badge at "24 of 27 packed" over a 24-row pack
