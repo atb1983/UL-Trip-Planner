@@ -1389,6 +1389,40 @@ await tester.group('the NOT-IN-CLOSET warning has MOVED to the pack advisory (no
       'clearing a heavy pack does NOT fire the Dialed toast');
   });
 
+  // The weight card's badge counts `gearPackChecklistProgress` — the checklist
+  // ∪ the plan's derived rows — while its old Pack All called the mutation with
+  // NO names, and that branch packs Core's gear universe, a collection with no
+  // plan rows in it. So the badge promised "4 remaining" and the Water Carry /
+  // Electrolyte Tabs / Pet Water / Pet Food the card lists stayed unticked (user
+  // report: "doesn't pack the water why? pack all should pack everything that is
+  // in the gear checklist"). The press now asks the checklist widget's own bulk
+  // write, the one that reads the drawn rows.
+  await tester.group('wiring: Pack All packs the plan rows the badge counts', (t) => {
+    const sb = buildSandbox({
+      lastApiResult: { totalList: [{ name: 'Tent', weight: 1200, weightType: 'carry' }] },
+      storage: {},
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    // The checklist widget publishes `window.gearPackChecklistProgress` as a
+    // CALLABLE bridge with properties (its progress read is the function). This
+    // card's progress row reads the imported Core seam, so the stub stands in
+    // for the widget that would be mounted beside it.
+    let bridgeCalls = 0;
+    const bridgeStub = function () { return { packed: 0, total: 4, pct: 0 }; };
+    bridgeStub.packAll = function () {
+      bridgeCalls++;
+      return { count: 4 };
+    };
+    sb.sandbox.window.gearPackChecklistProgress = bridgeStub;
+    const slot = buildMockSlot({ wire: true });
+    sb.sandbox.window.mountGearWeightWidget(slot);
+    slot._handlers['[data-gw-pack-all]']._handlers.click();
+    t.assert(bridgeCalls === 1,
+      'Pack All asks the checklist pack\u2019s bulk write (the list with the plan rows drawn in it); calls: ' + bridgeCalls);
+    t.assert(!sb.storage['td_gear_checklist'],
+      'and does not fall through to the name-less mutation, which packs the gear universe instead of the list on screen');
+  });
+
   await tester.group('wiring: Pack All / Unpack All / Confirm CTA mutate pack state via canonical seams', (t) => {
     const sb = buildSandbox({
       lastApiResult: {
