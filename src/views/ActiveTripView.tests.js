@@ -6436,6 +6436,35 @@ tester.group('Group 24-Z — pack weight reads the packed checklist, not the clo
   tester.assert(fpA === fpFor('2026-09-10'),
     'the same window fingerprints identically (a stable list gives a stable fingerprint)');
 
+  // ── A refetched forecast does not revoke the acknowledgment ───────────
+  // The fingerprint named the advisory TITLE, numbers included. The forecast
+  // is refetched on the next boot, so the same hazard re-rendered as "gusts to
+  // 48 km/h" instead of "…52 km/h" and the user's acknowledgment was silently
+  // revoked — they acknowledged, restarted, and got the warning back (user
+  // report 2026-11-22). Identity is the hazard FAMILY; the magnitude is not.
+  function fpForWind(wind) {
+    const w2 = makeDefaultSandboxWindow();
+    w2.__tdWeatherService = {
+      getWeatherData: function () {
+        const d = new Date('2026-09-10T12:00');
+        const dt = Math.floor(d.getTime() / 1000);
+        return { current: { temp: 20, wind: wind, rain: 0, uvi: 2 }, days: [{ dt: dt, peak: { wind: wind, rain: 0, uvi: 2, temp: 20 } }] };
+      },
+    };
+    const sb2 = runOrchestratorInSandbox(w2);
+    sb2.window.localStorage.setItem('td_shell_designer_draft',
+      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-09-10', intensity: 'high', crew: 'solo', durationDays: 1 }));
+    return sb2.window.atHazardFingerprint();
+  }
+  const fpCalm = fpForWind(45);
+  const fpWindy = fpForWind(58);
+  tester.assert(/gusts to 45/.test(fpCalm) === false && /gusts to 58/.test(fpWindy) === false,
+    'the interpolated magnitude is not part of the fingerprint (got "' + fpCalm + '" vs "' + fpWindy + '")');
+  tester.assert(fpCalm === fpWindy,
+    'a refetched forecast of the same hazard family keeps the acknowledgment (got "' + fpCalm + '" vs "' + fpWindy + '")');
+  tester.assert(/High winds/.test(fpWindy),
+    'the hazard family still names the hazard it graded (got "' + fpWindy + '")');
+
   // Night safety: the Safety category is real darkness math (user request
   // 2026-08 — no hardcoded 100/100). Late-night start → deduction.
   r = sc.sb.window.atComputeTripScore({ intensity: 'mod', origin: 'Mock City', crew: 'solo', durationDays: 1, startDate: '2026-08-23T23:30' });

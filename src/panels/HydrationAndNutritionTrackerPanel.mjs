@@ -3218,9 +3218,17 @@
    * only for a figure no row states (food is the meals' own subject).
    */
   function _heroFigures(scen) {
+    // ONE kcal reading for every surface: `totalCalories` is the aggregate, but
+    // a stored/frozen scenario can carry the human figure and no aggregate (the
+    // journal and the Active Trip both read `humanCalories` first). The hero
+    // printed the aggregate alone, so such a trip stated "0" kcal beside a
+    // non-zero "Food to pack" — food with no energy in it (user report
+    // 2026-11-22: "0 total kcal ??").
+    var kcalAggregate = scen ? Number(scen.totalCalories) || 0 : 0;
+    if (scen && !(kcalAggregate > 0)) kcalAggregate = Number(scen.humanCalories) || 0;
     var out = {
       water: scen ? Number(scen.totalWater || 0) : 0,
-      kcal: scen ? Math.round(Number(scen.totalCalories || 0)) : 0,
+      kcal: Math.round(kcalAggregate),
       tabs: scen ? Number(scen.electrolytes || 0) : 0,
       foodKg: scen ? Number(scen.foodKg || 0) : 0,
       petWater: scen ? Number(scen.petWater || 0) : 0,
@@ -3253,7 +3261,12 @@
   function _planHeroHtml(sub, scen, chosen) {
     var fig = _heroFigures(scen);
     var water = scen ? Number(fig.water).toFixed(1) + ' L' : '—';
-    var kcal = scen ? Number(fig.kcal).toLocaleString() : '—';
+    // ZERO KILOCALORIES IS NOT A RECOMMENDATION. A trip with nothing to eat is
+    // an uncomputed scenario, not a plan for 0 kcal, so the tile says so the
+    // way it already does when there is no scenario at all — a bare "0" read
+    // as an answer (user report 2026-11-22: "0 total kcal ??").
+    var kcalNum = Math.round(Number(fig.kcal) || 0);
+    var kcal = (scen && kcalNum > 0) ? kcalNum.toLocaleString() : '—';
     var tabs = scen ? String(fig.tabs) : '—';
     var food = scen ? Number(fig.foodKg).toFixed(2) + ' kg' : '—';
     var petWater = scen && fig.petWater ? Number(fig.petWater).toFixed(1) + ' L' : null;

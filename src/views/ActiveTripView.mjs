@@ -22117,7 +22117,18 @@ function atHazardFingerprint() {
       if (!title) continue;
       if (a.severity !== 'high' && a.severity !== 'med') continue;
       if (a.outsideTrip) continue;
-      var row = String(a.severity || '') + '|' + title + '|' + (a.dateKey || a.dateISO || '');
+      // The MAGNITUDE is not the identity. Advisory titles interpolate the
+      // forecast's own numbers ("gusts to 52 km/h", "up to 31°C"), and the
+      // forecast is refetched on the next boot: the same hazard on the same
+      // trip day re-renders as "gusts to 48 km/h", the fingerprint differs, and
+      // the acknowledgment the user already gave is revoked — so they reviewed
+      // the hazards, restarted the app and got the same five warnings back
+      // (user report 2026-11-22). The identity is the hazard FAMILY (the stable
+      // leading clause before the em-dash) on the day it hits. Severity, the
+      // day and the trip window still contribute, so a different hazard, a
+      // re-attributed hazard or a moved trip still asks again.
+      var family = title.split(/\s+[\u2014\u2013-]\s+/)[0].trim() || title;
+      var row = String(a.severity || '') + '|' + family + '|' + (a.dateKey || a.dateISO || '');
       if (seen[row]) continue;
       seen[row] = true;
       parts.push(row);
