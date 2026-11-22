@@ -137,7 +137,7 @@ function gearPackMissingMandatory() {
 // Single source of truth for the hydration scenario (AGENTS.md §8 services):
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
 // Hydration & Nutrition planner runs, so checklist and card never drift.
-import { readTripDraftScenario, calculateScenario, deriveHydrationRows, frozenTripResult, tripPlanResult, sandboxPlanResult, readPlanAdjust, applyPlanAdjust } from '/js/services/HydrationScenario.mjs';
+import { readTripDraftScenario, calculateScenario, deriveHydrationRows, frozenTripResult, tripPlanResult, readPlanAdjust, applyPlanAdjust } from '/js/services/HydrationScenario.mjs';
 import { FocusTrap } from '/js/focus-trap.mjs';
 import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
 import { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, renderGearPackEditFooter, deadWeightFilterActive, deadWeightSortActive, deadWeightSummary, discoverVisiblePackNames, packListCounts } from '/js/widgets/GearPackEditModal.mjs';
@@ -322,7 +322,16 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     var sig = _gpHydScenarioSig(scen);
     // The planner's own announcement, while the scenario it was computed from is
     // still this one — the freshest statement of the plan there is.
+    // A SANDBOX ANNOUNCEMENT IS A DASHBOARD'S ANSWER (user report 2026-11-22:
+    // the pack "is showing again the hydration and nutrition meal's simulation
+    // data"). The simulator's plan is marked (`_sandbox`), and only the planner
+    // marked it as THIS trip's (`detail.trip`) may stand in for trip rows — a
+    // dialled "what if" (four people, two pets, seven days) is not a packing
+    // list for the walk in front of the reader.
+    var _announcedSim = false;
+    try { _announcedSim = !!(_gpHydLastResult && _gpHydLastResult._sandbox === true); } catch (_) { _announcedSim = false; }
     if (_gpHydLastResult && _gpHydResultSig && sig && _gpHydResultSig === sig
+        && (!_announcedSim || _gpHydLastResultTrip)
         && (!_gpInTrip() || _gpHydLastResultTrip)) {
       // …WITH THE USER'S STEPPED AMOUNTS APPLIED. The announcement states the
       // engine's plan for this trip; the figures the reader stepped into the
@@ -362,13 +371,15 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       // simulator's figures in the trip's checklist (user instruction
       // 2026-11-22: "never carry the dashboard hydration simulation data into
       // the active trip").
-      if (!_gpInTrip()) {
-        // The ONE sandbox resolver (`HydrationScenario.sandboxPlanResult`): it
-        // refuses while a trip runs and marks what it returns, so the simulator
-        // cannot be imported here even if this gate is ever removed.
-        var sandboxPlan = (typeof sandboxPlanResult === 'function') ? sandboxPlanResult(draft) : null;
-        if (sandboxPlan && typeof sandboxPlan === 'object') return sandboxPlan;
-      }
+      // …AND THE SIMULATOR IS NEVER ASKED HERE AT ALL (user report 2026-11-22).
+      // This block used to fall through to `sandboxPlanResult` whenever the pack
+      // was not inside a trip, so the DASHBOARD checklist was built from the
+      // dialled scenario: "Water Carry 70.9L", "Electrolyte Tabs x142",
+      // "Pet Water 41.4L" — four people, two pets and seven days of a what-if,
+      // asked of someone packing a bag. The simulator belongs to the planner card
+      // that offers the controls (`HydrationTrackerFullWidget`), and a gear list
+      // follows the TRIP's plan (`tripPlanResult`), which on a dashboard is the
+      // engine on this draft — the same answer the card states there.
       var plan = tripPlanResult(draft);
       if (plan && typeof plan === 'object') return plan;
     } catch (_) { /* no plan seam → the engine on the scenario below */ }

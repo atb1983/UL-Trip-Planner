@@ -15621,14 +15621,15 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'so the announcement cannot re-quote the engine over the plan again');
   });
 
-  // …AND THE DIALED SCENARIO IS THE ANSWER EVEN BEFORE THE PLANNER HAS
-  // ANNOUNCED IT (user report 2026-11-22: the hydration orb stated 1,1 L while
-  // the checklist drew "Water Carry 0.9L", and opening the planner "fixed" it —
-  // only the planner's announcement carried the dialled scenario into this pack,
-  // so a reload put the draft's figure back). The card resolves a saved
-  // dashboard scenario BEFORE the trip draft; the pack now asks the same three
-  // questions in the same order, so a cold mount cannot state the other answer.
-  await tester.group('the pack states the dialled scenario the hydration card shows', (t) => {
+  // …AND THE SIMULATOR IS NEVER THE PACK'S ANSWER (user report 2026-11-22: "it
+  // is showing again the hydration and nutrition meal's simulation data" — the
+  // section asked for "Water Carry 70.9L", "Electrolyte Tabs x142" and "Pet
+  // Water 41.4L": four people, two pets and seven days of a what-if). The
+  // dialled scenario belongs to the planner CARD that offers the controls; a
+  // packing list follows the TRIP's plan (`tripPlanResult` → the engine on this
+  // draft on a dashboard), so the two surfaces can differ by design. The pack
+  // used to ask the sandbox whenever no trip was running.
+  await tester.group('the pack never states the dialled dashboard simulation', (t) => {
     const draft = { origin: 'Sierra', durationDays: 1, nights: 0, activity: 'hiking', tempLow: 8, tempHigh: 18 };
     const sb = buildSandbox({
       storage: {
@@ -15636,25 +15637,41 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
         'td_gear_checklist': JSON.stringify({}),
         'td_shell_designer_draft': JSON.stringify(draft),
         'td_hydration_scenario': JSON.stringify({
-          activity: 'hiking', intensity: 'hard', temperature: 'hot', partySize: 1, resupplyDays: 1,
+          activity: 'hiking', intensity: 'hard', temperature: 'hot',
+          partySize: 4, companionWeight: 80, resupplyDays: 7, pets: 2,
         }),
       },
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
-    const drawn = (String(slot._innerHTML).match(/Water Carry [\d.]+L/) || ['none'])[0];
+    const html = String(slot._innerHTML);
+    const drawn = (html.match(/Water Carry [\d.]+L/) || ['none'])[0];
     const dialled = sb.sandbox.splitConsumables(
       sb.sandbox.calculateScenario(sb.sandbox.dashboardScenario(draft))
     ).humanWaterL;
-    const draftOnly = sb.sandbox.splitConsumables(
+    const tripPlan = sb.sandbox.splitConsumables(
       sb.sandbox.calculateScenario(sb.sandbox.readTripDraftScenario())
     ).humanWaterL;
-    t.assert(Math.abs(dialled - draftOnly) > 0.05,
-      'precondition: the dialled scenario and the bare draft state different water ('
-        + dialled + ' vs ' + draftOnly + ')');
-    t.assert(drawn === 'Water Carry ' + dialled.toFixed(1) + 'L',
-      'the checklist states the card\u2019s dialled figure (got ' + drawn + ')');
+    t.assert(Math.abs(dialled - tripPlan) > 0.05,
+      'precondition: the dialled what-if and the draft\u2019s own plan differ ('
+        + dialled + ' vs ' + tripPlan + ')');
+    t.assert(drawn === 'Water Carry ' + tripPlan.toFixed(1) + 'L',
+      'the checklist states the trip\u2019s own plan (got ' + drawn + ')');
+    t.assert(drawn !== 'Water Carry ' + dialled.toFixed(1) + 'L',
+      'and never the simulator\u2019s figure (' + dialled.toFixed(1) + ' L)');
+
+    // The same rule for an ANNOUNCEMENT: a result the planner marked as the
+    // sandbox (`_sandbox`) is a dashboard answer, so it may not rewrite the
+    // pack's rows either.
+    sb.emitDoc('td:hydration-changed', {
+      result: { humanWater: dialled, totalWater: dialled, electrolytes: 142, foodKg: 6.96, _sandbox: true },
+    });
+    const afterAnnounce = String(slot._innerHTML);
+    t.assert(afterAnnounce.indexOf('Water Carry ' + dialled.toFixed(1) + 'L') === -1,
+      'an announced sandbox cannot put its litres back on the list');
+    t.assert(afterAnnounce.match(/Water Carry [\d.]+L/)[0] === 'Water Carry ' + tripPlan.toFixed(1) + 'L',
+      'the trip plan still answers after the announcement');
   });
 
   // …AND THE SANDBOX NEVER REACHES A TRIP (user instruction 2026-11-22: "never
