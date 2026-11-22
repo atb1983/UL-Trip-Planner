@@ -242,22 +242,23 @@
    * @returns {string} body HTML to pass to globalShowSharedModal({bodyHtml: ...})
    */
   function globalBuildPastLogsBody() {
+    const _pt = (k, f) => (window.globalT && window.globalT(k, f)) || f;
     return `
       <div class="past-trip-logs-body">
         <div class="logs-search-wrapper">
           <div class="logs-search-input-wrap">
             <span class="logs-search-icon" aria-hidden="true">🔍</span>
-            <input type="text" id="logs-search-input" class="logs-search-input search-input-canonical" placeholder="Search by location, notes, or gear..." aria-label="Search past trip logs" oninput="window.globalFilterTripLogs(this.value); window.globalToggleSearchClear(this.value);">
-            <button id="logs-search-clear" class="logs-search-clear hidden" type="button" aria-label="Clear search" onclick="window.globalClearLogSearch()">&times;</button>
+            <input type="text" id="logs-search-input" class="logs-search-input search-input-canonical" placeholder="${_pt('panel.pastLogs.searchPlaceholder', 'Search by location, notes, or gear...')}" aria-label="${_pt('panel.pastLogs.searchAria', 'Search past trip logs')}" oninput="window.globalFilterTripLogs(this.value); window.globalToggleSearchClear(this.value);">
+            <button id="logs-search-clear" class="logs-search-clear hidden" type="button" aria-label="${_pt('panel.pastLogs.clearSearch', 'Clear search')}" onclick="window.globalClearLogSearch()">&times;</button>
           </div>
-          <select id="logs-sort-select" class="logs-sort-select" onchange="window.globalSortTripLogs()" aria-label="Sort past trip logs">
-            <option value="date">📅 Sort by Date</option>
-            <option value="distance">📏 Sort by Distance</option>
-            <option value="score">🛡️ Sort by Safety Score</option>
+          <select id="logs-sort-select" class="logs-sort-select" onchange="window.globalSortTripLogs()" aria-label="${_pt('panel.pastLogs.sortAria', 'Sort past trip logs')}">
+            <option value="date">${_pt('panel.pastLogs.sortDate', '📅 Sort by Date')}</option>
+            <option value="distance">${_pt('panel.pastLogs.sortDistance', '📏 Sort by Distance')}</option>
+            <option value="score">${_pt('panel.pastLogs.sortScore', '🛡️ Sort by Safety Score')}</option>
           </select>
-          <div class="logs-view-toggle" role="group" aria-label="View mode">
-            <button onclick="window.globalSetLogsViewMode('card')" id="logs-view-card" class="view-mode-btn" title="Gallery View" aria-label="Gallery view" aria-pressed="true">🎴</button>
-            <button onclick="window.globalSetLogsViewMode('list')" id="logs-view-list" class="view-mode-btn" title="Timeline View" aria-label="Timeline view" aria-pressed="false">📝</button>
+          <div class="logs-view-toggle" role="group" aria-label="${_pt('panel.pastLogs.viewMode', 'View mode')}">
+            <button onclick="window.globalSetLogsViewMode('card')" id="logs-view-card" class="view-mode-btn" title="${_pt('panel.pastLogs.galleryView', 'Gallery view')}" aria-label="${_pt('panel.pastLogs.galleryView', 'Gallery view')}" aria-pressed="true">🎴</button>
+            <button onclick="window.globalSetLogsViewMode('list')" id="logs-view-list" class="view-mode-btn" title="${_pt('panel.pastLogs.timelineView', 'Timeline view')}" aria-label="${_pt('panel.pastLogs.timelineView', 'Timeline view')}" aria-pressed="false">📝</button>
           </div>
         </div>
         <div id="logs-list-container" class="logs-list"></div>
