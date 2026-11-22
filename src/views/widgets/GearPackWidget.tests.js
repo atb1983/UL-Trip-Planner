@@ -4724,6 +4724,56 @@ async function runTests() {
         + ' (drew ' + (html.match(/data-gp-item="Water Carry [^"]+"/g) || ['none']).join(' | ') + ')');
   });
 
+  // A CONFIRMED PACK IS NOT RE-PLANNED ON THE NEXT MOUNT (user report
+  // 2026-11-23: "I confirmed the gear pack, but after I restarted it is showing
+  // me more suggestions (3) … if gear is confirmed, don't show me new
+  // recommendations about my gear pack unless the user unpacks"). Same closet
+  // and weather as the counter group below — only the confirmation differs.
+  await tester.group('a confirmed pack publishes no gap-fill rows on the next mount', (t) => {
+    const gear = [
+      { name: 'Tent', category: 'Shelter', subcategory: 'Tents', weight: 900, bestForTemp: 'any', bestForActivity: 'hiking' },
+      { name: 'Stove + Pot', category: 'Cook & Hydration', subcategory: 'Stove', weight: 300, bestForTemp: 'any', bestForActivity: 'hiking' },
+      { name: 'Map + Compass', category: 'Essentials', subcategory: 'Navigation', weight: 120, bestForTemp: 'any', bestForActivity: 'hiking' },
+    ];
+    const open = (extra) => {
+      const sb = buildSandbox({
+        gear: gear,
+        storage: Object.assign({ 'td_gear_pack_strategy': 'recommended' }, TRIP_WEATHER, extra),
+      });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return { sb: sb, slot: slot };
+    };
+
+    // The published rows are TWO kinds, and only one of them is the engine's
+    // opinion: the CLOSET-GAP suggestions (what a restart used to add beside a
+    // signed-off pack) and the plan's OWN derived rows (Water Carry /
+    // Electrolyte Tabs), which follow the plan and are not suggestions.
+    const gapRows = (h) => h.sb.sandbox.gearPackPublishedExtraRows()
+      .filter((r) => !h.sb.sandbox.gearPackIsHydrationPlanName(r.name));
+
+    const live = open({ 'td_gear_checklist': JSON.stringify({ Tent: true }) });
+    const liveGaps = gapRows(live);
+    t.assert(liveGaps.length > 0,
+      'precondition: an UNCONFIRMED pack publishes its gap-fill rows (got ' + liveGaps.length + ')');
+
+    const done = open({
+      'td_gear_checklist': JSON.stringify({ Tent: true }),
+      'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }),
+    });
+    const doneGaps = gapRows(done);
+    t.assert(doneGaps.length === 0,
+      'a confirmed pack draws NONE of them — a signed-off pack cannot come back with new \u2728 rows (got '
+        + doneGaps.length + ': ' + doneGaps.map((r) => r.name).slice(0, 5).join(', ') + ')');
+    t.assert(done.sb.sandbox.gearPackPublishedExtraRows().length < live.sb.sandbox.gearPackPublishedExtraRows().length,
+      'while the plan\u2019s own derived rows are untouched — the freeze is about SUGGESTIONS, not the plan');
+    t.assert(done.sb.sandbox._readConfirmState().packedComplete === true,
+      'and mounting it did not re-open the review');
+    t.assert(JSON.parse(done.sb.storage.td_active_trip_confirm_state).packedComplete === true,
+      'so the confirm CTA stays "Update gear" instead of asking the user to confirm again');
+  });
+
   await tester.group('the pack counter counts every row the list renders (owned + gap-fill + derived)', (t) => {
     // Recommended: a 3-item closet. The list draws the owned rows, the
     // NOT-IN-CLOSET recommendations AND the derived Water/Electrolyte rows;
