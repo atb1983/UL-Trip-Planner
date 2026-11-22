@@ -928,7 +928,12 @@ var LAYER_CLASSIFIER = {
     dog: ['companion', 'pet', 'dog', 'coat', 'harness', 'leash', 'booties', 'bowl', 'backpack', 'collar', 'safety light'],
     'dog-sleep': ['companion sleep', 'pet sleep', 'dog sleep', 'pet bed', 'pet pad', 'pet sleeping bag', 'pet fleece']
   },
-  'Other': { Other: ['other', 'misc', 'miscellaneous', 'wallet', 'keys', 'id', 'trekking poles', 'camera'] }
+  // `electronics` is a role of its own: the optimizer draws a column per sub and
+  // the pack groups per sub, so a speaker filed as the generic `Other` bucket
+  // would sit under the wrong caption on both. Tokens mirror the detector's
+  // electronics rule (including the 'bluetooh' spelling real files use).
+  'Other': { electronics: ['electronics', 'speaker', 'headphone', 'earphone', 'earbud', 'airpod', 'headset', 'bluetooth', 'bluetooh', 'soundbar', 'e-reader', 'kindle'],
+    Other: ['other', 'misc', 'miscellaneous', 'wallet', 'keys', 'id', 'trekking poles', 'camera'] }
 };
 
 function classifierLayer(catKey, token, name) {

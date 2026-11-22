@@ -546,12 +546,17 @@
   // in, which is the same degradation every other taxonomy read here allows.
   var GTX = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
   var GTX_PACK = (GTX && GTX.BACKPACK) || { key: 'Backpack', label: 'Backpack', icon: '🎒', color: '#2dd4bf' };
-  // The matrix builds one column per taxonomy SUB. The pack's descriptor owns
-  // Pack / Pack Liner / Waterproof Cover / Other; 'Other' is a filing bucket,
-  // not a role, so it has no column (there is no LAYER_COLS entry for it).
+  // The matrix builds one column per taxonomy SUB, and the pack's descriptor
+  // owns Pack / Pack Liner / Waterproof Cover / Other. 'Other' is a real filing
+  // target — a hip belt and the worn bags are stored as `Backpack 🎒>Other`
+  // (GearTaxonomy's hip-belt rule) — so it gets its own column here. Dropping
+  // it left the Backpack rail with no place for those rows: the matrix showed
+  // Pack and Waterproof Cover under a category the closet files three subs of
+  // (user report 2026-11-22: "backpack is missing the subcategories (i.e.
+  // others)").
   var GTX_PACK_SUBS = (GTX_PACK && Array.isArray(GTX_PACK.subs))
-    ? GTX_PACK.subs.filter(function (sub) { return sub !== 'Other'; })
-    : ['Pack', 'Pack Liner', 'Waterproof Cover'];
+    ? GTX_PACK.subs.slice()
+    : ['Pack', 'Pack Liner', 'Waterproof Cover', 'Other'];
   // Canonical chrome marks, resolved through the taxonomy's shared stroke map.
   // The category literals below stay as the early-boot fallback, exactly like
   // the emoji-suffixed storage ids they come from.
@@ -593,7 +598,11 @@
         subs: ['Stove', 'Winter Fuel', 'Cookware', 'Filter', 'Bottle', 'Food'] },
       'Essentials': { label: 'Essentials', icon: '🧭', color: '#f59e0b',
         subs: ['Navigation', 'Mobile', 'First Aid', 'Hygiene', 'Headlamp', 'Repair', 'Sun Protection'] },
-      'Other': { label: 'Other', icon: '📦', color: '#94a3b8', subs: [] }
+      // 'Electronics' is the personal-electronics filing (speaker, earbuds,
+      // e-reader) and 'Other' the catch-all bucket — both are subcategories a
+      // row can actually be saved under, so both need a column or those chips
+      // render nowhere.
+      'Other': { label: 'Other', icon: '📦', color: '#94a3b8', subs: ['Electronics', 'Other'] }
     }
   };
 
@@ -609,6 +618,15 @@
     // own roles, so `layerFor(item, 'Backpack')` and this column agree.
     'Pack Liner':       { key: 'liner', ico: '🧳', label: 'Pack Liner' },
     'Waterproof Cover': { key: 'cover', ico: '🌧️', label: 'Waterproof Cover' },
+    // The pack's third filing sub. Its key is the engine's lowercase `other`
+    // role — `layerFor` answers `other` for a hip belt, so a capitalised key
+    // would give the column a header with no chips under it.
+    'Other':            { key: 'other', ico: '📦', label: 'Other' },
+    // The two sections the taxonomy gained for imported rows (see
+    // GearTaxonomy.CATEGORIES): a dental/wash kit and personal electronics. The
+    // keys are the engine's own layer roles, so `layerFor` and the column agree.
+    'Hygiene':          { key: 'hygiene', ico: '🪥', label: 'Hygiene' },
+    'Electronics':      { key: 'electronics', ico: '🎧', label: 'Electronics' },
     'Active Layer':     { key: 'active', ico: '👕', label: 'Active' },
     // The Clothing static role's DISPLAY label comes from the engine
     // (GearKit.layerLabel → 'Static'), so the matrix header and the Gear
@@ -6736,28 +6754,33 @@
     // the contract the engine's activity axis already states for this category
     // ("no activity chips") — the gate is read, not restated.
     var actAxisTrivial = !_activitiesPluginEnabled() || !_catHasActivityAxis(_activeCat);
-    // Canonical display order lives in GearKit (Walking, Hiking, Cycling,
-    // Running). Keep any other tagged/custom activities after these in their
-    // existing axis order.
-    var _actsForChips = _ACTS;
-    if (!actAxisTrivial && _ACTS && _ACTS.length) {
-      var _gopActChipOrder = (GK && Array.isArray(GK.ACT_DISPLAY_ORDER) && GK.ACT_DISPLAY_ORDER.length)
-        ? GK.ACT_DISPLAY_ORDER.slice()
-        : ['walk', 'hiking', 'cycling', 'running'];
-      var _gopActOrdered = [];
+    // ONLY CANONICAL ACTIVITIES GET A CHIP. The engine's vocabulary recognises
+    // more words than the app OFFERS as activities (it maps 'mountaineering' →
+    // climbing and 'wild-camping' → camping for its own axis), and the ribbon
+    // was built from whatever tags stored rows happened to carry — so Camping
+    // and Climbing appeared with a placeholder 📍 after a CSV import (user
+    // report 2026-11-22: "it is showing made up activities … we have our
+    // canonical activities"). The ribbon is the canonical display order
+    // (`GearKit.ACT_DISPLAY_ORDER` — Walking, Hiking, Cycling, Running), and a
+    // stored filter that no chip offers falls back to All Activities instead of
+    // filtering the matrix with a control nobody can see or clear.
+    var _gopActChipOrder = (GK && Array.isArray(GK.ACT_DISPLAY_ORDER) && GK.ACT_DISPLAY_ORDER.length)
+      ? GK.ACT_DISPLAY_ORDER.slice()
+      : ['walk', 'hiking', 'cycling', 'running'];
+    var _actsForChips = [];
+    if (!actAxisTrivial) {
       for (var _gao = 0; _gao < _gopActChipOrder.length; _gao++) {
-        for (var _gaf = 0; _gaf < _ACTS.length; _gaf++) {
-          if (_ACTS[_gaf] && _ACTS[_gaf].key === _gopActChipOrder[_gao]) { _gopActOrdered.push(_ACTS[_gaf]); break; }
+        for (var _gaf = 0; _gaf < ((_ACTS && _ACTS.length) || 0); _gaf++) {
+          if (_ACTS[_gaf] && _ACTS[_gaf].key === _gopActChipOrder[_gao]) { _actsForChips.push(_ACTS[_gaf]); break; }
         }
       }
-      for (var _gar = 0; _gar < _ACTS.length; _gar++) {
-        var _garSeen = false;
-        for (var _gac = 0; _gac < _gopActOrdered.length; _gac++) {
-          if (_gopActOrdered[_gac] === _ACTS[_gar]) { _garSeen = true; break; }
+      if (_activeAct !== 'all') {
+        var _gopActKept = false;
+        for (var _gak = 0; _gak < _actsForChips.length; _gak++) {
+          if (_actsForChips[_gak] && _actsForChips[_gak].key === _activeAct) { _gopActKept = true; break; }
         }
-        if (!_garSeen) _gopActOrdered.push(_ACTS[_gar]);
+        if (!_gopActKept) { _activeAct = 'all'; filtered = false; }
       }
-      _actsForChips = _gopActOrdered;
     }
     for (var a = 0; !actAxisTrivial && a < _actsForChips.length; a++) {
       var ar = _actsForChips[a];
