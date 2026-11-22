@@ -185,6 +185,17 @@
       regex: /bottle|flask|hydration|reservoir|bladder|straw|canteen|cnoc|smartwater|water pouch|water bag/i
     },
     {
+      // PERSONAL ELECTRONICS ARE NOT POWER. A Bluetooth headband, speaker or
+      // pair of earbuds carries no headlamp and no cable, so it fell through to
+      // whatever the CSV's own category happened to map to (user report
+      // 2026-11-22: "HeadBand With Speaker Bluetooh … maybe this one can be
+      // imported as others → electronics"). Its own sub under Other, placed
+      // BEFORE the Headlamp rule so a lamp/charger still files as power.
+      category: 'Other 📦', subCategory: 'Electronics', weightType: 0,
+      tags: ['electronics'],
+      regex: /speaker|bluetooth|bluetooh|blue ?tooth|headphone|earphone|earbud|airpod|headset|soundbar|\bradio\b|mp3 player|e-?reader|kindle/i
+    },
+    {
       category: 'Essentials 🧭', subCategory: 'Headlamp', weightType: 0,
       tags: ['essentials', 'power'],
       regex: /headlamp|powerbank|power bank|powercore|battery|charger|lantern|solar|flashlight|goal zero|anker|nitecore|lamp|cable|plug|action cam|gopro/i
@@ -195,9 +206,20 @@
       regex: /sunscreen|lip balm/i
     },
     {
+      // DENTAL AND WASH KIT IS NOT A FIRST AID KIT. Toothbrush/toothpaste/soap/
+      // wipes/bidet were inside the First Aid rule, so a CSV import of a
+      // toothbrush filed it under Essentials > First Aid with the med kit (user
+      // report 2026-11-22: "this is imported as first aid kit … maybe we could
+      // have an essentials → toothbrush care section"). They get their own
+      // Essentials sub, BEFORE First Aid so the earlier rule wins.
+      category: 'Essentials 🧭', subCategory: 'Hygiene', weightType: 0,
+      tags: ['essentials', 'hygiene'],
+      regex: /toothbrush|tooth paste|toothpaste|dental floss|\bfloss\b|mouthwash|mouth wash|tongue scraper|tooth powder|toothpaste tablets|soap|body wash|shampoo|deodorant|razor|comb|hairbrush|\bwipes\b|wet wipes|sanitizer|hand gel|\bbidet\b|culoclean|toilet paper/i
+    },
+    {
       category: 'Essentials 🧭', subCategory: 'First Aid', weightType: 0,
       tags: ['essentials', 'safety'],
-      regex: /first aid|med kit|medic|bandage|bug spray|deet|picaridin|soap|wipes|toothbrush|toothpaste|bidet|tape|moleskin|\bmed\b|bear canister|bear bag|ursack|bearvault|bear vault|garcia|culoclean|body glide|sanitizer|tenacious tape/i
+      regex: /first aid|med kit|medic|bandage|bug spray|deet|picaridin|tape|moleskin|\bmed\b|bear canister|bear bag|ursack|bearvault|bear vault|garcia|body glide|tenacious tape/i
     },
     {
       category: 'Essentials 🧭', subCategory: 'Repair', weightType: 0,

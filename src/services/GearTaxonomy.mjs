@@ -193,11 +193,22 @@ const CATEGORIES = Object.freeze({
     // list every phone twice. The rename from 'Phone' is a migration and not a
     // caption edit: the value is DATA on saved rows, so `SUBCATEGORY_ALIASES`
     // reads — and the one-pass heals rewrite — `Essentials 🧭>Phone` as 'Mobile'.
-    subs: Object.freeze(['Navigation', 'Mobile', 'First Aid', 'Headlamp', 'Repair', 'Sun Protection']),
+    // 'Hygiene' is the dental/wash-kit section (user request 2026-11-22: "an
+    // essentials → toothbrush care section so we can import toothbrush and
+    // toothpaste related items"). It is named Hygiene rather than after one
+    // object because the same filing answers for the toothbrush, the paste,
+    // floss, soap and the bidet — the tokens that used to be classified as
+    // First Aid, which put a dental kit beside the bandages.
+    subs: Object.freeze(['Navigation', 'Mobile', 'First Aid', 'Hygiene', 'Headlamp', 'Repair', 'Sun Protection']),
   },
   'Other': {
     label: 'Other', icon: '📦', color: '#94a3b8',
-    subs: Object.freeze([]),
+    // 'Electronics' is the personal-electronics filing (Bluetooth headband,
+    // earbuds, speaker, e-reader). It is NOT the Essentials > Headlamp sub:
+    // that one is the lamp/battery/cable a trip depends on, while a headband
+    // with a speaker is simply the thing the user owns (user request
+    // 2026-11-22: "maybe this one can be imported as others → electronics").
+    subs: Object.freeze(['Electronics']),
   },
 });
 
@@ -381,6 +392,10 @@ function normalizeSubcategoryValue(value) {
 // "no match" indistinguishable from a match (user request: an item the importer
 // cannot place is 'Other').
 const IMPORT_CATEGORY_RULES = Object.freeze([
+  // Personal electronics have no trip-critical role of their own, so they file
+  // under Other — but 'electronics' is a word a file uses, and the row should
+  // keep it instead of falling to the mapped group heading.
+  { re: /\b(electronics?|headphones?|earphones?|earbuds?|speakers?|bluetooth|bluetooh)\b/, category: 'Other', sub: 'Electronics' },
   // Feet, legs, hands and head first: 'waterproof pants', 'gaiters' and 'arm
   // warmers' are garments, so a broader rule ahead of them would misfile them.
   { re: /\b(socks?|injinji)\b/, category: 'Clothing', sub: 'Socks' },

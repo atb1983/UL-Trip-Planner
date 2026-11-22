@@ -592,7 +592,7 @@
         // second column on an existing key would list every water item twice.
         subs: ['Stove', 'Winter Fuel', 'Cookware', 'Filter', 'Bottle', 'Food'] },
       'Essentials': { label: 'Essentials', icon: '🧭', color: '#f59e0b',
-        subs: ['Navigation', 'Mobile', 'First Aid', 'Headlamp', 'Repair', 'Sun Protection'] },
+        subs: ['Navigation', 'Mobile', 'First Aid', 'Hygiene', 'Headlamp', 'Repair', 'Sun Protection'] },
       'Other': { label: 'Other', icon: '📦', color: '#94a3b8', subs: [] }
     }
   };

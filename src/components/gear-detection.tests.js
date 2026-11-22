@@ -234,7 +234,33 @@ function run() {
       'an expressed consumable intent wins');
   }
 
-  console.log('gear-detection.tests.js: 76 assertions passed');
+  // ── Dental/wash kit and personal electronics have their own sections ──
+  // Both used to be claimed by neighbouring rules: a toothbrush matched the
+  // First Aid regex (so a CSV import put it beside the bandages) and a
+  // Bluetooth headband matched nothing, so it fell to whatever the file's own
+  // group heading mapped to (user reports 2026-11-22).
+  {
+    const brush = det.detect('UL toothbrush');
+    assert.equal(brush.category, 'Essentials 🧭', 'a toothbrush is Essentials gear');
+    assert.equal(brush.subCategory, 'Hygiene', '…filed in the Hygiene/dental section, not First Aid');
+    assert.equal(det.detect('Toothpaste tablets').subCategory, 'Hygiene', 'toothpaste files there too');
+    assert.equal(det.detect('Dental floss').subCategory, 'Hygiene', 'so does floss');
+    assert.equal(det.detect('Bandage').subCategory, 'First Aid', 'a bandage stays First Aid');
+
+    const shades = det.detect('Red Sunglasses');
+    assert.equal(shades.category, 'Clothing 🧥', 'sunglasses are a clothing accessory');
+    assert.equal(shades.subCategory, 'Accessories', '…under Accessories');
+
+    const buds = det.detect('White Bluetooh Earphones');
+    assert.equal(buds.category, 'Other 📦', 'earphones are personal electronics');
+    assert.equal(buds.subCategory, 'Electronics', '…filed under Other>Electronics');
+    const band = det.detect('HeadBand With Speaker Bluetooh');
+    assert.equal(band.subCategory, 'Electronics', 'a Bluetooth headband with a speaker does too');
+    assert.notEqual(det.detect('Headlamp').subCategory, 'Electronics',
+      'but a headlamp stays the Essentials power row');
+  }
+
+  console.log('gear-detection.tests.js: 84 assertions passed');
 }
 
 if (require.main === module) run();

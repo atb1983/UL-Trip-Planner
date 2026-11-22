@@ -1184,9 +1184,14 @@ const SAMPLE_SUBCAT_BY_LAYER = Object.freeze({
   'Cook & Hydration': Object.freeze({ stove: 'Stove', 'winter-fuel': 'Winter Fuel', cookware: 'Cookware', filter: 'Filter', bottle: 'Bottle', food: 'Food' }),
   // `phone` is the engine's own role; its sub is 'Mobile' (GearTaxonomy's
   // ESSENTIALS subs), not 'Navigation'.
-  'Essentials': Object.freeze({ nav: 'Navigation', phone: 'Mobile', first: 'First Aid', light: 'Headlamp', repair: 'Repair', sun: 'Sun Protection' }),
+  // `hygiene` is the dental/wash kit (toothbrush, paste, floss, soap, bidet) —
+  // its own Essentials sub, not First Aid (see GearTaxonomy's note).
+  'Essentials': Object.freeze({ nav: 'Navigation', phone: 'Mobile', first: 'First Aid', hygiene: 'Hygiene', light: 'Headlamp', repair: 'Repair', sun: 'Sun Protection' }),
   'Companion': Object.freeze({ dog: 'Dog Gear', 'dog-sleep': 'Dog Sleep' }),
-  'Other': Object.freeze({})
+  // `electronics` is the personal-electronics sub (speaker, earbuds, e-reader)
+  // — separate from the `power` role in Essentials, which is the lamp/battery/
+  // cable a trip needs.
+  'Other': Object.freeze({ electronics: 'Electronics' })
 });
 
 /** Canonical subcategory name for a catalog row, or '' when the catalog owns no
