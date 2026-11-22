@@ -153,7 +153,10 @@ function assert(condition, message) {
 (function steppedWaterMovesTheResupplyPlan() {
   const store = {
     'td_hydration_scenario': JSON.stringify({ partySize: 1 }),
-    'td_hnp_plan_adjust': JSON.stringify({ 'trip:1': { water: 8 } }),
+    // The step is the SANDBOX's (user instruction 2026-11-22: "save this in a
+    // sandbox and never associated with a trip") — the bucket the panel writes
+    // when there is no trip, not the trip's own `trip:1`.
+    'td_hnp_plan_adjust': JSON.stringify({ 'sandbox:current': { water: 8 } }),
   };
   const window = {
     NUTRITION_CONFIG,
@@ -186,6 +189,54 @@ function assert(condition, message) {
   assert(plain && plain.resupply.totalResupplyPoints === 0,
     'without a step the same scenario needs no stop (got '
       + JSON.stringify(plain && plain.resupply && plain.resupply.totalResupplyPoints) + ')');
+})();
+
+// THE SANDBOX AND A TRIP NEVER SHARE A STEP (user instruction 2026-11-22:
+// "save this in a sandbox and never associated with a trip"). Both used to file
+// the stepped amounts under the trip bucket, so a 70.9 L what-if became the
+// starting plan of the next trip; the sandbox now has its own bucket, and each
+// reader refuses the other's.
+(function sandboxStepsAreNotTripSteps() {
+  const store = {
+    'td_hydration_scenario': JSON.stringify({ partySize: 1 }),
+    'td_hnp_plan_adjust': JSON.stringify({ 'trip:1': { water: 3 }, 'sandbox:current': { water: 5 } }),
+  };
+  const window = {
+    NUTRITION_CONFIG,
+    localStorage: {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+      removeItem: (k) => { delete store[k]; },
+    },
+    MealLibrary: { surfaceTripKey: () => 'trip:1' },
+  };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+
+  const simPlan = sandbox.sandboxPlanResult();
+  assert(simPlan && simPlan.humanWater === 5,
+    'the sandbox states ITS stepped amount (5 L), not the trip\u2019s 3 L (got '
+      + JSON.stringify(simPlan && simPlan.humanWater) + ')');
+
+  const tripPlan = sandbox.tripPlanResult({ startDate: '2026-11-23', destination: 'Ridge' });
+  assert(tripPlan && tripPlan.humanWater === 3,
+    'and the trip states ITS own amount (3 L), not the sandbox\u2019s 5 L (got '
+      + JSON.stringify(tripPlan && tripPlan.humanWater) + ')');
+
+  // A trip's read never resolves the sandbox bucket, even when the store's
+  // surface rule answers it for a not-yet-dated trip.
+  assert(sandbox.readPlanAdjust({}, null, null).water === 3,
+    'a default read answers the trip bucket');
+  store['td_hnp_plan_adjust'] = JSON.stringify({ 'sandbox:current': { water: 5 } });
+  window.MealLibrary = { surfaceTripKey: () => 'sandbox:current' };
+  assert(sandbox.readPlanAdjust({}).water === null,
+    'and refuses the sandbox bucket when no sandbox asked for it');
+
+  // No dialled scenario = no sandbox plan at all, never zeros dressed as one.
+  delete store['td_hydration_scenario'];
+  assert(sandbox.sandboxPlanResult() === null,
+    'with nothing dialled the sandbox answers null');
 })();
 
 (function scenarioCalculatorParity() {

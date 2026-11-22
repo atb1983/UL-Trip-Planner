@@ -353,6 +353,13 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
         window.localStorage.removeItem('td_gear_checklist');
         window.localStorage.removeItem('td_gear_used_state');
         window.localStorage.removeItem('gear_checklist_state');
+        // The plan's STEPPED AMOUNTS are per-TRIP too (user instruction
+        // 2026-11-22: "everything saved during an active trip should have its
+        // own sandbox and should be associated to that trip"). They are keyed by
+        // the trip bucket, and that bucket is the SAME name for the next trip —
+        // so a Water Carry stepped for the last trip became this trip's starting
+        // amount. A new trip starts at the engine's own figures.
+        window.localStorage.removeItem('td_hnp_plan_adjust');
         // The ghost map ("packed and not in the closet") is per-TRIP pack state
         // too, and it was the one pack key nothing removed — so a speed-packed
         // item from the previous trip was merged into this one's rows as

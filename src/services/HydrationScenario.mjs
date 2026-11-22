@@ -1985,6 +1985,20 @@ function freezeTripResult(result, store) {
 // same `MealLibrary` chain the card already used.
 var PLAN_ADJUST_KEY = 'td_hnp_plan_adjust';
 
+/**
+ * The bucket a SANDBOX's stepped amounts live in (user instruction 2026-11-22:
+ * "save this in a sandbox and never associated with a trip").
+ *
+ * A stepped amount was filed under the same bucket as the picks, so a figure
+ * dialled with no trip (or on the dashboard) sat under the key `tripPlanResult`
+ * reads before a trip's dates exist — which is how 70.9 L of simulator water
+ * became the starting plan of a real trip. This bucket is not a trip bucket: a
+ * trip's read never returns it, and only `sandboxPlanResult` asks for it.
+ *
+ * Keep in step with `_SANDBOX_ADJUST_KEY` in the HNP panel.
+ */
+var SANDBOX_ADJUST_BUCKET = 'sandbox:current';
+
 // ── A SINGLE TRIP'S CARRY HAS A CEILING ──────────────────────────────────
 //
 // The dashboard simulator asks what-if questions (four people, two pets, seven
@@ -2042,11 +2056,17 @@ function planAdjustKey(draft) {
  * Only the four adjustable numbers are ever read; a malformed or foreign
  * bucket answers nulls, so a bad key can never invent a plan figure.
  */
-function readPlanAdjust(draft, store) {
+function readPlanAdjust(draft, store, bucket) {
   var out = { water: null, tabs: null, petWater: null, petFood: null };
   try {
-    var key = planAdjustKey(draft);
+    var explicit = (typeof bucket === 'string' && bucket) ? bucket : '';
+    var key = explicit || planAdjustKey(draft);
     if (!key) return out;
+    // A TRIP NEVER READS THE SANDBOX. `planAdjustKey` resolves through the store's
+    // surface rule, so a no-trip bucket can be the key a not-yet-dated trip is
+    // read with; refusing the sandbox here makes the separation a property of the
+    // reader, not of every caller remembering to pass the right key.
+    if (!explicit && key === SANDBOX_ADJUST_BUCKET) return out;
     var st = store || ((typeof window !== 'undefined') ? window.localStorage : null);
     var raw = st ? String(st.getItem(PLAN_ADJUST_KEY) || '') : '';
     var all = raw ? JSON.parse(raw) : null;
@@ -2184,7 +2204,7 @@ function sandboxPlanResult(draft, store) {
     // patch; without one the draft's own plan answers (`tripPlanResult`), which
     // is what this surface stated before it had a sandbox branch at all.
     if (!readDashboardScenario()) return null;
-    var adj = readPlanAdjust(draft, store);
+    var adj = readPlanAdjust(draft, store, SANDBOX_ADJUST_BUCKET);
     // The stepped Water Carry is the LOAD the sandbox legs are measured
     // against, not only a figure to restate afterwards (see `_carriedScenario`).
     var plan = applyPlanAdjust(calculateScenario(_carriedScenario(dashboardScenario(draft), adj)), adj);
@@ -2467,7 +2487,7 @@ function resupplySummary(result, t) {
   };
 }
 
-export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, FROZEN_PLAN_VERSION, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES, PLAN_ADJUST_KEY, planAdjustKey, readPlanAdjust, applyPlanAdjust, CARRY_LIMITS_KEY, readCarryLimits, writeCarryLimits, subscribeCarryLimits,
+export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, FROZEN_PLAN_VERSION, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES, PLAN_ADJUST_KEY, planAdjustKey, readPlanAdjust, applyPlanAdjust, SANDBOX_ADJUST_BUCKET, CARRY_LIMITS_KEY, readCarryLimits, writeCarryLimits, subscribeCarryLimits,
   DASHBOARD_SCENARIO_KEY, LEGACY_DASHBOARD_SCENARIO_KEY, DASHBOARD_ACTIVE_HOURS, DASHBOARD_PARTY_MAX, DASHBOARD_DAYS_MAX, DEFAULT_COMPANION_WEIGHT, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP,
   readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, dashboardScenario };
 // NOTE: DEFAULTS and ACTIVITIES are re-exported by the service bootstrap layer (window.NUTRITION_CONFIG path).
