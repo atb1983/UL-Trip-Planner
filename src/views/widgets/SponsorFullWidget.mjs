@@ -266,7 +266,7 @@ function _buildTemplate(idx) {
 
   var dots = '';
   for (var d = 0; d < total; d++) {
-    dots += '<button type="button" class="sp-full-dot' + (d === idx ? ' active' : '') + '" data-sp-full-dot="' + d + '" aria-label="Slide ' + (d + 1) + '"></button>';
+    dots += '<button type="button" class="sp-full-dot' + (d === idx ? ' active' : '') + '" data-sp-full-dot="' + d + '" aria-label="' + _esc(((window.globalT&&window.globalT('common.slideN')!=='common.slideN')?window.globalT('common.slideN'):'Slide {n}').replace('{n}', String(d+1))) + '"></button>';
   }
 
   return '<style>' + SPONSOR_FULL_CSS + '</style>' +
@@ -274,7 +274,7 @@ function _buildTemplate(idx) {
       '<div class="sp-full-head">' +
         '<div class="sp-full-title-wrap">' +
           '<span class="sp-full-ico" aria-hidden="true">💎</span>' +
-          '<span class="sp-full-title" id="at-insp-sponsor-title"><span data-i18n="widget.title.sponsoredGear">Sponsored Gear</span> <span class="at-insp-dev-badge" aria-label="Developer only">DEV ONLY</span></span>' +
+          '<span class="sp-full-title" id="at-insp-sponsor-title"><span data-i18n="widget.title.sponsoredGear">Sponsored Gear</span> <span class="at-insp-dev-badge" aria-label="' + _esc(((window.globalT&&window.globalT('common.devOnly')!=='common.devOnly')?window.globalT('common.devOnly'):'Developer only')) + '">DEV ONLY</span></span>' +
         '</div>' +
         '<div style="display:flex; gap:6px;">' +
           '<button class="sp-full-nav-btn sp-full-prev" type="button" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.sponsor.prevItem', 'Previous sponsored item')) || 'Previous sponsored item')) + '">‹</button>' +
