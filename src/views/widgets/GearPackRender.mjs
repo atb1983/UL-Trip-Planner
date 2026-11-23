@@ -2773,7 +2773,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         // sub-chip or a group ✕, a clearable chip shows the destination
         // category (+ sub) and filters the results to it; clicking it (or its
         // ✕) clears back to the unfiltered search. Filled by _renderQaPill.
-        '<button type="button" class="gp-qa-pill" data-gp-qa-pill-clear hidden aria-label="Clear category filter"></button>' +
+        '<button type="button" class="gp-qa-pill" data-gp-qa-pill-clear hidden aria-label="' + _esc(_gprT('widget.gearpack.clearCategoryFilter', 'Clear category filter')) + '"></button>' +
         '<input type="text" class="gp-qa-input search-input-canonical" placeholder="' + _esc(_gprT('widget.gearpack.searchPlaceholder', 'Search gear closet, or type to add new\u2026')) + '" autocomplete="off" aria-label="' + _esc(_gprT('widget.gearpack.searchAria', 'Search gear closet, or type to add a new item to your checklist')) + '" />' +
         // Embedded clear ✕: absolutely positioned over the input's reserved
         // right padding (the canonical input reserves 40px), so it travels

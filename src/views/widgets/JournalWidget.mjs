@@ -999,7 +999,7 @@ function _renderJournalTags(tags, suggestions) {
   if (tags.length === 0) html += '<span class="jw-tags-empty">' + _esc(_tt('No tags yet — tap a suggestion below', 'Aún sin etiquetas — toca una sugerencia')) + '</span>';
   for (var i = 0; i < tags.length; i++) {
     html += '<span class="jw-tag-chip">#' + _esc(tags[i]) +
-      '<button type="button" class="jw-tag-remove" data-tag-remove="' + _esc(tags[i]) + '" aria-label="Remove tag">✕</button></span>';
+      '<button type="button" class="jw-tag-remove" data-tag-remove="' + _esc(tags[i]) + '" aria-label="' + _esc(_tt('Remove tag', 'Quitar etiqueta')) + '">✕</button></span>';
   }
   html += '</div>';
   if (suggestions.length > 0) {

@@ -548,7 +548,7 @@ function _renderMiniPreview(nextSrc) {
 function _renderCategoryTabs(activeId, populatedCats) {
   if (!populatedCats || !populatedCats.length) return '';
   var activeCat = populatedCats.some(function(c) { return c.id === activeId; }) ? activeId : populatedCats[0].id;
-  return '<div class="wr-tabs" role="tablist" aria-label="Resource categories">'
+  return '<div class="wr-tabs" role="tablist" aria-label="' + _esc(_t('widget.nearbyTrails.resourceCategoriesAria', 'Resource categories')) + '">'
     + populatedCats.map(function (cat) {
       var active = cat.id === activeCat;
       return '<button type="button" class="wr-tab' + (active ? ' active' : '') + '" role="tab" aria-selected="' + (active ? 'true' : 'false') + '" data-wr-cat="' + cat.id + '" title="' + _esc(cat.label) + '">'
