@@ -2833,6 +2833,41 @@ async function runTests() {
       'the footer clock toggle re-fills the topbar sun readouts (matches them by default)');
   });
 
+  // ─── 18b. The topbar reading follows the forecast, not the app boot ──────
+  // User report: the pill showed whatever the forecast said when the app was
+  // opened and never moved again — "this needs to be dynamic and update after
+  // 2-3 h based on the cached forecast". Every refresh path was an EVENT, so an
+  // app left open kept the morning's number.
+  await tester.group('topbar weather pill repaints from the cached reading and refreshes once stale', (t) => {
+    const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');
+    t.assert(/function\s+_wireTopbarWeatherAutoRefresh\s*\(/.test(chromeSrc),
+      'ChromeMounts.mjs defines the pill auto-refresh seam');
+    t.assert(/function\s+_renderTopbarWeatherState[\s\S]{0,800}_wireTopbarWeatherAutoRefresh\(\)/.test(chromeSrc),
+      'the pill renderer wires it, so every boot path gets the clock');
+    t.assert(/TOPBAR_WEATHER_REPAINT_MS\s*=\s*15\s*\*\s*60\s*\*\s*1000/.test(chromeSrc),
+      'the repaint cadence is 15 minutes (a committed forecast is followed without a request per tick)');
+    t.assert(/TOPBAR_WEATHER_STALE_MS\s*=\s*3\s*\*\s*60\s*\*\s*60\s*\*\s*1000/.test(chromeSrc),
+      'a reading older than 3 hours is refreshed — the user\u2019s staleness bound');
+    t.assert(/globalRefreshTopbarWeather\(\{\s*forceRefresh: \(opts && opts\.force === true\) \|\| _topbarWeatherIsStale\(\)\s*\}\)/.test(chromeSrc),
+      'the tick repaints while fresh and only re-fetches when stale');
+    t.assert(/addEventListener\('visibilitychange'/.test(chromeSrc)
+      && /addEventListener\('online'/.test(chromeSrc),
+      'returning to the tab and coming back online both ask again (a backgrounded tab\u2019s timers are throttled)');
+
+    // The staleness rule itself, run on its own source so the boundary is
+    // measured rather than read off a comment.
+    const fnSrc = /function _topbarWeatherIsStale[\s\S]*?\n\}/.exec(chromeSrc)[0];
+    const box = { window: {}, Date: Date, isFinite: isFinite, TOPBAR_WEATHER_STALE_MS: 3 * 60 * 60 * 1000 };
+    vm.createContext(box);
+    vm.runInContext(fnSrc + '\n__stale = _topbarWeatherIsStale;', box);
+    t.assert(box.__stale(1000) === true, 'no stamp yet → the reading counts as stale');
+    box.window.__topbarLastSync = 1000;
+    t.assert(box.__stale(1000 + 3 * 60 * 60 * 1000 - 1) === false,
+      'a reading just under 3 hours old is fresh (no extra request)');
+    t.assert(box.__stale(1000 + 3 * 60 * 60 * 1000) === true,
+      'at 3 hours it is stale and the next tick refreshes it');
+  });
+
   // ─── 19. D.2 PR-N: Topbar user pill uses real identity + Pro/Dev badges ──
   await tester.group('globalMountTopbar: D.2 PR-N — real identity resolver + avatar img + Pro/Dev pills', (t) => {
     const chromeSrc = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'ChromeMounts.mjs'), 'utf8');

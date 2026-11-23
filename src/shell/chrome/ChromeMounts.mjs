@@ -963,6 +963,58 @@ function globalRefreshWeatherSurfaces() {
 // seam every other location reader already listens to, so the pill joins them
 // once per session. Wired here (a flag, not a re-bind) because this function is
 // the pill's own entry point and must stay callable from any boot path.
+// THE PILL IS A READING, NOT A SNAPSHOT (user report: the topbar temperature was
+// whatever the forecast said when the app was opened and never moved again —
+// "this needs to be dynamic and update after 2-3 h based on the cached
+// forecast"). Every refresh path until now was an EVENT (mount, a location
+// change, a saved API key), so an app left open through the afternoon kept the
+// morning's number, and one reopened hours later repainted only because it had
+// been closed.
+//
+// Two clocks, because they answer different questions:
+//   • REPAINT — every 15 minutes the pill re-reads its reading through the SAME
+//     cached RPC the widgets use, so a committed forecast is followed without
+//     spending a request on it (the client cache owns the network cadence).
+//   • REFRESH — once the reading is 3 hours old (the `__topbarLastSync` stamp)
+//     the repaint asks for a fresh observation, and so does returning to a
+//     backgrounded tab or coming back online. Three hours is the user's own
+//     bound on how stale a current-conditions pill may be.
+var TOPBAR_WEATHER_REPAINT_MS = 15 * 60 * 1000;
+var TOPBAR_WEATHER_STALE_MS = 3 * 60 * 60 * 1000;
+var _topbarWeatherAutoRefreshWired = false;
+
+function _topbarWeatherIsStale(nowMs) {
+  var last = Number(typeof window !== 'undefined' ? window.__topbarLastSync : NaN);
+  if (!isFinite(last) || last <= 0) return true;
+  var now = (typeof nowMs === 'number' && isFinite(nowMs)) ? nowMs : Date.now();
+  return (now - last) >= TOPBAR_WEATHER_STALE_MS;
+}
+
+function _wireTopbarWeatherAutoRefresh() {
+  if (_topbarWeatherAutoRefreshWired || typeof window === 'undefined') return;
+  _topbarWeatherAutoRefreshWired = true;
+  var tick = function (opts) {
+    try {
+      if (typeof document === 'undefined' || !document.getElementById('shell-topbar')) return;
+      // A stale reading is re-fetched; a fresh one is only repainted, so the
+      // timer cannot turn into a polling loop of its own.
+      globalRefreshTopbarWeather({ forceRefresh: (opts && opts.force === true) || _topbarWeatherIsStale() });
+    } catch (_) { /* best-effort — the pill keeps its last paint */ }
+  };
+  try { window.setInterval(function () { tick(); }, TOPBAR_WEATHER_REPAINT_MS); } catch (_) {}
+  // A backgrounded tab's timers are throttled, so coming back is the reliable
+  // moment to ask whether the reading went stale while the user was away.
+  try {
+    document.addEventListener('visibilitychange', function () {
+      if (typeof document.visibilityState === 'string' && document.visibilityState !== 'visible') return;
+      tick();
+    });
+  } catch (_) {}
+  try {
+    window.addEventListener('online', function () { tick({ force: true }); });
+  } catch (_) {}
+}
+
 var _topbarLocationRefreshWired = false;
 function _wireTopbarLocationRefresh() {
   if (_topbarLocationRefreshWired || typeof window === 'undefined') return;
@@ -991,6 +1043,7 @@ function _renderTopbarWeatherState(container) {
   var weatherPill = container.querySelector('#topbar-weather');
   if (!weatherPill) return;
   _wireTopbarLocationRefresh();
+  _wireTopbarWeatherAutoRefresh();
   var mockSelect = container.querySelector('#topbar-mock-select');
   if (!_isWeatherPluginEnabled()) {
     weatherPill.classList.add('weather-plugin-disabled');
