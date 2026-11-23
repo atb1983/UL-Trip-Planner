@@ -2047,6 +2047,19 @@
         if (scopeAdmits ? (uTemp || uAct) : (uTemp && uAct)) ultraCands.push(uci);
       }
     }
+    // WILDCARD PROMOTION when the matrix shows ONE band (see `renderInCell`).
+    // A wildcard normally lives in the pinned Any row, but with the simulator's
+    // band on screen that row is a second answer to the same question — so the
+    // wildcard moves INTO the band row, and only when the band has no rated
+    // answer of its own AND the layer is one this trip actually asks for. A
+    // 25 degC clear trip therefore still draws its wildcard sun hoody (the only
+    // Active answer it has) and still draws no gloves, because gloves are not
+    // required at that band.
+    var singleBand = _visibleTempKeys().length === 1;
+    var hasBandHit = false;
+    for (var hb = 0; hb < hits.length; hb++) {
+      if (hits[hb].temp.indexOf('any') === -1) { hasBandHit = true; break; }
+    }
     // COVERED: a direct hit, a reuse, a cross-category reuse, or a suggestion
     // the cell will actually draw. A wildcard the cell declines to redraw
     // still counts (that was the reported bug).
@@ -2068,7 +2081,14 @@
       // It still COUNTS as coverage either way; conflating the two is what
       // produced "no gear assigned" beside a "covered 7/7" row badge.
       renderInCell: function (item) {
-        if (!anyOnly && item.temp.indexOf('any') !== -1) return item === promotedSocks;
+        if (!anyOnly && item.temp.indexOf('any') !== -1) {
+          if (item === promotedSocks) return true;
+          // ONE BAND: the wildcard IS this band's answer when nothing rated for
+          // the band exists and the trip asks for the layer. Listed in the Any
+          // row instead, it read as a second recommendation (user report: "a
+          // long sleeve and a shirt … showing both instead of picking 1").
+          return !!(singleBand && !hasBandHit && scopeAdmits);
+        }
         return true;
       },
     };
@@ -2523,6 +2543,20 @@
       return TEMPS.filter(function (t) { return t.key === simBandKey; }).map(function (t) { return t.key; });
     }
     return TEMPS.map(function (t) { return t.key; });
+  }
+
+  // WHICH temperature the pinned Any row is ASKED about.
+  //
+  // The column badge and the cell have to be asked the same question. The badge
+  // used `any` while the cell was handed the RAW stored number ('25'), and
+  // `_requiredLayers` has no such band — so a 25 degC trip painted an empty
+  // Gloves cell beside a "1" badge (user report: "why is it recommending me
+  // gloves at 25 degrees and clear sky"). One band visible => that band decides
+  // whether a wildcard earns a cell; several bands visible => `any`, because the
+  // wildcard really does apply at every one of them.
+  function _anyRowTempKey() {
+    var visible = _visibleTempKeys();
+    return visible.length === 1 ? visible[0] : 'any';
   }
 
   function _countFilled(catKey, actKey, tempKeys) {
@@ -3291,6 +3325,17 @@
     var tempSortTxt = _sortTempDir === 'asc' ? _t('panel.gearOptimizer.sortColdest', 'Coldest first — click to sort warmest first') : _t('panel.gearOptimizer.sortWarmest', 'Warmest first — click to sort coldest first');
     var actArrow = _sortActDir === 'order' ? '⇅' : (_sortActDir === 'asc' ? '▲' : '▼');
     var actSortTxt = _sortActDir === 'order' ? _t('panel.gearOptimizer.sortCanonical', 'Canonical order — click for A–Z') : (_sortActDir === 'asc' ? _t('panel.gearOptimizer.sortAz', 'A–Z — click for Z–A') : _t('panel.gearOptimizer.sortZa', 'Z–A — click to restore canonical order'));
+    // ONE BAND VISIBLE => NO PINNED ANY GROUP (user report: "if we have an any
+    // temp element and a specially best at item, we are showing both instead of
+    // picking 1" — a long sleeve in the Any row beside a tee in the >20 row).
+    // The band row already answers "what do I pack at this temperature": it
+    // prefers the band-rated item and promotes a wildcard only when that is the
+    // layer's only answer. The pinned group earns its place only when the matrix
+    // shows more than one band, where "any temperature" is real information.
+    // The column counts read this too, so a badge cannot promise a chip from a
+    // row that is not on screen.
+    var showAnyGroup = _mode !== 'ultralight' && anyItems.length > 0
+      && _visibleTempKeys().length > 1;
     var html = '<thead><tr>' +
       '<th aria-sort="' + (_sortTempDir === 'asc' ? 'ascending' : 'descending') + '"><button type="button" class="gop-th-sort" data-sort-temp="1" title="' + _t('panel.gearOptimizer.sortRowsByTemp', 'Sort rows by temperature —') + ' ' + tempSortTxt + '">' + _t('panel.gearOptimizer.temperature', 'Temperature') + ' <span class="gop-th-sort-arrow" aria-hidden="true">' + tempArrow + '</span></button></th>' +
       (showAct ? '<th aria-sort="' + (_sortActDir === 'order' ? 'none' : (_sortActDir === 'asc' ? 'ascending' : 'descending')) + '" style="min-width:92px"><button type="button" class="gop-th-sort" data-sort-act="1" title="' + _t('panel.gearOptimizer.sortActivities', 'Sort activities —') + ' ' + actSortTxt + '">' + _t('panel.gearOptimizer.activity', 'Activity') + ' <span class="gop-th-sort-arrow" aria-hidden="true">' + actArrow + '</span></button></th>' : '');
@@ -3314,11 +3359,11 @@
       // required gap, and it is why a column badge can no longer promise chips
       // its cells do not draw.
       var countCells = [];
-      var anyRow = _mode !== 'ultralight' && anyItems.length > 0;
+      var anyRow = showAnyGroup;
       if (anyRow) {
         for (var ac = 0; ac < acts.length; ac++) {
           if (_activeAct !== 'all' && acts[ac].key !== _activeAct) continue;
-          countCells.push({ tempKey: 'any', actKey: acts[ac].key, anyOnly: true });
+          countCells.push({ tempKey: _anyRowTempKey(), actKey: acts[ac].key, anyOnly: true });
         }
       }
       for (var ct0 = 0; ct0 < temps.length; ct0++) {
@@ -3363,7 +3408,7 @@
     // so render them once instead of repeating them in all 8 temp rows.
     // In ultralight the lightest pick already surfaces any-temp items in every
     // row, so the pinned wildcard group is redundant — hide it.
-    if (anyItems.length && _mode !== 'ultralight') {
+    if (showAnyGroup) {
       html += '<tr class="gop-temp-group gop-tg-any"><td colspan="' + nCols + '">' +
         '<span class="gop-tg-left">' +
           '<span class="gop-tg-ico">✨</span>' +
@@ -3381,7 +3426,7 @@
             '<span class="gop-combo-act"><span class="gop-act-badge gop-ab-' + ar.cls + '">' + ar.icon + ' ' + _esc(ar.label) + '</span></span>' +
           '</div></td>' : '');
         for (var c1 = 0; c1 < cat.cols.length; c1++) {
-          html += '<td>' + _cellHtml(_activeCat, viewItems, cat.cols[c1].key, (window.localStorage || {}).getItem(STORAGE_PREFIX + 'temp') || 'any', ar.key, true) + '</td>';
+          html += '<td>' + _cellHtml(_activeCat, viewItems, cat.cols[c1].key, _anyRowTempKey(), ar.key, true) + '</td>';
         }
         html += '</tr>';
       }
