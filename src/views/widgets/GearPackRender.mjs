@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, packCapacityL, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight, gearPackRowFit, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG } from '/js/widgets/GearPackCore.mjs';
+import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, packCapacityL, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _checklistPresentSet, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight, gearPackRowFit, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG } from '/js/widgets/GearPackCore.mjs';
 // The collapsible-card switch has ONE owner. This card's ▾ is the same
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
@@ -3003,13 +3003,18 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
     // the gear closet total items"). The list counts above are authoritative;
     // the universe is a FALLBACK for the no-rows case only, so a direct model
     // call with an empty list still reports the checklist rather than claiming
-    // "0 / 0".
+    // "0 / 0". The fallback must count CHECKLIST entries (present in the packed
+    // map), never the closet universe.
     var prog = o.progress;
     var countsFromProgress = false;
-    if (!totalCount && prog && prog.total !== undefined && prog.total !== null) {
-      totalCount = Math.max(0, Number(prog.total) || 0);
-      packedCount = Math.min(Math.max(0, Number(prog.packed) || 0), totalCount);
-      countsFromProgress = true;
+    if (!totalCount) {
+      var present = _checklistPresentSet(packed);
+      for (var pk in present) {
+        if (!Object.prototype.hasOwnProperty.call(present, pk)) continue;
+        totalCount++;
+        if (_packedKeyHas(packedKeys, pk)) packedCount++;
+      }
+      if (totalCount > 0) countsFromProgress = true;
     }
 
     // ── Ticked names the pack list could NOT resolve ────────────────────────
