@@ -1904,7 +1904,11 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
   // the summary data — the hero already carries route/distance/days/score
   // as at-a-glance pills, so this card keeps only the facts the hero does
   // not show: activity, region, crew, elevation, lunar.
+  var tripNameTxt = String(trip.tripName || trip.name || trip.title || mp.tripName || mp.name || '').trim();
+  var tripDescTxt = String(trip.tripDesc || trip.description || mp.description || mp.tripDesc || '').trim();
   html += '<div class="jfd-card"><div class="jfd-card-head"><span class="jfd-card-title"><span aria-hidden="true">' + _jfI('svgTarget', '🎯') + '</span> ' + _esc(_jfT('widget.journal.tripFacts.title', 'Trip Facts')) + '</span></div>'
+    + (tripNameTxt ? '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgEdit', '📝') + ' ' + _esc(_jfT('widget.journal.tripFacts.tripName', 'Trip name')) + '</span><span class="jfd-val">' + _esc(tripNameTxt) + '</span></div>' : '')
+    + (tripDescTxt ? '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgNote', '📄') + ' ' + _esc(_jfT('widget.journal.tripFacts.description', 'Description')) + '</span><span class="jfd-val">' + _esc(tripDescTxt) + '</span></div>' : '')
     + '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgTag', '🏷️') + ' ' + _esc(_jfT('widget.journal.tripFacts.activity', 'Activity')) + '</span><span class="jfd-val">' + _esc(activity || '—') + '</span></div>'
     + (region ? '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgMap', '🗺️') + ' ' + _esc(_jfT('widget.journal.tripFacts.region', 'Region')) + '</span><span class="jfd-val">' + _esc(region) + '</span></div>' : '')
     + (crewInfo.count > 0 ? '<div class="jfd-row jfd-row-crew"><span class="jfd-lbl">' + _jfI('svgUser', '👥') + ' ' + _esc(_jfT('widget.journal.tripFacts.crew', 'Crew')) + '</span><span class="jfd-val">' + (crewInfo.chips || _esc(crew)) + '</span></div>' : (crew ? '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgUser', '👥') + ' ' + _esc(_jfT('widget.journal.tripFacts.crew', 'Crew')) + '</span><span class="jfd-val">' + _esc(crew) + '</span></div>' : ''))
