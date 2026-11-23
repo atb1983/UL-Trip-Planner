@@ -11272,8 +11272,10 @@ async function runTests() {
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base));
       const html = win.GearOptimizerPanel.getContent({});
-      t.assert((html.match(/data-chip-id="3"/g) || []).length === 4,
-        'Long Sleeve (2 temps × 2 activities) lands in 4 cells (got ' + (html.match(/data-chip-id="3"/g) || []).length + ')');
+      // One of the two ratings answers the whole warm end, which is TWO bands
+      // (18–20°C and >20°C) since the split: 3 band hits × 2 activities = 6.
+      t.assert((html.match(/data-chip-id="3"/g) || []).length === 6,
+        'Long Sleeve (2 temps × 2 activities, one spanning both warm bands) lands in 6 cells (got ' + (html.match(/data-chip-id="3"/g) || []).length + ')');
     }
 
     // 4. Sleep category is isolated: sleep items derive into the bag layer,
@@ -14000,12 +14002,12 @@ async function runTests() {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls() }));
       const slot = mount(win);
       slot.querySelector('[data-gop-act="hiking"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-gop-act="hiking"]') }));
-      t.assert(slot.querySelectorAll('.gop-rule-row').length === 8 && slot.querySelectorAll('.gop-temp-group').length === 0
+      t.assert(slot.querySelectorAll('.gop-rule-row').length === 9 && slot.querySelectorAll('.gop-temp-group').length === 0
         && slot.querySelector('[data-chip-id="4"]') === null,
-        'Hiking filter: 8 rows, no group headers, cycling-only item hidden');
+        'Hiking filter: 9 rows, no group headers, cycling-only item hidden');
       slot.querySelector('[data-gop-act="all"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-gop-act="all"]') }));
-      t.assert(slot.querySelectorAll('.gop-rule-row').length === 32 && slot.querySelectorAll('.gop-temp-group').length === 8,
-        'back to All restores 32 rows + 8 group headers');
+      t.assert(slot.querySelectorAll('.gop-rule-row').length === 36 && slot.querySelectorAll('.gop-temp-group').length === 9,
+        'back to All restores 36 rows + 9 group headers');
     }
 
     // 4. Table ⇄ Compact view toggle round-trips through the visible primary
@@ -14062,8 +14064,10 @@ async function runTests() {
       // first: the first group is >18°C, the last <0°C.
       slot.querySelector('[data-sort-temp="1"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-sort-temp="1"]') }));
       const groups = slot.querySelectorAll('.gop-temp-group');
-      t.assert(groups.length === 8 && txt(groups[0]).indexOf('>18°C') !== -1 && txt(groups[7]).indexOf('<0°C') !== -1,
-        'Warmest first puts >18°C first and <0°C last (got first=' + txt(groups[0]).slice(0, 40) + ')');
+      // The warm end is labelled >20°C (the engine's band label); the group
+      // BEFORE it is 18–20°C, which is why the reversed list starts there.
+      t.assert(groups.length === 9 && txt(groups[0]).indexOf('>20°C') !== -1 && txt(groups[8]).indexOf('<0°C') !== -1,
+        'Warmest first puts >20°C first and <0°C last (got first=' + txt(groups[0]).slice(0, 40) + ')');
       // One Activity-header click → A–Z reorders the activities in-band.
       slot.querySelector('[data-sort-act="1"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-sort-act="1"]') }));
       t.assert(firstBandActs().join(',') === 'Cycling,Hiking,Running,Walk',
