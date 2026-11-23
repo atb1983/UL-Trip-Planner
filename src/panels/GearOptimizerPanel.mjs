@@ -4624,7 +4624,11 @@
       }
       var tintAttr = meta.color ? ' style="--act-c:' + meta.color + ';"' : '';
       out += _simOptHtml('data-act-opt="' + _escAttr(meta.key) + '" data-act-ico="' + _escAttr(meta.icon) + '" data-act-label="' + _escAttr(meta.label) + '"' + tintAttr,
-        meta.icon, meta.sub || meta.label, meta.desc, _activeAct === meta.key);
+        // Checked = the activity the SIMULATOR runs, which is hiking while the
+        // coverage filter sits on All — otherwise the pill reads Hiking and the
+        // open menu marks nothing.
+        meta.icon, meta.sub || meta.label, meta.desc,
+        (_activeAct === 'all' ? 'hiking' : _activeAct) === meta.key);
     }
     return out;
   }

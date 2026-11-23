@@ -20353,6 +20353,12 @@ async function runTests() {
       'simulator activity picker offers the four activities, never All (got ' + slot.querySelectorAll('[data-act-opt]').length + ')');
     t.assert(slot._innerHTML.indexOf('data-act-opt="all"') === -1,
       'and All Activities is not one of them — a simulated trip always has an activity');
+    const checked = [];
+    for (const c of slot.querySelectorAll('[data-act-opt]')) {
+      if (c.classList.contains('active')) checked.push(c.getAttribute('data-act-opt'));
+    }
+    t.assert(checked.length === 1 && checked[0] === 'hiking',
+      'the open menu marks the simulated activity as checked (got: ' + checked.join(',') + ')');
 
     // 3. Per-activity badges survive (no collapse to the Any Activity pseudo-axis).
     const badges = slot.querySelectorAll('.gop-act-badge');
