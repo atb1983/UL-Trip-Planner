@@ -663,6 +663,7 @@ export class InspectorSlot {
         'hydration-and-nutrition-card': _svgIcon('svgMeal', '🍽️'),
         profile: _svgIcon('svgUser', '👤'), 'set-location': _svgIcon('svgPin', '📍'),
         'saved-routes': _svgIcon('svgRoute', '🗺️'),
+        'place-details': _svgIcon('svgPin', '📍'),
         'font-size': '🔤', language: '🌐', 'color-tint': '🎨',
         'space-invaders': _svgIcon('svgRocket', '👾'),
         'notification-feed': _svgIcon('svgBell', '🔔'),
@@ -767,7 +768,7 @@ export class InspectorSlot {
               }
               return (meta && meta.icon) ? meta.icon : null;
             })()
-            || '📋';
+            || _svgIcon('svgClipboard', '📋');
           if (typeof _iconVal === 'string' && /^\s*<svg[\s>]/i.test(_iconVal)) {
             iconEl.innerHTML = _iconVal;
           } else {
@@ -1556,7 +1557,7 @@ if (typeof window !== 'undefined') {
       'travelHelper': '🆘',
       'font-size': '🔤', language: '🌐', 'color-tint': '🎨',
     };
-    var ICON = ICONS[panelId] || '📋';
+    var ICON = ICONS[panelId] || ((typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS.svgClipboard) || '📋');
     // This modal header derives its title from the panel id. A panel that needs
     // a different name carries it in the rail-sheet dictionary instead
     // (`shell.sheet.title.<id>`, read by _sheetT) — that is where

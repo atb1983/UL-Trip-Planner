@@ -380,6 +380,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // identical to its English counterpart string-wise — different
     // translation would confuse users who relocale mid-session).
     'common.close': 'Close',
+    'common.copied': 'Copied',
+    'common.copyFailed': 'Copy failed',
     'common.closeDetails': 'Close details',
     'common.previous': 'Previous',
     'common.previousMonth': 'Previous month',
@@ -7803,6 +7805,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'placeDetails.empty': 'No location to show yet. Set a home base or start a trip with a route.',
     'placeDetails.wikipedia': 'Wikipedia',
     'placeDetails.openWikipedia': 'Read on Wikipedia',
+    'placeDetails.shareLocation': 'Share location',
     'placeDetails.locationPreview': 'Location preview',
     'placeDetails.notes': 'Notes',
     'placeDetails.aboutPlace': 'About this place',
@@ -12251,6 +12254,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'placeDetails.empty': 'Aún no hay ninguna ubicación que mostrar. Establece una base o inicia un viaje con ruta.',
     'placeDetails.wikipedia': 'Wikipedia',
     'placeDetails.openWikipedia': 'Leer en Wikipedia',
+    'placeDetails.shareLocation': 'Compartir ubicación',
     'placeDetails.locationPreview': 'Vista previa de ubicación',
     'placeDetails.notes': 'Notas',
     'placeDetails.aboutPlace': 'Sobre este lugar',
@@ -12428,6 +12432,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // the "?" button title and aria-label share an identical Spanish
     // string by design (see en comment).
     'common.close': 'Cerrar',
+    'common.copied': 'Copiado',
+    'common.copyFailed': 'Error al copiar',
     'common.closeDetails': 'Cerrar detalles',
     'common.previous': 'Anterior',
     'common.previousMonth': 'Mes anterior',
