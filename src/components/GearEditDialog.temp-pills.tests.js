@@ -102,5 +102,16 @@ assert(SRC.indexOf('class="temp-pill ${window.globalSplitGearMultiValue') === -1
 assert(SRC.indexOf('TEMP_LABELS') === -1,
   'the second label map is gone — labels come from the same table');
 
+// The picker is NOT Clothing-only: a tent, stove or pad can be rated for a
+// temperature too, and opening such an item must not clear what it stored
+// (user request 2026-11-23: "allow me always to set up the [temperature]
+// regardless of the category and subcategory").
+assert(SRC.indexOf('syncBestTempVisibility') === -1,
+  'no category gate hides the temperature picker');
+assert(SRC.indexOf('group.hidden = !hasClothing') === -1,
+  'no code hides the picker for non-Clothing items');
+assert(!/id="best-temp-group"[^>]*\shidden/.test(SRC),
+  'the picker group is never rendered hidden');
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
