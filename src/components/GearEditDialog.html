@@ -1308,11 +1308,14 @@
   }
 
   /* Notes & Specs textarea (audit #4): auto-grows to fit content, capped,
-     then scrolls. The .std-input 44px height is overridden for the grow. */
+     then scrolls. The .std-input 44px height is overridden for the grow.
+     The cap is 200px (~11 lines at 12px/1.5) so an imported description reads
+     without scrolling in the dialog; the JS grow sets `height` and leaves the
+     clamping to this rule, so the cap lives in exactly one place. */
   .edit-modal-card textarea.emc-notes-input {
     height: auto;
     min-height: 44px;
-    max-height: 130px;
+    max-height: 200px;
     padding-top: 10px;
     padding-bottom: 10px;
     line-height: 1.5;
@@ -4610,19 +4613,40 @@
 
     const notesInputEl = topDoc.getElementById('edit-gear-desc');
     if (notesInputEl) {
-      // Auto-grow the notes textarea (audit #4): fit content up to the CSS
-      // cap, then scroll. Runs on input and once at open for pre-filled
-      // values (edit mode).
+      // Auto-grow the notes textarea (audit #4): fit content up to the CSS cap
+      // (`.emc-notes-input { max-height }`), then scroll. The CSS rule is the
+      // one cap, so this only reports the content height.
+      //
+      // MEASUREMENT, NOT GUESSWORK: this used to run once, at wire time. A
+      // textarea wired while the dialog had no layout box reports
+      // `scrollHeight === 0`, and writing that produced `height: 0px` — a
+      // ten-line imported description showed as two lines with the rest cut off
+      // (user report 2026-11-23: "increase the height of this field if we have
+      // multiple lines entered"). A zero measurement is skipped now and the
+      // grow retries on the next frames until the box exists.
+      const rafTop = (topDoc.defaultView && typeof topDoc.defaultView.requestAnimationFrame === 'function')
+        ? (fn) => topDoc.defaultView.requestAnimationFrame(fn)
+        : (typeof requestAnimationFrame === 'function'
+          ? (fn) => requestAnimationFrame(fn)
+          : (fn) => setTimeout(fn, 32));
+      let growFrames = 0;
       const growNotes = () => {
         notesInputEl.style.height = 'auto';
-        notesInputEl.style.height = Math.min(notesInputEl.scrollHeight, 130) + 'px';
+        const measured = notesInputEl.scrollHeight;
+        if (!measured) return false;   // no layout box yet — nothing to size from
+        notesInputEl.style.height = measured + 'px';
+        return true;
+      };
+      const growWhenLaidOut = () => {
+        if (growNotes() || growFrames++ > 20) return;
+        rafTop(growWhenLaidOut);
       };
       notesInputEl.addEventListener('input', () => {
         _gearFieldsTouched = true;
         globalSyncEditGearAdvBadges();
         growNotes();
       });
-      growNotes();
+      growWhenLaidOut();
     }
 
     // Tags: the inline input is wired here (no inline onkeydown handler).
