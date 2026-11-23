@@ -16460,6 +16460,47 @@ async function runTests() {
   // USER REPORT 2026-11-23: the rail offered a Companion tab on a trip with no
   // companion coming, so the tab opened a matrix column whose pack, weight and
   // gap scan all refuse the category — a tab to a trip that is not happening.
+  // USER REPORT 2026-11-23: "if detecting that there are items that got
+  // different temp to ANY, we then need to show the matrix view, as that one has
+  // the temperature groupings." A kit category's flat role list paints a
+  // band-rated pack and an all-band pack identically, so the rating the user
+  // typed disappears exactly where it should matter.
+  await tester.group('GearOptimizerPanel: a kit category that uses the temperature axis renders the matrix', (t) => {
+    const render = (items) => {
+      const map = {
+        td_gop_view: 'table', td_gop_cat: 'Backpack', td_gop_mode: 'recommended',
+        td_gop_temp: '15', td_gop_act: 'hiking',
+      };
+      const win = loadPanel('GearOptimizerPanel.mjs', {
+        localStorage: { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} },
+        cachedGearItems: items,
+        globalShowToast() {}, globalShowConfirmDialogV2() {},
+        globalShowAddGearModalWithPrefilledItem() {}, API: null,
+      });
+      const slot = createMockElement('div');
+      win.GearOptimizerPanel.mount(slot, {});
+      return slot.innerHTML;
+    };
+    const ANY_PACK = { id: 'p1', name: 'All Band Pack', category: 'Backpack \ud83c\udf92', subcategory: 'Backpack \ud83c\udf92>Pack', bestForTemp: 'any', bestForActivity: 'any', weight: 400 };
+    const HOT_PACK = { id: 'p2', name: 'Hot Weather Pack', category: 'Backpack \ud83c\udf92', subcategory: 'Backpack \ud83c\udf92>Pack', bestForTemp: 'range_gt18', bestForActivity: 'any', weight: 300 };
+
+    const allAny = render([ANY_PACK]);
+    t.assert(allAny.indexOf('id="gop-kit-view">') !== -1,
+      'an all-any kit category keeps the flat role list');
+    t.assert(allAny.indexOf('id="gop-matrix-view" hidden') !== -1,
+      'and keeps the matrix parked');
+
+    const mixed = render([ANY_PACK, HOT_PACK]);
+    t.assert(mixed.indexOf('id="gop-matrix-view" hidden') === -1,
+      'one band-rated item switches the category to the matrix');
+    t.assert(mixed.indexOf('id="gop-kit-view" hidden') !== -1,
+      'and the flat role list gives way to it');
+    t.assert(mixed.indexOf('Hot Weather Pack') !== -1,
+      'the band-rated item is still drawn, in its band row');
+    t.assert(mixed.indexOf('All Band Pack') !== -1,
+      'and the all-band item is not lost with the role list');
+  });
+
   await tester.group('GearOptimizerPanel: no Companion tab when no companion is coming', (t) => {
     const rail = (state) => {
       const win = loadPanel('GearOptimizerPanel.mjs', {
