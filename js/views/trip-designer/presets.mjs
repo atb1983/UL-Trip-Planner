@@ -798,6 +798,10 @@ function _tdAppendIdeasActions(container, canvasEl, withRefresh) {
       var gp = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
       if (gp && typeof gp.requestNewRecommendations === 'function') gp.requestNewRecommendations();
     } catch (_) { /* no pack loaded — nothing to release */ }
+    // …and the row's own last-trip chip retires with it: the press means "show
+    // me something else", so repeating the trip just taken is exactly what the
+    // reader said no to (user request 2026-11-23).
+    try { if (typeof tdHideLastTripSuggestion === 'function') tdHideLastTripSuggestion(); } catch (_) {}
     if (!withRefresh) {
       if (typeof tdOpenIdeas === 'function') tdOpenIdeas(canvasEl);
       return;
@@ -1089,6 +1093,107 @@ function _tdBindIdeasRefit() {
   });
 }
 
+// ── The trip you just took, as the row's FIRST idea ──────────────────────────
+//
+// The row deals ideas for the NEXT trip, and the most likely next trip is the
+// one you just did: same activity, same length, same distance, same crew. It
+// used to open with an abstract shape every time, so a reader who had just
+// walked a 7km day hike was offered "Relaxing Getaway" as if nothing had
+// happened (user request 2026-11-23: the first idea could be the last trip's
+// conditions, even if the trip was discarded).
+//
+// The record belongs to the DESIGNER, not to the trip log: a discarded trip
+// never reaches `trip_dialed_pastLogs_cache`, and the conditions the user
+// planned with are exactly what this chip has to repeat. It is written when a
+// chip applies — the moment the planner knows a whole set of conditions — and it
+// carries nothing beyond what the chip already shows.
+//
+// "New ideas" is the one press that retires it: the reader asked for something
+// else, so the row deals fresh shapes instead of repeating their last trip, and
+// remembering a new set of conditions brings it back.
+var TD_LAST_TRIP_KEY = 'td_last_trip_conditions';
+var TD_LAST_TRIP_HIDDEN_KEY = 'td_last_trip_idea_hidden';
+
+function _tdLastTripStore() {
+  try { return (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null; }
+  catch (_) { return null; }
+}
+
+globalThis.tdLastTripConditions = function tdLastTripConditions() {
+  var ls = _tdLastTripStore();
+  if (!ls) return null;
+  try {
+    var rec = JSON.parse(ls.getItem(TD_LAST_TRIP_KEY) || 'null');
+    if (!rec || typeof rec !== 'object' || !rec.activity) return null;
+    return rec;
+  } catch (_) { return null; }
+};
+
+globalThis.tdRememberLastTripConditions = function tdRememberLastTripConditions(c) {
+  var ls = _tdLastTripStore();
+  if (!ls || !c || typeof c !== 'object' || !c.activity) return false;
+  try {
+    ls.setItem(TD_LAST_TRIP_KEY, JSON.stringify({
+      activity: String(c.activity),
+      intensity: c.intensity ? String(c.intensity) : '',
+      durationDays: Number(c.durationDays) || 0,
+      distance: Number(c.distance) || 0,
+      crew: c.crew ? String(c.crew) : 'solo',
+      dest: c.dest ? String(c.dest) : '',
+      origin: c.origin ? String(c.origin) : '',
+      packWeight: Number(c.packWeight) || 0,
+      roundTrip: (typeof c.roundTrip === 'boolean') ? c.roundTrip : undefined,
+      tripName: c.tripName ? String(c.tripName) : '',
+      at: Date.now()
+    }));
+    // A NEW set of conditions is a new idea: this one has not been dismissed.
+    ls.removeItem(TD_LAST_TRIP_HIDDEN_KEY);
+    return true;
+  } catch (_) { return false; }
+};
+
+globalThis.tdHideLastTripSuggestion = function tdHideLastTripSuggestion() {
+  var ls = _tdLastTripStore();
+  if (!ls) return false;
+  try { ls.setItem(TD_LAST_TRIP_HIDDEN_KEY, String(Date.now())); return true; }
+  catch (_) { return false; }
+};
+
+function _tdLastTripSuggestionHidden() {
+  var ls = _tdLastTripStore();
+  if (!ls) return false;
+  try { return ls.getItem(TD_LAST_TRIP_HIDDEN_KEY) != null; } catch (_) { return false; }
+}
+
+// The chip itself: the SAME vocabulary as every other chip in the row (activity ·
+// duration · distance, real destination), marked `lastTrip` so the row labels it
+// as the trip just taken rather than as a new idea.
+function _tdLastTripChip(rec) {
+  var t = function (k, fb) { return (typeof tdI18nText === 'function') ? tdI18nText(k, fb) : fb; };
+  var days = Number(rec.durationDays) || 1;
+  var km = Number(rec.distance) || 0;
+  var desc = (typeof tdSuggestedChipDesc === 'function')
+    ? tdSuggestedChipDesc(rec.activity, days, km, rec.roundTrip)
+    : ((typeof tdFormatSuggestedDuration === 'function' ? tdFormatSuggestedDuration(days) : days + 'd') + ' \u00B7 ' + km + 'km');
+  if (rec.dest) desc += ' \u00B7 ' + rec.dest;
+  return {
+    id: 'last-trip',
+    lastTrip: true,
+    icon: '\u21BA',
+    name: t('designer.presets.lastTrip', 'Last trip'),
+    desc: desc,
+    activity: rec.activity,
+    intensity: rec.intensity || '',
+    durationDays: days,
+    distance: km,
+    crew: rec.crew || 'solo',
+    dest: rec.dest || '',
+    packWeight: Number(rec.packWeight) || 0,
+    roundTrip: rec.roundTrip,
+    tripName: rec.tripName || ''
+  };
+}
+
 globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl) {
   _tdBindIdeasRefit();
   if (!canvasEl) return;
@@ -1361,6 +1466,16 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
   // ideas to the right"): chips first, then 🔄 New ideas, then 💡 More ideas.
   // They are appended after the chip loop, at the tail of this function.
 
+  // THE FIRST IDEA IS THE TRIP YOU JUST TOOK (user request 2026-11-23). It is
+  // PREPENDED after the personalization pass because it carries its OWN
+  // conditions — the row's place and shape dressing must not rewrite them — and
+  // it is the one chip a re-deal RETIRES: "New ideas" is the reader asking for
+  // something else.
+  if (_tdIdeasDeal === 0 && !_tdLastTripSuggestionHidden()) {
+    var _lastTripRec = (typeof tdLastTripConditions === 'function') ? tdLastTripConditions() : null;
+    if (_lastTripRec) suggestions = [_tdLastTripChip(_lastTripRec)].concat(suggestions);
+  }
+
   // Build and append each suggestion chip.
   for (var i = 0; i < suggestions.length; i++) {
     var s = suggestions[i];
@@ -1510,6 +1625,25 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
         // loop that comes back, or a point-to-point trip. `undefined` (no
         // measured destination) leaves the form's own default alone.
         if (typeof suggest.roundTrip === 'boolean') state.roundTrip = suggest.roundTrip;
+
+        // THE NEXT ROW'S FIRST IDEA (user request 2026-11-23): the conditions
+        // the reader just planned with are the most likely next trip, and they
+        // outlive the trip being discarded because this record is the
+        // designer's, not the trip log's.
+        try {
+          tdRememberLastTripConditions({
+            activity: state.activity,
+            intensity: state.intensity,
+            durationDays: state.durationDays,
+            distance: state.distance,
+            crew: state.crew,
+            dest: suggest.dest,
+            origin: homeOrigin,
+            packWeight: state.packWeight,
+            roundTrip: state.roundTrip,
+            tripName: suggest.tripName || suggest.name || ''
+          });
+        } catch (_) { /* a storage-less surface keeps dealing shapes */ }
 
         // Set destination pill — only when the suggestion carries a REAL
         // destination (never an auto-generated waypoint label). Otherwise

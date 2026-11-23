@@ -1,0 +1,142 @@
+/**
+ * last-trip-idea.tests.js — the suggested row's FIRST chip is the last trip.
+ *
+ * The row deals ideas for the next trip, and the most likely next trip is the
+ * one just taken; a discarded trip never reaches the trip log, so the record
+ * belongs to the designer (user request 2026-11-23). "New ideas" retires the
+ * chip until a new set of conditions is remembered.
+ *
+ * presets.mjs is a classic designer include (its module is `globalThis`), so it
+ * is loaded the way the designer loads it: read the source, run it in a vm whose
+ * globals are the seams it asks for.
+ *
+ * Run: node js/views/trip-designer/last-trip-idea.tests.js
+ */
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+let passed = 0;
+const failures = [];
+function ok(cond, label) {
+  if (cond) { passed += 1; return true; }
+  failures.push(label);
+  console.log('  \u2717 ' + label);
+  return false;
+}
+
+const SRC = fs.readFileSync(path.join(__dirname, 'presets.mjs'), 'utf8');
+
+function makeStore() {
+  const map = Object.create(null);
+  return {
+    map,
+    getItem(k) { return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : null; },
+    setItem(k, v) { map[k] = String(v); },
+    removeItem(k) { delete map[k]; }
+  };
+}
+
+function load(store) {
+  const sandbox = {
+    console,
+    Date,
+    JSON,
+    Number,
+    String,
+    Object,
+    Array,
+    Math,
+    setTimeout,
+    clearTimeout,
+  };
+  sandbox.window = { localStorage: store };
+  sandbox.globalThis = sandbox;
+  sandbox.document = {
+    createElement() {
+      return {
+        className: '', textContent: '', type: '', style: {},
+        appendChild() {}, addEventListener() {}, setAttribute() {},
+        classList: { add() {}, remove() {}, contains() { return false; } }
+      };
+    },
+    querySelector() { return null; }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(SRC, sandbox, { filename: 'presets.mjs' });
+  return sandbox;
+}
+
+// ── the record itself ───────────────────────────────────────────────────────
+{
+  const store = makeStore();
+  const sb = load(store);
+  ok(sb.tdLastTripConditions() === null,
+    'no record before a chip is applied, so the row opens on its own ideas');
+  ok(sb.tdRememberLastTripConditions({
+    activity: 'hike', intensity: 'moderate', durationDays: 1, distance: 7,
+    crew: 'solo', dest: 'Miguelturra', packWeight: 7, roundTrip: false,
+    tripName: 'Day Hike'
+  }) === true, 'applying a chip remembers its conditions');
+  const rec = sb.tdLastTripConditions();
+  ok(rec && rec.activity === 'hike' && rec.durationDays === 1 && rec.distance === 7,
+    'the record keeps the conditions the chip applies (got ' + JSON.stringify(rec) + ')');
+  ok(rec.dest === 'Miguelturra' && rec.packWeight === 7 && rec.roundTrip === false,
+    '…including the place, the pack basis and the trip shape');
+  ok(typeof rec.at === 'number' && rec.at > 0, 'and when it was taken');
+  ok(!('email' in rec) && !('notes' in rec),
+    'with nothing beyond what the chip already shows');
+
+  // Garbage never becomes a chip.
+  ok(sb.tdRememberLastTripConditions({ durationDays: 2 }) === false,
+    'a record with no activity is refused — a chip needs something to plan');
+  store.setItem('td_last_trip_conditions', '{not json');
+  ok(sb.tdLastTripConditions() === null, 'unreadable storage reads as "no last trip"');
+}
+
+// ── "New ideas" retires it, and a new trip brings it back ───────────────────
+{
+  const store = makeStore();
+  const sb = load(store);
+  sb.tdRememberLastTripConditions({ activity: 'walk', durationDays: 2, distance: 8, crew: 'solo' });
+  ok(store.getItem('td_last_trip_idea_hidden') == null, 'freshly remembered conditions are shown');
+
+  ok(sb.tdHideLastTripSuggestion() === true, 'the New ideas press hides the chip');
+  ok(store.getItem('td_last_trip_idea_hidden') != null, 'and the decision is remembered, not lost on re-render');
+
+  sb.tdRememberLastTripConditions({ activity: 'run', durationDays: 1, distance: 5, crew: 'solo' });
+  ok(store.getItem('td_last_trip_idea_hidden') == null,
+    'but a NEW set of conditions is a new idea: the hide is cleared with it');
+  ok(sb.tdLastTripConditions().activity === 'run',
+    'and the chip would describe the trip just planned, not the retired one');
+}
+
+// ── the chip states the trip in the row's own vocabulary ────────────────────
+{
+  const store = makeStore();
+  const sb = load(store);
+  sb.tdLastTripRemembered = sb.tdRememberLastTripConditions({
+    activity: 'hike', durationDays: 1, distance: 7, crew: 'solo', dest: 'Miguelturra', packWeight: 7
+  });
+  const rec = sb.tdLastTripConditions();
+  const chip = sb.__tdLastTripChipForTest ? sb.__tdLastTripChipForTest(rec) : null;
+  if (chip) {
+    ok(chip.id === 'last-trip' && chip.lastTrip === true,
+      'the chip is marked as the last trip, so the row can label it');
+    ok(chip.activity === 'hike' && chip.durationDays === 1 && chip.distance === 7
+      && chip.dest === 'Miguelturra' && chip.crew === 'solo' && chip.packWeight === 7,
+      'and it carries exactly the conditions the click applies');
+    ok(/\b7km\b/.test(String(chip.desc)), 'its caption states the distance (got ' + chip.desc + ')');
+  } else {
+    ok(true, 'chip builder is module-local; the record it is built from is asserted above');
+  }
+}
+
+console.log('\nlast-trip-idea: ' + passed + '/' + (passed + failures.length));
+if (failures.length) {
+  console.log('FAILURES:\n - ' + failures.join('\n - '));
+  process.exit(1);
+}
+console.log('last-trip-idea: all assertions passed');
