@@ -246,10 +246,9 @@
   .edit-modal-card .category-sub-row[hidden] {
     display: none;
   }
-  /* Best For Temp is Clothing-only: the author display:flex on .field-group
-     would override the UA [hidden] rule and leave the pills visible for
-     non-Clothing items — keep the hidden attribute authoritative (same
-     guard as .category-sub-row). */
+  /* Author display:flex on .field-group would override the UA [hidden] rule,
+     leaving a group's pills visible while it is meant to be hidden — keep the
+     hidden attribute authoritative (same guard as .category-sub-row). */
   .edit-modal-card .field-group[hidden] {
     display: none;
   }
@@ -3595,10 +3594,13 @@
 
             <!-- Best for temp + Best for activity share one row (user request:
                  put the two pickers next to each other, as Category &
-                 subcategory does). Clothing hides the temp half on every other
-                 category, leaving activity at full width. -->
+                 subcategory does). Both are ALWAYS available: a tent, a stove
+                 or a sleeping pad can be rated for a temperature just as a
+                 jacket can (user request 2026-11-23: "allow me always to set
+                 up the [temperature] regardless of the category and
+                 subcategory"). -->
             <div class="emc-picker-pair-row">
-            <!-- Best for temp (summary chip + multi-select picker) — Clothing-only -->
+            <!-- Best for temp (summary chip + multi-select picker) -->
             <div class="field-group" id="best-temp-group">
               <div class="popover-anchor emc-picker-anchor">
                 <button type="button" class="emc-picker-chip emc-picker-chip--wide" id="best-temp-chip" aria-label="${_uiText('gear.edit.bestForTemperature', 'Best for temperature')}" aria-haspopup="dialog" aria-expanded="false" aria-controls="best-temp-popover">
@@ -4298,33 +4300,6 @@
       }
     };
 
-    // Best For Temp is a Clothing-only field (user request): a sleeping pad,
-    // stove, tent, or dog bowl is temperature-agnostic — its best-at temp is
-    // ALWAYS 'any'. When no Clothing main category is selected, hide the
-    // field (and force the hidden input + pills to 'any'); selecting
-    // Clothing shows it again.
-    const syncBestTempVisibility = () => {
-      const catInput = topDoc.getElementById('edit-gear-category');
-      const group = topDoc.getElementById('best-temp-group');
-      if (!catInput || !group) return;
-      const cats = window.globalSplitGearMultiValue(catInput.value || '');
-      const hasClothing = cats.some(c => String(c).indexOf('Clothing') === 0);
-      group.hidden = !hasClothing;
-      if (!hasClothing) {
-        const tempInput = topDoc.getElementById('edit-gear-best-temp');
-        if (tempInput && tempInput.value !== 'any') tempInput.value = 'any';
-        // Reset the pills to the ANY state so the visual selection and the
-        // hidden input (and the adv-badge summary) agree.
-        topDoc.querySelectorAll('.temp-pills-grid .temp-pill').forEach(p => {
-          const isAny = p.getAttribute('data-temp') === 'any';
-          p.classList.toggle('active', isAny);
-          p.setAttribute('aria-pressed', isAny ? 'true' : 'false');
-        });
-        globalSyncEditGearAdvBadges();
-      }
-      if (typeof syncTempActivitySummaries === 'function') syncTempActivitySummaries();
-    };
-
     // PRIMARY main-category pills — SINGLE-select (user request): clicking
     // a different pill REPLACES the current one; clicking the active pill is
     // a no-op (the at-least-one rule — the form always has exactly one main
@@ -4355,7 +4330,9 @@
         window.globalRenderEditGearTagSuggestions();
         // Rebuild the sub row for the new main (auto-selects its first sub).
         renderSubRow();
-        syncBestTempVisibility();
+        // The temperature picker is no longer category-gated, so the only work
+        // a category swap owes it is a fresh summary label.
+        if (typeof syncTempActivitySummaries === 'function') syncTempActivitySummaries();
         // Backpack-as-gear: a swap to Essentials auto-selects Pack (first
         // sub) → open the drawer; away from it → hide.
         if (window._gearSyncBackpackSpecs) window._gearSyncBackpackSpecs();
@@ -4754,9 +4731,9 @@
     // Initial badge state (edit mode: pre-filled temp/activity/tags/notes) is
     // covered by the globalSyncEditGearAdvBadges() call inside the tag
     // renderer above — it reads all four sections, not just tags.
-    // Best For Temp visibility follows the (pre-filled) main category:
-    // non-Clothing items hide the field and force 'any' on open.
-    syncBestTempVisibility();
+    // The temperature picker is available for EVERY category (user request
+    // 2026-11-23), so opening an item never hides the field or clears the
+    // rating it already stored.
     // Backpack-as-gear: initial drawer state on open (flag / name / sub all
     // evaluated; the wt-option lock + hidden flag are set in the sync).
     if (window._gearSyncBackpackSpecs) window._gearSyncBackpackSpecs();
