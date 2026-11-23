@@ -5357,6 +5357,26 @@
     // names without deleting a category from the user's own pack.
     var simOn = _simEnabled;
     var simCollapsed = _simCollapsed === true;
+    // COLLAPSED PEEK. A parked drawer used to state only "Active Trip Simulator",
+    // so the one thing the user opened it for — which trip am I packing for, and
+    // how does my kit score against it — vanished with the body (user request
+    // 2026-11-23). The header keeps the scenario's four inputs and the two
+    // verdicts, in the same words the pills and HUD cards use.
+    var peekHtml = '';
+    if (simCollapsed && simOn) {
+      peekHtml =
+        '<div class="sim-peek" id="gop-sim-peek">' +
+          // TEXT, not icon spans: a chip whose only content is a text-default
+          // pictograph (🌡️ U+1F321) is an icon position the audit refuses — an
+          // emoji font stack can answer it with a box. The peek is text.
+          '<span class="sim-peek-chip">' + _esc(_simTemp + '°C (' + tempDesc + ')') + '</span>' +
+          '<span class="sim-peek-chip">' + _esc(weatherLabels[_simWeather] || '') + '</span>' +
+          '<span class="sim-peek-chip">' + _esc(pillStyleVal) + '</span>' +
+          '<span class="sim-peek-chip">' + _esc(actLabel) + '</span>' +
+          '<span class="sim-peek-metric" style="color:' + scoreColor + ';">' + scoreVal + '% ' + _esc(scoreText) + '</span>' +
+          '<span class="sim-peek-metric">' + (simTotalTripWt / 1000).toFixed(2) + ' kg</span>' +
+        '</div>';
+    }
     // With the simulator OFF its scenario controls are INERT. They used to
     // render enabled regardless, so a drawer that was on screen with the
     // simulator off still offered a temperature/weather/sun/style/activity
@@ -5403,6 +5423,7 @@
           '<button type="button" class="gop-mcp-close" id="btn-close-sim-drawer" title="' + _escAttr(_t('panel.gearOptimizer.closeSim', 'Close Simulator')) + '" aria-label="' + _escAttr(_t('panel.gearOptimizer.close', 'Close')) + '">' + _gopSvg('x','✕') + '</button>' +
         '</div>' +
       '</div>' +
+      peekHtml +
       '<div class="gop-sim-body" id="gop-sim-body"' + (simCollapsed ? ' hidden' : '') + '>' +
       (simOn ? '' : '<div class="sim-off-note" role="status">' + _t('panel.gearOptimizer.simOffNotice', 'The Active Trip Simulator is off — these filters only apply while it is on.') + '</div>') +
       '<div class="sim-pills-row">' +
