@@ -870,8 +870,7 @@
     if (idp) {
       tpl = tpl.replace(/\bid="([a-zA-Z0-9-]+)"/g, function (_m, id) { return 'id="' + idp + id + '"'; })
         .replace(/aria-labelledby="at-insp-trip-route-title"/, 'aria-labelledby="' + idp + 'at-insp-trip-route-title"')
-        .replace(/aria-controls="trf-details-body"/, 'aria-controls="' + idp + 'trf-details-body"')
-        .replace(/\bid="trf-map-toggle"/, 'id="' + idp + 'trf-map-toggle"');
+        .replace(/aria-controls="trf-details-body"/, 'aria-controls="' + idp + 'trf-details-body"');
     }
     slotEl.innerHTML = tpl;
     if (props.embedded) {
