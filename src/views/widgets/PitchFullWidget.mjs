@@ -1290,7 +1290,7 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
         '<span class="at-insp-panel-icon">' + ((window.UL_ICONS || {}).svgCamp || '') + '</span>' +
         '<span class="at-insp-panel-title">Pitch Guide</span>' +
         '<span class="at-insp-panel-badge">Conditions</span>' +
-        '<button type="button" class="pg-export-pdf-btn" data-pg-export-pdf aria-label="Export Pitch Guide as PDF" title="Export Pitch Guide as PDF"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9V4h12v5"></path><rect x="3" y="9" width="18" height="7" rx="2"></rect><path d="M6 16h12v4H6z"></path></svg></button>' +
+        '<button type="button" class="pg-export-pdf-btn" data-pg-export-pdf aria-label="' + _esc(_t('widget.pitch.exportPdf', 'Export Pitch Guide as PDF')) + '" title="' + _esc(_t('widget.pitch.exportPdf', 'Export Pitch Guide as PDF')) + '"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9V4h12v5"></path><rect x="3" y="9" width="18" height="7" rx="2"></rect><path d="M6 16h12v4H6z"></path></svg></button>' +
       '</div>' +
       '<div id="at-insp-pitch-body"></div>' +
     '</div>';
