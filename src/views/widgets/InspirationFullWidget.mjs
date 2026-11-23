@@ -103,7 +103,7 @@
     var name = p.name || '';
     var region = p.region || '';
     var desc = p.desc || '';
-    return '<div class="insp-full-item" tabindex="0" role="button" aria-label="Explore ' + _esc(name) + '">' +
+    return '<div class="insp-full-item" tabindex="0" role="button" aria-label="' + _esc(((window.globalT&&window.globalT('widget.inspiration.exploreAria')!=='widget.inspiration.exploreAria')?window.globalT('widget.inspiration.exploreAria'):'Explore {name}').replace('{name}', name)) + '">' +
       _renderThumb(p) +
       '<div class="insp-full-item-body">' +
         '<div class="insp-full-item-name">' + _esc(name) + '</div>' +
@@ -167,10 +167,10 @@
           '</div>' +
         '</div>' +
         // Featured card — full-bleed photo with dark scrim.
-        '<div class="insp-full-hero"' + featuredImgStyle + ' role="button" tabindex="0" aria-label="Explore ' + _esc(featured.name) + '">' +
+        '<div class="insp-full-hero"' + featuredImgStyle + ' role="button" tabindex="0" aria-label="' + _esc(((window.globalT&&window.globalT('widget.inspiration.exploreAria')!=='widget.inspiration.exploreAria')?window.globalT('widget.inspiration.exploreAria'):'Explore {name}').replace('{name}', featured.name)) + '">' +
           '<div class="insp-full-hero-body">' +
-            '<span class="insp-full-hero-chip">⭐ Featured</span>' +
-            '<div class="insp-full-hero-eyebrow">' + _esc(featured.region || 'Curated destination') + '</div>' +
+            '<span class="insp-full-hero-chip">⭐ ' + _esc(((window.globalT&&window.globalT('widget.inspiration.featured')!=='widget.inspiration.featured')?window.globalT('widget.inspiration.featured'):'Featured')) + '</span>' +
+            '<div class="insp-full-hero-eyebrow">' + _esc(featured.region || ((window.globalT&&window.globalT('widget.inspiration.curatedDestination')!=='widget.inspiration.curatedDestination')?window.globalT('widget.inspiration.curatedDestination'):'Curated destination')) + '</div>' +
             '<div class="insp-full-hero-name">' + _esc(featured.name) + '</div>' +
             '<div class="insp-full-hero-desc">' + _esc(featured.desc) + '</div>' +
           '</div>' +

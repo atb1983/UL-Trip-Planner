@@ -94,7 +94,7 @@
       +   '<a class="spt-cta" id="dash-support-link" style="display:inline-flex;align-items:center;gap:6px;" '
       +     'target="_blank" rel="noopener noreferrer" '
       +     'href="' + SUPPORT_URL + '">' + _sptCoffeeSvg + '<span data-i18n="dashboard.widget.support.cta">Buy a Coffee</span></a>'
-      +   '<button type="button" class="spt-qr-btn" id="dash-support-qr-btn" aria-label="Scan QR code">'
+      +   '<button type="button" class="spt-qr-btn" id="dash-support-qr-btn" aria-label="' + ((window.globalT&&window.globalT('widget.support.scanQr')!=='widget.support.scanQr')?window.globalT('widget.support.scanQr'):'Scan QR code') + '">'
       +     '<img src="' + SUPPORT_QR_IMG + '" alt="" aria-hidden="true" loading="lazy" decoding="async">'
       +     '<span data-i18n="widget.supportFull.qrCta">Scan QR code</span>'
       +   '</button>'

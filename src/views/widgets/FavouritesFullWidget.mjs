@@ -90,7 +90,7 @@
         var fn = f.name || f.title || f.locationName || 'Location ' + (fi + 1);
         var fr = f.region || f.country || '';
         var fid = f.id || '';
-        gh += '<div class="at-insp-favourites-tile" role="button" tabindex="0" data-idx="' + fi + '" data-id="' + _escAttr(fid) + '" aria-label="View ' + _escAttr(fn) + '">' +
+        gh += '<div class="at-insp-favourites-tile" role="button" tabindex="0" data-idx="' + fi + '" data-id="' + _escAttr(fid) + '" aria-label="' + _escAttr(((window.globalT&&window.globalT('widget.favourites.viewAria')!=='widget.favourites.viewAria')?window.globalT('widget.favourites.viewAria'):'View {name}').replace('{name}', fn)) + '">' +
                 '<span class="ft-icon">\u2B50</span>' +
                 '<div class="ft-body"><span class="ft-name">' + _esc(fn) + '</span>' + (fr ? '<span class="ft-region">' + _esc(fr) + '</span>' : '') + '</div>' +
               '</div>';

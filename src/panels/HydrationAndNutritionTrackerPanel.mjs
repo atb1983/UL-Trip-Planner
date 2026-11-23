@@ -6345,7 +6345,7 @@
       var limits = (blocks && typeof blocks.carryLimitsHtml === 'function')
         ? blocks.carryLimitsHtml(plan || {}, _t, _esc)
         : '';
-      return limits ? '<div class="hnp-carry-limits" role="group" aria-label="Carry limits · heaviest leg">' + limits + '</div>' : '';
+      return limits ? '<div class="hnp-carry-limits" role="group" aria-label="' + _esc(_t('panel.hydration.carryLimitsAria', 'Carry limits · heaviest leg')) + '">' + limits + '</div>' : '';
     } catch (_) { return ''; }
   }
 
