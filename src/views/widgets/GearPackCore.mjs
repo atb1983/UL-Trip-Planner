@@ -8535,7 +8535,7 @@ function _scanTripTemps(dayArr, draft) {
       : 'Weather API key required for live data — showing demo data. Click to manage API keys' + (badgeKey ? ' (' + badgeKey + ')' : '') + '.';
 
     return '<span class="' + badgeClass + '" data-gp-action="demo-api-keys" role="button" tabindex="0"' +
-      ' aria-label="Demo data — add API key" title="' + title + '">' +
+      ' aria-label="' + ((window.globalT&&window.globalT('widget.gearpack.demoDataAddKey')!=='widget.gearpack.demoDataAddKey')?window.globalT('widget.gearpack.demoDataAddKey'):'Demo data — add API key') + '" title="' + title + '">' +
       '<span class="plugin-demo-badge-icon" aria-hidden="true">' + badgeIcon + '</span> ' + badgeLabel +
       '</span>';
   }

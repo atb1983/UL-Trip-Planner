@@ -210,7 +210,7 @@
     if (feelValue != null) {
       if (showActive) {
         var explain = encodeURIComponent(JSON.stringify({ airC: airN, feelsC: providerFeelN, activeC: activeN, effectiveMeta: c.effectiveMeta || null }));
-        feelHtml = '<span class="wfw-feel-badge" data-feel-kind="active" data-feel-explain="' + explain + '" role="button" tabindex="0" aria-label="Trip Dialer Real Feel: ' + feelValue + '°. Tap to learn why." title="Tap to learn why this is the Trip Dialer Real Feel temperature" style="cursor:pointer;border-bottom:1px dotted rgba(148,163,184,0.45);">' + _esc(feelLabel) + ' ' + feelValue + '°C</span>';
+        feelHtml = '<span class="wfw-feel-badge" data-feel-kind="active" data-feel-explain="' + explain + '" role="button" tabindex="0" aria-label="' + _esc(_t('widget.weatherFull.feelAria', 'Trip Dialer Real Feel: {temp}°. Tap to learn why.').replace('{temp}', String(feelValue))) + '" title="' + _esc(_t('widget.weatherFull.feelTitle', 'Tap to learn why this is the Trip Dialer Real Feel temperature')) + '" style="cursor:pointer;border-bottom:1px dotted rgba(148,163,184,0.45);">' + _esc(feelLabel) + ' ' + feelValue + '°C</span>';
       } else {
         feelHtml = '<span class="wfw-feel-badge">' + _esc(feelLabel) + ' ' + feelValue + '°C</span>';
       }
@@ -558,23 +558,23 @@
       // Altitude scrubber + quick chips
       '<div class="wf-alp-controls">' +
         '<div class="wf-alp-scrub-row">' +
-          '<label for="wf-alp-scrub" class="wf-alp-scrub-lbl">🏔️ Target altitude</label>' +
-          '<input type="range" id="wf-alp-scrub" min="' + ctx.baseElev + '" max="' + ctx.summitElev + '" step="10" value="' + ctx.summitElev + '" aria-label="Target altitude scrubber">' +
+          '<label for="wf-alp-scrub" class="wf-alp-scrub-lbl">🏔️ ' + _esc(_t('widget.weatherFull.targetAltitude', 'Target altitude')) + '</label>' +
+          '<input type="range" id="wf-alp-scrub" min="' + ctx.baseElev + '" max="' + ctx.summitElev + '" step="10" value="' + ctx.summitElev + '" aria-label="' + _esc(_t('widget.weatherFull.targetAltitudeScrubber', 'Target altitude scrubber')) + '">' +
           '<span class="wf-mono-chip" id="wf-alp-gain">+' + gain.toLocaleString() + 'm gain (Δ ' + _wfElrDelta(ctx.baseElev, ctx.summitElev).toFixed(1) + '°C)</span>' +
         '</div>' +
-        '<div class="wf-alp-chips" role="group" aria-label="Quick altitude targets">' +
-          '<button type="button" class="wf-alp-chip" data-wf-alp-chip="' + Math.round(ctx.baseElev + (ctx.summitElev - ctx.baseElev) * 0.25) + '">Valley</button>' +
-          '<button type="button" class="wf-alp-chip" data-wf-alp-chip="' + Math.round(ctx.baseElev + (ctx.summitElev - ctx.baseElev) * 0.5) + '">Mid-Camp</button>' +
-          '<button type="button" class="wf-alp-chip" data-wf-alp-chip="' + Math.round(ctx.baseElev + (ctx.summitElev - ctx.baseElev) * 0.75) + '">High Pass</button>' +
-          '<button type="button" class="wf-alp-chip" data-wf-alp-chip="' + ctx.summitElev + '">Summit</button>' +
+        '<div class="wf-alp-chips" role="group" aria-label="' + _esc(_t('widget.weatherFull.quickAltitudeTargets', 'Quick altitude targets')) + '">' +
+          '<button type="button" class="wf-alp-chip" data-wf-alp-chip="' + Math.round(ctx.baseElev + (ctx.summitElev - ctx.baseElev) * 0.25) + '">' + _esc(_t('widget.weatherFull.valley', 'Valley')) + '</button>' +
+          '<button type="button" class="wf-alp-chip" data-wf-alp-chip="' + Math.round(ctx.baseElev + (ctx.summitElev - ctx.baseElev) * 0.5) + '">' + _esc(_t('widget.weatherFull.midCamp', 'Mid-Camp')) + '</button>' +
+          '<button type="button" class="wf-alp-chip" data-wf-alp-chip="' + Math.round(ctx.baseElev + (ctx.summitElev - ctx.baseElev) * 0.75) + '">' + _esc(_t('widget.weatherFull.highPass', 'High Pass')) + '</button>' +
+          '<button type="button" class="wf-alp-chip" data-wf-alp-chip="' + ctx.summitElev + '">' + _esc(_t('widget.weatherFull.summit', 'Summit')) + '</button>' +
         '</div>' +
       '</div>' +
       // Toggleable mountain profile + isotherm view
       '<div class="wf-alp-toggle-row">' +
-        '<button type="button" class="wf-alp-view-btn" id="wf-alp-toggle" aria-expanded="false">🏔️ Show Mountain Profile</button>' +
+        '<button type="button" class="wf-alp-view-btn" id="wf-alp-toggle" aria-expanded="false">🏔️ ' + _esc(_t('widget.weatherFull.showMountainProfile', 'Show Mountain Profile')) + '</button>' +
       '</div>' +
       '<div class="wf-alp-profile" id="wf-alp-profile" hidden>' +
-        '<svg viewBox="0 0 600 110" class="wf-alp-svg" preserveAspectRatio="none" role="img" aria-label="Elevation profile from ' + ctx.baseElev.toLocaleString() + ' m to ' + ctx.summitElev.toLocaleString() + ' m with freezing isotherm">' +
+        '<svg viewBox="0 0 600 110" class="wf-alp-svg" preserveAspectRatio="none" role="img" aria-label="' + _esc(_t('widget.weatherFull.elevationProfileAria', 'Elevation profile from {from} m to {to} m with freezing isotherm').replace('{from}', ctx.baseElev.toLocaleString()).replace('{to}', ctx.summitElev.toLocaleString())) + '">' +
           '<defs>' +
             '<linearGradient id="wf-mtn-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="rgba(6,182,212,0.35)"/><stop offset="100%" stop-color="rgba(7,11,20,0.95)"/></linearGradient>' +
             '<linearGradient id="wf-ridge-grad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#10b981"/><stop offset="45%" stop-color="#06b6d4"/><stop offset="75%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#ef4444"/></linearGradient>' +
@@ -875,7 +875,7 @@
     }
     return '<div class="wf-tl">' +
       '<div class="wf-card-head"><span class="wf-card-title">' + _t('widget.weatherFull.timelineTitle', '📊 24h Visual Weather &amp; Trekking Timeline') + '</span><span class="wf-card-badge amber">' + _t('widget.forecastFull.hourlyTelemetry', 'HOURLY TELEMETRY') + '</span></div>' +
-      '<div class="wf-day-selector" role="tablist" aria-label="Select day">' + tabs + '</div>' +
+      '<div class="wf-day-selector" role="tablist" aria-label="' + _esc(_t('widget.weatherFull.selectDay', 'Select day')) + '">' + tabs + '</div>' +
       '<div class="wf-tl-body" id="wf-tl-body">' + _wfTimelineBodyHtml(days[0]) + '</div>' +
     '</div>';
   }
