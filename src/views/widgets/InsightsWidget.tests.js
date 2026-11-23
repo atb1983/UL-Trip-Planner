@@ -489,6 +489,12 @@ async function runTests() {
       'widget.insights.adv.gale': 'Vientos huracanados de {n} km/h',
       'widget.insights.adv.galeSub': 'Espera problemas de estabilidad. Evita crestas expuestas y asegura todo el equipo.',
       'widget.insights.adv.freezing': 'Condiciones de congelación: sensación de {n}°C',
+      'widget.insights.adv.freezingAir': 'Condiciones de congelación: {t}°C',
+      'widget.insights.adv.freezingBoth': 'Condiciones de congelación: {t}°C, sensación de {n}°C',
+      'widget.insights.adv.freezingBothReal': 'Condiciones de congelación: {t}°C, sensación real {n}°C',
+      'widget.insights.adv.coldAir': 'Temperaturas frías: {t}°C',
+      'widget.insights.adv.coldBoth': 'Temperaturas frías: {t}°C, sensación de {n}°C',
+      'widget.insights.adv.coldBothReal': 'Temperaturas frías: {t}°C, sensación real {n}°C',
       'widget.insights.adv.freezingSub': 'Riesgo de pérdida rápida de energía e hipotermia. Lleva capas aislantes y gorro de abrigo.',
       'widget.insights.adv.noWarnings': 'Sin avisos activos',
       'widget.insights.adv.noWarningsSub': 'Las condiciones parecen despejadas para la ventana de tu viaje. Vuelve a comprobarlo antes de salir.'
@@ -512,8 +518,12 @@ async function runTests() {
     const list = slot._textByFingerprint['#ov-advice-list'] || '';
     t.assert(list.indexOf('Vientos huracanados de 50 km/h') !== -1,
       'gale advisory title in Spanish (got: ' + list.slice(0, 120) + ')');
-    t.assert(list.indexOf('Condiciones de congelación: sensación de') !== -1,
-      'freezing advisory title in Spanish');
+    // The freezing row states the air low through the ES catalog. The air
+    // (-8°C) is colder than the provider feel (-6°C), so the row names the air
+    // reading alone — it must not advertise the warmer feel under a freezing
+    // warning, and it must not fall back to English either.
+    t.assert(list.indexOf('Condiciones de congelación: -8°C') !== -1,
+      'freezing advisory title in Spanish, air reading (got: ' + list.slice(0, 160) + ')');
     t.assert(list.indexOf('Gale-force winds') === -1,
       'English advisory title is not leaked');
   });
@@ -1149,6 +1159,60 @@ async function runTests() {
         + ' vs ' + at(16) + ')');
     t.assert(!adv.some(function (a) { return a && a.whenMs === 0; }),
       'no advisory claims the epoch as its moment (an unresolved time stays null)');
+  });
+
+  await tester.group('a cold row states the air temperature beside the real feel', (t) => {
+    // User report: the hazards review read "Cold temperatures — feels like
+    // 4°C" with no way to tell whether 4 was the air or the feel, and the
+    // number was never the Trip Dialer Real Feel the dialer shows. The row now
+    // states BOTH, and labels the feel for what it actually is: the engine's
+    // real feel when the payload carries `effectiveC`, the provider's
+    // feels-like when it does not.
+    const at = function (h) { return new Date(2026, 7, 20, h, 0, 0).getTime(); };
+    function derive(wData) {
+      const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","startDate":"2026-08-20T08:00","durationDays":1}' } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      return sb.sandbox.window.InsightsWidgetAdvisories.derive(
+        { origin: 'Test', startDate: '2026-08-20T08:00', durationDays: 1 }, wData);
+    }
+    const coldOf = function (adv) {
+      return (adv || []).filter(function (a) {
+        return a && /^(Cold temperatures|Freezing conditions)/.test(String(a.title || ''));
+      })[0] || null;
+    };
+
+    const withReal = coldOf(derive({
+      current: { wind: 6, temp: 6, feel: 5, rain: 0 },
+      days: [{
+        dt: at(0) / 1000,
+        cold: { temp: 4, wind: 4, effectiveC: 1 },
+        hourly: [{ dt: at(21) / 1000, slot: { temp: 4, wind: 4, rain: 0, effectiveC: 1 } }]
+      }]
+    }));
+    t.assert(!!withReal, 'precondition: a cold advisory derives');
+    t.assert(!!withReal && withReal.title === 'Cold temperatures — 4°C, real feel 1°C',
+      'the row names the air low AND the Trip Dialer Real Feel (got "' + (withReal && withReal.title) + '")');
+
+    const withFeels = coldOf(derive({
+      current: { wind: 6, temp: 7, feel: 3, rain: 0 },
+      days: [{ dt: at(0) / 1000, cold: { temp: 4, wind: 4 } }]
+    }));
+    t.assert(!!withFeels && withFeels.title === 'Cold temperatures — 4°C, feels like 3°C',
+      'without `effectiveC` the provider reading is still shown, under its own label (got "' + (withFeels && withFeels.title) + '")');
+
+    const airLed = coldOf(derive({
+      current: { wind: 6, temp: 5, feel: 8, rain: 0 },
+      days: [{ dt: at(0) / 1000, cold: { temp: 4, wind: 4 } }]
+    }));
+    t.assert(!!airLed && airLed.title === 'Cold temperatures — 4°C',
+      'a feel WARMER than the air low is not advertised under a cold warning (got "' + (airLed && airLed.title) + '")');
+
+    const freezing = coldOf(derive({
+      current: { wind: 6, temp: -1, feel: -4, rain: 0 },
+      days: [{ dt: at(0) / 1000, cold: { temp: -2, wind: 4, effectiveC: -6 } }]
+    }));
+    t.assert(!!freezing && freezing.title === 'Freezing conditions — -2°C, real feel -6°C',
+      'the freezing row pairs its readings the same way (got "' + (freezing && freezing.title) + '")');
   });
 
   await tester.group('unmount clears the slot', (t) => {

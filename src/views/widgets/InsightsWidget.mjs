@@ -319,6 +319,91 @@ import {
     return ' ' + _t('widget.insights.adv.windSteadyNote', 'Steady wind is {m} km/h.', { m: Math.round(s) });
   }
 
+  /** The provider's feels-like on a SLOT, rounded, or null.
+   *
+   *  Providers state it as a number or a string ("-8°C"); both spellings end
+   *  up as one number so a title can pair the reading with its air
+   *  temperature. `parseFeel` is the app's canonical parser when it is loaded;
+   *  the local list is the same set of spellings for sandboxes that are not. */
+  function _wxProviderFeelC(slot) {
+    if (!slot || typeof slot !== 'object') return null;
+    var cands = [slot.feel, slot.feelsC, slot.feelsLike, slot.feels_like, slot.apparentTemperature, slot.apparentTemp];
+    if (slot.main && slot.main.feels_like != null) cands.push(slot.main.feels_like);
+    // A slot that states NO feel must answer null, not its air temperature:
+    // `parseFeel(feel, fallback)` returns the fallback when feel is absent, and
+    // that fallback (the air reading) would then be printed as a feels-like.
+    var stated = false;
+    for (var s = 0; s < cands.length; s++) {
+      if (cands[s] != null && cands[s] !== '') { stated = true; break; }
+    }
+    if (!stated) return null;
+    var f = null;
+    if (typeof window !== 'undefined' && typeof window.parseFeel === 'function') {
+      try { f = window.parseFeel(slot.feel, null); } catch (_) { f = null; }
+    }
+    if (typeof f !== 'number' || !isFinite(f)) {
+      f = null;
+      for (var i = 0; i < cands.length && (typeof f !== 'number' || !isFinite(f)); i++) {
+        var v = cands[i];
+        if (typeof v === 'number' && isFinite(v)) f = v;
+        else if (typeof v === 'string') {
+          var m = v.match(/-?\d+(?:[.,]\d+)?/);
+          if (m) { var n = parseFloat(m[0].replace(',', '.')); if (isFinite(n)) f = n; }
+        }
+      }
+    }
+    return (typeof f === 'number' && isFinite(f)) ? Math.round(f) : null;
+  }
+
+  /** The Trip Dialer Real Feel the weather pipeline attached to a slot
+   *  (`effectiveC`, js/effective-temperature.mjs), rounded, or null. */
+  function _wxEffectiveC(slot) {
+    if (!slot || typeof slot !== 'object' || slot.effectiveC == null) return null;
+    var v = Number(slot.effectiveC);
+    return isFinite(v) ? Math.round(v) : null;
+  }
+
+  /** The cold-family title, stating BOTH readings the row is judged on.
+   *
+   *  User report: the hazards review read "Cold temperatures — feels like
+   *  4°C" and there was no way to tell what the thermometer said, or whether
+   *  4°C was the air or the real feel. The row now names the air temperature
+   *  and then the feel, under the label that feel actually is: the Trip
+   *  Dialer Real Feel when the payload carries the engine's `effectiveC`, the
+   *  provider's "feels like" when it does not. A claim that a provider wind
+   *  chill IS the app's real feel would be the same class of mistake as the
+   *  number itself being wrong.
+   *
+   *  Degenerate pairs are not printed: with no distinct feel, or with a feel
+   *  WARMER than the air low (the air is what made the row fire), the title
+   *  states the air reading alone rather than advertising a warmer number
+   *  under a warning. */
+  function _coldTitleBoth(kind, airC, feelC, realC) {
+    var air = (typeof airC === 'number' && isFinite(airC)) ? Math.round(airC) : null;
+    var feel = (typeof feelC === 'number' && isFinite(feelC)) ? Math.round(feelC) : null;
+    var real = (typeof realC === 'number' && isFinite(realC)) ? Math.round(realC) : null;
+    var freezing = (kind === 'freezing');
+    if (air != null && real != null && real < air) {
+      return freezing
+        ? _t('widget.insights.adv.freezingBothReal', 'Freezing conditions — {t}°C, real feel {n}°C', { t: air, n: real })
+        : _t('widget.insights.adv.coldBothReal', 'Cold temperatures — {t}°C, real feel {n}°C', { t: air, n: real });
+    }
+    if (air != null && feel != null && feel < air) {
+      return freezing
+        ? _t('widget.insights.adv.freezingBoth', 'Freezing conditions — {t}°C, feels like {n}°C', { t: air, n: feel })
+        : _t('widget.insights.adv.coldBoth', 'Cold temperatures — {t}°C, feels like {n}°C', { t: air, n: feel });
+    }
+    if (air != null) {
+      return freezing
+        ? _t('widget.insights.adv.freezingAir', 'Freezing conditions — {t}°C', { t: air })
+        : _t('widget.insights.adv.coldAir', 'Cold temperatures — {t}°C', { t: air });
+    }
+    // No air reading at all: the feel-only copy still says exactly what it knows.
+    return freezing
+      ? _t('widget.insights.adv.freezing', 'Freezing conditions — feels like {n}°C', { n: feel })
+      : _t('widget.insights.adv.cold', 'Cold temperatures — feels like {n}°C', { n: feel });
+  }
+
   function deriveAdvisories(draft, wData) {
     draft = draft || {};
     var advisories = [];
@@ -337,6 +422,11 @@ import {
       var windNow = wind;
       var temp = cur.temp != null ? Math.round(cur.temp) : null;
       var feel = window.parseFeel ? window.parseFeel(cur.feel, temp) : temp;
+      // The PROVIDER's feels-like, kept before the fold below (which uses the
+      // same variable as a hazard TRIGGER). A title may only print a number as
+      // "feels like" when it came from the provider, or as "real feel" when it
+      // came from the engine, so the two roles stop sharing one variable.
+      var feelProvider = (cur.feel == null || cur.feel === '') ? null : feel;
       var tempMin = cur.tempMin != null ? Math.round(cur.tempMin) : null;
       var tempMax = cur.tempMax != null ? Math.round(cur.tempMax) : temp;
       var rain = cur.rain != null ? parseInt(cur.rain, 10) : 0;
@@ -374,6 +464,12 @@ import {
       // dialog then simply omits the chip.
       var coldPeakMs = null;
       var heatPeakMs = null;
+      // The feel readings belonging to the SAME moment as `tempMin`: the
+      // provider's feels-like and the app's own Real Feel. Captured beside the
+      // minimum so a title pairs two numbers from one reading instead of the
+      // window's low next to the current hour's feel.
+      var coldFeelPeakC = null;
+      var coldRealFeelC = null;
       var days = Array.isArray(wData.days) ? wData.days : [];
       var _whI = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
       var _tWinI = (_whI && typeof _whI.tripWindowFromDraft === 'function') ? _whI.tripWindowFromDraft(draft) : null;
@@ -408,11 +504,15 @@ import {
             tempMin = Math.round(d.actualLow);
             coldPeakMs = (d.cold && _whI && typeof _whI.resolveSlotWhen === 'function')
               ? _whI.resolveSlotWhen(d.cold, dKey) : null;
+            coldFeelPeakC = _wxProviderFeelC(d.cold);
+            coldRealFeelC = _wxEffectiveC(d.cold);
           }
           if (d.cold && typeof d.cold.temp === 'number' && (tempMin === null || d.cold.temp < tempMin)) {
             tempMin = Math.round(d.cold.temp);
             coldPeakMs = (_whI && typeof _whI.resolveSlotWhen === 'function')
               ? _whI.resolveSlotWhen(d.cold, dKey) : null;
+            coldFeelPeakC = _wxProviderFeelC(d.cold);
+            coldRealFeelC = _wxEffectiveC(d.cold);
           }
         }
         if (peakInWin) {
@@ -510,12 +610,16 @@ import {
               if (tempMin === null || hs.temp < tempMin) {
                 tempMin = hTempR;
                 if (hHasMs) coldPeakMs = hMs;
+                coldFeelPeakC = _wxProviderFeelC(hs);
+                coldRealFeelC = _wxEffectiveC(hs);
               } else if (hHasMs && coldPeakMs == null && hTempR === tempMin) {
                 // An EQUAL-TO-THE-MINIMUM hour is the same reading with a clock
                 // time the day-level aggregate could not resolve (`d.cold` /
                 // `d.actualLow` name a value, not an hour). Adopt the hour
                 // rather than leave a known condition without its moment.
                 coldPeakMs = hMs;
+                coldFeelPeakC = _wxProviderFeelC(hs);
+                coldRealFeelC = _wxEffectiveC(hs);
               }
               if (tempMax === null || hs.temp > tempMax) {
                 tempMax = hTempR;
@@ -551,6 +655,10 @@ import {
           });
         }
       }
+      // TRIGGER ONLY: when the air low is colder than the stated feel, that is
+      // the reading the advisory has to answer for. `feelProvider` (and the
+      // per-reading pair captured above) stay honest for the title, so the row
+      // never calls the air temperature a feel.
       if (tempMin != null && (feel == null || tempMin < feel)) feel = tempMin;
 
       // Wind advisories
@@ -589,10 +697,11 @@ import {
       }
 
       // Cold temperature advisories
+      var coldFeelC = (coldFeelPeakC != null) ? coldFeelPeakC : feelProvider;
       if (feel != null && feel <= 0) {
-        advisories.push({ icon: '🧊', title: _t('widget.insights.adv.freezing', 'Freezing conditions — feels like {n}°C', { n: feel }), sub: _t('widget.insights.adv.freezingSub', 'Risk of rapid energy loss and hypothermia. Pack insulated layers + warm hat.'), whenMs: coldPeakMs });
+        advisories.push({ icon: '🧊', title: _coldTitleBoth('freezing', tempMin, coldFeelC, coldRealFeelC), sub: _t('widget.insights.adv.freezingSub', 'Risk of rapid energy loss and hypothermia. Pack insulated layers + warm hat.'), whenMs: coldPeakMs });
       } else if (feel != null && feel <= 5) {
-        advisories.push({ icon: '❄️', title: _t('widget.insights.adv.cold', 'Cold temperatures — feels like {n}°C', { n: feel }), sub: _t('widget.insights.adv.coldSub', 'Pack insulated jacket + warm hat. Temps dropping to {low} at night.', { low: tempMin != null ? tempMin + '°C' : _t('widget.insights.adv.coldLow', 'low') }), whenMs: coldPeakMs });
+        advisories.push({ icon: '❄️', title: _coldTitleBoth('cold', tempMin, coldFeelC, coldRealFeelC), sub: _t('widget.insights.adv.coldSub', 'Pack insulated jacket + warm hat. Temps dropping to {low} at night.', { low: tempMin != null ? tempMin + '°C' : _t('widget.insights.adv.coldLow', 'low') }), whenMs: coldPeakMs });
       } else if (tempMin != null && tempMin <= 2) {
         advisories.push({ icon: '❄️', title: _t('widget.insights.adv.nearFreezing', 'Near-freezing overnight — low of {n}°C', { n: tempMin }), sub: _t('widget.insights.adv.nearFreezingSub', 'Insulated jacket + warm sleep system recommended for camp.'), whenMs: coldPeakMs });
       }
