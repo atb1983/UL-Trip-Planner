@@ -1134,7 +1134,7 @@
     } else {
       TEMP_LABELS = {
         'any': '🌡️ Any Temp',
-        'range_gt18': '🔥 >18°C',
+        'range_gt18': '🔥 18–20°C',
         'range15_18': '☀️ 15–18°C',
         'range12_15': '🍃 12–15°C',
         'range8_12': '🌤️ 8–12°C',
@@ -1143,6 +1143,11 @@
         'range0_2': '🧊 0–2°C',
         'range_lt0': '🏔️ <0°C'
       };
+    }
+    // Normalize legacy/canonical aliases and show the hot band as 18–20°C.
+    if (TEMP_LABELS) {
+      TEMP_LABELS['gt18'] = '🔥 18–20°C';
+      TEMP_LABELS['range_gt18'] = '🔥 18–20°C';
     }
     if (kit && typeof kit.actBadgeLabel === 'function') {
       ACT_LABELS = {
@@ -1317,7 +1322,7 @@
     { key: 'range8_12', label: '8–12°C', icon: '🌤️' },
     { key: 'range12_15', label: '12–15°C', icon: '🍃' },
     { key: 'range15_18', label: '15–18°C', icon: '☀️' },
-    { key: 'gt18', label: '>18°C', icon: '🔥' }
+    { key: 'gt18', label: '18–20°C', icon: '🔥' }
   ];
   // Friendly names for the Clothing layer keys required by the weather spec.
   var RECO_LAYER_LABELS = {
