@@ -168,6 +168,14 @@
     return labels[_simWeather] || 'Clear Sky';
   }
   var _simTripStyle = 'overnight'; // 'overnight' | 'day' | 'multi'
+  // Is a COMPANION on this trip? A fact about the trip, not a matrix filter:
+  // the Companion column keeps its place (the gear is in the closet and still
+  // has a temperature band), but a trip nobody is coming on does not PACK it —
+  // `_catInShape(catKey, true)` refuses the category, and the pack rows, the
+  // weight totals and the gap scan all read that ONE predicate.
+  // Default ON, so an existing user's scenario does not change until they say
+  // so; persisted as `td_gop_companion`.
+  var _companionComing = true;
   var _modeNoteDismissed = false;   // ✕ on the mode note — dismissed forever
   // The cockpit body is parked, not the simulator: `_simEnabled` stays true so
   // the drawer (and its scenario) survives a collapse/expand round trip. The
@@ -286,6 +294,12 @@
       if (su != null && su !== '' && isFinite(Number(su)) && Number(su) >= 0) _simUvi = Number(su);
       var ss = ls.getItem(STORAGE_PREFIX + 'style');
       if (ss) _simTripStyle = ss;
+      // Only the two answers the pill can state are restored; anything else
+      // (an older value, a hand-edited string) leaves the default, which is
+      // the same fail-open answer the simulator gives when nothing is stored.
+      var comp = ls.getItem(STORAGE_PREFIX + 'companion');
+      if (comp === '0' || comp === 'false') _companionComing = false;
+      else if (comp === '1' || comp === 'true') _companionComing = true;
       // `td_gop_pack` (the simulator's selected backpack) is RETIRED and no
       // longer read: the reference pack is now DERIVED from the closet and the
       // current load, so there is no user choice left to persist. Any value
@@ -359,6 +373,7 @@
       ls.setItem(STORAGE_PREFIX + 'weather', _simWeather);
       ls.setItem(STORAGE_PREFIX + 'uvi', _simUvi == null ? '' : String(_simUvi));
       ls.setItem(STORAGE_PREFIX + 'style', _simTripStyle);
+      ls.setItem(STORAGE_PREFIX + 'companion', _companionComing ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'gaps', _showGaps ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'noted', _modeNoteDismissed ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'filters', JSON.stringify(_activeFilters));
@@ -3052,6 +3067,11 @@
 
   function _catInShape(catKey, forPack) {
     if (!GK || typeof GK.categoryInShape !== 'function') return true;
+    // Pack-scoped only: the matrix still has to draw Companion gear (it is in
+    // the closet, it has a band, and the user may be comparing dog gear), but a
+    // trip with no companion plans none of it. `forPack` is exactly "the pack,
+    // its weight and its gaps", so one predicate keeps those three consistent.
+    if (forPack && catKey === 'Companion' && !_companionComing) return false;
     if (!forPack && !_simShapeFilters()) return true;
     var shape = forPack ? _tripStyle() : _simTripStyle;
     try { return !!GK.categoryInShape(catKey, shape); } catch (_) { return true; }
@@ -5248,6 +5268,23 @@
               _simOptHtml('data-style-opt="day" data-style-ico="' + styleMeta.day.ico + '" data-style-label="' + _esc(styleMeta.day.label) + '"', styleMeta.day.ico, styleMeta.day.label, styleMeta.day.desc, _simTripStyle === 'day') +
               _simOptHtml('data-style-opt="overnight" data-style-ico="⛺" data-style-label="Overnight"', '⛺', _t('panel.gearOptimizer.styleOvernight', 'Overnight'), _t('panel.gearOptimizer.styleDescOvernight', 'Standard pack — sleep & shelter included'), _simTripStyle === 'overnight') +
               _simOptHtml('data-style-opt="multi" data-style-ico="🏔️" data-style-label="Multi-Day Trek"', '🏔️', _t('panel.gearOptimizer.styleMulti', 'Multi-Day Trek'), _t('panel.gearOptimizer.styleDescMulti', 'Extra food & fuel for longer routes'), _simTripStyle === 'multi') +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        // ── The COMPANION axis, its own pill ───────────────────────────
+        // Whether a companion is coming is not a filter of the matrix: the
+        // Companion column stays, because the gear is still in the closet and
+        // still needs a temperature band. What it decides is what the trip
+        // PLANS — see `_catInShape(catKey, true)`, which the pack rows, the
+        // weight totals and the gap scan share, so those three cannot disagree
+        // about whether the dog is coming.
+        '<div class="sim-pill-wrap">' +
+          '<button type="button" class="sim-param-pill" id="pill-companion"' + simDisabled + '><span class="pill-ico" id="pill-companion-ico">' + (_companionComing ? '🐕' : '👤') + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.companion', 'Companion:') + '</span><span class="pill-val" id="pill-companion-val">' + _esc(_companionComing ? _t('panel.gearOptimizer.companionComing', 'Coming') : _t('panel.gearOptimizer.companionSolo', 'Not coming')) + '</span><span class="pill-caret">▼</span></button>' +
+          '<div class="sim-popover-picker" id="picker-companion">' +
+            '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.selectCompanion', 'Is a companion coming?') + '</span></div>' +
+            '<div class="sim-picker-options">' +
+              _simOptHtml('data-companion-opt="coming" data-companion-ico="🐕" data-companion-label="' + _escAttr(_t('panel.gearOptimizer.companionOptComing', 'Companion coming')) + '"', '🐕', _t('panel.gearOptimizer.companionOptComing', 'Companion coming'), _t('panel.gearOptimizer.companionDescComing', 'Counts the Companion gear this trip needs'), _companionComing) +
+              _simOptHtml('data-companion-opt="solo" data-companion-ico="👤" data-companion-label="' + _escAttr(_t('panel.gearOptimizer.companionOptSolo', 'No companion')) + '"', '👤', _t('panel.gearOptimizer.companionOptSolo', 'No companion'), _t('panel.gearOptimizer.companionDescSolo', 'Leaves Companion gear out of the pack, the weight and the gaps'), !_companionComing) +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -8454,6 +8491,7 @@
     wireSimPill('#pill-weather', '#picker-weather');
     wireSimPill('#pill-uv', '#picker-uv');
     wireSimPill('#pill-style', '#picker-style');
+    wireSimPill('#pill-companion', '#picker-companion');
     wireSimPill('#pill-act', '#picker-act');
 
     var tempSlider = container.querySelector('#sim-temp-slider');
@@ -8555,6 +8593,19 @@
       })(sopts[so]);
     }
 
+
+    var copts = container.querySelectorAll('[data-companion-opt]');
+    for (var co = 0; co < copts.length; co++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          // Anything but the explicit "solo" answer keeps the companion on the
+          // trip: an unknown attribute value must not silently drop their gear.
+          _companionComing = btn.getAttribute('data-companion-opt') !== 'solo';
+          _saveState();
+          _softRefreshAll();
+        });
+      })(copts[co]);
+    }
 
     var aopts = container.querySelectorAll('[data-act-opt]');
     for (var ao = 0; ao < aopts.length; ao++) {
@@ -9243,6 +9294,10 @@
     unmount: unmount,
     refresh: refresh,
     getContent: function (props) { return _buildHtml(props); },
+    // The companion pill's effect as ONE answer — does the trip this scenario
+    // describes pack Companion gear? Other surfaces (and the tests) ask this
+    // rather than re-deriving the rule the pill owns.
+    companionInPack: function () { return _catInShape('Companion', true); },
     // Shareable pack-summary seams (user: "so I can call it from other
     // places") — the SAME builders/wiring the modal itself uses:
     //   getPackSummaryBodyHtml({ listId? })    → .summary-modal-body HTML
