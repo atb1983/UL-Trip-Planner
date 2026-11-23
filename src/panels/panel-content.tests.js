@@ -16457,6 +16457,40 @@ async function runTests() {
       'with the whole ladder visible the Any group is still drawn');
   });
 
+  // USER REPORT 2026-11-23: the rail offered a Companion tab on a trip with no
+  // companion coming, so the tab opened a matrix column whose pack, weight and
+  // gap scan all refuse the category — a tab to a trip that is not happening.
+  await tester.group('GearOptimizerPanel: no Companion tab when no companion is coming', (t) => {
+    const rail = (state) => {
+      const win = loadPanel('GearOptimizerPanel.mjs', {
+        localStorage: { getItem: (k) => (k in state ? state[k] : null), setItem() {}, removeItem() {} },
+        cachedGearItems: [
+          { id: 'c1', name: 'Dog Harness', category: 'Companion \ud83d\udc15', subcategory: 'Companion \ud83d\udc15>Dog Gear', bestForTemp: 'any', bestForActivity: 'any', weight: 300 },
+          { id: 's1', name: 'Runner Tee', category: 'Clothing \ud83e\udde5', subcategory: 'Clothing \ud83e\udde5>Active Layer', bestForTemp: 'any', bestForActivity: 'any', weight: 96 },
+        ],
+        globalShowToast() {}, globalShowConfirmDialogV2() {},
+        globalShowAddGearModalWithPrefilledItem() {}, API: null,
+      });
+      const slot = createMockElement('div');
+      win.GearOptimizerPanel.mount(slot, {});
+      return slot.innerHTML;
+    };
+    const base = { td_gop_view: 'table', td_gop_cat: 'Clothing', td_gop_mode: 'recommended', td_gop_temp: '15', td_gop_act: 'hiking' };
+    const coming = rail(Object.assign({}, base, { td_gop_companion: '1' }));
+    const solo = rail(Object.assign({}, base, { td_gop_companion: '0' }));
+
+    t.assert(coming.indexOf('data-gop-cat="Companion"') !== -1,
+      'the Companion tab is offered while a companion is coming');
+    t.assert(solo.indexOf('data-gop-cat="Companion"') === -1,
+      'and it is gone when no companion is coming');
+    // A persisted Companion selection must not outlive its tab.
+    const stale = rail(Object.assign({}, base, { td_gop_companion: '0', td_gop_cat: 'Companion' }));
+    t.assert(stale.indexOf('data-gop-cat="Companion"') === -1,
+      'a stale Companion selection does not resurrect the tab');
+    t.assert(stale.indexOf('class="gop-cat-tab active" data-gop-cat="Clothing"') !== -1,
+      'it falls back to a tab that exists (Clothing is active)');
+  });
+
   await tester.group('GearOptimizerPanel: the companion pill decides whether Companion gear is packed', (t) => {
     const render = (companion) => {
       const map = {
@@ -16501,9 +16535,16 @@ async function runTests() {
     t.assert(solo.win.GearOptimizerPanel.companionInPack() === false,
       'with nobody coming the pack, the weight and the gaps leave it out');
 
-    // …while the matrix keeps the column: the gear is still in the closet.
-    t.assert(solo.html.indexOf('data-gop-cat="Companion"') !== -1,
-      'the Companion column and its rail tab survive a companion-less trip');
+    // …and the RAIL stops offering the column. It used to keep the tab ("the
+    // gear is still in the closet"), which opened a column whose pack, weight
+    // and gap scan all refuse the category — a tab to a trip that is not
+    // happening (user report 2026-11-23: "hide [the Companion tab] —
+    // companion is not coming"). The pill is now the one place the category
+    // comes back from.
+    t.assert(solo.html.indexOf('data-gop-cat="Companion"') === -1,
+      'no Companion rail tab while no companion is coming');
+    t.assert(coming.html.indexOf('data-gop-cat="Companion"') !== -1,
+      'and the tab is back the moment one is');
   });
 
   await tester.group('GearOptimizerPanel: a RISKY reuse badge is amber in EVERY view that draws one', async (t) => {

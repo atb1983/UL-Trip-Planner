@@ -3104,6 +3104,18 @@
     try { return !!GK.categoryInShape(catKey, shape); } catch (_) { return true; }
   }
 
+  // What the RAIL is allowed to OFFER, which is narrower than what the matrix
+  // can DRAW. No companion coming => no Companion tab: it opened a column whose
+  // pack, weight and gaps all refuse the category, so it was a tab to a trip
+  // that is not happening (user report: "hide [the Companion tab] — companion is
+  // not coming"). The matrix keeps its Companion column for the trip that IS
+  // bringing one, which is why `_catInShape` itself stays untouched.
+  function _catInRail(catKey) {
+    if (!_catInShape(catKey)) return false;
+    if (catKey === 'Companion' && !_companionComing) return false;
+    return true;
+  }
+
   // A hidden category must not stay SELECTED: the matrix would keep showing a
   // Sleep column with no tab left to switch away from. Falls back to a category
   // the trip actually has, so the selection is always reachable.
@@ -3116,14 +3128,14 @@
   // the trip certainly has. The pack is skipped as a fallback, not demoted in
   // the rail: the two orders answer different questions.
   function _ensureCatInShape() {
-    if (_catInShape(_activeCat)) return;
+    if (_catInRail(_activeCat)) return;
     for (var i = 0; i < TAXONOMY.ORDER.length; i++) {
       var key = TAXONOMY.ORDER[i];
       if (key === 'Backpack') continue;
-      if (_catInShape(key)) { _activeCat = key; return; }
+      if (_catInRail(key)) { _activeCat = key; return; }
     }
     for (var j = 0; j < TAXONOMY.ORDER.length; j++) {
-      if (_catInShape(TAXONOMY.ORDER[j])) { _activeCat = TAXONOMY.ORDER[j]; return; }
+      if (_catInRail(TAXONOMY.ORDER[j])) { _activeCat = TAXONOMY.ORDER[j]; return; }
     }
     _activeCat = 'Clothing';
   }
@@ -3190,8 +3202,9 @@
       // A category the selected style does not carry is not offered at all —
       // the style card has already said what is in the pack, and a tab for a
       // column that column's requirement path has already emptied is a tab to
-      // nothing.
-      if (!_catInShape(key)) continue;
+      // nothing. `_catInRail` adds the one trip FACT on top of the shape: no
+      // companion coming, no Companion tab.
+      if (!_catInRail(key)) continue;
       var cat = CATS[key];
       var filled = _countFilled(key, railAct, railBandKeys);
       var total = railBandKeys.length * railActCount * cat.cols.length;
@@ -4176,7 +4189,7 @@
       // and no planned role (user: "coverage is false … hence the 33 gaps").
       // Same predicate, same shape; with the simulator off `_catInShape` keeps
       // every category, so the whole-catalog projection is unchanged.
-      if (!_catInShape(catKey)) continue;
+      if (!_catInRail(catKey)) continue;
       var cCov = 0, cPar = 0, cGap = 0;
       if (_isKit(catKey)) {
         // A kit is a checklist with ONE state: owned roles out of required
