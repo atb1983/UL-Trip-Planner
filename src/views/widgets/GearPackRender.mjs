@@ -2327,8 +2327,18 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           '</div>' +
         '</div>';
         if (mSub) {
-          if (!subBuckets[mSub]) subBuckets[mSub] = { missing: '', items: '', missingN: 0, itemsN: 0 };
-          subBuckets[mSub].missing += mRowHtml;
+          if (!subBuckets[mSub]) subBuckets[mSub] = { rows: [], missingN: 0, itemsN: 0 };
+          // The row joins ONE list per subcategory, keyed by its NAME. It used to
+          // be appended to a `missing` string and, once packed, to an `items`
+          // string that rendered after it — so ticking a row physically moved it
+          // down its section and unticking moved it back (user report: "this is
+          // changing the order when I pack and unpack … when we have multiple
+          // items for the same subcategory"). A name is a key packing cannot
+          // change, so the position is stable in both directions.
+          subBuckets[mSub].rows.push({
+            k: _normGearName(match ? (match.name || match.item || m._name) : m._name) || _esc(m._name),
+            html: mRowHtml
+          });
           subBuckets[mSub].missingN++;
         } else {
           flatRows += mRowHtml;
@@ -2658,17 +2668,18 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           else { planFoodRows += gRowHtml; planFoodN++; }
           if (isPacked) planPackedN++;
         } else if (gSub) {
-          if (!subBuckets[gSub]) subBuckets[gSub] = { missing: '', items: '', missingN: 0, itemsN: 0 };
-          subBuckets[gSub].items += gRowHtml;
+          if (!subBuckets[gSub]) subBuckets[gSub] = { rows: [], missingN: 0, itemsN: 0 };
+          subBuckets[gSub].rows.push({ k: _normGearName(g._name) || _esc(g._name), html: gRowHtml });
           subBuckets[gSub].itemsN++;
         } else {
           flatRows += gRowHtml;
         }
       }
 
-      // Render the canonical subcategory sections in taxonomy order. Missing
-      // rows render before owned rows inside each section (the pack's
-      // recommendation-first flow). The "+ Add gear" chip row renders at
+      // Render the canonical subcategory sections in taxonomy order. Rows
+      // inside a section are ordered by NAME (see the emit below), not by
+      // recommendation-vs-owned: that split moved a row the moment it was packed.
+      // The "+ Add gear" chip row renders at
       // the BOTTOM of the group and only for canonical subcategories that
       // have no rows yet; a populated subcategory is already represented by
       // its section, so repeating it as a chip is noise. Rows that matched
@@ -2687,9 +2698,17 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         for (var ss = 0; ss < canonSubs.length; ss++) {
           var sLabel = canonSubs[ss];
           var bucket = subBuckets[sLabel];
-          if (bucket && (bucket.missing || bucket.items)) {
+          if (bucket && bucket.rows && bucket.rows.length) {
+            // ONE order for a subcategory, independent of packed state: the rows
+            // are sorted by name rather than "recommendations first, owned after",
+            // because that split is exactly what let a packed row jump position.
+            // `sort` is stable, so two rows that normalize to one name keep the
+            // order they were pushed in.
+            var ordered = bucket.rows.slice().sort(function (a, b) {
+              return String(a.k).localeCompare(String(b.k));
+            });
             html += '<div class="gp-sub-sec" data-gp-sub="' + _esc(sLabel) + '">' +
-              bucket.missing + bucket.items +
+              ordered.map(function (r) { return r.html; }).join('') +
             '</div>';
           } else {
             // Only empty subcategories need an add chip. Populated ones are
