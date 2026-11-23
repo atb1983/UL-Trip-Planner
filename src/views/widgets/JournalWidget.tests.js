@@ -431,12 +431,12 @@ async function runTests() {
     t.assert(html.indexOf('sec-8') !== -1, 'renders sec-8 gear delta');
     t.assert(html.indexOf('sec-9') !== -1, 'renders sec-9 hydration');
     // User request: nutrition lives inside the Hydration & Springs card
-    // (calories / protein / food weight rows prefilled from the plan).
+    // (calories / food weight rows prefilled from the plan).
     t.assert(html.indexOf('jw-calories-slider') !== -1
-      && html.indexOf('jw-protein-slider') !== -1
+      && html.indexOf('jw-protein-slider') === -1
       && html.indexOf('jw-food-slider') !== -1
       && html.indexOf('Nutrition') !== -1,
-      'hydration card renders the nutrition rows');
+      'hydration card renders the nutrition rows without protein');
   });
 
   // User report: section 9 rendered with the Hydration & Nutrition plugin OFF,

@@ -1914,7 +1914,6 @@ function mountJournalWidget(slotEl, props) {
   var waterNum = _formatNumber(dayData.waterConsumed);
   var electroNum = _formatNumber(dayData.electrolytes);
   var calNum = _formatNumber(dayData.nutritionCalories);
-  var protNum = _formatNumber(dayData.nutritionProtein);
   var foodNum = _formatNumber(dayData.nutritionFoodKg);
 
   var deltaVal = _calculateDelta(dayData.plannedWeight, dayData.actualWeight);
@@ -2360,11 +2359,6 @@ function mountJournalWidget(slotEl, props) {
               '<span class="slider-val">' + _esc(_formatUnit(dayData.nutritionCalories, 'kcal', dict.notSet)) + '</span>' +
             '</div>' +
             '<div class="picker-row">' +
-              '<span class="picker-lbl">' + _esc(dict.protein) + '</span>' +
-              '<input type="range" class="slider-ctl" id="jw-protein-slider" min="0" max="300" step="5" value="' + (protNum != null ? protNum : 0) + '" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.proteinGramsAria', 'Protein grams')) || 'Protein grams')) + '" />' +
-              '<span class="slider-val">' + _esc(_formatUnit(dayData.nutritionProtein, 'g', dict.notSet)) + '</span>' +
-            '</div>' +
-            '<div class="picker-row">' +
               '<span class="picker-lbl">' + _esc(dict.food) + '</span>' +
               '<input type="range" class="slider-ctl" id="jw-food-slider" min="0" max="6" step="0.1" value="' + (foodNum != null ? foodNum : 0) + '" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.foodWeightKgAria', 'Food weight kg')) || 'Food weight kg')) + '" />' +
               '<span class="slider-val">' + _esc(_formatUnit(dayData.nutritionFoodKg, 'kg', dict.notSet)) + '</span>' +
@@ -2790,7 +2784,6 @@ function mountJournalWidget(slotEl, props) {
   _bindSlider('#jw-water-slider', 'waterConsumed', function (v) { return _formatUnit(v, 'L', dict.notSet); }, _updateHydDeltas);
   _bindSlider('#jw-electrolytes-slider', 'electrolytes', function (v) { return _formatUnit(v, 'tabs', dict.notSet); });
   _bindSlider('#jw-calories-slider', 'nutritionCalories', function (v) { return _formatUnit(v, 'kcal', dict.notSet); }, _updateHydDeltas);
-  _bindSlider('#jw-protein-slider', 'nutritionProtein', function (v) { return _formatUnit(v, 'g', dict.notSet); });
   _bindSlider('#jw-food-slider', 'nutritionFoodKg', function (v) { return _formatUnit(v, 'kg', dict.notSet); });
 
   // Story tags: add suggestion / remove chip + live badge + persistence.
