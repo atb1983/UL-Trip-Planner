@@ -780,6 +780,27 @@ function calculateScenario(input) {
     humanWater += w;
     humanCalories += c;
   });
+  // A LONG DAY OUT HAS A WATER FLOOR (user report 2026-11-23: "the water
+  // calculation is not realistic — it is dangerously low for a full day out
+  // without resupply"). Pricing the window is most of that answer; this is the
+  // rest of it. The per-member formula is an EFFORT rate, so a short walk inside
+  // a long day still lands near the walk's own litres even though the person
+  // breathes, eats dry rations and stands about for ten more hours. For a
+  // single day of at least `minAwakeDayHours` awake, each person's share is at
+  // least `minAwakeDayWaterL` — a floor, never a reduction (trip days and quick
+  // outings keep the computed figure). The numbers are the config's, so this is
+  // a calibration decision the owner can move without touching the engine.
+  var minDayWaterL = toNumber(human.minAwakeDayWaterL, 0);
+  var minDayHours = toNumber(human.minAwakeDayHours, 0);
+  var awakeHours = activeHours + restHours;
+  if (minDayWaterL > 0 && split.days < 2 && awakeHours >= (minDayHours > 0 ? minDayHours : 6)) {
+    var flooredWater = 0;
+    people.forEach(function (member) {
+      if (member.waterL < minDayWaterL) member.waterL = Math.round(minDayWaterL * 10) / 10;
+      flooredWater += member.waterL;
+    });
+    if (flooredWater > humanWater) humanWater = flooredWater;
+  }
   var petWater = 0;
   var petCalories = 0;
   pets.forEach(function (member) {

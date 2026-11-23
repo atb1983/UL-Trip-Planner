@@ -195,6 +195,18 @@
     restWater: 0.6,   // ml/kg/hr — insensible water loss at rest (clinical norm)
     restCal:   1.0,   // kcal/kg/hr — flat BMR-scale fallback (see restModel)
 
+    // ---- THE FLOOR UNDER A LONG DAY OUT (user report 2026-11-23) ----------
+    // The per-hour rates above price EFFORT. A short walk inside an eleven-hour
+    // day out therefore planned the walk's own litres, with nothing for the ten
+    // hours of breathing, eating dry rations and standing about — 0.7 L for a
+    // full day, which is not a plan anyone should follow. A single day of at
+    // least `minAwakeDayHours` awake now plans at least `minAwakeDayWaterL` per
+    // person. It is a PLANNING FLOOR, not a physiological prescription: the
+    // estimate note beside the figure still tells the reader to drink to thirst
+    // and carry a reserve. Trip days and quick outings are untouched.
+    minAwakeDayWaterL: 1.5,  // L per person for a long day out
+    minAwakeDayHours:  6,    // awake hours from which the floor applies
+
     // ---- OPTIONAL resting-rate refinement ------------------------------
     // Both inputs are OPTIONAL and are stated per person (you in the Profile
     // panel, a crew member in the Crew editor). The refinement applies ONLY
