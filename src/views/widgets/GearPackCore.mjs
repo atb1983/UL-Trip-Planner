@@ -1902,12 +1902,21 @@ function _ghostRow(name, entry) {
     } catch (_) { return list; }
   }
 
-  /** Record the conditions the pack is being rendered against, while unlocked. */
-  function gearPackRememberRecommendationInputs(wxCtx, strategy) {
+  /** Record the conditions the pack is being rendered against, while unlocked.
+   *
+   *  `opts.freezeOnce` is the RUNNING-TRIP rule (user request 2026-11-23:
+   *  "changing when I restart the app and resume the trip … we need to freeze
+   *  this"). The record used to be rewritten on every unlocked render, so a
+   *  forecast refresh — or simply reopening the app — re-planned a trip the user
+   *  had already set off on. A started trip records its basis the first time it
+   *  is seen and reads that record from then on; only a new trip (which clears
+   *  the record) or the explicit "New ideas" press releases it. */
+  function gearPackRememberRecommendationInputs(wxCtx, strategy, opts) {
     try {
       if (!_confirmationIsTripOwned()) return;
       if (gearPackRecommendationLock().locked) return;
       if (!wxCtx || typeof wxCtx !== 'object') return;
+      if (opts && opts.freezeOnce === true && gearPackRecordedRecommendationInputs()) return;
       // Bounded to the readings the recommendation and its advisory read, all
       // primitives: a stored copy of the whole context would carry live
       // service objects that mean nothing on the next boot.

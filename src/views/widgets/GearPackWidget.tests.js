@@ -15903,6 +15903,38 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'the strategy the pack was built with stands (chip reads "' + chip + '")');
   });
 
+  // A RUNNING TRIP WITHOUT A HYDRATION PLAN IS STILL A FROZEN BASIS (user report
+  // 2026-11-23: "changing when I restart the app and resume the trip … freeze
+  // this"). The recorded basis was only read when the HYDRATION plan happened to
+  // be frozen, so a trip with no plan rows re-planned from today's forecast on
+  // every mount — the strip and the suggestions moved while the user was away.
+  await tester.group('a running trip holds its recorded basis even with no hydration plan', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'mission_deployed_at': '1700000000000',
+        'td_gear_rec_locked': JSON.stringify({
+          strategy: 'recommended',
+          wx: {
+            tempLow: 4, activeLow: 2, providerFeelLow: 3,
+            weatherFeelMode: 'tripdialer', wind: '9 km/h', precip: '0%',
+          },
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    t.assert(html.indexOf('>2°C<') !== -1,
+      'the strip states the recorded real feel (got '
+        + (html.match(/gp-fc-v[^>]*>([^<]*)</) || ['', 'none'])[1] + ')');
+    const rec = JSON.parse(sb.sandbox.window.localStorage.getItem('td_gear_rec_locked') || '{}');
+    t.assert(rec.wx && rec.wx.tempLow === 4 && rec.wx.activeLow === 2,
+      'and the mount does not rewrite the basis with today\u2019s forecast (got '
+        + JSON.stringify(rec && rec.wx) + ')');
+  });
+
   // THE STEPPED AMOUNT IS THE PLAN (user report 2026-11-22: the hydration card
   // said "1,1 L" while this pack drew "Water Carry 4.4L"). The pack used to
   // learn the planner's step only from the planner panel's in-memory bridge, so
