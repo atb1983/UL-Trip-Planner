@@ -2558,6 +2558,42 @@
     return out;
   }
 
+  // Temperatures read COLD → HOT (user request 2026-11-23: "order temperatures
+  // from cold to hot"). `_multiLabels` keeps the ORDER the item stores, which is
+  // whatever the Add Gear dialog happened to write — the hero row for a cap read
+  // >20, 18-20, 15-18, 12-15, i.e. backwards from how anyone reads a
+  // temperature range. The rank is one list, so a new band added to
+  // `TEMP_LABELS` has an obvious place to add its rank beside it.
+  //
+  // `any` is last on purpose: it renders alone (the multi-value normalizer drops
+  // it whenever concrete bands exist), and when it does render it is the widest
+  // statement, not the coldest one.
+  var TEMP_COLD_TO_HOT = ['range_lt0', 'lt0', 'range0_2', 'range2_5', 'range5_8',
+    'range8_12', 'range12_15', 'range15_18', 'range18_20', 'range_gt18', 'gt18', 'any'];
+
+  function _gcTempBadges(val) {
+    var out = [];
+    if (!val) return out;
+    var parts = String(val).split(';').map(function (x) { return x.trim(); }).filter(Boolean);
+    // Same normalization `_multiLabels` applies: 'any' is mutually exclusive
+    // with concrete bands, so a legacy 'any;range8_12' cannot render both.
+    var hasConcrete = parts.some(function (x) { return x !== 'any'; });
+    if (hasConcrete) parts = parts.filter(function (x) { return x !== 'any'; });
+    var rank = function (k) {
+      var i = TEMP_COLD_TO_HOT.indexOf(k);
+      return i === -1 ? TEMP_COLD_TO_HOT.length : i;   // unknown token: keep it last
+    };
+    // STABLE: equal ranks keep the order the item stored.
+    var ordered = parts.map(function (k, i) { return { k: k, i: i }; })
+      .sort(function (a, b) { return (rank(a.k) - rank(b.k)) || (a.i - b.i); })
+      .map(function (x) { return x.k; });
+    for (var i = 0; i < ordered.length; i++) {
+      var label = TEMP_LABELS[ordered[i]] || ordered[i];
+      if (out.indexOf(label) === -1) out.push(label);
+    }
+    return out;
+  }
+
   /* The signature a paint was built from. A resolve that CONFIRMS what is
      already on screen must not churn the panel: the mount fetch repainted the
      whole panel a few milliseconds after it first painted, so a row being
@@ -5806,7 +5842,7 @@
     // Dialog parity: an item without stored values IS 'any' (the Add dialog
     // opens with ANY TEMP / ANY ACTIVITY active). Default empty/missing
     // values so every item states its fit.
-    var tempBadges = _multiLabels(item.bestForTemp || 'any', TEMP_LABELS);
+    var tempBadges = _gcTempBadges(item.bestForTemp || 'any');
     var actBadges = _multiLabels(item.bestForActivity || 'any', ACT_LABELS);
     // Tags: stored as an array, or as a ';'/','-separated string (CSV export).
     // Falsy entries are filtered in BOTH shapes so a stray '' never renders
