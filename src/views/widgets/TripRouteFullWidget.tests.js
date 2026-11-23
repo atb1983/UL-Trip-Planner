@@ -1208,6 +1208,57 @@ async function runTests() {
       'while the map box itself still opens the full map');
   });
 
+  // Half the height, framed by this panel (user request 2026-11-23: "half the
+  // height and zoom to fit (only in that component)"): the strip is this
+  // panel's own box, so the fit measures THAT box instead of the shared
+  // preview's, and no sibling preview inherits either change.
+  await tester.group('20. The map strip is half height and fitted to the route', (t) => {
+    t.assert(/\.trf-map \.mp-cond-map\.trf-map-host\{height:105px;min-height:105px\}/.test(mjsSrc),
+      'the map host is half the shared 210px box (got '
+        + ((mjsSrc.match(/\.trf-map \.mp-cond-map\.trf-map-host\{[^}]*\}/) || ['none'])[0]) + ')');
+    t.assert(/\.trf-map-empty\{[^}]*height:105px/.test(mjsSrc),
+      'and the offline box matches it, so the strip does not jump when it swaps in');
+    t.assert(/function _fitRouteMap\(host, points\)[\s\S]*?invalidateSize\(\)[\s\S]*?fitBounds\(lls, \{ padding: \[16, 16\] \}\)/.test(mjsSrc),
+      'it re-measures the box, then fits the route\u2019s vertices with a padding made for 105px');
+    t.assert(/inst\.fitBounds\(lls, \{ padding: \[16, 16\] \}\)/.test(mjsSrc),
+      'and hands fitBounds plain [lat, lon] pairs, so it needs no window.L handle of its own');
+    t.assert(/if \(drawn\) _fitRouteMap\(host, points\);/.test(mjsSrc),
+      'the fit runs only when a map was actually drawn');
+    t.assert(/fitPadding: \[16, 16\]/.test(mjsSrc),
+      'the shared render is handed the same tight padding, so the first paint is already framed');
+
+    // Behaviour: the live instance is re-measured and fitted to the route.
+    const fits = [];
+    const mapLeaflet = {
+      // The canonical host markup: without it the panel renders no host at all
+      // (a degraded env is a real state) and there would be nothing to fit.
+      mapPreviewHtml() {
+        return '<div class="mp-cond-map map-readonly trf-map-host" role="img"'
+          + ' aria-label="Trip route map"></div>';
+      },
+      renderMiniRouteMap(o) {
+        o.host._tdLeafletMap = {
+          invalidateSize() { fits.push('size'); },
+          fitBounds(bounds, opts) { fits.push(['fit', bounds, opts]); }
+        };
+        return true;
+      },
+      destroyMiniRouteMap() {}
+    };
+    const win = runSandbox({ mapLeaflet });
+    const slot = makeNode();
+    win.mountTripRouteFull(slot, { routeData: ROUTE });
+    t.assert(fits[0] === 'size',
+      'the container is re-measured first (Leaflet caches its size at creation)');
+    t.assert(Array.isArray(fits[1]) && fits[1][0] === 'fit', 'then the route is fitted');
+    t.assert(fits[1] && Array.isArray(fits[1][1]) && fits[1][1].length === 3
+      && Array.isArray(fits[1][1][0]),
+      'against every vertex of the route as [lat, lon] pairs (got '
+        + JSON.stringify(fits[1] && fits[1][1]) + ')');
+    t.assert(fits[1] && fits[1][2] && JSON.stringify(fits[1][2].padding) === '[16,16]',
+      'with the panel\u2019s tight padding');
+  });
+
   return tester.report();
 }
 
