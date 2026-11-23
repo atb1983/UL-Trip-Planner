@@ -205,10 +205,24 @@
   // load-bearing for every reader), and compared on read.
   var CHECKLIST_TRIP_KEY = 'td_gear_checklist_trip';
 
+  // The stamp's fields, in order, and what each one is allowed to decide.
+  //
+  // `createdAt` IS the identity: creating a trip makes a new draft document, so
+  // two different creation times prove two different trips.
+  //
+  // `savedAt` is deliberately ABSENT. It is a last-WRITE time — the draft is
+  // saved whenever the user (or the server copy hydrating on mount) writes it
+  // — so hashing it meant the act of saving a trip threw away the checklist
+  // packed FOR that trip, and the console filled with "ignored a checklist
+  // packed for another trip" for a trip that never changed.
+  //
+  // `startDate` is kept for stamps that carry no creation time; it is not an
+  // identity field either, because rescheduling a trip must not orphan its
+  // pack (a mismatch it can prove is checked against `createdAt` first).
   function _activeTripStamp() {
     try {
       var d = _readDraft() || {};
-      var bits = [d.createdAt, d.savedAt, d.startDate, d.origin, d.destination];
+      var bits = [d.createdAt, d.startDate, d.origin, d.destination];
       var s = bits.filter(function (b) { return typeof b === 'string' && b; }).join('|');
       return s || '';
     } catch (_) { return ''; }
@@ -226,14 +240,44 @@
    * always were — the check only ever refuses an answer it can prove is another
    * trip's.
    */
+  // A creation time is the only field that PROVES which document a stamp came
+  // from: `createdAt` is written once, when the trip is created. Full ISO with
+  // seconds is what tells it apart from `startDate` (`YYYY-MM-DDTHH:MM`, which
+  // moves when the trip is rescheduled).
+  var _CREATION_TIME_RE = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/;
+
+  /**
+   * Were the stored ticks packed for a DIFFERENT trip?
+   *
+   * Compared on the creation time, not on the stamp string: the build that
+   * wrote the stamps now in the wild hashed `savedAt` too, so its stamps have a
+   * different shape (createdAt|savedAt|startDate|origin|destination) and must
+   * keep reading as the trip they belong to. Only a difference we can ATTRIBUTE
+   * refuses the rows; an unanswerable question must not throw the user's ticks
+   * away.
+   */
   function _checklistForeignToTrip() {
     var stored = _storedChecklistStamp();
     var mine = _activeTripStamp();
-    return !!(stored && mine && stored !== mine);
+    if (!stored || !mine || stored === mine) return false;
+    var aCreated = _CREATION_TIME_RE.test(stored.split('|')[0] || '') ? stored.split('|')[0] : '';
+    var bCreated = _CREATION_TIME_RE.test(mine.split('|')[0] || '') ? mine.split('|')[0] : '';
+    if (aCreated && bCreated) return aCreated !== bCreated;
+    // A stamp whose first field is not a creation time cannot be told apart
+    // from one that starts at a save, so this is "cannot say" — and the rows
+    // are used, exactly as they were before the stamp existed.
+    return false;
   }
 
+  // One warning per distinct pair of stamps per page: `_getPackedState` runs
+  // dozens of times per mount, and the SAME ignored checklist used to warn on
+  // every one of those reads (seven identical lines for a single mount).
+  var _foreignChecklistWarned = '';
   function _logForeignChecklist() {
     try {
+      var key = _storedChecklistStamp() + ' > ' + _activeTripStamp();
+      if (key === _foreignChecklistWarned) return;
+      _foreignChecklistWarned = key;
       var lg = (typeof globalThis !== 'undefined') ? globalThis._Logger : null;
       if (lg && typeof lg.warn === 'function') {
         lg.warn('[gearPack] ignored a checklist packed for another trip: '

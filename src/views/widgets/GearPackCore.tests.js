@@ -6167,6 +6167,74 @@ async function runTests() {
       '…so the meal survives the unpack that follows a bulk pack');
   });
 
+  // USER REPORT 2026-11-23: the console repeated "[gearPack] ignored a
+  // checklist packed for another trip" for a trip that had not changed. The
+  // stamp hashed `savedAt`, a last-WRITE time, so saving the trip draft orphaned
+  // the pack the user had ticked for it — and warned once per read (seven
+  // identical lines for one mount).
+  await tester.group('a packed checklist belongs to its trip, not to the draft\u2019s save time', (t) => {
+    const draftJson = (over) => JSON.stringify(Object.assign({
+      createdAt: '2026-11-23T07:36:46.628Z',
+      savedAt: '2026-11-23T07:36:46.628Z',
+      startDate: '2026-11-23T08:46',
+      origin: 'Ciudad Real, ES',
+    }, over || {}));
+
+    // (a) The stamp the previous build wrote, and the same trip saved again
+    //     afterwards (a new `savedAt`, same document).
+    const savedAgain = {
+      'td_shell_designer_draft': draftJson({ savedAt: '2026-11-23T07:40:00.000Z' }),
+      'td_gear_checklist': JSON.stringify({ Tent: true }),
+      'td_gear_checklist_trip':
+        '2026-11-23T07:36:46.628Z|2026-11-23T07:36:46.628Z|2026-11-23T08:46|Ciudad Real, ES',
+    };
+    const afterSave = buildCore({ storage: savedAgain }).api;
+    t.assert(afterSave._checklistForeignToTrip() === false,
+      'a trip whose draft was saved again is still the trip that packed the rows');
+    t.assert(afterSave._getPackedState().Tent === true,
+      'so the ticks survive the save (read ' + JSON.stringify(afterSave._getPackedState()) + ')');
+
+    // (b) Rescheduling moves startDate, never the creation time.
+    const rescheduled = {
+      'td_shell_designer_draft': draftJson({ startDate: '2026-11-23T13:42' }),
+      'td_gear_checklist': JSON.stringify({ Tent: true }),
+      'td_gear_checklist_trip': '2026-11-23T07:36:46.628Z|2026-11-23T08:46|Ciudad Real, ES',
+    };
+    t.assert(buildCore({ storage: rescheduled }).api._getPackedState().Tent === true,
+      'a rescheduled trip keeps the pack it was packed for');
+
+    // (c) A genuinely different trip is still refused, and said ONCE.
+    const foreign = {
+      'td_shell_designer_draft': draftJson({
+        createdAt: '2026-11-23T12:33:03.391Z',
+        savedAt: '2026-11-23T12:33:03.392Z',
+        startDate: '2026-11-23T13:42',
+      }),
+      'td_gear_checklist': JSON.stringify({ Tent: true }),
+      'td_gear_checklist_trip':
+        '2026-11-23T07:36:46.628Z|2026-11-23T07:36:46.628Z|2026-11-23T08:46|Ciudad Real, ES',
+    };
+    const box = buildCore({ storage: foreign });
+    const warns = [];
+    box.sandbox._Logger = { warn: function (m) { warns.push(m); } };
+    const reads = [
+      box.api._getPackedState(), box.api._getPackedState(),
+      box.api._getPackedState(), box.api._getPackedState(),
+    ];
+    t.assert(reads.every(function (r) { return r.Tent !== true; }),
+      'another trip\u2019s ticks are never loaded (read ' + JSON.stringify(reads[0]) + ')');
+    t.assert(warns.length === 1,
+      'and the ignore is reported once per mount, not once per read (got ' + warns.length + ')');
+
+    // (d) The write side keeps only identity bits, so the next save cannot
+    //     re-open the question.
+    const write = { 'td_shell_designer_draft': draftJson({}) };
+    buildCore({ storage: write }).api._writeChecklist({ Tent: true });
+    t.assert(write['td_gear_checklist_trip'] === '2026-11-23T07:36:46.628Z|2026-11-23T08:46|Ciudad Real, ES',
+      'the stamp holds the creation time and endpoints only (wrote '
+        + JSON.stringify(write['td_gear_checklist_trip']) + ')');
+  });
+
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
 }
