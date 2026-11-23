@@ -1144,10 +1144,12 @@
         'range_lt0': '🏔️ <0°C'
       };
     }
-    // Normalize legacy/canonical aliases and show the hot band as 18–20°C.
+    // Normalize legacy/canonical aliases and keep hot/cold band labels human.
     if (TEMP_LABELS) {
       TEMP_LABELS['gt18'] = '🔥 18–20°C';
       TEMP_LABELS['range_gt18'] = '🔥 18–20°C';
+      TEMP_LABELS['lt0'] = '🏔️ <0°C';
+      TEMP_LABELS['range_lt0'] = '🏔️ <0°C';
     }
     if (kit && typeof kit.actBadgeLabel === 'function') {
       ACT_LABELS = {
@@ -1239,8 +1241,8 @@
   function _tempRank(val) {
     var tok = String(val || '').split(';')[0] || 'any';
     var map = {
-      'range_lt0': -5, 'range0_2': 0, 'range2_5': 2, 'range5_8': 5,
-      'range8_12': 8, 'range12_15': 12, 'range15_18': 15, 'range_gt18': 19,
+      'lt0': -5, 'range_lt0': -5, 'range0_2': 0, 'range2_5': 2, 'range5_8': 5,
+      'range8_12': 8, 'range12_15': 12, 'range15_18': 15, 'gt18': 19, 'range_gt18': 19,
       'any': 99
     };
     return (typeof map[tok] === 'number') ? map[tok] : 99;
