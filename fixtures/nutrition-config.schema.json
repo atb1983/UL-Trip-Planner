@@ -165,6 +165,27 @@
         }
       }
     },
+    "distanceCalories": {
+      "type": "object",
+      "description": "Distance-priced calories — the measured net cost per kg per km, used ONLY when the scenario was priced from a route. Optional like packingMath: the engine keeps the hourly model when the block is absent, so a missing block is not an invalid config.",
+      "additionalProperties": false,
+      "required": ["kcalPerKgKm", "kcalPerKgPer100mAscent"],
+      "properties": {
+        "kcalPerKgKm": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["run", "cycle", "hike", "walk", "fallback"],
+          "properties": {
+            "run":      { "type": "number", "minimum": 0, "maximum": 20 },
+            "cycle":    { "type": "number", "minimum": 0, "maximum": 20 },
+            "hike":     { "type": "number", "minimum": 0, "maximum": 20 },
+            "walk":     { "type": "number", "minimum": 0, "maximum": 20 },
+            "fallback": { "type": "number", "minimum": 0, "maximum": 20 }
+          }
+        },
+        "kcalPerKgPer100mAscent": { "type": "number", "minimum": 0, "maximum": 100 }
+      }
+    },
     "consumables": {
       "type": "object",
       "additionalProperties": false,
