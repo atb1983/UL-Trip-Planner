@@ -137,7 +137,7 @@ function gearPackMissingMandatory() {
 // Single source of truth for the hydration scenario (AGENTS.md §8 services):
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
 // Hydration & Nutrition planner runs, so checklist and card never drift.
-import { readTripDraftScenario, calculateScenario, deriveHydrationRows, frozenTripResult, tripPlanResult, readPlanAdjust, applyPlanAdjust } from '/js/services/HydrationScenario.mjs';
+import { readTripDraftScenario, calculateScenario, deriveHydrationRows, frozenTripResult, tripPlanResult, tripRunning, readPlanAdjust, applyPlanAdjust } from '/js/services/HydrationScenario.mjs';
 import { FocusTrap } from '/js/focus-trap.mjs';
 import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
 import { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, renderGearPackEditFooter, deadWeightFilterActive, deadWeightSortActive, deadWeightSummary, discoverVisiblePackNames, packListCounts } from '/js/widgets/GearPackEditModal.mjs';
@@ -6243,6 +6243,16 @@ function _gpRunPackAll(names, opts) {
     // later one holds that basis.
     var _planFrozen = false;
     try { _planFrozen = !!frozenTripResult(); } catch (_) { _planFrozen = false; }
+    // …AND A TRIP THAT IS RUNNING IS A FROZEN BASIS, plan or no plan (user report
+    // 2026-11-23: "changing when I restart the app and resume the trip … freeze
+    // this"). The basis below was only held when the HYDRATION plan happened to
+    // be frozen, so a trip with no hydration rows re-planned its gear from
+    // today's forecast on every mount: the conditions the user created the trip
+    // against moved, and so did the suggestions and the strip.
+    var _tripLive = _planFrozen;
+    if (!_tripLive) {
+      try { _tripLive = (typeof tripRunning === 'function' && !!tripRunning()); } catch (_) { _tripLive = false; }
+    }
     var _recInputs = null;
     try { _recInputs = gearPackRecordedRecommendationInputs(); } catch (_) { _recInputs = null; }
     // …UNLESS the user asked for new ideas. That press is the ONE decision that
@@ -6252,7 +6262,7 @@ function _gpRunPackAll(names, opts) {
     var _recBypass = false;
     try { _recBypass = gearPackTakeRecommendationBypass(); } catch (_) { _recBypass = false; }
     if (!_recBypass && _recLock && _recLock.locked && _recLock.wx) wxCtx = _recLock.wx;
-    else if (!_recBypass && _planFrozen && _recInputs && _recInputs.wx) wxCtx = _recInputs.wx;
+    else if (!_recBypass && _tripLive && _recInputs && _recInputs.wx) wxCtx = _recInputs.wx;
     // The gate's inputs come from the ONE owner (`_gpWeatherState`), so the
     // mount's forced-manual decision and the side column's explanation of it
     // cannot disagree about whether a forecast is available.
@@ -6290,10 +6300,10 @@ function _gpRunPackAll(names, opts) {
     if (!_recBypass && _recLock && _recLock.locked && _recLock.strategy) currentStrategy = _recLock.strategy;
     // The strategy is part of the basis: a started trip keeps the list it was
     // packed from even if the device-wide mode key moved elsewhere.
-    else if (!_recBypass && _planFrozen && _recInputs && _recInputs.strategy) currentStrategy = _recInputs.strategy;
+    else if (!_recBypass && _tripLive && _recInputs && _recInputs.strategy) currentStrategy = _recInputs.strategy;
     // Unlocked: remember what this render is planning against, so the NEXT
     // confirmation freezes exactly what the user is looking at.
-    try { gearPackRememberRecommendationInputs(wxCtx, currentStrategy); } catch (_) {}
+    try { gearPackRememberRecommendationInputs(wxCtx, currentStrategy, { freezeOnce: _tripLive }); } catch (_) {}
     // Closet ∪ trip ∪ packed placeholders, overrides applied, ghosts merged —
     // the SAME builder (`_gpPackRows`) the Base Pack Weight advisory weighs, so
     // the list's rows and the summary above it cannot describe two packs. The

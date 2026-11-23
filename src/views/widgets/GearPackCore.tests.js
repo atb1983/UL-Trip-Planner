@@ -461,6 +461,38 @@ async function runTests() {
       'one-shot: the render after that holds the basis again');
   });
 
+  // A LIVE TRIP'S BASIS IS FROZEN THE FIRST TIME IT IS SEEN (user request
+  // 2026-11-23: "changing when I restart the app and resume the trip … the idea
+  // is the user creates a trip … if the user confirm the pack we need to freeze
+  // those conditions for the gear pack engine"). The record used to be rewritten
+  // on every unlocked render, so a forecast refresh or a restart re-planned the
+  // pack; a started trip now records once, and the confirmation beside it stays.
+  await tester.group('a started trip records its basis once and keeps the confirmation', (t) => {
+    const storage = {};
+    const first = buildCore({ storage });
+    first.api.gearPackRememberRecommendationInputs(
+      { tempLow: 4, tempHigh: 11, activeLow: 2, windKmh: 19 }, 'recommended', { freezeOnce: true });
+    const rec = JSON.parse(storage['td_gear_rec_locked']);
+    t.assert(rec.wx.tempLow === 4 && rec.wx.activeLow === 2,
+      'the first render records the conditions it planned against (got ' + JSON.stringify(rec.wx) + ')');
+
+    first.api._persistConfirm({ packedComplete: true });
+    first.api.gearPackRememberRecommendationInputs(
+      { tempLow: -6, activeLow: -9 }, 'manual', { freezeOnce: true });
+    const afterRefresh = JSON.parse(storage['td_gear_rec_locked']);
+    t.assert(afterRefresh.wx.tempLow === 4 && afterRefresh.strategy === 'recommended',
+      'a later forecast cannot rewrite a started trip\u2019s basis (got ' + JSON.stringify(afterRefresh) + ')');
+
+    // RESTART: a new core over the same storage resumes the confirmation AND the
+    // conditions it was given, instead of re-deriving both from today's weather.
+    const restarted = buildCore({ storage }).api;
+    const lock = restarted.gearPackRecommendationLock();
+    t.assert(lock.locked === true && lock.wx && lock.wx.tempLow === 4 && lock.wx.activeLow === 2,
+      'a restart resumes the confirmed pack on its frozen conditions (got ' + JSON.stringify(lock && lock.wx) + ')');
+    t.assert(restarted._readConfirmState().packedComplete === true,
+      'and the confirmation itself is still there (persisted, not re-asked)');
+  });
+
   // ── A row the trip's SHAPE stopped asking for is REMOVED, not just hidden ──
   // User report (2026-11-20): a day trip still "tried to use sleep gear". The
   // quilt a plan wrote while the trip crossed a night stayed in
