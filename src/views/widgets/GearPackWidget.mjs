@@ -11924,6 +11924,25 @@ function mountGearPackWidget(slotEl, props) {
         return grams > 0 ? (grams / 1000) : 0;
       } catch (_) { return 0; }
     };
+    // Packed-and-confirmed weight (kg): only items checked as packed count.
+    // Journal Gear: Plan uses this so planned weight reflects packed/confirmed gear.
+    window.gearPackChecklistProgress.packedWeightKg = function () {
+      try {
+        var vm = _editModalDeadWeightViewModel() || {};
+        var items = Array.isArray(vm.items) ? vm.items : [];
+        var grams = 0;
+        for (var i = 0; i < items.length; i++) {
+          var it = items[i];
+          if (!it) continue;
+          var name = String(it.name || '');
+          var packed = false;
+          try { packed = !!(window.gearPackChecklistProgress && window.gearPackChecklistProgress.isPacked && window.gearPackChecklistProgress.isPacked(name)); } catch (_) {}
+          if (!packed) continue;
+          grams += Number(gearResolvedWeight(it)) || 0;
+        }
+        return grams > 0 ? (grams / 1000) : 0;
+      } catch (_) { return 0; }
+    };
     // A LIGHT PACK IS NOT A LIGHTER PACK. The strategy menu compares each
     // plan's carried grams against the pack on screen; against a pack that does
     // not COVER the trip, that delta is an artifact of the gear it is missing

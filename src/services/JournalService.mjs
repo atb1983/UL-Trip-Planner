@@ -555,13 +555,12 @@ function _firstNumber(list) {
 }
 
 /**
- * The gear pack's own planned weight in KG, through the pack's published bridge
- * (`gearPackChecklistProgress.packWeightKg`, published by GearPackWidget).
+ * The gear pack's packed-and-confirmed weight in KG, through the pack's
+ * published bridge (`gearPackChecklistProgress.packedWeightKg`, with fallback
+ * to `packWeightKg` for older bridges).
  *
- * The journal's Gear card asks plan vs actual in kg, and the plan belongs to
- * the checklist — the designer's `packWeight` field outlived its own control
- * (the Pack Weight row was removed from Details), so it is usually 0 while a
- * fully planned pack sits in `td_gear_checklist`. Absent bridge → 0: the
+ * The journal's Gear: Plan card compares plan vs actual and should only count
+ * items packed and confirmed in the gear checklist. Absent bridge → 0: the
  * prefill invents nothing.
  * @returns {number} kg, or 0 when the pack is not readable
  */
@@ -569,6 +568,12 @@ function _gearPackPlannedKg() {
   try {
     if (typeof window === 'undefined') return 0;
     var bridge = window.gearPackChecklistProgress;
+    if (bridge && typeof bridge.packedWeightKg === 'function') {
+      var packedKg = Number(bridge.packedWeightKg());
+      if (isFinite(packedKg) && packedKg > 0) return packedKg;
+      // If packedWeightKg exists but is 0, respect it (nothing packed/confirmed).
+      if (isFinite(packedKg)) return 0;
+    }
     if (bridge && typeof bridge.packWeightKg === 'function') {
       var kg = Number(bridge.packWeightKg());
       if (isFinite(kg) && kg > 0) return kg;

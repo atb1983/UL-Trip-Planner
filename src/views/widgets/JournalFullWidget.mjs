@@ -3693,16 +3693,8 @@ function mountJournalFull(slotEl, props) {
       '<div class="jf-notes-wrap">"' + _esc(notes.length > 100 ? notes.substring(0, 100) + '…' : notes) + '"</div>';
   }
 
-  // User request: the companion no longer offers Finish Trip — completing
-  // the trip lives with the Active Trip hero CTA and the Wrap hub, so the
-  // journal surfaces stay focused on logging (Copy stays as the share
-  // affordance).
-  html += '<!-- Companion Actions -->' +
-    '<div class="jf-actions jf-actions-row">' +
-      '<button type="button" class="jf-btn jf-btn-secondary" data-jf-action="copy-day-summary"><span aria-hidden="true">' + _jfI('svgCopy', '📋') + '</span> Copy to Clipboard</button>' +
-      '<button type="button" class="jf-export-btn" id="jf-export-btn"><span aria-hidden="true">' + _jfI('svgExport', '📤') + '</span> Export journal</button>' +
-    '</div>' +
-    '</div>';
+  // Companion actions (copy/export) live in the full edit modal footer.
+  html += '</div>';
 
   slotEl.innerHTML = html;
 
@@ -3720,64 +3712,7 @@ function mountJournalFull(slotEl, props) {
     });
   }
 
-  if (slotEl.querySelector) {
-    // Copy Day Summary to Clipboard
-    var copyBtn = slotEl.querySelector('[data-jf-action="copy-day-summary"]');
-    if (copyBtn && copyBtn.addEventListener) {
-      copyBtn.addEventListener('click', function () {
-        var text = (state.tripName ? state.tripName + ' — ' : '') + activeDayKey + ' Summary\n' +
-          '• Rating / Vibe: ' + (ratingVal > 0 ? ratingVal.toFixed(1) + ' ★ ' : '') + (dayData.mood || 'Not set') + '\n' +
-          '• Distance & Elev: ' + (distNum != null ? distNum + ' km, +' + (elevNum || 0) + 'm' : 'Not set') + '\n' +
-          '• Gear Weight Delta: ' + (deltaVal || 'On Plan') + '\n' +
-          '• Water & Electrolytes: ' + (waterNum != null ? waterNum + ' L' : 'Not set') + (electroNum != null ? ' (' + electroNum + ' tabs)' : '') + '\n' +
-          '• Key Moments (' + moments.length + '):\n' +
-          (moments.length > 0 ? moments.map(function (m) { return '  - ' + (m.icon || '') + ' ' + m.text + ' (' + (m.time || '') + ')'; }).join('\n') : '  - None logged') + '\n' +
-          (notes ? '• Notes: ' + notes + '\n' : '');
-
-        function _ok() {
-          copyBtn.innerHTML = '<span aria-hidden="true">' + _jfI('svgCheck', '✓') + '</span> Summary Copied!';
-          setTimeout(function () { copyBtn.innerHTML = '<span aria-hidden="true">' + _jfI('svgCopy', '📋') + '</span> Copy to Clipboard'; }, 1800);
-        }
-        function _fail() {
-          copyBtn.innerHTML = '<span aria-hidden="true">' + _jfI('svgAlert', '✕') + '</span> Copy failed';
-          setTimeout(function () { copyBtn.innerHTML = '<span aria-hidden="true">' + _jfI('svgCopy', '📋') + '</span> Copy to Clipboard'; }, 1800);
-        }
-
-        if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-          navigator.clipboard.writeText(text).then(_ok, _fail);
-        } else if (typeof document !== 'undefined' && document.execCommand) {
-          try {
-            var ta = document.createElement('textarea');
-            ta.value = text;
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.select();
-            var ok = document.execCommand('copy');
-            document.body.removeChild(ta);
-            ok ? _ok() : _fail();
-          } catch (_) { _fail(); }
-        } else {
-          _fail();
-        }
-      });
-    }
-
-    // Export journal — full-journal PDF via the shared print feature
-    // (js/print-export.mjs); the plain-text download stays as the fallback and
-    // carries the WHOLE journal (every day), through the same serializer the
-    // edit-modal export uses.
-    var exportBtn = slotEl.querySelector('#jf-export-btn');
-    if (exportBtn && exportBtn.addEventListener) {
-      exportBtn.addEventListener('click', function () {
-        // Pass the archived trip through when present so the PDF header can
-        // carry its real name / description / cover photo / tags / pitch.
-        if (!_jfExportJournalPdf(state, _histTrip)) {
-          _jfDownloadJournalText(state, _histTrip);
-        }
-      });
-    }
-  }
+  // Copy/export actions moved to the full edit modal footer.
 
   // Opened AT a section (props.jumpSec): reuse the pills' own jump, deferred by
   // a frame so the panel's show transition has committed its layout —
@@ -4631,11 +4566,12 @@ function _injectJeModalCss() {
     '.je-em-main{min-height:0;overflow:auto;border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:14px;} ' +
     '.je-em-side{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;} ' +
     '.je-em-side-card{border-radius:16px;border:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.6);padding:14px;} ' +
-    '.je-em-foot{display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:14px 22px;border-top:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.95);} ' +
-    '.je-em-hint{font-size:12px;color:var(--text-tertiary,#94a3b8);} ' +
-    '.je-em-done{margin:0;width:auto;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid rgba(16,185,129,0.55);background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-family:Sora,sans-serif;font-weight:850;font-size:11.5px;letter-spacing:0.5px;border-radius:11px;padding:11px 20px;cursor:pointer;box-shadow:0 0 18px rgba(16,185,129,0.3);transition:all .18s ease;} ' +
+    '.je-em-foot{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 22px;border-top:1px solid rgba(255,255,255,0.10);background:rgba(15,23,42,0.95);} ' +
+    '.je-em-foot-actions{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;} ' +
+    '.je-em-foot .je-em-hint{font-size:12px;color:var(--text-tertiary,#94a3b8);margin-left:auto;margin-right:auto;} ' +
+    '.je-em-done{margin:0;width:auto;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid rgba(16,185,129,0.55);background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-family:Sora,sans-serif;font-weight:850;font-size:11.5px;letter-spacing:0.5px;text-transform:uppercase;border-radius:11px;padding:11px 20px;cursor:pointer;box-shadow:0 0 18px rgba(16,185,129,0.3);transition:all .18s ease;} ' +
     '.je-em-done:hover{transform:translateY(-1px);box-shadow:0 0 24px rgba(16,185,129,0.5);} ' +
-    '@media (max-width:900px){.je-em-body{grid-template-columns:1fr;overflow:auto;}.je-em-side{overflow:visible;}.je-em-head-note{display:none;}} ';
+    '@media (max-width:900px){.je-em-body{grid-template-columns:1fr;overflow:auto;}.je-em-side{overflow:visible;}.je-em-head-note{display:none;}.je-em-foot{flex-wrap:wrap;justify-content:center;}.je-em-foot-actions{justify-content:center;}.je-em-foot .je-em-hint{order:3;width:100%;text-align:center;margin:0;}.je-em-done{margin-left:0;}} ';
   try { document.head.appendChild(style); } catch (_) {}
 }
 
@@ -4738,8 +4674,12 @@ function _openJournalEditModal(slotEl, props, opener) {
       '</aside>' +
     '</div>' +
     '<footer class="je-em-foot">' +
+      '<div class="je-em-foot-actions">' +
+        '<button type="button" class="jf-btn jf-btn-secondary je-em-foot-btn" data-je-em-action="copy-day-summary"><span aria-hidden="true">' + _jfI('svgCopy', '📋') + '</span> Copy to Clipboard</button>' +
+        '<button type="button" class="jf-export-btn je-em-foot-btn" data-je-em-action="export-journal"><span aria-hidden="true">' + _jfI('svgExport', '📤') + '</span> Export journal</button>' +
+      '</div>' +
       '<span class="je-em-hint">Changes save as you edit.</span>' +
-      '<button type="button" class="je-em-done" data-je-em-done><span class="je-em-done-ico" aria-hidden="true">💾</span> Done</button>' +
+      '<button type="button" class="je-em-done" data-je-em-done><span class="je-em-done-ico" aria-hidden="true">' + _jfI('svgCheck', '✓') + '</span> DONE</button>' +
     '</footer>';
   try { document.body.appendChild(ov); } catch (_) { return; }
   _jeModalEl = ov;
@@ -4806,6 +4746,57 @@ function _openJournalEditModal(slotEl, props, opener) {
     if (e.target.closest && e.target.closest('[data-je-em-close]')) { e.stopPropagation(); _closeJournalEditModal(slotEl, props, restoreFocus); return; }
     if (e.target.classList && e.target.classList.contains('je-em')) { _closeJournalEditModal(slotEl, props, restoreFocus); return; }
     if (e.target.closest && e.target.closest('[data-je-em-done]')) { e.stopPropagation(); _closeJournalEditModal(slotEl, props, restoreFocus); return; }
+
+    var copyBtn = e.target.closest && e.target.closest('[data-je-em-action="copy-day-summary"]');
+    if (copyBtn) {
+      e.stopPropagation();
+      var st = null;
+      try { st = (window.JournalService && window.JournalService.readJournalState) ? window.JournalService.readJournalState() : null; } catch (_) {}
+      st = st || {};
+      var dayKey = st.activeDay || activeDay || 'D0';
+      var day = (st.days && st.days[dayKey]) || {};
+      var moments = Array.isArray(day.moments) ? day.moments : [];
+      var rating = Number(day.rating);
+      var dist = (day.distance != null && day.distance !== '') ? day.distance : null;
+      var elev = (day.elevation != null && day.elevation !== '') ? day.elevation : 0;
+      var delta = day.gearDelta || '';
+      var water = (day.waterConsumed != null && day.waterConsumed !== '') ? day.waterConsumed : null;
+      var elect = (day.electrolytes != null && day.electrolytes !== '') ? day.electrolytes : null;
+      var notes = day.dayNotes || '';
+      var text = (st.tripName ? st.tripName + ' — ' : '') + dayKey + ' Summary\n' +
+        '• Rating / Vibe: ' + (isFinite(rating) && rating > 0 ? rating.toFixed(1) + ' ★ ' : '') + (day.mood || 'Not set') + '\n' +
+        '• Distance & Elev: ' + (dist != null ? dist + ' km, +' + (elev || 0) + 'm' : 'Not set') + '\n' +
+        '• Gear Weight Delta: ' + (delta || 'On Plan') + '\n' +
+        '• Water & Electrolytes: ' + (water != null ? water + ' L' : 'Not set') + (elect != null ? ' (' + elect + ' tabs)' : '') + '\n' +
+        '• Key Moments (' + moments.length + '):\n' +
+        (moments.length > 0 ? moments.map(function (m) { return '  - ' + (m.icon || '') + ' ' + (m.text || '') + ' (' + (m.time || '') + ')'; }).join('\n') : '  - None logged') + '\n' +
+        (notes ? '• Notes: ' + notes + '\n' : '');
+      var origHtml = copyBtn.innerHTML;
+      function _ok() { copyBtn.innerHTML = '<span aria-hidden="true">' + _jfI('svgCheck', '✓') + '</span> Copied!'; setTimeout(function () { copyBtn.innerHTML = origHtml; }, 1800); }
+      function _fail() { copyBtn.innerHTML = '<span aria-hidden="true">' + _jfI('svgAlert', '✕') + '</span> Copy failed'; setTimeout(function () { copyBtn.innerHTML = origHtml; }, 1800); }
+      if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(text).then(_ok, _fail);
+      } else if (typeof document !== 'undefined' && document.execCommand) {
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select();
+          var ok = document.execCommand('copy'); document.body.removeChild(ta);
+          ok ? _ok() : _fail();
+        } catch (_) { _fail(); }
+      } else { _fail(); }
+      return;
+    }
+
+    var exportBtn = e.target.closest && e.target.closest('[data-je-em-action="export-journal"]');
+    if (exportBtn) {
+      e.stopPropagation();
+      var st2 = null;
+      try { st2 = (window.JournalService && window.JournalService.readJournalState) ? window.JournalService.readJournalState() : null; } catch (_) {}
+      var histTrip = (props && (props.trip || props.tripObj || props._archiveEntry)) || null;
+      if (!_jfExportJournalPdf(st2 || {}, histTrip)) _jfDownloadJournalText(st2 || {}, histTrip);
+      return;
+    }
   });
 
   _jeModalEscHandler = function(e) {
