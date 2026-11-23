@@ -16475,6 +16475,66 @@ async function runTests() {
   // the temperature groupings." A kit category's flat role list paints a
   // band-rated pack and an all-band pack identically, so the rating the user
   // typed disappears exactly where it should matter.
+  // USER REPORT 2026-11-23: "make sure this is the same for the gear engine, we
+  // need 1 source of truth regarding recommended gear elements." The matrix
+  // picks ONE answer per layer per band (9fbe4f37) and the ENGINE already ranks
+  // that way (`pickLayerItem`: specificity before weight, so a band-rated item
+  // beats a wildcard). The third place was the pack projection, which consumed
+  // the raw hit list — so the summary, the rail weight and the comparison could
+  // pack an item no cell drew.
+  await tester.group('GearOptimizerPanel: the pack projection packs what the matrix draws', (t) => {
+    const ITEMS = [
+      { id: 'g1', name: 'Merino Gloves', category: 'Clothing \ud83e\udde5', subcategory: 'Clothing \ud83e\udde5>Gloves', bestForTemp: 'any', bestForActivity: 'any', weight: 60 },
+      { id: 'a1', name: 'Any Temp Long Sleeve', category: 'Clothing \ud83e\udde5', subcategory: 'Clothing \ud83e\udde5>Active Layer', bestForTemp: 'any', bestForActivity: 'any', weight: 168 },
+      { id: 'a2', name: 'White Running T Shirt', category: 'Clothing \ud83e\udde5', subcategory: 'Clothing \ud83e\udde5>Active Layer', bestForTemp: 'range_gt18', bestForActivity: 'any', weight: 96 },
+    ];
+    const win = loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: {
+        getItem: (k) => ({
+          td_gop_view: 'table', td_gop_cat: 'Clothing', td_gop_mode: 'recommended',
+          td_gop_sim: '1', td_gop_simcollapsed: '0',
+          td_gop_temp: '25', td_gop_weather: 'clear', td_gop_act: 'running',
+        })[k] ?? null,
+        setItem() {}, removeItem() {},
+      },
+      cachedGearItems: ITEMS,
+      globalShowToast() {}, globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {}, API: null,
+    });
+
+    // The ENGINE half: one ranking, specificity before weight.
+    const engine = win.GearKit;
+    const pick = engine && typeof engine.pickLayerItem === 'function'
+      ? engine.pickLayerItem([
+        { name: 'wild', temp: ['any'], act: ['any'], weight: 168 },
+        { name: 'band', temp: ['range_gt18'], act: ['any'], weight: 96 },
+      ], 'recommended')
+      : null;
+    t.assert(pick && pick.name === 'band',
+      'the engine ranks the band-rated item over the wildcard (got ' + (pick && pick.name) + ')');
+
+    const slot = createMockElement('div');
+    win.GearOptimizerPanel.mount(slot, {});
+    const html = slot.innerHTML;
+    const matrixStart = html.indexOf('id="gop-matrix-view"');
+    const matrix = matrixStart === -1 ? '' : html.slice(matrixStart, html.indexOf('</table>', matrixStart));
+    // Scoped to the two surfaces that answer for the SIMULATED band. The
+    // anatomy modal previews a band of its own (it has band chips) and
+    // legitimately dresses a wildcard there, so it is not a second answer to
+    // this question.
+    const summaryStart = html.indexOf('id="pack-summary-modal"');
+    const summary = summaryStart === -1 ? '' : html.slice(summaryStart);
+
+    t.assert(matrix.indexOf('White Running T Shirt') !== -1,
+      'the matrix draws the band-rated tee');
+    t.assert(summary.indexOf('White Running T Shirt') !== -1,
+      'and the pack summary packs it');
+    t.assert(matrix.indexOf('Merino Gloves') === -1 && summary.indexOf('Merino Gloves') === -1,
+      'the any-temp gloves are in neither the matrix nor the pack');
+    t.assert(matrix.indexOf('Any Temp Long Sleeve') === -1 && summary.indexOf('Any Temp Long Sleeve') === -1,
+      'and the wildcard long sleeve is not packed beside the tee');
+  });
+
   await tester.group('GearOptimizerPanel: a kit category that uses the temperature axis renders the matrix', (t) => {
     const render = (items) => {
       const map = {

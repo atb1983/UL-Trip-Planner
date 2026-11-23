@@ -2586,6 +2586,15 @@
     return visible.length === 1 ? visible[0] : 'any';
   }
 
+  // Is the pinned Any row ON SCREEN AT ALL? Its one condition — Ultralight folds
+  // wildcards into the row pick, and a matrix narrowed to a single band has no
+  // second row to pin. Callers that need a wildcard without a drawn Any row have
+  // to promote it into the band cell instead (see `renderInCell`), so the pack
+  // projection asks THIS predicate rather than inventing a second rule.
+  function _anyGroupShown() {
+    return _mode !== 'ultralight' && _visibleTempKeys().length > 1;
+  }
+
   function _countFilled(catKey, actKey, tempKeys) {
     var cat = CATS[catKey];
     var bands = tempKeys || TEMPS.map(function (t) { return t.key; });
@@ -3374,8 +3383,7 @@
     // shows more than one band, where "any temperature" is real information.
     // The column counts read this too, so a badge cannot promise a chip from a
     // row that is not on screen.
-    var showAnyGroup = _mode !== 'ultralight' && anyItems.length > 0
-      && _visibleTempKeys().length > 1;
+    var showAnyGroup = _anyGroupShown() && anyItems.length > 0;
     var html = '<thead><tr>' +
       '<th aria-sort="' + (_sortTempDir === 'asc' ? 'ascending' : 'descending') + '"><button type="button" class="gop-th-sort" data-sort-temp="1" title="' + _t('panel.gearOptimizer.sortRowsByTemp', 'Sort rows by temperature —') + ' ' + tempSortTxt + '">' + _t('panel.gearOptimizer.temperature', 'Temperature') + ' <span class="gop-th-sort-arrow" aria-hidden="true">' + tempArrow + '</span></button></th>' +
       (showAct ? '<th aria-sort="' + (_sortActDir === 'order' ? 'none' : (_sortActDir === 'asc' ? 'ascending' : 'descending')) + '" style="min-width:92px"><button type="button" class="gop-th-sort" data-sort-act="1" title="' + _t('panel.gearOptimizer.sortActivities', 'Sort activities —') + ' ' + actSortTxt + '">' + _t('panel.gearOptimizer.activity', 'Activity') + ' <span class="gop-th-sort-arrow" aria-hidden="true">' + actArrow + '</span></button></th>' : '');
@@ -6269,7 +6277,21 @@
       // is how the rail's weight and the pack summary could total a different
       // set of items than the table displayed.
       var cellR = _resolveCell(catKey, layer, tempKey, actKey, { pool: items });
-      var hits = cellR.hits;
+      // WHAT THE CELL DRAWS — the same one-answer-per-layer rule the matrix
+      // applies (user report 2026-11-23: "make sure this is the same for the
+      // gear engine, we need 1 source of truth regarding recommended gear
+      // elements"). A band cell refuses a wildcard when the band has its own
+      // rated answer, and at one visible band there is no Any row to carry it
+      // either; this projection used to pack `cellR.hits` regardless, so the
+      // Pack Summary, the rail weight and the Ultralight comparison could all
+      // carry an item that no cell on screen showed. The wildcard still reaches
+      // the pack when it IS the drawn answer — either promoted into the band
+      // cell (`renderInCell`) or carried by a visible Any row.
+      var hits = cellR.hits.filter(cellR.renderInCell);
+      if (!hits.length && _anyGroupShown()) {
+        var anyCellR = _resolveCell(catKey, layer, 'any', actKey, { anyOnly: true, pool: items });
+        hits = anyCellR.hits.filter(anyCellR.renderInCell);
+      }
       var reuse = cellR.reuse;
       var xReuse = cellR.xReuse;
       var sugArr = cellR.sugs;
