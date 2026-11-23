@@ -1104,6 +1104,53 @@ async function runTests() {
     t.assert(!!rainAdv && rainAdv.title.indexOf('88%') !== -1, 'the title still quotes the peak percentage');
   });
 
+  await tester.group('temperature advisories state WHEN the peak lands', (t) => {
+    // User request 2026-11-23: the hazards dialog listed the cold row as
+    // "HIGH · Cold temperatures — feels like 5°C" with no time, while other
+    // rows carried a 🕐 date/time badge. A temperature advisory names a
+    // condition, and the review row has to answer "what" AND "when" — so it
+    // carries the moment its reading lands as `whenMs`, resolved through the
+    // hazards owner (the same clock the dialog prints). Wind and rain did this
+    // already; the temperature family was the gap.
+    const at = function (h) { return new Date(2026, 7, 20, h, 0, 0).getTime(); };
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","startDate":"2026-08-20T08:00","durationDays":1}' } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const adv = sb.sandbox.window.InsightsWidgetAdvisories.derive(
+      { origin: 'Test', startDate: '2026-08-20T08:00', durationDays: 1 },
+      {
+        current: { wind: 6, temp: 14, rain: 0 },
+        // The extremes come from HOURLY slots (the case a real payload states),
+        // because that is the shape that knows a clock time: a day-level
+        // `cold`/`peak` aggregate names a value without an hour, and an
+        // unresolved time is left empty rather than invented.
+        days: [{
+          dt: at(0) / 1000,
+          start: { temp: 12, wind: 6, rain: 0 },
+          peak: { temp: 34, wind: 8, rain: 0 },
+          hourly: [
+            { dt: at(8) / 1000, slot: { temp: 12, wind: 6, rain: 0 } },
+            { dt: at(16) / 1000, slot: { temp: 34, wind: 8, rain: 0 } },
+            { dt: at(21) / 1000, slot: { temp: 4, wind: 4, rain: 0 } }
+          ]
+        }]
+      }
+    );
+    const byTitle = function (prefix) {
+      return (adv || []).filter(function (a) { return a && a.title && a.title.indexOf(prefix) === 0; })[0] || null;
+    };
+    const coldAdv = byTitle('Cold temperatures') || byTitle('Near-freezing') || byTitle('Freezing conditions');
+    t.assert(!!coldAdv, 'a cold advisory derives (got ' + (adv && adv.map(function (a) { return a.title; }).join(' | ')) + ')');
+    t.assert(!!coldAdv && coldAdv.whenMs === at(21),
+      'the cold advisory carries the 21:00 low as whenMs (got ' + (coldAdv && coldAdv.whenMs)
+        + ' vs ' + at(21) + ')');
+    const heatAdv = byTitle('High temperatures') || byTitle('Extreme heat');
+    t.assert(!!heatAdv && heatAdv.whenMs === at(16),
+      'and the heat advisory carries its own 16:00 peak (got ' + (heatAdv && heatAdv.whenMs)
+        + ' vs ' + at(16) + ')');
+    t.assert(!adv.some(function (a) { return a && a.whenMs === 0; }),
+      'no advisory claims the epoch as its moment (an unresolved time stays null)');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test"}' } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
