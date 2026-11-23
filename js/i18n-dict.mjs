@@ -1031,8 +1031,6 @@ const TD_ATTR_BRIDGE_DICT = {
     // English-only fallbacks), plus the library/list toolbar.
     'panel.hydrationNutrition.basis': 'A guide built on this trip’s {kcal} kcal a day. Nothing here changes your estimate.',
     'panel.hydrationNutrition.planTitle': 'Meal plan',
-    'panel.hydrationNutrition.recalculatePlan': 'Recalculate plan',
-    'panel.hydrationNutrition.recalculateHint': 'Update this trip’s water, food and tabs from its current details',
     'panel.hydrationNutrition.recalculateTitle': 'Recalculate this trip’s plan?',
     'panel.hydrationNutrition.recalculateBody': 'This trip started on {water} of water and {food} of food. The plan will be re-derived from its current details, and every surface will state the new numbers.',
     'panel.hydrationNutrition.recalculateConfirm': 'Recalculate',
@@ -12890,8 +12888,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.editorUnavailable': 'La biblioteca de comidas aún se está cargando: inténtalo en un momento.',
     'panel.hydrationNutrition.basis': 'Una guía basada en las {kcal} kcal al día de este viaje. Nada de esto cambia tu estimación.',
     'panel.hydrationNutrition.planTitle': 'Plan de comidas',
-    'panel.hydrationNutrition.recalculatePlan': 'Recalcular plan',
-    'panel.hydrationNutrition.recalculateHint': 'Actualiza el agua, la comida y las pastillas de este viaje con sus datos actuales',
     'panel.hydrationNutrition.recalculateTitle': '¿Recalcular el plan de este viaje?',
     'panel.hydrationNutrition.recalculateBody': 'El viaje empezó con {water} de agua y {food} de comida. El plan se recalculará con los datos actuales y todas las pantallas mostrarán las cifras nuevas.',
     'panel.hydrationNutrition.recalculateConfirm': 'Recalcular',
