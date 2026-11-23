@@ -1189,6 +1189,29 @@
   // (category, temperature, activity).
   function _isKit(catKey) { return GK ? GK.isKit(catKey) : false; }
 
+  // Does this category actually USE the temperature axis?
+  //
+  // A kit category (Backpack, Essentials, Other, ...) is projected as a flat
+  // role list, which is right while every item in it is rated `any`: there is no
+  // band difference for the list to hide. The moment one item carries a band
+  // rating, the flat list paints a 25 degC-rated pack and an all-band pack the
+  // same way, and the reader cannot see the difference the rating exists to
+  // express (user report: "if detecting that there are items that got different
+  // temp to ANY, we then need to show the matrix view, as that one has the
+  // temperature groupings"). So the category's own data decides the view.
+  function _kitUsesTempAxis(catKey) {
+    var cat = CATS[catKey];
+    if (!cat || !cat.items || !cat.items.length) return false;
+    for (var i = 0; i < cat.items.length; i++) {
+      var temp = cat.items[i] && cat.items[i].temp;
+      if (!temp || typeof temp.indexOf !== 'function') continue;
+      for (var j = 0; j < temp.length; j++) {
+        if (temp[j] && temp[j] !== 'any') return true;
+      }
+    }
+    return false;
+  }
+
   // Coverage model — shared with the Gear Pack (GearKit). The weather and
   // trip-shape adjustments are applied by the ENGINE (requiredLayersForMode);
   // nothing re-derives them here.
@@ -2087,7 +2110,11 @@
           // the band exists and the trip asks for the layer. Listed in the Any
           // row instead, it read as a second recommendation (user report: "a
           // long sleeve and a shirt … showing both instead of picking 1").
-          return !!(singleBand && !hasBandHit && scopeAdmits);
+          // A KIT has no required-layer ladder, so `scopeAdmits` is not the
+          // question there — the layer is carried or it is not. Without this a
+          // kit category that just switched to the matrix (because it has band
+          // ratings) would lose every `any` item it owns.
+          return !!(singleBand && !hasBandHit && (scopeAdmits || _isKit(catKey)));
         }
         return true;
       },
@@ -6809,7 +6836,11 @@
   }
 
   function _fullHtml() {
-    var kit = _isKit(_activeCat);
+    // A kit category that USES the temperature axis renders as the matrix: its
+    // groupings are the only place a band-rated row can be told from an
+    // all-band one. Everything else about the kit split (the role list, its
+    // "always carried / optional" line) is unchanged for `any`-only categories.
+    var kit = _isKit(_activeCat) && !_kitUsesTempAxis(_activeCat);
     var filtered = _activeAct !== 'all';
     var cov = _coverageParts();
 
