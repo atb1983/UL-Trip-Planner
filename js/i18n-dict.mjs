@@ -4079,6 +4079,17 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.insights.adv.freezing': 'Freezing conditions — feels like {n}°C',
     'widget.insights.adv.freezingSub': 'Risk of rapid energy loss and hypothermia. Pack insulated layers + warm hat.',
     'widget.insights.adv.cold': 'Cold temperatures — feels like {n}°C',
+    // The cold family states BOTH readings (user request: "I think we need to
+    // show both (normal temperature and real feel)"). The feel carries the
+    // label it earned: "real feel" for the engine's effectiveC, "feels like"
+    // for the provider's wind-chill/heat index, and no second number when the
+    // pair would repeat the air reading or advertise a warmer feel.
+    'widget.insights.adv.coldAir': 'Cold temperatures — {t}°C',
+    'widget.insights.adv.coldBoth': 'Cold temperatures — {t}°C, feels like {n}°C',
+    'widget.insights.adv.coldBothReal': 'Cold temperatures — {t}°C, real feel {n}°C',
+    'widget.insights.adv.freezingAir': 'Freezing conditions — {t}°C',
+    'widget.insights.adv.freezingBoth': 'Freezing conditions — {t}°C, feels like {n}°C',
+    'widget.insights.adv.freezingBothReal': 'Freezing conditions — {t}°C, real feel {n}°C',
     'widget.insights.adv.coldSub': 'Pack insulated jacket + warm hat. Temps dropping to {low} at night.',
     'widget.insights.adv.coldLow': 'low',
     'widget.insights.adv.nearFreezing': 'Near-freezing overnight — low of {n}°C',
@@ -15910,6 +15921,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.insights.adv.freezing': 'Condiciones de congelación: sensación de {n}°C',
     'widget.insights.adv.freezingSub': 'Riesgo de pérdida rápida de energía e hipotermia. Lleva capas aislantes y gorro de abrigo.',
     'widget.insights.adv.cold': 'Temperaturas frías: sensación de {n}°C',
+    'widget.insights.adv.coldAir': 'Temperaturas frías: {t}°C',
+    'widget.insights.adv.coldBoth': 'Temperaturas frías: {t}°C, sensación de {n}°C',
+    'widget.insights.adv.coldBothReal': 'Temperaturas frías: {t}°C, sensación real {n}°C',
+    'widget.insights.adv.freezingAir': 'Condiciones de congelación: {t}°C',
+    'widget.insights.adv.freezingBoth': 'Condiciones de congelación: {t}°C, sensación de {n}°C',
+    'widget.insights.adv.freezingBothReal': 'Condiciones de congelación: {t}°C, sensación real {n}°C',
     'widget.insights.adv.coldSub': 'Lleva chaqueta aislante y gorro de abrigo. Temperaturas bajando a {low} por la noche.',
     'widget.insights.adv.coldLow': 'baja',
     'widget.insights.adv.nearFreezing': 'Casi helada por la noche: mínima de {n}°C',

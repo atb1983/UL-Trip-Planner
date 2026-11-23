@@ -324,6 +324,36 @@ import { _hasCompanionPet } from '/js/widgets/GearPackCore.mjs';
   // not loaded. Mirrors the compact widget's copy (localized through the
   // same flat keys) but WITHOUT the trip-window day scoping and proactive
   // opportunity merge; the canonical seam path above is the app behavior.
+  // The cold-family title states BOTH readings (mirrors `_coldTitleBoth` in
+  // InsightsWidget.mjs): the air temperature, then the feel under the label
+  // that feel actually is — the engine's Real Feel (`effectiveC`) when the
+  // slot states one, the provider's "feels like" otherwise. A feel WARMER
+  // than the air low made the row fire, so it is not printed.
+  function _coldTitleBoth(kind, airC, feelC, realC) {
+    var air = (typeof airC === 'number' && isFinite(airC)) ? Math.round(airC) : null;
+    var feel = (typeof feelC === 'number' && isFinite(feelC)) ? Math.round(feelC) : null;
+    var real = (typeof realC === 'number' && isFinite(realC)) ? Math.round(realC) : null;
+    var freezing = (kind === 'freezing');
+    if (air != null && real != null && real < air) {
+      return freezing
+        ? _t('widget.insights.adv.freezingBothReal', 'Freezing conditions \u2014 {t}\u00B0C, real feel {n}\u00B0C', { t: air, n: real })
+        : _t('widget.insights.adv.coldBothReal', 'Cold temperatures \u2014 {t}\u00B0C, real feel {n}\u00B0C', { t: air, n: real });
+    }
+    if (air != null && feel != null && feel < air) {
+      return freezing
+        ? _t('widget.insights.adv.freezingBoth', 'Freezing conditions \u2014 {t}\u00B0C, feels like {n}\u00B0C', { t: air, n: feel })
+        : _t('widget.insights.adv.coldBoth', 'Cold temperatures \u2014 {t}\u00B0C, feels like {n}\u00B0C', { t: air, n: feel });
+    }
+    if (air != null) {
+      return freezing
+        ? _t('widget.insights.adv.freezingAir', 'Freezing conditions \u2014 {t}\u00B0C', { t: air })
+        : _t('widget.insights.adv.coldAir', 'Cold temperatures \u2014 {t}\u00B0C', { t: air });
+    }
+    return freezing
+      ? _t('widget.insights.adv.freezing', 'Freezing conditions \u2014 feels like {n}\u00B0C', { n: feel })
+      : _t('widget.insights.adv.cold', 'Cold temperatures \u2014 feels like {n}\u00B0C', { n: feel });
+  }
+
   function _deriveFallback(draft, wData) {
     draft = draft || {};
     var advisories = [];
@@ -357,9 +387,9 @@ import { _hasCompanionPet } from '/js/widgets/GearPackCore.mjs';
 
       // Cold temperature advisories
       if (feel != null && feel <= 0) {
-        advisories.push({ icon: '\uD83E\uDDCA', title: _t('widget.insights.adv.freezing', 'Freezing conditions \u2014 feels like {n}\u00B0C', { n: feel }), sub: _t('widget.insights.adv.freezingSub', 'Risk of rapid energy loss and hypothermia. Pack insulated layers + warm hat.') });
+        advisories.push({ icon: '\uD83E\uDDCA', title: _coldTitleBoth('freezing', tempMin, cur.feel != null ? feel : null, cur.effectiveC), sub: _t('widget.insights.adv.freezingSub', 'Risk of rapid energy loss and hypothermia. Pack insulated layers + warm hat.') });
       } else if (feel != null && feel <= 5) {
-        advisories.push({ icon: '\u2744\uFE0F', title: _t('widget.insights.adv.cold', 'Cold temperatures \u2014 feels like {n}\u00B0C', { n: feel }), sub: _t('widget.insights.adv.coldSub', 'Pack insulated jacket + warm hat. Temps dropping to {low} at night.', { low: tempMin != null ? tempMin + '\u00B0C' : _t('widget.insights.adv.coldLow', 'low') }) });
+        advisories.push({ icon: '\u2744\uFE0F', title: _coldTitleBoth('cold', tempMin, cur.feel != null ? feel : null, cur.effectiveC), sub: _t('widget.insights.adv.coldSub', 'Pack insulated jacket + warm hat. Temps dropping to {low} at night.', { low: tempMin != null ? tempMin + '\u00B0C' : _t('widget.insights.adv.coldLow', 'low') }) });
       } else if (tempMin != null && tempMin <= 2) {
         advisories.push({ icon: '\u2744\uFE0F', title: _t('widget.insights.adv.nearFreezing', 'Near-freezing overnight \u2014 low of {n}\u00B0C', { n: tempMin }), sub: _t('widget.insights.adv.nearFreezingSub', 'Insulated jacket + warm sleep system recommended for camp.') });
       }
