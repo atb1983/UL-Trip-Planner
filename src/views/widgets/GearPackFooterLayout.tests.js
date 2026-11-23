@@ -40,8 +40,12 @@ group('the footer measures ITSELF, not the window', () => {
 
 group('three groups, one row, when there is room', () => {
   const block = SRC.slice(SRC.indexOf('@container (min-width:430px)'));
-  ok(/\.gp-em-foot \.gw-progress-card\{[^}]*grid-template-columns:minmax\(0,1fr\) auto minmax\(150px,min-content\)/.test(block),
-    'progress, the actions and Confirm are the grid three columns');
+  // FOUR tracks: the Export PDF control joined the row beside Confirm, so the
+  // card is progress · bulk actions · Export · Confirm. These assertions still
+  // named the three-track row from before that control existed, which is why
+  // they read as failures over a layout that ships correctly.
+  ok(/\.gp-em-foot \.gw-progress-card\{[^}]*grid-template-columns:minmax\(0,1fr\) auto auto minmax\(170px,auto\)/.test(block),
+    'progress, the bulk actions, Export and Confirm are the grid four columns');
   ok(/\.gp-em-foot \.gw-confirm-btn\{width:(auto|fit-content);\}/.test(block),
     'Confirm keeps its content width instead of the phone rules full width');
   ok(/\.gp-em-foot \.gw-pp-actions,.gp-em-foot \.gp-em-dw-acts\{width:auto;\}/.test(block),
@@ -55,9 +59,28 @@ group('the phone stack is still the answer when there is not', () => {
     'no container rule re-stacks what the phone media queries already stack');
 });
 
+group('the review footer is three cells, so its CTAs sit at the right edge', () => {
+  // The review card holds the progress column and the two CTAs and nothing
+  // else. Under the shared four-track grid its empty fourth track kept its
+  // 180-200px, so Export and Done stopped short of the edge and the progress
+  // bar never grew into that room (user request 2026-11-23: "justify the ctas
+  // to the right (let the progress bar grow the available width)").
+  const reviewRules = SRC.match(/\.gp-em-foot \.gw-progress-card\.gp-em-foot--review\{[^}]*\}/g) || [];
+  ok(reviewRules.length > 0,
+    'the review card is TARGETED by its own class pair — a descendant selector never matched the card itself');
+  ok(reviewRules.some((r) => /grid-template-columns:minmax\(0,1fr\) auto auto;/.test(r)),
+    'and it lays out exactly three tracks: progress (grows), Export, Done');
+  ok(!reviewRules.some((r) => /minmax\(\d+px,auto\);\}/.test(r)),
+    'with no empty trailing track left reserving width for a fourth child');
+  ok(/\.gp-em-foot \.gw-progress-card\.gp-em-foot--review \.gw-pp-col\{[^}]*width:100%/.test(SRC),
+    'the progress column takes the width the CTAs leave');
+  ok(/\.gp-em-foot \.gw-progress-card\.gp-em-foot--review \.gp-em-foot-export,\.gp-em-foot \.gw-progress-card\.gp-em-foot--review \.gw-confirm-wrap\{justify-self:end;\}/.test(SRC),
+    'and both CTAs are flush with the right edge');
+});
+
 group('the wide layout keeps the shipped column floors', () => {
-  ok(/@container \(min-width:620px\)\{[\s\S]*?minmax\(140px,1fr\) auto minmax\(190px,240px\)/.test(SRC),
-    'past 620px the footer keeps its measured 140/190-240 column floors');
+  ok(/@container \(min-width:620px\)\{[\s\S]*?minmax\(90px,1fr\) auto auto minmax\(200px,auto\)/.test(SRC),
+    'past 620px the footer keeps its measured 90/200 column floors');
 });
 
 console.log('\n' + passed + ' passed');
