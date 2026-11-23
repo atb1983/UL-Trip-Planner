@@ -15512,6 +15512,16 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       'only the human\u2019s drink adds to the day\u2019s water');
     tester.assert(adviceHost.innerHTML.indexOf('at-tl-row-cta') === -1,
       'before the trip starts no door is offered: the dialog has nothing to log yet');
+    // A LOG FROM ANOTHER SURFACE REPAINTS THIS TIMELINE (user report 2026-11-23:
+    // "this is not updated when I tap on the nearby trails pois ctas"): the Water
+    // Radar's advice CTAs and the on-trail dialog write the same day store these
+    // rows read, under the same `advice-<kind>-<stamp>-<ml>` key, and announce
+    // `td:hnp-consumption-changed`. Nothing was bound to that signal, so the tick
+    // only appeared after the panel remounted.
+    tester.assert(/addEventListener\('td:hnp-consumption-changed', window\.__atRefreshTimelineChecks\)/.test(atViewSrc),
+      'a consumption write announced by another surface re-renders the timeline');
+    tester.assert(/addEventListener\('td:hydration-changed', window\.__atRefreshTimelineChecks\)/.test(atViewSrc),
+      'and so does a plan change (the advice rows are derived from the plan)');
     tester.assert(/td:hnp-open-ontrail[\s\S]{0,260}focus: trailName, group: trailGroupName/.test(atViewSrc),
       'the door opens the log through the documented event, naming the row or its group');
     // …and the handler resolves BOTH attributes: matching only `data-at-tl-ontrail`
