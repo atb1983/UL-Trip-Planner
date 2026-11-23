@@ -15734,8 +15734,8 @@ async function runTests() {
       'and never draws the retired Sun pill — the simulator states no UV reading');
     t.assert(slot._innerHTML.indexOf('id="pill-style-val">Overnight') !== -1,
       'and the default trip style');
-    t.assert(slot._innerHTML.indexOf('id="pill-act-val">All Activities') !== -1,
-      'and All Activities');
+    t.assert(slot._innerHTML.indexOf('id="pill-act-val">Hiking') !== -1,
+      'and the activity the simulation runs — All Activities is a filter, not a trip');
   });
 
   await tester.group('GearOptimizerPanel: the per-chip feather badge is retired, and the copy that explained it', async (t) => {
@@ -20230,8 +20230,8 @@ async function runTests() {
       // Weather 7 since the severity picks landed (clear · rain · downpour ·
       // wind · gale · snow · storm) — the count is asserted because a picker
       // that silently drops an option is how a decision becomes unreachable.
-      t.assert(weatherCards.length === 7 && styleCards.length === 3 && actCards.length === 5,
-        'pickers ship the full option sets (weather 7, style 3, activity 5)');
+      t.assert(weatherCards.length === 7 && styleCards.length === 3 && actCards.length === 4,
+        'pickers ship the full option sets (weather 7, style 3, activity 4 — no All)');
       const card0 = weatherCards[0];
       t.assert(card0.querySelector('.sim-opt-title') !== null && card0.querySelector('.sim-opt-desc') !== null
         && allText(card0).indexOf('Clear') !== -1,
@@ -20349,8 +20349,10 @@ async function runTests() {
     ob = slot.querySelector('#gop-overflow-btn');
     ob.dispatchEvent(evt('click', { target: ob }));
     slot.querySelector('#gop-sim-toggle').dispatchEvent(evt('click', { target: slot.querySelector('#gop-sim-toggle') }));
-    t.assert(slot.querySelectorAll('[data-act-opt]').length === 5,
-      'simulator activity picker keeps all 5 options (got ' + slot.querySelectorAll('[data-act-opt]').length + ')');
+    t.assert(slot.querySelectorAll('[data-act-opt]').length === 4,
+      'simulator activity picker offers the four activities, never All (got ' + slot.querySelectorAll('[data-act-opt]').length + ')');
+    t.assert(slot._innerHTML.indexOf('data-act-opt="all"') === -1,
+      'and All Activities is not one of them — a simulated trip always has an activity');
 
     // 3. Per-activity badges survive (no collapse to the Any Activity pseudo-axis).
     const badges = slot.querySelectorAll('.gop-act-badge');

@@ -5238,8 +5238,14 @@
     var pillStyleIco = styleIcons[_simTripStyle] || '⛺';
     var pillStyleVal = styleLabels[_simTripStyle] || 'Overnight';
 
-    var actLabel = _activeActLabel();
-    var actIcon = ACT_BASE_ICONS[_activeAct] || '🏃';
+    // The activity the SIMULATOR is running. 'all' is the coverage filter — the
+    // whole drawer already plans with `hiking` when it is selected (`_simShape`,
+    // the pack projection, the HUD line) — so the pill states that activity
+    // instead of a filter it cannot select, and the menu has no option that
+    // leaves it unanswerable (user request 2026-11-23).
+    var simAct = _activeAct === 'all' ? 'hiking' : _activeAct;
+    var actLabel = _actDisplay(simAct);
+    var actIcon = ACT_BASE_ICONS[simAct] || '🏃';
     var tempDesc = _simTemp <= 0 ? _t('panel.gearOptimizer.freezing', 'Freezing') : _simTemp <= 8 ? _t('panel.gearOptimizer.chilly', 'Chilly') : _simTemp <= 15 ? _t('panel.gearOptimizer.mild', 'Mild') : _t('panel.gearOptimizer.warm', 'Warm');
 
     var strokeDashoffset = Math.round(94.25 * (1 - scoreVal / 100));
@@ -5493,7 +5499,10 @@
           '<div class="sim-popover-picker" id="picker-act">' +
             '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.selectActivity', 'Select Activity') + '</span></div>' +
             '<div class="sim-picker-options">' +
-              _simOptHtml('data-act-opt="all" data-act-ico="🎯" data-act-label="All Activities"', '🎯', _t('panel.gearOptimizer.allActivities', 'All Activities'), _t('panel.gearOptimizer.actDescAll', 'Show the whole coverage matrix'), _activeAct === 'all') +
+              // NO "All Activities": the live simulator always simulates ONE
+              // activity (user request 2026-11-23 — "it is mandatory to select an
+              // activity"). 'all' is the coverage filter, not a trip, and the rest
+              // of this drawer already plans with `hiking` for it.
               (_activitiesPluginEnabled()
                 ? _activityOptionsHtml()
                 : '') +
