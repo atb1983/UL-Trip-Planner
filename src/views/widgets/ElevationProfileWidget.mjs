@@ -176,7 +176,7 @@
     var tY = yOf(troughIdx).toFixed(1);
     var pTxt = Math.round(pts[peakIdx].elev);
     var tTxt = Math.round(pts[troughIdx].elev);
-    return '<svg viewBox="0 0 ' + width + ' ' + height + '" preserveAspectRatio="none" role="img" aria-label="Elevation profile: peak ' + (Number.isFinite(pTxt) ? pTxt : '?') + ' m, low ' + (Number.isFinite(tTxt) ? tTxt : '?') + ' m">'
+    return '<svg viewBox="0 0 ' + width + ' ' + height + '" preserveAspectRatio="none" role="img" aria-label="' + _esc(_t('widget.elevation.profileAria', 'Elevation profile: peak {peak} m, low {low} m').replace('{peak}', String(Number.isFinite(pTxt) ? pTxt : '?')).replace('{low}', String(Number.isFinite(tTxt) ? tTxt : '?'))) + '">'
       + '<defs><linearGradient id="' + gradId + '" x1="0" y1="0" x2="0" y2="1">'
         + '<stop offset="0%" stop-color="rgba(6,182,212,0.35)"/>'
         + '<stop offset="100%" stop-color="rgba(6,182,212,0.02)"/>'

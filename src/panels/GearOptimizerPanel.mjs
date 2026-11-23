@@ -6655,7 +6655,7 @@
     var totalWt = packedWt + wornWt + consWt;
 
     return '<div class="gop-pack-summary-overlay" id="pack-summary-modal"' + (visible ? '' : ' hidden') + '>' +
-      '<div class="pack-summary-modal" role="dialog" aria-modal="true" aria-label="Simulated Trip Pack Summary">' +
+      '<div class="pack-summary-modal" role="dialog" aria-modal="true" aria-label="' + _esc(_t('panel.gearOptimizer.packSummaryTitle', 'Simulated Trip Pack Summary')) + '">' +
         '<div class="summary-modal-header">' +
           '<div class="summary-modal-title">' +
             '<span>🎒 ' + _t('panel.gearOptimizer.packSummaryTitle', 'Simulated Trip Pack Summary') + '</span>' +

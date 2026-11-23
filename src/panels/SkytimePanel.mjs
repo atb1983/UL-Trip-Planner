@@ -594,7 +594,8 @@
 
   function _showSkyDetailImageFallback(container) {
     if (!container) return;
-    container.innerHTML = '<div class="sky-detail-image-fallback" role="img" aria-label="No image available"><span aria-hidden="true">' + _skyUiSvg('mountain','🌄') + '</span><span>No image available</span></div>';
+    var noImg = ((typeof window !== 'undefined' && window.globalT && window.globalT('common.noImageAvailable') !== 'common.noImageAvailable') ? window.globalT('common.noImageAvailable') : 'No image available');
+    container.innerHTML = '<div class="sky-detail-image-fallback" role="img" aria-label="' + _esc(noImg) + '"><span aria-hidden="true">' + _skyUiSvg('mountain','🌄') + '</span><span>' + _esc(noImg) + '</span></div>';
   }
 
   function _skyDetailImageId(evtTime) {
