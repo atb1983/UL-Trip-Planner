@@ -370,7 +370,7 @@ function _notificationsConfigBuildBodyHtml(note, quietHours) {
     +     '</div>'
     +     '<div class="notif-cfg-head-actions">'
     +       '<span class="notif-cfg-group-count notif-cfg-head-count">' + masterStatus + '</span>'
-    +       '<button type="button" role="switch" class="pref-switch notif-cfg-switch" data-notif-key="notificationsEnabled" aria-checked="' + (masterOn ? 'true' : 'false') + '" aria-label="Enable notifications"></button>'
+    +       '<button type="button" role="switch" class="pref-switch notif-cfg-switch" data-notif-key="notificationsEnabled" aria-checked="' + (masterOn ? 'true' : 'false') + '" aria-label="' + _t('notifications.config.enable', 'Enable notifications') + '"></button>'
     +     '</div>'
     +   '</div>'
     +   (quietHours || '')

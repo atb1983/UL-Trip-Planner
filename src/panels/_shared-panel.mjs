@@ -83,7 +83,7 @@
 
   function buildViewToggle(label1, label2, activeView) {
     var v = activeView || 'grid';
-    return '<div class="panel-view-toggle" role="group" aria-label="View mode">' +
+    return '<div class="panel-view-toggle" role="group" aria-label="' + _esc(t('common.viewMode', 'View mode')) + '">' +
       '<button class="panel-view-chip' + (v === 'grid' ? ' active' : '') + '" data-view="grid" type="button">' + label1 + '</button>' +
       '<button class="panel-view-chip' + (v === 'table' ? ' active' : '') + '" data-view="table" type="button">' + label2 + '</button>' +
     '</div>';
@@ -351,14 +351,14 @@
       html += '<div class="' + cp + 'search-wrap">' +
         '<span class="' + cp + 'search-ico" aria-hidden="true">🔍</span>' +
         '<input class="search-input-canonical" type="text" id="' + opts.searchId + '" placeholder="' + _esc(opts.searchPlaceholder || 'Search…') + '" aria-label="' + _esc(opts.searchPlaceholder || 'Search') + '">' +
-        '<button type="button" class="' + cp + 'search-clear" id="' + opts.searchId + '-clear" aria-label="Clear search" style="display:none">✕</button>' +
+        '<button type="button" class="' + cp + 'search-clear" id="' + opts.searchId + '-clear" aria-label="' + _esc(t('common.clearSearch', 'Clear search')) + '" style="display:none">✕</button>' +
       '</div>';
     }
 
     // Sort segmented control
     if (opts.sortOptions && opts.sortOptions.length) {
       var activeSort = opts.sortActive || (opts.sortOptions[0] ? opts.sortOptions[0].value : '');
-      html += '<div class="' + (opts.sortSegClass || (cp + 'sort-seg')) + '" role="group" aria-label="Sort order">';
+      html += '<div class="' + (opts.sortSegClass || (cp + 'sort-seg')) + '" role="group" aria-label="' + _esc(t('common.sortOrder', 'Sort order')) + '">';
       for (var so = 0; so < opts.sortOptions.length; so++) {
         var opt = opts.sortOptions[so];
         var isActive = activeSort === opt.value;
@@ -394,8 +394,8 @@
     var cp = px ? px + '-' : '';
     var activeId = opts.activeId || 'all';
 
-    var html = '<div class="' + cp + 'cat-chips" role="group" aria-label="Category filter">' +
-      '<button class="' + cp + 'cat-chip' + (activeId === 'all' ? ' active' : '') + '" data-cat="all" type="button">All' +
+    var html = '<div class="' + cp + 'cat-chips" role="group" aria-label="' + _esc(t('common.categoryFilter', 'Category filter')) + '">' +
+      '<button class="' + cp + 'cat-chip' + (activeId === 'all' ? ' active' : '') + '" data-cat="all" type="button">' + _esc(t('common.all', 'All')) +
         (opts.total != null ? ' (' + opts.total + ')' : '') +
       '</button>';
 
@@ -513,14 +513,14 @@
     if (opts.showCheckbox) {
       chkHtml = '<div class="' + chkCls + '" data-chk-id="' + (opts.itemId || '') + '">' +
         '<span class="box">✓</span>' +
-        '<input type="checkbox" aria-label="Select item">' +
+        '<input type="checkbox" aria-label="' + _esc(t('common.selectItem', 'Select item')) + '">' +
       '</div>';
     }
 
     var attrs = ' data-idx="' + opts.idx + '" data-cat="' + (opts.category || '') + '" data-id="' + (opts.itemId || '') + '"';
     if (opts.extraAttrs) attrs += ' ' + opts.extraAttrs;
 
-    return '<div class="' + cardCls + ' ' + itemCls + (opts.showCheckbox ? ' has-cb' : '') + '"' + attrs + ' tabindex="0" role="button" aria-label="View item">' +
+    return '<div class="' + cardCls + ' ' + itemCls + (opts.showCheckbox ? ' has-cb' : '') + '"' + attrs + ' tabindex="0" role="button" aria-label="' + _esc(t('common.viewItem', 'View item')) + '">' +
       chkHtml +
       imgHtml +
       (opts.bodyHtml || '') +
@@ -577,7 +577,7 @@
     // Checkbox cell
     if (opts.showCheckbox) {
       html += '<td class="' + cp + 'row-cb"><div class="' + chkCls + '" data-chk-id="' + (opts.itemId || '') + '">' +
-        '<span class="box">✓</span><input type="checkbox" aria-label="Select item">' +
+        '<span class="box">✓</span><input type="checkbox" aria-label="' + _esc(t('common.selectItem', 'Select item')) + '">' +
       '</div></td>';
     }
 

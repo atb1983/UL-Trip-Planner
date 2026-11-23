@@ -2064,7 +2064,7 @@ function _renderMiniDayTabs(multiDayData, currentDay) {
   var nonQuick = allKeys.filter(function (k) { return !multiDayData[k].quickTrip; });
   var keys = nonQuick.length >= 2 ? nonQuick : (allKeys.length >= 2 ? allKeys : []);
   if (keys.length < 2) return '';
-  var html = '<div class="wt-mn-tabs" role="tablist" aria-label="Trekking Day">';
+  var html = '<div class="wt-mn-tabs" role="tablist" aria-label="' + _t('widget.weatherTimeline.trekkingDay', 'Trekking Day') + '">';
   for (var i = 0; i < keys.length; i++) {
     var k = keys[i];
     var active = k === currentDay ? ' active' : '';
