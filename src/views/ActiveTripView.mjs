@@ -15480,6 +15480,29 @@ function atFinishEsc(s) {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+function atFinishIco(kind, color, size) {
+  var paths = {
+    flag: '<path d="M5 4v16"></path><path d="M5 5h11l-2 4 2 4H5"></path>',
+    fullscreen: '<path d="M8 3H3v5"></path><path d="M16 3h5v5"></path><path d="M3 16v5h5"></path><path d="M21 16v5h-5"></path>',
+    distance: '<path d="M4 19h16"></path><path d="M7 16l3-8 4 6 3-10"></path>',
+    ascent: '<path d="M3 20h18"></path><path d="M7 20V9l5-5 5 5v11"></path>',
+    score: '<circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>',
+    insight: '<path d="M12 3v3"></path><path d="M12 18v3"></path><path d="M4.2 6.2l2.1 2.1"></path><path d="M17.7 15.6l2.1 2.1"></path><path d="M3 12h3"></path><path d="M18 12h3"></path><circle cx="12" cy="12" r="3.5"></circle>',
+    moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"></path>',
+    journal: '<path d="M6 4.5A2.5 2.5 0 0 1 8.5 2H20v20H8.5A2.5 2.5 0 0 0 6 24.5V4.5Z"></path><path d="M6 19.5A2.5 2.5 0 0 1 8.5 17H20"></path>',
+    moments: '<path d="M4 7h3l2-2h6l2 2h3v12H4z"></path><circle cx="12" cy="13" r="3"></circle>',
+    checkin: '<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"></path><path d="m9 10 2 2 4-4"></path>',
+    time: '<circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path>',
+    water: '<path d="M12 3S6 10 6 14a6 6 0 0 0 12 0c0-4-6-11-6-11Z"></path>',
+    meals: '<path d="M4 3v8"></path><path d="M7 3v8"></path><path d="M5.5 11v10"></path><path d="M14 3v7a2 2 0 0 0 4 0V3"></path><path d="M16 10v11"></path>',
+    notes: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><path d="M14 3v6h6"></path><path d="M9 13h6"></path><path d="M9 17h4"></path>'
+  };
+  var p = paths[kind] || paths.flag;
+  var stroke = color || 'currentColor';
+  var sz = size || 16;
+  return '<svg viewBox="0 0 24 24" width="' + sz + '" height="' + sz + '" fill="none" stroke="' + stroke + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + p + '</svg>';
+}
+
 // Live composition of the entry the finish archive WILL write — same builder,
 // same live sources (draft + lastApiResult + live journal + quick notes).
 function atComposeFinishEntry() {
@@ -15610,8 +15633,8 @@ function atFinishCompactHtml(entry) {
       '<span class="at-fp-fact-v">' + atFinishEsc(value) + '</span>' +
       '<span class="at-fp-fact-k">' + atFinishEsc(label) + '</span></div>';
   }
-  fact('📏', _atT('at.finish.factDistance', 'Distance'), numOr(entry.distance, ' km'));
-  fact('⛰️', _atT('at.finish.factAscent', 'Ascent'), numOr(entry.ascent, ' m'));
+  fact(atFinishIco('distance', '#38bdf8'), _atT('at.finish.factDistance', 'Distance'), numOr(entry.distance, ' km'));
+  fact(atFinishIco('ascent', '#a78bfa'), _atT('at.finish.factAscent', 'Ascent'), numOr(entry.ascent, ' m'));
   // THE BRIEF SUMMARY IS NOT ONLY THE EFFORT NUMBERS (user report 2026-11-13:
   // a two-hour walk with no distance, ascent or journal showed a single
   // sentence saying nothing was recorded, while the finished trip's summary
@@ -15621,15 +15644,15 @@ function atFinishCompactHtml(entry) {
   // odometer.
   var _fpScore = atFinishScoreOf(entry);
   if (_fpScore != null) {
-    fact('🎯', _atT('at.finish.factScore', 'Trip score'), _fpScore + '/100');
+    fact(atFinishIco('score', '#10b981'), _atT('at.finish.factScore', 'Trip score'), _fpScore + '/100');
   }
   var _fpInsight = atFinishTopAdvisory(entry);
   if (_fpInsight) {
-    fact('🚩', _atT('at.finish.factInsight', 'Insight'), _fpInsight);
+    fact(atFinishIco('insight', '#f59e0b'), _atT('at.finish.factInsight', 'Insight'), _fpInsight);
   }
   var _fpMoon = atFinishLunarLabel(entry);
   if (_fpMoon) {
-    fact('🌙', _atT('at.finish.factMoon', 'Lunar phase'), _fpMoon);
+    fact(atFinishIco('moon', '#c4b5fd'), _atT('at.finish.factMoon', 'Lunar phase'), _fpMoon);
   }
   try {
     var dayCount = 0, momentCount = 0;
@@ -15641,8 +15664,8 @@ function atFinishCompactHtml(entry) {
         if (dd && Array.isArray(dd.moments)) momentCount += dd.moments.length;
       }
     }
-    if (dayCount > 0) fact('📓', _atT('at.finish.factDays', 'Journal days'), String(dayCount));
-    if (momentCount > 0) fact('📸', _atT('at.finish.factMoments', 'Moments'), String(momentCount));
+    if (dayCount > 0) fact(atFinishIco('journal', '#f472b6'), _atT('at.finish.factDays', 'Journal days'), String(dayCount));
+    if (momentCount > 0) fact(atFinishIco('moments', '#fb7185'), _atT('at.finish.factMoments', 'Moments'), String(momentCount));
     // Water and meals logged: counted from the same day records above, so the
     // preview states the intake the archive will carry.
     var _fpWaterMl = 0, _fpMeals = 0;
@@ -15660,14 +15683,14 @@ function atFinishCompactHtml(entry) {
       }
     }
     var fpStops = atFinishCheckedInSummary();
-    if (fpStops) fact('📍', _atT('at.finish.factCheckedIn', 'Checked in'), fpStops);
+    if (fpStops) fact(atFinishIco('checkin', '#22c55e'), _atT('at.finish.factCheckedIn', 'Checked in'), fpStops);
     var fpTiming = atFinishTimingSummary();
-    if (fpTiming) fact('⏱️', _atT('at.finish.factFinishTime', 'Finish vs plan'), fpTiming);
-    if (_fpWaterMl > 0) fact('💧', _atT('at.finish.factWater', 'Water logged'), (Math.round(_fpWaterMl / 100) / 10) + ' L');
-    if (_fpMeals > 0) fact('🍽️', _atT('at.finish.factMeals', 'Meals logged'), String(_fpMeals));
+    if (fpTiming) fact(atFinishIco('time', '#60a5fa'), _atT('at.finish.factFinishTime', 'Finish vs plan'), fpTiming);
+    if (_fpWaterMl > 0) fact(atFinishIco('water', '#38bdf8'), _atT('at.finish.factWater', 'Water logged'), (Math.round(_fpWaterMl / 100) / 10) + ' L');
+    if (_fpMeals > 0) fact(atFinishIco('meals', '#f59e0b'), _atT('at.finish.factMeals', 'Meals logged'), String(_fpMeals));
   } catch (_) {}
   if (Array.isArray(entry.quickNotes) && entry.quickNotes.length) {
-    fact('📝', _atT('at.finish.factNotes', 'Notes'), String(entry.quickNotes.length));
+    fact(atFinishIco('notes', '#94a3b8'), _atT('at.finish.factNotes', 'Notes'), String(entry.quickNotes.length));
   }
   if (!facts) {
     // The chip row above already states where / what / who / when, so the
@@ -15832,8 +15855,17 @@ function atShowFinishPreview(opts) {
   card.setAttribute('aria-modal', 'true');
   card.setAttribute('aria-labelledby', 'at-fp-title');
   var chipsHtml = atFinishChipRowHtml(entry);
+  var tripName = String(entry.tripName || entry.name || entry.title || entry.origin || '').trim();
+  var tripDesc = String(entry.tripDesc || entry.description || '').trim();
+  var tripInfoHtml = '';
+  if (tripName || tripDesc) {
+    tripInfoHtml = '<div class="at-fp-trip" style="margin-bottom:12px;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);">'
+      + (tripName ? '<div class="at-fp-trip-name" style="font:800 14px/1.3 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);">' + atFinishEsc(tripName) + '</div>' : '')
+      + (tripDesc ? '<div class="at-fp-trip-desc" style="margin-top:' + (tripName ? '4px' : '0') + ';font:500 12px/1.5 Inter,system-ui,sans-serif;color:var(--text-secondary,#94a3b8);">' + atFinishEsc(tripDesc) + '</div>' : '')
+      + '</div>';
+  }
   card.innerHTML =
-    '<div class="at-fp-head"><span class="at-fp-head-ico" aria-hidden="true">🏁</span>' +
+    '<div class="at-fp-head"><span class="at-fp-head-ico" aria-hidden="true" style="color:#10b981;display:inline-flex;align-items:center;justify-content:center;">' + atFinishIco('flag', '#10b981', 20) + '</span>' +
     '<div class="at-fp-head-t"><h3 id="at-fp-title">' + atFinishEsc(_atT('at.finish.title', 'Finish this trip?')) + '</h3>' +
     '<p id="at-fp-sub">' + atFinishEsc(_atT('at.finish.sub', 'Review the trip summary below — this is how your finished trip will be recorded.')) + '</p></div>' +
     // The preview is the trip's whole record inside a dialog a few hundred
@@ -15842,8 +15874,8 @@ function atShowFinishPreview(opts) {
     '<button type="button" class="at-fp-fs" id="at-fp-fullscreen" aria-pressed="false"' +
     ' title="' + atFinishEsc(_atT('at.finish.fullscreen', 'Full screen')) + '"' +
     ' aria-label="' + atFinishEsc(_atT('at.finish.fullscreen', 'Full screen')) + '">' +
-    '<span aria-hidden="true">⤢</span></button></div>' +
-    '<div class="at-fp-body">' + chipsHtml + '<div class="at-fp-host" id="at-fp-host"></div></div>' +
+    '<span aria-hidden="true">' + atFinishIco('fullscreen', 'currentColor') + '</span></button></div>' +
+    '<div class="at-fp-body">' + tripInfoHtml + chipsHtml + '<div class="at-fp-host" id="at-fp-host"></div></div>' +
     '<div class="at-fp-foot">' +
     '<button type="button" class="at-fp-btn at-fp-cancel" id="at-fp-cancel">' + atFinishEsc(_atT('at.finish.cancel', 'Cancel')) + '</button>' +
     '<button type="button" class="at-fp-btn at-fp-finish" id="at-fp-confirm">' + atFinishEsc(_atT('at.finish.confirm', 'Complete Trip')) + '</button>' +
