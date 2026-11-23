@@ -67,6 +67,9 @@ async function main() {
     // A Notion list titled "Accessory · Detail": the title is the accessory
     // group, so its rows file as Clothing > Accessories (user report).
     ['—', 'Accessory · Detail', '', 'Red Sunglasses', '25', '', '', '', 'Shelter'],
+    // A pack named with its size must import WITH that size (user report
+    // 2026-11-23: empty Capacity / Comfort chips after importing this one).
+    ['Decathlon', '', '', 'Foldable Bag Backpack Black Decathlon 5L', '360', '', '', '', 'Shelter'],
   ];
 
   dialogs.globalTriggerSyncFromModal();
@@ -136,6 +139,17 @@ async function main() {
     'an "Accessory · Detail" list files sunglasses under Clothing');
   assert.equal(shadesRow[col('subcategory')], 'Clothing 🧥>Accessories',
     'and under the canonical Accessories sub (got ' + shadesRow[col('subcategory')] + ')');
+
+  // The pack's stated size rides the row: a thumb-sized pack opens with its
+  // capacity and the comfort load derived from it, not with empty chips (user
+  // report 2026-11-23: "Foldable Bag Backpack Black Decathlon 5L").
+  const packRow = rows.find((r) => r[col('item')] === 'Foldable Bag Backpack Black Decathlon 5L');
+  assert.ok(packRow, 'the backpack row is uploaded');
+  assert.equal(packRow[col('isBackpack')], '1', 'the pack flag rides the row in the shape the repository reads');
+  assert.equal(packRow[col('capacityL')], '5', 'the stated 5L is the capacity');
+  assert.equal(packRow[col('comfortWeightG')], '2000', 'comfort load derives from the capacity (5 L x 0.25 kg, floored at 2 kg)');
+  assert.equal(pants[col('capacityL')], '', 'a non-pack row invents no capacity');
+  assert.equal(pants[col('isBackpack')], '', 'a non-pack row invents no pack flag');
   const schemas = await import(pathToFileURL(path.join(__dirname, '../../server/rpc-schemas.js')).href);
   const S = schemas.rpcSchemas || schemas.default || schemas;
   const parsedBatch = S.importGearBatch.safeParse([calls[0].headers, calls[0].rows, true]);
