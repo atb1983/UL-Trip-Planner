@@ -878,17 +878,15 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   box-sizing: border-box; height: 32px; padding: 3px 7px; min-width: 0; overflow: hidden;
   cursor: pointer; transition: all 0.12s; flex: 0 1 auto; color: var(--text-primary, #e6edf3);
 }
-/* Matrix/compact chips use all available width up to a readable cap. This
-   keeps a lone long-name chip from stretching across the whole 360px cell,
-   while narrow cells still fill 100% and multi-chip rows can still wrap. */
-.gop-cell-chips > .gop-chip { flex: 1 1 auto; width: 100%; max-width: 300px; min-width: 0; }
-/* A cell that renders the required-layer ✓/⚠ owns the top-right corner and its
-   chips row reserves 16px for it (`.gop-cell:has(> .cell-req-indicator)` above).
-   The 300px cap then left a dead gap between a lone chip and the badge that
-   belongs to it — in a 360px cell that is ~46px of empty space, so the ✓ read
-   as a separate column rather than the chip's state. Cells WITH the badge lift
-   the cap and let the chip meet it; cells without one keep the readable cap. */
-.gop-cell:has(> .cell-req-indicator) > .gop-cell-chips > .gop-chip { max-width: none; }
+/* Matrix/compact chips ARE the cell box: a chip fills the width its
+   `.gop-cell-chips` row has. The row is already `width: 100%`, so the chip's
+   `width: 100%` should have matched it — a leftover 300px cap stopped it short,
+   leaving a lone any-temp chip as a box that ended mid-cell with dead space
+   beside it (user report 2026-11-23: ".gop-cell-chips and .gop-chip should have
+   the same width"). The cap is gone; a long name still truncates because the
+   name itself is `overflow: hidden; text-overflow: ellipsis`, and multi-chip
+   rows keep wrapping (`flex: 1 1 auto` + the heat-2 wrap rule). */
+.gop-cell-chips > .gop-chip { flex: 1 1 auto; width: 100%; max-width: none; min-width: 0; }
 /* The chip is a CLICK target (it opens the shared item-detail dialog), so it
    has to LOOK like one. The pointer + border/background shift is the primary
    affordance; `:focus-visible` is the keyboard half and was missing entirely,
