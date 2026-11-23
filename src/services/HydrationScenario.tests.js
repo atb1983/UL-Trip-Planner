@@ -100,7 +100,10 @@ function assert(condition, message) {
   const store = {
     'mission_deployed_at': '1700000000000',
     'td_hnp_frozen_plan': JSON.stringify({
-      v: 3, deployStamp: 1700000000000, at: 1700000000000,
+      // A hand-written fixture must carry the CURRENT shape version, or it is
+      // not a plan to quote at all (see FROZEN_PLAN_VERSION): this block is
+      // about the stepped overlay, not about version handling.
+      v: 4, deployStamp: 1700000000000, at: 1700000000000,
       result: { humanWater: 4.4, totalWater: 4.4, electrolytes: 6, foodKg: 0.8 },
     }),
     'td_hnp_plan_adjust': JSON.stringify({ 'trip:1': { water: 1.1 } }),
@@ -452,7 +455,8 @@ function assert(condition, message) {
   assert(sandbox.freezeTripResult({ totalWater: 1.1, totalCalories: 1000 }) === true,
     'so the next paint records a complete plan');
   const stored = JSON.parse(store.getItem('td_hnp_frozen_plan'));
-  assert(Number(stored.v) === 3, 'the new snapshot carries the current shape version (got ' + stored.v + ')');
+  assert(Number(stored.v) === Number(sandbox.FROZEN_PLAN_VERSION),
+    'the new snapshot carries the current shape version (got ' + stored.v + ')');
   assert(sandbox.frozenTripResult().totalCalories === 1000, 'and its calories survive');
 })();
 
@@ -1074,6 +1078,33 @@ function assert(condition, message) {
   assert(overridden.humanWaterL === 1.5, 'an explicit human amount is honoured (got ' + overridden.humanWaterL + ')');
   assert(Math.abs(overridden.humanWaterL + overridden.petWaterL - withPet.totalWater) < 0.05,
     'and the animals take the remainder of the same total (got ' + JSON.stringify(overridden) + ')');
+
+  // THE ANIMALS' SHARE IS STATED, NOT INFERRED (user report 2026-11-23:
+  // "missing pet water": the checklist drew Pet Food and no Pet Water). The
+  // split was the ONLY record of the pets' litres, and both sides of the
+  // subtraction are rounded to 0.1 L — so a result whose totals had lost the
+  // pets' share drew one row and not the other.
+  const lostTotal = {
+    totalWater: 0.5, humanWater: 0.5, petWater: 0.1,
+    electrolytes: 1, foodKg: 0.3, humanFoodKg: 0.27
+  };
+  assert(sandbox.splitConsumables(lostTotal).petWaterL === 0.1,
+    'a stated animals\' share survives a total that does not carry it (got '
+      + sandbox.splitConsumables(lostTotal).petWaterL + ')');
+  const lostRows = sandbox.deriveHydrationRows(lostTotal, null);
+  assert(lostRows.some((r) => r._hydKey === 'petWater'),
+    'so the pack still derives its Pet Water row (got ' + JSON.stringify(lostRows.map((r) => r.name)) + ')');
+  // …and tens of millilitres are an amount, not a rounding error.
+  const tinyRows = sandbox.deriveHydrationRows(
+    { totalWater: 1.04, humanWater: 1, petWater: 0.04, foodKg: 0.3, humanFoodKg: 0.27 }, null);
+  const tinyWaterRow = tinyRows.filter((r) => r._hydKey === 'petWater')[0];
+  assert(!!tinyWaterRow && tinyWaterRow.name === 'Pet Water 0.04L',
+    'a 40 ml share is a row too (got ' + (tinyWaterRow && tinyWaterRow.name) + ')');
+  // The frozen snapshot publishes the animals' share, so re-deriving from it
+  // cannot lose the row the freeze was holding.
+  const petSnapshot = sandbox.resultFromRows(sandbox.deriveHydrationRows(withPet, null));
+  assert(Math.abs(petSnapshot.petWater - withPet.petWater) < 0.05,
+    'the frozen snapshot states petWater (got ' + petSnapshot.petWater + ' vs ' + withPet.petWater + ')');
 
   // Resupply planning: a trip whose per-leg need exceeds carry capacity flags
   // resupply stops. The default carry capacity is 3L water / 1.5kg food per leg.
