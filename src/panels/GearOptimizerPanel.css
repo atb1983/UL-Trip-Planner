@@ -569,6 +569,23 @@
 .gop-cat-tab .gop-nm { font-weight: 750; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gop-cat-tab .gop-cat-wt { font-size: 10px; color: var(--text-tertiary, #64748b); font-weight: 700; white-space: nowrap; }
 
+/* SMALL SCREENS: the tab's meta row is three nowrap pills (items · any-temp
+   marker · weight) on ONE line, and a rail narrower than its tabs squeezed the
+   tab until its own `overflow: hidden` clipped the tail — the Companion tab read
+   "8 items · any temp" with the weight and part of the marker cut off (user
+   report 2026-11-23: "if small screens we need to increase the lines").
+   Under this width the tab stops shrinking (the rail scrolls instead, which is
+   what its `overflow-x: auto` is for) and the meta WRAPS, so the marker and the
+   weight drop onto their own lines rather than disappearing. Nothing above the
+   breakpoint changes. */
+@media (max-width: 560px) {
+  .gop-cat-rail { gap: 8px; padding: 8px 14px 4px; }
+  .gop-cat-tab { flex: 0 0 auto; max-width: 92vw; align-items: flex-start; }
+  .gop-cat-tab .gop-ico { margin-top: 1px; }
+  .gop-cat-tab .gop-cat-body { min-width: 84px; }
+  .gop-cat-tab .gop-cat-meta { flex-wrap: wrap; justify-content: flex-start; gap: 3px 6px; }
+}
+
 /* ── Coverage bar (hero bottom row: 💡 insight + heatstrip) ── */
 .gop-hero-cov {
   display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
