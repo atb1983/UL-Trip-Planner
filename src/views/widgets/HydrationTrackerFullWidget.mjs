@@ -1084,7 +1084,7 @@
       // CARRY bar below, which states it against the cap (user: "simplify this,
       // remove duplications").
       '<div class="htfp-stat-grid">' +
-        '<div class="htfp-stat htfp-stat--blue"><div class="htfp-stat-value">' + result.perPersonWaterRate.toFixed(2) + ' L/h</div><div class="htfp-stat-label">' + _esc(_t('widget.hydration.perPersonPace', 'Per-person pace')) + '</div></div>' +
+        '<div class="htfp-stat htfp-stat--blue"><div class="htfp-stat-value">' + result.perPersonWaterRate.toFixed(2) + ' L/h</div><div class="htfp-stat-label">' + _esc(_t('widget.hydration.perPersonPace', 'Per-member pace')) + '</div></div>' +
         '<div class="htfp-stat htfp-stat--orange"><div class="htfp-stat-value">' + result.electrolytes + '</div><div class="htfp-stat-label">' + _esc(_t('widget.hydration.electrolyteTabs', 'Electrolyte tabs')) + '</div></div>' +
         // THE KCAL TILE REPLACED THE NUTRITION ROW (user request 2026-11-20:
         // "simplify this and only show the important things"): the row was an
@@ -1134,7 +1134,7 @@
   }
 
   /**
-   * "Per person" — what each person and each animal on the trip needs.
+   * "Per member" — what each person and each animal on the trip needs.
    *
    * The headline figures are the GROUP's, and a group packs against the
    * per-member ones: "We need 11 litres" does not tell Alex how much of it is
@@ -1158,7 +1158,7 @@
     });
     if (!rows.length) return '';
     return '<div class="htfp-breakdown">'
-      + '<div class="htfp-section-label"><span>\u{1F465} ' + _esc(_t('widget.hydration.perPerson', 'Per person')) + '</span>'
+      + '<div class="htfp-section-label"><span>\u{1F465} ' + _esc(_t('widget.hydration.perPerson', 'Per member')) + '</span>'
       + '<strong>' + _esc(_t('widget.hydration.tripTotal', 'Trip total')) + '</strong></div>'
       + '<div class="htfp-pmbr-rows">' + rows.join('') + '</div>'
       + '</div>';
