@@ -16945,6 +16945,12 @@ async function runTests() {
       'CSS guard: the load-route trigger resets the legacy button margin leak');
     t.assert(/\.td-route-applied\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
       'CSS guard: .td-route-applied[hidden] beats its display:flex');
+    // THE APPLIED ROUTE ROW STATES WHAT THE ROUTE IS, not what it lacks (user
+    // request 2026-11-23: don't show the "Directions — none yet" badge in
+    // #td-route-applied). A route WITH directions still says so there; the
+    // detail panel keeps its own missing badge.
+    t.assert(/#td-route-applied \.td-route-status-item\.is-calc\.is-missing\s*\{\s*display:\s*none;?\s*\}/.test(htmlSrc),
+      'CSS guard: the \u201cno directions yet\u201d badge is hidden on the applied-route row');
     t.assert(/\.td-route-picker-card\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
       'CSS guard: .td-route-picker-card[hidden] is really hidden');
     t.assert(/\.td-canvas-route-details\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
