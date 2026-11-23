@@ -16538,6 +16538,45 @@ async function runTests() {
   // bands while the panel was showing one.
   // USER REQUEST 2026-11-23: a collapsed simulator showed only its title, so the
   // scenario it was grading — and the verdict — disappeared with the body.
+  // AUDIT 2026-11-23: a filter that matched nothing drew empty cells under a
+  // header and said nothing, and there was no clear action once the quick-filter
+  // menu was closed.
+  await tester.group('GearOptimizerPanel: an empty view says why and offers a way out', (t) => {
+    const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
+    const state = { td_gop_view: 'table', td_gop_cat: 'Clothing', td_gop_mode: 'recommended', td_gop_sim: '0' };
+    const win = loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: { getItem: (k) => (k in state ? state[k] : null), setItem() {}, removeItem() {} },
+      cachedGearItems: [],
+      globalShowToast() {}, globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {}, API: null,
+    });
+    const slot = createMockElement('div');
+    win.GearOptimizerPanel.mount(slot, {});
+
+    t.assert(slot.innerHTML.indexOf('id="gop-empty-view"') !== -1,
+      'a category with no gear states it instead of drawing an empty table');
+    t.assert(slot.innerHTML.indexOf('This category has no gear yet') !== -1,
+      'in words, not by a blank table');
+    t.assert(slot.innerHTML.indexOf('id="gop-empty-clear"') === -1,
+      'and offers no clear action when nothing is filtered');
+
+    const input = slot.querySelector('#gop-search');
+    input.value = 'zzz';
+    input.dispatchEvent(evt('input', { target: input }));
+
+    const filtered = slot.innerHTML;
+    t.assert(filtered.indexOf('No gear matches this view') !== -1,
+      'a search that matches nothing says so');
+    const clear = slot.querySelector('#gop-empty-clear');
+    t.assert(clear !== null, 'and offers the way out — the only clear action on screen');
+    clear.dispatchEvent(evt('click', { target: clear }));
+
+    t.assert(slot.innerHTML.indexOf('No gear matches this view') === -1,
+      'clearing the filters returns the unfiltered view');
+    t.assert(slot.querySelector('#gop-search').value === '',
+      'and empties the search box with it');
+  });
+
   await tester.group('GearOptimizerPanel: the collapsed simulator keeps a peek of its scenario', (t) => {
     const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
     const state = {
@@ -16569,10 +16608,10 @@ async function runTests() {
     t.assert(/gop-sim-peek[\s\S]{0,600}kg/.test(html), 'and the pack weight the scenario produces');
     t.assert(/gop-sim-peek[\s\S]{0,600}%/.test(html), 'and the gear readiness verdict');
 
-    btn = slot.querySelector('#btn-collapse-sim-drawer');
-    btn.dispatchEvent(evt('click', { target: btn }));
+    const peek = slot.querySelector('#gop-sim-peek');
+    peek.dispatchEvent(evt('click', { target: peek }));
     t.assert(slot.innerHTML.indexOf('id="gop-sim-peek"') === -1,
-      'expanding it again retires the peek');
+      'the peek itself expands the simulator — one tap back to the pills');
   });
 
   await tester.group('GearOptimizerPanel: the coverage verdict follows the live simulator', (t) => {
