@@ -6026,24 +6026,11 @@
     bar += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-chosen-clear" data-hnp-clear="1">' +
       '<span aria-hidden="true">🧹</span> ' + _esc(_t('panel.hydrationNutrition.clearTrip', 'Reset')) +
     '</button>';
-    // ONLY a deployed trip has a frozen plan to correct — the same condition
-    // the service answers, so the button cannot exist where the act is a no-op.
-    // Before the trip starts the plan IS the engine's live answer, so there is
-    // nothing stale to re-derive.
-    var hscBar = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
-    var canRecalc = false;
-    try {
-      canRecalc = !!(hscBar && typeof hscBar.recalculateTripPlan === 'function'
-        && _hasTrip() && hscBar.frozenTripResult && hscBar.frozenTripResult());
-    } catch (_) { canRecalc = false; }
-    if (canRecalc) {
-      var recalcHint = _t('panel.hydrationNutrition.recalculateHint',
-        'Update this trip’s water, food and tabs from its current details');
-      bar += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-plan-recalc" data-hnp-recalc-plan="1"' +
-        ' title="' + _esc(recalcHint) + '" aria-label="' + _esc(recalcHint) + '">' +
-        '<span aria-hidden="true">↻</span> ' + _esc(_t('panel.hydrationNutrition.recalculatePlan', 'Recalculate plan')) +
-      '</button>';
-    }
+    // NO "Recalculate plan" ON THIS LINE (user request 2026-11-23: "hide …
+    // Recalculate plan"). The act itself still exists — a frozen trip can take
+    // corrected engine numbers through `recalculateTripPlan` — but the card's
+    // one control line carries the actions on the trip's picks (fill / reset)
+    // and nothing else, so the button is simply not rendered.
     // The sync switch is NOT here (user request: "the Pack sync should be part
     // of the gear foot … let's move it there"). It belongs to the gear pack,
     // and the sheet's footer strip is the one place that states the pack's

@@ -5082,15 +5082,13 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         + JSON.stringify(handed) + ')');
   });
 
-  await tester.group('a deployed trip can recalculate its frozen plan (one explicit act)', (t) => {
-    // The freeze keeps a started trip on the plan it started with — which also
-    // kept a CORRECTED engine out of it forever (user request 2026-11-22). The
-    // planner offers that one act where it is real (a frozen plan exists), and
-    // the confirmation states the numbers it is about to replace.
+  await tester.group('the plan bar renders no recalculate action (user request 2026-11-23)', (t) => {
+    // Hiding the control IS the request. A deployed trip still has corrected
+    // numbers available through `recalculateTripPlan` — which is exactly why the
+    // absence is asserted with a frozen plan in place: not because the act is
+    // impossible, but because the card's one control line does not offer it.
     const FROZEN = { totalWater: 1.1, humanWater: 1.1, totalCalories: 1050, foodKg: 0.26, humanFood: 0.26, tripDays: 1 };
-    const NEXT = Object.assign({}, FROZEN, { totalWater: 1.4, humanWater: 1.4 });
     let frozen = FROZEN;
-    const dialogs = [];
     let recalculated = 0;
     const { api } = loadPanel({
       storage: withTrip(),
@@ -5098,25 +5096,16 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         MealLibrary: packStore({}), MealPlanner: mkMealPlanner(),
         HydrationScenarioCalculator: Object.assign(scenarioBridge(FROZEN), {
           frozenTripResult() { return frozen; },
-          recalculateTripPlan() { recalculated++; frozen = NEXT; return NEXT; },
+          recalculateTripPlan() { recalculated++; return frozen; },
           deriveHydrationRows() { return []; },
         }),
-        globalShowConfirmDialogV2(opts) { dialogs.push(opts); },
       },
     });
     const slot = mkSlot();
     api.mount(slot);
-    t.assert(api.getContent().indexOf('data-hnp-recalc-plan="1"') !== -1,
-      'the plan card offers the recalculate action for a deployed trip');
-    clickAttr(slot, '[data-hnp-recalc-plan]', 'data-hnp-recalc-plan', '1');
-    t.assert(dialogs.length === 1,
-      'it asks before rewriting the plan (got ' + dialogs.length + ' dialog(s))');
-    const dlg = dialogs[0] || {};
-    t.assert(/1\.1 L/.test(String(dlg.message)) && /0\.26 kg/.test(String(dlg.message)),
-      'the confirmation states the numbers it is about to replace (got "' + String(dlg.message) + '")');
-    t.assert(recalculated === 0, 'nothing is rewritten until the user confirms');
-    if (typeof dlg.onConfirm === 'function') dlg.onConfirm();
-    t.assert(recalculated === 1, 'confirming re-derives the plan once (got ' + recalculated + ')');
+    t.assert(api.getContent().indexOf('data-hnp-recalc-plan') === -1,
+      'a deployed trip renders no recalculate action');
+    t.assert(recalculated === 0, 'and nothing re-derives the plan on its own (got ' + recalculated + ')');
 
     // The button exists only where the act is real: before the trip starts the
     // plan IS the engine's live answer, so there is nothing stale to re-derive.
