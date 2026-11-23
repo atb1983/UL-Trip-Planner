@@ -443,7 +443,7 @@ const IMPORT_CATEGORY_RULES = Object.freeze([
   // warmers' are garments, so a broader rule ahead of them would misfile them.
   { re: /\b(socks?|injinji)\b/, category: 'Clothing', sub: 'Socks' },
   { re: /\b(shoes?|sandals?|boots?|footwear|flip[ -]?flops?|gaiters?|shoe covers?|cleats?|crampons?|microspikes?)\b/, category: 'Clothing', sub: 'Shoes' },
-  { re: /\b(pants?|trousers?|shorts?|leggings?|leggins?|tights?)\b/, category: 'Clothing', sub: 'Bottoms' },
+  { re: /\b(pants?|trousers?|shorts?|leggings?|leggins?|tights?|underwear|underware|boxers?|briefs?)\b/, category: 'Clothing', sub: 'Bottoms' },
   { re: /\b(gloves?|mittens?|arm warmers?|overgloves?)\b/, category: 'Clothing', sub: 'Gloves' },
   // A category cell that says only "Accessory" names the Clothing accessory
   // group, not the item's shape — Notion exports write list titles like
@@ -453,9 +453,11 @@ const IMPORT_CATEGORY_RULES = Object.freeze([
   // below.
   { re: /^\s*accessor(?:y|ies)\b/, category: 'Clothing', sub: 'Accessories' },
   { re: /\b(hats?|beanies?|caps?|balaclavas?|buffs?|headbands?|visors?|sombreros?|neck warmers?|bandanas?|sunglasses|glasses|shades|goggles|eyewear)\b/, category: 'Clothing', sub: 'Accessories' },
-  // Underwear has no canonical sub of its own; it is the layer worn against the
-  // skin, which is exactly what Active Layer means.
-  { re: /\b(underwear|underware|boxers?|briefs?|bras?)\b/, category: 'Clothing', sub: 'Active Layer' },
+  // A bra is the layer worn against the skin — Active Layer. Underwear, briefs
+  // and boxers sit BELOW the waist and belong to Bottoms (the rule above): they
+  // used to match here, which filed "UL underwear" in the top-layer column
+  // (user report 2026-11-23).
+  { re: /\b(bras?)\b/, category: 'Clothing', sub: 'Active Layer' },
   { re: /\b(softshells?|hardshells?|windbreakers?|wind ?shells?|rain ?shells?|shells?)\b/, category: 'Clothing', sub: 'Shell' },
   // Sleep
   { re: /\b(sleeping bags?|quilts?|sleep(?:ing)? liners?|sleep sacks?|bivy (?:bag|cover))\b/, category: 'Sleep', sub: 'Bag' },

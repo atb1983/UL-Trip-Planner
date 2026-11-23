@@ -177,7 +177,10 @@
     {
       category: 'Clothing 🧥', subCategory: 'Bottoms', weightType: 1, bestForTemp: 'range8_12',
       tags: ['clothing', 'insulation'],
-      regex: /pants|shorts|tights|leggings|\bpant\b/i
+      // Underwear / briefs / boxers are worn below the waist: they are Bottoms,
+      // not a top layer (user report 2026-11-23: "UL underwear" imported as
+      // Active Layer).
+      regex: /pants|shorts|tights|leggings|underwear|underware|boxers?|briefs?|\bpant\b/i
     },
     {
       category: 'Clothing 🧥', subCategory: 'Socks', weightType: 1, bestForTemp: 'range8_12',
@@ -206,7 +209,7 @@
     {
       category: 'Clothing 🧥', subCategory: 'Active Layer', weightType: 1, bestForTemp: 'range8_12',
       tags: ['clothing', 'insulation'],
-      regex: /jacket|hoodie|fleece|puffy|shirt|baselayer|base layer|midlayer|mid layer|underwear|boxers|briefs|bra|sun hoody|vest|pullover|t-shirt|tee|jersey|singlet|top/i
+      regex: /jacket|hoodie|fleece|puffy|shirt|baselayer|base layer|midlayer|mid layer|bra|sun hoody|vest|pullover|t-shirt|tee|jersey|singlet|top/i
     },
     {
       category: 'Cook & Hydration 🍳', subCategory: 'Winter Fuel', weightType: 0,
