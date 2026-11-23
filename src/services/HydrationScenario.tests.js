@@ -103,7 +103,7 @@ function assert(condition, message) {
       // A hand-written fixture must carry the CURRENT shape version, or it is
       // not a plan to quote at all (see FROZEN_PLAN_VERSION): this block is
       // about the stepped overlay, not about version handling.
-      v: 4, deployStamp: 1700000000000, at: 1700000000000,
+      v: 5, deployStamp: 1700000000000, at: 1700000000000,
       result: { humanWater: 4.4, totalWater: 4.4, electrolytes: 6, foodKg: 0.8 },
     }),
     'td_hnp_plan_adjust': JSON.stringify({ 'trip:1': { water: 1.1 } }),
@@ -960,6 +960,46 @@ function assert(condition, message) {
     assert(Math.abs(unfloored.humanWater - flooredSame.humanWater) < 0.05,
       'a figure already above the floor is unchanged by it (no floor ' + unfloored.humanWater
         + ' L vs floor ' + flooredSame.humanWater + ' L)');
+  })();
+
+  // THE ANIMALS' SHARES ARE READ FROM THE PLAN THAT STATES THEM (user report
+  // 2026-11-23: "still not showing the pet water separated row" — the pack drew
+  // Pet Food 0.02kg and no Pet Water). A plan whose AGGREGATE lost the pets'
+  // litres (a total rounded to one decimal, a human figure stepped up to the
+  // whole carry, a snapshot that published only the totals) still carries the
+  // per-animal figures the engine priced. The split reads them instead of
+  // reporting zero animals' water under a plan that plainly has a dog in it.
+  (function theAnimalsSharesAreReadFromThePlanThatStatesThem() {
+    const sb = { window: { NUTRITION_CONFIG, localStorage: { getItem: () => null } }, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+    vm.createContext(sb);
+    loadScenario(sb);
+    // The shape the report measured: 0.4 L of people's water with the total lost,
+    // a 0.02 kg Pet Food row, and a 12 kg dog priced at 0.1 L.
+    const lost = {
+      totalWater: 0.4, humanWater: 0.4, electrolytes: 1,
+      foodKg: 0.13, humanFoodKg: 0.11,
+      pets: [{ id: 'sora', weight: 12, waterL: 0.1, calories: 100 }],
+    };
+    const split = sb.splitConsumables(lost);
+    assert(split.petWaterL === 0.1,
+      'the aggregate lost the animals\u2019 litres; their own shares state 0.1 L (got ' + split.petWaterL + ')');
+    const names = sb.deriveHydrationRows(lost, (k, f) => f).map((r) => r.name);
+    assert(names.indexOf('Pet Water 0.1L') !== -1,
+      'so the pack draws the separated Pet Water row beside Pet Food (got ' + JSON.stringify(names) + ')');
+    const petRow = sb.deriveHydrationRows(lost, (k, f) => f).filter((r) => r._hydKey === 'petWater')[0];
+    assert(!!petRow && petRow.category === 'Companion' && petRow.weight === 100,
+      'filed with the animal gear at the stated weight (got ' + JSON.stringify(petRow && [petRow.category, petRow.weight]) + ')');
+
+    // IT CANNOT INVENT ANIMALS: a result with no `pets` and no stated share keeps
+    // the remainder rule, so a solo trip still has no Pet Water.
+    const solo = sb.splitConsumables({ totalWater: 0.4, humanWater: 0.4 });
+    assert(solo.petWaterL === 0,
+      'without animals the animals\u2019 share stays 0 (got ' + solo.petWaterL + ')');
+
+    // …and the snapshot that could not state them is retired, so the trip
+    // re-derives instead of quoting the loss forever.
+    assert(sb.FROZEN_PLAN_VERSION === 5,
+      'the frozen plan version moved to 5 (got ' + sb.FROZEN_PLAN_VERSION + ')');
   })();
 
   // A LONG DAY OUT HAS A WATER FLOOR FOR THE DOG TOO, IN THE DOG'S OWN UNIT (user

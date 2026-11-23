@@ -1979,6 +1979,25 @@ function splitConsumables(result) {
   // splits at 0.01 kg. The engine carries `petWater` explicitly; honour it.
   var statedPetWaterL = (typeof result.petWater === 'number' && isFinite(result.petWater)
     && result.petWater >= 0) ? result.petWater : null;
+  // THE ANIMALS' OWN SHARES ARE A STATEMENT TOO (user report 2026-11-23, again:
+  // "still not showing the pet water separated row"). A plan can state Pet Food
+  // and no Pet Water when its AGGREGATE lost the animals' litres — a total
+  // rounded to one decimal, a human figure stepped up to the whole carry, a
+  // snapshot that published only the totals — and the aggregates are all this
+  // split had to work from. The engine result also carries `pets: [{ weight,
+  // waterL }]`: the per-animal figures it priced, at 0.01 L, and they survive
+  // that rounding. Reading them is not a second model — it is the same answer at
+  // the precision the animals were priced at, and it can only speak when the
+  // result actually carries animals.
+  if (!(statedPetWaterL > 0) && Array.isArray(result.pets)) {
+    var petsStatedL = 0;
+    for (var pi = 0; pi < result.pets.length; pi++) {
+      var petMember = result.pets[pi];
+      var petMemberL = Number(petMember && petMember.waterL);
+      if (isFinite(petMemberL) && petMemberL > 0) petsStatedL += petMemberL;
+    }
+    if (petsStatedL > 0) statedPetWaterL = Math.round(petsStatedL * 100) / 100;
+  }
   humanWaterL = clamp(humanWaterL, 0, Math.max(0, totalWater));
   humanFoodKg = clamp(humanFoodKg, 0, Math.max(0, totalFoodKg));
   return {
@@ -2036,7 +2055,12 @@ var FROZEN_PLAN_KEY = 'td_hnp_frozen_plan';
 // infer the pets' share from two figures rounded to 0.1 L, so Pet Food drew and
 // Pet Water did not). Moving the shape version discards those snapshots and the
 // trip re-derives a complete plan, animals included, on the next paint.
-var FROZEN_PLAN_VERSION = 4;
+// Version 5: a snapshot that lost the animals' water (Pet Food drawn, Pet Water
+// missing) cannot state the animals' shares at all — it only has the totals — so
+// those snapshots are discarded and re-derived from the trip. Same remedy, same
+// reason as 3 -> 4; the stated per-animal figures that make the loss visible are
+// what `splitConsumables` reads now.
+var FROZEN_PLAN_VERSION = 5;
 
 function deployedStamp(store) {
   try {
