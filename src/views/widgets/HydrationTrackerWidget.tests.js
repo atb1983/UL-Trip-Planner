@@ -273,7 +273,7 @@ async function runTests() {
       && imports.some(function (i) { return /from '\/js\/services\/HydrationScenario\.mjs';$/.test(i) && /deriveHydrationRows/.test(i); })
       && imports.some(function (i) { return /from '\/js\/services\/MealPlanBrief\.mjs';$/.test(i) && /mealPlanBrief/.test(i); })
       && imports.some(function (i) { return /from '\/js\/widgets\/MealPlanDoorway\.mjs';$/.test(i) && /mealPlanLineHtml/.test(i) && /wireMealPlanLine/.test(i); })
-      && imports.some(function (i) { return /from '\/js\/widgets\/GearPackCore\.mjs';$/.test(i) && /gearPackPlanSyncState/.test(i) && /_isPluginEnabled/.test(i); })
+      && imports.some(function (i) { return /from '\/js\/widgets\/GearPackCore\.mjs';$/.test(i) && /gearPackPlanSyncState/.test(i) && /gearPackPlanRowNames/.test(i) && /_isPluginEnabled/.test(i); })
       // The On-trail dialog is the card's own logging surface: a module in the
       // same shared tree, not a private copy of the planner's list.
       && imports.some(function (i) { return /from '\/js\/widgets\/HydrationOnTrailDialog\.mjs';$/.test(i) && /openOnTrailDialog/.test(i); })
@@ -1334,13 +1334,13 @@ async function runTests() {
     t.assert(slotDash._innerHTML.indexOf('class="ht-pack-status') === -1,
       'dashboard mount states nothing about the pack (active trip only)');
 
-    // ── an incomplete bridge states nothing instead of guessing ──
-    const noReader = buildAtSandbox({});
-    delete noReader.sandbox.window.HydrationScenarioCalculator.readTripDraftScenario;
-    const slotNoReader = buildMockSlot();
-    noReader.sandbox.window.mountHydrationTrackerWidget(slotNoReader, { draft: { activity: 'hike' } });
-    t.assert(slotNoReader._innerHTML.indexOf('class="ht-pack-status') === -1,
-      'a bridge without the pack recipe reader renders no line (never a guessed one)');
+    // ── module seam: verdict does not depend on legacy window bridge ──
+    const noBridge = buildAtSandbox({});
+    delete noBridge.sandbox.window.HydrationScenarioCalculator;
+    const slotNoBridge = buildMockSlot();
+    noBridge.sandbox.window.mountHydrationTrackerWidget(slotNoBridge, { draft: { activity: 'hike' } });
+    t.assert(slotNoBridge._innerHTML.indexOf('class="ht-pack-status') !== -1,
+      'plan sync uses module/GearPackCore seams, not the legacy window bridge');
 
     // ── one verdict, one owner ──
     t.assert((gearPackCoreSrc.match(/function gearPackPlanSyncState/g) || []).length === 1,

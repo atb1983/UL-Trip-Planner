@@ -40,7 +40,7 @@ import { mealPlanLineHtml, wireMealPlanLine } from '/js/widgets/MealPlanDoorway.
 import { openOnTrailDialog } from '/js/widgets/HydrationOnTrailDialog.mjs';
 // The verdict (AUTO owns the rows / MANUAL = checklist presence) and the
 // plugin gate are owned with the keys they read: GearPackCore.
-import { gearPackPlanSyncState, _isPluginEnabled } from '/js/widgets/GearPackCore.mjs';
+import { gearPackPlanSyncState, gearPackPlanRowNames, _isPluginEnabled } from '/js/widgets/GearPackCore.mjs';
 // HNP Consumption Store: single owner for td_hnp_consumption_state. The widget
 // reads consumption totals through the published seam (ESM import here since
 // this module is a real ESM module, not a classic include).
@@ -642,9 +642,21 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
   function _planSync() {
     try {
       if (!_isPluginEnabled('gearManager')) return null;
-      var hsc = (typeof window !== 'undefined' && window.HydrationScenarioCalculator) || null;
-      if (!hsc || typeof hsc.calculate !== 'function' || typeof hsc.readTripDraftScenario !== 'function') return null;
-      var rows = deriveHydrationRows(hsc.calculate(hsc.readTripDraftScenario()) || {}, _t) || [];
+      // Prefer the Gear Pack's own plan-row names (authoritative list of rows
+      // the Hydration & Nutrition plan wrote into the checklist). Deriving rows
+      // from a recalculated scenario can drift in name/amount from actual
+      // checklist rows, making packed items report 0/N.
+      var names = gearPackPlanRowNames() || [];
+      var rows = [];
+      if (names.length) {
+        for (var i = 0; i < names.length; i++) rows.push({ name: names[i] });
+      } else {
+        // Fallback: compute from the same plan result as Gear Pack when no
+        // stored plan rows exist yet (fresh plan / tests / migration edge).
+        var plan = tripPlanResult();
+        if (!plan) return null;
+        rows = deriveHydrationRows(plan, _t) || [];
+      }
       return gearPackPlanSyncState(rows);
     } catch (_) { return null; }
   }
