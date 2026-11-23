@@ -439,7 +439,10 @@ function run() {
     assert.equal(pair('socks'), CL + '|' + CL + '>Socks', 'socks → Clothing>Socks');
     assert.equal(pair('shoes'), CL + '|' + CL + '>Shoes', 'shoes → Clothing>Shoes');
     assert.equal(pair('gaiters'), CL + '|' + CL + '>Shoes', 'gaiters are worn on the feet');
-    assert.equal(pair('underware'), CL + '|' + CL + '>Active Layer', 'underwear is the layer worn against the skin');
+    assert.equal(pair('underware'), CL + '|' + CL + '>Bottoms', 'underwear is worn below the waist');
+    assert.equal(pair('UL underwear'), CL + '|' + CL + '>Bottoms', 'the reported item files as Bottoms');
+    assert.equal(pair('Merino boxers'), CL + '|' + CL + '>Bottoms', 'boxers are bottoms');
+    assert.equal(pair('Sports bra'), CL + '|' + CL + '>Active Layer', 'a bra stays the worn top layer');
 
     // Waterproof is a construction, not a category: the garment decides.
     assert.equal(pair('1-layer', 'Waterproof Jacket 10000mm'), CL + '|' + CL + '>Shell',

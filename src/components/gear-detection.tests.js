@@ -49,6 +49,19 @@ function run() {
     assert.ok(!d.query.includes('blue'), 'color noise stripped from the query');
   }
 
+  // ── 1b. "UL underwear" is a BOTTOM, not a top ────────────────────────
+  // User report 2026-11-23: 'underwear' sat in the top-garment rule, so the
+  // importer filed it under Active Layer. Briefs and boxers are worn below the
+  // waist; a bra is not.
+  {
+    const undies = det.detect('UL underwear');
+    assert.equal(undies.category, 'Clothing 🧥', 'underwear is clothing');
+    assert.equal(undies.subCategory, 'Bottoms', '"UL underwear" files as Clothing > Bottoms');
+    assert.equal(det.detect('Merino boxers').subCategory, 'Bottoms', 'boxers are bottoms');
+    assert.equal(det.detect('Sports bra').subCategory, 'Active Layer',
+      'a bra is still the worn top layer, not a bottom');
+  }
+
   // ── 2. Brand detection ───────────────────────────────────────────────
   {
     assert.equal(det.detect('Patagonia Nano Puff Jacket').brand, 'Patagonia', 'dictionary brand');
