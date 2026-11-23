@@ -387,7 +387,10 @@ async function runTests() {
 
   // User request 2026-11-21: the map and the stop-count subline are ONE region,
   // collapsed by default for a new browser and remembered after that.
-  await tester.group('4d. The map + stop count collapse, remembered per browser', (t) => {
+  await tester.group('4d. The map + stop count are always shown (no toggle)', (t) => {
+    // User request 2026-11-23: "hide this in the trip route full widget — we
+    // always show the map there". The full widget is the route's full view, so
+    // it states the map rather than offering to reveal it.
     const store = {
       _d: {},
       getItem(k) { return Object.prototype.hasOwnProperty.call(this._d, k) ? this._d[k] : null; },
@@ -397,33 +400,25 @@ async function runTests() {
     const win = runSandbox({ localStorage: store });
     const slot = makeNode();
     win.mountTripRouteFull(slot, { routeData: ROUTE });
-    const sub = () => slot.querySelector('[data-bind="trf-sub"]');
-    const wrap = () => slot.querySelector('[data-bind="trf-map-wrap"]');
-    t.assert(sub() && sub().hidden === true,
-      'a new browser starts collapsed (the stop count is hidden)');
-    t.assert(wrap() && wrap().hidden === true, 'and so is the map');
+    const sub = slot.querySelector('[data-bind="trf-sub"]');
+    const wrap = slot.querySelector('[data-bind="trf-map-wrap"]');
+    t.assert(sub && sub.hidden !== true, 'the stop count is stated without a step');
+    t.assert(wrap && wrap.hidden !== true, 'and the map is shown on mount');
+    t.assert(slot.innerHTML.indexOf('trf-map-toggle') === -1,
+      'no show/hide control is rendered (got '
+        + (slot.innerHTML.match(/trf-map-toggle[^">]*/g) || ['none']).join(',') + ')');
+    t.assert(slot.innerHTML.indexOf('Show the map') === -1
+      && slot.innerHTML.indexOf('Hide the map') === -1,
+      'and neither of its labels is left behind');
     t.assert(store.getItem('td_trip_route_map_open') == null,
-      'reading the default writes nothing');
-    t.assert(/aria-expanded="false"/.test(slot.innerHTML),
-      'the control states it is shut');
-    t.assert(/Show the map/.test(slot.innerHTML), 'and names the action it offers');
-
-    slot._trfSetMapOpen(true);
-    t.assert(sub().hidden === false && wrap().hidden === false,
-      'expanding reveals both halves');
-    t.assert(store.getItem('td_trip_route_map_open') === '1',
-      'and the choice is persisted');
-
-    const win2 = runSandbox({ localStorage: store });
+      'mounting writes no show/hide preference any more');
+    // A preference parked by an older build must not hide the map: the key is
+    // retired, not silently honoured.
+    store.setItem('td_trip_route_map_open', '0');
     const slot2 = makeNode();
-    win2.mountTripRouteFull(slot2, { routeData: ROUTE });
-    t.assert(slot2.querySelector('[data-bind="trf-sub"]').hidden === false,
-      'a remount in the same browser reopens it');
-
-    slot2._trfSetMapOpen(false);
-    t.assert(slot2.querySelector('[data-bind="trf-sub"]').hidden === true
-      && store.getItem('td_trip_route_map_open') === '0',
-      'collapsing again is remembered too');
+    runSandbox({ localStorage: store }).mountTripRouteFull(slot2, { routeData: ROUTE });
+    t.assert(slot2.querySelector('[data-bind="trf-map-wrap"]').hidden !== true,
+      'a stale "collapsed" preference from an older build is ignored');
   });
 
   await tester.group('5. Waypoint rows carry their cumulative km', (t) => {
