@@ -3648,6 +3648,9 @@ input[type="range"].slider-ctl::-moz-range-thumb,
   flex-wrap: wrap !important;
 }
 
+.jw-top-bar .day-nav {
+  margin-left: auto;
+}
 .jw-autofill-btn {
   display: inline-flex !important;
   align-items: center !important;
