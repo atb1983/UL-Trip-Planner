@@ -16396,6 +16396,67 @@ async function runTests() {
   // if companion is coming or not"). It is a fact about the trip, so it must
   // change WHAT IS PLANNED — pack rows, weight totals, gap scan — and not the
   // coverage matrix, where Companion gear still needs its temperature band.
+  // USER REPORT 2026-11-23: "why is it recommending me gloves at 25 degC and
+  // clear sky? ... why is it recommending a long sleeve and a shirt? ... if we
+  // have an any temp element and a specially best at item, we are showing both
+  // instead of picking 1."
+  //
+  // Two defects, one cause: the pinned Any row asked a different question than
+  // the badge and the cells around it. The badge asked `any` (a wildcard is
+  // required everywhere), the cell asked the RAW stored temperature ('25', a band
+  // that does not exist), so a 25 degC trip counted an any-temp gloves item in
+  // the Gloves column and then drew nothing; and because the Any row stayed on
+  // screen while the matrix was already narrowed to one band, the any-temp long
+  // sleeve sat above the band-rated tee as a second Active answer.
+  await tester.group('GearOptimizerPanel: one band means one answer per layer, and the Any row agrees with its badge', (t) => {
+    const render = (over) => {
+      const map = {
+        td_gop_view: 'table', td_gop_cat: 'Clothing', td_gop_mode: 'recommended',
+        td_gop_sim: '1', td_gop_simcollapsed: '0',
+        td_gop_temp: '25', td_gop_weather: 'clear', td_gop_style: 'day', td_gop_act: 'running',
+      };
+      Object.assign(map, over || {});
+      const win = loadPanel('GearOptimizerPanel.mjs', {
+        localStorage: { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} },
+        cachedGearItems: [
+          { id: 'g1', name: 'Merino Gloves', category: 'Clothing', subcategory: 'Clothing>Gloves', bestForTemp: 'any', bestForActivity: 'any', weight: 60 },
+          { id: 'a1', name: 'Any Temp Long Sleeve', category: 'Clothing', subcategory: 'Clothing>Active Layer', bestForTemp: 'any', bestForActivity: 'any', weight: 168 },
+          { id: 'a2', name: 'White Running T Shirt', category: 'Clothing', subcategory: 'Clothing>Active Layer', bestForTemp: 'gt18', bestForActivity: 'any', weight: 96 },
+        ],
+        globalShowToast() {}, globalShowConfirmDialogV2() {},
+        globalShowAddGearModalWithPrefilledItem() {}, API: null,
+      });
+      return String(win.GearOptimizerPanel.getContent({}));
+    };
+    const matrixOf = (html) => html.slice(html.indexOf('<div class="gop-matrix-wrap"'), html.indexOf('</table>'));
+    const colCount = (matrix, label) => {
+      const ths = matrix.split('<th').slice(1);
+      for (const th of ths) {
+        if (th.indexOf(label) === -1) continue;
+        const m = th.match(/gop-col-count">(\d+)</);
+        return m ? Number(m[1]) : null;
+      }
+      return null;
+    };
+
+    const matrix = matrixOf(render());
+    t.assert(colCount(matrix, 'Gloves') === 0,
+      'the Gloves badge is 0 at 25 degC — no gloves are recommended (got ' + colCount(matrix, 'Gloves') + ')');
+    t.assert(matrix.indexOf('Merino Gloves') === -1,
+      'and the any-temp gloves are drawn in no cell');
+    t.assert(matrix.indexOf('White Running T Shirt') !== -1,
+      'the band-rated tee is the Active answer');
+    t.assert(matrix.indexOf('Any Temp Long Sleeve') === -1,
+      'the any-temp long sleeve is NOT listed beside it — one answer per layer');
+    t.assert(matrix.indexOf('gop-tg-any') === -1,
+      'the pinned Any group is gone while the matrix shows a single band');
+
+    // The group is information only when more than one band is on screen.
+    const allBands = render({ td_gop_sim: '0', td_gop_simcollapsed: '1' });
+    t.assert(allBands.indexOf('gop-tg-any') !== -1,
+      'with the whole ladder visible the Any group is still drawn');
+  });
+
   await tester.group('GearOptimizerPanel: the companion pill decides whether Companion gear is packed', (t) => {
     const render = (companion) => {
       const map = {
