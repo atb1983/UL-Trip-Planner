@@ -60,6 +60,10 @@ function run() {
     assert.equal(det.detect('Merino boxers').subCategory, 'Bottoms', 'boxers are bottoms');
     assert.equal(det.detect('Sports bra').subCategory, 'Active Layer',
       'a bra is still the worn top layer, not a bottom');
+    // A silicone/rain overshoe is carried OVER the walking pair, so it must not
+    // be imported as the Shoes the trip is already wearing.
+    assert.equal(det.detect('Silicone Waterproof Shoe Covers').category, 'Other 📦',
+      'shoe covers file under Other, not Clothing > Shoes');
   }
 
   // ── 2. Brand detection ───────────────────────────────────────────────

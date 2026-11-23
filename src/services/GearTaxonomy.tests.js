@@ -439,6 +439,9 @@ function run() {
     assert.equal(pair('socks'), CL + '|' + CL + '>Socks', 'socks → Clothing>Socks');
     assert.equal(pair('shoes'), CL + '|' + CL + '>Shoes', 'shoes → Clothing>Shoes');
     assert.equal(pair('gaiters'), CL + '|' + CL + '>Shoes', 'gaiters are worn on the feet');
+    const shoeCoverPair = pair('Silicone Waterproof Shoe Covers');
+    assert.ok(shoeCoverPair && shoeCoverPair.indexOf('Other 📦|') === 0,
+      'a shoe cover is not a shoe — it files under Other (got ' + shoeCoverPair + ')');
     assert.equal(pair('underware'), CL + '|' + CL + '>Bottoms', 'underwear is worn below the waist');
     assert.equal(pair('UL underwear'), CL + '|' + CL + '>Bottoms', 'the reported item files as Bottoms');
     assert.equal(pair('Merino boxers'), CL + '|' + CL + '>Bottoms', 'boxers are bottoms');

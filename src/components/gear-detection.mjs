@@ -188,6 +188,14 @@
       regex: /socks?/i
     },
     {
+      // A shoe COVER is an overshoe carried over the pair you walk in — silicone
+      // or rain, not footwear — so it must not satisfy the Shoes role (user
+      // report 2026-11-23). Other, with no sub: the "nothing more specific" box.
+      category: 'Other 📦', weightType: 0,
+      tags: [],
+      regex: /shoe covers?|overshoes?/i
+    },
+    {
       category: 'Clothing 🧥', subCategory: 'Shoes', weightType: 1, bestForTemp: 'range8_12',
       tags: ['clothing', 'insulation'],
       regex: /shoes?|boots?|trail runner|approach shoes?|camp shoes?/i
