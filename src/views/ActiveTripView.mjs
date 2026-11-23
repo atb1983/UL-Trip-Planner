@@ -11316,12 +11316,19 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     if (nowShowMs) {
       var nowStamp = atTimelineWhen(nowShowMs);
       if (nowStamp) {
+        var nowBehind = nowPaceCls.indexOf('is-behind') !== -1;
+        var nowAria = nowBehind
+          ? _atT('at.timeline.paceAriaBehind', 'Now · {when} — behind schedule', { when: nowStamp })
+          : _atT('at.timeline.paceAria', 'Now · {when} — pace check', { when: nowStamp });
+        var nowLbl = nowBehind
+          ? _atT('at.timeline.nowBehind', 'You are here · Behind schedule')
+          : _atT('at.timeline.now', 'You are here');
         nowHtml = '<div class="at-tl-now' + nowPaceCls + '" id="at-tl-now" role="button" tabindex="0"'
           + ' data-at-tl-now="1" aria-haspopup="dialog" aria-label="'
-          + escapeHtml(_atT('at.timeline.paceAria', 'Now · {when} — pace check', { when: nowStamp })) + '">'
+          + escapeHtml(nowAria) + '">'
           + '<span class="at-tl-now-time">' + escapeHtml(nowStamp) + '</span>'
           + '<span class="at-tl-now-rule" aria-hidden="true"></span>'
-          + '<span class="at-tl-now-lbl">' + escapeHtml(_atT('at.timeline.now', 'You are here')) + '</span>'
+          + '<span class="at-tl-now-lbl">' + escapeHtml(nowLbl) + '</span>'
           + '</div>';
       }
     }
