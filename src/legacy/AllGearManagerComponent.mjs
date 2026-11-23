@@ -537,7 +537,7 @@ export var Component_AllGearManager = {
 
       const safeImgSrc = safeImgSrcAttr(item.imgUrl);
       const mainImg = safeImgSrc
-        ? `<div class="gear-img-container"><img class="gear-thumb" src="${safeImgSrc}" alt="${escapeHtmlAttr(item.name)}" loading="lazy" data-agm-action="image-preview" data-agm-img="${escapeHtmlAttr(item.imgUrl)}" data-agm-name="${escapeHtmlAttr(item.name)}"></div>`
+        ? `<div class="gear-img-container"><img class="gear-thumb" src="${safeImgSrc}" alt="${escapeHtmlAttr(item.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-agm-action="image-preview" data-agm-img="${escapeHtmlAttr(item.imgUrl)}" data-agm-name="${escapeHtmlAttr(item.name)}"></div>`
         : `<div class="gear-img-placeholder">📦</div>`;
 
       const imgCell = `<div style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; position: relative;">

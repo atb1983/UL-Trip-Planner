@@ -5809,7 +5809,7 @@ function _scanTripTemps(dayArr, draft) {
     var fallback = _esc(opts.icon || it.emoji || it.icon || derivedIco || _thumb(it) || _catIcon(catKey) || '📦');
     if (photo) {
       return '<img class="' + _esc(cls) + '" src="' + _esc(photo) + '"'
-        + ' data-visual-fallback="' + fallback + '" alt="" loading="lazy" />';
+        + ' data-visual-fallback="' + fallback + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />';
     }
     return fallback;
   }
