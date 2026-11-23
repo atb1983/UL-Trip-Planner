@@ -5197,6 +5197,21 @@
       searchInput.addEventListener('input', function () {
         _applyClosetBrowseFilters(slotEl);
       });
+      // Escape is the keyboard twin of the field's own ✕, with the same three
+      // effects (clear, re-filter, release focus) — the contract the pack's
+      // search and the optimizer's search share (user request: "escape to close
+      // and unify search close").
+      searchInput.addEventListener('keydown', function (e) {
+        if (!e || e.key !== 'Escape') return;
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        if (typeof e.stopPropagation === 'function') e.stopPropagation();
+        searchInput.value = '';
+        _applyClosetBrowseFilters(slotEl);
+        var ecb = slotEl.querySelector('#gc-search-clear');
+        if (ecb) ecb.hidden = true;
+        _updateFilterStatus(slotEl);
+        if (typeof searchInput.blur === 'function') searchInput.blur();
+      });
       var clearBtn = slotEl.querySelector('#gc-search-clear');
       if (clearBtn) {
         clearBtn.addEventListener('click', function () {

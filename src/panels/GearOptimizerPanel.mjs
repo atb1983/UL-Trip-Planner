@@ -8564,6 +8564,22 @@
         if (searchInput && typeof searchInput.focus === 'function') searchInput.focus();
       });
     }
+    // ESCAPE runs the SAME clear the ✕ runs (user request: "escape to close and
+    // unify search close"): one behaviour for every gear search, not a different
+    // one per surface. Focus leaves the field so the panel's own shortcuts work
+    // again immediately.
+    if (searchInput) {
+      searchInput.addEventListener('keydown', function (e) {
+        if (!e || e.key !== 'Escape') return;
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        if (typeof e.stopPropagation === 'function') e.stopPropagation();
+        searchInput.value = '';
+        _searchQ = '';
+        syncSearchClear();
+        _softRefreshAll();
+        if (typeof searchInput.blur === 'function') searchInput.blur();
+      });
+    }
     // The empty view's own way out: it is the only clear action on screen when
     // the filter menu is closed and the search box looks empty (an activity or a
     // quick filter is what emptied it).

@@ -6096,7 +6096,22 @@ function _gpRunPackAll(names, opts) {
     _gpStratSpotlight.dismissTimer = setTimeout(_gpStratHintHide, GP_STRAT_HINT_DISMISS_MS);
   }
 
-  function mountGearPackWidget(slotEl, props) {
+  /**
+ * End a gear search. ONE seam: the quick-add bar's ✕ and the Escape key both land
+ * here, so the two paths cannot drift — clear the query, dismiss the results,
+ * drop the inline clear, release focus (the CSS reveal for the bar's ✕ keys off
+ * that focus). The swap drawer's field resolves its own nodes and calls it too.
+ */
+function _dismissGearSearch(inp, res, clr) {
+  if (inp) {
+    try { inp.value = ''; } catch (_) { /* read-only host */ }
+    if (typeof inp.blur === 'function') { try { inp.blur(); } catch (_) {} }
+  }
+  if (res) res.hidden = true;
+  if (clr) clr.hidden = true;
+}
+
+function mountGearPackWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
     // Simulator leftovers in the stored checklist are audited ONCE per mount,
@@ -8376,15 +8391,10 @@ function _gpRunPackAll(names, opts) {
       // click away from returning; this one hides the results, drops the query
       // and blurs, which also releases the CSS that shows the button.
       if (e.target.closest('[data-gp-qa-close]')) {
-        var closeInp = slotEl.querySelector('.gp-qa-input');
-        var closeRes = slotEl.querySelector('.gp-qa-results');
-        if (closeInp) {
-          closeInp.value = '';
-          if (typeof closeInp.blur === 'function') closeInp.blur();
-        }
-        if (closeRes) closeRes.hidden = true;
-        var closeClr = slotEl.querySelector('.gp-qa-clear');
-        if (closeClr) closeClr.hidden = true;
+        _dismissGearSearch(
+          slotEl.querySelector('.gp-qa-input'),
+          slotEl.querySelector('.gp-qa-results'),
+          slotEl.querySelector('.gp-qa-clear'));
         return;
       }
 
@@ -9785,6 +9795,15 @@ function _gpRunPackAll(names, opts) {
       // the panel out of sync with what the bar was offering.
       qaInput.addEventListener('focus', function () { renderQaResults(qaInput.value); });
       qaInput.addEventListener('click', function () { renderQaResults(qaInput.value); });
+      // ESCAPE ends the search exactly like the bar's ✕ (user request): keyboard
+      // users had no way out of the results at all — the ✕ is the pointer path,
+      // and every other overlay in this card already closes on Escape.
+      qaInput.addEventListener('keydown', function (e) {
+        if (!e || e.key !== 'Escape') return;
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        if (typeof e.stopPropagation === 'function') e.stopPropagation();
+        _dismissGearSearch(qaInput, qaResults, qaClear);
+      });
     }
 
     // Gear Picker search — live filter while the swap drawer is open.
@@ -9797,6 +9816,19 @@ function _gpRunPackAll(names, opts) {
         var clr = slotEl.querySelector ? slotEl.querySelector('[data-gp-clear]') : null;
         if (clr) clr.hidden = !_gpQuery;
         _renderSwapPicker(slotEl, ov, _swapActiveItem, filtered, wxCtx);
+      });
+      // Same contract in the gear picker: Escape is the keyboard way out of a
+      // narrowed candidate list, and it uses the drawer's own clear path.
+      gpSearch.addEventListener('keydown', function (e) {
+        if (!e || e.key !== 'Escape') return;
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        _gpQuery = '';
+        var ovEsc = _findSwapOverlay(slotEl);
+        _dismissGearSearch(
+          gpSearch,
+          null,
+          ovEsc && ovEsc.querySelector ? ovEsc.querySelector('[data-gp-clear]') : null);
+        if (ovEsc) _renderSwapPicker(slotEl, ovEsc, _swapActiveItem, filtered, wxCtx);
       });
     }
 
