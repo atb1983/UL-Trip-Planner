@@ -1845,11 +1845,29 @@ function splitConsumables(result) {
   } else {
     humanFoodKg = totalFoodKg;
   }
+  // THE ANIMALS' SHARE IS STATED WHEN THE RESULT STATES IT (user report
+  // 2026-11-23: "missing pet water"). It used to be inferred ALWAYS as
+  // `totalWater − humanWater`, and both sides are rounded to 0.1 L upstream —
+  // so a plan whose aggregates had lost the pets' litres (a stepped Water
+  // Carry, a total rounded to one decimal, a snapshot that published only the
+  // total) derived NO Pet Water row while its Pet Food survived, because food
+  // splits at 0.01 kg. The engine carries `petWater` explicitly; honour it.
+  var statedPetWaterL = (typeof result.petWater === 'number' && isFinite(result.petWater)
+    && result.petWater >= 0) ? result.petWater : null;
   humanWaterL = clamp(humanWaterL, 0, Math.max(0, totalWater));
   humanFoodKg = clamp(humanFoodKg, 0, Math.max(0, totalFoodKg));
   return {
     humanWaterL: Math.round(humanWaterL * 10) / 10,
-    petWaterL: Math.round((Math.max(0, totalWater) - humanWaterL) * 10) / 10,
+    // 0.01 L granularity: tens of millilitres are a real amount on a short
+    // outing, and rounding them to 0.1 L is how the row disappeared.
+    //
+    // THE REMAINDER STILL WINS when it is larger: an explicit human figure (the
+    // pack's steppers) leaves the animals the rest of the SAME total, so the
+    // parts cannot sum past the plan. The stated figure is the floor — a share
+    // the totals lost is not rounded out of existence.
+    petWaterL: Math.round((statedPetWaterL != null
+      ? Math.max(statedPetWaterL, Math.max(0, Math.max(0, totalWater) - humanWaterL))
+      : Math.max(0, Math.max(0, totalWater) - humanWaterL)) * 100) / 100,
     humanFoodKg: Math.round(humanFoodKg * 100) / 100,
     petFoodKg: Math.round((Math.max(0, totalFoodKg) - humanFoodKg) * 100) / 100
   };
@@ -1887,7 +1905,13 @@ var FROZEN_PLAN_KEY = 'td_hnp_frozen_plan';
 // quoted the simulator again. Moving the shape version discards every v2
 // snapshot, and the trip re-derives its own plan from the trip draft on the next
 // paint — the figures in the bag are the ones the trip itself asks for.
-var FROZEN_PLAN_VERSION = 3;
+// v3 SNAPSHOTS DID NOT STATE THE ANIMALS' WATER, and the version is what
+// unsays them (user report 2026-11-23: "missing pet water" — a trip whose
+// snapshot carried `humanWater` and the aggregate but no `petWater` could only
+// infer the pets' share from two figures rounded to 0.1 L, so Pet Food drew and
+// Pet Water did not). Moving the shape version discards those snapshots and the
+// trip re-derives a complete plan, animals included, on the next paint.
+var FROZEN_PLAN_VERSION = 4;
 
 function deployedStamp(store) {
   try {
@@ -2325,6 +2349,12 @@ function resultFromRows(rows, base) {
   var human = (water != null) ? water : toNumber(out.humanWater, toNumber(out.totalWater, 0));
   var pets = (petWater != null) ? petWater : Math.max(0, toNumber(out.totalWater, 0) - human);
   out.humanWater = human;
+  // THE SNAPSHOT STATES THE ANIMALS' SHARE TOO. `splitConsumables` can only
+  // infer it as `totalWater − humanWater`, so a snapshot that published the
+  // human figure and the total and nothing else made that inference the ONLY
+  // record of the pets' water: a stepped or rounded total then left the plan
+  // with no Pet Water row while its Pet Food stayed (user report 2026-11-23).
+  out.petWater = pets;
   out.totalWater = human + pets;
   if (petFood != null) {
     var humanFood = toNumber(out.humanFoodKg, toNumber(out.foodKg, 0));
@@ -2366,6 +2396,17 @@ function resultFromRows(rows, base) {
  * resolves a sub that belongs to another category IN THE SUB'S FAVOUR, so the
  * row was listed under Cook & Hydration (user report).
  */
+/**
+ * A litres figure as a plan row names it: one decimal when that is enough, two
+ * when the amount is small enough to need them ("Pet Water 0.04L" beside
+ * "Pet Water 0.4L"). Rounding every figure to 0.1 L is what made a short
+ * outing's animals' water vanish from the plan entirely.
+ */
+function _litresTxt(litres) {
+  var v = Math.round((Number(litres) || 0) * 100) / 100;
+  return v.toFixed(2).replace(/0$/, '') + 'L';
+}
+
 function deriveHydrationRows(result, t) {
   t = t || function (key, fallback) { return fallback; };
   if (!result) return [];
@@ -2438,7 +2479,7 @@ function deriveHydrationRows(result, t) {
   // names each animal individually instead.
   if (split.petWaterL > 0) {
     rows.push({
-      name: t('widget.gearPack.petWater', 'Pet Water') + ' ' + split.petWaterL.toFixed(1) + 'L',
+      name: t('widget.gearPack.petWater', 'Pet Water') + ' ' + _litresTxt(split.petWaterL),
       item: t('widget.gearPack.petWater', 'Pet Water'),
       weight: Math.round(split.petWaterL * 1000),
       category: 'Companion',
