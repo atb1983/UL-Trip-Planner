@@ -439,6 +439,15 @@ function run() {
     assert.equal(pair('socks'), CL + '|' + CL + '>Socks', 'socks → Clothing>Socks');
     assert.equal(pair('shoes'), CL + '|' + CL + '>Shoes', 'shoes → Clothing>Shoes');
     assert.equal(pair('gaiters'), CL + '|' + CL + '>Shoes', 'gaiters are worn on the feet');
+    // A canonical category cell names the GROUP, not the layer. "Clothing" plus
+    // a windbreaker's product name used to come back with no sub at all, so the
+    // garment never reached the Shell column (user report 2026-11-23).
+    assert.equal(pair('Clothing', 'Dark Blue Kiprun Wind 900 UL Windbreaker running jacket foldable Decathlon'),
+      CL + '|' + CL + '>Shell', 'a Clothing column plus a windbreaker name files the Shell layer');
+    assert.equal(pair('Clothing', 'Merino Wool Socks'), CL + '|' + CL + '>Socks',
+      'and the name answers any sub inside that same category');
+    assert.equal(pair('Shelter', 'spare socks and a windbreaker'), 'Shelter ⛺|',
+      "a description's words never refile the row's own group");
     const shoeCoverPair = pair('Silicone Waterproof Shoe Covers');
     assert.ok(shoeCoverPair && shoeCoverPair.indexOf('Other 📦|') === 0,
       'a shoe cover is not a shoe — it files under Other (got ' + shoeCoverPair + ')');

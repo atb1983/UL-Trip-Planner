@@ -1260,6 +1260,19 @@
         finalCategory = classified.category;
         if (classified.subcategory) finalSub = classified.subcategory;
       }
+      // A canonical category cell still leaves the LAYER open: a "Clothing"
+      // column plus the name "… Windbreaker …" imported with no subcategory, so
+      // the windbreaker never reached the Shell column (user report 2026-11-23).
+      // The name may answer the SUB only inside the row's own category — the
+      // category the CSV named always stands.
+      if (catKnown && rawCat && !finalSub) {
+        const namePair = _classifyImport(rawCat, detectText);
+        if (namePair && namePair.subcategory && namePair.category
+            && _isKnownCategory(namePair.category)
+            && _canonicalizeCatValue(namePair.category) === _canonicalizeCatValue(finalCategory)) {
+          finalSub = namePair.subcategory;
+        }
+      }
 
       // Detection fills or corrects categories the CSV did not name.
       if (detected && detected.category) {

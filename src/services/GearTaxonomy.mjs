@@ -572,9 +572,23 @@ function classifyImportCategory(rawCategory, contextText) {
   // table so 'Cook & Hydration' is not read as the word 'hydration' inside it.
   // 'Backpack' is the exception: its rule below answers with the Pack sub, which
   // is the sub a stored pack carries.
+  // The category cell names the GROUP, not the garment's layer: a "Clothing"
+  // column plus a name like "… Windbreaker …" arrived with no subcategory, so a
+  // windbreaker never reached the Shell column (user report 2026-11-23). The
+  // NAME may answer the SUB — but only with a rule from the SAME category, so a
+  // description mentioning socks cannot refile a tent.
+  const subFromName = (catKey) => {
+    if (!text) return '';
+    for (let i = 0; i < IMPORT_CATEGORY_RULES.length; i++) {
+      const rule = IMPORT_CATEGORY_RULES[i];
+      if (rule.category === catKey && rule.re.test(text)) return rule.sub;
+    }
+    return '';
+  };
+
   if (raw) {
     const exact = Object.keys(CATEGORIES).filter((k) => _importLabel(k) === raw)[0];
-    if (exact && exact !== 'Backpack') return { category: storageId(exact), subcategory: '' };
+    if (exact && exact !== 'Backpack') return _importPair(exact, subFromName(exact));
   }
 
   // Only the row's own CATEGORY is matched by the vocabulary table. Words in a
@@ -590,7 +604,7 @@ function classifyImportCategory(rawCategory, contextText) {
   // subcategory, if the CSV has one.
   if (raw) {
     const key = normalizeCategory(rawCategory);
-    if (isCanonical(key)) return { category: storageId(key), subcategory: '' };
+    if (isCanonical(key)) return _importPair(key, subFromName(key));
   }
 
   // No category column at all: the item's name is the only signal there is, so

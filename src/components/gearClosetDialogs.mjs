@@ -133,10 +133,16 @@ function _gcClassifyImportRow(record, autofill) {
     ? tax.storageId(tax.normalizeCategory(detected.category)) : '';
   if (!category && detectedCat) category = detectedCat;
 
-  if (!category && tax && typeof tax.classifyImportCategory === 'function') {
+  // A row can carry a CANONICAL category and still leave the layer open: a
+  // "Clothing" column plus the name "… Windbreaker …" imported with no
+  // subcategory, so the windbreaker never reached the Shell column (user report
+  // 2026-11-23). Ask the same table for the SUB when it is missing, but keep the
+  // row's own category — a name that answers another group may not refile it.
+  if ((!category || !sub) && tax && typeof tax.classifyImportCategory === 'function') {
     var mapped = tax.classifyImportCategory(raw, text);
-    if (mapped && mapped.category) {
-      category = mapped.category;
+    if (mapped && mapped.category
+        && (!category || tax.normalizeCategory(mapped.category) === tax.normalizeCategory(category))) {
+      category = category || mapped.category;
       sub = mapped.subcategory || sub;
     }
   }
