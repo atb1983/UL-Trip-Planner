@@ -78,8 +78,10 @@
     + '.trf-tile--desc strong{color:var(--warning,#f59e0b)}'
     // The map. The host is the canonical preview markup, so it already carries
     // .mp-cond-map's box (border, radius, background, overflow). This panel
-    // only raises its HEIGHT for the roomier inspector surface — the shared
-    // rule stays the owner of everything else, so the box cannot drift.
+    // states only its own HEIGHT — HALF the shared 210px preview box (user
+    // request 2026-11-23: "half the height and zoom to fit (only in that
+    // component)"). The shared rule stays the owner of everything else, so the
+    // box cannot drift, and no other preview inherits the shorter strip.
     + '.trf-map-wrap{position:relative;margin-bottom:12px}'
     + '.trf-map{position:relative}'
     // The expand affordance (user request 2026-11-21): a small stroke icon at
@@ -91,7 +93,7 @@
     + '.trf-map-expand:hover{background:rgba(15,23,42,0.9);color:#fff}'
     + '.trf-map-expand:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.trf-map-expand[hidden]{display:none}'
-    + '.trf-map .mp-cond-map.trf-map-host{height:210px;min-height:210px}'
+    + '.trf-map .mp-cond-map.trf-map-host{height:105px;min-height:105px}'
     + '.trf-map-empty[hidden]{display:none}'
     + '.trf-map .map-actions-ctrl{margin-top:4px !important}'
     + '.trf-map .leaflet-control-attribution{display:none !important}'
@@ -107,7 +109,7 @@
     + '.trf-body--embedded .trf-map-host{pointer-events:none}'
     + '.trf-body--embedded .trf-map-wrap{cursor:pointer}'
     + '.trf-map .td-leaflet-start-icon,.trf-map .td-leaflet-dest-icon{font-size:20px;line-height:24px;text-align:center}'
-    + '.trf-map-empty{display:none;align-items:center;justify-content:center;height:210px;border:1px dashed rgba(255,255,255,0.12);border-radius:var(--radius-sm,8px);color:var(--text-tertiary,#64748b);font-size:10px}'
+    + '.trf-map-empty{display:none;align-items:center;justify-content:center;height:105px;border:1px dashed rgba(255,255,255,0.12);border-radius:var(--radius-sm,8px);color:var(--text-tertiary,#64748b);font-size:10px}'
     // Waypoint rows — the card's pills, given the room to be a real list.
     + '.trf-wps{display:flex;flex-direction:column;gap:5px}'
     + '.trf-wp{display:flex;align-items:center;gap:9px;padding:7px 9px;border:1px solid rgba(255,255,255,0.07);border-radius:9px;background:rgba(255,255,255,0.025)}'
@@ -672,6 +674,32 @@
       + '</div>';
   }
 
+  // ZOOM TO FIT, FRAMED BY THIS PANEL (user request 2026-11-23: "half the
+  // height and zoom to fit (only in that component)"). The shared seam fits
+  // once at render, but Leaflet caches the container size at creation and this
+  // strip is half the box every other preview uses — so re-measure first, then
+  // fit the route's own vertices with a tight padding that suits 105px instead
+  // of leaving the shared 24–30px gutter to eat half of it. Component-local on
+  // purpose: no other preview changes its framing, and every call is guarded so
+  // a host without Leaflet (the SVG fallback) keeps the shared render's view.
+  function _fitRouteMap(host, points) {
+    try {
+      var inst = host && host._tdLeafletMap;
+      if (!inst || typeof inst.fitBounds !== 'function') return;
+      if (typeof inst.invalidateSize === 'function') inst.invalidateSize();
+      var lls = [];
+      for (var i = 0; i < (points || []).length; i++) {
+        var p = points[i];
+        if (p && isFinite(p.lat) && isFinite(p.lon)) lls.push([p.lat, p.lon]);
+      }
+      if (lls.length < 2) return;
+      // Plain [lat, lon] pairs: `fitBounds` normalises them through
+      // `L.latLngBounds` itself, so this panel holds no `window.L` handle of
+      // its own and a host without Leaflet simply has no instance to fit.
+      inst.fitBounds(lls, { padding: [16, 16] });
+    } catch (_) { /* a map that cannot fit keeps the shared render's view */ }
+  }
+
   function _drawMap(slotEl, points, stops, tripData, tripStats, coveredEndIndex) {
     if (!slotEl || typeof slotEl.querySelector !== 'function') return;
     var wrap = slotEl.querySelector('.trf-map');
@@ -717,7 +745,7 @@
     try {
       if (host && host.classList && typeof host.classList.remove === 'function') host.classList.remove('map-readonly');
       drawn = ml.renderMiniRouteMap({
-        host: host, points: points, stops: enrichedStops, fitPadding: [30, 30], weight: 4,
+        host: host, points: points, stops: enrichedStops, fitPadding: [16, 16], weight: 4,
         interactive: true,
         // Forwarded VERBATIM: the rule's answer is already a line index (-1 for
         // "no split"), and the shared drawing seam decides whether a given index
@@ -728,6 +756,9 @@
     // A <2-point route has no line to draw — surface the reason, not a blank box.
     if (empty) empty.hidden = !!drawn;
     if (drawn) host.hidden = false;
+    // The shared seam framed the route for a 210px preview; this strip is half
+    // that, so it frames the route for the box it actually has.
+    if (drawn) _fitRouteMap(host, points);
     // Stop-pin navigation is NOT wired here: it is one document-level listener
     // (`_onStopPinClick`) so a pin on ANY private preview reaches this panel,
     // and so this panel's own map and another surface's map cannot disagree
