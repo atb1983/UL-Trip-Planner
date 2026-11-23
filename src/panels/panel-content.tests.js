@@ -20806,9 +20806,9 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
     t.assert(/\.gc-group-row td \{[^}]*padding:\s*0 !important/.test(gcCss)
       && /^\.gc-group-row td\.gc-group-hdr-cell \{/m.test(gcCss),
       'the depth-1 header cell outranks the group row padding reset (measured 1px inset before)');
-    t.assert(/\.gc-group-row td\.gc-group-hdr-cell\[data-gc-depth="2"\] \{[^}]*padding:\s*8px 12px 8px 40px/.test(gcCss)
-      && /\.gc-group-row td\.gc-group-hdr-cell\[data-gc-depth="3"\] \{[\s\S]{0,200}padding:\s*7px 12px 7px 76px/.test(gcCss),
-      'the table depth rules outrank the base cell padding (td-qualified, 40px / 76px)');
+    t.assert(/\.gc-group-row td\.gc-group-hdr-cell\[data-gc-depth="2"\] \{[^}]*padding:\s*8px 12px 8px 32px/.test(gcCss)
+      && /\.gc-group-row td\.gc-group-hdr-cell\[data-gc-depth="3"\] \{[\s\S]{0,200}padding:\s*7px 12px 7px 56px/.test(gcCss),
+      'the table depth rules outrank the base cell padding (td-qualified, 32px / 56px)');
     // The group mark is a VERTICAL LINE, not a dot or pill (user request): the
     // depth-1 rail is 3×14 and the depth-3 rail is a shorter 2×10 — width <
     // height in both, with a small radius so it reads as a rule, not a lozenge.
