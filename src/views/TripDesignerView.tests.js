@@ -16955,6 +16955,13 @@ async function runTests() {
       'CSS guard: .td-route-picker-card[hidden] is really hidden');
     t.assert(/\.td-canvas-route-details\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
       'CSS guard: .td-canvas-route-details[hidden] is really hidden');
+    // THE COLLAPSED CARD IS ONE LINE. The saved-route details block is a
+    // SIBLING of the body (not inside it), so hiding the body left its name,
+    // activity and path stacked under a one-row header (user request
+    // 2026-11-23: "collapsed version should only have 1 line, so in collapsed
+    // mode hide td-canvas-route-details").
+    t.assert(/\.td-canvas-map-card\.collapsed #td-canvas-route-details\s*\{\s*display:\s*none;?\s*\}/.test(htmlSrc),
+      'CSS guard: the collapsed map card hides its route-details block, so it stays one line');
     // The stops micro-hint is retired (user request: remove `.td-stops-hint`):
     // no node, no CSS rule, no i18n key, and no writer left behind — a rule the
     // form no longer states cannot leave a dead flag in the refresh pass.

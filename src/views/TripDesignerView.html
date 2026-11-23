@@ -76,6 +76,17 @@
   .td-canvas-map-card.collapsed .td-canvas-map-body {
     display: none;
   }
+  /* …AND EVERY OTHER ROW THE CARD OWNS GOES WITH IT. The collapsed card is ONE
+     line by contract (see the summary note below), but the saved-route details
+     block sits OUTSIDE the body — it is a sibling under the card root — so it
+     survived the collapse and stacked a name, an activity and a path under a
+     header that is supposed to be a single row (user request 2026-11-23:
+     "collapsed version should only have 1 line, so in collapsed mode hide
+     td-canvas-route-details"). Hidden, not removed: expanding restores it with
+     the route it describes. */
+  .td-canvas-map-card.collapsed #td-canvas-route-details {
+    display: none;
+  }
   /* Collapsed mode states its content in ONE line (user request): the same
      route summary the action bar reads, or the place the preview is pinned to.
      Hidden while expanded — the body already says it — and kept to one line
