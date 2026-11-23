@@ -7270,7 +7270,49 @@ async function runTests() {
       'detail renders the best-for-activity badge without a duplicated emoji icon');
     t.assert(html.indexOf('sp-detail-badge--temp') !== -1 && html.indexOf('sp-detail-badge--act') !== -1,
       'temp/activity badges use the dedicated chip variants');
-    // A dozen fit chips used to wrap into a top-right absolute block that
+
+    // Temperatures read COLD → HOT (user request 2026-11-23: "order
+    // temperatures from cold to hot"). The hero row used to follow whatever
+    // order the item's stored multi-value had, so a cap rated for several bands
+    // read >20, 18-20, 15-18, 12-15.
+    //
+    // A SECOND item, because the fixture above is a one-band tent: the ordering
+    // claim is only observable with more than one badge.
+    let multiCaptured = null;
+    const multiWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        {
+          id: '2', name: 'Cap Trekking Gray', weight: 51, category: 'Clothing',
+          subcategory: ['Clothing 🧥>Accessories'],
+          bestForTemp: 'range_gt18;range18_20;range15_18;range12_15',
+          bestForActivity: 'hiking;walking'
+        }
+      ],
+      globalRightInspector: {
+        openSubPanel: function (id, opts) { multiCaptured = { id: id, opts: opts }; }
+      }
+    });
+    const multiSlot = multiWin.document.createElement('div');
+    multiWin.document.body.appendChild(multiSlot);
+    multiWin.GearClosetPanel.mount(multiSlot);
+    const multiCard = multiSlot.querySelector('.gc-card');
+    if (multiCard) multiCard.dispatchEvent({ type: 'click', target: { closest: function () { return null; } } });
+    t.assert(multiCaptured !== null, 'precondition: the multi-band item opens its detail');
+    const multiHtml = multiCaptured ? multiCaptured.opts.props.html : '';
+    const badgeBlock = (() => {
+      const bs = multiHtml.indexOf('sp-detail-badges');
+      if (bs === -1) return '';
+      const be = multiHtml.indexOf('sp-detail-badge--act', bs);
+      return multiHtml.slice(bs, be === -1 ? bs + 4000 : be);
+    })();
+    // Decode the entities the attribute-safe markup uses, so the comparison is
+    // against what the user reads (">20°C"), not "&gt;20°C".
+    const tempBadgeLabels = (badgeBlock.match(/>\s*([^<>]*°C)\s*</g) || [])
+      .map((x) => x.replace(/[<>]/g, '').replace(/&gt;/g, '>').replace(/&lt;/g, '<').trim());
+    t.assert(tempBadgeLabels.length === 4,
+      'precondition: four stored bands render four badges (' + JSON.stringify(tempBadgeLabels) + ')');
+    t.assert(tempBadgeLabels.join('|') === '12–15°C|15–18°C|18–20°C|>20°C',
+      'temperature badges read cold → hot (got ' + JSON.stringify(tempBadgeLabels) + ')');    // A dozen fit chips used to wrap into a top-right absolute block that
     // covered the no-photo hero's icon/name (user report). The badge row must
     // stay in flow, and the panel must be free to grow past 200px for it.
     const detailCss = readSrc(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
