@@ -830,6 +830,17 @@
   // An unknown category, or a load with no GearKit at all, keeps the historical
   // default (an axis): the engine's profile is the authority, and its absence is
   // not evidence of a collapsed catalog.
+  // Does this item work for this ACTIVITY? The matrix matcher already answers
+  // this (an `any` item fits every activity), and the kit lists now ask the same
+  // question instead of ignoring the ribbon (user report 2026-11-23: the
+  // activity chips were missing on Other / Cook & Hydration / Essentials /
+  // Companion).
+  function _itemFitsAct(item, actKey) {
+    if (!actKey || actKey === 'all' || actKey === 'any') return true;
+    var act = (item && item.act) || [];
+    return act.indexOf('any') !== -1 || act.indexOf(actKey) !== -1;
+  }
+
   function _catHasActivityAxis(catKey) {
     var profile = _catProfile(catKey);
     if (!profile) return true;
@@ -931,6 +942,26 @@
   // activity; the optimizer reads the same closet items so both ribbons state
   // the same counts. An item tagged 'any' (or with no activity) is reachable
   // through All Activities but is not counted under a specific activity.
+  // ONE canonical activity chip, whether or not the ACTIVE category has an
+  // activity axis. `_ACTS` is the category's axis, so on Other / Cook &
+  // Hydration / Essentials / Companion (engine profile: no axis) it holds a
+  // single 'any' entry and the ribbon had nothing to offer — which is why those
+  // tabs showed "All Activities" alone. The vocabulary is the engine's, so a
+  // synthesized chip is the SAME control the Clothing tab draws.
+  function _canonicalActEntry(key) {
+    var nk = _normActivityId(key);
+    for (var i = 0; i < ((_ACTS && _ACTS.length) || 0); i++) {
+      if (_ACTS[i] && _ACTS[i].key === nk) return _ACTS[i];
+    }
+    return {
+      key: nk,
+      label: _actDisplay(nk),
+      icon: ACT_BASE_ICONS[nk] || '\uD83D\uDCCD',
+      cls: ACT_BASE_CLS[nk] || 'oth',
+      color: ACT_BASE_COLORS[nk] || ''
+    };
+  }
+
   function _activityCounts() {
     var items = _readClosetItems();
     var buckets = {};
@@ -3109,6 +3140,9 @@
   function _railViewItems(catKey, acts) {
     var cat = CATS[catKey] || NO_ENTRY;
     var pool = _searchFiltered(cat.items);
+    // The unit of filtering is the ITEM, not the category's axis: a kit list
+    // answers the activity chip the same way a matrix column does.
+    if (_activeAct !== 'all') pool = pool.filter(function (it) { return _itemFitsAct(it, _activeAct); });
     var seen = {};
     var out = [];
     function add(it) { if (it && !seen[it.name]) { seen[it.name] = true; out.push(it); } }
@@ -3127,8 +3161,10 @@
     // The Activity chip narrows the rows the same way it narrows this badge.
     // A category with no activity axis of its own is projected on its single
     // 'any' pseudo-row, which is what its cells render.
-    if (_activeAct !== 'all' && _catHasActivityAxis(catKey)) {
-      axis = axis.filter(function (a) { return a.key === _activeAct; });
+    if (_activeAct !== 'all' && (_catHasActivityAxis(catKey) || _isKit(catKey))) {
+      // Even a kit category with no axis of its own is projected on the chosen
+      // activity when the user picked one, so the badge narrows with the list.
+      axis = [{ key: _activeAct }];
     }
     var bandKeys = _visibleTempKeys();
     for (var t = 0; t < bandKeys.length; t++) {
@@ -3644,6 +3680,9 @@
     if (!sunFires && GK && typeof GK.isSunOnlyItem === 'function') {
       pool = pool.filter(function (it) { return !GK.isSunOnlyItem(it); });
     }
+    // The activity chip narrows the whole pool (owned + catalog), so the card
+    // and the advice it carries answer the same question.
+    if (_activeAct !== 'all') pool = pool.filter(function (it) { return _itemFitsAct(it, _activeAct); });
     var items = [];
     for (var i = 0; i < pool.length; i++) if (pool[i].layer === layer) items.push(pool[i]);
     // OWNED gear is trimmed by the trip's shape too, and this is the seam that
@@ -3747,7 +3786,18 @@
   // activity axis rule, then let the kit header stand only when it adds a
   // different count/weight; when both say the same thing, the rail is enough.
   function _railActsFor(key) {
-    if (!_activitiesPluginEnabled() || !_catHasActivityAxis(key)) return [{ key: 'any' }];
+    if (!_activitiesPluginEnabled()) return [{ key: 'any' }];
+    // A category with no axis of its own is projected on ONE row — the chosen
+    // activity when there is one — so the rail weight describes the filtered
+    // list rather than the unfiltered one.
+    if (!_catHasActivityAxis(key) && !_isKit(key)) return [{ key: 'any' }];
+    if (!_catHasActivityAxis(key)) {
+      // No single activity chosen → the kit list's own pseudo-row, so nothing is
+      // narrowed (the same projection those categories carried before).
+      var kitAct = _activeAct;
+      if (kitAct === 'all') kitAct = 'any';
+      return [{ key: kitAct }];
+    }
     return _activityAxis(key);
   }
 
@@ -6938,7 +6988,19 @@
     // also the only chip that then remains, and it is the active one. This is
     // the contract the engine's activity axis already states for this category
     // ("no activity chips") — the gate is read, not restated.
-    var actAxisTrivial = !_activitiesPluginEnabled() || !_catHasActivityAxis(_activeCat);
+    // Gated on the PLUGIN only. The category's engine axis decides the MATRIX
+    // geometry (how many rows), not whether the user may filter: an imported
+    // headlamp rated for hiking and a bottle rated for cycling are both real
+    // answers on Essentials, so the filter has to be able to say so.
+    // Gated on the PLUGIN, plus the engine axis for a category that RENDERS that
+    // axis. A kit category (Other / Cook & Hydration / Essentials / Companion /
+    // Shelter) draws a role list and never a matrix, so its engine axis is not a
+    // control the user can affect — the ribbon was empty there and those tabs
+    // showed "All Activities" alone, which is the reported bug (2026-11-23). A
+    // matrix category (Sleep) keeps the axis gate: its rows ARE the axis, so a
+    // filter that adds none would be a control that changes nothing.
+    var actAxisTrivial = !_activitiesPluginEnabled()
+      || (!_isKit(_activeAct) && !_catHasActivityAxis(_activeAct));
     // ONLY CANONICAL ACTIVITIES GET A CHIP. The engine's vocabulary recognises
     // more words than the app OFFERS as activities (it maps 'mountaineering' →
     // climbing and 'wild-camping' → camping for its own axis), and the ribbon
@@ -6955,9 +7017,7 @@
     var _actsForChips = [];
     if (!actAxisTrivial) {
       for (var _gao = 0; _gao < _gopActChipOrder.length; _gao++) {
-        for (var _gaf = 0; _gaf < ((_ACTS && _ACTS.length) || 0); _gaf++) {
-          if (_ACTS[_gaf] && _ACTS[_gaf].key === _gopActChipOrder[_gao]) { _actsForChips.push(_ACTS[_gaf]); break; }
-        }
+        _actsForChips.push(_canonicalActEntry(_gopActChipOrder[_gao]));
       }
       if (_activeAct !== 'all') {
         var _gopActKept = false;
@@ -7222,7 +7282,8 @@
     // No activity axis (plugin off or activity-independent category) → a
     // stale saved activity must not filter the collapsed 'any' matrix down
     // to nothing.
-    if (!_activitiesPluginEnabled() || !_catHasActivityAxis(_activeCat)) _activeAct = 'all';
+    if (!_activitiesPluginEnabled()
+      || (!_isKit(_activeCat) && !_catHasActivityAxis(_activeCat))) _activeAct = 'all';
     return '<div class="gop-root">' +
       '<div class="sheet-condensed">' + _condensedHtml() + '</div>' +
       '<div class="sheet-full-only">' + _fullHtml() + '</div>' +

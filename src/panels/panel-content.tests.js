@@ -16529,6 +16529,54 @@ async function runTests() {
   // in the closet: "why is it trying to reuse this in this case? at 20 degrees
   // wouldn't be better to reuse Cap Trekking Gray". Among the stretches the
   // closet already qualifies for, the band now wins.
+  // USER REPORT 2026-11-23: "when selecting others, cook, essentials, companion
+  // … I don't see the walking, hiking, cycling, running's activities". The ribbon
+  // was gated on the category's ENGINE axis, so every kit category showed "All
+  // Activities" alone, and a stored activity was reset on the next render.
+  await tester.group('GearOptimizerPanel: kit categories offer the activity ribbon and it filters', (t) => {
+    const ITEMS = [
+      { id: 'e1', name: 'Hiking Headlamp', category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Headlamp', bestForTemp: 'any', bestForActivity: 'hiking', weight: 50 },
+      { id: 'e2', name: 'Cycling Headlamp', category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Headlamp', bestForTemp: 'any', bestForActivity: 'cycling', weight: 60 },
+      { id: 'e3', name: 'Any Navigation', category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Navigation', bestForTemp: 'any', bestForActivity: 'any', weight: 20 },
+    ];
+    const render = (act) => {
+      const state = {
+        // Recommended: Manual mode deliberately clears the stored activity on
+        // load ("the closet as-is"), so a Manual render could never show one.
+        td_gop_view: 'table', td_gop_cat: 'Essentials', td_gop_mode: 'recommended',
+        td_gop_temp: '15', td_gop_act: act,
+      };
+      const win = loadPanel('GearOptimizerPanel.mjs', {
+        localStorage: { getItem: (k) => (k in state ? state[k] : null), setItem() {}, removeItem() {} },
+        cachedGearItems: ITEMS,
+        globalShowToast() {}, globalShowConfirmDialogV2() {},
+        globalShowAddGearModalWithPrefilledItem() {}, API: null,
+      });
+      const slot = createMockElement('div');
+      win.GearOptimizerPanel.mount(slot, {});
+      return slot.innerHTML;
+    };
+
+    const hiking = render('hiking');
+    for (const key of ['walk', 'hiking', 'cycling', 'running']) {
+      t.assert(hiking.indexOf('data-gop-act="' + key + '"') !== -1,
+        'the ' + key + ' chip is offered on a kit category');
+    }
+    t.assert(hiking.indexOf('class="gc-chip active" data-gop-act="hiking"') !== -1,
+      'and the stored activity is the active chip, not reset to All Activities');
+    t.assert(hiking.indexOf('Hiking Headlamp') !== -1, 'the hiking-rated item is listed');
+    t.assert(hiking.indexOf('Cycling Headlamp') === -1, 'the cycling-rated item is filtered out');
+    t.assert(hiking.indexOf('Any Navigation') !== -1,
+      'an any-activity item survives every activity');
+
+    // A kit card picks ONE item per layer, so the second headlamp is hidden by
+    // that policy, not by the activity filter. The ribbon is what this asserts:
+    // with no stored activity, All is the active chip.
+    const all = render('all');
+    t.assert(all.indexOf('class="gc-chip active" data-gop-act="all"') !== -1,
+      'All Activities is the active chip when the stored value is all');
+  });
+
   await tester.group('GearOptimizerPanel: the reuse chip prefers the band-matched stretch', (t) => {
     const BEANIE = { id: 'h1', name: 'Blue Hat Bennie - Merino', category: 'Clothing \ud83e\udde5', subcategory: 'Clothing \ud83e\udde5>Accessories', bestForTemp: 'range15_18;range18_20', bestForActivity: 'any', weight: 38 };
     const CAP = { id: 'c1', name: 'Cap Trekking Gray', category: 'Clothing \ud83e\udde5', subcategory: 'Clothing \ud83e\udde5>Accessories', bestForTemp: 'range_gt18;range18_20;range15_18', bestForActivity: 'hiking;walking', weight: 51 };
