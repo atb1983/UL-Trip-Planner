@@ -5259,14 +5259,13 @@
 
     // ── Category chip filter ────────────────────────────────────
     // Only chips that carry data-cat (category + All) belong here — the
-    // activity chips are ALSO .gc-chip and would otherwise run this filter
-    // with selCat === null and hide every card (user report: activity
-    // filtering showed nothing). Their own handler (above) owns them.
-    var chips = slotEl.querySelectorAll('.gc-chip');
+    // activity chips are ALSO .gc-chip and live in the same browse row; do
+    // not reset their selection when changing category.
+    var chips = slotEl.querySelectorAll('.gc-chip[data-cat]');
     for (var chi = 0; chi < chips.length; chi++) {
       chips[chi].addEventListener('click', function () {
         var selCat = this.getAttribute('data-cat');
-        if (selCat === null) return; // activity chip — handled by its own filter
+        if (selCat === null) return; // defensive
         for (var x = 0; x < chips.length; x++) chips[x].classList.remove('active');
         this.classList.add('active');
         _applyClosetBrowseFilters(slotEl);
