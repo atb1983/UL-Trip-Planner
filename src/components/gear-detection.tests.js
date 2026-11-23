@@ -301,7 +301,16 @@ function run() {
     assert.equal(liner.subCategory, 'Accessories', 'sleeping bag liner is Accessories');
   }
 
-  console.log('gear-detection.tests.js: 101 assertions passed');
+  // Pillows and seating mats are Sleep accessories.
+  {
+    assert.equal(det.detect('Pillow Pad Ultra-light Portable Camping Inflatable').subCategory, 'Accessories', 'inflatable pillow is Sleep Accessories');
+    assert.equal(det.detect('Pillow DIY with clothing').subCategory, 'Accessories', 'DIY pillow is Sleep Accessories');
+    assert.equal(det.detect('Camping Pillow').subCategory, 'Accessories', 'camping pillow is Sleep Accessories');
+    assert.equal(det.detect('Camo foldable mat seating').subCategory, 'Accessories', 'seating mat is Sleep Accessories');
+    assert.equal(det.detect('Blue foldable mat seating').subCategory, 'Accessories', 'seating mat is Sleep Accessories');
+  }
+
+  console.log('gear-detection.tests.js: 106 assertions passed');
 }
 
 if (require.main === module) run();

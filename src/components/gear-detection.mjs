@@ -76,9 +76,14 @@
       regex: /sleeping bag|mummy|quilt|down bag|topquilt|underquilt|sleep sack|liner bag/i
     },
     {
+      category: 'Sleep 🛌', subCategory: 'Accessories', weightType: 0,
+      tags: ['sleep', 'accessories'],
+      regex: /\bpillow\b|\bseating\b|\bseat pad\b|\bsit pad\b|\bcamp seat\b/i
+    },
+    {
       category: 'Sleep 🛌', subCategory: 'Pad', weightType: 0,
       tags: ['sleep', 'pad'],
-      regex: /\bpad\b|\bmat\b|mattress|neoair|xlite|xtherm|tensor|pillow|zlite|switchback|flexmat|air pad|foam pad|sleeping pad/i
+      regex: /\bpad\b|\bmat\b|mattress|neoair|xlite|xtherm|tensor|zlite|switchback|flexmat|air pad|foam pad|sleeping pad/i
     },
     {
       category: 'Shelter ⛺', subCategory: 'Groundsheet', weightType: 0,
