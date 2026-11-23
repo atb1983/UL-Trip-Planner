@@ -60,7 +60,7 @@
     // DIRECT-child only: this rule sized the chart, but a descendant selector
     // also stretched every icon INSIDE the chart box (the stats row's mountain
     // glyph became a 50px illustration and pushed the readout to 70px tall).
-    + '.ep-chart-fallback{display:flex;align-items:center;justify-content:center;height:100%;font-size:9px;color:var(--text-tertiary,#64748b)}'
+    + '.ep-chart-fallback{display:flex;align-items:center;justify-content:center;min-height:48px;padding:8px;font-size:10px;color:var(--text-tertiary,#64748b);text-align:center}'
     // The compact card is a STATIC profile (user request 2026-11-20: the
     // Active Trip's card "needs to be simpler"): the scrubber, its spike
     // bands, tooltip and km/+m/−m readout stay in the full profile. Here the
@@ -335,20 +335,24 @@
         + '</div>'
         + '<span class="ep-door-hint" aria-hidden="true">' + _esc(hint) + '</span>';
     } else {
-      chartHtml = '<div class="ep-chart"><div class="ep-chart-fallback">No elevation data</div></div>';
+      chartHtml = '';
     }
 
     var bodyHtml = '<div class="ep-body">'
       + '<div class="ep-route-row">'
         + '<div class="ep-route">' + _esc(route.name || 'Latest Route') + '</div>'
         + (hasChart ? '<span class="ep-peak-chip">▲ ' + Math.round(high) + ' m</span>' : '')
-      + '</div>'
-      + '<div class="ep-tiles">'
+      + '</div>';
+    if (hasStats || hasChart) {
+      bodyHtml += '<div class="ep-tiles">'
         + '<div class="ep-tile ep-tile--gain"><span class="l">Gain</span><strong>' + (hasStats ? '+' + _uElev(ascent) : '--') + '</strong></div>'
         + '<div class="ep-tile ep-tile--loss"><span class="l">Descent</span><strong>' + (hasStats ? '-' + _uElev(descent) : '--') + '</strong></div>'
       + '</div>'
-      + chartHtml
-    + '</div>';
+      + chartHtml;
+    } else {
+      bodyHtml += '<div class="ep-chart-fallback">' + _esc(_t('widget.elevation.noData', 'No elevation data')) + '</div>';
+    }
+    bodyHtml += '</div>';
 
     // miniPreview must be a DIRECT child of the .widget wrapper — the
     // registry hides every other direct child in mini mode, so wrapping it
