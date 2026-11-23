@@ -607,10 +607,12 @@ async function runTests() {
     const frozen = Object.assign({}, live, { totalWater: Math.round((live.totalWater + 3.3) * 10) / 10 });
     const stamp = 1700000000000;
     storage.mission_deployed_at = String(stamp);
-    // `v: 3` is the snapshot's current SHAPE (the whole plan; v1 stored only
-    // the pack amounts and a v2 could hold a simulation an older build froze,
-    // so both are ignored by `frozenTripResult`).
-    storage.td_hnp_frozen_plan = JSON.stringify({ v: 3, deployStamp: stamp, at: stamp + 500, result: frozen });
+    // The snapshot's current SHAPE (the whole plan; older shapes are ignored by
+    // `frozenTripResult`), READ from the service rather than hardcoded: a
+    // hardcoded 3 outlived the v3 → v4 bump and this fixture silently stopped
+    // being a snapshot the card would honour.
+    const snapV = sb.sandbox.FROZEN_PLAN_VERSION || sb.sandbox.window.FROZEN_PLAN_VERSION || 4;
+    storage.td_hnp_frozen_plan = JSON.stringify({ v: snapV, deployStamp: stamp, at: stamp + 500, result: frozen });
 
     const dialled = sb.sandbox.calculateScenario(sb.sandbox.dashboardScenario({}));
     t.assert(dialled.totalWater.toFixed(1) !== frozen.totalWater.toFixed(1),
@@ -1171,6 +1173,19 @@ async function runTests() {
     t.assert(/class="ht-mini-sub">[^<]*· 3 servings/.test(slot._innerHTML),
       'the mini sub line states the servings the trip is adding (got '
         + (slot._innerHTML.match(/<span class="ht-mini-sub">[^]*?<\/span>/) || ['none'])[0] + ')');
+    // THE NUTRITION HALF, NOT JUST A SERVING COUNT (user report: "we need the
+    // meals/nutrition too"): the planner's own coverage figure rides the mini,
+    // so the collapsed card says how much of the day the food covers.
+    t.assert(/class="ht-mini-sub">[^<]*· 3 servings · \d+% of the day/.test(slot._innerHTML),
+      'and how much of the day those servings cover (got '
+        + ((slot._innerHTML.match(/class="ht-mini-sub">([^<]*)</) || [])[1] || 'none') + ')');
+    // …AND THE SCOPE WORD IS NOT A TRAILING FRAGMENT (user report: the line ended
+    // "… 3 ingredients to buy · total"): it qualifies the kcal it belongs to.
+    t.assert(!/class="ht-mini-sub">[^<]*· total</.test(slot._innerHTML),
+      'the scope word does not trail the line (got '
+        + ((slot._innerHTML.match(/class="ht-mini-sub">([^<]*)</) || [])[1] || 'none') + ')');
+    t.assert(/class="ht-mini-sub">[\d,]+ kcal (total|per day)/.test(slot._innerHTML),
+      'it sits beside the calorie figure it qualifies');
 
     // ONE serving is not "1 servings" (user request: "improve this version"):
     // the count and its noun agree in the line, in the spoken label and in the

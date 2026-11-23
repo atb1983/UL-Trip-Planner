@@ -1070,8 +1070,14 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // never rendered. Surface them in the collapsed card so the mini
     // carries the same 3 facts as the full planner (user request: "mini
     // mode needs improvements").
-    var lytesTxt = (Number(hData.lytes) > 0)
-      ? ' · ' + hData.lytes + ' ' + _t('widget.hydration.tabsShort', 'tabs')
+    // AGREE IN NUMBER: "1 tabs" was the mini's own grammar (user report:
+    // "duplicated data. we need the meals/nutrition too" — the line read
+    // "725 kcal · 1 tabs · 3 servings · 3 ingredients to buy · total").
+    var lytesCount = Math.round(Number(hData.lytes) || 0);
+    var lytesTxt = (lytesCount > 0)
+      ? ' · ' + lytesCount + ' ' + (lytesCount === 1
+          ? _t('widget.hydration.tabShort', 'tab')
+          : _t('widget.hydration.tabsShort', 'tabs'))
       : '';
     // The mini also says how much FOOD the trip is adding (user request: "mention
     // also how many meals we are adding"): the servings the planner's own line
@@ -1082,6 +1088,18 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
           ? _t('widget.hydration.servingShort', 'serving')
           : _t('widget.hydration.servingsShort', 'servings'))
       : '';
+    // …AND HOW MUCH OF THE DAY THOSE MEALS COVER. A serving count says how many
+    // bags are in the plan; the coverage is the nutrition half of the question
+    // the card exists to answer, and it is the planner's own figure (MealPlanBrief)
+    // so the mini and the panel cannot state two percentages for one plan.
+    var coverageTxt = '';
+    if (brief && brief.hasPicks) {
+      var covPct = Math.round(Number(brief.coveragePct) || 0);
+      if (covPct > 0) {
+        coverageTxt = ' · ' + _t('widget.hydration.planCoverage', '{pct}% of the day')
+          .replace('{pct}', String(covPct));
+      }
+    }
     var shopInfo = _shoppingInfo(draft);
     var buyTxt = '';
     if (shopInfo && Number(shopInfo.total) > 0) {
@@ -1089,13 +1107,20 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
         ? ' · ' + _t('widget.hydration.readyIngredientsToBuy', '{n} ingredients to buy').replace('{n}', String(shopInfo.toBuy))
         : ' · ' + _t('widget.hydration.readyIngredientsBought', 'All ingredients bought');
     }
-    var miniSub = nData.cals.toLocaleString() + ' kcal'
+    // THE SCOPE WORD QUALIFIES THE KCAL, IT DOES NOT CLOSE THE LINE. It used to
+    // trail every other fact, so the collapsed card ended on "… 3 ingredients to
+    // buy · total", which reads as a fragment and repeats what the kcal beside
+    // it already meant (user report). Now: "725 kcal total · 1 tab · 3 servings
+    // · 124% of the day · 3 ingredients to buy".
+    var scopeTxt = scenTotals
+      ? ' ' + _t('widget.hydration.compactTotal', 'total')
+      : (scen ? ' ' + _t('widget.hydration.perDay', 'per day') : '');
+    var miniSub = nData.cals.toLocaleString() + ' kcal' + scopeTxt
       + lytesTxt
       + mealsTxt
+      + coverageTxt
       + buyTxt
-      + (scenTotals
-        ? ' · ' + _t('widget.hydration.compactTotal', 'total')
-        : (scen ? ' · ' + _t('widget.hydration.perDay', 'per day') : ' · est. nutrition'));
+      + ((scenTotals || scen) ? '' : ' · est. nutrition');
 
     var miniPreview = '<div class="widget-mini-preview ht-mini-preview">'
       + '<div class="ht-mini-row">'
