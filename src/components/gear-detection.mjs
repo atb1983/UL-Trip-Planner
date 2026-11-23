@@ -147,14 +147,6 @@
       tags: ['essentials', 'carry'],
       regex: /backpack|pack|duffel|rucksack|daypack|stuff sack|dry bag|dry sack|fanny pack|hip pack|chest pack|shoulder pocket|pod|compression sack|haul bag/i
     },
-    {
-      // Generic "bag" catch-all: avoid misclassifying ordinary bags as tents.
-      // Specialized bags (sleeping/bear/dry/stuff/fanny/pack liner etc.) are
-      // matched by earlier rules.
-      category: 'Other 📦', weightType: 0,
-      tags: [],
-      regex: /\bbag\b/i
-    },
     // Companion gear: dog/pet items file by animal, not by object shape.
     {
       category: 'Companion 🐕', subCategory: 'Dog Sleep', weightType: 0,
@@ -165,6 +157,14 @@
       category: 'Companion 🐕', subCategory: 'Dog Gear', weightType: 0,
       tags: ['companion', 'dog'],
       regex: /\b(dogs?|pets?|puppy|puppies|canine|k9)\b/i
+    },
+    {
+      // Generic "bag" catch-all: avoid misclassifying ordinary bags as tents.
+      // Specialized bags (sleeping/bear/dry/stuff/fanny/pack liner etc.) are
+      // matched by earlier rules.
+      category: 'Other 📦', weightType: 0,
+      tags: [],
+      regex: /\bbag\b/i
     },
     // Clothing is split by subcategory (first match wins): Shell / Bottoms /
     // Socks / Shoes / Gloves / Accessories, with Active Layer as the base
