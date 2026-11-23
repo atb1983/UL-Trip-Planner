@@ -1767,16 +1767,24 @@
   // be decorated with a stretch answer the trip did not ask for.
   function _reuseInfo(item, tempKey, actKey, anyOnly) {
     if (!item || !item.layer) return null;
-    // The CARRY layer is deliberately excluded. A backpack is one physical
-    // object chosen by capacity, not a temperature-rated garment, and the
-    // panel's own contract is that the visible cell agrees with the Pack
-    // column badge — surfacing an off-band pack as a reuse chip made the
-    // >18 degC cell show "Cold Pack" beside a badge counting the any-temp one.
-    if (item.layer === 'carry') return null;
+    // The CARRY layer IS answered by an owned pack even when its rated bands do
+    // not include this one (user report 2026-11-23: an owned 18 L running
+    // fastpack rated 8-20+ C was ignored at 2-5 C and the cell told the user to
+    // BUY a 450 g daypack — "we could reuse it"). A pack is one physical object
+    // chosen by capacity, not by insulation: it cannot under-insulate, so an
+    // off-band pack is a SAFE reuse, and a safe reuse is what suppresses the
+    // purchase advice. The ghost the old exclusion was added for (a "Cold Pack"
+    // reuse chip beside a badge counting the any-temp pack) cannot return
+    // through this door — an any-temp or band-matched pack is a DIRECT HIT and
+    // returns at the band check below, exactly as before.
+    var carryLayer = item.layer === 'carry';
     var actOf = item.act || [];
     var tempOf = item.temp || [];
     var hasAny = tempOf.indexOf('any') !== -1;
     if (_mode === 'ultralight') {
+      // Ultralight keeps its band rule for carry: that mode trades band fit for
+      // grams on every layer, and a borrowed pack is not the layer it buys.
+      if (carryLayer) return null;
       var tCompatible = anyOnly ? hasAny : (hasAny || tempOf.indexOf(tempKey) !== -1);
       if (!tCompatible) return null;
       if (actOf.indexOf('any') === -1 && actOf.indexOf(actKey) === -1) return { risk: false };
@@ -1790,6 +1798,10 @@
     if (actOf.indexOf(actKey) === -1 && actOf.indexOf('any') === -1) return null;
     // A band match is an ordinary direct hit, never a reuse.
     if (hasAny || tempOf.indexOf(tempKey) !== -1) return null;
+    // A pack cannot under-insulate, so its off-band reuse is never a risk.
+    // Reporting one here would keep the catalog's purchase chip beside the
+    // pack the user already owns — the contradiction this fixes.
+    if (carryLayer) return { risk: false };
     // Off-band reuse is allowed in BOTH directions; only the warm-rated one
     // can under-insulate, so only that one is flagged.
     var cellIdx = TEMP_IDX[tempKey];
