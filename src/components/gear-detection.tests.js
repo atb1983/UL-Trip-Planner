@@ -202,7 +202,20 @@ function run() {
     assert.equal(det.detect('Warm hoody [<3º]').bestForTemp,
       'lt0;range0_2;range2_5', 'a one-sided cold rating spans the colder bands');
     assert.equal(det.detect('Sun shirt [>10º]').bestForTemp,
-      'range8_12;range12_15;range15_18;gt18', 'a one-sided warm rating spans the warmer bands');
+      'range8_12;range12_15;range15_18;range18_20;gt18', 'a one-sided warm rating spans the warmer bands');
+    // 18–20 is its own band: 19°C is the window, 20°C is the first degree of
+    // >20. Folding the window into gt18 gave a 2–20°C glove a ">20°C" chip it
+    // had never earned (user report 2026-11-23: ">20°C gloves???!").
+    assert.equal(det.tempBandsFor('19°C'), 'range18_20', '19°C is the 18–20 window, not >20');
+    assert.equal(det.tempBandsFor('20°C'), 'gt18', '20°C is the first degree of the >20 band');
+    assert.equal(det.tempBandsFor('2–20°C'),
+      'range2_5;range5_8;range8_12;range12_15;range15_18;range18_20',
+      'a range stated with the unit once stops at 18–20 — it never claims >20');
+    assert.equal(det.tempBandsFor('2°C to 20°C'),
+      'range2_5;range5_8;range8_12;range12_15;range15_18;range18_20',
+      'the same range written out reads the same');
+    assert.equal(det.detect('Gloves rated 2–20°C').bestForTemp.indexOf('gt18'), -1,
+      'importing a 2–20°C glove never stores a >20°C chip');
     assert.equal(det.detect('Rated to 0°C sleeping bag').bestForTemp, 'range0_2',
       'a single comfort reading maps to the band containing it');
     assert.equal(det.detect('Running shirt').bestForActivity, 'running;hiking;walk',
