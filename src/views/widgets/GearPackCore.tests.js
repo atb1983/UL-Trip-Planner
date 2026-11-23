@@ -748,6 +748,11 @@ async function runTests() {
     core.api._capturePackSnapshot();
     core.api._persistConfirm({ packedComplete: true });
     t.assert(core.api._gearPackFrozen() === true, 'a confirmed pack reports itself frozen');
+    // Published as a seam because the mount-time repairs live in the widget:
+    // they edit rows (forcing the confirmation open), so they must be able to
+    // ask the same question this module answers (user report 2026-11-23).
+    t.assert(typeof core.api._gearPackFrozen === 'function',
+      'the freeze predicate is exported for the surfaces that own automatic edits');
 
     // The closet row is gone by the next session.
     storage['td_gear_closet'] = JSON.stringify([]);
