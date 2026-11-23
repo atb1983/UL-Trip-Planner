@@ -216,6 +216,16 @@ function run() {
       'the same range written out reads the same');
     assert.equal(det.detect('Gloves rated 2–20°C').bestForTemp.indexOf('gt18'), -1,
       'importing a 2–20°C glove never stores a >20°C chip');
+
+    // Backpack-as-gear: the size the name states IS the capacity, and the
+    // comfort load derives from it (user report 2026-11-23: a "Foldable Bag
+    // Backpack Black Decathlon 5L" imported with empty Capacity / Comfort
+    // chips).
+    const pack = det.detect('Foldable Bag Backpack Black Decathlon 5L');
+    assert.equal(pack.isBackpack, true, 'a foldable bag backpack is still a backpack');
+    assert.equal(pack.capacityL, 5, 'the stated 5L is the capacity');
+    assert.equal(pack.comfortWeightG, 2000, 'comfort load derives from the capacity (5 L × 0.25 kg, floored at 2 kg)');
+    assert.equal(pack.weightEstimateGrams, 360, 'shell weight derives from the capacity (~22 g/L + 250 g)');
     assert.equal(det.detect('Rated to 0°C sleeping bag').bestForTemp, 'range0_2',
       'a single comfort reading maps to the band containing it');
     assert.equal(det.detect('Running shirt').bestForActivity, 'running;hiking;walk',

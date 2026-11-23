@@ -41,7 +41,11 @@ var GEAR_IMPORT_HEADERS = [
   'brand', 'category', 'description', 'imageUrl', 'item',
   'listSubtitle', 'listTitle', 'markedAsWeightType', 'price',
   'quantity', 'unit', 'url', 'weight',
-  'subcategory', 'bestForTemp', 'bestForActivity', 'tags'
+  'subcategory', 'bestForTemp', 'bestForActivity', 'tags',
+  // Backpack-as-gear specs: a pack named with its size must import WITH that
+  // size (user report 2026-11-23: a "… Decathlon 5L" pack arrived with empty
+  // capacity / comfort chips). Blank for every other item.
+  'isBackpack', 'capacityL', 'comfortWeightG'
 ];
 
 // Auto-fill is the import's VALUE, not a preference — the same contract the
@@ -206,6 +210,24 @@ function _gcClassifyImportRows(rows, targetHeaders, opts) {
     var wt = String(cells[idx.markedAsWeightType] == null ? '' : cells[idx.markedAsWeightType]).trim();
     if (wt === '' && res.detected && res.detected.weightType != null) {
       cells[idx.markedAsWeightType] = String(res.detected.weightType);
+    }
+    // Backpack specs travel with the row too. The detector parses the size out
+    // of the name and derives the comfort load from it; nothing used to carry
+    // either into the grid, so an imported pack opened with empty Capacity /
+    // Comfort chips (user report 2026-11-23). `isBackpack` is stored '1' — the
+    // shape the repository reads. A non-pack row keeps all three blank, and a
+    // value the file already states is never overwritten.
+    var detBp = res.detected;
+    if (detBp && detBp.isBackpack && idx.isBackpack != null) {
+      if (String(cells[idx.isBackpack] == null ? '' : cells[idx.isBackpack]).trim() === '') cells[idx.isBackpack] = '1';
+      if (idx.capacityL != null && String(cells[idx.capacityL] == null ? '' : cells[idx.capacityL]).trim() === ''
+          && detBp.capacityL != null) {
+        cells[idx.capacityL] = String(detBp.capacityL);
+      }
+      if (idx.comfortWeightG != null && String(cells[idx.comfortWeightG] == null ? '' : cells[idx.comfortWeightG]).trim() === ''
+          && detBp.comfortWeightG != null) {
+        cells[idx.comfortWeightG] = String(detBp.comfortWeightG);
+      }
     }
     return cells.map(_gcPayloadCell);
   });

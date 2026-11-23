@@ -1328,6 +1328,15 @@
       // the closet's badges read.
       const idxWt = _findCol(outHeaders, ['markedasweighttype', 'weighttype']);
       const wtIdx = idxWt === -1 ? (outHeaders.push('markedAsWeightType') - 1) : idxWt;
+      // Backpack-as-gear specs (capacity + comfort load). A pack named with its
+      // size must import with that size: "Foldable Bag Backpack Black Decathlon
+      // 5L" used to land with both chips empty (user report 2026-11-23).
+      const idxBp = _findCol(outHeaders, ['isbackpack']);
+      const bpIdx = idxBp === -1 ? (outHeaders.push('isBackpack') - 1) : idxBp;
+      const idxCap = _findCol(outHeaders, ['capacityl', 'capacity']);
+      const capIdx = idxCap === -1 ? (outHeaders.push('capacityL') - 1) : idxCap;
+      const idxComfort = _findCol(outHeaders, ['comfortweightg', 'comfortweight']);
+      const comIdx = idxComfort === -1 ? (outHeaders.push('comfortWeightG') - 1) : idxComfort;
       const outRows = rows.map((row) => {
         const cells = Array.isArray(row) ? row.slice() : [];
         while (cells.length < outHeaders.length) cells.push('');
@@ -1356,6 +1365,15 @@
         const rawWt = String(cells[wtIdx] == null ? '' : cells[wtIdx]).trim();
         if (rawWt === '' && detected && detected.weightType != null) {
           cells[wtIdx] = String(detected.weightType);
+        }
+        // The pack's own size is INFORMATION the name already states, and the
+        // comfort load derives from it. Only blanks are filled, so a stated
+        // value always wins. A non-pack row keeps all three cells empty.
+        if (detected && detected.isBackpack) {
+          const _bpBlank = (i) => String(cells[i] == null ? '' : cells[i]).trim() === '';
+          if (_bpBlank(bpIdx)) cells[bpIdx] = '1';
+          if (_bpBlank(capIdx) && detected.capacityL != null) cells[capIdx] = String(detected.capacityL);
+          if (_bpBlank(comIdx) && detected.comfortWeightG != null) cells[comIdx] = String(detected.comfortWeightG);
         }
 
         const detApi = window.globalGearDetection;
