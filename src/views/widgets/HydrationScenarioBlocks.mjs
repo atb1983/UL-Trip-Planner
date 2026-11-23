@@ -243,8 +243,8 @@ function carryLimitsHtml(result, t, esc) {
     + '</div>';
   }
   var rows = [];
-  if (capWater > 0) rows.push(bar('water', '\u{1F4A7}', tr('widget.hydration.carryWater', 'Water carry'), maxWater, capWater, 'L', 1));
   if (capFood > 0) rows.push(bar('food', '\u{1F374}', tr('widget.hydration.carryFood', 'Food carry'), maxFood, capFood, 'kg', 2));
+  if (capWater > 0) rows.push(bar('water', '\u{1F4A7}', tr('widget.hydration.carryWater', 'Water carry'), maxWater, capWater, 'L', 1));
   if (!rows.length) return '';
   return '<div class="htfp-limits" role="group" aria-label="' + escFn(tr('widget.hydration.carryLimitsAria', 'Carry limits \u00b7 heaviest leg')) + '">'
     + rows.join('')
