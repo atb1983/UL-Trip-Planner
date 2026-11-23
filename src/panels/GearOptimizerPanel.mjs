@@ -1772,6 +1772,39 @@
     return { risk: coldest > cellIdx };
   }
 
+  // ═══ A BAND-MATCHED REUSE — the other direction of a stretch ═══════════
+  //
+  // `_reuseInfo` above owns "right activity, wrong band". This owns the mirror:
+  // the TEMPERATURE is right and the ACTIVITY rating is not — a 51 g trekking
+  // cap rated Hiking/Walking, reused for the run the simulator is planning.
+  //
+  // Why the band wins the tie: temperature is the physical constraint this
+  // matrix is about, and an activity rating is a comfort preference — a cap
+  // does not stop working because it was filed under Walking. Before this, the
+  // cell could only borrow activity-matching gear, so it reused a merino beanie
+  // rated 15-18/18-20 for a 20 degC run while the cap rated >20 sat in the
+  // closet (user report 2026-11-23: "why is it trying to reuse this in this
+  // case? at 20 degrees wouldn't be better to reuse Cap Trekking Gray").
+  //
+  // A BETTER STRETCH, NEVER A NEW ONE. This candidate is only consulted when
+  // the layer ALREADY has a canonical reuse (`_reuseInfo`), so no cell gains
+  // coverage it did not have and the drawn chip and `covered` cannot disagree.
+  // A wrong-activity item standing alone (a Cycling Shell for a hike) stays
+  // purchase advice, which is the contract the snow fixture pins.
+  function _bandReuseInfo(item, tempKey, actKey) {
+    if (!item || !item.layer) return null;
+    // Same exclusion as `_reuseInfo`: a pack is chosen by capacity, not rated.
+    if (item.layer === 'carry') return null;
+    if (_mode !== 'recommended') return null;
+    if (!actKey || actKey === 'any') return null;
+    var tempOf = item.temp || [];
+    var actOf = item.act || [];
+    // A HIT is a hit: both axes fit, and the direct-hit branch owns this item.
+    if (actOf.indexOf('any') !== -1 || actOf.indexOf(actKey) !== -1) return null;
+    if (tempOf.indexOf('any') === -1 && tempOf.indexOf(tempKey) === -1) return null;
+    return { risk: false };
+  }
+
   // ═══ THE cell resolver ═══════════════════════════════════════════════
   // ONE function answers "what covers this (category × layer × band ×
   // activity) cell, and how?" — and EVERY surface reads that one answer:
@@ -1938,6 +1971,10 @@
     // TRIGGER admits the layer; its position in the column list does not.
     var hits = [];
     var reuse = [];
+    // Right temperature, wrong activity rating — collected separately so the ONE
+    // pick can prefer it over an activity-matched off-band item (see
+    // `_bandReuseInfo`).
+    var bandReuse = [];
     var reuseRisky = false;
     // WHY the reuse is risky, not just THAT it is. The badge is painted from
     // a boolean, and a boolean has no axis to name — so every risk tooltip
@@ -1980,11 +2017,30 @@
       if (info) {
         reuse.push(it);
         if (info.risk) { reuseRisky = true; reuseRiskAxes = _riskAxes(it, tempKey, actKey) || 'temp'; }
+        continue;
       }
+      if (scopeAdmits && _bandReuseInfo(it, tempKey, actKey)) bandReuse.push(it);
     }
     // ONE best reuse per layer (same subcategory, don't stack two Walk tees).
-    var bestReuse = _bestItem(reuse);
+    //
+    // Among the stretches the closet already qualifies for, the BAND wins: the
+    // temperature is the physical constraint, the activity rating is a
+    // preference. The extra candidates are consulted only when a canonical reuse
+    // exists — a wrong-activity item alone is still purchase advice, never a
+    // reuse, so coverage cannot appear where the engine did not grant it.
+    // The risk flag is read from the CHOSEN item's own rule, never inherited
+    // from a candidate the cell did not pick.
+    var bestReuse = (reuse.length && bandReuse.length) ? _bestItem(bandReuse) : _bestItem(reuse);
     reuse = bestReuse ? [bestReuse] : [];
+    reuseRisky = false;
+    reuseRiskAxes = '';
+    if (bestReuse && bandReuse.indexOf(bestReuse) === -1) {
+      var bestInfo = _reuseInfo(bestReuse, tempKey, actKey, false);
+      if (bestInfo && bestInfo.risk) {
+        reuseRisky = true;
+        reuseRiskAxes = _riskAxes(bestReuse, tempKey, actKey) || 'temp';
+      }
+    }
     // Cross-category reuse: Ultralight-only, and only when the layer has
     // nothing of its own.
     var xReuse = [];
