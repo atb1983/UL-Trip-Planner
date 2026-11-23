@@ -671,11 +671,16 @@
   // 'Bikepacking jersey'). That is stronger evidence than a name heuristic,
   // so it wins when present.
   //
-  // The band keys below are the picker vocabulary in
-  // src/utils/Config.mjs UNIFIED_TEMP_RANGES. The canonical table lives in
-  // js/gear-temp-bands.mjs, but this classic include cannot import it; its
-  // 18–20 window folds into gt18 here because no picker in the app offers a
-  // separate 18–20 pill.
+  // The band keys below are the picker vocabulary (GearKit.TEMPS /
+  // src/utils/Config.mjs UNIFIED_TEMP_RANGES). The canonical table lives in
+  // js/gear-temp-bands.mjs, but this classic include cannot import it, so the
+  // floors mirror GearKit.bandForTemp EXACTLY: 19°C is the 18–20 window and
+  // 20°C is the FIRST degree of the >20 band.
+  //
+  // It used to fold 18–20 into gt18 ("no picker offers a separate pill"),
+  // which made every reading from 18°C up claim the hot band: a glove rated
+  // "2–20°C" was imported with a >20°C chip it had never earned, and 19°C was
+  // stored as >20°C (user report 2026-11-23: ">20°C gloves???!").
   // ─────────────────────────────────────────────────────────────────────
   var TEMP_BAND_FLOORS = [
     { key: 'lt0',        min: null, max: 0 },
@@ -685,7 +690,8 @@
     { key: 'range8_12',  min: 8,    max: 12 },
     { key: 'range12_15', min: 12,   max: 15 },
     { key: 'range15_18', min: 15,   max: 18 },
-    { key: 'gt18',       min: 18,   max: null }
+    { key: 'range18_20', min: 18,   max: 20 },
+    { key: 'gt18',       min: 20,   max: null }
   ];
 
   function _bandKeyFor(t) {
@@ -740,9 +746,13 @@
     if (!s) return null;
     var m;
 
-    // 1. A comfort range — the strongest signal, so it is tried first.
-    m = new RegExp(_NUM + '\\s*' + _DEG + '\\s*([cCfF]?)\\s*(?:to|until|through|till|and|[-–—~])\\s*'
-      + _NUM + '\\s*' + _DEG + '?\\s*([cCfF]?)', 'i').exec(s);
+    // 1. A comfort range — the strongest signal, so it is tried first. Only
+    // the SECOND number must carry the unit: "2–20°C" (unit stated once, the
+    // way sheets write it) is a range, not the lone reading 20. It used to
+    // fall through to rule 3 and become >20°C (user report: gloves rated
+    // 2–20°C arrived as ">20°C gloves").
+    m = new RegExp(_NUM + '\\s*(?:' + _DEG + ')?\\s*([cCfF]?)\\s*(?:to|until|through|till|and|[-–—~])\\s*'
+      + _NUM + '\\s*' + _DEG + '\\s*([cCfF]?)', 'i').exec(s);
     if (m) {
       var lo = _toCelsius(m[1], m[2]);
       var hi = _toCelsius(m[3], m[4]);
