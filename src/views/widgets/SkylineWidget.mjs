@@ -361,7 +361,7 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
     }
 
     var svg =
-      '<svg class="sky-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Sun and moon elevation chart">' +
+      '<svg class="sky-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + _esc(_wT('widget.skyline.sunMoonChartAria', 'Sun and moon elevation chart')) + '">' +
       '<defs>' +
         '<linearGradient id="' + sunGradId + '" x1="0" y1="0" x2="0" y2="1">' +
           '<stop offset="0%" stop-color="#fbbf24" stop-opacity="0.28"/>' +
@@ -533,9 +533,11 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
   function _buildWidgetViewToggle(view) {
     var curveSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19V5"></path><path d="M4 19h16"></path><path d="M7 15l3-3 3 2 5-6"></path></svg>';
     var cardsSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="8" height="8" rx="1.5"></rect><rect x="13" y="3" width="8" height="8" rx="1.5"></rect><rect x="3" y="13" width="8" height="8" rx="1.5"></rect><rect x="13" y="13" width="8" height="8" rx="1.5"></rect></svg>';
-    return '<div class="sky-widget-toggle" role="group" aria-label="Skyline view">'
-      + '<button type="button" class="sky-widget-viewbtn' + (view === 'curve' ? ' active' : '') + '" data-sky-wview="curve" aria-pressed="' + (view === 'curve') + '" aria-label="Curve view" title="Curve">' + curveSvg + '</button>'
-      + '<button type="button" class="sky-widget-viewbtn' + (view === 'cards' ? ' active' : '') + '" data-sky-wview="cards" aria-pressed="' + (view === 'cards') + '" aria-label="Cards view" title="Cards">' + cardsSvg + '</button>'
+    var curveLbl = _wT('widget.skyline.curveView', 'Curve view');
+    var cardsLbl = _wT('widget.skyline.cardsView', 'Cards view');
+    return '<div class="sky-widget-toggle" role="group" aria-label="' + _esc(_wT('widget.skyline.viewToggleAria', 'Skyline view')) + '">'
+      + '<button type="button" class="sky-widget-viewbtn' + (view === 'curve' ? ' active' : '') + '" data-sky-wview="curve" aria-pressed="' + (view === 'curve') + '" aria-label="' + _esc(curveLbl) + '" title="' + _esc(curveLbl) + '">' + curveSvg + '</button>'
+      + '<button type="button" class="sky-widget-viewbtn' + (view === 'cards' ? ' active' : '') + '" data-sky-wview="cards" aria-pressed="' + (view === 'cards') + '" aria-label="' + _esc(cardsLbl) + '" title="' + _esc(cardsLbl) + '">' + cardsSvg + '</button>'
       + '</div>';
   }
 
@@ -565,7 +567,7 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
       return _elevFrac(tt, rise, set);
     }
     var alpha = _starAlpha(sky);
-    var html = '<div class="sky-wcards" role="list" aria-label="Hourly sky cards" style="--sky-stars-alpha:' + alpha.toFixed(2) + '">';
+    var html = '<div class="sky-wcards" role="list" aria-label="' + _esc(_wT('widget.skyline.hourlyCardsAria', 'Hourly sky cards')) + '" style="--sky-stars-alpha:' + alpha.toFixed(2) + '">';
     for (var h = 0; h < 24; h += 2) {
       var t = h * 60;
       var sunF = _elevFrac(t, riseM, setM);
@@ -739,13 +741,13 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
     ov.className = 'td-sky-chart-modal';
     ov.setAttribute('role', 'dialog');
     ov.setAttribute('aria-modal', 'true');
-    ov.setAttribute('aria-label', 'Skyline chart');
+    ov.setAttribute('aria-label', _wT('widget.skyline.chartAria', 'Skyline chart'));
     ov.innerHTML = ''
       + '<div class="td-sky-chart-modal-backdrop" data-sky-chart-close></div>'
       + '<div class="td-sky-chart-modal-panel">'
       + '  <div class="td-sky-chart-modal-head">'
-      + '    <div class="td-sky-chart-modal-title">Skyline & Sun Curve</div>'
-      + '    <button type="button" class="td-sky-chart-modal-close" data-sky-chart-close aria-label="Close">✕</button>'
+      + '    <div class="td-sky-chart-modal-title">' + _esc(_wT('widget.skyline.chartTitle', 'Skyline & Sun Curve')) + '</div>'
+      + '    <button type="button" class="td-sky-chart-modal-close" data-sky-chart-close aria-label="' + _esc(_wT('common.close', 'Close')) + '">✕</button>'
       + '  </div>'
       + '  <div class="td-sky-chart-modal-body" data-sky-chart-body></div>'
       + '</div>'
@@ -826,15 +828,15 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
     var dayLabel = dayOffset === 0 ? (locale === 'es' ? 'Hoy' : 'Today') : dayOffset === 1 ? (locale === 'es' ? 'Mañana' : 'Tomorrow') : days[d.getDay()];
     var dateLabel = months[d.getMonth()] + ' ' + d.getDate();
     return '<span class="sky-hero-day-label"><span class="lunar-nav-inline sky-nav-inline">'
-      + '<button class="lunar-nav-btn sky-nav-bar-btn" id="sky-nav-prev" type="button" aria-label="Prev">' + _skyUiSvgModal('chevronLeft') + '</button>'
+      + '<button class="lunar-nav-btn sky-nav-bar-btn" id="sky-nav-prev" type="button" aria-label="' + _esc(_wT('common.previous', 'Previous')) + '">' + _skyUiSvgModal('chevronLeft') + '</button>'
       + '<span class="lunar-hero-day-label sky-nav-bar-label">' + _esc(dayLabel + ' · ' + dateLabel) + '</span>'
-      + '<button class="lunar-nav-btn sky-nav-bar-btn sky-nav-bar-btn--right" id="sky-nav-next" type="button" aria-label="Next">' + _skyUiSvgModal('chevronRight') + '</button>'
+      + '<button class="lunar-nav-btn sky-nav-bar-btn sky-nav-bar-btn--right" id="sky-nav-next" type="button" aria-label="' + _esc(_wT('common.next', 'Next')) + '">' + _skyUiSvgModal('chevronRight') + '</button>'
       + '</span></span>';
   }
 
   function _buildSkyDetailSummary(sky) {
-    return '<div class="sky-cards-summary" aria-label="Day summary">'
-      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">' + _skyUiSvgModal('sun') + '</span> Daylight <b>' + _esc(sky.daylightHrs) + '</b></span>'
+    return '<div class="sky-cards-summary" aria-label="' + _esc(_wT('widget.skyline.daySummaryAria', 'Day summary')) + '">'
+      + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">' + _skyUiSvgModal('sun') + '</span> ' + _esc(_wT('widget.skyline.daylight', 'Daylight')) + ' <b>' + _esc(sky.daylightHrs) + '</b></span>'
       + '<span class="sky-cs-sep" aria-hidden="true">·</span>'
       + '<span class="sky-cs-item"><span class="sky-cs-ico" aria-hidden="true">' + _skyUiSvgModal('golden') + '</span> Golden Hour <b>' + _esc(sky.goldenHour) + '</b></span>'
       + '<span class="sky-cs-sep" aria-hidden="true">·</span>'
@@ -941,13 +943,13 @@ import { SkyDataService } from '/js/services/SkyDataService.mjs';
     ov.className = 'td-sky-detail-modal';
     ov.setAttribute('role', 'dialog');
     ov.setAttribute('aria-modal', 'true');
-    ov.setAttribute('aria-label', 'Skyline hourly view');
+    ov.setAttribute('aria-label', _wT('widget.skyline.hourlyViewAria', 'Skyline hourly view'));
     ov.innerHTML = ''
       + '<div class="td-sky-detail-modal-backdrop" data-sky-detail-close></div>'
       + '<div class="td-sky-detail-modal-panel">'
       + '  <div class="td-sky-detail-modal-head">'
-      + '    <div class="td-sky-detail-modal-title">Skyline & Sun Curve</div>'
-      + '    <button type="button" class="td-sky-detail-modal-close" data-sky-detail-close aria-label="Close">✕</button>'
+      + '    <div class="td-sky-detail-modal-title">' + _esc(_wT('widget.skyline.chartTitle', 'Skyline & Sun Curve')) + '</div>'
+      + '    <button type="button" class="td-sky-detail-modal-close" data-sky-detail-close aria-label="' + _esc(_wT('common.close', 'Close')) + '">✕</button>'
       + '  </div>'
       + '  <div class="td-sky-detail-modal-body" data-sky-detail-body></div>'
       + '</div>'

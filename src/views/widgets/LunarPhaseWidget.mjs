@@ -132,7 +132,7 @@
           '<div class="lunar-hero-content">'+
             '<div class="lunar-eyebrow" data-i18n="dashboard.widget.lunar.current">Current phase</div>'+
             '<div class="lunar-phase-name" data-bind="lunar-phase">Full Moon</div>'+
-            '<div class="lunar-illum-copy"><strong data-bind="lunar-illumination">--%</strong> <span data-i18n="dashboard.widget.lunar.illuminated">illuminated</span><div class="lunar-illum-bar" role="progressbar" aria-label="Moon illumination" aria-valuemin="0" aria-valuemax="100" data-bind="lunar-illum-bar"><i class="lunar-illum-bar-fill" data-bind="lunar-illum-bar-fill" style="width:0%"></i></div></div>'+
+            '<div class="lunar-illum-copy"><strong data-bind="lunar-illumination">--%</strong> <span data-i18n="dashboard.widget.lunar.illuminated">illuminated</span><div class="lunar-illum-bar" role="progressbar" aria-label="' + _t('dashboard.widget.lunar.illuminationAria', 'Moon illumination') + '" aria-valuemin="0" aria-valuemax="100" data-bind="lunar-illum-bar"><i class="lunar-illum-bar-fill" data-bind="lunar-illum-bar-fill" style="width:0%"></i></div></div>'+
             '<div class="lunar-stargazing" data-bind="lunar-stargazing">Good for stargazing</div>'+
           '</div>'+
           '<div class="lunar-next-card">'+
