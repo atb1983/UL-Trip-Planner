@@ -4535,6 +4535,17 @@ async function runTests() {
     t.assert(!a.api._isCarryItem({ name: 'Waterproof Pack Cover', category: 'Backpack', subcategory: 'Waterproof Cover' }),
       'nor does a cover');
 
+    // A pack ACCESSORY is filed under Backpack but is not the pack: the carry
+    // role used to be answered by the CATEGORY alone, so a 26 g waist belt
+    // satisfied it and the trip never recommended a backpack at all — the group
+    // showed only an empty "✚ Pack" slot (user report 2026-11-23).
+    t.assert(a.api._isCarryItem({ name: 'Invisible Travel Waist Belt', category: 'Backpack', subcategory: 'Backpack>Other' }) === false,
+      'a waist belt is a pack accessory, not the pack the trip carries');
+    t.assert(a.api._isCarryItem({ name: 'Osprey Exos 48', category: 'Backpack', subcategory: 'Backpack>Pack' }) === true,
+      'a real pack still answers the carry role');
+    t.assert(a.api._isCarryItem({ name: 'Any Pack', category: 'Backpack', isBackpack: true }) === true,
+      'the explicit isBackpack flag still wins');
+
     t.assert(a.api._catOfItem({ name: 'Osprey 40L', category: 'Essentials', subcategory: 'Pack' }) === 'Backpack',
       "_catOfItem routes the pack to its OWN category, not Essentials");
     t.assert(a.api._catOfItem({ name: 'Pack Liner', category: 'Essentials', subcategory: 'Essentials>Pack Liner' }) === 'Backpack',

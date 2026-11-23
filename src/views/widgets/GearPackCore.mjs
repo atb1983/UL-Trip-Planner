@@ -6242,6 +6242,15 @@ function _scanTripTemps(dayArr, draft) {
     // one-carry-per-trip filter, push the real backpack off the list.
     var cls = _layer(it).cls;
     if (cls === 'liner' || cls === 'cover') return false;
+    // …nor is a pack ACCESSORY. A waist belt, hip belt, pouch or chest bag is
+    // filed under Backpack — that category owns the pack and the things that
+    // ride on it — but it is not what you carry the trip in. Answering the
+    // carry role from the CATEGORY alone meant a 26 g "Invisible Travel Waist
+    // Belt" satisfied it, so no backpack was ever recommended and the Backpack
+    // group showed only an empty "✚ Pack" slot (user report 2026-11-23:
+    // "what it is not recommending me a backpack?").
+    var accText = String(it.name || it.item || '') + ' ' + String(it.subcategory || '');
+    if (/\b(belts?|pouches?|hip bags?|waist bags?|chest bags?|sport belts?|fanny packs?|bumbags?|holsters?)\b/i.test(accText)) return false;
     var tx = _tax();
     if (tx) {
       try {
