@@ -459,7 +459,7 @@ import {
     // render NO tab row instead of an empty one.
     var keys = Object.keys(multiDayData).filter(function (k) { return !multiDayData[k].quickTrip; });
     if (!keys.length) return '';
-    var html = '<div class="wtf-day-tabs" role="tablist" aria-label="Trekking Day">';
+    var html = '<div class="wtf-day-tabs" role="tablist" aria-label="' + _esc(_t('widget.weatherTimeline.trekkingDay', 'Trekking Day')) + '">';
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i];
       var d = multiDayData[k];
