@@ -6730,6 +6730,19 @@ function _gpRunPackAll(names, opts) {
       if (_recCtx) {
         var _listPresent = _checklistPresentSet(packed);
         var _listRows = [];
+        // A CONFIRMED PACK IS THE LIST THE USER SIGNED OFF (user report
+        // 2026-11-23: "it is recommending different clothing and elements now
+        // that the trip started and I did confirm the gear pack. we shouldn't
+        // do that"). `gearPackVisibleRecommendations` already withholds the
+        // gap-fill scan while the confirmation holds, but a row the user never
+        // put on the checklist still reached this list through its ✨ badge —
+        // so a forecast refresh, or the trip's frozen plan landing, re-picked
+        // clothing after the pack was confirmed. A badged row that is NOT the
+        // user's is a SUGGESTION, and a confirmed pack draws none: only
+        // presence (the user's own statement, ticked or not), a merged ghost
+        // (packed by definition) and the structural Backpack rail survive.
+        // Unpacking a row releases the confirmation, and the picks return.
+        var _recFrozen = !_recBypass && !!(_recLock && _recLock.locked);
         // A trip has one recommended item per category/layer. A checklist row
         // still wins when the user has already selected one, but compatible
         // owned alternatives are narrowed through GearKit's shared policy so
@@ -6838,7 +6851,11 @@ function _gpRunPackAll(names, opts) {
             if (_presentCarry || _carryRecommended) continue;
             _carryRecommended = true;
           }
-          if (lIt._badge || lPresent || lIsBackpack) _listRows.push(lIt);
+          // Unfrozen: the historical rule, unchanged (`badge || present ||
+          // backpack`). Frozen: the ghost exemption replaces the badge one — a
+          // packed ghost is on the pack by definition, so it stays, while the
+          // engine's ✨ pick does not.
+          if (lPresent || lIsBackpack || (_recFrozen ? lIt._ghost === true : !!lIt._badge)) _listRows.push(lIt);
         }
         filtered = _listRows;
 
