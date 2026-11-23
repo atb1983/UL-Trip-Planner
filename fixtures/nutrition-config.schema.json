@@ -110,6 +110,8 @@
         "restCal":   { "type": "number", "minimum": 0, "maximum": 10 },
         "minAwakeDayWaterL": { "type": "number", "minimum": 0, "maximum": 10 },
         "minAwakeDayHours":  { "type": "number", "minimum": 0, "maximum": 24 },
+        "minAwakeDayNoResupplyPerDay":  { "type": "number", "minimum": 0, "maximum": 1 },
+        "minAwakeDayNoResupplyMaxMult": { "type": "number", "minimum": 1, "maximum": 5 },
         "restModel": {
           "type": "object",
           "additionalProperties": false,

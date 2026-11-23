@@ -790,16 +790,69 @@ function calculateScenario(input) {
   // least `minAwakeDayWaterL` — a floor, never a reduction (trip days and quick
   // outings keep the computed figure). The numbers are the config's, so this is
   // a calibration decision the owner can move without touching the engine.
+  // …AND THE FLOOR RIDES THE TRIP'S CONDITIONS (user request 2026-11-23: "let
+  // the water floor scale with heat, altitude and no-resupply days instead of a
+  // flat 1.5 L"). A flat floor answered the same for a cool ridge and the same
+  // ridge at 35 °C, at sea level and at 4,000 m, on the first day out of town
+  // and on the fifth day with no refill — which is not a floor anyone should
+  // plan against. Three multipliers ride it:
+  //   heat       — the SAME `environment.tiers` envMult the rates use,
+  //   altitude   — the SAME `altitude.tiers` altMult,
+  //   no resupply — the LONGEST stretch of days the plan must carry without a
+  //                tagged stop, +`minAwakeDayNoResupplyPerDay` per day beyond
+  //                the first, capped by `minAwakeDayNoResupplyMaxMult`.
+  // Reading the tiers rather than adding new heat numbers is the point: the
+  // floor and the estimate price one day through one set of numbers, so they
+  // cannot disagree about how hot the day was. The floor is measured per DAY and
+  // applies to every day of the trip (a multi-day day is still a long day out
+  // with no refill in it) — never as a reduction.
   var minDayWaterL = toNumber(human.minAwakeDayWaterL, 0);
   var minDayHours = toNumber(human.minAwakeDayHours, 0);
   var awakeHours = activeHours + restHours;
-  if (minDayWaterL > 0 && split.days < 2 && awakeHours >= (minDayHours > 0 ? minDayHours : 6)) {
+  var floorDays = split.days >= 2 ? split.days : 1;
+  var dayAwakeHours = (activeHours + restHours) / floorDays;
+  var floorTripDays = Math.max(1, _resupplyDayCount(input, scenario));
+  var floorStops = _normalizeResupplyStops(input && input.resupplyStops);
+  var floorStretchDays = floorTripDays;
+  if (floorStops.length) {
+    floorStretchDays = 0;
+    var floorFrom = 0;
+    for (var fsi = 0; fsi < floorStops.length; fsi++) {
+      floorStretchDays = Math.max(floorStretchDays, floorStops[fsi].fraction - floorFrom);
+      floorFrom = floorStops[fsi].fraction;
+    }
+    floorStretchDays = Math.max(floorStretchDays, 1 - floorFrom) * floorTripDays;
+  }
+  var noResupplyPerDay = toNumber(human.minAwakeDayNoResupplyPerDay, 0);
+  var noResupplyMaxMult = toNumber(human.minAwakeDayNoResupplyMaxMult, 1);
+  var noResupplyMult = 1 + noResupplyPerDay * Math.max(0, floorStretchDays - 1);
+  if (noResupplyMaxMult > 0 && noResupplyMult > noResupplyMaxMult) noResupplyMult = noResupplyMaxMult;
+  if (!(noResupplyMult >= 1)) noResupplyMult = 1;
+  var floorMult = temperatureMultiplier * altitudeMultiplier * noResupplyMult;
+  var minDayWaterScaledL = Math.round(minDayWaterL * floorMult * 10) / 10;
+  var waterFloorApplied = false;
+  if (minDayWaterScaledL > 0 && dayAwakeHours >= (minDayHours > 0 ? minDayHours : 6)) {
+    var floorTotalL = minDayWaterScaledL * floorDays;
     var flooredWater = 0;
+    // `waterFloorApplied` reports whether the FLOOR decided a figure, so it is
+    // set only when a member was actually raised. It used to be set from
+    // `flooredWater > humanWater`, which compared the members' ROUNDED shares
+    // against the unrounded total — so a figure a hundredth of a litre above
+    // the floor still reported a floor that was not deciding anything (caught by
+    // the scaling group's multi-day case: 11.96 L planned, 12.0 L rounded, flag
+    // true).
+    var floorRaised = false;
     people.forEach(function (member) {
-      if (member.waterL < minDayWaterL) member.waterL = Math.round(minDayWaterL * 10) / 10;
+      if (member.waterL < floorTotalL) {
+        member.waterL = Math.round(floorTotalL * 10) / 10;
+        floorRaised = true;
+      }
       flooredWater += member.waterL;
     });
-    if (flooredWater > humanWater) humanWater = flooredWater;
+    if (floorRaised) {
+      if (flooredWater > humanWater) humanWater = flooredWater;
+      waterFloorApplied = true;
+    }
   }
   var petWater = 0;
   var petCalories = 0;
@@ -825,10 +878,14 @@ function calculateScenario(input) {
   // planner prints: a floor may not round itself below the animal's need.
   var minDogMlPerKg = toNumber(dog.minAwakeDayMlPerKg, 0);
   var minDogHours = toNumber(dog.minAwakeDayHours, 0);
-  if (minDogMlPerKg > 0 && split.days < 2 && awakeHours >= (minDogHours > 0 ? minDogHours : 6)) {
+  if (minDogMlPerKg > 0 && dayAwakeHours >= (minDogHours > 0 ? minDogHours : 6)) {
     var flooredPetWater = 0;
     pets.forEach(function (member) {
-      var floorL = Math.ceil(minDogMlPerKg * member.weight / 100) / 10;
+      // The SAME multipliers the people's floor rides (`floorMult` — heat,
+      // altitude, the un-resupplied stretch): a dog on a hot, high, refill-less
+      // day needs more than on a cool one, and one floor rule for the whole
+      // party is what keeps the plan coherent.
+      var floorL = Math.ceil(minDogMlPerKg * member.weight * floorMult / 100) / 10 * floorDays;
       if (member.waterL < floorL) member.waterL = floorL;
       flooredPetWater += member.waterL;
     });
@@ -874,8 +931,8 @@ function calculateScenario(input) {
   // ALWAYS 1, and the leg boundaries this plan reported were an artifact of the
   // clamp rather than anything about the trip. Days come from the draft
   // (`tripDayCount`) or from an explicit `resupplyDays`.
-  var tripDays = _resupplyDayCount(input, scenario);
-  var userStops = _normalizeResupplyStops(input && input.resupplyStops);
+  var tripDays = floorTripDays;
+  var userStops = floorStops;
   var boundaries = [0];
   // The tagged stop each boundary came from (null for the trip's own ends), so a
   // leg can NAME the place it ends at. The plan answers "where do I restock?",
@@ -1009,6 +1066,13 @@ function calculateScenario(input) {
     // surface can state the number its multiplier came from.
     altitudeM: Math.round(toNumber(scenario.altitudeM, 0)),
     altitudeMultiplier: Math.round(altitudeMultiplier * 100) / 100,
+    // The water floor this trip planned against, stated rather than applied
+    // silently: the per-day figure (0 = no floor), the multiplier the tiers and
+    // the un-resupplied stretch produced, and whether it actually raised a
+    // person's share. A surface can explain the number instead of asserting it.
+    waterFloorPerDayL: minDayWaterScaledL,
+    waterFloorMult: Math.round(floorMult * 100) / 100,
+    waterFloorApplied: waterFloorApplied,
     warning: warning,
     resupply: {
       numLegs: numLegs,

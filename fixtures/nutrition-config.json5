@@ -203,9 +203,23 @@
     // least `minAwakeDayHours` awake now plans at least `minAwakeDayWaterL` per
     // person. It is a PLANNING FLOOR, not a physiological prescription: the
     // estimate note beside the figure still tells the reader to drink to thirst
-    // and carry a reserve. Trip days and quick outings are untouched.
-    minAwakeDayWaterL: 1.5,  // L per person for a long day out
+    // and carry a reserve. Quick outings are untouched.
+    //
+    // The floor is NOT flat (user request 2026-11-23: "let the water floor scale
+    // with heat, altitude and no-resupply days instead of a flat 1.5 L"). Three
+    // multipliers ride it, and the first two are the tiers the per-hour rates
+    // already use — one day priced through one set of numbers:
+    //   heat       `environment.tiers` envMult   (1.0 … 1.5)
+    //   altitude   `altitude.tiers`    altMult   (1.0 … 1.25)
+    //   no resupply — per day beyond the first the plan must carry without a
+    //     tagged stop, on the LONGEST such stretch (`resupplyStops` when the
+    //     user tagged any, the whole trip otherwise), capped below.
+    // A 35 °C high day with no refill therefore plans 1.5 × 1.5 × 1.25 ≈ 2.8 L
+    // per person as its floor, instead of 1.5 L for every day ever.
+    minAwakeDayWaterL: 1.5,  // L per person per day, at 1.0× conditions
     minAwakeDayHours:  6,    // awake hours from which the floor applies
+    minAwakeDayNoResupplyPerDay:  0.10, // +10% per un-resupplied day beyond the first
+    minAwakeDayNoResupplyMaxMult: 1.30, // ceiling on that stretch's multiplier
 
     // ---- OPTIONAL resting-rate refinement ------------------------------
     // Both inputs are OPTIONAL and are stated per person (you in the Profile

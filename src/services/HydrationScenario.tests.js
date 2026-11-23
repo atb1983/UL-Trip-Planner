@@ -1041,6 +1041,95 @@ function assert(condition, message) {
       'and the awake-hours threshold, in the dog block (dog.minAwakeDayHours: 6)');
   })();
 
+  // THE FLOOR RIDES THE TRIP'S CONDITIONS (user request 2026-11-23: "let the
+  // water floor scale with heat, altitude and no-resupply days instead of a flat
+  // 1.5 L"). Heat and altitude come from the SAME tiers the per-hour rates read;
+  // the no-resupply term is the longest stretch the plan carries without a
+  // tagged stop. The floor is measured per DAY, applies to every day of a trip,
+  // and still never lowers a computed figure.
+  (function theWaterFloorScalesWithConditions() {
+    const baseHuman = Object.assign({}, NUTRITION_CONFIG.human, {
+      minAwakeDayWaterL: 1.5, minAwakeDayHours: 6,
+      minAwakeDayNoResupplyPerDay: 0.1, minAwakeDayNoResupplyMaxMult: 1.3,
+    });
+    const withHuman = (noFloor) => Object.assign({}, NUTRITION_CONFIG, {
+      human: Object.assign({}, baseHuman, noFloor ? { minAwakeDayWaterL: 0 } : {}),
+    });
+    const run = (config, input) => {
+      const sb = { window: { NUTRITION_CONFIG: config, localStorage: { getItem: () => null } }, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+      vm.createContext(sb);
+      loadScenario(sb);
+      return sb.calculateScenario(input);
+    };
+    // A REST-HEAVY day: one walking hour inside eleven, so the per-hour rate
+    // prices the walk and the floor is what answers for the day.
+    const LONG_DAY = {
+      duration: 11, activeHours: 1, activity: 'hike', intensity: 'low',
+      temperature: 'mild', userWeight: 68,
+    };
+
+    const mild = run(withHuman(), LONG_DAY);
+    assert(mild.waterFloorPerDayL === 1.5 && mild.waterFloorMult === 1,
+      'at 1.0\u00d7 conditions the floor is the configured base (got ' + mild.waterFloorPerDayL
+        + ' L \u00d7 ' + mild.waterFloorMult + ')');
+
+    // HEAT — the 1.5\u00d7 tier the rates already read.
+    const hot = run(withHuman(), Object.assign({}, LONG_DAY, { temperature: 'hot' }));
+    assert(hot.waterFloorMult === 1.5,
+      'a 35\u00b0C day scales the floor by the environment tier (got ' + hot.waterFloorMult + ')');
+    assert(hot.waterFloorPerDayL === 2.3,
+      'so that day\u2019s floor is 2.3 L, not 1.5 L (got ' + hot.waterFloorPerDayL + ')');
+    assert(hot.humanWater === 2.3 && hot.waterFloorApplied === true,
+      'and the person is planned at the scaled floor (got ' + hot.humanWater + ' L)');
+    assert(hot.humanWater > mild.humanWater,
+      'which is more than the cool day plans (hot ' + hot.humanWater + ' L vs mild ' + mild.humanWater + ' L)');
+
+    // ALTITUDE — the 4,000 m tier, same rule, no new constant.
+    const high = run(withHuman(), Object.assign({}, LONG_DAY, { altitudeM: 4000 }));
+    assert(high.waterFloorMult === 1.25 && high.waterFloorPerDayL === 1.9,
+      'a 4,000 m day scales the floor by the altitude tier (got ' + high.waterFloorPerDayL
+        + ' L \u00d7 ' + high.waterFloorMult + ')');
+
+    // NO RESUPPLY — four days carried with no tagged stop is a 1.3\u00d7 stretch;
+    // a stop halfway leaves two days, and the plan says which it saw.
+    const noStops = run(withHuman(), { duration: 11, resupplyDays: 4, activity: 'hike', intensity: 'low', temperature: 'mild', userWeight: 68 });
+    assert(noStops.waterFloorMult === 1.3,
+      'four un-resupplied days cap the stretch multiplier (got ' + noStops.waterFloorMult + ')');
+    assert(noStops.waterFloorPerDayL === 2,
+      'so the per-day floor is 1.5 \u00d7 1.3, to the printed 0.1 L (got ' + noStops.waterFloorPerDayL + ')');
+    const halves = run(withHuman(), {
+      duration: 11, resupplyDays: 4, activity: 'hike', intensity: 'low', temperature: 'mild', userWeight: 68,
+      resupplyStops: [{ fraction: 0.5, wpId: 'wp-1' }],
+    });
+    assert(halves.waterFloorMult === 1.1,
+      'a stop halfway leaves a two-day stretch, not four (got ' + halves.waterFloorMult + ')');
+    assert(halves.tripDays === 4 && halves.waterFloorApplied === false,
+      'and a multi-day figure already above that floor is unchanged by it ('
+        + halves.tripDays + ' days, ' + halves.humanWater + ' L vs floor '
+        + halves.waterFloorPerDayL + ' L/day, applied ' + halves.waterFloorApplied + ')');
+
+    // …AND IT IS STILL A FLOOR: a figure above it is exactly the figure it was.
+    const plainFour = run(withHuman(true), { duration: 11, resupplyDays: 4, activity: 'hike', intensity: 'low', temperature: 'mild', userWeight: 68 });
+    assert(noStops.humanWater === plainFour.humanWater,
+      'a figure above the scaled floor is untouched (floor ' + noStops.humanWater
+        + ' L vs no floor ' + plainFour.humanWater + ' L)');
+
+    // THE DOG RIDES THE SAME MULTIPLIERS — one floor rule for the party.
+    const dogFloorConfig = Object.assign({}, NUTRITION_CONFIG, {
+      human: baseHuman,
+      dog: Object.assign({}, NUTRITION_CONFIG.dog, { minAwakeDayMlPerKg: 45, minAwakeDayHours: 6 }),
+    });
+    const dogRun = (extra) => run(dogFloorConfig, Object.assign({
+      duration: 11, activeHours: 1, activity: 'hike', intensity: 'low', temperature: 'mild', userWeight: 68,
+      participants: [{ id: 'sora', name: 'Sora', type: 'pet', weight: 8, selected: true }],
+    }, extra || {}));
+    const dogMild = dogRun();
+    const dogHot = dogRun({ temperature: 'hot' });
+    assert(dogMild.petWater === 0.4 && dogHot.petWater === 0.6,
+      'a dog\u2019s floor scales with the same heat tier (mild ' + dogMild.petWater
+        + ' L vs hot ' + dogHot.petWater + ' L)');
+  })();
+
   // In-trip: an overnight trip is TWO days, and BOTH are part-days (walk in,
   // walk out) on a full 24h clock — 16h walking, 32h resting.
   const twoDays = calc({ durationDays: 2, activity: 'hike', durationSource: 'overnight' });
