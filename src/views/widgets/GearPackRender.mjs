@@ -2778,7 +2778,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         // Embedded clear ✕: absolutely positioned over the input's reserved
         // right padding (the canonical input reserves 40px), so it travels
         // with the search component instead of sitting between bar items.
-        '<button type="button" class="gp-qa-clear" hidden aria-label="Clear search">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg>' + '</button>' +
+        '<button type="button" class="gp-qa-clear" hidden aria-label="' + _esc(_gprT('common.clearSearch', 'Clear search')) + '">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg>' + '</button>' +
       '</div>' +
       // Trip-fit toggle (user request): the search field's OWN trailing pill —
       // the same control group, not a separate button beside it (user request:
@@ -2788,7 +2788,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
       // GearKit.matchForBandActivity; OFF shows the whole closet. State lives in
       // the widget (td_gear_qa_relevance); this builder only ships the shell the
       // mount paints.
-      '<button type="button" class="gp-qa-rel" data-gp-qa-rel aria-pressed="true" title="Only gear that fits this trip’s activity and temperature" aria-label="For this trip — only gear that fits this trip’s activity and temperature"><span class="gp-ui-ico" aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg>' + '</span> For this trip</button>' +
+      '<button type="button" class="gp-qa-rel" data-gp-qa-rel aria-pressed="true" title="' + _esc(_gprT('widget.gearpack.forThisTripHint', 'Only gear that fits this trip’s activity and temperature')) + '" aria-label="' + _esc(_gprT('widget.gearpack.forThisTripAria', 'For this trip — only gear that fits this trip’s activity and temperature')) + '"><span class="gp-ui-ico" aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg>' + '</span> For this trip</button>' +
       '<div class="gp-qa-results" hidden>' +
         '<div class="gp-qa-empty" hidden>No matching items in your gear closet.</div>' +
       '</div>' +
@@ -2809,10 +2809,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
     } catch (_) {}
     var html = '';
     if (closetOn) {
-      html += '<button type="button" class="gp-qa-panel" data-gp-action="open-gear-closet" title="Open your full Gear Closet" aria-label="Open your full Gear Closet"><span aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path><path d="M12 8v10"></path></svg>' + '</span></button>';
+      html += '<button type="button" class="gp-qa-panel" data-gp-action="open-gear-closet" title="' + _esc(_gprT('widget.gearpack.openGearCloset', 'Open your full Gear Closet')) + '" aria-label="' + _esc(_gprT('widget.gearpack.openGearCloset', 'Open your full Gear Closet')) + '"><span aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path><path d="M12 8v10"></path></svg>' + '</span></button>';
     }
     if (optimizerOn) {
-      html += '<button type="button" class="gp-qa-panel" data-gp-action="open-gear-optimizer" title="Open the full Gear Optimizer matrix" aria-label="Open the full Gear Optimizer matrix"><span aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"></path><path d="M19.4 15a1 1 0 0 0 .2 1.1l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1 1 0 0 0-1.1-.2 1 1 0 0 0-.6.9V20a2 2 0 1 1-4 0v-.2a1 1 0 0 0-.7-.9 1 1 0 0 0-1.1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1 1 0 0 0 .2-1.1 1 1 0 0 0-.9-.6H4a2 2 0 1 1 0-4h.2a1 1 0 0 0 .9-.7 1 1 0 0 0-.2-1.1l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1 1 0 0 0 1.1.2h.1a1 1 0 0 0 .6-.9V4a2 2 0 1 1 4 0v.2a1 1 0 0 0 .6.9 1 1 0 0 0 1.1-.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1 1 0 0 0-.2 1.1v.1a1 1 0 0 0 .9.6H20a2 2 0 1 1 0 4h-.2a1 1 0 0 0-.9.6z"></path></svg>' + '</span></button>';
+      html += '<button type="button" class="gp-qa-panel" data-gp-action="open-gear-optimizer" title="' + _esc(_gprT('widget.gearpack.openGearOptimizer', 'Open the full Gear Optimizer matrix')) + '" aria-label="' + _esc(_gprT('widget.gearpack.openGearOptimizer', 'Open the full Gear Optimizer matrix')) + '"><span aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"></path><path d="M19.4 15a1 1 0 0 0 .2 1.1l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1 1 0 0 0-1.1-.2 1 1 0 0 0-.6.9V20a2 2 0 1 1-4 0v-.2a1 1 0 0 0-.7-.9 1 1 0 0 0-1.1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1 1 0 0 0 .2-1.1 1 1 0 0 0-.9-.6H4a2 2 0 1 1 0-4h.2a1 1 0 0 0 .9-.7 1 1 0 0 0-.2-1.1l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1 1 0 0 0 1.1.2h.1a1 1 0 0 0 .6-.9V4a2 2 0 1 1 4 0v.2a1 1 0 0 0 .6.9 1 1 0 0 0 1.1-.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1 1 0 0 0-.2 1.1v.1a1 1 0 0 0 .9.6H20a2 2 0 1 1 0 4h-.2a1 1 0 0 0-.9.6z"></path></svg>' + '</span></button>';
     }
     return html;
   }
@@ -2917,7 +2917,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
            badge repeating the same count beside it is the duplication that block
            replaced (user request). The v1 card still passes its own badge. */
         (metaTxt ? '<span class="w-meta' + metaCls + '">' + metaTxt + '</span>' : '') +
-        (showEditBtn ? '<span class="widget-actions"><button type="button" class="gp-summary-edit-btn" data-gp-action="edit-pack" aria-label="Edit pack list">&#9999;&#65039; Edit Pack</button></span>' : '') +
+        (showEditBtn ? '<span class="widget-actions"><button type="button" class="gp-summary-edit-btn" data-gp-action="edit-pack" aria-label="' + _esc(_gprT('widget.gearpack.editPackListAria', 'Edit pack list')) + '">&#9999;&#65039; ' + _esc(_gprT('widget.gearpack.editPack', 'Edit Pack')) + '</button></span>' : '') +
       '</div>' +
       // Mini version (data-widget-state="mini") — the collapsed reading, shown
       // when the card is collapsed in a secondary-grid slot (the AT canvas

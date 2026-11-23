@@ -188,7 +188,7 @@ function _buildHtml(slotIdx) {
     if (entry && typeof entry === 'object') titleText = entry[locale] || entry.en || titleText;
     else if (typeof entry === 'string') titleText = entry;
   } catch (_) {}
-  var h = window.BaseWidget.header('💎', titleText + ' <span class="widget-dev-badge" aria-label="Developer only">DEV ONLY</span>', null, { titleId: 'sponsor-title' });
+  var h = window.BaseWidget.header('💎', titleText + ' <span class="widget-dev-badge" aria-label="' + ((window.globalT&&window.globalT('common.devOnly')!=='common.devOnly')?window.globalT('common.devOnly'):'Developer only') + '">DEV ONLY</span>', null, { titleId: 'sponsor-title' });
 
   var miniPreview = '<div class="widget-mini-preview sp-mini" style="--item-accent:' + _esc(s.accent || '#06b6d4') + ';">' +
     '<div class="sp-mini-ico" aria-hidden="true">💎</div>' +
@@ -197,7 +197,7 @@ function _buildHtml(slotIdx) {
   '</div>';
 
   var body =
-    '<div class="sp-compact-card" id="compact-card" data-sp-index="' + slotIdx + '" data-sp-img="' + (_safeUrl(s.image) ? 'present' : 'missing') + '" style="--item-accent:' + _esc(s.accent || '#06b6d4') + ';" role="region" aria-label="Sponsored gear recommendation">' +
+    '<div class="sp-compact-card" id="compact-card" data-sp-index="' + slotIdx + '" data-sp-img="' + (_safeUrl(s.image) ? 'present' : 'missing') + '" style="--item-accent:' + _esc(s.accent || '#06b6d4') + ';" role="region" aria-label="' + _esc((window.globalT&&window.globalT('widget.sponsor.recommendationAria')!=='widget.sponsor.recommendationAria')?window.globalT('widget.sponsor.recommendationAria'):'Sponsored gear recommendation') + '">' +
       '<div>' +
         '<div class="sp-compact-top">' +
           '<span class="sp-compact-brand">' + _esc(s.brand) + '</span>' +
