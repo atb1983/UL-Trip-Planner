@@ -2252,6 +2252,62 @@ async function runTests() {
       'dashboard summary has no confirm bar or interactive checklist');
   });
 
+  await tester.group('resuming a CONFIRMED trip does not edit its gear checklist', (t) => {
+    // User report 2026-11-23: "when I resume the trip it says Gear closet items
+    // updated toast. why is that? what are you updating my gear checklist if I
+    // confirmed already the gear pack? and why if I confirmed the gear pack,
+    // next time we resume it shows as not confirmed?"
+    //
+    // The mount-time repairs (`_gpRunGovernancePasses`) ran regardless of the
+    // confirmation, and every one of them edits rows through
+    // `gearPackChecklistMutation`, which FORCES the confirmation open because a
+    // mutation is normally the user's own edit. So resuming a trip deleted its
+    // own rows and then asked the user to confirm the same pack again.
+    const seed = {
+      'td_shell_designer_draft': '{"origin":"Sierra"}',
+      'td_gear_checklist': JSON.stringify({ 'Water Carry 2.7L': true, 'Ghost Tent': true }),
+      // A packed row whose closet item has since been deleted — the closet-drift
+      // purge's target — recorded as owned by the snapshot so the purge would
+      // take it.
+      'td_gear_pack_snapshot': JSON.stringify({ items: { 'Ghost Tent': 900 }, layers: { 'Ghost Tent': 'shelter' } }),
+    };
+    const confirmedStorage = Object.assign({}, seed, {
+      'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'active' }),
+    });
+    const sb = buildSandbox({ storage: confirmedStorage });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+    const after = JSON.parse(sb.sandbox.window.localStorage.getItem('td_gear_checklist') || '{}');
+    t.assert(after['Water Carry 2.7L'] === true && after['Ghost Tent'] === true,
+      'a confirmed pack keeps every row it was confirmed with (got ' + JSON.stringify(after) + ')');
+    let cs = {};
+    try { cs = JSON.parse(sb.sandbox.window.localStorage.getItem('td_active_trip_confirm_state') || '{}'); } catch (_) {}
+    t.assert(cs.packedComplete === true,
+      '…and the confirmation survives the mount (got ' + JSON.stringify(cs) + ')');
+    t.assert(slot._innerHTML.indexOf('gp-confirm-wrap') === -1,
+      '…so the card still renders as confirmed instead of re-asking');
+
+    // The SAME data on an UNCONFIRMED pack still repairs: the gate is the
+    // confirmation, not a dead path.
+    const openStorage = Object.assign({}, seed, {
+      'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
+    });
+    const open = buildSandbox({ storage: openStorage });
+    vm.runInContext(stripEsm(mjsSrc), open.sandbox);
+    const openSlot = buildMockSlot();
+    open.sandbox.window.mountGearPackWidget(openSlot, { showConfirm: true });
+    const openAfter = JSON.parse(open.sandbox.window.localStorage.getItem('td_gear_checklist') || '{}');
+    t.assert(openAfter['Ghost Tent'] === undefined,
+      'an unconfirmed mount still drops the row of a deleted closet item (got '
+        + JSON.stringify(openAfter) + ')');
+
+    // …and the gate lives at the TOP of the pass list, so no future pass can be
+    // added below the freeze and quietly edit a confirmed pack again.
+    t.assert(/function _gpRunGovernancePasses\(\)\s*\{[\s\S]{0,6000}?if \(_gearPackFrozen\(\)\) return;/.test(mjsSrc),
+      'the mount-time repairs consult the freeze before the first pass');
+  });
+
   await tester.group('Everything-else grid: Gear Pack is ALWAYS the compact read-only summary (user request)', (t) => {
     // The user request: "Gear pack widget if shown in everything else it
     // should be shown in non editable mode, so it is smaller." Even with a
