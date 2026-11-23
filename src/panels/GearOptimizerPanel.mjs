@@ -2625,7 +2625,7 @@
   function _itemVisual(item, fallbackIco) {
     var fallback = _esc((item && item.emoji) || (item && item.icon) || fallbackIco || '📦');
     if (item && item.photo) {
-      return '<img class="gop-c-img" src="' + _escAttr(item.photo) + '" data-gop-visual-fallback="' + _escAttr(fallback) + '" alt="" loading="lazy" />';
+      return '<img class="gop-c-img" src="' + _escAttr(item.photo) + '" data-gop-visual-fallback="' + _escAttr(fallback) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />';
     }
     return fallback;
   }
