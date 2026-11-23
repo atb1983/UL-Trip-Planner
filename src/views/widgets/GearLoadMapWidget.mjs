@@ -75,7 +75,7 @@
  * segment or legend entry FILTERS the panel.
  */
 
-import { _esc, _fmtWt, _getGearItems, _getPackedState, _isCarryItem, _mergeGhostRows, gearRowWeight, _layer, _hasCompanionPet } from '/js/widgets/GearPackCore.mjs';
+import { _esc, _fmtWt, _getGearItems, _getPackedState, _isCarryItem, _mergeGhostRows, gearRowWeight, _layer, _hasCompanionPet, gearPackPackedExtraRows } from '/js/widgets/GearPackCore.mjs';
 import { _packSummaryModel } from '/js/widgets/GearPackRender.mjs';
 import { assignPackZone, assignPackShape, packZoneSource, isPackZone, attachmentZoneIds, derivableZoneIds, PACK_BANDS, PACK_GUIDANCE, PACK_ZONES } from '/js/widgets/GearPackZones.mjs';
 import { resolveText } from '/js/i18n-bridge.mjs';
@@ -306,6 +306,20 @@ function buildModel(over) {
        role from `_countsAs` (so a ghost packed as WORN lands in the worn bucket),
        and `gearRowWeight` reads the weight recorded at pack time. */
     try { _mergeGhostRows(items); } catch (_) { /* a bare harness with no ghost store keeps the plain list */ }
+    /* …and the rows that live ONLY on the checklist: the Hydration & Nutrition
+       plan's Water Carry, Electrolyte Tabs, pet water and pet food. They are
+       re-derived on every render and are neither closet rows nor ghosts, so the
+       population above cannot hold them and the map drew a bag whose own
+       checklist listed three litres of water it never placed (user request
+       2026-11-23: "we need to include packed hydration and nutrition elements in
+       the how to pack section too"). The pack PUBLISHES the rows it drew that are
+       packed and absent from a caller's list (`gearPackPackedExtraRows`, the same
+       seam the weight cards and the summary use), so this is the owner's answer
+       rather than a second derivation of the plan. */
+    try {
+      var publishedExtraRows = gearPackPackedExtraRows(items) || [];
+      if (publishedExtraRows.length) items = items.concat(publishedExtraRows);
+    } catch (_) { /* the merged list is already the answer */ }
     var packed = {};
     /* The catch cleared `items` rather than `packed`, so a storage read that
        threw emptied the POPULATION and reported "No pack yet" for a closet that

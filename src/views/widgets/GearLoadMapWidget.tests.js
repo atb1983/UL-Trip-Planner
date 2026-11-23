@@ -272,6 +272,19 @@ const run = async () => {
       'and never names the pack key itself \u2014 one owner for the ghost store');
     ok(/try \{ _mergeGhostRows\(items\); \}/.test(SRC),
       'the merge runs on the checklist population, guarded so a bare harness still renders');
+    /* ── …and the PLAN's rows, which are neither closet rows nor ghosts ─────
+       The Hydration & Nutrition plan re-derives Water Carry / Electrolyte Tabs /
+       pet water / pet food on every render, so they live only on the checklist:
+       the map drew a bag whose own checklist listed three litres of water it
+       never placed (user request 2026-11-23: "we need to include packed
+       hydration and nutrition elements in the how to pack section too"). They
+       come from the pack's published seam, like every other weight surface. */
+    ok(/import \{[^}]*gearPackPackedExtraRows[^}]*\} from '\/js\/widgets\/GearPackCore\.mjs'/.test(SRC),
+      "the map imports the pack's published packed rows");
+    ok(/gearPackPackedExtraRows\(items\)/.test(SRC),
+      'and appends them to the population it draws, so the plan is placed and weighed');
+    ok(!/td_gear_checklist[^\n]*gearPackPackedExtraRows/.test(SRC),
+      '…without re-reading a pack key itself \u2014 one owner for the checklist');
     console.log('  \u2713 the population is the checklist\u2019s: packed not-in-closet rows are drawn, and marked');
   }
 
