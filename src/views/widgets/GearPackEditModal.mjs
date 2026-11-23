@@ -451,13 +451,20 @@ function injectGearPackEditModalStyles(doc) {
        Done button, so the confirm column does not need its 200px hold for a CTA
        caption — letting it shrink keeps the progress line the wide element. */
     '.gp-em-foot--review .gw-confirm-wrap{min-width:0;} ' +
-    '.gp-em-dw{display:flex;flex-direction:column;gap:10px;padding:12px;} .gp-em-dw-scope{font-size:10px;color:var(--text-tertiary,#94a3b8);} ' +
+    /* THE DEAD-WEIGHT LIST IS A LIST, NOT A DECK OF CARDS: it runs to two dozen
+   rows in five groups, and every gap between them was height the reader had to
+   scroll past to reach the next group (user request 2026-11-23: "reduce wasted
+   height"). The 6px gaps and 12px frame were chosen for a three-row card. The
+   ROW's touch target is untouched — it is the 44px verdict pill inside it,
+   which keeps its `min-height`; only the padding and the gaps around it
+   shrink. */
+    '.gp-em-dw{display:flex;flex-direction:column;gap:6px;padding:8px 10px;} .gp-em-dw-scope{font-size:10px;line-height:1.2;margin:0;color:var(--text-tertiary,#94a3b8);} ' +
     // ROW HEIGHT IS THE CONTROL, NOT THE PADDING. The verdict pill is a 44px
     // touch target (AGENTS §5.2), so 8px of row padding above and below it was
     // 16px of empty space around a 14px line — measured at 62px per row. 2px
     // vertical padding leaves the row at 48px with every target unchanged
     // (measured), which is 14px back per row on a list that runs to seventeen.
-    '.gp-em-dw-row{display:flex;align-items:center;gap:8px;padding:2px 10px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);} .gp-em-dw-ico{font-size:15px;line-height:1;flex:0 0 auto;} .gp-em-dw-ico img{display:block;width:17px;height:17px;object-fit:cover;border-radius:4px;} .gp-em-dw-label{flex:1;min-width:0;display:flex;align-items:center;gap:6px;} .gp-em-dw-label>.gp-badge{flex:0 0 auto;} .gp-em-dw-name{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:750;} .gp-em-dw-wt{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);flex:0 0 auto;} ' +
+    '.gp-em-dw-row{display:flex;align-items:center;gap:6px;padding:0 10px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);} .gp-em-dw-ico{font-size:15px;line-height:1;flex:0 0 auto;} .gp-em-dw-ico img{display:block;width:17px;height:17px;object-fit:cover;border-radius:4px;} .gp-em-dw-label{flex:1;min-width:0;display:flex;align-items:center;gap:6px;} .gp-em-dw-label>.gp-badge{flex:0 0 auto;} .gp-em-dw-name{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:750;} .gp-em-dw-wt{font-size:10.5px;font-weight:700;color:var(--text-tertiary,#94a3b8);flex:0 0 auto;} ' +
     // The next-trip TIP is the one line here that asks for an ACTION, so it is
     // toned like a hint (accent, left rule) rather than like the amber summary
     // bar directly above it: two amber blocks in a row would read as the same
@@ -470,7 +477,7 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-dw-sort:hover{filter:brightness(1.2);} ' +
     '.gp-em-dw-sort:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
     '@media (max-width:720px),(pointer:coarse){.gp-em-dw-sort{min-height:44px;padding:6px 12px;}} ' +
-    '.gp-em-dw-toggle{margin:0;width:auto;min-height:44px;display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;padding:4px 10px;border-radius:8px;border:1px solid rgba(16,185,129,0.4);background:rgba(16,185,129,0.12);color:#6ee7b7;font:inherit;font-size:9px;font-weight:800;cursor:pointer;transition:all 0.15s ease;} .gp-em-dw-toggle.unused{border-color:rgba(239,68,68,0.45);background:rgba(239,68,68,0.12);color:#fca5a5;} .gp-em-dw-toggle:hover{filter:brightness(1.15);} .gp-em-dw-tag{flex:0 0 auto;font-size:9px;font-weight:800;padding:3px 8px;border-radius:99px;} .gp-em-dw-tag.used{color:#6ee7b7;background:rgba(16,185,129,0.12);} .gp-em-dw-tag.unused{color:#fca5a5;background:rgba(239,68,68,0.12);} .gp-em-dw-tag{display:inline-flex;align-items:center;gap:4px;} .gp-em-dw-empty{font-size:11px;color:var(--text-tertiary,#94a3b8);padding:16px 12px;text-align:center;} ' +
+    '.gp-em-dw-toggle{margin:0;width:auto;min-height:44px;display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;padding:0 10px;border-radius:8px;border:1px solid rgba(16,185,129,0.4);background:rgba(16,185,129,0.12);color:#6ee7b7;font:inherit;font-size:9px;font-weight:800;cursor:pointer;transition:all 0.15s ease;} .gp-em-dw-toggle.unused{border-color:rgba(239,68,68,0.45);background:rgba(239,68,68,0.12);color:#fca5a5;} .gp-em-dw-toggle:hover{filter:brightness(1.15);} .gp-em-dw-tag{flex:0 0 auto;font-size:9px;font-weight:800;padding:3px 8px;border-radius:99px;} .gp-em-dw-tag.used{color:#6ee7b7;background:rgba(16,185,129,0.12);} .gp-em-dw-tag.unused{color:#fca5a5;background:rgba(239,68,68,0.12);} .gp-em-dw-tag{display:inline-flex;align-items:center;gap:4px;} .gp-em-dw-empty{font-size:11px;color:var(--text-tertiary,#94a3b8);padding:16px 12px;text-align:center;} ' +
     // The note door and its editor. The door keeps the toggle's box (44px) so
     // the row's two controls share one baseline, and it is QUIETER than the
     // verdict: marking used/unused is the decision, the note explains it.
@@ -488,13 +495,13 @@ function injectGearPackEditModalStyles(doc) {
     '.gp-em-dw-note-save:hover{filter:brightness(1.12);} ' +
     '.gp-em-dw-note-cancel{color:var(--text-secondary,#94a3b8);} ' +
     '.gp-em-dw-note-save:focus-visible,.gp-em-dw-note-cancel:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
-    '.gp-em-dw-group{display:flex;flex-direction:column;gap:6px;} ' +
-    '.gp-em-dw-group-hd{display:flex;align-items:center;gap:7px;margin:2px 0 0;padding:0 2px;font-size:10px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:var(--text-tertiary,#94a3b8);} ' +
+    '.gp-em-dw-group{display:flex;flex-direction:column;gap:4px;} ' +
+    '.gp-em-dw-group-hd{display:flex;align-items:center;gap:7px;margin:0;padding:0 2px;line-height:1.15;font-size:10px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:var(--text-tertiary,#94a3b8);} ' +
     '.gp-em-dw-group-ico{font-size:13px;line-height:1;flex:0 0 auto;} ' +
     '.gp-em-dw-group-name{color:var(--text-secondary,#cbd5e1);} ' +
     '.gp-em-dw-group-meta{margin-left:auto;font-weight:700;letter-spacing:0.2px;text-transform:none;} ' +
     '.gp-em-dw-group-dead{color:#fca5a5;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.32);border-radius:99px;padding:2px 7px;letter-spacing:0.2px;text-transform:none;} ' +
-    '.gp-em-dw-group-rows{display:flex;flex-direction:column;gap:6px;} ' +
+    '.gp-em-dw-group-rows{display:flex;flex-direction:column;gap:3px;} ' +
     '.gp-em-dw-row{position:relative;cursor:pointer;} ' +
     '.gp-em-dw-row:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;} ' +
     /* ── The dead-weight companion card ─────────────────────────────────────
