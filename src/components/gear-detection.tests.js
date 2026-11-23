@@ -271,7 +271,37 @@ function run() {
     assert.ok(sl.tags.indexOf('sleeveless') !== -1, 'sleeveless extracted as tag');
   }
 
-  console.log('gear-detection.tests.js: 89 assertions passed');
+  // Generic bags should not be misclassified as tents/shelter.
+  {
+    const bikeBag = det.detect('Bike Decathlon Black Bag 35l');
+    assert.equal(bikeBag.category, 'Other 📦', 'generic bike bag is Other, not tent');
+    const bottleBag = det.detect('Bike Bottle Bag');
+    assert.equal(bottleBag.category, 'Other 📦', 'generic bottle bag is Other, not tent');
+  }
+
+  // Shelter subcategory detection.
+  {
+    const stakes = det.detect('Tent Stakes - Orange Stakes UL 1x');
+    assert.equal(stakes.category, 'Shelter ⛺', 'stakes are shelter');
+    assert.equal(stakes.subCategory, 'Stakes', 'stakes filed under Stakes');
+    const footprint = det.detect('Lanshan 1 PRO tent Polycro - Plastic footprint');
+    assert.equal(footprint.subCategory, 'Groundsheet', 'polycro footprint is Groundsheet');
+    assert.equal(det.detect('Lanshan 1 PRO tent Footprint').subCategory, 'Groundsheet', 'footprint is Groundsheet');
+    const tarp = det.detect('Tarp Camo - Poncho 3 in 1 - 230x15');
+    assert.equal(tarp.category, 'Shelter ⛺', 'tarp poncho is shelter');
+    assert.equal(tarp.subCategory, 'Tarp', 'tarp poncho filed as Tarp');
+    assert.equal(det.detect('Bag - Tent Stakes + Spade').subCategory, 'Stakes', 'stakes bag filed as Stakes');
+    assert.equal(det.detect('Bag - Cords and Guylines').subCategory, 'Stakes', 'guylines filed as Stakes');
+  }
+
+  // Sleep liner is an accessory, not a bag.
+  {
+    const liner = det.detect('AEGISMAX Thermolite Warm 5 Degrees Celsius Sleeping Bag Liner');
+    assert.equal(liner.category, 'Sleep 🛌', 'sleeping bag liner is Sleep');
+    assert.equal(liner.subCategory, 'Accessories', 'sleeping bag liner is Accessories');
+  }
+
+  console.log('gear-detection.tests.js: 101 assertions passed');
 }
 
 if (require.main === module) run();

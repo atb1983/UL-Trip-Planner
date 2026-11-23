@@ -66,6 +66,11 @@
   // ─────────────────────────────────────────────────────────────────────
   var CATEGORY_RULES = [
     {
+      category: 'Sleep 🛌', subCategory: 'Accessories', weightType: 0,
+      tags: ['sleep', 'insulation'],
+      regex: /sleeping bag liner|sleep liner/i
+    },
+    {
       category: 'Sleep 🛌', subCategory: 'Bag', weightType: 0, bestForTemp: 'range0_2',
       tags: ['sleep', 'insulation'],
       regex: /sleeping bag|mummy|quilt|down bag|topquilt|underquilt|sleep sack|liner bag/i
@@ -76,9 +81,29 @@
       regex: /\bpad\b|\bmat\b|mattress|neoair|xlite|xtherm|tensor|pillow|zlite|switchback|flexmat|air pad|foam pad|sleeping pad/i
     },
     {
+      category: 'Shelter ⛺', subCategory: 'Groundsheet', weightType: 0,
+      tags: ['sleep', 'shelter'],
+      regex: /footprint|groundsheet|ground sheet|polycro|tyvek/i
+    },
+    {
+      category: 'Shelter ⛺', subCategory: 'Stakes', weightType: 0,
+      tags: ['sleep', 'shelter'],
+      regex: /\bstakes?\b|\btent stakes?\b|\bpegs?\b|\bshepherd'?s? hooks?\b|\bguylines?\b|\bguy lines?\b|\bshock cords?\b|\bcords?\b|\bclips?\b|\btensioners?\b/i
+    },
+    {
+      category: 'Shelter ⛺', subCategory: 'Bivy', weightType: 0,
+      tags: ['sleep', 'shelter'],
+      regex: /\bbivy\b|\bbivvy\b/i
+    },
+    {
+      category: 'Shelter ⛺', subCategory: 'Tarp', weightType: 0,
+      tags: ['sleep', 'shelter'],
+      regex: /\btarp\b|tarptent|tarp tent/i
+    },
+    {
       category: 'Shelter ⛺', subCategory: 'Tent', weightType: 0,
       tags: ['sleep', 'shelter'],
-      regex: /tent|tarp|bivy|bivvy|hubba|duplex|triplex|altaplex|palace|fly creek|copper spur|zpacks|shelter|pyramid|\bmid\b|tarptent|tarp tent|footprint|groundsheet|ground sheet|polycro|tyvek|tent pole|stake/i
+      regex: /\btent\b|hubba|duplex|triplex|altaplex|palace|fly creek|copper spur|zpacks|\bshelter\b|pyramid|\bmid\b|tent pole/i
     },
     {
       category: 'Essentials 🧭', weightType: 0,
@@ -115,7 +140,15 @@
     {
       category: 'Essentials 🧭', weightType: 0,
       tags: ['essentials', 'carry'],
-      regex: /backpack|pack|duffel|rucksack|daypack|stuff sack|dry bag|dry sack|fanny pack|hip pack|chest pack|shoulder pocket|pod|compression sack|haul bag|bag/i
+      regex: /backpack|pack|duffel|rucksack|daypack|stuff sack|dry bag|dry sack|fanny pack|hip pack|chest pack|shoulder pocket|pod|compression sack|haul bag/i
+    },
+    {
+      // Generic "bag" catch-all: avoid misclassifying ordinary bags as tents.
+      // Specialized bags (sleeping/bear/dry/stuff/fanny/pack liner etc.) are
+      // matched by earlier rules.
+      category: 'Other 📦', weightType: 0,
+      tags: [],
+      regex: /\bbag\b/i
     },
     // Clothing is split by subcategory (first match wins): Shell / Bottoms /
     // Socks / Shoes / Gloves / Accessories, with Active Layer as the base
