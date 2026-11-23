@@ -737,11 +737,6 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       txt = _t('widget.hydration.packLineMissing', 'Not in your gear pack yet — add it in the planner');
       cls = ' is-missing';
     }
-    // The counter badge: the same verdict as a number, so the pill can be read
-    // at a glance without parsing the sentence. aria-hidden because the text it
-    // duplicates is right beside it (and lands in the button's aria-label).
-    var countHtml = '<span class="ht-pack-count" data-ht-pack-count="' + sync.packed + '/' + sync.total + '" aria-hidden="true">'
-      + sync.packed + '/' + sync.total + '</span>';
     // Same label the full planner's pack CTA uses — one doorway, one name.
     var openLabel = _t('widget.hydration.packOpenPackAria', 'Open the Gear Pack');
     var openAria = openLabel + ' — ' + txt;
@@ -751,7 +746,6 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       + ' title="' + _esc(openLabel) + '" aria-label="' + _esc(openAria) + '">'
       + '<span class="ht-pack-ico" aria-hidden="true">' + _ico('svgPack') + '</span>'
       + '<span class="ht-pack-status-txt">' + _esc(txt) + '</span>'
-      + countHtml
       + '<span class="ht-pack-chev" aria-hidden="true">›</span>'
       + '</button>';
   }
