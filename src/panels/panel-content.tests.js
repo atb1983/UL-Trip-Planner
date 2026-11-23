@@ -6617,8 +6617,8 @@ async function runTests() {
 
     // Coverage matrix: one row per engine band × 4 canonical activities.
     const cov = gcObj._recoCoverage(items, GK);
-    t.assert(Array.isArray(cov.rows) && cov.rows.length === 8 && cov.total === 32,
-      'coverage model builds an 8-band × 4-activity Clothing matrix (32 cells)');
+    t.assert(Array.isArray(cov.rows) && cov.rows.length === 9 && cov.total === 36,
+      'coverage model builds a 9-band × 4-activity Clothing matrix (36 cells)');
     t.assert(typeof cov.covered === 'number' && typeof cov.gap === 'number' && cov.covered + cov.partial + cov.gap === cov.total,
       'coverage tallies sum to the cell total');
 
@@ -12708,13 +12708,13 @@ async function runTests() {
         'the catalog half and the ladder half agree: a day trip is offered no stove from either');
     }
 
-    // 11. Activity filter: filtering to one activity renders its 8 rows and
+    // 11. Activity filter: filtering to one activity renders its 9 rows and
     //     hides the redundant group headers.
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { localStorage: ls({ 'td_gop_mode': 'recommended', 'td_gop_act': 'hiking' }) }));
       const html = win.GearOptimizerPanel.getContent({});
-      t.assert((html.match(/gop-rule-row/g) || []).length === 8,
-        'filtering to one activity renders 8 rows (got ' + (html.match(/gop-rule-row/g) || []).length + ')');
+      t.assert((html.match(/gop-rule-row/g) || []).length === 9,
+        'filtering to one activity renders 9 rows (got ' + (html.match(/gop-rule-row/g) || []).length + ')');
       t.assert((html.match(/gop-temp-group/g) || []).length === 0,
         'filtered mode hides the redundant group headers');
     }
@@ -14092,8 +14092,8 @@ async function runTests() {
         return s.replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&');
       };
       const groups = slot.querySelectorAll('.gop-temp-group');
-      t.assert(groups.length === 8 && txt(groups[0]).indexOf('>18°C') !== -1,
-        'saved Warmest first survives reload (first band is >18°C)');
+      t.assert(groups.length === 9 && txt(groups[0]).indexOf('>20°C') !== -1,
+        'saved Warmest first survives reload (first band is >20°C)');
       const rows = slot.querySelectorAll('.gop-rule-row');
       t.assert(txt(rows[0]).indexOf('Cycling') !== -1,
         'saved A–Z activity sort survives reload (first row is Cycling)');
@@ -14400,7 +14400,7 @@ async function runTests() {
       const allRows = slot.querySelectorAll('.gop-rule-row');
       for (const r of allRows) {
         const s = rowText(r);
-        if (s.indexOf('>18°C') !== -1 || s.indexOf('15–18°C') !== -1) warmRows.push(s);
+        if (s.indexOf('>20°C') !== -1 || s.indexOf('15–18°C') !== -1) warmRows.push(s);
       }
       t.assert(warmRows.length >= 2, 'found the warm (gt18 + 15–18) Hiking rows (got ' + warmRows.length + ')');
       const warmTxt = warmRows.join(' || ');
@@ -18028,8 +18028,10 @@ async function runTests() {
       t.assert(completeHits <= 1,
         'the completed score dialog states its verdict once (got ' + completeHits + ')');
       const scoreSrc = fs.readFileSync(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
-      t.assert(/if \(!partial && !gaps\) \{[\s\S]{0,400}?coverageAllBands/.test(scoreSrc),
-        'an all-covered coverage dialog collapses its band list into one statement instead of a heading plus eight identical rows');
+      // The window is generous on purpose: the branch IS the contract, the exact
+      // byte distance to the icon inside it is not.
+      t.assert(/if \(!partial && !gaps\) \{[\s\S]{0,2000}?coverageAllBands/.test(scoreSrc),
+        'an all-covered coverage dialog collapses its band list into one statement instead of a heading plus one row per band');
       slot.querySelector('#btn-done-score-details').dispatchEvent(evt('click', { target: slot.querySelector('#btn-done-score-details') }));
       t.assert(scoreModal.hasAttribute('hidden'), 'Done closes the score details dialog');
       // Switching to Manual with the sim ON keeps the drawer open.
@@ -20501,12 +20503,12 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
     let shirtRows = 0;
     for (const r of rows) {
       const s = rowText(r);
-      if (s.indexOf('>18°C') !== -1) gt18Row = r;
+      if (s.indexOf('>20°C') !== -1) gt18Row = r;
       if (s.indexOf('0–2°C') !== -1) coldRow = r;
       if (s.indexOf('T-Shirt') !== -1) shirtRows++;
     }
     t.assert(gt18Row !== null && rowText(gt18Row).indexOf('T-Shirt') !== -1,
-      'the gt18/hiking T-Shirt lands in the >18°C Hiking row — the SAME pick the pack recommends at 20°C');
+      'the gt18/hiking T-Shirt lands in the >20°C Hiking row — the SAME pick the pack recommends at 20°C');
     t.assert(coldRow !== null && rowText(coldRow).indexOf('Puffy Jacket') !== -1,
       'the 0–2°C Puffy lands in its own 0–2°C Hiking row');
     t.assert(shirtRows === 2,
