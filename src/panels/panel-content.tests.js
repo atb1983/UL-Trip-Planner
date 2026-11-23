@@ -16366,7 +16366,7 @@ async function runTests() {
       const m = html.match(new RegExp('<button[^>]*id="' + id + '"[^>]*>'));
       return m ? m[0] : '';
     };
-    const PILLS = ['pill-temp', 'pill-weather', 'pill-uv', 'pill-style', 'pill-act'];
+    const PILLS = ['pill-temp', 'pill-weather', 'pill-uv', 'pill-style', 'pill-companion', 'pill-act'];
     const off = render(false);
     const on = render(true);
     PILLS.forEach((id) => {
@@ -16377,7 +16377,7 @@ async function runTests() {
       t.assert(onTag !== '' && !/\sdisabled/.test(onTag),
         id + ' is operable again the moment the simulator is ON (got ' + JSON.stringify(onTag) + ')');
     });
-    t.assert((off.match(/class="sim-param-pill"/g) || []).length === 5,
+    t.assert((off.match(/class="sim-param-pill"/g) || []).length === 6,
       'every scenario pill is covered by the disabled state, not just the temperature one (got '
       + (off.match(/class="sim-param-pill"/g) || []).length + ')');
     t.assert(/<input type="range" class="sim-slider" id="sim-temp-slider"[^>]*\sdisabled/.test(off),
@@ -16386,6 +16386,59 @@ async function runTests() {
       'the picker rows follow their pill instead of staying clickable behind a disabled one');
     t.assert(off.indexOf('sim-off-note') !== -1 && on.indexOf('sim-off-note') === -1,
       'the drawer says WHY the controls are inert, and only while the simulator is off');
+  });
+
+  // THE COMPANION PILL (user request: "add here another pill so we can select
+  // if companion is coming or not"). It is a fact about the trip, so it must
+  // change WHAT IS PLANNED — pack rows, weight totals, gap scan — and not the
+  // coverage matrix, where Companion gear still needs its temperature band.
+  await tester.group('GearOptimizerPanel: the companion pill decides whether Companion gear is packed', (t) => {
+    const render = (companion) => {
+      const map = {
+        td_gop_view: 'table', td_gop_cat: 'Companion', td_gop_mode: 'recommended',
+        td_gop_sim: '1', td_gop_simcollapsed: '0',
+        td_gop_temp: '18', td_gop_style: 'overnight',
+      };
+      if (companion != null) map.td_gop_companion = companion;
+      const win = loadPanel('GearOptimizerPanel.mjs', {
+        localStorage: { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} },
+        cachedGearItems: [],
+        globalShowToast() {}, globalShowConfirmDialogV2() {},
+        globalShowAddGearModalWithPrefilledItem() {}, API: null,
+      });
+      return { win, html: win.GearOptimizerPanel.getContent({}) };
+    };
+
+    const coming = render(null);   // default: a companion is coming
+    const solo = render('0');
+
+    t.assert(coming.html.indexOf('id="pill-companion"') !== -1,
+      'the scenario row carries a companion pill');
+    t.assert(/id="pill-companion-val">Coming</.test(coming.html),
+      'it starts on Coming — nothing changes until the user says otherwise (got '
+        + JSON.stringify((coming.html.match(/id="pill-companion-val">([^<]*)</) || [])[1]) + ')');
+    t.assert(/id="pill-companion-val">Not coming</.test(solo.html),
+      'and states Not coming once that is chosen (got '
+        + JSON.stringify((solo.html.match(/id="pill-companion-val">([^<]*)</) || [])[1]) + ')');
+    t.assert(coming.html.indexOf('data-companion-opt="coming"') !== -1
+      && solo.html.indexOf('data-companion-opt="solo"') !== -1,
+      'the picker offers both answers');
+
+    // The pill is not decoration: the predicate the pack, the totals and the
+    // gap scan read must answer differently for the two states.
+    const engine = coming.win.GearKit || {};
+    const shaped = typeof engine.categoryInShape === 'function'
+      ? !!engine.categoryInShape('Companion', 'overnight') : true;
+    t.assert(shaped === true,
+      'precondition: an overnight trip is shaped to include Companion gear');
+    t.assert(coming.win.GearOptimizerPanel.companionInPack() === true,
+      'with a companion coming the trip packs the Companion gear');
+    t.assert(solo.win.GearOptimizerPanel.companionInPack() === false,
+      'with nobody coming the pack, the weight and the gaps leave it out');
+
+    // …while the matrix keeps the column: the gear is still in the closet.
+    t.assert(solo.html.indexOf('data-gop-cat="Companion"') !== -1,
+      'the Companion column and its rail tab survive a companion-less trip');
   });
 
   await tester.group('GearOptimizerPanel: a RISKY reuse badge is amber in EVERY view that draws one', async (t) => {
