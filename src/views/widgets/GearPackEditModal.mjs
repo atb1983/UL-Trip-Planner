@@ -386,7 +386,7 @@ function injectGearPackEditModalStyles(doc) {
        export PDF to `.gp-em-foot`). The pill itself is the map's own
        `.glm-export` — that sheet is mounted with the map — so only the footer's
        touch floor and alignment are stated here. */
-    '.gp-em-foot .gp-em-foot-export{flex:0 0 auto;align-self:center;display:flex;} .gp-em-foot .gp-em-foot-export .glm-export{min-height:44px;margin-left:0;align-self:center;display:inline-flex;align-items:center;justify-content:center;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.04);color:var(--text-primary,#f8fafc);font:inherit;font-size:12px;font-weight:700;line-height:1;cursor:pointer;transition:background 0.15s ease,border-color 0.15s ease,color 0.15s ease;} .gp-em-foot .gp-em-foot-export .glm-export:hover:not(:disabled){background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.22);} .gp-em-foot .gp-em-foot-export .glm-export:disabled{opacity:0.45;cursor:not-allowed;} .gp-em-foot--review .gw-progress-card{grid-template-columns:minmax(140px,1fr) auto auto;} ' +
+    '.gp-em-foot .gp-em-foot-export{flex:0 0 auto;align-self:center;display:flex;} .gp-em-foot .gp-em-foot-export .glm-export{min-height:44px;margin-left:0;align-self:center;display:inline-flex;align-items:center;justify-content:center;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.04);color:var(--text-primary,#f8fafc);font:inherit;font-size:12px;font-weight:700;line-height:1;cursor:pointer;transition:background 0.15s ease,border-color 0.15s ease,color 0.15s ease;} .gp-em-foot .gp-em-foot-export .glm-export:hover:not(:disabled){background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.22);} .gp-em-foot .gp-em-foot-export .glm-export:disabled{opacity:0.45;cursor:not-allowed;} .gp-em-foot .gw-progress-card.gp-em-foot--review{grid-template-columns:minmax(140px,1fr) auto auto;} ' +
     // COMPACT FOOTER (2026-11): one row, not three stacked bands. The status
     // and track share the left cell, the two bulk writes sit beside them, and
     // Confirm owns the right edge. The 44px control floor stays on every
@@ -638,7 +638,21 @@ function injectGearPackEditModalStyles(doc) {
     + '} '
     + '@container (min-width:620px){'
     + '.gp-em-foot .gw-progress-card{grid-template-columns:minmax(90px,1fr) auto auto minmax(200px,auto);} '
-    + '}';
+    + '} '
+    // THE REVIEW FOOTER IS THREE CELLS, NOT FOUR.
+    //
+    // Its card holds exactly three children — the progress column and the two
+    // CTAs — while the shared footer grid reserves four tracks. The empty fourth
+    // track kept its width (`minmax(180px,auto)` / `minmax(200px,auto)`), so
+    // Export and Done stopped short of the right edge and the progress bar never
+    // took the room they left (user request 2026-11-23: "justify the ctas to the
+    // right (let the progress bar grow the available width)"). Appended after the
+    // media and container blocks because those carry no specificity either, and
+    // written with the card's own class so it outranks the shared four-track rule
+    // at every width.
+    + '.gp-em-foot .gw-progress-card.gp-em-foot--review{display:grid;grid-template-columns:minmax(0,1fr) auto auto;} '
+    + '.gp-em-foot .gw-progress-card.gp-em-foot--review .gw-pp-col{min-width:0;width:100%;} '
+    + '.gp-em-foot .gw-progress-card.gp-em-foot--review .gp-em-foot-export,.gp-em-foot .gw-progress-card.gp-em-foot--review .gw-confirm-wrap{justify-self:end;}';
   try { doc.head.appendChild(style); } catch (_) {}
   return true;
 }
