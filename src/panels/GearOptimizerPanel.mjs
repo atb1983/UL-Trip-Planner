@@ -9135,6 +9135,14 @@
       var ae = typeof document !== 'undefined' ? document.activeElement : null;
       wasSearch = !!(ae && ae.id === 'gop-search');
     } catch (_) { }
+    // A rebuild replaces the panel's scroll regions (the matrix's horizontal
+    // track, the scenario drawer's list), so editing or re-filtering a row
+    // snapped the reader back to the first column / row. The sheet body itself
+    // survives, so `_sharedPanel` restores each scroller by its PATH from the
+    // slot (see `keepScroll` there) — rows change inside a scroller, never
+    // above it.
+    var scrollKeep = (typeof _S.captureScroll === 'function') ? _S : null;
+    var savedScroll = scrollKeep ? scrollKeep.captureScroll(slot) : null;
     _chipPopClose();
     _trapReset(); // dialogs are re-rendered hidden — drop any stale traps
     slot.innerHTML = _buildHtml(window.__gopProps || {});
@@ -9145,13 +9153,18 @@
     if (wasSearch) {
       var ni = slot.querySelector('#gop-search');
       if (ni && typeof ni.focus === 'function') {
-        ni.focus();
+        // `preventScroll` matters here: focusing an input scrolls it into
+        // view, and the search bar sits at the TOP of the panel — so a refresh
+        // fired while it had focus jumped the table back to row 1 even when no
+        // scroller had been replaced.
+        try { ni.focus({ preventScroll: true }); } catch (_) { try { ni.focus(); } catch (_) { } }
         try {
           var len = (ni.value || '').length;
           ni.setSelectionRange(len, len);
         } catch (_) { }
       }
     }
+    if (scrollKeep && savedScroll) scrollKeep.restoreScroll(slot, savedScroll);
     if (keepPickerId) {
       var picker = slot.querySelector(keepPickerId);
       if (picker) picker.classList.add('open');
@@ -9248,7 +9261,14 @@
     _trapReset();
   }
 
-  function refresh(slotEl, props) { mount(slotEl, props); }
+  function refresh(slotEl, props) {
+    // A refresh is not a navigation: rebuild, then put the reader's scroll
+    // back (`_sharedPanel.captureScroll`). `_softRefreshAll` does the same for
+    // in-place rebuilds; this covers the shell's refreshActive path.
+    var keep = (typeof _S.captureScroll === 'function') ? _S.captureScroll(slotEl) : null;
+    mount(slotEl, props);
+    if (keep) _S.restoreScroll(slotEl, keep);
+  }
 
   var GearOptimizerPanel = {
     mount: mount,

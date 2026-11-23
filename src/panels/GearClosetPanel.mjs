@@ -4026,11 +4026,15 @@
         // Re-capture at resolution time so whatever the user has selected
         // right now (not the pre-mount state) survives the data refresh.
         var fsNow = _snapshotFilters(slotEl);
+        // A data refresh is not a navigation: keep the reader's place in the
+        // table instead of jumping back to row 1 (see `_sharedPanel.keepScroll`).
+        var savedScrollU = (typeof _S.captureScroll === 'function') ? _S.captureScroll(slotEl) : null;
         slotEl.innerHTML = _buildHtml(fsNow.activity);
         _restoreFilters(slotEl, fsNow);
         _applyClosetBrowseFilters(slotEl);
         _recoApplyFindFilter(slotEl);
         _bindEvents(slotEl);
+        if (savedScrollU) _S.restoreScroll(slotEl, savedScrollU);
         slotEl._gcPaintSig = paintSig;
         slotEl._gcAnsweredPaint = _gcLibraryAnswered;
       }
@@ -4040,11 +4044,15 @@
     var _repaintCloset = function () {
       if (!slotEl || !slotEl.isConnected) return;
       var fsNow = _snapshotFilters(slotEl);
+      // Same rule as the data refresh above: a repaint after an edit must not
+      // move the table under the reader.
+      var savedScrollR = (typeof _S.captureScroll === 'function') ? _S.captureScroll(slotEl) : null;
       slotEl.innerHTML = _buildHtml(fsNow.activity);
       _restoreFilters(slotEl, fsNow);
       _applyClosetBrowseFilters(slotEl);
       _recoApplyFindFilter(slotEl);
       _bindEvents(slotEl);
+      if (savedScrollR) _S.restoreScroll(slotEl, savedScrollR);
       slotEl._gcPaintSig = _paintSignature(_readItems());
       slotEl._gcAnsweredPaint = _gcLibraryAnswered;
       slotEl._gcJobBusyPaint = _importJobBusy();
@@ -6856,7 +6864,13 @@
         window.GearClosetPanel._slotEl = null;
       }
     },
-    refresh: mount,
+    // A shell refresh is not a navigation either — the reader keeps their place
+    // in the table (`mount` alone would rebuild from the top).
+    refresh: function (slotEl, props) {
+      var keep = (typeof _S.captureScroll === 'function') ? _S.captureScroll(slotEl) : null;
+      mount(slotEl, props);
+      if (keep) _S.restoreScroll(slotEl, keep);
+    },
     getContent: function () { return _buildHtml(); }
   };
 
