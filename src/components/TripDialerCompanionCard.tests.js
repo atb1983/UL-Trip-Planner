@@ -773,6 +773,16 @@ test('TripDialerCompanionCard: a fully clear trip still reads 100% Ready', () =>
   assert.match(html, /100% Ready/);
   assert.match(html, /br-tp-pill success/);
   assert.doesNotMatch(html, /to review/);
+  // The pill rides the card HEAD, immediately LEFT of the ▾ toggle (user request
+  // 2026-11-23) — not the top of the body beneath the divider.
+  const headAt = html.indexOf('br-card-head');
+  const head = html.slice(headAt, html.indexOf('br-card-sep', headAt));
+  assert.ok(head.indexOf('br-tp-pill') !== -1,
+    'the readiness pill is inside the card head');
+  assert.ok(head.indexOf('br-tp-pill') < head.indexOf('br-card-toggle'),
+    'and sits to the left of the collapse toggle');
+  assert.strictEqual((html.match(/br-tp-pill/g) || []).length, 1,
+    'there is exactly one pill — moving it must not leave a copy in the body');
 });
 
 test('TripDialerCompanionCard: on-trail / completed phases outrank the pill branch', () => {

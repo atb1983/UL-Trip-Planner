@@ -1326,10 +1326,14 @@ export function renderCompanionCardHtml(params) {
     // NO ⛶ IN THE HEAD — the same rule as the live builder above (user request
     // 2026-11-21): the card press opens the full view and the widget chrome
     // carries the expand control, so the head keeps only its ▾ toggle.
+    // The readiness pill sits IN the head, immediately left of the ▾ toggle
+    // (user request 2026-11-23), not at the top of the card body: the pill is a
+    // statement about the whole card, so it rides the row that names the card and
+    // it stays readable while the body is collapsed.
+    +     '<span class="br-tp-pill ' + pillClass + '">' + _tdccEsc(pill) + '</span>'
     +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleAria', 'Toggle Trip Dialer details')) + '" title="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.toggleTitle', 'Collapse/Expand')) + '">▾</button>'
     +   '</div>'
     +   '<div class="br-card-sep"></div>'
-    +   '<span class="br-tp-pill ' + pillClass + '">' + _tdccEsc(pill) + '</span>'
     +   microRadarHtml
     +   blockerHtml
     +   '<div class="br-tp-grid">'

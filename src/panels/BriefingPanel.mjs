@@ -892,10 +892,16 @@ function _brTripDialerCompanionHtml(draft) {
     // the ▾ toggle is the LAST control in the row, so the two heads read the
     // same way.
     +     '<button type="button" class="wam-expand br-card-expand" data-wam-expand="TripDialer" aria-label="' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.expandAria', 'Open full view')) + '"><span aria-hidden="true" class="wam-expand-ico">⛶</span></button>'
+    // The readiness pill lives IN the head, immediately left of the ▾ toggle
+    // (user request 2026-11-23: "move 100% Ready here … to the left of the
+    // toggle"). It used to start the card BODY, so the card's own state sat below
+    // the divider while the head carried only the title and the controls; the
+    // pill is a fact about the whole card, so it belongs on the row that names
+    // it — and it stays visible while the body is collapsed.
+    +     '<span class="br-tp-pill ' + pillClass + '">' + _brEsc(pill) + '</span>'
     +     '<button type="button" class="br-card-toggle" aria-expanded="true" aria-label="' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.toggleAria', 'Toggle Trip Dialer details')) + '" title="' + _brEsc(_brT('dashboard.widget.tripDialerCompanion.toggleTitle', 'Collapse/Expand')) + '">▾</button>'
     +   '</div>'
     +   '<div class="br-card-sep"></div>'
-    +   '<span class="br-tp-pill ' + pillClass + '">' + _brEsc(pill) + '</span>'
     +   microRadarHtml
     +   blockerHtml
     +   '<div class="br-tp-grid">'
