@@ -9540,6 +9540,25 @@ function _gpRunPackAll(names, opts) {
     // way to pack what they typed). The label claims "not in your closet", so
     // it is withheld when the typed name IS an exact closet item — that row's
     // own \u2795 Add is the honest action there.
+    // Mark the part of a result the QUERY matched (user request: "highlight the
+    // elements that are matching"). Each segment is escaped on its own, so an
+    // item name can never inject the <mark> that marks it; an empty query leaves
+    // the text exactly as `_esc` left it. Case-insensitive and all occurrences —
+    // the comparison the filter itself made, nothing cleverer.
+    function _qaHl(text, term) {
+      var str = String(text == null ? '' : text);
+      var q = String(term == null ? '' : term).trim();
+      if (!q) return _esc(str);
+      var lower = str.toLowerCase();
+      var needle = q.toLowerCase();
+      var out = '', from = 0, at;
+      while ((at = lower.indexOf(needle, from)) !== -1) {
+        out += _esc(str.slice(from, at)) + '<mark class="gp-qa-hl">' + _esc(str.slice(at, at + q.length)) + '</mark>';
+        from = at + q.length;
+      }
+      return out + _esc(str.slice(from));
+    }
+
     function _qaGhostAddHtml(rawTerm) {
       if (!rawTerm) return '';
       var key = String(rawTerm).toLowerCase();
@@ -9732,7 +9751,10 @@ function _gpRunPackAll(names, opts) {
           // and the detail popover use, so a row and its popover cannot show
           // two different pictures of one item.
           '<span class="gp-qa-ico">' + _itemVisual(m, _catOfItem(m), { cls: 'gp-qa-img' }) + '</span>' +
-          '<div class="gp-qa-info"><strong class="gp-qa-name">' + _esc(mName) + '</strong><span class="gp-qa-cat">' + _esc(mSub ? mSub + ' · ' + mCat : mCat) + '</span>' +
+          // Both texts the filter searched carry the mark, so a hit on the
+          // SUBCATEGORY ("cook") explains itself on a row whose name does not
+          // contain the word ("Jetboil Flash").
+          '<div class="gp-qa-info"><strong class="gp-qa-name">' + _qaHl(mName, rawTerm) + '</strong><span class="gp-qa-cat">' + _qaHl(mSub ? mSub + ' · ' + mCat : mCat, rawTerm) + '</span>' +
           '<span class="gp-qa-badges">' +
             // ONE badge owner: `_recBadge` is the same ✨ the pack rows, the
             // ghost rows and the summary print, so the search result can never
@@ -10539,6 +10561,11 @@ function _gpRunPackAll(names, opts) {
       '.gp-qa-ico .gp-qa-img { width:22px; height:22px; border-radius:6px; object-fit:cover; display:block; background:rgba(255,255,255,0.04); } ' +
       '.gp-qa-info { flex:1; min-width:0; display:flex; flex-direction:row; flex-wrap:wrap; align-items:center; gap:2px 6px; } ' +
       '.gp-qa-name { display:block; font-size:12px; font-weight:600; color:var(--text-primary,#f8fafc); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; } ' +
+      // The matched run inside a result. Cyan on the dropdown's dark surface at the
+      // same weight as the accent the field's focus ring uses, so the mark reads as
+      // part of the search control rather than as a new badge — and `mark` carries
+      // the meaning for a screen reader, no colour-only signal.
+      '.gp-qa-hl { background:rgba(6,182,212,0.30); color:#fff; border-radius:3px; padding:0 1px; box-decoration-break:clone; -webkit-box-decoration-break:clone; } ' +
       '.gp-qa-cat { font-size:10px; font-weight:600; color:var(--text-tertiary,#64748b); text-transform:uppercase; letter-spacing:0.3px; white-space:nowrap; } ' +
       // Best-for chips sit INLINE after name + cat (row flex on .gp-qa-info) —
       // compact pills, same shape family as the Gear Picker's `.gp-temp` chip
