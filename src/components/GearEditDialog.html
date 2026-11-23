@@ -33,6 +33,14 @@
   .shared-modal-card:has(.edit-modal-card) {
     max-width: 920px;
   }
+  /* HEIGHT (user request: "save some height here? remove wasted gaps"). The
+     nested-chrome reset zeroes the card's own padding, so the body's 20px
+     gutter was the only inset — and it was paid at the top and the bottom of a
+     form that already scrolls. 14px keeps the inset and drops the wasted band.
+     Scoped through :has() so every other shared modal keeps its 20px. */
+  .shared-modal-card:has(.edit-modal-card) .smc-body {
+    padding: 14px 16px;
+  }
   .edit-modal-card {
     /* Flat card + one hairline (closet parity). The 135° gradient under a
        coloured chip row made the form look lit from one corner. */
@@ -47,7 +55,9 @@
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    /* 12px, not 16px: the form and its footer are already separated by the
+       footer's own top border + padding. */
+    gap: 12px;
     font-family: var(--font-main, 'Inter', system-ui, sans-serif);
     overflow: visible;
     position: relative;
@@ -71,7 +81,7 @@
   .edit-modal-card .field-group {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 5px;
     position: relative;
   }
 
@@ -100,7 +110,9 @@
     text-transform: none;
     letter-spacing: 0;
     color: var(--text-secondary, #94a3b8);
-    margin-bottom: 2px;
+    /* The group's own flex gap already separates the label from its control;
+       the extra 2px was a second gap for the same space. */
+    margin-bottom: 0;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -675,8 +687,10 @@
     flex-wrap: wrap;
   }
   .edit-modal-card #backpack-specs-group {
-    margin-top: 12px;
-    padding: 12px 14px;
+    /* It is a .field-group, so the card's flex gap already separates it from
+       the row above; the 12px margin was a second gap for the same space. */
+    margin-top: 0;
+    padding: 10px 12px;
     background: rgba(255, 255, 255, 0.02);
     border: 1px solid rgba(255, 255, 255, 0.07);
     border-left: 2px solid rgba(255, 255, 255, 0.18);
@@ -771,7 +785,7 @@
     font-size: 11px;
     color: var(--text-tertiary, #64748b);
     display: block;
-    margin-top: 8px;
+    margin-top: 6px;
     line-height: 1.5;
   }
 
@@ -782,7 +796,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 10px 12px;
+    /* Two text lines keep this well past the 44px touch target at 8px. */
+    padding: 8px 12px;
     background: rgba(255, 255, 255, 0.02);
     border: 1px dashed var(--border-mockup, rgba(255, 255, 255, 0.08));
     border-radius: var(--radius, 12px);
@@ -841,7 +856,7 @@
   .edit-modal-card .advanced-drawer {
     display: none;
     flex-direction: column;
-    gap: 14px;
+    gap: 10px;
     animation: fadeIn 0.25s ease;
   }
 
@@ -849,7 +864,7 @@
     display: flex;
   }
   /* Summary chips + focused pickers (gear edit UX density pass) */
-  .edit-modal-card .emc-picker-summary-row{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;}
+  .edit-modal-card .emc-picker-summary-row{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;}
   .edit-modal-card .emc-picker-summary-row > .emc-picker-anchor{flex:1 1 180px;min-width:0;}
   /* The Counts As chip is a flex child, and .emc-picker-anchor sets its own
      display — the UA [hidden] rule needs the !important to win when
@@ -1244,7 +1259,7 @@
     justify-content: space-between;
     align-items: center;
     gap: 12px;
-    padding-top: 14px;
+    padding-top: 10px;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
     flex-shrink: 0;
   }
