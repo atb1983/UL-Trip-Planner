@@ -320,7 +320,17 @@ function run() {
     assert.equal(foodBag.subCategory, 'Dog Gear', 'dog food bag is Dog Gear');
   }
 
-  console.log('gear-detection.tests.js: 110 assertions passed');
+  // Poles subcategory and electronics pump/powerbank detection.
+  {
+    assert.equal(det.detect('Ultralight Carbon Trekking Poles').category, 'Essentials 🧭', 'trekking poles are Essentials');
+    assert.equal(det.detect('Ultralight Carbon Trekking Poles').subCategory, 'Poles', 'trekking poles filed under Poles');
+    assert.equal(det.detect('Camping Electric Pump Essentials').category, 'Other 📦', 'electric pump is Other');
+    assert.equal(det.detect('Camping Electric Pump Essentials').subCategory, 'Electronics', 'electric pump is Electronics');
+    assert.equal(det.detect('Small battery pack - powerbank').category, 'Other 📦', 'battery pack/powerbank is Other');
+    assert.equal(det.detect('Small battery pack - powerbank').subCategory, 'Electronics', 'battery pack/powerbank is Electronics');
+  }
+
+  console.log('gear-detection.tests.js: 116 assertions passed');
 }
 
 if (require.main === module) run();

@@ -12258,7 +12258,7 @@ async function runTests() {
     t.assert(shelterSubs.indexOf('Footprint') === -1
       && html.indexOf('data-gp-add-sub="Footprint"') === -1,
       'Shelter renders no Footprint chip — the subcategory is retired, not hidden');
-    for (const sub of ['Navigation', 'First Aid', 'Headlamp', 'Repair', 'Sun Protection']) {
+    for (const sub of ['Navigation', 'First Aid', 'Headlamp', 'Poles', 'Repair', 'Sun Protection']) {
       t.assert(html.indexOf('data-gp-add-sub="' + sub + '"') !== -1, 'Essentials renders subcategory chip: ' + sub);
     }
 

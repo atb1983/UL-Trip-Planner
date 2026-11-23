@@ -653,6 +653,7 @@
     'Shell': 'panel.gearCloset.sub.shell',
     'Shoes': 'panel.gearCloset.sub.shoes',
     'Socks': 'panel.gearCloset.sub.socks',
+    'Poles': 'panel.gearCloset.sub.poles',
     'Stakes': 'panel.gearCloset.sub.stakes',
     'Static': 'panel.gearCloset.sub.static',
     'Stove': 'panel.gearCloset.sub.stove',

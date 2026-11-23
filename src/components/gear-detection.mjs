@@ -145,7 +145,7 @@
     {
       category: 'Essentials 🧭', weightType: 0,
       tags: ['essentials', 'carry'],
-      regex: /backpack|pack|duffel|rucksack|daypack|stuff sack|dry bag|dry sack|fanny pack|hip pack|chest pack|shoulder pocket|pod|compression sack|haul bag/i
+      regex: /backpack|duffel|rucksack|daypack|stuff sack|dry bag|dry sack|fanny pack|hip pack|chest pack|shoulder pocket|pod|compression sack|haul bag/i
     },
     // Companion gear: dog/pet items file by animal, not by object shape.
     {
@@ -242,7 +242,7 @@
       // BEFORE the Headlamp rule so a lamp/charger still files as power.
       category: 'Other 📦', subCategory: 'Electronics', weightType: 0,
       tags: ['electronics'],
-      regex: /speaker|bluetooth|bluetooh|blue ?tooth|headphone|earphone|earbud|airpod|headset|soundbar|\bradio\b|mp3 player|e-?reader|kindle/i
+      regex: /speaker|bluetooth|bluetooh|blue ?tooth|headphone|earphone|earbud|airpod|headset|soundbar|\bradio\b|mp3 player|e-?reader|kindle|power ?bank|powercore|battery pack|electric pump|air pump/i
     },
     {
       category: 'Essentials 🧭', subCategory: 'Headlamp', weightType: 0,
@@ -271,9 +271,14 @@
       regex: /first aid|med kit|medic|bandage|bug spray|deet|picaridin|tape|moleskin|\bmed\b|bear canister|bear bag|ursack|bearvault|bear vault|garcia|body glide|tenacious tape/i
     },
     {
+      category: 'Essentials 🧭', subCategory: 'Poles', weightType: 0,
+      tags: ['essentials', 'poles'],
+      regex: /trekking poles?|hiking poles?|walking sticks?|trail poles?/i
+    },
+    {
       category: 'Essentials 🧭', subCategory: 'Repair', weightType: 0,
       tags: ['essentials', 'repair'],
-      regex: /knife|tool|spork|multi.?tool|multitool|repair|trowel|stake|saw|shovel|plier|pole|trekking|walking stick|ice axe|crampons|microspikes|traction|umbrella|carabiner|helmet|harness|chalk/i
+      regex: /knife|tool|spork|multi.?tool|multitool|repair|trowel|stake|saw|shovel|plier|ice axe|crampons|microspikes|traction|umbrella|carabiner|helmet|harness|chalk/i
     },
     {
       category: 'Essentials 🧭', subCategory: 'Navigation', weightType: 0,

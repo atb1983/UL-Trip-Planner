@@ -6547,7 +6547,7 @@ function _scanTripTemps(dayArr, draft) {
     ground: 'Groundsheet', stakes: 'Stakes',
     stove: 'Stove', 'winter-fuel': 'Winter Fuel', cookware: 'Cookware', filter: 'Filter', bottle: 'Bottle', food: 'Food',
     nav: 'Navigation', phone: 'Mobile', first: 'First Aid', hygiene: 'Hygiene',
-    light: 'Headlamp', repair: 'Repair', sun: 'Sun Protection',
+    light: 'Headlamp', poles: 'Poles', repair: 'Repair', sun: 'Sun Protection',
 
     electronics: 'Electronics',
     other: 'Other'

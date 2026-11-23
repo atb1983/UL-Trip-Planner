@@ -597,7 +597,7 @@
         // second column on an existing key would list every water item twice.
         subs: ['Stove', 'Winter Fuel', 'Cookware', 'Filter', 'Bottle', 'Food'] },
       'Essentials': { label: 'Essentials', icon: '🧭', color: '#f59e0b',
-        subs: ['Navigation', 'Mobile', 'First Aid', 'Hygiene', 'Headlamp', 'Repair', 'Sun Protection'] },
+        subs: ['Navigation', 'Mobile', 'First Aid', 'Hygiene', 'Headlamp', 'Poles', 'Repair', 'Sun Protection'] },
       // 'Electronics' is the personal-electronics filing (speaker, earbuds,
       // e-reader) and 'Other' the catch-all bucket — both are subcategories a
       // row can actually be saved under, so both need a column or those chips
@@ -672,6 +672,7 @@
     'Mobile':           { key: 'phone', ico: '📱', label: 'Mobile' },
     'First Aid':        { key: 'first',  ico: '⛑️', label: 'First Aid' },
     'Headlamp':         { key: 'light',  ico: '🔦', label: 'Headlamp' },
+    'Poles':            { key: 'poles',  ico: '🥾', label: 'Poles' },
     'Repair':           { key: 'repair', ico: '🩹', label: 'Repair' },
     // Sun Protection carries the sunscreen icon. Sunglasses are now filed
     // under Clothing > Accessories (layer 'acc'), not as a separate column.
