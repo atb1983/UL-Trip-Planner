@@ -16482,6 +16482,58 @@ async function runTests() {
   // beats a wildcard). The third place was the pack projection, which consumed
   // the raw hit list — so the summary, the rail weight and the comparison could
   // pack an item no cell drew.
+  // USER REPORT 2026-11-23: at a 20 degC running band the Accessories cell reused
+  // a merino beanie rated 15-18/18-20 while a 51 g cap rated >20/18-20/15-18 sat
+  // in the closet: "why is it trying to reuse this in this case? at 20 degrees
+  // wouldn't be better to reuse Cap Trekking Gray". Among the stretches the
+  // closet already qualifies for, the band now wins.
+  await tester.group('GearOptimizerPanel: the reuse chip prefers the band-matched stretch', (t) => {
+    const BEANIE = { id: 'h1', name: 'Blue Hat Bennie - Merino', category: 'Clothing \ud83e\udde5', subcategory: 'Clothing \ud83e\udde5>Accessories', bestForTemp: 'range15_18;range18_20', bestForActivity: 'any', weight: 38 };
+    const CAP = { id: 'c1', name: 'Cap Trekking Gray', category: 'Clothing \ud83e\udde5', subcategory: 'Clothing \ud83e\udde5>Accessories', bestForTemp: 'range_gt18;range18_20;range15_18', bestForActivity: 'hiking;walking', weight: 51 };
+    const render = (items) => {
+      const win = loadPanel('GearOptimizerPanel.mjs', {
+        localStorage: {
+          getItem: (k) => ({
+            td_gop_view: 'table', td_gop_cat: 'Clothing', td_gop_mode: 'recommended',
+            td_gop_sim: '1', td_gop_simcollapsed: '0',
+            td_gop_temp: '22', td_gop_weather: 'clear', td_gop_style: 'day', td_gop_act: 'running',
+          })[k] ?? null,
+          setItem() {}, removeItem() {},
+        },
+        cachedGearItems: items,
+        globalShowToast() {}, globalShowConfirmDialogV2() {},
+        globalShowAddGearModalWithPrefilledItem() {}, API: null,
+      });
+      const slot = createMockElement('div');
+      win.GearOptimizerPanel.mount(slot, {});
+      return slot.innerHTML;
+    };
+    // Both items are Accessories, so the matrix's whole chip set IS that one
+    // column. (A cell attribute is only written for an EMPTY cell, so it is the
+    // wrong marker for a cell that should be filled.)
+    const matrixOf = (html) => {
+      const at = html.indexOf('id="gop-matrix-view"');
+      return at === -1 ? '' : html.slice(at, html.indexOf('</table>', at));
+    };
+
+    // Both stretches available: the cap's temperature wins over the beanie's
+    // activity wildcard.
+    const both = matrixOf(render([BEANIE, CAP]));
+    t.assert(both !== '', 'precondition: the matrix renders at >20 degC running');
+    t.assert(both.indexOf('gop-chip-reuse') !== -1,
+      'with a canonical reuse present the cell draws a reuse chip');
+    t.assert(both.indexOf('Cap Trekking Gray') !== -1,
+      'the band-matched cap is the item reused (got ' + (both.match(/gop-c-name">([^<]*)</) || [])[1] + ')');
+    t.assert(both.indexOf('Blue Hat Bennie') === -1,
+      'not the beanie rated for a colder band');
+
+    // Alone, a wrong-activity cap is NOT a reuse: it stays purchase advice, the
+    // contract the snow/cycling-shell fixture pins.
+    const alone = matrixOf(render([CAP]));
+    t.assert(alone.indexOf('Cap Trekking Gray') === -1,
+      'a band-matched but wrong-activity item alone is not promoted to reuse');
+  });
+
   await tester.group('GearOptimizerPanel: the pack projection packs what the matrix draws', (t) => {
     const ITEMS = [
       { id: 'g1', name: 'Merino Gloves', category: 'Clothing \ud83e\udde5', subcategory: 'Clothing \ud83e\udde5>Gloves', bestForTemp: 'any', bestForActivity: 'any', weight: 60 },
