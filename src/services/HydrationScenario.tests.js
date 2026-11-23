@@ -885,6 +885,45 @@ function assert(condition, message) {
   assert(day.totalWater === 2.7 && day.totalCalories === 3000,
     'and its numbers are the planner-parity ones (got ' + day.totalWater + 'L / ' + day.totalCalories + ' kcal)');
 
+  // A SHORT WALK IN A LONG DAY DRINKS ALL DAY (user report 2026-11-23: a 1 h
+  // walk inside a ~11 h day planned 0.5 L for the whole outing — "dangerously
+  // low for a full day out without resupply"). The route prices the EFFORT; the
+  // window prices the SPAN, so the hours not walked are REST at the resting
+  // rate. The window used to be stated only when a route shortened the effort,
+  // so a draft that priced its route and stated its own window carried no rest
+  // hours at all. Route pricing needs the route helpers, so this case builds
+  // its own sandbox with them.
+  (function aShortWalkInALongDayDrinksAllDay() {
+    const window = {
+      NUTRITION_CONFIG,
+      RouteUiHelpers: {
+        resolveActiveRoute: () => null,
+        computeRouteStats: () => ({ dist: 3.8, ascent: 0 }),
+        routeElevationProfile: () => null,
+        estimateRouteDurationSec: () => ({ sec: 1.1 * 3600, source: 'pace' }),
+      },
+      localStorage: { getItem: () => null },
+    };
+    const sb = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+    vm.createContext(sb);
+    loadScenario(sb);
+
+    const walk = sb.tripDraftScenario({ durationDays: 1, durationHours: 11, activity: 'hike', distance: 3.8 });
+    assert(walk.duration === 1, 'the route prices the EFFORT (1 h of walking, got ' + walk.duration + ' h)');
+    assert(walk.windowHours === 11, 'and the draft\u2019s own window rides the scenario (got ' + walk.windowHours + ' h)');
+    const longDay = sb.calculateScenario(walk);
+    assert(longDay.activeHours === 1 && longDay.restHours === 10,
+      'so the hours not walked are rest (got ' + longDay.activeHours + 'h active + ' + longDay.restHours + 'h rest)');
+    assert(longDay.humanWater > 0.6,
+      'an 11 h day out costs more than its one walking hour (got ' + longDay.humanWater + ' L)');
+    // …and the window is what adds it: the same plan without its span is the
+    // walk alone, which is the figure the report called dangerously low.
+    const walkOnly = sb.calculateScenario(Object.assign({}, walk, { windowHours: 0 }));
+    assert(walkOnly.humanWater < longDay.humanWater,
+      'the window is what states the rest of the day (walk only ' + walkOnly.humanWater
+        + ' L vs day out ' + longDay.humanWater + ' L)');
+  })();
+
   // In-trip: an overnight trip is TWO days, and BOTH are part-days (walk in,
   // walk out) on a full 24h clock — 16h walking, 32h resting.
   const twoDays = calc({ durationDays: 2, activity: 'hike', durationSource: 'overnight' });
