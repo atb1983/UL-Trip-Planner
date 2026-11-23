@@ -962,6 +962,85 @@ function assert(condition, message) {
         + ' L vs floor ' + flooredSame.humanWater + ' L)');
   })();
 
+  // A LONG DAY OUT HAS A WATER FLOOR FOR THE DOG TOO, IN THE DOG'S OWN UNIT (user
+  // request 2026-11-23: "give dogs a species-aware water floor for long days
+  // out"). The human floor is litres PER PERSON — 1.5 L is a large dog's whole
+  // day and a terrier's week — so giving it to an animal would plan for a dog
+  // that is not on the trip. Water need scales with body mass, so the dog's
+  // floor is millilitres per KILOGRAM of the animal's own weight, on the same
+  // terms otherwise: a single day of six or more awake hours, a floor and never
+  // a reduction, and each animal carries its own figure.
+  (function aLongDayOutHasASpeciesAwareDogFloor() {
+    const dogFloorConfig = Object.assign({}, NUTRITION_CONFIG, {
+      dog: Object.assign({}, NUTRITION_CONFIG.dog, {
+        minAwakeDayMlPerKg: 45, minAwakeDayHours: 6,
+      }),
+    });
+    const run = (config, scenario) => {
+      const sb = { window: { NUTRITION_CONFIG: config, localStorage: { getItem: () => null } }, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+      vm.createContext(sb);
+      loadScenario(sb);
+      return sb.calculateScenario(scenario);
+    };
+    const dog = (kg) => ({ id: 'sora-' + kg, name: 'Sora', type: 'pet', weight: kg, selected: true });
+    // A REST-HEAVY DAY: one walking hour inside an eleven-hour outing, which is
+    // the shape the per-hour rates answer worst — they price the walk, not the
+    // ten hours the animal is still panting, drinking and eating.
+    const longDay = (config, kg, extra) => run(config, Object.assign({
+      duration: 11, activeHours: 1, activity: 'hike', intensity: 'low', temperature: 'mild', userWeight: 68,
+      participants: [dog(kg)],
+    }, extra || {}));
+
+    const plainSmall = longDay(NUTRITION_CONFIG, 8);
+    assert(plainSmall.petWater < 0.4,
+      'precondition: with no floor stated the 8 kg dog plans under 0.4 L for the day (got ' + plainSmall.petWater + ')');
+    const flooredSmall = longDay(dogFloorConfig, 8);
+    assert(flooredSmall.petWater === 0.4,
+      'the floor lifts an 8 kg dog to 45 ml/kg, rounded UP to the printed 0.1 L (got ' + flooredSmall.petWater + ')');
+    assert(flooredSmall.pets[0].waterL === 0.4,
+      'and the animal\u2019s own share is the floored figure, not only the total (got ' + flooredSmall.pets[0].waterL + ')');
+
+    // SPECIES-AWARE, not per head: the floor follows the animal's weight, so two
+    // dogs on the same trip get two different floors — and neither is the
+    // person's.
+    const flooredBig = longDay(dogFloorConfig, 32);
+    assert(flooredBig.petWater === 1.5,
+      'a 32 kg dog gets its own floor, scaled to its own kg (got ' + flooredBig.petWater + ')');
+    assert(flooredSmall.petWater < 1.5 && flooredBig.petWater > flooredSmall.petWater,
+      'the floor tracks the animal (8 kg ' + flooredSmall.petWater + ' L vs 32 kg ' + flooredBig.petWater + ' L)');
+
+    // A SHORT OUTING and a TRIP DAY keep their per-hour figures: the floor is
+    // for a long day out, exactly like the person's.
+    const quick = longDay(dogFloorConfig, 8, { duration: 1.5, activeHours: 1.5 });
+    const quickPlain = longDay(NUTRITION_CONFIG, 8, { duration: 1.5, activeHours: 1.5 });
+    assert(quick.petWater === quickPlain.petWater && quick.petWater < 0.4,
+      'a quick outing is priced by its effort, not the floor (got ' + quick.petWater + ')');
+    const tripDay = longDay(dogFloorConfig, 8, { resupplyDays: 2 });
+    const tripDayPlain = longDay(NUTRITION_CONFIG, 8, { resupplyDays: 2 });
+    assert(tripDay.tripDays >= 2,
+      'precondition: the scenario is a multi-day trip (got ' + tripDay.tripDays + ' days)');
+    assert(tripDay.petWater === tripDayPlain.petWater,
+      'a trip DAY keeps its per-hour figure — the floor is for a day OUT (floor '
+        + tripDay.petWater + ' L vs no floor ' + tripDayPlain.petWater + ' L)');
+
+    // A figure already above the floor is untouched: it is a floor, never a cap.
+    const aboveFloor = longDay(dogFloorConfig, 25, { activeHours: 10 });
+    const aboveFloorPlain = longDay(NUTRITION_CONFIG, 25, { activeHours: 10 });
+    assert(aboveFloor.petWater === aboveFloorPlain.petWater,
+      'a dog already drinking more than its floor is unchanged by it (floor ' + aboveFloor.petWater
+        + ' L vs no floor ' + aboveFloorPlain.petWater + ' L)');
+    assert(aboveFloor.petWater > Math.ceil(45 * 25 / 100) / 10,
+      'precondition: that figure really is above the 25 kg floor, so the case is a real one (got '
+        + aboveFloor.petWater + ' L)');
+
+    // …and the SHIPPED fixture states it, so the app plans with it.
+    const fixtureText = fs.readFileSync(path.join(__dirname, '../../fixtures/nutrition-config.json5'), 'utf8');
+    assert(/minAwakeDayMlPerKg:\s*45\b/.test(fixtureText),
+      'the shipped config states the dog floor (dog.minAwakeDayMlPerKg: 45)');
+    assert(/\bdog:\s*\{[\s\S]*?minAwakeDayHours:\s*6\b/.test(fixtureText),
+      'and the awake-hours threshold, in the dog block (dog.minAwakeDayHours: 6)');
+  })();
+
   // In-trip: an overnight trip is TWO days, and BOTH are part-days (walk in,
   // walk out) on a full 24h clock — 16h walking, 32h resting.
   const twoDays = calc({ durationDays: 2, activity: 'hike', durationSource: 'overnight' });

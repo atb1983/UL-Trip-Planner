@@ -149,6 +149,8 @@
       "properties": {
         "restWater": { "type": "number", "minimum": 0, "maximum": 10 },
         "restCal":   { "type": "number", "minimum": 0, "maximum": 10 },
+        "minAwakeDayMlPerKg": { "type": "number", "minimum": 0, "maximum": 200 },
+        "minAwakeDayHours":   { "type": "number", "minimum": 0, "maximum": 24 },
         "stageFactors": {
           "type": "object",
           "additionalProperties": { "type": "number", "minimum": 0, "maximum": 5 },

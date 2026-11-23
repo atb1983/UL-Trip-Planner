@@ -814,6 +814,26 @@ function calculateScenario(input) {
     petWater += pw;
     petCalories += pc;
   });
+  // THE SAME FLOOR FOR THE DOG, STATED PER KILOGRAM (user request 2026-11-23:
+  // "give dogs a species-aware water floor for long days out"). The human floor
+  // above is litres per person, which is meaningless for an animal: 1.5 L is a
+  // day's water for a large dog and a week's for a small one. Water need scales
+  // with body mass, so the dog's floor is `dog.minAwakeDayMlPerKg` per kg on the
+  // same terms — a single day of at least `dog.minAwakeDayHours` awake, a floor
+  // and never a reduction. It follows the animal's own weight, so the 8 kg dog
+  // and the 32 kg dog each get their own figure. Rounded UP to the 0.1 L the
+  // planner prints: a floor may not round itself below the animal's need.
+  var minDogMlPerKg = toNumber(dog.minAwakeDayMlPerKg, 0);
+  var minDogHours = toNumber(dog.minAwakeDayHours, 0);
+  if (minDogMlPerKg > 0 && split.days < 2 && awakeHours >= (minDogHours > 0 ? minDogHours : 6)) {
+    var flooredPetWater = 0;
+    pets.forEach(function (member) {
+      var floorL = Math.ceil(minDogMlPerKg * member.weight / 100) / 10;
+      if (member.waterL < floorL) member.waterL = floorL;
+      flooredPetWater += member.waterL;
+    });
+    if (flooredPetWater > petWater) petWater = flooredPetWater;
+  }
 
   humanWater = Math.round(humanWater * 10) / 10;
   petWater = Math.round(petWater * 10) / 10;

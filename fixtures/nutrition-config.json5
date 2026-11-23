@@ -259,6 +259,19 @@
     restWater: 1.5,   // ml/kg/hr — pant factor over the human baseline
     restCal:   1.6,   // kcal/kg/hr — flat fallback (see note above)
 
+    // ---- THE FLOOR UNDER A LONG DAY OUT — per SPECIES, not per head ---------
+    // The human floor (`human.minAwakeDayWaterL`) is litres PER PERSON: 1.5 L is
+    // a Saint Bernard's whole day and a terrier's week, so handing it to a dog
+    // would plan for an animal that is not on the trip. Water need scales with
+    // body mass, so the dog's floor is stated per KILOGRAM — the same rule in
+    // the unit the animal is actually sized in. 45 ml/kg sits at the low end of
+    // canine maintenance (50–60 ml/kg/day) for the same reason `restWater`
+    // does: it is a floor under an outing, not a claim about the dog's whole
+    // day at home, where food moisture does part of the work. It never lowers
+    // a figure, and trip days and quick outings are untouched.
+    minAwakeDayMlPerKg: 45, // ml per kg of body weight for a long day out
+    minAwakeDayHours:   6,  // awake hours from which the floor applies
+
     // ---- OPTIONAL life-stage refinement -------------------------------
     // A puppy and a senior do not rest at the same rate as a fit adult, and
     // this model had no way to say so: every dog, whatever its age, took the
