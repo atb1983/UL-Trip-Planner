@@ -10391,6 +10391,45 @@ function atTimelineHostClick(ev) {
       }
       return;
     }
+    var undoCta = target.closest('[data-at-tl-undo-intake]');
+    if (undoCta) {
+      // THE UNDO PILL (user request 2026-11-23). A logged row is a record now,
+      // so the write-off lives here: same store, same key, same composer the log
+      // used, so an undo is the log's own inverse rather than a second write
+      // path. The pill is a SIBLING of the row (a button cannot nest a button),
+      // which is why this is its own branch and not the row's.
+      try { if (ev.preventDefault) ev.preventDefault(); } catch (_) {}
+      try { if (ev.stopPropagation) ev.stopPropagation(); } catch (_) {}
+      var undoKey = (undoCta.getAttribute && undoCta.getAttribute('data-at-tl-undo-intake')) || '';
+      var undoWhat = (undoCta.getAttribute && undoCta.getAttribute('data-at-tl-undo-what')) || undoKey;
+      var undoStore = (typeof window !== 'undefined') ? window.hnpConsumptionStore : null;
+      // The volume is the plan's own figure, read off the key the log wrote
+      // (`advice-<kind>-<stamp>-<ml>`): only the human's drink carries one, so
+      // the intake total takes back exactly what it added.
+      var undoBits = /^advice-([A-Za-z]+)-(\d+)-(\d+)$/.exec(String(undoKey));
+      var undoMl = (undoBits && undoBits[1] === 'water') ? Number(undoBits[3]) || 0 : 0;
+      var undone = null;
+      if (undoKey && undoStore && typeof undoStore.logConsumption === 'function') {
+        try {
+          undone = undoStore.logConsumption({
+            dateISO: atTimelineTodayISO(),
+            itemName: undoKey,
+            amountMl: undoMl,
+            underName: undoWhat,
+            source: 'activeTripTimeline'
+          });
+        } catch (_) { undone = null; }
+      }
+      try {
+        if (undone && typeof window.globalShowToast === 'function') {
+          window.globalShowToast(_atT('at.timeline.intakeRemoved', 'Removed {what}', { what: undoWhat }), 'success');
+        }
+      } catch (_) { /* a toast is never worth a failed press */ }
+      var undoPanel = (host && host.closest) ? host.closest('.at-side-panel') : null;
+      var undoOpts = (host && host.id) ? { host: host, hostId: host.id } : { host: host };
+      try { atRenderBriefingTimeline(undoPanel, null, null, undoOpts); } catch (_) { /* the log stays as drawn */ }
+      return;
+    }
     var intakeBtn = target.closest('[data-at-tl-intake]');
     if (intakeBtn) {
       var intakeKey = intakeBtn.getAttribute && intakeBtn.getAttribute('data-at-tl-intake');
@@ -11533,12 +11572,15 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       // A reached destination is no longer a check-in door: the press would be
       // the idempotent no-op the store already answers, offered as if it were
       // an action.
-      if ((row.kind === 'destination' || row.kind === 'return' || row.kind === 'startPoint')
+      // A START THAT HAS BEGUN IS DONE (user report 2026-11-23: tapping the
+      // start row of a running trip offered "Check in at the start" again). The
+      // trip's own start record IS the check-in at its start, so once
+      // `tripHasStarted` the row is a record: no door, no press, no undo (the
+      // way back out of a start is Stop trip, which lives in the hero).
+      if ((row.kind === 'destination' || row.kind === 'return')
           && tripHasStarted && !rowCheckedAt) {
         rowDoor = ' data-at-tl-checkin="' + escapeHtml(String((row.vars && row.vars.name) || '')) + '"';
-        rowDoorHint = (row.kind === 'startPoint')
-          ? _atT('at.timeline.checkInStartHint', 'Check in at the start')
-          : _atT('at.timeline.checkInHint', 'Check in here');
+        rowDoorHint = _atT('at.timeline.checkInHint', 'Check in here');
       }
       if (row.kind === 'intakeAdvice') {
         var _leadSep = label.indexOf(' \u00B7 ');
@@ -11587,16 +11629,24 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
             : escapeHtml(label))
           + (rowDone || adviceDone ? ' <span class="at-tl-check" aria-hidden="true">\u2713</span>' : '')
           + lockedHint + '</span>';
+      // DONE IS A RECORD, NOT A CONTROL (user request 2026-11-23: "don't allow
+      // me to tap on an already done row (i.e checkin or log water). instead, we
+      // could have a small CTA that shows when hovering that says undo"). A row
+      // that has been logged renders as a static line, so a finger aiming at the
+      // log cannot un-log a drink by accident; the undo lives in the hover pill
+      // (see the CTA slot below), which is also the only place it is announced.
       var rowHtml = adviceLogKey
-        ? '<button type="button" class="' + rowCls + ' at-tl-row-action' + (adviceDone ? ' is-done' : '') + '"'
-          + ' data-at-tl-at="' + Number(row.at) + '"'
-          + ' data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '"'
-          + ' data-at-tl-intake="' + escapeHtml(adviceLogKey) + '"'
-          + ' aria-pressed="' + (adviceDone ? 'true' : 'false') + '"'
-          + ' aria-label="' + escapeHtml(label + ' — ' + (adviceDone
-            ? _atT('at.timeline.undoIntake', 'Undo logging')
-            : _atT('at.timeline.logIntake', 'Log as taken'))) + '">'
-          + innerHtml + '</button>'
+        ? (adviceDone
+          ? '<div class="' + rowCls + ' is-done" data-at-tl-at="' + Number(row.at) + '"'
+            + ' data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '">'
+            + innerHtml + '</div>'
+          : '<button type="button" class="' + rowCls + ' at-tl-row-action"'
+            + ' data-at-tl-at="' + Number(row.at) + '"'
+            + ' data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '"'
+            + ' data-at-tl-intake="' + escapeHtml(adviceLogKey) + '"'
+            + ' aria-pressed="false"'
+            + ' aria-label="' + escapeHtml(label + ' \u2014 ' + _atT('at.timeline.logIntake', 'Log as taken')) + '">'
+            + innerHtml + '</button>')
         : (rowDoor
           ? '<button type="button" class="' + rowCls + ' at-tl-row-action at-tl-row-door"'
             + ' data-at-tl-at="' + Number(row.at) + '"'
@@ -11655,7 +11705,19 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       var ctaHint = '';
       var ctaAria = '';
       var ctaWide = false;
-      if (trailDoorAttr) {
+      if (adviceLogKey && adviceDone) {
+        // THE UNDO PILL A DONE ROW CARRIES (user request 2026-11-23: "instead, we
+        // could have a small CTA that shows when hovering that says undo"). It
+        // is the SAME slot every other row's context action uses, so it inherits
+        // the hover/focus/44px behaviour and the one delegated handler — never a
+        // second mechanism. The row's own sentence rides along as `undo-what`, so
+        // the confirmation names what it removed.
+        ctaAttr = ' data-at-tl-undo-intake="' + escapeHtml(adviceLogKey) + '"'
+          + ' data-at-tl-undo-what="' + escapeHtml(label) + '"';
+        ctaLabel = _atT('at.timeline.undoCta', 'Undo');
+        ctaHint = _atT('at.timeline.undoIntake', 'Undo logging');
+        ctaAria = ctaHint;
+      } else if (trailDoorAttr) {
         ctaAttr = trailDoorAttr;
         ctaLabel = _atT('at.timeline.onTrailCta', 'Log');
         ctaHint = _atT('at.timeline.onTrailHint', 'Open the on-trail log');
@@ -11696,21 +11758,10 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         ctaHint = _atT('at.timeline.logBreakHint', 'Log a break from here');
         ctaAria = ctaHint;
         ctaWide = true;
-      } else if (row.kind === 'plannedStart' && tripHasStarted && !rowCheckedAt) {
-        // THE START ROW'S SECOND ACT. Once the trip is under way this row is a
-        // place it passed, and the fact left to record is the check-in at it —
-        // the same `data-at-tl-checkin` door the place rows carry, through the
-        // same handler. Before departure the row ITSELF is the start door, so
-        // this never offers a check-in it could not record (user request: only
-        // once the trip has started).
-        var psPlace = String((row.vars && row.vars.name) || '').trim();
-        ctaAttr = ' data-at-tl-checkin="' + escapeHtml(psPlace) + '"';
-        ctaLabel = _atT('at.timeline.checkInCta', 'Check in');
-        ctaHint = _atT('at.timeline.checkInStartHint', 'Check in at the start');
-        ctaAria = psPlace
-          ? _atT('at.timeline.checkInCtaAria', 'Check in at {name}', { name: psPlace })
-          : ctaHint;
       }
+      // (The planned-start row's "Check in" pill is gone with the start door: a
+      // running trip has already recorded its start, so that row is a record —
+      // see the `startPoint` note above.)
       var rowWithDoor = ctaAttr
         ? '<div class="at-tl-row-host'
           // A wider word needs its room back, or the row's sentence runs under

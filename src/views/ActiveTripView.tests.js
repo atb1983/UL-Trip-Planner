@@ -15468,12 +15468,15 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     // started)"). One slot decides per row, and the check-in one is the SAME
     // `data-at-tl-checkin` door the place rows carry — one handler, no second
     // mechanism, and never before departure (where the row is the start door).
+    // …AND THE START ROW IS NOT ONE OF THEM (user request 2026-11-23: "don't
+    // allow me to tap on an already done row (i.e checkin …)"). A running trip
+    // has already recorded its start, so that row is a record of where it began:
+    // no Check in pill and no `plannedStart` branch in the CTA slot at all.
     tester.assert(/var rowWithDoor = ctaAttr/.test(atViewSrc)
-      && /row\.kind === 'plannedStart' && tripHasStarted && !rowCheckedAt/.test(atViewSrc)
-      && /at\.timeline\.checkInCta', 'Check in'\)/.test(atViewSrc),
-      'a started trip offers a Check in CTA on its planned start row');
-    tester.assert(/ctaAttr = ' data-at-tl-checkin="' \+ escapeHtml\(psPlace\)/.test(atViewSrc),
-      'and the CTA presses the row’s own check-in door, not a second path');
+      && !/row\.kind === 'plannedStart' && tripHasStarted/.test(atViewSrc),
+      'a started trip offers no Check in CTA on its planned start row');
+    tester.assert(/at\.timeline\.checkInCta', 'Check in'\)/.test(atViewSrc),
+      'while the place rows that still need a check-in keep the pill');
     tester.assert(/\.at-tl-row-host--cta-wide \.at-tl-row \.at-tl-text \{ padding-right: 62px/.test(timelineCss),
       'a wider pill gives the row its padding back');
     tester.assert(/\+ \(ctaWide \? ' at-tl-row-host--cta-wide'/.test(atViewSrc),
@@ -15522,6 +15525,20 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       'a consumption write announced by another surface re-renders the timeline');
     tester.assert(/addEventListener\('td:hydration-changed', window\.__atRefreshTimelineChecks\)/.test(atViewSrc),
       'and so does a plan change (the advice rows are derived from the plan)');
+    // DONE ROWS ARE RECORDS (user request 2026-11-23: "don't allow me to tap on
+    // an already done row (i.e checkin or log water). instead, we could have a
+    // small CTA that shows when hovering that says undo").
+    tester.assert(/\? \(adviceDone[\s\S]{0,320}?<div class="' \+ rowCls \+ ' is-done\"/.test(atViewSrc),
+      'a logged advice row renders as a static record, not a pressed button');
+    tester.assert(/data-at-tl-undo-intake=/.test(atViewSrc)
+      && /data-at-tl-undo-what=/.test(atViewSrc),
+      'and its undo is the hover pill, naming the row it takes back');
+    tester.assert(/else if \(trailDoorAttr\)/.test(atViewSrc),
+      'the undo pill takes the SAME context-CTA slot (one handler, one hover rule)');
+    tester.assert(!/\(row\.kind === 'destination' \|\| row\.kind === 'return' \|\| row\.kind === 'startPoint'\)/.test(atViewSrc),
+      'the start row is not a check-in door (a running trip already recorded its start)');
+    tester.assert(!/row\.kind === 'plannedStart' && tripHasStarted/.test(atViewSrc),
+      'and the planned-start row no longer offers a check-in pill either');
     tester.assert(/td:hnp-open-ontrail[\s\S]{0,260}focus: trailName, group: trailGroupName/.test(atViewSrc),
       'the door opens the log through the documented event, naming the row or its group');
     // …and the handler resolves BOTH attributes: matching only `data-at-tl-ontrail`
@@ -15563,9 +15580,13 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       'a started trip offers the destination check-in again (got '
         + String(startedPlaceHost.innerHTML).slice(0, 300) + ')');
     // THE START LOCATION IS A CHECK-IN TOO (user report 2026-11-21).
-    var startPointRow = (startedPlaceHost.innerHTML.match(/<button[^>]*data-at-tl-kind="startPoint"[^>]*>/) || [''])[0];
-    tester.assert(startPointRow.indexOf('data-at-tl-checkin="Ciudad Real, ES"') !== -1,
-      'a started trip offers its start location a check-in door (got ' + startPointRow + ')');
+    // …AND THEREFORE NOT A DOOR (user request 2026-11-23). The start row of a
+    // running trip states where it began; it does not offer to record it again.
+    var startPointRow = (startedPlaceHost.innerHTML.match(/<[^>]*data-at-tl-kind="startPoint"[^>]*>/) || [''])[0];
+    tester.assert(startPointRow !== '' && startPointRow.indexOf('data-at-tl-checkin=') === -1,
+      'a started trip states its start location but offers no check-in there (got ' + startPointRow + ')');
+    tester.assert(!/^<button/.test(startPointRow),
+      'and the row is a record, not a press');
     tester.assert(placeHost.innerHTML.indexOf('data-at-tl-kind="startPoint"') === -1,
       'while before departure the start stays a plan row, not an action');
     // A ROUTE-ONLY DRAFT STILL NAMES WHERE IT LEFT FROM (user report 2026-11-21:
