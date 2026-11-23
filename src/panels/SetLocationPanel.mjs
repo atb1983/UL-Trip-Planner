@@ -412,17 +412,22 @@
     '</div>';
   }
 
+  function _placeSvgIco(path, color, size) {
+    var sz = size || 12;
+    return '<svg viewBox="0 0 24 24" width="' + sz + '" height="' + sz + '" fill="none" stroke="' + (color || 'currentColor') + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:0 0 auto">' + path + '</svg>';
+  }
+
   function _placeMetaChipsHtml(place) {
     var chips = [];
-    if (place.sourceLabel) chips.push('📍 ' + _escPh(place.sourceLabel));
-    if (place.isFavourite) chips.push('★ ' + _escPh(_t('placeDetails.favourite', 'Saved in favourites')));
-    if (place.country) chips.push(_escPh(place.country));
-    if (place.elevation) chips.push('⛰ ' + _escPh(place.elevation));
-    if (place.hasCoords && place.mapEnabled) chips.push('🗺️ ' + _escPh(_t('placeDetails.mapAvailable', 'Map preview available')));
+    if (place.sourceLabel) chips.push(_placeSvgIco('<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"></path><circle cx="12" cy="10" r="3"></circle>', 'var(--accent,#06b6d4)') + '<span>' + _escPh(place.sourceLabel) + '</span>');
+    if (place.isFavourite) chips.push(_placeSvgIco('<path d="M12 3.5l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 18.4l-5.8 3 1.1-6.5L2.6 10.3l6.5-.9L12 3.5z"></path>', '#f59e0b') + '<span>' + _escPh(_t('placeDetails.favourite', 'Saved in favourites')) + '</span>');
+    if (place.country) chips.push(_placeSvgIco('<circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path>', 'var(--text-secondary,#94a3b8)') + '<span>' + _escPh(place.country) + '</span>');
+    if (place.elevation) chips.push(_placeSvgIco('<path d="M3 20 12 4l9 16H3z"></path><path d="M8.5 14.5 12 11l3.5 3.5"></path>', '#10b981') + '<span>' + _escPh(place.elevation) + '</span>');
+    if (place.hasCoords && place.mapEnabled) chips.push(_placeSvgIco('<path d="M9 3 3 5.5v15L9 18l6 3 6-2.5v-15L15 6 9 3z"></path><path d="M9 3v15"></path><path d="M15 6v15"></path>', 'var(--accent,#06b6d4)') + '<span>' + _escPh(_t('placeDetails.mapAvailable', 'Map preview available')) + '</span>');
     if (!chips.length) return '';
     var out = '<div class="location-detail-chips" style="display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px 0;">';
     for (var i = 0; i < chips.length; i++) {
-      out += '<span style="display:inline-flex;align-items:center;padding:4px 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);font:600 10px/1.2 Inter,sans-serif;color:var(--text-secondary,#94a3b8);">' + chips[i] + '</span>';
+      out += '<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);font:600 10px/1.2 Inter,sans-serif;color:var(--text-secondary,#94a3b8);">' + chips[i] + '</span>';
     }
     out += '</div>';
     return out;
@@ -448,8 +453,10 @@
       heroHtml = '';
     }
     // The header icon is the identity ONLY when the hero does not already
-    // show it (a photo hero is the identity; two 🏠 was the duplication).
-    var headerIcon = heroHtml ? '' : (place.isHome ? '🏠' : '📍');
+    // show it (a photo hero is the identity; two markers was duplication).
+    var headerIcon = heroHtml ? '' : (place.isHome
+      ? _placeSvgIco('<path d="M3 10.5 12 3l9 7.5"></path><path d="M5.5 9.5V20h13V9.5"></path><path d="M10 20v-5h4v5"></path>', 'var(--accent,#06b6d4)', 20)
+      : _placeSvgIco('<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"></path><circle cx="12" cy="10" r="3"></circle>', 'var(--accent,#06b6d4)', 20));
 
     var stats = [];
     if (place.coordText) {
@@ -494,7 +501,12 @@
       notes: place.notes || '',
       notesLabel: _t('placeDetails.notes', 'Notes'),
       notesEmpty: '',
-      actionsHtml: ''
+      actionsHtml: (place.hasCoords || place.name)
+        ? '<button type="button" class="location-detail-share-btn" data-place-share="1" data-place-name="' + _escPh(place.name || '') + '" data-place-lat="' + (place.hasCoords ? place.lat : '') + '" data-place-lon="' + (place.hasCoords ? place.lon : '') + '" style="display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:12px;border:1px solid rgba(6,182,212,0.35);background:rgba(6,182,212,0.10);color:var(--accent,#06b6d4);font:700 11px/1.2 Inter,sans-serif;cursor:pointer;">'
+          + _placeSvgIco('<circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.6 13.5 6.8 4"></path><path d="m15.4 6.5-6.8 4"></path>', 'currentColor', 14)
+          + '<span>' + _escPh(_t('placeDetails.shareLocation', 'Share location')) + '</span>'
+          + '</button>'
+        : ''
     };
 
     if (S && typeof S.buildLocationDetail === 'function') {
@@ -510,7 +522,7 @@
     var fb = '<div class="fav-v2-detail location-detail" style="padding:14px;display:flex;flex-direction:column;gap:10px;">' +
       heroHtml +
       '<div class="fav-v2-detail-header">' + (headerIcon ? '<div class="fav-v2-detail-ico">' + headerIcon + '</div>' : '') + '<div><div class="fav-v2-detail-title">' + _escPh(place.name) + '</div>' +
-      (place.category ? '<div class="fav-v2-detail-loc">📍 ' + _escPh(place.category) + '</div>' : '') + '</div></div>' +
+      (place.category ? '<div class="fav-v2-detail-loc" style="display:inline-flex;align-items:center;gap:6px;">' + _placeSvgIco('<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"></path><circle cx="12" cy="10" r="3"></circle>', 'currentColor', 12) + '<span>' + _escPh(place.category) + '</span></div>' : '') + '</div></div>' +
       metaHtml + aboutHtml;
     if (stats.length) {
       fb += '<div class="fav-v2-detail-stats">';
@@ -518,7 +530,7 @@
       fb += '</div>';
     }
     if (mapHtml) fb += '<div class="fav-v2-detail-map-preview location-detail-map-preview" id="place-detail-map-preview">' + mapHtml + '</div>';
-    if (place.wikipediaUrl && !aboutHtml) fb += '<a href="' + _escPh(place.wikipediaUrl) + '" target="_blank" rel="noopener noreferrer" class="fav-v2-detail-wiki-link">📖 ' + _escPh(_t('placeDetails.openWikipedia', 'Wikipedia') + ': ' + place.name) + '</a>';
+    if (place.wikipediaUrl && !aboutHtml) fb += '<a href="' + _escPh(place.wikipediaUrl) + '" target="_blank" rel="noopener noreferrer" class="fav-v2-detail-wiki-link" style="display:inline-flex;align-items:center;gap:6px;">' + _placeSvgIco('<path d="M2 4.5A2.5 2.5 0 0 1 4.5 2H11v20H4.5A2.5 2.5 0 0 0 2 24.5V4.5Z"></path><path d="M22 4.5A2.5 2.5 0 0 0 19.5 2H13v20h6.5a2.5 2.5 0 0 1 2.5 2.5V4.5Z"></path>', 'currentColor', 13) + '<span>' + _escPh(_t('placeDetails.openWikipedia', 'Wikipedia') + ': ' + place.name) + '</span></a>';
     if (place.extract && !aboutHtml) fb += '<div class="fav-v2-detail-description"><p>' + _escPh(place.extract) + '</p></div>';
     if (place.notes) fb += '<div class="fav-v2-detail-notes"><p><strong>' + _escPh(_t('placeDetails.notes', 'Notes')) + ':</strong> ' + _escPh(place.notes) + '</p></div>';
     fb += '</div>';
@@ -615,6 +627,76 @@
     } catch (_) { /* the preview is best-effort — coordinates are already shown */ }
   }
 
+  function _sharePlaceDetails(place, btn) {
+    var name = String(place && place.name || '').trim();
+    var lat = place && typeof place.lat === 'number' ? place.lat : null;
+    var lon = place && typeof place.lon === 'number' ? place.lon : null;
+    var coordText = (lat != null && lon != null) ? (lat.toFixed(4) + ', ' + lon.toFixed(4)) : '';
+    var text = [name, coordText].filter(Boolean).join(' · ');
+    var url = (lat != null && lon != null) ? ('https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lon)) : '';
+    var sharePayload = { title: name || _t('placeDetails.shareLocation', 'Share location'), text: text };
+    if (url) sharePayload.url = url;
+    function _flash(ok) {
+      if (!btn) return;
+      var label = btn.querySelector('span:last-child');
+      var old = label ? label.textContent : '';
+      if (label) label.textContent = ok ? _t('common.copied', 'Copied') : _t('common.copyFailed', 'Copy failed');
+      setTimeout(function () { if (label) label.textContent = old; }, 1600);
+    }
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share && typeof navigator.share === 'function') {
+        navigator.share(sharePayload).catch(function () {});
+        return;
+      }
+    } catch (_) {}
+    var copyText = url ? (text + ' ' + url) : text;
+    try {
+      if (navigator && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(copyText).then(function () { _flash(true); }, function () { _flash(false); });
+        return;
+      }
+    } catch (_) {}
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = copyText; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      _flash(!!ok);
+    } catch (_) { _flash(false); }
+  }
+
+  function _wirePlaceDetailActions(slotEl, place) {
+    if (!slotEl) return;
+    var shareBtn = slotEl.querySelector('[data-place-share="1"]');
+    if (shareBtn) {
+      shareBtn.addEventListener('click', function (e) {
+        if (e && e.preventDefault) e.preventDefault();
+        _sharePlaceDetails(place, shareBtn);
+      });
+    }
+    var mapPreview = slotEl.querySelector('#place-detail-map-preview, .location-detail-map-preview');
+    if (mapPreview && place && place.hasCoords && place.mapEnabled) {
+      var openFull = function (e) {
+        if (e) {
+          var t = e.target;
+          // Ignore clicks on leaflet controls inside the embedded map.
+          if (t && t.closest && t.closest('.leaflet-control, .leaflet-popup, a')) return;
+        }
+        try {
+          if (window.mapLeaflet && typeof window.mapLeaflet.openMap === 'function') {
+            window.mapLeaflet.openMap({ lat: place.lat, lon: place.lon, name: place.name, pick: false });
+          }
+        } catch (_) {}
+      };
+      mapPreview.addEventListener('click', openFull);
+      mapPreview.addEventListener('keydown', function (e) {
+        var k = e && e.key;
+        if (k === 'Enter' || k === ' ') { if (e.preventDefault) e.preventDefault(); openFull(e); }
+      });
+    }
+  }
+
   function mountPlaceDetails(slotEl, props) {
     if (!slotEl) return;
     // A previously-embedded shared map modal must leave before this panel
@@ -626,6 +708,7 @@
     var place = _resolvePlacePh(props);
     slotEl.innerHTML = _placeDetailsHtml(place);
     _bootPlaceMapPh(slotEl, place);
+    _wirePlaceDetailActions(slotEl, place);
     _hydratePlaceWiki(slotEl, place, props);
   }
 

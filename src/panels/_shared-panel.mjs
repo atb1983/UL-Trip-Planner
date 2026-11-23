@@ -985,7 +985,7 @@
       mapHtml = '<div class="fav-v2-detail-map-preview location-detail-map-preview" id="' + _esc(mapId) + '" role="button" tabindex="0" aria-label="' + _esc(mapAria) + '">' +
         String(opts.mapPreviewHtml || '') +
         '<div class="fav-v2-detail-map-overlay">' +
-          (opts.mapHintHtml != null ? String(opts.mapHintHtml) : '<span class="fav-v2-detail-map-preview-hint">🗺️ ' + _esc(opts.mapHintLabel || 'Open on map') + ' →</span>') +
+          (opts.mapHintHtml != null ? String(opts.mapHintHtml) : '<span class="fav-v2-detail-map-preview-hint" style="display:inline-flex;align-items:center;gap:6px;"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:0 0 auto"><path d="M9 3 3 5.5v15L9 18l6 3 6-2.5v-15L15 6 9 3z"></path><path d="M9 3v15"></path><path d="M15 6v15"></path></svg><span>' + _esc(opts.mapHintLabel || 'Open on map') + '</span><span aria-hidden="true">→</span></span>') +
         '</div>' +
       '</div>';
     }
@@ -993,7 +993,7 @@
     var wikiHtml = '';
     if (opts.wikipediaUrl && String(opts.wikipediaUrl).indexOf('http') === 0) {
       var wLabel = opts.wikipediaLabel || ('Wikipedia: ' + name);
-      wikiHtml = '<a href="' + _esc(opts.wikipediaUrl) + '" target="_blank" rel="noopener noreferrer" class="fav-v2-detail-wiki-link location-detail-wiki-link">📖 ' + _esc(wLabel) + '</a>';
+      wikiHtml = '<a href="' + _esc(opts.wikipediaUrl) + '" target="_blank" rel="noopener noreferrer" class="fav-v2-detail-wiki-link location-detail-wiki-link" style="display:inline-flex;align-items:center;gap:6px;"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:0 0 auto"><path d="M2 4.5A2.5 2.5 0 0 1 4.5 2H11v20H4.5A2.5 2.5 0 0 0 2 24.5V4.5Z"></path><path d="M22 4.5A2.5 2.5 0 0 0 19.5 2H13v20h6.5a2.5 2.5 0 0 1 2.5 2.5V4.5Z"></path></svg><span>' + _esc(wLabel) + '</span></a>';
     }
 
     var descHtml = '';
@@ -1016,7 +1016,7 @@
         (icon ? '<div class="fav-v2-detail-ico location-detail-ico">' + icon + '</div>' : '') +
         '<div class="location-detail-header-text">' +
           '<div class="fav-v2-detail-title location-detail-title">' + _esc(name) + '</div>' +
-          (catLabel ? '<div class="fav-v2-detail-loc location-detail-sub">📍 ' + _esc(catLabel) + '</div>' : '') +
+          (catLabel ? '<div class="fav-v2-detail-loc location-detail-sub" style="display:inline-flex;align-items:center;gap:6px;"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:0 0 auto"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"></path><circle cx="12" cy="10" r="3"></circle></svg><span>' + _esc(catLabel) + '</span></div>' : '') +
         '</div>' +
       '</div>' +
       statsHtml +
