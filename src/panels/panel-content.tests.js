@@ -6615,7 +6615,7 @@ async function runTests() {
     t.assert(GK && typeof GK.requiredLayersForBand === 'function' && typeof GK.layerFor === 'function',
       'sandbox injects the shared GearKit engine (coverage + layer vocab)');
 
-    // Coverage matrix: 8 bands × 4 canonical activities.
+    // Coverage matrix: one row per engine band × 4 canonical activities.
     const cov = gcObj._recoCoverage(items, GK);
     t.assert(Array.isArray(cov.rows) && cov.rows.length === 8 && cov.total === 32,
       'coverage model builds an 8-band × 4-activity Clothing matrix (32 cells)');
@@ -11155,10 +11155,13 @@ async function runTests() {
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { cachedGearItems: [] }));
       const html = win.GearOptimizerPanel.getContent({});
-      t.assert((html.match(/gop-temp-group/g) || []).length === 8,
-        'matrix renders all 8 temperature groups (got ' + (html.match(/gop-temp-group/g) || []).length + ')');
-      t.assert((html.match(/gop-rule-row/g) || []).length === 32,
-        'matrix renders 8 temps × 4 activities = 32 rows (got ' + (html.match(/gop-rule-row/g) || []).length + ')');
+      // NINE bands: the engine's TEMPS carries 18–20°C AND >20°C as separate
+      // bands (GearKit.tests.js pins 9). These expectations still counted the
+      // eight-band table that predates the split.
+      t.assert((html.match(/gop-temp-group/g) || []).length === 9,
+        'matrix renders all 9 temperature groups (got ' + (html.match(/gop-temp-group/g) || []).length + ')');
+      t.assert((html.match(/gop-rule-row/g) || []).length === 36,
+        'matrix renders 9 temps × 4 activities = 36 rows (got ' + (html.match(/gop-rule-row/g) || []).length + ')');
       t.assert(html.indexOf('gop-cell-add') !== -1,
         'empty cells render the assign ＋ affordance');
       t.assert((html.match(/data-m-add=/g) || []).length >= 32,
@@ -11175,8 +11178,10 @@ async function runTests() {
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base));
       const html = win.GearOptimizerPanel.getContent({});
-      t.assert((html.match(/data-chip-id="1" data-chip-layer="active"/g) || []).length === 4,
-        'any-activity T-Shirt spreads to all 4 >18°C rows (got ' + (html.match(/data-chip-id="1" data-chip-layer="active"/g) || []).length + ')');
+      // The warm end is TWO bands (18–20°C and >20°C), so a shirt that answers
+      // both carries one chip per activity per band: 2 × 4 = 8.
+      t.assert((html.match(/data-chip-id="1" data-chip-layer="active"/g) || []).length === 8,
+        'any-activity T-Shirt spreads to both warm bands × 4 activities (got ' + (html.match(/data-chip-id="1" data-chip-layer="active"/g) || []).length + ')');
       t.assert(html.indexOf('gop-chip-any" data-chip-id="1"') !== -1,
         'wildcard chip carries the any styling');
       t.assert(html.indexOf('data-chip-id="2" data-chip-layer="static"') !== -1,
@@ -12524,7 +12529,7 @@ async function runTests() {
       // change it.
       const off = railFor({ td_gop_style: 'overnight' });
       t.assert(off.length === 8,
-        'with the simulator off there is no trip to project, so the rail keeps all 8 (got: ' + off.join(', ') + ')');
+        'with the simulator off there is no trip to project, so the rail keeps all 8 categories (got: ' + off.join(', ') + ')');
 
       // MANUAL MODE IS THE CLOSET AS-IS (user request: "if manual mode (your
       // pack) the live simulator filters shouldn't be applied. i.e. shelter or
@@ -15558,8 +15563,8 @@ async function runTests() {
 
     const sleepSlot = mountCat('Sleep');
     const sleepHero = sleepSlot.querySelector('#gop-hero-cov');
-    t.assert(sleepHero.querySelectorAll('.gop-heat-seg').length === 8,
-      'Sleep keeps all eight bands — a bag and a pad ARE rated by temperature');
+    t.assert(sleepHero.querySelectorAll('.gop-heat-seg').length === 9,
+      'Sleep keeps all nine bands — a bag and a pad ARE rated by temperature');
     t.assert(sleepSlot._innerHTML.indexOf('activities dialed') === -1,
       'but its marks read as layers present, not as activities it never had');
   });
@@ -16392,8 +16397,8 @@ async function runTests() {
       'Manual mode filters the table to the forecast band like every other mode (got '
       + bandCount(manual) + ' bands)');
     const simOff = render({ td_gop_mode: 'recommended', td_gop_sim: '0' });
-    t.assert(bandCount(simOff) === 8 && noticeText(simOff) === '',
-      'with the simulator off there is no forecast to narrow to — all 8 bands, no banner (got '
+    t.assert(bandCount(simOff) === 9 && noticeText(simOff) === '',
+      'with the simulator off there is no forecast to narrow to — all 9 bands, no banner (got '
       + bandCount(simOff) + ' bands)');
   });
 
@@ -18972,7 +18977,7 @@ async function runTests() {
         && allText(modal).indexOf('Simulated Layering Anatomy') !== -1,
         'anatomy modal opens from the simulator header');
       const bands = slot.querySelectorAll('[data-anatomy-band]');
-      t.assert(bands.length === 8, 'anatomy modal ships all 8 temperature band chips (got ' + bands.length + ')');
+      t.assert(bands.length === 9, 'anatomy modal ships all 9 temperature band chips (got ' + bands.length + ')');
       slot.querySelector('#btn-done-anatomy-modal').dispatchEvent(evt('click', { target: slot.querySelector('#btn-done-anatomy-modal') }));
       t.assert(slot.querySelector('#anatomy-modal').hasAttribute('hidden'),
         'Done closes the anatomy modal');
@@ -20088,7 +20093,7 @@ async function runTests() {
       'insight line (💡 + next-gap text) renders');
     const covBar = slot.querySelector('#gop-hero-cov');
     const segs = covBar.querySelectorAll('.gop-heat-seg');
-    t.assert(segs.length === 8, 'hero heatstrip ships all 8 temperature bands (got ' + segs.length + ')');
+    t.assert(segs.length === 9, 'hero heatstrip ships all 9 temperature bands (got ' + segs.length + ')');
     const lt0 = covBar.querySelector('.gop-heat-seg--gap');
     const lt0Mark = lt0 ? lt0.querySelector('.gop-heat-seg-mark') : null;
     t.assert(lt0 !== null && /0\/4/.test(txt(lt0Mark)),
@@ -20141,8 +20146,8 @@ async function runTests() {
       });
       const slot3 = createMockElement('div');
       savedTable.GearOptimizerPanel.mount(slot3, {});
-      t.assert(slot3.querySelectorAll('.gop-rule-row').length === 36 && slot3.querySelectorAll('.gop-compact-card').length === 0,
-        'explicit saved table view still wins over the compact default (32 temp×act + 4 any-temp rows)');
+      t.assert(slot3.querySelectorAll('.gop-rule-row').length === 40 && slot3.querySelectorAll('.gop-compact-card').length === 0,
+        'explicit saved table view still wins over the compact default (36 temp×act + 4 any-temp rows)');
     }
 
     // 6. ⋯ Show Gaps toggle — OFF by default (user request 2026-11: the matrix
@@ -20479,7 +20484,7 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
     // Filter to Hiking (the pack's trip activity) → 8 bands, one row each.
     slot.querySelector('[data-gop-act="hiking"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-gop-act="hiking"]') }));
     const rows = slot.querySelectorAll('.gop-rule-row');
-    t.assert(rows.length === 8, 'Hiking filter renders the 8 temperature bands (got ' + rows.length + ')');
+    t.assert(rows.length === 9, 'Hiking filter renders the 9 temperature bands (got ' + rows.length + ')');
     const rowText = (r) => {
       let s = r.textContent || '';
       for (const c of r.children || []) s += ' ' + rowText(c);
@@ -20500,8 +20505,8 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
       'the gt18/hiking T-Shirt lands in the >18°C Hiking row — the SAME pick the pack recommends at 20°C');
     t.assert(coldRow !== null && rowText(coldRow).indexOf('Puffy Jacket') !== -1,
       'the 0–2°C Puffy lands in its own 0–2°C Hiking row');
-    t.assert(shirtRows === 1,
-      'the T-Shirt appears in exactly one band row (got ' + shirtRows + ')');
+    t.assert(shirtRows === 2,
+      'the T-Shirt answers both warm bands and no others (got ' + shirtRows + ' rows)');
   });
 
   await tester.group('GearOptimizerPanel ⇄ Gear Pack: one engine answers the SAME conditions (shape gate + one layer vocabulary)', async (t) => {
