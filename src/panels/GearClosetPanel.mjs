@@ -1124,6 +1124,7 @@
       TEMP_LABELS = {
         'any': kit.tempBadgeLabel('any'),
         'range_gt18': kit.tempBadgeLabel('range_gt18'),
+        'range18_20': kit.tempBadgeLabel('range18_20'),
         'range15_18': kit.tempBadgeLabel('range15_18'),
         'range12_15': kit.tempBadgeLabel('range12_15'),
         'range8_12': kit.tempBadgeLabel('range8_12'),
@@ -1135,7 +1136,8 @@
     } else {
       TEMP_LABELS = {
         'any': '🌡️ Any Temp',
-        'range_gt18': '🔥 18–20°C',
+        'range_gt18': '🔥 >20°C',
+        'range18_20': '🌞 18–20°C',
         'range15_18': '☀️ 15–18°C',
         'range12_15': '🍃 12–15°C',
         'range8_12': '🌤️ 8–12°C',
@@ -1147,8 +1149,9 @@
     }
     // Normalize legacy/canonical aliases and keep hot/cold band labels human.
     if (TEMP_LABELS) {
-      TEMP_LABELS['gt18'] = '🔥 18–20°C';
-      TEMP_LABELS['range_gt18'] = '🔥 18–20°C';
+      TEMP_LABELS['gt18'] = '🔥 >20°C';
+      TEMP_LABELS['range_gt18'] = '🔥 >20°C';
+      TEMP_LABELS['range18_20'] = '🌞 18–20°C';
       TEMP_LABELS['lt0'] = '🏔️ <0°C';
       TEMP_LABELS['range_lt0'] = '🏔️ <0°C';
     }
@@ -1325,7 +1328,8 @@
     { key: 'range8_12', label: '8–12°C', icon: '🌤️' },
     { key: 'range12_15', label: '12–15°C', icon: '🍃' },
     { key: 'range15_18', label: '15–18°C', icon: '☀️' },
-    { key: 'gt18', label: '18–20°C', icon: '🔥' }
+    { key: 'range18_20', label: '18–20°C', icon: '🌞' },
+    { key: 'gt18', label: '>20°C', icon: '🔥' }
   ];
   // Friendly names for the Clothing layer keys required by the weather spec.
   var RECO_LAYER_LABELS = {

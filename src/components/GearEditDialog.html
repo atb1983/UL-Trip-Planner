@@ -1049,12 +1049,13 @@
   /* Best For Temp pill colors keyed by the canonical GearKit TEMPS palette
      (the SAME grading the Gear Optimizer matrix, the pack's temp column and
      the shared GearItemDetail dialog use) — cold→warm: lt0 red → light
-     purple → purple → indigo → cyan → teal → gold → gt18 orange. Any drift
-     here breaks the single-source-of-truth contract for temperatures. */
+     purple → purple → indigo → cyan → teal → gold (15–18) → deep amber
+     (18–20) → orange (>20). Any drift here breaks the single-source-of-truth
+     contract for temperatures; 15–18 and 18–20 share no tint. */
   .edit-modal-card .temp-pill[data-temp="any"] { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.2); color: var(--text-primary, #f8fafc); }
   .edit-modal-card .temp-pill[data-temp="range_gt18"] { background: rgba(251,146,60,0.13); border-color: rgba(251,146,60,0.45); color: #fb923c; }
   .edit-modal-card .temp-pill[data-temp="range15_18"] { background: rgba(252,211,77,0.13); border-color: rgba(252,211,77,0.45); color: #fcd34d; }
-.edit-modal-card .temp-pill[data-temp="range18_20"] { background: rgba(251,191,36,0.14); border-color: rgba(251,191,36,0.45); color: #fbbf24; }
+  .edit-modal-card .temp-pill[data-temp="range18_20"] { background: rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.48); color: #f59e0b; }
   .edit-modal-card .temp-pill[data-temp="range12_15"] { background: rgba(94,234,212,0.13); border-color: rgba(94,234,212,0.45); color: #5eead4; }
   .edit-modal-card .temp-pill[data-temp="range8_12"] { background: rgba(103,232,249,0.13); border-color: rgba(103,232,249,0.45); color: #67e8f9; }
   .edit-modal-card .temp-pill[data-temp="range5_8"] { background: rgba(165,180,252,0.13); border-color: rgba(165,180,252,0.45); color: #a5b4fc; }
@@ -2215,13 +2216,45 @@
     if (key === 'gt18') return 'range_gt18';
     return String(key || '');
   }
+  // The same band arrives in two spellings: the picker/closet token
+  // (`range_gt18`) and the SHORT canonical key the engine normalizes to
+  // (`gt18`, what `GearKit.normTempKey` returns). Comparing one against the
+  // other silently broke the picker — the chip read ">20°C, 5–8°C" while the
+  // >20 pill was NOT pressed, because only the spelling differed (user report
+  // 2026-11-23). Every value is translated to the picker's spelling before it
+  // is compared, labelled or written back, so the pill row and the summary
+  // always describe the same selection.
+  const _TEMP_ALIASES = {
+    cold: 'range_lt0', cool: 'range0_2', moderate: 'range5_8',
+    mild: 'range8_12', warm: 'range15_18', hot: 'range_gt18'
+  };
+  function _tempCanonicalToken(token) {
+    const tok = String(token == null ? '' : token).trim();
+    if (!tok) return '';
+    if (tok === 'any') return 'any';
+    const bands = _tempBands();
+    for (let i = 0; i < bands.length; i++) {
+      const b = bands[i] || {};
+      if (!b.key) continue;
+      const pickerToken = _tempTokenOf(b.key);
+      if (tok === b.key || tok === pickerToken) return pickerToken;
+    }
+    return _TEMP_ALIASES[tok] || tok;
+  }
+  /** Canonicalize a stored multi-value string into the picker's spelling. */
+  function _tempCanonicalValue(value) {
+    const vals = window.globalSplitGearMultiValue(value)
+      .map(_tempCanonicalToken).filter(Boolean);
+    if (!vals.length || vals.indexOf('any') !== -1) return 'any';
+    return Array.from(new Set(vals)).join(';');
+  }
   function _tempEsc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
   /** The pill row, coldest → hottest, then "Any". */
   function _tempPillOptions(currentValue) {
-    const picked = window.globalSplitGearMultiValue(currentValue);
+    const picked = window.globalSplitGearMultiValue(_tempCanonicalValue(currentValue));
     const has = (tok) => picked.indexOf(tok) !== -1;
     const bands = _tempBands();
     let out = '';
@@ -2432,8 +2465,8 @@
     }
     if (rec.bestForTemp && rec.bestForTemp !== 'any') {
       const tempPills = (typeof window.globalSplitGearMultiValue === 'function')
-        ? window.globalSplitGearMultiValue(rec.bestForTemp)
-        : [rec.bestForTemp];
+        ? window.globalSplitGearMultiValue(_tempCanonicalValue(rec.bestForTemp))
+        : [_tempCanonicalToken(rec.bestForTemp)];
       const tempInput = topDoc.getElementById('edit-gear-best-temp');
       const tempGroup = topDoc.querySelector('.temp-pills-grid');
       if (tempGroup && tempInput && typeof window.globalToggleGearMultiPill === 'function') {
@@ -2445,7 +2478,7 @@
         });
         filled.push('Temp: ' + tempPills.map(t => _tempLabel(t)).join(', '));
       } else {
-        const tempPill = topDoc.querySelector(`.temp-pills-grid .temp-pill[data-temp="${rec.bestForTemp}"]`);
+        const tempPill = topDoc.querySelector(`.temp-pills-grid .temp-pill[data-temp="${_tempCanonicalToken(rec.bestForTemp)}"]`);
         if (tempPill) {
           tempPill.click();
           filled.push('Temp: ' + _tempLabel(rec.bestForTemp));
@@ -2725,7 +2758,7 @@
     // Valid product link → the chip becomes a real "open" link (green + ↗
     // mark); otherwise it stays the plain 🔗 attach/edit trigger.
     const linkActive = !!globalValidProductUrl(currentUrl);
-    const currentBestForTemp = itemData.bestForTemp || 'any';
+    const currentBestForTemp = _tempCanonicalValue(itemData.bestForTemp || 'any');
     const currentBestForActivity = itemData.bestForActivity || 'any';
     // Activity availability (user request): the specific activity pills
     // (Hiking / Walk / Cycling / Running) render ONLY when the "Activities
@@ -4239,7 +4272,7 @@
       const tempInput = topDoc.getElementById('edit-gear-best-temp');
       const tempSummary = topDoc.getElementById('best-temp-summary');
       if (tempSummary) {
-        const vals = window.globalSplitGearMultiValue(tempInput ? tempInput.value : 'any');
+        const vals = window.globalSplitGearMultiValue(_tempCanonicalValue(tempInput ? tempInput.value : 'any'));
         const labels = vals.map(v => _tempLabel(v)).filter(Boolean);
         if (!labels.length || (labels.length === 1 && (vals[0] === 'any' || /any/i.test(labels[0])))) {
           tempSummary.textContent = '🌡️ ' + _tempLabel('any');

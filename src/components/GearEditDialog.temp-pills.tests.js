@@ -43,7 +43,7 @@ const TEMPS = [
   { key: 'lt0', label: '<0°C', icon: '🏔️' },
   { key: 'range0_2', label: '0–2°C', icon: '🧊' },
   { key: 'range15_18', label: '15–18°C', icon: '☀️' },
-  { key: 'range18_20', label: '18–20°C', icon: '☀️' },
+  { key: 'range18_20', label: '18–20°C', icon: '🌞' },
   { key: 'gt18', label: '>20°C', icon: '🔥' },
 ];
 
@@ -58,7 +58,11 @@ const sandbox = {
 };
 sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
-vm.runInContext(helpers + '\nthis.__pills = _tempPillOptions("range18_20;range_gt18");', sandbox, {
+vm.runInContext(helpers
+  + '\nthis.__pills = _tempPillOptions("range18_20;range_gt18");'
+  + '\nthis.__mixed = _tempPillOptions("gt18;range15_18");'
+  + '\nthis.__mixedValue = _tempCanonicalValue("gt18;range15_18");'
+  + '\nthis.__legacyHot = _tempCanonicalValue("hot");', sandbox, {
   filename: 'GearEditDialog.html#temp-pills',
 });
 
@@ -73,6 +77,22 @@ assert(html.indexOf('data-temp="range_lt0"') !== -1 && html.indexOf('&lt;0°C') 
   'a label with a bracket is escaped into text, never markup');
 assert(html.indexOf('data-temp="any"') !== -1, 'ANY still closes the row');
 assert(html.indexOf('data-temp="range0_2"') !== -1, 'the colder bands are all there');
+assert(html.indexOf('☀️ 15–18°C') !== -1 && html.indexOf('🌞 18–20°C') !== -1,
+  'the two warm bands carry their own icon, not one shared ☀️');
+
+// A stored value can arrive in the ENGINE spelling (`gt18`) while the pills are
+// keyed by the closet token (`range_gt18`). The two disagreements used to be
+// summarised apart from the pill row: the chip said ">20°C, 5–8°C" with
+// 5–8 pressed and >20 not (user report 2026-11-23). Both spellings must
+// resolve to the same pill so the row and the summary describe one selection.
+const mixed = String(sandbox.__mixed || '');
+assert(/data-temp="range_gt18"[^>]*aria-pressed="true"/.test(mixed),
+  'the engine spelling lights the >20 pill instead of only naming it in the summary');
+assert(/data-temp="range15_18"[^>]*aria-pressed="true"/.test(mixed),
+  'and the other selected band stays pressed');
+assert(String(sandbox.__mixedValue) === 'range_gt18;range15_18',
+  'the stored value is rewritten in the picker spelling it is compared against');
+assert(String(sandbox.__legacyHot) === 'range_gt18', 'a legacy `hot` token resolves to the hot pill');
 
 // The markup asks the table; there is no second copy left to drift.
 assert(SRC.indexOf('${_tempPillOptions(currentBestForTemp)}') !== -1,

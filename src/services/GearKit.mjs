@@ -50,11 +50,13 @@ function escAttr(s) {
 }
 
 // ═══ Temperature bands — canonical grading ═══════════════════════════════
-// Every band gets its OWN tone so the matrix rows and chips are uniquely
-// identifiable at a glance: lt0 red (freeze danger) → light purple → purple →
-// indigo → cyan → teal → gold → gt18 orange (hot). Do not reuse a color
-// across bands — the previous 4-tone grading made neighboring rows look
-// identical (user report: repeated colors).
+// Every band gets its OWN tone AND its OWN icon so the matrix rows and chips
+// are uniquely identifiable at a glance: lt0 red (freeze danger) → light
+// purple → purple → indigo → cyan → teal → gold (15–18) → deep amber (18–20)
+// → orange (>20, hot). Do not reuse a color or an icon across bands — the
+// previous 4-tone grading made neighboring rows look identical (user report:
+// repeated colors), and 15–18 / 18–20 sharing ☀️ and a near-identical amber
+// made the two warm bands unpickable by sight (user report 2026-11-23).
 var TEMPS = [
   { key: 'lt0',        label: '<0°C',    icon: '🏔️', color: '#fca5a5' },
   { key: 'range0_2',   label: '0–2°C',   icon: '🧊', color: '#d8b4fe' },
@@ -63,7 +65,7 @@ var TEMPS = [
   { key: 'range8_12',  label: '8–12°C',  icon: '🌤️', color: '#67e8f9' },
   { key: 'range12_15', label: '12–15°C', icon: '🍃', color: '#5eead4' },
   { key: 'range15_18', label: '15–18°C', icon: '☀️', color: '#fcd34d' },
-  { key: 'range18_20', label: '18–20°C', icon: '☀️', color: '#fbbf24' },
+  { key: 'range18_20', label: '18–20°C', icon: '🌞', color: '#f59e0b' },
   { key: 'gt18',       label: '>20°C',   icon: '🔥', color: '#fb923c' }
 ];
 var TEMP_IDX = {};

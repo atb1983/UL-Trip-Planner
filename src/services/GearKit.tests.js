@@ -42,6 +42,12 @@ function run() {
   assert.equal(k.TEMPS.length, 9, 'nine canonical temperature bands');
   const colors = k.TEMPS.map((b) => b.color);
   assert.equal(new Set(colors).size, 9, 'every band has its own color (repeated colors were the user bug)');
+  const icons = k.TEMPS.map((b) => b.icon);
+  assert.equal(new Set(icons).size, 9, 'every band has its own icon — 15–18 and 18–20 both said ☀️ (user report 2026-11-23)');
+  const warmBand = k.TEMPS.find((b) => b.key === 'range15_18') || {};
+  const warmestBand = k.TEMPS.find((b) => b.key === 'range18_20') || {};
+  assert.notEqual(warmBand.color, warmestBand.color, 'the two warm bands carry distinct tints');
+  assert.notEqual(warmBand.icon, warmestBand.icon, 'the two warm bands carry distinct icons');
 
   // ── Key normalization: short + legacy tokens resolve identically ────
   assert.equal(k.normTempKey('lt0'), 'lt0', 'short lt0 key');
