@@ -3482,6 +3482,23 @@ async function runTests() {
       'both plan rows (a derived row and a plan-added meal) are listed under it');
     t.assert((sumHtml.match(/Water Carry 1\.0L/g) || []).length === 1,
       'a plan row is listed once, in the plan section — not also under Cook & Hydration');
+    // ONE GROUPING (user request 2026-11-23): the checklist, the Dead Weight
+    // review and the summary all file these rows the same way, so the id, the
+    // label and the glyph come from the pack's owner and ride the progress
+    // bridge the classic include reads — not three copies of the same rule.
+    // The bridge is published when the WIDGET module runs (Core alone does not
+    // install it), so this asks a sandbox that has mounted the pack.
+    const bridgeSb = buildSandbox();
+    vm.runInContext(stripEsm(mjsSrc), bridgeSb.sandbox);
+    const bridge = bridgeSb.sandbox.window.gearPackChecklistProgress;
+    t.assert(typeof bridge === 'function' && typeof bridge.isPlanSectionRow === 'function'
+      && bridge.planSection && bridge.planSection.id === '__hydnp'
+      && bridge.planSection.labelKey === 'widget.gearpack.planSectionTitle'
+      && String(bridge.planSection.icon).indexOf('<svg') === 0,
+      'the progress bridge publishes the ONE plan-section grouping (id, label, glyph, predicate)');
+    t.assert(bridge.isPlanSectionRow({ name: 'Water Carry 1.0L', _derivedHydration: true }) === true
+      && bridge.isPlanSectionRow({ name: 'Quilt' }) === false,
+      'and its predicate is the one the surfaces ask: a plan row yes, a gear row no');
     t.assert(/data-gp-dw-toggle="1"[^>]*aria-pressed="false"/.test(live.mainEl._innerHTML)
       && live.mainEl._innerHTML.indexOf('gp-em-dw-state-ico') !== -1
       && live.mainEl._innerHTML.indexOf('Unused') !== -1,
