@@ -2408,8 +2408,8 @@ function _jfBuildBriefingTab(trip, mp, dayData, briefDayKey) {
         '</span><span class="jfd-val">+' + _esc(String(elev)) + ' m</span></div>';
     }
     if (days) {
-      _recRows += '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">' + _jfI('svgCalendar', '🗓️') + '</span> ' +
-        _esc(_jfT('widget.journal.records.days', 'Days')) +
+      _recRows += '<div class="jfd-row"><span class="jfd-lbl"><span aria-hidden="true">' + _jfI('svgClock', '⏱️') + '</span> ' +
+        _esc(_jfT('widget.journal.records.duration', 'Duration')) +
         '</span><span class="jfd-val">' + _esc(String(duration || days)) + '</span></div>';
     }
     if (_recRows) {
