@@ -7455,14 +7455,14 @@ function _gpRunPackAll(names, opts) {
       ? '<span class="gp-pc-chip gp-pc-chip--warn">' + _esc(_tGp('widget.gearpack.strategy.needsForecast', 'Needs a forecast')) + '</span>'
       : '';
     var pcStatusTxt = pcNoWx
-      ? '<b>' + (!weatherPluginEnabled ? 'Weather off' : (isApiKeyMissing ? 'No weather key' : 'No forecast')) + '</b> \u00b7 add a key for live gear logic. Manual mode.'
+      ? '<b>' + _esc(!weatherPluginEnabled ? _tGp('widget.gearpack.strategy.weatherOff', 'Weather off') : (isApiKeyMissing ? _tGp('widget.gearpack.strategy.noWeatherKey', 'No weather key') : _tGp('widget.gearpack.strategy.noForecast', 'No forecast'))) + '</b> \u00b7 ' + _esc(_tGp('widget.gearpack.strategy.addKeyManualMode', 'add a key for live gear logic. Manual mode.'))
       : (currentStrategy === 'manual'
-        ? 'Your list \u00b7 weather is <b>advisory</b> only'
+        ? _esc(_tGp('widget.gearpack.strategy.yourListAdvisoryOnly', 'Your list · weather is advisory only'))
         : '');
     // ONE name for one dialog: it explains the trip's rules — shape, companion,
     // activity, the forecast and the closet gap — not the weather alone (user
     // request). The manual mode reads the same door.
-    var pcDiscloseLbl = 'Trip rules';
+    var pcDiscloseLbl = _tGp('widget.gearpack.strategy.tripRules', 'Trip rules');
     // The `?` is ALWAYS offered: the dialog is the one home for the rules and
     // for why there are none ("Weather off", "No weather key"). A static card
     // needs that explanation just as much as a live one — it used to have it
@@ -7627,7 +7627,7 @@ function _gpRunPackAll(names, opts) {
     if (stratLocked) stratAria = _tGpFormat('widget.gearpack.strategy.chipLockedAria', 'Pack strategy locked: {mode}', { mode: pcModeLbl });
     body += '<div class="gp-pc-row1">' +
       '<div class="gp-pc-strat">' +
-        '<span class="gp-pc-strat-lbl">Strategy</span>' +
+        '<span class="gp-pc-strat-lbl">' + _esc(_tGp('widget.gearpack.strategy.label', 'Strategy')) + '</span>' +
         _gpStratHintHtml() +
         // NO `aria-haspopup="dialog"`: this popover is not a dialog (see the
         // role note below), and the attribute was the only place the card still
