@@ -4539,6 +4539,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.journal.route.title': 'Route',
     'widget.journal.hnp.title': 'Hydration & Nutrition',
     'widget.journal.tripFacts.title': 'Trip Facts',
+    'widget.journal.tripFacts.tripName': 'Trip name',
+    'widget.journal.tripFacts.description': 'Description',
     'widget.journal.tripFacts.activity': 'Activity',
     'widget.journal.tripFacts.region': 'Region',
     'widget.journal.tripFacts.crew': 'Crew',
@@ -16401,6 +16403,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.journal.route.points': "puntos",
     'widget.journal.links.title': "Enlaces",
         'widget.journal.tripFacts.title': 'Datos del viaje',
+        'widget.journal.tripFacts.tripName': 'Nombre del viaje',
+        'widget.journal.tripFacts.description': 'Descripción',
 'widget.journal.route.title': 'Ruta',
     'widget.journal.hnp.title': 'Hidratación & Nutrición',
     'widget.journal.hnp.water': 'Agua',
@@ -21451,6 +21455,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // Spanish user saw English here. Fragments ('of daylight left', 'day')
     // stay fragments — they are concatenated by the caller.
     'widget.activeTrip.status.tripComplete': 'Viaje completado',
+    'widget.journal.tripFacts.tripName': 'Nombre del viaje',
+    'widget.journal.tripFacts.description': 'Descripción',
     'widget.journal.tripFacts.activity': 'Actividad',
     'widget.journal.tripFacts.region': 'Región',
     'widget.journal.tripFacts.crew': 'Grupo',
