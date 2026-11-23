@@ -924,6 +924,44 @@ function assert(condition, message) {
         + ' L vs day out ' + longDay.humanWater + ' L)');
   })();
 
+  // A LONG DAY OUT HAS A WATER FLOOR (user report 2026-11-23: 0.5 L "is
+  // dangerously low for a full day out without resupply"). The rates price
+  // EFFORT, so a short walk in a long day lands near the walk's litres; a single
+  // day of six or more awake hours plans at least the configured floor per
+  // person. The floor never lowers a figure, and a config that states none is
+  // unchanged — which is what keeps every other suite's numbers stable.
+  (function aLongDayOutHasAWaterFloor() {
+    const floorConfig = Object.assign({}, NUTRITION_CONFIG, {
+      human: Object.assign({}, NUTRITION_CONFIG.human, {
+        minAwakeDayWaterL: 1.5, minAwakeDayHours: 6,
+      }),
+    });
+    const flooredWindow = { NUTRITION_CONFIG: floorConfig, localStorage: { getItem: () => null } };
+    const floored = { window: flooredWindow, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+    vm.createContext(floored);
+    loadScenario(floored);
+    const longDay = floored.calculateScenario(
+      floored.tripDraftScenario({ durationDays: 1, durationHours: 11, activity: 'hike' }));
+    assert(longDay.humanWater >= 1.5,
+      'an 11 h day out plans at least the floor (got ' + longDay.humanWater + ' L)');
+    const quick = floored.calculateScenario(
+      floored.tripDraftScenario({ durationDays: 1, durationHours: 1.5, activity: 'hike' }));
+    assert(quick.humanWater < 1.5,
+      'a quick outing is priced by its effort, not the floor (got ' + quick.humanWater + ' L)');
+
+    const plainWindow = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
+    const plain = { window: plainWindow, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+    vm.createContext(plain);
+    loadScenario(plain);
+    const unfloored = plain.calculateScenario(
+      plain.tripDraftScenario({ durationDays: 1, durationHours: 11, activity: 'hike' }));
+    const flooredSame = floored.calculateScenario(
+      floored.tripDraftScenario({ durationDays: 1, durationHours: 11, activity: 'hike' }));
+    assert(Math.abs(unfloored.humanWater - flooredSame.humanWater) < 0.05,
+      'a figure already above the floor is unchanged by it (no floor ' + unfloored.humanWater
+        + ' L vs floor ' + flooredSame.humanWater + ' L)');
+  })();
+
   // In-trip: an overnight trip is TWO days, and BOTH are part-days (walk in,
   // walk out) on a full 24h clock — 16h walking, 32h resting.
   const twoDays = calc({ durationDays: 2, activity: 'hike', durationSource: 'overnight' });
