@@ -3011,43 +3011,27 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
     var packed = o.packed || {};
 
     // ── How many items, and how many of them are packed ─────────────────────
-    // The count describes the TRIP'S PACK LIST — that is the list the reader
-    // asked about…
+    // The count describes the GEAR CHECKLIST items added to this pack — not the
+    // whole gear closet. Checklist-present keys are the source of truth.
     var totalCount = 0, packedCount = 0;
     var packedKeys = _packedKeySet(packed);
-    // Normalized names the pack list RESOLVED to a ticked item. The sweep below
-    // asks this set which ticks the list could not answer for.
+    var presentKeys = _checklistPresentSet(packed);
     var resolved = null;
-    for (var i = 0; i < allItems.length; i++) {
-      var it = allItems[i];
-      if (!it) continue;
-      var nm = it._name || it.name || it.item || '';
+    for (var pk in presentKeys) {
+      if (!Object.prototype.hasOwnProperty.call(presentKeys, pk)) continue;
       totalCount++;
-      if (!_packedKeyHas(packedKeys, nm)) continue;
-      packedCount++;
-      var rKey = _normGearName(nm);
-      if (rKey) { if (!resolved) resolved = {}; resolved[rKey] = true; }
+      if (_packedKeyHas(packedKeys, pk)) packedCount++;
+      if (!resolved) resolved = {};
+      resolved[pk] = true;
     }
 
-    // …not the GEAR CLOSET. `o.progress` is gearPackChecklistProgress, whose
-    // denominator is `_gearUniverse` — the plan ∪ ghosts ∪ the whole closet — so
-    // a user who owns 68 items whose trip packs 19 read "20 / 68 items packed
-    // for this trip" above a list of their own 19 (user report: "it is counting
-    // the gear closet total items"). The list counts above are authoritative;
-    // the universe is a FALLBACK for the no-rows case only, so a direct model
-    // call with an empty list still reports the checklist rather than claiming
-    // "0 / 0". The fallback must count CHECKLIST entries (present in the packed
-    // map), never the closet universe.
+    // Fallback to progress when checklist present keys are unavailable.
     var prog = o.progress;
     var countsFromProgress = false;
-    if (!totalCount) {
-      var present = _checklistPresentSet(packed);
-      for (var pk in present) {
-        if (!Object.prototype.hasOwnProperty.call(present, pk)) continue;
-        totalCount++;
-        if (_packedKeyHas(packedKeys, pk)) packedCount++;
-      }
-      if (totalCount > 0) countsFromProgress = true;
+    if (!totalCount && prog && typeof prog.total === 'number' && prog.total > 0) {
+      totalCount = Number(prog.total) || 0;
+      packedCount = Number(prog.packed) || 0;
+      countsFromProgress = true;
     }
 
     // ── Ticked names the pack list could NOT resolve ────────────────────────
