@@ -2799,6 +2799,13 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
       '<div class="gp-qa-results" hidden>' +
         '<div class="gp-qa-empty" hidden>No matching items in your gear closet.</div>' +
       '</div>' +
+      // The bar's CLOSE: right-justified, ends the search outright. The embedded
+      // clear ✕ sits inside the field and only empties it (focus stays, so the
+      // dropdown can re-open); this one is the way OUT of the search — dismiss
+      // the results, drop the query, release focus (user request: "we need an X
+      // button (justify right) so we can close the search"). Shown while the
+      // field is focused or the results are open, so it is not permanent chrome.
+      '<button type="button" class="gp-qa-close" data-gp-qa-close aria-label="' + _esc(_gprT('widget.gearpack.closeSearch', 'Close search')) + '" title="' + _esc(_gprT('widget.gearpack.closeSearch', 'Close search')) + '">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg>' + '</button>' +
     '</div>';
   }
 
