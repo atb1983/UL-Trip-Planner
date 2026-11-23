@@ -853,9 +853,17 @@ function _renderNearbyPois(props) {
   });
   if (!all.length) {
     var started = _tripStarted();
+    // THIS LIST IS EVERY POI CATEGORY (water, shelter, camp, food), so the empty
+    // statement cannot be about water alone (user report 2026-11-23: "it is not
+    // only for water pois"). And the two states do not share an action: on an
+    // active trip the route map is read-only from here, so telling the walker to
+    // "tag waypoints on the map" named something they cannot do (same report:
+    // "don't mention tag waypoints on the map if we are in an active trip a we
+    // cannot do it directly from here"). The live copy states the fact and
+    // stops; only the pre-trip copy carries the instruction, where it is true.
     var emptyCopy = started
-      ? _t('widget.nearbyTrails.emptyLive', 'No water points on this route yet. Tag waypoints on the map.')
-      : _t('widget.nearbyTrails.emptyPreTrip', 'No water points tagged yet. Before you leave, mark sources on the route map.');
+      ? _t('widget.nearbyTrails.emptyLive', 'No points of interest on this route yet.')
+      : _t('widget.nearbyTrails.emptyPreTrip', 'No points of interest tagged yet. Before you leave, tag water, shelter and camp on the route map.');
     return '<div class="wr-pois"><div class="wr-pois-head"><span class="wr-pois-title">' + _esc(_t('widget.nearbyTrails.nearbyPois', 'Nearby POIs')) + '</span></div>'
       + '<div class="wr-empty-cat" role="status">' + _esc(emptyCopy) + '</div></div>';
   }
