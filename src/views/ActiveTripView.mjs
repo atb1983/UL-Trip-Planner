@@ -22083,6 +22083,19 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
   // so it re-reads on that signal too rather than waiting for a confirm-state
   // event that a checklist-only change never sends.
   window.addEventListener('td:gear-closet-changed', window.__atRefreshTimelineChecks);
+  // A LOG FROM ANOTHER SURFACE (user report 2026-11-23: "this is not updated
+  // when I tap on the nearby trails pois ctas"). The Water Radar's advice CTAs
+  // and the on-trail dialog write the SAME day store these rows read
+  // (`hnpConsumptionStore.getConsumption(today)[adviceLogKey]`) and both
+  // announce `td:hnp-consumption-changed` — but nothing was bound to it, so a
+  // drink logged from the card left its timeline row unticked until the panel
+  // remounted. `td:hydration-changed` is the same class of fact for the PLAN:
+  // the advice rows are derived from it, so a recalculated plan has to re-derive
+  // them (and a stale plan would otherwise keep offering a drink that has
+  // changed). Both re-render through the existing refresh, which rebuilds from
+  // the stores rather than patching a cached copy.
+  window.addEventListener('td:hnp-consumption-changed', window.__atRefreshTimelineChecks);
+  window.addEventListener('td:hydration-changed', window.__atRefreshTimelineChecks);
 }
 if (typeof window !== 'undefined') {
   window.atRenderBriefingTimeline = atRenderBriefingTimeline;
