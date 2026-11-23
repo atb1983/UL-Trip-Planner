@@ -14125,16 +14125,26 @@ async function runTests() {
       const missingCss = cssSrc.slice(cssSrc.indexOf('.cell-req-indicator.req-missing'), cssSrc.indexOf('@keyframes pulseReq'));
       t.assert(missingCss.indexOf('--badge-must') !== -1 && /245, 158, 11/.test(missingCss) === false,
         'req-missing uses the REQUIRED red palette too (no amber — warning red)');
-      // Chip width: matrix/compact chips use all available width up to a
-      // readable 300px cap. Narrow cells still fill 100%, while wide cells no
-      // longer stretch one long-name chip across the full 360px column.
+      // Chip width: a matrix chip IS its cell row (user report 2026-11-23:
+      // ".gop-cell-chips and .gop-chip should have the same width"). The 300px
+      // cap that stopped a lone chip mid-cell is retired, and with it the
+      // `:has(> .cell-req-indicator)` override that existed only to lift the
+      // cap for badge cells — one rule now answers for every cell.
       const chipCss = cssSrc.slice(cssSrc.indexOf('.gop-chip {'), cssSrc.indexOf('.gop-chip:hover'));
       t.assert(/max-width:\s*150px/.test(chipCss) === false && /flex:\s*0 1 auto/.test(chipCss),
         'the base chip is not tied to the retired 150px cap');
-      t.assert(/gop-cell-chips > \.gop-chip \{[^}]*flex:\s*1 1 auto[^}]*width:\s*100%[^}]*max-width:\s*300px[^}]*min-width:\s*0/.test(cssSrc),
-        'matrix chips use available width up to the 300px maximum');
-      t.assert(/\.gop-cell:has\(> \.cell-req-indicator\) > \.gop-cell-chips > \.gop-chip \{[^}]*max-width:\s*none/.test(cssSrc),
-        'a chip in a cell that carries the required-layer badge expands to it (no dead gap between chip and ✓)');
+      t.assert(/gop-cell-chips > \.gop-chip \{[^}]*flex:\s*1 1 auto[^}]*width:\s*100%[^}]*max-width:\s*none[^}]*min-width:\s*0/.test(cssSrc),
+        'matrix chips fill the cell row — no leftover 300px cap stops a lone chip mid-cell');
+      t.assert(/\.gop-cell:has\(> \.cell-req-indicator\) > \.gop-cell-chips > \.gop-chip \{[^}]*max-width/.test(cssSrc) === false,
+        'the cap override that only lifted the 300px limit is retired with it');
+      t.assert(/\.gop-chip \.gop-c-name \{[^}]*text-overflow:\s*ellipsis/.test(cssSrc),
+        'a long name still truncates inside the full-width chip');
+      // Narrow screens (user report: "if small screens we need to increase the
+      // lines"): the tab stops shrinking so its meta row can wrap, instead of
+      // clipping the weight inside it.
+      t.assert(/\.gop-cat-tab \{ flex: 0 0 auto; max-width: 92vw/.test(cssSrc)
+        && /\.gop-cat-tab \.gop-cat-meta \{ flex-wrap: wrap/.test(cssSrc),
+        'narrow screens grow the rail tab and wrap its meta instead of clipping it');
       t.assert(/gop-cell-chips \{[^}]*width:\s*100%/.test(cssSrc),
         'the chips container fills the cell so chips can use the space');
       t.assert(/\.gop-role-items \.gop-chip \{[^}]*max-width:\s*none/.test(cssSrc),
