@@ -1422,6 +1422,10 @@ async function runTests() {
         'all pillars done → 100% Ready pill');
       t.assert(/br-tp-pill success/.test(html),
         '100% readiness carries the success tint');
+      // The pill's PLACEMENT (in the card head, left of the ▾ toggle) is pinned
+      // by BriefingPanel.tests on the renderer's own markup: this page here is
+      // assembled by the panel host, so its string is not the card's markup to
+      // slice.
       // The all-clear SENTENCE is gone (user request: "we already have the 100%
       // ready badge"): a clear trip prints no blocker line at all, so the pill is
       // the one place the all-clear is stated.

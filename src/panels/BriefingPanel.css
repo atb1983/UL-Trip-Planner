@@ -203,6 +203,15 @@
   border: 1px solid rgba(255, 255, 255, 0.12);
   color: var(--text-secondary, #94a3b8);
 }
+/* The pill now rides the card HEAD, left of the ▾ toggle (user request
+   2026-11-23). Its bottom margin belonged to the stacked body layout — inside a
+   centred flex row it would push the pill off the title's baseline — and it may
+   not shrink, or a long "N% · M checks to review" would compress instead of the
+   title's free space taking the slack. */
+.br-card-head .br-tp-pill {
+  margin: 0 0 0 auto;
+  flex-shrink: 0;
+}
 .br-tp-pill.success {
   background: rgba(16, 185, 129, 0.14);
   border-color: rgba(16, 185, 129, 0.4);

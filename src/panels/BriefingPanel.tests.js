@@ -781,6 +781,20 @@ async function runTests() {
       'precondition: a fully clear trip is 100% with nothing pending (got ' + JSON.stringify(clearV) + ')');
     t.assert(pillHtml(clear).indexOf('100% Ready') !== -1,
       'a fully clear trip still reads 100% Ready');
+    // The readiness pill rides the card HEAD, immediately LEFT of the ▾ toggle
+    // (user request 2026-11-23: "move 100% Ready here … to the left of the
+    // toggle"), not the top of the body beneath the divider — and it stays
+    // readable while the body is collapsed, because the head is a kept child.
+    const clearHtml = pillHtml(clear);
+    const clearCardAt = clearHtml.indexOf('br-card--tripprep');
+    const clearHeadAt = clearHtml.indexOf('br-card-head', clearCardAt);
+    const clearHead = clearHtml.slice(clearHeadAt, clearHtml.indexOf('br-card-sep', clearHeadAt));
+    t.assert(clearHead.indexOf('br-tp-pill success') !== -1,
+      'the readiness pill sits inside the card head (head: ' + clearHead.slice(0, 160) + ')');
+    t.assert(clearHead.indexOf('br-tp-pill success') < clearHead.indexOf('br-card-toggle'),
+      'and to the LEFT of the collapse toggle');
+    t.assert((clearHtml.match(/br-tp-pill /g) || []).length === 1,
+      'exactly one pill — moving it must not leave a copy in the body');
 
     // 2. The reported state: a loaded forecast whose advisories are NOT yet
     //    reviewed. The fallback used to score the weather pillar green here.
