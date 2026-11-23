@@ -1458,6 +1458,21 @@
           return (idx / Math.max(1, wps.length - 1)) * 100;
         };
         var fillPct = lastDoneIdxL >= 0 ? pctAt(lastDoneIdxL) : 0;
+        if (lastDoneIdxL < 0) {
+          try {
+            var infoW = (typeof window.atTripWindowEndInfo === 'function') ? window.atTripWindowEndInfo() : null;
+            var draftW = _readDraftForRoute();
+            var planStartW = 0;
+            try { planStartW = Date.parse(String(draftW && draftW.plan && draftW.plan.start || '')) || 0; } catch (_) { planStartW = 0; }
+            var sW = planStartW > 0 ? planStartW : (infoW ? Number(infoW.plannedStartMs) || 0 : 0);
+            var eW = infoW ? Number(infoW.plannedEndMs) || 0 : 0;
+            if (sW > 0 && !(eW > sW)) {
+              var daysW = Math.max(1, Math.floor(Number(draftW && draftW.plan && (draftW.plan.days != null ? draftW.plan.days : (draftW.plan.totalDays != null ? draftW.plan.totalDays : (draftW.plan.duration != null ? draftW.plan.duration : draftW.plan.totalDurationDays)))) || 1));
+              eW = sW + daysW * 86400000;
+            }
+            if (sW > 0 && eW > sW) fillPct = Math.max(0, Math.min(100, ((Date.now() - sW) / (eW - sW)) * 100));
+          } catch (_) {}
+        }
         var onBreakL = false;
         try { onBreakL = !!(WC && typeof WC.activeTripBreak === 'function' && WC.activeTripBreak(window.localStorage, _readDraftForRoute())); } catch (_) { onBreakL = false; }
         var marks = '';
