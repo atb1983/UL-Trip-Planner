@@ -1343,7 +1343,12 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
    for. Chips reuse the pill vocabulary; the metrics are the HUD's own numbers. */
 .sim-peek {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
+  /* A real <button>: the whole peek expands the parked simulator. */
+  width: 100%; text-align: left; background: none; border: 0; padding: 0;
+  font: inherit; color: inherit; cursor: pointer;
 }
+.sim-peek:hover .sim-peek-chip { border-color: rgba(255, 255, 255, 0.2); }
+.sim-peek:focus-visible { outline: 2px solid var(--accent, #38bdf8); outline-offset: 3px; border-radius: 10px; }
 .sim-peek-chip {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 11px; font-weight: 700; line-height: 1.2;
@@ -1361,6 +1366,23 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   .sim-peek-chip { font-size: 10px; padding: 2px 7px; }
   .sim-peek-metric { font-size: 10px; }
 }
+
+/* EMPTY VIEW — says WHY nothing is drawn and offers the way out. */
+.gop-empty {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  margin: 12px 0 0; padding: 12px 14px;
+  border: 1px dashed rgba(255, 255, 255, 0.16); border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 13px; color: var(--text-secondary, #cbd5e1);
+}
+.gop-empty strong { color: var(--text-primary, #f1f5f9); font-weight: 800; }
+.gop-empty-clear {
+  min-height: 36px; padding: 6px 14px; border-radius: 999px;
+  border: 1px solid var(--accent, #38bdf8); background: rgba(56, 189, 248, 0.12);
+  color: var(--text-primary, #f1f5f9); font-weight: 700; font-size: 12px; cursor: pointer;
+}
+.gop-empty-clear:hover { background: rgba(56, 189, 248, 0.22); }
+.gop-empty-clear:focus-visible { outline: 2px solid var(--accent, #38bdf8); outline-offset: 2px; }
 .sim-cockpit-grid {
   /* A small breath above the cockpit grid: it sat flush against the row above
      and read as one ragged block. 10px keeps the 12px gap rhythm. */

@@ -5365,7 +5365,7 @@
     var peekHtml = '';
     if (simCollapsed && simOn) {
       peekHtml =
-        '<div class="sim-peek" id="gop-sim-peek">' +
+        '<button type="button" class="sim-peek" id="gop-sim-peek" title="' + _escAttr(_t('panel.gearOptimizer.expandSim', 'Expand simulator')) + '" aria-label="' + _escAttr(_t('panel.gearOptimizer.expandSim', 'Expand simulator')) + '">' +
           // TEXT, not icon spans: a chip whose only content is a text-default
           // pictograph (🌡️ U+1F321) is an icon position the audit refuses — an
           // emoji font stack can answer it with a box. The peek is text.
@@ -5375,7 +5375,7 @@
           '<span class="sim-peek-chip">' + _esc(actLabel) + '</span>' +
           '<span class="sim-peek-metric" style="color:' + scoreColor + ';">' + scoreVal + '% ' + _esc(scoreText) + '</span>' +
           '<span class="sim-peek-metric">' + (simTotalTripWt / 1000).toFixed(2) + ' kg</span>' +
-        '</div>';
+        '</button>';
     }
     // With the simulator OFF its scenario controls are INERT. They used to
     // render enabled regardless, so a drawer that was on screen with the
@@ -7315,6 +7315,28 @@
         '<div class="gop-kit-view" id="gop-kit-view" hidden></div>' +
         '<div class="gop-compact" id="gop-compact-view" hidden></div>';
     }
+    // EMPTY VIEW. A search, a quick filter or an activity selection can leave
+    // nothing to draw; the table then renders headers over empty cells and says
+    // nothing, which reads as "this category is empty" rather than "this filter
+    // matches nothing" (audit 2026-11-23). Kit lists are excluded: they advise
+    // roles, so an empty closet is still an answer there.
+    var emptyViewHtml = '';
+    if (!kit) {
+      var viewPool = _searchFiltered((CATS[_activeCat] || NO_ENTRY).items || []);
+      if (!viewPool.length) {
+        var narrowedView = _searchQ !== '' || _activeAct !== 'all'
+          || !!(_activeFilters && (_activeFilters.lightweight || _activeFilters.heavy || _activeFilters.cold));
+        emptyViewHtml = '<div class="gop-empty" id="gop-empty-view" role="status">' +
+          '<strong>' + _esc(narrowedView
+            ? _t('panel.gearOptimizer.emptyFilteredTitle', 'No gear matches this view')
+            : _t('panel.gearOptimizer.emptyCategoryTitle', 'This category has no gear yet')) + '</strong>' +
+          (narrowedView
+            ? '<button type="button" class="gop-empty-clear" id="gop-empty-clear">' + _t('panel.gearOptimizer.emptyClear', 'Clear filters') + '</button>'
+            : '<span>' + _t('panel.gearOptimizer.emptyAddGear', 'Add gear from the Gear Closet to fill this category.') + '</span>') +
+          '</div>';
+      }
+    }
+    html += emptyViewHtml;
     html += activeViewHtml;
 
     html += _renderAnatomyModal();
@@ -8542,6 +8564,20 @@
         if (searchInput && typeof searchInput.focus === 'function') searchInput.focus();
       });
     }
+    // The empty view's own way out: it is the only clear action on screen when
+    // the filter menu is closed and the search box looks empty (an activity or a
+    // quick filter is what emptied it).
+    var emptyClearBtn = container.querySelector('#gop-empty-clear');
+    if (emptyClearBtn) {
+      emptyClearBtn.addEventListener('click', function () {
+        if (searchInput) searchInput.value = '';
+        _searchQ = '';
+        _activeFilters = { lightweight: false, heavy: false, cold: false };
+        _activeAct = 'all';
+        syncSearchClear();
+        _softRefreshAll();
+      });
+    }
 
     // Quick Filters pill (Lightweight / Heavy / Cold-rated) — Gaps Only
     // lives in ⋯ as Show Gaps; the former Wildcards filter is retired.
@@ -8733,6 +8769,15 @@
     if (simCollapseBtn) {
       simCollapseBtn.addEventListener('click', function () {
         _simCollapsed = !_simCollapsed;
+        _softRefreshAll();
+      });
+    }
+    // The peek is the header's summary and the header's second way back: tapping
+    // it expands the body, so a parked drawer is one tap from the pills.
+    var simPeekBtn = container.querySelector('#gop-sim-peek');
+    if (simPeekBtn) {
+      simPeekBtn.addEventListener('click', function () {
+        _simCollapsed = false;
         _softRefreshAll();
       });
     }
