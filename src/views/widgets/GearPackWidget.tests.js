@@ -4962,6 +4962,27 @@ async function runTests() {
       'and mounting it did not re-open the review');
     t.assert(JSON.parse(done.sb.storage.td_active_trip_confirm_state).packedComplete === true,
       'so the confirm CTA stays "Update gear" instead of asking the user to confirm again');
+
+    // …AND THE LIST ITSELF IS THE PACK, not the engine's current picks (user
+    // report 2026-11-23: "it is recommending different clothing and elements
+    // now that the trip started and I did confirm the gear pack. we shouldn't do
+    // that"). A row the user never put on the checklist is on the list only
+    // because the engine badged it ✨, so a confirmed pack draws none of them —
+    // while the SAME closet without the confirmation still lists them (the
+    // `live` mount above).
+    const itemNames = (h) => (String(h).match(/data-gp-item="([^"]+)"/g) || [])
+      .map((m) => m.slice(14, -1));
+    const planName = (n) => /^(Water Carry|Food Rations|Electrolyte Tabs|Pet Water|Pet Food)/.test(n);
+    const doneNames = itemNames(done.slot._innerHTML);
+    t.assert(doneNames.indexOf('Tent') !== -1,
+      'the confirmed pack still draws the row the user packed (drew '
+        + doneNames.join(' | ') + ')');
+    t.assert(doneNames.every((n) => n === 'Tent' || planName(n)),
+      'and draws NOTHING the user never packed — no ✨ pick the trip re-chose for it (drew '
+        + doneNames.join(' | ') + ')');
+    t.assert(itemNames(live.slot._innerHTML).some((n) => n !== 'Tent' && !planName(n)),
+      'while the same closet without the confirmation does list its recommendations (drew '
+        + itemNames(live.slot._innerHTML).join(' | ') + ')');
   });
 
   await tester.group('the pack counter counts every row the list renders (owned + gap-fill + derived)', (t) => {
