@@ -3494,6 +3494,31 @@ async function runTests() {
     t.assert(pMeal !== -1 && pWater !== -1 && pTabs !== -1
       && pMeal < pWater && pWater < pTabs,
       'and the rows follow the checklist\u2019s plan order — meals, Water Carry, Electrolyte Tabs');
+    // A plan row the pack PUBLISHED but the caller does not hold still reaches
+    // the summary: the engine re-derives Water Carry / pet rows on every render,
+    // so no host has them in its own list, and the plan section used to say
+    // "1 item" over a pack carrying litres of water (user report 2026-11-23:
+    // "missing the water and pet elements").
+    const pubSb = sumSb.sandbox;
+    const pubWin = (pubSb.window && pubSb.window !== pubSb) ? pubSb.window : pubSb;
+    const prevPub = pubWin.gearPackPackedExtraRows;
+    pubWin.gearPackPackedExtraRows = function () {
+      return [{ name: 'Water Carry 0.9L', category: 'Cook & Hydration', weight: 900, weightType: 'consumable' }];
+    };
+    let pubHtml = '';
+    try {
+      pubHtml = pubSb._buildPackSummaryModalHtml(
+        [{ _name: 'Tent', name: 'Tent', category: 'Shelter', weight: 900, weightType: 'carry' }],
+        { 'Tent': true, 'Water Carry 0.9L': true },
+        { title: 'Packed Items Summary' }
+      );
+    } finally {
+      if (prevPub === undefined) { try { delete pubWin.gearPackPackedExtraRows; } catch (_) {} }
+      else pubWin.gearPackPackedExtraRows = prevPub;
+    }
+    t.assert(/Water Carry 0\.9L/.test(pubHtml)
+      && /Hydration &amp; Nutrition Planner|Hydration & Nutrition Planner/.test(pubHtml),
+      'a plan row the pack published but the caller does not hold still lists in the plan section');
     // ONE GROUPING (user request 2026-11-23): the checklist, the Dead Weight
     // review and the summary all file these rows the same way, so the id, the
     // label and the glyph come from the pack's owner and ride the progress
