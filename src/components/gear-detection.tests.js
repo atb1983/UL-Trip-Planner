@@ -199,7 +199,17 @@ function run() {
       'range5_8;range8_12', 'a stated comfort range wins over the name heuristic');
     assert.equal(det.detect('Sleeping bag comfort in temp. from 5°C to -5°C').bestForTemp,
       'lt0;range0_2;range2_5', 'a descending comfort range is read in either order');
-    assert.equal(det.detect('Warm hoody [<3º]').bestForTemp,
+
+    // A MODEL NUMBER is not a temperature range (user report 2026-11-23: this
+    // exact row imported as 5–20 °C). "MT100 -5º" was read as "100 to 5 °C" —
+    // the minus sign of the real rating doubled as a range separator — so the
+    // import spanned every band between the model number and the rating.
+    assert.equal(det.detect('Yellow Synthetic Decathlon Down Jacket Collapsable Puff MT100 -5º').bestForTemp,
+      'lt0', 'a model number does not turn a lone -5º rating into a 5–20°C range');
+    assert.equal(det.tempBandsFor('Puff MT100 -5º'), 'lt0',
+      'the parser rejects an implausible endpoint instead of spanning to it');
+    assert.equal(det.tempBandsFor('Gloves 2-20°C'), 'range2_5;range5_8;range8_12;range12_15;range15_18;range18_20',
+      'a real hyphen range is still read as a full range');    assert.equal(det.detect('Warm hoody [<3º]').bestForTemp,
       'lt0;range0_2;range2_5', 'a one-sided cold rating spans the colder bands');
     assert.equal(det.detect('Sun shirt [>10º]').bestForTemp,
       'range8_12;range12_15;range15_18;range18_20;gt18', 'a one-sided warm rating spans the warmer bands');

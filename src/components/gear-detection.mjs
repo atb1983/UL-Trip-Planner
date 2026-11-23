@@ -741,6 +741,25 @@
    * as a band span ("<3º" → every band colder than 3), and a lone reading
    * maps to the band containing it.
    */
+  // A stated temperature has to BE a temperature. A number outside this window
+  // is a model number, a capacity or a price that happened to sit beside a
+  // degree sign — and treating one as a reading is how this import went wrong
+  // (user report 2026-11-23: "why this was imported as from 5 degres to 20
+  // degrees?"). The name "… Puff MT100 -5º" was read by the RANGE rule as
+  // "100 to 5 °C" — the minus sign of the real rating doubled as a range
+  // separator, and "MT100" supplied the other end — so every band between 5
+  // and 20 came out of a model number glued to a minus sign.
+  //
+  // The window is generous on purpose: gear is rated down to about -40 °C and
+  // up to about 50 °C, and anything outside -60…60 is not a comfort rating.
+  // A rejected endpoint falls through to the next rule, which then reads the
+  // number that actually carries the degree sign (-5º → the <0 °C band).
+  var TEMP_PLAUSIBLE_MIN = -60;
+  var TEMP_PLAUSIBLE_MAX = 60;
+  function _plausibleC(t) {
+    return t != null && isFinite(t) && t >= TEMP_PLAUSIBLE_MIN && t <= TEMP_PLAUSIBLE_MAX;
+  }
+
   function _tempHintBands(text) {
     var s = String(text || '');
     if (!s) return null;
@@ -756,7 +775,7 @@
     if (m) {
       var lo = _toCelsius(m[1], m[2]);
       var hi = _toCelsius(m[3], m[4]);
-      if (lo != null && hi != null) {
+      if (_plausibleC(lo) && _plausibleC(hi)) {
         var span = _bandsSpanned(lo, hi);
         if (span) return span;
       }
@@ -766,19 +785,19 @@
     m = new RegExp('(?:<|≤|below|under|less than)\\s*' + _NUM + '\\s*' + _DEG + '\\s*([cCfF]?)', 'i').exec(s);
     if (m) {
       var below = _toCelsius(m[1], m[2]);
-      if (below != null) return _bandsSpanned(-60, below);
+      if (_plausibleC(below)) return _bandsSpanned(TEMP_PLAUSIBLE_MIN, below);
     }
     m = new RegExp('(?:>|≥|above|over|more than|from)\\s*' + _NUM + '\\s*' + _DEG + '\\s*([cCfF]?)', 'i').exec(s);
     if (m) {
       var above = _toCelsius(m[1], m[2]);
-      if (above != null) return _bandsSpanned(above, 60);
+      if (_plausibleC(above)) return _bandsSpanned(above, TEMP_PLAUSIBLE_MAX);
     }
 
     // 3. A single rated temperature ('rated to 0°C', 'comfort 5°C').
     m = new RegExp(_NUM + '\\s*' + _DEG + '\\s*([cCfF]?)', 'i').exec(s);
     if (m) {
       var only = _toCelsius(m[1], m[2]);
-      if (only != null) return _bandKeyFor(only);
+      if (_plausibleC(only)) return _bandKeyFor(only);
     }
     return null;
   }
