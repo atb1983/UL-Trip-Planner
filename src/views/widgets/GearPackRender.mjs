@@ -616,6 +616,33 @@ function _tierWord(which) {
   }
 
   function _packSummaryModel(filtered, packed) {
+    /* THE SUMMARY LISTS ROWS, NOT LIST ENTRIES.
+     *
+     * A caller's `filtered` is what THAT surface happens to hold — the closet, the
+     * trip, the ghosts — and the plan's own rows are none of those: the engine
+     * re-derives Water Carry, Electrolyte Tabs, Pet Water and Pet Food on every
+     * render and the checklist draws them as EXTRA rows. The summary was built
+     * from the caller's list alone, so the plan section it had just been given
+     * listed the plan's meal (a real checklist row) and NOTHING else — "1 item"
+     * over a pack carrying three litres of water (user report 2026-11-23:
+     * "missing the water and pet elements").
+     *
+     * The pack publishes the rows it drew that are packed and absent from a
+     * caller's list (`gearPackPackedExtraRows`, GearPackCore) — ask it here, at the
+     * ONE seam every summary host goes through, rather than teaching each caller
+     * a second way to build a pack. It dedupes by normalized name, so a host that
+     * already holds the rows adds nothing.
+     */
+    var rowsIn = Array.isArray(filtered) ? filtered : [];
+    try {
+      var g = (typeof window !== 'undefined') ? window
+        : ((typeof globalThis !== 'undefined') ? globalThis : null);
+      if (g && typeof g.gearPackPackedExtraRows === 'function') {
+        var published = g.gearPackPackedExtraRows(rowsIn);
+        if (published && published.length) rowsIn = rowsIn.concat(published);
+      }
+    } catch (_) { /* the caller's list is already the answer */ }
+    filtered = rowsIn;
     var wornState = _getWornState();
     var wo = _getWeightOverrides();
     var packedKeys = _packedKeySet(packed);
