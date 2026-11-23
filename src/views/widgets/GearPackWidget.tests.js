@@ -21247,6 +21247,48 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and the write still landed (got ' + JSON.stringify(stored) + ')');
   });
 
+  await tester.group('packing does not move a row inside its subcategory', (t) => {
+    // User report: "this is changing the order when I pack and unpack … when we
+    // have multiple items for the same subcategory". A subcategory used to keep
+    // recommendations and owned rows in two strings and render them in that
+    // order, so a row belonged to one string before it was ticked and to the
+    // other after — packing moved it down its section.
+    const sb = buildSandbox({ gear: [] });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const cat = sb.sandbox.LAYERS || {};
+    const hat = {
+      _name: 'Blue Hat Bennie', name: 'Blue Hat Bennie', category: 'Clothing',
+      subcategory: 'Clothing>Accessories', weight: 38, _layer: cat.accessory,
+    };
+    const beanie = {
+      _name: 'Merino Beanie', name: 'Merino Beanie', category: 'Clothing',
+      subcategory: 'Clothing>Accessories', weight: 49, _layer: cat.accessory,
+    };
+    const recRow = {
+      _name: 'Buff / Neck Gaiter', _isMissing: true, _layer: cat.accessory,
+      category: 'Clothing', _displayCategory: 'Clothing',
+      _reason: 'Head Protection · wind & sun coverage', _closetMatch: beanie,
+    };
+    const build = (categorized, missing, packed) => sb.sandbox._buildItems(
+      categorized, packed, {}, missing, null, false, null,
+      { t: (_k, fb) => fb, canCreateCloset: true });
+    const before = build({ Clothing: [hat] }, [recRow], []);
+    const after = build({ Clothing: [hat, beanie] }, [], ['Merino Beanie']);
+    const at = (html, name) => html.indexOf(name);
+    t.assert(at(before, 'Blue Hat Bennie') !== -1 && at(before, 'Merino Beanie') !== -1,
+      'PRECONDITION: both rows of the subcategory rendered');
+    t.assert(at(after, 'Merino Beanie') !== -1,
+      'PRECONDITION: the packed row still renders (else this measures nothing)');
+    t.assert((at(before, 'Blue Hat Bennie') < at(before, 'Merino Beanie'))
+      === (at(after, 'Blue Hat Bennie') < at(after, 'Merino Beanie')),
+      'the two rows keep their relative order across the pack (before: '
+        + at(before, 'Blue Hat Bennie') + '/' + at(before, 'Merino Beanie')
+        + ', after: ' + at(after, 'Blue Hat Bennie') + '/' + at(after, 'Merino Beanie') + ')');
+    const renderSrc = fs.readFileSync(path.join(__dirname, 'GearPackRender.mjs'), 'utf8');
+    t.assert(!/bucket\.missing \+ bucket\.items/.test(renderSrc),
+      'and the section no longer renders recommendations-then-owned as two strings');
+  });
+
   return tester.report();
 }
 
