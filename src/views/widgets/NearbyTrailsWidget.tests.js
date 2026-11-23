@@ -301,7 +301,7 @@ const tester = new SimpleTester();
     // No dummy data (user request): without route waypoints the widget
     // renders an honest empty state — never the old sample sources.
     t.assert(!slot.innerHTML.includes('Emerald Creek Spring'), 'No fabricated water sources without route data');
-    t.assert(slot.innerHTML.includes('No water points'),
+    t.assert(slot.innerHTML.includes('No points of interest'),
       'Honest empty state when no water waypoints exist');
 
     // ── ONE empty state per card (user report: "we repeat that we don't have
@@ -309,7 +309,7 @@ const tester = new SimpleTester();
     // header chip, the hero sub, the list's own line, and (in mini) the
     // capsule. The body states it once, with the action, in the place the
     // data would have been.
-    const emptyHits = (slot.innerHTML.match(/No water points/gi) || []).length;
+    const emptyHits = (slot.innerHTML.match(/No points of interest/gi) || []).length;
     t.assert(emptyHits === 1,
       'the empty state is stated exactly once in the body (got ' + emptyHits + ')');
     t.assert(!/NO SOURCES TAGGED/i.test(slot.innerHTML),
@@ -437,7 +437,7 @@ const tester = new SimpleTester();
     const slot2 = createMockElement('div');
     sb2.mountNearbyTrailsWidget(slot2);
     t.assert(!slot2.innerHTML.includes('Emerald Creek Spring')
-      && slot2.innerHTML.includes('No water points'),
+      && slot2.innerHTML.includes('No points of interest'),
       'No route/poi → honest empty state, no dummy sources');
   });
 
