@@ -502,6 +502,15 @@ test('hydrateJournalFromTrip seeds a pristine journal from the trip draft', asyn
       'an empty pack still invents no planned weight');
     assert.strictEqual(noPack.days.D0.actualWeight, '',
       'and invents no actual weight either');
+    // Packed-and-confirmed weight wins over total pack weight for Gear: Plan.
+    global.window.gearPackChecklistProgress = {
+      packedWeightKg: function () { return 3.2; },
+      packWeightKg: function () { return 6.4; }
+    };
+    var packedOnly = hydrateJournalFromTrip(pristine());
+    assert.strictEqual(packedOnly.days.D0.plannedWeight, '3.2',
+      'planned kg seeded from packed-and-confirmed weight when available');
+    global.window.gearPackChecklistProgress = { packWeightKg: function () { return 0; } };
 
     // 3. No draft → untouched.
     global.window = makeWindow(undefined);
