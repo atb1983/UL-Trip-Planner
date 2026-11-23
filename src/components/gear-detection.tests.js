@@ -315,9 +315,12 @@ function run() {
     const dog = det.detect('Dog - Blue waterproof and windbreaker');
     assert.equal(dog.category, 'Companion 🐕', 'dog windbreaker is Companion');
     assert.equal(dog.subCategory, 'Dog Gear', 'dog windbreaker is Dog Gear');
+    const foodBag = det.detect('Dog - Food bag');
+    assert.equal(foodBag.category, 'Companion 🐕', 'dog food bag is Companion');
+    assert.equal(foodBag.subCategory, 'Dog Gear', 'dog food bag is Dog Gear');
   }
 
-  console.log('gear-detection.tests.js: 108 assertions passed');
+  console.log('gear-detection.tests.js: 110 assertions passed');
 }
 
 if (require.main === module) run();
