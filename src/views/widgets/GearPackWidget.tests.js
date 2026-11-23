@@ -4565,9 +4565,10 @@ async function runTests() {
     const rowCount = (html.match(/data-gp-item="/g) || []).length
       + (html.match(/data-gp-missing="/g) || []).length;
     // The plan section is its own list (user request 2026-11-22: one section in
-    // the checklist that mirrors the planner), so it states its OWN count chip
-    // and is not one of the gear tabs. The tabs count the gear groups; the plan's
-    // rows are added back here.
+    // the checklist that mirrors the planner), so it states its OWN count chip.
+    // It also has its own filter PILL (user request 2026-11-23) — the tabs count
+    // the gear groups, and the plan's rows are added back here so "All
+    // Categories" is checked against the rows the body actually drew.
     const planStart2 = html.indexOf('data-gp-sub-plan="1"');
     const planSection = planStart2 === -1 ? '' : html.slice(planStart2);
     const planRowCount = (planSection.match(/data-gp-item="/g) || []).length
@@ -4594,7 +4595,20 @@ async function runTests() {
       t.assert(tabCounts[cat] === left,
         `${cat}: tab (${tabCounts[cat]}) equals the group header's "left" (${left})`);
     }
-    const tabSum = Object.keys(tabCounts).reduce((a, k) => a + tabCounts[k], 0);
+    // …AND THE PLAN'S OWN PILL, LAST (user request 2026-11-23: "include the
+    // hydratation and nutrition pill too (last)"). It names a provenance, not a
+    // category, so it follows every gear tab, and its count is the plan band's
+    // own — the pill and the band state one number for one list.
+    const planTabM = /data-gp-filter-cat="__hydnp"[^>]*>([\s\S]*?)<\/button>/.exec(html);
+    t.assert(!!planTabM, 'the filter bar carries a Hydration & Nutrition pill');
+    const planTabCount = planTabM ? Number((/<span class="tab-count">(\d+)<\/span>/.exec(planTabM[1]) || [])[1]) : -1;
+    t.assert(planRowCount > 0 && planTabCount === planRowCount,
+      `and it counts the plan section's own rows (${planTabCount} vs ${planRowCount})`);
+    t.assert(html.indexOf('data-gp-filter-cat="__hydnp"') === html.lastIndexOf('data-gp-filter-cat="'),
+      'and it sits LAST, after every gear category');
+    // The gear tabs still sum to "All Categories": the plan pill counts rows the
+    // All total deliberately leaves out (they are the band, not a group).
+    const tabSum = Object.keys(tabCounts).filter((k) => k !== '__hydnp').reduce((a, k) => a + tabCounts[k], 0);
     t.assert(tabSum === total,
       `the per-category tabs sum to the "All Categories" total (${tabSum} vs ${total})`);
     t.assert(Object.keys(tabCounts).length > 1 && total > 0,

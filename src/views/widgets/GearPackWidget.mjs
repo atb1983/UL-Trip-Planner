@@ -99,7 +99,7 @@ function _tierWord(which) {
 // injects the Core source) but the module forgot to import fails only in the
 // browser, where the ReferenceError was swallowed by the bridge's own catch.
 import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackDropOutOfShapePlanRows, gearPackPlanSyncState, gearPackVisibleRecommendations, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, _satisfiesLayer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackChecklistSignature, gearPackListGeneration, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
-import { _recBadge, _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _buildItems, _buildPackSummaryModalHtml, _packSummaryModel, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA } from '/js/widgets/GearPackRender.mjs';
+import { _recBadge, _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _lastPlanCount, _buildItems, _buildPackSummaryModalHtml, _packSummaryModel, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
 import { mountGearPackAdvice, unmountGearPackAdvice } from '/js/widgets/GearAdviceWidget.mjs';
@@ -7701,14 +7701,15 @@ function _gpRunPackAll(names, opts) {
     // (`_rowCounts` / `_totalRows`, built above from the owned rows, the
     // gap-fill rows and the derived hydration rows), so "All Categories" can
     // never promise a number the card is not showing, nor understate one.
-    body += _buildFilterBar(categorized, _rowCounts, _totalRows, _slotFilter);
-
-    // Gear items
-    // GP-6/GP-8: the closet hand-off's two runtime facts ride one options
-    // object — the copy resolver, and the confirmation gate.
-    body += _buildItems(categorized, packed, wxCtx, missingItems, draft,
+    //
+    // Built AFTER the list on purpose: the list's builder is what counts the
+    // plan's own band, and its pill states that same number (`_lastPlanCount`)
+    // instead of a second tally that could disagree with the band beside it.
+    var _itemsHtml = _buildItems(categorized, packed, wxCtx, missingItems, draft,
       currentStrategy === 'manual', _slotFilter,
       { t: _tGp, canCreateCloset: _gpCanCreateCloset() });
+    body += _buildFilterBar(categorized, _rowCounts, _totalRows, _slotFilter, _lastPlanCount());
+    body += _itemsHtml;
 
     // Manual mode starts empty (see the list filter above): with nothing added
     // yet there are no groups to render at all, and a body that is just the
@@ -8099,6 +8100,14 @@ function _gpRunPackAll(names, opts) {
           } else {
             allGroups[gi].style.display = 'none';
           }
+        }
+        // The plan's band is not a gear group — it carries no `data-gp-cat`, so
+        // the loop above cannot show it and a plan filter would stare at an
+        // empty list. One rule for all three cases: the plan pill shows the band
+        // and nothing else, a gear category hides it, All shows everything.
+        var planSecs = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-gp-sub-plan]') : [];
+        for (var psi = 0; psi < planSecs.length; psi++) {
+          planSecs[psi].style.display = (targetCat === GEAR_PACK_PLAN_SECTION || targetCat === 'all') ? '' : 'none';
         }
         return;
       }

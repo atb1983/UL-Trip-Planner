@@ -383,6 +383,12 @@ function _packedRowBadges(g) {
  * all (a sandbox, a partial boot) keeps rendering: "there is no plugin switch"
  * is not "the plugin is off", and guessing would silently empty every pack.
  */
+/* How many rows the plan's own band carried on the last `_buildItems` run — the
+ * number its pill states. Written by the builder that emits the band, read by the
+ * filter bar that sits above it, so the two can never disagree about one list. */
+var _lastPlanSectionCount = 0;
+function _lastPlanCount() { return _lastPlanSectionCount; }
+
 function _planRowsVisible() {
   try {
     if (typeof window === 'undefined') return true;
@@ -1274,11 +1280,14 @@ function _tierWord(which) {
    *   draws the gap-fill/recommendation rows and the derived hydration rows, so
    *   counting `categorized` made every tab read low next to its own group
    *   header ("All Categories 18" over 24 rows; Clothing 5 vs "6 left").
-   * @param {number} totalRows    the same rows, summed
-   * @param {string} activeFilter
-   */
+   * @param {number} totalRows    the same rows, summed * @param {string} activeFilter
+ * @param {number} [planCount]  how many rows the plan's own section carries
+ *   (`_lastPlanCount()`, set by the builder that emits the band). The plan's
+ *   rows are not gear categories — they are one provenance band after the
+ *   groups — so their pill is written here as a last, optional tab.
+ */
 
-function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
+function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCount) {
     activeFilter = activeFilter || 'all';
     var barOrder = _catOrder();
     var catNames = Object.keys(categorized || {}).sort(function (a, b) {
@@ -1299,6 +1308,20 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
       var label = _catLabel(cn);
       var isActive = activeFilter === cn || activeFilter === _catKey(cn);
       tabsHtml += '<button type="button" class="cat-tab' + (isActive ? ' active' : '') + '" data-gp-filter-cat="' + _esc(cn) + '">' + icon + ' ' + _esc(label) + ' <span class="tab-count">' + count + '</span></button>';
+    }
+    // …AND THE PLAN'S OWN PILL, LAST (user request 2026-11-23: "include the
+    // hydratation and nutrition pill too (last)"). The plan's rows are one
+    // provenance band after every gear group, so its filter follows them for the
+    // same reason: it names WHERE the row came from, not what kind of gear it is.
+    // The count is the SECTION's own (`_lastPlanCount()`), so the pill and the
+    // band's "N from the plan" can never state two numbers for one list; zero
+    // rows renders no pill, exactly as it renders no band.
+    if (Number(planCount) > 0) {
+      var planTabActive = activeFilter === GEAR_PACK_PLAN_SECTION;
+      tabsHtml += '<button type="button" class="cat-tab' + (planTabActive ? ' active' : '') + '" data-gp-filter-cat="' + _esc(GEAR_PACK_PLAN_SECTION) + '">' +
+        GEAR_PACK_PLAN_ICON_SVG + ' ' +
+        _esc(_tR(GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL)) +
+        ' <span class="tab-count">' + Number(planCount) + '</span></button>';
     }
     return '<div class="gp-filter-bar"><div class="gp-category-tabs" data-gp-cat-tabs="1">' + tabsHtml + '</div></div>';
   }
@@ -2713,8 +2736,19 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
     // mirror of the planner card, read once you have seen the gear. A category
     // filter hides it with the groups it does not match, exactly as the
     // per-group band did.
+    //
+    // …and the PLAN's own filter shows it ALONE: its pill names a provenance,
+    // not a category, so no gear group belongs under it (user request
+    // 2026-11-23: "include the hydratation and nutrition pill too (last)").
+    // What the pill states is what the band carries — and a band the plan's
+    // plugin has stood down carries nothing, so the pill does not exist either.
+    _lastPlanSectionCount = _planRowsVisible() ? (planFoodN + planHydN) : 0;
+    var planHtml = _planSectionHtml(planFoodRows, planFoodN, _tt, planHydRows, planHydN, planPackedN);
+    if (activeFilter === GEAR_PACK_PLAN_SECTION) {
+      return planHtml || '<div class="gp-empty">No weather-relevant gear found. Add gear in the Gear Closet.</div>';
+    }
     if (!(activeFilter && activeFilter !== 'all')) {
-      html += _planSectionHtml(planFoodRows, planFoodN, _tt, planHydRows, planHydN, planPackedN);
+      html += planHtml;
     }
     return html || '<div class="gp-empty">No weather-relevant gear found. Add gear in the Gear Closet.</div>';
   }
@@ -3101,4 +3135,4 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter) {
     return html;
   }
 
-export { _recBadge, _packedRowBadges, _packSummaryModel, _buildPackSummaryHtml, _buildPackSummaryModalHtml, _wirePackSummaryActions, _packSummaryText, _gpSummaryFrame, gpMiniReading, gpMiniPreviewHtml, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildBackpackAdvisory, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _buildFilterBar, _getGearShortcutsHtml, _hexA, _hydrationBadgeHtml, LAYER_ICOS, _tempChipHtml };
+export { _recBadge, _packedRowBadges, _packSummaryModel, _buildPackSummaryHtml, _buildPackSummaryModalHtml, _wirePackSummaryActions, _packSummaryText, _gpSummaryFrame, gpMiniReading, gpMiniPreviewHtml, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildBackpackAdvisory, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _buildFilterBar, _lastPlanCount, _getGearShortcutsHtml, _hexA, _hydrationBadgeHtml, LAYER_ICOS, _tempChipHtml };
