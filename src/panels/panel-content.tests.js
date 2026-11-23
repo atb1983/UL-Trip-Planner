@@ -20572,6 +20572,31 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
         'and the row that names this ACTIVITY is the one picked (got: ' + carry[0] + ')');
     }
 
+    // The OTHER half of the same report (user: "if I have [the] Aonijie Running
+    // 18L Fastpacking ... we could reuse it"): a pack the user OWNS answers the
+    // carry layer even when its rated bands stop short of this one, because a
+    // pack is chosen by capacity, not by insulation. Nothing may then be sold
+    // to them for the layer they already carry.
+    {
+      const owned = mountPanel('Backpack', {
+        td_gop_sim: '1', td_gop_style: 'day', td_gop_temp: '2',
+        td_gop_mode: 'recommended', td_gop_act: 'running',
+      }, [{
+        id: '9',
+        name: 'Backpack Black/Blue Aonijie Running 18L Fastpacking',
+        category: 'Backpack 🎒',
+        subcategory: 'Backpack 🎒>Pack',
+        bestForTemp: 'range8_12;range12_15;range15_18;range18_20;range_gt18',
+        bestForActivity: 'running;hiking;walking',
+        weight: 325,
+      }]);
+      const ownedHtml = owned.slot.innerHTML || '';
+      t.assert(ownedHtml.indexOf('data-chip-sug="Daypack 20–25 L"') === -1,
+        'an owned off-band pack removes the daypack purchase advice');
+      t.assert(ownedHtml.indexOf('Aonijie') !== -1 && ownedHtml.indexOf('gop-chip-reuse') !== -1,
+        'and the cell reuses the pack the user already carries');
+    }
+
     // ── (1) ONE LAYER VOCABULARY ────────────────────────────────────────
     // The Clothing 'Camp Layer' TAXONOMY value renders as the engine's
     // caption — the same string the pack's row caption carries. The taxonomy
