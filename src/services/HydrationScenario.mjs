@@ -1394,12 +1394,18 @@ function tripDraftScenario(draft, opts) {
   // The window the trip OCCUPIES, kept beside the effort it prices: the route
   // answers how long the walking takes, the window answers how long the person
   // is out (see `calculateScenario` — a short walk in a long day still rests).
-  var windowHrs = 0;
+  //
+  // THE WINDOW IS THE DRAFT'S OWN LENGTH, ALWAYS — not a by-product of route
+  // pricing. It used to be set only when a route shortened the EFFORT, so a
+  // draft that stated its duration explicitly (or whose window was the same as
+  // its walk) priced no rest at all: a 1 h walk inside a ~11 h day planned 0.5 L
+  // for the whole day out (user report 2026-11-23: "the water calculation is
+  // not realistic — it is dangerously low for a full day out without resupply").
+  var windowHrs = durationHrs;
   if (!durationStated && !(tripDayCount(draft) >= 2)) {
     var priced = draftRoutePricing(draft);
     if (priced && priced.hours > 0 && priced.hours < durationHrs) {
       routeActiveHours = clamp(halfHours(priced.hours), 0.5, 24);
-      windowHrs = durationHrs;
       durationHrs = routeActiveHours;
       routeKm = priced.km;
       routeAscent = priced.ascent;
@@ -1466,14 +1472,17 @@ function tripDraftScenario(draft, opts) {
   // from a WINDOW, and that hour is already gone from a MOVING time).
   if (routeActiveHours > 0) {
     scenario.activeHours = routeActiveHours;
-    // The hours the trip occupies, so the hours it does not walk are REST and
-    // not time the body is assumed to have stopped (user request 2026-11-21: an
-    // 8h day trip with 1h of walking still drinks and eats all day).
-    if (windowHrs > 0) scenario.windowHours = windowHrs;
     // The route's own length and climb, so the calorie model can be priced per
     // kilometre instead of per hour (see calculateScenario's distance branch).
     if (routeKm > 0) { scenario.distanceKm = routeKm; scenario.ascentM = routeAscent; }
   }
+  // THE HOURS THE TRIP OCCUPIES RIDE ON EVERY SINGLE-DAY SCENARIO, route or no
+  // route: the hours it does not walk are REST, not time the body is assumed to
+  // have stopped (user request 2026-11-21, and the 2026-11-23 water report — an
+  // 11 h day out with 1 h of walking is still eleven hours of breathing, eating
+  // dry rations and carrying a pack). A multi-day trip models its nights in
+  // `_durationSplit`, so it states no window here.
+  if (windowHrs > 0 && tripDayCount(draft) < 2) scenario.windowHours = windowHrs;
   return scenario;
 }
 
@@ -1803,6 +1812,17 @@ function dashboardScenario(draft, opts) {
     });
   }
   scenario.participants = participants;
+  // THE CARD'S DAY OCCUPIES ITS DRAFT'S WINDOW TOO. The dashboard prices a flat
+  // eight active hours, which is the effort; a longer day out is REST on top of
+  // it, at the resting rate — the same rule the trip path states (user report
+  // 2026-11-23: an ~11 h day out planned as 0.5 L). A multi-day trip models its
+  // nights in `_durationSplit`, so it states no window here.
+  if (tripDayCount(d) < 2) {
+    var statedWindowHrs = toNumber(d.durationHours, 0);
+    if (statedWindowHrs > DASHBOARD_ACTIVE_HOURS) {
+      scenario.windowHours = clamp(statedWindowHrs, DASHBOARD_ACTIVE_HOURS, 24);
+    }
+  }
 
   var statedDays = patch.resupplyDays;
   if (statedDays === undefined || statedDays === null) {
