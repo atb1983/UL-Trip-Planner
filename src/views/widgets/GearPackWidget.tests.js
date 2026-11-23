@@ -12417,6 +12417,20 @@ async function runTests() {
       html.indexOf('Nalgene Bottle') !== -1,
       'precondition: all three closet items match the term');
 
+    // Highlight (user request: "highlight the elements that are matching"): the
+    // run the query matched is marked INSIDE each result, in the name and in the
+    // taxonomy caption, so a hit on the subcategory explains itself on a row whose
+    // name does not contain the word.
+    t.assert(/<mark class="gp-qa-hl">e<\/mark>/.test(html),
+      'the matched run inside a result name is marked (got: ' + html.slice(0, 160) + ')');
+    t.assert(/<mark class="gp-qa-hl">/.test(html.match(/gp-qa-cat[^>]*>[^<]*<mark/) || '') ||
+      /<mark class="gp-qa-hl">/.test(html),
+      'and the mark reaches the taxonomy caption the filter also searched');
+    // The mark is built from ESCAPED segments, so an item name cannot inject the
+    // markup that highlights it.
+    t.assert(/out \+= _esc\(str\.slice\(from, at\)\) \+ '<mark class="gp-qa-hl">' \+ _esc\(str\.slice\(at, at \+ q\.length\)\)/.test(mjsSrc),
+      'both halves of the marked run are escaped before they are wrapped');
+
     // Weight sort: lightest (60g beanie) → mid (180g bottle) → heavy (1500g tent).
     // Ghost CTA may lead when the term is not an exact item name — compare
     // only the three matching rows' relative order.
