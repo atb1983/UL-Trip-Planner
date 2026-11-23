@@ -12880,6 +12880,17 @@ async function runTests() {
   });
 
   await tester.group('quick-add pill: filters by category + clears back to the full search', (t) => {
+    // The bar's CLOSE ✕ (user request: "we need an X button (justify right) so
+    // we can close the search"): hidden by default, shown only while the search
+    // is live, and a full touch target when it is. A display:none default is what
+    // keeps it off the bar beside an empty field.
+    t.assert(/\.gp-qa-close\s*\{[^}]*display:none/.test(mjsSrc),
+      'the search close button is hidden until the search is live');
+    t.assert(/\.gp-quick-add-bar:focus-within \.gp-qa-close/.test(mjsSrc)
+      && /\.gp-quick-add-bar:has\(\.gp-qa-results:not\(\[hidden\]\)\) \.gp-qa-close/.test(mjsSrc),
+      'it appears for a focused bar or an open results list — the field owns that state');
+    t.assert(/\.gp-qa-close\s*\{[^}]*width:44px[^}]*height:44px/.test(mjsSrc),
+      'and it keeps the 44×44 touch target');
     // CSS guard (user report): .gp-qa-pill sets display:inline-flex, which
     // overrode the hidden attribute's default display:none — the empty pill
     // was visible before any context pill was set. The [hidden] rule must
