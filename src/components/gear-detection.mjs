@@ -155,6 +155,17 @@
       tags: [],
       regex: /\bbag\b/i
     },
+    // Companion gear: dog/pet items file by animal, not by object shape.
+    {
+      category: 'Companion 🐕', subCategory: 'Dog Sleep', weightType: 0,
+      tags: ['companion', 'dog'],
+      regex: /\b(dogs?|pets?|puppy|puppies|canine)\b.*\b(bed|sleeping bag|sleep pad|blanket|quilt)\b|\b(dog bed|pet bed)\b/i
+    },
+    {
+      category: 'Companion 🐕', subCategory: 'Dog Gear', weightType: 0,
+      tags: ['companion', 'dog'],
+      regex: /\b(dogs?|pets?|puppy|puppies|canine|k9)\b/i
+    },
     // Clothing is split by subcategory (first match wins): Shell / Bottoms /
     // Socks / Shoes / Gloves / Accessories, with Active Layer as the base
     // catch-all for generic garments — mirrors the dialog's Clothing subs.

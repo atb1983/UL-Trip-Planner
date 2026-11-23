@@ -310,7 +310,14 @@ function run() {
     assert.equal(det.detect('Blue foldable mat seating').subCategory, 'Accessories', 'seating mat is Sleep Accessories');
   }
 
-  console.log('gear-detection.tests.js: 106 assertions passed');
+  // Dog/pet items file under Companion, not by object shape.
+  {
+    const dog = det.detect('Dog - Blue waterproof and windbreaker');
+    assert.equal(dog.category, 'Companion 🐕', 'dog windbreaker is Companion');
+    assert.equal(dog.subCategory, 'Dog Gear', 'dog windbreaker is Dog Gear');
+  }
+
+  console.log('gear-detection.tests.js: 108 assertions passed');
 }
 
 if (require.main === module) run();
