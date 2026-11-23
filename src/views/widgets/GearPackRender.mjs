@@ -2265,7 +2265,14 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           // same path as clicking the row or its CTA button.
           '<div class="gp-cb" role="checkbox" aria-checked="false" tabindex="0" data-gp-cb-pack="1" aria-label="' + (match ? 'Pack ' + _esc(match.name || match.item) : 'Pack ' + _esc(m._name)) + ' — ' + _esc(m._reason) + '"></div>' +
           '<div class="gp-info">' +
-            '<span class="gp-name"><span class="gp-name-txt">' + _esc(match ? (match.name || match.item) : m._name) + '</span> ' + badgeHtml + '</span>' +
+          // The FIT mark belongs on this row too, not only on the checklist row
+          // (:2524). A warning that "this is rated for warmer weather than the
+          // trip" is only useful BEFORE the item is packed: it used to appear the
+          // moment packing moved the row into the checklist, so the reader learned
+          // the beanie was wrong for the trip after committing to it (user report:
+          // "why this is showing the risky here badge only when I pack it?").
+          // Owned matches only — an unowned suggestion is the engine's own pick.
+            '<span class="gp-name"><span class="gp-name-txt">' + _esc(match ? (match.name || match.item) : m._name) + '</span> ' + badgeHtml + (match ? _rowFitBadgeHtml(match, wxCtx, draft) : '') + '</span>' +
             '<span class="gp-sub">' + _esc(mSubTxt) + '</span>' +
           '</div>' +
           '<span class="gp-worn-toggle' + mPill.cls + '" data-gp-worn="' + _esc(wornRowKey) + '"' + (!match ? ' data-gp-worn-simple="1"' : '') + ' title="' + _esc(mPill.tip) + '">' + mPill.label + '</span>' +
