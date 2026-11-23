@@ -2863,7 +2863,15 @@
         primary: { icon: 'ℹ️', grad: 'linear-gradient(135deg, #06b6d4 0%, #0369a1 100%)', shadow: 'rgba(6, 182, 212, 0.4)',   glow: 'rgba(6, 182, 212, 0.15)',   typeColor: '#06b6d4', iconBg: 'rgba(6, 182, 212, 0.15)',   iconBorder: 'rgba(6, 182, 212, 0.4)',   iconColor: '#22d3ee', borderColor: 'rgba(6, 182, 212, 0.45)' },
         info:    { icon: '💡', grad: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)', shadow: 'rgba(59, 130, 246, 0.4)', glow: 'rgba(59, 130, 246, 0.15)', typeColor: '#3b82f6', iconBg: 'rgba(59, 130, 246, 0.15)', iconBorder: 'rgba(59, 130, 246, 0.4)', iconColor: '#60a5fa', borderColor: 'rgba(59, 130, 246, 0.45)' }
       };
-      const typeSlug = (o.type == null ? '' : String(o.type)).toLowerCase().trim();
+      let typeSlug = (o.type == null ? '' : String(o.type)).toLowerCase().trim();
+      // Destructive default: delete/remove confirmations should render as danger
+      // even when callers omit `type` (legacy delete dialogs pass no type).
+      if (!typeSlug) {
+        const destructRe = /\b(delete|remove|discard|permanently)\b/i;
+        const confirmTxt = String(o.confirmLabel || '');
+        const titleTxt = String(o.title || '');
+        if (destructRe.test(confirmTxt) || destructRe.test(titleTxt)) typeSlug = 'danger';
+      }
       let theme = TYPE_DEFAULTS[typeSlug] || TYPE_DEFAULTS.primary;
       let effectiveIcon = (o.iconHtml == null || o.iconHtml === '') ? theme.icon : o.iconHtml;
       let effectiveGrad = (o.confirmBtnBg == null || o.confirmBtnBg === '') ? theme.grad : o.confirmBtnBg;
