@@ -199,7 +199,7 @@ const CATEGORIES = Object.freeze({
     // object because the same filing answers for the toothbrush, the paste,
     // floss, soap and the bidet — the tokens that used to be classified as
     // First Aid, which put a dental kit beside the bandages.
-    subs: Object.freeze(['Navigation', 'Mobile', 'First Aid', 'Hygiene', 'Headlamp', 'Repair', 'Sun Protection']),
+    subs: Object.freeze(['Navigation', 'Mobile', 'First Aid', 'Hygiene', 'Headlamp', 'Poles', 'Repair', 'Sun Protection']),
   },
   'Other': {
     label: 'Other', icon: '📦', color: '#94a3b8',
@@ -266,6 +266,7 @@ const SUBCATEGORY_ICON_NAMES = Object.freeze({
   'Mobile': 'svgSignal',
   'First Aid': 'svgBandage',
   'Headlamp': 'svgSparkle',
+  'Poles': 'svgRoute',
   'Repair': 'svgSettings',
   'Sun Protection': 'svgCloudSun',
 });

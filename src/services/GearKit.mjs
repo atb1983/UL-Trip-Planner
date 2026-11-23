@@ -1191,7 +1191,7 @@ const SAMPLE_SUBCAT_BY_LAYER = Object.freeze({
   // ESSENTIALS subs), not 'Navigation'.
   // `hygiene` is the dental/wash kit (toothbrush, paste, floss, soap, bidet) —
   // its own Essentials sub, not First Aid (see GearTaxonomy's note).
-  'Essentials': Object.freeze({ nav: 'Navigation', phone: 'Mobile', first: 'First Aid', hygiene: 'Hygiene', light: 'Headlamp', repair: 'Repair', sun: 'Sun Protection' }),
+  'Essentials': Object.freeze({ nav: 'Navigation', phone: 'Mobile', first: 'First Aid', hygiene: 'Hygiene', light: 'Headlamp', poles: 'Poles', repair: 'Repair', sun: 'Sun Protection' }),
   'Companion': Object.freeze({ dog: 'Dog Gear', 'dog-sleep': 'Dog Sleep' }),
   // `electronics` is the personal-electronics sub (speaker, earbuds, e-reader)
   // — separate from the `power` role in Essentials, which is the lamp/battery/
