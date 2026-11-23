@@ -118,22 +118,47 @@ var PLAN_DW_LABEL_KEY = 'widget.gearpack.planSectionTitle';
 var PLAN_DW_LABEL_FALLBACK = 'Hydration & Nutrition Planner';
 var PLAN_DW_ICON = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3v6a2 2 0 0 0 4 0V3"></path><path d="M10 9v12"></path><path d="M17 3v18"></path><path d="M17 3c1.6 2 1.6 5 0 7"></path></svg>';
 
-/** Is this row the Hydration & Nutrition plan's own? The pack's owner answers
- *  (`gearPackChecklistProgress.isPlanRow`, the same seam GearPackRender reads),
- *  so this tab cannot grow a second opinion about what the plan wrote. */
-function _dwPlanRow(item) {
-  var it = item || {};
-  // `_badge: 'auto'` is the pack's own mark for a plan-derived row (a tier word
-  // is the only other value the badge field carries), so a row that reaches this
-  // tab without its flags still files with the plan.
-  if (it._derivedHydration === true || it._planSource || it._badge === 'auto') return true;
-  var name = String(it.name || it.item || it._name || '').trim();
-  if (!name) return false;
+/** The pack owner's grouping, as published on the progress bridge (`planSection`
+ *  in GearPackWidget: Core's `GEAR_PACK_PLAN_SECTION*`). This module is a classic
+ *  include with no imports, so the bridge is how it reads the SAME id, label and
+ *  glyph the checklist and the summary use instead of restating them (user
+ *  request 2026-11-23: "one shared grouping"). The constants below are the same
+ *  values, kept for a harness with no bridge. */
+function _dwPlanSectionMeta() {
   try {
     var bridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
-    if (bridge && typeof bridge.isPlanRow === 'function') return bridge.isPlanRow(name) === true;
-  } catch (_) { /* no bridge → the row is the user's */ }
-  return false;
+    var meta = bridge && bridge.planSection;
+    if (meta && meta.id && meta.icon) return meta;
+  } catch (_) { /* no bridge → the constants are the same values */ }
+  return null;
+}
+
+function _dwPlanIcon() {
+  var meta = _dwPlanSectionMeta();
+  return meta && meta.icon ? String(meta.icon) : PLAN_DW_ICON;
+}
+
+function _dwPlanLabel(tFn) {
+  var meta = _dwPlanSectionMeta();
+  var key = (meta && meta.labelKey) || PLAN_DW_LABEL_KEY;
+  var fallback = (meta && meta.label) || PLAN_DW_LABEL_FALLBACK;
+  return tFn(key, fallback);
+}
+
+/** Is this row the Hydration & Nutrition plan's own? The pack's owner answers
+ *  (`gearPackIsPlanSectionRow` through the progress bridge) — the same predicate
+ *  the checklist and the summary ask — so this tab cannot grow a second opinion
+ *  about what the plan wrote. The row's own marks are the fallback for a harness
+ *  with no bridge; they are two of the three answers the owner gives. */
+function _dwPlanRow(item) {
+  var it = item || {};
+  var name = String(it.name || it.item || it._name || '').trim();
+  try {
+    var bridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+    if (bridge && typeof bridge.isPlanSectionRow === 'function') return bridge.isPlanSectionRow(it) === true;
+    if (bridge && typeof bridge.isPlanRow === 'function' && name) return bridge.isPlanRow(name) === true;
+  } catch (_) { /* no bridge → the row's own marks below */ }
+  return it._derivedHydration === true || it._planSource === true || it._badge === 'auto';
 }
 
 function escapeHtml(value) {
@@ -721,9 +746,9 @@ function deadWeightSummary(vm, context) {
   for (var gi = 0; gi < groups.length; gi++) {
     var giPlan = groups[gi].key === PLAN_DW_GROUP;
     groups[gi].label = giPlan
-      ? (ctx.t ? ctx.t(PLAN_DW_LABEL_KEY, PLAN_DW_LABEL_FALLBACK) : PLAN_DW_LABEL_FALLBACK)
+      ? (ctx.t ? _dwPlanLabel(ctx.t) : ((_dwPlanSectionMeta() || {}).label || PLAN_DW_LABEL_FALLBACK))
       : (catLabel(groups[gi].key) || String(groups[gi].key));
-    groups[gi].icon = giPlan ? PLAN_DW_ICON : catIcon(groups[gi].key);
+    groups[gi].icon = giPlan ? _dwPlanIcon() : catIcon(groups[gi].key);
     // Share of the DEAD weight, not of the pack: a pill is a slice of the
     // problem, so it answers "how much of the 180 g is this category".
     groups[gi].pct = deadG > 0 ? Math.round((groups[gi].deadG / deadG) * 100) : 0;
@@ -1238,11 +1263,11 @@ function renderGearPackDeadWeight(mainEl, context) {
     if (filterUnused && !grp.rows) continue;
     var gPlan = grp.key === PLAN_DW_GROUP;
     var gLabel = gPlan
-      ? t(PLAN_DW_LABEL_KEY, PLAN_DW_LABEL_FALLBACK)
+      ? _dwPlanLabel(t)
       : (catLabel(grp.key) || String(grp.key || t('widget.gearpack.modal.deadweight.uncategorized', 'Other')));
     rows += '<section class="gp-em-dw-group">'
       + '<h4 class="gp-em-dw-group-hd">'
-        + '<span class="gp-em-dw-group-ico" aria-hidden="true">' + (gPlan ? PLAN_DW_ICON : catIcon(grp.key)) + '</span>'
+        + '<span class="gp-em-dw-group-ico" aria-hidden="true">' + (gPlan ? _dwPlanIcon() : catIcon(grp.key)) + '</span>'
         + '<span class="gp-em-dw-group-name">' + esc(gLabel) + '</span>'
         + '<span class="gp-em-dw-group-meta">'
           + esc(tFormat('widget.gearpack.modal.deadweight.groupMeta', '{n} items · {wt}', { n: grp.n, wt: fmtWt(grp.wt) }))

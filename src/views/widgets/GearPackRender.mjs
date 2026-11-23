@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, packCapacityL, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight, gearPackRowFit } from '/js/widgets/GearPackCore.mjs';
+import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, packCapacityL, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight, gearPackRowFit, gearPackIsPlanSectionRow, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG } from '/js/widgets/GearPackCore.mjs';
 // The collapsible-card switch has ONE owner. This card's ▾ is the same
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
@@ -188,7 +188,9 @@ function _recBadge(reason) {
 // knows the row is the plan's — the section's own fork glyph says the same
 // thing in 1em of space, and `aria-label` plus the tooltip still NAME it for a
 // screen reader and a hover.
-var PLAN_BADGE_SVG = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3v6a2 2 0 0 0 4 0V3"></path><path d="M10 9v12"></path><path d="M17 3v18"></path><path d="M17 3c1.6 2 1.6 5 0 7"></path></svg>';
+// …and the glyph is the owner's too (`GEAR_PACK_PLAN_ICON_SVG`), so the row badge,
+// the summary section head and the checklist's plan band draw the same one.
+var PLAN_BADGE_SVG = GEAR_PACK_PLAN_ICON_SVG;
 
 function _hydrationBadgeHtml() {
   return '<span class="gp-badge gp-badge-auto" role="img" aria-label="' +
@@ -417,7 +419,7 @@ function _planSectionHtml(foodRows, foodN, tr, hydRows, hydN, packedN) {
   }
   return '<div class="gp-sub-sec gp-plan-sec" data-gp-sub-plan="1">' +
     '<div class="gp-plan-head">' +
-      '<span class="gp-plan-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3v6a2 2 0 0 0 4 0V3"></path><path d="M10 9v12"></path><path d="M17 3v18"></path><path d="M17 3c1.6 2 1.6 5 0 7"></path></svg></span>' +
+      '<span class="gp-plan-ico" aria-hidden="true">' + GEAR_PACK_PLAN_ICON_SVG + '</span>' +
       '<span class="gp-plan-label">' + _esc(t('widget.gearpack.planSectionTitle', 'Hydration & Nutrition Planner')) + '</span>' +
       '<span class="gp-plan-count" aria-label="' + _esc(countAria) + '">' + _esc(countTxt) + '</span>' +
       '<button type="button" class="gp-pack-btn gp-plan-pack" data-gp-plan-' + (allPacked ? 'unpack' : 'pack') + '="1">' +
@@ -430,16 +432,14 @@ function _planSectionHtml(foodRows, foodN, tr, hydRows, hydN, packedN) {
     _block('widget.gearpack.planSecPack', 'Hydration & essentials', hydRows, hydN) +
   '</div>';
 }
+/** Is this row the Hydration & Nutrition plan's? Core answers
+ *  (`gearPackIsPlanSectionRow`: the row's marks, the plan's own write record and
+ *  its packed placeholder, plus the hydration name families), so this module,
+ *  the Dead Weight review and the summary cannot disagree about which rows make
+ *  up the plan's section. */
 function _isPlanOwnedRow(g) {
   if (!g) return false;
-  if (g._planSource || g._derivedHydration) return true;
-  try {
-    var bridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
-    if (bridge && typeof bridge.isPlanRow === 'function') {
-      return bridge.isPlanRow(g._name || g.name || g.item) === true;
-    }
-  } catch (_) { /* no bridge → the row is the user's */ }
-  return false;
+  return gearPackIsPlanSectionRow(g);
 }
 
 /**
@@ -593,11 +593,11 @@ function _tierWord(which) {
   // The bucket is SYNTHETIC: a row keeps its real `cat`, so the thumbnail and the
   // subcategory caption still describe the item itself; only the grouping (and
   // its label, glyph and colour) is the plan's.
-  var PLAN_SUMMARY_CAT = '__hydnp';
+  var PLAN_SUMMARY_CAT = GEAR_PACK_PLAN_SECTION;
   function _summaryCatIsPlan(ck) { return ck === PLAN_SUMMARY_CAT; }
   function _summaryCatLabel(ck) {
     return _summaryCatIsPlan(ck)
-      ? _tR('widget.gearpack.planSectionTitle', 'Hydration & Nutrition Planner')
+      ? _tR(GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL)
       : _catLabel(ck);
   }
   function _summaryCatIcon(ck) {
@@ -611,8 +611,7 @@ function _tierWord(which) {
    *  derived row carries its own flag, so no second opinion is grown here. */
   function _summaryCatFor(it) {
     if (!it) return _catOfItem(it);
-    if (it._derivedHydration === true || it._planSource === true || it._badge === 'auto') return PLAN_SUMMARY_CAT;
-    try { if (_isPlanOwnedRow(it)) return PLAN_SUMMARY_CAT; } catch (_) { /* the row is the user's */ }
+    try { if (gearPackIsPlanSectionRow(it)) return PLAN_SUMMARY_CAT; } catch (_) { /* the row is the user's */ }
     return _catOfItem(it);
   }
 
