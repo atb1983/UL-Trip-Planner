@@ -8371,6 +8371,23 @@ function _gpRunPackAll(names, opts) {
         return;
       }
 
+      // Quick-add CLOSE (the right-justified ✕): end the search. The embedded
+      // clear empties the field but keeps focus in it, so the dropdown is one
+      // click away from returning; this one hides the results, drops the query
+      // and blurs, which also releases the CSS that shows the button.
+      if (e.target.closest('[data-gp-qa-close]')) {
+        var closeInp = slotEl.querySelector('.gp-qa-input');
+        var closeRes = slotEl.querySelector('.gp-qa-results');
+        if (closeInp) {
+          closeInp.value = '';
+          if (typeof closeInp.blur === 'function') closeInp.blur();
+        }
+        if (closeRes) closeRes.hidden = true;
+        var closeClr = slotEl.querySelector('.gp-qa-clear');
+        if (closeClr) closeClr.hidden = true;
+        return;
+      }
+
       // Quick add clear button
       if (e.target.closest('.gp-qa-clear')) {
         var qaInp = slotEl.querySelector('.gp-qa-input');
@@ -10418,6 +10435,16 @@ function _gpRunPackAll(names, opts) {
       // trip-fit toggle then continues the field's right edge (no gap, one
       // silhouette) instead of sitting beside it as a second button.
       '.gp-quick-add-bar { position:relative; margin-bottom:14px; display:flex; align-items:center; gap:0; } ' +
+      // The bar's own ✕, parked at the right edge past the trip-fit pill. It is
+      // VISIBILITY-gated by the bar's state (focus inside, or results open) in
+      // CSS rather than by JS toggles: the field already owns that state, and a
+      // second copy in a handler is how an always-on button appears beside an
+      // empty search. 44×44 keeps the touch target, border+radius continue the
+      // control group's silhouette.
+      '.gp-qa-close { display:none; flex:0 0 auto; margin-left:8px; width:44px; height:44px; align-items:center; justify-content:center; box-sizing:border-box; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.18); border-radius:var(--radius,12px); color:var(--text-secondary,#cbd5e1); cursor:pointer; font-family:inherit; padding:0; } ' +
+      '.gp-quick-add-bar:focus-within .gp-qa-close, .gp-quick-add-bar:has(.gp-qa-results:not([hidden])) .gp-qa-close { display:inline-flex; } ' +
+      '.gp-qa-close:hover { color:var(--text-primary,#f8fafc); background:rgba(255,255,255,0.12); border-color:rgba(255,255,255,0.3); } ' +
+      '.gp-qa-close:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
       // 44px min-height keeps the field a full touch target; the left 36px
       // reserves the 🔍 (absolute at left:12px) and the right 40px reserves the
       // clear ✕ (absolute at right:8px), matching the canonical search field.
