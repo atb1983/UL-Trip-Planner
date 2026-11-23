@@ -165,7 +165,7 @@
     if (at === -1) return '';
     var id = (opts && opts.id) || 'prep-steps';
     var out = '<div class="prep-steps" data-prep-steps id="' + id + '" role="list"'
-      + ' aria-label="Trip preparation steps"'
+      + ' aria-label="' + ((typeof window!=='undefined'&&window.globalT&&window.globalT('widget.prepSteps.aria')!=='widget.prepSteps.aria')?window.globalT('widget.prepSteps.aria'):'Trip preparation steps') + '"'
       + ' data-i18n-aria-label="designer.steps.title"'
       + ' data-prep-stage="' + active + '" hidden>';
     for (var i = 0; i < STEPS.length; i++) {

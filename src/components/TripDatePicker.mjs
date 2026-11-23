@@ -120,7 +120,7 @@
     var hideConfirm = !!opts.hideConfirm;
 
     var trigger = popover
-      ? '<button type="button" class="tdp-trigger" id="' + id('trigger') + '" aria-haspopup="dialog" aria-expanded="false" aria-label="Pick a start date">'
+      ? '<button type="button" class="tdp-trigger" id="' + id('trigger') + '" aria-haspopup="dialog" aria-expanded="false" aria-label="' + ((typeof window!=='undefined'&&window.globalT&&window.globalT('widget.tripDate.pickStart')!=='widget.tripDate.pickStart')?window.globalT('widget.tripDate.pickStart'):'Pick a start date') + '">'
           // Inline SVG: the 📅 glyph is emoji-only, and a machine without an
           // emoji font draws its boxed hex code in this 13px trigger.
           + '<span class="tdp-trigger-ico" aria-hidden="true">' + ((window.UL_ICONS || {}).svgCalendar || '📅') + '</span>'
@@ -130,12 +130,12 @@
       : '';
 
     var panel =
-      '<div class="tdp-panel' + (popover ? ' tdp-popover' : '') + '" id="' + id('panel') + '" role="' + (popover ? 'dialog' : 'group') + '" aria-label="Date picker">'
+      '<div class="tdp-panel' + (popover ? ' tdp-popover' : '') + '" id="' + id('panel') + '" role="' + (popover ? 'dialog' : 'group') + '" aria-label="' + ((typeof window!=='undefined'&&window.globalT&&window.globalT('widget.tripDate.picker')!=='widget.tripDate.picker')?window.globalT('widget.tripDate.picker'):'Date picker') + '">'
         + (popover ? '' : '<div class="tdp-label">' + label + '</div>')
         + '<div class="tdp-header">'
-          + '<button type="button" class="tdp-nav-btn" id="' + id('prev') + '" aria-label="Previous month">◀</button>'
+          + '<button type="button" class="tdp-nav-btn" id="' + id('prev') + '" aria-label="' + ((typeof window!=='undefined'&&window.globalT&&window.globalT('common.previousMonth')!=='common.previousMonth')?window.globalT('common.previousMonth'):'Previous month') + '">◀</button>'
           + '<div class="tdp-title" id="' + id('title') + '"></div>'
-          + '<button type="button" class="tdp-nav-btn" id="' + id('next') + '" aria-label="Next month">▶</button>'
+          + '<button type="button" class="tdp-nav-btn" id="' + id('next') + '" aria-label="' + ((typeof window!=='undefined'&&window.globalT&&window.globalT('common.nextMonth')!=='common.nextMonth')?window.globalT('common.nextMonth'):'Next month') + '">▶</button>'
         + '</div>'
         + '<div class="tdp-weekdays" aria-hidden="true">'
           + DAYS_SHORT.map(function (d) { return '<div class="tdp-weekday">' + d + '</div>'; }).join('')

@@ -69,7 +69,7 @@
     var name = _esc(o.name || '');
     var badge = o.badgeHtml || '';
     var close = o.closeHtml ||
-      '<button type="button" class="dh-close gp-dp-close" data-gid-close aria-label="Close details">' + _ico('close') + '</button>';
+      '<button type="button" class="dh-close gp-dp-close" data-gid-close aria-label="' + ((typeof window!=='undefined'&&window.globalT&&window.globalT('common.closeDetails')!=='common.closeDetails')?window.globalT('common.closeDetails'):'Close details') + '">' + _ico('close') + '</button>';
     var photo = o.photoHtml || '';
     var url = _safeUrl(o.url);
     var link = url
