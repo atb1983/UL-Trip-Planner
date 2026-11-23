@@ -2014,7 +2014,6 @@ function mountJournalWidget(slotEl, props) {
         '<div class="jw-top-bar">' +
           '<div class="jw-topbar-left">' +
             '<div class="jw-top-bar-title" id="active-day-display-title">📅 ' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.activeDayLog', 'Active Day Log')) || 'Active Day Log')) + ' (' + _esc(_dayLabel(activeDayKey)) + ')</div>' +
-            autofillBtnHtml +
           '</div>' +
           '<div class="day-nav" id="jw-day-nav-container">';
 
@@ -2032,6 +2031,7 @@ function mountJournalWidget(slotEl, props) {
   }
   bodyHtml +=
           '</div>' +
+          autofillBtnHtml +
           '</div>' +
         '</div>' +
 
