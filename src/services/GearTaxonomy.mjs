@@ -442,7 +442,13 @@ const IMPORT_CATEGORY_RULES = Object.freeze([
   // Feet, legs, hands and head first: 'waterproof pants', 'gaiters' and 'arm
   // warmers' are garments, so a broader rule ahead of them would misfile them.
   { re: /\b(socks?|injinji)\b/, category: 'Clothing', sub: 'Socks' },
-  { re: /\b(shoes?|sandals?|boots?|footwear|flip[ -]?flops?|gaiters?|shoe covers?|cleats?|crampons?|microspikes?)\b/, category: 'Clothing', sub: 'Shoes' },
+  // A SHOE COVER is not a shoe: it is a silicone/rain overshoe carried over the
+  // pair you walk in, so importing one must not satisfy the Shoes role of the
+  // pack (user report 2026-11-23: "Silicone Waterproof Shoe Covers should be
+  // imported as others"). It is filed under Other with no sub — the only
+  // category that owns "nothing more specific".
+  { re: /\b(shoe covers?|overshoes?)\b/, category: 'Other', sub: '' },
+  { re: /\b(shoes?|sandals?|boots?|footwear|flip[ -]?flops?|gaiters?|cleats?|crampons?|microspikes?)\b/, category: 'Clothing', sub: 'Shoes' },
   { re: /\b(pants?|trousers?|shorts?|leggings?|leggins?|tights?|underwear|underware|boxers?|briefs?)\b/, category: 'Clothing', sub: 'Bottoms' },
   { re: /\b(gloves?|mittens?|arm warmers?|overgloves?)\b/, category: 'Clothing', sub: 'Gloves' },
   // A category cell that says only "Accessory" names the Clothing accessory
