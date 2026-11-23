@@ -2761,7 +2761,89 @@ function _tripDetailNum(trip, keys) {
     return overlay;
   }
 
+  // ── Scroll survives a repaint ──────────────────────────────────────────
+  // A panel's refresh replaces its host's innerHTML, which destroys every scroll
+  // region INSIDE it: editing a row near the bottom of a table put the reader
+  // back at row 1, and a horizontally scrolled matrix snapped back to its first
+  // column. The host element itself survives (it is `.rail-sheet-body`), so each
+  // scroller is put back by its PATH from the host — rows change INSIDE a
+  // scroller, never above it, so the path holds across a rebuild even when the
+  // item set did not.
+  function _scrollPathOf(el, root) {
+    var parts = [];
+    var node = el;
+    while (node && node !== root) {
+      var parent = node.parentNode;
+      if (!parent || !parent.children) return null;
+      var idx = -1;
+      for (var i = 0; i < parent.children.length; i++) {
+        if (parent.children[i] === node) { idx = i; break; }
+      }
+      if (idx === -1) return null;
+      parts.unshift(String(idx));
+      node = parent;
+    }
+    return node === root ? parts.join('/') : null;
+  }
+
+  function _scrollNodeAt(root, path) {
+    if (!root) return null;
+    if (!path) return root;
+    var node = root;
+    var parts = path.split('/');
+    for (var i = 0; i < parts.length; i++) {
+      var kids = node && node.children;
+      var next = kids ? kids[Number(parts[i])] : null;
+      if (!next) return null;
+      node = next;
+    }
+    return node;
+  }
+
+  /** Every scrolled element under `root`, as { path, top, left }. */
+  function captureScroll(root) {
+    var saved = [];
+    if (!root) return saved;
+    var nodes = [root];
+    try {
+      var all = typeof root.querySelectorAll === 'function' ? root.querySelectorAll('*') : null;
+      if (all) for (var a = 0; a < all.length; a++) nodes.push(all[a]);
+    } catch (_) { /* no query support: the host's own position still counts */ }
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      var top = el.scrollTop || 0;
+      var left = el.scrollLeft || 0;
+      if (!top && !left) continue;
+      var path = _scrollPathOf(el, root);
+      if (path === null) continue;
+      saved.push({ path: path, top: top, left: left });
+    }
+    return saved;
+  }
+
+  /** Put the captured positions back. A scroller that no longer exists is skipped. */
+  function restoreScroll(root, saved) {
+    if (!root || !saved || !saved.length) return;
+    for (var i = 0; i < saved.length; i++) {
+      var el = _scrollNodeAt(root, saved[i].path);
+      if (!el) continue;
+      try { if (el.scrollTop !== saved[i].top) el.scrollTop = saved[i].top; } catch (_) { }
+      try { if (el.scrollLeft !== saved[i].left) el.scrollLeft = saved[i].left; } catch (_) { }
+    }
+  }
+
+  /** Run `repaint` and put every scroller inside `root` back where it was. */
+  function keepScroll(root, repaint) {
+    var saved = captureScroll(root);
+    try { return repaint(); }
+    finally { restoreScroll(root, saved); }
+  }
+
   window._sharedPanel = {
+    // Scroll preservation around a repaint (see `keepScroll` above).
+    captureScroll: captureScroll,
+    restoreScroll: restoreScroll,
+    keepScroll: keepScroll,
     // Existing (backward-compatible)
     injectSharedCss: injectSharedCss,
 

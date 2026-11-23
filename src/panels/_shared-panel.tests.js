@@ -745,3 +745,73 @@ setTimeout(function () {
   assert.strictEqual(afterToggleCalls, 2, 'the afterToggle hook still fires per accepted click (350ms after the expansion)');
   console.log('Shared trip-detail builder tests passed');
 }, 500);
+
+// ─── keepScroll: a repaint must not move the reader ─────────────────────────
+// USER REPORT 2026-11-23: "if updated or editing a row, can we keep the scroll
+// of the table in the same position so we don't have jumps so refreshing is
+// more smooth?" A panel's refresh replaces its host's innerHTML, which throws
+// away every scroll region inside it. The host survives, so the positions are
+// restored by PATH — and the path must still resolve after the rows changed.
+{
+  function fakeNode(kids) {
+    var n = { children: kids || [], scrollTop: 0, scrollLeft: 0, parentNode: null };
+    (kids || []).forEach(function (k) { k.parentNode = n; });
+    n.querySelectorAll = function () {
+      var out = [];
+      (function walk(x) {
+        (x.children || []).forEach(function (c) { out.push(c); walk(c); });
+      })(n);
+      return out;
+    };
+    return n;
+  }
+  function shape() {
+    // host > [ header, scroller > [ rowA, rowB ] ]
+    var rows = [fakeNode(), fakeNode()];
+    var scroller = fakeNode(rows);
+    var host = fakeNode([fakeNode(), scroller]);
+    return { host: host, scroller: scroller };
+  }
+
+  var a = shape();
+  a.scroller.scrollTop = 540;
+  a.scroller.scrollLeft = 180;
+  var saved = S.captureScroll(a.host);
+  assert.equal(saved.length, 1, 'only the scrolled element is captured (got ' + saved.length + ')');
+  assert.equal(saved[0].path, '1', 'captured by its path from the host (got ' + JSON.stringify(saved[0].path) + ')');
+
+  // The rebuild: same shape, DIFFERENT row count (an edit can add/remove rows).
+  var b = shape();
+  b.scroller.children = [fakeNode(), fakeNode(), fakeNode()];
+  b.scroller.children.forEach(function (k) { k.parentNode = b.scroller; });
+  S.restoreScroll(b.host, saved);
+  assert.equal(b.scroller.scrollTop, 540, 'the table keeps its vertical position across the rebuild');
+  assert.equal(b.scroller.scrollLeft, 180, '…and its horizontal one');
+
+  // A scroller that no longer exists is skipped, not thrown over.
+  var c = fakeNode([fakeNode()]);
+  assert.doesNotThrow(function () { S.restoreScroll(c, saved); },
+    'a path that no longer resolves is skipped silently');
+
+  // `keepScroll` is the seam a panel calls: it returns the repaint's value and
+  // restores even when the repaint throws.
+  var d = shape();
+  d.scroller.scrollTop = 300;
+  var ret = S.keepScroll(d.host, function () { return 'done'; });
+  assert.equal(ret, 'done', 'keepScroll returns the repaint value');
+  assert.equal(d.scroller.scrollTop, 300, 'and leaves the position alone');
+
+  // WIRING: the two tables this was reported on go through the seam.
+  var optSrc = fs.readFileSync(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
+  var closetSrc = fs.readFileSync(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+  var soft = optSrc.slice(optSrc.indexOf('function _softRefreshAll'), optSrc.indexOf('var _closetFetchDone'));
+  assert.match(soft, /captureScroll\(slot\)/, 'the optimizer captures the scroll before its rebuild');
+  assert.match(soft, /restoreScroll\(slot, savedScroll\)/, '…and restores it after');
+  assert.match(soft, /focus\(\{ preventScroll: true \}\)/,
+    'the search focus no longer scrolls the table to the top on every keystroke');
+  var repaint = closetSrc.slice(closetSrc.indexOf('var _repaintCloset = function'), closetSrc.indexOf('slotEl._gcRepaintCloset'));
+  assert.match(repaint, /captureScroll\(slotEl\)/, 'the closet captures its table scroll on repaint');
+  assert.match(repaint, /restoreScroll\(slotEl, savedScrollR\)/, '…and restores it');
+  assert.match(closetSrc, /refresh: function \(slotEl, props\) \{[\s\S]{0,220}?restoreScroll\(slotEl, keep\)/,
+    'a shell refresh keeps the closet scroll too');
+}
