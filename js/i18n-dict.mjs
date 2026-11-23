@@ -14652,7 +14652,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.addItemTo': 'Añadir artículo a {name}',
     'widget.gearpack.addGearTo': 'Añadir equipo a {name}',
     'widget.gearpack.searchPlaceholder': 'Buscar en el armario o escribe para añadir…',
-    'widget.gearpack.closeSearch': 'Close search',
+    'widget.gearpack.closeSearch': 'Cerrar búsqueda',
     'widget.gearpack.searchAria': 'Buscar en el armario o escribir para añadir un artículo a tu lista',
     'widget.gearpack.clearCategoryFilter': 'Borrar filtro de categoría',
     'widget.gearpack.forThisTrip': 'Para este viaje',
