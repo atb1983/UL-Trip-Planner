@@ -16536,6 +16536,45 @@ async function runTests() {
   // USER REPORT 2026-11-23: the live simulator said 25 °C while the coverage line
   // above it said "fully covered down to <0°C" — the verdict scanned all eight
   // bands while the panel was showing one.
+  // USER REQUEST 2026-11-23: a collapsed simulator showed only its title, so the
+  // scenario it was grading — and the verdict — disappeared with the body.
+  await tester.group('GearOptimizerPanel: the collapsed simulator keeps a peek of its scenario', (t) => {
+    const evt = (type, extra) => Object.assign({ type, preventDefault() {}, stopPropagation() {} }, extra || {});
+    const state = {
+      td_gop_view: 'table', td_gop_cat: 'Clothing', td_gop_mode: 'recommended',
+      td_gop_sim: '1', td_gop_temp: '25', td_gop_style: 'day', td_gop_act: 'hiking',
+    };
+    const win = loadPanel('GearOptimizerPanel.mjs', {
+      localStorage: { getItem: (k) => (k in state ? state[k] : null), setItem() {}, removeItem() {} },
+      cachedGearItems: [],
+      globalShowToast() {}, globalShowConfirmDialogV2() {},
+      globalShowAddGearModalWithPrefilledItem() {}, API: null,
+    });
+    const slot = createMockElement('div');
+    win.GearOptimizerPanel.mount(slot, {});
+
+    t.assert(slot.innerHTML.indexOf('id="gop-sim-peek"') === -1,
+      'an open drawer shows the pills themselves, not a peek');
+
+    let btn = slot.querySelector('#btn-collapse-sim-drawer');
+    btn.dispatchEvent(evt('click', { target: btn }));
+
+    const html = slot.innerHTML;
+    t.assert(html.indexOf('id="gop-sim-peek"') !== -1,
+      'collapsing keeps a peek of the simulator in the header');
+    t.assert(html.indexOf('25°C') !== -1, 'the peek states the forecast temperature');
+    t.assert(html.indexOf('Clear Sky') !== -1, 'and the weather');
+    t.assert(html.indexOf('Day Fastpack') !== -1, 'and the trip style');
+    t.assert(html.indexOf('Hiking') !== -1, 'and the activity the simulation runs');
+    t.assert(/gop-sim-peek[\s\S]{0,600}kg/.test(html), 'and the pack weight the scenario produces');
+    t.assert(/gop-sim-peek[\s\S]{0,600}%/.test(html), 'and the gear readiness verdict');
+
+    btn = slot.querySelector('#btn-collapse-sim-drawer');
+    btn.dispatchEvent(evt('click', { target: btn }));
+    t.assert(slot.innerHTML.indexOf('id="gop-sim-peek"') === -1,
+      'expanding it again retires the peek');
+  });
+
   await tester.group('GearOptimizerPanel: the coverage verdict follows the live simulator', (t) => {
     const render = (state) => {
       const win = loadPanel('GearOptimizerPanel.mjs', {

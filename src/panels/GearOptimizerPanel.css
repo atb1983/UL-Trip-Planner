@@ -1338,6 +1338,29 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   font-family: var(--font-display, 'Sora', sans-serif);
   font-size: 14px; font-weight: 800; color: #fbbf24; letter-spacing: 0.3px;
 }
+/* COLLAPSED PEEK — the scenario and its verdict stay in the header while the
+   body is parked, so a collapsed simulator still answers what trip the pack is
+   for. Chips reuse the pill vocabulary; the metrics are the HUD's own numbers. */
+.sim-peek {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
+}
+.sim-peek-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11px; font-weight: 700; line-height: 1.2;
+  color: var(--text-secondary, #cbd5e1);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px; padding: 3px 8px;
+}
+.sim-peek-metric {
+  font-size: 11px; font-weight: 800; line-height: 1.2;
+  color: var(--text-primary, #f1f5f9);
+}
+@media (max-width: 560px) {
+  .sim-peek { gap: 4px 6px; }
+  .sim-peek-chip { font-size: 10px; padding: 2px 7px; }
+  .sim-peek-metric { font-size: 10px; }
+}
 .sim-cockpit-grid {
   /* A small breath above the cockpit grid: it sat flush against the row above
      and read as one ragged block. 10px keeps the 12px gap rhythm. */
