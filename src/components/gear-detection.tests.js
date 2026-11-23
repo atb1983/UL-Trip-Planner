@@ -260,7 +260,18 @@ function run() {
       'but a headlamp stays the Essentials power row');
   }
 
-  console.log('gear-detection.tests.js: 84 assertions passed');
+  // Descriptive tags: color, foldable/packable, sleeveless are extracted from name.
+  {
+    const wb = det.detect('Dark Blue Kiprun Wind 900 UL Windbreaker running jacket foldable Decathlon');
+    assert.equal(wb.category, 'Clothing 🧥', 'windbreaker detected as clothing');
+    assert.equal(wb.subCategory, 'Shell', 'windbreaker filed under Shell');
+    assert.ok(wb.tags.indexOf('foldable') !== -1, 'foldable extracted as tag');
+    assert.ok(wb.tags.indexOf('blue') !== -1, 'blue color extracted as tag');
+    const sl = det.detect('Sleeveless running shirt');
+    assert.ok(sl.tags.indexOf('sleeveless') !== -1, 'sleeveless extracted as tag');
+  }
+
+  console.log('gear-detection.tests.js: 89 assertions passed');
 }
 
 if (require.main === module) run();
