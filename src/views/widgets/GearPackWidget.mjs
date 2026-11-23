@@ -628,33 +628,13 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   var _mobileBarEl = null;
   var _mobileBarOwner = null;
   var _mobileBarSlot = null;
-  // Add the live used/unused affordance to packed rows only. The checklist
-  // remains the pack owner; this second, namespaced map records whether a
-  // carried item earned its grams and is consumed by the Wrap audit.
-  function _syncUsedControls(slotEl, packed, confirmState) {
-    if (!slotEl || !slotEl.querySelectorAll || typeof document === 'undefined' || !document.createElement) return;
-    var live = confirmState && (confirmState.tripState === 'active' || confirmState.tripState === 'complete');
-    var used = _getUsedState();
-    var packedKeys = _packedKeySet(packed);
-    var rows = slotEl.querySelectorAll('[data-gp-item]');
-    for (var i = 0; i < rows.length; i++) {
-      var row = rows[i];
-      var name = row.getAttribute('data-gp-item') || '';
-      if (!name || !_packedKeyHas(packedKeys, name) || !live || row.querySelector('.gp-used-toggle')) continue;
-      if (used[name] === undefined) used[name] = true;
-      var button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'gp-used-toggle';
-      button.setAttribute('data-gp-used-toggle', '');
-      button.setAttribute('data-gp-used-name', name);
-      button.setAttribute('aria-pressed', used[name] === false ? 'false' : 'true');
-      button.title = used[name] === false ? 'Mark as used' : 'Mark as unused';
-      button.textContent = used[name] === false ? '✗ unused' : '✓ used';
-      button.style.cssText = 'width:auto;margin:0 0 0 6px;padding:3px 7px;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:inherit;font:inherit;font-size:9px;font-weight:800;cursor:pointer;';
-      row.appendChild(button);
-    }
-    _setUsedState(used);
-  }
+  // The used/unused decision is the DEAD WEIGHT REVIEW's control
+  // (`GearPackEditModal.mjs`, `.gp-em-dw-toggle`), not a button injected into
+  // every packed checklist row: the checklist is the list of what is in the bag,
+  // and a "✓ used" chip on each row repeated a debrief action in the one place
+  // it does not belong (user request 2026-11-23: hide it in the gear checklist).
+  // The stored map (`td_gear_used_state`) and its owner are unchanged, so the
+  // review, the Dead Weight tile and the Wrap audit read the same decisions.
 
   /**
    * Take a STORED aggregate Food Rations row off the checklist.
@@ -7873,7 +7853,6 @@ function _gpRunPackAll(names, opts) {
       }
     } catch (_) {}
     _gpRestoreFocusKey(slotEl, _gpFocusKey);
-    _syncUsedControls(slotEl, packed, confirmState);
     // Restore the AT slot's span-2 (full-width) class when the interactive
     // checklist mounts after a read-only summary (the summary mount removed
     // it so the compact card fits a normal 1-column slot).
@@ -7989,23 +7968,6 @@ function _gpRunPackAll(names, opts) {
             window.globalShowSharedModal({ id: 'fc-active-temp-explain', title: 'Trip Dialer Real Feel', bodyHtml: '<div style="padding:8px 0;">Real feel ' + (data.activeC != null ? Math.round(data.activeC) + '°' : '—') + '</div>' });
           }
         } catch (_) {}
-        return;
-      }
-
-      // Used/unused audit toggle — only packed rows in a live trip can
-      // become dead weight. Keep the action independent from the checkbox.
-      var usedBtn = e.target.closest && e.target.closest('[data-gp-used-toggle]');
-      if (usedBtn) {
-        if (e.stopPropagation) e.stopPropagation();
-        var confirmForUse = _readConfirmState();
-        if (!confirmForUse || (confirmForUse.tripState !== 'active' && confirmForUse.tripState !== 'complete')) return;
-        var usedName = usedBtn.getAttribute('data-gp-used-name') || '';
-        var isUnused = _toggleUsedState(usedName);
-        if (typeof window.atHydrateHeroTools === 'function') {
-          try { window.atHydrateHeroTools(document.getElementById('shell-canvas')); } catch (_) {}
-        }
-        mountGearPackWidget(slotEl, props);
-        if (window.globalShowToast) window.globalShowToast(isUnused ? '✗ Marked unused' : '✓ Marked used', usedName);
         return;
       }
 
