@@ -768,6 +768,22 @@
       .test(String(text || ''));
   }
 
+  // Extra descriptive tags extracted from the name (colors, form/features).
+  // Kept small and explicit to avoid noisy false positives.
+  function _detectExtraTags(text) {
+    var s = String(text || '').toLowerCase();
+    var out = [];
+    function add(tag) { if (tag && out.indexOf(tag) === -1) out.push(tag); }
+    if (/\b(foldable|packable|collapsible)\b/i.test(s)) add('foldable');
+    if (/\bsleeveless\b/i.test(s)) add('sleeveless');
+    var colorRe = /\b(black|white|blue|red|green|yellow|orange|purple|pink|grey|gray|brown|beige|tan|navy|olive|teal|cyan|maroon|silver|gold)\b/i;
+    var m = s.match(new RegExp(colorRe.source, 'ig'));
+    if (m) {
+      for (var i = 0; i < m.length; i++) add(String(m[i]).toLowerCase());
+    }
+    return out;
+  }
+
   // Hint ids first, then the broader name-rule answer; 'any' only when
   // neither said anything.
   function _mergeActivities(primary, secondary) {
@@ -825,6 +841,10 @@
     var waterproof = _detectWaterproof(name);
     var tags = rule ? rule.tags.slice() : [];
     if (waterproof && tags.indexOf('waterproof') === -1) tags.push('waterproof');
+    var extraTags = _detectExtraTags(name);
+    for (var eti = 0; eti < extraTags.length; eti++) {
+      if (tags.indexOf(extraTags[eti]) === -1) tags.push(extraTags[eti]);
+    }
 
     return {
       name: name,
