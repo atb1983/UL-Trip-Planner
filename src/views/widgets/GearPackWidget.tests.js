@@ -12471,6 +12471,23 @@ async function runTests() {
     t.assert(/\.gp-qa-badge \{/.test(mjsSrc) &&
       html.indexOf('gp-qa-badge-temp') !== -1 && html.indexOf('gp-qa-badge-act') !== -1,
       'shared .gp-qa-badge CSS + both markup modifiers present');
+
+    // ESCAPE is the keyboard twin of the bar's ✕ (user request: "escape to
+    // close"): the results close, the query clears and focus leaves the field.
+    // The pointer path and this one run the SAME `_dismissGearSearch` seam, so
+    // one cannot drift from the other.
+    qaInput.value = 'e';
+    qaInput._handlers.input();
+    t.assert(qaResults.hidden === false, 'PRECONDITION: the results are open before the key');
+    t.assert(typeof qaInput._handlers.keydown === 'function',
+      'the field wires a keydown handler at all');
+    qaInput._handlers.keydown({ key: 'Escape', preventDefault() {} });
+    t.assert(qaInput.value === '' && qaResults.hidden === true,
+      'Escape clears the query and dismisses the results (got value "' + qaInput.value
+        + '", hidden ' + qaResults.hidden + ')');
+    t.assert(/_dismissGearSearch\(qaInput, qaResults, qaClear\)/.test(mjsSrc)
+      && /_dismissGearSearch\(\s*slotEl\.querySelector\('\.gp-qa-input'\)/.test(mjsSrc),
+      'the ✕ and the key share one dismiss seam');
   });
 
   await tester.group('quick-add: badges sit inline right of name+cat; the result row opens item details', (t) => {
