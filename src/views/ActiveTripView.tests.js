@@ -25267,6 +25267,48 @@ tester.group('the hazards dialog omits hydration & nutrition and gear pack confi
     'with meals off, the accept names the unconfirmed pack instead (got "' + d3.confirmLabel + '")');
 });
 
+// A hazard row answers WHEN, not only WHAT (user request 2026-11-23: "we need a
+// badge like this one 🕐 Mon Nov 23 16:00 for the date time of when this would
+// happen"). The dialog's time chip reads `item.time`; the advisory source now
+// states the moment a temperature reading lands as `whenMs`, and this proves
+// the row carries it all the way into the dialog instead of an empty cell.
+tester.group('a hazard row carries the moment it fires', function () {
+  const sandbox = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  const w = sandbox.window;
+  let shown = null;
+  w.globalShowConfirmDialogV2 = function (opts) { shown = opts; };
+  const whenMs = new Date(2026, 10, 23, 16, 0, 0).getTime();
+  w.InsightsWidgetAdvisories = {
+    derive: function () {
+      return [{
+        icon: '\u2744\uFE0F',
+        title: 'Cold temperatures \u2014 feels like 5\u00B0C',
+        sub: 'Pack insulated jacket + warm hat. Temps dropping to 5\u00B0C at night.',
+        severity: 'high',
+        whenMs: whenMs
+      }];
+    }
+  };
+  w.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+    origin: 'Sierra', activity: 'walk', startDate: '2026-11-23T08:00', intensity: 'low',
+    crew: 'solo', durationDays: 1, created: true, tripId: 'at-hazard-time',
+  }));
+  w.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify({
+    weatherConfirmed: false, packedComplete: true, hazardsAcknowledged: false, tripState: 'pre-deploy',
+  }));
+  w.tdReadCreatedDraft = function () { return { created: true, tripId: 'at-hazard-time' }; };
+  try { w.atReviewHazards(); } catch (_) { /* score/advice seams are best-effort */ }
+  tester.assert(!!shown, 'the review dialog opens');
+  const items = (shown && shown.items) || [];
+  const cold = items.filter(function (it) {
+    return it && String(it.title || '').indexOf('Cold temperatures') === 0;
+  })[0];
+  tester.assert(!!cold, 'the cold hazard is listed (got '
+    + JSON.stringify(items.map(function (i) { return i && i.title; })) + ')');
+  tester.assert(!!cold && !!cold.time,
+    'and its row carries the moment it fires (got "' + (cold && cold.time) + '")');
+});
+
 // ALREADY CONFIRMED → A DISMISSAL (user request: "if weather was already
 // confirmed, we shouldn't say the START ANYWAY CTA, acknowledge & continue. Just
 // a done or ok CTA should be enough"). The card still opens when the hazard

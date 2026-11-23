@@ -366,6 +366,14 @@ import {
       // WHEN the window's peak wind/gust lands (ms), so wind advisories can
       // show a "when" badge in review/confirm surfaces.
       var windPeakMs = null;
+      // WHEN the window's coldest and hottest readings land (ms). Same rule as
+      // rain and wind: a temperature advisory names a condition, and the review
+      // dialog's rows answer "what" AND "when" (user request 2026-11-23: the
+      // cold row needs the same 🕐 date/time badge the other rows carry). Null
+      // when no slot time resolves — a wrong moment is worse than none, and the
+      // dialog then simply omits the chip.
+      var coldPeakMs = null;
+      var heatPeakMs = null;
       var days = Array.isArray(wData.days) ? wData.days : [];
       var _whI = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
       var _tWinI = (_whI && typeof _whI.tripWindowFromDraft === 'function') ? _whI.tripWindowFromDraft(draft) : null;
@@ -396,13 +404,29 @@ import {
           }
         }
         if (coldInWin) {
-          if (typeof d.actualLow === 'number' && (tempMin === null || d.actualLow < tempMin)) tempMin = Math.round(d.actualLow);
-          if (d.cold && typeof d.cold.temp === 'number' && (tempMin === null || d.cold.temp < tempMin)) tempMin = Math.round(d.cold.temp);
+          if (typeof d.actualLow === 'number' && (tempMin === null || d.actualLow < tempMin)) {
+            tempMin = Math.round(d.actualLow);
+            coldPeakMs = (d.cold && _whI && typeof _whI.resolveSlotWhen === 'function')
+              ? _whI.resolveSlotWhen(d.cold, dKey) : null;
+          }
+          if (d.cold && typeof d.cold.temp === 'number' && (tempMin === null || d.cold.temp < tempMin)) {
+            tempMin = Math.round(d.cold.temp);
+            coldPeakMs = (_whI && typeof _whI.resolveSlotWhen === 'function')
+              ? _whI.resolveSlotWhen(d.cold, dKey) : null;
+          }
         }
         if (peakInWin) {
-          if (typeof d.actualHigh === 'number' && (tempMax === null || d.actualHigh > tempMax)) tempMax = Math.round(d.actualHigh);
+          if (typeof d.actualHigh === 'number' && (tempMax === null || d.actualHigh > tempMax)) {
+            tempMax = Math.round(d.actualHigh);
+            heatPeakMs = (d.peak && _whI && typeof _whI.resolveSlotWhen === 'function')
+              ? _whI.resolveSlotWhen(d.peak, dKey) : null;
+          }
           if (d.peak) {
-            if (typeof d.peak.temp === 'number' && (tempMax === null || d.peak.temp > tempMax)) tempMax = Math.round(d.peak.temp);
+            if (typeof d.peak.temp === 'number' && (tempMax === null || d.peak.temp > tempMax)) {
+              tempMax = Math.round(d.peak.temp);
+              heatPeakMs = (_whI && typeof _whI.resolveSlotWhen === 'function')
+                ? _whI.resolveSlotWhen(d.peak, dKey) : null;
+            }
             if (typeof d.peak.wind === 'number' && d.peak.wind > wind) {
               wind = parseInt(d.peak.wind, 10);
               windPeakMs = (_whI && typeof _whI.resolveSlotWhen === 'function') ? _whI.resolveSlotWhen(d.peak, dKey) : null;
@@ -481,8 +505,24 @@ import {
             if (typeof hs.visibility === 'number' && isFinite(hs.visibility) && (visibility == null || hs.visibility < visibility)) visibility = hs.visibility;
             if (typeof hs.uvi === 'number' && (uvi === null || hs.uvi > uvi)) uvi = parseFloat(hs.uvi);
             if (typeof hs.temp === 'number') {
-              if (tempMin === null || hs.temp < tempMin) tempMin = Math.round(hs.temp);
-              if (tempMax === null || hs.temp > tempMax) tempMax = Math.round(hs.temp);
+              var hTempR = Math.round(hs.temp);
+              var hHasMs = (typeof hMs === 'number' && isFinite(hMs));
+              if (tempMin === null || hs.temp < tempMin) {
+                tempMin = hTempR;
+                if (hHasMs) coldPeakMs = hMs;
+              } else if (hHasMs && coldPeakMs == null && hTempR === tempMin) {
+                // An EQUAL-TO-THE-MINIMUM hour is the same reading with a clock
+                // time the day-level aggregate could not resolve (`d.cold` /
+                // `d.actualLow` name a value, not an hour). Adopt the hour
+                // rather than leave a known condition without its moment.
+                coldPeakMs = hMs;
+              }
+              if (tempMax === null || hs.temp > tempMax) {
+                tempMax = hTempR;
+                if (hHasMs) heatPeakMs = hMs;
+              } else if (hHasMs && heatPeakMs == null && hTempR === tempMax) {
+                heatPeakMs = hMs;
+              }
             }
           }
         }
@@ -550,18 +590,18 @@ import {
 
       // Cold temperature advisories
       if (feel != null && feel <= 0) {
-        advisories.push({ icon: '🧊', title: _t('widget.insights.adv.freezing', 'Freezing conditions — feels like {n}°C', { n: feel }), sub: _t('widget.insights.adv.freezingSub', 'Risk of rapid energy loss and hypothermia. Pack insulated layers + warm hat.') });
+        advisories.push({ icon: '🧊', title: _t('widget.insights.adv.freezing', 'Freezing conditions — feels like {n}°C', { n: feel }), sub: _t('widget.insights.adv.freezingSub', 'Risk of rapid energy loss and hypothermia. Pack insulated layers + warm hat.'), whenMs: coldPeakMs });
       } else if (feel != null && feel <= 5) {
-        advisories.push({ icon: '❄️', title: _t('widget.insights.adv.cold', 'Cold temperatures — feels like {n}°C', { n: feel }), sub: _t('widget.insights.adv.coldSub', 'Pack insulated jacket + warm hat. Temps dropping to {low} at night.', { low: tempMin != null ? tempMin + '°C' : _t('widget.insights.adv.coldLow', 'low') }) });
+        advisories.push({ icon: '❄️', title: _t('widget.insights.adv.cold', 'Cold temperatures — feels like {n}°C', { n: feel }), sub: _t('widget.insights.adv.coldSub', 'Pack insulated jacket + warm hat. Temps dropping to {low} at night.', { low: tempMin != null ? tempMin + '°C' : _t('widget.insights.adv.coldLow', 'low') }), whenMs: coldPeakMs });
       } else if (tempMin != null && tempMin <= 2) {
-        advisories.push({ icon: '❄️', title: _t('widget.insights.adv.nearFreezing', 'Near-freezing overnight — low of {n}°C', { n: tempMin }), sub: _t('widget.insights.adv.nearFreezingSub', 'Insulated jacket + warm sleep system recommended for camp.') });
+        advisories.push({ icon: '❄️', title: _t('widget.insights.adv.nearFreezing', 'Near-freezing overnight — low of {n}°C', { n: tempMin }), sub: _t('widget.insights.adv.nearFreezingSub', 'Insulated jacket + warm sleep system recommended for camp.'), whenMs: coldPeakMs });
       }
 
       // Heat advisories
       if (tempMax != null && tempMax >= 35) {
-        advisories.push({ icon: '🌡️', title: _t('widget.insights.adv.extremeHeat', 'Extreme heat {n}°C', { n: tempMax }), sub: _t('widget.insights.adv.extremeHeatSub', 'High risk of exhaustion. Pack 3L+ water, avoid midday exertion, seek shade.') });
+        advisories.push({ icon: '🌡️', title: _t('widget.insights.adv.extremeHeat', 'Extreme heat {n}°C', { n: tempMax }), sub: _t('widget.insights.adv.extremeHeatSub', 'High risk of exhaustion. Pack 3L+ water, avoid midday exertion, seek shade.'), whenMs: heatPeakMs });
       } else if (tempMax != null && tempMax >= 30) {
-        advisories.push({ icon: '☀️', title: _t('widget.insights.adv.highTemps', 'High temperatures {n}°C', { n: tempMax }), sub: _t('widget.insights.adv.highTempsSub', 'Stay hydrated, use sun protection, plan activity for cooler hours.') });
+        advisories.push({ icon: '☀️', title: _t('widget.insights.adv.highTemps', 'High temperatures {n}°C', { n: tempMax }), sub: _t('widget.insights.adv.highTempsSub', 'Stay hydrated, use sun protection, plan activity for cooler hours.'), whenMs: heatPeakMs });
       }
 
       // Rain advisories — probability first, then AMOUNT. They answer
