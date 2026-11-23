@@ -2110,6 +2110,42 @@
         sugs.push(Object.assign({}, catalog[s], { required: isReq }));
       }
     }
+    // ONE PICK PER WEATHER ROLE (user report, 2026-11-23: the 2-5 C Running
+    // carry cell recommended TWO items from the same category — "Daypack
+    // 20-25 L" AND "Running Belt 1 L"). A cell asks one question ("what
+    // answers this layer here?"), so rows that play the SAME weather role are
+    // alternatives and it names one of them.
+    //
+    // The role is the pair of severity flags, and that distinction is load
+    // bearing: the catalog deliberately offers an ordinary row BESIDE its
+    // severe twin (Rain Shell next to Full Technical Shell — `suggestFor`
+    // documents why it must not filter them, and the panel's weather cases
+    // pin that both are offered while a bare token states no magnitude). Those
+    // two are different ANSWERS for different forecasts; the daypack and the
+    // running belt are two answers to the same one. Collapsing on the layer
+    // alone would have deleted the promoted shell.
+    //
+    // WHICH alternative wins is the engine's own consumer projection
+    // (`pickLayerItem`: the flagged row, else the row that names this
+    // activity, else the lighter pick) — so the running_cell names the belt,
+    // while hiking keeps the daypack — and no candidate is lost: the chip's
+    // dialog is the picker that still lists every row for the layer.
+    if (sugs.length > 1) {
+      var byRole = {};
+      var keptSugs = [];
+      for (var srole = 0; srole < sugs.length; srole++) {
+        var roleKey = (sugs[srole].severeOnly ? 'severe' : 'ordinary')
+          + (sugs[srole].replaceOnSevere ? '+retiring' : '');
+        var prevSug = byRole[roleKey];
+        if (!prevSug) { byRole[roleKey] = sugs[srole]; keptSugs.push(sugs[srole]); continue; }
+        var betterSug = _bestItem([prevSug, sugs[srole]]) || sugs[srole];
+        if (betterSug !== prevSug) {
+          byRole[roleKey] = betterSug;
+          keptSugs[keptSugs.indexOf(prevSug)] = betterSug;
+        }
+      }
+      sugs = keptSugs;
+    }
     // A risky reuse is still real gear, so it covers; a SAFE one may also
     // suppress the suggestion (it is the better answer). Two gates, on
     // purpose — collapsing them is how a warm-rated shell used to hide the

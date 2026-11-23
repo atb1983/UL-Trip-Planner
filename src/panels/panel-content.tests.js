@@ -20552,6 +20552,26 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
       return out;
     };
 
+    // ── (0) ONE ANSWER PER LAYER ────────────────────────────────────────
+    // User report (pasted 2-5 C Running row): the carry column recommended TWO
+    // items from the same category — "Daypack 20-25 L" AND "Running Belt 1 L".
+    // A cell asks one question ("what answers this layer here?"), so it names
+    // ONE pick; the catalog's other candidates stay in the picker dialog.
+    {
+      const run = mountPanel('Backpack', {
+        td_gop_sim: '1', td_gop_style: 'day', td_gop_temp: '2',
+        td_gop_mode: 'recommended', td_gop_act: 'running',
+      });
+      const carry = [];
+      for (const el of run.slot.querySelectorAll('[data-chip-sug]')) {
+        if (el.getAttribute('data-chip-layer') === 'carry') carry.push(el.getAttribute('data-chip-sug'));
+      }
+      t.assert(carry.length === 1,
+        'the carry cell names ONE item, not one per catalog row (got: ' + carry.join(', ') + ')');
+      t.assert(carry[0] === 'Running Belt 1 L',
+        'and the row that names this ACTIVITY is the one picked (got: ' + carry[0] + ')');
+    }
+
     // ── (1) ONE LAYER VOCABULARY ────────────────────────────────────────
     // The Clothing 'Camp Layer' TAXONOMY value renders as the engine's
     // caption — the same string the pack's row caption carries. The taxonomy
