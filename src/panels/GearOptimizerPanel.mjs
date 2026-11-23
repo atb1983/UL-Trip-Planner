@@ -115,7 +115,12 @@
   // rather than folding it into a weather token. `null` is the fail-closed
   // default and the honest one: a trip that states no index states no
   // eye-protection requirement, because heat alone must not move the ladder.
-  var _simUvi = null;              // null | the simulated UV index
+  //
+  // The simulator never states one: its Sun pill is hidden (user request) and
+  // the persisted `td_gop_uvi` is retired, so this stays null for every
+  // scenario. The plumbing is kept because the engine reads it in three places
+  // and a future control would need exactly this seam.
+  var _simUvi = null;              // always null while the Sun pill is hidden
   // WHAT THE CATALOG SEES: the structured input GearKit's `weatherSeverity`
   // compares against the 40% / 30 km/h thresholds — the same shape the Gear
   // Pack passes from a real forecast. A classic token stays a bare string, so
@@ -143,16 +148,6 @@
     var out = (input != null && typeof input === 'object') ? Object.assign({}, input) : {};
     out.uvi = _simUvi;
     return out;
-  }
-  // The index the "High UV" option states: the ENGINE's own threshold, read
-  // from the one owner of the number rather than restated here. A literal is
-  // how the pack's strip came to disagree with the matrix above it.
-  function _simUviHigh() {
-    try {
-      var th = GK && typeof GK.triggerThresholds === 'function' ? GK.triggerThresholds() : null;
-      var v = th ? th.sunUvi : null;
-      return (v != null && isFinite(Number(v))) ? Number(v) : null;
-    } catch (_) { return null; }
   }
   // ONE label per weather key, for the pill and every summary badge.
   function _simWeatherLabel() {
@@ -287,11 +282,10 @@
       // and an unknown persisted value would fall through every label map and
       // normalize to clear — a weather the user never chose.
       if (sw && _simWeatherKeys.indexOf(sw) !== -1) _simWeather = sw;
-      // Only a finite, non-negative index is restored. Anything else (an old
-      // value, a hand-edited string, "null") leaves the sun reading ABSENT,
-      // which is the same answer a trip with no forecast states.
-      var su = ls.getItem(STORAGE_PREFIX + 'uvi');
-      if (su != null && su !== '' && isFinite(Number(su)) && Number(su) >= 0) _simUvi = Number(su);
+      // `td_gop_uvi` is RETIRED with the Sun pill: with no control to state a
+      // reading, restoring one would apply an eye-protection requirement the
+      // user cannot see or clear. Any stored value is ignored, never
+      // reinterpreted.
       var ss = ls.getItem(STORAGE_PREFIX + 'style');
       if (ss) _simTripStyle = ss;
       // Only the two answers the pill can state are restored; anything else
@@ -371,7 +365,6 @@
       ls.setItem(STORAGE_PREFIX + 'simcollapsed', _simCollapsed ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'temp', String(_simTemp));
       ls.setItem(STORAGE_PREFIX + 'weather', _simWeather);
-      ls.setItem(STORAGE_PREFIX + 'uvi', _simUvi == null ? '' : String(_simUvi));
       ls.setItem(STORAGE_PREFIX + 'style', _simTripStyle);
       ls.setItem(STORAGE_PREFIX + 'companion', _companionComing ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'gaps', _showGaps ? '1' : '0');
@@ -5229,26 +5222,13 @@
             '</div>' +
           '</div>' +
         '</div>' +
-        // ── The SUN reading, its own pill ──────────────────────────────
-        // UV is orthogonal to the forecast pick beside it (a clear sky can be
-        // UV 2 in December or UV 10 in July), so it gets its own control rather
-        // than a row inside "Forecast Weather". It is not decoration: the
-        // reading is the UV argument the ladder and the catalog take
-        // (`_simUvi`), so with no control to state it the engine's sun gate
-        // could never fire from the UI and the eye-protection role was
-        // unreachable at every setting. The high option states the ENGINE's
-        // threshold (`_simUviHigh`), so the copy names no number that could
-        // go stale.
-        '<div class="sim-pill-wrap">' +
-          '<button type="button" class="sim-param-pill" id="pill-uv"' + simDisabled + '><span class="pill-ico" id="pill-uv-ico">' + (_simUvi == null ? '&#127787;&#65039;' : '&#128374;&#65039;') + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.uv', 'Sun:') + '</span><span class="pill-val" id="pill-uv-val">' + _esc(_simUvi == null ? _t('panel.gearOptimizer.uvNone', 'No UV reading') : _t('panel.gearOptimizer.uvHigh', 'High UV')) + '</span><span class="pill-caret">&#9660;</span></button>' +
-          '<div class="sim-popover-picker" id="picker-uv">' +
-            '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.setUv', 'Sun exposure') + '</span></div>' +
-            '<div class="sim-picker-options">' +
-              _simOptHtml('data-uv-opt="none" data-uv-ico="&#127787;&#65039;" data-uv-label="' + _esc(_t('panel.gearOptimizer.uvNone', 'No UV reading')) + '"', '&#127787;&#65039;', _t('panel.gearOptimizer.uvNone', 'No UV reading'), _t('panel.gearOptimizer.uvNoneDesc', 'No UV stated — no extra layer'), _simUvi == null) +
-              _simOptHtml('data-uv-opt="high" data-uv-ico="&#128374;&#65039;" data-uv-label="' + _esc(_t('panel.gearOptimizer.uvHigh', 'High UV')) + '"', '&#128374;&#65039;', _t('panel.gearOptimizer.uvHigh', 'High UV'), _t('panel.gearOptimizer.uvHighDesc', 'Offers sunglasses on high-UV trips'), _simUvi != null) +
-            '</div>' +
-          '</div>' +
-        '</div>' +
+        // The SUN pill is HIDDEN (user request), and with no control to
+        // state a reading the panel states none: `_simUvi` stays null, so the
+        // engine's sun gate never fires from the simulator. A REAL forecast
+        // still carries UV into the pack, which is where eye protection
+        // belongs; `td_gop_uvi` is no longer read or written, so a value left
+        // in an existing browser cannot add a layer with no control to clear
+        // it.
         '<div class="sim-pill-wrap">' +
           '<button type="button" class="sim-param-pill" id="pill-style"' + simDisabled + '><span class="pill-ico" id="pill-style-ico">' + pillStyleIco + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.tripStyle', 'Trip Style:') + '</span><span class="pill-val" id="pill-style-val">' + _esc(pillStyleVal) + '</span><span class="pill-caret">▼</span></button>' +
           '<div class="sim-popover-picker" id="picker-style">' +
@@ -8489,7 +8469,6 @@
     }
     wireSimPill('#pill-temp', '#picker-temp');
     wireSimPill('#pill-weather', '#picker-weather');
-    wireSimPill('#pill-uv', '#picker-uv');
     wireSimPill('#pill-style', '#picker-style');
     wireSimPill('#pill-companion', '#picker-companion');
     wireSimPill('#pill-act', '#picker-act');
@@ -8557,24 +8536,6 @@
           _softRefreshAll();
         });
       })(wopts[wo]);
-    }
-
-    // The SUN reading — its own axis, so its own handler. 'high' states the
-    // ENGINE's threshold (never a number restated here); anything else clears
-    // the reading back to "not stated". A load with no GearKit has no threshold
-    // to state, and the option fails closed to no reading rather than inventing
-    // an index of its own: absent is a claim the ladder can act on, an invented
-    // zero would read as a measurement.
-    var uopts = container.querySelectorAll('[data-uv-opt]');
-    for (var uo = 0; uo < uopts.length; uo++) {
-      (function (btn) {
-        btn.addEventListener('click', function () {
-          var v = btn.getAttribute('data-uv-opt') === 'high' ? _simUviHigh() : null;
-          _simUvi = (v != null && isFinite(Number(v))) ? Number(v) : null;
-          _saveState();
-          _softRefreshAll();
-        });
-      })(uopts[uo]);
     }
 
     var sopts = container.querySelectorAll('[data-style-opt]');

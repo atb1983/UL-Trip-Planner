@@ -15663,7 +15663,11 @@ async function runTests() {
 
     t.assert(store['td_gop_sim'] === '0', 'closing turns the simulator off');
     t.assert(store['td_gop_weather'] === 'clear', 'and resets the weather to Clear Sky');
-    t.assert(store['td_gop_uvi'] === '', 'and clears the UV reading (absent, not a zero reading)');
+    // The Sun pill is HIDDEN, and its key is retired with it: the panel must
+    // neither write nor clear `td_gop_uvi`, so a value left in a browser is
+    // ignored rather than rewritten behind the user's back.
+    t.assert(store['td_gop_uvi'] === '8',
+      'the retired UV key is left exactly as it was — the panel neither reads nor writes it');
     t.assert(store['td_gop_style'] === 'overnight', 'and returns the trip style to the panel default');
     t.assert(store['td_gop_act'] === 'all', 'and widens the activity filter back to All Activities');
 
@@ -15674,8 +15678,8 @@ async function runTests() {
     openBtn.dispatchEvent(evt('click', openBtn));
     t.assert(slot._innerHTML.indexOf('id="pill-weather-val">Clear Sky') !== -1,
       'the reopened drawer reads Clear Sky');
-    t.assert(slot._innerHTML.indexOf('id="pill-uv-val">No UV reading') !== -1,
-      'and No UV reading');
+    t.assert(slot._innerHTML.indexOf('pill-uv') === -1,
+      'and never draws the retired Sun pill — the simulator states no UV reading');
     t.assert(slot._innerHTML.indexOf('id="pill-style-val">Overnight') !== -1,
       'and the default trip style');
     t.assert(slot._innerHTML.indexOf('id="pill-act-val">All Activities') !== -1,
@@ -16366,7 +16370,7 @@ async function runTests() {
       const m = html.match(new RegExp('<button[^>]*id="' + id + '"[^>]*>'));
       return m ? m[0] : '';
     };
-    const PILLS = ['pill-temp', 'pill-weather', 'pill-uv', 'pill-style', 'pill-companion', 'pill-act'];
+    const PILLS = ['pill-temp', 'pill-weather', 'pill-style', 'pill-companion', 'pill-act'];
     const off = render(false);
     const on = render(true);
     PILLS.forEach((id) => {
@@ -16377,7 +16381,7 @@ async function runTests() {
       t.assert(onTag !== '' && !/\sdisabled/.test(onTag),
         id + ' is operable again the moment the simulator is ON (got ' + JSON.stringify(onTag) + ')');
     });
-    t.assert((off.match(/class="sim-param-pill"/g) || []).length === 6,
+    t.assert((off.match(/class="sim-param-pill"/g) || []).length === 5,
       'every scenario pill is covered by the disabled state, not just the temperature one (got '
       + (off.match(/class="sim-param-pill"/g) || []).length + ')');
     t.assert(/<input type="range" class="sim-slider" id="sim-temp-slider"[^>]*\sdisabled/.test(off),
@@ -21658,13 +21662,14 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
       'the catalog lookup receives the structured forecast carrying the UV index');
     t.assert(/function _simWeatherCatalogInput\(\)[\s\S]{0,400}?out\.uvi = _simUvi;/.test(gopSrc),
       '_simWeatherCatalogInput() is the ONE place the reading is attached to the forecast');
-    // The high option states the ENGINE's threshold, never a restated literal.
-    t.assert(/function _simUviHigh\(\)[\s\S]{0,400}?GK\.triggerThresholds\(\)/.test(gopSrc)
-      && /th\.sunUvi/.test(gopSrc),
-      'the "High UV" option reads the engine threshold (triggerThresholds().sunUvi), so no literal can go stale');
-    // Fail-closed restore: only a finite, non-negative stored number is a reading.
-    t.assert(/var su = ls\.getItem\(STORAGE_PREFIX \+ 'uvi'\);\s*\n\s*if \(su != null && su !== '' && isFinite\(Number\(su\)\) && Number\(su\) >= 0\) _simUvi = Number\(su\);/.test(gopSrc),
-      'only a finite non-negative stored index is restored — anything else leaves the reading ABSENT, not a zero that reads as a measurement');
+    // The CONTROL is gone (user request: hide the Sun pill). The plumbing above
+    // stays — the engine still takes the reading — but nothing in the panel can
+    // state one, so the simulator states none, and a stored value must not apply
+    // an eye-protection requirement with no control to clear it.
+    t.assert(gopSrc.indexOf('id="pill-uv"') === -1 && gopSrc.indexOf('data-uv-opt') === -1,
+      'the Sun pill and its two options are gone from the panel');
+    t.assert(gopSrc.indexOf("STORAGE_PREFIX + 'uvi'") === -1,
+      'and the retired td_gop_uvi key is neither read nor written');
 
     // 3. RENDERED. The closet answers everything the ladder asks for except
     //    eye protection, so the ONLY thing that can add the card is the UV
@@ -21705,14 +21710,14 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
     const noUvi = render(undefined, KIT);
     t.assert(noUvi.indexOf('Eyewear') === -1,
       'no stated UV index: no Eyewear row (eyewear is a Clothing accessory, not an Essentials role)');
-    t.assert(noUvi.indexOf('data-uv-opt="none"') !== -1 && noUvi.indexOf('data-uv-opt="high"') !== -1,
-      'the simulator offers the sun reading as its own two-option control');
+    t.assert(noUvi.indexOf('pill-uv') === -1 && noUvi.indexOf('data-uv-opt') === -1,
+      'the scenario row no longer offers a sun reading at all');
 
     const high = render('6', KIT);
     t.assert(high.indexOf('Eyewear') === -1 && high.indexOf('data-chip-layer="eyewear"') === -1,
       'a stated UV index still draws no Eyewear row or cell — the reading offers the Clothing sunglasses row, it adds no Essentials layer');
-    t.assert(high.indexOf('data-uv-opt="high"') !== -1 && high.indexOf('High UV') !== -1,
-      'the sun pill states the High UV reading when the stored index is set');
+    t.assert(high.indexOf('pill-uv') === -1 && high.indexOf('High UV') === -1,
+      'a stored UV index is ignored rather than rendered as a reading the user cannot clear');
 
     // A stored value that is not a reading is dropped, not coerced. The visible
     // consequence is the absence of any sun-gated row, which is the same
@@ -21722,7 +21727,7 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
       'a non-numeric stored index is ignored — the reading stays ABSENT rather than becoming a measurement');
     const cleared = render('', KIT);
     t.assert(cleared.indexOf('Eyewear') === -1,
-      'the cleared state the picker writes (\'\') restores as "no reading"');
+      'a cleared stored value is still no reading — the picker that wrote it is gone');
   });
 
   await tester.group('GearOptimizerPanel: an OWNED pair of sunglasses is sun-gated like the catalog row', async (t) => {
@@ -21731,8 +21736,8 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
     // classifies into the ALWAYS-required `acc` role, so without the gate the
     // closet out-voted the forecast: a clear trip that stated no UV was still
     // told to pack sunglasses (user report: "the app is still recommending me
-    // sunglasses"). The gate is the READING, not the item — a high UV brings
-    // the owned pair back.
+    // sunglasses"). The gate is the READING, not the item — and with the Sun
+    // pill hidden the panel states no reading, so the owned pair stays out.
     const SHADES = { id: 'c1', name: 'Sunglasses', category: 'Clothing', subcategory: 'Clothing>Accessories', bestForTemp: 'any', bestForActivity: 'hiking', weight: 30 };
     const HOODY = { id: 'c2', name: 'Sun Hoody', category: 'Clothing', subcategory: 'Clothing>Active Layer', bestForTemp: 'gt18', bestForActivity: 'hiking', weight: 180 };
     const state = (uvi) => {
@@ -21752,8 +21757,8 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
 
     t.assert(render(undefined).indexOf('Sunglasses') === -1,
       'with no stated UV the owned sunglasses are NOT painted as gear for a clear trip');
-    t.assert(render('6').indexOf('Sunglasses') !== -1,
-      '…and a stated high UV reading brings the owned pair back — the gate is the reading, not the item');
+    t.assert(render('6').indexOf('Sunglasses') === -1,
+      '…and a stored UV index does not bring them back — with the Sun pill hidden the panel states no reading');
     // The OTHER accessories are untouched: the gate is one name rule, not a
     // blanket drop of the accessory column.
     const own = render(undefined);
