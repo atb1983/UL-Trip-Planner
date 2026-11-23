@@ -2564,13 +2564,29 @@
     return missing;
   }
 
+  // The bands the 💡 verdict speaks about. With the Active Trip Simulator ON the
+  // panel shows ONE band, so the verdict is about that band — scanning all eight
+  // told a 25 °C trip "fully covered down to <0 °C" while the pill beside it said
+  // 25 °C (user report 2026-11-23). `single` tells the caller which phrasing to
+  // use ("at >20°C", not "down to >20°C").
+  function _heroNextBands() {
+    if (_simActive()) {
+      var simKey = _bandForTemp(_simTemp);
+      for (var s = 0; s < TEMPS.length; s++) {
+        if (TEMPS[s].key === simKey) return { bands: [TEMPS[s]], single: true };
+      }
+    }
+    return { bands: TEMPS, single: false };
+  }
+
   function _heroNextLine(catKey) {
     var acts = _actsForHero();
-    for (var t = 0; t < TEMPS.length; t++) {
-      if (_ownedStripState(catKey, TEMPS[t].key) === 'covered') continue;
-      return { temp: TEMPS[t], missing: _bandOwnedMissing(catKey, TEMPS[t].key, acts) };
+    var scan = _heroNextBands();
+    for (var t = 0; t < scan.bands.length; t++) {
+      if (_ownedStripState(catKey, scan.bands[t].key) === 'covered') continue;
+      return { temp: scan.bands[t], missing: _bandOwnedMissing(catKey, scan.bands[t].key, acts), single: scan.single };
     }
-    return { temp: TEMPS[0], missing: [] };
+    return { temp: scan.bands[0], missing: [], single: scan.single };
   }
 
   // Base kit layers with no item at all.
@@ -4190,7 +4206,12 @@
     if (n.missing.length) {
       out.next = '⚡ <strong>' + _esc(scope) + '</strong> ' + _t('panel.gearOptimizer.toCover', '— to cover') + ' <strong>' + _esc(n.temp.label) + '</strong>' + _t('panel.gearOptimizer.addColon', ', add:') + ' <strong class="gop-next-missing">' + _esc(n.missing.join(' · ')) + '</strong>';
     } else {
-      out.next = '✓ <strong>' + _esc(scope) + '</strong> ' + _t('panel.gearOptimizer.fullyCovered', 'fully covered down to') + ' <strong>' + _esc(n.temp.label) + '</strong> ' + _t('panel.gearOptimizer.nothingToAdd', '— nothing to add.');
+      // One band on screen reads "at"; the whole range reads "down to" — the
+      // coldest extent is only a claim worth making when the range is the range.
+      var coveredCopy = n.single
+        ? _t('panel.gearOptimizer.fullyCoveredAt', 'fully covered at')
+        : _t('panel.gearOptimizer.fullyCovered', 'fully covered down to');
+      out.next = '✓ <strong>' + _esc(scope) + '</strong> ' + coveredCopy + ' <strong>' + _esc(n.temp.label) + '</strong> ' + _t('panel.gearOptimizer.nothingToAdd', '— nothing to add.');
     }
     return out;
   }
