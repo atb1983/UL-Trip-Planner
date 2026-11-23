@@ -900,11 +900,11 @@
     // THE MAP AND THE STOP COUNT ARE ALWAYS SHOWN HERE (user request
     // 2026-11-23: "hide this in the trip route full widget — we always show the
     // map there"). This panel IS the route's full view, so a control that hid
-    // its own subject was a step with nothing on the other side. The
-    // `trf-map-toggle` button, the `td_trip_route_map_open` preference it wrote
-    // and the `_trfSetMapOpen` seam are retired together: nothing sets `hidden`
-    // on this region any more, so Leaflet measures a real box at init instead of
-    // being re-measured after a reveal.
+    // its own subject was a step with nothing on the other side. The toggle
+    // button, the localStorage preference it wrote and the test seam that drove
+    // it are retired together: nothing sets `hidden` on this region any more, so
+    // Leaflet measures a real box at init instead of being re-measured after a
+    // reveal.
     var data = _readRoute(props);
     var wps = (data && Array.isArray(data.waypoints)) ? data.waypoints : [];
     var stopPts = [];
