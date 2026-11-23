@@ -16533,6 +16533,29 @@ async function runTests() {
   // … I don't see the walking, hiking, cycling, running's activities". The ribbon
   // was gated on the category's ENGINE axis, so every kit category showed "All
   // Activities" alone, and a stored activity was reset on the next render.
+  // USER REPORT 2026-11-23: the live simulator said 25 °C while the coverage line
+  // above it said "fully covered down to <0°C" — the verdict scanned all eight
+  // bands while the panel was showing one.
+  await tester.group('GearOptimizerPanel: the coverage verdict follows the live simulator', (t) => {
+    const render = (state) => {
+      const win = loadPanel('GearOptimizerPanel.mjs', {
+        localStorage: { getItem: (k) => (k in state ? state[k] : null), setItem() {}, removeItem() {} },
+        cachedGearItems: [],
+        globalShowToast() {}, globalShowConfirmDialogV2() {},
+        globalShowAddGearModalWithPrefilledItem() {}, API: null,
+      });
+      const slot = createMockElement('div');
+      win.GearOptimizerPanel.mount(slot, {});
+      const m = String(slot.innerHTML).match(/id="gop-hero-next">([\s\S]*?)<\/span>/);
+      return m ? m[1] : '';
+    };
+    const warm = render({ td_gop_cat: 'Clothing', td_gop_mode: 'recommended', td_gop_sim: '1', td_gop_temp: '25' });
+    t.assert(warm.indexOf('&gt;20°C') !== -1, 'a 25 °C simulation is judged at its own band (got: ' + warm + ')');
+    t.assert(warm.indexOf('&lt;0°C') === -1, 'and not at the coldest band the matrix is not showing');
+    const whole = render({ td_gop_cat: 'Clothing', td_gop_mode: 'recommended', td_gop_sim: '0' });
+    t.assert(whole.indexOf('&lt;0°C') !== -1, 'with the simulator off the verdict still spans the whole range');
+  });
+
   await tester.group('GearOptimizerPanel: kit categories offer the activity ribbon and it filters', (t) => {
     const ITEMS = [
       { id: 'e1', name: 'Hiking Headlamp', category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Headlamp', bestForTemp: 'any', bestForActivity: 'hiking', weight: 50 },
