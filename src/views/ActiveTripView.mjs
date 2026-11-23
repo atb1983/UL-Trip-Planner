@@ -9013,7 +9013,13 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
               var sipMl = Math.min(rateMl, totalMl - advSpent);
               if (sipMl <= 0) break;
               advSpent += sipMl;
-              add(drinkAt, 'intakeAdvice', { kind: 'water', amountMl: sipMl });
+              // THE DRINK IS ALSO THE BREAK (user request 2026-11-23: "we need
+              // to mention when to take breaks … we can combine them i.e. eat
+              // (or drink) and take a break"). The hourly drink is the trip's
+              // one recurring stop, so the break rides the row instead of
+              // standing beside it as a second prompt at a second time: one
+              // moment, one press. `rest` is what the label reads.
+              add(drinkAt, 'intakeAdvice', { kind: 'water', amountMl: sipMl, rest: true });
             }
           }
         }
@@ -9121,8 +9127,12 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
               }
               if (mealAt >= advEnd) continue;
               advMealPrevAt = mealAt;
+              // A SIT-DOWN MEAL IS A BREAK TOO (same request): the meal row
+              // carries `rest` so the timeline, the dialer and field mode all
+              // state one combined instruction instead of "eat" here and a
+              // separate pause nobody scheduled.
               add(mealAt, 'intakeAdvice', {
-                kind: 'food', label: advMeals[ami],
+                kind: 'food', label: advMeals[ami], rest: true,
                 icon: advIco[String(advMeals[ami]).toLowerCase()] || ''
               });
             }
@@ -11037,11 +11047,23 @@ function atTimelineAdviceLabel(vars) {
     }
     return _atT('at.timeline.adviceResupply', 'Resupply · collect water and food');
   }
+  // EAT (OR DRINK) AND TAKE A BREAK (user request 2026-11-23): the rows the
+  // builder marks `rest` state the pause WITH the intake, because a break the
+  // plan schedules separately is a second prompt at a second time for the same
+  // stop. Every reader of this label — the timeline, the Trip Dialer's next
+  // intake card, field mode — gets the combined sentence from here.
   if (_advKind === 'food') {
-    return _atT('at.timeline.adviceEat', 'Recommended · Eat {name}',
-      { name: String(vars.label || '') });
+    return vars.rest
+      ? _atT('at.timeline.adviceEatRest', 'Recommended · Eat {name} and take a 10 min break',
+        { name: String(vars.label || '') })
+      : _atT('at.timeline.adviceEat', 'Recommended · Eat {name}',
+        { name: String(vars.label || '') });
   }
   var amt = atTimelineIntakeAmountLabel(vars.amountMl);
+  if (vars.rest) {
+    return _atT('at.timeline.adviceDrinkRest', 'Recommended · Drink {amount} and take a 10 min break',
+      { amount: amt });
+  }
   return _atT('at.timeline.adviceDrink', 'Recommended · Drink {amount}', { amount: amt });
 }
 

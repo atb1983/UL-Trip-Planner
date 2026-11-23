@@ -15345,6 +15345,13 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       'the plan pace spends the 2 L in four 500 ml drinks (got ' + adviceDrinks.length + ')');
     tester.assert(adviceDrinks.every(function (r) { return r.vars.amountMl === 500; }),
       'each recommended drink is the plan\u2019s own hourly rate');
+    // THE BREAK IS COMBINED, NOT A SECOND PROMPT (user request 2026-11-23: "we
+    // need to mention when to take breaks … we can combine them i.e. eat (or
+    // drink) and take a break"). The row itself states the pause.
+    tester.assert(adviceDrinks.every(function (r) { return r.vars.rest === true; }),
+      'every recommended drink carries the break that goes with it');
+    tester.assert(adviceEats.every(function (r) { return r.vars.rest === true; }),
+      'and so does every recommended meal');
     tester.assert(adviceEats.length === 2 && adviceEats[0].vars.label === 'Oats & nuts',
       'the trip\u2019s two servings are placed as meals, named from the picks');
     tester.assert(adviceRows.every(function (r) { return r.cat === 'intake'; }),
@@ -15360,6 +15367,10 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       'a recommended drink renders with its amount, behind its own mark');
     tester.assert(adviceHost.innerHTML.indexOf('Eat Oats &amp; nuts') !== -1,
       'and a recommended meal renders with its name');
+    tester.assert(adviceHost.innerHTML.indexOf('Drink 500 ml and take a 10 min break') !== -1,
+      'the drink row states when to take the break, in the one sentence');
+    tester.assert(adviceHost.innerHTML.indexOf('Eat Oats &amp; nuts and take a 10 min break') !== -1,
+      'and the meal row combines its own break the same way');
     // THE LEAD IS THE MEAL'S OWN EMOJI (user request 2026-11-20: "maybe remove
     // the recommend and use the meal emoji instead"): the word is gone and the
     // library's icon opens the line.
