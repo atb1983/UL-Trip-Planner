@@ -3452,6 +3452,9 @@ async function runTests() {
       'both plan rows are listed under it, not under their gear categories');
     t.assert((livePlanHtml.match(/data-gp-dw-row="Water Carry 1\.0L"/g) || []).length === 1,
       'and each plan row is listed once');
+    t.assert(livePlanHtml.indexOf('data-gp-dw-row="Water Carry 1.0L"')
+      < livePlanHtml.indexOf('data-gp-dw-row="Electrolyte Tabs x2"'),
+      'and in the CHECKLIST\u2019s plan order — Water Carry before Electrolyte Tabs');
     // …AND THE PACKED ITEMS SUMMARY GIVES THEM THEIR OWN SECTION TOO, LAST (user
     // request 2026-11-23: "hydratation and nutrition elements should be in its
     // own sections at the bottom (under others section)"). Filed by taxonomy
@@ -3460,10 +3463,11 @@ async function runTests() {
     const sumItems = [
       { _name: 'Tent', name: 'Tent', category: 'Shelter', weight: 900, weightType: 'carry' },
       { _name: 'Water Carry 1.0L', name: 'Water Carry 1.0L', category: 'Cook & Hydration', weight: 1000, weightType: 'consumable', _derivedHydration: true, _badge: 'auto' },
+      { _name: 'Electrolyte Tabs x2', name: 'Electrolyte Tabs x2', category: 'Cook & Hydration', weight: 10, weightType: 'consumable', _derivedHydration: true, _badge: 'auto' },
       { _name: 'Trail mix & jerky', name: 'Trail mix & jerky', category: 'Essentials', weight: 120, weightType: 'consumable', _badge: 'auto' }
     ];
     const sumHtml = sumSb.sandbox._buildPackSummaryModalHtml(sumItems, {
-      'Tent': true, 'Water Carry 1.0L': true, 'Trail mix & jerky': true
+      'Tent': true, 'Water Carry 1.0L': true, 'Electrolyte Tabs x2': true, 'Trail mix & jerky': true
     }, { title: 'Packed Items Summary' });
     // The FIRST occurrence is the section itself; the distribution lists the
     // same label again as one of its categories.
@@ -3482,6 +3486,14 @@ async function runTests() {
       'both plan rows (a derived row and a plan-added meal) are listed under it');
     t.assert((sumHtml.match(/Water Carry 1\.0L/g) || []).length === 1,
       'a plan row is listed once, in the plan section — not also under Cook & Hydration');
+    // …IN THE CHECKLIST'S ORDER (user request 2026-11-23): the plan's meals
+    // first, then the hydration families in the engine's row order.
+    const pMeal = planSummarySlice.indexOf('Trail mix');
+    const pWater = planSummarySlice.indexOf('Water Carry');
+    const pTabs = planSummarySlice.indexOf('Electrolyte Tabs');
+    t.assert(pMeal !== -1 && pWater !== -1 && pTabs !== -1
+      && pMeal < pWater && pWater < pTabs,
+      'and the rows follow the checklist\u2019s plan order — meals, Water Carry, Electrolyte Tabs');
     // ONE GROUPING (user request 2026-11-23): the checklist, the Dead Weight
     // review and the summary all file these rows the same way, so the id, the
     // label and the glyph come from the pack's owner and ride the progress

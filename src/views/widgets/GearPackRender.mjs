@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, packCapacityL, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight, gearPackRowFit, gearPackIsPlanSectionRow, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG } from '/js/widgets/GearPackCore.mjs';
+import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, packCapacityL, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight, gearPackRowFit, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG } from '/js/widgets/GearPackCore.mjs';
 // The collapsible-card switch has ONE owner. This card's ▾ is the same
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
@@ -697,7 +697,17 @@ function _tierWord(which) {
        is STABLE, so rows inside one subcategory keep the pack's own order. */
     for (var ck in byCat) {
       if (!Object.prototype.hasOwnProperty.call(byCat, ck)) continue;
+      // …AND THE PLAN'S OWN SECTION keeps the CHECKLIST's plan order (user
+      // request 2026-11-23: "respect the order shown in the gear checklist"):
+      // the plan's meals first, then the hydration families in the engine's row
+      // order. Sorted by subcategory alone the pets' water led the people's.
+      var _planBucket = ck === PLAN_SUMMARY_CAT;
       byCat[ck].sort(function (a, b) {
+        if (_planBucket) {
+          var oa = gearPackPlanSectionOrder(a.item);
+          var ob = gearPackPlanSectionOrder(b.item);
+          if (oa !== ob) return oa - ob;
+        }
         return _checklistSubRank(a.item) - _checklistSubRank(b.item);
       });
     }

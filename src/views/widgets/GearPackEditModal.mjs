@@ -138,6 +138,22 @@ function _dwPlanIcon() {
   return meta && meta.icon ? String(meta.icon) : PLAN_DW_ICON;
 }
 
+// The row's place in the CHECKLIST's plan section (0 = a meal, 1..N = the
+// hydration families in the engine's row order). Asked from the owner through the
+// bridge so this tab lists the plan the way the checklist does (user request
+// 2026-11-23: "respect the order shown in the gear checklist"); 0 without a
+// bridge keeps the pack's own order.
+function _dwPlanOrder(item) {
+  try {
+    var bridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+    if (bridge && typeof bridge.planSectionOrder === 'function') {
+      var rank = Number(bridge.planSectionOrder(item));
+      if (isFinite(rank)) return rank;
+    }
+  } catch (_) { /* no bridge → the pack's own order */ }
+  return 0;
+}
+
 function _dwPlanLabel(tFn) {
   var meta = _dwPlanSectionMeta();
   var key = (meta && meta.labelKey) || PLAN_DW_LABEL_KEY;
@@ -1179,12 +1195,19 @@ function renderGearPackDeadWeight(mainEl, context) {
       // and unreachable — the row's own click would fire on every keystroke's
       // container.
       + notePanel;
-    var catKey = _dwPlanRow(item) ? PLAN_DW_GROUP : (catOfItem(item) || '');
+    var planRow = _dwPlanRow(item);
+    var catKey = planRow ? PLAN_DW_GROUP : (catOfItem(item) || '');
     var g = groupBy[catKey];
     if (!g) { g = groupBy[catKey] = groupRows(catKey); groups.push(g); }
     // Every row is collected first and ordered per group afterwards, so the
     // sort is a statement about ORDER rather than a second rendering path.
-    g.rowList.push({ html: rowHtml, wt: wt, unused: isUnused, name: name, sub: rowSubRank(item) });
+    g.rowList.push({
+      html: rowHtml, wt: wt, unused: isUnused, name: name,
+      // The checklist's plan order leads inside the plan section; every other
+      // group keeps the subcategory order it has always had (all-zero rank).
+      planOrder: planRow ? _dwPlanOrder(item) : 0,
+      sub: rowSubRank(item)
+    });
     g.wt += wt;
     g.n++;
     if (isUnused) { g.unused++; g.deadW += wt; }
@@ -1201,7 +1224,10 @@ function renderGearPackDeadWeight(mainEl, context) {
     // checklist read "Active Layer · Static · Shell · Bottoms · Socks". The
     // sort is STABLE (ties keep the pack's own order), so rows inside one
     // subcategory stay in the sequence the checklist lists them in.
-    rg.rowList.sort(function (a, b) { return a.sub - b.sub; });
+    rg.rowList.sort(function (a, b) {
+      if (a.planOrder !== b.planOrder) return a.planOrder - b.planOrder;
+      return a.sub - b.sub;
+    });
     for (var rli = 0; rli < rg.rowList.length; rli++) {
       if (filterUnused && !rg.rowList[rli].unused) continue;
       rg.rows += rg.rowList[rli].html;
