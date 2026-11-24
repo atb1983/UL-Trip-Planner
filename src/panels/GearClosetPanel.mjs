@@ -640,6 +640,8 @@
     'Food': 'panel.gearCloset.sub.food',
     'Gloves': 'panel.gearCloset.sub.gloves',
     'Groundsheet': 'panel.gearCloset.sub.groundsheet',
+    'Head': 'panel.gearCloset.sub.head',
+    'Neck': 'panel.gearCloset.sub.neck',
     'Headlamp': 'panel.gearCloset.sub.headlamp',
     'Hydration': 'panel.gearCloset.sub.hydration',
     'Hygiene': 'panel.gearCloset.sub.hygiene',

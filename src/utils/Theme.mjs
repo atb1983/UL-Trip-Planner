@@ -107,6 +107,8 @@ const UNIFIED_GEAR_TAXONOMY = {
       socks:      { icon: '🧦', color: '#e0f2fe', label: 'Socks' },
       shoes:      { icon: '👟', color: '#f0f9ff', label: 'Shoes' },
       gloves:     { icon: '🧤', color: '#0284c7', label: 'Gloves' },
+      head:       { icon: '🎩', color: '#38bdf8', label: 'Head' },
+      neck:       { icon: '🧣', color: '#0ea5e9', label: 'Neck' },
       accessories:{ icon: '🧣', color: '#0ea5e9', label: 'Accessories' }
     }
   },

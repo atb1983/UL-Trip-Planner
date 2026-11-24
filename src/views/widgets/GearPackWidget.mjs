@@ -6483,8 +6483,15 @@ function mountGearPackWidget(slotEl, props) {
         _apRow._inCloset = true;
         _manualAdviceRows.push(_apRow);
       }
+      // The gap scan reads the rows the card will actually SHOW (`_advPicks`
+      // mapped back to closet items), not the whole closet. A closet shoe whose
+      // temperature rating does not fit this trip is not in the advice list, so
+      // counting it as coverage left the trip with NO shoe recommendation at
+      // all — this is the manual-mode form of the same "coverage and visibility
+      // must be based on the SAME list" rule the auto list applies below
+      // (user report 2026-11-24: "no shoes??? not even recommended?").
       var _advGaps = [];
-      try { _advGaps = _detectMissingMandatory(strategySource, wxCtx, draft) || []; } catch (_) { _advGaps = []; }
+      try { _advGaps = _detectMissingMandatory(_manualAdviceRows, wxCtx, draft) || []; } catch (_) { _advGaps = []; }
       for (var _agi = 0; _agi < _advGaps.length; _agi++) {
         var _agRow = _advGaps[_agi];
         if (!_agRow) continue;

@@ -606,7 +606,13 @@
       'Backpack': { label: GTX_PACK.label, icon: GTX_PACK.icon, color: GTX_PACK.color,
         subs: GTX_PACK_SUBS },
       'Clothing': { label: 'Clothing', icon: '🧥', color: '#38bdf8',
-        subs: _taxSubs('Clothing', ['Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes']) },
+        // Head and Neck are FILING subs of the one `acc` role. The matrix draws
+        // one column per layer KEY, so adding two more `acc` columns would list
+        // every accessory three times; the Accessories column is the role's
+        // one home here, and the closet / edit dialog / pack sections show the
+        // Head and Neck filing.
+        subs: _taxSubs('Clothing', ['Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes'])
+          .filter(function (s) { return s !== 'Head' && s !== 'Neck'; }) },
       'Companion': { label: 'Companion', icon: '🐕', color: '#52d399',
         subs: _taxSubs('Companion', ['Dog Gear', 'Dog Sleep']) },
       'Sleep': { label: 'Sleep', icon: '🛌', color: '#a78bfa',

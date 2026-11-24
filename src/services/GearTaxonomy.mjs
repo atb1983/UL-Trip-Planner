@@ -117,11 +117,17 @@ const CATEGORIES = Object.freeze({
   'Clothing': {
     label: 'Clothing', icon: '🧥', color: '#38bdf8',
     // Clothing subcategory ORDER is the body-part progression (user request):
-    // head (Accessories, Gloves) → torso (Active Layer, Static, Shell) →
-    // legs (Bottoms) → bottom/feet (Socks, Shoes). This is the SINGLE source
+    // head (Head, Neck) → hands (Gloves) → torso (Active Layer, Static, Shell)
+    // → legs (Bottoms) → bottom/feet (Socks, Shoes). This is the SINGLE source
     // of truth — GearOptimizerPanel, GearEditDialog, GearPackWidget and
     // GearClosetPanel all render their Clothing subs in this order.
-    subs: Object.freeze(['Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes']),
+    //
+    // 'Head' and 'Neck' are the two filing targets the item's own name can
+    // answer (a beanie is headwear, a buff is neckwear). 'Accessories' stays as
+    // the general Clothing accessory target — eyewear, and every row filed
+    // before the split — so no saved subcategory is stranded. All three answer
+    // the engine's `acc` role: they are filing targets, not new requirements.
+    subs: Object.freeze(['Head', 'Neck', 'Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes']),
   },
   'Companion': {
     label: 'Companion', icon: '🐕', color: '#52d399',
@@ -237,6 +243,8 @@ const SUBCATEGORY_ICON_NAMES = Object.freeze({
   'Pack': 'svgBox',
   'Pack Liner': 'svgLayers',
   'Waterproof Cover': 'svgCloudRain',
+  'Head': 'svgTag',
+  'Neck': 'svgTag',
   'Accessories': 'svgTag',
   'Gloves': 'svgTag',
   'Active Layer': 'svgActivity',
@@ -442,6 +450,12 @@ const IMPORT_CATEGORY_RULES = Object.freeze([
   // Feet, legs, hands and head first: 'waterproof pants', 'gaiters' and 'arm
   // warmers' are garments, so a broader rule ahead of them would misfile them.
   { re: /\b(socks?|injinji)\b/, category: 'Clothing', sub: 'Socks' },
+  // NECK and HEAD are read BEFORE the footwear rule below: a "neck gaiter" is
+  // worn around the neck, not on the foot, and the bare 'gaiters' token in the
+  // shoes rule used to claim it. Both file the same `acc` role the pack has
+  // always required; the split only names which part of the body carries it.
+  { re: /\b(neck gaiters?|neck warmers?|buffs?|bandanas?|scarves?|scarfs?|snoods?|neck tubes?)\b/, category: 'Clothing', sub: 'Neck' },
+  { re: /\b(hats?|beanies?|bennies?|caps?|balaclavas?|headbands?|visors?|sombreros?|helmets?|toques?)\b/, category: 'Clothing', sub: 'Head' },
   // A SHOE COVER is not a shoe: it is a silicone/rain overshoe carried over the
   // pair you walk in, so importing one must not satisfy the Shoes role of the
   // pack (user report 2026-11-23: "Silicone Waterproof Shoe Covers should be
@@ -458,7 +472,9 @@ const IMPORT_CATEGORY_RULES = Object.freeze([
   // Accessories). Anchored so a genuine compound is still read by the rules
   // below.
   { re: /^\s*accessor(?:y|ies)\b/, category: 'Clothing', sub: 'Accessories' },
-  { re: /\b(hats?|beanies?|caps?|balaclavas?|buffs?|headbands?|visors?|sombreros?|neck warmers?|bandanas?|sunglasses|glasses|shades|goggles|eyewear)\b/, category: 'Clothing', sub: 'Accessories' },
+  // Eyewear is the general accessory target — it is worn on the face, neither
+  // on the head nor around the neck.
+  { re: /\b(sunglasses|glasses|shades|goggles|eyewear)\b/, category: 'Clothing', sub: 'Accessories' },
   // A bra is the layer worn against the skin — Active Layer. Underwear, briefs
   // and boxers sit BELOW the waist and belong to Bottoms (the rule above): they
   // used to match here, which filed "UL underwear" in the top-layer column

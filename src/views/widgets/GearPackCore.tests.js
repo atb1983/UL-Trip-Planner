@@ -2599,6 +2599,16 @@ async function runTests() {
       'a packed balaclava satisfies the role — no second Accessories recommendation beside it');
     t.assert(win._satisfiesLayer(balaclava, 'accessory', 0, 'Clothing'),
       'and the closet/coverage match agrees it is warm headwear');
+
+    // The new filing subs: all three are the ONE `acc` role, but the pack
+    // paints each row under the section its name names.
+    const CLOTHING_SUBS = ['Head', 'Neck', 'Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes'];
+    t.assert(win._rowSub({ name: 'Warm Beanie / Thermal Toque', _layer: { cls: 'accessory' } }, true, CLOTHING_SUBS) === 'Head',
+      'a headwear recommendation buckets under Clothing › Head');
+    t.assert(win._rowSub({ name: 'Buff / Neck Gaiter', _layer: { cls: 'accessory' } }, true, CLOTHING_SUBS) === 'Neck',
+      'a neckwear recommendation buckets under Clothing › Neck');
+    t.assert(win._rowSub({ name: 'Sunglasses', _layer: { cls: 'accessory' } }, true, CLOTHING_SUBS) === 'Accessories',
+      'eyewear keeps the general Accessories section');
   });
 
   await tester.group('_detectMissingMandatory: an owned pack cover answers the waterproofing role', (t) => {

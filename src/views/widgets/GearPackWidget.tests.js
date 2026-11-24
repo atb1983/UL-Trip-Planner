@@ -20328,6 +20328,41 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the advice wrote nothing onto the checklist on its own');
   });
 
+  await tester.group('manual advice names a required footwear row the closet cannot cover', (t) => {
+    // User report 2026-11-24: "no shoes??? not even recommended?" on a freezing
+    // manual pack. The advice gap scan ran against the WHOLE closet, so a shoe
+    // rated for warmer weather counted as footwear coverage even though the
+    // engine's pick (which drops that shoe for the band) never showed it — the
+    // required role vanished from the advice entirely.
+    const GEAR = [
+      { name: 'Merino Base Layer', category: 'Clothing', bestForTemp: 'lt0', weight: 150 },
+      { name: 'Hiking Pants', category: 'Clothing', bestForTemp: 'lt0', weight: 300 },
+      { name: 'Wool Socks', category: 'Clothing', bestForTemp: 'lt0', weight: 60 },
+      // Warm-band footwear: owned, but not the answer for this trip.
+      { name: 'Trail Runners', category: 'Clothing', bestForTemp: 'range8_12', weight: 260 },
+    ];
+    const sb = buildSandbox({
+      gear: GEAR,
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({}),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -4, tempHigh: 2, activity: 'hike' }),
+      },
+    });
+    const md = buildModalDoc();
+    sb.sandbox.document = md.document;
+    sb.sandbox.window.mountGearWeightWidget = function (el) { if (el) el.innerHTML = '<div class="gw-card"></div>'; };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+    sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
+    const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    const advice = ov.querySelector('[data-gp-em-advice]')._innerHTML;
+    t.assert(/Insulated Boots|Trail Running Shoes|Footwear/i.test(advice),
+      'a freezing trip with no usable footwear still gets a shoe row in the advice'
+        + ' (got: ' + advice.slice(0, 300) + ')');
+  });
+
   await tester.group('the one-row starter press files the row under its OWN subcategory', (t) => {
     // User report: pressing a starter row's `＋` added the item "with the wrong
     // subcategory". The card reads a row's filing off `subcategory`

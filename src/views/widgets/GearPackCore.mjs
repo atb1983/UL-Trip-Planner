@@ -6628,6 +6628,19 @@ function _scanTripTemps(dayArr, draft) {
   // first token that matches), then the layer-class mapping ('insulation' →
   // 'Static') so a row with no stored sub still lands under its layer
   // header instead of being orphaned.
+  // Which of Clothing's accessory FILING subs a row's own name answers. All
+  // three (Head / Neck / Accessories) are the engine's one `acc` role; this
+  // only decides the section the pack paints the row under, so a beanie lands
+  // in Head and a buff in Neck instead of every hat and scarf piling into the
+  // general Accessories bucket.
+  function _accessorySubForName(row) {
+    var nm = String((row && (row._name || row.name || row.item)) || '').toLowerCase();
+    if (!nm) return '';
+    if (/\b(buffs?|neck gaiters?|neck warmers?|neck tubes?|bandanas?|scarves?|scarfs?|snoods?)\b/.test(nm)) return 'Neck';
+    if (/\b(hats?|beanies?|bennies?|caps?|balaclavas?|headbands?|visors?|toques?|sombreros?|helmets?)\b/.test(nm)) return 'Head';
+    return '';
+  }
+
   function _rowSub(row, isMissing, canonSubs) {
     if (!row || !canonSubs || !canonSubs.length) return null;
     var cap = _subCaption(row) || '';
@@ -6655,6 +6668,14 @@ function _scanTripTemps(dayArr, draft) {
       }
     }
     var cls = (row._layer && row._layer.cls) || (isMissing ? '' : (_layer(row).cls || ''));
+    if (cls === 'acc' || cls === 'accessory') {
+      var accSub = _accessorySubForName(row);
+      if (accSub) {
+        for (var aci = 0; aci < canonSubs.length; aci++) {
+          if (String(canonSubs[aci]).toLowerCase() === accSub.toLowerCase()) return canonSubs[aci];
+        }
+      }
+    }
     var lbl = LAYER_CLS_SUB[cls];
     if (lbl) {
       var ll = lbl.toLowerCase();

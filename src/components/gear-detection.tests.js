@@ -176,6 +176,10 @@ function run() {
     // import left the row with no subcategory and the pack captioned it
     // "Accessory · Detail" (user report: Red Sunglasses).
     assert.equal(det.detect('Red Sunglasses').subCategory, 'Accessories', 'sunglasses → Clothing>Accessories');
+    assert.equal(det.detect('Blue Hat Bennie - Merino').subCategory, 'Head', 'a beanie files as Clothing>Head');
+    assert.equal(det.detect('Camouflage Balaclava Hat').subCategory, 'Head', 'a balaclava is headwear');
+    assert.equal(det.detect('Merino Buff').subCategory, 'Neck', 'a buff files as Clothing>Neck');
+    assert.equal(det.detect('Neck Gaiter').subCategory, 'Neck', 'a neck gaiter is neckwear, not footwear');
     assert.equal(det.detect('Polarized Shades').subCategory, 'Accessories', 'shades are the same filing target');
     assert.equal(det.detect('Ski Goggles').subCategory, 'Accessories', 'goggles are worn eyewear too');
     assert.equal(det.detect('Sawyer Squeeze Water Filter').subCategory, 'Filter', 'filter → Cook & Hydration>Filter');
