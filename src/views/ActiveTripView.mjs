@@ -25838,6 +25838,8 @@ function atShowArchivedHnpReview(entry) {
     var hasPlan = isFinite(mPlan) && mPlan > 0;
     var hasLogged = isFinite(mLogged) && mLogged > 0;
     if (!hasPlan && !hasLogged) continue;
+    // Calories "planned but not logged" adds noise in the trip audit; hide it.
+    if (metrics[mi][1] === 'wrapHub.hnp.reviewCalories' && !hasLogged) continue;
     var unit = metrics[mi][5];
     // A pet's plan is kcal and its logged half is FEEDS, so the two tags can
     // name different units (one shared unit would print "1 kcal logged" for a
