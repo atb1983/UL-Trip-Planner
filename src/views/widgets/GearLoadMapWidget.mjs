@@ -2361,40 +2361,64 @@ function checksHtml(m) {
   }).join('') + '</ul>';
 }
 
-/* NINE rules, and rule 1 carries a SOURCE line \u2014 the one place a rule points
-   back at what the figure actually does, so a reader can see that the gear really
-   is drawn against that panel rather than being told so.
-   Phrased as guidance, never as a number the app cannot measure (no torso, no
-   belt fit, no body-worn gear \u2014 see `PACK_GUIDANCE`, which is the only threshold
-   owner the checks use). */
+/* NINE rules. Each rule is a scannable disclosure: short summary + expandable detail.
+   Rule 1 carries a SOURCE line pointing back at the figure behavior. */
+var GUIDANCE_ICONS = {
+  r1: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v18"></path><path d="M8 7l4-4 4 4"></path><rect x="7" y="11" width="10" height="8" rx="2"></rect></svg>',
+  r2: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h16"></path><path d="M7 20V9l5-4 5 4v11"></path><path d="M9 20v-5h6v5"></path></svg>',
+  r3: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6L7.1 17.2 8 11.7 4 7.8 9.5 7z"></path></svg>',
+  r4: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path><path d="M12 8v8"></path></svg>',
+  r5: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3s5 5.5 5 9a5 5 0 1 1-10 0c0-3.5 5-9 5-9z"></path></svg>',
+  r6: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="M8 9h8"></path><path d="M8 13h8"></path><path d="M8 17h5"></path></svg>',
+  r7: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 6h13"></path><path d="M8 12h13"></path><path d="M8 18h13"></path><path d="M3 6h.01"></path><path d="M3 12h.01"></path><path d="M3 18h.01"></path></svg>',
+  r8: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7z"></path><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>',
+  r9: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 22s7-4.4 7-11a7 7 0 1 0-14 0c0 6.6 7 11 7 11z"></path><circle cx="12" cy="11" r="2.5"></circle></svg>'
+};
 var GUIDANCE = [
-  ['r1', 'Heaviest against your back, at mid-back.',
+  ['r1', 'Heaviest against your back, at mid-back.', 'Keep dense weight close to your spine, mid-back.',
     'The near panel is the one that touches your spine. Put the densest load on it, between your shoulder blades \u2014 not at the very bottom, where the pack sags and hangs off your shoulders. A rigid canister is the one thing that needs a buffer: wrap it in the tent body or a spare layer so it does not poke you.',
     'This is why EVERY item in the map is drawn against that panel: the bag has one depth, gear is pushed back into it, and the load-centre line wants to land in the marked band.'],
-  ['r2', 'Bulky and light goes low.',
+  ['r2', 'Bulky and light goes low.', 'Put sleep system and light bulky gear in the base.',
     'The sleep system and camp-only gear ballast the bottom third without lifting the centre of gravity. In this map that is the base zone, and food rides there too: it is bulky, it is light, and a stuff sack makes it one thing to pull rather than five. Ditch the stuff sack and shove the quilt in loose \u2014 it fills the corners at the base instead of leaving a gap. A bear canister is the exception: it is dense and rigid, so it belongs against your spine in the core, and you can set that on the item.', ''],
-  ['r3', 'The crown is for the trail.',
+  ['r3', 'The crown is for the trail.', 'Keep quick-access trail items light and on top.',
     'Rain shell, warmth, first aid, map, snacks \u2014 what you reach for while moving. Keep it light; a heavy crown tips you backwards.', ''],
-  ['r4', 'The belt carries the weight, not your shoulders.',
+  ['r4', 'The belt carries the weight, not your shoulders.', 'Use hip belt for carry support and quick-access items.',
     'A fitted hip belt takes most of the load, which is why belt pockets hold what you want without stopping: snacks, phone, map, sunscreen. The app cannot measure how your belt fits, so it will not tell you a share of the weight to aim for.', ''],
-  ['r5', 'Water low and central \u2014 or split evenly.',
+  ['r5', 'Water low and central \u2014 or split evenly.', 'Keep water weight stable and balanced.',
     '1 L is 1 kg. A reservoir against your back sways less than bottles at the edges; if you drink on the move and use side pockets, put the same weight on both sides. Side pockets are for bottles you can reach and swap without taking the pack off.', ''],
-  ['r6', 'Fill the space, and keep it close.',
+  ['r6', 'Fill the space, and keep it close.', 'Pack tight so the load stays close to your back.',
     'A full pack carries better than a loose one, and a pack that bulges away from your back pulls you backwards. Fill dead space with the soft things, and tighten the compression straps as the food goes.', ''],
-  ['r7', 'Pack in the order you will need it.',
+  ['r7', 'Pack in the order you will need it.', 'Deep camp gear, top day/rain gear.',
     'Camp-only gear deepest, day-items and rain gear on top. If you have to unpack the whole bag to reach your lunch, the layers are in the wrong order.', ''],
-  ['r8', 'The mesh pocket is the wet/dry gateway.',
+  ['r8', 'The mesh pocket is the wet/dry gateway.', 'Use outside pocket for wet/dirty/quick items.',
     'Wet fly, tarp, trowel, map, dirty camp shoes \u2014 the things you do not want touching your dry gear. In this map that is the Outside zone, which is why it is drawn apart from the bag rather than as another tier inside it.', ''],
-  ['r9', 'Keep the SOS device on your body.',
+  ['r9', 'Keep the SOS device on your body.', 'Keep emergency comms on you, not in the pack.',
     'A satellite messenger or PLB clipped to a shoulder strap stays with you if you swim a river and the pack does not. The app cannot see what is on your body, so this is a rule rather than a check.', '']
 ];
 
 function guidanceHtml() {
-  return '<ol class="glm-rules">' + GUIDANCE.map(function (g) {
-    var src = g[3] ? ' <span class="glm-src">' + _esc(_t('widget.gearPack.loadmap.r1src', g[3])) + '</span>' : '';
-    return '<li><b>' + _esc(_t('widget.gearPack.loadmap.' + g[0], g[1])) + '</b> ' +
-      _esc(_t('widget.gearPack.loadmap.' + g[0] + 's', g[2])) + src + '</li>';
-  }).join('') + '</ol>';
+  return '<div class="glm-rules" role="list">' + GUIDANCE.map(function (g) {
+    var id = g[0];
+    var title = _t('widget.gearPack.loadmap.' + id, g[1]);
+    var shortDesc = _t('widget.gearPack.loadmap.' + id + 'short', g[2]);
+    var body = _t('widget.gearPack.loadmap.' + id + 's', g[3]);
+    var src = g[4] ? _t('widget.gearPack.loadmap.' + id + 'src', g[4]) : '';
+    var icon = GUIDANCE_ICONS[id] || '';
+    return '<details class="glm-rule" role="listitem">' +
+      '<summary class="glm-rule-sum">' +
+        '<span class="glm-rule-ico" aria-hidden="true">' + icon + '</span>' +
+        '<span class="glm-rule-copy">' +
+          '<span class="glm-rule-title">' + _esc(title) + '</span>' +
+          '<span class="glm-rule-short">' + _esc(shortDesc) + '</span>' +
+        '</span>' +
+        '<span class="glm-rule-chev" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m6 9 6 6 6-6"></path></svg></span>' +
+      '</summary>' +
+      '<div class="glm-rule-body">' +
+        '<p>' + _esc(body) + '</p>' +
+        (src ? '<p class="glm-src">' + _esc(src) + '</p>' : '') +
+      '</div>' +
+    '</details>';
+  }).join('') + '</div>';
 }
 
 /** An EMPTY BAG IS A STATE, NOT AN ABSENCE.
@@ -3329,8 +3353,21 @@ function loadMapStylesCss() {
    inside a card inside a dialog that already scrolls — two scroll regions for
    one read. The card grows with its content now, and the header's collapse
    toggle is still one click away for anyone who wants it parked. */
-'.glm-rules{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:7px;font-size:12.5px;line-height:1.5;color:var(--glm-dim);} ' +
-    '.glm-rules b{color:var(--glm-fg);} ' +
+'.glm-rules{display:flex;flex-direction:column;gap:8px;margin:0;} ' +
+    '.glm-rule{border:1px solid rgba(148,163,184,0.18);border-radius:12px;background:rgba(255,255,255,0.02);overflow:hidden;} ' +
+    '.glm-rule[open]{background:rgba(255,255,255,0.035);border-color:rgba(125,211,252,0.22);} ' +
+    '.glm-rule-sum{list-style:none;display:flex;align-items:flex-start;gap:10px;padding:10px 12px;cursor:pointer;} ' +
+    '.glm-rule-sum::-webkit-details-marker{display:none;} ' +
+    '.glm-rule-ico{flex:0 0 auto;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#7dd3fc;background:rgba(125,211,252,0.1);border:1px solid rgba(125,211,252,0.18);} ' +
+    '.glm-rule-copy{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;} ' +
+    '.glm-rule-title{font:700 12.5px/1.35 Inter,system-ui,sans-serif;color:var(--glm-fg,#f8fafc);} ' +
+    '.glm-rule-short{font:500 11.5px/1.4 Inter,system-ui,sans-serif;color:var(--glm-mute,#94a3b8);} ' +
+    '.glm-rule-chev{flex:0 0 auto;color:var(--glm-mute,#94a3b8);margin-top:2px;transition:transform .15s ease;} ' +
+    '.glm-rule[open] .glm-rule-chev{transform:rotate(180deg);} ' +
+    '.glm-rule-body{padding:0 12px 12px 52px;font:500 12px/1.55 Inter,system-ui,sans-serif;color:var(--glm-dim,#cbd5e1);} ' +
+    '.glm-rule-body p{margin:0;} ' +
+    '.glm-rule-body p + p{margin-top:6px;} ' +
+    '.glm-rule-sum:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:-2px;border-radius:12px;} ' +
     '.glm-empty{margin:10px 0 0;font-size:12.5px;color:var(--glm-mute);line-height:1.5;} ' +
     '.glm-cap{text-align:center;font-size:11px;color:var(--glm-mute);margin:6px 0 0;} ' +
     /* The zone FILTER dims the rest of the panel the same way it dims the
@@ -3366,12 +3403,6 @@ function loadMapStylesCss() {
     '.glm-rows{display:flex;flex-direction:column;gap:3px;} ' +
     '.glm-row[data-zeroweight="1"] .glm-wt{color:var(--warning,#fbbf24);} ' +
     '.glm-tag.is-why{color:var(--warning,#fbbf24);border-color:rgba(251,191,36,0.4);} ' +
-    '.glm-rules{counter-reset:glmr;list-style:none;margin:0;padding:0;} ' +
-    '.glm-rules>li{counter-increment:glmr;position:relative;padding:6px 0 6px 30px;' +
-      'font-size:12.5px;line-height:1.5;color:var(--glm-dim,#cbd5e1);} ' +
-    '.glm-rules>li::before{content:counter(glmr);position:absolute;left:0;top:6px;width:20px;height:20px;' +
-      'border-radius:50%;background:rgba(6,182,212,0.16);border:1px solid rgba(6,182,212,0.4);color:#7dd3fc;' +
-      'font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center;} ' +
     '.glm-src{display:block;margin-top:2px;font-size:10.5px;color:var(--glm-mute,#94a3b8);} ' +
     /* ── THE FIGURES: what you are wearing, ON a body — and it is the WORN-IN-BODY
        VIEW's column now, not a layer beside the pack.

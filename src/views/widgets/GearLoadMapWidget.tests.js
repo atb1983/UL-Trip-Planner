@@ -1335,7 +1335,7 @@ const run = async () => {
     ok(/data-heavy="1"/.test(html) || /data-heavy="0"/.test(html), 'the heaviest item in its zone is marked as such');
     /* NINE guidance rules, and only rule 1 carries a SOURCE line \u2014 the one place a
        rule points back at what the figure actually does. */
-    ok((html.match(/<li><b>[^<]*<\/b>/g) || []).length === 9, 'nine guidance rules, not five (' + (html.match(/<li><b>/g) || []).length + ')');
+    ok((html.match(/class="glm-rule"/g) || []).length === 9, 'nine guidance rules (' + (html.match(/class="glm-rule"/g) || []).length + ')');
     ok((html.match(/class="glm-src"/g) || []).length === 1, 'exactly one rule carries a source line, and it is the one the figure implements');
   }
 
