@@ -8088,7 +8088,8 @@
      One section per item, steps as a real ordered list: the SEQUENCE is the
      instruction (air → wash → store), so a numbered list says it without a
      second sentence of copy. Scoped to .at-care-plan — nothing global moves. */
-  .at-care-plan .at-care-item { margin: 0 0 14px; }
+  .at-care-plan { max-height: min(56vh, 460px); overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; }
+  .at-care-plan .at-care-item { margin: 0 0 8px; }
   .at-care-plan .at-care-item:last-child { margin-bottom: 0; }
   /* Each item is a DISCLOSURE (user request: the full step list for every item
      at once was "too much info"). The head is the toggle — a real button, so
@@ -8100,7 +8101,7 @@
     gap: 8px;
     width: 100%;
     margin: 0;
-    padding: 10px 0;
+    padding: 6px 0;
     min-height: 44px;
     border: 0;
     border-top: 1px solid rgba(255, 255, 255, 0.07);
@@ -8198,12 +8199,13 @@
   .at-care-plan .at-care-txt { flex: 1 1 auto; min-width: 0; }
   /* Progress, stated once above the list: the same bar the hydration footer and
      the brand's meters use, so a reader who has seen one knows this one. */
+  .at-care-plan .at-dw-audit-note { margin: 0 0 8px; }
   .at-care-plan .at-care-progress {
     display: flex;
     align-items: center;
     gap: 10px;
     flex-wrap: wrap;
-    margin: 0 0 12px;
+    margin: 0 0 10px;
   }
   .at-care-plan .at-care-bar {
     flex: 1 1 120px;
