@@ -2033,21 +2033,21 @@ var AT_HERO_TEMPLATE = `
         </div>
       </button>
 
-      <!-- 2. Trail Journal -->
-      <button type="button" class="at-wrap-card status-journal" id="at-wrap-card-journal" data-at-wrap-action="journal" data-i18n-aria-label="at.wrap.journal.aria" aria-label="Audit Trail Journal">
+      <!-- 2. Trip Journal -->
+      <button type="button" class="at-wrap-card status-journal" id="at-wrap-card-journal" data-at-wrap-action="journal" data-i18n-aria-label="at.wrap.journal.aria" aria-label="Trip Journal">
         <div class="at-wrap-card-top">
           <div class="at-wrap-card-title-group">
             <span class="at-wrap-card-icon" aria-hidden="true">${(window.UL_ICONS || {}).svgBook || '📓'}</span>
             <div class="at-wrap-card-titles">
-              <span class="at-wrap-card-name" data-i18n="wrapHub.journal.name">Trail Journal</span>
+              <span class="at-wrap-card-name" data-i18n="wrapHub.journal.name">Trip Journal</span>
               <span class="at-wrap-card-sub" data-i18n="wrapHub.journal.sub">Notes &amp; Memories</span>
             </div>
           </div>
-          <span class="at-wrap-card-badge purple" id="at-wrap-badge-journal" data-i18n="wrapHub.journal.open">📓 Open log</span>
+          <span class="at-wrap-card-badge amber" id="at-wrap-badge-journal" data-i18n="wrapHub.journal.open"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg> Review</span>
         </div>
         <div class="at-wrap-card-body">
           <div class="at-wrap-card-pill">
-            <strong data-bind="at-wrap-journal-count" data-i18n="wrapHub.journal.count">Notes logged</strong>
+            <strong data-bind="at-wrap-journal-count" data-i18n="wrapHub.journal.count"><span class="jf-badge warning">0/0 logged</span></strong>
           </div>
         </div>
         <div class="at-wrap-card-footer">
@@ -16388,14 +16388,15 @@ function atHydrateWrapHub(canvas) {
   // and the opening is the review — the same flag contract as the pack audit
   // (td_active_trip_dead_weight_reviewed), and the one place this card's ✓ comes
   // from.
-  var recNotes = wrapEntry ? atArchivedJournalCount(wrapEntry) : 0;
   // Only THIS record's own mark counts (see `atWrapReviewed`).
   var journalReviewed = atWrapReviewed(wrapEntry, 'td_active_trip_journal_reviewed');
-  // The body states the log's size when there is one and what the card is FOR
-  // when there is not — never a reproach over a trip the user just read back.
-  var journalText = recNotes > 0
-    ? (recNotes === 1 ? _atT('at.journalChip.oneMoment', '1 moment') : _atT('at.journalChip.moments', '{n} moments', { n: recNotes }))
-    : (atHasJournalEntry() ? atJournalStatusText() : _atT('wrapHub.journal.openLog', 'Open the trip log'));
+  var jRead = _atJournalRead();
+  var jDone = jRead ? (Number(jRead.completedCount) || 0) : 0;
+  var jTotal = jRead ? (Number(jRead.total) || 0) : 0;
+  var jLoggedLabel = _atT('widget.journal.loggedProgress', '{done}/{total} logged')
+    .replace('{done}', String(jDone)).replace('{total}', String(jTotal));
+  var jBadgeClass = (jTotal > 0 && jDone === jTotal) ? 'success' : (jDone > 0 ? '' : 'warning');
+  var journalText = '<span class="jf-badge ' + jBadgeClass + '">' + atFinishEsc(jLoggedLabel) + '</span>';
   var badgeJournal = wrapHub.querySelector('#at-wrap-badge-journal');
   if (journalOn && cardJournal && badgeJournal) {
     if (journalReviewed) {
@@ -16405,8 +16406,8 @@ function atHydrateWrapHub(canvas) {
       readyCount++;
     } else {
       cardJournal.className = 'at-wrap-card status-journal';
-      badgeJournal.className = 'at-wrap-card-badge purple';
-      badgeJournal.textContent = _atT('wrapHub.journal.open', '📓 Open log');
+      badgeJournal.className = 'at-wrap-card-badge amber';
+      badgeJournal.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg> ' + atFinishEsc(_atT('wrapHub.journal.open', 'Review'));
     }
   }
   if (journalOn) atSetBind(canvas, 'at-wrap-journal-count', journalText);
@@ -19922,14 +19923,18 @@ function _atJournalRead() {
       if (typeof day.notes === 'string' && day.notes.trim()) count++;
     }
     var pct = null;
+    var completedCount = 0;
+    var total = 0;
     if (typeof svc.journalCompletion === 'function') {
       var enabled = (typeof window.atIsPluginEnabled === 'function')
         ? window.atIsPluginEnabled
         : function () { return true; };
       var completion = svc.journalCompletion(state, enabled);
       pct = completion ? completion.pct : null;
+      completedCount = completion ? (Number(completion.done) || 0) : 0;
+      total = completion ? (Number(completion.total) || 0) : 0;
     }
-    return { count: count, pct: pct };
+    return { count: count, pct: pct, completedCount: completedCount, total: total };
   } catch (_) { return null; }
 }
 
