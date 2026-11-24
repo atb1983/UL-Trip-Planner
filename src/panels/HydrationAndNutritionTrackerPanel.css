@@ -137,19 +137,19 @@
    max-width transition is what makes the fold lateral; the body's display change
    keeps it out of the accessibility tree, exactly as aria-expanded promises. */
 .hnp-card--plan{position:relative;padding-right:30px;max-width:100%;transition:max-width .18s ease,padding .18s ease}
-.hnp-card-rail{position:absolute;top:0;right:0;bottom:0;z-index:1;display:flex;flex-direction:column;align-items:center;gap:7px;width:24px;margin:0;padding:9px 0 0;border:0;border-left:1px solid rgba(255,255,255,.07);border-radius:0 14px 14px 0;background:rgba(255,255,255,.03);color:var(--text-tertiary,#64748b);font:inherit;cursor:pointer;transition:background .15s ease,color .15s ease}
-.hnp-card-rail:hover{background:rgba(255,255,255,.07);color:var(--text-secondary,#94a3b8)}
-.hnp-card-rail:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px}
+.hnp-card-rail{position:absolute;top:0;right:0;bottom:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;width:24px;margin:0;padding:0;border:0;border-left:1px solid rgba(255,255,255,.04);border-radius:0 14px 14px 0;background:transparent;color:var(--text-tertiary,#64748b);font:inherit;cursor:pointer;opacity:.72;transition:background .15s ease,color .15s ease,opacity .15s ease}
+.hnp-card-rail:hover{background:rgba(255,255,255,.04);color:var(--text-secondary,#94a3b8);opacity:1}
+.hnp-card-rail:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px;opacity:1}
 .hnp-card-rail-ico{display:flex;align-items:center;justify-content:center;line-height:1;color:inherit;transition:transform .18s ease}
-.hnp-card-rail-label{writing-mode:vertical-rl;text-orientation:mixed;font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase;color:inherit;white-space:nowrap;opacity:0;transition:opacity .15s ease}
+.hnp-card-rail-label{display:none;writing-mode:vertical-rl;text-orientation:mixed;font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase;color:inherit;white-space:nowrap}
 /* Folded: the card IS the rail. min-height gives the spine something to stand
    on after the head and body leave, and the rail's own horizontal radius keeps
    the narrow card reading as a rounded tab rather than a clipped box. */
 .hnp-card--plan.is-collapsed{padding:0;max-width:44px;justify-self:start;min-height:190px}
 .hnp-card--plan.is-collapsed .hnp-card-head,
 .hnp-card--plan.is-collapsed .hnp-card-body{display:none}
-.hnp-card--plan.is-collapsed .hnp-card-rail{width:100%;border-left:0;border-radius:14px;padding-top:12px;background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02))}
-.hnp-card--plan.is-collapsed .hnp-card-rail-label{opacity:1}
+.hnp-card--plan.is-collapsed .hnp-card-rail{width:100%;border-left:0;border-radius:14px;padding-top:12px;justify-content:flex-start;gap:7px;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));opacity:1}
+.hnp-card--plan.is-collapsed .hnp-card-rail-label{display:block}
 .hnp-card--plan.is-collapsed .hnp-card-rail-ico{transform:rotate(180deg)}
 /* A coarse pointer gets a 40px rail (the full card height makes it a 40×190
    target) and the content column keeps clear of it. */
