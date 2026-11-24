@@ -1686,13 +1686,11 @@ function _sanitizeDashboardPatch(raw, opts) {
   var legacy = !!(opts && opts.legacy);
   var out = {};
   if (ACTIVITIES[o.activity]) out.activity = o.activity;
-  // Only an ALIAS we recognise is stored: `_scenarioIntensityOf` always answers
-  // a valid band (its fallback is `moderate`), so accepting its answer blindly
-  // would persist a made-up word as the user's choice.
-  var rawIntensity = String(o.intensity == null ? '' : o.intensity).toLowerCase().trim();
-  if (rawIntensity && (INTENSITIES[rawIntensity] || SCENARIO_ALIASES[rawIntensity] || normalizeGrade(rawIntensity))) {
-    out.intensity = _scenarioIntensityOf(rawIntensity);
-  }
+  // No `intensity` axis: the dashboard's effort dial was removed, so the level
+  // follows the activity through `effortGrade` in `dashboardScenario`. A stored
+  // value from the retired dial is dropped on the next read/write, the same way
+  // the dead duration and weight sliders are — a value no control can change
+  // would be a value that lies.
   if (TEMPERATURES[o.temperature]) out.temperature = o.temperature;
   if (legacy) return out;
   if (o.resupplyDays !== undefined && o.resupplyDays !== null && o.resupplyDays !== '') {
@@ -1863,11 +1861,17 @@ function dashboardScenario(draft, opts) {
     : (readDashboardScenario() || {});
   var body = readProfileBody();
 
+  var activityId = patch.activity || d.activity || DEFAULTS.activity;
   var scenario = normalizeScenario({
     // A constant: the hours slider is gone, and the trip's length is days.
     duration: DASHBOARD_ACTIVE_HOURS,
-    activity: patch.activity || d.activity || DEFAULTS.activity,
-    intensity: patch.intensity || d.intensity,
+    activity: activityId,
+    // Effort has no dial on this surface: it follows the activity through the
+    // trip's ONE shared grade (`effortGrade`), exactly as a deployed draft does
+    // in `tripDraftScenario`. A simulated run therefore plans as `veryHard`
+    // instead of the neutral `moderate` the removed pill used to leave behind,
+    // and a stale stored intensity is never consulted.
+    intensity: _scenarioIntensityOf(effortGrade({ activity: activityId, customIntensity: d.customIntensity })),
     temperature: patch.temperature || d.temperature || DEFAULTS.temperature,
     userWeight: body.weight || toNumber(d.userWeight, DEFAULTS.userWeight),
     userHeight: body.height,

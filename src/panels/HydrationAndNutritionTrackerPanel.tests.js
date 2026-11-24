@@ -234,7 +234,6 @@ function scenarioBridge(result) {
       for (let i = 1; i < party; i++) participants.push({ id: 'companion-' + i, type: 'person', selected: true, weight: 68 });
       return {
         activity: patch.activity || 'hike',
-        intensity: patch.intensity || 'moderate',
         temperature: patch.temperature || 'mild',
         resupplyDays: Math.max(1, Math.round(Number(patch.resupplyDays) || 2)),
         participants,
@@ -488,7 +487,6 @@ tester.group('no trip: the simulator derives a live plan from its own scenario',
       for (let i = 1; i < party; i++) participants.push({ id: 'companion-' + i, type: 'person', selected: true, weight: 68 });
       const scen = {
         activity: patch.activity || 'hike',
-        intensity: patch.intensity || 'moderate',
         temperature: patch.temperature || 'mild',
         resupplyDays: Math.max(1, Math.round(Number(patch.resupplyDays) || 2)),
         participants,
@@ -553,9 +551,6 @@ tester.group('no trip: the simulator derives a live plan from its own scenario',
   simClick('activity', 'walk');
   t.assert(scenarios[scenarios.length - 1].activity === 'walk',
     'a walk is a real scenario, not a hike');
-  simClick('intensity', 'veryHard');
-  t.assert(scenarios[scenarios.length - 1].intensity === 'veryHard',
-    'and the top effort band reaches the engine');
   const html = api.getContent();
   t.assert(/class="sim-opt-card active" data-hnp-sim="temp" data-hnp-sim-value="hot"/.test(html),
     'the chosen option reports itself after the repaint');
@@ -616,12 +611,17 @@ tester.group('the scenario controls are the Gear Optimizer pills', (t) => {
 
   t.assert(html.indexOf('class="sim-pills-row"') !== -1,
     'the controls are ONE row of pills, not a few rows of chips');
-  t.assert((html.match(/class="sim-param-pill"/g) || []).length === 5,
-    'one pill per parameter: length, weather, activity, intensity, crew');
-  t.assert((html.match(/class="sim-popover-picker"/g) || []).length === 5,
+  t.assert((html.match(/class="sim-param-pill"/g) || []).length === 4,
+    'one pill per parameter: length, weather, activity, crew');
+  t.assert((html.match(/class="sim-popover-picker"/g) || []).length === 4,
     'each pill owns a picker, so the choices are not a wall of inline chips');
-  t.assert((html.match(/class="sim-opt-card/g) || []).length === 7 + 4 + 4 + 4 + 5,
+  t.assert((html.match(/class="sim-opt-card/g) || []).length === 7 + 4 + 4 + 5,
     'the pickers hold the real options for their parameter');
+  // The effort dial was removed (user request): effort follows the activity
+  // through the trip's shared grade, so no fifth pill and no effort option list
+  // states what the activity already implies.
+  t.assert(html.indexOf('data-hnp-pill="intensity"') === -1 && html.indexOf('data-hnp-sim="intensity"') === -1,
+    'the retired effort dial leaves no pill and no picker behind');
   // The crew pill's fifth option is the animal case (user request), and it is a
   // PARTY statement: one person plus one pet, written as its own axis so a
   // people count can clear it again.
@@ -632,10 +632,6 @@ tester.group('the scenario controls are the Gear Optimizer pills', (t) => {
   ['walk', 'hike', 'run', 'cycle'].forEach(function (act) {
     t.assert(html.indexOf('data-hnp-sim="activity" data-hnp-sim-value="' + act + '"') !== -1,
       'activity option: ' + act);
-  });
-  ['easy', 'moderate', 'hard', 'veryHard'].forEach(function (level) {
-    t.assert(html.indexOf('data-hnp-sim="intensity" data-hnp-sim-value="' + level + '"') !== -1,
-      'intensity option: ' + level);
   });
   t.assert(html.indexOf('class="sim-opt-card active" data-hnp-sim="temp" data-hnp-sim-value="mild"') !== -1,
     'the current weather is the active option in its picker');

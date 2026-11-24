@@ -2153,13 +2153,16 @@ function loadDashboardSandbox(store, extraWindow) {
   const store = dashboardStore();
   const sb = loadDashboardSandbox(store);
   const merged = sb.writeDashboardScenario({ activity: 'run', intensity: 'mod', temperature: 'hot', resupplyDays: 3, partySize: 2 });
-  assert(merged.intensity === 'moderate', 'an alias normalises on write (got ' + merged.intensity + ')');
+  assert(merged.intensity === undefined,
+    'the retired effort dial stores nothing (got ' + merged.intensity + ')');
   assert(merged.resupplyDays === 3 && merged.partySize === 2, 'the stated axes are stored');
   assert(store._map[sb.DASHBOARD_SCENARIO_KEY], 'and persisted under the ONE key');
   const scen = sb.dashboardScenario({ activity: 'walk', temperature: 'cool' });
   assert(scen.activity === 'run' && scen.temperature === 'hot',
     'the stored patch beats the draft (' + scen.activity + '/' + scen.temperature + ')');
   assert(scen.resupplyDays === 3, 'the stored length survives');
+  assert(scen.intensity === 'veryHard',
+    'effort follows the activity through the shared grade \u2014 a simulated run waters like a run (got ' + scen.intensity + ')');
   assert(sb.calculateScenario(scen).tripDays === 3,
     'resupplyDays rides the RAW input into the engine (normalizeScenario drops it)');
   assert(scen.participants.length === 1 &&
@@ -2220,8 +2223,10 @@ function loadDashboardSandbox(store, extraWindow) {
   });
   const sb = loadDashboardSandbox(store);
   const migrated = sb.readDashboardScenario();
-  assert(migrated.activity === 'run' && migrated.intensity === 'hard' && migrated.temperature === 'hot',
-    'the three axes that still have a control come across');
+  assert(migrated.activity === 'run' && migrated.temperature === 'hot',
+    'the axes that still have a control come across');
+  assert(migrated.intensity === undefined,
+    'the retired effort dial does not \u2014 effort follows the activity');
   assert(migrated.duration === undefined && migrated.userWeight === undefined,
     'duration and userWeight do NOT — their controls are gone (Part E)');
   const written = JSON.parse(store._map[sb.DASHBOARD_SCENARIO_KEY]);

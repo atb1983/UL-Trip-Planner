@@ -564,15 +564,15 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(sim).not.toContainText('L a day, per person');
     await expect(sim).not.toContainText('kg of food to carry');
     // The scenario dials are the ENGINE's whole vocabulary, not a subset: a walk
-    // is a real trip, and so is the top effort band. Each pill is toggled shut
-    // again so the popover cannot swallow the clicks below.
+    // is a real trip. Each pill is toggled shut again so the popover cannot
+    // swallow the clicks below.
     await page.locator('[data-hnp-pill="activity"]').click();
     await expect(page.locator('[data-hnp-sim="activity"][data-hnp-sim-value="walk"]')).toBeVisible();
     await page.locator('[data-hnp-pill="activity"]').click();
     await expect(page.locator('#hnp-picker-activity')).not.toHaveClass(/open/);
-    await page.locator('[data-hnp-pill="intensity"]').click();
-    await expect(page.locator('[data-hnp-sim="intensity"][data-hnp-sim-value="veryHard"]')).toBeVisible();
-    await page.locator('[data-hnp-pill="intensity"]').click();
+    // The effort dial was removed (user request): effort follows the activity
+    // through the shared grade, so there is no fifth pill to open.
+    await expect(page.locator('[data-hnp-pill="intensity"]')).toHaveCount(0);
 
     // A real plan with the SAME controls as a planned trip: its picks belong to
     // the draft bucket, so there is nothing read-only about it.

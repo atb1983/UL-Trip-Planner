@@ -36,7 +36,7 @@ state.
   `writeDashboardScenario` **merges** (per field, and per member inside `crew`),
   bounds every axis where it is stored, and is the only dispatcher — consumers
   re-read and repaint, never re-dispatch, which is what keeps the signal loop-free.
-- **The panel is the only writer.** Its five pills write the patch
+- **The panel is the only writer.** Its four pills write the patch
   (`resupplyDays` / `temperature` / `activity` / `intensity` / `partySize`); the
   panel projects the shared scenario back into its display vars before each
   paint, so a value changed elsewhere is visible here on the next render.
@@ -75,7 +75,7 @@ state.
 | Concern | File |
 |---|---|
 | the patch, the builder, the party rule, the dispatch | `src/services/HydrationScenario.mjs` |
-| the only writer (the five pills, the projection before each paint) | `src/panels/HydrationAndNutritionTrackerPanel.mjs` |
+| the only writer (the four pills, the projection before each paint) | `src/panels/HydrationAndNutritionTrackerPanel.mjs` |
 | the two modes, the bridge publication | `src/views/widgets/HydrationTrackerFullWidget.mjs` |
 | the compact card's reader (orb, badge, meal line) | `src/views/widgets/HydrationTrackerWidget.mjs` |
 | the one wording both surfaces share | `src/services/MealPlanBrief.mjs` |

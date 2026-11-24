@@ -273,7 +273,7 @@
   // `dashboardScenario()` and the `td:hydration-changed` signal live in
   // `services/HydrationScenario.mjs`, so the compact card, Nearby Trails, the
   // Active Trip and the Gear Pack read the same answer this panel computes.
-  // This panel is the only WRITER (the five pills), and the vars below are a
+  // This panel is the only WRITER (the four pills), and the vars below are a
   // PROJECTION refreshed by `_syncSim()` before a paint — never a second
   // stored copy. `duration` and `userWeight` are deliberately absent: their
   // sliders are gone, so the builder holds the active hours as a constant and
@@ -281,7 +281,6 @@
   var _simDays = 2;        // 1..7 (projected from the shared patch)
   var _simTemp = 'mild';   // cool | mild | warm | hot
   var _simActivity = 'hike';
-  var _simIntensity = 'moderate';
   var _simPeople = 1;      // 1..4 (people; pets take no slot)
   var _simPets = 0;        // 0..2 synthetic animals beside the party
   var _SIM_DAYS = [1, 2, 3, 4, 5, 6, 7];
@@ -412,7 +411,7 @@
   }
 
   /**
-   * Re-read the shared scenario into the five display vars. The NUMBERS and
+   * Re-read the shared scenario into the four display vars. The NUMBERS and
    * the pill labels come from the same call, so a pill can never state a day
    * count the totals were not measured with.
    */
@@ -430,7 +429,6 @@
     _simPets = Math.max(0, Math.round(Number(patch.petCount) || 0));
     _simTemp = (scen && scen.temperature) || patch.temperature || 'mild';
     _simActivity = (scen && scen.activity) || patch.activity || 'hike';
-    _simIntensity = (scen && scen.intensity) || patch.intensity || 'moderate';
     return true;
   }
 
@@ -8058,12 +8056,12 @@ function _packOpenHtml() {
    * plan available: two contradicting statements, one of them false.
    */
   /**
-   * The no-trip simulator: five inputs, live numbers, and a real plan below.
+   * The no-trip simulator: four inputs, live numbers, and a real plan below.
    *
    * It is deliberately NOT a trip form. Nothing is saved, so leaving the panel
    * loses nothing and there is no half-created trip to come back to; the copy
    * says so, and the footer still points at the one real action (plan a trip).
-   * The five inputs are the Gear Optimizer's pills, so the whole card is
+   * The four inputs are the Gear Optimizer's pills, so the whole card is
    * keyboard-operable without new widgets.
    */
   // ── The simulator's scenario controls ─────────────────────────────
@@ -8207,35 +8205,11 @@ function _packOpenHtml() {
       actOpts += simOpt('activity', acts[a][0], acts[a][1], acts[a][2], acts[a][3], _simActivity === acts[a][0]);
       if (_simActivity === acts[a][0]) { actValue = acts[a][2]; actIco = acts[a][1]; }
     }
-    // ── Intensity: how hard that activity is ───────────────────────
-    // FOUR bands, the engine's own list (`INTENSITIES`): the missing top band was
-    // `veryHard`, which is what the app's shared effort grade gives a run — so
-    // the old three-choice dial could not reproduce a run's real estimate.
-    var efforts = [
-      ['easy', _t('panel.hydrationNutrition.simEasy', 'Easy'), _t('panel.hydrationNutrition.simEasyDesc', 'Easy effort')],
-      ['moderate', _t('panel.hydrationNutrition.simModerate', 'Moderate'), _t('panel.hydrationNutrition.simModerateDesc', 'Moderate effort')],
-      ['hard', _t('panel.hydrationNutrition.simHard', 'Hard'), _t('panel.hydrationNutrition.simHardDesc', 'Hard effort')],
-      ['veryHard', _t('panel.hydrationNutrition.simVeryHard', 'Very hard'), _t('panel.hydrationNutrition.simVeryHardDesc', 'All-out effort')]
-    ];
-    var effortOpts = '';
-    var effortValue = efforts[1][1];
-    // Each band's glyph comes from the ENGINE's own table (the full widget
-    // already renders it); the panel hardcoded one arm for all four, so "Easy"
-    // and "All-out" looked identical. Fallback only when the bridge is absent.
-    var effortIcon = function (band) {
-      try {
-        var calc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
-        var row = calc && calc.intensities ? calc.intensities[band] : null;
-        if (row && row.icon) return row.icon;
-      } catch (_) { /* no engine → the fallback */ }
-      var map = { easy: _hnpUiIcon('leaf','🌿'), moderate: _hnpUiIcon('muscle','💪'), hard: _hnpUiIcon('hot','🔥'), veryHard: _hnpUiIcon('intense','⚡') };
-      return map[band] || _hnpUiIcon('muscle','💪');
-    };
-    var effortIco = effortIcon(_simIntensity);
-    for (var e = 0; e < efforts.length; e++) {
-      effortOpts += simOpt('intensity', efforts[e][0], effortIcon(efforts[e][0]), efforts[e][1], efforts[e][2], _simIntensity === efforts[e][0]);
-      if (_simIntensity === efforts[e][0]) { effortValue = efforts[e][1]; effortIco = effortIcon(efforts[e][0]); }
-    }
+    // No effort dial (user request: remove the Intensity pill): the activity
+    // already states the effort through the trip's ONE shared grade
+    // (`effortGrade` → `GRADE_TO_INTENSITY` in the scenario builder), so a
+    // simulated run plans as veryHard and a walk as easy, exactly like a real
+    // trip — a hand-set level beside a run would be a second, conflicting answer.
     // ── Crew: the party the totals are for ─────────────────────────
     // "People" named half of it: the party also carries the animals' water and
     // food, and the app calls that list the Crew everywhere else (user request:
@@ -8275,7 +8249,6 @@ function _packOpenHtml() {
         simPill('days', _hnpUiIcon('calendar','📅'), _t('panel.hydrationNutrition.simLength', 'Length'), daysValue, dayOpts) +
         simPill('temp', tempIco, _t('panel.hydrationNutrition.simWeather', 'Weather'), tempValue, tempOpts) +
         simPill('activity', actIco, _t('panel.hydrationNutrition.simActivity', 'Activity'), actValue, actOpts) +
-        simPill('intensity', effortIco, _t('panel.hydrationNutrition.simIntensity', 'Intensity'), effortValue, effortOpts) +
         simPill('people', _simPets > 0 ? _hnpUiIcon('dog','🐕') : _hnpUiIcon('users','👥'), _t('panel.hydrationNutrition.simPeople', 'Crew'), peopleValue, peopleOpts) +
       '</div>' +
       '</div>';
@@ -11779,7 +11752,6 @@ function _packOpenHtml() {
         else if (simKey === 'crew') _writeSim({ partySize: 1, petCount: 1 });
         else if (simKey === 'temp' && simVal) _writeSim({ temperature: simVal });
         else if (simKey === 'activity' && simVal) _writeSim({ activity: simVal });
-        else if (simKey === 'intensity' && simVal) _writeSim({ intensity: simVal });
         // Re-read the shared answer before painting: the patch is the truth, the
         // projection is only the label.
         _syncSim();
