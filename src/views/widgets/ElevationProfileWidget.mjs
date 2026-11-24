@@ -47,8 +47,7 @@
     + '.ep-body{display:block}'
     + '[data-widget-state="mini"] .ep-body{display:none!important}'
     + '[data-widget-state="mini"] .ep-mini-preview{display:flex!important}'
-    + '.ep-route-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}'
-    + '.ep-route{font-family:Sora,sans-serif;font-weight:800;font-size:13px;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.ep-route-row{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:8px}'
     + '.ep-peak-chip{flex-shrink:0;font-size:8.5px;font-weight:900;letter-spacing:0.4px;color:#22d3ee;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.28);padding:2px 7px;border-radius:999px}'
     + '.ep-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:8px}'
     + '.ep-tile{background:linear-gradient(180deg,rgba(255,255,255,0.045),rgba(255,255,255,0.015));border:1px solid rgba(255,255,255,0.07);border-radius:10px;padding:7px 6px;text-align:center;box-shadow:inset 0 1px 0 rgba(255,255,255,0.04)}'
@@ -338,11 +337,15 @@
       chartHtml = '';
     }
 
+    // The expanded card does NOT repeat the route name (user request
+    // 2026-11-24: hide the .ep-route title). The card head already names the
+    // route and the collapsed preview keeps the name for the one state where
+    // the head is not visible. The row survives only as the peak chip's home,
+    // so a chartless route renders no empty row at all.
     var bodyHtml = '<div class="ep-body">'
-      + '<div class="ep-route-row">'
-        + '<div class="ep-route">' + _esc(route.name || 'Latest Route') + '</div>'
-        + (hasChart ? '<span class="ep-peak-chip">▲ ' + Math.round(high) + ' m</span>' : '')
-      + '</div>';
+      + (hasChart
+        ? '<div class="ep-route-row"><span class="ep-peak-chip">▲ ' + Math.round(high) + ' m</span></div>'
+        : '');
     if (hasStats || hasChart) {
       bodyHtml += '<div class="ep-tiles">'
         + '<div class="ep-tile ep-tile--gain"><span class="l">Gain</span><strong>' + (hasStats ? '+' + _uElev(ascent) : '--') + '</strong></div>'
