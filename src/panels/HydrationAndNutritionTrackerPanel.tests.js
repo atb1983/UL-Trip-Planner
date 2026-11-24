@@ -1864,50 +1864,84 @@ tester.group('no trip: no footer, and the library still works', (t) => {
     'no verdict title without pack rows');
 });
 
-tester.group('the cards have no fold control — the heads are labels', (t) => {
-  // User request: remove the per-card chevrons ("remove … we don't need it").
-  // A stale preference from an older build must not hide a card either: the
-  // storage key is retired and nothing renders `is-collapsed` any more.
+tester.group('only the Meal plan card folds, and its choice persists', (t) => {
+  // User request: make the Meal plan card collapsible and remember the state.
+  // The retired per-card MAP (`td_hnp_collapsed`) stays retired and is never
+  // read — its stale entries must not hide a card — while the plan's own key
+  // holds a closed-set "open"/"closed" value.
   const storage = withTrip();
   storage['td_hnp_collapsed'] = JSON.stringify({ plan: true });
-  const { api } = loadPanel({
-    storage,
-    bridges: { MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
-  });
-  const html = api.getContent();
+  const bridged = {
+    MealLibrary: mkMealLibrary(),
+    MealPlanner: mkMealPlanner(),
+    HydrationScenarioCalculator: scenarioBridge(),
+  };
+  const first = loadPanel({ storage, bridges: bridged });
+  const html = first.api.getContent();
   t.assert(html.indexOf('is-collapsed') === -1,
     'a stale td_hnp_collapsed never renders a card collapsed');
-  t.assert(html.indexOf('data-hnp-toggle') === -1,
-    'the retired whole-head toggle is still gone');
-  t.assert(html.indexOf('data-hnp-card-toggle') === -1,
-    'and the per-card chevron is gone with it (user request)');
-  t.assert(html.indexOf('hnp-card-toggle') === -1,
-    'no control of that class renders either');
-  t.assert(html.indexOf('<div class="hnp-card-head">') !== -1,
-    'the head is still there — as a label row');
+  t.assert((html.match(/data-hnp-card-toggle=/g) || []).length === 1,
+    'exactly ONE card carries a fold control');
+  const planAt = html.indexOf('hnp-card--plan');
+  const chosenAt = html.indexOf('hnp-card--chosen');
+  t.assert(planAt !== -1 && chosenAt > planAt
+    && html.slice(planAt, chosenAt).indexOf('data-hnp-card-toggle="plan"') !== -1,
+    'it is the Meal plan card');
+  t.assert(chosenAt !== -1 && html.slice(chosenAt).indexOf('data-hnp-card-toggle') === -1,
+    'no other card folds');
+  t.assert(/data-hnp-card-toggle="plan" aria-expanded="true"/.test(html),
+    'the plan starts open and says so');
   t.assert(html.indexOf('<button type="button" class="hnp-card-head"') === -1,
-    'and it is not a button: clicking the title folds nothing');
-  const cards = (html.match(/id="hnp-card-[a-z]+"/g) || []);
-  t.assert(cards.length > 0, 'the panel renders cards');
+    'the head is still a label: clicking the title folds nothing');
 
-  // A synthetic press on the removed control is inert: the handler went with
-  // the markup, so a stale node (or an old cached page) cannot fold a card.
+  // A stored closed choice reopens folded — the state is a preference, not a
+  // session-only view choice.
+  const closed = loadPanel({
+    storage: Object.assign(withTrip(), { td_hnp_plan_collapsed: 'closed' }),
+    bridges: bridged,
+  });
+  const closedHtml = closed.api.getContent();
+  t.assert(/hnp-card hnp-card--plan is-collapsed/.test(closedHtml),
+    'a stored closed choice reopens the plan folded');
+  t.assert(/data-hnp-card-toggle="plan" aria-expanded="false"/.test(closedHtml),
+    'and the control reports the folded state');
+  t.assert(closedHtml.indexOf('id="hnp-card-plan"') !== -1,
+    'the body stays in the DOM so aria-controls resolves (CSS hides it)');
+
+  // An unknown value is not a choice: the open default stands rather than a
+  // card nothing can unfold.
+  const junk = loadPanel({
+    storage: Object.assign(withTrip(), { td_hnp_plan_collapsed: 'folded' }),
+    bridges: bridged,
+  });
+  t.assert(junk.api.getContent().indexOf('is-collapsed') === -1,
+    'an unknown fold value falls back to open');
+
+  // The press writes the choice and folds in place (no repaint, so the card
+  // keeps its scroll position and any in-progress toolbar edit).
   const slot = mkSlot();
-  api.mount(slot);
-  const card = { folded: false, classList: { toggle(name, on) { card.folded = !!on; } } };
+  first.api.mount(slot);
+  const card = { folded: false, classList: { toggle(name, on) { if (name === 'is-collapsed') card.folded = !!on; } } };
   const toggle = {
-    getAttribute(sel) { return sel === 'data-hnp-card-toggle' ? 'chosen' : null; },
+    attrs: {},
     closest(sel) {
       if (sel === '[data-hnp-card-toggle]') return toggle;
       if (sel === '.hnp-card') return card;
       return null;
     },
-    setAttribute() {},
+    setAttribute(k, v) { toggle.attrs[k] = String(v); },
   };
   slot.clickHandler({ target: toggle });
-  t.assert(card.folded === false, 'a press on the removed chevron folds nothing');
-  t.assert(api.getContent().indexOf('is-collapsed') === -1,
-    'and no paint can render a folded card');
+  t.assert(first.win.localStorage.getItem('td_hnp_plan_collapsed') === 'closed',
+    'a press writes the folded choice to its own key (got '
+      + JSON.stringify(first.win.localStorage.getItem('td_hnp_plan_collapsed')) + ')');
+  t.assert(card.folded === true && toggle.attrs['aria-expanded'] === 'false',
+    'and folds the card in place');
+  slot.clickHandler({ target: toggle });
+  t.assert(first.win.localStorage.getItem('td_hnp_plan_collapsed') === 'open',
+    'a second press records that the plan is open again');
+  t.assert(card.folded === false && toggle.attrs['aria-expanded'] === 'true',
+    'and unfolds it');
 });
 
 tester.group('the reset action lives at the right of the \u201cOn this trip\u201d control bar', (t) => {
@@ -3985,25 +4019,30 @@ tester.group('the meal pane folds its extra actions into one ⋯ menu', (t) => {
     'pressing it again closes the menu');
 });
 
-tester.group('the panel writes no collapse preference any more', (t) => {
+tester.group('the retired collapse map stays retired — one key owns the plan fold', (t) => {
   const { api, win } = loadPanel({
     storage: withTrip(),
     bridges: { MealLibrary: mkRichLibrary(), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
   });
   const slot = mkSlot();
   api.mount(slot);
+  // The retired "collapse all" controls are still inert.
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-collapse-all]' ? {} : null) } });
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-expand-all]' ? {} : null) } });
-  // Nor does the fold button: the fold is a session view state, so a reload
-  // always starts with every card open (and a stale key can never hide one).
   const card = { classList: { toggle() {} } };
-  slot.clickHandler({ target: {
-    getAttribute: () => 'plan',
-    closest: (sel) => (sel === '.hnp-card' ? card : null),
+  const toggle = {
+    closest: (sel) => {
+      if (sel === '[data-hnp-card-toggle]') return toggle;
+      if (sel === '.hnp-card') return card;
+      return null;
+    },
     setAttribute() {},
-  } });
+  };
+  slot.clickHandler({ target: toggle });
   t.assert(win.localStorage.getItem('td_hnp_collapsed') === null,
-    'the retired collapse key is neither written nor read');
+    'the retired per-card MAP is never written');
+  t.assert(win.localStorage.getItem('td_hnp_plan_collapsed') === 'closed',
+    'the plan fold owns its own scalar key');
 });
 
 tester.group('duplicate keeps the Spanish side and the meal metadata', (t) => {

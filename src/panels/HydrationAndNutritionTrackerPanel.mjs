@@ -144,6 +144,7 @@
     fuel: 'td_hnp_plan_fuel',
     mode: 'td_hnp_plan_mode',
     sort: 'td_hnp_plan_sort',
+    planFold: 'td_hnp_plan_collapsed',
   };
   var _PREF_VALUES = {
     shopGroup: ['aisle', 'meal'],
@@ -152,6 +153,9 @@
     fuel: ['any', 'cold', 'hot'],
     mode: ['blend', 'myMealsOnly', 'recommendations'],
     sort: ['fit', 'kcal', 'name', 'lightest'],
+    // The Meal plan card's fold state. `open` is the default, so a stale or
+    // hand-edited value can never hide the plan on first load.
+    planFold: ['open', 'closed'],
   };
 
   function _readPref(kind, fallback) {
@@ -218,13 +222,13 @@
   // Was the cooking-help sheet opened? Session only, like the other view
   // choices: it is a reference the reader pulls up while deciding, not a
   // preference the next visit has to reopen.
-  // Which cards the reader has folded away (session only, keyed by card kind).
-  // Deliberately NOT a storage preference: `td_hnp_collapsed` was retired, and
-  // reading it again would let a stale value from an older build hide a card
-  // whose header the user cannot connect to it. In memory it survives every
-  // repaint — a store write must not re-open what the reader closed — and it
-  // resets on reload, which is what "session only" means elsewhere here.
-  var _cardCollapsed = {};
+  // The Meal plan card folds away so the picks and shopping list can be read
+  // without scrolling past every meal idea (user request). Only that ONE card
+  // folds; the retired per-card chevrons stay retired. The choice is a real
+  // preference under its own key — "open" / "closed" — so a reload opens the
+  // card the way the reader left it, and `td_hnp_collapsed` (the retired
+  // per-card MAP) is never read: its stale entries must not hide a card.
+  var _planFolded = _readPref('planFold', 'open') === 'closed';
   // Which ideas the Plan offers: everything the planner ranked ('blend'), only
   // the user's own meals ('myMealsOnly'), or only the bundled recommendations.
   // Filtering happens in _slotListHtml on EVERY render — see _modeAllows.
@@ -1767,17 +1771,18 @@
   /**
    * One card: a label head (title + optional meta), then the body it introduces,
    * then — at the FAR RIGHT of the head — the chevron BUTTON that folds the body
-   * away.
+   * away. Only the Meal plan card carries one (user request: the per-card
+   * chevrons stayed retired, but the plan is the long list worth folding).
    *
    * The head itself is not the control: when the whole label row was the button
    * it read as card chrome that happened to also hide things, and a click on
    * the title (to select text, or just to aim at nothing) collapsed a card. A
    * separate button says what it does, keeps the title a label, and still sits
    * on the head's right edge where a disclosure belongs. There is no
-   * "Collapse all": four cards, four buttons, one decision each.
+   * "Collapse all": one fold control, one decision.
    *
-   * The state is read at render time, so a repaint after a store write cannot
-   * re-open a card the reader closed.
+   * The state is read at render time from `td_hnp_plan_collapsed`, so a reload
+   * — not just a repaint — opens the card the way the reader left it.
    *
    * `headExtraHtml` is the card-wide CONTROL that is not a label — the
    * AUTO/MANUAL chip, which governs both sections of "On this trip" — so it
@@ -1785,13 +1790,22 @@
    * section it applies to.
    */
   function _cardHtml(kind, title, metaHtml, bodyHtml, packSyncHtml, headExtraHtml) {
-    var folded = !!_cardCollapsed[kind];
+    var foldable = kind === 'plan';
+    var folded = foldable && _planFolded;
     var toggleLabel = _t('panel.hydrationNutrition.cardToggle', 'Show or hide {card}').replace('{card}', title);
     return '<div class="hnp-card hnp-card--' + kind + (folded ? ' is-collapsed' : '') + '">' +
       '<div class="hnp-card-head">' +
         '<span class="hnp-card-title">' + _esc(title) + '</span>' +
         (metaHtml || '') +
 (headExtraHtml || '') +
+        (foldable
+          ? '<button type="button" class="hnp-card-toggle" data-hnp-card-toggle="plan"' +
+              ' aria-expanded="' + (folded ? 'false' : 'true') + '"' +
+              ' aria-controls="hnp-card-plan"' +
+              ' aria-label="' + _esc(toggleLabel) + '" title="' + _esc(toggleLabel) + '">' +
+              '<span class="hnp-card-chevron" aria-hidden="true">▾</span>' +
+            '</button>'
+          : '') +
       '</div>' +
       '<div class="hnp-card-body" id="hnp-card-' + kind + '">' + bodyHtml + (packSyncHtml || '') + '</div>' +
       '</div>';
@@ -10738,6 +10752,22 @@ function _packOpenHtml() {
       var target = event.target;
       if (!target || typeof target.closest !== 'function') return;
       var tripKey = _tripKey();
+
+      // THE MEAL PLAN CARD'S FOLD CONTROL. The state is a preference, so it is
+      // written on the press and read again at render time; the class is toggled
+      // in place (no repaint) so the card keeps its scroll position and any
+      // in-progress toolbar edit. The head title stays a label — only the
+      // chevron button folds.
+      var cardToggle = target.closest('[data-hnp-card-toggle]');
+      if (cardToggle) {
+        _planFolded = _writePref('planFold', _planFolded ? 'open' : 'closed') === 'closed';
+        var foldCard = (typeof cardToggle.closest === 'function') ? cardToggle.closest('.hnp-card') : null;
+        if (foldCard && foldCard.classList && typeof foldCard.classList.toggle === 'function') {
+          foldCard.classList.toggle('is-collapsed', _planFolded);
+        }
+        cardToggle.setAttribute('aria-expanded', _planFolded ? 'false' : 'true');
+        return;
+      }
 
       // THE MODE WRAPPER IS A HIT TARGET (user report 2026-11-22: "I cannot
       // click on <label class=\"hnp-plan-mode-wrap\">"). A <label> around a
