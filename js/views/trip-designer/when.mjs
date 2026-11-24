@@ -24,8 +24,7 @@ globalThis.tdRefreshWhenSummary = function tdRefreshWhenSummary(canvasEl) {
   try { tdRefreshWhenPaceNote(canvasEl); } catch (_) { /* best-effort */ }
   var state = tdGetState();
   var heroStart = canvasEl.querySelector('#td-hero-start');
-  var heroDay = canvasEl.querySelector('#td-hero-start-day');
-  var heroTime = canvasEl.querySelector('#td-hero-start-time');
+  var heroLabel = canvasEl.querySelector('#td-hero-start-label') || canvasEl.querySelector('#td-hero-start-day');
   var heroFix = canvasEl.querySelector('#td-hero-fix-past');
   var inspStart = canvasEl.querySelector('[data-bind="insp-sum-start"]');
 
@@ -48,18 +47,14 @@ globalThis.tdRefreshWhenSummary = function tdRefreshWhenSummary(canvasEl) {
       })();
 
       if (heroStart) heroStart.removeAttribute('hidden');
-      if (heroDay) heroDay.textContent = dayStr;
-      // TWO writers paint this time (here and tdRefreshHeroStart), so a past
-      // start must carry the SAME past statement from both — otherwise whichever
-      // ran last decided whether the pill admitted it. One key, one sentence.
-      if (heroTime) {
+      if (heroLabel) {
         var _heroTimeStr = (parts && parts.time) ? parts.time : timeStr;
         if (isPast) {
           _heroTimeStr = ((typeof tdResolveBadgeText === 'function')
             ? tdResolveBadgeText('designer.badge.pastTime', '\u23F0 Past \u2022 ')
             : '⏰ Past \u2022 ') + _heroTimeStr;
         }
-        heroTime.textContent = _heroTimeStr;
+        heroLabel.textContent = [dayStr, _heroTimeStr].filter(Boolean).join(' · ');
       }
 
       if (heroStart) {

@@ -603,9 +603,8 @@ globalThis.tdRefreshHeroChips = function tdRefreshHeroChips(canvasEl, state) {
 globalThis.tdRefreshHeroStart = function tdRefreshHeroStart(canvasEl, state) {
   if (!canvasEl || !state) return;
   var badge = canvasEl.querySelector('#td-hero-start');
-  var dayEl = canvasEl.querySelector('#td-hero-start-day');
-  var timeEl = canvasEl.querySelector('#td-hero-start-time');
-  if (!badge || !dayEl || !timeEl) return;
+  var labelEl = canvasEl.querySelector('#td-hero-start-label') || canvasEl.querySelector('#td-hero-start-day');
+  if (!badge || !labelEl) return;
   var valid = false;
   if (window.TripSummaryChips && typeof window.TripSummaryChips.formatStartBadge === 'function') {
     valid = !!window.TripSummaryChips.formatStartBadge(state.startDate);
@@ -614,8 +613,7 @@ globalThis.tdRefreshHeroStart = function tdRefreshHeroStart(canvasEl, state) {
   }
   if (valid) {
     var parts = tdHeroStartParts(state.startDate);
-    dayEl.textContent = parts.day;
-    timeEl.textContent = parts.time;
+    labelEl.textContent = [parts.day, parts.time].filter(Boolean).join(' · ');
     badge.hidden = false;
     // User request: start in the past → tint the hero badge red + fix btn
     var isPast = tdWhenStartIsPast(state);
