@@ -286,6 +286,10 @@ async function runTests() {
       'check-in state comes from the shared store');
     t.assert(/at-insp-panel/.test(mjsSrc) && /role="region"/.test(mjsSrc),
       'uses the shared inspector panel chrome with a region role');
+    // The inspector's sunlight row is the LAST-HOUR warning, not the card's
+    // six-hour heads-up (user request 2026-11-24).
+    t.assert(/renderTrailSunWarningHtml\(\{[\s\S]*?maxSunsetLeftMins:\s*60[\s\S]*?goldenHourNote:\s*true/.test(mjsSrc),
+      'the sun row asks for the last-hour window and the golden-hour note');
   });
 
   await tester.group('2. Reachability — both canonical discovery paths resolve', (t) => {
