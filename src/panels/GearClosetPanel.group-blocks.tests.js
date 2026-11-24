@@ -49,6 +49,27 @@ test('the grid render wraps each leaf group\'s cards in its own block', () => {
     'the group header is never placed inside the card block');
 });
 
+test('the table group band carries a hover-revealed select-all checkbox', () => {
+  assert.match(PANEL, /<td class="gc-group-row-cb"><input type="checkbox" class="gc-item-checkbox gc-group-checkbox"/,
+    'the group row starts with a checkbox cell in the item checkbox column');
+  assert.match(PANEL, /data-gc-group-check="1"/,
+    'the band control is identifiable apart from an item checkbox');
+  assert.match(PANEL, /<td colspan="7" class="gc-group-hdr-cell"/,
+    'the header cell takes the remaining seven columns so the row still sums to eight');
+  assert.match(PANEL, /function _groupItemRows\(groupRow\)/,
+    'the band resolves its own descendant item rows');
+  assert.match(PANEL, /function syncGroupCheckboxes\(\)/,
+    'its checked/indeterminate state follows those rows');
+  assert.match(PANEL, /if \(targetCb\.classList && targetCb\.classList\.contains\('gc-group-checkbox'\)\)/,
+    'ticking it selects the group instead of being read as an item index');
+  assert.match(CSS, /\.gc-group-row \.gc-group-checkbox \{ opacity: 0; \}/,
+    'the control is hidden until the band is hovered, like an item checkbox');
+  assert.match(CSS, /\.gc-group-row:hover \.gc-group-checkbox/,
+    'hover is the reveal');
+  assert.match(CSS, /\.gc-group-row \.gc-group-checkbox:indeterminate/,
+    'a partial selection stays visible');
+});
+
 test('a group block is a full-width grid item with its own card grid', () => {
   const block = CSS.slice(CSS.indexOf('.gc-group-cards {'), CSS.indexOf('.gc-group-cards:empty'));
   assert.ok(block.length > 80, 'the block rule exists');

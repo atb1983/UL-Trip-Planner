@@ -1757,7 +1757,24 @@
 .gc-group-hdr .gc-add-in-group { flex: 0 0 auto; margin-left: 0; }
 .gc-group-hdr .gc-group-toggle { margin-left: auto; }
 .gc-group-row td { padding: 0 !important; }
+/* Group select-all: same hover-reveal contract as an item row's checkbox. It
+   sits in the table's checkbox column so the band's label lines up with the
+   item rows' content. Kept visible when it states a whole/partial selection. */
+.gc-group-row .gc-group-checkbox { opacity: 0; }
+.gc-group-row:hover .gc-group-checkbox,
+.gc-group-row:focus-within .gc-group-checkbox,
+.gc-group-row .gc-group-checkbox:checked,
+.gc-group-row .gc-group-checkbox:indeterminate,
+.gc-group-row .gc-group-checkbox:focus-visible { opacity: 1; }
+.gc-group-row > td.gc-group-row-cb {
+  width: 36px; padding: 0 0 0 10px !important;
+  vertical-align: middle; text-align: center;
+  background: rgba(255, 255, 255, 0.038) !important;
+}
+.gc-group-row:hover > td.gc-group-row-cb { background: rgba(255, 255, 255, 0.06) !important; }
+.gc-group-row.gc-group-collapsed > td.gc-group-row-cb { background: rgba(255, 255, 255, 0.075) !important; }
 .gc-group-row:hover td { background: transparent !important; box-shadow: none !important; }
+.gc-group-row:hover > td.gc-group-row-cb { background: rgba(255, 255, 255, 0.06) !important; }
 .gc-table tbody tr.gc-group-row:nth-child(even) { background: transparent; }
 /* Same treatment as the grid header, expressed as a table row: a section band
    with a tint mark, a hairline underneath, and nothing shouting. */
