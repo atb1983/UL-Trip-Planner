@@ -92,7 +92,7 @@
  * Run: node scripts/audit-gear-parity.mjs   (exit 0 = no drift)
  *      npm run audit:gear-parity            (same; in check:all / check:gates)
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
@@ -420,16 +420,19 @@ export function compareScenario(input) {
   const panelExtra = panelNames.filter((n) => planNames.indexOf(n) === -1);
   const packExtra = packNames.filter((n) => packPlanNames.indexOf(n) === -1);
   // ═══ THE SIBLING HALF ═══
-  // The two surfaces, compared to EACH OTHER. Only the OWNED half FAILS:
+  // The two surfaces, compared to EACH OTHER. The OWNED half fails here:
   // `packOwned` is what the pack's rows would pack because the user's own
   // closet answered the layer (a promoted `_closetMatch`), and THAT item is not
   // a matter of catalog policy — the optimizer must answer the same layer with
   // it (its chips) and list it in its Pack Summary. A catalog-vs-catalog
-  // difference is REPORTED instead (`packPickDiffs`): the pack's detector picks
-  // one item per layer by its own rule while the simulator projects through
-  // `selectStrategyItems`, so the two can name different members of the same
-  // layer's catalog answer without either lying about the engine — a pick-policy
-  // question for §13, not a drift.
+  // difference (`packPickDiffs`) is classified here and FAILS at the CLI when
+  // its SECTION is not recorded: the pack's detector picks one item per layer by
+  // its own rule while the simulator projects through `selectStrategyItems`, so
+  // the two can name different members of the same layer's catalog answer — a
+  // pick-policy question for §13 (user request 2026-11-24: "make the parity
+  // audit fail, not just report, when the checklist and optimizer name
+  // different items for the same section"). The recorded legacy set lives in
+  // `scripts/gear-parity-pick-baseline.json`; anything outside it FAILS.
   //
   // Three exemptions, all documented. `summaryInScope === false` marks a
   // category whose intake rows the simulator's Pack Summary drops BY CONTRACT
@@ -817,13 +820,24 @@ export function packNamesFor(sb, scenario) {
  *  just the rows the user's OWN closet answered (a promoted `_closetMatch`),
  *  which is the half the sibling comparison fails on — see the header. */
 export function packPackedNamesFor(sb, scenario, ownedOnly) {
-  const names = [];
+  return packPackedEntriesFor(sb, scenario, ownedOnly).map((e) => e.name);
+}
+
+/** The same rows WITH the layer each pack row answers — the SECTION a pick-diff
+ *  is reported against. A name alone cannot say whether the two surfaces are
+ *  arguing about the same column, and "different items for the same section" is
+ *  the agreement this gate owns. */
+export function packPackedEntriesFor(sb, scenario, ownedOnly) {
+  const out = [];
+  const seen = new Set();
   for (const r of packRowsFor(sb, scenario)) {
     if (!r.packs) continue;
     if (ownedOnly && !r.owned) continue;
-    if (names.indexOf(r.packs) === -1) names.push(r.packs);
+    if (seen.has(r.packs)) continue;
+    seen.add(r.packs);
+    out.push({ name: r.packs, layer: r.layer || '?' });
   }
-  return names;
+  return out;
 }
 
 /** Names in `a` that `b` does not have — the informative half of a severity
@@ -897,6 +911,10 @@ export async function runGearParityAudit() {
   let packedCompared = 0;
   let pickDiffs = 0;
   const pickDiffExamples = [];
+  // The SECTION set the CLI gate judges: one key per (category, shape, band,
+  // weather, mode, pack layer) where the two surfaces named different items.
+  const pickDiffSections = new Set();
+  const pickDiffSectionNames = {};
 
   for (const scenario of scenarios) {
     const band = GK.bandForTemp(scenario.temp);
@@ -930,6 +948,7 @@ export async function runGearParityAudit() {
     const packNames = packNamesFor(pack, scenario);
     const packPacked = packPackedNamesFor(pack, scenario);
     const packOwned = packPackedNamesFor(pack, scenario, true);
+    const packedEntries = packPackedEntriesFor(pack, scenario);
     // Why the sibling half may be skipped for this scenario — both are inputs
     // the two surfaces were never given in common: the pack's detector has no
     // mode (it answers the RECOMMENDED plan while an Ultralight scenario asks
@@ -1027,6 +1046,11 @@ export async function runGearParityAudit() {
     for (const n of verdict.packPickDiffs) {
       const line = scenario.cat + ': ' + n;
       if (pickDiffExamples.indexOf(line) === -1 && pickDiffExamples.length < 8) pickDiffExamples.push(line);
+      const entry = packedEntries.filter((e) => e.name === n)[0] || { layer: '?' };
+      const section = scenario.cat + '::' + scenario.shape + '::' + band + '::'
+        + scenario.weather.key + '::' + scenario.mode + '::' + entry.layer;
+      pickDiffSections.add(section);
+      if (!pickDiffSectionNames[section]) pickDiffSectionNames[section] = n;
     }
     if (verdict.drift) {
       notes.push(label
@@ -1075,7 +1099,30 @@ export async function runGearParityAudit() {
     packedCompared,
     pickDiffs,
     pickDiffExamples,
+    pickDiffSections: [...pickDiffSections].sort(),
+    pickDiffSectionNames,
   };
+}
+
+// The recorded legacy set of pick-difference SECTIONS (§13). A checkout with no
+// file has an EMPTY set, so every difference fails — the gate fails closed, and
+// "I forgot the baseline" is a red gate rather than a silent exemption.
+export const PICK_BASELINE_FILE = join(ROOT, 'scripts', 'gear-parity-pick-baseline.json');
+
+export function loadPickBaseline(file = PICK_BASELINE_FILE) {
+  try {
+    const parsed = JSON.parse(readFileSync(file, 'utf8'));
+    return new Set(Array.isArray(parsed.sections) ? parsed.sections : []);
+  } catch (_) {
+    return new Set();
+  }
+}
+
+/** The sections NOT excused by the baseline — the ones that fail the gate. Pure,
+ *  so the CLI branch is tested by value rather than trusted by eye. */
+export function pickBaselineGaps(sections, baseline) {
+  const have = baseline instanceof Set ? baseline : new Set(baseline || []);
+  return (sections || []).filter((s) => !have.has(s));
 }
 
 /**
@@ -1164,15 +1211,47 @@ async function main() {
     + ' OWNED pack row item(s) against the optimizer for the SAME weather — the pack named '
     + result.siblingDrift + ' it never answers with, and ' + result.summaryDrift
     + ' its simulated Pack Summary does not list (that summary is a GEAR list: intake drops by contract)');
-  // Reported, never failed — and stated for what it measures: this is the RAW
-  // detector's per-layer pick against the simulator's projection. The Gear Pack
-  // widget projects its own rows through `selectStrategyItems` before it paints
-  // them, so a difference here is not necessarily one the user can see; it is
-  // the pack-side policy half worth knowing (§13).
+  // BLOCKING — by SECTION, not by count. This is the RAW detector's per-layer
+  // pick against the simulator's answer; a difference is "two surfaces name
+  // different items for the same section", which is exactly what this gate owns
+  // (user request 2026-11-24). The recorded legacy set is a FILE, not a magic
+  // number: a NEW section fails, and so does a fresh checkout that ships no
+  // baseline. `--write-pick-baseline` records the current set deliberately.
+  const pickBaseline = loadPickBaseline();
+  if (process.argv.includes('--write-pick-baseline')) {
+    writeFileSync(PICK_BASELINE_FILE, JSON.stringify({
+      note: 'Recorded legacy pick-policy differences (audit:gear-parity §13). A NEW section FAILS the gate; regenerate deliberately with --write-pick-baseline.',
+      sections: result.pickDiffSections,
+    }, null, 2) + '\n');
+    console.log('[audit:gear-parity] recorded ' + result.pickDiffSections.length + ' pick-diff section(s) in ' + PICK_BASELINE_FILE);
+  }
+  const baselineNow = process.argv.includes('--write-pick-baseline') ? loadPickBaseline() : pickBaseline;
+  const unrecordedPicks = pickBaselineGaps(result.pickDiffSections, baselineNow);
   console.log('[audit:gear-parity] catalog picks the pack\'s DETECTOR would pack and the optimizer answers differently: '
-    + result.pickDiffs + ' (reported, never failed — the detector picks one item per layer by its own rule'
-    + ' and the widget then projects its rows through selectStrategyItems; §13)');
-  for (const ex of result.pickDiffExamples) console.log('  · ' + ex);
+    + result.pickDiffs + ' pick(s) across ' + result.pickDiffSections.length + ' section(s) — '
+    + (result.pickDiffSections.length - unrecordedPicks.length) + ' recorded legacy (§13), '
+    + unrecordedPicks.length + ' UNRECORDED (the gate fails on these)'
+    + (process.argv.includes('--list-picks') ? '' : ' · --list-picks lists every section'));
+  if (process.argv.includes('--list-picks')) {
+    for (const s of result.pickDiffSections) {
+      console.log('  ' + (baselineNow.has(s) ? '·' : '✗') + ' ' + s + ' → pack packs '
+        + JSON.stringify(result.pickDiffSectionNames[s]));
+    }
+  } else {
+    for (const ex of result.pickDiffExamples) console.log('  · ' + ex);
+  }
+  if (unrecordedPicks.length) {
+    console.error('');
+    console.error('✗ audit:gear-parity: ' + unrecordedPicks.length
+      + ' section(s) where the checklist and the optimizer name different items, not in the recorded baseline:');
+    for (const s of unrecordedPicks) {
+      console.error('  - ' + s + ' → the pack packs ' + JSON.stringify(result.pickDiffSectionNames[s])
+        + ', the optimizer answers this section with different item(s)');
+    }
+    console.error('  One source of truth: make the pack ask the same policy as the optimizer,');
+    console.error('  or record the section deliberately with --write-pick-baseline (and say why).');
+    process.exit(1);
+  }
   console.log('[audit:gear-parity] severity splits reported, not failed (classic bare token vs forecast magnitude): '
     + result.severitySplits.length);
 
@@ -1211,7 +1290,8 @@ async function main() {
     process.exit(1);
   }
 
-  console.log('✓ audit:gear-parity: every catalog item either surface names is inside the engine plan for its own input.');
+  console.log('✓ audit:gear-parity: every catalog item either surface names is inside the engine plan for its own input,');
+  console.log('  and every pick-difference section is one the baseline records.');
 
   if (result.severitySplits.length) {
     // Reported, never failed (see the header). Capped: 60-odd full plan dumps
