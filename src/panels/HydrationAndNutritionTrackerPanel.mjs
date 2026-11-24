@@ -4702,6 +4702,12 @@
       // one ⋯ — so the layout choice lives here too, on the shared state.
       '<div class="hnp-menu-label">' + _esc(_t('panel.hydrationNutrition.shopMenuView', 'View')) + '</div>' +
       _viewRadiosHtml() +
+      '<div class="hnp-menu-sep" role="separator"></div>' +
+      // Plan options live here now (user request): the two switches are
+      // choices about how the plan is built, not filters on the meal list, and
+      // the plan's ⋯ is where the plan's own standing choices belong.
+      '<div class="hnp-menu-label">' + _esc(_t('panel.hydrationNutrition.planOptions', 'Plan options')) + '</div>' +
+      _planTogglesHtml() +
       '<div class="hnp-menu-sep" role="separator"></div>';
     if (hiddenCount) {
       h += item('data-hnp-restore-hidden="1"', _hnpUiIcon('undo','↺'),
@@ -4866,7 +4872,6 @@
         '</select>' +
       '</label>' +
       '</div>' +
-      _planTogglesHtml() +
       '</div>';
     // The cooking reference is NOT here: it moved to the hero, beside the
     // primary action (user request), and it opens as a dialog rather than a
@@ -4887,13 +4892,19 @@
   }
 
   /**
-   * The plan's two switches, under the filters.
+   * The plan's two switches, inside the meals hero's ⋯ menu.
    *
    * They are SWITCHES, not chips: each one is a standing choice about what the
    * list is allowed to offer, so `role="switch"` + `aria-checked` is the
    * contract a screen reader announces, and the track/knob shows the same
    * state without colour. The hint is a title on the whole control; the
    * visible label is the switch's accessible name, so no icon-only control.
+   *
+   * They moved OUT of the filter row (user request: move the plan toggles into
+   * the ⋯ menu): four filter controls plus two standing switches in one strip
+   * read as six peers, and these two are not filters over the current list —
+   * they are choices about how the plan is built, which is what the menu is
+   * for. `_heroMenuHtml` is their one home; nothing renders this group twice.
    */
   function _planTogglesHtml() {
     var toggle = function (attr, on, label, hint) {
