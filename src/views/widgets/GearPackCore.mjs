@@ -6636,6 +6636,13 @@ function _scanTripTemps(dayArr, draft) {
   function _accessorySubForName(row) {
     var nm = String((row && (row._name || row.name || row.item)) || '').toLowerCase();
     if (!nm) return '';
+    var tax = _tax();
+    if (tax && typeof tax.accessorySubForName === 'function') {
+      try {
+        var sub = tax.accessorySubForName(nm);
+        if (sub) return sub;
+      } catch (_) { /* fall through to the local copy */ }
+    }
     if (/\b(buffs?|neck gaiters?|neck warmers?|neck tubes?|bandanas?|scarves?|scarfs?|snoods?)\b/.test(nm)) return 'Neck';
     if (/\b(hats?|beanies?|bennies?|caps?|balaclavas?|headbands?|visors?|toques?|sombreros?|helmets?)\b/.test(nm)) return 'Head';
     return '';
@@ -6643,47 +6650,81 @@ function _scanTripTemps(dayArr, draft) {
 
   function _rowSub(row, isMissing, canonSubs) {
     if (!row || !canonSubs || !canonSubs.length) return null;
+    var match = function (name) {
+      var n = String(name == null ? '' : name).trim().toLowerCase();
+      if (!n) return null;
+      for (var i = 0; i < canonSubs.length; i++) {
+        if (String(canonSubs[i]).toLowerCase() === n) return canonSubs[i];
+      }
+      return null;
+    };
+    // ROLE FIRST. A row's section is the ROLE the trip asked for, not the
+    // stored filing it happens to carry: a fleece filed under 'Active Layer'
+    // is the trip's Static layer, and a shoes recommendation matched to a
+    // closet item filed 'Socks' is still the Shoes row. Reading the stored
+    // caption first put both of those in the SAME section as a different-role
+    // row, which is how Clothing › Active Layer showed two recommendations and
+    // Socks showed socks plus a shoe (user report 2026-11-24: "don't recommend
+    // multiple items for the same subcategory"). The stored filing is still
+    // the FALLBACK when the role names no section of its category.
+    var cls = (row._layer && row._layer.cls) || (isMissing ? '' : (_layer(row).cls || ''));
+    // The three accessory filing targets share one role, so the NAME decides
+    // between Head, Neck and the general bucket.
+    if (cls === 'acc' || cls === 'accessory') {
+      var accHit = match(_accessorySubForName(row));
+      if (accHit) return accHit;
+    }
+    // A tag that names one of this category's own subs is an explicit filing
+    // statement (Other > Electronics): keep it ahead of the role mapping.
+    var tagHit = match(_declaredSubFromTags(row, _catOfItem(row)));
+    if (tagHit) return tagHit;
+    var roleHit = match(LAYER_CLS_SUB[cls]);
+    if (roleHit) return roleHit;
+    // Last: the item's own stored subcategory, for roles this category names
+    // no section for (legacy rows, kit categories).
     var cap = _subCaption(row) || '';
     if (cap) {
       var tokens = cap.split('·');
       for (var ti = 0; ti < tokens.length; ti++) {
-        var tok = String(tokens[ti]).trim().toLowerCase();
-        if (!tok) continue;
-        for (var si = 0; si < canonSubs.length; si++) {
-          if (tok === String(canonSubs[si]).toLowerCase()) return canonSubs[si];
-        }
-      }
-    }
-    // Prefer an explicitly attached layer (missing rows carry LAYERS.*, and
-    // ghost-packed rows re-attach the missing row's layer on reconstruction)
-    // so bucketing matches the recommendation that produced the row; fall
-    // back to the name heuristic for ordinary owned items.
-    // A tag that names one of this category's own subs is a filing statement
-    // (Other > Electronics): it buckets the row under that sub instead of
-    // leaving it flat beside an "empty" Electronics section.
-    var tagSub = _declaredSubFromTags(row, _catOfItem(row));
-    if (tagSub) {
-      for (var tsi = 0; tsi < canonSubs.length; tsi++) {
-        if (String(canonSubs[tsi]).toLowerCase() === tagSub.toLowerCase()) return canonSubs[tsi];
-      }
-    }
-    var cls = (row._layer && row._layer.cls) || (isMissing ? '' : (_layer(row).cls || ''));
-    if (cls === 'acc' || cls === 'accessory') {
-      var accSub = _accessorySubForName(row);
-      if (accSub) {
-        for (var aci = 0; aci < canonSubs.length; aci++) {
-          if (String(canonSubs[aci]).toLowerCase() === accSub.toLowerCase()) return canonSubs[aci];
-        }
-      }
-    }
-    var lbl = LAYER_CLS_SUB[cls];
-    if (lbl) {
-      var ll = lbl.toLowerCase();
-      for (var sj = 0; sj < canonSubs.length; sj++) {
-        if (ll === String(canonSubs[sj]).toLowerCase()) return canonSubs[sj];
+        var capHit = match(tokens[ti]);
+        if (capHit) return capHit;
       }
     }
     return null;
+  }
+
+  // ONE RECOMMENDATION PER SUBCATEGORY (user request 2026-11-24). The trip's
+  // plan can badge two owned items whose roles both land in the same visible
+  // section; showing both reads as two answers to one question. The user's own
+  // packed rows are never dropped (presence is their statement) — only the
+  // unpresented recommendation rows compete, and the engine's pick wins a tie
+  // over an unselected EXTRA. Rows with no section are left alone (nothing to
+  // compare them by).
+  function gearPackOnePerSub(rows, opts) {
+    if (!Array.isArray(rows) || !rows.length) return Array.isArray(rows) ? rows : [];
+    var o = opts || {};
+    if (typeof o.subOf !== 'function') return rows;
+    var isPresent = typeof o.isPresent === 'function' ? o.isPresent : function () { return false; };
+    var isPick = typeof o.isPick === 'function' ? o.isPick : function () { return false; };
+    var best = {};
+    var out = [];
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (!r) continue;
+      if (isPresent(r)) { out.push(r); continue; }
+      var sub = o.subOf(r);
+      if (!sub) { out.push(r); continue; }
+      var key = _catOfItem(r) + '::' + sub;
+      var score = (isPick(r) ? 2 : 0) + (r._badge ? 1 : 0);
+      if (!Object.prototype.hasOwnProperty.call(best, key)) {
+        best[key] = { score: score, at: out.length };
+        out.push(r);
+      } else if (score > best[key].score) {
+        out[best[key].at] = r;
+        best[key].score = score;
+      }
+    }
+    return out;
   }
 
   // Match a missing-row recommendation to its GearKit SUGGEST entry (exact
@@ -10343,4 +10384,4 @@ try {
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
 export { packCapacityL, gearPackIsSimulatorSurface, gearPackStorageKey, _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, gearPackListGeneration, _itemVisual, _derivedHydrationGlyph, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _strategyModeWeights, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode,    gearPackPlanSyncState,
-    gearPackVisibleRecommendations, gearPackChecklistProgress, gearPackChecklistSignature, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _gearPackFrozen, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _planBaseKeyOf, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackDropOutOfShapePlanRows, gearPackPackedKeySet, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackSimulatedRow, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackRowFit, gearPackLighterSwaps, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _roleCaption, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate, gearItemNote, gearSetItemNote, gearPackRecommendationLock, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackRememberRecommendationInputs };
+    gearPackVisibleRecommendations, gearPackOnePerSub, gearPackChecklistProgress, gearPackChecklistSignature, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _gearPackFrozen, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _planBaseKeyOf, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackDropOutOfShapePlanRows, gearPackPackedKeySet, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackSimulatedRow, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackRowFit, gearPackLighterSwaps, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _roleCaption, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate, gearItemNote, gearSetItemNote, gearPackRecommendationLock, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackRememberRecommendationInputs };

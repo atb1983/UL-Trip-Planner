@@ -524,6 +524,45 @@ const IMPORT_CATEGORY_RULES = Object.freeze([
 
 /** Lowercase a category cell for matching: emoji, underscores and repeated
  *  whitespace are separators, not part of the word. */
+// The three Clothing accessory filing targets share the engine's one `acc`
+// role, so the item's own NAME is what chooses between them: a beanie is
+// headwear, a buff is neckwear, and anything else (eyewear) keeps the general
+// bucket. ONE owner: the import rules below, the pack's sectioning and the
+// one-pass store heal all ask this function.
+const ACCESSORY_NECK_RE = /\b(buffs?|neck gaiters?|neck warmers?|neck tubes?|bandanas?|scarves?|scarfs?|snoods?)\b/i;
+const ACCESSORY_HEAD_RE = /\b(hats?|beanies?|bennies?|caps?|balaclavas?|headbands?|visors?|toques?|sombreros?|helmets?)\b/i;
+function accessorySubForName(name) {
+  const s = String(name == null ? '' : name);
+  if (!s) return '';
+  if (ACCESSORY_NECK_RE.test(s)) return 'Neck';
+  if (ACCESSORY_HEAD_RE.test(s)) return 'Head';
+  return '';
+}
+
+/**
+ * Replace the SUB half of a stored subcategory value, keeping the parent and
+ * the value's shape (array stays an array, ';'-joined stays a string). This is
+ * the WRITE side of the Head/Neck split: rows filed 'Clothing 🧥>Accessories'
+ * before the split are retargeted to the sibling sub their name names, never
+ * re-parented (`reparentSubcategoryValue` owns that separate move).
+ */
+function retargetSubcategoryValue(value, toSub) {
+  const target = String(toSub == null ? '' : toSub).trim();
+  if (!target) return value;
+  const one = (s) => {
+    const str = String(s == null ? '' : s);
+    const gt = str.lastIndexOf('>');
+    if (gt < 0) return str;
+    const sub = str.slice(gt + 1).trim();
+    return sub ? (str.slice(0, gt + 1) + target) : str;
+  };
+  if (Array.isArray(value)) return value.map(one).filter(Boolean);
+  if (typeof value === 'string' && value.trim()) {
+    return value.split(';').map(one).filter(Boolean).join(';');
+  }
+  return value;
+}
+
 function _importLabel(raw) {
   return String(raw == null ? '' : raw)
     .replace(/\p{Extended_Pictographic}/gu, ' ')
@@ -929,6 +968,8 @@ const GearTaxonomy = {
   normalizeActivityToken,
   normalizeActivityValue,
   classifyImportCategory,
+  accessorySubForName,
+  retargetSubcategoryValue,
   resolveCategory,
   isCanonical,
   label,

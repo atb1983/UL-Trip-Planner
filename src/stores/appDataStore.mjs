@@ -356,6 +356,32 @@ var appDataStore = (function () {
           item.subcategory = after;
           changed = true;
         }
+        // The Head/Neck split: a hat or buff filed in the general Clothing
+        // accessory bucket is retargeted to the sibling sub its NAME names
+        // (user request: the new Head/Neck subcategories must be used, not
+        // left empty beside a closet full of Accessories rows). Only rows that
+        // are still in the GENERAL bucket move, and only in Clothing — a
+        // deliberate Head/Neck filing is never second-guessed.
+        if (typeof tax.accessorySubForName === 'function'
+          && typeof tax.retargetSubcategoryValue === 'function') {
+          var accSub = tax.accessorySubForName(item.name || item.item || '');
+          if (accSub) {
+            var tokens = Array.isArray(item.subcategory)
+              ? item.subcategory : String(item.subcategory).split(';');
+            var allGeneral = tokens.length > 0 && tokens.every(function (tok) {
+              var parts = String(tok).split('>');
+              return (parts[parts.length - 1] || '').trim().toLowerCase() === 'accessories';
+            });
+            var catKey = tax.normalizeCategory(item.category);
+            if (allGeneral && catKey === 'Clothing') {
+              var moved = tax.retargetSubcategoryValue(item.subcategory, accSub);
+              if (JSON.stringify(item.subcategory) !== JSON.stringify(moved)) {
+                item.subcategory = moved;
+                changed = true;
+              }
+            }
+          }
+        }
       }
       // Backpack-as-gear: the second half of the same vocabulary pass. A
       // backpack was stored as `Essentials 🧭>Pack` and displayed as its own

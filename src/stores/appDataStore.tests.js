@@ -414,6 +414,11 @@ function loadStore(storage, returnSandbox) {
       { name: 'Already Static', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Static' },
       { name: 'Other Sub', category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Tent' },
       { name: 'No Sub', category: 'Other' },
+      // The Head/Neck split: rows still in the general Clothing accessory
+      // bucket move to the sibling their name names; eyewear keeps Accessories.
+      { name: 'Blue Hat Bennie - Merino', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories' },
+      { name: 'Merino Buff', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories' },
+      { name: 'Red Sunglasses', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories' },
     ];
     t.assert(store.healGearSubcategories(items) === true, 'the heal reports a change when any item is dirty');
     t.assert(items[0].subcategory === 'Clothing 🧥>Static', 'a string token is rewritten, parent preserved');
@@ -424,6 +429,10 @@ function loadStore(storage, returnSandbox) {
     t.assert(items[3].subcategory === 'Clothing 🧥>Static', 'a value already renamed is untouched (idempotent)');
     t.assert(items[4].subcategory === 'Shelter ⛺>Tent', 'a subcategory the taxonomy does not own is left alone');
     t.assert(!('subcategory' in items[5]), 'an item with no subcategory gains none');
+    t.assert(items[6].subcategory === 'Clothing 🧥>Head', 'a beanie leaves the general bucket for Head');
+    t.assert(items[7].subcategory === 'Clothing 🧥>Neck', 'a buff leaves it for Neck');
+    t.assert(items[8].subcategory === 'Clothing 🧥>Accessories',
+      'eyewear keeps the general accessory filing (it is neither head nor neck)');
     t.assert(store.healGearSubcategories(items) === false,
       'a second pass reports no change (clean loads never rewrite storage)');
     t.assert(store.healGearSubcategories(null) === false && store.healGearSubcategories('nope') === false,
