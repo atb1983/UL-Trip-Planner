@@ -2151,7 +2151,7 @@ var AT_HERO_TEMPLATE = `
            spent a whole row saying it a second time. -->
       <div class="at-wrap-footer-actions">
         <button type="button" class="at-wrap-btn-primary" id="at-wrap-btn-dashboard" data-at-wrap-action="dashboard" data-i18n-aria-label="at.wrap.dashboardAria" aria-label="Return to Dashboard">
-          <span aria-hidden="true">🏠</span> <span data-i18n="wrapHub.footer.dashboardCta">RETURN TO DASHBOARD</span> <span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg></span>
+          <span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V21h14V9.5"></path><path d="M9 21v-6h6v6"></path></svg></span> <span data-i18n="wrapHub.footer.dashboardCta">RETURN TO DASHBOARD</span> <span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg></span>
         </button>
       </div>
     </div>
