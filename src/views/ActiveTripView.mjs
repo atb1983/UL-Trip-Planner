@@ -22837,12 +22837,30 @@ function atReviewHazards() {
   // shared confirm dialog renders title as the bold heading and sub as the
   // muted caption; severity + time feed the tier badge and the time chip.
   var toItem = function (h) {
+    var t = h.time || '';
+    if (!t) {
+      try {
+        if (typeof window !== 'undefined' && window.WeatherHazards &&
+            typeof window.WeatherHazards.hazardTimeLabel === 'function' &&
+            (h.whenMs != null || h.dateKey || h.dateISO)) {
+          t = String(window.WeatherHazards.hazardTimeLabel(h) || '');
+        } else if (h.whenMs != null && isFinite(Number(h.whenMs))) {
+          var _td2 = new Date(Number(h.whenMs));
+          var _days2 = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+          var _mons2 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+          var _hh2 = String(_td2.getHours());
+          var _mi2 = String(_td2.getMinutes());
+          t = _days2[_td2.getDay()] + ' ' + _mons2[_td2.getMonth()] + ' ' + _td2.getDate()
+            + ' · ' + (_hh2.length < 2 ? '0' + _hh2 : _hh2) + ':' + (_mi2.length < 2 ? '0' + _mi2 : _mi2);
+        }
+      } catch (_) { /* best-effort */ }
+    }
     return {
       name: h.title || h.name,
       title: h.title || h.name,
       sub: h.sub || '',
       severity: h.severity || 'med',
-      time: h.time || '',
+      time: t,
       dayKey: h.dayKey || '',
       emoji: h.emoji || (h.severity === 'high' ? '\uD83D\uDEA9' : '\u26A0\uFE0F')
     };
