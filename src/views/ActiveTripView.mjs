@@ -5517,16 +5517,47 @@ function atPreDeployDeprecated() {
  * Reads the SAME planned-end owner every surface uses (`atTripEndMs`, backed by
  * `tdTripEndDate` when present), so this cannot disagree with the conditions
  * band or the overdue banner about when the trip ended. Returns false when the
- * draft is not sized (`durationDays` absent), because then there is no end to
- * be past; the start-only copy still applies.
+ * draft is not sized at all, because then there is no end to be past; the
+ * start-only copy still applies.
  */
 function atPreDeployWindowPassed() {
   try {
     if (!atPreDeployDeprecated()) return false;
     var draft = atReadTripDraft() || atReadRawTripDraft() || {};
-    var endMs = atTripEndMs(draft);
+    var endMs = atDraftWindowEndMs(draft);
     return isFinite(endMs) && endMs > 0 && endMs < Date.now();
   } catch (_) { return false; }
+}
+
+/**
+ * The planned end the stale-window question can actually use.
+ *
+ * `atTripEndMs` sizes a window from `durationDays`. A draft restored from a
+ * server round-trip can keep `durationDays: null` while carrying the length it
+ * was authored in (`durationHours`), and that shape made a trip whose start AND
+ * end were both gone read as start-only: the banner said "update the start
+ * time" about a trip that no longer exists. Normalise the one fallback the
+ * other window readers accept (`WeatherHazards.tripWindowFromDraft` does the
+ * same for sub-day plans) and ask the SAME canonical end owner. A draft with
+ * neither field still answers 0 — its end is genuinely unknowable, and the
+ * start-only copy is the honest one there.
+ */
+function atDraftWindowEndMs(draft) {
+  var d = draft || {};
+  var endMs = atTripEndMs(d);
+  if (endMs) return endMs;
+  var days = Number(d.durationDays);
+  if (!isFinite(days) || days <= 0) {
+    var hours = Number(d.durationHours);
+    if (!isFinite(hours) || hours <= 0) return 0;
+    days = hours / 24;
+  }
+  var sized = {};
+  for (var k in d) {
+    if (Object.prototype.hasOwnProperty.call(d, k)) sized[k] = d[k];
+  }
+  sized.durationDays = days;
+  return atTripEndMs(sized);
 }
 
 // Active-trip overdue guard (user request): a trip whose state is 'active'

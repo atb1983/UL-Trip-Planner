@@ -20690,6 +20690,34 @@ tester.group('Group 41-B — deprecated pre-deploy trip surfaces a stale-start w
     return r.toLowerCase().indexOf('window has passed') !== -1;
   }), 'the deploy-confirm reason names the whole window, not just the start');
 
+  // A draft restored from a server round-trip can keep `durationDays: null`
+  // while carrying its length as `durationHours`. The window question must
+  // still see the end those hours describe — the start-only copy here told a
+  // user to update the start time of a trip that was already over.
+  sb.window.atClearActiveTripState();
+  sb.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }));
+  sb.window.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({
+      origin: 'Sierra', activity: 'walk', intensity: 'low', durationHours: 2.4,
+      startDate: new Date(Date.now() - 3 * 86400000).toISOString(),
+    }));
+  sb.window.tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
+  tester.assert(sb.window.atPreDeployWindowPassed() === true,
+    'an hours-sized draft whose start and end both passed reports the whole window');
+  const hoursBinds = {};
+  sb.window.atUpdateDeprecatedBanner({ querySelector: function (sel) {
+    const m = /\[data-bind="([^"]+)"\]/.exec(sel);
+    if (m) return { set textContent(v) { hoursBinds[m[1]] = v; } };
+    if (sel === '#at-ov-hero-deprecated') {
+      return { style: {}, setAttribute: function () {}, removeAttribute: function () {} };
+    }
+    return null;
+  } });
+  tester.assert(String(hoursBinds['at-dep-warn-title'] || '') === 'Trip window passed',
+    'the hours-sized window gets the window copy, not the start-only copy (got "'
+      + hoursBinds['at-dep-warn-title'] + '")');
+
   // Deploy-confirm reasons surface the stale-start warning.
   // …and the start-only shape still says START, not window: a trip whose end
   // is still ahead is reschedulable without claiming it is already over.
