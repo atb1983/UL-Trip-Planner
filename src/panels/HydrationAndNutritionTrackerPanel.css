@@ -148,9 +148,10 @@
 .hnp-card--plan.is-collapsed{padding:0;max-width:44px;justify-self:start;min-height:190px}
 .hnp-card--plan.is-collapsed .hnp-card-head,
 .hnp-card--plan.is-collapsed .hnp-card-body{display:none}
-.hnp-card--plan.is-collapsed .hnp-card-rail{width:100%;border-left:0;border-radius:14px;padding-top:12px;justify-content:flex-start;gap:7px;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));opacity:1}
-.hnp-card--plan.is-collapsed .hnp-card-rail-label{display:block}
-.hnp-card--plan.is-collapsed .hnp-card-rail-ico{transform:rotate(180deg)}
+.hnp-card--plan.is-collapsed .hnp-card-rail{width:100%;border-left:0;border-radius:14px;padding-top:12px;justify-content:flex-start;gap:7px;background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.28);color:var(--text-secondary,#94a3b8);opacity:1}
+.hnp-card--plan.is-collapsed .hnp-card-rail:hover{background:rgba(6,182,212,0.18);border-color:rgba(6,182,212,0.38);color:var(--text-primary,#f8fafc)}
+.hnp-card--plan.is-collapsed .hnp-card-rail-label{display:block;color:var(--text-primary,#f8fafc)}
+.hnp-card--plan.is-collapsed .hnp-card-rail-ico{transform:none}
 /* A coarse pointer gets a 40px rail (the full card height makes it a 40×190
    target) and the content column keeps clear of it. */
 @media (pointer:coarse){.hnp-card--plan{padding-right:44px}.hnp-card-rail{width:40px}}
