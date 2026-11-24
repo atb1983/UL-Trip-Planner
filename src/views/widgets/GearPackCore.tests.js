@@ -2254,6 +2254,17 @@ async function runTests() {
       'merino baselayer satisfies active layer');
     t.assert(api._satisfiesLayer({ name: 'Trail Running Shoes', category: 'Clothing' }, 'shoes'),
       'trail shoes satisfy shoes layer');
+    // A WORN ROLE MAY NOT STEAL ANOTHER ROLE'S WORD (user report 2026-11-24:
+    // "shows 2 items of socks, shoes is missing"): "Water shoes socks" is filed
+    // Socks, but the "shoes" in its name used to answer the Trail Running Shoes
+    // requirement, so the gap row was covered by a second pair of socks.
+    const waterSocks = { name: 'Water shoes socks', category: 'Clothing', subcategory: 'Clothing>Socks' };
+    t.assert(!api._satisfiesLayer(waterSocks, 'shoes'),
+      'a socks item whose NAME contains "shoes" does not satisfy the shoes layer');
+    t.assert(api._satisfiesLayer(waterSocks, 'socks'),
+      'but it does satisfy the socks layer, which is the role it is filed under');
+    t.assert(!api._satisfiesLayer({ name: 'Shoes', category: 'Clothing', subcategory: 'Clothing>Shoes' }, 'socks'),
+      'and a shoe does not satisfy the socks layer');
     t.assert(!api._satisfiesLayer({ name: 'Sun Hat', category: 'Clothing' }, 'active'),
       'sun hat does NOT satisfy the active layer');
     // Band-aware headwear: sub-freezing (band ≤ 1) needs a WARM hat.
@@ -2571,6 +2582,28 @@ async function runTests() {
       'sub-freezing trip requires headwear (acc)');
     t.assert(cold.some((m) => m.category === 'Sleep'),
       'overnight trip includes Sleep recommendations');
+  });
+
+  await tester.group('_detectMissingMandatory: socks do not answer the shoes requirement', (t) => {
+    // The user's closet had two pairs of socks and no shoes: the pack matched
+    // "Water shoes socks" (filed Clothing › Socks) to the Trail Running Shoes
+    // row, so the row showed a Socks sub-label instead of naming the gap.
+    const { api } = buildCore({
+      storage: {
+        td_gear_closet: JSON.stringify([
+          { name: 'Water shoes socks', category: 'Clothing', subcategory: 'Clothing>Socks', weight: 40 },
+          { name: 'Blue Socks Five Finger', category: 'Clothing', subcategory: 'Clothing>Socks', weight: 40 },
+          { name: 'Merino Baselayer', category: 'Clothing', subcategory: 'Clothing>Active Layer', weight: 150 },
+          { name: 'Hiking Pants', category: 'Clothing', subcategory: 'Clothing>Bottoms', weight: 300 },
+        ]),
+      },
+    });
+    const rows = api._detectMissingMandatory([], { tempHigh: 10, tempLow: 4, rain: 0, precip: '0%' }, { activity: 'hiking' }) || [];
+    const shoeRow = rows.filter((r) => r && r._layer && r._layer.cls === 'shoes')[0];
+    t.assert(!!shoeRow, 'precondition: the trip requires shoes');
+    t.assert(!!shoeRow && !shoeRow._closetMatch,
+      'an owned pair of socks leaves the shoes row missing (got '
+        + ((shoeRow && shoeRow._closetMatch && shoeRow._closetMatch.name) || 'no match') + ')');
   });
 
   await tester.group('_detectMissingMandatory: ONE headwear row per Accessories subcategory', (t) => {

@@ -6279,6 +6279,14 @@ function _scanTripTemps(dayArr, draft) {
   // answers only for socks / shoes / gloves.
   var WORN_LAYER_CLS = { active: 1, bottom: 1, shoes: 1, gloves: 1, shell: 1, accessory: 1 };
 
+  // The three roles a requirement may be answered by NAME as well as by filing.
+  // A name may CONFIRM its role; it may not STEAL another role's word: `_layer`
+  // files "Water shoes socks" as socks (its sub is Socks), so the "shoes" in its
+  // name used to satisfy the Trail Running Shoes requirement — the pack showed
+  // two pairs of socks and no shoes, with the gap row wearing a Shoes heading
+  // (user report 2026-11-24: "shows 2 items of socks, shoes is missing").
+  var WORN_ROLE_CLS = { shoes: 1, socks: 1, gloves: 1 };
+
   // THE ESTIMATE IS ASKED OF THE ENGINE. This module used to carry its own
   // `TYPICAL_LAYER_WEIGHTS` — a 31-key duplicate of `GearKit`'s
   // `TYPICAL_LAYER_ESTIMATE` that had already drifted (the engine's carry
@@ -6352,6 +6360,10 @@ function _scanTripTemps(dayArr, draft) {
     }
     var nm = ((it.name || it.item || '') + ' ' + (it.category || '')).toLowerCase();
     var lyr = _layer(it);
+    // …and a worn role may not borrow another worn role's word (WORN_ROLE_CLS):
+    // an item the classifier files as socks does not answer the shoes ask, even
+    // when its name contains "shoes", and vice versa.
+    if (WORN_ROLE_CLS[cls] && WORN_ROLE_CLS[lyr.cls] && lyr.cls !== cls) return false;
     // NOTE: stricter than the flag loop's heuristics on purpose — this match
     // surfaces a CONCRETE item as the answer to a requirement, so bare 'base'
     // ('tent base plate') and bare 'hat' ('sun hat') must not match. Keep this
