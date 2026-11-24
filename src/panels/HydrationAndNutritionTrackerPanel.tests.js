@@ -2483,6 +2483,55 @@ tester.group('plan options: a sweet option is always offered, fit-only narrows t
     'a repaint reads both switches back on from storage');
 });
 
+// The switch reads the labels a meal ACTUALLY carries. Bundled recommendations
+// write `sweet` in `tags`; the meal editor keeps the reader's own labels in
+// `bestFor`, so a meal marked "Sugar" or "Dessert" there is the same statement
+// (user report 2026-11-24: "it should include meals and recommendations with tag
+// = sugar or sweet and similar").
+tester.group('plan options: the sweet switch reads tag synonyms and the reader’s own labels', (t) => {
+  const savoury = { id: 't_savoury', name: 'Trail bar', icon: '🥜', tags: [], bestFor: [] };
+  const sugarTag = { id: 't_sugar', name: 'Sugar cubes', icon: '🧊', tags: ['sugar'], bestFor: [] };
+  const ownLabel = { id: 't_own', name: 'Date bites', icon: '🌴', tags: [], bestFor: ['Hike', 'Sugar'] };
+  const notSweet = { id: 't_free', name: 'Sugar-free jelly', icon: '🍮', tags: ['sugar-free'], bestFor: [] };
+  const potato = { id: 't_potato', name: 'Sweet potato mash', icon: '🍠', tags: ['sweet-potato'], bestFor: [] };
+  const idea = (meal) => ({ meal, fit: 'stretch', servings: 1, kcalTotal: 300, needsFuel: false });
+  const { api } = loadPanel({
+    // Both switches ON: every recognised sweet is exempt from "only food that
+    // fits", which is the state the user reported as doing nothing.
+    storage: withTrip({ td_hnp_plan_fit_only: 'on', td_hnp_plan_sweet: 'on' }),
+    bridges: {
+      MealLibrary: mkMealLibrary({ listLibrary() { return [savoury, sugarTag, ownLabel, notSweet, potato]; } }),
+      MealPlanner: mkMealPlanner(() => ({
+        days: 1,
+        kcalPerDay: 2000,
+        chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
+        slots: [
+          { key: 'breakfast', kcalTarget: 600, ideas: [] },
+          { key: 'trail', kcalTarget: 900, ideas: [
+            Object.assign(idea(savoury), { fit: 'spot' }),
+            idea(sugarTag), idea(ownLabel), idea(notSweet), idea(potato),
+          ] },
+          { key: 'dinner', kcalTarget: 600, ideas: [] },
+        ],
+      })),
+      HydrationScenarioCalculator: scenarioBridge(),
+    },
+  });
+  const slot = mkFilterSlot();
+  api.mount(slot);
+  slot.handlers.input({ target: { value: '', closest: (s) => (s === '[data-hnp-plan-search]' ? {} : null) } });
+  const body = slot.body.innerHTML;
+  const has = (id) => body.indexOf('data-hnp-select="' + id + '"') !== -1;
+  t.assert(has('t_sugar'),
+    'a meal tagged "sugar" counts as sweet — "always" outranks the fit filter');
+  t.assert(has('t_own'),
+    'and so does the reader’s own "Sugar" label from the meal editor (bestFor)');
+  t.assert(!has('t_free') && !has('t_potato'),
+    '"sugar-free" and "sweet potato" are not treats, so fit-only still hides them');
+  t.assert(body.indexOf('data-hnp-select="t_sugar"') < body.indexOf('data-hnp-select="t_savoury"'),
+    'the recognised sweet is pinned above the on-target meal');
+});
+
 /**
  * A plan where the SAME slot offers one of the user's meals and one bundled
  * recommendation. The two are distinguished only by `userOwned` — which is the
