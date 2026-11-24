@@ -984,12 +984,12 @@ async function runTests() {
     const risky = {
       name: 'Winter Static Layer', wt: 520, to: 'Summer Static Layer', toWt: 210, savesG: 310,
       cat: 'Clothing', layer: 'static', present: true, packed: true,
-      risk: { temp: true, act: false, tripTemp: '2–5°C', itemTemp: '15–18°C', actKey: 'hiking' },
+      risk: { temp: true, act: false, tripTemp: '2–4°C', itemTemp: '15–17°C', actKey: 'hiking' },
     };
     const riskyAct = {
       name: 'Rain Shell', wt: 320, to: 'Cycling Shell', toWt: 180, savesG: 140,
       cat: 'Clothing', layer: 'shell', present: true, packed: true,
-      risk: { temp: false, act: true, tripTemp: '2–5°C', itemTemp: '2–5°C', actKey: 'hiking' },
+      risk: { temp: false, act: true, tripTemp: '2–4°C', itemTemp: '2–4°C', actKey: 'hiking' },
     };
     const safe = {
       name: 'Beanie', wt: 60, to: 'UL Beanie', toWt: 30, savesG: 30,
@@ -1069,22 +1069,22 @@ async function runTests() {
         + JSON.stringify(modals[0] || null).slice(0, 160) + ')');
     t.assert(modals.length === 1
       && modals[0].bodyHtml.indexOf('only works down to 15 °C') !== -1
-      && modals[0].bodyHtml.indexOf('2–5°C') !== -1
+      && modals[0].bodyHtml.indexOf('2–4°C') !== -1
       && modals[0].bodyHtml.indexOf('Winter Static Layer') !== -1,
       'and it names the swap, the °C the pick actually covers, and the band the trip needs');
 
     // The engine stores a BAND LIST, not one range (user report 2026-11-20:
-    // "its range is 12–15°C · 15–18°C · >20°C" made the reader do the
+    // "its range is 12–14°C · 15–17°C · 21°C+" made the reader do the
     // comparison themselves). The dialog now quotes the number that decides it
     // — the lowest — against the band this trip runs.
     const multi = mounted.sb._swapWhyText({
-      temp: true, act: false, tripTemp: '2–5°C', itemTemp: '12–15°C · 15–18°C · >20°C',
+      temp: true, act: false, tripTemp: '2–4°C', itemTemp: '12–14°C · 15–17°C · 21°C+',
     });
     t.assert(multi.indexOf('only works down to 12 °C') !== -1
-      && multi.indexOf('2–5°C') !== -1
-      && multi.indexOf('>20°C') === -1,
+      && multi.indexOf('2–4°C') !== -1
+      && multi.indexOf('21°C+') === -1,
       'a three-band range states the one number that matters (got ' + multi + ')');
-    t.assert(mounted.sb._swapWhyText({ temp: true, act: false, tripTemp: '2–5°C', itemTemp: '<5°C' })
+    t.assert(mounted.sb._swapWhyText({ temp: true, act: false, tripTemp: '2–4°C', itemTemp: '<5°C' })
       .indexOf('its range is <5°C') !== -1,
       'a range that states only an upper bound has no floor to quote and lists the bands as given');
     t.assert(!!row && row.getAttribute('tabindex') === '0', 'the row is reachable by keyboard');

@@ -6524,7 +6524,7 @@ async function runTests() {
     // range_* token), defaulting to 'Any Temp' when unset.
     const tempCells = () => Array.prototype.slice.call(slotEl.querySelectorAll('.gc-td-temp'));
     t.assert(tempCells().length === 2, 'each table row renders a Temp cell');
-    t.assert(tempCells().some(c => (c._textContent || '').indexOf('8–12°C') !== -1),
+    t.assert(tempCells().some(c => (c._textContent || '').indexOf('8–11°C') !== -1),
       'Temp cell shows the human label for a range_8_12 token');
     t.assert(tempCells().some(c => (c._textContent || '').indexOf('Any Temp') !== -1),
       'Temp cell defaults to Any Temp when unset');
@@ -6646,7 +6646,7 @@ async function runTests() {
       'top gaps report the specific missing layer(s) for the first cold band');
 
     // Top gaps must inspect every required Clothing layer, not only the first
-    // missing role. In particular, an otherwise complete 2–5°C Cycling kit
+    // missing role. In particular, an otherwise complete 2–4°C Cycling kit
     // with neither owned headwear nor owned socks must name both.
     const cyclingWithoutHeadwearOrSocks = [
       { name: 'Cold Base', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range2_5', bestForActivity: 'cycling' },
@@ -7281,7 +7281,7 @@ async function runTests() {
     // item states its fit.
     // The chip draws its own stroke icon, so the vocabulary's leading emoji
     // must NOT survive into the label (it rendered the icon twice).
-    t.assert(html.indexOf('sp-detail-badges') !== -1 && html.indexOf('0–2°C') !== -1
+    t.assert(html.indexOf('sp-detail-badges') !== -1 && html.indexOf('0–1°C') !== -1
       && html.indexOf('🧊') === -1,
       'detail renders the best-for-temp badge text once — no duplicated emoji');
     t.assert(html.indexOf(' Hiking</span>') !== -1 && html.indexOf('🏔️ Hiking') === -1,
@@ -7324,12 +7324,14 @@ async function runTests() {
       return multiHtml.slice(bs, be === -1 ? bs + 4000 : be);
     })();
     // Decode the entities the attribute-safe markup uses, so the comparison is
-    // against what the user reads (">20°C"), not "&gt;20°C".
-    const tempBadgeLabels = (badgeBlock.match(/>\s*([^<>]*°C)\s*</g) || [])
+    // against what the user reads ("21°C+"), not "&gt;20°C".
+    const tempBadgeLabels = (badgeBlock.match(/>\s*([^<>]*°C\+?)\s*</g) || [])
       .map((x) => x.replace(/[<>]/g, '').replace(/&gt;/g, '>').replace(/&lt;/g, '<').trim());
-    t.assert(tempBadgeLabels.length === 4,
-      'precondition: four stored bands render four badges (' + JSON.stringify(tempBadgeLabels) + ')');
-    t.assert(tempBadgeLabels.join('|') === '12–15°C|15–18°C|18–20°C|>20°C',
+    const tempChipCount = (badgeBlock.match(/sp-detail-badge--temp/g) || []).length;
+    t.assert(tempChipCount === 4,
+      'four stored bands render four chips (chips ' + tempChipCount + ', labels '
+        + JSON.stringify(tempBadgeLabels) + ', block ' + badgeBlock.slice(0, 700) + ')');
+    t.assert(tempBadgeLabels.join('|') === '12–14°C|15–17°C|18–20°C|21°C+',
       'temperature badges read cold → hot (got ' + JSON.stringify(tempBadgeLabels) + ')');    // A dozen fit chips used to wrap into a top-right absolute block that
     // covered the no-photo hero's icon/name (user report). The badge row must
     // stay in flow, and the panel must be free to grow past 200px for it.
@@ -7550,8 +7552,8 @@ async function runTests() {
     if (!captured) return;
     const html = captured.opts.props.html;
     // Both temp ranges render as separate chips.
-    t.assert(html.indexOf(' 8–12°C</span>') !== -1 && html.indexOf(' 5–8°C</span>') !== -1,
-      'multi temp splits into one badge per range (8–12°C AND 5–8°C)');
+    t.assert(html.indexOf(' 8–11°C</span>') !== -1 && html.indexOf(' 5–7°C</span>') !== -1,
+      'multi temp splits into one badge per range (8–11°C AND 5–7°C)');
     // Hiking maps through the dialog vocabulary; the custom 'climbing' token
     // (not in ACT_LABELS) falls back to its raw value.
     t.assert(html.indexOf(' Hiking</span>') !== -1 && html.indexOf(' climbing</span>') !== -1,
@@ -7578,7 +7580,7 @@ async function runTests() {
     dupWin.GearClosetPanel.mount(dupSlot);
     const dupCard = dupSlot.querySelector('.gc-card');
     if (dupCard) dupCard.dispatchEvent({ type: 'click', target: { closest: function () { return null; } } });
-    t.assert(dup !== null && (dup.match(/ 0–2°C<\/span>/g) || []).length === 1,
+    t.assert(dup !== null && (dup.match(/ 0–1°C<\/span>/g) || []).length === 1,
       'duplicate multi-values dedupe to a single badge chip');
     // Dialog parity: 'any' is mutually exclusive with concrete values (the
     // dialog's globalJoinGearMultiValue drops 'any' when concrete tokens
@@ -7599,7 +7601,7 @@ async function runTests() {
     mixedWin.GearClosetPanel.mount(mixedSlot);
     const mixedCard = mixedSlot.querySelector('.gc-card');
     if (mixedCard) mixedCard.dispatchEvent({ type: 'click', target: { closest: function () { return null; } } });
-    t.assert(mixed !== null && mixed.indexOf(' 8–12°C</span>') !== -1 && mixed.indexOf('Any Temp') === -1,
+    t.assert(mixed !== null && mixed.indexOf(' 8–11°C</span>') !== -1 && mixed.indexOf('Any Temp') === -1,
       "'any;range8_12' renders only the concrete badge (any suppressed when concrete exists)");
     t.assert(mixed !== null && mixed.indexOf(' Hiking</span>') !== -1 && mixed.indexOf('Any Activity') === -1,
       "'any;hiking' renders only the concrete badge (any suppressed when concrete exists)");
@@ -11175,7 +11177,7 @@ async function runTests() {
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, { cachedGearItems: [] }));
       const html = win.GearOptimizerPanel.getContent({});
-      // NINE bands: the engine's TEMPS carries 18–20°C AND >20°C as separate
+      // NINE bands: the engine's TEMPS carries 18–20°C AND 21°C+ as separate
       // bands (GearKit.tests.js pins 9). These expectations still counted the
       // eight-band table that predates the split.
       t.assert((html.match(/gop-temp-group/g) || []).length === 9,
@@ -11192,13 +11194,13 @@ async function runTests() {
 
     // 2. Closet items land in the correct cells with the correct layer:
     //    T-Shirt (>18°C, any activity) spreads to ALL four >18°C rows as a
-    //    wildcard chip (any tag); Puffy Jacket (0–2°C, hiking) lands in
+    //    wildcard chip (any tag); Puffy Jacket (0–1°C, hiking) lands in
     //    the Static column; no chip carries an inline ✕ (remove
     //    lives in the item popover).
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base));
       const html = win.GearOptimizerPanel.getContent({});
-      // The warm end is TWO bands (18–20°C and >20°C), so a shirt that answers
+      // The warm end is TWO bands (18–20°C and 21°C+), so a shirt that answers
       // both carries one chip per activity per band: 2 × 4 = 8.
       t.assert((html.match(/data-chip-id="1" data-chip-layer="active"/g) || []).length === 8,
         'any-activity T-Shirt spreads to both warm bands × 4 activities (got ' + (html.match(/data-chip-id="1" data-chip-layer="active"/g) || []).length + ')');
@@ -11293,7 +11295,7 @@ async function runTests() {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base));
       const html = win.GearOptimizerPanel.getContent({});
       // One of the two ratings answers the whole warm end, which is TWO bands
-      // (18–20°C and >20°C) since the split: 3 band hits × 2 activities = 6.
+      // (18–20°C and 21°C+) since the split: 3 band hits × 2 activities = 6.
       t.assert((html.match(/data-chip-id="3"/g) || []).length === 6,
         'Long Sleeve (2 temps × 2 activities, one spanning both warm bands) lands in 6 cells (got ' + (html.match(/data-chip-id="3"/g) || []).length + ')');
     }
@@ -11327,7 +11329,7 @@ async function runTests() {
       t.assert(captured.length === 1 && captured[0].category === 'Clothing',
         'clicking ＋ opens the create-item dialog prefilled with the category (got ' + JSON.stringify(captured[0]) + ')');
       // The prefill carries a rated temperature token — the first token is
-      // NOT always 'range_…' (e.g. the 12–15°C band token is 'range12_15'),
+      // NOT always 'range_…' (e.g. the 12–14°C band token is 'range12_15'),
       // so check for any 'range…' token rather than /^range_/ (the first
       // cell changed with the body-part column reorder).
       t.assert(!!captured[0].bestForTemp && (captured[0].bestForTemp).indexOf('range') !== -1
@@ -11858,7 +11860,7 @@ async function runTests() {
       // 1. The reported contradiction, across the modes that count a wildcard.
       for (const mode of ['recommended', 'ultralight']) {
         const row = tableRow(mode, 'range15_18', 'cycling');
-        t.assert(row !== '', mode + ': the 15–18°C cycling row renders (precondition)');
+        t.assert(row !== '', mode + ': the 15–17°C cycling row renders (precondition)');
         noSelfContradiction(row, mode + ' matrix row');
       }
       // 2. The compact card reads the SAME resolver for its gap claim. Note
@@ -13072,7 +13074,7 @@ async function runTests() {
         const map = Object.assign({ 'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_sim': '0', 'td_gop_gaps': '1' }, extra || {});
         return { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} };
       };
-      // The reported case, reproduced: an accessory rated for 8–12°C and for
+      // The reported case, reproduced: an accessory rated for 8–11°C and for
       // cycling, read in a HIKING column at 10°C. Its temperature is covered;
       // only its activity is not.
       const CYCLING_CAP = {
@@ -13220,7 +13222,7 @@ async function runTests() {
       }));
       const slot = createMockElement('div');
       win.GearOptimizerPanel.mount(slot, {});
-      const chip = slot.querySelector('[data-chip-id="2"]'); // Puffy Jacket (0–2°C / hiking)
+      const chip = slot.querySelector('[data-chip-id="2"]'); // Puffy Jacket (0–1°C / hiking)
       chip.dispatchEvent(evt('click', { target: chip }));
       const pop = slot.querySelector('.gop-chip-pop');
       // Temperature range chip on OWNED items (user request: "item details,
@@ -13229,10 +13231,10 @@ async function runTests() {
       const ownedTemp = pop.querySelector('.dh-temp');
       const ownedTempLbl = ownedTemp && ownedTemp.querySelector('.dh-temp-lbl');
       t.assert(ownedTemp !== null && ownedTemp.querySelector('.dh-temp-bar') !== null
-        && ownedTempLbl !== null && (ownedTempLbl.textContent || '').indexOf('0–2°C') !== -1,
+        && ownedTempLbl !== null && (ownedTempLbl.textContent || '').indexOf('0–1°C') !== -1,
         'owned-item popover chip lists its rated band (got: ' + ((ownedTempLbl && ownedTempLbl.textContent) || 'none') + ')');
       // Activities render as color-coded badges, not a plain text line (user:
-      // the "any activity &middot; 15–18°C" meta — with the escaped entity
+      // the "any activity &middot; 15–17°C" meta — with the escaped entity
       // showing literally — is gone; badges carry icon + color).
       const popHtml = pop._innerHTML || '';
       t.assert(popHtml.indexOf('gop-dp-actchips') !== -1 && popHtml.indexOf('gop-ab-hike') !== -1
@@ -13509,7 +13511,7 @@ async function runTests() {
       'td_gop_view': 'table',
       'td_gop_mode': 'ultralight',
       'td_gop_sim': '1',
-      'td_gop_temp': '5',
+      'td_gop_temp': '4',
       'td_gop_act': 'cycling',
     };
     const reuseWinsWin = loadPanel('GearOptimizerPanel.mjs', {
@@ -14088,10 +14090,10 @@ async function runTests() {
       // first: the first group is >18°C, the last <0°C.
       slot.querySelector('[data-sort-temp="1"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-sort-temp="1"]') }));
       const groups = slot.querySelectorAll('.gop-temp-group');
-      // The warm end is labelled >20°C (the engine's band label); the group
+      // The warm end is labelled 21°C+ (the engine's band label); the group
       // BEFORE it is 18–20°C, which is why the reversed list starts there.
-      t.assert(groups.length === 9 && txt(groups[0]).indexOf('>20°C') !== -1 && txt(groups[8]).indexOf('<0°C') !== -1,
-        'Warmest first puts >20°C first and <0°C last (got first=' + txt(groups[0]).slice(0, 40) + ')');
+      t.assert(groups.length === 9 && txt(groups[0]).indexOf('21°C+') !== -1 && txt(groups[8]).indexOf('<0°C') !== -1,
+        'Warmest first puts 21°C+ first and <0°C last (got first=' + txt(groups[0]).slice(0, 40) + ')');
       // One Activity-header click → A–Z reorders the activities in-band.
       slot.querySelector('[data-sort-act="1"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-sort-act="1"]') }));
       t.assert(firstBandActs().join(',') === 'Cycling,Hiking,Running,Walk',
@@ -14116,8 +14118,8 @@ async function runTests() {
         return s.replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&');
       };
       const groups = slot.querySelectorAll('.gop-temp-group');
-      t.assert(groups.length === 9 && txt(groups[0]).indexOf('>20°C') !== -1,
-        'saved Warmest first survives reload (first band is >20°C)');
+      t.assert(groups.length === 9 && txt(groups[0]).indexOf('21°C+') !== -1,
+        'saved Warmest first survives reload (first band is 21°C+)');
       const rows = slot.querySelectorAll('.gop-rule-row');
       t.assert(txt(rows[0]).indexOf('Cycling') !== -1,
         'saved A–Z activity sort survives reload (first row is Cycling)');
@@ -14433,7 +14435,7 @@ async function runTests() {
       const allRows = slot.querySelectorAll('.gop-rule-row');
       for (const r of allRows) {
         const s = rowText(r);
-        if (s.indexOf('>20°C') !== -1 || s.indexOf('15–18°C') !== -1) warmRows.push(s);
+        if (s.indexOf('21°C+') !== -1 || s.indexOf('15–17°C') !== -1) warmRows.push(s);
       }
       t.assert(warmRows.length >= 2, 'found the warm (gt18 + 15–18) Hiking rows (got ' + warmRows.length + ')');
       const warmTxt = warmRows.join(' || ');
@@ -14463,7 +14465,7 @@ async function runTests() {
       const allRows = slot.querySelectorAll('.gop-rule-row');
       for (const r of allRows) {
         const s = rowText(r);
-        if (s.indexOf('>18°C') !== -1 || s.indexOf('15–18°C') !== -1) cycRows.push(s);
+        if (s.indexOf('>18°C') !== -1 || s.indexOf('15–17°C') !== -1) cycRows.push(s);
       }
       const cycTxt = cycRows.join(' || ');
       t.assert(cycTxt.indexOf('Cycling Shoes') !== -1 && cycTxt.indexOf('Trail Sandals') === -1,
@@ -15734,7 +15736,7 @@ async function runTests() {
     const store = {
       'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_sim': '1',
       'td_gop_weather': 'rain', 'td_gop_uvi': '8', 'td_gop_style': 'multi',
-      'td_gop_act': 'hiking', 'td_gop_temp': '5', 'td_gop_mode': 'recommended',
+      'td_gop_act': 'hiking', 'td_gop_temp': '4', 'td_gop_mode': 'recommended',
     };
     const slot = createMockElement('div');
     const win = loadPanel('GearOptimizerPanel.mjs', {
@@ -16419,7 +16421,7 @@ async function runTests() {
       t.assert(bandCount(html) === 1,
         label + ': the matrix shows exactly ONE band (got ' + bandCount(html) + ')');
       t.assert(noticeText(html).indexOf('Matrix filtered to') !== -1
-        && noticeText(html).indexOf('15–18') !== -1,
+        && noticeText(html).indexOf('18–20') !== -1,
         label + ': the banner names the forecast band (got ' + JSON.stringify(noticeText(html)) + ')');
       t.assert(noticeText(html).indexOf('8 temperature bands') === -1,
         label + ': the banner never claims to show all 8 bands');
@@ -16430,7 +16432,7 @@ async function runTests() {
     //    Manual DOES narrow: its exemption is the trip shape, not the forecast
     //    (user: manual's temp pill left every temperature on screen).
     const manual = render({ td_gop_mode: 'manual', td_gop_sim: '1', td_gop_temp: '18' });
-    t.assert(bandCount(manual) === 1 && noticeText(manual).indexOf('15–18') !== -1,
+    t.assert(bandCount(manual) === 1 && noticeText(manual).indexOf('18–20') !== -1,
       'Manual mode filters the table to the forecast band like every other mode (got '
       + bandCount(manual) + ' bands)');
     const simOff = render({ td_gop_mode: 'recommended', td_gop_sim: '0' });
@@ -16670,7 +16672,7 @@ async function runTests() {
       return m ? m[1] : '';
     };
     const warm = render({ td_gop_cat: 'Clothing', td_gop_mode: 'recommended', td_gop_sim: '1', td_gop_temp: '25' });
-    t.assert(warm.indexOf('&gt;20°C') !== -1, 'a 25 °C simulation is judged at its own band (got: ' + warm + ')');
+    t.assert(warm.indexOf('21°C+') !== -1, 'a 25 °C simulation is judged at its own band (got: ' + warm + ')');
     t.assert(warm.indexOf('&lt;0°C') === -1, 'and not at the coldest band the matrix is not showing');
     const whole = render({ td_gop_cat: 'Clothing', td_gop_mode: 'recommended', td_gop_sim: '0' });
     t.assert(whole.indexOf('&lt;0°C') !== -1, 'with the simulator off the verdict still spans the whole range');
@@ -16997,7 +16999,7 @@ async function runTests() {
     // surface that carries the number.
     const sharedLs = (extra) => {
       const vals = Object.assign({
-        'td_gop_view': 'table', 'td_gop_sim': '1', 'td_gop_temp': '5',
+        'td_gop_view': 'table', 'td_gop_sim': '1', 'td_gop_temp': '4',
         'td_gop_act': 'hiking', 'td_gop_mode': 'ultralight',
       }, extra || {});
       return {
@@ -17084,7 +17086,7 @@ async function runTests() {
     });
     const cmpBase = (extra) => ({
       localStorage: cmpLs(Object.assign({
-        'td_gop_view': 'table', 'td_gop_sim': '1', 'td_gop_temp': '5',
+        'td_gop_view': 'table', 'td_gop_sim': '1', 'td_gop_temp': '4',
         'td_gop_act': 'hiking', 'td_gop_gaps': '1', 'td_gop_cat': 'Clothing',
         'td_gop_mode': 'ultralight', 'td_gop_weather': 'clear', 'td_gop_style': 'day',
       }, extra || {})),
@@ -17455,7 +17457,7 @@ async function runTests() {
     //    tent, not tarp/bivy.
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, emptyBase, {
-        localStorage: { getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Shelter', 'td_gop_sim': '1', 'td_gop_temp': '5' }[k] || null), setItem() {}, removeItem() {} },
+        localStorage: { getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Shelter', 'td_gop_sim': '1', 'td_gop_temp': '4' }[k] || null), setItem() {}, removeItem() {} },
       }));
       const slot = mount(win);
       slot.querySelector('[data-gop-cat="Shelter"]').dispatchEvent(evt('click', { target: slot.querySelector('[data-gop-cat="Shelter"]') }));
@@ -17927,7 +17929,7 @@ async function runTests() {
       const win = loadPanel('GearOptimizerPanel.mjs', base({
         localStorage: ls({
           'td_gop_view': 'table', 'td_gop_cat': 'Clothing', 'td_gop_mode': 'recommended',
-          'td_gop_sim': '1', 'td_gop_temp': '5', 'td_gop_act': 'cycling',
+          'td_gop_sim': '1', 'td_gop_temp': '4', 'td_gop_act': 'cycling',
           'td_gop_filters': JSON.stringify({ lightweight: true, heavy: true, cold: true }),
         }),
         cachedGearItems: V3_ITEMS,
@@ -18230,7 +18232,7 @@ async function runTests() {
         { name: 'Cold Static', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer', bestForTemp: 'range2_5', bestForActivity: 'cycling' },
       ];
       const reuseWin = loadPanel('GearOptimizerPanel.mjs', base({
-        localStorage: ls({ 'td_gop_mode': 'ultralight', 'td_gop_sim': '1', 'td_gop_temp': '5', 'td_gop_act': 'cycling' }),
+        localStorage: ls({ 'td_gop_mode': 'ultralight', 'td_gop_sim': '1', 'td_gop_temp': '4', 'td_gop_act': 'cycling' }),
         cachedGearItems: reusableCyclingItems,
       }));
       const reuseSlot = mount(reuseWin);
@@ -18240,7 +18242,7 @@ async function runTests() {
       // The claim under test is that a VISIBLE reuse chip counts, so removing
       // the reused item must move the score DOWN.
       const withoutReuseWin = loadPanel('GearOptimizerPanel.mjs', base({
-        localStorage: ls({ 'td_gop_mode': 'ultralight', 'td_gop_sim': '1', 'td_gop_temp': '5', 'td_gop_act': 'cycling' }),
+        localStorage: ls({ 'td_gop_mode': 'ultralight', 'td_gop_sim': '1', 'td_gop_temp': '4', 'td_gop_act': 'cycling' }),
         cachedGearItems: reusableCyclingItems.filter((it) => it.name !== 'Buff / Neck Gaiter'),
       }));
       const withoutReuseGauge = mount(withoutReuseWin).querySelector('#radial-gauge-val');
@@ -18460,7 +18462,7 @@ async function runTests() {
       const windWin = loadPanel('GearOptimizerPanel.mjs', base({
         localStorage: ls({
           'td_gop_view': 'table', 'td_gop_mode': 'recommended', 'td_gop_sim': '1',
-          'td_gop_temp': '5', 'td_gop_act': 'hiking', 'td_gop_weather': 'wind',
+          'td_gop_temp': '4', 'td_gop_act': 'hiking', 'td_gop_weather': 'wind',
           'td_gop_style': 'day',
         }),
         cachedGearItems: [
@@ -18708,7 +18710,7 @@ async function runTests() {
     }
 
     // 3. Pack Summary follows the LIVE sim temp, not the anatomy band: at
-    //    25°C only >18°C + any-temp items are listed (4 rows); the 0–2°C
+    //    25°C only >18°C + any-temp items are listed (4 rows); the 0–1°C
     //    Puffy Jacket, Down Vest and Quilt stay out.
     {
       const allText = (el) => {
@@ -18730,7 +18732,7 @@ async function runTests() {
       t.assert(body.indexOf('T-Shirt') !== -1 && body.indexOf('Trail Shorts') !== -1 && body.indexOf('Merino Buff') !== -1,
         'pack list includes >18°C and any-temp items');
       t.assert(body.indexOf('Puffy Jacket') === -1 && body.indexOf('Quilt') === -1 && body.indexOf('Down Vest') === -1,
-        'pack list excludes 0–2°C items at 25°C (band follows the sim temp, not the anatomy band)');
+        'pack list excludes 0–1°C items at 25°C (band follows the sim temp, not the anatomy band)');
       t.assert(slot.querySelectorAll('.summary-item-row').length === 4,
         'pack list has exactly the 4 warm/any items (got ' + slot.querySelectorAll('.summary-item-row').length + ')');
       // The role badge names what the item IS on this trip, not the checkbox
@@ -18784,8 +18786,8 @@ async function runTests() {
     // 3b2. Ultralight Pack Summary preserves the EXACT one-per-layer matrix
     //      projection — the five picks the row draws, and not one more. A
     //      second match pass used to discard four visible clothing chips at
-    //      15–18°C Hiking (gloves, active, static and bottoms), and the
-    //      requirement scope (10c-3) then narrowed the other end: at 15–18°C
+    //      15–17°C Hiking (gloves, active, static and bottoms), and the
+    //      requirement scope (10c-3) then narrowed the other end: at 15–17°C
     //      the gloves / static / shell columns are OPTIONAL, so their
     //      off-band pieces are not picked at all. The summary and the print
     //      export must follow the row in BOTH directions.
@@ -18816,17 +18818,17 @@ async function runTests() {
       const matrixNames = matrixRow
         ? Array.from(matrixRow.querySelectorAll('.gop-c-name')).map((el) => el.textContent || '')
         : [];
-      // The five REQUIRED layers at 15–18°C (acc / active / bottom / socks /
+      // The five REQUIRED layers at 15–17°C (acc / active / bottom / socks /
       // shoes) each contribute their one pick; the three optional ones do not.
       const expectedNames = ['Cycling Cap', 'Windshirtj', 'Insulated Pants',
         'Ankle Liner Socks', 'Trail Sandals'];
       const optionalNames = ['Light Gloves / Liners', 'Fleece / Grid Jacket', 'Cycling Windbreaker'];
       t.assert(matrixNames.length === expectedNames.length
         && matrixNames.slice().sort().join('|') === expectedNames.slice().sort().join('|'),
-        '15–18°C Hiking Ultralight matrix shows the five required Clothing picks and no optional stretch (got ' + matrixNames.join(', ') + ')');
+        '15–17°C Hiking Ultralight matrix shows the five required Clothing picks and no optional stretch (got ' + matrixNames.join(', ') + ')');
       for (const name of optionalNames) {
         t.assert(matrixNames.indexOf(name) === -1,
-          'the off-band "' + name + '" is not painted into the 15–18°C row — an optional column is not a slot to fill');
+          'the off-band "' + name + '" is not painted into the 15–17°C row — an optional column is not a slot to fill');
       }
 
       slot.querySelector('#btn-open-sim-pack').dispatchEvent(evt('click', { target: slot.querySelector('#btn-open-sim-pack') }));
@@ -19223,14 +19225,14 @@ async function runTests() {
         && slot.querySelector('[data-anatomy-band="lt0"]').classList.contains('active'),
         'card content updates to the new band (<0°C badge + active chip)');
       // Row-preview open renders the CLICKED band's content, not a stale
-      // default: open the 0–2°C row preview and expect its badge.
+      // default: open the 0–1°C row preview and expect its badge.
       const rowPrev = slot.querySelector('[data-open-anatomy-temp="range0_2"]');
       t.assert(rowPrev !== null, 'row preview buttons render');
       rowPrev.dispatchEvent(evt('click', { target: rowPrev }));
       const reopened = slot.querySelector('#anatomy-modal');
       t.assert(reopened === overlayBefore && !reopened.hasAttribute('hidden')
-        && allText(reopened).indexOf('0–2°C') !== -1,
-        'row preview opens the SAME overlay with the clicked band content (0–2°C)');
+        && allText(reopened).indexOf('0–1°C') !== -1,
+        'row preview opens the SAME overlay with the clicked band content (0–1°C)');
     }
 
     // 6c. Zone placement: gloves ride the Torso & Core zone, never Head &
@@ -20523,7 +20525,7 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
 
     // Shared vocabulary contract — the SAME GearKit instances the pack harness
     // asserts (band mapping + weight formatter + SUGGEST catalog).
-    t.assert(win.GearKit && win.GearKit.bandForTemp(20) === 'gt18' && win.GearKit.bandForTemp(9) === 'range8_12',
+    t.assert(win.GearKit && win.GearKit.bandForTemp(20) === 'range18_20' && win.GearKit.bandForTemp(9) === 'range8_12',
       'window.GearKit exposes the canonical band mapping (20°C → gt18), matching the pack');
     t.assert(win.GearKit && win.GearKit.fmtWt(124) === '124 g' && win.GearKit.SUGGEST && win.GearKit.SUGGEST.Clothing,
       'window.GearKit carries the shared weight formatter + SUGGEST catalog');
@@ -20544,14 +20546,14 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
     let shirtRows = 0;
     for (const r of rows) {
       const s = rowText(r);
-      if (s.indexOf('>20°C') !== -1) gt18Row = r;
-      if (s.indexOf('0–2°C') !== -1) coldRow = r;
+      if (s.indexOf('21°C+') !== -1) gt18Row = r;
+      if (s.indexOf('0–1°C') !== -1) coldRow = r;
       if (s.indexOf('T-Shirt') !== -1) shirtRows++;
     }
     t.assert(gt18Row !== null && rowText(gt18Row).indexOf('T-Shirt') !== -1,
-      'the gt18/hiking T-Shirt lands in the >20°C Hiking row — the SAME pick the pack recommends at 20°C');
+      'the gt18/hiking T-Shirt lands in the 21°C+ Hiking row — the SAME pick the pack recommends at 20°C');
     t.assert(coldRow !== null && rowText(coldRow).indexOf('Puffy Jacket') !== -1,
-      'the 0–2°C Puffy lands in its own 0–2°C Hiking row');
+      'the 0–1°C Puffy lands in its own 0–1°C Hiking row');
     t.assert(shirtRows === 2,
       'the T-Shirt answers both warm bands and no others (got ' + shirtRows + ' rows)');
   });

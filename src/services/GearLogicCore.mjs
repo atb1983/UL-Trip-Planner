@@ -49,14 +49,14 @@ var _tempRanges = null;
 function _initTempRanges() {
   _tempRanges = (typeof globalThis !== 'undefined' && globalThis.UNIFIED_TEMP_RANGES) || [
     { val: "any", label: "ANY TEMP (default)", i: "🌡️", enabled: true },
-    { val: "gt18", label: ">20°C", i: "🔥", enabled: true },
+    { val: "gt18", label: "21°C+", i: "🔥", enabled: true },
     { val: "range18_20", label: "18–20°C", i: "🌞", enabled: true },
-    { val: "range15_18", label: "15–18°C", i: "☀️", enabled: true },
-    { val: "range12_15", label: "12–15°C", i: "🍃", enabled: true },
-    { val: "range8_12", label: "8–12°C", i: "🌤️", enabled: true },
-    { val: "range5_8", label: "5–8°C", i: "🥶", enabled: true },
-    { val: "range2_5", label: "2–5°C", i: "❄️", enabled: true },
-    { val: "range0_2", label: "0–2°C", i: "🧊", enabled: true },
+    { val: "range15_18", label: "15–17°C", i: "☀️", enabled: true },
+    { val: "range12_15", label: "12–14°C", i: "🍃", enabled: true },
+    { val: "range8_12", label: "8–11°C", i: "🌤️", enabled: true },
+    { val: "range5_8", label: "5–7°C", i: "🥶", enabled: true },
+    { val: "range2_5", label: "2–4°C", i: "❄️", enabled: true },
+    { val: "range0_2", label: "0–1°C", i: "🧊", enabled: true },
     { val: "lt0", label: "<0°C", i: "🏔️", enabled: true }
   ];
 }

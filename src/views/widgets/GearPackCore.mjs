@@ -8443,7 +8443,7 @@ function _scanTripTemps(dayArr, draft) {
     // names win.
     if (gk && typeof gk.suggestFor === 'function') {
       var kitAct = sugAct; // already normalized (hiking fallback)
-      var kitBand = plan && plan.bandKey ? plan.bandKey : (gk.bandForTemp ? gk.bandForTemp(tempLow != null ? tempLow : (tempHigh != null ? tempHigh : 18)) : 'range5_8');
+      var kitBand = plan && plan.bandKey ? plan.bandKey : (gk.bandForTemp ? gk.bandForTemp(tempLow != null ? tempLow : (tempHigh != null ? tempHigh : 15)) : 'range5_8');
       // The non-Clothing categories are the PLAN'S OWN key set, minus the
       // Clothing block above — not a hand-written list. That list was a sixth
       // copy of the category enum and it was already stale: it had no

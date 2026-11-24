@@ -1031,7 +1031,7 @@
     var ordered = tokens.slice().sort(function (a, b) { return _tempRank(a) - _tempRank(b); });
     function pointLabel(tk) {
       var s = String(TEMP_LABELS[tk] || tk || '');
-      // Strip leading emoji/symbols for a compact point label (e.g. "🍃 12–15°C" -> "12–15°C")
+      // Strip leading emoji/symbols for a compact point label (e.g. "🍃 12–14°C" -> "12–14°C")
       s = s.replace(/^[^\w<>\d-]+/u, '').trim();
       return s || String(tk);
     }
@@ -1138,21 +1138,26 @@
     } else {
       TEMP_LABELS = {
         'any': '🌡️ Any Temp',
-        'range_gt18': '🔥 >20°C',
+        'range_gt18': '🔥 21°C+',
         'range18_20': '🌞 18–20°C',
-        'range15_18': '☀️ 15–18°C',
-        'range12_15': '🍃 12–15°C',
-        'range8_12': '🌤️ 8–12°C',
-        'range5_8': '🥶 5–8°C',
-        'range2_5': '❄️ 2–5°C',
-        'range0_2': '🧊 0–2°C',
+        'range15_18': '☀️ 15–17°C',
+        'range12_15': '🍃 12–14°C',
+        'range8_12': '🌤️ 8–11°C',
+        'range5_8': '🥶 5–7°C',
+        'range2_5': '❄️ 2–4°C',
+        'range0_2': '🧊 0–1°C',
         'range_lt0': '🏔️ <0°C'
       };
     }
     // Normalize legacy/canonical aliases and keep hot/cold band labels human.
     if (TEMP_LABELS) {
-      TEMP_LABELS['gt18'] = '🔥 >20°C';
-      TEMP_LABELS['range_gt18'] = '🔥 >20°C';
+      // ONE SOURCE: the hot label is the table's, not a literal that drifts
+      // when the window is re-labelled. The literal is only the pre-kit fallback.
+      var hotLabel = (kit && typeof kit.tempBadgeLabel === 'function')
+        ? (kit.tempBadgeLabel('range_gt18') || kit.tempBadgeLabel('gt18'))
+        : '';
+      TEMP_LABELS['gt18'] = hotLabel || '🔥 21°C+';
+      TEMP_LABELS['range_gt18'] = hotLabel || '🔥 21°C+';
       TEMP_LABELS['range18_20'] = '🌞 18–20°C';
       TEMP_LABELS['lt0'] = '🏔️ <0°C';
       TEMP_LABELS['range_lt0'] = '🏔️ <0°C';
@@ -1324,14 +1329,14 @@
   // unavailable at early boot) mirror the canonical kit's 8-band list.
   var RECO_TEMPS = [
     { key: "lt0", label: "<0°C", icon: "🏔️" },
-    { key: "range0_2", label: "0–2°C", icon: "🧊" },
-    { key: "range2_5", label: "2–5°C", icon: "❄️" },
-    { key: "range5_8", label: "5–8°C", icon: "🥶" },
-    { key: "range8_12", label: "8–12°C", icon: "🌤️" },
-    { key: "range12_15", label: "12–15°C", icon: "🍃" },
-    { key: "range15_18", label: "15–18°C", icon: "☀️" },
+    { key: "range0_2", label: "0–1°C", icon: "🧊" },
+    { key: "range2_5", label: "2–4°C", icon: "❄️" },
+    { key: "range5_8", label: "5–7°C", icon: "🥶" },
+    { key: "range8_12", label: "8–11°C", icon: "🌤️" },
+    { key: "range12_15", label: "12–14°C", icon: "🍃" },
+    { key: "range15_18", label: "15–17°C", icon: "☀️" },
     { key: "range18_20", label: "18–20°C", icon: "🌞" },
-    { key: "gt18", label: ">20°C", icon: "🔥" }
+    { key: "gt18", label: "21°C+", icon: "🔥" }
   ];
   // Friendly names for the Clothing layer keys required by the weather spec.
   var RECO_LAYER_LABELS = {
@@ -1438,7 +1443,7 @@
     return _catLabel((it && (it.category || 'Other')) ? String(it.category).trim() : 'Other');
   }
   // A recommendation must reason about the WHOLE coverage, not just one
-  // shared token. Two shells that both cover 8–12°C are not interchangeable
+  // shared token. Two shells that both cover 8–11°C are not interchangeable
   // when one also covers <0°C or adds an activity: the heavier one earns its
   // place. 'any' is the full axis, so it covers every explicit value; an
   // explicit set is stored sorted so equality does not depend on click order.
@@ -5976,7 +5981,7 @@
     // Badge row (hero): one chip per selected best-for-temp / best-for-
     // activity value — same vocabulary the Add Gear dialog's pills show.
     // Renders for every item ('any' included) so the fit is always stated.
-    // The label vocabulary is emoji + text ('🧊 0–2°C'). The chip already
+    // The label vocabulary is emoji + text ('🧊 0–1°C'). The chip already
     // draws its own stroke icon, so the emoji MUST be stripped or every pill
     // showed the icon twice. The old character-class stripped lone surrogates
     // (no /u flag), leaving the low half of 🧊 behind — a real duplicate mark

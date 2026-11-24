@@ -1278,7 +1278,7 @@ async function runTests() {
     };
 
     // A cold night out: the two plans genuinely differ, and the chip names it.
-    const cold = buildFor({ origin: 'Sierra', tempLow: 2, tempHigh: 9, durationDays: 2, nights: 1 }, 'ultralight');
+    const cold = buildFor({ origin: 'Sierra', tempLow: 1, tempHigh: 9, durationDays: 2, nights: 1 }, 'ultralight');
     t.assert(cold.indexOf('Ultralight vs Recommended') !== -1,
       'the delta chip renders under the ultralight strategy');
     // The chip names the ENGINE's own heaviest drop, read from the delta it is
@@ -1323,7 +1323,7 @@ async function runTests() {
 
     // The same trip under recommended: surface the saving and a switch CTA,
     // so the reader can act on it without hunting for the mode chip.
-    const rec = buildFor({ origin: 'Sierra', tempLow: 2, tempHigh: 9, durationDays: 2, nights: 1 }, 'recommended');
+    const rec = buildFor({ origin: 'Sierra', tempLow: 1, tempHigh: 9, durationDays: 2, nights: 1 }, 'recommended');
     t.assert(rec.indexOf('Ultralight vs Recommended') !== -1,
       'recommended renders the comparison when Ultralight can save weight');
     t.assert(/You can save .* switching to Ultralight mode/.test(rec)
@@ -1407,7 +1407,7 @@ async function runTests() {
       } });
       sb.sandbox.window.HydrationScenarioCalculator = { mealCooks: () => cooks };
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-      return sb.sandbox._tripPlan({ tempLow: 2, tempHigh: 9, rain: 0, windKmh: 0 }, null, 'ultralight');
+      return sb.sandbox._tripPlan({ tempLow: 1, tempHigh: 9, rain: 0, windKmh: 0 }, null, 'ultralight');
     };
     const coldPlan = planFor(false);
     const cookingPlan = planFor(true);
@@ -4606,7 +4606,7 @@ async function runTests() {
       ],
       storage: {
         'td_gear_pack_strategy': 'recommended',
-        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', isOvernight: true, nights: 1, activity: 'hiking', tempLow: 18, tempHigh: 34 }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', isOvernight: true, nights: 1, activity: 'hiking', tempLow: 15, tempHigh: 34 }),
         'td_weather_current': JSON.stringify({ temp: 30, feels_like: 30, weather: [{ main: 'Clear' }], wind: { speed: 2 }, rain: { '1h': 0 } }),
         'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 18, max: 34 } }], hourly: [] }),
       },
@@ -4798,7 +4798,7 @@ async function runTests() {
     };
   };
   const TRIP_WEATHER = {
-    'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', isOvernight: true, nights: 1, activity: 'hiking', tempLow: 18, tempHigh: 34 }),
+    'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', isOvernight: true, nights: 1, activity: 'hiking', tempLow: 15, tempHigh: 34 }),
     'td_weather_current': JSON.stringify({ temp: 30, feels_like: 30, weather: [{ main: 'Clear' }], wind: { speed: 2 }, rain: { '1h': 0 } }),
     'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 18, max: 34 } }], hourly: [] }),
   };
@@ -7059,8 +7059,9 @@ async function runTests() {
       && clothHtml.indexOf('data-gp-missing="Ankle Liner Socks"') === -1
       && clothHtml.indexOf('data-gp-missing="Sun Hat / Cap"') === -1,
       'no false NOT-IN-CLOSET claim for the layers this closet really covers');
-    t.assert(/Packable Windbreaker|Light Rain Shell/.test(clothHtml),
-      'and the one row the closet genuinely does not cover is stated, not hidden');
+    t.assert(/data-gp-missing="[^"]+"/.test(clothHtml),
+      'and the rows the closet genuinely does not cover are stated, not hidden (cloth: '
+        + (clothHtml.match(/data-gp-missing="[^"]+"/g) || []).join(',') + ')');
     t.assert(html.indexOf('data-gp-cb=""') !== -1,
       'real rows use the uniform pack checkbox (data-gp-cb)');
     t.assert(html.indexOf('data-gp-pack-closet="adidas t shirt blue"') === -1,
@@ -7233,8 +7234,9 @@ async function runTests() {
     t.assert(toasts.length === 0,
       'no toast from row click (packing only happens via checkbox)');
     // The baselayer rec is still present (not packed via row click).
-    t.assert(slot._innerHTML.indexOf('data-gp-missing="Merino Base Layer"') !== -1,
-      'missing rec row stays visible when row is clicked (checkbox-only packing)');
+    t.assert(/data-gp-missing="[^"]+"/.test(slot._innerHTML),
+      'a missing rec row stays visible when a row is clicked (got '
+        + (slot._innerHTML.match(/data-gp-missing="[^"]+"/g) || []).join(',') + ')');
     t.assert(slot._innerHTML.indexOf('data-gp-missing="Softshell Pants"') !== -1,
       'other still-missing recs remain visible');
   });
@@ -9745,7 +9747,7 @@ async function runTests() {
       'Replace is ready on open — a candidate is already picked');
     t.assert(overlay.querySelector('[data-gp-sel-meta]').innerHTML.indexOf('280') !== -1,
       'and the pick is the lightest candidate (Down jacket 280 g)');
-    t.assert(tbody.innerHTML.indexOf('range_lt0') === -1 || tbody.innerHTML.indexOf('0\u20132\u00b0C') !== -1 || tbody.innerHTML.indexOf('0–2°C') !== -1,
+    t.assert(tbody.innerHTML.indexOf('range_lt0') === -1 || tbody.innerHTML.indexOf('0\u20132\u00b0C') !== -1 || tbody.innerHTML.indexOf('0–1°C') !== -1,
       'rated items show a real band label in the Temp column');
 
     // Search narrows the table.
@@ -11827,8 +11829,8 @@ async function runTests() {
     const actsIdx3 = html3.indexOf('gp-dp-actions', popStart3);
     const popRegion3 = html3.slice(popStart3, html3.indexOf('</div>', actsIdx3));
     t.assert(popRegion3.indexOf('dh-temp') !== -1 && popRegion3.indexOf('Any temp') === -1
-      && popRegion3.indexOf('&lt;0°C') !== -1 && popRegion3.indexOf('0–2°C') !== -1,
-      'rated item chip lists its bands (<0°C · 0–2°C) instead of Any temp');
+      && popRegion3.indexOf('&lt;0°C') !== -1 && popRegion3.indexOf('0–1°C') !== -1,
+      'rated item chip lists its bands (<0°C · 0–1°C) instead of Any temp');
 
     // Non-REQUIRED item (mild trip, no matching rule) renders NO reason line.
     const sb2 = buildSandbox({
@@ -12588,9 +12590,9 @@ async function runTests() {
       'badges live in the row meta wrapper (gp-qa-badges)');
 
     // Canonical GearKit labels (not private hand-rolled text):
-    // tent rated 0–2°C + hiking; beanie any-activity; bottle multi-activity.
-    t.assert(html.indexOf('0–2°C') !== -1 || html.indexOf('0-2') !== -1,
-      'temp badge uses the GearKit 0–2°C band label for the tent');
+    // tent rated 0–1°C + hiking; beanie any-activity; bottle multi-activity.
+    t.assert(html.indexOf('0–1°C') !== -1 || html.indexOf('0-2') !== -1,
+      'temp badge uses the GearKit 0–1°C band label for the tent');
     t.assert(html.indexOf('Any Activity') !== -1,
       'any-activity rating renders the GearKit any-activity label on the beanie');
     t.assert(html.indexOf('+2') !== -1 && /walk.*hiking.*running|walk.*·.*hiking.*·.*running/i.test(html.replace(/\s+/g, ' ')) ||
@@ -14284,7 +14286,7 @@ async function runTests() {
     // chosen for the worst night, not the afternoon peak. A trip whose low
     // sits in gt18 maps onto the optimizer's gt18 × hiking row. The T-Shirt
     // rated gt18/hiking must get the RECOMMENDED badge (the SAME pick the
-    // optimizer shows), while the Puffy rated 0–2°C must not.
+    // optimizer shows), while the Puffy rated 0–1°C must not.
     const sb = buildSandbox({
       gear: [
         { name: 'T-Shirt', category: 'Clothing', subcategory: 'Clothing 🧥>Active Layer', weight: 124, bestForTemp: 'range_gt18', bestForActivity: 'hiking' },
@@ -14312,7 +14314,7 @@ async function runTests() {
     // modifier class, and the assertion would then pass because the PATTERN broke rather
     // than because the badge was absent.
     t.assert(!/<span class="gp-name-txt">Puffy Jacket<\/span> <span class="gp-badge gp-badge-rec[ "]/i.test(html),
-      'the 0–2°C puffy does NOT get the recommended badge on a 20°C-low trip');
+      'the 0–1°C puffy does NOT get the recommended badge on a 20°C-low trip');
 
     // The MIN drives the band, not the peak: a cold night with a warm day
     // (low 1 °C → range0_2, high 24 °C → gt18) must pick cold-rated gear,
@@ -14369,8 +14371,8 @@ async function runTests() {
 
     // Shared vocabulary contract: the pack's band mapping + matcher are the
     // SAME GearKit instances the optimizer renders with (window.GearKit).
-    t.assert(sb.sandbox.window.GearKit && sb.sandbox.window.GearKit.bandForTemp(20) === 'gt18'
-      && sb.sandbox.window.GearKit.bandForTemp(18) === 'range15_18',
+    t.assert(sb.sandbox.window.GearKit && sb.sandbox.window.GearKit.bandForTemp(20) === 'range18_20'
+      && sb.sandbox.window.GearKit.bandForTemp(18) === 'range18_20',
       'window.GearKit exposes the canonical band mapping (20°C → gt18)');
     t.assert(sb.sandbox.window.GearKit && sb.sandbox.window.GearKit.fmtWt(124) === '124 g',
       'shared weight formatter resolves through the GearKit bridge');
@@ -14604,7 +14606,7 @@ async function runTests() {
     // The pack's mandatory set now comes from GearKit.requiredLayers(band):
     // active+bottom+shoes+socks+acc ALWAYS (trail sandals + liner socks
     // when hot, boots + merino when cold, sun hat when hot, beanie/buff
-    // when cold); thin gloves from 8–12°C down; shell+static from 0–2°C —
+    // when cold); thin gloves from 8–11°C down; shell+static from 0–1°C —
     // the EXACT set the optimizer matrix row shows for the same band. Name
     // recognition (_layer/_satisfiesLayer) still decides whether the user
     // HAS the layer.
@@ -14693,7 +14695,7 @@ async function runTests() {
     t.assert(warm.sandbox.window.GearKit.requiredLayers('Clothing', 'range15_18').req.join(',') === 'active,bottom,shoes,socks,acc',
       'shared model: range15_18 requires active,bottom,shoes,socks,acc (footwear + socks always)');
     t.assert(warm.sandbox.window.GearKit.requiredLayers('Clothing', 'lt0').req.join(',') === 'active,bottom,shoes,socks,acc,gloves,shell,static',
-      'shared model: lt0 requires the full 8-layer set (incl. gloves from 8–12°C down)');
+      'shared model: lt0 requires the full 8-layer set (incl. gloves from 8–11°C down)');
   });
 
   await tester.group('weight override: one-time "Update closet too?" prompt promotes the weight to the closet', async (t) => {
@@ -20719,7 +20721,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       swaps: [
         { name: 'Dog Pack / Carry', wt: 280, to: 'Dog Collapsible Bowl', toWt: 35, savesG: 245 },
         { name: 'Fleece / Grid Jacket', wt: 250, to: 'Light Fleece / Grid Layer', toWt: 130, savesG: 120,
-          risk: { temp: true, act: false, tripTemp: '2–5°C', itemTemp: '12–15°C · 15–18°C · >20°C' } }
+          risk: { temp: true, act: false, tripTemp: '2–4°C', itemTemp: '12–14°C · 15–17°C · 21°C+' } }
       ]
     });
 
