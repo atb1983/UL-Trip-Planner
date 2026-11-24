@@ -172,6 +172,28 @@ test('recommended: without the owned item the SAME slot is the catalog pick and 
       + wWith + ' g vs ' + wWithout + ' g)');
 });
 
+/** A warm-rated walking shoe — the reported pair: owned, same activity, and
+ *  rated 15–18 / >18, reused for a 14 °C trip. */
+const SANDALS = {
+  name: 'Decathlon Walking Sandals Shoes', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shoes',
+  bestForTemp: 'range15_18;gt18', bestForActivity: 'hiking', weight: 300,
+};
+
+test('recommended: an OFF-BAND shoe is not a reuse — the catalog shoe answers the layer (user report 2026-11-24)', () => {
+  const html = render([HOODY, SANDALS]);
+  // Footwear is not a band stretch: a warm-rated shoe reused on a cold trip is a
+  // different piece of footwear, not the same shoe worn thin. The cell must not
+  // draw it beside the catalog pick (the reported "still showing 2").
+  assert.equal(reuseChipFor(html, 'shoes'), null,
+    'the warm-rated sandals are not drawn as a reuse chip for shoes');
+  const sug = html.match(/data-chip-sug="([^"]+)" data-chip-layer="shoes"/);
+  assert.ok(sug !== null, 'the shoes cell draws the catalog pick instead');
+  // …and not as a direct hit either: it is out of band, so the ONLY shoes
+  // answer the cell may show is the recommendation.
+  assert.ok(!/<span class="gop-c-name">Decathlon Walking Sandals Shoes<\/span>/.test(html),
+    'and the off-band sandals are not drawn anywhere else in the single-band table');
+});
+
 test('ultralight is untouched: it keeps its own reuse + lightest-pick policy for the same conditions', () => {
   const ultra = render([HOODY, PARKA], 'ultralight');
   const names = summaryNames(ultra);

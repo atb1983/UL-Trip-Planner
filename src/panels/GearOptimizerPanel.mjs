@@ -2190,6 +2190,20 @@
         reuseRiskAxes = _riskAxes(bestReuse, tempKey, actKey) || 'temp';
       }
     }
+    // FOOTWEAR IS NOT A BAND STRETCH (user request 2026-11-24: "still showing
+    // 2 ... in this case the latter is the correct one. don't allow to reuse
+    // clothing->shoes"). A warm-rated shoe reused on a cold trip is not the
+    // layer's answer the way a warm-rated shell is a wearable stretch: the
+    // walking sandals are a different piece of footwear for this trip, not the
+    // same shoe worn thin. Reuse stays same-activity (it always was), and only
+    // an in-band shoe may answer `shoes` — the band-matched reuse still does;
+    // an off-band one hands the cell to the catalog suggestion instead of
+    // standing beside it as a second, contradictory answer.
+    if (layer === 'shoes' && reuseRisky) {
+      reuse = [];
+      reuseRisky = false;
+      reuseRiskAxes = '';
+    }
     // Cross-category reuse: Ultralight-only, and only when the layer has
     // nothing of its own.
     var xReuse = [];
