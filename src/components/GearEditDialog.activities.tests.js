@@ -32,14 +32,11 @@ assert.ok(SCRIPT_MATCH, 'GearEditDialog.html has an inline <script type="module"
 
 function makeEl(id) {
   const attrs = {};
-  // Mirror the initial markup for the disclosure trigger; the dialog wires
-  // the listener but does not write the attribute until the first press.
-  if (id === 'advanced-toggle-trigger') attrs['aria-expanded'] = 'false';
   const classes = new Set();
   const handlers = {};
   return {
     id,
-    innerText: id === 'adv-toggle-arrow' ? '\u25BC' : '',
+    innerText: '',
     classList: {
       add(c) { classes.add(c); },
       remove(c) { classes.delete(c); },
@@ -58,12 +55,10 @@ function makeEl(id) {
 }
 
 function makeDoc() {
-  // The Optional-Specs disclosure nodes exist so the toggle wiring can attach;
-  // the dialog's other wirings keep their own (null-safe) paths. They are
-  // created lazily because the dialog queries them after the modal body is
-  // captured.
+  // Every lookup is answered with null: the dialog's wirings are null-safe, and
+  // the disclosure nodes they used to need went with the Usage & details bar.
   const els = {};
-  const want = ['advanced-drawer', 'advanced-toggle-trigger'];
+  const want = [];
   return {
     _els: els,
     getElementById: (id) => {
@@ -747,26 +742,22 @@ function hiddenActivityValue(bodyHtml) {
     'the unplaceable-layer fallback is the catch-all bucket');
 }
 
-// ── Usage & details: collapsed by default behind an accessible disclosure.
+// ── Usage & details: the disclosure bar is gone, the fields stay.
+// The collapsible "Usage & details" header was removed (user request: it is no
+// longer needed), so temperature, activity, tags and notes sit directly in the
+// form instead of behind a toggle that could hide them.
 {
   const fresh = openDialog({}, { name: 'x' });
-  assert.ok(fresh.html.indexOf('id="advanced-drawer"') !== -1, 'Usage & details drawer is rendered');
-  assert.ok(!/id="advanced-drawer"[^>]*class="[^"]*\bopen\b/.test(fresh.html)
-    && !/class="[^"]*\bopen\b[^"]*"[^>]*id="advanced-drawer"/.test(fresh.html),
-    'Usage & details drawer starts collapsed');
-  assert.ok(fresh.html.indexOf('id="advanced-toggle-trigger"') !== -1, 'the disclosure trigger is rendered');
-  assert.ok(/id="advanced-toggle-trigger"[^>]*aria-expanded="false"[^>]*aria-controls="advanced-drawer"/.test(fresh.html),
-    'the trigger exposes its collapsed state and controls the drawer');
-
-  const trigger = fresh.doc._els['advanced-toggle-trigger'];
-  const drawer = fresh.doc._els['advanced-drawer'];
-  assert.strictEqual(trigger.getAttribute('aria-expanded'), 'false', 'the trigger starts collapsed');
-  trigger.fire('click');
-  assert.ok(drawer.classList.contains('open'), 'the first press opens the drawer');
-  assert.strictEqual(trigger.getAttribute('aria-expanded'), 'true', 'the trigger announces the open state');
-  trigger.fire('click');
-  assert.ok(!drawer.classList.contains('open'), 'the second press collapses it again');
-  assert.strictEqual(trigger.getAttribute('aria-expanded'), 'false', 'the trigger announces the closed state');
+  assert.ok(fresh.html.indexOf('advanced-toggle-trigger') === -1,
+    'no disclosure trigger is rendered');
+  assert.ok(fresh.html.indexOf('adv-toggle') === -1,
+    'nor the badge/arrow chrome the bar carried');
+  assert.ok(fresh.html.indexOf('id="advanced-drawer"') === -1,
+    'and no collapsed drawer wraps the fields');
+  assert.ok(fresh.html.indexOf('class="usage-details-fields"') !== -1,
+    'the usage & details fields render directly in the form');
+  assert.ok(DIALOG_SRC.indexOf('advanced-toggle-bar') === -1,
+    'the bar has no markup or styling left in the dialog source');
 
   // The optional-section captions were removed to cut density; the controls
   // keep explicit accessible names instead.
