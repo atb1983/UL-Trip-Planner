@@ -3022,6 +3022,17 @@ function pickLayerItem(items, mode, opts) {
   // filtered first; a sample-only closet keeps its samples unchanged.
   var real = list.filter(function (item) { return !isSampleItem(item); });
   if (real.length) list = real;
+  // A WEIGHTLESS CANDIDATE IS NOT AN ANSWER (user request 2026-11-24: "ignore
+  // elements that don't have weight (0)"). Ultralight ranks on weight alone,
+  // so an unweighed row won its role by default and the item the user would
+  // actually carry dropped to the alternative — a "lighter kit" that is only
+  // lighter because nobody weighed the item. Unweighed rows are compared among
+  // themselves ONLY when the whole group is unweighed (a closet mid-import
+  // still needs an answer); as soon as one real weight exists, it decides.
+  // `wtNum` is the shared parser ('210 g', '1.2 kg', bare grams), so this
+  // filter reads a weight exactly the way the ranking below does.
+  var weighed = list.filter(function (item) { return wtNum(item) > 0; });
+  if (weighed.length) list = weighed;
   var m = String(mode == null ? '' : mode).toLowerCase().trim();
   // Ultralight ranks on WEIGHT ALONE — no band, no activity preference — which
   // is the whole promise of the mode. Coverage is still decided before this
