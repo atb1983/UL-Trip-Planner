@@ -5504,6 +5504,31 @@ function atPreDeployDeprecated() {
   } catch (_) { return false; }
 }
 
+/**
+ * A pre-deploy trip whose planned WINDOW has entirely passed.
+ *
+ * `atPreDeployDeprecated` answers "the countdown is stale" — the start went by
+ * and the briefing/gear were computed for a window that is gone. This answers
+ * the stronger question: the trip's planned START and END are both behind us.
+ * Nothing can be started late any more; the only honest action is to reschedule
+ * the dates. The blanket "weather and gear logic need an updated start time"
+ * copy was wrong there — it implied the trip was still ahead.
+ *
+ * Reads the SAME planned-end owner every surface uses (`atTripEndMs`, backed by
+ * `tdTripEndDate` when present), so this cannot disagree with the conditions
+ * band or the overdue banner about when the trip ended. Returns false when the
+ * draft is not sized (`durationDays` absent), because then there is no end to
+ * be past; the start-only copy still applies.
+ */
+function atPreDeployWindowPassed() {
+  try {
+    if (!atPreDeployDeprecated()) return false;
+    var draft = atReadTripDraft() || atReadRawTripDraft() || {};
+    var endMs = atTripEndMs(draft);
+    return isFinite(endMs) && endMs > 0 && endMs < Date.now();
+  } catch (_) { return false; }
+}
+
 // Active-trip overdue guard (user request): a trip whose state is 'active'
 // but whose planned window (startDate + durationDays) has already passed +
 // the fixed 60-minute grace is "overdue". The weather briefing, trip
@@ -5550,9 +5575,24 @@ function atUpdateDeprecatedBanner(canvas) {
         _atOverdueSoundPlayed = false;
       }
       if (isDeprecated) {
-        atSetBind(canvas, 'at-dep-warn-title', 'Trip start time passed');
-        atSetBind(canvas, 'at-dep-warn-sub', 'Weather and gear logic need an updated start time.');
-        atSetBind(canvas, 'at-dep-warn-cta', 'Update Trip →');
+        // The pre-deploy banner has TWO stale shapes: the start has gone by
+        // while the window is still open (the user may still start late), and
+        // the whole window is behind us (there is nothing to start late — only
+        // dates to reschedule). Saying "update the start time" for the second
+        // describes a trip that no longer exists (user question 2026-11-24).
+        if (atPreDeployWindowPassed()) {
+          atSetBind(canvas, 'at-dep-warn-title',
+            _atT('at.deprecated.windowTitle', 'Trip window passed'));
+          atSetBind(canvas, 'at-dep-warn-sub',
+            _atT('at.deprecated.windowSub',
+              'The planned start and end are both in the past. Update the dates to plan this trip again.'));
+          atSetBind(canvas, 'at-dep-warn-cta',
+            _atT('at.deprecated.windowCta', 'Update dates →'));
+        } else {
+          atSetBind(canvas, 'at-dep-warn-title', 'Trip start time passed');
+          atSetBind(canvas, 'at-dep-warn-sub', 'Weather and gear logic need an updated start time.');
+          atSetBind(canvas, 'at-dep-warn-cta', 'Update Trip →');
+        }
       } else {
         atSetBind(canvas, 'at-dep-warn-title', 'Trip planned end passed');
         atSetBind(canvas, 'at-dep-warn-sub', 'Forecast and insights are from the original trip window.');
@@ -14344,7 +14384,9 @@ function atDeployWarningReasons() {
   // already passed — the weather/gear logic was computed for a stale window,
   // so the deploy confirm surfaces it alongside the other reasons.
   if (atPreDeployDeprecated()) {
-    reasons.push('Trip start time has passed — weather and gear logic are stale');
+    reasons.push(atPreDeployWindowPassed()
+      ? _atT('at.deploy.windowPassed', 'Trip window has passed — reschedule before starting')
+      : _atT('at.deploy.startPassed', 'Trip start time has passed — weather and gear logic are stale'));
   }
   var totalWarn = 0;
   try {
@@ -17825,7 +17867,12 @@ function atHydrateHeroTimer(canvas) {
         // #at-ov-hero-deprecated carries the Update Trip CTA).
         if (diff < 0) {
           timerText = '00:00:00';
-          subText = _atT('at.hero.timer.startPassed', 'Start time passed');
+          // …and when the whole planned window is gone, say that instead of
+          // reducing a finished trip to a missed start (see
+          // atPreDeployWindowPassed).
+          subText = atPreDeployWindowPassed()
+            ? _atT('at.hero.timer.windowPassed', 'Trip window passed')
+            : _atT('at.hero.timer.startPassed', 'Start time passed');
           var _atStartPassed = true;
         } else {
           // COUNTDOWN, not the departure clock (user request 2026-11: "this
@@ -27588,6 +27635,7 @@ if (typeof window !== 'undefined') {
   window.atClearPitchGuideShown = atClearPitchGuideShown;
   // Stale-trip warnings (user request): deprecated pre-deploy + overdue active.
   window.atPreDeployDeprecated = atPreDeployDeprecated;
+  window.atPreDeployWindowPassed = atPreDeployWindowPassed;
   window.atActiveTripOverdue = atActiveTripOverdue;
   window.atUpdateDeprecatedBanner = atUpdateDeprecatedBanner;
   window.atWireDeprecatedBanner = atWireDeprecatedBanner;

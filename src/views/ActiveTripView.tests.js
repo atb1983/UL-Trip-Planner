@@ -20555,8 +20555,62 @@ tester.group('Group 41-B — deprecated pre-deploy trip surfaces a stale-start w
   sb.window.atHydrateHeroTimer(pastCanvas);
   tester.assert(String(bindsDep['at-hero-timer-sub'] || '').toLowerCase().indexOf('start time passed') !== -1,
     'hero timer sublabel reads Start time passed for a deprecated trip (got "' + bindsDep['at-hero-timer-sub'] + '")');
+  // …but a draft with no planned end is only start-stale. The window question
+  // cannot be answered, so the start-only copy stays.
+  tester.assert(sb.window.atPreDeployWindowPassed() === false,
+    'a passed start with no planned end keeps the start-only copy');
+
+  // Start AND planned end both passed: the whole window is gone. The banner
+  // must not promise a refresh of a trip that is already over — the only
+  // honest action is rescheduling the dates (user question 2026-11-24).
+  sb.window.atClearActiveTripState();
+  sb.window.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' }));
+  sb.window.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({
+      origin: 'Sierra', activity: 'walk', intensity: 'low', durationDays: 1,
+      startDate: new Date(Date.now() - 3 * 86400000).toISOString(),
+    }));
+  sb.window.tdTripConfirmState = { weatherConfirmed: false, packedComplete: false, tripState: 'pre-deploy' };
+  tester.assert(sb.window.atPreDeployDeprecated() === true
+    && sb.window.atPreDeployWindowPassed() === true,
+    'a pre-deploy trip whose planned end also passed reports the whole window');
+  const passedWarn = {
+    style: {}, setAttribute: function () {}, removeAttribute: function () {},
+  };
+  const passedBinds = {};
+  const passedCanvas = { querySelector: function (sel) {
+    const m = /\[data-bind="([^"]+)"\]/.exec(sel);
+    if (m) return { set textContent(v) { passedBinds[m[1]] = v; } };
+    if (sel === '#at-ov-hero-deprecated') return passedWarn;
+    if (sel === '[data-bind="at-hero-state-badge"]') return { textContent: '', className: '' };
+    return null;
+  } };
+  sb.window.atUpdateDeprecatedBanner(passedCanvas);
+  tester.assert(passedWarn.style.display === 'flex',
+    'the banner still shows for a fully-past pre-deploy window');
+  tester.assert(String(passedBinds['at-dep-warn-title'] || '') === 'Trip window passed',
+    'its title states the window, not just the start (got "' + passedBinds['at-dep-warn-title'] + '")');
+  tester.assert(String(passedBinds['at-dep-warn-sub'] || '').toLowerCase()
+    .indexOf('start and end are both in the past') !== -1,
+    'its body says both ends are in the past (got "' + passedBinds['at-dep-warn-sub'] + '")');
+  tester.assert(String(passedBinds['at-dep-warn-cta'] || '').indexOf('Update dates') !== -1,
+    'and its CTA offers new dates (got "' + passedBinds['at-dep-warn-cta'] + '")');
+  sb.window.atHydrateHeroTimer(passedCanvas);
+  tester.assert(String(passedBinds['at-hero-timer-sub'] || '').toLowerCase().indexOf('window passed') !== -1,
+    'the hero timer names the passed window too (got "' + passedBinds['at-hero-timer-sub'] + '")');
+  tester.assert(sb.window.atDeployWarningReasons().some(function (r) {
+    return r.toLowerCase().indexOf('window has passed') !== -1;
+  }), 'the deploy-confirm reason names the whole window, not just the start');
 
   // Deploy-confirm reasons surface the stale-start warning.
+  // …and the start-only shape still says START, not window: a trip whose end
+  // is still ahead is reschedulable without claiming it is already over.
+  sb.window.localStorage.setItem('td_shell_designer_draft',
+    JSON.stringify({ origin: 'Sierra', activity: 'walk', intensity: 'low',
+      startDate: new Date(Date.now() - 3600000).toISOString() }));
+  tester.assert(sb.window.atPreDeployWindowPassed() === false,
+    'the start-only draft is not reported as a passed window');
   tester.assert(sb.window.atDeployWarningReasons().some(function (r) {
     return r.toLowerCase().indexOf('start time has passed') !== -1;
   }), 'deploy confirm reasons include the stale-start warning');
