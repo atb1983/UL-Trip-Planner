@@ -9774,6 +9774,34 @@ async function runTests() {
       'and Replace stays enabled with it');
   });
 
+  await tester.group('Checklist ignores picks with no weight (0 g)', (t) => {
+    // User request 2026-11-24: "gear optimizer → gear checklist. ignore
+    // elements that don't have weight (0)". The 0 g row is the LIGHTEST
+    // candidate, so it used to win the layer and push the real shell out as the
+    // alternative — a "recommendation" that adds nothing to the pack weight.
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Weightless Shell', category: 'Clothing', subcategory: 'Clothing>Shell', weight: 0, bestForTemp: 'any', bestForActivity: 'any' },
+        { name: 'Real Shell', category: 'Clothing', subcategory: 'Clothing>Shell', weight: 210, bestForTemp: 'any', bestForActivity: 'any' },
+      ],
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 5, tempHigh: 8, activity: 'walk', durationDays: 1 }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = slot._innerHTML;
+    // The ROW, not the name anywhere in the widget markup: the drawer and the
+    // detail popovers also carry item names, so a name-only assertion could
+    // never tell a checklist row from a popover label.
+    t.assert(html.indexOf('data-gp-item="Real Shell"') !== -1,
+      'the weighted answer is a checklist row');
+    t.assert(html.indexOf('data-gp-item="Weightless Shell"') === -1,
+      'and the 0 g row is ignored (got a checklist row for it)');
+  });
+
   await tester.group('Swap source is the item the row shows, not the catalog name it came from', (t) => {
     // User report 2026-11-24: a recommendation row displayed as the OWNED item
     // opened the drawer with "Cycling Shoes ... 0 g · Clothing" — the catalog
