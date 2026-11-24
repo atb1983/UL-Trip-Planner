@@ -4587,11 +4587,16 @@
         if (visGridEl) _flatSort(visGridEl, 'vis-card', key, desc);
       }
     }
-    // Unified entry: toggles the direction when re-sorting the same field,
-    // otherwise sorts ascending; records the active sort for re-apply after
-    // any re-render and post-sort re-filters/syncs empty group headers.
-    function doSort(field) {
-      var dir = (_activeTableSort && _activeTableSort.field === field && _activeTableSort.dir === 'asc') ? 'desc' : 'asc';
+    // Unified entry. The ⋯ menu names a FIELD, not a direction: its options are
+    // radio items whose only visible state is `aria-checked`, so re-clicking the
+    // checked "Name" used to flip the rows to Z–A with no cue that anything had
+    // changed (user report 2026-11-24: "elements of the groups are not sorted
+    // A-Z, even when I have Name" checked — the screenshot was reverse-alpha).
+    // A menu pick therefore always starts ASCENDING; the table column headers
+    // keep the asc → desc toggle and show it with aria-sort + ▲/▼.
+    function doSort(field, forceAsc) {
+      var dir = forceAsc ? 'asc'
+        : ((_activeTableSort && _activeTableSort.field === field && _activeTableSort.dir === 'asc') ? 'desc' : 'asc');
       _activeTableSort = { field: field, dir: dir };
       _writePref('td_gc_sort', JSON.stringify(_activeTableSort));
       applySort(field, dir);
@@ -4601,9 +4606,9 @@
       // their old order (user report: the Item / Model header sorted nothing).
       mount(slotEl);
     }
-    _onAll('.gc-sort-name', function () { doSort('name'); });
-    _onAll('.gc-sort-weight', function () { doSort('weight'); });
-    _onAll('.gc-sort-cat', function () { doSort('cat'); });
+    _onAll('.gc-sort-name', function () { doSort('name', true); });
+    _onAll('.gc-sort-weight', function () { doSort('weight', true); });
+    _onAll('.gc-sort-cat', function () { doSort('cat', true); });
 
     // ── Sortable column headers (user request: sort by ANY field) ──
     // Each sortable <th data-sort> toggles asc/desc on click. The last

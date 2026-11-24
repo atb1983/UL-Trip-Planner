@@ -70,6 +70,24 @@ test('the table group band carries a hover-revealed select-all checkbox', () => 
     'a partial selection stays visible');
 });
 
+test('the Sort by menu picks ascending; only column headers toggle direction', () => {
+  // User report 2026-11-24: "elements of the groups are not sorted A-Z, even
+  // when I have Name" checked. The menu's radio state names the FIELD, so a
+  // second click on the checked Name must not silently flip to Z-A.
+  assert.match(PANEL, /function doSort\(field, forceAsc\)/,
+    'doSort accepts the menu\'s ascending-only flag');
+  assert.match(PANEL, /var dir = forceAsc \? 'asc'/,
+    'a menu pick forces ascending');
+  assert.match(PANEL, /_onAll\('\.gc-sort-name', function \(\) \{ doSort\('name', true\); \}\);/,
+    'Name from the menu always sorts A-Z');
+  assert.match(PANEL, /_onAll\('\.gc-sort-weight', function \(\) \{ doSort\('weight', true\); \}\);/,
+    'and so does Weight');
+  assert.match(PANEL, /_onAll\('\.gc-sort-cat', function \(\) \{ doSort\('cat', true\); \}\);/,
+    'and Category');
+  assert.match(PANEL, /doSort\(this\.getAttribute\('data-sort'\)\)/,
+    'column headers still use the toggle form, so asc -> desc remains available');
+});
+
 test('a group block is a full-width grid item with its own card grid', () => {
   const block = CSS.slice(CSS.indexOf('.gc-group-cards {'), CSS.indexOf('.gc-group-cards:empty'));
   assert.ok(block.length > 80, 'the block rule exists');
