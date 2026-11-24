@@ -1769,16 +1769,18 @@
   // ═══ Markup ═══════════════════════════════════════════════════════════════
 
   /**
-   * One card: a label head (title + optional meta), then the body it introduces,
-   * then — at the FAR RIGHT of the head — the chevron BUTTON that folds the body
-   * away. Only the Meal plan card carries one (user request: the per-card
-   * chevrons stayed retired, but the plan is the long list worth folding).
+   * One card: a label head (title + optional meta), the body it introduces, and
+   * — for the Meal plan only — the VERTICAL RAIL on the card's trailing edge
+   * that folds it. The rail is what the card collapses onto: the body and head
+   * leave the flow and the card becomes a slim spine carrying the rotated title
+   * and the expand chevron, so the component folds LATERALLY (user request:
+   * "a vertical sidebar toggle that collapse and expand laterally the
+   * component") instead of only hiding its rows under the head.
    *
    * The head itself is not the control: when the whole label row was the button
    * it read as card chrome that happened to also hide things, and a click on
-   * the title (to select text, or just to aim at nothing) collapsed a card. A
-   * separate button says what it does, keeps the title a label, and still sits
-   * on the head's right edge where a disclosure belongs. There is no
+   * the title (to select text, or just to aim at nothing) collapsed a card. The
+   * rail is a separate button, so the title stays a label. There is no
    * "Collapse all": one fold control, one decision.
    *
    * The state is read at render time from `td_hnp_plan_collapsed`, so a reload
@@ -1793,20 +1795,32 @@
     var foldable = kind === 'plan';
     var folded = foldable && _planFolded;
     var toggleLabel = _t('panel.hydrationNutrition.cardToggle', 'Show or hide {card}').replace('{card}', title);
+    // A vertical rail, not a chevron in the head: it runs the card's full
+    // height on the trailing edge, and when the card folds it BECOMES the card
+    // (rotated title + expand chevron). The stroke chevron points OUT while
+    // folded and turns back toward the card while open, matching the edge the
+    // content leaves through. It is the control in both states, so the collapsed
+    // card is never a dead strip.
+    var railHtml = foldable
+      ? '<button type="button" class="hnp-card-rail" data-hnp-card-toggle="plan"' +
+          ' aria-expanded="' + (folded ? 'false' : 'true') + '"' +
+          ' aria-controls="hnp-card-' + kind + '"' +
+          ' aria-label="' + _esc(toggleLabel) + '" title="' + _esc(toggleLabel) + '">' +
+          '<span class="hnp-card-rail-ico" aria-hidden="true">' +
+            '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">' +
+              '<path d="m9 6 6 6-6 6"></path>' +
+            '</svg>' +
+          '</span>' +
+          '<span class="hnp-card-rail-label" aria-hidden="true">' + _esc(title) + '</span>' +
+        '</button>'
+      : '';
     return '<div class="hnp-card hnp-card--' + kind + (folded ? ' is-collapsed' : '') + '">' +
       '<div class="hnp-card-head">' +
         '<span class="hnp-card-title">' + _esc(title) + '</span>' +
         (metaHtml || '') +
 (headExtraHtml || '') +
-        (foldable
-          ? '<button type="button" class="hnp-card-toggle" data-hnp-card-toggle="plan"' +
-              ' aria-expanded="' + (folded ? 'false' : 'true') + '"' +
-              ' aria-controls="hnp-card-plan"' +
-              ' aria-label="' + _esc(toggleLabel) + '" title="' + _esc(toggleLabel) + '">' +
-              '<span class="hnp-card-chevron" aria-hidden="true">▾</span>' +
-            '</button>'
-          : '') +
       '</div>' +
+      railHtml +
       '<div class="hnp-card-body" id="hnp-card-' + kind + '">' + bodyHtml + (packSyncHtml || '') + '</div>' +
       '</div>';
   }
@@ -10789,7 +10803,7 @@ function _packOpenHtml() {
       // written on the press and read again at render time; the class is toggled
       // in place (no repaint) so the card keeps its scroll position and any
       // in-progress toolbar edit. The head title stays a label — only the
-      // chevron button folds.
+      // vertical rail folds, and folding narrows the card to that rail.
       var cardToggle = target.closest('[data-hnp-card-toggle]');
       if (cardToggle) {
         _planFolded = _writePref('planFold', _planFolded ? 'open' : 'closed') === 'closed';
