@@ -823,6 +823,18 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .gop-cell.gop-cell-risk .gop-chip { border-color: rgba(245, 158, 11, 0.38); }
 
 .gop-cell { min-height: 26px; max-width: 360px; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; position: relative; }
+/* A LAYER CELL HAS A FLOOR (user request 2026-11-24: "let the cells grow a bit
+   more in width, we allow to scroll horizontally"). Auto table layout had every
+   layer column squeezing to whatever the viewport allowed, so a two-chip answer
+   (a reuse beside its suggestion) was cut into a scroll strip inside a 90px
+   column. The floor is the CELL (the `<td>` contains `.gop-cell` and nothing
+   else in these rows, while the Temperature/Activity metas carry
+   `.gop-cell-combo`), so the meta columns keep their pinned 92px and the table
+   simply grows wider than the panel — `.gop-matrix-wrap` already scrolls
+   horizontally, which is the trade this asks for: readable chips first, scroll
+   second. 150px fits one chip with a wrapped two-line name, and keeps the
+   two-chip cell readable rather than scrollable inside itself. */
+.gop-root tr.gop-rule-row td > .gop-cell { min-width: 150px; }
 /* An empty cell's ＋ sits on the SAME line as the chips beside it, and it gets
    there the same way they do — by the row centring every cell (see the
    `.gop-rule-row td` rule). The 6px relative `top` this used to carry was the
