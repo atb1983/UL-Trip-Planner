@@ -1463,12 +1463,13 @@ function packSceneHtml(m, state) {
     '<button type="button" data-view="angled" aria-pressed="' + (view === 'angled') + '">' + _esc(_t('widget.gearPack.loadmap.vAngled', 'Angled')) + '</button>' +
     '<button type="button" data-view="side" aria-pressed="' + (view === 'side') + '">' + _esc(_t('widget.gearPack.loadmap.vSide', 'Side')) + '</button>' +
     '</div>');
-  out += '<div class="glmpack-hud glmpack-hud-top">' + viewSeg +
+  out += '<div class="glmpack-hud glmpack-hud-top">' + viewSeg;
+  if (!minimal) {
     /* THE WEIGHT HEAT CUE (audit follow-up: "a weight heatmap toggle on the
        bands"). A toggle, not a mode: it answers "where is the mass" without
        changing the packing, so it must be reachable at any angle and easy to
        leave — `aria-pressed` states which one it is in. */
-    '<button type="button" class="glmpack-heat" data-heat-toggle aria-pressed="' + (heatOn ? 'true' : 'false') + '" title="' +
+    out += '<button type="button" class="glmpack-heat" data-heat-toggle aria-pressed="' + (heatOn ? 'true' : 'false') + '" title="' +
       _esc(_t('widget.gearPack.loadmap.heatmapTitle', 'Colour the boxes by weight — heaviest is hottest')) + '">' +
       '<span aria-hidden="true">\uD83D\uDD25</span> ' + _esc(_t('widget.gearPack.loadmap.heatmap', 'Weight heat')) +
     '</button>' +
@@ -1482,8 +1483,9 @@ function packSceneHtml(m, state) {
         'Show the Lid, Crown, Core, Base, Side and Belt captions on the model')) + '">' +
       '<span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0l-7-7A2 2 0 0 1 3 12.2V5a2 2 0 0 1 2-2h7.2a2 2 0 0 1 1.4.6l7 7a2 2 0 0 1 0 2.8z"></path><circle cx="7.5" cy="7.5" r="1.5"></circle></svg></span> ' +
       _esc(_t('widget.gearPack.loadmap.zoneLabels', 'Zone labels')) +
-    '</button>' +
-    '<button type="button" class="glmpack-heat" data-minimal-toggle aria-pressed="' + (minimal ? 'true' : 'false') + '" title="' +
+    '</button>';
+  }
+  out += '<button type="button" class="glmpack-heat" data-minimal-toggle aria-pressed="' + (minimal ? 'true' : 'false') + '" title="' +
       _esc(_t('widget.gearPack.loadmap.minimalTitle', 'Minimal view: inside mode, front view, zone labels off')) + '">' +
       '<span aria-hidden="true">\u25A3</span> ' + _esc(minimalLabel) +
     '</button></div>';
