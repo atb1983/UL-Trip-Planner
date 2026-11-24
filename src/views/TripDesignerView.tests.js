@@ -16772,8 +16772,8 @@ async function runTests() {
   // audit) are locked statically.
   await tester.group('saved routes: WHERE route bar, light picker, fill/clear + map route layer', async (t) => {
     // ── Static: markup ─────────────────────────────────────────────
-    t.assert(/id="td-route-bar"[\s\S]*?id="td-route-open"[\s\S]*?id="td-route-applied"[\s\S]*?id="td-route-clear"/.test(mjsSrc),
-      'WHERE template has the Route bar: idle Load trigger + applied chip with ✕ clear');
+    t.assert(/id="td-sec-where"[\s\S]*?id="td-route-open"[\s\S]*?id="td-route-bar"[\s\S]*?id="td-route-applied"[\s\S]*?id="td-route-clear"/.test(mjsSrc),
+      'WHERE template has the load-route CTA in the section header and route bar with applied chip + clear');
     t.assert(/id="td-route-inputs"[\s\S]*?id="td-pill-origin"[\s\S]*?id="td-pill-dest"/.test(mjsSrc),
       'pills live in the always-hidden input layer; the road is the only route surface');
     t.assert(/>Add end point<\/span>/.test(mjsSrc),
@@ -19373,23 +19373,13 @@ async function runTests() {
     // fixed 1600-char slice would fall short of the quiet label and report a
     // missing sibling instead of a present child.
     const bar = html.slice(html.indexOf('id="td-route-bar"'), html.indexOf('id="td-route-bar"') + 4000);
-    tester.assert(/id="td-route-open"/.test(bar), 'the bar still has its one real control');
-    const btnOpen = bar.indexOf('id="td-route-open"');
-    const quiet = bar.indexOf('td-route-lbl--quiet');
-    const btnClose = bar.indexOf('</button>', btnOpen);
-    tester.assert(quiet > btnOpen && quiet < btnClose,
-      'the quiet label is INSIDE the trigger, not a sibling after it (user report: it looked like a button but did nothing)');
-    // …and the stylesheet must not hide the trigger in that state, or the same
-    // dead-label swap comes back through the other door.
+    tester.assert(/id="td-route-open"/.test(html) && html.indexOf('td-sec-load-route') !== -1,
+      'the load-route CTA exists as a simple header action');
+    tester.assert(html.indexOf('td-route-lbl--quiet') === -1,
+      'the quiet/full dual label is gone from the simple CTA');
     const tpl = fs.readFileSync(path.join(__dirname, 'TripDesignerView.html'), 'utf8');
-    const manualBlock = /\.td-route-bar--manual[^{]*\{[^}]*\}/g;
-    let hidesTrigger = false;
-    let m;
-    while ((m = manualBlock.exec(tpl)) !== null) {
-      if (/\.td-route-trigger/.test(m[0]) && /display:\s*none/.test(m[0])) hidesTrigger = true;
-    }
-    tester.assert(!hidesTrigger,
-      'no --manual rule hides .td-route-trigger (that is what left a dead label in its place)');
+    tester.assert(/\.td-form-section\.collapsed\s+\.td-sec-load-route\s*\{[^}]*display:\s*none/.test(tpl),
+      'collapsed section hides the load-route CTA');
   });
 
   // Group — Trip Weather Envelope (docs/weather-providers.md). The trip's
@@ -19998,9 +19988,9 @@ async function runTests() {
     // action shares one height: Directions, Save, Download, Calculate, then the
     // ✕ that closes the card. The wrapper id survives because the visibility
     // writer owns it.
-    t.assert(/id="td-route-bar"[\s\S]*?id="td-route-open"[\s\S]*?td-route-lbl--quiet[\s\S]*?id="td-route-applied"[\s\S]*?id="td-route-calc"[\s\S]*?id="td-route-clear"/.test(mjsSrc)
+    t.assert(/id="td-sec-where"[\s\S]*?id="td-route-open"[\s\S]*?id="td-route-bar"[\s\S]*?id="td-route-applied"[\s\S]*?id="td-route-calc"[\s\S]*?id="td-route-clear"/.test(mjsSrc)
       && /id="td-route-applied"[\s\S]*?id="td-route-download"[\s\S]*?id="td-route-save"/.test(mjsSrc),
-      'Calculate lives in the applied row beside Save and Download');
+      'Load route CTA is in the section header and Calculate lives in the applied row beside Save and Download');
     // The ✕ closes the CARD, so it comes after the mini-map preview that shares
     // the card's single flex line (user request 2026-11-19: "should be last (in
     // terms of order)"). Inside the row it rendered before the map.
@@ -20011,29 +20001,14 @@ async function runTests() {
     t.assert(/\.td-route-bar\s*\{[^}]*flex-wrap:\s*wrap/.test(htmlSrc)
       && /\.td-route-actions\s*\{[^}]*flex:\s*0 0 auto/.test(htmlSrc),
       'CSS: the bar is a wrapping row and the actions keep their natural size inside it');
-    t.assert(/data-i18n="designer\.where\.loadRoute"/.test(mjsSrc)
-      && /data-i18n="designer\.where\.loadRouteQuiet"/.test(mjsSrc),
-      'the load trigger carries both labels (full call-to-action + quiet link), each i18n-keyed');
-    // Clarity (user request: "we show an icon of a map but what it means? and
-    // then we say that or load route"): the control opens the saved ROUTES, so
-    // it wears the ROUTE glyph rather than the map sheet, both labels name the
-    // SAME action (the quiet one offers it "instead" instead of naming the
-    // choice the button does not make), and the action is stated once as the
-    // accessible name instead of being the visible labels + hint concatenated.
-    // The button's own element: from its id to its closing tag (comment blocks
-    // inside the markup do not count against a fixed window).
+    t.assert(/id="td-route-open"[\s\S]*?data-i18n="designer\.where\.loadRouteShort"|data-i18n="designer\.where\.loadRouteShort"[\s\S]*?id="td-route-open"/.test(mjsSrc),
+      'the load-route CTA is a simple i18n-keyed header action');
     const triggerStart = mjsSrc.indexOf('id="td-route-open"');
     const triggerMarkup = mjsSrc.slice(triggerStart, mjsSrc.indexOf('</button>', triggerStart));
     t.assert(/data-i18n-aria-label="designer\.where\.loadRouteAria"/.test(triggerMarkup.slice(0, 200)),
       'the trigger states its action once');
-    t.assert(triggerMarkup.indexOf('class="td-route-ico"') === -1,
-      'the load-route trigger has no route icon inside it');
-    t.assert(!/<\/button>\s*<span class="td-route-ico"/.test(mjsSrc),
-      'no bare .td-route-ico sibling follows a button in the route bar');
-    t.assert(/data-i18n="designer\.where\.loadRoute">Load a saved route</.test(mjsSrc)
-      && /data-i18n="designer\.where\.loadRouteQuiet">Load a saved route instead</.test(mjsSrc)
-      && !/data-i18n="designer\.where\.loadRouteQuiet">or build one manually</.test(mjsSrc),
-      'both labels name the action; the quiet one says "instead" rather than the other choice');
+    t.assert(triggerMarkup.indexOf('td-route-lbl--quiet') === -1,
+      'the simple load-route CTA has no quiet/full label variants');
     // The picker title keeps the route glyph; the applied-route chip no longer renders it.
     t.assert(/td-picker-title["'][^>]*>[\s\S]{0,120}svgRoute/.test(mjsSrc),
       'the saved-routes picker title wears the route glyph');

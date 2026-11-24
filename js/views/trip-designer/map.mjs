@@ -2213,7 +2213,9 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
   }
   var openBtn = canvasEl.querySelector('#td-route-open');
   if (openBtn) {
-    openBtn.addEventListener('click', function () {
+    openBtn.addEventListener('click', function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      if (e && e.preventDefault) e.preventDefault();
       tdOpenRoutePicker(canvasEl);
     });
   }

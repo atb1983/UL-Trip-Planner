@@ -4881,6 +4881,23 @@
     border-radius: 10px;
   }
 
+  .td-sec-load-route {
+    margin-left: auto;
+    margin-right: 8px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(6, 182, 212, 0.35);
+    background: rgba(6, 182, 212, 0.08);
+    color: var(--accent, #06b6d4);
+    font: 700 10.5px/1 Inter, system-ui, sans-serif;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .15s ease, border-color .15s ease;
+  }
+  .td-sec-load-route:hover { background: rgba(6, 182, 212, 0.14); border-color: rgba(6, 182, 212, 0.55); }
+  .td-sec-load-route:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+  .td-form-section.collapsed .td-sec-load-route { display: none !important; }
+
   .td-form-section>.td-section-body {
     display: flex;
     flex-direction: column;
@@ -12867,6 +12884,7 @@
     'designer.where.distEstimated': { en: 'Estimated (straight line)', es: 'Estimado (línea recta)' },
     // Saved-route loading (Route bar above the pills + light picker).
     'designer.where.loadRoute': { en: 'Load a saved route', es: 'Cargar una ruta guardada' },
+    'designer.where.loadRouteShort': { en: 'Load route', es: 'Cargar ruta' },
     'designer.where.loadRouteQuiet': { en: 'Load a saved route instead', es: 'O cargar una ruta guardada' },
     'designer.where.loadRouteHint': { en: 'Fills in the start, stops and end point', es: 'Rellena el inicio, las paradas y el destino' },
     'designer.where.loadRouteAria': { en: 'Load a saved route into this trip', es: 'Cargar una ruta guardada en este viaje' },
