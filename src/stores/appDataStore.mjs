@@ -284,6 +284,9 @@ var appDataStore = (function () {
           // …and a category/subcategory pair that disagrees about which
           // category the row belongs in.
           if (healGearCategories(window.cachedGearItems)) healedMem = true;
+          // …and a row that says "nothing more specific" but whose NAME names
+          // a group (e.g. a windbreaker stored as Other).
+          if (healUnfiledGearCategories(window.cachedGearItems)) healedMem = true;
           // …and a starter-gear row that was seeded before its catalog layer
           // had a subcategory mapping (Backpack).
           if (healSampleGearSubcategories(window.cachedGearItems)) healedMem = true;
@@ -307,6 +310,7 @@ var appDataStore = (function () {
             if (healGearSubcategories(p)) healedStored = true;
           if (healGearActivities(p)) healedStored = true;
             if (healGearCategories(p)) healedStored = true;
+            if (healUnfiledGearCategories(p)) healedStored = true;
             if (healSampleGearSubcategories(p)) healedStored = true;
             if (healSampleGearBands(p)) healedStored = true;
             if (healedStored) {
@@ -489,6 +493,60 @@ var appDataStore = (function () {
       if (!pair) continue;
       item.category = pair.category;
       if (item.subcategory != null) item.subcategory = pair.subcategory;
+      changed = true;
+    }
+    return changed;
+  }
+
+  /**
+   * File a row that says "nothing more specific" under the group its own NAME
+   * names (user report 2026-11-24: "Dark Blue Kiprun Wind 900 UL Windbreaker
+   * running jacket … Category Other — this could be detected as clothing→
+   * shell").
+   *
+   * `Other` with no subcategory is the taxonomy's catch-all: the gear dialog's
+   * create fallback, an imported row whose file named no group, and the pack's
+   * missing-item rows all write it. Nothing on the read path ever revisits
+   * that answer, so a row whose own words name a group sat in Other forever
+   * while the Auto-Fill detector already answered Clothing › Shell for the very
+   * same name. This rewrites the STORED pair once, so the closet, the pack and
+   * the edit dialog all agree instead of one surface guessing.
+   *
+   * Deliberately narrow, in three ways:
+   *   • only the catch-all `Other` — a row filed under any real group is the
+   *     user's filing, not ours to overrule;
+   *   • only with NOTHING more specific stored — a `Other › Electronics` row is
+   *     a deliberate subcategory and is left alone;
+   *   • only when the name's own words answer a group; a name that names
+   *     nothing (or whose answer is Other, e.g. a shoe cover) never moves.
+   * The mapping is the taxonomy's (`GearTaxonomy.classifyItemName`, the same
+   * ordered table the import path uses), never a copy of it.
+   * Dirty-detecting like the other heals: a clean load never rewrites storage
+   * and a second pass is a no-op.
+   *
+   * @param {Array<object>} items  gear items (mutated in place)
+   * @returns {boolean} true when at least one item was re-filed
+   */
+  function healUnfiledGearCategories(items) {
+    if (!Array.isArray(items)) return false;
+    var tax = null;
+    try { tax = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null; } catch (_) { tax = null; }
+    if (!tax || typeof tax.classifyItemName !== 'function' || typeof tax.normalizeCategory !== 'function') return false;
+    var changed = false;
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+      if (!item || !item.name) continue;
+      if (tax.normalizeCategory(item.category) !== 'Other') continue;
+      var sub = item.subcategory;
+      var bare = (sub == null)
+        || (Array.isArray(sub) ? sub.length === 0 : String(sub).trim() === '');
+      if (!bare) continue;
+      var pair = tax.classifyItemName(item.name);
+      if (!pair || !pair.category) continue;
+      item.category = pair.category;
+      // Only write a subcategory the name actually names — a bare '' would
+      // invent a field the row never carried.
+      if (pair.subcategory) item.subcategory = pair.subcategory;
       changed = true;
     }
     return changed;
@@ -951,6 +1009,7 @@ var appDataStore = (function () {
     healGearTags: healGearTags,
     healGearSubcategories: healGearSubcategories,
     healGearCategories: healGearCategories,
+    healUnfiledGearCategories: healUnfiledGearCategories,
     healSampleGearBands: healSampleGearBands,
     healSampleGearSubcategories: healSampleGearSubcategories,
     getCrewMembers: getCrewMembers,

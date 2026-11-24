@@ -681,6 +681,38 @@ function classifyImportCategory(rawCategory, contextText) {
   return null;
 }
 
+/**
+ * Which canonical pair an item's OWN NAME names — the name-only half of
+ * `classifyImportCategory`, for a stored row that says nothing specific.
+ *
+ * A row filed `Other` with no subcategory is the taxonomy's "nothing more
+ * specific" answer, not a claim about the item: the gear dialog's create
+ * fallback, the pack's missing-item rows and an import all land there. When
+ * the row's own words name a group, that is strictly more specific and is
+ * what the item should be filed under (user report 2026-11-24: a "… Windbreaker
+ * running jacket …" stored as Other, while the name detector had already
+ * answered Clothing › Shell). The table is the import one, so the two paths
+ * cannot disagree about what a name means.
+ *
+ * Deliberately declines — returns null — when the name's answer is `Other`
+ * (a shoe cover, personal electronics): "nothing more specific" is what the
+ * stored row already says, so there is nothing to move it to.
+ */
+function classifyItemName(name) {
+  const text = _importLabel(name);
+  if (!text) return null;
+  // A pet's kit is filed by the animal, not by the object's shape — the same
+  // rule (and the same reason) as `classifyImportCategory`.
+  if (/\b(dogs?|pets?|puppy|puppies)\b/.test(text)) return _importPair('Companion', 'Dog Gear');
+  for (let i = 0; i < IMPORT_CATEGORY_RULES.length; i++) {
+    const rule = IMPORT_CATEGORY_RULES[i];
+    if (!rule.re.test(text)) continue;
+    if (rule.category === 'Other') return null;
+    return _importPair(rule.category, rule.sub);
+  }
+  return null;
+}
+
 // Shelter elements — subcategory tokens (or name fragments) that force a
 // legacy 'Sleep' item into the 'Shelter' group. Kept here (not duplicated as
 // `if (cat === 'shelter')` special cases in consumers) so the reclassification
@@ -968,6 +1000,7 @@ const GearTaxonomy = {
   normalizeActivityToken,
   normalizeActivityValue,
   classifyImportCategory,
+  classifyItemName,
   accessorySubForName,
   retargetSubcategoryValue,
   resolveCategory,

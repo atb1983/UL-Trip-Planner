@@ -508,6 +508,45 @@ function loadStore(storage, returnSandbox) {
       'non-array input returns false');
   });
 
+  // A row stored as the catch-all `Other` with no subcategory says "nothing
+  // more specific" — the gear dialog's create fallback, an import whose file
+  // named no group, the pack's missing-item rows. Nothing revisited that
+  // answer, so a windbreaker whose own name names a group sat in Other forever
+  // (user report 2026-11-24: "Category Other — this could be detected as
+  // clothing→shell. It is a windbreaker, and it is for running"). The heal
+  // re-files exactly those rows, through the taxonomy's own name table.
+  await tester.group('appDataStore: healUnfiledGearCategories files a bare Other row by its name', (t) => {
+    const store = loadStore();
+    const items = [
+      { name: 'Dark Blue Kiprun Wind 900 UL Windbreaker running jacket foldable Decathlon', category: 'Other', weight: 120 },
+      { name: 'Merino Wool Socks', category: 'Other', subcategory: '' },
+      { name: 'Kindle e-reader', category: 'Other', subcategory: 'Other 📦>Electronics' },
+      { name: 'Silicone Waterproof Shoe Covers', category: 'Other' },
+      { name: 'Something Totally Unknown', category: 'Other' },
+      { name: 'Headlamp', category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Headlamp' },
+      { name: 'My Odd Thing', category: 'Other', subcategory: 'Other 📦>Kit' },
+    ];
+    t.assert(store.healUnfiledGearCategories(items) === true,
+      'the heal reports a change when a bare Other row names a group');
+    t.assert(items[0].category === 'Clothing 🧥' && items[0].subcategory === 'Clothing 🧥>Shell',
+      'the windbreaker is stored under Clothing > Shell (got ' + items[0].category + ' / ' + items[0].subcategory + ')');
+    t.assert(items[0].weight === 120, 'the item itself is untouched — only the pair moves');
+    t.assert(items[1].category === 'Clothing 🧥' && items[1].subcategory === 'Clothing 🧥>Socks',
+      'any garment the name table knows is filed, not just the reported one');
+    t.assert(items[2].category === 'Other' && items[2].subcategory === 'Other 📦>Electronics',
+      'a deliberate Other subcategory is left alone even when the name is known');
+    t.assert(items[3].category === 'Other', 'a name whose answer is Other (a shoe cover) is not moved');
+    t.assert(items[4].category === 'Other', 'a name the table does not know is not moved');
+    t.assert(items[5].category === 'Essentials 🧭' && items[5].subcategory === 'Essentials 🧭>Headlamp',
+      'a row already filed under a real group is never overruled');
+    t.assert(items[6].category === 'Other' && items[6].subcategory === 'Other 📦>Kit',
+      'a bare Other row with its own sub is a filing, not an absence');
+    t.assert(store.healUnfiledGearCategories(items) === false,
+      'a second pass is a no-op (clean loads never rewrite storage)');
+    t.assert(store.healUnfiledGearCategories(null) === false && store.healUnfiledGearCategories('nope') === false,
+      'non-array input returns false');
+  });
+
   // ── One-time BAND heal for the app's own seeded gear ──────────────────────
   // A seeded item's `bestForTemp` is a COPY of the catalog row, so retuning the
   // catalog leaves every already-seeded closet claiming the old bands (user
