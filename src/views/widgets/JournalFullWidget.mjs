@@ -2997,8 +2997,7 @@ function _jfBuildHNPTab(trip, mp, dayData, activeDayKey) {
   metricRows += metricRow('\uD83D\uDD25', _jfT('widget.journal.hnp.calories', 'Calories'),
     _hnpScen && (_hnpScen.humanCalories != null ? _hnpScen.humanCalories : _hnpScen.totalCalories),
     _jfLoggedValue(dayData, 'nutritionCalories'), 'kcal', 0);
-  metricRows += metricRow('\uD83E\uDD69', _jfT('widget.journal.hnp.protein', 'Protein'),
-    _hnpScen && _hnpScen.protein, _jfLoggedValue(dayData, 'nutritionProtein'), 'g', 0);
+  // Protein row hidden per UI request.
   metricRows += metricRow('\uD83C\uDF5E', _jfT('widget.journal.hnp.food', 'Food'),
     _hnpScen && _hnpScen.foodKg, _jfLoggedValue(dayData, 'nutritionFoodKg'), 'kg', 1);
   var hasData = metricRows !== '' || notes !== '';
