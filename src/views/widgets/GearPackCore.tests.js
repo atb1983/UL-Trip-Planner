@@ -2573,6 +2573,34 @@ async function runTests() {
       'overnight trip includes Sleep recommendations');
   });
 
+  await tester.group('_detectMissingMandatory: ONE headwear row per Accessories subcategory', (t) => {
+    // User report 2026-11-24, reproduced: a packed “Camouflage Balaclava Hat”
+    // did not answer the accessory role (the warm-hat list knew beanies and
+    // toques but not balaclavas), so the pack added its Warm Beanie gap row
+    // beside it — two recommendations filed under Clothing › Accessories.
+    const { api: win } = buildCore();
+    const base = [
+      { name: 'Merino Baselayer', category: 'Clothing' },
+      { name: 'Hiking Pants', category: 'Clothing' },
+      { name: 'Trail Shoes', category: 'Clothing' },
+      { name: 'Wool Socks', category: 'Clothing' },
+    ];
+    const cold = { tempHigh: 2, tempLow: -4, rain: 0, precip: '0%', nightTemp: '-4°C' };
+    const bare = win._detectMissingMandatory(base, cold, { activity: 'hiking' });
+    t.assert(bare.some((m) => m._layer && m._layer.cls === 'accessory'),
+      'precondition: the sub-freezing trip asks for headwear');
+
+    const balaclava = {
+      name: 'Camouflage Balaclava Hat', category: 'Clothing',
+      subcategory: 'Clothing \uD83E\uDDE5>Accessories', bestForTemp: 'lt0', weight: 45,
+    };
+    const rows = win._detectMissingMandatory(base.concat([balaclava]), cold, { activity: 'hiking' });
+    t.assert(!rows.some((m) => m._layer && m._layer.cls === 'accessory'),
+      'a packed balaclava satisfies the role — no second Accessories recommendation beside it');
+    t.assert(win._satisfiesLayer(balaclava, 'accessory', 0, 'Clothing'),
+      'and the closet/coverage match agrees it is warm headwear');
+  });
+
   await tester.group('_detectMissingMandatory: an owned pack cover answers the waterproofing role', (t) => {
     const { api, sandbox } = buildCore();
     const realPlan = sandbox.window.GearKit.strategyPlan;

@@ -6437,7 +6437,10 @@ function _scanTripTemps(dayArr, draft) {
       // "Blue Hat Bennie - Merino"), and a bare "hat" is headwear at a warm
       // band. The name list must recognize both, or the scan reports a gap
       // the owned pick already fills and the pack names a second beanie.
-      var isWarmHat = nm.indexOf('beanie') >= 0 || nm.indexOf('bennie') >= 0 || nm.indexOf('warm hat') >= 0 || nm.indexOf('toque') >= 0 || nm.indexOf('thermal hat') >= 0 || nm.indexOf('knit hat') >= 0 || nm.indexOf('winter hat') >= 0;
+      // A BALACLAVA is a warm head covering too (user report 2026-11-24: a
+      // packed "Camouflage Balaclava Hat" still collected a Warm Beanie gap
+      // row beside it, two recommendations in one Accessories subcategory).
+      var isWarmHat = nm.indexOf('beanie') >= 0 || nm.indexOf('bennie') >= 0 || nm.indexOf('balaclava') >= 0 || nm.indexOf('warm hat') >= 0 || nm.indexOf('toque') >= 0 || nm.indexOf('thermal hat') >= 0 || nm.indexOf('knit hat') >= 0 || nm.indexOf('winter hat') >= 0;
       if (band == null || band <= 1) return isWarmHat;
       return isWarmHat || nm.indexOf('sun hat') >= 0 || /\bhat\b/.test(nm) || nm.indexOf('cap') >= 0 || nm.indexOf('buff') >= 0 || nm.indexOf('neck gaiter') >= 0;
     }
@@ -7946,7 +7949,7 @@ function _scanTripTemps(dayArr, draft) {
       if (lyr.cls === 'shoes' || nm.indexOf('shoe') >= 0 || nm.indexOf('boot') >= 0 || nm.indexOf('runner') >= 0) hasShoes = true;
       if (lyr.cls === 'socks' || nm.indexOf('sock') >= 0) hasSocks = true;
       if (lyr.cls === 'gloves' || nm.indexOf('glove') >= 0 || nm.indexOf('mitten') >= 0 || nm.indexOf('mitt') >= 0) hasGloves = true;
-      var warmHat = nm.indexOf('beanie') >= 0 || nm.indexOf('bennie') >= 0 || nm.indexOf('warm hat') >= 0 || nm.indexOf('toque') >= 0 || nm.indexOf('thermal hat') >= 0 || nm.indexOf('knit hat') >= 0 || nm.indexOf('winter hat') >= 0;
+      var warmHat = nm.indexOf('beanie') >= 0 || nm.indexOf('bennie') >= 0 || nm.indexOf('balaclava') >= 0 || nm.indexOf('warm hat') >= 0 || nm.indexOf('toque') >= 0 || nm.indexOf('thermal hat') >= 0 || nm.indexOf('knit hat') >= 0 || nm.indexOf('winter hat') >= 0;
       // "Any headwear" for the milder bands — MUST stay in lockstep with
       // _satisfiesLayer('accessory')'s warm-band acceptance (which includes
       // 'neck gaiter'). Before this, an owned Neck Gaiter / Buff left the
