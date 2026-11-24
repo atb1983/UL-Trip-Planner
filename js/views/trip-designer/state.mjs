@@ -874,34 +874,23 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
            (user request). Filled by tdEnvRenderDemoBadge; wired by
            tdWireEnvRefresh. -->
       <span class="td-env-demo-badge" id="td-env-demo-badge" hidden></span>
-      <!-- Stale chip (user request): amber status pill that is ALSO the
-           refresh affordance — tapping it re-runs the forced forecast
-           refresh. A real <button> (native Enter/Space + focus ring) rather
-           than a clickable span; the card's toggle header ignores clicks
-           that land on a button, so the chip never collapses the card.
-           aria-label/title reuse the refresh control's own key so no two
-           refresh entry points can be described differently. -->
-      <button type="button" class="ic td-env-stale-badge" id="td-env-stale-badge" data-i18n="designer.env.stale.badge" data-i18n-aria-label="designer.env.refresh.aria" data-i18n-title="designer.env.refresh.aria" aria-label="Refresh forecast" title="Refresh forecast" hidden>Stale</button>
-      <!-- Refresh (user request: "trip's condition's card, we need a refresh
-           button"). This is the card's PERSISTENT action control, and it is a
-           SECOND button beside the ⛅ below, not a reinterpretation of it: ⛅
-           OPENS the Forecast full panel (a different surface entirely), while
-           this re-fetches the trip's conditions in place. The Stale chip above
-           stays as what it always was — STATUS copy that is also a refresh
-           entry point, and the only one on screen when the payload is merely
-           old — so the three controls stay three distinct statements.
-
-           Both entry points (plus the empty/error strip's own button) call the
-           ONE _tdEnvDoRefresh, so a press can never mean two things. The id is
-           deliberately NOT the retired "td-env-refresh-btn": that name belonged
-           to the body ↻ this control's own comment history describes, and two
-           stale measurement probes still look it up.
-
-           The hidden attribute ships ON: the RENDER pass owns this control's
-           visibility, read from the same tdEnvRefreshControls predicate the chip
-           asks (a control
-           that cannot act is not offered). Do not wire a mount-time rule. -->
-      <button type="button" class="ic-muted td-env-head-refresh" id="td-env-head-refresh" data-i18n-aria-label="designer.env.refresh.aria" data-i18n-title="designer.env.refresh.aria" aria-label="Refresh forecast" title="Refresh forecast" hidden><span class="td-env-refresh-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRefresh || ''}</span></button>
+      <!-- Stale chip + refresh — ONE control (user request: "combine both").
+           The amber Stale status pill and the head ↻ used to sit side by side
+           saying the same thing and calling the same action. The pill now IS
+           the refresh control: the inline-SVG ↻ plus the state copy, which the
+           renderer hides while the payload is fresh so the control is the
+           glyph alone. A real <button> (native Enter/Space + focus ring)
+           rather than a clickable span; the card's toggle header ignores
+           clicks that land on a button, so it never collapses the card.
+           aria-label/title name the ACTION; the renderer owns the label, the
+           amber warning tint and the busy/settle state. -->
+      <button type="button" class="ic td-env-stale-badge" id="td-env-stale-badge" data-i18n-aria-label="designer.env.refresh.aria" data-i18n-title="designer.env.refresh.aria" aria-label="Refresh forecast" title="Refresh forecast" hidden><span class="td-env-refresh-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRefresh || ''}</span><span class="td-env-stale-label" data-i18n="designer.env.stale.badge">Stale</span></button>
+      <!-- The persistent ↻ is NOT a second button: it lives inside the Stale
+           chip above (user request: "combine both"), so the head keeps ONE
+           refresh control. ⛶ below still OPENS the Forecast full panel — a
+           different surface with a different action. Its hidden attribute
+           ships ON: the RENDER pass owns the merged control's visibility,
+           read from tdEnvRefreshControls. Do not wire a mount-time rule. -->
       <!-- Full forecast (user request — an emoji, not the detail-view chart
            the chrome→SVG migration left here). The sun-behind-cloud U+26C5 is
            the glyph this app can actually ship in an emoji position: it is a

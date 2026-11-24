@@ -908,12 +908,12 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
     if (iconEl) iconEl.hidden = !showIcon;
   };
   var badge = card.querySelector('#td-env-stale-badge');
-  // The head's PERSISTENT refresh control (user request). Same action as the
-  // chip — `_tdEnvDoRefresh` — but a different STATEMENT: the chip says the data
-  // is old (status copy), this one offers the fetch whatever the data's age.
-  // Resolved here, beside the chip, because this pass owns both controls'
-  // visibility and ability; the wiring owns neither.
-  var refreshBtn = card.querySelector('#td-env-head-refresh');
+  // ONE control (user request: "combine both"): the Stale pill and the head ↻
+  // used to be two sibling buttons stating one thing and calling one action.
+  // The pill now carries the glyph and the status copy itself, and this pass
+  // owns its visibility, ability, label and in-flight state. `refreshBtn` is the
+  // same element, kept as the name the busy/settle block below reads.
+  var refreshBtn = badge;
   var missBadge = card.querySelector('#td-env-miss-badge');
   if (!state.origin || !state.startDate) {
     // Nothing to preview yet — the bar stays VISIBLE to carry the
@@ -922,10 +922,9 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
     fresh.hidden = false;
     fresh.className = 'td-env-loc-row td-env-fresh';
     setFreshText('\u2014', false);
-    if (badge) badge.hidden = true;
     // A refresh of nothing is not a control: no start date means no trip window
     // and no origin means no place, so there is nothing this could fetch.
-    if (refreshBtn) { refreshBtn.hidden = true; refreshBtn.disabled = true; }
+    if (badge) { badge.hidden = true; badge.disabled = true; }
     if (missBadge) missBadge.hidden = true;
     return;
   }
@@ -953,7 +952,7 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
       ? tdEnvTripForecastCoverage(state) : null;
     gapCount = (cov && cov.gaps && cov.gaps.length) || 0;
   }
-  if (badge || refreshBtn) {
+  if (badge) {
     // ONE predicate owns both answers (tdEnvRefreshControls): visibility
     // (status copy for a stale payload OR a hole in the trip's coverage) and
     // whether it can act (the place-level refresh seam OR the whole-trip one).
@@ -967,14 +966,32 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
           stateKey === 'stale', false, tripGaps)
       : null;
     if (badge) {
-      badge.hidden = ctl ? !ctl.visible : (stateKey !== 'stale' && !tripGaps);
+      // ONE merged control (user request: "combine both"): status copy while
+      // something is wrong, and the persistent refresh affordance whenever it
+      // can act. It replaced the chip + head ↻ pair, so the two statements
+      // can no longer be offered as two buttons.
+      badge.hidden = ctl ? !(ctl.visible || ctl.enabled) : (stateKey !== 'stale' && !tripGaps);
       badge.disabled = ctl ? !ctl.enabled : !tripGaps;
       // ONE control, ONE job — it refreshes the trip now, not just the shown
       // place — so the label names the scope and the tip names what is missing.
-      // (Title via the property, never interpolated into markup.)
-      badge.textContent = (stateKey === 'stale' && !tripGaps)
-        ? tdI18nText('designer.env.stale.badge', 'Stale')
-        : tdI18nText('designer.env.stale.gaps', 'Refresh trip');
+      // The label is its OWN span: the button also carries the ↻ glyph, and
+      // writing `textContent` here would erase it. Fresh data has nothing to
+      // report, so the copy hides and the pill is the glyph alone.
+      var warnNow = (stateKey === 'stale' || tripGaps);
+      var labelEl = (typeof badge.querySelector === 'function')
+        ? badge.querySelector('.td-env-stale-label') : null;
+      if (labelEl) {
+        labelEl.textContent = (stateKey === 'stale' && !tripGaps)
+          ? tdI18nText('designer.env.stale.badge', 'Stale')
+          : tdI18nText('designer.env.stale.gaps', 'Refresh trip');
+        labelEl.hidden = !warnNow;
+      }
+      // The amber surface belongs to the WARNING, not to the control: a fresh
+      // payload with a refresh available must not read as stale.
+      if (typeof badge.setAttribute === 'function') {
+        if (warnNow) badge.setAttribute('data-warn', '1');
+        else if (typeof badge.removeAttribute === 'function') badge.removeAttribute('data-warn');
+      }
       badge.title = tripGaps
         ? tdI18nText('designer.env.stale.gapsTip',
             '{n} route places need a forecast — fetches the whole trip')
@@ -982,9 +999,9 @@ globalThis.tdEnvRenderFreshness = function tdEnvRenderFreshness(card, state, wx)
         : tdI18nText('designer.env.stale.refreshTip', 'Refreshes the trip forecast');
     }
     if (refreshBtn) {
-      refreshBtn.hidden = ctl ? !ctl.enabled : !(tripGaps || stateKey === 'stale');
-      refreshBtn.disabled = ctl ? !ctl.enabled : !tripGaps;
-      /* A press is async, so the control says so until the fetch settles —
+      /* Visibility and ability are the merged control's own rule above; this
+         block owns the in-flight/settle state of the same element.
+         A press is async, so the control says so until the fetch settles —
          and it reads the app's OWN in-flight marker (`__tdForecastFetched ===
          false`, the same seam the card's loading strip asks) rather than a
          timer this file would have to retire. Every settle re-paints the card,
