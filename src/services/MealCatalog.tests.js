@@ -116,7 +116,7 @@ const path = require('node:path');
   // parameter, not an ad-hoc rule per meal): it is the `bestFor` field asserted
   // below. A tag that repeated it would be a second place for the same fact.
   const ALLOWED_TAGS = ['cold-soak', 'one-pot', 'high-carb', 'quick-energy', 'one-hand', 'freeze-dried',
-    'electrolyte', 'caffeine'];
+    'electrolyte', 'caffeine', 'sweet'];
   for (const meal of BUNDLED_MEALS) {
     for (const tag of meal.tags || []) {
       assert.ok(ALLOWED_TAGS.indexOf(tag) !== -1,

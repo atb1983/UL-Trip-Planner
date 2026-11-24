@@ -145,6 +145,8 @@
     mode: 'td_hnp_plan_mode',
     sort: 'td_hnp_plan_sort',
     planFold: 'td_hnp_plan_collapsed',
+    sweet: 'td_hnp_plan_sweet',
+    fitOnly: 'td_hnp_plan_fit_only',
   };
   var _PREF_VALUES = {
     shopGroup: ['aisle', 'meal'],
@@ -156,6 +158,11 @@
     // The Meal plan card's fold state. `open` is the default, so a stale or
     // hand-edited value can never hide the plan on first load.
     planFold: ['open', 'closed'],
+    // The two plan switches: "always include something sweet" and "only food
+    // that fits". Both default OFF, so a stale or hand-edited key cannot
+    // narrow every list on first load.
+    sweet: ['off', 'on'],
+    fitOnly: ['off', 'on'],
   };
 
   function _readPref(kind, fallback) {
@@ -238,6 +245,12 @@
   // meal is not a lesser hot meal — it is the only kind that works without
   // fuel, so this is a SCOPE like the source mode, not a sort.
   var _fuel = _readPref('fuel', 'any');   // any | cold | hot
+  // Plan switches (both persisted, both OFF by default): keep one sweet idea
+  // at the top of every list, and admit only ideas that fit the meal time's
+  // target. They are INDEPENDENT — the sweet switch wins over the fit filter,
+  // which is what "always include" has to mean when the two disagree.
+  var _sweet = _readPref('sweet', 'off') === 'on';
+  var _fitOnly = _readPref('fitOnly', 'off') === 'on';
   // ── Shopping list layout (session only) ────────────────────────────────
   // The list answers two questions — "what do I still have to get" and "what
   // do I already have" — as TWO columns of the SAME rows split by ownership:
@@ -1846,6 +1859,9 @@
     // kcal/grams/temps, so salt and caffeine are stated here instead.
     'electrolyte': ['tagElectrolyte', 'Electrolyte'],
     'caffeine': ['tagCaffeine', 'Caffeine'],
+    // A dessert / treat: the plan's "always include something sweet" switch
+    // reads this tag, so the catalog owns which meals count as sweet.
+    'sweet': ['tagSweet', 'Sweet'],
     // Activity tags: what the trip is, not what the meal is made of.
     'run': ['tagRun', 'Running'],
     'bike': ['tagBike', 'Cycling'],
@@ -4850,6 +4866,7 @@
         '</select>' +
       '</label>' +
       '</div>' +
+      _planTogglesHtml() +
       '</div>';
     // The cooking reference is NOT here: it moved to the hero, beside the
     // primary action (user request), and it opens as a dialog rather than a
@@ -4867,6 +4884,40 @@
     // traits — see `_mealsCsv`), and the importer still reads the JSON files an
     // earlier version wrote, plus that CSV.
     return h;
+  }
+
+  /**
+   * The plan's two switches, under the filters.
+   *
+   * They are SWITCHES, not chips: each one is a standing choice about what the
+   * list is allowed to offer, so `role="switch"` + `aria-checked` is the
+   * contract a screen reader announces, and the track/knob shows the same
+   * state without colour. The hint is a title on the whole control; the
+   * visible label is the switch's accessible name, so no icon-only control.
+   */
+  function _planTogglesHtml() {
+    var toggle = function (attr, on, label, hint) {
+      return '<button type="button" class="hnp-toggle' + (on ? ' is-on' : '') + '" role="switch"' +
+        ' aria-checked="' + (on ? 'true' : 'false') + '" ' + attr +
+        ' title="' + _esc(hint) + '">' +
+        '<span class="hnp-toggle-track" aria-hidden="true"><span class="hnp-toggle-knob"></span></span>' +
+        '<span class="hnp-toggle-label">' + _esc(label) + '</span>' +
+      '</button>';
+    };
+    return '<div class="hnp-plan-toggles" role="group" aria-label="' +
+        _esc(_t('panel.hydrationNutrition.planOptions', 'Plan options')) + '">' +
+      toggle('data-hnp-plan-sweet="1"', _sweet,
+        _t('panel.hydrationNutrition.planSweet', 'Always include something sweet'),
+        _t('panel.hydrationNutrition.planSweetHint', 'Keeps one sweet option at the top of each meal time.')) +
+      toggle('data-hnp-plan-fit-only="1"', _fitOnly,
+        _t('panel.hydrationNutrition.planFitOnly', 'Only food that fits the trip'),
+        _t('panel.hydrationNutrition.planFitOnlyHint', 'Hides meals marked off target for this meal time.')) +
+    '</div>';
+  }
+
+  /** A meal is a treat when the catalog says so — one vocabulary, no id list. */
+  function _isSweet(meal) {
+    return !!(meal && meal.tags && meal.tags.indexOf('sweet') !== -1);
   }
 
   /**
@@ -4896,9 +4947,12 @@
     for (var i = 0; i < slots.length; i++) {
       var ideas = (slots[i] && slots[i].ideas) || [];
       for (var j = 0; j < ideas.length; j++) {
-        var meal = ideas[j] && ideas[j].meal;
+        var idea = ideas[j];
+        var meal = idea && idea.meal;
         if (meal && off[meal.id]) continue;
-        if (_modeAllows(meal)) return true;
+        if (!_modeAllows(meal)) continue;
+        if (_fitOnly && idea.fit === 'stretch' && !(_sweet && _isSweet(meal))) continue;
+        return true;
       }
     }
     return false;
@@ -5337,6 +5391,22 @@
    * so its controls are not rebuilt (focus and the search caret stay put), which
    * means the pressed state is brought in line here by hand.
    */
+  /** Flip one plan switch, persist the choice, sync the control in place and
+   *  repaint only the lists (the toolbar stays put, like the other filters). */
+  function _setPlanToggle(kind, slotEl) {
+    var next = ((kind === 'sweet' ? _sweet : _fitOnly) ? 'off' : 'on');
+    if (kind === 'sweet') _sweet = _writePref('sweet', next) === 'on';
+    else _fitOnly = _writePref('fitOnly', next) === 'on';
+    var on = kind === 'sweet' ? _sweet : _fitOnly;
+    var sel = kind === 'sweet' ? '[data-hnp-plan-sweet]' : '[data-hnp-plan-fit-only]';
+    var btn = (slotEl && typeof slotEl.querySelector === 'function') ? slotEl.querySelector(sel) : null;
+    if (btn) {
+      btn.setAttribute('aria-checked', on ? 'true' : 'false');
+      if (btn.classList && typeof btn.classList.toggle === 'function') btn.classList.toggle('is-on', on);
+    }
+    _applyPlanFilter(slotEl);
+  }
+
   function _setFuel(value, slotEl) {
     _fuel = _writePref('fuel', (value === 'cold' || value === 'hot') ? value : 'any');
     if (slotEl && typeof slotEl.querySelectorAll === 'function') {
@@ -5639,6 +5709,10 @@
         if (off[meal.id]) return false;
         if (!_modeAllows(meal)) return false;
         if (!_mealMatchesQuery(meal, query)) return false;
+        // "Only food that fits": the planner's own verdict, not a second
+        // calorie estimate. A sweet option is exempt while the sweet switch
+        // is on — that switch is the stronger promise ("always").
+        if (_fitOnly && idea.fit === 'stretch' && !(_sweet && _isSweet(meal))) return false;
         return true;
       });
       if (_planSort === 'kcal') {
@@ -5702,6 +5776,30 @@
           return ck - ak;
         });
       }
+      // "Always include something sweet": after every filter and sort, ONE
+      // sweet idea is guaranteed at the top of the list — the visible sweet
+      // when one survived, otherwise the best-ranked sweet the slot has (the
+      // fit filter is deliberately bypassed here; the switch says "always").
+      // It also means a slot with sweets never opens on a purely savoury list.
+      if (_sweet) {
+        var sweetIdea = null;
+        for (var sw = 0; sw < ideas.length; sw++) { if (_isSweet(ideas[sw].meal)) { sweetIdea = ideas[sw]; break; } }
+        if (!sweetIdea) {
+          var pool = slot.ideas || [];
+          var bestRank = 9;
+          for (var sp = 0; sp < pool.length; sp++) {
+            var pIdea = pool[sp];
+            var pMeal = pIdea && pIdea.meal;
+            if (!pMeal || off[pMeal.id] || !_modeAllows(pMeal) || !_isSweet(pMeal)) continue;
+            var rank = _fitRank(pIdea.fit);
+            if (rank < bestRank) { bestRank = rank; sweetIdea = pIdea; }
+          }
+        }
+        if (sweetIdea) {
+          ideas = ideas.filter(function (x) { return x !== sweetIdea; });
+          ideas.unshift(sweetIdea);
+        }
+      }
       h += '<div class="hnp-slot"><div class="hnp-slot-head">' +
         '<span class="hnp-slot-ico" aria-hidden="true">' + _esc(slotIcons[slot.key] || '🍽️') + '</span>' +
         '<span class="hnp-slot-name">' + _esc(slotNames[slot.key] || slot.key) + '</span>' +
@@ -5718,7 +5816,9 @@
         // mode excluded them.
         var emptyCopy = filtered
           ? _t('panel.hydrationNutrition.planNoMatch', 'No meals match this search.')
-          : (_fuel === 'cold'
+          : (_fitOnly
+            ? _t('panel.hydrationNutrition.planNoFit', 'Nothing here fits this meal time’s target — turn off “Only food that fits”.')
+            : (_fuel === 'cold'
             ? _t('panel.hydrationNutrition.planNoCold', 'No cold-soak meals for this meal time — switch to Hot or Any.')
             : (_fuel === 'hot'
               ? _t('panel.hydrationNutrition.planNoHot', 'No hot meals for this meal time — switch to No stove or Any.')
@@ -5726,7 +5826,7 @@
                 ? _t('panel.hydrationNutrition.planNoOwnMeals', 'No meals of your own for this meal time yet.')
                 : (_mode === 'recommendations'
                   ? _t('panel.hydrationNutrition.planNoRecommendations', 'No recommendations left for this meal time.')
-                  : _t('panel.hydrationNutrition.slotNoIdeas', 'Nothing in your library for this slot yet.')))));
+                  : _t('panel.hydrationNutrition.slotNoIdeas', 'Nothing in your library for this slot yet.'))))));
         h += '<div class="hnp-empty">' + _esc(emptyCopy) + '</div>';
       } else {
         h += '<div class="hnp-ideas' + (_viewMode === 'grid' ? ' hnp-ideas--grid' : '') + '">';
@@ -10814,6 +10914,14 @@ function _packOpenHtml() {
         cardToggle.setAttribute('aria-expanded', _planFolded ? 'false' : 'true');
         return;
       }
+
+      // THE PLAN'S TWO SWITCHES. Buttons announce a click, not a change, so
+      // they are answered HERE — the same delegated handler that owns the
+      // fold, so the switch writes its preference and repaints only the lists.
+      var sweetToggle = target.closest('[data-hnp-plan-sweet]');
+      if (sweetToggle) { _setPlanToggle('sweet', slotEl); return; }
+      var fitToggle = target.closest('[data-hnp-plan-fit-only]');
+      if (fitToggle) { _setPlanToggle('fitOnly', slotEl); return; }
 
       // THE MODE WRAPPER IS A HIT TARGET (user report 2026-11-22: "I cannot
       // click on <label class=\"hnp-plan-mode-wrap\">"). A <label> around a
