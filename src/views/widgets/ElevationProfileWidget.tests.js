@@ -204,7 +204,10 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountElevationProfileWidget(slot);
     t.assert(slot._innerHTML.includes('ep-chart'), 'renders the chart container');
-    t.assert(slot._innerHTML.includes('Alpine Loop'), 'renders the route name');
+    t.assert(/ep-mini-name">Alpine Loop</.test(slot._innerHTML),
+      'the collapsed preview still names the route');
+    t.assert(!/class="ep-route"/.test(slot._innerHTML),
+      'the expanded card does not repeat the route name in an .ep-route title (user request 2026-11-24)');
     const circleCount = (slot._innerHTML.match(/<circle cx=/g) || []).length;
     t.assert(circleCount === 2, 'renders exactly 2 SVG circles (peak + trough) -- got ' + circleCount);
     t.assert(slot._innerHTML.includes('480'), 'peak altitude 480 appears in rendered HTML');
@@ -220,6 +223,19 @@ async function runTests() {
       + ' (peak 480 m, low 50 m)');
     t.assert(/\+380\b/.test(slot._innerHTML), 'persisted ascent 380 reaches the rendered HTML');
     t.assert(/-430\b/.test(slot._innerHTML), 'persisted descent 430 reaches the rendered HTML');
+  });
+
+  await tester.group('a chartless route renders no empty route row', (t) => {
+    const flat = { id: 'flat-route', name: 'Flat Loop' };
+    const sb = buildSandbox({ routes: [flat] });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountElevationProfileWidget(slot);
+    t.assert(slot._innerHTML.includes('No elevation data'), 'the chartless state still says so');
+    // Match the MARKUP, not the stylesheet: the widget ships its CSS in a
+    // <style> block, so a bare /ep-route-row/ also hits the rule itself.
+    t.assert(!/<div class="ep-route-row">/.test(slot._innerHTML),
+      'and the row that held the hidden title leaves with the chip it existed for');
   });
 
   await tester.group('ascent*0.7 fabrication gone (computes from points when ascent missing)', (t) => {
