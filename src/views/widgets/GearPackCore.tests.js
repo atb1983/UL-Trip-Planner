@@ -2609,6 +2609,36 @@ async function runTests() {
       'a neckwear recommendation buckets under Clothing › Neck');
     t.assert(win._rowSub({ name: 'Sunglasses', _layer: { cls: 'accessory' } }, true, CLOTHING_SUBS) === 'Accessories',
       'eyewear keeps the general Accessories section');
+    // ROLE FIRST: a garment filed in another sub still sections by the role the
+    // trip asked for, so a fleece filed Active Layer is the Static row.
+    t.assert(win._rowSub({ name: 'Polar Fleece', subcategory: 'Clothing \uD83E\uDDE5>Active Layer', _layer: { cls: 'insulation' } }, false, CLOTHING_SUBS) === 'Static',
+      'a role wins over a stored filing in another section (no two rows in one sub)');
+  });
+
+  await tester.group('gearPackOnePerSub: one unpresented recommendation per section', (t) => {
+    const { api: win } = buildCore();
+    const rows = [
+      { name: 'Sun Hoody', category: 'Clothing', subcategory: 'Clothing>Active Layer', _layer: { cls: 'active' }, _badge: 'recommended' },
+      { name: 'Merino Shirt', category: 'Clothing', subcategory: 'Clothing>Active Layer', _layer: { cls: 'active' }, _badge: 'recommended' },
+      { name: 'Rain Shell', category: 'Clothing', subcategory: 'Clothing>Shell', _layer: { cls: 'shell' }, _badge: 'recommended' },
+    ];
+    const subs = ['Head', 'Neck', 'Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes'];
+    const deduped = win.gearPackOnePerSub(rows, {
+      subOf: (r) => win._rowSub(r, false, subs),
+      isPresent: () => false,
+      isPick: (r) => r.name === 'Merino Shirt',
+    });
+    t.assert(deduped.length === 2, 'Active Layer keeps one row and Shell keeps its own (got ' + deduped.length + ')');
+    t.assert(deduped.some((r) => r.name === 'Merino Shirt'), "the engine's pick wins the section");
+    t.assert(!deduped.some((r) => r.name === 'Sun Hoody'), 'the unpicked twin is not recommended beside it');
+
+    const packed = rows.concat([{ name: 'Sun Hoody', category: 'Clothing', _layer: { cls: 'active' }, _badge: 'recommended' }]);
+    const withPresence = win.gearPackOnePerSub(packed, {
+      subOf: (r) => win._rowSub(r, false, subs),
+      isPresent: (r) => r.name === 'Sun Hoody',
+      isPick: () => false,
+    });
+    t.assert(withPresence.some((r) => r.name === 'Sun Hoody'), "a packed row is the user's statement and is never dropped");
   });
 
   await tester.group('_detectMissingMandatory: an owned pack cover answers the waterproofing role', (t) => {
