@@ -8,24 +8,13 @@
  * mirror drifts and when a band label is written by hand anywhere else.
  *
  * ── Windows ──────────────────────────────────────────────────────────────
- * `min` is INCLUSIVE. `max` is inclusive too unless `maxExclusive` says
- * otherwise, which is how the table states today's behaviour exactly:
- *
- *   lt0        < 0 °C          (max 0, exclusive)
- *   range0_2   0–2 °C
- *   range2_5   2–5 °C
- *   range5_8   5–8 °C
- *   range8_12  8–12 °C
- *   range12_15 12–15 °C
- *   range15_18 15–18 °C
- *   range18_20 18–20 °C        (max 20, exclusive — 20 starts the hot band)
- *   gt18       20 °C and above
- *
- * The KEYS are stable identifiers carried by stored gear and saved plans, not
- * a statement about the window; the window lives in `min`/`max` and the label
- * states the degrees the band covers. Flipping a shared boundary (to integer
- * windows such as 2–4) is a table edit plus a re-render, not a hunt through
- * nine call sites.
+ * `min` is INCLUSIVE, `max` is EXCLUSIVE: every whole degree lives in exactly
+ * one band and each label states only the degrees it covers (<0, 0–1, 2–4,
+ * 5–7, 8–11, 12–14, 15–17, 18–20, 21+). KEYS are stable identifiers carried
+ * by stored gear and saved plans, not statements about the window: range2_5
+ * is an ID whose window is 2–4. A shared degree belongs to the WARMER band —
+ * the old upper-inclusive table gave 5 °C the 2–5 kit while its label already
+ * claimed 2–5. A table edit plus `npm run build:temp-bands` is the whole change.
  *
  * ── Enabled ──────────────────────────────────────────────────────────────
  * The ENGINE never disables a band: a trip at 5 °C needs that band's kit
@@ -42,15 +31,15 @@ export var STORAGE_KEY = 'tripdialed.storage.v1.gear.bands.disabled';
 
 /** The canonical table, coldest → warmest. */
 export var BANDS = [
-  { key: 'lt0',        label: '<0°C',    min: null, max: 0,  maxExclusive: true,  icon: '🏔️', color: '#fca5a5', tone: 'extreme-cold', description: 'Sub-zero deep winter conditions requiring full thermal insulation, wind barrier, and four-season camp gear.' },
-  { key: 'range0_2',   label: '0–2°C',   min: 0,    max: 2,  maxExclusive: false, icon: '🧊', color: '#d8b4fe', tone: 'freezing',     description: 'Near-freezing mountain conditions requiring high-loft static insulation and freeze-protected hydration.' },
-  { key: 'range2_5',   label: '2–5°C',   min: 2,    max: 5,  maxExclusive: false, icon: '❄️', color: '#c4b5fd', tone: 'cold',         description: 'Cold conditions requiring moisture-wicking base layers, active grid fleece, and weather-resistant outer shells.' },
-  { key: 'range5_8',   label: '5–8°C',   min: 5,    max: 8,  maxExclusive: false, icon: '🥶', color: '#a5b4fc', tone: 'chilly',       description: 'Chilly conditions requiring warm merino socks, light fleece gloves, and packable wind protection.' },
-  { key: 'range8_12',  label: '8–12°C',  min: 8,    max: 12, maxExclusive: false, icon: '🌤️', color: '#67e8f9', tone: 'mild-cool',    description: 'Mild cool conditions; comfortable active layer and lightweight packable shell for variable mountain weather.' },
-  { key: 'range12_15', label: '12–15°C', min: 12,   max: 15, maxExclusive: false, icon: '🍃', color: '#5eead4', tone: 'mild',         description: 'Ideal hiking weather; light sun hoody or synthetic t-shirt with optional windshirt for ridge exposure.' },
-  { key: 'range15_18', label: '15–18°C', min: 15,   max: 18, maxExclusive: false, icon: '☀️', color: '#fcd34d', tone: 'warm',         description: 'Warm conditions; breathable shorts, sun protection, light footwear, and increased hydration allowance.' },
-  { key: 'range18_20', label: '18–20°C', min: 18,   max: 20, maxExclusive: true,  icon: '🌞', color: '#f59e0b', tone: 'warm',         description: 'Warm, sun-exposed conditions: breathable layers and sun protection, without the full-heat allowance.' },
-  { key: 'gt18',       label: '>20°C',   min: 20,   max: null, maxExclusive: false, icon: '🔥', color: '#fb923c', tone: 'hot',        description: 'Hot summer conditions; maximum ventilation, active UV protection, insect defense, and comprehensive hydration.' }
+  { key: 'lt0', label: '<0°C', min: null, max: 0, maxExclusive: true, icon: '🏔️', color: '#fca5a5', tone: 'extreme-cold', description: 'Sub-zero deep winter conditions requiring full thermal insulation, wind barrier, and four-season camp gear.' },
+  { key: 'range0_2', label: '0–1°C', min: 0, max: 2, maxExclusive: true, icon: '🧊', color: '#d8b4fe', tone: 'freezing', description: 'Near-freezing mountain conditions requiring high-loft static insulation and freeze-protected hydration.' },
+  { key: 'range2_5', label: '2–4°C', min: 2, max: 5, maxExclusive: true, icon: '❄️', color: '#c4b5fd', tone: 'cold', description: 'Cold conditions requiring moisture-wicking base layers, active grid fleece, and weather-resistant outer shells.' },
+  { key: 'range5_8', label: '5–7°C', min: 5, max: 8, maxExclusive: true, icon: '🥶', color: '#a5b4fc', tone: 'chilly', description: 'Chilly conditions requiring warm merino socks, light fleece gloves, and packable wind protection.' },
+  { key: 'range8_12', label: '8–11°C', min: 8, max: 12, maxExclusive: true, icon: '🌤️', color: '#67e8f9', tone: 'mild-cool', description: 'Mild cool conditions; comfortable active layer and lightweight packable shell for variable mountain weather.' },
+  { key: 'range12_15', label: '12–14°C', min: 12, max: 15, maxExclusive: true, icon: '🍃', color: '#5eead4', tone: 'mild', description: 'Ideal hiking weather; light sun hoody or synthetic t-shirt with optional windshirt for ridge exposure.' },
+  { key: 'range15_18', label: '15–17°C', min: 15, max: 18, maxExclusive: true, icon: '☀️', color: '#fcd34d', tone: 'warm', description: 'Warm conditions; breathable shorts, sun protection, light footwear, and increased hydration allowance.' },
+  { key: 'range18_20', label: '18–20°C', min: 18, max: 21, maxExclusive: true, icon: '🌞', color: '#f59e0b', tone: 'warm', description: 'Warm, sun-exposed conditions: breathable layers and sun protection, without the full-heat allowance.' },
+  { key: 'gt18', label: '21°C+', min: 21, max: null, maxExclusive: true, icon: '🔥', color: '#fb923c', tone: 'hot', description: 'Hot summer conditions; maximum ventilation, active UV protection, insect defense, and comprehensive hydration.' }
 ];
 
 /** Older spellings of a band key, folded at lookup (stored gear, saved plans). */

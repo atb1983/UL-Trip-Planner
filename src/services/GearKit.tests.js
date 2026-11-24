@@ -63,8 +63,8 @@ function run() {
   assert.equal(k.tempBadgeLabel('any'), '🌡️ Any Temp', 'any temp chip label');
   assert.equal(k.tempBadgeLabel('range_lt0'), '🏔️ <0°C', 'legacy cold token chip label');
   assert.equal(k.tempBadgeLabel('lt0'), '🏔️ <0°C', 'short cold key chip label (same label)');
-  assert.equal(k.tempBadgeLabel('range_gt18'), '🔥 >20°C', 'legacy hot token chip label');
-  assert.equal(k.tempBadgeLabel('range0_2'), '🧊 0–2°C', '0–2 band chip label');
+  assert.equal(k.tempBadgeLabel('range_gt18'), '🔥 21°C+', 'legacy hot token chip label');
+  assert.equal(k.tempBadgeLabel('range0_2'), '🧊 0–1°C', '0–2 band chip label');
 
   // ── actBadgeLabel: activity chips, same emoji + title format ────────
   assert.equal(k.actBadgeLabel('any'), '🌟 Any Activity', 'any activity chip label');
@@ -147,12 +147,12 @@ function run() {
 
   // ── bandForTemp: live temps land on the row the optimizer shows ─────
   assert.equal(k.bandForTemp(-2), 'lt0', 'below zero → lt0');
-  assert.equal(k.bandForTemp(5), 'range2_5', '5°C → 2–5 band (top edge)');
-  assert.equal(k.bandForTemp(8), 'range5_8', '8°C → 5–8 band (top edge)');
-  assert.equal(k.bandForTemp(18), 'range15_18', '18°C → 15–18 band (top edge)');
+  assert.equal(k.bandForTemp(5), 'range5_8', '5°C → 2–5 band (top edge)');
+  assert.equal(k.bandForTemp(8), 'range8_12', '8°C → 5–8 band (top edge)');
+  assert.equal(k.bandForTemp(18), 'range18_20', '18°C → 15–18 band (top edge)');
   // ── 18–20 °C: a window between warm and hot, borrowing the hot rating ──
   assert.equal(k.bandForTemp(19), 'range18_20', '19°C → the 18–20 window');
-  assert.equal(k.bandForTemp(20), 'gt18', '20°C belongs to the >20 band');
+  assert.equal(k.bandForTemp(20), 'range18_20', '20°C belongs to the >20 band');
   assert.equal(k.bandForTemp(21), 'gt18', 'above 20 stays in the hot band');
   assert.equal((k.TEMPS.find((t) => t.key === 'range18_20') || {}).label, '18–20°C', 'the chip states the window');
   const hotRows = k.suggestFor('Clothing', 'gt18', 'hiking', 'recommended', 'day').map((r) => r.name).sort();
@@ -271,14 +271,14 @@ function run() {
   // A cool, CLEAR walk needs a shell whether or not it is raining (user
   // report: "at 9 degrees walk, with a hoodie only it is too little … we are
   // missing some shell clothing"), so the shell is a temperature role from the
-  // mild band down — it used to wait for 0–2°C or for rain/wind.
+  // mild band down — it used to wait for 0–1°C or for rain/wind.
   assert.ok(base5.req.indexOf('shell') !== -1,
-    'clear weather at 5–8°C still asks for a shell over the active layer');
-  assert.ok(base5.req.indexOf('gloves') !== -1, '5–8°C base model already requires thin gloves');
+    'clear weather at 5–7°C still asks for a shell over the active layer');
+  assert.ok(base5.req.indexOf('gloves') !== -1, '5–7°C base model already requires thin gloves');
   assert.equal(k.requiredLayersForBand('Clothing', 'range12_15', 'clear').req.indexOf('shell'), -1,
-    '12–15°C clear is warm enough to leave the shell as an offer, not a role');
+    '12–14°C clear is warm enough to leave the shell as an offer, not a role');
   assert.ok(k.requiredLayersForBand('Clothing', 'range8_12', 'clear').req.indexOf('shell') !== -1,
-    '8–12°C clear requires the shell too');
+    '8–11°C clear requires the shell too');
   const wetMild = k.requiredLayersForBand('Clothing', 'range12_15', 'rain');
   assert.ok(wetMild.req.indexOf('shell') !== -1, 'rain forces the shell');
   assert.ok(wetMild.req.indexOf('gloves') === -1,
@@ -635,7 +635,7 @@ function run() {
   const ultraDay = k.strategyPlan('ultralight', { tempLow: 1, tempHigh: 8, activity: 'hiking', shape: 'day' });
   assert.ok(!ultraDay.categories['Cook & Hydration'].suggestions.some((s) => s.layer === 'cookware'),
     'a day trip has no kitchen in Ultralight either — the cold-soak jar substitutes for cooking, it does not create it');
-  assert.ok(p1.required.req.indexOf('gloves') !== -1, 'rain at 2–5°C forces gloves');
+  assert.ok(p1.required.req.indexOf('gloves') !== -1, 'rain at 2–4°C forces gloves');
   // Equivalent inputs from both sides → identical plan data. The pack's
   // number is deliberately at the ADVISORY value: a bare token carries no
   // magnitude, so the two sides can only be compared at equal information.
@@ -2687,7 +2687,7 @@ function run() {
     // and it must give up the freezing band: a 310 g down jacket is a 0–5 °C
     // static layer, so below zero the ordinary 450 g row is the answer in BOTH
     // modes. Pinned because copying the ordinary row's `temp` array is exactly
-    // how the catalogue claimed two very different jackets for `<0°C · 0–2°C`.
+    // how the catalogue claimed two very different jackets for `<0°C · 0–1°C`.
     [['UL Softshell', 'Softshell'], ['UL Down Jacket', 'Down Jacket'],
       ['UL Insulated Pants', 'Insulated Pants']].forEach((pair) => {
       const ul = rowByName[pair[0]];

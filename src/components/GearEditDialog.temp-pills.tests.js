@@ -41,10 +41,10 @@ const helpers = (start > 0 && end > start) ? SRC.slice(start, end) : '';
 // The canonical table's shape (GearKit.TEMPS): key, label, icon.
 const TEMPS = [
   { key: 'lt0', label: '<0°C', icon: '🏔️' },
-  { key: 'range0_2', label: '0–2°C', icon: '🧊' },
-  { key: 'range15_18', label: '15–18°C', icon: '☀️' },
+  { key: 'range0_2', label: '0–1°C', icon: '🧊' },
+  { key: 'range15_18', label: '15–17°C', icon: '☀️' },
   { key: 'range18_20', label: '18–20°C', icon: '🌞' },
-  { key: 'gt18', label: '>20°C', icon: '🔥' },
+  { key: 'gt18', label: '21°C+', icon: '🔥' },
 ];
 
 const sandbox = {
@@ -69,7 +69,7 @@ vm.runInContext(helpers
 const html = String(sandbox.__pills || '');
 assert(html.indexOf('data-temp="range18_20"') !== -1 && html.indexOf('18–20°C') !== -1,
   'the 18–20 °C band renders from the table');
-assert(html.indexOf('data-temp="range_gt18"') !== -1 && html.indexOf('&gt;20°C') !== -1,
+assert(html.indexOf('data-temp="range_gt18"') !== -1 && html.indexOf('21°C+') !== -1,
   'the >20 °C band renders, under the legacy token the closet stores');
 assert(/data-temp="range18_20"[^>]*aria-pressed="true"/.test(html),
   'a picked band is pressed, not merely drawn');
@@ -77,12 +77,12 @@ assert(html.indexOf('data-temp="range_lt0"') !== -1 && html.indexOf('&lt;0°C') 
   'a label with a bracket is escaped into text, never markup');
 assert(html.indexOf('data-temp="any"') !== -1, 'ANY still closes the row');
 assert(html.indexOf('data-temp="range0_2"') !== -1, 'the colder bands are all there');
-assert(html.indexOf('☀️ 15–18°C') !== -1 && html.indexOf('🌞 18–20°C') !== -1,
+assert(html.indexOf('☀️ 15–17°C') !== -1 && html.indexOf('🌞 18–20°C') !== -1,
   'the two warm bands carry their own icon, not one shared ☀️');
 
 // A stored value can arrive in the ENGINE spelling (`gt18`) while the pills are
 // keyed by the closet token (`range_gt18`). The two disagreements used to be
-// summarised apart from the pill row: the chip said ">20°C, 5–8°C" with
+// summarised apart from the pill row: the chip said "21°C+, 5–7°C" with
 // 5–8 pressed and >20 not (user report 2026-11-23). Both spellings must
 // resolve to the same pill so the row and the summary describe one selection.
 const mixed = String(sandbox.__mixed || '');

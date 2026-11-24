@@ -713,14 +713,14 @@
   // ─────────────────────────────────────────────────────────────────────
   var TEMP_BAND_FLOORS = [
     { key: "lt0", min: null, max: 0, maxExclusive: true },
-    { key: "range0_2", min: 0, max: 2, maxExclusive: false },
-    { key: "range2_5", min: 2, max: 5, maxExclusive: false },
-    { key: "range5_8", min: 5, max: 8, maxExclusive: false },
-    { key: "range8_12", min: 8, max: 12, maxExclusive: false },
-    { key: "range12_15", min: 12, max: 15, maxExclusive: false },
-    { key: "range15_18", min: 15, max: 18, maxExclusive: false },
-    { key: "range18_20", min: 18, max: 20, maxExclusive: true },
-    { key: "gt18", min: 20, max: null, maxExclusive: false }
+    { key: "range0_2", min: 0, max: 2, maxExclusive: true },
+    { key: "range2_5", min: 2, max: 5, maxExclusive: true },
+    { key: "range5_8", min: 5, max: 8, maxExclusive: true },
+    { key: "range8_12", min: 8, max: 12, maxExclusive: true },
+    { key: "range12_15", min: 12, max: 15, maxExclusive: true },
+    { key: "range15_18", min: 15, max: 18, maxExclusive: true },
+    { key: "range18_20", min: 18, max: 21, maxExclusive: true },
+    { key: "gt18", min: 21, max: null, maxExclusive: true }
   ];
 
   function _bandKeyFor(t) {

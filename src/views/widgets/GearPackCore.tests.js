@@ -2572,7 +2572,7 @@ async function runTests() {
     // non-clothing kit (Companion/Cook/Essentials/Other) still shows. The
     // Companion category is gated (user request): it only participates when
     // an active companion exists — dogComing: true here.
-    const missing = win._detectMissingMandatory(items, { tempHigh: 24, tempLow: 15, rain: 0, precip: '0%' }, { dogComing: true });
+    const missing = win._detectMissingMandatory(items, { tempHigh: 24, tempLow: 18, rain: 0, precip: '0%' }, { dogComing: true });
     const names = missing.map((m) => m.name || m._name);
     t.assert(missing.length > 0, 'missing scan returns rows on a warm trip');
     t.assert(missing.some((m) => m.category === 'Companion'),
@@ -2934,7 +2934,7 @@ async function runTests() {
     // the 30 km/h critical one), so this keeps pinning the original contract:
     // wind asks for the windbreaker, and never for a rain shell.
     const windy = {
-      tempHigh: 22, tempLow: 12, rain: 0, precip: '0%', nightTemp: '12°C',
+      tempHigh: 22, tempLow: 11, rain: 0, precip: '0%', nightTemp: '11°C',
       wind: '18 km/h', windKmh: 18, tripTempKnown: true
     };
     const missing = win._detectMissingMandatory(items, windy, { dogComing: true, activity: 'hiking' });
@@ -2979,7 +2979,7 @@ async function runTests() {
       'and never with the wind reason — the ladder asked, the forecast did not');
     t.assert(calmShell && !/Rain chance/.test(String(calmShell._reason || '')),
       'nor quotes a rain chance on a dry day (got "' + (calmShell && calmShell._reason) + '")');
-    t.assert(calmShell && calmShell._reason === 'Temperature Essential · Shell required at this band (low 12°C)',
+    t.assert(calmShell && calmShell._reason === 'Temperature Essential · Shell required at this band (low 11°C)',
       'its reason names the temperature requirement, with the route low (got "' + (calmShell && calmShell._reason) + '")');
     t.assert(calmShell && calmShell._badge === 'recommended' && calmShell._must === true,
       'and a REQUIRED layer is badged RECOMMENDED, not demoted to optional by the rain catalog row');
@@ -3246,7 +3246,7 @@ async function runTests() {
     // gear — was never in dispute, but it was answered by removing the bag
     // from a day trip entirely, and a day trip still needs somewhere to put
     // its water, shell and lunch. Recommending the BAG changes no gear.
-    const day = win._detectMissingMandatory(items, { tempHigh: 24, tempLow: 15, rain: 0, precip: '0%' }, { dogComing: true });
+    const day = win._detectMissingMandatory(items, { tempHigh: 24, tempLow: 18, rain: 0, precip: '0%' }, { dogComing: true });
     const dayCarry = day.find((m) => m._layer.cls === 'carry');
     t.assert(!!dayCarry, 'a day trip recommends a pack too (the small one)');
     t.assert(dayCarry && (dayCarry.name === 'Daypack 20–25 L' || dayCarry._name === 'Daypack 20–25 L'),
@@ -3302,7 +3302,7 @@ async function runTests() {
       { name: 'Trail Shoes', category: 'Clothing' },
       { name: 'Wool Socks', category: 'Clothing' },
     ];
-    const wx = { tempHigh: 24, tempLow: 15, rain: 0, precip: '0%' };
+    const wx = { tempHigh: 24, tempLow: 18, rain: 0, precip: '0%' };
     const draft = { dogComing: true };
     const samplePack = {
       name: 'Daypack 20–25 L', category: 'Backpack 🎒',
@@ -6114,8 +6114,8 @@ async function runTests() {
     t.assert(!!bandRow, 'the off-band alternative is still offered (got ' + JSON.stringify(offBand) + ')');
     t.assert(!!bandRow && !!bandRow.risk && bandRow.risk.temp === true && bandRow.risk.act === false,
       'it is flagged on the TEMPERATURE axis only (got ' + JSON.stringify(bandRow && bandRow.risk) + ')');
-    t.assert(!!bandRow && !!bandRow.risk && bandRow.risk.tripTemp === '2–5°C'
-      && bandRow.risk.itemTemp === '15–18°C',
+    t.assert(!!bandRow && !!bandRow.risk && bandRow.risk.tripTemp === '2–4°C'
+      && bandRow.risk.itemTemp === '15–17°C',
       '…and carries both readings the sentence needs (got ' + JSON.stringify(bandRow && bandRow.risk) + ')');
 
     // ACTIVITY: same band, but the lighter pick is rated for cycling.

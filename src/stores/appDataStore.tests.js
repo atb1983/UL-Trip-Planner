@@ -550,7 +550,7 @@ function loadStore(storage, returnSandbox) {
   // ── One-time BAND heal for the app's own seeded gear ──────────────────────
   // A seeded item's `bestForTemp` is a COPY of the catalog row, so retuning the
   // catalog leaves every already-seeded closet claiming the old bands (user
-  // report: the ordinary down jacket and the UL one both rated `<0°C · 0–2°C`).
+  // report: the ordinary down jacket and the UL one both rated `<0°C · 0–1°C`).
   // The heal refreshes the copy for `sample` items only — user-owned gear is
   // their own judgement and is never rewritten.
   await tester.group('appDataStore: healSampleGearBands refreshes seeded bands from the catalog', (t) => {

@@ -59,14 +59,14 @@ function escAttr(s) {
 // made the two warm bands unpickable by sight (user report 2026-11-23).
 var TEMPS = [
   { key: "lt0", label: "<0°C", icon: "🏔️", color: "#fca5a5", min: null, max: 0, maxExclusive: true },
-  { key: "range0_2", label: "0–2°C", icon: "🧊", color: "#d8b4fe", min: 0, max: 2, maxExclusive: false },
-  { key: "range2_5", label: "2–5°C", icon: "❄️", color: "#c4b5fd", min: 2, max: 5, maxExclusive: false },
-  { key: "range5_8", label: "5–8°C", icon: "🥶", color: "#a5b4fc", min: 5, max: 8, maxExclusive: false },
-  { key: "range8_12", label: "8–12°C", icon: "🌤️", color: "#67e8f9", min: 8, max: 12, maxExclusive: false },
-  { key: "range12_15", label: "12–15°C", icon: "🍃", color: "#5eead4", min: 12, max: 15, maxExclusive: false },
-  { key: "range15_18", label: "15–18°C", icon: "☀️", color: "#fcd34d", min: 15, max: 18, maxExclusive: false },
-  { key: "range18_20", label: "18–20°C", icon: "🌞", color: "#f59e0b", min: 18, max: 20, maxExclusive: true },
-  { key: "gt18", label: ">20°C", icon: "🔥", color: "#fb923c", min: 20, max: null, maxExclusive: false },
+  { key: "range0_2", label: "0–1°C", icon: "🧊", color: "#d8b4fe", min: 0, max: 2, maxExclusive: true },
+  { key: "range2_5", label: "2–4°C", icon: "❄️", color: "#c4b5fd", min: 2, max: 5, maxExclusive: true },
+  { key: "range5_8", label: "5–7°C", icon: "🥶", color: "#a5b4fc", min: 5, max: 8, maxExclusive: true },
+  { key: "range8_12", label: "8–11°C", icon: "🌤️", color: "#67e8f9", min: 8, max: 12, maxExclusive: true },
+  { key: "range12_15", label: "12–14°C", icon: "🍃", color: "#5eead4", min: 12, max: 15, maxExclusive: true },
+  { key: "range15_18", label: "15–17°C", icon: "☀️", color: "#fcd34d", min: 15, max: 18, maxExclusive: true },
+  { key: "range18_20", label: "18–20°C", icon: "🌞", color: "#f59e0b", min: 18, max: 21, maxExclusive: true },
+  { key: "gt18", label: "21°C+", icon: "🔥", color: "#fb923c", min: 21, max: null, maxExclusive: true },
 ];
 var TEMP_IDX = {};
 (function () { for (var i = 0; i < TEMPS.length; i++) TEMP_IDX[TEMPS[i].key] = i; })();
@@ -2607,7 +2607,7 @@ function strategyPlan(mode, opts) {
   var tempLow = readingOrNull(opts.tempLow);
   var tempHigh = readingOrNull(opts.tempHigh);
   var tempKey = normTempKey(opts.tempKey != null ? opts.tempKey
-    : bandForTemp(tempLow != null ? tempLow : (tempHigh != null ? tempHigh : 18)));
+    : bandForTemp(tempLow != null ? tempLow : (tempHigh != null ? tempHigh : 15)));
   var actKey = normActivityId(opts.activity || 'any');
   var shapeKey = normTripShape(opts.shape != null ? opts.shape : opts.tripStyle);
   // The RAW weather is what the two lookups below receive, not the token:
@@ -3078,7 +3078,7 @@ function selectStrategyItems(opts) {
   opts = opts || {};
   var mode = String(opts.mode || 'recommended').toLowerCase().trim();
   if (mode !== 'recommended' && mode !== 'ultralight') return [];
-  var tempKey = normTempKey(opts.tempKey || bandForTemp(opts.temperature == null ? 18 : opts.temperature));
+  var tempKey = normTempKey(opts.tempKey || bandForTemp(opts.temperature == null ? 15 : opts.temperature));
   var actKey = normActivityId(opts.activity || 'any');
   var list = Array.isArray(opts.closetItems) ? opts.closetItems : [];
   var enforceMatch = opts.matchBand !== false;
