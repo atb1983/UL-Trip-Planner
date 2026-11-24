@@ -1858,7 +1858,8 @@
     'electrolyte': ['tagElectrolyte', 'Electrolyte'],
     'caffeine': ['tagCaffeine', 'Caffeine'],
     // A dessert / treat: the plan's "always include something sweet" switch
-    // reads this tag, so the catalog owns which meals count as sweet.
+    // reads this tag (and the reader's own labels in `bestFor`), so the catalog
+    // owns which meals count as sweet.
     'sweet': ['tagSweet', 'Sweet'],
     // Activity tags: what the trip is, not what the meal is made of.
     'run': ['tagRun', 'Running'],
@@ -4924,9 +4925,55 @@
     '</div>';
   }
 
-  /** A meal is a treat when the catalog says so — one vocabulary, no id list. */
+  /**
+   * A meal is a treat when it SAYS so. Two lists carry that statement: the
+   * catalog's `tags` (a bundled recommendation writes `sweet`) and the reader's
+   * own labels in `bestFor` — the meal editor's "Activities & tags it suits"
+   * field, which is where a typed "Sugar", "Dessert" or "Treat" lands. Reading
+   * only the exact catalog tag made the switch ignore every meal the reader had
+   * labelled themselves (user report: "it should include meals and
+   * recommendations with tag = sugar or sweet and similar").
+   *
+   * The match is a WORD, not a substring: `sugar-free` is not a treat, and
+   * "sweet potato" is a vegetable even though it starts with the word. A tag
+   * that says the opposite is rejected before the word inside it is read.
+   */
+  var _SWEET_WORDS = {
+    sweet: 1, sweets: 1, sugar: 1, sugars: 1, sugary: 1,
+    dessert: 1, desserts: 1, treat: 1, treats: 1,
+    candy: 1, candies: 1, chocolate: 1, chocolates: 1,
+    cookie: 1, cookies: 1, biscuit: 1, biscuits: 1,
+    cake: 1, cakes: 1, pastry: 1, pastries: 1
+  };
+  var _SWEET_DENY = { free: 1, sugarless: 1, unsweetened: 1, sugarfree: 1, zero: 1 };
+
+  function _isSweetTag(tag) {
+    var words = String(tag == null ? '' : tag).toLowerCase().trim().split(/[^a-z0-9]+/);
+    var last = '';
+    for (var i = 0; i < words.length; i++) {
+      if (!words[i]) continue;
+      if (_SWEET_DENY[words[i]]) return false;
+      last = words[i];
+    }
+    return !!(last && _SWEET_WORDS[last]);
+  }
+
   function _isSweet(meal) {
-    return !!(meal && meal.tags && meal.tags.indexOf('sweet') !== -1);
+    if (!meal) return false;
+    // `bestFor` keeps the reader's free labels; `tags` keeps the catalog's own.
+    // An imported meal can store either as a comma-separated string, so both
+    // shapes are read rather than only the array the store normalises to.
+    var lists = [meal.tags, meal.bestFor];
+    for (var l = 0; l < lists.length; l++) {
+      var list = lists[l];
+      if (!list) continue;
+      if (typeof list === 'string') list = list.split(',');
+      if (!list.length) continue;
+      for (var i = 0; i < list.length; i++) {
+        if (_isSweetTag(list[i])) return true;
+      }
+    }
+    return false;
   }
 
   /**
