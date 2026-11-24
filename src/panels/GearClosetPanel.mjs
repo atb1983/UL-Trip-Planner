@@ -3133,7 +3133,13 @@
           html += '<tr class="gc-group-row' + (_isGroupCollapsed(path) ? ' gc-group-collapsed' : '') + '"'
             + ' data-group="' + _esc(grp.key) + '" data-gc-depth="' + depth + '" data-gc-path="' + _esc(path) + '"'
             + (grp.tint ? ' style="--gc-group-tint:' + _esc(grp.tint) + '"' : '') + '>'
-            + '<td colspan="8" class="gc-group-hdr-cell" data-gc-depth="' + depth + '">'
+            // The group's own select-all control. It is a real table cell in
+            // the checkbox column (the item rows' first cell), so the band's
+            // label starts where every other row's content starts. Hover-revealed
+            // by CSS like an item checkbox; the fold target ignores inputs, so
+            // ticking it never collapses the group.
+            + '<td class="gc-group-row-cb"><input type="checkbox" class="gc-item-checkbox gc-group-checkbox" data-gc-group-check="1" title="' + _esc(_t('panel.gearCloset.selectGroup', 'Select group')) + '" aria-label="' + _esc(_t('panel.gearCloset.selectGroupAria', 'Select all items in {group}').replace('{group}', grp.label)) + '" /></td>'
+            + '<td colspan="7" class="gc-group-hdr-cell" data-gc-depth="' + depth + '">'
             // The cell's contents are ONE inline-flex row, so the label, the
             // count pill and the 20px "+" share a centre line instead of
             // straddling the text baseline (user request). The td itself stays
@@ -4735,6 +4741,51 @@
     var bulkCountEl = slotEl.querySelector('#gc-bulk-count');
     var bulkWtEl = slotEl.querySelector('#gc-bulk-wt');
     var bulkSelectAll = slotEl.querySelector('#gc-bulk-select-all');
+    // The item rows a group band owns: its descendants up to the next header of
+    // the SAME or a HIGHER depth. Filtered-out rows are skipped, so "select
+    // group" can never select something the reader cannot see.
+    function _groupItemRows(groupRow) {
+      var rows = [];
+      if (!groupRow) return rows;
+      var depth = Number(groupRow.getAttribute('data-gc-depth')) || 1;
+      var sib = groupRow.nextElementSibling;
+      while (sib) {
+        if (sib.classList && sib.classList.contains('gc-group-row')) {
+          if ((Number(sib.getAttribute('data-gc-depth')) || 1) <= depth) break;
+        } else if (sib.classList && sib.classList.contains('gc-table-row')
+          && (sib.style.display || '') !== 'none') {
+          rows.push(sib);
+        }
+        sib = sib.nextElementSibling;
+      }
+      return rows;
+    }
+
+    function _groupItemCheckboxes(groupRow) {
+      var out = [];
+      var rows = _groupItemRows(groupRow);
+      for (var r = 0; r < rows.length; r++) {
+        var cb = rows[r].querySelector && rows[r].querySelector('.gc-item-checkbox[data-idx]');
+        if (cb) out.push(cb);
+      }
+      return out;
+    }
+
+    // A group checkbox states the group: checked when every visible item in it
+    // is selected, indeterminate when only some are. Recomputed after every
+    // item change, so the band can never disagree with its rows.
+    function syncGroupCheckboxes() {
+      var groups = slotEl.querySelectorAll('.gc-group-checkbox');
+      for (var g = 0; g < groups.length; g++) {
+        var gb = groups[g];
+        var cbs = _groupItemCheckboxes(gb.closest('tr'));
+        var checked = 0;
+        for (var i = 0; i < cbs.length; i++) { if (cbs[i].checked) checked++; }
+        gb.checked = cbs.length > 0 && checked === cbs.length;
+        gb.indeterminate = checked > 0 && checked < cbs.length;
+      }
+    }
+
     function updateCount() {
       var items = _readItems();
       var selectedMap = {};
@@ -4742,6 +4793,9 @@
 
       for (var c = 0; c < checkboxes.length; c++) {
         var cb = checkboxes[c];
+        // The group band's checkbox states its rows; it is not an item of the
+        // closet and must not enter the selected map (it has no data-idx).
+        if (cb.classList && cb.classList.contains('gc-group-checkbox')) continue;
         var idxAttr = cb.getAttribute('data-idx');
         var card = cb.closest('.gc-card');
         var tr = cb.closest('tr');
@@ -4787,9 +4841,18 @@
         searchSelectAll.checked = isAllSelected;
         searchSelectAll.indeterminate = isSomeSelected;
       }
+      syncGroupCheckboxes();
     }
 
     function syncCheckboxGroup(targetCb) {
+      // A GROUP checkbox selects/deselects every visible item in its band; it
+      // is not a mirror of an item index.
+      if (targetCb.classList && targetCb.classList.contains('gc-group-checkbox')) {
+        var groupCbs = _groupItemCheckboxes(targetCb.closest('tr'));
+        for (var gc = 0; gc < groupCbs.length; gc++) groupCbs[gc].checked = targetCb.checked;
+        updateCount();
+        return;
+      }
       var idxAttr = targetCb.getAttribute('data-idx');
       if (idxAttr !== null) {
         for (var c = 0; c < checkboxes.length; c++) {
@@ -4802,7 +4865,12 @@
     }
 
     function toggleAll(chk) {
-      for (var c = 0; c < checkboxes.length; c++) checkboxes[c].checked = chk;
+      for (var c = 0; c < checkboxes.length; c++) {
+        // Group bands follow their rows (syncGroupCheckboxes); writing them here
+        // too would let the select-all state fight the per-item state.
+        if (checkboxes[c].classList && checkboxes[c].classList.contains('gc-group-checkbox')) continue;
+        checkboxes[c].checked = chk;
+      }
       updateCount();
     }
 
