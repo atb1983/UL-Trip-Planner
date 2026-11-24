@@ -313,10 +313,13 @@ async function runTests() {
     t.assert(find('Ultralight Sleep').when({ sleepMode: 0 }) === false, 'ultralight sleep tip hidden in comfort mode');
     t.assert(find('Trip Is Live').when({ phase: 'active' }) === true, 'live tip shows while the trip is active');
     t.assert(find('Trip Is Live').when({ phase: 'pre-deploy' }) === false, 'live tip hidden before deployment');
-    // Evergreen additions always show (no when predicate).
-    ['Reapply Sunscreen', 'Crossing Creeks', 'Prevent Cramps'].forEach((title) => {
-      t.assert(find(title) && !find(title).when, title + ' is an evergreen (no when) tip');
-    });
+    // Formerly evergreen tips are now condition-relevant.
+    t.assert(find('Reapply Sunscreen').when({ season: 'summer' }) === true, 'Reapply Sunscreen shows in summer');
+    t.assert(find('Reapply Sunscreen').when({ season: 'winter', tempC: 5, uvIndex: 1 }) === false, 'Reapply Sunscreen hidden in cold low-UV winter');
+    t.assert(find('Crossing Creeks').when({ hasRain: true }) === true, 'Crossing Creeks shows in rain');
+    t.assert(find('Crossing Creeks').when({ season: 'summer', hasRain: false }) === false, 'Crossing Creeks hidden in dry summer');
+    t.assert(find('Prevent Cramps').when({ distance: 20 }) === true, 'Prevent Cramps shows on long days');
+    t.assert(find('Prevent Cramps').when({ distance: 5, intensity: 'low', tempC: 15 }) === false, 'Prevent Cramps hidden on short cool easy trips');
   });
 
   await tester.group('resolveTripContext derives season + tailored params from the draft', (t) => {
