@@ -452,7 +452,21 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       // fall back to a host that published the same read (tests, partial boot).
       var fn = (typeof mealPlanRows === 'function') ? mealPlanRows
         : ((typeof window !== 'undefined' && window.MealPlanBrief && window.MealPlanBrief.mealPlanRows) || null);
-      return fn ? (fn(draft) || []) : [];
+      if (!fn) return [];
+      // WHICH TRIP the picks belong to is the PLANNER's question, so it is asked
+      // with the planner's own inputs: the shell's live draft (`draftTripData`),
+      // then the stored trip draft — the same two reads the panel makes. The
+      // mount's designer draft was the wrong witness: `_readDraft()` only answers
+      // for an ORIGIN draft, so an Active Trip handed `{}` here and
+      // `surfaceTripKey` answered 'draft:current' while the picks were filed
+      // under the created trip's key ('id:…' / 'fp:…') — the Meals block vanished
+      // until the planner's own sync wrote the rows (user report 2026-11-24:
+      // "missing the meals").
+      var d = null;
+      try { d = (typeof window !== 'undefined' && window.draftTripData) || null; } catch (_) { d = null; }
+      if (!d || typeof d !== 'object') d = _gpPlanDraft();
+      if (!d || typeof d !== 'object') d = draft;
+      return fn(d || {}) || [];
     } catch (_) { return []; }
   }
 
