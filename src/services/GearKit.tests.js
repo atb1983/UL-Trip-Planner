@@ -531,6 +531,25 @@ function run() {
     { name: 'Bivy', wt: '420 g' },
   ], 'ultralight').name, 'Bivy',
     'a `kg` weight is read as kilograms — the local parser this replaced read "1.2 kg" as 12 g');
+  // A WEIGHTLESS ROW IS NOT THE LIGHTER ANSWER (user request 2026-11-24:
+  // "ignore elements that don't have weight (0)"). Ultralight ranks on
+  // weight alone, so an unweighed row won its role by default and the item
+  // the user actually carries dropped to the alternative.
+  assert.equal(k.pickLayerItem([
+    { name: 'Unweighed shell', wt: '0 g' },
+    { name: 'Real shell', wt: '210 g' },
+  ], 'ultralight').name, 'Real shell',
+    'a 0 g row is not a lighter version of the item the user carries');
+  assert.equal(k.pickLayerItem([
+    { name: 'No weight field' },
+    { name: 'Real shell', wt: '210 g' },
+  ], 'recommended').name, 'Real shell',
+    'an unweighed row does not win Recommended either');
+  assert.equal(k.pickLayerItem([
+    { name: 'Unweighed A', wt: '' },
+    { name: 'Unweighed B', wt: '' },
+  ], 'ultralight').name, 'Unweighed A',
+    'a wholly unweighed group still answers (closet mid-import)');
   // Starter gear (`tags: ['sample']`) is the fallback, not the answer. The
   // seeded daypack is lighter than most real packs, so before this the
   // optimizer's cells and the pack's strategy weights both answered a day trip
