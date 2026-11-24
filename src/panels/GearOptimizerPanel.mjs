@@ -606,13 +606,15 @@
       'Backpack': { label: GTX_PACK.label, icon: GTX_PACK.icon, color: GTX_PACK.color,
         subs: GTX_PACK_SUBS },
       'Clothing': { label: 'Clothing', icon: '🧥', color: '#38bdf8',
-        // Head and Neck are FILING subs of the one `acc` role. The matrix draws
-        // one column per layer KEY, so adding two more `acc` columns would list
-        // every accessory three times; the Accessories column is the role's
-        // one home here, and the closet / edit dialog / pack sections show the
-        // Head and Neck filing.
-        subs: _taxSubs('Clothing', ['Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes'])
-          .filter(function (s) { return s !== 'Head' && s !== 'Neck'; }) },
+        // One column per taxonomy sub, read straight from the owner. Head and
+        // Neck are the accessory role's two other FILING subs (the taxonomy
+        // lists them first, head → neck → torso order), so they get their own
+        // columns and `_chipInColumn` keeps each chip in the column it is
+        // filed under — the old `.filter(...)` here is what made a new
+        // subcategory invisible in the matrix (user report 2026-11-24: "we are
+        // missing the new subcategories … it should get them from 1 single
+        // source of truth").
+        subs: _taxSubs('Clothing', ['Head', 'Neck', 'Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes']) },
       'Companion': { label: 'Companion', icon: '🐕', color: '#52d399',
         subs: _taxSubs('Companion', ['Dog Gear', 'Dog Sleep']) },
       'Sleep': { label: 'Sleep', icon: '🛌', color: '#a78bfa',
@@ -679,6 +681,13 @@
     'Socks':            { key: 'socks',  ico: '🧦', label: 'Socks' },
     'Shoes':            { key: 'shoes',  ico: '🥾', label: 'Shoes' },
     'Gloves':           { key: 'gloves', ico: '🧤', label: 'Gloves' },
+    // The accessory role has THREE filing subs in the taxonomy. They share the
+    // engine's one `acc` role (so the requirement, the ladder and the pack are
+    // unchanged), and the column carries the SUB so the matrix shows headwear
+    // and neckwear apart; `_chipInColumn` is what stops one beanie painting in
+    // all three columns.
+    'Head':             { key: 'acc',    ico: '🧢', label: 'Head' },
+    'Neck':             { key: 'acc',    ico: '🧣', label: 'Neck' },
     'Accessories':      { key: 'acc',    ico: '🧣', label: 'Accessories' },
     'Dog Gear':         { key: 'dog',    ico: '🦴', label: 'Dog Gear' },
     'Dog Sleep':        { key: 'dog-sleep', ico: '🐾', label: 'Dog Sleep' },
@@ -750,6 +759,9 @@
         var subColMeta = LAYER_COLS[subs[s]] || { key: subs[s], ico: '📦', label: subs[s] };
         cols.push(Object.assign({}, subColMeta, {
           ico: _taxSubIco(key, subs[s], subColMeta.ico),
+          // The taxonomy sub this column FILES. It is what lets two columns
+          // share one engine role without showing the same chip twice.
+          sub: subs[s],
         }));
       }
       // Role columns (see ROLE_COLS) land beside the sub they extend.
@@ -759,6 +771,18 @@
         for (var c2 = 0; c2 < cols.length; c2++) if (cols[c2].key === extras[x].after) { at = c2; break; }
         if (at === -1) cols.push(extras[x]);
         else cols.splice(at + 1, 0, extras[x]);
+      }
+      // A role with more than one FILING column (Clothing's accessory role is
+      // Head / Neck / Accessories) splits its chips by sub, or the same beanie
+      // would be drawn in all three. Every other column owns its whole layer,
+      // so nothing else is filtered — this is the one place the split is
+      // decided, and `_chipInColumn` reads the flag rather than restating it.
+      var keyCount = {};
+      for (var kc = 0; kc < cols.length; kc++) {
+        keyCount[cols[kc].key] = (keyCount[cols[kc].key] || 0) + 1;
+      }
+      for (var kd = 0; kd < cols.length; kd++) {
+        cols[kd].splitBySub = !!cols[kd].sub && keyCount[cols[kd].key] > 1;
       }
       CATS[key] = { key: key, icon: _taxCatIco(key, meta.icon), color: meta.color, cols: cols, items: [] };
     }
@@ -1073,6 +1097,58 @@
     return GK ? GK.layerFor(item, catKey) : '';
   }
 
+  // ═══ Filing sub within a shared role ════════════
+  // The taxonomy files Clothing accessories under THREE subs (Head, Neck,
+  // Accessories) that all answer the engine's one `acc` role. A column shows
+  // the sub it is labelled with, so this answers "which of those three is this
+  // row filed under":
+  //   • the taxonomy's own accessory split, read from the item's NAME
+  //     (`accessorySubForName` — the same owner the import table and the
+  //     panel's channel use), then
+  //   • the stored subcategory token (a row saved under Head/Neck directly),
+  //   • and 'Accessories' when neither names one.
+  // Everything else (every role with a single column) never asks.
+  function _filingSubFor(raw, catKey, layer) {
+    if (catKey !== 'Clothing' || layer !== 'acc') return '';
+    var byName = '';
+    try {
+      if (GTX && typeof GTX.accessorySubForName === 'function') {
+        byName = GTX.accessorySubForName(raw && (raw.name || raw.item || raw.displayName)) || '';
+      }
+    } catch (_) { byName = ''; }
+    if (byName) return byName;
+    var sub = raw && raw.subcategory;
+    var tokens = Array.isArray(sub) ? sub : String(sub == null ? '' : sub).split(';');
+    for (var i = 0; i < tokens.length; i++) {
+      var tail = String(tokens[i] == null ? '' : tokens[i]).split('>').pop().trim().toLowerCase();
+      if (tail === 'head') return 'Head';
+      if (tail === 'neck') return 'Neck';
+    }
+    return 'Accessories';
+  }
+
+  // The cell-key suffix a split column needs: three accessory columns share
+  // one layer key, and `data-gop-cell` / the "+N more" expansion state are
+  // keyed by that string, so without the sub they would collapse into one.
+  function _colKeySuffix(col) {
+    return (col && col.splitBySub && col.sub) ? (':' + col.sub) : '';
+  }
+
+  // Is this chip drawn in THIS column? True for every column that owns its
+  // whole layer; for a role split across filing subs, only the chip filed under
+  // the column's own sub. Mapped closet rows carry `filingSub`; catalog
+  // suggestions do not, so they are answered from their name by the same
+  // taxonomy rule.
+  function _chipInColumn(item, col) {
+    if (!col || !col.splitBySub) return true;
+    var sub = item && item.filingSub;
+    if (!sub) {
+      var catKey = (item && item.category) || 'Clothing';
+      sub = _filingSubFor(item, catKey, col.key);
+    }
+    return sub === col.sub;
+  }
+
   function _wtLabel(raw) {
     return GK ? GK.wtLabel(raw) : '';
   }
@@ -1127,6 +1203,9 @@
         category: catKey,
         raw: raw,
         layer: layer,
+        // Which filing sub inside a shared role this row belongs to (only the
+        // Clothing accessory role has more than one); see `_chipInColumn`.
+        filingSub: _filingSubFor(raw, catKey, layer),
         wt: _wtLabel(raw),
         weightNum: raw.weight != null ? Number(raw.weight) : 0,
         temp: temps,
@@ -3029,10 +3108,11 @@
       '</button></div>';
   }
 
-  function _cellHtml(catKey, items, layer, tempKey, actKey, anyOnly) {
+  function _cellHtml(catKey, items, col, tempKey, actKey, anyOnly) {
     var cat = CATS[catKey] || NO_ENTRY;
-    var cellKey = (anyOnly ? 'any' : tempKey) + '|' + actKey + '|' + layer;
-    var cellCtx = { layer: layer, tempKey: anyOnly ? 'any' : tempKey, actKey: actKey, cellKey: cellKey };
+    var layer = col.key;
+    var cellKey = (anyOnly ? 'any' : tempKey) + '|' + actKey + '|' + layer + _colKeySuffix(col);
+    var cellCtx = { layer: layer, sub: col.sub, tempKey: anyOnly ? 'any' : tempKey, actKey: actKey, cellKey: cellKey };
     // THE resolver answers this cell once; everything below is presentation
     // of its verdict. `items` is the caller's already-search-filtered pool,
     // so the cell and the coverage count read the same list.
@@ -3075,13 +3155,18 @@
     // (a wildcard lives in the pinned Any row, except the promoted sock),
     // while `resolved.covered` still counts it. Drawing and covering are
     // separate questions, and the badge below now asks the covering one.
-    var hits = resolved.hits.filter(resolved.renderInCell);
+    // …and the SUB the column files: a role split across Head / Neck /
+    // Accessories shows each chip once, in the column it is filed under. The
+    // resolver's verdict (`covered`, `isReq`) stays per LAYER on purpose — the
+    // beanie still covers the accessory requirement wherever it is drawn.
+    var inColumn = function (it) { return _chipInColumn(it, col); };
+    var hits = resolved.hits.filter(resolved.renderInCell).filter(inColumn);
     // Suggestions + reuse + cross-category reuse all come from the resolver,
     // under the SAME gates the coverage count applies (owned-name drop,
     // search filter, band × activity match) — so a suggestion that is not
     // coverage can no longer be drawn as if it were.
-    var sugArr = resolved.sugs;
-    var reuse = resolved.reuse;
+    var sugArr = resolved.sugs.filter(inColumn);
+    var reuse = resolved.reuse.filter(inColumn);
     var reuseRisky = resolved.reuseRisky;
     // The axis the risky reuse actually missed, resolved by the same helper
     // the matrix's ultralight cell uses. Recommended reuse is same-activity by
@@ -3090,14 +3175,14 @@
     // admission rule was assumed to guarantee.
     var reuseRiskAxes = resolved.reuseRiskAxes;
     // Cross-category reuse (Ultralight-only) is the resolver's call too.
-    var xReuse = resolved.xReuse;
+    var xReuse = resolved.xReuse.filter(inColumn);
 
     if (_mode === 'ultralight') {
       // One pick per column — the lightest closet item for this layer, even if
       // it's rated for warmer temps; a cross-category sleep reuse (hiking
       // clothes you sleep in) beats a purchase suggestion; suggestions only
       // fill layers with nothing.
-      var closetCands = resolved.cellCands;
+      var closetCands = resolved.cellCands.filter(inColumn);
       var reuseCands = reuse.slice();
       var best = _lightestOf(closetCands.concat(reuseCands)) || _lightestOf(xReuse) || _lightestOf(sugArr);
       if (!best) return empty();
@@ -3165,7 +3250,7 @@
       + (_mode === 'recommended' && !hits.length && !blockingReuse && !xReuse.length ? sugArr.length : 0);
     // Cap at 3 chips + a "+N more" pill (expand on click) instead of scrolling
     // horizontally inside the already-scrolling table.
-    var moreKey = layer + '|' + (anyOnly ? 'any' : tempKey) + '|' + actKey;
+    var moreKey = layer + '|' + (anyOnly ? 'any' : tempKey) + '|' + actKey + _colKeySuffix(col);
     var expanded = !!_expandedCells[moreKey];
     var cap = expanded ? totalChips : Math.min(totalChips, 3);
     var heat = (!expanded && totalChips > 3) ? 1 : totalChips >= 2 ? 2 : 1;
@@ -3613,7 +3698,8 @@
           // the scoped reuse, the cross-category fill and a suggestion.
           var bestUl = _lightestOf(resolvedCell.cellCands.concat(resolvedCell.reuse))
             || _lightestOf(resolvedCell.xReuse) || _lightestOf(resolvedCell.sugs);
-          if (bestUl) addCounted(bestUl);
+          // A split column counts only the chips it draws.
+          if (bestUl && _chipInColumn(bestUl, col)) addCounted(bestUl);
         } else if (_mode === 'recommended') {
           // What the cell DRAWS: a direct hit, else the reuse chip, plus the
           // curated suggestion whenever the cell also draws it (a risky reuse
@@ -3657,7 +3743,7 @@
             '<span class="gop-combo-act"><span class="gop-act-badge gop-ab-' + ar.cls + '">' + ar.icon + ' ' + _esc(ar.label) + '</span></span>' +
           '</div></td>' : '');
         for (var c1 = 0; c1 < cat.cols.length; c1++) {
-          html += '<td>' + _cellHtml(_activeCat, viewItems, cat.cols[c1].key, _anyRowTempKey(), ar.key, true) + '</td>';
+          html += '<td>' + _cellHtml(_activeCat, viewItems, cat.cols[c1], _anyRowTempKey(), ar.key, true) + '</td>';
         }
         html += '</tr>';
       }
@@ -3716,7 +3802,7 @@
             '<span class="gop-combo-act"><span class="gop-act-badge gop-ab-' + ar2.cls + '">' + ar2.icon + ' ' + _esc(ar2.label) + '</span></span>' +
           '</div></td>' : '');
         for (var c4 = 0; c4 < cat.cols.length; c4++) {
-          html += '<td>' + _cellHtml(_activeCat, viewItems, cat.cols[c4].key, tr.key, ar2.key, false) + '</td>';
+          html += '<td>' + _cellHtml(_activeCat, viewItems, cat.cols[c4], tr.key, ar2.key, false) + '</td>';
         }
         html += '</tr>';
       }
@@ -4082,7 +4168,8 @@
         var items = [];
         for (var i = 0; i < viewItems.length; i++) {
           var vi = viewItems[i];
-          if (vi.layer === col.key && (ar.key === 'any' || vi.act.indexOf('any') !== -1 || vi.act.indexOf(ar.key) !== -1)) items.push(vi);
+          if (vi.layer === col.key && _chipInColumn(vi, col)
+              && (ar.key === 'any' || vi.act.indexOf('any') !== -1 || vi.act.indexOf(ar.key) !== -1)) items.push(vi);
         }
         // The row's COVERAGE claim comes from the resolver, not from "did this
         // row happen to draw a chip". The compact card is a SPAN projection
@@ -4105,7 +4192,10 @@
         // filter (the row lives at the simulator band, so a warm row suggests
         // warm gear — Sun Hoody — not the cold catalog).
         var compactCell = _resolveCell(_activeCat, col.key, simBand, ar.key, { pool: viewItems });
-        var suggs = compactCell.sugs;
+        // A role split across filing subs draws only its own sub's chips; the
+        // coverage verdict below stays per LAYER, exactly like the matrix cell.
+        var inColumn = function (it) { return _chipInColumn(it, col); };
+        var suggs = compactCell.sugs.filter(inColumn);
         var chipsHtml = '';
         var rowRisk = false;
         var rowRiskAxes = '';
@@ -4117,11 +4207,12 @@
           // the ⚠ risk badge + amber row wash must show — user: warn on the
           // cells in ultralight mode); an optional row offers only what is
           // rated for this band, which is inventory rather than a risk.
-          var ultraPool = compactCell.cellCands.concat(compactCell.reuse);
-          var best = _lightestOf(ultraPool) || _lightestOf(compactCell.xReuse) || _lightestOf(suggs);
+          var ultraPool = compactCell.cellCands.concat(compactCell.reuse).filter(inColumn);
+          var ultraX = compactCell.xReuse.filter(inColumn);
+          var best = _lightestOf(ultraPool) || _lightestOf(ultraX) || _lightestOf(suggs);
           if (best) {
-            var isSugUl = ultraPool.indexOf(best) === -1 && compactCell.xReuse.indexOf(best) === -1;
-            var reuseUl = compactCell.reuse.indexOf(best) !== -1 || compactCell.xReuse.indexOf(best) !== -1;
+            var isSugUl = ultraPool.indexOf(best) === -1 && ultraX.indexOf(best) === -1;
+            var reuseUl = compactCell.reuse.indexOf(best) !== -1 || ultraX.indexOf(best) !== -1;
             var coversUl = isSugUl ? _matchesSug(best, simBand, ar.key) : _matches(best, simBand, ar.key);
             rowRisk = !coversUl;
             // Same per-axis reason the matrix cell states for this same pick.
@@ -4145,8 +4236,10 @@
           }
         }
         // Keep the matrix-compatible cell anchor on the row even though the
-        // compact view no longer renders a per-row create button.
-        var cellKey = simBand + '|' + ar.key + '|' + col.key;
+        // compact view no longer renders a per-row create button. A split role
+        // adds its filing sub so the three accessory columns are three cells,
+        // not one anchor painted three times.
+        var cellKey = simBand + '|' + ar.key + '|' + col.key + _colKeySuffix(col);
         // Show Gaps off → no red missing tint and no ⚠️ label (gap info hidden).
         // Gap styling keys off the RESOLVER's verdict, not off this row's own
         // chip list — the two were different questions, which is how a compact
@@ -7621,7 +7714,7 @@
     return cand[0];
   }
 
-  function _openNewItemFlow(catKey, tempKey, actKey, layerKey, extra) {
+  function _openNewItemFlow(catKey, tempKey, actKey, layerKey, extra, subHint) {
     if (typeof window.globalShowAddGearModalWithPrefilledItem !== 'function') {
       if (typeof window.globalShowToast === 'function') {
         window.globalShowToast(_t('panel.gearOptimizer.editorUnavailable', 'Gear editor unavailable right now.'), 'warning');
@@ -7647,7 +7740,14 @@
     // Prefill the layer column too (e.g. create a Socks item right from the
     // Socks column) — the dialog opens with category + subcategory + rated
     // conditions already set.
-    var sub = _taxonomySubFor(layerKey);
+    // A column that names its own filing sub wins (the Head column creates a
+    // Head item, not whichever sub the reverse lookup happens to reach first).
+    // A create launched from a suggestion has no column, so its NAME answers
+    // through the same taxonomy rule — a suggested buff prefills Neck, not
+    // whichever accessory sub the reverse lookup reaches first.
+    var sub = subHint
+      || _filingSubFor({ name: extra && extra.name }, catKey, layerKey)
+      || _taxonomySubFor(layerKey);
     if (sub) prefill.subcategory = sub;
     window.globalShowAddGearModalWithPrefilledItem(prefill, function () {
       _clearGearLibraryCache();
@@ -9386,7 +9486,7 @@
           // subcategory (user request: "+ assign gear from closet should open
           // the create item dialog"). The user types a name and saves.
           var ctx = _matrixCtx[Number(btn.getAttribute('data-m-add'))];
-          _openNewItemFlow(_activeCat, ctx.tempKey, ctx.actKey, ctx.layer);
+          _openNewItemFlow(_activeCat, ctx.tempKey, ctx.actKey, ctx.layer, null, ctx.sub);
         });
       })(addBtns[ai]);
     }
