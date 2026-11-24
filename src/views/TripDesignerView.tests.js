@@ -10064,8 +10064,8 @@ async function runTests() {
     t.assert(cachedHtml.indexOf('td-env-fresh-temps') === -1
       && cachedHtml.indexOf('td-env-fresh-max') === -1,
       'cached: no temperature range is rendered on the row any more');
-    t.assert(staleBadge && staleBadge.hidden !== false,
-      'cached: header Stale chip hidden');
+    t.assert(staleBadge && staleBadge.getAttribute('data-warn') == null,
+      'cached: the merged pill carries no warning tint (it may still offer its ↻)');
 
     // (b) Stale: same payload but fetched >5h ago → amber banner + the
     //     header Stale chip appears (mockup Scenario B).
@@ -10075,8 +10075,9 @@ async function runTests() {
       'stale: no tint on the bar either — the measured answer lives on the Offline card (got "' + fresh.className + '")');
     t.assert(freshText && freshText.textContent === 'Mock City',
       'stale: the line stays the location (no age, no "Stale" — the header chip carries that) (got "' + (freshText && freshText.textContent) + '")');
-    t.assert(staleBadge && staleBadge.hidden === false && staleBadge.textContent === 'Stale',
-      'stale: header Stale chip visible');
+    t.assert(staleBadge && staleBadge.hidden === false
+      && staleBadge.getAttribute('data-warn') === '1',
+      'stale: the merged pill is visible and tinted as the warning');
 
     // (c) No forecast for the selected location → amber no-forecast banner
     //     (forecast origin points at a DIFFERENT place than the resolved key).
@@ -20227,8 +20228,10 @@ async function runTests() {
   await tester.group('Conditions card: the Stale chip refreshes the forecast (one refresh path)', async (t) => {
     // (a) Static contract: a real <button> (native Enter/Space + focus ring),
     //     named and titled through the ↻ control's own dict key.
-    t.assert(/<button type="button" class="ic td-env-stale-badge" id="td-env-stale-badge"[^>]*data-i18n="designer\.env\.stale\.badge"[^>]*data-i18n-aria-label="designer\.env\.refresh\.aria"[^>]*data-i18n-title="designer\.env\.refresh\.aria"/.test(mjsSrc),
-      'the Stale chip is a <button> carrying the shared refresh name/title hooks');
+    t.assert(/<button type="button" class="ic td-env-stale-badge" id="td-env-stale-badge"[^>]*data-i18n-aria-label="designer\.env\.refresh\.aria"[^>]*data-i18n-title="designer\.env\.refresh\.aria"/.test(mjsSrc),
+      'the merged pill is a <button> carrying the shared refresh name/title hooks');
+    t.assert(/id="td-env-stale-badge"[\s\S]{0,520}?svgRefresh[\s\S]{0,220}?class="td-env-stale-label"[\s\S]{0,140}?data-i18n="designer\.env\.stale\.badge"/.test(mjsSrc),
+      'and it carries BOTH halves — the ↻ glyph and the status label — as one control');
 
     // (b) The wiring itself. tdWireEnvRefresh(card) resolves its controls from
     //     the card, so hand it those two controls directly: this exercises the
@@ -20315,14 +20318,12 @@ async function runTests() {
 
   });
 
-  // Group — the head's PERSISTENT refresh control, which is a SECOND button
-  // beside the ⛅ forecast button and NOT a reinterpretation of it (user
-  // request: "trip's condition's card, we need a refresh button"; and, on the
-  // ⛅ that already sits there: "that button is not a refresh, it opens the
-  // right panel full widget forecast … we need 2 buttons then"). The chip stays
-  // what it always was — status copy that is also refreshable — and all three
-  // entry points call ONE action.
-  await tester.group('Conditions card: a persistent head refresh, distinct from the ⛅ forecast button', async (t) => {
+  // Group — the chip IS the card's refresh control (user request: "combine
+  // both"). The amber Stale pill and the head ↻ were two buttons for one
+  // statement and one action; the pill now carries the ↻ glyph and the status
+  // copy. The ⛶ forecast opener stays a DIFFERENT control with a different job,
+  // and the empty strip keeps its own refresh entrance.
+  await tester.group('Conditions card: one merged stale/refresh pill, distinct from the ⛅ forecast button', async (t) => {
     const stateSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'state.mjs'), 'utf8');
     const renderSrc2 = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'renderers.mjs'), 'utf8');
     const flashSrc2 = fs.readFileSync(path.join(REPO_ROOT, 'js', 'views', 'trip-designer', 'flash.mjs'), 'utf8');
@@ -20333,20 +20334,20 @@ async function runTests() {
     //     through the SAME dict key the chip uses — one action, one wording —
     //     and NOT the retired `#td-env-refresh-btn`, which belonged to the body
     //     ↻ and is still referenced by two measurement probes.
-    t.assert(/<button type="button" class="ic-muted td-env-head-refresh" id="td-env-head-refresh"[^>]*data-i18n-aria-label="designer\.env\.refresh\.aria"[^>]*data-i18n-title="designer\.env\.refresh\.aria"[^>]*aria-label="Refresh forecast"[^>]*title="Refresh forecast"[^>]*hidden>/.test(stateSrc),
-      'the head refresh is a <button> that ships hidden and carries the shared refresh name/title');
-    t.assert(/id="td-env-head-refresh"[\s\S]{0,400}?svgRefresh/.test(stateSrc),
-      'its glyph is the shell\'s inline-SVG registry (UL_ICONS.svgRefresh), not a font pictograph');
+    t.assert(stateSrc.indexOf('td-env-head-refresh') === -1,
+      'the old sibling head ↻ is gone — the Stale pill IS the refresh control now');
+    t.assert(/id="td-env-stale-badge"[\s\S]{0,520}?UL_ICONS \|\| \{\}\)\.svgRefresh/.test(stateSrc),
+      'the merged control\u2019s glyph is the shell\'s inline-SVG registry (UL_ICONS.svgRefresh), not a font pictograph');
     t.assert(/svgRefresh:/.test(uikitSrc),
       '…and that icon is defined in the one registry (chrome icons are SVG, never a glyph)');
     t.assert(stateSrc.indexOf('id="td-env-refresh-btn"') === -1,
       'the id is NOT the retired body ↻ — two stale probes still look that name up');
     // It is a SEPARATE button from the full-view opener, not a relabelled one:
     // both exist, in that order, and each keeps its own action.
-    const headBlock = stateSrc.slice(stateSrc.indexOf('td-env-head-refresh"'),
+    const headBlock = stateSrc.slice(stateSrc.indexOf('id="td-env-stale-badge"'),
       stateSrc.indexOf('td-env-forecast-btn"'));
-    t.assert(headBlock !== '' && /_tdEnvDoRefresh|_tdEnv|button/.test(headBlock),
-      'the refresh control and the full-view opener are two distinct buttons in the head');
+    t.assert(headBlock !== '' && /svgRefresh/.test(headBlock) && /td-env-stale-label/.test(headBlock),
+      'the one refresh pill carries the glyph + label, and the full-view opener stays separate');
     // User request 2026-10: the opener wears the CANONICAL widget-chrome ⛶
     // (.wam-expand + .wam-expand-ico), not the ⛅ emoji it used to carry — the
     // action is unchanged and the historical id/class stay (the CSS + the one
@@ -20392,16 +20393,16 @@ async function runTests() {
         },
       };
     }
-    const head = fakeControl();
+    const chip = fakeControl();
     const card = {
-      querySelector(sel) { return sel === '#td-env-head-refresh' ? head : null; },
+      querySelector(sel) { return sel === '#td-env-stale-badge' ? chip : null; },
     };
     sb.sandbox.tdWireEnvRefresh(card);
-    t.assert((head._clickHandlers.click || []).length === 1,
-      'the head refresh carries exactly one click wiring');
-    t.assert(/headRefresh\.hidden\s*=|headRefresh\.disabled\s*=/.test(flashSrc2) === false,
-      'the wiring decides neither hidden nor disabled for it either (the render pass does)');
-    (head._clickHandlers.click || []).forEach(function (fn) {
+    t.assert((chip._clickHandlers.click || []).length === 1,
+      'the merged pill carries exactly one click wiring');
+    t.assert(/headRefresh/.test(flashSrc2) === false,
+      'the wiring no longer carries a second head refresh control at all');
+    (chip._clickHandlers.click || []).forEach(function (fn) {
       fn({ stopPropagation: function () {} });
     });
     t.assert(forced.length === 1 && forced[0] && forced[0].force === true && forced[0].canvasEl === null,
@@ -20414,28 +20415,28 @@ async function runTests() {
     //     predicate the chip reads: offered exactly when it can act (a control
     //     that can only fail is not a control), and never in the "waiting for a
     //     start date" state, where there is nothing to fetch.
-    t.assert(/refreshBtn\.hidden = ctl \? !ctl\.enabled/.test(renderSrc2)
-      && /refreshBtn\.disabled = ctl \? !ctl\.enabled/.test(renderSrc2),
-      'the head refresh takes visibility AND ability from tdEnvRefreshControls().enabled');
-    t.assert(/if \(badge \|\| refreshBtn\) \{/.test(renderSrc2)
+    t.assert(/badge\.hidden = ctl \? !\(ctl\.visible \|\| ctl\.enabled\)/.test(renderSrc2)
+      && /badge\.disabled = ctl \? !ctl\.enabled/.test(renderSrc2),
+      'the merged pill is offered for status OR ability, and enabled only when it can act');
+    t.assert(/if \(badge\) \{/.test(renderSrc2)
       && /var ctl = \(typeof tdEnvRefreshControls === 'function'\)/.test(renderSrc2),
-      'both header controls read ONE verdict computed once, not two rules');
+      'the merged control reads ONE verdict computed once, not two rules');
     t.assert(/tdForecastIsLoading/.test(renderSrc2) && /refreshBtn\.setAttribute\('data-busy'/.test(renderSrc2),
       'a press in flight is stated from the app\'s own in-flight marker, so it cannot outlive the fetch');
-    t.assert(/if \(refreshBtn\) \{ refreshBtn\.hidden = true; refreshBtn\.disabled = true; \}/.test(renderSrc2),
+    t.assert(/if \(badge\) \{ badge\.hidden = true; badge\.disabled = true; \}/.test(renderSrc2),
       'and it stands down with the no-start-date early return — there is nothing to refresh then');
 
     // (d) The affordance itself: focus ring, a busy cursor, reduced motion, and
     //     a coarse-pointer floor applied as REAL size (a transparent pseudo hit
     //     area at this gap would steal the neighbour's press).
-    const headCss = (viewCss.match(/\.td-env-head-refresh\s*\{[\s\S]*?\n\s*\}/) || [''])[0];
-    t.assert(headCss !== '' && /flex:\s*0 0 auto/.test(headCss) && /width:\s*auto/.test(headCss),
-      'the control hugs its icon in the head row (the legacy unscoped `button` width leak neutralised)');
-    t.assert(/\.td-insp-head \.td-env-head-refresh:focus-visible,[\s\S]{0,160}?outline:/.test(viewCss),
+    const headCss = (viewCss.match(/\.td-env-stale-badge\s*\{[\s\S]*?\n\s*\}/) || [''])[0];
+    t.assert(headCss !== '' && /display:\s*inline-flex/.test(headCss) && /width:\s*auto/.test(headCss),
+      'the merged pill hugs its glyph + label in the head row (the legacy unscoped `button` width leak neutralised)');
+    t.assert(/\.td-insp-head \.td-env-stale-badge:focus-visible,[\s\S]{0,160}?outline:/.test(viewCss),
       'it has a visible focus ring, shared with its neighbour (it is a keyboard-reachable button)');
-    t.assert(/@media \(pointer: coarse\) \{[\s\S]{0,200}?\.td-env-head-refresh,[\s\S]{0,80}?\.td-env-forecast-btn \{ min-width: 44px; min-height: 44px; \}/.test(viewCss),
-      'both head icon buttons reach the 44px touch floor together, so they cannot be told apart by size');
-    t.assert(/prefers-reduced-motion: reduce\) \{[\s\S]{0,160}?\.td-env-head-refresh\[data-busy="1"\] > span \{ animation: none; \}/.test(viewCss),
+    t.assert(/@media \(pointer: coarse\) \{[\s\S]{0,200}?\.td-env-stale-badge,[\s\S]{0,80}?\.td-env-forecast-btn \{ min-width: 44px; min-height: 44px; \}/.test(viewCss),
+      'the merged pill reaches the 44px touch floor beside its neighbour');
+    t.assert(/prefers-reduced-motion: reduce\) \{[\s\S]{0,160}?\.td-env-stale-badge\[data-busy="1"\] > \.td-env-refresh-ico \{ animation: none; \}/.test(viewCss),
       'the busy spin is dropped under prefers-reduced-motion');
 
     // (e) "It doesn't seem to do anything" — a press must be visible WHILE it
@@ -20467,10 +20468,10 @@ async function runTests() {
         + 'is still one writer per property), which no-ops on a detached card');
     t.assert(/if \(busy\) \{[\s\S]{0,320}?removeAttribute\('data-done'\)/.test(renderSrc2),
       'a new press clears the settle cue, so it cannot pile up');
-    t.assert(/\.td-env-head-refresh\[data-done\]\s*\{[\s\S]{0,200}?animation: td-env-refresh-done/.test(viewCss)
+    t.assert(/\.td-env-stale-badge\[data-done\]\s*\{[\s\S]{0,200}?animation: td-env-refresh-done/.test(viewCss)
       && /@keyframes td-env-refresh-done/.test(viewCss),
       'the settle paints a short accent flash that ends on its own (a CSS animation, no JS timer)');
-    t.assert(/\.td-env-head-refresh\[data-busy="1"\]\s*\{[\s\S]{0,200}?box-shadow/.test(viewCss),
+    t.assert(/\.td-env-stale-badge\[data-busy="1"\]\s*\{[\s\S]{0,200}?box-shadow/.test(viewCss),
       'the in-flight state is a ring + dimmed glyph, not only a spinner — legible at a glance');
     // (f) One hover language for the cluster, and it must WIN the cascade. The
     //     measured defect: the ⛅ wears the shared `.ic` chrome
@@ -20478,7 +20479,7 @@ async function runTests() {
     //     at the same specificity — so a plain `.td-env-forecast-btn:hover` lost
     //     the tie on source order and lit only its ring while the surface never
     //     changed (↻ accent/18% + 60% border, ⛅ unchanged).
-    const sharedHover = (viewCss.match(/\.td-insp-head \.td-env-head-refresh:hover,\s*\n\s*\.td-insp-head \.td-env-forecast-btn:hover\s*\{[\s\S]*?\n\s*\}/) || [''])[0];
+    const sharedHover = (viewCss.match(/\.td-insp-head \.td-env-stale-badge:hover,\s*\n\s*\.td-insp-head \.td-env-forecast-btn:hover\s*\{[\s\S]*?\n\s*\}/) || [''])[0];
     t.assert(sharedHover !== '', 'the head cluster shares ONE hover rule for both controls');
     t.assert(/border-color:[^;]*color-mix/.test(sharedHover)
       && /box-shadow:[^;]*color-mix/.test(sharedHover)
@@ -20486,7 +20487,7 @@ async function runTests() {
       'and it is a full affordance — accent border, glow, lift — not a wash');
     t.assert(/\.td-env-forecast-btn\s*\{[\s\S]{0,700}?border:\s*1px solid/.test(viewCss),
       'the ⛅ keeps a 1px border at rest, or the hover border would resize the control by 2px');
-    t.assert(/\.td-insp-head \.td-env-head-refresh:active,\s*\n\s*\.td-insp-head \.td-env-forecast-btn:active/.test(viewCss),
+    t.assert(/\.td-insp-head \.td-env-stale-badge:active,\s*\n\s*\.td-insp-head \.td-env-forecast-btn:active/.test(viewCss),
       'both controls press back down on :active (a click is felt, not only seen)');
   });
 

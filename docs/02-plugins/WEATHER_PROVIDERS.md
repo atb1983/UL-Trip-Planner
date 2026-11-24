@@ -457,7 +457,7 @@ Weather is **not** shown on the route map. The envelope is presented in the Cond
 | Surface | What it shows |
 |---|---|
 | Trip Designer Conditions card (`#td-env-envelope`) | the trip envelope strip: `lo–hi°C · wind · basis · out-of-range · shared reuse · near-day band` |
-| Conditions card header chip (`#td-env-stale-badge`) | the card's ONE refresh control: visible for a stale shown payload **or** trip-wide coverage gaps, and its click refreshes the trip |
+| Conditions card header chip (`#td-env-stale-badge`) | the card's ONE refresh control: the ↻ glyph and the status copy in one pill, visible for a stale shown payload, trip-wide coverage gaps, or whenever a refresh can act; its click refreshes the trip |
 | Deployed-trip handoff (`td_shell_designer_draft.tripEnvelope`) | the envelope is persisted so downstream cards can reuse it without refetching |
 | Conditions Preview (briefing panel) | reuses the same card template + envelope strip |
 | Gear Pack (`_getWeather` in `GearPackCore.mjs`) | the checklist's band: the envelope's `actionable` half, unioned with the place-based sources |

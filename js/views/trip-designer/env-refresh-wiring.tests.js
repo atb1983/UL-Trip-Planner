@@ -2,8 +2,8 @@
  * env-refresh-wiring.tests.js — the Conditions card's refresh acts on the CARD.
  * =============================================================================
  *
- * User report 2026-11-17: the header ↻ and the empty-strip Refresh did not work
- * on the Conditions card. Both entrances read `tdGetState()` at click time —
+ * User report 2026-11-17: the header refresh and the empty-strip Refresh did not
+ * work on the Conditions card. Both entrances read `tdGetState()` at click time —
  * the designer's store — while the same card is mounted by the Briefing and the
  * Active Trip from a derived draft. There the designer store can be empty, so
  * both refresh seams returned without a fetch: no loading, no error, a control
@@ -11,8 +11,8 @@
  *
  * The card already carries the state it was rendered from (`__tdEnvState`, set
  * by tdRefreshEnvironmentPreview). This suite pins that the action reads it:
- *   1. with a live card state and an empty designer store, the header ↻ asks the
- *      trip-wide seam to refresh the CARD's trip;
+ *   1. with a live card state and an empty designer store, the merged header
+ *      pill asks the trip-wide seam to refresh the CARD's trip;
  *   2. the empty strip's Refresh is the same action (not a second copy);
  *   3. when the trip-wide seam declines, the place-level fallback gets the same
  *      card state (still never the empty store).
@@ -55,11 +55,11 @@ function el() {
   };
 }
 
-/** A card carrying the state it was rendered from, plus the three controls. */
+/** A card carrying the state it was rendered from, plus the controls. The
+ *  Stale pill and the head ↻ are ONE button now (user request: "combine both"). */
 function buildCard(cardState) {
   const els = {
     '#td-env-stale-badge': el(),
-    '#td-env-head-refresh': el(),
     '#td-env-empty-refresh': el()
   };
   return {
@@ -123,11 +123,11 @@ function run() {
   const card = buildCard(CARD_STATE);
   built.sb.tdWireEnvRefresh(card);
 
-  assert(click(card.controls['#td-env-head-refresh']),
-    'the header refresh control is wired');
+  assert(click(card.controls['#td-env-stale-badge']),
+    'the merged stale/refresh pill is wired');
   const afterHead = built.sb.__tripCallsRead();
   assert(afterHead.length === 1,
-    'the header \u21bb starts one trip refresh (got ' + afterHead.length + ')');
+    'the pill starts one trip refresh (got ' + afterHead.length + ')');
   assert(afterHead[0] && afterHead[0].origin === CARD_STATE.origin
     && afterHead[0].forecastSource === 'live',
     'the refresh refreshes the CARD\u2019s trip, not the empty designer store (got '
@@ -145,7 +145,7 @@ function run() {
   // route cells) — the fetch must still be asked for the CARD's place.
   built.sb.__tripMode = 'decline';
   const before = built.sb.__placeCalls ? built.sb.__placeCalls.length : 0;
-  click(card.controls['#td-env-head-refresh']);
+  click(card.controls['#td-env-stale-badge']);
   const place = vm.runInContext('globalThis.__placeCalls', built.sb);
   assert(place.length === before + 1,
     'a declined trip-wide refresh falls back to the place-level fetch (got ' + place.length + ')');
