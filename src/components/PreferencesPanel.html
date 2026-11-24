@@ -274,6 +274,29 @@
   ];
 
   /**
+   * Providers this user can actually configure and use. Garmin activity sync
+   * is developer-only (the Calendar source chips and the API-key card are both
+   * dev-gated), so its key must not pad the "API keys ready" denominator or
+   * the overview list: a normal user who configured every provider on offer
+   * otherwise read "3/4" as if a key were missing that they could never add.
+   * ONE list feeds the counts, the overview, and the right-inspector panel so
+   * they can never disagree.
+   */
+  function _isApiKeyDevUser() {
+    return (typeof window !== 'undefined'
+      && typeof window.globalIsUserDeveloper === 'function'
+      && window.globalIsUserDeveloper())
+      || !!(typeof window !== 'undefined' && window.__userIdentity && window.__userIdentity.isDeveloper);
+  }
+  function usableApiKeyInfos() {
+    var isDev = _isApiKeyDevUser();
+    return API_KEY_INFO.filter(function (info) {
+      if (info && info.keyName === 'garmin') return isDev;
+      return true;
+    });
+  }
+
+  /**
    * Per-vendor validation helper. Returns { ok, reason } where reason is:
    *   - 'empty'      → key cleared / not yet entered (display chip: Missing)
    *   - 'tooShort'   → below minimum character count
@@ -1913,14 +1936,7 @@
         </div>
         <div class="pref-section-body">
           <div class="pref-api-overview-grid">
-            ${API_KEY_INFO.filter(function (info) {
-      if (info && info.keyName === 'garmin') {
-        var isDev = (typeof window !== 'undefined' && typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper())
-          || !!(typeof window !== 'undefined' && window.__userIdentity && window.__userIdentity.isDeveloper);
-        return !!isDev;
-      }
-      return true;
-    }).map(function (info) {
+            ${usableApiKeyInfos().map(function (info) {
       var configured = !!(status[info.keyName] && status[info.keyName].configured);
       var cardState = _apiKeyCardState(info);
       var cardCls = 'pref-api-overview-card' + (cardState.enabled ? '' : ' is-disabled') + (cardState.pro ? ' is-pro' : '');
@@ -2313,12 +2329,13 @@
     var _t = (typeof window.globalT === 'function') ? window.globalT : function (k, fb) { return fb || k; };
     const proLocked = !isUserPro();
     const isDev = (typeof window.globalIsUserDeveloper === 'function') && window.globalIsUserDeveloper();
-    var apiKeysCount = '0/4';
+    var usableKeyInfos = usableApiKeyInfos();
+    var apiKeysCount = '0/' + usableKeyInfos.length;
     try {
       var kk = (typeof window.__apiKeyStatus === 'object' && window.__apiKeyStatus) || {};
-      var configured = API_KEY_INFO.filter(function (info) { return !!(kk[info.keyName] && kk[info.keyName].configured); }).length;
-      apiKeysCount = configured + '/' + API_KEY_INFO.length;
-    } catch (e) { apiKeysCount = '0/' + API_KEY_INFO.length; }
+      var configured = usableKeyInfos.filter(function (info) { return !!(kk[info.keyName] && kk[info.keyName].configured); }).length;
+      apiKeysCount = configured + '/' + usableKeyInfos.length;
+    } catch (e) { apiKeysCount = '0/' + usableKeyInfos.length; }
     // Available-extensions counter for the Extensions nav item. Same source
     // as the quick-jump chip count (canonical catalog helper); the badge is
     // omitted when the catalog hasn't loaded so we never show a bogus 0.
@@ -4863,7 +4880,7 @@
   // functions here preserves the existing provider rules and persistence
   // contract while allowing the form DOM to live in the right inspector.
   window.__preferencesApiKeys = {
-    getInfo: function () { return API_KEY_INFO.slice(); },
+    getInfo: function () { return usableApiKeyInfos(); },
     validate: validateApiKey,
     validationMessage: validationMessage,
     persist: function (root, keyName, value) { return persistApiKey(root, keyName, value); },
@@ -8151,10 +8168,12 @@
     var userPro = isUserPro();
     var tier = userPro ? 'pro' : 'basic';
 
-    // API-key status summary — counts configured keys (incl. developer .env).
+    // API-key status summary — counts configured providers the user can
+    // actually use (developer-only Garmin excluded for normal users).
     var statusMap = window.__apiKeyStatus || {};
-    var totalKeys = API_KEY_INFO.length;
-    var setKeys = API_KEY_INFO.filter(function (info) {
+    var usableKeyInfos = usableApiKeyInfos();
+    var totalKeys = usableKeyInfos.length;
+    var setKeys = usableKeyInfos.filter(function (info) {
       return !!(statusMap[info.keyName] && statusMap[info.keyName].configured);
     }).length;
     // Compute section item counts for counter badges on quick-jump chips.
