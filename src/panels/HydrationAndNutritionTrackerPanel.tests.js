@@ -1891,6 +1891,18 @@ tester.group('only the Meal plan card folds, and its choice persists', (t) => {
     'no other card folds');
   t.assert(/data-hnp-card-toggle="plan" aria-expanded="true"/.test(html),
     'the plan starts open and says so');
+  // The fold control is a full-height RAIL on the card's trailing edge, not a
+  // chevron in the head: collapsed, the rail IS the card, so the component
+  // folds laterally instead of only hiding its rows.
+  t.assert(/class="hnp-card-rail" data-hnp-card-toggle="plan"/.test(html),
+    'the fold control is the vertical rail (got '
+      + html.slice(html.indexOf('data-hnp-card-toggle') - 60, html.indexOf('data-hnp-card-toggle') + 60) + ')');
+  t.assert(html.indexOf('hnp-card-rail-label') !== -1
+    && html.indexOf('hnp-card-rail-ico') !== -1,
+    'the rail carries the rotated card title and its stroke chevron');
+  t.assert(html.indexOf('hnp-card-chevron') === -1
+    && html.indexOf('class="hnp-card-toggle"') === -1,
+    'the old 24px head chevron is gone');
   t.assert(html.indexOf('<button type="button" class="hnp-card-head"') === -1,
     'the head is still a label: clicking the title folds nothing');
 
