@@ -65,9 +65,7 @@ globalThis.HEADER_TEMPLATE = `
     <div class="td-hero-end">
       <div class="td-hero-start" id="td-hero-start" hidden>
         <span class="td-hero-start-ico" aria-hidden="true"><svg class="td-hero-start-ico-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l3 2"></path><path d="M9 3h6"></path><path d="M12 3v2"></path></svg></span>
-        <span class="td-hero-start-day" id="td-hero-start-day">—</span>
-        <span class="td-hero-start-sep" aria-hidden="true">·</span>
-        <span class="td-hero-start-time" id="td-hero-start-time">—</span>
+        <span class="td-hero-start-label" id="td-hero-start-label">—</span>
         <span class="td-hero-start-count" id="td-hero-start-count" hidden></span>
         <button type="button" class="td-when-fix-btn" id="td-hero-fix-past" style="display:none;" title="Set start to now" data-i18n-title="designer.insp.pastFixTitle" data-i18n="designer.insp.pastFixBtn">Fix</button>
       </div>
