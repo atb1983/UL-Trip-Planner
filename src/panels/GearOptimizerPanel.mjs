@@ -580,37 +580,58 @@
       return svg || fallback;
     } catch (_) { return fallback; }
   }
+  // Every `subs` list below is READ from GearTaxonomy — the ONE owner of the
+  // subcategory enum — with the literals kept only as the early-boot fallback.
+  // This rail used to restate all eight Clothing subs (and every other
+  // category's) beside the closet, the edit dialog and the importer, so adding
+  // Hygiene or Electronics meant editing each copy and hoping they matched.
+  // `extra` appends a column the taxonomy deliberately does not publish (Other
+  // > Other is a stored catch-all, not a filing target).
+  function _taxSubs(key, fallback, extra) {
+    var list = null;
+    try {
+      if (GTX && typeof GTX.subs === 'function') list = GTX.subs(key);
+    } catch (_) { list = null; }
+    if (!Array.isArray(list) || !list.length) list = (fallback || []).slice();
+    if (Array.isArray(extra)) {
+      for (var i = 0; i < extra.length; i++) {
+        if (list.indexOf(extra[i]) === -1) list.push(extra[i]);
+      }
+    }
+    return list;
+  }
   var TAXONOMY = {
     ORDER: [GTX_PACK.key, 'Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'],
     CATEGORIES: {
       'Backpack': { label: GTX_PACK.label, icon: GTX_PACK.icon, color: GTX_PACK.color,
         subs: GTX_PACK_SUBS },
       'Clothing': { label: 'Clothing', icon: '🧥', color: '#38bdf8',
-        subs: ['Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes'] },
+        subs: _taxSubs('Clothing', ['Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes']) },
       'Companion': { label: 'Companion', icon: '🐕', color: '#52d399',
-        subs: ['Dog Gear', 'Dog Sleep'] },
+        subs: _taxSubs('Companion', ['Dog Gear', 'Dog Sleep']) },
       'Sleep': { label: 'Sleep', icon: '🛌', color: '#a78bfa',
-        subs: ['Pad', 'Bag', 'Top', 'Bottoms', 'Accessories'] },
+        subs: _taxSubs('Sleep', ['Pad', 'Bag', 'Top', 'Bottoms', 'Accessories']) },
       'Shelter': { label: 'Shelter', icon: '⛺', color: '#60a5fa',
         // ONE ground column, not two. A groundsheet and a tent footprint are
         // the same job and the engine has always classified both as `ground`
         // (`foot` was a dead key); two adjacent columns for one role read as
         // two separate requirements. The Groundsheet column answers for either.
-        subs: ['Tent', 'Tarp', 'Bivy', 'Groundsheet', 'Stakes'] },
+        subs: _taxSubs('Shelter', ['Tent', 'Tarp', 'Bivy', 'Groundsheet', 'Stakes']) },
       'Cook & Hydration': { label: 'Cook & Hydration', icon: '🍳', color: '#f472b6',
         // One column per FILING role, and 'Food' is the only one for eating —
         // the taxonomy publishes no 'Nutrition' sub any more (user request),
         // so this list is not extended. 'Hydration' is a taxonomy sub with no
         // column here on purpose: `layerFor` answers `bottle` for it, and a
         // second column on an existing key would list every water item twice.
-        subs: ['Stove', 'Winter Fuel', 'Cookware', 'Filter', 'Bottle', 'Food'] },
+        subs: _taxSubs('Cook & Hydration', ['Stove', 'Winter Fuel', 'Cookware', 'Filter', 'Bottle', 'Food']) },
       'Essentials': { label: 'Essentials', icon: '🧭', color: '#f59e0b',
-        subs: ['Navigation', 'Mobile', 'First Aid', 'Hygiene', 'Headlamp', 'Poles', 'Repair', 'Sun Protection'] },
+        subs: _taxSubs('Essentials', ['Navigation', 'Mobile', 'First Aid', 'Hygiene', 'Headlamp', 'Poles', 'Repair', 'Sun Protection']) },
       // 'Electronics' is the personal-electronics filing (speaker, earbuds,
       // e-reader) and 'Other' the catch-all bucket — both are subcategories a
       // row can actually be saved under, so both need a column or those chips
       // render nowhere.
-      'Other': { label: 'Other', icon: '📦', color: '#94a3b8', subs: ['Electronics', 'Other'] }
+      'Other': { label: 'Other', icon: '📦', color: '#94a3b8',
+        subs: _taxSubs('Other', ['Electronics'], ['Other']) }
     }
   };
 
