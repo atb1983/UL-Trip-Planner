@@ -453,6 +453,13 @@
    track/knob states the value without colour; the hint is a title on the whole
    control. 28px so the row keeps its rhythm, 44px on a finger. */
 .hnp-plan-toggles{display:flex;flex-wrap:wrap;gap:6px}
+/* The plan switches live in the hero ⋯ menu (user request), where they read as
+   menu rows: full width, label left, no pill chrome fighting the menu items. */
+.hnp-more-list .hnp-plan-toggles{flex-direction:column;flex-wrap:nowrap;gap:2px;padding:2px 0}
+.hnp-more-list .hnp-toggle{width:100%;justify-content:flex-start;min-height:34px;padding:6px 8px;border:0;border-radius:8px;background:transparent;color:var(--text-secondary,#94a3b8);font:600 11px/1.3 Inter,system-ui,sans-serif;text-align:left}
+.hnp-more-list .hnp-toggle:hover{background:rgba(148,163,184,.14);border-color:transparent;color:var(--text-primary,#f8fafc)}
+.hnp-more-list .hnp-toggle.is-on{background:rgba(56,189,248,.14);border-color:transparent;color:#e0f2fe}
+@media (pointer:coarse){.hnp-more-list .hnp-toggle{min-height:44px}}
 .hnp-toggle{display:inline-flex;align-items:center;gap:7px;min-height:28px;padding:0 10px 0 7px;margin:0;border:1px solid rgba(255,255,255,.1);border-radius:999px;background:rgba(0,0,0,.18);color:var(--text-secondary,#94a3b8);font:700 10px/1 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}
 .hnp-toggle:hover{color:var(--text-primary,#f8fafc);border-color:rgba(255,255,255,.2)}
 .hnp-toggle:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
