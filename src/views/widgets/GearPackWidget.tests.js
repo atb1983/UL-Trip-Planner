@@ -21413,6 +21413,66 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and the section no longer renders recommendations-then-owned as two strings');
   });
 
+  await tester.group('the plan section derives picked meals before the planner has synced', (t) => {
+    // User report 2026-11-24: "meals are missing, only show when I open the
+    // meal planner". The plan's meals used to reach the checklist only through
+    // the PANEL's sync, so a pack opened first drew water/tabs and no food. The
+    // pack now derives the picks from the same plan store, read-only.
+    const mealBriefSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'MealPlanBrief.mjs'), 'utf8');
+    const mealLibrary = {
+      surfaceTripKey() { return 'draft:current'; },
+      getSelection() { return { oats: 2, bar: 0 }; },
+      listLibrary() {
+        return [{ id: 'oats', grams: 120, icon: '\uD83E\uDD63', en: { name: 'Oat porridge' }, es: { name: 'Avena' } }];
+      },
+    };
+    const mealPlanner = {
+      mealText(meal, locale, field) { return (meal[locale] && meal[locale][field]) || ''; },
+    };
+
+    const sb = buildSandbox({});
+    vm.runInContext(stripEsm(mealBriefSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.MealLibrary = mealLibrary;
+    sb.sandbox.window.MealPlanner = mealPlanner;
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+
+    t.assert(html.indexOf('gp-plan-block-label">Meals') !== -1,
+      'the plan section draws a Meals block without the planner being opened');
+    t.assert(html.indexOf('data-gp-item="Oat porridge"') !== -1,
+      'the picked meal is a row of that block');
+    t.assert(html.indexOf('&times;&nbsp;2') !== -1,
+      'the row states its servings (the plan picked it twice)');
+    t.assert(html.indexOf('240 g') !== -1,
+      'and weighs servings \u00d7 grams (2 \u00d7 120 g)');
+
+    // A row the planner already wrote WINS: the derived twin is not drawn
+    // beside the stored row (its tick and repaired filing belong to that row).
+    const synced = buildSandbox({
+      storage: {
+        // The exact shape `addMealRow` writes: an UNPACKED checklist entry plus
+        // the ghost that carries its filing/weight, and the plan's authorship.
+        'td_gear_checklist': JSON.stringify({ 'Oat porridge': false }),
+        'td_gear_packed_missing': JSON.stringify({
+          'Oat porridge': { cat: 'Cook & Hydration', sub: 'Food', wt: 240, src: 'plan', icon: '\uD83E\uDD63' },
+        }),
+        'td_gear_plan_rows': JSON.stringify(['Oat porridge']),
+      },
+    });
+    vm.runInContext(stripEsm(mealBriefSrc), synced.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), synced.sandbox);
+    synced.sandbox.window.MealLibrary = mealLibrary;
+    synced.sandbox.window.MealPlanner = mealPlanner;
+    const syncedSlot = buildMockSlot();
+    synced.sandbox.window.mountGearPackWidget(syncedSlot);
+    const syncedHtml = String(syncedSlot._innerHTML);
+    const occurrences = (syncedHtml.match(/data-gp-item="Oat porridge"/g) || []).length;
+    t.assert(occurrences === 1,
+      'a stored plan meal is listed once, not once per derivation (got ' + occurrences + ')');
+  });
+
   return tester.report();
 }
 
