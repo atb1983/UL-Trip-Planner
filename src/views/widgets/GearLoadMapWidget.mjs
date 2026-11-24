@@ -2428,7 +2428,6 @@ function guidanceHtml() {
           '<span class="glm-rule-title">' + _esc(title) + '</span>' +
           '<span class="glm-rule-short">' + _esc(shortDesc) + '</span>' +
         '</span>' +
-        '<span class="glm-rule-chev" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m6 9 6 6 6-6"></path></svg></span>' +
       '</summary>' +
       '<div class="glm-rule-body">' +
         '<p>' + _esc(body) + '</p>' +
