@@ -13,36 +13,24 @@ function assert(c, m) { if (c) passed++; else { failed++; console.log('  ✗ ' +
   };
   const B = await import(pathToFileURL(path.join(__dirname, 'gear-temp-bands.mjs')).href);
   const bands = B.bands();
-  assert(bands.length === 9 && bands[0].min === null, 'shipped table has 9 bands, open-cold');
-  assert(bands[8].key === 'gt18' && bands[8].max === null, 'hottest band is open-ended');
-  assert(B.bandForTemp(-3) === 'lt0', 'below zero → lt0');
-  assert(B.bandForTemp(-0.5) === 'lt0' && B.bandForTemp(0) === 'range0_2', 'the cold boundary is half-open');
-  assert(B.bandForTemp(2) === 'range2_5', 'a shared boundary belongs to the warmer range');
-  assert(B.bandForTemp(18) === 'range18_20' && B.bandForTemp(19) === 'range18_20', '18–19 is the warm window');
-  assert(B.bandForTemp(20) === 'gt18', '20 starts the hot band');
+  assert(bands.length === 9 && bands[0].min === null, 'the bridge ships 9 bands, open-cold');
+  assert(bands[8].key === 'gt18' && bands[8].max === null, 'the hottest band is open-ended');
+
+  // Windows are the table's: today's shared degrees stay with the colder band
+  // (5 → 2–5, 8 → 5–8, 18 → 15–18) and 20 starts the hot band, exactly as the
+  // engine resolves them. The table states that with maxExclusive.
+  assert(B.bandForTemp(-3) === 'lt0' && B.bandForTemp(-0.5) === 'lt0', 'below zero → lt0');
+  assert(B.bandForTemp(0) === 'range0_2' && B.bandForTemp(2) === 'range0_2', '0 and the shared 2 → 0–2');
+  assert(B.bandForTemp(2.5) === 'range2_5' && B.bandForTemp(5) === 'range2_5', '2.5 and the shared 5 → 2–5');
+  assert(B.bandForTemp(8) === 'range5_8' && B.bandForTemp(12) === 'range8_12', '8 → 5–8, 12 → 8–12');
+  assert(B.bandForTemp(15) === 'range12_15' && B.bandForTemp(18) === 'range15_18', '15 → 12–15, 18 → 15–18');
+  assert(B.bandForTemp(19) === 'range18_20' && B.bandForTemp(20) === 'gt18', '19 is the window; 20 is hot');
   assert(B.bandForTemp(25) === 'gt18', 'hot day → gt18');
   assert(B.bandForTemp('') === 'range5_8' && B.bandForTemp(null) === 'range5_8', 'no reading is not zero degrees');
-  assert(B.labelFor('range8_12') === '8–12°C', 'label comes from the table');
+  assert(B.labelFor('range8_12') === '8–12°C' && B.labelFor('gt18') === '>20°C', 'labels come from the table');
 
-  assert(B.labelFor('gt18') === '>20°C', 'the hottest label follows its boundary');
-  assert(B.validate(bands).ok === true, 'the shipped table validates');
-
-  // A user table is honoured only when it is contiguous: a boundary moved by
-  // hand must not leave a temperature with no range or with two.
-  const coarse = bands.map((b) => Object.assign({}, b));
-  assert(B.save(coarse).ok === true, 'a re-saved contiguous table is accepted');
-  const overlap = bands.map((b) => Object.assign({}, b));
-  overlap[7].max = 21;
-  assert(B.validate(overlap).reason === 'overlap', 'an overlap is named');
-  overlap[7].max = 19;
-  assert(B.validate(overlap).reason === 'gap', 'a gap is named');
-  assert(B.save(overlap).ok === false && B.bandForTemp(19) === 'range18_20', 'a rejected save changes nothing');
-
-  // ONE TABLE, CHECKED ACROSS THE SEAM. `GearKit.TEMPS` is what the dialog, the
-  // optimizer, the pack and the palette read; this module is what the table is
-  // documented as. They are two files because one is the engine and one is the
-  // browser seam, so the shapes are pinned equal here — adding a band to one and
-  // not the other is exactly the drift that left 18–20 °C out of the picker.
+  // ONE TABLE ACROSS THE SEAM: GearKit's engine copy and this bridge copy are
+  // both generated from src/services/GearTempBands.mjs and pinned equal.
   const GK = await import(pathToFileURL(path.join(__dirname, '..', 'src', 'services', 'GearKit.mjs')).href);
   const kitBands = (GK.GearKit && GK.GearKit.TEMPS) || [];
   assert(kitBands.length === bands.length,
@@ -51,12 +39,27 @@ function assert(c, m) { if (c) passed++; else { failed++; console.log('  ✗ ' +
   assert(mismatch.length === 0,
     'every band key and label matches GearKit.TEMPS ('
       + mismatch.map((b) => b.key).join(', ') + ')');
-  assert(bands.some((b) => b.key === 'range18_20') && bands.some((b) => b.key === 'gt18'),
-    'the 18–20 and >20 bands exist in the one table');
+  // Probe INSIDE each window: a band's `min` can be a degree the colder band
+  // also covers (18 is 15–18 as well), so the boundary degree is not the test.
+  const probe = (b) => (b.min == null ? -5 : (b.maxExclusive ? (b.min + b.max - 1) / 2 : b.min + 0.5));
+  assert(kitBands.every((b) => GK.GearKit.bandForTemp(probe(b)) === b.key),
+    'GearKit resolves each band from the same window this table states');
+
+  // ── Enabled is a DISPLAY preference, never an engine gap ───────────────
+  assert(B.isEnabled('range2_5') === true, 'every band is offered by default');
+  B.setEnabled('range2_5', false);
+  assert(B.isEnabled('range2_5') === false, 'a band can be hidden from pickers');
+  assert(B.enabledBands().length === 8 && B.bandList().length === 9,
+    'hiding one band leaves the table intact and the picker one row shorter');
+  assert(B.bandForTemp(3) === 'range2_5',
+    'a hidden band still grades temperatures — hiding is not an engine gap');
+  B.setEnabled('range2_5', true);
+  assert(B.isEnabled('range2_5') === true && mem[B.STORAGE_KEY] === undefined,
+    're-enabling the last hidden band clears the stored preference');
 
   mem[B.STORAGE_KEY] = '{not json';
-  assert(B.bandForTemp(25) === 'gt18', 'corrupt storage falls back to the shipped table');
-  assert(B.reset().length === 9 && mem[B.STORAGE_KEY] === undefined, 'reset clears the override');
+  assert(B.bandForTemp(25) === 'gt18' && B.isEnabled('gt18') === true,
+    'corrupt preference storage falls back to all-visible');
 
   console.log('\n' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed ? 1 : 0);

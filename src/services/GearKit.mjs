@@ -58,15 +58,15 @@ function escAttr(s) {
 // repeated colors), and 15–18 / 18–20 sharing ☀️ and a near-identical amber
 // made the two warm bands unpickable by sight (user report 2026-11-23).
 var TEMPS = [
-  { key: 'lt0',        label: '<0°C',    icon: '🏔️', color: '#fca5a5' },
-  { key: 'range0_2',   label: '0–2°C',   icon: '🧊', color: '#d8b4fe' },
-  { key: 'range2_5',   label: '2–5°C',   icon: '❄️', color: '#c4b5fd' },
-  { key: 'range5_8',   label: '5–8°C',   icon: '🥶', color: '#a5b4fc' },
-  { key: 'range8_12',  label: '8–12°C',  icon: '🌤️', color: '#67e8f9' },
-  { key: 'range12_15', label: '12–15°C', icon: '🍃', color: '#5eead4' },
-  { key: 'range15_18', label: '15–18°C', icon: '☀️', color: '#fcd34d' },
-  { key: 'range18_20', label: '18–20°C', icon: '🌞', color: '#f59e0b' },
-  { key: 'gt18',       label: '>20°C',   icon: '🔥', color: '#fb923c' }
+  { key: "lt0", label: "<0°C", icon: "🏔️", color: "#fca5a5", min: null, max: 0, maxExclusive: true },
+  { key: "range0_2", label: "0–2°C", icon: "🧊", color: "#d8b4fe", min: 0, max: 2, maxExclusive: false },
+  { key: "range2_5", label: "2–5°C", icon: "❄️", color: "#c4b5fd", min: 2, max: 5, maxExclusive: false },
+  { key: "range5_8", label: "5–8°C", icon: "🥶", color: "#a5b4fc", min: 5, max: 8, maxExclusive: false },
+  { key: "range8_12", label: "8–12°C", icon: "🌤️", color: "#67e8f9", min: 8, max: 12, maxExclusive: false },
+  { key: "range12_15", label: "12–15°C", icon: "🍃", color: "#5eead4", min: 12, max: 15, maxExclusive: false },
+  { key: "range15_18", label: "15–18°C", icon: "☀️", color: "#fcd34d", min: 15, max: 18, maxExclusive: false },
+  { key: "range18_20", label: "18–20°C", icon: "🌞", color: "#f59e0b", min: 18, max: 20, maxExclusive: true },
+  { key: "gt18", label: ">20°C", icon: "🔥", color: "#fb923c", min: 20, max: null, maxExclusive: false },
 ];
 var TEMP_IDX = {};
 (function () { for (var i = 0; i < TEMPS.length; i++) TEMP_IDX[TEMPS[i].key] = i; })();
@@ -157,25 +157,19 @@ function tempGradient(tempArr) {
 // the simulator slider): 18 → 'gt18', the exact row the optimizer renders.
 function bandForTemp(temp) {
   var t = Number(temp);
-  // A BLANK temperature is missing data, not zero degrees. `Number('')`,
-  // `Number('   ')` and `Number(null)` are all 0 and all passed the isNaN
-  // test, so an empty form field fell straight through to `t ≤ 2` and
-  // answered `range0_2` — a full deep-winter requirement set (gloves, shell
-  // and static) for a trip whose temperature nobody had entered. The two
-  // other "no data" spellings (`undefined`, a non-numeric string) already
-  // landed on the `range5_8` fallback, so the honest answer for an absent
-  // reading has to be that one rather than the coldest band in the table.
+  // A BLANK temperature is missing data, not zero degrees: an empty form
+  // field used to fall through to the coldest band and demand full winter
+  // kit for a trip whose temperature nobody had entered.
   if (temp == null || (typeof temp === 'string' && temp.trim() === '')) t = NaN;
   if (isNaN(t)) return 'range5_8';
-  if (t < 0) return 'lt0';
-  if (t <= 2) return 'range0_2';
-  if (t <= 5) return 'range2_5';
-  if (t <= 8) return 'range5_8';
-  if (t <= 12) return 'range8_12';
-  if (t <= 15) return 'range12_15';
-  if (t <= 18) return 'range15_18';
-  if (t < 20) return 'range18_20';
-  return 'gt18';
+  for (var i = 0; i < TEMPS.length; i++) {
+    var b = TEMPS[i];
+    var lo = b.min == null ? -Infinity : b.min;
+    var hi = b.max == null ? Infinity : b.max;
+    if (t < lo) continue;
+    if (b.maxExclusive ? t < hi : t <= hi) return b.key;
+  }
+  return TEMPS[TEMPS.length - 1].key;
 }
 
 // Universal temperature color for display (text / chip coloring).

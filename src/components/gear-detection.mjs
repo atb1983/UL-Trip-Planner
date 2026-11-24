@@ -712,15 +712,15 @@
   // stored as >20°C (user report 2026-11-23: ">20°C gloves???!").
   // ─────────────────────────────────────────────────────────────────────
   var TEMP_BAND_FLOORS = [
-    { key: 'lt0',        min: null, max: 0 },
-    { key: 'range0_2',   min: 0,    max: 2 },
-    { key: 'range2_5',   min: 2,    max: 5 },
-    { key: 'range5_8',   min: 5,    max: 8 },
-    { key: 'range8_12',  min: 8,    max: 12 },
-    { key: 'range12_15', min: 12,   max: 15 },
-    { key: 'range15_18', min: 15,   max: 18 },
-    { key: 'range18_20', min: 18,   max: 20 },
-    { key: 'gt18',       min: 20,   max: null }
+    { key: "lt0", min: null, max: 0, maxExclusive: true },
+    { key: "range0_2", min: 0, max: 2, maxExclusive: false },
+    { key: "range2_5", min: 2, max: 5, maxExclusive: false },
+    { key: "range5_8", min: 5, max: 8, maxExclusive: false },
+    { key: "range8_12", min: 8, max: 12, maxExclusive: false },
+    { key: "range12_15", min: 12, max: 15, maxExclusive: false },
+    { key: "range15_18", min: 15, max: 18, maxExclusive: false },
+    { key: "range18_20", min: 18, max: 20, maxExclusive: true },
+    { key: "gt18", min: 20, max: null, maxExclusive: false }
   ];
 
   function _bandKeyFor(t) {

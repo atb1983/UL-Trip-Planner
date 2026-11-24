@@ -1,134 +1,105 @@
 /**
- * gear-temp-bands.mjs — ONE source of truth for the gear temperature ranges.
+ * gear-temp-bands.mjs — GENERATED browser bridge to the one band table.
  *
- * The ranges were previously written four times: `TEMPS` in GearKit, the band
- * list in fixtures/gear-optimizer-engine.json5, the optimizer's numeric floors,
- * and the edit dialog's picker. Adding a range meant editing all four, and a
- * mismatch silently dropped gear from the recommendations.
- *
- * This module owns the table. Any surface that needs "which range is this
- * temperature in?" or "what is this range called?" reads it here:
- *
- *   GearTempBands.bands()          the ranges, coldest → warmest
- *   GearTempBands.bandForTemp(19)  the key containing a temperature
- *   GearTempBands.labelFor(key)    the human label
- *   GearTempBands.save(list)       persist a user-edited table (validated)
- *   GearTempBands.reset()          back to the shipped table
- *
- * A saved table must be CONTIGUOUS and ASCENDING: no gaps (a temperature with
- * no range) and no overlaps (two answers for one reading). `validate()` reports
- * both with the range that breaks them, so the panel can name the row instead
- * of rejecting the save silently.
- *
- * The shipped table carries the 18–20 window and moves the hot band's floor to
- * 20 °C. Ranges are half-open, so 18 belongs to 18–20 and 20 to >20 — the same
- * boundaries GearKit's TEMPS and the optimizer fixture declare. A band with no
- * catalogue rows of its own borrows the nearest warmer rating (GearKit's
- * BAND_ROW_ALIAS), which is how 18–20 recommends the hot gear instead of
- * emptying the list.
+ * Edit `src/services/GearTempBands.mjs` (with `scripts/build-temp-bands.mjs`),
+ * never this file. It exists because classic includes cannot `import`; the
+ * table below is rendered from the canonical module.
  */
+export var STORAGE_KEY = "tripdialed.storage.v1.gear.bands.disabled";
 
-export var STORAGE_KEY = 'td_gear_temp_bands';
-
-// key, label, min (inclusive °C), max (EXCLUSIVE, null = unbounded).
-// Half-open is the only convention that lets two neighbouring ranges share a
-// boundary without both claiming it: 15–18 is [15,18) and >18 starts at 18.
-var DEFAULT_BANDS = [
-  { key: 'lt0',        label: '<0°C',    min: null, max: 0 },
-  { key: 'range0_2',   label: '0–2°C',   min: 0,    max: 2 },
-  { key: 'range2_5',   label: '2–5°C',   min: 2,    max: 5 },
-  { key: 'range5_8',   label: '5–8°C',   min: 5,    max: 8 },
-  { key: 'range8_12',  label: '8–12°C',  min: 8,    max: 12 },
-  { key: 'range12_15', label: '12–15°C', min: 12,   max: 15 },
-  { key: 'range15_18', label: '15–18°C', min: 15,   max: 18 },
-  { key: 'range18_20', label: '18–20°C', min: 18,   max: 20 },
-  { key: 'gt18',       label: '>20°C',   min: 20,   max: null }
+export var DEFAULT_BANDS = [
+  {"key":"lt0","label":"<0°C","min":null,"max":0,"maxExclusive":true,"icon":"🏔️","color":"#fca5a5"},
+  {"key":"range0_2","label":"0–2°C","min":0,"max":2,"maxExclusive":false,"icon":"🧊","color":"#d8b4fe"},
+  {"key":"range2_5","label":"2–5°C","min":2,"max":5,"maxExclusive":false,"icon":"❄️","color":"#c4b5fd"},
+  {"key":"range5_8","label":"5–8°C","min":5,"max":8,"maxExclusive":false,"icon":"🥶","color":"#a5b4fc"},
+  {"key":"range8_12","label":"8–12°C","min":8,"max":12,"maxExclusive":false,"icon":"🌤️","color":"#67e8f9"},
+  {"key":"range12_15","label":"12–15°C","min":12,"max":15,"maxExclusive":false,"icon":"🍃","color":"#5eead4"},
+  {"key":"range15_18","label":"15–18°C","min":15,"max":18,"maxExclusive":false,"icon":"☀️","color":"#fcd34d"},
+  {"key":"range18_20","label":"18–20°C","min":18,"max":20,"maxExclusive":true,"icon":"🌞","color":"#f59e0b"},
+  {"key":"gt18","label":">20°C","min":20,"max":null,"maxExclusive":false,"icon":"🔥","color":"#fb923c"}
 ];
 
-function clone(list) {
-  return list.map(function (b) { return { key: b.key, label: b.label, min: b.min, max: b.max }; });
+export var LEGACY_KEYS = {
+  "range_lt0": "lt0",
+  "range_gt18": "gt18",
+  "cold": "lt0",
+  "cool": "range0_2",
+  "moderate": "range5_8",
+  "mild": "range8_12",
+  "warm": "range15_18",
+  "hot": "gt18"
+};
+
+export function bands() { return DEFAULT_BANDS.map(function (b) { return Object.assign({}, b); }); }
+
+export function normalizeKey(key) {
+  var k = String(key == null ? '' : key).trim().toLowerCase();
+  if (LEGACY_KEYS[k]) return LEGACY_KEYS[k];
+  for (var i = 0; i < DEFAULT_BANDS.length; i++) if (DEFAULT_BANDS[i].key === k) return k;
+  return 'any';
 }
 
-function store() {
-  try { return (typeof localStorage !== 'undefined') ? localStorage : null; } catch (_) { return null; }
-}
-
-/** A saved table, or the shipped one. A malformed save never wins. */
-export function bands() {
-  var s = store();
-  if (!s) return clone(DEFAULT_BANDS);
-  var raw = null;
-  try { raw = s.getItem(STORAGE_KEY); } catch (_) { return clone(DEFAULT_BANDS); }
-  if (!raw) return clone(DEFAULT_BANDS);
-  var parsed = null;
-  try { parsed = JSON.parse(raw); } catch (_) { return clone(DEFAULT_BANDS); }
-  if (!Array.isArray(parsed) || validate(parsed).ok !== true) return clone(DEFAULT_BANDS);
-  return clone(parsed);
-}
-
-/**
- * Why a table cannot be used. `ok:false` names the first problem and the row it
- * belongs to, so the panel can point at it.
- */
-export function validate(list) {
-  if (!Array.isArray(list) || list.length === 0) return { ok: false, reason: 'empty', index: -1 };
-  var prev = null;
-  for (var i = 0; i < list.length; i++) {
-    var b = list[i] || {};
-    if (!b.key || typeof b.key !== 'string') return { ok: false, reason: 'key', index: i };
-    if (b.min != null && typeof b.min !== 'number') return { ok: false, reason: 'min', index: i };
-    if (b.max != null && typeof b.max !== 'number') return { ok: false, reason: 'max', index: i };
-    if (b.min != null && b.max != null && b.max <= b.min) return { ok: false, reason: 'inverted', index: i };
-    if (prev) {
-      if (b.min == null) return { ok: false, reason: 'open-two-ends', index: i };
-      if (prev.max == null) return { ok: false, reason: 'after-unbounded', index: i };
-      if (b.min > prev.max) return { ok: false, reason: 'gap', index: i };
-      if (b.min < prev.max) return { ok: false, reason: 'overlap', index: i };
-    } else if (b.min != null) {
-      return { ok: false, reason: 'coldest-open', index: i };
-    }
-    prev = b;
-  }
-  return { ok: true, reason: '', index: -1 };
-}
-
-/** The band key containing `temp`, through the same table every surface reads. */
 export function bandForTemp(temp) {
   var t = Number(temp);
   if (temp == null || (typeof temp === 'string' && temp.trim() === '')) t = NaN;
   if (isNaN(t)) return 'range5_8';
-  var list = bands();
-  for (var i = 0; i < list.length; i++) {
-    var b = list[i];
+  for (var i = 0; i < DEFAULT_BANDS.length; i++) {
+    var b = DEFAULT_BANDS[i];
     var lo = b.min == null ? -Infinity : b.min;
     var hi = b.max == null ? Infinity : b.max;
-    if (t >= lo && t < hi) return b.key;
+    if (t < lo) continue;
+    if (b.maxExclusive ? t < hi : t <= hi) return b.key;
   }
-  return list[list.length - 1].key;
+  return DEFAULT_BANDS[DEFAULT_BANDS.length - 1].key;
 }
 
 export function labelFor(key) {
-  var list = bands();
-  for (var i = 0; i < list.length; i++) if (list[i].key === key) return list[i].label;
+  var k = normalizeKey(key);
+  for (var i = 0; i < DEFAULT_BANDS.length; i++) if (DEFAULT_BANDS[i].key === k) return DEFAULT_BANDS[i].label;
   return '';
 }
 
-/** Persist a user table. Returns the validation result, so a bad edit is reported. */
-export function save(list) {
-  var v = validate(list);
-  if (!v.ok) return v;
-  var s = store();
-  if (!s) return { ok: false, reason: 'no-storage', index: -1 };
-  try { s.setItem(STORAGE_KEY, JSON.stringify(clone(list))); } catch (_) {
-    return { ok: false, reason: 'write-failed', index: -1 };
+function _store() {
+  try { return (typeof localStorage !== 'undefined') ? localStorage : null; } catch (_) { return null; }
+}
+
+function _disabled() {
+  var s = _store();
+  if (!s) return {};
+  var raw = null;
+  try { raw = s.getItem(STORAGE_KEY); } catch (_) { return {}; }
+  if (!raw) return {};
+  var parsed = null;
+  try { parsed = JSON.parse(raw); } catch (_) { return {}; }
+  var out = {};
+  if (Array.isArray(parsed)) for (var i = 0; i < parsed.length; i++) {
+    var k = normalizeKey(parsed[i]);
+    if (k !== 'any') out[k] = true;
   }
-  return { ok: true, reason: '', index: -1 };
+  return out;
 }
 
-export function reset() {
-  var s = store();
-  try { if (s) s.removeItem(STORAGE_KEY); } catch (_) {}
-  return bands();
+export function isEnabled(key) { return !_disabled()[normalizeKey(key)]; }
+
+export function setEnabled(key, enabled) {
+  var k = normalizeKey(key);
+  var s = _store();
+  if (!s) return k;
+  var off = _disabled();
+  if (enabled === false) off[k] = true; else delete off[k];
+  var keys = Object.keys(off);
+  try {
+    if (keys.length) s.setItem(STORAGE_KEY, JSON.stringify(keys));
+    else s.removeItem(STORAGE_KEY);
+  } catch (_) {}
+  return k;
 }
 
-export default { bands: bands, bandForTemp: bandForTemp, labelFor: labelFor, validate: validate, save: save, reset: reset, DEFAULT_BANDS: DEFAULT_BANDS, STORAGE_KEY: STORAGE_KEY };
+export function bandList() {
+  var off = _disabled();
+  return bands().map(function (b) { b.enabled = !off[b.key]; return b; });
+}
+
+export function enabledBands() { return bandList().filter(function (b) { return b.enabled; }); }
+
+export default { STORAGE_KEY: STORAGE_KEY, bands: bands, bandForTemp: bandForTemp, labelFor: labelFor, isEnabled: isEnabled, setEnabled: setEnabled, bandList: bandList, enabledBands: enabledBands, LEGACY_KEYS: LEGACY_KEYS };

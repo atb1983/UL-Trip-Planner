@@ -1323,15 +1323,15 @@
   // Fallback temperature bands (used only when window.GearKit.TEMPS is
   // unavailable at early boot) mirror the canonical kit's 8-band list.
   var RECO_TEMPS = [
-    { key: 'lt0', label: '<0°C', icon: '🏔️' },
-    { key: 'range0_2', label: '0–2°C', icon: '🧊' },
-    { key: 'range2_5', label: '2–5°C', icon: '❄️' },
-    { key: 'range5_8', label: '5–8°C', icon: '🥶' },
-    { key: 'range8_12', label: '8–12°C', icon: '🌤️' },
-    { key: 'range12_15', label: '12–15°C', icon: '🍃' },
-    { key: 'range15_18', label: '15–18°C', icon: '☀️' },
-    { key: 'range18_20', label: '18–20°C', icon: '🌞' },
-    { key: 'gt18', label: '>20°C', icon: '🔥' }
+    { key: "lt0", label: "<0°C", icon: "🏔️" },
+    { key: "range0_2", label: "0–2°C", icon: "🧊" },
+    { key: "range2_5", label: "2–5°C", icon: "❄️" },
+    { key: "range5_8", label: "5–8°C", icon: "🥶" },
+    { key: "range8_12", label: "8–12°C", icon: "🌤️" },
+    { key: "range12_15", label: "12–15°C", icon: "🍃" },
+    { key: "range15_18", label: "15–18°C", icon: "☀️" },
+    { key: "range18_20", label: "18–20°C", icon: "🌞" },
+    { key: "gt18", label: ">20°C", icon: "🔥" }
   ];
   // Friendly names for the Clothing layer keys required by the weather spec.
   var RECO_LAYER_LABELS = {
