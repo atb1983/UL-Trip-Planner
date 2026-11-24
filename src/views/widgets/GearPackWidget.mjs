@@ -1100,7 +1100,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     var srcCat = ((sourceItem && sourceItem.category) || '').toLowerCase();
     var srcName = (sourceItem && sourceItem._name) || (sourceItem && sourceItem.name) || '';
     var srcSub = _subCaption(sourceItem) || ((sourceItem && sourceItem.subcategory) ? String(sourceItem.subcategory) : '');
-    var srcSubLower = srcSub.toLowerCase().trim();
+    var srcSubTok = _gpSubTok(srcSub);
     var srcGrams = _gpGrams(sourceItem && sourceItem.weight);
     // Best-for fit context — shared engine with the Gear Optimizer: when the
     // trip has real temperature context, alternatives whose rated conditions
@@ -1160,8 +1160,9 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       seen[cKey] = true;
       var cCat = (c.category || '').toLowerCase();
       var cSub = _subCaption(c) || (c.subcategory ? String(c.subcategory) : '');
-      var cSubLower = cSub.toLowerCase().trim();
-      var subMatch = srcSubLower && cSubLower && (srcSubLower.indexOf(cSubLower) >= 0 || cSubLower.indexOf(srcSubLower) >= 0);
+      // Exact shelf equality, on the bare token — the same rule the chip's
+      // visible-list filter applies, so the bucket and the chip cannot disagree.
+      var subMatch = !!(_gpSubTok(cSub) && srcSubTok && _gpSubTok(cSub) === srcSubTok);
       var grams = _gpGrams(c.weight);
 
       var entry = {
@@ -1448,6 +1449,15 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     return li;
   }
 
+  // The BARE subcategory token: 'Clothing 🧥>Gloves' and 'Gloves' are the SAME
+  // shelf. Storage writes the pair, quick-add writes the bare token, and the
+  // subcategory filter compared the raw strings — so mixed spellings never
+  // matched and the chip could read ON while every candidate flowed through
+  // (user report 2026-11-24: "the filter by subcategory doesn't work").
+  function _gpSubTok(v) {
+    return _normGearName(String(v == null ? '' : v).split('>').pop());
+  }
+
   // Mockup-parity candidate list: apply the filter chips + sort to the
   // alternatives. Shared by the table renderer and the ✨ magic picker so
   // magic always picks from what the user can actually see.
@@ -1459,13 +1469,13 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     for (var i = 0; i < opts.length; i++) {
       var o = opts[i];
       if (o.name && _normGearName(o.name) === _normGearName(curName)) continue;
-      var oSub = String(o.subcategory || '').toLowerCase().trim();
-      var srcSub = String(_gpSourceSub || '').toLowerCase().trim();
-      // Same subcategory is the same LABEL, not a substring of one: 'Midlayer'
+      var oSub = _gpSubTok(o.subcategory);
+      var srcSub = _gpSubTok(_gpSourceSub);
+      // Same subcategory is the same SHELF, not a substring of one: 'Midlayer'
       // and 'Layer' are different shelves, and `indexOf` treated them as a
-      // match. `_normGearName` folds case, spacing and punctuation, so
-      // 'Mid-Layer' still matches 'Midlayer'.
-      if (_gpChipSub && srcSub && oSub && _normGearName(oSub) !== _normGearName(srcSub)) continue;
+      // match. Both sides reduce to the bare token, so the stored pair
+      // ('Clothing 🧥>Gloves') and the bare value ('Gloves') agree.
+      if (_gpChipSub && srcSub && oSub && oSub !== srcSub) continue;
       var oCat = String(o.category || '').toLowerCase().trim();
       var srcCat = String(_gpSourceCat || '').toLowerCase().trim();
       // Prefix, both ways — the same comparison `_getSwapAlternatives` uses to
@@ -1825,6 +1835,24 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // when the pack row's weight arrived as a display string.
     _gpSourceWt = _gpGrams(item.weight);
     _gpSourceSub = _subCaption(item) || ((item && item.subcategory) ? String(item.subcategory) : '');
+    // A row the pack SYNTHESIZED (a recommendation, not a closet record) has no
+    // subcategory, so the subcategory chip had nothing to match and stayed ON
+    // while every candidate passed (user report 2026-11-24: "the filter by
+    // subcategory doesn't work"). The closet owns the item's filing, so the
+    // same item's closet record answers when the row cannot.
+    if (!_gpSubTok(_gpSourceSub)) {
+      try {
+        var _closetAll = _getAllClosetItems() || [];
+        var _srcKey = _normGearName((item && (item._name || item.name || item.item)) || '');
+        for (var _ci = 0; _ci < _closetAll.length; _ci++) {
+          var _cand = _closetAll[_ci];
+          if (_cand && _normGearName(_cand.name || _cand.item || '') === _srcKey) {
+            _gpSourceSub = _subCaption(_cand) || String(_cand.subcategory || '');
+            break;
+          }
+        }
+      } catch (_) {}
+    }
     _gpSourceCat = (item && item.category) || '';
     // `tempMin` is the third spelling of the same fact (`nightTemp` /
     // `tempLow` are the others), and the ⚠ pill is driven by this value — so all
@@ -1884,7 +1912,12 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       var clearBtn = ov.querySelector('[data-gp-clear]');
       if (clearBtn) clearBtn.hidden = true;
       var chipSub = ov.querySelector('[data-gp-chip-sub]');
-      if (chipSub) chipSub.className = 'gp-chip';
+      if (chipSub) {
+        chipSub.className = 'gp-chip';
+        // No source sub means there is nothing to narrow by; a chip that can
+        // only ever be a no-op is not offered at all.
+        try { chipSub.hidden = !_gpSubTok(_gpSourceSub); } catch (_) {}
+      }
       var chipCat = ov.querySelector('[data-gp-chip-cat]');
       if (chipCat) chipCat.className = 'gp-chip on';
       var chipPacked = ov.querySelector('[data-gp-chip-packed]');

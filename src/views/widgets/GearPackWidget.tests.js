@@ -9765,6 +9765,50 @@ async function runTests() {
       'and Replace stays enabled with it');
   });
 
+  await tester.group('Gear Picker: the subcategory chip narrows to the item own shelf (and sits last)', (t) => {
+    // User report 2026-11-24: "swap the cta, the subcategory should come last.
+    // Also make sure it shows, currently shows … so the filter by subcategory
+    // doesn't work". Two claims, both pinned here: the row order, and the chip
+    // actually narrowing (it was ON while every shelf flowed through because
+    // the source row carried no subcategory to match).
+    const sb = buildSandbox({
+      packedItems: { 'Down jacket': true },
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Down jacket': true }),
+        'td_gear_closet': JSON.stringify([
+          { name: 'Down jacket', category: 'Clothing', subcategory: 'Clothing>Static', weight: 280 },
+          { name: 'Grid Fleece', category: 'Clothing', subcategory: 'Clothing>Static', weight: 300 },
+          { name: 'Rain Shell', category: 'Clothing', subcategory: 'Clothing>Shell', weight: 350 },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const { overlay, tbody } = buildSwapOverlayMock();
+    slot._els['.gp-swap-overlay'] = overlay;
+    sb.sandbox.window.mountGearPackWidget(slot);
+    gpOpenSwap(slot, 'Down jacket');
+    t.assert(tbody.innerHTML.indexOf('Rain Shell') !== -1,
+      'precondition: another shelf is offered while the subcategory chip is OFF');
+    const chipSub = overlay.querySelector('[data-gp-chip-sub]');
+    t.assert(chipSub.hidden !== true, 'the chip is offered when the source item has a subcategory');
+    slot._card.fire('click', { target: { closest: (sel) => (sel === '[data-gp-chip-sub]' ? chipSub : null) } });
+    t.assert(chipSub.className.indexOf('on') !== -1, 'the subcategory chip turns ON');
+    t.assert(tbody.innerHTML.indexOf('Grid Fleece') !== -1,
+      'the same-shelf alternative stays listed (got ' + tbody.innerHTML.slice(0, 200) + ')');
+    t.assert(tbody.innerHTML.indexOf('Rain Shell') === -1,
+      'and a different shelf is filtered OUT — the chip is not a no-op');
+
+    // Order: broad scopes first, the narrowest LAST.
+    const swapSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'GearSwapDialog.mjs'), 'utf8');
+    const iCat = swapSrc.indexOf('data-gp-chip-cat');
+    const iPacked = swapSrc.indexOf('data-gp-chip-packed');
+    const iSub = swapSrc.indexOf('data-gp-chip-sub');
+    t.assert(iCat !== -1 && iPacked !== -1 && iSub !== -1
+      && iCat < iPacked && iPacked < iSub,
+      'the chips read category → packed → subcategory (subcategory last)');
+  });
+
   await tester.group('Gear Picker: "Show already-packed" chip reveals packed items (IN PACK micro)', (t) => {
     // Audit fix: _getSwapAlternatives excluded already-packed items
     // UNCONDITIONALLY, so the 🔎 Show already-packed chip was a no-op and
