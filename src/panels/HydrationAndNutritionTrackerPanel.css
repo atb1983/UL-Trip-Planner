@@ -444,6 +444,21 @@
 .hnp-plan-field{position:relative;display:inline-flex;align-items:center;gap:6px;min-width:0;margin:0;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.22);color:var(--text-tertiary,#64748b)}
 .hnp-plan-field-ico{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;font-size:12px;line-height:1}
 .hnp-plan-field:focus-within{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}
+/* The plan's two SWITCHES: a standing choice about what the list may offer,
+   under the filters. The pill carries the label as its accessible name and the
+   track/knob states the value without colour; the hint is a title on the whole
+   control. 28px so the row keeps its rhythm, 44px on a finger. */
+.hnp-plan-toggles{display:flex;flex-wrap:wrap;gap:6px}
+.hnp-toggle{display:inline-flex;align-items:center;gap:7px;min-height:28px;padding:0 10px 0 7px;margin:0;border:1px solid rgba(255,255,255,.1);border-radius:999px;background:rgba(0,0,0,.18);color:var(--text-secondary,#94a3b8);font:700 10px/1 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}
+.hnp-toggle:hover{color:var(--text-primary,#f8fafc);border-color:rgba(255,255,255,.2)}
+.hnp-toggle:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+.hnp-toggle-track{position:relative;flex:0 0 auto;width:24px;height:14px;border-radius:999px;background:rgba(148,163,184,.35);transition:background .15s ease}
+.hnp-toggle-knob{position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:var(--text-secondary,#94a3b8);transition:transform .15s ease,background .15s ease}
+.hnp-toggle.is-on{border-color:rgba(56,189,248,.45);background:rgba(56,189,248,.12);color:#e0f2fe}
+.hnp-toggle.is-on .hnp-toggle-track{background:rgba(56,189,248,.55)}
+.hnp-toggle.is-on .hnp-toggle-knob{transform:translateX(10px);background:#e0f2fe}
+@media (pointer:coarse){.hnp-toggle{min-height:44px}}
+@media (prefers-reduced-motion:reduce){.hnp-toggle,.hnp-toggle-track,.hnp-toggle-knob{transition:none}}
 .hnp-plan-search-wrap{flex:1 1 150px;padding:0 9px}
 .hnp-plan-search-wrap .hnp-plan-search{flex:1 1 auto;padding:6px 0;border:0;background:none;border-radius:0}
 .hnp-plan-sort-wrap{flex:0 0 auto;padding:0 7px 0 9px}

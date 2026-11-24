@@ -40,10 +40,12 @@
  *             (grams) and `no-cook` (kind === 'cold') are fields, not tags — a
  *             tag that duplicates a field goes stale the moment the field
  *             changes. Allowed: cold-soak, one-pot, high-carb, quick-energy,
- *             one-hand, freeze-dried, electrolyte (a real sodium source) and
- *             caffeine — the two facts no field carries, so a salted recipe
- *             used to state them only in its prose and the planner, which
- *             ranks on kcal/grams/temps, could not see them at all.
+ *             one-hand, freeze-dried, electrolyte (a real sodium source),
+ *             caffeine and sweet (a dessert / treat — the plan's "always
+ *             include something sweet" switch reads it) — the facts no other
+ *             field carries, so a salted recipe used to state them only in its
+ *             prose and the planner, which ranks on kcal/grams/temps, could
+ *             not see them at all.
  *             Activity suitability is NOT a tag:
  *             see `bestFor` below, which is a real field the planner filters on.
  *   bestFor   what this meal suits. The ACTIVITIES are a closed list drawn from
@@ -266,7 +268,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 45,
     temps: [],
     icon: '🍘',
-    tags: ['quick-energy'],
+    tags: ['quick-energy', 'sweet'],
     en: {
       name: 'Rice cakes & honey',
       desc: 'The 45 g option when the weight budget is the constraint, not appetite.',
@@ -721,7 +723,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 100,
     temps: [],
     icon: '🍰',
-    tags: ['quick-energy', 'one-hand'],
+    tags: ['quick-energy', 'one-hand', 'sweet'],
     en: {
       name: 'Dense fruit cake',
       desc: 'A 100 g slab that survives the pack and eats like a meal on a run.',
@@ -767,7 +769,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 110,
     temps: [],
     icon: '🥤',
-    tags: ['quick-energy', 'high-carb'],
+    tags: ['quick-energy', 'high-carb', 'sweet'],
     en: {
       name: 'Chocolate milk & dried banana',
       desc: 'What a run eats after it stops: a recovery drink and something to chew, no stove at all.',
@@ -821,7 +823,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 95,
     temps: [],
     icon: '🍁',
-    tags: ['quick-energy', 'one-hand'],
+    tags: ['quick-energy', 'one-hand', 'sweet'],
     en: {
       name: 'Maple syrup packets',
       desc: 'A natural single-ingredient gel: no maltodextrin, no gums, and it tastes like breakfast.',
@@ -844,7 +846,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 65,
     temps: [],
     icon: '🐻',
-    tags: ['quick-energy', 'one-hand', 'electrolyte'],
+    tags: ['quick-energy', 'one-hand', 'electrolyte', 'sweet'],
     en: {
       name: 'Gummy bears & a salt sachet',
       desc: 'Sports chews at a fraction of the price: pure sugar you can micro-dose every climb.',
@@ -867,7 +869,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 90,
     temps: [],
     icon: '🥧',
-    tags: ['quick-energy', 'one-hand'],
+    tags: ['quick-energy', 'one-hand', 'sweet'],
     en: {
       name: 'Fig bars & almonds',
       desc: 'Soft-baked fig cookies that hold together in a pocket, with a few nuts to slow the sugar down.',
@@ -890,7 +892,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 100,
     temps: [],
     icon: '🧇',
-    tags: ['quick-energy', 'one-hand'],
+    tags: ['quick-energy', 'one-hand', 'sweet'],
     en: {
       name: 'Stroopwafels',
       desc: 'Two thin waffles of caramel that soften in a warm pocket and eat like real food.',
@@ -1104,7 +1106,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 120,
     temps: [],
     icon: '🍰',
-    tags: ['high-carb', 'one-hand'],
+    tags: ['high-carb', 'one-hand', 'sweet'],
     en: {
       name: 'Baked oat flapjack',
       desc: 'Slow-releasing oats baked with honey and banana: steady Zone 2 fuel that survives a jersey pocket.',
@@ -1127,7 +1129,7 @@ export const BUNDLED_MEALS = Object.freeze([
     grams: 110,
     temps: [],
     icon: '🥐',
-    tags: ['quick-energy', 'one-hand'],
+    tags: ['quick-energy', 'one-hand', 'sweet'],
     en: {
       name: 'Mini croissants / pain au chocolat',
       desc: 'For the big-kilometre days: high-calorie, easy to chew and it feels like a stop without stopping.',

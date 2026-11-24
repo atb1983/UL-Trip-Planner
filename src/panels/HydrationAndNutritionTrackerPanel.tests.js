@@ -2403,6 +2403,77 @@ tester.group('plan toolbar: search and sort narrow the OFFERED meals', (t) => {
     'the sort choice survives the repaint');
 });
 
+// TWO PLAN SWITCHES under the filters (user request 2026-11-24): "always
+// include something sweet" and "only food that fits the trip". They are
+// independent standing choices, persisted like the other plan controls, and
+// the sweet switch OUTRANKS the fit filter — "always" has to mean always.
+tester.group('plan options: a sweet option is always offered, fit-only narrows the list', (t) => {
+  const sweet = { id: 't_sweet', name: 'Stroopwafels', icon: '🧇', tags: ['sweet'],
+    slot: 'trail', kind: 'nocook', kcal: 330, grams: 100, bestFor: [] };
+  const savoury = { id: 't_savoury', name: 'Trail bar', icon: '🥜', tags: [],
+    slot: 'trail', kind: 'nocook', kcal: 300, grams: 60, bestFor: [] };
+  const { win, api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary({ listLibrary() { return [savoury, sweet]; } }),
+      MealPlanner: mkMealPlanner(() => ({
+        days: 1,
+        kcalPerDay: 2000,
+        chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
+        slots: [
+          { key: 'breakfast', kcalTarget: 600, ideas: [] },
+          { key: 'trail', kcalTarget: 900, ideas: [
+            { meal: savoury, fit: 'spot', servings: 1, kcalTotal: 300, needsFuel: false },
+            { meal: sweet, fit: 'stretch', servings: 1, kcalTotal: 330, needsFuel: false },
+          ] },
+          { key: 'dinner', kcalTarget: 600, ideas: [] },
+        ],
+      })),
+      HydrationScenarioCalculator: scenarioBridge(),
+    },
+  });
+  const html = api.getContent();
+  t.assert(html.indexOf('data-hnp-plan-sweet="1"') !== -1 && html.indexOf('data-hnp-plan-fit-only="1"') !== -1,
+    'the plan carries both option switches');
+  t.assert(/role="switch" aria-checked="false" data-hnp-plan-sweet="1"/.test(html)
+    && /role="switch" aria-checked="false" data-hnp-plan-fit-only="1"/.test(html),
+    'both are off by default and expose role=switch + aria-checked');
+  t.assert(/data-hnp-plan-sweet="1"[^>]*title="Keeps one sweet option at the top of each meal time\.[^"]*"/.test(html),
+    'the sweet switch states what it does in its own hint');
+
+  const slot = mkFilterSlot();
+  api.mount(slot);
+  // The list body is painted by the filter path, not by the initial mount (the
+  // toolbar is deliberately outside it), so one empty search repaint gives the
+  // same body every switch / filter press will rewrite.
+  slot.handlers.input({ target: { value: '', closest: (s) => (s === '[data-hnp-plan-search]' ? {} : null) } });
+  t.assert(slot.body.innerHTML.length > 0,
+    'the plan body paints (got ' + slot.body.innerHTML.length + ' chars)');
+  const has = (id) => slot.body.innerHTML.indexOf('data-hnp-select="' + id + '"') !== -1;
+  const at = (id) => slot.body.innerHTML.indexOf('data-hnp-select="' + id + '"');
+  t.assert(has('t_savoury') && has('t_sweet'),
+    'with both switches off the trail list offers both ideas');
+
+  slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-plan-fit-only]' ? {} : null) } });
+  t.assert(win.localStorage.getItem('td_hnp_plan_fit_only') === 'on',
+    'the fit switch persists its choice');
+  t.assert(has('t_savoury') && !has('t_sweet'),
+    'fit-only hides the off-target sweet while the sweet switch is off');
+
+  slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-plan-sweet]' ? {} : null) } });
+  t.assert(win.localStorage.getItem('td_hnp_plan_sweet') === 'on',
+    'the sweet switch persists too');
+  t.assert(has('t_sweet'),
+    'the sweet option comes back even though it is off target — "always" outranks the fit filter');
+  t.assert(at('t_sweet') < at('t_savoury'),
+    'and it is pinned at the top of the list, so the sweet choice is never buried');
+
+  const after = api.getContent();
+  t.assert(/role="switch" aria-checked="true" data-hnp-plan-sweet="1"/.test(after)
+    && /role="switch" aria-checked="true" data-hnp-plan-fit-only="1"/.test(after),
+    'a repaint reads both switches back on from storage');
+});
+
 /**
  * A plan where the SAME slot offers one of the user's meals and one bundled
  * recommendation. The two are distinguished only by `userOwned` — which is the
