@@ -892,7 +892,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .gop-chip {
   display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 500;
   background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07); border-radius: 6px;
-  box-sizing: border-box; height: 32px; padding: 3px 7px; min-width: 0; overflow: hidden;
+  box-sizing: border-box; height: auto; min-height: 32px; padding: 3px 7px; min-width: 0; overflow: hidden;
   cursor: pointer; transition: all 0.12s; flex: 0 1 auto; color: var(--text-primary, #e6edf3);
 }
 /* Matrix/compact chips ARE the cell box: a chip fills the width its
@@ -934,6 +934,18 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   min-width: 0; min-height: 20px; line-height: 1.2; gap: 1px;
 }
 .gop-chip .gop-c-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* MATRIX CELLS wrap the name to two lines. A gear row can carry a whole
+   description ("Brown Sunhoodie Long Sleeve Running hiking Warm Shirt"), and one
+   ellipsized line cut it to a few words — unreadable at a glance (user report
+   2026-11-24: "name too long, add some wrapping or something"). Scoped to the
+   cell chip so the pickers and role lists keep their single-line rhythm; the
+   chip grows to fit (min-height + no fixed height) and the full value is still
+   in `title` and the item-detail popover. */
+.gop-cell-chips > .gop-chip .gop-c-name {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: normal;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  line-height: 1.25; word-break: break-word; overflow-wrap: anywhere;
+}
 .gop-chip .gop-c-ico {
   display: inline-flex; align-items: center; justify-content: center;
   width: 18px; height: 18px; flex: 0 0 18px; line-height: 1; font-size: 16px;
