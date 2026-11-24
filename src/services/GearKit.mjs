@@ -659,9 +659,9 @@ var _catAxisProfiles = {};
 
 /** A tier's trigger as the doc's table states it (≤ 4 °C, …). */
 function profileTierTrigger(tier) {
-  var at = Number(tier && tier.at);
-  if (!isFinite(at)) return '?';
-  return at <= 0 ? '≤ 0 °C' : '≤ ' + at + ' °C';
+  var maxC = Number(tier && tier.maxC);
+  if (!isFinite(maxC)) return '?';
+  return maxC < 0 ? '< 0 °C' : '≤ ' + maxC + ' °C';
 }
 
 /** One measured field, computed on first read and then kept on the profile. */
@@ -1490,9 +1490,14 @@ var LAYER_SETS = {
     // still answers it with the light windbreaker in wind and the rain shell
     // when it is wet.
     base: ['active', 'bottom', 'shoes', 'socks', 'acc'],
+    // TIERS ARE DEGREE CEILINGS, not band indexes. An index belongs to the
+    // table's LAYOUT: re-labelling a window once moved 'at: 4' off the band it
+    // was written for, and a requirement changed silently. Each value below is
+    // the coldest band's upper degree that still carries the role, read against
+    // the band's own window, so re-labelling cannot move it.
     tiers: [
-      { at: 4, add: ['gloves', 'shell'] },
-      { at: 1, add: ['static'] }
+      { maxC: 11, add: ['gloves', 'shell'] }, // through the 8–11 °C band
+      { maxC: 1, add: ['static'] }            // the 0–1 °C band only
     ]
   },
   // `dog-sleep` is a BASE role — a night out needs the pet's bed whether or
@@ -1508,20 +1513,22 @@ var LAYER_SETS = {
   'Sleep': {
     anyOf: [],
     base: ['pad', 'bag'],
+    // Sleep clothing is a 4 °C-and-below answer (through 2–4); the accessory is
+    // sub-zero only.
     tiers: [
-      { at: 2, add: ['top', 'bottom'] },
-      { at: 0, add: ['acc'] }
+      { maxC: 4, add: ['top', 'bottom'] },
+      { maxC: -1, add: ['acc'] }
     ]
   },
   'Shelter': {
     anyOf: [['tent', 'tarp', 'bivy']],
     base: ['stakes'],
-    tiers: [{ at: 1, add: ['ground'] }]
+    tiers: [{ maxC: 1, add: ['ground'] }]
   },
   'Cook & Hydration': {
     anyOf: [],
     base: ['stove', 'cookware', 'filter', 'bottle'],
-    tiers: [{ at: 1, add: ['winter-fuel'] }]
+    tiers: [{ maxC: 1, add: ['winter-fuel'] }]
   },
   // `light` (Headlamp) is a base role every trip has EXCEPT a day trip — see
   // the `day` trim in STRATEGY_SHAPE_POLICY below (user: "this is added (as a
@@ -1584,15 +1591,27 @@ function tiersFromReasons(reasons) {
 //   Together they let a surface
 //   say WHY a layer is on the list and HOW HARD it is, instead of re-guessing
 //   either from the item's name or rating.
+/** Does a degree tier apply to this band? A band that STRADDLES the ceiling
+ *  carries it: the band holding 11 °C keeps the shell 11 °C always had, even
+ *  though the band also reaches 15. */
+function tierApplies(tier, band) {
+  if (!band) return false;
+  var maxC = Number(tier && tier.maxC);
+  if (!isFinite(maxC)) return true;
+  if (band.min == null) return true; // the open-cold band sits below every ceiling
+  return band.min <= maxC;
+}
+
 function requiredLayers(catKey, tempKey) {
-  tempKey = rowsBandKey(tempKey);
+  // The band's OWN window decides the tiers, before any rating alias: 18–20
+  // borrows the hot band's CATALOG rows, not its temperature.
+  var band = tempByKey(normTempKey(tempKey));
   var spec = LAYER_SETS[catKey] || { anyOf: [], base: [], tiers: [] };
-  var idx = TEMP_IDX[tempKey] != null ? TEMP_IDX[tempKey] : 7;
   var req = spec.base.slice();
   var reasons = {};
   for (var b = 0; b < spec.base.length; b++) reasons[spec.base[b]] = 'base';
   for (var t = 0; t < spec.tiers.length; t++) {
-    if (idx > spec.tiers[t].at) continue;
+    if (!tierApplies(spec.tiers[t], band)) continue;
     var add = spec.tiers[t].add;
     for (var a = 0; a < add.length; a++) if (reasons[add[a]] == null) reasons[add[a]] = 'temp';
     req = req.concat(add);
