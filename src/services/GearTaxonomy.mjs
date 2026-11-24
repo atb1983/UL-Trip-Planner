@@ -438,7 +438,7 @@ const IMPORT_CATEGORY_RULES = Object.freeze([
   // Personal electronics have no trip-critical role of their own, so they file
   // under Other — but 'electronics' is a word a file uses, and the row should
   // keep it instead of falling to the mapped group heading.
-  { re: /\b(electronics?|headphones?|earphones?|earbuds?|speakers?|bluetooth|bluetooh)\b/, category: 'Other', sub: 'Electronics' },
+  { re: /\b(electronics?|headphones?|earphones?|earbuds?|airpods?|headsets?|speakers?|soundbar|e-?readers?|kindle|bluetooth|bluetooh)\b/, category: 'Other', sub: 'Electronics' },
   // Feet, legs, hands and head first: 'waterproof pants', 'gaiters' and 'arm
   // warmers' are garments, so a broader rule ahead of them would misfile them.
   { re: /\b(socks?|injinji)\b/, category: 'Clothing', sub: 'Socks' },
@@ -493,6 +493,12 @@ const IMPORT_CATEGORY_RULES = Object.freeze([
   { re: /\b(foods?|meals?|snacks?|rations?)\b/, category: 'Cook & Hydration', sub: 'Food' },
   // Essentials
   { re: /\b(headlamps?|flash ?lights?|torches?|lights?|lamps?|head lights?)\b/, category: 'Essentials', sub: 'Headlamp' },
+  // Dental/wash kit is NOT first aid. The detection service already files a
+  // toothbrush under Essentials > Hygiene (user request 2026-11-22), but the
+  // import table had no hygiene rule, so a CSV row that named only the object
+  // fell past every rule to Other. Placed BEFORE First Aid so the earlier rule
+  // wins, exactly as the detector orders them.
+  { re: /\b(toothbrush(?:es)?|tooth ?paste|tooth powder|dental|\bfloss\b|mouth ?wash|tongue scraper|soap|body wash|shampoo|deodorant|razor|hairbrush|\bwipes\b|sanitizer|hand gel|hygiene|toilet paper)\b/, category: 'Essentials', sub: 'Hygiene' },
   { re: /\b(first aid|med ?kit|medkit|survival|whistles?|tick card)\b/, category: 'Essentials', sub: 'First Aid' },
   { re: /\b(repair|tools?|multi ?tools?|multitools?|knives?|knife|shovels?|spades?|pumps?|screwdrivers?|wrenches?|pliers?)\b/, category: 'Essentials', sub: 'Repair' },
   { re: /\b(sun ?protect(?:ion)?|sunscreens?|sun cream|lip balm|balsam|spf)\b/, category: 'Essentials', sub: 'Sun Protection' },

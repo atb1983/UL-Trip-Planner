@@ -456,6 +456,18 @@ function run() {
     assert.equal(pair('Merino boxers'), CL + '|' + CL + '>Bottoms', 'boxers are bottoms');
     assert.equal(pair('Sports bra'), CL + '|' + CL + '>Active Layer', 'a bra stays the worn top layer');
 
+    // The two subcategories the taxonomy gained for imported rows. The
+    // detector already knew them; the IMPORT TABLE did not, so a CSV row named
+    // only "Toothbrush" fell past every rule, and "Kindle e-reader" was not
+    // recognized as personal electronics (user request: import into the new
+    // subcategories, not into First Aid / Other-with-no-sub).
+    assert.equal(pair('', 'Toothbrush'), 'Essentials 🧭|Essentials 🧭>Hygiene',
+      'a toothbrush files in Essentials>Hygiene, not First Aid');
+    assert.equal(pair('Essentials', 'Dental floss'), 'Essentials 🧭|Essentials 🧭>Hygiene',
+      'a canonical Essentials column plus a care item still answers its sub from the name');
+    assert.equal(pair('', 'Kindle e-reader'), 'Other 📦|Other 📦>Electronics',
+      'an e-reader files in Other>Electronics');
+
     // Waterproof is a construction, not a category: the garment decides.
     assert.equal(pair('1-layer', 'Waterproof Jacket 10000mm'), CL + '|' + CL + '>Shell',
       'a waterproof jacket is a shell even when the category says 1-layer');
