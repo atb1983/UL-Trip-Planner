@@ -15856,7 +15856,7 @@ function atShowFinishPreview(opts) {
   card.setAttribute('aria-labelledby', 'at-fp-title');
   var chipsHtml = atFinishChipRowHtml(entry);
   var tripName = String(entry.tripName || entry.name || entry.title || entry.origin || '').trim();
-  var tripDesc = String(entry.tripDesc || entry.description || '').trim();
+  var tripDesc = String(entry.tripDesc || entry.desc || entry.description || '').trim();
   var tripInfoHtml = '';
   if (tripName || tripDesc) {
     tripInfoHtml = '<div class="at-fp-trip" style="margin-bottom:12px;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);">'
@@ -23577,6 +23577,7 @@ function atComposeArchiveEntry(draftOrEntry, result) {
         ascent: _archAsc,
         elevationGain: _archAsc,
         durationDays: _archDays,
+        desc: String(_archFirst(_facts.desc, _facts.notes, _facts.description, _facts.tripDesc, missionParams.desc, missionParams.description, missionParams.tripDesc) || '').trim(),
         sourcePlannedTripId: _archFirst(_facts.sourcePlannedTripId, _facts.plannedTripId, missionParams.sourcePlannedTripId, missionParams.plannedTripId),
         sourceOccurrenceDate: _archFirst(_facts.sourceOccurrenceDate, _facts.occurrenceKey, _facts.occurrenceDate, missionParams.sourceOccurrenceDate, missionParams.occurrenceKey, missionParams.occurrenceDate),
       };
