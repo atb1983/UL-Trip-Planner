@@ -119,14 +119,14 @@ export const WeatherProcessingService = {
     let targetTemp = 0;
     let gearRange = (weatherMode === 'manual')
       ? WeatherInteractor.getLabelForRange(manualTemp)
-      : ">18º";
+      : APP_CONSTANTS.MANUAL_TEMP_BUCKETS.gt18.label;
 
     if (weather?.missionSlots?.length > 0) {
       const feels = weather.missionSlots.map(s => slotFeelC(s)).filter(n => isFinite(n));
       targetTemp = feels.length ? Math.min(...feels) : 0;
       if (weatherMode !== 'manual') {
         const match = APP_CONSTANTS.THRESHOLDS.find(t => targetTemp <= t.max);
-        gearRange = match ? match.label : ">18º";
+        gearRange = match ? match.label : APP_CONSTANTS.MANUAL_TEMP_BUCKETS.gt18.label;
       }
     }
     return { targetTemp, gearRange };
