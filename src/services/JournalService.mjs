@@ -680,13 +680,19 @@ function hydrateJournalFromTrip(state) {
     if (origin) parts.push(origin);
     if (dest && dest !== origin) parts.push(dest);
     var composed = parts.join(' · ');
+    var tripDescIsStaleComposed = false;
+    if (state.tripDesc && state.tripDesc !== composed && state.tripDesc !== authored) {
+      var tdParts = String(state.tripDesc).split(' · ').map(function (s) { return s.trim(); }).filter(Boolean);
+      var knownParts = parts.map(function (s) { return String(s).trim(); });
+      if (tdParts.length > 0 && tdParts.every(function (p) { return knownParts.indexOf(p) !== -1; })) {
+        tripDescIsStaleComposed = true;
+      }
+    }
     if (!state.tripDesc) {
       state.tripDesc = authored || composed;
-    } else if (authored && state.tripDesc === composed) {
-      // Older builds seeded the journal with the composed line before the
-      // description was carried across, so a stored value that is EXACTLY that
-      // line is the seed — not the user's words — and the authored description
-      // replaces it. Anything else is theirs and is never overwritten.
+    } else if (authored && (state.tripDesc === composed || tripDescIsStaleComposed)) {
+      // Older/stale auto-composed description: replace with authored designer
+      // description. User-typed journal descriptions are preserved.
       state.tripDesc = authored;
     }
     if (!state.tripPhotoUrl) {
