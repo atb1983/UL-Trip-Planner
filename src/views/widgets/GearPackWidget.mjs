@@ -138,6 +138,7 @@ function gearPackMissingMandatory() {
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
 // Hydration & Nutrition planner runs, so checklist and card never drift.
 import { readTripDraftScenario, calculateScenario, deriveHydrationRows, frozenTripResult, tripPlanResult, tripRunning, readPlanAdjust, applyPlanAdjust } from '/js/services/HydrationScenario.mjs';
+import { mealPlanRows } from '/js/services/MealPlanBrief.mjs';
 import { FocusTrap } from '/js/focus-trap.mjs';
 import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
 import { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, renderGearPackEditFooter, deadWeightFilterActive, deadWeightSortActive, deadWeightSummary, discoverVisiblePackNames, packListCounts } from '/js/widgets/GearPackEditModal.mjs';
@@ -431,6 +432,28 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   function _gpHydRows() {
     if (!_isPluginEnabled('hydrationNutrition')) return [];
     try { return deriveHydrationRows(_gpHydResult(), _tGp) || []; } catch (_) { return []; }
+  }
+
+  /**
+   * The plan's picked MEAL rows, derived for THIS paint.
+   *
+   * The planner writes its picks into the checklist when the PANEL mounts, so a
+   * pack opened first drew the water/electrolyte rows (which it derives itself)
+   * and none of the food (user report 2026-11-24: "meals are missing, only show
+   * when I open the meal planner"). The picks live in the plan store, not in the
+   * panel's paint, so the same rows are stated here without writing anything.
+   * A stored checklist row wins the name (see the mount's dedupe): this is the
+   * fallback that makes the section complete on a fresh load.
+   */
+  function _gpMealRows(draft) {
+    if (!_isPluginEnabled('hydrationNutrition')) return [];
+    try {
+      // `mealPlanRows` is an ESM import; a strip-ESM harness has no binding, so
+      // fall back to a host that published the same read (tests, partial boot).
+      var fn = (typeof mealPlanRows === 'function') ? mealPlanRows
+        : ((typeof window !== 'undefined' && window.MealPlanBrief && window.MealPlanBrief.mealPlanRows) || null);
+      return fn ? (fn(draft) || []) : [];
+    } catch (_) { return []; }
   }
 
   // Sound effects go through the AudioContext owner (`window.NotificationCenter`,
@@ -7289,6 +7312,61 @@ function mountGearPackWidget(slotEl, props) {
         if (!hdup) _renderedExtra.push(hr);
       }
     } catch (_) { /* scenario math is best-effort — the pack renders without it */ }
+
+    // THE PLAN'S MEALS ARE ROWS TOO (user report 2026-11-24). They used to exist
+    // only after the meal planner's automatic sync wrote them into the
+    // checklist, so the pack opened first showed "Hydration & essentials" and no
+    // Meals block at all. The picks are plan state, so they are derived here
+    // like the hydration rows — never written, never packed — and a stored row
+    // of the same name always wins (that row carries the user's tick, weight and
+    // filing, and the panel may have repaired it).
+    try {
+      var _mealRows = _gpMealRows(draft);
+      if (_mealRows.length) {
+        var _mealSeen = {};
+        var _mealRemember = function (n) {
+          var k = _normGearName(n);
+          if (k) _mealSeen[k] = true;
+        };
+        for (var _mf = 0; _mf < filtered.length; _mf++) _mealRemember(filtered[_mf] && (filtered[_mf]._name || filtered[_mf].name || filtered[_mf].item));
+        try {
+          var _mealGhosts = _getGhostPacked() || {};
+          for (var _mgk in _mealGhosts) {
+            if (Object.prototype.hasOwnProperty.call(_mealGhosts, _mgk)) _mealRemember(_mgk);
+          }
+        } catch (_) { /* presence in the list is enough */ }
+        try {
+          var _mealPlanNames = gearPackPlanRowNames() || [];
+          for (var _mpn = 0; _mpn < _mealPlanNames.length; _mpn++) _mealRemember(_mealPlanNames[_mpn]);
+        } catch (_) { /* the derived name still dedupes against the list */ }
+        for (var _mi = 0; _mi < _mealRows.length; _mi++) {
+          var _mr = _mealRows[_mi] || {};
+          var _mname = String(_mr.name || '');
+          var _mkey = _normGearName(_mname);
+          if (!_mname || !_mkey || _mealSeen[_mkey]) continue;
+          _mealSeen[_mkey] = true;
+          _mr._name = _mname;
+          var _mcat = _catOfItem(_mr);
+          if (!_isCategoryAllowed(_mcat, draft)) continue;
+          if (!categorized[_mcat]) categorized[_mcat] = [];
+          categorized[_mcat].push(_mr);
+          _renderedExtra.push(_mr);
+          // The row's FACTS, for the surfaces that pack it: the single tick and
+          // the section's Pack all both go through the plan's write, which needs
+          // the real grams/filing/glyph rather than a 0 g placeholder.
+          _planMealNames[_mkey] = true;
+          _planMealFacts[_mkey] = {
+            name: _mname,
+            weight: Math.round(Number(_mr.weight) || 0),
+            category: 'Cook & Hydration',
+            sub: 'Food',
+            qty: Math.max(1, Math.round(Number(_mr.servings) || 1)),
+            icon: _mr.icon || undefined,
+            countsAs: 'consumable'
+          };
+        }
+      }
+    } catch (_) { /* meal rows are best-effort — the gear list still renders */ }
     _publishDrawnExtras(_renderedExtra);
 
     var mustCount = 0, autoCount = 0;
@@ -7335,7 +7413,8 @@ function mountGearPackWidget(slotEl, props) {
         // them here put a number on the Cook & Hydration tab that its group —
         // and its own header — could not show (user report 2026-11-22: the tab
         // said 6 over a group whose body held 4).
-        if (_rcRow._derivedHydration || gearPackIsPlanRow(_rcRow._name || '')) continue;
+        if (_rcRow._derivedHydration || _rcRow._planSource === true
+          || gearPackIsPlanRow(_rcRow._name || '')) continue;
         _tabRows++;
       }
       _addRows(rcCat, _tabRows);
@@ -8609,6 +8688,17 @@ function mountGearPackWidget(slotEl, props) {
             if (planRowsNow[prn] && planRowsNow[prn].name) addPlanName(planRowsNow[prn].name, true);
           }
         } catch (_) { /* the plan's own storage answer stands */ }
+        // …and the plan's picked meals this paint DERIVED (they may not be on the
+        // checklist yet — the pack states them before the planner's sync has
+        // run). Their facts are registered with the rows, so Pack all writes the
+        // same grams/filing/glyph the row's own tick does.
+        try {
+          for (var _pmk in _planMealNames) {
+            if (!Object.prototype.hasOwnProperty.call(_planMealNames, _pmk) || !_planMealNames[_pmk]) continue;
+            var _pmFact = _planMealFacts[_pmk];
+            addPlanName((_pmFact && _pmFact.name) || _pmk, false);
+          }
+        } catch (_) { /* the checklist answer still packs what it names */ }
         if (!planNames.length) return;
         _capturePackSnapshot();
         if (planUnpackBtn) {
@@ -8688,7 +8778,9 @@ function mountGearPackWidget(slotEl, props) {
             if (ownedName && _normGearName(ownedName) === _normGearName(itemName)) { inCloset = true; break; }
           }
         }
-        var toggleResult = gearPackChecklistMutation('toggle', {
+        var _planFacts = null;
+        try { _planFacts = _planMealFacts[_normGearName(itemName)] || null; } catch (_) { _planFacts = null; }
+        var toggleOpts = {
           name: itemName,
           item: matchItem,
           missing: !!recCb,
@@ -8702,6 +8794,13 @@ function mountGearPackWidget(slotEl, props) {
           // builder re-derives from the row and its layer.
           category: (matchItem && _statedCategory(matchItem)) || undefined,
           layer: matchItem && matchItem._layer && matchItem._layer.cls,
+          // A DERIVED plan meal states its facts here (it is not in the closet and
+          // has no match object): without them the packed placeholder weighed 0 g
+          // and was filed under Essentials instead of Cook & Hydration > Food.
+          weight: _planFacts ? _planFacts.weight : undefined,
+          sub: _planFacts ? _planFacts.sub : undefined,
+          servings: _planFacts ? _planFacts.qty : undefined,
+          icon: _planFacts ? _planFacts.icon : undefined,
           must: matchItem && matchItem._must === true,
           // The recommendation's own tier travels with the ghost so a packed
           // suggestion keeps its RECOMMENDED badge (not just its identity).
@@ -8722,7 +8821,18 @@ function mountGearPackWidget(slotEl, props) {
             hasClosetMatch: matchIsCloset,
             layerCls: matchItem && matchItem._layer && matchItem._layer.cls
           })
-        });
+        };
+        // …and a DERIVED plan meal fills the filing the match object would
+        // otherwise supply. Kept off the literal above so the row checkbox
+        // still forwards a STATED category and never a classification fallback.
+        if (_planFacts) {
+          toggleOpts.category = _planFacts.category;
+          toggleOpts.weight = _planFacts.weight;
+          toggleOpts.sub = _planFacts.sub;
+          toggleOpts.servings = _planFacts.qty;
+          toggleOpts.icon = _planFacts.icon;
+        }
+        var toggleResult = gearPackChecklistMutation('toggle', toggleOpts);
         // A pack ACTIONS answers with a tick: only when the row ENDED packed —
         // an un-tick is not a pack, and the sound would be a lie.
         if (toggleResult && toggleResult.checklist &&

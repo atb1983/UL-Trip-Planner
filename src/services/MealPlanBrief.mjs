@@ -164,3 +164,70 @@ export function mealPlanBrief(draft, scenario) {
   };
 }
 
+/**
+ * The plan's picked MEALS as pack rows — one per meal, weighing its servings.
+ *
+ * The Gear Pack's plan section used to show only the rows the planner's own
+ * sync had already written into the checklist, so a pack opened before the
+ * panel showed the water and tabs and none of the food (user report
+ * 2026-11-24: "meals are missing, only show when I open the meal planner").
+ * The PICKS are the plan's, not the panel's: this reads them from the one
+ * store (`MealLibrary`, under the same `surfaceTripKey` bucket the panel uses)
+ * and states the row the planner's `addMealRow` would have written. Read-only;
+ * the pack never writes a row from here.
+ *
+ * @param {Object} draft — the trip draft
+ * @returns {Array<Object>} pack-shaped rows (empty without the seams)
+ */
+export function mealPlanRows(draft) {
+  var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
+  var P = (typeof window !== 'undefined') ? window.MealPlanner : null;
+  if (!M || typeof M.getSelection !== 'function'
+    || typeof M.listLibrary !== 'function' || typeof M.surfaceTripKey !== 'function') return [];
+  var d = draft && typeof draft === 'object' ? draft : {};
+  var key = '';
+  try { key = M.surfaceTripKey(d); } catch (_) { return []; }
+  if (!key) return [];
+  var picked = {};
+  try { picked = M.getSelection(key) || {}; } catch (_) { return []; }
+  var lib = [];
+  try { lib = M.listLibrary() || []; } catch (_) { return []; }
+  if (!lib.length) return [];
+  // The meal's name is user-facing copy, so it follows the ONE persisted locale
+  // (`td_locale`), exactly as the planner's own rows do.
+  var locale = 'en';
+  try {
+    var saved = (window.localStorage && window.localStorage.getItem('td_locale')) || '';
+    if (saved === 'es' || saved === 'en') locale = saved;
+  } catch (_) { /* English is the catalog's fallback */ }
+  var rows = [];
+  for (var i = 0; i < lib.length; i++) {
+    var entry = lib[i];
+    if (!entry || !entry.id) continue;
+    var count = Math.max(0, Math.round(Number(picked[entry.id]) || 0));
+    if (count <= 0) continue;
+    var name = '';
+    try {
+      name = (P && typeof P.mealText === 'function') ? P.mealText(entry, locale, 'name') : '';
+    } catch (_) { name = ''; }
+    if (!name) name = (entry[locale] && entry[locale].name) || (entry.en && entry.en.name) || '';
+    if (!name) continue;
+    rows.push({
+      name: name,
+      item: name,
+      weight: Math.round((Number(entry.grams) || 0) * count),
+      category: 'Cook & Hydration',
+      subcategory: 'Cook & Hydration>Food',
+      sub: 'Food',
+      weightType: 'consumable',
+      icon: String(entry.icon || ''),
+      servings: count,
+      _planQty: count,
+      _planSource: true,
+      _derivedPlanMeal: true,
+      _badge: 'auto',
+    });
+  }
+  return rows;
+}
+

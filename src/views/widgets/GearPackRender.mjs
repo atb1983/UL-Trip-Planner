@@ -477,6 +477,12 @@ function _planRowIcon(g) {
  */
 function _planRowQty(g) {
   if (!g) return 0;
+  // A meal row the pack DERIVED (the planner has not synced it into the
+  // checklist yet) states its own count; the bridge only knows rows the plan
+  // wrote. The row is still one pick weighing servings × grams, so the count is
+  // what separates one from two.
+  var own = Math.round(Number(g._planQty) || 0);
+  if (own > 1) return own;
   try {
     var bridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
     if (bridge && typeof bridge.planRowQty === 'function') {
@@ -2515,7 +2521,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         var gCatClr = _catColor(gCatKey);
         var gHasRealTags = (Array.isArray(g.tags) && g.tags.length > 0)
           || (typeof g.tags === 'string' && String(g.tags).trim() !== '');
-        var gRowHtml = '<div class="gp-item' + tierCls + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '"' + (g._derivedHydration ? ' data-gp-derived-hydration="1"' : '') + ' style="--gp-layer-color:' + lyr.color + '">' +
+        var gRowHtml = '<div class="gp-item' + tierCls + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '"' + (g._derivedHydration ? ' data-gp-derived-hydration="1"' : '') + (g._derivedPlanMeal ? ' data-gp-plan-meal="1"' : '') + ' style="--gp-layer-color:' + lyr.color + '">' +
           // The layer colour travels as a custom property (see the missing-item
           // row above) so the strip and its caption read ONE LAYERS entry
           // rather than a hand-written per-layer rule that can drift from it.
