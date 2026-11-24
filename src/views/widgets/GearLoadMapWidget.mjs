@@ -1665,10 +1665,7 @@ function subHtml(m, state) {
      tell whether the boxes they are looking at are things they chose or things
      a temperature was handed \u2014 which is the whole difference between advice
      and a record of their own kit. */
-  if (m.origin === 'simulator') {
-    out += '<span class="glm-origin">' + _esc(_t('widget.gearPack.loadmap.originSimulator',
-      'Projected by the Gear Optimizer \u2014 nothing here is ticked')) + '</span>';
-  }
+  // Origin banner hidden per UI request.
   /* ONE FACT PER SPAN, not one span per word: the strip is a single row at any
      width that has the room (`.glm-sub` wraps only when it does not), and two
      spans for a weight and its count made the row break between them at every
@@ -2239,7 +2236,7 @@ function listHtml(m, state) {
       '<span class="glm-sw" style="background:' + COLORS[r.zone] + '"></span>' +
       '<span class="glm-nm">' + _esc(r.name) + '</span>' +
       (r.ghost ? '<span class="glm-tag">' + _esc(_t('widget.gearPack.loadmap.ghost', 'not in closet')) + '</span>' : '') +
-      (r.source === 'default' ? '<span class="glm-tag is-guess">' + _esc(_t('widget.gearPack.loadmap.guessed', 'zone guessed')) + '</span>' : '') +
+      '' +
       (known ? '' : '<span class="glm-tag is-why">' + _esc(_t('widget.gearPack.loadmap.noWeightKnown', 'no weight known')) + '</span>') +
       '<span class="glm-wt' + (known ? '' : ' is-zero') + '">' + _esc(known ? fmtKg(r.weightG) : '0 g') + '</span></button>';
   }
