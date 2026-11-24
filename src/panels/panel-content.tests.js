@@ -669,6 +669,24 @@ function loadPanel(file, mockWindow, preloadFiles, exposeNames) {
     const gearKitSrc = readSrc(path.join(__dirname, '..', 'services', 'GearKit.mjs'), 'utf8');
     vm.runInContext(stripEsm(gearKitSrc), sandbox, { filename: 'GearKit.mjs' });
   }
+  // Inject the ONE owner of the category/subcategory enum (src/services/
+  // GearTaxonomy.mjs) whenever the loaded module consumes its bridge. The
+  // optimizer reads its matrix COLUMNS, the accessory filing subs (Head / Neck
+  // / Accessories) and `resolveCategory` from it, so a sandbox without the
+  // bridge silently measures the fallback literals instead of the shipped
+  // taxonomy — which is how the new subs first looked "missing", and why the
+  // fixture's "Sun Hat / Cap" never reached its Head column here. A caller
+  // that passes its own bridge still wins.
+  // Scoped to the optimizer on purpose: it is the panel whose MATRIX COLUMNS
+  // and filing subs are the taxonomy's, so this is where the shipped enum must
+  // be exercised. The other panel suites either pass their own bridge or
+  // measure their no-bridge fallback, and injecting here would silently
+  // rewrite those measurements.
+  if (path.basename(file) === 'GearOptimizerPanel.mjs' && !mock.window.GearTaxonomy
+      && !(mockWindow && mockWindow.__omitGearTaxonomy)) {
+    const taxSrc = readSrc(path.join(__dirname, '..', 'services', 'GearTaxonomy.mjs'), 'utf8');
+    vm.runInContext(stripEsm(taxSrc), sandbox, { filename: 'GearTaxonomy.mjs' });
+  }
   // Inject the ONE owner of the custom activity (js/custom-activity.mjs) whenever
   // the loaded module consumes it. The panels and the designer read the definition
   // through this module's frozen bridge (it is the only writer of the fact, and an
@@ -11137,7 +11155,9 @@ async function runTests() {
       // Gear Pack's row captions too — and it is the taxonomy subcategory
       // VALUE now as well (renamed from 'Camp Layer'), so one vocabulary
       // covers the layer, the column and the stored sub.
-      const seq = ['Accessories', 'Gloves', 'Active', 'Static', 'Shell', 'Bottom', 'Socks', 'Shoes'];
+      // Head and Neck come from the taxonomy's own subs list (one source of
+      // truth for the matrix columns), so the sequence is the owner's order.
+      const seq = ['Head', 'Neck', 'Accessories', 'Gloves', 'Active', 'Static', 'Shell', 'Bottom', 'Socks', 'Shoes'];
       let prev = -1;
       let ordered = thead.length > 0;
       for (let si = 0; si < seq.length; si++) {
@@ -11146,7 +11166,7 @@ async function runTests() {
         prev = pos;
       }
       t.assert(ordered,
-        'Clothing matrix columns ordered head → torso → legs → bottom (Acc, Gloves, Active, Static, Shell, Bottom, Socks, Shoes)');
+        'Clothing matrix columns ordered head → torso → legs → bottom (Head, Neck, Accessories, Gloves, Active, Static, Shell, Bottom, Socks, Shoes)');
     }
 
     // 1. The FULL matrix always renders — all 8 temperature groups × the 4
@@ -11976,8 +11996,10 @@ async function runTests() {
         const end = html.indexOf('</tr>', at);
         return (start === -1 || end === -1) ? '' : html.slice(start, end);
       };
-      const LAYER_ORDER = ['acc', 'gloves', 'active', 'static', 'shell', 'bottom', 'socks', 'shoes'];
-      const LAYER_LABEL = ['Accessories', 'Gloves', 'Active', 'Static', 'Shell', 'Bottom', 'Socks', 'Shoes'];
+      // Head / Neck / Accessories share the engine's `acc` role but are three
+      // columns now, so each one is sliced by its own position here.
+      const LAYER_ORDER = ['head', 'neck', 'acc', 'gloves', 'active', 'static', 'shell', 'bottom', 'socks', 'shoes'];
+      const LAYER_LABEL = ['Head', 'Neck', 'Accessories', 'Gloves', 'Active', 'Static', 'Shell', 'Bottom', 'Socks', 'Shoes'];
       const layerOffset = (row) => (/gop-cell-combo--act/.test(row.split('</td>')[1] || '') ? 2 : 1);
       const layerTd = (row, layer) => {
         const i = LAYER_ORDER.indexOf(layer);
@@ -12025,7 +12047,9 @@ async function runTests() {
       }
       // …and the five required layers still show their own band gear: the
       // scope narrows the ANSWER, it never displaces a direct hit.
-      for (const [layer, name] of [['acc', 'Sun Hat / Cap'], ['active', 'Sun Hoody'],
+      // The cap is filed Clothing > Head by the taxonomy's accessory split, so
+      // it draws in the Head column — the accessory role's first column.
+      for (const [layer, name] of [['head', 'Sun Hat / Cap'], ['active', 'Sun Hoody'],
         ['bottom', 'Trail Pants / Shorts'], ['socks', 'Ankle Liner Socks'], ['shoes', 'Trail Sandals']]) {
         t.assert(layerTd(warmRow, layer).indexOf(name) !== -1,
           'a REQUIRED layer still shows the gear you own for it (' + name + ')');
@@ -12079,7 +12103,7 @@ async function runTests() {
       const gapCloset = WARM_CLOSET.map((it) => (it.name === 'Sun Hat / Cap' ? NO_COVER : it));
       const gapTable = warmHtml({}, gapCloset);
       const gapRow = rowAt(gapTable, 'gt18', 'walk');
-      t.assert(layerTd(gapRow, 'acc').indexOf('cell-req-missing-slot') !== -1,
+      t.assert(layerTd(gapRow, 'head').indexOf('cell-req-missing-slot') !== -1,
         'a REQUIRED layer nothing covers is still reported as an unassigned slot');
       t.assert(layerTd(gapRow, 'gloves').indexOf('cell-req-missing-slot') === -1,
         'an OPTIONAL layer nothing covers is left as an honest empty cell, not a gap warning');
@@ -12092,10 +12116,10 @@ async function runTests() {
         return next === -1 ? rest : rest.slice(0, next);
       };
       const compact = warmHtml({ td_gop_view: 'compact' }, gapCloset);
-      const compactAcc = compactRow(compact, 'gt18|walk|acc');
+      const compactAcc = compactRow(compact, 'gt18|walk|acc:Head');
       const compactGloves = compactRow(compact, 'gt18|walk|gloves');
       t.assert(compactAcc !== '' && compactGloves !== '', 'both compact layer rows render (precondition)');
-      t.assert(compactAcc.indexOf('gop-compact-missing') !== -1 && /Accessories/.test(compactAcc),
+      t.assert(compactAcc.indexOf('gop-compact-missing') !== -1 && /Head/.test(compactAcc),
         'the compact card still says the uncovered REQUIRED layer is missing gear');
       t.assert(compactGloves.indexOf('gop-compact-missing') === -1 && compactGloves.indexOf('--row-color:var(--gop-red)') === -1,
         'the compact card never calls the optional Gloves row missing gear at 30 °C');
@@ -18217,8 +18241,14 @@ async function runTests() {
           + pctOfGauge(reuseGauge) + '% vs ' + pctOfGauge(withoutReuseGauge) + '% without it)');
       const reuseHeaderCounts = (reuseSlot.innerHTML.match(/<th[^>]*>.*?<span class="gop-col-count">(\d+)<\/span><\/th>/g) || [])
         .map((header) => Number((header.match(/gop-col-count">(\d+)/) || [])[1]));
-      t.assert(reuseHeaderCounts.length === 8 && reuseHeaderCounts.every((count) => count === 1),
-        'matrix column badges count the one visible chip per layer, including the reuse chip');
+      // Ten columns: the accessory role is split into Head / Neck / Accessories,
+      // and this closet's Buff is filed Neck — so its one chip is counted in
+      // exactly one of those three columns, never in all of them.
+      t.assert(reuseHeaderCounts.length === 10
+        && reuseHeaderCounts.filter((count) => count === 0).length === 2
+        && reuseHeaderCounts.filter((count) => count === 1).length === 8,
+        'matrix column badges count the one visible chip per layer, including the reuse chip (got '
+          + reuseHeaderCounts.join(',') + ')');
       reuseSlot.querySelector('#btn-open-sim-pack').dispatchEvent(evt('click', { target: reuseSlot.querySelector('#btn-open-sim-pack') }));
       const packBody = reuseSlot.querySelector('#summary-modal-items-list');
       const reusePackHtml = reuseSlot.innerHTML.slice(
@@ -20136,7 +20166,9 @@ async function runTests() {
         'no saved view → compact is the default (4 compact cards, matrix hidden)');
       // Mockup parity: one layer-row per Clothing column, "System" activity
       // tag, and ⚠️ missing-gear label on empty rows without a trailing +.
-      t.assert(slot2.querySelectorAll('.gop-compact-layer-row').length === 32,
+      // 4 activities × the taxonomy's 10 Clothing subs (Head and Neck are
+      // columns now, not folded into Accessories).
+      t.assert(slot2.querySelectorAll('.gop-compact-layer-row').length === 40,
         'compact renders one mockup layer-row per activity × Clothing column (got ' + slot2.querySelectorAll('.gop-compact-layer-row').length + ')');
       t.assert(/System/.test(allText(slot2.querySelector('.gop-compact-act-id'))),
         'activity tag reads "{icon} {label} System" like the mockup');
@@ -22080,7 +22112,7 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
       const at = html.indexOf(anchor);
       if (at === -1) return '';
       const row = html.slice(html.lastIndexOf('<tr', at), html.indexOf('</tr>', at));
-      const order = ['acc', 'gloves', 'active', 'static', 'shell', 'bottom', 'socks', 'shoes'];
+      const order = ['head', 'neck', 'acc', 'gloves', 'active', 'static', 'shell', 'bottom', 'socks', 'shoes'];
       const off = /gop-cell-combo--act/.test(row.split('</td>')[1] || '') ? 2 : 1;
       return row.split('</td>')[order.indexOf('shell') + off] || '';
     };
