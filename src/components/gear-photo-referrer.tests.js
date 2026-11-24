@@ -33,6 +33,18 @@ const SITES = [
   ['src/panels/GearClosetPanel.mjs', "'<img class=\"vis-photo-img\""],
   ['src/views/widgets/GearPackCore.mjs', "'<img class=\"' + _esc(cls)"],
   ['src/legacy/AllGearManagerComponent.mjs', '<img class="gear-thumb"'],
+  // The fullscreen "View image" overlay (gearClosetDialogs) and the edit
+  // dialog's own previews load the SAME remote photos — the overlay was the
+  // surface still reporting OpaqueResponseBlocking after the list ones were
+  // fixed, because its <img> lives in an overlay built once, outside every
+  // list renderer.
+  ['src/components/gearClosetDialogs.mjs', '<img id="preview-img-src"'],
+  // The closet DETAIL drawer's photo (the panel that shows the item's brand /
+  // category specifications) builds its <img> in innerHTML, so it had the same
+  // hotlink problem as the overlay.
+  ['src/components/gearClosetDialogs.mjs', '<img src="\' + safeImgSrc'],
+  ['src/components/GearEditDialog.html', '<img id="avatar-img-preview"'],
+  ['src/components/GearEditDialog.html', '<img id="popover-img-preview-img"'],
 ];
 
 const root = path.join(__dirname, '..', '..');
@@ -47,6 +59,16 @@ for (const [file, opening] of SITES) {
     file + ': the photo request carries no Referer (a hotlink-blocking CDN then returns the image, not ORB\'s HTML page)');
   assert(/decoding="async"/.test(tag),
     file + ': the image decodes off the main thread while it is fetched');
+}
+
+// The photo popover probes a URL on a DETACHED Image before showing it. That
+// probe is a cross-origin image request of its own, so it must not send Referer
+// either — otherwise a hotlink-blocking host fails the probe and the preview
+// reports "Couldn't load that image" for a perfectly good URL.
+{
+  const src = fs.readFileSync(path.join(root, 'src/components/GearEditDialog.html'), 'utf8');
+  assert(/probe\.referrerPolicy\s*=\s*'no-referrer'/.test(src),
+    'the photo popover probe carries no Referer');
 }
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

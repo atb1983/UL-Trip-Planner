@@ -3217,7 +3217,7 @@
               <div class="popover-anchor">
                 <button type="button" class="image-avatar-trigger" id="avatar-btn" title="Click to attach item photo" aria-haspopup="dialog" aria-expanded="false">
                   <span id="avatar-icon" style="font-size: 18px; ${avatarPreviewUrl ? 'display:none;' : ''}">📷</span>
-                  <img id="avatar-img-preview" src="${avatarPreviewUrl}" style="${avatarPreviewUrl ? 'display:block;' : 'display:none;'}" alt="Preview">
+                  <img id="avatar-img-preview" src="${avatarPreviewUrl}" style="${avatarPreviewUrl ? 'display:block;' : 'display:none;'}" alt="Preview" referrerpolicy="no-referrer" decoding="async">
                 </button>
 
                 <div class="popover-box" id="img-popover" style="left: 0; top: 52px;">
@@ -3227,7 +3227,7 @@
                   </div>
                   <input type="url" class="std-input" id="popover-img-url" value="${currentImg}" placeholder="https://…/photo.jpg" style="font-size: 12px;">
                   <div class="emc-img-preview" id="popover-img-preview" hidden>
-                    <img id="popover-img-preview-img" alt="Photo preview">
+                    <img id="popover-img-preview-img" alt="Photo preview" referrerpolicy="no-referrer" decoding="async">
                     <div class="emc-img-preview-empty" id="popover-img-empty" hidden>
                       <span class="emc-img-empty-emoji" id="popover-img-empty-emoji">📷</span>
                       <span class="emc-img-empty-label" id="popover-img-empty-label">No photo yet</span>
@@ -3691,6 +3691,12 @@
       // preview (token check) — older loads resolving late are ignored.
       const token = ++imgPreviewToken;
       const probe = new Image();
+      // The probe is a cross-origin image request in its own right: without
+      // this it sends the page's Referer, and an image CDN that rejects
+      // hotlinks answers with an HTML error page — which Chrome reports as
+      // OpaqueResponseBlocking and the preview then shows as a failure.
+      probe.referrerPolicy = 'no-referrer';
+      probe.decoding = 'async';
       probe.onload = () => {
         if (token !== imgPreviewToken) return;
         img.src = probe.src;

@@ -685,7 +685,11 @@ export function globalOpenGcDrawer(rowEl) {
       // break out of the src attribute (protocol guard above rejects the
       // rest of the schemes).
       var safeImgSrc = String(imgUrl).replace(/"/g, '&quot;');
-      gcdImg.innerHTML = '<img src="' + safeImgSrc + '" style="max-width:100%; max-height:100%; border-radius:8px;">';
+      // referrerpolicy: the item photo is usually a remote product image, and
+      // the hosts that matter (Decathlon, brand CDNs) answer a hotlinked
+      // request with an HTML 403 — which Chrome reports as
+      // OpaqueResponseBlocking and the drawer shows as no image at all.
+      gcdImg.innerHTML = '<img src="' + safeImgSrc + '" referrerpolicy="no-referrer" decoding="async" style="max-width:100%; max-height:100%; border-radius:8px;">';
     } else {
       gcdImg.innerHTML = '\uD83D\uDCE6';
     }
@@ -914,7 +918,7 @@ export function globalShowImagePreview(url, name, event) {
 
     overlay.innerHTML = `<div style="position: absolute; top: 20px; right: 25px; color: #fff; font-size: 32px; cursor: pointer; font-family: sans-serif; user-select: none;" onclick="this.parentNode.style.opacity='0'; this.parentNode.style.pointerEvents='none';">&times;</div>
         <div class="preview-img-wrapper" style="max-width: 85%; max-height: 80%; border-radius: 12px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.1); transform: scale(0.9); transition: transform 0.3s ease;">
-          <img id="preview-img-src" src="" alt="" style="max-width: 100%; max-height: 70vh; display: block; object-fit: contain;">
+          <img id="preview-img-src" src="" alt="" referrerpolicy="no-referrer" decoding="async" style="max-width: 100%; max-height: 70vh; display: block; object-fit: contain;">
         </div>
         <div id="preview-img-title" style="color: #fff; margin-top: 20px; font-family: 'Inter', sans-serif; font-size: 18px; font-weight: 600; text-shadow: 0 2px 4px rgba(0,0,0,0.5); text-align: center; padding: 0 20px;"></div>`;
 
