@@ -19456,11 +19456,11 @@ async function runTests() {
     // met rain/wind with no outer layer to answer it, because the shell lived
     // only on the ≤ 1 °C tier. The marker is where that decision is visible.
     t.assert(markerText('Clothing') === '2 tiers'
-      && markerTitle('Clothing').indexOf('≤ 4 °C → gloves + shell') !== -1
+      && markerTitle('Clothing').indexOf('≤ 11 °C → gloves + shell') !== -1
       && markerTitle('Clothing').indexOf('≤ 1 °C → static') !== -1,
       'Clothing states its two tiers and what each one adds');
     t.assert(markerText('Sleep') === '2 tiers'
-      && markerTitle('Sleep').indexOf('≤ 2 °C → top + bottom') !== -1,
+      && markerTitle('Sleep').indexOf('≤ 4 °C → top + bottom') !== -1,
       'Sleep states its own two tiers');
     t.assert(markerText('Shelter') === '1 tier'
       && markerTitle('Shelter').indexOf('≤ 1 °C → ground') !== -1,
@@ -22129,7 +22129,7 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
 
     const clear = renderWx('clear');
     // A clear day at 5-8 °C DOES offer the ordinary shell now — the ladder puts
-    // it on the ≤ 4 °C tier, so it is a required-tier answer rather than a
+    // it on the ≤ 11 °C tier, so it is a required-tier answer rather than a
     // weather pick. That makes the precondition "clear never reaches the STORM
     // shell", which is still exactly what the severity picks below have to add.
     t.assert(shellCell(clear).indexOf('Full Technical Shell') === -1,

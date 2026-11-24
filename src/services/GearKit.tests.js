@@ -897,7 +897,7 @@ function run() {
       'and names the role it adds');
     assert.equal(k.categoryAxisProfile('Cook & Hydration').tierAdds.join(', '), 'winter-fuel',
       'Cook & Hydration states its winter-fuel tier');
-    assert.equal(k.categoryAxisProfile('Sleep').tierTriggers.join(', '), '≤ 2 °C, ≤ 0 °C',
+    assert.equal(k.categoryAxisProfile('Sleep').tierTriggers.join(', '), '≤ 4 °C, < 0 °C',
       'Sleep states both of its tiers');
     assert.equal(k.categoryAxisProfile('Companion').baseLayers.join(','), 'dog,dog-sleep',
       'Companion declares both of its base roles (the pet pad is not a tier)');
