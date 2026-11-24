@@ -1906,6 +1906,19 @@ tester.group('only the Meal plan card folds, and its choice persists', (t) => {
   t.assert(html.indexOf('<button type="button" class="hnp-card-head"') === -1,
     'the head is still a label: clicking the title folds nothing');
 
+  // The folded spine is a FILLED bar with a centred chevron (user request
+  // 2026-11-24): an opaque rail like the dashboard's, not a transparent strip
+  // drawn by a thin outline.
+  const railCss = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.css'), 'utf8');
+  const foldedRail = (railCss.match(/\.hnp-card--plan\.is-collapsed \.hnp-card-rail\{[^}]*\}/) || [''])[0];
+  const baseRail = (railCss.match(/^\.hnp-card-rail\{[^}]*\}/m) || [''])[0];
+  t.assert(/background:var\(--surface-2/.test(foldedRail),
+    'the folded rail is an opaque bar, not a transparent strip');
+  t.assert(!/border:1px|border-left:/.test(foldedRail) && !/border-left:/.test(baseRail),
+    'neither the folded bar nor the open rail carries the thin hairline');
+  t.assert(/justify-content:center/.test(foldedRail),
+    'the chevron is vertically centred in the bar');
+
   // A stored closed choice reopens folded — the state is a preference, not a
   // session-only view choice.
   const closed = loadPanel({

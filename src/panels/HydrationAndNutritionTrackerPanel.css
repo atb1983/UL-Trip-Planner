@@ -137,7 +137,7 @@
    max-width transition is what makes the fold lateral; the body's display change
    keeps it out of the accessibility tree, exactly as aria-expanded promises. */
 .hnp-card--plan{position:relative;padding-right:30px;max-width:100%;transition:max-width .18s ease,padding .18s ease}
-.hnp-card-rail{position:absolute;top:0;right:0;bottom:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;width:24px;margin:0;padding:0;border:0;border-left:1px solid rgba(255,255,255,.04);border-radius:0 14px 14px 0;background:transparent;color:var(--text-tertiary,#64748b);font:inherit;cursor:pointer;opacity:.72;transition:background .15s ease,color .15s ease,opacity .15s ease}
+.hnp-card-rail{position:absolute;top:0;right:0;bottom:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;width:24px;margin:0;padding:0;border:0;border-radius:0 14px 14px 0;background:transparent;color:var(--text-tertiary,#64748b);font:inherit;cursor:pointer;opacity:.72;transition:background .15s ease,color .15s ease,opacity .15s ease}
 .hnp-card-rail:hover{background:rgba(255,255,255,.04);color:var(--text-secondary,#94a3b8);opacity:1}
 .hnp-card-rail:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px;opacity:1}
 .hnp-card-rail-ico{display:flex;align-items:center;justify-content:center;line-height:1;color:inherit;transition:transform .18s ease}
@@ -148,8 +148,12 @@
 .hnp-card--plan.is-collapsed{padding:0;max-width:44px;justify-self:start;min-height:190px}
 .hnp-card--plan.is-collapsed .hnp-card-head,
 .hnp-card--plan.is-collapsed .hnp-card-body{display:none}
-.hnp-card--plan.is-collapsed .hnp-card-rail{width:100%;border-left:0;border-radius:14px;padding-top:12px;justify-content:flex-start;gap:0;background:transparent;border:1px solid rgba(255,255,255,.06);color:var(--text-secondary,#94a3b8);opacity:1}
-.hnp-card--plan.is-collapsed .hnp-card-rail:hover{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1);color:var(--text-primary,#f8fafc)}
+/* Folded, the spine is a FILLED bar, not an outlined hairline: an opaque
+   surface like the dashboard's rails reads as a control at 44px wide, where a
+   transparent strip with a 1px border read as a divider. The chevron is centred
+   down the bar's height rather than sitting at its top edge. */
+.hnp-card--plan.is-collapsed .hnp-card-rail{width:100%;border:0;border-radius:14px;padding:0;justify-content:center;gap:0;background:var(--surface-2,#0f1624);color:var(--text-secondary,#94a3b8);opacity:1}
+.hnp-card--plan.is-collapsed .hnp-card-rail:hover{background:color-mix(in srgb,var(--surface-2,#0f1624) 82%,#ffffff);color:var(--text-primary,#f8fafc)}
 .hnp-card--plan.is-collapsed .hnp-card-rail-label{display:none}
 .hnp-card--plan.is-collapsed .hnp-card-rail-ico{transform:none}
 /* A coarse pointer gets a 40px rail (the full card height makes it a 40×190
