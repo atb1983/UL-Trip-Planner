@@ -6935,6 +6935,12 @@ function mountGearPackWidget(slotEl, props) {
             // clothing?"). Feeding both tiers to the selector is what makes
             // this a one-pick-per-layer decision instead of a per-item guess.
             if (!_autoIt || !_autoIt._badge) continue;
+            // A WEIGHTLESS ITEM IS NOT A PACK ANSWER (user request 2026-11-24:
+            // "gear optimizer → gear checklist. ignore elements that don't have
+            // weight (0)"). It used to be the LIGHTEST candidate, so the
+            // selector handed the layer a 0 g row and the real item dropped as
+            // the alternative — a recommendation that adds nothing to the load.
+            if (!(_gpGrams(_autoIt.weight) > 0)) continue;
             // GearKit's shared selector accepts mapped or raw records, but the
             // pack's canonical layer classifier also understands legacy
             // subcategory names. Project that layer explicitly so both
@@ -7007,6 +7013,11 @@ function mountGearPackWidget(slotEl, props) {
           var lName = lIt._name || lIt.name || lIt.item || '';
           var lPresent = _packedKeyHas(_listPresent, lName);
           var lIsBackpack = _isCarryItem(lIt);
+          // A WEIGHTLESS ROW IS NOT A CHECKLIST ROW (user request 2026-11-24).
+          // It may have won a layer by being 0 g; it carries no load data, so
+          // the list ignores it unless the user put it there themselves —
+          // PRESENCE is their statement and always wins.
+          if (!lPresent && lIt._badge && !(_gpGrams(lIt.weight) > 0)) continue;
           // Backpack is a first-class carry role, not an optional temperature-
           // rated clothing pick. If its stored bestFor metadata does not match
           // the current band, keep one owned Backpack row visible instead of
@@ -7119,6 +7130,9 @@ function mountGearPackWidget(slotEl, props) {
             for (var mci = 0; mci < missingItems.length; mci++) {
               var mciItem = missingItems[mci];
               if (!mciItem || !mciItem._layer) continue;
+              // Same rule for catalog gap-fill rows: a role answered by a row
+              // with no weight is a row that contributes 0 g to every total.
+              if (!(_typicalWeight(mciItem) > 0)) continue;
               _missingCandidates.push({
                 name: mciItem._name || mciItem.name || mciItem.item,
                 category: _catOfItem(mciItem),
