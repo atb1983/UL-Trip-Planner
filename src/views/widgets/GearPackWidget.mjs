@@ -6847,6 +6847,23 @@ function mountGearPackWidget(slotEl, props) {
           ? _gkStrategy.bandForTemp(wxCtx.tempLow != null ? wxCtx.tempLow : wxCtx.tempHigh)
           : null;
         var _sharedSelected = null;
+        // The SECTIONS (`category::sub`) the engine's picks landed in. Head /
+        // Neck / Accessories are ONE engine layer but THREE optimizer columns,
+        // so a per-LAYER pick may suppress only rows in its OWN section — see
+        // the guard below.
+        var _sharedSections = null;
+        var _subsCache = {};
+        var _subsOf = function (cat) {
+          if (!_subsCache[cat]) {
+            var tx = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
+            _subsCache[cat] = (tx && typeof tx.subs === 'function') ? (tx.subs(cat) || []) : [];
+          }
+          return _subsCache[cat];
+        };
+        var _sectionKey = function (row) {
+          var cat = _catOfItem(row);
+          return cat + '::' + (_rowSub(row, false, _subsOf(cat)) || '');
+        };
         if (_gkStrategy && typeof _gkStrategy.selectStrategyItems === 'function' && _sharedBand) {
           var _autoCandidates = [];
           for (var aci = 0; aci < filtered.length; aci++) {
@@ -6874,6 +6891,14 @@ function mountGearPackWidget(slotEl, props) {
             });
           }
           _sharedSelected = {};
+          _sharedSections = {};
+          var _rowsByName = {};
+          for (var _rbn = 0; _rbn < filtered.length; _rbn++) {
+            var _rbnIt = filtered[_rbn];
+            if (!_rbnIt) continue;
+            var _rbnName = _rbnIt._name || _rbnIt.name || _rbnIt.item;
+            if (_rbnName && !_rowsByName[_rbnName]) _rowsByName[_rbnName] = _rbnIt;
+          }
           var _sharedPicks = _gkStrategy.selectStrategyItems({
             mode: currentStrategy,
             tempKey: _sharedBand,
@@ -6887,7 +6912,14 @@ function mountGearPackWidget(slotEl, props) {
           });
           for (var spi = 0; spi < _sharedPicks.length; spi++) {
             var _sharedName = _sharedPicks[spi] && (_sharedPicks[spi]._name || _sharedPicks[spi].name || _sharedPicks[spi].item);
-            if (_sharedName) _sharedSelected[_sharedName] = true;
+            if (!_sharedName) continue;
+            _sharedSelected[_sharedName] = true;
+            // …and the ROW it picked, so its own FILING decides the section.
+            // A pick the closet cannot name (a catalog suggestion) states no
+            // section and suppresses nothing — exactly the optimizer's rule,
+            // where a catalog chip sits in its column beside the owned ones.
+            var _sharedSrc = _rowsByName[_sharedName];
+            if (_sharedSrc) _sharedSections[_sectionKey(_sharedSrc)] = true;
           }
         }
         var _carryRecommended = false;
@@ -6933,7 +6965,23 @@ function mountGearPackWidget(slotEl, props) {
           // Recommended mode applies. A tiered row the selection did not pick
           // is an ALTERNATIVE, so it drops to OPTIONAL and the guard below
           // withholds it. One matcher, one selection, both surfaces.
-          if (lIt._badge === _tierWord('RECOMMENDED') && _sharedSelected &&
+          // ONE PICK PER SECTION, NOT PER LAYER (user report 2026-11-24: "the
+          // gear optimizer recommends a clothing → neck accessory, static item
+          // as well however in the gear checklist shows different
+          // recommendations and missing data"). Head / Neck / Accessories are
+          // ONE engine layer but THREE optimizer columns, and each owned
+          // accessory is its column's answer. A per-layer pick named one of
+          // them, and this guard then withheld the other — the checklist lost
+          // a row the optimizer was still drawing. A row is an ALTERNATIVE only
+          // when the engine's pick landed in its OWN section.
+          // Only the ACCESSORY layer is column-split (Head / Neck /
+          // Accessories). Every other layer keeps the per-layer rule exactly as
+          // it was: their one column IS the layer, so a pick in the layer is a
+          // pick in the section (and, e.g., a second Bivy in a Tent-picked
+          // Shelter group is still the alternative it always was).
+          var _lSection = _layer(lIt).cls === 'acc' ? _sectionKey(lIt) : null;
+          var _pickInSection = _lSection === null || !!(_sharedSections && _sharedSections[_lSection]);
+          if (lIt._badge === _tierWord('RECOMMENDED') && _sharedSelected && _pickInSection &&
               !_sharedSelected[lName] && !lPresent && !lIsBackpack) {
             lIt._badge = _tierWord('OPTIONAL');
           }
@@ -6941,7 +6989,7 @@ function mountGearPackWidget(slotEl, props) {
           // automatic one-per-layer recommendation. Without this guard, an
           // unticked compatible alternative could not remain beside the pick
           // even when the user had already added it to the trip checklist.
-          if (lIt._badge === _tierWord('OPTIONAL') && _sharedSelected && !_sharedSelected[lName] && !lPresent) continue;
+          if (lIt._badge === _tierWord('OPTIONAL') && _sharedSelected && _pickInSection && !_sharedSelected[lName] && !lPresent) continue;
           if (lIt._badge === _tierWord('OPTIONAL') && _layer(lIt).cls === 'carry' && !lPresent) {
             if (_presentCarry || _carryRecommended) continue;
             _carryRecommended = true;

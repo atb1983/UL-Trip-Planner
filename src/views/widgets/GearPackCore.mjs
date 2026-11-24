@@ -6088,6 +6088,19 @@ function _scanTripTemps(dayArr, draft) {
     if (sub.indexOf('sock') >= 0) return LAYERS.socks;
     if (sub.indexOf('shoe') >= 0 || sub.indexOf('footwear') >= 0 || sub.indexOf('boot') >= 0 || sub.indexOf('trail') >= 0) return LAYERS.shoes;
     if (sub.indexOf('glove') >= 0 || sub.indexOf('mitten') >= 0) return LAYERS.gloves;
+    // The Clothing accessory FILING subs are the engine's ONE `acc` role —
+    // `GearKit.layerFor` maps 'head' / 'neck' / 'accessories' from its own
+    // table. The pack had rules for 'accessor' but none for Head or Neck, so
+    // THOSE items were classified by their NAME: "Blue Hat Bennie - Merino"
+    // and "Blue Neck Warmer Merino" hit the `merino` token and became ACTIVE
+    // layers. The checklist then had no accessory answer while the optimizer
+    // kept drawing the Head and Neck columns (user report 2026-11-24: "the
+    // gear optimizer recommends a clothing → neck accessory, static item as
+    // well however in the gear checklist shows different recommendations and
+    // missing data — we need 1 source of truth"). ANCHORED tokens: 'Headlamp'
+    // is Essentials' own sub, not headwear.
+    if (/(^|>)\s*head\s*$/i.test(sub) || sub.indexOf('head protection') >= 0) return LAYERS.accessory;
+    if (/(^|>)\s*neck\s*$/i.test(sub)) return LAYERS.accessory;
     // Sleep clothing + sleep accessories: the pack's own roles ('top' is one of
     // the engine's Sleep layers; the Sleep 'Accessories' sub is not a bag).
     if (sub.indexOf('accessor') >= 0) return LAYERS.accessory;
