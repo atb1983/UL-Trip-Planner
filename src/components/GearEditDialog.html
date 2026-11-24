@@ -188,8 +188,7 @@
      stacked vertically and the Auto-Fill button blew out to full width
      instead of hugging its label (AGENTS.md §5.2). Content-fit dialog
      controls opt out here; explicit per-control widths (.image-avatar-
-     trigger 44px, .link-attach-chip 44px, .advanced-toggle-bar 100%)
-     still win via higher specificity. */
+     trigger 44px, .link-attach-chip 44px) still win via higher specificity. */
   .edit-modal-card button { width: auto; margin: 0; }
 
   .edit-modal-card .cat-pill {
@@ -792,76 +791,14 @@
 
 
 
-  .edit-modal-card .advanced-toggle-bar {
+  /* Usage & details fields — temperature, activity, tags and notes. The
+     collapsible bar that used to hide them is gone (user request: it is no
+     longer needed), so these are simply the dialog's optional fields and are
+     always visible. */
+  .edit-modal-card .usage-details-fields {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    /* Two text lines keep this well past the 44px touch target at 8px. */
-    padding: 8px 12px;
-    background: rgba(255, 255, 255, 0.02);
-    border: 1px dashed var(--border-mockup, rgba(255, 255, 255, 0.08));
-    border-radius: var(--radius, 12px);
-    cursor: pointer;
-    transition: all 0.2s ease;
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--text-secondary, #94a3b8);
-    user-select: none;
-    width: 100%;
-    text-align: left;
-  }
-
-  .edit-modal-card .advanced-toggle-bar:hover {
-    background: rgba(255, 255, 255, 0.05);
-    color: var(--text-primary, #f8fafc);
-    border-color: var(--border-strong, rgba(255, 255, 255, 0.12));
-  }
-
-  .edit-modal-card .adv-toggle-main{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;flex:1;}
-  .edit-modal-card .adv-toggle-title{font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);}
-  .edit-modal-card .adv-toggle-optional{font-weight:500;color:var(--text-tertiary,#64748b);font-size:10px;}
-  .edit-modal-card .adv-toggle-arrow{flex:0 0 auto;font-size:12px;line-height:1;color:var(--text-tertiary,#64748b);transition:transform .2s ease;}
-  .edit-modal-card .advanced-toggle-bar[aria-expanded="true"] .adv-toggle-arrow{transform:rotate(180deg);}
-  /* Per-section count badges on the Usage & details toggle (temp / activity /
-     tags / notes) so the user sees what's been filled without opening the
-     drawer. Shown as a compact summary line, especially when collapsed. */
-  .edit-modal-card .adv-toggle-badges {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    flex-wrap: wrap;
-    min-width: 0;
-    margin: 0;
-  }
-  .edit-modal-card .adv-toggle-badges[hidden] {
-    display: none;
-  }
-  .edit-modal-card .adv-badge {
-    background: rgba(6, 182, 212, 0.14);
-    border: 1px solid rgba(6, 182, 212, 0.3);
-    color: var(--text-primary, #f8fafc);
-    border-radius: 999px;
-    padding: 2px 8px;
-    font-size: 10px;
-    font-weight: 700;
-    line-height: 1.5;
-    white-space: nowrap;
-    /* Real-data badges can be long; cap + ellipsis instead of stretching
-       the toggle bar on narrow dialogs. */
-    max-width: 150px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .edit-modal-card .advanced-drawer {
-    display: none;
     flex-direction: column;
     gap: 10px;
-    animation: fadeIn 0.25s ease;
-  }
-
-  .edit-modal-card .advanced-drawer.open {
-    display: flex;
   }
   /* Summary chips + focused pickers (gear edit UX density pass) */
   .edit-modal-card .emc-picker-summary-row{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;}
@@ -1383,8 +1320,6 @@
     .edit-modal-card .emc-url-visit,
     .edit-modal-card .weight-popover-chip,
     .edit-modal-card .weight-pill,
-    .edit-modal-card .advanced-toggle-bar,
-    .edit-modal-card .adv-toggle-arrow,
     .edit-modal-card .std-input,
     .edit-modal-card .tag-suggest-btn,
     .edit-modal-card .btn-primary { transition-duration: 0.01ms !important; }
@@ -1395,8 +1330,7 @@
     .edit-modal-card .tag-suggest-btn:hover,
     .edit-modal-card .btn-primary:hover:not(:disabled) { transform: none; }
     .edit-modal-card .temp-pill.active { transform: none; }
-    .edit-modal-card .popover-box,
-    .edit-modal-card .advanced-drawer { animation: none !important; }
+    .edit-modal-card .popover-box { animation: none !important; }
   }
   @media (max-width: 560px) {
     .edit-modal-card .item-name-row { flex-wrap: wrap; }
@@ -1693,69 +1627,6 @@
     return valid;
   };
 
-  /**
-   * Paint the collapsed Usage & details toggle's summary badges. Only
-   * non-default values are shown: "Any temp"/"Any activity" are the empty
-   * state, so a brand-new item keeps a clean toggle until the user fills
-   * something optional.
-   */
-  const globalSyncEditGearAdvBadges = function () {
-    const topDoc = window.parent?.document || document;
-    const box = topDoc.getElementById('adv-toggle-badges');
-    if (!box) return;
-    const esc = (v) => (globalEscapeEditGearTag
-      ? globalEscapeEditGearTag(v)
-      : String(v == null ? '' : v));
-    const ACTIVITY_LABELS = { any: 'Any activity', walk: 'Walking', hiking: 'Hiking', cycling: 'Cycling', running: 'Running' };
-    // Custom activity pills carry the user's own name — resolve it live so
-    // the summary badge shows the real label, not a placeholder.
-    //
-    // The ONE owner (js/custom-activity.mjs) via its frozen bridge; this file is an
-    // INLINED include and cannot `import` (PR-SEP-91). The old comment here said
-    // "keep all three in sync" — that was the finding: three readers of two stores,
-    // each deciding the precedence itself, and this one preferring the flat key
-    // while HistoryPanel preferred the JSON. The precedence now lives with the owner,
-    // so there is nothing left to keep in sync.
-    const customActName = (() => {
-      if (typeof window === 'undefined' || !window.CustomActivity
-          || typeof window.CustomActivity.read !== 'function') return '';
-      try {
-        const custom = window.CustomActivity.read();
-        return custom ? String(custom.name || '').trim() : '';
-      } catch (_) { return ''; }
-    })();
-    // Fit the bar: show the first two values, collapse the rest to +N.
-    const compact = (labels) => {
-      const shown = labels.slice(0, 2).join(', ');
-      return labels.length > 2 ? shown + ' +' + (labels.length - 2) : shown;
-    };
-    const tempLabels = Array.from(topDoc.querySelectorAll('.temp-pills-grid .temp-pill.active'))
-      .filter(p => p.getAttribute('data-temp') !== 'any')
-      .map(p => _tempLabel(p.getAttribute('data-temp')));
-    const actLabels = Array.from(topDoc.querySelectorAll('.activity-pills-row .act-pill.active'))
-      .filter(p => p.getAttribute('data-act') !== 'any')
-      .map(p => {
-        const id = p.getAttribute('data-act');
-        if (id === 'custom') return customActName || 'Custom';
-        return ACTIVITY_LABELS[id] || id;
-      });
-    const tagLabels = Array.isArray(window._editingGearItemData && window._editingGearItemData.tags)
-      ? window._editingGearItemData.tags.map(t => String(t == null ? '' : t).trim()).filter(Boolean)
-      : [];
-    const notesEl = topDoc.getElementById('edit-gear-desc');
-    const notesText = notesEl ? String(notesEl.value || '').replace(/\s+/g, ' ').trim() : '';
-    const badges = [];
-    if (tempLabels.length) badges.push('<span class="adv-badge">🌡️ ' + esc(compact(tempLabels)) + '</span>');
-    if (actLabels.length) badges.push('<span class="adv-badge">🏔️ ' + esc(compact(actLabels)) + '</span>');
-    if (tagLabels.length) badges.push('<span class="adv-badge"># ' + esc(compact(tagLabels)) + '</span>');
-    if (notesText) {
-      const snippet = notesText.length > 18 ? notesText.slice(0, 18) + '…' : notesText;
-      badges.push('<span class="adv-badge">📝 ' + esc(snippet) + '</span>');
-    }
-    box.innerHTML = badges.join('');
-    box.hidden = badges.length === 0;
-  };
-
   const globalRenderEditGearTags = function () {
     const topDoc = window.parent?.document || document;
     const tagDisplay = topDoc.getElementById('edit-gear-tags-display');
@@ -1772,10 +1643,6 @@
         ${globalEscapeEditGearTag(tag)} <button type="button" class="tag-remove-btn" data-tag="${globalEscapeEditGearTag(tag)}" aria-label="Remove tag ${globalEscapeEditGearTag(tag)}">✕</button>
       </div>
     `).join('');
-    // Tag count is part of the Optional Specs badges (add/remove both flow
-    // through this renderer, and the initial render on open covers temp /
-    // activity / notes too since they are already in the DOM).
-    globalSyncEditGearAdvBadges();
   };
 
   const globalHandleEditGearTagInput = function (event) {
@@ -3608,18 +3475,10 @@
             <span class="bp-spec-hint" id="bp-spec-hint">${_bpZoneLine(bpComfortKgVal) ? _bpZoneLine(bpComfortKgVal) + ' · <span class="bp-zone-sub">used for trip advisories</span>' : 'ℹ️ Used for trip advisories — e.g. whether your kit fits the pack or exceeds its recommended comfort load.'}</span>
           </div>
 
-          <!-- 7. Usage & details: optional fields live in a collapsed drawer
-               so the required essentials fit in one calm view. -->
-          <button type="button" class="advanced-toggle-bar" id="advanced-toggle-trigger"
-                  aria-expanded="false" aria-controls="advanced-drawer">
-            <span class="adv-toggle-main">
-              <span class="adv-toggle-title">${_uiText('gear.edit.usageDetails', 'Usage & details')}</span>
-              <span class="adv-toggle-optional">${_uiText('gear.edit.usageDetailsHint', 'Optional — temperature, activity, tags, notes')}</span>
-            </span>
-            <span class="adv-toggle-badges" id="adv-toggle-badges" hidden></span>
-            <span class="adv-toggle-arrow" id="adv-toggle-arrow" aria-hidden="true">▾</span>
-          </button>
-          <div class="advanced-drawer" id="advanced-drawer">
+          <!-- 7. Usage & details: the optional fields (temperature, activity,
+               tags, notes) are always visible — the disclosure bar that used
+               to collapse them was removed (user request). -->
+          <div class="usage-details-fields">
 
             <!-- Best for temp + Best for activity share one row (user request:
                  put the two pickers next to each other, as Category &
@@ -3731,19 +3590,6 @@
     });
 
     const topDoc = window.parent?.document || document;
-
-    // Usage & details is a real disclosure: collapsed by default so the
-    // essential fields fit in one view. The button owns its state and the
-    // drawer's `.open` class; aria-expanded stays in lockstep for AT.
-    const advToggle = topDoc.getElementById('advanced-toggle-trigger');
-    const advDrawer = topDoc.getElementById('advanced-drawer');
-    if (advToggle && advDrawer) {
-      advToggle.addEventListener('click', () => {
-        const open = !advDrawer.classList.contains('open');
-        advDrawer.classList.toggle('open', open);
-        advToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      });
-    }
 
     // Scoped event listeners wiring inside the mounted modal
     const togglePopover = (popoverId, event) => {
@@ -4533,7 +4379,6 @@
         const tempInput = topDoc.getElementById('edit-gear-best-temp');
         const groupEl = topDoc.querySelector('.temp-pills-grid');
         if (groupEl) window.globalToggleGearMultiPill(groupEl, tempVal, tempInput);
-        globalSyncEditGearAdvBadges();
         if (typeof syncTempActivitySummaries === 'function') syncTempActivitySummaries();
         _gearFieldsTouched = true;
       });
@@ -4545,13 +4390,10 @@
         const actInput = topDoc.getElementById('edit-gear-best-activity');
         const groupEl = topDoc.querySelector('.activity-pills-row');
         if (groupEl) window.globalToggleGearMultiPill(groupEl, actVal, actInput);
-        globalSyncEditGearAdvBadges();
         if (typeof syncTempActivitySummaries === 'function') syncTempActivitySummaries();
         _gearFieldsTouched = true;
       });
     });
-
-    // Usage & details is collapsed by default; its disclosure wiring lives above.
 
     const magicWandBtn = topDoc.getElementById('magic-wand-trigger');
     if (magicWandBtn) {
@@ -4654,7 +4496,6 @@
       };
       notesInputEl.addEventListener('input', () => {
         _gearFieldsTouched = true;
-        globalSyncEditGearAdvBadges();
         growNotes();
       });
       growWhenLaidOut();
@@ -4692,7 +4533,6 @@
             if (!window.globalSplitGearMultiValue(input.value).includes('any')) window.globalToggleGearMultiPill(groupEl, 'any', input);
           }
         }
-        globalSyncEditGearAdvBadges();
         if (typeof syncTempActivitySummaries === 'function') syncTempActivitySummaries();
         _gearFieldsTouched = true;
         e.stopPropagation();
@@ -4778,9 +4618,6 @@
 
     globalRenderEditGearTags();
     window.globalRenderEditGearTagSuggestions();
-    // Initial badge state (edit mode: pre-filled temp/activity/tags/notes) is
-    // covered by the globalSyncEditGearAdvBadges() call inside the tag
-    // renderer above — it reads all four sections, not just tags.
     // The temperature picker is available for EVERY category (user request
     // 2026-11-23), so opening an item never hides the field or clears the
     // rating it already stored.
