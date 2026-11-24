@@ -8923,6 +8923,39 @@ async function runTests() {
       'sun hat is not offered as the beanie match');
   });
 
+  await tester.group('an owned beanie answers the headwear role once — no second beanie row', (t) => {
+    // User report: a 4 °C running trip listed BOTH "Blue Hat Bennie - Merino"
+    // (the owned pick) and a second beanie — a "Warm Beanie" gap-fill that the
+    // pack then matched to the owned "Greenish Beanie". The optimizer names one
+    // item per role; the pack must too. The cause was the name list: "Bennie"
+    // (the reader's own spelling) and a bare "hat" were not headwear, so the
+    // coverage scan believed the role was empty and asked for another beanie.
+    const sb = buildSandbox({
+      gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'running', tempLow: 4, tempHigh: 6 }),
+        'td_gear_closet': JSON.stringify([
+          { name: 'Blue Hat Bennie - Merino', category: 'Clothing 🧥', subcategory: 'Clothing>Accessories', bestForTemp: 'range2_5', bestForActivity: 'running', weight: 38 },
+          { name: 'Greenish Beanie', category: 'Clothing 🧥', subcategory: 'Clothing>Accessories', bestForTemp: 'range8_12', bestForActivity: 'running', weight: 49 },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    t.assert(html.indexOf('data-gp-item="Blue Hat Bennie - Merino"') !== -1,
+      'the owned hat is the headwear answer (got ' + html.indexOf('Bennie') + ')');
+    t.assert(html.indexOf('data-gp-missing="Warm Beanie"') === -1,
+      'no second beanie prompt for a role the owned pick already fills');
+    t.assert(html.indexOf('Greenish Beanie') === -1,
+      'and the substitute twin is not drawn either');
+    const headwearRows = (html.match(/data-gp-(?:item|missing)="[^"]*(?:Bennie|Beanie)/g) || []);
+    t.assert(headwearRows.length === 1,
+      'exactly one headwear row is named (got ' + headwearRows.length + ': ' + headwearRows.join(', ') + ')');
+  });
+
   await tester.group('Swap into a missing slot renders in the Active-Trip context (no lastApiResult)', (t) => {
     // Repro (user report): in the Active Trip, window.lastApiResult is null
     // (a Plan-Trip dashboard global), so _applySwap pushed the replacement

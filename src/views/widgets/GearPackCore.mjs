@@ -6433,9 +6433,13 @@ function _scanTripTemps(dayArr, draft) {
     // band's Sun Hat / Cap requirement accepts any owned headwear.
     if (cls === 'accessory') {
       if (lyr.cls !== 'accessory') return false;
-      var isWarmHat = nm.indexOf('beanie') >= 0 || nm.indexOf('warm hat') >= 0 || nm.indexOf('toque') >= 0 || nm.indexOf('thermal hat') >= 0 || nm.indexOf('knit hat') >= 0 || nm.indexOf('winter hat') >= 0;
+      // "Bennie" is how a reader's own merino hat is spelled (user report:
+      // "Blue Hat Bennie - Merino"), and a bare "hat" is headwear at a warm
+      // band. The name list must recognize both, or the scan reports a gap
+      // the owned pick already fills and the pack names a second beanie.
+      var isWarmHat = nm.indexOf('beanie') >= 0 || nm.indexOf('bennie') >= 0 || nm.indexOf('warm hat') >= 0 || nm.indexOf('toque') >= 0 || nm.indexOf('thermal hat') >= 0 || nm.indexOf('knit hat') >= 0 || nm.indexOf('winter hat') >= 0;
       if (band == null || band <= 1) return isWarmHat;
-      return isWarmHat || nm.indexOf('sun hat') >= 0 || nm.indexOf('cap') >= 0 || nm.indexOf('buff') >= 0 || nm.indexOf('neck gaiter') >= 0;
+      return isWarmHat || nm.indexOf('sun hat') >= 0 || /\bhat\b/.test(nm) || nm.indexOf('cap') >= 0 || nm.indexOf('buff') >= 0 || nm.indexOf('neck gaiter') >= 0;
     }
     // Backpack-as-gear: an owned backpack (explicit flag or carry-layer
     // classification via _isCarryItem) satisfies the carry recommendation —
@@ -7942,7 +7946,7 @@ function _scanTripTemps(dayArr, draft) {
       if (lyr.cls === 'shoes' || nm.indexOf('shoe') >= 0 || nm.indexOf('boot') >= 0 || nm.indexOf('runner') >= 0) hasShoes = true;
       if (lyr.cls === 'socks' || nm.indexOf('sock') >= 0) hasSocks = true;
       if (lyr.cls === 'gloves' || nm.indexOf('glove') >= 0 || nm.indexOf('mitten') >= 0 || nm.indexOf('mitt') >= 0) hasGloves = true;
-      var warmHat = nm.indexOf('beanie') >= 0 || nm.indexOf('warm hat') >= 0 || nm.indexOf('toque') >= 0 || nm.indexOf('thermal hat') >= 0 || nm.indexOf('knit hat') >= 0 || nm.indexOf('winter hat') >= 0;
+      var warmHat = nm.indexOf('beanie') >= 0 || nm.indexOf('bennie') >= 0 || nm.indexOf('warm hat') >= 0 || nm.indexOf('toque') >= 0 || nm.indexOf('thermal hat') >= 0 || nm.indexOf('knit hat') >= 0 || nm.indexOf('winter hat') >= 0;
       // "Any headwear" for the milder bands — MUST stay in lockstep with
       // _satisfiesLayer('accessory')'s warm-band acceptance (which includes
       // 'neck gaiter'). Before this, an owned Neck Gaiter / Buff left the
@@ -7951,7 +7955,7 @@ function _scanTripTemps(dayArr, draft) {
       // missed the 'neck gaiter' token that the stricter match accepts
       // (audit fix). Sub-freezing bands are unaffected: they require
       // hasWarmHat, not hasAcc.
-      if (warmHat || nm.indexOf('sun hat') >= 0 || nm.indexOf('buff') >= 0 || nm.indexOf('neck gaiter') >= 0 || /\bcap\b/.test(nm)) hasAcc = true;
+      if (warmHat || nm.indexOf('sun hat') >= 0 || /\bhat\b/.test(nm) || nm.indexOf('buff') >= 0 || nm.indexOf('neck gaiter') >= 0 || /\bcap\b/.test(nm)) hasAcc = true;
       if (warmHat) hasWarmHat = true;
       if (lyr.cls === 'insulation' || nm.indexOf('puffy') >= 0 || nm.indexOf('down') >= 0 || nm.indexOf('fleece') >= 0) hasInsulation = true;
       if (lyr.cls === 'shell' || nm.indexOf('shell') >= 0 || nm.indexOf('rain') >= 0 || nm.indexOf('waterproof') >= 0) hasShell = true;
