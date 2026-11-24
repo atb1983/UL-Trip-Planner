@@ -8017,12 +8017,25 @@ function _scanTripTemps(dayArr, draft) {
       if (!it) continue;
       var nm = ((it.name || it.item || '') + ' ' + (it.category || '')).toLowerCase();
       var lyr = _layer(it);
-
+      // A worn role may confirm its own word by NAME, never another worn
+      // role's (WORN_ROLE_CLS — the same guard `_satisfiesLayer` carries).
+      // Without it a socks item named "Water shoes socks" marked shoes as
+      // PRESENT here, so the shoes gap row was never built while the match
+      // above correctly refused to badge the socks as shoes: Clothing
+      // rendered with no Shoes section and no recommendation for it (user
+      // report 2026-11-24: "why Shoes aren't recommended???").
+      //
+      // And the ROLE is the tie to the requirement, not a word anywhere in the
+      // list: a Companion "Dog Booties" or an Essentials boot-spike sits in
+      // another category, so it cannot answer Clothing's shoes row. The flags
+      // therefore ask the SAME question the match does (`_satisfiesLayer`) —
+      // category guard, worn-role guard — instead of carrying a second, looser
+      // name test that only the presence scan believes.
       if (lyr.cls === 'active' || nm.indexOf('shirt') >= 0 || nm.indexOf('hoody') >= 0 || nm.indexOf('base') >= 0 || nm.indexOf('merino') >= 0) hasActive = true;
       if (lyr.cls === 'bottom' || nm.indexOf('pant') >= 0 || nm.indexOf('short') >= 0 || nm.indexOf('legging') >= 0 || nm.indexOf('trouser') >= 0) hasBottom = true;
-      if (lyr.cls === 'shoes' || nm.indexOf('shoe') >= 0 || nm.indexOf('boot') >= 0 || nm.indexOf('runner') >= 0) hasShoes = true;
-      if (lyr.cls === 'socks' || nm.indexOf('sock') >= 0) hasSocks = true;
-      if (lyr.cls === 'gloves' || nm.indexOf('glove') >= 0 || nm.indexOf('mitten') >= 0 || nm.indexOf('mitt') >= 0) hasGloves = true;
+      if (_satisfiesLayer(it, 'shoes', null, 'Clothing')) hasShoes = true;
+      if (_satisfiesLayer(it, 'socks', null, 'Clothing')) hasSocks = true;
+      if (_satisfiesLayer(it, 'gloves', null, 'Clothing')) hasGloves = true;
       var warmHat = nm.indexOf('beanie') >= 0 || nm.indexOf('bennie') >= 0 || nm.indexOf('balaclava') >= 0 || nm.indexOf('warm hat') >= 0 || nm.indexOf('toque') >= 0 || nm.indexOf('thermal hat') >= 0 || nm.indexOf('knit hat') >= 0 || nm.indexOf('winter hat') >= 0;
       // "Any headwear" for the milder bands — MUST stay in lockstep with
       // _satisfiesLayer('accessory')'s warm-band acceptance (which includes

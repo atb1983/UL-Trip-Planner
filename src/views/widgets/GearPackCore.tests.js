@@ -2598,12 +2598,48 @@ async function runTests() {
         ]),
       },
     });
-    const rows = api._detectMissingMandatory([], { tempHigh: 10, tempLow: 4, rain: 0, precip: '0%' }, { activity: 'hiking' }) || [];
+    const wx = { tempHigh: 10, tempLow: 4, rain: 0, precip: '0%' };
+    const rows = api._detectMissingMandatory([], wx, { activity: 'hiking' }) || [];
     const shoeRow = rows.filter((r) => r && r._layer && r._layer.cls === 'shoes')[0];
     t.assert(!!shoeRow, 'precondition: the trip requires shoes');
     t.assert(!!shoeRow && !shoeRow._closetMatch,
       'an owned pair of socks leaves the shoes row missing (got '
         + ((shoeRow && shoeRow._closetMatch && shoeRow._closetMatch.name) || 'no match') + ')');
+
+    // …and the row must still be IN THE PLAN when the same closet is passed as
+    // the scan's items (which is how the pack calls it). The presence flags
+    // used to read the raw name, so the socks item above set hasShoes: the
+    // match refused to badge it (the guard) and the gap row was never built —
+    // Clothing rendered with no Shoes section at all (user report 2026-11-24:
+    // "why Shoes aren't recommended???").
+    const closet = [
+      { name: 'Water shoes socks', category: 'Clothing', subcategory: 'Clothing>Socks', weight: 40 },
+      { name: 'Blue Socks Five Finger', category: 'Clothing', subcategory: 'Clothing>Socks', weight: 40 },
+      { name: 'Merino Baselayer', category: 'Clothing', subcategory: 'Clothing>Active Layer', weight: 150 },
+      { name: 'Hiking Pants', category: 'Clothing', subcategory: 'Clothing>Bottoms', weight: 300 },
+    ];
+    const scanned = api._detectMissingMandatory(closet, wx, { activity: 'hiking' }) || [];
+    t.assert(scanned.some((r) => r && r._layer && r._layer.cls === 'shoes'),
+      'a socks item named "Water shoes socks" leaves the Shoes gap row in the plan');
+    t.assert(!scanned.some((r) => r && r._layer && r._layer.cls === 'socks'),
+      'while the owned socks answer their own layer');
+
+    // A real shoe still counts: no gap row beside it.
+    const withShoes = closet.concat([{ name: 'Trail Running Shoes', category: 'Clothing', subcategory: 'Clothing>Shoes', weight: 620 }]);
+    const covered = api._detectMissingMandatory(withShoes, wx, { activity: 'hiking' }) || [];
+    t.assert(!covered.some((r) => r && r._layer && r._layer.cls === 'shoes'),
+      'an owned pair of shoes answers the layer — no second Shoes recommendation');
+
+    // Footwear in ANOTHER category is that category's gear, not the human's
+    // shoes row: a Companion "Dog Booties" (or a boot-related Essential) used
+    // to set hasShoes from its name alone and hide the Shoes recommendation.
+    const otherCats = closet.concat([
+      { name: 'Dog Booties', category: 'Companion', weight: 120 },
+      { name: 'Boot Spikes', category: 'Essentials', weight: 90 },
+    ]);
+    const otherRows = api._detectMissingMandatory(otherCats, wx, { activity: 'hiking' }) || [];
+    t.assert(otherRows.some((r) => r && r._layer && r._layer.cls === 'shoes'),
+      'dog booties and boot spikes outside Clothing leave the human Shoes row in the plan');
   });
 
   await tester.group('_detectMissingMandatory: ONE headwear row per Accessories subcategory', (t) => {
