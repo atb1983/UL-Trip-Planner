@@ -2342,12 +2342,11 @@ const run = async () => {
     ok(m.packName === 'Kestrel 48', 'the caller\'s pack is the bag the map names');
     ok(m.comfortG === 14000, 'with its comfort load, so the verdict is measured not withheld');
 
-    /* HONESTY. The same geometry is drawn for both populations, so nothing on
-       screen distinguishes advice from a record of the reader's own kit. */
+    /* Provenance is retained on the model, but the banner is hidden in the UI per request. */
     ok(m.origin === 'simulator', 'a projected model says it is projected');
     ok(w.buildModel().origin === 'checklist', 'and the ticked one says it is the checklist');
     const ph = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both' });
-    ok(/Projected by the Gear Optimizer/.test(ph), 'and the dialog STATES the provenance on open');
+    ok(!/Projected by the Gear Optimizer/.test(ph), 'the projected provenance banner is hidden in the UI');
     ok(/class="glmpack-item"/.test(ph), 'the projected rows are actually drawn as items');
 
     /* The empty state must not send a simulator reader to a panel they never
