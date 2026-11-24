@@ -135,7 +135,7 @@
             '<div class="lunar-illum-copy"><strong data-bind="lunar-illumination">--%</strong> <span data-i18n="dashboard.widget.lunar.illuminated">illuminated</span><div class="lunar-illum-bar" role="progressbar" aria-label="' + _t('dashboard.widget.lunar.illuminationAria', 'Moon illumination') + '" aria-valuemin="0" aria-valuemax="100" data-bind="lunar-illum-bar"><i class="lunar-illum-bar-fill" data-bind="lunar-illum-bar-fill" style="width:0%"></i></div></div>'+
             '<div class="lunar-stargazing" data-bind="lunar-stargazing">Good for stargazing</div>'+
           '</div>'+
-          '<div class="lunar-next-card">'+
+          '<div class="lunar-next-card" hidden>'+
             '<div class="lunar-next-label" data-i18n="dashboard.widget.lunar.nextTransition">Next transition</div>'+
             '<div class="lunar-next" data-bind="lunar-next">—</div>'+
           '</div>'+
