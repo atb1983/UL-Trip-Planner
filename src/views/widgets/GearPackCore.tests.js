@@ -2399,6 +2399,15 @@ async function runTests() {
     // point of retiring the duplicate.
     const ALLOWED = ['carry\u0000'];
     const CASES = [
+      // Head and Neck are the Clothing accessory FILING subs, and the engine's
+      // bySub table answers `acc` for both. A 'Merino' in the ITEM'S NAME used
+      // to win in the pack (→ active), so the checklist lost the beanie and
+      // neck warmer the optimizer still drew in their own columns (user report
+      // 2026-11-24: "the gear optimizer recommends a clothing → neck
+      // accessory, static item as well however the gear checklist shows
+      // different recommendations and missing data").
+      ['Clothing', 'Head', 'Blue Hat Bennie - Merino'],
+      ['Clothing', 'Neck', 'Blue Neck Warmer Merino'],
       ['Clothing', 'Accessories', 'Sun Hat / Cap'],
       ['Clothing', 'Gloves', 'Light Gloves / Liners'],
       ['Clothing', 'Active Layer', 'Long Sleeve T-Shirt'],
