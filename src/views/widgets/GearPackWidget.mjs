@@ -1240,6 +1240,31 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     return null;
   }
 
+  // The item a SWAP trigger names is the item the user SEES in that row — not
+  // always the catalog name of the recommendation row it lives in. A
+  // recommendation the closet answers is displayed as the OWNED item, so the
+  // drawer must open on that item, with that item's weight and subcategory; it
+  // used to open on the catalog name and a 0 g weight (user report 2026-11-24:
+  // "here it should say the same item I'm trying to swap"). Resolution order is
+  // what the user can see: a pack row, then the closet record, then the
+  // recommendation itself.
+  function _resolveSwapSource(name, filtered, missingItems) {
+    if (!name) return null;
+    var hit = _findFilteredItem(name, filtered);
+    if (hit) return hit;
+    try {
+      var closet = _getAllClosetItems() || [];
+      for (var ci = 0; ci < closet.length; ci++) {
+        if (closet[ci] && (closet[ci].name || closet[ci].item || '') === name) return closet[ci];
+      }
+    } catch (_) {}
+    for (var mi = 0; mi < (missingItems || []).length; mi++) {
+      var m = missingItems[mi];
+      if (m && (m._name === name || m.name === name)) return m;
+    }
+    return null;
+  }
+
   // Normalize a pack item into the GearEditDialog payload shape (the dialog
   // reads item/name, brand, category, subcategory, weight, description,
   // imageUrl/photo, url, tags). Pack items carry the closet fields already;
@@ -9016,10 +9041,7 @@ function mountGearPackWidget(slotEl, props) {
       var missSwapBtn = e.target.closest('[data-gp-missing-swap]');
       if (missSwapBtn) {
         var msName = missSwapBtn.getAttribute('data-gp-missing-swap') || '';
-        var msItem = null;
-        for (var msi = 0; msi < missingItems.length; msi++) {
-          if (missingItems[msi] && missingItems[msi]._name === msName) { msItem = missingItems[msi]; break; }
-        }
+        var msItem = _resolveSwapSource(msName, filtered, missingItems);
         // The swap button lives INSIDE the item-details popover — close it
         // before the drawer opens (user: swap must hide the item details).
         _closeDetailPopovers(slotEl);
@@ -9325,14 +9347,8 @@ function mountGearPackWidget(slotEl, props) {
       if (missingSwapBtn) {
         var msName = missingSwapBtn.getAttribute('data-gp-missing-swap');
         if (msName) {
-          var msItem = null;
-          for (var mi = 0; mi < (missingItems || []).length; mi++) {
-            if (missingItems[mi] && missingItems[mi]._name === msName) {
-              msItem = missingItems[mi];
-              break;
-            }
-          }
-          if (!msItem) msItem = { _name: msName, name: msName, category: 'Clothing' };
+          var msItem = _resolveSwapSource(msName, filtered, missingItems)
+            || { _name: msName, name: msName, category: 'Clothing' };
           // Swap inside the item-details popover — close it first (user).
           _closeDetailPopovers(slotEl);
           _openSwapDrawer(slotEl, msItem, filtered, wxCtx);

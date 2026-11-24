@@ -2327,7 +2327,14 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
                 // unowned rows keep the purple NOT-IN-CLOSET badge instead.
                 (match ? '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> In your closet</span>' : ''),
               actionsHtml:
-                '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-missing-swap="' + _esc(m._name) + '">' + _giIco('swap') + ' Swap</button>' +
+                // The swap opens the item THIS row shows. A recommendation the
+                // closet answers is displayed as the owned item (`match`), so
+                // the trigger carries that item's name — the catalog name opened
+                // the drawer on a 0 g item the user never sees (user report
+                // 2026-11-24: "here it should say the same item I'm trying to
+                // swap"). An unmatched recommendation still names the catalog
+                // pick, which is exactly what its row says.
+                '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-missing-swap="' + _esc(match ? (match.name || match.item) : m._name) + '">' + _giIco('swap') + ' Swap</button>' +
                 (match ? '<button type="button" class="pack gp-dpa gp-dpa-pack" data-gp-pack="' + _esc(match.name || match.item) + '" data-gp-pack-cat="' + _esc(match.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(match.weight || 0)) + '">&#128229; Pack</button>' : (opts.canCreateCloset === false ? '' : '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-action="open-gear-closet">' + _esc(_tt('widget.gearpack.addToCloset', '+ Add to Closet')) + '</button>'))
             }) +
           '</div>' +
