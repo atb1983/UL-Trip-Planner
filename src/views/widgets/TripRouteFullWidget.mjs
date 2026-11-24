@@ -1135,7 +1135,16 @@
           try { draft = _readDraftForRoute(); } catch (_) { draft = null; }
           var wData = null;
           try { wData = (typeof window !== 'undefined' && window._weatherData) ? window._weatherData : null; } catch (_) { wData = null; }
-          html = TDC.renderTrailSunWarningHtml({ draft: draft || {}, env: { weatherData: wData } }) || '';
+          // The inspector's row is the LAST-HOUR warning, not the card's
+          // six-hour heads-up: hours of light left only restate the plan, so
+          // the row appears inside the final hour and names the golden hour
+          // the walker is in by then (user request 2026-11-24).
+          html = TDC.renderTrailSunWarningHtml({
+            draft: draft || {},
+            env: { weatherData: wData },
+            maxSunsetLeftMins: 60,
+            goldenHourNote: true
+          }) || '';
         }
       } catch (_) { html = ''; }
       sunEl.innerHTML = html;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeCompanionReadiness, renderCompanionCardHtml, collectCompanionParams, TripDialerCompanionCard } from './TripDialerCompanionCard.mjs';
+import { computeCompanionReadiness, renderCompanionCardHtml, collectCompanionParams, renderTrailSunWarningHtml, TripDialerCompanionCard } from './TripDialerCompanionCard.mjs';
 
 // The collector reads the app's canonical browser sources (window.localStorage,
 // the weather bridge, the trip-state helper). The unit tests stub `window` so
@@ -1423,6 +1423,33 @@ test('TripDialerCompanionCard: mid-day is neither window — the card adds nothi
   const evening = sunWindowHtml(SUN_DAY, '2026-09-18T16:30:00', { weatherData: caseWeather({}) });
   assert.match(evening.html, /Sunset 20:40 · 4h 10m left/,
     'and returns once the evening is close');
+});
+
+test('TripDialerCompanionCard: the Trip Route row waits for the last hour and names golden hour', () => {
+  const at = (nowIso) => withWindow(onTrailWindow(SUN_DAY), () => renderTrailSunWarningHtml({
+    draft: { ...READY_DRAFT, startDate: '2026-09-18T08:00' },
+    now: nowIso,
+    env: { onTrail: true, weatherData: caseWeather({}) },
+    maxSunsetLeftMins: 60,
+    goldenHourNote: true,
+  }));
+
+  assert.doesNotMatch(at('2026-09-18T17:00:00'), /br-ot-sun/,
+    '3h 40m of light is not a warning: the Trip Route row waits for the last hour (user request 2026-11-24)');
+  const lastHour = at('2026-09-18T19:45:00');
+  assert.match(lastHour, /Sunset 20:40 · 55m left · golden hour/,
+    'inside the last hour the deadline names the golden hour it sits on');
+  assert.match(lastHour, /br-ot-sun/, 'and the row itself is the same daylight row');
+
+  // The shared on-trail card keeps its six-hour heads-up: the tighter window
+  // and the golden-hour note belong to the surfaces that ask for them.
+  const card = withWindow(onTrailWindow(SUN_DAY), () => renderTrailSunWarningHtml({
+    draft: { ...READY_DRAFT, startDate: '2026-09-18T08:00' },
+    now: '2026-09-18T16:30:00',
+    env: { onTrail: true, weatherData: caseWeather({}) },
+  }));
+  assert.match(card, /Sunset 20:40 · 4h 10m left/, 'the six-hour heads-up is unchanged');
+  assert.doesNotMatch(card, /golden hour/, 'and it does not add the golden-hour note');
 });
 
 test('TripDialerCompanionCard: a trip still in the future shows no daylight countdown', () => {

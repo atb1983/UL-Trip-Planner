@@ -8281,6 +8281,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialerCompanion.trailProgressAria': '{pct} percent of the route covered',
     'dashboard.widget.tripDialerCompanion.trailNext': 'Next',
     'dashboard.widget.tripDialerCompanion.trailSunset': 'Sunset {time} · {left} left',
+    'dashboard.widget.tripDialerCompanion.trailGoldenHour': 'golden hour',
     // Sun windows (user request): while the sun is still down and rises within
     // the next 90 min the card states the sunrise + the temperatures + what to
     // do with the cool hours; the same three facts ride the sunset row once the
@@ -19680,6 +19681,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialerCompanion.trailProgressAria': '{pct} por ciento de la ruta cubierta',
     'dashboard.widget.tripDialerCompanion.trailNext': 'Siguiente',
     'dashboard.widget.tripDialerCompanion.trailSunset': 'Puesta {time} · {left} restante',
+    'dashboard.widget.tripDialerCompanion.trailGoldenHour': 'hora dorada',
     // Ventanas solares (ver el bloque EN).
     'dashboard.widget.tripDialerCompanion.trailSunrise': 'Amanecer {time} — en {left}',
     'dashboard.widget.tripDialerCompanion.trailSunriseCool': 'la mejor ventana para avanzar es la primera luz',

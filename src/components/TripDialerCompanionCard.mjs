@@ -909,13 +909,19 @@ function _tdccHasHeadlamp() {
   return false;
 }
 
-function _buildTrailSunRows(draft, daylight, wData, nowMins, nowMs) {
+function _buildTrailSunRows(draft, daylight, wData, nowMins, nowMs, opts) {
+  opts = opts || {};
+  // A host may want a TIGHTER window than the card's six-hour heads-up (the
+  // Trip Route inspector asks for the last hour only). Default is the card's
+  // own constant, so every existing caller keeps its behaviour.
+  var maxLeft = (typeof opts.maxSunsetLeftMins === 'number' && isFinite(opts.maxSunsetLeftMins))
+    ? opts.maxSunsetLeftMins : SUN_ROW_MAX_LEFT_MINS;
   var _sunRowsRelevant = !_tripStartsAfterToday(draft, nowMs);
   var sunEvent = _sunRowsRelevant ? _trailSunEvent(daylight, wData, nowMins) : null;
   var daylightHtml = '';
   var sunIsUp = !(daylight && !daylight.polar && daylight.sunriseMins != null && daylight.nowMins < daylight.sunriseMins);
   var sunNotSet = !(daylight && !daylight.polar && daylight.sunsetMins != null && typeof daylight.nowMins === 'number' && daylight.nowMins >= daylight.sunsetMins);
-  var sunRowNearEnough = !!(daylight && (daylight.leftMins == null || daylight.leftMins <= SUN_ROW_MAX_LEFT_MINS));
+  var sunRowNearEnough = !!(daylight && (daylight.leftMins == null || daylight.leftMins <= maxLeft));
   if (_sunRowsRelevant && sunRowNearEnough && daylight && !daylight.polar && daylight.sunsetMins != null && sunIsUp && sunNotSet && daylight.leftMins != null && daylight.leftMins > 0) {
     var tone = 'ok', leftTxt = _trailDuration(daylight.leftMins);
     if (daylight.leftMins != null && daylight.leftMins < 45) tone = 'crit';
@@ -923,6 +929,12 @@ function _buildTrailSunRows(draft, daylight, wData, nowMins, nowMs) {
     var sunsetTxt = _tdccT('dashboard.widget.tripDialerCompanion.trailSunset', 'Sunset {time} · {left} left', {
       time: _trailClock(daylight.sunsetMins), left: leftTxt
     });
+    // The final hour before sunset IS the golden hour. A host that asked for
+    // the last-hour window can name it, so the deadline doubles as the light
+    // advice (user request 2026-11-24).
+    if (opts.goldenHourNote && daylight.leftMins <= 60) {
+      sunsetTxt += ' \u00b7 ' + _tdccT('dashboard.widget.tripDialerCompanion.trailGoldenHour', 'golden hour');
+    }
     if (sunEvent && sunEvent.kind === 'sunset') {
       var _sunTail = _trailTempTail(sunEvent, 'low');
       var _overnight = !!_overnightTrip(draft);
@@ -945,7 +957,7 @@ function _buildTrailSunRows(draft, daylight, wData, nowMins, nowMs) {
       var sunTotal = (typeof daylight.sunsetMins === 'number' && typeof daylight.sunriseMins === 'number')
         ? (daylight.sunsetMins - daylight.sunriseMins) : 0;
       if (sunTotal > 0) sunPct = Math.max(0, Math.min(100, Math.round((daylight.leftMins / sunTotal) * 100)));
-      else sunPct = Math.max(0, Math.min(100, Math.round((daylight.leftMins / SUN_ROW_MAX_LEFT_MINS) * 100)));
+      else sunPct = Math.max(0, Math.min(100, Math.round((daylight.leftMins / maxLeft) * 100)));
     }
     daylightHtml = '<div class="br-ot-sun' + (tone === 'ok' ? ' ok' : (tone === 'crit' ? ' crit' : '')) + '">'
       + '<div class="br-ot-sun-main"><span aria-hidden="true">🌇</span> '
@@ -977,7 +989,10 @@ export function renderTrailSunWarningHtml(params) {
   var nowMins = _trailNowMins(nowMs);
   var progress = _trailProgress(draft);
   var daylight = _trailDaylight(draft, progress, nowMs);
-  var rows = _buildTrailSunRows(draft, daylight, wData, nowMins, nowMs);
+  var rows = _buildTrailSunRows(draft, daylight, wData, nowMins, nowMs, {
+    maxSunsetLeftMins: params.maxSunsetLeftMins,
+    goldenHourNote: params.goldenHourNote
+  });
   return (rows.sunriseHtml || '') + (rows.daylightHtml || '');
 }
 
