@@ -453,6 +453,24 @@ function run() {
       'and the name answers any sub inside that same category');
     assert.equal(pair('Shelter', 'spare socks and a windbreaker'), 'Shelter ⛺|',
       "a description's words never refile the row's own group");
+
+    // ── classifyItemName — a stored row's own NAME ──────────────────────
+    // The name-only half of the same table, used to re-file a row that says
+    // "nothing more specific" (Other, no sub). It must not invent a filing
+    // for a name whose answer is itself Other.
+    {
+      const named = (name) => {
+        const p = t.classifyItemName(name);
+        return p ? (p.category + '|' + p.subcategory) : null;
+      };
+      assert.equal(named('Dark Blue Kiprun Wind 900 UL Windbreaker running jacket foldable Decathlon'),
+        CL + '|' + CL + '>Shell', 'a windbreaker name files Clothing > Shell on its own');
+      assert.equal(named('Merino Wool Socks'), CL + '|' + CL + '>Socks', 'and any other garment the table names');
+      assert.equal(named('Kindle e-reader'), null, 'a name whose answer is Other declines — nothing to move it to');
+      assert.equal(named('Silicone Waterproof Shoe Covers'), null, 'so does a shoe cover');
+      assert.equal(named('Something Totally Unknown'), null, 'and a name the table does not know');
+      assert.equal(named(''), null, 'an empty name never answers');
+    }
     const shoeCoverPair = pair('Silicone Waterproof Shoe Covers');
     assert.ok(shoeCoverPair && shoeCoverPair.indexOf('Other 📦|') === 0,
       'a shoe cover is not a shoe — it files under Other (got ' + shoeCoverPair + ')');
