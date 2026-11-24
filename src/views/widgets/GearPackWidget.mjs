@@ -6336,9 +6336,16 @@ function mountGearPackWidget(slotEl, props) {
     // mode key is device-wide and can be re-written elsewhere, which used to
     // flip a confirmed pack's list underneath it on the next mount.
     if (!_recBypass && _recLock && _recLock.locked && _recLock.strategy) currentStrategy = _recLock.strategy;
-    // The strategy is part of the basis: a started trip keeps the list it was
-    // packed from even if the device-wide mode key moved elsewhere.
-    else if (!_recBypass && _tripLive && _recInputs && _recInputs.strategy) currentStrategy = _recInputs.strategy;
+    // The strategy is part of the basis: a STARTED trip keeps the list it was
+    // packed from even if the device-wide mode key moved elsewhere — but only
+    // then. `_tripLive` also answers for a shell that reports 'deployed' before
+    // departure (and for a frozen plan), while the phase is still pre-deploy:
+    // the chip is ENABLED there (the lock is phase-based), so the recorded
+    // mode silently overrode every pick and the chip snapped back to it on
+    // each re-mount (user report 2026-11-24: "I cannot change it", with the
+    // pack not confirmed). A pre-deploy list is the user's to choose.
+    else if (!_recBypass && _tripLive && _gpTripPhase() !== 'pre-deploy'
+             && _recInputs && _recInputs.strategy) currentStrategy = _recInputs.strategy;
     // Unlocked: remember what this render is planning against, so the NEXT
     // confirmation freezes exactly what the user is looking at.
     try { gearPackRememberRecommendationInputs(wxCtx, currentStrategy, { freezeOnce: _tripLive }); } catch (_) {}
