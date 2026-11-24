@@ -6393,6 +6393,15 @@ async function runTests() {
     t.assert(html.indexOf('data-gp-item="Sun Hoody"') !== -1,
       'owned Sun Hoody is a real pack row (closet union, not a duplicate recommendation)');
     const card = slot._card;
+    // The trigger names the item the ROW shows: the catalog pick when nothing
+    // is owned, the owned item when the closet answers the recommendation (see
+    // the source pin below). User report 2026-11-24: a promoted recommendation
+    // opened the drawer on the catalog name with a 0 g weight.
+    t.assert(html.indexOf('data-gp-missing-swap="Thermal Gloves / Wind Mitts"') !== -1,
+      'an unmatched recommendation swaps its catalog pick, the name its row states');
+    const renderSrcSwap = fs.readFileSync(path.join(__dirname, 'GearPackRender.mjs'), 'utf8');
+    t.assert(renderSrcSwap.indexOf("data-gp-missing-swap=\"' + _esc(match ? (match.name || match.item) : m._name)") !== -1,
+      'a promoted recommendation swaps the OWNED item it displays, not the catalog name');
     const swapTarget = {
       closest: function (sel) {
         if (sel === '[data-gp-missing-swap]') {
@@ -9763,6 +9772,29 @@ async function runTests() {
       'the preselected pick is still shown in the Selected card');
     t.assert(overlay.querySelector('[data-gp-apply]').disabled === false,
       'and Replace stays enabled with it');
+  });
+
+  await tester.group('Swap source is the item the row shows, not the catalog name it came from', (t) => {
+    // User report 2026-11-24: a recommendation row displayed as the OWNED item
+    // opened the drawer with "Cycling Shoes ... 0 g · Clothing" — the catalog
+    // name, not the 60 g shoe the row was showing. The trigger now carries the
+    // displayed item's name and this resolver opens the drawer on the closet
+    // record, so the weight and the subcategory are the item's own.
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_closet': JSON.stringify([
+          { name: 'Flip-Flops - Homemade red shoes', category: 'Clothing', subcategory: 'Clothing>Shoes', weight: 60 },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const owned = sb.sandbox._resolveSwapSource('Flip-Flops - Homemade red shoes', [], []);
+    t.assert(owned && owned.name === 'Flip-Flops - Homemade red shoes' && Number(owned.weight) === 60,
+      'the OWNED item is the swap source, with its real weight (got ' + JSON.stringify(owned) + ')');
+    t.assert(owned && String(owned.subcategory) === 'Clothing>Shoes',
+      'and its subcategory, so the subcategory chip has a shelf to narrow by');
+    t.assert(sb.sandbox._resolveSwapSource('Cycling Shoes', [], []) === null,
+      'a catalog name the closet does not hold is never invented into an owned row');
   });
 
   await tester.group('Gear Picker: the subcategory chip narrows to the item own shelf (and sits last)', (t) => {
