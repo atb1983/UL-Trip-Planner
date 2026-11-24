@@ -46,6 +46,19 @@ if (apiOverviewRendererStart < 0 || apiOverviewRendererEnd < 0) {
 }
 const apiOverviewRenderer = component.slice(apiOverviewRendererStart, apiOverviewRendererEnd);
 
+// Developer-only Garmin key must not pad the "API keys ready" denominator:
+// a normal user can configure only OpenWeather/NASA/OpenRouteService, so the
+// old 4-provider total read as a permanently missing key. ONE usable list now
+// feeds the condensed stat, the quick-jump chip, the side-nav badge, the
+// overview cards, and the right-inspector panel.
+checkPresent(component, 'function usableApiKeyInfos()', 'one user-scoped API provider list');
+checkPresent(component, "if (info && info.keyName === 'garmin') return isDev;", 'garmin key is dev-gated in the usable list');
+checkPresent(renderer, 'var totalKeys = usableKeyInfos.length;', 'condensed API-key total counts usable providers');
+checkPresent(renderer, 'var setKeys = usableKeyInfos.filter(', 'condensed API-key numerator counts usable providers');
+checkPresent(component, 'var configured = usableKeyInfos.filter(', 'side-nav API-key count counts usable providers');
+checkPresent(apiOverviewRenderer, '${usableApiKeyInfos().map(function (info) {', 'API overview renders the usable provider list');
+checkPresent(component, 'getInfo: function () { return usableApiKeyInfos(); },', 'right-inspector API panel reads the usable provider list');
+
 [
   ['<section class="pref-condensed-hero"', 'canonical condensed hero'],
   ['class="pref-condensed-stats"', 'condensed summary stats'],
