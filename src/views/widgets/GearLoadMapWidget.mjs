@@ -1040,6 +1040,23 @@ function setMinimalOn(on) {
   } catch (_) { /* no storage */ }
 }
 
+var VIEW_ANGLE_KEY = 'td_glm_view_angle';
+function readViewAngle() {
+  try {
+    var v = (typeof globalThis !== 'undefined' && globalThis.localStorage)
+      ? globalThis.localStorage.getItem(VIEW_ANGLE_KEY) : null;
+    return (v === 'front' || v === 'angled' || v === 'side') ? v : '';
+  } catch (_) { return ''; }
+}
+function saveViewAngle(name) {
+  try {
+    if (typeof globalThis !== 'undefined' && globalThis.localStorage &&
+        (name === 'front' || name === 'angled' || name === 'side')) {
+      globalThis.localStorage.setItem(VIEW_ANGLE_KEY, name);
+    }
+  } catch (_) { /* no storage */ }
+}
+
 function packSceneHtml(m, state) {
   /* ONE source for the box: the JS constants are pushed into the CSS custom
      properties, so the layout maths and the CSS geometry cannot describe
@@ -1058,7 +1075,7 @@ function packSceneHtml(m, state) {
 
   var minimal = !!(state && state.minimal);
   var zoneLabels = minimal ? false : zoneLabelsOn();
-  var view = minimal ? 'front' : DEFAULT_VIEW;
+  var view = minimal ? 'front' : (readViewAngle() || DEFAULT_VIEW);
   var heatOn = minimal ? false : (state && state.heat === true);
   var out = '<div class="glmpack' + (minimal ? ' glm--minimal' : '') + '" data-mode="' + (minimal ? 'inside' : state.mode) + '" data-zone-labels="' +
     (zoneLabels ? '1' : '0') + '"' + (heatOn ? ' data-heat="1"' : '') + '>';
@@ -3915,7 +3932,7 @@ function _wire(hostRoot) {
      0.15) so the level readout stays a believable number, and far enough in to
      be worth a gesture without losing the pack's edges off the stage. */
   var ZOOM_TAP = 1.8;
-  var initialView = state.minimal ? 'front' : DEFAULT_VIEW;
+  var initialView = state.minimal ? 'front' : (readViewAngle() || DEFAULT_VIEW);
   var orbit = { yaw: VIEWS[initialView].ry, pitch: VIEWS[initialView].rx, zoom: 1 };
   /* `requestAnimationFrame` where it exists, a macrotask where it does not (the
      headless harness has none), so coalescing is never the reason something
@@ -4201,6 +4218,7 @@ function _wire(hostRoot) {
     var v = VIEWS[name];
     if (!v) return;
     setOrbit({ yaw: v.ry, pitch: v.rx, zoom: orbit.zoom });
+    if (!state.minimal) saveViewAngle(name);
     var st = root.querySelector('[data-orbit-status]');
     if (st) {
       st.textContent = _t('widget.gearPack.loadmap.viewStatus',
@@ -4210,7 +4228,7 @@ function _wire(hostRoot) {
     }
   }
   function resetView() {
-    var base = state.minimal ? 'front' : DEFAULT_VIEW;
+    var base = state.minimal ? 'front' : (readViewAngle() || DEFAULT_VIEW);
     setViewAngle(base);
     setOrbit({ yaw: VIEWS[base].ry, pitch: VIEWS[base].rx, zoom: 1 });
   }
@@ -4400,6 +4418,9 @@ function _wire(hostRoot) {
         state.tab = 'pack';
         setViewAngle('front');
         orbit.yaw = VIEWS.front.ry; orbit.pitch = VIEWS.front.rx;
+      } else {
+        var restored = readViewAngle() || DEFAULT_VIEW;
+        if (VIEWS[restored]) { orbit.yaw = VIEWS[restored].ry; orbit.pitch = VIEWS[restored].rx; }
       }
       try { render(); } catch (_) { /* keep current view */ }
     });
