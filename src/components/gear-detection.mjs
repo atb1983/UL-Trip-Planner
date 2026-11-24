@@ -166,6 +166,19 @@
       tags: [],
       regex: /\bbag\b/i
     },
+    {
+      // PERSONAL ELECTRONICS ARE NOT POWER. A Bluetooth headband, speaker or
+      // pair of earbuds carries no headlamp and no cable, so it fell through to
+      // whatever the CSV's own category happened to map to (user report
+      // 2026-11-22: "HeadBand With Speaker Bluetooh … maybe this one can be
+      // imported as others → electronics"). Its own sub under Other, placed
+      // BEFORE the Clothing headwear rule so a smart headband is electronics
+      // rather than a hat, and before the Headlamp rule so a lamp/charger still
+      // files as power.
+      category: 'Other 📦', subCategory: 'Electronics', weightType: 0,
+      tags: ['electronics'],
+      regex: /speaker|bluetooth|bluetooh|blue ?tooth|headphone|earphone|earbud|airpod|headset|soundbar|\bradio\b|mp3 player|e-?reader|kindle|power ?bank|powercore|battery pack|electric pump|air pump/i
+    },
     // Clothing is split by subcategory (first match wins): Shell / Bottoms /
     // Socks / Shoes / Gloves / Accessories, with Active Layer as the base
     // catch-all for generic garments — mirrors the dialog's Clothing subs.
@@ -206,13 +219,29 @@
       regex: /gloves?|mittens?/i
     },
     {
+      category: 'Clothing 🧥', subCategory: 'Head', weightType: 1, bestForTemp: 'range8_12',
+      tags: ['clothing', 'insulation'],
+      // The head half of the accessory role: hats, beanies, caps. Filed under
+      // Clothing › Head so the closet, the edit dialog and the pack group name
+      // where the item is worn; the engine's `acc` requirement is unchanged.
+      regex: /\bhats?\b|beanie|bennie|\bcaps?\b|balaclava|headband|visor|toque/i
+    },
+    {
+      category: 'Clothing 🧥', subCategory: 'Neck', weightType: 1, bestForTemp: 'range8_12',
+      tags: ['clothing', 'insulation'],
+      // Neckwear. "Neck gaiter" is read here — the shoe-cover typo it is often
+      // confused with is a different garment, and the gaiters rule above is
+      // scoped to footwear.
+      regex: /\bbuffs?\b|neck gaiter|neck warmer|bandana|scarves?|scarfs?|snood/i
+    },
+    {
       category: 'Clothing 🧥', subCategory: 'Accessories', weightType: 1, bestForTemp: 'range8_12',
       tags: ['clothing', 'insulation'],
       // Eyewear is a clothing accessory (the same filing GearKit's `acc` layer
       // and the sun-gated Sunglasses row use), so sunglasses must not fall
       // through to 'Other' and render the pack's "Accessory · Detail" caption
       // (user report: "Red Sunglasses" should be Clothing > Accessories).
-      regex: /hat|\bcaps?\b|beanie|balaclava|\bbuff\b|neck gaiter|visor|sunglass|shades?|goggles?|eyewear|\bglasses\b/i
+      regex: /sunglass|shades?|goggles?|eyewear|\bglasses\b/i
     },
     {
       category: 'Clothing 🧥', subCategory: 'Active Layer', weightType: 1, bestForTemp: 'range8_12',
@@ -243,17 +272,6 @@
       category: 'Cook & Hydration 🍳', subCategory: 'Bottle', weightType: 0,
       tags: ['nutrition', 'water'],
       regex: /bottle|flask|hydration|reservoir|bladder|straw|canteen|cnoc|smartwater|water pouch|water bag/i
-    },
-    {
-      // PERSONAL ELECTRONICS ARE NOT POWER. A Bluetooth headband, speaker or
-      // pair of earbuds carries no headlamp and no cable, so it fell through to
-      // whatever the CSV's own category happened to map to (user report
-      // 2026-11-22: "HeadBand With Speaker Bluetooh … maybe this one can be
-      // imported as others → electronics"). Its own sub under Other, placed
-      // BEFORE the Headlamp rule so a lamp/charger still files as power.
-      category: 'Other 📦', subCategory: 'Electronics', weightType: 0,
-      tags: ['electronics'],
-      regex: /speaker|bluetooth|bluetooh|blue ?tooth|headphone|earphone|earbud|airpod|headset|soundbar|\bradio\b|mp3 player|e-?reader|kindle|power ?bank|powercore|battery pack|electric pump|air pump/i
     },
     {
       category: 'Essentials 🧭', subCategory: 'Headlamp', weightType: 0,

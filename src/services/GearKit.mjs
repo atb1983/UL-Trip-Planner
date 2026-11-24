@@ -853,7 +853,7 @@ function layerLabel(key, catKey, fallback) {
   // A caller may ask with the taxonomy subcategory name instead of the key
   // ('Static' -> static, and the pre-rename 'Camp Layer' a stored item still
   // carries), because that is the vocabulary a stored item speaks.
-  var bySub = { 'static': 'static', 'camp layer': 'static', 'active layer': 'active', 'accessories': 'acc', 'bottoms': 'bottom', 'gloves': 'gloves', 'shell': 'shell', 'socks': 'socks', 'shoes': 'shoes' };
+  var bySub = { 'static': 'static', 'camp layer': 'static', 'active layer': 'active', 'head': 'acc', 'neck': 'acc', 'accessories': 'acc', 'bottoms': 'bottom', 'gloves': 'gloves', 'shell': 'shell', 'socks': 'socks', 'shoes': 'shoes' };
   var lowered = k.toLowerCase();
   if (bySub[lowered] && LAYER_LABELS[bySub[lowered]]) return LAYER_LABELS[bySub[lowered]];
   return LAYER_LABELS[k] || fallback || k;
@@ -1185,7 +1185,7 @@ function catalogBandsFor(catKey, entry) {
 // layer without a sub fails instead of silently seeding a blank one.
 const SAMPLE_SUBCAT_BY_LAYER = Object.freeze({
   'Backpack': Object.freeze({ carry: 'Pack', liner: 'Pack Liner', cover: 'Waterproof Cover' }),
-  'Clothing': Object.freeze({ active: 'Active Layer', bottom: 'Bottoms', shoes: 'Shoes', socks: 'Socks', acc: 'Accessories', gloves: 'Gloves', shell: 'Shell', static: 'Static' }),
+  'Clothing': Object.freeze({ active: 'Active Layer', bottom: 'Bottoms', shoes: 'Shoes', socks: 'Socks', acc: 'Head', gloves: 'Gloves', shell: 'Shell', static: 'Static' }),
   'Sleep': Object.freeze({ pad: 'Pad', bag: 'Bag', top: 'Top', bottom: 'Bottoms', acc: 'Accessories' }),
   'Shelter': Object.freeze({ tent: 'Tent', tarp: 'Tarp', bivy: 'Bivy', ground: 'Groundsheet', stakes: 'Stakes' }),
   'Cook & Hydration': Object.freeze({ stove: 'Stove', 'winter-fuel': 'Winter Fuel', cookware: 'Cookware', filter: 'Filter', bottle: 'Bottle', food: 'Food' }),
@@ -1362,6 +1362,10 @@ function layerFor(item, catKey) {
     if (token.indexOf('sock') >= 0) return 'socks';
     if (token.indexOf('shoe') >= 0) return 'shoes';
     if (token.indexOf('glove') >= 0) return 'gloves';
+    // Head and Neck are filing subs of the ONE accessory role. Reading them
+    // here keeps `layerFor` answering `acc` for a beanie/buff saved under the
+    // new subcategories, exactly as it does for `Accessories`.
+    if (token.indexOf('head') >= 0 || token.indexOf('neck') >= 0) return 'acc';
     if (token.indexOf('accessor') >= 0) return 'acc';
     if (token.indexOf('base') >= 0) return 'active';
     return classifierLayer(catKey, token, name);

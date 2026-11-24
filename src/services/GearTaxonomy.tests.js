@@ -99,8 +99,8 @@ function run() {
   // edit dialog and GearPackWidget mirror, so a drift here reorders every
   // surface.
   assert.deepEqual(norm(t.subs('Clothing')),
-    ['Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes'],
-    'Clothing subcategories ordered head → torso → legs → bottom/feet');
+    ['Head', 'Neck', 'Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes'],
+    'Clothing subcategories ordered head → hands → torso → legs → bottom/feet');
   // The renamed subcategory VALUE (user request: "rename it anywhere else we
   // still show Camp Layer"). The old token is DATA — it is on every item saved
   // before the rename — so it must keep normalizing, and the map that owns it
@@ -425,8 +425,13 @@ function run() {
     assert.equal(pair('pants'), CL + '|' + CL + '>Bottoms', 'pants → Clothing>Bottoms');
     assert.equal(pair('leggins'), CL + '|' + CL + '>Bottoms', "the CSV's own misspelling still files as Bottoms");
     assert.equal(pair('gloves'), CL + '|' + CL + '>Gloves', 'gloves → Clothing>Gloves');
-    assert.equal(pair('hat'), CL + '|' + CL + '>Accessories', 'a hat is a worn accessory');
-    assert.equal(pair('beanie'), CL + '|' + CL + '>Accessories', 'a beanie is the same filing target as a hat');
+    assert.equal(pair('hat'), CL + '|' + CL + '>Head', 'a hat files as headwear');
+    assert.equal(pair('beanie'), CL + '|' + CL + '>Head', 'a beanie is the same filing target as a hat');
+    assert.equal(pair('Camouflage Balaclava Hat'), CL + '|' + CL + '>Head',
+      'a balaclava is headwear (not the general accessory bucket)');
+    assert.equal(pair('Merino Buff'), CL + '|' + CL + '>Neck', 'a buff files as neckwear');
+    assert.equal(pair('neck gaiter'), CL + '|' + CL + '>Neck',
+      'a neck gaiter is neckwear, never the footwear gaiters rule');
     // Notion-style LIST TITLES: "Accessory · Detail" names the clothing
     // accessory group, not nothing. It used to match no rule, so the row kept
     // no subcategory and the pack captioned the item "Accessory · Detail"

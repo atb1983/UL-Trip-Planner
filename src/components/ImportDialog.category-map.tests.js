@@ -167,7 +167,7 @@ async function main() {
     'the layer notation is kept as a tag');
 
   const cap = byName['Cap Trekking Gray'];
-  assert.equal(cap.subcategory, 'Clothing 🧥>Accessories', 'a hat is a worn accessory');
+  assert.equal(cap.subcategory, 'Clothing 🧥>Head', 'a hat is worn headwear');
   assert.ok(Array.isArray(cap.tags) && cap.tags.indexOf('hat') !== -1 && cap.tags.indexOf('existing') !== -1,
     "the CSV category joins the item's existing tags instead of replacing them");
 
