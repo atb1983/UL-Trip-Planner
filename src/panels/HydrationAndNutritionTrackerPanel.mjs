@@ -6208,7 +6208,7 @@
     // action that empties the trip sits at the FAR RIGHT — the same two actions
     // the picks card's footer used to carry, now on the one line under its head.
     bar += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-chosen-clear" data-hnp-clear="1">' +
-      '<span aria-hidden="true">🧹</span> ' + _esc(_t('panel.hydrationNutrition.clearTrip', 'Reset')) +
+      '<span aria-hidden="true">' + _hnpUiIcon('trash', '🧹') + '</span> ' + _esc(_t('panel.hydrationNutrition.clearTrip', 'Reset')) +
     '</button>';
     // NO "Recalculate plan" ON THIS LINE (user request 2026-11-23: "hide …
     // Recalculate plan"). The act itself still exists — a frozen trip can take
@@ -7697,7 +7697,7 @@ function _packOpenHtml() {
       return {
         html: '<div class="hnp-sec" data-hnp-sec="pack">'
           + '<div class="hnp-sec-head">'
-          + '<span class="hnp-sec-ico" aria-hidden="true">🎒</span>'
+          + '<span class="hnp-sec-ico" aria-hidden="true">' + _hnpUiIcon('backpack', '🎒') + '</span>'
           + '<span class="hnp-sec-label">' + _esc(_t('panel.hydrationNutrition.packSecTripTitle', 'What this trip carries')) + '</span>'
           + '<span class="hnp-sec-count">' + keepRows.length + '</span>'
           + '</div>'
@@ -7741,7 +7741,7 @@ function _packOpenHtml() {
         return {
           html: '<div class="hnp-sec" data-hnp-sec="pack">'
             + '<div class="hnp-sec-head">'
-            + '<span class="hnp-sec-ico" aria-hidden="true">🎒</span>'
+            + '<span class="hnp-sec-ico" aria-hidden="true">' + _hnpUiIcon('backpack', '🎒') + '</span>'
             + '<span class="hnp-sec-label">' + _esc(_t('panel.hydrationNutrition.packSecTitle', 'Hydration & essentials')) + '</span>'
             + '<span class="hnp-sec-count">' + simRows.length + '</span>'
             + '</div>'
@@ -7812,7 +7812,7 @@ function _packOpenHtml() {
       // here: it governs the meals section too.
       var sectionHtml = '<div class="hnp-sec" data-hnp-sec="pack">'
         + '<div class="hnp-sec-head">'
-        + '<span class="hnp-sec-ico" aria-hidden="true">🎒</span>'
+        + '<span class="hnp-sec-ico" aria-hidden="true">' + _hnpUiIcon('backpack', '🎒') + '</span>'
         + '<span class="hnp-sec-label">' + _esc(_t('panel.hydrationNutrition.packSecTitle', 'Hydration & essentials')) + '</span>'
         + '<span class="hnp-sec-count">' + subjectRows.length + '</span>'
         + '</div>'

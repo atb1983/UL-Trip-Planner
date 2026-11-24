@@ -4660,6 +4660,15 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(offSec !== '', 'plugin off → the carried rows are still shown');
     t.assert(offSec.indexOf('What this trip carries') !== -1,
       'under a title that does not promise a pack');
+    // The card's chrome is stroke SVG, not emoji (user request: "stroke svgs"):
+    // the section head's backpack and the Reset broom were the last two glyphs
+    // riding a platform font, so they rendered differently on every OS.
+    t.assert(/<span class="hnp-sec-ico" aria-hidden="true"><svg class="ul-ico-svg hnp-svg"/.test(offSec)
+      && offSec.indexOf('🎒') === -1,
+      'the carried section head wears the stroke backpack, not the emoji');
+    t.assert(/class="hnp-btn hnp-btn--quiet hnp-chosen-clear"[^>]*><span aria-hidden="true"><svg class="ul-ico-svg hnp-svg"/.test(offSlot._html)
+      && offSlot._html.indexOf('🧹') === -1,
+      'and Reset wears a stroke glyph too, not the broom emoji');
     t.assert(offSec.indexOf('Water Carry') !== -1, 'with the water row in it');
     t.assert(offSlot._html.indexOf('hnp-pack-chip') === -1, 'and no pack-sync chip');
     t.assert(!/data-hnp-pack-all="1"(?![^>]*disabled)/.test(offSlot._html) || /data-hnp-pack-all="1"[^>]*disabled/.test(offSlot._html),
